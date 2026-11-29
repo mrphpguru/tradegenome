@@ -1,0 +1,6657 @@
+[
+ {
+  "market": "gold",
+  "tf": 3,
+  "variant": "0.1",
+  "params": {
+   "tf": 3,
+   "ema": 20,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 978,
+  "skipped": 238,
+  "trades": 740,
+  "win_pct": 34.3,
+  "pf": 0.842,
+  "pf_gross": 1.062,
+  "avg_r": -0.212,
+  "median_r": -1.127,
+  "avg_net_pts": -0.8490391594594506,
+  "total_net_pts": -628.2889779999934,
+  "total_gross_pts": 212.8400000000065,
+  "fees_pct_of_gross_abs": 11.9,
+  "avg_risk_pts": 7.074351351351755,
+  "max_dd_pts": -833.9178390000191,
+  "worst_streak": 12,
+  "median_hold_min": 19.0,
+  "thirds_net_pts": [
+   85.20664700001686,
+   -530.062908000017,
+   -183.43271699999337
+  ],
+  "thirds_positive": 1,
+  "exits": {
+   "stop": 486,
+   "target": 254
+  },
+  "net_wo_best3": -859.0539579999954,
+  "atr_pts": 3.5947459928408128,
+  "random": {
+   "p95_pf": 0.903,
+   "median_pf": 0.786,
+   "share_ge_real": 0.235,
+   "opposite_all_pf": 0.757
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 367,
+    "win_pct": 32.2,
+    "pf": 0.83,
+    "avg_r": -0.275,
+    "net_pts": -353.4049
+   },
+   "sell": {
+    "n": 373,
+    "win_pct": 36.5,
+    "pf": 0.86,
+    "avg_r": -0.15,
+    "net_pts": -274.884
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 237,
+    "win_pct": 35.9,
+    "pf": 0.9,
+    "avg_r": -0.17,
+    "net_pts": -118.4555
+   },
+   "ldn_ny": {
+    "n": 149,
+    "win_pct": 30.9,
+    "pf": 0.75,
+    "avg_r": -0.225,
+    "net_pts": -285.4351
+   },
+   "london": {
+    "n": 154,
+    "win_pct": 32.5,
+    "pf": 0.72,
+    "avg_r": -0.282,
+    "net_pts": -212.2092
+   },
+   "newyork": {
+    "n": 138,
+    "win_pct": 41.3,
+    "pf": 1.27,
+    "avg_r": -0.057,
+    "net_pts": 156.2147
+   },
+   "off": {
+    "n": 62,
+    "win_pct": 25.8,
+    "pf": 0.53,
+    "avg_r": -0.518,
+    "net_pts": -168.4039
+   }
+  },
+  "data_sha256": "58fa3a120a90eb09876dad650e83352fad5292c40372b86e55e39547dad59670"
+ },
+ {
+  "market": "gold",
+  "tf": 4,
+  "variant": "0.1",
+  "params": {
+   "tf": 4,
+   "ema": 20,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 732,
+  "skipped": 214,
+  "trades": 518,
+  "win_pct": 36.9,
+  "pf": 1.054,
+  "pf_gross": 1.296,
+  "avg_r": -0.111,
+  "median_r": -1.11,
+  "avg_net_pts": 0.29913770463325373,
+  "total_net_pts": 154.95333100002543,
+  "total_gross_pts": 743.3500000000254,
+  "fees_pct_of_gross_abs": 10.2,
+  "avg_risk_pts": 7.9569305019309455,
+  "max_dd_pts": -385.6211129999973,
+  "worst_streak": 12,
+  "median_hold_min": 27.0,
+  "thirds_net_pts": [
+   416.78607300001204,
+   -9.328404999979584,
+   -252.504337000007
+  ],
+  "thirds_positive": 1,
+  "exits": {
+   "stop": 327,
+   "target": 191
+  },
+  "net_wo_best3": -81.66397099997585,
+  "atr_pts": 4.245340715833874,
+  "random": {
+   "p95_pf": 1.037,
+   "median_pf": 0.874,
+   "share_ge_real": 0.03,
+   "opposite_all_pf": 0.708
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": true,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 260,
+    "win_pct": 33.5,
+    "pf": 1.07,
+    "avg_r": -0.204,
+    "net_pts": 105.2205
+   },
+   "sell": {
+    "n": 258,
+    "win_pct": 40.3,
+    "pf": 1.04,
+    "avg_r": -0.017,
+    "net_pts": 49.7328
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 160,
+    "win_pct": 41.2,
+    "pf": 1.1,
+    "avg_r": 0.028,
+    "net_pts": 81.8943
+   },
+   "ldn_ny": {
+    "n": 98,
+    "win_pct": 36.7,
+    "pf": 1.14,
+    "avg_r": -0.043,
+    "net_pts": 100.3121
+   },
+   "london": {
+    "n": 111,
+    "win_pct": 36.0,
+    "pf": 1.08,
+    "avg_r": -0.152,
+    "net_pts": 42.916
+   },
+   "newyork": {
+    "n": 98,
+    "win_pct": 33.7,
+    "pf": 1.05,
+    "avg_r": -0.257,
+    "net_pts": 24.5449
+   },
+   "off": {
+    "n": 51,
+    "win_pct": 31.4,
+    "pf": 0.68,
+    "avg_r": -0.306,
+    "net_pts": -94.7139
+   }
+  },
+  "data_sha256": "58fa3a120a90eb09876dad650e83352fad5292c40372b86e55e39547dad59670"
+ },
+ {
+  "market": "gold",
+  "tf": 6,
+  "variant": "0.1",
+  "params": {
+   "tf": 6,
+   "ema": 20,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 483,
+  "skipped": 122,
+  "trades": 361,
+  "win_pct": 35.2,
+  "pf": 0.998,
+  "pf_gross": 1.168,
+  "avg_r": -0.133,
+  "median_r": -1.09,
+  "avg_net_pts": -0.017050839335125845,
+  "total_net_pts": -6.15535299998043,
+  "total_gross_pts": 403.63000000001966,
+  "fees_pct_of_gross_abs": 7.8,
+  "avg_risk_pts": 10.377313019391014,
+  "max_dd_pts": -229.73225199998564,
+  "worst_streak": 9,
+  "median_hold_min": 41.0,
+  "thirds_net_pts": [
+   89.34757800000698,
+   -85.56878999999711,
+   -9.934140999990206
+  ],
+  "thirds_positive": 1,
+  "exits": {
+   "target": 127,
+   "stop": 234
+  },
+  "net_wo_best3": -250.01649499998302,
+  "atr_pts": 5.34384792568333,
+  "random": {
+   "p95_pf": 0.959,
+   "median_pf": 0.79,
+   "share_ge_real": 0.015,
+   "opposite_all_pf": 0.613
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": true,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 200,
+    "win_pct": 31.5,
+    "pf": 0.86,
+    "avg_r": -0.224,
+    "net_pts": -217.0361
+   },
+   "sell": {
+    "n": 161,
+    "win_pct": 39.8,
+    "pf": 1.19,
+    "avg_r": -0.02,
+    "net_pts": 210.8807
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 101,
+    "win_pct": 41.6,
+    "pf": 1.32,
+    "avg_r": 0.098,
+    "net_pts": 213.9761
+   },
+   "ldn_ny": {
+    "n": 73,
+    "win_pct": 31.5,
+    "pf": 0.91,
+    "avg_r": -0.169,
+    "net_pts": -66.5868
+   },
+   "london": {
+    "n": 80,
+    "win_pct": 25.0,
+    "pf": 0.66,
+    "avg_r": -0.451,
+    "net_pts": -201.3837
+   },
+   "newyork": {
+    "n": 70,
+    "win_pct": 38.6,
+    "pf": 1.19,
+    "avg_r": -0.145,
+    "net_pts": 83.6858
+   },
+   "off": {
+    "n": 37,
+    "win_pct": 40.5,
+    "pf": 0.85,
+    "avg_r": 0.014,
+    "net_pts": -35.8468
+   }
+  },
+  "data_sha256": "58fa3a120a90eb09876dad650e83352fad5292c40372b86e55e39547dad59670"
+ },
+ {
+  "market": "gold",
+  "tf": 10,
+  "variant": "0.1",
+  "params": {
+   "tf": 10,
+   "ema": 20,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 297,
+  "skipped": 85,
+  "trades": 212,
+  "win_pct": 29.2,
+  "pf": 0.842,
+  "pf_gross": 0.946,
+  "avg_r": -0.284,
+  "median_r": -1.071,
+  "avg_net_pts": -1.6750515566038071,
+  "total_net_pts": -355.1109300000071,
+  "total_gross_pts": -110.86000000000695,
+  "fees_pct_of_gross_abs": 6.1,
+  "avg_risk_pts": 14.049150943396608,
+  "max_dd_pts": -594.6647760000101,
+  "worst_streak": 9,
+  "median_hold_min": 60.5,
+  "thirds_net_pts": [
+   -116.84062199999804,
+   -170.1240280000046,
+   -68.14628000000431
+  ],
+  "thirds_positive": 0,
+  "exits": {
+   "target": 62,
+   "stop": 150
+  },
+  "net_wo_best3": -764.8086700000099,
+  "atr_pts": 7.057202114124566,
+  "random": {
+   "p95_pf": 1.076,
+   "median_pf": 0.841,
+   "share_ge_real": 0.495,
+   "opposite_all_pf": 0.888
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 96,
+    "win_pct": 24.0,
+    "pf": 0.55,
+    "avg_r": -0.4,
+    "net_pts": -525.6848
+   },
+   "sell": {
+    "n": 116,
+    "win_pct": 33.6,
+    "pf": 1.16,
+    "avg_r": -0.189,
+    "net_pts": 170.5739
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 79,
+    "win_pct": 30.4,
+    "pf": 0.79,
+    "avg_r": -0.204,
+    "net_pts": -159.3593
+   },
+   "ldn_ny": {
+    "n": 45,
+    "win_pct": 31.1,
+    "pf": 0.95,
+    "avg_r": -0.149,
+    "net_pts": -26.7079
+   },
+   "london": {
+    "n": 38,
+    "win_pct": 31.6,
+    "pf": 0.82,
+    "avg_r": -0.185,
+    "net_pts": -58.0637
+   },
+   "newyork": {
+    "n": 33,
+    "win_pct": 21.2,
+    "pf": 0.89,
+    "avg_r": -0.778,
+    "net_pts": -44.8214
+   },
+   "off": {
+    "n": 17,
+    "win_pct": 29.4,
+    "pf": 0.55,
+    "avg_r": -0.279,
+    "net_pts": -66.1587
+   }
+  },
+  "data_sha256": "58fa3a120a90eb09876dad650e83352fad5292c40372b86e55e39547dad59670"
+ },
+ {
+  "market": "gold",
+  "tf": 15,
+  "variant": "0.1",
+  "params": {
+   "tf": 15,
+   "ema": 20,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 183,
+  "skipped": 55,
+  "trades": 128,
+  "win_pct": 33.6,
+  "pf": 0.884,
+  "pf_gross": 0.971,
+  "avg_r": -0.105,
+  "median_r": -1.053,
+  "avg_net_pts": -1.4978695390624288,
+  "total_net_pts": -191.7273009999909,
+  "total_gross_pts": -45.20999999999094,
+  "fees_pct_of_gross_abs": 4.8,
+  "avg_risk_pts": 18.012578125000417,
+  "max_dd_pts": -640.8782130000099,
+  "worst_streak": 10,
+  "median_hold_min": 115.0,
+  "thirds_net_pts": [
+   -394.85939900000346,
+   72.66594000000603,
+   130.4661580000065
+  ],
+  "thirds_positive": 2,
+  "exits": {
+   "target": 43,
+   "stop": 85
+  },
+  "net_wo_best3": -530.4238909999946,
+  "atr_pts": 8.861989807756943,
+  "random": {
+   "p95_pf": 1.285,
+   "median_pf": 0.942,
+   "share_ge_real": 0.595,
+   "opposite_all_pf": 0.923
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": true,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 58,
+    "win_pct": 37.9,
+    "pf": 1.35,
+    "avg_r": 0.025,
+    "net_pts": 199.4265
+   },
+   "sell": {
+    "n": 70,
+    "win_pct": 30.0,
+    "pf": 0.64,
+    "avg_r": -0.213,
+    "net_pts": -391.1538
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 44,
+    "win_pct": 34.1,
+    "pf": 0.88,
+    "avg_r": -0.069,
+    "net_pts": -65.3402
+   },
+   "ldn_ny": {
+    "n": 25,
+    "win_pct": 36.0,
+    "pf": 0.8,
+    "avg_r": 0.014,
+    "net_pts": -91.2724
+   },
+   "london": {
+    "n": 21,
+    "win_pct": 38.1,
+    "pf": 0.89,
+    "avg_r": -0.024,
+    "net_pts": -19.9805
+   },
+   "newyork": {
+    "n": 23,
+    "win_pct": 26.1,
+    "pf": 1.22,
+    "avg_r": -0.362,
+    "net_pts": 57.3161
+   },
+   "off": {
+    "n": 15,
+    "win_pct": 33.3,
+    "pf": 0.63,
+    "avg_r": -0.134,
+    "net_pts": -72.4503
+   }
+  },
+  "data_sha256": "58fa3a120a90eb09876dad650e83352fad5292c40372b86e55e39547dad59670"
+ },
+ {
+  "market": "gold",
+  "tf": 5,
+  "variant": "ema=18",
+  "params": {
+   "tf": 5,
+   "ema": 18,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 602,
+  "skipped": 158,
+  "trades": 444,
+  "win_pct": 31.8,
+  "pf": 0.839,
+  "pf_gross": 0.999,
+  "avg_r": -0.292,
+  "median_r": -1.108,
+  "avg_net_pts": -1.1419925900901358,
+  "total_net_pts": -507.04471000002025,
+  "total_gross_pts": -1.8200000000201726,
+  "fees_pct_of_gross_abs": 9.0,
+  "avg_risk_pts": 9.393513513513962,
+  "max_dd_pts": -608.0592410000314,
+  "worst_streak": 15,
+  "median_hold_min": 32.5,
+  "thirds_net_pts": [
+   25.009180000005443,
+   -309.68360300001706,
+   -222.3702870000086
+  ],
+  "thirds_positive": 1,
+  "exits": {
+   "stop": 301,
+   "target": 143
+  },
+  "net_wo_best3": -773.6914180000235,
+  "atr_pts": 4.8205984406064974,
+  "random": {
+   "p95_pf": 0.945,
+   "median_pf": 0.807,
+   "share_ge_real": 0.355,
+   "opposite_all_pf": 0.796
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 222,
+    "win_pct": 30.6,
+    "pf": 0.92,
+    "avg_r": -0.384,
+    "net_pts": -120.2286
+   },
+   "sell": {
+    "n": 222,
+    "win_pct": 32.9,
+    "pf": 0.76,
+    "avg_r": -0.201,
+    "net_pts": -386.8161
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 135,
+    "win_pct": 37.0,
+    "pf": 0.96,
+    "avg_r": -0.081,
+    "net_pts": -36.7465
+   },
+   "ldn_ny": {
+    "n": 88,
+    "win_pct": 34.1,
+    "pf": 0.96,
+    "avg_r": -0.103,
+    "net_pts": -28.7068
+   },
+   "london": {
+    "n": 101,
+    "win_pct": 24.8,
+    "pf": 0.59,
+    "avg_r": -0.48,
+    "net_pts": -277.2786
+   },
+   "newyork": {
+    "n": 83,
+    "win_pct": 30.1,
+    "pf": 0.86,
+    "avg_r": -0.604,
+    "net_pts": -73.9975
+   },
+   "off": {
+    "n": 37,
+    "win_pct": 29.7,
+    "pf": 0.67,
+    "avg_r": -0.301,
+    "net_pts": -90.3154
+   }
+  },
+  "data_sha256": "58fa3a120a90eb09876dad650e83352fad5292c40372b86e55e39547dad59670"
+ },
+ {
+  "market": "gold",
+  "tf": 5,
+  "variant": "ema=21",
+  "params": {
+   "tf": 5,
+   "ema": 21,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 542,
+  "skipped": 124,
+  "trades": 418,
+  "win_pct": 34.2,
+  "pf": 0.97,
+  "pf_gross": 1.152,
+  "avg_r": -0.227,
+  "median_r": -1.102,
+  "avg_net_pts": -0.20662163875600673,
+  "total_net_pts": -86.36784500001082,
+  "total_gross_pts": 388.68999999998914,
+  "fees_pct_of_gross_abs": 8.7,
+  "avg_risk_pts": 9.540167464115274,
+  "max_dd_pts": -413.026314000021,
+  "worst_streak": 14,
+  "median_hold_min": 32.0,
+  "thirds_net_pts": [
+   248.07030600000712,
+   -219.79810100001285,
+   -114.64005000000509
+  ],
+  "thirds_positive": 1,
+  "exits": {
+   "stop": 273,
+   "target": 145
+  },
+  "net_wo_best3": -357.0062170000133,
+  "atr_pts": 4.8205984406064974,
+  "random": {
+   "p95_pf": 1.06,
+   "median_pf": 0.892,
+   "share_ge_real": 0.235,
+   "opposite_all_pf": 0.822
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 215,
+    "win_pct": 31.6,
+    "pf": 0.97,
+    "avg_r": -0.358,
+    "net_pts": -43.9197
+   },
+   "sell": {
+    "n": 203,
+    "win_pct": 36.9,
+    "pf": 0.97,
+    "avg_r": -0.088,
+    "net_pts": -42.4482
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 127,
+    "win_pct": 39.4,
+    "pf": 1.13,
+    "avg_r": -0.017,
+    "net_pts": 100.5336
+   },
+   "ldn_ny": {
+    "n": 85,
+    "win_pct": 37.6,
+    "pf": 1.2,
+    "avg_r": -0.004,
+    "net_pts": 141.8597
+   },
+   "london": {
+    "n": 93,
+    "win_pct": 24.7,
+    "pf": 0.65,
+    "avg_r": -0.481,
+    "net_pts": -215.3055
+   },
+   "newyork": {
+    "n": 76,
+    "win_pct": 35.5,
+    "pf": 1.03,
+    "avg_r": -0.48,
+    "net_pts": 13.0593
+   },
+   "off": {
+    "n": 37,
+    "win_pct": 29.7,
+    "pf": 0.57,
+    "avg_r": -0.301,
+    "net_pts": -126.515
+   }
+  },
+  "data_sha256": "58fa3a120a90eb09876dad650e83352fad5292c40372b86e55e39547dad59670"
+ },
+ {
+  "market": "gold",
+  "tf": 5,
+  "variant": "ema=25",
+  "params": {
+   "tf": 5,
+   "ema": 25,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 501,
+  "skipped": 122,
+  "trades": 379,
+  "win_pct": 33.8,
+  "pf": 0.99,
+  "pf_gross": 1.174,
+  "avg_r": -0.163,
+  "median_r": -1.107,
+  "avg_net_pts": -0.07150881530349129,
+  "total_net_pts": -27.1018410000232,
+  "total_gross_pts": 403.7499999999768,
+  "fees_pct_of_gross_abs": 8.6,
+  "avg_risk_pts": 9.665435356200952,
+  "max_dd_pts": -459.8781290000269,
+  "worst_streak": 17,
+  "median_hold_min": 32.0,
+  "thirds_net_pts": [
+   321.7237840000041,
+   -301.6464530000238,
+   -47.179172000003355
+  ],
+  "thirds_positive": 1,
+  "exits": {
+   "stop": 251,
+   "target": 128
+  },
+  "net_wo_best3": -266.7812530000249,
+  "atr_pts": 4.8205984406064974,
+  "random": {
+   "p95_pf": 1.126,
+   "median_pf": 0.929,
+   "share_ge_real": 0.27,
+   "opposite_all_pf": 0.851
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 191,
+    "win_pct": 30.9,
+    "pf": 0.95,
+    "avg_r": -0.247,
+    "net_pts": -60.0057
+   },
+   "sell": {
+    "n": 188,
+    "win_pct": 36.7,
+    "pf": 1.03,
+    "avg_r": -0.077,
+    "net_pts": 32.9039
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 111,
+    "win_pct": 44.1,
+    "pf": 1.44,
+    "avg_r": 0.156,
+    "net_pts": 279.593
+   },
+   "ldn_ny": {
+    "n": 76,
+    "win_pct": 36.8,
+    "pf": 1.01,
+    "avg_r": -0.011,
+    "net_pts": 3.9493
+   },
+   "london": {
+    "n": 88,
+    "win_pct": 21.6,
+    "pf": 0.61,
+    "avg_r": -0.548,
+    "net_pts": -226.7144
+   },
+   "newyork": {
+    "n": 70,
+    "win_pct": 31.4,
+    "pf": 0.94,
+    "avg_r": -0.277,
+    "net_pts": -28.4718
+   },
+   "off": {
+    "n": 34,
+    "win_pct": 29.4,
+    "pf": 0.75,
+    "avg_r": -0.315,
+    "net_pts": -55.458
+   }
+  },
+  "data_sha256": "58fa3a120a90eb09876dad650e83352fad5292c40372b86e55e39547dad59670"
+ },
+ {
+  "market": "silver",
+  "tf": 3,
+  "variant": "0.1",
+  "params": {
+   "tf": 3,
+   "ema": 20,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 1082,
+  "skipped": 272,
+  "trades": 810,
+  "win_pct": 36.2,
+  "pf": 0.96,
+  "pf_gross": 1.178,
+  "avg_r": -0.113,
+  "median_r": -1.113,
+  "avg_net_pts": -0.007537753333332609,
+  "total_net_pts": -6.105580199999413,
+  "total_gross_pts": 24.00000000000059,
+  "fees_pct_of_gross_abs": 10.2,
+  "avg_risk_pts": 0.26454320987655033,
+  "max_dd_pts": -17.840841579999825,
+  "worst_streak": 12,
+  "median_hold_min": 25.0,
+  "thirds_net_pts": [
+   4.036584060000482,
+   -4.52455029999977,
+   -5.617613960000124
+  ],
+  "thirds_positive": 1,
+  "exits": {
+   "target": 293,
+   "stop": 517
+  },
+  "net_wo_best3": -12.231260079999458,
+  "atr_pts": 0.11981198205038135,
+  "random": {
+   "p95_pf": 1.054,
+   "median_pf": 0.932,
+   "share_ge_real": 0.3,
+   "opposite_all_pf": 0.887
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 366,
+    "win_pct": 34.7,
+    "pf": 1.03,
+    "avg_r": -0.164,
+    "net_pts": 2.1508
+   },
+   "sell": {
+    "n": 444,
+    "win_pct": 37.4,
+    "pf": 0.9,
+    "avg_r": -0.072,
+    "net_pts": -8.2563
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 262,
+    "win_pct": 42.4,
+    "pf": 1.2,
+    "avg_r": 0.079,
+    "net_pts": 9.0386
+   },
+   "ldn_ny": {
+    "n": 167,
+    "win_pct": 32.3,
+    "pf": 0.86,
+    "avg_r": -0.161,
+    "net_pts": -6.2403
+   },
+   "london": {
+    "n": 163,
+    "win_pct": 34.4,
+    "pf": 0.77,
+    "avg_r": -0.189,
+    "net_pts": -6.9606
+   },
+   "newyork": {
+    "n": 166,
+    "win_pct": 34.9,
+    "pf": 1.04,
+    "avg_r": -0.195,
+    "net_pts": 1.0872
+   },
+   "off": {
+    "n": 52,
+    "win_pct": 26.9,
+    "pf": 0.67,
+    "avg_r": -0.433,
+    "net_pts": -3.0304
+   }
+  },
+  "data_sha256": "2efcb7e5c3d8492755aa974b5c9cea80110f613c64e49130352476fd7be7e79b"
+ },
+ {
+  "market": "silver",
+  "tf": 4,
+  "variant": "0.1",
+  "params": {
+   "tf": 4,
+   "ema": 20,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 846,
+  "skipped": 208,
+  "trades": 638,
+  "win_pct": 32.4,
+  "pf": 0.821,
+  "pf_gross": 0.984,
+  "avg_r": -0.203,
+  "median_r": -1.106,
+  "avg_net_pts": -0.04037808266457751,
+  "total_net_pts": -25.76121674000045,
+  "total_gross_pts": -2.070000000000455,
+  "fees_pct_of_gross_abs": 9.3,
+  "avg_risk_pts": 0.29896551724138587,
+  "max_dd_pts": -29.471620040000378,
+  "worst_streak": 13,
+  "median_hold_min": 31.0,
+  "thirds_net_pts": [
+   -5.992417500000172,
+   -11.989351600000067,
+   -7.779447640000216
+  ],
+  "thirds_positive": 0,
+  "exits": {
+   "stop": 431,
+   "target": 207
+  },
+  "net_wo_best3": -35.62778634000048,
+  "atr_pts": 0.14063304594647408,
+  "random": {
+   "p95_pf": 1.005,
+   "median_pf": 0.869,
+   "share_ge_real": 0.745,
+   "opposite_all_pf": 0.916
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 298,
+    "win_pct": 26.2,
+    "pf": 0.73,
+    "avg_r": -0.392,
+    "net_pts": -18.7119
+   },
+   "sell": {
+    "n": 340,
+    "win_pct": 37.9,
+    "pf": 0.91,
+    "avg_r": -0.037,
+    "net_pts": -7.0493
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 197,
+    "win_pct": 33.5,
+    "pf": 0.97,
+    "avg_r": -0.164,
+    "net_pts": -1.4643
+   },
+   "ldn_ny": {
+    "n": 133,
+    "win_pct": 27.8,
+    "pf": 0.71,
+    "avg_r": -0.291,
+    "net_pts": -11.7309
+   },
+   "london": {
+    "n": 145,
+    "win_pct": 31.7,
+    "pf": 0.68,
+    "avg_r": -0.24,
+    "net_pts": -9.9879
+   },
+   "newyork": {
+    "n": 120,
+    "win_pct": 37.5,
+    "pf": 0.97,
+    "avg_r": -0.076,
+    "net_pts": -0.6408
+   },
+   "off": {
+    "n": 43,
+    "win_pct": 30.2,
+    "pf": 0.72,
+    "avg_r": -0.334,
+    "net_pts": -1.9373
+   }
+  },
+  "data_sha256": "2efcb7e5c3d8492755aa974b5c9cea80110f613c64e49130352476fd7be7e79b"
+ },
+ {
+  "market": "silver",
+  "tf": 6,
+  "variant": "0.1",
+  "params": {
+   "tf": 6,
+   "ema": 20,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 557,
+  "skipped": 142,
+  "trades": 415,
+  "win_pct": 35.7,
+  "pf": 0.87,
+  "pf_gross": 1.007,
+  "avg_r": -0.066,
+  "median_r": -1.073,
+  "avg_net_pts": -0.03525103349397469,
+  "total_net_pts": -14.629178899999495,
+  "total_gross_pts": 0.7300000000005085,
+  "fees_pct_of_gross_abs": 7.4,
+  "avg_risk_pts": 0.37274698795181355,
+  "max_dd_pts": -17.481615999999534,
+  "worst_streak": 9,
+  "median_hold_min": 49.0,
+  "thirds_net_pts": [
+   -7.428121319999715,
+   -4.523543279999931,
+   -2.67751429999985
+  ],
+  "thirds_positive": 0,
+  "exits": {
+   "stop": 267,
+   "target": 148
+  },
+  "net_wo_best3": -21.515887739999485,
+  "atr_pts": 0.17452088163262455,
+  "random": {
+   "p95_pf": 0.977,
+   "median_pf": 0.847,
+   "share_ge_real": 0.415,
+   "opposite_all_pf": 0.824
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 188,
+    "win_pct": 28.7,
+    "pf": 0.68,
+    "avg_r": -0.274,
+    "net_pts": -17.5493
+   },
+   "sell": {
+    "n": 227,
+    "win_pct": 41.4,
+    "pf": 1.05,
+    "avg_r": 0.106,
+    "net_pts": 2.9201
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 149,
+    "win_pct": 36.2,
+    "pf": 0.93,
+    "avg_r": -0.041,
+    "net_pts": -3.1101
+   },
+   "ldn_ny": {
+    "n": 91,
+    "win_pct": 35.2,
+    "pf": 0.86,
+    "avg_r": -0.049,
+    "net_pts": -4.315
+   },
+   "london": {
+    "n": 73,
+    "win_pct": 34.2,
+    "pf": 0.97,
+    "avg_r": -0.121,
+    "net_pts": -0.5053
+   },
+   "newyork": {
+    "n": 77,
+    "win_pct": 41.6,
+    "pf": 1.01,
+    "avg_r": 0.083,
+    "net_pts": 0.207
+   },
+   "off": {
+    "n": 25,
+    "win_pct": 20.0,
+    "pf": 0.18,
+    "avg_r": -0.579,
+    "net_pts": -6.9057
+   }
+  },
+  "data_sha256": "2efcb7e5c3d8492755aa974b5c9cea80110f613c64e49130352476fd7be7e79b"
+ },
+ {
+  "market": "silver",
+  "tf": 10,
+  "variant": "0.1",
+  "params": {
+   "tf": 10,
+   "ema": 20,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 330,
+  "skipped": 89,
+  "trades": 241,
+  "win_pct": 33.2,
+  "pf": 0.766,
+  "pf_gross": 0.86,
+  "avg_r": -0.113,
+  "median_r": -1.059,
+  "avg_net_pts": -0.08440466755186687,
+  "total_net_pts": -20.341524879999916,
+  "total_gross_pts": -11.359999999999921,
+  "fees_pct_of_gross_abs": 6.0,
+  "avg_risk_pts": 0.4802074688796751,
+  "max_dd_pts": -24.726277900000035,
+  "worst_streak": 12,
+  "median_hold_min": 70.0,
+  "thirds_net_pts": [
+   -6.600895279999959,
+   -7.237600639999932,
+   -6.503028960000029
+  ],
+  "thirds_positive": 0,
+  "exits": {
+   "stop": 161,
+   "target": 80
+  },
+  "net_wo_best3": -28.04222044,
+  "atr_pts": 0.22759916677915837,
+  "random": {
+   "p95_pf": 0.896,
+   "median_pf": 0.732,
+   "share_ge_real": 0.32,
+   "opposite_all_pf": 0.688
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 115,
+    "win_pct": 27.8,
+    "pf": 0.63,
+    "avg_r": -0.268,
+    "net_pts": -17.5569
+   },
+   "sell": {
+    "n": 126,
+    "win_pct": 38.1,
+    "pf": 0.93,
+    "avg_r": 0.03,
+    "net_pts": -2.7847
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 78,
+    "win_pct": 35.9,
+    "pf": 0.95,
+    "avg_r": -0.021,
+    "net_pts": -1.3157
+   },
+   "ldn_ny": {
+    "n": 56,
+    "win_pct": 28.6,
+    "pf": 0.54,
+    "avg_r": -0.221,
+    "net_pts": -13.5407
+   },
+   "london": {
+    "n": 43,
+    "win_pct": 39.5,
+    "pf": 1.04,
+    "avg_r": 0.042,
+    "net_pts": 0.3426
+   },
+   "newyork": {
+    "n": 47,
+    "win_pct": 31.9,
+    "pf": 0.79,
+    "avg_r": -0.16,
+    "net_pts": -3.0573
+   },
+   "off": {
+    "n": 17,
+    "win_pct": 23.5,
+    "pf": 0.43,
+    "avg_r": -0.436,
+    "net_pts": -2.7704
+   }
+  },
+  "data_sha256": "2efcb7e5c3d8492755aa974b5c9cea80110f613c64e49130352476fd7be7e79b"
+ },
+ {
+  "market": "silver",
+  "tf": 15,
+  "variant": "0.1",
+  "params": {
+   "tf": 15,
+   "ema": 20,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 224,
+  "skipped": 61,
+  "trades": 163,
+  "win_pct": 36.2,
+  "pf": 1.029,
+  "pf_gross": 1.126,
+  "avg_r": 0.002,
+  "median_r": -1.047,
+  "avg_net_pts": 0.012197492638035875,
+  "total_net_pts": 1.9881912999998477,
+  "total_gross_pts": 8.029999999999845,
+  "fees_pct_of_gross_abs": 4.5,
+  "avg_risk_pts": 0.6123926380368162,
+  "max_dd_pts": -11.273935700000118,
+  "worst_streak": 13,
+  "median_hold_min": 118.0,
+  "thirds_net_pts": [
+   -6.497670260000059,
+   0.5901188799999983,
+   7.89574267999991
+  ],
+  "thirds_positive": 2,
+  "exits": {
+   "stop": 104,
+   "target": 59
+  },
+  "net_wo_best3": -8.43914294000021,
+  "atr_pts": 0.2820118566127099,
+  "random": {
+   "p95_pf": 1.245,
+   "median_pf": 0.95,
+   "share_ge_real": 0.325,
+   "opposite_all_pf": 0.888
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": true,
+    "beats_random_p95": false,
+    "thirds>=2": true,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 85,
+    "win_pct": 29.4,
+    "pf": 0.74,
+    "avg_r": -0.198,
+    "net_pts": -10.216
+   },
+   "sell": {
+    "n": 78,
+    "win_pct": 43.6,
+    "pf": 1.43,
+    "avg_r": 0.219,
+    "net_pts": 12.2042
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 60,
+    "win_pct": 45.0,
+    "pf": 1.46,
+    "avg_r": 0.265,
+    "net_pts": 9.7676
+   },
+   "ldn_ny": {
+    "n": 34,
+    "win_pct": 35.3,
+    "pf": 0.91,
+    "avg_r": 0.001,
+    "net_pts": -1.5319
+   },
+   "london": {
+    "n": 24,
+    "win_pct": 29.2,
+    "pf": 0.71,
+    "avg_r": -0.217,
+    "net_pts": -2.6437
+   },
+   "newyork": {
+    "n": 34,
+    "win_pct": 29.4,
+    "pf": 0.88,
+    "avg_r": -0.214,
+    "net_pts": -1.6094
+   },
+   "off": {
+    "n": 11,
+    "win_pct": 27.3,
+    "pf": 0.68,
+    "avg_r": -0.285,
+    "net_pts": -1.9945
+   }
+  },
+  "data_sha256": "2efcb7e5c3d8492755aa974b5c9cea80110f613c64e49130352476fd7be7e79b"
+ },
+ {
+  "market": "silver",
+  "tf": 5,
+  "variant": "ema=18",
+  "params": {
+   "tf": 5,
+   "ema": 18,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 687,
+  "skipped": 176,
+  "trades": 511,
+  "win_pct": 34.1,
+  "pf": 0.904,
+  "pf_gross": 1.056,
+  "avg_r": -0.128,
+  "median_r": -1.085,
+  "avg_net_pts": -0.02424070481409019,
+  "total_net_pts": -12.387000160000087,
+  "total_gross_pts": 6.579999999999913,
+  "fees_pct_of_gross_abs": 7.9,
+  "avg_risk_pts": 0.34882583170255094,
+  "max_dd_pts": -24.859231560000435,
+  "worst_streak": 9,
+  "median_hold_min": 40.0,
+  "thirds_net_pts": [
+   5.9104961200002375,
+   -11.557596560000217,
+   -6.7398997200001105
+  ],
+  "thirds_positive": 1,
+  "exits": {
+   "stop": 337,
+   "target": 174
+  },
+  "net_wo_best3": -19.8144665600001,
+  "atr_pts": 0.15821163918685172,
+  "random": {
+   "p95_pf": 1.02,
+   "median_pf": 0.873,
+   "share_ge_real": 0.37,
+   "opposite_all_pf": 0.829
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 249,
+    "win_pct": 28.1,
+    "pf": 0.77,
+    "avg_r": -0.309,
+    "net_pts": -14.7868
+   },
+   "sell": {
+    "n": 262,
+    "win_pct": 39.7,
+    "pf": 1.04,
+    "avg_r": 0.043,
+    "net_pts": 2.3998
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 165,
+    "win_pct": 35.8,
+    "pf": 1.11,
+    "avg_r": -0.074,
+    "net_pts": 4.5308
+   },
+   "ldn_ny": {
+    "n": 119,
+    "win_pct": 31.9,
+    "pf": 0.89,
+    "avg_r": -0.147,
+    "net_pts": -4.3759
+   },
+   "london": {
+    "n": 108,
+    "win_pct": 30.6,
+    "pf": 0.69,
+    "avg_r": -0.245,
+    "net_pts": -7.7573
+   },
+   "newyork": {
+    "n": 78,
+    "win_pct": 37.2,
+    "pf": 0.93,
+    "avg_r": -0.072,
+    "net_pts": -1.0685
+   },
+   "off": {
+    "n": 41,
+    "win_pct": 36.6,
+    "pf": 0.65,
+    "avg_r": -0.092,
+    "net_pts": -3.7161
+   }
+  },
+  "data_sha256": "2efcb7e5c3d8492755aa974b5c9cea80110f613c64e49130352476fd7be7e79b"
+ },
+ {
+  "market": "silver",
+  "tf": 5,
+  "variant": "ema=21",
+  "params": {
+   "tf": 5,
+   "ema": 21,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 650,
+  "skipped": 162,
+  "trades": 488,
+  "win_pct": 33.4,
+  "pf": 0.869,
+  "pf_gross": 1.016,
+  "avg_r": -0.148,
+  "median_r": -1.087,
+  "avg_net_pts": -0.0333774036065574,
+  "total_net_pts": -16.28817296000001,
+  "total_gross_pts": 1.8399999999999892,
+  "fees_pct_of_gross_abs": 8.0,
+  "avg_risk_pts": 0.3467008196721381,
+  "max_dd_pts": -24.358686680000172,
+  "worst_streak": 16,
+  "median_hold_min": 41.0,
+  "thirds_net_pts": [
+   -1.2182865199997481,
+   -8.653279840000165,
+   -6.416606600000097
+  ],
+  "thirds_positive": 0,
+  "exits": {
+   "stop": 325,
+   "target": 163
+  },
+  "net_wo_best3": -23.715639360000026,
+  "atr_pts": 0.15821163918685172,
+  "random": {
+   "p95_pf": 0.996,
+   "median_pf": 0.847,
+   "share_ge_real": 0.41,
+   "opposite_all_pf": 0.835
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 234,
+    "win_pct": 27.8,
+    "pf": 0.79,
+    "avg_r": -0.321,
+    "net_pts": -12.8679
+   },
+   "sell": {
+    "n": 254,
+    "win_pct": 38.6,
+    "pf": 0.95,
+    "avg_r": 0.011,
+    "net_pts": -3.4203
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 162,
+    "win_pct": 34.6,
+    "pf": 1.04,
+    "avg_r": -0.109,
+    "net_pts": 1.5167
+   },
+   "ldn_ny": {
+    "n": 109,
+    "win_pct": 31.2,
+    "pf": 0.88,
+    "avg_r": -0.17,
+    "net_pts": -4.1874
+   },
+   "london": {
+    "n": 99,
+    "win_pct": 28.3,
+    "pf": 0.59,
+    "avg_r": -0.318,
+    "net_pts": -9.6145
+   },
+   "newyork": {
+    "n": 81,
+    "win_pct": 39.5,
+    "pf": 1.01,
+    "avg_r": -0.003,
+    "net_pts": 0.2013
+   },
+   "off": {
+    "n": 37,
+    "win_pct": 35.1,
+    "pf": 0.59,
+    "avg_r": -0.12,
+    "net_pts": -4.2042
+   }
+  },
+  "data_sha256": "2efcb7e5c3d8492755aa974b5c9cea80110f613c64e49130352476fd7be7e79b"
+ },
+ {
+  "market": "silver",
+  "tf": 5,
+  "variant": "ema=25",
+  "params": {
+   "tf": 5,
+   "ema": 25,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 602,
+  "skipped": 140,
+  "trades": 462,
+  "win_pct": 34.6,
+  "pf": 0.894,
+  "pf_gross": 1.042,
+  "avg_r": -0.109,
+  "median_r": -1.081,
+  "avg_net_pts": -0.027244822943722557,
+  "total_net_pts": -12.587108199999822,
+  "total_gross_pts": 4.540000000000184,
+  "fees_pct_of_gross_abs": 7.8,
+  "avg_risk_pts": 0.3558874458874523,
+  "max_dd_pts": -15.602491519999848,
+  "worst_streak": 9,
+  "median_hold_min": 41.0,
+  "thirds_net_pts": [
+   -2.209139959999773,
+   -7.730377120000117,
+   -2.647591119999924
+  ],
+  "thirds_positive": 0,
+  "exits": {
+   "stop": 302,
+   "target": 160
+  },
+  "net_wo_best3": -20.21488847999983,
+  "atr_pts": 0.15821163918685172,
+  "random": {
+   "p95_pf": 1.015,
+   "median_pf": 0.877,
+   "share_ge_real": 0.4,
+   "opposite_all_pf": 0.832
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 218,
+    "win_pct": 29.4,
+    "pf": 0.77,
+    "avg_r": -0.27,
+    "net_pts": -13.4044
+   },
+   "sell": {
+    "n": 244,
+    "win_pct": 39.3,
+    "pf": 1.01,
+    "avg_r": 0.035,
+    "net_pts": 0.8173
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 153,
+    "win_pct": 36.6,
+    "pf": 1.13,
+    "avg_r": -0.04,
+    "net_pts": 5.0623
+   },
+   "ldn_ny": {
+    "n": 105,
+    "win_pct": 28.6,
+    "pf": 0.78,
+    "avg_r": -0.247,
+    "net_pts": -7.9587
+   },
+   "london": {
+    "n": 92,
+    "win_pct": 32.6,
+    "pf": 0.73,
+    "avg_r": -0.199,
+    "net_pts": -5.2406
+   },
+   "newyork": {
+    "n": 70,
+    "win_pct": 42.9,
+    "pf": 1.05,
+    "avg_r": 0.107,
+    "net_pts": 0.6272
+   },
+   "off": {
+    "n": 42,
+    "win_pct": 33.3,
+    "pf": 0.55,
+    "avg_r": -0.177,
+    "net_pts": -5.0772
+   }
+  },
+  "data_sha256": "2efcb7e5c3d8492755aa974b5c9cea80110f613c64e49130352476fd7be7e79b"
+ },
+ {
+  "market": "crude",
+  "tf": 3,
+  "variant": "0.1",
+  "params": {
+   "tf": 3,
+   "ema": 20,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 754,
+  "skipped": 195,
+  "trades": 559,
+  "win_pct": 33.5,
+  "pf": 0.799,
+  "pf_gross": 0.955,
+  "avg_r": -0.206,
+  "median_r": -1.102,
+  "avg_net_pts": -0.05082322933810345,
+  "total_net_pts": -28.41018519999983,
+  "total_gross_pts": -5.619999999999834,
+  "fees_pct_of_gross_abs": 9.3,
+  "avg_risk_pts": 0.3274239713774698,
+  "max_dd_pts": -35.0444451800001,
+  "worst_streak": 21,
+  "median_hold_min": 24.0,
+  "thirds_net_pts": [
+   -3.27881983999969,
+   -15.256268300000183,
+   -9.875097059999959
+  ],
+  "thirds_positive": 0,
+  "exits": {
+   "target": 187,
+   "stop": 372
+  },
+  "net_wo_best3": -38.60326975999992,
+  "atr_pts": 0.15533467608180956,
+  "random": {
+   "p95_pf": 0.959,
+   "median_pf": 0.827,
+   "share_ge_real": 0.67,
+   "opposite_all_pf": 0.862
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 301,
+    "win_pct": 32.6,
+    "pf": 0.82,
+    "avg_r": -0.204,
+    "net_pts": -13.4627
+   },
+   "sell": {
+    "n": 258,
+    "win_pct": 34.5,
+    "pf": 0.77,
+    "avg_r": -0.208,
+    "net_pts": -14.9475
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 165,
+    "win_pct": 31.5,
+    "pf": 0.61,
+    "avg_r": -0.276,
+    "net_pts": -13.0291
+   },
+   "ldn_ny": {
+    "n": 105,
+    "win_pct": 37.1,
+    "pf": 0.97,
+    "avg_r": -0.008,
+    "net_pts": -0.9322
+   },
+   "london": {
+    "n": 148,
+    "win_pct": 35.1,
+    "pf": 0.99,
+    "avg_r": -0.102,
+    "net_pts": -0.2462
+   },
+   "newyork": {
+    "n": 114,
+    "win_pct": 31.6,
+    "pf": 0.66,
+    "avg_r": -0.39,
+    "net_pts": -10.9765
+   },
+   "off": {
+    "n": 27,
+    "win_pct": 29.6,
+    "pf": 0.44,
+    "avg_r": -0.338,
+    "net_pts": -3.2262
+   }
+  },
+  "data_sha256": "966eabbf0c897f8ac3185e183edef142e162ca5fc2280789eb6e2c74a74d3cf5"
+ },
+ {
+  "market": "crude",
+  "tf": 4,
+  "variant": "0.1",
+  "params": {
+   "tf": 4,
+   "ema": 20,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 590,
+  "skipped": 148,
+  "trades": 442,
+  "win_pct": 35.3,
+  "pf": 0.935,
+  "pf_gross": 1.094,
+  "avg_r": -0.115,
+  "median_r": -1.091,
+  "avg_net_pts": -0.01783323868778183,
+  "total_net_pts": -7.882291499999568,
+  "total_gross_pts": 10.210000000000434,
+  "fees_pct_of_gross_abs": 7.9,
+  "avg_risk_pts": 0.3757692307692411,
+  "max_dd_pts": -16.734566019999708,
+  "worst_streak": 14,
+  "median_hold_min": 33.0,
+  "thirds_net_pts": [
+   -1.1016645199998008,
+   1.3849767200002345,
+   -8.165603700000002
+  ],
+  "thirds_positive": 1,
+  "exits": {
+   "stop": 286,
+   "target": 156
+  },
+  "net_wo_best3": -16.895725339999643,
+  "atr_pts": 0.18276424258530677,
+  "random": {
+   "p95_pf": 0.953,
+   "median_pf": 0.8,
+   "share_ge_real": 0.065,
+   "opposite_all_pf": 0.668
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 223,
+    "win_pct": 35.0,
+    "pf": 1.1,
+    "avg_r": -0.119,
+    "net_pts": 5.5183
+   },
+   "sell": {
+    "n": 219,
+    "win_pct": 35.6,
+    "pf": 0.8,
+    "avg_r": -0.11,
+    "net_pts": -13.4006
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 123,
+    "win_pct": 35.0,
+    "pf": 0.89,
+    "avg_r": -0.146,
+    "net_pts": -2.9094
+   },
+   "ldn_ny": {
+    "n": 85,
+    "win_pct": 37.6,
+    "pf": 1.06,
+    "avg_r": 0.018,
+    "net_pts": 1.9639
+   },
+   "london": {
+    "n": 108,
+    "win_pct": 37.0,
+    "pf": 1.21,
+    "avg_r": -0.026,
+    "net_pts": 5.343
+   },
+   "newyork": {
+    "n": 93,
+    "win_pct": 30.1,
+    "pf": 0.55,
+    "avg_r": -0.314,
+    "net_pts": -14.9042
+   },
+   "off": {
+    "n": 33,
+    "win_pct": 39.4,
+    "pf": 1.52,
+    "avg_r": -0.067,
+    "net_pts": 2.6244
+   }
+  },
+  "data_sha256": "966eabbf0c897f8ac3185e183edef142e162ca5fc2280789eb6e2c74a74d3cf5"
+ },
+ {
+  "market": "crude",
+  "tf": 6,
+  "variant": "0.1",
+  "params": {
+   "tf": 6,
+   "ema": 20,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 447,
+  "skipped": 126,
+  "trades": 321,
+  "win_pct": 33.6,
+  "pf": 0.997,
+  "pf_gross": 1.127,
+  "avg_r": -0.146,
+  "median_r": -1.081,
+  "avg_net_pts": -0.0011861029906534966,
+  "total_net_pts": -0.3807390599997724,
+  "total_gross_pts": 12.750000000000227,
+  "fees_pct_of_gross_abs": 6.1,
+  "avg_risk_pts": 0.47990654205608463,
+  "max_dd_pts": -25.510953360000123,
+  "worst_streak": 13,
+  "median_hold_min": 42.0,
+  "thirds_net_pts": [
+   16.193137200000177,
+   -14.83659474000002,
+   -1.7372815199999243
+  ],
+  "thirds_positive": 1,
+  "exits": {
+   "stop": 213,
+   "target": 108
+  },
+  "net_wo_best3": -15.234210659999832,
+  "atr_pts": 0.22726049027914158,
+  "random": {
+   "p95_pf": 1.076,
+   "median_pf": 0.87,
+   "share_ge_real": 0.155,
+   "opposite_all_pf": 0.749
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 156,
+    "win_pct": 32.7,
+    "pf": 1.13,
+    "avg_r": -0.147,
+    "net_pts": 6.3043
+   },
+   "sell": {
+    "n": 165,
+    "win_pct": 34.5,
+    "pf": 0.89,
+    "avg_r": -0.144,
+    "net_pts": -6.6851
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 102,
+    "win_pct": 38.2,
+    "pf": 1.29,
+    "avg_r": -0.012,
+    "net_pts": 7.4226
+   },
+   "ldn_ny": {
+    "n": 66,
+    "win_pct": 39.4,
+    "pf": 1.27,
+    "avg_r": 0.1,
+    "net_pts": 7.771
+   },
+   "london": {
+    "n": 79,
+    "win_pct": 22.8,
+    "pf": 0.54,
+    "avg_r": -0.433,
+    "net_pts": -12.919
+   },
+   "newyork": {
+    "n": 55,
+    "win_pct": 34.5,
+    "pf": 0.69,
+    "avg_r": -0.254,
+    "net_pts": -7.3905
+   },
+   "off": {
+    "n": 19,
+    "win_pct": 31.6,
+    "pf": 2.28,
+    "avg_r": -0.211,
+    "net_pts": 4.7351
+   }
+  },
+  "data_sha256": "966eabbf0c897f8ac3185e183edef142e162ca5fc2280789eb6e2c74a74d3cf5"
+ },
+ {
+  "market": "crude",
+  "tf": 10,
+  "variant": "0.1",
+  "params": {
+   "tf": 10,
+   "ema": 20,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 235,
+  "skipped": 59,
+  "trades": 176,
+  "win_pct": 38.6,
+  "pf": 1.13,
+  "pf_gross": 1.235,
+  "avg_r": 0.002,
+  "median_r": -1.046,
+  "avg_net_pts": 0.05765875477272828,
+  "total_net_pts": 10.147940840000176,
+  "total_gross_pts": 17.400000000000176,
+  "fees_pct_of_gross_abs": 4.4,
+  "avg_risk_pts": 0.649829545454555,
+  "max_dd_pts": -13.074289660000112,
+  "worst_streak": 10,
+  "median_hold_min": 87.5,
+  "thirds_net_pts": [
+   12.360557200000112,
+   -2.1623586399998747,
+   -0.05025772000006459
+  ],
+  "thirds_positive": 1,
+  "exits": {
+   "stop": 108,
+   "target": 68
+  },
+  "net_wo_best3": -11.777332119999876,
+  "atr_pts": 0.29978576047572064,
+  "random": {
+   "p95_pf": 1.169,
+   "median_pf": 0.888,
+   "share_ge_real": 0.095,
+   "opposite_all_pf": 0.674
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": true,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 97,
+    "win_pct": 36.1,
+    "pf": 1.04,
+    "avg_r": -0.041,
+    "net_pts": 1.7745
+   },
+   "sell": {
+    "n": 79,
+    "win_pct": 41.8,
+    "pf": 1.23,
+    "avg_r": 0.055,
+    "net_pts": 8.3735
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 58,
+    "win_pct": 41.4,
+    "pf": 1.93,
+    "avg_r": 0.119,
+    "net_pts": 15.4538
+   },
+   "ldn_ny": {
+    "n": 27,
+    "win_pct": 33.3,
+    "pf": 1.2,
+    "avg_r": -0.058,
+    "net_pts": 3.0314
+   },
+   "london": {
+    "n": 41,
+    "win_pct": 39.0,
+    "pf": 0.92,
+    "avg_r": 0.088,
+    "net_pts": -1.5892
+   },
+   "newyork": {
+    "n": 37,
+    "win_pct": 29.7,
+    "pf": 0.56,
+    "avg_r": -0.489,
+    "net_pts": -10.5691
+   },
+   "off": {
+    "n": 13,
+    "win_pct": 61.5,
+    "pf": 2.35,
+    "avg_r": 0.728,
+    "net_pts": 3.8211
+   }
+  },
+  "data_sha256": "966eabbf0c897f8ac3185e183edef142e162ca5fc2280789eb6e2c74a74d3cf5"
+ },
+ {
+  "market": "crude",
+  "tf": 15,
+  "variant": "0.1",
+  "params": {
+   "tf": 15,
+   "ema": 20,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 170,
+  "skipped": 41,
+  "trades": 129,
+  "win_pct": 30.2,
+  "pf": 0.709,
+  "pf_gross": 0.773,
+  "avg_r": -0.225,
+  "median_r": -1.051,
+  "avg_net_pts": -0.15802303209302485,
+  "total_net_pts": -20.384971140000204,
+  "total_gross_pts": -15.090000000000202,
+  "fees_pct_of_gross_abs": 4.5,
+  "avg_risk_pts": 0.679612403100785,
+  "max_dd_pts": -21.76200342000022,
+  "worst_streak": 7,
+  "median_hold_min": 104.0,
+  "thirds_net_pts": [
+   -4.546375080000046,
+   -11.478289520000121,
+   -4.3603065400000345
+  ],
+  "thirds_positive": 0,
+  "exits": {
+   "stop": 90,
+   "target": 39
+  },
+  "net_wo_best3": -29.21679546000027,
+  "atr_pts": 0.3737871166724824,
+  "random": {
+   "p95_pf": 1.046,
+   "median_pf": 0.8,
+   "share_ge_real": 0.705,
+   "opposite_all_pf": 0.902
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 66,
+    "win_pct": 36.4,
+    "pf": 1.02,
+    "avg_r": -0.048,
+    "net_pts": 0.6606
+   },
+   "sell": {
+    "n": 63,
+    "win_pct": 23.8,
+    "pf": 0.43,
+    "avg_r": -0.409,
+    "net_pts": -21.0456
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 37,
+    "win_pct": 27.0,
+    "pf": 0.39,
+    "avg_r": -0.296,
+    "net_pts": -9.6376
+   },
+   "ldn_ny": {
+    "n": 25,
+    "win_pct": 28.0,
+    "pf": 0.66,
+    "avg_r": -0.321,
+    "net_pts": -5.4973
+   },
+   "london": {
+    "n": 35,
+    "win_pct": 25.7,
+    "pf": 0.85,
+    "avg_r": -0.309,
+    "net_pts": -2.9533
+   },
+   "newyork": {
+    "n": 28,
+    "win_pct": 39.3,
+    "pf": 0.85,
+    "avg_r": -0.032,
+    "net_pts": -2.5143
+   },
+   "off": {
+    "n": 4,
+    "win_pct": 50.0,
+    "pf": 1.09,
+    "avg_r": 0.425,
+    "net_pts": 0.2175
+   }
+  },
+  "data_sha256": "966eabbf0c897f8ac3185e183edef142e162ca5fc2280789eb6e2c74a74d3cf5"
+ },
+ {
+  "market": "crude",
+  "tf": 5,
+  "variant": "ema=18",
+  "params": {
+   "tf": 5,
+   "ema": 18,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 516,
+  "skipped": 124,
+  "trades": 392,
+  "win_pct": 36.7,
+  "pf": 1.0,
+  "pf_gross": 1.16,
+  "avg_r": -0.049,
+  "median_r": -1.08,
+  "avg_net_pts": 5.830709183793642e-05,
+  "total_net_pts": 0.022856380000471077,
+  "total_gross_pts": 16.010000000000474,
+  "fees_pct_of_gross_abs": 7.4,
+  "avg_risk_pts": 0.40040816326531614,
+  "max_dd_pts": -14.842888980000101,
+  "worst_streak": 13,
+  "median_hold_min": 33.5,
+  "thirds_net_pts": [
+   0.04435494000006335,
+   1.533198660000176,
+   -1.554697219999767
+  ],
+  "thirds_positive": 2,
+  "exits": {
+   "stop": 248,
+   "target": 144
+  },
+  "net_wo_best3": -9.953008259999578,
+  "atr_pts": 0.20608912374572336,
+  "random": {
+   "p95_pf": 1.016,
+   "median_pf": 0.838,
+   "share_ge_real": 0.07,
+   "opposite_all_pf": 0.726
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": true,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 188,
+    "win_pct": 36.2,
+    "pf": 1.16,
+    "avg_r": -0.055,
+    "net_pts": 8.1861
+   },
+   "sell": {
+    "n": 204,
+    "win_pct": 37.3,
+    "pf": 0.86,
+    "avg_r": -0.043,
+    "net_pts": -8.1632
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 123,
+    "win_pct": 39.0,
+    "pf": 1.1,
+    "avg_r": -0.01,
+    "net_pts": 2.3339
+   },
+   "ldn_ny": {
+    "n": 77,
+    "win_pct": 28.6,
+    "pf": 0.77,
+    "avg_r": -0.248,
+    "net_pts": -6.2278
+   },
+   "london": {
+    "n": 83,
+    "win_pct": 38.6,
+    "pf": 1.18,
+    "avg_r": 0.018,
+    "net_pts": 3.8064
+   },
+   "newyork": {
+    "n": 79,
+    "win_pct": 39.2,
+    "pf": 0.85,
+    "avg_r": 0.025,
+    "net_pts": -4.6248
+   },
+   "off": {
+    "n": 30,
+    "win_pct": 36.7,
+    "pf": 1.74,
+    "avg_r": -0.078,
+    "net_pts": 4.7351
+   }
+  },
+  "data_sha256": "966eabbf0c897f8ac3185e183edef142e162ca5fc2280789eb6e2c74a74d3cf5"
+ },
+ {
+  "market": "crude",
+  "tf": 5,
+  "variant": "ema=21",
+  "params": {
+   "tf": 5,
+   "ema": 21,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 479,
+  "skipped": 113,
+  "trades": 366,
+  "win_pct": 34.4,
+  "pf": 0.971,
+  "pf_gross": 1.124,
+  "avg_r": -0.114,
+  "median_r": -1.082,
+  "avg_net_pts": -0.008423022732239863,
+  "total_net_pts": -3.08282631999979,
+  "total_gross_pts": 11.820000000000206,
+  "fees_pct_of_gross_abs": 7.3,
+  "avg_risk_pts": 0.40770491803279696,
+  "max_dd_pts": -22.3962489600001,
+  "worst_streak": 14,
+  "median_hold_min": 32.0,
+  "thirds_net_pts": [
+   8.28968030000016,
+   -7.903208500000044,
+   -3.4692981199999062
+  ],
+  "thirds_positive": 1,
+  "exits": {
+   "stop": 240,
+   "target": 126
+  },
+  "net_wo_best3": -13.11533739999986,
+  "atr_pts": 0.20608912374572336,
+  "random": {
+   "p95_pf": 1.094,
+   "median_pf": 0.884,
+   "share_ge_real": 0.245,
+   "opposite_all_pf": 0.816
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 183,
+    "win_pct": 33.9,
+    "pf": 1.03,
+    "avg_r": -0.123,
+    "net_pts": 1.6487
+   },
+   "sell": {
+    "n": 183,
+    "win_pct": 35.0,
+    "pf": 0.91,
+    "avg_r": -0.104,
+    "net_pts": -4.7316
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 117,
+    "win_pct": 37.6,
+    "pf": 1.04,
+    "avg_r": -0.058,
+    "net_pts": 0.854
+   },
+   "ldn_ny": {
+    "n": 75,
+    "win_pct": 22.7,
+    "pf": 0.67,
+    "avg_r": -0.428,
+    "net_pts": -9.5487
+   },
+   "london": {
+    "n": 78,
+    "win_pct": 39.7,
+    "pf": 1.29,
+    "avg_r": 0.062,
+    "net_pts": 6.0716
+   },
+   "newyork": {
+    "n": 72,
+    "win_pct": 34.7,
+    "pf": 0.78,
+    "avg_r": -0.093,
+    "net_pts": -6.1196
+   },
+   "off": {
+    "n": 24,
+    "win_pct": 37.5,
+    "pf": 2.12,
+    "avg_r": -0.032,
+    "net_pts": 5.6599
+   }
+  },
+  "data_sha256": "966eabbf0c897f8ac3185e183edef142e162ca5fc2280789eb6e2c74a74d3cf5"
+ },
+ {
+  "market": "crude",
+  "tf": 5,
+  "variant": "ema=25",
+  "params": {
+   "tf": 5,
+   "ema": 25,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 435,
+  "skipped": 103,
+  "trades": 332,
+  "win_pct": 34.0,
+  "pf": 0.939,
+  "pf_gross": 1.09,
+  "avg_r": -0.132,
+  "median_r": -1.084,
+  "avg_net_pts": -0.017399234216866906,
+  "total_net_pts": -5.776545759999813,
+  "total_gross_pts": 7.720000000000184,
+  "fees_pct_of_gross_abs": 7.5,
+  "avg_risk_pts": 0.3993975903614558,
+  "max_dd_pts": -21.115960999999977,
+  "worst_streak": 11,
+  "median_hold_min": 34.0,
+  "thirds_net_pts": [
+   9.447742580000233,
+   -7.848057320000099,
+   -7.376231019999944
+  ],
+  "thirds_positive": 1,
+  "exits": {
+   "stop": 219,
+   "target": 113
+  },
+  "net_wo_best3": -16.3084904399999,
+  "atr_pts": 0.20608912374572336,
+  "random": {
+   "p95_pf": 1.061,
+   "median_pf": 0.836,
+   "share_ge_real": 0.205,
+   "opposite_all_pf": 0.737
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 162,
+    "win_pct": 35.8,
+    "pf": 1.0,
+    "avg_r": -0.075,
+    "net_pts": 0.2331
+   },
+   "sell": {
+    "n": 170,
+    "win_pct": 32.4,
+    "pf": 0.87,
+    "avg_r": -0.186,
+    "net_pts": -6.0097
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 104,
+    "win_pct": 37.5,
+    "pf": 1.03,
+    "avg_r": -0.066,
+    "net_pts": 0.6004
+   },
+   "ldn_ny": {
+    "n": 64,
+    "win_pct": 21.9,
+    "pf": 0.75,
+    "avg_r": -0.446,
+    "net_pts": -6.3556
+   },
+   "london": {
+    "n": 70,
+    "win_pct": 37.1,
+    "pf": 1.0,
+    "avg_r": -0.017,
+    "net_pts": -0.0827
+   },
+   "newyork": {
+    "n": 72,
+    "win_pct": 34.7,
+    "pf": 0.79,
+    "avg_r": -0.116,
+    "net_pts": -5.0309
+   },
+   "off": {
+    "n": 22,
+    "win_pct": 40.9,
+    "pf": 2.17,
+    "avg_r": 0.056,
+    "net_pts": 5.0923
+   }
+  },
+  "data_sha256": "966eabbf0c897f8ac3185e183edef142e162ca5fc2280789eb6e2c74a74d3cf5"
+ },
+ {
+  "market": "natgas",
+  "tf": 3,
+  "variant": "0.1",
+  "params": {
+   "tf": 3,
+   "ema": 20,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 466,
+  "skipped": 137,
+  "trades": 329,
+  "win_pct": 30.4,
+  "pf": 0.592,
+  "pf_gross": 0.839,
+  "avg_r": -0.431,
+  "median_r": -1.213,
+  "avg_net_pts": -0.003974217525835852,
+  "total_net_pts": -1.3075175659999951,
+  "total_gross_pts": -0.41499999999999515,
+  "fees_pct_of_gross_abs": 18.8,
+  "avg_risk_pts": 0.01096048632218825,
+  "max_dd_pts": -1.3911903419999934,
+  "worst_streak": 12,
+  "median_hold_min": 35.0,
+  "thirds_net_pts": [
+   -0.25035438200000226,
+   -0.7221693279999949,
+   -0.3349938559999978
+  ],
+  "thirds_positive": 0,
+  "exits": {
+   "target": 100,
+   "stop": 229
+  },
+  "net_wo_best3": -1.5014277859999938,
+  "atr_pts": 0.0033572171579560606,
+  "random": {
+   "p95_pf": 0.814,
+   "median_pf": 0.675,
+   "share_ge_real": 0.835,
+   "opposite_all_pf": 0.755
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 173,
+    "win_pct": 28.3,
+    "pf": 0.53,
+    "avg_r": -0.501,
+    "net_pts": -0.8115
+   },
+   "sell": {
+    "n": 156,
+    "win_pct": 32.7,
+    "pf": 0.67,
+    "avg_r": -0.353,
+    "net_pts": -0.496
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 75,
+    "win_pct": 26.7,
+    "pf": 0.4,
+    "avg_r": -0.646,
+    "net_pts": -0.3131
+   },
+   "ldn_ny": {
+    "n": 78,
+    "win_pct": 34.6,
+    "pf": 0.68,
+    "avg_r": -0.168,
+    "net_pts": -0.3298
+   },
+   "london": {
+    "n": 80,
+    "win_pct": 31.2,
+    "pf": 0.54,
+    "avg_r": -0.409,
+    "net_pts": -0.3163
+   },
+   "newyork": {
+    "n": 81,
+    "win_pct": 29.6,
+    "pf": 0.58,
+    "avg_r": -0.474,
+    "net_pts": -0.3488
+   },
+   "off": {
+    "n": 15,
+    "win_pct": 26.7,
+    "pf": 1.0,
+    "avg_r": -0.602,
+    "net_pts": 0.0005
+   }
+  },
+  "data_sha256": "82a6622520fb1da909d79e3b4951ea93c964b17484c5196be744aeefed55db43"
+ },
+ {
+  "market": "natgas",
+  "tf": 4,
+  "variant": "0.1",
+  "params": {
+   "tf": 4,
+   "ema": 20,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 408,
+  "skipped": 127,
+  "trades": 281,
+  "win_pct": 31.7,
+  "pf": 0.593,
+  "pf_gross": 0.822,
+  "avg_r": -0.377,
+  "median_r": -1.191,
+  "avg_net_pts": -0.0042275147615658416,
+  "total_net_pts": -1.1879316480000015,
+  "total_gross_pts": -0.4260000000000015,
+  "fees_pct_of_gross_abs": 17.4,
+  "avg_risk_pts": 0.01187544483985744,
+  "max_dd_pts": -1.256189089999996,
+  "worst_streak": 12,
+  "median_hold_min": 49.0,
+  "thirds_net_pts": [
+   -0.3048595580000051,
+   -0.8738268139999928,
+   -0.009245276000003622
+  ],
+  "thirds_positive": 0,
+  "exits": {
+   "target": 89,
+   "stop": 192
+  },
+  "net_wo_best3": -1.3657148999999997,
+  "atr_pts": 0.003982604961177586,
+  "random": {
+   "p95_pf": 0.742,
+   "median_pf": 0.616,
+   "share_ge_real": 0.665,
+   "opposite_all_pf": 0.652
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 138,
+    "win_pct": 34.1,
+    "pf": 0.71,
+    "avg_r": -0.327,
+    "net_pts": -0.3859
+   },
+   "sell": {
+    "n": 143,
+    "win_pct": 29.4,
+    "pf": 0.49,
+    "avg_r": -0.424,
+    "net_pts": -0.8021
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 65,
+    "win_pct": 38.5,
+    "pf": 0.68,
+    "avg_r": -0.287,
+    "net_pts": -0.1271
+   },
+   "ldn_ny": {
+    "n": 69,
+    "win_pct": 34.8,
+    "pf": 0.83,
+    "avg_r": -0.165,
+    "net_pts": -0.1581
+   },
+   "london": {
+    "n": 65,
+    "win_pct": 35.4,
+    "pf": 0.56,
+    "avg_r": -0.242,
+    "net_pts": -0.273
+   },
+   "newyork": {
+    "n": 65,
+    "win_pct": 23.1,
+    "pf": 0.38,
+    "avg_r": -0.656,
+    "net_pts": -0.4655
+   },
+   "off": {
+    "n": 17,
+    "win_pct": 11.8,
+    "pf": 0.25,
+    "avg_r": -1.026,
+    "net_pts": -0.1642
+   }
+  },
+  "data_sha256": "82a6622520fb1da909d79e3b4951ea93c964b17484c5196be744aeefed55db43"
+ },
+ {
+  "market": "natgas",
+  "tf": 6,
+  "variant": "0.1",
+  "params": {
+   "tf": 6,
+   "ema": 20,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 300,
+  "skipped": 79,
+  "trades": 221,
+  "win_pct": 28.1,
+  "pf": 0.556,
+  "pf_gross": 0.746,
+  "avg_r": -0.421,
+  "median_r": -1.174,
+  "avg_net_pts": -0.005172465502262428,
+  "total_net_pts": -1.1431148759999965,
+  "total_gross_pts": -0.5439999999999965,
+  "fees_pct_of_gross_abs": 16.0,
+  "avg_risk_pts": 0.013298642533936436,
+  "max_dd_pts": -1.1677614159999958,
+  "worst_streak": 14,
+  "median_hold_min": 52.0,
+  "thirds_net_pts": [
+   -0.36816541199999686,
+   -0.3509586640000054,
+   -0.4239907999999942
+  ],
+  "thirds_positive": 0,
+  "exits": {
+   "target": 62,
+   "stop": 159
+  },
+  "net_wo_best3": -1.3229280999999953,
+  "atr_pts": 0.005088561388791265,
+  "random": {
+   "p95_pf": 0.84,
+   "median_pf": 0.7,
+   "share_ge_real": 0.965,
+   "opposite_all_pf": 0.845
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 108,
+    "win_pct": 25.9,
+    "pf": 0.47,
+    "avg_r": -0.498,
+    "net_pts": -0.6493
+   },
+   "sell": {
+    "n": 113,
+    "win_pct": 30.1,
+    "pf": 0.63,
+    "avg_r": -0.348,
+    "net_pts": -0.4939
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 49,
+    "win_pct": 22.4,
+    "pf": 0.32,
+    "avg_r": -0.675,
+    "net_pts": -0.3029
+   },
+   "ldn_ny": {
+    "n": 57,
+    "win_pct": 35.1,
+    "pf": 0.86,
+    "avg_r": -0.123,
+    "net_pts": -0.1157
+   },
+   "london": {
+    "n": 57,
+    "win_pct": 29.8,
+    "pf": 0.46,
+    "avg_r": -0.378,
+    "net_pts": -0.3421
+   },
+   "newyork": {
+    "n": 53,
+    "win_pct": 24.5,
+    "pf": 0.43,
+    "avg_r": -0.516,
+    "net_pts": -0.3608
+   },
+   "off": {
+    "n": 5,
+    "win_pct": 20.0,
+    "pf": 0.41,
+    "avg_r": -0.817,
+    "net_pts": -0.0216
+   }
+  },
+  "data_sha256": "82a6622520fb1da909d79e3b4951ea93c964b17484c5196be744aeefed55db43"
+ },
+ {
+  "market": "natgas",
+  "tf": 10,
+  "variant": "0.1",
+  "params": {
+   "tf": 10,
+   "ema": 20,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 160,
+  "skipped": 34,
+  "trades": 126,
+  "win_pct": 27.0,
+  "pf": 0.637,
+  "pf_gross": 0.796,
+  "avg_r": -0.401,
+  "median_r": -1.143,
+  "avg_net_pts": -0.0052456503174602796,
+  "total_net_pts": -0.6609519399999952,
+  "total_gross_pts": -0.3199999999999954,
+  "fees_pct_of_gross_abs": 12.1,
+  "avg_risk_pts": 0.01742063492063469,
+  "max_dd_pts": -0.6926796199999948,
+  "worst_streak": 12,
+  "median_hold_min": 108.5,
+  "thirds_net_pts": [
+   -0.41929726199999656,
+   -0.2431933499999973,
+   0.0015386719999985511
+  ],
+  "thirds_positive": 1,
+  "exits": {
+   "stop": 92,
+   "target": 34
+  },
+  "net_wo_best3": -0.9267927759999947,
+  "atr_pts": 0.006927401232938488,
+  "random": {
+   "p95_pf": 0.943,
+   "median_pf": 0.723,
+   "share_ge_real": 0.74,
+   "opposite_all_pf": 0.803
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 65,
+    "win_pct": 24.6,
+    "pf": 0.71,
+    "avg_r": -0.487,
+    "net_pts": -0.259
+   },
+   "sell": {
+    "n": 61,
+    "win_pct": 29.5,
+    "pf": 0.57,
+    "avg_r": -0.31,
+    "net_pts": -0.402
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 33,
+    "win_pct": 15.2,
+    "pf": 0.23,
+    "avg_r": -0.848,
+    "net_pts": -0.2722
+   },
+   "ldn_ny": {
+    "n": 39,
+    "win_pct": 25.6,
+    "pf": 0.72,
+    "avg_r": -0.346,
+    "net_pts": -0.2338
+   },
+   "london": {
+    "n": 25,
+    "win_pct": 36.0,
+    "pf": 0.67,
+    "avg_r": -0.146,
+    "net_pts": -0.0963
+   },
+   "newyork": {
+    "n": 22,
+    "win_pct": 40.9,
+    "pf": 1.02,
+    "avg_r": 0.024,
+    "net_pts": 0.0053
+   },
+   "off": {
+    "n": 7,
+    "win_pct": 14.3,
+    "pf": 0.28,
+    "avg_r": -0.843,
+    "net_pts": -0.064
+   }
+  },
+  "data_sha256": "82a6622520fb1da909d79e3b4951ea93c964b17484c5196be744aeefed55db43"
+ },
+ {
+  "market": "natgas",
+  "tf": 15,
+  "variant": "0.1",
+  "params": {
+   "tf": 15,
+   "ema": 20,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 132,
+  "skipped": 37,
+  "trades": 95,
+  "win_pct": 31.6,
+  "pf": 0.708,
+  "pf_gross": 0.859,
+  "avg_r": -0.245,
+  "median_r": -1.099,
+  "avg_net_pts": -0.0047364028842104946,
+  "total_net_pts": -0.449958273999997,
+  "total_gross_pts": -0.19299999999999695,
+  "fees_pct_of_gross_abs": 10.1,
+  "avg_risk_pts": 0.020536842105262954,
+  "max_dd_pts": -0.5082253339999986,
+  "worst_streak": 9,
+  "median_hold_min": 116.0,
+  "thirds_net_pts": [
+   -0.00407353799999741,
+   -0.18549478000000116,
+   -0.26038995599999837
+  ],
+  "thirds_positive": 0,
+  "exits": {
+   "stop": 65,
+   "target": 30
+  },
+  "net_wo_best3": -0.741894689999997,
+  "atr_pts": 0.008899872647774299,
+  "random": {
+   "p95_pf": 1.037,
+   "median_pf": 0.739,
+   "share_ge_real": 0.565,
+   "opposite_all_pf": 0.815
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": false,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 42,
+    "win_pct": 28.6,
+    "pf": 0.59,
+    "avg_r": -0.341,
+    "net_pts": -0.2576
+   },
+   "sell": {
+    "n": 53,
+    "win_pct": 34.0,
+    "pf": 0.79,
+    "avg_r": -0.168,
+    "net_pts": -0.1924
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 21,
+    "win_pct": 33.3,
+    "pf": 0.64,
+    "avg_r": -0.302,
+    "net_pts": -0.0682
+   },
+   "ldn_ny": {
+    "n": 23,
+    "win_pct": 30.4,
+    "pf": 0.83,
+    "avg_r": -0.184,
+    "net_pts": -0.1
+   },
+   "london": {
+    "n": 24,
+    "win_pct": 29.2,
+    "pf": 0.63,
+    "avg_r": -0.324,
+    "net_pts": -0.1256
+   },
+   "newyork": {
+    "n": 23,
+    "win_pct": 30.4,
+    "pf": 0.62,
+    "avg_r": -0.253,
+    "net_pts": -0.1444
+   },
+   "off": {
+    "n": 4,
+    "win_pct": 50.0,
+    "pf": 0.71,
+    "avg_r": 0.233,
+    "net_pts": -0.0118
+   }
+  },
+  "data_sha256": "82a6622520fb1da909d79e3b4951ea93c964b17484c5196be744aeefed55db43"
+ },
+ {
+  "market": "natgas",
+  "tf": 5,
+  "variant": "ema=18",
+  "params": {
+   "tf": 5,
+   "ema": 18,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 339,
+  "skipped": 82,
+  "trades": 257,
+  "win_pct": 28.4,
+  "pf": 0.547,
+  "pf_gross": 0.75,
+  "avg_r": -0.456,
+  "median_r": -1.197,
+  "avg_net_pts": -0.004975082754863807,
+  "total_net_pts": -1.2785962679999985,
+  "total_gross_pts": -0.5819999999999985,
+  "fees_pct_of_gross_abs": 17.1,
+  "avg_risk_pts": 0.012260700389104855,
+  "max_dd_pts": -1.3725301099999971,
+  "worst_streak": 14,
+  "median_hold_min": 49.0,
+  "thirds_net_pts": [
+   -0.49408770999999674,
+   -0.7189820059999992,
+   -0.0655265520000026
+  ],
+  "thirds_positive": 0,
+  "exits": {
+   "target": 73,
+   "stop": 184
+  },
+  "net_wo_best3": -1.4943653599999966,
+  "atr_pts": 0.004547079795247682,
+  "random": {
+   "p95_pf": 0.98,
+   "median_pf": 0.75,
+   "share_ge_real": 0.99,
+   "opposite_all_pf": 1.031
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 132,
+    "win_pct": 25.0,
+    "pf": 0.46,
+    "avg_r": -0.566,
+    "net_pts": -0.8129
+   },
+   "sell": {
+    "n": 125,
+    "win_pct": 32.0,
+    "pf": 0.65,
+    "avg_r": -0.34,
+    "net_pts": -0.4657
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 68,
+    "win_pct": 30.9,
+    "pf": 0.49,
+    "avg_r": -0.468,
+    "net_pts": -0.264
+   },
+   "ldn_ny": {
+    "n": 61,
+    "win_pct": 27.9,
+    "pf": 0.69,
+    "avg_r": -0.344,
+    "net_pts": -0.2881
+   },
+   "london": {
+    "n": 54,
+    "win_pct": 37.0,
+    "pf": 0.8,
+    "avg_r": -0.171,
+    "net_pts": -0.0936
+   },
+   "newyork": {
+    "n": 62,
+    "win_pct": 16.1,
+    "pf": 0.27,
+    "avg_r": -0.88,
+    "net_pts": -0.5675
+   },
+   "off": {
+    "n": 12,
+    "win_pct": 41.7,
+    "pf": 0.59,
+    "avg_r": -0.054,
+    "net_pts": -0.0654
+   }
+  },
+  "data_sha256": "82a6622520fb1da909d79e3b4951ea93c964b17484c5196be744aeefed55db43"
+ },
+ {
+  "market": "natgas",
+  "tf": 5,
+  "variant": "ema=21",
+  "params": {
+   "tf": 5,
+   "ema": 21,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 320,
+  "skipped": 74,
+  "trades": 246,
+  "win_pct": 30.5,
+  "pf": 0.566,
+  "pf_gross": 0.779,
+  "avg_r": -0.38,
+  "median_r": -1.192,
+  "avg_net_pts": -0.004688279869918694,
+  "total_net_pts": -1.153316847999999,
+  "total_gross_pts": -0.4859999999999989,
+  "fees_pct_of_gross_abs": 17.1,
+  "avg_risk_pts": 0.012345528455284343,
+  "max_dd_pts": -1.2488578999999962,
+  "worst_streak": 12,
+  "median_hold_min": 52.5,
+  "thirds_net_pts": [
+   -0.3942062179999972,
+   -0.6904233439999982,
+   -0.06868728600000353
+  ],
+  "thirds_positive": 0,
+  "exits": {
+   "target": 75,
+   "stop": 171
+  },
+  "net_wo_best3": -1.3610847599999971,
+  "atr_pts": 0.004547079795247682,
+  "random": {
+   "p95_pf": 0.923,
+   "median_pf": 0.732,
+   "share_ge_real": 0.945,
+   "opposite_all_pf": 0.928
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 128,
+    "win_pct": 26.6,
+    "pf": 0.45,
+    "avg_r": -0.489,
+    "net_pts": -0.7983
+   },
+   "sell": {
+    "n": 118,
+    "win_pct": 34.7,
+    "pf": 0.7,
+    "avg_r": -0.262,
+    "net_pts": -0.355
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 62,
+    "win_pct": 30.6,
+    "pf": 0.49,
+    "avg_r": -0.462,
+    "net_pts": -0.2458
+   },
+   "ldn_ny": {
+    "n": 58,
+    "win_pct": 31.0,
+    "pf": 0.68,
+    "avg_r": -0.244,
+    "net_pts": -0.2803
+   },
+   "london": {
+    "n": 51,
+    "win_pct": 39.2,
+    "pf": 0.8,
+    "avg_r": -0.106,
+    "net_pts": -0.0855
+   },
+   "newyork": {
+    "n": 63,
+    "win_pct": 20.6,
+    "pf": 0.35,
+    "avg_r": -0.701,
+    "net_pts": -0.4623
+   },
+   "off": {
+    "n": 12,
+    "win_pct": 41.7,
+    "pf": 0.5,
+    "avg_r": -0.089,
+    "net_pts": -0.0794
+   }
+  },
+  "data_sha256": "82a6622520fb1da909d79e3b4951ea93c964b17484c5196be744aeefed55db43"
+ },
+ {
+  "market": "natgas",
+  "tf": 5,
+  "variant": "ema=25",
+  "params": {
+   "tf": 5,
+   "ema": 25,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 299,
+  "skipped": 71,
+  "trades": 228,
+  "win_pct": 30.3,
+  "pf": 0.546,
+  "pf_gross": 0.747,
+  "avg_r": -0.382,
+  "median_r": -1.175,
+  "avg_net_pts": -0.0050486925877192826,
+  "total_net_pts": -1.1511019099999964,
+  "total_gross_pts": -0.5329999999999964,
+  "fees_pct_of_gross_abs": 16.8,
+  "avg_risk_pts": 0.012605263157894507,
+  "max_dd_pts": -1.2893292859999903,
+  "worst_streak": 11,
+  "median_hold_min": 51.0,
+  "thirds_net_pts": [
+   -0.45517130799999617,
+   -0.6947581139999967,
+   -0.001172488000003396
+  ],
+  "thirds_positive": 0,
+  "exits": {
+   "target": 69,
+   "stop": 159
+  },
+  "net_wo_best3": -1.358869821999995,
+  "atr_pts": 0.004547079795247682,
+  "random": {
+   "p95_pf": 0.931,
+   "median_pf": 0.726,
+   "share_ge_real": 0.955,
+   "opposite_all_pf": 0.907
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 113,
+    "win_pct": 24.8,
+    "pf": 0.4,
+    "avg_r": -0.538,
+    "net_pts": -0.8055
+   },
+   "sell": {
+    "n": 115,
+    "win_pct": 35.7,
+    "pf": 0.71,
+    "avg_r": -0.23,
+    "net_pts": -0.3456
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 57,
+    "win_pct": 33.3,
+    "pf": 0.53,
+    "avg_r": -0.386,
+    "net_pts": -0.205
+   },
+   "ldn_ny": {
+    "n": 58,
+    "win_pct": 31.0,
+    "pf": 0.7,
+    "avg_r": -0.25,
+    "net_pts": -0.2551
+   },
+   "london": {
+    "n": 45,
+    "win_pct": 37.8,
+    "pf": 0.72,
+    "avg_r": -0.163,
+    "net_pts": -0.1102
+   },
+   "newyork": {
+    "n": 56,
+    "win_pct": 19.6,
+    "pf": 0.3,
+    "avg_r": -0.704,
+    "net_pts": -0.4844
+   },
+   "off": {
+    "n": 12,
+    "win_pct": 33.3,
+    "pf": 0.43,
+    "avg_r": -0.326,
+    "net_pts": -0.0964
+   }
+  },
+  "data_sha256": "82a6622520fb1da909d79e3b4951ea93c964b17484c5196be744aeefed55db43"
+ },
+ {
+  "market": "btc",
+  "tf": 3,
+  "variant": "0.1",
+  "params": {
+   "tf": 3,
+   "ema": 20,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 2461,
+  "skipped": 660,
+  "trades": 1801,
+  "win_pct": 30.0,
+  "pf": 0.42,
+  "pf_gross": 0.995,
+  "avg_r": -1.074,
+  "median_r": -1.493,
+  "avg_net_pts": -91.04596093836712,
+  "total_net_pts": -163973.77564999918,
+  "total_gross_pts": -809.9999999991705,
+  "fees_pct_of_gross_abs": 47.4,
+  "avg_risk_pts": 143.581732370913,
+  "max_dd_pts": -164433.72170799904,
+  "worst_streak": 16,
+  "median_hold_min": 20.0,
+  "thirds_net_pts": [
+   -59994.462438999566,
+   -58068.36903799973,
+   -45910.94417299987
+  ],
+  "thirds_positive": 0,
+  "exits": {
+   "stop": 1185,
+   "target": 616
+  },
+  "net_wo_best3": -169213.5289639993,
+  "atr_pts": 76.40331911013848,
+  "random": {
+   "p95_pf": 0.454,
+   "median_pf": 0.412,
+   "share_ge_real": 0.4,
+   "opposite_all_pf": 0.403
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 896,
+    "win_pct": 27.2,
+    "pf": 0.36,
+    "avg_r": -1.166,
+    "net_pts": -91708.5677
+   },
+   "sell": {
+    "n": 905,
+    "win_pct": 32.7,
+    "pf": 0.48,
+    "avg_r": -0.983,
+    "net_pts": -72265.208
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 386,
+    "win_pct": 36.8,
+    "pf": 0.57,
+    "avg_r": -0.74,
+    "net_pts": -24138.0516
+   },
+   "ldn_ny": {
+    "n": 230,
+    "win_pct": 32.6,
+    "pf": 0.54,
+    "avg_r": -0.547,
+    "net_pts": -24478.4387
+   },
+   "london": {
+    "n": 238,
+    "win_pct": 30.3,
+    "pf": 0.32,
+    "avg_r": -1.087,
+    "net_pts": -24145.048
+   },
+   "newyork": {
+    "n": 276,
+    "win_pct": 25.7,
+    "pf": 0.33,
+    "avg_r": -0.97,
+    "net_pts": -36382.2808
+   },
+   "off": {
+    "n": 671,
+    "win_pct": 26.8,
+    "pf": 0.35,
+    "avg_r": -1.484,
+    "net_pts": -54829.9565
+   }
+  },
+  "data_sha256": "a69083e2f235e5ecc1270be08d6de537f4808608540d384f3aa23a562878a9ac"
+ },
+ {
+  "market": "btc",
+  "tf": 4,
+  "variant": "0.1",
+  "params": {
+   "tf": 4,
+   "ema": 20,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 1847,
+  "skipped": 516,
+  "trades": 1331,
+  "win_pct": 32.4,
+  "pf": 0.489,
+  "pf_gross": 1.016,
+  "avg_r": -0.825,
+  "median_r": -1.406,
+  "avg_net_pts": -89.07500697069835,
+  "total_net_pts": -118558.8342779995,
+  "total_gross_pts": 2433.200000000492,
+  "fees_pct_of_gross_abs": 39.3,
+  "avg_risk_pts": 172.80413223141295,
+  "max_dd_pts": -118558.83427799944,
+  "worst_streak": 23,
+  "median_hold_min": 28.0,
+  "thirds_net_pts": [
+   -47584.68503699954,
+   -42908.2405959999,
+   -28065.90864500006
+  ],
+  "thirds_positive": 0,
+  "exits": {
+   "stop": 865,
+   "target": 466
+  },
+  "net_wo_best3": -123910.41258799951,
+  "atr_pts": 90.76379119616243,
+  "random": {
+   "p95_pf": 0.547,
+   "median_pf": 0.49,
+   "share_ge_real": 0.515,
+   "opposite_all_pf": 0.491
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 677,
+    "win_pct": 28.5,
+    "pf": 0.43,
+    "avg_r": -0.947,
+    "net_pts": -71747.3418
+   },
+   "sell": {
+    "n": 654,
+    "win_pct": 36.4,
+    "pf": 0.56,
+    "avg_r": -0.699,
+    "net_pts": -46811.4924
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 277,
+    "win_pct": 35.4,
+    "pf": 0.51,
+    "avg_r": -0.664,
+    "net_pts": -22421.0135
+   },
+   "ldn_ny": {
+    "n": 172,
+    "win_pct": 39.0,
+    "pf": 0.6,
+    "avg_r": -0.326,
+    "net_pts": -16766.3387
+   },
+   "london": {
+    "n": 205,
+    "win_pct": 40.5,
+    "pf": 0.6,
+    "avg_r": -0.575,
+    "net_pts": -11651.5234
+   },
+   "newyork": {
+    "n": 193,
+    "win_pct": 30.1,
+    "pf": 0.52,
+    "avg_r": -0.686,
+    "net_pts": -21225.9523
+   },
+   "off": {
+    "n": 484,
+    "win_pct": 25.8,
+    "pf": 0.35,
+    "avg_r": -1.257,
+    "net_pts": -46494.0063
+   }
+  },
+  "data_sha256": "a69083e2f235e5ecc1270be08d6de537f4808608540d384f3aa23a562878a9ac"
+ },
+ {
+  "market": "btc",
+  "tf": 6,
+  "variant": "0.1",
+  "params": {
+   "tf": 6,
+   "ema": 20,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 1214,
+  "skipped": 326,
+  "trades": 888,
+  "win_pct": 31.5,
+  "pf": 0.522,
+  "pf_gross": 0.969,
+  "avg_r": -0.741,
+  "median_r": -1.359,
+  "avg_net_pts": -95.24592311373829,
+  "total_net_pts": -84578.3797249996,
+  "total_gross_pts": -3842.0999999996056,
+  "fees_pct_of_gross_abs": 33.5,
+  "avg_risk_pts": 204.39695945946713,
+  "max_dd_pts": -84811.69968499966,
+  "worst_streak": 10,
+  "median_hold_min": 39.0,
+  "thirds_net_pts": [
+   -26233.71027799983,
+   -26198.61441799972,
+   -32146.055029000054
+  ],
+  "thirds_positive": 0,
+  "exits": {
+   "stop": 596,
+   "target": 292
+  },
+  "net_wo_best3": -91564.35562899962,
+  "atr_pts": 115.45089512133151,
+  "random": {
+   "p95_pf": 0.621,
+   "median_pf": 0.542,
+   "share_ge_real": 0.665,
+   "opposite_all_pf": 0.567
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 442,
+    "win_pct": 27.4,
+    "pf": 0.42,
+    "avg_r": -0.888,
+    "net_pts": -53082.6199
+   },
+   "sell": {
+    "n": 446,
+    "win_pct": 35.7,
+    "pf": 0.63,
+    "avg_r": -0.596,
+    "net_pts": -31495.7598
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 195,
+    "win_pct": 34.4,
+    "pf": 0.71,
+    "avg_r": -0.604,
+    "net_pts": -10726.3438
+   },
+   "ldn_ny": {
+    "n": 112,
+    "win_pct": 29.5,
+    "pf": 0.56,
+    "avg_r": -0.523,
+    "net_pts": -14693.1344
+   },
+   "london": {
+    "n": 135,
+    "win_pct": 32.6,
+    "pf": 0.5,
+    "avg_r": -0.719,
+    "net_pts": -11191.392
+   },
+   "newyork": {
+    "n": 125,
+    "win_pct": 31.2,
+    "pf": 0.57,
+    "avg_r": -0.562,
+    "net_pts": -12707.1813
+   },
+   "off": {
+    "n": 321,
+    "win_pct": 30.2,
+    "pf": 0.35,
+    "avg_r": -0.98,
+    "net_pts": -35260.3282
+   }
+  },
+  "data_sha256": "a69083e2f235e5ecc1270be08d6de537f4808608540d384f3aa23a562878a9ac"
+ },
+ {
+  "market": "btc",
+  "tf": 10,
+  "variant": "0.1",
+  "params": {
+   "tf": 10,
+   "ema": 20,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 754,
+  "skipped": 233,
+  "trades": 521,
+  "win_pct": 35.1,
+  "pf": 0.721,
+  "pf_gross": 1.138,
+  "avg_r": -0.456,
+  "median_r": -1.236,
+  "avg_net_pts": -65.41266958157355,
+  "total_net_pts": -34080.00085199982,
+  "total_gross_pts": 12729.400000000176,
+  "fees_pct_of_gross_abs": 23.7,
+  "avg_risk_pts": 277.62879078695545,
+  "max_dd_pts": -43229.99654500007,
+  "worst_streak": 13,
+  "median_hold_min": 67.0,
+  "thirds_net_pts": [
+   -5371.30349999985,
+   -17336.75076999989,
+   -11371.946582000088
+  ],
+  "thirds_positive": 0,
+  "exits": {
+   "stop": 333,
+   "target": 188
+  },
+  "net_wo_best3": -40520.15715199988,
+  "atr_pts": 156.0750145831899,
+  "random": {
+   "p95_pf": 0.844,
+   "median_pf": 0.721,
+   "share_ge_real": 0.495,
+   "opposite_all_pf": 0.732
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 256,
+    "win_pct": 32.4,
+    "pf": 0.6,
+    "avg_r": -0.551,
+    "net_pts": -24845.8124
+   },
+   "sell": {
+    "n": 265,
+    "win_pct": 37.7,
+    "pf": 0.85,
+    "avg_r": -0.365,
+    "net_pts": -9234.1885
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 112,
+    "win_pct": 33.9,
+    "pf": 0.65,
+    "avg_r": -0.415,
+    "net_pts": -10013.938
+   },
+   "ldn_ny": {
+    "n": 73,
+    "win_pct": 32.9,
+    "pf": 0.87,
+    "avg_r": -0.311,
+    "net_pts": -3345.3692
+   },
+   "london": {
+    "n": 80,
+    "win_pct": 43.8,
+    "pf": 1.03,
+    "avg_r": -0.191,
+    "net_pts": 362.6415
+   },
+   "newyork": {
+    "n": 69,
+    "win_pct": 33.3,
+    "pf": 0.84,
+    "avg_r": -0.429,
+    "net_pts": -2736.2016
+   },
+   "off": {
+    "n": 187,
+    "win_pct": 33.7,
+    "pf": 0.52,
+    "avg_r": -0.661,
+    "net_pts": -18347.1337
+   }
+  },
+  "data_sha256": "a69083e2f235e5ecc1270be08d6de537f4808608540d384f3aa23a562878a9ac"
+ },
+ {
+  "market": "btc",
+  "tf": 15,
+  "variant": "0.1",
+  "params": {
+   "tf": 15,
+   "ema": 20,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 517,
+  "skipped": 141,
+  "trades": 376,
+  "win_pct": 39.4,
+  "pf": 0.698,
+  "pf_gross": 1.043,
+  "avg_r": -0.264,
+  "median_r": -1.174,
+  "avg_net_pts": -81.59902462765855,
+  "total_net_pts": -30681.233259999615,
+  "total_gross_pts": 3454.0000000003856,
+  "fees_pct_of_gross_abs": 20.6,
+  "avg_risk_pts": 327.7465425531984,
+  "max_dd_pts": -32156.96256599957,
+  "worst_streak": 8,
+  "median_hold_min": 84.5,
+  "thirds_net_pts": [
+   -8554.09927099985,
+   -11603.827046999766,
+   -10523.306941999996
+  ],
+  "thirds_positive": 0,
+  "exits": {
+   "stop": 228,
+   "target": 148
+  },
+  "net_wo_best3": -37276.24692999969,
+  "atr_pts": 198.7755954359047,
+  "random": {
+   "p95_pf": 0.812,
+   "median_pf": 0.684,
+   "share_ge_real": 0.445,
+   "opposite_all_pf": 0.655
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 192,
+    "win_pct": 35.9,
+    "pf": 0.58,
+    "avg_r": -0.363,
+    "net_pts": -22550.4428
+   },
+   "sell": {
+    "n": 184,
+    "win_pct": 42.9,
+    "pf": 0.83,
+    "avg_r": -0.16,
+    "net_pts": -8130.7905
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 89,
+    "win_pct": 40.4,
+    "pf": 0.77,
+    "avg_r": -0.104,
+    "net_pts": -5870.0092
+   },
+   "ldn_ny": {
+    "n": 58,
+    "win_pct": 27.6,
+    "pf": 0.5,
+    "avg_r": -0.459,
+    "net_pts": -13385.5001
+   },
+   "london": {
+    "n": 45,
+    "win_pct": 51.1,
+    "pf": 1.23,
+    "avg_r": 0.079,
+    "net_pts": 1726.4734
+   },
+   "newyork": {
+    "n": 54,
+    "win_pct": 33.3,
+    "pf": 0.73,
+    "avg_r": -0.307,
+    "net_pts": -4812.6853
+   },
+   "off": {
+    "n": 130,
+    "win_pct": 42.3,
+    "pf": 0.66,
+    "avg_r": -0.387,
+    "net_pts": -8339.5119
+   }
+  },
+  "data_sha256": "a69083e2f235e5ecc1270be08d6de537f4808608540d384f3aa23a562878a9ac"
+ },
+ {
+  "market": "btc",
+  "tf": 5,
+  "variant": "ema=18",
+  "params": {
+   "tf": 5,
+   "ema": 18,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 1495,
+  "skipped": 393,
+  "trades": 1102,
+  "win_pct": 30.3,
+  "pf": 0.457,
+  "pf_gross": 0.9,
+  "avg_r": -0.835,
+  "median_r": -1.388,
+  "avg_net_pts": -103.6828782586212,
+  "total_net_pts": -114258.53184100057,
+  "total_gross_pts": -14205.70000000058,
+  "fees_pct_of_gross_abs": 37.0,
+  "avg_risk_pts": 187.02068965517978,
+  "max_dd_pts": -114586.70406100056,
+  "worst_streak": 16,
+  "median_hold_min": 33.0,
+  "thirds_net_pts": [
+   -54718.23517100057,
+   -32734.372695999984,
+   -26805.923974000034
+  ],
+  "thirds_positive": 0,
+  "exits": {
+   "target": 358,
+   "stop": 744
+  },
+  "net_wo_best3": -119766.48335500059,
+  "atr_pts": 103.98149134710289,
+  "random": {
+   "p95_pf": 0.536,
+   "median_pf": 0.473,
+   "share_ge_real": 0.645,
+   "opposite_all_pf": 0.481
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 557,
+    "win_pct": 28.5,
+    "pf": 0.47,
+    "avg_r": -0.878,
+    "net_pts": -57211.9293
+   },
+   "sell": {
+    "n": 545,
+    "win_pct": 32.1,
+    "pf": 0.45,
+    "avg_r": -0.792,
+    "net_pts": -57046.6025
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 251,
+    "win_pct": 31.9,
+    "pf": 0.49,
+    "avg_r": -0.686,
+    "net_pts": -24545.6628
+   },
+   "ldn_ny": {
+    "n": 133,
+    "win_pct": 30.8,
+    "pf": 0.48,
+    "avg_r": -0.495,
+    "net_pts": -19367.6988
+   },
+   "london": {
+    "n": 158,
+    "win_pct": 41.1,
+    "pf": 0.6,
+    "avg_r": -0.531,
+    "net_pts": -8970.5709
+   },
+   "newyork": {
+    "n": 150,
+    "win_pct": 28.0,
+    "pf": 0.48,
+    "avg_r": -0.674,
+    "net_pts": -18449.1302
+   },
+   "off": {
+    "n": 410,
+    "win_pct": 25.9,
+    "pf": 0.36,
+    "avg_r": -1.214,
+    "net_pts": -42925.4691
+   }
+  },
+  "data_sha256": "a69083e2f235e5ecc1270be08d6de537f4808608540d384f3aa23a562878a9ac"
+ },
+ {
+  "market": "btc",
+  "tf": 5,
+  "variant": "ema=21",
+  "params": {
+   "tf": 5,
+   "ema": 21,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 1406,
+  "skipped": 361,
+  "trades": 1045,
+  "win_pct": 30.4,
+  "pf": 0.454,
+  "pf_gross": 0.889,
+  "avg_r": -0.81,
+  "median_r": -1.377,
+  "avg_net_pts": -105.36243373014396,
+  "total_net_pts": -110103.74324800044,
+  "total_gross_pts": -15284.40000000043,
+  "fees_pct_of_gross_abs": 36.6,
+  "avg_risk_pts": 189.54717703350025,
+  "max_dd_pts": -110180.7365600004,
+  "worst_streak": 20,
+  "median_hold_min": 35.0,
+  "thirds_net_pts": [
+   -54714.56428800043,
+   -30528.524293999893,
+   -24860.654666000104
+  ],
+  "thirds_positive": 0,
+  "exits": {
+   "stop": 700,
+   "target": 345
+  },
+  "net_wo_best3": -115611.69476200044,
+  "atr_pts": 103.98149134710289,
+  "random": {
+   "p95_pf": 0.526,
+   "median_pf": 0.472,
+   "share_ge_real": 0.725,
+   "opposite_all_pf": 0.487
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 543,
+    "win_pct": 27.8,
+    "pf": 0.42,
+    "avg_r": -0.889,
+    "net_pts": -60683.0222
+   },
+   "sell": {
+    "n": 502,
+    "win_pct": 33.3,
+    "pf": 0.49,
+    "avg_r": -0.726,
+    "net_pts": -49420.721
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 242,
+    "win_pct": 32.6,
+    "pf": 0.5,
+    "avg_r": -0.664,
+    "net_pts": -23451.0744
+   },
+   "ldn_ny": {
+    "n": 117,
+    "win_pct": 30.8,
+    "pf": 0.48,
+    "avg_r": -0.479,
+    "net_pts": -17891.9667
+   },
+   "london": {
+    "n": 146,
+    "win_pct": 42.5,
+    "pf": 0.66,
+    "avg_r": -0.43,
+    "net_pts": -7251.9923
+   },
+   "newyork": {
+    "n": 153,
+    "win_pct": 26.1,
+    "pf": 0.43,
+    "avg_r": -0.737,
+    "net_pts": -21095.4337
+   },
+   "off": {
+    "n": 387,
+    "win_pct": 26.1,
+    "pf": 0.36,
+    "avg_r": -1.174,
+    "net_pts": -40413.2761
+   }
+  },
+  "data_sha256": "a69083e2f235e5ecc1270be08d6de537f4808608540d384f3aa23a562878a9ac"
+ },
+ {
+  "market": "btc",
+  "tf": 5,
+  "variant": "ema=25",
+  "params": {
+   "tf": 5,
+   "ema": 25,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 1327,
+  "skipped": 322,
+  "trades": 1005,
+  "win_pct": 31.7,
+  "pf": 0.481,
+  "pf_gross": 0.947,
+  "avg_r": -0.782,
+  "median_r": -1.377,
+  "avg_net_pts": -97.56868065870651,
+  "total_net_pts": -98056.52406200004,
+  "total_gross_pts": -6825.600000000028,
+  "fees_pct_of_gross_abs": 36.6,
+  "avg_risk_pts": 187.58626865672363,
+  "max_dd_pts": -98178.40944000009,
+  "worst_streak": 18,
+  "median_hold_min": 33.0,
+  "thirds_net_pts": [
+   -45606.877046000045,
+   -29132.784526999923,
+   -23316.862489000057
+  ],
+  "thirds_positive": 0,
+  "exits": {
+   "stop": 663,
+   "target": 342
+  },
+  "net_wo_best3": -103564.47557600001,
+  "atr_pts": 103.98149134710289,
+  "random": {
+   "p95_pf": 0.54,
+   "median_pf": 0.482,
+   "share_ge_real": 0.505,
+   "opposite_all_pf": 0.473
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 507,
+    "win_pct": 29.6,
+    "pf": 0.47,
+    "avg_r": -0.864,
+    "net_pts": -50522.6013
+   },
+   "sell": {
+    "n": 498,
+    "win_pct": 33.9,
+    "pf": 0.5,
+    "avg_r": -0.699,
+    "net_pts": -47533.9228
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 227,
+    "win_pct": 31.7,
+    "pf": 0.52,
+    "avg_r": -0.7,
+    "net_pts": -20243.4673
+   },
+   "ldn_ny": {
+    "n": 113,
+    "win_pct": 31.9,
+    "pf": 0.47,
+    "avg_r": -0.453,
+    "net_pts": -17135.3693
+   },
+   "london": {
+    "n": 147,
+    "win_pct": 42.2,
+    "pf": 0.72,
+    "avg_r": -0.453,
+    "net_pts": -5755.1824
+   },
+   "newyork": {
+    "n": 143,
+    "win_pct": 25.9,
+    "pf": 0.44,
+    "avg_r": -0.735,
+    "net_pts": -19587.7516
+   },
+   "off": {
+    "n": 375,
+    "win_pct": 29.9,
+    "pf": 0.4,
+    "avg_r": -1.077,
+    "net_pts": -35334.7535
+   }
+  },
+  "data_sha256": "a69083e2f235e5ecc1270be08d6de537f4808608540d384f3aa23a562878a9ac"
+ },
+ {
+  "market": "eth",
+  "tf": 3,
+  "variant": "0.1",
+  "params": {
+   "tf": 3,
+   "ema": 20,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 2456,
+  "skipped": 555,
+  "trades": 1901,
+  "win_pct": 35.1,
+  "pf": 0.555,
+  "pf_gross": 1.135,
+  "avg_r": -0.726,
+  "median_r": -1.369,
+  "avg_net_pts": -2.284631605312983,
+  "total_net_pts": -4343.08468169998,
+  "total_gross_pts": 871.3100000000206,
+  "fees_pct_of_gross_abs": 37.8,
+  "avg_risk_pts": 5.325407680168559,
+  "max_dd_pts": -4349.885762899981,
+  "worst_streak": 21,
+  "median_hold_min": 19.0,
+  "thirds_net_pts": [
+   -1659.2142881999969,
+   -1637.3782002999865,
+   -1046.4921931999966
+  ],
+  "thirds_positive": 0,
+  "exits": {
+   "stop": 1185,
+   "target": 716
+  },
+  "net_wo_best3": -4512.897049899981,
+  "atr_pts": 3.096336965388438,
+  "random": {
+   "p95_pf": 0.573,
+   "median_pf": 0.517,
+   "share_ge_real": 0.135,
+   "opposite_all_pf": 0.482
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 960,
+    "win_pct": 32.1,
+    "pf": 0.46,
+    "avg_r": -0.837,
+    "net_pts": -2757.7036
+   },
+   "sell": {
+    "n": 941,
+    "win_pct": 38.2,
+    "pf": 0.66,
+    "avg_r": -0.612,
+    "net_pts": -1585.3811
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 413,
+    "win_pct": 39.0,
+    "pf": 0.7,
+    "avg_r": -0.522,
+    "net_pts": -594.4612
+   },
+   "ldn_ny": {
+    "n": 241,
+    "win_pct": 39.0,
+    "pf": 0.74,
+    "avg_r": -0.303,
+    "net_pts": -452.2169
+   },
+   "london": {
+    "n": 256,
+    "win_pct": 36.7,
+    "pf": 0.57,
+    "avg_r": -0.627,
+    "net_pts": -522.8449
+   },
+   "newyork": {
+    "n": 273,
+    "win_pct": 35.5,
+    "pf": 0.51,
+    "avg_r": -0.546,
+    "net_pts": -808.8964
+   },
+   "off": {
+    "n": 718,
+    "win_pct": 30.8,
+    "pf": 0.39,
+    "avg_r": -1.088,
+    "net_pts": -1964.6653
+   }
+  },
+  "data_sha256": "745675830be8c987eabccd1a0a720d037b3d0578a66e939903630b3d704f24df"
+ },
+ {
+  "market": "eth",
+  "tf": 4,
+  "variant": "0.1",
+  "params": {
+   "tf": 4,
+   "ema": 20,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 1955,
+  "skipped": 512,
+  "trades": 1443,
+  "win_pct": 33.7,
+  "pf": 0.584,
+  "pf_gross": 1.064,
+  "avg_r": -0.652,
+  "median_r": -1.343,
+  "avg_net_pts": -2.4652766219681244,
+  "total_net_pts": -3557.3941655000035,
+  "total_gross_pts": 381.60999999999694,
+  "fees_pct_of_gross_abs": 32.0,
+  "avg_risk_pts": 6.335959805960028,
+  "max_dd_pts": -3569.4546699000057,
+  "worst_streak": 15,
+  "median_hold_min": 25.0,
+  "thirds_net_pts": [
+   -1042.5209968999984,
+   -1477.6530614000003,
+   -1037.220107200005
+  ],
+  "thirds_positive": 0,
+  "exits": {
+   "stop": 937,
+   "target": 506
+  },
+  "net_wo_best3": -3875.043259100006,
+  "atr_pts": 3.6664051103413913,
+  "random": {
+   "p95_pf": 0.656,
+   "median_pf": 0.591,
+   "share_ge_real": 0.55,
+   "opposite_all_pf": 0.597
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 709,
+    "win_pct": 33.0,
+    "pf": 0.56,
+    "avg_r": -0.676,
+    "net_pts": -1898.2777
+   },
+   "sell": {
+    "n": 734,
+    "win_pct": 34.3,
+    "pf": 0.61,
+    "avg_r": -0.629,
+    "net_pts": -1659.1165
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 302,
+    "win_pct": 34.8,
+    "pf": 0.61,
+    "avg_r": -0.537,
+    "net_pts": -707.5827
+   },
+   "ldn_ny": {
+    "n": 192,
+    "win_pct": 37.5,
+    "pf": 0.77,
+    "avg_r": -0.278,
+    "net_pts": -347.8823
+   },
+   "london": {
+    "n": 204,
+    "win_pct": 41.2,
+    "pf": 0.7,
+    "avg_r": -0.43,
+    "net_pts": -292.855
+   },
+   "newyork": {
+    "n": 204,
+    "win_pct": 29.4,
+    "pf": 0.46,
+    "avg_r": -0.614,
+    "net_pts": -856.0738
+   },
+   "off": {
+    "n": 541,
+    "win_pct": 30.5,
+    "pf": 0.49,
+    "avg_r": -0.946,
+    "net_pts": -1353.0004
+   }
+  },
+  "data_sha256": "745675830be8c987eabccd1a0a720d037b3d0578a66e939903630b3d704f24df"
+ },
+ {
+  "market": "eth",
+  "tf": 6,
+  "variant": "0.1",
+  "params": {
+   "tf": 6,
+   "ema": 20,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 1254,
+  "skipped": 377,
+  "trades": 877,
+  "win_pct": 32.8,
+  "pf": 0.611,
+  "pf_gross": 0.973,
+  "avg_r": -0.551,
+  "median_r": -1.273,
+  "avg_net_pts": -2.9080509424173453,
+  "total_net_pts": -2550.360676500012,
+  "total_gross_pts": -132.57000000001153,
+  "fees_pct_of_gross_abs": 24.9,
+  "avg_risk_pts": 8.347388825541838,
+  "max_dd_pts": -2555.755881900013,
+  "worst_streak": 13,
+  "median_hold_min": 38.0,
+  "thirds_net_pts": [
+   -988.6285753000108,
+   -796.8622056000019,
+   -764.869895599999
+  ],
+  "thirds_positive": 0,
+  "exits": {
+   "stop": 587,
+   "target": 290
+  },
+  "net_wo_best3": -2817.596155900013,
+  "atr_pts": 4.645624585810523,
+  "random": {
+   "p95_pf": 0.708,
+   "median_pf": 0.619,
+   "share_ge_real": 0.605,
+   "opposite_all_pf": 0.646
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 432,
+    "win_pct": 31.5,
+    "pf": 0.57,
+    "avg_r": -0.626,
+    "net_pts": -1334.1838
+   },
+   "sell": {
+    "n": 445,
+    "win_pct": 34.2,
+    "pf": 0.64,
+    "avg_r": -0.479,
+    "net_pts": -1216.1768
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 176,
+    "win_pct": 31.8,
+    "pf": 0.69,
+    "avg_r": -0.507,
+    "net_pts": -398.1696
+   },
+   "ldn_ny": {
+    "n": 110,
+    "win_pct": 37.3,
+    "pf": 0.81,
+    "avg_r": -0.195,
+    "net_pts": -207.1943
+   },
+   "london": {
+    "n": 119,
+    "win_pct": 38.7,
+    "pf": 0.67,
+    "avg_r": -0.382,
+    "net_pts": -230.6771
+   },
+   "newyork": {
+    "n": 131,
+    "win_pct": 29.8,
+    "pf": 0.56,
+    "avg_r": -0.483,
+    "net_pts": -549.9716
+   },
+   "off": {
+    "n": 341,
+    "win_pct": 31.1,
+    "pf": 0.48,
+    "avg_r": -0.774,
+    "net_pts": -1164.348
+   }
+  },
+  "data_sha256": "745675830be8c987eabccd1a0a720d037b3d0578a66e939903630b3d704f24df"
+ },
+ {
+  "market": "eth",
+  "tf": 10,
+  "variant": "0.1",
+  "params": {
+   "tf": 10,
+   "ema": 20,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 762,
+  "skipped": 178,
+  "trades": 584,
+  "win_pct": 34.1,
+  "pf": 0.676,
+  "pf_gross": 0.998,
+  "avg_r": -0.385,
+  "median_r": -1.207,
+  "avg_net_pts": -2.7470881715753444,
+  "total_net_pts": -1604.2994922000012,
+  "total_gross_pts": -7.200000000000955,
+  "fees_pct_of_gross_abs": 20.5,
+  "avg_risk_pts": 10.019948630137208,
+  "max_dd_pts": -1612.2734404000028,
+  "worst_streak": 13,
+  "median_hold_min": 62.0,
+  "thirds_net_pts": [
+   -896.5187282000095,
+   -386.14463609999683,
+   -321.63612789999485
+  ],
+  "thirds_positive": 0,
+  "exits": {
+   "stop": 381,
+   "target": 203
+  },
+  "net_wo_best3": -1842.8367266000032,
+  "atr_pts": 6.23651633436317,
+  "random": {
+   "p95_pf": 0.783,
+   "median_pf": 0.656,
+   "share_ge_real": 0.425,
+   "opposite_all_pf": 0.645
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 319,
+    "win_pct": 32.3,
+    "pf": 0.57,
+    "avg_r": -0.437,
+    "net_pts": -1213.4764
+   },
+   "sell": {
+    "n": 265,
+    "win_pct": 36.2,
+    "pf": 0.82,
+    "avg_r": -0.323,
+    "net_pts": -390.8231
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 103,
+    "win_pct": 44.7,
+    "pf": 1.06,
+    "avg_r": -0.011,
+    "net_pts": 43.2159
+   },
+   "ldn_ny": {
+    "n": 82,
+    "win_pct": 39.0,
+    "pf": 1.0,
+    "avg_r": -0.094,
+    "net_pts": -2.8377
+   },
+   "london": {
+    "n": 83,
+    "win_pct": 31.3,
+    "pf": 0.46,
+    "avg_r": -0.496,
+    "net_pts": -353.6657
+   },
+   "newyork": {
+    "n": 84,
+    "win_pct": 23.8,
+    "pf": 0.41,
+    "avg_r": -0.603,
+    "net_pts": -606.0518
+   },
+   "off": {
+    "n": 232,
+    "win_pct": 32.3,
+    "pf": 0.58,
+    "avg_r": -0.535,
+    "net_pts": -684.9602
+   }
+  },
+  "data_sha256": "745675830be8c987eabccd1a0a720d037b3d0578a66e939903630b3d704f24df"
+ },
+ {
+  "market": "eth",
+  "tf": 15,
+  "variant": "0.1",
+  "params": {
+   "tf": 15,
+   "ema": 20,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 520,
+  "skipped": 151,
+  "trades": 369,
+  "win_pct": 35.0,
+  "pf": 0.807,
+  "pf_gross": 1.089,
+  "avg_r": -0.272,
+  "median_r": -1.165,
+  "avg_net_pts": -1.9875084653116553,
+  "total_net_pts": -733.3906237000008,
+  "total_gross_pts": 279.1299999999994,
+  "fees_pct_of_gross_abs": 15.4,
+  "avg_risk_pts": 13.163224932249538,
+  "max_dd_pts": -753.1662403000007,
+  "worst_streak": 9,
+  "median_hold_min": 98.0,
+  "thirds_net_pts": [
+   -526.6024152000031,
+   51.74858590000175,
+   -258.53679439999945
+  ],
+  "thirds_positive": 1,
+  "exits": {
+   "stop": 240,
+   "target": 129
+  },
+  "net_wo_best3": -964.104081700003,
+  "atr_pts": 7.8997770343848845,
+  "random": {
+   "p95_pf": 0.835,
+   "median_pf": 0.7,
+   "share_ge_real": 0.105,
+   "opposite_all_pf": 0.599
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 198,
+    "win_pct": 30.8,
+    "pf": 0.72,
+    "avg_r": -0.401,
+    "net_pts": -590.1042
+   },
+   "sell": {
+    "n": 171,
+    "win_pct": 39.8,
+    "pf": 0.92,
+    "avg_r": -0.122,
+    "net_pts": -143.2865
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 94,
+    "win_pct": 31.9,
+    "pf": 0.77,
+    "avg_r": -0.306,
+    "net_pts": -222.189
+   },
+   "ldn_ny": {
+    "n": 51,
+    "win_pct": 31.4,
+    "pf": 0.84,
+    "avg_r": -0.23,
+    "net_pts": -129.5614
+   },
+   "london": {
+    "n": 58,
+    "win_pct": 41.4,
+    "pf": 1.03,
+    "avg_r": -0.081,
+    "net_pts": 11.8894
+   },
+   "newyork": {
+    "n": 45,
+    "win_pct": 31.1,
+    "pf": 0.56,
+    "avg_r": -0.317,
+    "net_pts": -298.8607
+   },
+   "off": {
+    "n": 121,
+    "win_pct": 37.2,
+    "pf": 0.89,
+    "avg_r": -0.338,
+    "net_pts": -94.669
+   }
+  },
+  "data_sha256": "745675830be8c987eabccd1a0a720d037b3d0578a66e939903630b3d704f24df"
+ },
+ {
+  "market": "eth",
+  "tf": 5,
+  "variant": "ema=18",
+  "params": {
+   "tf": 5,
+   "ema": 18,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 1558,
+  "skipped": 388,
+  "trades": 1170,
+  "win_pct": 31.9,
+  "pf": 0.57,
+  "pf_gross": 0.985,
+  "avg_r": -0.643,
+  "median_r": -1.317,
+  "avg_net_pts": -2.8187846176068314,
+  "total_net_pts": -3297.9780025999926,
+  "total_gross_pts": -83.79999999999222,
+  "fees_pct_of_gross_abs": 29.3,
+  "avg_risk_pts": 7.05193162393185,
+  "max_dd_pts": -3297.9780025999953,
+  "worst_streak": 14,
+  "median_hold_min": 29.0,
+  "thirds_net_pts": [
+   -1009.0256210999963,
+   -1227.2136009999945,
+   -1061.7387805000017
+  ],
+  "thirds_positive": 0,
+  "exits": {
+   "stop": 784,
+   "target": 386
+  },
+  "net_wo_best3": -3604.1672399999943,
+  "atr_pts": 4.1814443672575665,
+  "random": {
+   "p95_pf": 0.633,
+   "median_pf": 0.567,
+   "share_ge_real": 0.45,
+   "opposite_all_pf": 0.56
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 577,
+    "win_pct": 30.5,
+    "pf": 0.58,
+    "avg_r": -0.682,
+    "net_pts": -1576.6985
+   },
+   "sell": {
+    "n": 593,
+    "win_pct": 33.2,
+    "pf": 0.56,
+    "avg_r": -0.605,
+    "net_pts": -1721.2795
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 243,
+    "win_pct": 32.5,
+    "pf": 0.56,
+    "avg_r": -0.56,
+    "net_pts": -715.9295
+   },
+   "ldn_ny": {
+    "n": 147,
+    "win_pct": 39.5,
+    "pf": 0.92,
+    "avg_r": -0.176,
+    "net_pts": -102.5182
+   },
+   "london": {
+    "n": 152,
+    "win_pct": 32.2,
+    "pf": 0.44,
+    "avg_r": -0.649,
+    "net_pts": -524.2546
+   },
+   "newyork": {
+    "n": 179,
+    "win_pct": 29.1,
+    "pf": 0.47,
+    "avg_r": -0.583,
+    "net_pts": -750.6577
+   },
+   "off": {
+    "n": 449,
+    "win_pct": 30.1,
+    "pf": 0.51,
+    "avg_r": -0.862,
+    "net_pts": -1204.618
+   }
+  },
+  "data_sha256": "745675830be8c987eabccd1a0a720d037b3d0578a66e939903630b3d704f24df"
+ },
+ {
+  "market": "eth",
+  "tf": 5,
+  "variant": "ema=21",
+  "params": {
+   "tf": 5,
+   "ema": 21,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 1454,
+  "skipped": 352,
+  "trades": 1102,
+  "win_pct": 31.9,
+  "pf": 0.564,
+  "pf_gross": 0.982,
+  "avg_r": -0.661,
+  "median_r": -1.329,
+  "avg_net_pts": -2.832674032395636,
+  "total_net_pts": -3121.606783699991,
+  "total_gross_pts": -90.6099999999908,
+  "fees_pct_of_gross_abs": 29.9,
+  "avg_risk_pts": 6.928375680580989,
+  "max_dd_pts": -3121.606783699991,
+  "worst_streak": 13,
+  "median_hold_min": 28.0,
+  "thirds_net_pts": [
+   -1000.205368099999,
+   -1136.0536440999915,
+   -985.3477715000008
+  ],
+  "thirds_positive": 0,
+  "exits": {
+   "stop": 739,
+   "target": 363
+  },
+  "net_wo_best3": -3424.563265299993,
+  "atr_pts": 4.1814443672575665,
+  "random": {
+   "p95_pf": 0.622,
+   "median_pf": 0.56,
+   "share_ge_real": 0.435,
+   "opposite_all_pf": 0.547
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 532,
+    "win_pct": 31.6,
+    "pf": 0.6,
+    "avg_r": -0.666,
+    "net_pts": -1370.3733
+   },
+   "sell": {
+    "n": 570,
+    "win_pct": 32.3,
+    "pf": 0.53,
+    "avg_r": -0.656,
+    "net_pts": -1751.2335
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 224,
+    "win_pct": 35.7,
+    "pf": 0.67,
+    "avg_r": -0.449,
+    "net_pts": -468.6515
+   },
+   "ldn_ny": {
+    "n": 142,
+    "win_pct": 37.3,
+    "pf": 0.75,
+    "avg_r": -0.252,
+    "net_pts": -315.6601
+   },
+   "london": {
+    "n": 142,
+    "win_pct": 32.4,
+    "pf": 0.46,
+    "avg_r": -0.633,
+    "net_pts": -470.5225
+   },
+   "newyork": {
+    "n": 164,
+    "win_pct": 28.0,
+    "pf": 0.49,
+    "avg_r": -0.612,
+    "net_pts": -647.9254
+   },
+   "off": {
+    "n": 430,
+    "win_pct": 29.5,
+    "pf": 0.48,
+    "avg_r": -0.934,
+    "net_pts": -1218.8472
+   }
+  },
+  "data_sha256": "745675830be8c987eabccd1a0a720d037b3d0578a66e939903630b3d704f24df"
+ },
+ {
+  "market": "eth",
+  "tf": 5,
+  "variant": "ema=25",
+  "params": {
+   "tf": 5,
+   "ema": 25,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "none",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 1344,
+  "skipped": 333,
+  "trades": 1011,
+  "win_pct": 31.8,
+  "pf": 0.559,
+  "pf_gross": 0.966,
+  "avg_r": -0.651,
+  "median_r": -1.321,
+  "avg_net_pts": -2.889139003560836,
+  "total_net_pts": -2920.9195326000054,
+  "total_gross_pts": -163.06000000000495,
+  "fees_pct_of_gross_abs": 29.5,
+  "avg_risk_pts": 6.981434223541261,
+  "max_dd_pts": -2923.4355876000054,
+  "worst_streak": 12,
+  "median_hold_min": 29.0,
+  "thirds_net_pts": [
+   -808.9154994999973,
+   -1091.6818973000068,
+   -1020.322135800001
+  ],
+  "thirds_positive": 0,
+  "exits": {
+   "stop": 683,
+   "target": 328
+  },
+  "net_wo_best3": -3133.4094210000085,
+  "atr_pts": 4.1814443672575665,
+  "random": {
+   "p95_pf": 0.632,
+   "median_pf": 0.553,
+   "share_ge_real": 0.425,
+   "opposite_all_pf": 0.551
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 493,
+    "win_pct": 30.8,
+    "pf": 0.58,
+    "avg_r": -0.673,
+    "net_pts": -1338.9492
+   },
+   "sell": {
+    "n": 518,
+    "win_pct": 32.8,
+    "pf": 0.54,
+    "avg_r": -0.629,
+    "net_pts": -1581.9703
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 211,
+    "win_pct": 35.5,
+    "pf": 0.59,
+    "avg_r": -0.471,
+    "net_pts": -544.1975
+   },
+   "ldn_ny": {
+    "n": 132,
+    "win_pct": 40.9,
+    "pf": 0.88,
+    "avg_r": -0.135,
+    "net_pts": -130.957
+   },
+   "london": {
+    "n": 142,
+    "win_pct": 32.4,
+    "pf": 0.45,
+    "avg_r": -0.641,
+    "net_pts": -477.4576
+   },
+   "newyork": {
+    "n": 155,
+    "win_pct": 25.8,
+    "pf": 0.47,
+    "avg_r": -0.671,
+    "net_pts": -653.7275
+   },
+   "off": {
+    "n": 371,
+    "win_pct": 28.8,
+    "pf": 0.47,
+    "avg_r": -0.931,
+    "net_pts": -1114.5799
+   }
+  },
+  "data_sha256": "745675830be8c987eabccd1a0a720d037b3d0578a66e939903630b3d704f24df"
+ },
+ {
+  "market": "crude",
+  "tf": 3,
+  "variant": "trend=ema50",
+  "params": {
+   "tf": 3,
+   "ema": 20,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "ema50",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 331,
+  "skipped": 33,
+  "trades": 298,
+  "win_pct": 36.2,
+  "pf": 0.957,
+  "pf_gross": 1.161,
+  "avg_r": -0.163,
+  "median_r": -1.113,
+  "avg_net_pts": -0.00945829879194558,
+  "total_net_pts": -2.818573039999783,
+  "total_gross_pts": 9.340000000000217,
+  "fees_pct_of_gross_abs": 9.7,
+  "avg_risk_pts": 0.2976510067114194,
+  "max_dd_pts": -15.975201520000002,
+  "worst_streak": 13,
+  "median_hold_min": 21.0,
+  "thirds_net_pts": [
+   8.271696220000273,
+   -9.495427900000076,
+   -1.594841359999978
+  ],
+  "thirds_positive": 1,
+  "exits": {
+   "target": 108,
+   "stop": 190
+  },
+  "net_wo_best3": -10.071072319999828,
+  "atr_pts": 0.15533467608180956,
+  "random": {
+   "p95_pf": 1.075,
+   "median_pf": 0.883,
+   "share_ge_real": 0.315,
+   "opposite_all_pf": 0.843
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 152,
+    "win_pct": 33.6,
+    "pf": 0.87,
+    "avg_r": -0.186,
+    "net_pts": -4.1561
+   },
+   "sell": {
+    "n": 146,
+    "win_pct": 39.0,
+    "pf": 1.04,
+    "avg_r": -0.138,
+    "net_pts": 1.3375
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 87,
+    "win_pct": 34.5,
+    "pf": 0.86,
+    "avg_r": -0.197,
+    "net_pts": -2.1561
+   },
+   "ldn_ny": {
+    "n": 46,
+    "win_pct": 39.1,
+    "pf": 1.15,
+    "avg_r": 0.054,
+    "net_pts": 1.85
+   },
+   "london": {
+    "n": 79,
+    "win_pct": 36.7,
+    "pf": 1.14,
+    "avg_r": -0.064,
+    "net_pts": 2.4762
+   },
+   "newyork": {
+    "n": 63,
+    "win_pct": 34.9,
+    "pf": 0.57,
+    "avg_r": -0.426,
+    "net_pts": -7.3233
+   },
+   "off": {
+    "n": 23,
+    "win_pct": 39.1,
+    "pf": 1.58,
+    "avg_r": -0.088,
+    "net_pts": 2.3347
+   }
+  },
+  "data_sha256": "966eabbf0c897f8ac3185e183edef142e162ca5fc2280789eb6e2c74a74d3cf5"
+ },
+ {
+  "market": "crude",
+  "tf": 4,
+  "variant": "trend=ema50",
+  "params": {
+   "tf": 4,
+   "ema": 20,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "ema50",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 255,
+  "skipped": 37,
+  "trades": 218,
+  "win_pct": 39.0,
+  "pf": 1.106,
+  "pf_gross": 1.309,
+  "avg_r": -0.003,
+  "median_r": -1.083,
+  "avg_net_pts": 0.02522522889908385,
+  "total_net_pts": 5.49909990000028,
+  "total_gross_pts": 14.41000000000028,
+  "fees_pct_of_gross_abs": 8.3,
+  "avg_risk_pts": 0.3543119266055148,
+  "max_dd_pts": -9.12149265999998,
+  "worst_streak": 12,
+  "median_hold_min": 29.0,
+  "thirds_net_pts": [
+   -0.5382403399999935,
+   6.262011960000278,
+   -0.2246717200000039
+  ],
+  "thirds_positive": 1,
+  "exits": {
+   "stop": 133,
+   "target": 85
+  },
+  "net_wo_best3": -1.073375779999779,
+  "atr_pts": 0.18276424258530677,
+  "random": {
+   "p95_pf": 1.027,
+   "median_pf": 0.839,
+   "share_ge_real": 0.015,
+   "opposite_all_pf": 0.6
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": true,
+    "thirds>=2": false,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 117,
+    "win_pct": 37.6,
+    "pf": 1.3,
+    "avg_r": -0.044,
+    "net_pts": 7.8411
+   },
+   "sell": {
+    "n": 101,
+    "win_pct": 40.6,
+    "pf": 0.91,
+    "avg_r": 0.044,
+    "net_pts": -2.342
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 63,
+    "win_pct": 38.1,
+    "pf": 1.0,
+    "avg_r": -0.073,
+    "net_pts": 0.0313
+   },
+   "ldn_ny": {
+    "n": 40,
+    "win_pct": 35.0,
+    "pf": 0.94,
+    "avg_r": -0.066,
+    "net_pts": -0.7578
+   },
+   "london": {
+    "n": 54,
+    "win_pct": 40.7,
+    "pf": 1.28,
+    "avg_r": 0.075,
+    "net_pts": 3.2263
+   },
+   "newyork": {
+    "n": 41,
+    "win_pct": 39.0,
+    "pf": 0.91,
+    "avg_r": 0.023,
+    "net_pts": -1.1188
+   },
+   "off": {
+    "n": 20,
+    "win_pct": 45.0,
+    "pf": 2.56,
+    "avg_r": 0.08,
+    "net_pts": 4.1182
+   }
+  },
+  "data_sha256": "966eabbf0c897f8ac3185e183edef142e162ca5fc2280789eb6e2c74a74d3cf5"
+ },
+ {
+  "market": "crude",
+  "tf": 6,
+  "variant": "trend=ema50",
+  "params": {
+   "tf": 6,
+   "ema": 20,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "ema50",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 185,
+  "skipped": 23,
+  "trades": 162,
+  "win_pct": 38.3,
+  "pf": 1.37,
+  "pf_gross": 1.571,
+  "avg_r": 0.005,
+  "median_r": -1.077,
+  "avg_net_pts": 0.10161514456790427,
+  "total_net_pts": 16.46165342000049,
+  "total_gross_pts": 23.07000000000049,
+  "fees_pct_of_gross_abs": 6.4,
+  "avg_risk_pts": 0.4436419753086527,
+  "max_dd_pts": -7.110721299999849,
+  "worst_streak": 12,
+  "median_hold_min": 43.5,
+  "thirds_net_pts": [
+   17.18532144000025,
+   -1.522901079999834,
+   0.7992330600000724
+  ],
+  "thirds_positive": 2,
+  "exits": {
+   "stop": 100,
+   "target": 62
+  },
+  "net_wo_best3": 1.4505158600004222,
+  "atr_pts": 0.22726049027914158,
+  "random": {
+   "p95_pf": 1.329,
+   "median_pf": 0.972,
+   "share_ge_real": 0.035,
+   "opposite_all_pf": 0.616
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": true,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": true,
+    "avg_r>0": true,
+    "beats_random_p95": true,
+    "thirds>=2": true,
+    "net_without_best3>0": true
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 72,
+    "win_pct": 37.5,
+    "pf": 1.34,
+    "avg_r": -0.023,
+    "net_pts": 7.267
+   },
+   "sell": {
+    "n": 90,
+    "win_pct": 38.9,
+    "pf": 1.4,
+    "avg_r": 0.028,
+    "net_pts": 9.1947
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 51,
+    "win_pct": 47.1,
+    "pf": 1.95,
+    "avg_r": 0.243,
+    "net_pts": 9.8151
+   },
+   "ldn_ny": {
+    "n": 28,
+    "win_pct": 32.1,
+    "pf": 1.04,
+    "avg_r": -0.163,
+    "net_pts": 0.4053
+   },
+   "london": {
+    "n": 39,
+    "win_pct": 25.6,
+    "pf": 0.83,
+    "avg_r": -0.343,
+    "net_pts": -2.4094
+   },
+   "newyork": {
+    "n": 31,
+    "win_pct": 38.7,
+    "pf": 1.25,
+    "avg_r": 0.007,
+    "net_pts": 2.1769
+   },
+   "off": {
+    "n": 13,
+    "win_pct": 53.8,
+    "pf": 4.29,
+    "avg_r": 0.477,
+    "net_pts": 6.4737
+   }
+  },
+  "data_sha256": "966eabbf0c897f8ac3185e183edef142e162ca5fc2280789eb6e2c74a74d3cf5"
+ },
+ {
+  "market": "crude",
+  "tf": 10,
+  "variant": "trend=ema50",
+  "params": {
+   "tf": 10,
+   "ema": 20,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "ema50",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 101,
+  "skipped": 9,
+  "trades": 92,
+  "win_pct": 42.4,
+  "pf": 1.171,
+  "pf_gross": 1.292,
+  "avg_r": 0.159,
+  "median_r": -1.04,
+  "avg_net_pts": 0.06791400913043748,
+  "total_net_pts": 6.248088840000248,
+  "total_gross_pts": 10.040000000000248,
+  "fees_pct_of_gross_abs": 4.8,
+  "avg_risk_pts": 0.6117391304347926,
+  "max_dd_pts": -5.517598080000073,
+  "worst_streak": 9,
+  "median_hold_min": 93.0,
+  "thirds_net_pts": [
+   3.1232022800000534,
+   4.121299900000152,
+   -0.9964133399999578
+  ],
+  "thirds_positive": 2,
+  "exits": {
+   "stop": 53,
+   "target": 39
+  },
+  "net_wo_best3": -7.040960119999824,
+  "atr_pts": 0.29978576047572064,
+  "random": {
+   "p95_pf": 1.29,
+   "median_pf": 0.922,
+   "share_ge_real": 0.17,
+   "opposite_all_pf": 0.682
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": false,
+    "pf>=1.20": false,
+    "avg_r>0": true,
+    "beats_random_p95": false,
+    "thirds>=2": true,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 49,
+    "win_pct": 40.8,
+    "pf": 0.86,
+    "avg_r": 0.12,
+    "net_pts": -3.125
+   },
+   "sell": {
+    "n": 43,
+    "win_pct": 44.2,
+    "pf": 1.65,
+    "avg_r": 0.203,
+    "net_pts": 9.3731
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 27,
+    "win_pct": 37.0,
+    "pf": 0.65,
+    "avg_r": -0.016,
+    "net_pts": -3.2118
+   },
+   "ldn_ny": {
+    "n": 13,
+    "win_pct": 46.2,
+    "pf": 2.11,
+    "avg_r": 0.314,
+    "net_pts": 6.2425
+   },
+   "london": {
+    "n": 23,
+    "win_pct": 39.1,
+    "pf": 0.84,
+    "avg_r": 0.09,
+    "net_pts": -1.8523
+   },
+   "newyork": {
+    "n": 17,
+    "win_pct": 35.3,
+    "pf": 1.15,
+    "avg_r": -0.09,
+    "net_pts": 1.1775
+   },
+   "off": {
+    "n": 12,
+    "win_pct": 66.7,
+    "pf": 2.66,
+    "avg_r": 0.872,
+    "net_pts": 3.8923
+   }
+  },
+  "data_sha256": "966eabbf0c897f8ac3185e183edef142e162ca5fc2280789eb6e2c74a74d3cf5"
+ },
+ {
+  "market": "crude",
+  "tf": 5,
+  "variant": "ema=18,trend=ema50",
+  "params": {
+   "tf": 5,
+   "ema": 18,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "ema50",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 228,
+  "skipped": 34,
+  "trades": 194,
+  "win_pct": 37.6,
+  "pf": 1.163,
+  "pf_gross": 1.36,
+  "avg_r": -0.026,
+  "median_r": -1.084,
+  "avg_net_pts": 0.040915958144330765,
+  "total_net_pts": 7.9376958800001685,
+  "total_gross_pts": 15.800000000000168,
+  "fees_pct_of_gross_abs": 7.6,
+  "avg_risk_pts": 0.3791237113402161,
+  "max_dd_pts": -7.510898780000152,
+  "worst_streak": 10,
+  "median_hold_min": 32.5,
+  "thirds_net_pts": [
+   3.0616219599999823,
+   2.827188520000104,
+   2.048885400000081
+  ],
+  "thirds_positive": 3,
+  "exits": {
+   "stop": 121,
+   "target": 73
+  },
+  "net_wo_best3": -0.9338900799999266,
+  "atr_pts": 0.20608912374572336,
+  "random": {
+   "p95_pf": 1.255,
+   "median_pf": 0.948,
+   "share_ge_real": 0.125,
+   "opposite_all_pf": 0.761
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": false,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": true,
+    "net_without_best3>0": false
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 91,
+    "win_pct": 35.2,
+    "pf": 1.14,
+    "avg_r": -0.096,
+    "net_pts": 3.3214
+   },
+   "sell": {
+    "n": 103,
+    "win_pct": 39.8,
+    "pf": 1.18,
+    "avg_r": 0.036,
+    "net_pts": 4.6163
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 60,
+    "win_pct": 45.0,
+    "pf": 1.71,
+    "avg_r": 0.162,
+    "net_pts": 6.7451
+   },
+   "ldn_ny": {
+    "n": 35,
+    "win_pct": 31.4,
+    "pf": 0.89,
+    "avg_r": -0.168,
+    "net_pts": -1.2138
+   },
+   "london": {
+    "n": 39,
+    "win_pct": 30.8,
+    "pf": 0.75,
+    "avg_r": -0.229,
+    "net_pts": -2.8245
+   },
+   "newyork": {
+    "n": 42,
+    "win_pct": 33.3,
+    "pf": 0.91,
+    "avg_r": -0.139,
+    "net_pts": -1.1552
+   },
+   "off": {
+    "n": 18,
+    "win_pct": 50.0,
+    "pf": 3.01,
+    "avg_r": 0.325,
+    "net_pts": 6.3862
+   }
+  },
+  "data_sha256": "966eabbf0c897f8ac3185e183edef142e162ca5fc2280789eb6e2c74a74d3cf5"
+ },
+ {
+  "market": "crude",
+  "tf": 5,
+  "variant": "ema=21,trend=ema50",
+  "params": {
+   "tf": 5,
+   "ema": 21,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "ema50",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 214,
+  "skipped": 30,
+  "trades": 184,
+  "win_pct": 38.0,
+  "pf": 1.236,
+  "pf_gross": 1.444,
+  "avg_r": -0.017,
+  "median_r": -1.087,
+  "avg_net_pts": 0.05836354869565302,
+  "total_net_pts": 10.738892960000156,
+  "total_gross_pts": 18.20000000000016,
+  "fees_pct_of_gross_abs": 7.5,
+  "avg_risk_pts": 0.38211956521740115,
+  "max_dd_pts": -8.367900720000197,
+  "worst_streak": 12,
+  "median_hold_min": 32.5,
+  "thirds_net_pts": [
+   5.776552460000022,
+   0.9025390999999869,
+   4.0598014000001506
+  ],
+  "thirds_positive": 3,
+  "exits": {
+   "stop": 114,
+   "target": 70
+  },
+  "net_wo_best3": 2.2449092400000694,
+  "atr_pts": 0.20608912374572336,
+  "random": {
+   "p95_pf": 1.395,
+   "median_pf": 1.024,
+   "share_ge_real": 0.13,
+   "opposite_all_pf": 0.805
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": false,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": true,
+    "avg_r>0": false,
+    "beats_random_p95": false,
+    "thirds>=2": true,
+    "net_without_best3>0": true
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 87,
+    "win_pct": 37.9,
+    "pf": 1.29,
+    "avg_r": -0.024,
+    "net_pts": 6.234
+   },
+   "sell": {
+    "n": 97,
+    "win_pct": 38.1,
+    "pf": 1.19,
+    "avg_r": -0.012,
+    "net_pts": 4.5049
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 57,
+    "win_pct": 49.1,
+    "pf": 2.1,
+    "avg_r": 0.281,
+    "net_pts": 8.8379
+   },
+   "ldn_ny": {
+    "n": 36,
+    "win_pct": 30.6,
+    "pf": 0.76,
+    "avg_r": -0.218,
+    "net_pts": -2.8089
+   },
+   "london": {
+    "n": 38,
+    "win_pct": 31.6,
+    "pf": 0.91,
+    "avg_r": -0.191,
+    "net_pts": -1.0339
+   },
+   "newyork": {
+    "n": 39,
+    "win_pct": 30.8,
+    "pf": 0.95,
+    "avg_r": -0.238,
+    "net_pts": -0.5737
+   },
+   "off": {
+    "n": 14,
+    "win_pct": 50.0,
+    "pf": 3.23,
+    "avg_r": 0.372,
+    "net_pts": 6.3175
+   }
+  },
+  "data_sha256": "966eabbf0c897f8ac3185e183edef142e162ca5fc2280789eb6e2c74a74d3cf5"
+ },
+ {
+  "market": "crude",
+  "tf": 5,
+  "variant": "ema=25,trend=ema50",
+  "params": {
+   "tf": 5,
+   "ema": 25,
+   "rr": 2.0,
+   "stop": "c0",
+   "arm": "red_close",
+   "valid_to": 3,
+   "both_red": "c2",
+   "reclaim": "prev_close",
+   "min_risk_x_cost": null,
+   "trend": "ema50",
+   "sides": [
+    1,
+    -1
+   ]
+  },
+  "setups": 193,
+  "skipped": 20,
+  "trades": 173,
+  "win_pct": 39.3,
+  "pf": 1.303,
+  "pf_gross": 1.535,
+  "avg_r": 0.016,
+  "median_r": -1.088,
+  "avg_net_pts": 0.06958301641618723,
+  "total_net_pts": 12.03786184000039,
+  "total_gross_pts": 19.04000000000039,
+  "fees_pct_of_gross_abs": 7.8,
+  "avg_risk_pts": 0.3620231213872931,
+  "max_dd_pts": -6.12077742000002,
+  "worst_streak": 7,
+  "median_hold_min": 39.0,
+  "thirds_net_pts": [
+   8.014155840000207,
+   1.7477089200000344,
+   2.2759970800001494
+  ],
+  "thirds_positive": 3,
+  "exits": {
+   "stop": 105,
+   "target": 68
+  },
+  "net_wo_best3": 3.5438781200002936,
+  "atr_pts": 0.20608912374572336,
+  "random": {
+   "p95_pf": 1.262,
+   "median_pf": 0.897,
+   "share_ge_real": 0.04,
+   "opposite_all_pf": 0.647
+  },
+  "tf_gross": null,
+  "verdict": {
+   "pass": true,
+   "checks": {
+    "trades>=100": true,
+    "pf>=1.20": true,
+    "avg_r>0": true,
+    "beats_random_p95": true,
+    "thirds>=2": true,
+    "net_without_best3>0": true
+   }
+  },
+  "by_side": {
+   "buy": {
+    "n": 82,
+    "win_pct": 42.7,
+    "pf": 1.51,
+    "avg_r": 0.114,
+    "net_pts": 9.0211
+   },
+   "sell": {
+    "n": 91,
+    "win_pct": 36.3,
+    "pf": 1.14,
+    "avg_r": -0.072,
+    "net_pts": 3.0168
+   }
+  },
+  "by_session": {
+   "asia": {
+    "n": 58,
+    "win_pct": 46.6,
+    "pf": 1.83,
+    "avg_r": 0.201,
+    "net_pts": 6.9463
+   },
+   "ldn_ny": {
+    "n": 31,
+    "win_pct": 32.3,
+    "pf": 0.82,
+    "avg_r": -0.176,
+    "net_pts": -1.6812
+   },
+   "london": {
+    "n": 35,
+    "win_pct": 34.3,
+    "pf": 0.99,
+    "avg_r": -0.109,
+    "net_pts": -0.059
+   },
+   "newyork": {
+    "n": 37,
+    "win_pct": 32.4,
+    "pf": 1.12,
+    "avg_r": -0.186,
+    "net_pts": 1.2343
+   },
+   "off": {
+    "n": 12,
+    "win_pct": 58.3,
+    "pf": 3.57,
+    "avg_r": 0.6,
+    "net_pts": 5.5975
+   }
+  },
+  "data_sha256": "966eabbf0c897f8ac3185e183edef142e162ca5fc2280789eb6e2c74a74d3cf5"
+ }
+]
