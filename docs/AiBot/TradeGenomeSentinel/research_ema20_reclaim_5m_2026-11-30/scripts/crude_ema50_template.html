@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crude · EMA20 reclaim + EMA50 trend — development results</title>
+<style>
+.viz-root{color-scheme:dark;--surface-0:#111;--surface-1:#191919;--surface-2:#232323;--line:#333;--grid:#2a2a2a;
+ --text-primary:#efefef;--text-secondary:#9c9c9c;--series-1:#338ced;--series-2:#e76624;--band:#ffffff14;--band-line:#9c9c9c;
+ --pos:#338ced;--neg:#eb6263;--good:#0aac23;--critical:#dc3c3d;--up:#00a888;--down:#eb6263;--sel:#338ced33}
+:root[data-theme="light"] .viz-root{color-scheme:light;--surface-0:#f4f4f4;--surface-1:#fff;--surface-2:#f0f0f0;--line:#ddd;--grid:#eee;
+ --text-primary:#191919;--text-secondary:#666;--series-1:#257de0;--series-2:#f47230;--band:#0000000f;--band-line:#888;
+ --pos:#257de0;--neg:#ec4647;--good:#008a17;--critical:#dc3c3d;--up:#00b894;--down:#ec4647;--sel:#257de022}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.viz-root{background:var(--surface-0);color:var(--text-primary);min-height:100vh;padding:16px clamp(12px,3vw,32px) 48px}
+h1{font-size:clamp(18px,2.4vw,24px);margin:0 0 4px}
+h2{font-size:16px;margin:0 0 8px}
+.sub{color:var(--text-secondary);margin:0 0 16px;max-width:110ch}
+.card{background:var(--surface-1);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px;container-type:inline-size}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px}
+.tile{background:var(--surface-1);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.tile .k{color:var(--text-secondary);font-size:12px}.tile .v{font-size:22px;font-weight:600;margin-top:2px;font-variant-numeric:tabular-nums}
+.tile .n{color:var(--text-secondary);font-size:12px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:5px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--text-secondary);font-weight:500;font-size:12px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;color:var(--text-secondary);font-size:12px;margin:2px 0 6px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.legend i.box{height:10px;background:var(--band);border:1px dashed var(--band-line)}
+svg text{fill:var(--text-secondary);font-size:11px}
+.tip{position:fixed;pointer-events:none;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12px;
+ color:var(--text-primary);display:none;z-index:9;font-variant-numeric:tabular-nums;max-width:280px}
+.ok{color:var(--good)}.no{color:var(--critical)}
+.browser{display:grid;grid-template-columns:minmax(330px,400px) 1fr;gap:14px}
+.list th,.list td{padding:5px 6px}
+@container (max-width:860px){.browser{grid-template-columns:1fr}.list{max-height:260px}}
+.browser>*{min-width:0}
+.list table{font-size:13px}
+.list{max-height:560px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.list tr{cursor:pointer}.list tr.sel td{background:var(--sel)}
+.list thead th{position:sticky;top:0;background:var(--surface-1)}
+.chartwrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface-1)}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+button,select{background:var(--surface-2);color:var(--text-primary);border:1px solid var(--line);border-radius:6px;padding:5px 10px;font:inherit;min-height:32px;cursor:pointer}
+button[aria-pressed="true"]{border-color:var(--series-1);color:var(--series-1)}
+.note{color:var(--text-secondary);font-size:12px}
+.tinfo{display:flex;gap:16px;flex-wrap:wrap;margin:8px 2px;font-variant-numeric:tabular-nums}
+.tinfo b{font-weight:600}
+.head{display:flex;justify-content:space-between;gap:10px;align-items:start;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<div class="viz-root">
+<div class="head">
+ <div>
+  <h1>Crude · EMA20 reclaim, pullback &amp; break + EMA50 trend (5M)</h1>
+  <p class="sub" id="lead"></p>
+ </div>
+ <button id="theme" type="button">Light / dark</button>
+</div>
+
+<div class="tiles" id="tiles"></div>
+
+<div class="card">
+ <h2>Account curve vs chance (net points after fees, development period)</h2>
+ <div class="legend">
+  <span><i style="background:var(--series-1)"></i>Crude + EMA50 trend (candidate)</span>
+  <span><i style="background:var(--series-2)"></i>Rule 0.1 without the trend filter</span>
+  <span><i class="box"></i>Random side, same entries &amp; risk: 5–95 % of 200 runs (dashed = median)</span>
+ </div>
+ <div id="eq"></div>
+ <p class="note" id="eqnote"></p>
+</div>
+
+<div class="grid2">
+ <div class="card"><h2>Month by month (net points, IST)</h2><div id="months"></div></div>
+ <div class="card"><h2>Result per trade, in R (after fees)</h2><div id="hist"></div>
+  <p class="note">A loss is about −1R (a bit more with fees), a win about +2R. Wins are 38 % of trades; 1:2 needs 33 % before fees.</p></div>
+</div>
+
+<div class="grid2">
+ <div class="card"><h2>Buys, sells, sessions, thirds</h2><div id="splits"></div></div>
+ <div class="card"><h2>Pass line (pre-registered)</h2><div id="checks"></div>
+  <h2 style="margin-top:14px">Neighbours: does it hold if the settings move?</h2><div id="neigh"></div></div>
+</div>
+
+<div class="card">
+ <h2>Every trade on its chart</h2>
+ <div class="filters" id="filters"></div>
+ <div class="browser">
+  <div class="list"><table id="list"><thead><tr><th>#</th><th>Entry (IST)</th><th>Side</th><th>Exit</th><th>Net R</th></tr></thead><tbody></tbody></table></div>
+  <div>
+   <div class="legend">
+    <span><i style="background:var(--series-1)"></i>EMA 20</span><span><i style="background:var(--series-2)"></i>EMA 50</span>
+    <span><i style="background:var(--good)"></i>target</span><span><i style="background:var(--critical)"></i>stop</span>
+    <span><i style="background:var(--text-primary)"></i>entry</span>
+   </div>
+   <div class="tinfo" id="tinfo"></div>
+   <div class="chartwrap" id="cwrap"><div id="candles"></div></div>
+   <p class="note">← → (or the list) moves between trades. C0 = the reclaim candle; ▲/▼ = entry; ✕ = exit. Candle times IST.</p>
+  </div>
+ </div>
+</div>
+<p class="note" id="foot"></p>
+<div class="tip" id="tip"></div>
+</div>
+
+<script>
+const D = /*DATA*/null;
+const $ = s => document.querySelector(s);
+const css = v => getComputedStyle(document.querySelector('.viz-root')).getPropertyValue(v).trim();
+const f2 = x => (x>0?'+':'')+(+x).toFixed(2);
+const NS='http://www.w3.org/2000/svg';
+function el(tag, attrs={}, parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e;}
+const tip=$('#tip');
+function showTip(ev,html){tip.innerHTML=html;tip.style.display='block';const x=Math.min(ev.clientX+14,innerWidth-tip.offsetWidth-8);tip.style.left=x+'px';tip.style.top=(ev.clientY+14)+'px';}
+function hideTip(){tip.style.display='none';}
+$('#theme').onclick=()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';drawAll();};
+
+const S=D.summary, T=D.trades;
+$('#lead').innerHTML=`Development data only, ${D.period[0].slice(0,10)} → ${D.period[1].slice(0,10)} IST (crude's sealed data from 1 Aug is <b>not</b> read). `+
+ `Fees ${(D.costs.fee_rate*100).toFixed(4)} % a fill + ${D.costs.slip} slippage a fill. Rule: green candle closes back above EMA20 (red below for sells), a red pullback candle in the next two that doesn't close below the EMA, buy the break of its high; stop below the reclaim candle; target 2R. `+
+ `<b>Filter:</b> the reclaim candle closes on the trade's side of EMA50 and EMA50 is rising (falling for sells) over the last 3 candles.`;
+
+function tiles(){
+ const t=[['Trades',S.trades,`${D.by_side.buy.n} buys · ${D.by_side.sell.n} sells`],
+  ['Win rate',S.win_pct+' %','1:2 breaks even at 33.3 %'],
+  ['Profit factor',S.pf.toFixed(2),`before fees ${S.pf_gross.toFixed(2)}`],
+  ['Net result',f2(S.total_net_pts)+' pts',`avg ${f2(S.total_net_pts/S.trades)} a trade`],
+  ['Worst drawdown',S.max_dd_pts.toFixed(2)+' pts',`worst losing run ${S.worst_streak}`],
+  ['Avg risk',S.avg_risk_pts.toFixed(2)+' pts',`median time in trade ${S.median_hold_min} min`],
+  ['Without best 3',f2(S.net_wo_best3)+' pts','still positive'],
+  ['vs chance',`${Math.round(D.random.share_ge_real*100)} %`,`of random runs do as well (95th pct PF ${D.random.p95_pf})`]];
+ $('#tiles').innerHTML=t.map(([k,v,n])=>`<div class="tile"><div class="k">${k}</div><div class="v">${v}</div><div class="n">${n}</div></div>`).join('');
+}
+
+function eqChart(){
+ const host=$('#eq');host.innerHTML='';const W=Math.max(host.clientWidth,320),H=300,m={l:48,r:150,t:10,b:28};
+ const svg=el('svg',{width:W,height:H,role:'img','aria-label':'Account curve of the candidate against the rule without filter and the random band'},host);
+ const ts=s=>new Date(s.replace(' ','T')+':00+05:30').getTime();
+ const cx=T.map(t=>ts(t.entry_ist)), cy=[];let a=0;T.forEach(t=>{a+=t.net;cy.push(a)});
+ const bx=D.base_dates.map(d=>new Date(d+'T12:00:00+05:30').getTime());
+ const x0=Math.min(cx[0],bx[0]),x1=Math.max(cx[cx.length-1],bx[bx.length-1]);
+ const ys=[...cy,...D.base_eq,...D.band.p5,...D.band.p95,0];const y0=Math.min(...ys),y1=Math.max(...ys);
+ const X=v=>m.l+(v-x0)/(x1-x0)*(W-m.l-m.r), Y=v=>m.t+(y1-v)/(y1-y0)*(H-m.t-m.b);
+ const step=niceStep(y1-y0,5);
+ for(let v=Math.ceil(y0/step)*step;v<=y1;v+=step){el('line',{x1:m.l,x2:W-m.r,y1:Y(v),y2:Y(v),stroke:css(v===0?'--band-line':'--grid'),'stroke-width':1},svg);el('text',{x:m.l-6,y:Y(v)+4,'text-anchor':'end'},svg).textContent=v.toFixed(step<1?1:0);}
+ const months=[];let d=new Date(x0);d=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1));while(d.getTime()<=x1){months.push(d.getTime());d=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1));}
+ months.forEach(v=>{el('line',{x1:X(v),x2:X(v),y1:m.t,y2:H-m.b,stroke:css('--grid')},svg);el('text',{x:X(v)+4,y:H-8},svg).textContent=new Date(v).toLocaleString('en',{month:'short',timeZone:'UTC'});});
+ let p='';cx.forEach((v,i)=>p+=(i?'L':'M')+X(v)+','+Y(D.band.p95[i]));for(let i=cx.length-1;i>=0;i--)p+='L'+X(cx[i])+','+Y(D.band.p5[i]);
+ el('path',{d:p+'Z',fill:css('--band'),stroke:'none'},svg);
+ el('path',{d:cx.map((v,i)=>(i?'L':'M')+X(v)+','+Y(D.band.p50[i])).join(''),fill:'none',stroke:css('--band-line'),'stroke-width':1.5,'stroke-dasharray':'4 4'},svg);
+ el('path',{d:bx.map((v,i)=>(i?'L':'M')+X(v)+','+Y(D.base_eq[i])).join(''),fill:'none',stroke:css('--series-2'),'stroke-width':2,'stroke-linejoin':'round'},svg);
+ el('path',{d:cx.map((v,i)=>(i?'L':'M')+X(v)+','+Y(cy[i])).join(''),fill:'none',stroke:css('--series-1'),'stroke-width':2,'stroke-linejoin':'round'},svg);
+ const lab=(x,y,t,c)=>{el('circle',{cx:x,cy:y,r:4,fill:css(c),stroke:css('--surface-1'),'stroke-width':2},svg);const e=el('text',{x:x+8,y:y+4},svg);e.textContent=t;e.style.fill=css('--text-primary');};
+ const ly=[Y(cy.at(-1)),Y(D.base_eq.at(-1)),Y(D.band.p50.at(-1))];
+ if(Math.abs(ly[0]-ly[2])<14)ly[2]=ly[0]+14;
+ lab(X(cx.at(-1)),ly[0],`Candidate ${f2(cy.at(-1))}`,'--series-1');
+ lab(X(bx.at(-1)),ly[1],`No filter ${f2(D.base_eq.at(-1))}`,'--series-2');
+ const t3=el('text',{x:X(cx.at(-1))+8,y:ly[2]+4},svg);t3.textContent=`Random median ${f2(D.band.p50.at(-1))}`;
+ const ch=el('line',{y1:m.t,y2:H-m.b,stroke:css('--text-secondary'),'stroke-width':1,visibility:'hidden'},svg);
+ const dot=el('circle',{r:4,fill:css('--series-1'),stroke:css('--surface-1'),'stroke-width':2,visibility:'hidden'},svg);
+ const hit=el('rect',{x:m.l,y:m.t,width:W-m.l-m.r,height:H-m.t-m.b,fill:'transparent'},svg);
+ hit.onmousemove=ev=>{const r=svg.getBoundingClientRect();const xv=x0+(ev.clientX-r.left-m.l)/(W-m.l-m.r)*(x1-x0);let i=0,best=1e18;cx.forEach((v,k)=>{if(Math.abs(v-xv)<best){best=Math.abs(v-xv);i=k}});
+  ch.setAttribute('x1',X(cx[i]));ch.setAttribute('x2',X(cx[i]));ch.setAttribute('visibility','visible');dot.setAttribute('cx',X(cx[i]));dot.setAttribute('cy',Y(cy[i]));dot.setAttribute('visibility','visible');
+  showTip(ev,`<b>Trade ${i+1}</b> · ${T[i].entry_ist} IST<br>${T[i].side} · ${f2(T[i].r)}R (${f2(T[i].net)} pts)<br>Candidate total <b>${f2(cy[i])}</b><br>Random 5–95 %: ${f2(D.band.p5[i])} … ${f2(D.band.p95[i])}`);};
+ hit.onmouseleave=()=>{hideTip();ch.setAttribute('visibility','hidden');dot.setAttribute('visibility','hidden');};
+ hit.onclick=ev=>{const r=svg.getBoundingClientRect();const xv=x0+(ev.clientX-r.left-m.l)/(W-m.l-m.r)*(x1-x0);let i=0,best=1e18;cx.forEach((v,k)=>{if(Math.abs(v-xv)<best){best=Math.abs(v-xv);i=k}});select(i);$('#list').scrollIntoView({behavior:'smooth',block:'center'});};
+ $('#eqnote').textContent=`Without the trend filter the same rule ends at ${f2(D.base.total_net_pts)} pts on ${D.base.trades} trades (PF ${D.base.pf}). The candidate ends above the random band's median but inside its 95 % line most of the way — that is the "not yet beyond chance" verdict. Click the curve to open that trade.`;
+}
+function niceStep(span,n){const r=span/n,p=Math.pow(10,Math.floor(Math.log10(r))),q=r/p;return (q<1.5?1:q<3?2:q<7?5:10)*p;}
+
+function bars(host,items,fmt){
+ host.innerHTML='';const W=Math.max(host.clientWidth,280),H=200,m={l:44,r:10,t:16,b:24};
+ const svg=el('svg',{width:W,height:H},host);const vs=items.map(d=>d.v);const y0=Math.min(0,...vs),y1=Math.max(0,...vs);
+ const Y=v=>m.t+(y1-v)/(y1-y0||1)*(H-m.t-m.b);const bw=(W-m.l-m.r)/items.length;
+ const st=niceStep(y1-y0||1,4);for(let v=Math.ceil(y0/st)*st;v<=y1+1e-9;v+=st){el('line',{x1:m.l,x2:W-m.r,y1:Y(v),y2:Y(v),stroke:css(Math.abs(v)<1e-9?'--band-line':'--grid')},svg);el('text',{x:m.l-6,y:Y(v)+4,'text-anchor':'end'},svg).textContent=+v.toFixed(2);}
+ items.forEach((d,i)=>{const x=m.l+i*bw+2,w=Math.max(bw-4,2),y=Math.min(Y(d.v),Y(0)),h=Math.max(Math.abs(Y(d.v)-Y(0)),1);
+  const r=el('rect',{x,y,width:w,height:h,rx:Math.min(4,w/2),fill:css(d.v>=0?'--pos':'--neg')},svg);
+  el('rect',{x:m.l+i*bw,y:m.t,width:bw,height:H-m.t-m.b,fill:'transparent'},svg).onmousemove=ev=>showTip(ev,d.tip);
+  svg.lastChild.onmouseleave=hideTip;
+  if(items.length<=8){const t=el('text',{x:x+w/2,y:d.v>=0?y-4:y+h+12,'text-anchor':'middle'},svg);t.textContent=fmt(d.v);t.style.fill=css('--text-primary');}
+  if(items.length<=8||i%2===0)el('text',{x:x+w/2,y:H-6,'text-anchor':'middle'},svg).textContent=d.k;});
+}
+function months(){const it=Object.entries(D.by_month).map(([k,v])=>({k:new Date(k+'-15').toLocaleString('en',{month:'short'}),v:v.net_pts,tip:`<b>${k}</b><br>${v.n} trades · win ${v.win_pct} %<br>PF ${v.pf} · net ${f2(v.net_pts)} pts`}));bars($('#months'),it,f2);}
+function hist(){const edges=[-3,-1.5,-1,-0.5,0,0.5,1,1.5,2,3];const cnt=new Array(edges.length+1).fill(0);T.forEach(t=>{let k=edges.findIndex(e=>t.r<e);if(k<0)k=edges.length;cnt[k]++;});
+ const lab=k=>k===0?`<${edges[0]}`:k===edges.length?`≥${edges.at(-1)}`:`${edges[k-1]}…${edges[k]}`;
+ const it=cnt.map((c,k)=>({k:lab(k),v:c,tip:`<b>${lab(k)} R</b><br>${c} trades`}));
+ bars($('#hist'),it,v=>v);
+ $('#hist').querySelectorAll('rect[fill]').forEach((r,i)=>{});}
+function splits(){
+ const row=(k,v)=>`<tr><td>${k}</td><td>${v.n}</td><td>${v.win_pct}</td><td>${v.pf}</td><td>${f2(v.net_pts)}</td></tr>`;
+ const lbl={asia:'Asia',london:'London',ldn_ny:'London/NY overlap',newyork:'New York',off:'After-hours'};
+ let h=`<table><thead><tr><th></th><th>Trades</th><th>Win %</th><th>PF</th><th>Net pts</th></tr></thead><tbody>`;
+ h+=row('Buys',D.by_side.buy)+row('Sells',D.by_side.sell);
+ h+=`<tr><td colspan=5 class="note" style="text-align:left">Sessions (entry time, doc 75)</td></tr>`;
+ for(const [k,v] of Object.entries(D.by_session))h+=row(lbl[k]||k,v);
+ h+=`<tr><td colspan=5 class="note" style="text-align:left">Development in three equal parts</td></tr>`;
+ S.thirds_net_pts.forEach((v,i)=>h+=`<tr><td>Part ${i+1}</td><td colspan=3></td><td>${f2(v)}</td></tr>`);
+ h+=`<tr><td colspan=5 class="note" style="text-align:left">Exits: ${Object.entries(S.exits).map(([k,v])=>k+' '+v).join(' · ')} · setups skipped (trade already open) ${S.skipped}</td></tr>`;
+ $('#splits').innerHTML=h+'</tbody></table><p class="note">Small samples per session (sizes shown): treat as description, not as rules.</p>';}
+function checks(){const nm={'trades>=100':'At least 100 trades','pf>=1.20':'Profit factor ≥ 1.20','avg_r>0':'Average net R > 0','beats_random_p95':'Beats random (95th pct)','thirds>=2':'≥ 2 of 3 parts positive','net_without_best3>0':'Positive without its best 3 trades'};
+ let h='<table><tbody>';for(const [k,v] of Object.entries(D.verdict.checks))h+=`<tr><td>${nm[k]||k}</td><td class="${v?'ok':'no'}">${v?'✓ yes':'✗ no'}</td></tr>`;
+ h+=`<tr><td>Average net R</td><td>${S.avg_r}</td></tr><tr><td>Random PF median / 95th pct</td><td>${D.random.median_pf} / ${D.random.p95_pf}</td></tr></tbody></table>`;
+ h+=`<p class="note">Timeframe check (gross PF > 1 at 4M and 6M): 4M ${D.neighbours.find(n=>n.tf===4&&n.ema===20)?.pf_gross} · 6M ${D.neighbours.find(n=>n.tf===6&&n.ema===20)?.pf_gross} ✓</p>`;
+ $('#checks').innerHTML=h;
+ let n='<table><thead><tr><th>Setting</th><th>Trades</th><th>Win %</th><th>PF net</th><th>PF gross</th><th>Net pts</th><th>Random 95th</th></tr></thead><tbody>';
+ D.neighbours.forEach(r=>n+=`<tr${r.tf===5&&r.ema===20?' style="font-weight:600"':''}><td>${r.tf}M · EMA${r.ema}${r.tf===5&&r.ema===20?' (candidate)':''}</td><td>${r.trades}</td><td>${r.win}</td><td>${r.pf}</td><td>${r.pf_gross}</td><td>${f2(r.net)}</td><td>${r.p95}</td></tr>`);
+ $('#neigh').innerHTML=n+'</tbody></table><p class="note">Every neighbour is profitable after fees; two (6M, EMA25) beat their random 95th percentile.</p>';}
+
+let shown=T.map((_,i)=>i),cur=0,flt='all';
+function filters(){const opts=[['all','All'],['win','Wins'],['loss','Losses'],['buy','Buys'],['sell','Sells']];
+ $('#filters').innerHTML=opts.map(([k,l])=>`<button type="button" data-f="${k}" aria-pressed="${k===flt}">${l}</button>`).join('');
+ $('#filters').querySelectorAll('button').forEach(b=>b.onclick=()=>{flt=b.dataset.f;filters();list();select(shown[0]);});}
+function list(){shown=T.map((_,i)=>i).filter(i=>flt==='all'||(flt==='win'?T[i].net>0:flt==='loss'?T[i].net<=0:T[i].side===flt));
+ $('#list tbody').innerHTML=shown.map(i=>{const t=T[i];return `<tr data-i="${i}"><td>${t.n}</td><td>${t.entry_ist.slice(5)}</td><td>${t.side}</td><td>${t.reason}</td><td class="${t.net>0?'ok':'no'}">${f2(t.r)}</td></tr>`}).join('');
+ $('#list tbody').querySelectorAll('tr').forEach(r=>r.onclick=()=>select(+r.dataset.i));}
+function select(i){if(i===undefined)return;cur=i;$('#list tbody').querySelectorAll('tr').forEach(r=>r.classList.toggle('sel',+r.dataset.i===i));
+ const r=$(`#list tr[data-i="${i}"]`),box=$('.list');if(r){const top=r.offsetTop-box.querySelector('thead').offsetHeight;if(top<box.scrollTop||top+r.offsetHeight>box.scrollTop+box.clientHeight)box.scrollTop=top-box.clientHeight/2;}candles(T[i]);}
+document.addEventListener('keydown',e=>{if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;const k=shown.indexOf(cur);const n=shown[k+(e.key==='ArrowRight'?1:-1)];if(n!==undefined){e.preventDefault();select(n);}});
+function candles(t){
+ const c=t.chart,n=c.o.length,bw=18,H=380,m={l:8,r:64,t:14,b:34},W=m.l+m.r+n*bw;
+ $('#tinfo').innerHTML=`<span><b>#${t.n}</b> ${t.side.toUpperCase()}</span><span>Entry ${t.entry_ist} @ <b>${t.entry}</b></span><span>Stop ${t.stop}</span><span>Target ${t.target}</span><span>Risk ${t.risk}</span><span>Exit ${t.exit_ist.slice(11)} @ ${t.exit} (${t.reason})</span><span class="${t.net>0?'ok':'no'}">${f2(t.r)}R · ${f2(t.net)} pts</span><span>${t.mins} min · ${t.session}</span>`;
+ const host=$('#candles');host.innerHTML='';const svg=el('svg',{width:W,height:H,role:'img','aria-label':'Trade chart'},host);
+ const vals=[...c.h,...c.l,t.stop,t.target,...c.e20,...c.e50];const y0=Math.min(...vals),y1=Math.max(...vals),pad=(y1-y0)*0.05;
+ const Y=v=>m.t+(y1+pad-v)/(y1-y0+2*pad)*(H-m.t-m.b),X=k=>m.l+k*bw+bw/2;
+ const st=niceStep(y1-y0,6);for(let v=Math.ceil(y0/st)*st;v<=y1;v+=st){el('line',{x1:m.l,x2:W-m.r,y1:Y(v),y2:Y(v),stroke:css('--grid')},svg);el('text',{x:W-m.r+4,y:Y(v)+4},svg).textContent=v.toFixed(2);}
+ for(let k=0;k<n;k+=6){el('text',{x:X(k),y:H-18,'text-anchor':'middle'},svg).textContent=c.times[k];if(k===0||c.dates[k]!==c.dates[k-6])el('text',{x:X(k),y:H-4,'text-anchor':'middle'},svg).textContent=c.dates[k].slice(5);}
+ el('rect',{x:X(c.entry)-bw/2,y:m.t,width:(c.exit-c.entry+1)*bw,height:H-m.t-m.b,fill:css('--sel')},svg);
+ const hl=(v,col,dash,lab)=>{el('line',{x1:X(c.entry)-bw/2,x2:W-m.r,y1:Y(v),y2:Y(v),stroke:css(col),'stroke-width':1.5,'stroke-dasharray':dash},svg);const e=el('text',{x:W-m.r+4,y:Y(v)-4},svg);e.textContent=lab;e.style.fill=css(col==='--text-primary'?'--text-primary':col);};
+ hl(t.target,'--good','5 4','target');hl(t.stop,'--critical','5 4','stop');hl(t.entry,'--text-primary','2 3','entry');
+ for(let k=0;k<n;k++){const up=c.c[k]>=c.o[k],col=css(up?'--up':'--down');el('line',{x1:X(k),x2:X(k),y1:Y(c.h[k]),y2:Y(c.l[k]),stroke:col,'stroke-width':1.5},svg);
+  const yt=Y(Math.max(c.o[k],c.c[k])),yb=Y(Math.min(c.o[k],c.c[k]));el('rect',{x:X(k)-bw*0.32,y:yt,width:bw*0.64,height:Math.max(yb-yt,1),fill:col,rx:1.5},svg);
+  const h=el('rect',{x:X(k)-bw/2,y:m.t,width:bw,height:H-m.t-m.b,fill:'transparent'},svg);
+  h.onmousemove=ev=>showTip(ev,`${c.dates[k]} ${c.times[k]} IST<br>O ${c.o[k]} H ${c.h[k]}<br>L ${c.l[k]} C ${c.c[k]}<br>EMA20 ${c.e20[k]} · EMA50 ${c.e50[k]}`);h.onmouseleave=hideTip;}
+ const line=(arr,col)=>el('path',{d:arr.map((v,k)=>(k?'L':'M')+X(k)+','+Y(v)).join(''),fill:'none',stroke:css(col),'stroke-width':2,'pointer-events':'none'},svg);
+ line(c.e50,'--series-2');line(c.e20,'--series-1');
+ const buy=t.side==='buy';
+ const c0=el('text',{x:X(c.c0),y:buy?Y(c.l[c.c0])+14:Y(c.h[c.c0])-6,'text-anchor':'middle'},svg);c0.textContent='C0';c0.style.fill=css('--text-primary');
+ const ar=el('text',{x:X(c.entry),y:buy?Y(t.entry)+18:Y(t.entry)-8,'text-anchor':'middle','font-size':14},svg);ar.textContent=buy?'▲':'▼';ar.style.fill=css('--text-primary');ar.setAttribute('stroke',css('--surface-1'));ar.setAttribute('stroke-width','3');ar.setAttribute('paint-order','stroke');
+ const ex=el('text',{x:X(c.exit),y:Y(t.exit)+5,'text-anchor':'middle','font-size':14},svg);ex.textContent='✕';ex.style.fill=css(t.net>0?'--good':'--critical');ex.setAttribute('stroke',css('--surface-1'));ex.setAttribute('stroke-width','4');ex.setAttribute('paint-order','stroke');ex.setAttribute('font-weight','700');
+ const w=$('#cwrap');requestAnimationFrame(()=>{w.scrollLeft=Math.max(0,X(c.c0)-Math.min(160,w.clientWidth*0.25));});}
+function drawAll(){tiles();eqChart();months();hist();splits();checks();candles(T[cur]);}
+$('#foot').textContent=`Data: CoinDCX crude 1M cache, SHA-256 ${D.data_sha256}… · branch exp/ema20-reclaim-5m · scripts/export_page.py · research only, nothing here places an order.`;
+filters();list();drawAll();select(0);
+addEventListener('resize',()=>{eqChart();months();hist();});
+</script>
+</body>
+</html>
