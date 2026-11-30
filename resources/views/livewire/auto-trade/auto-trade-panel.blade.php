@@ -97,7 +97,7 @@
                         @if ($stop)
                             <li>On the T40: <code>python -m bots.tradegenome_sentinel.auto start</code> (clears the STOP; only possible on the machine).</li>
                         @endif
-                        <li><span class="font-medium">Limits &amp; changes</span> → Master switch → DRY (or LIVE) → save with your password. It is a riskier change: it takes effect {{ ['next_0600' => 'at the next 06:00 IST', '1h' => 'after 1 hour', 'now' => 'at once'][$acc['change_wait']] ?? $waitText }}{{ $acc['change_wait'] === 'now' ? '' : ' (Undo on Telegram meanwhile)' }}.</li>
+                        <li><span class="font-medium">Limits &amp; changes</span> → Master switch → DRY → save with your password. DRY sends nothing, so it works at once. LIVE is a riskier change: it takes effect {{ ['next_0600' => 'at the next 06:00 IST', '1h' => 'after 1 hour', 'now' => 'at once'][$acc['change_wait']] ?? $waitText }}{{ $acc['change_wait'] === 'now' ? '' : ' (Undo on Telegram meanwhile)' }}.</li>
                         <li><span class="font-medium">Strategies</span> → set a strategy · market · wallet to One-click (also riskier, also waits).</li>
                     </ol>
                 </div>

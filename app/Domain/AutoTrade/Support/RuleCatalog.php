@@ -9,8 +9,8 @@ use InvalidArgumentException;
  * riskier. One place: the panel, the change service and the Sentinel endpoint all read it.
  *
  * Types: number (a decimal kept as a string; `riskier` up | down), level (hard > soft > off; looser = riskier),
- * choice (`order` lists the options safest first; without `order` a change is neutral, but moving to a value in
- * `riskier_to` is riskier), set (a list; adding = riskier, removing = safer).
+ * choice (`order` lists the options safest first; `rank` instead gives equally safe options the same number, a move
+ * between them is neutral; without either a change is neutral, but moving to a value in `riskier_to` is riskier), set (a list; adding = riskier, removing = safer).
  * `ceiling` is the safety ceiling in code (doc 98 §6.1): no setting can pass it.
  */
 final class RuleCatalog
@@ -82,7 +82,9 @@ final class RuleCatalog
     {
         $rows = [
             'master' => ['group' => 'Master switch', 'label' => 'Master switch', 'type' => 'choice', 'default' => 'off',
-                'options' => ['off' => 'OFF', 'dry' => 'DRY (logs only, sends nothing)', 'live' => 'LIVE'], 'order' => ['off', 'dry', 'live']],
+                'options' => ['off' => 'OFF', 'dry' => 'DRY (logs only, sends nothing)', 'live' => 'LIVE'],
+                // owner 30 Nov: DRY sends nothing, so OFF <-> DRY works at once; only a move to LIVE waits
+                'rank' => ['off' => 0, 'dry' => 0, 'live' => 1]],
             'change_wait' => ['group' => 'When changes take effect', 'label' => 'A riskier change takes effect', 'type' => 'choice',
                 'default' => 'next_0600', 'options' => ['next_0600' => 'Next 06:00 IST', '1h' => 'After 1 hour', 'now' => 'At once'],
                 'order' => ['next_0600', '1h', 'now']],
@@ -251,6 +253,12 @@ final class RuleCatalog
         }
         if ($def['type'] === 'set') {
             return array_diff((array) $new, (array) $old) !== [] ? 'riskier' : 'safer';
+        }
+        if (isset($def['rank'])) {
+            $a = $def['rank'][$old] ?? 0;
+            $b = $def['rank'][$new] ?? max($def['rank']);
+
+            return $b === $a ? 'neutral' : ($b > $a ? 'riskier' : 'safer');
         }
         if (isset($def['order'])) {
             return array_search($new, $def['order'], true) > array_search($old, $def['order'], true) ? 'riskier' : 'safer';

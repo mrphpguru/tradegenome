@@ -37,7 +37,7 @@ Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_t
 1. ~~Doc 79 §4.5–4.6 sizing + brakes~~ already built in Sentinel (`coach/size.py`, `coach/beats.py`, doc 82).
 2. Doc 99 execution design written; owner answered Q1–Q4 (doc 99 §11). **Build step 1 (DRY only) BUILT +
    deployed 27 Nov (doc 99 §12): job `sentinel@auto`.** To start seeing decisions the owner sets on the panel:
-   master = DRY and EMA buy 15M · Gold · USDT = One-click (both wait until 06:00 IST). **Next: step 1b** — wire the
+   master = DRY (at once since 30 Nov: DRY sends nothing; only LIVE waits) and a cell to One-click (still waits until 06:00 IST; EMA5 · gold · INR is already One-click since 28 Nov). **Next: step 1b** — wire the
    not-wired gates (version+health, Feed Guard, spread, ATR, bias, spike, daily loss, streak, weekly brake, margin,
    open trades, open orders, your hand, one idea one risk), a DRY line on Telegram, then a week of DRY.
 3. ~~A Telegram line + Undo for a riskier change that is still waiting~~ DONE + deployed 27 Nov 13:18 IST (10182d9d,

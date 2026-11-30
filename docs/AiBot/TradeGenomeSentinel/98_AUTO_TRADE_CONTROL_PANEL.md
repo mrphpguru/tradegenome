@@ -316,7 +316,9 @@ The panel cannot save a limit above its ceiling. Changing a ceiling is a code ch
 **The change wait** (owner 26 Nov: "need place to manage"): a setting on the panel, choices *At once · After 1 hour ·
 Next day 06:00 IST* (default next day). A **safer** change (lower risk, fewer trades, a mode down, a stricter check) always
 works at once. A **riskier** change waits; while it waits it shows on the Overview with Cancel, and Telegram sends one
-line with **Undo**. Shortening the wait is itself a riskier change, so it waits too. This gives you time to undo a change
+line with **Undo**. Shortening the wait is itself a riskier change, so it waits too. **Master OFF ↔ DRY works at once
+(owner 30 Nov: "today we must get option to dry run"): DRY sends nothing, so it is neutral; only a move to LIVE waits
+(LIVE → DRY / OFF is safer, at once).** This gives you time to undo a change
 made in a bad moment, or by someone with your laptop.
 
 ### 6.3 · Keys

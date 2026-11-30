@@ -103,9 +103,32 @@ class AutoTradeControlPanelTest extends TestCase
     public function test_before_0600_ist_the_wait_ends_the_same_morning(): void
     {
         // 23:00 UTC = 04:30 IST → 06:00 IST the same IST day = 00:30 UTC
-        $r = $this->changes->request($this->user->id, RuleCatalog::SCOPE_ACCOUNT, ['master' => 'dry'], now: $this->at('2026-11-26 23:00'));
+        $r = $this->changes->request($this->user->id, RuleCatalog::SCOPE_ACCOUNT, ['master' => 'live'], now: $this->at('2026-11-26 23:00'));
 
         $this->assertSame('2026-11-27 00:30:00', $r['pending'][0]->effective_at->format('Y-m-d H:i:s'));
+    }
+
+    public function test_dry_sends_nothing_so_off_and_dry_switch_at_once_and_only_live_waits(): void
+    {
+        $now = $this->at('2026-11-30 07:00');  // 12:30 IST
+        $r = $this->changes->request($this->user->id, RuleCatalog::SCOPE_ACCOUNT, ['master' => 'dry'], now: $now);
+        $this->assertCount(1, $r['applied']);
+        $this->assertSame('neutral', $r['applied'][0]->direction);
+        $this->assertSame('dry', $this->settings->effective($this->user->id)['account']['master']);
+
+        $r = $this->changes->request($this->user->id, RuleCatalog::SCOPE_ACCOUNT, ['master' => 'live'], now: $now);
+        $this->assertCount(1, $r['pending'], 'DRY to LIVE is riskier and waits');
+        $this->assertSame('2026-12-01 00:30:00', $r['pending'][0]->effective_at->format('Y-m-d H:i:s'));
+
+        $r = $this->changes->request($this->user->id, RuleCatalog::SCOPE_ACCOUNT, ['master' => 'off'], now: $now);
+        $this->assertCount(1, $r['applied'], 'back to OFF at once, and it replaces the waiting LIVE');
+        $this->assertSame(0, $this->changes->applyDue($this->at('2026-12-01 00:30')));
+        $this->assertSame('off', $this->settings->effective($this->user->id)['account']['master']);
+
+        $this->changes->request($this->user->id, RuleCatalog::SCOPE_ACCOUNT, ['master' => 'live'], now: $now);
+        $this->changes->applyDue($this->at('2026-12-01 00:30'));
+        $r = $this->changes->request($this->user->id, RuleCatalog::SCOPE_ACCOUNT, ['master' => 'dry'], now: $this->at('2026-12-01 01:00'));
+        $this->assertSame('safer', $r['applied'][0]->direction, 'LIVE to DRY is safer, at once');
     }
 
     public function test_shortening_the_wait_is_itself_riskier_and_waits(): void
@@ -270,7 +293,7 @@ class AutoTradeControlPanelTest extends TestCase
         $now = $this->at('2026-11-26 10:00');
         $this->changes->request($this->user->id, RuleCatalog::SCOPE_DEFAULT, ['risk_pct' => '0.75', 'max_trades_day' => '5'], now: $now);
         $this->changes->request($this->user->id, RuleCatalog::SCOPE_DEFAULT, ['risk_pct' => '0.25'], now: $this->at('2026-11-26 10:05'));
-        $this->changes->request($this->user->id, RuleCatalog::SCOPE_ACCOUNT, ['master' => 'dry'], now: $this->at('2026-11-26 10:06'));
+        $this->changes->request($this->user->id, RuleCatalog::SCOPE_ACCOUNT, ['master' => 'live'], now: $this->at('2026-11-26 10:06'));
         CarbonImmutable::setTestNow($this->at('2026-11-26 11:00'));
 
         $this->getJson('/internal/sentinel/auto-trade/changes')->assertStatus(401);
@@ -336,7 +359,7 @@ class AutoTradeControlPanelTest extends TestCase
 
     public function test_the_page_stops_with_one_tap_and_no_password(): void
     {
-        $this->changes->request($this->user->id, RuleCatalog::SCOPE_ACCOUNT, ['master' => 'dry'], now: $this->at('2026-11-26 10:00'));
+        $this->changes->request($this->user->id, RuleCatalog::SCOPE_ACCOUNT, ['master' => 'live'], now: $this->at('2026-11-26 10:00'));
         $this->actingAs($this->user);
         Livewire::test(AutoTradePanel::class)->assertSee('Keep OFF: cancel waiting changes')->call('stopNow')->assertHasNoErrors();
 
