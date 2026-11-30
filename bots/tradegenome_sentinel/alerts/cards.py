@@ -22,10 +22,13 @@ import urllib.parse
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from bots.tradegenome_sentinel.data import native
+
 IST = timedelta(hours=5, minutes=30)
 STALE_MS = 6 * 3_600_000
 KEEP_MS = 3 * 86_400_000  # finished cards stay in the file this long (replies to them still find their setup)
 RULE = "────────"
+AUTO_DIR = native.STORAGE / "auto" / "cards"  # the auto job's block per card (auto/card.py writes, render() shows)
 STORY_KINDS = ("trend200", "ema5", "ema5_near", "emabuy", "ngfvg")  # strategies whose engine tells its trade's story (89_TRADE_STORY.md)
 
 
@@ -63,15 +66,49 @@ def ist_day(ms: int) -> str:
     return (datetime.fromtimestamp(ms / 1000, UTC) + IST).strftime("%Y-%m-%d")
 
 
+def _auto_file(card_id: str) -> Path:
+    return AUTO_DIR / (urllib.parse.quote(card_id, safe="") + ".txt")
+
+
+def auto_block(card_id: str) -> str:
+    """What the auto job decided for this setup (owner 30 Nov: on "this card only"), or ""."""
+    try:
+        return _auto_file(card_id).read_text(encoding="utf-8")
+    except OSError:
+        return ""
+
+
+def set_auto_block(card_id: str, text: str) -> None:
+    p = _auto_file(card_id)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    tmp.replace(p)
+
+
+def keyboard(c: dict, url: str | None, notify) -> dict | None:
+    """The card's buttons: Left / Took for its setup (with the ✓ of a decision already saved, so an edit never loses
+    it) and Show on chart at the newest step. One builder for the alert loop and the auto job."""
+    from bots.tradegenome_sentinel.decisions import core as decisions  # noqa: PLC0415
+    rows = []
+    if c.get("ask_row"):
+        chosen = decisions.chosen(c["ask_row"])
+        rows += decisions.keyboard(c["ask_row"], chosen)["inline_keyboard"]
+    kb = {"inline_keyboard": rows} if rows else None
+    return notify.with_show(kb, notify.phone_url(url)) if url else kb
+
+
 def render(c: dict) -> str:
-    """The card: its head, one line per step (✓ done, ● newest, ✕ ended), then the newest step's full message."""
+    """The card: its head, one line per step (✓ done, ● newest, ✕ ended), then the newest step's full message, then
+    the auto job's block when it decided on this setup (it stays at every later step)."""
     lines = [c["head"]]
     n = len(c["steps"])
     for i, st in enumerate(c["steps"]):
         last = i == n - 1
         mark = "✕" if last and c["state"] == "ended" else ("●" if last else "✓")
         lines.append(f"{mark} {hm(st.get('ms'))}  {st['step']}")
-    return "\n".join(lines + [RULE, c.get("text") or ""])[:4000]
+    block = auto_block(c["id"]) if c.get("id") else ""
+    return "\n".join(lines + [RULE, c.get("text") or ""] + ([block] if block else []))[:4000]
 
 
 def ring(c: dict, spec: dict) -> bool:

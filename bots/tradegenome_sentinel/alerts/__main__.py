@@ -99,14 +99,7 @@ def fire(m: store.Market, kind: str, title: str, text: str, url: str, root: Path
 
 
 def card_keyboard(c: dict, url: str | None) -> dict | None:
-    """The card's buttons: Left / Took for its setup (with the ✓ of a decision already saved, so an edit never loses
-    it) and Show on chart at the newest step."""
-    rows = []
-    if c.get("ask_row"):
-        chosen = decisions.chosen(c["ask_row"])
-        rows += decisions.keyboard(c["ask_row"], chosen)["inline_keyboard"]
-    kb = {"inline_keyboard": rows} if rows else None
-    return notify.with_show(kb, notify.phone_url(url)) if url else kb
+    return cards.keyboard(c, url, notify)
 
 
 story_url = cards.story_url  # one helper for the loop, the Alerts page and the tests

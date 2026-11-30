@@ -20,7 +20,12 @@ SKIP = {**SENT, "wallet": "USDT", "outcome": "skip", "why": "failed: session", "
 def setup(tmp_path, monkeypatch, card_msg=999):
     (tmp_path / "xau").mkdir()
     store.record(store.MARKETS["xau"], READY, tmp_path)
-    cards.save("xau", tmp_path, {"ema5|short|1": {"msg": card_msg}})
+    cards.save("xau", tmp_path, {"ema5|short|1": {"id": "ema5|short|1", "msg": card_msg, "head": "🔴 GOLD · EMA5 SELL",
+                                                  "steps": [{"ms": None, "step": "Setup ready"}], "state": "open",
+                                                  "text": TEXT, "ask_row": "ema5-1-ab"}})
+    monkeypatch.setattr(cards, "AUTO_DIR", tmp_path / "auto")
+    from bots.tradegenome_sentinel.decisions import core as decisions
+    monkeypatch.setattr(decisions, "chosen", lambda row_id, root=None: "took")
     calls = []
     monkeypatch.setattr(notify, "telegram_edit", lambda mid, text, b=None: calls.append(("edit", mid, text, b)) or "edited")
     monkeypatch.setattr(notify, "telegram_post", lambda text, b=None, reply_to=None, silent=False: calls.append(("post", reply_to, text, b)) or ("sent", 5))
@@ -43,12 +48,17 @@ def test_the_ready_message_is_edited_in_place_and_keeps_its_buttons(tmp_path, mo
     assert text.startswith("↪ Setup ready\n" + TEXT + "\n" + cards.RULE + "\n🧪 Auto")
     flat = json.dumps(buttons, ensure_ascii=False)
     assert "left|ema5-1-ab" in flat and "took|ema5-1-ab" in flat, "Left / Took it kept"
+    assert "✓ Took it" in flat, "a decision already tapped keeps its ✓"
 
 
-def test_when_the_ready_step_is_the_card_itself_it_replies_under_it(tmp_path, monkeypatch):
+def test_when_the_ready_step_is_the_card_itself_the_block_joins_the_card_and_stays(tmp_path, monkeypatch):
     calls = setup(tmp_path, monkeypatch, card_msg=2223)
-    assert card.post("xau", [SENT], tmp_path) == "reply sent"
-    assert calls[0][0] == "post" and calls[0][1] == 2223 and calls[0][2].startswith("🧪 Auto")
+    assert card.post("xau", [SENT], tmp_path) == "card edited"
+    kind, mid, text, buttons = calls[0]
+    assert (kind, mid) == ("edit", 2223) and text.endswith(card.block([SENT]))
+    assert "✓ Took it" in json.dumps(buttons, ensure_ascii=False), "a decision already tapped keeps its ✓"
+    later = {**cards.load("xau", tmp_path)["ema5|short|1"], "text": "IN THE TRADE"}
+    assert cards.render(later).endswith(card.block([SENT])), "the alert loop's next edit keeps the block"
 
 
 def test_no_ready_message_no_telegram(tmp_path, monkeypatch):

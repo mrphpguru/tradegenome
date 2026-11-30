@@ -67,13 +67,18 @@ def ready_row(market: str, engine: str, key: str, root=store.ROOT) -> dict | Non
     return None
 
 
+def _show(r: dict) -> str | None:
+    """The Show on chart link as fire() gave it: only for a step sent with `where`, opening the trade's story."""
+    if "tf" not in r:
+        return None
+    return cards.story_url(r["card"], r.get("url")) if r.get("card") else r.get("url")
+
+
 def _buttons(r: dict) -> dict | None:
     from bots.tradegenome_sentinel.decisions import core as decisions  # noqa: PLC0415
-    b = decisions.keyboard(r["id"]) if decisions.asks(r) else None
-    if "tf" in r:  # sent with `where`: the Show on chart row, opening the trade's story
-        show = cards.story_url(r["card"], r.get("url")) if r.get("card") else r.get("url")
-        b = notify.with_show(b, notify.phone_url(show))
-    return b
+    b = decisions.keyboard(r["id"], decisions.chosen(r["id"])) if decisions.asks(r) else None  # keeps a ✓ already tapped
+    show = _show(r)
+    return notify.with_show(b, notify.phone_url(show)) if show else b
 
 
 def post(market: str, rows: list[dict], root=store.ROOT) -> str:
@@ -84,9 +89,9 @@ def post(market: str, rows: list[dict], root=store.ROOT) -> str:
     if r is None or not mid:
         return "no ready message to add to"
     card = cards.load(market, root).get(r.get("card") or "") or {}
-    if card.get("msg") == mid:  # the ready step IS the card: the alert loop re-renders it, so reply under it
-        status, _ = notify.telegram_post(block(rows).removeprefix(cards.RULE + "\n"), None, reply_to=mid, silent=True)
-        return f"reply {status}"
+    if card.get("msg") == mid:  # the ready step IS the card: the block joins the card, so every later re-render keeps it
+        cards.set_auto_block(card["id"], block(rows))
+        return f"card {notify.telegram_edit(mid, cards.render(card), cards.keyboard(card, _show(r), notify))}"
     step = (r.get("step") or {}).get("name") or "Setup ready"
     text = f"↪ {step}\n{r.get('text') or ''}\n{block(rows)}"[:4000]
     return f"edit {notify.telegram_edit(mid, text, _buttons(r))}"
