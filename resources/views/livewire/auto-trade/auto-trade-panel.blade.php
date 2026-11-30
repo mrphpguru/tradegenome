@@ -37,9 +37,16 @@
             @if (in_array($status['state'], ['dry', 'live'], true))
                 <button type="button" wire:click="stopNow" wire:confirm="Stop auto trading now? Master goes OFF at once and every waiting change is cancelled."
                         class="min-h-[2.75rem] shrink-0 rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700">■ Stop auto trading now</button>
-            @elseif ($status['state'] === 'off' && $pending->isNotEmpty())
-                <button type="button" wire:click="stopNow" wire:confirm="Keep auto trading OFF? Every waiting change is cancelled."
-                        class="min-h-[2.75rem] shrink-0 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Keep OFF: cancel waiting changes</button>
+            @elseif ($status['state'] === 'off')
+                <div class="flex shrink-0 flex-col gap-2 sm:items-end">
+                    <button type="button" wire:click="startDry" wire:confirm="Start the dry run? Sentinel checks each signal and writes down the order it would send. Nothing is sent to CoinDCX."
+                            class="min-h-[2.75rem] rounded-xl bg-amber-500 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-600">▶ Start dry run</button>
+                    <p class="text-xs text-slate-600">Works at once. Sends nothing.</p>
+                    @if ($pending->isNotEmpty())
+                        <button type="button" wire:click="stopNow" wire:confirm="Keep auto trading OFF? Every waiting change is cancelled."
+                                class="min-h-[2.75rem] rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Cancel waiting changes</button>
+                    @endif
+                </div>
             @endif
         </div>
         <dl class="mt-4 grid gap-3 border-t border-slate-200/70 pt-4 sm:grid-cols-3">
@@ -97,7 +104,7 @@
                         @if ($stop)
                             <li>On the T40: <code>python -m bots.tradegenome_sentinel.auto start</code> (clears the STOP; only possible on the machine).</li>
                         @endif
-                        <li><span class="font-medium">Limits &amp; changes</span> → Master switch → DRY → save with your password. DRY sends nothing, so it works at once. LIVE is a riskier change: it takes effect {{ ['next_0600' => 'at the next 06:00 IST', '1h' => 'after 1 hour', 'now' => 'at once'][$acc['change_wait']] ?? $waitText }}{{ $acc['change_wait'] === 'now' ? '' : ' (Undo on Telegram meanwhile)' }}.</li>
+                        <li>The <span class="font-medium">▶ Start dry run</span> button in the status card at the top (one tap, works at once, sends nothing). LIVE (Limits &amp; changes → Master switch, with your password) is a riskier change: it takes effect {{ ['next_0600' => 'at the next 06:00 IST', '1h' => 'after 1 hour', 'now' => 'at once'][$acc['change_wait']] ?? $waitText }}{{ $acc['change_wait'] === 'now' ? '' : ' (Undo on Telegram meanwhile)' }}.</li>
                         <li><span class="font-medium">Strategies</span> → set a strategy · market · wallet to One-click (also riskier, also waits).</li>
                     </ol>
                 </div>

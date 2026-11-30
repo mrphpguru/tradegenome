@@ -14,6 +14,7 @@ use App\Domain\AutoTrade\Support\SentinelAutoState;
 use App\Domain\AutoTrade\Support\SentinelStrategyCatalog;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -94,6 +95,7 @@ class AutoTradePanel extends Component
         }
         if (! Hash::check($this->password, $user->password)) {
             RateLimiter::hit($limiter, 60);
+            Log::info('auto-trade save refused: wrong password', ['user' => $user->id, 'form' => $this->confirming]);
             $this->addError('password', 'Wrong password. Nothing was saved.');
 
             return;
@@ -104,6 +106,7 @@ class AutoTradePanel extends Component
         $effective = $settings->effective($user->id);
         [$scope, $values, $toDefault] = $this->diff($this->confirming, $effective);
         if ($values === [] && $toDefault === []) {
+            Log::info('auto-trade save: nothing changed', ['user' => $user->id, 'form' => $this->confirming]);
             $this->confirming = null;
             session()->flash('auto_trade_saved', 'Nothing changed.');
 
@@ -112,6 +115,7 @@ class AutoTradePanel extends Component
         try {
             $result = $changes->request($user->id, $scope, $values, $toDefault);
         } catch (AutoTradeChangeRefused $e) {
+            Log::info('auto-trade save refused', ['user' => $user->id, 'errors' => $e->errors]);
             foreach ($e->errors as $key => $why) {
                 $this->addError($scope === RuleCatalog::SCOPE_MODE ? 'modes' : 'form.'.$key, $this->label($scope, $key).': '.$why);
             }
@@ -119,6 +123,8 @@ class AutoTradePanel extends Component
 
             return;
         }
+        Log::info('auto-trade save', ['user' => $user->id, 'scope' => $scope, 'keys' => array_keys($values + array_flip($toDefault)),
+            'applied' => count($result['applied']), 'pending' => count($result['pending'])]);
         $this->confirming = null;
         $this->load();
         session()->flash('auto_trade_saved', $this->summary($result));
@@ -173,6 +179,23 @@ class AutoTradePanel extends Component
         session()->flash('auto_trade_saved', 'STOPPED: master is OFF now'
             .($r['cancelled'] ? ' and '.$r['cancelled'].' waiting change'.($r['cancelled'] === 1 ? ' was' : 's were').' cancelled' : '')
             .'. Nothing can be sent. Starting again is a riskier change and waits.');
+    }
+
+    /**
+     * One tap, no password (owner 30 Nov: "it is confusing"): master OFF → DRY. DRY sends nothing, so it is neutral and
+     * works at once, like Stop it cannot cost money. LIVE still goes through Limits, the password and the change wait.
+     */
+    public function startDry(AutoTradeChangeService $changes): void
+    {
+        if (app(SentinelAutoState::class)->read()['stopped'] !== null) {
+            session()->flash('auto_trade_saved', 'Not started: the kill switch is on. Clear it on the T40 first (python -m bots.tradegenome_sentinel.auto start).');
+
+            return;
+        }
+        $r = $changes->request(auth()->id(), RuleCatalog::SCOPE_ACCOUNT, ['master' => 'dry'], channel: 'panel');
+        Log::info('auto-trade start dry', ['user' => auth()->id(), 'applied' => count($r['applied']), 'pending' => count($r['pending'])]);
+        $this->load();
+        session()->flash('auto_trade_saved', 'DRY RUN started: Sentinel checks each signal of the strategies set to One-click and writes down the order it would send. Nothing is sent.');
     }
 
     public function cancelChange(AutoTradeChangeService $changes, int $id): void

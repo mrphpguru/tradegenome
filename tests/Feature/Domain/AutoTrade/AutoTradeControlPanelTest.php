@@ -220,6 +220,40 @@ class AutoTradeControlPanelTest extends TestCase
         $this->assertSame(64, strlen($b->hash));
     }
 
+    public function test_the_limits_tab_turns_dry_on_at_once_with_the_password(): void
+    {
+        $this->actingAs($this->user);
+        Livewire::withQueryParams(['tab' => 'limits'])->test(AutoTradePanel::class)
+            ->set('form.master', 'dry')
+            ->assertSee('DRY (logs only, sends nothing)')
+            ->call('askSave', 'limits')
+            ->set('password', 'secret-pw')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertSee('Auto trading is in DRY RUN');
+        $this->assertSame('dry', $this->settings->effective($this->user->id)['account']['master']);
+    }
+
+    public function test_start_dry_run_is_one_tap_works_at_once_and_not_while_stopped_on_the_t40(): void
+    {
+        $dir = sys_get_temp_dir().'/at-dry-'.uniqid();
+        mkdir($dir);
+        config(['sentinel.auto_root' => $dir]);
+        $this->actingAs($this->user);
+
+        file_put_contents($dir.'/STOP', json_encode(['by' => 'telegram']));
+        Livewire::test(AutoTradePanel::class)->call('startDry')->assertSee('Not started: the kill switch is on');
+        $this->assertSame('off', $this->settings->effective($this->user->id)['account']['master']);
+
+        unlink($dir.'/STOP');
+        Livewire::test(AutoTradePanel::class)->assertSeeHtml('wire:click="startDry"')->call('startDry')
+            ->assertSee('Auto trading is in DRY RUN')->assertDontSeeHtml('wire:click="startDry"');
+        $this->assertSame('dry', $this->settings->effective($this->user->id)['account']['master']);
+        $this->assertSame(0, AutoTradeChange::query()->where('status', AutoTradeChange::PENDING)->count());
+
+        rmdir($dir);
+    }
+
     public function test_the_page_saves_only_with_the_right_password(): void
     {
         $this->actingAs($this->user);
@@ -361,7 +395,7 @@ class AutoTradeControlPanelTest extends TestCase
     {
         $this->changes->request($this->user->id, RuleCatalog::SCOPE_ACCOUNT, ['master' => 'live'], now: $this->at('2026-11-26 10:00'));
         $this->actingAs($this->user);
-        Livewire::test(AutoTradePanel::class)->assertSee('Keep OFF: cancel waiting changes')->call('stopNow')->assertHasNoErrors();
+        Livewire::test(AutoTradePanel::class)->assertSee('Cancel waiting changes')->call('stopNow')->assertHasNoErrors();
 
         $this->assertSame(0, AutoTradeChange::query()->where('status', AutoTradeChange::PENDING)->count());
         $this->assertSame('off', $this->settings->effective($this->user->id)['account']['master']);
