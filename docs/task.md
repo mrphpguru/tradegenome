@@ -34,6 +34,7 @@ Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_t
 - **Fyers plan:** Standard or Prime (Standard is assumed: 50/min, 5,000/day).
 
 ## Next, in order
+- **30 Nov 22:30: doc 101 (auto trading development rule, facts only) built + deployed:** opened_by hand/one_click/auto; strategy page "How you took it" + "Setups not traded, and why"; Lens weekly review Mon 07:30 IST (first 7 Dec). Owner to look at: EMA5 gold 27 untraded setups with no record, 5 Took without a matching trade. Next: Connections phase 2; gate constants to the panel; EMA200 trendline library entry folder (doc 81), leftover sbr folder (owner's yes).
 - **30 Nov 19:21: automation = AS TESTED (owner rule, memory feedback-auto-trade-as-tested; doc 99 §17) deployed**; journal opened_by deployed (crude #298 tagged). Next: crash reconciler + lease (doc 99 §4–5), then Connections phase 2, then the 3 gate constants onto the panel.
 - **30 Nov 19:15: auto trade step 1b DONE + deployed** (doc 99 §16): every gate wired, fail closed; checked live on the T40. First live One-click Place worked (crude FVG INR, SL + target on CoinDCX). Next: journal record `opened_by: sentinel_auto` + trail hand-over → crash reconciler + lease → Connections phase 2.
 - **30 Nov 17:10: One-click ▶ Place (PIN) built** (EMA5 market + FVG resting limit; doc 99 §15). Blocked: CoinDCX keys refused since 29 Nov (IP changed; owner re-binding; the Feed Guard reminds every 30 min). First live test after that: smallest size, owner's PIN. Default min R:R → 1 from 1 Dec 06:00.
