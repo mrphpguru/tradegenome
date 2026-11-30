@@ -135,10 +135,18 @@ def test_q3_missed_setups_get_their_reason_from_the_records():
             {"market": "cl", "outcome": "would_send", "hash": "bbbbbbbbbbbb00",
              "signal": {"engine": "ngfvg", "side": "short", "entry": "83.65", "at_ms": 1_990_000}, "gates": []}]
     offers = {"bbbbbbbbbbbb": {"state": "expired"}}
-    left = [{"market": "cl", "engine": "ngfvg", "side": "short", "action": "left", "at": "1970-01-01T00:48:00+00:00",
-             "notes": [{"text": "news soon"}]}]
+    left = [{"market": "cl", "engine": "ngfvg", "side": "SELL", "action": "left", "at": "1970-01-01T00:48:00+00:00",
+             "notes": [{"text": "news soon"}]}]  # cards say SELL / BUY
     m = tracker.missed(paper, {4_000_000: {"how": "hand"}}, "ngfvg", "cl", left, auto, offers)
     reasons = {r["entry_ms"]: r["reason"] for r in m["rows"]}
     assert reasons == {1_000_000: "outside_window", 2_000_000: "offer_expired", 3_000_000: "left"}
     assert m["by_reason"]["outside_window"] == {"setups": 1, "paper_r": 0.92} and m["early"] is True
     assert [r for r in m["rows"] if r["reason"] == "left"][0]["note"] == "news soon"
+
+
+def test_q3_card_answers_no_tap_and_took_without_a_trade():
+    paper = [_p(1_000_000), _p(2_000_000)]
+    cards = [{"market": "cl", "engine": "ngfvg", "side": "SELL", "action": None, "at": "1970-01-01T00:15:00+00:00", "notes": []},
+             {"market": "cl", "engine": "ngfvg", "side": "SELL", "action": "took", "at": "1970-01-01T00:32:00+00:00", "notes": []}]
+    m = tracker.missed(paper, {}, "ngfvg", "cl", cards, [], {})
+    assert {r["entry_ms"]: r["reason"] for r in m["rows"]} == {1_000_000: "no_answer", 2_000_000: "took_unlinked"}

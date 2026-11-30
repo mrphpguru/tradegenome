@@ -548,8 +548,9 @@ def missed(paper: list[dict], links: dict, engine: str, market: str, decisions: 
     by_auto = assign([a for a in auto_rows if a.get("market") == market and (a.get("signal") or {}).get("engine") == engine],
                      lambda a, p: a["signal"].get("side") == p["side"] and _same(a["signal"].get("entry"), p["entry"]),
                      lambda a: int(a["signal"].get("at_ms") or 0) or None, 86_400_000)
-    by_left = assign([d for d in decisions if d.get("market") == market and d.get("engine") == engine and d.get("action") == "left"],
-                     lambda d, p: d.get("side") == p["side"], lambda d: _iso_ms(d.get("at")), 6 * 3_600_000)
+    side_of = lambda v: {"sell": "short", "buy": "long"}.get(str(v or "").lower(), str(v or "").lower())  # noqa: E731 - cards say SELL / BUY
+    by_left = assign([d for d in decisions if d.get("market") == market and d.get("engine") == engine],
+                     lambda d, p: side_of(d.get("side")) == p["side"], lambda d: _iso_ms(d.get("at")), 6 * 3_600_000)
 
     def reason(p: dict) -> tuple[str, str | None]:
         a = by_auto.get(p["entry_ms"])
@@ -566,9 +567,14 @@ def missed(paper: list[dict], links: dict, engine: str, market: str, decisions: 
             if st in ("refused", "failed", "cancelled"):
                 return f"{'not_filled' if st == 'cancelled' else 'refused'}", o.get("note")
             return "offered_not_placed", None
-        d = by_left.get(p["entry_ms"])
+        d = by_left.get(p["entry_ms"])  # the setup's Telegram card: what you answered on it
         if d is not None:
-            return "left", "; ".join(n["text"] for n in d.get("notes") or [])[:120] or None
+            note = "; ".join(n["text"] for n in d.get("notes") or [])[:120] or None
+            if d.get("action") == "left":
+                return "left", note
+            if d.get("action") == "took":
+                return "took_unlinked", note  # you said Took, but no journal trade on that side within 6 min of the entry
+            return "no_answer", note
         return "unknown", None
 
     rows, by = [], {}

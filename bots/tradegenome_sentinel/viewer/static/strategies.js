@@ -164,7 +164,8 @@ function howTable(by) {
 
 // doc 101 §3 Q3: every paper trade since the version went live that you did not trade, the reason from the records, and its paper R.
 const REASON = { outside_window: "Outside the strategy's tested window", offer_expired: "▶ Place not tapped in time", refused: "Refused at the PIN",
-  not_filled: "Limit not filled", left: "You chose Left", offered_not_placed: "Offered, not placed", unknown: "No record of why" };
+  not_filled: "Limit not filled", left: "You chose Left", offered_not_placed: "Offered, not placed",
+  no_answer: "Card sent, no Left / Took tap", took_unlinked: "You tapped Took, no matching journal trade", unknown: "No record of why" };
 function missedCard(m) {
   if (!m || !m.setups) return "";
   const name = (k) => (k.startsWith("check:") ? `Safety check: ${esc(k.slice(6))}` : esc(REASON[k] || k));
