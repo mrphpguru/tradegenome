@@ -42,7 +42,7 @@ def test_lines_say_what_each_wallet_would_do():
 
 def test_the_ready_message_is_edited_in_place_and_keeps_its_buttons(tmp_path, monkeypatch):
     calls = setup(tmp_path, monkeypatch)
-    assert card.post("xau", [SENT], tmp_path) == "edit edited"
+    assert card.post("xau", [SENT], tmp_path)[0] == "edit edited"
     kind, mid, text, buttons = calls[0]
     assert (kind, mid) == ("edit", 2223)
     assert text.startswith("↪ Setup ready\n" + TEXT + "\n" + cards.RULE + "\n🧪 Auto")
@@ -53,7 +53,7 @@ def test_the_ready_message_is_edited_in_place_and_keeps_its_buttons(tmp_path, mo
 
 def test_when_the_ready_step_is_the_card_itself_the_block_joins_the_card_and_stays(tmp_path, monkeypatch):
     calls = setup(tmp_path, monkeypatch, card_msg=2223)
-    assert card.post("xau", [SENT], tmp_path) == "card edited"
+    assert card.post("xau", [SENT], tmp_path)[0] == "card edited"
     kind, mid, text, buttons = calls[0]
     assert (kind, mid) == ("edit", 2223) and text.endswith(card.block([SENT]))
     assert "✓ Took it" in json.dumps(buttons, ensure_ascii=False), "a decision already tapped keeps its ✓"
@@ -64,7 +64,7 @@ def test_when_the_ready_step_is_the_card_itself_the_block_joins_the_card_and_sta
 def test_no_ready_message_no_telegram(tmp_path, monkeypatch):
     calls = setup(tmp_path, monkeypatch)
     other = {**SENT, "signal": {**SENT["signal"], "key": "short|2"}}
-    assert card.post("xau", [other], tmp_path) == "no ready message to add to" and calls == []
+    assert card.post("xau", [other], tmp_path)[0] == "no ready message to add to" and calls == []
 
 
 def test_a_limit_entry_line_says_it_rests_and_when_it_is_cancelled():

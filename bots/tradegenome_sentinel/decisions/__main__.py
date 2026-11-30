@@ -99,10 +99,11 @@ def core_protect_state(closer) -> dict:
 
 class Listener:
     def __init__(self, token: str, chat: str, api, root: Path = core.ROOT, alerts_root: Path = store.ROOT, ticket=None, protector=None,
-                 closer=None, tagger=None, changes=None, kill_path=None):
+                 closer=None, tagger=None, changes=None, kill_path=None, approver=None):
         self.token, self.chat, self.api, self.root, self.alerts_root, self.ticket = token, chat, api, root, alerts_root, ticket
         self.protector = protector  # Place SL with the PIN (protect/, 61_PLACE_SL.md)
         self.closer = closer  # Close from Telegram with the same PIN (protect/close.py, 63_CLOSE_FROM_TELEGRAM.md)
+        self.approver = approver  # ▶ Place … (PIN) on a strategy card: checks the PIN, the auto job sends (auto/approve.py)
         self.tagger = tagger  # which setup a real trade came from (decisions/setup_tag.py, 66_TRADE_SETUP_TAG.md)
         self.changes = changes  # the waiting auto-trade change line + Undo (decisions/auto_changes.py, doc 98 §6.2)
         self.kill_path = kill_path  # the auto job's STOP file (auto/kill.py); None = the real one
@@ -259,7 +260,9 @@ class Listener:
 
     def handle(self, update: dict) -> None:
         cb = update.get("callback_query")
-        if cb and self.protector and self.protector.owns(str(cb.get("data"))):
+        if cb and self.approver and self.approver.owns(str(cb.get("data"))):
+            self.approver.press(cb)
+        elif cb and self.protector and self.protector.owns(str(cb.get("data"))):
             self.protector.press(cb)
         elif cb and self.closer and self.closer.owns(str(cb.get("data"))):
             self.closer.press(cb)
@@ -311,8 +314,10 @@ def main() -> int:
     from bots.tradegenome_sentinel.protect.flow import Protector
     from bots.tradegenome_sentinel.decisions.auto_changes import ChangeWatch
     from bots.tradegenome_sentinel.decisions.setup_tag import Tagger
+    from bots.tradegenome_sentinel.auto.approve import Approver
     me = Listener(token, chat, notify._api, protector=Protector(notify._api, token, chat), closer=Closer(notify._api, token, chat),
-                  tagger=Tagger(notify._api, token, chat), changes=ChangeWatch(notify._api, token, chat, log=log))
+                  tagger=Tagger(notify._api, token, chat), changes=ChangeWatch(notify._api, token, chat, log=log),
+                  approver=Approver(notify._api, token, chat))
     try:  # the "/" menu in Telegram
         notify._api(token, "setMyCommands", {"commands": json.dumps(COMMANDS)})
     except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:

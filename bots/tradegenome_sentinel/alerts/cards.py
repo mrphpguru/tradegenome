@@ -70,19 +70,33 @@ def _auto_file(card_id: str) -> Path:
     return AUTO_DIR / (urllib.parse.quote(card_id, safe="") + ".txt")
 
 
+def _auto(card_id: str) -> dict:
+    try:
+        raw = _auto_file(card_id).read_text(encoding="utf-8")
+    except OSError:
+        return {}
+    try:
+        d = json.loads(raw)
+        return d if isinstance(d, dict) else {"text": raw}
+    except ValueError:
+        return {"text": raw}
+
+
 def auto_block(card_id: str) -> str:
     """What the auto job decided for this setup (owner 30 Nov: on "this card only"), or ""."""
-    try:
-        return _auto_file(card_id).read_text(encoding="utf-8")
-    except OSError:
-        return ""
+    return _auto(card_id).get("text") or ""
 
 
-def set_auto_block(card_id: str, text: str) -> None:
+def auto_buttons(card_id: str) -> list:
+    """The auto job's ▶ Place rows for this card while an offer is open (they stay through the alert loop's edits)."""
+    return _auto(card_id).get("buttons") or []
+
+
+def set_auto_block(card_id: str, text: str, buttons: list | None = None) -> None:
     p = _auto_file(card_id)
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_suffix(".tmp")
-    tmp.write_text(text, encoding="utf-8")
+    tmp.write_text(json.dumps({"text": text, "buttons": buttons or []}, ensure_ascii=False), encoding="utf-8")
     tmp.replace(p)
 
 
@@ -90,7 +104,7 @@ def keyboard(c: dict, url: str | None, notify) -> dict | None:
     """The card's buttons: Left / Took for its setup (with the ✓ of a decision already saved, so an edit never loses
     it) and Show on chart at the newest step. One builder for the alert loop and the auto job."""
     from bots.tradegenome_sentinel.decisions import core as decisions  # noqa: PLC0415
-    rows = []
+    rows = list(auto_buttons(c["id"])) if c.get("id") else []
     if c.get("ask_row"):
         chosen = decisions.chosen(c["ask_row"])
         rows += decisions.keyboard(c["ask_row"], chosen)["inline_keyboard"]

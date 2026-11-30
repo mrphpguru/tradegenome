@@ -306,3 +306,24 @@ Every other gate, the size and the max quantity are the same. DRY only, as every
 order needs more than a market entry and is designed before it is built: the order stays on the book (the reconciler
 must know it), the SL is placed after the fill (the fill can come hours later), the cancel at 05:30 IST and when the
 strategy drops the setup, and what happens if the price runs through the SL before the fill.
+
+
+## 15 · One-click Place (PIN) — built 30 Nov 2026
+
+Owner, 30 Nov: "How I can do one click? There must be a button, one click and the trade is executed. I want to test."
+Decisions: **the PIN is the approval** (Place works while master is DRY too; Auto stays locked), **EMA5 and FVG
+together**, Default min R:R → 1 (riskier, waits to 1 Dec 06:00).
+
+| Step | Who | What |
+|---|---|---|
+| Decision | auto job | a One-click cell's decision that would send becomes an **offer** (`storage/bot-sentinel/auto/offers.json`, id = the log line's hash, 12 chars); open 2 min (market) or 30 min (FVG limit) |
+| Button | auto job | `▶ Place USDT · BUY 0.01 (PIN)` under the block on the strategy's own card (reply edit, or the card's own buttons via `alerts/cards.auto_buttons`) |
+| PIN | trade bot (`auto/approve.py`) | the keypad replaces the card's buttons; the **same PIN and 3-wrong lock** as Place SL / Close (`protect/core.py`); a right PIN drops `approvals/<id>.json`; the bot never sends |
+| Place | auto job (`auto/execute.py`), the only sender | offer still open, no STOP, panel valid and not OFF, cell still One-click → book lock → fresh CoinDCX read (book flat, no open order) → every gate again at the live price (not "signal fresh") → the pair's leverage from CoinDCX → intent `sending` fsynced → entry (`auto/orders.py`, one body builder, qty ≤ the decision's max qty) |
+| Market | auto job | position read back ≤ 10 s → SL (create_tpsl) → SL read back on the position → else **EXIT at once** → target (refused target never costs the SL) |
+| Limit (FVG) | auto job | resting `limit_order` GTC at the strategy's price; every pass: filled → SL + target as above; **cancelled** at 05:30 IST, when price reaches the SL side first, or on STOP |
+| Card | auto job | the wallet's line becomes 🟢 PLACED qty @ avg · SL seen · target / ⏳ LIMIT resting / ⛔ NOT placed: why / ⌛ expired / ✖ cancelled |
+
+Never twice: an offer id with any line in `intents.jsonl` (hash-chained) is never sent again, across restarts.
+Not built yet (doc 99 §3–5 rest): journal record with `opened_by: sentinel_auto` (the account sync + setup question
+still see the lot), the trail job's hand-over plan, the full reconciler for crashes between send and SL, the lease.

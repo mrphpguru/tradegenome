@@ -82,8 +82,8 @@ final class RuleCatalog
     {
         $rows = [
             'master' => ['group' => 'Master switch', 'label' => 'Master switch', 'type' => 'choice', 'default' => 'off',
-                'options' => ['off' => 'OFF', 'dry' => 'DRY (logs only, sends nothing)', 'live' => 'LIVE'],
-                // owner 30 Nov: DRY sends nothing, so OFF <-> DRY works at once; only a move to LIVE waits
+                'options' => ['off' => 'OFF', 'dry' => 'DRY (logs; only your ▶ Place with PIN sends)', 'live' => 'LIVE'],
+                // owner 30 Nov: DRY sends nothing by itself (only a Place you approve with your PIN), so OFF <-> DRY works at once; only a move to LIVE waits
                 'rank' => ['off' => 0, 'dry' => 0, 'live' => 1]],
             'change_wait' => ['group' => 'When changes take effect', 'label' => 'A riskier change takes effect', 'type' => 'choice',
                 'default' => 'next_0600', 'options' => ['next_0600' => 'Next 06:00 IST', '1h' => 'After 1 hour', 'now' => 'At once'],

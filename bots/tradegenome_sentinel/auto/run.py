@@ -45,10 +45,19 @@ def engines(registry: dict) -> dict[str, tuple[str, str]]:
             if s.get("engine") and s.get("status") != "retired" and s.get("entry") in ENTRIES}
 
 
+def oid(row: dict) -> str:
+    """A decision's One-click offer id: the start of its log line's hash (unique, and short enough for a button)."""
+    return str(row.get("hash", ""))[:12]
+
+
 class Runner:
     def __init__(self, settings: S.Settings, log: Log, sources, registry: dict, status_path: Path = STATUS,
-                 kill_path: Path = kill.PATH) -> None:
+                 kill_path: Path = kill.PATH, executor=None, offers_path: Path | None = None,
+                 approvals_path: Path | None = None) -> None:
+        from bots.tradegenome_sentinel.auto import offers as O  # noqa: PLC0415
         self.settings, self.log, self.src, self.status_path, self.kill_path = settings, log, sources, status_path, kill_path
+        self.executor = executor  # One-click Place after your PIN (auto/execute.py); None = no Place button
+        self.offers_path, self.approvals_path = offers_path or O.OFFERS, approvals_path or O.APPROVALS
         self.map = engines(registry)
         self.status: dict = {}
         self.status_at = -1e9
@@ -70,6 +79,15 @@ class Runner:
         return sum(1 for r in done if r.get("strategy") == sid), len(done)
 
     def step(self, now_ms: int) -> list[dict]:
+        """Approvals and resting limits first (also while OFF or STOPPED: a STOP must still cancel a resting limit),
+        then new signals."""
+        changed = self.act(now_ms)
+        out = self._decide_all(now_ms)
+        self.offer(out, now_ms)
+        self.tell(out + changed)
+        return out
+
+    def _decide_all(self, now_ms: int) -> list[dict]:
         stop = kill.stopped(self.kill_path)
         if stop:  # checked first, every pass: nothing is planned or sent while the STOP file exists
             self._status(master="STOPPED", why=f"STOP by {stop.get('by')} at {stop.get('at')}", version=None)
@@ -93,8 +111,55 @@ class Runner:
                     if mode not in ACTS_ON or self.log.seen(key):
                         continue
                     out.append(self.decide(doc, master, sid, market, wallet, mode, sig, key, now_ms))
-        self.tell(out)
         return out
+
+    def offer(self, new: list[dict], now_ms: int) -> list[dict]:
+        """A decision that would send, in a One-click cell, becomes an offer: ▶ Place … (PIN) on the card."""
+        from bots.tradegenome_sentinel.auto import card  # noqa: PLC0415
+        from bots.tradegenome_sentinel.auto import offers as O  # noqa: PLC0415
+        if self.executor is None:
+            return []
+        book = O.load(self.offers_path)
+        for r in new:
+            if r["outcome"] not in ("would_send", "not_sent") or r["mode"] != "one_click" or not r.get("order"):
+                continue
+            limit = r["order"]["order"].get("time_in_force") == "good_till_cancel"
+            book[oid(r)] = {"id": oid(r), "key": r["key"], "market": r["market"], "wallet": r["wallet"],
+                            "strategy": r["strategy"], "signal": r["signal"], "order": r["order"]["order"],
+                            "max_qty": (r.get("size") or {}).get("max_qty") or r["order"]["order"]["total_quantity"],
+                            "label": card.label(r), "created_ms": now_ms, "state": "offered",
+                            "expires_ms": now_ms + (O.LIMIT_EXPIRE_MS if limit else O.MARKET_EXPIRE_MS)}
+        O.save(book, self.offers_path)
+        return []
+
+    def act(self, now_ms: int) -> list[dict]:
+        """Approvals (your PIN) → Place; resting limits → filled / cancelled; open offers past their time → expired.
+        Returns the decision rows whose card must say something new."""
+        from bots.tradegenome_sentinel.auto import offers as O  # noqa: PLC0415
+        if self.executor is None:
+            return []
+        book, moved = O.load(self.offers_path), set()
+        for a in O.approvals(self.approvals_path):
+            o = book.get(str(a.get("id")))
+            if o is not None:
+                book[o["id"]] = self.executor.place(o, now_ms)
+                O.save(book, self.offers_path)  # at once: the next pass must see it was acted on
+                moved.add(o["id"])
+                print("AUTO place", o["id"], o["label"], book[o["id"]]["state"], book[o["id"]].get("note"), flush=True)
+            O.done(a)
+        for k, o in list(book.items()):
+            if o["state"] == "offered" and now_ms > int(o["expires_ms"]):
+                book[k] = {**o, "state": "expired", "done_ms": now_ms}
+                moved.add(k)
+            elif o["state"] == "resting":
+                new = self.executor.reconcile(o, now_ms, self.src.price(o["order"]["pair"]))
+                if new != o:
+                    book[k] = new
+                    moved.add(k)
+                    print("AUTO resting", k, new["state"], new.get("note"), flush=True)
+        if moved:
+            O.save(book, self.offers_path)
+        return [r for r in self.log.rows if oid(r) in moved]
 
     def tell(self, new: list[dict]) -> None:
         """Each signal decided in this pass gets its block on the strategy's own ready message (owner 30 Nov: "this
@@ -108,7 +173,16 @@ class Runner:
             rows = [x for x in self.log.rows if (x.get("market"), (x.get("signal") or {}).get("engine"),
                                                  str((x.get("signal") or {}).get("key"))) == sig]
             try:
-                print("AUTO card", sig, self.src.tell(sig[0], rows), flush=True)
+                from bots.tradegenome_sentinel.auto import offers as O  # noqa: PLC0415
+                book = O.load(self.offers_path)
+                status, _, kb = self.src.tell(sig[0], rows, book)
+                print("AUTO card", sig, status, flush=True)
+                mine = [oid(x) for x in rows if oid(x) in book]
+                if mine and kb is not None:  # the card's buttons, to put back after the PIN keypad
+                    book = O.load(self.offers_path)
+                    for k in mine:
+                        book[k]["markup"] = kb
+                    O.save(book, self.offers_path)
             except Exception as e:  # noqa: BLE001
                 print("AUTO card failed", sig, repr(e)[:200], flush=True)
 
@@ -155,9 +229,17 @@ class Sources:
         from bots.tradegenome_sentinel.alerts import store  # noqa: PLC0415
         return list(store.MARKETS)
 
-    def tell(self, market: str, rows: list[dict]) -> str:
+    def tell(self, market: str, rows: list[dict], offers: dict):
         from bots.tradegenome_sentinel.auto import card  # noqa: PLC0415
-        return card.post(market, rows)
+        return card.post(market, rows, offers=offers)
+
+    def price(self, pair: str):
+        from bots.tradegenome_sentinel.account import client  # noqa: PLC0415
+        try:
+            last = (client.prices().get(pair) or {}).get("last")
+            return Decimal(str(last)) if last is not None else None
+        except Exception:  # noqa: BLE001
+            return None
 
     def pair(self, market: str) -> str:
         from bots.tradegenome_sentinel.alerts import store  # noqa: PLC0415

@@ -4,7 +4,11 @@ No second card (doc 99 §7 planned a separate 🤖 READY card; the owner replace
 already sent is edited in place: its text as sent, then one block with what Sentinel decided for each One-click wallet
 (DRY: the order it would send; nothing is sent). The Left / Took it and Show on chart buttons are rebuilt exactly as
 alerts/__main__.fire() built them, so the edit never removes them. When the ready step is the card itself (no earlier
-step), the card is edited by the alert loop at each later step, so the block goes as a reply under it instead.
+step), the block is stored for the card (alerts/cards.auto_block) and the card is edited: the alert loop's render()
+shows it at every later step too.
+One-click (owner 30 Nov 2026): each wallet that would trade gets a "▶ Place … (PIN)" button under the block while its
+offer is open (auto/offers.py); after your PIN the line says what happened (placed with the SL seen on CoinDCX,
+resting, refused and why, expired, cancelled).
 """
 from __future__ import annotations
 
@@ -23,9 +27,31 @@ def _num(x) -> str:
         return str(x)
 
 
-def line(row: dict) -> str:
-    """One wallet's decision in one line."""
+def _oid(row: dict) -> str:
+    return str(row.get("hash", ""))[:12]
+
+
+def label(row: dict) -> str:
+    o = (row.get("order") or {}).get("order") or {}
+    return f"{row['wallet']} · {SIDE.get(row['signal'].get('side'), '?')} {o.get('total_quantity')}"
+
+
+def line(row: dict, offer: dict | None = None) -> str:
+    """One wallet's decision in one line; with an offer, what happened to it."""
     w = row["wallet"]
+    if offer and offer.get("state") not in ("offered",):
+        st, note = offer["state"], offer.get("note") or ""
+        o = (row.get("order") or {}).get("order") or {}
+        side = SIDE.get(row["signal"].get("side"), "?")
+        if st == "placed":
+            return f"🟢 {w}: PLACED {side} {offer.get('qty')} @ {offer.get('avg')} · {note}"
+        if st == "resting":
+            return f"⏳ {w}: LIMIT {side} {o.get('total_quantity')} @ {o.get('price')} resting on CoinDCX · cancelled 05:30 IST if not filled"
+        if st == "expired":
+            return f"⌛ {w}: not placed, the 2 min to Place were over"
+        if st == "cancelled":
+            return f"✖ {w}: limit {note}"
+        return f"⛔ {w}: NOT placed: {note}"
     if row["outcome"] in ("would_send", "not_sent", "sent"):
         o = (row.get("order") or {}).get("order") or {}
         size = row.get("size") or {}
@@ -43,11 +69,16 @@ def line(row: dict) -> str:
     return f"⛔ {w}: skipped, {row['why'].removeprefix('failed: ')}"
 
 
-def block(rows: list[dict]) -> str:
+def block(rows: list[dict], offers: dict | None = None) -> str:
     """The block under the ready message, for one signal (one line per One-click wallet)."""
+    offers = offers or {}
     master = rows[0]["master"]
-    head = "🧪 Auto · DRY RUN: nothing sent" if master == "dry" else "🤖 Auto · LIVE"
-    out = [cards.RULE, head, *[line(r) for r in rows]]
+    mine = [r for r in rows if _oid(r) in offers]
+    if master == "dry":
+        head = "🧪 Auto · DRY RUN: only your ▶ Place sends" if mine else "🧪 Auto · DRY RUN: nothing sent"
+    else:
+        head = "🤖 Auto · LIVE"
+    out = [cards.RULE, head, *[line(r, offers.get(_oid(r))) for r in rows]]
     nw = sorted({n for r in rows for n in (r.get("not_wired") or [])})
     if nw:
         out.append(f"Not checked yet ({len(nw)}): {', '.join(nw)}")
@@ -81,17 +112,37 @@ def _buttons(r: dict) -> dict | None:
     return notify.with_show(b, notify.phone_url(show)) if show else b
 
 
-def post(market: str, rows: list[dict], root=store.ROOT) -> str:
-    """Put the block on the setup's ready message. Returns what happened, for the log."""
+def place_rows(rows: list[dict], offers: dict) -> list[list[dict]]:
+    """One ▶ Place button per open offer of this signal."""
+    out = []
+    for r in rows:
+        o = offers.get(_oid(r))
+        if o and o.get("state") == "offered":
+            out.append([{"text": f"▶ Place {o['label']} (PIN)", "callback_data": f"ap|{o['id']}"}])
+    return out
+
+
+def _with(kb: dict | None, extra: list[list[dict]]) -> dict | None:
+    if not extra:
+        return kb
+    return {"inline_keyboard": extra + list((kb or {}).get("inline_keyboard") or [])}
+
+
+def post(market: str, rows: list[dict], root=store.ROOT, offers: dict | None = None) -> tuple[str, int | None, dict | None]:
+    """Put the block on the setup's ready message: (what happened for the log, the message id, its buttons)."""
+    offers = offers or {}
     sig = rows[0]["signal"]
     r = ready_row(market, sig["engine"], sig["key"], root)
     mid = ((r or {}).get("notified") or {}).get("message_id")
     if r is None or not mid:
-        return "no ready message to add to"
+        return "no ready message to add to", None, None
+    extra = place_rows(rows, offers)
     card = cards.load(market, root).get(r.get("card") or "") or {}
     if card.get("msg") == mid:  # the ready step IS the card: the block joins the card, so every later re-render keeps it
-        cards.set_auto_block(card["id"], block(rows))
-        return f"card {notify.telegram_edit(mid, cards.render(card), cards.keyboard(card, _show(r), notify))}"
+        cards.set_auto_block(card["id"], block(rows, offers), extra)
+        kb = cards.keyboard(card, _show(r), notify)
+        return f"card {notify.telegram_edit(mid, cards.render(card), kb)}", mid, kb
     step = (r.get("step") or {}).get("name") or "Setup ready"
-    text = f"↪ {step}\n{r.get('text') or ''}\n{block(rows)}"[:4000]
-    return f"edit {notify.telegram_edit(mid, text, _buttons(r))}"
+    text = f"↪ {step}\n{r.get('text') or ''}\n{block(rows, offers)}"[:4000]
+    kb = _with(_buttons(r), extra)
+    return f"edit {notify.telegram_edit(mid, text, kb)}", mid, kb

@@ -39,9 +39,9 @@
                         class="min-h-[2.75rem] shrink-0 rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700">■ Stop auto trading now</button>
             @elseif ($status['state'] === 'off')
                 <div class="flex shrink-0 flex-col gap-2 sm:items-end">
-                    <button type="button" wire:click="startDry" wire:confirm="Start the dry run? Sentinel checks each signal and writes down the order it would send. Nothing is sent to CoinDCX."
+                    <button type="button" wire:click="startDry" wire:confirm="Start the dry run? Sentinel checks each signal and writes down the order it would send. It sends nothing by itself; a ▶ Place on the card sends only after your PIN."
                             class="min-h-[2.75rem] rounded-xl bg-amber-500 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-600">▶ Start dry run</button>
-                    <p class="text-xs text-slate-600">Works at once. Sends nothing.</p>
+                    <p class="text-xs text-slate-600">Works at once. Sends nothing by itself.</p>
                     @if ($pending->isNotEmpty())
                         <button type="button" wire:click="stopNow" wire:confirm="Keep auto trading OFF? Every waiting change is cancelled."
                                 class="min-h-[2.75rem] rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Cancel waiting changes</button>
@@ -104,7 +104,7 @@
                         @if ($stop)
                             <li>On the T40: <code>python -m bots.tradegenome_sentinel.auto start</code> (clears the STOP; only possible on the machine).</li>
                         @endif
-                        <li>The <span class="font-medium">▶ Start dry run</span> button in the status card at the top (one tap, works at once, sends nothing). LIVE (Limits &amp; changes → Master switch, with your password) is a riskier change: it takes effect {{ ['next_0600' => 'at the next 06:00 IST', '1h' => 'after 1 hour', 'now' => 'at once'][$acc['change_wait']] ?? $waitText }}{{ $acc['change_wait'] === 'now' ? '' : ' (Undo on Telegram meanwhile)' }}.</li>
+                        <li>The <span class="font-medium">▶ Start dry run</span> button in the status card at the top (one tap, works at once, sends nothing by itself). LIVE (Limits &amp; changes → Master switch, with your password) is a riskier change: it takes effect {{ ['next_0600' => 'at the next 06:00 IST', '1h' => 'after 1 hour', 'now' => 'at once'][$acc['change_wait']] ?? $waitText }}{{ $acc['change_wait'] === 'now' ? '' : ' (Undo on Telegram meanwhile)' }}.</li>
                         <li><span class="font-medium">Strategies</span> → set a strategy · market · wallet to One-click (at once while OFF or DRY; waits once LIVE).</li>
                     </ol>
                 </div>
@@ -136,7 +136,7 @@
                 @empty
                     <p class="mt-3 text-sm text-slate-500">No strategy is automated. Alerts and the paper record run as always.</p>
                 @endforelse
-                <p class="mt-3 text-xs text-slate-500">Nothing is sent to a broker yet: placing orders is the execution step (doc 99).</p>
+                <p class="mt-3 text-xs text-slate-500">Sentinel sends nothing by itself: a strategy set to One-click gets a ▶ Place button on its Telegram card, and only your PIN sends it (doc 99).</p>
             </section>
 
             <section class="{{ $card }} p-5 sm:p-6 lg:col-span-2" aria-labelledby="ov-always">

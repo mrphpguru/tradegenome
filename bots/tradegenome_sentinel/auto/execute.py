@@ -1,0 +1,230 @@
+"""One-click Place: what happens after your PIN (99_AUTO_TRADE_EXECUTION.md §3–5; owner 30 Nov 2026: "there must be a
+button, one click and the trade is executed"; the PIN is the approval, also while master is DRY).
+
+Market entry (EMA5, EMA buy, Trendline):
+  checks → intent `sending` (fsynced, before anything is sent) → entry → the position read back (≤ 10 s) → the SL on
+  CoinDCX (create_tpsl) and read back → refused or not shown → the position is EXITED at once → the target.
+Limit entry (FVG): the same checks → intent → a resting limit at the strategy's price (`resting`, its order id). Every
+  pass (reconcile): filled → SL + target as above; cancelled when 05:30 IST comes (end of the CoinDCX day), when the
+  price reaches the SL side first, or when you STOP.
+Never twice: an offer id with any intent line is never sent again (also after a restart). One book (pair + wallet) is
+locked from the fresh read to the SL. Every read failure means nothing is sent.
+"""
+from __future__ import annotations
+
+import fcntl
+import time
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+from pathlib import Path
+
+from bots.tradegenome_sentinel.auto import gates as G
+from bots.tradegenome_sentinel.auto import kill
+from bots.tradegenome_sentinel.auto import settings as S
+from bots.tradegenome_sentinel.auto.log import Log
+from bots.tradegenome_sentinel.data import native
+
+INTENTS = native.STORAGE / "auto" / "intents.jsonl"
+LOCKS = native.STORAGE / "auto" / "locks"
+FILL_WAIT_S = 10
+CANCEL_HOUR_UTC = (0, 0)  # 05:30 IST = 00:00 UTC: the end of the CoinDCX day (FVG's own cancel time)
+SKIP_ON_PLACE = {"signal fresh"}  # the offer's own expiry replaces it; every other gate runs again at the live price
+
+
+def d(v) -> Decimal | None:
+    try:
+        return None if v in (None, "") else Decimal(str(v))
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def next_cancel_ms(from_ms: int) -> int:
+    t = datetime.fromtimestamp(from_ms / 1000, UTC)
+    c = t.replace(hour=CANCEL_HOUR_UTC[0], minute=CANCEL_HOUR_UTC[1], second=0, microsecond=0)
+    if c <= t:
+        c += timedelta(days=1)
+    return int(c.timestamp() * 1000)
+
+
+class Book:
+    """pair@wallet lock (doc 99 §4): held from the fresh read to the SL; a second Place on the same book waits for none."""
+
+    def __init__(self, pair: str, wallet: str, root: Path = LOCKS) -> None:
+        root.mkdir(parents=True, exist_ok=True)
+        self.f = open(root / f"{pair}@{wallet}.lock", "w")  # noqa: SIM115
+
+    def __enter__(self):
+        try:
+            fcntl.flock(self.f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            self.f.close()
+            raise RuntimeError("another order on this book is in progress") from None
+        return self
+
+    def __exit__(self, *a):
+        fcntl.flock(self.f, fcntl.LOCK_UN)
+        self.f.close()
+
+
+class Executor:
+    def __init__(self, settings, ex: dict, facts, intents: Log | None = None, kill_path=kill.PATH, locks: Path = LOCKS,
+                 sleep=time.sleep) -> None:
+        # ex: positions(pair), orders(), send(order, max_qty, leverage), cancel(order_id), stop(position_id, price),
+        #     target(position_id, price), exit(position_id)
+        self.settings, self.ex, self.facts = settings, ex, facts
+        self.intents = intents or Log(INTENTS)
+        self.kill_path, self.locks, self.sleep = kill_path, locks, sleep
+
+    def _intent(self, o: dict, state: str, **kw) -> None:
+        self.intents.write({"id": o["id"], "state": state, "market": o["market"], "wallet": o["wallet"],
+                            "strategy": o["strategy"], "at_ms": int(time.time() * 1000), **kw})
+
+    def sent_before(self, oid: str) -> bool:
+        return any(r.get("id") == oid for r in self.intents.rows)
+
+    @staticmethod
+    def _row(rows: list[dict], pair: str, wallet: str) -> dict | None:
+        from bots.tradegenome_sentinel.account import wallets  # noqa: PLC0415
+        return next((r for r in rows if r.get("pair") == pair and wallets.wallet(r) == wallet), None)
+
+    def _open(self, rows, pair, wallet):
+        from bots.tradegenome_sentinel.account import wallets  # noqa: PLC0415
+        return wallets.find(rows, pair, wallet)
+
+    # ---- Place (after your PIN) --------------------------------------------------------------------------------------
+    def place(self, o: dict, now_ms: int) -> dict:
+        """Returns the offer with its new state and `note` (what the card says)."""
+        def refuse(why: str, state: str = "refused") -> dict:
+            return {**o, "state": state, "note": why, "done_ms": now_ms}
+
+        if o.get("state") != "offered":
+            return o
+        if self.sent_before(o["id"]):
+            return refuse("already sent once: an offer is never sent twice")
+        if now_ms > int(o["expires_ms"]):
+            return refuse("too late: the offer had expired", "expired")
+        stop = kill.stopped(self.kill_path)
+        if stop:
+            return refuse(f"auto trading is STOPPED (by {stop.get('by')})")
+        doc, why = self.settings.get()
+        if doc is None or S.master(doc) == "off":
+            return refuse("auto trading is OFF" if doc else f"no valid settings from the panel ({why})")
+        if S.mode(doc, o["strategy"], o["market"], o["wallet"]) != "one_click":
+            return refuse("this strategy · market · wallet is no longer One-click on the panel")
+        pair, wallet, sig = o["order"]["pair"], o["wallet"], o["signal"]
+        try:
+            with Book(pair, wallet, self.locks):
+                try:
+                    rows, open_orders = self.ex["positions"](pair), self.ex["orders"]()
+                except Exception as e:  # noqa: BLE001 - nothing is sent without a fresh read
+                    return refuse(f"CoinDCX could not be read ({str(e)[:80]})")
+                if self._open(rows, pair, wallet):
+                    return refuse("a position is already open on this pair in this wallet")
+                from bots.tradegenome_sentinel.account import wallets  # noqa: PLC0415
+                if wallets.orders_of(open_orders, pair, wallet):
+                    return refuse("an order is already open on this pair in this wallet")
+                facts = self.facts(o["market"], pair, wallet, now_ms)
+                facts.book_busy = False
+                rules = S.rules(doc, o["strategy"], o["market"], wallet) or {}
+                gl = [g for g in G.evaluate(sig, o["market"], rules, doc["account"], facts) if g.name not in SKIP_ON_PLACE]
+                failed = [g.name for g in gl if g.ok is False and g.level == "hard"]
+                if failed:
+                    return refuse("checks at the live price: " + ", ".join(failed))
+                lev = (self._row(rows, pair, wallet) or {}).get("leverage")
+                if not d(lev):
+                    return refuse("the pair's leverage is not known in this wallet (open the pair once in the CoinDCX app)")
+                self._intent(o, "sending", order=o["order"], leverage=str(lev))
+                try:
+                    reply = self.ex["send"](o["order"], o["max_qty"], lev)
+                except Exception as e:  # noqa: BLE001 - never resent by itself; the reconcile reads what happened
+                    self._intent(o, "failed", why=str(e)[:300])
+                    return refuse(f"CoinDCX refused the entry: {str(e)[:120]}", "failed")
+                from bots.tradegenome_sentinel.auto.orders import order_id  # noqa: PLC0415
+                oid = order_id(reply)
+                self._intent(o, "sent", order_id=oid, reply=str(reply)[:500])
+                if o["order"]["order_type"] == "limit_order":
+                    return {**o, "state": "resting", "order_id": oid, "placed_ms": now_ms,
+                            "cancel_ms": next_cancel_ms(now_ms), "note": "resting on CoinDCX"}
+                return self._protect({**o, "order_id": oid, "placed_ms": now_ms}, pair, wallet, wait=True)
+        except RuntimeError as e:
+            return refuse(str(e))
+
+    def _protect(self, o: dict, pair: str, wallet: str, wait: bool) -> dict:
+        """The position read back → SL (read back) → target. A refused or unseen SL exits the position at once."""
+        pos = None
+        for _ in range(FILL_WAIT_S if wait else 1):
+            try:
+                pos = self._open(self.ex["positions"](pair), pair, wallet)
+            except Exception:  # noqa: BLE001
+                pos = None
+            if pos:
+                break
+            if wait:
+                self.sleep(1)
+        if not pos:
+            if wait:
+                self._intent(o, "not_filled")
+                return {**o, "state": "failed", "note": "sent, but no position appeared within 10 s; check the CoinDCX app"}
+            return o
+        pid, sig = str(pos.get("id")), o["signal"]
+        filled = {"position_id": pid, "avg": str(pos.get("avg_price")), "qty": str(abs(Decimal(str(pos.get("active_pos") or 0))))}
+        self._intent(o, "filled", **filled)
+        o = {**o, **filled}
+        try:
+            self.ex["stop"](pid, sig["stop"])
+            seen = d((self._open(self.ex["positions"](pair), pair, wallet) or {}).get("stop_loss_trigger"))
+        except Exception as e:  # noqa: BLE001
+            seen, err = None, str(e)[:120]
+        else:
+            err = "CoinDCX does not show it"
+        if not seen:
+            try:
+                self.ex["exit"](pid)
+                self._intent(o, "exited", why=f"SL not placed: {err}")
+                return {**o, "state": "failed", "note": f"SL not placed ({err}): the position was EXITED at once"}
+            except Exception as e:  # noqa: BLE001
+                self._intent(o, "unprotected", why=f"SL not placed: {err}; exit failed: {str(e)[:120]}")
+                return {**o, "state": "failed", "note": f"⚠️ SL NOT placed and the exit failed: close it in the CoinDCX app NOW ({str(e)[:80]})"}
+        self._intent(o, "protected", sl=str(seen))
+        o = {**o, "state": "placed", "sl_seen": str(seen), "note": f"SL {seen} on CoinDCX"}
+        if sig.get("target") and not sig.get("trail"):
+            try:
+                self.ex["target"](pid, sig["target"])
+                self._intent(o, "target", tp=str(sig["target"]))
+                o["note"] += f" · target {sig['target']}"
+            except Exception as e:  # noqa: BLE001 - the SL stays; told, never retried by itself
+                o["note"] += f" · target NOT placed ({str(e)[:60]})"
+        return o
+
+    # ---- every pass: resting limits ----------------------------------------------------------------------------------
+    def reconcile(self, o: dict, now_ms: int, price: Decimal | None) -> dict:
+        if o.get("state") != "resting":
+            return o
+        pair, wallet, sig = o["order"]["pair"], o["wallet"], o["signal"]
+        try:
+            pos = self._open(self.ex["positions"](pair), pair, wallet)
+        except Exception:  # noqa: BLE001 - try again next pass
+            return o
+        if pos:
+            try:
+                with Book(pair, wallet, self.locks):
+                    return self._protect(o, pair, wallet, wait=False)
+            except RuntimeError:
+                return o
+        stop = d(sig["stop"])
+        long = sig["side"] == "long"
+        why = None
+        if kill.stopped(self.kill_path):
+            why = "auto trading was STOPPED"
+        elif now_ms >= int(o["cancel_ms"]):
+            why = "not filled by 05:30 IST (end of the CoinDCX day)"
+        elif price is not None and stop is not None and ((long and price <= stop) or (not long and price >= stop)):
+            why = f"price {price} reached the SL side before the fill"
+        if not why:
+            return o
+        try:
+            self.ex["cancel"](o["order_id"])
+        except Exception as e:  # noqa: BLE001 - tried again next pass
+            return {**o, "note": f"cancel failed, trying again ({str(e)[:60]})"}
+        self._intent(o, "cancelled", why=why)
+        return {**o, "state": "cancelled", "note": f"cancelled: {why}", "done_ms": now_ms}

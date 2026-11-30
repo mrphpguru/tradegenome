@@ -202,9 +202,12 @@ class Src:
     def setups(self, market):
         return self.sigs
 
-    def tell(self, market, rows):
+    def tell(self, market, rows, offers=None):
         self.told = [*getattr(self, "told", []), (market, [r["wallet"] for r in rows])]
-        return "told"
+        return "told", None, None
+
+    def price(self, pair):
+        return None
 
     def facts(self, market, pair, wallet, now_ms):
         return G.Facts(**{**self.f.__dict__, "now_ms": now_ms})

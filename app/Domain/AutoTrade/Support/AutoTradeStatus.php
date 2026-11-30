@@ -9,7 +9,8 @@ use Illuminate\Support\Collection;
 /**
  * The one answer to "is auto trading on?" (owner 27 Nov: "not able to understand what is the status"): from the panel's
  * settings in force, Sentinel's own state (STOP file, the auto job's heartbeat) and the waiting changes.
- * Plain words, one state: stopped > off > dry > live. Order sending is not built yet (doc 99), and it says so.
+ * Plain words, one state: stopped > off > dry > live. Sentinel sends nothing by itself (doc 99): the only orders are a
+ * ▶ Place you approve with your PIN on the strategy's card (One-click, owner 30 Nov 2026), and it says so.
  */
 final class AutoTradeStatus
 {
@@ -34,9 +35,9 @@ final class AutoTradeStatus
             $stop !== null => ['stopped', 'Auto trading is STOPPED',
                 'The kill switch is on (by '.($stop['by'] ?? 'unknown').'). Sentinel cannot plan or send anything until it is cleared on the T40.'],
             $master === 'dry' => ['dry', 'Auto trading is in DRY RUN',
-                'Sentinel checks each signal and writes down the order it would send. Nothing is sent to CoinDCX.'],
+                'Sentinel checks each signal and writes down the order it would send. It sends nothing by itself: only a ▶ Place you tap on the card and approve with your PIN.'],
             $master === 'live' => ['live', 'Auto trading is set to LIVE',
-                'Sending orders is not built yet, so nothing is sent to CoinDCX.'],
+                'Sentinel does not send by itself yet (Auto is locked): only a ▶ Place you tap on the card and approve with your PIN.'],
             default => ['off', 'Auto trading is OFF',
                 'Sentinel places no trades. Your strategies send their alerts as before.'],
         };
@@ -55,7 +56,7 @@ final class AutoTradeStatus
         $first = $pending->sortBy('effective_at')->first();
 
         $facts = [
-            ['Orders sent to CoinDCX', 'None. Sending is not built yet.'],
+            ['Orders sent to CoinDCX', 'Only a ▶ Place you approve with your PIN on the strategy\'s card.'],
             ['Strategies that may trade', $oneClick === [] ? 'None. Automation is off for every strategy.' : implode(' · ', $oneClick)],
             ['Waiting changes', match ($pending->count()) {
                 0 => 'None',

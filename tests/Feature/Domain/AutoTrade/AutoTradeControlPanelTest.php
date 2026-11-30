@@ -249,7 +249,7 @@ class AutoTradeControlPanelTest extends TestCase
         $this->actingAs($this->user);
         Livewire::withQueryParams(['tab' => 'limits'])->test(AutoTradePanel::class)
             ->set('form.master', 'dry')
-            ->assertSee('DRY (logs only, sends nothing)')
+            ->assertSee('DRY (logs; only your ▶ Place with PIN sends)')
             ->call('askSave', 'limits')
             ->set('password', 'secret-pw')
             ->call('save')
@@ -442,7 +442,7 @@ class AutoTradeControlPanelTest extends TestCase
             ->assertSee('Auto trading is OFF')
             ->assertDontSeeHtml('wire:click="stopNow"')
             ->assertSee('None. Automation is off for every strategy.')
-            ->assertSee('None. Sending is not built yet.')
+            ->assertSee('Only a ▶ Place you approve with your PIN', false)
             ->assertDontSee('auto start');
 
         $this->changes->request($this->user->id, RuleCatalog::SCOPE_ACCOUNT, ['change_wait' => 'now'], now: $this->at('2026-11-26 10:00'));

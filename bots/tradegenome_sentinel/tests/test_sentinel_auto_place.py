@@ -1,0 +1,213 @@
+"""One-click Place (owner 30 Nov 2026: "one click and the trade is executed", the PIN is the approval, EMA5 + FVG):
+the order body, the executor (intent before send, fresh read, SL or exit, never twice, STOP, expiry), resting limits
+(filled → SL, cancelled at 05:30 IST or when price reaches the SL side), the PIN in the trade bot, and the runner's
+offer → approval → place loop. No test can reach CoinDCX: every exchange call is a fake."""
+import json
+from decimal import Decimal
+
+import pytest
+
+from bots.tradegenome_sentinel.auto import approve, offers
+from bots.tradegenome_sentinel.auto import gates as G
+from bots.tradegenome_sentinel.auto import orders as entry
+from bots.tradegenome_sentinel.auto.execute import Executor, next_cancel_ms
+from bots.tradegenome_sentinel.auto.log import Log
+from bots.tradegenome_sentinel.protect import core as protect_core
+from bots.tradegenome_sentinel.protect.orders import OrderError
+from bots.tradegenome_sentinel.tests.test_sentinel_auto_dry import ACCOUNT, NOW, RULES, Fixed, doc, facts
+
+PAIR = "B-XAU_USDT"
+SIG = {"engine": "emabuy", "key": "long|1", "at_ms": NOW - 30_000, "side": "long", "entry": "3578.91", "stop": "3570.84",
+       "target": "3595", "trail": False, "entry_type": "market"}
+ORDER = {"side": "buy", "pair": PAIR, "total_quantity": "0.01", "order_type": "market_order", "margin_currency_short_name": "USDT",
+         "notification": "no_notification", "leverage": "the pair's own (read before sending)"}
+
+
+def offer(**kw):
+    return {"id": "abc123", "key": "k", "market": "xau", "wallet": "USDT", "strategy": "ema-buy-15m", "signal": SIG,
+            "order": ORDER, "max_qty": "0.05", "label": "USDT · BUY 0.01", "created_ms": NOW, "expires_ms": NOW + 120_000,
+            "state": "offered", **kw}
+
+
+class Ex:
+    """A fake CoinDCX: positions appear after the entry; every call recorded."""
+    def __init__(self, sl_ok=True, fill=True, busy=False, open_order=False):
+        self.calls, self.filled, self.sl = [], False, None
+        self.sl_ok, self.fill, self.busy, self.open_order = sl_ok, fill, busy, open_order
+
+    def positions(self, pair):
+        rows = [{"id": "p1", "pair": PAIR, "margin_currency_short_name": "USDT", "leverage": 5,
+                 "active_pos": 0.01 if (self.filled or self.busy) else 0, "avg_price": 3579.2, "stop_loss_trigger": self.sl}]
+        return rows
+
+    def orders(self):
+        return [{"pair": PAIR, "margin_currency_short_name": "USDT", "id": "o9"}] if self.open_order else []
+
+    def send(self, order, max_qty, lev):
+        self.calls.append(("send", entry.entry_body(order, max_qty, lev)))
+        self.filled = self.fill and order["order_type"] == "market_order"
+        return [{"id": "ord1"}]
+
+    def cancel(self, oid):
+        self.calls.append(("cancel", oid))
+
+    def stop(self, pid, price):
+        self.calls.append(("stop", pid, price))
+        if not self.sl_ok:
+            raise OrderError("CoinDCX refused: HTTP 422 bad stop")
+        self.sl = float(price)
+
+    def target(self, pid, price):
+        self.calls.append(("target", pid, price))
+
+    def exit(self, pid):
+        self.calls.append(("exit", pid))
+
+    def table(self):
+        return {k: getattr(self, k) for k in ("positions", "orders", "send", "cancel", "stop", "target", "exit")}
+
+
+def executor(tmp_path, ex, d=None, kill_path=None):
+    f = lambda m, p, w, now: facts(price=Decimal("3579.10"))  # noqa: E731
+    return Executor(Fixed(d or doc()), ex.table(), f, intents=Log(tmp_path / "intents.jsonl"),
+                    kill_path=kill_path or tmp_path / "STOP", locks=tmp_path / "locks", sleep=lambda s: None)
+
+
+def test_the_entry_body_is_checked_again_before_signing():
+    b = entry.entry_body(ORDER, "0.05", 5)["order"]
+    assert b == {"side": "buy", "pair": PAIR, "order_type": "market_order", "total_quantity": 0.01, "leverage": 5.0,
+                 "notification": "no_notification", "margin_currency_short_name": "USDT"}
+    for bad, why in (({**ORDER, "total_quantity": "0.06"}, "above the max"), ({**ORDER, "side": "x"}, "unknown side"),
+                     ({**ORDER, "order_type": "stop_market"}, "unknown side"), ({**ORDER, "total_quantity": "0"}, "above 0")):
+        with pytest.raises(OrderError, match=why):
+            entry.entry_body(bad, "0.05", 5)
+    with pytest.raises(OrderError, match="leverage"):
+        entry.entry_body(ORDER, "0.05", None)
+    lim = entry.entry_body({**ORDER, "order_type": "limit_order", "price": "3578.91", "time_in_force": "good_till_cancel"}, "0.05", 5)
+    assert lim["order"]["price"] == 3578.91 and lim["order"]["time_in_force"] == "good_till_cancel"
+
+
+def test_place_market_entry_then_sl_seen_then_target(tmp_path):
+    ex = Ex()
+    out = executor(tmp_path, ex).place(offer(), NOW + 30_000)
+    assert out["state"] == "placed" and out["sl_seen"] == "3570.84" and "target 3595" in out["note"]
+    assert [c[0] for c in ex.calls] == ["send", "stop", "target"]
+    states = [r["state"] for r in Log(tmp_path / "intents.jsonl").rows]
+    assert states == ["sending", "sent", "filled", "protected", "target"], "the intent is written before the send"
+
+
+def test_refused_sl_exits_at_once(tmp_path):
+    ex = Ex(sl_ok=False)
+    out = executor(tmp_path, ex).place(offer(), NOW + 30_000)
+    assert out["state"] == "failed" and "EXITED" in out["note"]
+    assert [c[0] for c in ex.calls] == ["send", "stop", "exit"]
+
+
+def test_nothing_is_sent_when_the_book_is_busy_stopped_off_expired_or_sent_before(tmp_path):
+    for ex, why in ((Ex(busy=True), "position is already open"), (Ex(open_order=True), "order is already open")):
+        out = executor(tmp_path, ex).place(offer(), NOW + 30_000)
+        assert out["state"] == "refused" and why in out["note"] and ex.calls == []
+    ex = Ex()
+    assert "OFF" in executor(tmp_path, ex, d=doc(master="off")).place(offer(), NOW)["note"]
+    assert "no longer One-click" in executor(tmp_path, ex, d=doc(usdt="off")).place(offer(), NOW)["note"]
+    assert executor(tmp_path, ex).place(offer(), NOW + 121_000)["state"] == "expired"
+    (tmp_path / "STOP").write_text(json.dumps({"by": "telegram"}))
+    assert "STOPPED" in executor(tmp_path, ex).place(offer(), NOW)["note"]
+    (tmp_path / "STOP").unlink()
+    assert ex.calls == []
+    e = executor(tmp_path, ex)
+    assert e.place(offer(), NOW)["state"] == "placed"
+    again = e.place(offer(), NOW)
+    assert again["state"] == "refused" and "never sent twice" in again["note"]
+    assert [c[0] for c in ex.calls].count("send") == 1
+
+
+def test_checks_run_again_at_the_live_price(tmp_path):
+    ex = Ex()
+    late = lambda m, p, w, now: facts(price=Decimal("3570"))  # noqa: E731  - below the SL: the stop side fails
+    e = Executor(Fixed(doc()), ex.table(), late, intents=Log(tmp_path / "i.jsonl"), kill_path=tmp_path / "STOP",
+                 locks=tmp_path / "locks", sleep=lambda s: None)
+    out = e.place(offer(), NOW)
+    assert out["state"] == "refused" and "stop side" in out["note"] and ex.calls == []
+
+
+def test_a_resting_limit_is_protected_when_filled_and_cancelled_at_0530_or_past_the_sl(tmp_path):
+    lim = offer(order={**ORDER, "order_type": "limit_order", "price": "3578.91", "time_in_force": "good_till_cancel"},
+                signal={**SIG, "entry_type": "limit"})
+    ex = Ex()
+    e = executor(tmp_path, ex)
+    out = e.place(lim, NOW)
+    assert out["state"] == "resting" and out["order_id"] == "ord1" and out["cancel_ms"] == next_cancel_ms(NOW)
+    assert e.reconcile(out, NOW + 60_000, Decimal("3580")) == out, "not filled, price fine: keep resting"
+    ex.filled = True
+    done = e.reconcile(out, NOW + 120_000, Decimal("3578"))
+    assert done["state"] == "placed" and ("stop", "p1", "3570.84") in ex.calls
+    ex2 = Ex()
+    e2 = executor(tmp_path / "b", ex2)
+    r2 = e2.place({**lim, "id": "x2"}, NOW)
+    gone = e2.reconcile(r2, r2["cancel_ms"], Decimal("3580"))
+    assert gone["state"] == "cancelled" and "05:30" in gone["note"] and ("cancel", "ord1") in ex2.calls
+    ex3 = Ex()
+    e3 = executor(tmp_path / "c", ex3)
+    r3 = e3.place({**lim, "id": "x3"}, NOW)
+    assert e3.reconcile(r3, NOW + 1000, Decimal("3570"))["state"] == "cancelled"
+
+
+def test_the_pin_in_the_trade_bot_only_approves(tmp_path):
+    st = protect_core.load(tmp_path / "protect.json")
+    protect_core.set_pin(st, "583917")
+    protect_core.save(st, tmp_path / "protect.json")
+    offers.save({"abc123": {**offer(), "markup": {"inline_keyboard": [[{"text": "Left", "callback_data": "left|r"}]]}}},
+                tmp_path / "offers.json")
+    calls = []
+    a = approve.Approver(lambda tok, m, p: calls.append((m, p)) or {}, "t", "42", offers_path=tmp_path / "offers.json",
+                         approvals=tmp_path / "appr", protect_path=tmp_path / "protect.json", now_ms=lambda: NOW)
+    cb = lambda data: {"id": "c", "data": data, "message": {"message_id": 7, "chat": {"id": 42}}}  # noqa: E731
+    a.press(cb("ap|abc123"))
+    assert any(m == "editMessageReplyMarkup" and "apk|abc123|1" in p["reply_markup"] for m, p in calls)
+    for k in "583910":
+        a.press(cb(f"apk|abc123|{k}"))
+    assert offers.approvals(tmp_path / "appr") == [] and protect_core.load(tmp_path / "protect.json")["wrong"] == 1
+    for k in "583917":
+        a.press(cb(f"apk|abc123|{k}"))
+    got = offers.approvals(tmp_path / "appr")
+    assert [x["id"] for x in got] == ["abc123"] and protect_core.load(tmp_path / "protect.json")["wrong"] == 0
+    assert "Left" in calls[-1][1]["reply_markup"], "the card's buttons come back"
+    other = {"id": "c", "data": "ap|abc123", "message": {"message_id": 7, "chat": {"id": 99}}}
+    n = len(calls)
+    a.press(other)
+    assert len(calls) == n, "another chat is ignored"
+
+
+def test_runner_offers_a_place_button_and_places_after_the_approval(tmp_path):
+    from bots.tradegenome_sentinel.auto.run import Runner, oid
+    from bots.tradegenome_sentinel.tests.test_sentinel_auto_dry import REGISTRY, SIG as DSIG, Src
+    ex = Ex()
+    src = Src([DSIG])
+    f = lambda m, p, w, now: facts(price=Decimal("3579.10"))  # noqa: E731
+    e = Executor(Fixed(doc()), ex.table(), f, intents=Log(tmp_path / "intents.jsonl"), kill_path=tmp_path / "STOP",
+                 locks=tmp_path / "locks", sleep=lambda s: None)
+    r = Runner(Fixed(doc()), Log(tmp_path / "log.jsonl"), src, REGISTRY, status_path=tmp_path / "s.json",
+               kill_path=tmp_path / "STOP", executor=e, offers_path=tmp_path / "offers.json", approvals_path=tmp_path / "appr")
+    rows = r.step(NOW)
+    o = offers.load(tmp_path / "offers.json")[oid(rows[0])]
+    assert o["state"] == "offered" and o["label"] == "USDT · BUY 0.01" and o["expires_ms"] == NOW + 120_000
+    assert ex.calls == [], "nothing is sent without your PIN"
+    offers.approve(o["id"], NOW + 5000, tmp_path / "appr")
+    r.step(NOW + 5000)
+    assert offers.load(tmp_path / "offers.json")[o["id"]]["state"] == "placed"
+    assert [c[0] for c in ex.calls] == ["send", "stop"] and offers.approvals(tmp_path / "appr") == []
+    assert src.told[-1] == ("xau", ["USDT"]), "the card is told what happened"
+
+
+def test_an_offer_nobody_approves_expires(tmp_path):
+    from bots.tradegenome_sentinel.auto.run import Runner, oid
+    from bots.tradegenome_sentinel.tests.test_sentinel_auto_dry import REGISTRY, SIG as DSIG, Src
+    ex = Ex()
+    e = Executor(Fixed(doc()), ex.table(), lambda *a: facts(), intents=Log(tmp_path / "i.jsonl"),
+                 kill_path=tmp_path / "STOP", locks=tmp_path / "locks")
+    r = Runner(Fixed(doc()), Log(tmp_path / "log.jsonl"), Src([DSIG]), REGISTRY, status_path=tmp_path / "s.json",
+               kill_path=tmp_path / "STOP", executor=e, offers_path=tmp_path / "offers.json", approvals_path=tmp_path / "appr")
+    k = oid(r.step(NOW)[0])
+    r.step(NOW + 121_000)
+    assert offers.load(tmp_path / "offers.json")[k]["state"] == "expired" and ex.calls == []

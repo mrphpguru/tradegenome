@@ -51,8 +51,16 @@ def main() -> int:
     from bots.tradegenome_sentinel.auto.run import Runner, Sources
     from bots.tradegenome_sentinel.auto.settings import Settings
     from bots.tradegenome_sentinel.strategies import tracker
-    runner = Runner(Settings(), Log(), Sources(), tracker.registry())
-    log("auto: DRY only (build step 1); nothing is ever sent")
+    from bots.tradegenome_sentinel.account import client
+    from bots.tradegenome_sentinel.auto import orders as entry
+    from bots.tradegenome_sentinel.auto.execute import Executor
+    from bots.tradegenome_sentinel.protect import orders as protect_orders
+    src, settings = Sources(), Settings()
+    ex = {"positions": lambda pair: client.positions([pair]), "orders": client.orders, "send": entry.send_entry,
+          "cancel": entry.cancel_entry, "stop": protect_orders.place_stop, "target": protect_orders.place_target,
+          "exit": protect_orders.exit_position}
+    runner = Runner(settings, Log(), src, tracker.registry(), executor=Executor(settings, ex, src.facts))
+    log("auto: decisions logged; the ONLY sends are a ▶ Place you approved with your PIN (One-click, owner 30 Nov)")
     last = None
     while True:
         try:
