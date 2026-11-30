@@ -107,3 +107,38 @@ def test_detail_cache_serves_kept_answer_and_refreshes_in_the_background(monkeyp
     import pytest
     with pytest.raises(KeyError):
         tracker.detail_cached("nope", "xau", None, live)
+
+
+# ---- doc 101 §3 (owner 30 Nov 2026: facts only) -----------------------------------------------------------------------
+
+def _p(ms, side="short", entry="83.65", stop="84.30", exit_="83.00", status="win", net="0.6"):
+    return {"entry_ms": ms, "side": side, "entry": entry, "stop": stop, "exit": exit_, "status": status, "net_pts": net,
+            "risk_pts": str(abs(__import__("decimal").Decimal(stop) - __import__("decimal").Decimal(entry)))}
+
+
+def test_q2_execution_cost_in_r_split_by_how_and_too_early_under_20():
+    paper = [_p(1), _p(2), _p(3, status="loss", exit_="84.30", net="-0.7")]
+    links = {1: {"how": "one_click", "entry": "83.65", "gross_pts": "0.65"},
+             2: {"how": "hand", "entry": "83.60", "gross_pts": "0.50"},
+             3: {"how": "one_click", "entry": "83.65", "gross_pts": "-0.67"}}
+    by = tracker.gap_by_how(paper, links, fee=__import__("decimal").Decimal(0))
+    assert by["one_click"]["trades"] == 2 and by["one_click"]["early"] is True
+    assert by["hand"]["slip_r"] == round(0.05 / 0.65, 3), "a short filled lower than the rule: worse"
+    assert by["auto"] == {"trades": 0, "early": True, "gap_r": None, "gap_r_total": None, "slip_r": None}
+
+
+def test_q3_missed_setups_get_their_reason_from_the_records():
+    paper = [_p(1_000_000), _p(2_000_000), _p(3_000_000, status="loss", exit_="84.30", net="-0.65"), _p(4_000_000)]
+    auto = [{"market": "cl", "outcome": "skip", "hash": "aaaaaaaaaaaa00",
+             "signal": {"engine": "ngfvg", "side": "short", "entry": "83.65", "at_ms": 900_000},
+             "gates": [{"name": "tested window", "ok": False, "level": "hard"}]},
+            {"market": "cl", "outcome": "would_send", "hash": "bbbbbbbbbbbb00",
+             "signal": {"engine": "ngfvg", "side": "short", "entry": "83.65", "at_ms": 1_990_000}, "gates": []}]
+    offers = {"bbbbbbbbbbbb": {"state": "expired"}}
+    left = [{"market": "cl", "engine": "ngfvg", "side": "short", "action": "left", "at": "1970-01-01T00:48:00+00:00",
+             "notes": [{"text": "news soon"}]}]
+    m = tracker.missed(paper, {4_000_000: {"how": "hand"}}, "ngfvg", "cl", left, auto, offers)
+    reasons = {r["entry_ms"]: r["reason"] for r in m["rows"]}
+    assert reasons == {1_000_000: "outside_window", 2_000_000: "offer_expired", 3_000_000: "left"}
+    assert m["by_reason"]["outside_window"] == {"setups": 1, "paper_r": 0.92} and m["early"] is True
+    assert [r for r in m["rows"] if r["reason"] == "left"][0]["note"] == "news soon"

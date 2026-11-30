@@ -91,6 +91,7 @@ async function detail(id, market) {
   if (s.engine === "ngfvg" && d.backtest_trades) html += backtestTradesCard(d.backtest_trades, market);
   if (s.engine === "trend200" && d.backtest_trades) html += trendBacktestCard(d.backtest_trades);
   if (real && real.off_rule && real.off_rule.length) html += offCard(real);
+  html += missedCard(d.missed);
   if (b) html += `<p class="mute"><small>Backtest: ${esc(b.engine)} on ${esc(b.data.file)} (sha ${esc(b.data.sha256)}), ${day(b.data.from_ms)} → ${day(b.data.to_ms)}, built ${esc(b.built_utc)}. ` +
     `Paper: recorded live candles from ${p && p.first_ms ? day(p.first_ms) : "—"}, only trades entering after the backtest data ends. Fees ${esc(UNITS.fee)} per fill, ${esc(UNITS.size)}, both levels in one minute = the stop.</small></p>`;
   $app.innerHTML = html;
@@ -141,8 +142,40 @@ function gapCard(real) {
     `<span>Signals you skipped</span><b>${g.skipped ?? 0}</b>` +
     `<span>Entry vs the rule's entry</span><b>${g.avg_entry_slip_pts == null ? "—" : `${Math.abs(g.avg_entry_slip_pts).toFixed(2)} pts ${g.avg_entry_slip_pts > 0 ? '<span class="neg">worse</span>' : '<span class="pos">better</span>'}`}</b>` +
     `<span>Your result vs the paper trade</span><b>${g.avg_result_gap_pts == null ? "—" : `${pts(g.avg_result_gap_pts)} pts a trade (${usd(g.result_gap_usd)})`}</b>` +
-    `<span>Trades not from a signal</span><b>${real.off_rule.length}</b></div>` +
+    `<span>Trades not from a signal</span><b>${real.off_rule.length}</b></div>` + howTable(real.by_how) +
     `<p class="mute"><small>A journal trade links to a signal when it is on the same side and opened within 6 minutes of the rule's entry. Results compare points before fees.</small></p></div>`;
+}
+
+// doc 101 §3 Q2 (owner 30 Nov 2026: facts only): on the same setups, what execution cost, by how the trade was taken.
+const HOW = { hand: "By hand", one_click: "One-click", auto: "Auto" };
+function howTable(by) {
+  if (!by) return "";
+  const r = (v) => (v == null ? "—" : `<span class="${v < 0 ? "neg" : v > 0 ? "pos" : ""}">${v > 0 ? "+" : ""}${v.toFixed(2)} R</span>`);
+  const rows = Object.entries(HOW).map(([k, label]) => {
+    const x = by[k] || { trades: 0 };
+    const judged = x.trades >= 20;
+    return `<tr><td style="text-align:left">${label}</td><td>${x.trades}</td><td>${r(x.gap_r)}</td><td>${r(x.gap_r_total)}</td><td>${x.slip_r == null ? "—" : (-x.slip_r).toFixed(2) + " R"}</td>` +
+      `<td style="text-align:left">${x.trades ? (judged ? "" : `<span class="mute">too early (n = ${x.trades})</span>`) : '<span class="mute">none yet</span>'}</td></tr>`;
+  }).join("");
+  return `<h3 style="margin:12px 0 4px;font-size:14px">How you took it: real − paper on the same setups</h3>` +
+    `<div class="scroll"><table><thead><tr><th style="text-align:left">How</th><th>Trades</th><th>Per trade</th><th>Total</th><th>Entry vs rule</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` +
+    `<p class="mute"><small>R = the paper setup's own risk. Negative = execution cost you R against the rule (before fees). Judged only from 20 trades.</small></p>`;
+}
+
+// doc 101 §3 Q3: every paper trade since the version went live that you did not trade, the reason from the records, and its paper R.
+const REASON = { outside_window: "Outside the strategy's tested window", offer_expired: "▶ Place not tapped in time", refused: "Refused at the PIN",
+  not_filled: "Limit not filled", left: "You chose Left", offered_not_placed: "Offered, not placed", unknown: "No record of why" };
+function missedCard(m) {
+  if (!m || !m.setups) return "";
+  const name = (k) => (k.startsWith("check:") ? `Safety check: ${esc(k.slice(6))}` : esc(REASON[k] || k));
+  const sum = Object.entries(m.by_reason).map(([k, v]) => `<tr><td style="text-align:left">${name(k)}</td><td>${v.setups}</td>` +
+    `<td><span class="${v.paper_r < 0 ? "neg" : v.paper_r > 0 ? "pos" : ""}">${v.paper_r > 0 ? "+" : ""}${v.paper_r.toFixed(2)} R</span></td></tr>`).join("");
+  const rows = m.rows.slice(0, 60).map((x) => `<tr><td>${dt(x.entry_ms)}</td><td class="side-${x.side}">${x.side === "short" ? "▼ SELL" : "▲ BUY"}</td><td>${esc(x.entry)}</td>` +
+    `<td style="text-align:left">${name(x.reason.startsWith("refused") ? "refused" : x.reason)}${x.note ? ` <small class="mute">${esc(x.note)}</small>` : ""}</td><td>${x.paper_r > 0 ? "+" : ""}${x.paper_r.toFixed(2)} R</td></tr>`).join("");
+  return `<div class="card"><h2>Setups not traded, and why <small class="mute">(since the version went live${m.early ? ` · too early to judge, n = ${m.setups}` : ""})</small></h2>` +
+    `<div class="scroll"><table><thead><tr><th style="text-align:left">Reason</th><th>Setups</th><th>What they made on paper</th></tr></thead><tbody>${sum}</tbody></table></div>` +
+    `<p class="mute"><small>Positive paper R = those setups would have made money: what that reason cost. Negative = what it saved. Reasons come from the records (auto job log, ▶ Place offers, your Left taps); "No record of why" is a task to find.</small></p>` +
+    `<details><summary>Every one (${m.setups})</summary><div class="scroll"><table><thead><tr><th>Entry (IST)</th><th>Side</th><th>Entry</th><th style="text-align:left">Reason</th><th>Paper</th></tr></thead><tbody>${rows}</tbody></table></div></details></div>`;
 }
 
 function monthCard(b, p) {

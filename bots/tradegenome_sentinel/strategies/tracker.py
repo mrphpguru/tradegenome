@@ -446,7 +446,8 @@ def real_trade(j: dict) -> dict:
     return {"id": j["id"], "side": "short" if short else "long", "opened_ms": j["opened_ms"], "closed_ms": j["closed_ms"],
             "status": j["status"], "entry": None if entry is None else str(round(entry, 2)),
             "exit": None if exit_ is None else str(round(exit_, 2)), "quantity": str(qty), "gross_pts": None if pts is None else str(round(pts, 2)),
-            "realized_pnl": j["realized_pnl"], "currency": j["currency"], "strategy": j["strategy"], "url": j["journal_url"]}
+            "realized_pnl": j["realized_pnl"], "currency": j["currency"], "strategy": j["strategy"], "url": j["journal_url"],
+            "how": j.get("opened_by") or "hand"}
 
 
 def link(paper: list[dict], real: list[dict]) -> tuple[dict, list[dict]]:
@@ -479,6 +480,124 @@ def execution_gap(paper: list[dict], links: dict, fee=None, lots=None, dp: int =
             "taken_pct": round(100 * len(pairs) / len(paper), 1) if paper else None,
             "avg_entry_slip_pts": avg(slips), "avg_result_gap_pts": avg(gaps),
             "result_gap_usd": float(round(sum(gaps, Decimal(0)) * (ema5.LOTS if lots is None else lots), 2)) if gaps else None}
+
+
+# ---- doc 101 §3: facts only (owner 30 Nov 2026) ---------------------------------------------------------------------
+MIN_N = 20  # below this a number is shown as "too early", never judged
+HOWS = ("hand", "one_click", "auto")
+
+
+def _paper_gross(p: dict, fee) -> Decimal:
+    return Decimal(p["net_pts"]) + (Decimal(p["entry"]) + Decimal(p["exit"])) * (ema5.FEE if fee is None else fee)
+
+
+def gap_by_how(paper: list[dict], links: dict, fee=None) -> dict:
+    """Q2 · what execution costs, on the SAME setups: real − paper result in R (before fees) and the entry slippage in
+    R, per how the trade was taken (hand · one_click · auto). R = the paper setup's own risk."""
+    out = {}
+    for how in HOWS:
+        gaps, slips = [], []
+        for p in paper:
+            r = links.get(p["entry_ms"])
+            if not r or r.get("how", "hand") != how or not p.get("risk_pts") or Decimal(p["risk_pts"]) <= 0:
+                continue
+            risk = Decimal(p["risk_pts"])
+            if r["entry"] and p["entry"]:
+                d = Decimal(r["entry"]) - Decimal(p["entry"])
+                slips.append((-d if p["side"] == "short" else d) / risk)
+            if r["gross_pts"] is not None and p["status"] in ("win", "loss"):
+                gaps.append((Decimal(r["gross_pts"]) - _paper_gross(p, fee)) / risk)
+        n = len(gaps)
+        avg = lambda xs: float(round(sum(xs, Decimal(0)) / len(xs), 3)) if xs else None  # noqa: E731
+        out[how] = {"trades": n, "early": n < MIN_N, "gap_r": avg(gaps), "gap_r_total": float(round(sum(gaps, Decimal(0)), 2)) if gaps else None,
+                    "slip_r": avg(slips)}
+    return out
+
+
+def _same(a, b) -> bool:
+    try:
+        return a is not None and b is not None and Decimal(str(a)) == Decimal(str(b))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _iso_ms(v) -> int | None:
+    try:
+        return int(datetime.fromisoformat(str(v).replace("Z", "+00:00")).timestamp() * 1000)
+    except (TypeError, ValueError):
+        return None
+
+
+def missed(paper: list[dict], links: dict, engine: str, market: str, decisions: list[dict], auto_rows: list[dict],
+           offers: dict) -> dict:
+    """Q3 · every paper trade with no real trade, with ONE reason worked out from the records (doc 101 §5) and what it
+    made on paper (R); summed per reason. Nothing is typed by hand."""
+    # one record explains one setup: each decision / Left goes to the FIRST setup at or after it (same side + entry)
+    open_ = sorted((p for p in paper if p["entry_ms"] not in links), key=lambda p: p["entry_ms"])
+
+    def assign(items, ok, at_of, within_ms) -> dict:
+        out = {}
+        for at, it in sorted(((at_of(x), x) for x in items), key=lambda t: t[0] or 0):
+            if at is None:
+                continue
+            p = next((p for p in open_ if p["entry_ms"] not in out and at <= p["entry_ms"] <= at + within_ms and ok(it, p)), None)
+            if p is not None:
+                out[p["entry_ms"]] = it
+        return out
+
+    by_auto = assign([a for a in auto_rows if a.get("market") == market and (a.get("signal") or {}).get("engine") == engine],
+                     lambda a, p: a["signal"].get("side") == p["side"] and _same(a["signal"].get("entry"), p["entry"]),
+                     lambda a: int(a["signal"].get("at_ms") or 0) or None, 86_400_000)
+    by_left = assign([d for d in decisions if d.get("market") == market and d.get("engine") == engine and d.get("action") == "left"],
+                     lambda d, p: d.get("side") == p["side"], lambda d: _iso_ms(d.get("at")), 6 * 3_600_000)
+
+    def reason(p: dict) -> tuple[str, str | None]:
+        a = by_auto.get(p["entry_ms"])
+        if a is not None:
+            if a.get("outcome") == "skip":
+                failed = [g["name"] for g in a.get("gates") or [] if g.get("ok") is False and g.get("level") == "hard"]
+                if "tested window" in failed:
+                    return "outside_window", None
+                return (f"check:{failed[0]}", a.get("why")) if failed else ("check:size", a.get("why"))
+            o = offers.get(str(a.get("hash", ""))[:12]) or {}
+            st = o.get("state")
+            if st == "expired":
+                return "offer_expired", None
+            if st in ("refused", "failed", "cancelled"):
+                return f"{'not_filled' if st == 'cancelled' else 'refused'}", o.get("note")
+            return "offered_not_placed", None
+        d = by_left.get(p["entry_ms"])
+        if d is not None:
+            return "left", "; ".join(n["text"] for n in d.get("notes") or [])[:120] or None
+        return "unknown", None
+
+    rows, by = [], {}
+    for p in paper:
+        if p["entry_ms"] in links or p["status"] not in ("win", "loss") or not p.get("risk_pts") or Decimal(p["risk_pts"]) <= 0:
+            continue
+        code, note = reason(p)
+        r = Decimal(p["net_pts"]) / Decimal(p["risk_pts"])
+        rows.append({"entry_ms": p["entry_ms"], "side": p["side"], "entry": p["entry"], "reason": code, "note": note,
+                     "paper_r": float(round(r, 2))})
+        k = code.split(":")[0] if code.startswith("refused") else code
+        b = by.setdefault(k, {"setups": 0, "paper_r": Decimal(0)})
+        b["setups"] += 1
+        b["paper_r"] += r
+    return {"setups": len(rows), "early": len(rows) < MIN_N,
+            "by_reason": {k: {"setups": v["setups"], "paper_r": float(round(v["paper_r"], 2))} for k, v in sorted(by.items(), key=lambda kv: -kv[1]["setups"])},
+            "rows": rows[::-1]}
+
+
+def _records() -> tuple[list[dict], list[dict], dict]:
+    """The decisions (Left / Took), the auto job's log and its offers: read-only, each from its owner."""
+    from bots.tradegenome_sentinel.auto import offers as O  # noqa: PLC0415
+    from bots.tradegenome_sentinel.auto.log import read  # noqa: PLC0415
+    from bots.tradegenome_sentinel.decisions import core as decisions  # noqa: PLC0415
+    try:
+        dec = decisions.trades()
+    except Exception:  # noqa: BLE001
+        dec = []
+    return dec, read(), O.load()
 
 
 # ---- health ---------------------------------------------------------------------------------------------------------
@@ -625,7 +744,11 @@ def detail(sid: str, market: str, now: datetime, live_dir: Path | None, live_all
             candidates = [x for x in rows if not x["skipped"] and x["entry"] is not None and x["status"] not in ("void", "skip")]
             links, off = link(candidates, real)
             gap = execution_gap(candidates, links, getattr(eng, "FEE_RATE", None), lots, dp)
-            out["real"] = {"trades": len(real), "linked": len(links), "off_rule": off, "gap": gap}
+            out["real"] = {"trades": len(real), "linked": len(links), "off_rule": off, "gap": gap,
+                           "by_how": gap_by_how(candidates, links, getattr(eng, "FEE_RATE", None))}
+            dec, auto_rows, book = _records()
+            live_cands = [x for x in candidates if since and x["entry_ms"] >= since]
+            out["missed"] = missed(live_cands, links, st["engine"], market, dec, auto_rows, book)
             for x in out["paper"]["setups"]:
                 x["real"] = links.get(x["entry_ms"])
         except Exception as e:  # the journal database may be off; the page still shows backtest vs paper
