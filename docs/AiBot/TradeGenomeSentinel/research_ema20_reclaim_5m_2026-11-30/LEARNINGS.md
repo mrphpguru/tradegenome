@@ -1,0 +1,51 @@
+# Learnings — EMA 5/9 hammer (29 Nov) and EMA20 reclaim (30 Nov) studies
+
+Owner, 30 Nov 2026: "Keep every finding and learning." One place for what these two studies taught, with the
+evidence behind each line. Newest last. Exploratory findings are marked (E).
+
+## A · About scalping on CoinDCX (both studies)
+
+1. **Fees decide 1–5M scalps.** A trade that lasts one candle cannot pay a 0.02–0.12 % round trip. The hammer's EMA
+   exit fired within one candle (median hold 1 candle), fees took 30–65 % of gross on metals and > 100 % on crypto.
+   The EMA20 reclaim held 30–50 min and fees took only 8–17 % — the stop's distance, not the timeframe, sets this.
+2. **Most popular retail patterns are coin flips here before fees.** Hammer at EMA after a 5/9 cross: 5,914 trades,
+   every feature bucket ≈ 0 ATR gross. EMA20 reclaim alone: gross PF 0.78–1.15 on six markets.
+3. **Crypto (BTC, ETH) loses everywhere** at 1–5M with these patterns: fee 0.059 % a fill (unconfirmed) is too heavy.
+4. **An island is luck.** Gold 3M hammer (gross PF 2.2) vanished at 2M/4M and depended on 3 trades. Always check
+   neighbouring timeframes / lengths and "without the best 3".
+5. **Sessions split on small samples flip.** Crude: Asia +9.69 in development, −0.86 sealed; New York the reverse.
+   Never drop a session on < ~100 trades per cell.
+
+## B · About method
+
+6. **The random control must mirror the risk, not the rule.** Mirroring to the hammer's other end gave the random
+   side a tiny stop and near target and flattered it. Use same entry, coin-flip side, same risk size.
+7. **Pre-register, then a one-shot sealed test is honest and decisive.** Crude v0.2 looked good on development
+   (PF 1.22) and failed sealed (PF 0.98). Win rate held (38.3 → 37.5 %); the margin above fees did not.
+8. **Walk-forward with rank correlation tells structure from noise.** Exit rankings agreed between halves
+   (Spearman 0.55–0.78) → exit lessons are structure. Filters like "IST 05–15h" and "EMA gap" were top on one half and
+   faded on the other → noise.
+9. **R-average vs points can disagree** (small-risk trades produce large R). Report both; with fixed lots money =
+   points, with fixed risk per trade money = R.
+
+## C · About this entry (EMA20 reclaim, pullback, break) — crude, 5M
+
+10. **A trend filter is the only entry filter that helped**: price beyond a rising/falling 5M EMA50 lifted gross R on
+    all four CME-type markets (gold, silver, crude, natgas), not on crypto. Only crude cleared fees.
+11. (E) **55 % of losers are wrong from the start** (never +0.5R, median stop after 14 min). Exits cannot fix them.
+12. (E) **21 % of losers had been ≥ +1R** (median best +1.38R at 31 min) before the stop.
+13. (E) **Winners dip ≈ −0.5R first, then run ≈ +5R over ≈ 4 hours.** So break-even moves, half booking, time stops
+    and tight trails all *lowered* results in both halves; a wide target (3–5R) raised them. Expected R before fees by
+    target: 1R +0.06, 2R +0.19, 3R +0.30, 4R +0.34, 5R +0.18.
+14. (E) **Buy dips inside a move, not turns.** Winners had a 2-hour move into the reclaim of 1.31 ATR in their
+    direction; losers 0.79–0.84. A filter "prior 2 h run ≥ 0.5–1.0 ATR" helped in both halves.
+15. (E) **Candidate v0.3** (crude): v0.2 + prior run ≥ 0.75 ATR + 4R, no protection: 189 trades, 31 % won,
+    PF 1.64 (gross 1.88), +33.2 pts, DD −5.5, PF 1.80 / 1.42 by half, 7 of 8 months positive. Found on all data →
+    needs data nobody has seen.
+
+## D · Open questions (being drilled, 30 Nov)
+
+- Does v0.3's idea (prior run + wide target) replicate on the other five markets, which never shaped it?
+- What marks the "wrong from the start" entries (room to the target, the break candle, volume, higher timeframe,
+  place in the day's range)?
+- Does the edge survive 2–3 × slippage?
