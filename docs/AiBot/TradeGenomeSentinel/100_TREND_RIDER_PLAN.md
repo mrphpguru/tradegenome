@@ -1,6 +1,6 @@
 # 100 · Trend Rider: strategy plan (lifecycle step 1, no code)
 
-Status: **plan written 30 Nov 2026 for the owner to read; no code, no data read for this rule yet.**
+Status: **plan written 30 Nov 2026; owner "Ok" to all defaults; researched 30 Nov on `exp/trend-rider` — FAIL in stages 1–2: tr-0.1 and its 9 variants pass on 0 of 4 CME-type markets (best: gold + 3R target, PF 1.34, failed only the random control). No finalist; sealed data not opened. Report: `research_trend_rider_2026-11-30/REPORT.md`. Owner to choose delete / archive.**
 Owner, 30 Nov 2026: "Yes I like your idea, we will do … Write the trend following."
 
 It is built from the lessons of the EMA 5/9 hammer and EMA20 reclaim studies

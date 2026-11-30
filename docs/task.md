@@ -19,7 +19,7 @@ Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_t
   maths) with its own settings — one owner of the maths, two owners of the settings.
 
 ## Waiting on the owner
-- **Trend Rider plan (doc 100, 30 Nov):** read the plan and answer §8 (name, 15M vs 1H, +0.5R vs +0.75R, crypto, sealed-data use). Then: branch `exp/trend-rider`, pre-registration, development run on 6 markets.
+- **Trend Rider (doc 100, 30 Nov):** researched — FAIL on 0 of 4 CME markets (report on `exp/trend-rider`). Owner to choose delete / archive; gold + trend filter + 3R is the only lead (needs its own plan).
 - **EMA20 reclaim 5M (30 Nov):** no pass on 6 markets (163 configs, dev only; `research_ema20_reclaim_5m_2026-11-30/REPORT.md` on `exp/ema20-reclaim-5m`). Crude + EMA50 v0.2 sealed one-shot FAILED 30 Nov (PF 0.98); deep study + drill (report §10–11, LEARNINGS.md): crude v0.3 (prior run ≥ 0.75 ATR + 4R) does NOT replicate on 5 other markets → partly overfit. Owner to choose next: 15M-trend + wide-target cross-market test / redesign as trend following / forward paper of crude v0.3 / archive.
 - **EMA 5/9 cross hammer (29 Nov):** no edge (596 configurations, 6 markets, dev only; report `research_ema_5_9_hammer_2026-11-29/REPORT.md` on `exp/ema-5-9-hammer`). ARCHIVED 29 Nov (owner: "we will come back to test again"; doc 81 §7).
 - **Doc 18 built + deployed 27 Nov 21:00 IST** (recommended D1–D5 taken; owner can reverse any). The Feed Guard keeps the dataset nightly by itself. First Fyers NSE spare chains: Mon 30 Nov 09:15 — check the Fyers request counter that day.

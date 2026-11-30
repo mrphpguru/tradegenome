@@ -88,3 +88,4 @@ File format: frontmatter `name` (kebab slug) / `description` (one line) / `metad
 - [EMA 5/9 cross hammer](ema-5-9-hammer-research.md) — 29 Nov: 1M/3M/5M scalp, no edge on 6 markets (596 configs, dev only); exp/ema-5-9-hammer ARCHIVED (owner will come back)
 - [EMA20 reclaim 5M](ema20-reclaim-5m-research.md) — 30 Nov: no pass on 6 markets (163 configs, dev); crude + EMA50 v0.2 FAILED sealed one-shot 30 Nov; owner: delete/archive
 - [Strategy research lessons](strategy-research-lessons.md) — RULES from the hammer + EMA20 studies for every new strategy: fees first, same-risk random control, islands, walk-forward, replicate on other markets, path study, let winners run
+- [Trend Rider](trend-rider-research.md) — 30 Nov: doc 100 FAILED on 0 of 4 CME markets (dev); only lead gold + trend + 3R; sealed data untouched; owner: delete/archive
