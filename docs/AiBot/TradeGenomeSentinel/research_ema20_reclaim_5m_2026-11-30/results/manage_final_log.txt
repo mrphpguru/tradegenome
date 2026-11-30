@@ -1,0 +1,27 @@
+v0.2 entries · 4R, no management                               n=300 win=26.7 PF=1.40 net=+33.67 DD= -6.62 full stops 73.3% avgL=-0.385 avgW=+1.479 PF A/B 1.52/1.222 woB3=+18.64 rand=0.015
+v0.2 entries · 4R + EMA20 exit first 2                         n=301 win=26.6 PF=1.42 net=+34.92 DD= -6.28 full stops 66.8% avgL=-0.377 avgW=+1.479 PF A/B 1.541/1.243 woB3=+19.89 rand=0.165
+v0.2 entries · 4R + no-progress 30m stop -0.5R                 n=309 win=24.9 PF=1.41 net=+33.27 DD= -7.89 full stops 75.1% avgL=-0.348 avgW=+1.482 PF A/B 1.446/1.358 woB3=+18.24 rand=0.025
+v0.2 entries · 4R + no-progress 60m exit                       n=308 win=27.3 PF=1.40 net=+32.27 DD= -5.79 full stops 67.2% avgL=-0.357 avgW=+1.335 PF A/B 1.453/1.33 woB3=+18.56 rand=0.02
+v0.2 entries · 4R + EMA20 first 2 + no-progress 30m -0.5R      n=310 win=24.8 PF=1.43 net=+34.54 DD= -7.60 full stops 67.7% avgL=-0.341 avgW=+1.482 PF A/B 1.472/1.375 woB3=+19.51 rand=0.125
+v0.2 entries · 4R + EMA20 first 2 + no-progress 60m exit       n=308 win=26.9 PF=1.43 net=+33.55 DD= -5.50 full stops 60.4% avgL=-0.349 avgW=+1.350 PF A/B 1.48/1.348 woB3=+19.84 rand=0.14
+v0.3 entries · 4R, no management                               n=189 win=31.2 PF=1.64 net=+33.21 DD= -5.52 full stops 68.8% avgL=-0.401 avgW=+1.445 PF A/B 1.798/1.423 woB3=+18.90 rand=0.015
+v0.3 entries · 4R + EMA20 exit first 2                         n=189 win=31.2 PF=1.67 net=+34.26 DD= -5.33 full stops 61.4% avgL=-0.392 avgW=+1.445 PF A/B 1.822/1.466 woB3=+19.95 rand=0.225
+v0.3 entries · 4R + no-progress 30m stop -0.5R                 n=193 win=30.6 PF=1.78 net=+37.88 DD= -5.03 full stops 69.4% avgL=-0.362 avgW=+1.465 PF A/B 1.852/1.668 woB3=+23.57 rand=0.005
+v0.3 entries · 4R + no-progress 60m exit                       n=193 win=32.6 PF=1.73 net=+34.37 DD= -5.30 full stops 62.2% avgL=-0.364 avgW=+1.296 PF A/B 1.766/1.669 woB3=+21.64 rand=0.005
+v0.3 entries · 4R + EMA20 first 2 + no-progress 30m -0.5R      n=193 win=30.6 PF=1.82 net=+38.92 DD= -4.81 full stops 61.7% avgL=-0.355 avgW=+1.465 PF A/B 1.887/1.711 woB3=+24.61 rand=0.135
+v0.3 entries · 4R + EMA20 first 2 + no-progress 60m exit       n=193 win=32.1 PF=1.75 net=+35.06 DD= -5.08 full stops 54.9% avgL=-0.355 avgW=+1.316 PF A/B 1.802/1.683 woB3=+22.33 rand=0.105
+-- neighbours of 'v0.3 · 4R + EMA20 first w + no-progress N min stop -0.5R'
+  v0.3 · 4R + EMA20 first 1 + np 20m -0.5R                     n=195 win=27.2 PF=1.56 net=+26.99 DD= -5.38 full stops 68.7% avgL=-0.337 avgW=+1.411 PF A/B 1.523/1.633 woB3=+14.77 rand=0.205
+  v0.3 · 4R + EMA20 first 1 + np 30m -0.5R                     n=193 win=30.6 PF=1.80 net=+38.43 DD= -4.81 full stops 65.3% avgL=-0.358 avgW=+1.465 PF A/B 1.868/1.694 woB3=+24.12 rand=0.13
+  v0.3 · 4R + EMA20 first 1 + np 45m -0.5R                     n=192 win=30.2 PF=1.69 net=+33.78 DD= -6.14 full stops 65.1% avgL=-0.363 avgW=+1.421 PF A/B 1.745/1.62 woB3=+19.46 rand=0.2
+  v0.3 · 4R + EMA20 first 1 + np 60m -0.5R                     n=193 win=30.6 PF=1.70 net=+35.72 DD= -5.19 full stops 65.3% avgL=-0.379 avgW=+1.465 PF A/B 1.815/1.541 woB3=+21.41 rand=0.15
+  v0.3 · 4R + EMA20 first 2 + np 20m -0.5R                     n=195 win=27.2 PF=1.57 net=+27.26 DD= -5.38 full stops 65.1% avgL=-0.335 avgW=+1.411 PF A/B 1.538/1.63 woB3=+15.04 rand=0.21
+  v0.3 · 4R + EMA20 first 2 + np 30m -0.5R                     n=193 win=30.6 PF=1.82 net=+38.92 DD= -4.81 full stops 61.7% avgL=-0.355 avgW=+1.465 PF A/B 1.887/1.711 woB3=+24.61 rand=0.135
+  v0.3 · 4R + EMA20 first 2 + np 45m -0.5R                     n=192 win=30.2 PF=1.70 net=+33.89 DD= -6.14 full stops 62.0% avgL=-0.362 avgW=+1.421 PF A/B 1.753/1.618 woB3=+19.58 rand=0.21
+  v0.3 · 4R + EMA20 first 2 + np 60m -0.5R                     n=193 win=30.6 PF=1.72 net=+36.18 DD= -5.19 full stops 61.7% avgL=-0.375 avgW=+1.465 PF A/B 1.833/1.553 woB3=+21.87 rand=0.15
+  v0.3 · 4R + EMA20 first 3 + np 20m -0.5R                     n=195 win=26.2 PF=1.56 net=+26.20 DD= -5.32 full stops 60.5% avgL=-0.327 avgW=+1.436 PF A/B 1.519/1.618 woB3=+13.98 rand=0.215
+  v0.3 · 4R + EMA20 first 3 + np 30m -0.5R                     n=193 win=29.5 PF=1.81 net=+38.02 DD= -4.75 full stops 57.0% avgL=-0.345 avgW=+1.489 PF A/B 1.882/1.7 woB3=+23.71 rand=0.14
+  v0.3 · 4R + EMA20 first 3 + np 45m -0.5R                     n=192 win=29.2 PF=1.69 net=+32.99 DD= -6.08 full stops 57.3% avgL=-0.352 avgW=+1.444 PF A/B 1.745/1.606 woB3=+18.68 rand=0.21
+  v0.3 · 4R + EMA20 first 3 + np 60m -0.5R                     n=193 win=29.5 PF=1.71 net=+35.28 DD= -5.13 full stops 57.0% avgL=-0.365 avgW=+1.489 PF A/B 1.827/1.542 woB3=+20.97 rand=0.155
+  v0.3 · 3R + EMA20 first 2 + np 30m -0.5R                     n=202 win=34.2 PF=1.58 net=+27.20 DD= -5.77 full stops 57.9% avgL=-0.350 avgW=+1.069 PF A/B 1.649/1.484 woB3=+16.17 rand=0.105
+  v0.3 · 5R + EMA20 first 2 + np 30m -0.5R                     n=191 win=25.7 PF=1.83 net=+40.86 DD= -7.58 full stops 66.5% avgL=-0.347 avgW=+1.839 PF A/B 1.801/1.88 woB3=+22.94 rand=0.115

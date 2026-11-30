@@ -61,7 +61,22 @@ evidence behind each line. Newest last. Exploratory findings are marked (E).
     winners run**, not from the reclaim/pullback pattern itself. This entry behaves like a trend-following trade and
     should be designed as one.
 
-## E · Open (next ideas, not run)
+## E · Trade management on crude (30 Nov, `MANAGE_PLAN.md`, EXPLORATORY, both halves)
+
+21. **Moving to break-even does not pay on this entry — in any form tested.** Touch, 5M-close confirmed, soft
+    (stop to −0.5 / −0.25R), timed (after 30–120 min), at +1 / +1.5 / +2R: every one gives up 1.4–2.3 × more R on
+    winners than it saves on losers (e.g. BE at +1R: +95R saved, −139R given up). Same for the 5M structure trail and
+    for booking ⅓ or ½ at +2R. Reason: winners first dip ≈ −0.5R and only run later.
+22. **What does cut stop hits without hurting winners:** (a) **no progress** — if the trade has not reached +0.5R
+    after 30 min, move the stop to −0.5R (or exit after 60 min); (b) **early invalidation** — exit if one of the first
+    2 five-minute candles closes back beyond EMA20. On v0.3 4R: full stops 69 % → 62 % of trades, PF 1.64 → 1.82,
+    worst DD −5.5 → −4.8, better in both halves (A 1.80 → 1.89, B 1.42 → 1.71).
+23. **The no-progress rule is direction-specific; the EMA20 early exit is not.** With no-progress alone the random
+    control stays beaten (0.5 % of random runs as good); adding the EMA20 exit lets the random side improve too
+    (13 %), so its gain is a generic "cut losers fast", not information about direction.
+24. **Timing matters:** no-progress at 20 min is too early (kills winners: PF 1.56); 30–60 min is a plateau (1.70–1.82).
+
+## F · Open (next ideas, not run)
 
 - Pre-registered cross-market test of "with the 15M EMA50 trend" + wide target (the one feature consistent in both
   crude halves).

@@ -219,3 +219,34 @@ pre-registered forward paper record (no money).
 → 1.34 at 3 × slippage + 1 tick; v0.2 1.13 → 0.95. Entry quality: "wrong from the start" is not predictable at entry;
 only the 15M EMA50 trend and "not after a chasing candle" agree in both crude halves (`results/drill_entry_features.md`).
 All findings: `LEARNINGS.md`. Scripts `drill_replicate.py`, `drill_crude.py`, `simcore.py`.
+
+## 12 · Trade management on crude (30 Nov 2026, EXPLORATORY) — `MANAGE_PLAN.md` (`c141bce8`)
+
+Owner: "can we manage so that we minimise SL hits, or moving to BE, or any idea." 380 v0.2 entries (and the v0.3
+subset), each rule vs its baseline in both halves; `scripts/manage.py`, `manage_final.py`; `results/manage.md|json`,
+`manage_final_log.txt`.
+
+| Management (4R target, all entries) | R saved on losers | R given up on winners | Verdict |
+|---|---:|---:|---|
+| Break-even at +1R (touch) | +95 | −139 | worse |
+| Break-even at +1R after a 5M close | +76 | −107 | worse |
+| Soft BE: +1R → stop −0.5R | +48 | −77 | worse |
+| BE at +1R after 60 min | +71 | −91 | worse |
+| 5M structure trail from +1R | +98 | −136 | worse |
+| Book ⅓ at +2R | +46 | −68 | worse |
+| Exit if a 5M close back beyond EMA20 in the first 2 candles | +9 | 0 | better, both halves |
+| No progress after 60 min → exit | +16 | −6 | better, both halves |
+
+One trade at a time, v0.3 entries:
+
+| Version | Trades | Win % | PF | Net | Worst DD | Full stops | PF A / B | Random share ≥ |
+|---|---:|---:|---:|---:|---:|---:|---|---:|
+| v0.3 (4R, no management) | 189 | 31.2 | 1.64 | +33.2 | −5.5 | 68.8 % | 1.80 / 1.42 | 1.5 % |
+| **+ no progress 30 min → stop −0.5R** | 193 | 30.6 | **1.78** | **+37.9** | **−5.0** | 69.4 % | **1.85 / 1.67** | **0.5 %** |
+| + no progress 60 min → exit | 193 | 32.6 | 1.73 | +34.4 | −5.3 | 62.2 % | 1.77 / 1.67 | 0.5 % |
+| + both (EMA20 first 2 + no progress 30 min) | 193 | 30.6 | 1.82 | +38.9 | −4.8 | 61.7 % | 1.89 / 1.71 | 13.5 % |
+
+Neighbours: no-progress 30–60 min and EMA20 window 1–3 candles all PF 1.69–1.82; 20 min drops to 1.56; target 5R
+1.83, 3R 1.58. **Read:** break-even is the wrong tool for this entry; the right tool is giving a trade a deadline to
+start working (no progress) — it cuts stop hits on the trades that were wrong from the start while leaving winners
+their room. Crude-only and exploratory (v0.3's entry filter did not replicate on other markets, §11).
