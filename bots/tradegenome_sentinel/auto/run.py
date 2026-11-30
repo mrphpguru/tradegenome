@@ -190,11 +190,14 @@ class Runner:
         rules, account = S.rules(doc, sid, market, wallet) or {}, doc["account"]
         pair = self.src.pair(market)
         cell_n, all_n = self._counts(sid, now_ms)
-        facts = self.src.facts(market, pair, wallet, now_ms)
+        facts = self.src.facts(market, pair, wallet, now_ms, strategy=sid)
         facts.trades_today_cell, facts.trades_today_all = cell_n, all_n
         gl = G.evaluate(sig, market, rules, account, facts)
         v = G.verdict(gl, mode)
         size = G.plan(sig, market, wallet, rules, account, doc.get("qty_ceiling") or {}, facts) if v["pass"] else None
+        if size and size.get("qty"):  # margin / liquidation needs the quantity (doc 98 §3.5)
+            gl.append(G.margin(sig, size, wallet, facts))
+            v = G.verdict(gl, mode)
         order = None
         if v["pass"] and size and size.get("qty"):
             order = G.body(str(rules.get("entry_order", "market")), sig, pair, wallet, size["qty"], rules, facts.exchange)
@@ -252,7 +255,7 @@ class Sources:
         except Exception:  # noqa: BLE001 - a market without alerts state has no signals
             return []
 
-    def facts(self, market: str, pair: str, wallet: str, now_ms: int) -> G.Facts:
+    def facts(self, market: str, pair: str, wallet: str, now_ms: int, strategy: str | None = None) -> G.Facts:
         from bots.tradegenome_sentinel import session_catalog  # noqa: PLC0415
         from bots.tradegenome_sentinel.account import balances, client  # noqa: PLC0415
         from bots.tradegenome_sentinel.alerts import store  # noqa: PLC0415
@@ -275,6 +278,7 @@ class Sources:
             f.news = None
         bal = balances.load()
         f.wallets = None if bal.get("stale") else bal.get("wallets")
+        self._bal = bal
         try:
             pf = self.portfolio.get()
             f.rate = Decimal(str(pf["rate"])) if pf.get("rate") else None
@@ -285,4 +289,78 @@ class Sources:
         except Exception:  # noqa: BLE001
             f.book_busy = None
         f.exchange = client.instrument_rules(pair, wallet)
+        self.step_1b(f, market, pair, wallet, now_ms, strategy, self._bal)
         return f
+
+    # ---- step 1b (owner 30 Nov 2026): the facts the last gates need, each from its one owner -------------------------
+    @staticmethod
+    def _get(url: str, timeout: float = 20.0):
+        import urllib.request  # noqa: PLC0415
+        with urllib.request.urlopen(url, timeout=timeout) as r:
+            return json.loads(r.read().decode() or "{}")
+
+    def step_1b(self, f: G.Facts, market: str, pair: str, wallet: str, now_ms: int, strategy: str | None, bal: dict) -> None:
+        from datetime import datetime as dt  # noqa: PLC0415
+
+        from bots.tradegenome_sentinel import appmap  # noqa: PLC0415
+        from bots.tradegenome_sentinel.account import client, wallets  # noqa: PLC0415
+        from bots.tradegenome_sentinel.alerts import store  # noqa: PLC0415
+        from bots.tradegenome_sentinel.coach import rules as coach_rules  # noqa: PLC0415
+        from bots.tradegenome_sentinel.data import sessions  # noqa: PLC0415
+        port = store.MARKETS[market].port
+        t = dt.fromtimestamp(now_ms / 1000, UTC)
+        try:  # market hours: data/sessions.py (the one calendar; weekend, daily break, closed days)
+            if sessions.closed(t) is None:
+                f.since_open_min = (t - sessions.last_open_start(t)).total_seconds() / 60
+                f.to_close_min = next((m for m in range(0, 181) if sessions.closed(t + timedelta(minutes=m)) is not None), None)
+        except Exception:  # noqa: BLE001
+            f.since_open_min = None
+        try:  # the market's own chart page (Feed Guard watches it): live data fresh
+            st = self._get(appmap.local_url(port, "/api/live/status"), 5)
+            age = None
+            if st.get("latest_completed_close"):
+                age = (t - dt.fromisoformat(st["latest_completed_close"].replace("Z", "+00:00"))).total_seconds()
+            fresh = bool(st.get("session_open") and st.get("feed_fresh") and age is not None and age <= 150)
+            f.feed = {"fresh": fresh, "why": None if fresh else ("session closed" if not st.get("session_open") else
+                      f"feed not fresh ({st.get('last_error') or 'no trades'})" if not st.get("feed_fresh") else
+                      f"newest minute {int(age or 0)} s old")}
+        except Exception:  # noqa: BLE001
+            f.feed = None
+        try:  # the coach's raw facts (bias, ATR, today's R, streak, week): one owner of that maths
+            f.coach = self._get(appmap.local_url(port, "/api/coach"), 40).get("facts")
+        except Exception:  # noqa: BLE001
+            f.coach = None
+        if strategy:
+            try:
+                d_ = self._get(appmap.local_url(port, f"/api/strategies/detail?id={strategy}&market={market}"), 90)
+                f.health = {"settings_ok": bool((d_.get("settings") or {}).get("ok")), "level": (d_.get("health") or {}).get("level")}
+            except Exception:  # noqa: BLE001
+                f.health = None
+        try:  # CoinDCX's public order book: best ask − best bid
+            ob = self._get(f"https://public.coindcx.com/market_data/v3/orderbook/{pair}-futures/10", 5)
+            f.spread = min(Decimal(a) for a in ob["asks"]) - max(Decimal(b) for b in ob["bids"])
+        except Exception:  # noqa: BLE001
+            f.spread = None
+        try:  # this book, fresh: busy, its leverage; and its open entry orders
+            rows = client.positions([pair])
+            f.book_busy = wallets.find(rows, pair, wallet) is not None
+            row = next((r for r in rows if r.get("pair") == pair and wallets.wallet(r) == wallet), None)
+            f.leverage = Decimal(str(row["leverage"])) if row and row.get("leverage") else None
+            f.open_orders = sum(1 for o in wallets.orders_of(client.orders(), pair, wallet)
+                                if o.get("order_type") in ("market_order", "limit_order"))
+        except Exception:  # noqa: BLE001
+            f.book_busy, f.leverage, f.open_orders = None, None, None
+        w = ((bal or {}).get("wallets") or {}).get(wallet) if not (bal or {}).get("stale") else None
+        f.available = Decimal(str(w["available"])) if w and w.get("available") is not None else None
+        try:  # every open trade (all pairs, both wallets) and a correlated one on the same side
+            pf = self.portfolio.get()
+            rows_all = pf.get("positions")
+            f.open_positions = None if rows_all is None else sum(1 for p in rows_all if p.get("qty") or p.get("lots"))
+            group = next((g for g, ms in coach_rules.GROUPS.items() if market in ms), None)
+            mine = None
+            for pos in f.positions or []:
+                if pos.market != market and group and pos.market in coach_rules.GROUPS[group]:
+                    mine = f"{pos.market} {pos.side} ({pos.wallet})"
+            f.group_busy = mine
+        except Exception:  # noqa: BLE001
+            f.open_positions = None

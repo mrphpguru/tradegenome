@@ -21,6 +21,11 @@ from bots.tradegenome_sentinel.coach import rules as coach_rules
 from bots.tradegenome_sentinel.coach import size as coach_size
 
 FRESH_MS = 120_000
+SPIKE_ATR = Decimal(4)        # a 1M candle wider than 4 × ATR(1M), in the last 3 min: a bad tick or a news spike (doc 98 §3.3)
+SPIKE_RECENT_MS = 3 * 60_000
+COOL_OFF_MS = 15 * 60_000     # 2 losses in a row → 15 min without entries (doc 98 §3.5)
+LIQ_MM = Decimal("0.9")       # liquidation estimated at 90 % of 1/leverage away (maintenance margin eats the rest)
+VOTE = {"long": "bull", "short": "bear"}
 SESSION_ALLOWS = {"asia": {"asia"}, "london": {"london"}, "newyork": {"new_york"}, "ldn_ny": {"london", "new_york"}}
 AUTO_MODES = {"auto_veto", "auto"}
 
@@ -47,6 +52,19 @@ class Facts:
     book_busy: bool | None = None  # this pair + wallet already holds a position
     trades_today_cell: int = 0
     trades_today_all: int = 0
+    # step 1b (owner 30 Nov 2026): every fact from its one owner; None = not read now → the gate FAILS (fail closed)
+    health: dict | None = None          # the strategy tracker: {"settings_ok": bool, "level": ok|early|watch|alert}
+    since_open_min: float | None = None  # data/sessions.py: minutes since the market (re)opened; None = closed now
+    to_close_min: float | None = None    # minutes until the next daily break, close or weekend
+    feed: dict | None = None            # the market viewer's /api/live/status: {"fresh": bool, "why": str}
+    spread: Decimal | None = None       # CoinDCX order book: best ask − best bid
+    coach: dict | None = None           # the coach's raw facts (viewer /api/coach "facts"): bias, ATR, today's R, streak, week
+    leverage: Decimal | None = None     # the pair's leverage in this wallet (CoinDCX)
+    available: Decimal | None = None    # the wallet's free balance (wallet currency)
+    open_orders: int | None = None      # open orders on this pair + wallet
+    open_positions: int | None = None   # open positions, every pair and wallet
+    group_busy: str | None = None       # an open position on a correlated market (same group), e.g. "xag short"
+    half_risk: str | None = None        # set by evaluate(): why the size is halved (3 losses in a row, weekly brake)
 
 
 def d(v) -> Decimal:
@@ -70,7 +88,11 @@ def evaluate(sig: dict, market: str, rules: dict, account: dict, facts: Facts) -
     # 3.1 strategy
     age = facts.now_ms - int(sig["at_ms"])
     g.append(Gate("signal fresh", age <= FRESH_MS, "hard", f"{age // 1000} s old (≤ {FRESH_MS // 1000} s)"))
-    g.append(_not_wired("version + health"))
+    h = facts.health
+    g.append(Gate("version + health", False, "hard", "strategy health not read") if h is None else
+             Gate("version + health", bool(h.get("settings_ok")) and h.get("level") != "alert", "hard",
+                  ("live engine runs this version" if h.get("settings_ok") else "the live engine is NOT on this version's settings")
+                  + f" · health {h.get('level')}"))
     # 3.2 time
     allowed = set(rules.get("sessions") or [])
     sid = facts.session
@@ -87,13 +109,51 @@ def evaluate(sig: dict, market: str, rules: dict, account: dict, facts: Facts) -
         near = n is not None and abs(int(n["at_ms"]) - facts.now_ms) <= nmin * 60_000
         g.append(Gate("news", not near, nl, f"{n['name']} in {(int(n['at_ms']) - facts.now_ms) // 60_000} min" if near
                       else f"no tier-1 news within ±{nmin} min"))
-    g.append(_not_wired("open / close minutes"))
+    om, cm = d(rules.get("open_skip_min", "0")), d(rules.get("close_skip_min", "0"))
+    if facts.since_open_min is None:
+        g.append(Gate("open / close minutes", False, "hard", "the market is closed now"))
+    else:
+        early, late = Decimal(str(facts.since_open_min)) < om, facts.to_close_min is not None and Decimal(str(facts.to_close_min)) < cm
+        g.append(Gate("open / close minutes", not (early or late), "hard",
+                      f"{int(facts.since_open_min)} min after the open (skip {om.normalize()})" if early else
+                      f"{int(facts.to_close_min)} min before the break / close (skip {cm.normalize()})" if late else
+                      f"{int(facts.since_open_min)} min after the open"
+                      + (f", {int(facts.to_close_min)} min before the break" if facts.to_close_min is not None else "")))
+    c = facts.coach or {}
     # 3.3 market state
-    g.append(_not_wired("data fresh (Feed Guard)"))
-    g.append(_not_wired("spread"))
-    g.append(_not_wired("stop width × ATR", _level(rules, "stop_atr_level", "soft")))
-    g.append(_not_wired("bias", _level(rules, "bias_level", "soft")))
-    g.append(_not_wired("spike"))
+    f = facts.feed
+    stale = f is None or not f.get("fresh") or c.get("feed_stale")
+    g.append(Gate("data fresh (Feed Guard)", not stale, "hard", "fresh" if not stale else
+                  ("the chart page did not answer" if f is None else f.get("why") or "feed not fresh")))
+    if facts.spread is None:
+        g.append(Gate("spread", False, "hard", "order book not read"))
+    else:
+        lim = d(rules.get("spread_r", "0")) * risk
+        g.append(Gate("spread", facts.spread <= lim, "hard", f"{facts.spread.normalize()} (≤ {lim.normalize()})"))
+    al = _level(rules, "stop_atr_level", "soft")
+    atr15 = d(c["atr15"]) if c.get("atr15") else None
+    if al == "off":
+        g.append(Gate("stop width × ATR", None, "hard", "off"))
+    elif not atr15:
+        g.append(Gate("stop width × ATR", False, al, "ATR(15M) not read"))
+    else:
+        n = risk / atr15
+        g.append(Gate("stop width × ATR", n <= d(rules.get("stop_atr_max", "3")), al, f"{n:.2f} × ATR(15M) (≤ {rules.get('stop_atr_max')})"))
+    bl = _level(rules, "bias_level", "soft")
+    if bl == "off":
+        g.append(Gate("bias", None, "hard", "off"))
+    elif "bias" not in c:
+        g.append(Gate("bias", False, bl, "bias not read"))
+    else:
+        b = c.get("bias") or {}
+        against = [tf for tf in ("15M", "1H") if b.get(tf) and b[tf] != VOTE[sig["side"]]]
+        g.append(Gate("bias", not against, bl, f"against the {' and '.join(against)} bias" if against else
+                      " · ".join(f"{tf} {b.get(tf) or 'flat'}" for tf in ("15M", "1H"))))
+    if not c.get("atr1") or not c.get("last1_range"):
+        g.append(Gate("spike", False, "hard", "1M candles not read"))
+    else:
+        big = d(c["last1_range"]) > SPIKE_ATR * d(c["atr1"]) and facts.now_ms - int(c.get("last1_ms") or 0) <= SPIKE_RECENT_MS
+        g.append(Gate("spike", not big, "hard", f"last 1M range {d(c['last1_range']).normalize()} vs ATR(1M) {d(c['atr1']):.4f}"))
     # 3.4 price at the moment of placing
     p = facts.price
     if p is None:
@@ -122,14 +182,65 @@ def evaluate(sig: dict, market: str, rules: dict, account: dict, facts: Facts) -
     mt, mta = int(d(rules.get("max_trades_day", "0"))), int(d(account.get("max_trades_day", "0")))
     g.append(Gate("trades today, this strategy", facts.trades_today_cell < mt, "hard", f"{facts.trades_today_cell} of {mt}"))
     g.append(Gate("trades today, all", facts.trades_today_all < mta, "hard", f"{facts.trades_today_all} of {mta}"))
-    for name in ("daily loss stop", "losses in a row", "weekly brake", "margin / liquidation", "open Sentinel trades"):
-        g.append(_not_wired(name))
+    day_r = c.get("day_r")
+    floors = [(d(account.get("daily_loss_floor_r", "-3")), "all trades"), (d(rules.get("daily_loss_r", "-3")), "this strategy's stop")]
+    if "day_r" not in c:
+        g.append(Gate("daily loss stop", False, "hard", "today's R not read"))
+    elif day_r is None:
+        g.append(Gate("daily loss stop", False, "hard", "today's R not known (a closed trade without its R or money)"))
+    else:
+        hit = [f"{v.normalize()} R ({w})" for v, w in floors if d(day_r) <= v]
+        g.append(Gate("daily loss stop", not hit, "hard", f"today {d(day_r):+.2f} R" + (f" ≤ {hit[0]}" if hit else "")))
+    sl_ = _level(rules, "loss_streak")
+    run, last = int(c.get("losses_in_row") or 0), c.get("last_loss_ms")
+    if sl_ == "off":
+        g.append(Gate("losses in a row", None, "hard", "off"))
+    elif "losses_in_row" not in c:
+        g.append(Gate("losses in a row", False, sl_, "today's trades not read"))
+    else:
+        cool = run >= 2 and last and facts.now_ms - int(last) < COOL_OFF_MS
+        if run >= 3:
+            facts.half_risk = f"{run} losses in a row: half risk"
+        g.append(Gate("losses in a row", not cool, sl_, f"{run} in a row" + (f", cool-off until {COOL_OFF_MS // 60_000} min after the last" if cool else "")
+                      + (" · half risk" if run >= 3 else "")))
+    wk, brake = c.get("week_r"), d(rules.get("weekly_brake_r", "-6"))
+    if wk is not None and d(wk) <= brake:
+        facts.half_risk = facts.half_risk or f"week {d(wk):+.2f} R ≤ {brake.normalize()} R: half risk"
+    g.append(Gate("weekly brake", True, "hard", "week R not known: full risk" if wk is None else
+                  f"week {d(wk):+.2f} R" + (" · half risk" if d(wk) <= brake else "")))
+    mo = int(d(account.get("max_open_trades", "3")))
+    g.append(Gate("open Sentinel trades", False, "hard", "positions not read") if facts.open_positions is None else
+             Gate("open Sentinel trades", facts.open_positions < mo, "hard", f"{facts.open_positions} open (max {mo})"))
     # 3.6 conflicts
     g.append(Gate("book busy", None, "hard", "positions not read", wired=False) if facts.book_busy is None else
              Gate("book busy", not facts.book_busy, "hard", "a position is open on this pair + wallet" if facts.book_busy else "flat"))
-    for name in ("open orders", "your hand", "one idea one risk"):
-        g.append(_not_wired(name))
+    g.append(Gate("open orders", False, "hard", "orders not read") if facts.open_orders is None else
+             Gate("open orders", facts.open_orders == 0, "hard", f"{facts.open_orders} open on this pair + wallet"))
+    yours = facts.book_busy is None or facts.open_orders is None
+    g.append(Gate("your hand", False if yours else not (facts.book_busy or facts.open_orders), "hard",
+                  "positions / orders not read" if yours else "flat, no order on this book" if not (facts.book_busy or facts.open_orders)
+                  else "you hold a position or an order on this book"))
+    g.append(Gate("one idea one risk", facts.group_busy is None, "hard",
+                  "no correlated trade open" if facts.group_busy is None else f"already open: {facts.group_busy}"))
     return g
+
+
+def margin(sig: dict, size: dict | None, wallet: str, facts: Facts) -> Gate:
+    """After the size: the wallet can carry the margin, and the liquidation price is beyond the SL by ≥ 1 R."""
+    q = d(size["qty"]) if size and size.get("qty") else None
+    if q is None:
+        return Gate("margin / liquidation", None, "hard", "n/a: no quantity")
+    if facts.leverage is None or facts.available is None:
+        return Gate("margin / liquidation", False, "hard", "leverage or free balance not read")
+    entry, stop = d(sig["entry"]), d(sig["stop"])
+    risk, lev = abs(entry - stop), facts.leverage
+    need = q * entry / lev * (facts.rate if wallet == "INR" and facts.rate else 1)
+    long = sig["side"] == "long"
+    liq = entry * (1 - LIQ_MM / lev) if long else entry * (1 + LIQ_MM / lev)
+    room = (stop - liq) if long else (liq - stop)
+    ok = need <= facts.available and room >= risk
+    return Gate("margin / liquidation", ok, "hard",
+                f"margin {need:.2f} of {facts.available:.2f} free · liquidation ≈ {liq:.4f}, {room / risk if risk else 0:.1f} R beyond the SL")
 
 
 def _group(market: str) -> str | None:
@@ -158,6 +269,8 @@ def plan(sig: dict, market: str, wallet: str, rules: dict, account: dict, qty_ce
         want = d(rules.get("risk_pct", "0"))
     method = rules.get("size_method", "risk")
     pct = max_pct if method == "fixed" else min(want, max_pct)
+    if facts.half_risk:  # 3 losses in a row or the weekly brake (doc 98 §3.5): half the risk, never more
+        pct = pct / 2
     crules = {"wallet": wallet, "risk_pct": str(pct), "group": _group(market),
               "limits": {"open_risk_pct": {"on": True, "hard": True, "value": str(account.get("max_open_risk_pct"))},
                          "leverage_max": {"on": True, "hard": True, "value": str(account.get("max_leverage"))}}}
@@ -165,7 +278,8 @@ def plan(sig: dict, market: str, wallet: str, rules: dict, account: dict, qty_ce
     r = coach_size.size(market=market, side=sig["side"], entry=sig["entry"], stop=sig["stop"], rules=crules,
                         wallets=facts.wallets, rate=facts.rate, exchange=facts.exchange, positions=facts.positions,
                         groups=coach_rules.GROUPS, plan_kind=kind)
-    out = {**r.to_json(), "method": method, "risk_pct_used": format(pct.normalize(), "f"), "max_qty": format(cap.normalize(), "f")}
+    out = {**r.to_json(), "method": method, "risk_pct_used": format(pct.normalize(), "f"), "max_qty": format(cap.normalize(), "f"),
+           "half_risk": facts.half_risk}
     step = d(facts.exchange.get("quantity_increment") or "0")
     floor = (lambda q: (q / step).to_integral_value(ROUND_FLOOR) * step) if step > 0 else (lambda q: q)
     fixed = floor(d(rules.get("size_qty", "0")))

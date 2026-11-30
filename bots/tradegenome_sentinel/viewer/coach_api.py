@@ -136,6 +136,16 @@ def build(m, live, portfolio: dict, instrument_rules, now_ms: int | None = None)
         sizing = {"wallets": wallets, "rate": rate, "exchange": exchange,
                   "positions": ci.positions(portfolio, {mk.pair: k for k, mk in alerts_store.MARKETS.items()})}
     out = ca.build(market=m.key, rules_doc=doc, setups=setups, ctx=ctx, replay=cr.measured(), sizing=sizing)
+    s = lambda v: None if v is None else str(v)  # noqa: E731
+    ones = [(ms, minutes[ms]) for ms in sorted(minutes)][-16:-1]  # the last 15 closed 1M candles
+    trs1 = ci._trs(ones) if len(ones) > 1 else []
+    last1 = ones[-1][1] if ones else None
+    out["facts"] = {  # raw numbers for the auto job's gates (99_AUTO_TRADE_EXECUTION.md §12 step 1b): one owner, the coach
+        "bias": ctx["bias"], "atr15": s(atr15), "atr_ratio": s(ratio), "feed_stale": ctx["feed_stale"],
+        "atr1": s(sum(trs1, Decimal(0)) / len(trs1)) if trs1 else None,
+        "last1_range": s(last1[1] - last1[2]) if last1 else None, "last1_ms": ones[-1][0] if ones else None,
+        "day_r": s(me["day"]["r"]), "day_trades": me["day"]["trades"], "losses_in_row": me["day"]["losses_in_row"],
+        "last_loss_ms": me["day"]["last_loss_ms"], "week_r": s(me.get("week_r")), "missing": missing}
     out.update({"label": m.label, "missing": missing, "price": None if price is None else str(price),
                 "atr15": None if atr15 is None else str(round(atr15, 4)), "liquidity": liq,
                 "balances_age_s": bal["age_s"]})

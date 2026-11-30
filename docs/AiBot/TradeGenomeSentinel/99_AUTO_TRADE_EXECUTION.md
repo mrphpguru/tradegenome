@@ -327,3 +327,30 @@ together**, Default min R:R → 1 (riskier, waits to 1 Dec 06:00).
 Never twice: an offer id with any line in `intents.jsonl` (hash-chained) is never sent again, across restarts.
 Not built yet (doc 99 §3–5 rest): journal record with `opened_by: sentinel_auto` (the account sync + setup question
 still see the lot), the trail job's hand-over plan, the full reconciler for crashes between send and SL, the lease.
+
+
+## 16 · Step 1b: every gate wired (30 Nov 2026, owner "Yah")
+
+No gate is "not wired" any more. A fact that cannot be read now **fails** its gate (fail closed): since a PIN can send
+while master is DRY (§15), "not read" can never mean "passed".
+
+| Gate | Fact, from its one owner | Blocks when |
+|---|---|---|
+| version + health | the strategy tracker via the market viewer `/api/strategies/detail` | the live engine is not on this version's settings, or health is **alert** (red) |
+| open / close minutes | `data/sessions.py` (weekend, daily break, closed days) | closed now, < `open_skip_min` after the open, or < `close_skip_min` before a break / close |
+| data fresh | the market viewer `/api/live/status` + the coach's feed check | session not open, feed not fresh, newest minute > 150 s old |
+| spread | CoinDCX public order book (best ask − best bid) | spread > `spread_r` × R |
+| stop width × ATR (soft) | the coach's ATR(15M) (`/api/coach` facts) | stop > `stop_atr_max` × ATR |
+| bias (soft) | the coach's 15M / 1H bias (doc 72) | against either |
+| spike | the coach's last 1M candles | the last closed 1M range > 4 × ATR(1M) within 3 min |
+| daily loss stop | the coach's today R (all trades, journal) | today ≤ `daily_loss_floor_r` (all) or ≤ the strategy's `daily_loss_r`; R not known → blocks |
+| losses in a row | the coach's streak | 2 in a row → 15 min cool-off; 3 → half risk |
+| weekly brake | the coach's week R | ≤ `weekly_brake_r` → half risk (never blocks) |
+| margin / liquidation | wallet free balance + the pair's leverage (CoinDCX) | margin > free balance, or the estimated liquidation (90 % of 1/leverage away) is < 1 R beyond the SL |
+| open Sentinel trades | the account's open positions | ≥ `max_open_trades` |
+| open orders / your hand | CoinDCX positions + orders of this pair + wallet (fresh) | any position or entry order on the book |
+| one idea one risk | open positions on a correlated market (coach groups: metals, energy, crypto) | any |
+
+The coach's answer (`viewer/coach_api.py`) now carries these raw numbers as `facts`; the auto job reads them, it never
+recomputes them. Soft gates warn on One-click and block in Auto. Constants in code (to move to the panel later):
+spike 4 × ATR(1M) / 3 min, cool-off 15 min, liquidation estimate 90 %.

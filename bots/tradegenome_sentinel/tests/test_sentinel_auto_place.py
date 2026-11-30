@@ -68,7 +68,7 @@ class Ex:
 
 
 def executor(tmp_path, ex, d=None, kill_path=None):
-    f = lambda m, p, w, now: facts(price=Decimal("3579.10"))  # noqa: E731
+    f = lambda m, p, w, now, **k: facts(price=Decimal("3579.10"))  # noqa: E731
     return Executor(Fixed(d or doc()), ex.table(), f, intents=Log(tmp_path / "intents.jsonl"),
                     kill_path=kill_path or tmp_path / "STOP", locks=tmp_path / "locks", sleep=lambda s: None)
 
@@ -124,7 +124,7 @@ def test_nothing_is_sent_when_the_book_is_busy_stopped_off_expired_or_sent_befor
 
 def test_checks_run_again_at_the_live_price(tmp_path):
     ex = Ex()
-    late = lambda m, p, w, now: facts(price=Decimal("3570"))  # noqa: E731  - below the SL: the stop side fails
+    late = lambda m, p, w, now, **k: facts(price=Decimal("3570"))  # noqa: E731  - below the SL: the stop side fails
     e = Executor(Fixed(doc()), ex.table(), late, intents=Log(tmp_path / "i.jsonl"), kill_path=tmp_path / "STOP",
                  locks=tmp_path / "locks", sleep=lambda s: None)
     out = e.place(offer(), NOW)
@@ -184,7 +184,7 @@ def test_runner_offers_a_place_button_and_places_after_the_approval(tmp_path):
     from bots.tradegenome_sentinel.tests.test_sentinel_auto_dry import REGISTRY, SIG as DSIG, Src
     ex = Ex()
     src = Src([DSIG])
-    f = lambda m, p, w, now: facts(price=Decimal("3579.10"))  # noqa: E731
+    f = lambda m, p, w, now, **k: facts(price=Decimal("3579.10"))  # noqa: E731
     e = Executor(Fixed(doc()), ex.table(), f, intents=Log(tmp_path / "intents.jsonl"), kill_path=tmp_path / "STOP",
                  locks=tmp_path / "locks", sleep=lambda s: None)
     r = Runner(Fixed(doc()), Log(tmp_path / "log.jsonl"), src, REGISTRY, status_path=tmp_path / "s.json",
@@ -204,7 +204,7 @@ def test_an_offer_nobody_approves_expires(tmp_path):
     from bots.tradegenome_sentinel.auto.run import Runner, oid
     from bots.tradegenome_sentinel.tests.test_sentinel_auto_dry import REGISTRY, SIG as DSIG, Src
     ex = Ex()
-    e = Executor(Fixed(doc()), ex.table(), lambda *a: facts(), intents=Log(tmp_path / "i.jsonl"),
+    e = Executor(Fixed(doc()), ex.table(), lambda *a, **k: facts(), intents=Log(tmp_path / "i.jsonl"),
                  kill_path=tmp_path / "STOP", locks=tmp_path / "locks")
     r = Runner(Fixed(doc()), Log(tmp_path / "log.jsonl"), Src([DSIG]), REGISTRY, status_path=tmp_path / "s.json",
                kill_path=tmp_path / "STOP", executor=e, offers_path=tmp_path / "offers.json", approvals_path=tmp_path / "appr")
@@ -220,7 +220,7 @@ def test_a_limit_offer_skips_chasing_at_the_pin_even_when_its_signal_lost_the_en
     lim = offer(order={**ORDER, "order_type": "limit_order", "price": "3600", "time_in_force": "good_till_cancel"},
                 signal={**sig, "entry": "3600", "stop": "3590", "target": "3615"})
     ex = Ex()
-    far = lambda m, p, w, now: facts(price=Decimal("3640"))  # noqa: E731 - 4R past the entry: a market entry would be chasing
+    far = lambda m, p, w, now, **k: facts(price=Decimal("3640"))  # noqa: E731 - 4R past the entry: a market entry would be chasing
     e = Executor(Fixed(doc()), ex.table(), far, intents=Log(tmp_path / "i.jsonl"), kill_path=tmp_path / "STOP",
                  locks=tmp_path / "locks", sleep=lambda s: None)
     out = e.place(lim, NOW)

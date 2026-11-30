@@ -15,7 +15,9 @@ NOW = 1795725036000  # 27 Nov 2026 20:30:36 UTC
 RULES = {"risk_pct": "0.5", "max_trades_day": "3", "chase_r": "0.3", "chase_level": "hard", "min_rr": "1.5",
          "rr_level": "hard", "news_min": "30", "news_level": "hard", "sessions": ["asia", "london", "new_york"],
          "slippage_r": "0.1", "entry_order": "market", "book_half": "no", "target_r": "0", "stop_atr_level": "soft",
-         "bias_level": "soft", "size_method": "risk", "size_qty": "0", "risk_by": "pct", "risk_money": "0"}
+         "bias_level": "soft", "size_method": "risk", "size_qty": "0", "risk_by": "pct", "risk_money": "0",
+         "spread_r": "0.1", "open_skip_min": "15", "close_skip_min": "30", "daily_loss_r": "-3", "loss_streak": "hard",
+         "weekly_brake_r": "-6", "stop_atr_max": "3"}
 ACCOUNT = {"master": "dry", "change_wait": "next_0600", "max_risk_pct": "1", "max_open_risk_pct": "2", "max_leverage": "5",
            "max_open_trades": "3", "max_trades_day": "6", "daily_loss_floor_r": "-5", "max_qty_xau_INR": "0.25",
            "max_qty_xau_USDT": "0.01"}
@@ -41,7 +43,13 @@ def doc(master="dry", usdt="one_click", inr="off", account=None, cell=None):
 def facts(**kw):
     base = dict(now_ms=NOW, price=Decimal("3579.50"), session="newyork", news=None,
                 wallets={"INR": {"balance": "100000", "available": "90000"}, "USDT": {"balance": "500", "available": "450"}},
-                rate=Decimal("90"), exchange=EXCHANGE, positions=[], book_busy=False)
+                rate=Decimal("90"), exchange=EXCHANGE, positions=[], book_busy=False,
+                health={"settings_ok": True, "level": "watch"}, since_open_min=120.0, to_close_min=None,
+                feed={"fresh": True, "why": None}, spread=Decimal("0.2"),
+                coach={"bias": {"15M": None, "1H": "bull"}, "atr15": "6", "atr1": "1.5", "last1_range": "1.2",
+                       "last1_ms": NOW - 60_000, "feed_stale": False, "day_r": "0", "losses_in_row": 0, "last_loss_ms": None,
+                       "week_r": "1.5"},
+                leverage=Decimal("10"), available=Decimal("50000"), open_orders=0, open_positions=0, group_busy=None)
     return G.Facts(**{**base, **kw})
 
 
@@ -95,20 +103,19 @@ def gate(gl, name):
     return next(g for g in gl if g.name == name)
 
 
-def test_a_clean_signal_passes_and_lists_what_is_not_wired():
+def test_a_clean_signal_passes_and_every_gate_is_wired():
     gl = G.evaluate(SIG, "xau", RULES, ACCOUNT, facts())
     v = G.verdict(gl, "one_click")
     assert v["pass"] and v["failed"] == []
     assert gate(gl, "reward : risk").detail.startswith("n/a")
-    assert "version + health" in v["not_wired"] and "daily loss stop" in v["not_wired"]
-    assert "bias" not in v["not_wired"], "soft gates are not part of the LIVE-blocking list"
+    assert v["not_wired"] == [], "step 1b: no gate is left unwired"
 
 
 def test_stale_signal_wrong_session_news_chasing_and_busy_book_fail():
     f = facts(session="off", news={"name": "US CPI", "at_ms": NOW + 10 * 60_000}, price=Decimal("3582.00"), book_busy=True)
     gl = G.evaluate({**SIG, "at_ms": NOW - 200_000}, "xau", RULES, ACCOUNT, f)
     v = G.verdict(gl, "one_click")
-    assert set(v["failed"]) == {"signal fresh", "session", "news", "chasing", "book busy"}
+    assert set(v["failed"]) == {"signal fresh", "session", "news", "chasing", "book busy", "your hand"}
     assert gate(gl, "news").detail == "US CPI in 10 min"
 
 
@@ -209,7 +216,7 @@ class Src:
     def price(self, pair):
         return None
 
-    def facts(self, market, pair, wallet, now_ms):
+    def facts(self, market, pair, wallet, now_ms, strategy=None):
         return G.Facts(**{**self.f.__dict__, "now_ms": now_ms})
 
 
@@ -307,3 +314,58 @@ def test_a_limit_entry_dry_run_rests_at_the_strategy_price_and_skips_the_chasing
     o = G.body("market", sig, "B-XAU_USDT", "USDT", "0.01", RULES, EXCHANGE)
     assert o["order"]["order_type"] == "limit_order" and o["order"]["price"] == "3578.91"
     assert o["order"]["time_in_force"] == "good_till_cancel" and "05:30 IST" in o["cancel"]
+
+
+# ---- step 1b: the last gates (owner 30 Nov 2026), each failing closed when its fact is not read ------------------------
+
+def test_every_new_gate_fails_closed_when_its_fact_is_missing():
+    empty = facts(health=None, since_open_min=None, feed=None, spread=None, coach=None, open_orders=None, open_positions=None)
+    v = G.verdict(G.evaluate(SIG, "xau", RULES, ACCOUNT, empty), "one_click")
+    for name in ("version + health", "open / close minutes", "data fresh (Feed Guard)", "spread", "spike",
+                 "daily loss stop", "losses in a row", "open Sentinel trades", "open orders", "your hand"):
+        assert name in v["failed"], name
+    assert not v["pass"]
+
+
+def test_each_new_gate_blocks_on_its_rule():
+    def failed(**kw):
+        return set(G.verdict(G.evaluate(SIG, "xau", RULES, ACCOUNT, facts(**kw)), "one_click")["failed"])
+    c = facts().coach
+    assert "version + health" in failed(health={"settings_ok": True, "level": "alert"})
+    assert "version + health" in failed(health={"settings_ok": False, "level": "ok"})
+    assert "open / close minutes" in failed(since_open_min=5.0)
+    assert "open / close minutes" in failed(to_close_min=20)
+    assert "data fresh (Feed Guard)" in failed(feed={"fresh": False, "why": "newest minute 400 s old"})
+    assert "spread" in failed(spread=Decimal("1.5"))  # risk 8.07 × 0.1 = 0.807
+    assert "spike" in failed(coach={**c, "last1_range": "9"})
+    assert "daily loss stop" in failed(coach={**c, "day_r": "-3"})
+    assert "daily loss stop" in failed(coach={**c, "day_r": None})
+    assert "losses in a row" in failed(coach={**c, "losses_in_row": 2, "last_loss_ms": NOW - 5 * 60_000})
+    assert "losses in a row" not in failed(coach={**c, "losses_in_row": 2, "last_loss_ms": NOW - 20 * 60_000})
+    assert "open Sentinel trades" in failed(open_positions=3)
+    assert "open orders" in failed(open_orders=1)
+    assert "one idea one risk" in failed(group_busy="xag long (INR)")
+    soft = G.verdict(G.evaluate(SIG, "xau", RULES, ACCOUNT, facts(coach={**c, "bias": {"15M": "bear", "1H": None}, "atr15": "1"})), "one_click")
+    assert soft["pass"] and set(soft["warnings"]) == {"bias", "stop width × ATR"}, "soft: a warning on One-click"
+    assert {"bias", "stop width × ATR"} <= set(G.verdict(G.evaluate(SIG, "xau", RULES, ACCOUNT, facts(
+        coach={**c, "bias": {"15M": "bear", "1H": None}, "atr15": "1"})), "auto")["failed"]), "Auto: soft counts as hard"
+
+
+def test_three_losses_or_the_weekly_brake_halve_the_risk():
+    c = facts().coach
+    for coach in ({**c, "losses_in_row": 3, "last_loss_ms": NOW - 30 * 60_000}, {**c, "week_r": "-6.5"}):
+        f = facts(coach=coach)
+        G.evaluate(SIG, "xau", RULES, ACCOUNT, f)
+        half = G.plan(SIG, "xau", "USDT", RULES, ACCOUNT, CEIL, f)
+        assert half["half_risk"] and half["risk_pct_used"] == "0.25"
+    full = facts()
+    G.evaluate(SIG, "xau", RULES, ACCOUNT, full)
+    assert G.plan(SIG, "xau", "USDT", RULES, ACCOUNT, CEIL, full)["risk_pct_used"] == "0.5"
+
+
+def test_margin_and_liquidation_after_the_size():
+    size = {"qty": "0.01"}
+    assert G.margin(SIG, size, "USDT", facts(leverage=Decimal("10"), available=Decimal("500"))).ok
+    assert not G.margin(SIG, size, "USDT", facts(leverage=Decimal("10"), available=Decimal("1"))).ok, "not enough free margin"
+    assert not G.margin(SIG, size, "USDT", facts(leverage=Decimal("300"), available=Decimal("500"))).ok, "liquidation before the SL"
+    assert not G.margin(SIG, size, "USDT", facts(leverage=None)).ok

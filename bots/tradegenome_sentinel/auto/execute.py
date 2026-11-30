@@ -129,16 +129,18 @@ class Executor:
                 from bots.tradegenome_sentinel.account import wallets  # noqa: PLC0415
                 if wallets.orders_of(open_orders, pair, wallet):
                     return refuse("an order is already open on this pair in this wallet")
-                facts = self.facts(o["market"], pair, wallet, now_ms)
-                facts.book_busy = False
-                rules = S.rules(doc, o["strategy"], o["market"], wallet) or {}
-                gl = [g for g in G.evaluate(sig, o["market"], rules, doc["account"], facts) if g.name not in SKIP_ON_PLACE]
-                failed = [g.name for g in gl if g.ok is False and g.level == "hard"]
-                if failed:
-                    return refuse("checks at the live price: " + ", ".join(failed))
+                facts = self.facts(o["market"], pair, wallet, now_ms, strategy=o["strategy"])
                 lev = (self._row(rows, pair, wallet) or {}).get("leverage")
                 if not d(lev):
                     return refuse("the pair's leverage is not known in this wallet (open the pair once in the CoinDCX app)")
+                # the fresh read above is the truth for this book: flat, no order of ours, the pair's leverage
+                facts.book_busy, facts.open_orders, facts.leverage = False, 0, d(lev)
+                rules = S.rules(doc, o["strategy"], o["market"], wallet) or {}
+                gl = [g for g in G.evaluate(sig, o["market"], rules, doc["account"], facts) if g.name not in SKIP_ON_PLACE]
+                gl.append(G.margin(sig, {"qty": o["order"]["total_quantity"]}, wallet, facts))
+                failed = [g.name for g in gl if g.ok is False and g.level == "hard"]
+                if failed:
+                    return refuse("checks at the live price: " + ", ".join(failed))
                 self._intent(o, "sending", order=o["order"], leverage=str(lev))
                 try:
                     reply = self.ex["send"](o["order"], o["max_qty"], lev)
