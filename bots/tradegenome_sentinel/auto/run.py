@@ -212,7 +212,7 @@ class Runner:
             "key": key, "at_ms": now_ms, "at": datetime.fromtimestamp(now_ms / 1000, UTC).isoformat(),
             "strategy": sid, "market": market, "wallet": wallet, "mode": mode, "master": master,
             "settings_version": doc.get("version"), "settings_hash": doc.get("hash"),
-            "signal": {k: sig.get(k) for k in ("engine", "key", "at_ms", "side", "entry", "stop", "target", "trail")},
+            "signal": {k: sig.get(k) for k in ("engine", "key", "at_ms", "side", "entry", "stop", "target", "trail", "entry_type")},
             "price": None if facts.price is None else str(facts.price),
             "outcome": outcome, "why": why, "warnings": v["warnings"], "not_wired": v["not_wired"],
             "gates": v["gates"], "size": size, "order": order})

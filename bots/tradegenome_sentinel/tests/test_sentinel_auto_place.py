@@ -211,3 +211,18 @@ def test_an_offer_nobody_approves_expires(tmp_path):
     k = oid(r.step(NOW)[0])
     r.step(NOW + 121_000)
     assert offers.load(tmp_path / "offers.json")[k]["state"] == "expired" and ex.calls == []
+
+
+def test_a_limit_offer_skips_chasing_at_the_pin_even_when_its_signal_lost_the_entry_type(tmp_path):
+    """30 Nov live bug: crude FVG Place refused "chasing" — the offer's signal had no entry_type, so the resting limit
+    was checked like a market entry. The type now comes from the order itself."""
+    sig = {k: v for k, v in SIG.items() if k != "entry_type"}  # as the log stored it before the fix
+    lim = offer(order={**ORDER, "order_type": "limit_order", "price": "3600", "time_in_force": "good_till_cancel"},
+                signal={**sig, "entry": "3600", "stop": "3590", "target": "3615"})
+    ex = Ex()
+    far = lambda m, p, w, now: facts(price=Decimal("3640"))  # noqa: E731 - 4R past the entry: a market entry would be chasing
+    e = Executor(Fixed(doc()), ex.table(), far, intents=Log(tmp_path / "i.jsonl"), kill_path=tmp_path / "STOP",
+                 locks=tmp_path / "locks", sleep=lambda s: None)
+    out = e.place(lim, NOW)
+    assert out["state"] == "resting", out.get("note")
+    assert ex.calls[0][1]["order"]["order_type"] == "limit_order"

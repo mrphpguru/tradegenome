@@ -38,6 +38,11 @@ def d(v) -> Decimal | None:
         return None
 
 
+def entry_type(order: dict) -> str:
+    """limit for a resting limit (FVG), else market: read from the order the decision built, never assumed."""
+    return "limit" if order.get("order_type") == "limit_order" and order.get("time_in_force") == "good_till_cancel" else "market"
+
+
 def next_cancel_ms(from_ms: int) -> int:
     t = datetime.fromtimestamp(from_ms / 1000, UTC)
     c = t.replace(hour=CANCEL_HOUR_UTC[0], minute=CANCEL_HOUR_UTC[1], second=0, microsecond=0)
@@ -111,7 +116,8 @@ class Executor:
             return refuse("auto trading is OFF" if doc else f"no valid settings from the panel ({why})")
         if S.mode(doc, o["strategy"], o["market"], o["wallet"]) != "one_click":
             return refuse("this strategy · market · wallet is no longer One-click on the panel")
-        pair, wallet, sig = o["order"]["pair"], o["wallet"], o["signal"]
+        pair, wallet = o["order"]["pair"], o["wallet"]
+        sig = {**o["signal"], "entry_type": entry_type(o["order"])}  # from the order itself: a resting limit skips chasing
         try:
             with Book(pair, wallet, self.locks):
                 try:
