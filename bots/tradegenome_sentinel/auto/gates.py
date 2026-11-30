@@ -129,7 +129,7 @@ def evaluate(sig: dict, market: str, rules: dict, account: dict, facts: Facts) -
         g.append(Gate("spread", False, "hard", "order book not read"))
     else:
         lim = d(rules.get("spread_r", "0")) * risk
-        g.append(Gate("spread", facts.spread <= lim, "hard", f"{facts.spread.normalize()} (≤ {lim.normalize()})"))
+        g.append(Gate("spread", facts.spread <= lim, "hard", f"{facts.spread.normalize()} (≤ {lim:.6g})"))
     al = _level(rules, "stop_atr_level", "soft")
     atr15 = d(c["atr15"]) if c.get("atr15") else None
     if al == "off":
