@@ -296,7 +296,8 @@ class Sources:
     @staticmethod
     def _get(url: str, timeout: float = 20.0):
         import urllib.request  # noqa: PLC0415
-        with urllib.request.urlopen(url, timeout=timeout) as r:
+        req = urllib.request.Request(url, headers={"User-Agent": "tradegenome-sentinel-auto/1", "Accept": "application/json"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:  # CoinDCX's public API refuses a request without a UA (403)
             return json.loads(r.read().decode() or "{}")
 
     def step_1b(self, f: G.Facts, market: str, pair: str, wallet: str, now_ms: int, strategy: str | None, bal: dict) -> None:
@@ -320,10 +321,10 @@ class Sources:
             age = None
             if st.get("latest_completed_close"):
                 age = (t - dt.fromisoformat(st["latest_completed_close"].replace("Z", "+00:00"))).total_seconds()
-            fresh = bool(st.get("session_open") and st.get("feed_fresh") and age is not None and age <= 150)
+            # a quiet market (no trade in the last seconds, no error) is fresh while its newest minute is ≤ 150 s old
+            fresh = bool(st.get("session_open") and not st.get("last_error") and age is not None and age <= 150)
             f.feed = {"fresh": fresh, "why": None if fresh else ("session closed" if not st.get("session_open") else
-                      f"feed not fresh ({st.get('last_error') or 'no trades'})" if not st.get("feed_fresh") else
-                      f"newest minute {int(age or 0)} s old")}
+                      f"feed error: {st['last_error']}" if st.get("last_error") else f"newest minute {int(age or 0)} s old")}
         except Exception:  # noqa: BLE001
             f.feed = None
         try:  # the coach's raw facts (bias, ATR, today's R, streak, week): one owner of that maths

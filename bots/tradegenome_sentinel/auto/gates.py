@@ -122,7 +122,7 @@ def evaluate(sig: dict, market: str, rules: dict, account: dict, facts: Facts) -
     c = facts.coach or {}
     # 3.3 market state
     f = facts.feed
-    stale = f is None or not f.get("fresh") or c.get("feed_stale")
+    stale = f is None or not f.get("fresh")
     g.append(Gate("data fresh (Feed Guard)", not stale, "hard", "fresh" if not stale else
                   ("the chart page did not answer" if f is None else f.get("why") or "feed not fresh")))
     if facts.spread is None:
