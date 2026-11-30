@@ -202,7 +202,7 @@ OFFERS = {"o1": {"signal": {"engine": "ngfvg", "key": "1796039100000", "side": "
 
 def test_placed_by_sentinel_matches_market_wallet_side_and_time():
     hit = setup_tag.placed_by_sentinel("xau", "INR", "short", NOW - 60_000, INTENTS, OFFERS)
-    assert hit == {"engine": "ngfvg", "key": "1796039100000", "offer": "o1"}
+    assert hit == {"engine": "ngfvg", "key": "1796039100000", "offer": "o1", "opened_by": "one_click"}
     assert setup_tag.placed_by_sentinel("xau", "INR", "long", NOW - 60_000, INTENTS, OFFERS) is None, "other side"
     assert setup_tag.placed_by_sentinel("xau", "USDT", "long", NOW - 60_000, INTENTS, OFFERS) is None, "3 h apart"
     assert setup_tag.placed_by_sentinel("cl", "INR", "short", NOW - 60_000, INTENTS, OFFERS) is None
@@ -213,10 +213,10 @@ def test_a_sentinel_lot_is_tagged_with_opened_by_and_never_asked(tmp_path, monke
     posted = []
     tg.ticket = lambda method, path, body=None: posted.append((path, body)) or (200, {})
     monkeypatch.setattr(setup_tag, "placed_by_sentinel",
-                        lambda m, w, side, opened, *a: {"engine": "ngfvg", "key": "1796039100000", "offer": "o1"} if w == "INR" else None)
+                        lambda m, w, side, opened, *a: {"engine": "ngfvg", "key": "1796039100000", "offer": "o1", "opened_by": "one_click"} if w == "INR" else None)
     tg.tick(views())
     msgs = sent(calls)
     assert len(msgs) == 1 and "$ USDT" in msgs[0]["text"], "only the hand lot is asked"
-    assert setup_tag.tags(tmp_path / "tags.json")["dcx:B-XAU_USDT:da31"] == ("ngfvg", "1796039100000", "sentinel_auto")
-    assert posted == [("trades/tag", {"key": "dcx:B-XAU_USDT:da31", "setup": "ngfvg", "opened_by": "sentinel_auto",
+    assert setup_tag.tags(tmp_path / "tags.json")["dcx:B-XAU_USDT:da31"] == ("ngfvg", "1796039100000", "one_click")
+    assert posted == [("trades/tag", {"key": "dcx:B-XAU_USDT:da31", "setup": "ngfvg", "opened_by": "one_click",
                                       "setup_key": "1796039100000"})]

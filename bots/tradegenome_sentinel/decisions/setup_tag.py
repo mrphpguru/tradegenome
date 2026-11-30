@@ -71,7 +71,8 @@ def placed_by_sentinel(market: str, wallet: str, side: str | None, opened_ms: in
             continue
         gap = abs(int(r.get("at_ms") or 0) - opened_ms)
         if gap <= AUTO_MATCH_MS and (best is None or gap < best[0]):
-            best = (gap, {"engine": sig.get("engine"), "key": sig.get("key"), "offer": r.get("id")})
+            best = (gap, {"engine": sig.get("engine"), "key": sig.get("key"), "offer": r.get("id"),
+                          "opened_by": "auto" if o.get("mode") == "auto" else "one_click"})  # doc 101 §3: Auto is locked today
     return best[1] if best else None
 
 
@@ -187,9 +188,9 @@ class Tagger:
                         auto = None
                     if auto and auto.get("engine") in LABEL:  # Sentinel placed it (▶ Place + PIN): tagged, not asked
                         r.update({"setup": auto["engine"], "setup_key": str(auto["key"]) if auto.get("key") else None,
-                                  "opened_by": "sentinel_auto", "asked": False, "tagged_ms": now, "offer": auto["offer"]})
+                                  "opened_by": auto["opened_by"], "asked": False, "tagged_ms": now, "offer": auto["offer"]})
                         try:
-                            code, out = self._ticket("POST", "trades/tag", {"key": key, "setup": r["setup"], "opened_by": "sentinel_auto",
+                            code, out = self._ticket("POST", "trades/tag", {"key": key, "setup": r["setup"], "opened_by": r["opened_by"],
                                                                             **({"setup_key": r["setup_key"]} if r["setup_key"] else {})})
                             r["journal"] = "saved" if code == 200 else "later" if code == 404 else str(out.get("message"))[:80]
                         except Exception as e:  # noqa: BLE001 - the account sync sends it with the trade anyway

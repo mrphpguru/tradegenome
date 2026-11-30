@@ -101,16 +101,16 @@ class SetupOutcomesTest extends TestCase
         $this->postJson('/internal/sentinel/trades/tag', ['key' => 'dcx:B-XAU_USDT:t9', 'setup' => 'x'], $this->h())->assertUnprocessable();
     }
 
-    public function test_a_trade_sentinel_placed_is_marked_opened_by_sentinel_auto(): void
+    public function test_a_trade_sentinel_placed_is_marked_one_click(): void
     {
         $this->trade('t7', 4, 'INR');
         $this->postJson('/internal/sentinel/trades/tag', ['key' => 'dcx:B-XAU_USDT:t7', 'setup' => 'ngfvg', 'setup_key' => '1796039100000',
-            'opened_by' => 'sentinel_auto'], $this->h())->assertOk()->assertJsonPath('trade.opened_by', 'sentinel_auto');
-        $this->assertSame('sentinel_auto', StrategyExecution::query()->where('dedup_key', 'dcx:B-XAU_USDT:t7')->value('opened_by'));
-        $this->postJson('/internal/sentinel/trades/tag', ['key' => 'dcx:B-XAU_USDT:t7', 'setup' => 'ngfvg', 'opened_by' => 'someone'], $this->h())
+            'opened_by' => 'one_click'], $this->h())->assertOk()->assertJsonPath('trade.opened_by', 'one_click');
+        $this->assertSame('one_click', StrategyExecution::query()->where('dedup_key', 'dcx:B-XAU_USDT:t7')->value('opened_by'));
+        $this->postJson('/internal/sentinel/trades/tag', ['key' => 'dcx:B-XAU_USDT:t7', 'setup' => 'ngfvg', 'opened_by' => 'sentinel_auto'], $this->h())
             ->assertUnprocessable();
         $this->postJson('/internal/sentinel/trades/tag', ['key' => 'dcx:B-XAU_USDT:t7', 'setup' => 'own'], $this->h())
-            ->assertOk()->assertJsonPath('trade.opened_by', 'sentinel_auto');  // set once, never back to unknown
+            ->assertOk()->assertJsonPath('trade.opened_by', 'one_click');  // set once, never back to unknown
     }
 
     public function test_the_facade_and_descriptive_labels(): void

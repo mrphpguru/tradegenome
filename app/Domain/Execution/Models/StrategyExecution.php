@@ -24,6 +24,9 @@ class StrategyExecution extends Model
 {
     protected $table = 'strategy_executions';
 
+    /** Who opened a broker trade (docs/AiBot/TradeGenomeSentinel/101 §3): null = by hand, or Sentinel after a ▶ Place + PIN, or Auto. */
+    public const OPENED_BY = ['one_click', 'auto'];
+
     protected $fillable = [
         'user_id',
         'strategy_version_id',

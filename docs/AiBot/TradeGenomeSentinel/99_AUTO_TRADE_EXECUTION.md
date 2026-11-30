@@ -84,7 +84,7 @@ Inputs, each with its owner (never a second copy):
 | 10 | SL | `create_tpsl` stop_market at the rule SL for the **filled** qty (the position's SL covers the position) | refused → **full exit at once** (positions/exit), loud alert, cell → Off, master → DRY |
 | 11 | SL read-back | the SL order is listed `untriggered` on that pair | missing → treat as refused (step 10) |
 | 12 | Target | if the cell's plan has one: `create_tpsl` take_profit (a refused TP never costs the SL, as doc 61 SL + TP) | logged, plan goes on without it |
-| 13 | Record | journal trade (internal/sentinel/trades, tag `sentinel_setup` + `opened_by: sentinel_auto`), card edited: "placed · qty · avg · SL · risk R" | the trade is real anyway; retried |
+| 13 | Record | journal trade (internal/sentinel/trades, tag `sentinel_setup` + `opened_by`: `one_click` | `auto` (doc 101)), card edited: "placed · qty · avg · SL · risk R" | the trade is real anyway; retried |
 | 14 | Hand-over | the trade is managed by Sentinel with the cell's plan (doc 98 §4): the existing trail job does SL/book/exit | — |
 
 Entry order (owner 27 Nov: "Want option to select. Default will be market order"): the panel rule **Entry order**

@@ -63,88 +63,61 @@ taken by hand or by One-click. That is what makes them comparable on identical s
 
 ---
 
-## 3 · The tracks: what is recorded, from where, linked how
+## 3 · What is measured — facts only (owner 30 Nov 2026: "no decoration, facts based on data")
 
-All tracks are per **strategy · version · market · wallet**, linked by the **setup key** (the engine's key for one
-setup, e.g. `ngfvg|1796039100000`).
+Three questions, each answered by one number from data that already exists. Nothing is shown before it has enough
+trades to mean something: **fewer than 20 trades → "too early (n = …)"**, never a verdict.
 
-| Track | What | Source (one owner each) |
+| Question | The number | From |
 |---|---|---|
-| **Backtest** | the live engine's code over stored history; dev / validation / holdout | `strategies/baselines/…` (doc 49) |
-| **Paper** | the same code on live 1M candles, after the backtest ends | tracker (doc 49) |
-| **DRY** | per setup and wallet: would send / skip, every gate with its number, the exact order and size | `storage/bot-sentinel/auto/log.jsonl` (hash-chained) |
-| **Manual** | your trades, tagged with the setup (doc 66), Left / Took and notes (doc 60) | journal (`opened_by` null = hand) |
-| **One-click** | offer → your PIN → entry → fill → SL → target / trail → close; refusals and expiries with the reason | `auto/offers.json`, `auto/intents.jsonl`, journal `opened_by` |
-| **Auto** | the same without the PIN step | same |
+| **1 · Is the market still behaving like the backtest?** | paper vs backtest: win %, R per trade, drawdown inside the bands | tracker health (doc 49 §4) — already built |
+| **2 · What does execution cost?** | on the **same setups**: real R − paper R per trade, split by **how** the trade was taken (hand · One-click · Auto); with the parts: entry slippage, exit difference, fees | journal (`opened_by`) linked to paper (doc 49 linking) |
+| **3 · Which setups were not traded, and why?** | every paper setup with no real trade, with its reason (§5) and what it did on paper (R) — summed per reason | paper + auto log + offers + decisions (Left) |
 
-For each track the same numbers, overall and by session (doc 76):
+Question 3 also answers what each safety check costs or saves: the paper R of the setups it blocked.
 
-- setups fired · taken · not taken (with reason) · **take rate**
-- trades · won % · average R · total R · worst drawdown R · longest losing run
-- entry slippage (points and R vs the rule's entry) · exit slippage (vs the rule's SL / target)
-- fees and funding (R) · result **after** costs
-- time: signal → order (latency), order → fill, fill rate (limits), time in trade
-- incidents: SL refused / exited / unprotected / lost / reconciled
+The tracks behind these numbers: **backtest** and **paper** (doc 49), **real** (journal, `opened_by` = null hand /
+`one_click` / `auto`), and the auto job's own records (DRY log, offers, intents) used only to explain question 3.
+DRY, One-click and Auto get **separate full statistics only once a strategy × market has ≥ 20 automated trades**
+(deferred until then; see §10).
 
 ---
 
-## 4 · The comparison chain — what each gap means
+## 4 · How to read the gaps
 
-```
-Backtest ──(1)── Paper ──(2)── DRY ──(3)── One-click / Auto
-                   └──────────(4)── Manual
-```
-
-| Gap | Measures | Typical causes (reason codes §5) |
+| Gap | Means | Act when |
 |---|---|---|
-| (1) Backtest → Paper | **the market** | regime change, overfit backtest, data differences |
-| (2) Paper → DRY (would send) | **Sentinel's safety checks** | which gate skipped which setup, and what those skipped setups did on paper (cost or saving of each gate) |
-| (3) DRY → One-click / Auto | **execution by Sentinel** | your PIN delay, offer expired, refused at the live price, slippage, limit not filled, exchange refusal |
-| (4) Paper → Manual | **your execution** | skipped signals, late entry, own exit, size off the rule |
-| One-click vs Manual | **does automation help?** | same setups, both measured against paper |
-
-Health checks (doc 49 §4: confidence bands, drawdown, streak, frequency, stop size, last 20, slippage, result gap)
-run on **every** track against the one before it. A gap inside the band is noise; outside is a deviation.
+| Backtest → paper (Q1) | **the market** changed, or the backtest flattered the rule | health alert → learning entry → owner decides (research a new version, or retire) |
+| Paper → real (Q2) | **execution**: slippage, late or missed entries, exits off the rule, costs | ≥ 20 trades and real R below paper R beyond noise → fix execution (§8) |
+| Missed setups (Q3) | discipline and safety checks | a reason above 20 % of setups, or a check whose blocked setups made money on paper over ≥ 20 → learning entry |
+| hand vs One-click (Q2 split) | **does automation help?** | only compared at ≥ 20 trades each |
 
 ---
 
-## 5 · Deviations and their reason codes
+## 5 · Reasons for a missed setup
 
-Every setup that did not become the expected trade, and every trade that ended differently from paper, gets **one
-reason code** (more than one allowed, the first is the main one). Codes come from the records automatically where
-possible; the rest from your Left reply notes.
+Worked out from the records, never typed by hand; one main reason per setup.
 
-| Code | Meaning | Recorded from |
-|---|---|---|
-| `gate:<name>` | a safety check blocked it (e.g. `gate:daily loss stop`) | auto log |
-| `outside_window` | outside the strategy's tested window | auto log (`tested window`) |
-| `offer_expired` | ▶ Place not tapped in time | offers |
-| `refused:<why>` | refused at the PIN (checks at the live price, lease, STOP, mode) | offers note |
-| `exchange_refused` | CoinDCX refused the entry / SL / target | intents |
-| `not_filled` | a limit never filled (cancelled 05:30, SL side first) | intents |
-| `slippage` | filled worse than the rule's entry by more than the band | intents vs signal |
-| `exit_diff` | closed at a different price / time than paper (SL moved, manual close, trail) | journal vs paper |
-| `manual_left:<note>` | you chose Left (your note) | decisions |
-| `manual_late` / `manual_size` | your entry later / your size off the rule | journal link |
-| `market_change` | paper outside the backtest band (gap 1) | tracker health |
-| `data` | a feed / data fault touched it | Feed Guard incidents |
-| `unknown` | nothing explains it → a task to find out | — |
+| Reason | From |
+|---|---|
+| `check:<name>` — a safety check blocked it | auto log |
+| `outside_window` — outside the strategy's tested window | auto log |
+| `offer_expired` — ▶ Place not tapped in time | offers |
+| `refused:<why>` — refused at the PIN (live-price checks, lease, STOP, mode) | offers |
+| `not_filled` — a limit never filled | intents |
+| `left` — you chose Left (your note shown) | decisions |
+| `not_automated` — no One-click cell for it and no hand trade | registry / panel |
+| `unknown` — none of the above → a task | — |
 
 ---
 
 ## 6 · Reporting
 
-One owner per report; Telegram stays a short conversation (memory `feedback-telegram-conversation-not-dashboard`),
-the detail is on the web.
-
-| When | Where | Answers |
+| When | Where | Shows |
 |---|---|---|
-| Each trade | the strategy's own card (doc 86 + 99 §7) | what was decided, placed, filled, closed, and why not |
-| Daily | the one daily Telegram message (market + me + improve) | trades by track today, any deviation with its code |
-| Weekly / monthly / quarterly | the review (doc 60) + `/strategies` | per strategy × market: the comparison table §3 for every track, the gaps §4, deviations counted by code, learning entries added, proposed changes |
-| On demand | `/strategies?id=…` "Execution" tab | every setup in one row across all tracks (backtest · paper · DRY · manual · One-click · Auto), filterable by code |
-
-The weekly report always ends with three plain lines: **What deviated · Why · What we do about it.**
+| Each trade | the strategy's own card | decided, placed, filled, closed, or why not |
+| Weekly / monthly / quarterly | the review (doc 60) | per strategy × market: Q1 · Q2 · Q3 with n, then three lines — **What deviated · Why · What we do** |
+| Any time | `/strategies?id=…` (the existing page) | the "real trades vs the rule" table with a **how** column, the real − paper R line, and the missed-setups list |
 
 ---
 
@@ -169,7 +142,7 @@ changes, an incident happens, or the owner decides something.
 
 | Kind | Examples | How |
 |---|---|---|
-| **Execution** (allowed, no new version) | market vs IOC vs resting limit where the strategy allows it, slippage cap, size method, a safety threshold, PIN flow speed, offer time | owner decision on the panel or a small code change; measured on gap (3); one change at a time; before/after compared on ≥ 20 trades |
+| **Execution** (allowed, no new version) | market vs IOC vs resting limit where the strategy allows it, slippage cap, size method, a safety threshold, PIN flow speed, offer time | owner decision on the panel or a small code change; measured on Q2 (real − paper R); one change at a time; before/after compared on ≥ 20 trades |
 | **Strategy** (new version only) | entry rule, exit, target, trail, filter, tested window, sessions dropped | doc 81: research branch → backtest with a sealed holdout + random control → owner yes → new version with its own baseline and record; the old version's record stays |
 | **Never** | tuning a rule on live results alone; changing several things at once; reading the holdout twice | — |
 
@@ -184,29 +157,26 @@ islands, walk-forward, replicate on other markets.
 |---|---|---|
 | Paper → DRY | automation readiness §2 | owner |
 | DRY → One-click | ≥ 1 week of DRY, the gate log read, no `unknown` | owner |
-| One-click → Auto | the strategy **passed its holdout**; ≥ 20 One-click trades; gap (3) inside the bands; no incident in the last 20; owner yes on the machine | owner (doc 98 §8) |
+| One-click → Auto | the strategy **passed its holdout**; ≥ 20 One-click trades; Q2 (real − paper R) inside the noise; no incident in the last 20; owner yes on the machine | owner (doc 98 §8) |
 
 **Automatic demotion** (one step down, owner told): a health **alert** on paper or on the strategy's real track; an
 `unprotected` or `lost` incident; the daily loss stop hit twice in a week; the live engine's settings differ from the
 version's. Never automatic upward.
 
-Today (30 Nov 2026): EMA5 failed its holdout (memory `ema5-status`), so EMA5 can never reach Auto as it stands; a new
+Automatic demotion is deferred with the full statistics (§10); until then the owner steps a cell down. Today (30 Nov 2026): EMA5 failed its holdout (memory `ema5-status`), so EMA5 can never reach Auto as it stands; a new
 version would have to pass first.
 
 ---
 
-## 10 · Status: built today vs to build
+## 10 · Status: built vs to build (trimmed 30 Nov 2026: facts first)
 
 | Part | Status |
 |---|---|
-| Backtest · paper · manual tracks, health checks, session tables | built (doc 49, 66, 76) |
-| DRY log with every gate, offers, intents, reconciler, lease | built (doc 99 §12–18) |
-| Journal `opened_by` | built, but One-click is stored as `sentinel_auto` — **to split**: `hand` (null) · `one_click` · `auto` |
-| Tracker tracks for DRY / One-click / Auto with the same numbers as paper | **to build** |
-| Reason codes recorded automatically (§5) | partly (gates, offers, intents); **to build**: one table across tracks |
-| "Execution" tab on `/strategies` (every setup across all tracks) | **to build** |
-| Weekly review extended with the comparison + "What deviated · Why · What we do" | **to build** |
-| `LEARNINGS.md` per strategy | **to start** (first entries from today) |
-| Automatic demotion triggers | **to build** |
-
-The build order is in `docs/TODO.md` (item "doc 101").
+| Q1 backtest vs paper (health, sessions) | built (doc 49, 76) |
+| DRY log, offers, intents, reconciler, lease | built (doc 99) |
+| **101a** journal `opened_by`: null = hand · `one_click` · `auto` | to build now |
+| **101b** strategy page: **how** column on real trades + real − paper R on the same setups (Q2) | to build now |
+| **101c** strategy page: missed setups with their reason and paper R, summed per reason (Q3) | to build now |
+| **101d** weekly review: Q1 · Q2 · Q3 with n + What deviated · Why · What we do | to build now |
+| LEARNINGS.md per strategy | started 30 Nov |
+| Full separate statistics for DRY / One-click / Auto; automatic step-down | **deferred** until a strategy × market has ≥ 20 automated trades |

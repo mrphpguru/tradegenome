@@ -137,7 +137,7 @@ class Runner:
             if r["outcome"] not in ("would_send", "not_sent") or r["mode"] != "one_click" or not r.get("order"):
                 continue
             limit = r["order"]["order"].get("time_in_force") == "good_till_cancel"
-            book[oid(r)] = {"id": oid(r), "key": r["key"], "market": r["market"], "wallet": r["wallet"],
+            book[oid(r)] = {"id": oid(r), "key": r["key"], "market": r["market"], "wallet": r["wallet"], "mode": r["mode"],
                             "strategy": r["strategy"], "signal": r["signal"], "order": r["order"]["order"],
                             "max_qty": (r.get("size") or {}).get("max_qty") or r["order"]["order"]["total_quantity"],
                             "label": card.label(r), "created_ms": now_ms, "state": "offered",
