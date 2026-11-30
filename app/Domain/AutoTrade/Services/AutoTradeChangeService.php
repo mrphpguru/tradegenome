@@ -16,6 +16,8 @@ use InvalidArgumentException;
  * The only writer of auto trade settings (doc 98 §6.2). A safer or neutral change works at once; a riskier one waits
  * for the change wait in force (now, 1 hour, or the next 06:00 IST), and can be cancelled while it waits. A new change
  * to the same setting replaces a waiting one. Every change is logged with the previous row's hash.
+ * Owner 30 Nov 2026: switching a strategy on (a mode up) works at once while nothing can be sent — master OFF or DRY
+ * and no move to LIVE waiting; while LIVE (or LIVE waiting) it waits as any riskier change. Going LIVE always waits.
  */
 final class AutoTradeChangeService
 {
@@ -81,6 +83,7 @@ final class AutoTradeChangeService
         return DB::transaction(function () use ($userId, $scope, $plan, $channel, $now) {
             $out = ['applied' => [], 'pending' => [], 'kept' => []];
             $wait = (string) $this->settings->current($userId, RuleCatalog::SCOPE_ACCOUNT, 'change_wait');
+            $nothingCanSend = $scope === RuleCatalog::SCOPE_MODE && ! $this->liveOrGoingLive($userId);
             foreach ($plan as $key => [$def, $new, $toDefault]) {
                 $own = AutoTradeSetting::query()->where(['user_id' => $userId, 'scope' => $scope, 'key' => $key])->exists();
                 $old = $this->settings->current($userId, $scope, $key);
@@ -100,7 +103,7 @@ final class AutoTradeChangeService
                     $w->update(['status' => AutoTradeChange::REPLACED, 'note' => 'replaced by a newer change']);
                 }
                 $direction = $direction === 'same' ? 'neutral' : $direction;
-                $effective = $direction === 'riskier' ? $this->effectiveAt($wait, $now) : $now;
+                $effective = $direction === 'riskier' && ! $nothingCanSend ? $this->effectiveAt($wait, $now) : $now;
                 $change = $this->log($userId, $scope, $key, $old, $new, $toDefault, $direction, $channel, $now, $effective);
                 if ($effective->lte($now)) {
                     $this->apply($change, $now);
@@ -185,6 +188,14 @@ final class AutoTradeChangeService
         }
 
         return $n;
+    }
+
+    /** Master LIVE in force, or a move to LIVE waiting: then a strategy switched on must wait too. */
+    public function liveOrGoingLive(int $userId): bool
+    {
+        return $this->settings->current($userId, RuleCatalog::SCOPE_ACCOUNT, 'master') === 'live'
+            || AutoTradeChange::query()->where(['user_id' => $userId, 'scope' => RuleCatalog::SCOPE_ACCOUNT, 'key' => 'master',
+                'status' => AutoTradeChange::PENDING])->get()->contains(fn ($c) => $c->new_value === 'live');
     }
 
     public function effectiveAt(string $wait, CarbonImmutable $now): CarbonImmutable

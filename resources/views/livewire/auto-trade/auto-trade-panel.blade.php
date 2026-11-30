@@ -105,7 +105,7 @@
                             <li>On the T40: <code>python -m bots.tradegenome_sentinel.auto start</code> (clears the STOP; only possible on the machine).</li>
                         @endif
                         <li>The <span class="font-medium">▶ Start dry run</span> button in the status card at the top (one tap, works at once, sends nothing). LIVE (Limits &amp; changes → Master switch, with your password) is a riskier change: it takes effect {{ ['next_0600' => 'at the next 06:00 IST', '1h' => 'after 1 hour', 'now' => 'at once'][$acc['change_wait']] ?? $waitText }}{{ $acc['change_wait'] === 'now' ? '' : ' (Undo on Telegram meanwhile)' }}.</li>
-                        <li><span class="font-medium">Strategies</span> → set a strategy · market · wallet to One-click (also riskier, also waits).</li>
+                        <li><span class="font-medium">Strategies</span> → set a strategy · market · wallet to One-click (at once while OFF or DRY; waits once LIVE).</li>
                     </ol>
                 </div>
             </div>
@@ -238,7 +238,7 @@
             @empty
                 <p class="mt-3 text-sm text-slate-500">No strategies: Sentinel's strategy registry was not found.</p>
             @endforelse
-            <p class="mt-4 text-xs text-slate-500">Switching on is a riskier change: it takes effect {{ ['next_0600' => 'at the next 06:00 IST', '1h' => 'after 1 hour', 'now' => 'at once'][$acc['change_wait']] ?? $waitText }}. Switching off works at once.</p>
+            <p class="mt-4 text-xs text-slate-500">Switching on works at once while auto trading is OFF or in DRY RUN (nothing can be sent). Once LIVE (or LIVE is waiting) it is a riskier change and takes effect {{ ['next_0600' => 'at the next 06:00 IST', '1h' => 'after 1 hour', 'now' => 'at once'][$acc['change_wait']] ?? $waitText }}. Switching off always works at once.</p>
             @include('livewire.auto-trade.confirm', ['what' => 'modes'])
         </section>
     @endif
@@ -293,7 +293,7 @@
             <p class="mt-4 text-xs text-slate-500">
                 Markets and wallets without a max quantity here ({{ collect($effective['strategies'])->flatMap(fn ($s) => $s['markets'])->unique()->flatMap(fn ($label, $m) => collect(RuleCatalog::WALLETS)->reject(fn ($w) => isset(RuleCatalog::QTY_CEILING[$m][$w]))->map(fn ($w) => $label.' '.$w))->implode(', ') ?: 'none' }})
                 cannot be traded by Sentinel until their safety ceiling is agreed.
-                A safer change works at once; a riskier one (more risk, a mode up, a check loosened, LIVE, a shorter wait) waits.
+                A safer change works at once; a riskier one (more risk, a check loosened, LIVE, a shorter wait, a strategy switched on once LIVE) waits.
             </p>
             @include('livewire.auto-trade.confirm', ['what' => 'limits'])
         </section>

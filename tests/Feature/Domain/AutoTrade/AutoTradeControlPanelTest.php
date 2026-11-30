@@ -198,14 +198,31 @@ class AutoTradeControlPanelTest extends TestCase
         $this->assertSame(0, AutoTradeChange::query()->count());
     }
 
-    public function test_modes_raise_with_a_wait_and_lower_at_once(): void
+    public function test_a_strategy_switches_on_at_once_while_nothing_can_be_sent_and_waits_once_live(): void
     {
+        $cell = 'ema-buy-15m|xau|USDT';
         $now = $this->at('2026-11-26 10:00');
-        $r = $this->changes->request($this->user->id, RuleCatalog::SCOPE_MODE, ['ema-buy-15m|xau|USDT' => 'one_click'], now: $now);
-        $this->assertSame('ema-buy-15m|xau|USDT', $r['pending'][0]->key, 'switching on waits');
+        $r = $this->changes->request($this->user->id, RuleCatalog::SCOPE_MODE, [$cell => 'one_click'], now: $now);
+        $this->assertCount(1, $r['applied'], 'master OFF: on at once');
+        $this->changes->request($this->user->id, RuleCatalog::SCOPE_MODE, [$cell => 'off'], now: $now);
+        $this->changes->request($this->user->id, RuleCatalog::SCOPE_ACCOUNT, ['master' => 'dry'], now: $now);
+        $r = $this->changes->request($this->user->id, RuleCatalog::SCOPE_MODE, [$cell => 'one_click'], now: $now);
+        $this->assertCount(1, $r['applied'], 'master DRY: on at once');
+        $this->changes->request($this->user->id, RuleCatalog::SCOPE_MODE, [$cell => 'off'], now: $now);
+
+        $live = $this->changes->request($this->user->id, RuleCatalog::SCOPE_ACCOUNT, ['master' => 'live'], now: $now);
+        $this->assertCount(1, $live['pending'], 'LIVE always waits');
+        $r = $this->changes->request($this->user->id, RuleCatalog::SCOPE_MODE, [$cell => 'one_click'], now: $now);
+        $this->assertSame($cell, $r['pending'][0]->key, 'LIVE waiting: switching on waits too');
+
         $this->changes->applyDue($this->at('2026-11-27 00:30'));
-        $r = $this->changes->request($this->user->id, RuleCatalog::SCOPE_MODE, ['ema-buy-15m|xau|USDT' => 'off'], now: $this->at('2026-11-27 01:00'));
-        $this->assertSame('ema-buy-15m|xau|USDT', $r['applied'][0]->key, 'switching off works at once');
+        $this->assertSame('live', $this->settings->effective($this->user->id)['account']['master']);
+        $this->changes->request($this->user->id, RuleCatalog::SCOPE_MODE, [$cell => 'off'], now: $this->at('2026-11-27 01:00'));
+        $r = $this->changes->request($this->user->id, RuleCatalog::SCOPE_MODE, [$cell => 'one_click'], now: $this->at('2026-11-27 01:00'));
+        $this->assertCount(1, $r['pending'], 'LIVE in force: switching on waits');
+        $this->changes->applyDue($this->at('2026-11-28 00:30'));
+        $r = $this->changes->request($this->user->id, RuleCatalog::SCOPE_MODE, [$cell => 'off'], now: $this->at('2026-11-28 01:00'));
+        $this->assertCount(1, $r['applied'], 'switching off is always at once');
     }
 
     public function test_the_log_is_hash_chained(): void
@@ -301,8 +318,9 @@ class AutoTradeControlPanelTest extends TestCase
             ->set('password', 'secret-pw')
             ->call('save')
             ->assertHasNoErrors();
-        $this->assertSame('one_click', AutoTradeChange::query()->where('status', 'pending')->value('new_value'));
-        Livewire::test(AutoTradePanel::class)->call('show', 'strategies')->assertSee('Saved: On · One-click from');
+        $this->assertSame('one_click', AutoTradeChange::query()->where('key', 'ema-buy-15m|xau|USDT')->where('status', 'applied')->value('new_value'),
+            'master OFF: switching on works at once');
+        $this->assertSame('one_click', $this->settings->effective($this->user->id)['strategies']['ema-buy-15m']['modes']['xau']['USDT']);
 
         foreach (['overview', 'limits', 'history'] as $tab) {
             Livewire::test(AutoTradePanel::class)->call('show', $tab)->assertOk();

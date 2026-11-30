@@ -339,7 +339,9 @@ class AutoTradePanel extends Component
                 : ($e['strategies'][$cs]['rules'][$key]['value'] ?? null),
             default => $e['default'][$key] ?? null,
         };
-        $wait = app(AutoTradeChangeService::class)->effectiveAt((string) $e['account']['change_wait'], CarbonImmutable::now('UTC'));
+        $service = app(AutoTradeChangeService::class);
+        $wait = $service->effectiveAt((string) $e['account']['change_wait'], CarbonImmutable::now('UTC'));
+        $atOnce = $scope === RuleCatalog::SCOPE_MODE && ! $service->liveOrGoingLive((int) auth()->id());
         $out = [];
         foreach ($values + array_fill_keys($toDefault, null) as $key => $new) {
             $def = RuleCatalog::definition($scope, $key);
@@ -350,13 +352,14 @@ class AutoTradePanel extends Component
             $newValue = $inherit ? $above($key) : $new;
             try {
                 $riskier = RuleCatalog::direction($def, $current[$key] ?? null, RuleCatalog::clean($def, $newValue)) === 'riskier';
+                $waits = $riskier && ! $atOnce;
             } catch (\Throwable) {
-                $riskier = false;
+                $riskier = $waits = false;
             }
             $out[] = ['label' => $def['label'], 'old' => $this->display($scope, $key, $current[$key] ?? null),
                 'new' => ($inherit ? ($what === 'cell' ? 'Inherit: ' : 'Default: ') : '').$this->display($scope, $key, $newValue),
                 'riskier' => $riskier,
-                'when' => $riskier ? 'from '.$wait->setTimezone(AutoTradeChangeService::WAIT_TZ)->format('j M H:i').' IST' : 'at once'];
+                'when' => $waits ? 'from '.$wait->setTimezone(AutoTradeChangeService::WAIT_TZ)->format('j M H:i').' IST' : 'at once'];
         }
 
         return $out;
