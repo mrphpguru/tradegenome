@@ -387,6 +387,7 @@
   {
    "id": "ng-fvg-choch",
    "entry": "limit",
+   "window": "ngfvg_a",
    "name": "FVG after CHoCH",
    "version": "A",
    "timeframe": "15M + 3M",

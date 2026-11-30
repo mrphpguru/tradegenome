@@ -225,6 +225,14 @@ class AutoTradeControlPanelTest extends TestCase
         $this->assertCount(1, $r['applied'], 'switching off is always at once');
     }
 
+    public function test_running_the_trade_says_it_is_not_used_automation_runs_as_tested(): void
+    {
+        $this->actingAs($this->user);
+        Livewire::test(AutoTradePanel::class, ['tab' => 'default'])
+            ->assertSee('Running the trade')->assertSee('Not used. An automated strategy runs exactly as tested')
+            ->assertSee('Not used: automation runs as tested');
+    }
+
     public function test_a_limit_entry_strategy_can_be_switched_on(): void
     {
         $r = $this->changes->request($this->user->id, RuleCatalog::SCOPE_MODE, ['ng-fvg-choch|cl|INR' => 'one_click'], now: $this->at('2026-11-30 08:00'));

@@ -26,6 +26,11 @@ SPIKE_RECENT_MS = 3 * 60_000
 COOL_OFF_MS = 15 * 60_000     # 2 losses in a row → 15 min without entries (doc 98 §3.5)
 LIQ_MM = Decimal("0.9")       # liquidation estimated at 90 % of 1/leverage away (maintenance margin eats the rest)
 VOTE = {"long": "bull", "short": "bear"}
+# Owner 30 Nov 2026: an automated strategy trades AS TESTED. These panel filters were not part of any strategy's test,
+# so they never filter an automated trade (shown as n/a); the strategy's own tested window decides instead. Safety checks
+# (data, spread, spike, chasing, margin, daily loss, streak, trades a day, open trades / orders, book, one idea) stay.
+AS_TESTED_OFF = {"session", "news", "open / close minutes", "bias", "stop width × ATR", "reward : risk"}
+OFF_WHY = "n/a: automation runs as tested (owner 30 Nov)"
 SESSION_ALLOWS = {"asia": {"asia"}, "london": {"london"}, "newyork": {"new_york"}, "ldn_ny": {"london", "new_york"}}
 AUTO_MODES = {"auto_veto", "auto"}
 
@@ -88,6 +93,11 @@ def evaluate(sig: dict, market: str, rules: dict, account: dict, facts: Facts) -
     # 3.1 strategy
     age = facts.now_ms - int(sig["at_ms"])
     g.append(Gate("signal fresh", age <= FRESH_MS, "hard", f"{age // 1000} s old (≤ {FRESH_MS // 1000} s)"))
+    if sig.get("window"):  # the strategy's own tested window (its frozen rule), at the setup's time
+        from bots.tradegenome_sentinel import session_catalog  # noqa: PLC0415
+        w = session_catalog.strategy_window(sig["window"])
+        inside = session_catalog.in_strategy_window(sig["window"], int(sig["at_ms"]))
+        g.append(Gate("tested window", inside, "hard", f"{'inside' if inside else 'outside'} the tested {w['start']}-{w['end']} IST window"))
     h = facts.health
     g.append(Gate("version + health", False, "hard", "strategy health not read") if h is None else
              Gate("version + health", bool(h.get("settings_ok")) and h.get("level") != "alert", "hard",
@@ -222,7 +232,9 @@ def evaluate(sig: dict, market: str, rules: dict, account: dict, facts: Facts) -
                   else "you hold a position or an order on this book"))
     g.append(Gate("one idea one risk", facts.group_busy is None, "hard",
                   "no correlated trade open" if facts.group_busy is None else f"already open: {facts.group_busy}"))
-    return g
+    if facts.since_open_min is None:  # the market itself is closed: never an automated entry
+        g.append(Gate("market open", False, "hard", "the market is closed now"))
+    return [Gate(x.name, None, x.level, OFF_WHY) if x.name in AS_TESTED_OFF else x for x in g]
 
 
 def margin(sig: dict, size: dict | None, wallet: str, facts: Facts) -> Gate:

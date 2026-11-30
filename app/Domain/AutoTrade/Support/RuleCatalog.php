@@ -45,6 +45,14 @@ final class RuleCatalog
     /** Modes removed 27 Nov 2026 (owner: "remove Off, Paper, Alert, it creates confusion"; Auto with veto dropped): History only. */
     public const OLD_MODES = ['paper' => 'Paper (old)', 'alert' => 'Alert (old)', 'auto_veto' => 'Auto with veto (old)'];
 
+    /**
+     * Owner 30 Nov 2026: an automated strategy trades AS TESTED. These rules were not part of any strategy's test, so
+     * Sentinel's auto job never filters with them (bots/tradegenome_sentinel/auto/gates.py AS_TESTED_OFF); the panel
+     * shows them as "not used". The strategy's own tested window decides instead.
+     */
+    public const AS_TESTED_OFF = ['sessions', 'news_min', 'news_level', 'open_skip_min', 'close_skip_min', 'bias_level',
+        'stop_atr_max', 'stop_atr_level', 'min_rr', 'rr_level'];
+
     /** How a strategy may enter to be automated (owner 30 Nov 2026: FVG's resting limit too, "make this strategy functional"). */
     public const AUTOMATABLE_ENTRIES = ['market', 'limit'];
 

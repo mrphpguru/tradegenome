@@ -111,25 +111,31 @@ def test_a_clean_signal_passes_and_every_gate_is_wired():
     assert v["not_wired"] == [], "step 1b: no gate is left unwired"
 
 
-def test_stale_signal_wrong_session_news_chasing_and_busy_book_fail():
-    f = facts(session="off", news={"name": "US CPI", "at_ms": NOW + 10 * 60_000}, price=Decimal("3582.00"), book_busy=True)
-    gl = G.evaluate({**SIG, "at_ms": NOW - 200_000}, "xau", RULES, ACCOUNT, f)
+def test_stale_signal_chasing_and_busy_book_fail_and_the_untested_filters_never_do():
+    """Owner 30 Nov: automation runs as tested — session, news, bias, stop × ATR, R:R and open/close minutes from the
+    panel never filter an automated trade (n/a); the safety checks still do."""
+    f = facts(session="off", news={"name": "US CPI", "at_ms": NOW + 10 * 60_000}, price=Decimal("3582.00"), book_busy=True,
+              since_open_min=5.0, coach={**facts().coach, "bias": {"15M": "bear", "1H": "bear"}, "atr15": "1"})
+    gl = G.evaluate({**SIG, "at_ms": NOW - 200_000, "trail": False, "target": "3580"}, "xau", RULES, ACCOUNT, f)
     v = G.verdict(gl, "one_click")
-    assert set(v["failed"]) == {"signal fresh", "session", "news", "chasing", "book busy", "your hand"}
-    assert gate(gl, "news").detail == "US CPI in 10 min"
+    assert set(v["failed"]) == {"signal fresh", "chasing", "book busy", "your hand"}
+    for name in ("session", "news", "open / close minutes", "bias", "stop width × ATR", "reward : risk"):
+        assert gate(gl, name).ok is None and gate(gl, name).detail.startswith("n/a: automation runs as tested"), name
 
 
-def test_overlap_session_counts_as_london_and_new_york():
-    rules = {**RULES, "sessions": ["new_york"]}
-    assert gate(G.evaluate(SIG, "xau", rules, ACCOUNT, facts(session="ldn_ny")), "session").ok is True
-    assert gate(G.evaluate(SIG, "xau", rules, ACCOUNT, facts(session="asia")), "session").ok is False
+def test_the_strategys_own_tested_window_decides():
+    inside = 1796049000000   # 30 Nov 2026 13:50 UTC = 19:20 IST
+    outside = 1796031000000  # 08:50 UTC = 14:20 IST
+    for at, ok in ((inside, True), (outside, False)):
+        gl = G.evaluate({**SIG, "at_ms": at, "window": "ngfvg_a"}, "xau", RULES, ACCOUNT, facts(now_ms=at + 1000))
+        g = gate(gl, "tested window")
+        assert g.ok is ok and ("18:00-23:00 IST" in g.detail)
+    assert not [x for x in G.evaluate(SIG, "xau", RULES, ACCOUNT, facts()) if x.name == "tested window"], "no window: all day"
 
 
-def test_stop_side_and_reward_risk_for_a_fixed_target():
-    sig = {**SIG, "trail": False, "target": "3590.00"}  # 11.09 / 8.07 = 1.37 < 1.5
-    gl = G.evaluate(sig, "xau", RULES, ACCOUNT, facts(price=Decimal("3570.00")))
+def test_stop_side_still_checked():
+    gl = G.evaluate({**SIG, "trail": False, "target": "3590.00"}, "xau", RULES, ACCOUNT, facts(price=Decimal("3570.00")))
     assert gate(gl, "stop side").ok is False
-    assert gate(gl, "reward : risk").ok is False
 
 
 def test_soft_warns_in_one_click_but_blocks_in_auto():
@@ -321,7 +327,7 @@ def test_a_limit_entry_dry_run_rests_at_the_strategy_price_and_skips_the_chasing
 def test_every_new_gate_fails_closed_when_its_fact_is_missing():
     empty = facts(health=None, since_open_min=None, feed=None, spread=None, coach=None, open_orders=None, open_positions=None)
     v = G.verdict(G.evaluate(SIG, "xau", RULES, ACCOUNT, empty), "one_click")
-    for name in ("version + health", "open / close minutes", "data fresh (Feed Guard)", "spread", "spike",
+    for name in ("version + health", "market open", "data fresh (Feed Guard)", "spread", "spike",
                  "daily loss stop", "losses in a row", "open Sentinel trades", "open orders", "your hand"):
         assert name in v["failed"], name
     assert not v["pass"]
@@ -333,8 +339,7 @@ def test_each_new_gate_blocks_on_its_rule():
     c = facts().coach
     assert "version + health" in failed(health={"settings_ok": True, "level": "alert"})
     assert "version + health" in failed(health={"settings_ok": False, "level": "ok"})
-    assert "open / close minutes" in failed(since_open_min=5.0)
-    assert "open / close minutes" in failed(to_close_min=20)
+    assert "market open" in failed(since_open_min=None)
     assert "data fresh (Feed Guard)" in failed(feed={"fresh": False, "why": "newest minute 400 s old"})
     assert "spread" in failed(spread=Decimal("1.5"))  # risk 8.07 × 0.1 = 0.807
     assert "spike" in failed(coach={**c, "last1_range": "9"})
@@ -345,10 +350,10 @@ def test_each_new_gate_blocks_on_its_rule():
     assert "open Sentinel trades" in failed(open_positions=3)
     assert "open orders" in failed(open_orders=1)
     assert "one idea one risk" in failed(group_busy="xag long (INR)")
-    soft = G.verdict(G.evaluate(SIG, "xau", RULES, ACCOUNT, facts(coach={**c, "bias": {"15M": "bear", "1H": None}, "atr15": "1"})), "one_click")
-    assert soft["pass"] and set(soft["warnings"]) == {"bias", "stop width × ATR"}, "soft: a warning on One-click"
-    assert {"bias", "stop width × ATR"} <= set(G.verdict(G.evaluate(SIG, "xau", RULES, ACCOUNT, facts(
-        coach={**c, "bias": {"15M": "bear", "1H": None}, "atr15": "1"})), "auto")["failed"]), "Auto: soft counts as hard"
+    against = facts(coach={**c, "bias": {"15M": "bear", "1H": None}, "atr15": "1"})
+    for mode in ("one_click", "auto"):
+        v = G.verdict(G.evaluate(SIG, "xau", RULES, ACCOUNT, against), mode)
+        assert v["pass"] and not v["warnings"], "bias / stop width were not in the test: never filter (owner 30 Nov)"
 
 
 def test_three_losses_or_the_weekly_brake_halve_the_risk():

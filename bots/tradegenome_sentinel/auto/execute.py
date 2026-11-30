@@ -38,6 +38,18 @@ def d(v) -> Decimal | None:
         return None
 
 
+def arm_rule_trail(o: dict, pos: dict, sl: str, requests=None) -> None:
+    """Hand a trailing strategy's trade to the trail job (64_TRAILING_SL.md) with style A · rule: it follows the
+    strategy's own trail stop for this setup key — the exit as tested (owner 30 Nov 2026)."""
+    from bots.tradegenome_sentinel.trail import live as trail_live  # noqa: PLC0415
+    from bots.tradegenome_sentinel.alerts import store  # noqa: PLC0415
+    sig = o["signal"]
+    kw = {"path": requests} if requests else {}
+    trail_live.request("arm", **kw, id=trail_live.new_id(), market=o["market"], pair=o["order"]["pair"], wallet=o["wallet"],
+                       label=store.MARKETS[o["market"]].label, side=sig["side"], qty=str(abs(Decimal(str(pos.get("active_pos") or 0)))),
+                       entry=str(pos.get("avg_price")), sl=sl, style="rule", rule_key=str(sig.get("key")), position=str(pos.get("id")))
+
+
 def entry_type(order: dict) -> str:
     """limit for a resting limit (FVG), else market: read from the order the decision built, never assumed."""
     return "limit" if order.get("order_type") == "limit_order" and order.get("time_in_force") == "good_till_cancel" else "market"
@@ -75,7 +87,7 @@ class Executor:
     def __init__(self, settings, ex: dict, facts, intents: Log | None = None, kill_path=kill.PATH, locks: Path = LOCKS,
                  sleep=time.sleep) -> None:
         # ex: positions(pair), orders(), send(order, max_qty, leverage), cancel(order_id), stop(position_id, price),
-        #     target(position_id, price), exit(position_id)
+        #     target(position_id, price), exit(position_id), trail(offer, position_row, sl)
         self.settings, self.ex, self.facts = settings, ex, facts
         self.intents = intents or Log(INTENTS)
         self.kill_path, self.locks, self.sleep = kill_path, locks, sleep
@@ -195,6 +207,13 @@ class Executor:
                 return {**o, "state": "failed", "note": f"⚠️ SL NOT placed and the exit failed: close it in the CoinDCX app NOW ({str(e)[:80]})"}
         self._intent(o, "protected", sl=str(seen))
         o = {**o, "state": "placed", "sl_seen": str(seen), "note": f"SL {seen} on CoinDCX"}
+        if sig.get("trail"):  # as tested (owner 30 Nov): the strategy's own trail follows the trade (trail job style A · rule)
+            try:
+                self.ex["trail"](o, pos, str(seen))
+                self._intent(o, "trail", style="rule", rule_key=str(sig.get("key")))
+                o["note"] += " · the strategy's own trail follows it"
+            except Exception as e:  # noqa: BLE001 - the SL stays on CoinDCX; told
+                o["note"] += f" · trail NOT armed ({str(e)[:60]}): move the SL yourself"
         if sig.get("target") and not sig.get("trail"):
             try:
                 self.ex["target"](pid, sig["target"])

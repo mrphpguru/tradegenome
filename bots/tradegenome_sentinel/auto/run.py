@@ -45,6 +45,12 @@ def engines(registry: dict) -> dict[str, tuple[str, str]]:
             if s.get("engine") and s.get("status") != "retired" and s.get("entry") in ENTRIES}
 
 
+def windows(registry: dict) -> dict[str, str]:
+    """engine → its tested trading window (session catalog strategy_windows), when the strategy declares one: part of
+    its frozen rule (owner 13 Nov), and automation trades only inside it (owner 30 Nov: as tested)."""
+    return {s["engine"]: s["window"] for s in registry.get("strategies") or [] if s.get("engine") and s.get("window")}
+
+
 def oid(row: dict) -> str:
     """A decision's One-click offer id: the start of its log line's hash (unique, and short enough for a button)."""
     return str(row.get("hash", ""))[:12]
@@ -59,6 +65,7 @@ class Runner:
         self.executor = executor  # One-click Place after your PIN (auto/execute.py); None = no Place button
         self.offers_path, self.approvals_path = offers_path or O.OFFERS, approvals_path or O.APPROVALS
         self.map = engines(registry)
+        self.windows = windows(registry)
         self.status: dict = {}
         self.status_at = -1e9
 
@@ -104,7 +111,7 @@ class Runner:
                 sid, entry = self.map.get(sig["engine"], (None, None))
                 if sid is None or now_ms - int(sig["at_ms"]) > LOOK_BACK_MS:
                     continue
-                sig = {**sig, "entry_type": entry}
+                sig = {**sig, "entry_type": entry, "window": self.windows.get(sig["engine"])}
                 for wallet in WALLETS:
                     mode = S.mode(doc, sid, market, wallet)
                     key = f"{sid}|{market}|{wallet}|{sig['key']}"
@@ -215,7 +222,7 @@ class Runner:
             "key": key, "at_ms": now_ms, "at": datetime.fromtimestamp(now_ms / 1000, UTC).isoformat(),
             "strategy": sid, "market": market, "wallet": wallet, "mode": mode, "master": master,
             "settings_version": doc.get("version"), "settings_hash": doc.get("hash"),
-            "signal": {k: sig.get(k) for k in ("engine", "key", "at_ms", "side", "entry", "stop", "target", "trail", "entry_type")},
+            "signal": {k: sig.get(k) for k in ("engine", "key", "at_ms", "side", "entry", "stop", "target", "trail", "entry_type", "window")},
             "price": None if facts.price is None else str(facts.price),
             "outcome": outcome, "why": why, "warnings": v["warnings"], "not_wired": v["not_wired"],
             "gates": v["gates"], "size": size, "order": order})

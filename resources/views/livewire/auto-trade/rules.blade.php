@@ -14,6 +14,9 @@
     @else
         <h3 class="mt-6 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{{ $group }}</h3>
     @endif
+    @if ($group === 'Running the trade')
+        <p class="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900" role="note">Not used. An automated strategy runs exactly as tested: its own SL, its own exit (EMA5 and FVG: the 1R target; EMA buy 15M and Trendline F1: their own trail). Owner rule, 30 Nov 2026.</p>
+    @endif
     @foreach ($defs as $key => $def)
             @php
                 $inherit = $isStrategy && ! empty($useDefault[$key]);
@@ -25,6 +28,7 @@
             <div class="mt-3 grid gap-2 border-t border-slate-100 pt-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center" wire:key="rule-{{ $key }}">
                 <div class="min-w-0">
                     <label for="f-{{ $key }}" class="text-sm text-slate-900">{{ $def['label'] }}</label>
+                    @if (in_array($key, \App\Domain\AutoTrade\Support\RuleCatalog::AS_TESTED_OFF, true))<p class="text-xs font-medium text-amber-700">Not used: automation runs as tested</p>@endif
                     @if (isset($def['ceiling']) && $def['type'] === 'number' && empty($def['hide_ceiling']))<p class="text-xs text-slate-400">safety ceiling {{ $def['ceiling'] }}</p>@endif
                     @if ($isCell && $key === 'size_qty')<p class="text-xs text-slate-400">max here: {{ $acc['max_qty_'.$cm.'_'.$cw] ?? 'none yet' }} (Limits)</p>@endif
                     @if ($isCell && $key === 'risk_money')<p class="text-xs text-slate-400">in {{ $cw === 'INR' ? '₹' : '$' }}; never above your max risk per trade (Limits)</p>@endif

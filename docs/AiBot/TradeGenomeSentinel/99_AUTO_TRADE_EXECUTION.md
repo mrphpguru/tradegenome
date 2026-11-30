@@ -354,3 +354,22 @@ while master is DRY (§15), "not read" can never mean "passed".
 The coach's answer (`viewer/coach_api.py`) now carries these raw numbers as `facts`; the auto job reads them, it never
 recomputes them. Soft gates warn on One-click and block in Auto. Constants in code (to move to the panel later):
 spike 4 × ATR(1M) / 3 min, cool-off 15 min, liquidation estimate 90 %.
+
+
+## 17 · Automation = the strategy as tested (owner, 30 Nov 2026)
+
+Owner: "the strategies as tested. This must always be as tested as we are automating the strategy, so entry, exit and
+other filters remain the same. When Sentinel takes a trade it follows the trade." Then: offers **only inside each
+strategy's tested window**, and the panel's untested filters **off for automation**. Shared memory:
+`docs/memory/feedback-auto-trade-as-tested.md`.
+
+| Part | What Sentinel does |
+|---|---|
+| Entry | the strategy's own (market at once; FVG's resting limit at its price) |
+| Exit | the strategy's own: EMA5 and FVG the fixed 1R target on CoinDCX; a trailing strategy (EMA buy 15M, Trendline F1) is handed to the trail job with **style A · rule**, which follows that setup's own trail stop (`auto/execute.arm_rule_trail`) |
+| Tested window | registry `window` → session catalog `strategy_windows` (FVG rule A: 18:00–23:00 IST, at the setup's time); outside → "skipped, tested window", no ▶ Place |
+| Panel filters not in any test | session, news, open/close minutes, bias, stop width × ATR, reward : risk → **n/a** for automation (`gates.AS_TESTED_OFF`; the panel marks them "Not used") |
+| Panel "Running the trade" | not used (the panel says so) |
+| Safety checks that stay | version + health, market open, data fresh, spread, spike, chasing, stop side, trades a day, daily loss stop, losses in a row, weekly brake (half risk), margin / liquidation, open Sentinel trades, open orders, book busy, your hand, one idea one risk, the max quantity |
+
+A different exit or filter is a new strategy version through the lifecycle, never a panel setting.

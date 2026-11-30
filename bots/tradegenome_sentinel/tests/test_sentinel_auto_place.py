@@ -63,8 +63,11 @@ class Ex:
     def exit(self, pid):
         self.calls.append(("exit", pid))
 
+    def trail(self, o, pos, sl):
+        self.calls.append(("trail", o["signal"]["key"], str(pos.get("id")), sl))
+
     def table(self):
-        return {k: getattr(self, k) for k in ("positions", "orders", "send", "cancel", "stop", "target", "exit")}
+        return {k: getattr(self, k) for k in ("positions", "orders", "send", "cancel", "stop", "target", "exit", "trail")}
 
 
 def executor(tmp_path, ex, d=None, kill_path=None):
@@ -196,7 +199,7 @@ def test_runner_offers_a_place_button_and_places_after_the_approval(tmp_path):
     offers.approve(o["id"], NOW + 5000, tmp_path / "appr")
     r.step(NOW + 5000)
     assert offers.load(tmp_path / "offers.json")[o["id"]]["state"] == "placed"
-    assert [c[0] for c in ex.calls] == ["send", "stop"] and offers.approvals(tmp_path / "appr") == []
+    assert [c[0] for c in ex.calls] == ["send", "stop", "trail"] and offers.approvals(tmp_path / "appr") == [], "EMA buy trails: its own rule"
     assert src.told[-1] == ("xau", ["USDT"]), "the card is told what happened"
 
 
@@ -226,3 +229,24 @@ def test_a_limit_offer_skips_chasing_at_the_pin_even_when_its_signal_lost_the_en
     out = e.place(lim, NOW)
     assert out["state"] == "resting", out.get("note")
     assert ex.calls[0][1]["order"]["order_type"] == "limit_order"
+
+
+def test_a_trailing_strategy_is_followed_by_its_own_trail_not_a_target(tmp_path):
+    """Owner 30 Nov: automated = as tested. EMA buy 15M trails (no fixed target): after the SL, the trail job follows
+    the strategy's own trail stop (style A · rule) for this setup key."""
+    ex = Ex()
+    trailing = offer(signal={**SIG, "target": None, "trail": True})
+    out = executor(tmp_path, ex).place(trailing, NOW)
+    assert out["state"] == "placed" and "own trail" in out["note"]
+    assert [c[0] for c in ex.calls] == ["send", "stop", "trail"] and ex.calls[-1] == ("trail", "long|1", "p1", "3570.84")
+    assert [r["state"] for r in Log(tmp_path / "intents.jsonl").rows][-1] == "trail"
+
+
+def test_the_trail_request_carries_style_rule_and_the_setup_key(tmp_path):
+    from bots.tradegenome_sentinel.auto.execute import arm_rule_trail
+    arm_rule_trail(offer(signal={**SIG, "trail": True}), {"id": "p1", "active_pos": -0.068, "avg_price": 3579.2}, "3570.84",
+                   requests=tmp_path / "req.jsonl")
+    r = json.loads((tmp_path / "req.jsonl").read_text())
+    assert {k: r[k] for k in ("kind", "style", "rule_key", "position", "qty", "sl", "wallet", "market")} == \
+        {"kind": "arm", "style": "rule", "rule_key": "long|1", "position": "p1", "qty": "0.068", "sl": "3570.84",
+         "wallet": "USDT", "market": "xau"}

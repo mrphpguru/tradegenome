@@ -53,12 +53,12 @@ def main() -> int:
     from bots.tradegenome_sentinel.strategies import tracker
     from bots.tradegenome_sentinel.account import client
     from bots.tradegenome_sentinel.auto import orders as entry
-    from bots.tradegenome_sentinel.auto.execute import Executor
+    from bots.tradegenome_sentinel.auto.execute import Executor, arm_rule_trail
     from bots.tradegenome_sentinel.protect import orders as protect_orders
     src, settings = Sources(), Settings()
     ex = {"positions": lambda pair: client.positions([pair]), "orders": client.orders, "send": entry.send_entry,
           "cancel": entry.cancel_entry, "stop": protect_orders.place_stop, "target": protect_orders.place_target,
-          "exit": protect_orders.exit_position}
+          "exit": protect_orders.exit_position, "trail": arm_rule_trail}
     runner = Runner(settings, Log(), src, tracker.registry(), executor=Executor(settings, ex, src.facts))
     log("auto: decisions logged; the ONLY sends are a ▶ Place you approved with your PIN (One-click, owner 30 Nov)")
     last = None
