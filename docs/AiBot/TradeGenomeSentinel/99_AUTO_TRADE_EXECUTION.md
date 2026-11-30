@@ -156,6 +156,14 @@ Until the start-up reconcile is clean, the entry path stays closed. Telegram on 
 
 ## 7 · Telegram (trade bot, doc 86 one message per event, edited in place)
 
+> **Owner 30 Nov 2026: "I want it this card only."** No separate 🤖 READY card. The auto job's answer goes on the
+> strategy's own **↪ Setup ready** message: edited in place (text as sent + a block: `🧪 Auto · DRY RUN: nothing sent`,
+> one line per One-click wallet — `✅ INR: would SELL 0.01 at market · risk ₹… (… %)` or `⛔ USDT: skipped, <why>` —
+> and the checks not wired yet); Left / Took it and Show on chart are rebuilt so they stay. When the ready step is the
+> card itself, the block goes as a silent reply under it (the alert loop re-renders the card). Built: `auto/card.py`,
+> called once per signal per pass (`Runner.tell`); a Telegram failure never stops the job. The **Place (PIN)** button
+> goes on the same message when sending is built. The lines below are the earlier plan, kept for history.
+
 - One-click card: `🤖 READY · EMA buy 15M · GOLD BUY · USDT` / entry ≤ cap · SL · qty · risk R / every gate ✅ in one line,
   ❌ named / `[Place (PIN)] [Skip]` / expires in 2 min.
 - After Place: the same card becomes `placed · 0.004 @ 3583.40 · SL 3575.10 · −1.00 R if hit` or the reason it did not.

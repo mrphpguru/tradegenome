@@ -202,6 +202,10 @@ class Src:
     def setups(self, market):
         return self.sigs
 
+    def tell(self, market, rows):
+        self.told = [*getattr(self, "told", []), (market, [r["wallet"] for r in rows])]
+        return "told"
+
     def facts(self, market, pair, wallet, now_ms):
         return G.Facts(**{**self.f.__dict__, "now_ms": now_ms})
 
@@ -221,7 +225,9 @@ def test_dry_logs_one_would_send_per_one_click_cell_and_never_twice(tmp_path):
     assert [(x["wallet"], x["outcome"]) for x in rows] == [("USDT", "would_send")], "INR is Paper: untouched"
     assert rows[0]["order"]["order"]["total_quantity"] == "0.01" and rows[0]["settings_version"] == 7
     assert rows[0]["size"]["method"] == "risk"
+    assert r.src.told == [("xau", ["USDT"])], "one message per signal, on its ready card"
     assert r.step(NOW + 5000) == []
+    assert r.src.told == [("xau", ["USDT"])], "nothing new, nothing told"
     assert check(read(tmp_path / "log.jsonl")) is None
 
 

@@ -88,7 +88,24 @@ class Runner:
                     if mode not in ACTS_ON or self.log.seen(key):
                         continue
                     out.append(self.decide(doc, master, sid, market, wallet, mode, sig, key, now_ms))
+        self.tell(out)
         return out
+
+    def tell(self, new: list[dict]) -> None:
+        """Each signal decided in this pass gets its block on the strategy's own ready message (owner 30 Nov: "this
+        card only"), with every wallet's decision for that signal so far. A Telegram failure never stops the job."""
+        done = set()
+        for r in new:
+            sig = (r["market"], r["signal"]["engine"], str(r["signal"]["key"]))
+            if sig in done:
+                continue
+            done.add(sig)
+            rows = [x for x in self.log.rows if (x.get("market"), (x.get("signal") or {}).get("engine"),
+                                                 str((x.get("signal") or {}).get("key"))) == sig]
+            try:
+                print("AUTO card", sig, self.src.tell(sig[0], rows), flush=True)
+            except Exception as e:  # noqa: BLE001
+                print("AUTO card failed", sig, repr(e)[:200], flush=True)
 
     def decide(self, doc, master, sid, market, wallet, mode, sig, key, now_ms) -> dict:
         rules, account = S.rules(doc, sid, market, wallet) or {}, doc["account"]
@@ -132,6 +149,10 @@ class Sources:
     def markets(self) -> list[str]:
         from bots.tradegenome_sentinel.alerts import store  # noqa: PLC0415
         return list(store.MARKETS)
+
+    def tell(self, market: str, rows: list[dict]) -> str:
+        from bots.tradegenome_sentinel.auto import card  # noqa: PLC0415
+        return card.post(market, rows)
 
     def pair(self, market: str) -> str:
         from bots.tradegenome_sentinel.alerts import store  # noqa: PLC0415

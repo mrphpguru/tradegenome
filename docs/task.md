@@ -33,6 +33,9 @@ Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_t
 - **Fyers plan:** Standard or Prime (Standard is assumed: 50/min, 5,000/day).
 
 ## Next, in order
+- **30 Nov: DRY RUN ON** (owner set master DRY 13:13 IST; OFF ↔ DRY now at once, LIVE still waits). One-click cell: EMA5 · gold · INR.
+  Owner: the auto answer goes on the strategy's own "↪ Setup ready" message, no second card (built `auto/card.py`, doc 99 §7).
+  Built, not deployed: that card edit + the panel "▶ Start dry run" button (c1142fe7).
 0. **Strategies tab = Automate switch only (owner 27 Nov):** Off / One-click / Auto (locked); alerts + paper untouched; market-entry strategies only; LIVE markets only; FVG "not available yet". Built + deployed 17:45 IST. **Rules per cell + size methods + per-wallet max qty built 19:15 IST** (doc 98 §2 note). **In-place editing + Trade/Skips/Then summary + change list before save built 20:30 IST.** Next for the settings view (owner yes, order): size preview on real balance + last signals (Sentinel sizing via a read endpoint) → DRY decision log → account strip → evidence beside each switch → 30-day what-if.
 1. ~~Doc 79 §4.5–4.6 sizing + brakes~~ already built in Sentinel (`coach/size.py`, `coach/beats.py`, doc 82).
 2. Doc 99 execution design written; owner answered Q1–Q4 (doc 99 §11). **Build step 1 (DRY only) BUILT +

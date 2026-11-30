@@ -1,0 +1,86 @@
+"""The auto job's answer on the strategy's own "↪ Setup ready" message (owner 30 Nov 2026: "I want it this card only").
+
+No second card (doc 99 §7 planned a separate 🤖 READY card; the owner replaced it). The ready message the trade bot
+already sent is edited in place: its text as sent, then one block with what Sentinel decided for each One-click wallet
+(DRY: the order it would send; nothing is sent). The Left / Took it and Show on chart buttons are rebuilt exactly as
+alerts/__main__.fire() built them, so the edit never removes them. When the ready step is the card itself (no earlier
+step), the card is edited by the alert loop at each later step, so the block goes as a reply under it instead.
+"""
+from __future__ import annotations
+
+from decimal import Decimal
+
+from bots.tradegenome_sentinel.alerts import cards, notify, store
+
+SIDE = {"long": "BUY", "short": "SELL"}
+CCY = {"INR": "₹", "USDT": "$"}
+
+
+def _num(x) -> str:
+    try:
+        return format(Decimal(str(x)).normalize(), "f")
+    except Exception:  # noqa: BLE001
+        return str(x)
+
+
+def line(row: dict) -> str:
+    """One wallet's decision in one line."""
+    w = row["wallet"]
+    if row["outcome"] in ("would_send", "not_sent", "sent"):
+        o = (row.get("order") or {}).get("order") or {}
+        size = row.get("size") or {}
+        how = "at market" if o.get("order_type") == "market_order" else f"limit ≤ {o.get('price')} (IOC)"
+        risk = f" · risk {CCY.get(w, '')}{size['risk_wallet']}" if size.get("risk_wallet") else ""
+        pct = f" ({_num(size['risk_pct_used'])} %)" if size.get("risk_pct_used") else ""
+        verb = {"would_send": "would", "not_sent": "LIVE not built, did not", "sent": "sent:"}[row["outcome"]]
+        return f"✅ {w}: {verb} {SIDE.get(row['signal'].get('side'), '?')} {o.get('total_quantity')} {how}{risk}{pct}"
+    return f"⛔ {w}: skipped, {row['why'].removeprefix('failed: ')}"
+
+
+def block(rows: list[dict]) -> str:
+    """The block under the ready message, for one signal (one line per One-click wallet)."""
+    master = rows[0]["master"]
+    head = "🧪 Auto · DRY RUN: nothing sent" if master == "dry" else "🤖 Auto · LIVE"
+    out = [cards.RULE, head, *[line(r) for r in rows]]
+    nw = sorted({n for r in rows for n in (r.get("not_wired") or [])})
+    if nw:
+        out.append(f"Not checked yet ({len(nw)}): {', '.join(nw)}")
+    warn = sorted({n for r in rows for n in (r.get("warnings") or [])})
+    if warn:
+        out.append(f"⚠ {', '.join(warn)}")
+    return "\n".join(out)
+
+
+def ready_row(market: str, engine: str, key: str, root=store.ROOT) -> dict | None:
+    """The fired "ready" row of this setup (its message id, text and buttons as sent)."""
+    m = store.MARKETS[market]
+    field = {"ema5": "ema5_key", "emabuy": "emabuy_key", "trend200": "trend200_key", "ngfvg": "ngfvg_key"}.get(engine)
+    for r in reversed(store.fired(m, root)):
+        if r.get("kind") == engine and str(r.get(field)) == str(key) and r.get("event") in ("ready", "setup", "place"):
+            return r
+    return None
+
+
+def _buttons(r: dict) -> dict | None:
+    from bots.tradegenome_sentinel.decisions import core as decisions  # noqa: PLC0415
+    b = decisions.keyboard(r["id"]) if decisions.asks(r) else None
+    if "tf" in r:  # sent with `where`: the Show on chart row, opening the trade's story
+        show = cards.story_url(r["card"], r.get("url")) if r.get("card") else r.get("url")
+        b = notify.with_show(b, notify.phone_url(show))
+    return b
+
+
+def post(market: str, rows: list[dict], root=store.ROOT) -> str:
+    """Put the block on the setup's ready message. Returns what happened, for the log."""
+    sig = rows[0]["signal"]
+    r = ready_row(market, sig["engine"], sig["key"], root)
+    mid = ((r or {}).get("notified") or {}).get("message_id")
+    if r is None or not mid:
+        return "no ready message to add to"
+    card = cards.load(market, root).get(r.get("card") or "") or {}
+    if card.get("msg") == mid:  # the ready step IS the card: the alert loop re-renders it, so reply under it
+        status, _ = notify.telegram_post(block(rows).removeprefix(cards.RULE + "\n"), None, reply_to=mid, silent=True)
+        return f"reply {status}"
+    step = (r.get("step") or {}).get("name") or "Setup ready"
+    text = f"↪ {step}\n{r.get('text') or ''}\n{block(rows)}"[:4000]
+    return f"edit {notify.telegram_edit(mid, text, _buttons(r))}"
