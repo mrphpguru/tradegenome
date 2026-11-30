@@ -203,3 +203,19 @@ Aug +6.7 · Sep −2.5 · Oct +1.6 · Nov +3.8 (7 of 8 positive; v0.2: 5 of 8, t
 combinations were scored, so B is not a clean test. The plateau and the trader logic (buy dips in a move, let winners
 run) are what make it believable. Proof can only come from data nobody has seen: **crude from 30 Nov on**, as a
 pre-registered forward paper record (no money).
+
+## 11 · Drill (30 Nov 2026): replication, cost stress, entry quality — `DRILL_PLAN.md` (`fa148cb8`)
+
+| Market (development) | v0.2 net PF | v0.3 net PF | v0.3 gross PF |
+|---|---:|---:|---:|
+| gold | 0.85 | 0.48 | 0.56 |
+| silver | 0.90 | 0.90 | 1.03 |
+| natural gas | 0.60 | 0.80 | 1.05 |
+| bitcoin | 0.45 | 0.64 | 1.05 |
+| ether | 0.53 | 0.74 | 1.14 |
+
+**Replication FAILS** (pre-registered: better on ≥ 4 of 5 ✓ 4/5; PF ≥ 1.10 on ≥ 3 of 5 ✗ 0/5). Wide target travels
+(gross up on natgas, BTC, ETH); the prior-run filter does not (gold, silver worse). Cost stress on crude: v0.3 PF 1.64
+→ 1.34 at 3 × slippage + 1 tick; v0.2 1.13 → 0.95. Entry quality: "wrong from the start" is not predictable at entry;
+only the 15M EMA50 trend and "not after a chasing candle" agree in both crude halves (`results/drill_entry_features.md`).
+All findings: `LEARNINGS.md`. Scripts `drill_replicate.py`, `drill_crude.py`, `simcore.py`.

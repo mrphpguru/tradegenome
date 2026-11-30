@@ -43,9 +43,28 @@ evidence behind each line. Newest last. Exploratory findings are marked (E).
     PF 1.64 (gross 1.88), +33.2 pts, DD −5.5, PF 1.80 / 1.42 by half, 7 of 8 months positive. Found on all data →
     needs data nobody has seen.
 
-## D · Open questions (being drilled, 30 Nov)
+## D · Drill results (30 Nov, `DRILL_PLAN.md`)
 
-- Does v0.3's idea (prior run + wide target) replicate on the other five markets, which never shaped it?
-- What marks the "wrong from the start" entries (room to the target, the break candle, volume, higher timeframe,
-  place in the day's range)?
-- Does the edge survive 2–3 × slippage?
+16. **v0.3 does NOT replicate (pre-registered FAIL).** On gold, silver, natgas, BTC, ETH (development): better than
+    v0.2 on 4 of 5, but PF ≥ 1.10 on **0 of 5**. Gold got much worse (0.85 → 0.48).
+17. **The two parts of v0.3 behave differently across markets.** The wide target (let winners run) lifts gross PF on
+    natgas, BTC, ETH — a fairly general property of this entry. The 2-hour prior-run filter does not travel (hurts gold
+    and silver) → probably crude-specific, maybe luck. Crude v0.3 should be treated as partly overfit.
+18. **Cost stress (crude):** v0.3 keeps PF 1.34 at 3 × slippage + 1 tick worse entry; v0.2 drops to 0.95. Wide
+    targets make a rule far less sensitive to costs — another reason they matter in scalping.
+19. (E) **"Wrong from the start" entries are mostly unpredictable at entry** (room to recent highs/lows, place in
+    the day, break candle, pullback depth, risk size, minutes to entry: no pattern holding in both halves). That is
+    what the stop is for. Only two features agree in both halves: **with the 15M EMA50 trend** (+0.31 / +0.20 R a
+    trade vs −0.09 / −0.09 against) and **not right after a candle closing at its extreme in our direction**
+    (chasing: −0.03 / −0.10 R).
+20. **Big picture:** the edge that shows up comes from **trend** (EMA50 on 5M, maybe 15M) and from **letting
+    winners run**, not from the reclaim/pullback pattern itself. This entry behaves like a trend-following trade and
+    should be designed as one.
+
+## E · Open (next ideas, not run)
+
+- Pre-registered cross-market test of "with the 15M EMA50 trend" + wide target (the one feature consistent in both
+  crude halves).
+- Redesign as trend following: trade only inside an established 15M / 1H trend, enter on the 5M reclaim, exit with
+  a wide target or a higher-timeframe trail.
+- Crude's only clean data now = live recordings from 30 Nov on.

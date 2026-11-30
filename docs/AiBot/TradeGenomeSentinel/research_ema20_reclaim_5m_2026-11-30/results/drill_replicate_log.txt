@@ -1,0 +1,41 @@
+gold    v0.2 (2R)                n= 222 win=32.9 PF=0.853 gPF=1.021 net=-223.638 dd=-317.22 woB3=-422.628 r95=1.053 share=0.41
+gold    v0.3 (prior>=0.75, 4R)   n= 120 win=14.2 PF=0.48 gPF=0.557 net=-569.996 dd=-582.995 woB3=-727.128 r95=1.071 share=0.94
+gold    prior>=0.5, 4R           n= 133 win=15.8 PF=0.546 gPF=0.634 net=-537.035 dd=-572.284 woB3=-694.167 r95=1.002 share=0.915
+gold    prior>=1.0, 4R           n= 108 win=15.7 PF=0.545 gPF=0.633 net=-438.548 dd=-451.547 woB3=-595.68 r95=1.036 share=0.92
+gold    prior>=0.75, 3R          n= 127 win=18.9 PF=0.6 gPF=0.7 net=-433.719 dd=-455.65 woB3=-606.233 r95=1.067 share=0.895
+gold    prior>=0.75, 5R          n= 120 win=12.5 PF=0.542 gPF=0.624 net=-508.449 dd=-532.698 woB3=-705.73 r95=1.041 share=0.825
+gold    no prior, 4R             n= 190 win=21.6 PF=0.805 gPF=0.933 net=-312.193 dd=-520.445 woB3=-494.253 r95=1.087 share=0.51
+gold    prior>=0.75, 2R          n= 131 win=27.5 PF=0.682 gPF=0.811 net=-315.825 dd=-347.916 woB3=-509.095 r95=1.049 share=0.68
+silver  v0.2 (2R)                n= 270 win=35.2 PF=0.898 gPF=1.06 net=-6.585 dd=-18.121 woB3=-12.736 r95=1.049 share=0.4
+silver  v0.3 (prior>=0.75, 4R)   n= 177 win=19.2 PF=0.902 gPF=1.031 net=-5.105 dd=-12.587 woB3=-16.831 r95=1.182 share=0.45
+silver  prior>=0.5, 4R           n= 186 win=18.8 PF=0.878 gPF=1.003 net=-6.75 dd=-15.823 woB3=-18.476 r95=1.219 share=0.62
+silver  prior>=1.0, 4R           n= 167 win=20.4 PF=0.98 gPF=1.124 net=-0.959 dd=-13.039 woB3=-12.685 r95=1.256 share=0.425
+silver  prior>=0.75, 3R          n= 180 win=23.9 PF=0.852 gPF=0.984 net=-7.371 dd=-12.91 woB3=-16.136 r95=1.133 share=0.55
+silver  prior>=0.75, 5R          n= 172 win=15.7 PF=0.777 gPF=0.885 net=-11.911 dd=-17.517 woB3=-23.497 r95=1.058 share=0.57
+silver  no prior, 4R             n= 247 win=20.2 PF=0.936 gPF=1.075 net=-4.486 dd=-11.814 woB3=-16.132 r95=1.191 share=0.51
+silver  prior>=0.75, 2R          n= 186 win=34.4 PF=0.853 gPF=1.007 net=-6.611 dd=-16.093 woB3=-12.417 r95=1.096 share=0.55
+natgas  v0.2 (2R)                n= 127 win=35.4 PF=0.604 gPF=0.858 net=-0.487 dd=-0.524 woB3=-0.611 r95=1.022 share=0.84
+natgas  v0.3 (prior>=0.75, 4R)   n=  89 win=22.5 PF=0.804 gPF=1.051 net=-0.199 dd=-0.32 woB3=-0.443 r95=1.579 share=0.84
+natgas  prior>=0.5, 4R           n=  95 win=21.1 PF=0.734 gPF=0.956 net=-0.297 dd=-0.381 woB3=-0.541 r95=1.533 share=0.925
+natgas  prior>=1.0, 4R           n=  82 win=22.0 PF=0.79 gPF=1.031 net=-0.198 dd=-0.264 woB3=-0.442 r95=1.52 share=0.775
+natgas  prior>=0.75, 3R          n=  90 win=27.8 PF=0.727 gPF=0.97 net=-0.267 dd=-0.288 woB3=-0.449 r95=1.357 share=0.785
+natgas  prior>=0.75, 5R          n=  88 win=21.6 PF=0.883 gPF=1.144 net=-0.119 dd=-0.332 woB3=-0.416 r95=1.466 share=0.72
+natgas  no prior, 4R             n= 121 win=21.5 PF=0.705 gPF=0.933 net=-0.402 dd=-0.51 woB3=-0.646 r95=1.3 share=0.875
+natgas  prior>=0.75, 2R          n=  92 win=33.7 PF=0.574 gPF=0.801 net=-0.406 dd=-0.442 woB3=-0.53 r95=1.205 share=0.85
+btc     v0.2 (2R)                n= 544 win=30.1 PF=0.446 gPF=0.887 net=-57202.15 dd=-57202.15 woB3=-61285.433 r95=0.564 share=0.725
+btc     v0.3 (prior>=0.75, 4R)   n= 325 win=21.5 PF=0.637 gPF=1.048 net=-26966.853 dd=-27636.43 woB3=-35397.035 r95=0.82 share=0.585
+btc     prior>=0.5, 4R           n= 355 win=21.4 PF=0.644 gPF=1.069 net=-28399.533 dd=-28399.533 woB3=-36829.715 r95=0.827 share=0.625
+btc     prior>=1.0, 4R           n= 296 win=20.9 PF=0.648 gPF=1.052 net=-24371.12 dd=-25271.577 woB3=-32801.303 r95=0.798 share=0.47
+btc     prior>=0.75, 3R          n= 338 win=26.3 PF=0.596 gPF=1.022 net=-29553.856 dd=-29553.856 woB3=-35810.589 r95=0.773 share=0.665
+btc     prior>=0.75, 5R          n= 311 win=20.3 PF=0.626 gPF=1.026 net=-26843.915 dd=-27494.981 woB3=-34271.818 r95=0.85 share=0.775
+btc     no prior, 4R             n= 504 win=22.6 PF=0.626 gPF=1.068 net=-40698.166 dd=-40698.166 woB3=-49128.348 r95=0.723 share=0.295
+btc     prior>=0.75, 2R          n= 349 win=29.2 PF=0.44 gPF=0.835 net=-39741.769 dd=-39741.769 woB3=-43825.052 r95=0.608 share=0.82
+eth     v0.2 (2R)                n= 586 win=31.9 PF=0.527 gPF=0.947 net=-1752.159 dd=-1752.159 woB3=-1954.202 r95=0.642 share=0.6
+eth     v0.3 (prior>=0.75, 4R)   n= 348 win=23.6 PF=0.738 gPF=1.14 net=-700.101 dd=-817.581 woB3=-991.349 r95=0.833 share=0.235
+eth     prior>=0.5, 4R           n= 387 win=23.0 PF=0.704 gPF=1.095 net=-874.444 dd=-1014.285 woB3=-1165.692 r95=0.809 share=0.305
+eth     prior>=1.0, 4R           n= 309 win=24.6 PF=0.76 gPF=1.164 net=-576.162 dd=-649.299 woB3=-867.41 r95=0.861 share=0.215
+eth     prior>=0.75, 3R          n= 353 win=28.0 PF=0.694 gPF=1.112 net=-777.757 dd=-853.121 woB3=-1023.853 r95=0.766 share=0.24
+eth     prior>=0.75, 5R          n= 335 win=18.8 PF=0.693 gPF=1.046 net=-843.231 dd=-929.979 woB3=-1185.559 r95=0.829 share=0.4
+eth     no prior, 4R             n= 550 win=22.0 PF=0.681 gPF=1.083 net=-1282.443 dd=-1336.951 woB3=-1573.691 r95=0.764 share=0.415
+eth     prior>=0.75, 2R          n= 358 win=32.4 PF=0.537 gPF=0.933 net=-1114.082 dd=-1114.082 woB3=-1316.125 r95=0.72 share=0.805
+{'v0.3_better_than_v0.2': '4/5 (need 4)', 'v0.3_pf>=1.10': '0/5 (need 3)', 'pass': False}
