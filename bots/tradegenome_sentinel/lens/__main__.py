@@ -103,6 +103,26 @@ class Lens:
         self.say(*self.reply_with_keys(text))
 
 
+def weekly_review(me, st: dict) -> None:
+    """The one message Lens sends without being asked (owner 30 Nov 2026, doc 101 §6): the weekly strategy review,
+    from Monday 07:30 IST. The week is marked sent only when the send worked; a failure is tried again next pass."""
+    from bots.tradegenome_sentinel.lens import review  # noqa: PLC0415
+    from bots.tradegenome_sentinel.lens.facts import today_ist  # noqa: PLC0415
+    now = me.clock()
+    before = st.get("review_week")
+    if not review.due(st, now):
+        if before != st.get("review_week"):
+            STATE.write_text(json.dumps(st), encoding="utf-8")
+        return
+    try:
+        me.say(review.text(me.src, today_ist(now)))
+        log("weekly review sent", st["review_week"])
+    except Exception as e:  # noqa: BLE001 - try again next pass
+        st["review_week"] = before
+        log("weekly review not sent:", type(e).__name__, str(e)[:200])
+    STATE.write_text(json.dumps(st), encoding="utf-8")
+
+
 def main() -> int:
     token, chat = config()
     if not token or not chat:
@@ -131,6 +151,7 @@ def main() -> int:
                     me.handle(u)
                 except Exception as e:  # noqa: BLE001 - one bad update must not stop the next
                     log("update failed:", type(e).__name__, str(e)[:200])
+            weekly_review(me, st)
         except urllib.error.HTTPError as e:
             failures += 1
             asked = None

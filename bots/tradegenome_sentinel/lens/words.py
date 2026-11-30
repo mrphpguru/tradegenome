@@ -596,6 +596,11 @@ def _not_ready(ask, src, today, acct) -> str:
     return NOT_READY[ask.topic]
 
 
-TOPICS = {"help": _help, "overview": _overview, "account": _account, "pnl": _pnl, "day": _day, "trades": _trades,
+def _review(ask, src, today, acct) -> str:
+    from bots.tradegenome_sentinel.lens import review  # noqa: PLC0415
+    return review.text(src, today)
+
+
+TOPICS = {"review": _review, "help": _help, "overview": _overview, "account": _account, "pnl": _pnl, "day": _day, "trades": _trades,
           "missed": _missed, "behaviour": _behaviour, "strategies": _strategies, "instruments": _instruments,
           "market": _market, "time": _not_ready, "learning": _not_ready}

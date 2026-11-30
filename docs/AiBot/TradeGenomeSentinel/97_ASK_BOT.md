@@ -238,3 +238,12 @@ changed (the registry's `history` in its own words, references stripped), and fo
 each market. The tracker's overview now serves `history` and `conditions`. Older versions have no live record of
 their own (only the results written in their history). **Later (C5b):** when a new version goes live, keep the old
 version's baseline and paper record, so two versions can be compared on the same markets and dates.
+
+
+## 14 · The weekly strategy review (owner 30 Nov 2026: "that must go to TradeGenome Lens"; doc 101 §6)
+
+The one message Lens sends without being asked (an exception to "pull only", by the owner's decision): every week
+from Monday 07:30 IST, and any time on request ("weekly review", "what deviated?"). Per live strategy × market the
+tracker's own facts — market (paper vs backtest), execution (real − paper R by hand / One-click / Auto), setups not
+traded with their reasons and paper R — then **What deviated · Why · What we do**. Nothing is judged under 20 trades.
+Code: `lens/review.py` (the first run only marks the week, so a deploy sends nothing).

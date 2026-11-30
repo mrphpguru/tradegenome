@@ -20,6 +20,7 @@ STRATEGY_WORDS = {"ema5": "ema5", "ema 5": "ema5", "snap": "ema5", "snapback": "
 # first match wins; more specific topics first
 RULES: list[tuple[str, tuple[str, ...]]] = [
     ("help", ("help", "what can you", "what do you know", "/start")),
+    ("review", ("weekly review", "week review", "review", "deviat", "what deviated", "how did my strategies")),
     ("learning", ("work on", "improve", "learn", "better at", "what should i")),
     ("missed", ("miss", "left", "skipped", "opportunit", "didn't take", "did not take")),
     ("behaviour", ("behaviour", "behavior", "discipline", "follow my rule", "followed", "rule")),
