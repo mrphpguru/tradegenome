@@ -84,11 +84,13 @@ final class SentinelTradeController extends Controller
             'key' => ['required', 'string', 'max:64'],
             'setup' => ['required', Rule::enum(SentinelSetup::class)],
             'setup_key' => ['nullable', 'string', 'max:64'],
+            'opened_by' => ['nullable', Rule::in(['sentinel_auto'])],
         ]);
-        $e = $this->sync->tagTrade($userId, $v['key'], SentinelSetup::from($v['setup']), $v['setup_key'] ?? null);
+        $e = $this->sync->tagTrade($userId, $v['key'], SentinelSetup::from($v['setup']), $v['setup_key'] ?? null, $v['opened_by'] ?? null);
         abort_if($e === null, 404, 'No trade with that key in the journal yet.');
 
-        return response()->json(['trade' => ['id' => $e->id, 'setup' => $e->sentinel_setup, 'status' => $e->status->value]]);
+        return response()->json(['trade' => ['id' => $e->id, 'setup' => $e->sentinel_setup, 'opened_by' => $e->opened_by,
+            'status' => $e->status->value]]);
     }
 
     /** Recent CoinDCX trades with no setup tag yet, newest first (so the trader can tag them from Telegram). */
@@ -247,6 +249,7 @@ final class SentinelTradeController extends Controller
             'wallet' => ['nullable', Rule::enum(FundingWallet::class)],
             'setup' => ['nullable', Rule::enum(SentinelSetup::class)],
             'setup_key' => ['nullable', 'string', 'max:64'],
+            'opened_by' => ['nullable', Rule::in(['sentinel_auto'])],
         ]);
         abort_unless(StrategyVersion::query()->whereKey((int) $v['strategy_version_id'])
             ->whereHas('strategy', fn ($q) => $q->where('user_id', $userId))->exists(), 422, 'Unknown strategy for the journal account.');
@@ -264,7 +267,7 @@ final class SentinelTradeController extends Controller
         } catch (InvalidArgumentException $ex) {
             return response()->json(['message' => $ex->getMessage()], 422);
         }
-        $e = $out['execution'];
+        $e = $this->sync->markOpenedBy($out['execution'], $v['opened_by'] ?? null);
 
         return response()->json(['trade' => ['id' => $e->id, 'status' => $e->status->value, 'added' => $out['added'],
             'realized_pnl' => $e->realized_pnl]]);

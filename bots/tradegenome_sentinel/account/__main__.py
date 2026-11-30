@@ -216,8 +216,8 @@ def sync_once(state: dict, dry: bool, log=print) -> bool:
             all_sent = True
             for t in trades:
                 ids = [f"{f['order_id']}:{f['kind']}" for f in t.fills]
-                setup, setup_key = tagged.get(t.key, (None, None))
-                ids.append(f"tag:{w}:{setup}:{setup_key}")  # the wallet, and a tag given or changed later, reach the journal
+                setup, setup_key, opened_by = tagged.get(t.key, (None, None, None))
+                ids.append(f"tag:{w}:{setup}:{setup_key}" + (f":{opened_by}" if opened_by else ""))  # the wallet, and a tag given or changed later, reach the journal
                 if not t.closed and t.split:  # a lot whose stop / target appears later is sent again so the journal gets it
                     ids.append("levels:" + "|".join(str(x) for x in _lot_levels(rows.get(t.key), manual)))
                 if st["sent"].get(t.key) == ids:
@@ -231,7 +231,8 @@ def sync_once(state: dict, dry: bool, log=print) -> bool:
                     levels = {"stop": stop, "target": target} if t is trades[-1] else {}
                 body = {"key": t.key, "strategy_version_id": versions[mk], "symbol": journal.SYMBOLS[mk][0], "side": t.direction,
                         "fills": t.fills, **levels, "wallet": w,
-                        **({"setup": setup, **({"setup_key": setup_key} if setup_key else {})} if setup else {})}
+                        **({"setup": setup, **({"setup_key": setup_key} if setup_key else {})} if setup else {}),
+                        **({"opened_by": opened_by} if opened_by else {})}
                 if dry:
                     log(f"   would send {t.key[-12:]} {t.direction:5} {'closed' if t.closed else 'OPEN  '} " + " · ".join(
                         f"{f['kind']} {f['quantity']}@{f['price']}" for f in t.fills))

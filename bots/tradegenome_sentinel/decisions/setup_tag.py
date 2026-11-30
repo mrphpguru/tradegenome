@@ -45,9 +45,34 @@ def save(st: dict, path: Path = STATE) -> None:
     tmp.replace(path)
 
 
-def tags(path: Path = STATE) -> dict[str, tuple[str, str | None]]:
-    """lot key → (setup, alert key or None) for every tagged lot: read by the account-sync job."""
-    return {k: (r["setup"], r.get("setup_key")) for k, r in load(path)["lots"].items() if r.get("setup")}
+def tags(path: Path = STATE) -> dict[str, tuple[str, str | None, str | None]]:
+    """lot key → (setup, alert key or None, opened_by or None) for every tagged lot: read by the account-sync job."""
+    return {k: (r["setup"], r.get("setup_key"), r.get("opened_by")) for k, r in load(path)["lots"].items() if r.get("setup")}
+
+
+AUTO_MATCH_MS = 10 * 60_000  # a lot opened within 10 min of a Sentinel fill on the same book is that fill
+
+
+def placed_by_sentinel(market: str, wallet: str, side: str | None, opened_ms: int, intents=None, offers=None) -> dict | None:
+    """The One-click ▶ Place (auto/execute.py) that opened this lot, if any: same market, wallet and side, filled
+    within AUTO_MATCH_MS. Read-only: the auto job's own files."""
+    from bots.tradegenome_sentinel.auto import offers as O  # noqa: PLC0415
+    from bots.tradegenome_sentinel.auto.execute import INTENTS  # noqa: PLC0415
+    from bots.tradegenome_sentinel.auto.log import read  # noqa: PLC0415
+    rows = intents if intents is not None else read(INTENTS)
+    book = offers if offers is not None else O.load()
+    best = None
+    for r in rows:
+        if r.get("state") != "filled" or r.get("market") != market or r.get("wallet") != wallet:
+            continue
+        o = book.get(r.get("id")) or {}
+        sig = o.get("signal") or {}
+        if side and sig.get("side") and sig["side"] != side:
+            continue
+        gap = abs(int(r.get("at_ms") or 0) - opened_ms)
+        if gap <= AUTO_MATCH_MS and (best is None or gap < best[0]):
+            best = (gap, {"engine": sig.get("engine"), "key": sig.get("key"), "offer": r.get("id")})
+    return best[1] if best else None
 
 
 def _hhmm(ms: int) -> str:
@@ -155,6 +180,21 @@ class Tagger:
                     r = {"id": "s" + secrets.token_hex(4), "market": market, "label": m.label, "wallet": w, "side": lot.get("side"),
                          "qty": lot.get("qty"), "entry": lot.get("entry"), "opened_ms": opened, "setup": None, "setup_key": None}
                     st["lots"][key] = r
+                    auto = None
+                    try:
+                        auto = placed_by_sentinel(market, w, lot.get("side"), opened)
+                    except Exception:  # noqa: BLE001 - no match: asked as usual
+                        auto = None
+                    if auto and auto.get("engine") in LABEL:  # Sentinel placed it (▶ Place + PIN): tagged, not asked
+                        r.update({"setup": auto["engine"], "setup_key": str(auto["key"]) if auto.get("key") else None,
+                                  "opened_by": "sentinel_auto", "asked": False, "tagged_ms": now, "offer": auto["offer"]})
+                        try:
+                            code, out = self._ticket("POST", "trades/tag", {"key": key, "setup": r["setup"], "opened_by": "sentinel_auto",
+                                                                            **({"setup_key": r["setup_key"]} if r["setup_key"] else {})})
+                            r["journal"] = "saved" if code == 200 else "later" if code == 404 else str(out.get("message"))[:80]
+                        except Exception as e:  # noqa: BLE001 - the account sync sends it with the trade anyway
+                            r["journal"] = type(e).__name__
+                        continue
                     if now - opened > FRESH_MS:
                         r["asked"] = False  # it was open before this existed, or Sentinel was down: not asked late
                         continue

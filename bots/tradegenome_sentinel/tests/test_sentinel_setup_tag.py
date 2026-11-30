@@ -59,12 +59,12 @@ def test_a_tap_saves_the_setup_with_its_alert_and_can_be_changed(tmp_path):
     tg.tick(views())
     rid = setup_tag.load(tmp_path / "tags.json")["lots"]["dcx:B-XAU_USDT:da31"]["id"]
     press(tg, rid, "ema5")
-    assert setup_tag.tags(tmp_path / "tags.json") == {"dcx:B-XAU_USDT:da31": ("ema5", "1794180990")}
+    assert setup_tag.tags(tmp_path / "tags.json") == {"dcx:B-XAU_USDT:da31": ("ema5", "1794180990", None)}
     edit = [p for m, p in calls if m == "editMessageText"][-1]
     shown = [b["text"] for row in json.loads(edit["reply_markup"])["inline_keyboard"] for b in row]
     assert "✅ Setup: EMA5 (alert" in edit["text"] and shown[0].startswith("✅ EMA5 · ")
     press(tg, rid, "own")  # changed: the alert link goes
-    assert setup_tag.tags(tmp_path / "tags.json") == {"dcx:B-XAU_USDT:da31": ("own", None)}
+    assert setup_tag.tags(tmp_path / "tags.json") == {"dcx:B-XAU_USDT:da31": ("own", None, None)}
 
 
 def test_a_tap_from_another_chat_or_an_unknown_trade_saves_nothing(tmp_path):
@@ -95,7 +95,7 @@ def test_the_journal_gets_the_wallet_and_the_tag(monkeypatch, tmp_path):
     monkeypatch.setattr(am, "STRATEGY_NAMES", {"xau": "CoinDCX Gold"})
     monkeypatch.setattr(am, "LOTS_VIEW", tmp_path / "lots.json")
     monkeypatch.setattr(am, "LOT_LEVELS", tmp_path / "levels.json")
-    monkeypatch.setattr(setup_tag, "tags", lambda: {"k": ("ema5", "1794180990")})
+    monkeypatch.setattr(setup_tag, "tags", lambda: {"k": ("ema5", "1794180990", None)})
     monkeypatch.setattr(cl, "positions", lambda pairs: [])
     monkeypatch.setattr(cl, "orders", lambda: [])
     monkeypatch.setattr(cl, "trades", lambda pair, a, b: [])
@@ -107,7 +107,7 @@ def test_the_journal_gets_the_wallet_and_the_tag(monkeypatch, tmp_path):
     assert posted[0]["wallet"] == "INR" and posted[0]["setup"] == "ema5" and posted[0]["setup_key"] == "1794180990"
     am.sync_once(state, False, lambda *a: None)
     assert len(posted) == 1  # nothing changed: not sent again
-    monkeypatch.setattr(setup_tag, "tags", lambda: {"k": ("own", None)})
+    monkeypatch.setattr(setup_tag, "tags", lambda: {"k": ("own", None, None)})
     am.sync_once(state, False, lambda *a: None)
     assert len(posted) == 2 and posted[1]["setup"] == "own" and "setup_key" not in posted[1]  # a changed tag is sent again
 
@@ -190,3 +190,33 @@ def test_every_telegram_setup_is_accepted_by_the_journal():
     from bots.tradegenome_sentinel.decisions import setup_tag
     php = (Path(__file__).resolve().parents[3] / "app/Domain/Execution/Enums/SentinelSetup.php").read_text(encoding="utf-8")
     assert {k for k, _ in setup_tag.CHOICES} <= set(re.findall(r"case \w+ = '([a-z0-9_]+)';", php))
+
+
+# ---- a lot Sentinel placed itself (One-click ▶ Place + PIN, 99 §15) is tagged, not asked ---------------------------------
+
+INTENTS = [{"id": "o1", "state": "filled", "market": "xau", "wallet": "INR", "at_ms": NOW - 50_000},
+           {"id": "o2", "state": "filled", "market": "xau", "wallet": "USDT", "at_ms": NOW - 3 * 3600_000}]
+OFFERS = {"o1": {"signal": {"engine": "ngfvg", "key": "1796039100000", "side": "short"}},
+          "o2": {"signal": {"engine": "ema5", "key": "long|1", "side": "long"}}}
+
+
+def test_placed_by_sentinel_matches_market_wallet_side_and_time():
+    hit = setup_tag.placed_by_sentinel("xau", "INR", "short", NOW - 60_000, INTENTS, OFFERS)
+    assert hit == {"engine": "ngfvg", "key": "1796039100000", "offer": "o1"}
+    assert setup_tag.placed_by_sentinel("xau", "INR", "long", NOW - 60_000, INTENTS, OFFERS) is None, "other side"
+    assert setup_tag.placed_by_sentinel("xau", "USDT", "long", NOW - 60_000, INTENTS, OFFERS) is None, "3 h apart"
+    assert setup_tag.placed_by_sentinel("cl", "INR", "short", NOW - 60_000, INTENTS, OFFERS) is None
+
+
+def test_a_sentinel_lot_is_tagged_with_opened_by_and_never_asked(tmp_path, monkeypatch):
+    tg, calls = world(tmp_path)
+    posted = []
+    tg.ticket = lambda method, path, body=None: posted.append((path, body)) or (200, {})
+    monkeypatch.setattr(setup_tag, "placed_by_sentinel",
+                        lambda m, w, side, opened, *a: {"engine": "ngfvg", "key": "1796039100000", "offer": "o1"} if w == "INR" else None)
+    tg.tick(views())
+    msgs = sent(calls)
+    assert len(msgs) == 1 and "$ USDT" in msgs[0]["text"], "only the hand lot is asked"
+    assert setup_tag.tags(tmp_path / "tags.json")["dcx:B-XAU_USDT:da31"] == ("ngfvg", "1796039100000", "sentinel_auto")
+    assert posted == [("trades/tag", {"key": "dcx:B-XAU_USDT:da31", "setup": "ngfvg", "opened_by": "sentinel_auto",
+                                      "setup_key": "1796039100000"})]

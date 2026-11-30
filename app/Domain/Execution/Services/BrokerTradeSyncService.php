@@ -36,8 +36,7 @@ final class BrokerTradeSyncService
     public function __construct(
         private readonly ExecutionService $executions,
         private readonly StrategyExecutionRepository $repository,
-    ) {
-    }
+    ) {}
 
     /** @return array{execution: StrategyExecution, added: int} */
     public function sync(int $userId, BrokerTradeData $trade, string $source = self::SOURCE_COINDCX): array
@@ -97,14 +96,24 @@ final class BrokerTradeSyncService
      * Tags an already-synced broker trade by its key, whatever its status (an older trade tagged later from Telegram).
      * Null when the user has no trade with that key. A voided trade is left as it is.
      */
-    public function tagTrade(int $userId, string $key, SentinelSetup $setup, ?string $setupKey = null): ?StrategyExecution
+    public function tagTrade(int $userId, string $key, SentinelSetup $setup, ?string $setupKey = null, ?string $openedBy = null): ?StrategyExecution
     {
         $execution = StrategyExecution::query()->where('user_id', $userId)->where('dedup_key', $key)->first();
         if ($execution === null || $execution->status === ExecutionStatus::Voided) {
             return $execution;
         }
 
-        return $this->applyTag($execution, null, $setup, $setupKey);
+        return $this->markOpenedBy($this->applyTag($execution, null, $setup, $setupKey), $openedBy);
+    }
+
+    /** Who opened it (`sentinel_auto` for a One-click ▶ Place): set once, never changed back to unknown. */
+    public function markOpenedBy(StrategyExecution $execution, ?string $openedBy): StrategyExecution
+    {
+        if ($openedBy === null || $execution->opened_by === $openedBy) {
+            return $execution;
+        }
+
+        return $this->repository->update($execution, ['opened_by' => $openedBy]);
     }
 
     private function applyTag(StrategyExecution $execution, ?FundingWallet $wallet, ?SentinelSetup $setup, ?string $setupKey): StrategyExecution

@@ -6,6 +6,7 @@ use App\Domain\Analytics\DTOs\Period;
 use App\Domain\Analytics\DTOs\Scope;
 use App\Domain\Analytics\Enums\PeriodGranularity;
 use App\Domain\Analytics\Services\AnalyticsService;
+use App\Domain\Execution\Models\StrategyExecution;
 use App\Domain\Strategy\Models\Strategy;
 use App\Domain\Strategy\Models\StrategyVersion;
 use App\Models\User;
@@ -100,6 +101,18 @@ class SetupOutcomesTest extends TestCase
         $this->postJson('/internal/sentinel/trades/tag', ['key' => 'dcx:B-XAU_USDT:t9', 'setup' => 'x'], $this->h())->assertUnprocessable();
     }
 
+    public function test_a_trade_sentinel_placed_is_marked_opened_by_sentinel_auto(): void
+    {
+        $this->trade('t7', 4, 'INR');
+        $this->postJson('/internal/sentinel/trades/tag', ['key' => 'dcx:B-XAU_USDT:t7', 'setup' => 'ngfvg', 'setup_key' => '1796039100000',
+            'opened_by' => 'sentinel_auto'], $this->h())->assertOk()->assertJsonPath('trade.opened_by', 'sentinel_auto');
+        $this->assertSame('sentinel_auto', StrategyExecution::query()->where('dedup_key', 'dcx:B-XAU_USDT:t7')->value('opened_by'));
+        $this->postJson('/internal/sentinel/trades/tag', ['key' => 'dcx:B-XAU_USDT:t7', 'setup' => 'ngfvg', 'opened_by' => 'someone'], $this->h())
+            ->assertUnprocessable();
+        $this->postJson('/internal/sentinel/trades/tag', ['key' => 'dcx:B-XAU_USDT:t7', 'setup' => 'own'], $this->h())
+            ->assertOk()->assertJsonPath('trade.opened_by', 'sentinel_auto');  // set once, never back to unknown
+    }
+
     public function test_the_facade_and_descriptive_labels(): void
     {
         $this->trade('t1', 3, 'INR', 'own');
@@ -120,7 +133,7 @@ class SetupOutcomesTest extends TestCase
     {
         $this->trade('c1', 4, 'INR', 'ema5');
         $this->trade('k1', 9, 'INR', 'ema5');
-        \App\Domain\Execution\Models\StrategyExecution::where('dedup_key', 'dcx:B-XAU_USDT:k1')->update(['imported_from' => null]);  // another broker's trade
+        StrategyExecution::where('dedup_key', 'dcx:B-XAU_USDT:k1')->update(['imported_from' => null]);  // another broker's trade
         $r = $this->getJson('/internal/sentinel/analytics/setups?from=2026-11-01&to=2026-11-09', $this->h())->assertOk();
         $this->assertSame([1, '4.0000'], [$r->json('total_trades'), $r->json('rows.0.total_pnl')]);
     }

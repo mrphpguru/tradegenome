@@ -42,6 +42,7 @@ class StrategyExecution extends Model
         'funding_wallet',
         'sentinel_setup',
         'sentinel_setup_key',
+        'opened_by',
         'dedup_key',
         'planned_quantity',
         'planned_entry',
