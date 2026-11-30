@@ -55,7 +55,7 @@
                     </div>
                 </div>
                 @if ($h !== null && ! ($h['ok'] ?? false) && ! empty($h['why']))
-                    <p class="mt-2 break-words rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-800">{{ $h['why'] }}</p>
+                    <p class="mt-2 break-all rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-800">{{ $h['why'] }}</p>
                 @endif
 
                 @if ($s['managed'])
