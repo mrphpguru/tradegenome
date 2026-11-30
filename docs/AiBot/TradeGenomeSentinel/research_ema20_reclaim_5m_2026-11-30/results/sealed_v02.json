@@ -1,0 +1,131 @@
+{
+ "rule": "v0.2 = 0.1 + trend=ema50",
+ "window": [
+  1785522600000,
+  1793702340001
+ ],
+ "data_sha256": "966eabbf0c897f8ac3185e183edef142e162ca5fc2280789eb6e2c74a74d3cf5",
+ "setups": 128,
+ "skipped": 16,
+ "trades": 112,
+ "win_pct": 37.5,
+ "pf": 0.98,
+ "pf_gross": 1.177,
+ "avg_r": -0.041,
+ "median_r": -1.093,
+ "avg_net_pts": -0.004767933928570635,
+ "total_net_pts": -0.5340085999999111,
+ "total_gross_pts": 4.12000000000009,
+ "fees_pct_of_gross_abs": 9.2,
+ "avg_risk_pts": 0.3298214285714381,
+ "max_dd_pts": -4.964153600000056,
+ "worst_streak": 8,
+ "median_hold_min": 39.5,
+ "thirds_net_pts": [
+  1.6410114800001103,
+  -0.012535700000009087,
+  -2.16248438000001
+ ],
+ "thirds_positive": 1,
+ "exits": {
+  "stop": 70,
+  "target": 42
+ },
+ "net_wo_best3": -5.330574159999984,
+ "atr_pts": 0.20608912374572336,
+ "random": {
+  "p95_pf": 1.134,
+  "median_pf": 0.831,
+  "share_ge_real": 0.18,
+  "opposite_all_pf": 0.685
+ },
+ "pass": false,
+ "checks": {
+  "trades>=60": true,
+  "net>0": false,
+  "pf>=1.10": false
+ },
+ "by_side": {
+  "buy": {
+   "n": 52,
+   "win_pct": 42.3,
+   "pf": 1.1,
+   "avg_r": 0.113,
+   "net_pts": 1.2417
+  },
+  "sell": {
+   "n": 60,
+   "win_pct": 33.3,
+   "pf": 0.87,
+   "avg_r": -0.174,
+   "net_pts": -1.7758
+  }
+ },
+ "by_session": {
+  "asia": {
+   "n": 32,
+   "win_pct": 31.2,
+   "pf": 0.87,
+   "avg_r": -0.253,
+   "net_pts": -0.8619
+  },
+  "ldn_ny": {
+   "n": 23,
+   "win_pct": 39.1,
+   "pf": 0.94,
+   "avg_r": 0.039,
+   "net_pts": -0.3796
+  },
+  "london": {
+   "n": 30,
+   "win_pct": 30.0,
+   "pf": 0.9,
+   "avg_r": -0.239,
+   "net_pts": -0.8027
+  },
+  "newyork": {
+   "n": 19,
+   "win_pct": 52.6,
+   "pf": 2.06,
+   "avg_r": 0.39,
+   "net_pts": 2.5775
+  },
+  "off": {
+   "n": 8,
+   "win_pct": 50.0,
+   "pf": 0.54,
+   "avg_r": 0.296,
+   "net_pts": -1.0673
+  }
+ },
+ "by_month": {
+  "2026-08": {
+   "n": 32,
+   "win_pct": 37.5,
+   "pf": 1.16,
+   "avg_r": -0.047,
+   "net_pts": 1.0025
+  },
+  "2026-09": {
+   "n": 37,
+   "win_pct": 35.1,
+   "pf": 1.07,
+   "avg_r": -0.104,
+   "net_pts": 0.6996
+  },
+  "2026-10": {
+   "n": 41,
+   "win_pct": 41.5,
+   "pf": 0.88,
+   "avg_r": 0.072,
+   "net_pts": -1.1602
+  },
+  "2026-11": {
+   "n": 2,
+   "win_pct": 0.0,
+   "pf": 0.0,
+   "avg_r": -1.097,
+   "net_pts": -1.0759
+  }
+ }
+}

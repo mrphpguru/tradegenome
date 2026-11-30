@@ -1,0 +1,7 @@
+{'setups': 128, 'skipped': 16, 'trades': 112, 'win_pct': 37.5, 'pf': 0.98, 'pf_gross': 1.177, 'total_net_pts': -0.5340085999999111, 'total_gross_pts': 4.12000000000009, 'max_dd_pts': -4.964153600000056, 'worst_streak': 8, 'net_wo_best3': -5.330574159999984, 'avg_risk_pts': 0.3298214285714381, 'thirds_net_pts': [1.6410114800001103, -0.012535700000009087, -2.16248438000001], 'exits': {'stop': 70, 'target': 42}}
+random {'p95_pf': 1.134, 'median_pf': 0.831, 'share_ge_real': 0.18, 'opposite_all_pf': 0.685}
+checks {'trades>=60': True, 'net>0': False, 'pf>=1.10': False} FAIL
+months {'2026-08': (32, 1.0025, 1.16), '2026-09': (37, 0.6996, 1.07), '2026-10': (41, -1.1602, 0.88), '2026-11': (2, -1.0759, 0.0)}
+sides {'buy': {'n': 52, 'win_pct': 42.3, 'pf': 1.1, 'avg_r': 0.113, 'net_pts': 1.2417}, 'sell': {'n': 60, 'win_pct': 33.3, 'pf': 0.87, 'avg_r': -0.174, 'net_pts': -1.7758}}
+sessions {'asia': {'n': 32, 'win_pct': 31.2, 'pf': 0.87, 'avg_r': -0.253, 'net_pts': -0.8619}, 'ldn_ny': {'n': 23, 'win_pct': 39.1, 'pf': 0.94, 'avg_r': 0.039, 'net_pts': -0.3796}, 'london': {'n': 30, 'win_pct': 30.0, 'pf': 0.9, 'avg_r': -0.239, 'net_pts': -0.8027}, 'newyork': {'n': 19, 'win_pct': 52.6, 'pf': 2.06, 'avg_r': 0.39, 'net_pts': 2.5775}, 'off': {'n': 8, 'win_pct': 50.0, 'pf': 0.54, 'avg_r': 0.296, 'net_pts': -1.0673}}
+avg win 0.6104 avg loss -0.3739

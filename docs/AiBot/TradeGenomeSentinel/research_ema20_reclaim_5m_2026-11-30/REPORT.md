@@ -98,3 +98,26 @@ after fees) and four months cannot prove it.
 | `results/diagnostics.md`, `diag_trades.csv` | the exploratory study |
 
 Run with the hammer study's venv (`/tmp/hammer-venv`: numpy + tzdata on Python 3.15).
+
+## 8 · One-shot sealed test of crude v0.2 (30 Nov 2026) — FAIL
+
+Owner: "Yes run it". Pre-registered in `SEALED_TEST_v0.2.md` (commit `da34092f`) before the data was read; one run
+(`scripts/run_sealed.py`, `results/sealed_v02.json`). Crude, entries 1 Aug → 3 Nov 2026.
+
+| | Development (1 Apr – 1 Aug) | **Sealed (1 Aug – 3 Nov)** | Pass line |
+|---|---:|---:|---|
+| Trades | 188 | **112** | ≥ 60 ✓ |
+| Win % | 38.3 | **37.5** | |
+| PF before fees | 1.43 | **1.18** | |
+| PF after fees | 1.22 | **0.98** | ≥ 1.10 ✗ |
+| Net points | +10.27 | **−0.53** | > 0 ✗ |
+| Worst drawdown | −8.50 | −4.96 | |
+| Random control 95th % PF | 1.36 | 1.13 (18 % of random runs do as well) | |
+
+Months: Aug +1.00 (PF 1.16), Sep +0.70 (1.07), Oct −1.16 (0.88). Buys +1.24, sells −1.78. Sessions flipped: Asia,
+which carried development (+9.69), lost (−0.86); New York, flat in development, made +2.58 — the session split was
+noise, as flagged.
+
+**Read:** the win rate held (37.5 % vs 38.3 %) and the result before fees stayed positive (PF 1.18), so there may be a
+small real tilt from the trend filter — but it shrank, and after fees it is break-even. v0.2 fails its pre-registered
+line; by the plan the recommendation is **delete** (doc 81 §6), and the sealed crude data is now used.
