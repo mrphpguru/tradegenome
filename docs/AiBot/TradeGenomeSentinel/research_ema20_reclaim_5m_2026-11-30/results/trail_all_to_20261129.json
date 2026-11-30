@@ -1,0 +1,589 @@
+{
+ "data": {
+  "first": "2026-04-01 10:30:00+00:00",
+  "last": "2026-11-27 21:59:00+00:00",
+  "minutes": 237990
+ },
+ "styles": {
+  "T0": {
+   "development": {
+    "trades": 188,
+    "win_pct": 38.3,
+    "pf": 1.223,
+    "pf_gross": 1.432,
+    "net_pts": 10.268,
+    "max_dd": -8.503,
+    "avg_win": 0.784,
+    "avg_loss": -0.398,
+    "median_min": 32.0,
+    "best_win": 3.24,
+    "net_wo_best3": 1.397
+   },
+   "sealed": {
+    "trades": 112,
+    "win_pct": 37.5,
+    "pf": 0.98,
+    "pf_gross": 1.177,
+    "net_pts": -0.534,
+    "max_dd": -4.964,
+    "avg_win": 0.61,
+    "avg_loss": -0.374,
+    "median_min": 39.5,
+    "best_win": 2.061,
+    "net_wo_best3": -5.331
+   },
+   "forward 3-29 Nov": {
+    "trades": 30,
+    "win_pct": 43.3,
+    "pf": 1.295,
+    "pf_gross": 1.574,
+    "net_pts": 1.7,
+    "max_dd": -1.608,
+    "avg_win": 0.574,
+    "avg_loss": -0.339,
+    "median_min": 40.0,
+    "best_win": 1.239,
+    "net_wo_best3": -1.157
+   },
+   "all": {
+    "trades": 330,
+    "win_pct": 38.5,
+    "pf": 1.146,
+    "pf_gross": 1.357,
+    "net_pts": 11.434,
+    "max_dd": -8.503,
+    "avg_win": 0.705,
+    "avg_loss": -0.385,
+    "median_min": 39.0,
+    "best_win": 3.24,
+    "net_wo_best3": 2.563
+   },
+   "months": {
+    "2026-04": 6.829,
+    "2026-05": -0.787,
+    "2026-06": 2.991,
+    "2026-07": 1.237,
+    "2026-08": 1.004,
+    "2026-09": 0.698,
+    "2026-10": -1.157,
+    "2026-11": 0.62
+   },
+   "exits": {
+    "stop": 203,
+    "target": 127
+   },
+   "random_all": {
+    "p95_pf": 1.175,
+    "median_pf": 0.949,
+    "share_ge_real": 0.075
+   }
+  },
+  "B2": {
+   "development": {
+    "trades": 201,
+    "win_pct": 29.4,
+    "pf": 1.121,
+    "pf_gross": 1.376,
+    "net_pts": 4.921,
+    "max_dd": -7.714,
+    "avg_win": 0.771,
+    "avg_loss": -0.286,
+    "median_min": 30.0,
+    "best_win": 3.24,
+    "net_wo_best3": -3.573
+   },
+   "sealed": {
+    "trades": 118,
+    "win_pct": 26.3,
+    "pf": 0.978,
+    "pf_gross": 1.274,
+    "net_pts": -0.443,
+    "max_dd": -4.766,
+    "avg_win": 0.628,
+    "avg_loss": -0.229,
+    "median_min": 35.0,
+    "best_win": 2.061,
+    "net_wo_best3": -5.24
+   },
+   "forward 3-29 Nov": {
+    "trades": 33,
+    "win_pct": 36.4,
+    "pf": 1.284,
+    "pf_gross": 1.628,
+    "net_pts": 1.54,
+    "max_dd": -1.608,
+    "avg_win": 0.58,
+    "avg_loss": -0.258,
+    "median_min": 39.0,
+    "best_win": 1.239,
+    "net_wo_best3": -1.317
+   },
+   "all": {
+    "trades": 352,
+    "win_pct": 29.0,
+    "pf": 1.091,
+    "pf_gross": 1.367,
+    "net_pts": 6.017,
+    "max_dd": -7.714,
+    "avg_win": 0.705,
+    "avg_loss": -0.264,
+    "median_min": 31.0,
+    "best_win": 3.24,
+    "net_wo_best3": -2.477
+   },
+   "months": {
+    "2026-04": 5.114,
+    "2026-05": -1.356,
+    "2026-06": -0.362,
+    "2026-07": 1.524,
+    "2026-08": 2.646,
+    "2026-09": -1.013,
+    "2026-10": -0.997,
+    "2026-11": 0.46
+   },
+   "exits": {
+    "stop": 250,
+    "target": 102
+   },
+   "random_all": {
+    "p95_pf": 1.111,
+    "median_pf": 0.89,
+    "share_ge_real": 0.07
+   }
+  },
+  "B": {
+   "development": {
+    "trades": 200,
+    "win_pct": 29.0,
+    "pf": 1.206,
+    "pf_gross": 1.473,
+    "net_pts": 8.36,
+    "max_dd": -8.504,
+    "avg_win": 0.845,
+    "avg_loss": -0.286,
+    "median_min": 33.0,
+    "best_win": 5.04,
+    "net_wo_best3": -4.548
+   },
+   "sealed": {
+    "trades": 114,
+    "win_pct": 25.4,
+    "pf": 1.122,
+    "pf_gross": 1.466,
+    "net_pts": 2.259,
+    "max_dd": -3.055,
+    "avg_win": 0.718,
+    "avg_loss": -0.218,
+    "median_min": 37.0,
+    "best_win": 2.558,
+    "net_wo_best3": -4.716
+   },
+   "forward 3-29 Nov": {
+    "trades": 33,
+    "win_pct": 36.4,
+    "pf": 1.321,
+    "pf_gross": 1.672,
+    "net_pts": 1.74,
+    "max_dd": -1.608,
+    "avg_win": 0.597,
+    "avg_loss": -0.258,
+    "median_min": 47.0,
+    "best_win": 1.879,
+    "net_wo_best3": -2.02
+   },
+   "all": {
+    "trades": 347,
+    "win_pct": 28.5,
+    "pf": 1.191,
+    "pf_gross": 1.488,
+    "net_pts": 12.358,
+    "max_dd": -8.504,
+    "avg_win": 0.778,
+    "avg_loss": -0.261,
+    "median_min": 35.0,
+    "best_win": 5.04,
+    "net_wo_best3": -0.55
+   },
+   "months": {
+    "2026-04": 7.794,
+    "2026-05": -1.846,
+    "2026-06": -0.792,
+    "2026-07": 3.204,
+    "2026-08": 0.524,
+    "2026-09": 2.0,
+    "2026-10": 0.813,
+    "2026-11": 0.661
+   },
+   "exits": {
+    "stop": 347
+   },
+   "random_all": {
+    "p95_pf": 1.132,
+    "median_pf": 0.877,
+    "share_ge_real": 0.035
+   }
+  },
+  "C5": {
+   "development": {
+    "trades": 205,
+    "win_pct": 46.8,
+    "pf": 1.14,
+    "pf_gross": 1.393,
+    "net_pts": 5.571,
+    "max_dd": -7.687,
+    "avg_win": 0.472,
+    "avg_loss": -0.365,
+    "median_min": 29.0,
+    "best_win": 4.62,
+    "net_wo_best3": -3.345
+   },
+   "sealed": {
+    "trades": 121,
+    "win_pct": 49.6,
+    "pf": 1.182,
+    "pf_gross": 1.513,
+    "net_pts": 3.486,
+    "max_dd": -4.709,
+    "avg_win": 0.377,
+    "avg_loss": -0.313,
+    "median_min": 29.0,
+    "best_win": 1.845,
+    "net_wo_best3": -0.737
+   },
+   "forward 3-29 Nov": {
+    "trades": 33,
+    "win_pct": 54.5,
+    "pf": 1.572,
+    "pf_gross": 1.939,
+    "net_pts": 2.96,
+    "max_dd": -1.608,
+    "avg_win": 0.452,
+    "avg_loss": -0.345,
+    "median_min": 34.0,
+    "best_win": 1.8,
+    "net_wo_best3": -0.72
+   },
+   "all": {
+    "trades": 359,
+    "win_pct": 48.5,
+    "pf": 1.188,
+    "pf_gross": 1.472,
+    "net_pts": 12.016,
+    "max_dd": -7.687,
+    "avg_win": 0.437,
+    "avg_loss": -0.346,
+    "median_min": 29.0,
+    "best_win": 4.62,
+    "net_wo_best3": 2.913
+   },
+   "months": {
+    "2026-04": 4.945,
+    "2026-05": 0.944,
+    "2026-06": -1.336,
+    "2026-07": 1.02,
+    "2026-08": 4.416,
+    "2026-09": -0.644,
+    "2026-10": 0.791,
+    "2026-11": 1.881
+   },
+   "exits": {
+    "stop": 359
+   },
+   "random_all": {
+    "p95_pf": 1.076,
+    "median_pf": 0.852,
+    "share_ge_real": 0.015
+   }
+  },
+  "C15": {
+   "development": {
+    "trades": 203,
+    "win_pct": 36.5,
+    "pf": 1.367,
+    "pf_gross": 1.629,
+    "net_pts": 16.1,
+    "max_dd": -11.829,
+    "avg_win": 0.81,
+    "avg_loss": -0.34,
+    "median_min": 39.0,
+    "best_win": 18.435,
+    "net_wo_best3": -9.373
+   },
+   "sealed": {
+    "trades": 121,
+    "win_pct": 37.2,
+    "pf": 1.025,
+    "pf_gross": 1.329,
+    "net_pts": 0.505,
+    "max_dd": -4.642,
+    "avg_win": 0.454,
+    "avg_loss": -0.262,
+    "median_min": 42.0,
+    "best_win": 1.361,
+    "net_wo_best3": -3.524
+   },
+   "forward 3-29 Nov": {
+    "trades": 33,
+    "win_pct": 48.5,
+    "pf": 1.179,
+    "pf_gross": 1.497,
+    "net_pts": 0.94,
+    "max_dd": -1.608,
+    "avg_win": 0.387,
+    "avg_loss": -0.309,
+    "median_min": 43.0,
+    "best_win": 1.55,
+    "net_wo_best3": -2.289
+   },
+   "all": {
+    "trades": 357,
+    "win_pct": 37.8,
+    "pf": 1.254,
+    "pf_gross": 1.535,
+    "net_pts": 17.545,
+    "max_dd": -11.829,
+    "avg_win": 0.641,
+    "avg_loss": -0.311,
+    "median_min": 41.0,
+    "best_win": 18.435,
+    "net_wo_best3": -7.928
+   },
+   "months": {
+    "2026-04": 20.197,
+    "2026-05": -5.079,
+    "2026-06": 0.883,
+    "2026-07": 0.1,
+    "2026-08": 3.597,
+    "2026-09": -0.915,
+    "2026-10": -1.099,
+    "2026-11": -0.139
+   },
+   "exits": {
+    "stop": 357
+   },
+   "random_all": {
+    "p95_pf": 1.204,
+    "median_pf": 0.887,
+    "share_ge_real": 0.03
+   }
+  },
+  "D": {
+   "development": {
+    "trades": 213,
+    "win_pct": 31.5,
+    "pf": 1.086,
+    "pf_gross": 1.418,
+    "net_pts": 2.869,
+    "max_dd": -6.146,
+    "avg_win": 0.539,
+    "avg_loss": -0.228,
+    "median_min": 19.0,
+    "best_win": 5.47,
+    "net_wo_best3": -7.166
+   },
+   "sealed": {
+    "trades": 124,
+    "win_pct": 37.9,
+    "pf": 1.051,
+    "pf_gross": 1.45,
+    "net_pts": 0.843,
+    "max_dd": -4.668,
+    "avg_win": 0.367,
+    "avg_loss": -0.213,
+    "median_min": 22.5,
+    "best_win": 1.911,
+    "net_wo_best3": -4.231
+   },
+   "forward 3-29 Nov": {
+    "trades": 33,
+    "win_pct": 36.4,
+    "pf": 1.0,
+    "pf_gross": 1.296,
+    "net_pts": -0.001,
+    "max_dd": -1.408,
+    "avg_win": 0.446,
+    "avg_loss": -0.255,
+    "median_min": 28.0,
+    "best_win": 1.519,
+    "net_wo_best3": -2.979
+   },
+   "all": {
+    "trades": 370,
+    "win_pct": 34.1,
+    "pf": 1.067,
+    "pf_gross": 1.415,
+    "net_pts": 3.711,
+    "max_dd": -6.146,
+    "avg_win": 0.466,
+    "avg_loss": -0.225,
+    "median_min": 21.0,
+    "best_win": 5.47,
+    "net_wo_best3": -6.659
+   },
+   "months": {
+    "2026-04": 2.889,
+    "2026-05": 2.47,
+    "2026-06": -0.062,
+    "2026-07": -2.426,
+    "2026-08": 3.156,
+    "2026-09": 0.116,
+    "2026-10": -1.44,
+    "2026-11": -0.99
+   },
+   "exits": {
+    "stop": 370
+   },
+   "random_all": {
+    "p95_pf": 1.118,
+    "median_pf": 0.881,
+    "share_ge_real": 0.11
+   }
+  },
+  "E": {
+   "development": {
+    "trades": 206,
+    "win_pct": 27.2,
+    "pf": 1.312,
+    "pf_gross": 1.588,
+    "net_pts": 13.469,
+    "max_dd": -15.967,
+    "avg_win": 1.012,
+    "avg_loss": -0.288,
+    "median_min": 39.5,
+    "best_win": 15.925,
+    "net_wo_best3": -12.3
+   },
+   "sealed": {
+    "trades": 121,
+    "win_pct": 29.8,
+    "pf": 1.033,
+    "pf_gross": 1.343,
+    "net_pts": 0.665,
+    "max_dd": -5.129,
+    "avg_win": 0.577,
+    "avg_loss": -0.236,
+    "median_min": 43.0,
+    "best_win": 1.811,
+    "net_wo_best3": -4.314
+   },
+   "forward 3-29 Nov": {
+    "trades": 33,
+    "win_pct": 30.3,
+    "pf": 1.049,
+    "pf_gross": 1.35,
+    "net_pts": 0.27,
+    "max_dd": -1.608,
+    "avg_win": 0.577,
+    "avg_loss": -0.239,
+    "median_min": 47.0,
+    "best_win": 1.549,
+    "net_wo_best3": -3.6
+   },
+   "all": {
+    "trades": 360,
+    "win_pct": 28.3,
+    "pf": 1.209,
+    "pf_gross": 1.5,
+    "net_pts": 14.404,
+    "max_dd": -15.967,
+    "avg_win": 0.816,
+    "avg_loss": -0.267,
+    "median_min": 41.5,
+    "best_win": 15.925,
+    "net_wo_best3": -11.365
+   },
+   "months": {
+    "2026-04": 22.065,
+    "2026-05": -6.936,
+    "2026-06": -1.618,
+    "2026-07": -0.041,
+    "2026-08": 3.756,
+    "2026-09": -1.525,
+    "2026-10": -0.488,
+    "2026-11": -0.808
+   },
+   "exits": {
+    "stop": 257,
+    "ema": 103
+   },
+   "random_all": {
+    "p95_pf": 1.156,
+    "median_pf": 0.825,
+    "share_ge_real": 0.025
+   }
+  },
+  "T3": {
+   "development": {
+    "trades": 179,
+    "win_pct": 31.3,
+    "pf": 1.452,
+    "pf_gross": 1.668,
+    "net_pts": 22.24,
+    "max_dd": -6.92,
+    "avg_win": 1.275,
+    "avg_loss": -0.4,
+    "median_min": 47.0,
+    "best_win": 4.881,
+    "net_wo_best3": 8.868
+   },
+   "sealed": {
+    "trades": 110,
+    "win_pct": 32.7,
+    "pf": 1.206,
+    "pf_gross": 1.419,
+    "net_pts": 5.689,
+    "max_dd": -4.172,
+    "avg_win": 0.924,
+    "avg_loss": -0.373,
+    "median_min": 51.0,
+    "best_win": 3.111,
+    "net_wo_best3": -1.568
+   },
+   "forward 3-29 Nov": {
+    "trades": 25,
+    "win_pct": 40.0,
+    "pf": 1.483,
+    "pf_gross": 1.742,
+    "net_pts": 2.722,
+    "max_dd": -1.608,
+    "avg_win": 0.836,
+    "avg_loss": -0.376,
+    "median_min": 64.0,
+    "best_win": 1.879,
+    "net_wo_best3": -1.088
+   },
+   "all": {
+    "trades": 314,
+    "win_pct": 32.5,
+    "pf": 1.372,
+    "pf_gross": 1.59,
+    "net_pts": 30.65,
+    "max_dd": -6.92,
+    "avg_win": 1.108,
+    "avg_loss": -0.389,
+    "median_min": 49.5,
+    "best_win": 4.881,
+    "net_wo_best3": 17.278
+   },
+   "months": {
+    "2026-04": 12.079,
+    "2026-05": 1.818,
+    "2026-06": 6.604,
+    "2026-07": 1.739,
+    "2026-08": 4.413,
+    "2026-09": -0.212,
+    "2026-10": 2.564,
+    "2026-11": 1.644
+   },
+   "exits": {
+    "stop": 212,
+    "target": 102
+   },
+   "random_all": {
+    "p95_pf": 1.292,
+    "median_pf": 1.039,
+    "share_ge_real": 0.015
+   }
+  }
+ }
+}

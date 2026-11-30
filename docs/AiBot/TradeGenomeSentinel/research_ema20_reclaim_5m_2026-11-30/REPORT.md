@@ -121,3 +121,33 @@ noise, as flagged.
 **Read:** the win rate held (37.5 % vs 38.3 %) and the result before fees stayed positive (PF 1.18), so there may be a
 small real tilt from the trend filter — but it shrank, and after fees it is break-even. v0.2 fails its pre-registered
 line; by the plan the recommendation is **delete** (doc 81 §6), and the sealed crude data is now used.
+
+## 9 · All data to 27 Nov + trailing exits (30 Nov 2026, EXPLORATORY)
+
+Owner: "check in full data till yesterday, and check if we trail how it performs". Plan `TRAIL_PLAN.md` (commit
+`887965be`, before the run); `scripts/trail.py`, `results/trail_all_to_20261129.json`, `results/trail_log.txt`.
+Crude 1M = cache + live recorder (3 Nov → 27 Nov 21:59 UTC, the last market minute before the weekend; every minute
+present). v0.2 entries; only the exit changes. Parity: T0 reproduces development (188, +10.27) and sealed (112, −0.53).
+
+| Exit | All: trades | Win % | PF net | Net pts | Worst DD | Without best 3 | Random share ≥ | Dev PF | Sealed PF | **Forward 3–27 Nov** |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| T0 · 2R (v0.2) | 330 | 38.5 | 1.15 | +11.4 | −8.5 | +2.6 | 7.5 % | 1.22 | 0.98 | 30 tr, PF 1.30, +1.70 |
+| **T3 · 3R target** | 314 | 32.5 | **1.37** | **+30.7** | **−6.9** | **+17.3** | **1.5 %** | 1.45 | **1.21** | 25 tr, PF 1.48, +2.72 |
+| **C5 · 5M candle trail** | 359 | 48.5 | 1.19 | +12.0 | −7.7 | +2.9 | 1.5 % | 1.14 | **1.18** | 33 tr, PF 1.57, +2.96 |
+| B · R-steps, no target | 347 | 28.5 | 1.19 | +12.4 | −8.5 | −0.6 | 3.5 % | 1.21 | 1.12 | 33 tr, PF 1.32, +1.74 |
+| C15 · 15M candle trail | 357 | 37.8 | 1.25 | +17.5 | −11.8 | −7.9 | 3.0 % | 1.37 | 1.03 | 33 tr, PF 1.18, +0.94 |
+| E · EMA20 close after +1R | 360 | 28.3 | 1.21 | +14.4 | −16.0 | −11.4 | 2.5 % | 1.31 | 1.03 | 33 tr, PF 1.05, +0.27 |
+| B2 · break-even at +1R, 2R | 352 | 29.0 | 1.09 | +6.0 | −7.7 | −2.5 | 7.0 % | 1.12 | 0.98 | 33 tr, PF 1.28, +1.54 |
+| D · 1R behind best | 370 | 34.1 | 1.07 | +3.7 | −6.1 | −6.7 | 11 % | 1.09 | 1.05 | 33 tr, PF 1.00, 0.00 |
+
+Months, net points (all data): **T3** Apr +12.1 · May +1.8 · Jun +6.6 · Jul +1.7 · Aug +4.4 · Sep −0.2 · Oct +2.6 ·
+Nov +1.6 (7 of 8 positive). **C5** +4.9 · +0.9 · −1.3 · +1.0 · +4.4 · −0.6 · +0.8 · +1.9 (6 of 8). C15 and E get
+almost everything from April (+20, +22) and fail without their best 3 trades.
+
+**Read (exploratory):**
+- The forward weeks (3–27 Nov, never read before) are positive for v0.2 as it is (30 trades, PF 1.30) — small sample.
+- **Letting winners run is what helps**, not tightening the stop: a 3R target (T3) is the strongest on every measure
+  and positive in development, sealed and forward. The 5M candle trail (C5) is the steadiest (48 % won) and also
+  positive in all three. Break-even moves (B2) and a tight trail (D) cut winners and do worst — as in doc 64.
+- Caveats: 8 exits on reused data (dev + sealed); forward is only 25–33 trades. T3 and C5 are candidates to watch
+  forward, not proven rules. Next honest step = a forward paper record, no money.
