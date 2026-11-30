@@ -29,10 +29,16 @@ def line(row: dict) -> str:
     if row["outcome"] in ("would_send", "not_sent", "sent"):
         o = (row.get("order") or {}).get("order") or {}
         size = row.get("size") or {}
-        how = "at market" if o.get("order_type") == "market_order" else f"limit ≤ {o.get('price')} (IOC)"
+        if o.get("time_in_force") == "good_till_cancel":
+            how = f"LIMIT @ {o.get('price')}, cancelled 05:30 IST if not filled"
+        elif o.get("order_type") == "market_order":
+            how = "at market"
+        else:
+            how = f"limit ≤ {o.get('price')} (IOC)"
         risk = f" · risk {CCY.get(w, '')}{size['risk_wallet']}" if size.get("risk_wallet") else ""
         pct = f" ({_num(size['risk_pct_used'])} %)" if size.get("risk_pct_used") else ""
         verb = {"would_send": "would", "not_sent": "LIVE not built, did not", "sent": "sent:"}[row["outcome"]]
+        verb += " place" if o.get("time_in_force") == "good_till_cancel" else ""
         return f"✅ {w}: {verb} {SIDE.get(row['signal'].get('side'), '?')} {o.get('total_quantity')} {how}{risk}{pct}"
     return f"⛔ {w}: skipped, {row['why'].removeprefix('failed: ')}"
 

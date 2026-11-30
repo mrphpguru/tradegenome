@@ -45,8 +45,8 @@ final class RuleCatalog
     /** Modes removed 27 Nov 2026 (owner: "remove Off, Paper, Alert, it creates confusion"; Auto with veto dropped): History only. */
     public const OLD_MODES = ['paper' => 'Paper (old)', 'alert' => 'Alert (old)', 'auto_veto' => 'Auto with veto (old)'];
 
-    /** Only strategies that enter at once (market) can be automated for now (owner 27 Nov: "A only for now"). */
-    public const AUTOMATABLE_ENTRY = 'market';
+    /** How a strategy may enter to be automated (owner 30 Nov 2026: FVG's resting limit too, "make this strategy functional"). */
+    public const AUTOMATABLE_ENTRIES = ['market', 'limit'];
 
     public const WALLETS = ['INR', 'USDT'];
 

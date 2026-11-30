@@ -285,3 +285,24 @@ when). A warning shows if the Sentinel auto job stops answering (its status file
 One owner of the wording: `AutoTradeStatus`. The small pills are gone; Overview keeps "How to stop and start".
 Checked at 400 and 1366 px (no sideways scroll).
 
+
+
+## 14 · Limit-entry strategies (FVG after CHoCH) in the dry run (30 Nov 2026)
+
+Owner, 30 Nov: "FVG after CHoCH · 15M + 3M — please make this strategy functional; I want to activate crude in this
+strategy." FVG does not enter at once: its **Setup · place the limit** step gives a price to wait at (the middle of
+the 3M gap), the trade fills later or not at all, and an unfilled order is cancelled at 05:30 IST (end of the CoinDCX
+day). What changed:
+
+| Part | Market entry (EMA5, EMA buy, Trendline) | Limit entry (FVG) |
+|---|---|---|
+| Registry `entry` | `market` | `limit` (both automatable now; panel `RuleCatalog::AUTOMATABLE_ENTRIES`) |
+| Signal | the `ready` step | the `setup` step ("Setup · place the limit") |
+| Chasing gate | price past the entry ≤ chase × R | n/a: the order waits at its own price |
+| Order | panel "Entry order": market, or IOC limit capped by slippage | `limit_order` at the strategy's price (on the tick grid, never worse), `good_till_cancel`, cancelled at 05:30 IST if not filled |
+| Card | the block on "↪ Setup ready" | the same block on "↪ Setup · place the limit": `✅ INR: would place SELL 1 LIMIT @ 83.98, cancelled 05:30 IST if not filled · risk …` |
+
+Every other gate, the size and the max quantity are the same. DRY only, as everything in step 1. For LIVE, a resting
+order needs more than a market entry and is designed before it is built: the order stays on the book (the reconciler
+must know it), the SL is placed after the fill (the fill can come hours later), the cancel at 05:30 IST and when the
+strategy drops the setup, and what happens if the price runs through the SL before the fill.

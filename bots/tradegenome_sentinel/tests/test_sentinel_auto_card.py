@@ -55,3 +55,9 @@ def test_no_ready_message_no_telegram(tmp_path, monkeypatch):
     calls = setup(tmp_path, monkeypatch)
     other = {**SENT, "signal": {**SENT["signal"], "key": "short|2"}}
     assert card.post("xau", [other], tmp_path) == "no ready message to add to" and calls == []
+
+
+def test_a_limit_entry_line_says_it_rests_and_when_it_is_cancelled():
+    lim = {**SENT, "order": {"order": {"order_type": "limit_order", "price": "83.98", "time_in_force": "good_till_cancel",
+                                       "total_quantity": "1"}}}
+    assert card.line(lim) == "✅ INR: would place SELL 1 LIMIT @ 83.98, cancelled 05:30 IST if not filled · risk ₹412.50 (0.5 %)"

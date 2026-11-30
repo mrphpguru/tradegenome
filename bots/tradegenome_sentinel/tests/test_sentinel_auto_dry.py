@@ -58,9 +58,9 @@ def test_settings_need_their_hash_and_every_part():
     assert S.mode(locked, "ema-buy-15m", "xau", "USDT") == "off"
 
 
-def test_only_market_entry_strategies_are_ever_acted_on():
+def test_only_strategies_with_a_declared_entry_are_ever_acted_on():
     from bots.tradegenome_sentinel.auto.run import engines
-    assert engines(REGISTRY) == {"emabuy": "ema-buy-15m"}
+    assert engines(REGISTRY) == {"emabuy": ("ema-buy-15m", "market"), "ngfvg": ("ng-fvg-choch", "limit")}
 
 
 def test_settings_reader_fails_closed_on_errors_and_age():
@@ -294,3 +294,13 @@ def test_telegram_stop_holds_when_the_panel_is_down(tmp_path):
     from bots.tradegenome_sentinel.auto import kill
     text = stop_auto(lambda m, p, b=None: (502, {"message": "journal not reachable"}), tmp_path / "STOP")
     assert kill.stopped(tmp_path / "STOP") and "the STOP on the T40 holds anyway" in text
+
+
+def test_a_limit_entry_dry_run_rests_at_the_strategy_price_and_skips_the_chasing_check():
+    sig = {**SIG, "entry_type": "limit", "trail": False, "target": "3587"}
+    far = facts(price=Decimal("3600"))  # price well past a market entry: a limit still waits at its own price
+    gates = {g.name: g for g in G.evaluate(sig, "xau", RULES, ACCOUNT, far)}
+    assert gates["chasing"].ok is None and "waits at its own price" in gates["chasing"].detail
+    o = G.body("market", sig, "B-XAU_USDT", "USDT", "0.01", RULES, EXCHANGE)
+    assert o["order"]["order_type"] == "limit_order" and o["order"]["price"] == "3578.91"
+    assert o["order"]["time_in_force"] == "good_till_cancel" and "05:30 IST" in o["cancel"]

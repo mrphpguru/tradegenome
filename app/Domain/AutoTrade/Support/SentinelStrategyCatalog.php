@@ -67,10 +67,8 @@ final class SentinelStrategyCatalog
         if ($s === null || ! isset($s['markets'][$market])) {
             return 'not live on this market';
         }
-        if ($s['entry'] !== RuleCatalog::AUTOMATABLE_ENTRY) {
-            return $s['entry'] === 'limit'
-                ? 'not available yet: limit-order entries need their own design'
-                : 'not available: how it enters is not declared';
+        if (! in_array($s['entry'], RuleCatalog::AUTOMATABLE_ENTRIES, true)) {
+            return 'not available: how it enters is not declared';
         }
         if (! isset(RuleCatalog::QTY_CEILING[$market][$wallet])) {
             return 'no max quantity for '.$s['markets'][$market].' in the '.$wallet.' wallet yet (set in code with your yes)';

@@ -9,6 +9,7 @@ use App\Domain\AutoTrade\Services\AutoTradeSettings;
 use App\Domain\AutoTrade\Support\AutoTradeChangeRefused;
 use App\Domain\AutoTrade\Support\AutoTradeChangeText;
 use App\Domain\AutoTrade\Support\RuleCatalog;
+use App\Domain\AutoTrade\Support\SentinelStrategyCatalog;
 use App\Livewire\AutoTrade\AutoTradePanel;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -185,7 +186,6 @@ class AutoTradeControlPanelTest extends TestCase
             [RuleCatalog::SCOPE_MODE, ['ema-buy-15m|xau|USDT' => 'auto']],              // locked
             [RuleCatalog::SCOPE_MODE, ['ema5-snapback|xag|USDT' => 'one_click']],       // not a market of that strategy
             [RuleCatalog::SCOPE_MODE, ['ema-buy-15m|xau|USDT' => 'paper']],             // removed mode
-            [RuleCatalog::SCOPE_MODE, ['ng-fvg-choch|cl|USDT' => 'one_click']],         // limit entry: not yet
             [RuleCatalog::SCOPE_MODE, ['ema-buy-15m|xag|USDT' => 'auto']],              // Auto is locked
             [RuleCatalog::strategyScope('nope'), ['risk_pct' => '0.5']],
         ] as [$scope, $values]) {
@@ -223,6 +223,13 @@ class AutoTradeControlPanelTest extends TestCase
         $this->changes->applyDue($this->at('2026-11-28 00:30'));
         $r = $this->changes->request($this->user->id, RuleCatalog::SCOPE_MODE, [$cell => 'off'], now: $this->at('2026-11-28 01:00'));
         $this->assertCount(1, $r['applied'], 'switching off is always at once');
+    }
+
+    public function test_a_limit_entry_strategy_can_be_switched_on(): void
+    {
+        $r = $this->changes->request($this->user->id, RuleCatalog::SCOPE_MODE, ['ng-fvg-choch|cl|INR' => 'one_click'], now: $this->at('2026-11-30 08:00'));
+        $this->assertCount(1, $r['applied'], 'FVG (a resting limit) can be automated since 30 Nov');
+        $this->assertNull(app(SentinelStrategyCatalog::class)->whyNotAutomatable('ng-fvg-choch', 'cl', 'USDT'));
     }
 
     public function test_the_log_is_hash_chained(): void
@@ -465,7 +472,7 @@ class AutoTradeControlPanelTest extends TestCase
         Livewire::test(AutoTradePanel::class, ['tab' => 'strategies'])
             ->assertSee('Automate a strategy')
             ->assertDontSee('Paper')
-            ->assertSee('Cannot be switched on: not available yet: limit-order entries need their own design.')
+            ->assertDontSee('limit-order entries need their own design')
             ->assertDontSee('no max quantity for Silver')
             ->call('toggleAutomate', 'ema-buy-15m', 'xau', 'USDT')
             ->assertSet('modes.ema-buy-15m.xau.USDT', 'one_click')

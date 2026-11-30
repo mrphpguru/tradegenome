@@ -102,8 +102,11 @@ def evaluate(sig: dict, market: str, rules: dict, account: dict, facts: Facts) -
         cl = _level(rules, "chase_level")
         past = (p - entry) if long else (entry - p)
         lim = d(rules.get("chase_r", "0")) * risk
-        g.append(Gate("chasing", None, "hard", "off") if cl == "off" else
-                 Gate("chasing", past <= lim, cl, f"price {p} is {past:+} past the entry (limit {lim.normalize()})"))
+        if sig.get("entry_type") == "limit":
+            g.append(Gate("chasing", None, "hard", "n/a: a limit order waits at its own price"))
+        else:
+            g.append(Gate("chasing", None, "hard", "off") if cl == "off" else
+                     Gate("chasing", past <= lim, cl, f"price {p} is {past:+} past the entry (limit {lim.normalize()})"))
         side_ok = p > stop if long else p < stop
         g.append(Gate("stop side", side_ok, "hard", f"price {p} · SL {stop}"))
     tgt = sig.get("target")
@@ -200,6 +203,13 @@ def body(order_type: str, sig: dict, pair: str, wallet: str, qty: str, rules: di
     side = "buy" if sig["side"] == "long" else "sell"
     o = {"side": side, "pair": pair, "total_quantity": qty, "leverage": "the pair's own (read before sending)",
          "notification": "no_notification", "margin_currency_short_name": wallet}
+    if sig.get("entry_type") == "limit":  # the strategy's own price, resting until filled or cancelled
+        price = d(sig["entry"])
+        tick = d(exchange.get("price_increment") or "0")
+        if tick > 0:  # on the tick grid, never worse than the strategy's price: a buy rounds down, a sell up
+            price = (price / tick).to_integral_value(ROUND_FLOOR if side == "buy" else ROUND_CEILING) * tick
+        o.update({"order_type": "limit_order", "price": format(price.normalize(), "f"), "time_in_force": "good_till_cancel"})
+        return {"order": o, "cancel": sig.get("cancel") or "when the strategy cancels the setup (05:30 IST if not filled)"}
     if order_type == "ioc_limit":
         entry, risk = d(sig["entry"]), abs(d(sig["entry"]) - d(sig["stop"]))
         tick = d(exchange.get("price_increment") or "0")

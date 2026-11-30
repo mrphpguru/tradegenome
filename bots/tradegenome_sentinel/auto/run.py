@@ -34,11 +34,15 @@ def day_start_ms(now_ms: int) -> int:
     return int((start if t >= start else start - timedelta(days=1)).timestamp() * 1000)
 
 
-def engines(registry: dict) -> dict[str, str]:
-    """engine → strategy id: live strategies that enter at once (registry `entry: market`; owner 27 Nov "A only for
-    now"). A limit-entry strategy (FVG) or one without a declared entry is never acted on, whatever the panel says."""
-    return {s["engine"]: s["id"] for s in registry.get("strategies") or []
-            if s.get("engine") and s.get("status") != "retired" and s.get("entry") == "market"}
+ENTRIES = ("market", "limit")  # owner 30 Nov: FVG (a resting limit) too, "make this strategy functional"
+
+
+def engines(registry: dict) -> dict[str, tuple[str, str]]:
+    """engine → (strategy id, entry): live strategies whose entry is declared in the registry — `market` (at once) or
+    `limit` (a resting order at the strategy's price, cancelled when the strategy says). One without a declared entry is
+    never acted on, whatever the panel says."""
+    return {s["engine"]: (s["id"], s["entry"]) for s in registry.get("strategies") or []
+            if s.get("engine") and s.get("status") != "retired" and s.get("entry") in ENTRIES}
 
 
 class Runner:
@@ -79,9 +83,10 @@ class Runner:
         out = []
         for market in self.src.markets():
             for sig in self.src.setups(market):
-                sid = self.map.get(sig["engine"])
+                sid, entry = self.map.get(sig["engine"], (None, None))
                 if sid is None or now_ms - int(sig["at_ms"]) > LOOK_BACK_MS:
                     continue
+                sig = {**sig, "entry_type": entry}
                 for wallet in WALLETS:
                     mode = S.mode(doc, sid, market, wallet)
                     key = f"{sid}|{market}|{wallet}|{sig['key']}"
