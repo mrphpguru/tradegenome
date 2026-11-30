@@ -250,3 +250,26 @@ Neighbours: no-progress 30–60 min and EMA20 window 1–3 candles all PF 1.69�
 1.83, 3R 1.58. **Read:** break-even is the wrong tool for this entry; the right tool is giving a trade a deadline to
 start working (no progress) — it cuts stop hits on the trades that were wrong from the start while leaving winners
 their room. Crude-only and exploratory (v0.3's entry filter did not replicate on other markets, §11).
+
+## 13 · Wait, then enter (30 Nov 2026, EXPLORATORY) — `WAIT_PLAN.md` (`ed470b8f`)
+
+Owner: "More than half the losers go wrong from the first minute — why not wait, then enter?" Same setups, same stop,
+target kept at the original 4R price; `scripts/wait.py`, `wait_final.py`; `results/wait.md|json`, `wait_final_log.txt`.
+
+| v0.3 setups, one trade at a time | Trades | Win % | PF | Net | PF A / B | Worst DD | Full stops | Avg win / loss |
+|---|---:|---:|---:|---:|---|---:|---:|---|
+| Enter at the break | 189 | 31.2 | 1.64 | +33.2 | 1.80 / 1.42 | −5.5 | 69 % | +1.45 / −0.40 |
+| Enter at the break + no-progress 30 min | 193 | 30.6 | 1.78 | +37.9 | 1.85 / 1.67 | −5.0 | 69 % | +1.47 / −0.36 |
+| Wait +0.25R | 158 | 37.3 | 1.65 | +31.0 | 1.77 / 1.47 | −5.8 | 63 % | |
+| Wait +0.5R | 130 | 44.6 | 1.74 | +30.9 | 1.79 / 1.68 | −4.6 | 55 % | |
+| **Wait +0.75R** | **111** | **52.3** | **2.02** | **+34.3** | **2.20 / 1.77** | **−3.7** | **48 %** | +1.17 / −0.64 |
+| Wait +1.0R | 96 | 58.3 | 1.90 | +26.8 | 1.99 / 1.79 | −3.4 | 42 % | |
+| Wait for a 5M close beyond + no-progress 30 min | 140 | 38.6 | 1.88 | +32.5 | 1.99 / 1.69 | −4.8 | 61 % | |
+| Wait 15 min | 86 | 51.2 | 2.23 | +29.4 | 2.61 / 1.80 | −4.6 | 49 % | (10 / 20 min: 1.82 / 1.64, unstable) |
+
+On all v0.2 setups the same pattern: PF 1.40 → 1.55 at +0.75R, net +33.7 → +32.9, DD −6.6 → −5.0, full stops
+73 % → 55 %. Re-measuring the target from the later entry (4R of the larger risk) is worse in every case.
+
+**Read:** waiting for +0.5–0.75R does exactly what the owner expected — the "wrong from the start" trades never
+fill and stop-outs fall from ~70 % to ~50 % — but it makes about the same money with fewer, larger-risk trades. Its
+value is a smoother record (higher PF, smaller drawdown, fewer fees), not a bigger one. Crude-only, exploratory.

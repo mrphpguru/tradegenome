@@ -1,0 +1,30 @@
+-- v0.2 setups
+v0.2 setups: enter at the break (4R)                 n=300 win=26.7 PF=1.40 net=+33.67 A 1.52 (+25.9) B 1.22 (+7.7) DD=-6.62 woB3=+18.64 stops=73.3% avgW/L +1.479/-0.385 months+ 7/8
+v0.2 setups: at the break + no-progress 30m          n=309 win=24.9 PF=1.41 net=+33.27 A 1.45 (+22.1) B 1.36 (+11.2) DD=-7.89 woB3=+18.24 stops=75.1% avgW/L +1.482/-0.348 months+ 7/8
+v0.2 setups: wait +0.25R, same target                n=243 win=32.9 PF=1.46 net=+34.84 A 1.60 (+26.5) B 1.27 (+8.4) DD=-5.22 woB3=+20.75 stops=67.1% avgW/L +1.376/-0.461 months+ 7/8
+v0.2 setups: wait +0.5R, same target                 n=202 win=39.1 PF=1.49 net=+33.26 A 1.59 (+23.6) B 1.36 (+9.7) DD=-5.40 woB3=+20.12 stops=60.4% avgW/L +1.275/-0.548 months+ 7/8
+v0.2 setups: wait +0.75R, same target                n=173 win=45.1 PF=1.55 net=+32.94 A 1.71 (+24.2) B 1.34 (+8.8) DD=-4.95 woB3=+20.75 stops=54.9% avgW/L +1.184/-0.625 months+ 7/8
+v0.2 setups: wait +1.0R, same target                 n=152 win=49.3 PF=1.39 net=+21.87 A 1.49 (+15.3) B 1.27 (+6.5) DD=-6.75 woB3=+11.62 stops=50.7% avgW/L +1.041/-0.730 months+ 7/8
+v0.2 setups: wait 5M close beyond, same target       n=215 win=35.3 PF=1.50 net=+33.82 A 1.72 (+28.1) B 1.21 (+5.8) DD=-7.61 woB3=+19.74 stops=64.7% avgW/L +1.330/-0.484 months+ 6/8
+v0.2 setups: wait 5M close beyond + no-progress 30m  n=225 win=32.9 PF=1.54 net=+34.20 A 1.74 (+27.5) B 1.26 (+6.7) DD=-5.93 woB3=+20.12 stops=67.1% avgW/L +1.310/-0.416 months+ 7/8
+v0.2 setups: wait 10 min, same target                n=146 win=36.3 PF=1.33 net=+16.12 A 1.75 (+19.4) B 0.85 (-3.3) DD=-9.11 woB3=+4.33 stops=63.0% avgW/L +1.220/-0.522 months+ 6/8
+v0.2 setups: wait 15 min, same target                n=139 win=38.8 PF=1.44 net=+20.81 A 1.72 (+18.4) B 1.11 (+2.4) DD=-8.58 woB3=+7.21 stops=61.2% avgW/L +1.261/-0.556 months+ 5/8
+v0.2 setups: wait 20 min, same target                n=128 win=43.8 PF=1.37 net=+16.80 A 1.36 (+9.3) B 1.40 (+7.5) DD=-7.05 woB3=+5.30 stops=56.2% avgW/L +1.102/-0.623 months+ 6/8
+v0.2 setups: wait 30 min, same target                n=138 win=45.7 PF=1.57 net=+28.15 A 1.69 (+18.9) B 1.41 (+9.3) DD=-5.88 woB3=+14.84 stops=54.3% avgW/L +1.236/-0.663 months+ 6/8
+-- v0.3 setups
+v0.3 setups: enter at the break (4R)                 n=189 win=31.2 PF=1.64 net=+33.21 A 1.80 (+23.8) B 1.42 (+9.4) DD=-5.52 woB3=+18.90 stops=68.8% avgW/L +1.445/-0.401 months+ 7/8
+v0.3 setups: at the break + no-progress 30m          n=193 win=30.6 PF=1.78 net=+37.88 A 1.85 (+25.2) B 1.67 (+12.7) DD=-5.03 woB3=+23.57 stops=69.4% avgW/L +1.465/-0.362 months+ 7/8
+v0.3 setups: wait +0.25R, same target                n=158 win=37.3 PF=1.65 net=+31.04 A 1.77 (+21.6) B 1.47 (+9.4) DD=-5.77 woB3=+17.64 stops=62.7% avgW/L +1.342/-0.486 months+ 7/8
+v0.3 setups: wait +0.5R, same target                 n=130 win=44.6 PF=1.74 net=+30.86 A 1.79 (+19.8) B 1.68 (+11.1) DD=-4.56 woB3=+18.36 stops=54.6% avgW/L +1.248/-0.577 months+ 7/8
+v0.3 setups: wait +0.75R, same target                n=111 win=52.3 PF=2.02 net=+34.32 A 2.20 (+23.2) B 1.77 (+11.1) DD=-3.70 woB3=+22.72 stops=47.7% avgW/L +1.173/-0.636 months+ 7/8
+v0.3 setups: wait +1.0R, same target                 n= 96 win=58.3 PF=1.90 net=+26.76 A 1.99 (+16.5) B 1.79 (+10.2) DD=-3.39 woB3=+17.47 stops=41.7% avgW/L +1.007/-0.741 months+ 6/8
+v0.3 setups: wait 5M close beyond, same target       n=136 win=41.2 PF=1.77 net=+31.49 A 1.95 (+23.0) B 1.52 (+8.5) DD=-6.63 woB3=+17.58 stops=58.8% avgW/L +1.289/-0.509 months+ 7/8
+v0.3 setups: wait 5M close beyond + no-progress 30m  n=140 win=38.6 PF=1.88 net=+32.54 A 1.99 (+22.9) B 1.69 (+9.7) DD=-4.83 woB3=+18.63 stops=61.4% avgW/L +1.289/-0.431 months+ 7/8
+v0.3 setups: wait 10 min, same target                n= 89 win=47.2 PF=1.82 net=+21.02 A 2.23 (+16.8) B 1.35 (+4.2) DD=-4.06 woB3=+10.04 stops=52.8% avgW/L +1.108/-0.543 months+ 7/8
+v0.3 setups: wait 15 min, same target                n= 86 win=51.2 PF=2.23 net=+29.44 A 2.61 (+20.6) B 1.80 (+8.9) DD=-4.60 woB3=+16.00 stops=48.8% avgW/L +1.212/-0.569 months+ 6/8
+v0.3 setups: wait 20 min, same target                n= 81 win=51.9 PF=1.64 net=+16.38 A 1.71 (+10.2) B 1.55 (+6.2) DD=-4.36 woB3=+5.99 stops=48.1% avgW/L +0.996/-0.652 months+ 6/8
+v0.3 setups: wait 30 min, same target                n= 89 win=53.9 PF=1.94 net=+26.90 A 1.95 (+15.7) B 1.93 (+11.2) DD=-5.74 woB3=+13.64 stops=46.1% avgW/L +1.158/-0.699 months+ 6/8
+v0.2 setups: enter at the break (4R) {'2026-04': np.float64(11.42), '2026-05': np.float64(5.89), '2026-06': np.float64(7.69), '2026-07': np.float64(1.0), '2026-08': np.float64(5.55), '2026-09': np.float64(0.54), '2026-10': np.float64(-0.58), '2026-11': np.float64(2.39)}
+v0.2 setups: wait +0.75R, same target {'2026-04': np.float64(11.56), '2026-05': np.float64(7.51), '2026-06': np.float64(7.19), '2026-07': np.float64(-2.07), '2026-08': np.float64(2.31), '2026-09': np.float64(0.83), '2026-10': np.float64(1.75), '2026-11': np.float64(3.92)}
+v0.3 setups: enter at the break (4R) {'2026-04': np.float64(11.56), '2026-05': np.float64(3.92), '2026-06': np.float64(3.78), '2026-07': np.float64(4.57), '2026-08': np.float64(6.65), '2026-09': np.float64(-2.54), '2026-10': np.float64(1.62), '2026-11': np.float64(3.79)}
+v0.3 setups: wait +0.75R, same target {'2026-04': np.float64(14.67), '2026-05': np.float64(3.85), '2026-06': np.float64(3.17), '2026-07': np.float64(1.57), '2026-08': np.float64(3.37), '2026-09': np.float64(-1.52), '2026-10': np.float64(5.27), '2026-11': np.float64(3.98)}

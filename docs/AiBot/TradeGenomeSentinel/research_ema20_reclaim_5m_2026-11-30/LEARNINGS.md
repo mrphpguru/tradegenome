@@ -76,7 +76,23 @@ evidence behind each line. Newest last. Exploratory findings are marked (E).
     (13 %), so its gain is a generic "cut losers fast", not information about direction.
 24. **Timing matters:** no-progress at 20 min is too early (kills winners: PF 1.56); 30–60 min is a plateau (1.70–1.82).
 
-## F · Open (next ideas, not run)
+## F · Wait, then enter (30 Nov, `WAIT_PLAN.md`, EXPLORATORY, both halves)
+
+25. **Owner's idea works: waiting for the market to prove the trade halves the stop-outs.** Entering only after price
+    moves +0.75R beyond the break (stop and target prices unchanged): v0.3 setups 111 trades, 52 % won (was 31 %),
+    PF 2.02 (A 2.20 / B 1.77, was 1.80 / 1.42), worst DD −3.7 (was −5.5), full stops 48 % (was 69 %); all 126
+    "wrong from the start" setups never fill, ~1 of 106 4R winners is missed.
+26. **It does not add money, it makes the same money with ~40 % fewer trades:** net +34.3 vs +33.2 (v0.3), +32.9 vs
+    +33.7 (v0.2). Each avoided −1R loss is paid for by a larger loss on the trades that do fill (same stop, higher
+    entry → −0.64 vs −0.40 a loss) and smaller wins. Fewer trades = less fee/slippage exposure and an easier ride.
+27. **Keep the target at the original price.** Re-measuring the target as 4R of the bigger risk puts it beyond where
+    winners go: every variant got worse (e.g. +0.75R: PF 1.62 → 1.04 on all setups).
+28. **Waiting by price beats waiting by time.** +0.25 → +0.5 → +0.75 → +1.0R is a smooth plateau (PF 1.65 → 1.74 →
+    2.02 → 1.90); waiting 10–20 minutes misses fast winners (~35 of 106) and is unstable between halves; the
+    break-retest misses ~43 winners that never come back. A 5M close beyond the break is in between (PF 1.77, 1.88
+    with the no-progress rule).
+
+## G · Open (next ideas, not run)
 
 - Pre-registered cross-market test of "with the 15M EMA50 trend" + wide target (the one feature consistent in both
   crude halves).
