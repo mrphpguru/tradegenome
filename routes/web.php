@@ -61,6 +61,7 @@ Route::prefix('internal/sentinel')->group(function () {
     Route::get('/auto-trade/changes', [SentinelAutoTradeController::class, 'changes']);  // the Telegram line + Undo
     Route::post('/auto-trade/changes/cancel', [SentinelAutoTradeController::class, 'cancel']);
     Route::post('/auto-trade/stop', [SentinelAutoTradeController::class, 'stop']);  // /stop: it can only stop
+    Route::post('/auto-trade/lease', [SentinelAutoTradeController::class, 'lease']);  // the single-runner heartbeat (doc 99 §4)
     // an API key kept in TradeGenome, for Sentinel on this machine only (docs/api-work/19_BROKER_CONNECTIONS.md)
     Route::get('/credentials/{slot}', [SentinelCredentialController::class, 'show'])->where('slot', '[a-z0-9_]+');
 });

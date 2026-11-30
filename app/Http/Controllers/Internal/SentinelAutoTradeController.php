@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Internal;
 
 use App\Domain\AutoTrade\Models\AutoTradeChange;
 use App\Domain\AutoTrade\Services\AutoTradeChangeService;
+use App\Domain\AutoTrade\Services\AutoTradeLease;
 use App\Domain\AutoTrade\Services\AutoTradeSettings;
 use App\Domain\AutoTrade\Support\AutoTradeChangeText;
 use App\Http\Controllers\Controller;
@@ -45,6 +46,15 @@ final class SentinelAutoTradeController extends Controller
     }
 
     /** /stop from Telegram: master OFF at once and every waiting change cancelled (it can only stop). */
+    /** The single-runner lease (doc 99 §4): the auto job's heartbeat; held only by the machine the artisan command named. */
+    public function lease(Request $request, AutoTradeLease $lease): JsonResponse
+    {
+        $this->authorizeKey($request);
+        $v = $request->validate(['host' => ['required', 'string', 'regex:/^[A-Za-z0-9._-]{1,64}$/']]);
+
+        return response()->json($lease->beat($v['host']));
+    }
+
     public function stop(Request $request, AutoTradeChangeService $changes): JsonResponse
     {
         return response()->json($changes->stopAll($this->authorizeKey($request), 'telegram'));

@@ -59,7 +59,10 @@ def main() -> int:
     ex = {"positions": lambda pair: client.positions([pair]), "orders": client.orders, "send": entry.send_entry,
           "cancel": entry.cancel_entry, "stop": protect_orders.place_stop, "target": protect_orders.place_target,
           "exit": protect_orders.exit_position, "trail": arm_rule_trail}
-    runner = Runner(settings, Log(), src, tracker.registry(), executor=Executor(settings, ex, src.facts))
+    from bots.tradegenome_sentinel.auto.lease import Lease
+    lease = Lease()
+    runner = Runner(settings, Log(), src, tracker.registry(), executor=Executor(settings, ex, src.facts, lease=lease.held), lease=lease)
+    log(f"auto: this machine is {lease.host}; it sends only while it holds the lease (php artisan auto-trade:lease {lease.host})")
     log("auto: decisions logged; the ONLY sends are a ▶ Place you approved with your PIN (One-click, owner 30 Nov)")
     last = None
     while True:

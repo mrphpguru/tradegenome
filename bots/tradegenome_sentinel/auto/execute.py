@@ -85,12 +85,13 @@ class Book:
 
 class Executor:
     def __init__(self, settings, ex: dict, facts, intents: Log | None = None, kill_path=kill.PATH, locks: Path = LOCKS,
-                 sleep=time.sleep) -> None:
+                 sleep=time.sleep, lease=None) -> None:
         # ex: positions(pair), orders(), send(order, max_qty, leverage), cancel(order_id), stop(position_id, price),
         #     target(position_id, price), exit(position_id), trail(offer, position_row, sl)
         self.settings, self.ex, self.facts = settings, ex, facts
         self.intents = intents or Log(INTENTS)
         self.kill_path, self.locks, self.sleep = kill_path, locks, sleep
+        self.lease = lease or (lambda: (True, None))  # auto/lease.Lease.held in the job: only the lease holder may send
 
     def _intent(self, o: dict, state: str, **kw) -> None:
         self.intents.write({"id": o["id"], "state": state, "market": o["market"], "wallet": o["wallet"],
@@ -123,6 +124,9 @@ class Executor:
         stop = kill.stopped(self.kill_path)
         if stop:
             return refuse(f"auto trading is STOPPED (by {stop.get('by')})")
+        held, why_not = self.lease()
+        if not held:
+            return refuse(why_not or "this machine does not hold the auto trade lease")
         doc, why = self.settings.get()
         if doc is None or S.master(doc) == "off":
             return refuse("auto trading is OFF" if doc else f"no valid settings from the panel ({why})")
@@ -223,9 +227,92 @@ class Executor:
                 o["note"] += f" · target NOT placed ({str(e)[:60]})"
         return o
 
+    # ---- the reconciler (doc 99 §5): at every start and every 15 s, before any new entry ------------------------------
+    DONE = ("failed", "not_filled", "exited", "cancelled", "closed", "lost", "unprotected")
+    WATCH = ("protected", "target", "trail", "sl_restored")
+    LOST_AFTER_MS = 60_000
+
+    def states(self, oid: str) -> list[dict]:
+        return [r for r in self.intents.rows if r.get("id") == oid]
+
+    def repair(self, o: dict, now_ms: int) -> dict:
+        """Finishes what a crash (or a lost answer) left half done, from what CoinDCX shows now; watches a placed trade
+        until it closes (its SL must stay on CoinDCX). Never sends a new entry. Read failure → unchanged, next pass."""
+        rows = self.states(o["id"])
+        if not rows or rows[-1]["state"] in self.DONE:
+            return o
+        held, _ = self.lease()
+        if not held:
+            return o
+        last, pair, wallet, sig = rows[-1], o["order"]["pair"], o["wallet"], o["signal"]
+        try:
+            pos = self._open(self.ex["positions"](pair), pair, wallet)
+            orders = self.ex["orders"]()
+        except Exception:  # noqa: BLE001
+            return o
+        if pos is not None and sig.get("side") and (Decimal(str(pos.get("active_pos") or 0)) > 0) != (sig["side"] == "long"):
+            pos = None  # the other side: not the trade Sentinel placed
+        sent_id = next((r.get("order_id") for r in reversed(rows) if r.get("order_id")), None)
+        state = last["state"]
+        if state in ("sending", "sent"):
+            if pos is not None:  # it filled: protect it now
+                try:
+                    with Book(pair, wallet, self.locks):
+                        return self._protect({**o, "order_id": sent_id, "note": "recovered after a restart"}, pair, wallet, wait=False)
+                except RuntimeError:
+                    return o
+            if o["order"]["order_type"] == "limit_order":
+                from bots.tradegenome_sentinel.account import wallets  # noqa: PLC0415
+                mine = [x for x in wallets.orders_of(orders, pair, wallet) if x.get("order_type") == "limit_order"
+                        and x.get("side") == o["order"]["side"] and (sent_id is None or str(x.get("id")) == sent_id)]
+                if mine:
+                    oid = str(mine[0].get("id"))
+                    if state == "sending":
+                        self._intent(o, "sent", order_id=oid, why="recovered after a restart")
+                    placed = int(last.get("at_ms") or now_ms)
+                    return {**o, "state": "resting", "order_id": oid, "placed_ms": placed, "cancel_ms": next_cancel_ms(placed),
+                            "note": "resting on CoinDCX (recovered after a restart)"}
+            if now_ms - int(last.get("at_ms") or now_ms) >= self.LOST_AFTER_MS:
+                self._intent(o, "lost", why="no position and no order on CoinDCX for it")
+                return {**o, "state": "failed", "note": "sent, but CoinDCX shows no position or order for it: nothing is open", "done_ms": now_ms}
+            return o
+        if state == "filled":
+            if pos is None:
+                self._intent(o, "closed", why="the position closed before its SL was confirmed")
+                return {**o, "state": "closed", "note": "closed", "done_ms": now_ms}
+            try:
+                with Book(pair, wallet, self.locks):
+                    return self._protect({**o, "order_id": sent_id}, pair, wallet, wait=False)
+            except RuntimeError:
+                return o
+        if state in self.WATCH:
+            if pos is None:
+                self._intent(o, "closed")
+                return {**o, "state": "closed", "note": (o.get("note") or "") + " · closed", "done_ms": now_ms}
+            if d(pos.get("stop_loss_trigger")):
+                return o
+            sl = next((r.get("sl") for r in reversed(rows) if r.get("sl")), None) or sig["stop"]
+            pid = str(pos.get("id"))
+            try:
+                self.ex["stop"](pid, sl)
+                seen = d((self._open(self.ex["positions"](pair), pair, wallet) or {}).get("stop_loss_trigger"))
+            except Exception:  # noqa: BLE001
+                seen = None
+            if seen:
+                self._intent(o, "sl_restored", sl=str(seen))
+                return {**o, "note": (o.get("note") or "") + f" · SL {seen} put back"}
+            try:
+                self.ex["exit"](pid)
+                self._intent(o, "exited", why="its SL was gone and could not be put back")
+                return {**o, "state": "failed", "note": "its SL was gone and could not be put back: the position was EXITED", "done_ms": now_ms}
+            except Exception as e:  # noqa: BLE001
+                self._intent(o, "unprotected", why=f"SL gone, exit failed: {str(e)[:120]}")
+                return {**o, "state": "failed", "note": "⚠️ SL gone and the exit failed: close it in the CoinDCX app NOW", "done_ms": now_ms}
+        return o
+
     # ---- every pass: resting limits ----------------------------------------------------------------------------------
     def reconcile(self, o: dict, now_ms: int, price: Decimal | None) -> dict:
-        if o.get("state") != "resting":
+        if o.get("state") != "resting" or not self.lease()[0]:
             return o
         pair, wallet, sig = o["order"]["pair"], o["wallet"], o["signal"]
         try:

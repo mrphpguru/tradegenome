@@ -14,6 +14,7 @@ use App\Livewire\AutoTrade\AutoTradePanel;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -231,6 +232,22 @@ class AutoTradeControlPanelTest extends TestCase
         Livewire::test(AutoTradePanel::class, ['tab' => 'default'])
             ->assertSee('Running the trade')->assertSee('Not used. An automated strategy runs exactly as tested')
             ->assertSee('Not used: automation runs as tested');
+    }
+
+    public function test_the_lease_is_held_only_by_the_machine_the_command_named(): void
+    {
+        $this->postJson('/internal/sentinel/auto-trade/lease', ['host' => 't40'])->assertStatus(401);
+        $h = ['X-Sentinel-Key' => self::KEY];
+        $this->postJson('/internal/sentinel/auto-trade/lease', ['host' => 't40'], $h)->assertOk()
+            ->assertJson(['held' => false, 'holder' => null]);  // no row: nobody may send
+        $this->artisan('auto-trade:lease', ['host' => 't40'])->assertSuccessful();
+        $this->postJson('/internal/sentinel/auto-trade/lease', ['host' => 't40'], $h)->assertOk()->assertJson(['held' => true, 'holder' => 't40']);
+        $this->assertNotNull(DB::table('auto_trade_lease')->value('heartbeat_at'));
+        $this->postJson('/internal/sentinel/auto-trade/lease', ['host' => 'home-pc'], $h)->assertOk()
+            ->assertJson(['held' => false, 'holder' => 't40']);  // asking never takes it over
+        $this->postJson('/internal/sentinel/auto-trade/lease', ['host' => 'bad host!'], $h)->assertStatus(422);
+        $this->artisan('auto-trade:lease', ['host' => 'home-pc'])->expectsOutputToContain('was t40')->assertSuccessful();
+        $this->postJson('/internal/sentinel/auto-trade/lease', ['host' => 't40'], $h)->assertJson(['held' => false, 'holder' => 'home-pc']);
     }
 
     public function test_a_limit_entry_strategy_can_be_switched_on(): void

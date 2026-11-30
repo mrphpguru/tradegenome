@@ -47,6 +47,8 @@ def line(row: dict, offer: dict | None = None) -> str:
             return f"🟢 {w}: PLACED {side} {offer.get('qty')} @ {offer.get('avg')} · {note}"
         if st == "resting":
             return f"⏳ {w}: LIMIT {side} {o.get('total_quantity')} @ {o.get('price')} resting on CoinDCX · cancelled 05:30 IST if not filled"
+        if st == "closed":
+            return f"⚪ {w}: trade closed · {note}"
         if st == "expired":
             return f"⌛ {w}: not placed, the 2 min to Place were over"
         if st == "cancelled":

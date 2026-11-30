@@ -59,10 +59,13 @@ def oid(row: dict) -> str:
 class Runner:
     def __init__(self, settings: S.Settings, log: Log, sources, registry: dict, status_path: Path = STATUS,
                  kill_path: Path = kill.PATH, executor=None, offers_path: Path | None = None,
-                 approvals_path: Path | None = None) -> None:
+                 approvals_path: Path | None = None, lease=None) -> None:
         from bots.tradegenome_sentinel.auto import offers as O  # noqa: PLC0415
         self.settings, self.log, self.src, self.status_path, self.kill_path = settings, log, sources, status_path, kill_path
         self.executor = executor  # One-click Place after your PIN (auto/execute.py); None = no Place button
+        self.lease = lease  # auto/lease.Lease: beat every pass; only the holder sends
+        self.reconciled = False  # doc 99 §5: no approval is acted on until a first reconcile pass read CoinDCX cleanly
+        self.reconciled_at: int | None = None
         self.offers_path, self.approvals_path = offers_path or O.OFFERS, approvals_path or O.APPROVALS
         self.map = engines(registry)
         self.windows = windows(registry)
@@ -88,7 +91,10 @@ class Runner:
     def step(self, now_ms: int) -> list[dict]:
         """Approvals and resting limits first (also while OFF or STOPPED: a STOP must still cancel a resting limit),
         then new signals."""
-        changed = self.act(now_ms)
+        if self.lease is not None:
+            self.lease.beat()
+        changed = self.repair_all(now_ms)
+        changed += self.act(now_ms)
         out = self._decide_all(now_ms)
         self.offer(out, now_ms)
         self.tell(out + changed)
@@ -139,6 +145,31 @@ class Runner:
         O.save(book, self.offers_path)
         return []
 
+    RECONCILE_EVERY_MS = 15_000
+
+    def repair_all(self, now_ms: int) -> list[dict]:
+        """The reconciler (doc 99 §5): first at start, then every 15 s. Returns the decision rows whose card changed."""
+        from bots.tradegenome_sentinel.auto import offers as O  # noqa: PLC0415
+        if self.executor is None or (self.reconciled_at is not None and now_ms - self.reconciled_at < self.RECONCILE_EVERY_MS):
+            return []
+        self.reconciled_at = now_ms
+        book, moved = O.load(self.offers_path), set()
+        try:
+            for k, o in list(book.items()):
+                if o.get("state") == "resting" or not self.executor.states(k):
+                    continue  # resting limits are followed by act(); no intent = nothing was ever sent
+                new = self.executor.repair(o, now_ms)
+                if new != o:
+                    book[k] = new
+                    moved.add(k)
+                    print("AUTO reconcile", k, new["state"], new.get("note"), flush=True)
+            self.reconciled = True
+        except Exception as e:  # noqa: BLE001 - not clean: approvals wait for the next pass
+            print("AUTO reconcile failed", repr(e)[:200], flush=True)
+        if moved:
+            O.save(book, self.offers_path)
+        return [r for r in self.log.rows if oid(r) in moved]
+
     def act(self, now_ms: int) -> list[dict]:
         """Approvals (your PIN) → Place; resting limits → filled / cancelled; open offers past their time → expired.
         Returns the decision rows whose card must say something new."""
@@ -146,7 +177,7 @@ class Runner:
         if self.executor is None:
             return []
         book, moved = O.load(self.offers_path), set()
-        for a in O.approvals(self.approvals_path):
+        for a in (O.approvals(self.approvals_path) if self.reconciled else []):  # none before a clean reconcile
             o = book.get(str(a.get("id")))
             if o is not None:
                 book[o["id"]] = self.executor.place(o, now_ms)

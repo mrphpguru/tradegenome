@@ -373,3 +373,28 @@ strategy's tested window**, and the panel's untested filters **off for automatio
 | Safety checks that stay | version + health, market open, data fresh, spread, spike, chasing, stop side, trades a day, daily loss stop, losses in a row, weekly brake (half risk), margin / liquidation, open Sentinel trades, open orders, book busy, your hand, one idea one risk, the max quantity |
 
 A different exit or filter is a new strategy version through the lifecycle, never a panel setting.
+
+
+## 18 · Crash safety: the reconciler and the lease (built 30 Nov 2026)
+
+**Lease** (§4): table `auto_trade_lease` (one row). `php artisan auto-trade:lease <host>` on the machine is the only way
+to set or move it (no argument: shows the holder). The auto job (`auto/lease.py`) beats every 10 s
+(`POST internal/sentinel/auto-trade/lease {host}`, host = `socket.gethostname()`); it may send only while the last
+"held" is ≤ 30 s old. Asking never takes a lease over; no row = nobody sends. Place, the reconciler and the resting-limit
+follow-up all check it.
+
+**Reconciler** (§5, `Executor.repair`, `Runner.repair_all`): first at start, then every 15 s; ▶ Place approvals wait
+until one pass read CoinDCX cleanly. From each offer's last intent line:
+
+| Last line | CoinDCX shows | Done |
+|---|---|---|
+| sending / sent | a position (same side) | filled → SL (read back) or EXIT → target / own trail |
+| sending / sent (limit) | its resting limit | `sent` + resting, followed as usual |
+| sending / sent | nothing for 60 s | `lost`: "nothing is open" on the card |
+| filled | the position | its SL now, or EXIT |
+| filled | no position | `closed` |
+| protected / target / trail / sl_restored | position, SL there | nothing |
+| same | position, **SL gone** | SL put back (`sl_restored`), or EXIT; exit fails → `unprotected`, "close it NOW" |
+| same | no position | `closed` (card: ⚪ trade closed) |
+
+Never sends a new entry. A read failure leaves everything for the next pass.
