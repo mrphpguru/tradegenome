@@ -3,6 +3,10 @@
     python -m bots.tradegenome_sentinel.feedguard baseline [--days 30]   Z0: per underlying, expected / complete /
                                                                           partial / missing minutes over past days
     python -m bots.tradegenome_sentinel.feedguard plan                   the expected capture, as Laravel gives it
+    python -m bots.tradegenome_sentinel.feedguard restart-viewers [all | xau natgas …] [--no-wait]
+                                       THE way a deploy restarts chart viewers: the Feed Guard restarts them one at a
+                                       time, each only once the previous is live again (never `systemctl restart`
+                                       them all at once: 30 Nov 2026, load 10 and "feed late" on every market)
 """
 from __future__ import annotations
 
@@ -46,9 +50,46 @@ def baseline(days: int) -> None:
     print("worst days (missing minutes): " + ", ".join(f"{d} {n} {m}" for m, d, n in sorted(worst, reverse=True)[:12]))
 
 
+def restart_viewers(keys: list[str], wait: bool) -> None:
+    import json
+    import time
+
+    from bots.tradegenome_sentinel.feedguard.viewers import ROLL_TIMEOUT, RestartRequests
+
+    logs = db.REPO / "storage/bot-sentinel/logs"
+    queued = RestartRequests(logs / "viewer_restart_request.json").add(keys or ["all"])
+    print(f"asked the Feed Guard to restart, one at a time: {', '.join(queued)}")
+    if not wait:
+        return
+    deadline = time.time() + 6 * 2 * ROLL_TIMEOUT.total_seconds()
+    seen_busy, last = False, None
+    while time.time() < deadline:
+        time.sleep(10)
+        try:
+            markets = json.loads((logs / "feed_health.json").read_text(encoding="utf-8"))["markets"]
+        except (OSError, ValueError, KeyError):
+            continue
+        busy = {n: m.get("guard") for n, m in markets.items() if m.get("guard") in ("restarting", "queued for restart")}
+        pending = (logs / "viewer_restart_request.json").exists()
+        line = ", ".join(f"{n}: {g}" for n, g in busy.items()) or "all live"
+        if line != last:
+            print(time.strftime("%H:%M:%S"), line, flush=True)
+            last = line
+        seen_busy = seen_busy or bool(busy)
+        if seen_busy and not busy and not pending:
+            fixing = [n for n, m in markets.items() if m.get("guard") == "fixing"]
+            print("done" + (f" — the guard is still fixing: {', '.join(fixing)} (its Telegram message follows it)" if fixing else
+                            ": every viewer is live again"))
+            return
+    print("still going after the time limit — see storage/bot-sentinel/logs/feed_health.json and the guard's messages")
+
+
 def main(argv: list[str]) -> None:
-    if not argv or argv[0] not in ("baseline", "plan"):
+    if not argv or argv[0] not in ("baseline", "plan", "restart-viewers"):
         raise SystemExit(__doc__)
+    if argv[0] == "restart-viewers":
+        restart_viewers([a for a in argv[1:] if not a.startswith("--")], wait="--no-wait" not in argv)
+        return
     if argv[0] == "plan":
         p = chains.load_plan()
         for i in p.items:

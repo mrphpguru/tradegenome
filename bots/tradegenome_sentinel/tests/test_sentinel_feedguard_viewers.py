@@ -72,3 +72,58 @@ def test_mysql_down_is_started_by_the_guard():
         clock["t"] = T0 + timedelta(seconds=30 * k)
         w.tick(clock["t"])
     assert restarts == [("start", "mysql")] and io.msgs[1].startswith("✅ MySQL not running on the T40")
+
+
+# ---- restarts (owner 30 Nov 2026: two deploys restarted all six viewers at once; "feed guard must take care") ----
+
+def test_a_deploy_restart_goes_one_viewer_at_a_time_each_after_the_last_is_live():
+    clock, io, restarts = {"t": T0}, IO(), []
+    restarted_at: dict[str, datetime] = {}
+    asks = [["all"]]
+
+    def status(port, now):
+        key = FEEDS[port][1]
+        at = restarted_at.get(key)
+        return None if at and now - at < timedelta(seconds=60) else fresh(now)
+
+    def restart(unit, verb="restart"):
+        restarts.append((unit, clock["t"]))
+        restarted_at[unit.rsplit("-", 1)[1]] = clock["t"]
+        return True, "ok"
+
+    w = ViewerWatch(Board(io.post, io.edit), FEEDS, lambda port: status(port, clock["t"]), lambda: True,
+                    restart=restart, requests=lambda: asks.pop() if asks else [])
+    states = []
+    for k in range(12):
+        clock["t"] = T0 + timedelta(seconds=30 * k)
+        w.tick(clock["t"])
+        states.append(dict(w.guard_state))
+    assert [u for u, _ in restarts] == ["sentinel@viewer-btc", "sentinel@viewer-xag"]
+    assert restarts[1][1] - restarts[0][1] >= timedelta(seconds=60)   # the second only once the first was live
+    assert {"bitcoin": "restarting", "silver": "queued for restart"} in states
+    assert io.n == 0   # a planned restart that comes back is no incident
+
+
+def test_a_viewer_restarted_by_hand_is_restarting_not_a_fault_then_a_fault_at_once_if_not_back():
+    clock, io, restarts = {"t": T0}, IO(), []
+    started = T0   # someone ran systemctl restart at T0; silver never comes back
+    w = ViewerWatch(Board(io.post, io.edit), FEEDS,
+                    lambda port: None if port == 8772 else fresh(clock["t"]), lambda: True,
+                    restart=lambda unit, verb="restart": (restarts.append(unit) or (True, "ok")),
+                    started_age=lambda key: (clock["t"] - started).total_seconds() if key == "xag" else 3600)
+    for k in range(6):   # the first 3 min: restarting, no message, no repair
+        clock["t"] = T0 + timedelta(seconds=30 * k)
+        w.tick(clock["t"])
+        assert w.guard_state.get("silver") == "restarting"
+    assert io.n == 0 and restarts == []
+    clock["t"] = T0 + timedelta(minutes=3)
+    w.tick(clock["t"])
+    assert restarts == ["sentinel@viewer-xag"] and io.n == 1   # at once, not after the usual 3 more minutes
+    assert "since its restart" in io.msgs[1] and w.guard_state.get("silver") == "fixing"
+
+
+def test_restart_requests_merge_and_are_taken_once(tmp_path):
+    from bots.tradegenome_sentinel.feedguard.viewers import RestartRequests
+    r = RestartRequests(tmp_path / "req.json")
+    assert r.add(["xau"]) == ["xau"] and r.add(["xau", "btc"]) == ["xau", "btc"]
+    assert r.take() == ["xau", "btc"] and r.take() == []

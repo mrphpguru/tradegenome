@@ -107,14 +107,16 @@ def main() -> None:
     state = {p: {"build_bad_since": None, "build_alerted": False} for p in FEEDS}
     from bots.tradegenome_sentinel import appmap
     from bots.tradegenome_sentinel.feedguard.incident import telegram_board
-    from bots.tradegenome_sentinel.feedguard.viewers import ViewerWatch
+    from bots.tradegenome_sentinel.feedguard.viewers import RestartRequests, ViewerWatch, unit_age
 
     def viewer_link(port):
         try:
             return appmap.app_url(port, "?mode=live") or appmap.local_url(port, "/?mode=live")
         except Exception:  # noqa: BLE001
             return None
-    viewers = ViewerWatch(telegram_board(lambda m: log(m, "feed_alerts.log"), "viewers"), FEEDS, status, db_up, link=viewer_link)
+    viewers = ViewerWatch(telegram_board(lambda m: log(m, "feed_alerts.log"), "viewers"), FEEDS, status, db_up, link=viewer_link,
+                          started_age=unit_age, requests=RestartRequests(LOGS / "viewer_restart_request.json").take,
+                          note=lambda m: log(m))
     from bots.tradegenome_sentinel.alerts import notify
     from bots.tradegenome_sentinel.feedguard.keys import KeyWatch
 
@@ -172,7 +174,8 @@ def main() -> None:
             health[name] = {"port": port, "state": s.get("state") if s else "NO ANSWER",
                             "session_open": bool(s and s.get("session_open")),
                             "latest_completed_close": s.get("latest_completed_close") if s else None,
-                            "build": b.get("state") if b else None, "build_reason": b.get("reason") if b else None}
+                            "build": b.get("state") if b else None, "build_reason": b.get("reason") if b else None,
+                            "guard": viewers.guard_state.get(name)}
         (LOGS / "feed_health.json").write_text(json.dumps({"checked_utc": t.isoformat(), "stale_after_minutes": STALE_MINUTES,
                                                            "markets": health, "ecc_errors_since_boot": ecc}, indent=2), encoding="utf-8")
         time.sleep(10)

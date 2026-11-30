@@ -163,10 +163,14 @@ const ICON = {
 const svg = (name) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[name]}</svg>`;
 
 function marketState(m) {
-  if (m.state === "DOWN") return ["bad", "Not running"];
+  // the Feed Guard's own word first: a restart it is following is not a fault, a fault it is fixing says so
+  if (m.guard === "restarting" && (m.state === "DOWN" || m.state === "STARTING" || !m.fresh)) return ["idle", "Restarting · back in a minute"];
+  if (m.guard === "queued for restart" && !m.fresh && m.session !== false) return ["idle", "Restart queued"];
+  const fixing = m.guard === "fixing" ? " · guard fixing" : "";
+  if (m.state === "DOWN") return ["bad", "Not running" + fixing];
   if (m.state === "STARTING") return ["warn", "Starting"];
   if (m.session === false) return ["idle", "Market closed"];
-  if (!m.fresh) return ["warn", "Feed late"];
+  if (!m.fresh) return ["warn", "Feed late" + fixing];
   return ["good", m.building ? "Live · levels loading" : "Live"];
 }
 
@@ -224,8 +228,10 @@ function renderStatus(d) {
   if (sys.mysql === false) issues.push("MySQL is off (open Laragon, press Start All)");
   if (sys.alerts_age != null && sys.alerts_age > 10) issues.push("alerts look stopped");
   const ok = !issues.length && ms.length;
+  const restarting = ms.filter((m) => marketState(m)[1].startsWith("Restart")).map((m) => m.name);
+  const calm = restarting.length ? ` · restarting ${restarting.join(", ")} (the Feed Guard is following it)` : "";
   const row = (cls, label) => `<span class="sys"><span class="dot ${cls}"></span>${label}</span>`;
-  $("status").innerHTML = `<div class="big"><span class="dot ${ok ? "good" : issues.length ? "warn" : ""}"></span>${ok ? "Everything is running" : esc(issues.join(" · ") || "Checking…")}</div>` +
+  $("status").innerHTML = `<div class="big"><span class="dot ${ok ? "good" : issues.length ? "warn" : ""}"></span>${ok ? "Everything is running" + esc(calm) : esc(issues.join(" · ") || "Checking…")}</div>` +
     row(open.length === ms.length && ms.length ? "good" : "warn", `Feeds ${open.length} of ${ms.length}`) +
     row(sys.mysql ? "good" : "bad", sys.mysql ? "MySQL" : "MySQL off") +
     row(sys.alerts_age != null && sys.alerts_age <= 10 ? "good" : "warn", "Alerts") +

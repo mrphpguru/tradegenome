@@ -9,11 +9,23 @@ Every 30 s each market viewer is asked for /api/live/status:
                  restarted, else that viewer is restarted at 4 min; again every 5 min (at most 3).
   MYSQL DOWN     2 min → incident; `systemctl start mysql` once, then every 5 min.
 A quiet market (no trades, no error) is given QUIET_GRACE before it counts. Fixed = answering with fresh data again.
+
+RESTARTS (owner 30 Nov 2026: "feed guard must take care"). Two deploys restarted all six viewers at once (21:45 and
+21:47 IST): the T40 ran at load 10, the home page said "feed late" for ~4 min, and the guard, waiting out its fault
+timers, neither said nor did anything. Now:
+  · a deploy asks the GUARD to restart viewers (`python -m bots.tradegenome_sentinel.feedguard restart-viewers`): one at
+    a time, the next only once the previous answers with fresh data (at most ROLL_TIMEOUT each);
+  · any viewer whose unit started less than START_GRACE ago is "restarting" — never a fault, shown as such;
+  · still not live when START_GRACE ends → a fault AT ONCE (incident + restart now), not after the usual waits.
+`guard_state` (market name -> restarting / queued for restart / fixing) goes into feed_health.json for the home page.
 """
 from __future__ import annotations
 
+import json
 import subprocess
+import time
 from datetime import datetime, timedelta
+from pathlib import Path
 
 from bots.tradegenome_sentinel.feedguard.incident import Board, Incident
 
@@ -23,6 +35,44 @@ RETRY_EVERY = timedelta(minutes=5)
 MAX_RESTARTS = 3
 STALE_MINUTES = 3
 QUIET_GRACE = timedelta(minutes=2)
+START_GRACE = timedelta(minutes=3)     # a viewer rebuilds and polls its first live minute in ~1-2 min
+ROLL_TIMEOUT = timedelta(minutes=3)    # a rolling restart moves on after this even if one viewer stays down
+
+
+def unit_age(mkey: str) -> float | None:
+    """Seconds since sentinel@viewer-<mkey> (re)started, from systemd (None: unknown / not running)."""
+    try:
+        p = subprocess.run(["systemctl", "show", "-p", "ActiveEnterTimestampMonotonic", "--value", f"sentinel@viewer-{mkey}"],
+                           capture_output=True, text=True, timeout=10)
+        started = int((p.stdout or "0").strip() or 0)
+    except (subprocess.TimeoutExpired, ValueError, OSError):
+        return None
+    return time.monotonic() - started / 1e6 if started else None
+
+
+class RestartRequests:
+    """The file a deploy writes to ask the guard for viewer restarts (one JSON list of market keys)."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+
+    def add(self, keys: list[str]) -> list[str]:
+        have = self.peek()
+        merged = have + [k for k in keys if k not in have]
+        self.path.write_text(json.dumps(merged), encoding="utf-8")
+        return merged
+
+    def peek(self) -> list[str]:
+        try:
+            return [str(k) for k in json.loads(self.path.read_text(encoding="utf-8"))]
+        except (OSError, ValueError):
+            return []
+
+    def take(self) -> list[str]:
+        keys = self.peek()
+        if keys:
+            self.path.unlink(missing_ok=True)
+        return keys
 
 
 def restart_unit(unit: str, verb: str = "restart") -> tuple[bool, str]:
@@ -35,9 +85,16 @@ def restart_unit(unit: str, verb: str = "restart") -> tuple[bool, str]:
 
 class ViewerWatch:
     def __init__(self, board: Board, feeds: dict[int, tuple[str, str]], status, db_up, restart=restart_unit,
-                 link=lambda port: None) -> None:
+                 link=lambda port: None, started_age=None, requests=None, note=None) -> None:
         self.board, self.feeds, self.status, self.db_up = board, feeds, status, db_up
         self.restart, self.link = restart, link
+        self.started_age = started_age or (lambda mkey: None)   # seconds since the viewer's unit started
+        self.requests = requests or (lambda: [])                 # market keys a deploy asked to restart
+        self.note = note or (lambda text: None)                  # one line to the guard's log
+        self.queue: list[str] = []                               # rolling restart: still to do
+        self.rolling: tuple[str, datetime] | None = None         # rolling restart: (market key, restarted at)
+        self.was_restarting: set[str] = set()
+        self.guard_state: dict[str, str] = {}
         self.bad_since: dict[str, datetime] = {}      # key -> first bad look
         self.quiet_since: dict[int, datetime] = {}
         self.restarts: dict[str, list[datetime]] = {}
@@ -46,26 +103,45 @@ class ViewerWatch:
     # ---- one look (every ~30 s) ---------------------------------------------------------------------------------
     def tick(self, now: datetime) -> dict:
         problems: dict[str, tuple[str, str, str, int | None, str]] = {}   # key -> (kind, title, detail, port, market key)
+        looks = {port: self.status(port) for port in self.feeds}
+        self._roll(now, looks)
+        self.guard_state = {name: "queued for restart" for _, (name, key) in self.feeds.items() if key in self.queue}
         for port, (name, key) in self.feeds.items():
-            s = self.status(port)
-            if not s:
-                self.health[name] = None
-                problems[f"viewer:{key}"] = ("viewer", f"Chart page not answering — {name}", f"the {name} viewer (port {port}) "
-                                             "does not answer /api/live/status", port, key)
-                continue
+            s = looks[port]
             self.health[name] = s
+            live = bool(s) and (bool(s.get("feed_fresh")) or not s.get("session_open"))
+            age = self.started_age(key)
+            restarting = (self.rolling is not None and self.rolling[0] == key) or (age is not None and age < START_GRACE.total_seconds())
+            if restarting and not live:
+                self.guard_state[name] = "restarting"
+                self.was_restarting.add(key)
+                for k in (f"viewer:{key}", f"stale:{key}"):
+                    self.bad_since.pop(k, None)
+                self.quiet_since.pop(port, None)
+                continue
+            just_started = key in self.was_restarting
+            self.was_restarting.discard(key)
+            if not s:
+                problems[f"viewer:{key}"] = ("viewer", f"Chart page not answering — {name}", f"the {name} viewer (port {port}) "
+                                             "does not answer /api/live/status" + (" since its restart" if just_started else ""), port, key)
+                if just_started:   # not back within START_GRACE of a restart: a fault now, no further waiting
+                    self.bad_since.setdefault(f"viewer:{key}", now - RESTART_AFTER["viewer"])
+                continue
             if not s.get("session_open"):
                 self.quiet_since.pop(port, None)
                 continue
-            age = None
+            mins = None
             if s.get("latest_completed_close"):
-                age = (now - datetime.fromisoformat(s["latest_completed_close"].replace("Z", "+00:00"))).total_seconds() / 60
+                mins = (now - datetime.fromisoformat(s["latest_completed_close"].replace("Z", "+00:00"))).total_seconds() / 60
             why = None
             if not s.get("feed_fresh"):
                 why = f"feed not fresh ({s.get('last_error') or 'no trades'})"
-            elif age is not None and age > STALE_MINUTES:
-                why = f"newest minute {int(age)} min old"
-            if why and not s.get("feed_fresh") and not s.get("last_error"):   # quiet market, no error
+            elif mins is not None and mins > STALE_MINUTES:
+                why = f"newest minute {int(mins)} min old"
+            if why and just_started:
+                why += f" {int(START_GRACE.total_seconds() // 60)} min after its restart"
+                self.bad_since.setdefault(f"stale:{key}", now - RESTART_AFTER["stale"])
+            elif why and not s.get("feed_fresh") and not s.get("last_error"):   # quiet market, no error
                 self.quiet_since.setdefault(port, now)
                 if now - self.quiet_since[port] < QUIET_GRACE:
                     continue
@@ -90,6 +166,9 @@ class ViewerWatch:
             inc.detail = detail
             self._repair(k, kind, mkey, inc, first, now, problems)
             self.board.show(inc, now)
+            name = next((n for _, (n, key) in self.feeds.items() if key == mkey), None)
+            if name:
+                self.guard_state[name] = "fixing"
         for k in [k for k in self.bad_since if k not in problems]:
             del self.bad_since[k]
             self.restarts.pop(k, None)
@@ -99,6 +178,33 @@ class ViewerWatch:
                 self.board.fix(k, now)
         self.board.tick(now)
         return {"problems": sorted(problems)}
+
+    def _roll(self, now: datetime, looks: dict) -> None:
+        """A deploy's restarts, one viewer at a time: the next only when the last answers with fresh data again."""
+        known = {key for _, (_, key) in self.feeds.items()}
+        for key in self.requests():
+            key = str(key)
+            targets = sorted(known) if key == "all" else [key] if key in known else []
+            self.queue += [t for t in targets if t not in self.queue and (self.rolling is None or self.rolling[0] != t)]
+        if self.rolling is not None:
+            key, since = self.rolling
+            port = next(p for p, (_, k) in self.feeds.items() if k == key)
+            s = looks.get(port)
+            if s and (s.get("feed_fresh") or not s.get("session_open")):
+                self.note(f"rolling restart: {key} live again {int((now - since).total_seconds())} s after its restart")
+                self.rolling = None
+            elif now - since >= ROLL_TIMEOUT:
+                self.note(f"rolling restart: {key} not live {int(ROLL_TIMEOUT.total_seconds() // 60)} min after its restart"
+                          " — the fault check takes it over; moving on")
+                self.rolling = None
+            else:
+                return
+        if self.queue:
+            key = self.queue.pop(0)
+            ok, out = self.restart(f"sentinel@viewer-{key}")
+            self.note(f"rolling restart: restart sentinel@viewer-{key} → {'done' if ok else 'FAILED: ' + out}"
+                      + (f" ({len(self.queue)} to go)" if self.queue else " (last one)"))
+            self.rolling = (key, now)
 
     def _repair(self, k, kind, mkey, inc, first, now, problems) -> None:
         done = self.restarts.setdefault(k, [])

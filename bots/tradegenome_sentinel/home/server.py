@@ -97,7 +97,19 @@ def port_open(port: int) -> bool:
         return s.connect_ex((appmap.load()["local_host"], port)) == 0
 
 
-def market_row(m) -> dict:
+def guard_states() -> dict[int, str]:
+    """What the Feed Guard is doing per market (restarting / queued for restart / fixing), from its 30-s health file;
+    nothing when that file is older than 2 min (then the guard itself is not running and the card says so plainly)."""
+    try:
+        d = json.loads((STORAGE / "logs" / "feed_health.json").read_text(encoding="utf-8"))
+        if time.time() - datetime.fromisoformat(d["checked_utc"]).timestamp() > 120:
+            return {}
+        return {int(v["port"]): v["guard"] for v in (d.get("markets") or {}).values() if v.get("guard") and v.get("port")}
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+
+
+def market_row(m, guard: dict[int, str] | None = None) -> dict:
     row = {"key": m.key, "name": NAMES.get(m.key, m.label.title()), "label": m.label, "pair": m.pair, "port": m.port, "dp": m.dp}
     try:
         s = _get_json(m.port, "/api/live/status", 6)
@@ -105,6 +117,7 @@ def market_row(m) -> dict:
                    last_close=s.get("latest_completed_close"), error=s.get("last_error"), building=not s.get("facts_asof"))
     except Exception:  # noqa: BLE001  - a viewer that is starting or stopped is what this card reports, not an error
         row.update(state="STARTING" if port_open(m.port) else "DOWN", fresh=False, session=None, last_close=None, error=None, building=True)
+    row["guard"] = (guard or {}).get(m.port)
     row.update(candles(m))
     return row
 
@@ -241,9 +254,10 @@ class State:
 
     def refresh_live(self) -> None:
         results: dict[str, dict] = {}
+        guard = guard_states()
 
         def one(m):
-            results[m.key] = market_row(m)
+            results[m.key] = market_row(m, guard)
 
         threads = [threading.Thread(target=one, args=(m,), daemon=True) for m in alerts_store.MARKETS.values()]
         for t in threads:
