@@ -1,6 +1,6 @@
 ---
 name: ema20-reclaim-5m-research
-description: "30 Nov: EMA20 reclaim/pullback/break 5M scalp — no pass on 6 markets; crude + EMA50 trend is the one candidate, owner to decide"
+description: "30 Nov: EMA20 reclaim/pullback/break 5M scalp — no pass on 6 markets; crude + EMA50 trend is the one candidate failed its sealed one-shot (30 Nov); owner to choose delete/archive"
 metadata:
   type: project
 ---
@@ -16,5 +16,6 @@ line (incl. random control, best-3 removal, 4M/6M gross PF > 1). Fees only 8–1
 beyond the random 95th percentile (1.36). EMA50 trend helps gross R on all four CME-type markets, not crypto.
 
 **Why:** the reclaim pattern alone carries no direction; a trend filter is the only thing that helped.
-**How to apply:** crude's sealed data (1 Aug → 3 Nov) is still untouched — use it only for one frozen v0.2 run with
-the owner's yes. Related: [[ema-5-9-hammer-research]], [[feedback-experiment-isolation-deletion]].
+**Sealed one-shot 30 Nov (owner yes):** v0.2 on crude 1 Aug → 3 Nov: 112 trades, 37.5 % won, PF 0.98 net / 1.18 gross,
+−0.53 pts → FAIL. Crude's sealed data up to 3 Nov is now USED (only live recordings after it are clean).
+**How to apply:** don't re-run crude v0.2; a later idea is a new version tested on new data (forward/paper). Related: [[ema-5-9-hammer-research]], [[feedback-experiment-isolation-deletion]].
