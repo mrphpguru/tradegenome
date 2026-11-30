@@ -21,6 +21,9 @@ return [
     // The auto job's state (doc 99 §13), read-only for the panel: status.json (what the job sees) and the STOP file.
     'auto_root' => env('SENTINEL_AUTO_ROOT', storage_path('bot-sentinel/auto')),
 
+    // Sentinel's logs folder, read-only: the Feed Guard's key checks for the Connections page (docs/api-work/19).
+    'logs_root' => env('SENTINEL_LOGS_ROOT', storage_path('bot-sentinel/logs')),
+
     // Sentinel's strategy registry (doc 49), read-only: the strategies and markets the auto trade panel lists (doc 98).
     'registry_path' => env('SENTINEL_REGISTRY_PATH', base_path('bots/tradegenome_sentinel/strategies/registry.json')),
 

@@ -72,6 +72,12 @@
                     'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3.75 7.5A2.25 2.25 0 0 1 6 5.25h12A2.25 2.25 0 0 1 20.25 7.5v9A2.25 2.25 0 0 1 18 18.75H6A2.25 2.25 0 0 1 3.75 16.5v-9Z M20.25 10.5h-4.5a1.5 1.5 0 0 0 0 3h4.5"/>',
                 ],
                 [
+                    'label'  => 'Connections',
+                    'href'   => route('connections'),
+                    'active' => request()->routeIs('connections'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M15.75 5.25a3 3 0 0 1 3 3m3 0a6 6 0 0 1-7.03 5.91c-.57-.1-1.17.03-1.58.44L11.25 17.5H9v2.25H6.75V22H3v-3.37c0-.6.24-1.17.66-1.59l5.1-5.1c.41-.41.54-1.01.44-1.58A6 6 0 1 1 21.75 8.25Z"/>',
+                ],
+                [
                     'label'  => 'Auto trade',
                     'href'   => route('auto-trade'),
                     'active' => request()->routeIs('auto-trade'),

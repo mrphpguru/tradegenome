@@ -21,7 +21,6 @@ import urllib.error
 import urllib.request
 
 from bots.tradegenome_sentinel.account.client import BASE, sign
-from bots.tradegenome_sentinel.store.db import SENTINEL_ENV, _read_env
 
 TPSL_PATH = "/exchange/v1/derivatives/futures/positions/create_tpsl"
 EXIT_PATH = "/exchange/v1/derivatives/futures/positions/exit"
@@ -37,8 +36,9 @@ class OrderError(RuntimeError):
 
 
 def credentials() -> tuple[str, str]:
-    env = _read_env(SENTINEL_ENV)
-    return env.get("COINDCX_TRADE_KEY", ""), env.get("COINDCX_TRADE_SECRET", "")
+    """The trade key: TradeGenome's Connections page, else .env (account/credentials.py, docs/api-work/19)."""
+    from bots.tradegenome_sentinel.account import credentials as keys  # noqa: PLC0415
+    return keys.get("coindcx_trade")
 
 
 def body(position_id: str, stop: str) -> dict:
@@ -52,7 +52,7 @@ def _post(path: str, params: dict, opener, creds) -> dict:
         raise OrderError(f"refused: {path} is not one of the position stop loss, target, exit, cancel or book endpoints")
     key, secret = creds or credentials()
     if not key or not secret:
-        raise OrderError("no trade key: COINDCX_TRADE_KEY / COINDCX_TRADE_SECRET are not set in bots/tradegenome_sentinel/.env")
+        raise OrderError("no trade key: save it on TradeGenome → Connections (or COINDCX_TRADE_KEY / SECRET in bots/tradegenome_sentinel/.env)")
     payload, sig = sign({**params, "timestamp": int(time.time() * 1000)}, secret)
     req = urllib.request.Request(BASE + path, data=payload, method="POST",
                                  headers={"Content-Type": "application/json", "X-AUTH-APIKEY": key,

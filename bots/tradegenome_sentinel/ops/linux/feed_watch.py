@@ -120,7 +120,8 @@ def main() -> None:
 
     def remind(inc, text):  # a NEW message (an edit never rings), quoting the incident
         notify.telegram_post(text, reply_to=inc.msg_id, bot=inc.bot)
-    keys = KeyWatch(telegram_board(lambda m: log(m, "feed_alerts.log"), "keys"), remind=remind)
+    from bots.tradegenome_sentinel.feedguard.keys import HEALTH as KEYS_HEALTH
+    keys = KeyWatch(telegram_board(lambda m: log(m, "feed_alerts.log"), "keys"), remind=remind, health_path=KEYS_HEALTH)
     import threading
     from bots.tradegenome_sentinel.feedguard.readiness import Readiness
     readiness = Readiness(telegram_board(lambda m: log(m, "feed_alerts.log"), "readiness"))

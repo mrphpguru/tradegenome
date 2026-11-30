@@ -17,7 +17,6 @@ import time
 import urllib.error
 import urllib.request
 
-from bots.tradegenome_sentinel.store.db import SENTINEL_ENV, _read_env
 
 BASE = "https://api.coindcx.com"
 READ_ONLY = frozenset({
@@ -35,8 +34,9 @@ class AccountError(RuntimeError):
 
 
 def credentials() -> tuple[str, str]:
-    env = _read_env(SENTINEL_ENV)
-    return env.get("COINDCX_API_KEY", ""), env.get("COINDCX_API_SECRET", "")
+    """The read key: TradeGenome's Connections page, else .env (account/credentials.py, docs/api-work/19)."""
+    from bots.tradegenome_sentinel.account import credentials as keys  # noqa: PLC0415
+    return keys.get("coindcx_read")
 
 
 def sign(body: dict, secret: str) -> tuple[bytes, str]:

@@ -13,6 +13,7 @@ use App\Http\Controllers\FuturesCurveController;
 use App\Http\Controllers\FyersCallbackController;
 use App\Http\Controllers\Internal\SentinelAccountController;
 use App\Http\Controllers\Internal\SentinelAutoTradeController;
+use App\Http\Controllers\Internal\SentinelCredentialController;
 use App\Http\Controllers\Internal\SentinelTradeController;
 use App\Http\Controllers\LiquidityChartController;
 use App\Http\Controllers\StructureChartController;
@@ -60,6 +61,8 @@ Route::prefix('internal/sentinel')->group(function () {
     Route::get('/auto-trade/changes', [SentinelAutoTradeController::class, 'changes']);  // the Telegram line + Undo
     Route::post('/auto-trade/changes/cancel', [SentinelAutoTradeController::class, 'cancel']);
     Route::post('/auto-trade/stop', [SentinelAutoTradeController::class, 'stop']);  // /stop: it can only stop
+    // an API key kept in TradeGenome, for Sentinel on this machine only (docs/api-work/19_BROKER_CONNECTIONS.md)
+    Route::get('/credentials/{slot}', [SentinelCredentialController::class, 'show'])->where('slot', '[a-z0-9_]+');
 });
 
 // Fyers OAuth redirect target (the app's registered redirect_uri). Unauthenticated by necessity —
@@ -154,6 +157,11 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::view('/account', 'admin.account.index')
         ->middleware('verified')
         ->name('account');
+
+    // Broker connections: every API key in one place, write-only, with its status (docs/api-work/19)
+    Route::view('/connections', 'admin.connections.index')
+        ->middleware('verified')
+        ->name('connections');
 
     // Auto trade control panel: modes, Default and per-strategy rules, limits, change wait, history (doc 98)
     Route::view('/auto-trade', 'admin.auto-trade.index')

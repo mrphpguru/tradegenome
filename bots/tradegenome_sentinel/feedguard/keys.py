@@ -14,9 +14,12 @@ Fixed = every check passes again: the message says FIXED and the reminders stop.
 """
 from __future__ import annotations
 
+import json
+import os
 import time
 import urllib.request
 from datetime import datetime, timedelta
+from pathlib import Path
 
 from bots.tradegenome_sentinel.feedguard.incident import Board, Incident
 
@@ -26,6 +29,8 @@ UNREACHABLE_AFTER = timedelta(minutes=5)
 LOTS_STALE = timedelta(minutes=10)
 RETRY_EVERY = timedelta(minutes=10)
 MAX_RESTARTS = 3
+IP_EVERY = timedelta(minutes=10)
+HEALTH = Path(__file__).resolve().parents[3] / "storage" / "bot-sentinel" / "logs" / "keys_health.json"  # the Connections page reads it
 KEYS = (("read", "Read key (COINDCX_API_KEY): balances, positions, orders"),
         ("trade", "Trade key (COINDCX_TRADE_KEY): Place SL, Close, trailing SL, auto trade"))
 
@@ -62,7 +67,8 @@ def refused(e: Exception) -> bool:
 
 
 class KeyWatch:
-    def __init__(self, board: Board, read=_read, ip=public_ip, lots_age=lots_age_s, restart=None, remind=None) -> None:
+    def __init__(self, board: Board, read=_read, ip=public_ip, lots_age=lots_age_s, restart=None, remind=None,
+                 health_path: Path | None = None) -> None:
         from bots.tradegenome_sentinel.feedguard.viewers import restart_unit  # noqa: PLC0415
         self.board, self.read, self.ip, self.lots_age = board, read, ip, lots_age
         self.restart = restart or restart_unit
@@ -72,6 +78,10 @@ class KeyWatch:
         self.reminded: dict[str, datetime] = {}
         self.restarts: list[datetime] = []
         self.health: dict = {}
+        self.health_path = health_path
+        self.since: dict[str, datetime] = {}
+        self.ip_now: str | None = None
+        self.ip_at: datetime | None = None
 
     def tick(self, now: datetime) -> dict:
         if self.last and now - self.last < CHECK_EVERY:
@@ -132,7 +142,32 @@ class KeyWatch:
             self.restarts.clear()
         self.board.tick(now)
         self.health["problems"] = sorted(problems)
+        self._write(now)
         return self.health
+
+    def _write(self, now: datetime) -> None:
+        """keys_health.json for the Connections page (docs/api-work/19): per key ok / the refusal and since when, IP."""
+        if self.health_path is None:
+            return
+        if self.ip_at is None or now - self.ip_at >= IP_EVERY:
+            self.ip_now, self.ip_at = self.ip() or self.ip_now, now
+        keys = {}
+        for which, _ in KEYS:
+            ok = self.health.get(which) == "ok"
+            if ok:
+                self.since.pop(which, None)
+            else:
+                self.since.setdefault(which, now)
+            keys[which] = {"ok": ok, "why": None if ok else self.health.get(which),
+                           "since": None if ok else self.since[which].isoformat()}
+        doc = {"keys": keys, "ip": self.ip_now, "checked_at": now.isoformat(), "lots_age_s": self.health.get("lots_age_s")}
+        try:
+            self.health_path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.health_path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(doc), encoding="utf-8")
+            os.replace(tmp, self.health_path)
+        except OSError:
+            pass
 
     def _restart_account(self, inc: Incident, now: datetime) -> None:
         if self.restarts and now - self.restarts[-1] < RETRY_EVERY:
