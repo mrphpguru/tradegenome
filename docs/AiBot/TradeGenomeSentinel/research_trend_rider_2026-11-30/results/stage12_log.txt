@@ -1,0 +1,80 @@
+tr-0.1           gold   n=  79 win=34.2 PF=1.204 gPF=1.379 net=130.4868 h1/h2=151.4967/-21.0099 woB3=-24.4247 r95=1.391 dd=-130.1627 fee%=6.5 hold=46.0 exits={'stop': 48, 'target': 26, 'trend_exit': 5, 'end': 0} 
+tr-0.1           silver n= 140 win=26.4 PF=0.83 gPF=0.949 net=-7.2044 h1/h2=-2.8174/-4.387 woB3=-13.8736 r95=1.208 dd=-8.9885 fee%=7.0 hold=52.0 exits={'stop': 95, 'target': 35, 'trend_exit': 10, 'end': 0} 
+tr-0.1           crude  n=  88 win=29.5 PF=1.044 gPF=1.181 net=1.3204 h1/h2=5.4105/-4.0901 woB3=-7.8223 r95=1.294 dd=-10.0029 fee%=6.1 hold=40.5 exits={'stop': 60, 'target': 26, 'trend_exit': 2, 'end': 0} 
+tr-0.1           natgas n=  19 win=15.8 PF=0.34 gPF=0.41 net=-0.2431 h1/h2=-0.071/-0.1721 woB3=-0.3681 r95=1.929 dd=-0.292 fee%=11.3 hold=60.0 exits={'stop': 15, 'target': 3, 'trend_exit': 1, 'end': 0} 
+tr-0.1           btc    n=  16 win=31.2 PF=1.569 gPF=1.943 net=3584.4275 h1/h2=2539.3297/1045.0979 woB3=-3340.9267 r95=2.265 dd=-1979.0129 fee%=9.1 hold=64.0 exits={'stop': 10, 'target': 5, 'trend_exit': 1, 'end': 0} 
+tr-0.1           eth    n=  25 win=20.0 PF=0.583 gPF=0.71 net=-174.9565 h1/h2=-196.4602/21.5037 woB3=-344.1595 r95=1.173 dd=-245.0009 fee%=11.3 hold=48.0 exits={'stop': 19, 'target': 5, 'trend_exit': 1, 'end': 0} 
+  => tr-0.1: CME passed [], none below 0.9: False -> fail
+
+trend=1h         gold   n=  69 win=36.2 PF=1.246 gPF=1.407 net=148.8118 h1/h2=185.6202/-36.8084 woB3=-6.0997 r95=1.465 dd=-128.397 fee%=5.8 hold=58.0 exits={'stop': 44, 'target': 25, 'trend_exit': 0, 'end': 0} 
+trend=1h         silver n= 112 win=22.3 PF=0.71 gPF=0.802 net=-11.1806 h1/h2=-5.4926/-5.688 woB3=-17.4306 r95=1.217 dd=-14.7543 fee%=6.6 hold=43.0 exits={'stop': 87, 'target': 25, 'trend_exit': 0, 'end': 0} 
+trend=1h         crude  n=  91 win=30.8 PF=1.168 gPF=1.316 net=5.155 h1/h2=5.7584/-0.6034 woB3=-5.7339 r95=1.402 dd=-6.5029 fee%=5.7 hold=48.0 exits={'stop': 63, 'target': 28, 'trend_exit': 0, 'end': 0} 
+trend=1h         natgas n=  19 win=21.1 PF=0.525 gPF=0.633 net=-0.1611 h1/h2=-0.0306/-0.1306 woB3=-0.3002 r95=2.218 dd=-0.2856 fee%=10.6 hold=53.0 exits={'stop': 15, 'target': 4, 'trend_exit': 0, 'end': 0} 
+trend=1h         btc    n=  15 win=33.3 PF=1.565 gPF=1.892 net=3566.0794 h1/h2=3313.4238/252.6557 woB3=-3359.2748 r95=3.103 dd=-2964.2511 fee%=8.2 hold=52.0 exits={'stop': 10, 'target': 5, 'trend_exit': 0, 'end': 0} 
+trend=1h         eth    n=  24 win=20.8 PF=0.5 gPF=0.604 net=-213.9976 h1/h2=-224.6448/10.6472 woB3=-362.5162 r95=0.78 dd=-226.7882 fee%=10.8 hold=53.0 exits={'stop': 19, 'target': 5, 'trend_exit': 0, 'end': 0} 
+  => trend=1h: CME passed [], none below 0.9: False -> fail
+
+trend=both       gold   n=  47 win=40.4 PF=1.593 gPF=1.811 net=211.3534 h1/h2=248.8077/-37.4544 woB3=56.4418 r95=1.622 dd=-69.7946 fee%=5.8 hold=39.0 exits={'stop': 25, 'target': 18, 'trend_exit': 4, 'end': 0} 
+trend=both       silver n=  80 win=27.5 PF=0.88 gPF=0.997 net=-3.0617 h1/h2=-1.3125/-1.7492 woB3=-9.2433 r95=1.557 dd=-6.7762 fee%=6.4 hold=43.0 exits={'stop': 55, 'target': 21, 'trend_exit': 4, 'end': 0} 
+trend=both       crude  n=  62 win=32.3 PF=1.314 gPF=1.488 net=6.111 h1/h2=6.4492/-0.3381 woB3=-3.0317 r95=1.486 dd=-4.1339 fee%=5.8 hold=50.0 exits={'stop': 40, 'target': 20, 'trend_exit': 2, 'end': 0} 
+trend=both       natgas n=  13 win=23.1 PF=0.517 gPF=0.62 net=-0.1169 h1/h2=-0.0488/-0.068 woB3=-0.2419 r95=2.871 dd=-0.1879 fee%=10.2 hold=61.0 exits={'stop': 10, 'target': 3, 'trend_exit': 0, 'end': 0} 
+trend=both       btc    n=  10 win=50.0 PF=3.29 gPF=4.001 net=6878.6668 h1/h2=5264.1743/1614.4925 woB3=-46.6874 r95=4.303 dd=-1835.756 fee%=6.7 hold=94.0 exits={'stop': 5, 'target': 5, 'trend_exit': 0, 'end': 0} 
+trend=both       eth    n=  17 win=23.5 PF=0.612 gPF=0.738 net=-113.839 h1/h2=-135.3428/21.5037 woB3=-262.3577 r95=0.972 dd=-174.1276 fee%=10.3 hold=48.0 exits={'stop': 13, 'target': 4, 'trend_exit': 0, 'end': 0} 
+  => trend=both: CME passed [], none below 0.9: False -> fail
+
+conf=0.0         gold   n= 157 win=23.6 PF=0.942 gPF=1.104 net=-68.5719 h1/h2=-47.2087/-21.3632 woB3=-250.4837 r95=0.995 dd=-368.969 fee%=8.0 hold=38.0 exits={'stop': 113, 'target': 33, 'trend_exit': 11, 'end': 0} 
+conf=0.0         silver n= 227 win=23.3 PF=0.974 gPF=1.137 net=-1.4871 h1/h2=1.4335/-2.9205 woB3=-11.6189 r95=1.108 dd=-9.8711 fee%=7.8 hold=49.0 exits={'stop': 163, 'target': 45, 'trend_exit': 19, 'end': 0} 
+conf=0.0         crude  n= 162 win=22.2 PF=0.952 gPF=1.097 net=-2.382 h1/h2=2.7772/-5.1592 woB3=-14.0617 r95=1.001 dd=-11.4041 fee%=7.2 hold=36.5 exits={'stop': 124, 'target': 32, 'trend_exit': 6, 'end': 0} 
+conf=0.0         natgas n=  32 win=15.6 PF=0.408 gPF=0.505 net=-0.3087 h1/h2=-0.0391/-0.2697 woB3=-0.4656 r95=0.64 dd=-0.3611 fee%=13.0 hold=92.0 exits={'stop': 25, 'target': 4, 'trend_exit': 3, 'end': 0} 
+conf=0.0         btc    n=  36 win=13.9 PF=0.841 gPF=1.092 net=-2147.0545 h1/h2=-2258.3325/111.278 woB3=-10098.7028 r95=1.302 dd=-5810.1094 fee%=13.9 hold=65.0 exits={'stop': 29, 'target': 5, 'trend_exit': 2, 'end': 0} 
+conf=0.0         eth    n=  62 win=16.1 PF=0.668 gPF=0.843 net=-273.101 h1/h2=-284.3719/11.2709 woB3=-479.7607 r95=1.157 dd=-328.8915 fee%=13.2 hold=53.0 exits={'stop': 49, 'target': 10, 'trend_exit': 3, 'end': 0} 
+  => conf=0.0: CME passed [], none below 0.9: False -> fail
+
+conf=0.75        gold   n=  56 win=41.1 PF=1.252 gPF=1.44 net=106.0973 h1/h2=2.7202/103.3771 woB3=-17.7041 r95=1.44 dd=-98.5987 fee%=6.7 hold=51.5 exits={'stop': 31, 'target': 22, 'trend_exit': 3, 'end': 0} 
+conf=0.75        silver n=  99 win=23.2 PF=0.57 gPF=0.651 net=-14.3318 h1/h2=-6.7398/-7.5919 woB3=-18.8623 r95=1.101 dd=-15.8882 fee%=7.4 hold=48.0 exits={'stop': 70, 'target': 22, 'trend_exit': 7, 'end': 0} 
+conf=0.75        crude  n=  55 win=25.5 PF=0.53 gPF=0.597 net=-11.0983 h1/h2=-5.1603/-5.9379 woB3=-15.0646 r95=1.135 dd=-12.3205 fee%=6.5 hold=46.0 exits={'stop': 41, 'target': 14, 'trend_exit': 0, 'end': 0} 
+conf=0.75        natgas n=   9 win=22.2 PF=0.448 gPF=0.536 net=-0.0977 h1/h2=-0.0057/-0.092 woB3=-0.1602 r95=4.457 dd=-0.1406 fee%=10.1 hold=57.0 exits={'stop': 6, 'target': 2, 'trend_exit': 1, 'end': 0} 
+conf=0.75        btc    n=   9 win=44.4 PF=1.761 gPF=2.074 net=3181.5724 h1/h2=1946.914/1234.6584 woB3=-2920.5886 r95=2.598 dd=-1806.1631 fee%=7.1 hold=52.0 exits={'stop': 5, 'target': 4, 'trend_exit': 0, 'end': 0} 
+conf=0.75        eth    n=  17 win=23.5 PF=0.508 gPF=0.6 net=-172.7143 h1/h2=-212.9432/40.2289 woB3=-321.955 r95=1.456 dd=-225.3322 fee%=9.3 hold=47.0 exits={'stop': 12, 'target': 4, 'trend_exit': 1, 'end': 0} 
+  => conf=0.75: CME passed [], none below 0.9: False -> fail
+
+target=3.0       gold   n=  81 win=43.2 PF=1.336 gPF=1.548 net=190.513 h1/h2=116.437/74.076 woB3=72.2124 r95=1.381 dd=-106.0349 fee%=7.0 hold=33.0 exits={'stop': 44, 'target': 35, 'trend_exit': 2, 'end': 0} 
+target=3.0       silver n= 140 win=38.6 PF=1.021 gPF=1.179 net=0.7726 h1/h2=2.9303/-2.1577 woB3=-4.3292 r95=1.274 dd=-5.5596 fee%=7.2 hold=42.5 exits={'stop': 84, 'target': 53, 'trend_exit': 3, 'end': 0} 
+target=3.0       crude  n=  89 win=34.8 PF=0.983 gPF=1.126 net=-0.4778 h1/h2=6.7421/-7.2199 woB3=-7.3473 r95=1.428 dd=-12.5323 fee%=6.8 hold=38.0 exits={'stop': 57, 'target': 31, 'trend_exit': 1, 'end': 0} 
+target=3.0       natgas n=  19 win=15.8 PF=0.236 gPF=0.293 net=-0.2811 h1/h2=-0.095/-0.1861 woB3=-0.3681 r95=1.682 dd=-0.3134 fee%=12.4 hold=56.0 exits={'stop': 15, 'target': 3, 'trend_exit': 1, 'end': 0} 
+target=3.0       btc    n=  16 win=31.2 PF=1.101 gPF=1.388 net=634.2556 h1/h2=193.314/440.9416 woB3=-4235.4865 r95=1.756 dd=-1979.0129 fee%=11.2 hold=47.0 exits={'stop': 10, 'target': 5, 'trend_exit': 1, 'end': 0} 
+target=3.0       eth    n=  25 win=24.0 PF=0.547 gPF=0.677 net=-182.5879 h1/h2=-190.9638/8.376 woB3=-315.1616 r95=1.175 dd=-204.8749 fee%=11.9 hold=40.0 exits={'stop': 19, 'target': 6, 'trend_exit': 0, 'end': 0} 
+  => target=3.0: CME passed [], none below 0.9: False -> fail
+
+target=None      gold   n=  70 win=22.9 PF=1.381 gPF=1.566 net=233.2858 h1/h2=275.9885/-42.7026 woB3=-220.2809 r95=3.517 dd=-122.515 fee%=5.6 hold=68.5 exits={'stop': 47, 'target': 0, 'trend_exit': 23, 'end': 0} 
+target=None      silver n= 122 win=14.8 PF=1.032 gPF=1.164 net=1.2663 h1/h2=1.7815/-0.5152 woB3=-20.8026 r95=1.331 dd=-9.5403 fee%=5.9 hold=72.5 exits={'stop': 91, 'target': 0, 'trend_exit': 31, 'end': 0} 
+target=None      crude  n=  81 win=18.5 PF=0.697 gPF=0.789 net=-9.1477 h1/h2=-1.2128/-7.9349 woB3=-19.4757 r95=1.196 dd=-17.1847 fee%=6.8 hold=45.0 exits={'stop': 60, 'target': 0, 'trend_exit': 21, 'end': 0} 
+target=None      natgas n=  19 win=15.8 PF=0.372 gPF=0.447 net=-0.2311 h1/h2=-0.038/-0.1931 woB3=-0.3681 r95=0.0 dd=-0.2809 fee%=11.0 hold=60.0 exits={'stop': 15, 'target': 0, 'trend_exit': 4, 'end': 0} 
+target=None      btc    n=  15 win=26.7 PF=1.312 gPF=1.622 net=1966.0901 h1/h2=2934.2794/-968.1893 woB3=-6274.8231 r95=0.0 dd=-3059.3675 fee%=9.6 hold=76.0 exits={'stop': 10, 'target': 0, 'trend_exit': 5, 'end': 0} 
+target=None      eth    n=  21 win=14.3 PF=0.111 gPF=0.17 net=-293.8213 h1/h2=-270.7487/-23.0726 woB3=-330.5101 r95=0.0 dd=-293.8213 fee%=17.8 hold=72.0 exits={'stop': 15, 'target': 0, 'trend_exit': 6, 'end': 0} 
+  => target=None: CME passed [], none below 0.9: False -> fail
+
+deadline=False   gold   n=  78 win=35.9 PF=1.159 gPF=1.314 net=108.5548 h1/h2=99.9924/8.5624 woB3=-46.3568 r95=1.341 dd=-146.8219 fee%=6.1 hold=50.0 exits={'stop': 44, 'target': 27, 'trend_exit': 7, 'end': 0} 
+deadline=False   silver n= 139 win=28.8 PF=0.828 gPF=0.939 net=-7.716 h1/h2=-3.7851/-3.9309 woB3=-14.3851 r95=1.158 dd=-9.5 fee%=6.5 hold=66.0 exits={'stop': 86, 'target': 37, 'trend_exit': 16, 'end': 0} 
+deadline=False   crude  n=  88 win=31.8 PF=1.1 gPF=1.237 net=3.0909 h1/h2=7.7485/-4.6576 woB3=-7.1387 r95=1.288 dd=-10.0485 fee%=5.7 hold=48.0 exits={'stop': 58, 'target': 27, 'trend_exit': 3, 'end': 0} 
+deadline=False   natgas n=  18 win=16.7 PF=0.323 gPF=0.384 net=-0.2626 h1/h2=-0.083/-0.1796 woB3=-0.3876 r95=2.068 dd=-0.3089 fee%=10.2 hold=93.5 exits={'stop': 13, 'target': 3, 'trend_exit': 2, 'end': 0} 
+deadline=False   btc    n=  16 win=31.2 PF=1.303 gPF=1.564 net=2299.4266 h1/h2=1442.5427/856.884 woB3=-4625.9275 r95=1.959 dd=-2283.858 fee%=8.4 hold=112.5 exits={'stop': 9, 'target': 5, 'trend_exit': 2, 'end': 0} 
+deadline=False   eth    n=  25 win=24.0 PF=0.573 gPF=0.677 net=-215.093 h1/h2=-236.5967/21.5037 woB3=-384.2961 r95=1.25 dd=-294.9907 fee%=9.2 hold=64.0 exits={'stop': 18, 'target': 6, 'trend_exit': 1, 'end': 0} 
+  => deadline=False: CME passed [], none below 0.9: False -> fail
+
+trend_exit=False gold   n=  79 win=34.2 PF=1.166 gPF=1.326 net=112.8984 h1/h2=167.8017/-54.9033 woB3=-42.0131 r95=1.391 dd=-144.1013 fee%=6.2 hold=46.0 exits={'stop': 52, 'target': 27, 'trend_exit': 0, 'end': 0} 
+trend_exit=False silver n= 140 win=25.0 PF=0.752 gPF=0.852 net=-11.564 h1/h2=-3.9773/-7.5868 woB3=-18.2332 r95=1.208 dd=-13.1669 fee%=6.6 hold=52.0 exits={'stop': 105, 'target': 35, 'trend_exit': 0, 'end': 0} 
+trend_exit=False crude  n=  88 win=29.5 PF=1.009 gPF=1.138 net=0.2705 h1/h2=4.3607/-4.0901 woB3=-8.8722 r95=1.294 dd=-10.0029 fee%=6.0 hold=40.5 exits={'stop': 62, 'target': 26, 'trend_exit': 0, 'end': 0} 
+trend_exit=False natgas n=  19 win=15.8 PF=0.335 gPF=0.404 net=-0.2481 h1/h2=-0.071/-0.1771 woB3=-0.3731 r95=1.929 dd=-0.297 fee%=11.2 hold=60.0 exits={'stop': 16, 'target': 3, 'trend_exit': 0, 'end': 0} 
+trend_exit=False btc    n=  16 win=37.5 PF=1.815 gPF=2.23 net=4965.9422 h1/h2=3920.8443/1045.0979 woB3=-1959.412 r95=2.265 dd=-1979.0129 fee%=8.5 hold=64.0 exits={'stop': 10, 'target': 6, 'trend_exit': 0, 'end': 0} 
+trend_exit=False eth    n=  24 win=20.8 PF=0.575 gPF=0.693 net=-180.6108 h1/h2=-202.1145/21.5037 woB3=-349.8138 r95=1.201 dd=-250.6551 fee%=10.6 hold=48.0 exits={'stop': 19, 'target': 5, 'trend_exit': 0, 'end': 0} 
+  => trend_exit=False: CME passed [], none below 0.9: False -> fail
+
+timing=3         gold   n=  96 win=21.9 PF=0.698 gPF=0.798 net=-274.3233 h1/h2=-197.0283/-77.2951 woB3=-455.6275 r95=1.172 dd=-307.47 fee%=7.3 hold=34.0 exits={'stop': 74, 'target': 21, 'trend_exit': 1, 'end': 0} 
+timing=3         silver n= 139 win=28.8 PF=0.951 gPF=1.099 net=-1.8446 h1/h2=-1.9121/0.0675 woB3=-8.1401 r95=1.071 dd=-9.4378 fee%=7.3 hold=41.0 exits={'stop': 93, 'target': 40, 'trend_exit': 6, 'end': 0} 
+timing=3         crude  n= 116 win=30.2 PF=0.901 gPF=1.044 net=-3.4205 h1/h2=2.8448/-6.2653 woB3=-9.3112 r95=1.095 dd=-10.3452 fee%=7.5 hold=44.5 exits={'stop': 80, 'target': 35, 'trend_exit': 1, 'end': 0} 
+timing=3         natgas n=  19 win=31.6 PF=1.267 gPF=1.545 net=0.0689 h1/h2=-0.0235/0.0924 woB3=-0.1224 r95=1.847 dd=-0.0956 fee%=9.2 hold=66.0 exits={'stop': 13, 'target': 6, 'trend_exit': 0, 'end': 0} 
+timing=3         btc    n=  10 win=20.0 PF=0.54 gPF=0.669 net=-2426.5045 h1/h2=-1962.287/-464.2175 woB3=-4908.482 r95=1.604 dd=-3095.2219 fee%=12.3 hold=43.0 exits={'stop': 7, 'target': 2, 'trend_exit': 1, 'end': 0} 
+timing=3         eth    n=  22 win=40.9 PF=1.552 gPF=1.856 net=160.7311 h1/h2=101.1324/59.5987 woB3=-54.983 r95=1.536 dd=-117.8968 fee%=8.0 hold=35.5 exits={'stop': 12, 'target': 9, 'trend_exit': 1, 'end': 0} 
+  => timing=3: CME passed [], none below 0.9: False -> fail
+
