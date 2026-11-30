@@ -27,3 +27,5 @@ beyond the random 95th percentile (1.36). EMA50 trend helps gross R on all four 
 **Drill (30 Nov):** v0.3 replication on gold/silver/natgas/BTC/ETH FAILED (PF ≥ 1.10 on 0 of 5; gold 0.48) → crude v0.3 partly overfit; wide target travels, prior-run filter does not. v0.3 survives 3× slippage on crude. Only 15M EMA50 trend agrees in both crude halves. Lessons: [[strategy-research-lessons]].
 
 **Management (30 Nov):** BE/trails/partials all hurt; no-progress 30 min → stop −0.5R (+ EMA20 early exit) lifts v0.3 4R PF 1.64 → 1.78–1.82 in both halves (report §12).
+
+**Wait-then-enter (30 Nov):** +0.75R confirmation on v0.3: PF 2.02 (A 2.20 / B 1.77), 52 % won, stops 48 %, DD −3.7, net ≈ same with 111 trades (report §13).

@@ -18,5 +18,6 @@ on `exp/ema20-reclaim-5m`. The lessons that apply to EVERY new strategy:
 8. **Path study before exit tuning:** most losers are wrong from the start (no exit saves them); winners dip ~0.5R then run far, so break-even / half booking / time stops / tight trails usually hurt — test wide targets first. Wide targets also make a rule far less sensitive to slippage.
 9. **The edge in these patterns came from trend + letting winners run**, not from the candle pattern itself.
 10. **Break-even is usually the wrong tool; a no-progress deadline is the right one.** On crude every BE/trail/partial variant gave up 1.4–2.3× more on winners than it saved; "not +0.5R after 30 min → stop to −0.5R" helped in both halves. Report R saved vs R given up for every management rule.
+11. **Confirmation entry (wait for +0.5–0.75R beyond the trigger, same stop and target price) cuts stop-outs ~70 % → ~50 % and raises PF, but makes about the same money with fewer trades.** Test it for every new entry; never re-measure the target from the later entry.
 
 **Why:** two studies (29–30 Nov) spent 2 days learning these the hard way. **How to apply:** put 1–8 into every new pre-registration. Related: [[ema-5-9-hammer-research]], [[ema20-reclaim-5m-research]], [[feedback-experiment-isolation-deletion]].
