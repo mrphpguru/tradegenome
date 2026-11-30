@@ -23,3 +23,5 @@ beyond the random 95th percentile (1.36). EMA50 trend helps gross R on all four 
 **All data to 27 Nov + trails (30 Nov, exploratory):** v0.2 330 trades PF 1.15; forward 3–27 Nov PF 1.30 (30 trades). 3R target best (PF 1.37, positive dev/sealed/forward), 5M candle trail steadiest; break-even moves and 1R-behind-best worst. Live recorder data from 28 Nov on is the only clean data left for crude.
 
 **Deep study (30 Nov):** losers are mostly wrong from the start; winners dip ~0.5R then run ~5R in ~4h, so protection devices hurt. Only filter that holds in both halves: prior 2h run ≥ 0.5–1 ATR in trade direction. Candidate v0.3 = prior run ≥ 0.75 ATR + 4R (PF 1.64, 189 trades, all data, exploratory). Needs a forward paper record from 30 Nov.
+
+**Drill (30 Nov):** v0.3 replication on gold/silver/natgas/BTC/ETH FAILED (PF ≥ 1.10 on 0 of 5; gold 0.48) → crude v0.3 partly overfit; wide target travels, prior-run filter does not. v0.3 survives 3× slippage on crude. Only 15M EMA50 trend agrees in both crude halves. Lessons: [[strategy-research-lessons]].

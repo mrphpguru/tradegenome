@@ -87,3 +87,4 @@ File format: frontmatter `name` (kebab slug) / `description` (one line) / `metad
 - [No vendor mixing](feedback-no-vendor-mixing.md) — RULE 27 Nov: never fill a SmartAPI bar series from Fyers/others; minutes the vendor never published stay empty (accuracy beats completeness)
 - [EMA 5/9 cross hammer](ema-5-9-hammer-research.md) — 29 Nov: 1M/3M/5M scalp, no edge on 6 markets (596 configs, dev only); exp/ema-5-9-hammer ARCHIVED (owner will come back)
 - [EMA20 reclaim 5M](ema20-reclaim-5m-research.md) — 30 Nov: no pass on 6 markets (163 configs, dev); crude + EMA50 v0.2 FAILED sealed one-shot 30 Nov; owner: delete/archive
+- [Strategy research lessons](strategy-research-lessons.md) — RULES from the hammer + EMA20 studies for every new strategy: fees first, same-risk random control, islands, walk-forward, replicate on other markets, path study, let winners run
