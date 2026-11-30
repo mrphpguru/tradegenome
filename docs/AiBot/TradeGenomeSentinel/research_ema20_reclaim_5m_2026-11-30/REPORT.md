@@ -151,3 +151,55 @@ almost everything from April (+20, +22) and fail without their best 3 trades.
   positive in all three. Break-even moves (B2) and a tight trail (D) cut winners and do worst — as in doc 64.
 - Caveats: 8 exits on reused data (dev + sealed); forward is only 25–33 trades. T3 and C5 are candidates to watch
   forward, not proven rules. Next honest step = a forward paper record, no money.
+
+## 10 · Deep study: winners that turned into losers, then 14,028 combinations (30 Nov 2026, EXPLORATORY)
+
+Owner: "Not satisfied… analyse all win trades converted into loss, try to learn, try permutations and combinations."
+Plan `DEEP_PLAN.md` (`711ab762`). Scripts `deep_paths.py`, `deep_grid.py`, `deep_final.py`; results
+`results/deep_paths.md|csv`, `deep_grid.md|json`, `deep_final.json`.
+
+### What the paths say (380 entries, 1 Apr – 27 Nov)
+
+| Losers at 2R (228) | Trades | Median best move | Peak at | Stopped after |
+|---|---:|---:|---:|---:|
+| Never reached +0.5R ("wrong from the start") | 126 (55 %) | +0.18R | minute 1 | 14 min |
+| Reached +0.5…1R | 53 | +0.67R | 7 min | 27 min |
+| **Were ≥ +1R, then stopped ("converted")** | 49 (21 %) | +1.38R | 31 min | 74 min |
+| Winners (2R) | 151 | **+4.96R** | **230 min** | — |
+
+1. Most losers were never winners — no exit can save them; only the entry can.
+2. Winners first dip ≈ −0.46R, then run ≈ 5R over ≈ 4 hours. Break-even moves, half booking, time stops and tight
+   trails cut exactly those winners: in the grid every "protect" device lowers the result **in both halves**.
+3. The chance of reaching +xR before the stop gives expected R (before fees) +0.06 at 1R, +0.19 at 2R, +0.30 at 3R,
+   **+0.34 at 4R**, +0.18 at 5R.
+4. Winners vs losers at entry: the **move into the reclaim over the last 2 hours** (prior run, in the trade's
+   direction) is 1.31 ATR for winners vs 0.79–0.84 for losers. Losers are mostly reclaims that try to turn a falling
+   market; winners are dips **inside a move that is already going our way**.
+
+### Walk-forward grid (A = Apr–Jul, B = Aug–27 Nov)
+
+8 targets × 4 break-even × 8 trails × 3 half-bookings × 4 time stops (2,004 exits) × 7 filters. Exit rankings agree
+between halves (rank correlation 0.55–0.78), so the exit lesson is real structure: **wide target, no protection**.
+Of the filters, only **prior run** helps in both halves; EMA gap and IST hours look good on A and fade on B (overfit).
+
+### Finalists, one trade at a time (all data)
+
+| Version | Trades | Win % | PF net (gross) | Net pts | Worst DD | Without best 3 | PF A / B | Random share ≥ |
+|---|---:|---:|---|---:|---:|---:|---|---:|
+| v0.2 (2R) | 331 | 38.4 | 1.13 (1.34) | +10.4 | −8.5 | +2.2 | 1.20 / 1.04 | 10.5 % |
+| v0.2 + 4R | 300 | 26.7 | 1.40 (1.61) | +33.7 | −6.6 | +18.6 | 1.52 / 1.22 | 1.5 % |
+| prior ≥ 0.5 ATR, 4R | 206 | 29.1 | 1.50 (1.72) | +29.3 | −6.3 | +15.0 | 1.64 / 1.31 | 1.0 % |
+| **prior ≥ 0.75 ATR, 4R** | **189** | **31.2** | **1.64 (1.88)** | **+33.2** | **−5.5** | **+18.9** | **1.80 / 1.42** | **1.5 %** |
+| prior ≥ 1.0 ATR, 4R | 168 | 29.8 | 1.56 (1.79) | +26.6 | −7.3 | +12.3 | 1.72 / 1.35 | 2.5 % |
+| prior ≥ 0.75 ATR, 5R | 187 | 26.2 | 1.63 (1.86) | +33.8 | −8.5 | +15.9 | 1.67 / 1.56 | 2.5 % |
+| prior ≥ 1.5 ATR, 4R | 132 | 28.0 | 1.49 (1.69) | +18.9 | −7.0 | +4.6 | 1.82 / 1.07 | 5 % |
+
+Plateau: prior run 0.5–1.0 ATR × target 3–5R is positive in both halves everywhere (1.5 ATR starts to fade on B).
+**Candidate v0.3** = v0.2 entries + "the close of C0 is ≥ 0.75 ATR beyond the close 24 candles (2 h) earlier, in the
+trade's direction" + target 4R, no break-even, no trail. Months: Apr +11.6 · May +3.9 · Jun +3.8 · Jul +4.6 ·
+Aug +6.7 · Sep −2.5 · Oct +1.6 · Nov +3.8 (7 of 8 positive; v0.2: 5 of 8, tiny).
+
+**Honest limits:** the prior-run threshold was found by looking at all data (Part 1) before the folds, and ~14,000
+combinations were scored, so B is not a clean test. The plateau and the trader logic (buy dips in a move, let winners
+run) are what make it believable. Proof can only come from data nobody has seen: **crude from 30 Nov on**, as a
+pre-registered forward paper record (no money).
