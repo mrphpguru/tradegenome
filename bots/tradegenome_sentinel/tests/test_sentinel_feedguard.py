@@ -72,14 +72,15 @@ class FakeBoardIO:
         self.messages[mid] = text
 
 
-def guard(db, running=lambda run: False, answers=None, trading=True, relog=None):
+def guard(db, running=lambda run: False, answers=None, trading=True, relog=None, age=lambda run: None, stopped=None):
     from bots.tradegenome_sentinel.feedguard.incident import Board
     alerts, io = [], FakeBoardIO()
     answers = answers or Answers()
     relog = relog if relog is not None else []
     g = ChainGuard(alerts.append, logs=__import__("pathlib").Path("/tmp"), connect=db.connect, plan_loader=lambda: PLAN,
                    running=running, repull=answers, board=Board(io.post, io.edit),
-                   relogin=lambda: (relog.append(1) or (True, "CONNECTED")), trading=lambda *a: trading)
+                   relogin=lambda: (relog.append(1) or (True, "CONNECTED")), trading=lambda *a: trading,
+                   age=age, stop=lambda run: (stopped.append(run) if stopped is not None else None) or [4242])
     g.io, g.answers = io, answers
     return g, alerts, answers.calls
 
@@ -156,6 +157,54 @@ def test_a_whole_run_silent_at_the_open_is_one_message():
         g.tick(OPEN_NSE - timedelta(minutes=10) + timedelta(seconds=s))
     nse = [t for t in g.io.messages.values() if "NSE option chains" in t]
     assert len(nse) == 1 and "nothing since the open 09:15 IST — a holiday, or a feed fault?" in nse[0]
+
+
+def test_a_run_that_captured_the_open_then_stalled_is_an_outage_not_nothing_since_the_open():
+    """30 Nov 2026 09:00 IST: MCX 09:00 was captured, 09:01 and 09:03 lost — never 'nothing since the open'."""
+    db = FakeDB()
+    open_mcx = datetime(2026, 11, 23, 3, 30, tzinfo=UTC)
+    db.add("GOLD", open_mcx)
+    healthy_from = open_mcx + timedelta(minutes=4)
+    g, alerts, _ = guard(db)
+    g.tick(open_mcx - timedelta(minutes=1))
+    for s in range(0, 4 * 60, 10):
+        g.tick(open_mcx + timedelta(seconds=s))
+    for k in range(6):
+        db.add("GOLD", healthy_from + timedelta(minutes=k))
+    for s in range(4 * 60, 10 * 60, 10):
+        g.tick(open_mcx + timedelta(seconds=s))
+    texts = [t for t in g.io.messages.values() if "MCX" in t]
+    assert not any("nothing since the open" in t for t in texts)
+
+
+def test_a_capture_run_stuck_past_its_minute_is_stopped_and_named_as_the_cause():
+    """The run is alive 2 min later (blocked on database locks): stop it, say so, capture again on the main broker."""
+    db = FakeDB()
+    m0 = datetime(2026, 11, 23, 3, 30, tzinfo=UTC) + timedelta(minutes=30)
+    healthy(db, m0 - timedelta(minutes=10), 10)
+    healthy(db, m0, 4, skip={("GOLD", 0), ("GOLD", 1), ("GOLD", 2), ("GOLD", 3)})
+    ages, stopped = {"mcx": 130.0}, []
+    g, alerts, repulls = guard(db, age=lambda run: ages.get(run), stopped=stopped,
+                               answers=Answers(*["GOLD 2026-12-31 ok 450"] * 10))
+    g.running = lambda run: ages.get(run) is not None
+    g.tick(m0)
+    assert stopped == ["mcx"]
+    ages.clear()
+    for s in range(10, 5 * 60, 10):
+        g.tick(m0 + timedelta(seconds=s))
+    assert ("mcx", "smartapi", False) in repulls   # captured again on the main broker, not swapped away
+    text = next(t for t in g.io.messages.values() if "MCX" in t)
+    assert "stuck for 130 s" in text and "stopped it" in text
+    assert "busy with an earlier minute" in text and "Both brokers answered" not in text
+
+
+def test_a_run_inside_its_minute_is_never_stopped():
+    db = FakeDB()
+    stopped = []
+    g, _, _ = guard(db, age=lambda run: 40.0, stopped=stopped)
+    for s in range(0, 120, 10):
+        g.tick(datetime(2026, 11, 23, 4, 0, tzinfo=UTC) + timedelta(seconds=s))
+    assert stopped == []
 
 
 def test_nothing_is_judged_from_minutes_it_did_not_read():

@@ -6,6 +6,7 @@ use App\Domain\MarketData\Contracts\ChainCaptureProvider;
 use App\Domain\MarketData\ControlCenter\ActiveCollectionCatalog;
 use App\Domain\MarketData\DTOs\CapturedChain;
 use App\Domain\MarketData\Identity\Services\OptionIdentityRegistrar;
+use App\Domain\MarketData\Jobs\RegisterObservedOptionIdentitiesJob;
 use App\Domain\MarketData\Models\OptionChainCapture;
 use App\Domain\MarketData\OptionStructure\Pipeline\CaptureProcessor;
 use App\Domain\MarketData\Providers\AbstractChainCaptureProvider;
@@ -320,8 +321,9 @@ final class OptionChainCaptureService
      * non-backfillable; identity is fully recoverable by re-running the registrar. If those two
      * ever come into conflict the capture wins, so every error here is caught and logged.
      *
-     * Costs one indexed lookup per capture in the steady state, because {@see
-     * OptionIdentityRegistrar::unseen()} returns nothing once a board is known.
+     * The capture only CHECKS (one indexed lookup, nothing once a board is known); the writing is
+     * queued ({@see RegisterObservedOptionIdentitiesJob}). Registering a whole new board inline held
+     * hundreds of row locks inside the capture run and cost the MCX open two minutes (T40, 30 Nov 2026).
      */
     private function registerNewIdentities(CapturedChain $chain): void
     {
@@ -340,13 +342,10 @@ final class OptionChainCaptureService
             $new = $this->identities->unseen($contracts);
 
             if ($new !== []) {
-                $counts = $this->identities->registerObservedContracts($new);
-
-                Log::info('Registered canonical identity for newly observed option contracts', [
-                    'underlying' => $chain->underlying, 'expiry' => $chain->expiry,
-                    'contracts' => count($new), 'instruments' => $counts['instruments'],
-                    'rejected' => $counts['beyond_horizon'] + $counts['invalid_strike'] + $counts['skipped'],
-                ]);
+                RegisterObservedOptionIdentitiesJob::dispatch(
+                    $chain->segment, $chain->underlying, (string) $chain->expiry,
+                    array_values(array_map(fn (object $c) => $c->strike, $new)),
+                );
             }
         } catch (\Throwable $e) {
             // Never let identity cost us a capture — see the note above.

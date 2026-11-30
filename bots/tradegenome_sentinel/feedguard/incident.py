@@ -31,8 +31,10 @@ GUIDES: dict[str, tuple[str, list[str]]] = {
                 ["Check the broker's status page (an outage or a holiday?).",
                  "Market data → Provider master: is a request limit reached (Requests sent)?",
                  "laravel.log on the T40 shows each broker's error."]),
-    "stuck": ("The capture run is still running from an earlier minute (stuck).",
-              ["The guard releases a stuck scheduler lock by itself after two checks.",
+    "stuck": ("A capture run was still busy with an earlier minute (slow or blocked on database locks), so the next "
+              "minute could not start.",
+              ["The guard stops a run stuck past 105 s by itself and captures again on the main broker.",
+               "If it keeps coming back: laravel.log on the T40 — look for 'Deadlock' or 'Lock wait timeout'.",
                "On the T40: php artisan schedule:release-stale-locks --dry shows what is held."]),
     "disabled": ("Capture is switched off on the T40 (MARKETDATA_CAPTURE_ENABLED=false).",
                  ["Switch it on in the T40 .env, then php artisan config:cache."]),

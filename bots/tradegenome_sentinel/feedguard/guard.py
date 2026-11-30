@@ -23,6 +23,8 @@ open:
 from __future__ import annotations
 
 import json
+import os
+import signal
 import subprocess
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -45,23 +47,72 @@ def hm(t: datetime) -> str:
     return t.astimezone(timezone(timedelta(hours=5, minutes=30))).strftime("%H:%M")
 
 
-def run_is_running(run: str) -> bool:
-    """A capture process for this run is alive (then a re-pull would only double it)."""
+def _capture_pids(run: str) -> list[int]:
+    out = []
     for p in Path("/proc").iterdir():
         if not p.name.isdigit():
             continue
         try:
-            cmd = (p / "cmdline").read_bytes().replace(b"\0", b" ").decode(errors="ignore")
+            cmd = (p / "cmdline").read_bytes().split(b"\0")
         except OSError:
             continue
-        if "market:capture-chains" in cmd and f"--session={run}" in cmd:
-            return True
-    return False
+        # the php process itself (argv[0] php…), never its `sh -c` wrapper, which ends on its own after it
+        if cmd and b"php" in cmd[0].rsplit(b"/", 1)[-1] and b"market:capture-chains" in cmd \
+                and f"--session={run}".encode() in cmd:
+            out.append(int(p.name))
+    return out
+
+
+def run_is_running(run: str) -> bool:
+    """A capture process for this run is alive (then a re-pull would only double it)."""
+    return bool(_capture_pids(run))
+
+
+def _ages(run: str) -> dict[int, float]:
+    """pid -> seconds running, for this run's live capture processes."""
+    try:
+        uptime = float(Path("/proc/uptime").read_text().split()[0])
+        hz = os.sysconf("SC_CLK_TCK")
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for pid in _capture_pids(run):
+        try:
+            start = int(Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[19])
+        except (OSError, IndexError, ValueError):
+            continue
+        out[pid] = uptime - start / hz
+    return out
+
+
+def run_age(run: str) -> float | None:
+    """Seconds the OLDEST live capture process of this run has been running (None: none running)."""
+    ages = _ages(run)
+    return max(ages.values()) if ages else None
+
+
+def stop_run(run: str) -> list[int]:
+    """Stop this run's capture processes running longer than STUCK_AFTER_S (a healthy run beside one is left alone).
+    Safe: each saved minute is its own committed transaction (an unfinished one rolls back), the minute it was on is
+    already past, and its `sh -c` wrapper then runs schedule:finish, freeing the scheduler lock for the next minute."""
+    stopped = []
+    for pid, age in _ages(run).items():
+        if age < STUCK_AFTER_S:
+            continue
+        try:
+            os.kill(pid, signal.SIGKILL)
+            stopped.append(pid)
+        except OSError:
+            pass
+    return stopped
 
 
 BROKER = {"smartapi": "SmartAPI", "kotak": "Kotak Neo", "kotakneo": "Kotak Neo", "fyers": "Fyers"}
 VENUE = {"mcx_fo": "MCX", "nse_fo": "NSE", "bse_fo": "BSE"}
 ATTEMPT_TIMEOUT_S = 70
+# A capture run is one minute's work (MCX ~25 s). Past this it is stuck: at 120 s its scheduler lock expires and the
+# next run starts beside it, and two runs writing the same rows deadlock (T40, 30 Nov 2026 09:01 IST). Stopped first.
+STUCK_AFTER_S = 105
 
 
 def start_repull(run: str, provider: str, force: bool = False, logs: Path | None = None):
@@ -123,11 +174,14 @@ def bars_trading(conn, venue: str, now: datetime, cache: dict) -> bool:
 class ChainGuard:
     def __init__(self, alert, logs: Path, connect=db.connect, plan_loader=chains.load_plan, running=run_is_running,
                  repull=start_repull, board: Board | None = None, relogin=relogin, trading=bars_trading,
-                 link=page_link) -> None:
+                 link=page_link, age=run_age, stop=stop_run) -> None:
         self.alert, self.logs, self.connect = alert, logs, connect
         self.plan_loader, self.running, self.repull = plan_loader, running, repull
         self.board = board if board is not None else telegram_board(name="chains")
         self.relogin, self.trading, self.link = relogin, trading, link
+        self.age, self.stop = age, stop
+        self.seen_open: set[tuple[str, str]] = set()   # (run, day): some minute of this run captured today
+        self.recent_cause: dict[str, tuple[str, datetime]] = {}  # run -> last real fault seen (kind, when)
         self.attempts: dict[str, dict] = {}            # run -> the repair capture running now
         self.last_kind: dict[str, str] = {}            # run -> what the last repair answered
         self.last_provider: dict[str, str] = {}        # run -> broker of the last repair
@@ -185,6 +239,7 @@ class ChainGuard:
         if not open_items:
             return self._write(now, {"state": "markets closed"})
         lo = minute - timedelta(minutes=10)  # only the last minutes are ever judged or repeated
+        self._unstick(open_runs, minute)
         conn = self.connect()
         try:
             got = chains.captured(conn, lo, minute + timedelta(minutes=1))
@@ -222,7 +277,25 @@ class ChainGuard:
                 self.worked[run] = (a["provider"], a["force"])
             self._note(run, a["minute"], f"{a['label']} → {'✔ ' if kind == 'ok' else ''}{text}", None if kind == "ok" else kind)
 
+    def _unstick(self, open_runs, minute: datetime) -> None:
+        """A scheduled capture run alive past its minute holds the next minute and its database locks: stop it, so
+        the scheduler's next run (or the guard's repair) captures on time instead of queueing behind it."""
+        for run in open_runs:
+            if run in self.attempts:
+                continue   # the guard's own repair: _collect times it out
+            age = self.age(run)
+            if age is None or age < STUCK_AFTER_S:
+                continue
+            pids = self.stop(run)
+            if not pids:
+                continue
+            self.last_kind[run] = "stuck"
+            self._note(run, minute, f"capture run stuck for {int(age)} s (it blocks the next minute and holds database "
+                       f"locks) → stopped it; the next minute's run starts on time", "stuck")
+
     def _note(self, run: str, at: datetime, text: str, cause: str | None = None) -> None:
+        if cause:
+            self.recent_cause[run] = (cause, at)
         h = self.history.setdefault(run, [])
         h.append((at, text))
         self.history[run] = [x for x in h if x[0] >= at - timedelta(minutes=15)]
@@ -260,6 +333,8 @@ class ChainGuard:
                 if not force:
                     self._note(run, minute, f"no {venue or 'market'} bars in the last 6 min either — not forcing a capture")
                     continue
+            elif last == "stuck":
+                provider = primary   # the broker answered; the run was blocked — capture again on the main broker
             elif last == "login":
                 ok, tail = self.relogin()
                 self._note(run, minute, f"re-login (feed:ensure) → {'✔ done' if ok else 'FAILED'}: {tail}")
@@ -295,6 +370,8 @@ class ChainGuard:
                 rows = got.get((it.name, m), [])
                 v = chains.judge(it.expiry_count, [(e, s) for e, s, _ in rows])
                 self.judged[it.name] = last = m
+                if v != chains.MISSING:
+                    self.seen_open.add((it.run, m.date().isoformat()))
                 inc = self.incident.get(it.name)
                 if v == chains.COMPLETE:
                     self.partials[it.name] = 0
@@ -319,9 +396,18 @@ class ChainGuard:
         seg = next((i.segment for i in plan.items if i.run == run), "")
         prov = plan.runs[run].provider
         if inc is None:
+            cause = self.last_kind.get(run)
+            if cause in (None, "ok"):
+                seen = self.recent_cause.get(run)
+                if (self.age(run) or 0) >= 60:
+                    cause = "stuck"   # its run is still busy with an earlier minute: not a broker answer
+                elif seen and seen[1] >= since - timedelta(minutes=15):
+                    cause = seen[0]   # the fault the guard saw and acted on, not a guess
+                else:
+                    cause = "no_data"
             inc = Incident(key, title or f"{VENUE.get(seg, '')} option chains not captured".strip(),
                            f"{' · '.join(names)} — run {run}, broker {BROKER.get(prov, prov)}", since,
-                           cause=self.last_kind.get(run) if self.last_kind.get(run) not in (None, "ok") else "no_data",
+                           cause=cause,
                            kind="chains", link=self.link("admin/capture-status"))
             inc.actions = [x for x in self.history.get(run, []) if x[0] >= since - timedelta(minutes=1)]
             self.board.start(inc, now)
@@ -334,7 +420,10 @@ class ChainGuard:
             mins = chains.session_minutes(plan.runs[run], now.date())
             incs = [self.incident.get(n) for n in names]
             day = now.date().isoformat()
-            if mins and all(inc and inc["missing"] and inc["since"] <= mins[0] + timedelta(minutes=OPEN_GRACE_MIN + 1)
+            # "nothing since the open" only when truly nothing: a run that captured its first minute and then
+            # stalled is an outage, not a holiday (30 Nov 2026: 09:00 captured, 09:01 lost, called "nothing").
+            if mins and (run, day) not in self.seen_open and not self._captured_since_open(run, mins[0]) \
+                    and all(inc and inc["missing"] and inc["since"] <= mins[0] + timedelta(minutes=OPEN_GRACE_MIN + 1)
                             for inc in incs) and (run, day) not in self.silent_runs:
                 self.silent_runs.add((run, day))
                 for inc in incs:
@@ -378,6 +467,16 @@ class ChainGuard:
             self.digest = []
         if now - self.digest_at >= DIGEST_EVERY:
             self.digest_at = now
+
+    def _captured_since_open(self, run: str, start: datetime) -> bool:
+        """Read from the data, not from what was judged: the open's own minutes fall in the grace period, unjudged."""
+        names = {i.name for i in (self.plan.items if self.plan else ()) if i.run == run}
+        conn = self.connect()
+        try:
+            got = chains.captured(conn, start, start + timedelta(minutes=OPEN_GRACE_MIN + 2))
+        finally:
+            conn.close()
+        return any(u in names and rows for (u, _), rows in got.items())
 
     def _view(self, it) -> dict:
         inc = self.incident.get(it.name)

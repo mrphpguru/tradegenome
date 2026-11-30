@@ -127,6 +127,65 @@ class LiveOptionIdentityTest extends TestCase
         $this->assertSame(1, DB::table('option_chain_strikes')->where('capture_id', $capture->id)->count());
     }
 
+    /**
+     * T40, 30 Nov 2026: registering a whole new board inside the capture held hundreds of row locks, overran the
+     * run, and two runs deadlocked. The capture now only checks and queues; it writes no identity itself.
+     */
+    public function test_a_new_board_is_queued_for_registration_never_registered_inside_the_capture(): void
+    {
+        \Illuminate\Support\Facades\Queue::fake();
+
+        $capture = $this->persistChain([24000.0, 24050.0, 24100.0]);
+
+        $this->assertNotNull($capture->id);
+        $this->assertSame(0, Instrument::where('kind', 'option')->count(), 'no identity written by the capture run');
+        \Illuminate\Support\Facades\Queue::assertPushed(
+            \App\Domain\MarketData\Jobs\RegisterObservedOptionIdentitiesJob::class,
+            fn ($job) => $job->underlying === 'NIFTY' && $job->expiry === self::EXPIRY && count($job->strikes) === 3,
+        );
+    }
+
+    /** A known board queues nothing, so the steady state costs one lookup per capture. */
+    public function test_a_known_board_queues_nothing(): void
+    {
+        app(OptionIdentityRegistrar::class)->registerObservedContracts($this->contracts([24000]));
+        \Illuminate\Support\Facades\Queue::fake();
+
+        $this->persistChain([24000.0]);
+
+        \Illuminate\Support\Facades\Queue::assertNothingPushed();
+    }
+
+    /** The job registers the board in small batches; one registration per (underlying, expiry) at a time. */
+    public function test_the_job_registers_a_large_board_in_batches_and_is_unique_per_board(): void
+    {
+        $strikes = range(20000, 20000 + 50 * 44, 50);   // 45 strikes → 3 batches
+        $job = new \App\Domain\MarketData\Jobs\RegisterObservedOptionIdentitiesJob('nse_fo', 'NIFTY', self::EXPIRY, $strikes);
+
+        $this->assertSame('NIFTY|'.self::EXPIRY, $job->uniqueId());
+        app()->call([$job, 'handle']);
+
+        $this->assertSame(90, Instrument::where('kind', 'option')->count(), 'CE + PE for every strike');
+        app()->call([$job, 'handle']);   // a repeat changes nothing
+        $this->assertSame(90, Instrument::where('kind', 'option')->count());
+    }
+
+    /** @param list<float> $strikes */
+    private function persistChain(array $strikes): OptionChainCapture
+    {
+        $chain = new \App\Domain\MarketData\DTOs\CapturedChain(
+            underlying: 'NIFTY', segment: 'nse_fo', expiry: self::EXPIRY,
+            futureRef: 24000.0, futureOi: 100, atm: 24000.0,
+            rows: array_map(fn ($s) => ['strike' => $s, 'ce_oi' => 1, 'ce_ltp' => 10.0, 'ce_volume' => 1,
+                'pe_oi' => 1, 'pe_ltp' => 9.0, 'pe_volume' => 1], $strikes),
+            quotedLegs: 2 * count($strikes), status: 'ok',
+        );
+        $service = app(\App\Domain\MarketData\Services\OptionChainCaptureService::class);
+        $method = new \ReflectionMethod($service, 'persist');
+
+        return $method->invoke($service, $chain, 'kotak', \Carbon\CarbonImmutable::now()->startOfMinute());
+    }
+
     /** @param list<float|int> $strikes @return list<object> */
     private function contracts(array $strikes): array
     {
