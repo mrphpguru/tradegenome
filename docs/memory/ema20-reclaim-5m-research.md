@@ -19,3 +19,5 @@ beyond the random 95th percentile (1.36). EMA50 trend helps gross R on all four 
 **Sealed one-shot 30 Nov (owner yes):** v0.2 on crude 1 Aug → 3 Nov: 112 trades, 37.5 % won, PF 0.98 net / 1.18 gross,
 −0.53 pts → FAIL. Crude's sealed data up to 3 Nov is now USED (only live recordings after it are clean).
 **How to apply:** don't re-run crude v0.2; a later idea is a new version tested on new data (forward/paper). Related: [[ema-5-9-hammer-research]], [[feedback-experiment-isolation-deletion]].
+
+**All data to 27 Nov + trails (30 Nov, exploratory):** v0.2 330 trades PF 1.15; forward 3–27 Nov PF 1.30 (30 trades). 3R target best (PF 1.37, positive dev/sealed/forward), 5M candle trail steadiest; break-even moves and 1R-behind-best worst. Live recorder data from 28 Nov on is the only clean data left for crude.
