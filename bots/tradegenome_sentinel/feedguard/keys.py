@@ -1,0 +1,147 @@
+"""CoinDCX keys and the account view, watched (owner 30 Nov 2026: "Feed Guard must take care of this. If a problem is
+found it must alert me on interval till fixed").
+
+Found 30 Nov: both CoinDCX keys were refused (HTTP 401 "Invalid credentials") for ~40 h after the home line's IP
+changed (the keys are bound to one IP), and nothing said so: Place SL, Close, the trailing SL and the auto job could not
+see a position. Every CHECK_EVERY this reads, with each key, the futures wallets (read-only; no order path is touched):
+
+  KEY REFUSED   401/403 twice in a row → one incident message (the Board edits it), the likely cause (IP changed) with
+                this line's public IP now, and what to do; a ringing reminder every REMIND_EVERY until both keys read.
+  NOT REACHABLE any other failure for UNREACHABLE_AFTER → the same, cause "CoinDCX not reachable".
+  ACCOUNT VIEW  the lots view the account job writes is older than LOTS_STALE while the keys read → the account job
+                is restarted once, then every RETRY_EVERY (at most MAX_RESTARTS), with reminders as above.
+Fixed = every check passes again: the message says FIXED and the reminders stop.
+"""
+from __future__ import annotations
+
+import time
+import urllib.request
+from datetime import datetime, timedelta
+
+from bots.tradegenome_sentinel.feedguard.incident import Board, Incident
+
+CHECK_EVERY = timedelta(seconds=60)
+REMIND_EVERY = timedelta(minutes=30)
+UNREACHABLE_AFTER = timedelta(minutes=5)
+LOTS_STALE = timedelta(minutes=10)
+RETRY_EVERY = timedelta(minutes=10)
+MAX_RESTARTS = 3
+KEYS = (("read", "Read key (COINDCX_API_KEY): balances, positions, orders"),
+        ("trade", "Trade key (COINDCX_TRADE_KEY): Place SL, Close, trailing SL, auto trade"))
+
+
+def _read(which: str) -> None:
+    from bots.tradegenome_sentinel.account import client  # noqa: PLC0415
+    creds = None
+    if which == "trade":
+        from bots.tradegenome_sentinel.protect import orders  # noqa: PLC0415
+        creds = orders.credentials()
+    client.wallets(creds=creds)
+
+
+def public_ip(opener=urllib.request.urlopen) -> str | None:
+    """This line's public IP now (the keys must be bound to it). Nothing is sent but the request itself."""
+    try:
+        with opener("https://api.ipify.org", timeout=5) as r:
+            return r.read().decode().strip()[:45] or None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def lots_age_s() -> float | None:
+    from bots.tradegenome_sentinel.account.lots import LOTS_VIEW  # noqa: PLC0415
+    try:
+        return time.time() - LOTS_VIEW.stat().st_mtime
+    except OSError:
+        return None
+
+
+def refused(e: Exception) -> bool:
+    s = str(e)
+    return "HTTP 401" in s or "HTTP 403" in s or "Invalid credentials" in s
+
+
+class KeyWatch:
+    def __init__(self, board: Board, read=_read, ip=public_ip, lots_age=lots_age_s, restart=None, remind=None) -> None:
+        from bots.tradegenome_sentinel.feedguard.viewers import restart_unit  # noqa: PLC0415
+        self.board, self.read, self.ip, self.lots_age = board, read, ip, lots_age
+        self.restart = restart or restart_unit
+        self.remind = remind  # remind(inc, text): a new ringing message under the incident
+        self.last: datetime | None = None
+        self.bad: dict[str, tuple[datetime, int, str]] = {}  # key -> (first bad, looks in a row, why)
+        self.reminded: dict[str, datetime] = {}
+        self.restarts: list[datetime] = []
+        self.health: dict = {}
+
+    def tick(self, now: datetime) -> dict:
+        if self.last and now - self.last < CHECK_EVERY:
+            return self.health
+        self.last = now
+        problems: dict[str, tuple[str, str, str, str]] = {}  # key -> (title, detail, cause, kind)
+        ok_keys = 0
+        for which, label in KEYS:
+            try:
+                self.read(which)
+                ok_keys += 1
+                self.health[which] = "ok"
+                continue
+            except Exception as e:  # noqa: BLE001 - every failure is a finding
+                why = str(e)[:160]
+                self.health[which] = why
+            first, n, _ = self.bad.get(f"key:{which}", (now, 0, ""))
+            self.bad[f"key:{which}"] = (first, n + 1, why)
+            if refused(Exception(why)) and n + 1 >= 2:
+                problems["coindcx:keys"] = ("CoinDCX refuses Sentinel's keys", label, "coindcx_key", "account")
+            elif not refused(Exception(why)) and now - first >= UNREACHABLE_AFTER:
+                problems.setdefault("coindcx:keys", ("CoinDCX account not reachable", f"{label}: {why}", "coindcx_down", "account"))
+        if "coindcx:keys" in problems and sum(1 for w, _ in KEYS if self.health.get(w) != "ok") == 2:
+            title, _, cause, kind = problems["coindcx:keys"]
+            problems["coindcx:keys"] = (title, "Both keys: " + "; ".join(lbl for _, lbl in KEYS), cause, kind)
+        age = self.lots_age()
+        self.health["lots_age_s"] = None if age is None else int(age)
+        if ok_keys == len(KEYS) and (age is None or age > LOTS_STALE.total_seconds()):
+            problems["coindcx:lots"] = ("Sentinel's view of your CoinDCX positions is old",
+                                        "lots view " + ("missing" if age is None else f"{int(age // 60)} min old"),
+                                        "account_job", "account")
+        for k in [k for k in self.bad if k.startswith("key:") and self.health.get(k[4:]) == "ok"]:
+            del self.bad[k]
+
+        for k, (title, detail, cause, kind) in problems.items():
+            inc = self.board.get(k)
+            if inc is None:
+                ip = self.ip() if cause == "coindcx_key" else None
+                inc = Incident(k, title, detail + (f"\nThis line's public IP now: {ip}" if ip else ""), now, cause=cause, kind=kind)
+                inc.act(now, "noticed: " + ("; ".join(f"{w} key: {self.health[w]}" for w, _ in KEYS if self.health.get(w) != "ok")
+                                            or detail))
+                self.board.start(inc, now)
+                self.reminded[k] = now
+            if cause == "account_job":
+                self._restart_account(inc, now)
+            if self.remind and now - self.reminded.get(k, now) >= REMIND_EVERY:
+                self.reminded[k] = now
+                since = int((now - inc.since).total_seconds() // 60)
+                self.remind(inc, f"🔔 Still not fixed ({since // 60} h {since % 60} min): {inc.title}. "
+                                 "Sentinel cannot see or protect your CoinDCX trades until it is. Steps in the message above.")
+            self.board.show(inc, now)
+        for k in [k for k in list(self.board.open) if k.startswith("coindcx:") and k not in problems]:
+            inc = self.board.get(k)
+            inc.act(now, "✔ every check reads CoinDCX again")
+            self.reminded.pop(k, None)
+            self.board.fix(k, now)
+        if "coindcx:lots" not in problems:
+            self.restarts.clear()
+        self.board.tick(now)
+        self.health["problems"] = sorted(problems)
+        return self.health
+
+    def _restart_account(self, inc: Incident, now: datetime) -> None:
+        if self.restarts and now - self.restarts[-1] < RETRY_EVERY:
+            return
+        if len(self.restarts) >= MAX_RESTARTS:
+            if len(self.restarts) == MAX_RESTARTS:
+                inc.act(now, f"{MAX_RESTARTS} restarts did not fix it — stopping here; it needs a look")
+                self.restarts.append(now)
+            return
+        ok, out = self.restart("sentinel@account")
+        self.restarts.append(now)
+        inc.act(now, f"restart the account job (sentinel@account) → {'✔ done' if ok else 'FAILED: ' + out}")

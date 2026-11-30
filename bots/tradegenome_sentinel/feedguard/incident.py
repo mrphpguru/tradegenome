@@ -84,6 +84,17 @@ GUIDES: dict[str, tuple[str, list[str]]] = {
                      ["The guard restarts the CoinDCX feed (all markets stale) or this viewer (one market).",
                       "CoinDCX's own status (an exchange outage) cannot be fixed from here — the data is filled from "
                       "CoinDCX history when it is back."]),
+    "coindcx_key": ("CoinDCX refuses the key. The keys are bound to one IP address and the home line's IP changes "
+                    "(it did on 29 Nov: 49.37.0.59 → 49.37.3.187).",
+                    ["CoinDCX → Settings → API keys: set each key's allowed IP to the IP shown above (both keys).",
+                     "Or create a new key bound to it and put it in bots/tradegenome_sentinel/.env on the T40.",
+                     "Until then: watch your trades in the CoinDCX app; SLs already on CoinDCX still work."]),
+    "coindcx_down": ("CoinDCX's account API does not answer (their outage, or the T40's internet).",
+                     ["The guard keeps checking every minute.",
+                      "Check the CoinDCX app works; if it does, check the T40's internet."]),
+    "account_job": ("The account job (sentinel@account) stopped writing the positions view while the keys work.",
+                    ["The guard restarts it by itself.",
+                     "If that fails: on the T40, journalctl -u sentinel@account; storage/bot-sentinel/logs/account.service.log."]),
     "mysql_down": ("The database is not running.",
                    ["The guard starts it by itself.",
                     "If it does not start: on the T40, sudo systemctl status mysql; journalctl -u mysql (disk full?)."]),

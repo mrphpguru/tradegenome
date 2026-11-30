@@ -115,6 +115,12 @@ def main() -> None:
         except Exception:  # noqa: BLE001
             return None
     viewers = ViewerWatch(telegram_board(lambda m: log(m, "feed_alerts.log"), "viewers"), FEEDS, status, db_up, link=viewer_link)
+    from bots.tradegenome_sentinel.alerts import notify
+    from bots.tradegenome_sentinel.feedguard.keys import KeyWatch
+
+    def remind(inc, text):  # a NEW message (an edit never rings), quoting the incident
+        notify.telegram_post(text, reply_to=inc.msg_id, bot=inc.bot)
+    keys = KeyWatch(telegram_board(lambda m: log(m, "feed_alerts.log"), "keys"), remind=remind)
     import threading
     from bots.tradegenome_sentinel.feedguard.readiness import Readiness
     readiness = Readiness(telegram_board(lambda m: log(m, "feed_alerts.log"), "readiness"))
@@ -142,6 +148,7 @@ def main() -> None:
             time.sleep(10)
             continue
         guarded("chart pages", lambda: viewers.tick(t), guard_errors)
+        guarded("CoinDCX keys", lambda: keys.tick(t), guard_errors)
         ecc = ecc_counts()
         if ecc and ecc_seen and ecc != ecc_seen:
             alert(f"MEMORY ERROR on the T40: ECC counted {ecc[0] - ecc_seen[0]} corrected and {ecc[1] - ecc_seen[1]} "
