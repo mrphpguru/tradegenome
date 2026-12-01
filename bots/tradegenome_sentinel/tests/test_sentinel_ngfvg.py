@@ -316,3 +316,30 @@ def test_a2_pass_sends_void_and_the_lines_start_at_the_setup(monkeypatch):
     assert where["levels_from_ms"] == DAYV + 5 * MIN and "&from=" in where["url"] and where["level_names"][0] == "Pending limit"
     void_where = sent[1][2]
     assert void_where["levels_to_ms"] == DAYV + 10 * MIN and "&to=" in void_where["url"] and "levels_to_ms" not in where
+
+
+# ---- doc 102 (owner 1 Dec 2026): the story contract — phases, numbered steps on candles, only actions ring ----------
+def _void_story():
+    rows = _target_then_fill(DAYV)
+    x = ngfvg.book(rows, [r[0] for r in rows], [_sig_on(DAYV, DAYV + 5 * MIN, len(rows))], session=ngfvg.ALL_DAY, exclusive=False)[0]
+    return ngfvg.NATGAS.story(x, {}, {}, rows[-1][0], rows)
+
+
+def test_doc102_story_contract():
+    st = _void_story()
+    steps = [s for s in st["steps"] if s.get("n")]
+    assert st["numbered"] and st["phases"] == ["forming", "setup", "pending", "entered", "ended"]
+    assert [s["n"] for s in steps] == list(range(1, len(steps) + 1))
+    assert all(s["phase"] in st["phases"] and (s.get("at") or s["ms"]) and s.get("now") for s in steps)
+    assert all((s.get("at") or s["ms"]) <= (t.get("at") or t["ms"]) for s, t in zip(steps, steps[1:]))  # story order
+    assert steps[0]["phase"] == "forming" and steps[-1]["phase"] == "ended" and st["phase"] == "ended"
+    assert all(lv.get("from_ms") for lv in st["levels"])  # every level starts at a candle
+
+
+def test_doc102_only_actions_ring():
+    steps = [s for s in _void_story()["steps"] if s.get("n")]
+    assert {s["phase"] for s in steps if s["ring"]} <= {"pending", "entered", "ended"}
+    assert not any(s["ring"] for s in steps if s["phase"] in ("forming", "setup"))
+    pend = next(s for s in steps if s["phase"] == "pending" and s["ring"])
+    assert pend["now"].startswith("ACTION: place a BUY LIMIT") and "not in the trade" in pend["now"]
+    assert steps[-1]["now"].startswith("ACTION: cancel your limit")

@@ -21,6 +21,11 @@ const Story = (() => {
   const col = (c) => (typeof TH !== "undefined" ? TH.c(c) : c);
   const seen = (ms) => ms != null && ms / 1000 <= S.asOf + 60;  // in Replay: only what had happened by the replay time
 
+  // doc 102: the steps seen so far, and the phase of the last one (the "now" of the story, live or in Replay)
+  const PH = { forming: "FORMING", setup: "SETUP", pending: "PENDING", entered: "ENTERED", ended: "ENDED" };
+  const seenSteps = () => (st ? st.story.steps.filter((x) => x.n && seen(x.at || x.ms)) : []);
+  const curStep = () => { const v = seenSteps(); return v.length ? v[v.length - 1] : null; };
+
   async function fetchStory(id) {
     const r = await fetch(`/api/story?id=${encodeURIComponent(id)}`);
     const d = await r.json();
@@ -32,7 +37,7 @@ const Story = (() => {
   async function open(id) {
     let story;
     try { story = await fetchStory(id); } catch (e) { note(`No story for this trade: ${esc(e.message)}`); return false; }
-    st = { id, story, back: S.view === "story" ? (st && st.back) || "trading" : S.view, layers: new Set(LAYERS.map(([k]) => k)), sel: null, timer: null };
+    st = { id, story, back: S.view === "story" ? (st && st.back) || "trading" : S.view, layers: new Set(LAYERS.map(([k]) => k)), sel: null, timer: null, simple: true };
     S.view = "story";
     document.body.classList.add("story");
     if (typeof fitMark === "function") fitMark();  // the price axis keeps the story's entry on screen
@@ -122,7 +127,7 @@ const Story = (() => {
 
   // ---- what the chart draws ----
   function marks(barAt) {
-    if (!on()) return [];
+    if (!on() || st.story.numbered) return [];  // doc 102: numbered marks are drawn on the canvas (draw)
     const s = st.story, out = [], short = s.side === "short";
     const add = (ms, position, color, shape, text, tip) => { const b = barAt(ms / 1000 + 1); if (b && seen(ms)) out.push({ time: b.t + IST, position, color, shape, text, tip }); };
     if (st.layers.has("steps")) {
@@ -203,7 +208,7 @@ const Story = (() => {
         label(ln.label, lx, s.side === "short" ? Math.max(y1, y2) + 6 : Math.min(y1, y2) - 6, C.line, s.side !== "short");
         tip(Math.min(x1, x2), Math.min(y1, y2) - 4, Math.abs(x2 - x1), Math.abs(y2 - y1) + 8, ln.tip);
       }
-      for (const t of s.touches) {  // ●1 ●2: the swings that made the line; "wick": through it without a close beyond
+      for (const t of s.numbered ? [] : s.touches) {  // ●1 ●2: the swings that made the line; "wick": through it without a close beyond
         if (!seen(t.ms)) continue;
         const x = xs(t.ms + s.tf_ms / 2), y = Y(t.price);
         if (x === null || y === null) continue;
@@ -257,8 +262,8 @@ const Story = (() => {
       if (en && seen(en.from_ms)) {
         const x1 = xs(en.from_ms), x2 = xs(clip(en.to_ms)), y = Y(en.price);
         if (x1 !== null && y !== null) {
-          ctx.strokeStyle = col(C.entry); ctx.lineWidth = 2; ctx.setLineDash([]);
-          ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2 === null ? paneW : x2, y); ctx.stroke();
+          ctx.strokeStyle = col(en.pending ? PAL.k("hold") : C.entry); ctx.lineWidth = 2; ctx.setLineDash(en.pending ? [8, 5] : []);  // doc 102: a limit not filled is dashed
+          ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2 === null ? paneW : x2, y); ctx.stroke(); ctx.setLineDash([]);
           label(en.label, x1, y + 13, col(C.entry), true, true);
           tip(x1, y - 5, Math.max((x2 || paneW) - x1, 12), 10, en.tip);
         }
@@ -307,6 +312,20 @@ const Story = (() => {
         label(text, paneW - 8, above ? 14 + 18 * up++ : paneH * 0.72 - 18 * down++, c, false, true);
       }
     }
+    if (s.numbered) {  // doc 102: every step a numbered mark on its candle; Simple labels only the current phase's
+      const cur = curStep(), sec = TFS.find(([n]) => n === S.tf)[1] * 1000;
+      for (const x of seenSteps()) {
+        if (x.price == null) continue;
+        const t = x.at || x.ms, cx = xs(t) === null ? null : xs(t) + Math.max(4, (xs(t + sec) || xs(t) + 8) - xs(t)) / 2, py = Y(x.price);
+        if (cx === null || py === null) continue;
+        const yy = x.pos === "above" ? py - 16 : py + 16, small = st.simple && cur && x.phase !== cur.phase && st.sel !== s.steps.indexOf(x);
+        const c = x.ring ? PAL.k("hold") : x.phase === "forming" ? PAL.k("chart-violet") : x.phase === "setup" ? PAL.k("chart-pink") : PAL.k("ink-2");
+        ctx.beginPath(); ctx.arc(cx, yy, small ? 4 : 9, 0, 2 * Math.PI); ctx.fillStyle = c; ctx.fill();
+        ctx.strokeStyle = PAL.k("s1"); ctx.lineWidth = 2; ctx.stroke();
+        if (!small) { const n = String(x.n); ctx.fillStyle = PAL.k("s1"); ctx.fillText(n, cx - ctx.measureText(n).width / 2, yy + 0.5); }
+        tip(cx - 10, yy - 10, 20, 20, `${x.n} · ${x.step} · ${hm(t)} IST · ${x.price}\nWhy: ${x.text}${x.next ? `\nNext: ${x.next}` : ""}`);
+      }
+    }
     const sel = st.sel != null ? s.steps[st.sel] : null;  // the step picked in the list: a band on its candle
     if (sel) {
       const x = xs(sel.at || sel.ms);
@@ -326,18 +345,27 @@ const Story = (() => {
     if (!p) return;
     if (!on()) { p.hidden = true; p.innerHTML = ""; return; }
     const s = st.story, live = S.mode === "live";
-    const steps = s.steps.map((x, i) => `<button type="button" class="ststep${i === st.sel ? " on" : ""}${seen(x.at || x.ms) ? "" : " later"}" data-i="${i}">` +
-      `<span class="t">${hm(x.at || x.ms)}</span><b>${esc(x.step)}</b><span class="d">${esc(x.text)}</span></button>`).join("");
+    let lastPh = null;
+    const steps = s.steps.map((x, i) => {
+      const grp = s.numbered && x.phase && x.phase !== lastPh ? `<div class="stphgrp">${PH[x.phase] || ""}</div>` : "";
+      if (x.phase) lastPh = x.phase;
+      return grp + `<button type="button" class="ststep${i === st.sel ? " on" : ""}${seen(x.at || x.ms) ? "" : " later"}" data-i="${i}">` +
+        `<span class="t">${x.n ? `${x.n} · ` : ""}${hm(x.at || x.ms)}</span><b>${esc(x.step)}</b>${s.numbered ? `<span class="stbell${x.ring ? " ring" : ""}">${x.ring ? "🔔 phone" : "silent"}</span>` : ""}` +
+        `<span class="d">${esc(s.numbered && x.now ? x.now : x.text)}</span></button>`;
+    }).join("");
+    const cur = curStep(), reached = new Set(seenSteps().map((x) => x.phase));
+    const phaseBar = s.numbered ? `<div class="stphases">${s.phases.map((k) => `<span class="stph${cur && k === cur.phase ? " cur" : reached.has(k) ? " done" : cur && cur.phase === "ended" ? " never" : ""}">${PH[k]}</span>`).join("")}</div>` +
+      (cur ? `<div class="stnowline${cur.ring ? " act" : ""}"><b>NOW · ${hm(cur.at || cur.ms)} IST</b>${esc(cur.now)}</div>` : "") : "";
     const checks = s.checks.map((c) => `<li class="${c.ok ? "ok" : "no"}">${c.ok ? "✓" : "✗"} ${esc(c.text)}</li>`).join("");
     const facts = s.facts.map((f) => `<div><span>${esc(f.name)}</span><b>${esc(f.value)}</b></div>`).join("");
     const layers = LAYERS.filter(([k]) => k !== "ema" || s.series.length).map(([k]) => `<label class="stlayer"><input type="checkbox" data-layer="${k}"${st.layers.has(k) ? " checked" : ""}> ${esc(layerName(k))}</label>`).join("");
     p.hidden = false;
     p.innerHTML = `<div class="sthead"><button type="button" class="stback" data-act="back">← ${esc(st.back === "analysis" ? "Analysis" : "Trading")} view</button>` +
       `<span class="stmode">${live ? "Live" : "Replay"}</span></div>` +
-      `<h2 class="sttitle">${esc(s.name)}</h2><div class="stsub">${esc(s.head)}</div>` +
+      `<h2 class="sttitle">${esc(s.name)}</h2><div class="stsub">${esc(s.head)}</div>` + phaseBar +
       (s.not_a_setup ? '<div class="stnas">⚪ Not a setup: the rule refused it. Everything after the confirm is followed as if taken, recorded only.</div>' : "") +
       (s.now && live ? `<div class="stnow"><b class="${s.now.r >= 0 ? "up" : "dn"}">${s.now.r >= 0 ? "+" : ""}${s.now.r.toFixed(2)}R</b> open · best +${s.now.best_r.toFixed(2)}R · SL ${s.now.sl.toFixed(2)}</div>` : "") +
-      `<div class="stbtns"><button type="button" data-act="replay">▶ Replay from the setup</button>${live ? "" : '<button type="button" data-act="live">● Live</button>'}<button type="button" data-act="frame">Whole trade</button></div>` +
+      `<div class="stbtns"><button type="button" data-act="replay">▶ Replay from the setup</button>${live ? "" : '<button type="button" data-act="live">● Live</button>'}<button type="button" data-act="frame">Whole trade</button>${s.numbered ? `<button type="button" data-act="simple">${st.simple ? "Simple" : "Full"}</button>` : ""}</div>` +
       `<div class="stsec">The story <small>tap a step: its candle</small></div><div class="ststeps">${steps}</div>` +
       `<div class="stsec">What the rule saw</div><ul class="stchecks">${checks}</ul>` +
       (facts ? `<div class="stsec">Facts</div><div class="stfacts">${facts}</div>` : "") +
@@ -356,6 +384,7 @@ const Story = (() => {
       else if (a.dataset.act === "replay") replay();
       else if (a.dataset.act === "live") { enterLive(); }
       else if (a.dataset.act === "note") saveNote(p);
+      else if (a.dataset.act === "simple") { st.simple = !st.simple; render(); panel(); }
       else if (a.dataset.act === "frame") { st.sel = null; if (S.tf !== s.tf) selectTfFromPanel(s.tf); render(); frame(true); panel(); }
     };
     p.onchange = (e) => {

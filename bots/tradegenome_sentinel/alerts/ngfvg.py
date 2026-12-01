@@ -426,6 +426,83 @@ class Engine:
         return self.story(x, b3, b15, times[-1] if times else None, rows) if x else None
 
     def story(self, x: dict, b3: dict, b15: dict, last_ms: int | None, rows) -> dict:
+        """The story (doc 89) with doc 102's phases: FORMING → SETUP → PENDING → ENTERED → ENDED, each step numbered on its
+        candle with one plain NOW sentence and whether it rings the phone (only actions and the result do)."""
+        out = self._story_base(x, b3, b15, last_ms, rows)
+        return self._phases(out, x, b15, rows)
+
+    def _phases(self, out: dict, x: dict, b15: dict, rows) -> dict:
+        sell, p = x["s"] == -1, self.p
+        up, swing = ("down", "higher low") if sell else ("up", "lower high")
+        side = "SELL" if sell else "BUY"
+        steps = [s for s in out["steps"] if s["step"] not in ("Now",)]
+        extra = []
+        if x.get("ref") is not None:  # FORMING: the swing the CHoCH will need to break
+            extra.append({"ms": x["ref"] + M15, "at": x["ref"], "tf": "15M", "step": f"{swing.capitalize()} {p(x['broke'])}", "phase": "forming", "price": x["broke"],
+                          "pos": "below" if sell else "above", "text": f"the last {swing} of the {'up' if sell else 'down'} move (15M {ist(x['ref'])} IST)",
+                          "now": f"Watching. The market is moving {'up' if sell else 'down'}; its last {swing} is {p(x['broke'])}. Nothing to do.",
+                          "next": f"a 15M close {'below' if sell else 'above'} {p(x['broke'])}"})
+        if x.get("origin") is not None and x["origin"] in b15:  # FORMING: where the move starts (the SL's source)
+            o = b15[x["origin"]]
+            extra.append({"ms": x["origin"] + M15, "at": x["origin"], "tf": "15M", "step": f"Swing {'high' if sell else 'low'} {p(x['level'])}", "phase": "forming",
+                          "price": float(o[1] if sell else o[2]), "pos": "above" if sell else "below",
+                          "text": f"the start of the {up} move (15M {ist(x['origin'])} IST); a trade's SL would sit 1 tick beyond it",
+                          "now": f"Watching. A swing {'high' if sell else 'low'} is in at {p(x['level'])}; if a trade comes, the stop goes just beyond it. Nothing to do.",
+                          "next": f"a 15M close {'below' if sell else 'above'} {p(x['broke'])}"})
+        extra.append({"ms": x["t"], "at": x["t"], "tf": "15M", "step": f"Testing {p(x['broke'])}", "phase": "forming", "price": x["broke"], "pos": "below" if sell else "above",
+                      "text": f"the 15M candle {ist(x['t'])}–{ist(x['t'] + M15)} IST is pushing into {p(x['broke'])}; only its CLOSE counts",
+                      "now": f"Watching closely. Price is at {p(x['broke'])}. If this 15M candle closes {'below' if sell else 'above'} it, the setup starts. Still nothing to do.",
+                      "next": f"the {ist(x['t'] + M15)} IST close"})
+        for s in steps:
+            name = s["step"]
+            if name == "CHoCH":
+                s.update(phase="setup", price=x["broke"], pos="below" if sell else "above", step=f"Turned {up} · CHoCH",
+                         now=f"Setup. The 15M candle closed {'below' if sell else 'above'} {p(x['broke'])}: the direction turned {up}. Waiting for a gap to place the order.")
+            elif name.startswith("Setup"):
+                s.update(phase="pending", ring=True, price=x["entry"], pos="above" if sell else "below", step=f"PENDING · {side} LIMIT {p(x['entry'])}",
+                         now=f"ACTION: place a {side} LIMIT at {p(x['entry'])} · SL {p(x['stop'])} · target {p(x['target'])}. You are not in the trade until it fills.")
+            elif name.startswith("Filled"):
+                s.update(phase="entered", ring=True, price=x["entry"], pos="above" if sell else "below", step=f"ENTERED {p(x['entry'])}",
+                         now=f"In the trade at {p(x['entry'])}. SL {p(x['stop'])}, target {p(x['target'])}: the rule waits for one of them.")
+            else:
+                s.setdefault("phase", "ended")
+                s["ring"] = True
+                s.setdefault("now", f"{name}: {s['text']}")
+                if name.startswith("VOID"):
+                    s.update(price=x["target"], pos="below" if sell else "above",
+                             now=f"ACTION: cancel your limit. Price hit the target {p(x['target'])} at {ist(x['void_ms'])} IST without filling you. Story over: no trade, 0R.")
+                elif x.get("px") is not None and name in ("Target reached", "SL reached", "Closed (time)"):
+                    s.update(price=x["px"], pos="above" if (x["exit_kind"] == "target") != sell else "below", now=f"Story over: {s['text']}.")
+        if "candle" in x:  # SETUP: the gap the order is placed in
+            extra.append({"ms": x["candle"] + M3, "at": x["candle"] - M3, "to": x["candle"] + M3, "tf": "3M", "step": f"Gap {p(x['low'])}–{p(x['high'])}", "phase": "setup",
+                          "price": x["high"] if sell else x["low"], "pos": "above" if sell else "below",
+                          "text": f"the first 3M fair value gap after the CHoCH, {x['gap']} ticks", "now": f"Setup. A gap (FVG) {p(x['low'])}–{p(x['high'])} formed; the order goes in its middle, {p(x['entry'])}."})
+        if "entry" in x and not x.get("fill_ms"):  # PENDING: how close price came to the limit, when that explains the ending
+            end = x.get("void_ms") or x.get("cancel_ms") or (rows[-1][0] if rows else None)
+            near = [r for r in rows if x["ready"] <= r[0] < (end or 0)]
+            if near:
+                best = max(near, key=lambda r: float(r[2])) if sell else min(near, key=lambda r: float(r[3]))
+                bp = float(best[2] if sell else best[3])
+                gap = round(abs(bp - x["entry"]) / self.tick)
+                if gap <= max(10, x["ticks"] // 4):
+                    extra.append({"ms": best[0], "at": best[0], "tf": "1M", "step": f"Closest {p(bp)} · {gap} ticks short", "phase": "pending", "price": bp, "pos": "above" if sell else "below",
+                                  "text": f"the closest price came to the limit {p(x['entry'])}: {p(bp)}, {gap} ticks short",
+                                  "now": f"Still pending. Price came to {p(bp)}, {gap} ticks short of your limit. Keep waiting."})
+        allsteps = sorted(steps + extra, key=lambda s: (s.get("at") or s["ms"], s["ms"]))
+        for i, s in enumerate(allsteps, 1):
+            s["n"] = i
+            s.setdefault("ring", False)
+            s.setdefault("phase", "ended")
+            s.setdefault("now", s.get("text", ""))
+        now_step = [s for s in out["steps"] if s["step"] == "Now"]
+        out["steps"] = allsteps + now_step
+        out["phases"] = ["forming", "setup", "pending", "entered", "ended"]
+        out["phase"] = allsteps[-1]["phase"] if allsteps else "forming"
+        out["now_text"] = allsteps[-1]["now"] if allsteps else ""
+        out["numbered"] = True  # doc 102: the numbered steps replace the touches as the chart's marks
+        return out
+
+    def _story_base(self, x: dict, b3: dict, b15: dict, last_ms: int | None, rows) -> dict:
         sell, p = x["s"] == -1, self.p
         hm = lambda ms: ist(ms)  # noqa: E731
         swing = "higher low" if sell else "lower high"

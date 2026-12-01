@@ -716,6 +716,15 @@
   .storypanel .stfacts span { color: var(--ink-2); } .storypanel .stfacts b { font: 500 13px "Geist Mono", ui-monospace, monospace; }
   .storypanel .stlayers { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 13px; } .storypanel .stfoot { color: var(--ink-2); font-size: 12px; margin: 4px 0 0; }
   .storypanel .stnote { color: var(--ink-2); font-size: 13px; }
+  /* doc 102: phases, the NOW sentence, phase groups, ring / silent */
+  .storypanel .stphases { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; }
+  .storypanel .stph { text-align: center; font-size: 10.5px; font-weight: 600; padding: 5px 2px; border-radius: 6px; background: var(--s2); color: var(--ink-3, var(--ink-2)); }
+  .storypanel .stph.done { color: var(--ink-2); } .storypanel .stph.cur { background: var(--accent); color: #fff; } .storypanel .stph.never { text-decoration: line-through; opacity: .6; }
+  .storypanel .stnowline { padding: 10px 12px; border-radius: 10px; background: var(--s2); border-left: 4px solid var(--rule); font-size: 14px; }
+  .storypanel .stnowline.act { border-left-color: var(--hold); background: var(--hold-bg, var(--s2)); }
+  .storypanel .stnowline b { display: block; font-size: 11px; letter-spacing: .06em; color: var(--ink-2); margin-bottom: 2px; }
+  .storypanel .stphgrp { font-size: 11px; font-weight: 700; letter-spacing: .06em; color: var(--ink-2); padding: 8px 0 2px; }
+  .storypanel .stbell { font-size: 11px; color: var(--ink-2); } .storypanel .stbell.ring { color: var(--hold); font-weight: 600; }
   .storypanel .stnotes { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
   .storypanel .stnotes .t { font: 11.5px "Geist Mono", ui-monospace, monospace; color: var(--ink-2); margin-right: 6px; }
   .storypanel .stnoteinput { width: 100%; box-sizing: border-box; background: var(--s2); color: var(--ink); border: 1px solid var(--rule); border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 14px; resize: vertical; }

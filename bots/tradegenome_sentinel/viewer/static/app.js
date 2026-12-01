@@ -2850,6 +2850,8 @@ function alertNote(html) {
 }
 
 async function alertShow(r) {
+  // doc 102 (owner 1 Dec 2026): a strategy step opens its setup's Story view, the whole journey; other alerts keep the mark
+  if (r && r.card && /^(trend200|ema5|ema5_near|emabuy|ngfvg)\|/.test(r.card) && typeof Story !== "undefined" && S.mode === "live" && (await Story.open(r.card))) return;
   const m = alertMarkOf(r);
   if (!m) { alertNote("<div>This alert has no time to show.</div>"); return; }
   S.al.mark = m; S.al.sig = null;
