@@ -314,3 +314,5 @@ def test_a2_pass_sends_void_and_the_lines_start_at_the_setup(monkeypatch):
     assert [e for e, _, _ in sent] == ["setup", "void"]
     where = sent[0][2]
     assert where["levels_from_ms"] == DAYV + 5 * MIN and "&from=" in where["url"] and where["level_names"][0] == "Pending limit"
+    void_where = sent[1][2]
+    assert void_where["levels_to_ms"] == DAYV + 10 * MIN and "&to=" in void_where["url"] and "levels_to_ms" not in where

@@ -2725,8 +2725,10 @@ function alertMarkOf(r) {
   }
   let from = r.levels_from_ms ? Math.floor(r.levels_from_ms / 1000) : null;
   if (from == null && r.url) { try { const f = new URL(r.url, location.href).searchParams.get("from"); if (f) from = Math.floor(Date.parse(f) / 1000); } catch { /* none */ } }
+  let to = r.levels_to_ms ? Math.floor(r.levels_to_ms / 1000) : null;
+  if (to == null && r.url) { try { const f = new URL(r.url, location.href).searchParams.get("to"); if (f) to = Math.floor(Date.parse(f) / 1000); } catch { /* none */ } }
   return Number.isFinite(at) ? { id: r.id, at, tf, levels, names: r.level_names || [], text: r.text || "", title: r.title || "",
-    story: r.story || null, pending: true, from } : null;
+    story: r.story || null, pending: true, from, to } : null;
 }
 
 function alertBarAt(at) {
@@ -2809,15 +2811,15 @@ function alertMarkLines() {
 function drawMarkSegments(ctx, X, right) {
   const m = S.al.mark;
   if (!m || m.pending || m.from == null) return;
-  const a0 = X(m.from);
+  const a0 = X(m.from), z0 = m.to != null ? X(m.to) : null;  // a finished setup (void, cancelled, result) ends at that moment
   m.levels.forEach((p, i) => {
     const name = (m.names || [])[i] || "", y = candles.priceToCoordinate(+p);
     if (y === null) return;
     const a = a0 === null ? 0 : a0, pend = name === "Pending limit";
     ctx.strokeStyle = TH.c(MARK_COLOR[name] || PAL.k("chart-yellow")); ctx.lineWidth = 2; ctx.setLineDash(name === "Entry" ? [] : pend ? [8, 5] : [5, 4]);
-    ctx.beginPath(); ctx.moveTo(a, y); ctx.lineTo(right === null ? a + 2000 : right, y); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(a, y); ctx.lineTo(z0 !== null ? z0 : right === null ? a + 2000 : right, y); ctx.stroke(); ctx.setLineDash([]);
     ctx.fillStyle = TH.c(MARK_COLOR[name] || PAL.k("chart-yellow"));
-    ctx.fillText(pend ? `PENDING LIMIT ${p} · not in the trade` : name === "Entry" ? `ENTERED ${p}` : `${name} ${p}`, a + 3, y - 12);
+    ctx.fillText(pend ? `PENDING LIMIT ${p}` : name === "Entry" ? `ENTERED ${p}` : `${name} ${p}`, a + 3, y - 12);
   });
 }
 
@@ -4920,9 +4922,9 @@ async function init() {
   if (Number.isFinite(showQ)) {
     const lv = (q.get("levels") || "").split(","), nm = (q.get("names") || "").split(",");
     const keep = lv.map((x, i) => [x, nm[i] || ""]).filter(([x]) => x && Number.isFinite(+x));
-    const fromQ = q.get("from") ? Math.floor(Date.parse(q.get("from")) / 1000) : NaN;
+    const fromQ = q.get("from") ? Math.floor(Date.parse(q.get("from")) / 1000) : NaN, toQ = q.get("to") ? Math.floor(Date.parse(q.get("to")) / 1000) : NaN;
     S.al.mark = { id: null, at: showQ, tf: q.get("tf"), levels: keep.map((k) => k[0]), names: keep.map((k) => k[1]),
-      text: "alert", pending: true, fromLink: true, from: Number.isFinite(fromQ) ? fromQ : null };
+      text: "alert", pending: true, fromLink: true, from: Number.isFinite(fromQ) ? fromQ : null, to: Number.isFinite(toQ) ? toQ : null };
     if (S.al.mark.tf && S.al.mark.tf !== S.tf && MT) selectTfFromPanel(S.al.mark.tf);
   }
   if (q.get("story") && typeof Story !== "undefined") {  // ?story=<card id>: a strategy trade's Story view (89_TRADE_STORY.md)

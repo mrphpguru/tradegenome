@@ -40,7 +40,7 @@ def log(*a) -> None:
 TF_MS = {"1M": 60_000, "3M": 180_000, "5M": 300_000, "15M": 900_000}
 
 
-def mark(m: store.Market, at_ms: int, tf: str | None = None, levels=(), names=(), from_ms: int | None = None) -> dict:
+def mark(m: store.Market, at_ms: int, tf: str | None = None, levels=(), names=(), from_ms: int | None = None, to_ms: int | None = None) -> dict:
     """Where the alert happened, for "show": the candle that opened at `at_ms` (on `tf`, else the page's timeframe) and
     the price levels to draw, each with its name (Entry, SL, Target, …; owner 18 Nov: a line must say what it is). The
     link opens the Live chart in Trading view with that mark (the page's ?show=), never a day rebuild. `from_ms`: the
@@ -50,8 +50,10 @@ def mark(m: store.Market, at_ms: int, tf: str | None = None, levels=(), names=()
     lv, nm = [x for x, _ in pairs], [n or "" for _, n in pairs]
     url = (appmap.local_url(m.port, "/") + f"?mode=live&view=trading&show={t.isoformat().replace('+00:00', 'Z')}" + (f"&tf={tf}" if tf else "")
            + (f"&levels={','.join(lv)}" if lv else "") + (f"&names={urllib.parse.quote(','.join(nm))}" if any(nm) else "")
-           + (f"&from={datetime.fromtimestamp(from_ms / 1000, UTC).isoformat().replace('+00:00', 'Z')}" if from_ms else ""))
-    return {"url": url, "at_ms": at_ms, "tf": tf, "levels": lv, "level_names": nm} | ({"levels_from_ms": from_ms} if from_ms else {})
+           + (f"&from={datetime.fromtimestamp(from_ms / 1000, UTC).isoformat().replace('+00:00', 'Z')}" if from_ms else "")
+           + (f"&to={datetime.fromtimestamp(to_ms / 1000, UTC).isoformat().replace('+00:00', 'Z')}" if to_ms else ""))
+    return ({"url": url, "at_ms": at_ms, "tf": tf, "levels": lv, "level_names": nm} | ({"levels_from_ms": from_ms} if from_ms else {})
+            | ({"levels_to_ms": to_ms} if to_ms else {}))
 
 
 def fire(m: store.Market, kind: str, title: str, text: str, url: str, root: Path, push: bool = True,
@@ -65,7 +67,7 @@ def fire(m: store.Market, kind: str, title: str, text: str, url: str, root: Path
     if where:
         url = where["url"]
         ids = {"at_ms": where["at_ms"], "tf": where["tf"], "levels": where["levels"], "level_names": where.get("level_names") or [],
-               **({"levels_from_ms": where["levels_from_ms"]} if where.get("levels_from_ms") else {}), **ids}
+               **{k: where[k] for k in ("levels_from_ms", "levels_to_ms") if where.get(k)}, **ids}
     row = {"id": f"{kind}-{int(time.time() * 1000)}-{secrets.token_hex(2)}", "kind": kind, "at_utc": store.now_iso(),
            "title": title, "text": text, "url": url, **ids}
     # Left and Took it under a trade the trader could place (decisions/, 60_TRADE_DECISIONS.md)
@@ -569,7 +571,8 @@ def pass_ngfvg(m: store.Market, state: dict, s: dict, now: datetime, root: Path,
         st["sent"] = sorted(sent)  # before sending: never twice
         extra = {"story": ngfvg_story(eng, x), **extra}
         fire(m, "ngfvg", f"TradeGenome · {m.label} {x['side'].upper()} · {ngfvg.NAME} {step}", text, None, root, push=now_ms - at_ms <= NGFVG_LATE.total_seconds() * 1000, settings=s, now=now,
-             where=mark(m, at_ms, tf, levels, ["Entry" if x.get("fill_ms") and step in ("filled", "result") else "Pending limit", "SL", "Target"], from_ms=x.get("ready")),
+             where=mark(m, at_ms, tf, levels, ["Entry" if x.get("fill_ms") and step in ("filled", "result") else "Pending limit", "SL", "Target"], from_ms=x.get("ready"),
+                        to_ms=at_ms if step in ("result", "cancelled", "no trade", "skipped", "void") else None),
              ngfvg_key=x["key"], event=step,
              card={"id": f"ngfvg|{x['key']}", "head": f"{'🟢' if x['side'] == 'long' else '🔴'} {m.label} · {ngfvg.NAME} · {x['side'].upper()} · CHoCH {cards.hm(x.get('at'))}",
                    "step": NGFVG_STEPS.get(step, step), "ready": step == "setup", "after": True,
