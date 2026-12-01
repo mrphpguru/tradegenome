@@ -44,7 +44,7 @@ class Setup:
 
 
 # ---- doc 102 (owner 1 Dec 2026): the Trading view's chip — the setup's phase, one plain NOW sentence, its story -----
-STORY_ENGINES = ("ngfvg",)  # engines whose story follows doc 102 (stage 1); the rest join in stage 3
+STORY_ENGINES = ("ngfvg", "ema5", "emabuy", "trend200")  # engines whose story follows doc 102 (stages 1 and 3)
 PHASE = {"forming": "forming", "ready": "pending", "open": "entered"}
 
 

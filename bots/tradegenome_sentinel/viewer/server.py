@@ -523,12 +523,82 @@ class Handler(BaseHTTPRequestHandler):
         return self._json({"id": sid, "story": st, "notes": self._story_notes(sid)})
 
     def _stories(self):
-        """GET /api/stories: this market's FVG after CHoCH signals over the minutes the engine keeps (21 days), as a funnel
-        (signals → order → filled → won) and a list of stories, newest first, each opening its Story view. Read-only."""
+        """GET /api/stories (doc 102 stage 2–3): this market's strategies, one section each — a funnel and the list of its
+        setups over the minutes its story reads (EMA5 3 days, EMA buy 7, F1 and FVG 21), newest first, each opening its
+        Story view. Read-only; cached until a new minute."""
         from bots.tradegenome_sentinel.alerts import store as alert_store
+        m = alert_store.MARKETS.get(self.state.profile.key)
+        on = alert_store.on_market(m) if m else []
+        sections = []
+        for eng, fn in (("ngfvg", self._stories_ngfvg), ("ema5", self._stories_ema5), ("emabuy", self._stories_emabuy), ("trend200", self._stories_f1)):
+            if eng == "ngfvg" and self.state.profile.key not in ngfvg.MARKETS:
+                continue
+            if eng != "ngfvg" and (m is None or eng not in on):
+                continue
+            try:
+                sec = fn(m)
+            except Exception as e:  # noqa: BLE001 - one engine's trouble never hides the others' stories
+                sec = {"engine": eng, "error": f"{type(e).__name__}: {e}"}
+            if sec:
+                sections.append(sec)
+        return self._json({"market": self.state.profile.key, "sections": sections})
+
+    def _cached(self, key, build):
+        now = time.time()
+        with STORY_LOCK:
+            hit = STORY_CACHE.get(key)
+            if hit and hit["at"] >= now - STORY_TTL:
+                return hit["v"]
+        v = build()
+        with STORY_LOCK:
+            STORY_CACHE[key] = {"at": now, "v": v}
+        return v
+
+    @staticmethod
+    def _taken_section(eng: str, name: str, days: int, rows: list[dict], sid, unit: str) -> dict:
+        """A market-entry strategy's section from its engine's past(): ready setups → taken → won, and each story."""
+        taken = [x for x in rows if not x.get("skipped") and x.get("status") in ("win", "loss")]
+        net = round(sum(float(x.get("net_pts") or 0) for x in taken), 2)
+        word = {"win": "target / exit +", "loss": "SL", "void": "not filled", "waiting": "pending", "open": "in the trade", "skip": "skipped"}
+        stories = []
+        for x in sorted(rows, key=lambda r: r.get("ret_ms") or r.get("entry_ms") or 0, reverse=True):
+            pts = x.get("net_pts")
+            out = word.get(x.get("status"), x.get("status") or "")
+            if x.get("skipped"):
+                out = "skipped (a trade was open)"
+            elif pts is not None and x.get("status") in ("win", "loss"):
+                out = f"{'win' if x['status'] == 'win' else 'SL'} · {float(pts):+.2f} {unit}"
+            stories.append({"id": sid(x), "at_ms": x.get("ret_ms") or x.get("entry_ms"), "side": "buy" if x.get("side") == "long" else "sell",
+                            "stage": x.get("status"), "outcome": out, "r": float(pts) if pts is not None and x.get("status") in ("win", "loss") else None})
+        funnel = {"setups": len(rows), "taken": len(taken), "won": sum(1 for x in taken if x["status"] == "win"),
+                  "lost": sum(1 for x in taken if x["status"] == "loss"), "net": net, "unit": unit, "days": days}
+        return {"engine": eng, "name": name, "kind": "entry", "funnel": funnel, "stories": stories[:30]}
+
+    def _stories_ema5(self, m) -> dict:
+        from bots.tradegenome_sentinel.alerts import ema5, store as alert_store
+        minutes = self._cached(("ema5", m.key, "stories-min"), lambda: ema5.recent_minutes(datetime.now(timezone.utc), days=3, root=m.live_dir))
+        s = ema5.settings_of(alert_store.load(m)["settings"].get("ema5"), m.key)
+        rows = self._cached(("ema5-stories", m.key, max(minutes) if minutes else 0), lambda: ema5.past(minutes, s, 3, m.key)["setups"])
+        return self._taken_section("ema5", "EMA5", 3, rows, lambda x: f"ema5|{x['side']}|{x['ret_ms']}", "pts")
+
+    def _stories_emabuy(self, m) -> dict:
+        from bots.tradegenome_sentinel.alerts import ema5, emabuy, store as alert_store
+        minutes = self._cached(("emabuy", m.key, "stories-min"), lambda: ema5.recent_minutes(datetime.now(timezone.utc), days=7, root=m.live_dir))
+        s = emabuy.settings_of(alert_store.load(m)["settings"].get("emabuy"))
+        rows = self._cached(("emabuy-stories", m.key, max(minutes) if minutes else 0), lambda: emabuy.past(minutes, s, 7)["setups"])
+        return self._taken_section("emabuy", emabuy.NAME, 7, rows, lambda x: f"emabuy|long|{x['ret_ms']}", "pts")
+
+    def _stories_f1(self, m) -> dict | None:
+        from bots.tradegenome_sentinel.alerts import trend200
+        if self.state.profile.key != "xau":
+            return None
+        minutes = self._cached(("trend200", "stories-min"), lambda: trend200.minutes(datetime.now(timezone.utc)))
+        rows = self._cached(("trend200-stories", max(minutes) if minutes else 0), lambda: trend200.past(minutes, None, 21)["setups"])
+        return self._taken_section("trend200", trend200.NAME, 21, rows, lambda x: f"trend200|{x['key']}", "pts")
+
+    def _stories_ngfvg(self, m) -> dict:
+        """FVG after CHoCH: every signal its own trade over the engine's 21 days (signals → order → filled → won)."""
         key = self.state.profile.key
-        if key not in ngfvg.MARKETS:
-            return self._json({"engine": None, "note": "Stories for this market's strategies arrive with doc 102 stage 3."})
         eng = ngfvg.for_market(key)
         now = time.time()
         with STORY_LOCK:
@@ -536,35 +606,27 @@ class Handler(BaseHTTPRequestHandler):
             if STORY_CACHE.get(k, {}).get("at", 0) < now - STORY_TTL:
                 STORY_CACHE[k] = {"at": now, "minutes": eng.minutes(datetime.now(timezone.utc))}
             minutes = STORY_CACHE[k]["minutes"]
-            rk = ("ngfvg-stories", key, max(minutes) if minutes else 0)
-            hit = STORY_CACHE.get(rk)
-        if hit:
-            return self._json(hit["data"])
-        rows, marks, b3, b15 = eng.structure(minutes)
-        sigs, times = eng.signals(rows, marks, b3, b15, 0)
-        book = eng.book(rows, times, sigs, session=ngfvg.ALL_DAY, exclusive=False)  # every signal its own trade, as the alerts
-        done = [x for x in book if x["stage"] == "closed"]
-        funnel = {"signals": len(book), "order": sum(1 for x in book if "entry" in x), "filled": sum(1 for x in book if x.get("fill_ms")),
-                  "won": sum(1 for x in done if x["r"] > 0), "lost": sum(1 for x in done if x["r"] <= 0),
-                  "void": sum(1 for x in book if x["stage"] == "void"), "cancelled": sum(1 for x in book if x["stage"] == "cancelled"),
-                  "no_gap": sum(1 for x in book if x["stage"] == "none"), "net_r": round(sum(x["r"] for x in done), 2),
-                  "from_ms": min(minutes) if minutes else None, "to_ms": max(minutes) if minutes else None}
-        word = {"closed": None, "void": "VOID · target first", "cancelled": "cancelled", "none": "no gap", "dead": "no trade",
-                "skipped": "skipped", "open": "in the trade", "setup": "pending", "waiting": "setup"}
-        stories = []
-        for x in reversed(book):
-            if x["stage"] == "closed":
-                out = f"{'target' if x['exit_kind'] == 'target' else 'SL' if x['exit_kind'] == 'stop' else 'time'} · {x['r']:+.2f}R"
-            else:
-                out = word.get(x["stage"], x["stage"])
-            stories.append({"id": f"ngfvg|{x['key']}", "at_ms": x["at"], "side": x["side"], "stage": x["stage"], "outcome": out,
-                            "r": x.get("r") if x["stage"] == "closed" else None})
-        data = {"engine": "ngfvg", "name": ngfvg.NAME, "market": key, "funnel": funnel, "stories": stories[:30]}
-        with STORY_LOCK:
-            for kk in [kk for kk in STORY_CACHE if kk[0] == "ngfvg-stories" and kk[1] == key and kk != rk]:
-                del STORY_CACHE[kk]
-            STORY_CACHE[rk] = {"at": now, "data": data}
-        return self._json(data)
+
+        def build():
+            rows, marks, b3, b15 = eng.structure(minutes)
+            sigs, times = eng.signals(rows, marks, b3, b15, 0)
+            book = eng.book(rows, times, sigs, session=ngfvg.ALL_DAY, exclusive=False)  # every signal its own trade, as the alerts
+            done = [x for x in book if x["stage"] == "closed"]
+            funnel = {"signals": len(book), "order": sum(1 for x in book if "entry" in x), "filled": sum(1 for x in book if x.get("fill_ms")),
+                      "won": sum(1 for x in done if x["r"] > 0), "lost": sum(1 for x in done if x["r"] <= 0),
+                      "void": sum(1 for x in book if x["stage"] == "void"), "cancelled": sum(1 for x in book if x["stage"] == "cancelled"),
+                      "no_gap": sum(1 for x in book if x["stage"] == "none"), "net_r": round(sum(x["r"] for x in done), 2),
+                      "from_ms": min(minutes) if minutes else None, "to_ms": max(minutes) if minutes else None}
+            word = {"void": "VOID · target first", "cancelled": "cancelled", "none": "no gap", "dead": "no trade",
+                    "skipped": "skipped", "open": "in the trade", "setup": "pending", "waiting": "setup"}
+            stories = []
+            for x in reversed(book):
+                out = (f"{'target' if x['exit_kind'] == 'target' else 'SL' if x['exit_kind'] == 'stop' else 'time'} · {x['r']:+.2f}R"
+                       if x["stage"] == "closed" else word.get(x["stage"], x["stage"]))
+                stories.append({"id": f"ngfvg|{x['key']}", "at_ms": x["at"], "side": x["side"], "stage": x["stage"], "outcome": out,
+                                "r": x.get("r") if x["stage"] == "closed" else None})
+            return {"engine": "ngfvg", "name": ngfvg.NAME, "kind": "limit", "funnel": funnel, "stories": stories[:30]}
+        return self._cached(("ngfvg-stories", key, max(minutes) if minutes else 0), build)
 
     def _story_emabuy(self, sid: str):
         """An EMA buy 15M setup's story (gold): the loop's own 15M scan over the recorder's last 7 days."""

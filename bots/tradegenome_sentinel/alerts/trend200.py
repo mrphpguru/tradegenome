@@ -336,7 +336,7 @@ def past(minutes: dict, s: dict | None = None, days: int = 10_000) -> dict:
         if x["entry_ms"] < since:
             continue
         tr = trade(x)
-        base = {"side": x["side"], "skipped": x["stage"] == "busy", "gap_ms": x["p1_ms"], "ret_ms": x["p2_ms"], "conf_ms": x["conf_ms"],
+        base = {"key": x["key"], "side": x["side"], "skipped": x["stage"] == "busy", "gap_ms": x["p1_ms"], "ret_ms": x["p2_ms"], "conf_ms": x["conf_ms"],
                 "entry_ms": x["entry_ms"], "entry": tr["entry"], "stop": tr["stop"], "target": None, "exit": tr.get("exit"),
                 "exit_ms": tr.get("exit_ms"), "exit_kind": tr.get("exit_kind"), "net_pts": tr.get("net_pts"), "net_usd": tr.get("net_usd"),
                 "ratio": None if x.get("ratio") is None else str(x["ratio"]), "level": f"{x['level']:.2f}", "why": tr["why"],
@@ -452,6 +452,12 @@ def no_trade_text(label: str, x: dict) -> str:
 # ---- the trade's story (89_TRADE_STORY.md): what the chart draws and the panel tells, from the rule's own numbers ----
 
 def story(P: dict, x: dict) -> dict:
+    """Doc 102: the story below, in five phases with numbered steps (alerts/story_phases.py)."""
+    from bots.tradegenome_sentinel.alerts import story_phases
+    return story_phases.apply(_story(P, x))
+
+
+def _story(P: dict, x: dict) -> dict:
     """One F1 trade as the Story view draws it. Every element says what it is and why; the chart computes nothing.
     Times in ms (UTC), prices as floats. Shapes (shared by every strategy's story):
       lines: [{kind, points: [[ms, price], [ms, price]], label, tip}]    a segment through the candles that made it

@@ -679,8 +679,14 @@ def story_of(minutes: dict, s: dict, sid: str, market: str | None = None) -> dic
     return story(m3, em, minutes, s, r, stage, market, near)
 
 
-def story(m3, em, minutes: dict, s: dict, r: dict, stage: str, market: str | None, near: bool, step: int = STEP, ema_name: str = "EMA5",
-          tf: str = "3M", name: str | None = None, follow=None, kind: str | None = None) -> dict:
+def story(*a, **k) -> dict:
+    """Doc 102: the story below, in five phases with numbered steps (alerts/story_phases.py)."""
+    from bots.tradegenome_sentinel.alerts import story_phases
+    return story_phases.apply(_story(*a, **k))
+
+
+def _story(m3, em, minutes: dict, s: dict, r: dict, stage: str, market: str | None, near: bool, step: int = STEP, ema_name: str = "EMA5",
+           tf: str = "3M", name: str | None = None, follow=None, kind: str | None = None) -> dict:
     """One EMA5 setup in the shared story shape (alerts/trend200.py story() lists the shapes). EMA buy 15M is the same
     scan on 15M / EMA 34 (alerts/emabuy.py): `step`, `ema_name`, `tf` and `follow` (its own trade with the trail) set it."""
     short, u = r["side"] == "short", units(market)
