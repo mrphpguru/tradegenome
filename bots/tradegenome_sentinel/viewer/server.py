@@ -559,6 +559,7 @@ class Handler(BaseHTTPRequestHandler):
         """A market-entry strategy's section from its engine's past(): ready setups → taken → won, and each story."""
         taken = [x for x in rows if not x.get("skipped") and x.get("status") in ("win", "loss")]
         net = round(sum(float(x.get("net_pts") or 0) for x in taken), 2)
+        pos = lambda x: float(x.get("net_pts") or 0) > 0  # noqa: E731 - won = finished in profit (a trailed stop above entry is a win)
         word = {"win": "target / exit +", "loss": "SL", "void": "not filled", "waiting": "pending", "open": "in the trade", "skip": "skipped"}
         stories = []
         for x in sorted(rows, key=lambda r: r.get("ret_ms") or r.get("entry_ms") or 0, reverse=True):
@@ -567,11 +568,12 @@ class Handler(BaseHTTPRequestHandler):
             if x.get("skipped"):
                 out = "skipped (a trade was open)"
             elif pts is not None and x.get("status") in ("win", "loss"):
-                out = f"{'win' if x['status'] == 'win' else 'SL'} · {float(pts):+.2f} {unit}"
+                kind = "target" if x.get("exit_kind") == "target" else "trail / exit" if float(pts) > 0 else "SL"
+                out = f"{kind} · {float(pts):+.2f} {unit}"
             stories.append({"id": sid(x), "at_ms": x.get("ret_ms") or x.get("entry_ms"), "side": "buy" if x.get("side") == "long" else "sell",
                             "stage": x.get("status"), "outcome": out, "r": float(pts) if pts is not None and x.get("status") in ("win", "loss") else None})
-        funnel = {"setups": len(rows), "taken": len(taken), "won": sum(1 for x in taken if x["status"] == "win"),
-                  "lost": sum(1 for x in taken if x["status"] == "loss"), "net": net, "unit": unit, "days": days}
+        funnel = {"setups": len(rows), "taken": len(taken), "won": sum(1 for x in taken if pos(x)),
+                  "lost": sum(1 for x in taken if not pos(x)), "net": net, "unit": unit, "days": days}
         return {"engine": eng, "name": name, "kind": "entry", "funnel": funnel, "stories": stories[:30]}
 
     def _stories_ema5(self, m) -> dict:
