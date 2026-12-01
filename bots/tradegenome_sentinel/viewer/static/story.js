@@ -60,7 +60,8 @@ const Story = (() => {
     return d.story;
   }
 
-  async function open(id) {
+  // stepN (owner 1 Dec): a tapped candle's story opens on that step
+  async function open(id, stepN) {
     let story;
     try { story = await fetchStory(id); } catch (e) {
       // owner 1 Dec: never leave the trader on an unrelated chart — say so, then show this alert's own candle and levels
@@ -77,7 +78,9 @@ const Story = (() => {
     cover(null);
     // a Telegram step's link (?step_at=<ms>, owner 1 Dec): land on the step that message was about
     const at = +new URLSearchParams(location.search).get("step_at");
-    if (at && story.numbered) {
+    const byN = stepN && story.numbered ? story.steps.findIndex((x) => x.n === +stepN) : -1;
+    if (byN >= 0) focus(byN);
+    else if (at && story.numbered) {
       let i = -1;
       story.steps.forEach((x, k) => { if (x.n && (x.at || x.ms) <= at + 60_000) i = k; });
       if (i >= 0) { try { const u = new URL(location.href); u.searchParams.delete("step_at"); history.replaceState(null, "", u); } catch { /* fine */ } focus(i); }

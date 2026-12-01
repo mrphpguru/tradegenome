@@ -88,3 +88,34 @@ def test_not_confirmed_is_ended_and_silent():
     steps = _numbered(story_phases.apply(st))
     assert [s["phase"] for s in steps] == ["forming", "forming", "setup", "ended"] and not steps[-1]["ring"]
     assert steps[-1]["now"].startswith("Story over, no trade: not confirmed")
+
+
+def test_a_tapped_candle_finds_the_stories_with_a_step_on_it():
+    """Owner 1 Dec 2026: tap a candle → the stories with a numbered step on it; a near miss says it is not a setup."""
+    real = story_phases.candle_steps("ema5|short|1", story_phases.apply(_ema5()))
+    near = story_phases.candle_steps("ema5_near|short|2", story_phases.apply(_ema5(near=True)))
+    assert real["count"] == 6 and not real["near"] and near["near"] and real["side"] == "sell" and real["name"] == "EMA5"
+    assert real["steps"][2] == {"n": 3, "phase": "setup", "step": "Return candle", "from_ms": T0 + 3 * M3, "to_ms": T0 + 4 * M3, "at_ms": T0 + 3 * M3}
+    hit = story_phases.on_candle([real, near], T0 + 3 * M3, T0 + 4 * M3)  # the return candle's 3M bar
+    assert [(r["id"], r["step"]["n"]) for r in hit] == [("ema5|short|1", 3), ("ema5_near|short|2", 3)]
+    assert story_phases.on_candle([real], T0 + 10 * M3, T0 + 11 * M3) == []  # a candle with no step: nothing
+    q15 = T0 - T0 % M15  # a 15M candle holding steps 1–4: the story's first step on it
+    assert story_phases.on_candle([real], q15, q15 + M15)[0]["step"]["n"] == 1
+    assert story_phases.candle_steps("x|y", None) is None
+
+
+def test_the_page_uses_the_same_candle_rule(tmp_path):
+    import json, shutil, subprocess
+    import pytest
+    if shutil.which("node") is None:
+        pytest.skip("node not installed")
+    real = story_phases.candle_steps("ema5|short|1", story_phases.apply(_ema5()))
+    app = (Path(__file__).resolve().parents[1] / "viewer" / "static" / "app.js").read_text(encoding="utf-8")
+    fn = app[app.index("function candleStories("):app.index("function candleStoryLines(")]
+    for t0, t1 in ((T0 + 3 * M3, T0 + 4 * M3), (T0, T0 + M15), (T0 + 10 * M3, T0 + 11 * M3)):
+        js = subprocess.run(["node", "-e", fn + f"process.stdout.write(JSON.stringify(candleStories({json.dumps([real])}, {t0}, {t1})))"],
+                            capture_output=True, text=True, check=True).stdout
+        assert json.loads(js) == story_phases.on_candle([real], t0, t1)
+    assert 'data-step-n="${r.step.n}"' in app and "⚪ not a setup" in app and "Story.open(sc.dataset.story, sc.dataset.stepN)" in app
+    server = (Path(__file__).resolve().parents[1] / "viewer" / "server.py").read_text(encoding="utf-8")
+    assert '"/api/stories/steps"' in server and "story_phases.candle_steps(sid, st)" in server

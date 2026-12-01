@@ -4649,6 +4649,7 @@ function selectCandle(p) {
   $("pick").textContent = S.pick ? `${S.tf} candle ${fmt(S.pick.t).slice(0, 16)} → closes ${fmt(S.pick.ct).slice(11)}` +
     (S.pick.forming ? " (forming)" : "") : "No candle at that point.";
   S.pickTf = S.tf;
+  if (S.pick) loadCandleStories();
   $("replayHere").disabled = !S.pick;
   if ($("logHere")) $("logHere").disabled = !S.pick || !S.jn || !S.jn.meta || !!S.jn.meta.error;
   $("pickmsg").textContent = "";
@@ -4665,6 +4666,34 @@ function clearPick() {
 
 // The selected candle (doc 73 step 3): its window, OHLC, range against ATR(14) of its own timeframe at its close, body
 // and wicks. Display only; ✕ clears it. In a trade it sits above the position card.
+// owner 1 Dec 2026: a tapped candle says which stories have a numbered step on it (near misses labelled), and a tap opens
+// that story on the step. Step candles come from /api/stories/steps (the same stories /api/story opens), read once a minute.
+const CANDLE_STORIES = { at: 0, list: [], busy: false };
+function loadCandleStories() {
+  if (CANDLE_STORIES.busy || Date.now() - CANDLE_STORIES.at < 60000) return;
+  CANDLE_STORIES.busy = true;
+  fetch("/api/stories/steps").then((r) => r.json()).then((d) => {
+    CANDLE_STORIES.list = (d && d.stories) || []; CANDLE_STORIES.at = Date.now();
+    if (S.pick) renderDeckOnly();
+  }).catch(() => {}).finally(() => { CANDLE_STORIES.busy = false; });
+}
+// the stories with a step on the candle [t0, t1) ms, one per story (its first step there), newest first — as story_phases.on_candle
+function candleStories(list, t0, t1) {
+  const out = [];
+  for (const s of list || []) {
+    const hit = (s.steps || []).find((x) => x.from_ms < t1 && x.to_ms > t0);
+    if (hit) out.push({ id: s.id, name: s.name, side: s.side, near: s.near, count: s.count, step: hit });
+  }
+  return out.sort((a, b) => b.step.from_ms - a.step.from_ms);
+}
+function candleStoryLines(k) {
+  const ph = typeof COACH !== "undefined" ? COACH.PHASE : {};
+  return candleStories(CANDLE_STORIES.list, k.t * 1000, k.ct * 1000).map((r) =>
+    `<button type="button" class="cstory" data-story="${esc(r.id)}" data-step-n="${r.step.n}">📖 <b>${esc(r.name)} ${r.side === "sell" ? "▼ sell" : "▲ buy"}</b>` +
+    `${r.near ? ' <span class="cnear">⚪ not a setup</span>' : ""} · step ${r.step.n} of ${r.count} · ${esc(r.step.step || "")}` +
+    ` <small>${ph[r.step.phase] || esc(r.step.phase || "")}</small> ›</button>`).join("");
+}
+
 function candleCard(k, tf) {
   const n = (v) => (+v).toFixed(DP), o = +k.o, h = +k.h, l = +k.l, c = +k.c, rng = h - l;
   const prior = bars(tf).filter((b) => b.ct <= k.ct && b.t !== k.t);
@@ -4672,7 +4701,7 @@ function candleCard(k, tf) {
   const body = Math.abs(c - o), up = h - Math.max(o, c), dn = Math.min(o, c) - l, pct = (x) => (rng > 0 ? Math.round((100 * x) / rng) : 0);
   const dir = c > o ? "up" : c < o ? "down" : "";
   return `<div class="ccard"><div class="c1"><b>${esc(tf)}</b> ${fmt(k.t).slice(5, 16)} → ${fmt(k.ct).slice(11, 16)}${k.forming ? " <small>(forming)</small>" : ""}` +
-    `<button type="button" class="cx" data-deck="unpick" title="Clear the selection">✕</button></div>` +
+    `<button type="button" class="cx" data-deck="unpick" title="Clear the selection">✕</button></div>` + candleStoryLines(k) +
     `<div class="c2"><span>O ${n(o)}</span><span>H ${n(h)}</span><span>L ${n(l)}</span><span class="${dir}">C ${n(c)}</span></div>` +
     `<div class="c3">range ${n(rng)}${atr ? ` · <b>${(rng / atr).toFixed(1)} ATR</b>` : ""} · body ${pct(body)}% <span class="${dir}">${dir === "up" ? "▲" : dir === "down" ? "▼" : "·"}</span> · wicks ↑${pct(up)}% ↓${pct(dn)}%</div></div>`;
 }
@@ -4908,7 +4937,7 @@ async function init() {
   loadDeckInfo(); setInterval(() => { if (S.mode === "live") loadDeckInfo(); }, 30000);
   $("deck").onclick = (e) => {
     if (e.target.closest("[data-deck=unpick]")) { clearPick(); return; }
-    const sc = e.target.closest("[data-story]"); if (sc && typeof Story !== "undefined") { Story.open(sc.dataset.story); return; }  // doc 102 chip
+    const sc = e.target.closest("[data-story]"); if (sc && typeof Story !== "undefined") { Story.open(sc.dataset.story, sc.dataset.stepN); return; }  // doc 102 chip
     const r = e.target.closest("[data-fid]"); if (r) { S.sel = S.sel === r.dataset.fid ? null : r.dataset.fid; render(); }
   };
   const deckNews = () => fetch("/api/news/next").then((r) => r.json()).then((d) => { CLK.news = d && d.event; CLK.newsAt = performance.now(); }).catch(() => {});

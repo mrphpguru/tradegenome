@@ -241,6 +241,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._ema5_past(url)
         if url.path == "/api/alerts/emabuy/past":
             return self._emabuy_past(url)
+        if url.path == "/api/stories/steps":  # owner 1 Dec: tap a candle → the stories with a step on it
+            return self._story_steps()
         if url.path == "/api/stories":  # doc 102 stage 2: the Analysis funnel and the stories to learn from (FVG first)
             return self._stories()
         if url.path == "/api/story":  # a strategy trade's story for the Story view (89_TRADE_STORY.md): the engine's own numbers
@@ -469,9 +471,16 @@ class Handler(BaseHTTPRequestHandler):
         return {**alerts_store.view(m), "telegram": all(alerts_notify.telegram_config())}
 
     def _story(self, url):
-        """GET /api/story?id=<card id>: one trade's story from its strategy's engine. EMA200 trendline F1 so far (gold);
-        the minutes are the alert loop's own (database + recorder), read at most once every STORY_TTL seconds."""
+        """GET /api/story?id=<card id>: one trade's story from its strategy's engine (89_TRADE_STORY.md, doc 102)."""
         sid = (parse_qs(url.query).get("id") or [""])[0]
+        st, err, code = self._story_data(sid)
+        if st is None:
+            return self._json({"error": err}, code)
+        return self._json({"id": sid, "story": st, "notes": self._story_notes(sid)})
+
+    def _story_data(self, sid: str):
+        """(story, error, status) for a card id: the engine's own story over the alert loop's minutes (database +
+        recorder), read at most once every STORY_TTL seconds. Shared by /api/story and the candle lookup."""
         kind, _, key = sid.partition("|")
         if kind in ("ema5", "ema5_near") and key:
             return self._story_ema5(sid)
@@ -480,9 +489,9 @@ class Handler(BaseHTTPRequestHandler):
         if kind == "ngfvg" and key:
             return self._story_ngfvg(sid)
         if kind != "trend200" or not key:
-            return self._json({"error": "no story for this kind of alert yet"}, 404)
+            return None, "no story for this kind of alert yet", 404
         if self.state.profile.key != "xau":
-            return self._json({"error": "EMA200 trendline F1 runs on gold only"}, 404)
+            return None, "EMA200 trendline F1 runs on gold only", 404
         from bots.tradegenome_sentinel.alerts import trend200
         now = time.time()
         with STORY_LOCK:
@@ -491,15 +500,30 @@ class Handler(BaseHTTPRequestHandler):
             P = STORY_CACHE["trend200"]["P"]
         x = next((r for r in trend200.book(P) if r["key"] == key), None)
         if x is None:
-            return self._json({"error": "that trade is not in the last 21 days"}, 404)
-        return self._json({"id": sid, "story": trend200.story(P, x), "notes": self._story_notes(sid)})
+            return None, "that trade is not in the last 21 days", 404
+        return trend200.story(P, x), None, 200
+
+    def _ngfvg_stories(self, sids: list[str]) -> dict:
+        from bots.tradegenome_sentinel.alerts import store as alert_store
+        key = self.state.profile.key
+        if not sids or key not in ngfvg.MARKETS:
+            return {}
+        eng = ngfvg.for_market(key)
+        now = time.time()
+        with STORY_LOCK:
+            k = ("ngfvg", key)
+            if STORY_CACHE.get(k, {}).get("at", 0) < now - STORY_TTL:
+                STORY_CACHE[k] = {"at": now, "minutes": eng.minutes(datetime.now(timezone.utc))}
+            minutes = STORY_CACHE[k]["minutes"]
+        all_from = ((alert_store.load_state(alert_store.MARKETS[key]) or {}).get("ngfvg") or {}).get("all_from_ms")
+        return eng.stories_of(minutes, sids, all_from)
 
     def _story_ngfvg(self, sid: str):
         """An FVG after CHoCH signal's story (natural gas, crude): the loop's own book over its minutes."""
         from bots.tradegenome_sentinel.alerts import store as alert_store
         key = self.state.profile.key
         if key not in ngfvg.MARKETS:
-            return self._json({"error": "FVG after CHoCH does not run on this market"}, 404)
+            return None, "FVG after CHoCH does not run on this market", 404
         eng = ngfvg.for_market(key)
         now = time.time()
         with STORY_LOCK:
@@ -519,10 +543,37 @@ class Handler(BaseHTTPRequestHandler):
                     del STORY_CACHE[k]  # an older minute's stories: drop them
                 STORY_CACHE[rk] = {"at": now, "story": st}
         if st is None:
-            return self._json({"error": "that signal is not in the minutes read"}, 404)
-        return self._json({"id": sid, "story": st, "notes": self._story_notes(sid)})
+            return None, "that signal is not in the minutes read", 404
+        return st, None, 200
 
     def _stories(self):
+        return self._json({"market": self.state.profile.key, "sections": self._stories_data()})
+
+    def _story_steps(self):
+        """GET /api/stories/steps (owner 1 Dec 2026): every story on this market as its numbered step candles, so a tapped
+        candle can say which stories have a step on it. Story ids = the Stories tab's lists + this market's Telegram
+        cards (EMA5 near misses too); each story is the same one /api/story opens. Cached for STORY_TTL seconds."""
+        from bots.tradegenome_sentinel.alerts import cards as alert_cards, story_phases, store as alert_store
+        mk = self.state.profile.key
+
+        def build():
+            ids = [x["id"] for sec in self._stories_data() for x in sec.get("stories") or []]
+            ids += [k for k in alert_cards.load(mk, alert_store.ROOT) if k.split("|", 1)[0] in alert_cards.STORY_KINDS]
+            ids = list(dict.fromkeys(ids))
+            fvg = self._ngfvg_stories([i for i in ids if i.startswith("ngfvg|")])  # one structure for every FVG story
+            out = []
+            for sid in ids:
+                try:
+                    st = fvg.get(sid) if sid.startswith("ngfvg|") else self._story_data(sid)[0]
+                except Exception:  # noqa: BLE001 - one story's trouble never hides the others
+                    st = None
+                row = story_phases.candle_steps(sid, st)
+                if row:
+                    out.append(row)
+            return out
+        return self._json({"market": mk, "stories": self._cached(("story-steps", mk, int(time.time() // 60)), build)})
+
+    def _stories_data(self):
         """GET /api/stories (doc 102 stage 2–3): this market's strategies, one section each — a funnel and the list of its
         setups over the minutes its story reads (EMA5 3 days, EMA buy 7, F1 and FVG 21), newest first, each opening its
         Story view. Read-only; cached until a new minute."""
@@ -541,7 +592,7 @@ class Handler(BaseHTTPRequestHandler):
                 sec = {"engine": eng, "error": f"{type(e).__name__}: {e}"}
             if sec:
                 sections.append(sec)
-        return self._json({"market": self.state.profile.key, "sections": sections})
+        return sections
 
     def _cached(self, key, build):
         now = time.time()
@@ -644,7 +695,7 @@ class Handler(BaseHTTPRequestHandler):
         from bots.tradegenome_sentinel.alerts import ema5, emabuy, store as alert_store
         m = alert_store.MARKETS.get(self.state.profile.key)
         if m is None or "emabuy" not in alert_store.on_market(m):
-            return self._json({"error": "EMA buy 15M does not run on this market"}, 404)
+            return None, "EMA buy 15M does not run on this market", 404
         now = time.time()
         with STORY_LOCK:
             k = ("emabuy", m.key)
@@ -653,8 +704,8 @@ class Handler(BaseHTTPRequestHandler):
             minutes = STORY_CACHE[k]["minutes"]
         st = emabuy.story_of(minutes, emabuy.settings_of(alert_store.load(m)["settings"].get("emabuy")), sid)
         if st is None:
-            return self._json({"error": "that setup is not in the last 7 days of recorded minutes"}, 404)
-        return self._json({"id": sid, "story": st, "notes": self._story_notes(sid)})
+            return None, "that setup is not in the last 7 days of recorded minutes", 404
+        return st, None, 200
 
     def _story_note(self):
         """POST {id, text}: saved in the decisions record on the card's trade, as a Telegram reply is (source "story"), so
@@ -687,7 +738,7 @@ class Handler(BaseHTTPRequestHandler):
         from bots.tradegenome_sentinel.alerts import ema5, store as alert_store
         m = alert_store.MARKETS.get(self.state.profile.key)
         if m is None or "ema5" not in alert_store.on_market(m):
-            return self._json({"error": "EMA5 does not run on this market"}, 404)
+            return None, "EMA5 does not run on this market", 404
         now = time.time()
         with STORY_LOCK:
             k = ("ema5", m.key)
@@ -697,8 +748,8 @@ class Handler(BaseHTTPRequestHandler):
         s = ema5.settings_of(alert_store.load(m)["settings"].get("ema5"), m.key)
         st = ema5.story_of(minutes, s, sid, m.key)
         if st is None:
-            return self._json({"error": "that setup is not in the last 3 days of recorded minutes"}, 404)
-        return self._json({"id": sid, "story": st, "notes": self._story_notes(sid)})
+            return None, "that setup is not in the last 3 days of recorded minutes", 404
+        return st, None, 200
 
     def _ema5_past(self, url) -> None:
         """EMA5 setups of the last `days` trading days (1–30) with the saved settings, each followed to its result on

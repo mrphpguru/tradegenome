@@ -415,15 +415,24 @@ class Engine:
     def story_of(self, minutes: dict, sid: str, all_from: int | None = None) -> dict | None:
         """The story of one FVG after CHoCH signal by its card id ngfvg|<CHoCH confirm ms>: the alert loop's own book
         (every signal its own trade from `all_from`, rule A's book before it), told in the shared story shape."""
-        key = sid.partition("|")[2]
-        if not key.isdigit():
-            return None
+        return self.stories_of(minutes, [sid], all_from).get(sid)
+
+    def stories_of(self, minutes: dict, sids, all_from: int | None = None) -> dict:
+        """story_of for many card ids over one structure and one book (the candle lookup reads them all at once)."""
+        keys = {sid: sid.partition("|")[2] for sid in sids}
+        keys = {sid: k for sid, k in keys.items() if k.isdigit()}
+        if not keys:
+            return {}
         rows, marks, b3, b15 = self.structure(minutes)
         sigs, times = self.signals(rows, marks, b3, b15, 0)
         every = {x["key"]: x for x in self.book(rows, times, sigs, session=ALL_DAY, exclusive=False)}
         main = {x["key"]: x for x in self.book(rows, times, sigs)}
-        x = every.get(key) if all_from is not None and int(key) >= all_from else main.get(key) or every.get(key)
-        return self.story(x, b3, b15, times[-1] if times else None, rows) if x else None
+        out = {}
+        for sid, key in keys.items():
+            x = every.get(key) if all_from is not None and int(key) >= all_from else main.get(key) or every.get(key)
+            if x:
+                out[sid] = self.story(x, b3, b15, times[-1] if times else None, rows)
+        return out
 
     def story(self, x: dict, b3: dict, b15: dict, last_ms: int | None, rows) -> dict:
         """The story (doc 89) with doc 102's phases: FORMING → SETUP → PENDING → ENTERED → ENDED, each step numbered on its

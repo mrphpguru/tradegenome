@@ -110,3 +110,42 @@ def apply(st: dict) -> dict:
     st["numbered"] = True
     return st
 
+
+
+# ---- tap a candle → its stories (owner 1 Dec 2026): each numbered step on its own candle
+
+TF_MS = {"1M": 60_000, "3M": 180_000, "5M": 300_000, "15M": 900_000, "1H": 3_600_000}
+NAMES = {"ema5": "EMA5", "ema5_near": "EMA5", "emabuy": "EMA buy 15M", "trend200": "EMA200 trendline F1", "ngfvg": "FVG after CHoCH"}
+
+
+def candle_steps(sid: str, st: dict | None) -> dict | None:
+    """A story as its numbered step candles: {id, name, side, near, count, steps: [{n, phase, step, from_ms, to_ms, at_ms}]}.
+    from/to = the step's candle (its open `at`, else `ms`, plus its timeframe); at_ms = what the Story view focuses on."""
+    if not st:
+        return None
+    kind = sid.split("|", 1)[0]
+    near = kind == "ema5_near" or bool(st.get("not_a_setup")) or any(str(x.get("step", "")).startswith("Would be") for x in st.get("steps") or [])
+    steps = []
+    for x in st.get("steps") or []:
+        if not x.get("n"):
+            continue
+        t = x.get("at") or x.get("ms")
+        if t is None:
+            continue
+        steps.append({"n": x["n"], "phase": x.get("phase"), "step": x.get("step"), "from_ms": int(t),
+                      "to_ms": int(t) + TF_MS.get(x.get("tf") or st.get("tf"), 60_000), "at_ms": int(x.get("at") or x.get("ms"))})
+    if not steps:
+        return None
+    return {"id": sid, "name": st.get("name") or NAMES.get(kind, kind), "side": "sell" if st.get("side") == "short" else "buy",
+            "near": near, "count": len(steps), "steps": steps}
+
+
+def on_candle(stories: list[dict], t0_ms: int, t1_ms: int) -> list[dict]:
+    """The stories with a step on the candle [t0, t1): one line per story (its first step there), newest story first.
+    The same rule as app.js candleStories()."""
+    out = []
+    for s in stories:
+        hit = next((x for x in s["steps"] if x["from_ms"] < t1_ms and x["to_ms"] > t0_ms), None)
+        if hit:
+            out.append({**{k: s[k] for k in ("id", "name", "side", "near", "count")}, "step": hit})
+    return sorted(out, key=lambda r: -r["step"]["from_ms"])
