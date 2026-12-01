@@ -4686,9 +4686,26 @@ function candleStories(list, t0, t1) {
   }
   return out.sort((a, b) => b.step.from_ms - a.step.from_ms);
 }
+// the nearest numbered step to the candle [t0, t1) within 6 hours (owner 1 Dec: an empty card confused — always answer)
+function nearestStoryStep(list, t0, t1) {
+  let best = null;
+  for (const s of list || []) for (const x of s.steps || []) {
+    const gap = x.from_ms >= t1 ? x.from_ms - t1 : t0 - x.to_ms;
+    if (gap >= 0 && gap <= 6 * 3600000 && (!best || gap < best.gap)) best = { gap, id: s.id, name: s.name, side: s.side, near: s.near, count: s.count, step: x };
+  }
+  return best;
+}
 function candleStoryLines(k) {
   const ph = typeof COACH !== "undefined" ? COACH.PHASE : {};
-  return candleStories(CANDLE_STORIES.list, k.t * 1000, k.ct * 1000).map((r) =>
+  if (!CANDLE_STORIES.at) return '<div class="cnostory">📖 Looking for stories on this candle…</div>';
+  const hits = candleStories(CANDLE_STORIES.list, k.t * 1000, k.ct * 1000);
+  if (!hits.length) {
+    const n = nearestStoryStep(CANDLE_STORIES.list, k.t * 1000, k.ct * 1000);
+    return '<div class="cnostory">📖 No story on this candle.' + (n ? ` Nearest:</div>` +
+      `<button type="button" class="cstory" data-story="${esc(n.id)}" data-step-n="${n.step.n}">${fmt(n.step.from_ms / 1000).slice(11, 16)} · <b>${esc(n.name)} ${n.side === "sell" ? "▼ sell" : "▲ buy"}</b>` +
+      `${n.near ? ' <span class="cnear">⚪ not a setup</span>' : ""} · step ${n.step.n} of ${n.count} · ${esc(n.step.step || "")} ›</button>` : "</div>");
+  }
+  return hits.map((r) =>
     `<button type="button" class="cstory" data-story="${esc(r.id)}" data-step-n="${r.step.n}">📖 <b>${esc(r.name)} ${r.side === "sell" ? "▼ sell" : "▲ buy"}</b>` +
     `${r.near ? ' <span class="cnear">⚪ not a setup</span>' : ""} · step ${r.step.n} of ${r.count} · ${esc(r.step.step || "")}` +
     ` <small>${ph[r.step.phase] || esc(r.step.phase || "")}</small> ›</button>`).join("");

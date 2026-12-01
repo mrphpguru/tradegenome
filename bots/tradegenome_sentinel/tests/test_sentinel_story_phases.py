@@ -116,6 +116,10 @@ def test_the_page_uses_the_same_candle_rule(tmp_path):
         js = subprocess.run(["node", "-e", fn + f"process.stdout.write(JSON.stringify(candleStories({json.dumps([real])}, {t0}, {t1})))"],
                             capture_output=True, text=True, check=True).stdout
         assert json.loads(js) == story_phases.on_candle([real], t0, t1)
+    js = subprocess.run(["node", "-e", fn + f"process.stdout.write(JSON.stringify(nearestStoryStep({json.dumps([real])}, {T0 + 10 * M3}, {T0 + 11 * M3})))"],
+                        capture_output=True, text=True, check=True).stdout
+    assert json.loads(js)["step"]["n"] == 5  # an empty candle names the nearest step (owner 1 Dec: never a silent card)
+    assert "No story on this candle." in app
     assert 'data-step-n="${r.step.n}"' in app and "⚪ not a setup" in app and "Story.open(sc.dataset.story, sc.dataset.stepN)" in app
     server = (Path(__file__).resolve().parents[1] / "viewer" / "server.py").read_text(encoding="utf-8")
     assert '"/api/stories/steps"' in server and "story_phases.candle_steps(sid, st)" in server
