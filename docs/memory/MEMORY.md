@@ -27,7 +27,7 @@ File format: frontmatter `name` (kebab slug) / `description` (one line) / `metad
 - [FCR Break status](fcr-break-status.md) — DELETED 21 Nov (owner): no edge (121 trades, −29.6R); branch + worktree gone, doc 81 §7
 - [Live price stream](live-price-stream.md) — trades relayed by the viewer, display only; browser origin refused by CoinDCX; pill switches to the 10 s feed
 - [EMA5 missed 3 Nov](ema5-missed-2026-11-03.md) — no alert was the 1-point gap filter, not a fault; owner's decision on the filter is open
-- [URLs for machine and mobile](feedback-urls-machine-and-mobile.md) — always give both a this-machine URL and a Tailscale phone URL for anything to view
+- [URLs for machine and mobile](feedback-urls-machine-and-mobile.md) — RULE: always give both links, labelled Mobile (https://t40.taila10275.ts.net/s/<market>/…) and T40 (http://127.0.0.1:<port>/…), checked first
 - [Four markets the same](four-markets-same.md) — gold, natgas, silver, crude behave alike and all live on main (8766, 8768, 8772, 8774); EMA buy gold only, EMA5 gold + silver + crude (19 Nov)
 - [Session state 3 Nov](session-state-2026-11-03.md) — where work stopped before the home restart: post-restart checks, open owner items
 - [Home page](home-page.md) — Sentinel home on 8760 is the one address for everything; give it first, new research folders list themselves

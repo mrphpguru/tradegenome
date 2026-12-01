@@ -1,6 +1,6 @@
 ---
 name: feedback-urls-machine-and-mobile
-description: "Whenever giving the owner something to view (chart, report, page), always give two working URLs: this machine and mobile over Tailscale"
+description: "ALWAYS give two working links for anything to view: Mobile (https://t40.taila10275.ts.net/...) and T40 (http://127.0.0.1:<port>/...) — checked before sending"
 metadata:
   node_type: memory
   type: feedback
@@ -13,3 +13,8 @@ Every time I give the owner a page, chart or result to look at, give both URLs: 
 **Why:** owner asked on 2026-11-03 ("always give url to see on my machine and mobile"); they often review from the phone, and a file path doesn't open there.
 
 **How to apply:** for a research file, serve its folder from a local port with the venv's `python -I -m http.server <port> --bind 127.0.0.1 --directory <folder>`, then `tailscale serve --bg --https=<port> http://127.0.0.1:<port>` (serving a path directly needs Windows admin; a proxy does not). 8766 gold, 8768 natural gas and 8770 FCR charts are in use. This http.server does not survive a reboot unless added to the supervisor, so say so when that matters. Tailscale access is tailnet only. Related: [[fcr-break-status]], [[sentinel-owner-decisions]]
+
+**Corrected 1 Dec 2026 (owner: "Always give mobile and t40 link"):** the T40 is the only live server, so the two links are
+- **Mobile:** `https://t40.taila10275.ts.net/...` — charts via the app path `/s/<gold|silver|natgas|crude|btc|eth>/?…`, home `/s/`, research `:8760/x/<folder>/…`, docs/mockups `:8760/doc/TradeGenomeSentinel/…`
+- **T40:** `http://127.0.0.1:<port>/...` (charts 8766 gold · 8768 natgas · 8772 silver · 8774 crude · 8776 btc · 8778 eth; home 8760)
+Label them exactly "Mobile" and "T40", give both every time, and curl both (200) before sending. The desktop-eulmnmo host above is the old setup.
