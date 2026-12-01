@@ -16,3 +16,5 @@ Analysis: ?view=analysis&tab=stories → /api/stories sections per engine. Links
 before going live; its card id = "<engine>|<key>" = its coach key. Related: [[fvg-a2-void]], [[feedback-viewer-restart-replay]], [[trade-story]].
 
 **1 Dec additions:** Telegram story links carry `&step_at=<ms>` and land on that step; Lens weekly review picks 3 stories (latest win, latest loss, a VOID/skip) with links. Owner's view: the story is learning only if reviewed weekly; judge after a month (mistakes, Left/Took, notes).
+
+**Tap a candle (1 Dec, owner):** the candle card lists every story with a numbered step on that candle (near misses "⚪ not a setup"); a tap opens the story on that step. Data: `/api/stories/steps` (story_phases.candle_steps); rule shared with app.js candleStories. No marks are added to the chart for it (owner: keep the chart clean).
