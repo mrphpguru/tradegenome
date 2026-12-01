@@ -18,3 +18,17 @@ touched the 1R target before coming back to fill the limit.
 half a risk away) without coming back, the setup is finished — a later fill is a losing trade on average. Waiting by
 time is not the answer (it removes good natural-gas fills). Note: crude all-session rule A still loses overall
 (−11.4R after the void) — the card's warning about trading outside 18:00–23:00 IST stands.
+
+## Owner, 1 Dec: "what if it moves towards the SL — should we continue to wait?"
+
+A buy limit sits between price and the SL, so a move toward the SL **fills the limit first**; there is no "waiting"
+case. Two checks on the 750 fills (`scripts/toward_sl.py`, `results/toward_sl.json`):
+
+1. **Speed of the fall into the limit** (15 min before the fill, in thirds): no pattern that holds in both halves
+   and both markets (e.g. crude "fast" −8.6R / −8.4R, but natgas "fast" +0.9R / +0.7R; "medium" best in 3 of 4).
+2. **Exit early on a 3M close beyond the FVG's far edge** (within 1, 2 or 3 3M candles of the fill) instead of
+   holding to the SL: **worse in all 12 cells** (e.g. N = 1: −5.9, −0.9, −6.6, −24.6R). Many of those trades still
+   go on to win (natgas Aug–Nov: 38 of 69).
+
+**Read:** once filled, hold to the structure SL — cutting early loses more than it saves (same lesson as the
+crude management study). The only void that helps is before the fill: **target touched first**.
