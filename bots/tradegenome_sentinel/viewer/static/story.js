@@ -144,7 +144,9 @@ const Story = (() => {
 
   function lines() {
     if (!on()) return;
-    const s = st.story, add = (price, color, title, style = 0) => S.lines.push(candles.createPriceLine({ price: +price, color, lineWidth: 1, lineStyle: style, axisLabelVisible: true, title }));
+    // doc 102: a numbered story keeps only the axis labels; its levels are drawn from their source candle to their end candle
+    const s = st.story, add = (price, color, title, style = 0) => S.lines.push(candles.createPriceLine({ price: +price, color, lineWidth: 1, lineStyle: style, axisLabelVisible: true,
+      lineVisible: !s.numbered, title: s.numbered ? "" : title }));
     if (st.layers.has("trade")) {
       const e = s.levels.find((l) => l.kind === "entry");
       if (e && seen(e.from_ms)) add(e.price, col(C.entry), "Entry");
@@ -350,7 +352,7 @@ const Story = (() => {
       const grp = s.numbered && x.phase && x.phase !== lastPh ? `<div class="stphgrp">${PH[x.phase] || ""}</div>` : "";
       if (x.phase) lastPh = x.phase;
       return grp + `<button type="button" class="ststep${i === st.sel ? " on" : ""}${seen(x.at || x.ms) ? "" : " later"}" data-i="${i}">` +
-        `<span class="t">${x.n ? `${x.n} · ` : ""}${hm(x.at || x.ms)}</span><b>${esc(x.step)}</b>${s.numbered ? `<span class="stbell${x.ring ? " ring" : ""}">${x.ring ? "🔔 phone" : "silent"}</span>` : ""}` +
+        `<span class="t">${x.n ? `<b class="stn">${x.n}</b> ` : ""}${hm(x.at || x.ms)}</span><b>${esc(x.step)}${s.numbered ? ` <span class="stbell${x.ring ? " ring" : ""}">${x.ring ? "🔔 phone" : "silent"}</span>` : ""}</b>` +
         `<span class="d">${esc(s.numbered && x.now ? x.now : x.text)}</span></button>`;
     }).join("");
     const cur = curStep(), reached = new Set(seenSteps().map((x) => x.phase));
