@@ -1,6 +1,6 @@
 # 102 · Chart story rule: every mark on a candle, every level with a start and an end (standing rule)
 
-Status: **rule agreed by the owner 1 Dec 2026 (forming phase + anti-flood added the same day); mockup `mockups/102_chart_story_mockup.html` for approval; not built.**
+Status: **rule agreed by the owner 1 Dec 2026 (forming phase + anti-flood added the same day); mockup `mockups/102_chart_story_mockup.html` approved 1 Dec. Built: stage 1 FVG after CHoCH story + Story view (1 Dec). Next: Trading chip, Analysis funnel, EMA5, EMA buy, F1.**
 It applies to every strategy we have and every one we add, and to every alert that points at the chart. It extends
 doc 89 (the Story view) and follows DS-1 (`docs/DESIGN_SYSTEM.md`) and doc 86 (alert cards).
 
