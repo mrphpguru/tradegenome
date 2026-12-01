@@ -77,7 +77,11 @@ VERSION = "A"
 WINDOW_DAYS = 21  # days read: the structure settles well inside this
 MIN_DAYS = 7  # with fewer days than this the structure cannot be trusted
 REPORT_MS, REPORT_WARN_MS = 1_800_000, 300_000
-DEFAULTS = {"rule": "A", "session": "18:00-23:00 IST", "target_r": "1", "min_gap_ticks": "1"}
+# Rule A2 (owner 1 Dec 2026, research_fvg_wait_2026-12-01 on exp/fvg-wait): a pending limit is VOID once price touches the
+# 1R target before the limit fills — the move happened without us. Applies to setups ready from 1 Dec 2026 00:00 IST;
+# earlier setups keep rule A's book unchanged (the record before stays as it was).
+VOID_FROM_MS = 1_796_063_400_000  # 2026-12-01 00:00 IST
+DEFAULTS = {"rule": "A", "session": "18:00-23:00 IST", "target_r": "1", "min_gap_ticks": "1", "void": "target touched before the fill (A2, from 1 Dec 2026)"}
 WEEKDAYS = ("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY")
 _archive: dict = {}  # (market, UTC day) -> minutes from the database, read once a day
 
@@ -266,7 +270,7 @@ class Engine:
         return {"x": z - 1, "px": rows[z - 1][4], "kind": "time", "r": self.net(s, entry, rows[z - 1][4], risk, self.tick)}
 
     def book(self, rows, times, sigs, rule: str = "A", session: str = MAIN_SESSION, exclusive: bool = True) -> list[dict]:
-        """One dict per signal, as far as the minutes show: stage waiting (no FVG yet), none, setup, dead, cancelled, skipped, open or closed.
+        """One dict per signal, as far as the minutes show: stage waiting (no FVG yet), none, setup, void (A2), dead, cancelled, skipped, open or closed.
         `exclusive`: one trade at a time (the rule, the backtest); False = every signal its own trade (the all-session alerts and the
         signal record, owner 13-11-2026). Each filled row carries `session`, the IST session of its fill."""
         out, waiting, free = [], [], -1
@@ -288,11 +292,18 @@ class Engine:
             stop = round(entry - s * d * self.tick, self.dp)
             row.update(low=f["low"], high=f["high"], gap=f["gap"], candle=f["candle"], ready=f["ready"], rule_b=f["rule_b"], entry=entry, stop=stop, target=round(entry + s * d * self.tick, self.dp), ticks=d)
             through = round(entry - s * self.tick, self.dp)
-            fill = None
+            fill = void = None
+            check_void = f["ready"] >= VOID_FROM_MS
             for i in range(bisect_left(times, f["ready"]), g["end_i"]):
                 if (rows[i][3] <= through if s == 1 else rows[i][2] >= through) and not self.blackout(times[i]):
-                    fill = i
+                    fill = i  # a fill in the same minute as a target touch counts: the order inside the minute is unknown
                     break
+                if check_void and (rows[i][2] >= row["target"] if s == 1 else rows[i][3] <= row["target"]):
+                    void = i
+                    break
+            if void is not None:
+                row["stage"], row["void_ms"] = "void", times[void]
+                continue
             if fill is None:
                 if g["end_i"] < len(times) or last + 60_000 >= close_ms:
                     row["stage"], row["cancel_ms"] = "cancelled", g["cancel_ms"] if g["end_i"] < len(times) and g["cancel_ms"] else close_ms
@@ -369,13 +380,14 @@ class Engine:
         if now_ms < x["open_ms"]:
             return f"{self._head(label, x)}: WAIT, place it at 18:00 IST only if price has not reached it before then\n{self._levels(x)}{self._report(x, now_ms)}\n{why}\nNext: at 18:00 IST this card says PLACE NOW, or NO TRADE if price got there first"
         extra = self.session_line(x, now_ms) + (f"\n{x['open_note']}" if x.get("open_note") else "") if x.get("all_day") else ""
-        return f"{self._head(label, x)}: PLACE NOW\n{self._levels(x)}\n{self._cancel_at(x)}{self._report(x, now_ms)}{extra}\n{why}\nNext: the limit fills (IN THE TRADE), or this card says CANCEL"
+        return (f"{self._head(label, x)}: 🟡 PENDING · PLACE NOW a {x['side'].upper()} LIMIT at {self.p(x['entry'])}\nYou are NOT in the trade until it fills.\n{self._levels(x)}\n{self._cancel_at(x)}{self._report(x, now_ms)}{extra}\n{why}\n"
+                f"Next: price comes back to {self.p(x['entry'])} → ENTERED · or price reaches the target {self.p(x['target'])} first → VOID, cancel the limit")
 
     def place_text(self, label: str, x: dict) -> str:
         return f"{self._head(label, x)}: PLACE NOW\n{self._levels(x)}\nCancel at 23:00 IST if not filled.{self._report(x, x['open_ms'])}\n18:00 IST, price has not reached the limit.\nNext: the limit fills (IN THE TRADE), or this card says CANCEL"
 
     def filled_text(self, label: str, x: dict) -> str:
-        return (f"{self._head(label, x)}: IN THE TRADE\nEntry {self.p(x['entry'])}\nSL {self.p(x['stop'])}\nTarget {self.p(x['target'])}\nEntry filled at {ist(x['fill_ms'])} IST, trade open."
+        return (f"{self._head(label, x)}: 🟢 ENTERED · IN THE TRADE\nEntry {self.p(x['entry'])}\nSL {self.p(x['stop'])}\nTarget {self.p(x['target'])}\nEntry filled at {ist(x['fill_ms'])} IST, trade open."
                 + (self.session_line(x, x["fill_ms"]) if x.get("all_day") else "") + "\nNext: the target or the SL closes it (10 days at most)")
 
     def result_text(self, label: str, x: dict, sc: dict) -> str:
@@ -386,6 +398,10 @@ class Engine:
 
     def cancelled_text(self, label: str, x: dict) -> str:
         return f"{self._head(label, x)}: CANCEL the limit at {self.p(x['entry'])}\nNot filled at {ist(x['cancel_ms'])} IST.\nNext: watching for the next CHoCH and FVG"
+
+    def void_text(self, label: str, x: dict) -> str:
+        return (f"{self._head(label, x)}: ⚪ VOID · CANCEL your limit at {self.p(x['entry'])}\nPrice reached the target {self.p(x['target'])} at {ist(x['void_ms'])} IST "
+                f"before your limit filled: the move happened without us, the setup is finished.\nNext: watching for the next CHoCH and FVG")
 
     def dead_text(self, label: str, x: dict) -> str:
         if x.get("small_stop"):
@@ -440,7 +456,7 @@ class Engine:
         if "entry" not in x:
             checks.append({"ok": False, "text": "FVG: no 3M fair value gap after the CHoCH yet" if x["stage"] == "waiting" else "FVG: none formed before the day ended"})
             return out
-        end = x.get("exit_ms") or x.get("cancel_ms") or last_ms or x["ready"]
+        end = x.get("exit_ms") or x.get("cancel_ms") or x.get("void_ms") or last_ms or x["ready"]
         out["focus_ms"] = max(x["t"] - 2 * M3, x["ready"] - 14 * M3)  # the FVG and the limit always on a phone's screen; the CHoCH too when near
         boxes.append({"from_ms": x["candle"] - M3, "to_ms": x.get("fill_ms") or end, "low": x["low"], "high": x["high"],
                       "label": f"3M FVG {p(x['low'])}–{p(x['high'])}",
@@ -450,7 +466,8 @@ class Engine:
         checks.append({"ok": x["ticks"] >= MIN_STOP, "text": f"SL size: {x['ticks']} ticks (at least {MIN_STOP})"})
         fill_to = x.get("fill_ms") or end
         levels.append({"kind": "entry", "price": x["entry"], "from_ms": x["ready"], "to_ms": x.get("exit_ms") or end,
-                       "label": f"{'Entry' if x.get('fill_ms') else 'Limit'} {p(x['entry'])}",
+                       "label": f"ENTERED {p(x['entry'])} · {hm(x['fill_ms'])} IST" if x.get("fill_ms") else f"PENDING · {'SELL' if sell else 'BUY'} LIMIT {p(x['entry'])}",
+                       "pending": not x.get("fill_ms"),
                        "tip": f"the limit {p(x['entry'])} in the middle of the FVG: it fills when price comes back into the gap"})
         so = x.get("origin")
         levels.append({"kind": "sl", "price": x["stop"], "from_ms": so if so is not None else x["ready"], "to_ms": x.get("exit_ms") or end,
@@ -470,6 +487,9 @@ class Engine:
                           "text": f"{p(x['px'])} · {x['r']:+.2f}R, {x['usdt']:+.2f} USDT at {self.qty} qty after fees and slippage"})
             levels.append({"kind": "exit", "price": x["px"], "from_ms": x["exit_ms"], "to_ms": x["exit_ms"] + 10 * 60_000, "label": f"Exit {p(x['px'])}",
                            "tip": f"exit {p(x['px'])} at {hm(x['exit_ms'])} IST: {x['r']:+.2f}R"})
+        elif stage == "void":
+            steps.append({"ms": x["void_ms"], "tf": "1M", "step": "VOID · target reached first",
+                          "text": f"price reached the target {p(x['target'])} before the limit {p(x['entry'])} filled: the setup is finished, cancel the limit"})
         elif stage == "cancelled":
             steps.append({"ms": x["cancel_ms"], "tf": "3M", "step": "Cancelled · not filled", "text": "the limit was not filled in time (or a 15M close passed the swing)"})
         elif stage == "dead":

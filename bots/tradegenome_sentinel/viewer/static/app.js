@@ -2723,8 +2723,10 @@ function alertMarkOf(r) {
     const m = /reached (\d+(?:\.\d+)?)/.exec(r.text || "");
     levels = a ? (a.kind === "price" ? [a.level] : [a.zone.bottom, a.zone.top]) : m ? [m[1]] : [];
   }
+  let from = r.levels_from_ms ? Math.floor(r.levels_from_ms / 1000) : null;
+  if (from == null && r.url) { try { const f = new URL(r.url, location.href).searchParams.get("from"); if (f) from = Math.floor(Date.parse(f) / 1000); } catch { /* none */ } }
   return Number.isFinite(at) ? { id: r.id, at, tf, levels, names: r.level_names || [], text: r.text || "", title: r.title || "",
-    story: r.story || null, pending: true } : null;
+    story: r.story || null, pending: true, from } : null;
 }
 
 function alertBarAt(at) {
@@ -2796,13 +2798,31 @@ function alertMarkLines() {
   m.levels.forEach((p, i) => {
     if (own.includes(+p)) return;
     const name = (m.names || [])[i] || "";
+    // owner 1 Dec: a level that belongs to a setup starts at that setup's candle (drawMarkSegments); only its axis label here
     S.lines.push(candles.createPriceLine({ price: +p, color: TH.c(MARK_COLOR[name] || PAL.k("chart-yellow")), lineWidth: 2, lineStyle: name === "Entry" ? 0 : 2,
-      axisLabelVisible: true, title: name || "🔔 alert" }));
+      axisLabelVisible: true, lineVisible: m.from == null, title: m.from == null ? (name || "🔔 alert") : "" }));
+  });
+}
+
+// The shown alert's levels from the setup's candle to the right edge, each named on the line (owner 1 Dec 2026: "entry line
+// must start from the candle the entry triggers from"; a limit not yet filled is dashed and says PENDING).
+function drawMarkSegments(ctx, X, right) {
+  const m = S.al.mark;
+  if (!m || m.pending || m.from == null) return;
+  const a0 = X(m.from);
+  m.levels.forEach((p, i) => {
+    const name = (m.names || [])[i] || "", y = candles.priceToCoordinate(+p);
+    if (y === null) return;
+    const a = a0 === null ? 0 : a0, pend = name === "Pending limit";
+    ctx.strokeStyle = TH.c(MARK_COLOR[name] || PAL.k("chart-yellow")); ctx.lineWidth = 2; ctx.setLineDash(name === "Entry" ? [] : pend ? [8, 5] : [5, 4]);
+    ctx.beginPath(); ctx.moveTo(a, y); ctx.lineTo(right === null ? a + 2000 : right, y); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = TH.c(MARK_COLOR[name] || PAL.k("chart-yellow"));
+    ctx.fillText(pend ? `PENDING LIMIT ${p} · not in the trade` : name === "Entry" ? `ENTERED ${p}` : `${name} ${p}`, a + 3, y - 12);
   });
 }
 
 // a line's colour by what it is (owner 18 Nov: Entry / SL / Target must be told apart at a glance)
-const MARK_COLOR = PAL.live({ Entry: "@ink", SL: "@dn", "SL now": "@dn", Target: "@up", "1R": "@up", Exit: "@chart-sky",
+const MARK_COLOR = PAL.live({ Entry: "@ink", "Pending limit": "@ink-2", SL: "@dn", "SL now": "@dn", Target: "@up", "1R": "@up", Exit: "@chart-sky",
   "Ready if close": "@chart-violet", "Confirm close": "@chart-sky", Line: "@hold" });
 
 // keep every level of the shown alert on screen (the target is often outside the candles' own range)
@@ -3710,6 +3730,7 @@ function drawZones() {
   drawE5Boxes(ctx, X, right, paneW, paneH);
   drawEbBoxes(ctx, X, right, paneW, paneH);
   drawStoryBoxes(ctx, X, right, paneW);
+  drawMarkSegments(ctx, X, right);
   drawWatchLevels(ctx, (S.e5p.data && S.e5p.data.watch) || [], "EMA5", X, right, paneW);
   drawWatchLevels(ctx, (S.ebp.data && S.ebp.data.watch) || [], "EMA buy", X, right, paneW);
   if (!ZO || !S.z01.on) { ctx.restore(); return; }
@@ -4899,8 +4920,9 @@ async function init() {
   if (Number.isFinite(showQ)) {
     const lv = (q.get("levels") || "").split(","), nm = (q.get("names") || "").split(",");
     const keep = lv.map((x, i) => [x, nm[i] || ""]).filter(([x]) => x && Number.isFinite(+x));
+    const fromQ = q.get("from") ? Math.floor(Date.parse(q.get("from")) / 1000) : NaN;
     S.al.mark = { id: null, at: showQ, tf: q.get("tf"), levels: keep.map((k) => k[0]), names: keep.map((k) => k[1]),
-      text: "alert", pending: true, fromLink: true };
+      text: "alert", pending: true, fromLink: true, from: Number.isFinite(fromQ) ? fromQ : null };
     if (S.al.mark.tf && S.al.mark.tf !== S.tf && MT) selectTfFromPanel(S.al.mark.tf);
   }
   if (q.get("story") && typeof Story !== "undefined") {  // ?story=<card id>: a strategy trade's Story view (89_TRADE_STORY.md)

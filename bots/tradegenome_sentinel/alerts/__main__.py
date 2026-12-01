@@ -40,16 +40,18 @@ def log(*a) -> None:
 TF_MS = {"1M": 60_000, "3M": 180_000, "5M": 300_000, "15M": 900_000}
 
 
-def mark(m: store.Market, at_ms: int, tf: str | None = None, levels=(), names=()) -> dict:
+def mark(m: store.Market, at_ms: int, tf: str | None = None, levels=(), names=(), from_ms: int | None = None) -> dict:
     """Where the alert happened, for "show": the candle that opened at `at_ms` (on `tf`, else the page's timeframe) and
     the price levels to draw, each with its name (Entry, SL, Target, …; owner 18 Nov: a line must say what it is). The
-    link opens the Live chart in Trading view with that mark (the page's ?show=), never a day rebuild."""
+    link opens the Live chart in Trading view with that mark (the page's ?show=), never a day rebuild. `from_ms`: the
+    candle the levels belong to (owner 1 Dec: entry / SL / target lines start at the setup, not across the whole chart)."""
     t = datetime.fromtimestamp(at_ms / 1000, UTC)
     pairs = [(str(x), n) for x, n in zip(levels, [*names, *[None] * len(levels)]) if x is not None]
     lv, nm = [x for x, _ in pairs], [n or "" for _, n in pairs]
     url = (appmap.local_url(m.port, "/") + f"?mode=live&view=trading&show={t.isoformat().replace('+00:00', 'Z')}" + (f"&tf={tf}" if tf else "")
-           + (f"&levels={','.join(lv)}" if lv else "") + (f"&names={urllib.parse.quote(','.join(nm))}" if any(nm) else ""))
-    return {"url": url, "at_ms": at_ms, "tf": tf, "levels": lv, "level_names": nm}
+           + (f"&levels={','.join(lv)}" if lv else "") + (f"&names={urllib.parse.quote(','.join(nm))}" if any(nm) else "")
+           + (f"&from={datetime.fromtimestamp(from_ms / 1000, UTC).isoformat().replace('+00:00', 'Z')}" if from_ms else ""))
+    return {"url": url, "at_ms": at_ms, "tf": tf, "levels": lv, "level_names": nm} | ({"levels_from_ms": from_ms} if from_ms else {})
 
 
 def fire(m: store.Market, kind: str, title: str, text: str, url: str, root: Path, push: bool = True,
@@ -62,7 +64,8 @@ def fire(m: store.Market, kind: str, title: str, text: str, url: str, root: Path
     edited at each step, with the step as a reply under it; silent before the setup is ready."""
     if where:
         url = where["url"]
-        ids = {"at_ms": where["at_ms"], "tf": where["tf"], "levels": where["levels"], "level_names": where.get("level_names") or [], **ids}
+        ids = {"at_ms": where["at_ms"], "tf": where["tf"], "levels": where["levels"], "level_names": where.get("level_names") or [],
+               **({"levels_from_ms": where["levels_from_ms"]} if where.get("levels_from_ms") else {}), **ids}
     row = {"id": f"{kind}-{int(time.time() * 1000)}-{secrets.token_hex(2)}", "kind": kind, "at_utc": store.now_iso(),
            "title": title, "text": text, "url": url, **ids}
     # Left and Took it under a trade the trader could place (decisions/, 60_TRADE_DECISIONS.md)
@@ -416,9 +419,10 @@ def emabuy_card(m: store.Market, x: dict, step: str, ready: bool = False, after:
             "after": after, "end": end}
 
 
-NGFVG_STEPS = {"setup": "Setup · place the limit", "place": "Place the limit now", "gas report": "Report window · pull the limit",
-               "crude report": "Report window · pull the limit", "limit back": "Place the limit back", "filled": "Filled · in the trade",
-               "result": "Result", "cancelled": "Cancel the limit · not filled", "no trade": "No trade", "skipped": "Skipped"}
+NGFVG_STEPS = {"setup": "PENDING · place the limit", "place": "PENDING · place the limit now", "gas report": "Report window · pull the limit",
+               "crude report": "Report window · pull the limit", "limit back": "Place the limit back", "filled": "ENTERED · in the trade",
+               "result": "Result", "cancelled": "Cancel the limit · not filled", "no trade": "No trade", "skipped": "Skipped",
+               "void": "VOID · target reached first, cancel the limit"}
 TREND200_STEPS = {"ready": "Setup ready", "no trade": "No trade", "filled": "In the trade", "1R": "+1R · SL to entry + 1",
                   "2R": "+2R · 1R locked", "3R": "+3R · 2R locked", "result": "Result"}
 
@@ -565,10 +569,11 @@ def pass_ngfvg(m: store.Market, state: dict, s: dict, now: datetime, root: Path,
         st["sent"] = sorted(sent)  # before sending: never twice
         extra = {"story": ngfvg_story(eng, x), **extra}
         fire(m, "ngfvg", f"TradeGenome · {m.label} {x['side'].upper()} · {ngfvg.NAME} {step}", text, None, root, push=now_ms - at_ms <= NGFVG_LATE.total_seconds() * 1000, settings=s, now=now,
-             where=mark(m, at_ms, tf, levels, ["Entry", "SL", "Target"]), ngfvg_key=x["key"], event=step,
+             where=mark(m, at_ms, tf, levels, ["Entry" if x.get("fill_ms") and step in ("filled", "result") else "Pending limit", "SL", "Target"], from_ms=x.get("ready")),
+             ngfvg_key=x["key"], event=step,
              card={"id": f"ngfvg|{x['key']}", "head": f"{'🟢' if x['side'] == 'long' else '🔴'} {m.label} · {ngfvg.NAME} · {x['side'].upper()} · CHoCH {cards.hm(x.get('at'))}",
                    "step": NGFVG_STEPS.get(step, step), "ready": step == "setup", "after": True,
-                   "end": "done" if step in ("result", "cancelled", "no trade", "skipped") else None}, **extra)
+                   "end": "done" if step in ("result", "cancelled", "no trade", "skipped", "void") else None}, **extra)
 
     for x in book:
         if "entry" not in x or x["ready"] >= x["close_ms"] or x["ticks"] < ngfvg.MIN_STOP:
@@ -588,6 +593,8 @@ def pass_ngfvg(m: store.Market, state: dict, s: dict, now: datetime, root: Path,
             send("filled", x, x["fill_ms"], eng.filled_text(m.label, x), "3M", levels)
         if x["stage"] == "closed":
             send("result", x, x["exit_ms"], eng.result_text(m.label, x, st["score_all"] if x.get("all_day") else st["score"]), "3M", levels, result=decisions.result_of_book(x))
+        elif x["stage"] == "void":
+            send("void", x, x["void_ms"], eng.void_text(m.label, x), "3M", levels)
         elif x["stage"] == "cancelled":
             send("cancelled", x, x["cancel_ms"], eng.cancelled_text(m.label, x), "3M", levels)
         elif x["stage"] == "dead":

@@ -411,7 +411,7 @@
     },
     {
      "step": "4 · Cancel",
-     "text": "A 15M close beyond the start of the move, or the end of the CoinDCX day at 05:30 IST."
+     "text": "A 15M close beyond the start of the move, or the end of the CoinDCX day at 05:30 IST. From 1 Dec 2026 (A2): also void when price touches the 1R target before the limit fills."
     },
     {
      "step": "5 · Stop",
@@ -426,7 +426,7 @@
     "rule": "A",
     "session": "18:00-23:00 IST",
     "target_r": "1",
-    "min_gap_ticks": "1"
+    "min_gap_ticks": "1", "void": "target touched before the fill (A2, from 1 Dec 2026)"
    },
    "markets": {
     "xau": {

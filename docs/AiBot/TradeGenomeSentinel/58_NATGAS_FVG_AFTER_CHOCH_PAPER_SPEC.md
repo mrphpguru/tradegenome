@@ -70,3 +70,19 @@ Crude never shaped this rule, so its history is a clean test. Result, 1 Apr to 4
 ## 8 · Every session alerted (owner 2026-11-13)
 
 Owner: "I will also take trade which is outside trading session… analyse session wise backtest, paper and live". From 13 Nov, every new signal is alerted in every session, as its own trade. Each message is tagged with its world session (doc 75) and with whether it is inside or outside 18:00–23:00 IST. Rule A, its backtest and its live score do not change. The by-session table and the standing rule for every strategy are in doc 76.
+
+## Rule A2 · void when the target comes first (owner 1 Dec 2026)
+
+Owner, 1 Dec 2026, after a crude setup (limit 82.86) never filled while price ran through the 1R target to 84.11 and
+the card still said "open": "with basic price-action knowledge this setup is nullified … research how long we wait."
+Research `research_fvg_wait_2026-12-01` on `exp/fvg-wait` (750 fills, crude + natural gas, 1 Apr – 30 Nov, the live
+engine's own book): fills that came after price had already touched the target lost in all four market-halves
+(crude −8.5R / −3.3R, natgas −1.8R / −1.6R; 32 won / 38 lost on crude); voiding by time removed winners; once filled,
+an early exit on a 3M close beyond the FVG was worse in all 12 cells.
+
+- **From setups ready on 1 Dec 2026 00:00 IST:** a pending limit is **VOID** once a 1M candle touches the 1R target
+  before the limit fills (a fill in the same minute counts). `alerts/ngfvg.py VOID_FROM_MS`; the paper record
+  (`paper_daily.py`) applies the same from the same date. Setups before that keep rule A unchanged.
+- **Cards:** PENDING (place the limit, not in the trade) → ENTERED (filled) or VOID (target reached first: cancel the
+  limit) → result. **Chart:** the alert's entry / SL / target lines start at the setup candle; a pending limit is a
+  dashed "PENDING LIMIT" line, a filled one a solid "ENTERED" line.

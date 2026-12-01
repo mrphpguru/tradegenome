@@ -25,6 +25,7 @@ MAIN_SESSION = "18:00-23:00"
 SESSIONS = {"05:30-13:30": (330, 810), "13:30-18:00": (810, 1080), "18:00-23:00": (1080, 1380), "23:00-05:30": (1380, 330), "All day": (0, 1440)}
 MIN_STOP = 5
 TARGET_R = 1
+VOID_FROM_MS = 1_796_063_400_000  # 2026-12-01 00:00 IST: rule A2 starts (same as alerts/ngfvg.py)
 RESULTS = HERE.parent / "results" / "paper_forward.json"
 REPO = next(p for p in HERE.parents if (p / "bots" / "tradegenome_sentinel").is_dir())
 BACKUP = REPO / "storage" / "bot-sentinel" / "natgas_paper" / "record.json"
@@ -137,12 +138,21 @@ def record(minutes, times, sigs, test, session=MAIN_SESSION):
         entry = round((math.floor(m) if s == 1 else math.ceil(m)) * TICK, 3)
         row["entry"] = entry
         through = round(entry - s * TICK, 3)
-        fill = None
+        fill = void = None
+        # rule A2 (owner 1 Dec 2026, alerts/ngfvg.py VOID_FROM_MS): from 1 Dec a limit is void once price touches the 1R target first
+        d0 = round(s * (entry - round(g["level"] - s * TICK, 3)) / TICK)
+        target0 = round(entry + s * TARGET_R * d0 * TICK, 3)
         for i in range(bisect_left(times, c["ready"]), g["end_i"]):
             hit = minutes[i][3] <= through if s == 1 else minutes[i][2] >= through
             if hit and not blackout(datetime.fromtimestamp(times[i] / 1000, UTC).date(), times[i]):
                 fill = i
                 break
+            if c["ready"] >= VOID_FROM_MS and (minutes[i][2] >= target0 if s == 1 else minutes[i][3] <= target0):
+                void = i
+                break
+        if void is not None:
+            row["reason"] = f"Void: price reached the target {target0} at {ist(times[void])} before the limit filled (rule A2)."
+            continue
         if fill is None:
             row["reason"] = "Price did not come back before the cancel."
             continue

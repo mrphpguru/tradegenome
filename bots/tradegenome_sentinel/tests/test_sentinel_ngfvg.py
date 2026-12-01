@@ -255,3 +255,62 @@ def test_show_names_each_line_and_draws_the_choch_and_the_fvg():
     assert st["marks"][2]["ms"] == 1794996000000 + 12 * 60_000 and "15:30–15:45 IST closed above 83.42" in st["marks"][2]["tip"]
     assert st["segments"] == [{"from_ms": 1794988800000, "to_ms": 1794996900000, "price": "83.42", "name": "CHoCH level 83.42"}]
     assert st["boxes"] == [{"from_ms": 1794997440000, "to_ms": 1794997980000, "low": "83.39", "high": "83.42", "name": "3M FVG 83.39–83.42"}]
+
+
+# ---- rule A2 (owner 1 Dec 2026): a pending limit is VOID once price touches the target before it fills ---------------
+DAYV = int(datetime(2026, 12, 7, tzinfo=UTC).timestamp() * 1000)  # a Monday after A2 starts, 05:30 IST
+
+
+def _sig_on(day, ready, count):
+    return {"s": 1, "at": day + MIN, "t": day + MIN - 900_000, "price": 2.99, "level": 2.95, "day": day, "end_i": count, "cancel_ms": None,
+            "fvg": {"gap": 20, "low": 2.99, "high": 3.01, "candle": ready - 2 * ngfvg.M3, "ready": ready, "rule_b": True}}
+
+
+def _target_then_fill(day):
+    """Price above the limit 3.000, touches the target 3.051 first, then comes back to fill."""
+    rows = [(day + i * MIN, 3.02, 3.021, 3.019, 3.02) for i in range(10)]
+    rows += [(day + 10 * MIN, 3.02, 3.06, 3.02, 3.05), (day + 11 * MIN, 3.0, 3.0, 2.998, 3.0)]
+    return rows
+
+
+def test_a2_void_when_the_target_is_touched_before_the_fill():
+    rows = _target_then_fill(DAYV)
+    x = ngfvg.book(rows, [r[0] for r in rows], [_sig_on(DAYV, DAYV + 5 * MIN, len(rows))], session=ngfvg.ALL_DAY, exclusive=False)[0]
+    assert x["stage"] == "void" and x["void_ms"] == DAYV + 10 * MIN and "fill_ms" not in x
+
+
+def test_a2_does_not_touch_setups_before_1_dec():
+    rows = _target_then_fill(DAY0)
+    x = ngfvg.book(rows, [r[0] for r in rows], [_sig_on(DAY0, DAY0 + 5 * MIN, len(rows))], session=ngfvg.ALL_DAY, exclusive=False)[0]
+    assert x["stage"] != "void" and x.get("fill_ms") == DAY0 + 11 * MIN
+
+
+def test_a2_cards_tell_pending_entered_and_void():
+    rows = _target_then_fill(DAYV)
+    x = ngfvg.book(rows, [r[0] for r in rows], [_sig_on(DAYV, DAYV + 5 * MIN, len(rows))], session=ngfvg.ALL_DAY, exclusive=False)[0]
+    x["all_day"] = True
+    pending = ngfvg.setup_text("NATGAS", x, x["ready"])
+    assert "PENDING" in pending and "NOT in the trade" in pending and "VOID" in pending and "PLACE NOW" in pending
+    void = ngfvg.void_text("NATGAS", x)
+    assert "VOID" in void and "CANCEL your limit at 3.000" in void and "target 3.051" in void
+    assert "ENTERED" in ngfvg.filled_text("NATGAS", {**x, "fill_ms": DAYV + 11 * MIN})
+
+
+def test_a2_pass_sends_void_and_the_lines_start_at_the_setup(monkeypatch):
+    from bots.tradegenome_sentinel.alerts import __main__ as A
+    from bots.tradegenome_sentinel.alerts import store
+
+    sent = []
+    monkeypatch.setattr(A, "fire", lambda m, kind, title, text, url, root, push=True, settings=None, now=None, where=None, **ids: sent.append((ids["event"], text, where)))
+    m = store.MARKETS["natgas"]
+    rows = _target_then_fill(DAYV)
+    s = _sig_on(DAYV, DAYV + 5 * MIN, len(rows))
+    monkeypatch.setattr(ngfvg.NATGAS, "structure", lambda minutes: (rows, [], {}, {}))
+    monkeypatch.setattr(ngfvg.NATGAS, "signals", lambda *x: ([s], [r[0] for r in rows]))
+    state = {"ngfvg": {"sent": [], "started_ms": DAYV, "all_from_ms": DAYV}}
+    A._ngfvg_seen.clear()
+    A._ngfvg_newest.clear()
+    A.pass_ngfvg(m, state, {}, datetime.fromtimestamp((DAYV + 12 * MIN) / 1000, UTC), store.ROOT, {rows[-1][0]: ()})
+    assert [e for e, _, _ in sent] == ["setup", "void"]
+    where = sent[0][2]
+    assert where["levels_from_ms"] == DAYV + 5 * MIN and "&from=" in where["url"] and where["level_names"][0] == "Pending limit"
