@@ -2503,7 +2503,11 @@ function renderAccount() {
 // ---- Layout (37_PAGE_LAYOUT.md): your trades and alerts live in header drawers; the right column is analysis only,
 // with one short position line on top while a position is open; the chart footer says how today went.
 const STAB_KEY = "sentinel.sidetab";
-S.stab = (() => { try { return localStorage.getItem(STAB_KEY) || "now"; } catch { return "now"; } })();
+S.stab = (() => {
+  const t = new URLSearchParams(location.search).get("tab");  // ?tab=stories: a link that opens a side tab (doc 102 links)
+  if (t) return t;
+  try { return localStorage.getItem(STAB_KEY) || "now"; } catch { return "now"; }
+})();
 
 // doc 102 stage 2: the Analysis "Stories" tab — the strategy's funnel and its stories, each opening its Story view
 async function loadStories() {
