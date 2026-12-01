@@ -195,7 +195,8 @@ _OTHERS: dict = {"at": 0.0, "data": None}
 def summary(key: str, label: str, port: int, a: dict) -> dict:
     """One market's setups from its /api/coach answer, for the strip on the other markets' pages."""
     cards = [{"name": c["setup"]["name"], "side": c["setup"]["side"], "stage": c["setup"]["stage"],
-              "state": c["verdict"]["state"], "title": c["verdict"]["title"], "reason": c["verdict"]["reason"]}
+              "state": c["verdict"]["state"], "title": c["verdict"]["title"], "reason": c["verdict"]["reason"],
+              "phase": c["setup"].get("phase"), "now": c["setup"].get("now"), "story": c["setup"].get("story")}  # doc 102 chip
              for c in a.get("cards") or [] if c["setup"]["stage"] in SHOWN]
     return {"key": key, "label": label, "port": port, "cards": cards, "error": a.get("error")}
 

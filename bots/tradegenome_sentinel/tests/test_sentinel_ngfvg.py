@@ -343,3 +343,16 @@ def test_doc102_only_actions_ring():
     pend = next(s for s in steps if s["phase"] == "pending" and s["ring"])
     assert pend["now"].startswith("ACTION: place a BUY LIMIT") and "not in the trade" in pend["now"]
     assert steps[-1]["now"].startswith("ACTION: cancel your limit")
+
+
+def test_doc102_trading_chip_phase_now_story():
+    """Doc 102 stage 2: the coach setup's chip — phase, one NOW sentence, the story it opens."""
+    from bots.tradegenome_sentinel.coach import setups as cs
+    st = {"last": [{"key": "1796091300000", "s": 1, "stage": "setup", "at": 1796091300000, "close_ms": 1796169600000, "ready": 1796091480000,
+                    "entry": 82.86, "stop": 82.45, "target": 83.27, "low": 82.83, "high": 82.9, "gap": 7, "broke": 82.8, "open_ms": 1796083200000, "all_day": True}]}
+    j = cs.ngfvg_setups(st, "cl", 1796092000000)[0].to_json()
+    assert j["phase"] == "pending" and j["story"] == "ngfvg|1796091300000"
+    assert j["now"] == "ACTION: place a BUY LIMIT at 82.86 · SL 82.45 · target 83.27. Not in the trade until it fills."
+    st["last"][0]["stage"] = "waiting"
+    j = cs.ngfvg_setups(st, "cl", 1796092000000)[0].to_json()
+    assert j["phase"] == "setup" and "Waiting for a gap" in j["now"]

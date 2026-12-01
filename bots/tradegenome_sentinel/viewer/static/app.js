@@ -2499,8 +2499,27 @@ function renderAccount() {
 const STAB_KEY = "sentinel.sidetab";
 S.stab = (() => { try { return localStorage.getItem(STAB_KEY) || "now"; } catch { return "now"; } })();
 
+// doc 102 stage 2: the Analysis "Stories" tab — the strategy's funnel and its stories, each opening its Story view
+async function loadStories() {
+  const el = $("storiesout");
+  if (!el) return;
+  let d;
+  try { d = await (await fetch("/api/stories")).json(); } catch { el.innerHTML = '<div class="note">Stories are not available right now.</div>'; return; }
+  if (!d.engine) { el.innerHTML = `<div class="note">${esc(d.note || "No stories on this market yet.")}</div>`; return; }
+  const f = d.funnel, top = Math.max(f.signals, 1), day = (ms) => fmt(ms / 1000).slice(5, 10);
+  const bar = (lab, n, cls = "") => `<div class="fbar"><span>${lab}</span><i class="${cls}" style="width:${Math.round(100 * n / top)}%"></i><b class="mono">${n}</b></div>`;
+  const hm = (ms) => new Date(ms + 19800000).toISOString().slice(5, 16).replace("T", " ");
+  el.innerHTML = `<div class="note">${esc(d.name)} · ${day(f.from_ms)} → ${day(f.to_ms)} (the minutes the engine keeps) · every signal its own trade · result <b>${f.net_r >= 0 ? "+" : ""}${f.net_r}R</b></div>` +
+    `<div class="fun">${bar("Setup (CHoCH)", f.signals)}${bar("Order (gap)", f.order)}${bar("Filled", f.filled)}${bar("Won", f.won, "won")}</div>` +
+    `<div class="note">Not filled: ${f.void} void (target first) · ${f.cancelled} cancelled · ${f.no_gap} no gap · lost ${f.lost}. Forming is counted once every strategy tells it (stage 3).</div>` +
+    d.stories.map((x) => `<button type="button" class="srow" data-story="${esc(x.id)}"><span>${hm(x.at_ms)} · ${x.side === "buy" ? "▲ BUY" : "▼ SELL"}</span>` +
+      `<span class="o${x.r != null ? (x.r > 0 ? " up" : " dn") : ""}">${esc(x.outcome)}</span></button>`).join("");
+  el.onclick = (e) => { const b = e.target.closest("[data-story]"); if (b && typeof Story !== "undefined") Story.open(b.dataset.story); };
+}
+
 function applySideTab() {
   const tab = TVOK && S.view === "trading" ? "now" : S.stab;
+  if (tab === "stories") loadStories();
   document.querySelectorAll(".side > .panel[data-tab]").forEach((p) => p.classList.toggle("tabhide", p.dataset.tab !== tab));
   document.querySelectorAll("#sidetabs [data-stab]").forEach((b) => b.classList.toggle("on", b.dataset.stab === tab));
 }
@@ -4858,6 +4877,7 @@ async function init() {
   loadDeckInfo(); setInterval(() => { if (S.mode === "live") loadDeckInfo(); }, 30000);
   $("deck").onclick = (e) => {
     if (e.target.closest("[data-deck=unpick]")) { clearPick(); return; }
+    const sc = e.target.closest("[data-story]"); if (sc && typeof Story !== "undefined") { Story.open(sc.dataset.story); return; }  // doc 102 chip
     const r = e.target.closest("[data-fid]"); if (r) { S.sel = S.sel === r.dataset.fid ? null : r.dataset.fid; render(); }
   };
   const deckNews = () => fetch("/api/news/next").then((r) => r.json()).then((d) => { CLK.news = d && d.event; CLK.newsAt = performance.now(); }).catch(() => {});

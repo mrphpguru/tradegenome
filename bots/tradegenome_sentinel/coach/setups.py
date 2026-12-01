@@ -40,7 +40,29 @@ class Setup:
     extra: dict = field(default_factory=dict)
 
     def to_json(self) -> dict:
-        return asdict(self) | {"name": ENGINE_NAME.get(self.engine, self.engine)}
+        return asdict(self) | {"name": ENGINE_NAME.get(self.engine, self.engine)} | chip(self)
+
+
+# ---- doc 102 (owner 1 Dec 2026): the Trading view's chip — the setup's phase, one plain NOW sentence, its story -----
+STORY_ENGINES = ("ngfvg",)  # engines whose story follows doc 102 (stage 1); the rest join in stage 3
+PHASE = {"forming": "forming", "ready": "pending", "open": "entered"}
+
+
+def chip(x: "Setup") -> dict:
+    side = "BUY" if x.side == "long" else "SELL"
+    phase = PHASE.get(x.stage, x.stage)
+    if x.engine == "ngfvg" and x.stage == "forming":
+        phase = "setup"  # the CHoCH is in; the gap (FVG) is still to come
+        now = f"Setup: the direction turned {'up' if x.side == 'long' else 'down'}. Waiting for a gap to place the order."
+    elif phase == "pending" and x.entry_kind == "limit":
+        now = f"ACTION: place a {side} LIMIT at {x.entry} · SL {x.stop} · target {x.target}. Not in the trade until it fills."
+    elif phase == "pending":
+        now = f"Ready: {side} at the {x.entry_kind}{f' ({x.entry})' if x.entry else ''} · SL {x.stop}" + (f" · target {x.target}" if x.target else "")
+    elif phase == "entered":
+        now = f"In the trade at {x.entry}. SL {x.stop}" + (f", target {x.target}." if x.target else ".")
+    else:
+        now = f"Watching: {x.ready_if}." if x.ready_if else "Watching."
+    return {"phase": phase, "now": now, "story": f"{x.engine}|{x.key}" if x.engine in STORY_ENGINES else None}
 
 
 def _s(v) -> str | None:

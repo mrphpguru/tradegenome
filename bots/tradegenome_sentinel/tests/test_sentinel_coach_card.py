@@ -136,7 +136,10 @@ def test_other_markets_summary_keeps_setups_ready_first(monkeypatch):
     d = coach_api.others("xau", fetch=lambda port: by_port.get(port, {"error": "URLError"}))
     assert [m["key"] for m in d["markets"]] == ["cl", "xag", "natgas"]
     assert d["markets"][0]["cards"] == [{"name": "EMA5", "side": "short", "stage": "ready", "state": "READY",
-                                         "title": "READY: your rules are met", "reason": ready["cards"][0]["verdict"]["reason"]}]
+                                         "title": "READY: your rules are met", "reason": ready["cards"][0]["verdict"]["reason"],
+                                         # doc 102 chip: the setup's phase, NOW sentence and story (EMA5's story joins in stage 3)
+                                         "phase": ready["cards"][0]["setup"].get("phase"), "now": ready["cards"][0]["setup"].get("now"),
+                                         "story": ready["cards"][0]["setup"].get("story")}]
     assert d["markets"][2]["cards"] == []
 
 

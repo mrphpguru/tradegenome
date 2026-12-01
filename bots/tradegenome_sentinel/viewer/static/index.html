@@ -728,6 +728,14 @@
   .storypanel .stphgrp { font-size: 11px; font-weight: 700; letter-spacing: .06em; color: var(--ink-2); padding: 8px 0 2px; }
   .storypanel .ststep .stn { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--s3, var(--s2)); color: var(--ink); font: 700 11px Geist, sans-serif; }
   .storypanel .stbell { font-size: 11px; font-weight: 500; color: var(--ink-2); }
+  .cchip { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; width: 100%; text-align: left; padding: 8px 10px; margin: 0 0 6px; border-radius: 10px; border: 1px solid var(--rule); background: var(--s2); color: var(--ink); font: inherit; font-size: 13px; text-decoration: none; }
+  .cchip.act { cursor: pointer; border-color: var(--accent); } .cchip > span:last-child { margin-left: auto; color: var(--ink-2); }
+  .cchip .cnow { flex-basis: 100%; color: var(--ink-2); font-size: 12.5px; } .cchip .cph { font-size: 11.5px; letter-spacing: .03em; }
+  .cchip .cph.pending { color: var(--hold); } .cchip .cph.entered { color: var(--go, #3ccf91); }
+  .stories .fun { display: grid; gap: 5px; margin: 6px 0 10px; } .stories .fbar { display: grid; grid-template-columns: 92px 1fr 42px; gap: 8px; align-items: center; font-size: 12.5px; }
+  .stories .fbar i { display: block; height: 12px; border-radius: 4px; background: var(--accent); } .stories .fbar i.won { background: var(--go, #3ccf91); }
+  .stories .srow { display: grid; grid-template-columns: 1fr auto; gap: 6px; width: 100%; text-align: left; padding: 7px 8px; margin: 0 0 4px; border: 1px solid var(--rule); border-radius: 8px; background: var(--s1); color: var(--ink); font: inherit; font-size: 12.5px; cursor: pointer; }
+  .stories .srow .o { font-family: "Geist Mono", ui-monospace, monospace; color: var(--ink-2); } .stories .srow .o.up { color: var(--go, #3ccf91); } .stories .srow .o.dn { color: var(--stop, #f06a6a); }
   .storycover { position: absolute; inset: 0; z-index: 7; display: grid; place-items: center; padding: 24px; text-align: center; background: var(--s1); color: var(--ink-2); font: 500 14px Geist, sans-serif; }
   .storycover[hidden] { display: none; }
   .storysign { position: absolute; top: 42%; z-index: 6; padding: 7px 12px; border-radius: 99px; border: 1px solid var(--accent); background: var(--s2); color: var(--ink); font: 600 12.5px Geist, sans-serif; cursor: pointer; min-height: 32px; }
@@ -1032,7 +1040,7 @@
   <section class="side">
     <div class="panel storypanel" id="storypanel" hidden></div>
     <div class="sidetabs" id="sidetabs" role="tablist" aria-label="Analysis tools">
-      <button type="button" data-stab="now">Now</button><button type="button" data-stab="facts">Facts</button><button type="button" data-stab="zones">Zones</button><button type="button" data-stab="evidence">Evidence</button><button type="button" data-stab="research">Research</button>
+      <button type="button" data-stab="now">Now</button><button type="button" data-stab="facts">Facts</button><button type="button" data-stab="zones">Zones</button><button type="button" data-stab="evidence">Evidence</button><button type="button" data-stab="research">Research</button><button type="button" data-stab="stories">Stories</button>
     </div>
     <div class="poscard" id="poscard" hidden></div>
     <div class="panel" data-tab="now" id="tvpanel">
@@ -1051,6 +1059,10 @@
       <h2 class="hgear"><span title="lqtaken-0.1 on lq-0.5 facts">Liquidity taken</span>
         <details class="gear"><summary title="Timeframes and window">⚙</summary><div class="biasctl" id="liqctl"></div></details></h2>
       <div id="liqout"></div>
+    </div>
+    <div class="panel an-only" data-tab="stories">
+      <h2 class="hgear"><span title="Doc 102: how the strategy's setups went, and each one's story">Stories · learn from the setups</span></h2>
+      <div id="storiesout" class="stories"><div class="note">Opening…</div></div>
     </div>
     <div class="panel an-only" data-tab="evidence">
       <h2 class="hgear"><span>Execution refinement · entry / exit evidence</span>

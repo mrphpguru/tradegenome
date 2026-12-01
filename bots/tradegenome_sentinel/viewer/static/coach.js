@@ -79,8 +79,18 @@ const COACH = {
     if (!a || a.error) return "";
     if (!c) return `<div class="cdeck NONE"><b>${e(a.none ? a.none.title : "No setup")}</b></div>${COACH.liq(a, dp)}`;
     const more = a.cards.length > 1 ? ` <small>+${a.cards.length - 1} more in the panel</small>` : "";
-    return `<div class="cdeck ${e(c.verdict.state)}"><b>${COACH.STATE[c.verdict.state] || ""} ${e(c.verdict.title)}</b> <span>${e(c.verdict.reason)}</span>${more}</div>` +
+    return COACH.chip(c.setup) + `<div class="cdeck ${e(c.verdict.state)}"><b>${COACH.STATE[c.verdict.state] || ""} ${e(c.verdict.title)}</b> <span>${e(c.verdict.reason)}</span>${more}</div>` +
       (c.size && !c.size.blocked ? `<div class="cdeck2">${e(c.setup.name)} · size ${e(c.size.qty)} · ${e(c.plan.name)}</div>` : "");
+  },
+
+  // doc 102 (owner 1 Dec 2026): the setup's chip — its phase and one plain NOW sentence; a tap opens its Story
+  PHASE: { forming: "👀 FORMING", setup: "🔎 SETUP", pending: "🟡 PENDING", entered: "🟢 ENTERED", ended: "⚪ ENDED" },
+  chip(s, href) {
+    const e = COACH.esc;
+    if (!s || !s.phase) return "";
+    const tag = `<b class="cph ${e(s.phase)}">${COACH.PHASE[s.phase] || e(s.phase)}</b>`, body = `${tag} ${e(s.name)} ${s.side === "long" ? "▲ BUY" : "▼ SELL"}<span class="cnow">${e(s.now || "")}</span>`;
+    if (!s.story) return `<div class="cchip">${body}</div>`;
+    return href ? `<a class="cchip act" href="${e(href)}">${body}<span>›</span></a>` : `<button type="button" class="cchip act" data-story="${e(s.story)}">${body}<span>›</span></button>`;
   },
 
   // the top card's plan lines for the chart: entry, SL and the target (full) or +1R (partial / trail)
@@ -103,8 +113,8 @@ const COACH = {
     const link = typeof host === "function" ? host : (port, rest) => `${host}:${port}${rest}`;  // AppLinks.at in the page
     if (!rows.length) return quiet ? '<div class="cnote">Other markets: no setup right now.</div>' : "";
     return `<div class="cothers">${rows.map((m) => m.cards.map((c) =>
-      `<a class="cother ${e(c.state)}" href="${e(link(m.port, "/?mode=live&view=trading"))}" title="${e(c.title)}: ${e(c.reason)}">` +
-      `<b>${COACH.STATE[c.state] || ""} ${e(m.label)}</b> ${e(c.name)} ${c.side === "long" ? "▲" : "▼"} ${COACH.STAGE[c.stage] || e(c.stage)}` +
+      `<a class="cother ${e(c.state)}" href="${e(link(m.port, c.story ? `/?mode=live&story=${encodeURIComponent(c.story)}` : "/?mode=live&view=trading"))}" title="${e(c.now || c.title)}: ${e(c.reason)}">` +
+      `<b>${COACH.STATE[c.state] || ""} ${e(m.label)}</b> ${e(c.name)} ${c.side === "long" ? "▲" : "▼"} ${c.phase ? (COACH.PHASE[c.phase] || e(c.phase)) : COACH.STAGE[c.stage] || e(c.stage)}` +
       `${c.state === "STAND_ASIDE" ? ` · stand aside<small class="cwhy">${e(c.reason)}</small>` : ""} <span>›</span></a>`).join("")).join("")}</div>`;
   },
 
