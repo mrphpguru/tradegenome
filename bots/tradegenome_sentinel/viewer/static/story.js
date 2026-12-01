@@ -139,17 +139,23 @@ const Story = (() => {
     panel();
   }
 
-  // Replay from the setup: the day opens at the line's first point, and the story is drawn as it happened
+  // Replay from the setup (owner 1 Dec: "I click replay, nothing happens"): the day opens a few candles before the story's
+  // first step, those candles sit at the left at the normal size with room for the story on the right, and it plays
   async function replay() {
     if (!st) return;
-    const brk = st.story.steps[0].at || st.story.steps[0].ms, d = new Date(brk).toISOString().slice(0, 10);  // the break's UTC day
-    const start = Math.max(st.story.frame.from_ms, Date.parse(d + "T00:00:00Z"));
+    const first = st.story.steps.find((x) => x.n) || st.story.steps[0];
+    const t0 = first.at || first.ms, d = new Date(t0).toISOString().slice(0, 10);  // the first step's UTC day
+    const start = Math.max(t0 - 8 * st.story.tf_ms, Date.parse(d + "T00:00:00Z"));
     const keep = { ...st };
     if (await loadDay(d, start / 1000 + 60)) {
-      st = keep; S.view = "story"; document.body.classList.add("story");
+      st = keep; st.sel = null; S.view = "story"; document.body.classList.add("story");
       if (S.tf !== st.story.tf) selectTfFromPanel(st.story.tf);
       render(); panel();
-      requestAnimationFrame(() => setTimeout(frame, 80));  // after loadDay's fit-to-content, which the chart applies a moment later
+      requestAnimationFrame(() => setTimeout(() => {  // after loadDay's own fit, which the chart applies a moment later
+        const n = (S.drawn || []).length, big = Math.max(ChartNav.MIN_BARS, Math.round(chart.timeScale().width() / ChartNav.PX_PER_BAR));
+        try { chart.timeScale().setVisibleLogicalRange({ from: n - 10, to: n - 10 + big }); } catch { frame(); }
+        if (!S.timer && $("play")) $("play").click();  // play: the story unfolds candle by candle
+      }, 120));
     }
   }
 
