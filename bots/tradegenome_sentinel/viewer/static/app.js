@@ -2888,9 +2888,20 @@ function alertNote(html) {
   S.al.bannerTimer = setTimeout(() => (b.hidden = true), 20000);
 }
 
-async function alertShow(r) {
+// a story that could not be told: the card's latest alert, marked on its own candle with its own levels (no story)
+function alertShowCard(id) {
+  const go = (n) => {
+    const r = ((S.al.data && S.al.data.fired) || []).filter((x) => x.card === id).pop();
+    if (r) alertShow(r, true);
+    else if (n > 0) setTimeout(() => go(n - 1), 1500);
+    else alertNote("<div>This alert is no longer in the alert history.</div>");
+  };
+  go(6);
+}
+
+async function alertShow(r, noStory = false) {
   // doc 102 (owner 1 Dec 2026): a strategy step opens its setup's Story view, the whole journey; other alerts keep the mark
-  if (r && r.card && /^(trend200|ema5|ema5_near|emabuy|ngfvg)\|/.test(r.card) && typeof Story !== "undefined" && S.mode === "live" && (await Story.open(r.card))) return;
+  if (!noStory && r && r.card && /^(trend200|ema5|ema5_near|emabuy|ngfvg)\|/.test(r.card) && typeof Story !== "undefined" && S.mode === "live" && (await Story.open(r.card))) return;
   const m = alertMarkOf(r);
   if (!m) { alertNote("<div>This alert has no time to show.</div>"); return; }
   S.al.mark = m; S.al.sig = null;

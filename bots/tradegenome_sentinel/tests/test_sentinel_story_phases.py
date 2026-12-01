@@ -65,3 +65,17 @@ def test_f1_swings_are_forming_then_setup():
 def test_apply_twice_changes_nothing():
     once = story_phases.apply(_ema5())
     assert story_phases.apply(once) is once and [s["n"] for s in _numbered(once)] == list(range(1, 7))
+
+
+def test_a_gap_that_ended_without_a_return_candle_still_has_a_story():
+    """Owner 1 Dec 2026: a near-miss card that ended at step 1 opened no story. Now: gap (forming) → ended, silent."""
+    from decimal import Decimal as D
+    from bots.tradegenome_sentinel.alerts import ema5
+    t0 = 1_796_119_380_000
+    m3 = [(t0 + k * M3, (D("3657"), D("3658"), lo, D("3657.5"))) for k, lo in enumerate([D("3655"), D("3657.14"), D("3657.3"), D("3656.0")])]
+    em = [D("3656.2"), D("3656.40"), D("3656.42"), D("3656.44")]
+    st = story_phases.apply(ema5._gap_story(m3, em, {"min_gap": "1.00"}, "short", t0 + M3, True))
+    steps = _numbered(st)
+    assert [s["phase"] for s in steps] == ["forming", "ended"] and not any(s["ring"] for s in steps)
+    assert steps[0]["step"] == "Gap starts · g 0.74" and "touched EMA5 3656.44 again" in steps[1]["now"]
+    assert ema5._gap_story(m3, em, {"min_gap": "1.00"}, "short", t0 + 99 * M3, True) is None

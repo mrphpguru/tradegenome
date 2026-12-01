@@ -674,9 +674,39 @@ def story_of(minutes: dict, s: dict, sid: str, market: str | None = None) -> dic
     stage = "ready"
     if r is None:
         r, stage = next(((x, "failed") for x in failed if match(x)), None) or ((pending, "forming") if pending and match(pending) else (None, None))
-    if r is None:
-        return None
+    if r is None:  # owner 1 Dec: a gap that ended before any return candle still has its (short) story
+        from bots.tradegenome_sentinel.alerts import story_phases
+        return story_phases.apply(_gap_story(m3, em, s, side, ms, near)) if side in ("short", "long") else None
     return story(m3, em, minutes, s, r, stage, market, near)
+
+
+def _gap_story(m3, em, s: dict, side: str, ms: int, near: bool) -> dict | None:
+    """A gap chain that ended without a return candle (the card's "Ended · no return candle"): the gap candle, then the
+    candle that touched EMA5 again. None when the gap candle is not in the minutes."""
+    i = next((k for k, (t, _) in enumerate(m3) if t == ms), None)
+    if i is None:
+        return None
+    short = side == "short"
+    bar = m3[i][1]
+    edge = Decimal(bar[2] if short else bar[1])  # the gap is the candle's low above EMA5 (sell) / high below it (buy)
+    size = (edge - em[i]) if short else (em[i] - edge)
+    j = next((k for k in range(i + 1, len(m3)) if (Decimal(m3[k][1][2]) <= em[k] if short else Decimal(m3[k][1][1]) >= em[k])), None)
+    need = Decimal(s["min_gap"])
+    tag = "g" if near else "G"
+    out = {"strategy": "ema5_near" if near else "ema5", "name": "EMA5 near miss" if near else "EMA5", "side": side, "tf": "3M", "tf_ms": STEP,
+           "head": f"{word_side(side)} · {'near miss from' if near else 'gap at'} the {hm(ms)} gap",
+           "frame": {"from_ms": m3[max(i - 8, 0)][0], "to_ms": m3[j][0] + STEP if j is not None else m3[-1][0] + STEP},
+           "lines": [], "candles": [], "boxes": [], "levels": [], "path": [], "facts": [], "now": None, "not_a_setup": near, "focus_ms": ms,
+           "touches": [{"ms": ms, "price": float(edge), "label": f"{tag} {size:.2f}", "pos": "above" if short else "below",
+                        "tip": f"{hm(ms)} IST: the candle's {'low' if short else 'high'} {edge:.2f} closed {size:.2f} {'above' if short else 'below'} EMA5 "
+                               f"{em[i]:.2f}" + (f" — a small gap: the rule needs more than {need:.2f}" if near else "")}],
+           "series": _ema_series(m3, em, max(i - 20, 0), (j if j is not None else len(m3) - 1) + 5),
+           "checks": [{"ok": not near, "text": f"gap {size:.2f} {'≤' if near else '>'} the rule's {need:.2f}"}],
+           "steps": []}
+    if j is not None:
+        out["steps"].append({"ms": m3[j][0] + STEP, "at": m3[j][0], "tf": "3M", "step": "Ended · no return candle", "price": float(em[j]),
+                             "text": f"the {hm(m3[j][0])} candle touched EMA5 {em[j]:.2f} again before a return candle: the gap chain ended"})
+    return out
 
 
 def story(*a, **k) -> dict:

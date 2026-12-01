@@ -91,7 +91,7 @@ def apply(st: dict) -> dict:
             x.update(phase="entered", ring=not near, price=_first_price(text), pos=pos_on, now=f"{name}: {text}.")
         elif re.search(r"reached|Result|Closed|Exit|exit|Cancel|cancel|No trade|Ended", name):
             ex = lv.get("exit")
-            x.update(phase="ended", ring=not near, price=(ex and ex.get("price")) or _first_price(text), pos=pos_on,
+            x.update(phase="ended", ring=not near, price=x.get("price") or (ex and ex.get("price")) or _first_price(text), pos=pos_on,
                      now=f"Story over: {name.lower()} · {text}.")
         else:
             x.setdefault("phase", "entered")

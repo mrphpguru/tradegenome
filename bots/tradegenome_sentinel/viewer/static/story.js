@@ -62,7 +62,12 @@ const Story = (() => {
 
   async function open(id) {
     let story;
-    try { story = await fetchStory(id); } catch (e) { cover(null); note(`No story for this trade: ${esc(e.message)}`); return false; }
+    try { story = await fetchStory(id); } catch (e) {
+      // owner 1 Dec: never leave the trader on an unrelated chart — say so, then show this alert's own candle and levels
+      cover(`No story for this alert (${e.message}). Showing its candle instead…`);
+      setTimeout(() => { cover(null); if (typeof alertShowCard === "function") alertShowCard(id); }, 2200);
+      return false;
+    }
     st = { id, story, back: S.view === "story" ? (st && st.back) || "trading" : S.view, layers: new Set(LAYERS.map(([k]) => k)), sel: null, timer: null, simple: true };
     S.view = "story";
     document.body.classList.add("story");
