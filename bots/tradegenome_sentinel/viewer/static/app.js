@@ -2014,8 +2014,9 @@ function jnPrice() {
   const mk = (pr && pr.last) || (S.mode === "live" && S.acct && S.acct.position && S.acct.position.last);  // the 2 s price first
   if (mk) return +mk;
   if (tickFresh()) return S.tick.st.price;
+  if (!S.day) return null;  // the account can arrive before the first live candles (race seen 1 Dec on a story link)
   const f = S.mode === "live" && S.day.forming && S.day.forming["1M"];
-  const b = f || (S.day.bars["1M"] || []).filter((x) => x.ct <= S.asOf).pop();
+  const b = f || ((S.day.bars || {})["1M"] || []).filter((x) => x.ct <= S.asOf).pop();
   return b ? +b.c : null;
 }
 
