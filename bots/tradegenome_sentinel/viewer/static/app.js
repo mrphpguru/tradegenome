@@ -569,6 +569,12 @@ function peekLine() {
       (rr != null ? ` <b class="${rr >= 0 ? "up" : "down"}">${rr >= 0 ? "+" : "−"}${Math.abs(rr).toFixed(1)}R</b>` : pts != null ? ` <b class="${pts >= 0 ? "up" : "down"}">${pts >= 0 ? "+" : "−"}${Math.abs(pts).toFixed(DP)} pts</b>` : "") +
       (stop != null ? ` <span class="mute">SL ${n(stop)}</span>` : "");
   }
+  // doc 102 stage 2 (phone): a live setup's phase and next action take the peek line; a tap opens the sheet with its chip
+  const top = coachOn() && S.coach && !S.coach.error ? COACH.top(S.coach) : null, su = top && top.setup;
+  if (su && su.phase) {
+    const now = (su.now || "").length > 70 ? su.now.slice(0, 69) + "…" : su.now || "";
+    return `<b class="cph ${esc(su.phase)}">${COACH.PHASE[su.phase] || esc(su.phase)}</b> ${esc(su.name)} ${su.side === "long" ? "▲" : "▼"} <span class="mute">${esc(now)}</span>`;
+  }
   const ref = S.ref;
   if (ref == null) return "";
   const lv = deckLevels(), up = lv.filter((l) => l.price > ref).sort((a, b) => a.price - b.price)[0], dn = lv.filter((l) => l.price < ref).sort((a, b) => b.price - a.price)[0];
