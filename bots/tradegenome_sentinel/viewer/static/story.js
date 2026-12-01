@@ -480,6 +480,14 @@ const Story = (() => {
     return out;
   }
 
+  // a story link: the cover goes up before anything else draws (owner 1 Dec: never another chart first)
+  try {
+    if (new URLSearchParams(location.search).get("story")) {
+      const up = () => cover("Opening the story…");
+      document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", up, { once: true }) : up();
+    }
+  } catch { /* no URL API: the prefetch puts it up */ }
+
   return { open, close, on, marks, lines, draw, panel, frame, refresh, prices, prefetch, get id() { return st && st.id; } };
 })();
 if (typeof module !== "undefined") module.exports = Story;
