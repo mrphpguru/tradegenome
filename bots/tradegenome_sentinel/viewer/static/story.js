@@ -40,7 +40,7 @@ const Story = (() => {
   }
   function cover(text) {
     let el = document.getElementById("storycover");
-    if (text == null) { if (el) el.hidden = true; return; }
+    if (text == null) { document.documentElement.classList.remove("storyopening"); if (el) el.hidden = true; return; }
     if (!el) { el = document.createElement("div"); el.id = "storycover"; el.className = "storycover"; (document.getElementById("chartwrap") || document.body).appendChild(el); }
     el.hidden = false; el.textContent = text;
   }

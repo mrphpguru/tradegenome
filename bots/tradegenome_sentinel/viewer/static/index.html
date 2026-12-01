@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="en">
 <head>
+<script>/* a story link (doc 102): cover the chart from the first paint until the story is drawn */ try { if (/[?&]story=/.test(location.search)) document.documentElement.classList.add("storyopening"); } catch (e) {}</script>
+<style>html.storyopening #chartwrap::after { content: "Opening the story…"; position: absolute; inset: 0; z-index: 8; display: grid; place-items: center; background: var(--s1, #11151d); color: var(--ink-2, #a1a9b8); font: 500 14px Geist, system-ui, sans-serif; }</style>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0c0f15">
