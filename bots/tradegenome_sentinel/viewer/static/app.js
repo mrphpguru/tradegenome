@@ -314,7 +314,7 @@ function render() {
   acctLines();
   alertMarkLines();
   storyLines();
-  if (trading) coachLines();
+  S.coachSegs = null; if (trading) coachLines();
   if (storyOn) {
     for (const l of S.lines) candles.removePriceLine(l);
     S.lines = []; S.lineTips = [];
@@ -664,10 +664,17 @@ function renderCoach() {
 }
 
 function coachLines() {
+  S.coachSegs = null;
   if (!coachOn() || !S.coach) return;
   const shown = S.al.mark && !S.al.mark.pending ? (S.al.mark.levels || []).map(Number) : [];  // an alert's own named line wins
-  for (const l of COACH.lines(S.coach).filter((x) => !shown.includes(x.price))) {
-    S.lines.push(candles.createPriceLine({ price: l.price, color: TH.c(l.color), lineWidth: 1, lineStyle: l.style, axisLabelVisible: true, title: l.title }));
+  // owner 1 Dec (doc 102): the coach's levels start at the setup's candle (its entry candle once in the trade) and are named
+  // on the line with the strategy; only the axis label stays on the price scale. No candle known: the old full-width line.
+  const top = COACH.top(S.coach), su = top && top.setup, from = su && su.at_ms ? Math.floor(su.at_ms / 1000) : null;
+  const lines = COACH.lines(S.coach).filter((x) => !shown.includes(x.price));
+  if (from != null && lines.length) S.coachSegs = { from, lines, name: su.name, side: su.side, open: su.stage === "open" };
+  for (const l of lines) {
+    S.lines.push(candles.createPriceLine({ price: l.price, color: TH.c(l.color), lineWidth: 1, lineStyle: l.style, axisLabelVisible: true,
+      lineVisible: from == null, title: from == null ? l.title : "" }));
     S.lineTips.push({ price: l.price, tip: `${l.title} ${l.price.toFixed(DP)} (decision coach, ${COACH.top(S.coach).setup.name})` });
   }
 }
@@ -2846,6 +2853,30 @@ function alertMarkLines() {
   });
 }
 
+// The coach's levels as segments from the setup's candle to now, each named on its line (owner 1 Dec: "entry must show
+// from which candle"; one entry on the chart, the strategy's own).
+function drawCoachSegments(ctx, X, right) {
+  const c = S.coachSegs;
+  if (!c) return;
+  const a0 = X(c.from), a = a0 === null ? 0 : a0, z = right === null ? a + 2000 : right;
+  if (z <= a) return;
+  const word = { "coach entry": c.open ? "ENTERED" : "ENTRY", "coach SL": "SL", "coach target": "TARGET", "coach +1R": "+1R" };
+  for (const l of c.lines) {
+    const y = candles.priceToCoordinate(l.price);
+    if (y === null) continue;
+    ctx.strokeStyle = TH.c(l.color); ctx.lineWidth = l.title === "coach entry" ? 2 : 1.5; ctx.setLineDash(l.title === "coach entry" ? [] : [5, 4]);
+    ctx.beginPath(); ctx.moveTo(a, y); ctx.lineTo(z, y); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = TH.c(l.color);
+    const off = a0 === null || a0 < 0, lx = Math.max(a, 0) + 3;  // its candle is off the left edge: say where it starts
+    ctx.fillText(`${l.title === "coach entry" ? `${c.name} ${c.side === "short" ? "SELL" : "BUY"} · ` : ""}${word[l.title] || l.title} ${l.price.toFixed(DP)}` +
+      (off && l.title === "coach entry" ? ` · ← from ${fmt(c.from).slice(11, 16)}` : ""), lx, y - 12);
+  }
+  if (a0 !== null) { ctx.strokeStyle = TH.c(c.lines[0].color); ctx.lineWidth = 1; ctx.setLineDash([2, 3]);  // the candle it starts from
+    const ys = c.lines.map((l) => candles.priceToCoordinate(l.price)).filter((y) => y !== null);
+    if (ys.length > 1) { ctx.beginPath(); ctx.moveTo(a, Math.min(...ys)); ctx.lineTo(a, Math.max(...ys)); ctx.stroke(); }
+    ctx.setLineDash([]); }
+}
+
 // The shown alert's levels from the setup's candle to the right edge, each named on the line (owner 1 Dec 2026: "entry line
 // must start from the candle the entry triggers from"; a limit not yet filled is dashed and says PENDING).
 function drawMarkSegments(ctx, X, right) {
@@ -3786,6 +3817,7 @@ function drawZones() {
   drawEbBoxes(ctx, X, right, paneW, paneH);
   drawStoryBoxes(ctx, X, right, paneW);
   drawMarkSegments(ctx, X, right);
+  drawCoachSegments(ctx, X, right);
   drawWatchLevels(ctx, (S.e5p.data && S.e5p.data.watch) || [], "EMA5", X, right, paneW);
   drawWatchLevels(ctx, (S.ebp.data && S.ebp.data.watch) || [], "EMA buy", X, right, paneW);
   if (!ZO || !S.z01.on) { ctx.restore(); return; }
