@@ -26,6 +26,13 @@ ol.story { list-style: none; margin: 0; padding: 4px 10px 14px; display: grid; g
 ol.story li { display: grid; grid-template-columns: 26px 1fr; gap: 8px; padding: 8px; border: 1px solid var(--rule); border-radius: 10px; background: var(--s1); cursor: pointer; }
 ol.story li.on { border-color: var(--accent); background: var(--accent-bg); } ol.story li.future { opacity: .4; }
 .n { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: #fff; }
+.phases { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; padding: 8px 10px 0; }
+.ph { text-align: center; font-size: 10.5px; font-weight: 600; padding: 5px 2px; border-radius: 6px; background: var(--s2); color: var(--ink-3); letter-spacing: .02em; }
+.ph.done { color: var(--ink-2); } .ph.cur { background: var(--accent); color: #fff; } .ph.never { text-decoration: line-through; opacity: .6; }
+.now { margin: 8px 10px 0; padding: 10px 12px; border-radius: 10px; background: var(--s2); border-left: 4px solid var(--ink-3); font-size: 14px; }
+.now.act { border-left-color: var(--hold); background: var(--hold-bg); } .now b { display: block; font-size: 11px; letter-spacing: .06em; color: var(--ink-3); margin-bottom: 2px; }
+.mode { margin-left: auto; } .grp { font-size: 11px; font-weight: 700; letter-spacing: .06em; color: var(--ink-3); padding: 6px 4px 0; }
+.bell { font-size: 11px; white-space: nowrap; } .bell.ring { color: var(--hold); font-weight: 600; } .bell.quiet { color: var(--ink-3); }
 .note { max-width: 760px; margin: 14px auto 28px; padding: 0 14px; color: var(--ink-2); font-size: 13px; }
 </style></head><body data-theme="dark">
 <div class="ctl"><b>Mockup 102 · chart story</b>
@@ -34,42 +41,59 @@ ol.story li.on { border-color: var(--accent); background: var(--accent-bg); } ol
 <div class="wrap"><div class="screen" id="scr">
   <div class="head"><h1>CRUDE · FVG after CHoCH · BUY</h1>
     <div><span class="chip void" id="state">⚪ VOID · never in the trade · 0R</span> <span class="small muted">Tue 1 Dec · 3M · IST</span></div></div>
-  <div class="steps"><button id="prev" aria-label="previous step">◀</button><span class="grow" id="stepname"></span><button id="next" aria-label="next step">▶</button><button id="all">All</button></div>
+  <div class="phases" id="phases"></div>
+  <div class="now" id="now"></div>
+  <div class="steps"><button id="prev" aria-label="previous step">◀</button><span class="grow" id="stepname"></span><button id="next" aria-label="next step">▶</button><button id="mode" class="mode" aria-label="simple or full">Simple</button></div>
   <svg id="ch" viewBox="0 0 412 420" role="img" aria-label="crude 3M chart with the story marks"></svg>
   <div class="tip" id="tip"></div>
   <ol class="story" id="story"></ol>
 </div></div>
-<p class="note">Doc 102: every mark sits on a candle and is numbered in story order; every level is a segment from the candle that created it to the candle where it ended (no endless lines); tap a mark or a step for <i>why · when · where · next</i>. ◀ ▶ replays the story step by step — nothing after the current step is drawn. Real data: CoinDCX crude 3M, 1 Dec 2026, the live engine's own anchors.</p>
+<p class="note">Phases: FORMING → SETUP → PENDING → ENTERED → ENDED. Only 🔔 steps ring the phone (an action for you: place / cancel / close, and the result); every other step is silent and waits on the chart. Simple view labels only the current phase; Full shows every label. Doc 102: every mark sits on a candle and is numbered in story order; every level is a segment from the candle that created it to the candle where it ended (no endless lines); tap a mark or a step for <i>why · when · where · next</i>. ◀ ▶ replays the story step by step — nothing after the current step is drawn. Real data: CoinDCX crude 3M, 1 Dec 2026, the live engine's own anchors.</p>
 <script>
 const C = [["06:00", 82.56, 82.63, 82.55, 82.62], ["06:03", 82.62, 82.65, 82.62, 82.65], ["06:06", 82.65, 82.69, 82.65, 82.68], ["06:09", 82.68, 82.69, 82.63, 82.64], ["06:12", 82.65, 82.65, 82.63, 82.63], ["06:15", 82.63, 82.7, 82.63, 82.7], ["06:18", 82.7, 82.7, 82.65, 82.66], ["06:21", 82.67, 82.68, 82.65, 82.66], ["06:24", 82.66, 82.69, 82.64, 82.68], ["06:27", 82.68, 82.73, 82.66, 82.71], ["06:30", 82.71, 82.74, 82.57, 82.62], ["06:33", 82.61, 82.8, 82.6, 82.72], ["06:36", 82.72, 82.77, 82.67, 82.68], ["06:39", 82.67, 82.75, 82.63, 82.66], ["06:42", 82.67, 82.74, 82.67, 82.71], ["06:45", 82.7, 82.74, 82.69, 82.69], ["06:48", 82.7, 82.7, 82.59, 82.61], ["06:51", 82.6, 82.67, 82.58, 82.6], ["06:54", 82.61, 82.63, 82.58, 82.6], ["06:57", 82.6, 82.61, 82.53, 82.53], ["07:00", 82.53, 82.54, 82.48, 82.5], ["07:03", 82.5, 82.51, 82.46, 82.48], ["07:06", 82.49, 82.63, 82.47, 82.63], ["07:09", 82.63, 82.65, 82.6, 82.62], ["07:12", 82.63, 82.66, 82.61, 82.62], ["07:15", 82.62, 82.62, 82.52, 82.53], ["07:18", 82.53, 82.54, 82.51, 82.54], ["07:21", 82.53, 82.56, 82.5, 82.56], ["07:24", 82.57, 82.64, 82.54, 82.62], ["07:27", 82.62, 82.66, 82.61, 82.63], ["07:30", 82.62, 82.68, 82.61, 82.64], ["07:33", 82.65, 82.72, 82.65, 82.71], ["07:36", 82.72, 82.74, 82.67, 82.72], ["07:39", 82.72, 82.83, 82.7, 82.8], ["07:42", 82.81, 82.91, 82.79, 82.9], ["07:45", 82.91, 83.05, 82.9, 83.02], ["07:48", 83.03, 83.07, 83.01, 83.03], ["07:51", 83.03, 83.03, 82.93, 83.03], ["07:54", 83.02, 83.02, 82.95, 82.97], ["07:57", 82.97, 83.0, 82.94, 82.95], ["08:00", 82.95, 83.08, 82.89, 83.05], ["08:03", 83.06, 83.12, 83.02, 83.07], ["08:06", 83.07, 83.09, 83.0, 83.04], ["08:09", 83.04, 83.05, 82.98, 83.0], ["08:12", 83.0, 83.06, 82.99, 83.03], ["08:15", 83.03, 83.15, 83.02, 83.12], ["08:18", 83.12, 83.19, 83.08, 83.18], ["08:21", 83.17, 83.2, 83.11, 83.19], ["08:24", 83.19, 83.22, 83.16, 83.18], ["08:27", 83.17, 83.2, 83.14, 83.15], ["08:30", 83.15, 83.21, 83.14, 83.18], ["08:33", 83.18, 83.22, 83.15, 83.2], ["08:36", 83.2, 83.21, 83.18, 83.2], ["08:39", 83.19, 83.2, 83.17, 83.17], ["08:42", 83.18, 83.22, 83.18, 83.19], ["08:45", 83.19, 83.23, 83.14, 83.2], ["08:48", 83.19, 83.31, 83.19, 83.29], ["08:51", 83.29, 83.5, 83.27, 83.4], ["08:54", 83.39, 83.48, 83.37, 83.46], ["08:57", 83.47, 83.52, 83.44, 83.51], ["09:00", 83.51, 83.65, 83.5, 83.62], ["09:03", 83.63, 83.86, 83.62, 83.86], ["09:06", 83.85, 83.97, 83.83, 83.94], ["09:09", 83.94, 84.06, 83.94, 83.99]];
 const idx = (hm) => C.findIndex((c) => c[0] === hm);
+const PH = ["FORMING", "SETUP", "PENDING", "ENTERED", "ENDED"];
 const M = [
- { n: 1, k: "swing", c: [idx("06:33")], p: 82.80, pos: "above", col: "--violet", lbl: "LH 82.80", why: "The last lower high of the down move (15M 06:30). A 15M CLOSE above it is the change of character (CHoCH).", next: "wait for a 15M close above 82.80" },
- { n: 2, k: "sl_source", c: [idx("07:03")], p: 82.46, pos: "below", col: "--dn", lbl: "low 82.46", why: "The start of the up move: the swing low (15M 07:00). The SL sits 1 tick below it, 82.45 — a structure SL, it never moves.", next: "if price closes below the start of the move, the setup is cancelled" },
- { n: 3, k: "break", c: [idx("07:42")], p: 82.90, pos: "above", col: "--pink", lbl: "CHoCH 82.90", why: "The 15M candle 07:30–07:45 CLOSED 82.90, above the lower high 82.80: the swing turned up (a wick through would not count).", next: "wait for the first 3M fair value gap up" },
- { n: 4, k: "fvg", c: [idx("07:39"), idx("07:45")], p: 82.865, lo: 82.83, hi: 82.90, pos: "below", col: "--violet", lbl: "FVG 82.83–82.90", why: "The first 3M fair value gap after the CHoCH, 7 ticks: candle 1's high 82.83 to candle 3's low 82.90 — space price left behind.", next: "a limit in the middle of the gap" },
- { n: 5, k: "pending", c: [idx("07:48")], p: 82.86, pos: "below", col: "--hold", lbl: "PENDING 82.86", why: "BUY LIMIT placed at the middle of the FVG, 82.86. SL 82.45 (41 ticks), target 83.27 = 1R. You are NOT in the trade until it fills.", next: "price comes back to 82.86 → ENTERED · price reaches 83.27 first → VOID" },
- { n: 6, k: "near", c: [idx("08:00")], p: 82.89, pos: "below", col: "--ink-3", lbl: "82.89 · 3 ticks short", why: "The closest price came back to the limit: 82.89, 3 ticks above 82.86. The limit never filled.", next: "still pending" },
- { n: 7, k: "void", c: [idx("08:48")], p: 83.27, pos: "above", col: "--ink-2", lbl: "VOID 08:50", why: "Price touched the target 83.27 at 08:50 before the limit filled: the move happened without us. The setup is finished (rule A2).", next: "cancel the limit · watch for the next CHoCH and FVG" },
+ { n: 1, ph: 0, k: "swing", c: [idx("06:33")], p: 82.80, pos: "above", col: "--violet", lbl: "Lower high 82.80", ring: false,
+   now: "Watching. The market is falling; its last lower high is 82.80. Nothing to do.", why: "The last lower high of the down move (15M 06:30). A 15M candle CLOSING above it would mean the direction changed up (CHoCH).", next: "a 15M close above 82.80 · killed by a new lower low" },
+ { n: 2, ph: 0, k: "sl_source", c: [idx("07:03")], p: 82.46, pos: "below", col: "--dn", lbl: "Swing low 82.46", ring: false,
+   now: "Watching. A swing low is in at 82.46 — if a trade comes, the stop goes just below it. Nothing to do.", why: "The start of the up move (15M 07:00). If a setup forms, the SL sits 1 tick below: 82.45 — a structure stop that never moves.", next: "a 15M close above 82.80 · killed by a close below 82.46" },
+ { n: 3, ph: 0, k: "forming", c: [idx("07:30")], p: 82.80, pos: "above", col: "--ink-3", lbl: "Testing 82.80", ring: false,
+   now: "Watching closely. Price is at 82.80. If this 15M candle closes above it, the setup starts. Still nothing to do.", why: "The 15M candle 07:30–07:45 is pushing into 82.80. Only its CLOSE counts — a wick through does not.", next: "the 07:45 close: above 82.80 → setup · back below → keep watching" },
+ { n: 4, ph: 1, k: "break", c: [idx("07:42")], p: 82.90, pos: "above", col: "--pink", lbl: "Turned up · 82.90", ring: false,
+   now: "Setup. The 15M candle closed 82.90, above 82.80: the direction turned up. Waiting for a gap to place the order.", why: "The 15M candle 07:30–07:45 CLOSED 82.90 above the lower high 82.80: change of character (CHoCH) up.", next: "the first 3M fair value gap up" },
+ { n: 5, ph: 1, k: "fvg", c: [idx("07:39"), idx("07:45")], p: 82.865, lo: 82.83, hi: 82.90, pos: "below", col: "--violet", lbl: "Gap 82.83–82.90", ring: false,
+   now: "Setup. A gap (FVG) 82.83–82.90 formed — the order price is its middle.", why: "The first 3M fair value gap after the CHoCH, 7 ticks: candle 1's high 82.83 to candle 3's low 82.90 — space price left behind.", next: "place a limit in the middle, 82.86" },
+ { n: 6, ph: 2, k: "pending", c: [idx("07:48")], p: 82.86, pos: "below", col: "--hold", lbl: "PENDING 82.86", ring: true,
+   now: "ACTION: place a BUY LIMIT at 82.86 · SL 82.45 · target 83.27. You are not in the trade until it fills.", why: "The limit sits in the middle of the gap. SL 82.45 (41 ticks) below the swing low; target 83.27 = 1R.", next: "price comes back to 82.86 → ENTERED · price reaches 83.27 first → VOID" },
+ { n: 7, ph: 2, k: "near", c: [idx("08:00")], p: 82.89, pos: "below", col: "--ink-3", lbl: "82.89 · 3 ticks short", ring: false,
+   now: "Still pending. Price came back to 82.89 — 3 ticks short of your limit. Keep waiting.", why: "The closest price came back to the limit: 82.89, 3 ticks above 82.86.", next: "still pending" },
+ { n: 8, ph: 4, k: "void", c: [idx("08:48")], p: 83.27, pos: "above", col: "--ink-2", lbl: "VOID", ring: true,
+   now: "ACTION: cancel your limit. Price hit the target 83.27 at 08:50 without filling you. Story over: no trade, 0R.", why: "Price touched the target 83.27 at 08:50 before the limit filled: the move happened without us (rule A2).", next: "watch for the next setup" },
 ];
 const L = [
- { from: 1, to: 3, p: 82.80, col: "--violet", dash: "4 4", lbl: "CHoCH level 82.80" },
- { from: 2, to: 7, p: 82.45, col: "--dn", dash: "6 4", lbl: "SL 82.45" },
- { from: 5, to: 7, p: 82.86, col: "--hold", dash: "8 5", lbl: "PENDING LIMIT 82.86" },
- { from: 5, to: 7, p: 83.27, col: "--up", dash: "6 4", lbl: "Target 83.27 · 1R" },
+ { from: 1, to: 4, p: 82.80, col: "--violet", dash: "4 4", lbl: () => step < 4 ? "needs a 15M close above 82.80" : "82.80 broken" },
+ { from: 2, to: 8, p: 82.45, col: "--dn", dash: "6 4", lbl: () => step < 6 ? "start of move 82.46" : "SL 82.45" },
+ { from: 6, to: 8, p: 82.86, col: "--hold", dash: "8 5", lbl: () => "PENDING LIMIT 82.86" },
+ { from: 6, to: 8, p: 83.27, col: "--up", dash: "6 4", lbl: () => "Target 83.27" },
 ];
-let step = 7, sel = 7;
+const LAST = M.length;
+let simple = true;
+let step = LAST, sel = LAST;
 const css = (v) => getComputedStyle(document.body).getPropertyValue(v).trim();
 function draw() {
   const svg = document.getElementById("ch"), W = 412, H = 420, padR = 46, top = 16, bot = 26;
-  const lo = 82.30, hi = 84.15, cw = (W - padR - 6) / C.length;
+  const vis = C.slice(0, step >= LAST ? C.length : Math.max(M[step - 1].c[M[step - 1].c.length - 1] + 1, step === 3 ? idx("07:42") : 0));
+  const lv = L.filter((l) => l.from <= step).map((l) => l.p);
+  const lo = Math.min(...vis.map((q) => q[3]), ...lv) - 0.08, hi = Math.max(...vis.map((q) => q[2]), ...lv) + 0.12, cw = (W - padR - 6) / C.length;
   const X = (i) => 6 + i * cw + cw / 2, Y = (p) => top + (hi - p) / (hi - lo) * (H - top - bot);
   let s = "";
-  for (let p = 82.4; p <= 84.1; p += 0.2) s += '<line x1="0" x2="' + (W - padR) + '" y1="' + Y(p) + '" y2="' + Y(p) + '" stroke="' + css("--rule") + '"/><text x="' + (W - padR + 4) + '" y="' + (Y(p) + 4) + '" font-size="10" fill="' + css("--ink-3") + '" font-family="Geist Mono">' + p.toFixed(2) + '</text>';
+  const gs = hi - lo > 1 ? 0.2 : 0.1;
+  for (let p = Math.ceil(lo / gs) * gs; p <= hi; p += gs) s += '<line x1="0" x2="' + (W - padR) + '" y1="' + Y(p) + '" y2="' + Y(p) + '" stroke="' + css("--rule") + '"/><text x="' + (W - padR + 4) + '" y="' + (Y(p) + 4) + '" font-size="10" fill="' + css("--ink-3") + '" font-family="Geist Mono">' + p.toFixed(2) + '</text>';
   C.forEach((c, i) => { if (i % 10 === 5) s += '<text x="' + X(i) + '" y="' + (H - 8) + '" font-size="10" text-anchor="middle" fill="' + css("--ink-3") + '" font-family="Geist Mono">' + c[0] + '</text>'; });
-  const endI = M[6].c[0], after = step >= 7 ? endI : C.length;
-  if (step >= 7) s += '<rect x="' + (X(endI) + cw / 2) + '" y="' + top + '" width="' + (W - padR - X(endI) - cw / 2) + '" height="' + (H - top - bot) + '" fill="' + css("--bg") + '" opacity=".55"/>';
-  const shownTo = step >= 7 ? C.length : (M[step - 1].c[M[step - 1].c.length - 1] + 1);
+  const endI = M[LAST - 1].c[0], after = step >= LAST ? endI : C.length;
+  if (step >= LAST) s += '<rect x="' + (X(endI) + cw / 2) + '" y="' + top + '" width="' + (W - padR - X(endI) - cw / 2) + '" height="' + (H - top - bot) + '" fill="' + css("--bg") + '" opacity=".55"/>';
+  const shownTo = step >= LAST ? C.length : Math.max(M[step - 1].c[M[step - 1].c.length - 1] + 1, step === 3 ? idx("07:42") : 0);
   C.forEach((c, i) => {
     if (i >= shownTo) return;
     const up = c[4] >= c[1], col = up ? css("--up") : css("--dn"), op = i > after ? .35 : 1;
@@ -81,14 +105,15 @@ function draw() {
     if (l.from > step) continue;
     const a = X(mi(l.from).c[0]) - cw / 2, z = l.to <= step ? X(mi(l.to).c[mi(l.to).c.length - 1]) + cw / 2 : X(shownTo - 1) + cw / 2;
     s += '<line x1="' + a + '" x2="' + z + '" y1="' + Y(l.p) + '" y2="' + Y(l.p) + '" stroke="' + css(l.col) + '" stroke-width="1.6" stroke-dasharray="' + l.dash + '"/>';
-    s += '<text x="' + (a + 18) + '" y="' + (Y(l.p) + (l.p === 82.86 ? 13 : -5)) + '" font-size="9.5" font-weight="600" fill="' + css(l.col) + '" paint-order="stroke" stroke="' + css("--bg") + '" stroke-width="3">' + l.lbl + '</text>';
+    s += '<text x="' + (a + 18) + '" y="' + (Y(l.p) + (l.p === 82.86 ? 13 : -5)) + '" font-size="9.5" font-weight="600" fill="' + css(l.col) + '" paint-order="stroke" stroke="' + css("--bg") + '" stroke-width="3">' + l.lbl() + '</text>';
   }
   for (const m of M) {
     if (m.n > step) continue;
     const a = m.c[0], b = m.c[m.c.length - 1];
     if (m.k === "fvg") s += '<rect x="' + (X(a) - cw / 2) + '" y="' + Y(m.hi) + '" width="' + (X(b) - X(a) + cw) + '" height="' + (Y(m.lo) - Y(m.hi)) + '" fill="' + css("--violet") + '" opacity=".25" stroke="' + css("--violet") + '"/>';
-    const c = C[a], yc = m.pos === "above" ? Y(c[2]) - 14 : Y(c[3]) + 14, r = m.n === sel ? 10 : 8;
-    s += '<g data-n="' + m.n + '" style="cursor:pointer"><circle cx="' + X(a) + '" cy="' + yc + '" r="' + (r + 6) + '" fill="transparent"/><circle cx="' + X(a) + '" cy="' + yc + '" r="' + r + '" fill="' + css(m.col) + '" stroke="' + css("--bg") + '" stroke-width="2"/><text x="' + X(a) + '" y="' + (yc + 4) + '" font-size="11" font-weight="700" text-anchor="middle" fill="#fff">' + m.n + '</text></g>';
+    const c = C[a], yc = m.pos === "above" ? Y(c[2]) - 14 : Y(c[3]) + 14, cur = M[step - 1].ph;
+    const small = simple && m.ph !== cur && m.n !== sel, r = small ? 4 : (m.n === sel ? 10 : 8);
+    s += '<g data-n="' + m.n + '" style="cursor:pointer"><circle cx="' + X(a) + '" cy="' + yc + '" r="' + (r + 6) + '" fill="transparent"/><circle cx="' + X(a) + '" cy="' + yc + '" r="' + r + '" fill="' + css(m.col) + '" stroke="' + css("--bg") + '" stroke-width="2"/>' + (small ? '' : '<text x="' + X(a) + '" y="' + (yc + 4) + '" font-size="11" font-weight="700" text-anchor="middle" fill="#fff">' + m.n + '</text>') + '</g>';
     if (m.n === sel) s += '<rect x="' + (X(a) - cw / 2 - 1) + '" y="' + Y(Math.max(...C.slice(a, b + 1).map((q) => q[2]))) + '" width="' + (X(b) - X(a) + cw + 2) + '" height="' + (Y(Math.min(...C.slice(a, b + 1).map((q) => q[3]))) - Y(Math.max(...C.slice(a, b + 1).map((q) => q[2])))) + '" fill="none" stroke="' + css("--accent") + '" stroke-width="1.5"/>';
   }
   svg.innerHTML = s;
@@ -96,18 +121,29 @@ function draw() {
 }
 function render() {
   draw();
-  const m = M[sel - 1], c = C[m.c[0]];
+  const cur = M[step - 1], m = M[sel - 1], c = C[m.c[0]];
+  const reached = new Set(M.filter((q) => q.n <= step).map((q) => q.ph));
+  document.getElementById("phases").innerHTML = PH.map((n, i) => '<span class="ph ' + (i === cur.ph ? "cur" : reached.has(i) ? "done" : (step >= LAST && !reached.has(i) ? "never" : "")) + '">' + n + '</span>').join("");
+  const nowEl = document.getElementById("now");
+  nowEl.className = "now" + (cur.ring ? " act" : "");
+  nowEl.innerHTML = "<b>NOW · " + C[cur.c[0]][0] + " IST</b>" + cur.now;
   document.getElementById("tip").innerHTML = '<b>' + m.n + ' · ' + m.lbl + '</b><div class="row"><span class="k">Why</span><span>' + m.why + '</span></div><div class="row"><span class="k">When</span><span class="mono">' + c[0] + (m.c.length > 1 ? "–" + C[m.c[1]][0] : "") + ' IST</span></div><div class="row"><span class="k">Where</span><span class="mono">' + m.p.toFixed(2) + '</span></div><div class="row"><span class="k">Next</span><span>' + m.next + '</span></div>';
-  document.getElementById("story").innerHTML = M.map((q) => '<li data-n="' + q.n + '" class="' + (q.n === sel ? "on " : "") + (q.n > step ? "future" : "") + '"><span class="n" style="background:' + css(q.col) + '">' + q.n + '</span><span><b>' + q.lbl + '</b> <span class="mono small muted">' + C[q.c[0]][0] + '</span><br><span class="small">' + q.why + '</span></span></li>').join("");
+  let html = "", lastPh = -1;
+  for (const q of M) {
+    if (q.ph !== lastPh) { html += '<div class="grp">' + PH[q.ph] + '</div>'; lastPh = q.ph; }
+    html += '<li data-n="' + q.n + '" class="' + (q.n === sel ? "on " : "") + (q.n > step ? "future" : "") + '"><span class="n" style="background:' + css(q.col) + '">' + q.n + '</span><span><b>' + q.lbl + '</b> <span class="mono small muted">' + C[q.c[0]][0] + '</span> <span class="bell ' + (q.ring ? "ring" : "quiet") + '">' + (q.ring ? "🔔 phone" : "silent") + '</span><br><span class="small">' + q.now + '</span></span></li>';
+  }
+  document.getElementById("story").innerHTML = html;
   document.querySelectorAll("#story li").forEach((li) => li.onclick = () => { sel = +li.dataset.n; if (sel > step) step = sel; render(); });
-  document.getElementById("stepname").textContent = "Step " + Math.min(step, 7) + " of 7 · " + M[Math.min(step, 7) - 1].lbl;
+  document.getElementById("stepname").textContent = "Step " + step + " of " + LAST + " · " + cur.lbl;
   const st = document.getElementById("state");
-  st.className = "chip " + (step >= 7 ? "void" : step >= 5 ? "pend" : "void");
-  st.textContent = step >= 7 ? "⚪ VOID · never in the trade · 0R" : step >= 5 ? "🟡 PENDING · not in the trade" : "Building · no order yet";
+  st.className = "chip " + (step >= LAST ? "void" : cur.ph === 2 ? "pend" : "void");
+  st.textContent = step >= LAST ? "⚪ VOID · never in the trade · 0R" : ["👀 FORMING · watching", "🔎 SETUP · no order yet", "🟡 PENDING · not in the trade", "🟢 ENTERED", ""][cur.ph];
+  document.getElementById("mode").textContent = simple ? "Simple" : "Full";
 }
 document.getElementById("prev").onclick = () => { step = Math.max(1, step - 1); sel = step; render(); };
-document.getElementById("next").onclick = () => { step = Math.min(7, step + 1); sel = step; render(); };
-document.getElementById("all").onclick = () => { step = 7; sel = 7; render(); };
+document.getElementById("next").onclick = () => { step = Math.min(LAST, step + 1); sel = step; render(); };
+document.getElementById("mode").onclick = () => { simple = !simple; render(); };
 document.querySelectorAll("[data-w]").forEach((b) => b.onclick = () => { document.getElementById("scr").style.setProperty("--w", b.dataset.w + "px"); document.querySelectorAll("[data-w]").forEach((x) => x.classList.toggle("on", x === b)); });
 document.querySelectorAll("[data-t]").forEach((b) => b.onclick = () => { document.body.dataset.theme = b.dataset.t; document.querySelectorAll("[data-t]").forEach((x) => x.classList.toggle("on", x === b)); render(); });
 render();

@@ -1,6 +1,6 @@
 # 102 · Chart story rule: every mark on a candle, every level with a start and an end (standing rule)
 
-Status: **rule agreed by the owner 1 Dec 2026; mockup `mockups/102_chart_story_mockup.html` for approval; not built.**
+Status: **rule agreed by the owner 1 Dec 2026 (forming phase + anti-flood added the same day); mockup `mockups/102_chart_story_mockup.html` for approval; not built.**
 It applies to every strategy we have and every one we add, and to every alert that points at the chart. It extends
 doc 89 (the Story view) and follows DS-1 (`docs/DESIGN_SYSTEM.md`) and doc 86 (alert cards).
 
@@ -9,6 +9,23 @@ candle, entry candle, pending signal candle, many more. The chart story must be 
 and where it ends, why this candle, why it started and when it was nullified. Every why, when, where must be answered."
 Agreed: levels are **segments from the candle that created them to the candle where they ended**, and **every alert
 link opens the Story view**.
+
+## 0 · Five phases, one story (owner 1 Dec: "every strategy starts with forming")
+
+**FORMING → SETUP → PENDING → ENTERED → ENDED** (target, SL, void, cancelled, or no trade). Every strategy's story
+starts at FORMING: the candles where the rule's first conditions appear, with what we wait for and what would kill it
+(FVG: the lower high, the swing low, price testing the level; EMA5: gap candles; EMA buy: the pullback to EMA34;
+F1: the second swing on the line). A forming story that never becomes a setup is still recorded.
+
+**Simple for everyone, never flooded** (owner: "worried about flooding … make the story simple for all"):
+1. **One glance:** a phase bar and one plain sentence, "NOW · 07:30 — Watching closely. Price is at 82.80 …".
+2. **Only actions ring:** the phone rings only when the trader must act — place the order (PENDING), cancel /
+   close it (VOID, CANCEL, exit) — and for the result. FORMING and SETUP steps are **silent**: they wait on the chart
+   and on the one edited card (doc 86).
+3. **Simple view by default:** the chart labels only the current phase's marks; earlier marks shrink to small dots
+   (still tappable). "Full" shows every label.
+4. **Plain words first, the term second:** "the direction turned up (CHoCH)", "a gap (FVG)".
+5. **The funnel teaches:** each strategy's page counts forming → setup → filled → won by month.
 
 ## 1 · The four questions (a mark that answers none of them is not drawn)
 
@@ -39,7 +56,8 @@ link opens the Story view**.
 
 ## 3 · The contract every strategy provides (engine `story()`)
 
-`marks[]`: `n`, `kind` (swing, break, fvg, setup, pending, fill, void, cancel, sl_source, target_touch, exit, near),
+`phase` (forming | setup | pending | entered | ended), `now` (one plain sentence per step), `ring` (true only for
+an action or the result). `marks[]`: `n`, `phase`, `kind` (forming, swing, break, fvg, setup, pending, fill, void, cancel, sl_source, target_touch, exit, near),
 `from_ms` / `to_ms` (the candle or run of candles), `price`, `label`, `why`, `next`.
 `levels[]`: `kind`, `price`, `from_ms` (source candle), `to_ms` (end candle or null while alive), `state`
 (pending | live | ended), `label`. `end`: `{kind, ms, text}`.
