@@ -147,7 +147,18 @@ const Story = (() => {
     const t0 = first.at || first.ms, d = new Date(t0).toISOString().slice(0, 10);  // the first step's UTC day
     const start = Math.max(t0 - 8 * st.story.tf_ms, Date.parse(d + "T00:00:00Z"));
     const keep = { ...st };
-    if (await loadDay(d, start / 1000 + 60)) {
+    // right after a viewer restart the day's facts take a few minutes to build (503): say so, retry, then play
+    let ok = false;
+    for (let i = 0; i < 40 && st && st.id === keep.id; i++) {
+      ok = await loadDay(d, start / 1000 + 60);
+      if (ok) break;
+      cover(`Replay is getting ready (the day is being prepared on the server). Trying again… ${i ? `(${i * 10} s)` : ""}`);
+      const pn = document.querySelector("#storypanel .stbtns");
+      if (pn && !pn.querySelector(".stwait")) pn.insertAdjacentHTML("beforeend", '<span class="stwait">Replay is getting ready… it starts by itself.</span>');
+      await new Promise((r) => setTimeout(r, 10000));
+    }
+    cover(null);
+    if (ok) {
       st = keep; st.sel = null; S.view = "story"; document.body.classList.add("story");
       if (S.tf !== st.story.tf) selectTfFromPanel(st.story.tf);
       render(); panel();
