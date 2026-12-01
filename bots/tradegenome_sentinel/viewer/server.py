@@ -506,7 +506,16 @@ class Handler(BaseHTTPRequestHandler):
                 STORY_CACHE[k] = {"at": now, "minutes": eng.minutes(datetime.now(timezone.utc))}
             minutes = STORY_CACHE[k]["minutes"]
         state = alert_store.load_state(alert_store.MARKETS[key]) or {}
-        st = eng.story_of(minutes, sid, (state.get("ngfvg") or {}).get("all_from_ms"))
+        all_from = (state.get("ngfvg") or {}).get("all_from_ms")
+        rk = ("ngfvg-story", key, sid, max(minutes) if minutes else 0, all_from)  # the same minutes give the same story: reuse it
+        with STORY_LOCK:
+            st = STORY_CACHE.get(rk, {}).get("story")
+        if st is None:
+            st = eng.story_of(minutes, sid, all_from)
+            with STORY_LOCK:
+                for k in [k for k in STORY_CACHE if k[0] == "ngfvg-story" and k[1] == key and k[3] != rk[3]]:
+                    del STORY_CACHE[k]  # an older minute's stories: drop them
+                STORY_CACHE[rk] = {"at": now, "story": st}
         if st is None:
             return self._json({"error": "that signal is not in the minutes read"}, 404)
         return self._json({"id": sid, "story": st, "notes": self._story_notes(sid)})
