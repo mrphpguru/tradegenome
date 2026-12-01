@@ -387,10 +387,26 @@ const Story = (() => {
     if (!el) {
       el = document.createElement("button");
       el.id = "storysign"; el.type = "button"; el.className = "storysign";
-      el.onclick = () => { if (st) { st.sel = null; frame(); render(); } };
+      el.onclick = () => start();
       (document.getElementById("chartwrap") || ctx.canvas.parentElement).appendChild(el);
     }
     el.hidden = false; el.textContent = text; el.dataset.side = side;
+  }
+
+  // the signpost's tap (owner 1 Dec: "Story 06:30 must take me to the 06:30 candle"): the first step's candle at the
+  // left, the story to its right at the chart's normal candle size, step 1 selected; the timeframe stays as it is
+  function start() {
+    if (!st) return;
+    const first = st.story.steps.find((x) => x.n && seen(x.at || x.ms));
+    if (!first) { frame(); return; }
+    const at = (first.at || first.ms) / 1000, sec = TFS.find(([n]) => n === S.tf)[1], drawn = S.drawn || [];
+    let i = drawn.findIndex((d) => d.t <= at && at < d.t + sec);
+    if (i < 0) i = drawn.findIndex((d) => d.t >= at);
+    st.sel = st.story.steps.indexOf(first);
+    render(); panel();
+    if (i < 0) { frame(); return; }
+    const big = Math.max(ChartNav.MIN_BARS, Math.round(chart.timeScale().width() / ChartNav.PX_PER_BAR));
+    try { chart.timeScale().setVisibleLogicalRange({ from: i - 3, to: i - 3 + big }); } catch { frame(); }
   }
 
   // ---- the panel ----
