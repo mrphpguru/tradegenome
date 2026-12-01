@@ -1,0 +1,52 @@
+# 102 · Chart story rule: every mark on a candle, every level with a start and an end (standing rule)
+
+Status: **rule agreed by the owner 1 Dec 2026; mockup `mockups/102_chart_story_mockup.html` for approval; not built.**
+It applies to every strategy we have and every one we add, and to every alert that points at the chart. It extends
+doc 89 (the Story view) and follows DS-1 (`docs/DESIGN_SYSTEM.md`) and doc 86 (alert cards).
+
+Owner, 1 Dec 2026: "I do not want a horizontal line. Every mark must point to a particular candle: SL candle, target
+candle, entry candle, pending signal candle, many more. The chart story must be clear like a story — where it starts
+and where it ends, why this candle, why it started and when it was nullified. Every why, when, where must be answered."
+Agreed: levels are **segments from the candle that created them to the candle where they ended**, and **every alert
+link opens the Story view**.
+
+## 1 · The four questions (a mark that answers none of them is not drawn)
+
+| Question | Marks |
+|---|---|
+| **Why does this setup exist?** | the candles the rule read: swings, the break / CHoCH close, the FVG, the EMA touch … |
+| **What do I do now?** | PENDING (order placed here), ENTERED (filled here) |
+| **What kills it?** | the candle the SL comes from; VOID / CANCEL (the candle that ended a pending order) |
+| **What happened?** | target / SL / exit candle, with the result in R |
+
+## 2 · The rules
+
+1. **Every mark sits on one candle** (or a short run of candles, e.g. the 3 FVG candles), numbered in the order the
+   story happened: ① ② ③ …
+2. **No endless lines.** A level is a segment from its **source candle** (the swing low for a structure SL, the
+   setup candle for a limit and its target) to its **end candle** (fill, void, cancel, exit). Its price stays on the
+   axis label. A level still alive runs to the latest candle.
+3. **State is visible:** a pending order is dashed and labelled PENDING; a filled one is solid and labelled ENTERED;
+   a finished story greys everything after its end candle.
+4. **Tap a mark → why · when · where · what next**, one short card: *why* this candle (the rule's words and
+   numbers), *when* (IST), *where* (price), *what next* (what the rule waits for).
+5. **The story list** under the chart repeats the marks in order; each item lands on its candle (doc 89 §3). The
+   last item says how the story ended: VOID, CANCELLED, TARGET, SL, still open.
+6. **A near miss is told** when it explains the ending (e.g. "closest to the limit 82.89, 3 ticks short").
+7. **Phone:** at most 6 numbered marks are labelled on the chart at once; the rest show as small dots and live in
+   the list. Labels never overlap candles' bodies or one another.
+8. **Every alert link opens the Story view** of its setup (`?story=<card id>`), in Live or Replay.
+
+## 3 · The contract every strategy provides (engine `story()`)
+
+`marks[]`: `n`, `kind` (swing, break, fvg, setup, pending, fill, void, cancel, sl_source, target_touch, exit, near),
+`from_ms` / `to_ms` (the candle or run of candles), `price`, `label`, `why`, `next`.
+`levels[]`: `kind`, `price`, `from_ms` (source candle), `to_ms` (end candle or null while alive), `state`
+(pending | live | ended), `label`. `end`: `{kind, ms, text}`.
+A new strategy goes live only when its `story()` passes the test that every mark has a candle, every level a source
+candle, and every ended story an end candle (like doc 86's card test).
+
+## 4 · Build order (after the mockup is approved)
+
+1. FVG after CHoCH (the case that started this), 2. EMA5, 3. EMA buy 15M, 4. EMA200 trendline F1, 5. any new
+strategy by the contract. Alert links switch to the Story view with step 1.
