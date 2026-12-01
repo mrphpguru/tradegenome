@@ -117,7 +117,32 @@ def text(src, today: date) -> str:
     else:
         out += ["🔎 What deviated: nothing beyond noise (most cells under 20 trades).", "❓ Why: —",
                 "✅ What we do: keep collecting; One-click on the cells you want traded."]
+    out += learn(src, ws)
     return "\n".join(out)[:4000]
+
+
+def pick(stories: list[dict], since_ms: int) -> list[dict]:
+    """Doc 102 (owner 1 Dec 2026): three stories of the week to learn from — the latest win, the latest loss, and one that
+    did not trade (VOID first, then a skip) — this week only (strategies count in R or points, so recency, not size).
+    Fewer when the week had fewer."""
+    week = sorted([x for x in stories if (x.get("at_ms") or 0) >= since_ms], key=lambda x: -(x.get("at_ms") or 0))
+    wins = [x for x in week if (x.get("r") or 0) > 0]
+    losses = [x for x in week if x.get("r") is not None and x["r"] < 0]
+    other = [x for x in week if x.get("stage") == "void"] + [x for x in week if str(x.get("stage")) in ("skipped",) or "skipped" in str(x.get("outcome"))]
+    return [x for x in (wins[:1] + losses[:1] + other[:1])]
+
+
+def learn(src, since_ms: int) -> list[str]:
+    stories, _ = src.stories() if hasattr(src, "stories") else (None, None)
+    chosen = pick(stories or [], since_ms)
+    if not chosen:
+        return []
+    when = lambda ms: (datetime.fromtimestamp(ms / 1000, UTC) + IST).strftime("%d %b %H:%M")  # noqa: E731
+    lines = ["", "📖 Learn from 3 stories (tap one; in its notes, one line: why it formed · what you were told · what you did · how it ended)"]
+    for x in chosen:
+        side = "BUY" if x.get("side") == "buy" else "SELL"
+        lines.append(f"• {x['market']} {x['strategy']} {side} {when(x['at_ms'])} · {x['outcome']}\n  {x['link']}")
+    return lines
 
 
 def due(st: dict, now: datetime) -> bool:

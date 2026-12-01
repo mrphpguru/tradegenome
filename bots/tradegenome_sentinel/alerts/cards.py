@@ -32,11 +32,12 @@ AUTO_DIR = native.STORAGE / "auto" / "cards"  # the auto job's block per card (a
 STORY_KINDS = ("trend200", "ema5", "ema5_near", "emabuy", "ngfvg")  # strategies whose engine tells its trade's story (89_TRADE_STORY.md)
 
 
-def story_url(card_id: str, url: str | None) -> str | None:
-    """The chart link of a strategy step: its trade's Story view (89_TRADE_STORY.md), on the same chart as the step."""
+def story_url(card_id: str, url: str | None, at_ms: int | None = None) -> str | None:
+    """The chart link of a strategy step: its trade's Story view (89_TRADE_STORY.md), on the same chart as the step.
+    `at_ms` (owner 1 Dec 2026): the step this message is about — the story opens on that step's candle."""
     if not url or card_id.split("|", 1)[0] not in STORY_KINDS:
         return url
-    return url.split("?", 1)[0] + "?mode=live&story=" + urllib.parse.quote(card_id, safe="")
+    return url.split("?", 1)[0] + "?mode=live&story=" + urllib.parse.quote(card_id, safe="") + (f"&step_at={int(at_ms)}" if at_ms else "")
 
 
 def _path(market: str, root: Path) -> Path:

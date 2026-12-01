@@ -70,6 +70,13 @@ const Story = (() => {
     if (S.tf !== story.tf && typeof selectTfFromPanel === "function") selectTfFromPanel(story.tf);
     render(); frame(); panel();
     cover(null);
+    // a Telegram step's link (?step_at=<ms>, owner 1 Dec): land on the step that message was about
+    const at = +new URLSearchParams(location.search).get("step_at");
+    if (at && story.numbered) {
+      let i = -1;
+      story.steps.forEach((x, k) => { if (x.n && (x.at || x.ms) <= at + 60_000) i = k; });
+      if (i >= 0) { try { const u = new URL(location.href); u.searchParams.delete("step_at"); history.replaceState(null, "", u); } catch { /* fine */ } focus(i); }
+    }
     clearInterval(st.timer);
     if (story.now) st.timer = setInterval(refresh, 30000);  // an open trade: its SL moves and its R as they happen
     return true;

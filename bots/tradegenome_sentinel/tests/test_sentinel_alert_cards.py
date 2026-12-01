@@ -148,3 +148,11 @@ def test_a_story_note_is_saved_on_the_cards_trade_and_read_back(tmp_path):
     near = dec.story_row("xau", "ema5_near|short|5", aroot)
     assert near["id"] == "n1" and dec.trade_of(near) == ("ema5_near", "ema5_near|short|5")
     assert dec.story_row("xau", "ema5|long|1", aroot) is None
+
+
+def test_story_link_lands_on_the_message_step():
+    """Owner 1 Dec 2026: a Telegram step's "Show on chart" opens its story on that step (step_at = the step's candle)."""
+    from bots.tradegenome_sentinel.alerts import cards
+    u = cards.story_url("ngfvg|1796091300000", "http://127.0.0.1:8774/?mode=live&view=trading&show=x", 1796095200000)
+    assert u == "http://127.0.0.1:8774/?mode=live&story=ngfvg%7C1796091300000&step_at=1796095200000"
+    assert cards.story_url("ngfvg|1", "http://h/?a=1") == "http://h/?mode=live&story=ngfvg%7C1"  # no step: the story as before

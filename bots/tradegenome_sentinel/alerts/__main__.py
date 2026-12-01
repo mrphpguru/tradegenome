@@ -82,7 +82,7 @@ def fire(m: store.Market, kind: str, title: str, text: str, url: str, root: Path
         skip = "paused"
     elif not channels:
         skip = "channels off"
-    show = story_url(card["id"], url) if card and where else url  # a strategy step opens its trade's story (89_TRADE_STORY.md)
+    show = story_url(card["id"], url, where.get("at_ms")) if card and where else url  # a strategy step opens its story on that step (doc 102)
     tg_buttons = notify.with_show(buttons, notify.phone_url(show)) if where else buttons
     if card:
         spec = {**card, **({"ask_row": row["id"]} if buttons else {})}

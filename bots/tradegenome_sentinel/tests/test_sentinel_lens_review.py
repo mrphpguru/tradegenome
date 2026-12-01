@@ -59,3 +59,16 @@ def test_sent_once_a_week_from_monday_0730_ist_and_never_at_a_deploy():
 def test_asking_for_it():
     for text in ("weekly review", "what deviated?", "how did my strategies do this week"):
         assert understand.understand(text).topic == "review", text
+
+
+def test_weekly_review_picks_three_stories_to_learn_from():
+    """Doc 102 (owner 1 Dec 2026): the week's latest win, latest loss and one VOID / skip, each with its story link."""
+    from bots.tradegenome_sentinel.lens import review
+    week = 1_796_000_000_000
+    s = [{"id": "a", "at_ms": week + 1, "r": 0.98, "stage": "closed", "outcome": "target · +0.98R"},
+         {"id": "b", "at_ms": week + 2, "r": 1.9, "stage": "closed", "outcome": "target · +1.90R"},
+         {"id": "c", "at_ms": week + 3, "r": -1.05, "stage": "closed", "outcome": "SL · -1.05R"},
+         {"id": "d", "at_ms": week + 4, "r": None, "stage": "void", "outcome": "VOID · target first"},
+         {"id": "e", "at_ms": week - 5, "r": 3.0, "stage": "closed", "outcome": "last week"}]
+    assert [x["id"] for x in review.pick(s, week)] == ["b", "c", "d"]  # b is the later of the two wins
+    assert review.pick(s[:1], week) == s[:1] and review.pick([], week) == []

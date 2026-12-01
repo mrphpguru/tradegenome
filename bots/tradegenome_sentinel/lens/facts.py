@@ -88,6 +88,26 @@ class Sources:
         except Exception as e:  # noqa: BLE001
             return None, type(e).__name__
 
+    def stories(self) -> tuple[list[dict] | None, str | None]:
+        """Doc 102: every live market's strategy stories (its chart's /api/stories), each with its phone link."""
+        try:
+            from bots.tradegenome_sentinel import appmap  # noqa: PLC0415
+            from bots.tradegenome_sentinel.alerts import cards, notify, store  # noqa: PLC0415
+            out = []
+            for m in store.MARKETS.values():
+                try:
+                    with urllib.request.urlopen(appmap.local_url(m.port, "api/stories"), timeout=TIMEOUT * 3) as r:
+                        d = json.loads(r.read().decode("utf-8"))
+                except Exception:  # noqa: BLE001 - one chart down never hides the others
+                    continue
+                for sec in d.get("sections") or []:
+                    for x in sec.get("stories") or []:
+                        local = cards.story_url(x["id"], appmap.local_url(m.port, "/"))
+                        out.append(x | {"market": m.label, "strategy": sec.get("name"), "link": notify.phone_url(local) or local})
+            return out, None
+        except Exception as e:  # noqa: BLE001
+            return None, type(e).__name__
+
     def decisions(self):
         from bots.tradegenome_sentinel.decisions import core  # noqa: PLC0415
         try:
