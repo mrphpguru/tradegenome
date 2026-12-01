@@ -70,6 +70,7 @@ class Facts:
     open_positions: int | None = None   # open positions, every pair and wallet
     group_busy: str | None = None       # an open position on a correlated market (same group), e.g. "xag short"
     half_risk: str | None = None        # set by evaluate(): why the size is halved (3 losses in a row, weekly brake)
+    timings: dict = field(default_factory=dict)  # ms per read (the parallel step-1b reads), logged with the decision
 
 
 def d(v) -> Decimal:

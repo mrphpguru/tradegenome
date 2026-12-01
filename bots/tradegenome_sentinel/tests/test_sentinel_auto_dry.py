@@ -374,3 +374,22 @@ def test_margin_and_liquidation_after_the_size():
     assert not G.margin(SIG, size, "USDT", facts(leverage=Decimal("10"), available=Decimal("1"))).ok, "not enough free margin"
     assert not G.margin(SIG, size, "USDT", facts(leverage=Decimal("300"), available=Decimal("500"))).ok, "liquidation before the SL"
     assert not G.margin(SIG, size, "USDT", facts(leverage=None)).ok
+
+
+def test_a_card_edit_telegram_refused_is_told_again_next_pass_and_the_decision_is_timed(tmp_path):
+    """Owner 1 Dec: the gold trade was placed, but its card never said so (Telegram did not answer the edit)."""
+    class Flaky(Src):
+        def __init__(self, sigs):
+            super().__init__(sigs)
+            self.answers = ["edit error: URLError", "edit edited"]
+
+        def tell(self, market, rows, offers=None):
+            super().tell(market, rows, offers)
+            return self.answers.pop(0) if self.answers else "edit edited", None, None
+    src = Flaky([SIG])
+    r = Runner(Fixed(doc()), Log(tmp_path / "log.jsonl"), src, REGISTRY, status_path=tmp_path / "s.json")
+    row = r.step(NOW)[0]
+    assert row["latency_ms"] == 36_000 and "facts_ms" in row and isinstance(row["timings"], dict)
+    assert len(src.told) == 1 and r.card_retry
+    r.step(NOW + 5000)
+    assert len(src.told) == 2 and not r.card_retry, "told again, and done once it worked"

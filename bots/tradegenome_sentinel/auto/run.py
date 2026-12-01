@@ -25,6 +25,7 @@ HEARTBEAT_S = 30
 LOOK_BACK_MS = 30 * 60_000  # a signal older than this is never logged (start-up after a gap: no flood of old setups)
 WALLETS = ("INR", "USDT")
 ACTS_ON = {"one_click"}  # Auto + veto / Auto are locked on the panel (doc 98 §8)
+CARD_RETRIES = 60  # a failed card edit is tried again each pass (5 s) for about 5 minutes
 
 
 def day_start_ms(now_ms: int) -> int:
@@ -66,6 +67,7 @@ class Runner:
         self.lease = lease  # auto/lease.Lease: beat every pass; only the holder sends
         self.reconciled = False  # doc 99 §5: no approval is acted on until a first reconcile pass read CoinDCX cleanly
         self.reconciled_at: int | None = None
+        self.card_retry: dict[tuple, int] = {}  # cards whose edit failed: told again each pass, at most CARD_RETRIES
         self.offers_path, self.approvals_path = offers_path or O.OFFERS, approvals_path or O.APPROVALS
         self.map = engines(registry)
         self.windows = windows(registry)
@@ -203,8 +205,8 @@ class Runner:
         """Each signal decided in this pass gets its block on the strategy's own ready message (owner 30 Nov: "this
         card only"), with every wallet's decision for that signal so far. A Telegram failure never stops the job."""
         done = set()
-        for r in new:
-            sig = (r["market"], r["signal"]["engine"], str(r["signal"]["key"]))
+        todo = [(r["market"], r["signal"]["engine"], str(r["signal"]["key"])) for r in new] + list(self.card_retry)
+        for sig in todo:
             if sig in done:
                 continue
             done.add(sig)
@@ -215,6 +217,12 @@ class Runner:
                 book = O.load(self.offers_path)
                 status, _, kb = self.src.tell(sig[0], rows, book)
                 print("AUTO card", sig, status, flush=True)
+                if "error" in str(status):  # Telegram did not answer: the card is told again next pass (owner 1 Dec)
+                    self.card_retry[sig] = self.card_retry.get(sig, 0) + 1
+                    if self.card_retry[sig] > CARD_RETRIES:
+                        self.card_retry.pop(sig, None)
+                else:
+                    self.card_retry.pop(sig, None)
                 mine = [oid(x) for x in rows if oid(x) in book]
                 if mine and kb is not None:  # the card's buttons, to put back after the PIN keypad
                     book = O.load(self.offers_path)
@@ -223,12 +231,17 @@ class Runner:
                     O.save(book, self.offers_path)
             except Exception as e:  # noqa: BLE001
                 print("AUTO card failed", sig, repr(e)[:200], flush=True)
+                self.card_retry[sig] = self.card_retry.get(sig, 0) + 1
+                if self.card_retry[sig] > CARD_RETRIES:
+                    self.card_retry.pop(sig, None)
 
     def decide(self, doc, master, sid, market, wallet, mode, sig, key, now_ms) -> dict:
         rules, account = S.rules(doc, sid, market, wallet) or {}, doc["account"]
         pair = self.src.pair(market)
         cell_n, all_n = self._counts(sid, now_ms)
+        t0 = time.monotonic()
         facts = self.src.facts(market, pair, wallet, now_ms, strategy=sid)
+        facts_ms = int((time.monotonic() - t0) * 1000)
         facts.trades_today_cell, facts.trades_today_all = cell_n, all_n
         gl = G.evaluate(sig, market, rules, account, facts)
         v = G.verdict(gl, mode)
@@ -256,7 +269,9 @@ class Runner:
             "signal": {k: sig.get(k) for k in ("engine", "key", "at_ms", "side", "entry", "stop", "target", "trail", "entry_type", "window")},
             "price": None if facts.price is None else str(facts.price),
             "outcome": outcome, "why": why, "warnings": v["warnings"], "not_wired": v["not_wired"],
-            "gates": v["gates"], "size": size, "order": order})
+            "gates": v["gates"], "size": size, "order": order,
+            # how late the decision is after the card, and where the time went (owner 1 Dec: the offer came 63 s late)
+            "latency_ms": now_ms - int(sig["at_ms"]), "facts_ms": facts_ms, "timings": dict(getattr(facts, "timings", {}) or {})})
 
 
 class Sources:
@@ -354,41 +369,56 @@ class Sources:
                 f.to_close_min = next((m for m in range(0, 181) if sessions.closed(t + timedelta(minutes=m)) is not None), None)
         except Exception:  # noqa: BLE001
             f.since_open_min = None
-        try:  # the market's own chart page (Feed Guard watches it): live data fresh
-            st = self._get(appmap.local_url(port, "/api/live/status"), 5)
+        # the slow reads run in PARALLEL (owner 1 Dec: the ▶ Place offer came 63 s after the card); each one is timed
+        def timed(name, fn):
+            t0 = time.monotonic()
+            try:
+                return fn()
+            except Exception as e:  # noqa: BLE001 - None = not read → its gate fails closed
+                f.timings[name + "_error"] = type(e).__name__
+                return None
+            finally:
+                f.timings[name] = int((time.monotonic() - t0) * 1000)
+
+        def book_read():
+            rows = client.positions([pair])
+            return rows, client.orders()
+        jobs = {"status": lambda: self._get(appmap.local_url(port, "/api/live/status"), 5),
+                "coach": lambda: self._get(appmap.local_url(port, "/api/coach"), 20).get("facts"),
+                "orderbook": lambda: self._get(f"https://public.coindcx.com/market_data/v3/orderbook/{pair}-futures/10", 5),
+                "book": book_read}
+        if strategy:
+            jobs["health"] = lambda: self._get(appmap.local_url(port, f"/api/strategies/detail?id={strategy}&market={market}"), 20)
+        from concurrent.futures import ThreadPoolExecutor  # noqa: PLC0415
+        with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
+            got = {k: fut.result() for k, fut in {k: pool.submit(timed, k, fn) for k, fn in jobs.items()}.items()}
+        st = got.get("status")
+        if st is None:
+            f.feed = None
+        else:  # the market's own chart page (Feed Guard watches it): a quiet market is fresh while its newest minute ≤ 150 s
             age = None
             if st.get("latest_completed_close"):
                 age = (t - dt.fromisoformat(st["latest_completed_close"].replace("Z", "+00:00"))).total_seconds()
-            # a quiet market (no trade in the last seconds, no error) is fresh while its newest minute is ≤ 150 s old
             fresh = bool(st.get("session_open") and not st.get("last_error") and age is not None and age <= 150)
             f.feed = {"fresh": fresh, "why": None if fresh else ("session closed" if not st.get("session_open") else
                       f"feed error: {st['last_error']}" if st.get("last_error") else f"newest minute {int(age or 0)} s old")}
-        except Exception:  # noqa: BLE001
-            f.feed = None
-        try:  # the coach's raw facts (bias, ATR, today's R, streak, week): one owner of that maths
-            f.coach = self._get(appmap.local_url(port, "/api/coach"), 40).get("facts")
-        except Exception:  # noqa: BLE001
-            f.coach = None
-        if strategy:
-            try:
-                d_ = self._get(appmap.local_url(port, f"/api/strategies/detail?id={strategy}&market={market}"), 90)
-                f.health = {"settings_ok": bool((d_.get("settings") or {}).get("ok")), "level": (d_.get("health") or {}).get("level")}
-            except Exception:  # noqa: BLE001
-                f.health = None
-        try:  # CoinDCX's public order book: best ask − best bid
-            ob = self._get(f"https://public.coindcx.com/market_data/v3/orderbook/{pair}-futures/10", 5)
-            f.spread = min(Decimal(a) for a in ob["asks"]) - max(Decimal(b) for b in ob["bids"])
-        except Exception:  # noqa: BLE001
+        f.coach = got.get("coach")  # the coach's raw facts (bias, ATR, today's R, streak, week): one owner of that maths
+        d_ = got.get("health")
+        f.health = None if d_ is None else {"settings_ok": bool((d_.get("settings") or {}).get("ok")), "level": (d_.get("health") or {}).get("level")}
+        ob = got.get("orderbook")  # CoinDCX's public order book: best ask − best bid
+        try:
+            f.spread = min(Decimal(a) for a in ob["asks"]) - max(Decimal(b) for b in ob["bids"]) if ob else None
+        except (KeyError, ValueError, ArithmeticError):
             f.spread = None
-        try:  # this book, fresh: busy, its leverage; and its open entry orders
-            rows = client.positions([pair])
+        bk = got.get("book")  # this book, fresh: busy, its leverage; and its open entry orders
+        if bk is None:
+            f.book_busy, f.leverage, f.open_orders = None, None, None
+        else:
+            rows, orders = bk
             f.book_busy = wallets.find(rows, pair, wallet) is not None
             row = next((r for r in rows if r.get("pair") == pair and wallets.wallet(r) == wallet), None)
             f.leverage = Decimal(str(row["leverage"])) if row and row.get("leverage") else None
-            f.open_orders = sum(1 for o in wallets.orders_of(client.orders(), pair, wallet)
-                                if o.get("order_type") in ("market_order", "limit_order"))
-        except Exception:  # noqa: BLE001
-            f.book_busy, f.leverage, f.open_orders = None, None, None
+            f.open_orders = sum(1 for o in wallets.orders_of(orders, pair, wallet) if o.get("order_type") in ("market_order", "limit_order"))
         w = ((bal or {}).get("wallets") or {}).get(wallet) if not (bal or {}).get("stale") else None
         f.available = Decimal(str(w["available"])) if w and w.get("available") is not None else None
         try:  # every open trade (all pairs, both wallets) and a correlated one on the same side

@@ -321,3 +321,15 @@ def test_dry_run_with_tp_sends_nothing(tmp_path):
     pr.tick(views)
     pin_in(pr, next(iter(core.load(pr.path)["proposals"])), "slt")
     assert not placed and pr.targets == [] and "Would place LONG GOLD ₹ INR 0.4, SL 4060.00 + TP 4120.00" in said(calls)[-1]
+
+
+def test_no_place_sl_offer_on_a_lot_sentinel_placed(monkeypatch):
+    """Owner 1 Dec 2026: after ▶ Place the auto job already put SL + TP on CoinDCX; Place SL must not offer again."""
+    from bots.tradegenome_sentinel.protect import core
+    monkeypatch.setattr(core, "placed_by_sentinel", lambda market, w, lot: True)
+    st = {"mode": "live", "close_mode": "live", "locked": False, "proposals": {}, "closes": {}}
+    lot = {"key": "dcx:B-XAU_USDT:x1", "side": "short", "qty": "0.034", "entry": "3630.64", "opened_ms": 1_000_000}
+    views = {"B-XAU_USDT": {"lots": [lot]}}
+    monkeypatch.setattr(core, "setups", lambda market, root=None: [{"engine": "ema5", "key": "k", "side": "short", "entry": "3629.26",
+                                                                     "stop": "3661.11", "target": "3597.41", "at_ms": 990_000}])
+    assert core.propose(st, views, 1_060_000) == []

@@ -172,6 +172,17 @@ def match(lot: dict, cands: list[dict]) -> dict | None:
     return best
 
 
+def placed_by_sentinel(market: str, wallet: str, lot: dict) -> bool:
+    """A lot the auto job opened (One-click / Auto): it placed and confirmed the SL itself (auto/execute.py), so Place SL
+    never offers on it — the account view can be a few seconds behind that SL (owner 1 Dec 2026: "why that message
+    again, to confuse"). One matcher: decisions/setup_tag.placed_by_sentinel."""
+    try:
+        from bots.tradegenome_sentinel.decisions import setup_tag  # noqa: PLC0415
+        return setup_tag.placed_by_sentinel(market, wallet, lot.get("side"), int(lot.get("opened_ms") or 0)) is not None
+    except Exception:  # noqa: BLE001 - no match known: the usual offer
+        return False
+
+
 def propose(st: dict, views: dict, now_ms: int, alerts_root: Path = store.ROOT) -> list[dict]:
     """New proposals: one per fresh lot that is the only lot of its position, has no SL, and matches a setup."""
     if not active(st):
@@ -186,6 +197,8 @@ def propose(st: dict, views: dict, now_ms: int, alerts_root: Path = store.ROOT) 
             continue
         lot = lots[0]
         if lot.get("key") in seen or lot.get("sl") or now_ms - int(lot.get("opened_ms") or 0) > FRESH_LOT_MS:
+            continue
+        if placed_by_sentinel(market, w, lot):  # owner 1 Dec: a ▶ Place trade already got its SL + TP from the auto job
             continue
         c = match(lot, setups(market, alerts_root))
         if not c:
