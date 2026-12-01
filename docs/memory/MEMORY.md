@@ -94,3 +94,4 @@ File format: frontmatter `name` (kebab slug) / `description` (one line) / `metad
 - [Restart viewers via Feed Guard](feedback-restart-viewers-via-feed-guard.md) — RULE 30 Nov: deploys restart chart viewers only with `feedguard restart-viewers` (one at a time, guard follows); never systemctl restart all six
 - [FVG A2 void](fvg-a2-void.md) — 1 Dec: FVG after CHoCH pending limit VOID when target touched first; PENDING/ENTERED/VOID cards; chart lines start at setup — LIVE
 - [Chart story rule](../AiBot/TradeGenomeSentinel/102_CHART_STORY_RULE.md) — RULE 1 Dec (doc 102): every chart mark on a candle, levels = segments source→end candle, why/when/where/next on tap, alert links open Story view; mockup 102 awaiting approval
+- [Viewer restart vs Replay](feedback-viewer-restart-replay.md) — RULE: viewer/static changes need no restart (git pull only); a restart makes Replay 503 for ~5 min — batch Python restarts
