@@ -14,3 +14,5 @@ Analysis: ?view=analysis&tab=stories → /api/stories sections per engine. Links
 **Why:** owner: "chart must tell the story — where it starts, why, when nullified; simple, never flooded."
 **How to apply:** a new strategy must return a story whose numbered steps pass test_sentinel_story_phases / the FVG contract tests
 before going live; its card id = "<engine>|<key>" = its coach key. Related: [[fvg-a2-void]], [[feedback-viewer-restart-replay]], [[trade-story]].
+
+**1 Dec additions:** Telegram story links carry `&step_at=<ms>` and land on that step; Lens weekly review picks 3 stories (latest win, latest loss, a VOID/skip) with links. Owner's view: the story is learning only if reviewed weekly; judge after a month (mistakes, Left/Took, notes).
