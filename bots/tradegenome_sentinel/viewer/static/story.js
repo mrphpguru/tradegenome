@@ -59,6 +59,7 @@ const Story = (() => {
     S.view = TV.view(st.back);
     st = null;
     document.body.classList.remove("story");
+    const sg = document.getElementById("storysign"); if (sg) sg.hidden = true;
     try { const u = new URL(location.href); u.searchParams.delete("story"); history.replaceState(null, "", u); } catch { /* fine */ }
     render(); panel();
     if (typeof loadCoach === "function") loadCoach();
@@ -161,6 +162,10 @@ const Story = (() => {
     if (!on()) return;
     const s = st.story, Y = (p) => candles.priceToCoordinate(+p), tip = (x, y, w, h, t) => S.hoverBoxes.push({ x, y, w, h, tip: t });
     const xs = (ms) => X(ms / 1000), clip = (ms) => (seen(ms) ? ms : S.asOf * 1000);
+    // doc 102 (owner 1 Dec): a mark lives on its candle, a level on its own time span — off screen, nothing is drawn
+    // (labels used to be pushed inside the chart and piled up when scrolled away from the story)
+    const onX = (x) => x !== null && x >= -12 && x <= paneW + 12;
+    const span = (a, b) => a !== null && (b === null ? paneW : b) >= 0 && a <= paneW;
     ctx.save();
     ctx.font = "600 11px Geist, Inter, Segoe UI, sans-serif"; ctx.textBaseline = "middle";
     const light = typeof TH !== "undefined" && TH.light && TH.light();
@@ -194,13 +199,13 @@ const Story = (() => {
     if (st.layers.has("setup")) {
       for (const t of s.touches) {  // the line's dots are taken space: labels go around them
         const x = seen(t.ms) ? xs(t.ms + s.tf_ms / 2) : null, y = Y(t.price);
-        if (x !== null && y !== null) placed.push({ x: x - 9, y: y - 9, w: 18, h: 18 });
+        if (onX(x) && y !== null) placed.push({ x: x - 9, y: y - 9, w: 18, h: 18 });
       }
       for (const ln of s.lines) {  // the trendline: a segment from its first point to the break, through the candles that made it
         const [[a, pa], [b, pb]] = ln.points;
         if (!seen(a)) continue;
         const x1 = xs(a), x2 = xs(clip(b)), y1 = Y(pa), y2 = Y(pb);
-        if (x1 === null || x2 === null || y1 === null || y2 === null) continue;
+        if (x1 === null || x2 === null || y1 === null || y2 === null || !span(Math.min(x1, x2), Math.max(x1, x2))) continue;
         const lvl = ln.kind === "level", lc = lvl ? (/^Cancel/.test(ln.label) ? PAL.k("chart-orange") : PAL.k("chart-violet")) : C.line;
         ctx.strokeStyle = lc; ctx.lineWidth = lvl ? 1.5 : 2.5; ctx.setLineDash(ln.dash ? [5, 4] : []);
         ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
@@ -213,7 +218,7 @@ const Story = (() => {
       for (const t of s.numbered ? [] : s.touches) {  // ●1 ●2: the swings that made the line; "wick": through it without a close beyond
         if (!seen(t.ms)) continue;
         const x = xs(t.ms + s.tf_ms / 2), y = Y(t.price);
-        if (x === null || y === null) continue;
+        if (!onX(x) || y === null) continue;
         const wick = t.label === "wick", num = t.label.startsWith("●"), under = /^g /.test(t.label), n = t.label.replace("●", "");
         const dc = wick || under ? PAL.a("ink-2", 0.95) : num ? C.touch : PAL.k("hold");
         ctx.beginPath(); ctx.arc(x, y, num ? 8 : 5, 0, 2 * Math.PI);
@@ -226,7 +231,7 @@ const Story = (() => {
       for (const b of s.boxes || []) {  // a zone the setup trades from (FVG after CHoCH: the 3M fair value gap)
         if (!seen(b.from_ms)) continue;
         const x1 = xs(b.from_ms), x2 = xs(clip(b.to_ms)), yt = Y(b.high), yb = Y(b.low);
-        if (x1 === null || yt === null || yb === null) continue;
+        if (x1 === null || yt === null || yb === null || !span(x1, x2)) continue;
         const w = Math.max((x2 === null ? paneW : x2) - x1, 8), y = Math.min(yt, yb), h = Math.max(Math.abs(yb - yt), 3);
         ctx.fillStyle = PAL.a("chart-purple", 0.20); ctx.fillRect(x1, y, w, h);
         ctx.strokeStyle = PAL.k("chart-purple"); ctx.lineWidth = 1.5; ctx.setLineDash([]); ctx.strokeRect(x1 + 0.5, y + 0.5, w, h);
@@ -237,7 +242,7 @@ const Story = (() => {
         if (!seen(c.ms)) continue;
         const bar = c.high != null ? { h: c.high, l: c.low } : (S.day.bars["15M"] || []).find((b) => b.t * 1000 === c.ms);
         const x1 = xs(c.ms), x2 = xs(Math.min(c.ms + c.tf_ms, S.asOf * 1000));
-        if (!bar || x1 === null || x2 === null) continue;
+        if (!bar || x1 === null || x2 === null || !span(x1, x2)) continue;
         const yh = Y(bar.h), yl = Y(bar.l), cc = c.kind === "return" ? PAL.k("chart-violet") : c.kind === "confirm" ? PAL.k("chart-sky") : C.brk;
         if (yh === null || yl === null) continue;
         const w = Math.max(x2 - x1, 8), xx = x2 - x1 < 8 ? x1 - 4 : x1;
@@ -253,7 +258,7 @@ const Story = (() => {
       const sl = s.levels.find((l) => l.kind === "sl"), en = s.levels.find((l) => l.kind === "entry");
       if (sl && seen(sl.origin.ms)) {  // the first SL from the candle it comes from: a dot on that candle's high / low, then the level
         const ox = xs(sl.origin.ms), oy = Y(sl.origin.price), y = Y(sl.price), xe = xs(clip(sl.to_ms));
-        if (ox !== null && oy !== null && y !== null) {
+        if (ox !== null && oy !== null && y !== null && span(ox, xe)) {
           ctx.fillStyle = C.sl; ctx.beginPath(); ctx.arc(ox, oy, 4, 0, 2 * Math.PI); ctx.fill();
           ctx.strokeStyle = C.sl; ctx.lineWidth = 1; ctx.setLineDash([2, 2]); ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ox, y); ctx.stroke();
           ctx.lineWidth = 2; ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(ox, y); ctx.lineTo(xe === null ? paneW : xe, y); ctx.stroke();
@@ -263,7 +268,7 @@ const Story = (() => {
       }
       if (en && seen(en.from_ms)) {
         const x1 = xs(en.from_ms), x2 = xs(clip(en.to_ms)), y = Y(en.price);
-        if (x1 !== null && y !== null) {
+        if (x1 !== null && y !== null && span(x1, x2)) {
           ctx.strokeStyle = col(en.pending ? PAL.k("hold") : C.entry); ctx.lineWidth = 2; ctx.setLineDash(en.pending ? [8, 5] : []);  // doc 102: a limit not filled is dashed
           ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2 === null ? paneW : x2, y); ctx.stroke(); ctx.setLineDash([]);
           label(en.label, x1, y + 13, col(C.entry), true, true);
@@ -274,7 +279,7 @@ const Story = (() => {
       for (const p of s.path) {  // the SL as it moved: a step line, each step with its reason
         if (!seen(p.from_ms)) break;
         const x1 = xs(p.from_ms), x2 = xs(clip(p.to_ms)), y = Y(p.price);
-        if (x1 === null || y === null) continue;
+        if (x1 === null || y === null || !span(x1, x2)) { prev = y; continue; }
         ctx.strokeStyle = C.sl; ctx.lineWidth = 2; ctx.setLineDash([6, 3]);
         if (prev) { ctx.beginPath(); ctx.moveTo(x1, prev); ctx.lineTo(x1, y); ctx.stroke(); }
         ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2 === null ? paneW : x2, y); ctx.stroke();
@@ -284,7 +289,7 @@ const Story = (() => {
       }
       ctx.setLineDash([]);
       const ex = s.levels.find((l) => l.kind === "exit");
-      if (ex && seen(ex.from_ms)) { const x = xs(ex.from_ms), y = Y(ex.price); if (x !== null && y !== null) { ctx.fillStyle = C.exit; ctx.beginPath(); ctx.arc(x, y, 5, 0, 2 * Math.PI); ctx.fill(); label(ex.label, x + 6, y, C.exit); tip(x - 6, y - 6, 12, 12, ex.tip); } }
+      if (ex && seen(ex.from_ms)) { const x = xs(ex.from_ms), y = Y(ex.price); if (onX(x) && y !== null) { ctx.fillStyle = C.exit; ctx.beginPath(); ctx.arc(x, y, 5, 0, 2 * Math.PI); ctx.fill(); label(ex.label, x + 6, y, C.exit); tip(x - 6, y - 6, 12, 12, ex.tip); } }
       if (s.now && S.mode === "live") {
         const x = xs(s.now.ms), y = Y(s.now.price);
         if (x !== null && y !== null) { label(`now ${s.now.r >= 0 ? "+" : ""}${s.now.r.toFixed(2)}R`, Math.min(x + 8, paneW - 90), y, C.now, false); }
@@ -294,7 +299,7 @@ const Story = (() => {
       for (const l of s.levels.filter((x) => /^r\d$/.test(x.kind) || x.kind === "target")) {  // 1R 2R 3R (where the plan moves the SL) or a fixed target
         if (!seen(l.from_ms)) continue;
         const x1 = xs(l.from_ms), x2 = xs(clip(l.to_ms)), y = Y(l.price);
-        if (x1 === null || y === null) continue;
+        if (x1 === null || y === null || !span(x1, x2)) continue;
         ctx.strokeStyle = l.kind === "target" ? C.r : PAL.a("up", 0.55); ctx.lineWidth = l.kind === "target" ? 2 : 1; ctx.setLineDash(l.kind === "target" ? [] : [3, 4]);
         ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2 === null ? paneW : x2, y); ctx.stroke(); ctx.setLineDash([]);
         label(l.label, Math.max(x1, (x2 || paneW) - 80), y, C.r, false);
@@ -304,7 +309,8 @@ const Story = (() => {
     if (st.layers.has("trade") || st.layers.has("r")) {  // a level beyond the candles: a chip at the edge says where it is
       const now = [...s.path].reverse().find((p) => seen(p.from_ms));
       // only what matters off-screen: the SL in force and a fixed target (not every R step), never over the volume bars
-      const far = [...s.levels.filter((l) => seen(l.from_ms) && ((st.layers.has("r") && l.kind === "target") || (st.layers.has("trade") && l.kind === "sl" && !s.path.length))),
+      const live = (l) => span(xs(l.from_ms), xs(clip(l.to_ms)));  // a level only speaks while its own time is on screen
+      const far = [...s.levels.filter((l) => seen(l.from_ms) && live(l) && ((st.layers.has("r") && l.kind === "target") || (st.layers.has("trade") && l.kind === "sl" && !s.path.length))),
         ...(now && st.layers.has("trade") ? [{ kind: "sl", price: now.price, label: now.label }] : [])];
       let up = 0, down = 0;
       for (const l of far) {
@@ -320,6 +326,7 @@ const Story = (() => {
         if (x.price == null) continue;
         const t = x.at || x.ms, cx = xs(t) === null ? null : xs(t) + Math.max(4, (xs(t + sec) || xs(t) + 8) - xs(t)) / 2, py = Y(x.price);
         if (cx === null || py === null) continue;
+        if (!onX(cx)) continue;
         const yy = x.pos === "above" ? py - 16 : py + 16, small = st.simple && cur && x.phase !== cur.phase && st.sel !== s.steps.indexOf(x);
         const c = x.ring ? PAL.k("hold") : x.phase === "forming" ? PAL.k("chart-violet") : x.phase === "setup" ? PAL.k("chart-pink") : PAL.k("ink-2");
         ctx.beginPath(); ctx.arc(cx, yy, small ? 4 : 9, 0, 2 * Math.PI); ctx.fillStyle = c; ctx.fill();
@@ -328,12 +335,35 @@ const Story = (() => {
         tip(cx - 10, yy - 10, 20, 20, `${x.n} · ${x.step} · ${hm(t)} IST · ${x.price}\nWhy: ${x.text}${x.next ? `\nNext: ${x.next}` : ""}`);
       }
     }
+    sign(ctx);
     const sel = st.sel != null ? s.steps[st.sel] : null;  // the step picked in the list: a band on its candle
     if (sel) {
       const x = xs(sel.at || sel.ms);
       if (x !== null) { ctx.fillStyle = PAL.a("accent", 0.16); ctx.fillRect(x - 6, 0, 12, ctx.canvas.height); }
     }
     ctx.restore();
+  }
+
+  // doc 102: when the story is off screen, one signpost at that edge instead of its marks; a tap brings the story back
+  function sign(ctx) {
+    let el = document.getElementById("storysign");
+    const steps = on() ? st.story.steps.filter((x) => x.n && seen(x.at || x.ms)) : [];
+    let side = null, text = "";
+    if (steps.length) {
+      let vr = null;
+      try { vr = chart.timeScale().getVisibleRange(); } catch { /* none */ }
+      const t0 = (steps[0].at || steps[0].ms) / 1000 + IST, t1 = (steps[steps.length - 1].at || steps[steps.length - 1].ms) / 1000 + IST;
+      if (vr && t0 > vr.to) { side = "right"; text = `Story → ${hm(steps[0].at || steps[0].ms)} · ${steps.length} steps ›`; }
+      else if (vr && t1 < vr.from) { side = "left"; text = `‹ Story ${hm(steps[0].at || steps[0].ms)}–${hm(steps[steps.length - 1].at || steps[steps.length - 1].ms)} · ${steps.length} steps`; }
+    }
+    if (!side) { if (el) el.hidden = true; return; }
+    if (!el) {
+      el = document.createElement("button");
+      el.id = "storysign"; el.type = "button"; el.className = "storysign";
+      el.onclick = () => { if (st) { st.sel = null; frame(); render(); } };
+      (document.getElementById("chartwrap") || ctx.canvas.parentElement).appendChild(el);
+    }
+    el.hidden = false; el.textContent = text; el.dataset.side = side;
   }
 
   // ---- the panel ----
