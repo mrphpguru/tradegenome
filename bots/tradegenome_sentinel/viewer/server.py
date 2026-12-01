@@ -572,7 +572,8 @@ class Handler(BaseHTTPRequestHandler):
                 out = f"{kind} · {float(pts):+.2f} {unit}"
             stories.append({"id": sid(x), "at_ms": x.get("ret_ms") or x.get("entry_ms"), "side": "buy" if x.get("side") == "long" else "sell",
                             "stage": x.get("status"), "outcome": out, "r": float(pts) if pts is not None and x.get("status") in ("win", "loss") else None})
-        funnel = {"setups": len(rows), "taken": len(taken), "won": sum(1 for x in taken if pos(x)),
+        funnel = {"setups": sum(1 for x in rows if x.get("status") != "not confirmed"), "not_confirmed": sum(1 for x in rows if x.get("status") == "not confirmed"),
+                  "taken": len(taken), "won": sum(1 for x in taken if pos(x)),
                   "lost": sum(1 for x in taken if not pos(x)), "net": net, "unit": unit, "days": days}
         return {"engine": eng, "name": name, "kind": "entry", "funnel": funnel, "stories": stories[:30]}
 
@@ -580,7 +581,15 @@ class Handler(BaseHTTPRequestHandler):
         from bots.tradegenome_sentinel.alerts import ema5, store as alert_store
         minutes = self._cached(("ema5", m.key, "stories-min"), lambda: ema5.recent_minutes(datetime.now(timezone.utc), days=3, root=m.live_dir))
         s = ema5.settings_of(alert_store.load(m)["settings"].get("ema5"), m.key)
-        rows = self._cached(("ema5-stories", m.key, max(minutes) if minutes else 0), lambda: ema5.past(minutes, s, 3, m.key)["setups"])
+        def build():
+            rows = ema5.past(minutes, s, 3, m.key)["setups"]
+            m3 = ema5.m3_candles(minutes)
+            failed: list[dict] = []
+            ema5.scan(m3, ema5.ema(m3), s, failed=failed)  # owner 1 Dec: formed, then not confirmed — a story too
+            since = max(minutes) - 3 * 86_400_000 if minutes else 0
+            return rows + [{"side": f["side"], "ret_ms": f["ret_ms"], "status": "not confirmed", "skipped": False}
+                           for f in failed if f["ret_ms"] >= since and ema5.side_on(s, f["side"])]
+        rows = self._cached(("ema5-stories", m.key, max(minutes) if minutes else 0), build)
         return self._taken_section("ema5", "EMA5", 3, rows, lambda x: f"ema5|{x['side']}|{x['ret_ms']}", "pts")
 
     def _stories_emabuy(self, m) -> dict:

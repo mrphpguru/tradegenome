@@ -79,3 +79,12 @@ def test_a_gap_that_ended_without_a_return_candle_still_has_a_story():
     assert [s["phase"] for s in steps] == ["forming", "ended"] and not any(s["ring"] for s in steps)
     assert steps[0]["step"] == "Gap starts · g 0.74" and "touched EMA5 3656.44 again" in steps[1]["now"]
     assert ema5._gap_story(m3, em, {"min_gap": "1.00"}, "short", t0 + 99 * M3, True) is None
+
+
+def test_not_confirmed_is_ended_and_silent():
+    """Owner 1 Dec 2026: a setup that formed and was not confirmed ends the story (no order, nothing to do)."""
+    st = _ema5()
+    st["steps"] = st["steps"][:1] + [{"step": "Not confirmed", "tf": "3M", "ms": T0 + 5 * M3, "at": T0 + 4 * M3, "text": "the setup ended here"}]
+    steps = _numbered(story_phases.apply(st))
+    assert [s["phase"] for s in steps] == ["forming", "forming", "setup", "ended"] and not steps[-1]["ring"]
+    assert steps[-1]["now"].startswith("Story over, no trade: not confirmed")

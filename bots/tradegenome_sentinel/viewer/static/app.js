@@ -2520,14 +2520,15 @@ async function loadStories() {
   const hm = (ms) => new Date(ms + 19800000).toISOString().slice(5, 16).replace("T", " ");
   const one = (x) => {
     if (x.error) return `<h3 class="sthd">${esc(x.engine)}</h3><div class="note">Not available: ${esc(x.error)}</div>`;
-    const f = x.funnel, top = Math.max(f.signals || f.setups || 0, 1);
+    const f = x.funnel, top = Math.max(f.signals || (f.setups || 0) + (f.not_confirmed || 0), 1);
     const bar = (lab, n, cls = "") => `<div class="fbar"><span>${lab}</span><i class="${cls}" style="width:${Math.round(100 * n / top)}%"></i><b class="mono">${n}</b></div>`;
     const head = x.kind === "limit"
       ? `<div class="note">last 21 days · every signal its own trade · result <b>${f.net_r >= 0 ? "+" : ""}${f.net_r}R</b></div>` +
         `<div class="fun">${bar("Setup (CHoCH)", f.signals)}${bar("Order (gap)", f.order)}${bar("Filled", f.filled)}${bar("Won", f.won, "won")}</div>` +
         `<div class="note">Not filled: ${f.void} void (target first) · ${f.cancelled} cancelled · ${f.no_gap} no gap · lost ${f.lost}.</div>`
       : `<div class="note">last ${f.days} days (what its story reads) · one trade at a time · result <b>${f.net >= 0 ? "+" : ""}${f.net} ${esc(f.unit)}</b></div>` +
-        `<div class="fun">${bar("Setups (ready)", f.setups)}${bar("Taken", f.taken)}${bar("Won", f.won, "won")}</div>`;
+        `<div class="fun">${f.not_confirmed ? bar("Formed", f.setups + f.not_confirmed) : ""}${bar("Setups (ready)", f.setups)}${bar("Taken", f.taken)}${bar("Won", f.won, "won")}</div>` +
+        (f.not_confirmed ? `<div class="note">${f.not_confirmed} formed but not confirmed (no trade).</div>` : "");
     const list = x.stories.length ? x.stories.map((s) => `<button type="button" class="srow" data-story="${esc(s.id)}"><span>${hm(s.at_ms)} · ${s.side === "buy" ? "▲ BUY" : "▼ SELL"}</span>` +
       `<span class="o${s.r != null ? (s.r > 0 ? " up" : " dn") : ""}">${esc(s.outcome)}</span></button>`).join("") : '<div class="note">No setup in this window.</div>';
     return `<h3 class="sthd">${esc(x.name)}</h3>${head}${list}`;

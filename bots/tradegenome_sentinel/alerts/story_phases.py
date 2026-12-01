@@ -89,7 +89,9 @@ def apply(st: dict) -> dict:
                      now=(f"Recorded only: {text}." if near else f"In the trade at {_fmt(e and e.get('price'))}. SL {_fmt(sl and sl.get('price'))}: {text}."))
         elif re.search(r"R reached|Trail|SL to|locked|Book", name):
             x.update(phase="entered", ring=not near, price=_first_price(text), pos=pos_on, now=f"{name}: {text}.")
-        elif re.search(r"reached|Result|Closed|Exit|exit|Cancel|cancel|No trade|Ended", name):
+        elif re.match(r"Not confirmed|Ended|No trade", name):  # ended with no order: nothing to do, so silent
+            x.update(phase="ended", ring=False, pos=pos_on, now=f"Story over, no trade: {name.lower()} · {text}.")
+        elif re.search(r"reached|Result|Closed|Exit|exit|Cancel|cancel", name):
             ex = lv.get("exit")
             x.update(phase="ended", ring=not near, price=x.get("price") or (ex and ex.get("price")) or _first_price(text), pos=pos_on,
                      now=f"Story over: {name.lower()} · {text}.")
