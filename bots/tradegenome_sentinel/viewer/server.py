@@ -568,7 +568,7 @@ class Handler(BaseHTTPRequestHandler):
             if x.get("skipped"):
                 out = "skipped (a trade was open)"
             elif pts is not None and x.get("status") in ("win", "loss"):
-                kind = "target" if x.get("exit_kind") == "target" else "trail / exit" if float(pts) > 0 else "SL"
+                kind = "target" if x.get("exit_kind") == "target" else "trail / exit" if float(pts) > 0 else "break-even" if float(pts) == 0 else "SL"
                 out = f"{kind} · {float(pts):+.2f} {unit}"
             stories.append({"id": sid(x), "at_ms": x.get("ret_ms") or x.get("entry_ms"), "side": "buy" if x.get("side") == "long" else "sell",
                             "stage": x.get("status"), "outcome": out, "r": float(pts) if pts is not None and x.get("status") in ("win", "loss") else None})
