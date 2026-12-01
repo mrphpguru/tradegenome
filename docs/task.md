@@ -19,7 +19,7 @@ Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_t
   maths) with its own settings — one owner of the maths, two owners of the settings.
 
 ## Waiting on the owner
-- **Doc 102 chart story (approved 1 Dec):** stage 1 (FVG story + Story view) live. Building next: Trading chip + Analysis funnel, then EMA5, EMA buy, F1.
+- **Doc 102 chart story (approved 1 Dec):** stages 1–3 live for all 5 strategies (Story view, Trading chip, Analysis Stories tab). Open: forming in the funnel.
 - **FVG after CHoCH A2 (1 Dec, deployed):** void-on-target + PENDING/ENTERED/VOID cards + chart lines from the setup are live. Watch the next crude/natgas setups' cards; the paper record counts A2 from 1 Dec.
 - **Deploy rule 30 Nov:** restart chart viewers ONLY with `python -m bots.tradegenome_sentinel.feedguard restart-viewers` (Feed Guard, one at a time) — see docs/memory/feedback-restart-viewers-via-feed-guard.md.
 - **Feed 30 Nov:** MCX 09:01/09:03 lost to a capture run stuck on new-contract registration (deadlocks) — fixed and deployed 30 Nov (TODO 2026-11-30 line): registration queued off the capture path, Feed Guard stops a stuck run itself. Nothing for the owner to do.
