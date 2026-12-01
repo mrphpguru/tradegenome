@@ -726,6 +726,8 @@
   .storypanel .stphgrp { font-size: 11px; font-weight: 700; letter-spacing: .06em; color: var(--ink-2); padding: 8px 0 2px; }
   .storypanel .ststep .stn { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--s3, var(--s2)); color: var(--ink); font: 700 11px Geist, sans-serif; }
   .storypanel .stbell { font-size: 11px; font-weight: 500; color: var(--ink-2); }
+  .storycover { position: absolute; inset: 0; z-index: 7; display: grid; place-items: center; padding: 24px; text-align: center; background: var(--s1); color: var(--ink-2); font: 500 14px Geist, sans-serif; }
+  .storycover[hidden] { display: none; }
   .storysign { position: absolute; top: 42%; z-index: 6; padding: 7px 12px; border-radius: 99px; border: 1px solid var(--accent); background: var(--s2); color: var(--ink); font: 600 12.5px Geist, sans-serif; cursor: pointer; min-height: 32px; }
   .storysign[data-side="right"] { right: 64px; } .storysign[data-side="left"] { left: 10px; } .storysign[hidden] { display: none; } .storypanel .stbell.ring { color: var(--hold); font-weight: 600; }
   .storypanel .stnotes { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }

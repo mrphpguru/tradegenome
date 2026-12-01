@@ -4930,6 +4930,8 @@ async function init() {
     if (S.al.mark.tf && S.al.mark.tf !== S.tf && MT) selectTfFromPanel(S.al.mark.tf);
   }
   if (q.get("story") && typeof Story !== "undefined") {  // ?story=<card id>: a strategy trade's Story view (89_TRADE_STORY.md)
+    S.al.mark = null;  // owner 1 Dec: no other alert's marks while the story opens
+    Story.prefetch(q.get("story"));
     if (q.get("mode") !== "replay" && !q.get("date") && !q.get("at")) enterLive();
     if (S.mode === "live") S.storyPending = q.get("story");  // opened when the live data arrives (liveTick)
     else Story.open(q.get("story"));

@@ -26,7 +26,33 @@ const Story = (() => {
   const seenSteps = () => (st ? st.story.steps.filter((x) => x.n && seen(x.at || x.ms)) : []);
   const curStep = () => { const v = seenSteps(); return v.length ? v[v.length - 1] : null; };
 
+  // owner 1 Dec: a story link must not show another chart first. The story is asked for at once (in parallel with the
+  // live data), the chart is covered with "Opening the story…" until it is drawn, and its timeframe is set early.
+  const pre = {};
+  function prefetch(id) {
+    cover("Opening the story…");
+    pre[id] = fetch(`/api/story?id=${encodeURIComponent(id)}`).then(async (r) => ({ ok: r.ok, status: r.status, d: await r.json() }));
+    pre[id].then(({ d }) => {
+      if (!d || !d.story) return;
+      cover(`Opening the story · ${d.story.name} · ${d.story.head}`);
+      if (S.tf !== d.story.tf && typeof selectTfFromPanel === "function") selectTfFromPanel(d.story.tf);
+    }).catch(() => {});
+  }
+  function cover(text) {
+    let el = document.getElementById("storycover");
+    if (text == null) { if (el) el.hidden = true; return; }
+    if (!el) { el = document.createElement("div"); el.id = "storycover"; el.className = "storycover"; (document.getElementById("chartwrap") || document.body).appendChild(el); }
+    el.hidden = false; el.textContent = text;
+  }
+
   async function fetchStory(id) {
+    if (pre[id]) {
+      const p = pre[id]; delete pre[id];
+      const { ok, status, d } = await p;
+      if (!ok || !d.story) throw new Error(d.error || `HTTP ${status}`);
+      notes = d.notes || [];
+      return d.story;
+    }
     const r = await fetch(`/api/story?id=${encodeURIComponent(id)}`);
     const d = await r.json();
     if (!r.ok || !d.story) throw new Error(d.error || `HTTP ${r.status}`);
@@ -36,13 +62,14 @@ const Story = (() => {
 
   async function open(id) {
     let story;
-    try { story = await fetchStory(id); } catch (e) { note(`No story for this trade: ${esc(e.message)}`); return false; }
+    try { story = await fetchStory(id); } catch (e) { cover(null); note(`No story for this trade: ${esc(e.message)}`); return false; }
     st = { id, story, back: S.view === "story" ? (st && st.back) || "trading" : S.view, layers: new Set(LAYERS.map(([k]) => k)), sel: null, timer: null, simple: true };
     S.view = "story";
     document.body.classList.add("story");
     if (typeof fitMark === "function") fitMark();  // the price axis keeps the story's entry on screen
     if (S.tf !== story.tf && typeof selectTfFromPanel === "function") selectTfFromPanel(story.tf);
     render(); frame(); panel();
+    cover(null);
     clearInterval(st.timer);
     if (story.now) st.timer = setInterval(refresh, 30000);  // an open trade: its SL moves and its R as they happen
     return true;
@@ -453,6 +480,6 @@ const Story = (() => {
     return out;
   }
 
-  return { open, close, on, marks, lines, draw, panel, frame, refresh, prices, get id() { return st && st.id; } };
+  return { open, close, on, marks, lines, draw, panel, frame, refresh, prices, prefetch, get id() { return st && st.id; } };
 })();
 if (typeof module !== "undefined") module.exports = Story;
