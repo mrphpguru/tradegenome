@@ -92,3 +92,4 @@ File format: frontmatter `name` (kebab slug) / `description` (one line) / `metad
 - [Auto trade = as tested](feedback-auto-trade-as-tested.md) — RULE 30 Nov: an automated strategy keeps its own entry, exit and filters; Sentinel follows the trade by the strategy's own management, never the panel's generic plan
 - [Auto trading development rule](auto-trading-development-rule.md) — RULE doc 101, 30 Nov: stages paper → manual → DRY → One-click → Auto; one record chain per setup key; compare every track; reason code per deviation; LEARNINGS.md per strategy; optimise execution only
 - [Restart viewers via Feed Guard](feedback-restart-viewers-via-feed-guard.md) — RULE 30 Nov: deploys restart chart viewers only with `feedguard restart-viewers` (one at a time, guard follows); never systemctl restart all six
+- [FVG A2 void](fvg-a2-void.md) — 1 Dec: FVG after CHoCH pending limit VOID when target touched first; PENDING/ENTERED/VOID cards; chart lines start at setup — LIVE
