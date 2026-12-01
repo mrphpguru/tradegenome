@@ -33,12 +33,32 @@ ol.story li.on { border-color: var(--accent); background: var(--accent-bg); } ol
 .now.act { border-left-color: var(--hold); background: var(--hold-bg); } .now b { display: block; font-size: 11px; letter-spacing: .06em; color: var(--ink-3); margin-bottom: 2px; }
 .mode { margin-left: auto; } .grp { font-size: 11px; font-weight: 700; letter-spacing: .06em; color: var(--ink-3); padding: 6px 4px 0; }
 .bell { font-size: 11px; white-space: nowrap; } .bell.ring { color: var(--hold); font-weight: 600; } .bell.quiet { color: var(--ink-3); }
+.views { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 8px 10px; border-bottom: 1px solid var(--rule); }
+.views button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+.pane[hidden] { display: none; } .tv { padding: 10px; display: grid; gap: 8px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; } .chipb { display: flex; gap: 6px; align-items: center; padding: 6px 10px; border-radius: 99px; border: 1px solid var(--rule-2); background: var(--s2); font-size: 12.5px; cursor: pointer; min-height: 32px; }
+.chipb.act { border-color: var(--hold); background: var(--hold-bg); } .fake { height: 190px; border-radius: 10px; background: linear-gradient(180deg, var(--s2), var(--bg)); border: 1px dashed var(--rule-2); display: grid; place-items: center; color: var(--ink-3); font-size: 12px; text-align: center; padding: 10px; }
+.fun { display: grid; gap: 6px; } .bar { display: grid; grid-template-columns: 86px 1fr 46px; gap: 8px; align-items: center; font-size: 12.5px; }
+.bar i { display: block; height: 14px; border-radius: 4px; background: var(--accent); } .bar i.won { background: var(--go); } .bar i.na { background: repeating-linear-gradient(45deg, var(--s3), var(--s3) 4px, var(--s2) 4px, var(--s2) 8px); }
+.card2 { border: 1px solid var(--rule); border-radius: 10px; padding: 10px; background: var(--s1); display: grid; gap: 8px; }
+.srow { display: grid; grid-template-columns: 1fr auto; gap: 6px; padding: 8px; border: 1px solid var(--rule); border-radius: 8px; font-size: 12.5px; cursor: pointer; }
 .note { max-width: 760px; margin: 14px auto 28px; padding: 0 14px; color: var(--ink-2); font-size: 13px; }
 </style></head><body data-theme="dark">
 <div class="ctl"><b>Mockup 102 · chart story</b>
   <span>Width <button data-w="360">360</button><button data-w="412" class="on">412</button><button data-w="1366">1366</button></span>
   <span>Theme <button data-t="dark" class="on">Dark</button><button data-t="light">Light</button></span></div>
 <div class="wrap"><div class="screen" id="scr">
+  <div class="views"><button data-v="trading">Trading</button><button data-v="story" class="on">Story</button><button data-v="analysis">Analysis</button></div>
+  <div class="pane" id="v-trading" hidden><div class="tv">
+    <div class="small muted">Trading view · live chart as today. One chip per live setup — phase + next action. Tap a chip → its Story.</div>
+    <div class="chips" id="chips"></div>
+    <div class="fake">the live trading chart, unchanged<br>(no story marks here — the chip is the only addition)</div>
+  </div></div>
+  <div class="pane" id="v-analysis" hidden><div class="tv">
+    <div class="card2"><b>FVG after CHoCH · November · funnel</b><div class="small muted">all sessions, every signal its own trade · real numbers from the live engine</div><div class="fun" id="fun"></div></div>
+    <div class="card2"><b>Stories to learn from</b><div class="small muted">tap one → its Story (replay)</div><div id="stories"></div></div>
+  </div></div>
+  <div class="pane" id="v-story">
   <div class="head"><h1>CRUDE · FVG after CHoCH · BUY</h1>
     <div><span class="chip void" id="state">⚪ VOID · never in the trade · 0R</span> <span class="small muted">Tue 1 Dec · 3M · IST</span></div></div>
   <div class="phases" id="phases"></div>
@@ -47,8 +67,9 @@ ol.story li.on { border-color: var(--accent); background: var(--accent-bg); } ol
   <svg id="ch" viewBox="0 0 412 420" role="img" aria-label="crude 3M chart with the story marks"></svg>
   <div class="tip" id="tip"></div>
   <ol class="story" id="story"></ol>
+  </div>
 </div></div>
-<p class="note">Phases: FORMING → SETUP → PENDING → ENTERED → ENDED. Only 🔔 steps ring the phone (an action for you: place / cancel / close, and the result); every other step is silent and waits on the chart. Simple view labels only the current phase; Full shows every label. Doc 102: every mark sits on a candle and is numbered in story order; every level is a segment from the candle that created it to the candle where it ended (no endless lines); tap a mark or a step for <i>why · when · where · next</i>. ◀ ▶ replays the story step by step — nothing after the current step is drawn. Real data: CoinDCX crude 3M, 1 Dec 2026, the live engine's own anchors.</p>
+<p class="note">Three places: <b>Trading</b> gets one chip per live setup (phase + next action, tap → Story); <b>Story</b> is the whole journey of one setup; <b>Analysis</b> holds the funnel and the stories to learn from. Phases: FORMING → SETUP → PENDING → ENTERED → ENDED. Only 🔔 steps ring the phone (an action for you: place / cancel / close, and the result); every other step is silent and waits on the chart. Simple view labels only the current phase; Full shows every label. Doc 102: every mark sits on a candle and is numbered in story order; every level is a segment from the candle that created it to the candle where it ended (no endless lines); tap a mark or a step for <i>why · when · where · next</i>. ◀ ▶ replays the story step by step — nothing after the current step is drawn. Real data: CoinDCX crude 3M, 1 Dec 2026, the live engine's own anchors.</p>
 <script>
 const C = [["06:00", 82.56, 82.63, 82.55, 82.62], ["06:03", 82.62, 82.65, 82.62, 82.65], ["06:06", 82.65, 82.69, 82.65, 82.68], ["06:09", 82.68, 82.69, 82.63, 82.64], ["06:12", 82.65, 82.65, 82.63, 82.63], ["06:15", 82.63, 82.7, 82.63, 82.7], ["06:18", 82.7, 82.7, 82.65, 82.66], ["06:21", 82.67, 82.68, 82.65, 82.66], ["06:24", 82.66, 82.69, 82.64, 82.68], ["06:27", 82.68, 82.73, 82.66, 82.71], ["06:30", 82.71, 82.74, 82.57, 82.62], ["06:33", 82.61, 82.8, 82.6, 82.72], ["06:36", 82.72, 82.77, 82.67, 82.68], ["06:39", 82.67, 82.75, 82.63, 82.66], ["06:42", 82.67, 82.74, 82.67, 82.71], ["06:45", 82.7, 82.74, 82.69, 82.69], ["06:48", 82.7, 82.7, 82.59, 82.61], ["06:51", 82.6, 82.67, 82.58, 82.6], ["06:54", 82.61, 82.63, 82.58, 82.6], ["06:57", 82.6, 82.61, 82.53, 82.53], ["07:00", 82.53, 82.54, 82.48, 82.5], ["07:03", 82.5, 82.51, 82.46, 82.48], ["07:06", 82.49, 82.63, 82.47, 82.63], ["07:09", 82.63, 82.65, 82.6, 82.62], ["07:12", 82.63, 82.66, 82.61, 82.62], ["07:15", 82.62, 82.62, 82.52, 82.53], ["07:18", 82.53, 82.54, 82.51, 82.54], ["07:21", 82.53, 82.56, 82.5, 82.56], ["07:24", 82.57, 82.64, 82.54, 82.62], ["07:27", 82.62, 82.66, 82.61, 82.63], ["07:30", 82.62, 82.68, 82.61, 82.64], ["07:33", 82.65, 82.72, 82.65, 82.71], ["07:36", 82.72, 82.74, 82.67, 82.72], ["07:39", 82.72, 82.83, 82.7, 82.8], ["07:42", 82.81, 82.91, 82.79, 82.9], ["07:45", 82.91, 83.05, 82.9, 83.02], ["07:48", 83.03, 83.07, 83.01, 83.03], ["07:51", 83.03, 83.03, 82.93, 83.03], ["07:54", 83.02, 83.02, 82.95, 82.97], ["07:57", 82.97, 83.0, 82.94, 82.95], ["08:00", 82.95, 83.08, 82.89, 83.05], ["08:03", 83.06, 83.12, 83.02, 83.07], ["08:06", 83.07, 83.09, 83.0, 83.04], ["08:09", 83.04, 83.05, 82.98, 83.0], ["08:12", 83.0, 83.06, 82.99, 83.03], ["08:15", 83.03, 83.15, 83.02, 83.12], ["08:18", 83.12, 83.19, 83.08, 83.18], ["08:21", 83.17, 83.2, 83.11, 83.19], ["08:24", 83.19, 83.22, 83.16, 83.18], ["08:27", 83.17, 83.2, 83.14, 83.15], ["08:30", 83.15, 83.21, 83.14, 83.18], ["08:33", 83.18, 83.22, 83.15, 83.2], ["08:36", 83.2, 83.21, 83.18, 83.2], ["08:39", 83.19, 83.2, 83.17, 83.17], ["08:42", 83.18, 83.22, 83.18, 83.19], ["08:45", 83.19, 83.23, 83.14, 83.2], ["08:48", 83.19, 83.31, 83.19, 83.29], ["08:51", 83.29, 83.5, 83.27, 83.4], ["08:54", 83.39, 83.48, 83.37, 83.46], ["08:57", 83.47, 83.52, 83.44, 83.51], ["09:00", 83.51, 83.65, 83.5, 83.62], ["09:03", 83.63, 83.86, 83.62, 83.86], ["09:06", 83.85, 83.97, 83.83, 83.94], ["09:09", 83.94, 84.06, 83.94, 83.99]];
 const idx = (hm) => C.findIndex((c) => c[0] === hm);
@@ -119,8 +140,30 @@ function draw() {
   svg.innerHTML = s;
   svg.querySelectorAll("g[data-n]").forEach((g) => g.onclick = () => { sel = +g.dataset.n; render(); });
 }
+const FUN = { CRUDE: [["Forming", null], ["Setup (CHoCH)", 59], ["FVG · order", 52], ["Filled", 46], ["Won", 27, "won"]], "NAT GAS": [["Forming", null], ["Setup (CHoCH)", 57], ["FVG · order", 48], ["Filled", 47], ["Won", 28, "won"]] };
+const NET = { CRUDE: "+5.0R", "NAT GAS": "+6.7R" };
+const STORIES = [["1 Dec 07:48 · CRUDE BUY", "⚪ VOID · 0R", true], ["30 Nov 22:45 · CRUDE SELL", "🎯 target · +0.98R"], ["30 Nov 17:15 · CRUDE SELL", "🛑 SL · −1.05R"], ["30 Nov 13:00 · CRUDE SELL", "🎯 target · +0.97R"]];
+function side() {
+  const cur = M[step - 1];
+  const crude = step >= LAST ? "⚪ CRUDE FVG BUY · VOID · cancel your limit" : cur.ph === 2 ? "🟡 CRUDE FVG BUY · PENDING · limit 82.86 · not in the trade" : cur.ph === 1 ? "🔎 CRUDE FVG BUY · SETUP · order coming" : "👀 CRUDE FVG BUY · FORMING · " + cur.lbl;
+  document.getElementById("chips").innerHTML = '<span class="chipb' + (cur.ring ? " act" : "") + '" data-go="story">' + crude + '</span><span class="chipb" data-go="story">👀 NAT GAS FVG SELL · FORMING · <span class="muted">(sample)</span></span>';
+  let f = "";
+  for (const [mk, rows] of Object.entries(FUN)) {
+    f += '<div class="small"><b>' + mk + '</b> · result ' + NET[mk] + '</div>';
+    for (const [lab, n, cls] of rows) f += '<div class="bar"><span>' + lab + '</span><i class="' + (n == null ? "na" : cls || "") + '" style="width:' + (n == null ? 100 : Math.round(100 * n / rows[1][1])) + '%"></i><span class="mono">' + (n == null ? "—" : n) + '</span></div>';
+  }
+  document.getElementById("fun").innerHTML = f + '<div class="small muted">Forming is counted once the story is built (not measured today). Rule A2 (void on target first) applies from 1 Dec.</div>';
+  document.getElementById("stories").innerHTML = STORIES.map(([a, b, me]) => '<div class="srow" data-go="story"><span>' + a + '</span><span class="mono">' + b + '</span></div>').join("");
+  document.querySelectorAll("[data-go]").forEach((e) => e.onclick = () => view("story"));
+}
+function view(v) {
+  for (const k of ["trading", "story", "analysis"]) document.getElementById("v-" + k).hidden = k !== v;
+  document.querySelectorAll("[data-v]").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
+}
+document.querySelectorAll("[data-v]").forEach((b) => b.onclick = () => view(b.dataset.v));
 function render() {
   draw();
+  side();
   const cur = M[step - 1], m = M[sel - 1], c = C[m.c[0]];
   const reached = new Set(M.filter((q) => q.n <= step).map((q) => q.ph));
   document.getElementById("phases").innerHTML = PH.map((n, i) => '<span class="ph ' + (i === cur.ph ? "cur" : reached.has(i) ? "done" : (step >= LAST && !reached.has(i) ? "never" : "")) + '">' + n + '</span>').join("");

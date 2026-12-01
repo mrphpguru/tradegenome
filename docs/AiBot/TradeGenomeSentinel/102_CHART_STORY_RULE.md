@@ -27,6 +27,16 @@ F1: the second swing on the line). A forming story that never becomes a setup is
 4. **Plain words first, the term second:** "the direction turned up (CHoCH)", "a gap (FVG)".
 5. **The funnel teaches:** each strategy's page counts forming → setup → filled → won by month.
 
+## 0b · Where it lives (owner 1 Dec: "analysis, trading or new view?" → agreed)
+
+| View | Gets | Why |
+|---|---|---|
+| **Story** (doc 89's third view) | the whole journey of one setup, mockup 102 | every alert link opens here |
+| **Trading** | one **chip** per live setup: phase + next action, e.g. "🟡 CRUDE FVG BUY · PENDING · limit 82.86"; tap → Story | the trading chart stays clean (no story marks): Trigger beat |
+| **Analysis** | the **funnel** per strategy and month (forming → setup → order → filled → won) and the **stories to learn from**; tap → Story replay | Self beat: learning |
+
+No new view: Story is it. (Decision Spine: Trading chip = Trigger, Story = Trust, Analysis list = Self.)
+
 ## 1 · The four questions (a mark that answers none of them is not drawn)
 
 | Question | Marks |
