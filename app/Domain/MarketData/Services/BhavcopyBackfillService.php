@@ -44,12 +44,18 @@ final class BhavcopyBackfillService
             $rowsBySource = [];
             foreach ($map->values()->unique() as $sourceKey) {
                 $source = $this->source($sourceKey);
-                $csv = $source ? $this->downloader->csv($source, $date) : null;
-                // No file in the source's own format: try its fallback (NSE: the legacy format before Jan 2024).
-                $fallbackKey = config("marketdata.backfill.sources.{$sourceKey}.fallback");
-                if ($csv === null && is_string($fallbackKey) && ($fallback = $this->source($fallbackKey)) !== null) {
-                    $csv = $this->downloader->csv($fallback, $date);
-                    $source = $csv !== null ? $fallback : $source;
+                try {
+                    $csv = $source ? $this->downloader->csv($source, $date) : null;
+                    // No file in the source's own format: try its fallback (NSE: the legacy format before Jan 2024).
+                    $fallbackKey = config("marketdata.backfill.sources.{$sourceKey}.fallback");
+                    if ($csv === null && is_string($fallbackKey) && ($fallback = $this->source($fallbackKey)) !== null) {
+                        $csv = $this->downloader->csv($fallback, $date);
+                        $source = $csv !== null ? $fallback : $source;
+                    }
+                } catch (\Throwable $e) {  // network failure after the downloader's retries: reported, the run goes on
+                    $rowsBySource[$sourceKey] = 'download-failed';
+
+                    continue;
                 }
                 $rowsBySource[$sourceKey] = $csv !== null ? [$source, $source->parse($csv)] : null;
             }
@@ -57,8 +63,8 @@ final class BhavcopyBackfillService
             $all = array_map('strtoupper', (array) config('marketdata.backfill.all_expiries', []));
             foreach ($map as $underlying => $sourceKey) {
                 $parsed = $rowsBySource[$sourceKey] ?? null;
-                if ($parsed === null) {
-                    $results[] = ['date' => $date->toDateString(), 'underlying' => $underlying, 'status' => 'no-file', 'strikes' => 0];
+                if ($parsed === null || is_string($parsed)) {  // no file (holiday) | 'download-failed' (re-run it)
+                    $results[] = ['date' => $date->toDateString(), 'underlying' => $underlying, 'status' => $parsed ?? 'no-file', 'strikes' => 0];
 
                     continue;
                 }

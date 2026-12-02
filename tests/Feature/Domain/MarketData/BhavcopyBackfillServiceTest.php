@@ -155,4 +155,49 @@ class BhavcopyBackfillServiceTest extends TestCase
         $this->assertSame([101.35, 2500000, 410000, 55.1, 3100000, 380000],
             [(float) $s->ce_ltp, (int) $s->ce_oi, (int) $s->ce_volume, (float) $s->pe_ltp, (int) $s->pe_oi, (int) $s->pe_volume]);
     }
+
+    public function test_a_day_that_cannot_be_downloaded_is_reported_and_the_run_goes_on(): void
+    {
+        config(['marketdata.backfill.all_expiries' => ['NIFTY']]);
+        $csv = $this->chainCsv();
+        $downloader = new class($csv) implements BhavcopyDownloader
+        {
+            public function __construct(private string $csv) {}
+
+            public function csv(BhavcopySource $source, CarbonImmutable $date): ?string
+            {
+                if ($date->toDateString() === '2026-06-08') {
+                    throw new \Illuminate\Http\Client\ConnectionException('cURL error 28: Resolving timed out');
+                }
+
+                return $source->segment() === 'nse_fo' ? str_replace('2026-06-08', '2026-06-09', $this->csv) : null;
+            }
+        };
+
+        $results = (new BhavcopyBackfillService($downloader))
+            ->backfill(CarbonImmutable::parse('2026-06-08'), CarbonImmutable::parse('2026-06-09'), ['NIFTY']);
+
+        $this->assertSame(['download-failed', 'ok', 'ok', 'ok'], collect($results)->pluck('status')->all());
+        $this->assertSame('2026-06-08', $results[0]['date']);
+        $this->assertSame(3, OptionChainCapture::count());   // the next day was stored
+    }
+
+    public function test_the_http_downloader_retries_a_connection_failure(): void
+    {
+        \Illuminate\Support\Sleep::fake();
+        $calls = 0;
+        \Illuminate\Support\Facades\Http::fake(function () use (&$calls) {
+            if (++$calls < 3) {
+                throw new \Illuminate\Http\Client\ConnectionException('cURL error 28: Resolving timed out');
+            }
+
+            return \Illuminate\Support\Facades\Http::response('TradDt,TckrSymb\n2026-06-08,NIFTY', 200);
+        });
+        $src = new \App\Domain\MarketData\Bhavcopy\UdiffFoBhavcopy('bse_fo', 'https://x.test/{Ymd}.csv', '15:30', false);
+
+        $csv = (new \App\Domain\MarketData\Bhavcopy\HttpBhavcopyDownloader)->csv($src, CarbonImmutable::parse('2026-06-08'));
+
+        $this->assertSame(3, $calls);
+        $this->assertStringContainsString('NIFTY', (string) $csv);
+    }
 }

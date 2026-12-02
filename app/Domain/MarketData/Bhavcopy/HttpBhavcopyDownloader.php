@@ -3,6 +3,7 @@
 namespace App\Domain\MarketData\Bhavcopy;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -22,11 +23,14 @@ final class HttpBhavcopyDownloader implements BhavcopyDownloader
         // Some archives (BSE) gate on a same-origin Referer; derive it from the host.
         $referer = preg_replace('#^(https?://[^/]+)/.*$#', '$1/', $url);
 
+        // A connection failure (DNS or network blip) is retried; if it persists it is thrown, so the caller can tell
+        // it from a missing file (= holiday / non-trading day, null) — 2 Dec 2026: one DNS timeout stopped a backfill.
         $response = Http::withHeaders([
             'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
             'Accept' => 'text/csv,application/octet-stream,application/zip,*/*',
             'Referer' => $referer,
-        ])->timeout(60)->get($url);
+        ])->timeout(60)->retry(3, fn (int $attempt) => $attempt * 5000,
+            fn (\Throwable $e) => $e instanceof ConnectionException, throw: false)->get($url);
 
         if ($response->failed()) {
             return null;
