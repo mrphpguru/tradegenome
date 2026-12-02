@@ -24,7 +24,11 @@ Plan of record: docs/api-work/14 P5 + doc 96; hand-over in docs/task.md "Next, i
    nearest) in the option-chain warehouse, then load Aug 2021 → today and keep it daily. BUILT 2 Dec (config
    all_expiries=NIFTY, NSE legacy-format fallback before Jan 2024). The files in ~/work/nifty-rsi-backtest/data/bhav
    are filtered, own-format copies: Laravel's parsers cannot read them, so the backfill downloads from NSE again.
-   ORDER (owner): Track A B1 first (new session), Track B after / beside it.
+   ORDER (owner): Track A B1 first, Track B after / beside it.
+   STATUS 2 Dec night: B1a (zone series reuse) LIVE, exact (36/36 checks), zone evaluation -22..-49 %; NEXT B1c
+   rejections, B1d setups (now the biggest zone cost). D-N2 DONE + LIVE: NIFTY bhavcopy every expiry Aug 2021 → now
+   (1,317 days, 24,752 captures, 1.18 M strikes) in option_chain_captures source=bhavcopy, kept daily. D-N1 calendar
+   backfill NOT started (8 days have option files but no NIFTY 1M bars: check them there).
    SCOPE (owner 2 Dec): option backfill = NIFTY index options ONLY (every strike, CE+PE, every weekly + monthly
    expiry); no BANKNIFTY / FINNIFTY / NIFTY futures for now. Source: NSE F&O bhavcopy archive (old format to early
    Jul 2024, UDiFF after; Laravel's UdiffFoBhavcopy parses UDiFF only, so the old format needs a parser).
