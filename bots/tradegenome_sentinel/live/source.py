@@ -34,6 +34,7 @@ from bots.tradegenome_sentinel.facts.regime import REGIME_TFS, regime
 from bots.tradegenome_sentinel.live.feed import LiveFeed
 from bots.tradegenome_sentinel import observer_mtf
 from bots.tradegenome_sentinel.viewer.db_source import day_view
+from bots.tradegenome_sentinel.facts import zones01_stream as zs
 from bots.tradegenome_sentinel.viewer import zones01_overlay as z01
 from bots.tradegenome_sentinel.viewer import entry_overlay as eo
 from bots.tradegenome_sentinel.facts import entry_zones as ez
@@ -177,6 +178,9 @@ def provisional_bars(m1: dict[datetime, Bar], pending: list, tf: Timeframe) -> l
     return out
 
 
+Z01_CHECK_EVERY = 15  # doc 96 D2: compare zone reuse with the full evaluation every 15 builds (~15 min)
+
+
 class LiveSource:
     def __init__(self, gated_m1: dict[datetime, Bar], gated_end: datetime, archive_m1: dict[datetime, Bar],
                  feed: LiveFeed, gated_source: dict | None, windows: dict[Timeframe, timedelta],
@@ -218,6 +222,13 @@ class LiveSource:
         # zone-0.1 over the recorded live stream (viewer/zones01_overlay.py), from a fixed start
         self.z01_start = z01.live_start(gated_end, history_start)
         self.z01_error: str | None = None
+        # doc 96 B1a: the zone series history is reused between builds (exact). Every Z01_CHECK_EVERY-th build also
+        # runs the full evaluation and compares; a mismatch or an error switches reuse off for this process and the
+        # same build serves the full answer (D3: the worst case is "as before", never "wrong").
+        self.z01_reuse = zs.SeriesReuse()
+        self.z01_reuse_off: str | None = None
+        self.z01_builds = 0
+        self.z01_check: dict = {}
         self.ez_error: str | None = None  # ez-0.1 entry / exit zones (viewer/entry_overlay.py)
         self._ez_days: dict = {}  # completed live days' payloads, by day start
 
@@ -377,7 +388,25 @@ class LiveSource:
         from the LiveCache fetch times, so nothing is shown before it was knowable. A failure is surfaced, never fatal."""
         try:
             stream, T = self._stream(self.z01_start)
-            ov = z01.evaluate(stream, T, z01.live_source_label(self.z01_start), self.z01_start)
+            label = z01.live_source_label(self.z01_start)
+            reuse = None if self.z01_reuse_off else self.z01_reuse
+            try:
+                ov = z01.evaluate(stream, T, label, self.z01_start, reuse=reuse)
+            except Exception as e:  # the reuse path never fails a build: switched off, the full answer is served
+                if reuse is None:
+                    raise
+                self.z01_reuse_off = f"error: {type(e).__name__}: {e}"[:200]
+                reuse, ov = None, z01.evaluate(stream, T, label, self.z01_start)
+            self.z01_builds += 1
+            if reuse is not None and (self.z01_builds == 1 or self.z01_builds % Z01_CHECK_EVERY == 0):
+                t0 = time.perf_counter()
+                full = zs.evaluate(stream, T, self.z01_start)
+                ok = full == ov.view
+                self.z01_check = {"at": datetime.now(UTC).isoformat(), "ok": ok, "seconds": round(time.perf_counter() - t0, 2),
+                                  "count": self.z01_check.get("count", 0) + 1}
+                if not ok:
+                    self.z01_reuse_off = f"mismatch with the full evaluation at {T.isoformat()}"
+                    ov = z01.evaluate(stream, T, label, self.z01_start)
             self.z01_error = None
             return ov
         except Exception as e:  # surfaced in the status and the zone panel, never fatal to the facts build
@@ -467,6 +496,9 @@ class LiveSource:
                 "timing": {"facts_and_regime_02_s": round(t1 - t0, 2), "mtf_s": round(t2 - t1, 2),
                            "zones01_s": round(t3 - t2, 2), "entryzones_s": ez_s,
                            "zones01_setups_s": getattr(zones, "setup_seconds", None) if zones is not None else None,
+                           "zones01_reuse": {"on": self.z01_reuse_off is None, "off_reason": self.z01_reuse_off,
+                                             "reused": self.z01_reuse.reused, "full": self.z01_reuse.full,
+                                             "check": self.z01_check},
                            "mtf_steps_s": mtf["timings"], "mtf_cache_hits": mtf["cache_hits"],
                            "mtf_mode": mtf.get("mode"), "mtf_verify": self.mtf_verify}}
         self.timings = (self.timings + [snap["timing"]])[-30:]

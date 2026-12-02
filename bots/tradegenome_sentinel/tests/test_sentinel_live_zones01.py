@@ -208,3 +208,51 @@ def test_the_same_data_built_seconds_apart_gives_the_same_zones_and_holes():
     b = src.rebuild()["zones01"]
     assert a.view.T == b.view.T and zs.rows(a.view) == zs.rows(b.view)
     assert [(h.minute, h.available_at) for h in a.holes] == [(h.minute, h.available_at) for h in b.holes]
+
+
+# ---- doc 96 B1a: the zone series history is reused between builds, checked against the full evaluation ------------------
+
+def _fresh(minutes: int):
+    T = GATED_END + timedelta(minutes=minutes) + FETCH_DELAY + timedelta(seconds=5)
+    src, feed, api, clock = live_source(T, end=GATED_END + timedelta(minutes=minutes + 1))
+    return src, feed, clock
+
+
+def test_live_zone_reuse_is_on_reused_between_builds_and_its_checks_pass():
+    src, feed, clock = _fresh(90)
+    for k in range(30, 91, 3):  # a build every 3 minutes, like a viewer that keeps rebuilding
+        stepwise(src, feed, clock, GATED_END + timedelta(minutes=k) + FETCH_DELAY)
+        snap = src.rebuild()
+    r = snap["timing"]["zones01_reuse"]
+    assert r["on"] and r["off_reason"] is None and r["full"] == 1 and r["reused"] >= 15
+    assert r["check"]["ok"] and r["check"]["count"] >= 2  # the first build and every 15th
+    stream = independent_stream(feed, src)
+    assert snap["zones01"].view == zs.evaluate(stream, snap["zones01"].view.T, src.z01_start)
+
+
+def test_a_wrong_reused_result_is_caught_switched_off_and_the_full_answer_served(monkeypatch):
+    src, feed, clock = _fresh(60)
+    stepwise(src, feed, clock, GATED_END + timedelta(minutes=60) + FETCH_DELAY)
+    real = src.z01_reuse.build
+
+    def corrupt(*a, **k):
+        series, m1 = real(*a, **k)
+        tf = next(iter(series))
+        return {**series, tf: type(series[tf])(tf, series[tf].entries[:-1])}, m1
+    monkeypatch.setattr(src.z01_reuse, "build", corrupt)
+    snap = src.rebuild()  # build 1 is always checked
+    r = snap["timing"]["zones01_reuse"]
+    assert not r["on"] and "mismatch" in r["off_reason"] and r["check"]["ok"] is False
+    stream = independent_stream(feed, src)
+    assert snap["zones01"].view == zs.evaluate(stream, snap["zones01"].view.T, src.z01_start)
+    assert src.z01_error is None
+
+
+def test_an_error_in_the_reuse_path_falls_back_to_the_full_answer(monkeypatch):
+    src, feed, clock = _fresh(45)
+    stepwise(src, feed, clock, GATED_END + timedelta(minutes=45) + FETCH_DELAY)
+    monkeypatch.setattr(src.z01_reuse, "build", lambda *a, **k: (_ for _ in ()).throw(KeyError("x")))
+    snap = src.rebuild()
+    r = snap["timing"]["zones01_reuse"]
+    assert not r["on"] and r["off_reason"].startswith("error: KeyError") and snap["zones01"] is not None
+    assert src.z01_error is None

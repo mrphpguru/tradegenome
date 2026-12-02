@@ -129,9 +129,9 @@ def holes(stream: zs.Stream, T: datetime, start: datetime = HISTORY_START) -> li
 
 
 def evaluate(stream: zs.Stream, T: datetime, source: str, start: datetime = HISTORY_START,
-             tfs: tuple[Timeframe, ...] = z.ZONE_TFS) -> Overlay:
+             tfs: tuple[Timeframe, ...] = z.ZONE_TFS, reuse: zs.SeriesReuse | None = None) -> Overlay:
     t0 = time.perf_counter()
-    view = zs.evaluate(stream, T, start, tfs)
+    view = zs.evaluate(stream, T, start, tfs, reuse)
     hs = holes(stream, T, start)
     t1 = time.perf_counter()
     rej = zr.evaluate(stream, view, start)

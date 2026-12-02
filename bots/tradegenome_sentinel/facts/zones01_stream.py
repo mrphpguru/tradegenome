@@ -19,8 +19,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from bots.tradegenome_sentinel import definition
-from bots.tradegenome_sentinel.data.bars import Bar, Timeframe
-from bots.tradegenome_sentinel.data.session_series import HISTORY_START, build
+from bots.tradegenome_sentinel.data.bars import Bar, Timeframe, bucket_open
+from bots.tradegenome_sentinel.data.session_series import HISTORY_START, SessionSeries, build
 from bots.tradegenome_sentinel.facts import zones01 as z
 
 LATE_MINUTE, LATE_REVISION = "late_minute", "late_revision"
@@ -115,14 +115,55 @@ class View:
     unresolved: datetime | None  # u: the first unresolved minute (A-3), if any
 
 
+class SeriesReuse:
+    """The zone series of the previous evaluation, reused up to the 4H bucket of the first minute that changed
+    (doc 96 B1a, 2 Dec 2026; the proven method of LiveSource._series). Every zone timeframe's buckets are epoch-aligned
+    and fit inside a 4H bucket, so entries opening before that bucket cannot change; only the rest is rebuilt. A
+    removed minute, a different start / timeframes, an earlier T or a change at the start rebuilds everything. Exact:
+    the result equals the full build (tests/test_sentinel_zones01_reuse.py). One instance per evaluation chain."""
+
+    def __init__(self) -> None:
+        self.prev: tuple | None = None  # (data, series by tf, m1 series, T, start, tfs)
+        self.reused = self.full = 0
+
+    def build(self, data: dict, T: datetime, start: datetime, tfs: tuple) -> tuple[dict, SessionSeries]:
+        cut, p = None, self.prev
+        if p is not None and p[4] == start and p[5] == tfs and T >= p[3] and all(t in data for t in p[0]):
+            old = p[0]
+            first = min((t for t, b in data.items() if (was := old.get(t)) is not b and was != b), default=T)
+            cut = bucket_open(min(first, p[3] - z.MINUTE), Timeframe.H4)
+            if cut <= start:
+                cut = None
+        if cut is None:
+            series = z.build_series(data, T, start, tfs)
+            with definition.active(z.CALENDAR):
+                m1 = build(Timeframe.M1, data, None, T, start=start)
+            self.full += 1
+        else:
+            recent = {t: b for t, b in data.items() if t >= cut}
+            fresh = z.build_series(recent, T, cut, tfs)
+            with definition.active(z.CALENDAR):
+                m1_new = build(Timeframe.M1, recent, None, T, start=cut)
+            series = {tf: SessionSeries(tf, p[1][tf].entries[:p[1][tf].first_index_from(cut)] + fresh[tf].entries)
+                      for tf in tfs}
+            m1 = SessionSeries(Timeframe.M1, p[2].entries[:p[2].first_index_from(cut)] + m1_new.entries)
+            self.reused += 1
+        self.prev = (data, series, m1, T, start, tfs)
+        return series, m1
+
+
 def evaluate(stream: Stream, T: datetime, start: datetime = HISTORY_START,
-             tfs: tuple[Timeframe, ...] = z.ZONE_TFS) -> View:
-    """What zone-0.1 publishes at T from the minutes present at T (A-3 withholding, §8.3 lifecycle)."""
+             tfs: tuple[Timeframe, ...] = z.ZONE_TFS, reuse: SeriesReuse | None = None) -> View:
+    """What zone-0.1 publishes at T from the minutes present at T (A-3 withholding, §8.3 lifecycle). `reuse` (live):
+    keep the previous evaluation's series history (exact; doc 96 B1a)."""
     data = {t: a.bar for t, a in stream.arrivals.items()
             if t >= start and a.bar.closes_at <= T and present(stream, t, T)}
-    series = z.build_series(data, T, start, tfs)
-    with definition.active(z.CALENDAR):
-        m1 = build(Timeframe.M1, data, None, T, start=start)
+    if reuse is not None:
+        series, m1 = reuse.build(data, T, start, tfs)
+    else:
+        series = z.build_series(data, T, start, tfs)
+        with definition.active(z.CALENDAR):
+            m1 = build(Timeframe.M1, data, None, T, start=start)
     closes, resolved, u = m1._closes, [], None
     for e in m1.entries:
         if e.valid:
