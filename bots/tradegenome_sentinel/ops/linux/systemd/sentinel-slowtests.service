@@ -1,0 +1,12 @@
+[Unit]
+Description=TradeGenome Sentinel nightly slow tests (full real-history accuracy proofs; never in the live checkout)
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=sunanda
+WorkingDirectory=/home/sunanda/sentinel/tradegenome
+Nice=15
+CPUWeight=20
+TimeoutStartSec=4h
+ExecStart=/home/sunanda/sentinel/tradegenome/bots/tradegenome_sentinel/ops/linux/run_slow_tests.sh

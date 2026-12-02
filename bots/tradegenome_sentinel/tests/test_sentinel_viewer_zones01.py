@@ -26,6 +26,8 @@ from bots.tradegenome_sentinel.tests.test_sentinel_zones01_stream import (
     DATA, END, FAST, G5_ROWS_SHA256, SECOND, START, at_deadline, delayed, instants, zone_by_key)
 from bots.tradegenome_sentinel.viewer import zones01_overlay as zo
 
+pytestmark = pytest.mark.slow  # full real-history proof: nightly + --slow (tests/conftest.py)
+
 STATIC = Path(__file__).resolve().parents[1] / "viewer/static"
 Z_JS, APP_JS, INDEX = STATIC / "zones01.js", STATIC / "app.js", STATIC / "index.html"
 SERVER = Path(__file__).resolve().parents[1] / "viewer/server.py"

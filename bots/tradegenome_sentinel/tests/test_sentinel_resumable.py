@@ -20,6 +20,8 @@ from bots.tradegenome_sentinel.state import structure_events as se
 from bots.tradegenome_sentinel.state.resumable import ResumableTf, TfScanner
 from bots.tradegenome_sentinel.tests.test_sentinel_facts import M, noisy, series_from, utc
 
+pytestmark = pytest.mark.slow  # full real-history proof: nightly + --slow (tests/conftest.py)
+
 D = Decimal
 
 

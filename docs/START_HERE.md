@@ -24,6 +24,7 @@ sure, ask the owner. Mistake that created this page: [[feedback-check-existing-f
 | Get **option chains** | MySQL `option_chain_captures` + `option_chain_strikes`: NIFTY intraday from Jun 2026, about 3 weeks before each expiry | `docs/MD-2_OPTION_CHAIN_WAREHOUSE.md` |
 | Get **database access** | Credentials in `~/sentinel/tradegenome/.env` (DB_* names; read-only queries; strip `\r`) | — |
 | Use a **broker** | NSE: Kotak Neo sidecar (`sidecar/`, KN-1). Crypto: CoinDCX (Sentinel `account/`). Alt: SmartAPI, Fyers | `docs/KN-1_KOTAK_NEO_FEED.md`, docs 36/38 |
+| **Run tests** | Targeted files only (memory `run-targeted-tests-only`), in the WORK copy. Full real-history proofs are marked `slow` and skipped by default: run them with `--slow` (about 30 min or more); they run every night at 04:40 IST (`ops/linux/run_slow_tests.sh`, `sentinel-slowtests.timer`, log `storage/bot-sentinel/logs/slow_tests.log`, ops Telegram on failure) | `bots/tradegenome_sentinel/tests/conftest.py` |
 | Build any **screen** | Design system DS-1 | `docs/DESIGN_SYSTEM.md` |
 | Know Laravel vs Sentinel ownership | Laravel = product shell + system of record; Sentinel = every engine/worker | `docs/ONE_PRODUCT_PLAN.md` |
 

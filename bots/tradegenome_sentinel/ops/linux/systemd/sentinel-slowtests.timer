@@ -1,0 +1,9 @@
+[Unit]
+Description=TradeGenome Sentinel nightly slow tests at 04:40 IST
+
+[Timer]
+OnCalendar=*-*-* 04:40:00 Asia/Kolkata
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -11,3 +11,26 @@ import os  # noqa: E402
 _ROOT = Path(__file__).resolve().parents[3]
 os.environ["TG_TOKENS"] = str(_ROOT / "design" / "tokens.json")
 os.environ["NODE_OPTIONS"] = (os.environ.get("NODE_OPTIONS", "") + f" --require={_ROOT / 'bots/tradegenome_sentinel/viewer/static/palette.js'}").strip()
+
+# Slow accuracy proofs on the full real history (owner 2 Dec 2026): marked `slow`, skipped unless `--slow` is given.
+# They run every night on the T40 (ops/linux/run_slow_tests.sh, sentinel-slowtests.timer) and on every engine change
+# (doc 96 bar by bar: `pytest --slow -m slow bots/tradegenome_sentinel/tests`).
+import pytest  # noqa: E402
+
+
+def pytest_addoption(parser):
+    parser.addoption("--slow", action="store_true", default=False,
+                     help="also run the tests marked slow (full real-history accuracy proofs, ~30 min or more)")
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "slow: full real-history accuracy proof; runs nightly and with --slow")
+
+
+def pytest_collection_modifyitems(config, items):
+    if config.getoption("--slow"):
+        return
+    skip = pytest.mark.skip(reason="slow: run with --slow (nightly job ops/linux/run_slow_tests.sh)")
+    for item in items:
+        if "slow" in item.keywords:
+            item.add_marker(skip)

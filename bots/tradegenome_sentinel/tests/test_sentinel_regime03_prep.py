@@ -27,6 +27,8 @@ from bots.tradegenome_sentinel.facts import regime as regime_mod
 from bots.tradegenome_sentinel.facts.regime import REGIME_02, REGIME_TFS, regime
 from bots.tradegenome_sentinel.tests.test_sentinel_facts import noisy, series_from, utc
 
+pytestmark = pytest.mark.slow  # full real-history proof: nightly + --slow (tests/conftest.py)
+
 PKG = Path(__file__).resolve().parents[1]
 REPO = PKG.parents[1]
 SNAPSHOT = REPO / "storage/bot-sentinel/observer/0c6c9a4616ea/snapshot_lq-0.5_regime-0.2_dcd2bbfc5e78.json"

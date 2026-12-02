@@ -40,6 +40,8 @@ from bots.tradegenome_sentinel.live.source import LiveSource
 from bots.tradegenome_sentinel.state import lifecycle
 from bots.tradegenome_sentinel.store import candles
 
+pytestmark = pytest.mark.slow  # full real-history proof: nightly + --slow (tests/conftest.py)
+
 PKG = Path(__file__).resolve().parents[1]
 REPO = PKG.parents[1]
 SNAPSHOT = REPO / "storage/bot-sentinel/observer/0c6c9a4616ea/snapshot_lq-0.5_regime-0.2_dcd2bbfc5e78.json"
