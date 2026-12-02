@@ -106,6 +106,7 @@ class ViewerWatch:
         looks = {port: self.status(port) for port in self.feeds}
         self._roll(now, looks)
         self.guard_state = {name: "queued for restart" for _, (name, key) in self.feeds.items() if key in self.queue}
+        healthy: set[str] = set()   # markets answering with fresh data (or a closed session) on this look
         for port, (name, key) in self.feeds.items():
             s = looks[port]
             self.health[name] = s
@@ -129,6 +130,7 @@ class ViewerWatch:
                 continue
             if not s.get("session_open"):
                 self.quiet_since.pop(port, None)
+                healthy.add(key)
                 continue
             mins = None
             if s.get("latest_completed_close"):
@@ -149,6 +151,8 @@ class ViewerWatch:
                 self.quiet_since.pop(port, None)
             if why:
                 problems[f"stale:{key}"] = ("stale", f"Prices not updating — {name}", why, port, key)
+            else:
+                healthy.add(key)
         if not self.db_up():
             problems["mysql"] = ("mysql", "MySQL not running on the T40", "the database does not accept connections", None, "")
 
@@ -175,6 +179,15 @@ class ViewerWatch:
             inc = self.board.get(k)
             if inc:
                 inc.act(now, "✔ answering with fresh data again")
+                self.board.fix(k, now)
+        # An open incident this look no longer tracks (bad_since is cleared while a viewer restarts, and is empty after a
+        # guard restart while the board reloads its open incidents) is closed as soon as its market is healthy again;
+        # otherwise it would say NOT FIXED for ever (2 Dec 2026: gold + silver, open from 15:20 though answering).
+        for k in [k for k in list(self.board.open) if k not in problems]:
+            kind, _, mkey = k.partition(":")
+            if (kind in ("viewer", "stale") and mkey in healthy) or k == "mysql":
+                inc = self.board.get(k)
+                inc.act(now, "✔ answering with fresh data again" if kind != "mysql" else "✔ MySQL accepts connections again")
                 self.board.fix(k, now)
         self.board.tick(now)
         return {"problems": sorted(problems)}

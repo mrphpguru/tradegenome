@@ -127,3 +127,46 @@ def test_restart_requests_merge_and_are_taken_once(tmp_path):
     r = RestartRequests(tmp_path / "req.json")
     assert r.add(["xau"]) == ["xau"] and r.add(["xau", "btc"]) == ["xau", "btc"]
     assert r.take() == ["xau", "btc"] and r.take() == []
+
+
+def test_an_incident_left_open_by_a_restart_is_closed_once_the_market_is_healthy():
+    """2 Dec 2026: gold and silver said NOT FIXED for hours while answering. A viewer restart (by the guard or a deploy)
+    clears the guard's bad_since, so the old close path never saw the market come back; the open incident is now
+    closed as soon as the market answers with fresh data, and never while it is still restarting."""
+    io, clock, ages = IO(), {"t": T0}, {"xag": None}
+    back_at = T0 + timedelta(minutes=8)
+    w = ViewerWatch(Board(io.post, io.edit), FEEDS,
+                    lambda port: None if port == 8772 and clock["t"] < back_at else fresh(clock["t"]), lambda: True,
+                    restart=lambda unit, verb="restart": (True, "ok"), started_age=lambda key: ages.get(key),
+                    link=lambda port: f"https://app.test/s/{port}/")
+    for k in range(10):                      # down 5 min: incident open
+        clock["t"] = T0 + timedelta(seconds=30 * k)
+        w.tick(clock["t"])
+    assert io.msgs[1].startswith("🔴 Chart page not answering — silver")
+    ages["xag"] = 10.0                       # a restart: inside START_GRACE and not live -> "restarting", bad_since cleared
+    clock["t"] = T0 + timedelta(minutes=6)
+    w.tick(clock["t"])
+    assert "viewer:xag" not in w.bad_since and io.msgs[1].startswith("🔴"), "still open while restarting"
+    ages["xag"] = 600.0
+    clock["t"] = back_at                     # back with fresh data
+    w.tick(clock["t"])
+    assert io.msgs[1].startswith("✅ Chart page not answering — silver") and "Status: FIXED at" in io.msgs[1]
+    assert w.board.get("viewer:xag") is None
+
+
+def test_an_incident_restored_after_a_guard_restart_is_closed_once_the_market_is_healthy(tmp_path):
+    io, clock = IO(), {"t": T0}
+    path = tmp_path / "open.json"
+    first = ViewerWatch(Board(io.post, io.edit, path=path), FEEDS,
+                        lambda port: None if port == 8772 else fresh(clock["t"]), lambda: True,
+                        restart=lambda unit, verb="restart": (False, "no"), started_age=lambda key: None)
+    for k in range(6):
+        clock["t"] = T0 + timedelta(seconds=30 * k)
+        first.tick(clock["t"])
+    assert io.msgs[1].startswith("🔴")
+    again = ViewerWatch(Board(io.post, io.edit, path=path), FEEDS, lambda port: fresh(clock["t"]), lambda: True,
+                        restart=lambda unit, verb="restart": (True, "ok"), started_age=lambda key: None)
+    assert again.board.get("viewer:xag") is not None and not again.bad_since   # restored, but not tracked
+    clock["t"] += timedelta(minutes=1)
+    again.tick(clock["t"])
+    assert io.msgs[1].startswith("✅ Chart page not answering — silver") and again.board.get("viewer:xag") is None
