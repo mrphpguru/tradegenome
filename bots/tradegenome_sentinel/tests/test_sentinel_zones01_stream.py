@@ -429,7 +429,7 @@ def test_known_at_is_stored_in_the_existing_attributes_json_and_reads_back(clean
     with pytest.raises(ValueError):
         zs._with_known({zs.KNOWN_AT: 1}, END, END)
     for ddl in ("0008_sentinel_facts.sql", "0009_sentinel_fact_events.sql"):  # Z-6 reuse: no schema change needed
-        assert "attributes JSON" in (REPO / "database" / "sentinel" / "ddl" / ddl).read_text()
+        assert "attributes JSON" in (REPO / "database" / "migrations" / "sentinel" / ddl).read_text()
 
 
 def test_no_row_is_visible_before_known_at_and_a_published_row_never_changes(recorded_day):
