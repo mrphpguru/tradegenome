@@ -34,6 +34,7 @@ from bots.tradegenome_sentinel.facts.regime import REGIME_TFS, regime
 from bots.tradegenome_sentinel.live.feed import LiveFeed
 from bots.tradegenome_sentinel import observer_mtf
 from bots.tradegenome_sentinel.viewer.db_source import day_view
+from bots.tradegenome_sentinel.facts import zones01_reject as zr
 from bots.tradegenome_sentinel.facts import zones01_stream as zs
 from bots.tradegenome_sentinel.viewer import zones01_overlay as z01
 from bots.tradegenome_sentinel.viewer import entry_overlay as eo
@@ -401,7 +402,7 @@ class LiveSource:
             if reuse is not None and (self.z01_builds == 1 or self.z01_builds % Z01_CHECK_EVERY == 0):
                 t0 = time.perf_counter()
                 full = zs.evaluate(stream, T, self.z01_start)
-                ok = full == ov.view
+                ok = full == ov.view and zr.evaluate(stream, full, self.z01_start) == (ov.rejections or {})
                 self.z01_check = {"at": datetime.now(UTC).isoformat(), "ok": ok, "seconds": round(time.perf_counter() - t0, 2),
                                   "count": self.z01_check.get("count", 0) + 1}
                 if not ok:

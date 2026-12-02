@@ -60,13 +60,19 @@ def is_rejection(q: z.Zone, bar) -> bool:
 class _Resolver:
     """The R5-X1 resolution of the minutes present at T — the same rule as zones01_stream.evaluate (tested equal)."""
 
-    def __init__(self, stream: zs.Stream, T: datetime, start: datetime, tf: Timeframe = CONFIRM_TF) -> None:
-        self.data = {t: a.bar for t, a in stream.arrivals.items()
-                     if t >= start and a.bar.closes_at <= T and zs.present(stream, t, T)}
-        with definition.active(z.CALENDAR):
-            self.m1 = build(Timeframe.M1, self.data, None, T, start=start)
-            self.own = self.m1 if tf is Timeframe.M1 else build(tf, self.data, {tf: aggregate(self.data, tf)}, T,
-                                                                 start=start)
+    def __init__(self, stream: zs.Stream, T: datetime, start: datetime, tf: Timeframe = CONFIRM_TF,
+                 reuse: zs.SeriesReuse | None = None) -> None:
+        latest = None if reuse is None else reuse.latest(T, start)
+        if latest is not None:  # doc 96 B1c: the zone evaluation's own data + 1M series of this T (same rule, exact)
+            self.data, self.m1 = latest
+            self.own = reuse.own(tf)
+        else:
+            self.data = {t: a.bar for t, a in stream.arrivals.items()
+                         if t >= start and a.bar.closes_at <= T and zs.present(stream, t, T)}
+            with definition.active(z.CALENDAR):
+                self.m1 = build(Timeframe.M1, self.data, None, T, start=start)
+                self.own = self.m1 if tf is Timeframe.M1 else build(tf, self.data, {tf: aggregate(self.data, tf)}, T,
+                                                                     start=start)
         self.closes, self.resolved = self.m1._closes, []
         for e in self.m1.entries:
             if e.valid:
@@ -114,9 +120,11 @@ def rejections(k: zs.KnownZone, r: _Resolver, T: datetime, rule=is_rejection) ->
     return tuple(out)
 
 
-def evaluate(stream: zs.Stream, view: zs.View, start: datetime = HISTORY_START) -> dict[str, tuple[Rejection, ...]]:
-    """Rejections at `view.T` of every zone in `view` (the zones01_stream evaluation of the same stream at T)."""
-    r = _Resolver(stream, view.T, start)
+def evaluate(stream: zs.Stream, view: zs.View, start: datetime = HISTORY_START,
+             reuse: zs.SeriesReuse | None = None) -> dict[str, tuple[Rejection, ...]]:
+    """Rejections at `view.T` of every zone in `view` (the zones01_stream evaluation of the same stream at T).
+    `reuse` (live, doc 96 B1c): the zone evaluation's SeriesReuse of the same T, whose series are reused."""
+    r = _Resolver(stream, view.T, start, reuse=reuse)
     out = {}
     for rows in view.zones.values():
         for k in rows:

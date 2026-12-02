@@ -7,7 +7,8 @@ from dataclasses import replace
 from datetime import timedelta
 from decimal import Decimal as D
 
-from bots.tradegenome_sentinel.facts import zones01 as z, zones01_stream as zs
+from bots.tradegenome_sentinel.data.bars import Timeframe
+from bots.tradegenome_sentinel.facts import zones01 as z, zones01_reject as zr, zones01_stream as zs
 from bots.tradegenome_sentinel.tests.test_sentinel_facts import noisy, utc
 from bots.tradegenome_sentinel.tests.test_sentinel_zones01_stream import at_deadline, delayed
 
@@ -16,10 +17,12 @@ DATA = noisy(START, END)
 MIN = timedelta(minutes=1)
 
 
-def _same(stream: zs.Stream, T, reuse: zs.SeriesReuse) -> None:
+def _same(stream: zs.Stream, T, reuse: zs.SeriesReuse, rejections: bool = True) -> None:
     got = zs.evaluate(stream, T, START, reuse=reuse)
     want = zs.evaluate(stream, T, START)
     assert got == want, T
+    if rejections:  # doc 96 B1c: rejections over the reused series equal the full ones
+        assert zr.evaluate(stream, got, START, reuse) == zr.evaluate(stream, want, START), T
 
 
 def _chain(stream: zs.Stream, first, last, step: timedelta, reuse: zs.SeriesReuse) -> None:
@@ -74,3 +77,25 @@ def test_without_reuse_the_evaluation_is_unchanged():
     stream = delayed(DATA, {})
     T = utc(2026, 4, 15, 12, 0)
     assert zs.evaluate(stream, T, START) == zs.evaluate(stream, T, START, z.ZONE_TFS, None)
+
+
+def test_rejections_reuse_their_3m_series_and_rebuild_it_when_a_build_was_skipped():
+    stream = delayed(DATA, {utc(2026, 4, 15, 9, 31): None})
+    reuse = zs.SeriesReuse()
+    _same(stream, utc(2026, 4, 15, 11, 0), reuse)
+    first = reuse._own[Timeframe.M3]
+    _same(stream, utc(2026, 4, 15, 11, 7), reuse)                    # reused: the old entries before the cut are kept
+    assert reuse._own[Timeframe.M3][1] == reuse.n and reuse._own[Timeframe.M3][0].entries[0] is first[0].entries[0]
+    _same(stream, utc(2026, 4, 15, 11, 20), reuse, rejections=False)  # a build without rejections
+    _same(stream, utc(2026, 4, 15, 11, 33), reuse)                    # their 3M is two builds old: full rebuild
+    assert reuse._own[Timeframe.M3][0].entries[0] is not first[0].entries[0]
+
+
+def test_rejections_without_a_matching_reuse_are_computed_in_full():
+    stream = delayed(DATA, {})
+    reuse = zs.SeriesReuse()
+    view = zs.evaluate(stream, utc(2026, 4, 15, 12, 0), START, reuse=reuse)
+    other_T = zs.evaluate(stream, utc(2026, 4, 15, 13, 0), START)     # a different T than the reuse's last build
+    assert reuse.latest(other_T.T, START) is None
+    assert zr.evaluate(stream, other_T, START, reuse) == zr.evaluate(stream, other_T, START)
+    assert zr.evaluate(stream, view, START, reuse) == zr.evaluate(stream, view, START)

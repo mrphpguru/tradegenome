@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from bots.tradegenome_sentinel import definition
+from bots.tradegenome_sentinel.data.aggregate import aggregate
 from bots.tradegenome_sentinel.data.bars import Bar, Timeframe, bucket_open
 from bots.tradegenome_sentinel.data.session_series import HISTORY_START, SessionSeries, build
 from bots.tradegenome_sentinel.facts import zones01 as z
@@ -125,6 +126,9 @@ class SeriesReuse:
     def __init__(self) -> None:
         self.prev: tuple | None = None  # (data, series by tf, m1 series, T, start, tfs)
         self.reused = self.full = 0
+        self.n = 0                      # builds so far
+        self.cut: datetime | None = None  # the last build's reuse cut (None: it was a full build)
+        self._own: dict = {}            # tf -> (series, build number): other timeframes kept by own() (doc 96 B1c)
 
     def build(self, data: dict, T: datetime, start: datetime, tfs: tuple) -> tuple[dict, SessionSeries]:
         cut, p = None, self.prev
@@ -139,6 +143,7 @@ class SeriesReuse:
             with definition.active(z.CALENDAR):
                 m1 = build(Timeframe.M1, data, None, T, start=start)
             self.full += 1
+            self.cut = None
         else:
             recent = {t: b for t, b in data.items() if t >= cut}
             fresh = z.build_series(recent, T, cut, tfs)
@@ -148,8 +153,34 @@ class SeriesReuse:
                       for tf in tfs}
             m1 = SessionSeries(Timeframe.M1, p[2].entries[:p[2].first_index_from(cut)] + m1_new.entries)
             self.reused += 1
+            self.cut = cut
+        self.n += 1
         self.prev = (data, series, m1, T, start, tfs)
         return series, m1
+
+    def latest(self, T: datetime, start: datetime) -> tuple[dict, SessionSeries] | None:
+        """The data and 1M series of the last build when it was made at (T, start), else None."""
+        p = self.prev
+        return (p[0], p[2]) if p is not None and p[3] == T and p[4] == start else None
+
+    def own(self, tf: Timeframe) -> SessionSeries:
+        """The `tf` series over the last build's data (doc 96 B1c: rejections' 3M), kept like the zone series: reused
+        up to the last build's cut when it was computed at the previous build, else built in full. Exact."""
+        data, _, m1, T, start, _ = self.prev
+        if tf is Timeframe.M1:
+            return m1
+        kept = self._own.get(tf)
+        if kept is not None and kept[1] == self.n:
+            return kept[0]
+        with definition.active(z.CALENDAR):
+            if kept is not None and kept[1] == self.n - 1 and self.cut is not None:
+                recent = {t: b for t, b in data.items() if t >= self.cut}
+                new = build(tf, recent, {tf: aggregate(recent, tf)}, T, start=self.cut)
+                series = SessionSeries(tf, kept[0].entries[:kept[0].first_index_from(self.cut)] + new.entries)
+            else:
+                series = build(tf, data, {tf: aggregate(data, tf)}, T, start=start)
+        self._own[tf] = (series, self.n)
+        return series
 
 
 def evaluate(stream: Stream, T: datetime, start: datetime = HISTORY_START,

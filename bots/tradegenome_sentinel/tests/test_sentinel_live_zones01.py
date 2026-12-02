@@ -256,3 +256,19 @@ def test_an_error_in_the_reuse_path_falls_back_to_the_full_answer(monkeypatch):
     r = snap["timing"]["zones01_reuse"]
     assert not r["on"] and r["off_reason"].startswith("error: KeyError") and snap["zones01"] is not None
     assert src.z01_error is None
+
+
+def test_a_wrong_reused_rejection_result_is_caught_too(monkeypatch):
+    """doc 96 B1c: the live check also compares rejections; a wrong reused 3M series switches reuse off."""
+    src, feed, clock = _fresh(240)
+    stepwise(src, feed, clock, GATED_END + timedelta(minutes=240) + FETCH_DELAY)
+    from bots.tradegenome_sentinel.facts import zones01_reject as zr
+    stream = independent_stream(feed, src)
+    T = datetime.fromtimestamp(max(feed.available_ms.values()) / 1000, timezone.utc)
+    assert zr.evaluate(stream, zs.evaluate(stream, T, src.z01_start), src.z01_start), "the fixture must have rejections"
+    real = src.z01_reuse.own
+    monkeypatch.setattr(src.z01_reuse, "own", lambda tf: type(real(tf))(tf, []))  # a 3M series that lost every bar
+    snap = src.rebuild()  # build 1 is always checked
+    r = snap["timing"]["zones01_reuse"]
+    assert not r["on"] and "mismatch" in r["off_reason"]
+    assert snap["zones01"].rejections == zr.evaluate(stream, snap["zones01"].view, src.z01_start)

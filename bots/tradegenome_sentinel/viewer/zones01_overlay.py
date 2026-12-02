@@ -134,7 +134,7 @@ def evaluate(stream: zs.Stream, T: datetime, source: str, start: datetime = HIST
     view = zs.evaluate(stream, T, start, tfs, reuse)
     hs = holes(stream, T, start)
     t1 = time.perf_counter()
-    rej = zr.evaluate(stream, view, start)
+    rej = zr.evaluate(stream, view, start, reuse)
     return Overlay(view, hs, round(t1 - t0, 1), source, rejections=rej,
                    reject_seconds=round(time.perf_counter() - t1, 1))
 
