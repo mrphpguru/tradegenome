@@ -4,6 +4,12 @@
 > short and current — this file is the "what does Claude need to know
 > the moment it walks into this repo" briefing. Detail lives in `docs/`.
 
+## ★ Before building anything: read `docs/START_HERE.md`
+
+One page that lists what already exists (strategy lifecycle, library, backtest/paper/real tracking, data,
+brokers, paused designs, known gaps). **Search, then extend. Never build a parallel copy, and never create
+project folders outside the repo.** Why: memory `feedback-check-existing-first` (2 Dec 2026).
+
 ## What this is
 
 TradeGenome is an AI-powered trading-intelligence platform for retail and

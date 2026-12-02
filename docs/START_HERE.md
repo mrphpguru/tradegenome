@@ -1,0 +1,48 @@
+# START HERE: what already exists (read before building anything)
+
+One page. Its job is to stop sessions rebuilding what is already here. **Keep it current:** when you add,
+pause or retire a capability, change its line here in the same commit.
+
+Last checked: 2 Dec 2026.
+
+## The one rule
+**Search, then extend. Never build a parallel copy.** If something here nearly fits, extend it. If you're not
+sure, ask the owner. Mistake that created this page: [[feedback-check-existing-first]].
+
+## Map: "I want to…" → use this
+
+| I want to… | It exists here | Read first |
+|---|---|---|
+| Create or test a **strategy** | Sentinel lifecycle: plan → experiment (`exp/<name>` + `~/sentinel/tg-<name>`) → live → retired / deleted | `docs/AiBot/TradeGenomeSentinel/81_STRATEGY_CREATION_AND_DELETION_RULE.md`, memory `strategy-lifecycle`, `feedback-research-pattern` |
+| Know **how to research** without fooling myself | 12 lessons: fees first, random control, pre-registration, sealed test, walk-forward, replication… | memory `strategy-research-lessons` |
+| Store a strategy's versions, runs, reviews | Strategy library: `docs/AiBot/TradeGenomeSentinel/strategy_library/`, code `bots/tradegenome_sentinel/library/` | doc 48 |
+| Compare **backtest vs paper vs real** | Strategy tracking: `bots/tradegenome_sentinel/strategies/registry.json` + `tracker.py`, page `/strategies` | doc 49, doc 76 (sessions) |
+| **Auto / one-click** trading | Sentinel auto trade, always "as tested" | doc 101, 98, 99 |
+| See everything in one place | Sentinel home page: https://t40.taila10275.ts.net:8760/ (research folders list themselves) | memory `home-page` |
+| Get **candles** (any market) | MySQL `instrument_bars` (1-min and up). NIFTY index 1-min from 20 Aug 2021; MCX, CME, CoinDCX markets | `docs/api-work/` (02_CURRENT_STATE, 18_THREE_SOURCES_ONE_TRUTH) |
+| Get **option chains** | MySQL `option_chain_captures` + `option_chain_strikes`: NIFTY intraday from Jun 2026, about 3 weeks before each expiry | `docs/MD-2_OPTION_CHAIN_WAREHOUSE.md` |
+| Get **database access** | Credentials in `~/sentinel/tradegenome/.env` (DB_* names; read-only queries; strip `\r`) | — |
+| Use a **broker** | NSE: Kotak Neo sidecar (`sidecar/`, KN-1). Crypto: CoinDCX (Sentinel `account/`). Alt: SmartAPI, Fyers | `docs/KN-1_KOTAK_NEO_FEED.md`, docs 36/38 |
+| Build any **screen** | Design system DS-1 | `docs/DESIGN_SYSTEM.md` |
+| Know Laravel vs Sentinel ownership | Laravel = product shell + system of record; Sentinel = every engine/worker | `docs/ONE_PRODUCT_PLAN.md` |
+
+## Live now
+Strategies on Sentinel (CoinDCX gold, silver, natgas, crude): EMA5 snap-back, EMA buy 15M, EMA200 trendline F1,
+FVG after CHoCH. T40 is the only live server.
+
+## Designed, NOT built or not used (don't start a parallel version; ask the owner first)
+- Laravel Strategy Lab, Strategy Compiler, Forward Test FT-1 (`docs/strategy-lab/`, `docs/strategy-compiler/`).
+  The tables exist but backtests and forward tests are empty. In practice Sentinel replaced them.
+- **Option Strategy Lab** (`docs/option-strategy-lab/OPTION_STRATEGY_LAB.md`): multi-leg legs, strike rules,
+  expiry/rollover, payoff. Design only, paused 28 Jun 2026. **Reuse it for any option strategy.**
+
+## Known gaps (the real to-do list for new work)
+- **NSE / Nifty options are not a Sentinel market yet.** Missing: an NSE market adapter (session 9:15–15:30,
+  Closing Auction Session since 3 Aug 2026, lot sizes 50 → 25 → 75 → 65), historical option prices (NSE bhavcopy,
+  end-of-day only, not stored in the repo yet), Kotak Neo paper and live hook.
+- One-off study done outside the repo (2 Dec 2026, to be moved under doc 81): Nifty 1h RSI credit spread,
+  `~/work/nifty-rsi-backtest/`. Result: about break-even after costs, 211 trades. All 2021–2026 data has been seen.
+
+## Finished experiments (lessons kept; don't redo)
+EMA 5/9 hammer, EMA20 reclaim 5M, Trend Rider, FVG wait, EMA5 near, FCR break, SBR, gold up-moves: no edge.
+Details in the matching `docs/memory/*-research.md` / `*-status.md`.

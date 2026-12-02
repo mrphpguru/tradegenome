@@ -95,3 +95,4 @@ File format: frontmatter `name` (kebab slug) / `description` (one line) / `metad
 - [FVG A2 void](fvg-a2-void.md) — 1 Dec: FVG after CHoCH pending limit VOID when target touched first; PENDING/ENTERED/VOID cards; chart lines start at setup — LIVE
 - [Viewer restart vs Replay](feedback-viewer-restart-replay.md) — RULE: viewer/static changes need no restart (git pull only); a restart makes Replay 503 for ~5 min — batch Python restarts
 - [Chart story doc 102](chart-story-doc102.md) — LIVE 1 Dec for all 5 strategies: 5 phases, numbered marks on candles, NOW sentence, only actions ring; Trading chip; Analysis Stories tab; new strategies must pass the story contract
+- [Check what exists first](feedback-check-existing-first.md) — RULE 2 Dec: read docs/START_HERE.md + search docs/ and bots/ before building anything; never build outside the repo (a session rebuilt Sentinel's strategy factory in ~/work)
