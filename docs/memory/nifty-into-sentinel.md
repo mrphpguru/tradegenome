@@ -24,6 +24,9 @@ Plan of record: docs/api-work/14 P5 + doc 96; hand-over in docs/task.md "Next, i
    nearest) in the option-chain warehouse, then load Aug 2021 → today (1,309 days; files already in
    ~/work/nifty-rsi-backtest/data/bhav — reuse, don't download again) and keep it daily.
    ORDER (owner): Track A B1 first (new session), Track B after / beside it.
+   SCOPE (owner 2 Dec): option backfill = NIFTY index options ONLY (every strike, CE+PE, every weekly + monthly
+   expiry); no BANKNIFTY / FINNIFTY / NIFTY futures for now. Source: NSE F&O bhavcopy archive (old format to early
+   Jul 2024, UDiFF after; Laravel's UdiffFoBhavcopy parses UDiFF only, so the old format needs a parser).
 3. NIFTY viewer in SHADOW (charts only) once B1+B2 are proven and the T40 has CPU/RAM; then alerts.
 4. Strategies only via doc 81 per market. The Nifty 1h RSI credit-spread study (about break-even after costs, all
    2021–2026 data already seen) sits outside the repo in `~/work/nifty-rsi-backtest` → move to `exp/nifty-rsi-spread`.
