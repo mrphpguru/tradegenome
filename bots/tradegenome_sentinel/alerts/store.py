@@ -100,14 +100,14 @@ def on_market(m: Market) -> tuple[str, ...]:
 
 def default_settings(m: Market) -> dict:
     """trades: alerts on the trader's open journal trades; near: their "near stop / target" distance (price points);
-    pnl_loss / pnl_gain: open-P&L alerts in the trade's currency ("" = off); telegram: the Telegram channel;
+    pnl_loss / pnl_gain: open-P&L alerts in the trade's currency ("" = off); push: pop-ups on every device that switched them on (PC browser, phone); telegram: the Telegram channel;
     snooze_until: no pushes before this UTC time (alerts are still recorded and listed); levels / level_near: price
     nearing an untouched key level (PDH / PDL, EQ, 4H), within level_near price points; ema5: the EMA5 live signals
     (alerts/ema5.py), and emabuy: the EMA buy 15M live signals (alerts/emabuy.py), on markets with a live recorder
     folder only, each on the markets that run it (Market.engines)."""
     eng = {"ema5": lambda: ema5.defaults(m.key), "emabuy": lambda: dict(emabuy.DEFAULTS), "trend200": lambda: dict(trend200.DEFAULTS)}
     return {**{k: eng[k]() for k in on_market(m)},"sound": True, "session_only": True, "trades": True, "near": m.near,
-            "pnl_loss": "", "pnl_gain": "", "telegram": True, "snooze_until": None,
+            "pnl_loss": "", "pnl_gain": "", "push": True, "telegram": True, "snooze_until": None,
             "levels": True, "level_near": m.level_near}
 
 

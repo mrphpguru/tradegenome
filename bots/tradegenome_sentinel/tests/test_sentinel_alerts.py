@@ -266,7 +266,8 @@ def test_pause_all_and_channel_switches_record_but_do_not_push(market):
     assert sent == [] and store.fired(m, root)[-1]["notified"] == {"skipped": "paused"}
     store.set_settings(m, {"snooze_minutes": 0, "telegram": False}, root)
     st = loop.pass_market(m, st, T0 + timedelta(minutes=6), price_fetch(4, 3.215), root)
-    assert len(sent) == 1 and store.fired(m, root)[-1]["notified"] == {"push": "sent 1/1"}  # Telegram off: pop-ups only (Linux: no toast)
+    assert len(sent) == 1 and store.fired(m, root)[-1]["notified"] == {"push": "sent 1/1"}  # Telegram off: pop-ups only
+    assert store.default_settings(m)["push"] is True  # pop-ups (PC + phone) on by default
     store.set_settings(m, {"push": False}, root)
     loop.pass_market(m, st, T0 + timedelta(minutes=9), price_fetch(7, 3.225), root)
     assert store.fired(m, root)[-1]["notified"] == {"skipped": "channels off"}
@@ -293,7 +294,7 @@ def test_the_page_wires_alert_management():
     app = (root / "viewer" / "static" / "app.js").read_text(encoding="utf-8")
     server = (root / "viewer" / "server.py").read_text(encoding="utf-8")
     for hook in ("data-aledit", "data-alpause", "data-alsnooze", "al-test", "al-trades", "al-near", "al-loss", "al-gain",
-                 "al-tlist", "al-telegram", 'wrap.addEventListener("contextmenu", alertMenu)', "al-levels",
+                 "al-tlist", "al-push", "al-telegram", 'wrap.addEventListener("contextmenu", alertMenu)', "al-levels",
                  "al-lnear", "level_near"):
         assert hook in app, hook
     for path in ("/api/alerts/edit", "/api/alerts/test"):

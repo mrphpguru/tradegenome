@@ -5,7 +5,7 @@ each market's viewer (the page posts through the home server to it).
     history(days, now)        every fired message of every market, newest first, with its category, outcome and decision
     results()                 each live strategy's live score per market (trades, won, net)
     watching(answers, levels) per market: active alerts, watched trades, key levels and the strategies' state
-    channels()                per market: Telegram / sound / paused
+    channels()                per market: pop-up / Telegram / sound / paused
 """
 from __future__ import annotations
 
@@ -202,7 +202,7 @@ def channels(root=store.ROOT) -> list[dict]:
         from bots.tradegenome_sentinel import appmap
         out.append({"market": key, "label": m.label, "port": m.port, "url": appmap.local_url(m.port, "/?mode=live&drawer=alerts"),
                     "telegram": bool(s.get("telegram", True)),
-                    "sound": bool(s.get("sound")),
+                    "push": bool(s.get("push", True)), "sound": bool(s.get("sound")),
                     "paused_until": s.get("snooze_until") if store.snoozed(s, now) else None})
     return out
 
