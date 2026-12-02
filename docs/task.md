@@ -42,6 +42,8 @@ Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_t
   proves every old table is identical (only change: archive runs btc before eth). DEPLOYED 2 Dec 18:12-18:25 IST. (2) then in parallel: doc 96 bar-by-bar B1→B4 (industry standard, frees CPU) + NSE prep (venue contract,
   calendar incl. Closing Auction Session since 3 Aug 2026, lot history 50→25→75→65, gate report). (3) NIFTY viewer in SHADOW
   only after B1 + B2 are proven and the T40 has room. BANK NIFTY after that. No strategy goes live on NIFTY without doc 81.
+  2 Dec owner decisions: NEXT SESSION = Track A, doc 96 step B1 (zones + setups bar by bar). Track B decided: D-N1 NSE
+  calendar backfilled to Aug 2021 from the data; D-N2 BhavcopyBackfillService keeps every expiry (memory nifty-into-sentinel).
 - **2 Dec: Windows dropped (owner).** Ubuntu is the system: all .cmd/.ps1/.bat scripts, the Windows desktop pop-up and the
   page's "Windows" alert checkbox removed and replaced by a per-market "Pop-up (PC + phone)" checkbox (Web Push); tests check
   the Ubuntu setup (memory feedback-ubuntu-only). DEPLOYED 2 Dec 18:12-18:25 IST with the nightly slow-test timer (first run
