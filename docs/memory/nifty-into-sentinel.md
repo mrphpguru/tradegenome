@@ -14,6 +14,13 @@ Plan of record: docs/api-work/14 P5 + doc 96; hand-over in docs/task.md "Next, i
    each proven equal to the full rebuild (slow tests `--slow` are the proof); (B) NSE prep with no CPU cost: venue
    contract (tick 0.05, lot history 50→25→75→65 by contract, index + front future), NSE calendar (9:15–15:30, holidays,
    muhurat, Closing Auction Session since 3 Aug 2026: 15:15–15:30 is an indicative auction price), gate report.
+   FOUND 2 Dec (do not redo): Laravel already OWNS NSE identity (`instruments`: tick, lot_size per contract, expiry)
+   and the trading calendar (`trading_calendar`, TradingCalendar service; NSE_IDX only from 25 May 2026). So NO
+   `contracts/venues/nse.json` for Sentinel (it would duplicate Laravel, SC-1); Sentinel's NIFTY profile must READ
+   identity + calendar from Laravel (doc 14 P5 "profile from identity"). Open owner decisions: (D-N1) backfill the NSE
+   calendar to Aug 2021 from bhavcopy dates + NIFTY 1M bars; (D-N2) where every-expiry NIFTY option EOD history lives
+   (extend BhavcopyBackfillService beyond the nearest expiry vs a new dataset; files already in
+   ~/work/nifty-rsi-backtest/data/bhav, 1,309 days).
 3. NIFTY viewer in SHADOW (charts only) once B1+B2 are proven and the T40 has CPU/RAM; then alerts.
 4. Strategies only via doc 81 per market. The Nifty 1h RSI credit-spread study (about break-even after costs, all
    2021–2026 data already seen) sits outside the repo in `~/work/nifty-rsi-backtest` → move to `exp/nifty-rsi-spread`.
