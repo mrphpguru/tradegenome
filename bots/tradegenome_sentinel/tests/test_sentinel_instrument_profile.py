@@ -179,8 +179,7 @@ def test_every_market_is_wired_the_same(key):
     assert journal.SYMBOLS[key][0] == p.feed_pair.removeprefix("B-").replace("_", "")
     assert key in account.STRATEGY_NAMES
     assert next(x for x in json.loads((pkg / "strategies/registry.json").read_text(encoding="utf-8"))["markets"] if x["key"] == key)["state"] == "connected"
-    start = (pkg / "ops/start_sentinel.ps1").read_text(encoding="utf-8")
-    assert f"'--port', '{m.port}'" in start  # viewer
-    assert f"{m.port} = @{{ Name = " in start and f"Key = '{key}'" in start  # feed watch
-    assert str(m.port) in (pkg / "ops/stop_sentinel.ps1").read_text(encoding="utf-8")
+    from bots.tradegenome_sentinel import appmap, markets
+    assert key in markets.keys() and markets.get(key).port == m.port  # viewer job (install.sh reads `markets viewers`)
+    assert m.port in {s["port"] for s in appmap.services()}  # served + phone link
     assert p.forward_from or key == ip.DEFAULT  # the live recording's start

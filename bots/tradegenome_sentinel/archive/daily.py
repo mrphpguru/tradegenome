@@ -29,10 +29,12 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
+from bots.tradegenome_sentinel import markets as registry
 from bots.tradegenome_sentinel.data import native
 from bots.tradegenome_sentinel.data.bars import UTC, Timeframe
 from bots.tradegenome_sentinel.data.loader import parse_rows
 from bots.tradegenome_sentinel.data.sessions import closed
+from bots.tradegenome_sentinel.instrument import profile
 
 ARCHIVE_DIR = native.STORAGE / "archive"
 RESOLUTIONS = {"1": Timeframe.M1, "15": Timeframe.M15}
@@ -53,19 +55,16 @@ class Market:
     always_open: bool = False  # crypto: no weekend or daily break, every missing minute is an open-market gap
 
 
-MARKETS = {
-    "gold": Market("gold", native.PAIR, ARCHIVE_DIR, FIRST_DAY, ""),
-    # first data ~27-31 Mar 2026 (31_MULTI_INSTRUMENT_ARCHITECTURE.md); earlier days are archived as no_data
-    "natgas": Market("natgas", "B-NATGAS_USDT", native.STORAGE / "instruments" / "natgas" / "archive", date(2026, 3, 27),
-                     "natgas/"),
-    # the archive needs only the pair
-    "silver": Market("silver", "B-XAG_USDT", native.STORAGE / "instruments" / "xag" / "archive", date(2026, 1, 19), "xag/"),
-    "crude": Market("crude", "B-CL_USDT", native.STORAGE / "instruments" / "cl" / "archive", date(2026, 3, 27), "cl/"),
-    # owner 2026-11-09; owner 2026-11-10 "back fill all the data": from CoinDCX's first day (probed 10 Nov: bitcoin's
-    # first row 31 Dec 2020, ether's 31 Jul 2022; nothing the day before)
-    "eth": Market("eth", "B-ETH_USDT", native.STORAGE / "instruments" / "eth" / "archive", date(2022, 7, 31), "eth/", True),
-    "btc": Market("btc", "B-BTC_USDT", native.STORAGE / "instruments" / "btc" / "archive", date(2020, 12, 31), "btc/", True),
-}
+def _market(m: registry.Market) -> Market:
+    """A registry market's archive: gold keeps its legacy folder, first day and empty prefix (its files came first)."""
+    if m.archive_first_day is None:
+        return Market(m.archive_name, m.pair, ARCHIVE_DIR, FIRST_DAY, "", profile.get(m.key).always_open)
+    return Market(m.archive_name, m.pair, native.STORAGE / "instruments" / m.key / "archive", m.archive_first_day,
+                  f"{m.key}/", profile.get(m.key).always_open)
+
+
+# every archived market, from the registry (config/markets.json: archive name + first day; crypto from the profile)
+MARKETS = {m.archive_name: _market(m) for m in registry.all() if m.archive_name}
 
 
 @dataclass(frozen=True)

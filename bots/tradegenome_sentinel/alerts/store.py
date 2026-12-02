@@ -20,6 +20,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
+from bots.tradegenome_sentinel import markets as registry
 from bots.tradegenome_sentinel.alerts import ema5, emabuy, trend200
 from bots.tradegenome_sentinel.data import native
 from bots.tradegenome_sentinel.live.feed import LIVE_DIR
@@ -41,20 +42,20 @@ class Market:
     engines: tuple[str, ...] = ()  # strategy engines on the recorder's minutes: gold all three, silver and crude EMA5 (docs 78, 85)
 
 
-MARKETS = {
-    "xau": Market("xau", "GOLD", "B-XAU_USDT", 8766, 2, "1.00", "2.00", LIVE_DIR,
-                  ("ema5", "emabuy", "trend200")),
-    "natgas": Market("natgas", "NATGAS", "B-NATGAS_USDT", 8768, 3, "0.005", "0.010"),
-    # near / level distances: gold's divided by the ATR(5M) ratio in the profile (32.4, 20.2), on the 0.01 grid
-    "xag": Market("xag", "SILVER", "B-XAG_USDT", 8772, 2, "0.03", "0.06",
-                  native.STORAGE / "instruments" / "xag" / "live" / "1m", ("ema5",)),
-    "cl": Market("cl", "CRUDE", "B-CL_USDT", 8774, 2, "0.05", "0.10",
-                 native.STORAGE / "instruments" / "cl" / "live" / "1m", ("ema5",)),
-    # crypto (68_CRYPTO_LIVE_RECORDING.md): viewers and alerts; gold's distances x the ATR(5M) ratio
-    # in the profile (27.88, 1.10), on the tick
-    "btc": Market("btc", "BTC", "B-BTC_USDT", 8776, 1, "27.9", "55.8"),
-    "eth": Market("eth", "ETH", "B-ETH_USDT", 8778, 2, "1.10", "2.20"),
-}
+# Strategy engines the alert loop runs on a market's recorder minutes (docs 78, 85). Strategy deployment, not market
+# facts: the markets themselves come from the registry (config/markets.json).
+ENGINES = {"xau": ("ema5", "emabuy", "trend200"), "xag": ("ema5",), "cl": ("ema5",)}
+
+
+def _live_dir(key: str) -> Path | None:
+    if key not in ENGINES:
+        return None
+    return LIVE_DIR if key == "xau" else native.STORAGE / "instruments" / key / "live" / "1m"
+
+
+MARKETS = {m.key: Market(m.key, m.label, m.pair, m.port, m.dp, m.alert_near, m.alert_level_near, _live_dir(m.key),
+                         ENGINES.get(m.key, ()))
+           for m in registry.all()}
 _lock = threading.Lock()
 
 
@@ -99,14 +100,14 @@ def on_market(m: Market) -> tuple[str, ...]:
 
 def default_settings(m: Market) -> dict:
     """trades: alerts on the trader's open journal trades; near: their "near stop / target" distance (price points);
-    pnl_loss / pnl_gain: open-P&L alerts in the trade's currency ("" = off); toast / telegram: the push channels;
+    pnl_loss / pnl_gain: open-P&L alerts in the trade's currency ("" = off); telegram: the Telegram channel;
     snooze_until: no pushes before this UTC time (alerts are still recorded and listed); levels / level_near: price
     nearing an untouched key level (PDH / PDL, EQ, 4H), within level_near price points; ema5: the EMA5 live signals
     (alerts/ema5.py), and emabuy: the EMA buy 15M live signals (alerts/emabuy.py), on markets with a live recorder
     folder only, each on the markets that run it (Market.engines)."""
     eng = {"ema5": lambda: ema5.defaults(m.key), "emabuy": lambda: dict(emabuy.DEFAULTS), "trend200": lambda: dict(trend200.DEFAULTS)}
     return {**{k: eng[k]() for k in on_market(m)},"sound": True, "session_only": True, "trades": True, "near": m.near,
-            "pnl_loss": "", "pnl_gain": "", "toast": True, "telegram": True, "snooze_until": None,
+            "pnl_loss": "", "pnl_gain": "", "telegram": True, "snooze_until": None,
             "levels": True, "level_near": m.level_near}
 
 
@@ -231,7 +232,7 @@ def set_settings(m: Market, patch: dict, root: Path = ROOT, now: datetime | None
     with _lock:
         d = load(m, root)
         s = d["settings"]
-        for k in ("sound", "session_only", "trades", "toast", "telegram", "push", "levels"):
+        for k in ("sound", "session_only", "trades", "telegram", "push", "levels"):
             if k in patch:
                 s[k] = bool(patch[k])
         if "near" in patch:

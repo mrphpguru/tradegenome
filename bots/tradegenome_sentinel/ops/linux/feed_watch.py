@@ -2,7 +2,7 @@
 their CoinDCX feed and MySQL are checked and REPAIRED by feedguard/viewers.py (restart a stuck viewer, the shared feed,
 start MySQL), each problem one Telegram message followed until fixed (owner 24 Nov 2026); every 10 s the option-chain,
 bars, pages, budget and morning checks run. feed_health.json holds the latest look; supervisor.log / feed_alerts.log
-the history. The Windows script (start_sentinel.ps1) only alerts; the T40 is the live machine.
+the history. The T40 (Ubuntu) is the live machine.
 """
 from __future__ import annotations
 
@@ -17,13 +17,14 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(REPO))
+from bots.tradegenome_sentinel import markets as registry  # noqa: E402
+
 LOGS = REPO / "storage/bot-sentinel/logs"
 STALE_MINUTES = 5
 QUIET_GRACE_MINUTES = 2
 BUILD_ALERT_MINUTES = 5
 DB_ALERT_MINUTES = 3
-FEEDS = {8766: ("gold", "xau"), 8768: ("natural gas", "natgas"), 8772: ("silver", "xag"),
-         8774: ("crude", "cl"), 8776: ("bitcoin", "btc"), 8778: ("ether", "eth")}
+FEEDS = {m.port: (m.watch_name, m.key) for m in registry.all()}  # config/markets.json
 
 
 def now() -> datetime:

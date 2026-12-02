@@ -1,5 +1,5 @@
 """Alert delivery (34_ALERTS.md): Telegram, and pop-ups on the trader's own devices (Web Push, push/webpush.py; owner
-19 Nov 2026, replacing the Windows-only notification, kept only when the loop itself runs on Windows).
+19 Nov 2026). The T40 runs Ubuntu: there is no desktop notification (owner 2 Dec 2026: no Windows).
 The page shows alerts and plays the chime itself (it polls /api/alerts). Telegram needs SENTINEL_TELEGRAM_TOKEN and
 SENTINEL_TELEGRAM_CHAT_ID in the gitignored bots/tradegenome_sentinel/.env, and only the primary machine
 (SENTINEL_ARCHIVE_PRIMARY=1) sends it; without them Telegram is "off". A failed
@@ -9,38 +9,14 @@ from __future__ import annotations
 
 import json
 import os
-import subprocess
 import urllib.error
 import urllib.parse
 import urllib.request
 
 from bots.tradegenome_sentinel.store.db import SENTINEL_ENV, _read_env
 
-TOAST = r"""
-$ErrorActionPreference = 'Stop'
-[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null
-[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null
-$esc = { param($s) [System.Security.SecurityElement]::Escape($s) }
-$xml = New-Object Windows.Data.Xml.Dom.XmlDocument
-$xml.LoadXml("<toast activationType='protocol' launch='$(& $esc $env:TG_URL)'><visual><binding template='ToastGeneric'><text>$(& $esc $env:TG_TITLE)</text><text>$(& $esc $env:TG_TEXT)</text></binding></visual><audio src='ms-winsoundevent:Notification.Default'/></toast>")
-$app = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe'
-[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($app).Show([Windows.UI.Notifications.ToastNotification]::new($xml))
-"""
-
-
-def toast(title: str, text: str, url: str) -> str:
-    try:
-        r = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", TOAST],
-                           env={**os.environ, "TG_TITLE": title, "TG_TEXT": text, "TG_URL": url}, capture_output=True,
-                           text=True, timeout=30, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    except (OSError, subprocess.TimeoutExpired) as e:
-        return f"error: {type(e).__name__}"
-    return "shown" if r.returncode == 0 else f"error: {(r.stderr or r.stdout).strip()[:160]}"
-
-
 def telegram_config() -> tuple[str, str]:
-    # Only the primary machine sends Telegram (owner 2026-10-26): the office runs the same alerts as Windows
-    # notifications, so one event never reaches the phone twice.
+    # Only the primary machine sends Telegram (owner 2026-10-26), so one event never reaches the phone twice.
     env = _read_env(SENTINEL_ENV)
     if (os.environ.get("SENTINEL_ARCHIVE_PRIMARY") or env.get("SENTINEL_ARCHIVE_PRIMARY")) != "1":
         return "", ""
@@ -188,8 +164,6 @@ def push(title: str, text: str, url: str | None, tag: str | None = None) -> str:
 def send(title: str, text: str, url: str, channels: tuple[str, ...] = ("push", "telegram"), buttons: dict | None = None,
          bot: str = "trade") -> dict:
     out = {}
-    if "toast" in channels:
-        out["toast"] = toast(title, text, url)
     if "push" in channels:
         out["push"] = push(title, text, url)
     if "telegram" in channels:

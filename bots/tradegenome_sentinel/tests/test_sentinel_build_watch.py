@@ -6,6 +6,9 @@ import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import importlib.util
+
+from bots.tradegenome_sentinel import appmap, markets
 from bots.tradegenome_sentinel.alerts import store
 from bots.tradegenome_sentinel.live import build_watch as bw
 from bots.tradegenome_sentinel.live.source import LiveSource
@@ -13,6 +16,13 @@ from bots.tradegenome_sentinel.live.source import LiveSource
 UTC = timezone.utc
 T = datetime(2026, 11, 11, 3, 0, tzinfo=UTC)
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def _feed_watch():
+    spec = importlib.util.spec_from_file_location("feed_watch_bw", ROOT / "ops/linux/feed_watch.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 
 
 def test_assess_names_every_state():
@@ -112,18 +122,20 @@ def test_a_fresh_build_replaces_a_hung_one():
 
 
 def test_every_market_is_watched_started_and_stopped():
-    """A market added to alerts/store.py MARKETS must have its viewer job, its feed + build watch entry and its stop
-    port, or this fails (the watch itself lives in LiveSource, so every viewer runs it)."""
-    start = (ROOT / "ops/start_sentinel.ps1").read_text(encoding="utf-8")
-    stop = (ROOT / "ops/stop_sentinel.ps1").read_text(encoding="utf-8")
-    feeds = start[start.index("$feeds = @{"):start.index("function Alert")]
-    stop_ports = re.search(r"foreach \(\$port in ([\d, ]+)\)", stop).group(1)
+    """Every market in the registry has its viewer job, its feed + build watch entry and its served port on the T40
+    (Ubuntu: install.sh, ops/linux/feed_watch.py, the app map), or this fails (the watch itself lives in LiveSource,
+    so every viewer runs it)."""
+    fw = _feed_watch()
+    install = (ROOT / "ops/linux/install.sh").read_text(encoding="utf-8")
+    assert "bots.tradegenome_sentinel.markets viewers" in install
+    served = {s["port"] for s in appmap.services()}
     for k, m in store.MARKETS.items():
-        assert f"Port = {m.port};" in start, k
-        assert re.search(rf"{m.port} = @{{ Name = '[^']+'; Key = '{k}'", feeds), k
-        assert str(m.port) in stop_ports, k
+        assert k in markets.keys(), k
+        assert fw.FEEDS.get(m.port, (None, None))[1] == k, k
+        assert m.port in served, k
     srv = (ROOT / "viewer/state.py").read_text(encoding="utf-8")  # the viewer's state (doc 92 step 3a)
     assert srv.count("self.live.watch = build_watch.start(self.live, self.profile.key, self.stop)") == 1  # _start_live
     assert srv.count("self._start_live(feed)") == 2
     assert srv.count("self.live = LiveSource(") == 2
-    assert "$b.state -notin @('ok', 'loading')" in start and "$buildAlertMinutes = 5" in start
+    assert fw.BUILD_ALERT_MINUTES == int(bw.ALERT_AFTER.total_seconds() // 60)
+    assert 'b.get("state") not in ("ok", "loading")' in (ROOT / "ops/linux/feed_watch.py").read_text(encoding="utf-8")

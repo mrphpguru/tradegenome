@@ -17,7 +17,7 @@ The watch runs inside every LiveSource, so every market â€” present and future â
   failed    loading past LOAD_LIMIT, or not ok for EXIT_AFTER ................ exit the viewer: the supervisor
                                                                                 restarts it from scratch (30 s)
 
-The supervisor's feed watch (ops/start_sentinel.ps1) reads `build_health` from /api/live/status and sends one Telegram
+The feed watch (ops/linux/feed_watch.py) reads `build_health` from /api/live/status and sends one Telegram
 alert when a market's build is not ok for ALERT_AFTER, and one when it is OK again.
 """
 from __future__ import annotations
@@ -37,7 +37,7 @@ LAG_LIMIT = timedelta(minutes=10)
 STUCK_LIMIT = timedelta(minutes=10)
 LOAD_LIMIT = timedelta(minutes=20)
 EXIT_AFTER = timedelta(minutes=30)
-ALERT_AFTER = timedelta(minutes=5)  # read by the supervisor (start_sentinel.ps1 $buildAlertMinutes)
+ALERT_AFTER = timedelta(minutes=5)  # the feed watch alerts after this long (ops/linux/feed_watch.py BUILD_ALERT_MINUTES)
 EXIT_CODE = 75
 LOG = Path(__file__).resolve().parents[3] / "storage/bot-sentinel/logs/live_build.log"
 

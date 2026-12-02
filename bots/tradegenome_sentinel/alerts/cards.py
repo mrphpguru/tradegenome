@@ -162,8 +162,6 @@ def post(market: str, root: Path, spec: dict, row: dict, title: str, text: str, 
         c["state"], c["ended_ms"] = ("ended" if spec["end"] == "ended" and not c["ready"] else "done"), now_ms
     out = {"card": c["id"], "ring": loud}
     if send:
-        if "toast" in channels and loud:
-            out["toast"] = notify.toast(title, text, row.get("url") or "")
         if "push" in channels and loud:
             out["push"] = notify.push(title, text, push_url or row.get("url"), tag=c["id"])  # one pop-up per setup: a new step replaces it
         if "telegram" in channels:

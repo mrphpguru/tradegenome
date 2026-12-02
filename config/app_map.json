@@ -31,15 +31,7 @@
   }
  },
  "markets_path": "/s/{slug}/",
- "markets_about": "Every Sentinel market viewer: its port comes from the alerts store (bots/tradegenome_sentinel/alerts/store.py MARKETS), its app path from this slug.",
- "slugs": {
-  "xau": "gold",
-  "xag": "silver",
-  "natgas": "natgas",
-  "cl": "crude",
-  "btc": "btc",
-  "eth": "eth"
- },
+ "markets_about": "Every Sentinel market viewer: its port and slug come from the market registry (config/markets.json); its app path is markets_path with that slug.",
  "bar": [
   {
    "id": "home",

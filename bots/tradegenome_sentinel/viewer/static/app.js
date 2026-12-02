@@ -3057,7 +3057,7 @@ function renderAlerts() {
       ? `<b>⏸ Paused until ${pausedTill}</b> <small class="mute">alerts are recorded and listed, not pushed</small> <button type="button" id="al-resume">Resume</button>`
       : `<span>Pause pushes</span><button type="button" data-alsnooze="30">30 min</button><button type="button" data-alsnooze="120">2 h</button>`}` +
     ` <button type="button" id="al-test" title="Send one test alert through the switched-on channels">Send test</button></div>` +
-    `<div class="alrow"><span>Send to</span><label><input type="checkbox" id="al-toast"${chk(s.toast)}> Windows</label>` +
+    `<div class="alrow"><span>Send to</span>` +
     `<label${d.telegram ? "" : ' title="Not set up: see 34_ALERTS.md (telegram-setup)"'}><input type="checkbox" id="al-telegram"${chk(s.telegram && d.telegram)}${d.telegram ? "" : " disabled"}> Telegram${d.telegram ? "" : " (not set up)"}</label>` +
     `<label><input type="checkbox" id="al-sound"${chk(s.sound)}> chime</label></div>` +
     `<div class="alrow"><label title="One alert per level when price comes near an untouched PDH / PDL, EQ highs / lows or 4H level, before it is taken. Market hours only.">` +
@@ -3095,7 +3095,7 @@ function renderAlerts() {
   $("al-test").onclick = () => alertPost("/api/alerts/test", {}).then(() => setTimeout(loadAlerts, 3000));
   $("al-sound").onchange = (e) => { if (e.target.checked) alertChime(); set({ sound: e.target.checked }); };
   $("al-lsave").onclick = () => set({ level_near: $("al-lnear").value.trim() });
-  for (const k of ["toast", "telegram", "trades", "session", "levels"]) {
+  for (const k of ["telegram", "trades", "session", "levels"]) {
     $(`al-${k}`).onchange = (e) => set({ [k === "session" ? "session_only" : k]: e.target.checked });
   }
   $("al-tsave").onclick = () => set({ near: $("al-near").value.trim(), pnl_loss: $("al-loss").value.trim(), pnl_gain: $("al-gain").value.trim() });

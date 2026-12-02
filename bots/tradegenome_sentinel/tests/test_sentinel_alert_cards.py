@@ -27,9 +27,6 @@ class FakeNotify:
         self.pushes.append(tag)
         return "sent 1/1"
 
-    def toast(self, *a):
-        return "shown"
-
 
 def ms(h, mi, day=19):
     return int(datetime(2026, 11, day, h, mi, tzinfo=UTC).timestamp() * 1000)

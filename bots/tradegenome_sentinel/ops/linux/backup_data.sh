@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Linux port of ops/backup_data.ps1 (doc 71): commit ONLY the data folders (storage/bot-*) and push main. Nothing is
+# Data backup (doc 71): commit ONLY the data folders (storage/bot-*) and push main. Nothing is
 # forced, rebased or reset; a failure is logged and alerted, and the next run pushes. Log: storage/bot-sentinel/logs/backup.log
 cd "$(dirname "$0")/../../../.." || exit 1
 REPO=$(pwd)

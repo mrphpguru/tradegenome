@@ -3,6 +3,7 @@ import json
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+from bots.tradegenome_sentinel import markets
 from bots.tradegenome_sentinel.archive import daily
 from bots.tradegenome_sentinel.data.bars import UTC
 
@@ -117,16 +118,18 @@ def test_every_market_has_its_own_pair_folder_and_prefix_and_the_daily_task_runs
     assert {m.key: m.pair for m in ms} == {"gold": "B-XAU_USDT", "natgas": "B-NATGAS_USDT", "silver": "B-XAG_USDT",
                                            "crude": "B-CL_USDT", "eth": "B-ETH_USDT", "btc": "B-BTC_USDT"}
     assert len({m.root for m in ms}) == len({m.prefix for m in ms}) == len({m.pair for m in ms}) == 6
-    assert [m.key for m in ms if m.always_open] == ["eth", "btc"]
-    cmd = (Path(daily.__file__).parent / "run_archive.cmd").read_text(encoding="utf-8")
-    assert "sys.argv=['archive', " + ", ".join(f"'{k}'" for k in daily.MARKETS) + "]" in cmd
+    assert [m.key for m in ms if m.always_open] == ["btc", "eth"]  # registry order (config/markets.json)
+    # the daily task (Ubuntu, ops/linux/run_archive.sh) archives every registry market: it passes `markets archive`
+    sh = (Path(daily.__file__).parents[1] / "ops" / "linux" / "run_archive.sh").read_text(encoding="utf-8")
+    assert "$($PY -m bots.tradegenome_sentinel.markets archive)" in sh
+    assert [m.archive_name for m in markets.all() if m.archive_name] == list(daily.MARKETS)
 
 
 def test_sentinel_never_runs_or_serves_an_experiment():
     """Doc 81 §2.3: an experiment lives only in its research worktree; Sentinel's jobs never run, serve or link one
     (FCR Break's daily paper record and page server were removed, owner 18 Nov 2026)."""
     root = Path(__file__).resolve().parents[1]
-    files = ["archive/run_archive.cmd", "ops/linux/run_archive.sh", "ops/start_sentinel.ps1", "ops/linux/install.sh",
+    files = ["ops/linux/run_archive.sh", "ops/linux/install.sh",
              "ops/linux/sentinel_job.py", "home/static/index.html"]
     for rel in files:
         text = (root / rel).read_text(encoding="utf-8")

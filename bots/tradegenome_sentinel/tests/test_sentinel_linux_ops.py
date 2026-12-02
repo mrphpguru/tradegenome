@@ -1,10 +1,12 @@
-"""Doc 71: the T40 (Linux) runs the same jobs, feed rules and live guard as start_sentinel.ps1 on Windows."""
+"""Doc 71: the T40 (Ubuntu) is the system (owner 2 Dec 2026: no Windows): every installed job exists, every registry
+market is watched, live jobs are guarded."""
 import importlib.util
 import re
 from pathlib import Path
 
+from bots.tradegenome_sentinel import markets
+
 OPS = Path(__file__).resolve().parents[1] / "ops"
-PS1 = (OPS / "start_sentinel.ps1").read_text(encoding="utf-8")
 INSTALL = (OPS / "linux" / "install.sh").read_text(encoding="utf-8")
 
 
@@ -20,30 +22,31 @@ def linux_jobs() -> set[str]:
     for arr in ("RECORD", "LIVE"):
         body = re.search(arr + r"=\((.*?)\)", INSTALL, re.S).group(1)
         names |= set(body.split())
+    # install.sh reads the viewers from the market registry (config/markets.json), as `markets viewers` prints them
+    if '"${VIEWERS[@]}"' in names:
+        names = (names - {'"${VIEWERS[@]}"'}) | {f"viewer-{k}" for k in markets.keys()}
     return names
 
 
-def test_every_windows_job_runs_on_linux():
-    windows = set(re.findall(r"Name = '([a-z0-9-]+)'; (?!Key)", PS1))
-    rename = {"account-sync": "account"}
-    assert {rename.get(n, n) for n in windows} == linux_jobs()
-
-
-def test_live_jobs_are_guarded_on_both_machines():
+def test_every_installed_job_is_a_known_job():
     job = load(OPS / "linux" / "sentinel_job.py", "sentinel_job_t")
-    live_ps1 = set(re.search(r"\$liveJobs = @\((.*?)\)", PS1).group(1).replace("'", "").replace(" ", "").split(","))
-    assert {("account" if n == "account-sync" else n) for n in live_ps1} == job.LIVE_JOBS
+    for name in linux_jobs():
+        if name.startswith("viewer-"):
+            assert name.removeprefix("viewer-") in markets.keys(), name
+        else:
+            assert name in job.MODULES or name in ("home", "library", "news", "feed-coindcx"), name
+    assert {f"viewer-{k}" for k in markets.keys()} <= linux_jobs()
+
+
+def test_live_jobs_are_guarded():
+    job = load(OPS / "linux" / "sentinel_job.py", "sentinel_job_t")
     assert set(re.search(r"LIVE=\((.*?)\)", INSTALL).group(1).split()) == job.LIVE_JOBS
 
 
-def test_feed_watch_matches_the_windows_rules():
+def test_feed_watch_watches_every_registry_market():
     fw = load(OPS / "linux" / "feed_watch.py", "feed_watch_t")
-    ports = {int(p) for p in re.findall(r"(\d{4}) = @\{ Name = '", PS1)}
-    assert set(fw.FEEDS) == ports
-    assert fw.STALE_MINUTES == int(re.search(r"\$staleMinutes = (\d+)", PS1).group(1))
-    assert fw.QUIET_GRACE_MINUTES == int(re.search(r"\$quietGraceMinutes = (\d+)", PS1).group(1))
-    assert fw.BUILD_ALERT_MINUTES == int(re.search(r"\$buildAlertMinutes = (\d+)", PS1).group(1))
-    assert fw.DB_ALERT_MINUTES == int(re.search(r"\$dbAlertMinutes = (\d+)", PS1).group(1))
+    assert {p: k for p, (_, k) in fw.FEEDS.items()} == {m.port: m.key for m in markets.all()}
+    assert fw.STALE_MINUTES > 0 and fw.QUIET_GRACE_MINUTES > 0 and fw.BUILD_ALERT_MINUTES > 0 and fw.DB_ALERT_MINUTES > 0
 
 
 def test_live_guard_blocks_only_on_another_online_machine_serving_home(monkeypatch):

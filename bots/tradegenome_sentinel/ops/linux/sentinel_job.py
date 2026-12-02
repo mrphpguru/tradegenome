@@ -1,6 +1,5 @@
 """Linux launcher for one Sentinel job (doc 71). systemd runs `sentinel_job.py <name>` once per job and restarts it when it
-exits, which replaces the 30 s "start what is missing" loop of start_sentinel.ps1 on Windows. The job list mirrors
-start_sentinel.ps1; keep the two in step.
+exits. The installed job list is ops/linux/install.sh (viewers from the market registry, config/markets.json).
 
 Jobs that talk to Telegram or CoinDCX (LIVE_JOBS) refuse to start while the other machine is live (live_guard.py):
 one Telegram reader, one trail writer, one recorder.

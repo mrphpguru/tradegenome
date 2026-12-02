@@ -1,5 +1,5 @@
 # One Sentinel job (doc 71): viewer-xau … viewer-eth, tracker-*, alerts, decisions, account, news, trail, lens, home, library.
-# Restarts on exit, which replaces the 30 s loop of start_sentinel.ps1. Output: storage/bot-sentinel/logs/<job>.service.log
+# Restarts on exit. Output: storage/bot-sentinel/logs/<job>.service.log
 # (not <job>.log: some jobs write that file themselves, e.g. news.log)
 [Unit]
 Description=TradeGenome Sentinel %i

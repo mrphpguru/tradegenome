@@ -238,7 +238,7 @@ These rules are enforced by tests. Breaking them fails CI.
 
 ## Local development
 
-- **Windows + Laragon** is the primary dev setup. Shell is PowerShell (not bash) — `$null` not `/dev/null`, `$env:VAR` not `$VAR`, backtick line continuations. The Bash tool is also available for POSIX scripts.
+- **Ubuntu (the T40) is the system** (owner, 2 Dec 2026: no Windows). Shell is bash; services run under systemd (`bots/tradegenome_sentinel/ops/linux/`). Work copy `~/work/tradegenome`, live copy `~/sentinel/tradegenome` (never test there). Never add Windows scripts (memory `feedback-ubuntu-only`).
 - **`composer dev`** runs the full stack concurrently: `php artisan serve` + `queue:listen` + `pail` (log viewer) + `npm run dev` (Vite HMR).
 - **Queue / cache / session** use the `database` driver in dev (zero external deps). Redis is the production target — don't switch in dev without being asked.
 - **MySQL 8** for app data. **SQLite in-memory** for tests (configured in `phpunit.xml`).

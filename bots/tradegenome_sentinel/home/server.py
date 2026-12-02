@@ -18,6 +18,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 from urllib.request import urlopen
 
 from bots.tradegenome_sentinel import appmap
+from bots.tradegenome_sentinel import markets as registry
 from bots.tradegenome_sentinel.alerts import store as alerts_store
 from bots.tradegenome_sentinel.decisions import core as decisions
 from bots.tradegenome_sentinel.home import catalog, layouts, mdview
@@ -26,7 +27,7 @@ STATIC = Path(__file__).parent / "static"
 STORAGE = catalog.REPO / "storage" / "bot-sentinel"
 PORT = appmap.port_of("sentinel")  # config/app_map.json
 LIBRARY_PORT = appmap.port_of("library")  # config/app_map.json
-NAMES = {"xau": "Gold", "natgas": "Natural gas", "xag": "Silver", "cl": "Crude oil", "btc": "Bitcoin", "eth": "Ether"}
+NAMES = {m.key: m.name for m in registry.all()}  # config/markets.json
 LAYOUTS_FILE = STORAGE / "home" / "multi_layouts.json"  # in git with the other bot data: home and office see the same
 DESIGN_CHECK = Path(__file__).resolve().parents[3] / "storage" / "design-check" / "latest"
 TYPES = {".html": "text/html; charset=utf-8", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",

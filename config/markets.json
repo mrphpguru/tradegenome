@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "about": "THE market registry (owner, 2 Dec 2026; docs/START_HERE.md): one row per Sentinel market, read by every module through bots/tradegenome_sentinel/markets.py. Adding a market = one row here + its venue contract row + its instrument profile; never a market list in code. Identity (pair, tick, decimals) stays in contracts/venues/<venue>.json and engine facts in instrument/profile.py, so nothing is written twice. Order = the order markets are shown and run in.",
+  "fields": {
+    "key": "Sentinel's market key (profile key, venue contract key, storage folder)",
+    "venue": "contracts/venues/<venue>.json, where the pair and display decimals come from",
+    "label": "short upper-case label on cards, alerts and the app map",
+    "name": "the market's name on pages (home, alerts list)",
+    "slug": "app path /s/<slug>/ (config/app_map.json markets_path)",
+    "port": "the market viewer's local port",
+    "alert_near": "default 'near your stop / target' distance, price points (gold's / the profile's ATR ratio, on the tick)",
+    "alert_level_near": "default 'near a key level' distance, price points",
+    "watch_name": "the name the feed watch uses in its messages",
+    "archive": "daily venue archive: name (CLI + archive folder key), first_day (null = gold's legacy constants)",
+    "account": "CoinDCX account sync: strategy (the journal's strategy name, must never change), backfill_from (null = account default)"
+  },
+  "markets": [
+    {"key": "xau", "venue": "coindcx", "label": "GOLD", "name": "Gold", "slug": "gold", "port": 8766,
+     "alert_near": "1.00", "alert_level_near": "2.00", "watch_name": "gold",
+     "archive": {"name": "gold", "first_day": null}, "account": {"strategy": "CoinDCX Gold", "backfill_from": null}},
+    {"key": "natgas", "venue": "coindcx", "label": "NATGAS", "name": "Natural gas", "slug": "natgas", "port": 8768,
+     "alert_near": "0.005", "alert_level_near": "0.010", "watch_name": "natural gas",
+     "archive": {"name": "natgas", "first_day": "2026-03-27"}, "account": {"strategy": "CoinDCX Natural Gas", "backfill_from": null}},
+    {"key": "xag", "venue": "coindcx", "label": "SILVER", "name": "Silver", "slug": "silver", "port": 8772,
+     "alert_near": "0.03", "alert_level_near": "0.06", "watch_name": "silver",
+     "archive": {"name": "silver", "first_day": "2026-01-19"}, "account": {"strategy": "CoinDCX Silver", "backfill_from": "2026-11-03"}},
+    {"key": "cl", "venue": "coindcx", "label": "CRUDE", "name": "Crude oil", "slug": "crude", "port": 8774,
+     "alert_near": "0.05", "alert_level_near": "0.10", "watch_name": "crude",
+     "archive": {"name": "crude", "first_day": "2026-03-27"}, "account": {"strategy": "CoinDCX Crude Oil", "backfill_from": "2026-11-03"}},
+    {"key": "btc", "venue": "coindcx", "label": "BTC", "name": "Bitcoin", "slug": "btc", "port": 8776,
+     "alert_near": "27.9", "alert_level_near": "55.8", "watch_name": "bitcoin",
+     "archive": {"name": "btc", "first_day": "2020-12-31"}, "account": {"strategy": "CoinDCX Bitcoin", "backfill_from": "2026-11-10"}},
+    {"key": "eth", "venue": "coindcx", "label": "ETH", "name": "Ether", "slug": "eth", "port": 8778,
+     "alert_near": "1.10", "alert_level_near": "2.20", "watch_name": "ether",
+     "archive": {"name": "eth", "first_day": "2022-07-31"}, "account": {"strategy": "CoinDCX Ether", "backfill_from": "2026-11-10"}}
+  ]
+}

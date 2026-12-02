@@ -72,8 +72,8 @@ def fire(m: store.Market, kind: str, title: str, text: str, url: str, root: Path
            "title": title, "text": text, "url": url, **ids}
     # Left and Took it under a trade the trader could place (decisions/, 60_TRADE_DECISIONS.md)
     buttons = decisions.keyboard(row["id"]) if decisions.asks(row) else None
-    # Telegram and pop-ups on the trader's devices; the Windows notification only when this loop runs on Windows
-    every = ("push", "telegram") + (("toast",) if os.name == "nt" else ())
+    # Telegram and pop-ups on the trader's devices (Ubuntu: no desktop notification)
+    every = ("push", "telegram")
     channels = every if settings is None else tuple(ch for ch in every if settings.get(ch, True))
     skip = None
     if not push:

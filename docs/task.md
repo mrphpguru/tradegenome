@@ -36,6 +36,17 @@ Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_t
 - **Fyers plan:** Standard or Prime (Standard is assumed: 50/min, 5,000/day).
 
 ## Next, in order
+- **2 Dec: NIFTY into Sentinel (owner: "nifty first"; doc 14 P5).** Owner chose the order: (1) ONE MARKET REGISTRY first, alone —
+  DONE in the work copy 2 Dec: `config/markets.json` + `bots/tradegenome_sentinel/markets.py`; alerts store, archive, home names,
+  feed watch, account, app-map slugs, install.sh and run_archive.sh read it; golden test `test_sentinel_markets_registry.py`
+  proves every old table is identical (only change: archive runs btc before eth). NOT deployed (viewers restart → Feed Guard,
+  quiet hour). (2) then in parallel: doc 96 bar-by-bar B1→B4 (industry standard, frees CPU) + NSE prep (venue contract,
+  calendar incl. Closing Auction Session since 3 Aug 2026, lot history 50→25→75→65, gate report). (3) NIFTY viewer in SHADOW
+  only after B1 + B2 are proven and the T40 has room. BANK NIFTY after that. No strategy goes live on NIFTY without doc 81.
+- **2 Dec: Windows dropped (owner).** Ubuntu is the system: all .cmd/.ps1/.bat scripts, the Windows desktop pop-up and the
+  page's "Windows" alert checkbox removed; tests check the Ubuntu setup (memory feedback-ubuntu-only). NOT deployed yet:
+  the registry + this change reach the live copy with `git pull` there and a viewer restart through the Feed Guard
+  (`python -m bots.tradegenome_sentinel.feedguard restart-viewers`) plus restarting alerts / account / home at a quiet hour.
 - **30 Nov 22:30: doc 101 (auto trading development rule, facts only) built + deployed:** opened_by hand/one_click/auto; strategy page "How you took it" + "Setups not traded, and why"; Lens weekly review Mon 07:30 IST (first 7 Dec). Owner to look at: EMA5 gold 27 untraded setups with no record, 5 Took without a matching trade. Next: Connections phase 2; gate constants to the panel; EMA200 trendline library entry folder (doc 81), leftover sbr folder (owner's yes).
 - **30 Nov 19:21: automation = AS TESTED (owner rule, memory feedback-auto-trade-as-tested; doc 99 §17) deployed**; journal opened_by deployed (crude #298 tagged). Next: crash reconciler + lease (doc 99 §4–5), then Connections phase 2, then the 3 gate constants onto the panel.
 - **30 Nov 19:15: auto trade step 1b DONE + deployed** (doc 99 §16): every gate wired, fail closed; checked live on the T40. First live One-click Place worked (crude FVG INR, SL + target on CoinDCX). Next: journal record `opened_by: sentinel_auto` + trail hand-over → crash reconciler + lease → Connections phase 2.

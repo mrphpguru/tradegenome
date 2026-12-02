@@ -1,6 +1,6 @@
 """One live machine only (doc 71). The live machine serves the home page on :8760 to the tailnet; a machine about to
 start live jobs (Telegram, CoinDCX trail/sync) asks every other live-capable machine that is online whether it serves
-:8760, and refuses to start if one does. Used by ops/linux/sentinel_job.py (T40) and ops/start_sentinel.ps1 (Windows).
+:8760, and refuses to start if one does. Used by ops/linux/sentinel_job.py (T40).
 
     python ops/live_guard.py      -> prints the live peer and exits 1, or exits 0 when no other machine is live
 """

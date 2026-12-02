@@ -63,15 +63,14 @@ def test_devices_come_and_go_and_dead_ones_are_dropped(tmp_path):
     assert wp.unsubscribe(s1["endpoint"], path) and wp.send_all("x", "y", None, path=path, poster=poster, env=env) == "no devices"
 
 
-def test_alerts_send_pop_ups_instead_of_the_windows_toast_on_linux(monkeypatch):
-    import os
+def test_alerts_send_pop_ups_and_telegram_only(monkeypatch):
+    """Ubuntu (owner 2 Dec 2026: no Windows): pop-ups on the trader's devices + Telegram; no desktop notification."""
     from bots.tradegenome_sentinel.alerts import notify
     seen = []
     monkeypatch.setattr(notify, "push", lambda title, text, url: seen.append(("push", title)) or "sent 1/1")
     monkeypatch.setattr(notify, "telegram", lambda text, buttons=None, bot="trade": "sent")
-    monkeypatch.setattr(notify, "toast", lambda *a: seen.append(("toast",)) or "shown")
     out = notify.send("TradeGenome · GOLD", "ready", "http://127.0.0.1:8766/", ("push", "telegram"))
     assert out == {"push": "sent 1/1", "telegram": "sent"} and seen == [("push", "TradeGenome · GOLD")]
+    assert not hasattr(notify, "toast")
     from bots.tradegenome_sentinel.alerts import __main__ as loop
-    src = open(loop.__file__, encoding="utf-8").read()
-    assert 'every = ("push", "telegram") + (("toast",) if os.name == "nt" else ())' in src and os.name != "nt"
+    assert 'every = ("push", "telegram")\n' in open(loop.__file__, encoding="utf-8").read()

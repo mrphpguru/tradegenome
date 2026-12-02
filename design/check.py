@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from bots.tradegenome_sentinel import appmap  # noqa: E402
+from bots.tradegenome_sentinel import appmap, markets  # noqa: E402
 
 OUT = ROOT / "storage" / "design-check" / "latest"
 BASELINE = ROOT / "design" / "check-baseline.json"
@@ -30,7 +30,7 @@ BUDGET = {"ready_ms": 1500, "js_css_kb": 300}  # S8 (ready time is measured on t
 
 def pages():
     m = appmap.load()["markets_path"]
-    gold = m.replace("{slug}", appmap.load()["slugs"]["xau"])
+    gold = m.replace("{slug}", markets.get("xau").slug)  # config/markets.json
     return [
         {"id": "today", "path": "/s/"}, {"id": "markets", "path": "/s/markets"}, {"id": "alerts", "path": "/s/alerts"},
         {"id": "rules", "path": "/s/rules"}, {"id": "decisions", "path": "/s/decisions"}, {"id": "design", "path": "/s/design"},

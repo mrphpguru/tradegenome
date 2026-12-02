@@ -95,10 +95,11 @@ def test_candles_reads_price_change_and_ignores_a_torn_line(tmp_path, monkeypatc
 
 
 def test_home_starts_with_sentinel_and_stops_with_it():
-    ops = Path(server.__file__).resolve().parents[1] / "ops"
-    start, stop = (ops / "start_sentinel.ps1").read_text(encoding="utf-8"), (ops / "stop_sentinel.ps1").read_text(encoding="utf-8")
-    assert "Port = 8760" in start and "Port = 8795" in start
-    assert "8760" in stop and "8795" in stop
+    from bots.tradegenome_sentinel import appmap
+    ops = Path(server.__file__).resolve().parents[1] / "ops" / "linux"
+    record = (ops / "install.sh").read_text(encoding="utf-8")
+    assert "home library" in record.split("RECORD=(", 1)[1].split(")", 1)[0]  # started + stopped with the rest
+    assert appmap.port_of("sentinel") == 8760 and appmap.port_of("library") == 8795  # served (tailscale from the map)
 
 
 def test_home_page_never_hard_codes_an_address():

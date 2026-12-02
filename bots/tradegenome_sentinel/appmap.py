@@ -34,11 +34,12 @@ def load() -> dict:
 
 
 def services() -> list[dict]:
+    from bots.tradegenome_sentinel import markets as registry
     from bots.tradegenome_sentinel.alerts import store
     cfg = load()
     out = [{"id": k, "port": v["port"], "path": v["path"], "title": v["title"], "open": v.get("open", "")} for k, v in cfg["services"].items()]
     for key, m in store.MARKETS.items():
-        slug = cfg["slugs"].get(key, key)
+        slug = registry.get(key).slug
         out.append({"id": key, "port": m.port, "path": cfg["markets_path"].format(slug=slug), "title": m.label, "open": "", "market": True})
     return out
 

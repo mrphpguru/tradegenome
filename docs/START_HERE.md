@@ -19,6 +19,7 @@ sure, ask the owner. Mistake that created this page: [[feedback-check-existing-f
 | Compare **backtest vs paper vs real** | Strategy tracking: `bots/tradegenome_sentinel/strategies/registry.json` + `tracker.py`, page `/strategies` | doc 49, doc 76 (sessions) |
 | **Auto / one-click** trading | Sentinel auto trade, always "as tested" | doc 101, 98, 99 |
 | See everything in one place | Sentinel home page: https://t40.taila10275.ts.net:8760/ (research folders list themselves) | memory `home-page` |
+| **Add a market** to Sentinel | `config/markets.json` (THE market registry: label, names, slug, port, alert distances, archive, account) read through `bots/tradegenome_sentinel/markets.py`; identity in `contracts/venues/<venue>.json`; engine facts in `instrument/profile.py`. Never a market list in code | test `test_sentinel_markets_registry.py`, doc 31 |
 | Get **candles** (any market) | MySQL `instrument_bars` (1-min and up). NIFTY index 1-min from 20 Aug 2021; MCX, CME, CoinDCX markets | `docs/api-work/` (02_CURRENT_STATE, 18_THREE_SOURCES_ONE_TRUTH) |
 | Get **option chains** | MySQL `option_chain_captures` + `option_chain_strikes`: NIFTY intraday from Jun 2026, about 3 weeks before each expiry | `docs/MD-2_OPTION_CHAIN_WAREHOUSE.md` |
 | Get **database access** | Credentials in `~/sentinel/tradegenome/.env` (DB_* names; read-only queries; strip `\r`) | — |
