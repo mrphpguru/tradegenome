@@ -31,6 +31,11 @@ final class OptionChainHistory
             ->whereDate('captured_at', '<=', $to->toDateString())
             ->orderBy('captured_at')
             ->get()
+            // One point per day: the nearest expiry (the backfill may keep every expiry of a day, e.g. NIFTY,
+            // marketdata.backfill.all_expiries); the series stays the auto-rolled nearest chain it always was.
+            ->groupBy(fn (OptionChainCapture $c) => $c->captured_at->timezone('Asia/Kolkata')->toDateString())
+            ->map(fn ($day) => $day->sortBy(fn (OptionChainCapture $c) => $c->expiry_date->toDateString())->first())
+            ->values()
             ->map(fn (OptionChainCapture $c) => $this->toPoint($c, $bandSpan))
             ->values()
             ->all();

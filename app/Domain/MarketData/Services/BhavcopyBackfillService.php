@@ -6,6 +6,7 @@ use App\Domain\MarketData\Bhavcopy\BhavcopyDownloader;
 use App\Domain\MarketData\Bhavcopy\BhavcopyRow;
 use App\Domain\MarketData\Bhavcopy\BhavcopySource;
 use App\Domain\MarketData\Bhavcopy\McxBhavcopy;
+use App\Domain\MarketData\Bhavcopy\NseLegacyFoBhavcopy;
 use App\Domain\MarketData\Bhavcopy\UdiffFoBhavcopy;
 use App\Domain\MarketData\Models\OptionChainCapture;
 use Carbon\CarbonImmutable;
@@ -44,17 +45,25 @@ final class BhavcopyBackfillService
             foreach ($map->values()->unique() as $sourceKey) {
                 $source = $this->source($sourceKey);
                 $csv = $source ? $this->downloader->csv($source, $date) : null;
-                $rowsBySource[$sourceKey] = $csv !== null ? $source->parse($csv) : null;
+                // No file in the source's own format: try its fallback (NSE: the legacy format before Jan 2024).
+                $fallbackKey = config("marketdata.backfill.sources.{$sourceKey}.fallback");
+                if ($csv === null && is_string($fallbackKey) && ($fallback = $this->source($fallbackKey)) !== null) {
+                    $csv = $this->downloader->csv($fallback, $date);
+                    $source = $csv !== null ? $fallback : $source;
+                }
+                $rowsBySource[$sourceKey] = $csv !== null ? [$source, $source->parse($csv)] : null;
             }
 
+            $all = array_map('strtoupper', (array) config('marketdata.backfill.all_expiries', []));
             foreach ($map as $underlying => $sourceKey) {
-                $rows = $rowsBySource[$sourceKey] ?? null;
-                if ($rows === null) {
+                $parsed = $rowsBySource[$sourceKey] ?? null;
+                if ($parsed === null) {
                     $results[] = ['date' => $date->toDateString(), 'underlying' => $underlying, 'status' => 'no-file', 'strikes' => 0];
 
                     continue;
                 }
-                $results[] = $this->captureDay($underlying, $this->source($sourceKey), $rows, $date, $overwrite);
+                [$source, $rows] = $parsed;
+                array_push($results, ...$this->captureDay($underlying, $source, $rows, $date, $overwrite, in_array($underlying, $all, true)));
             }
         }
 
@@ -62,29 +71,42 @@ final class BhavcopyBackfillService
     }
 
     /**
+     * One capture per expiry kept for this underlying and day: the nearest expiry on/after the date (auto-roll), or
+     * every option expiry on/after it when the underlying is listed in marketdata.backfill.all_expiries.
+     *
      * @param  array<int, BhavcopyRow>  $rows
-     * @return array{date: string, underlying: string, status: string, strikes: int}
+     * @return array<int, array{date: string, underlying: string, status: string, strikes: int, expiry?: string}>
      */
-    private function captureDay(string $underlying, BhavcopySource $source, array $rows, CarbonImmutable $date, bool $overwrite): array
+    private function captureDay(string $underlying, BhavcopySource $source, array $rows, CarbonImmutable $date, bool $overwrite, bool $allExpiries = false): array
     {
-        $fail = fn (string $status) => ['date' => $date->toDateString(), 'underlying' => $underlying, 'status' => $status, 'strikes' => 0];
+        $fail = fn (string $status) => [['date' => $date->toDateString(), 'underlying' => $underlying, 'status' => $status, 'strikes' => 0]];
 
         $mine = array_values(array_filter($rows, fn (BhavcopyRow $r) => $r->underlying === $underlying));
         if ($mine === []) {
             return $fail('absent');
         }
 
-        // Nearest expiry on/after this date (auto-roll).
-        $expiry = collect($mine)->pluck('expiry')->unique()
-            ->filter(fn ($e) => $e >= $date->toDateString())->sort()->first();
-        if ($expiry === null) {
-            return $fail('no-expiry');
+        $expiries = collect($mine)->filter(fn (BhavcopyRow $r) => $r->isOption())->pluck('expiry')->unique()
+            ->filter(fn ($e) => $e >= $date->toDateString())->sort()->values();
+        if ($expiries->isEmpty()) {
+            return $fail(collect($mine)->contains(fn (BhavcopyRow $r) => $r->isOption()) ? 'no-expiry' : 'no-options');
         }
 
-        $options = array_filter($mine, fn (BhavcopyRow $r) => $r->isOption() && $r->expiry === $expiry);
-        if ($options === []) {
-            return $fail('no-options');
+        $out = [];
+        foreach ($allExpiries ? $expiries->all() : [$expiries->first()] as $expiry) {
+            $out[] = $this->captureExpiry($underlying, $source, $mine, $date, $expiry, $overwrite);
         }
+
+        return $out;
+    }
+
+    /**
+     * @param  array<int, BhavcopyRow>  $mine
+     * @return array{date: string, underlying: string, status: string, strikes: int, expiry: string}
+     */
+    private function captureExpiry(string $underlying, BhavcopySource $source, array $mine, CarbonImmutable $date, string $expiry, bool $overwrite): array
+    {
+        $options = array_filter($mine, fn (BhavcopyRow $r) => $r->isOption() && $r->expiry === $expiry);
 
         // Front-month future (nearest on/after the date) — independent of the option
         // expiry, since index futures are monthly while options can be weekly.
@@ -108,7 +130,7 @@ final class BhavcopyBackfillService
             ->whereDate('expiry_date', $expiry)->where('captured_at', $capturedAt)->where('source', 'bhavcopy')->first();
 
         if ($existing !== null && ! $overwrite) {
-            return ['date' => $date->toDateString(), 'underlying' => $underlying, 'status' => 'exists', 'strikes' => count($strikes)];
+            return ['date' => $date->toDateString(), 'underlying' => $underlying, 'status' => 'exists', 'strikes' => count($strikes), 'expiry' => $expiry];
         }
 
         DB::transaction(function () use ($existing, $underlying, $source, $expiry, $capturedAt, $futureRef, $futureOi, $atm, $strikes) {
@@ -123,7 +145,7 @@ final class BhavcopyBackfillService
             $capture->strikes()->createMany(array_values($strikes));
         });
 
-        return ['date' => $date->toDateString(), 'underlying' => $underlying, 'status' => 'ok', 'strikes' => count($strikes)];
+        return ['date' => $date->toDateString(), 'underlying' => $underlying, 'status' => 'ok', 'strikes' => count($strikes), 'expiry' => $expiry];
     }
 
     /**
@@ -156,6 +178,7 @@ final class BhavcopyBackfillService
 
         return match ($cfg['type'] ?? null) {
             'udiff' => new UdiffFoBhavcopy($cfg['segment'], (string) $cfg['url'], $cfg['eod'], $cfg['zipped'] ?? true),
+            'nse_legacy' => new NseLegacyFoBhavcopy((string) $cfg['url'], $cfg['eod'], $cfg['segment'] ?? 'nse_fo'),
             'mcx'   => new McxBhavcopy((string) $cfg['url'], $cfg['eod']),
             default => null,
         };

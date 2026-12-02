@@ -426,10 +426,19 @@ return [
             'NIFTY' => 'nse', 'BANKNIFTY' => 'nse', 'FINNIFTY' => 'nse', 'SENSEX' => 'bse',
             'NATURALGAS' => 'mcx', 'CRUDEOIL' => 'mcx',
         ],
+        // Underlyings whose EVERY expiry is kept each day (weekly, monthly, long-dated), not only the nearest one:
+        // research / backtests need the whole chain (owner 2 Dec 2026, D-N2: NIFTY only for now).
+        'all_expiries' => array_values(array_filter(explode(',', (string) env('MARKETDATA_BHAVCOPY_ALL_EXPIRIES', 'NIFTY')))),
         'sources' => [
             'nse' => [
                 'type' => 'udiff', 'segment' => 'nse_fo', 'eod' => '15:30', 'zipped' => true,
                 'url' => 'https://nsearchives.nseindia.com/content/fo/BhavCopy_NSE_FO_0_0_0_{Ymd}_F_0000.csv.zip',
+                // UDiFF exists from Jan 2024; earlier days only in NSE's legacy format (2 Dec 2026)
+                'fallback' => 'nse_legacy',
+            ],
+            'nse_legacy' => [
+                'type' => 'nse_legacy', 'segment' => 'nse_fo', 'eod' => '15:30',
+                'url' => 'https://nsearchives.nseindia.com/content/historical/DERIVATIVES/{Y}/{MON}/fo{d}{MON}{Y}bhav.csv.zip',
             ],
             'bse' => [
                 'type' => 'udiff', 'segment' => 'bse_fo', 'eod' => '15:30', 'zipped' => false,
