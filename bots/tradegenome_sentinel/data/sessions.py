@@ -25,10 +25,34 @@ MON, THU, FRI, SAT, SUN = 0, 3, 4, 5, 6
 SESSION_OPEN_DAYS = (SUN, MON, 1, 2, THU)  # 18:00 New York opens a session Sun–Thu (Friday 18:00 is weekend)
 
 
+# closed(t) is constant within a UTC hour: every boundary (17:00 / 18:00 New York, weekend, a listed closed trading day)
+# falls on a whole New York hour and New York's UTC offset is a whole number of hours. So the answer is computed once
+# per (UTC hour, definition in force) and reused (doc 96 B1, 2 Dec 2026: 1.65 M calls, 40 % of a live zone build).
+# The cache is exact (tests/test_sentinel_sessions_cache.py checks it against the direct calculation minute by minute)
+# and small (one entry per hour); it is off if the session times ever stop being whole hours.
+_HOURLY = CLOSE.minute == OPEN.minute == 0 and CLOSE.second == OPEN.second == 0
+_BY_HOUR: dict[tuple[datetime, str], str | None] = {}
+_MISS = object()
+
+
 def closed(t: datetime) -> str | None:
     """`weekend`, `daily_break`, a listed closed trading day's kind (`thin_market`), or None when the spot market is
     open at instant `t` (UTC)."""
-    ny = require_utc(t).astimezone(NEW_YORK)
+    t = require_utc(t)
+    if not _HOURLY:
+        return _closed(t)
+    key = (t.replace(minute=0, second=0, microsecond=0), definition.current())
+    hit = _BY_HOUR.get(key, _MISS)
+    if hit is _MISS:
+        if len(_BY_HOUR) > 100_000:  # ~11 years of hours per definition; never reached in practice
+            _BY_HOUR.clear()
+        hit = _BY_HOUR[key] = _closed(key[0])
+    return hit
+
+
+def _closed(t: datetime) -> str | None:
+    """The direct calculation behind closed()."""
+    ny = t.astimezone(NEW_YORK)
     wd, clock = ny.weekday(), ny.time()
     if (wd == FRI and clock >= CLOSE) or wd == SAT or (wd == SUN and clock < OPEN):
         return WEEKEND
