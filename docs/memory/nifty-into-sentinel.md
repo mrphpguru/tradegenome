@@ -21,8 +21,9 @@ Plan of record: docs/api-work/14 P5 + doc 96; hand-over in docs/task.md "Next, i
    OWNER DECISIONS 2 Dec 2026: D-N1 = backfill the NSE calendar back to Aug 2021 FROM THE DATA (a day with an NSE
    bhavcopy file / NIFTY option rows + NIFTY 1M bars is a trading day; session times from the bars), written through
    Laravel's TradingCalendar. D-N2 = EXTEND Laravel's BhavcopyBackfillService to keep EVERY expiry (not only the
-   nearest) in the option-chain warehouse, then load Aug 2021 → today (1,309 days; files already in
-   ~/work/nifty-rsi-backtest/data/bhav — reuse, don't download again) and keep it daily.
+   nearest) in the option-chain warehouse, then load Aug 2021 → today and keep it daily. BUILT 2 Dec (config
+   all_expiries=NIFTY, NSE legacy-format fallback before Jan 2024). The files in ~/work/nifty-rsi-backtest/data/bhav
+   are filtered, own-format copies: Laravel's parsers cannot read them, so the backfill downloads from NSE again.
    ORDER (owner): Track A B1 first (new session), Track B after / beside it.
    SCOPE (owner 2 Dec): option backfill = NIFTY index options ONLY (every strike, CE+PE, every weekly + monthly
    expiry); no BANKNIFTY / FINNIFTY / NIFTY futures for now. Source: NSE F&O bhavcopy archive (old format to early
