@@ -97,3 +97,6 @@ File format: frontmatter `name` (kebab slug) / `description` (one line) / `metad
 - [Chart story doc 102](chart-story-doc102.md) — LIVE 1 Dec for all 5 strategies: 5 phases, numbered marks on candles, NOW sentence, only actions ring; Trading chip; Analysis Stories tab; new strategies must pass the story contract
 - [Check what exists first](feedback-check-existing-first.md) — RULE 2 Dec: read docs/START_HERE.md + search docs/ and bots/ before building anything; never build outside the repo (a session rebuilt Sentinel's strategy factory in ~/work)
 - [Ubuntu only](feedback-ubuntu-only.md) — RULE 2 Dec: system is Ubuntu (T40); no Windows links — never add/edit/test against .cmd/.ps1/.bat; all Windows scripts + the Windows pop-up REMOVED 2 Dec
+- [Deploy procedure](deploy-procedure.md) — VERIFIED 2 Dec: pull live, Feed Guard restart-viewers, restart only units loading changed code (not auto/trail/feed), config:cache, health check
+- [Folders: work / live / experiments](repo-layout-work-live-exp.md) — ~/work/tradegenome edit+test, ~/sentinel/tradegenome pull+restart only, tg-<name> experiments; two venvs, update both (uv)
+- [NIFTY into Sentinel](nifty-into-sentinel.md) — project 2 Dec: registry DONE+LIVE; next bar-by-bar (doc 96) + NSE prep in parallel; NIFTY viewer shadow after B1+B2

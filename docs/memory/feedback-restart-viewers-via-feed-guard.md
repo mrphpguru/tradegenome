@@ -17,3 +17,5 @@ data, and follows any that does not come back (incident + repair). It prints pro
 **How to apply:** every deploy that changes viewer code. Other units (decisions, account, auto, home, feedwatch) are
 restarted as before. A direct restart is still caught (the guard shows it as "restarting" for 3 min, then treats it as
 a fault at once), but it is not the way. See [[feedback-feed-100-every-session]].
+
+Full deploy checklist (pull, this restart, which other units, checks): [[deploy-procedure]].

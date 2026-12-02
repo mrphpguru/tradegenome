@@ -1,0 +1,22 @@
+---
+name: nifty-into-sentinel
+description: "Project (owner 2 Dec 2026): NIFTY as a Sentinel market like gold — registry DONE + live; next bar-by-bar (doc 96) + NSE prep in parallel; NIFTY viewer in shadow after B1+B2"
+metadata:
+  type: project
+---
+
+Owner 2 Dec 2026: "nifty first" (BANK NIFTY after), industry standard = bar-by-bar compute before adding load.
+Plan of record: docs/api-work/14 P5 + doc 96; hand-over in docs/task.md "Next, in order".
+
+1. DONE + LIVE 2 Dec: one market registry `config/markets.json` + `bots/tradegenome_sentinel/markets.py` (every module
+   reads it; golden test `test_sentinel_markets_registry.py`). New market = registry row + venue contract + profile.
+2. NEXT, in parallel: (A) doc 96 bar by bar B1 zones+setups → B2 entry zones → B3 liquidity+structure → B4 bias rest,
+   each proven equal to the full rebuild (slow tests `--slow` are the proof); (B) NSE prep with no CPU cost: venue
+   contract (tick 0.05, lot history 50→25→75→65 by contract, index + front future), NSE calendar (9:15–15:30, holidays,
+   muhurat, Closing Auction Session since 3 Aug 2026: 15:15–15:30 is an indicative auction price), gate report.
+3. NIFTY viewer in SHADOW (charts only) once B1+B2 are proven and the T40 has CPU/RAM; then alerts.
+4. Strategies only via doc 81 per market. The Nifty 1h RSI credit-spread study (about break-even after costs, all
+   2021–2026 data already seen) sits outside the repo in `~/work/nifty-rsi-backtest` → move to `exp/nifty-rsi-spread`.
+
+Data: NIFTY index 1M in instrument_bars from 20 Aug 2021; NSE option EOD prices from the NSE bhavcopy archive (not
+stored in the repo yet); intraday NIFTY chains in option_chain_captures from Jun 2026. Related: [[strategy-research-lessons]].

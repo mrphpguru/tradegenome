@@ -3,7 +3,16 @@
 One page. Its job is to stop sessions rebuilding what is already here. **Keep it current:** when you add,
 pause or retire a capability, change its line here in the same commit.
 
-Last checked: 2 Dec 2026.
+Last checked: 2 Dec 2026 (evening).
+
+## Every session, in this order (about 2 minutes; then work)
+1. Work in `~/work/tradegenome` (edit + test). The live copy `~/sentinel/tradegenome` only gets `git pull` + restarts.
+   Experiments: `~/sentinel/tg-<name>`. Memory `repo-layout-work-live-exp`.
+2. `git pull`, then read `docs/task.md` ("Active now", "Next, in order") and the newest dated lines of `docs/TODO.md`.
+3. Feed check (read-only, live copy): `php artisan market:health-json`; fix what is short first.
+4. Find the topic in the map below; read ONLY the docs and memory it names. Search before writing anything new.
+5. End: dated line in `docs/TODO.md`, update `docs/task.md`, commit + push to `main`. Deploy only with the owner's yes
+   (memory `deploy-procedure`).
 
 ## The one rule
 **Search, then extend. Never build a parallel copy.** If something here nearly fits, extend it. If you're not
@@ -25,6 +34,8 @@ sure, ask the owner. Mistake that created this page: [[feedback-check-existing-f
 | Get **database access** | Credentials in `~/sentinel/tradegenome/.env` (DB_* names; read-only queries; strip `\r`) | — |
 | Use a **broker** | NSE: Kotak Neo sidecar (`sidecar/`, KN-1). Crypto: CoinDCX (Sentinel `account/`). Alt: SmartAPI, Fyers | `docs/KN-1_KOTAK_NEO_FEED.md`, docs 36/38 |
 | **Run tests** | Targeted files only (memory `run-targeted-tests-only`), in the WORK copy. Full real-history proofs are marked `slow` and skipped by default: run them with `--slow` (about 30 min or more); they run every night at 04:40 IST (`ops/linux/run_slow_tests.sh`, `sentinel-slowtests.timer`, log `storage/bot-sentinel/logs/slow_tests.log`, ops Telegram on failure). After `requirements.txt` changes, update the work copy's venv too: `uv pip install --python bots/.venv/bin/python -r bots/tradegenome_sentinel/requirements.txt` (the venv has no pip; experiments run on the live venv) | `bots/tradegenome_sentinel/tests/conftest.py` |
+| **Deploy** a change to the T40 | Verified checklist: pull, Feed Guard viewer restart, only the units that load changed code, config:cache, health | memory `deploy-procedure` |
+| Continue **NIFTY into Sentinel** | Registry done + live; next doc 96 bar-by-bar + NSE prep in parallel | memory `nifty-into-sentinel`, docs/task.md |
 | Build any **screen** | Design system DS-1 | `docs/DESIGN_SYSTEM.md` |
 | Know Laravel vs Sentinel ownership | Laravel = product shell + system of record; Sentinel = every engine/worker | `docs/ONE_PRODUCT_PLAN.md` |
 

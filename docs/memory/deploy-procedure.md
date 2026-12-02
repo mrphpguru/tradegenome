@@ -1,0 +1,26 @@
+---
+name: deploy-procedure
+description: "How to deploy to the T40 live copy (verified 2 Dec 2026): pull, Feed Guard viewer restart, restart only units that load changed code, config:cache, health check"
+metadata:
+  type: reference
+---
+
+Verified end to end on 2 Dec 2026 (registry + Windows removal + pop-up switch + Feed Guard fix). Ask the owner for the
+time first: viewers restarting = Replay unavailable ~5 min, alerts pause briefly. Never edit or test in the live copy.
+
+1. Work copy: commit + push to `main` (tests passed there).
+2. Live copy `~/sentinel/tradegenome`: `git pull --ff-only origin main` (its `storage/bot-sentinel` data changes are
+   normal and never overlap code).
+3. Import check under the live venv (no tests): `bots/.venv/bin/python -I -c "import sys; sys.path.insert(0,'.'); import <changed modules>"`.
+4. Viewers (only if viewer code changed): `bots/.venv/bin/python -m bots.tradegenome_sentinel.feedguard restart-viewers all`
+   (one at a time, waits; ~6 min) — never `systemctl restart` all six ([[feedback-restart-viewers-via-feed-guard]]).
+5. Other jobs: restart ONLY the units whose entry module loads changed code. Check by importing each entry module
+   (`bots.tradegenome_sentinel.<job>.__main__`, `home.server`, `live.feed_worker`) and testing `sys.modules`. Leave
+   `auto`, `trail` and `feed-coindcx` alone unless their code changed (trading-critical / feed gap). One at a time:
+   `sudo -n systemctl restart sentinel@<job>.service`, then `systemctl is-active`. Feed watch: `sentinel-feedwatch.service`.
+6. Laravel: `php artisan config:cache` if config/ or config/*.json changed; Blade recompiles by itself.
+7. New systemd units: copy from `bots/tradegenome_sentinel/ops/linux/systemd/` to `/etc/systemd/system/`,
+   `daemon-reload`, `enable --now` (sudo -n works on the T40).
+8. Check: `php artisan market:health-json` (all ok), `storage/bot-sentinel/logs/feed_health.json` (every market LIVE),
+   `tail storage/bot-sentinel/logs/supervisor.log` (no new 🔴), each `/api/live/status` answers.
+9. Update docs/task.md + a dated docs/TODO.md line, push.
