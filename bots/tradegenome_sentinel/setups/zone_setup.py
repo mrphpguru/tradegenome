@@ -38,6 +38,7 @@ only when C is at or before the inputs' end (the live facts / regime build), els
 """
 from __future__ import annotations
 
+import bisect
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
@@ -95,6 +96,37 @@ def nearest_target(facts: list[dict], side: str, ref: Decimal, t_ms: int) -> dic
     beyond = [f for f in facts if f["side"] == want and is_target_kind(f) and fact_state(f, t_ms) == "active"
               and (Decimal(f["price"]) > ref if side == "long" else Decimal(f["price"]) < ref)]
     return min(beyond, key=lambda f: (abs(Decimal(f["price"]) - ref), f["id"]), default=None)
+
+
+class Targets:
+    """nearest_target over one fact list, prepared once for many lookups (doc 96 B1d, 3 Dec 2026: 90 % of a live
+    setups build was nearest_target scanning every fact for every rejection). The P23 candidates are sorted per side by
+    (price, id); a lookup walks outward from `ref` and returns the first active one, which is the nearest, ties by id
+    (equal distance beyond `ref` means equal price). Exact: tests/test_sentinel_zone_setup.py compares it with
+    nearest_target."""
+
+    def __init__(self, facts: list[dict]) -> None:
+        self.by_side = {}
+        for want in ("buy_side", "sell_side"):
+            rows = sorted(((Decimal(f["price"]), f["id"], f) for f in facts if f["side"] == want and is_target_kind(f)),
+                          key=lambda r: (r[0], r[1]))
+            self.by_side[want] = (rows, [r[0] for r in rows])
+
+    def nearest(self, side: str, ref: Decimal, t_ms: int) -> dict | None:
+        rows, prices = self.by_side["buy_side" if side == "long" else "sell_side"]
+        if side == "long":  # above ref, ascending price; within a price, ascending id
+            for _, _, f in rows[bisect.bisect_right(prices, ref):]:
+                if fact_state(f, t_ms) == "active":
+                    return f
+            return None
+        j = bisect.bisect_left(prices, ref) - 1  # below ref, descending price; within a price, ascending id
+        while j >= 0:
+            lo = bisect.bisect_left(prices, prices[j], 0, j + 1)
+            for _, _, f in rows[lo:j + 1]:
+                if fact_state(f, t_ms) == "active":
+                    return f
+            j = lo - 1
+        return None
 
 
 def last_row(rows: list[dict], t_ms: int) -> dict | None:
@@ -165,8 +197,10 @@ class Assessment:
                 "atr15": None if self.atr15 is None else str(self.atr15)}
 
 
-def assess(q: z.Zone, x: Rejection, facts: list[dict], regime: dict, events: tuple = ()) -> Assessment:
-    """`events`: the zone's lifecycle events (zones01.ZoneEvent); only those with at <= C are read."""
+def assess(q: z.Zone, x: Rejection, facts: list[dict], regime: dict, events: tuple = (),
+           targets: Targets | None = None) -> Assessment:
+    """`events`: the zone's lifecycle events (zones01.ZoneEvent); only those with at <= C are read. `targets`: the
+    same facts prepared once for many assessments (assess_all); the answer is identical."""
     t = ms(x.at)
     side = "long" if q.side == "bull" else "short"
     entry = Decimal(x.close)
@@ -180,7 +214,7 @@ def assess(q: z.Zone, x: Rejection, facts: list[dict], regime: dict, events: tup
     else:
         buffer = max(BUFFER_ATR * atr5, BUFFER_MIN)
         stop = q.bottom - buffer if side == "long" else q.top + buffer
-    tf = nearest_target(facts, side, entry, t)
+    tf = nearest_target(facts, side, entry, t) if targets is None else targets.nearest(side, entry, t)
     if tf is None:
         codes.append("NO_TARGET")
     else:
@@ -207,11 +241,12 @@ def assess_all(view, rejections: dict, facts: list[dict], regime: dict, inputs_e
                ) -> dict[str, tuple[Assessment, ...]]:
     """Every rejection of every zone in `view` with C <= inputs_end (the facts / regime build's end)."""
     zones = {k.zone.key: k for rows in view.zones.values() for k in rows}
+    targets = Targets(facts)
     out = {}
     for key, rs in rejections.items():
         k = zones[key]
         events = tuple(e.event for e in k.events)
-        got = tuple(assess(k.zone, x, facts, regime, events) for x in rs if x.at <= inputs_end)
+        got = tuple(assess(k.zone, x, facts, regime, events, targets) for x in rs if x.at <= inputs_end)
         if got:
             out[key] = got
     return out

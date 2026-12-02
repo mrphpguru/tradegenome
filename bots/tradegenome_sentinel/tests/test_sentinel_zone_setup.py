@@ -321,3 +321,28 @@ def test_no_currency_or_pnl_field_exists_in_any_assessment():
     flat = json.dumps(a).lower()
     assert not any(w in flat for w in ("inr", "usd", "currency", "pnl", "notional", "lot", "quantity"))
     assert zsu.contract()["units"].startswith("price points and R only (contract multiplier unverified)")
+
+
+def test_prepared_targets_equal_nearest_target_on_random_fact_sets():
+    """doc 96 B1d: Targets.nearest (sorted, walk outward) returns exactly nearest_target's fact, ties by id included."""
+    import random
+    rnd = random.Random(7)
+    kinds = [("liq.level", "1H"), ("liq.level", "4H"), ("liq.pool", "1H"), ("liq.pdh", "1D"), ("liq.pdl", "1D"),
+             ("liq.level", "15M"), ("liq.pool", "5M"), ("fvg", "1H")]  # the last three are never targets
+    checked = 0
+    for case in range(60):
+        facts = []
+        for i in range(rnd.randint(0, 40)):
+            kind, tf = rnd.choice(kinds)
+            confirmed = rnd.randint(0, 100)
+            events = sorted(({"kind": rnd.choice(["touch", "taken", "sweep", "pooled", "run"]), "at_ms": rnd.randint(0, 200)}
+                             for _ in range(rnd.randint(0, 3))), key=lambda e: e["at_ms"])
+            facts.append({"id": f"f{rnd.randint(0, 30):02d}-{i}", "kind": kind, "tf": tf,
+                          "side": rnd.choice(["buy_side", "sell_side"]), "price": str(4000 + rnd.choice(range(-6, 7))),
+                          "confirmed_at_ms": confirmed, "events": events})
+        tg = zsu.Targets(facts)
+        for _ in range(15):
+            ref, t, side = D(4000 + rnd.choice(range(-7, 8))), rnd.randint(0, 220), rnd.choice(["long", "short"])
+            assert tg.nearest(side, ref, t) is zsu.nearest_target(facts, side, ref, t), (case, side, ref, t)
+            checked += 1
+    assert checked == 900
