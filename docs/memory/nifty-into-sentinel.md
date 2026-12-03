@@ -26,7 +26,8 @@ Plan of record: docs/api-work/14 P5 + doc 96; hand-over in docs/task.md "Next, i
    are filtered, own-format copies: Laravel's parsers cannot read them, so the backfill downloads from NSE again.
    ORDER (owner): Track A B1 first, Track B after / beside it.
    STATUS 3 Dec: B1a + B1c (rejections) + B1d (setups) LIVE, exact (live checks all identical): zones per market per
-   minute 6-12.5 s → 1.9-4.4 s, setups → 0.15-0.4 s. NEXT B3 facts + regime build (now 5.6-10.6 s, the biggest), then B2. D-N2 DONE + LIVE: NIFTY bhavcopy every expiry Aug 2021 → now
+   minute 6-12.5 s → 1.9-4.4 s, setups → 0.15-0.4 s. B3a (trading_day cache) + B3b (regime-0.2 resumable) LIVE:
+   facts+regime 5.6-10.6 → 4.9-8.5 s. NEXT B3c liquidity lifecycle reuse (the rest of facts), then B2. D-N2 DONE + LIVE: NIFTY bhavcopy every expiry Aug 2021 → now
    (1,317 days, 24,752 captures, 1.18 M strikes) in option_chain_captures source=bhavcopy, kept daily. D-N1 calendar
    backfill NOT started (8 days have option files but no NIFTY 1M bars: check them there).
    SCOPE (owner 2 Dec): option backfill = NIFTY index options ONLY (every strike, CE+PE, every weekly + monthly
