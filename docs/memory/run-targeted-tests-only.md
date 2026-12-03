@@ -22,4 +22,8 @@ Run only the targeted test file(s) covering what changed. Do not run the full su
   (`ops/linux/run_slow_tests.sh`). Don't start them by hand unless an engine changed.
 - Read pytest summaries for "failed"/"error" explicitly: a filter on "passed" hid "1 failed, 10 passed" lines on 2 Dec.
 - Before calling a failure "pre-existing", run the same tests on the old code (a temporary `git worktree` of HEAD).
+- Profiling / measuring on the T40 (3 Dec 2026): a separate process that rebuilds a market's FULL history (gold from
+  Jan, ~460k minutes) pushed the T40 into swap (3.6 GB swapped, 30 % disk wait, the process stuck in disk sleep) —
+  stopped after 12 min. Measure live costs from the viewers' own `/api/live/build` timings; profile offline on a
+  short window (e.g. from 1 Aug, ~180k minutes, done in seconds). Watch `free -m` / `vmstat` and stop at any swap-in.
 
