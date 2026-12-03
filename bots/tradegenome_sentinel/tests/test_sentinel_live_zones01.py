@@ -344,3 +344,73 @@ def test_a_rule_changed_only_in_the_reference_is_caught_and_the_reference_served
     s = snap["timing"]["setups_fast"]
     assert not s["on"] and "mismatch" in s["off_reason"]
     assert all(a.target is None for rs in snap["zones01"].setups.values() for a in rs)  # the reference was served
+
+
+# ---- doc 96 B3c: finished liquidity lifecycles are kept between builds; the facts equal the full computation ----------
+
+def _full_facts(src):
+    from bots.tradegenome_sentinel import definition
+    from bots.tradegenome_sentinel.instrument import pipeline
+    from bots.tradegenome_sentinel.live.source import LIVE_DEFINITION, fact_dict
+    m1 = src.merged_m1()
+    end = max(m1) + timedelta(minutes=1)
+    with definition.active(LIVE_DEFINITION):
+        return [fact_dict(f) for f in pipeline.facts(src.profile, src._series(m1, end))]
+
+
+def test_live_facts_with_kept_lifecycles_equal_the_full_facts_at_every_build():
+    src, feed, clock = _fresh(180)
+    for k in range(20, 181, 8):
+        stepwise(src, feed, clock, GATED_END + timedelta(minutes=k) + FETCH_DELAY)
+        snap = src.rebuild()
+        assert snap["source"]["facts"] == _full_facts(src), k
+    m = snap["timing"]["liquidity_memo"]
+    assert m["on"] and m["off_reason"] is None and m["check"]["ok"] and m["hits"] > 0 and m["kept"] > 0
+
+
+def test_a_revised_past_minute_drops_the_lifecycles_that_read_it():
+    from bots.tradegenome_sentinel import definition
+    from bots.tradegenome_sentinel.data.aggregate import MINUTE
+    from bots.tradegenome_sentinel.data.bars import Timeframe, bucket_open
+    from bots.tradegenome_sentinel.facts.liquidity import LifecycleMemo, liquidity_facts
+    from bots.tradegenome_sentinel.live.source import LIVE_DEFINITION, fact_dict
+    from bots.tradegenome_sentinel.observer_mtf import all_series
+    from dataclasses import replace
+    from decimal import Decimal as D
+    m1 = noisy(START, START + timedelta(days=3))
+    end = max(m1) + MINUTE
+    memo = LifecycleMemo()
+    with definition.active(LIVE_DEFINITION):
+        first = liquidity_facts(all_series(m1, end, START), memo=memo)
+        assert memo.done, "some lifecycles must finish in three days"
+        # revise a minute that a finished lifecycle read: the earliest terminal event's own minute
+        t = min(v[1] for v in memo.done.values()) - MINUTE
+        b = m1[t]
+        revised = {**m1, t: replace(b, high=b.high + D("5"), low=b.low - D("5"))}
+        memo.advance(bucket_open(t, Timeframe.H4))
+        got = liquidity_facts(all_series(revised, end, START), memo=memo)
+        want = liquidity_facts(all_series(revised, end, START))
+    assert [fact_dict(f) for f in got] == [fact_dict(f) for f in want]
+    assert [fact_dict(f) for f in got] != [fact_dict(f) for f in first], "the revision must change some fact"
+
+
+def test_a_wrong_or_failing_lifecycle_memo_is_switched_off_and_the_full_facts_served(monkeypatch):
+    src, feed, clock = _fresh(120)
+    stepwise(src, feed, clock, GATED_END + timedelta(minutes=60) + FETCH_DELAY)
+    src.rebuild()
+    assert src.liq_memo.done
+    for key in list(src.liq_memo.done):  # corrupt every kept lifecycle: no events at all
+        src.liq_memo.done[key] = ((), src.liq_memo.done[key][1])
+    stepwise(src, feed, clock, GATED_END + timedelta(minutes=61) + FETCH_DELAY)
+    src.liq_builds = 14  # the next build (the 15th) is a check build
+    snap = src.rebuild()
+    m = snap["timing"]["liquidity_memo"]
+    assert not m["on"] and "mismatch" in m["off_reason"]
+    assert snap["source"]["facts"] == _full_facts(src)
+
+    src2, feed2, clock2 = _fresh(45)
+    stepwise(src2, feed2, clock2, GATED_END + timedelta(minutes=45) + FETCH_DELAY)
+    monkeypatch.setattr(src2.liq_memo, "advance", lambda cut: (_ for _ in ()).throw(RuntimeError("x")))
+    snap2 = src2.rebuild()
+    assert snap2["timing"]["liquidity_memo"]["off_reason"].startswith("error: RuntimeError")
+    assert snap2["source"]["facts"] == _full_facts(src2)

@@ -63,8 +63,47 @@ def _excursion(m1: SessionSeries, a: datetime, b: datetime, side: str) -> Decima
     return best
 
 
+TERMINAL = frozenset({"expired", "gap", "run", "sweep_failed", "sweep_unresolved"})
+
+
+class LifecycleMemo:
+    """Finished lifecycles kept between live builds (doc 96 B3c, 3 Dec 2026). A lifecycle whose last event is terminal
+    has read only entries closing at or before that event, so it cannot change while no minute before then changes.
+    The caller states, each build, the first instant whose data may differ from the previous build (`advance(cut)`:
+    LiveSource._series' reuse cut; None = everything); every kept lifecycle reaching that far is dropped. Exact: the
+    facts equal the full computation (tests/test_sentinel_liquidity_memo.py; the live viewer checks it every 15 builds)."""
+
+    def __init__(self) -> None:
+        self.done: dict[tuple, tuple[tuple[Event, ...], datetime]] = {}
+        self.hits = self.misses = 0
+
+    def advance(self, cut: datetime | None) -> None:
+        if cut is None:
+            self.done.clear()
+        else:
+            self.done = {k: v for k, v in self.done.items() if v[1] < cut}
+
+
 def lifecycle(fact: Fact, m1: SessionSeries, m15: SessionSeries, expires: datetime | None,
-              tick: Decimal = lc.TICK) -> None:
+              tick: Decimal = lc.TICK, memo: LifecycleMemo | None = None) -> None:
+    if memo is None:
+        return _lifecycle(fact, m1, m15, expires, tick)
+    key = (fact.kind, fact.tf, fact.side, fact.price, fact.confirmed_at, expires, tick, definition.current())
+    hit = memo.done.get(key)
+    if hit is not None:
+        fact.events.extend(hit[0])
+        memo.hits += 1
+        return
+    n0 = len(fact.events)
+    _lifecycle(fact, m1, m15, expires, tick)
+    memo.misses += 1
+    new = fact.events[n0:]
+    if new and new[-1].kind in TERMINAL:
+        memo.done[key] = (tuple(new), new[-1].at)
+
+
+def _lifecycle(fact: Fact, m1: SessionSeries, m15: SessionSeries, expires: datetime | None,
+               tick: Decimal = lc.TICK) -> None:
     out = lc.taken(m1, fact.price, fact.side, fact.confirmed_at, until=expires, tick=tick)
     if out is None:
         if expires is not None and expires <= m1.entries[-1].closes_at:
@@ -114,7 +153,7 @@ def lifecycle(fact: Fact, m1: SessionSeries, m15: SessionSeries, expires: dateti
 
 
 def levels_and_pools(series: dict[Timeframe, SessionSeries], pool_floor: Decimal = POOL_FLOOR,
-                     tick: Decimal = lc.TICK) -> list[Fact]:
+                     tick: Decimal = lc.TICK, memo: LifecycleMemo | None = None) -> list[Fact]:
     """`pool_floor` / `tick`: the market's price-unit values (instrument/profile.py); the defaults are gold's."""
     m1, m15 = series[Timeframe.M1], series[Timeframe.M15]
     facts: list[Fact] = []
@@ -158,12 +197,13 @@ def levels_and_pools(series: dict[Timeframe, SessionSeries], pool_floor: Decimal
         s = series[Timeframe.H1 if f.tf == "1H" else Timeframe.H4]
         pending = sorted(f.events, key=lambda e: e.at)  # pooled events (known later) kept alongside
         f.events = []
-        lifecycle(f, m1, m15, expiry_at(s, f.confirmed_at), tick=tick)
+        lifecycle(f, m1, m15, expiry_at(s, f.confirmed_at), tick=tick, memo=memo)
         f.events = sorted(f.events + pending, key=lambda e: e.at)
     return facts
 
 
-def previous_day_levels(series: dict[Timeframe, SessionSeries], tick: Decimal = lc.TICK) -> list[Fact]:
+def previous_day_levels(series: dict[Timeframe, SessionSeries], tick: Decimal = lc.TICK,
+                        memo: LifecycleMemo | None = None) -> list[Fact]:
     m1, m15 = series[Timeframe.M1], series[Timeframe.M15]
     days: dict = defaultdict(list)
     for e in m1.entries:
@@ -183,12 +223,13 @@ def previous_day_levels(series: dict[Timeframe, SessionSeries], tick: Decimal = 
         expires = trading_day_close(next_trading_day(d))  # calendar, never inferred from the data's last bar
         for kind, side, e, price in (("liq.pdh", BUY, hi, hi.bar.high), ("liq.pdl", SELL, lo, lo.bar.low)):
             f = Fact(kind, "1D", side, price, e.opened_at, last.closes_at, attributes={"trading_day": d.isoformat()})
-            lifecycle(f, m1, m15, expires, tick=tick)
+            lifecycle(f, m1, m15, expires, tick=tick, memo=memo)
             facts.append(f)
     return facts
 
 
 def liquidity_facts(series: dict[Timeframe, SessionSeries], pool_floor: Decimal = POOL_FLOOR,
-                    tick: Decimal = lc.TICK) -> list[Fact]:
-    return sorted(levels_and_pools(series, pool_floor, tick) + previous_day_levels(series, tick),
+                    tick: Decimal = lc.TICK, memo: LifecycleMemo | None = None) -> list[Fact]:
+    """`memo` (live, doc 96 B3c): finished lifecycles kept between builds; the facts are identical."""
+    return sorted(levels_and_pools(series, pool_floor, tick, memo) + previous_day_levels(series, tick, memo),
                   key=lambda f: (f.confirmed_at, f.kind))

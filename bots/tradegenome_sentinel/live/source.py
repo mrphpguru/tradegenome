@@ -239,6 +239,13 @@ class LiveSource:
         self.r02_off: str | None = None
         self.r02_builds = 0
         self.r02_check: dict = {}
+        # doc 96 B3c: finished liquidity lifecycles kept between builds (exact), checked like the others
+        from bots.tradegenome_sentinel.facts.liquidity import LifecycleMemo
+        self.liq_memo = LifecycleMemo()
+        self.liq_memo_off: str | None = None
+        self.liq_builds = 0
+        self.liq_check: dict = {}
+        self._series_cut = None
         self.zsu_fast_off: str | None = None  # doc 96 B1d: setups' fast target lookup, checked like the zones
         self.zsu_check: dict = {}
         self.ez_error: str | None = None  # ez-0.1 entry / exit zones (viewer/entry_overlay.py)
@@ -295,6 +302,7 @@ class LiveSource:
                 kept = prev[2][tf]
                 series[tf] = SessionSeries(tf, kept.entries[:kept.first_index_from(cut)] + build(tf, m1, aggs, end, start=cut).entries)
         self._series_cache = (m1, bars, series, end)
+        self._series_cut = cut  # doc 96 B3c: the first instant whose data may differ from the previous build (None: all)
         return series
 
     # ---- mtf display layer ------------------------------------------------------------------------------------
@@ -394,6 +402,28 @@ class LiveSource:
         if not avail:
             return now
         return min(now, datetime.fromtimestamp(max(avail) / 1000, UTC))
+
+    def _facts(self, series: dict) -> list:
+        """pipeline.facts with finished liquidity lifecycles kept between builds (doc 96 B3c); identical facts."""
+        if self.liq_memo_off is not None:
+            return pipeline.facts(self.profile, series)
+        try:
+            self.liq_memo.advance(self._series_cut)
+            facts = pipeline.facts(self.profile, series, memo=self.liq_memo)
+        except Exception as e:  # never fails a rebuild: switched off, the full facts are served
+            self.liq_memo_off = f"error: {type(e).__name__}: {e}"[:200]
+            return pipeline.facts(self.profile, series)
+        self.liq_builds += 1
+        if self.liq_builds == 1 or self.liq_builds % Z01_CHECK_EVERY == 0:
+            t0 = time.perf_counter()
+            want = pipeline.facts(self.profile, series)
+            ok = [fact_dict(f) for f in want] == [fact_dict(f) for f in facts]
+            self.liq_check = {"at": datetime.now(UTC).isoformat(), "ok": ok, "seconds": round(time.perf_counter() - t0, 2),
+                              "count": self.liq_check.get("count", 0) + 1}
+            if not ok:
+                self.liq_memo_off = "mismatch with the full liquidity facts"
+                return want
+        return facts
 
     def _regimes(self, series: dict) -> dict:
         """regime-0.2 rows per REGIME_TFS: resumable when on (doc 96 B3b), else the full batch; identical either way."""
@@ -508,7 +538,7 @@ class LiveSource:
         end = max(m1) + MINUTE
         with definition.active(LIVE_DEFINITION):
             series = self._series(m1, end)
-            facts = pipeline.facts(self.profile, series)  # = liquidity + zone facts, ordered; gold's values by default
+            facts = self._facts(series)  # = liquidity + zone facts, ordered; gold's values by default
             regimes = self._regimes(series)
             t1 = time.perf_counter()
             # regime-0.3 + struct-0.1 display layer (24_…): per-timeframe cache, recomputed only when a timeframe changes
@@ -542,6 +572,9 @@ class LiveSource:
                 "timing": {"facts_and_regime_02_s": round(t1 - t0, 2), "mtf_s": round(t2 - t1, 2),
                            "zones01_s": round(t3 - t2, 2), "entryzones_s": ez_s,
                            "zones01_setups_s": getattr(zones, "setup_seconds", None) if zones is not None else None,
+                           "liquidity_memo": {"on": self.liq_memo_off is None, "off_reason": self.liq_memo_off,
+                                              "kept": len(self.liq_memo.done), "hits": self.liq_memo.hits,
+                                              "misses": self.liq_memo.misses, "check": self.liq_check},
                            "setups_fast": {"on": self.zsu_fast_off is None, "off_reason": self.zsu_fast_off,
                                            "check": self.zsu_check},
                            "regime02_resumable": {"on": self.r02_off is None, "off_reason": self.r02_off,

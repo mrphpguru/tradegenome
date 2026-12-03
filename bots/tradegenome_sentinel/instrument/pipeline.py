@@ -40,10 +40,11 @@ def _market_tick(tick) -> Iterator[None]:
         lc.TICK = prev
 
 
-def facts(profile: Profile, series: dict[Timeframe, SessionSeries], zones: bool = True) -> list[Fact]:
-    """lq-0.x liquidity facts (and, when the definition has them, the zone facts), ordered as observer.build_all."""
+def facts(profile: Profile, series: dict[Timeframe, SessionSeries], zones: bool = True, memo=None) -> list[Fact]:
+    """lq-0.x liquidity facts (and, when the definition has them, the zone facts), ordered as observer.build_all.
+    `memo`: facts/liquidity.LifecycleMemo (live, doc 96 B3c); the facts are identical."""
     u = profile.units
-    out = liquidity_facts(series, u.pool_floor, u.tick)
+    out = liquidity_facts(series, u.pool_floor, u.tick, memo)
     if zones:
         with _market_tick(u.tick):
             zf = zone_facts(series)
