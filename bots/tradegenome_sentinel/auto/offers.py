@@ -37,6 +37,26 @@ def save(offers: dict, path: Path = OFFERS) -> None:
     os.replace(tmp, path)
 
 
+def save_markup(new: dict, path: Path = ROOT / "markup.json") -> None:
+    """The card buttons per offer, written only by the card worker (so it never rewrites offers.json)."""
+    try:
+        cur = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        cur = {}
+    cur.update(new)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(cur, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def markup(oid: str, path: Path = ROOT / "markup.json") -> dict | None:
+    try:
+        return json.loads(path.read_text(encoding="utf-8")).get(oid)
+    except (OSError, ValueError):
+        return None
+
+
 def approve(pid: str, at_ms: int, root: Path = APPROVALS) -> None:
     """The trade bot, after a right PIN: one file per approval (atomic)."""
     root.mkdir(parents=True, exist_ok=True)

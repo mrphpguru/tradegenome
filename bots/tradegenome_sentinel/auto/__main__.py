@@ -62,6 +62,7 @@ def main() -> int:
     from bots.tradegenome_sentinel.auto.lease import Lease
     lease = Lease()
     runner = Runner(settings, Log(), src, tracker.registry(), executor=Executor(settings, ex, src.facts, lease=lease.held), lease=lease)
+    runner.start_card_worker()  # Telegram card updates never block a decision or a ▶ Place (owner 3 Dec 2026)
     log(f"auto: this machine is {lease.host}; it sends only while it holds the lease (php artisan auto-trade:lease {lease.host})")
     log("auto: decisions logged; the ONLY sends are a ▶ Place you approved with your PIN (One-click, owner 30 Nov)")
     last = None

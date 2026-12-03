@@ -250,3 +250,40 @@ def test_the_trail_request_carries_style_rule_and_the_setup_key(tmp_path):
     assert {k: r[k] for k in ("kind", "style", "rule_key", "position", "qty", "sl", "wallet", "market")} == \
         {"kind": "arm", "style": "rule", "rule_key": "long|1", "position": "p1", "qty": "0.068", "sl": "3570.84",
          "wallet": "USDT", "market": "xau"}
+
+
+def test_trades_today_counts_only_entries_really_sent_not_dry_decisions(tmp_path):
+    """Owner 3 Dec 2026: the daily limit counted "would send" lines and blocked later setups ("trades today, all")."""
+    from bots.tradegenome_sentinel.auto.run import Runner
+    from bots.tradegenome_sentinel.tests.test_sentinel_auto_dry import REGISTRY, Src
+    e = executor(tmp_path, Ex())
+    r = Runner(Fixed(doc()), Log(tmp_path / "log.jsonl"), Src([]), REGISTRY, status_path=tmp_path / "s.json",
+               kill_path=tmp_path / "STOP", executor=e, offers_path=tmp_path / "offers.json", approvals_path=tmp_path / "appr")
+    for i in range(7):
+        r.log.write({"key": f"k{i}", "at_ms": NOW, "strategy": "ema-buy-15m", "outcome": "would_send"})
+    assert r._counts("ema-buy-15m", NOW) == (0, 0), "dry decisions are not trades"
+    e.place(offer(), NOW)
+    assert r._counts("ema-buy-15m", NOW) == (1, 1)
+
+
+def test_the_card_worker_tells_cards_off_the_decision_path(tmp_path):
+    import time as _t
+
+    from bots.tradegenome_sentinel.auto.run import Runner
+    from bots.tradegenome_sentinel.tests.test_sentinel_auto_dry import REGISTRY, SIG as DSIG, Src
+
+    class Slow(Src):
+        def tell(self, market, rows, offers=None):
+            _t.sleep(0.3)  # Telegram being slow
+            return super().tell(market, rows, offers)
+    src = Slow([DSIG])
+    r = Runner(Fixed(doc()), Log(tmp_path / "log.jsonl"), src, REGISTRY, status_path=tmp_path / "s.json", kill_path=tmp_path / "STOP")
+    r.start_card_worker()
+    t0 = _t.monotonic()
+    rows = r.step(NOW)
+    assert rows and _t.monotonic() - t0 < 0.25, "the decision does not wait for Telegram"
+    for _ in range(40):
+        if getattr(src, "told", None):
+            break
+        _t.sleep(0.05)
+    assert src.told == [("xau", ["USDT"])]

@@ -50,6 +50,8 @@ class Approver:
         parts = str(cb.get("data")).split("|")
         oid = parts[1] if len(parts) > 1 else ""
         o = offers.load(self.offers_path).get(oid)
+        if o is not None and "markup" not in o:  # the card's buttons live beside the offers (the card worker's file)
+            o = {**o, "markup": offers.markup(oid, self.offers_path.parent / "markup.json")}
         if not o or o.get("state") != "offered" or self.now_ms() > int(o.get("expires_ms", 0)):
             self.typed.pop(oid, None)
             self._answer(cb, "This offer is over (expired, placed or refused).", alert=True)

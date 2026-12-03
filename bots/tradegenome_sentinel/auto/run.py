@@ -26,6 +26,7 @@ LOOK_BACK_MS = 30 * 60_000  # a signal older than this is never logged (start-up
 WALLETS = ("INR", "USDT")
 ACTS_ON = {"one_click"}  # Auto + veto / Auto are locked on the panel (doc 98 §8)
 CARD_RETRIES = 60  # a failed card edit is tried again each pass (5 s) for about 5 minutes
+SLOW_PASS_MS = 3000  # a pass slower than this is logged with where its time went
 
 
 def day_start_ms(now_ms: int) -> int:
@@ -68,6 +69,8 @@ class Runner:
         self.reconciled = False  # doc 99 §5: no approval is acted on until a first reconcile pass read CoinDCX cleanly
         self.reconciled_at: int | None = None
         self.card_retry: dict[tuple, int] = {}  # cards whose edit failed: told again each pass, at most CARD_RETRIES
+        self.cards_q = None  # the card worker's queue (start_card_worker); None = cards told in the pass (tests)
+        self.last_pass: dict = {}
         self.offers_path, self.approvals_path = offers_path or O.OFFERS, approvals_path or O.APPROVALS
         self.map = engines(registry)
         self.windows = windows(registry)
@@ -86,20 +89,38 @@ class Runner:
             os.replace(tmp, self.status_path)
 
     def _counts(self, sid: str, now_ms: int) -> tuple[int, int]:
+        """Trades today = entries really sent to CoinDCX (intent "sent"), not dry-run decisions (owner 3 Dec 2026: the
+        daily limit was counting "would send" lines and blocked later setups)."""
+        if self.executor is None:
+            return 0, 0
         d0 = day_start_ms(now_ms)
-        done = [r for r in self.log.rows if r.get("outcome") in ("would_send", "sent") and int(r.get("at_ms", 0)) >= d0]
-        return sum(1 for r in done if r.get("strategy") == sid), len(done)
+        sent = {r["id"]: r for r in self.executor.intents.rows if r.get("state") == "sent" and int(r.get("at_ms", 0)) >= d0}
+        return sum(1 for r in sent.values() if r.get("strategy") == sid), len(sent)
 
     def step(self, now_ms: int) -> list[dict]:
         """Approvals and resting limits first (also while OFF or STOPPED: a STOP must still cancel a resting limit),
         then new signals."""
+        t, ms = time.monotonic(), {}
+
+        def lap(name):
+            nonlocal t
+            now = time.monotonic()
+            ms[name], t = int((now - t) * 1000), now
         if self.lease is not None:
             self.lease.beat()
+        lap("lease")
         changed = self.repair_all(now_ms)
+        lap("reconcile")
         changed += self.act(now_ms)
+        lap("approvals")
         out = self._decide_all(now_ms)
+        lap("signals")
         self.offer(out, now_ms)
         self.tell(out + changed)
+        lap("cards")
+        self.last_pass = ms
+        if sum(ms.values()) > SLOW_PASS_MS:  # owner 3 Dec: a setup decided 54 s after its card — find where the time goes
+            print("AUTO slow pass", ms, flush=True)
         return out
 
     def _decide_all(self, now_ms: int) -> list[dict]:
@@ -202,10 +223,40 @@ class Runner:
         return [r for r in self.log.rows if oid(r) in moved]
 
     def tell(self, new: list[dict]) -> None:
+        """Hand the card updates to the card worker (never blocks a decision or a ▶ Place: Telegram can take 15 s or
+        fail; owner 3 Dec 2026), or do them here when no worker runs (tests)."""
+        sigs = [(r["market"], r["signal"]["engine"], str(r["signal"]["key"])) for r in new]
+        if self.cards_q is None:
+            self._tell(sigs)
+            return
+        for sig in sigs:
+            self.cards_q.put(sig)
+
+    def start_card_worker(self) -> None:
+        import queue  # noqa: PLC0415
+        import threading  # noqa: PLC0415
+        self.cards_q = queue.Queue()
+
+        def work():
+            while True:
+                try:
+                    first = self.cards_q.get(timeout=5)
+                    sigs = [first]
+                except queue.Empty:
+                    sigs = []
+                while not self.cards_q.empty():
+                    sigs.append(self.cards_q.get_nowait())
+                try:
+                    self._tell(sigs)  # also tries the failed ones again (card_retry), at most every 5 s
+                except Exception as e:  # noqa: BLE001
+                    print("AUTO card worker", repr(e)[:200], flush=True)
+        threading.Thread(target=work, name="auto-cards", daemon=True).start()
+
+    def _tell(self, new_sigs: list[tuple]) -> None:
         """Each signal decided in this pass gets its block on the strategy's own ready message (owner 30 Nov: "this
         card only"), with every wallet's decision for that signal so far. A Telegram failure never stops the job."""
         done = set()
-        todo = [(r["market"], r["signal"]["engine"], str(r["signal"]["key"])) for r in new] + list(self.card_retry)
+        todo = list(new_sigs) + list(self.card_retry)
         for sig in todo:
             if sig in done:
                 continue
@@ -224,11 +275,8 @@ class Runner:
                 else:
                     self.card_retry.pop(sig, None)
                 mine = [oid(x) for x in rows if oid(x) in book]
-                if mine and kb is not None:  # the card's buttons, to put back after the PIN keypad
-                    book = O.load(self.offers_path)
-                    for k in mine:
-                        book[k]["markup"] = kb
-                    O.save(book, self.offers_path)
+                if mine and kb is not None:  # the card's buttons, to put back after the PIN keypad (own file: the
+                    O.save_markup({k: kb for k in mine}, self.offers_path.parent / "markup.json")  # offers stay the job's)
             except Exception as e:  # noqa: BLE001
                 print("AUTO card failed", sig, repr(e)[:200], flush=True)
                 self.card_retry[sig] = self.card_retry.get(sig, 0) + 1
