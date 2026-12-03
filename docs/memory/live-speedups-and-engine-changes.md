@@ -13,10 +13,11 @@ doc 96 speed-ups in the live viewer (3 Dec 2026). Answers never change; each is 
 | B1c rejections reuse | `facts/zones01_reject.py` _Resolver(reuse=) | no | follows automatically |
 | B1d setups target lookup | `setups/zone_setup.py` Targets | ordering only (shares is_candidate / beyond / fact_state with nearest_target) | change P23 in `nearest_target` (+ `target_key`); if the choice is no longer "nearest, ties by id", update Targets too |
 | B3a closed / trading_day cache | `data/sessions.py` | no | auto-off if session times stop being whole hours |
+| B3c finished liquidity lifecycles | `facts/liquidity.py` LifecycleMemo (+ live/source.py _facts) | no (same lifecycle(); keeps only TERMINAL outcomes) | follows automatically; if a NEW terminal event kind is added, add it to `TERMINAL`; if a lifecycle starts reading data after its last event, the memo is wrong (the live check catches it) |
 | B3b regime-0.2 step by step | `state/resumable.py` TfScanner (+ live/source.py _regimes) | YES: a step-by-step mirror of facts/regime.py | change BOTH; only used while regime_version() == regime-0.2 |
 
-Safety net: `live/source.py` compares zones, rejections, setups and regime-0.2 with the full path on the first and
+Safety net: `live/source.py` compares zones, rejections, setups, liquidity facts and regime-0.2 with the full path on the first and
 every 15th build (`Z01_CHECK_EVERY`); a mismatch or an error switches that speed-up off for the process and serves the
-full answer in the same build (`/api/live/build` timings: zones01_reuse, setups_fast, regime02_resumable). The nightly
+full answer in the same build (`/api/live/build` timings: zones01_reuse, setups_fast, liquidity_memo, regime02_resumable). The nightly
 slow tests (04:40 IST) compare the scanners with the batch on full real history and message the ops bot on failure.
 Related: [[deploy-procedure]], [[nifty-into-sentinel]].
