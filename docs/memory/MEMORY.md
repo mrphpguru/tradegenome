@@ -100,3 +100,4 @@ File format: frontmatter `name` (kebab slug) / `description` (one line) / `metad
 - [Deploy procedure](deploy-procedure.md) — VERIFIED 2 Dec: pull live, Feed Guard restart-viewers, restart only units loading changed code (not auto/trail/feed), config:cache, health check
 - [Folders: work / live / experiments](repo-layout-work-live-exp.md) — ~/work/tradegenome edit+test, ~/sentinel/tradegenome pull+restart only, tg-<name> experiments; two venvs, update both (uv)
 - [NIFTY into Sentinel](nifty-into-sentinel.md) — project 2 Dec: registry DONE+LIVE; next bar-by-bar (doc 96) + NSE prep in parallel; NIFTY viewer shadow after B1+B2
+- [Live speed-ups and engine changes](live-speedups-and-engine-changes.md) — READ before changing a facts/regime/zone/setup rule: which doc 96 speed-ups hold a 2nd copy (regime scanners!), all checked live every 15 builds
