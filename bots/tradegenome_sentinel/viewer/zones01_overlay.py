@@ -65,9 +65,9 @@ class Overlay:
     setup_seconds: float | None = None
     setup_inputs_end: datetime | None = None
 
-    def add_setups(self, facts: list[dict], regime: dict, inputs_end: datetime) -> None:
+    def add_setups(self, facts: list[dict], regime: dict, inputs_end: datetime, fast: bool = True) -> None:
         t0 = time.perf_counter()
-        self.setups = zsu.assess_all(self.view, self.rejections or {}, facts, regime, inputs_end)
+        self.setups = zsu.assess_all(self.view, self.rejections or {}, facts, regime, inputs_end, fast)
         self.setup_inputs_end = inputs_end
         self.setup_seconds = round(time.perf_counter() - t0, 1)
 

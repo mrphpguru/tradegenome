@@ -319,3 +319,28 @@ def test_a_wrong_or_failing_regime_scanner_is_switched_off_and_the_batch_served(
     snap2 = src2.rebuild()
     assert snap2["timing"]["regime02_resumable"]["off_reason"].startswith("error: ValueError")
     assert snap2["source"]["regime"] == _full_regime(src2)
+
+
+# ---- doc 96 B1d: setups' fast target lookup is checked live against the reference rule --------------------------------
+
+def test_setups_fast_lookup_is_checked_and_matches_the_reference():
+    src, feed, clock = _fresh(240)
+    stepwise(src, feed, clock, GATED_END + timedelta(minutes=240) + FETCH_DELAY)
+    snap = src.rebuild()
+    s = snap["timing"]["setups_fast"]
+    assert s["on"] and s["check"]["ok"] and s["check"]["count"] == 1
+
+
+def test_a_rule_changed_only_in_the_reference_is_caught_and_the_reference_served(monkeypatch):
+    from bots.tradegenome_sentinel.setups import zone_setup as zsu
+    src, feed, clock = _fresh(240)
+    stepwise(src, feed, clock, GATED_END + timedelta(minutes=240) + FETCH_DELAY)
+    first = src.rebuild()
+    assert any(a.target is not None for rs in (first["zones01"].setups or {}).values() for a in rs), \
+        "the fixture must have setups with a target"
+    monkeypatch.setattr(zsu, "nearest_target", lambda facts, side, ref, t: None)  # a new P23 rule: no target at all
+    src.z01_builds = 14  # the next build (the 15th) is a check build
+    snap = src.rebuild()
+    s = snap["timing"]["setups_fast"]
+    assert not s["on"] and "mismatch" in s["off_reason"]
+    assert all(a.target is None for rs in snap["zones01"].setups.values() for a in rs)  # the reference was served

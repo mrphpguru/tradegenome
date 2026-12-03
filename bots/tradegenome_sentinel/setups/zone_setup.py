@@ -90,12 +90,30 @@ def is_target_kind(f: dict) -> bool:
     return f["kind"] in ("liq.pdh", "liq.pdl") or (f["kind"] in ("liq.level", "liq.pool") and f["tf"] in HTF)
 
 
+TRADE_SIDE = {"long": "buy_side", "short": "sell_side"}  # P23: a long targets buy-side liquidity, a short sell-side
+
+
+def is_candidate(f: dict, side: str) -> bool:
+    """P23's static part: a trade-side target kind (the fact's state and position are checked per lookup)."""
+    return f["side"] == TRADE_SIDE[side] and is_target_kind(f)
+
+
+def beyond(price: Decimal, ref: Decimal, side: str) -> bool:
+    return price > ref if side == "long" else price < ref
+
+
+def target_key(f: dict, ref: Decimal) -> tuple:
+    """P23's choice among the candidates: the nearest to `ref`, ties by fact id."""
+    return abs(Decimal(f["price"]) - ref), f["id"]
+
+
 def nearest_target(facts: list[dict], side: str, ref: Decimal, t_ms: int) -> dict | None:
-    """P23: the nearest active trade-side candidate beyond `ref`; ties by fact id."""
-    want = "buy_side" if side == "long" else "sell_side"
-    beyond = [f for f in facts if f["side"] == want and is_target_kind(f) and fact_state(f, t_ms) == "active"
-              and (Decimal(f["price"]) > ref if side == "long" else Decimal(f["price"]) < ref)]
-    return min(beyond, key=lambda f: (abs(Decimal(f["price"]) - ref), f["id"]), default=None)
+    """P23 — THE rule (the reference): the nearest active trade-side candidate beyond `ref`; ties by fact id. Targets is
+    the fast path for many lookups; it shares is_candidate / beyond / fact_state, and the live viewer compares the two
+    on its first and every 15th build (doc 96 B1d), so a rule change made only here is caught, never served wrong."""
+    hits = [f for f in facts if is_candidate(f, side) and fact_state(f, t_ms) == "active"
+            and beyond(Decimal(f["price"]), ref, side)]
+    return min(hits, key=lambda f: target_key(f, ref), default=None)
 
 
 class Targets:
@@ -107,23 +125,23 @@ class Targets:
 
     def __init__(self, facts: list[dict]) -> None:
         self.by_side = {}
-        for want in ("buy_side", "sell_side"):
-            rows = sorted(((Decimal(f["price"]), f["id"], f) for f in facts if f["side"] == want and is_target_kind(f)),
+        for side in TRADE_SIDE:
+            rows = sorted(((Decimal(f["price"]), f["id"], f) for f in facts if is_candidate(f, side)),
                           key=lambda r: (r[0], r[1]))
-            self.by_side[want] = (rows, [r[0] for r in rows])
+            self.by_side[side] = (rows, [r[0] for r in rows])
 
     def nearest(self, side: str, ref: Decimal, t_ms: int) -> dict | None:
-        rows, prices = self.by_side["buy_side" if side == "long" else "sell_side"]
+        rows, prices = self.by_side[side]
         if side == "long":  # above ref, ascending price; within a price, ascending id
-            for _, _, f in rows[bisect.bisect_right(prices, ref):]:
-                if fact_state(f, t_ms) == "active":
+            for price, _, f in rows[bisect.bisect_right(prices, ref):]:
+                if beyond(price, ref, side) and fact_state(f, t_ms) == "active":
                     return f
             return None
         j = bisect.bisect_left(prices, ref) - 1  # below ref, descending price; within a price, ascending id
         while j >= 0:
             lo = bisect.bisect_left(prices, prices[j], 0, j + 1)
-            for _, _, f in rows[lo:j + 1]:
-                if fact_state(f, t_ms) == "active":
+            for price, _, f in rows[lo:j + 1]:
+                if beyond(price, ref, side) and fact_state(f, t_ms) == "active":
                     return f
             j = lo - 1
         return None
@@ -237,11 +255,12 @@ def assess(q: z.Zone, x: Rejection, facts: list[dict], regime: dict, events: tup
                       zone_state, entry, stop, target, risk, bias, labels, atr5, atr15)
 
 
-def assess_all(view, rejections: dict, facts: list[dict], regime: dict, inputs_end: datetime
+def assess_all(view, rejections: dict, facts: list[dict], regime: dict, inputs_end: datetime, fast: bool = True
                ) -> dict[str, tuple[Assessment, ...]]:
-    """Every rejection of every zone in `view` with C <= inputs_end (the facts / regime build's end)."""
+    """Every rejection of every zone in `view` with C <= inputs_end (the facts / regime build's end). `fast`: targets
+    through Targets (doc 96 B1d); False = the reference nearest_target for every assessment (the live check)."""
     zones = {k.zone.key: k for rows in view.zones.values() for k in rows}
-    targets = Targets(facts)
+    targets = Targets(facts) if fast else None
     out = {}
     for key, rs in rejections.items():
         k = zones[key]

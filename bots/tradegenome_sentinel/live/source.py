@@ -35,6 +35,7 @@ from bots.tradegenome_sentinel.live.feed import LiveFeed
 from bots.tradegenome_sentinel import observer_mtf
 from bots.tradegenome_sentinel.viewer.db_source import day_view
 from bots.tradegenome_sentinel.facts import zones01_reject as zr
+from bots.tradegenome_sentinel.setups import zone_setup as zsu
 from bots.tradegenome_sentinel.facts import zones01_stream as zs
 from bots.tradegenome_sentinel.viewer import zones01_overlay as z01
 from bots.tradegenome_sentinel.viewer import entry_overlay as eo
@@ -238,6 +239,8 @@ class LiveSource:
         self.r02_off: str | None = None
         self.r02_builds = 0
         self.r02_check: dict = {}
+        self.zsu_fast_off: str | None = None  # doc 96 B1d: setups' fast target lookup, checked like the zones
+        self.zsu_check: dict = {}
         self.ez_error: str | None = None  # ez-0.1 entry / exit zones (viewer/entry_overlay.py)
         self._ez_days: dict = {}  # completed live days' payloads, by day start
 
@@ -516,7 +519,17 @@ class LiveSource:
         zones = self._zones01()
         if zones is not None:
             try:  # zsu-0.1 over this build's facts and regime-0.3 rows: rejections closing after `end` wait
-                zones.add_setups(source["facts"], mtf["regime"], end)
+                fast = self.zsu_fast_off is None
+                zones.add_setups(source["facts"], mtf["regime"], end, fast)
+                if fast and (self.z01_builds == 1 or self.z01_builds % Z01_CHECK_EVERY == 0):
+                    t_chk = time.perf_counter()
+                    ref = zsu.assess_all(zones.view, zones.rejections or {}, source["facts"], mtf["regime"], end, False)
+                    ok = ref == zones.setups
+                    self.zsu_check = {"at": datetime.now(UTC).isoformat(), "ok": ok,
+                                      "seconds": round(time.perf_counter() - t_chk, 2), "count": self.zsu_check.get("count", 0) + 1}
+                    if not ok:  # the reference rule wins: fast lookup off for this process, served from now on
+                        self.zsu_fast_off = "mismatch with the reference nearest_target"
+                        zones.setups = ref
             except Exception as e:
                 self.z01_error = f"setups: {type(e).__name__}: {e}"[:300]
         t3 = time.perf_counter()
@@ -529,6 +542,8 @@ class LiveSource:
                 "timing": {"facts_and_regime_02_s": round(t1 - t0, 2), "mtf_s": round(t2 - t1, 2),
                            "zones01_s": round(t3 - t2, 2), "entryzones_s": ez_s,
                            "zones01_setups_s": getattr(zones, "setup_seconds", None) if zones is not None else None,
+                           "setups_fast": {"on": self.zsu_fast_off is None, "off_reason": self.zsu_fast_off,
+                                           "check": self.zsu_check},
                            "regime02_resumable": {"on": self.r02_off is None, "off_reason": self.r02_off,
                                                   "check": self.r02_check},
                            "zones01_reuse": {"on": self.z01_reuse_off is None, "off_reason": self.z01_reuse_off,
