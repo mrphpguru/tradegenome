@@ -44,7 +44,28 @@ def sign(body: dict, secret: str) -> tuple[bytes, str]:
     return payload, hmac.new(secret.encode(), payload, hashlib.sha256).hexdigest()
 
 
+RETRY_PAUSES = (1.0, 3.0)  # a CoinDCX 5xx / timeout is tried again after these pauses (read-only calls: safe to repeat)
+
+
+def transient(e: Exception) -> bool:
+    """CoinDCX's own server failing or not answering — not our keys, not our request."""
+    s = str(e)
+    return "not reachable" in s or any(f"HTTP {c}" in s for c in (500, 502, 503, 504, 520, 521, 522, 524))
+
+
 def call(path: str, params: dict, opener=urllib.request.urlopen, creds: tuple[str, str] | None = None, method: str = "POST"):
+    """One read-only signed call; a transient CoinDCX failure is retried (3 Dec 2026: intermittent HTTP 500 "Something
+    went wrong. We are on it" on futures/trades stopped the whole account sync)."""
+    for pause in (*RETRY_PAUSES, None):
+        try:
+            return _call_once(path, params, opener, creds, method)
+        except AccountError as e:
+            if pause is None or not transient(e):
+                raise
+            time.sleep(pause)
+
+
+def _call_once(path: str, params: dict, opener, creds, method: str):
     if path not in READ_ONLY:
         raise AccountError(f"refused: {path} is not a read-only account endpoint")
     key, secret = creds or credentials()

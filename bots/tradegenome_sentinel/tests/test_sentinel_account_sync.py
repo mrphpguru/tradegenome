@@ -96,3 +96,50 @@ def test_a_market_without_a_journal_strategy_does_not_stop_the_other_markets(mon
     assert sum("no active journal strategy named 'CoinDCX Silver" in x for x in lines) == 1
     am.sync_once(state, False, lines.append)
     assert sum("no active journal strategy" in x for x in lines) == 1  # logged once, not every 15 s
+
+
+def test_coindcx_failing_for_one_market_keeps_its_last_view_and_the_others_carry_on(monkeypatch, tmp_path):
+    """3 Dec 2026: HTTP 500 on futures/trades stopped the whole pass for 36 min; nothing was written for any market."""
+    import json
+    from types import SimpleNamespace as NS
+
+    from bots.tradegenome_sentinel.account import __main__ as am
+    from bots.tradegenome_sentinel.account import client as cl
+    from bots.tradegenome_sentinel.account import lots as lo
+    from bots.tradegenome_sentinel.viewer import journal as jn
+
+    monkeypatch.setattr(jn, "ticket", lambda method, path, body=None: (200, {"strategies": [
+        {"name": "CoinDCX Gold — Discretionary", "version_id": 15}, {"name": "CoinDCX Silver — Discretionary", "version_id": 16}]})
+        if method == "GET" else (200, {"trade": {"id": 1, "added": 0, "status": "closed"}}))
+    monkeypatch.setattr(am, "PAIRS", {"xau": "B-XAU_USDT", "xag": "B-XAG_USDT"})
+    monkeypatch.setattr(am, "STRATEGY_NAMES", {"xau": "CoinDCX Gold", "xag": "CoinDCX Silver"})
+    monkeypatch.setattr(am, "LOTS_VIEW", tmp_path / "lots.json")
+    monkeypatch.setattr(am, "LOT_LEVELS", tmp_path / "levels.json")
+    monkeypatch.setattr(cl, "positions", lambda pairs: [])
+    monkeypatch.setattr(cl, "orders", lambda: [])
+    down = {"xag": False}
+
+    def trades(pair, a, b):
+        if pair == "B-XAG_USDT" and down["xag"]:
+            raise cl.AccountError('CoinDCX refused /exchange/v1/derivatives/futures/trades: HTTP 500 {"message":"We are on it"}')
+        return []
+    monkeypatch.setattr(cl, "trades", trades)
+    monkeypatch.setattr(lo, "link", lambda *a, **k: {})
+    monkeypatch.setattr(lo, "view", lambda *a, **k: {"lots": [{"key": "L1"}]})
+    monkeypatch.setattr(lo, "build", lambda *a, **k: ([NS(key="k", fills=[], closed=True, split=False, direction="long")], 0, None, None))
+    lines, state = [], {}
+    am.sync_once(state, False, lines.append)
+    down["xag"] = True
+    assert am.sync_once(state, False, lines.append) is False
+    view = json.loads((tmp_path / "lots.json").read_text())
+    assert set(view["markets"]) == {"xau", "xag"}                       # gold updated, silver kept
+    assert "HTTP 500" in view["markets"]["xag"]["stale"]["error"] and "stale" not in view["markets"]["xau"]
+    assert "HTTP 500" in view["failing"]["xag"]["error"]
+    assert sum("xag: fills not read" in x for x in lines) == 1
+    since = view["failing"]["xag"]["since_ms"]
+    am.sync_once(state, False, lines.append)
+    assert json.loads((tmp_path / "lots.json").read_text())["failing"]["xag"]["since_ms"] == since   # since the first failure
+    down["xag"] = False
+    am.sync_once(state, False, lines.append)
+    view = json.loads((tmp_path / "lots.json").read_text())
+    assert view["failing"] == {} and "stale" not in view["markets"]["xag"] and any("xag: fills read again" in x for x in lines)

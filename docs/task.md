@@ -19,6 +19,7 @@ Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_t
   maths) with its own settings — one owner of the maths, two owners of the settings.
 
 ## Waiting on the owner
+- **CoinDCX 3 Dec:** positions view old 15:21–15:57 IST was CoinDCX's HTTP 500 outage (their side). Guard now says so instead of restarting our job; sync keeps working markets current. Deployed 3 Dec.
 - **Doc 102 chart story (approved 1 Dec):** stages 1–3 live for all 5 strategies (Story view, Trading chip, Analysis Stories tab). Tap a candle → its stories (LIVE 1 Dec 16:40, all markets). Open: forming in the funnel.
 - **FVG after CHoCH A2 (1 Dec, deployed):** void-on-target + PENDING/ENTERED/VOID cards + chart lines from the setup are live. Watch the next crude/natgas setups' cards; the paper record counts A2 from 1 Dec.
 - **Deploy rule 30 Nov:** restart chart viewers ONLY with `python -m bots.tradegenome_sentinel.feedguard restart-viewers` (Feed Guard, one at a time) — see docs/memory/feedback-restart-viewers-via-feed-guard.md.

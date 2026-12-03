@@ -92,6 +92,15 @@ GUIDES: dict[str, tuple[str, list[str]]] = {
     "coindcx_down": ("CoinDCX's account API does not answer (their outage, or the T40's internet).",
                      ["The guard keeps checking every minute.",
                       "Check the CoinDCX app works; if it does, check the T40's internet."]),
+    "coindcx_side": ("CoinDCX's own server is failing for the trade history Sentinel builds your positions from "
+                     "(their outage: they answer HTTP 5xx / time out). The keys work; nothing on the T40 can fix this.",
+                     ["The guard checks every minute and says FIXED the moment CoinDCX answers again. "
+                      "It does not restart anything: that cannot help.",
+                      "Until then: watch your trades in the CoinDCX app; SLs and TPs already on CoinDCX still work.",
+                      "Markets that still read are kept up to date; a failing market shows its last good view."]),
+    "account_sync_error": ("The account job is running but every pass fails on our side (see the error above).",
+                           ["The guard reports it; a restart does not fix an error that repeats.",
+                            "On the T40: storage/bot-sentinel/logs/account.service.log — tell Claude the error line."]),
     "account_job": ("The account job (sentinel@account) stopped writing the positions view while the keys work.",
                     ["The guard restarts it by itself.",
                      "If that fails: on the T40, journalctl -u sentinel@account; storage/bot-sentinel/logs/account.service.log."]),

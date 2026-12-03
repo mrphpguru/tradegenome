@@ -61,6 +61,25 @@ def lots_age_s() -> float | None:
         return None
 
 
+def account_status() -> dict:
+    """What the account job last said about itself: its last failed pass (account_sync_state.json) and the markets
+    whose fills CoinDCX did not serve (account_lots.json "failing")."""
+    from bots.tradegenome_sentinel.account.lots import LOTS_VIEW  # noqa: PLC0415
+    out: dict = {}
+    for path, key in ((LOTS_VIEW.parent / "account_sync_state.json", "last_error"), (LOTS_VIEW, "failing")):
+        try:
+            out[key] = json.loads(path.read_text(encoding="utf-8")).get(key)
+        except (OSError, ValueError, AttributeError):
+            pass
+    return out
+
+
+def coindcx_side(error: str) -> bool:
+    """CoinDCX's server failing or not answering (not our keys, not our code)."""
+    from bots.tradegenome_sentinel.account.client import transient  # noqa: PLC0415
+    return transient(Exception(error))
+
+
 def refused(e: Exception) -> bool:
     s = str(e)
     return "HTTP 401" in s or "HTTP 403" in s or "Invalid credentials" in s
@@ -68,9 +87,10 @@ def refused(e: Exception) -> bool:
 
 class KeyWatch:
     def __init__(self, board: Board, read=_read, ip=public_ip, lots_age=lots_age_s, restart=None, remind=None,
-                 health_path: Path | None = None) -> None:
+                 health_path: Path | None = None, account=None) -> None:
         from bots.tradegenome_sentinel.feedguard.viewers import restart_unit  # noqa: PLC0415
         self.board, self.read, self.ip, self.lots_age = board, read, ip, lots_age
+        self.account = account or (lambda: {})   # account_status(): the account job's own last error / failing markets
         self.restart = restart or restart_unit
         self.remind = remind  # remind(inc, text): a new ringing message under the incident
         self.last: datetime | None = None
@@ -109,10 +129,10 @@ class KeyWatch:
             problems["coindcx:keys"] = (title, "Both keys: " + "; ".join(lbl for _, lbl in KEYS), cause, kind)
         age = self.lots_age()
         self.health["lots_age_s"] = None if age is None else int(age)
-        if ok_keys == len(KEYS) and (age is None or age > LOTS_STALE.total_seconds()):
-            problems["coindcx:lots"] = ("Sentinel's view of your CoinDCX positions is old",
-                                        "lots view " + ("missing" if age is None else f"{int(age // 60)} min old"),
-                                        "account_job", "account")
+        if ok_keys == len(KEYS):
+            lots = self._lots_problem(now, age)
+            if lots:
+                problems["coindcx:lots"] = lots
         for k in [k for k in self.bad if k.startswith("key:") and self.health.get(k[4:]) == "ok"]:
             del self.bad[k]
 
@@ -125,12 +145,18 @@ class KeyWatch:
                                             or detail))
                 self.board.start(inc, now)
                 self.reminded[k] = now
+            if inc.cause != cause:   # the diagnosis moved (e.g. our job stuck → CoinDCX failing): the message follows
+                inc.act(now, f"diagnosis now: {detail}")
+                inc.cause = cause
+            inc.detail = detail
             if cause == "account_job":
                 self._restart_account(inc, now)
             if self.remind and now - self.reminded.get(k, now) >= REMIND_EVERY:
                 self.reminded[k] = now
                 since = int((now - inc.since).total_seconds() // 60)
-                self.remind(inc, f"🔔 Still not fixed ({since // 60} h {since % 60} min): {inc.title}. "
+                side = (" It is CoinDCX's own server failing (their side) — nothing to restart; the guard says FIXED the "
+                        "moment it answers." if inc.cause == "coindcx_side" else "")
+                self.remind(inc, f"🔔 Still not fixed ({since // 60} h {since % 60} min): {inc.title}.{side} "
                                  "Sentinel cannot see or protect your CoinDCX trades until it is. Steps in the message above.")
             self.board.show(inc, now)
         for k in [k for k in list(self.board.open) if k.startswith("coindcx:") and k not in problems]:
@@ -168,6 +194,39 @@ class KeyWatch:
             os.replace(tmp, self.health_path)
         except OSError:
             pass
+
+    def _lots_problem(self, now: datetime, age: float | None) -> tuple[str, str, str, str] | None:
+        """Why the positions view is old, from what the account job itself reports — before any restart:
+        CoinDCX failing (their side: report, never restart) · our pass failing (report) · the job not writing (restart).
+        3 Dec 2026: CoinDCX answered HTTP 500 on futures/trades for 36 min; the guard blamed the job and restarted it
+        three times for nothing."""
+        title = "Sentinel's view of your CoinDCX positions is old"
+        st = self.account() or {}
+        stale_s = LOTS_STALE.total_seconds()
+        failing = {}
+        for mk, f in (st.get("failing") or {}).items():
+            since = (now.timestamp() * 1000 - int(f.get("since_ms") or 0)) / 1000
+            if since >= stale_s:
+                failing[mk] = (f.get("error") or "", since)
+        if age is not None and age <= stale_s:
+            if not failing:
+                return None
+            names = ", ".join(sorted(failing))
+            err = next(iter(failing.values()))[0]
+            mins = int(max(s for _, s in failing.values()) // 60)
+            cause = "coindcx_side" if all(coindcx_side(e) for e, _ in failing.values()) else "account_sync_error"
+            return (title, f"{names}: last good view {mins} min old — {err[:160]}", cause, "account")
+        what = "lots view " + ("missing" if age is None else f"{int(age // 60)} min old")
+        last = st.get("last_error") or {}
+        try:
+            recent = (now - datetime.fromisoformat(last["utc"])).total_seconds() < 120
+        except (KeyError, TypeError, ValueError):
+            recent = False
+        if recent:   # the job is alive and says why each pass fails
+            err = str(last.get("error") or "")
+            return (title, f"{what} — every pass fails: {err[:160]}",
+                    "coindcx_side" if coindcx_side(err) else "account_sync_error", "account")
+        return (title, what, "account_job", "account")
 
     def _restart_account(self, inc: Incident, now: datetime) -> None:
         if self.restarts and now - self.restarts[-1] < RETRY_EVERY:

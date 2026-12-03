@@ -162,6 +162,8 @@ def sync_once(state: dict, dry: bool, log=print) -> bool:
     from bots.tradegenome_sentinel.account import wallets
     lot_views = {}
     ok = True
+    prev_views = (_read_json(LOTS_VIEW, {}) or {}).get("markets") or {}
+    failing = state.setdefault("failing", {})   # market -> {"error", "since_ms"}: CoinDCX could not give its fills
     for mk, pair in PAIRS.items():
         # one position per wallet (65_TWO_WALLETS.md): each wallet's fills make their own lots and journal trades
         books = {}
@@ -172,8 +174,24 @@ def sync_once(state: dict, dry: bool, log=print) -> bool:
                                                   "sent": {}}))
         since_all = datetime.fromtimestamp(min(s["anchor_ms"] for _, s in books.values()) / 1000, UTC)
         fetched = []
-        for a, b in sync.date_chunks(since_all, now + timedelta(days=1)):
-            fetched += client.trades(pair, a, b)
+        try:
+            for a, b in sync.date_chunks(since_all, now + timedelta(days=1)):
+                fetched += client.trades(pair, a, b)
+        except client.AccountError as e:
+            # one market's fills not served (3 Dec 2026: CoinDCX HTTP 500 for 36 min) must not blank every market:
+            # this one keeps its last good view, marked with the error; the others carry on
+            err = f"{e}"[:300]
+            was = failing.get(mk) or {}
+            failing[mk] = {"error": err, "since_ms": was.get("since_ms") or now_ms}
+            if was.get("error") != err:
+                log(f"{mk}: fills not read — {err}; its last good view is kept")
+            for bk, v in prev_views.items():
+                if bk == mk or bk.startswith(mk + "@"):
+                    lot_views[bk] = {**v, "stale": failing[mk]}
+            ok = False
+            continue
+        if failing.pop(mk, None):
+            log(f"{mk}: fills read again")
         for w, (bk, st) in books.items():
             since = datetime.fromtimestamp(st["anchor_ms"] / 1000, UTC)
             orders = [o for o in sync.merge(fetched, pair, w) if o.first_ms > st["anchor_ms"]]
@@ -250,7 +268,8 @@ def sync_once(state: dict, dry: bool, log=print) -> bool:
                 st["sent"] = {k: v for k, v in st["sent"].items() if any(t.key == k and not t.closed for t in trades)}
     state["last_utc"] = now.isoformat(timespec="seconds")
     if not dry:
-        _write_json(LOTS_VIEW, {"updated_ms": now_ms, "lots_from": lots.LOTS_FROM, "markets": lot_views})
+        _write_json(LOTS_VIEW, {"updated_ms": now_ms, "lots_from": lots.LOTS_FROM, "markets": lot_views,
+                                "failing": dict(failing)})
     return ok
 
 
@@ -289,6 +308,7 @@ def sync_main(argv: list[str]) -> int:
             log("account ledger:", f"{type(e).__name__}: {e}"[:200])
         try:
             sync_once(state, False, log)
+            state.pop("last_error", None)
             save()
             last_err = None
         except Exception as e:  # CoinDCX or the journal unreachable: say it once, keep trying
@@ -296,6 +316,11 @@ def sync_main(argv: list[str]) -> int:
             if msg != last_err:
                 log("sync failed:", msg)
             last_err = msg
+            # the Feed Guard reads this: a sync that FAILS (CoinDCX's side) is not a sync job that STOPPED (ours)
+            was = state.get("last_error") or {}
+            state["last_error"] = {"error": msg, "utc": datetime.now(UTC).isoformat(timespec="seconds"),
+                                   "since_utc": was.get("since_utc") or datetime.now(UTC).isoformat(timespec="seconds")}
+            save()
         time.sleep(LOOP_SECONDS)
 
 

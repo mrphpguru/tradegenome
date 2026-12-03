@@ -38,7 +38,12 @@ def lot_views(path=None, now_ms=None) -> tuple[dict, str | None]:
                 r["manual"] = None
     age = (now_ms or int(time.time() * 1000)) - int(d.get("updated_ms") or 0)
     views = {v.get("book") or v.get("pair"): v for v in (d.get("markets") or {}).values() if v.get("pair")}
-    return views, (f"lots last updated {age // 1000} s ago: is the account-sync job running?" if age > LOTS_STALE_MS else None)
+    if age > LOTS_STALE_MS:
+        return views, f"lots last updated {age // 1000} s ago: is the account-sync job running?"
+    kept = sorted(b for b, v in views.items() if v.get("stale"))
+    if kept:   # a market whose fills CoinDCX did not serve shows its last good view: never act on it as current
+        return views, f"{', '.join(kept)}: CoinDCX did not serve the fills ({views[kept[0]]['stale'].get('error', '')[:120]})"
+    return views, None
 
 
 def live_prices(fetch) -> tuple[dict | None, str | None]:
