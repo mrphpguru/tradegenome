@@ -30,7 +30,7 @@ from bots.tradegenome_sentinel.data.session_series import HISTORY_START, Session
 from bots.tradegenome_sentinel.data.sessions import WEEKEND, bar_closed, closed
 from bots.tradegenome_sentinel.instrument import pipeline
 from bots.tradegenome_sentinel.instrument import profile as ip
-from bots.tradegenome_sentinel.facts.regime import REGIME_TFS, regime
+from bots.tradegenome_sentinel.facts.regime import REGIME_02, REGIME_TFS, regime
 from bots.tradegenome_sentinel.live.feed import LiveFeed
 from bots.tradegenome_sentinel import observer_mtf
 from bots.tradegenome_sentinel.viewer.db_source import day_view
@@ -230,6 +230,14 @@ class LiveSource:
         self.z01_reuse_off: str | None = None
         self.z01_builds = 0
         self.z01_check: dict = {}
+        # doc 96 B3b: the regime-0.2 rows (15M / 1H / 4H) step by step with the proven resumable scanners (the same
+        # rules as the batch regime(); tests/test_sentinel_resumable.py), checked against the full batch on the first
+        # and every Z01_CHECK_EVERY-th build; a mismatch or an error switches them off and serves the full rows.
+        from bots.tradegenome_sentinel.state.resumable import ResumableTf
+        self.r02 = {tf: ResumableTf(tf.label, False, True, trusted_until=gated_end, to_regime=regime_dict) for tf in REGIME_TFS}
+        self.r02_off: str | None = None
+        self.r02_builds = 0
+        self.r02_check: dict = {}
         self.ez_error: str | None = None  # ez-0.1 entry / exit zones (viewer/entry_overlay.py)
         self._ez_days: dict = {}  # completed live days' payloads, by day start
 
@@ -384,6 +392,31 @@ class LiveSource:
             return now
         return min(now, datetime.fromtimestamp(max(avail) / 1000, UTC))
 
+    def _regimes(self, series: dict) -> dict:
+        """regime-0.2 rows per REGIME_TFS: resumable when on (doc 96 B3b), else the full batch; identical either way."""
+        def full() -> dict:
+            return {tf.label: [regime_dict(r) for r in regime(series[tf], definition.regime_version())] for tf in REGIME_TFS}
+        if self.r02_off is not None or definition.regime_version() != REGIME_02:
+            return full()
+        try:
+            for tf, rt in self.r02.items():
+                rt.update(series[tf])
+            out = {tf.label: list(rt.regime_rows) for tf, rt in self.r02.items()}
+        except Exception as e:  # never fails a rebuild: switched off, the full rows are served
+            self.r02_off = f"error: {type(e).__name__}: {e}"[:200]
+            return full()
+        self.r02_builds += 1
+        if self.r02_builds == 1 or self.r02_builds % Z01_CHECK_EVERY == 0:
+            t0 = time.perf_counter()
+            want = full()
+            ok = want == out
+            self.r02_check = {"at": datetime.now(UTC).isoformat(), "ok": ok, "seconds": round(time.perf_counter() - t0, 2),
+                              "count": self.r02_check.get("count", 0) + 1}
+            if not ok:
+                self.r02_off = "mismatch with the full regime-0.2 rows"
+                return want
+        return out
+
     def _zones01(self):
         """zone-0.1 of the recorded stream at the processing instant T (the feed clock): every row carries `known_at`
         from the LiveCache fetch times, so nothing is shown before it was knowable. A failure is surfaced, never fatal."""
@@ -473,8 +506,7 @@ class LiveSource:
         with definition.active(LIVE_DEFINITION):
             series = self._series(m1, end)
             facts = pipeline.facts(self.profile, series)  # = liquidity + zone facts, ordered; gold's values by default
-            regimes = {tf.label: [regime_dict(r) for r in regime(series[tf], definition.regime_version())]
-                       for tf in REGIME_TFS}
+            regimes = self._regimes(series)
             t1 = time.perf_counter()
             # regime-0.3 + struct-0.1 display layer (24_…): per-timeframe cache, recomputed only when a timeframe changes
             mtf_series = {**series, Timeframe.M30: observer_mtf.series_m30(m1, end, start=self.history_start)}
@@ -497,6 +529,8 @@ class LiveSource:
                 "timing": {"facts_and_regime_02_s": round(t1 - t0, 2), "mtf_s": round(t2 - t1, 2),
                            "zones01_s": round(t3 - t2, 2), "entryzones_s": ez_s,
                            "zones01_setups_s": getattr(zones, "setup_seconds", None) if zones is not None else None,
+                           "regime02_resumable": {"on": self.r02_off is None, "off_reason": self.r02_off,
+                                                  "check": self.r02_check},
                            "zones01_reuse": {"on": self.z01_reuse_off is None, "off_reason": self.z01_reuse_off,
                                              "reused": self.z01_reuse.reused, "full": self.z01_reuse.full,
                                              "check": self.z01_check},

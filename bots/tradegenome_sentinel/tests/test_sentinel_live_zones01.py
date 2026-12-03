@@ -272,3 +272,50 @@ def test_a_wrong_reused_rejection_result_is_caught_too(monkeypatch):
     r = snap["timing"]["zones01_reuse"]
     assert not r["on"] and "mismatch" in r["off_reason"]
     assert snap["zones01"].rejections == zr.evaluate(stream, snap["zones01"].view, src.z01_start)
+
+
+# ---- doc 96 B3b: the live regime-0.2 rows step by step with the resumable scanners, checked against the batch -------
+
+def _full_regime(src):
+    from bots.tradegenome_sentinel import definition
+    from bots.tradegenome_sentinel.facts.regime import REGIME_TFS, regime
+    from bots.tradegenome_sentinel.live.source import LIVE_DEFINITION, regime_dict
+    m1 = src.merged_m1()
+    end = max(m1) + timedelta(minutes=1)
+    with definition.active(LIVE_DEFINITION):
+        series = src._series(m1, end)
+        return {tf.label: [regime_dict(r) for r in regime(series[tf], definition.regime_version())] for tf in REGIME_TFS}
+
+
+def test_live_regime_02_rows_are_resumable_and_equal_the_batch_at_every_build():
+    src, feed, clock = _fresh(120)
+    for k in range(20, 121, 7):
+        stepwise(src, feed, clock, GATED_END + timedelta(minutes=k) + FETCH_DELAY)
+        snap = src.rebuild()
+        assert snap["source"]["regime"] == _full_regime(src), k
+    r = snap["timing"]["regime02_resumable"]
+    assert r["on"] and r["off_reason"] is None and r["check"]["ok"] and r["check"]["count"] >= 1
+    assert sum(rt.stats["appended"] for rt in src.r02.values()) > 0
+
+
+def test_a_wrong_or_failing_regime_scanner_is_switched_off_and_the_batch_served(monkeypatch):
+    src, feed, clock = _fresh(60)
+    stepwise(src, feed, clock, GATED_END + timedelta(minutes=60) + FETCH_DELAY)
+    tf = next(iter(src.r02))
+    real = src.r02[tf].update
+
+    def wrong(series):
+        out = real(series)
+        src.r02[tf].regime_rows.append({"label": "bogus"})
+        return out
+    monkeypatch.setattr(src.r02[tf], "update", wrong)
+    snap = src.rebuild()  # build 1 is always checked
+    assert snap["timing"]["regime02_resumable"]["on"] is False and "mismatch" in snap["timing"]["regime02_resumable"]["off_reason"]
+    assert snap["source"]["regime"] == _full_regime(src)
+
+    src2, feed2, clock2 = _fresh(45)
+    stepwise(src2, feed2, clock2, GATED_END + timedelta(minutes=45) + FETCH_DELAY)
+    monkeypatch.setattr(src2.r02[next(iter(src2.r02))], "update", lambda s: (_ for _ in ()).throw(ValueError("x")))
+    snap2 = src2.rebuild()
+    assert snap2["timing"]["regime02_resumable"]["off_reason"].startswith("error: ValueError")
+    assert snap2["source"]["regime"] == _full_regime(src2)

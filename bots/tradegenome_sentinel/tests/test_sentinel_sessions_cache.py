@@ -29,6 +29,7 @@ def _check(start: datetime, minutes: int) -> int:
     t, n = start, 0
     for _ in range(minutes):
         assert sessions.closed(t) == sessions._closed(t), (definition.current(), t)
+        assert sessions.trading_day(t) == sessions._trading_day(t), (definition.current(), t)
         t += MIN
         n += 1
     return n
@@ -37,6 +38,7 @@ def _check(start: datetime, minutes: int) -> int:
 @pytest.mark.parametrize("version", sorted(definition.CLOSED_TRADING_DAYS))
 def test_cached_closed_equals_the_direct_calculation_every_minute(version):
     sessions._BY_HOUR.clear()
+    sessions._DAY_BY_HOUR.clear()
     with definition.active(version):
         days = sorted(set(definition.closed_trading_days()) | set(_dst_days(range(2025, 2028))))
         checked = 0

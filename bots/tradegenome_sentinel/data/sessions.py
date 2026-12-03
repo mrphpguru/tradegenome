@@ -82,11 +82,29 @@ def last_open_start(t: datetime) -> datetime:
     raise ValueError(f"no session open found before {t}")
 
 
+_DAY_BY_HOUR: dict[tuple[datetime, str], date | None] = {}
+
+
 def trading_day(t: datetime) -> date | None:
-    """Trading day of instant `t`, or None inside a closed window."""
-    if closed(t):
+    """Trading day of instant `t`, or None inside a closed window. Constant within a UTC hour like closed() (the day
+    turns at 18:00 New York, a whole hour), so cached the same way (doc 96 B3a; exact, tests/test_sentinel_sessions_cache.py)."""
+    t = require_utc(t)
+    if not _HOURLY:
+        return _trading_day(t)
+    key = (t.replace(minute=0, second=0, microsecond=0), definition.current())
+    hit = _DAY_BY_HOUR.get(key, _MISS)
+    if hit is _MISS:
+        if len(_DAY_BY_HOUR) > 100_000:
+            _DAY_BY_HOUR.clear()
+        hit = _DAY_BY_HOUR[key] = _trading_day(key[0])
+    return hit
+
+
+def _trading_day(t: datetime) -> date | None:
+    """The direct calculation behind trading_day()."""
+    if _closed(t):
         return None
-    ny = require_utc(t).astimezone(NEW_YORK)
+    ny = t.astimezone(NEW_YORK)
     return ny.date() + timedelta(days=1) if ny.time() >= OPEN else ny.date()
 
 
