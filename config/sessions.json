@@ -215,7 +215,21 @@
      "close": "15:30",
      "source": "NSE circular 19 Oct 2026, reported by Goodreturns / Outlook Money"
     }
-   }
+   },
+   "session_eras_about": "Dated changes to the NORMAL NSE day (doc 103, 4 Dec 2026): breaks inside 09:15-15:30 when no reliable index value is printed. 3 Aug - 6 Dec 2026, NSE's Closing Auction Session began at 15:15 and the NIFTY index minutes 15:15-15:19 are missing from the main feed (SmartAPI) on most days (Fyers sometimes); from 7 Dec 2026 the auction moves to 15:30-15:40 and continuous trading runs to 15:30 (check the first days' data). Sources: NSE CAS circulars via ETV Bharat / Sahi / Bloomberg (Aug, Nov 2026).",
+   "session_eras": [
+    {
+     "from": "2026-08-03",
+     "to": "2026-12-06",
+     "breaks": [
+      [
+       "15:15",
+       "15:20"
+      ]
+     ],
+     "why": "Closing Auction Session order entry: no reliable NIFTY index print"
+    }
+   ]
   },
   "mcx": {
    "about": "Default MCX hours (Laravel): 09:00 open; the close follows the indian.mcx rule (23:30 / 23:55), 23:30 kept as the stored default. The database trading calendar is the authority per date.",

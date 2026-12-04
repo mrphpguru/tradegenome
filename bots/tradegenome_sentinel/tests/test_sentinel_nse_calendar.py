@@ -122,3 +122,40 @@ def test_the_dr_saturday_break_and_the_sunday_muhurat():
     m1 = _minutes(sun, (14, 20), (15, 30))
     h1 = _series(m1, Timeframe.H1, ist(sun, 15, 30), ist(sun, 9, 0))
     assert [(_hm(e), e.valid) for e in h1.entries] == [("14:20", True), ("15:20", True)]   # the short last bar 15:20-15:29
+
+
+def test_the_2026_closing_auction_era_makes_15_15_to_15_20_a_break_until_6_dec():
+    rows = {date(2026, 12, 4): Day(True, *N), date(2026, 12, 7): Day(True, *N), date(2026, 7, 31): Day(True, *N)}
+    cal = NseCalendar(rows)
+    fri, mon, jul = date(2026, 12, 4), date(2026, 12, 7), date(2026, 7, 31)
+    assert cal.closed(ist(fri, 15, 17)) == BREAK and cal.closed(ist(fri, 15, 20)) is None
+    assert cal.closed(ist(mon, 15, 17)) is None and cal.closed(ist(jul, 15, 17)) is None   # after the era / before it
+    m1 = {t: b for t, b in _minutes(fri, (9, 15), (15, 30)).items() if not ist(fri, 15, 15) <= t < ist(fri, 15, 20)}
+    with calendars.active(cal):
+        h1 = build(Timeframe.H1, m1, {Timeframe.H1: aggregate(m1, Timeframe.H1)}, ist(fri, 15, 30), start=ist(fri, 9, 15))
+    last = h1.entries[-1]
+    assert _hm(last) == "15:15" and last.valid and last.bar.open == m1[ist(fri, 15, 20)].open
+
+
+def test_from_db_reads_laravels_text_flags_and_mysql_times():
+    """special_session is a varchar holding '0' / '1'; MySQL TIME arrives as a timedelta (4 Dec 2026: '0' was read as
+    special, so the closing-auction era never applied)."""
+    from bots.tradegenome_sentinel.data import nse_calendar as nc
+
+    class Cur:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def execute(self, *a): pass
+        def fetchall(self):
+            return [(date(2026, 12, 3), 1, timedelta(hours=9, minutes=15), timedelta(hours=15, minutes=30), "0"),
+                    (date(2026, 11, 24), 0, timedelta(hours=9, minutes=15), timedelta(hours=15, minutes=30), "0"),
+                    (date(2026, 11, 8), 1, timedelta(hours=14, minutes=20), timedelta(hours=15, minutes=30), "1")]
+
+    class Conn:
+        def cursor(self): return Cur()
+
+    cal = nc.from_db(Conn())
+    assert cal.rows[date(2026, 12, 3)] == Day(True, *N, False)
+    assert cal.rows[date(2026, 11, 24)].trading is False
+    assert cal.rows[date(2026, 11, 8)].special and cal.rows[date(2026, 11, 8)].open == time(14, 20)
+    assert cal.closed(ist(date(2026, 12, 3), 15, 17)) == BREAK   # the era applies to a normal day

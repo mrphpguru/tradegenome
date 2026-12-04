@@ -45,6 +45,8 @@ class NseCalendar(Calendar):
         cat = catalog if catalog is not None else _sc.market("nse")
         self.default = (_hm(cat["open"]), _hm(cat["close"]))
         self.special = {date.fromisoformat(d): v for d, v in (cat.get("special_sessions") or {}).items()}
+        self.eras = [(date.fromisoformat(e["from"]), date.fromisoformat(e["to"]), tuple((_hm(a), _hm(b)) for a, b in e["breaks"]))
+                     for e in (cat.get("session_eras") or [])]
         self.rows = dict(rows)
         for d, sp in self.special.items():  # the catalog's breaks inside a special session (the table holds open/close)
             r = self.rows.get(d)
@@ -54,6 +56,14 @@ class NseCalendar(Calendar):
 
     # ---- one day ----------------------------------------------------------------------------------------------------
     def day(self, d: date) -> Day:
+        r = self._day(d)
+        if r.trading and not r.special:  # a dated era's breaks inside a normal day (session_eras: the 2026 closing auction)
+            extra = tuple(b for lo, hi, br in self.eras if lo <= d <= hi for b in br)
+            if extra:
+                return Day(True, r.open, r.close, False, r.breaks + extra)
+        return r
+
+    def _day(self, d: date) -> Day:
         r = self.rows.get(d)
         if r is not None:
             return r
@@ -156,5 +166,7 @@ def from_db(conn, segment: str = "NSE_IDX") -> NseCalendar:
             s = int(v.total_seconds())
             return time(s // 3600, (s % 3600) // 60)
         return _hm(str(v))
+    def flag(v) -> bool:  # special_session is a varchar holding '0' / '1' (Laravel's boolean); bool('0') would be True
+        return str(v).strip().lower() not in ("", "0", "false", "none", "null")
     return NseCalendar({(d if isinstance(d, date) else date.fromisoformat(str(d)[:10])):
-                        Day(bool(tr), tm(o), tm(cl), bool(sp)) for d, tr, o, cl, sp in rows})
+                        Day(flag(tr), tm(o), tm(cl), flag(sp)) for d, tr, o, cl, sp in rows})
