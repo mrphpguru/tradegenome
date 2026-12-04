@@ -37,7 +37,7 @@ sure, ask the owner. Mistake that created this page: [[feedback-check-existing-f
 | Use a **broker** | NSE: Kotak Neo sidecar (`sidecar/`, KN-1). Crypto: CoinDCX (Sentinel `account/`). Alt: SmartAPI, Fyers | `docs/KN-1_KOTAK_NEO_FEED.md`, docs 36/38 |
 | **Run tests** | Targeted files only (memory `run-targeted-tests-only`), in the WORK copy. Full real-history proofs are marked `slow` and skipped by default: run them with `--slow` (about 30 min or more); they run every night at 04:40 IST (`ops/linux/run_slow_tests.sh`, `sentinel-slowtests.timer`, log `storage/bot-sentinel/logs/slow_tests.log`, ops Telegram on failure). After `requirements.txt` changes, update the work copy's venv too: `uv pip install --python bots/.venv/bin/python -r bots/tradegenome_sentinel/requirements.txt` (the venv has no pip; experiments run on the live venv) | `bots/tradegenome_sentinel/tests/conftest.py` |
 | **Deploy** a change to the T40 | Verified checklist: pull, Feed Guard viewer restart, only the units that load changed code, config:cache, health | memory `deploy-procedure` |
-| Continue **NIFTY into Sentinel** | Registry done + live; next doc 96 bar-by-bar + NSE prep in parallel | memory `nifty-into-sentinel`, docs/task.md |
+| Continue **NIFTY into Sentinel** (live like gold) | doc 96 speed work done; build per doc 103 (7 steps, per-market calendar first) | `docs/AiBot/TradeGenomeSentinel/103_NIFTY_LIVE_MARKET_PLAN.md`, memory `nifty-into-sentinel` |
 | Build any **screen** | Design system DS-1 | `docs/DESIGN_SYSTEM.md` |
 | Know Laravel vs Sentinel ownership | Laravel = product shell + system of record; Sentinel = every engine/worker | `docs/ONE_PRODUCT_PLAN.md` |
 

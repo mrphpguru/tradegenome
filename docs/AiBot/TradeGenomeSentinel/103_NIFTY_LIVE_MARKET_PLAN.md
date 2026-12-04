@@ -1,0 +1,51 @@
+# 103 · NIFTY as a live Sentinel market (like gold)
+
+Status: **plan, owner-approved direction (4 Dec 2026: "make it live as gold"; "follow your recommendation and industry
+standard")**. Implements doc 14 P5 and doc 96's goal (room for NIFTY). Memory: `nifty-into-sentinel`.
+
+## 1 · What "live like gold" means
+
+| | First release | Later |
+|---|---|---|
+| Live chart page `/s/nifty/` (all timeframes, replay, saved days), bias / regime, structure, zones, liquidity, setups | yes | |
+| Home page, phone link, Feed Guard watch | yes | |
+| Telegram alerts on levels / zones | after a clean data-quality (gate) report, a few days | yes |
+| Strategy alerts (EMA5, FVG…) | none: gold's edges are not NIFTY's; each strategy via doc 81 | per strategy |
+| One-click / auto trading | no: needs Kotak order placement + SEBI retail-algo check | owner decision |
+
+## 2 · The finding that shapes the build: bar alignment
+
+Sentinel aligns every bar to UTC clock boundaries (`data/bars.bucket_open`, epoch-aligned; 19 modules use it). That
+matches gold. For NSE (IST = UTC+5:30) it would give a 1H bar 08:30–09:30 IST holding only 09:15–09:30, then
+09:30–10:30…; 30M and 4H are off too (only 15M lines up). Kite / TradingView anchor NSE intraday bars to the session
+open: 09:15–10:15 … 14:15–15:15, then 15:15–15:30. A chart that disagrees with Kite misleads the trader.
+
+## 3 · Decisions (industry standard; owner delegated 4 Dec)
+
+| # | Decision | Why |
+|---|---|---|
+| N1 | **One calendar object per market** (`Calendar`: closed, trading_day, session open/close, next trading day, bar anchor), the way exchange-calendar libraries model exchanges. Each viewer process is one market (doc 31 principle 4), so the process sets its market's calendar once at start; a module that serves several markets switches it in a scoped block (the existing `definition.active()` pattern). Modules keep calling `sessions.closed(...)` etc., which ask the active calendar. | Smallest blast radius on 17 modules; gold stays byte-identical (its calendar is today's code). Explicit calendar parameters can follow module by module later. |
+| N2 | **NSE bars anchored to the session open (09:15 IST)**: 1H = 09:15–10:15 … 15:15–15:30 (short last bar); 30M / 4H likewise from 09:15; 15M is the same either way. Gold keeps epoch alignment. The calendar owns `bucket_open`. | Matches Kite / TradingView, what the trader reads. |
+| N3 | **Trading days and hours from Laravel's `trading_calendar`** (the authority per date: holidays, special / muhurat sessions), catalog `config/sessions.json` `nse` (09:15–15:30) as the default; **D-N1 backfills it to Aug 2021 from the data** (bhavcopy days + NIFTY 1M bars; the 8 days with option files but no bars are examined there). Sentinel reads it from MySQL at start and refreshes daily. | One owner (Laravel), no second calendar. |
+| N4 | **Closing Auction Session (from 3 Aug 2026)**: 15:15–15:30 minutes are kept as NSE publishes them (official index values), part of the session; the chart marks the window. Strategy research decides per rule whether to use them. | Data stays exact; no silent removal. |
+| N5 | **Index for the chart and facts; front-month future beside it** for volume / OI (doc 14 D3). Tick 0.05. Gold's point values scaled by NIFTY's measured volatility ratio (as silver ÷32.4, crude ÷20.2). | Same method as the other markets. |
+| N6 | **Live data**: NIFTY 1M from `instrument_bars` (Laravel writes it every minute; SmartAPI / Fyers / Kotak, no vendor mixing). No CoinDCX feed worker. | One store (doc 14 P3). |
+
+## 4 · Build steps (each proven before the next; gold identical at every step)
+
+1. **Calendar abstraction** — `Calendar` interface; `CmeCalendar` = today's `data/sessions.py` (moved, not changed); the
+   session functions and `bucket_open` ask the active calendar; default CME. Proof: every existing test + the slow
+   real-history suite unchanged; the per-hour caches keyed by calendar too.
+2. **NseCalendar** — catalog hours + Laravel `trading_calendar` days (special sessions), session-anchored bucket_open,
+   closing-auction window. D-N1 backfill (Laravel side) to Aug 2021. Tests on real NSE days: holidays, muhurat,
+   special Saturdays, DST irrelevance, the 1H 09:15 anchor; NIFTY 1M bars aggregate to Kite's bars.
+3. **Reuse assumptions** — B1/B3 rely on "every bar fits a 4H epoch block"; for NSE the block is the trading day
+   (no bar crosses it). Generalise the cut to the calendar's block; prove identical for gold.
+4. **NIFTY identity + profile** — from Laravel `instruments` (index + front future), registry row `nifty`
+   (`config/markets.json`), profile units by volatility ratio, history start Aug 2021.
+5. **Live reader** — NIFTY minutes from `instrument_bars` for the viewer (archive + live), arrival times recorded.
+6. **Viewer service** `sentinel@viewer-nifty`, app map slug `nifty`, Feed Guard / feed watch entry — all from the
+   registry. Measure T40 CPU / RAM (a viewer ~1–1.5 GB) before enabling.
+7. **Go live** (chart, no alerts) → gate report → level / zone alerts.
+
+Not in this plan: strategies on NIFTY (doc 81), Kotak trading, BANK NIFTY (after NIFTY, same path).
