@@ -21,3 +21,6 @@ every 15th build (`Z01_CHECK_EVERY`); a mismatch or an error switches that speed
 full answer in the same build (`/api/live/build` timings: zones01_reuse, setups_fast, liquidity_memo, regime02_resumable). The nightly
 slow tests (04:40 IST) compare the scanners with the batch on full real history and message the ops bot on failure.
 Related: [[deploy-procedure]], [[nifty-into-sentinel]].
+
+All of them are proven exact under the NSE calendar too (doc 103 step 3, tests/test_sentinel_nse_reuse.py). Any new
+process-wide cache of a calendar-dependent answer must carry `calendars.current().key` in its key (zones01 does).

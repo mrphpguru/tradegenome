@@ -40,7 +40,8 @@ open: 09:15–10:15 … 14:15–15:15, then 15:15–15:30. A chart that disagree
    sessions; closing-auction era 3 Aug-6 Dec 2026; real NIFTY bars start at Kite's times). Was planned as:  catalog hours + Laravel `trading_calendar` days (special sessions), session-anchored bucket_open,
    closing-auction window. D-N1 backfill (Laravel side) to Aug 2021. Tests on real NSE days: holidays, muhurat,
    special Saturdays, DST irrelevance, the 1H 09:15 anchor; NIFTY 1M bars aggregate to Kite's bars.
-3. **Reuse assumptions** — B1/B3 rely on "every bar fits a 4H epoch block"; for NSE the block is the trading day
+3. **Reuse assumptions** — DONE 4 Dec (tests/test_sentinel_nse_reuse.py: zones, rejections, live series, liquidity
+   memo and regime scanners exact under NSE; zone caches keyed by calendar). Was planned as:  B1/B3 rely on "every bar fits a 4H epoch block"; for NSE the block is the trading day
    (no bar crosses it). Generalise the cut to the calendar's block; prove identical for gold.
 4. **NIFTY identity + profile** — from Laravel `instruments` (index + front future), registry row `nifty`
    (`config/markets.json`), profile units by volatility ratio, history start Aug 2021.
