@@ -104,14 +104,14 @@ class Profile:
                 "periods": {k: [a.isoformat(), b.isoformat() if b else None] for k, (a, b) in self.periods.items()}}
 
 
-def _venue(key: str) -> dict:
+def _venue(key: str, venue_file: str = "coindcx") -> dict:
     """The market's facts from the platform's venue contract (contracts/venues/coindcx.json — the file Laravel onboards
     the instruments from, ONE_PRODUCT_PLAN C3): name, CoinDCX pair, quote currency, tick, display decimals. Everything
     the engine decides (fees, risk, units, periods, storage, the identities saved results are fingerprinted with) stays
     here."""
     import json
     from pathlib import Path
-    venue = json.loads((Path(__file__).resolve().parents[3] / "contracts" / "venues" / "coindcx.json").read_text(encoding="utf-8"))
+    venue = json.loads((Path(__file__).resolve().parents[3] / "contracts" / "venues" / f"{venue_file}.json").read_text(encoding="utf-8"))
     return next(m for m in venue["markets"] if m["key"] == key)
 
 
@@ -323,7 +323,56 @@ def _eth() -> Profile:
                    "Measured 2026-11-10 (CoinDCX 1M, 1 Apr - 20 Oct): median price 2,172.6, ATR(5M) 3.59; ratio ETH/XAU 1.10.")
 
 
-PROFILES = {p.key: p for p in (_gold(), _natgas(), _silver(), _crude(), _btc(), _eth())}
+# NIFTY (doc 103 step 4, 4 Dec 2026): gold's unit values x 6.12, the measured volatility ratio (median ATR(5M) over
+# 1 Apr - 10 Oct 2026, the end of gold's cache: NIFTY 21.51 (index session minutes, instrument_bars) / gold 3.514
+# (CoinDCX cache); 5M range ratio 6.26). On NSE's 0.05 tick, one tick minimum.
+NIFTY_SCALE = Decimal("6.12")
+
+
+def _nifty() -> Profile:
+    v = _venue("nifty", "nse")
+    tick = Decimal(v["tick"])
+    root = "storage/bot-sentinel/instruments/nifty"
+
+    def u(gold: str) -> Decimal:
+        x = (Decimal(gold) * NIFTY_SCALE / tick).to_integral_value() * tick
+        return max(x, tick) if Decimal(gold) else Decimal(0) * tick
+    start = datetime(2021, 8, 20, 9, 15, tzinfo=IST)  # the first NIFTY 1M minute in instrument_bars
+    sealed = datetime(2026, 8, 1, tzinfo=IST)
+    return Profile(
+        key="nifty", name=v["name"], status=PROPOSED,
+        spec=InstrumentSpec(instrument_id="nse:NIFTY", venue="nse", symbol=v["pair"], quote_ccy=v["quote_ccy"],
+                            tick_size=tick, price_scale=2, contract_multiplier=None, multiplier_verified=False,
+                            spec_version="nse-nifty-1"),
+        feed_pair=v["pair"], display_decimals=v["display_decimals"], fee_rate=Decimal("0"), fee_confirmed=False,
+        risk_policy=RiskPolicy(version="nifty-proposed-1", min_room=u("10.00"), min_rr=Decimal("1.5"),
+                               stop_sanity_atr=("15M", Decimal("0.25")), max_entries_per_day=4,
+                               daily_stop_r=Decimal("-3"), max_hold=timedelta(hours=3)),
+        calendar="nse (data/nse_calendar: Laravel trading_calendar NSE_IDX + config/sessions.json markets.nse; "
+                 "bars anchored at the 09:15 open, doc 103 N2)",
+        history_start=start,
+        periods={"development": (start, sealed), "sealed": (sealed, None)},
+        units=UnitParams(tick=tick, ez_stop_buffer=u("0.5"), pool_floor=u("0.20"),
+                         slippage_rows=tuple(u(x) for x in ("0.00", "0.10", "0.25", "0.50")),
+                         primary_slippage=u("0.10"), zsu_slippage=u("0.25"), zsu_buffer_min=u("0.20"),
+                         parity_material=u("0.10")),
+        storage=Storage(native=f"{root}/native", cache_1m=f"{root}/cache/nifty_1m.json", live_1m=f"{root}/live/1m",
+                        observer=f"{root}/observer", research=f"{root}/research"),
+        notes=(
+            "Measured 2026-12-04 (1 Apr - 10 Oct 2026): NIFTY median price 23,975, ATR(5M) 21.51 (~430 ticks) on 9,725 "
+            "session 5M bars; gold ATR(5M) 3.514; ratio NIFTY/XAU 6.12 (5M range 6.26).",
+            "The chart's series is the index (Laravel instruments NSE:NIFTY:INDEX; 1M from 20 Aug 2021). The front-month "
+            "future (NSE:NIFTY:FUT:<expiry>, 1M from Aug 2026) is shown beside it for volume / OI (doc 103 N5).",
+            "Data: instrument_bars, one canonical series (doc 18): SmartAPI first, Fyers a labelled live fallback only "
+            "(Fyers misses the 15:29 closing-auction price, doc 103 4b). No CoinDCX feed, account sync or venue archive.",
+            "Fee 0: the index is not traded. A strategy's instrument (future / options) brings its own costs (doc 81).",
+            "Periods as the other markets: development to 31 Jul 2026, sealed from 1 Aug. forward_from is set at go-live.",
+            "Building (config/markets.json stage): no viewer, alerts or feed watch until doc 103 steps 5-7.",
+        ),
+    )
+
+
+PROFILES = {p.key: p for p in (_gold(), _natgas(), _silver(), _crude(), _btc(), _eth(), _nifty())}
 DEFAULT = "xau"
 
 

@@ -4,6 +4,9 @@ Every module asks this module which markets exist and what each one is called, w
 archived. Identity (pair, display decimals) comes from the market's venue contract (contracts/venues/<venue>.json, the
 file Laravel onboards from) and engine facts from instrument/profile.py; neither is repeated in the registry.
 
+A row with "stage": "building" (doc 103: NIFTY while it is being built) exists for get() / every() only: all(), keys()
+and the CLI — what viewers, the feed watch, the home page, install.sh and the alert store run — list live markets.
+
 CLI (for shell scripts):  python -m bots.tradegenome_sentinel.markets keys | viewers | archive
 """
 from __future__ import annotations
@@ -36,6 +39,11 @@ class Market:
     archive_first_day: date | None  # None = gold's legacy archive constants
     account_strategy: str | None
     account_backfill_from: str | None
+    stage: str = "live"  # "building": nothing runs it yet (see the module docstring)
+
+    @property
+    def live(self) -> bool:
+        return self.stage == "live"
 
 
 @lru_cache(maxsize=None)
@@ -51,18 +59,27 @@ def _row(r: dict) -> Market:
                   name=r["name"], slug=r["slug"], port=r["port"], alert_near=r["alert_near"],
                   alert_level_near=r["alert_level_near"], watch_name=r["watch_name"], archive_name=arc.get("name"),
                   archive_first_day=date.fromisoformat(first) if first else None,
-                  account_strategy=acc.get("strategy"), account_backfill_from=acc.get("backfill_from"))
+                  account_strategy=acc.get("strategy"), account_backfill_from=acc.get("backfill_from"), stage=r.get("stage", "live"))
 
 
 @lru_cache(maxsize=1)
-def all() -> tuple[Market, ...]:  # noqa: A001 - the registry's natural name
+def every() -> tuple[Market, ...]:
+    """Every row, building ones included."""
     rows = json.loads(PATH.read_text(encoding="utf-8"))["markets"]
     out = tuple(_row(r) for r in rows)
     for field in ("key", "port", "slug"):
         seen = [getattr(m, field) for m in out]
         if len(seen) != len(set(seen)):
             raise ValueError(f"config/markets.json: duplicate {field} in {seen}")
+    bad = [m.key for m in out if m.stage not in ("live", "building")]
+    if bad:
+        raise ValueError(f"config/markets.json: unknown stage for {bad}")
     return out
+
+
+def all() -> tuple[Market, ...]:  # noqa: A001 - the registry's natural name
+    """The live markets: what runs."""
+    return tuple(m for m in every() if m.live)
 
 
 def keys() -> tuple[str, ...]:
@@ -70,10 +87,10 @@ def keys() -> tuple[str, ...]:
 
 
 def get(key: str) -> Market:
-    for m in all():
+    for m in every():
         if m.key == key:
             return m
-    raise KeyError(f"unknown market {key!r}; known: {', '.join(keys())}")
+    raise KeyError(f"unknown market {key!r}; known: {', '.join(m.key for m in every())}")
 
 
 def main(argv: list[str]) -> int:

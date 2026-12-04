@@ -78,8 +78,8 @@ def test_natural_gas_is_approved_with_its_own_data_identity_and_periods():
 
 
 def test_profiles_are_looked_up_by_key_and_unknown_markets_are_refused():
-    assert ip.get() is GOLD and set(ip.PROFILES) == {"xau", "natgas", "xag", "cl", "btc", "eth"}
-    with pytest.raises(KeyError, match="unknown instrument 'silver'; known: btc, cl, eth, natgas, xag, xau"):
+    assert ip.get() is GOLD and set(ip.PROFILES) == {"xau", "natgas", "xag", "cl", "btc", "eth", "nifty"}
+    with pytest.raises(KeyError, match="unknown instrument 'silver'; known: btc, cl, eth, natgas, nifty, xag, xau"):
         ip.get("silver")
     assert GAS.to_json()["status"] == "approved" and GOLD.to_json()["tick"] == "0.01"
 
@@ -162,7 +162,18 @@ def test_natural_gas_zone_fills_use_its_tick_and_the_frozen_module_value_is_rest
     assert n_fills(zones_ng) > n_fills(zf.zone_facts(gas_series))  # gold's 0.01 needs 10 gas ticks through
 
 
-@pytest.mark.parametrize("key", sorted(ip.PROFILES))  # a new market fails here until it is wired like the others
+def _live_keys():
+    from bots.tradegenome_sentinel import markets
+    return sorted(markets.keys())
+
+
+def test_a_profile_is_either_a_live_market_or_a_building_registry_row():
+    from bots.tradegenome_sentinel import markets
+    assert set(ip.PROFILES) == {m.key for m in markets.every()}
+    assert {m.key for m in markets.every() if not m.live} == {"nifty"}  # doc 103: live at step 7, then wired below
+
+
+@pytest.mark.parametrize("key", _live_keys())  # a market fails here, once live, until it is wired like the others
 def test_every_market_is_wired_the_same(key):
     import json
     from pathlib import Path

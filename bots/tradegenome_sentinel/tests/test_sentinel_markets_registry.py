@@ -33,9 +33,10 @@ def _feed_watch():
 
 
 def test_registry_lists_the_six_markets_in_order_and_agrees_with_profiles_and_venue():
-    assert markets.keys() == ORDER
-    assert set(markets.keys()) == set(profile.PROFILES)
-    for m in markets.all():
+    assert markets.keys() == ORDER  # the live markets; NIFTY is a building row until doc 103 step 7
+    assert {m.key for m in markets.every()} == set(profile.PROFILES) == {*ORDER, "nifty"}
+    assert [m.key for m in markets.every() if not m.live] == ["nifty"]
+    for m in markets.every():
         p = profile.get(m.key)
         assert (m.pair, m.dp) == (p.feed_pair, p.display_decimals), m.key
 
@@ -102,4 +103,4 @@ def test_cli_lists_for_the_shell_scripts(capsys):
 
 def test_unknown_market_names_the_known_ones():
     with pytest.raises(KeyError, match="known: xau, natgas"):
-        markets.get("nifty")
+        markets.get("banknifty")
