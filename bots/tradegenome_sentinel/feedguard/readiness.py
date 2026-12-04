@@ -238,6 +238,19 @@ class Readiness:
         if doc["filled"]:
             inc.act(now, f"trading calendar filled: {len(doc['filled'])} day(s) — " + ", ".join(doc["filled"][-4:])
                     + ("" if not doc["gaps"] else f"; OUR OUTAGE days (Fyers has bars, we stored none): {', '.join(doc['gaps'])}"))
+        # doc 103 (owner 4 Dec 2026): the Feed Guard owns the NSE calendar's health. The last 7 days are checked against
+        # the evidence (market:calendar-history: a holiday row on a day with bars is corrected) and a weekend with bars
+        # that the catalog lists no special session for is reported until a person adds its official times.
+        try:
+            hist = self.run_json(["market:calendar-history", "--segment=NSE_IDX", "--venue=nse",
+                                  f"--from={(now - timedelta(days=7)).astimezone(IST).date().isoformat()}", "--json"], 600)
+        except Exception as e:  # noqa: BLE001
+            return False, f"the calendar history check failed: {type(e).__name__}: {str(e)[:120]}"
+        if hist.get("written"):
+            inc.act(now, "NSE calendar corrected from the evidence: " + "; ".join(hist["written"][-4:]))
+        if hist.get("unknown"):
+            return False, ("NSE traded on " + ", ".join(hist["unknown"]) + " (bars stored) but the calendar has no such session: "
+                           "add its official times to config/sessions.json markets.nse.special_sessions (doc 103)")
         return True, "up to date" + (f" (filled {len(doc['filled'])} day(s))" if doc["filled"] else "")
 
 

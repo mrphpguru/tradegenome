@@ -108,4 +108,14 @@ class TradingCalendarBootstrapperTest extends TestCase
         $this->assertSame([true, 'observed'], [(bool) $row->is_trading_day, $row->source]);
         $this->assertStringContainsString('corrected', $out['written'][0]);
     }
+
+    public function test_history_reports_a_weekend_session_the_catalog_does_not_know(): void
+    {
+        $nifty = $this->seedCanonicalInstrument('NIFTY', 'index', 'NSE_IDX', 'NSE');
+        $this->bar($nifty, '2027-03-06 04:00:00');   // a Saturday with bars, not in the catalog
+        $out = app(TradingCalendarBootstrapper::class)->history($nifty->segment, 'nse',
+            CarbonImmutable::parse('2027-03-05'), CarbonImmutable::parse('2027-03-07'));
+        $this->assertSame(['2027-03-06'], $out['unknown']);
+        $this->assertNull($this->day($nifty->exchange_segment_id, '2027-03-06'));   // never guessed into the calendar
+    }
 }

@@ -62,7 +62,9 @@ final class TradingCalendarBootstrapper
      * local (NSE 09:00-19:15 IST). `dryRun`: report, write nothing.
      *
      * @param  array<int, string>  $bhavcopyUnderlyings
-     * @return array{written: array<int, string>, kept: int, gaps: array<int, string>}
+     * `unknown`: weekend dates with bars that the catalog lists no special session for (its official times must be added).
+     *
+     * @return array{written: array<int, string>, kept: int, gaps: array<int, string>, unknown: array<int, string>}
      */
     public function history(ExchangeSegment $segment, string $venue, CarbonImmutable $from, CarbonImmutable $to,
         array $bhavcopyUnderlyings = [], bool $dryRun = false): array
@@ -83,7 +85,7 @@ final class TradingCalendarBootstrapper
             ->whereDate('date', '>=', $from->toDateString())->whereDate('date', '<=', $to->toDateString())->get()
             ->keyBy(fn ($r) => CarbonImmutable::parse($r->date)->toDateString());
 
-        $out = ['written' => [], 'kept' => 0, 'gaps' => []];
+        $out = ['written' => [], 'kept' => 0, 'gaps' => [], 'unknown' => []];
         for ($d = $from->startOfDay(); $d->lte($to); $d = $d->addDay()) {
             $day = $d->toDateString();
             $row = $existing->get($day);
@@ -102,6 +104,10 @@ final class TradingCalendarBootstrapper
                 continue;
             }
             if ($d->isWeekend()) {
+                if (isset($barDays[$day])) {  // the market traded on a weekend the catalog does not list: a person adds it
+                    $out['unknown'][] = $day;
+                }
+
                 continue;
             }
             if ($row !== null && ! ((bool) $row->is_trading_day === false && isset($barDays[$day]))) {

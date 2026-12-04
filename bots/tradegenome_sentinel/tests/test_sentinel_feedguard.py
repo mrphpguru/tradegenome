@@ -257,7 +257,7 @@ def morning(db, results):
 NINE_SIX = datetime(2026, 11, 23, 3, 36, tzinfo=UTC)  # 09:06 IST
 
 
-def readiness(db, results, active=lambda u: True, res=(True, "load 1.0/4 cores"), state_file=None):
+def readiness(db, results, active=lambda u: True, res=(True, "load 1.0/4 cores"), state_file=None, history=None):
     from bots.tradegenome_sentinel.feedguard.incident import Board
     from bots.tradegenome_sentinel.feedguard.readiness import Readiness
     io, calls, restarts = FakeBoardIO(), [], []
@@ -269,7 +269,8 @@ def readiness(db, results, active=lambda u: True, res=(True, "load 1.0/4 cores")
     r = Readiness(Board(io.post, io.edit), connect=db.connect, run=run, active=active,
                   restart=lambda u: (restarts.append(u) or (True, "done")), res=lambda: res,
                   plan_loader=lambda: PLAN, link=lambda p: f"https://app.test/{p}", state_file=state_file,
-                  run_json=lambda a, t=0: {"filled": [], "today": [], "gaps": [], "errors": []})
+                  run_json=lambda a, t=0: (history or {"written": [], "unknown": []}) if a[0] == "market:calendar-history"
+                  else {"filled": [], "today": [], "gaps": [], "errors": []})
     return r, io, calls, restarts
 
 
@@ -719,3 +720,18 @@ def test_the_contract_roll_is_watched_and_the_guard_runs_the_contract_job_itself
     w.tick(t0 + timedelta(minutes=2))
     fixed = [m for m in io.messages.values() if "FIXED" in m]
     assert len(fixed) == 3
+
+
+
+def test_readiness_reports_nse_calendar_corrections_and_stops_on_an_unknown_session():
+    """doc 103 (owner 4 Dec 2026): the Feed Guard owns the NSE calendar's health."""
+    r, io, calls, _ = readiness(SyncDB(True), {}, history={"written": ["2026-11-25 trading (corrected: was a holiday from "
+                                                                         "fyers-market-status, but bars exist)"], "unknown": []})
+    r.tick(PRE)
+    assert "NSE calendar corrected from the evidence: 2026-11-25 trading (corrected" in io.messages[1]
+    assert io.messages[1].startswith("✅ Ready for the open")
+    r2, io2, _, _ = readiness(SyncDB(True), {}, history={"written": [], "unknown": ["2027-03-06"]})
+    r2.tick(PRE)
+    text = io2.messages[1]
+    assert "NSE traded on 2027-03-06 (bars stored) but the calendar has no such session" in text
+    assert not text.startswith("✅")
