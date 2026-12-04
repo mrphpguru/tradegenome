@@ -36,6 +36,12 @@
    "label": "Ether",
    "state": "connected",
    "note": "CoinDCX ETH-USDT"
+  },
+  {
+   "key": "nifty",
+   "label": "NIFTY",
+   "state": "connected",
+   "note": "NSE Nifty 50 index (instrument_bars); chart only, no strategy yet (doc 81)"
   }
  ],
  "strategies": [

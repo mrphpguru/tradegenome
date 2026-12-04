@@ -24,7 +24,7 @@ STALE_MINUTES = 5
 QUIET_GRACE_MINUTES = 2
 BUILD_ALERT_MINUTES = 5
 DB_ALERT_MINUTES = 3
-FEEDS = {m.port: (m.watch_name, m.key) for m in registry.all()}  # config/markets.json
+FEEDS = {m.port: (m.watch_name, m.key) for m in registry.viewers()}  # config/markets.json: markets with a viewer
 
 
 def now() -> datetime:

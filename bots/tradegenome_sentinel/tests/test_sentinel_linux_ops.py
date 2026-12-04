@@ -45,7 +45,7 @@ def test_live_jobs_are_guarded():
 
 def test_feed_watch_watches_every_registry_market():
     fw = load(OPS / "linux" / "feed_watch.py", "feed_watch_t")
-    assert {p: k for p, (_, k) in fw.FEEDS.items()} == {m.port: m.key for m in markets.all()}
+    assert {p: k for p, (_, k) in fw.FEEDS.items()} == {m.port: m.key for m in markets.viewers()}
     assert fw.STALE_MINUTES > 0 and fw.QUIET_GRACE_MINUTES > 0 and fw.BUILD_ALERT_MINUTES > 0 and fw.DB_ALERT_MINUTES > 0
 
 

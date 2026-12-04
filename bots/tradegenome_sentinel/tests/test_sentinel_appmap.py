@@ -18,7 +18,7 @@ need_node = pytest.mark.skipif(shutil.which("node") is None, reason="node not in
 def test_the_map_covers_every_market_and_builds_app_links():
     s = {x["id"]: x for x in appmap.services()}
     assert s["journal"]["path"] == "/" and s["sentinel"]["path"] == "/s/"
-    assert all(k in s and s[k]["port"] == m.port for k, m in store.MARKETS.items())
+    assert all(k in s and s[k]["port"] == m.port for k, m in store.VIEWERS.items())  # paused BTC / ETH: no page
     assert s["xau"]["path"] == "/s/gold/" and s["cl"]["path"] == "/s/crude/"
     gold = store.MARKETS["xau"].port
     assert appmap.app_url(gold, "?mode=live", base="https://h.example") == "https://h.example/s/gold/?mode=live"

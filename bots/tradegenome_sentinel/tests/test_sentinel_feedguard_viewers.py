@@ -55,6 +55,16 @@ def test_every_coindcx_market_stale_restarts_the_shared_feed_once_not_each_viewe
     assert any("every CoinDCX market is stale" in t for t in io.msgs.values())
 
 
+def test_a_healthy_nifty_viewer_does_not_hide_a_coindcx_outage():
+    """NIFTY's minutes come from MySQL, not the CoinDCX feed (doc 103): only CoinDCX markets decide a feed restart."""
+    import bots.tradegenome_sentinel.feedguard.viewers as fv
+    feeds = {**FEEDS, 8780: ("nifty", "nifty")}
+    w = fv.ViewerWatch.__new__(fv.ViewerWatch)
+    w.feeds = feeds
+    assert w._all_coindcx_stale({"stale:xag", "stale:btc"})          # NIFTY fine, both CoinDCX markets stale
+    assert not w._all_coindcx_stale({"stale:xag"})
+
+
 def test_restarts_stop_after_three_and_the_message_says_it_needs_a_look():
     io, restarts, _ = run(lambda port, now: None if port == 8772 else fresh(now), 25, restart_ok=False)
     assert len(restarts) == 3

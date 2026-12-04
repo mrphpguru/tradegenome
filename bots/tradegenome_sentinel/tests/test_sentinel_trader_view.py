@@ -109,12 +109,12 @@ def _fake_view():
 def test_telegram_bias_message_all_markets_and_one_market():
     from bots.tradegenome_sentinel.status import bias
     v = _fake_view()
-    fetcher = lambda port: v if port != 8778 else {"status": "error", "error": "URLError"}  # noqa: E731
+    fetcher = lambda port: v if port != 8780 else {"status": "error", "error": "URLError"}  # noqa: E731
     now = int(datetime(2026, 11, 12, 4, 51, tzinfo=UTC).timestamp() * 1000)
     allm = bias.text("/bias", now, fetcher)
     assert allm.startswith("🧭 Bias · 10:21 IST") and "GOLD 3,983.81 · 🔴 strong down" in allm
     assert "intraday undecided inside a downtrend" in allm and "1D ▼ 4H ▼ 1H ▼ · 30M ↗ 15M ↔ · 5M ▼" in allm
-    assert "Yesterday: below the range · below today's open" in allm and "ETH: not available (URLError)" in allm
+    assert "Yesterday: below the range · below today's open" in allm and "NIFTY: not available (URLError)" in allm
     rec = {"status": "ready", "days": 90, **tv.record([], {})}
     one = bias.text("/bias gold", now, fetcher, lambda port: rec)
     assert "SILVER" not in one and "   1D ▼ down · " in one and "   1M ↔ sideways · " in one

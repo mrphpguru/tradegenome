@@ -406,6 +406,16 @@ def reviews_saved() -> dict:
     return out
 
 
+def _db_minutes(pair: str, since_ms: int) -> list[tuple]:
+    """One read of the platform's store for a DbFeed poll (a fresh connection each time: a poll every 15 s)."""
+    from bots.tradegenome_sentinel.store import db as store_db, instrument_bars
+    conn = store_db.connect()
+    try:
+        return instrument_bars.minutes_sourced(conn, pair, since_ms)
+    finally:
+        conn.close()
+
+
 class MarketState(State):
     """A market other than gold (instrument/profile.py; 31_MULTI_INSTRUMENT_ARCHITECTURE.md §6). The same viewer, with
     its facts computed in memory from the profile's gated cache through instrument/pipeline.py (no MySQL snapshot is
@@ -416,20 +426,38 @@ class MarketState(State):
     store = "computed in memory at viewer start from the profile's gated cache (not written anywhere)"
 
     def __init__(self, live: bool, p: ip.Profile, poll: bool = True) -> None:
+        if p.spec.venue == "nse":  # doc 103: minutes from the platform's store, the chart from viewer_from
+            from dataclasses import replace
+            p = replace(p, history_start=p.viewer_from or p.history_start)
         self.profile = p
         self.scope_to = p.periods["development"][1].astimezone(UTC)  # zone-0.1 works in UTC
         self.sealed = (f"{p.name}: replay covers its development period only (data before "
                        f"{self.scope_to.astimezone(IST):%Y-%m-%d %H:%M} IST); later data is sealed (owner decision).")
         self.review_days = []
-        cache = REPO / p.storage.cache_1m
-        self.raw = load_cache(cache, Timeframe.M1)
-        end = self.raw.last + timedelta(minutes=1)
+        db_market = p.spec.venue == "nse"
+        if db_market:  # doc 103 step 5: history from instrument_bars up to today's midnight IST, live = DbFeed
+            from types import SimpleNamespace
+            from bots.tradegenome_sentinel.live import db_feed
+            from bots.tradegenome_sentinel.store import db as store_db
+            end = db_feed.today_midnight_ist(datetime.now(UTC))
+            conn = store_db.connect()
+            try:
+                hist = db_feed.load_history(conn, p.feed_pair, p.history_start, end)
+            finally:
+                conn.close()
+            self.raw = SimpleNamespace(bars=hist.m1, last=hist.last)
+            self.db_history = hist.identity
+        else:
+            cache = REPO / p.storage.cache_1m
+            self.raw = load_cache(cache, Timeframe.M1)
+            end = self.raw.last + timedelta(minutes=1)
         # no-trade minutes filled once, before anything is computed (profile rule D-NG6); every layer reads self.m1
         self.m1, syn = pipeline.fill_no_trade(p, self.raw.bars)
         self.synthetic = frozenset(syn)
         self.saved_mode = live and not REPLAY_IN_MEMORY and definition.current() == definition.LQ05 \
             and p.key in SAVED_MARKETS
-        file_id = file_identity(cache).__dict__
+        file_id = ({"name": "instrument_bars", "size": self.db_history["rows"], "sha256": self.db_history["sha256"]}
+                   if db_market else file_identity(cache).__dict__)
         if self.saved_mode:  # facts, bars and replay layers come from the saved set (its worker computes them)
             self.source = None
             self._light_source = {
@@ -461,8 +489,11 @@ class MarketState(State):
             self.live_reason = f"live view uses the lq-0.5 rules; this viewer shows {definition.current()}"
         else:
             pair = p.feed_pair
-            feed = LiveFeed(int(end.timestamp() * 1000), get=lambda a, b: http_get(a, b, pair),
-                            cache=LiveCache(REPO / p.storage.live_1m, pair), pair=pair, always_open=p.always_open)
+            if db_market:
+                feed = db_feed.DbFeed(int(end.timestamp() * 1000), read=lambda s: _db_minutes(pair, s), pair=pair)
+            else:
+                feed = LiveFeed(int(end.timestamp() * 1000), get=lambda a, b: http_get(a, b, pair),
+                                cache=LiveCache(REPO / p.storage.live_1m, pair), pair=pair, always_open=p.always_open)
             self.live = LiveSource(self.m1, end, {}, feed, self.source, WINDOWS, history_start=p.history_start, profile=p)
         if self.saved_mode:
             self._replay_open()

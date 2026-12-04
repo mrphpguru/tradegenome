@@ -55,7 +55,10 @@ def _live_dir(key: str) -> Path | None:
 
 MARKETS = {m.key: Market(m.key, m.label, m.pair, m.port, m.dp, m.alert_near, m.alert_level_near, _live_dir(m.key),
                          ENGINES.get(m.key, ()))
-           for m in registry.all()}
+           for m in registry.all()}  # every market whose trades sync: SL / close / trail / auto / decisions need it
+# the markets that run a chart viewer (registry stage live): only code that calls a viewer's port reads this; BTC / ETH
+# are paused (4 Dec 2026, T40 memory) but keep price alerts (CoinDCX direct), SL, close, trail and account sync
+VIEWERS = {k: m for k, m in MARKETS.items() if registry.get(k).live}
 _lock = threading.Lock()
 
 

@@ -1,5 +1,5 @@
-"""doc 103 step 4: NIFTY's identity (contracts/venues/nse.json), profile and registry row. Built, not live: nothing that
-runs markets (viewers, feed watch, home page, install job, alert store, archive, account sync) sees it yet."""
+"""doc 103 steps 4-7: NIFTY's identity (contracts/venues/nse.json), profile and registry row; live as a chart from
+4 Dec 2026 (viewer, feed watch, home page, install job), never in the CoinDCX archive or account sync."""
 from datetime import datetime
 from decimal import Decimal
 
@@ -15,7 +15,7 @@ def test_identity_comes_from_the_nse_venue_contract():
     assert NIFTY.units.tick == NIFTY.spec.tick_size == Decimal("0.05") and NIFTY.display_decimals == 2
     assert NIFTY.spec.quote_ccy == "INR" and NIFTY.spec.contract_multiplier is None and not NIFTY.spec.multiplier_verified
     m = markets.get("nifty")
-    assert (m.venue, m.pair, m.dp, m.slug, m.port, m.stage) == ("nse", "NSE:NIFTY:INDEX", 2, "nifty", 8780, "building")
+    assert (m.venue, m.pair, m.dp, m.slug, m.port, m.stage) == ("nse", "NSE:NIFTY:INDEX", 2, "nifty", 8780, "live")
 
 
 def test_unit_values_are_golds_times_the_measured_ratio_on_the_005_grid():
@@ -35,20 +35,15 @@ def test_history_periods_and_storage_are_its_own():
     dev, sealed = NIFTY.periods["development"], NIFTY.periods["sealed"]
     assert dev == (NIFTY.history_start, datetime(2026, 8, 1, tzinfo=IST)) and sealed == (dev[1], None)
     assert all(p.startswith("storage/bot-sentinel/instruments/nifty/") for p in vars(NIFTY.storage).values())
-    assert NIFTY.forward_from is None and NIFTY.status == ip.PROPOSED and NIFTY.fee_rate == 0 and not NIFTY.fee_confirmed
+    assert NIFTY.viewer_from == datetime(2025, 1, 1, 9, 15, tzinfo=IST) and GOLD.viewer_from is None
+    assert NIFTY.forward_from == datetime(2026, 12, 4, 9, 15, tzinfo=IST) and NIFTY.status == ip.PROPOSED and NIFTY.fee_rate == 0 and not NIFTY.fee_confirmed
 
 
-def test_nothing_that_runs_markets_sees_nifty_yet():
+def test_nifty_runs_as_a_chart_but_never_in_coindcx_jobs():
     from bots.tradegenome_sentinel.account import __main__ as account
     from bots.tradegenome_sentinel.alerts import store
     from bots.tradegenome_sentinel.archive import daily
     from bots.tradegenome_sentinel.home import server as home
-    assert "nifty" not in markets.keys() and "nifty" not in {m.key for m in markets.all()}
-    assert "nifty" not in store.MARKETS and "nifty" not in home.NAMES and "nifty" not in account.PAIRS
-    assert all(m.key != "nifty" for m in daily.MARKETS.values())
-    import io
-    from contextlib import redirect_stdout
-    out = io.StringIO()
-    with redirect_stdout(out):
-        markets.main(["viewers"])
-    assert "viewer-nifty" not in out.getvalue()  # install.sh installs no NIFTY viewer job
+    assert "nifty" in markets.keys() and "nifty" in store.MARKETS and home.NAMES["nifty"] == "Nifty 50"
+    assert store.MARKETS["nifty"].engines == () and store.MARKETS["nifty"].live_dir is None  # no strategy alerts
+    assert "nifty" not in account.PAIRS and all(m.key != "nifty" for m in daily.MARKETS.values())

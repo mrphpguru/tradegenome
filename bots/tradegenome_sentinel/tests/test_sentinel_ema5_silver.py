@@ -66,7 +66,7 @@ def test_gold_silver_and_crude_run_ema5_and_silver_runs_nothing_else(tmp_path):
     assert store.MARKETS["xag"].live_dir is not None and store.on_market(store.MARKETS["xag"]) == ("ema5",)
     assert store.on_market(store.MARKETS["cl"]) == ("ema5",)  # 85_EMA5_CRUDE.md
     assert store.on_market(store.MARKETS["xau"]) == ("ema5", "emabuy", "trend200")
-    assert all(not store.on_market(store.MARKETS[k]) for k in ("natgas", "btc", "eth"))
+    assert all(not store.on_market(store.MARKETS[k]) for k in ("natgas", "btc", "eth", "nifty"))
     m = replace(store.MARKETS["xag"], live_dir=tmp_path / "live")
     s = store.load(m, tmp_path / "alerts")["settings"]
     assert s["ema5"] == ema5.defaults("xag") and "emabuy" not in s and "trend200" not in s

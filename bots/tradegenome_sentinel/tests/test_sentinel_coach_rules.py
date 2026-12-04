@@ -89,7 +89,7 @@ def test_the_home_page_serves_and_saves_the_rules(tmp_path, monkeypatch):
     monkeypatch.setattr(balances.load, "__defaults__", (tmp_path / "w.json", None))
     v = server.coach_rules_view()
     assert v["version"] == 0 and v["live"]["xau"] == ["ema5", "emabuy", "trend200"] and "ema5|xau" in v["options"]
-    assert {m["key"] for m in v["markets"]} == set(MARKETS) and v["balances"]["stale"] and v["strategy_names"]["ema5"] == "EMA5 snap-back"
+    assert {m["key"] for m in v["markets"]} == {*MARKETS, "nifty"} and v["balances"]["stale"] and v["strategy_names"]["ema5"] == "EMA5 snap-back"
     rules = copy.deepcopy(v["rules"])
     rules["wallets"]["xag"] = {"wallet": "USDT", "risk_pct": "0.5"}
     code, out = server.coach_rules_save({"base_version": 0, "rules": rules})

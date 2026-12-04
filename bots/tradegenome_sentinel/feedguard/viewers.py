@@ -239,5 +239,6 @@ class ViewerWatch:
         inc.act(now, f"{why} ({verb} {unit}) → {'✔ done' if ok else 'FAILED: ' + out}")
 
     def _all_coindcx_stale(self, problems) -> bool:
-        keys = [key for _, (_, key) in self.feeds.items()]
+        from bots.tradegenome_sentinel import markets as registry
+        keys = [key for _, (_, key) in self.feeds.items() if registry.get(key).venue == "coindcx"]  # not NIFTY (MySQL)
         return len(keys) > 1 and all(f"stale:{key}" in problems or f"viewer:{key}" in problems for key in keys)

@@ -33,13 +33,13 @@ def test_a_crypto_feed_records_and_is_live_on_a_weekend_where_a_metals_feed_is_o
 
 
 def test_crypto_profiles_scale_gold_units_on_their_tick_and_record_where_the_readers_look():
-    from bots.tradegenome_sentinel.alerts import store
+    from bots.tradegenome_sentinel import markets
     from bots.tradegenome_sentinel.news import candles
     from bots.tradegenome_sentinel.status import now
     gold = ip.get("xau").units
     for key, tick, scale in (("btc", Decimal("0.1"), Decimal("27.88")), ("eth", Decimal("0.01"), Decimal("1.10"))):
         p = ip.get(key)
-        assert p.always_open and p.units.tick == p.spec.tick_size == tick and p.display_decimals == store.MARKETS[key].dp
+        assert p.always_open and p.units.tick == p.spec.tick_size == tick and p.display_decimals == markets.get(key).dp  # paused 4 Dec: no viewer / alert store row
         assert p.units.pool_floor == (gold.pool_floor * scale / tick).to_integral_value() * tick
         assert all(v % tick == 0 for v in (p.units.ez_stop_buffer, p.units.primary_slippage, *p.units.slippage_rows))
         assert now.CRYPTO[key] == p.feed_pair and candles.live_dir(key).as_posix().endswith(p.storage.live_1m)

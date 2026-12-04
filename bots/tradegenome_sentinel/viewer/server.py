@@ -878,11 +878,22 @@ def main(argv: list[str] | None = None) -> None:
     definition.use(args[0] if args else definition.LATEST)
     print(f"Definition {definition.current()}", flush=True)
     p = ip.get(market)
+    if p.spec.venue == "nse":  # doc 103 N1-N3: this process runs on the NSE calendar (Laravel's trading_calendar)
+        from bots.tradegenome_sentinel.data import calendars, nse_calendar
+        from bots.tradegenome_sentinel.store import db as store_db
+        conn = store_db.connect()
+        try:
+            cal = nse_calendar.from_db(conn)
+        finally:
+            conn.close()
+        calendars.use(cal)
+        print(f"Calendar: NSE (trading_calendar, {len(cal.rows)} days to {cal.known_to})", flush=True)
     if p.key == ip.DEFAULT:
         print("Loading Observer facts from MySQL and the session series (about 30 s)…", flush=True)
         Handler.state = State(live)
     else:
-        print(f"{p.name}: computing facts from {p.storage.cache_1m} (in memory; nothing is written to MySQL)…", flush=True)
+        where = "instrument_bars" if p.spec.venue == "nse" else p.storage.cache_1m
+        print(f"{p.name}: computing facts from {where} (in memory; nothing is written to MySQL)…", flush=True)
         Handler.state = MarketState(live, p)
     gc_watch.freeze("start-up: gated minutes, facts, saved past days")
     if Handler.state.live is not None:
@@ -890,8 +901,8 @@ def main(argv: list[str] | None = None) -> None:
     if Handler.state.live is None:
         print(f"Live view off: {Handler.state.live_reason}", flush=True)
     else:
-        print(f"Live view on: polling CoinDCX {p.feed_pair} 1M (public, read-only); live facts build in the background",
-              flush=True)
+        src = "the platform's instrument_bars" if p.spec.venue == "nse" else "CoinDCX"
+        print(f"Live view on: polling {src} {p.feed_pair} 1M (read-only); live facts build in the background", flush=True)
     server = ViewerHTTPServer((HOST, port), Handler)
     if getattr(alerts_store.MARKETS.get(p.key), "live_dir", None):  # this market's strategies answer from a warm cache
         threading.Thread(target=lambda: tracker.warm(strategies_live(), journal_mod.trades_between), daemon=True).start()

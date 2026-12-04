@@ -76,7 +76,7 @@ def test_registry_and_baseline_files_agree():
     reg = tracker.registry()
     keys = {m["key"] for m in reg["markets"]}
     from bots.tradegenome_sentinel import markets
-    assert keys == {"xau", "xag", "natgas", "cl", "btc", "eth"} and keys == set(markets.keys()) and keys < set(ip.PROFILES)
+    assert keys == {"xau", "xag", "natgas", "cl", "btc", "eth", "nifty"} and keys == set(markets.keys()) == set(ip.PROFILES)
     st = tracker.find("ema5-snapback")
     assert set(st["markets"]) <= keys and st["markets"]["xau"]["status"] == "live"
     b = tracker.baseline(st, "xau")

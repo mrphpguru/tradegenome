@@ -20,7 +20,8 @@ from bots.tradegenome_sentinel.lens import words
 from bots.tradegenome_sentinel.live.feed import LIVE_DIR
 from bots.tradegenome_sentinel.news import catalog
 
-ORDER = ("xau", "natgas", "xag", "cl", "btc", "eth")
+ORDER = ("xau", "natgas", "xag", "cl", "btc", "eth", "nifty")  # NIFTY live 4 Dec 2026 (doc 103 step 7)
+VIEWERS = ("xau", "natgas", "xag", "cl", "nifty")  # BTC / ETH paused 4 Dec 2026 (owner: T40 memory for NIFTY)
 INSTR = native.STORAGE / "instruments"
 
 
@@ -33,9 +34,10 @@ def _feed_watch():
 
 
 def test_registry_lists_the_six_markets_in_order_and_agrees_with_profiles_and_venue():
-    assert markets.keys() == ORDER  # the live markets; NIFTY is a building row until doc 103 step 7
-    assert {m.key for m in markets.every()} == set(profile.PROFILES) == {*ORDER, "nifty"}
-    assert [m.key for m in markets.every() if not m.live] == ["nifty"]
+    assert markets.keys() == ORDER
+    assert {m.key for m in markets.every()} == set(profile.PROFILES) == set(ORDER)
+    assert [m.key for m in markets.every() if not m.live] == ["btc", "eth"]
+    assert tuple(m.key for m in markets.viewers()) == VIEWERS
     for m in markets.every():
         p = profile.get(m.key)
         assert (m.pair, m.dp) == (p.feed_pair, p.display_decimals), m.key
@@ -49,8 +51,10 @@ def test_alert_store_markets_are_unchanged():
         "cl": ("CRUDE", "B-CL_USDT", 8774, 2, "0.05", "0.10", INSTR / "cl" / "live" / "1m", ("ema5",)),
         "btc": ("BTC", "B-BTC_USDT", 8776, 1, "27.9", "55.8", None, ()),
         "eth": ("ETH", "B-ETH_USDT", 8778, 2, "1.10", "2.20", None, ()),
+        "nifty": ("NIFTY", "NSE:NIFTY:INDEX", 8780, 2, "6.10", "12.25", None, ()),  # chart only: no strategy engine
     }
-    assert tuple(store.MARKETS) == ORDER
+    assert tuple(store.MARKETS) == ORDER  # SL / close / trail / auto / decisions keep every synced market
+    assert tuple(store.VIEWERS) == VIEWERS  # only code calling a viewer's port reads this
     got = {k: (m.label, m.pair, m.port, m.dp, m.near, m.level_near, m.live_dir, m.engines) for k, m in store.MARKETS.items()}
     assert got == want
     assert all(m.key == k for k, m in store.MARKETS.items())
@@ -72,9 +76,9 @@ def test_archive_markets_are_unchanged():
 
 def test_names_ports_pairs_and_account_tables_are_unchanged():
     assert home.NAMES == {"xau": "Gold", "natgas": "Natural gas", "xag": "Silver", "cl": "Crude oil", "btc": "Bitcoin",
-                          "eth": "Ether"}
+                          "eth": "Ether", "nifty": "Nifty 50"}
     assert _feed_watch().FEEDS == {8766: ("gold", "xau"), 8768: ("natural gas", "natgas"), 8772: ("silver", "xag"),
-                                   8774: ("crude", "cl"), 8776: ("bitcoin", "btc"), 8778: ("ether", "eth")}
+                                   8774: ("crude", "cl"), 8780: ("nifty", "nifty")}
     assert account.PAIRS == {"xau": "B-XAU_USDT", "natgas": "B-NATGAS_USDT", "xag": "B-XAG_USDT", "cl": "B-CL_USDT",
                              "btc": "B-BTC_USDT", "eth": "B-ETH_USDT"}
     assert account.STRATEGY_NAMES == {"xau": "CoinDCX Gold", "natgas": "CoinDCX Natural Gas", "xag": "CoinDCX Silver",
@@ -86,7 +90,7 @@ def test_app_map_market_pages_are_unchanged():
     got = [(s["id"], s["port"], s["path"], s["title"]) for s in appmap.services() if s.get("market")]
     assert got == [("xau", 8766, "/s/gold/", "GOLD"), ("natgas", 8768, "/s/natgas/", "NATGAS"),
                    ("xag", 8772, "/s/silver/", "SILVER"), ("cl", 8774, "/s/crude/", "CRUDE"),
-                   ("btc", 8776, "/s/btc/", "BTC"), ("eth", 8778, "/s/eth/", "ETH")]
+                   ("nifty", 8780, "/s/nifty/", "NIFTY")]
 
 
 def test_feature_market_lists_only_name_registered_markets():
@@ -95,7 +99,7 @@ def test_feature_market_lists_only_name_registered_markets():
 
 def test_cli_lists_for_the_shell_scripts(capsys):
     for arg, want in (("keys", " ".join(ORDER)),
-                      ("viewers", "viewer-xau viewer-natgas viewer-xag viewer-cl viewer-btc viewer-eth"),
+                      ("viewers", "viewer-xau viewer-natgas viewer-xag viewer-cl viewer-nifty"),
                       ("archive", "gold natgas silver crude btc eth")):
         assert markets.main([arg]) == 0
         assert capsys.readouterr().out.strip() == want

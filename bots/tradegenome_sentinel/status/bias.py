@@ -111,7 +111,7 @@ def market_block(m: str, v: dict, detail: bool = False) -> list[str]:
 def parse(text: str) -> list[str]:
     words = [w.lower() for w in text.split()[1:]]
     picked = [WORDS[w] for w in words if w in WORDS]
-    return list(dict.fromkeys(picked)) or list(store.MARKETS)
+    return list(dict.fromkeys(picked)) or list(store.VIEWERS)
 
 
 def text(query: str, now_ms: int, fetcher=fetch, record_fetcher=fetch_record) -> str:

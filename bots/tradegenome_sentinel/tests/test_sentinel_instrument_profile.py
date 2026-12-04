@@ -164,13 +164,13 @@ def test_natural_gas_zone_fills_use_its_tick_and_the_frozen_module_value_is_rest
 
 def _live_keys():
     from bots.tradegenome_sentinel import markets
-    return sorted(markets.keys())
+    return sorted(m.key for m in markets.viewers())
 
 
 def test_a_profile_is_either_a_live_market_or_a_building_registry_row():
     from bots.tradegenome_sentinel import markets
     assert set(ip.PROFILES) == {m.key for m in markets.every()}
-    assert {m.key for m in markets.every() if not m.live} == {"nifty"}  # doc 103: live at step 7, then wired below
+    assert {m.key for m in markets.every() if not m.live} == {"btc", "eth"}  # paused 4 Dec 2026: no viewer (T40 memory)
 
 
 @pytest.mark.parametrize("key", _live_keys())  # a market fails here, once live, until it is wired like the others
@@ -185,10 +185,14 @@ def test_every_market_is_wired_the_same(key):
 
     pkg = Path(__file__).resolve().parents[1]
     p, m = ip.get(key), store.MARKETS[key]
-    assert m.pair == p.feed_pair == account.PAIRS[key]
-    assert p.feed_pair in {x.pair for x in daily.MARKETS.values()}  # daily archive and MySQL
-    assert journal.SYMBOLS[key][0] == p.feed_pair.removeprefix("B-").replace("_", "")
-    assert key in account.STRATEGY_NAMES
+    if p.spec.venue == "coindcx":
+        assert m.pair == p.feed_pair == account.PAIRS[key]
+        assert p.feed_pair in {x.pair for x in daily.MARKETS.values()}  # daily archive and MySQL
+        assert journal.SYMBOLS[key][0] == p.feed_pair.removeprefix("B-").replace("_", "")
+        assert key in account.STRATEGY_NAMES
+    else:  # NSE (doc 103): the minutes already live in MySQL (no venue archive); no CoinDCX account to sync
+        assert p.spec.venue == "nse" and m.pair == p.feed_pair and key not in account.PAIRS
+        assert p.feed_pair not in {x.pair for x in daily.MARKETS.values()}
     assert next(x for x in json.loads((pkg / "strategies/registry.json").read_text(encoding="utf-8"))["markets"] if x["key"] == key)["state"] == "connected"
     from bots.tradegenome_sentinel import appmap, markets
     assert key in markets.keys() and markets.get(key).port == m.port  # viewer job (install.sh reads `markets viewers`)

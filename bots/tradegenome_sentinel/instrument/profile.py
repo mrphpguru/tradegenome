@@ -87,6 +87,9 @@ class Profile:
     # crypto (bitcoin, ether): trades 24/7. The live recorder has no session window (feed status and the supervisor's
     # feed watch); the session bars still follow the lq-0.x calendar (data/sessions is global, one calendar for all).
     always_open: bool = False
+    # first minute the chart viewer loads (None = history_start). NIFTY (doc 103 step 6): five years of 1M would need
+    # ~2 GB in the viewer; the chart loads from 2025, research still reads the whole history.
+    viewer_from: datetime | None = None
 
     @property
     def fills(self) -> bool:
@@ -337,7 +340,7 @@ def _nifty() -> Profile:
     def u(gold: str) -> Decimal:
         x = (Decimal(gold) * NIFTY_SCALE / tick).to_integral_value() * tick
         return max(x, tick) if Decimal(gold) else Decimal(0) * tick
-    start = datetime(2021, 8, 20, 9, 15, tzinfo=IST)  # the first NIFTY 1M minute in instrument_bars
+    start = datetime(2021, 8, 20, 3, 45, tzinfo=UTC)  # 09:15 IST, the first NIFTY 1M minute in instrument_bars
     sealed = datetime(2026, 8, 1, tzinfo=IST)
     return Profile(
         key="nifty", name=v["name"], status=PROPOSED,
@@ -366,9 +369,12 @@ def _nifty() -> Profile:
             "Data: instrument_bars, one canonical series (doc 18): SmartAPI first, Fyers a labelled live fallback only "
             "(Fyers misses the 15:29 closing-auction price, doc 103 4b). No CoinDCX feed, account sync or venue archive.",
             "Fee 0: the index is not traded. A strategy's instrument (future / options) brings its own costs (doc 81).",
-            "Periods as the other markets: development to 31 Jul 2026, sealed from 1 Aug. forward_from is set at go-live.",
-            "Building (config/markets.json stage): no viewer, alerts or feed watch until doc 103 steps 5-7.",
+            "Periods as the other markets: development to 31 Jul 2026, sealed from 1 Aug. forward_from = the live chart's start, 4 Dec 2026.",
+            "Live chart from 4 Dec 2026 (doc 103 step 7): chart only, no strategy alerts; level / zone alerts after a gate report.",
+            "The viewer loads from 1 Jan 2025 (viewer_from): memory on the T40; research reads from 20 Aug 2021.",
         ),
+        viewer_from=datetime(2025, 1, 1, 3, 45, tzinfo=UTC),  # 09:15 IST
+        forward_from=datetime(2026, 12, 4, 3, 45, tzinfo=UTC),  # 09:15 IST, the live chart's start (doc 103 step 7)
     )
 
 

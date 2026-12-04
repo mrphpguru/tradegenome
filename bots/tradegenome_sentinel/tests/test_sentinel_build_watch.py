@@ -129,7 +129,7 @@ def test_every_market_is_watched_started_and_stopped():
     install = (ROOT / "ops/linux/install.sh").read_text(encoding="utf-8")
     assert "bots.tradegenome_sentinel.markets viewers" in install
     served = {s["port"] for s in appmap.services()}
-    for k, m in store.MARKETS.items():
+    for k, m in store.VIEWERS.items():  # markets that run a viewer (BTC / ETH paused 4 Dec)
         assert k in markets.keys(), k
         assert fw.FEEDS.get(m.port, (None, None))[1] == k, k
         assert m.port in served, k

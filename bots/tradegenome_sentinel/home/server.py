@@ -233,7 +233,7 @@ class TickBook:
             time.sleep(self.POLL_SECONDS)
 
     def start(self) -> None:
-        for m in alerts_store.MARKETS.values():
+        for m in alerts_store.VIEWERS.values():
             threading.Thread(target=self._watch, args=(m,), daemon=True).start()
 
 
@@ -260,7 +260,7 @@ class State:
         def one(m):
             results[m.key] = market_row(m, guard)
 
-        threads = [threading.Thread(target=one, args=(m,), daemon=True) for m in alerts_store.MARKETS.values()]
+        threads = [threading.Thread(target=one, args=(m,), daemon=True) for m in alerts_store.VIEWERS.values()]
         for t in threads:
             t.start()
         for t in threads:
@@ -388,7 +388,7 @@ def viewers_read() -> tuple[dict, dict]:
     with _BOARD_LOCK:
         if _VIEWERS["data"] is not None and time.time() - _VIEWERS["at"] < 15:
             return _VIEWERS["data"]
-    markets = list(alerts_store.MARKETS.items())
+    markets = list(alerts_store.VIEWERS.items())
 
     def get(path):
         def one(item):
@@ -501,7 +501,9 @@ def coach_rules_view() -> dict:
     reg = tracker.registry()
     names = {st["engine"]: st["name"] for st in reg["strategies"]}
     cur = cr.load(live=live)
-    return {**cur, "markets": [{"key": k, "label": m.label} for k, m in alerts_store.MARKETS.items()], "live": live,
+    # every market whose trades still sync (registry.all(): live + paused), not only those with a viewer: BTC / ETH
+    # are paused 4 Dec 2026 but keep their account sync, so their rules stay editable
+    return {**cur, "markets": [{"key": m.key, "label": m.label} for m in registry.all()], "live": live,
             "strategy_names": names, "style_names": cr.STYLE_NAMES,
             "options": {f"{e}|{mk}": cr.options(e, mk, meas) for mk, engs in live.items() for e in engs},
             "limits_meta": {k: {"lo": lo, "hi": hi} for k, (_, lo, hi) in cr.LIMITS.items()},
@@ -515,7 +517,7 @@ def coach_rules_save(body: dict) -> tuple[int, dict]:
     if body.get("base_version") != cur["version"]:
         return 409, {"error": f"the rules changed meanwhile (now version {cur['version']}); reload the page and try again"}
     try:
-        return 200, cr.save(body.get("rules") or {}, list(alerts_store.MARKETS), live, meas)
+        return 200, cr.save(body.get("rules") or {}, [m.key for m in registry.all()], live, meas)
     except cr.RulesError as e:
         return 400, {"error": str(e)}
 

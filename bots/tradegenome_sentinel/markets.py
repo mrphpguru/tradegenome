@@ -4,8 +4,11 @@ Every module asks this module which markets exist and what each one is called, w
 archived. Identity (pair, display decimals) comes from the market's venue contract (contracts/venues/<venue>.json, the
 file Laravel onboards from) and engine facts from instrument/profile.py; neither is repeated in the registry.
 
-A row with "stage": "building" (doc 103: NIFTY while it is being built) exists for get() / every() only: all(), keys()
-and the CLI — what viewers, the feed watch, the home page, install.sh and the alert store run — list live markets.
+Stages ("stage", absent = live):
+  live      everything runs (viewer, feed watch, home card, alerts, archive, account sync)
+  paused    data jobs only (archive, account sync): no viewer, feed watch or alerts — BTC / ETH from 4 Dec 2026, to free
+            T40 memory for NIFTY (owner); all() lists it, viewers() does not
+  building  nothing runs it yet: get() / every() only
 
 CLI (for shell scripts):  python -m bots.tradegenome_sentinel.markets keys | viewers | archive
 """
@@ -39,11 +42,15 @@ class Market:
     archive_first_day: date | None  # None = gold's legacy archive constants
     account_strategy: str | None
     account_backfill_from: str | None
-    stage: str = "live"  # "building": nothing runs it yet (see the module docstring)
+    stage: str = "live"  # live | paused | building (see the module docstring)
 
     @property
     def live(self) -> bool:
         return self.stage == "live"
+
+    @property
+    def runs(self) -> bool:  # its data jobs run (archive, account sync)
+        return self.stage in ("live", "paused")
 
 
 @lru_cache(maxsize=None)
@@ -71,14 +78,19 @@ def every() -> tuple[Market, ...]:
         seen = [getattr(m, field) for m in out]
         if len(seen) != len(set(seen)):
             raise ValueError(f"config/markets.json: duplicate {field} in {seen}")
-    bad = [m.key for m in out if m.stage not in ("live", "building")]
+    bad = [m.key for m in out if m.stage not in ("live", "paused", "building")]
     if bad:
         raise ValueError(f"config/markets.json: unknown stage for {bad}")
     return out
 
 
 def all() -> tuple[Market, ...]:  # noqa: A001 - the registry's natural name
-    """The live markets: what runs."""
+    """The markets whose data jobs run (live + paused)."""
+    return tuple(m for m in every() if m.runs)
+
+
+def viewers() -> tuple[Market, ...]:
+    """The markets that run a chart viewer (live): feed watch, alerts, home card, phone link, install job."""
     return tuple(m for m in every() if m.live)
 
 
@@ -98,7 +110,7 @@ def main(argv: list[str]) -> int:
     if what == "keys":
         print(" ".join(keys()))
     elif what == "viewers":
-        print(" ".join(f"viewer-{m.key}" for m in all()))
+        print(" ".join(f"viewer-{m.key}" for m in viewers()))
     elif what == "archive":
         print(" ".join(m.archive_name for m in all() if m.archive_name))
     else:
