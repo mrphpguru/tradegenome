@@ -25,6 +25,7 @@ from decimal import Decimal
 from functools import lru_cache
 
 from bots.tradegenome_sentinel import definition
+from bots.tradegenome_sentinel.data import calendars
 from bots.tradegenome_sentinel.data.aggregate import aggregate
 from bots.tradegenome_sentinel.data.bars import Bar, Timeframe
 from bots.tradegenome_sentinel.data.session_series import HISTORY_START, SessionSeries, build
@@ -247,7 +248,8 @@ class Lifecycle:
 
 
 @lru_cache(maxsize=None)
-def _expiry(tf: Timeframe, anchor_open: datetime) -> datetime:
+def _expiry(tf: Timeframe, anchor_open: datetime, calendar_key: str = "cme") -> datetime:
+    """`calendar_key`: the active market calendar (doc 103) is part of the cache key — the answer depends on it."""
     with definition.active(CALENDAR):
         o, n = anchor_open, 0
         while True:
@@ -260,12 +262,17 @@ def _expiry(tf: Timeframe, anchor_open: datetime) -> datetime:
 
 def expiry_at(z: Zone) -> datetime:
     """Z-4: E = the close of the 120th session entry of the zone's own timeframe, the anchor being entry 1."""
-    return _expiry(_ANY_TF[z.tf], z.formed_at)
+    return _expiry(_ANY_TF[z.tf], z.formed_at, calendars.current().key)
+
+
+def deadline(minute_open: datetime) -> datetime:
+    """Z-13: D(m) = the close of the 60th open-market minute counted from m (closed minutes never count; A-9)."""
+    return _deadline(minute_open, calendars.current().key)
 
 
 @lru_cache(maxsize=None)
-def deadline(minute_open: datetime) -> datetime:
-    """Z-13: D(m) = the close of the 60th open-market minute counted from m (closed minutes never count; A-9)."""
+def _deadline(minute_open: datetime, calendar_key: str) -> datetime:
+    """deadline() per market calendar (doc 103: the answer depends on the active calendar, so it is in the key)."""
     with definition.active(CALENDAR):
         t, n = minute_open, 0
         while True:
