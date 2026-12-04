@@ -333,3 +333,30 @@ def test_no_place_sl_offer_on_a_lot_sentinel_placed(monkeypatch):
     monkeypatch.setattr(core, "setups", lambda market, root=None: [{"engine": "ema5", "key": "k", "side": "short", "entry": "3629.26",
                                                                      "stop": "3661.11", "target": "3597.41", "at_ms": 990_000}])
     assert core.propose(st, views, 1_060_000) == []
+
+
+def test_a_waiting_trade_is_offered_with_the_cards_own_levels_at_once(tmp_path):
+    """Owner 4 Dec 2026: the ▶ Place came ~70 s after the Setup-ready card (the alert loop fills the real entry only
+    after the entry minute settles). setups() now gives the card's own numbers at once."""
+    import json
+
+    from bots.tradegenome_sentinel.alerts import store
+    from bots.tradegenome_sentinel.protect import core
+    m = store.MARKETS["xag"]
+    d = tmp_path / m.key
+    d.mkdir(parents=True)
+    ema5_tr = {"key": "short|1", "side": "short", "ret_ms": 1, "conf_ms": 2, "entry_ms": 3, "stop_pts": "0.4", "target_pts": "0.4",
+               "stop_level": None, "target_r": "1", "overlap": False, "status": "waiting", "entry": None}
+    buy_tr = {"key": "long|9", "side": "long", "ret_ms": 1, "conf_ms": 2, "entry_ms": 3, "stop_level": "45.00", "atr": "0.30",
+              "atr_skip": "4", "trail": True, "overlap": False, "status": "waiting", "entry": None}
+    wide = {**buy_tr, "key": "long|10", "stop_level": "43.00"}  # 2.33 below the price > 4 × 0.30: the strategy skips it
+    store.save_state(m, {"ema5": {"trades": [ema5_tr]}, "emabuy": {"trades": [buy_tr, wide]}}, tmp_path)
+    rows = [{"kind": "ema5", "event": "ready", "ema5_key": "short|1", "at_utc": "2026-12-04T14:51:30+00:00", "levels": ["45.33"]},
+            {"kind": "emabuy", "event": "ready", "emabuy_key": "long|9", "at_utc": "2026-12-04T14:51:30+00:00", "levels": ["45.33"]},
+            {"kind": "emabuy", "event": "ready", "emabuy_key": "long|10", "at_utc": "2026-12-04T14:51:30+00:00", "levels": ["45.33"]}]
+    (d / "fired.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    got = {s["key"]: s for s in core.setups("xag", tmp_path)}
+    assert got["short|1"]["entry"] == "45.33" and got["short|1"]["stop"] == "45.73" and got["short|1"]["target"] == "44.93"
+    assert got["short|1"]["approx"] is True, "the card's ≈ numbers, as shown on the card"
+    assert got["long|9"]["entry"] == "45.33" and got["long|9"]["stop"] == "45.00" and got["long|9"]["trail"] is True
+    assert "long|10" not in got, "a setup the strategy would skip at the entry is never offered"

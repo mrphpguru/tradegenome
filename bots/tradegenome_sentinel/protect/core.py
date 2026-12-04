@@ -135,7 +135,7 @@ def setups(market: str, alerts_root: Path = store.ROOT) -> list[dict]:
         for tr in (st.get(eng) or {}).get("trades") or []:
             trails = bool(tr.get("trail"))
             levels[(eng, str(tr.get("key")))] = {"side": _side(tr.get("side", "")), "entry": tr.get("entry"), "stop": tr.get("stop"),
-                                                 "target": None if trails else tr.get("target"), "trail": trails}
+                                                 "target": None if trails else tr.get("target"), "trail": trails, "_tr": tr}
     for x in (st.get("ngfvg") or {}).get("last") or []:
         if "stop" in x:
             levels[("ngfvg", str(x["key"]))] = {"side": _side(x.get("side", "")), "entry": x.get("entry"), "stop": x.get("stop"),
@@ -147,10 +147,38 @@ def setups(market: str, alerts_root: Path = store.ROOT) -> list[dict]:
         if key is None or ev not in ("ready", "setup", "place") or (r.get("notified") or {}).get("skipped"):
             continue
         lv = levels.get((kind, str(key)))
+        if lv and _d(lv["entry"]) is None and ev == "ready":
+            lv = card_levels(kind, lv, r)  # the trade is still "waiting" for its entry minute: the card's own numbers
         if lv and _d(lv["stop"]) is not None and _d(lv["entry"]) is not None:
             at = int(datetime.fromisoformat(r["at_utc"]).timestamp() * 1000)
-            out.append({"engine": kind, "key": str(key), "at_ms": at, **lv, "url": r.get("url")})
+            out.append({"engine": kind, "key": str(key), "at_ms": at, **{k: v for k, v in lv.items() if k != "_tr"}, "url": r.get("url")})
     return out
+
+
+def card_levels(kind: str, lv: dict, fired: dict) -> dict | None:
+    """The levels the Setup-ready card itself shows (Entry ≈ the confirm close, the strategy's own SL and target from
+    it), for a trade the alert loop still holds as "waiting" — it fills the real entry only after the entry minute
+    settles, about 70 s after the card (owner 4 Dec 2026: the ▶ Place "did not appear at the time the message came").
+    EMA5: ema5.levels; EMA buy: its setup SL, skipped when the SL is not below the price or wider than its ATR limit
+    (the strategy would skip it at the entry). None = not offered."""
+    tr, p = lv.get("_tr") or {}, _d((fired.get("levels") or [None])[0])
+    if p is None or tr.get("status") != "waiting":
+        return None
+    if kind == "ema5":
+        from bots.tradegenome_sentinel.alerts import ema5  # noqa: PLC0415
+        got = ema5.levels(tr, p)
+        if got is None:
+            return None
+        stop, target = got
+        return {**lv, "entry": str(p), "stop": str(stop), "target": None if lv["trail"] else str(target), "approx": True}
+    if kind == "emabuy":
+        stop = _d(tr.get("stop_level"))
+        if stop is None or stop >= p:
+            return None
+        if tr.get("atr") and tr.get("atr_skip") and p - stop > _d(tr["atr"]) * _d(tr["atr_skip"]):
+            return None
+        return {**lv, "entry": str(p), "stop": str(stop), "target": None, "approx": True}
+    return None
 
 
 def match(lot: dict, cands: list[dict]) -> dict | None:
