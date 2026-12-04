@@ -50,7 +50,13 @@ open: 09:15–10:15 … 14:15–15:15, then 15:15–15:30. A chart that disagree
    `nifty` (port 8780, slug nifty) with `"stage": "building"`: markets.all() / CLI / viewers / feed watch / home /
    alerts do not see it until step 7 flips it to live (tests/test_sentinel_nifty_profile.py). Was planned as: from Laravel `instruments` (index + front future), registry row `nifty`
    (`config/markets.json`), profile units by volatility ratio, history start Aug 2021.
-5. **Live reader** — NIFTY minutes from `instrument_bars` for the viewer (archive + live), arrival times recorded.
+5. **Live reader** — DONE 4 Dec: live/db_feed.py. History = instrument_bars from the profile start to today's midnight
+   IST (dataset identity rows + sha256, per-day broker counts; real DB: 486,896 minutes in 7.9 s, 554 MB peak). Live =
+   DbFeed, a LiveFeed whose poll reads instrument_bars every 15 s (30-min overlap, whole-day re-read every ~10 min for
+   holes Laravel fills late); first copy wins, revisions counted; each live minute keeps Laravel's created_at as its
+   arrival and its broker. Stale only after 5 min (Laravel writes NIFTY in ~2-min batches: arrival median 107 s, p95
+   160 s after the open). LiveFeed's poll / stale timings became fields (gold unchanged: 10 s / 3 min). Viewer wiring =
+   step 6. Was planned as: NIFTY minutes from `instrument_bars` for the viewer (archive + live), arrival times recorded.
 6. **Viewer service** `sentinel@viewer-nifty`, app map slug `nifty`, Feed Guard / feed watch entry — all from the
    registry. Measure T40 CPU / RAM (a viewer ~1–1.5 GB) before enabling.
 7. **Go live** (chart, no alerts) → gate report → level / zone alerts.
@@ -71,6 +77,11 @@ open: 09:15–10:15 … 14:15–15:15, then 15:15–15:30. A chart that disagree
   price: 30 Nov SmartAPI 26,150.55 (= NSE's official close) vs Fyers 25,971.55 (-179), 3 Dec -35.1. So Fyers stays a
   live fallback only; backtests treat Fyers-only minutes as gaps. TO DO before NIFTY goes live: the Feed Guard flags a
   day whose 15:29 minute came from Fyers (the official close is then wrong in daily bars, PDH / PDL, regime).
+- MEASURED 4 Dec (step 5): about a quarter of NIFTY's live minutes come from Fyers every day since 25 Nov (67-160 a day;
+  today 67 of 291). The nightly settle stores SmartAPI's final copy in instrument_bars_raw for ~92 % of them, but the
+  canonical row stays Fyers; only 6 of ~550 differ, mostly 15:29. Recommended fix at the source (owner to decide):
+  the settle replaces a canonical minute from a non-equivalent standby with the primary's settled copy (doc 18 D1),
+  which also fixes the 15:29 close for daily bars; the Feed Guard flag stays for the live day.
 
 ## 5 · One calendar, one writer (owner question, 4 Dec)
 
