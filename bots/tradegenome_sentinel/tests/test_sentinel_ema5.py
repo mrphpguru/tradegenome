@@ -414,4 +414,4 @@ def test_phone_links():
     assert notify.phone_url(None, "https://h") is None and notify.phone_url("https://x/", "https://h") is None
     assert notify.with_show(None, None) is None
     kb = {"inline_keyboard": [[{"text": "Left", "callback_data": "left|1"}]]}
-    assert notify.with_show(kb, "https://u")["inline_keyboard"] == [kb["inline_keyboard"][0], [{"text": "📈 Show on chart", "web_app": {"url": "https://u"}}]]
+    assert notify.with_show(kb, "https://u")["inline_keyboard"] == [kb["inline_keyboard"][0], [{"text": "📈 Show on chart", "web_app": {"url": "https://u"}}, {"text": "↗ Open in TradeGenome", "url": "https://u"}]]

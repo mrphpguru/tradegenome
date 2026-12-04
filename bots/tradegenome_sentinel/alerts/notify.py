@@ -142,11 +142,15 @@ def phone_url(url: str | None, base: str | None = None) -> str | None:
 def with_show(buttons: dict | None, url: str | None) -> dict | None:
     """Adds a "📈 Show on chart" row under the message (owner 18 Nov): the chart opens on the alert's candle. A Telegram
     web-app button (owner 19 Nov): the chart opens in a panel inside Telegram and closes with a swipe, so taps never
-    pile up Chrome tabs. Works on the tailnet https address (tested live on the owner's phone 19 Nov)."""
+    pile up Chrome tabs. Works on the tailnet https address (tested live on the owner's phone 19 Nov). Beside it, a plain
+    link to the same chart opens it in the TradeGenome app itself (owner 4 Dec 2026)."""
     if not url:
         return buttons
     rows = list((buttons or {}).get("inline_keyboard") or [])
-    return {"inline_keyboard": [*rows, [{"text": "📈 Show on chart", "web_app": {"url": url}}]]}
+    # owner 4 Dec 2026: "is it possible to open in Sentinel" — the same chart as a plain link beside the panel: it opens
+    # the installed TradeGenome app (Android opens a link to its address in the app), else the browser
+    return {"inline_keyboard": [*rows, [{"text": "📈 Show on chart", "web_app": {"url": url}},
+                                        {"text": "↗ Open in TradeGenome", "url": url}]]}
 
 
 def push(title: str, text: str, url: str | None, tag: str | None = None) -> str:
