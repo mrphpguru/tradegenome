@@ -30,6 +30,10 @@ SESSION_OPEN_DAYS = (SUN, MON, 1, 2, THU)  # 18:00 New York opens a session Sun�
 # per (UTC hour, definition in force) and reused (doc 96 B1, 2 Dec 2026: 1.65 M calls, 40 % of a live zone build).
 # The cache is exact (tests/test_sentinel_sessions_cache.py checks it against the direct calculation minute by minute)
 # and small (one entry per hour); it is off if the session times ever stop being whole hours.
+# The active market calendar (doc 103 N1): None = this module's own CME calendar (gold and the CoinDCX markets), the
+# default in every process. data/calendars.py sets another (NSE) for a process / block; the functions below then ask it.
+_ACTIVE: list = [None]
+
 _HOURLY = CLOSE.minute == OPEN.minute == 0 and CLOSE.second == OPEN.second == 0
 _BY_HOUR: dict[tuple[datetime, str], str | None] = {}
 _MISS = object()
@@ -38,6 +42,8 @@ _MISS = object()
 def closed(t: datetime) -> str | None:
     """`weekend`, `daily_break`, a listed closed trading day's kind (`thin_market`), or None when the spot market is
     open at instant `t` (UTC)."""
+    if _ACTIVE[0] is not None:
+        return _ACTIVE[0].closed(t)
     t = require_utc(t)
     if not _HOURLY:
         return _closed(t)
@@ -66,6 +72,8 @@ def bar_closed(opened_at: datetime, tf: Timeframe) -> str | None:
     open-market. Closed windows are separated by at least 23 open hours and a listed closed trading day joins the
     adjacent daily break and weekend into one contiguous window, so a bucket of at most 4 h is wholly closed exactly
     when its first and last minutes are both closed."""
+    if _ACTIVE[0] is not None:
+        return _ACTIVE[0].bar_closed(opened_at, tf)
     first, last = closed(opened_at), closed(opened_at + tf.delta - timedelta(minutes=1))
     return first if first is not None and last is not None else None
 
@@ -73,6 +81,8 @@ def bar_closed(opened_at: datetime, tf: Timeframe) -> str | None:
 def last_open_start(t: datetime) -> datetime:
     """The most recent instant <= t at which the market (re)opened — i.e. the start of the current session.
     For an instant inside a closed window, the session that will open next is not returned; callers check `closed`."""
+    if _ACTIVE[0] is not None:
+        return _ACTIVE[0].last_open_start(t)
     ny = require_utc(t).astimezone(NEW_YORK)
     for back in range(0, 8):
         d = ny.date() - timedelta(days=back)
@@ -88,6 +98,8 @@ _DAY_BY_HOUR: dict[tuple[datetime, str], date | None] = {}
 def trading_day(t: datetime) -> date | None:
     """Trading day of instant `t`, or None inside a closed window. Constant within a UTC hour like closed() (the day
     turns at 18:00 New York, a whole hour), so cached the same way (doc 96 B3a; exact, tests/test_sentinel_sessions_cache.py)."""
+    if _ACTIVE[0] is not None:
+        return _ACTIVE[0].trading_day(t)
     t = require_utc(t)
     if not _HOURLY:
         return _trading_day(t)
@@ -110,11 +122,15 @@ def _trading_day(t: datetime) -> date | None:
 
 def trading_day_close(d: date) -> datetime:
     """17:00 New York on trading day d (UTC)."""
+    if _ACTIVE[0] is not None:
+        return _ACTIVE[0].trading_day_close(d)
     return datetime.combine(d, CLOSE, NEW_YORK).astimezone(UTC)
 
 
 def next_trading_day(d: date) -> date:
     """Trading days are Monday–Friday (Monday's session opens Sunday 18:00 New York), minus the listed closed days."""
+    if _ACTIVE[0] is not None:
+        return _ACTIVE[0].next_trading_day(d)
     n = d + timedelta(days=3 if d.weekday() == FRI else 1)
     return next_trading_day(n) if n in definition.closed_trading_days() else n
 

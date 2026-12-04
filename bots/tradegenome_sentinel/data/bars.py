@@ -49,14 +49,23 @@ def require_utc(t: datetime) -> datetime:
 _DELTAS = {tf.value: timedelta(minutes=tf.value) for tf in Timeframe}  # read millions of times per live rebuild
 
 
+# A market calendar that anchors its bars to the session open (NSE, doc 103 N2) sets this to its bucket_open
+# (data/calendars.use); None = epoch alignment (gold and the CoinDCX markets, the default).
+_ANCHOR: list = [None]
+
+
 def bucket_open(t: datetime, tf: Timeframe) -> datetime:
-    """Open of the epoch-aligned `tf` bucket containing instant `t` (UTC)."""
+    """Open of the `tf` bucket containing instant `t` (UTC): epoch-aligned, or the active calendar's anchor."""
+    if _ANCHOR[0] is not None:
+        return _ANCHOR[0](t, tf)
     seconds = int(t.timestamp())
     step = tf.minutes * 60
     return datetime.fromtimestamp(seconds - seconds % step, UTC)
 
 
 def is_aligned(t: datetime, tf: Timeframe) -> bool:
+    if _ANCHOR[0] is not None:
+        return _ANCHOR[0](t, tf) == t
     return t.timestamp() % (tf.minutes * 60) == 0
 
 
