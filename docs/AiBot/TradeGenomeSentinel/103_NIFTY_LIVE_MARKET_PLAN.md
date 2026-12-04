@@ -48,4 +48,12 @@ open: 09:15–10:15 … 14:15–15:15, then 15:15–15:30. A chart that disagree
    registry. Measure T40 CPU / RAM (a viewer ~1–1.5 GB) before enabling.
 7. **Go live** (chart, no alerts) → gate report → level / zone alerts.
 
+## 5 · One calendar, one writer (owner question, 4 Dec)
+
+The NSE calendar exists once: MySQL `trading_calendar` (dates, open / close, special flag) + `config/sessions.json`
+default hours. Only Laravel writes it (bootstrapper for history, calendar keeper daily); Laravel and Sentinel both read
+it. Sentinel's NseCalendar holds no calendar of its own: it loads the table at start, refreshes daily, and refuses to
+start a NIFTY viewer if it cannot (never guesses). Later: move gold's CME calendar (today in data/sessions.py +
+definition.py) into the same table, so every market has one calendar system.
+
 Not in this plan: strategies on NIFTY (doc 81), Kotak trading, BANK NIFTY (after NIFTY, same path).

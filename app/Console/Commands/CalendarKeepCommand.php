@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Domain\BrokerFeed\Providers\Fyers\FyersSidecarClient;
 use App\Domain\MarketData\Identity\Models\TradingCalendarDay;
 use App\Domain\MarketData\Services\MarketSession;
+use App\Domain\MarketData\Sessions\SessionCatalog;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
@@ -83,6 +84,13 @@ class CalendarKeepCommand extends Command
             DB::table('exchange_segments')->whereIn('code', $spec['bars_from'])->pluck('id'))->pluck('id')->all();
         for ($d = CarbonImmutable::parse($last, 'Asia/Kolkata')->addDay(); $d->lt($today); $d = $d->addDay()) {
             if ($d->isWeekend()) {
+                // a curated weekend special session (muhurat on a Sunday, a special Saturday; doc 103) is a trading day
+                $sp = SessionCatalog::specialSessions($spec['run'])[$d->toDateString()] ?? null;
+                if ($sp !== null) {
+                    $this->writeSpecial($segmentId, $d, $sp);
+                    $out['filled'][] = "{$code} {$d->toDateString()} special {$sp['open']}-{$sp['close']}";
+                }
+
                 continue;
             }
             $from = $d->utc()->toDateTimeString();
@@ -172,6 +180,15 @@ class CalendarKeepCommand extends Command
         }
         $this->write($segmentId, $day, $what !== 'closed', $hours, 'fyers-market-status');
         $out['today'][] = "{$code} {$day->toDateString()} {$what} (Fyers: {$status})";
+    }
+
+    /** @param  array{name: string, open: string, close: string}  $sp */
+    private function writeSpecial(int $segmentId, CarbonImmutable $d, array $sp): void
+    {
+        $values = ['is_trading_day' => true, 'session_open' => $sp['open'].':00', 'session_close' => $sp['close'].':00',
+            'special_session' => true, 'source' => 'catalog-special'];
+        $row = TradingCalendarDay::where('exchange_segment_id', $segmentId)->whereDate('date', $d->toDateString())->first();
+        $row ? $row->update($values) : TradingCalendarDay::create(['exchange_segment_id' => $segmentId, 'date' => $d->toDateString()] + $values);
     }
 
     private function write(int $segmentId, CarbonImmutable $d, bool $trading, ?array $hours, string $source): void

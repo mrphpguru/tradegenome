@@ -156,7 +156,66 @@
     3,
     4,
     5
-   ]
+   ],
+   "special_sessions_about": "Curated NSE special sessions (doc 103 N3, 4 Dec 2026): the only trading outside the normal 09:15-15:30 Mon-Fri, from NSE's notices. Laravel's calendar writes one trading_calendar row per date from it (open, close, special_session); Sentinel's NseCalendar reads the same entries, including breaks inside a session. Times IST; close is exclusive.",
+   "special_sessions": {
+    "2021-11-04": {
+     "name": "Muhurat trading (Diwali)",
+     "open": "18:15",
+     "close": "19:15"
+    },
+    "2022-10-24": {
+     "name": "Muhurat trading (Diwali)",
+     "open": "18:15",
+     "close": "19:15"
+    },
+    "2023-11-12": {
+     "name": "Muhurat trading (Diwali, Sunday)",
+     "open": "18:15",
+     "close": "19:15"
+    },
+    "2024-03-02": {
+     "name": "Special live session, switch to the DR site (Saturday)",
+     "open": "09:15",
+     "close": "12:30",
+     "breaks": [
+      [
+       "10:00",
+       "11:30"
+      ]
+     ],
+     "source": "NSE circular via Business Today / 5paisa, 14 Feb 2024"
+    },
+    "2024-05-18": {
+     "name": "Special live session, switch to the DR site (Saturday)",
+     "open": "09:15",
+     "close": "12:30",
+     "breaks": [
+      [
+       "10:00",
+       "11:30"
+      ]
+     ],
+     "source": "same structure as 2 Mar 2024; the stored NIFTY bars agree (09:15-12:29)"
+    },
+    "2024-11-01": {
+     "name": "Muhurat trading (Diwali)",
+     "open": "18:00",
+     "close": "19:00"
+    },
+    "2025-10-21": {
+     "name": "Muhurat trading (Diwali, afternoon)",
+     "open": "13:45",
+     "close": "14:45",
+     "source": "NSE, reported by Business Today / Angel One, Sep 2025"
+    },
+    "2026-11-08": {
+     "name": "Muhurat trading (Diwali, Sunday, afternoon)",
+     "open": "14:20",
+     "close": "15:30",
+     "source": "NSE circular 19 Oct 2026, reported by Goodreturns / Outlook Money"
+    }
+   }
   },
   "mcx": {
    "about": "Default MCX hours (Laravel): 09:00 open; the close follows the indian.mcx rule (23:30 / 23:55), 23:30 kept as the stored default. The database trading calendar is the authority per date.",

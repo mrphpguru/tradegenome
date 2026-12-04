@@ -135,4 +135,22 @@ class CalendarKeepCommandTest extends TestCase
         $this->artisan('market:calendar-keep --today')->assertSuccessful();
         $this->assertSame(0, DB::table('trading_calendar')->where('source', 'fyers-market-status')->count());
     }
+
+    public function test_a_catalog_weekend_special_session_is_filled_as_a_special_trading_day(): void
+    {
+        // doc 103: the keeper used to skip every weekend, so the Sunday muhurat of 8 Nov 2026 (14:20-15:30) had no row
+        config(['fyers.sidecar_url' => 'http://fyers.test', 'market_holidays.days' => []]);
+        $seg = $this->seedCalendar();
+        DB::table('trading_calendar')->update(['date' => '2026-11-06']);   // the last known day: Friday 6 Nov
+        Http::fake(['fyers.test/*' => Http::response(['s' => 'no_data', 'candles' => []])]);
+        Carbon::setTestNow(CarbonImmutable::parse('2026-11-09 08:00', 'Asia/Kolkata'));
+
+        $this->artisan('market:calendar-keep --fill')->expectsOutputToContain('NSE_IDX 2026-11-08 special 14:20-15:30')->assertSuccessful();
+
+        $nse = DB::table('trading_calendar')->where('exchange_segment_id', $seg['NSE_IDX'])->where('date', 'like', '2026-11-08%')->first();
+        $this->assertSame([1, '14:20:00', '15:30:00', 1, 'catalog-special'],
+            [(int) $nse->is_trading_day, (string) $nse->session_open, (string) $nse->session_close, (int) $nse->special_session, $nse->source]);
+        $this->assertNull(DB::table('trading_calendar')->where('date', 'like', '2026-11-07%')->first());   // a plain Saturday
+        $this->assertNull(DB::table('trading_calendar')->where('exchange_segment_id', $seg['MCX_FUT'])->where('date', 'like', '2026-11-08%')->first());
+    }
 }

@@ -38,6 +38,17 @@ final class SessionCatalog
         return ['open' => $m['open'] ?? null, 'close' => $m['close'] ?? null, 'tz' => $m['tz']];
     }
 
+    /**
+     * Curated special sessions of a venue (doc 103 N3): date (Y-m-d) => [name, open, close (HH:MM, local), breaks?].
+     * The only trading outside the venue's normal days / hours; empty when the catalog lists none.
+     *
+     * @return array<string, array{name: string, open: string, close: string, breaks?: array<int, array{0: string, 1: string}>}>
+     */
+    public static function specialSessions(string $venue = 'nse'): array
+    {
+        return (array) (self::catalog()['markets'][strtolower($venue)]['special_sessions'] ?? []);
+    }
+
     /** Default open as HH:MM:SS, the shape the trading calendar stores. */
     public static function defaultOpen(string $venue = 'nse'): string
     {
