@@ -15,3 +15,10 @@ it". Checked that day: Fyers and SmartAPI 1-minute bars differ on 141 of 659 cru
 not invented. A second source may only stand in where it was first PROVEN identical field by field (as Kotak for futures
 OI/depth/circuit, stored under its own provider name). Never overwrite or interleave. Related: SC-1 accuracy-first
 (docs/SYSTEM_CODING.md), [[feedback-fix-every-error]].
+
+**Confirmed 4 Dec 2026 (owner asked whether live fallback lowers quality; agreed to keep doc 18):** live failover is
+fine and expected — when SmartAPI stops, Fyers fills the LIVE series (chart, Feed Guard, alerts), every bar keeping its
+provider label. Backtests and strategy research read only the CANONICAL series (docs/api-work/18 D1-D3): the primary's
+values, a backup only where proven IDENTICAL for that market and field; any other minute is a gap there ("not
+testable"). So "no matter where the data comes from" is true for live display, never for research. Open: prove NIFTY
+index SmartAPI vs Fyers equivalence (an index value comes from NSE, so they may be identical).
