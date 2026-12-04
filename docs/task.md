@@ -37,6 +37,12 @@ Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_t
 - **Fyers plan:** Standard or Prime (Standard is assumed: 50/min, 5,000/day).
 
 ## Next, in order
+- **4 Dec: NIFTY live as gold = doc 103 (`docs/AiBot/TradeGenomeSentinel/103_NIFTY_LIVE_MARKET_PLAN.md`; owner "make it live as
+  gold", "follow your recommendation and industry standard").** Steps 1-4 DONE (calendar abstraction, NseCalendar + calendar
+  backfill, speed-ups exact under NSE, identity + profile `nifty` + registry row `"stage": "building"`). NEXT: step 5 live
+  reader (NIFTY 1M from instrument_bars), 6 viewer service on 8780 (measure T40 CPU/RAM first), 7 go live (chart, then
+  gate report, then alerts). Before go-live: Feed Guard flag for a Fyers 15:29 minute; Mon 7 Dec check NSE's new auction
+  (15:30-15:40) and index F&O to 15:45. Commits since live copy 23ca10b1 are not deployed (nothing live uses them yet).
 - **2 Dec: NIFTY into Sentinel (owner: "nifty first"; doc 14 P5).** Owner chose the order: (1) ONE MARKET REGISTRY first, alone —
   DONE in the work copy 2 Dec: `config/markets.json` + `bots/tradegenome_sentinel/markets.py`; alerts store, archive, home names,
   feed watch, account, app-map slugs, install.sh and run_archive.sh read it; golden test `test_sentinel_markets_registry.py`

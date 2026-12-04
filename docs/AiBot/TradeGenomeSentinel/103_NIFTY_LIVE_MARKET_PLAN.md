@@ -43,7 +43,12 @@ open: 09:15–10:15 … 14:15–15:15, then 15:15–15:30. A chart that disagree
 3. **Reuse assumptions** — DONE 4 Dec (tests/test_sentinel_nse_reuse.py: zones, rejections, live series, liquidity
    memo and regime scanners exact under NSE; zone caches keyed by calendar). Was planned as:  B1/B3 rely on "every bar fits a 4H epoch block"; for NSE the block is the trading day
    (no bar crosses it). Generalise the cut to the calendar's block; prove identical for gold.
-4. **NIFTY identity + profile** — from Laravel `instruments` (index + front future), registry row `nifty`
+4. **NIFTY identity + profile** — DONE 4 Dec: contracts/venues/nse.json (index NSE:NIFTY:INDEX, future root
+   NSE:NIFTY:FUT, tick 0.05, INR); profile `nifty` (gold x 6.12 = measured median ATR(5M) NIFTY 21.51 / gold 3.514,
+   1 Apr-10 Oct 2026; stop buffer 3.05, pool floor 1.20, slippage 0/0.60/1.55/3.05, min room 61.20; history from
+   20 Aug 2021 09:15 IST; development to 31 Jul 2026, sealed after; fee 0, the index is not traded); registry row
+   `nifty` (port 8780, slug nifty) with `"stage": "building"`: markets.all() / CLI / viewers / feed watch / home /
+   alerts do not see it until step 7 flips it to live (tests/test_sentinel_nifty_profile.py). Was planned as: from Laravel `instruments` (index + front future), registry row `nifty`
    (`config/markets.json`), profile units by volatility ratio, history start Aug 2021.
 5. **Live reader** — NIFTY minutes from `instrument_bars` for the viewer (archive + live), arrival times recorded.
 6. **Viewer service** `sentinel@viewer-nifty`, app map slug `nifty`, Feed Guard / feed watch entry — all from the

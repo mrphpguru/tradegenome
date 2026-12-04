@@ -1,12 +1,21 @@
 ---
 name: nifty-into-sentinel
-description: "Project (owner 2 Dec 2026): NIFTY as a Sentinel market like gold — registry DONE + live; next bar-by-bar (doc 96) + NSE prep in parallel; NIFTY viewer in shadow after B1+B2"
+description: "Project: NIFTY as a live Sentinel market like gold (doc 103) — steps 1-4 DONE 4 Dec; NEXT step 5 live reader, 6 viewer service, 7 go live"
 metadata:
   type: project
 ---
 
 Owner 2 Dec 2026: "nifty first" (BANK NIFTY after), industry standard = bar-by-bar compute before adding load.
 Plan of record: docs/api-work/14 P5 + doc 96; hand-over in docs/task.md "Next, in order".
+
+**STATUS 4 Dec 2026 — the plan is doc 103 (docs/AiBot/TradeGenomeSentinel/103_NIFTY_LIVE_MARKET_PLAN.md), owner "make it
+live as gold".** Steps 1-4 DONE: (1) calendar abstraction data/calendars.py, (2) NseCalendar + D-N1 calendar backfill,
+(3) doc 96 speed-ups proven exact under NSE, (4) identity contracts/venues/nse.json + profile `nifty` (gold x 6.12) +
+registry row `"stage": "building"` (nothing that runs markets sees it). NEXT: 5 live reader (NIFTY 1M from
+instrument_bars, index id found by canonical_key NSE:NIFTY:INDEX), 6 viewer service sentinel@viewer-nifty on 8780
+(measure T40 CPU/RAM first), 7 go live = flip stage to live + wire like the others (test_every_market_is_wired_the_same),
+chart only; alerts after a gate report. Before go-live: Feed Guard flag when the 15:29 minute came from Fyers; check
+Mon 7 Dec (auction moves to 15:30-15:40, index F&O to 15:45) and adjust config/sessions.json.
 
 1. DONE + LIVE 2 Dec: one market registry `config/markets.json` + `bots/tradegenome_sentinel/markets.py` (every module
    reads it; golden test `test_sentinel_markets_registry.py`). New market = registry row + venue contract + profile.
