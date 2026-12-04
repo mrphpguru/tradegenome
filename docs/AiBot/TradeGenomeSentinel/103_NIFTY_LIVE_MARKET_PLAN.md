@@ -82,6 +82,10 @@ open: 09:15–10:15 … 14:15–15:15, then 15:15–15:30. A chart that disagree
   canonical row stays Fyers; only 6 of ~550 differ, mostly 15:29. Recommended fix at the source (owner to decide):
   the settle replaces a canonical minute from a non-equivalent standby with the primary's settled copy (doc 18 D1),
   which also fixes the 15:29 close for daily bars; the Feed Guard flag stays for the live day.
+  OWNER YES 4 Dec → BUILT (d36adea3): BarWriter::promote + market:dataset settle promotes, `promote` repairs a day;
+  config marketdata.dataset.promote_from = [fyers]. Live preview (read-only): 26 Nov-3 Dec 9,328 Fyers minutes (all
+  NSE / MCX / BSE instruments) have SmartAPI's settled copy, 1,361 with a different price. Fyers minutes before 26 Nov
+  (Aug-Nov, ~2-7 k a day) have no settled SmartAPI copy (raw store started 26 Nov) and stay Fyers, labelled.
 
 ## 5 · One calendar, one writer (owner question, 4 Dec)
 
