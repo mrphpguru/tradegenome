@@ -187,6 +187,46 @@ final class BarWriter
     }
 
     /**
+     * The one APPROVED precedence rule (doc 18 D1; owner 4 Dec 2026): a finalized minute that came from a live
+     * fallback broker (`$from`) is replaced by the primary broker's settled copy of the same minute (`$to`). Only rows
+     * whose stored provider is `$from` are touched; a minute from the primary or any other broker never is. A changed
+     * value raises `revision` (recorded, never silent); the fallback's own copy stays in instrument_bars_raw.
+     *
+     * @param  Bar[]  $bars  the primary's settled bars
+     * @return array{promoted: int, restated: int}
+     */
+    public function promote(Instrument $instrument, Granularity $granularity, string $from, string $to, array $bars): array
+    {
+        $promoted = 0;
+        $restated = 0;
+        foreach (array_chunk($bars, self::CHUNK) as $chunk) {
+            $byTs = [];
+            foreach ($chunk as $bar) {
+                $byTs[$bar->ts->utc()->format('Y-m-d H:i:s')] = $bar;
+            }
+            $stored = DB::table('instrument_bars')->where('instrument_id', $instrument->id)
+                ->where('granularity', $granularity->value)->where('provider', $from)->whereIn('ts_utc', array_keys($byTs))
+                ->get(['ts_utc', 'open', 'high', 'low', 'close', 'volume', 'open_interest', 'revision']);
+            foreach ($stored as $row) {
+                $ts = CarbonImmutable::parse((string) $row->ts_utc)->format('Y-m-d H:i:s');
+                $bar = $byTs[$ts];
+                $oi = $bar->oi ?? ($row->open_interest === null ? null : (float) $row->open_interest);
+                $bar = new Bar($bar->ts, $bar->open, $bar->high, $bar->low, $bar->close, $bar->volume, $oi);
+                $changed = $this->compareStored($instrument->id, $granularity->value, $ts, $row, $bar) !== [];
+                DB::table('instrument_bars')->where('instrument_id', $instrument->id)->where('granularity', $granularity->value)
+                    ->where('ts_utc', $ts)->where('provider', $from)
+                    ->update(['open' => $bar->open, 'high' => $bar->high, 'low' => $bar->low, 'close' => $bar->close,
+                        'volume' => $bar->volume, 'open_interest' => $bar->oi, 'provider' => $to,
+                        'revision' => (int) $row->revision + ($changed ? 1 : 0), 'updated_at' => now()]);
+                $promoted++;
+                $restated += $changed ? 1 : 0;
+            }
+        }
+
+        return ['promoted' => $promoted, 'restated' => $restated];
+    }
+
+    /**
      * A bar is final once its own duration plus the grace window has elapsed.
      *
      * Granularities with no fixed bar length (per_capture, tick, d1) are treated as final on

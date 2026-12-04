@@ -131,6 +131,8 @@ return [
         'rule_version' => 'ds-1',
         'primary' => ['bars' => 'smartapi', 'quotes' => 'smartapi'],
         'settle_providers' => ['smartapi', 'fyers'],
+        // live fallback brokers whose minutes the settle replaces with the primary's settled copy (owner 4 Dec 2026)
+        'promote_from' => ['fyers'],
         'equivalence_sessions' => (int) env('DATASET_EQUIVALENCE_SESSIONS', 5),
         'equivalence_min_compared' => 30,
         'spare_retention_days' => (int) env('DATASET_SPARE_RETENTION_DAYS', 30),

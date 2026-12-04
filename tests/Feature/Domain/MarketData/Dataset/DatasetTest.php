@@ -198,6 +198,46 @@ class DatasetTest extends TestCase
         $this->assertSame(3, DB::table('option_chain_captures')->where('source', 'kotak')->count(), 'the primary is never touched');
     }
 
+    private function canonical(string $provider, string $ts, float $close, ?int $oi = null): void
+    {
+        DB::table('instrument_bars')->insert(['instrument_id' => $this->gold, 'granularity' => 'm1', 'ts_utc' => $ts,
+            'open' => 100, 'high' => 101, 'low' => 99, 'close' => $close, 'volume' => 10, 'open_interest' => $oi,
+            'provider' => $provider, 'grade' => 0, 'revision' => 0, 'created_at' => now(), 'updated_at' => now()]);
+    }
+
+    /** Owner 4 Dec 2026 (doc 18 D1, doc 103 §4b): the settle replaces a live Fyers minute with SmartAPI's settled copy. */
+    public function test_promote_replaces_fallback_minutes_with_the_primarys_settled_copy_and_nothing_else(): void
+    {
+        $this->day('2026-11-27');                                   // raw: smartapi 04:00 + 04:01, fyers 04:00-04:03
+        $this->canonical('fyers', '2026-11-27 04:00:00', 100.5, 7);  // same values as SmartAPI's
+        $this->canonical('fyers', '2026-11-27 04:01:00', 100.75);    // the live Fyers value differed (e.g. 15:29)
+        $this->canonical('smartapi', '2026-11-27 03:59:00', 200);    // the primary's own minute: never touched,
+        $this->bar('smartapi', '2026-11-27 03:59:00', 250);          // even when its settled copy differs
+        $this->canonical('fyers', '2026-11-27 04:02:00', 100.5);     // SmartAPI has no copy: stays Fyers
+        $this->canonical('fyers', '2026-11-26 04:00:00', 300);       // another day: not this run's
+
+        $out = app(DaySettler::class)->promote(CarbonImmutable::parse('2026-11-27 12:00', 'Asia/Kolkata'));
+
+        $this->assertSame(['promoted' => 2, 'restated' => 1, 'instruments' => 1], $out);
+        $row = fn (string $ts) => DB::table('instrument_bars')->where('instrument_id', $this->gold)->where('ts_utc', $ts)->first();
+        $this->assertSame(['smartapi', 0, 7], [$row('2026-11-27 04:00:00')->provider, (int) $row('2026-11-27 04:00:00')->revision,
+            (int) $row('2026-11-27 04:00:00')->open_interest]);   // relabelled; open interest kept; no value changed
+        $this->assertSame(['smartapi', 1, 100.5], [$row('2026-11-27 04:01:00')->provider, (int) $row('2026-11-27 04:01:00')->revision,
+            (float) $row('2026-11-27 04:01:00')->close]);         // restated: recorded in revision
+        $this->assertSame(['smartapi', 200.0], [$row('2026-11-27 03:59:00')->provider, (float) $row('2026-11-27 03:59:00')->close]);
+        $this->assertSame('fyers', $row('2026-11-27 04:02:00')->provider);
+        $this->assertSame([300.0, 'fyers'], [(float) $row('2026-11-26 04:00:00')->close, $row('2026-11-26 04:00:00')->provider]);
+        $this->assertSame(100.75, (float) DB::table('instrument_bars_raw')->where('provider', 'fyers')
+            ->where('ts_utc', '2026-11-27 04:01:00')->value('close'), 'the fallback\'s own copy is kept');
+
+        $again = app(DaySettler::class)->promote(CarbonImmutable::parse('2026-11-27 12:00', 'Asia/Kolkata'));
+        $this->assertSame(['promoted' => 0, 'restated' => 0, 'instruments' => 0], $again);
+        config(['marketdata.dataset.promote_from' => []]);
+        $this->canonical('fyers', '2026-11-27 04:05:00', 1);
+        $this->artisan('market:dataset promote --date=2026-11-27')
+            ->expectsOutputToContain('"promoted":{"promoted":0,"restated":0,"instruments":0}')->assertSuccessful();
+    }
+
     public function test_the_dataset_command_prints_one_json_status_line(): void
     {
         $this->day('2026-11-27');

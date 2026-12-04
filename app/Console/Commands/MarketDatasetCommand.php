@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Doc 18 · three sources, one truth — the nightly dataset work, run by the Feed Guard by itself (owner 27 Nov 2026):
- *   settle     each broker's own final 1-minute bars for the day → instrument_bars_raw
+ *   settle     each broker's own final 1-minute bars for the day → instrument_bars_raw, then promote
+ *   promote    live minutes taken from a fallback broker → the primary's settled copy (doc 18 D1, owner 4 Dec 2026)
  *   reconcile  completeness + identical-value counts per broker, per series → feed_reconciliation
  *   trim       spare copies older than the retention, where the primary has the same minute (--dry counts only)
  *   status     one JSON summary: the day's coverage, what is short, which brokers are proven equivalent
@@ -20,7 +21,7 @@ use Illuminate\Support\Facades\DB;
  */
 class MarketDatasetCommand extends Command
 {
-    protected $signature = 'market:dataset {action : settle|reconcile|trim|status} {--date= : IST trading day, default yesterday} {--dry : trim: count only}';
+    protected $signature = 'market:dataset {action : settle|promote|reconcile|trim|status} {--date= : IST trading day, default yesterday} {--dry : trim: count only}';
 
     protected $description = 'Doc 18 dataset keeping: settle bars per broker, reconcile brokers, trim spare copies, status.';
 
@@ -30,14 +31,15 @@ class MarketDatasetCommand extends Command
             ? CarbonImmutable::parse((string) $this->option('date').' 12:00', 'Asia/Kolkata')
             : CarbonImmutable::now('Asia/Kolkata')->subDay()->setTime(12, 0);
         $out = match ((string) $this->argument('action')) {
-            'settle' => ['settled' => $settler->settle($day)],
+            'settle' => ['settled' => $settler->settle($day), 'promoted' => $settler->promote($day)],
+            'promote' => ['promoted' => $settler->promote($day)],
             'reconcile' => ['rows' => count($reconciler->reconcile($day))],
             'trim' => ['trimmed' => $trimmer->trim(dry: (bool) $this->option('dry'))],
             'status' => $this->status($day->toDateString(), $equivalence),
             default => null,
         };
         if ($out === null) {
-            $this->error('action must be settle|reconcile|trim|status');
+            $this->error('action must be settle|promote|reconcile|trim|status');
 
             return self::INVALID;
         }
