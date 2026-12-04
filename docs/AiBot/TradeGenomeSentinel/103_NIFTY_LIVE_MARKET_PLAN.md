@@ -86,6 +86,9 @@ open: 09:15–10:15 … 14:15–15:15, then 15:15–15:30. A chart that disagree
   config marketdata.dataset.promote_from = [fyers]. Live preview (read-only): 26 Nov-3 Dec 9,328 Fyers minutes (all
   NSE / MCX / BSE instruments) have SmartAPI's settled copy, 1,361 with a different price. Fyers minutes before 26 Nov
   (Aug-Nov, ~2-7 k a day) have no settled SmartAPI copy (raw store started 26 Nov) and stay Fyers, labelled.
+  DEPLOYED 4 Dec 14:17 IST (live 9a824278, config:cache) and REPAIRED 26 Nov-3 Dec: 9,328 minutes promoted (price or
+  volume restated on 6,452), 0 left. NIFTY Fyers minutes now 3-9 a day (minutes SmartAPI's own final data lacks too,
+  e.g. 2 Dec 15:29 = Fyers 25,670.00): the Feed Guard 15:29 flag is still needed. From tonight the settle does it.
 
 ## 5 · One calendar, one writer (owner question, 4 Dec)
 
