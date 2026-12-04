@@ -52,6 +52,10 @@ def aggregate(m1: Mapping[datetime, Bar], tf: Timeframe) -> Aggregated:
     if not m1:
         return result
     first, last = min(m1), max(m1)
+    from bots.tradegenome_sentinel.data import calendars
+    cal = calendars.current()
+    if cal.anchors_bars:
+        return _aggregate_anchored(m1, tf, cal, first, last, result)
     start, end = bucket_open(first, tf), bucket_open(last, tf)
     step = tf.delta
     t = start
@@ -71,3 +75,28 @@ def aggregate(m1: Mapping[datetime, Bar], tf: Timeframe) -> Aggregated:
             result.incomplete.append(Incomplete(t, reason, tf.per_bucket - len(absent), tf.per_bucket, absent))
         t += step
     return result
+
+
+def _aggregate_anchored(m1: Mapping[datetime, Bar], tf: Timeframe, cal, first: datetime, last: datetime,
+                        result: Aggregated) -> Aggregated:
+    """A session-anchored calendar (NSE, doc 103 N2): a bucket is built from its SESSION minutes only (none after the
+    close, none in a break, never the pre-open); buckets without session minutes are not examined."""
+    t, end = bucket_open(first, tf), bucket_open(last, tf)
+    while t <= end:
+        opens = cal.session_minutes(t, tf)
+        if opens:
+            minutes = [m1.get(o) for o in opens]
+            absent = tuple(o for o, b in zip(opens, minutes) if b is None)
+            if not absent:
+                result.bars[t] = build_bucket(minutes, tf, t)
+            else:
+                if opens[0] < first and all(o < first for o in absent):
+                    reason = LEADING
+                elif all(o > last for o in absent):
+                    reason = TRAILING
+                else:
+                    reason = MISSING
+                result.incomplete.append(Incomplete(t, reason, len(opens) - len(absent), len(opens), absent))
+        t = cal.next_bucket(t, tf)
+    return result
+

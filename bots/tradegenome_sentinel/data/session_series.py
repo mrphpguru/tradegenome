@@ -47,6 +47,24 @@ def is_mixed(opened_at: datetime, tf: Timeframe) -> bool:
     return len(kinds) == 2
 
 
+def _build_anchored(tf: Timeframe, m1, aggregates, end: datetime, start: datetime, cal) -> "SessionSeries":
+    """A session-anchored calendar (NSE, doc 103 N2): one entry per bucket holding session minutes, from the calendar's
+    anchors; a bucket is an entry once every session minute of it has closed by `end` (the short last bar of a session
+    when the session ends). Fixed length: closes_at = open + tf, so no reader can see a bar before that."""
+    entries: list[Entry] = []
+    o = bucket_open(start, tf)
+    if o < start:
+        o = cal.next_bucket(o, tf)
+    bars = aggregates[tf].bars
+    while o < end:
+        if cal.session_minutes(o, tf):  # a bucket holding session minutes (it may start in a break)
+            if not cal.bucket_done(o, tf, end):
+                break
+            entries.append(Entry(tf, o, bars.get(o), is_mixed(o, tf)))
+        o = cal.next_bucket(o, tf)
+    return SessionSeries(tf, entries)
+
+
 class SessionSeries:
     def __init__(self, tf: Timeframe, entries: list[Entry]) -> None:
         self.tf = tf
@@ -78,6 +96,10 @@ def build(tf: Timeframe, m1: Mapping[datetime, Bar], aggregates: Mapping[Timefra
     """`end`: buckets must close at or before it (the data's end). `m1`: valid 1M bars. For 1M itself, every
     open-market minute in [start, end) is an entry."""
     require_utc(end)
+    from bots.tradegenome_sentinel.data import calendars
+    cal = calendars.current()
+    if cal.anchors_bars and tf is not Timeframe.M1:
+        return _build_anchored(tf, m1, aggregates, end, start, cal)
     entries: list[Entry] = []
     o = bucket_open(start, tf)
     if o < start:

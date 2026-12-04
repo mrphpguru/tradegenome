@@ -11,7 +11,7 @@ block (`active`), as `definition.active()` does for definitions.
 from __future__ import annotations
 
 from contextlib import contextmanager
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from bots.tradegenome_sentinel.data import bars, sessions
 from bots.tradegenome_sentinel.data.bars import Timeframe
@@ -30,6 +30,21 @@ class Calendar:
     def trading_day_close(self, d: date) -> datetime: raise NotImplementedError
     def next_trading_day(self, d: date) -> date: raise NotImplementedError
     def bucket_open(self, t: datetime, tf: Timeframe) -> datetime: raise NotImplementedError
+
+    # anchored-bar calendars only (anchors_bars = True; doc 103 N2): bars keep their fixed length (closes_at = open + tf),
+    # but only the SESSION minutes of a bucket must be present, and the next bucket follows the calendar's anchors.
+    def next_bucket(self, o: datetime, tf: Timeframe) -> datetime:
+        n = self.bucket_open(o + tf.delta, tf)
+        return n if n > o else o + tf.delta
+
+    def session_minutes(self, o: datetime, tf: Timeframe) -> list[datetime]:
+        step = timedelta(minutes=1)
+        return [t for t in (o + step * k for k in range(tf.per_bucket)) if self.closed(t) is None]
+
+    def bucket_done(self, o: datetime, tf: Timeframe, end: datetime) -> bool:
+        """Every session minute of the bucket closes by `end` (the last bar of a session is done when the session is)."""
+        mins = self.session_minutes(o, tf)
+        return bool(mins) and mins[-1] + timedelta(minutes=1) <= end
 
 
 @contextmanager
