@@ -92,4 +92,20 @@ class TradingCalendarBootstrapperTest extends TestCase
         $this->assertCount(2, $out['written']);
         $this->assertSame(0, TradingCalendarDay::count());
     }
+
+    public function test_history_corrects_a_holiday_row_on_a_day_with_bars(): void
+    {
+        $nifty = $this->seedCanonicalInstrument('NIFTY', 'index', 'NSE_IDX', 'NSE');
+        $seg = $nifty->exchange_segment_id;
+        $this->bar($nifty, '2026-11-25 06:00:00');
+        TradingCalendarDay::create(['exchange_segment_id' => $seg, 'date' => '2026-11-25', 'is_trading_day' => false,
+            'session_open' => '09:15:00', 'session_close' => '15:30:00', 'special_session' => false, 'source' => 'fyers-market-status']);
+
+        $out = app(TradingCalendarBootstrapper::class)->history($nifty->segment, 'nse',
+            CarbonImmutable::parse('2026-11-25'), CarbonImmutable::parse('2026-11-25'));
+
+        $row = $this->day($seg, '2026-11-25');
+        $this->assertSame([true, 'observed'], [(bool) $row->is_trading_day, $row->source]);
+        $this->assertStringContainsString('corrected', $out['written'][0]);
+    }
 }

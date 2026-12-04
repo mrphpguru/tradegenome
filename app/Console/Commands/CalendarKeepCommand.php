@@ -155,6 +155,11 @@ class CalendarKeepCommand extends Command
         if ($now->lt($openAt)) {
             return;   // judged only once the market should have been open for 5 minutes
         }
+        $closeAt = $now->setTimeFromTimeString(substr((string) ($hours['close'] ?? ['nse' => '15:30', 'mcx' => '23:30'][$spec['run']]), 0, 5));
+        if ($now->gte($closeAt)) {
+            return;   // after the close Fyers says CLOSED for every day: that is not a holiday (4 Dec 2026: every NSE day
+                      // from 24 Nov was written as a holiday at ~15:41 IST although it had a full day of bars)
+        }
         $status = $this->status($fyers, $spec['status']);
         if ($status === null) {
             return;
@@ -175,11 +180,23 @@ class CalendarKeepCommand extends Command
         if ($current === $what || ($what === 'trading' && $row === null && $session->holiday($spec['run'], $now) === null)) {
             return;   // already known; a normal open day is written by the nightly fill (a listed holiday that trades is written)
         }
+        if ($what === 'closed' && $this->hasBarsOn($spec, $day)) {
+            return;   // bars stored today: the market traded, whatever the status says
+        }
         if ($what === 'evening') {
             $hours = ['open' => (string) config('market_holidays.evening_open', '17:00')] + ($hours ?? []);
         }
         $this->write($segmentId, $day, $what !== 'closed', $hours, 'fyers-market-status');
         $out['today'][] = "{$code} {$day->toDateString()} {$what} (Fyers: {$status})";
+    }
+
+    private function hasBarsOn(array $spec, CarbonImmutable $day): bool
+    {
+        $ids = DB::table('instruments')->whereIn('exchange_segment_id',
+            DB::table('exchange_segments')->whereIn('code', $spec['bars_from'])->pluck('id'))->pluck('id')->all();
+
+        return $ids !== [] && DB::table('instrument_bars')->whereIn('instrument_id', $ids)
+            ->where('ts_utc', '>=', $day->utc()->toDateTimeString())->where('ts_utc', '<', $day->addDay()->utc()->toDateTimeString())->exists();
     }
 
     /** @param  array{name: string, open: string, close: string}  $sp */

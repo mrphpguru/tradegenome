@@ -51,7 +51,8 @@ final class TradingCalendarBootstrapper
      *   a catalog special session (config/sessions.json markets.<venue>.special_sessions: muhurat, special Saturdays)
      *       → a trading day with ITS open / close, special_session = true (the catalog is authoritative for these dates);
      *   a weekend without one → no row (absence = closed);
-     *   a weekday that already has a row → left as it is (the calendar keeper's later evidence wins);
+     *   a weekday that already has a row → left as it is (the calendar keeper's later evidence wins), EXCEPT a holiday
+     *       row on a day with bars, which is corrected to a trading day (bars are the strongest evidence);
      *   a weekday with bars of the segment → a trading day, default hours, source observed;
      *   a weekday without bars but with a bhavcopy capture of the segment's underlyings → a trading day with a data
      *       gap (source bhavcopy; listed in `gaps`), never a holiday;
@@ -103,8 +104,15 @@ final class TradingCalendarBootstrapper
             if ($d->isWeekend()) {
                 continue;
             }
-            if ($row !== null) {
+            if ($row !== null && ! ((bool) $row->is_trading_day === false && isset($barDays[$day]))) {
                 $out['kept']++;
+
+                continue;
+            }
+            if ($row !== null) {  // a holiday row on a day WITH bars: the bars win (the keeper's after-close bug, 4 Dec 2026)
+                $this->writeDay($segment->id, $day, ['is_trading_day' => true, 'session_open' => $open, 'session_close' => $close,
+                    'special_session' => false, 'source' => 'observed'], $dryRun);
+                $out['written'][] = "{$day} trading (corrected: was a holiday from {$row->source}, but bars exist)";
 
                 continue;
             }

@@ -153,4 +153,33 @@ class CalendarKeepCommandTest extends TestCase
         $this->assertNull(DB::table('trading_calendar')->where('date', 'like', '2026-11-07%')->first());   // a plain Saturday
         $this->assertNull(DB::table('trading_calendar')->where('exchange_segment_id', $seg['MCX_FUT'])->where('date', 'like', '2026-11-08%')->first());
     }
+
+    public function test_after_the_close_a_closed_status_is_not_a_holiday(): void
+    {
+        // 4 Dec 2026: the keeper ran at ~15:41 IST, Fyers said CLOSED (the session had ended) and every NSE day from
+        // 24 Nov was written as a holiday although it had a full day of bars
+        config(['fyers.sidecar_url' => 'http://fyers.test', 'market_holidays.days' => []]);
+        $seg = $this->seedCalendar();
+        Http::fake(['fyers.test/market-status' => Http::response($this->fyersStatus('CLOSED', 'OPEN'))]);
+        Carbon::setTestNow(CarbonImmutable::parse('2026-11-25 15:41', 'Asia/Kolkata'));
+
+        $this->artisan('market:calendar-keep --today')->assertSuccessful();
+
+        $this->assertNull(DB::table('trading_calendar')->where('exchange_segment_id', $seg['NSE_IDX'])->where('date', 'like', '2026-11-25%')->first());
+    }
+
+    public function test_a_closed_status_on_a_day_with_bars_is_not_a_holiday(): void
+    {
+        config(['fyers.sidecar_url' => 'http://fyers.test', 'market_holidays.days' => []]);
+        $seg = $this->seedCalendar();
+        $nifty = DB::table('instruments')->where('symbol', 'NIFTY')->value('id');
+        DB::table('instrument_bars')->insert(['instrument_id' => $nifty, 'granularity' => 'm1', 'ts_utc' => '2026-11-25 03:46:00',
+            'open' => 1, 'high' => 1, 'low' => 1, 'close' => 1, 'provider' => 'smartapi', 'created_at' => now(), 'updated_at' => now()]);
+        Http::fake(['fyers.test/market-status' => Http::response($this->fyersStatus('CLOSED', 'OPEN'))]);
+        Carbon::setTestNow(CarbonImmutable::parse('2026-11-25 10:00', 'Asia/Kolkata'));
+
+        $this->artisan('market:calendar-keep --today')->assertSuccessful();
+
+        $this->assertNull(DB::table('trading_calendar')->where('exchange_segment_id', $seg['NSE_IDX'])->where('date', 'like', '2026-11-25%')->first());
+    }
 }
