@@ -1,12 +1,16 @@
 ---
 name: nifty-into-sentinel
-description: "Project: NIFTY as a live Sentinel market like gold (doc 103) — steps 1-5 DONE 4 Dec; NEXT step 6 viewer service, 7 go live"
+description: "Project: NIFTY LIVE as a chart 4 Dec 2026 (doc 103 steps 1-7 done; BTC/ETH viewers paused for memory); NEXT gate report → alerts, Mon 7 Dec auction change"
 metadata:
   type: project
 ---
 
 Owner 2 Dec 2026: "nifty first" (BANK NIFTY after), industry standard = bar-by-bar compute before adding load.
 Plan of record: docs/api-work/14 P5 + doc 96; hand-over in docs/task.md "Next, in order".
+
+**LIVE 4 Dec 2026 (e124d52f): NIFTY chart on 8780 /s/nifty/ (viewer from 1 Jan 2025, minutes from instrument_bars,
+NSE calendar); BTC / ETH stage "paused" (owner: T40 swaps; back after 16→32 GB RAM). NEXT: gate report, then level / zone
+alerts; Mon 7 Dec auction 15:30-15:40 + F&O to 15:45; Feed Guard flag for a Fyers 15:29.**
 
 **STATUS 4 Dec 2026 — the plan is doc 103 (docs/AiBot/TradeGenomeSentinel/103_NIFTY_LIVE_MARKET_PLAN.md), owner "make it
 live as gold".** Steps 1-4 DONE: (1) calendar abstraction data/calendars.py, (2) NseCalendar + D-N1 calendar backfill,

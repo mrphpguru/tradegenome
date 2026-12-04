@@ -23,4 +23,8 @@ time first: viewers restarting = Replay unavailable ~5 min, alerts pause briefly
    `daemon-reload`, `enable --now` (sudo -n works on the T40).
 8. Check: `php artisan market:health-json` (all ok), `storage/bot-sentinel/logs/feed_health.json` (every market LIVE),
    `tail storage/bot-sentinel/logs/supervisor.log` (no new 🔴), each `/api/live/status` answers.
-9. Update docs/task.md + a dated docs/TODO.md line, push.
+9. A market whose viewer starts or stops (registry stage): `systemctl enable --now` / `disable --now
+   sentinel@viewer-<key>`, restart `sentinel-feedwatch`, `sentinel@home`, `sentinel@alerts`, and set the phone route:
+   `bots/.venv/bin/python -m bots.tradegenome_sentinel.appmap serve` prints the `tailscale serve` lines (add the new
+   path, `--set-path /s/<slug> off` for a stopped one). Done this way 4 Dec 2026 (NIFTY on, BTC / ETH paused).
+10. Update docs/task.md + a dated docs/TODO.md line, push.

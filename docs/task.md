@@ -37,13 +37,12 @@ Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_t
 - **Fyers plan:** Standard or Prime (Standard is assumed: 50/min, 5,000/day).
 
 ## Next, in order
-- **4 Dec: NIFTY live as gold = doc 103 (`docs/AiBot/TradeGenomeSentinel/103_NIFTY_LIVE_MARKET_PLAN.md`; owner "make it live as
-  gold", "follow your recommendation and industry standard").** Steps 1-5 DONE (calendar abstraction, NseCalendar + calendar
-  backfill, speed-ups exact under NSE, identity + profile `nifty` + registry row `"stage": "building"`, live/db_feed.py).
-  NEXT: 6 viewer service on 8780 (measure T40 CPU/RAM first), 7 go live (chart, then
-  gate report, then alerts). Before go-live: Feed Guard flag for a Fyers 15:29 minute; Mon 7 Dec check NSE's new auction
-  (15:30-15:40) and index F&O to 15:45. Owner YES 4 Dec: the nightly settle replaces live Fyers minutes with SmartAPI's settled
-  copy — DEPLOYED 14:17 IST + 26 Nov-3 Dec repaired (doc 103 §4b). Live copy at 9a824278 (no restarts needed). 
+- **4 Dec: NIFTY LIVE as a chart (doc 103 steps 1-7 DONE, e124d52f).** /s/nifty/ on 8780: minutes from instrument_bars,
+  NSE calendar, viewer from 1 Jan 2025. BTC / ETH viewers PAUSED (owner: the T40 swaps; price alerts, SL, close, trail,
+  archive, account sync unchanged) until a RAM upgrade (16 → 32 GB). Nightly settle now replaces live Fyers minutes with
+  SmartAPI's settled copy (26 Nov-3 Dec repaired). NEXT: Mon 7 Dec check NSE's new auction (15:30-15:40, F&O to 15:45)
+  → calendar era; Feed Guard flag for a Fyers 15:29; gate report after a few days → level / zone alerts; health-json on
+  expiry days.
 - **2 Dec: NIFTY into Sentinel (owner: "nifty first"; doc 14 P5).** Owner chose the order: (1) ONE MARKET REGISTRY first, alone —
   DONE in the work copy 2 Dec: `config/markets.json` + `bots/tradegenome_sentinel/markets.py`; alerts store, archive, home names,
   feed watch, account, app-map slugs, install.sh and run_archive.sh read it; golden test `test_sentinel_markets_registry.py`

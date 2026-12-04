@@ -57,9 +57,18 @@ open: 09:15–10:15 … 14:15–15:15, then 15:15–15:30. A chart that disagree
    arrival and its broker. Stale only after 5 min (Laravel writes NIFTY in ~2-min batches: arrival median 107 s, p95
    160 s after the open). LiveFeed's poll / stale timings became fields (gold unchanged: 10 s / 3 min). Viewer wiring =
    step 6. Was planned as: NIFTY minutes from `instrument_bars` for the viewer (archive + live), arrival times recorded.
-6. **Viewer service** `sentinel@viewer-nifty`, app map slug `nifty`, Feed Guard / feed watch entry — all from the
+6. **Viewer service** — DONE 4 Dec: viewer/state.py MarketState reads an NSE market from instrument_bars (window
+   profile.viewer_from = 1 Jan 2025), live = DbFeed; viewer/server.py sets the NSE calendar from trading_calendar at
+   start. MEASURED: the T40 already swapped 3.8 GB; a trial NIFTY viewer stalled from swapping. OWNER 4 Dec: BTC / ETH
+   stage "paused" (no viewer / feed watch / page; price alerts, SL, close, trail, auto, decisions, archive, account
+   sync keep them; store.MARKETS = every synced market, store.VIEWERS / markets.viewers() = viewer callers only).
+   Was planned as: `sentinel@viewer-nifty`, app map slug `nifty`, Feed Guard / feed watch entry — all from the
    registry. Measure T40 CPU / RAM (a viewer ~1–1.5 GB) before enabling.
-7. **Go live** (chart, no alerts) → gate report → level / zone alerts.
+7. **Go live** — DONE 4 Dec (e124d52f): registry live, sentinel@viewer-nifty enabled on 8780 (/s/nifty/),
+   viewer-btc / viewer-eth disabled, Feed Guard, home and alerts restarted. Chart only. NEXT: gate report after a few
+   days (bars vs Kite, 15:29 source, holes), then level / zone alerts; Mon 7 Dec NSE auction 15:30-15:40 + index F&O to
+   15:45 (calendar era); Feed Guard flag for a Fyers 15:29; BTC / ETH viewers back after a RAM upgrade (16 → 32 GB).
+   Was planned as: (chart, no alerts) → gate report → level / zone alerts.
 
 ## 4b · Found while building step 2 (4 Dec 2026)
 
