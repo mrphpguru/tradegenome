@@ -188,6 +188,8 @@ class LiveFeed:
     # what the last poll / refill stored, as (candle, fetched_ms): the feed worker publishes it (live/bus.py)
     last_added: list = field(default_factory=list, repr=False)
     last_revised: list = field(default_factory=list, repr=False)
+    poll_seconds: int = POLL_SECONDS
+    stale_after: timedelta = STALE_CANDLE_AGE  # newest completed minute closed longer ago than this → not LIVE
 
     def __post_init__(self) -> None:
         if self.cache is not None:
@@ -301,7 +303,7 @@ class LiveFeed:
             self.forming = self.pending[-1] if self.pending else None
         self.failures, self.last_error = 0, None
         self.last_success = now
-        self.next_due = now + timedelta(seconds=POLL_SECONDS)
+        self.next_due = now + timedelta(seconds=self.poll_seconds)
         self._store(added, revised, fetched_ms)
         return len(added)
 
@@ -318,7 +320,7 @@ class LiveFeed:
         newest = self.newest_ms()
         newest_close = None if newest is None else datetime.fromtimestamp((newest + MINUTE_MS) / 1000, UTC)
         fresh_poll = self.last_success is not None and now - self.last_success <= LIVE_POLL_AGE
-        fresh_candle = newest_close is not None and now - newest_close <= STALE_CANDLE_AGE
+        fresh_candle = newest_close is not None and now - newest_close <= self.stale_after
         window = None if self.always_open else closed(now)
         if self.last_success is None or now - self.last_success > DISCONNECTED_AFTER:
             state = DISCONNECTED
@@ -337,7 +339,7 @@ class LiveFeed:
                 "provisional_minutes": len(self.pending), "settle_seconds": SETTLE_SECONDS,
                 "market_window": window, "session_open": window is None,
                 "feed_fresh": fresh_poll and fresh_candle, "revisions": self.revisions, "rejected": self.rejected,
-                "poll_seconds": POLL_SECONDS, "completed_minutes": len(self.candles), "refilled_minutes": self.refilled,
+                "poll_seconds": self.poll_seconds, "completed_minutes": len(self.candles), "refilled_minutes": self.refilled,
                 "damaged_lines": self.cache.damaged if self.cache is not None else 0}
 
     def apply(self, msg: dict) -> int:

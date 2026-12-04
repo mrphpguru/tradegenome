@@ -16,13 +16,20 @@ from functools import lru_cache
 from bots.tradegenome_sentinel.store import db
 
 CONTRACT = db.REPO / "contracts" / "venues" / "coindcx.json"
+VENUES = db.REPO / "contracts" / "venues"
 FAR = 2 ** 62
 
 
 @lru_cache(maxsize=None)
 def _keys() -> dict[str, str]:
+    """pair -> the platform's canonical_key: CoinDCX perpetuals are <VENUE>:<SYMBOL>:PERP; an NSE market's pair IS its
+    canonical key (contracts/venues/nse.json, doc 103 step 4)."""
     venue = json.loads(CONTRACT.read_text(encoding="utf-8"))
-    return {m["pair"]: f"{venue['venue']['code']}:{m['symbol']}:PERP" for m in venue["markets"]}
+    out = {m["pair"]: f"{venue['venue']['code']}:{m['symbol']}:PERP" for m in venue["markets"]}
+    nse = VENUES / "nse.json"
+    if nse.exists():
+        out.update({m["pair"]: m["pair"] for m in json.loads(nse.read_text(encoding="utf-8"))["markets"]})
+    return out
 
 
 _IDS: dict[str, int] = {}
@@ -47,6 +54,18 @@ def minutes(conn, pair: str, since_ms: int = 0, before_ms: int | None = None, vo
                   "WHERE instrument_id=%s AND granularity='m1' AND ts_utc >= %s AND ts_utc < %s ORDER BY ts_utc",
                   (instrument_id(conn, pair), _dt(since_ms), _dt(min(before_ms if before_ms is not None else FAR, FAR))))
         return [(int(r[0]), *r[1:]) for r in c.fetchall()]
+
+
+def minutes_sourced(conn, pair: str, since_ms: int = 0, before_ms: int | None = None) -> list[tuple]:
+    """(open_ms, open, high, low, close, volume, provider, arrived_ms) per 1-minute bar in [since_ms, before_ms), oldest
+    first. `arrived_ms` is created_at: when Laravel's writer first stored the minute (its arrival in the platform);
+    `provider` says which broker the canonical minute came from (doc 18: SmartAPI first, Fyers a labelled fallback)."""
+    with conn.cursor() as c:
+        c.execute("SELECT TIMESTAMPDIFF(SECOND, '1970-01-01 00:00:00', ts_utc) * 1000, open, high, low, close, volume, "
+                  "provider, TIMESTAMPDIFF(SECOND, '1970-01-01 00:00:00', created_at) * 1000 FROM instrument_bars "
+                  "WHERE instrument_id=%s AND granularity='m1' AND ts_utc >= %s AND ts_utc < %s ORDER BY ts_utc",
+                  (instrument_id(conn, pair), _dt(since_ms), _dt(min(before_ms if before_ms is not None else FAR, FAR))))
+        return [(int(r[0]), *r[1:6], r[6], None if r[7] is None else int(r[7])) for r in c.fetchall()]
 
 
 def _dt(ms: int) -> str:
