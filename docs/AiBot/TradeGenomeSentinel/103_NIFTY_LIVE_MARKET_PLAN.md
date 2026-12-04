@@ -33,7 +33,7 @@ open: 09:15–10:15 … 14:15–15:15, then 15:15–15:30. A chart that disagree
 
 ## 4 · Build steps (each proven before the next; gold identical at every step)
 
-1. **Calendar abstraction** — `Calendar` interface; `CmeCalendar` = today's `data/sessions.py` (moved, not changed); the
+1. **Calendar abstraction** — DONE 4 Dec (`data/calendars.py`; 584 engine tests unchanged).  `Calendar` interface; `CmeCalendar` = today's `data/sessions.py` (moved, not changed); the
    session functions and `bucket_open` ask the active calendar; default CME. Proof: every existing test + the slow
    real-history suite unchanged; the per-hour caches keyed by calendar too.
 2. **NseCalendar** — catalog hours + Laravel `trading_calendar` days (special sessions), session-anchored bucket_open,
