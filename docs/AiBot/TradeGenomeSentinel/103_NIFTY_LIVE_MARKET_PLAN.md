@@ -36,7 +36,8 @@ open: 09:15–10:15 … 14:15–15:15, then 15:15–15:30. A chart that disagree
 1. **Calendar abstraction** — DONE 4 Dec (`data/calendars.py`; 584 engine tests unchanged).  `Calendar` interface; `CmeCalendar` = today's `data/sessions.py` (moved, not changed); the
    session functions and `bucket_open` ask the active calendar; default CME. Proof: every existing test + the slow
    real-history suite unchanged; the per-hour caches keyed by calendar too.
-2. **NseCalendar** — catalog hours + Laravel `trading_calendar` days (special sessions), session-anchored bucket_open,
+2. **NseCalendar** — DONE 4 Dec (data/nse_calendar.py; D-N1 backfill run: 1,317 trading days, 83 holidays, 8 special
+   sessions; closing-auction era 3 Aug-6 Dec 2026; real NIFTY bars start at Kite's times). Was planned as:  catalog hours + Laravel `trading_calendar` days (special sessions), session-anchored bucket_open,
    closing-auction window. D-N1 backfill (Laravel side) to Aug 2021. Tests on real NSE days: holidays, muhurat,
    special Saturdays, DST irrelevance, the 1H 09:15 anchor; NIFTY 1M bars aggregate to Kite's bars.
 3. **Reuse assumptions** — B1/B3 rely on "every bar fits a 4H epoch block"; for NSE the block is the trading day
@@ -47,6 +48,18 @@ open: 09:15–10:15 … 14:15–15:15, then 15:15–15:30. A chart that disagree
 6. **Viewer service** `sentinel@viewer-nifty`, app map slug `nifty`, Feed Guard / feed watch entry — all from the
    registry. Measure T40 CPU / RAM (a viewer ~1–1.5 GB) before enabling.
 7. **Go live** (chart, no alerts) → gate report → level / zone alerts.
+
+## 4b · Found while building step 2 (4 Dec 2026)
+
+- The calendar keeper wrote every NSE trading day from 24 Nov as a HOLIDAY (its today-check ran after 15:30, when
+  Fyers says CLOSED). Fixed (judge only inside the session; bars beat status) and the 7 rows repaired.
+- NIFTY 1M pre-open minutes (09:00-09:08) are stored since 14 Jul 2026: closed in the NSE calendar, never in a bar.
+- 3 Aug - 6 Dec 2026 the index minutes 15:15-15:19 (closing auction order entry) are missing from SmartAPI on most
+  days: a dated session era makes that window a break (config/sessions.json markets.nse.session_eras).
+- **From 7 Dec 2026 NSE moves the auction to 15:30-15:40 and index F&O trade to 15:45** — check Monday's data and the
+  front future's hours (doc 103 N5) then.
+- Bars are mixed SmartAPI / Fyers minute by minute in instrument_bars (doc 18 canonical series) — confirm this agrees
+  with the no-vendor-mixing rule before NIFTY goes live.
 
 ## 5 · One calendar, one writer (owner question, 4 Dec)
 
