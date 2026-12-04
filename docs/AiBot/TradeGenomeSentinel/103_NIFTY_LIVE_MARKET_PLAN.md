@@ -58,8 +58,13 @@ open: 09:15–10:15 … 14:15–15:15, then 15:15–15:30. A chart that disagree
   days: a dated session era makes that window a break (config/sessions.json markets.nse.session_eras).
 - **From 7 Dec 2026 NSE moves the auction to 15:30-15:40 and index F&O trade to 15:45** — check Monday's data and the
   front future's hours (doc 103 N5) then.
-- Bars are mixed SmartAPI / Fyers minute by minute in instrument_bars (doc 18 canonical series) — confirm this agrees
-  with the no-vendor-mixing rule before NIFTY goes live.
+- Bars are mixed SmartAPI / Fyers minute by minute in instrument_bars: owner 4 Dec = keep doc 18 (live failover,
+  labelled; research reads the canonical series). MEASURED 4 Dec (instrument_bars_raw, 26 Nov-3 Dec, 2,166 common
+  minutes): NIFTY Fyers is NOT equivalent to SmartAPI — OHLC identical on 98.1 % (open 98.2 %, high / close 99.8 %, low
+  99.6 %); intraday differences are a different first tick (< 2.5 points), BUT at 15:29 Fyers misses the closing-auction
+  price: 30 Nov SmartAPI 26,150.55 (= NSE's official close) vs Fyers 25,971.55 (-179), 3 Dec -35.1. So Fyers stays a
+  live fallback only; backtests treat Fyers-only minutes as gaps. TO DO before NIFTY goes live: the Feed Guard flags a
+  day whose 15:29 minute came from Fyers (the official close is then wrong in daily bars, PDH / PDL, regime).
 
 ## 5 · One calendar, one writer (owner question, 4 Dec)
 

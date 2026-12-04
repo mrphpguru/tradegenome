@@ -20,5 +20,5 @@ OI/depth/circuit, stored under its own provider name). Never overwrite or interl
 fine and expected — when SmartAPI stops, Fyers fills the LIVE series (chart, Feed Guard, alerts), every bar keeping its
 provider label. Backtests and strategy research read only the CANONICAL series (docs/api-work/18 D1-D3): the primary's
 values, a backup only where proven IDENTICAL for that market and field; any other minute is a gap there ("not
-testable"). So "no matter where the data comes from" is true for live display, never for research. Open: prove NIFTY
-index SmartAPI vs Fyers equivalence (an index value comes from NSE, so they may be identical).
+testable"). So "no matter where the data comes from" is true for live display, never for research. MEASURED 4 Dec: NIFTY Fyers
+is NOT equivalent (98.1 % identical OHLC; at 15:29 Fyers misses the closing-auction close, up to 179 points) — doc 103 §4b.
