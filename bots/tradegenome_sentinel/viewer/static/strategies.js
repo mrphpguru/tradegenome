@@ -181,7 +181,7 @@ function periodCard(P, b) {
   if (!s.trades) return html + `<p>No trade by the rule in this period${s.open ? ` (${s.open} open)` : ""}.</p>${before}</div>`;
   html += `<div class="kv"><span>The rule's trades</span><b>${s.trades}${s.open ? ` <small class="mute">+ ${s.open} open</small>` : ""}</b>` +
     `<span>Won</span><b>${s.wins} of ${s.trades} (${pct(s.win_pct)})</b><span>Total</span><b>${Rv(s.total_r)} · ${usd(s.net_usd)} <small class="mute">at ${esc(UNITS.size)}</small></b>` +
-    `<span>Per trade</span><b>${Rv(s.avg_r)} · ${pts(s.avg_pts)} pts · ${usd(s.trades ? s.net_usd / s.trades : null)}</b><span>Worst drawdown · losing run</span><b>$${(s.worst_dd_usd || 0).toFixed(2)} · ${s.worst_streak}</b>` +
+    `<span>Per trade</span><b>${Rv(s.avg_r)} · ${pts(s.avg_pts)} pts · ${usd(s.trades ? s.net_usd / s.trades : null)}</b><span>Worst drawdown · losing run</span><b>${UNITS.cur || "$"}${(s.worst_dd_usd || 0).toFixed(2)} ·${s.worst_streak}</b>` +
     (e ? `<span>Backtest's usual range for ${e.trades} trades <small class="mute">(at ${esc(UNITS.size)})</small></span><b>${usd(e.low_usd)} to ${usd(e.high_usd)} → ${WHERE[e.where]}</b>` : "") +
     (rr && rr.trades ? `<span>Your journal trades</span><b>${rr.trades} · ${rr.won} won · ${usd(rr.pnl)} <small class="mute">(${P.real.linked} follow a signal)</small></b>` : P.real && !P.real.error ? `<span>Your journal trades</span><b>none</b>` : "") +
     `</div><p class="mute"><small>The rule's paper trades at a fixed ${esc(UNITS.size)}, after fees (${esc(UNITS.fee)} a fill), without funding. R = result ÷ the trade's own risk (entry to stop), the same at any size.</small></p>${P.early ? `<p class="mute"><small>Fewer than 10 trades: too few to judge the rule; it describes the period only.</small></p>` : ""}`;
@@ -224,7 +224,7 @@ function compareCard(b, p, real) {
     row("Trades", n("trades")) + row("Won", (x) => pct(x.win_pct)) + row("Net after fees", (x) => usd(x.net_usd)) +
     row("Per trade", (x) => pts(x.avg_pts), "pts") + row("Average win", (x) => pts(x.avg_win_pts), "pts") + row("Average loss", (x) => pts(x.avg_loss_pts), "pts") +
     row("Profit factor", n("pf")) + row("Average stop", n("avg_risk_pts"), "pts") + row("Trades a week", n("per_week")) +
-    row("Worst drawdown", (x) => (x.worst_dd_usd == null ? "—" : `$${x.worst_dd_usd.toFixed(2)}`)) + row("Longest losing run", n("worst_streak")) +
+    row("Worst drawdown", (x) => (x.worst_dd_usd == null ? "—" : `${UNITS.cur || "$"}${x.worst_dd_usd.toFixed(2)}`)) + row("Longest losing run", n("worst_streak")) +
     `</table>${p ? `<p class="mute"><small>Paper also: ${p.open} open · ${p.skipped} skipped (a trade was open) · ${p.void} void (stop not beyond the entry)${p.atr_skipped ? ` · ${p.atr_skipped} skipped for a stop over the ATR limit` : ""}.</small></p>` : ""}` +
     periodsTable(b) + `</div>`;
 }
@@ -393,7 +393,7 @@ function totalsTable(list) {
     row("Average win", (s) => money(s.avgWin == null ? null : s.avgWin * s.lots)) + row("Average loss", (s) => money(s.avgLoss == null ? null : s.avgLoss * s.lots)) +
     row("Largest win", (s) => money(s.best * s.lots)) + row("Largest loss", (s) => money(s.worstTrade * s.lots)) + row("Profit factor", (s) => (s.pf == null ? "—" : s.pf.toFixed(2))) +
     row("Average stop pts", (s) => (s.stop == null ? "—" : s.stop.toFixed(UNITS.dp))) + row("Average time in trade", (s) => holdText(s.hold)) +
-    row("Worst drawdown", (s) => `$${s.dd.toFixed(2)}`) + row("Longest losing run", (s) => s.run) + `</table>` +
+    row("Worst drawdown", (s) => `${UNITS.cur || "$"}${s.dd.toFixed(2)}`) + row("Longest losing run", (s) => s.run) + `</table>` +
     `<p class="mute"><small>After fees and slippage, without funding, at ${esc(UNITS.size)}. Drawdown and losing run are in trade order within each column.</small></p>`;
 }
 
