@@ -1075,6 +1075,8 @@ def overview(now: datetime, markets_live: dict, journal=None, period=None) -> di
             ms = st["markets"].get(mk["key"]) or {"status": "not tested"}
             card = {"id": st["id"], "name": st["name"], "version": st["version"], "timeframe": st["timeframe"], "market": mk,
                     "status": ms["status"], "since": ms.get("since")}
+            if st["engine"] == "rsi5232":
+                card["cur"] = RSI5232_UNITS["cur"]  # money in rupees (every other strategy: dollars)
             live_dir, live_settings = markets_live.get(mk["key"], (None, None))
             if ms.get("baseline"):
                 try:

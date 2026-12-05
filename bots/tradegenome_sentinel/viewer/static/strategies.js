@@ -8,7 +8,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 const IST = 5.5 * 3600e3;
 const day = (ms) => new Date(ms + IST).toISOString().slice(0, 10);
 const dt = (ms) => { const s = new Date(ms + IST).toISOString(); return `${s.slice(8, 10)}-${s.slice(5, 7)} ${s.slice(11, 16)}`; };
-const usd = (v) => (v == null ? "—" : `<span class="${+v > 0 ? "pos" : +v < 0 ? "neg" : ""}">${+v < 0 ? "−" : "+"}${UNITS.cur || "$"}${Math.abs(+v).toFixed(2)}</span>`);
+const usd = (v, cur) => (v == null ? "—" : `<span class="${+v > 0 ? "pos" : +v < 0 ? "neg" : ""}">${+v < 0 ? "−" : "+"}${cur || UNITS.cur || "$"}${Math.abs(+v).toFixed(2)}</span>`);
 let UNITS = { dp: 2, size: "0.40 lots", fee: "0.01 %" };
 const pts = (v) => (v == null ? "—" : `<span class="${+v > 0 ? "pos" : +v < 0 ? "neg" : ""}">${+v > 0 ? "+" : +v < 0 ? "−" : ""}${Math.abs(+v).toFixed(UNITS.dp)}</span>`);
 const pct = (v) => (v == null ? "—" : `${(+v).toFixed(1)} %`);
@@ -85,8 +85,8 @@ async function list() {
       return `<td data-m="${esc(m.label)}"><a class="cell" href="${href}">${light(c.health)}${pill(c.status)} <small class="mute">${c.since ? `since ${esc(c.since)}` : ""}</small>` +
         `<div class="n">${esc(c.health ? c.health.text : "")}</div>` +
         `<div class="n">Backtest <b>${b.trades}</b> · ${pct(b.win_pct)} · ${pts(b.avg_pts)} pts/trade</div>` +
-        `<div class="n">Paper live <b>${p.trades || 0}</b> · ${pct(p.win_pct)} · ${usd(p.net_usd)}</div>` +
-        (c.period ? `<div class="n"><b>${esc(c.period.label)}</b>: ${c.period.error ? esc(c.period.error) : `<b>${c.period.stats.trades}</b> · ${pct(c.period.stats.win_pct)} · ${Rv(c.period.stats.total_r)} · ${usd(c.period.stats.net_usd)}`}</div>` : "") +
+        `<div class="n">Paper live <b>${p.trades || 0}</b> · ${pct(p.win_pct)} · ${usd(p.net_usd, c.cur)}</div>` +
+        (c.period ? `<div class="n"><b>${esc(c.period.label)}</b>: ${c.period.error ? esc(c.period.error) : `<b>${c.period.stats.trades}</b> · ${pct(c.period.stats.win_pct)} · ${Rv(c.period.stats.total_r)} · ${usd(c.period.stats.net_usd, c.cur)}`}</div>` : "") +
         `<div class="n">Real ${r.error ? `<span class="neg">${esc(r.error)}</span>` : r.trades != null ? `<b>${r.linked}</b> linked of ${r.trades} journal trades` : "—"}</div></a></td>`;
     }).join("");
     const home = (d.cards.find((x) => x.id === s.id && x.status === "live") || { market: { key: "xau" } }).market.key;
@@ -108,19 +108,19 @@ const WHERE = { within: "within the backtest's range", below: '<span class="neg"
 function periodSummary(d) {
   const cs = d.cards.filter((c) => c.period && !c.period.error);
   if (!cs.length) return "";
-  const p0 = cs[0].period, tot = { n: 0, w: 0, r: 0, u: 0 };
+  const p0 = cs[0].period, tot = { n: 0, w: 0, r: 0, u: {} };
   const rows = cs.map((c) => {
     const s = c.period.stats, e = c.period.expected;
-    tot.n += s.trades; tot.w += s.wins || 0; tot.r += s.total_r || 0; tot.u += s.net_usd || 0;
+    tot.n += s.trades; tot.w += s.wins || 0; tot.r += s.total_r || 0; tot.u[c.cur || "$"] = (tot.u[c.cur || "$"] || 0) + (s.net_usd || 0);
     return `<tr><td style="text-align:left"><a href="${withPer(`strategies?id=${encodeURIComponent(c.id)}&market=${c.market.key}`)}">${esc(c.name)}</a></td><td style="text-align:left">${esc(c.market.label)}</td>` +
-      `<td>${s.trades}</td><td>${s.trades ? `${s.wins} · ${pct(s.win_pct)}` : "—"}</td><td>${Rv(s.total_r)}</td><td>${usd(s.net_usd)}</td>` +
+      `<td>${s.trades}</td><td>${s.trades ? `${s.wins} · ${pct(s.win_pct)}` : "—"}</td><td>${Rv(s.total_r)}</td><td>${usd(s.net_usd, c.cur)}</td>` +
       `<td style="text-align:left">${!s.trades ? '<span class="mute">no trade</span>' : c.period.early ? `<span class="mute">too few to judge</span>${e ? ` · ${WHERE[e.where]}` : ""}` : e ? WHERE[e.where] : ""}</td>` +
       `<td>${c.period.real && c.period.real.trades ? `${c.period.real.linked} of ${c.period.real.trades}` : '<span class="mute">—</span>'}</td></tr>`;
   }).join("");
   const range = p0.first === p0.last ? wday(p0.first) : `${wday(p0.first)} → ${wday(p0.last)}`;
   return `<div class="card"><h2>${esc(p0.label)} <small class="mute">${esc(range)} · trading days ${esc(p0.day_end)} → ${esc(p0.day_end)} IST</small></h2><div class="scroll"><table>` +
     `<tr><th style="text-align:left">Strategy</th><th style="text-align:left">Market</th><th>Trades</th><th>Won</th><th>R</th><th>Net</th><th style="text-align:left">Against the backtest</th><th>Your trades linked</th></tr>${rows}` +
-    `<tr><th colspan="2" style="text-align:right">All</th><th>${tot.n}</th><th>${tot.n ? `${tot.w} · ${pct((100 * tot.w) / tot.n)}` : "—"}</th><th>${Rv(Math.round(tot.r * 100) / 100)}</th><th>${usd(tot.u)}</th><th></th><th></th></tr></table></div>` +
+    `<tr><th colspan="2" style="text-align:right">All</th><th>${tot.n}</th><th>${tot.n ? `${tot.w} · ${pct((100 * tot.w) / tot.n)}` : "—"}</th><th>${Rv(Math.round(tot.r * 100) / 100)}</th><th>${Object.entries(tot.u).map(([cur, v]) => usd(v, cur)).join(" · ") || "—"}</th><th></th><th></th></tr></table></div>` +
     `<p class="mute"><small>The rule's own trades (paper, after fees) whose entry falls in the period; a trade counts on the trading day of its entry. “Against the backtest” = where the period's total sits in the backtest's usual range for that many trades (95 %). Money is at each strategy's own size, so compare markets in R.</small></p></div>`;
 }
 
