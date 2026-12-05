@@ -20,7 +20,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from bots.tradegenome_sentinel import appmap  # noqa: E402
-from bots.tradegenome_sentinel.alerts import cards, ema5, emabuy, engine, ngfvg, notify, store, trend200  # noqa: E402
+from bots.tradegenome_sentinel.alerts import cards, ema5, emabuy, engine, ngfvg, notify, rsi5232, rsi5232_live, store, trend200  # noqa: E402
 from bots.tradegenome_sentinel.data.sessions import closed  # noqa: E402
 from bots.tradegenome_sentinel.decisions import core as decisions  # noqa: E402
 
@@ -702,6 +702,127 @@ def pass_trend200(m: store.Market, state: dict, s: dict, now: datetime, root: Pa
     st["sent"] = sorted(sent)[-1000:]
 
 
+class Rsi5232Io:
+    """The outside world of RSI 52/32 (alerts/rsi5232_live.py): NIFTY hourly candles from instrument_bars (the days
+    before today built once per IST day, today's re-read each pass), the NSE calendar and listed expiries (re-read each
+    IST day), live Kotak option quotes."""
+
+    def __init__(self, pair: str) -> None:
+        self.pair, self.conn, self.day, self._cal, self._ex, self.past = pair, None, None, None, [], None
+
+    def _db(self):
+        from bots.tradegenome_sentinel.store import db
+        if self.conn is None:
+            self.conn = db.connect()
+        return self.conn
+
+    def reset(self) -> None:
+        try:
+            if self.conn is not None:
+                self.conn.close()
+        except Exception:  # noqa: BLE001 - a broken connection is replaced
+            pass
+        self.conn = None
+
+    def fresh_day(self, now: datetime) -> None:
+        from bots.tradegenome_sentinel.data import nse_calendar
+        d = rsi5232.ist_date(int(now.timestamp() * 1000))
+        if d != self.day:
+            conn = self._db()
+            conn.commit()
+            self._cal = nse_calendar.from_db(conn)
+            self._ex, self.past, self.day = [], None, d
+
+    @property
+    def cal(self):
+        return self._cal
+
+    def hourly(self, since_ms: int) -> list[dict]:
+        from bots.tradegenome_sentinel.store import instrument_bars
+        conn = self._db()
+        conn.commit()  # a new snapshot: Laravel writes minutes all day
+        d = self.day
+        today0 = int((datetime(d.year, d.month, d.day, tzinfo=UTC) - rsi5232.IST).timestamp() * 1000)
+        if self.past is None:
+            rows = instrument_bars.minutes(conn, self.pair, since_ms, today0)
+            self.past = rsi5232.hourly({int(r[0]): (float(r[4]),) for r in rows}, self._cal)
+            del rows
+        rows = instrument_bars.minutes(conn, self.pair, today0)
+        return self.past + rsi5232.hourly({int(r[0]): (float(r[4]),) for r in rows}, self._cal)
+
+    def expiries(self, today):
+        from bots.tradegenome_sentinel.options import kotak_chain
+        if not self._ex:
+            self._ex = kotak_chain.expiries(self._db(), today)
+        return self._ex
+
+    def chain(self, expiry, strikes, typs):
+        from bots.tradegenome_sentinel.options import kotak_chain
+        return kotak_chain.chain(self._db(), expiry, strikes, tuple(typs))
+
+
+_rsi5232_io: dict[str, Rsi5232Io] = {}
+_rsi5232_seen: dict[str, int] = {}
+
+
+def rsi5232_card(m: store.Market, pos: dict, step: str, ready: bool = False, after: bool = False, end: str | None = None) -> dict:
+    """A RSI 52/32 position's card (alerts/cards.py): one card per paper position, from its entry to its result."""
+    return {"id": f"rsi5232|{pos['key']}", "head": rsi5232.card_head(m.label, pos["side"], pos["since_ms"]), "step": step,
+            "ready": ready, "after": after, "end": end}
+
+
+def pass_rsi5232(m: store.Market, state: dict, s: dict, now: datetime, root: Path, io=None) -> None:
+    """RSI 52/32 NIFTY options paper (alerts/rsi5232.py, rsi5232_live.py; 104_RSI_5232_NIFTY.md): once a clock minute,
+    the hourly RSI signal, the paper position at live Kotak bid / ask, the 18th roll; one card per position."""
+    es = rsi5232.settings_of(s.get("rsi5232"))
+    st = state.setdefault("rsi5232", {})
+    if not es["on"]:
+        st["status"] = {"state": "off"}
+        return
+    minute = int(now.timestamp() // 60)
+    if io is None:
+        if _rsi5232_seen.get(m.key) == minute:
+            return
+        _rsi5232_seen[m.key] = minute
+        io = _rsi5232_io.setdefault(m.key, Rsi5232Io(m.pair))
+        try:
+            io.fresh_day(now)
+        except Exception:
+            io.reset()
+            raise
+    now_ms = int(now.timestamp() * 1000)
+    try:
+        events = rsi5232_live.step(st, io, now_ms)
+    except Exception:
+        if hasattr(io, "reset"):
+            io.reset()
+        raise
+    title = f"TradeGenome · {m.label} · {rsi5232.NAME}"
+    for ev in events:
+        if ev["event"] in ("open", "join"):
+            pos, sig = ev["pos"], ev["sig"]
+            sold = pos["legs"][0]
+            fire(m, "rsi5232", f"{title} SELL {pos['side']}", rsi5232.open_text(m.label, pos, sig, ev["event"] == "join"), None,
+                 root, settings=s, now=now, where=mark(m, sig["ms"] - rsi5232.HOUR_MS, "1H", [str(sig["price"])], ["Signal close"]),
+                 rsi5232_key=pos["key"], event="ready", contract=rsi5232.contract(sold),
+                 card=rsi5232_card(m, pos, "Paper position opened" if ev["event"] == "open" else "Paper joined the running side",
+                                   ready=True))
+        elif ev["event"] in ("roll", "hedge_roll"):
+            pos = ev["pos"]
+            fire(m, "rsi5232", f"{title} {ev['what']}", rsi5232.roll_text(m.label, pos, ev["closed"], ev["what"]), None, root,
+                 settings=s, now=now, where=mark(m, now_ms - now_ms % rsi5232.HOUR_MS, "1H"), rsi5232_key=pos["key"], event=ev["event"],
+                 card=rsi5232_card(m, pos, ev["what"].capitalize(), after=True))
+        elif ev["event"] == "result":
+            tr = ev["trade"]
+            fire(m, "rsi5232", f"{title} result", rsi5232.result_text(m.label, tr, rsi5232.score(st.get("trades") or []), ev["why"]),
+                 None, root, settings=s, now=now, where=mark(m, now_ms - now_ms % rsi5232.HOUR_MS, "1H"), rsi5232_key=tr["key"],
+                 event="result", card=rsi5232_card(m, {"key": tr["key"], "side": tr["side"], "since_ms": tr["since_ms"]}, "Result",
+                                                   after=True, end="done"))
+        elif ev["event"] == "no_price":
+            fire(m, "rsi5232", f"{title} waiting for prices", rsi5232.no_price_text(m.label, ev.get("side") or "?", ev["what"]),
+                 None, root, push=False, settings=s, now=now, event="no_price")
+
+
 def pass_market(m: store.Market, state: dict, now: datetime, get, root: Path = store.ROOT, trades=None,
                 levels=None, lots_view=None, ema5_minutes=None, emabuy_minutes=None, ngfvg_minutes=None,
                 trend200_minutes=None) -> dict:
@@ -811,6 +932,15 @@ def pass_market(m: store.Market, state: dict, now: datetime, get, root: Path = s
             if (state.get("trend200") or {}).get("error") != err:
                 log(err, m.key, traceback.format_exc(limit=3))
             state.setdefault("trend200", {})["error"] = err
+    if "rsi5232" in m.engines:
+        try:
+            pass_rsi5232(m, state, s, now, root)
+            state.setdefault("rsi5232", {})["error"] = None
+        except Exception as e:  # paper only: its problem never stops the other alerts
+            err = f"RSI 52/32 pass failed: {type(e).__name__}: {e}"[:200]
+            if (state.get("rsi5232") or {}).get("error") != err:
+                log(err, m.key, traceback.format_exc(limit=3))
+            state.setdefault("rsi5232", {})["error"] = err
     if m.key in ngfvg.MARKETS:
         try:
             pass_ngfvg(m, state, s, now, root, ngfvg_minutes)

@@ -1,0 +1,63 @@
+# 104 · RSI 52/32 NIFTY options (paper, version 0.1)
+
+Owner, 5–6 Dec 2026: a NIFTY options rule from an outside developer ("RSI 52,32", IBBM video + trade list), checked,
+backtested and put live **on paper**, wired like gold's strategies. Library entry `strategy_library/entries/rsi-5232-nifty/`
+(research, pre-registration, learning log). Registry id `rsi-5232-nifty`, engine `rsi5232`, market `nifty`.
+
+## 1 · The rule (version 0.1)
+1. **Signal** — NIFTY 1-hour candles anchored at 09:15 IST (the NSE calendar's buckets, last one 15:15–15:30), RSI(14)
+   Wilder on the closes. A candle closing with RSI > 52 → hold a short PE; < 32 → hold a short CE. Stop-and-reverse:
+   the opposite signal closes both legs and opens the other side at that candle's close. Always in a position.
+2. **Sold leg** — NIFTY option, strike a multiple of 500, out of the money; expiry = the first quarterly (Mar / Jun /
+   Sep / Dec monthly) whose month is after the current month (Jan / Feb → Mar, Mar / Apr / May → Jun …). The strike whose
+   |delta| is nearest **0.30** (Black-76 on that strike's own implied volatility; forward from put-call parity at the
+   strike where call and put prices are closest; r 6.5 %). Owner 6 Dec: "think bigger: VIX, distance, probability" —
+   the backtest compared six strike rules and picked delta 0.30 (§4).
+3. **Hedge** — buy the monthly option 500 points further out of the money, same lots (this month's monthly before the
+   roll moment, else next month's). If that strike has no price: the nearest one further out (≤ 1,000 points).
+4. **Roll** — the 15:15 candle close of the first trading day on or after the 18th: the hedge rolls to next month's
+   monthly (same strike); if the sold leg expires this month it rolls to the next quarterly (fresh strike by rule 2)
+   and the hedge is chosen again.
+5. **Events / news** — no filter in version 0.1 (owner: ignore in the backtest).
+
+NSE facts the rule meets: far quarterly strikes are listed only every 1,000–1,500 points (500 in 2021), full strikes once
+the contract becomes one of the three nearest monthlies; NIFTY options trade to 15:45 from 7 Dec 2026 (closing auction
+15:30–15:40), so a 15:30 signal is acted on the same day.
+
+## 2 · Paper record (live from 7 Dec 2026)
+- **Prices**: live Kotak quotes (sidecar `/quotes`, 5-level depth) for the exact contracts; tokens from Laravel's
+  `instrument_master` (Kotak scrip master). Sell at the **bid**, buy at the **ask**; the last price when the book side is
+  empty (the card says "last price"). 1 lot (65). Points per lot after NSE charges (brokerage ₹20 an order, STT on the
+  sell premium, exchange, SEBI, GST, stamp).
+- **Start**: the engine starts on the side the RSI already holds (last signal 9 Oct 2026: sell PE) — the first position
+  is marked *joined*; every later one opens on its own signal.
+- **Candles**: NIFTY 1M from `instrument_bars` (the canonical series, doc 18). An hourly candle takes the close of its
+  last minute present (the 15:15–15:19 auction minutes are often missing since 3 Aug 2026) and is final when its last
+  minute arrives, a later candle exists, or 10 minutes after it ends. Engine signals = research signals, 172 of 173
+  identical (the one difference: the Sunday 1 Feb 2026 budget session, which the live calendar has).
+- **Waiting**: an action without prices (sidecar down, no quote) waits and is retried every minute; the Alerts page says
+  so once. Nothing is done outside 09:15–15:45 IST on NSE trading days.
+
+## 3 · Cards and pages (the same as every strategy)
+- **Telegram** (gold's chat, doc 86): one card per position — "Paper position opened / joined" (rings, Left / Took),
+  "Hedge rolled to next month", "Rolled to the next quarterly", "Result" (net per leg and the trade, paper score).
+- **Strategies page**: backtest (baseline `baselines/rsi-5232-nifty_0.1_nifty.json`, built from the research CSV) vs
+  paper, money in ₹ for 1 lot, report periods. No R (no stop) and no session table (one NSE session).
+- **Chart**: "Show on chart" opens the NIFTY chart (8780) at the signal's 1-hour candle. A Story view (doc 102) is not
+  built yet.
+
+## 4 · Evidence (research_nifty_rsi_5232_2026-12-06, PREREGISTRATION.md)
+NSE closing prices, 173 signals 9 Sep 2021 → 9 Oct 2026, costs = charges + 2 pts slippage a side on the quarterly, 0.5
+on the hedge. Delta 0.30: development 2021–24 +785, **confirmation 2025–26 −210 → FAIL** (net ≤ 0; above the coin-flip
+median −431). Whole period +575 pts (₹37,400 a lot), deepest fall −1,253 pts, costs 70 % of the gross, 2026 −598.
+The developer's own list (+5,321, no costs) has real prices but leaves out ~12 losing signals and one wrong price.
+
+## 5 · Stages (doc 101)
+| stage | state |
+|---|---|
+| 3 · Paper | **live from 7 Dec 2026** |
+| 4 · Manual | the owner may trade from the card (Took / Left) |
+| 5 · DRY / 6 · One-click | **not built**: needs Kotak order placement in the sidecar (place / modify / cancel exist in the SDK) and the SEBI retail-algo answers from Kotak (static IP, algo id) — the owner asks Kotak |
+| 7 · Auto | only after ~30 paper trades positive after real costs, and the owner's yes |
+
+Version changes (strike rule, roll time, event filter) are new versions with their own baseline (doc 81).

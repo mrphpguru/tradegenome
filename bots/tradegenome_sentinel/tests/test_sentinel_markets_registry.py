@@ -51,7 +51,7 @@ def test_alert_store_markets_are_unchanged():
         "cl": ("CRUDE", "B-CL_USDT", 8774, 2, "0.05", "0.10", INSTR / "cl" / "live" / "1m", ("ema5",)),
         "btc": ("BTC", "B-BTC_USDT", 8776, 1, "27.9", "55.8", None, ()),
         "eth": ("ETH", "B-ETH_USDT", 8778, 2, "1.10", "2.20", None, ()),
-        "nifty": ("NIFTY", "NSE:NIFTY:INDEX", 8780, 2, "6.10", "12.25", None, ()),  # chart only: no strategy engine
+        "nifty": ("NIFTY", "NSE:NIFTY:INDEX", 8780, 2, "6.10", "12.25", None, ("rsi5232",)),  # RSI 52/32 options on stored minutes (doc 104)
     }
     assert tuple(store.MARKETS) == ORDER  # SL / close / trail / auto / decisions keep every synced market
     assert tuple(store.VIEWERS) == VIEWERS  # only code calling a viewer's port reads this

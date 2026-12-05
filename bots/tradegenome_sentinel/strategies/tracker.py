@@ -24,7 +24,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-from bots.tradegenome_sentinel.alerts import ema5, emabuy, ngfvg, trend200
+from bots.tradegenome_sentinel.alerts import ema5, emabuy, ngfvg, rsi5232, trend200
 
 ENGINES = {"ema5": ema5, "emabuy": emabuy, "ngfvg": ngfvg, "trend200": trend200}  # registry "engine" → the live engine module (settings_of, past)
 WARMUP_DAYS = {"ema5": 0, "emabuy": 7, "ngfvg": ngfvg.WINDOW_DAYS, "trend200": trend200.WINDOW_DAYS}  # extra recorded days read before the paper period (EMA 34 / 200 on 15M settle slowly)
@@ -256,6 +256,8 @@ def build_baseline(sid: str, market: str) -> Path:
     from bots.tradegenome_sentinel.instrument import profile as ip
 
     st = find(sid)
+    if st and st["engine"] == "rsi5232":
+        return _build_rsi5232_baseline(st, market)
     if st and st["engine"] == "ngfvg" and market in ngfvg.MARKETS:
         return _build_ngfvg_baseline(st, market)
     if st and st["engine"] == "trend200" and market == "xau":
@@ -290,6 +292,99 @@ def build_baseline(sid: str, market: str) -> Path:
            "stats": stats(tk, weeks), "periods": per, "by_month": split(tk, month), "by_session": split(tk, session),
            "trades": [{k: t[k] for k in ("side", "entry_ms", "exit_ms", "status", "net_pts", "risk_pts")} for t in tk]}
     p = ROOT / st["markets"][market]["baseline"]
+    p.write_text(json.dumps(out, indent=1), encoding="utf-8")
+    return p
+
+
+# ---- RSI 52/32 NIFTY options (doc 104): an options position, not a price setup --------------------------------------
+#
+# The paper record is the alert loop's own (alerts/rsi5232_live.py fills at live Kotak bid / ask): one row per closed
+# position, entered at its signal, exited at the opposite signal, with the net points of every leg (rolls included)
+# after NSE charges. There is no stop, so no risk and no R. The baseline is the research backtest at NSE closing
+# prices (its signals are the live engine's, 172 of 173 identical; doc 104 §5). Money is rupees for 1 lot.
+
+RSI5232_UNITS = {"dp": 2, "size": "1 lot (65)", "fee": "NSE charges", "cur": "₹"}
+RSI5232_DEV_END = "2025-01-01"  # PREREGISTRATION.md: development to 31 Dec 2024, confirmation after
+
+
+def rsi5232_row(t: dict) -> dict:
+    net = t.get("net_pts")
+    return {"side": f"sell {t['side']}", "entry_ms": t["since_ms"], "exit_ms": t.get("until_ms"),
+            "status": ("open" if net is None else "win" if net > 0 else "loss"), "net_pts": None if net is None else str(net),
+            "net_usd": None, "skipped": False, "entry": None, "stop": None, "target": None, "exit": None, "risk_pts": None,
+            "joined": bool(t.get("joined")), "legs": t.get("legs"), "why": t.get("why")}
+
+
+def _rsi5232_paper(market: str) -> list[dict]:
+    from bots.tradegenome_sentinel.alerts import store  # noqa: PLC0415
+    m = store.MARKETS.get(market)
+    r = ((store.load_state(m) or {}).get("rsi5232") or {}) if m else {}
+    rows = [rsi5232_row(t) for t in r.get("trades") or []]
+    if r.get("pos"):
+        p = r["pos"]
+        rows.append(rsi5232_row({"side": p["side"], "since_ms": p["since_ms"], "joined": p.get("joined"),
+                                 "legs": p.get("closed", []) + p.get("legs", []), "net_pts": None}))
+    return rows
+
+
+def _rsi5232_detail(st: dict, market: str, out: dict, base: dict | None, paper_rows=None) -> dict:
+    lots, dp = rsi5232.LOT, 2
+    out["units"] = RSI5232_UNITS
+    rows = _rsi5232_paper(market) if paper_rows is None else paper_rows
+    ms = st["markets"].get(market) or {}
+    since = ist_midnight_ms(ms["since"]) if ms.get("since") else None
+    first = min((x["entry_ms"] for x in rows), default=None)
+    fwd = taken(rows)
+    weeks = (out["now_ms"] - (first or out["now_ms"])) / (7 * 86_400_000)
+    out["paper"] = {"first_ms": first, "after_ms": since or 0, "since_ms": since, "stats": stats(fwd, weeks or None, lots, dp),
+                    "since_live": stats(fwd, weeks or None, lots, dp), "by_month": split(fwd, month, lots, dp), "by_session": {},
+                    "setups": rows[::-1], "open": sum(x["status"] == "open" for x in rows), "void": 0, "atr_skipped": 0,
+                    "skipped": 0, "joined": sum(x["joined"] for x in rows)}
+    ctx = {"market": market, "base_full": base}
+    out["_raw"] = {"rows": rows, "all_rows": fwd, "bt": [], "since": since, "after": since or 0, "lots": lots, "dp": dp,
+                   "fee": None, "ctx": ctx, "base_stats": (base or {}).get("stats") or {}, "real": None}
+    out["by_condition"] = {}
+    out["settings"] = {"ok": True, "diffs": [], "live": None}
+    out["real"] = None
+    out["sessions"] = {"note": "NSE has one session (09:15–15:30): no session table"}
+    out["health"] = health(base["stats"], out["paper"]["stats"], fwd, True, None) if base else None
+    return out
+
+
+def _build_rsi5232_baseline(st: dict, market: str) -> Path:
+    """The research backtest's trades (strategy_library/entries/rsi-5232-nifty/research/…/results/backtest_d30.csv:
+    one row per leg, NSE closing prices, costs included) as the baseline. A trade enters at its signal day's 15:30
+    close and exits at the close of its last leg's day."""
+    import csv  # noqa: PLC0415
+    from datetime import date as _date  # noqa: PLC0415
+    ms = st["markets"][market]
+    src = REPO / "docs/AiBot/TradeGenomeSentinel" / ms["research"] / "results/backtest_d30.csv"
+    raw = src.read_bytes()
+    close_ms = lambda d: int((datetime.fromisoformat(d + "T15:30:00+05:30")).timestamp() * 1000)  # noqa: E731
+    by: dict[str, dict] = {}
+    for r in csv.DictReader(raw.decode("utf-8").splitlines()):
+        t = by.setdefault(r["trade"], {"side": r["side"], "entry_ms": close_ms(r["open_day"]), "exit_ms": 0, "net": Decimal(0)})
+        t["entry_ms"] = min(t["entry_ms"], close_ms(r["open_day"]))
+        t["exit_ms"] = max(t["exit_ms"], close_ms(r["close_day"]))
+        t["net"] += Decimal(r["net"])
+    trades = sorted(({"side": f"sell {t['side']}", "entry_ms": t["entry_ms"], "exit_ms": t["exit_ms"],
+                      "status": "win" if t["net"] > 0 else "loss", "net_pts": str(round(t["net"], 2)), "risk_pts": None,
+                      "skipped": False} for t in by.values()), key=lambda x: x["entry_ms"])
+    lots = rsi5232.LOT
+    split_ms = int(datetime.fromisoformat(RSI5232_DEV_END + "T00:00:00+05:30").timestamp() * 1000)
+    lo, hi = trades[0]["entry_ms"], trades[-1]["exit_ms"]
+    wk = lambda a, b: (b - a) / (7 * 86_400_000)  # noqa: E731
+    dev = [t for t in trades if t["entry_ms"] < split_ms]
+    conf = [t for t in trades if t["entry_ms"] >= split_ms]
+    out = {"format": "tg-sentinel-baseline/1", "strategy": st["id"], "version": st["version"], "market": market,
+           "settings": st["settings"], "engine": "research scripts/backtest.py rule d30 (NSE closes; signals = alerts/rsi5232.py)",
+           "built_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+           "data": {"file": str(src.relative_to(REPO)), "sha256": hashlib.sha256(raw).hexdigest()[:16], "from_ms": lo, "to_ms": hi},
+           "stats": stats(trades, wk(lo, hi), lots), "periods": {
+               "development (2021–24, rule picked)": stats(dev, wk(lo, split_ms), lots) | {"from_ms": lo, "to_ms": split_ms},
+               "confirmation (2025–26)": stats(conf, wk(split_ms, hi), lots) | {"from_ms": split_ms, "to_ms": hi}},
+           "by_month": split(trades, month, lots), "by_session": {}, "trades": trades}
+    p = ROOT / ms["baseline"]
     p.write_text(json.dumps(out, indent=1), encoding="utf-8")
     return p
 
@@ -777,6 +872,8 @@ def detail(sid: str, market: str, now: datetime, live_dir: Path | None, live_all
     base = baseline(st, market)
     out["baseline"] = None if base is None else {k: base[k] for k in ("version", "settings", "engine", "built_utc", "data", "stats",
                                                                       "periods", "by_month", "by_session")}
+    if st["engine"] == "rsi5232":
+        return _rsi5232_detail(st, market, out, base)
     if base is not None:  # stored baselines grouped by the old UTC hours: regrouped by the catalog's sessions (doc 75)
         u = engine_for(st, market) if st["engine"] in ENGINES else None
         out["baseline"]["by_session"] = split(taken([{**t, "skipped": False} for t in base["trades"] if t.get("entry_ms")]), session,

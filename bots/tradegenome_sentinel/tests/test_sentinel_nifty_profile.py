@@ -45,5 +45,6 @@ def test_nifty_runs_as_a_chart_but_never_in_coindcx_jobs():
     from bots.tradegenome_sentinel.archive import daily
     from bots.tradegenome_sentinel.home import server as home
     assert "nifty" in markets.keys() and "nifty" in store.MARKETS and home.NAMES["nifty"] == "Nifty 50"
-    assert store.MARKETS["nifty"].engines == () and store.MARKETS["nifty"].live_dir is None  # no strategy alerts
+    # one strategy (RSI 52/32 options, doc 104) on the stored minutes; never a CoinDCX recorder folder
+    assert store.MARKETS["nifty"].engines == ("rsi5232",) and store.MARKETS["nifty"].live_dir is None
     assert "nifty" not in account.PAIRS and all(m.key != "nifty" for m in daily.MARKETS.values())

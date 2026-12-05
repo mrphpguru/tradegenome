@@ -1,0 +1,25 @@
+{
+ "format": "tg-library-entry/1",
+ "id": "rsi-5232-nifty",
+ "kind": "strategy",
+ "name": "RSI 52/32 NIFTY options",
+ "markets": [
+  "nifty"
+ ],
+ "timeframes": [
+  "1H"
+ ],
+ "status": "live",
+ "status_note": "Live on paper from 7 Dec 2026 (owner, 6 Dec: paper only, delta 0.30, version 0.1); the 2025–26 confirmation FAILED after costs; no real or auto orders until the paper record (~30 trades) is positive after real costs. Research under research/ (doc 81 §4).",
+ "created": "2026-12-06",
+ "updated": "2026-12-06",
+ "idea": "NIFTY 1-hour RSI(14) stop-and-reverse: above 52 hold a short quarterly PE, below 32 a short quarterly CE (strike by delta 0.30), hedged by the monthly option 500 points further out, rolled on the 18th.",
+ "docs": [
+  "docs/AiBot/TradeGenomeSentinel/104_RSI_5232_NIFTY.md"
+ ],
+ "decisions": [
+  "2026-12-06 owner: strike by probability (delta from implied volatility) instead of a fixed premium; the backtest picked delta 0.30",
+  "2026-12-06 owner: paper only (1 lot, bid/ask fills, Telegram in the gold chat); Kotak orders later, SEBI rules asked of Kotak by the owner"
+ ],
+ "tags": ["options", "nse", "external-developer"]
+}

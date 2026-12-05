@@ -41,7 +41,7 @@
    "key": "nifty",
    "label": "NIFTY",
    "state": "connected",
-   "note": "NSE Nifty 50 index (instrument_bars); chart only, no strategy yet (doc 81)"
+   "note": "NSE Nifty 50 index (instrument_bars); RSI 52/32 options on paper from 7 Dec 2026 (doc 104)"
   }
  ],
  "strategies": [
@@ -724,6 +724,39 @@
      "date": "2026-11-05",
      "change": "same rule on crude at the owner's request, with its report window on Wednesdays"
     }
+   ]
+  },
+  {
+   "id": "rsi-5232-nifty",
+   "entry": "options",
+   "name": "RSI 52/32 NIFTY options",
+   "version": "0.1",
+   "timeframe": "1H",
+   "engine": "rsi5232",
+   "conditions": [],
+   "idea": "NIFTY 1-hour RSI(14) stop-and-reverse: above 52 hold a short quarterly PE, below 32 a short quarterly CE (strike by delta 0.30 from its own implied volatility), hedged by the monthly option 500 points further out, rolled on the 18th at 15:15.",
+   "spec": "docs/AiBot/TradeGenomeSentinel/104_RSI_5232_NIFTY.md",
+   "research": "strategy_library/entries/rsi-5232-nifty/research/research_nifty_rsi_5232_2026-12-06/README.md",
+   "rules": [
+    {"step": "Signal", "text": "A NIFTY 1-hour candle (09:15-anchored) closes with RSI(14) above 52: hold a short PE; below 32: hold a short CE. The opposite signal closes both legs and opens the other side."},
+    {"step": "Sold leg", "text": "The next quarterly expiry after this month (Mar / Jun / Sep / Dec), strike a multiple of 500, out of the money, |delta| nearest 0.30."},
+    {"step": "Hedge", "text": "Buy the monthly option 500 points further out of the money, same lots."},
+    {"step": "Roll", "text": "First trading day on or after the 18th at 15:15: the hedge to next month; the sold leg to the next quarterly if it expires this month."},
+    {"step": "Paper", "text": "1 lot (65), sell at the bid, buy at the ask (live Kotak quotes), NSE charges; points per lot."}
+   ],
+   "settings": {"strike_delta": "0.30", "upper": "52", "lower": "32", "rsi": "14", "hedge_gap": "500", "roll": "18th 15:15", "lots": "1"},
+   "markets": {
+    "nifty": {
+     "status": "live",
+     "since": "2026-12-07",
+     "baseline": "baselines/rsi-5232-nifty_0.1_nifty.json",
+     "research": "strategy_library/entries/rsi-5232-nifty/research/research_nifty_rsi_5232_2026-12-06",
+     "research_pages": [{"title": "Report", "path": "README.md"}, {"title": "Pre-registration", "path": "PREREGISTRATION.md"}]
+    }
+   },
+   "verdict": "Backtest 2021–26 at NSE closes: +575 pts after costs (1 lot), but the 2025–26 confirmation FAILED (−210; 2026 −598); costs were 70 % of the gross. Paper only (owner, 6 Dec 2026) to measure the real bid / ask cost.",
+   "history": [
+    {"version": "0.1", "date": "2026-12-06", "change": "rule from an outside developer, strike by delta 0.30 (owner: probability, not a fixed premium); paper from 7 Dec"}
    ]
   }
  ]

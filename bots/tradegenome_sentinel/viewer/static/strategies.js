@@ -8,7 +8,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 const IST = 5.5 * 3600e3;
 const day = (ms) => new Date(ms + IST).toISOString().slice(0, 10);
 const dt = (ms) => { const s = new Date(ms + IST).toISOString(); return `${s.slice(8, 10)}-${s.slice(5, 7)} ${s.slice(11, 16)}`; };
-const usd = (v) => (v == null ? "—" : `<span class="${+v > 0 ? "pos" : +v < 0 ? "neg" : ""}">${+v < 0 ? "−" : "+"}$${Math.abs(+v).toFixed(2)}</span>`);
+const usd = (v) => (v == null ? "—" : `<span class="${+v > 0 ? "pos" : +v < 0 ? "neg" : ""}">${+v < 0 ? "−" : "+"}${UNITS.cur || "$"}${Math.abs(+v).toFixed(2)}</span>`);
 let UNITS = { dp: 2, size: "0.40 lots", fee: "0.01 %" };
 const pts = (v) => (v == null ? "—" : `<span class="${+v > 0 ? "pos" : +v < 0 ? "neg" : ""}">${+v > 0 ? "+" : +v < 0 ? "−" : ""}${Math.abs(+v).toFixed(UNITS.dp)}</span>`);
 const pct = (v) => (v == null ? "—" : `${(+v).toFixed(1)} %`);

@@ -43,7 +43,9 @@ sure, ask the owner. Mistake that created this page: [[feedback-check-existing-f
 
 ## Live now
 Strategies on Sentinel (CoinDCX gold, silver, natgas, crude): EMA5 snap-back, EMA buy 15M, EMA200 trendline F1,
-FVG after CHoCH. T40 is the only live server.
+FVG after CHoCH. **NIFTY: RSI 52/32 options on paper from 7 Dec 2026** (doc 104; the first option strategy: live Kotak
+option quotes `options/kotak_chain.py`, strike by delta `alerts/rsi5232.py` — extend these for the next option rule).
+T40 is the only live server.
 
 ## Designed, NOT built or not used (don't start a parallel version; ask the owner first)
 - Laravel Strategy Lab, Strategy Compiler, Forward Test FT-1 (`docs/strategy-lab/`, `docs/strategy-compiler/`).
@@ -52,11 +54,12 @@ FVG after CHoCH. T40 is the only live server.
   expiry/rollover, payoff. Design only, paused 28 Jun 2026. **Reuse it for any option strategy.**
 
 ## Known gaps (the real to-do list for new work)
-- **NSE / Nifty options are not a Sentinel market yet.** Missing: an NSE market adapter (session 9:15–15:30,
-  Closing Auction Session since 3 Aug 2026, lot sizes 50 → 25 → 75 → 65), historical option prices (NSE bhavcopy,
-  end-of-day only, not stored in the repo yet), Kotak Neo paper and live hook.
-- One-off study done outside the repo (2 Dec 2026, to be moved under doc 81): Nifty 1h RSI credit spread,
-  `~/work/nifty-rsi-backtest/`. Result: about break-even after costs, 211 trades. All 2021–2026 data has been seen.
+- **Kotak order placement is not built** (sidecar is read-only; the SDK has place / modify / cancel / margin). Needed
+  for One-click / auto on NSE (doc 104 §5); SEBI retail-algo rules (static IP, algo id) to be confirmed with Kotak.
+- Intraday option capture holds only the nearest ~3 weekly NIFTY expiries: next monthly / quarterly contracts have no
+  intraday history (strategies holding them get live quotes on demand, doc 104).
+- One-off study done outside the repo (2 Dec 2026): Nifty 1h RSI monthly credit spread, `~/work/nifty-rsi-backtest/`
+  (about break-even after costs). Superseded by doc 104 / `strategy_library/entries/rsi-5232-nifty` (same signal).
 
 ## Finished experiments (lessons kept; don't redo)
 EMA 5/9 hammer, EMA20 reclaim 5M, Trend Rider, FVG wait, EMA5 near, FCR break, SBR, gold up-moves: no edge.

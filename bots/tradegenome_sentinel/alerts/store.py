@@ -44,11 +44,13 @@ class Market:
 
 # Strategy engines the alert loop runs on a market's recorder minutes (docs 78, 85). Strategy deployment, not market
 # facts: the markets themselves come from the registry (config/markets.json).
-ENGINES = {"xau": ("ema5", "emabuy", "trend200"), "xag": ("ema5",), "cl": ("ema5",)}
+ENGINES = {"xau": ("ema5", "emabuy", "trend200"), "xag": ("ema5",), "cl": ("ema5",), "nifty": ("rsi5232",)}
 
 
 def _live_dir(key: str) -> Path | None:
-    if key not in ENGINES:
+    """The CoinDCX recorder folder of a market with strategy engines. A market whose minutes the platform stores
+    (NSE: instrument_bars, live/db_feed.py) has none: its engines read the store (rsi5232, doc 104)."""
+    if key not in ENGINES or registry.get(key).venue != "coindcx":
         return None
     return LIVE_DIR if key == "xau" else native.STORAGE / "instruments" / key / "live" / "1m"
 

@@ -17,11 +17,12 @@ from bots.tradegenome_sentinel.data import native
 
 ROOT = native.STORAGE / "decisions"
 IST = timedelta(hours=5, minutes=30)
-KEYS = {"ema5": "ema5_key", "emabuy": "emabuy_key", "ngfvg": "ngfvg_key", "trend200": "trend200_key", "trade": "trade_id",
+KEYS = {"ema5": "ema5_key", "emabuy": "emabuy_key", "ngfvg": "ngfvg_key", "trend200": "trend200_key", "rsi5232": "rsi5232_key", "trade": "trade_id",
         "ema5_near": "card"}  # a near miss is known by its card (notes only: it never asks Left / Took)
 NAMES = {"ema5": "EMA5", "emabuy": "EMA buy 15M", "ngfvg": "FVG after CHoCH", "trend200": "EMA200 trendline F1",
-         "trade": "Your trade", "ema5_near": "EMA5 near miss"}
-ASK_EVENTS = {"ema5": ("ready",), "emabuy": ("ready",), "ngfvg": ("setup", "place"), "trend200": ("ready",)}
+         "rsi5232": "RSI 52/32 NIFTY options", "trade": "Your trade", "ema5_near": "EMA5 near miss"}
+ASK_EVENTS = {"ema5": ("ready",), "emabuy": ("ready",), "ngfvg": ("setup", "place"), "trend200": ("ready",),
+              "rsi5232": ("ready",)}
 ACTIONS = ("left", "took")
 SMALL_SAMPLE = 30
 
