@@ -118,6 +118,8 @@ A state belongs to one **strategy × market**. EMA5 can be live on gold and reti
 
 - **NIFTY edge scan** (72 fixed cells: gaps, time of day, weekday, expiry, after big days, opening range, overnight, trend; 1M 2021–26, half discovery / half confirmation): no confirmed edge. Only "hold overnight" was shortlisted (t 3.4) and it failed confirmation (t 1.2, faded in 2024–26). Branch `exp/nifty-edge-scan`, worktree `~/sentinel/tg-nifty-edge-scan`, folder `research_nifty_edge_scan_2026-12-05`. 5 Dec 2026.
 
+- **RSI 52/32 NIFTY (developer's rule: sell quarterly option on 1h RSI, 500-point monthly hedge) — check of the developer's trade list**, not yet our backtest: list adds up (+5,321 pts, 141 trades, Dec 2021–Aug 2026, no costs); prices are real market prices (all in NSE bhavcopy, 155/158 big gaps follow NIFTY, live hedges match within 0.1); 120/141 entries on our signal candle; ~12 losing signals never traded (≈ −560 pts); one wrong price (5.38, ≈ +64); costs ≈ 1,040 pts. Closing-price estimate of every signal ≈ +2,400 before costs, ≈ +1,300 after. Branch `exp/nifty-rsi-5232`, worktree `~/sentinel/tg-nifty-rsi-5232`, folder `research_nifty_rsi_5232_2026-12-06` (README.md). 6 Dec 2026. Next on owner's choice: full backtest + paper-forward (needs quarterly/monthly NIFTY intraday capture).
+
 ### Deleted (one line each)
 
 - **FCR Break and Retest 0.1** (gold): 121 trades, 24 % won, −29.6R, no edge. Branch `exp/fcr-break` and worktree deleted 21 Nov 2026 (owner: "yes remove").
