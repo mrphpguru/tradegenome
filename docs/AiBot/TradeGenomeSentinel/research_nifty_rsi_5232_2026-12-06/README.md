@@ -64,3 +64,24 @@ All of 2021–Aug 2026 was seen by the developer; the only unseen data is 20 Aug
   real intraday prices — needs the capture to save the next quarterly + next monthly NIFTY expiry
   (today only the nearest ~3 weeklies are captured intraday).
 - Ask the developer: why the Dec 2025 / Mar–Apr 2026 / election signals were not taken; the 5.38 price.
+
+## Backtest of the full rule (6 Dec 2026, PREREGISTRATION.md, `scripts/backtest.py`)
+NSE closing prices, every signal 9 Sep 2021 → 9 Oct 2026 (173), 1 lot, costs = NSE charges + slippage 2 pts/side sold,
+0.5 hedge. Six strike rules (owner: "think bigger, VIX / probability"): delta from each option's own implied volatility.
+
+| rule | 2021–24 (pick) | 2025–26 (confirm) | all | deepest fall | random median dev / conf |
+|---|---|---|---|---|---|
+| far ≥ 200 | +814 | −97 | +717 | −1,129 | −899 / −315 |
+| premium ≈ 300 | +508 | +46 | +555 | −1,068 | −783 / −261 |
+| delta 0.15 | −321 | −379 | −700 | −789 | −448 / −311 |
+| delta 0.20 | +150 | −100 | +50 | −792 | −320 / −480 |
+| delta 0.25 | +419 | −173 | +246 | −981 | −589 / −544 |
+| **delta 0.30 (picked)** | **+785** | **−210** | **+575** | **−1,253** | −946 / −431 |
+
+Pick (pre-registered: best development net; far200 and d30 within 10 % → smaller fall): **delta 0.30**.
+Confirmation 2025–26: 73 trades, gross +348, costs 558, **net −210 → FAIL** (net ≤ 0), though above the random median
+(−431). By year: 2021 −4, 2022 −264, 2023 +674, 2024 +379, 2025 +387, 2026 −598. Costs are 70 % of gross over the
+whole period; net without the best 3 trades is negative. All rules beat their coin-flip control in development, so
+the RSI timing carries information, but the margin left after costs is thin and 2026 lost on every rule.
+Owner decides (paper was already asked for); the live paper record will measure the real bid/ask cost, the biggest
+unknown here (2 points a side on the quarterly is an assumption).
