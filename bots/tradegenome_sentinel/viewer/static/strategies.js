@@ -10,7 +10,7 @@ const day = (ms) => new Date(ms + IST).toISOString().slice(0, 10);
 const dt = (ms) => { const s = new Date(ms + IST).toISOString(); return `${s.slice(8, 10)}-${s.slice(5, 7)} ${s.slice(11, 16)}`; };
 const usd = (v) => (v == null ? "—" : `<span class="${+v > 0 ? "pos" : +v < 0 ? "neg" : ""}">${+v < 0 ? "−" : "+"}$${Math.abs(+v).toFixed(2)}</span>`);
 let UNITS = { dp: 2, size: "0.40 lots", fee: "0.01 %" };
-const pts = (v) => (v == null ? "—" : `<span class="${+v > 0 ? "pos" : +v < 0 ? "neg" : ""}">${+v > 0 ? "+" : ""}${(+v).toFixed(UNITS.dp)}</span>`);
+const pts = (v) => (v == null ? "—" : `<span class="${+v > 0 ? "pos" : +v < 0 ? "neg" : ""}">${+v > 0 ? "+" : +v < 0 ? "−" : ""}${Math.abs(+v).toFixed(UNITS.dp)}</span>`);
 const pct = (v) => (v == null ? "—" : `${(+v).toFixed(1)} %`);
 const STATUS = { live: "live", shadow: "shadow", testing: "testing", "not tested": "nt" };
 const pill = (s) => `<span class="pill ${STATUS[s] || "nt"}">${esc(s)}</span>`;
@@ -180,11 +180,11 @@ function periodCard(P, b) {
   let html = `<div class="card"><h2>${esc(P.label)} <small class="mute">${esc(range)} · trading day ${esc(P.day_end)} → ${esc(P.day_end)} IST</small></h2>`;
   if (!s.trades) return html + `<p>No trade by the rule in this period${s.open ? ` (${s.open} open)` : ""}.</p>${before}</div>`;
   html += `<div class="kv"><span>The rule's trades</span><b>${s.trades}${s.open ? ` <small class="mute">+ ${s.open} open</small>` : ""}</b>` +
-    `<span>Won</span><b>${s.wins} of ${s.trades} (${pct(s.win_pct)})</b><span>Total</span><b>${Rv(s.total_r)} · ${usd(s.net_usd)}</b>` +
-    `<span>Per trade</span><b>${Rv(s.avg_r)} · ${pts(s.avg_pts)} pts</b><span>Worst drawdown · losing run</span><b>$${(s.worst_dd_usd || 0).toFixed(2)} · ${s.worst_streak}</b>` +
-    (e ? `<span>Backtest's usual range for ${e.trades} trades</span><b>${usd(e.low_usd)} to ${usd(e.high_usd)} → ${WHERE[e.where]}</b>` : "") +
+    `<span>Won</span><b>${s.wins} of ${s.trades} (${pct(s.win_pct)})</b><span>Total</span><b>${Rv(s.total_r)} · ${usd(s.net_usd)} <small class="mute">at ${esc(UNITS.size)}</small></b>` +
+    `<span>Per trade</span><b>${Rv(s.avg_r)} · ${pts(s.avg_pts)} pts · ${usd(s.trades ? s.net_usd / s.trades : null)}</b><span>Worst drawdown · losing run</span><b>$${(s.worst_dd_usd || 0).toFixed(2)} · ${s.worst_streak}</b>` +
+    (e ? `<span>Backtest's usual range for ${e.trades} trades <small class="mute">(at ${esc(UNITS.size)})</small></span><b>${usd(e.low_usd)} to ${usd(e.high_usd)} → ${WHERE[e.where]}</b>` : "") +
     (rr && rr.trades ? `<span>Your journal trades</span><b>${rr.trades} · ${rr.won} won · ${usd(rr.pnl)} <small class="mute">(${P.real.linked} follow a signal)</small></b>` : P.real && !P.real.error ? `<span>Your journal trades</span><b>none</b>` : "") +
-    `</div>${P.early ? `<p class="mute"><small>Fewer than 10 trades: too few to judge the rule; it describes the period only.</small></p>` : ""}`;
+    `</div><p class="mute"><small>The rule's paper trades at a fixed ${esc(UNITS.size)}, after fees (${esc(UNITS.fee)} a fill), without funding. R = result ÷ the trade's own risk (entry to stop), the same at any size.</small></p>${P.early ? `<p class="mute"><small>Fewer than 10 trades: too few to judge the rule; it describes the period only.</small></p>` : ""}`;
   const days = Object.entries(P.by_day);
   if (days.length > 1) {
     html += `<h3>Day by day</h3><div class="scroll"><table><tr><th>Trading day</th><th>Trades</th><th>Won</th><th>R</th><th>Net</th></tr>` +
