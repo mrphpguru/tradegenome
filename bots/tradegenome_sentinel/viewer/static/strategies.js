@@ -41,7 +41,7 @@ const withPer = (url, p = PER) => { const x = perQuery(p); return x ? `${url}${u
 if (perQuery() && !q.get("period")) history.replaceState(null, "", withPer(location.pathname + location.search));
 
 function periodBar(dayEnd) {
-  const here = location.pathname + "?" + [...q.entries()].filter(([k]) => !["period", "from", "to"].includes(k)).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
+  const here = "strategies?" + [...q.entries()].filter(([k]) => !["period", "from", "to"].includes(k)).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
   const go = (p) => withPer(here, p);
   const btn = ([k, label]) => `<a class="${PER.period === k ? "on" : ""}" href="${esc(go({ period: k }))}" data-per="${k}">${label}</a>`;
   return `<div class="tabs" style="align-items:center">${PERIODS.map(btn).join("")}` +
@@ -61,7 +61,7 @@ function wirePeriodBar() {
     const p = { period: "custom", from: f, to: t };
     try { localStorage.setItem(PKEY, JSON.stringify(p)); } catch (e) { /* */ }
     const keep = [...q.entries()].filter(([k]) => !["period", "from", "to"].includes(k)).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
-    location.href = withPer(location.pathname + "?" + keep, p);
+    location.href = withPer("strategies?" + keep, p);
   };
 }
 
