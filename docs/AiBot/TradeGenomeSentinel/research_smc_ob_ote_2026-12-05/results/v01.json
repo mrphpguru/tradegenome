@@ -1,0 +1,1501 @@
+{
+ "rule": "0.1",
+ "written": "2026-12-05T15:39:38+00:00",
+ "markets": {
+  "nifty": {
+   "minutes": 455783,
+   "sha": "3ffc5069896e38f6",
+   "from": 1629431100000,
+   "to": 1785491940000,
+   "variants": {
+    "OB+HALF": {
+     "trades": 229,
+     "skipped": 6,
+     "win_pct": 38.0,
+     "pf": 0.598,
+     "gross_pf": 0.742,
+     "avg_r": -0.2293,
+     "net_r": -52.51,
+     "max_dd_r": 52.95,
+     "worst_streak": 8,
+     "cost_pct_of_gross_win": 25.9,
+     "hold_min_median": 43,
+     "thirds": [
+      -18.97,
+      -15.59,
+      -17.95
+     ],
+     "halves_pf": [
+      0.484,
+      0.687
+     ],
+     "net_r_without_best3": -61.45,
+     "by_side": {
+      "buy": {
+       "n": 114,
+       "net_r": -40.94
+      },
+      "sell": {
+       "n": 115,
+       "net_r": -11.58
+      }
+     },
+     "by_year": {
+      "2021": -6.93,
+      "2022": -13.4,
+      "2023": -7.39,
+      "2024": -6.95,
+      "2025": -16.21,
+      "2026": -1.63
+     },
+     "funnel": {
+      "sweeps": 2545,
+      "chochs": 686,
+      "no_ob": 13,
+      "filled": 235,
+      "cancelled": 335,
+      "replaced": 36,
+      "small_r": 0
+     }
+    },
+    "OB+T1": {
+     "trades": 230,
+     "skipped": 5,
+     "win_pct": 37.8,
+     "pf": 0.56,
+     "gross_pf": 0.701,
+     "avg_r": -0.2497,
+     "net_r": -57.43,
+     "max_dd_r": 57.43,
+     "worst_streak": 8,
+     "cost_pct_of_gross_win": 27.5,
+     "hold_min_median": 38,
+     "thirds": [
+      -19.38,
+      -18.3,
+      -19.75
+     ],
+     "halves_pf": [
+      0.447,
+      0.649
+     ],
+     "net_r_without_best3": -64.88,
+     "by_side": {
+      "buy": {
+       "n": 114,
+       "net_r": -43.48
+      },
+      "sell": {
+       "n": 116,
+       "net_r": -13.94
+      }
+     },
+     "by_year": {
+      "2021": -6.95,
+      "2022": -13.29,
+      "2023": -9.13,
+      "2024": -8.69,
+      "2025": -16.77,
+      "2026": -2.62
+     },
+     "funnel": {
+      "sweeps": 2545,
+      "chochs": 686,
+      "no_ob": 13,
+      "filled": 235,
+      "cancelled": 335,
+      "replaced": 36,
+      "small_r": 0
+     }
+    },
+    "OB+T2": {
+     "trades": 229,
+     "skipped": 6,
+     "win_pct": 37.6,
+     "pf": 0.636,
+     "gross_pf": 0.785,
+     "avg_r": -0.2079,
+     "net_r": -47.62,
+     "max_dd_r": 49.76,
+     "worst_streak": 8,
+     "cost_pct_of_gross_win": 24.4,
+     "hold_min_median": 43,
+     "thirds": [
+      -18.57,
+      -12.88,
+      -16.17
+     ],
+     "halves_pf": [
+      0.521,
+      0.726
+     ],
+     "net_r_without_best3": -58.04,
+     "by_side": {
+      "buy": {
+       "n": 114,
+       "net_r": -38.39
+      },
+      "sell": {
+       "n": 115,
+       "net_r": -9.23
+      }
+     },
+     "by_year": {
+      "2021": -6.91,
+      "2022": -13.52,
+      "2023": -5.67,
+      "2024": -5.26,
+      "2025": -15.62,
+      "2026": -0.65
+     },
+     "funnel": {
+      "sweeps": 2545,
+      "chochs": 686,
+      "no_ob": 13,
+      "filled": 235,
+      "cancelled": 335,
+      "replaced": 36,
+      "small_r": 0
+     }
+    },
+    "FIB+HALF": {
+     "trades": 324,
+     "skipped": 11,
+     "win_pct": 42.0,
+     "pf": 0.639,
+     "gross_pf": 0.776,
+     "avg_r": -0.1689,
+     "net_r": -54.74,
+     "max_dd_r": 54.96,
+     "worst_streak": 8,
+     "cost_pct_of_gross_win": 22.4,
+     "hold_min_median": 59,
+     "thirds": [
+      -20.74,
+      -20.16,
+      -13.85
+     ],
+     "halves_pf": [
+      0.533,
+      0.725
+     ],
+     "net_r_without_best3": -60.46,
+     "by_side": {
+      "buy": {
+       "n": 161,
+       "net_r": -32.08
+      },
+      "sell": {
+       "n": 163,
+       "net_r": -22.66
+      }
+     },
+     "by_year": {
+      "2021": -6.79,
+      "2022": -13.02,
+      "2023": -10.2,
+      "2024": -10.93,
+      "2025": -10.7,
+      "2026": -3.07
+     },
+     "funnel": {
+      "sweeps": 2545,
+      "chochs": 686,
+      "no_ob": 0,
+      "filled": 335,
+      "cancelled": 252,
+      "replaced": 32,
+      "small_r": 0
+     }
+    },
+    "FIB+T1": {
+     "trades": 327,
+     "skipped": 8,
+     "win_pct": 42.8,
+     "pf": 0.618,
+     "gross_pf": 0.754,
+     "avg_r": -0.1784,
+     "net_r": -58.34,
+     "max_dd_r": 60.88,
+     "worst_streak": 8,
+     "cost_pct_of_gross_win": 23.0,
+     "hold_min_median": 53,
+     "thirds": [
+      -22.0,
+      -21.82,
+      -14.52
+     ],
+     "halves_pf": [
+      0.491,
+      0.723
+     ],
+     "net_r_without_best3": -62.51,
+     "by_side": {
+      "buy": {
+       "n": 161,
+       "net_r": -33.63
+      },
+      "sell": {
+       "n": 166,
+       "net_r": -24.7
+      }
+     },
+     "by_year": {
+      "2021": -7.34,
+      "2022": -12.12,
+      "2023": -13.47,
+      "2024": -11.2,
+      "2025": -12.37,
+      "2026": -1.85
+     },
+     "funnel": {
+      "sweeps": 2545,
+      "chochs": 686,
+      "no_ob": 0,
+      "filled": 335,
+      "cancelled": 252,
+      "replaced": 32,
+      "small_r": 0
+     }
+    },
+    "FIB+T2": {
+     "trades": 324,
+     "skipped": 11,
+     "win_pct": 41.4,
+     "pf": 0.667,
+     "gross_pf": 0.804,
+     "avg_r": -0.1592,
+     "net_r": -51.57,
+     "max_dd_r": 51.66,
+     "worst_streak": 8,
+     "cost_pct_of_gross_win": 21.1,
+     "hold_min_median": 59,
+     "thirds": [
+      -20.54,
+      -18.5,
+      -12.54
+     ],
+     "halves_pf": [
+      0.574,
+      0.742
+     ],
+     "net_r_without_best3": -58.88,
+     "by_side": {
+      "buy": {
+       "n": 161,
+       "net_r": -30.53
+      },
+      "sell": {
+       "n": 163,
+       "net_r": -21.04
+      }
+     },
+     "by_year": {
+      "2021": -6.24,
+      "2022": -13.95,
+      "2023": -8.0,
+      "2024": -10.71,
+      "2025": -9.03,
+      "2026": -3.65
+     },
+     "funnel": {
+      "sweeps": 2545,
+      "chochs": 686,
+      "no_ob": 0,
+      "filled": 335,
+      "cancelled": 252,
+      "replaced": 32,
+      "small_r": 0
+     }
+    }
+   },
+   "random_pf_p95": 1.018,
+   "random_pf_median": 0.836,
+   "tf10": {
+    "trades": 370,
+    "pf": 0.755,
+    "gross_pf": 0.976,
+    "net_r": -51.18
+   },
+   "tf30": {
+    "trades": 75,
+    "pf": 0.778,
+    "gross_pf": 0.912,
+    "net_r": -7.24
+   },
+   "secs": 2.8
+  },
+  "crude": {
+   "minutes": 120540,
+   "sha": "966eabbf0c897f8a",
+   "from": 1775039400000,
+   "to": 1785522540000,
+   "variants": {
+    "OB+HALF": {
+     "trades": 68,
+     "skipped": 4,
+     "win_pct": 38.2,
+     "pf": 0.77,
+     "gross_pf": 0.883,
+     "avg_r": -0.1426,
+     "net_r": -9.7,
+     "max_dd_r": 15.82,
+     "worst_streak": 7,
+     "cost_pct_of_gross_win": 14.9,
+     "hold_min_median": 87,
+     "thirds": [
+      -2.7,
+      2.07,
+      -9.07
+     ],
+     "halves_pf": [
+      0.863,
+      0.682
+     ],
+     "net_r_without_best3": -17.3,
+     "by_side": {
+      "buy": {
+       "n": 34,
+       "net_r": -5.42
+      },
+      "sell": {
+       "n": 34,
+       "net_r": -4.28
+      }
+     },
+     "by_year": {
+      "2026": -9.7
+     },
+     "funnel": {
+      "sweeps": 711,
+      "chochs": 171,
+      "no_ob": 2,
+      "filled": 72,
+      "cancelled": 82,
+      "replaced": 6,
+      "small_r": 0
+     }
+    },
+    "OB+T1": {
+     "trades": 70,
+     "skipped": 2,
+     "win_pct": 41.4,
+     "pf": 0.739,
+     "gross_pf": 0.854,
+     "avg_r": -0.1567,
+     "net_r": -10.97,
+     "max_dd_r": 16.23,
+     "worst_streak": 5,
+     "cost_pct_of_gross_win": 15.9,
+     "hold_min_median": 79,
+     "thirds": [
+      -3.47,
+      2.35,
+      -9.86
+     ],
+     "halves_pf": [
+      0.826,
+      0.657
+     ],
+     "net_r_without_best3": -17.81,
+     "by_side": {
+      "buy": {
+       "n": 35,
+       "net_r": -4.52
+      },
+      "sell": {
+       "n": 35,
+       "net_r": -6.45
+      }
+     },
+     "by_year": {
+      "2026": -10.95
+     },
+     "funnel": {
+      "sweeps": 711,
+      "chochs": 171,
+      "no_ob": 2,
+      "filled": 72,
+      "cancelled": 82,
+      "replaced": 6,
+      "small_r": 0
+     }
+    },
+    "OB+T2": {
+     "trades": 68,
+     "skipped": 4,
+     "win_pct": 38.2,
+     "pf": 0.83,
+     "gross_pf": 0.942,
+     "avg_r": -0.1104,
+     "net_r": -7.5,
+     "max_dd_r": 15.45,
+     "worst_streak": 7,
+     "cost_pct_of_gross_win": 13.3,
+     "hold_min_median": 87,
+     "thirds": [
+      -0.97,
+      1.75,
+      -8.28
+     ],
+     "halves_pf": [
+      0.948,
+      0.718
+     ],
+     "net_r_without_best3": -17.03,
+     "by_side": {
+      "buy": {
+       "n": 34,
+       "net_r": -6.36
+      },
+      "sell": {
+       "n": 34,
+       "net_r": -1.14
+      }
+     },
+     "by_year": {
+      "2026": -7.5
+     },
+     "funnel": {
+      "sweeps": 711,
+      "chochs": 171,
+      "no_ob": 2,
+      "filled": 72,
+      "cancelled": 82,
+      "replaced": 6,
+      "small_r": 0
+     }
+    },
+    "FIB+HALF": {
+     "trades": 109,
+     "skipped": 12,
+     "win_pct": 48.6,
+     "pf": 0.969,
+     "gross_pf": 1.089,
+     "avg_r": -0.015,
+     "net_r": -1.64,
+     "max_dd_r": 12.56,
+     "worst_streak": 5,
+     "cost_pct_of_gross_win": 11.2,
+     "hold_min_median": 129,
+     "thirds": [
+      0.75,
+      7.54,
+      -9.92
+     ],
+     "halves_pf": [
+      1.05,
+      0.889
+     ],
+     "net_r_without_best3": -7.08,
+     "by_side": {
+      "buy": {
+       "n": 53,
+       "net_r": 1.67
+      },
+      "sell": {
+       "n": 56,
+       "net_r": -3.31
+      }
+     },
+     "by_year": {
+      "2026": -1.6
+     },
+     "funnel": {
+      "sweeps": 711,
+      "chochs": 171,
+      "no_ob": 0,
+      "filled": 121,
+      "cancelled": 36,
+      "replaced": 5,
+      "small_r": 0
+     }
+    },
+    "FIB+T1": {
+     "trades": 113,
+     "skipped": 8,
+     "win_pct": 52.2,
+     "pf": 0.946,
+     "gross_pf": 1.068,
+     "avg_r": -0.0255,
+     "net_r": -2.88,
+     "max_dd_r": 12.76,
+     "worst_streak": 5,
+     "cost_pct_of_gross_win": 11.8,
+     "hold_min_median": 116,
+     "thirds": [
+      -0.62,
+      7.21,
+      -9.48
+     ],
+     "halves_pf": [
+      0.989,
+      0.902
+     ],
+     "net_r_without_best3": -5.81,
+     "by_side": {
+      "buy": {
+       "n": 56,
+       "net_r": 2.2
+      },
+      "sell": {
+       "n": 57,
+       "net_r": -5.08
+      }
+     },
+     "by_year": {
+      "2026": -2.84
+     },
+     "funnel": {
+      "sweeps": 711,
+      "chochs": 171,
+      "no_ob": 0,
+      "filled": 121,
+      "cancelled": 36,
+      "replaced": 5,
+      "small_r": 0
+     }
+    },
+    "FIB+T2": {
+     "trades": 109,
+     "skipped": 12,
+     "win_pct": 48.6,
+     "pf": 1.035,
+     "gross_pf": 1.151,
+     "avg_r": 0.0177,
+     "net_r": 1.93,
+     "max_dd_r": 12.68,
+     "worst_streak": 5,
+     "cost_pct_of_gross_win": 10.0,
+     "hold_min_median": 129,
+     "thirds": [
+      3.07,
+      8.34,
+      -9.48
+     ],
+     "halves_pf": [
+      1.125,
+      0.948
+     ],
+     "net_r_without_best3": -6.2,
+     "by_side": {
+      "buy": {
+       "n": 53,
+       "net_r": 2.51
+      },
+      "sell": {
+       "n": 56,
+       "net_r": -0.57
+      }
+     },
+     "by_year": {
+      "2026": 1.98
+     },
+     "funnel": {
+      "sweeps": 711,
+      "chochs": 171,
+      "no_ob": 0,
+      "filled": 121,
+      "cancelled": 36,
+      "replaced": 5,
+      "small_r": 0
+     }
+    }
+   },
+   "random_pf_p95": 1.284,
+   "random_pf_median": 0.812,
+   "tf10": {
+    "trades": 93,
+    "pf": 0.635,
+    "gross_pf": 0.759,
+    "net_r": -23.49
+   },
+   "tf30": {
+    "trades": 44,
+    "pf": 1.12,
+    "gross_pf": 1.232,
+    "net_r": 2.98
+   },
+   "secs": 0.5
+  },
+  "gold": {
+   "minutes": 122880,
+   "sha": "58fa3a120a90eb09",
+   "from": 1771439400000,
+   "to": 1782239340000,
+   "variants": {
+    "OB+HALF": {
+     "trades": 86,
+     "skipped": 8,
+     "win_pct": 38.4,
+     "pf": 0.738,
+     "gross_pf": 0.906,
+     "avg_r": -0.1567,
+     "net_r": -13.47,
+     "max_dd_r": 14.49,
+     "worst_streak": 7,
+     "cost_pct_of_gross_win": 22.3,
+     "hold_min_median": 76,
+     "thirds": [
+      -3.84,
+      -0.02,
+      -9.61
+     ],
+     "halves_pf": [
+      0.841,
+      0.606
+     ],
+     "net_r_without_best3": -22.63,
+     "by_side": {
+      "buy": {
+       "n": 38,
+       "net_r": -7.79
+      },
+      "sell": {
+       "n": 48,
+       "net_r": -5.68
+      }
+     },
+     "by_year": {
+      "2026": -13.47
+     },
+     "funnel": {
+      "sweeps": 716,
+      "chochs": 200,
+      "no_ob": 3,
+      "filled": 94,
+      "cancelled": 80,
+      "replaced": 10,
+      "small_r": 0
+     }
+    },
+    "OB+T1": {
+     "trades": 87,
+     "skipped": 7,
+     "win_pct": 40.2,
+     "pf": 0.726,
+     "gross_pf": 0.894,
+     "avg_r": -0.1621,
+     "net_r": -14.1,
+     "max_dd_r": 14.1,
+     "worst_streak": 7,
+     "cost_pct_of_gross_win": 22.9,
+     "hold_min_median": 69,
+     "thirds": [
+      -5.61,
+      -0.6,
+      -7.9
+     ],
+     "halves_pf": [
+      0.738,
+      0.71
+     ],
+     "net_r_without_best3": -22.05,
+     "by_side": {
+      "buy": {
+       "n": 38,
+       "net_r": -8.45
+      },
+      "sell": {
+       "n": 49,
+       "net_r": -5.65
+      }
+     },
+     "by_year": {
+      "2026": -14.06
+     },
+     "funnel": {
+      "sweeps": 716,
+      "chochs": 200,
+      "no_ob": 3,
+      "filled": 94,
+      "cancelled": 80,
+      "replaced": 10,
+      "small_r": 0
+     }
+    },
+    "OB+T2": {
+     "trades": 86,
+     "skipped": 8,
+     "win_pct": 38.4,
+     "pf": 0.797,
+     "gross_pf": 0.969,
+     "avg_r": -0.1238,
+     "net_r": -10.64,
+     "max_dd_r": 14.21,
+     "worst_streak": 7,
+     "cost_pct_of_gross_win": 20.4,
+     "hold_min_median": 76,
+     "thirds": [
+      -2.08,
+      0.55,
+      -9.12
+     ],
+     "halves_pf": [
+      0.945,
+      0.615
+     ],
+     "net_r_without_best3": -21.2,
+     "by_side": {
+      "buy": {
+       "n": 38,
+       "net_r": -7.14
+      },
+      "sell": {
+       "n": 48,
+       "net_r": -3.51
+      }
+     },
+     "by_year": {
+      "2026": -10.62
+     },
+     "funnel": {
+      "sweeps": 716,
+      "chochs": 200,
+      "no_ob": 3,
+      "filled": 94,
+      "cancelled": 80,
+      "replaced": 10,
+      "small_r": 0
+     }
+    },
+    "FIB+HALF": {
+     "trades": 125,
+     "skipped": 18,
+     "win_pct": 50.4,
+     "pf": 1.03,
+     "gross_pf": 1.22,
+     "avg_r": 0.0132,
+     "net_r": 1.65,
+     "max_dd_r": 7.98,
+     "worst_streak": 6,
+     "cost_pct_of_gross_win": 15.4,
+     "hold_min_median": 113,
+     "thirds": [
+      -5.02,
+      1.58,
+      5.08
+     ],
+     "halves_pf": [
+      0.912,
+      1.208
+     ],
+     "net_r_without_best3": -3.62,
+     "by_side": {
+      "buy": {
+       "n": 60,
+       "net_r": -2.47
+      },
+      "sell": {
+       "n": 65,
+       "net_r": 4.11
+      }
+     },
+     "by_year": {
+      "2026": 1.63
+     },
+     "funnel": {
+      "sweeps": 716,
+      "chochs": 200,
+      "no_ob": 0,
+      "filled": 143,
+      "cancelled": 38,
+      "replaced": 6,
+      "small_r": 0
+     }
+    },
+    "FIB+T1": {
+     "trades": 129,
+     "skipped": 14,
+     "win_pct": 55.0,
+     "pf": 0.997,
+     "gross_pf": 1.213,
+     "avg_r": -0.0015,
+     "net_r": -0.2,
+     "max_dd_r": 9.08,
+     "worst_streak": 6,
+     "cost_pct_of_gross_win": 17.9,
+     "hold_min_median": 75,
+     "thirds": [
+      -6.66,
+      2.69,
+      3.78
+     ],
+     "halves_pf": [
+      0.858,
+      1.223
+     ],
+     "net_r_without_best3": -3.19,
+     "by_side": {
+      "buy": {
+       "n": 61,
+       "net_r": -1.44
+      },
+      "sell": {
+       "n": 68,
+       "net_r": 1.24
+      }
+     },
+     "by_year": {
+      "2026": -0.17
+     },
+     "funnel": {
+      "sweeps": 716,
+      "chochs": 200,
+      "no_ob": 0,
+      "filled": 143,
+      "cancelled": 38,
+      "replaced": 6,
+      "small_r": 0
+     }
+    },
+    "FIB+T2": {
+     "trades": 125,
+     "skipped": 18,
+     "win_pct": 48.8,
+     "pf": 1.057,
+     "gross_pf": 1.233,
+     "avg_r": 0.0278,
+     "net_r": 3.48,
+     "max_dd_r": 7.5,
+     "worst_streak": 6,
+     "cost_pct_of_gross_win": 13.8,
+     "hold_min_median": 113,
+     "thirds": [
+      -3.38,
+      -0.15,
+      7.01
+     ],
+     "halves_pf": [
+      0.959,
+      1.198
+     ],
+     "net_r_without_best3": -4.26,
+     "by_side": {
+      "buy": {
+       "n": 60,
+       "net_r": -2.64
+      },
+      "sell": {
+       "n": 65,
+       "net_r": 6.12
+      }
+     },
+     "by_year": {
+      "2026": 3.53
+     },
+     "funnel": {
+      "sweeps": 716,
+      "chochs": 200,
+      "no_ob": 0,
+      "filled": 143,
+      "cancelled": 38,
+      "replaced": 6,
+      "small_r": 0
+     }
+    }
+   },
+   "random_pf_p95": 1.14,
+   "random_pf_median": 0.803,
+   "tf10": {
+    "trades": 129,
+    "pf": 0.656,
+    "gross_pf": 0.836,
+    "net_r": -28.87
+   },
+   "tf30": {
+    "trades": 43,
+    "pf": 0.955,
+    "gross_pf": 1.092,
+    "net_r": -1.16
+   },
+   "secs": 0.4
+  },
+  "silver": {
+   "minutes": 161516,
+   "sha": "2efcb7e5c3d84927",
+   "from": 1771439400000,
+   "to": 1785522540000,
+   "variants": {
+    "OB+HALF": {
+     "trades": 94,
+     "skipped": 5,
+     "win_pct": 39.4,
+     "pf": 0.805,
+     "gross_pf": 0.955,
+     "avg_r": -0.1202,
+     "net_r": -11.3,
+     "max_dd_r": 21.45,
+     "worst_streak": 11,
+     "cost_pct_of_gross_win": 17.8,
+     "hold_min_median": 61,
+     "thirds": [
+      8.87,
+      -14.15,
+      -6.02
+     ],
+     "halves_pf": [
+      1.149,
+      0.513
+     ],
+     "net_r_without_best3": -18.71,
+     "by_side": {
+      "buy": {
+       "n": 53,
+       "net_r": -15.04
+      },
+      "sell": {
+       "n": 41,
+       "net_r": 3.74
+      }
+     },
+     "by_year": {
+      "2026": -11.26
+     },
+     "funnel": {
+      "sweeps": 862,
+      "chochs": 198,
+      "no_ob": 5,
+      "filled": 99,
+      "cancelled": 70,
+      "replaced": 11,
+      "small_r": 0
+     }
+    },
+    "OB+T1": {
+     "trades": 97,
+     "skipped": 2,
+     "win_pct": 44.3,
+     "pf": 0.871,
+     "gross_pf": 1.033,
+     "avg_r": -0.0766,
+     "net_r": -7.43,
+     "max_dd_r": 17.62,
+     "worst_streak": 11,
+     "cost_pct_of_gross_win": 16.9,
+     "hold_min_median": 41,
+     "thirds": [
+      8.16,
+      -11.05,
+      -4.54
+     ],
+     "halves_pf": [
+      1.196,
+      0.594
+     ],
+     "net_r_without_best3": -14.37,
+     "by_side": {
+      "buy": {
+       "n": 54,
+       "net_r": -13.46
+      },
+      "sell": {
+       "n": 43,
+       "net_r": 6.03
+      }
+     },
+     "by_year": {
+      "2026": -7.36
+     },
+     "funnel": {
+      "sweeps": 862,
+      "chochs": 198,
+      "no_ob": 5,
+      "filled": 99,
+      "cancelled": 70,
+      "replaced": 11,
+      "small_r": 0
+     }
+    },
+    "OB+T2": {
+     "trades": 94,
+     "skipped": 5,
+     "win_pct": 38.3,
+     "pf": 0.812,
+     "gross_pf": 0.953,
+     "avg_r": -0.1225,
+     "net_r": -11.52,
+     "max_dd_r": 24.29,
+     "worst_streak": 11,
+     "cost_pct_of_gross_win": 16.9,
+     "hold_min_median": 61,
+     "thirds": [
+      11.37,
+      -15.39,
+      -7.5
+     ],
+     "halves_pf": [
+      1.239,
+      0.483
+     ],
+     "net_r_without_best3": -20.61,
+     "by_side": {
+      "buy": {
+       "n": 53,
+       "net_r": -15.14
+      },
+      "sell": {
+       "n": 41,
+       "net_r": 3.63
+      }
+     },
+     "by_year": {
+      "2026": -11.49
+     },
+     "funnel": {
+      "sweeps": 862,
+      "chochs": 198,
+      "no_ob": 5,
+      "filled": 99,
+      "cancelled": 70,
+      "replaced": 11,
+      "small_r": 0
+     }
+    },
+    "FIB+HALF": {
+     "trades": 123,
+     "skipped": 13,
+     "win_pct": 41.5,
+     "pf": 0.651,
+     "gross_pf": 0.761,
+     "avg_r": -0.1846,
+     "net_r": -22.71,
+     "max_dd_r": 30.34,
+     "worst_streak": 8,
+     "cost_pct_of_gross_win": 18.5,
+     "hold_min_median": 93,
+     "thirds": [
+      -1.77,
+      -11.17,
+      -9.76
+     ],
+     "halves_pf": [
+      0.787,
+      0.516
+     ],
+     "net_r_without_best3": -27.65,
+     "by_side": {
+      "buy": {
+       "n": 66,
+       "net_r": -21.5
+      },
+      "sell": {
+       "n": 57,
+       "net_r": -1.21
+      }
+     },
+     "by_year": {
+      "2026": -22.71
+     },
+     "funnel": {
+      "sweeps": 862,
+      "chochs": 198,
+      "no_ob": 0,
+      "filled": 136,
+      "cancelled": 38,
+      "replaced": 11,
+      "small_r": 0
+     }
+    },
+    "FIB+T1": {
+     "trades": 129,
+     "skipped": 7,
+     "win_pct": 49.6,
+     "pf": 0.771,
+     "gross_pf": 0.9,
+     "avg_r": -0.1165,
+     "net_r": -15.03,
+     "max_dd_r": 21.87,
+     "worst_streak": 7,
+     "cost_pct_of_gross_win": 16.3,
+     "hold_min_median": 66,
+     "thirds": [
+      -3.15,
+      -3.51,
+      -8.37
+     ],
+     "halves_pf": [
+      0.81,
+      0.733
+     ],
+     "net_r_without_best3": -17.94,
+     "by_side": {
+      "buy": {
+       "n": 69,
+       "net_r": -17.48
+      },
+      "sell": {
+       "n": 60,
+       "net_r": 2.45
+      }
+     },
+     "by_year": {
+      "2026": -14.99
+     },
+     "funnel": {
+      "sweeps": 862,
+      "chochs": 198,
+      "no_ob": 0,
+      "filled": 136,
+      "cancelled": 38,
+      "replaced": 11,
+      "small_r": 0
+     }
+    },
+    "FIB+T2": {
+     "trades": 123,
+     "skipped": 13,
+     "win_pct": 39.8,
+     "pf": 0.611,
+     "gross_pf": 0.703,
+     "avg_r": -0.234,
+     "net_r": -28.79,
+     "max_dd_r": 38.27,
+     "worst_streak": 8,
+     "cost_pct_of_gross_win": 17.5,
+     "hold_min_median": 93,
+     "thirds": [
+      0.55,
+      -16.65,
+      -12.69
+     ],
+     "halves_pf": [
+      0.837,
+      0.425
+     ],
+     "net_r_without_best3": -35.86,
+     "by_side": {
+      "buy": {
+       "n": 66,
+       "net_r": -24.81
+      },
+      "sell": {
+       "n": 57,
+       "net_r": -3.97
+      }
+     },
+     "by_year": {
+      "2026": -28.74
+     },
+     "funnel": {
+      "sweeps": 862,
+      "chochs": 198,
+      "no_ob": 0,
+      "filled": 136,
+      "cancelled": 38,
+      "replaced": 11,
+      "small_r": 0
+     }
+    }
+   },
+   "random_pf_p95": 1.152,
+   "random_pf_median": 0.808,
+   "tf10": {
+    "trades": 154,
+    "pf": 0.964,
+    "gross_pf": 1.179,
+    "net_r": -3.28
+   },
+   "tf30": {
+    "trades": 48,
+    "pf": 0.844,
+    "gross_pf": 0.962,
+    "net_r": -3.95
+   },
+   "secs": 0.6
+  },
+  "natgas": {
+   "minutes": 120456,
+   "sha": "82a6622520fb1da9",
+   "from": 1775038440000,
+   "to": 1785522540000,
+   "variants": {
+    "OB+HALF": {
+     "trades": 67,
+     "skipped": 3,
+     "win_pct": 38.8,
+     "pf": 0.725,
+     "gross_pf": 1.111,
+     "avg_r": -0.1574,
+     "net_r": -10.54,
+     "max_dd_r": 17.44,
+     "worst_streak": 6,
+     "cost_pct_of_gross_win": 40.2,
+     "hold_min_median": 58,
+     "thirds": [
+      -0.22,
+      -6.89,
+      -3.44
+     ],
+     "halves_pf": [
+      0.971,
+      0.519
+     ],
+     "net_r_without_best3": -17.79,
+     "by_side": {
+      "buy": {
+       "n": 30,
+       "net_r": -12.94
+      },
+      "sell": {
+       "n": 37,
+       "net_r": 2.4
+      }
+     },
+     "by_year": {
+      "2026": -10.54
+     },
+     "funnel": {
+      "sweeps": 513,
+      "chochs": 128,
+      "no_ob": 5,
+      "filled": 70,
+      "cancelled": 44,
+      "replaced": 3,
+      "small_r": 0
+     }
+    },
+    "OB+T1": {
+     "trades": 69,
+     "skipped": 1,
+     "win_pct": 47.8,
+     "pf": 0.81,
+     "gross_pf": 1.232,
+     "avg_r": -0.104,
+     "net_r": -7.18,
+     "max_dd_r": 16.21,
+     "worst_streak": 6,
+     "cost_pct_of_gross_win": 37.4,
+     "hold_min_median": 49,
+     "thirds": [
+      1.92,
+      -6.12,
+      -2.97
+     ],
+     "halves_pf": [
+      1.144,
+      0.536
+     ],
+     "net_r_without_best3": -13.57,
+     "by_side": {
+      "buy": {
+       "n": 31,
+       "net_r": -9.94
+      },
+      "sell": {
+       "n": 38,
+       "net_r": 2.77
+      }
+     },
+     "by_year": {
+      "2026": -7.15
+     },
+     "funnel": {
+      "sweeps": 513,
+      "chochs": 128,
+      "no_ob": 5,
+      "filled": 70,
+      "cancelled": 44,
+      "replaced": 3,
+      "small_r": 0
+     }
+    },
+    "OB+T2": {
+     "trades": 67,
+     "skipped": 3,
+     "win_pct": 37.3,
+     "pf": 0.73,
+     "gross_pf": 1.049,
+     "avg_r": -0.182,
+     "net_r": -12.2,
+     "max_dd_r": 20.05,
+     "worst_streak": 11,
+     "cost_pct_of_gross_win": 35.8,
+     "hold_min_median": 58,
+     "thirds": [
+      -0.64,
+      -7.65,
+      -3.9
+     ],
+     "halves_pf": [
+      0.92,
+      0.549
+     ],
+     "net_r_without_best3": -20.96,
+     "by_side": {
+      "buy": {
+       "n": 30,
+       "net_r": -15.19
+      },
+      "sell": {
+       "n": 37,
+       "net_r": 2.99
+      }
+     },
+     "by_year": {
+      "2026": -12.21
+     },
+     "funnel": {
+      "sweeps": 513,
+      "chochs": 128,
+      "no_ob": 5,
+      "filled": 70,
+      "cancelled": 44,
+      "replaced": 3,
+      "small_r": 0
+     }
+    },
+    "FIB+HALF": {
+     "trades": 93,
+     "skipped": 4,
+     "win_pct": 45.2,
+     "pf": 0.827,
+     "gross_pf": 1.205,
+     "avg_r": -0.0855,
+     "net_r": -7.95,
+     "max_dd_r": 11.53,
+     "worst_streak": 7,
+     "cost_pct_of_gross_win": 34.4,
+     "hold_min_median": 79,
+     "thirds": [
+      -5.01,
+      -4.93,
+      2.0
+     ],
+     "halves_pf": [
+      0.76,
+      0.894
+     ],
+     "net_r_without_best3": -12.67,
+     "by_side": {
+      "buy": {
+       "n": 43,
+       "net_r": -13.95
+      },
+      "sell": {
+       "n": 50,
+       "net_r": 6.0
+      }
+     },
+     "by_year": {
+      "2026": -7.92
+     },
+     "funnel": {
+      "sweeps": 513,
+      "chochs": 128,
+      "no_ob": 0,
+      "filled": 97,
+      "cancelled": 22,
+      "replaced": 3,
+      "small_r": 0
+     }
+    },
+    "FIB+T1": {
+     "trades": 96,
+     "skipped": 1,
+     "win_pct": 52.1,
+     "pf": 0.811,
+     "gross_pf": 1.197,
+     "avg_r": -0.0902,
+     "net_r": -8.66,
+     "max_dd_r": 13.3,
+     "worst_streak": 6,
+     "cost_pct_of_gross_win": 35.1,
+     "hold_min_median": 60,
+     "thirds": [
+      -4.78,
+      -6.29,
+      2.41
+     ],
+     "halves_pf": [
+      0.732,
+      0.892
+     ],
+     "net_r_without_best3": -11.43,
+     "by_side": {
+      "buy": {
+       "n": 44,
+       "net_r": -13.3
+      },
+      "sell": {
+       "n": 52,
+       "net_r": 4.64
+      }
+     },
+     "by_year": {
+      "2026": -8.66
+     },
+     "funnel": {
+      "sweeps": 513,
+      "chochs": 128,
+      "no_ob": 0,
+      "filled": 97,
+      "cancelled": 22,
+      "replaced": 3,
+      "small_r": 0
+     }
+    },
+    "FIB+T2": {
+     "trades": 93,
+     "skipped": 4,
+     "win_pct": 45.2,
+     "pf": 0.866,
+     "gross_pf": 1.201,
+     "avg_r": -0.0746,
+     "net_r": -6.94,
+     "max_dd_r": 11.25,
+     "worst_streak": 7,
+     "cost_pct_of_gross_win": 30.0,
+     "hold_min_median": 79,
+     "thirds": [
+      -4.96,
+      -3.57,
+      1.59
+     ],
+     "halves_pf": [
+      0.826,
+      0.906
+     ],
+     "net_r_without_best3": -13.88,
+     "by_side": {
+      "buy": {
+       "n": 43,
+       "net_r": -13.92
+      },
+      "sell": {
+       "n": 50,
+       "net_r": 6.98
+      }
+     },
+     "by_year": {
+      "2026": -6.92
+     },
+     "funnel": {
+      "sweeps": 513,
+      "chochs": 128,
+      "no_ob": 0,
+      "filled": 97,
+      "cancelled": 22,
+      "replaced": 3,
+      "small_r": 0
+     }
+    }
+   },
+   "random_pf_p95": 1.03,
+   "random_pf_median": 0.691,
+   "tf10": {
+    "trades": 79,
+    "pf": 0.996,
+    "gross_pf": 1.543,
+    "net_r": -0.15
+   },
+   "tf30": {
+    "trades": 28,
+    "pf": 0.29,
+    "gross_pf": 0.397,
+    "net_r": -15.22
+   },
+   "secs": 0.4
+  }
+ }
+}
