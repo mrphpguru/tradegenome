@@ -1,6 +1,6 @@
 # task.md — the live hand-over (read first, update last)
 
-**Last updated:** 27 Nov 2026 (21:00 IST, doc 18 built) · **Rule (owner, 27 Nov):** several bots and Claude accounts work here on
+**Last updated:** 5 Dec 2026 (strategy report periods) · **Rule (owner, 27 Nov):** several bots and Claude accounts work here on
 several machines. Everyone works from this page. **Start:** `git pull`, read this file, then the newest
 dated lines of `docs/TODO.md`, then check the feed is at 100% (`php artisan market:health-json` in the T40 live checkout, read-only; fix what is short). **End:** add a dated line to `docs/TODO.md`, rewrite the sections below
 so they're true, commit and push to `main`. Don't start work that isn't listed here or in `TODO.md`
@@ -37,6 +37,7 @@ Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_t
 - **Fyers plan:** Standard or Prime (Standard is assumed: 50/min, 5,000/day).
 
 ## Next, in order
+- **5 Dec: strategy report periods (owner: "yesterday, this week, last month, a day range"; day ends 05:30 CoinDCX / 15:30 NSE; default Since live).** Built on the Strategies page (doc 49 §9). NEXT (owner's plan): owner uses it during analysis and every new question goes into doc 49 §9 as a candidate view; then Lens answers "how did crude do yesterday" with the same period code; open gaps: many untaken setups have no reason, market condition (trend/range, news) not on every signal.
 - **4 Dec: NIFTY LIVE as a chart (doc 103 steps 1-7 DONE, e124d52f).** /s/nifty/ on 8780: minutes from instrument_bars,
   NSE calendar, viewer from 1 Jan 2025. BTC / ETH viewers PAUSED (owner: the T40 swaps; price alerts, SL, close, trail,
   archive, account sync unchanged) until a RAM upgrade (16 → 32 GB). Nightly settle now replaces live Fyers minutes with

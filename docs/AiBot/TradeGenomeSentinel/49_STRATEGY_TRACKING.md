@@ -90,3 +90,25 @@ older than 60 s is still served while a background thread computes a fresh one. 
 settings, the registry or the baseline file computes at once. The gold viewer warms the cache at start
 (`tracker.warm`); a request during the warm-up waits for it instead of computing twice. The page shows
 "updated hh:mm:ss IST". Measured after a restart: first request 5.9 s (the warm-up), then 0.2–0.6 s.
+
+## 9 · Report periods (5 Dec 2026)
+
+Owner: "give option to select yesterday, this week, last week, current month, last month, a day range"; "5:30, for the
+Indian market nifty 3:30"; default = Since live.
+
+- **Selector** on the list and on every strategy page: Since live (default, the page as before) · Today · Yesterday ·
+  This week · Last week · This month · Last month · From–to. The page remembers the last choice on that device
+  (`localStorage tg.strategies.period`); the link carries it (`&period=last-week`, `&period=custom&from=2026-12-01&to=2026-12-03`),
+  so Lens or a message can open exactly that view.
+- **Trading day** = the market's own: `trading_day_end_ist` in `contracts/venues/<venue>.json` (CoinDCX 05:30, NSE
+  15:30). Day D is the 24 h between two day ends that holds D 12:00 IST (a CoinDCX trade at 01:06 IST counts on the
+  evening before). Weeks Monday–Sunday, months by calendar, as trading days. Yesterday = the last weekday before today.
+  Code: `strategies/periods.py`.
+- **What follows the period:** a period card first (the rule's trades, won, R, $, per trade, drawdown, the backtest's
+  95 % range for that many trades and where the period sits, your journal trades, day by day, by 15M EMA200), the
+  session table (backtest vs the period vs your trades), your trades vs the rule, every setup, setups not traded and
+  why, your other trades. The backtest is never cut: it is the yardstick. The list page adds one table of every live
+  strategy × market for the period with a total.
+- **How:** `tracker.period_view()` cuts the rows the cached answer was built from (kept beside it, never sent) and runs
+  the same functions as the full page; no second copy of any maths. API: `/api/strategies[/detail]?…&period=…`.
+- Tests: `tests/test_sentinel_strategy_periods.py`.

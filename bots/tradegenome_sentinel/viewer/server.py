@@ -453,13 +453,24 @@ class Handler(BaseHTTPRequestHandler):
         the tracker's cache (refreshed in the background, at most a minute old)."""
         live = strategies_live()
         now = datetime.now(UTC)
+        q = parse_qs(url.query)
+        pkey = (q.get("period") or [""])[0]
+        if pkey in ("", "since-live"):
+            period = None
+        else:  # report periods (strategies/periods.py): each market's own trading day (CoinDCX 05:30, NSE 15:30 IST)
+            from bots.tradegenome_sentinel.strategies import periods
+            first, last = (q.get("from") or [None])[0], (q.get("to") or [None])[0]
+            period = lambda mk: periods.resolve(pkey, mk, now, first, last)  # noqa: E731
+            try:
+                period("xau")
+            except ValueError as e:
+                return self._json({"error": str(e)}, 400)
         try:
             if url.path == "/api/strategies":
-                return self._json(tracker.overview(now, live, journal_mod.trades_between))
-            q = parse_qs(url.query)
+                return self._json(tracker.overview(now, live, journal_mod.trades_between, period))
             sid, market = (q.get("id") or [""])[0], (q.get("market") or ["xau"])[0]
             ld, ls = live.get(market, (None, None))
-            return self._json(tracker.detail_cached(sid, market, ld, ls, journal_mod.trades_between))
+            return self._json(tracker.detail_cached(sid, market, ld, ls, journal_mod.trades_between, period(market) if period else None))
         except KeyError as e:
             return self._json({"error": f"unknown strategy or market: {e}"}, 404)
 

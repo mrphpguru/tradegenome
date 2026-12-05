@@ -1,6 +1,8 @@
 {
   "about": "NSE as a Sentinel venue (doc 103 step 4). Identity only: the instruments themselves are Laravel's `instruments` rows (written by its NSE instrument master / bhavcopy work, not from this file); Sentinel finds them by canonical_key, never by database id. The index is the chart's series (doc 103 N5); the front-month future (nearest unexpired `<future_root>:<YYYYMMDD>`) sits beside it for volume / open interest.",
   "provider": "nse",
+  "trading_day_end_ist": "15:30",
+  "trading_day_end_note": "NSE's trading day ends 15:30 IST with the cash session; report periods (yesterday, this week …) use it (bots/tradegenome_sentinel/strategies/periods.py)",
   "venue": {"code": "NSE", "name": "National Stock Exchange of India", "kind": "exchange", "market_group": "india", "country": "IN", "timezone": "Asia/Kolkata", "currency": "INR"},
   "segment": {"code": "NSE_IDX", "name": "NSE indices", "kind": "index", "is_continuous": false, "calendar": "trading_calendar NSE_IDX + config/sessions.json markets.nse"},
   "markets": [

@@ -1,6 +1,8 @@
 {
   "about": "CoinDCX as one more venue in the market-data platform (docs/api-work/14 P1). Read by Laravel (marketdata:onboard-coindcx writes the identity rows) and by Sentinel (tests check its instrument profiles agree). One file, so the two sides cannot drift.",
   "provider": "coindcx",
+  "trading_day_end_ist": "05:30",
+  "trading_day_end_note": "CoinDCX's trading day ends 05:30 IST (00:00 UTC), the archive and recorder day; report periods (yesterday, this week …) use it (bots/tradegenome_sentinel/strategies/periods.py)",
   "venue": {
     "code": "COINDCX",
     "name": "CoinDCX",

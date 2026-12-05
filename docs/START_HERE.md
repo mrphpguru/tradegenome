@@ -3,7 +3,7 @@
 One page. Its job is to stop sessions rebuilding what is already here. **Keep it current:** when you add,
 pause or retire a capability, change its line here in the same commit.
 
-Last checked: 2 Dec 2026 (evening).
+Last checked: 5 Dec 2026.
 
 ## Every session, in this order (about 2 minutes; then work)
 1. Work in `~/work/tradegenome` (edit + test). The live copy `~/sentinel/tradegenome` only gets `git pull` + restarts.
@@ -25,7 +25,7 @@ sure, ask the owner. Mistake that created this page: [[feedback-check-existing-f
 | Create or test a **strategy** | Sentinel lifecycle: plan → experiment (`exp/<name>` + `~/sentinel/tg-<name>`) → live → retired / deleted | `docs/AiBot/TradeGenomeSentinel/81_STRATEGY_CREATION_AND_DELETION_RULE.md`, memory `strategy-lifecycle`, `feedback-research-pattern` |
 | Know **how to research** without fooling myself | 12 lessons: fees first, random control, pre-registration, sealed test, walk-forward, replication… | memory `strategy-research-lessons` |
 | Store a strategy's versions, runs, reviews | Strategy library: `docs/AiBot/TradeGenomeSentinel/strategy_library/`, code `bots/tradegenome_sentinel/library/` | doc 48 |
-| Compare **backtest vs paper vs real** | Strategy tracking: `bots/tradegenome_sentinel/strategies/registry.json` + `tracker.py`, page `/strategies` | doc 49, doc 76 (sessions) |
+| Compare **backtest vs paper vs real**, or report **a period** (yesterday, this week, last month, a day range) | Strategy tracking: `bots/tradegenome_sentinel/strategies/registry.json` + `tracker.py` + `periods.py`, page `/strategies` (period selector, 5 Dec) | doc 49 (§9 periods), doc 76 (sessions) |
 | **Auto / one-click** trading | Sentinel auto trade, always "as tested" | doc 101, 98, 99 |
 | See everything in one place | Sentinel home page: https://t40.taila10275.ts.net:8760/ (research folders list themselves) | memory `home-page` |
 | **Add a market** to Sentinel | `config/markets.json` (THE market registry: label, names, slug, port, alert distances, archive, account) read through `bots/tradegenome_sentinel/markets.py`; identity in `contracts/venues/<venue>.json`; engine facts in `instrument/profile.py`. Never a market list in code. A row with `"stage": "building"` (NIFTY until doc 103 step 7) is seen by `markets.get()` / `every()` only, never by what runs markets | test `test_sentinel_markets_registry.py`, doc 31 |

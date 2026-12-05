@@ -606,6 +606,76 @@ def _records() -> tuple[list[dict], list[dict], dict]:
     return dec, read(), O.load()
 
 
+# ---- report periods (owner 5 Dec 2026: yesterday, this week, last month, a day range …) -----------------------------
+#
+# A period is cut from the rows the cached answer was built from, so every card in a period uses the same code as the
+# full page: stats(), sessions.table(), by_condition(), execution_gap(), gap_by_how(), missed(). The backtest is not
+# cut: it stays the yardstick, and "expected" is the backtest's range for the period's number of trades.
+
+def expected(base_stats: dict, n: int, lots=None, dp: int = 2) -> dict | None:
+    """What n trades of the backtest add up to: mean ± 1.96 sd √n points (the health check's range, summed)."""
+    if not n or base_stats.get("avg_pts") is None or base_stats.get("sd_pts") is None:
+        return None
+    lots = ema5.LOTS if lots is None else lots
+    mid, half = Decimal(str(base_stats["avg_pts"])) * n, Decimal(str(base_stats["sd_pts"])) * Decimal(str(1.96 * math.sqrt(n)))
+    r = lambda v: float(round(v, dp))  # noqa: E731
+    m = lambda v: float(round(v * Decimal(str(lots)), 2))  # noqa: E731
+    return {"trades": n, "mid_pts": r(mid), "low_pts": r(mid - half), "high_pts": r(mid + half),
+            "mid_usd": m(mid), "low_usd": m(mid - half), "high_usd": m(mid + half)}
+
+
+def period_view(st: dict, market: str, out: dict, raw: dict | None, per) -> dict:
+    from bots.tradegenome_sentinel.strategies import periods  # noqa: PLC0415
+    from bots.tradegenome_sentinel.strategies import sessions as sess_mod  # noqa: PLC0415
+    view = per.as_dict()
+    if raw is None:
+        return view | {"error": "no live record on this market"}
+    lots, dp, since, after = raw["lots"], raw["dp"], raw["since"], raw["after"]
+    rows = [x for x in raw["rows"] if per.holds(x["entry_ms"])]
+    fwd = taken(rows)
+    days = (per.last - per.first).days + 1
+    s = stats(fwd, days / 7 if days >= 7 else None, lots, dp)
+    rc = sess_mod.cell(fwd, lots)
+    s |= {"total_r": rc.get("total_r"), "avg_r": rc.get("avg_r"),
+          "open": sum(x["status"] in ("waiting", "open") and not x["skipped"] for x in rows),
+          "skipped": sum(bool(x["skipped"]) for x in rows)}
+    exp = expected(raw["base_stats"], len(fwd), lots, dp)
+    if exp and s.get("net_pts") is not None:
+        got = Decimal(str(s["net_pts"]))
+        exp["where"] = "below" if got < Decimal(str(exp["low_pts"])) else "above" if got > Decimal(str(exp["high_pts"])) else "within"
+    by_day: dict[str, list] = {}
+    for t in fwd:
+        by_day.setdefault(periods.trading_day(t["entry_ms"], market).isoformat(), []).append(t)
+    view |= {"paper_from_ms": after, "since_ms": since, "early": len(fwd) < EARLY, "stats": s, "expected": exp,
+             "by_day": {d: sess_mod.cell(ts, lots) for d, ts in sorted(by_day.items())},
+             "setup_ms": [x["entry_ms"] for x in rows]}
+    real_all = raw.get("real")
+    real_in = [r for r in real_all or [] if per.holds(r.get("opened_ms"))]
+    all_in = [x for x in raw["all_rows"] if per.holds(x["entry_ms"])]
+    try:
+        view["sessions"] = sess_mod.table(market, raw["bt"] or [], all_in, [x for x in all_in if since and x["entry_ms"] >= since],
+                                          real_in if real_all is not None else None, lots)
+    except Exception as e:  # noqa: BLE001
+        view["sessions"] = {"error": f"{type(e).__name__}: {e}"[:200]}
+    view["by_condition"] = by_condition(st, fwd, out.get("baseline"), raw["ctx"], lots, dp)
+    if real_all is not None:
+        links, cands = raw["links"], [x for x in raw["candidates"] if per.holds(x["entry_ms"])]
+        view["real"] = {"trades": len(real_in), "result": sess_mod.real_cell(real_in), "linked": sum(x["entry_ms"] in links for x in cands),
+                        "off_rule": [r for r in raw["off"] if per.holds(r.get("opened_ms"))],
+                        "gap": execution_gap(cands, links, raw["fee"], lots, dp), "by_how": gap_by_how(cands, links, raw["fee"])}
+        dec, auto_rows, book = raw["records"]
+        view["missed"] = missed([x for x in cands if since and x["entry_ms"] >= since], links, st["engine"], market, dec, auto_rows, book)
+        for cond, v in view["by_condition"].items():
+            if "error" not in v:
+                try:
+                    v["real"] = real_by(cond, cands, links, raw["ctx"])
+                except Exception as e:  # noqa: BLE001
+                    v["real_error"] = f"{type(e).__name__}: {e}"[:160]
+    else:
+        view["real"] = out.get("real")
+    return view
+
+
 # ---- health ---------------------------------------------------------------------------------------------------------
 
 def health(base: dict, live: dict, live_trades: list[dict], settings_ok: bool, gap: dict | None) -> dict:
@@ -738,6 +808,9 @@ def detail(sid: str, market: str, now: datetime, live_dir: Path | None, live_all
                     "atr_skipped": sum(not x["skipped"] and x["status"] == "skip" for x in rows),
                     "skipped": sum(x["skipped"] for x in rows)}
     ctx = {"market": market, "base_full": base}
+    raw = {"rows": rows, "all_rows": fwd, "bt": base["trades"], "since": since, "after": after, "lots": lots, "dp": dp,
+           "fee": getattr(eng, "FEE_RATE", None), "ctx": ctx, "base_stats": base["stats"], "real": None}
+    out["_raw"] = raw  # kept beside the cached answer (never sent): report periods are cut from it (periods.py)
     if "ema200_15m" in (st.get("conditions") or []) and live_dir is not None:
         ctx["ema200_minutes"] = ema5.recent_minutes(now, days=days + ema5.EMA200_DAYS, root=live_dir)
     out["by_condition"] = by_condition(st, fwd, out["baseline"], ctx, lots, dp)
@@ -755,6 +828,7 @@ def detail(sid: str, market: str, now: datetime, live_dir: Path | None, live_all
             dec, auto_rows, book = _records()
             live_cands = [x for x in candidates if since and x["entry_ms"] >= since]
             out["missed"] = missed(live_cands, links, st["engine"], market, dec, auto_rows, book)
+            raw |= {"real": real, "candidates": candidates, "links": links, "off": off, "records": (dec, auto_rows, book)}
             for x in out["paper"]["setups"]:
                 x["real"] = links.get(x["entry_ms"])
         except Exception as e:  # the journal database may be off; the page still shows backtest vs paper
@@ -782,6 +856,7 @@ def detail(sid: str, market: str, now: datetime, live_dir: Path | None, live_all
         real_all = None
         if journal is not None and isinstance(out.get("real"), dict) and "error" not in out["real"]:
             real_all = real
+        raw |= {"bt": bt, "all_rows": all_rows}
         out["sessions"] = sess_mod.table(market, bt or [], all_rows, [x for x in all_rows if since and x["entry_ms"] >= since],
                                          real_all, lots) | {"backtest_note": None if bt is not None else "all-session backtest not built yet"}
     except Exception as e:  # noqa: BLE001 - the rest of the page never depends on it
@@ -801,6 +876,7 @@ _cache: dict = {}
 _refreshing: set = set()
 _first: dict = {}  # key → Event while the first answer is being computed (a second request waits for it)
 _lock = threading.Lock()
+_raws: dict = {}  # id(cached answer) → the rows it was built from (report periods are cut from them)
 
 
 def _key(st: dict, market: str, live_dir: Path | None, live_all: dict | None, journal) -> tuple:
@@ -813,9 +889,13 @@ def _key(st: dict, market: str, live_dir: Path | None, live_all: dict | None, jo
 
 def _compute(key: tuple, sid: str, market: str, live_dir, live_all, journal) -> dict:
     out = detail(sid, market, datetime.now(UTC), live_dir, live_all, journal)
+    raw = out.pop("_raw", None)
     out["computed_ms"] = int(time.time() * 1000)
     with _lock:
         _cache[key] = (time.time(), out)
+        _raws[id(out)] = raw
+        for k in [k for k in _raws if k not in {id(v[1]) for v in _cache.values()}]:
+            _raws.pop(k, None)
     return out
 
 
@@ -829,8 +909,18 @@ def _refresh(key: tuple, *args) -> None:
             _refreshing.discard(key)
 
 
-def detail_cached(sid: str, market: str, live_dir: Path | None, live_all: dict | None, journal=None) -> dict:
-    """detail() through the cache: fresh → kept answer; stale → kept answer + a refresh in the background; none → now."""
+def detail_cached(sid: str, market: str, live_dir: Path | None, live_all: dict | None, journal=None, period=None) -> dict:
+    """detail() through the cache: fresh → kept answer; stale → kept answer + a refresh in the background; none → now.
+    period (periods.Period): the answer plus "period", that window cut from the same rows."""
+    out = _detail_cached(sid, market, live_dir, live_all, journal)
+    if period is None:
+        return out
+    with _lock:
+        raw = _raws.get(id(out))
+    return out | {"period": period_view(find(sid), market, out, raw, period)}
+
+
+def _detail_cached(sid: str, market: str, live_dir: Path | None, live_all: dict | None, journal=None) -> dict:
     st = find(sid)
     if not st:
         raise KeyError(sid)
@@ -878,7 +968,7 @@ def warm(markets_live: dict, journal=None) -> None:
                     pass
 
 
-def overview(now: datetime, markets_live: dict, journal=None) -> dict:
+def overview(now: datetime, markets_live: dict, journal=None, period=None) -> dict:
     """Every strategy × market: status, health and the three headline numbers. markets_live: key → (live_dir, the
     market's alert settings with each engine's under its key)."""
     reg = registry()
@@ -891,11 +981,16 @@ def overview(now: datetime, markets_live: dict, journal=None) -> dict:
             live_dir, live_settings = markets_live.get(mk["key"], (None, None))
             if ms.get("baseline"):
                 try:
-                    d = detail_cached(st["id"], mk["key"], live_dir, live_settings, journal)
+                    per = period(mk["key"]) if period else None
+                    d = detail_cached(st["id"], mk["key"], live_dir, live_settings, journal, per)
                     card |= {"backtest": d["baseline"]["stats"] if d["baseline"] else None,
                              "paper": d["paper"]["stats"] if d.get("paper") else None,
                              "since_live": d["paper"]["since_live"] if d.get("paper") else None,
                              "real": d.get("real"), "health": d.get("health")}
+                    if "period" in d:
+                        pv = d["period"]
+                        card["period"] = {k: pv.get(k) for k in ("key", "label", "first", "last", "day_end", "early", "stats", "expected", "error")} | {
+                            "real": {k: (pv.get("real") or {}).get(k) for k in ("trades", "linked")}}
                 except Exception as e:
                     card["error"] = f"{type(e).__name__}: {e}"[:200]
             cards.append(card)

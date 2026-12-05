@@ -23,17 +23,62 @@ async function get(url) {
   return d;
 }
 
+// ---- report period (owner 5 Dec 2026): Since live (default) · Today · Yesterday · This week · Last week · This month ·
+// Last month · a day range. The market's own trading day (CoinDCX 05:30 → 05:30 IST, NSE to 15:30); the page remembers
+// the last choice on this device. Every card below follows it; the backtest stays the yardstick.
+const PERIODS = [["since-live", "Since live"], ["today", "Today"], ["yesterday", "Yesterday"], ["this-week", "This week"],
+  ["last-week", "Last week"], ["this-month", "This month"], ["last-month", "Last month"]];
+const PKEY = "tg.strategies.period";
+const PER = (() => {
+  let p = { period: q.get("period") || "", from: q.get("from") || "", to: q.get("to") || "" };
+  if (!p.period) { try { p = JSON.parse(localStorage.getItem(PKEY) || "null") || { period: "since-live" }; } catch (e) { p = { period: "since-live" }; } }
+  if (!PERIODS.some(([k]) => k === p.period) && p.period !== "custom") p = { period: "since-live" };
+  try { localStorage.setItem(PKEY, JSON.stringify(p)); } catch (e) { /* private mode */ }
+  return p;
+})();
+const perQuery = (p = PER) => (p.period === "since-live" ? "" : `period=${p.period}` + (p.period === "custom" ? `&from=${p.from}&to=${p.to || p.from}` : ""));
+const withPer = (url, p = PER) => { const x = perQuery(p); return x ? `${url}${url.includes("?") ? "&" : "?"}${x}` : url; };
+if (perQuery() && !q.get("period")) history.replaceState(null, "", withPer(location.pathname + location.search));
+
+function periodBar(dayEnd) {
+  const here = location.pathname + "?" + [...q.entries()].filter(([k]) => !["period", "from", "to"].includes(k)).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
+  const go = (p) => withPer(here, p);
+  const btn = ([k, label]) => `<a class="${PER.period === k ? "on" : ""}" href="${esc(go({ period: k }))}" data-per="${k}">${label}</a>`;
+  return `<div class="tabs" style="align-items:center">${PERIODS.map(btn).join("")}` +
+    `<span style="display:inline-flex;gap:4px;align-items:center;font-size:13px">From <input type="date" id="perFrom" value="${esc(PER.from)}"> to <input type="date" id="perTo" value="${esc(PER.to)}">` +
+    ` <a class="${PER.period === "custom" ? "on" : ""}" href="#" id="perGo">Show</a></span>` +
+    `${dayEnd ? `<small class="mute">a day = ${esc(dayEnd)} → ${esc(dayEnd)} IST</small>` : ""}</div>`;
+}
+
+function wirePeriodBar() {
+  document.querySelectorAll("[data-per]").forEach((a) => (a.onclick = () => { try { localStorage.setItem(PKEY, JSON.stringify({ period: a.dataset.per })); } catch (e) { /* */ } }));
+  const goBtn = document.getElementById("perGo");
+  if (!goBtn) return;
+  goBtn.onclick = (ev) => {
+    ev.preventDefault();
+    const f = document.getElementById("perFrom").value, t = document.getElementById("perTo").value || f;
+    if (!f) return;
+    const p = { period: "custom", from: f, to: t };
+    try { localStorage.setItem(PKEY, JSON.stringify(p)); } catch (e) { /* */ }
+    const keep = [...q.entries()].filter(([k]) => !["period", "from", "to"].includes(k)).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
+    location.href = withPer(location.pathname + "?" + keep, p);
+  };
+}
+
+const Rv = (v) => (v == null ? "—" : `<span class="${v > 0 ? "pos" : v < 0 ? "neg" : ""}">${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(+v).toFixed(2)}R</span>`);
+const wday = (iso) => new Date(iso + "T12:00:00Z").toUTCString().slice(0, 11);
+
 // ---- list ----------------------------------------------------------------------------------------------------------
 
 async function list() {
-  const d = await get("/api/strategies");
+  const d = await get(withPer("/api/strategies"));
   document.title = "Sentinel · Strategies";
   const mk = d.markets;
   const head = `<tr><th style="width:220px">Strategy</th>${mk.map((m) => `<th>${esc(m.label)} <span class="pill ${m.state === "connected" ? "live" : m.state}">${m.state === "connected" ? "connected" : m.state === "branch" ? "on branch" : "planned"}</span><div class="tag">${esc(m.note)}</div></th>`).join("")}</tr>`;
   const rows = d.strategies.map((s) => {
     const cells = mk.map((m) => {
       const c = d.cards.find((x) => x.id === s.id && x.market.key === m.key) || {};
-      const href = `strategies?id=${encodeURIComponent(s.id)}&market=${m.key}`;
+      const href = withPer(`strategies?id=${encodeURIComponent(s.id)}&market=${m.key}`);
       if (c.error) return `<td data-m="${esc(m.label)}"><a class="cell" href="${href}">${pill(c.status)}<div class="n neg">${esc(c.error)}</div></a></td>`;
       if (!c.backtest) return `<td data-m="${esc(m.label)}" class="${c.status && c.status !== "not tested" ? "" : "untested"}"><a class="cell" href="${href}">${pill(c.status || "not tested")}<div class="n">no backtest on this market yet</div></a></td>`;
       const p = c.paper || {}, b = c.backtest, r = c.real || {};
@@ -41,42 +86,68 @@ async function list() {
         `<div class="n">${esc(c.health ? c.health.text : "")}</div>` +
         `<div class="n">Backtest <b>${b.trades}</b> · ${pct(b.win_pct)} · ${pts(b.avg_pts)} pts/trade</div>` +
         `<div class="n">Paper live <b>${p.trades || 0}</b> · ${pct(p.win_pct)} · ${usd(p.net_usd)}</div>` +
+        (c.period ? `<div class="n"><b>${esc(c.period.label)}</b>: ${c.period.error ? esc(c.period.error) : `<b>${c.period.stats.trades}</b> · ${pct(c.period.stats.win_pct)} · ${Rv(c.period.stats.total_r)} · ${usd(c.period.stats.net_usd)}`}</div>` : "") +
         `<div class="n">Real ${r.error ? `<span class="neg">${esc(r.error)}</span>` : r.trades != null ? `<b>${r.linked}</b> linked of ${r.trades} journal trades` : "—"}</div></a></td>`;
     }).join("");
     const home = (d.cards.find((x) => x.id === s.id && x.status === "live") || { market: { key: "xau" } }).market.key;
-    return `<tr><td><a href="strategies?id=${encodeURIComponent(s.id)}&market=${home}"><b>${esc(s.name)}</b></a> <span class="pill">v${esc(s.version)}</span> <small class="mute">${esc(s.timeframe)}</small>` +
+    return `<tr><td><a href="${withPer(`strategies?id=${encodeURIComponent(s.id)}&market=${home}`)}"><b>${esc(s.name)}</b></a> <span class="pill">v${esc(s.version)}</span> <small class="mute">${esc(s.timeframe)}</small>` +
       `<div class="tag" style="margin-top:6px">${esc(s.idea)}</div></td>${cells}</tr>`;
   }).join("");
-  $app.innerHTML = `<div class="card"><h2>Strategies tracked in Sentinel</h2><table class="matrix">${head}${rows}</table>` +
+  $app.innerHTML = periodBar((d.cards.find((c) => c.period) || { period: {} }).period.day_end) + periodSummary(d) + `<div class="card"><h2>Strategies tracked in Sentinel</h2><table class="matrix">${head}${rows}</table>` +
     `<p class="mute"><small>New strategies are added to <code>bots/tradegenome_sentinel/strategies/registry.json</code> when they get a live engine; ideas and backtests live in the strategy library.</small></p></div>` +
     `<div class="card"><h2>How a strategy is tracked</h2><div class="tracks">` +
     `<div><b>1 · Backtest</b> <span class="mute">(expected)</span><br><small class="mute">The live engine's own code run over the stored history: win %, average points, stop size, trades a week, worst drawdown and losing run.</small></div>` +
     `<div><b>2 · Paper live</b> <span class="mute">(the rule on today's market)</span><br><small class="mute">The same code on the live recorder's candles after the backtest data ends. Gap 1 → 2 = <b>the market changed</b>.</small></div>` +
     `<div><b>3 · Real</b> <span class="mute">(what you did)</span><br><small class="mute">Your journal trades, linked to the signal they follow (same side, within 6 minutes). Gap 2 → 3 = <b>execution</b>: skipped signals, slippage, early exits.</small></div>` +
     `</div><p class="mute"><small><span class="light l-ok"></span>in line · <span class="light l-early"></span>too early (fewer than 10 trades) · <span class="light l-watch"></span>watch: something differs · <span class="light l-alert"></span>outside the backtest range: stop and review</small></p></div>`;
+  wirePeriodBar();
+}
+
+// The period over every live strategy × market: the rule's trades (paper, after fees) and your journal trades.
+const WHERE = { within: "within the backtest's range", below: '<span class="neg">below the backtest\'s range</span>', above: '<span class="pos">above the backtest\'s range</span>' };
+function periodSummary(d) {
+  const cs = d.cards.filter((c) => c.period && !c.period.error);
+  if (!cs.length) return "";
+  const p0 = cs[0].period, tot = { n: 0, w: 0, r: 0, u: 0 };
+  const rows = cs.map((c) => {
+    const s = c.period.stats, e = c.period.expected;
+    tot.n += s.trades; tot.w += s.wins || 0; tot.r += s.total_r || 0; tot.u += s.net_usd || 0;
+    return `<tr><td style="text-align:left"><a href="${withPer(`strategies?id=${encodeURIComponent(c.id)}&market=${c.market.key}`)}">${esc(c.name)}</a></td><td style="text-align:left">${esc(c.market.label)}</td>` +
+      `<td>${s.trades}</td><td>${s.trades ? `${s.wins} · ${pct(s.win_pct)}` : "—"}</td><td>${Rv(s.total_r)}</td><td>${usd(s.net_usd)}</td>` +
+      `<td style="text-align:left">${!s.trades ? '<span class="mute">no trade</span>' : c.period.early ? `<span class="mute">too few to judge</span>${e ? ` · ${WHERE[e.where]}` : ""}` : e ? WHERE[e.where] : ""}</td>` +
+      `<td>${c.period.real && c.period.real.trades ? `${c.period.real.linked} of ${c.period.real.trades}` : '<span class="mute">—</span>'}</td></tr>`;
+  }).join("");
+  const range = p0.first === p0.last ? wday(p0.first) : `${wday(p0.first)} → ${wday(p0.last)}`;
+  return `<div class="card"><h2>${esc(p0.label)} <small class="mute">${esc(range)} · trading days ${esc(p0.day_end)} → ${esc(p0.day_end)} IST</small></h2><div class="scroll"><table>` +
+    `<tr><th style="text-align:left">Strategy</th><th style="text-align:left">Market</th><th>Trades</th><th>Won</th><th>R</th><th>Net</th><th style="text-align:left">Against the backtest</th><th>Your trades linked</th></tr>${rows}` +
+    `<tr><th colspan="2" style="text-align:right">All</th><th>${tot.n}</th><th>${tot.n ? `${tot.w} · ${pct((100 * tot.w) / tot.n)}` : "—"}</th><th>${Rv(Math.round(tot.r * 100) / 100)}</th><th>${usd(tot.u)}</th><th></th><th></th></tr></table></div>` +
+    `<p class="mute"><small>The rule's own trades (paper, after fees) whose entry falls in the period; a trade counts on the trading day of its entry. “Against the backtest” = where the period's total sits in the backtest's usual range for that many trades (95 %). Money is at each strategy's own size, so compare markets in R.</small></p></div>`;
 }
 
 // ---- one strategy on one market ------------------------------------------------------------------------------------
 
 async function detail(id, market) {
-  const d = await get(`/api/strategies/detail?id=${encodeURIComponent(id)}&market=${encodeURIComponent(market)}`);
-  const s = d.strategy, b = d.baseline, p = d.paper, h = d.health, real = d.real;
+  const d = await get(withPer(`/api/strategies/detail?id=${encodeURIComponent(id)}&market=${encodeURIComponent(market)}`));
+  const s = d.strategy, b = d.baseline, p = d.paper, h = d.health, P = d.period && !d.period.error ? d.period : null;
+  const real = P ? P.real : d.real;
   if (d.units) UNITS = d.units;
   document.title = `Sentinel · ${s.name} · ${d.market.label}`;
   const reg = await get("/api/strategies");
   const tabs = reg.markets.map((m) => {
     const st = (s.markets[m.key] || {}).status || "not tested";
-    return `<a class="${m.key === market ? "on" : st === "not tested" ? "off" : ""}" href="strategies?id=${encodeURIComponent(id)}&market=${m.key}">${esc(m.label)} · ${esc(st)}</a>`;
+    return `<a class="${m.key === market ? "on" : st === "not tested" ? "off" : ""}" href="${withPer(`strategies?id=${encodeURIComponent(id)}&market=${m.key}`)}">${esc(m.label)} · ${esc(st)}</a>`;
   }).join("");
   let html = `<div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><h2 style="margin:0;font-size:20px">${esc(s.name)}</h2>` +
     `<span class="pill">v${esc(s.version)}</span><span class="mute">${esc(s.timeframe)} · ${esc(d.market.label)}</span>${pill(d.market_status.status)}` +
     `${d.market_status.since ? `<span class="mute">live since ${esc(d.market_status.since)}</span>` : ""}` +
     `${d.computed_ms ? `<small class="mute" title="Answered from memory; refreshed in the background at most once a minute">updated ${dt(d.computed_ms).slice(6)} IST</small>` : ""}</div>` +
-    `<div class="tabs">${tabs}</div>`;
+    `<div class="tabs">${tabs}</div>` + periodBar(d.period ? d.period.day_end : null);
   if (d.settings && !d.settings.ok) {
     html += `<div class="warn"><b>The live engine is not running version ${esc(s.version)}.</b> Its signals and Telegram messages follow other settings, so they are not this strategy. ` +
       `Differences: ${d.settings.diffs.map(esc).join(" · ")}. Switch on the chart page (Alerts → EMA5 → “Use rule ${esc(s.version)}”).</div>`;
   }
+  if (d.period && d.period.error) html += `<div class="warn">${esc(d.period.label)}: ${esc(d.period.error)}</div>`;
+  if (P) html += periodCard(P, b);
   if (h) {
     html += `<div class="banner ${h.level}"><span class="light l-${h.level}" style="width:16px;height:16px;margin-top:3px"></span><div><div class="big">${esc(h.text)}</div>` +
       `<ul class="checks">${h.checks.map((c) => `<li><span class="light l-${c.level}"></span>${esc(c.text)}</li>`).join("")}</ul></div></div>`;
@@ -85,18 +156,48 @@ async function detail(id, market) {
     html += `<div class="card"><h2>Not tracked on ${esc(d.market.label)} yet</h2><p class="mute">${esc(d.market.note)}. This strategy has no backtest on this market, so there is nothing to compare live results with. ` +
       `Next steps: backtest it on this market's history, then add a baseline and switch the live engine on.</p></div>`;
   }
-  html += `<div class="grid2"><div>` + rulesCard(s, d.market_status, d.market) + `</div><div>` + (b ? compareCard(b, p, real) : "") + (real ? gapCard(real) : "") + `</div></div>`;
-  if (b && p) html += monthCard(b, p) + sessionsCard(d.sessions, d.market_status, market);
-  if (p) html += tradesCard(p, market, s.engine);
+  html += `<div class="grid2"><div>` + rulesCard(s, d.market_status, d.market) + `</div><div>` + (b ? compareCard(b, p, real) : "") + (real ? gapCard(real, P) : "") + `</div></div>`;
+  if (b && p) html += (P ? "" : monthCard(b, p)) + sessionsCard(P ? P.sessions : d.sessions, d.market_status, market, P);
+  if (p) html += tradesCard(P ? { ...p, setups: p.setups.filter((x) => x.entry_ms >= P.from_ms && x.entry_ms < P.to_ms) } : p, market, s.engine, P);
   if (s.engine === "ngfvg" && d.backtest_trades) html += backtestTradesCard(d.backtest_trades, market);
   if (s.engine === "trend200" && d.backtest_trades) html += trendBacktestCard(d.backtest_trades);
   if (real && real.off_rule && real.off_rule.length) html += offCard(real);
-  html += missedCard(d.missed);
+  html += missedCard(P ? P.missed : d.missed, P);
+  if (P && b && p) html += monthCard(b, p);
   if (b) html += `<p class="mute"><small>Backtest: ${esc(b.engine)} on ${esc(b.data.file)} (sha ${esc(b.data.sha256)}), ${day(b.data.from_ms)} → ${day(b.data.to_ms)}, built ${esc(b.built_utc)}. ` +
     `Paper: recorded live candles from ${p && p.first_ms ? day(p.first_ms) : "—"}, only trades entering after the backtest data ends. Fees ${esc(UNITS.fee)} per fill, ${esc(UNITS.size)}, both levels in one minute = the stop.</small></p>`;
   $app.innerHTML = html;
+  wirePeriodBar();
   $app.querySelectorAll("[data-filter]").forEach((el) => (el.onchange = () => filterTrades()));
   filterTrades();
+}
+
+// The period at a glance: the rule's trades in it, where that sits in the backtest's range, day by day, by condition.
+function periodCard(P, b) {
+  const s = P.stats, e = P.expected, rr = P.real && P.real.result;
+  const range = P.first === P.last ? wday(P.first) : `${wday(P.first)} → ${wday(P.last)}`;
+  const before = P.paper_from_ms && P.from_ms < P.paper_from_ms ? `<p class="mute"><small>The live record starts ${day(P.paper_from_ms)} (the backtest covers the days before), so the period counts from there.</small></p>` : "";
+  let html = `<div class="card"><h2>${esc(P.label)} <small class="mute">${esc(range)} · trading day ${esc(P.day_end)} → ${esc(P.day_end)} IST</small></h2>`;
+  if (!s.trades) return html + `<p>No trade by the rule in this period${s.open ? ` (${s.open} open)` : ""}.</p>${before}</div>`;
+  html += `<div class="kv"><span>The rule's trades</span><b>${s.trades}${s.open ? ` <small class="mute">+ ${s.open} open</small>` : ""}</b>` +
+    `<span>Won</span><b>${s.wins} of ${s.trades} (${pct(s.win_pct)})</b><span>Total</span><b>${Rv(s.total_r)} · ${usd(s.net_usd)}</b>` +
+    `<span>Per trade</span><b>${Rv(s.avg_r)} · ${pts(s.avg_pts)} pts</b><span>Worst drawdown · losing run</span><b>$${(s.worst_dd_usd || 0).toFixed(2)} · ${s.worst_streak}</b>` +
+    (e ? `<span>Backtest's usual range for ${e.trades} trades</span><b>${usd(e.low_usd)} to ${usd(e.high_usd)} → ${WHERE[e.where]}</b>` : "") +
+    (rr && rr.trades ? `<span>Your journal trades</span><b>${rr.trades} · ${rr.won} won · ${usd(rr.pnl)} <small class="mute">(${P.real.linked} follow a signal)</small></b>` : P.real && !P.real.error ? `<span>Your journal trades</span><b>none</b>` : "") +
+    `</div>${P.early ? `<p class="mute"><small>Fewer than 10 trades: too few to judge the rule; it describes the period only.</small></p>` : ""}`;
+  const days = Object.entries(P.by_day);
+  if (days.length > 1) {
+    html += `<h3>Day by day</h3><div class="scroll"><table><tr><th>Trading day</th><th>Trades</th><th>Won</th><th>R</th><th>Net</th></tr>` +
+      days.map(([dd, x]) => `<tr><td>${esc(wday(dd))}</td><td>${x.trades}</td><td>${x.won}</td><td>${Rv(x.total_r)}</td><td>${usd(x.net_usd)}</td></tr>`).join("") + `</table></div>`;
+  }
+  const conds = Object.entries(P.by_condition || {}).filter(([k, v]) => k !== "session" && !v.error);
+  conds.forEach(([, v]) => {
+    const keys = [...new Set([...Object.keys(v.paper || {}), ...Object.keys(v.backtest || {})])];
+    const c = (x) => (x ? `${x.trades} · ${pct(x.win_pct)} · ${usd(x.net_usd)}` : '<span class="mute">—</span>');
+    html += `<h3>By ${esc(v.label)}</h3><div class="scroll"><table><tr><th></th><th>This period · trades · won · net</th><th>Backtest</th><th>Your trades</th></tr>` +
+      keys.map((k) => `<tr><td>${esc(k)}</td><td>${c((v.paper || {})[k])}</td><td>${c((v.backtest || {})[k])}</td><td>${c((v.real || {})[k])}</td></tr>`).join("") + `</table></div>`;
+  });
+  return html + before + `</div>`;
 }
 
 function rulesCard(s, ms, mk) {
@@ -133,11 +234,11 @@ function periodsTable(b) {
   return `<h3>Backtest by period</h3><table><tr><th>Period</th><th>Trades</th><th>Won</th><th>Net</th><th>PF</th><th>A week</th></tr>${rows}</table>`;
 }
 
-function gapCard(real) {
+function gapCard(real, P) {
   if (real.error) return `<div class="card"><h2>Your real trades</h2><p class="neg">${esc(real.error)}</p><p class="mute"><small>Backtest and paper still work; the journal database (Laragon MySQL) is needed for this part.</small></p></div>`;
   const g = real.gap || {};
   return `<div class="card"><h2>Your real trades vs the rule</h2><div class="kv">` +
-    `<span>Journal trades in the period</span><b>${real.trades}</b>` +
+    `<span>Journal trades ${P ? `· ${esc(P.label.toLowerCase())}` : "in the period"}</span><b>${real.trades}</b>` +
     `<span>Signals you took</span><b>${g.taken ?? 0} of ${g.signals ?? 0}${g.taken_pct != null ? ` (${g.taken_pct} %)` : ""}</b>` +
     `<span>Signals you skipped</span><b>${g.skipped ?? 0}</b>` +
     `<span>Entry vs the rule's entry</span><b>${g.avg_entry_slip_pts == null ? "—" : `${Math.abs(g.avg_entry_slip_pts).toFixed(2)} pts ${g.avg_entry_slip_pts > 0 ? '<span class="neg">worse</span>' : '<span class="pos">better</span>'}`}</b>` +
@@ -166,14 +267,14 @@ function howTable(by) {
 const REASON = { outside_window: "Outside the strategy's tested window", offer_expired: "▶ Place not tapped in time", refused: "Refused at the PIN",
   not_filled: "Limit not filled", left: "You chose Left", offered_not_placed: "Offered, not placed",
   no_answer: "Card sent, no Left / Took tap", took_unlinked: "You tapped Took, no matching journal trade", unknown: "No record of why" };
-function missedCard(m) {
+function missedCard(m, P) {
   if (!m || !m.setups) return "";
   const name = (k) => (k.startsWith("check:") ? `Safety check: ${esc(k.slice(6))}` : esc(REASON[k] || k));
   const sum = Object.entries(m.by_reason).map(([k, v]) => `<tr><td style="text-align:left">${name(k)}</td><td>${v.setups}</td>` +
     `<td><span class="${v.paper_r < 0 ? "neg" : v.paper_r > 0 ? "pos" : ""}">${v.paper_r > 0 ? "+" : ""}${v.paper_r.toFixed(2)} R</span></td></tr>`).join("");
   const rows = m.rows.slice(0, 60).map((x) => `<tr><td>${dt(x.entry_ms)}</td><td class="side-${x.side}">${x.side === "short" ? "▼ SELL" : "▲ BUY"}</td><td>${esc(x.entry)}</td>` +
     `<td style="text-align:left">${name(x.reason.startsWith("refused") ? "refused" : x.reason)}${x.note ? ` <small class="mute">${esc(x.note)}</small>` : ""}</td><td>${x.paper_r > 0 ? "+" : ""}${x.paper_r.toFixed(2)} R</td></tr>`).join("");
-  return `<div class="card"><h2>Setups not traded, and why <small class="mute">(since the version went live${m.early ? ` · too early to judge, n = ${m.setups}` : ""})</small></h2>` +
+  return `<div class="card"><h2>Setups not traded, and why <small class="mute">(${P ? esc(P.label.toLowerCase()) : "since the version went live"}${m.early ? ` · too early to judge, n = ${m.setups}` : ""})</small></h2>` +
     `<div class="scroll"><table><thead><tr><th style="text-align:left">Reason</th><th>Setups</th><th>What they made on paper</th></tr></thead><tbody>${sum}</tbody></table></div>` +
     `<p class="mute"><small>Positive paper R = those setups would have made money: what that reason cost. Negative = what it saved. Reasons come from the records (auto job log, ▶ Place offers, your Left taps); "No record of why" is a task to find.</small></p>` +
     `<details><summary>Every one (${m.setups})</summary><div class="scroll"><table><thead><tr><th>Entry (IST)</th><th>Side</th><th>Entry</th><th style="text-align:left">Reason</th><th>Paper</th></tr></thead><tbody>${rows}</tbody></table></div></details></div>`;
@@ -203,7 +304,7 @@ function istSessionTable(ms, market) {
 
 // Doc 76: the same session table for every strategy — backtest · paper · since live · your trades, by the market's
 // sessions from the one session catalog (doc 75). Flags describe; dropping a session is a new version (owner).
-function sessionsCard(t, ms, market) {
+function sessionsCard(t, ms, market, P) {
   if (!t || t.error) return `<div class="card"><h2>Sessions</h2><p class="mute">${esc(t && t.error ? `Session table unavailable: ${t.error}` : "Session table unavailable.")}</p></div>`;
   const R = (v) => (v == null ? "—" : `<span class="${v > 0 ? "pos" : v < 0 ? "neg" : ""}">${v > 0 ? "+" : ""}${(+v).toFixed(1)}R</span>`);
   const c = (x) => (!x || !x.trades ? '<span class="mute">—</span>' : `${x.trades} · ${pct(x.win_pct)} · ${R(x.total_r)}${x.net_usd != null ? ` · ${usd(x.net_usd)}` : ""}`);
@@ -211,10 +312,10 @@ function sessionsCard(t, ms, market) {
     `${x.trades}${x.closed !== x.trades ? ` (${x.closed} closed)` : ""} · ${pct(x.win_pct)} · ${usd(x.pnl)}`);
   const flag = (f) => (!f ? "" : `<span class="${f.includes("confirmed") ? "neg" : "sflag"}" title="${esc(t.rule)}">⚠ ${esc(f)}</span>`);
   const set = { world: "world sessions", nse: "NSE sessions (IST)", mcx: "MCX sessions (IST)" }[t.set] || t.set;
-  return `<div class="card"><h2>Sessions · backtest vs paper vs live vs your trades</h2><div class="scroll"><table>` +
-    `<tr><th>Session</th><th>Backtest · trades · won · R · $</th><th>Paper</th><th>Since live</th><th>Your trades</th><th></th></tr>` +
-    t.rows.map((x) => `<tr${x.flag ? ' class="flagged"' : ""}><td title="${esc(x.name)}">${esc(x.label)}</td><td>${c(x.backtest)}</td><td>${c(x.paper)}</td>` +
-      `<td>${c(x.live)}</td><td>${real(x.real)}</td><td style="text-align:left">${flag(x.flag)}</td></tr>`).join("") + "</table></div>" +
+  return `<div class="card"><h2>Sessions · backtest vs ${P ? esc(P.label.toLowerCase()) : "paper vs live"} vs your trades</h2><div class="scroll"><table>` +
+    `<tr><th>Session</th><th>Backtest · trades · won · R · $</th><th>${P ? esc(P.label) : "Paper"}</th>${P ? "" : "<th>Since live</th>"}<th>Your trades</th><th></th></tr>` +
+    t.rows.map((x) => `<tr${x.flag && !P ? ' class="flagged"' : ""}><td title="${esc(x.name)}">${esc(x.label)}</td><td>${c(x.backtest)}</td><td>${c(x.paper)}</td>` +
+      `${P ? "" : `<td>${c(x.live)}</td>`}<td>${real(x.real)}</td><td style="text-align:left">${P ? "" : flag(x.flag)}</td></tr>`).join("") + "</table></div>" +
     `<p class="mute"><small>${esc(set)} from the one session catalog (doc 75); a trade counts in the session of its entry. ${esc(t.rule)}` +
     `${t.backtest_note ? ` · ${esc(t.backtest_note)}.` : ""} A rule with its own time window is compared over every hour here (its signals at any hour), so each session shows how the rule would do there. Flags describe; dropping a session is your decision and a new version (doc 76).</small></p>` +
     (ms && ms.sessions ? istSessionTable(ms, market).replace("<h3>World session</h3>", "") : "") + "</div>";
@@ -229,7 +330,7 @@ function sessionCard(b, p, ms, market) {
     `</table><p class="mute"><small>World sessions from the one session catalog (doc 75), in each city's local time with daylight saving: Asia (Tokyo 09–18), London (08–17), the London–New York overlap, New York (08–17), and after-hours. A session that does worse live than in the backtest is a place to look first.</small></p></div>`;
 }
 
-function tradesCard(p, market, engine) {
+function tradesCard(p, market, engine, P) {
   const now = Date.now();
   const closed = p.setups.filter((x) => !x.skipped && (x.status === "win" || x.status === "loss")).slice().reverse();
   const rows = p.setups.map((x) => {
@@ -250,7 +351,7 @@ function tradesCard(p, market, engine) {
       `<td>${x.exit ?? "—"}</td><td>${x.exit_ms && x.status !== "void" ? dt(x.exit_ms) : "—"}</td><td>${res}</td><td>${x.net_usd != null && !x.skipped ? usd(x.net_usd) : x.skipped ? '<small class="mute">skipped</small>' : "—"}</td>` +
       `<td>${r ? `<a href="${esc(r.url)}" target="_blank">#${r.id}</a> ${esc(r.entry)} → ${esc(r.exit ?? "open")} ${r.gross_pts != null ? pts(r.gross_pts) : ""}` : '<span class="mute">not taken</span>'}</td><td>${chart}</td></tr>`;
   }).join("");
-  return `<div class="card"><h2>Every live setup <small class="mute">(newest first; green rows: since the version went live)</small></h2>` +
+  return `<div class="card"><h2>${P ? `Every setup · ${esc(P.label.toLowerCase())}` : "Every live setup"} <small class="mute">(newest first; green rows: since the version went live)</small></h2>` +
     `<div class="filters"><label><input type="checkbox" data-filter="win" checked> wins</label><label><input type="checkbox" data-filter="loss" checked> losses</label>` +
     `<label><input type="checkbox" data-filter="open" checked> open</label><label><input type="checkbox" data-filter="skipped"> skipped</label><label><input type="checkbox" data-filter="void"> void</label>` +
     (engine === "emabuy" ? `<label><input type="checkbox" data-filter="atrskip" checked> ATR skips</label>` : "") +
