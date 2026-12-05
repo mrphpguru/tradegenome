@@ -61,3 +61,13 @@ The developer's own list (+5,321, no costs) has real prices but leaves out ~12 l
 | 7 · Auto | only after ~30 paper trades positive after real costs, and the owner's yes |
 
 Version changes (strike rule, roll time, event filter) are new versions with their own baseline (doc 81).
+
+## 6 · Questions for Kotak (owner sends, 6 Dec 2026) — before any One-click / auto order on NSE
+1. Under SEBI's retail algo framework, may we place NSE index-option orders through the Neo Trade API from our own
+   program, below 10 orders a second, for my own account only? Does this need an exchange algo id / registration?
+2. Does the Neo API require a registered static IP for order placement? Ours is a home connection (no fixed IP); is a
+   VPN / cloud static IP acceptable, and how do we register it?
+3. Must every API order carry a tag or algo id? Which field in place_order?
+4. Is there a sandbox / UAT for testing order placement without real orders?
+5. Margin for a short quarterly NIFTY option hedged by a long monthly option (different expiries): is the hedge
+   benefit given when both legs are placed together, and in which order should the legs go (buy first)?

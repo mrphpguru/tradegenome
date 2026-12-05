@@ -1,6 +1,6 @@
 # task.md — the live hand-over (read first, update last)
 
-**Last updated:** 6 Dec 2026 (RSI 52/32 developer list checked) · **Rule (owner, 27 Nov):** several bots and Claude accounts work here on
+**Last updated:** 6 Dec 2026 (RSI 52/32 NIFTY live on paper) · **Rule (owner, 27 Nov):** several bots and Claude accounts work here on
 several machines. Everyone works from this page. **Start:** `git pull`, read this file, then the newest
 dated lines of `docs/TODO.md`, then check the feed is at 100% (`php artisan market:health-json` in the T40 live checkout, read-only; fix what is short). **End:** add a dated line to `docs/TODO.md`, rewrite the sections below
 so they're true, commit and push to `main`. Don't start work that isn't listed here or in `TODO.md`
@@ -19,7 +19,7 @@ Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_t
   maths) with its own settings — one owner of the maths, two owners of the settings.
 
 ## Waiting on the owner
-- **RSI 52/32 NIFTY (6 Dec):** developer's trade list checked (`exp/nifty-rsi-5232`, `research_nifty_rsi_5232_2026-12-06/README.md`): prices real, signals match, ~12 losing signals skipped (≈ −560), costs ≈ 1,040; close-price estimate ≈ +1,300 pts after costs over 4.7 years. Owner to choose: full backtest + paper-forward (needs next monthly + quarterly NIFTY expiry in the intraday capture — owner's yes).
+- **RSI 52/32 NIFTY options — LIVE ON PAPER (doc 104, deployed 6 Dec 01:00 IST).** First paper position joins the running PE side Mon 7 Dec 09:15 (live Kotak bid/ask). Check that first card + the Strategies page Monday. Waiting on the owner: Kotak's answers to doc 104 §6 (SEBI algo rules, static IP) before building Kotak order placement; delete exp/nifty-rsi-5232 + worktree (research moved to the library).
 - **CoinDCX 3 Dec:** positions view old 15:21–15:57 IST was CoinDCX's HTTP 500 outage (their side). Guard now says so instead of restarting our job; sync keeps working markets current. Deployed 3 Dec.
 - **Doc 102 chart story (approved 1 Dec):** stages 1–3 live for all 5 strategies (Story view, Trading chip, Analysis Stories tab). Tap a candle → its stories (LIVE 1 Dec 16:40, all markets). Open: forming in the funnel.
 - **FVG after CHoCH A2 (1 Dec, deployed):** void-on-target + PENDING/ENTERED/VOID cards + chart lines from the setup are live. Watch the next crude/natgas setups' cards; the paper record counts A2 from 1 Dec.

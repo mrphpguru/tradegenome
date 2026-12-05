@@ -1,21 +1,20 @@
 ---
 name: rsi-5232-nifty
-description: "6 Dec 2026: developer's RSI 52/32 NIFTY option rule (1h RSI, sell quarterly, 500-pt monthly hedge) — his trade list checked: real prices, skipped losing stretches; our close-price estimate ≈ +1,300 pts after costs in 4.7 yrs"
+description: "RSI 52/32 NIFTY options LIVE ON PAPER from 7 Dec 2026 (doc 104): 1H RSI stop-and-reverse, quarterly strike by delta 0.30, 500-pt monthly hedge, 18th roll; backtest confirmation FAILED after costs; Kotak orders not built"
 metadata:
   type: project
 ---
 
-Owner shared a strategy from an outside developer (IBBM video): NIFTY 1h RSI(14) closes >52 → sell PE, <32 → sell CE,
-stop-and-reverse; sold leg = next quarterly expiry, 500-multiple strike, premium 200–500 (farthest strike ≥ 200);
-hedge = monthly option 500 pts further, rolled after the 18th; sold leg rolls too in its expiry month; events ignored
-in backtests. Owner chose: test only with real intraday prices → impossible (we never capture quarterly/next-monthly
-intraday). Then checked the developer's PDF (141 trades, Dec 2021–Aug 2026, +5,321 pts, no costs) on
-`exp/nifty-rsi-5232` (`research_nifty_rsi_5232_2026-12-06/README.md`): prices real (bhavcopy + 6 live hedge quotes
-match), 120/141 on our signal candle, ~12 losing signals never traded (≈ −560), one wrong price (5.38 vs 69.25),
-costs ≈ 1,040. Close-price estimate of every signal ≈ +2,400 before / +1,300 after costs. An .xlsx from the same
-developer is a different, monthly credit-spread version (owner: ignore); the 2 Dec ~/work/nifty-rsi-backtest study
-tested that credit-spread version (≈ break-even).
+Outside developer's rule (owner 5 Dec). Owner 6 Dec: paper only, strike by probability (delta 0.30 picked by a
+pre-registered backtest of 6 rules), 1 lot, bid/ask fills, gold's Telegram chat. Backtest at NSE closes 2021–26: +575 pts
+after costs, but 2025–26 confirmation −210 (FAIL), costs 70 % of gross; owner chose paper anyway. Developer's own list
+(+5,321) has real prices but skips ~12 losing signals.
 
-**Why:** first outside strategy with a full trade list; the gaps (skipped choppy weeks, intraday fills we can't check)
-are the lesson. **How to apply:** next step is the owner's choice (full EOD backtest + paper-forward; capture of next
-monthly + quarterly NIFTY expiry needs owner's yes). Related: [[nifty-edge-scan]], [[strategy-research-lessons]].
+Code: alerts/rsi5232.py (rule), alerts/rsi5232_live.py (paper step), options/kotak_chain.py (Kotak tokens from
+instrument_master + sidecar /quotes), pass_rsi5232 in alerts/__main__.py, tracker branch (₹). Library entry
+strategy_library/entries/rsi-5232-nifty (research, PREREGISTRATION, LEARNINGS). Engine signals = research 172/173.
+
+**Why:** first NSE option strategy; the first option code in Sentinel. **How to apply:** next steps are the owner's:
+Kotak answers (doc 104 §6) → sidecar order placement → One-click; auto only after ~30 paper trades positive after real
+costs. New option strategies extend options/ and the rsi5232 strike helpers. Related: [[nifty-into-sentinel]],
+[[auto-trading-development-rule]], [[strategy-research-lessons]].

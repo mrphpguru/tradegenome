@@ -103,4 +103,4 @@ File format: frontmatter `name` (kebab slug) / `description` (one line) / `metad
 - [Live speed-ups and engine changes](live-speedups-and-engine-changes.md) — READ before changing a facts/regime/zone/setup rule: which doc 96 speed-ups hold a 2nd copy (regime scanners!), all checked live every 15 builds
 - [SMC OB + fib zone](smc-ob-ote-research.md) — 5 Dec: sweep→CHoCH→OB+OTE 15M FAILED on NIFTY 5y (PF 0.60, below random) + 4 markets; OB worse than plain fib; owner: archive/delete
 - [NIFTY edge scan](nifty-edge-scan.md) — 5 Dec: 72 pre-registered cells, no confirmed edge (overnight drift failed confirmation); intraday NIFTY drifts down; next = daily trend following / option premium
-- [RSI 52/32 NIFTY](rsi-5232-nifty.md) — 6 Dec: developer's RSI 52/32 option rule; his trade list has real prices but skips losing weeks; close-price estimate ≈ +1,300 pts after costs in 4.7 yrs; exp/nifty-rsi-5232; next = owner
+- [RSI 52/32 NIFTY](rsi-5232-nifty.md) — LIVE ON PAPER 7 Dec (doc 104): 1H RSI, quarterly strike by delta 0.30 + monthly hedge; backtest confirmation FAILED after costs; Kotak orders wait for Kotak's SEBI answers
