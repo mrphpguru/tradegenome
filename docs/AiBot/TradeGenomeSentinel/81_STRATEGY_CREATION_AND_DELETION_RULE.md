@@ -112,6 +112,10 @@ A state belongs to one **strategy × market**. EMA5 can be live on gold and reti
 
 - **EMA 5/9 cross hammer 0.1** (all six markets, 1M/3M/5M scalp): no edge on development (596 configurations, none passes; before fees a coin flip). Archived 29 Nov 2026 (owner: "we will come back to test again"). Branch `exp/ema-5-9-hammer`, worktree `~/sentinel/tg-ema-5-9-hammer`, folder `research_ema_5_9_hammer_2026-11-29`.
 
+### Finished, waiting on the owner (archive or delete)
+
+- **SMC sweep → CHoCH → order block + fib zone 0.1** (15M; NIFTY 5 years + crude, gold, silver, natgas): FAIL. NIFTY 229 trades, PF 0.60, −52.5R, below the same-risk random median, lost every year; the order block made it worse than the plain 50 % fib. Branch `exp/smc-ob-ote`, worktree `~/sentinel/tg-smc-ob-ote`, folder `research_smc_ob_ote_2026-12-05` (REPORT.md). 5 Dec 2026.
+
 ### Deleted (one line each)
 
 - **FCR Break and Retest 0.1** (gold): 121 trades, 24 % won, −29.6R, no edge. Branch `exp/fcr-break` and worktree deleted 21 Nov 2026 (owner: "yes remove").

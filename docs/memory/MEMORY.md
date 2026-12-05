@@ -101,3 +101,4 @@ File format: frontmatter `name` (kebab slug) / `description` (one line) / `metad
 - [Folders: work / live / experiments](repo-layout-work-live-exp.md) — ~/work/tradegenome edit+test, ~/sentinel/tradegenome pull+restart only, tg-<name> experiments; two venvs, update both (uv)
 - [NIFTY into Sentinel](nifty-into-sentinel.md) — NIFTY LIVE as a chart 4 Dec (doc 103 done; 8780 /s/nifty/; BTC/ETH viewers PAUSED for T40 memory until RAM upgrade); NEXT gate report → alerts
 - [Live speed-ups and engine changes](live-speedups-and-engine-changes.md) — READ before changing a facts/regime/zone/setup rule: which doc 96 speed-ups hold a 2nd copy (regime scanners!), all checked live every 15 builds
+- [SMC OB + fib zone](smc-ob-ote-research.md) — 5 Dec: sweep→CHoCH→OB+OTE 15M FAILED on NIFTY 5y (PF 0.60, below random) + 4 markets; OB worse than plain fib; owner: archive/delete
