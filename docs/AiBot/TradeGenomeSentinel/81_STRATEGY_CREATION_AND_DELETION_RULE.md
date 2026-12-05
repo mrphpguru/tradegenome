@@ -116,6 +116,8 @@ A state belongs to one **strategy × market**. EMA5 can be live on gold and reti
 
 - **SMC sweep → CHoCH → order block + fib zone 0.1** (15M; NIFTY 5 years + crude, gold, silver, natgas): FAIL. NIFTY 229 trades, PF 0.60, −52.5R, below the same-risk random median, lost every year; the order block made it worse than the plain 50 % fib. Branch `exp/smc-ob-ote`, worktree `~/sentinel/tg-smc-ob-ote`, folder `research_smc_ob_ote_2026-12-05` (REPORT.md). 5 Dec 2026.
 
+- **NIFTY edge scan** (72 fixed cells: gaps, time of day, weekday, expiry, after big days, opening range, overnight, trend; 1M 2021–26, half discovery / half confirmation): no confirmed edge. Only "hold overnight" was shortlisted (t 3.4) and it failed confirmation (t 1.2, faded in 2024–26). Branch `exp/nifty-edge-scan`, worktree `~/sentinel/tg-nifty-edge-scan`, folder `research_nifty_edge_scan_2026-12-05`. 5 Dec 2026.
+
 ### Deleted (one line each)
 
 - **FCR Break and Retest 0.1** (gold): 121 trades, 24 % won, −29.6R, no edge. Branch `exp/fcr-break` and worktree deleted 21 Nov 2026 (owner: "yes remove").
