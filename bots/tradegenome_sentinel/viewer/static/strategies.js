@@ -305,6 +305,7 @@ function istSessionTable(ms, market) {
 // Doc 76: the same session table for every strategy — backtest · paper · since live · your trades, by the market's
 // sessions from the one session catalog (doc 75). Flags describe; dropping a session is a new version (owner).
 function sessionsCard(t, ms, market, P) {
+  if (t && t.note) return `<div class="card"><h2>Sessions</h2><p class="mute">${esc(t.note)}</p></div>`;
   if (!t || t.error) return `<div class="card"><h2>Sessions</h2><p class="mute">${esc(t && t.error ? `Session table unavailable: ${t.error}` : "Session table unavailable.")}</p></div>`;
   const R = (v) => (v == null ? "—" : `<span class="${v > 0 ? "pos" : v < 0 ? "neg" : ""}">${v > 0 ? "+" : ""}${(+v).toFixed(1)}R</span>`);
   const c = (x) => (!x || !x.trades ? '<span class="mute">—</span>' : `${x.trades} · ${pct(x.win_pct)} · ${R(x.total_r)}${x.net_usd != null ? ` · ${usd(x.net_usd)}` : ""}`);
