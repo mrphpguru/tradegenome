@@ -1,0 +1,815 @@
+{
+ "charges": "nse-opt-charges-2026-12-06",
+ "variants": {
+  "0.1": {
+   "signals": 173,
+   "dev": {
+    "trades": 100,
+    "net": 846.8,
+    "gross": 1554.7,
+    "cost": 707.9,
+    "win_pct": 49.0,
+    "avg_win": 75.5,
+    "avg_loss": -55.9,
+    "worst": -161.1,
+    "best": 257.4,
+    "deepest_fall": -574.8,
+    "net_without_best3": 148.7,
+    "by_side": {
+     "CE": 322.1,
+     "PE": 524.7
+    },
+    "by_year": {
+     "2021": 3.6,
+     "2022": -245.3,
+     "2023": 691.8,
+     "2024": 396.7
+    }
+   },
+   "conf": {
+    "trades": 73,
+    "net": -161.6,
+    "gross": 348.2,
+    "cost": 509.8,
+    "win_pct": 46.6,
+    "avg_win": 73.2,
+    "avg_loss": -68.0,
+    "worst": -217.3,
+    "best": 171.9,
+    "deepest_fall": -1240.3,
+    "net_without_best3": -651.2,
+    "by_side": {
+     "CE": 40.5,
+     "PE": -202.2
+    },
+    "by_year": {
+     "2025": 412.6,
+     "2026": -574.2
+    }
+   },
+   "all": {
+    "trades": 173,
+    "net": 685.2,
+    "gross": 1902.9,
+    "cost": 1217.7,
+    "win_pct": 48.0,
+    "avg_win": 74.5,
+    "avg_loss": -61.1,
+    "worst": -217.3,
+    "best": 257.4,
+    "deepest_fall": -1240.3,
+    "net_without_best3": -12.9,
+    "by_side": {
+     "CE": 362.7,
+     "PE": 322.5
+    },
+    "by_year": {
+     "2021": 3.6,
+     "2022": -245.3,
+     "2023": 691.8,
+     "2024": 396.7,
+     "2025": 412.6,
+     "2026": -574.2
+    }
+   },
+   "y2026": {
+    "trades": 36,
+    "net": -574.2,
+    "gross": -321.1,
+    "cost": 253.2,
+    "win_pct": 36.1,
+    "avg_win": 88.5,
+    "avg_loss": -75.0,
+    "worst": -206.5,
+    "best": 160.5,
+    "deepest_fall": -1016.9,
+    "net_without_best3": -1041.3,
+    "by_side": {
+     "CE": -67.0,
+     "PE": -507.2
+    },
+    "by_year": {
+     "2026": -574.2
+    }
+   },
+   "stops": [],
+   "random": {
+    "runs": 100,
+    "dev_median": -747.0,
+    "dev_p90": 662.4,
+    "conf_median": -475.4,
+    "conf_p90": 629.0
+   }
+  },
+  "0.1 (fresh crosses)": {
+   "signals": 598,
+   "dev": {
+    "trades": 100,
+    "net": 846.8,
+    "gross": 1554.7,
+    "cost": 707.9,
+    "win_pct": 49.0,
+    "avg_win": 75.5,
+    "avg_loss": -55.9,
+    "worst": -161.1,
+    "best": 257.4,
+    "deepest_fall": -574.8,
+    "net_without_best3": 148.7,
+    "by_side": {
+     "CE": 322.1,
+     "PE": 524.7
+    },
+    "by_year": {
+     "2021": 3.6,
+     "2022": -245.3,
+     "2023": 691.8,
+     "2024": 396.7
+    }
+   },
+   "conf": {
+    "trades": 73,
+    "net": -161.6,
+    "gross": 348.2,
+    "cost": 509.8,
+    "win_pct": 46.6,
+    "avg_win": 73.2,
+    "avg_loss": -68.0,
+    "worst": -217.3,
+    "best": 171.9,
+    "deepest_fall": -1240.3,
+    "net_without_best3": -651.2,
+    "by_side": {
+     "CE": 40.5,
+     "PE": -202.2
+    },
+    "by_year": {
+     "2025": 412.6,
+     "2026": -574.2
+    }
+   },
+   "all": {
+    "trades": 173,
+    "net": 685.2,
+    "gross": 1902.9,
+    "cost": 1217.7,
+    "win_pct": 48.0,
+    "avg_win": 74.5,
+    "avg_loss": -61.1,
+    "worst": -217.3,
+    "best": 257.4,
+    "deepest_fall": -1240.3,
+    "net_without_best3": -12.9,
+    "by_side": {
+     "CE": 362.7,
+     "PE": 322.5
+    },
+    "by_year": {
+     "2021": 3.6,
+     "2022": -245.3,
+     "2023": 691.8,
+     "2024": 396.7,
+     "2025": 412.6,
+     "2026": -574.2
+    }
+   },
+   "y2026": {
+    "trades": 36,
+    "net": -574.2,
+    "gross": -321.1,
+    "cost": 253.2,
+    "win_pct": 36.1,
+    "avg_win": 88.5,
+    "avg_loss": -75.0,
+    "worst": -206.5,
+    "best": 160.5,
+    "deepest_fall": -1016.9,
+    "net_without_best3": -1041.3,
+    "by_side": {
+     "CE": -67.0,
+     "PE": -507.2
+    },
+    "by_year": {
+     "2026": -574.2
+    }
+   },
+   "stops": [],
+   "random": {
+    "runs": 100,
+    "dev_median": -1415.6,
+    "dev_p90": -119.8,
+    "conf_median": -1012.9,
+    "conf_p90": -34.2
+   }
+  },
+  "V1 stop 2x": {
+   "signals": 598,
+   "dev": {
+    "trades": 100,
+    "net": 846.8,
+    "gross": 1554.7,
+    "cost": 707.9,
+    "win_pct": 49.0,
+    "avg_win": 75.5,
+    "avg_loss": -55.9,
+    "worst": -161.1,
+    "best": 257.4,
+    "deepest_fall": -574.8,
+    "net_without_best3": 148.7,
+    "by_side": {
+     "CE": 322.1,
+     "PE": 524.7
+    },
+    "by_year": {
+     "2021": 3.6,
+     "2022": -245.3,
+     "2023": 691.8,
+     "2024": 396.7
+    }
+   },
+   "conf": {
+    "trades": 73,
+    "net": -161.6,
+    "gross": 348.2,
+    "cost": 509.8,
+    "win_pct": 46.6,
+    "avg_win": 73.2,
+    "avg_loss": -68.0,
+    "worst": -217.3,
+    "best": 171.9,
+    "deepest_fall": -1240.3,
+    "net_without_best3": -651.2,
+    "by_side": {
+     "CE": 40.5,
+     "PE": -202.2
+    },
+    "by_year": {
+     "2025": 412.6,
+     "2026": -574.2
+    }
+   },
+   "all": {
+    "trades": 173,
+    "net": 685.2,
+    "gross": 1902.9,
+    "cost": 1217.7,
+    "win_pct": 48.0,
+    "avg_win": 74.5,
+    "avg_loss": -61.1,
+    "worst": -217.3,
+    "best": 257.4,
+    "deepest_fall": -1240.3,
+    "net_without_best3": -12.9,
+    "by_side": {
+     "CE": 362.7,
+     "PE": 322.5
+    },
+    "by_year": {
+     "2021": 3.6,
+     "2022": -245.3,
+     "2023": 691.8,
+     "2024": 396.7,
+     "2025": 412.6,
+     "2026": -574.2
+    }
+   },
+   "y2026": {
+    "trades": 36,
+    "net": -574.2,
+    "gross": -321.1,
+    "cost": 253.2,
+    "win_pct": 36.1,
+    "avg_win": 88.5,
+    "avg_loss": -75.0,
+    "worst": -206.5,
+    "best": 160.5,
+    "deepest_fall": -1016.9,
+    "net_without_best3": -1041.3,
+    "by_side": {
+     "CE": -67.0,
+     "PE": -507.2
+    },
+    "by_year": {
+     "2026": -574.2
+    }
+   },
+   "stops": [],
+   "random": {
+    "runs": 100,
+    "dev_median": -1275.0,
+    "dev_p90": -52.2,
+    "conf_median": -1022.2,
+    "conf_p90": 51.0
+   }
+  },
+  "V1 stop 1.5x": {
+   "signals": 598,
+   "dev": {
+    "trades": 102,
+    "net": 765.2,
+    "gross": 1486.9,
+    "cost": 721.7,
+    "win_pct": 48.0,
+    "avg_win": 75.5,
+    "avg_loss": -55.3,
+    "worst": -161.1,
+    "best": 257.4,
+    "deepest_fall": -614.4,
+    "net_without_best3": 67.1,
+    "by_side": {
+     "CE": 322.1,
+     "PE": 443.0
+    },
+    "by_year": {
+     "2021": 3.6,
+     "2022": -326.9,
+     "2023": 691.8,
+     "2024": 396.7
+    }
+   },
+   "conf": {
+    "trades": 73,
+    "net": -126.1,
+    "gross": 383.7,
+    "cost": 509.8,
+    "win_pct": 46.6,
+    "avg_win": 73.2,
+    "avg_loss": -67.1,
+    "worst": -217.3,
+    "best": 171.9,
+    "deepest_fall": -1240.3,
+    "net_without_best3": -615.7,
+    "by_side": {
+     "CE": 40.5,
+     "PE": -166.7
+    },
+    "by_year": {
+     "2025": 412.6,
+     "2026": -538.7
+    }
+   },
+   "all": {
+    "trades": 175,
+    "net": 639.0,
+    "gross": 1870.5,
+    "cost": 1231.5,
+    "win_pct": 47.4,
+    "avg_win": 74.5,
+    "avg_loss": -60.3,
+    "worst": -217.3,
+    "best": 257.4,
+    "deepest_fall": -1240.3,
+    "net_without_best3": -59.0,
+    "by_side": {
+     "CE": 362.7,
+     "PE": 276.4
+    },
+    "by_year": {
+     "2021": 3.6,
+     "2022": -326.9,
+     "2023": 691.8,
+     "2024": 396.7,
+     "2025": 412.6,
+     "2026": -538.7
+    }
+   },
+   "y2026": {
+    "trades": 36,
+    "net": -538.7,
+    "gross": -285.6,
+    "cost": 253.2,
+    "win_pct": 36.1,
+    "avg_win": 88.5,
+    "avg_loss": -73.5,
+    "worst": -206.5,
+    "best": 160.5,
+    "deepest_fall": -1016.9,
+    "net_without_best3": -1005.8,
+    "by_side": {
+     "CE": -67.0,
+     "PE": -471.7
+    },
+    "by_year": {
+     "2026": -538.7
+    }
+   },
+   "stops": [
+    "2022-05-19",
+    "2022-09-01",
+    "2026-09-02"
+   ],
+   "stopped_trades": {
+    "n": 3,
+    "with_stop": -188.8,
+    "same_trades_in_0.1": -195.1,
+    "matched": 3
+   },
+   "random": {
+    "runs": 100,
+    "dev_median": -1218.4,
+    "dev_p90": -363.5,
+    "conf_median": -742.7,
+    "conf_p90": 106.6
+   }
+  },
+  "V1 stop 2.5x": {
+   "signals": 598,
+   "dev": {
+    "trades": 100,
+    "net": 846.8,
+    "gross": 1554.7,
+    "cost": 707.9,
+    "win_pct": 49.0,
+    "avg_win": 75.5,
+    "avg_loss": -55.9,
+    "worst": -161.1,
+    "best": 257.4,
+    "deepest_fall": -574.8,
+    "net_without_best3": 148.7,
+    "by_side": {
+     "CE": 322.1,
+     "PE": 524.7
+    },
+    "by_year": {
+     "2021": 3.6,
+     "2022": -245.3,
+     "2023": 691.8,
+     "2024": 396.7
+    }
+   },
+   "conf": {
+    "trades": 73,
+    "net": -161.6,
+    "gross": 348.2,
+    "cost": 509.8,
+    "win_pct": 46.6,
+    "avg_win": 73.2,
+    "avg_loss": -68.0,
+    "worst": -217.3,
+    "best": 171.9,
+    "deepest_fall": -1240.3,
+    "net_without_best3": -651.2,
+    "by_side": {
+     "CE": 40.5,
+     "PE": -202.2
+    },
+    "by_year": {
+     "2025": 412.6,
+     "2026": -574.2
+    }
+   },
+   "all": {
+    "trades": 173,
+    "net": 685.2,
+    "gross": 1902.9,
+    "cost": 1217.7,
+    "win_pct": 48.0,
+    "avg_win": 74.5,
+    "avg_loss": -61.1,
+    "worst": -217.3,
+    "best": 257.4,
+    "deepest_fall": -1240.3,
+    "net_without_best3": -12.9,
+    "by_side": {
+     "CE": 362.7,
+     "PE": 322.5
+    },
+    "by_year": {
+     "2021": 3.6,
+     "2022": -245.3,
+     "2023": 691.8,
+     "2024": 396.7,
+     "2025": 412.6,
+     "2026": -574.2
+    }
+   },
+   "y2026": {
+    "trades": 36,
+    "net": -574.2,
+    "gross": -321.1,
+    "cost": 253.2,
+    "win_pct": 36.1,
+    "avg_win": 88.5,
+    "avg_loss": -75.0,
+    "worst": -206.5,
+    "best": 160.5,
+    "deepest_fall": -1016.9,
+    "net_without_best3": -1041.3,
+    "by_side": {
+     "CE": -67.0,
+     "PE": -507.2
+    },
+    "by_year": {
+     "2026": -574.2
+    }
+   },
+   "stops": [],
+   "random": {
+    "runs": 100,
+    "dev_median": -1380.3,
+    "dev_p90": 215.9,
+    "conf_median": -971.8,
+    "conf_p90": 377.9
+   }
+  },
+  "V2 no 3:15 in 2025-26": {
+   "signals": 589,
+   "dev": {
+    "trades": 100,
+    "net": 846.8,
+    "gross": 1554.7,
+    "cost": 707.9,
+    "win_pct": 49.0,
+    "avg_win": 75.5,
+    "avg_loss": -55.9,
+    "worst": -161.1,
+    "best": 257.4,
+    "deepest_fall": -574.8,
+    "net_without_best3": 148.7,
+    "by_side": {
+     "CE": 322.1,
+     "PE": 524.7
+    },
+    "by_year": {
+     "2021": 3.6,
+     "2022": -245.3,
+     "2023": 691.8,
+     "2024": 396.7
+    }
+   },
+   "conf": {
+    "trades": 71,
+    "net": -111.1,
+    "gross": 384.6,
+    "cost": 495.8,
+    "win_pct": 47.9,
+    "avg_win": 73.5,
+    "avg_loss": -70.5,
+    "worst": -272.9,
+    "best": 161.0,
+    "deepest_fall": -1240.3,
+    "net_without_best3": -587.2,
+    "by_side": {
+     "CE": 38.0,
+     "PE": -149.2
+    },
+    "by_year": {
+     "2025": 365.0,
+     "2026": -476.1
+    }
+   },
+   "all": {
+    "trades": 171,
+    "net": 735.7,
+    "gross": 1939.3,
+    "cost": 1203.7,
+    "win_pct": 48.5,
+    "avg_win": 74.6,
+    "avg_loss": -62.0,
+    "worst": -272.9,
+    "best": 257.4,
+    "deepest_fall": -1240.3,
+    "net_without_best3": 37.6,
+    "by_side": {
+     "CE": 360.1,
+     "PE": 375.5
+    },
+    "by_year": {
+     "2021": 3.6,
+     "2022": -245.3,
+     "2023": 691.8,
+     "2024": 396.7,
+     "2025": 365.0,
+     "2026": -476.1
+    }
+   },
+   "y2026": {
+    "trades": 34,
+    "net": -476.1,
+    "gross": -236.4,
+    "cost": 239.8,
+    "win_pct": 38.2,
+    "avg_win": 88.6,
+    "avg_loss": -77.5,
+    "worst": -206.5,
+    "best": 161.0,
+    "deepest_fall": -1016.9,
+    "net_without_best3": -943.7,
+    "by_side": {
+     "CE": -32.6,
+     "PE": -443.5
+    },
+    "by_year": {
+     "2026": -476.1
+    }
+   },
+   "stops": [],
+   "random": {
+    "runs": 100,
+    "dev_median": -1412.5,
+    "dev_p90": -105.0,
+    "conf_median": -1123.2,
+    "conf_p90": -145.4
+   }
+  },
+  "V2-all no 3:15 every year": {
+   "signals": 584,
+   "dev": {
+    "trades": 100,
+    "net": 798.6,
+    "gross": 1506.9,
+    "cost": 708.3,
+    "win_pct": 49.0,
+    "avg_win": 74.8,
+    "avg_loss": -56.2,
+    "worst": -161.1,
+    "best": 257.4,
+    "deepest_fall": -574.8,
+    "net_without_best3": 100.5,
+    "by_side": {
+     "CE": 289.3,
+     "PE": 509.3
+    },
+    "by_year": {
+     "2021": 3.6,
+     "2022": -245.3,
+     "2023": 715.7,
+     "2024": 324.6
+    }
+   },
+   "conf": {
+    "trades": 71,
+    "net": -111.1,
+    "gross": 384.6,
+    "cost": 495.8,
+    "win_pct": 47.9,
+    "avg_win": 73.5,
+    "avg_loss": -70.5,
+    "worst": -272.9,
+    "best": 161.0,
+    "deepest_fall": -1240.3,
+    "net_without_best3": -587.2,
+    "by_side": {
+     "CE": 38.0,
+     "PE": -149.2
+    },
+    "by_year": {
+     "2025": 365.0,
+     "2026": -476.1
+    }
+   },
+   "all": {
+    "trades": 171,
+    "net": 687.5,
+    "gross": 1891.5,
+    "cost": 1204.1,
+    "win_pct": 48.5,
+    "avg_win": 74.3,
+    "avg_loss": -62.2,
+    "worst": -272.9,
+    "best": 257.4,
+    "deepest_fall": -1240.3,
+    "net_without_best3": -10.6,
+    "by_side": {
+     "CE": 327.3,
+     "PE": 360.1
+    },
+    "by_year": {
+     "2021": 3.6,
+     "2022": -245.3,
+     "2023": 715.7,
+     "2024": 324.6,
+     "2025": 365.0,
+     "2026": -476.1
+    }
+   },
+   "y2026": {
+    "trades": 34,
+    "net": -476.1,
+    "gross": -236.4,
+    "cost": 239.8,
+    "win_pct": 38.2,
+    "avg_win": 88.6,
+    "avg_loss": -77.5,
+    "worst": -206.5,
+    "best": 161.0,
+    "deepest_fall": -1016.9,
+    "net_without_best3": -943.7,
+    "by_side": {
+     "CE": -32.6,
+     "PE": -443.5
+    },
+    "by_year": {
+     "2026": -476.1
+    }
+   },
+   "stops": [],
+   "random": {
+    "runs": 100,
+    "dev_median": -1403.7,
+    "dev_p90": -430.6,
+    "conf_median": -941.0,
+    "conf_p90": 203.1
+   }
+  },
+  "V3 stop 2x + no 3:15": {
+   "signals": 589,
+   "dev": {
+    "trades": 100,
+    "net": 846.8,
+    "gross": 1554.7,
+    "cost": 707.9,
+    "win_pct": 49.0,
+    "avg_win": 75.5,
+    "avg_loss": -55.9,
+    "worst": -161.1,
+    "best": 257.4,
+    "deepest_fall": -574.8,
+    "net_without_best3": 148.7,
+    "by_side": {
+     "CE": 322.1,
+     "PE": 524.7
+    },
+    "by_year": {
+     "2021": 3.6,
+     "2022": -245.3,
+     "2023": 691.8,
+     "2024": 396.7
+    }
+   },
+   "conf": {
+    "trades": 71,
+    "net": -111.1,
+    "gross": 384.6,
+    "cost": 495.8,
+    "win_pct": 47.9,
+    "avg_win": 73.5,
+    "avg_loss": -70.5,
+    "worst": -272.9,
+    "best": 161.0,
+    "deepest_fall": -1240.3,
+    "net_without_best3": -587.2,
+    "by_side": {
+     "CE": 38.0,
+     "PE": -149.2
+    },
+    "by_year": {
+     "2025": 365.0,
+     "2026": -476.1
+    }
+   },
+   "all": {
+    "trades": 171,
+    "net": 735.7,
+    "gross": 1939.3,
+    "cost": 1203.7,
+    "win_pct": 48.5,
+    "avg_win": 74.6,
+    "avg_loss": -62.0,
+    "worst": -272.9,
+    "best": 257.4,
+    "deepest_fall": -1240.3,
+    "net_without_best3": 37.6,
+    "by_side": {
+     "CE": 360.1,
+     "PE": 375.5
+    },
+    "by_year": {
+     "2021": 3.6,
+     "2022": -245.3,
+     "2023": 691.8,
+     "2024": 396.7,
+     "2025": 365.0,
+     "2026": -476.1
+    }
+   },
+   "y2026": {
+    "trades": 34,
+    "net": -476.1,
+    "gross": -236.4,
+    "cost": 239.8,
+    "win_pct": 38.2,
+    "avg_win": 88.6,
+    "avg_loss": -77.5,
+    "worst": -206.5,
+    "best": 161.0,
+    "deepest_fall": -1016.9,
+    "net_without_best3": -943.7,
+    "by_side": {
+     "CE": -32.6,
+     "PE": -443.5
+    },
+    "by_year": {
+     "2026": -476.1
+    }
+   },
+   "stops": [],
+   "random": {
+    "runs": 100,
+    "dev_median": -1288.8,
+    "dev_p90": -95.8,
+    "conf_median": -718.9,
+    "conf_p90": 146.4
+   }
+  }
+ }
+}
