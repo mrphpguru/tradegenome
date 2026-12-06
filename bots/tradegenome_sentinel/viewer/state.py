@@ -557,13 +557,17 @@ class MarketState(State):
         finally:
             conn.close()
         out = super().day(d)  # the payload's shape (empty layers); its candles are filled in below
+        # a candle still open at the session's close (NSE 1H 15:15, 4H 13:15) is left to the page's forming candle, as
+        # on every other day (owner 7 Dec 2026: Play showed the clock at 15:30 and the last candle at 14:15)
+        day_mins = [t for t in m1 if start <= t < end]
+        close = max(day_mins) + timedelta(minutes=1) if day_mins else end
         bars = {}
         for tf, window in WINDOWS.items():
             series = build(tf, m1, None if tf is Timeframe.M1 else {tf: aggregate(m1, tf)}, end, start=lo)
             bars[tf.label] = [{"t": int(e.opened_at.timestamp()), "ct": int(e.closes_at.timestamp()), "o": str(e.bar.open),
                                "h": str(e.bar.high), "l": str(e.bar.low), "c": str(e.bar.close),
                                "v": None if e.bar.volume is None else str(e.bar.volume)}
-                              for e in series.entries if e.valid and start - window <= e.opened_at and e.closes_at <= end]
+                              for e in series.entries if e.valid and start - window <= e.opened_at and e.closes_at <= close]
         out["bars"] = bars
         out["candles_only"] = (f"{d:%d %b %Y} is before the chart's history ({self.profile.history_start:%d %b %Y}): its candles "
                                "are read from the database for this day only; facts, zones and regime are not computed for it.")

@@ -57,7 +57,7 @@ const state = (pg) => pg.evaluate(() => {
   const r = (() => { try { return chart.timeScale().getVisibleRange(); } catch { return null; } })();
   const last = (S.drawn || []).slice(-1)[0];
   const cur = [...document.querySelectorAll("#storypanel .ststep.now")].map((b) => b.dataset.i);
-  return { asOf: S.asOf, day: S.day && S.day.date, mode: S.mode, tf: S.tf, playing: !!S.timer, story: typeof Story !== "undefined" && Story.on(),
+  return { tfSec: (TFS.find(([n]) => n === S.tf) || [0, 60])[1], asOf: S.asOf, day: S.day && S.day.date, mode: S.mode, tf: S.tf, playing: !!S.timer, story: typeof Story !== "undefined" && Story.on(),
     lastBar: last ? last.t : null, visFrom: r ? r.from - IST : null, visTo: r ? r.to - IST : null, now: cur[0] ?? null,
     steps: document.querySelectorAll("#storypanel .ststep").length, later: document.querySelectorAll("#storypanel .ststep.later").length,
     nav: ([...document.querySelectorAll(".stnav .stpos b")].find((b) => b.offsetParent) || {}).textContent || null, range: typeof Story !== "undefined" && Story.on() ? Story.range() : null };
@@ -67,7 +67,9 @@ const state = (pg) => pg.evaluate(() => {
 async function playThrough(j, pg, maxMs = 150000) {
   await pg.click("#play");
   const t0 = Date.now(), days = new Set();
-  let lost = 0, samples = 0, stepsSeen = new Set(), st;
+  const ist = (t) => new Date(t * 1000 + 19800000).toISOString().slice(5, 16);
+  const ex = [];
+  let lost = 0, behind = 0, worst = 0, samples = 0, stepsSeen = new Set(), st;
   await sleep(2500);
   while (Date.now() - t0 < maxMs) {
     st = await state(pg);
@@ -76,12 +78,15 @@ async function playThrough(j, pg, maxMs = 150000) {
     if (st.now != null) stepsSeen.add(st.now);
     // the clock's candle on screen: the last drawn candle inside the visible range
     if (st.lastBar != null && st.visTo != null && !(st.lastBar >= st.visFrom - 1 && st.lastBar <= st.visTo + 1)) lost++;
+    // and that last candle IS the clock's candle (owner 7 Dec: clock 24-09 11:33, chart's last candle 21-09)
+    if (st.lastBar != null && st.asOf - st.lastBar > st.tfSec) { behind++; worst = Math.max(worst, st.asOf - st.lastBar); if (ex.length < 3) ex.push(`clock ${ist(st.asOf)} day ${st.day} last ${ist(st.lastBar)} ${st.tf}`); }
     if (!st.playing) { await sleep(1500); st = await state(pg); if (!st.playing) break; }
     if (samples % 6 === 1) await snap(pg, `${j}_playing`);
     await sleep(1200);
   }
   check(j, st.range && st.asOf * 1000 >= st.range.to - 1000 && !st.playing, "Play reaches the story's end and stops", `clock ${new Date(st.asOf * 1000 + 19800000).toISOString().slice(0, 16)} IST`);
   check(j, lost === 0, "the chart keeps the playing candle in view", `${lost} of ${samples} samples off screen; days ${[...days].join(", ")}`);
+  check(j, behind === 0, "the last candle drawn is the replay clock's candle", `${behind} samples behind, worst ${Math.round(worst / 3600)} h ${ex.join(" | ")}`);
   check(j, stepsSeen.size >= 2, "the current step moves as the clock passes the steps", `${stepsSeen.size} steps marked current`);
   check(j, st.later === 0, "at the end no step is still 'later'");
   return st;
@@ -147,6 +152,13 @@ async function journey(name, fn, ctxs) {
     await snap(pg, `${j}_back`);
     void end;
   }, both);
+
+  // J1b the owner's screenshot of 7 Dec 00:04: a v0.1 Sep 2026 trade (signal RSI 53.2) playing on into 24 Sep
+  await journey("J1b-nifty-sep", async (j, pg) => {
+    if (!(await openStoryFromList(j, pg, strat("nifty", "rsi-5232-nifty", "list=bt&month=2026-09&res=done"), 0))) return;
+    await playThrough(j, pg);
+    await snap(pg, `${j}_end`);
+  }, [["phone", phone]]);
 
   // J2 RSI 52/32 v0.2: a trade's story plays to its end
   await journey("J2-nifty-0.2", async (j, pg) => {

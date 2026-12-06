@@ -4348,7 +4348,7 @@ async function playNextDay(story = false) {
       d = Replay.shiftDay(d, 1);
       if (Replay.sourceFor(d, S.meta.live.gated_last_day, S.meta.live.enabled) === "none") break;
       const start = Date.parse(d + "T00:00:00Z") / 1000;
-      if (!(await loadDay(d, start))) continue;
+      if (!(await loadDay(d, start, true))) continue;
       const first = sessionNext(start);
       if (first === null) continue;
       setAsOfSec(first);
@@ -4381,12 +4381,19 @@ function setAsOfSec(t) {
 
 // `at`: start the replay clock there instead of at the end of the day. Gated days come from the loaded snapshot
 // (/api/day, unchanged); days after the gated dataset come from the live source (/api/live/day).
-async function loadDay(d, at = null) {
+async function loadDay(d, at = null, needSession = false) {
   const src = Replay.sourceFor(d, S.meta.live.gated_last_day, S.meta.live.enabled);
   let day;
   try { day = await (await fetch(src === "live" ? `/api/live/day?date=${d}` : `/api/day?date=${d}`)).json(); }
   catch (e) { day = { error: "The viewer server did not answer; is it still running?" }; }
   if (day.error) { $("pickmsg").textContent = `Could not open ${d}: ${day.error}`; return false; }  // current view kept
+  // Play going on into the next day (owner 7 Dec 2026): a day without a session (weekend, holiday) is skipped unseen,
+  // never shown for a moment with the clock days ahead of the last candle
+  if (needSession) {
+    const open = ((day.bars || {})["1M"] || []).find((b) => b.t >= Date.parse(d + "T00:00:00Z") / 1000);
+    if (!open) return false;
+    at = open.ct || open.t + 60;  // straight to the session's first minute: the clock never shows the night before it
+  }
   stopLive();
   S.day = deriveAll(day);
   $("livenote").classList.toggle("show", S.day.source === "live");
@@ -5091,7 +5098,8 @@ async function init() {
         if (S.asOf * 1000 >= story.to) { $("play").click(); Story.ended(); return; }
         const t = Math.min(S.asOf + story.tf_ms / 1000, story.to / 1000), open = sessionNext(t);
         if (open === null || t > replayEnd()) {
-          if (S.asOf < replayEnd()) { setAsOfSec(replayEnd()); followClock(); return; }  // the day's last candle closes first
+          const m1 = S.day.bars["1M"] || [], close = S.exch && m1.length ? m1[m1.length - 1].ct : replayEnd();  // the session's close, not midnight
+          if (S.asOf < close) { setAsOfSec(close); followClock(); return; }  // the day's last candle closes first
           $("play").click(); playNextDay(true); return;
         }
         setAsOfSec(open); followClock();
