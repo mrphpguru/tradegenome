@@ -3,7 +3,7 @@
 One page. Its job is to stop sessions rebuilding what is already here. **Keep it current:** when you add,
 pause or retire a capability, change its line here in the same commit.
 
-Last checked: 5 Dec 2026.
+Last checked: 6 Dec 2026.
 
 ## Every session, in this order (about 2 minutes; then work)
 1. Work in `~/work/tradegenome` (edit + test). The live copy `~/sentinel/tradegenome` only gets `git pull` + restarts.
@@ -26,6 +26,7 @@ sure, ask the owner. Mistake that created this page: [[feedback-check-existing-f
 | Know **how to research** without fooling myself | 12 lessons: fees first, random control, pre-registration, sealed test, walk-forward, replication… | memory `strategy-research-lessons` |
 | Store a strategy's versions, runs, reviews | Strategy library: `docs/AiBot/TradeGenomeSentinel/strategy_library/`, code `bots/tradegenome_sentinel/library/` | doc 48 |
 | Compare **backtest vs paper vs real**, or report **a period** (yesterday, this week, last month, a day range) | Strategy tracking: `bots/tradegenome_sentinel/strategies/registry.json` + `tracker.py` + `periods.py`, page `/strategies` (period selector, 5 Dec) | doc 49 (§9 periods), doc 76 (sessions) |
+| See **one trade as a story** (how it started, each day, the result; plain words) | The chart's Story view (doc 89 / 102): every strategy's engine sends `story()`; RSI 52/32 for every backtest trade + paper position (Strategies page "story ↗"); options parts (bet, legs, money by day) in `story.js` for any option rule | doc 102, doc 104 §3, memory `chart-story-doc102` |
 | **Auto / one-click** trading | Sentinel auto trade, always "as tested" | doc 101, 98, 99 |
 | See everything in one place | Sentinel home page: https://t40.taila10275.ts.net:8760/ (research folders list themselves) | memory `home-page` |
 | **Add a market** to Sentinel | `config/markets.json` (THE market registry: label, names, slug, port, alert distances, archive, account) read through `bots/tradegenome_sentinel/markets.py`; identity in `contracts/venues/<venue>.json`; engine facts in `instrument/profile.py`. Never a market list in code. A row with `"stage": "building"` (NIFTY until doc 103 step 7) is seen by `markets.get()` / `every()` only, never by what runs markets | test `test_sentinel_markets_registry.py`, doc 31 |
@@ -44,7 +45,8 @@ sure, ask the owner. Mistake that created this page: [[feedback-check-existing-f
 ## Live now
 Strategies on Sentinel (CoinDCX gold, silver, natgas, crude): EMA5 snap-back, EMA buy 15M, EMA200 trendline F1,
 FVG after CHoCH. **NIFTY: RSI 52/32 options on paper from 7 Dec 2026** (doc 104; the first option strategy: live Kotak
-option quotes `options/kotak_chain.py`, strike by delta `alerts/rsi5232.py` — extend these for the next option rule).
+option quotes + NSE daily closes `options/kotak_chain.py`, strike by delta `alerts/rsi5232.py` — extend these for the next
+option rule). Every RSI 52/32 trade has a plain-words Story (doc 104 §3, 6 Dec).
 T40 is the only live server.
 
 ## Designed, NOT built or not used (don't start a parallel version; ask the owner first)

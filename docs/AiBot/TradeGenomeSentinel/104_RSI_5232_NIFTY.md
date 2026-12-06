@@ -43,13 +43,24 @@ the contract becomes one of the three nearest monthlies; NIFTY options trade to 
   "Hedge rolled to next month", "Rolled to the next quarterly", "Result" (net per leg and the trade, paper score).
 - **Strategies page**: backtest (baseline `baselines/rsi-5232-nifty_0.1_nifty.json`, built from the research CSV) vs
   paper, money in ₹ for 1 lot, report periods. No R (no stop) and no session table (one NSE session).
-- **Chart**: "Show on chart" opens the NIFTY chart (8780) at the signal's 1-hour candle. A Story view (doc 102) is not
-  built yet.
-- **Story (6 Dec 2026, owner: "a story any layman understands")**: mockup `mockups/104_rsi5232_trade_story_mockup.html`
-  with real numbers of backtest trade 149 (sell 23,000 PE Jun, insurance 22,500 PE Mar → Apr, −63.27 pts = −₹4,112.55):
-  numbered steps in plain words, NIFTY 1H with the marks + strike segments, RSI with 52 / 32, money by day with and
-  without the insurance, each option = the backtest CSV. **Waiting for the owner's OK** (DS-1 §10.6, doc 102 §4); then
-  build in the Story view (story.js + an engine `story()` in alerts/rsi5232.py, doc 102 §3 contract, parity test).
+- **Chart**: "Show on chart" opens the position's Story view on the NIFTY chart (8780), below.
+- **Story (BUILT 6 Dec 2026; owner: "a story any layman understands", go-ahead "Sure please do end to end work")**:
+  every backtest trade (173) and every paper position opens the NIFTY chart's Story view (doc 102) told in plain words —
+  ① the signal candle (RSI and what the rule bets), ② the opening (the option SOLD = money collected, the cheaper one
+  BOUGHT = insurance), one step per day held (NIFTY's open gap and close, distance to the sold strike, both options'
+  NSE closing prices, money so far), each roll, the exit signal and the result (after charges; without the insurance).
+  Panel: the bet in one look, result tiles, money-by-day and RSI charts, each option (= the backtest CSV to the paisa),
+  what the rule saw, words used. Chart: the signal / exit candles outlined, each strike a segment from its opening to
+  its closing candle. Mockup `mockups/104_rsi5232_trade_story_mockup.html` (trade 149); its 3 questions taken at the
+  mockup's defaults (fill at the 3:30 PM close as the backtest does; mid-days before charges; all trades + paper).
+  - **Opens from:** Strategies page → "Every backtest trade, as a story" → "story ↗" (Replay on the trade's last day;
+    trades before 2025 open without candles — the chart's history starts 1 Jan 2025) · the paper card's "Show on chart"
+    (`rsi5232|<PE|CE>|<signal ms>`, Live). Ids: `rsi5232|bt|<trade n>` (CSV `trade` = baseline row n).
+  - **Code:** `alerts/rsi5232.py` `story()` + `backtest_legs()` (pure) · `options/kotak_chain.py` `closes()` (bhavcopy,
+    read-only) · viewer `/api/story` (`_story_rsi5232`; a backtest story is cached for the viewer's life) · `story.js`
+    optional panel parts (`bet`, `result`, `legs`, `charts`, `words`, `note`, step `when` / `facts`, `no_bells`) any
+    engine may send · `strategies.js` `rsi5232BacktestCard`. Tests: `test_sentinel_rsi5232.py` (trade 149 parity, step
+    order and contract, all 173 numbers = baseline, open paper story, bhavcopy reader, card link).
 
 ## 4 · Evidence (research_nifty_rsi_5232_2026-12-06, PREREGISTRATION.md)
 NSE closing prices, 173 signals 9 Sep 2021 → 9 Oct 2026, costs = charges + 2 pts slippage a side on the quarterly, 0.5

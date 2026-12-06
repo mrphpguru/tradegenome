@@ -365,7 +365,7 @@ function tradesCard(p, market, engine, P) {
 // ---- totals under a trade table: one table for all, buys and sells, so nothing needs a spreadsheet ---------------------
 
 function summarise(list) {
-  const lots = parseFloat(UNITS.size);
+  const lots = qtyOf();
   const v = list.map((x) => +x.net_pts);
   const sum = (a) => a.reduce((s, y) => s + y, 0);
   const wins = v.filter((y) => y > 0), losses = v.filter((y) => y <= 0);
@@ -377,6 +377,9 @@ function summarise(list) {
     avgWin: wins.length ? sum(wins) / wins.length : null, avgLoss: losses.length ? sum(losses) / losses.length : null, best: v.length ? Math.max(...v) : null, worstTrade: v.length ? Math.min(...v) : null,
     pf: losses.length && sum(losses) !== 0 ? sum(wins) / -sum(losses) : null, stop: stops.length ? sum(stops) / stops.length : null, hold: holds.length ? sum(holds) / holds.length : null, dd: dd * lots, run: worst, lots };
 }
+
+// the quantity money is counted for: the units' own (RSI 52/32: 65 = 1 NIFTY lot, its size reads "1 lot (65)"), else the size
+function qtyOf() { return UNITS.qty || parseFloat(UNITS.size); }
 
 function holdText(ms) {
   if (ms == null) return "—";
@@ -417,7 +420,7 @@ function trendLink(x) {
 }
 
 function trendBacktestCard(list) {
-  const lots = parseFloat(UNITS.size), now = Date.now();
+  const lots = qtyOf(), now = Date.now();
   let total = 0, totalR = 0;
   const running = list.map((x) => (total += +x.net_pts * lots));
   const by = { stop: "SL", "1R": "SL at entry", "2R": "+1R lock", "3R": "+2R lock", trail: "trail", time: "3 days" };
@@ -442,27 +445,27 @@ function trendBacktestCard(list) {
 // older ones open the story over the live chart (story and numbers complete, no candles).
 const CHART_FROM = "2025-01-01";
 function rsi5232BacktestCard(list) {
-  const lots = parseFloat(UNITS.size);
+  const lots = qtyOf();
   let total = 0;
   const running = list.map((x) => (total += +x.net_pts * lots));
   const ist = (ms) => new Date(ms + 19800000).toISOString().slice(0, 10);
   const rows = list.map((x, i) => {
     const sid = encodeURIComponent(`rsi5232|bt|${x.n}`), last = ist(x.exit_ms);
     const href = last >= CHART_FROM ? `./?mode=replay&date=${last}&story=${sid}` : `./?mode=live&story=${sid}`;
-    return `<tr><td>${x.n}</td><td>${dt(x.entry_ms)}</td><td>${esc(x.side.toUpperCase())}</td><td>${dt(x.exit_ms)}</td>` +
-      `<td>${pts(x.net_pts)}</td><td>${usd(+x.net_pts * lots)}</td><td>${usd(running[i])}</td>` +
-      `<td><a href="${href}" title="The whole position told on the NIFTY chart: signal, the options, every day held, the result">story ↗</a></td></tr>`;
+    return `<tr><td>${x.n}</td><td><a href="${href}" title="The whole position told on the NIFTY chart: signal, the options, every day held, the result">story ↗</a></td>` +
+      `<td>${dt(x.entry_ms)}</td><td>${esc(x.side.toUpperCase())}</td><td>${dt(x.exit_ms)}</td>` +
+      `<td>${pts(x.net_pts)}</td><td>${usd(+x.net_pts * lots)}</td><td>${usd(running[i])}</td></tr>`;
   }).reverse().join("");
   return `<div class="card"><h2>Every backtest trade, as a story <small class="mute">(${list.length} trades, newest first)</small></h2>` +
-    `<div class="scroll"><table><thead><tr><th>#</th><th>Opened (IST)</th><th>Side</th><th>Closed</th><th>Pts</th><th>₹ (1 lot)</th><th>Running ₹</th><th></th></tr></thead><tbody>${rows}</tbody>` +
-    `<tfoot><tr><th colspan="4" style="text-align:right">Total</th><th>${pts(list.reduce((s, x) => s + +x.net_pts, 0))}</th><th>${usd(total)}</th><th></th><th></th></tr></tfoot></table></div>` +
+    `<div class="scroll"><table><thead><tr><th>#</th><th></th><th>Opened (IST)</th><th>Side</th><th>Closed</th><th>Pts</th><th>₹ (1 lot)</th><th>Running ₹</th></tr></thead><tbody>${rows}</tbody>` +
+    `<tfoot><tr><th colspan="5" style="text-align:right">Total</th><th>${pts(list.reduce((s, x) => s + +x.net_pts, 0))}</th><th>${usd(total)}</th><th></th></tr></tfoot></table></div>` +
     `<p class="mute"><small>NSE closing prices, after charges and slippage (doc 104 §4). “story” tells the trade in plain words: the signal candle, the option sold and the insurance bought, every day held (NIFTY, the options' prices, the money so far), each roll, the exit and the result — the same numbers as the backtest file. Trades before ${CHART_FROM.slice(0, 4)} open without candles (the chart's history starts then).</small></p></div>`;
 }
 
 function backtestTradesCard(list, market) {
   const source = market === "cl" ? "crude" : "coindcx";
   const base = AppLinks.home("/doc/") + `TradeGenomeSentinel/strategy_library/entries/ng-fvg-choch/research/natgas_choch_2026-11-04/results/backtest.html?source=${source}&rule=A&session=${encodeURIComponent("18:00-23:00")}`;
-  const lots = parseFloat(UNITS.size);
+  const lots = qtyOf();
   let total = 0;
   const running = list.map((x) => (total += +x.net_pts * lots));
   const rows = list.map((x, i) => `<tr><td>${i + 1}</td><td>${dt(x.entry_ms)}</td><td class="side-${x.side}">${x.side === "short" ? "▼ SELL" : "▲ BUY"}</td>` +

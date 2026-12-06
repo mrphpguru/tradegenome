@@ -484,7 +484,7 @@ const Story = (() => {
     const lbl = (x, y, t, col, anchor = "middle") => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" style="fill:${col}">${esc(t)}</text>`;
     const fmtK = (y) => `${y < 0 ? "−" : ""}₹${Math.abs(y) >= 1000 ? (Math.abs(y) / 1000).toFixed(Math.abs(y) >= 10000 ? 0 : 1) + "k" : Math.abs(Math.round(y))}`;
     if (c.kind === "money") {
-      body += `<line x1="${L}" x2="${L + w}" y1="${Y(0)}" y2="${Y(0)}" style="stroke:${v("rule")}"/>` + lbl(L + w + 4, Y(0) + 4, "₹0", v("ink-3"), "start");
+      body += `<line x1="${L}" x2="${L + w}" y1="${Y(0)}" y2="${Y(0)}" style="stroke:${v("rule")}"/>` + lbl(L, Y(0) - 4, "₹0", v("ink-3"), "start");
       c.series.forEach((x) => {
         const pts = x.points.map((p, i) => (p[2] == null ? null : [X(i), Y(p[2])])).filter(Boolean);
         if (!pts.length) return;
@@ -520,12 +520,12 @@ const Story = (() => {
       // a story over several days names the day of each step (x.when, e.g. "Tue 17 Mar · 2:15 PM") and its numbers (x.facts)
       const facts = (x.facts || []).map(([k, v, t]) => `<span>${esc(k)}<b class="${t > 0 ? "up" : t < 0 ? "dn" : ""}">${esc(v)}</b></span>`).join("");
       return grp + `<button type="button" class="ststep${x.when ? " w" : ""}${i === st.sel ? " on" : ""}${seen(x.at || x.ms) ? "" : " later"}" data-i="${i}">` +
-        `<span class="t">${x.n ? `<b class="stn">${x.n}</b> ` : ""}${esc(x.when || hm(x.at || x.ms))}</span><b>${esc(x.step)}${s.numbered ? ` <span class="stbell${x.ring ? " ring" : ""}">${x.ring ? "🔔 phone" : "silent"}</span>` : ""}</b>` +
+        `<span class="t">${x.n ? `<b class="stn">${x.n}</b> ` : ""}${esc(x.when || hm(x.at || x.ms))}</span><b>${esc(x.step)}${s.numbered && !s.no_bells ? ` <span class="stbell${x.ring ? " ring" : ""}">${x.ring ? "🔔 phone" : "silent"}</span>` : ""}</b>` +
         `<span class="d">${esc(x.text)}</span>${facts ? `<span class="stfx">${facts}</span>` : ""}</button>`;
     }).join("");
     const cur = curStep(), reached = new Set(seenSteps().map((x) => x.phase));
     const phaseBar = s.numbered ? `<div class="stphases">${s.phases.map((k) => `<span class="stph${cur && k === cur.phase ? " cur" : reached.has(k) ? " done" : cur && cur.phase === "ended" ? " never" : ""}">${PH[k]}</span>`).join("")}</div>` +
-      (cur ? `<div class="stnowline${cur.ring ? " act" : ""}"><b>NOW · ${hm(cur.at || cur.ms)} IST</b>${esc(cur.now)}</div>` : "") : "";
+      (cur ? `<div class="stnowline${cur.ring ? " act" : ""}"><b>NOW · ${cur.when ? esc(cur.when) : `${hm(cur.at || cur.ms)} IST`}</b>${esc(cur.now)}</div>` : "") : "";
     const checks = s.checks.map((c) => `<li class="${c.ok ? "ok" : "no"}">${c.ok ? "✓" : "✗"} ${esc(c.text)}</li>`).join("");
     const facts = s.facts.map((f) => `<div><span>${esc(f.name)}</span><b>${esc(f.value)}</b></div>`).join("");
     const layers = LAYERS.filter(([k]) => (k !== "ema" || s.series.length) && (!s.layers || s.layers.includes(k))).map(([k]) => `<label class="stlayer"><input type="checkbox" data-layer="${k}"${st.layers.has(k) ? " checked" : ""}> ${esc(layerName(k))}</label>`).join("");

@@ -770,4 +770,5 @@ def story(trade: dict, bars: list[dict], daily: dict[str, dict[str, float]]) -> 
             "phases": list(STORY_PHASES), "layers": ["setup", "steps"], "steps": steps, "lines": lines, "candles": candles, "touches": [], "boxes": [],
             "series": [], "levels": [], "path": [], "now": None, "checks": checks, "facts": facts,
             "bet": bet, "result": result, "legs": leg_table, "charts": charts, "words": words,
-            "net_pts": net, "net_inr": None if net is None else round(net * lot, 2), "source": trade["source"], "n": trade.get("n")}
+            "net_pts": net, "net_inr": None if net is None else round(net * lot, 2), "source": trade["source"], "n": trade.get("n"),
+            "no_bells": bt}  # a backtest trade rang no phone: the panel leaves out doc 102's ring / silent tags

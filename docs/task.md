@@ -1,6 +1,6 @@
 # task.md — the live hand-over (read first, update last)
 
-**Last updated:** 6 Dec 2026 (NIFTY chart fix; RSI 52/32 NIFTY live on paper) · **Rule (owner, 27 Nov):** several bots and Claude accounts work here on
+**Last updated:** 6 Dec 2026 (RSI 52/32 trade story; NIFTY chart fix; RSI 52/32 NIFTY live on paper) · **Rule (owner, 27 Nov):** several bots and Claude accounts work here on
 several machines. Everyone works from this page. **Start:** `git pull`, read this file, then the newest
 dated lines of `docs/TODO.md`, then check the feed is at 100% (`php artisan market:health-json` in the T40 live checkout, read-only; fix what is short). **End:** add a dated line to `docs/TODO.md`, rewrite the sections below
 so they're true, commit and push to `main`. Don't start work that isn't listed here or in `TODO.md`
@@ -39,7 +39,7 @@ Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_t
 
 ## Next, in order
 - **5 Dec: strategy report periods (owner: "yesterday, this week, last month, a day range"; day ends 05:30 CoinDCX / 15:30 NSE; default Since live).** Built on the Strategies page (doc 49 §9). NEXT (owner's plan): owner uses it during analysis and every new question goes into doc 49 §9 as a candidate view; then Lens answers "how did crude do yesterday" with the same period code; open gaps: many untaken setups have no reason, market condition (trend/range, news) not on every signal.
-- **6 Dec: RSI 52/32 trade story — MOCKUP waiting for the owner's OK** (`docs/AiBot/TradeGenomeSentinel/mockups/104_rsi5232_trade_story_mockup.html`, trade 149, real numbers; 3 questions in it). After the OK: Story view build per doc 102 §3 + parity test vs backtest_d30.csv.
+- **6 Dec: RSI 52/32 trade story — BUILT + deployed (owner: "do end to end work").** Every backtest trade (173) and paper position opens a plain-words Story on the NIFTY chart (doc 104 §3): Strategies page → RSI 52/32 → "Every backtest trade, as a story" → story ↗. Trade 149 = the backtest CSV to the paisa (test). Owner to look at it and say what to change; mockup questions taken at their defaults (3:30 PM close fills, mid-days before charges).
 - **6 Dec: NIFTY chart fix (owner screenshot: "CoinDCX", LIVE on a Sunday, London/Asia lines).** On main: label "NSE · Nifty 50", grey CLOSED chip, "NSE closed · opens Mon 09:15", no FX sessions / Asia H/L on NSE. Gold unchanged (owner question open: gold CLOSED at weekends?).
 - **4 Dec: NIFTY LIVE as a chart (doc 103 steps 1-7 DONE, e124d52f).** /s/nifty/ on 8780: minutes from instrument_bars,
   NSE calendar, viewer from 1 Jan 2025. BTC / ETH viewers PAUSED (owner: the T40 swaps; price alerts, SL, close, trail,

@@ -303,7 +303,7 @@ def build_baseline(sid: str, market: str) -> Path:
 # after NSE charges. There is no stop, so no risk and no R. The baseline is the research backtest at NSE closing
 # prices (its signals are the live engine's, 172 of 173 identical; doc 104 §5). Money is rupees for 1 lot.
 
-RSI5232_UNITS = {"dp": 2, "size": "1 lot (65)", "fee": "NSE charges", "cur": "₹"}
+RSI5232_UNITS = {"dp": 2, "size": "1 lot (65)", "qty": 65, "fee": "NSE charges", "cur": "₹"}
 RSI5232_DEV_END = "2025-01-01"  # PREREGISTRATION.md: development to 31 Dec 2024, confirmation after
 
 

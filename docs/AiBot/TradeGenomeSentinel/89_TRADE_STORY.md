@@ -63,6 +63,7 @@ trade in the same shape, and the view, panel and replay are shared.
 | EMA5 | `ema5.story_of` | gap candles **G** with their size above / below EMA5, the return candle (its % past the EMA), the confirm candle, "Ready if ≤" and "Cancel ≥" levels, the SL from the setup's own high / low + buffer, the 1R target |
 | EMA5 near miss | `ema5.story_of` (`ema5_near|…`) | the same, gaps **g** under the filter in grey, "⚪ Not a setup" in the panel, the gap check ✗, the trade followed as if taken (recorded only) |
 | EMA buy 15M | `emabuy.story_of` | EMA5's story on 15M / EMA34, plus its own trade: the ATR skip check, 1R (no target: the SL goes to the entry), the 3-candle 15M trail as the SL path |
+| RSI 52/32 NIFTY options | `rsi5232.story` (NIFTY, doc 104 §3) | the signal and exit 1H candles outlined, each option's strike as a segment from its opening to its closing candle; the panel tells every day held in plain words (NIFTY, distance to the sold strike, both options' NSE closing prices, money so far), the bet, the result with / without the insurance, each option = the backtest file, money-by-day and RSI charts |
 | FVG after CHoCH | `Engine.story_of` (natgas, crude) | the swing broken (HL / LH) with the CHoCH level, the 15M CHoCH candle, the swing the SL sits beyond, the 3M FVG box, the limit in its middle, the 1R target; place / fill / result / cancel / no trade / skipped steps |
 
 **Sources.** The minutes are the loop's own: EMA5 uses 3 days of the recorder, EMA buy 7 days, FVG its 21 days, and
