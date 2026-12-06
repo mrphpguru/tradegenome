@@ -24,4 +24,6 @@ costs. New option strategies extend options/ and the rsi5232 strike helpers. Rel
 view (doc 104 §3): `alerts/rsi5232.story()`, bhavcopy closes `options/kotak_chain.closes()`, viewer `_story_rsi5232`,
 story.js options parts (bet, result, legs, charts, words — any option engine may send them). Signal times: the RSI
 candle closing at 14:15 is the 13:15 bucket. Parity test: trade 149 = CSV to the paisa. Related: [[chart-story-doc102]]. Story views (6 Dec): KEY DAYS by default (keydays-0.1,
-why + quiet days), Every day, Hour by hour (option prices only where captured or NSE close — never filled in).
+why + quiet days), Every day, Hour by hour (option prices only where captured or NSE close — never filled in). Position box (6 Dec): follows the replay clock; latest
+REAL price per option with its source; best/worst only from fills + NSE closes (never mix a live capture with another
+leg's older close). NIFTY Play skips closed hours and continues into the next day.

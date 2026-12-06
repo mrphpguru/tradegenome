@@ -4325,6 +4325,29 @@ function sessionNext(t) {
   return nx ? nx.ct : null;
 }
 
+// a positional trade spans days (owner 6 Dec 2026): on an exchange market Play goes on into the next trading day by itself
+// (the next day with candles, up to a week ahead) and keeps playing; it stops where the replay data ends
+let playHop = false;
+async function playNextDay() {
+  if (!S.exch || playHop) return;
+  playHop = true;
+  try {
+    let d = S.day.date;
+    for (let i = 0; i < 7; i++) {
+      d = Replay.shiftDay(d, 1);
+      if (Replay.sourceFor(d, S.meta.live.gated_last_day, S.meta.live.enabled) === "none") break;
+      const start = Date.parse(d + "T00:00:00Z") / 1000;
+      if (!(await loadDay(d, start))) continue;
+      const first = sessionNext(start);
+      if (first === null) continue;
+      setAsOfSec(first);
+      if (!S.timer) $("play").click();
+      return;
+    }
+    $("pickmsg").textContent = "The replay data ends here.";
+  } finally { playHop = false; }
+}
+
 function replayEnd() {
   const m = (S.day && S.day.bars["1M"]) || [], last = m.length ? m[m.length - 1].ct : null;
   return S.day.source === "live" && last ? Math.min(S.day.end, last) : S.day.end;
@@ -5048,13 +5071,13 @@ async function init() {
       if (v.startsWith("r")) {  // real time × the factor: the clock moves in seconds, candles form inside the minute
         if (S.asOf >= replayEnd()) { $("play").click(); if (S.day.source === "live") $("pickmsg").textContent = "The replay reached now: ● Live shows the market from here."; return; }
         const t = S.asOf + 0.25 * +v.slice(1), open = sessionNext(t);
-        if (open === null) { setAsOfSec(replayEnd()); $("play").click(); return; }
+        if (open === null) { $("play").click(); playNextDay(); return; }
         setAsOfSec(open);
         return;
       }
       if (+$("slider").value >= +$("slider").max) { $("play").click(); if (S.day.source === "live") $("pickmsg").textContent = "The replay reached now: ● Live shows the market from here."; return; }
       const next = S.day.start + (+$("slider").value + +v) * 180, open = sessionNext(next);
-      if (open === null) { setAsOf(+$("slider").max); $("play").click(); return; }  // the session's last candle has closed
+      if (open === null) { $("play").click(); playNextDay(); return; }  // the session's last candle has closed: on to the next day
       if (open !== next) setAsOfSec(open); else setAsOf(+$("slider").value + +v);
     }, 250);
     $("play").innerHTML = '❚❚<span class="lbl"> Pause</span>';

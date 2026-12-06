@@ -583,20 +583,23 @@ const Story = (() => {
   // never filled in), its P&L, the total, without the insurance, the best and worst so far. Like a broker's positions.
   const inr = (v) => `${v < 0 ? "−" : v > 0 ? "+" : ""}₹${Math.round(Math.abs(v)).toLocaleString("en-IN")}`;
   const when = (ms) => { const d = new Date(ms + 19800000); return `${d.toUTCString().slice(5, 11)} ${d.toISOString().slice(11, 16)}`; };
-  function pnlAt(P, t, soldOnly = false) {  // points per lot at time t (ms), before charges; null when an open option has no price yet
+  // closesOnly: only fills and NSE closes — every option priced at the same moment (a live capture of one option beside
+  // another's older close would show a swing that never happened); used for best / worst and the P&L line
+  const dayEnd = (p) => p[2] === "fill" || p[2] === "NSE close";
+  function pnlAt(P, t, soldOnly = false, closesOnly = false) {  // points per lot at time t (ms), before charges; null when an open option has no price yet
     let tot = 0;
     for (const lg of P.legs) {
       if (soldOnly && lg.role !== "sold") continue;
       if (lg.open_ms > t) continue;
-      const px = [...lg.prices].reverse().find((p) => p[0] <= t);
+      const px = [...lg.prices].reverse().find((p) => p[0] <= t && (!closesOnly || dayEnd(p)));
       if (!px) return null;
       tot += lg.role === "sold" ? lg.open_px - px[1] : px[1] - lg.open_px;
     }
     return tot;
   }
-  function pnlSeries(P) {  // every moment a price changed, with the P&L then (with and without the insurance)
-    const ts = [...new Set(P.legs.flatMap((lg) => lg.prices.map((p) => p[0])))].sort((a, b) => a - b);
-    return ts.map((t) => [t, pnlAt(P, t), pnlAt(P, t, true)]).filter((x) => x[1] != null);
+  function pnlSeries(P) {  // every day end and fill, with the P&L then (with and without the insurance)
+    const ts = [...new Set(P.legs.flatMap((lg) => lg.prices.filter(dayEnd).map((p) => p[0])))].sort((a, b) => a - b);
+    return ts.map((t) => [t, pnlAt(P, t, false, true), pnlAt(P, t, true, true)]).filter((x) => x[1] != null);
   }
   function posHtml(s) {
     const P = s.position;
@@ -607,8 +610,9 @@ const Story = (() => {
     const rows = P.legs.filter((lg) => lg.open_ms <= t).map((lg) => {
       const px = [...lg.prices].reverse().find((p) => p[0] <= t), closed = lg.close_ms != null && lg.close_ms <= t;
       const v = px ? (lg.role === "sold" ? lg.open_px - px[1] : px[1] - lg.open_px) : null;
-      const src = !px ? "no price yet" : closed && px[2] === "fill" ? `closed ${when(px[0])}` : px[2] === "fill" ? `opened ${when(px[0])}` :
-        px[2] === "NSE close" ? `NSE close ${when(px[0]).slice(0, 6)}` : `live ${px[2] === "kotak" ? "Kotak" : "SmartAPI"} ${when(px[0]).slice(7)}`;
+      const at = px ? px[3] || px[0] : null;  // the price's real time (a 15:30 close sits on the 15:15 candle)
+      const src = !px ? "no price yet" : closed && px[2] === "fill" ? `closed ${when(at)}` : px[2] === "fill" ? `opened ${when(at)}` :
+        px[2] === "NSE close" ? `NSE close ${when(at).slice(0, 6)}` : `live ${px[2] === "kotak" ? "Kotak" : "SmartAPI"} ${when(at).slice(7)}`;
       return `<div class="stposr${closed ? " shut" : ""}"><span class="sttag ${lg.role === "sold" ? "sell" : "buy"}">${lg.tag}</span><b>${esc(lg.name)}</b>` +
         `<span class="m">1 lot (${lot}) · in ${lg.open_px.toFixed(2)} → ${closed ? "out" : "now"} <b>${px ? px[1].toFixed(2) : "—"}</b> <small>${esc(src)}</small></span>` +
         `<span class="m ${tone(v || 0)}">${v == null ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(2)} pts · ${inr(v * lot)}`}</span></div>`;
@@ -625,7 +629,7 @@ const Story = (() => {
       (nf ? `<div class="stposn">NIFTY <b>${nf[1].toLocaleString("en-IN", { minimumFractionDigits: 2 })}</b>${dist != null ? ` · ${Math.round(Math.abs(dist)).toLocaleString("en-IN")} points ${(dist >= 0) === (P.side === "PE") ? "above" : "below"} our ${esc(k)}` : ""}</div>` : "") +
       rows + tot +
       `<div class="stposx"><span>Without the insurance <b class="${tone(bare || 0)}">${bare == null ? "—" : inr(bare * lot)}</b></span>` +
-      `<span>Best so far <b class="${tone(best || 0)}">${best == null ? "—" : inr(best * lot)}</b></span><span>Worst so far <b class="${tone(worst || 0)}">${worst == null ? "—" : inr(worst * lot)}</b></span></div>` +
+      `<span>Best day-end so far <b class="${tone(best || 0)}">${best == null ? "—" : inr(best * lot)}</b></span><span>Worst day-end so far <b class="${tone(worst || 0)}">${worst == null ? "—" : inr(worst * lot)}</b></span></div>` +
       posChart(P, t) + `<p class="stfoot">Prices are the latest real ones at the replay time (a fill, NSE's close, or a live capture), never filled in. Before charges until the close.</p></div>`;
   }
   // the options and the P&L over the trade's life, with a cursor at the replay time
@@ -645,7 +649,7 @@ const Story = (() => {
       body += `<polyline fill="none" points="${pts}" style="stroke:${v(lg.role === "sold" ? "hold" : "accent")};stroke-width:1.8${lg.role === "sold" ? "" : ";stroke-dasharray:4 3"}"/>`;
     }
     body += `<polyline fill="none" points="${ser.map((x) => `${X(x[0]).toFixed(1)},${Yp(x[1] * P.lot).toFixed(1)}`).join(" ")}" style="stroke:${v("ink")};stroke-width:2"/>`;
-    const cx = X(t), cur = pnlAt(P, t);
+    const cx = X(t), cur = pnlAt(P, t, false, true);
     body += `<line x1="${cx.toFixed(1)}" x2="${cx.toFixed(1)}" y1="${T - 4}" y2="${H - B}" style="stroke:${v("accent")};stroke-width:1.5"/>`;
     if (cur != null) body += `<circle cx="${cx.toFixed(1)}" cy="${Yp(cur * P.lot).toFixed(1)}" r="3.5" style="fill:${cur < 0 ? v("stop") : v("go")}"/>`;
     const lbl = (x, y, tx, col, a = "start") => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${a}" style="fill:${col}">${esc(tx)}</text>`;

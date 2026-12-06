@@ -822,7 +822,8 @@ def story(trade: dict, bars: list[dict], daily: dict[str, dict[str, float]],
     prev_c = None
     # each option's own price points over the trade (owner 6 Dec: "as the trade progresses I must see the options and the
     # P&L"): its fills, every NSE close, and a live capture per hour where one exists — never a filled-in price
-    leg_px: list[list[list]] = [[[mark(lg["open_ms"]), lg["open_px"], "fill"]] for lg in legs]
+    # each point: [chart time (the candle it sits on), price, source, real time (shown on the page)]
+    leg_px: list[list[list]] = [[[mark(lg["open_ms"]), lg["open_px"], "fill", lg["open_ms"]]] for lg in legs]
     for b in bars:
         d = ist_date(b["open_ms"])
         if not (open_d <= d <= last_d):
@@ -838,11 +839,11 @@ def story(trade: dict, bars: list[dict], daily: dict[str, dict[str, float]],
             if b["close_ms"] >= day_close_ms(d) and (daily.get(d.isoformat()) or {}).get(leg_key(lg)) is not None:
                 opts.append([nm, daily[d.isoformat()][leg_key(lg)], "NSE close"])  # the day's last hour: the price the backtest uses
                 if mark(day_close_ms(d)) > leg_px[li][-1][0] and (not lg.get("close_ms") or day_close_ms(d) < lg["close_ms"]):
-                    leg_px[li].append([mark(day_close_ms(d)), daily[d.isoformat()][leg_key(lg)], "NSE close"])
+                    leg_px[li].append([mark(day_close_ms(d)), daily[d.isoformat()][leg_key(lg)], "NSE close", day_close_ms(d)])
             elif got:
                 opts.append([nm, got[-1][1], got[-1][2]])
                 if got[-1][0] > leg_px[li][-1][0]:
-                    leg_px[li].append([got[-1][0], got[-1][1], got[-1][2]])
+                    leg_px[li].append([got[-1][0], got[-1][1], got[-1][2], got[-1][0]])
             else:
                 opts.append([nm, None, None])
         hours.append({"ms": b["open_ms"], "close_ms": b["close_ms"], "day": f"{d:%a %d %b}", "when": _when(b["close_ms"]).split(" · ")[1],
@@ -852,7 +853,7 @@ def story(trade: dict, bars: list[dict], daily: dict[str, dict[str, float]],
         prev_c = b["close"]
     for lg, px in zip(legs, leg_px):
         if lg.get("close_ms") and lg.get("close_px") is not None:
-            px.append([mark(lg["close_ms"]), lg["close_px"], "fill"])
+            px.append([mark(lg["close_ms"]), lg["close_px"], "fill", lg["close_ms"]])
     position = {"lot": lot, "side": side, "start_ms": mark(t0), "end_ms": mark(t1) if t1 else None, "net": net,
                 "legs": [{"name": _opt(lg), "role": lg["role"], "tag": "SOLD" if lg["role"] == "sold" else "BOUGHT",
                           "open_ms": mark(lg["open_ms"]), "open_px": lg["open_px"],

@@ -394,7 +394,8 @@ def test_the_position_at_any_time_is_built_from_real_prices_and_closes_at_the_ba
     assert P["lot"] == 65 and P["net"] == -63.27 and P["start_ms"] < P["end_ms"]
     for lg in P["legs"]:
         px = lg["prices"]
-        assert px[0] == [lg["open_ms"], lg["open_px"], "fill"] and px[-1] == [lg["close_ms"], lg["close_px"], "fill"]
+        assert px[0][:3] == [lg["open_ms"], lg["open_px"], "fill"] and px[-1][:3] == [lg["close_ms"], lg["close_px"], "fill"]
+        assert px[0][3] == lg["open_ms"] + 60_000 and px[-1][3] == lg["close_ms"] + 60_000  # shown at 15:30, drawn on the 15:15 candle
         assert [p[0] for p in px] == sorted(p[0] for p in px) and {p[2] for p in px} <= {"fill", "NSE close", "kotak", "smartapi"}
         assert round((lg["open_px"] - px[-1][1]) if lg["role"] == "sold" else (px[-1][1] - lg["open_px"]), 2) == lg["gross"]
     assert round(sum(lg["gross"] for lg in P["legs"]), 2) == -53.25  # before charges; −63.27 after (the CSV)
