@@ -761,9 +761,19 @@ class Handler(BaseHTTPRequestHandler):
             day0 = lambda ms: ms - (ms + 19_800_000) % 86_400_000 + 33_300_000  # noqa: E731 - 09:15 IST of ms's IST day
             intraday = kotak_chain.captured(conn, [(lg["expiry"], lg["strike"], lg["typ"], day0(lg["open_ms"]),
                                                     (lg.get("close_ms") or int(now * 1000)) + 60_000) for lg in trade["legs"]])
+            live = {}
+            if trade["source"] == "paper":  # an open paper option: its Kotak quote now (sidecar; 5 s at most, else none)
+                from functools import partial
+                for lg in (x for x in trade["legs"] if not x.get("close_ms")):
+                    try:
+                        q = kotak_chain.one(conn, date.fromisoformat(lg["expiry"]), lg["strike"], lg["typ"], get=partial(kotak_chain.quotes, timeout=5))
+                    except Exception:  # noqa: BLE001 - no quote: the latest close / capture stands, labelled as such
+                        q = None
+                    if q and q.get("ltp"):
+                        live[rsi5232.leg_key(lg)] = (int(time.time() * 1000), float(q["ltp"]), "kotak live")
         finally:
             conn.close()
-        st = rsi5232.story(trade, bars, daily, intraday)
+        st = rsi5232.story(trade, bars, daily, intraday, live)
         first = p.viewer_from or p.history_start
         if t0 < int(first.timestamp() * 1000):
             st["note"] = (f"This trade is older than the chart's history (from {first:%d %b %Y}): each day's candles are read from the "

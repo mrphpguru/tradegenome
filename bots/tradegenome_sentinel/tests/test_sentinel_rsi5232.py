@@ -528,3 +528,21 @@ def test_v02_baseline_is_the_tested_rule_with_real_charges():
         assert min(lg["open_ms"] for lg in legs) == base["trades"][n - 1]["entry_ms"]
         assert round(sum(lg["net_pts"] for lg in legs), 2) == float(base["trades"][n - 1]["net_pts"])
 
+
+
+def test_position_now_is_the_latest_real_price_of_each_option_and_its_pnl():
+    """Owner 6 Dec 2026 (compact Strategies page): "Position now" shows each option's price now, its P&L and the total —
+    from the story's own price points (one owner, rsi5232.position_now); an open paper option takes a live quote."""
+    _, st = _story149()
+    n = st["position"]["now"]
+    assert n["pnl_pts"] == -53.25 and n["pnl_inr"] == -3461.25 and all(l["closed"] for l in n["legs"])  # = the legs' gross
+    assert [l["price"] for l in n["legs"]] == [724.6, 61.05, 423.15]
+    legs = [R.leg("sold", "PE", date(2027, 3, 30), 25_000.0, "t1", ist_ms(2026, 12, 7, 10, 20), {"bid": 300.0, "ask": 302.0}),
+            R.leg("hedge", "PE", date(2026, 12, 29), 24_500.0, "t2", ist_ms(2026, 12, 7, 10, 20), {"bid": 40.0, "ask": 41.0})]
+    bars = R.hourly(_minutes_with_signals(date(2026, 10, 26), date(2026, 12, 8), (date(2026, 12, 7), 9, 15), (date(2099, 1, 1), 9, 15)), CAL)
+    now = ist_ms(2026, 12, 8, 11, 42)
+    st2 = R.story({"source": "paper", "n": None, "side": "PE", "legs": legs, "spot": 25_600.0}, bars, {},
+                  live={"2027-03-30|25000|PE": (now, 280.0, "kotak live"), "2026-12-29|24500|PE": (now, 36.5, "kotak live")})
+    n2 = st2["position"]["now"]
+    assert [(l["price"], l["src"], l["at_ms"], l["closed"]) for l in n2["legs"]] == [(280.0, "kotak live", now, False), (36.5, "kotak live", now, False)]
+    assert n2["pnl_pts"] == round((300.0 - 280.0) + (36.5 - 41.0), 2) == 15.5 and n2["pnl_inr"] == 1007.5

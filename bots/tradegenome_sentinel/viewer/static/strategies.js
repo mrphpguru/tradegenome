@@ -179,8 +179,35 @@ function healthLine(h) {
     (h.checks && h.checks.length ? `<details class="hlx"><summary>${h.checks.length} check${h.checks.length > 1 ? "s" : ""}</summary><ul class="checks">${h.checks.map((c) => `<li><span class="light l-${c.level}"></span>${esc(c.text)}</li>`).join("")}</ul></details>` : "") + `</div></div>`;
 }
 
-function positionCard(p, engine, market) {
+// an open options position: its latest real prices and P&L, from the story engine (one owner: rsi5232.position_now — each
+// option's newest fill / NSE close / capture / live Kotak quote, never filled in)
+async function optionsNow(x) {
+  try {
+    const d = await get(`/api/story?id=${encodeURIComponent(`rsi5232|${x.key}`)}`);
+    return d.story && d.story.position && d.story.position.now;
+  } catch (e) { return null; }
+}
+
+function nowLegs(n) {
+  const lot = qtyOf(), src = (l) => {
+    const t = new Date(l.at_ms + IST).toISOString();
+    return l.closed && l.src === "fill" ? `closed ${t.slice(8, 10)}-${t.slice(5, 7)}` : l.src === "fill" ? `opened ${t.slice(8, 10)}-${t.slice(5, 7)} ${t.slice(11, 16)}`
+      : l.src === "NSE close" ? `NSE close ${t.slice(8, 10)}-${t.slice(5, 7)}` : `${String(l.src).startsWith("kotak") ? "live Kotak" : "live SmartAPI"} ${t.slice(11, 16)}`;
+  };
+  return n.legs.map((l) => `<div class="leg${l.closed ? " shut" : ""}"><span class="tag ${l.role === "sold" ? "sell" : "buy"}">${esc(l.tag)}</span><b>${esc(l.name)}</b>` +
+    `<span class="m">in ${(+l.open_px).toFixed(2)} → ${l.closed ? "out" : "now"} <b>${(+l.price).toFixed(2)}</b> <small>${esc(src(l))}</small></span>` +
+    `<span class="m">${pts(l.pnl_pts)} pts · ${m0(l.pnl_pts * lot)}</span></div>`).join("") +
+    `<div class="pnl"><span>P&amp;L now <small class="mute">before charges</small></span><b>${m0(n.pnl_inr)}</b><small class="mute">${pts(n.pnl_pts)} pts × ${lot}</small></div>`;
+}
+
+async function positionCard(p, engine, market) {
   const open = p ? p.setups.filter((x) => x.status === "open" && !x.skipped) : [];
+  if (engine === "rsi5232" && open.length && open[0].key) {
+    const n = await optionsNow(open[0]);
+    if (n) {
+      return `<div class="card"><h2>Position now</h2><div class="ph"><b>${esc(open[0].side.toUpperCase())}</b> since ${dt(open[0].entry_ms)} IST ${tradeLink(engine, open[0], market)}</div>${nowLegs(n)}</div>`;
+    }
+  }
   let body;
   if (!open.length) {
     const last = p && p.setups.find((x) => x.status === "win" || x.status === "loss");
@@ -255,7 +282,7 @@ async function detail(id, market) {
       `Next steps: backtest it on this market's history, then add a baseline and switch the live engine on.</p></div>`;
   }
   // the first screen: the real things
-  html += healthLine(h) + `<div class="top">` + positionCard(p, s.engine, market) + numbersCard(b, p, real) +
+  html += healthLine(h) + `<div class="top">` + (await positionCard(p, s.engine, market)) + numbersCard(b, p, real) +
     (await versionsCard(s, market, reg)) + latestCard(p, d, s.engine, market) + `</div>`;
   if (P) html += fold(`${P.label}`, "the period in detail", periodCard(P, b), true);
   // everything else, folded (closed by default; one tap opens)

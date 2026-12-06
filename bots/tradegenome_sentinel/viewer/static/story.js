@@ -617,7 +617,7 @@ const Story = (() => {
       const v = px ? (lg.role === "sold" ? lg.open_px - px[1] : px[1] - lg.open_px) : null;
       const at = px ? px[3] || px[0] : null;  // the price's real time (a 15:30 close sits on the 15:15 candle)
       const src = !px ? "no price yet" : closed && px[2] === "fill" ? `closed ${when(at)}` : px[2] === "fill" ? `opened ${when(at)}` :
-        px[2] === "NSE close" ? `NSE close ${when(at).slice(0, 6)}` : `live ${px[2] === "kotak" ? "Kotak" : "SmartAPI"} ${when(at).slice(7)}`;
+        px[2] === "NSE close" ? `NSE close ${when(at).slice(0, 6)}` : `live ${String(px[2]).startsWith("kotak") ? "Kotak" : "SmartAPI"} ${when(at).slice(7)}`;
       return `<div class="stposr${closed ? " shut" : ""}"><span class="sttag ${lg.role === "sold" ? "sell" : "buy"}">${lg.tag}</span><b>${esc(lg.name)}</b>` +
         `<span class="m">1 lot (${lot}) · in ${lg.open_px.toFixed(2)} → ${closed ? "out" : "now"} <b>${px ? px[1].toFixed(2) : "—"}</b> <small>${esc(src)}</small></span>` +
         `<span class="m ${tone(v || 0)}">${v == null ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(2)} pts · ${inr(v * lot)}`}</span></div>`;

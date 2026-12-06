@@ -118,7 +118,7 @@ Owner, with a phone screenshot: "the full page is options, nothing real to see �
 every strategy page (`viewer/static/strategies.js` `detail()`): a one-line header (‹ Strategies · name · version · status ·
 since · (i) with the page's purpose), two dropdowns — **Market** (only the markets where the strategy is tested or live;
 the untested ones are named inside) and **Period** (presets + custom range) — then the first screen: health light (its
-checks folded), **Position now** (open legs / entry-stop-target, or "Flat · waiting for the next signal"), **Backtest ·
+checks folded), **Position now** (options: each leg's latest real price with its source and time — a live Kotak quote for an open paper position — P&L per leg and the total ₹ before charges, from `rsi5232.position_now`; other strategies: entry · stop · target; or "Flat · waiting for the next signal"), **Backtest ·
 paper · real** (trades · win · net · worst fall), **Versions** side by side when a strategy has more than one (matched by
 name: "X" and "X v0.2"), **Latest trades** (paper, else backtest) with story / chart links. Everything else is kept and
 folded (closed by default): rules + evidence + version history, expected vs live + your real trades, by month / by

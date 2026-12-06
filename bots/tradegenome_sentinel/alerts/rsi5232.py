@@ -492,13 +492,31 @@ def _gross(lg: dict, price: float) -> float:
     return (lg["open_px"] - price) if lg["role"] == "sold" else (price - lg["open_px"])
 
 
+def position_now(position: dict) -> dict:
+    """The position at its latest real prices (the Strategies page's "Position now"; the story's box shows any replay
+    time): each option's newest price point (a fill, an NSE close, a capture, a live quote — never filled in), its P&L in
+    points before charges, and the total in points and rupees."""
+    lot, rows, tot = position["lot"], [], 0.0
+    for lg in position["legs"]:
+        last = lg["prices"][-1]
+        closed = lg["close_ms"] is not None
+        pnl = (lg["open_px"] - last[1]) if lg["role"] == "sold" else (last[1] - lg["open_px"])
+        tot += pnl
+        rows.append({"name": lg["name"], "role": lg["role"], "tag": lg["tag"], "open_px": lg["open_px"], "price": last[1],
+                     "src": last[2], "at_ms": last[3] if len(last) > 3 else last[0], "closed": closed, "pnl_pts": round(pnl, 2)})
+    return {"legs": rows, "pnl_pts": round(tot, 2), "pnl_inr": round(tot * lot, 2),
+            "at_ms": max((r["at_ms"] for r in rows), default=None), "before_charges": True}
+
+
 def story(trade: dict, bars: list[dict], daily: dict[str, dict[str, float]],
-          intraday: dict[str, list[tuple[int, float, str]]] | None = None) -> dict:
+          intraday: dict[str, list[tuple[int, float, str]]] | None = None,
+          live: dict[str, tuple[int, float, str]] | None = None) -> dict:
     """The Story view of one RSI 52/32 position.
     trade: {source 'backtest' | 'paper', n (backtest trade number) | None, side 'PE' | 'CE', legs (paper shape, rolls
     included, oldest first), joined}. bars: NIFTY hourly candles (open / high / low / close), from well before the
     entry (the RSI needs ~100 candles) to the end. daily: {'YYYY-MM-DD': {leg_key: NSE closing price}}.
-    intraday: {leg_key: [(ms, price, source)]} — the live captures where they exist (hour by hour); never filled in."""
+    intraday: {leg_key: [(ms, price, source)]} — the live captures where they exist (hour by hour); never filled in.
+    live: {leg_key: (ms, price, source)} — a quote taken now for each OPEN option (a paper position's price now)."""
     legs, side, bt = trade["legs"], trade["side"], trade["source"] == "backtest"
     put = side == "PE"
     word = "put" if put else "call"
@@ -871,12 +889,16 @@ def story(trade: dict, bars: list[dict], daily: dict[str, dict[str, float]],
     for lg, px in zip(legs, leg_px):
         if lg.get("close_ms") and lg.get("close_px") is not None:
             px.append([mark(lg["close_ms"]), lg["close_px"], "fill", lg["close_ms"]])
+        elif live and leg_key(lg) in live and live[leg_key(lg)][0] > px[-1][0]:  # an open option: its quote now
+            q = live[leg_key(lg)]
+            px.append([q[0], q[1], q[2], q[0]])
     position = {"lot": lot, "side": side, "start_ms": mark(t0), "end_ms": mark(t1) if t1 else None, "net": net,
                 "legs": [{"name": _opt(lg), "role": lg["role"], "tag": "SOLD" if lg["role"] == "sold" else "BOUGHT",
                           "open_ms": mark(lg["open_ms"]), "open_px": lg["open_px"],
                           "close_ms": mark(lg["close_ms"]) if lg.get("close_ms") else None, "close_px": lg.get("close_px"),
                           "gross": lg.get("gross_pts"), "prices": px} for lg, px in zip(legs, leg_px)],
                 "nifty": [[h["close_ms"], h["close"]] for h in hours]}
+    position["now"] = position_now(position)
     charts.insert(1, {"kind": "prices", "title": "Option prices day by day",
                       "note": "Each option's price from its opening to its closing: NSE closing prices, plus the hours we captured live.",
                       "series": [{"name": ("Sold " if lg["role"] == "sold" else "Insurance ") + _opt(lg), "tone": "hold" if lg["role"] == "sold" else "accent",

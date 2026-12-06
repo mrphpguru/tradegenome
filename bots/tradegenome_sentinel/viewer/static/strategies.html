@@ -182,6 +182,8 @@
   .tag { font-weight: 600; padding: 2px 7px; border-radius: var(--r-sm); } .tag.sell { background: var(--hold-bg); color: var(--hold); } .tag.buy { background: var(--accent-bg); color: var(--accent); }
   table.nums th, table.nums td { padding: 6px 4px; white-space: nowrap !important; } table.nums tr.this td { background: var(--accent-bg); }
   .card table.nums { display: table !important; }  /* the first-screen tables fit a phone: no inner scroll */
+  .leg.shut { opacity: .6; } .pnl { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--rule); }
+  .pnl b { font-size: 20px; font-variant-numeric: tabular-nums; } .pnl span { font-size: 13px; }
   .tr { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 7px 0; border-top: 1px solid var(--rule); font-size: 13px; } .tr:first-of-type { border-top: 0; }
   .folds { margin-top: 4px; } details.fold { border: 1px solid var(--rule); border-radius: var(--r-lg); background: var(--s1); margin-bottom: 8px; }
   details.fold > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 12px 14px; min-height: 46px; }
