@@ -74,6 +74,14 @@ the contract becomes one of the three nearest monthlies; NIFTY options trade to 
     top left. Never filled in: best / worst and the P&L line use only fills and NSE closes (every option priced at the
     same moment). Panel chart "Option prices day by day". Data: story `position` (each leg's price points) + `charts`
     kind "prices".
+  - **The story ends at the exit signal (owner 6 Dec 2026, trade 21: "what is point 5? The story ends at point 4. New
+    entry we have to plan"):** the exit signal and the closing of both options are ONE step, "Exit signal · closed", on
+    the signal candle. A backtest says its prices honestly: NSE's 3:30 PM close that day (only closing prices exist for
+    these options before June 2026); paper closes at the signal with live bid/ask and shows the fill time. Then **"What
+    next"** on the same candle (no second mark): the next trade the rule opens at that signal (no., sold option and
+    insurance with prices; "Next trade's story ↗"), or for **v0.2** "sits this signal out: the signal before it was only
+    N days earlier (≤ 5) … the next trade opens on <day>". Trade totals unchanged (tests). `rsi5232._what_next`; the
+    viewer passes the next backtest trade.
   - **Opens from:** Strategies page → "Every backtest trade, as a story" → "story ↗" (Replay on the trade's last day;
     trades before 2025 open without candles — the chart's history starts 1 Jan 2025) · the paper card's "Show on chart"
     (`rsi5232|<PE|CE>|<signal ms>`, Live). Trades before 2025 (6 Dec): the NIFTY viewer keeps candles from 1 Jan 2025 in

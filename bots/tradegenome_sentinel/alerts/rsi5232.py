@@ -508,15 +508,48 @@ def position_now(position: dict) -> dict:
             "at_ms": max((r["at_ms"] for r in rows), default=None), "before_charges": True}
 
 
+def _what_next(ext: dict | None, sig_all: list[dict], put: bool, nxt: dict | None, skip_days: int | None, bt: bool) -> dict | None:
+    """The rule's move at the exit signal: the next trade it opens there, or (version 0.2) sitting out a quick flip."""
+    new = "call" if put else "put"
+    gap = None
+    if ext is not None:
+        before = [x for x in sig_all if x["ms"] < ext["ms"]]
+        gap = (ist_date(ext["ms"]) - ist_date(before[-1]["ms"])).days if before else None
+    link = {"story": nxt["story"], "date": nxt.get("date")} if nxt and nxt.get("story") else None
+    if skip_days and gap is not None and gap <= skip_days:
+        later = f" The next trade opens on {nxt['when']}." if nxt and nxt.get("when") else ""
+        return {"text": (f"Version 0.2 sits this signal out: the signal before it was only {gap} day{'s' if gap != 1 else ''} earlier "
+                         f"(≤ {skip_days}), a quick flip. We stay flat until the next signal.{later}"),
+                "facts": [["Days since the last signal", str(gap)], ["Rule", f"sit out ≤ {skip_days} days"]], "link": link}
+    if nxt and nxt.get("legs") and nxt.get("same"):
+        sold = next((lg for lg in nxt["legs"] if lg["role"] == "sold"), None)
+        hedge = next((lg for lg in nxt["legs"] if lg["role"] != "sold"), None)
+        if sold:
+            text = (f"At this same signal the rule opens the next trade (no. {nxt['n']}): it sells the {_opt(sold, True)} for "
+                    f"₹{_p2(sold['open_px'])}" + (f" and buys the insurance {_opt(hedge, True)} for ₹{_p2(hedge['open_px'])}" if hedge else "")
+                    + (" — in the backtest at that day's NSE close." if bt else "."))
+            facts = [["Sell", f"{_opt(sold, True)} · ₹{_p2(sold['open_px'])}"]] + ([["Insurance", f"{_opt(hedge, True)} · ₹{_p2(hedge['open_px'])}"]] if hedge else [])
+            return {"text": text, "facts": facts, "link": link}
+    if nxt and nxt.get("when"):
+        return {"text": f"The next trade opens on {nxt['when']}.", "facts": [], "link": link}
+    if ext is not None:
+        return {"text": f"The rule opens the next position at this signal: it sells a {new} (strike by the same delta rule) and buys its insurance. Its own story starts at this candle.",
+                "facts": [], "link": None}
+    return None
+
+
 def story(trade: dict, bars: list[dict], daily: dict[str, dict[str, float]],
           intraday: dict[str, list[tuple[int, float, str]]] | None = None,
-          live: dict[str, tuple[int, float, str]] | None = None) -> dict:
+          live: dict[str, tuple[int, float, str]] | None = None, nxt: dict | None = None, skip_days: int | None = None) -> dict:
     """The Story view of one RSI 52/32 position.
     trade: {source 'backtest' | 'paper', n (backtest trade number) | None, side 'PE' | 'CE', legs (paper shape, rolls
     included, oldest first), joined}. bars: NIFTY hourly candles (open / high / low / close), from well before the
     entry (the RSI needs ~100 candles) to the end. daily: {'YYYY-MM-DD': {leg_key: NSE closing price}}.
     intraday: {leg_key: [(ms, price, source)]} — the live captures where they exist (hour by hour); never filled in.
-    live: {leg_key: (ms, price, source)} — a quote taken now for each OPEN option (a paper position's price now)."""
+    live: {leg_key: (ms, price, source)} — a quote taken now for each OPEN option (a paper position's price now).
+    nxt: the next trade of the same record {n, story, legs (its opening legs)} or None; skip_days: version 0.2's quick-flip
+    limit (doc 104 §7). Owner 6 Dec 2026: "the story ends at the exit signal; the new entry we have to plan" — the exit
+    signal and the closing of both options are ONE step on the signal candle, then "What next" on the same candle."""
     legs, side, bt = trade["legs"], trade["side"], trade["source"] == "backtest"
     put = side == "PE"
     word = "put" if put else "call"
@@ -668,9 +701,10 @@ def story(trade: dict, bars: list[dict], daily: dict[str, dict[str, float]],
         text = (lead + f"Exit signal: the strength meter closed at {ext['rsi']:.1f}, {'below 32' if put else 'above 52'}. "
                 f"The rule closes both options and switches side (sells a {'call' if put else 'put'}). "
                 f"NIFTY was at {_p2(ext['price'])}: {dist_text(ext['price'], k)}.")
-        step("Exit signal", "ended", eb["open_ms"] if eb else ext["ms"] - HOUR_MS, ext["price"], text,
-             [["NIFTY", _p2(ext["price"])], ["RSI", f"{ext['rsi']:.2f} {'<' if put else '>'} {LOWER if put else UPPER:.0f}"]],
-             ring=True, pos="below" if put else "above", when_ms=ext["ms"])
+        exit_step = (eb["open_ms"] if eb else ext["ms"] - HOUR_MS, text,
+                     [["NIFTY", _p2(ext["price"])], ["RSI", f"{ext['rsi']:.2f} {'<' if put else '>'} {LOWER if put else UPPER:.0f}"]])
+    else:
+        exit_step = None
     # ⑤ closed (or still open)
     net = round(sum(lg["net_pts"] for lg in legs), 2) if done else None
     sold_net = round(sum(lg["net_pts"] for lg in legs if lg["role"] == "sold"), 2) if done else None
@@ -685,14 +719,33 @@ def story(trade: dict, bars: list[dict], daily: dict[str, dict[str, float]],
         if at_end:
             text = (f"The backtest data ends on {last_d:%d %b %Y} with the position still open: valued at that day's closing "
                     f"prices — we {' and '.join(bits)}.")
+        elif exit_step is not None and bt:
+            text = (f"Both options are closed on this signal. Backtest prices: NSE's 3:30 PM close that day — we only have "
+                    f"closing prices for these options before June 2026; on paper and live they close at the signal with live "
+                    f"bid/ask. We {' and '.join(bits)}.")
+        elif exit_step is not None:
+            fill = max(lg["close_ms"] for lg in fin) if fin else t1
+            text = f"Both options closed at live prices at {hm(fill)} IST, on this signal. We {' and '.join(bits)}."
         else:
             text = f"Closed {'at NSE' + chr(39) + 's 3:30 PM closing prices' if bt else 'at live prices'}. We {' and '.join(bits)}."
         text += (f" Result {pts(net)} pts × {lot} = {inr(net * lot)} after charges"
                  + (f"; without the insurance {inr(sold_net * lot)}." if hedge0 else "."))
-        step("Still open · data ends" if at_end else "Closed", "ended", mark(t1), c, text,
-             [["NIFTY", _p2(c) if c else "—"]] + [[("Sold " + word) if lg["role"] == "sold" else "Insurance",
-                                                     f"{_p2(lg['close_px'])} ({pts(lg['gross_pts'])})"] for lg in sorted(fin, key=lambda x: x["role"] != "sold")]
-             + [["Result", inr(net * lot), 1 if net > 0 else -1 if net < 0 else 0]], ring=True)
+        closes = [[("Sold " + word) if lg["role"] == "sold" else "Insurance", f"{_p2(lg['close_px'])} ({pts(lg['gross_pts'])})"]
+                  for lg in sorted(fin, key=lambda x: x["role"] != "sold")] + [["Result", inr(net * lot), 1 if net > 0 else -1 if net < 0 else 0]]
+        if exit_step is not None and not at_end:  # ④ exit signal → both options closed: one step on the signal candle
+            step("Exit signal · closed", "ended", exit_step[0], ext["price"], exit_step[1] + " " + text, exit_step[2] + closes,
+                 ring=True, pos="below" if put else "above", when_ms=ext["ms"])
+        else:
+            step("Still open · data ends" if at_end else "Closed", "ended", mark(t1), c, text, [["NIFTY", _p2(c) if c else "—"]] + closes, ring=True)
+        # ⑤ what next (no mark on the chart: the same candle) — the rule's next move at this signal
+        if not at_end:
+            what = _what_next(ext, sig_all, put, nxt, skip_days, bt)
+            if what:
+                step("What next", "ended", steps[-1]["at"], None, what["text"], what["facts"], when_ms=ext["ms"] if ext else t1)
+                if what.get("link"):
+                    steps[-1]["link"] = what["link"]
+    elif exit_step is not None:  # the exit signal seen, the closing not recorded yet
+        step("Exit signal", "ended", exit_step[0], ext["price"], exit_step[1], exit_step[2], ring=True, pos="below" if put else "above", when_ms=ext["ms"])
     # key days (KEY_DAYS_VERSION): why each held day is worth reading, and what the quiet days between them did
     held_steps = [x for x in steps if x["_m"] is not None]
     for x in held_steps:

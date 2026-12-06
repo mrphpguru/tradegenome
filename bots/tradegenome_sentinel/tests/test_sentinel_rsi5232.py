@@ -263,15 +263,17 @@ def test_the_story_tells_the_trade_in_order_on_its_candles():
     its opening candle to its closing one, an ended story ends; plain words with the day and time."""
     _, st = _story149()
     s = st["steps"]
-    assert [x["step"] for x in s] == ["Signal", "Opened", "Rolled", "Exit signal", "Closed"]
+    assert [x["step"] for x in s] == ["Signal", "Opened", "Rolled", "Exit signal · closed", "What next"]  # owner 6 Dec: ends at the exit signal
     assert [x["phase"] for x in s] == ["setup", "entered", "entered", "ended", "ended"] and st["phases"] == list(R.STORY_PHASES)
-    assert [x["n"] for x in s] == [1, 2, 3, 4, 5] and all(x["at"] and x["price"] for x in s)
+    assert [x["n"] for x in s] == [1, 2, 3, 4, 5] and all(x["at"] and x["price"] for x in s[:-1])
+    assert s[-1]["price"] is None and s[-1]["at"] == s[-2]["at"]  # "What next": on the exit candle, no second mark
     assert [x["when"] for x in s] == ["Tue 17 Mar · 2:15 PM", "Tue 17 Mar · 3:30 PM", "Wed 18 Mar · 3:30 PM", "Thu 19 Mar · 3:15 PM",
-                                      "Thu 19 Mar · 3:30 PM"]
-    assert [x["ring"] for x in s] == [False, True, True, True, True]  # the phone rings for actions and the result only
+                                      "Thu 19 Mar · 3:15 PM"]
+    assert [x["ring"] for x in s] == [False, True, True, True, False]  # the phone rings for actions and the result only
     assert "We SOLD a 23,000 June put for ₹498.30" in s[1]["text"] and "BOUGHT a cheaper 22,500 March put for ₹94.40" in s[1]["text"]
     assert "the insurance rolled: we sold the March one at ₹61.05 and bought the 22,500 April put at ₹216.75" in s[2]["text"]
-    assert "Result −62.68 pts × 65 = −₹4,074 after charges; without the insurance −₹15,076." in s[4]["text"]
+    assert "Result −62.68 pts × 65 = −₹4,074 after charges; without the insurance −₹15,076." in s[3]["text"]
+    assert "Backtest prices: NSE's 3:30 PM close that day" in s[3]["text"] and "Exit signal: the strength meter closed at" in s[3]["text"]
     assert all(ln["points"][0][0] and ln["points"][1][0] and ln["points"][0][0] < ln["points"][1][0] for ln in st["lines"])
     assert {c["kind"] for c in st["candles"]} == {"signal", "confirm"} and all(c["high"] >= c["low"] for c in st["candles"])
     assert st["checks"] and all(c["ok"] for c in st["checks"])
@@ -546,3 +548,23 @@ def test_position_now_is_the_latest_real_price_of_each_option_and_its_pnl():
     n2 = st2["position"]["now"]
     assert [(l["price"], l["src"], l["at_ms"], l["closed"]) for l in n2["legs"]] == [(280.0, "kotak live", now, False), (36.5, "kotak live", now, False)]
     assert n2["pnl_pts"] == round((300.0 - 280.0) + (36.5 - 41.0), 2) == 15.5 and n2["pnl_inr"] == 1007.5
+
+
+def test_what_next_is_the_next_trade_or_the_v02_sit_out():
+    """Owner 6 Dec 2026: "the story ends at the exit signal; the new entry we have to plan"."""
+    from bots.tradegenome_sentinel.strategies import tracker
+    rows = tracker.rsi5232_backtest_rows("nifty")[149]
+    trade = {"source": "backtest", "n": 149, "side": rows[0]["side"], "legs": R.backtest_legs(rows)}
+    bars = R.hourly(_minutes_with_signals(date(2026, 2, 16), date(2026, 3, 20), (date(2026, 3, 17), 13, 15),
+                                          (date(2026, 3, 19), 14, 15)), CAL)
+    nl = [{"role": "sold", "typ": "CE", "expiry": "2026-06-30", "strike": 24000.0, "open_px": 300.0},
+          {"role": "hedge", "typ": "CE", "expiry": "2026-04-28", "strike": 24500.0, "open_px": 80.0}]
+    nxt = {"n": 150, "story": "rsi5232|bt|150", "legs": nl, "same": True, "when": "Thu 19 Mar 2026", "date": "2026-04-01"}
+    st = R.story(trade, bars, {}, nxt=nxt)
+    w = st["steps"][-1]
+    assert w["step"] == "What next" and "opens the next trade (no. 150)" in w["text"] and "₹300.00" in w["text"]
+    assert w["link"] == {"story": "rsi5232|bt|150", "date": "2026-04-01"}
+    st = R.story(trade, bars, {}, nxt={**nxt, "same": False, "when": "Mon 23 Mar 2026"}, skip_days=5)  # signals 2 days apart
+    w = st["steps"][-1]
+    assert "Version 0.2 sits this signal out" in w["text"] and "only 2 days earlier" in w["text"] and "Mon 23 Mar 2026" in w["text"]
+    assert st["net_pts"] == -62.68  # the trade's own result never changes

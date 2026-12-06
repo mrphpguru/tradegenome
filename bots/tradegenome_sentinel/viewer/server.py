@@ -787,6 +787,16 @@ class Handler(BaseHTTPRequestHandler):
                 return None, f"no backtest trade {parts[2]}", 404
             trade = {"source": "backtest", "n": int(parts[2]), "side": rows[0]["side"], "legs": rsi5232.backtest_legs(rows),
                      "version": version}
+            nrows = tracker.rsi5232_backtest_rows(p.key, version).get(int(parts[2]) + 1)
+            nxt = None
+            if nrows:  # the next backtest trade: what the rule does at this trade's exit signal (owner 6 Dec 2026)
+                nl = rsi5232.backtest_legs(nrows)
+                o0 = min(lg["open_ms"] for lg in nl)
+                c1 = max(lg["close_ms"] for lg in nl)
+                end = max(lg["close_ms"] for lg in trade["legs"])
+                nxt = {"n": int(parts[2]) + 1, "story": f"rsi5232|{parts[1]}|{int(parts[2]) + 1}", "legs": [lg for lg in nl if lg["open_ms"] == o0],
+                       "same": rsi5232.ist_date(o0) == rsi5232.ist_date(end), "when": f"{rsi5232.ist_date(o0):%a %d %b %Y}",
+                       "date": rsi5232.ist_date(c1).isoformat()}
         elif len(parts) == 3 and parts[1].split(":")[-1] in ("PE", "CE") and parts[2].isdigit():
             tag = parts[1].split(":")[0] if ":" in parts[1] else None  # rsi5232|v0.2:PE|ms = a version 0.2 position
             if tag not in ver:
@@ -801,6 +811,7 @@ class Handler(BaseHTTPRequestHandler):
                 return None, "that paper position is not in the record", 404
             trade = {"source": "paper", "n": None, "side": t["side"], "legs": sorted(t["legs"], key=lambda x: x["open_ms"]),
                      "joined": bool(t.get("joined")), "spot": t.get("spot"), "version": ver[tag]["version"]}
+            nxt = None
         else:
             return None, "unknown RSI 52/32 story id", 404
         t0 = min(lg["open_ms"] for lg in trade["legs"])
@@ -828,7 +839,8 @@ class Handler(BaseHTTPRequestHandler):
                         live[rsi5232.leg_key(lg)] = (int(time.time() * 1000), float(q["ltp"]), "kotak live")
         finally:
             conn.close()
-        st = rsi5232.story(trade, bars, daily, intraday, live)
+        skip = next((v["skip_short_days"] for v in rsi5232.VERSIONS if v["version"] == trade["version"]), None)
+        st = rsi5232.story(trade, bars, daily, intraday, live, nxt, skip)
         first = p.viewer_from or p.history_start
         if t0 < int(first.timestamp() * 1000):
             st["note"] = (f"This trade is older than the chart's history (from {first:%d %b %Y}): each day's candles are read from the "

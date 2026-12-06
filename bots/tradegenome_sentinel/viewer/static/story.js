@@ -723,7 +723,8 @@ const Story = (() => {
       const why = x.why && x.why.length ? `<span class="stwhy"><b>Why this day:</b> ${esc(x.why.join(" "))}</span>` : "";
       return grp + quiet + `<button type="button" class="ststep${x.when ? " w" : ""}${i === st.sel ? " on" : ""}${seen(x.at || x.ms) ? "" : " later"}" data-i="${i}">` +
         `<span class="t">${x.n ? `<b class="stn">${x.n}</b> ` : ""}${esc(x.when || hm(x.at || x.ms))}</span><b>${esc(x.step)}${s.numbered && !s.no_bells ? ` <span class="stbell${x.ring ? " ring" : ""}">${x.ring ? "🔔 phone" : "silent"}</span>` : ""}</b>` +
-        `<span class="d">${esc(x.text)}</span>${why}${facts ? `<span class="stfx">${facts}</span>` : ""}</button>`;
+        `<span class="d">${esc(x.text)}</span>${why}${facts ? `<span class="stfx">${facts}</span>` : ""}</button>` +
+        (x.link ? `<a class="stnextlink" href="./?mode=replay&date=${esc(x.link.date || "")}&story=${encodeURIComponent(x.link.story)}">Next trade's story ↗</a>` : "");
     }).join("");
     const cur = curStep(), reached = new Set(seenSteps().map((x) => x.phase));
     const phaseBar = s.numbered ? `<div class="stphases">${s.phases.map((k) => `<span class="stph${cur && k === cur.phase ? " cur" : reached.has(k) ? " done" : cur && cur.phase === "ended" ? " never" : ""}">${PH[k]}</span>`).join("")}</div>` +
