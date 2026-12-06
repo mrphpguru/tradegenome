@@ -1,0 +1,29 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Story play test</title>
+<style>
+:root{--bg:#0b1220;--ink:#e6e9ef;--ink2:#a1a9b8;--rule:#263044}
+@media (prefers-color-scheme:light){:root{--bg:#fff;--ink:#111;--ink2:#555;--rule:#ddd}}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif;margin:0;padding:16px;max-width:1100px}
+h1{font-size:20px}h2{font-size:16px;margin-top:24px}a{color:#8b9cff}
+video,img{max-width:100%;border:1px solid var(--rule);border-radius:8px}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}.g figure{margin:0}.g figcaption{color:var(--ink2);font-size:13px}
+code{font-size:13px;overflow-wrap:anywhere}
+</style></head>
+<body><h1>Story → Play: end-to-end test, 7 Dec 2026</h1>
+<p>Automated on the live T40 pages, as a phone (Pixel 5, touch) and a laptop: <b>60 of 60 checks passed</b> (<a href="results.json">every check</a>).
+Rerun before and after every chart deploy: <code>node bots/tradegenome_sentinel/tests/e2e/story_journeys.cjs</code> (journeys: doc 102 §5).</p>
+<h2>Phone: NIFTY RSI 52/32 · Oct 2026 list → trade story → Play → What next → Next → ↩ List</h2>
+<video src="J1_phone_nifty_story_play.webm" controls playsinline width="393"></video>
+<h2>Phone: gold EMA5 backtest trade → story → Play</h2>
+<video src="J4_phone_gold_ema5_story_play.webm" controls playsinline width="393"></video>
+<h2>Screens</h2><div class="g">
+<figure><img src="01_J1-nifty-0.1_phone_list.png" alt="Month tapped"><figcaption>A tapped month: its trades</figcaption></figure>
+<figure><img src="02_J1-nifty-0.1_phone_story.png" alt="Story open"><figcaption>The story opens, "n of N" on top</figcaption></figure>
+<figure><img src="04_J1-nifty-0.1_phone_playing.png" alt="Playing"><figcaption>Playing: the step on the chart, the chart follows</figcaption></figure>
+<figure><img src="05_J1-nifty-0.1_phone_end.png" alt="End"><figcaption>Stopped at the end: result, What next</figcaption></figure>
+<figure><img src="06_J1-nifty-0.1_phone_back.png" alt="Back"><figcaption>↩ List: the same list, the row flashed</figcaption></figure>
+<figure><img src="11_J1-nifty-0.1_laptop_end.png" alt="Laptop end"><figcaption>Laptop: the end of the story</figcaption></figure>
+<figure><img src="16_J2-nifty-0.2_phone_playing.png" alt="v0.2"><figcaption>v0.2: playing over 9 days</figcaption></figure>
+<figure><img src="21_J3-nifty-2021_phone_playing.png" alt="2021"><figcaption>A 2021 trade playing</figcaption></figure>
+<figure><img src="28_J4-gold-ema5_phone_playing.png" alt="Gold"><figcaption>Gold EMA5 playing</figcaption></figure>
+</div></body></html>
