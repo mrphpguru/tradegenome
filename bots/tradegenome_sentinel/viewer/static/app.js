@@ -928,12 +928,13 @@ function syncChip() {
   if (!c) return;
   const live = S.mode === "live", feed = $("feed"), tp = $("tickpill");
   const fstate = live ? (feed.className || "").replace(/\bfeed\b/, "").trim() : "";
-  c.className = `m-only livechip${live ? " live " + fstate : ""}`;
+  const shut = live && S.exch && S.live && S.live.open === false;  // an exchange market outside its session (NSE weekend, night)
+  c.className = `m-only livechip${live ? " live " + fstate : ""}${shut ? " shut" : ""}`;
   const d = S.day && S.day.date;
   // the clock lives in the chip (the time pill is hidden on a phone in Live): the last closed minute, IST
   // the clock lives in the chip (the time pill is hidden on a phone in Live), in the zone picked by tapping it
   const z = Sessions.ZONES[CLK.zone] || Sessions.ZONES[0];
-  c.querySelector(".txt").textContent = live ? (S.live && S.live.open === false ? "CLOSED" : "LIVE") : `⏪ ${d ? d.slice(8, 10) + "-" + d.slice(5, 7) : "REPLAY"}`;
+  c.querySelector(".txt").textContent = live ? (shut ? "CLOSED" : "LIVE") : `⏪ ${d ? d.slice(8, 10) + "-" + d.slice(5, 7) : "REPLAY"}`;
   // IST is the default zone: the label shows only for the others (keeps row 1 on a phone screen)
   $("chipclk").textContent = live && S.asOf ? `${Sessions.hhmm(S.asOf, z.tz)}${z.id === "ist" ? "" : " " + z.short}` : "";
   if (!$("clocksheet").hidden) clockSheet();
