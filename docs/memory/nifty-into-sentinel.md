@@ -54,3 +54,6 @@ Mon 7 Dec (auction moves to 15:30-15:40, index F&O to 15:45) and adjust config/s
 
 Data: NIFTY index 1M in instrument_bars from 20 Aug 2021; NSE option EOD prices from the NSE bhavcopy archive (not
 stored in the repo yet); intraday NIFTY chains in option_chain_captures from Jun 2026. Related: [[strategy-research-lessons]].
+
+India VIX (6 Dec 2026): onboarded via MarketOnboardService (SmartAPI 'INDIA VIX' name needed a space-insensitive match),
+1-min policy 91, backfill to 5 years running on weeknights (SmartAPI timed out on Sunday). ~67 MB for 5 years of 1-min.
