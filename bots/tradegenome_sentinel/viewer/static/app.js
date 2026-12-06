@@ -87,11 +87,17 @@ const lineSeries = chart.addLineSeries({ color: PAL.k("accent"), lineWidth: 2, p
 const indSeries = [];  // one line series per indicator slot (indicators.js), reused across renders
 const VOL_KEY = "sentinel.volume";
 S.vol = (() => { try { return localStorage.getItem(VOL_KEY) !== "off"; } catch { return true; } })();
+// owner 6 Dec 2026 ("vol bar is not proper"): a market that reports no volume (NIFTY is an index: no traded volume) gets
+// no empty strip — the pane hides and the switch says why. Volume comes back by itself where the candles carry it.
 function layoutVolume() {
-  volume.applyOptions({ visible: S.vol });
+  const on = S.vol && !S.noVol;
+  volume.applyOptions({ visible: on });
   chart.priceScale("vol").applyOptions({ scaleMargins: { top: 0.8, bottom: S.sess && S.sess.on && S.sess.labels ? 0.075 : 0.01 } });
-  candles.priceScale().applyOptions({ scaleMargins: { top: 0.06, bottom: S.vol ? 0.24 : 0.08 } });
-  $("vol-on").checked = S.vol;
+  candles.priceScale().applyOptions({ scaleMargins: { top: 0.06, bottom: on ? 0.24 : 0.08 } });
+  $("vol-on").checked = on;
+  $("vol-on").disabled = !!S.noVol;
+  const lab = $("vol-on").closest("label");
+  if (lab) lab.title = S.noVol ? "No volume on this market: an index (NIFTY) has no traded volume" : "Volume as reported by the market's feed (summed from 1M candles); display only";
 }
 new ResizeObserver(() => { chart.applyOptions({ width: $("chart").clientWidth, height: $("chart").clientHeight }); scheduleSessions(); }).observe($("chart"));
 // The header's height for the right column's sticky offset (index.html section.side); it changes when the header wraps.
@@ -270,6 +276,8 @@ function render() {
   candles.setData(asLine ? data.map((d) => ({ time: d.time, open: d.open, high: d.high, low: d.low, close: d.close,
     color: clear, wickColor: clear, borderColor: clear })) : data);
   volume.setData(vols);
+  const noVol = shown.length > 0 && shown.every((b) => b.v == null || +b.v === 0);
+  if (noVol !== !!S.noVol) { S.noVol = noVol; layoutVolume(); }
   S.drawn = data.map((d) => ({ t: d.time - IST }));
   renderStyle(data, shown);
   for (const l of S.lines) candles.removePriceLine(l);

@@ -431,11 +431,15 @@ const Story = (() => {
         const t = x.at || x.ms, cx = xs(t) === null ? null : xs(t) + Math.max(4, (xs(t + sec) || xs(t) + 8) - xs(t)) / 2, py = Y(x.price);
         if (cx === null || py === null) continue;
         if (!onX(cx)) continue;
-        const yy = x.pos === "above" ? py - 16 : py + 16, small = st.simple && cur && x.phase !== cur.phase && st.sel !== s.steps.indexOf(x);
+        // owner 6 Dec 2026 ("where is point 1 2 3?"): every step keeps its number on its candle; Simple only dims the
+        // other phases' marks (they were 4 px dots without a number, so a finished story showed its last phase only)
+        const yy = x.pos === "above" ? py - 16 : py + 16, dim = st.simple && cur && x.phase !== cur.phase && st.sel !== s.steps.indexOf(x);
         const c = x.ring ? PAL.k("hold") : x.phase === "forming" ? PAL.k("chart-violet") : x.phase === "setup" ? PAL.k("chart-pink") : PAL.k("ink-2");
-        ctx.beginPath(); ctx.arc(cx, yy, small ? 4 : 9, 0, 2 * Math.PI); ctx.fillStyle = c; ctx.fill();
+        ctx.globalAlpha = dim ? 0.7 : 1;
+        ctx.beginPath(); ctx.arc(cx, yy, 9, 0, 2 * Math.PI); ctx.fillStyle = c; ctx.fill();
         ctx.strokeStyle = PAL.k("s1"); ctx.lineWidth = 2; ctx.stroke();
-        if (!small) { const n = String(x.n); ctx.fillStyle = PAL.k("s1"); ctx.fillText(n, cx - ctx.measureText(n).width / 2, yy + 0.5); }
+        const n = String(x.n); ctx.fillStyle = PAL.k("s1"); ctx.fillText(n, cx - ctx.measureText(n).width / 2, yy + 0.5);
+        ctx.globalAlpha = 1;
         tip(cx - 10, yy - 10, 20, 20, `${x.n} · ${x.step} · ${hm(t)} IST · ${x.price}\nWhy: ${x.text}${x.next ? `\nNext: ${x.next}` : ""}`);
       }
     }
