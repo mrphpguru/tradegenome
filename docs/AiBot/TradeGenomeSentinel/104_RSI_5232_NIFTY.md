@@ -27,8 +27,11 @@ the contract becomes one of the three nearest monthlies; NIFTY options trade to 
 ## 2 · Paper record (live from 7 Dec 2026)
 - **Prices**: live Kotak quotes (sidecar `/quotes`, 5-level depth) for the exact contracts; tokens from Laravel's
   `instrument_master` (Kotak scrip master). Sell at the **bid**, buy at the **ask**; the last price when the book side is
-  empty (the card says "last price"). 1 lot (65). Points per lot after NSE charges (brokerage ₹20 an order, STT on the
-  sell premium, exchange, SEBI, GST, stamp).
+  empty (the card says "last price"). 1 lot (65). Points per lot after NSE charges — the owner's real Kotak rates
+  (6 Dec 2026, `config/option_charges.json` version nse-opt-charges-2026-12-06, read by `options/charges.py`, the one
+  owner for every NIFTY option calculation): brokerage ₹10 an order, exchange 0.03503 %, STT 0.15 % on the sell, SEBI
+  0.0001 %, stamp 0.003 % on the buy, GST 18 % on brokerage + exchange + SEBI (all % of premium × quantity). Example,
+  premium ₹100 × 65: buy ₹14.69, sell ₹24.24. Slippage is not a charge (backtest only: 2 / 0.5 pts a side).
 - **Start**: the engine starts on the side the RSI already holds (last signal 9 Oct 2026: sell PE) — the first position
   is marked *joined*; every later one opens on its own signal.
 - **Candles**: NIFTY 1M from `instrument_bars` (the canonical series, doc 18). An hourly candle takes the close of its
@@ -86,6 +89,10 @@ the contract becomes one of the three nearest monthlies; NIFTY options trade to 
 NSE closing prices, 173 signals 9 Sep 2021 → 9 Oct 2026, costs = charges + 2 pts slippage a side on the quarterly, 0.5
 on the hedge. Delta 0.30: development 2021–24 +785, **confirmation 2025–26 −210 → FAIL** (net ≤ 0; above the coin-flip
 median −431). Whole period +575 pts (₹37,400 a lot), deepest fall −1,253 pts, costs 70 % of the gross, 2026 −598.
+With today's real charges (6 Dec 2026, applied to every trade; the baseline and stories use them): whole period
+**+685 pts (₹44,536 a lot)**, development +847, confirmation −162 (still fails), costs 64 % of the gross. Of the
+1,218 cost points, charges are only 171 (sold legs) + 112 (hedge legs); the assumed slippage is 935 — fills matter far
+more than brokerage. Historical rates differed (e.g. STT 0.0625 % before Oct 2024, 0.1 % until 2026): not modelled.
 The developer's own list (+5,321, no costs) has real prices but leaves out ~12 losing signals and one wrong price.
 
 ## 5 · Stages (doc 101)

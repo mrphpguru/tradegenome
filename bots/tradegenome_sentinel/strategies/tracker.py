@@ -371,7 +371,7 @@ def rsi5232_backtest_rows(market: str) -> dict[int, list[dict]]:
 
 def _build_rsi5232_baseline(st: dict, market: str) -> Path:
     """The research backtest's trades (strategy_library/entries/rsi-5232-nifty/research/…/results/backtest_d30.csv:
-    one row per leg, NSE closing prices, costs included) as the baseline. A trade enters at its signal day's 15:30
+    one row per leg, NSE closing prices) as the baseline; costs = today's charges (config/option_charges.json) + slippage. A trade enters at its signal day's 15:30
     close and exits at the close of its last leg's day."""
     import csv  # noqa: PLC0415
     ms = st["markets"][market]
@@ -379,11 +379,14 @@ def _build_rsi5232_baseline(st: dict, market: str) -> Path:
     raw = src.read_bytes()
     close_ms = lambda d: int((datetime.fromisoformat(d + "T15:30:00+05:30")).timestamp() * 1000)  # noqa: E731
     by: dict[str, dict] = {}
+    rows: dict[str, list[dict]] = {}
     for r in csv.DictReader(raw.decode("utf-8").splitlines()):
+        rows.setdefault(r["trade"], []).append(r)
         t = by.setdefault(r["trade"], {"side": r["side"], "entry_ms": close_ms(r["open_day"]), "exit_ms": 0, "net": Decimal(0)})
         t["entry_ms"] = min(t["entry_ms"], close_ms(r["open_day"]))
         t["exit_ms"] = max(t["exit_ms"], close_ms(r["close_day"]))
-        t["net"] += Decimal(r["net"])
+    for n, t in by.items():  # costs = today's NSE option charges (options/charges.py) + the backtest slippage, as the story
+        t["net"] = sum((Decimal(str(lg["net_pts"])) for lg in rsi5232.backtest_legs(rows[n])), Decimal(0))
     trades = sorted(({"side": f"sell {t['side']}", "entry_ms": t["entry_ms"], "exit_ms": t["exit_ms"],
                       "status": "win" if t["net"] > 0 else "loss", "net_pts": str(round(t["net"], 2)), "risk_pts": None,
                       "skipped": False} for t in by.values()), key=lambda x: x["entry_ms"])
@@ -395,6 +398,7 @@ def _build_rsi5232_baseline(st: dict, market: str) -> Path:
     conf = [t for t in trades if t["entry_ms"] >= split_ms]
     out = {"format": "tg-sentinel-baseline/1", "strategy": st["id"], "version": st["version"], "market": market,
            "settings": st["settings"], "engine": "research scripts/backtest.py rule d30 (NSE closes; signals = alerts/rsi5232.py)",
+           "charges": __import__("bots.tradegenome_sentinel.options.charges", fromlist=["x"]).current()["id"],
            "built_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
            "data": {"file": str(src.relative_to(REPO)), "sha256": hashlib.sha256(raw).hexdigest()[:16], "from_ms": lo, "to_ms": hi},
            "stats": stats(trades, wk(lo, hi), lots), "periods": {

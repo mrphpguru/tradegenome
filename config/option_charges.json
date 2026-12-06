@@ -1,0 +1,35 @@
+{
+  "_doc": "NSE index option charges per order (SC-1: one owner, versioned, nothing hard-coded). Read by bots/tradegenome_sentinel/options/charges.py for every NIFTY option calculation: paper fills, Telegram cards, the backtest baseline, trade stories, future option strategies. Percentages are of the premium turnover (price × quantity); GST is charged on the items listed in gst_on. The newest version applies; older ones stay for the record. Slippage is NOT a charge and is not here (a strategy's backtest assumption, e.g. alerts/rsi5232.py BACKTEST_SLIP).",
+  "versions": [
+    {
+      "id": "nse-opt-charges-2026-11-05",
+      "from": "2026-11-05",
+      "source": "first estimate in alerts/rsi5232.py (doc 104 §2): brokerage Rs 20 an order, STT 0.1 % on sell (0.0625 % before 1 Oct 2024)",
+      "broker": "estimate",
+      "brokerage_per_order": 20.0,
+      "exchange_txn_pct": 0.03503,
+      "stt_sell_pct": 0.1,
+      "stt_buy_pct": 0.0,
+      "sebi_pct": 0.0001,
+      "stamp_buy_pct": 0.003,
+      "stamp_sell_pct": 0.0,
+      "gst_pct": 18.0,
+      "gst_on": ["brokerage", "exchange", "sebi"]
+    },
+    {
+      "id": "nse-opt-charges-2026-12-06",
+      "from": "2026-12-06",
+      "source": "owner's Kotak Neo order screen 'Estimated charges · Rate', 6 Dec 2026: NIFTY 25700 CALL 08 DEC, Overnight (NRML), lot 65 — buy and sell",
+      "broker": "kotak",
+      "brokerage_per_order": 10.0,
+      "exchange_txn_pct": 0.03503,
+      "stt_sell_pct": 0.15,
+      "stt_buy_pct": 0.0,
+      "sebi_pct": 0.0001,
+      "stamp_buy_pct": 0.003,
+      "stamp_sell_pct": 0.0,
+      "gst_pct": 18.0,
+      "gst_on": ["brokerage", "exchange", "sebi"]
+    }
+  ]
+}
