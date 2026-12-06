@@ -162,7 +162,12 @@ function bars(tf) { return (S.day.bars[tf] || []).filter((b) => b.ct <= S.asOf);
 function replayForming(tf) {
   if (!S.day || !S.day.bars["1M"]) return [];
   const sec = (TFS.find(([n]) => n === tf) || [])[1];
-  const f = sec ? Replay.formingAt(S.day.bars["1M"], S.asOf, sec) : null;
+  let anchor = 0;
+  if (S.exch) {  // the session's first minute of the asOf's IST day
+    const midnight = S.asOf - ((S.asOf + 19800) % 86400), open = S.day.bars["1M"].find((b) => b.t >= midnight);
+    if (open && open.t <= S.asOf) anchor = open.t;
+  }
+  const f = sec ? Replay.formingAt(S.day.bars["1M"], S.asOf, sec, anchor) : null;
   return f ? [f] : [];
 }
 function replayClock() {

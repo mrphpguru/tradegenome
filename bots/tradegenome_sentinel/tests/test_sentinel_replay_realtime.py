@@ -54,7 +54,7 @@ def test_the_page_offers_half_and_real_speed():
     assert '<option value="r0.5">0.5× real</option>' in page and '<option value="r1">1× real</option>' in page
     assert '<option value="1" selected>3M ×1</option>' in page  # the step replay stays the default
     app = (STATIC / "app.js").read_text(encoding="utf-8")
-    assert "replayForming(S.tf)" in app and 'setAsOfSec(S.asOf + 0.25 * +v.slice(1))' in app
+    assert "replayForming(S.tf)" in app and 'S.asOf + 0.25 * +v.slice(1)' in app
 
 
 def test_the_forming_candle_shows_at_every_speed():

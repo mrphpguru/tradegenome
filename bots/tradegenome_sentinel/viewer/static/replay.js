@@ -66,8 +66,10 @@ const Replay = {
   },
   // The candle of `sec` seconds forming at `asOf` from the 1M bars: the minutes closed in its bucket plus the minute in
   // progress along pathAt. null on a bucket boundary (the candle is closed and drawn as usual) or with no minute yet.
-  formingAt(m1, asOf, sec) {
-    const k = Math.floor(asOf / sec) * sec;
+  // anchor (s): where the timeframe's candles start counting — an exchange's session open (NSE 09:15 IST: its 30M, 1H
+  // and 4H candles open at :15, owner 7 Dec 2026), else the epoch (CoinDCX: whole UTC hours)
+  formingAt(m1, asOf, sec, anchor = 0) {
+    const k = anchor + Math.floor((asOf - anchor) / sec) * sec;
     if (asOf === k) return null;
     let o = null, h = -Infinity, l = Infinity, c = null;
     for (const b of m1) {
