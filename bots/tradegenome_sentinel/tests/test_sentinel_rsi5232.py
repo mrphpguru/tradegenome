@@ -199,7 +199,8 @@ def test_the_strategies_page_reads_the_paper_record_in_rupees():
     st = tracker.find("rsi-5232-nifty")
     assert st["engine"] == "rsi5232" and st["markets"]["nifty"]["status"] == "live"
     base = tracker.baseline(st, "nifty")
-    assert base["stats"]["trades"] == 173 and base["stats"]["net_pts"] == 575.27
+    assert base["stats"]["trades"] == 173 and base["stats"]["net_pts"] == 685.17  # today's Kotak charges (was 575.27)
+    assert base["charges"] == "nse-opt-charges-2026-12-06"
     rows = [tracker.rsi5232_row({"side": "PE", "since_ms": 1, "until_ms": 2, "net_pts": 40.5}),
             tracker.rsi5232_row({"side": "CE", "since_ms": 3, "until_ms": 4, "net_pts": -10.0}),
             tracker.rsi5232_row({"side": "PE", "since_ms": 5, "net_pts": None, "joined": True})]
@@ -242,15 +243,17 @@ def _story149():
 def test_the_story_of_backtest_trade_149_equals_the_backtest_file():
     """Parity (owner 6 Dec 2026): the story's prices and result are the research CSV's, to the paisa."""
     rows, st = _story149()
-    assert st["net_pts"] == round(sum(float(r["net"]) for r in rows), 2) == -63.27 and st["net_inr"] == -4112.55
+    # prices and gross points = the CSV to the paisa; costs = today's charges (config/option_charges.json) + slippage
+    assert round(sum(float(r["gross"]) for r in rows), 2) == -53.25 and st["legs"]["total"]["pts"] == "−53.25"
+    assert st["net_pts"] == -62.68 and st["net_inr"] == -4074.2  # the CSV's old charges gave −63.27
     legs = {(x["name"], x["open"], x["close"], x["pts"], x["cost"]) for x in st["legs"]["rows"]}
-    assert legs == {("23,000 put · 30 Jun", "17 Mar 498.30", "19 Mar 724.60", "−226.30", "5.75"),
-                    ("22,500 put · 30 Mar", "17 Mar 94.40", "18 Mar 61.05", "−33.35", "1.85"),
-                    ("22,500 put · 28 Apr", "18 Mar 216.75", "19 Mar 423.15", "+206.40", "2.42")}
-    assert st["legs"]["total"]["inr"] == "−₹4,112.55" and st["legs"]["total"]["cost"] == "10.02"
-    assert [r["value"] for r in st["result"]] == ["−₹4,113", "−₹15,083", "+₹10,971"]
+    assert legs == {("23,000 put · 30 Jun", "17 Mar 498.30", "19 Mar 724.60", "−226.30", "5.64"),
+                    ("22,500 put · 30 Mar", "17 Mar 94.40", "18 Mar 61.05", "−33.35", "1.52"),
+                    ("22,500 put · 28 Apr", "18 Mar 216.75", "19 Mar 423.15", "+206.40", "2.27")}
+    assert st["legs"]["total"]["inr"] == "−₹4,074.20" and st["legs"]["total"]["cost"] == "9.43"
+    assert [r["value"] for r in st["result"]] == ["−₹4,074", "−₹15,076", "+₹11,002"]
     money = st["charts"][0]["series"]
-    assert [p[2] for p in money[0]["points"]] == [0, 2506, -4113] and [p[2] for p in money[1]["points"]] == [0, 4674, -15083]
+    assert [p[2] for p in money[0]["points"]] == [0, 2506, -4074] and [p[2] for p in money[1]["points"]] == [0, 4674, -15076]
 
 
 def test_the_story_tells_the_trade_in_order_on_its_candles():
@@ -266,7 +269,7 @@ def test_the_story_tells_the_trade_in_order_on_its_candles():
     assert [x["ring"] for x in s] == [False, True, True, True, True]  # the phone rings for actions and the result only
     assert "We SOLD a 23,000 June put for ₹498.30" in s[1]["text"] and "BOUGHT a cheaper 22,500 March put for ₹94.40" in s[1]["text"]
     assert "the insurance rolled: we sold the March one at ₹61.05 and bought the 22,500 April put at ₹216.75" in s[2]["text"]
-    assert "Result −63.27 pts × 65 = −₹4,113 after charges; without the insurance −₹15,083." in s[4]["text"]
+    assert "Result −62.68 pts × 65 = −₹4,074 after charges; without the insurance −₹15,076." in s[4]["text"]
     assert all(ln["points"][0][0] and ln["points"][1][0] and ln["points"][0][0] < ln["points"][1][0] for ln in st["lines"])
     assert {c["kind"] for c in st["candles"]} == {"signal", "confirm"} and all(c["high"] >= c["low"] for c in st["candles"])
     assert st["checks"] and all(c["ok"] for c in st["checks"])
@@ -391,14 +394,14 @@ def test_the_position_at_any_time_is_built_from_real_prices_and_closes_at_the_ba
     gross P&L equals the legs' and the result equals the backtest file."""
     rows, st = _story149()
     P = st["position"]
-    assert P["lot"] == 65 and P["net"] == -63.27 and P["start_ms"] < P["end_ms"]
+    assert P["lot"] == 65 and P["net"] == -62.68 and P["start_ms"] < P["end_ms"]
     for lg in P["legs"]:
         px = lg["prices"]
         assert px[0][:3] == [lg["open_ms"], lg["open_px"], "fill"] and px[-1][:3] == [lg["close_ms"], lg["close_px"], "fill"]
         assert px[0][3] == lg["open_ms"] + 60_000 and px[-1][3] == lg["close_ms"] + 60_000  # shown at 15:30, drawn on the 15:15 candle
         assert [p[0] for p in px] == sorted(p[0] for p in px) and {p[2] for p in px} <= {"fill", "NSE close", "kotak", "smartapi"}
         assert round((lg["open_px"] - px[-1][1]) if lg["role"] == "sold" else (px[-1][1] - lg["open_px"]), 2) == lg["gross"]
-    assert round(sum(lg["gross"] for lg in P["legs"]), 2) == -53.25  # before charges; −63.27 after (the CSV)
+    assert round(sum(lg["gross"] for lg in P["legs"]), 2) == -53.25  # before charges; −62.68 after (today's charges)
     sold = next(lg for lg in P["legs"] if lg["role"] == "sold")
     assert [p[1] for p in sold["prices"]] == [498.3, 426.4, 724.6]  # 17 Mar fill, 18 Mar NSE close, 19 Mar fill
     assert st["charts"][1]["kind"] == "prices" and len(st["charts"][1]["series"]) == 3
@@ -440,3 +443,18 @@ def test_a_day_before_the_charts_history_is_read_on_request_candles_only(monkeyp
             st.day(date(2023, 1, 2) + timedelta(days=k))
         assert len(st._old_days) == vs.MarketState.OLD_DAYS_KEPT
         assert "candles_only" not in st.day(date(2025, 6, 2))  # inside the chart's history: the normal day
+
+
+def test_nse_option_charges_are_the_owners_kotak_rates_in_rupees():
+    """Owner 6 Dec 2026 (Kotak Neo 'Estimated charges', NIFTY option, NRML, lot 65): brokerage Rs 10 an order, exchange
+    0.03503 %, STT 0.15 % on the sell, SEBI 0.0001 %, stamp 0.003 % on the buy, GST 18 % on brokerage + exchange + SEBI.
+    One owner (config/option_charges.json); the paper engine reads it."""
+    from bots.tradegenome_sentinel.options import charges as C
+    buy, sell = C.order_inr(100.0, 65, sell=False), C.order_inr(100.0, 65, sell=True)  # premium ₹100 × 65 = ₹6,500
+    assert buy["version"] == sell["version"] == "nse-opt-charges-2026-12-06"
+    assert (buy["brokerage"], round(buy["exchange"], 3), buy["stt"], round(buy["sebi"], 4), round(buy["stamp"], 4)) == (10.0, 2.277, 0.0, 0.0065, 0.195)
+    assert round(buy["gst"], 4) == round(0.18 * (10 + 2.27695 + 0.0065), 4) and round(buy["total"], 2) == 14.69
+    assert round(sell["stt"], 2) == 9.75 and sell["stamp"] == 0.0 and round(sell["total"], 2) == 24.24
+    assert R.charges_pts(date(2026, 12, 7), 100.0, True) == C.order_pts(100.0, 65, True) == sell["total"] / 65
+    assert R.BACKTEST_SLIP == {"sold": 2.0, "hedge": 0.5}  # slippage is a backtest assumption, not a charge
+

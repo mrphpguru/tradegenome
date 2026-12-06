@@ -29,4 +29,6 @@ REAL price per option with its source; best/worst only from fills + NSE closes (
 leg's older close). NIFTY Play skips closed hours and continues into the next day. Pre-2025 days (6 Dec): read on request by the NIFTY
 viewer (candles only); never load the whole history into the viewer (T40 RAM). v0.2 study 6 Dec (exp/rsi5232-v02): confirm / daily /
 wider levels, take profit / lock, event-day skips — none qualifies (island, cuts winners, fragile); the rule is very
-path-sensitive. Don't re-test these without new data (forward paper).
+path-sensitive. Don't re-test these without new data (forward paper). Charges (6 Dec): owner's Kotak rates in
+config/option_charges.json → options/charges.py (one owner for every NSE option calc); baseline +685 pts; slippage
+assumption (935 pts) dwarfs charges (283).

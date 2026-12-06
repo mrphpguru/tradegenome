@@ -282,13 +282,15 @@ def fill(q: dict | None, sell: bool) -> tuple[float | None, str]:
 
 
 def charges_pts(day: date, price: float, sell: bool, lot: int = LOT) -> float:
-    """NSE charges for one order of one lot, in NIFTY points (brokerage Rs 20, STT on the sell premium, exchange,
-    SEBI, GST, stamp)."""
-    prem = price * lot
-    stt = (0.001 if day >= date(2024, 10, 1) else 0.000625) * prem if sell else 0.0
-    txn, sebi = 0.0003503 * prem, 1e-6 * prem
-    stamp = 0.0 if sell else 0.00003 * prem
-    return (20 + stt + txn + sebi + 0.18 * (20 + txn + sebi) + stamp) / lot
+    """NSE charges for one order of one lot, in NIFTY points — today's rates from the one owner
+    (options/charges.py ← config/option_charges.json; owner's Kotak screen 6 Dec 2026), applied to every trade. `day`
+    is kept for callers; historical rates are not modelled ("what it costs to trade it now")."""
+    from bots.tradegenome_sentinel.options import charges
+    return charges.order_pts(price, lot, sell)
+
+
+# a backtest at NSE closing prices assumes this slippage a side (doc 104 §4) — not a charge; paper fills cross the spread
+BACKTEST_SLIP = {"sold": 2.0, "hedge": 0.5}
 
 
 def leg(role: str, typ: str, expiry: date, strike: float, token: str | None, ms: int, q: dict | None) -> dict:
@@ -410,14 +412,18 @@ def day_close_ms(d: date) -> int:
 
 def backtest_legs(rows: list[dict]) -> list[dict]:
     """One trade's rows of the research backtest CSV (results/backtest_d30.csv) as legs in the paper record's shape,
-    filled at the NSE close of their days."""
+    filled at the NSE close of their days. Gross points and prices = the CSV; costs = today's charges (options/charges.py)
+    + BACKTEST_SLIP, so the backtest costs what trading it now would."""
     out = []
     for r in rows:
         out.append({"role": r["role"], "typ": r["typ"], "expiry": r["e"], "strike": float(r["k"]),
                     "open_ms": day_close_ms(date.fromisoformat(r["open_day"])), "open_px": float(r["open_px"]), "open_how": "close",
                     "close_ms": day_close_ms(date.fromisoformat(r["close_day"])), "close_px": float(r["close_px"]),
-                    "close_how": "close", "why": r["why"], "gross_pts": float(r["gross"]), "cost_pts": float(r["cost"]),
-                    "net_pts": float(r["net"])})
+                    "close_how": "close", "why": r["why"], "gross_pts": float(r["gross"])})
+        lg = out[-1]
+        cost = (2 * BACKTEST_SLIP[lg["role"]] + charges_pts(date.fromisoformat(r["open_day"]), lg["open_px"], lg["role"] == "sold")
+                + charges_pts(date.fromisoformat(r["close_day"]), lg["close_px"], lg["role"] != "sold"))
+        lg["cost_pts"], lg["net_pts"] = round(cost, 2), round(lg["gross_pts"] - cost, 2)
     return sorted(out, key=lambda x: (x["open_ms"], x["role"] != "sold"))
 
 
