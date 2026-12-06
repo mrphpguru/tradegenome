@@ -1,0 +1,362 @@
+[
+ {
+  "j": "J1-nifty-0.1/phone",
+  "ok": true,
+  "what": "a tapped number shows its trades",
+  "detail": "Showing Oct 2026 · 3 trades · net −₹3,130 · backtest ✕ clear"
+ },
+ {
+  "j": "J1-nifty-0.1/phone",
+  "ok": true,
+  "what": "the list has story links",
+  "detail": "3"
+ },
+ {
+  "j": "J1-nifty-0.1/phone",
+  "ok": true,
+  "what": "the story opens",
+  "detail": "4 steps, replay, 1H"
+ },
+ {
+  "j": "J1-nifty-0.1/phone",
+  "ok": true,
+  "what": "Prev / Next of the list in the story",
+  "detail": "2 of 3"
+ },
+ {
+  "j": "J1-nifty-0.1/phone",
+  "ok": true,
+  "what": "Play reaches the story's end and stops",
+  "detail": "clock 2026-10-09T15:29 IST"
+ },
+ {
+  "j": "J1-nifty-0.1/phone",
+  "ok": true,
+  "what": "the chart keeps the playing candle in view",
+  "detail": "0 of 11 samples off screen; days 2026-10-08, 2026-10-09"
+ },
+ {
+  "j": "J1-nifty-0.1/phone",
+  "ok": true,
+  "what": "the current step moves as the clock passes the steps",
+  "detail": "3 steps marked current"
+ },
+ {
+  "j": "J1-nifty-0.1/phone",
+  "ok": true,
+  "what": "at the end no step is still 'later'",
+  "detail": ""
+ },
+ {
+  "j": "J1-nifty-0.1/phone",
+  "ok": true,
+  "what": "the end shows 'What next'",
+  "detail": "4 Fri 09 Oct · 2:15 PMWhat nextAt this same signal the rule opens the next trade (no. 173): it sells the 22,000 December"
+ },
+ {
+  "j": "J1-nifty-0.1/phone",
+  "ok": true,
+  "what": "Next opens the next trade of the list",
+  "detail": "2 of 3 → 3 of 3"
+ },
+ {
+  "j": "J1-nifty-0.1/phone",
+  "ok": true,
+  "what": "↩ List returns to the same filtered list and row",
+  "detail": "id=rsi-5232-nifty&market=nifty&list=bt&month=2026-10&res=done"
+ },
+ {
+  "j": "J1-nifty-0.1/phone",
+  "ok": true,
+  "what": "no page errors",
+  "detail": ""
+ },
+ {
+  "j": "J1-nifty-0.1/laptop",
+  "ok": true,
+  "what": "a tapped number shows its trades",
+  "detail": "Showing Oct 2026 · 3 trades · net −₹3,130 · backtest ✕ clear"
+ },
+ {
+  "j": "J1-nifty-0.1/laptop",
+  "ok": true,
+  "what": "the list has story links",
+  "detail": "3"
+ },
+ {
+  "j": "J1-nifty-0.1/laptop",
+  "ok": true,
+  "what": "the story opens",
+  "detail": "4 steps, replay, 1H"
+ },
+ {
+  "j": "J1-nifty-0.1/laptop",
+  "ok": true,
+  "what": "Prev / Next of the list in the story",
+  "detail": "2 of 3"
+ },
+ {
+  "j": "J1-nifty-0.1/laptop",
+  "ok": true,
+  "what": "Play reaches the story's end and stops",
+  "detail": "clock 2026-10-09T15:29 IST"
+ },
+ {
+  "j": "J1-nifty-0.1/laptop",
+  "ok": true,
+  "what": "the chart keeps the playing candle in view",
+  "detail": "0 of 11 samples off screen; days 2026-10-08, 2026-10-09"
+ },
+ {
+  "j": "J1-nifty-0.1/laptop",
+  "ok": true,
+  "what": "the current step moves as the clock passes the steps",
+  "detail": "3 steps marked current"
+ },
+ {
+  "j": "J1-nifty-0.1/laptop",
+  "ok": true,
+  "what": "at the end no step is still 'later'",
+  "detail": ""
+ },
+ {
+  "j": "J1-nifty-0.1/laptop",
+  "ok": true,
+  "what": "the end shows 'What next'",
+  "detail": "4 Fri 09 Oct · 2:15 PMWhat nextAt this same signal the rule opens the next trade (no. 173): it sells the 22,000 December"
+ },
+ {
+  "j": "J1-nifty-0.1/laptop",
+  "ok": true,
+  "what": "Next opens the next trade of the list",
+  "detail": "2 of 3 → 3 of 3"
+ },
+ {
+  "j": "J1-nifty-0.1/laptop",
+  "ok": true,
+  "what": "↩ List returns to the same filtered list and row",
+  "detail": "id=rsi-5232-nifty&market=nifty&list=bt&month=2026-10&res=done"
+ },
+ {
+  "j": "J1-nifty-0.1/laptop",
+  "ok": true,
+  "what": "no page errors",
+  "detail": ""
+ },
+ {
+  "j": "J2-nifty-0.2/phone",
+  "ok": true,
+  "what": "a tapped number shows its trades",
+  "detail": "Showing Sep 2026 · 3 trades · net +₹11,831 · backtest ✕ clear"
+ },
+ {
+  "j": "J2-nifty-0.2/phone",
+  "ok": true,
+  "what": "the list has story links",
+  "detail": "3"
+ },
+ {
+  "j": "J2-nifty-0.2/phone",
+  "ok": true,
+  "what": "the story opens",
+  "detail": "7 steps, replay, 4H"
+ },
+ {
+  "j": "J2-nifty-0.2/phone",
+  "ok": true,
+  "what": "Play reaches the story's end and stops",
+  "detail": "clock 2026-10-06T15:29 IST"
+ },
+ {
+  "j": "J2-nifty-0.2/phone",
+  "ok": true,
+  "what": "the chart keeps the playing candle in view",
+  "detail": "0 of 14 samples off screen; days 2026-09-24, 2026-09-25, 2026-09-27, 2026-09-29, 2026-09-30, 2026-10-01, 2026-10-05, 2026-10-06"
+ },
+ {
+  "j": "J2-nifty-0.2/phone",
+  "ok": true,
+  "what": "the current step moves as the clock passes the steps",
+  "detail": "6 steps marked current"
+ },
+ {
+  "j": "J2-nifty-0.2/phone",
+  "ok": true,
+  "what": "at the end no step is still 'later'",
+  "detail": ""
+ },
+ {
+  "j": "J2-nifty-0.2/phone",
+  "ok": true,
+  "what": "no page errors",
+  "detail": ""
+ },
+ {
+  "j": "J3-nifty-2021/phone",
+  "ok": true,
+  "what": "a tapped number shows its trades",
+  "detail": "Showing Dec 2021 · 5 trades · net −₹1,372 · backtest ✕ clear"
+ },
+ {
+  "j": "J3-nifty-2021/phone",
+  "ok": true,
+  "what": "the list has story links",
+  "detail": "5"
+ },
+ {
+  "j": "J3-nifty-2021/phone",
+  "ok": true,
+  "what": "the story opens",
+  "detail": "5 steps, replay, 1H"
+ },
+ {
+  "j": "J3-nifty-2021/phone",
+  "ok": true,
+  "what": "Play reaches the story's end and stops",
+  "detail": "clock 2021-12-06T15:29 IST"
+ },
+ {
+  "j": "J3-nifty-2021/phone",
+  "ok": true,
+  "what": "the chart keeps the playing candle in view",
+  "detail": "0 of 15 samples off screen; days 2021-12-02, 2021-12-03, 2021-12-06"
+ },
+ {
+  "j": "J3-nifty-2021/phone",
+  "ok": true,
+  "what": "the current step moves as the clock passes the steps",
+  "detail": "4 steps marked current"
+ },
+ {
+  "j": "J3-nifty-2021/phone",
+  "ok": true,
+  "what": "at the end no step is still 'later'",
+  "detail": ""
+ },
+ {
+  "j": "J3-nifty-2021/phone",
+  "ok": true,
+  "what": "no page errors",
+  "detail": ""
+ },
+ {
+  "j": "J4-gold-ema5/phone",
+  "ok": true,
+  "what": "a tapped number shows its trades",
+  "detail": "Showing Sep 2026 · 62 trades · net +$39.85 · backtest ✕ clear"
+ },
+ {
+  "j": "J4-gold-ema5/phone",
+  "ok": true,
+  "what": "the list has story links",
+  "detail": "62"
+ },
+ {
+  "j": "J4-gold-ema5/phone",
+  "ok": true,
+  "what": "the story opens",
+  "detail": "6 steps, replay, 3M"
+ },
+ {
+  "j": "J4-gold-ema5/phone",
+  "ok": true,
+  "what": "Play reaches the story's end and stops",
+  "detail": "clock 2026-09-30T18:52 IST"
+ },
+ {
+  "j": "J4-gold-ema5/phone",
+  "ok": true,
+  "what": "the chart keeps the playing candle in view",
+  "detail": "0 of 16 samples off screen; days 2026-09-30"
+ },
+ {
+  "j": "J4-gold-ema5/phone",
+  "ok": true,
+  "what": "the current step moves as the clock passes the steps",
+  "detail": "4 steps marked current"
+ },
+ {
+  "j": "J4-gold-ema5/phone",
+  "ok": true,
+  "what": "at the end no step is still 'later'",
+  "detail": ""
+ },
+ {
+  "j": "J4-gold-ema5/phone",
+  "ok": true,
+  "what": "no page errors",
+  "detail": ""
+ },
+ {
+  "j": "J4-gold-ema5/laptop",
+  "ok": true,
+  "what": "a tapped number shows its trades",
+  "detail": "Showing Sep 2026 · 62 trades · net +$39.85 · backtest ✕ clear"
+ },
+ {
+  "j": "J4-gold-ema5/laptop",
+  "ok": true,
+  "what": "the list has story links",
+  "detail": "62"
+ },
+ {
+  "j": "J4-gold-ema5/laptop",
+  "ok": true,
+  "what": "the story opens",
+  "detail": "6 steps, replay, 3M"
+ },
+ {
+  "j": "J4-gold-ema5/laptop",
+  "ok": true,
+  "what": "Play reaches the story's end and stops",
+  "detail": "clock 2026-09-30T18:52 IST"
+ },
+ {
+  "j": "J4-gold-ema5/laptop",
+  "ok": true,
+  "what": "the chart keeps the playing candle in view",
+  "detail": "0 of 16 samples off screen; days 2026-09-30"
+ },
+ {
+  "j": "J4-gold-ema5/laptop",
+  "ok": true,
+  "what": "the current step moves as the clock passes the steps",
+  "detail": "5 steps marked current"
+ },
+ {
+  "j": "J4-gold-ema5/laptop",
+  "ok": true,
+  "what": "at the end no step is still 'later'",
+  "detail": ""
+ },
+ {
+  "j": "J4-gold-ema5/laptop",
+  "ok": true,
+  "what": "no page errors",
+  "detail": ""
+ },
+ {
+  "j": "J5-gold-paper/phone",
+  "ok": true,
+  "what": "a tapped number shows its trades",
+  "detail": "Showing all · 132 trades · net +$60.39 · paper ✕ clear"
+ },
+ {
+  "j": "J5-gold-paper/phone",
+  "ok": true,
+  "what": "the list has story links",
+  "detail": "132"
+ },
+ {
+  "j": "J5-gold-paper/phone",
+  "ok": true,
+  "what": "the story opens",
+  "detail": "6 steps, live, 3M"
+ },
+ {
+  "j": "J5-gold-paper/phone",
+  "ok": true,
+  "what": "no page errors",
+  "detail": ""
+ }
+]

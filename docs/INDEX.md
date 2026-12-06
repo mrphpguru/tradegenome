@@ -166,3 +166,4 @@ Sentinel docs keep their number: the next new one is **105**.
 | [`AiBot/`](AiBot/) (files directly in it) | Senior EMA Coach for gold (Oct), retired 21 Nov; `TRADING_RULEBOOK.md` |
 | [`LOCAL_DEVELOPMENT_SETUP.md`](LOCAL_DEVELOPMENT_SETUP.md) | Laragon / Windows setup: **out of date**, the system is Ubuntu since 2 Dec |
 | [`mockups/`](mockups/) | Old HTML mockup |
+- `docs/AiBot/TradeGenomeSentinel/qa/` — end-to-end test recordings (7 Dec 2026: story Play, doc 102 §5).
