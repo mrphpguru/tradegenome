@@ -704,6 +704,11 @@
   .storypanel .sthead { display: flex; justify-content: space-between; align-items: center; }
   .storypanel .stback, .storypanel .stbtns button { background: var(--s2); color: var(--ink); border: 1px solid var(--rule); border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 13px; cursor: pointer; }
   .storypanel .stmode { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+  .storypanel .stnav { display: grid; grid-template-columns: auto 1fr auto auto; gap: 6px; align-items: center; margin: 8px 0 4px; }
+  .storypanel .stnav a, .storypanel .stnav .off { background: var(--s2); color: var(--ink); border: 1px solid var(--rule); border-radius: 8px; padding: 6px 10px; font-size: 13px; text-decoration: none; white-space: nowrap; }
+  .storypanel .stnav .off { opacity: .4; }
+  .storypanel .stnav .stpos { display: flex; flex-direction: column; align-items: center; min-width: 0; font-size: 12px; text-align: center; }
+  .storypanel .stnav .stpos small { color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
   .storypanel .sttitle { margin: 2px 0 0; font-size: 17px; } .storypanel .stsub { color: var(--ink-2); font-size: 13px; }
   .storypanel .stnow { font-size: 14px; } .storypanel .stnow .up { color: var(--go, #22c55e); } .storypanel .stnow .dn { color: var(--stop, #ef4444); }
   .storypanel .stbtns { display: flex; gap: 6px; flex-wrap: wrap; }

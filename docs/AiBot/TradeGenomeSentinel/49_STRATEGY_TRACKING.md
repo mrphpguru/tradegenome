@@ -124,3 +124,30 @@ name: "X" and "X v0.2"), **Latest trades** (paper, else backtest) with story / c
 folded (closed by default): rules + evidence + version history, expected vs live + your real trades, by month / by
 session, every setup, every backtest trade, trades not from a signal, missed signals. Mockup:
 `mockups/49_strategy_page_compact_mockup.html`.
+
+## Every number → its trades → its story (owner, 6 Dec 2026)
+Owner: "12-2021 · 5 trades — I want to analyse those five", then "do it for all tables of trade listing and for all
+instruments; every trade or number must be analysed and open in story; easy navigation". One shared component in
+`strategies.js` (no per-strategy copies):
+- **`tap(html, filter, n)`** makes any count a link: numbers card (backtest / paper / real, backtest periods), versions
+  (each version's backtest / paper list), month by month, sessions (backtest · paper · since live · your trades),
+  expected vs live (trades), backtest by period, the period card (its trades, day by day, by condition), your real
+  trades vs the rule (taken, not from a signal, by how), missed signals by reason, totals (all / buys / sells, won /
+  lost), the health checks, and the overview's period table.
+- **`showTrades(filter)`** opens the list the number counts — `f-bt` every backtest trade (now for every engine, EMA5 and
+  EMA buy too), `f-paper` every paper trade, `f-real` your journal trades (following a signal or not, one list), `f-missed`
+  setups not traded — shows only the matching rows with a bar "Showing Dec 2021 · 5 trades · net −₹1,372 · backtest ✕
+  clear" (whole-list totals hide meanwhile). When the table's count and the list differ (e.g. FVG's session table reads
+  the all-session backtest), the bar says so instead of hiding it.
+- Every trade row carries the labels the tables count by, made by the server with the tables' own functions
+  (`tracker.tag`: IST month, the market's session label, its trading day, its conditions), so the number and the list
+  agree. Filters: `list month ses side res lo hi tday cond since took follow how reason lbl`.
+- **The URL carries the filter** (shareable): e.g. `strategies?id=rsi-5232-nifty&market=nifty&list=bt&month=2021-12&res=done`.
+  The first links (`&month=…&mf=bt|paper`) still work.
+- **Every trade row opens its story** (`storyOf`): a recent one live from its card id; an older or backtest one in Replay
+  on its day from the database minutes (`<engine>|entry|<entry ms>`, doc 102 §3b). Coverage checked 6 Dec: all 1,606
+  backtest trades of EMA5 (gold, silver, crude), EMA buy, F1 trendline, FVG (natgas, crude) open a story; RSI 52/32 all
+  173 + 97. Journal trades open the story of the signal they follow; a trade not from a signal has no rule story (its
+  journal link stays).
+- **Story navigation:** a story opened from a list gets ‹ Prev · n of N · Next › and ↩ List (the same filtered list,
+  back to the row it came from, flashed) — `story.js navHtml`, kept in sessionStorage for the tab.

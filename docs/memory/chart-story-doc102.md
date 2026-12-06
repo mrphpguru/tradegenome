@@ -21,3 +21,5 @@ before going live; its card id = "<engine>|<key>" = its coach key. Related: [[fv
 
 6 Dec 2026: RSI 52/32 NIFTY options joined (doc 104 §3) — phases SETUP → ENTERED → ENDED, a step per day held, and story.js
 optional options parts (bet, result, legs, money/RSI charts, words, step `when`/`facts`, `no_bells` for backtest). Related: [[rsi-5232-nifty]].
+
+**Every trade, any age (6 Dec 2026, owner "every trade or number must open in story"):** `<engine>|entry|<entry ms>` tells an old paper or backtest trade from database minutes (server `_story_entry`, doc 102 §3b); the Strategies page makes every number a tap to its trades and every row a story link, with ‹ Prev / Next › / ↩ List in the story (doc 49). New engines must support the entry id.

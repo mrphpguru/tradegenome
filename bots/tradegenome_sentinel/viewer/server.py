@@ -493,6 +493,8 @@ class Handler(BaseHTTPRequestHandler):
         """(story, error, status) for a card id: the engine's own story over the alert loop's minutes (database +
         recorder), read at most once every STORY_TTL seconds. Shared by /api/story and the candle lookup."""
         kind, _, key = sid.partition("|")
+        if key.startswith("entry|") and key[6:].isdigit():
+            return self._story_entry(kind, int(key[6:]))
         if kind in ("ema5", "ema5_near") and key:
             return self._story_ema5(sid)
         if kind == "emabuy" and key:
@@ -515,6 +517,59 @@ class Handler(BaseHTTPRequestHandler):
         if x is None:
             return None, "that trade is not in the last 21 days", 404
         return trend200.story(P, x), None, 200
+
+    # owner 6 Dec 2026 ("every trade must open in story"): a trade older than its engine's live window (EMA5 3 days, EMA
+    # buy 7, trendline and FVG 21), or a backtest trade, is told from the database minutes around it: id
+    # <engine>|entry|<entry ms>. The strategy's own version settings find the setup entering at that minute with the
+    # same past() the backtest and paper use, then the engine's own story tells it — the same story as a live one.
+    ENTRY_DAYS = {"ema5": 3, "emabuy": 7, "trend200": 21, "ngfvg": 21}
+    ENTRY_AFTER_DAYS = 4  # minutes read after the entry: the longest hold (trendline: 3 days) and its exit
+
+    def _story_entry(self, kind: str, entry_ms: int):
+        key = self.state.profile.key
+        if kind not in self.ENTRY_DAYS:
+            return None, f"no story by entry time for {kind}", 404
+        st = next((x for x in tracker.registry()["strategies"] if x["engine"] == kind and (x["markets"].get(key) or {}).get("baseline")), None)
+        if st is None:
+            return None, f"{kind} is not tracked on this market", 404
+        rk = ("entry-story", key, kind, entry_ms)
+        with STORY_LOCK:
+            hit = STORY_CACHE.get(rk)
+        if hit:
+            return hit["v"]
+        from bots.tradegenome_sentinel.store import db as store_db, instrument_bars
+        day = 86_400_000
+        since = (entry_ms - self.ENTRY_DAYS[kind] * day) // day * day
+        before = min(entry_ms + self.ENTRY_AFTER_DAYS * day, int(time.time() * 1000))
+        conn = store_db.connect()
+        try:
+            rows = instrument_bars.minutes(conn, alerts_store.MARKETS[key].pair, since, before)
+        finally:
+            conn.close()
+        from decimal import Decimal
+        minutes = {int(t): (Decimal(str(o)), Decimal(str(h)), Decimal(str(lo)), Decimal(str(c))) for t, o, h, lo, c in rows}
+        eng = tracker.engine_for(st, key)
+        s = eng.settings_of(tracker.settings_for(st, key))
+        x = next((r for r in eng.past(minutes, s, 10_000)["setups"] if r.get("entry_ms") == entry_ms), None) if minutes else None
+        if x is None:
+            v = (None, f"no {st['name']} setup enters at that minute in the database minutes ({len(minutes)} read)", 404)
+        else:
+            if kind == "ema5":
+                story = ema5.story_of(minutes, s, f"ema5|{x['side']}|{x['ret_ms']}", key)
+            elif kind == "emabuy":
+                story = emabuy.story_of(minutes, s, f"emabuy|long|{x['ret_ms']}")
+            elif kind == "trend200":
+                from bots.tradegenome_sentinel.alerts import trend200
+                story = trend200.story_of(minutes, x["key"])
+            else:
+                story = eng.story_of(minutes, f"ngfvg|{x['conf_ms']}", None)
+            v = (story, None, 200) if story else (None, "the engine found the setup but told no story", 404)
+        with STORY_LOCK:
+            old = [k for k in STORY_CACHE if isinstance(k, tuple) and k and k[0] == "entry-story"]
+            for k in old[:-20]:
+                del STORY_CACHE[k]
+            STORY_CACHE[rk] = {"at": time.time(), "v": v}
+        return v
 
     def _ngfvg_stories(self, sids: list[str]) -> dict:
         from bots.tradegenome_sentinel.alerts import store as alert_store

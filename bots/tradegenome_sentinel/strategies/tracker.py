@@ -249,6 +249,47 @@ def by_condition(st: dict, paper: list[dict], base: dict | None, ctx: dict, lots
     return out
 
 
+# ---- every trade's own labels (owner 6 Dec 2026: "every trade or number must be analysed and open in story") -----------
+#
+# The page's tables count trades by month, session, trading day and condition; each trade carries the same labels, made
+# by the same functions as those tables, so a tap on any number shows exactly the trades behind it (strategies.js).
+
+def tag(rows: list[dict], market: str, key: str = "entry_ms", conds: dict | None = None) -> list[dict]:
+    """Copies of the rows with ses (the session label of the market's set, as the session table), tday (the market's
+    trading day, as the period card's day by day) and c (condition → value, as by_condition) added."""
+    from bots.tradegenome_sentinel import session_catalog as sc
+    from bots.tradegenome_sentinel.strategies import periods
+    out = []
+    for x in rows:
+        ms = x.get(key)
+        extra = {} if ms is None else {"ses": sc.label(sc.session_of(int(ms), market)), "tday": periods.trading_day(int(ms), market).isoformat()}
+        c = {k: v[str(ms)] if str(ms) in v else v.get(ms) for k, v in (conds or {}).items() if ms is not None and (str(ms) in v or ms in v)}
+        out.append({**x, **extra, **({"c": c} if c else {})})
+    return out
+
+
+def backtest_conds(st: dict, market: str, base_full: dict | None) -> dict:
+    """condition → {entry_ms: value} for the backtest trades, from the conditions file built from this very baseline."""
+    p = conditions_path(st, market)
+    if base_full is None or p is None or not p.exists():
+        return {}
+    got = json.loads(p.read_text(encoding="utf-8"))
+    return got.get("values", {}) if got.get("baseline_sha256") == base_full["data"].get("sha256") else {}
+
+
+def paper_conds(st: dict, rows: list[dict], ctx: dict) -> dict:
+    """condition → {entry_ms: value} for the paper rows, by the same condition_values as by_condition."""
+    out = {}
+    for cond in st.get("conditions") or []:
+        if cond == "session":
+            continue
+        try:
+            out[cond] = {x["entry_ms"]: v for x, v in zip(rows, condition_values(cond, rows, ctx))}
+        except Exception:  # noqa: BLE001 - a condition that cannot be read leaves its trades unlabelled
+            pass
+    return out
+
+
 # ---- baseline (backtest through the live engine) --------------------------------------------------------------------
 
 def build_baseline(sid: str, market: str) -> Path:
@@ -355,7 +396,8 @@ def _rsi5232_detail(st: dict, market: str, out: dict, base: dict | None, paper_r
     out["health"] = health(base["stats"], out["paper"]["stats"], fwd, True, None) if base else None
     if base:  # every backtest trade with its number: the Strategies page opens its Story view (doc 104 §3)
         bt = "bt" if st["version"] == "0.1" else f"bt{st['version']}"  # story ids: rsi5232|bt|n (0.1), rsi5232|bt0.2|n
-        out["backtest_trades"] = [{**t, "n": i + 1, "story": f"rsi5232|{bt}|{i + 1}"} for i, t in enumerate(base["trades"])]
+        out["backtest_trades"] = tag([{**t, "n": i + 1, "story": f"rsi5232|{bt}|{i + 1}"} for i, t in enumerate(base["trades"])], market)
+    out["paper"]["setups"] = tag(out["paper"]["setups"], market)
     return out
 
 
@@ -787,7 +829,7 @@ def period_view(st: dict, market: str, out: dict, raw: dict | None, per) -> dict
     if real_all is not None:
         links, cands = raw["links"], [x for x in raw["candidates"] if per.holds(x["entry_ms"])]
         view["real"] = {"trades": len(real_in), "result": sess_mod.real_cell(real_in), "linked": sum(x["entry_ms"] in links for x in cands),
-                        "off_rule": [r for r in raw["off"] if per.holds(r.get("opened_ms"))],
+                        "off_rule": tag([r for r in raw["off"] if per.holds(r.get("opened_ms"))], market, "opened_ms"),
                         "gap": execution_gap(cands, links, raw["fee"], lots, dp), "by_how": gap_by_how(cands, links, raw["fee"])}
         dec, auto_rows, book = raw["records"]
         view["missed"] = missed([x for x in cands if since and x["entry_ms"] >= since], links, st["engine"], market, dec, auto_rows, book)
@@ -909,8 +951,8 @@ def detail(sid: str, market: str, now: datetime, live_dir: Path | None, live_all
         u = engine_for(st, market) if st["engine"] in ENGINES else None
         out["baseline"]["by_session"] = split(taken([{**t, "skipped": False} for t in base["trades"] if t.get("entry_ms")]), session,
                                               getattr(u, "LOTS", None), getattr(u, "PTS_DP", 2))
-    if base is not None and st["engine"] in ("ngfvg", "trend200"):
-        out["backtest_trades"] = base["trades"]
+    if base is not None:  # every engine's backtest trades, each labelled as the tables count them (6 Dec 2026)
+        out["backtest_trades"] = tag([t for t in base["trades"] if t.get("entry_ms")], market, conds=backtest_conds(st, market, base))
     if base is None or live_dir is None or st["engine"] not in ENGINES:
         out["paper"] = None
         return out
@@ -942,6 +984,7 @@ def detail(sid: str, market: str, now: datetime, live_dir: Path | None, live_all
     if "ema200_15m" in (st.get("conditions") or []) and live_dir is not None:
         ctx["ema200_minutes"] = ema5.recent_minutes(now, days=days + ema5.EMA200_DAYS, root=live_dir)
     out["by_condition"] = by_condition(st, fwd, out["baseline"], ctx, lots, dp)
+    out["paper"]["setups"] = tag(out["paper"]["setups"], market, conds=paper_conds(st, taken(rows), ctx))
     out["settings"] = {"ok": not diffs, "diffs": diffs, "live": live_settings}
     real, gap, links, off = None, None, {}, []
     if journal is not None:
@@ -951,7 +994,7 @@ def detail(sid: str, market: str, now: datetime, live_dir: Path | None, live_all
             candidates = [x for x in rows if not x["skipped"] and x["entry"] is not None and x["status"] not in ("void", "skip")]
             links, off = link(candidates, real)
             gap = execution_gap(candidates, links, getattr(eng, "FEE_RATE", None), lots, dp)
-            out["real"] = {"trades": len(real), "linked": len(links), "off_rule": off, "gap": gap,
+            out["real"] = {"trades": len(real), "linked": len(links), "off_rule": tag(off, market, "opened_ms"), "gap": gap,
                            "by_how": gap_by_how(candidates, links, getattr(eng, "FEE_RATE", None))}
             dec, auto_rows, book = _records()
             live_cands = [x for x in candidates if since and x["entry_ms"] >= since]

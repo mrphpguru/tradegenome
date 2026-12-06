@@ -40,6 +40,8 @@ def test_batch_sides_are_the_alerts_own_answer():
 
 def test_every_declared_condition_is_known():
     for st in tracker.registry()["strategies"]:
+        if st["engine"] == "rsi5232":  # a positional options trade on NSE's one session: no condition split (doc 104)
+            continue
         assert st.get("conditions"), st["id"]
         for cond in st["conditions"]:
             assert cond in tracker.CONDITION_LABELS, (st["id"], cond)

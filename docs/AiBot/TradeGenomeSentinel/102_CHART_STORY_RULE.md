@@ -78,6 +78,14 @@ an action or the result). `marks[]`: `n`, `phase`, `kind` (forming, swing, break
 A new strategy goes live only when its `story()` passes the test that every mark has a candle, every level a source
 candle, and every ended story an end candle (like doc 86's card test).
 
+### 3b · A story for every trade, any age (owner 6 Dec 2026)
+The live engines read a short window (EMA5 3 days, EMA buy 7, F1 and FVG 21), so older paper trades and backtest trades
+had no story. `/api/story?id=<engine>|entry|<entry ms>` (viewer/server.py `_story_entry`) reads the database minutes from
+the engine's window before the entry to 4 days after it, finds the setup entering at that minute with the strategy
+version's own `past()` (the same code as backtest and paper), and tells it with the engine's own `story_of` — the same
+story as a live one. The Strategies page opens it in Replay on the trade's day. Checked: every backtest trade of every
+engine and market resolves (1,606 of 1,606). A new engine must answer this id too (add it to `ENTRY_DAYS`).
+
 ## 4 · Build order (after the mockup is approved)
 
 1. FVG after CHoCH (the case that started this), 2. EMA5, 3. EMA buy 15M, 4. EMA200 trendline F1, 5. any new

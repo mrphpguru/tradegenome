@@ -693,6 +693,21 @@ const Story = (() => {
     }).join("");
   }
 
+  // owner 6 Dec 2026 ("easy navigation"): a story opened from a Strategies list (strategies.js rememberList) gets the
+  // previous / next trade of that same filtered list and the way back to the row it was opened from
+  function navHtml() {
+    let nav = null;
+    try { nav = JSON.parse(sessionStorage.getItem("tg.storyNav") || "null"); } catch { return ""; }
+    if (!nav || !nav.items || !st) return "";
+    const idOf = (h) => { try { return new URL(h, location.href).searchParams.get("story"); } catch { return null; } };
+    const i = nav.items.findIndex((x) => idOf(x.href) === st.id);
+    if (i < 0) return "";
+    const a = (x, t, cls) => (x ? `<a class="${cls}" href="${esc(x.href)}" title="${esc(x.label || "")}">${t}</a>` : `<span class="${cls} off">${t}</span>`);
+    return `<div class="stnav" role="navigation" aria-label="Trades of the list">${a(nav.items[i - 1], "‹ Prev", "stprev")}` +
+      `<span class="stpos"><b>${i + 1} of ${nav.items.length}</b><small>${esc(nav.title || "")}</small></span>${a(nav.items[i + 1], "Next ›", "stnext")}` +
+      `<a class="stlist" href="${esc(nav.back)}">↩ List</a></div>`;
+  }
+
   function panel() {
     const p = document.getElementById("storypanel");
     if (!p) return;
@@ -718,7 +733,7 @@ const Story = (() => {
     const layers = LAYERS.filter(([k]) => (k !== "ema" || s.series.length) && (!s.layers || s.layers.includes(k))).map(([k]) => `<label class="stlayer"><input type="checkbox" data-layer="${k}"${st.layers.has(k) ? " checked" : ""}> ${esc(layerName(k))}</label>`).join("");
     p.hidden = false;
     p.innerHTML = `<div class="sthead"><button type="button" class="stback" data-act="back">← ${esc(st.back === "analysis" ? "Analysis" : "Trading")} view</button>` +
-      `<span class="stmode">${live ? "Live" : "Replay"}</span></div>` +
+      `<span class="stmode">${live ? "Live" : "Replay"}</span></div>` + navHtml() +
       `<h2 class="sttitle">${esc(s.name)}</h2><div class="stsub">${esc(s.head)}</div>` + phaseBar +
       (s.note ? `<div class="stnote">${esc(s.note)}</div>` : "") + posHtml(s) + betHtml(s) +
       (s.not_a_setup ? '<div class="stnas">⚪ Not a setup: the rule refused it. Everything after the confirm is followed as if taken, recorded only.</div>' : "") +

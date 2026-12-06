@@ -151,3 +151,23 @@ def test_q3_card_answers_no_tap_and_took_without_a_trade():
              {"market": "cl", "engine": "ngfvg", "side": "SELL", "action": "took", "at": "1970-01-01T00:32:00+00:00", "notes": []}]
     m = tracker.missed(paper, {}, "ngfvg", "cl", cards, [], {})
     assert {r["entry_ms"]: r["reason"] for r in m["rows"]} == {1_000_000: "no_answer", 2_000_000: "took_unlinked"}
+
+
+def test_tag_labels_each_trade_as_the_tables_count_it():
+    """owner 6 Dec 2026: a tap on any number shows its trades, so each trade carries the tables' own labels."""
+    from bots.tradegenome_sentinel import session_catalog as sc
+    from bots.tradegenome_sentinel.strategies import periods, tracker
+    ms = 1771443000000
+    rows = [{"entry_ms": ms, "side": "short"}, {"entry_ms": None}]
+    out = tracker.tag(rows, "xau", conds={"ema200_15m": {str(ms): "above"}})
+    assert out[0]["ses"] == sc.label(sc.session_of(ms, "xau"))
+    assert out[0]["tday"] == periods.trading_day(ms, "xau").isoformat()
+    assert out[0]["c"] == {"ema200_15m": "above"}
+    assert "ses" not in out[1] and "ses" not in rows[0]  # copies: the baseline itself is never changed
+    assert tracker.month(ms) == "2026-02"
+
+
+def test_story_by_entry_id_is_routed():
+    from bots.tradegenome_sentinel.viewer import server
+    H = next(c for c in vars(server).values() if isinstance(c, type) and hasattr(c, "_story_entry"))
+    assert set(H.ENTRY_DAYS) == {"ema5", "emabuy", "trend200", "ngfvg"}
