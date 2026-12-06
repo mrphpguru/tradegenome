@@ -47,3 +47,43 @@ works: it is always in the market and pays on every flip, so it needs runs, not 
 A choppy stretch might be visible early by: (a) several RSI flips in the last few weeks, (b) NIFTY below its 50-day
 average and falling, (c) the delta-0.30 strike closer than ~3 % to NIFTY. These could be tested later on fresh data
 (pre-registered); they are not to be fitted to 2021–26, which is already seen.
+
+---
+
+# Part 2 · can a short losing trade be recognised at entry? (pre-registered: `PREREGISTRATION_part2.md`)
+
+Owner 6 Dec 2026: "short trades are the real reason — how to avoid them." Script `scripts/chop.py`, log
+`results/chop_run.log`, numbers `results/chop_summary.json`. Real Kotak charges; 0.1 = +685.2. A filter only stops a NEW
+entry (the opposite signal still closes the open trade); then flat until the next signal. Picked on 2021–24 only; the
+control skips the same number of signals at random (100 runs).
+
+| filter (main **bold**) | signals skipped | 0.1's short losers / long winners among them | all | 2021–24 | random-skip p90 (2021–24) | 2025–26 | 2026 | worst fall | passes? |
+|---|---|---|---|---|---|---|---|---|---|
+| 0.1 | — | — | +685.2 | +846.8 | — | −161.6 | −574.2 | −1,240 | — |
+| **a1 skip if previous trade ≤ 5 days** | 76 | 28 / 22 | **+1,534.5** | +1,073.2 | 1,047.0 | **+461.3** | −143.7 | **−461** | **yes** |
+| a1 ≤ 3 days | 39 | 10 / 9 | +1,403.2 | +1,290.9 | 1,036.0 | +112.3 | −470.1 | −920 | yes |
+| a1 ≤ 8 days | 104 | 35 / 38 | +649.3 | +120.3 | 846.7 | +529.0 | +90.1 | −329 | no |
+| **a2 ≥ 2 signals in 10 days** | 74 | 28 / 24 | +816.8 | +597.4 | 973.3 | +219.4 | −48.1 | −524 | no |
+| a2 ≥ 3 in 10 days | 36 | 11 / 15 | +382.0 | +428.7 | 1,138.2 | −46.7 | −505.4 | −891 | no |
+| a2 ≥ 2 in 5 days | 34 | 11 / 9 | +988.2 | +1,099.6 | 1,078.5 | −111.4 | −645.4 | −977 | yes, but its main fails (island) |
+| **b trend EMA 50** | 107 | 38 / 42 | −43.0 | +9.6 | 855.4 | −52.6 | −114.5 | −505 | no |
+| b EMA 20 | 118 | 41 / 46 | +67.6 | +270.2 | 789.7 | −202.6 | −280.2 | −557 | no |
+| b EMA 100 | 105 | 39 / 41 | −69.7 | +60.5 | 845.9 | −130.1 | −194.0 | −609 | no |
+| **c ADX ≥ 20** | 65 | 21 / 24 | +688.2 | +502.4 | 1,082.0 | +185.9 | −426.1 | −784 | no |
+| c ADX ≥ 15 | 20 | 2 / 10 | +299.9 | +512.3 | 1,142.3 | −212.4 | −782.1 | −1,154 | no |
+| c ADX ≥ 25 | 109 | 41 / 42 | +217.4 | +497.6 | 762.3 | −280.2 | −434.2 | −600 | no |
+| d India VIX | — | — | — | — | — | — | — | — | not testable (VIX not collected) |
+
+## What part 2 says
+- **One filter passes: a1 — "after a short trade (≤ 5 days), sit out the next signal".** In 0.1 the 76 trades it skips
+  lost −849 points together; skipping them takes the whole period from +685 to +1,535 (₹99,700 a lot), 2025–26 from
+  −162 to +461, 2026 from −574 to −144 and the worst fall from −1,240 to −461. Its 3-day neighbour also passes.
+- **But be careful:** the 8-day neighbour fails badly (+120 in 2021–24), and a1 beats random skipping only just
+  (1,073 vs 1,047 in 2021–24). It catches about as many long winners (22) as short losers (28) — it works because the
+  trades right after a quick flip are, on average, losers, not because it can tell them apart. 2025–26 was already seen.
+- Daily trend (b) and ADX (c) throw away as many long winners as short losers and lose money — the losing flips do not
+  happen only in weak or counter-trend markets.
+
+## Recommendation
+a1 (≤ 5 days) is the best candidate so far for a version 0.2 — **on paper beside 0.1, not instead of it**, and only with
+the owner's yes. Forward paper is the only clean test; 2021–26 has been seen.

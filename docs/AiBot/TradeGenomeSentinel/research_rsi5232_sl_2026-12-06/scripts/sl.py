@@ -107,10 +107,10 @@ def to_days(rows, days, skip=frozenset()):
 
 # ---- the simulation with an exit hook (idea 3): 0.1's simulate, plus a check at each day's close ----------------------
 
-def simulate(events, ch, spot, rolls, exit_rule=None):
+def simulate(events, ch, spot, rolls, exit_rule=None, allow=None):
     """0.1's B.simulate with one addition: after the day's prices, `exit_rule(pos, day_pnl, state)` may close the
     position (both legs at that day's close, why = 'take_profit' / 'lock'); then flat until the next signal."""
-    if exit_rule is None:
+    if exit_rule is None and allow is None:
         return B.simulate("d30", events, ch, spot, rolls)[0]
     # run day by day: wrap B.simulate's loop by splitting events at exits — simplest exact way is to re-implement the
     # loop with the same helpers (copied from 0.1, unchanged except the marked block)
@@ -201,6 +201,8 @@ def simulate(events, ch, spot, rolls, exit_rule=None):
                     close_leg(d, lg, "signal")
                 pos = None
             st = {}
+            if allow is not None and not allow(d, s):  # an entry filter (diagnosis part 2): stay flat until the next signal
+                continue
             pos = open_pos(d, s, d >= next((r for r in sorted(rolls) if r.year == d.year and r.month == d.month), date.max))
         # ---- the idea-3 exit (the only addition): at the day's close ----
         if pos and pos["legs"][0]["open_day"] != d:
@@ -212,7 +214,7 @@ def simulate(events, ch, spot, rolls, exit_rule=None):
                     ok = False
                     break
                 open_pnl += (lg["open_px"] - p) if lg["role"] == "sold" else (p - lg["open_px"])
-            if ok and exit_rule(pos, pos["realised"] + open_pnl, st, ch, d):
+            if ok and exit_rule is not None and exit_rule(pos, pos["realised"] + open_pnl, st, ch, d):
                 for lg in pos["legs"]:
                     close_leg(d, lg, exit_rule.why)
                 pos = None
