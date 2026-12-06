@@ -4,6 +4,8 @@
     every listed NIFTY expiry and each contract's Kotak token. Sentinel only reads it.
   · prices: the Kotak sidecar's POST /quotes (live price, open interest, 5-level depth); its address and key come from
     Laravel's .env (KOTAK_SIDECAR_URL / KOTAK_SIDECAR_SECRET), never from source.
+  · daily closes: NSE bhavcopy (Laravel's `option_chain_captures` source=bhavcopy ⨝ `option_chain_strikes`, written by
+    `market:backfill-bhavcopy`) — the day-by-day prices of a trade's story (`closes`).
 A quote here is {"token", "symbol", "ltp", "bid", "ask", "bid_qty", "ask_qty", "oi"}; bid / ask are None when the
 book side is empty.
 """
@@ -12,7 +14,7 @@ from __future__ import annotations
 import json
 import urllib.error
 import urllib.request
-from datetime import date
+from datetime import date, timedelta
 
 from bots.tradegenome_sentinel.store import db
 
@@ -100,3 +102,22 @@ def chain(conn, expiry: date, strikes: list[float], typs: tuple[str, ...] = ("CE
 
 def one(conn, expiry: date, strike: float, typ: str, get=quotes) -> dict | None:
     return (chain(conn, expiry, [strike], (typ,), get).get(strike) or {}).get(typ)
+
+
+def closes(conn, contracts: list[tuple[str, float, str]], d0: date, d1: date) -> dict[str, dict[str, float]]:
+    """NSE closing prices (bhavcopy) of the given contracts (expiry 'YYYY-MM-DD', strike, 'CE' | 'PE') on each trading
+    day d0..d1: {'YYYY-MM-DD': {'<expiry>|<strike>|<typ>': price}}. A day without a price for a contract leaves it out."""
+    out: dict[str, dict[str, float]] = {}
+    if not contracts:
+        return out
+    with conn.cursor() as c:
+        for e, k, typ in sorted(set(contracts)):
+            col = "pe_ltp" if typ == "PE" else "ce_ltp"
+            c.execute(f"SELECT DATE(cc.captured_at), s.{col} FROM option_chain_captures cc JOIN option_chain_strikes s "
+                      "ON s.capture_id = cc.id WHERE cc.source='bhavcopy' AND cc.underlying=%s AND cc.expiry_date=%s "
+                      "AND s.strike=%s AND cc.captured_at >= %s AND cc.captured_at < %s ORDER BY cc.captured_at",
+                      (UNDERLYING, e, k, d0.isoformat(), (d1 + timedelta(days=1)).isoformat()))
+            for d, px in c.fetchall():
+                if px is not None:
+                    out.setdefault(str(d)[:10], {})[f"{e}|{float(k):.0f}|{typ}"] = float(px)
+    return out

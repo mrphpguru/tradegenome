@@ -499,6 +499,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._story_emabuy(sid)
         if kind == "ngfvg" and key:
             return self._story_ngfvg(sid)
+        if kind == "rsi5232" and key:
+            return self._story_rsi5232(sid)
         if kind != "trend200" or not key:
             return None, "no story for this kind of alert yet", 404
         if self.state.profile.key != "xau":
@@ -700,6 +702,62 @@ class Handler(BaseHTTPRequestHandler):
                                 "r": x.get("r") if x["stage"] == "closed" else None})
             return {"engine": "ngfvg", "name": ngfvg.NAME, "kind": "limit", "funnel": funnel, "stories": stories[:30]}
         return self._cached(("ngfvg-stories", key, max(minutes) if minutes else 0), build)
+
+    def _story_rsi5232(self, sid: str):
+        """An RSI 52/32 NIFTY options position's story (doc 104 §3, doc 102): `rsi5232|bt|<trade n>` = a backtest trade
+        (the research CSV's legs at NSE closing prices), `rsi5232|<PE|CE>|<signal ms>` = a paper position (its card id).
+        NIFTY hourly candles from instrument_bars (90 days before the entry settle the RSI); each day's option prices
+        from NSE bhavcopy. Read-only. A backtest story never changes: kept for the viewer's life."""
+        from bots.tradegenome_sentinel.alerts import rsi5232, store as alert_store
+        from bots.tradegenome_sentinel.data import calendars
+        from bots.tradegenome_sentinel.options import kotak_chain
+        from bots.tradegenome_sentinel.store import db as store_db, instrument_bars
+        p, m = self.state.profile, alert_store.MARKETS.get(self.state.profile.key)
+        if m is None or p.spec.venue != "nse":
+            return None, "RSI 52/32 runs on NIFTY only", 404
+        parts = sid.split("|")
+        now = time.time()
+        with STORY_LOCK:
+            hit = STORY_CACHE.get(("rsi5232", sid))
+        if hit and (hit["bt"] or hit["at"] >= now - STORY_TTL):
+            return hit["story"], None, 200
+        if len(parts) == 3 and parts[1] == "bt" and parts[2].isdigit():
+            rows = tracker.rsi5232_backtest_rows(p.key).get(int(parts[2]))
+            if not rows:
+                return None, f"no backtest trade {parts[2]}", 404
+            trade = {"source": "backtest", "n": int(parts[2]), "side": rows[0]["side"], "legs": rsi5232.backtest_legs(rows)}
+        elif len(parts) == 3 and parts[1] in ("PE", "CE") and parts[2].isdigit():
+            key = f"{parts[1]}|{parts[2]}"
+            r = (alert_store.load_state(m) or {}).get("rsi5232") or {}
+            t = next((x for x in r.get("trades") or [] if x.get("key") == key), None)
+            pos = r.get("pos") or {}
+            if t is None and pos.get("key") == key:
+                t = {"side": pos["side"], "legs": pos.get("closed", []) + pos.get("legs", []), "joined": pos.get("joined"), "spot": pos.get("spot")}
+            if t is None or not t.get("legs"):
+                return None, "that paper position is not in the record", 404
+            trade = {"source": "paper", "n": None, "side": t["side"], "legs": sorted(t["legs"], key=lambda x: x["open_ms"]),
+                     "joined": bool(t.get("joined")), "spot": t.get("spot")}
+        else:
+            return None, "unknown RSI 52/32 story id", 404
+        t0 = min(lg["open_ms"] for lg in trade["legs"])
+        t1 = max((lg.get("close_ms") or int(now * 1000)) for lg in trade["legs"])
+        conn = store_db.connect()
+        try:
+            rows = instrument_bars.minutes(conn, m.pair, t0 - 90 * 86_400_000, t1 + 2 * 86_400_000)
+            bars = rsi5232.hourly({int(r[0]): tuple(float(x) for x in r[1:5]) for r in rows}, calendars.current())
+            del rows
+            daily = kotak_chain.closes(conn, [(lg["expiry"], lg["strike"], lg["typ"]) for lg in trade["legs"]],
+                                       rsi5232.ist_date(t0), rsi5232.ist_date(t1))
+        finally:
+            conn.close()
+        st = rsi5232.story(trade, bars, daily)
+        first = p.viewer_from or p.history_start
+        if t0 < int(first.timestamp() * 1000):
+            st["note"] = (f"This trade is older than the chart's candles (from {first:%d %b %Y}): the story, the prices and the "
+                          "money are complete; the candles and marks are not drawn.")
+        with STORY_LOCK:
+            STORY_CACHE[("rsi5232", sid)] = {"at": now, "bt": trade["source"] == "backtest", "story": st}
+        return st, None, 200
 
     def _story_emabuy(self, sid: str):
         """An EMA buy 15M setup's story (gold): the loop's own 15M scan over the recorder's last 7 days."""

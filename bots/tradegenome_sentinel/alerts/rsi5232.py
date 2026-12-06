@@ -14,6 +14,9 @@ The rule (version 0.1, owner 5–6 Dec 2026; research `exp/nifty-rsi-5232`, rese
      rule 2) and the hedge is chosen again 500 beyond it.
   5. Paper fills: sell at the bid, buy at the ask (the last price when there is no bid / ask; the record says so).
      1 lot (65). Points per lot after NSE charges.
+The trade's story (doc 102 Story view, doc 104 §3, owner 6 Dec 2026 "a story any layman understands"): `story()` tells one
+position — backtest (research CSV legs, NSE closing prices) or paper (the loop's own record) — in plain words, day by
+day, from the same numbers.
 Hourly candles take the close of the last minute present (the 15:15–15:19 auction minutes are often missing from the
 store since 3 Aug 2026); the research backtest built them the same way.
 
@@ -67,8 +70,11 @@ def hourly(minutes: dict[int, tuple], cal) -> list[dict]:
     for o_ms, ts in sorted(buckets.items()):
         opens = cal.session_minutes(datetime.fromtimestamp(o_ms / 1000, UTC), Timeframe.H1)
         end = int(opens[-1].timestamp() * 1000) + 60_000 if opens else o_ms + HOUR_MS
-        out.append({"open_ms": o_ms, "close_ms": end, "last_ms": ts[-1], "complete": bool(opens) and ts[-1] == end - 60_000,
-                    "close": float(minutes[ts[-1]][-1])})
+        b = {"open_ms": o_ms, "close_ms": end, "last_ms": ts[-1], "complete": bool(opens) and ts[-1] == end - 60_000,
+             "close": float(minutes[ts[-1]][-1])}
+        if len(minutes[ts[0]]) >= 4:  # (open, high, low, close) minutes: the candle's own range too (the Story view)
+            b.update(open=float(minutes[ts[0]][0]), high=max(float(minutes[t][1]) for t in ts), low=min(float(minutes[t][2]) for t in ts))
+        out.append(b)
     return out
 
 
@@ -380,3 +386,388 @@ def result_text(label: str, trade: dict, sc: dict, why: str) -> str:
 
 def no_price_text(label: str, side: str, what: str) -> str:
     return f"{label}: {NAME} · SELL {side} · {what}\nNo option prices from Kotak yet; trying again every minute"
+
+
+# ---- the trade's story (doc 102 Story view; doc 104 §3; mockups/104_rsi5232_trade_story_mockup.html) -----------------
+#
+# One position in plain words: the signal candle, the opening, every day held (NIFTY's close, how far it is from the
+# sold strike, both options' prices, the money so far), each roll, the exit signal and the result. Shape = the Story
+# view's (89_TRADE_STORY.md §4, doc 102 §3) plus the options parts the panel shows when present: bet, result, legs,
+# words, charts. Facts only: every number comes from the legs, the NSE closing prices and the hourly candles passed in.
+
+STORY_PHASES = ("setup", "entered", "ended")
+WHY_ROLL = {"hedge_roll": "hedge", "roll": "sold"}
+
+
+def day_close_ms(d: date) -> int:
+    """15:30 IST of d: the NSE close a backtest fill uses."""
+    return int((datetime(d.year, d.month, d.day, 15, 30, tzinfo=UTC) - IST).timestamp() * 1000)
+
+
+def backtest_legs(rows: list[dict]) -> list[dict]:
+    """One trade's rows of the research backtest CSV (results/backtest_d30.csv) as legs in the paper record's shape,
+    filled at the NSE close of their days."""
+    out = []
+    for r in rows:
+        out.append({"role": r["role"], "typ": r["typ"], "expiry": r["e"], "strike": float(r["k"]),
+                    "open_ms": day_close_ms(date.fromisoformat(r["open_day"])), "open_px": float(r["open_px"]), "open_how": "close",
+                    "close_ms": day_close_ms(date.fromisoformat(r["close_day"])), "close_px": float(r["close_px"]),
+                    "close_how": "close", "why": r["why"], "gross_pts": float(r["gross"]), "cost_pts": float(r["cost"]),
+                    "net_pts": float(r["net"])})
+    return sorted(out, key=lambda x: (x["open_ms"], x["role"] != "sold"))
+
+
+def leg_key(lg: dict) -> str:
+    return f"{lg['expiry']}|{float(lg['strike']):.0f}|{lg['typ']}"
+
+
+def _g(v: float) -> str:
+    """Indian digit grouping: 1,23,456."""
+    s = f"{abs(int(round(v))):d}"
+    if len(s) > 3:
+        head, tail = s[:-3], s[-3:]
+        parts = []
+        while len(head) > 2:
+            parts.insert(0, head[-2:])
+            head = head[:-2]
+        s = ",".join([head, *parts, tail]) if head else ",".join([*parts, tail])
+    return s
+
+
+def inr(v: float | None, sign: bool = True) -> str:
+    if v is None:
+        return "—"
+    r = round(v)
+    return ("−" if r < 0 else "+" if sign and r > 0 else "") + "₹" + _g(r)
+
+
+def pts(v: float | None, sign: bool = True) -> str:
+    if v is None:
+        return "—"
+    return ("−" if v < 0 else "+" if sign and v > 0 else "") + f"{abs(v):,.2f}"
+
+
+def _n_pts(v: float) -> str:
+    n = round(abs(v))
+    return f"{n:,} point{'' if n == 1 else 's'}"
+
+
+def _p2(v: float) -> str:
+    return f"{v:,.2f}"
+
+
+def _when(ms: int) -> str:
+    t = datetime.fromtimestamp(ms / 1000, UTC) + IST
+    return t.strftime("%a %d %b") + " · " + t.strftime("%I:%M %p").lstrip("0")
+
+
+def _opt(lg: dict, long: bool = False) -> str:
+    e = date.fromisoformat(lg["expiry"])
+    kind = "put" if lg["typ"] == "PE" else "call"
+    return f"{lg['strike']:,.0f} {e.strftime('%B')} {kind}" if long else f"{lg['strike']:,.0f} {kind} · {e.day} {e.strftime('%b')}"
+
+
+def _gross(lg: dict, price: float) -> float:
+    return (lg["open_px"] - price) if lg["role"] == "sold" else (price - lg["open_px"])
+
+
+def story(trade: dict, bars: list[dict], daily: dict[str, dict[str, float]]) -> dict:
+    """The Story view of one RSI 52/32 position.
+    trade: {source 'backtest' | 'paper', n (backtest trade number) | None, side 'PE' | 'CE', legs (paper shape, rolls
+    included, oldest first), joined}. bars: NIFTY hourly candles (open / high / low / close), from well before the
+    entry (the RSI needs ~100 candles) to the end. daily: {'YYYY-MM-DD': {leg_key: NSE closing price}}."""
+    legs, side, bt = trade["legs"], trade["side"], trade["source"] == "backtest"
+    put = side == "PE"
+    word = "put" if put else "call"
+    lot = LOT
+    t0 = min(lg["open_ms"] for lg in legs)
+    done = all(lg.get("close_ms") and lg.get("net_pts") is not None for lg in legs)
+    at_end = any(lg.get("why") == "open_at_end" for lg in legs)
+    t1 = max((lg.get("close_ms") or 0) for lg in legs) if done else None
+    mark = (lambda ms: ms - 60_000) if bt else (lambda ms: ms)  # a 15:30 close fill sits on the day's last 1H candle
+    rs = rsi([b["close"] for b in bars])
+    for b, r in zip(bars, rs):
+        b["rsi"] = r
+    sig_all = signals(bars)
+    sig = next((x for x in reversed(sig_all) if x["side"] == side and x["ms"] <= t0), None)
+    ext = None
+    if sig is not None and done and not at_end:
+        ext = next((x for x in sig_all if x["ms"] > sig["ms"] and x["side"] != side and x["ms"] <= t1), None)
+    bar_at = {b["close_ms"]: b for b in bars}
+    days: dict[date, list[dict]] = {}
+    for b in bars:
+        days.setdefault(ist_date(b["open_ms"]), []).append(b)
+    dlist = sorted(days)
+
+    def nclose(d):
+        return days[d][-1]["close"] if d in days else None
+
+    def prev_close(d):
+        before = [x for x in dlist if x < d]
+        return nclose(before[-1]) if before else None
+
+    sold0 = next(lg for lg in legs if lg["role"] == "sold")
+    hedge0 = next((lg for lg in legs if lg["role"] != "sold" and lg["open_ms"] == sold0["open_ms"]), None)
+
+    def dist(spot, k):  # how far NIFTY is on the safe side of the sold strike (negative: past it)
+        return spot - k if put else k - spot
+
+    def dist_text(spot, k):
+        v = dist(spot, k)
+        where = ("above" if v >= 0 else "below") if put else ("below" if v >= 0 else "above")
+        return f"{_n_pts(v)} {where} our {k:,.0f}"
+
+    def active(d):
+        return [lg for lg in legs if ist_date(lg["open_ms"]) <= d and (not lg.get("close_ms") or ist_date(lg["close_ms"]) > d)]
+
+    def money(d, sold_only=False):
+        """Points per lot if everything were closed at d's NSE close, before charges; None when a price is missing."""
+        tot = 0.0
+        for lg in legs:
+            if sold_only and lg["role"] != "sold":
+                continue
+            if ist_date(lg["open_ms"]) > d:
+                continue
+            if lg.get("close_ms") and ist_date(lg["close_ms"]) <= d:
+                tot += _gross(lg, lg["close_px"])
+                continue
+            p = (daily.get(d.isoformat()) or {}).get(leg_key(lg))
+            if p is None and bt and ist_date(lg["open_ms"]) == d:
+                p = lg["open_px"]
+            if p is None:
+                return None
+            tot += _gross(lg, p)
+        return tot
+
+    steps: list[dict] = []
+
+    def step(name, phase, at, price, text, facts, ring=False, pos=None, when_ms=None):
+        steps.append({"n": len(steps) + 1, "step": name, "phase": phase, "at": at, "ms": at, "tf": "1H", "price": price, "when": _when(when_ms or (at + 60_000 if bt else at)),
+                      "pos": pos or ("above" if put else "below"), "ring": ring, "text": text, "now": text, "facts": facts})
+
+    open_d = ist_date(t0)
+    # ① the signal
+    if sig is not None:
+        sb = bar_at.get(sig["ms"])
+        lvl = "above 52" if put else "below 32"
+        reads = (f"The rule reads this as NIFTY being strong, so it sells a {word}: we bet NIFTY stays above "
+                 f"{sold0['strike']:,.0f} until {date.fromisoformat(sold0['expiry']):%d %b}.") if put else (
+                 f"The rule reads this as NIFTY being weak, so it sells a {word}: we bet NIFTY stays below "
+                 f"{sold0['strike']:,.0f} until {date.fromisoformat(sold0['expiry']):%d %b}.")
+        if trade.get("joined"):
+            text = (f"Paper started on the side the strength meter (RSI) already held: its last signal closed at "
+                    f"{sig['rsi']:.1f}, {lvl}. " + reads)
+        else:
+            text = f"NIFTY's strength meter (RSI, 14 hourly closes) closed at {sig['rsi']:.1f}, {lvl}. " + reads
+        step("Signal", "setup", sb["open_ms"] if sb else sig["ms"] - HOUR_MS, sig["price"], text,
+             [["NIFTY", _p2(sig["price"])], ["RSI", f"{sig['rsi']:.2f} {'>' if put else '<'} {UPPER if put else LOWER:.0f}"]],
+             when_ms=sig["ms"])
+    # ② the opening
+    spot0 = nclose(open_d) if bt else (trade.get("spot") or nclose(open_d))
+    how = ("at NSE's 3:30 PM closing prices (the backtest's way; the paper record uses live bid / ask)" if bt
+           else "at live Kotak prices (sell at the bid, buy at the ask)")
+    text = f"Opened {how}. We SOLD a {_opt(sold0, True)} for ₹{_p2(sold0['open_px'])} (money we collect)"
+    text += (f" and BOUGHT a cheaper {_opt(hedge0, True)} for ₹{_p2(hedge0['open_px'])} (insurance)." if hedge0 else "; no insurance price.")
+    f = [["NIFTY", _p2(spot0)] if spot0 else ["NIFTY", "—"]]
+    if spot0:
+        f.append([f"From our {sold0['strike']:,.0f}", dist_text(spot0, sold0["strike"]).split(" our")[0]])
+    f += [["Sold " + word, _p2(sold0["open_px"])]] + ([["Insurance", _p2(hedge0["open_px"])]] if hedge0 else [])
+    step("Opened", "entered", mark(sold0["open_ms"]), spot0, text, f, ring=True)
+    # ③ every day held
+    last_d = ist_date(t1) if t1 else (dlist[-1] if dlist else open_d)
+    exit_d = ist_date(ext["ms"]) if ext else None
+    for d in [x for x in dlist if open_d < x <= last_d and x != exit_d and not (done and x == last_d)]:
+        c, pc = nclose(d), prev_close(d)
+        parts = []
+        if pc is not None:
+            o = days[d][0].get("open")
+            gap = (o - pc) if o is not None else None
+            if gap is not None and abs(gap) >= 0.5:
+                parts.append(f"NIFTY opened {_n_pts(gap)} {'higher' if gap > 0 else 'lower'} than the day before")
+            parts.append(f"closed {'up' if c >= pc else 'down'} {abs(c - pc):,.0f} at {_p2(c)}")
+        text = (" and ".join(parts) if parts else f"NIFTY closed at {_p2(c)}") + f": {dist_text(c, next((lg['strike'] for lg in active(d) if lg['role'] == 'sold'), sold0['strike']))}."
+        text = text[0].upper() + text[1:]
+        f = [["NIFTY", _p2(c)]]
+        for lg in sorted(active(d), key=lambda x: x["role"] != "sold"):
+            p = (daily.get(d.isoformat()) or {}).get(leg_key(lg))
+            nm = "Sold " + word if lg["role"] == "sold" else "Insurance"
+            f.append([nm, "no NSE price" if p is None else f"{_p2(p)} ({pts(_gross(lg, p))})"])
+        rolled = [lg for lg in legs if lg.get("close_ms") and ist_date(lg["close_ms"]) == d and lg.get("why") in WHY_ROLL]
+        ring = bool(rolled)
+        for lg in rolled:
+            new = next((x for x in legs if x["role"] == lg["role"] and ist_date(x["open_ms"]) == d and x is not lg), None)
+            if lg["why"] == "hedge_roll":
+                text += (f" It is the roll day (first trading day on or after the 18th), so the insurance rolled: we sold the "
+                         f"{date.fromisoformat(lg['expiry']):%B} one at ₹{_p2(lg['close_px'])}")
+                text += f" and bought the {_opt(new, True)} at ₹{_p2(new['open_px'])}." if new else "."
+            elif lg["role"] == "sold":
+                text += (f" The sold {word} reached its expiry month, so it rolled: we bought it back at ₹{_p2(lg['close_px'])}")
+                text += f" and sold a {_opt(new, True)} at ₹{_p2(new['open_px'])} (strike chosen again by the rule)." if new else "."
+            else:
+                text += f" The insurance was chosen again beside the new sold {word}: we sold the old one at ₹{_p2(lg['close_px'])}"
+                text += f" and bought the {_opt(new, True)} at ₹{_p2(new['open_px'])}." if new else "."
+        mny = money(d)
+        f.append(["Money now", "—" if mny is None else inr(mny * lot), 0 if mny is None else (1 if mny > 0 else -1 if mny < 0 else 0)])
+        step("Rolled" if ring else "Held", "entered", mark(day_close_ms(d)), c, text, f, ring=ring)
+    # ④ the exit signal
+    if ext is not None:
+        eb = bar_at.get(ext["ms"])
+        d = exit_d
+        pc = prev_close(d)
+        o = days[d][0].get("open") if d in days else None
+        lead = f"NIFTY opened {_n_pts(o - pc)} {'higher' if o > pc else 'lower'} than the day before. " if (o is not None and pc is not None and abs(o - pc) >= 0.5) else ""
+        k = next((lg["strike"] for lg in legs if lg["role"] == "sold" and lg.get("why") != "roll"), sold0["strike"])
+        text = (lead + f"Exit signal: the strength meter closed at {ext['rsi']:.1f}, {'below 32' if put else 'above 52'}. "
+                f"The rule closes both options and switches side (sells a {'call' if put else 'put'}). "
+                f"NIFTY was at {_p2(ext['price'])}: {dist_text(ext['price'], k)}.")
+        step("Exit signal", "ended", eb["open_ms"] if eb else ext["ms"] - HOUR_MS, ext["price"], text,
+             [["NIFTY", _p2(ext["price"])], ["RSI", f"{ext['rsi']:.2f} {'<' if put else '>'} {LOWER if put else UPPER:.0f}"]],
+             ring=True, pos="below" if put else "above", when_ms=ext["ms"])
+    # ⑤ closed (or still open)
+    net = round(sum(lg["net_pts"] for lg in legs), 2) if done else None
+    sold_net = round(sum(lg["net_pts"] for lg in legs if lg["role"] == "sold"), 2) if done else None
+    hedge_net = round(sum(lg["net_pts"] for lg in legs if lg["role"] != "sold"), 2) if done else None
+    if done:
+        fin = [lg for lg in legs if ist_date(lg["close_ms"]) == last_d and lg.get("why") not in WHY_ROLL]
+        bits = []
+        for lg in sorted(fin, key=lambda x: x["role"] != "sold"):
+            bits.append((f"bought back the sold {word} at ₹{_p2(lg['close_px'])} ({pts(lg['gross_pts'])})" if lg["role"] == "sold"
+                         else f"sold the insurance at ₹{_p2(lg['close_px'])} ({pts(lg['gross_pts'])})"))
+        c = nclose(last_d)
+        if at_end:
+            text = (f"The backtest data ends on {last_d:%d %b %Y} with the position still open: valued at that day's closing "
+                    f"prices — we {' and '.join(bits)}.")
+        else:
+            text = f"Closed {'at NSE' + chr(39) + 's 3:30 PM closing prices' if bt else 'at live prices'}. We {' and '.join(bits)}."
+        text += (f" Result {pts(net)} pts × {lot} = {inr(net * lot)} after charges"
+                 + (f"; without the insurance {inr(sold_net * lot)}." if hedge0 else "."))
+        step("Still open · data ends" if at_end else "Closed", "ended", mark(t1), c, text,
+             [["NIFTY", _p2(c) if c else "—"]] + [[("Sold " + word) if lg["role"] == "sold" else "Insurance",
+                                                     f"{_p2(lg['close_px'])} ({pts(lg['gross_pts'])})"] for lg in sorted(fin, key=lambda x: x["role"] != "sold")]
+             + [["Result", inr(net * lot), 1 if net > 0 else -1 if net < 0 else 0]], ring=True)
+    # the chart: each option's strike from its opening candle to its closing candle (doc 102: no endless lines)
+    lines = []
+    for lg in legs:
+        e = date.fromisoformat(lg["expiry"])
+        sold = lg["role"] == "sold"
+        lines.append({"kind": "level", "points": [[mark(lg["open_ms"]), lg["strike"]], [mark(lg["close_ms"]) if lg.get("close_ms") else None, lg["strike"]]],
+                      "label": f"{'Sold' if sold else 'Insurance'} {lg['strike']:,.0f} · {e.day} {e:%b}", "dash": not sold,
+                      "color": "hold" if sold else "accent",
+                      "tip": (f"The sold {word}: we lose when NIFTY goes {'below' if put else 'above'} {lg['strike']:,.0f}" if sold
+                              else f"The insurance {word} ({e:%d %b}): it gains when NIFTY {'falls' if put else 'rises'}")})
+    candles = []
+    for x, kind, lab in ((sig, "signal", "RSI {r:.1f} {op} {lvl}"), (ext, "exit", "RSI {r:.1f} {op} {lvl}")):
+        if x is None or x["ms"] not in bar_at:
+            continue
+        b = bar_at[x["ms"]]
+        up = x["side"] == "PE"
+        candles.append({"kind": "confirm" if kind == "exit" else "signal", "ms": b["open_ms"], "tf_ms": HOUR_MS,
+                        "high": b.get("high", b["close"]), "low": b.get("low", b["close"]),
+                        "label": lab.format(r=x["rsi"], op=">" if up else "<", lvl=52 if up else 32),
+                        "tip": f"{'Signal' if kind == 'signal' else 'Exit signal'}: RSI(14) closed at {x['rsi']:.2f} at {hm(x['ms'])} IST"})
+    # the panel's options parts
+    bet = [{"tag": "SOLD", "tone": "sell", "text": (f"{_opt(sold0, True)} for ₹{_p2(sold0['open_px'])} → we collect "
+            f"{inr(sold0['open_px'] * lot, False)} now. We keep it while NIFTY stays {'above' if put else 'below'} "
+            f"{sold0['strike']:,.0f}; we lose when NIFTY {'falls well below' if put else 'rises well above'} it.")}]
+    if hedge0:
+        bet.append({"tag": "BOUGHT", "tone": "buy", "text": (f"{_opt(hedge0, True)} for ₹{_p2(hedge0['open_px'])} (cost "
+                    f"{inr(hedge0['open_px'] * lot, False)}) — the insurance. It gains when NIFTY {'falls' if put else 'rises'}, "
+                    f"so a big move against us hurts less.")})
+    result = []
+    if done:
+        result.append({"label": "This trade, after charges" + (" (still open)" if at_end else ""), "value": inr(net * lot),
+                       "sub": f"{pts(net)} pts × {lot}", "tone": 1 if net > 0 else -1})
+        if hedge0:
+            result.append({"label": "Without insurance", "value": inr(sold_net * lot), "sub": f"{pts(sold_net)} pts × {lot}",
+                           "tone": 1 if sold_net > 0 else -1})
+            result.append({"label": "The insurance saved" if hedge_net >= 0 else "The insurance cost", "value": inr(hedge_net * lot),
+                           "sub": f"{pts(hedge_net)} pts × {lot}", "tone": 1 if hedge_net > 0 else -1})
+    rows = []
+    for lg in legs:
+        rows.append({"tag": "SOLD" if lg["role"] == "sold" else "BOUGHT", "tone": "sell" if lg["role"] == "sold" else "buy",
+                     "name": _opt(lg), "open": f"{ist_date(lg['open_ms']):%d %b} {_p2(lg['open_px'])}",
+                     "close": f"{ist_date(lg['close_ms']):%d %b} {_p2(lg['close_px'])}" if lg.get("close_px") is not None else "open",
+                     "pts": pts(lg.get("gross_pts")), "cost": "—" if lg.get("cost_pts") is None else f"{lg['cost_pts']:.2f}",
+                     "inr": "—" if lg.get("net_pts") is None else ("−" if lg["net_pts"] < 0 else "+") + "₹" + f"{abs(lg['net_pts'] * lot):,.2f}",
+                     "tone_v": 0 if lg.get("net_pts") is None else (1 if lg["net_pts"] > 0 else -1)})
+    gross = round(sum(lg.get("gross_pts") or 0 for lg in legs), 2) if done else None
+    cost = round(sum(lg.get("cost_pts") or 0 for lg in legs), 2) if done else None
+    leg_table = {"title": "Each option" + (" · same as the backtest file" if bt else ""), "rows": rows,
+                 "total": None if not done else {"pts": pts(gross), "cost": f"{cost:.2f}", "inr": ("−" if net < 0 else "+") + "₹" + f"{abs(net * lot):,.2f}",
+                                                 "net": f"{pts(net)} pts", "tone_v": 1 if net > 0 else -1},
+                 "note": ("Charges = NSE fees + ₹20 brokerage an order, plus 2 points slippage a side on the sold option and 0.5 on the "
+                          "insurance (doc 104 §4)." if bt else "Charges = NSE fees + ₹20 brokerage an order (live bid / ask fills).")}
+    # money by day (before charges; the last point after charges) and the RSI line over the trade
+    held = [d for d in dlist if open_d <= d <= last_d]
+    m_this, m_bare = [], []
+    for d in held:
+        last = done and d == last_d
+        v = net if last else money(d)
+        w = sold_net if last else money(d, sold_only=True)
+        lab = d.strftime("%a %d %b") + (" · opened" if d == open_d else " · closed" if last else "")
+        m_this.append([mark(day_close_ms(d)), lab, None if v is None else round(v * lot)])
+        m_bare.append([mark(day_close_ms(d)), lab, None if w is None else round(w * lot)])
+    fr0 = (sig and bar_at.get(sig["ms"]) or {"open_ms": t0})["open_ms"] - 2 * 86_400_000
+    fr1 = (t1 or (bars[-1]["close_ms"] if bars else t0)) + 86_400_000
+    rsi_pts = [[b["open_ms"], round(b["rsi"], 2)] for b in bars if fr0 <= b["open_ms"] <= fr1 and b.get("rsi") is not None]
+    dots = [{"ms": bar_at[x["ms"]]["open_ms"], "v": x["rsi"], "tone": "go" if x["side"] == "PE" else "stop", "label": f"{x['rsi']:.1f}"}
+            for x in (sig, ext) if x is not None and x["ms"] in bar_at]
+    charts = [{"kind": "money", "title": f"Money on this trade, day by day · 1 lot ({lot})",
+               "note": "At each day's 3:30 PM close, before charges; the last point after charges." if done else "At each day's 3:30 PM close, before charges.",
+               "series": [{"name": "This trade", "tone": "ink", "points": m_this}]
+               + ([{"name": "Without insurance", "tone": "stop", "dash": True, "points": m_bare}] if hedge0 else [])},
+              {"kind": "rsi", "title": "Strength meter · RSI (14 hours)", "points": rsi_pts,
+               "guides": [{"v": UPPER, "tone": "go", "label": "52"}, {"v": LOWER, "tone": "stop", "label": "32"}], "dots": dots}]
+    words = [["Put" if put else "Call", (f"an option that gains when NIFTY {'falls' if put else 'rises'}. Selling one = we are paid now "
+              f"and lose if NIFTY goes {'below' if put else 'above'} its number (the strike).")],
+             ["Insurance", f"a cheaper {word} further away that we buy (the hedge). It limits the loss of the sold {word}."],
+             ["Roll", "on the 18th the insurance moves to the next month, so it never runs out before the sold option."],
+             ["RSI", "NIFTY's strength meter, 0–100, from the last 14 hourly closes. Above 52 = strong, below 32 = weak."]]
+    checks = []
+    if sig is not None:
+        checks.append({"ok": True, "text": f"RSI {sig['rsi']:.2f} {'above 52' if put else 'below 32'} at the {hm(sig['ms'])} candle close ({ist_date(sig['ms']):%d %b})"})
+    if spot0:
+        otm = sold0["strike"] < spot0 if put else sold0["strike"] > spot0
+        checks.append({"ok": sold0["strike"] % STRIKE_STEP == 0 and otm,
+                       "text": f"Sold strike {sold0['strike']:,.0f}: a multiple of 500, {'out of' if otm else 'NOT out of'} the money (NIFTY {_p2(spot0)})"})
+    e0 = date.fromisoformat(sold0["expiry"])
+    checks.append({"ok": e0.month in (3, 6, 9, 12) and (e0.year, e0.month) > (open_d.year, open_d.month),
+                   "text": f"Sold expiry {e0:%d %b %Y}: a quarterly after {open_d:%B}"})
+    if hedge0:
+        gap = abs(hedge0["strike"] - sold0["strike"])
+        checks.append({"ok": gap == HEDGE_GAP, "text": f"Insurance {hedge0['strike']:,.0f}: {gap:,.0f} points further out"
+                       + ("" if gap == HEDGE_GAP else " (the nearest priced strike)")})
+    for lg in legs:
+        if lg.get("why") == "hedge_roll":
+            checks.append({"ok": True, "text": f"Insurance rolled on {ist_date(lg['close_ms']):%d %b} (first trading day on or after the 18th)"})
+    if ext is not None:
+        checks.append({"ok": True, "text": f"Exit: RSI {ext['rsi']:.2f} {'below 32' if put else 'above 52'} at the {hm(ext['ms'])} candle close ({ist_date(ext['ms']):%d %b})"})
+    held_days = len(held) - 1 if held else 0
+    vals = [x[2] for x in m_this[:-1] if x[2] is not None] if done else [x[2] for x in m_this if x[2] is not None]
+    facts = [{"name": "Days held", "value": f"{held_days} trading day{'s' if held_days != 1 else ''}"},
+             {"name": "NIFTY", "value": f"{_p2(spot0)} → {_p2(nclose(last_d))}" if spot0 and nclose(last_d) else "—"},
+             {"name": "Charges (all orders)", "value": "—" if cost is None else f"{cost:.2f} pts · {inr(cost * lot, False)}"},
+             {"name": "Best day (before charges)", "value": inr(max(vals)) if vals else "—"},
+             {"name": "Worst day (before charges)", "value": inr(min(vals)) if vals else "—"},
+             {"name": "Prices", "value": "NSE closing prices (bhavcopy)" if bt else "live Kotak bid / ask"}]
+    d0, d1 = open_d, last_d
+    span = f"{d0:%a %d %b} → {d1:%a %d %b %Y}" if done else f"from {d0:%a %d %b %Y} · open"
+    res_txt = inr(net * lot) if done else "open"
+    if done and not at_end:
+        now_line = (f"Ended {_when(t1)}. " + (f"NIFTY's strength meter turned {'below 32' if put else 'above 52'}, so the rule closed both options. " if ext else "")
+                    + f"Result {inr(net * lot)} for 1 lot" + (f". Without the insurance it would have been {inr(sold_net * lot)}." if hedge0 else "."))
+    elif at_end:
+        now_line = f"Still open when the backtest data ends ({d1:%d %b %Y}): {inr(net * lot)} at that day's closing prices."
+    else:
+        now_line = steps[-1]["text"] if steps else "Open."
+    if steps:
+        steps[-1] = {**steps[-1], "now": now_line}
+    tf = "1H" if (d1 - d0).days <= 6 else "4H"
+    return {"strategy": KIND, "name": f"{NAME} · " + (f"backtest trade {trade['n']}" if bt else "paper"),
+            "head": f"SELL {side} · {span} · {res_txt} (1 lot)", "side": "long" if put else "short",
+            "tf": tf, "tf_ms": HOUR_MS if tf == "1H" else 4 * HOUR_MS, "frame": {"from_ms": fr0, "to_ms": fr1},
+            "focus_ms": (bar_at[sig["ms"]]["open_ms"] if sig and sig["ms"] in bar_at else t0), "numbered": True,
+            "phases": list(STORY_PHASES), "layers": ["setup", "steps"], "steps": steps, "lines": lines, "candles": candles, "touches": [], "boxes": [],
+            "series": [], "levels": [], "path": [], "now": None, "checks": checks, "facts": facts,
+            "bet": bet, "result": result, "legs": leg_table, "charts": charts, "words": words,
+            "net_pts": net, "net_inr": None if net is None else round(net * lot, 2), "source": trade["source"], "n": trade.get("n")}

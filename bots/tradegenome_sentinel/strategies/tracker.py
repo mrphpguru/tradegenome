@@ -312,7 +312,7 @@ def rsi5232_row(t: dict) -> dict:
     return {"side": f"sell {t['side']}", "entry_ms": t["since_ms"], "exit_ms": t.get("until_ms"),
             "status": ("open" if net is None else "win" if net > 0 else "loss"), "net_pts": None if net is None else str(net),
             "net_usd": None, "skipped": False, "entry": None, "stop": None, "target": None, "exit": None, "risk_pts": None,
-            "joined": bool(t.get("joined")), "legs": t.get("legs"), "why": t.get("why")}
+            "joined": bool(t.get("joined")), "legs": t.get("legs"), "why": t.get("why"), "key": t.get("key")}
 
 
 def _rsi5232_paper(market: str) -> list[dict]:
@@ -323,7 +323,7 @@ def _rsi5232_paper(market: str) -> list[dict]:
     if r.get("pos"):
         p = r["pos"]
         rows.append(rsi5232_row({"side": p["side"], "since_ms": p["since_ms"], "joined": p.get("joined"),
-                                 "legs": p.get("closed", []) + p.get("legs", []), "net_pts": None}))
+                                 "legs": p.get("closed", []) + p.get("legs", []), "net_pts": None, "key": p.get("key")}))
     return rows
 
 
@@ -348,7 +348,25 @@ def _rsi5232_detail(st: dict, market: str, out: dict, base: dict | None, paper_r
     out["real"] = None
     out["sessions"] = {"note": "NSE has one session (09:15–15:30): no session table"}
     out["health"] = health(base["stats"], out["paper"]["stats"], fwd, True, None) if base else None
+    if base:  # every backtest trade with its number: the Strategies page opens its Story view (doc 104 §3)
+        out["backtest_trades"] = [{**t, "n": i + 1} for i, t in enumerate(base["trades"])]
     return out
+
+
+def rsi5232_backtest_csv(st: dict, market: str) -> Path:
+    """The research backtest the baseline is built from (one row per leg, NSE closing prices, costs included)."""
+    return REPO / "docs/AiBot/TradeGenomeSentinel" / st["markets"][market]["research"] / "results/backtest_d30.csv"
+
+
+def rsi5232_backtest_rows(market: str) -> dict[int, list[dict]]:
+    """The backtest's legs by trade number (the CSV's `trade`; baseline trades are the same, in entry order) — the Story
+    view tells one of them (alerts/rsi5232.story)."""
+    import csv  # noqa: PLC0415
+    st = next(s for s in registry()["strategies"] if s["engine"] == "rsi5232")
+    by: dict[int, list[dict]] = {}
+    for r in csv.DictReader(rsi5232_backtest_csv(st, market).read_text(encoding="utf-8").splitlines()):
+        by.setdefault(int(r["trade"]), []).append(r)
+    return by
 
 
 def _build_rsi5232_baseline(st: dict, market: str) -> Path:
@@ -356,9 +374,8 @@ def _build_rsi5232_baseline(st: dict, market: str) -> Path:
     one row per leg, NSE closing prices, costs included) as the baseline. A trade enters at its signal day's 15:30
     close and exits at the close of its last leg's day."""
     import csv  # noqa: PLC0415
-    from datetime import date as _date  # noqa: PLC0415
     ms = st["markets"][market]
-    src = REPO / "docs/AiBot/TradeGenomeSentinel" / ms["research"] / "results/backtest_d30.csv"
+    src = rsi5232_backtest_csv(st, market)
     raw = src.read_bytes()
     close_ms = lambda d: int((datetime.fromisoformat(d + "T15:30:00+05:30")).timestamp() * 1000)  # noqa: E731
     by: dict[str, dict] = {}

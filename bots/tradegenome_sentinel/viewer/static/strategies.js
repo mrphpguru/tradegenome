@@ -161,6 +161,7 @@ async function detail(id, market) {
   if (p) html += tradesCard(P ? { ...p, setups: p.setups.filter((x) => x.entry_ms >= P.from_ms && x.entry_ms < P.to_ms) } : p, market, s.engine, P);
   if (s.engine === "ngfvg" && d.backtest_trades) html += backtestTradesCard(d.backtest_trades, market);
   if (s.engine === "trend200" && d.backtest_trades) html += trendBacktestCard(d.backtest_trades);
+  if (s.engine === "rsi5232" && d.backtest_trades) html += rsi5232BacktestCard(d.backtest_trades);
   if (real && real.off_rule && real.off_rule.length) html += offCard(real);
   html += missedCard(P ? P.missed : d.missed, P);
   if (P && b && p) html += monthCard(b, p);
@@ -347,7 +348,7 @@ function tradesCard(p, market, engine, P) {
       : (market === "xau" || engine === "ngfvg") && now - x.entry_ms < 28 * 86400e3 ? `<a href="${link}" title="Open the chart at this setup">chart ↗</a>` : '<span class="mute" title="Older than the chart\'s 30-day overlay">—</span>';
     const kind = x.skipped ? "skipped" : x.status === "void" ? "void" : x.status === "skip" ? "atrskip" : x.status === "win" ? "win" : x.status === "loss" ? "loss" : "open";
     return `<tr data-kind="${kind}" data-real="${r ? 1 : 0}"${x.entry_ms >= (p.since_ms || Infinity) ? ' style="background:var(--go-bg)"' : ""}>` +
-      `<td>${dt(x.entry_ms)}</td><td class="side-${x.side}">${x.side === "short" ? "▼ SELL" : "▲ BUY"}</td>` +
+      `<td>${dt(x.entry_ms)}</td><td class="side-${x.side}">${engine === "rsi5232" ? esc(x.side.toUpperCase()) : x.side === "short" ? "▼ SELL" : "▲ BUY"}</td>` +
       `<td>${x.entry ?? "—"}</td><td>${x.stop ?? "—"}</td><td>${x.target ?? "—"}</td><td>${x.risk_pts ? (+x.risk_pts).toFixed(UNITS.dp) : "—"}</td>` +
       `<td>${x.exit ?? "—"}</td><td>${x.exit_ms && x.status !== "void" ? dt(x.exit_ms) : "—"}</td><td>${res}</td><td>${x.net_usd != null && !x.skipped ? usd(x.net_usd) : x.skipped ? '<small class="mute">skipped</small>' : "—"}</td>` +
       `<td>${r ? `<a href="${esc(r.url)}" target="_blank">#${r.id}</a> ${esc(r.entry)} → ${esc(r.exit ?? "open")} ${r.gross_pts != null ? pts(r.gross_pts) : ""}` : '<span class="mute">not taken</span>'}</td><td>${chart}</td></tr>`;
@@ -400,12 +401,13 @@ function totalsTable(list) {
 // EMA200 trendline F1: the live chart at the break candle with the line level, entry and stop drawn
 // A trade's Story view (89_TRADE_STORY.md): its id is the strategy and the trade's own key, as on its Telegram card.
 // The engines read so many days back, so older trades open the chart instead.
-const STORY_DAYS = { ema5: 3, emabuy: 7, ngfvg: 21, trend200: 21 };
+const STORY_DAYS = { ema5: 3, emabuy: 7, ngfvg: 21, trend200: 21, rsi5232: Infinity };  // RSI 52/32 reads its story from the database
 function storyId(engine, x) {
   if (engine === "ema5" && x.ret_ms) return `ema5|${x.side}|${x.ret_ms}`;
   if (engine === "emabuy" && x.ret_ms) return `emabuy|long|${x.ret_ms}`;
   if (engine === "trend200" && x.conf_ms) return `trend200|f1|${x.side}|${x.conf_ms}`;
   if (engine === "ngfvg" && x.conf_ms) return `ngfvg|${x.conf_ms}`;
+  if (engine === "rsi5232" && x.key) return `rsi5232|${x.key}`;  // a paper position: its card id
   return null;
 }
 
@@ -433,6 +435,28 @@ function trendBacktestCard(list) {
     `<tfoot><tr><th colspan="10" style="text-align:right">Total</th><th>${(totalR >= 0 ? "+" : "") + totalR.toFixed(1)}R</th><th>${pts(list.reduce((s, x) => s + +x.net_pts, 0))}</th><th>${usd(total)}</th><th></th><th></th></tr></tfoot></table></div>` +
     totalsTable(list) +
     `<p class="mute"><small>The live engine's own code over the archived gold minutes (the research lab gives the same 102 trades). “chart” opens the break candle with the line, entry and stop for the last 30 days; older trades are in the research lab (research_gold_trendline_2026-11-09/results/lab.html).</small></p></div>`;
+}
+
+// RSI 52/32 NIFTY options (doc 104 §3): every backtest trade, each opening its Story view — the whole position told in
+// plain words day by day. Trades from 2025 open in Replay on their last day (the chart's candles start 1 Jan 2025);
+// older ones open the story over the live chart (story and numbers complete, no candles).
+const CHART_FROM = "2025-01-01";
+function rsi5232BacktestCard(list) {
+  const lots = parseFloat(UNITS.size);
+  let total = 0;
+  const running = list.map((x) => (total += +x.net_pts * lots));
+  const ist = (ms) => new Date(ms + 19800000).toISOString().slice(0, 10);
+  const rows = list.map((x, i) => {
+    const sid = encodeURIComponent(`rsi5232|bt|${x.n}`), last = ist(x.exit_ms);
+    const href = last >= CHART_FROM ? `./?mode=replay&date=${last}&story=${sid}` : `./?mode=live&story=${sid}`;
+    return `<tr><td>${x.n}</td><td>${dt(x.entry_ms)}</td><td>${esc(x.side.toUpperCase())}</td><td>${dt(x.exit_ms)}</td>` +
+      `<td>${pts(x.net_pts)}</td><td>${usd(+x.net_pts * lots)}</td><td>${usd(running[i])}</td>` +
+      `<td><a href="${href}" title="The whole position told on the NIFTY chart: signal, the options, every day held, the result">story ↗</a></td></tr>`;
+  }).reverse().join("");
+  return `<div class="card"><h2>Every backtest trade, as a story <small class="mute">(${list.length} trades, newest first)</small></h2>` +
+    `<div class="scroll"><table><thead><tr><th>#</th><th>Opened (IST)</th><th>Side</th><th>Closed</th><th>Pts</th><th>₹ (1 lot)</th><th>Running ₹</th><th></th></tr></thead><tbody>${rows}</tbody>` +
+    `<tfoot><tr><th colspan="4" style="text-align:right">Total</th><th>${pts(list.reduce((s, x) => s + +x.net_pts, 0))}</th><th>${usd(total)}</th><th></th><th></th></tr></tfoot></table></div>` +
+    `<p class="mute"><small>NSE closing prices, after charges and slippage (doc 104 §4). “story” tells the trade in plain words: the signal candle, the option sold and the insurance bought, every day held (NIFTY, the options' prices, the money so far), each roll, the exit and the result — the same numbers as the backtest file. Trades before ${CHART_FROM.slice(0, 4)} open without candles (the chart's history starts then).</small></p></div>`;
 }
 
 function backtestTradesCard(list, market) {

@@ -207,3 +207,124 @@ def test_the_strategies_page_reads_the_paper_record_in_rupees():
     p = out["paper"]["stats"]
     assert (p["trades"], p["wins"], p["net_pts"], p["net_usd"]) == (2, 1, 30.5, 1982.5)  # ₹ for 65 = 1 lot
     assert out["units"]["cur"] == "₹" and out["paper"]["open"] == 1 and out["paper"]["joined"] == 1
+
+
+# ---- the trade's story (doc 104 §3, doc 102; mockups/104_rsi5232_trade_story_mockup.html) -----------------------------
+
+def _minutes_with_signals(first: date, last: date, up_bar: tuple, down_bar: tuple) -> dict:
+    """NIFTY minutes on CAL's sessions whose hourly closes step ±1 (RSI ~50), +40 on `up_bar` (RSI > 52: sell a PE)
+    and −200 on `down_bar` (RSI < 32: sell a CE). Each bar = (date, hour, minute) of its opening."""
+    m, px, d, k = {}, 23_000.0, first, 0
+    while d <= last:
+        if d.weekday() < 5:
+            for h, mi in ((9, 15), (10, 15), (11, 15), (12, 15), (13, 15), (14, 15), (15, 15)):
+                k += 1
+                step = 40.0 if (d, h, mi) == up_bar else -200.0 if (d, h, mi) == down_bar else (1.0 if k % 2 else -1.0)
+                o, px = px, px + step
+                n = 15 if (h, mi) == (15, 15) else 60
+                for i in range(n):
+                    t = ist_ms(d.year, d.month, d.day, h, mi + i) if mi + i < 60 else ist_ms(d.year, d.month, d.day, h + 1, mi + i - 60)
+                    m[t] = (o, max(o, px) + 2, min(o, px) - 2, px)
+        d += timedelta(days=1)
+    return m
+
+
+def _story149():
+    from bots.tradegenome_sentinel.strategies import tracker
+    rows = tracker.rsi5232_backtest_rows("nifty")[149]
+    trade = {"source": "backtest", "n": 149, "side": rows[0]["side"], "legs": R.backtest_legs(rows)}
+    bars = R.hourly(_minutes_with_signals(date(2026, 2, 16), date(2026, 3, 20), (date(2026, 3, 17), 13, 15),
+                                          (date(2026, 3, 19), 14, 15)), CAL)
+    daily = {"2026-03-18": {"2026-06-30|23000|PE": 426.40, "2026-03-30|22500|PE": 61.05, "2026-04-28|22500|PE": 216.75}}
+    return rows, R.story(trade, bars, daily)
+
+
+def test_the_story_of_backtest_trade_149_equals_the_backtest_file():
+    """Parity (owner 6 Dec 2026): the story's prices and result are the research CSV's, to the paisa."""
+    rows, st = _story149()
+    assert st["net_pts"] == round(sum(float(r["net"]) for r in rows), 2) == -63.27 and st["net_inr"] == -4112.55
+    legs = {(x["name"], x["open"], x["close"], x["pts"], x["cost"]) for x in st["legs"]["rows"]}
+    assert legs == {("23,000 put · 30 Jun", "17 Mar 498.30", "19 Mar 724.60", "−226.30", "5.75"),
+                    ("22,500 put · 30 Mar", "17 Mar 94.40", "18 Mar 61.05", "−33.35", "1.85"),
+                    ("22,500 put · 28 Apr", "18 Mar 216.75", "19 Mar 423.15", "+206.40", "2.42")}
+    assert st["legs"]["total"]["inr"] == "−₹4,112.55" and st["legs"]["total"]["cost"] == "10.02"
+    assert [r["value"] for r in st["result"]] == ["−₹4,113", "−₹15,083", "+₹10,971"]
+    money = st["charts"][0]["series"]
+    assert [p[2] for p in money[0]["points"]] == [0, 2506, -4113] and [p[2] for p in money[1]["points"]] == [0, 4674, -15083]
+
+
+def test_the_story_tells_the_trade_in_order_on_its_candles():
+    """Doc 102 §3 contract: numbered steps with a candle and a price each, phases in order, every strike a segment from
+    its opening candle to its closing one, an ended story ends; plain words with the day and time."""
+    _, st = _story149()
+    s = st["steps"]
+    assert [x["step"] for x in s] == ["Signal", "Opened", "Rolled", "Exit signal", "Closed"]
+    assert [x["phase"] for x in s] == ["setup", "entered", "entered", "ended", "ended"] and st["phases"] == list(R.STORY_PHASES)
+    assert [x["n"] for x in s] == [1, 2, 3, 4, 5] and all(x["at"] and x["price"] for x in s)
+    assert [x["when"] for x in s] == ["Tue 17 Mar · 2:15 PM", "Tue 17 Mar · 3:30 PM", "Wed 18 Mar · 3:30 PM", "Thu 19 Mar · 3:15 PM",
+                                      "Thu 19 Mar · 3:30 PM"]
+    assert [x["ring"] for x in s] == [False, True, True, True, True]  # the phone rings for actions and the result only
+    assert "We SOLD a 23,000 June put for ₹498.30" in s[1]["text"] and "BOUGHT a cheaper 22,500 March put for ₹94.40" in s[1]["text"]
+    assert "the insurance rolled: we sold the March one at ₹61.05 and bought the 22,500 April put at ₹216.75" in s[2]["text"]
+    assert "Result −63.27 pts × 65 = −₹4,113 after charges; without the insurance −₹15,083." in s[4]["text"]
+    assert all(ln["points"][0][0] and ln["points"][1][0] and ln["points"][0][0] < ln["points"][1][0] for ln in st["lines"])
+    assert {c["kind"] for c in st["candles"]} == {"signal", "confirm"} and all(c["high"] >= c["low"] for c in st["candles"])
+    assert st["checks"] and all(c["ok"] for c in st["checks"])
+    assert st["now"] is None and s[-1]["now"].startswith("Ended Thu 19 Mar")
+
+
+def test_every_backtest_trade_number_is_its_baseline_trade():
+    """The Strategies page opens trade n's story from baseline row n: same order, same result."""
+    from bots.tradegenome_sentinel.strategies import tracker
+    st = tracker.find("rsi-5232-nifty")
+    base = tracker.baseline(st, "nifty")["trades"]
+    by = tracker.rsi5232_backtest_rows("nifty")
+    assert sorted(by) == list(range(1, len(base) + 1))
+    for n, rows in by.items():
+        legs = R.backtest_legs(rows)
+        assert min(lg["open_ms"] for lg in legs) == base[n - 1]["entry_ms"]
+        assert round(sum(lg["net_pts"] for lg in legs), 2) == float(base[n - 1]["net_pts"])
+
+
+def test_an_open_paper_position_tells_its_story_so_far():
+    legs = [R.leg("sold", "PE", date(2027, 3, 30), 25_000.0, "t1", ist_ms(2026, 12, 7, 10, 20), {"bid": 300.0, "ask": 302.0}),
+            R.leg("hedge", "PE", date(2026, 12, 29), 24_500.0, "t2", ist_ms(2026, 12, 7, 10, 20), {"bid": 40.0, "ask": 41.0})]
+    bars = R.hourly(_minutes_with_signals(date(2026, 10, 26), date(2026, 12, 8), (date(2026, 12, 7), 9, 15), (date(2099, 1, 1), 9, 15)), CAL)
+    st = R.story({"source": "paper", "n": None, "side": "PE", "legs": legs, "joined": False, "spot": 25_600.0}, bars,
+                 {"2026-12-08": {"2027-03-30|25000|PE": 290.0, "2026-12-29|24500|PE": 38.0}})
+    assert [x["step"] for x in st["steps"]] == ["Signal", "Opened", "Held"] and st["result"] == [] and st["net_pts"] is None
+    assert "live Kotak prices" in st["steps"][1]["text"] and st["legs"]["rows"][0]["close"] == "open"
+    assert st["steps"][2]["facts"][-1] == ["Money now", "+₹455", 1]  # (300 − 290 + 38 − 41) × 65, before charges
+    assert st["head"].startswith("SELL PE · from Mon 07 Dec 2026 · open")
+
+
+def test_nse_closing_prices_are_read_by_contract_and_day():
+    from bots.tradegenome_sentinel.options import kotak_chain
+
+    class Cur:
+        def __init__(self):
+            self.q = []
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def execute(self, sql, args):
+            self.q.append((sql, args))
+
+        def fetchall(self):
+            return [(date(2026, 3, 18), 426.4), (date(2026, 3, 19), None)] if "pe_ltp" in self.q[-1][0] else []
+
+    cur = Cur()
+    conn = type("C", (), {"cursor": lambda self: cur})()
+    out = kotak_chain.closes(conn, [("2026-06-30", 23000.0, "PE"), ("2026-06-30", 23000.0, "PE")], date(2026, 3, 17), date(2026, 3, 19))
+    assert out == {"2026-03-18": {"2026-06-30|23000|PE": 426.4}} and len(cur.q) == 1  # one query per contract; no price, no entry
+    assert "source='bhavcopy'" in cur.q[0][0] and cur.q[0][1] == ("NIFTY", "2026-06-30", 23000.0, "2026-03-17", "2026-03-20")
+
+
+def test_the_paper_card_opens_its_story():
+    from bots.tradegenome_sentinel.alerts import cards
+    assert "rsi5232" in cards.STORY_KINDS
+    assert cards.story_url("rsi5232|PE|1", "https://x/s/nifty/?mode=live") == "https://x/s/nifty/?mode=live&story=rsi5232%7CPE%7C1"

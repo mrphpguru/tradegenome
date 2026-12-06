@@ -9,7 +9,7 @@ const Story = (() => {
   const layerName = (k) => {  // the layer's name in the story's own terms (a trendline's line and break, EMA5's gaps…)
     const s = st && st.story;
     if (!s) return k;
-    if (k === "setup") return s.strategy === "trend200" ? "Line & break" : s.strategy === "ngfvg" ? "CHoCH & FVG" : "Gaps, return, confirm";
+    if (k === "setup") return s.strategy === "trend200" ? "Line & break" : s.strategy === "ngfvg" ? "CHoCH & FVG" : s.strategy === "rsi5232" ? "Strikes & signals" : "Gaps, return, confirm";
     if (k === "ema") return (s.series[0] && s.series[0].name) || "EMA";
     if (k === "r") return s.levels.some((l) => l.kind === "target") ? "Target" : "1R 2R 3R";
     return LAYERS.find(([x]) => x === k)[1];
@@ -265,7 +265,7 @@ const Story = (() => {
         if (!seen(a)) continue;
         const x1 = xs(a), x2 = xs(clip(b)), y1 = Y(pa), y2 = Y(pb);
         if (x1 === null || x2 === null || y1 === null || y2 === null || !span(Math.min(x1, x2), Math.max(x1, x2))) continue;
-        const lvl = ln.kind === "level", lc = lvl ? (/^Cancel/.test(ln.label) ? PAL.k("chart-orange") : PAL.k("chart-violet")) : C.line;
+        const lvl = ln.kind === "level", lc = ln.color ? PAL.k(ln.color) : lvl ? (/^Cancel/.test(ln.label) ? PAL.k("chart-orange") : PAL.k("chart-violet")) : C.line;
         ctx.strokeStyle = lc; ctx.lineWidth = lvl ? 1.5 : 2.5; ctx.setLineDash(ln.dash ? [5, 4] : []);
         ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
         if (lvl) { label(ln.label, x2 + 4, y1 + 13, lc, true); tip(Math.min(x1, x2), y1 - 5, Math.abs(x2 - x1) + 4, 10, ln.tip); continue; }
@@ -447,6 +447,67 @@ const Story = (() => {
     if (p) { p.hidden = false; p.innerHTML = `<div class="stnote">${html}</div>`; }
   }
 
+  // ---- the options parts of a story (doc 104 §3, mockup 104): sent by an engine that has them, drawn only then ----
+  const tone = (t) => (t > 0 ? "up" : t < 0 ? "dn" : "");
+  function betHtml(s) {
+    if (!s.bet || !s.bet.length) return "";
+    return `<div class="stsec">The bet, in one look</div><div class="stbet">${s.bet.map((b) => `<div><span class="sttag ${esc(b.tone)}">${esc(b.tag)}</span><span>${esc(b.text)}</span></div>`).join("")}</div>`;
+  }
+  function resultHtml(s) {
+    if (!s.result || !s.result.length) return "";
+    return `<div class="stsec">Result</div><div class="stres">${s.result.map((r) => `<div><small>${esc(r.label)}</small><b class="${tone(r.tone)}">${esc(r.value)}</b><small>${esc(r.sub)}</small></div>`).join("")}</div>`;
+  }
+  function legsHtml(s) {
+    const L = s.legs;
+    if (!L || !L.rows) return "";
+    const row = (r) => `<div class="stleg"><span class="sttag ${esc(r.tone)}">${esc(r.tag)}</span><b>${esc(r.name)}</b><span class="m">${esc(r.open)} → ${esc(r.close)}</span>` +
+      `<span class="m">${esc(r.pts)} pts · charges ${esc(r.cost)}</span><span class="m ${tone(r.tone_v)}">${esc(r.inr)}</span></div>`;
+    const tot = L.total ? `<div class="stleg tot"><span></span><b>Trade</b><span class="m">${esc(L.total.net)}</span><span class="m">${esc(L.total.pts)} pts · charges ${esc(L.total.cost)}</span><span class="m ${tone(L.total.tone_v)}">${esc(L.total.inr)}</span></div>` : "";
+    return `<div class="stsec">${esc(L.title)}</div><div class="stlegs">${L.rows.map(row).join("")}${tot}</div>${L.note ? `<p class="stfoot">${esc(L.note)}</p>` : ""}`;
+  }
+  function wordsHtml(s) {
+    if (!s.words || !s.words.length) return "";
+    return `<div class="stsec">Words used here</div><dl class="stwords">${s.words.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`;
+  }
+  // a small line chart in the panel: money by day (with / without the insurance) or the RSI with its 52 / 32 lines
+  function chartHtml(c) {
+    const W = 320, H = c.kind === "rsi" ? 110 : 130, L = 6, R = 44, T = 14, B = 18, w = W - L - R, h = H - T - B;
+    const v = (k) => `var(--${k})`;
+    let body = "", vals = [], n = 0;
+    if (c.kind === "money") { c.series.forEach((x) => { n = Math.max(n, x.points.length); x.points.forEach((p) => p[2] != null && vals.push(p[2])); }); vals.push(0); }
+    else { n = c.points.length; vals = c.points.map((p) => p[1]).concat(c.guides.map((g) => g.v)); }
+    if (n < 1 || !vals.length) return "";
+    let lo = Math.min(...vals), hi = Math.max(...vals);
+    if (hi === lo) { hi += 1; lo -= 1; }
+    const pad = (hi - lo) * 0.12; lo -= pad; hi += pad;
+    const X = (i) => L + (n === 1 ? w / 2 : (i * w) / (n - 1)), Y = (y) => T + ((hi - y) / (hi - lo)) * h;
+    const lbl = (x, y, t, col, anchor = "middle") => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" style="fill:${col}">${esc(t)}</text>`;
+    const fmtK = (y) => `${y < 0 ? "−" : ""}₹${Math.abs(y) >= 1000 ? (Math.abs(y) / 1000).toFixed(Math.abs(y) >= 10000 ? 0 : 1) + "k" : Math.abs(Math.round(y))}`;
+    if (c.kind === "money") {
+      body += `<line x1="${L}" x2="${L + w}" y1="${Y(0)}" y2="${Y(0)}" style="stroke:${v("rule")}"/>` + lbl(L + w + 4, Y(0) + 4, "₹0", v("ink-3"), "start");
+      c.series.forEach((x) => {
+        const pts = x.points.map((p, i) => (p[2] == null ? null : [X(i), Y(p[2])])).filter(Boolean);
+        if (!pts.length) return;
+        const col = v(x.tone === "ink" ? "ink" : x.tone);
+        body += `<polyline fill="none" points="${pts.map((q) => q.map((z) => z.toFixed(1)).join(",")).join(" ")}" style="stroke:${col};stroke-width:${x.dash ? 1.5 : 2.5}${x.dash ? ";stroke-dasharray:5 4" : ""}"/>`;
+        const last = x.points.length - 1, lp = x.points[last];
+        if (lp[2] != null) body += lbl(Math.min(X(last), L + w) + 4, Y(lp[2]) + 4, fmtK(lp[2]), lp[2] < 0 ? v("stop") : lp[2] > 0 ? v("go") : v("ink"), "start");
+        if (!x.dash) x.points.forEach((p, i) => { if (p[2] != null) body += `<circle cx="${X(i).toFixed(1)}" cy="${Y(p[2]).toFixed(1)}" r="${n > 12 ? 1.8 : 3.5}" style="fill:${p[2] < 0 ? v("stop") : p[2] > 0 ? v("go") : v("ink")}"/>`; });
+      });
+      const first = c.series[0].points[0], lastp = c.series[0].points[n - 1];
+      body += lbl(L, H - 4, first[1].split(" · ")[0], v("ink-3"), "start") + (n > 1 ? lbl(L + w, H - 4, lastp[1].split(" · ")[0], v("ink-3"), "end") : "");
+      const legend = c.series.map((x) => `<span><i style="border-top:2px ${x.dash ? "dashed" : "solid"} ${v(x.tone === "ink" ? "ink" : x.tone)}"></i>${esc(x.name)}</span>`).join("");
+      return `<div class="stsec">${esc(c.title)}</div><svg class="stchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(c.title)}">${body}</svg><div class="stleg2">${legend}</div>${c.note ? `<p class="stfoot">${esc(c.note)}</p>` : ""}`;
+    }
+    c.guides.forEach((g) => { body += `<line x1="${L}" x2="${L + w}" y1="${Y(g.v)}" y2="${Y(g.v)}" style="stroke:${v(g.tone)};stroke-dasharray:4 4"/>` + lbl(L + w + 4, Y(g.v) + 4, g.label, v(g.tone), "start"); });
+    body += `<polyline fill="none" points="${c.points.map((p, i) => `${X(i).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(" ")}" style="stroke:${v("chart-violet")};stroke-width:1.8"/>`;
+    const at = new Map(c.points.map((p, i) => [p[0], i]));
+    (c.dots || []).forEach((d) => { const i = at.get(d.ms); if (i == null) return; body += `<circle cx="${X(i).toFixed(1)}" cy="${Y(d.v).toFixed(1)}" r="4" style="fill:${v(d.tone)}"/>` + lbl(X(i), Y(d.v) - 7, d.label, v(d.tone)); });
+    const d0 = new Date(c.points[0][0] + 19800000), d1 = new Date(c.points[n - 1][0] + 19800000), dd = (d) => d.toUTCString().slice(5, 11);
+    body += lbl(L, H - 4, dd(d0), v("ink-3"), "start") + lbl(L + w, H - 4, dd(d1), v("ink-3"), "end");
+    return `<div class="stsec">${esc(c.title)}</div><svg class="stchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(c.title)}">${body}</svg>`;
+  }
+
   function panel() {
     const p = document.getElementById("storypanel");
     if (!p) return;
@@ -456,26 +517,31 @@ const Story = (() => {
     const steps = s.steps.map((x, i) => {
       const grp = s.numbered && x.phase && x.phase !== lastPh ? `<div class="stphgrp">${PH[x.phase] || ""}</div>` : "";
       if (x.phase) lastPh = x.phase;
-      return grp + `<button type="button" class="ststep${i === st.sel ? " on" : ""}${seen(x.at || x.ms) ? "" : " later"}" data-i="${i}">` +
-        `<span class="t">${x.n ? `<b class="stn">${x.n}</b> ` : ""}${hm(x.at || x.ms)}</span><b>${esc(x.step)}${s.numbered ? ` <span class="stbell${x.ring ? " ring" : ""}">${x.ring ? "🔔 phone" : "silent"}</span>` : ""}</b>` +
-        `<span class="d">${esc(s.numbered && x.now ? x.now : x.text)}</span></button>`;
+      // a story over several days names the day of each step (x.when, e.g. "Tue 17 Mar · 2:15 PM") and its numbers (x.facts)
+      const facts = (x.facts || []).map(([k, v, t]) => `<span>${esc(k)}<b class="${t > 0 ? "up" : t < 0 ? "dn" : ""}">${esc(v)}</b></span>`).join("");
+      return grp + `<button type="button" class="ststep${x.when ? " w" : ""}${i === st.sel ? " on" : ""}${seen(x.at || x.ms) ? "" : " later"}" data-i="${i}">` +
+        `<span class="t">${x.n ? `<b class="stn">${x.n}</b> ` : ""}${esc(x.when || hm(x.at || x.ms))}</span><b>${esc(x.step)}${s.numbered ? ` <span class="stbell${x.ring ? " ring" : ""}">${x.ring ? "🔔 phone" : "silent"}</span>` : ""}</b>` +
+        `<span class="d">${esc(x.text)}</span>${facts ? `<span class="stfx">${facts}</span>` : ""}</button>`;
     }).join("");
     const cur = curStep(), reached = new Set(seenSteps().map((x) => x.phase));
     const phaseBar = s.numbered ? `<div class="stphases">${s.phases.map((k) => `<span class="stph${cur && k === cur.phase ? " cur" : reached.has(k) ? " done" : cur && cur.phase === "ended" ? " never" : ""}">${PH[k]}</span>`).join("")}</div>` +
       (cur ? `<div class="stnowline${cur.ring ? " act" : ""}"><b>NOW · ${hm(cur.at || cur.ms)} IST</b>${esc(cur.now)}</div>` : "") : "";
     const checks = s.checks.map((c) => `<li class="${c.ok ? "ok" : "no"}">${c.ok ? "✓" : "✗"} ${esc(c.text)}</li>`).join("");
     const facts = s.facts.map((f) => `<div><span>${esc(f.name)}</span><b>${esc(f.value)}</b></div>`).join("");
-    const layers = LAYERS.filter(([k]) => k !== "ema" || s.series.length).map(([k]) => `<label class="stlayer"><input type="checkbox" data-layer="${k}"${st.layers.has(k) ? " checked" : ""}> ${esc(layerName(k))}</label>`).join("");
+    const layers = LAYERS.filter(([k]) => (k !== "ema" || s.series.length) && (!s.layers || s.layers.includes(k))).map(([k]) => `<label class="stlayer"><input type="checkbox" data-layer="${k}"${st.layers.has(k) ? " checked" : ""}> ${esc(layerName(k))}</label>`).join("");
     p.hidden = false;
     p.innerHTML = `<div class="sthead"><button type="button" class="stback" data-act="back">← ${esc(st.back === "analysis" ? "Analysis" : "Trading")} view</button>` +
       `<span class="stmode">${live ? "Live" : "Replay"}</span></div>` +
       `<h2 class="sttitle">${esc(s.name)}</h2><div class="stsub">${esc(s.head)}</div>` + phaseBar +
+      (s.note ? `<div class="stnote">${esc(s.note)}</div>` : "") + betHtml(s) +
       (s.not_a_setup ? '<div class="stnas">⚪ Not a setup: the rule refused it. Everything after the confirm is followed as if taken, recorded only.</div>' : "") +
       (s.now && live ? `<div class="stnow"><b class="${s.now.r >= 0 ? "up" : "dn"}">${s.now.r >= 0 ? "+" : ""}${s.now.r.toFixed(2)}R</b> open · best +${s.now.best_r.toFixed(2)}R · SL ${s.now.sl.toFixed(2)}</div>` : "") +
       `<div class="stbtns"><button type="button" data-act="replay">▶ Replay from the setup</button>${live ? "" : '<button type="button" data-act="live">● Live</button>'}<button type="button" data-act="frame">Whole trade</button>${s.numbered ? `<button type="button" data-act="simple">${st.simple ? "Simple" : "Full"}</button>` : ""}</div>` +
       `<div class="stsec">The story <small>tap a step: its candle</small></div><div class="ststeps">${steps}</div>` +
+      resultHtml(s) + (s.charts || []).map(chartHtml).join("") + legsHtml(s) +
       `<div class="stsec">What the rule saw</div><ul class="stchecks">${checks}</ul>` +
       (facts ? `<div class="stsec">Facts</div><div class="stfacts">${facts}</div>` : "") +
+      wordsHtml(s) +
       `<div class="stsec">Your notes <small>what you saw, what you learned</small></div>` +
       (notes.length ? `<ul class="stnotes">${notes.map((n) => `<li><span class="t">${esc(n.at.slice(5, 16).replace("T", " "))}</span> ${esc(n.text)}</li>`).join("")}</ul>` : "") +
       `<textarea class="stnoteinput" rows="3" maxlength="1500" placeholder="e.g. the break was strong, but price stalled at the Asia low"></textarea>` +
