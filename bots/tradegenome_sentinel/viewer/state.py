@@ -16,6 +16,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from bots.tradegenome_sentinel import definition, execution_selector, observer, observer_mtf
+from bots.tradegenome_sentinel import markets as sentinel_markets
 from bots.tradegenome_sentinel.data import gate
 from bots.tradegenome_sentinel.data.bars import UTC, Timeframe
 from bots.tradegenome_sentinel.data.sessions import closed
@@ -259,7 +260,10 @@ class State:
 
     def meta(self) -> dict:
         s = self._meta_source()
-        out = {"instrument": {**self.profile.to_json(), "label": f"CoinDCX · {self.profile.feed_pair.removeprefix('B-').replace('_', '-')}"},
+        p = self.profile
+        label = (f"{p.spec.venue.upper()} · {sentinel_markets.get(p.key).name}" if p.spec.venue != "coindcx"
+                 else f"CoinDCX · {p.feed_pair.removeprefix('B-').replace('_', '-')}")
+        out = {"instrument": {**p.to_json(), "label": label, "venue": p.spec.venue},
                 "identity": s["identity"], "definition": s["definition"], "regime_version": s["regime_version"],
                 "facts_sha256": s["facts_sha256"], "snapshot": Path(s["snapshot_file"]).name if s["snapshot_file"] else None,
                 "periods": s["periods"],

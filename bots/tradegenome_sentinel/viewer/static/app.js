@@ -544,7 +544,7 @@ function deckLevels() {
     if (isZone(f) || f.price == null || stateAt(f, S.asOf) !== "active") continue;
     out.push({ price: +f.price, name: MT ? MTF.factTag(f) : f.kind, id: f.id });
   }
-  const r = Sessions.asianRanges(S.day.bars["15M"] || [], S.asOf - 86400, S.asOf).filter((x) => x.high !== null).pop();
+  const r = S.exch ? null : Sessions.asianRanges(S.day.bars["15M"] || [], S.asOf - 86400, S.asOf).filter((x) => x.high !== null).pop();
   if (r) {
     const tag = r.state === "forming" ? "Asia H (forming)" : "Asia H";
     out.push({ price: +r.high, name: tag, id: null }, { price: +r.low, name: tag.replace("H", "L"), id: null });
@@ -856,9 +856,11 @@ function traderView(rows, rd) {
 // ---- Command bar (doc 73): GOLD ▾ market sheet, the ● LIVE ⚡ chip (one tap Live ⇄ Replay), ☰ menu sheet and the
 // bias ribbon above the chart. They drive the existing controls (mode buttons, tick toggle, drawers, side tab); nothing
 // here owns state of its own except which sheet is open.
-const CMD = { key: "xau", NAMES: { xau: "GOLD", xag: "SILVER", natgas: "NATGAS", cl: "CRUDE", btc: "BTC", eth: "ETH" } };
+const CMD = { key: "xau", NAMES: { xau: "GOLD", xag: "SILVER", natgas: "NATGAS", cl: "CRUDE", btc: "BTC", eth: "ETH", nifty: "NIFTY" } };
 const ARW = { up: "▲", turning_up: "↗", neutral: "↔", turning_down: "↘", down: "▼", na: "·" };
 const CLK_KEY = "sentinel.clockzone";
+// an exchange market keeps its own clock zone (IST unless changed there): gold's NY choice must not follow it to NSE
+const clkKey = () => (S.exch ? `${CLK_KEY}.${CMD.key}` : CLK_KEY);
 const CLK = { zone: (() => { try { const v = +localStorage.getItem(CLK_KEY); return Number.isInteger(v) && v >= 0 ? v : 0; } catch { return 0; } })(),
   news: null, newsAt: 0, openedAt: 0 };
 
@@ -904,7 +906,17 @@ function biasRibbon(rows, mt) {
   el.className = `biasribbon ${cls}`;
   el.innerHTML = `<b class="${cls}">${cls === "up" ? "▲" : cls === "down" ? "▼" : "↔"} ${mt.word} ${mt.score > 0 ? "+" : ""}${mt.score}</b>` +
     `<span class="tfs">${tfs}</span><span class="mbar"><span class="mmark" style="left:${(mt.score + 100) / 2}%"></span></span>` +
-    (() => { const h = Sessions.headline(S.asOf); return h.text ? `<span class="sess${h.on ? " on" : ""}">${esc(h.text)}</span>` : ""; })();
+    (() => { const h = S.exch ? exchHeadline() : Sessions.headline(S.asOf); return h.text ? `<span class="sess${h.on ? " on" : ""}">${esc(h.text)}</span>` : ""; })();
+}
+
+// An exchange market's ribbon line from its own calendar (the server's session_start / session_end): the time left in the
+// session, or when it opens next. Live only; Replay shows the replay day itself.
+function exchHeadline() {
+  const L = S.live || {}, now = Date.now() / 1000, tz = "Asia/Kolkata";
+  if (S.mode !== "live" || !L.sessStart) return { on: false, text: "" };
+  if (L.open && now < L.sessEnd) return { on: true, text: `${S.exchName} open · ${Sessions.dur(L.sessEnd - now)} left` };
+  const day = new Date(L.sessStart * 1000).toLocaleDateString("en-GB", { weekday: "short", timeZone: tz });
+  return { on: false, text: `${S.exchName} closed · opens ${day} ${Sessions.hhmm(L.sessStart, tz)}` };
 }
 
 function sheet(id, open) {
@@ -921,7 +933,7 @@ function syncChip() {
   // the clock lives in the chip (the time pill is hidden on a phone in Live): the last closed minute, IST
   // the clock lives in the chip (the time pill is hidden on a phone in Live), in the zone picked by tapping it
   const z = Sessions.ZONES[CLK.zone] || Sessions.ZONES[0];
-  c.querySelector(".txt").textContent = live ? "LIVE" : `⏪ ${d ? d.slice(8, 10) + "-" + d.slice(5, 7) : "REPLAY"}`;
+  c.querySelector(".txt").textContent = live ? (S.live && S.live.open === false ? "CLOSED" : "LIVE") : `⏪ ${d ? d.slice(8, 10) + "-" + d.slice(5, 7) : "REPLAY"}`;
   // IST is the default zone: the label shows only for the others (keeps row 1 on a phone screen)
   $("chipclk").textContent = live && S.asOf ? `${Sessions.hhmm(S.asOf, z.tz)}${z.id === "ist" ? "" : " " + z.short}` : "";
   if (!$("clocksheet").hidden) clockSheet();
@@ -971,7 +983,7 @@ function initCommandBar() {
   $("asof").onclick = openClock;
   $("livechip").onclick = (e) => {
     if (e.target.id === "chipclk") {
-      if (!held) { CLK.zone = (CLK.zone + 1) % Sessions.ZONES.length; try { localStorage.setItem(CLK_KEY, String(CLK.zone)); } catch { /* per-viewer */ } syncChip(); }
+      if (!held) { CLK.zone = (CLK.zone + 1) % Sessions.ZONES.length; try { localStorage.setItem(clkKey(), String(CLK.zone)); } catch { /* per-viewer */ } syncChip(); }
       return;
     }
     if (e.target.id === "chipzap" && S.mode === "live") { tickToggle(); syncChip(); return; }
@@ -4035,7 +4047,7 @@ function drawSessions() {
   drawAlertMark(fg, H);
   drawAccountChip(fg);
   renderPos();
-  if (!o.on || !S.day || !S.drawn || !S.drawn.length || !clock) return;
+  if (!o.on || S.exch || !S.day || !S.drawn || !S.drawn.length || !clock) return;  // FX sessions mean nothing on NSE
   const tsc = chart.timeScale(), paneW = tsc.width(), paneH = H - tsc.height();
   const tfSec = TFS.find(([n]) => n === S.tf)[1];
   const X = (t) => Sessions.timeToX(t, S.drawn, tfSec, (i) => tsc.logicalToCoordinate(i));
@@ -4117,6 +4129,7 @@ function drawSessions() {
 function sessionStatus(clock) {
   $("sessver").textContent = Sessions.VERSION;
   if (!S.sess.on || !clock) { $("sessnow").textContent = ""; $("sesslegend").innerHTML = ""; return; }
+  if (S.exch) { $("sessnow").textContent = exchHeadline().text; $("sesslegend").innerHTML = ""; return; }
   const on = Sessions.activeAt(clock).filter((w) => S.sess.kz || w.kind !== "killzone");
   $("sessnow").innerHTML = `${S.mode === "live" ? "Now" : "At"} ${fmt(clock).slice(5, 16)} IST · ` + (on.length
     ? on.map((w) => `<b style="color:rgb(${SESS_RGB[w.id]})">${esc(w.short)}</b>`).join(" · ") : "no session window");
@@ -4925,6 +4938,9 @@ function applyInstrument(inst) {
   // the venue ("CoinDCX · ") drops on a phone, the instrument stays
   if (el && inst.label) el.innerHTML = esc(inst.label).replace(/^(.+? · )/, '<span class="lbl">$1</span>');
   CMD.key = inst.key || "xau";
+  S.exch = !!inst.venue && inst.venue !== "coindcx";  // an exchange market (NSE): its own session, no FX sessions / Asia range
+  S.exchName = (inst.venue || "").toUpperCase();
+  if (S.exch) { try { const v = +localStorage.getItem(clkKey()); CLK.zone = Number.isInteger(v) && v >= 0 ? v : 0; } catch { CLK.zone = 0; } }
   if ($("mktbtn")) $("mktbtn").textContent = `${CMD.NAMES[CMD.key] || inst.label} ▾`;
   if (inst.key !== "xau") document.title = `${inst.label} · TradeGenome Sentinel`;
 }

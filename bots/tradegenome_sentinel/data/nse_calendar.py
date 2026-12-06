@@ -91,6 +91,16 @@ class NseCalendar(Calendar):
             return BREAK
         return None
 
+    def session_at_or_after(self, t: datetime) -> tuple[datetime, datetime] | None:
+        """The session (open, close) running at `t`, else the next one to open (the chart's "closed · opens Mon 09:15")."""
+        t = require_utc(t)
+        d = t.astimezone(IST).date()
+        for ahead in range(0, 30):
+            s = self._session(d + timedelta(days=ahead))
+            if s is not None and t < s[1]:
+                return s
+        return None
+
     def bar_closed(self, opened_at: datetime, tf: Timeframe) -> str | None:
         """Anchored buckets start inside the session, so a bucket is closed exactly when its first minute is."""
         return self.closed(opened_at)

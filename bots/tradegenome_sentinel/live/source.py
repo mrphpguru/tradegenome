@@ -24,6 +24,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from bots.tradegenome_sentinel import definition
+from bots.tradegenome_sentinel.data import calendars
 from bots.tradegenome_sentinel.data.aggregate import MINUTE, Aggregated, aggregate
 from bots.tradegenome_sentinel.data.bars import AGGREGATED, Bar, Timeframe, bucket_open
 from bots.tradegenome_sentinel.data.session_series import HISTORY_START, SessionSeries, build
@@ -833,7 +834,11 @@ class LiveSource:
         else:
             price = at = provisional = None
         last = self.last_session_open
+        around = getattr(calendars.current(), "session_at_or_after", None)  # exchange calendars (NSE) only
+        sess = around(datetime.now(timezone.utc)) if around else None
         return {"open": status["session_open"], "window": status["market_window"],
+                "session_start": None if sess is None else int(sess[0].timestamp()),
+                "session_end": None if sess is None else int(sess[1].timestamp()),
                 "feed_fresh": status["feed_fresh"],
                 "last_session_bar_close": None if last is None else int((last + MINUTE).timestamp()),
                 "latest_price": price, "latest_price_at": at, "latest_price_provisional": provisional}

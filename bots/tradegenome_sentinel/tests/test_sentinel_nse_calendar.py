@@ -159,3 +159,11 @@ def test_from_db_reads_laravels_text_flags_and_mysql_times():
     assert cal.rows[date(2026, 11, 24)].trading is False
     assert cal.rows[date(2026, 11, 8)].special and cal.rows[date(2026, 11, 8)].open == time(14, 20)
     assert cal.closed(ist(date(2026, 12, 3), 15, 17)) == BREAK   # the era applies to a normal day
+
+
+def test_session_at_or_after_gives_the_running_session_or_the_next_open():
+    """The chart's ribbon (owner 6 Dec 2026: NIFTY said LIVE on a Sunday): open → this session; closed → the next one."""
+    assert CAL.session_at_or_after(ist(TUE, 11, 0)) == (ist(TUE, 9, 15), ist(TUE, 15, 30))
+    assert CAL.session_at_or_after(ist(TUE, 15, 30)) == (ist(THU, 9, 15), ist(THU, 15, 30))  # skips the holiday
+    sat = date(2026, 12, 5)
+    assert CAL.session_at_or_after(ist(sat, 12, 0)) == (ist(date(2026, 12, 7), 9, 15), ist(date(2026, 12, 7), 15, 30))

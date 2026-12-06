@@ -34,6 +34,7 @@ const Replay = {
     if (s) {
       out = { open: s.open, window: s.window, lastSessionClose: s.last_session_bar_close, price: s.latest_price,
         priceAt: s.latest_price_at, provisional: !!s.latest_price_provisional };
+      if (s.session_start) { out.sessStart = s.session_start; out.sessEnd = s.session_end; }  // exchange calendars (NSE)
     } else {
       let last = null;
       for (const [tf, rows] of Object.entries(view.bars || {})) {
