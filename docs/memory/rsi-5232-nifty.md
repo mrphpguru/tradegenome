@@ -18,3 +18,10 @@ strategy_library/entries/rsi-5232-nifty (research, PREREGISTRATION, LEARNINGS). 
 Kotak answers (doc 104 §6) → sidecar order placement → One-click; auto only after ~30 paper trades positive after real
 costs. New option strategies extend options/ and the rsi5232 strike helpers. Related: [[nifty-into-sentinel]],
 [[auto-trading-development-rule]], [[strategy-research-lessons]].
+
+**Trade story (6 Dec 2026, owner: "a story any layman understands"):** mockup
+`docs/AiBot/TradeGenomeSentinel/mockups/104_rsi5232_trade_story_mockup.html`, backtest trade 149 with real numbers
+(plain-word steps, NIFTY 1H marks + strike segments, RSI 52/32, money by day with / without insurance, legs = backtest_d30.csv
+to the paisa). WAITING for the owner's OK + 3 questions (fill at 3:30 PM close; "before charges" mid-days; all 173 +
+paper). After OK: build in the Story view (`viewer/static/story.js` + engine `story()` in `alerts/rsi5232.py`, doc 102 §3
+contract) with a parity test — never a separate page. Signal times: the RSI candle that closes at 14:15 (13:15 bucket), not 15:15.
