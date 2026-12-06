@@ -73,7 +73,9 @@ the contract becomes one of the three nearest monthlies; NIFTY options trade to 
     kind "prices".
   - **Opens from:** Strategies page → "Every backtest trade, as a story" → "story ↗" (Replay on the trade's last day;
     trades before 2025 open without candles — the chart's history starts 1 Jan 2025) · the paper card's "Show on chart"
-    (`rsi5232|<PE|CE>|<signal ms>`, Live). Ids: `rsi5232|bt|<trade n>` (CSV `trade` = baseline row n).
+    (`rsi5232|<PE|CE>|<signal ms>`, Live). Trades before 2025 (6 Dec): the NIFTY viewer keeps candles from 1 Jan 2025 in
+    memory; an older day is read from instrument_bars when opened (that day + the 30-day look-back, same session series,
+    candles only — no facts / zones / regime on those days; 6 days kept; ~2.4 s). Ids: `rsi5232|bt|<trade n>` (CSV `trade` = baseline row n).
   - **Code:** `alerts/rsi5232.py` `story()` + `backtest_legs()` (pure) · `options/kotak_chain.py` `closes()` (bhavcopy,
     read-only) · viewer `/api/story` (`_story_rsi5232`; a backtest story is cached for the viewer's life) · `story.js`
     optional panel parts (`bet`, `result`, `legs`, `charts`, `words`, `note`, step `when` / `facts`, `no_bells`) any
