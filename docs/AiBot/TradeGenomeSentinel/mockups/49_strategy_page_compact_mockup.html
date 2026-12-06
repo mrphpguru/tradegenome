@@ -1,0 +1,162 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strategy page, compact · mockup 49</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+<style>/* Mockup 49 (doc 49 Strategy tracking, owner 6 Dec 2026: "the full page is options, nothing real to see — need compact
+design"). ONE template for every strategy page; shown with RSI 52/32 NIFTY v0.2's real numbers (backtest with the owner's
+real Kotak charges; paper starts Mon 7 Dec). Token values copied from design/tokens.json for the mockup only. */
+:root, [data-theme="dark"] { --bg:#0c0f15; --s1:#11151d; --s2:#171c26; --s3:#1e2431; --rule:#1d2330; --rule-2:#2a3141; --ink:#e7eaf0; --ink-2:#a1a9b8; --ink-3:#6f7889;
+  --accent:#8b9cff; --accent-bg:rgba(139,156,255,.12); --go:#3ccf91; --go-bg:rgba(60,207,145,.12); --stop:#f06a6a; --stop-bg:rgba(240,106,106,.12); --hold:#f2b84b; --hold-bg:rgba(242,184,75,.12); --frame:#2b2f38; }
+[data-theme="light"] { --bg:#f6f6f3; --s1:#fff; --s2:#f3f3ef; --s3:#ebebe6; --rule:#e6e5df; --rule-2:#d6d5ce; --ink:#15171c; --ink-2:#505663; --ink-3:#858a95;
+  --accent:#4f5fe8; --accent-bg:rgba(79,95,232,.09); --go:#13915e; --go-bg:rgba(19,145,94,.09); --stop:#d23f3f; --stop-bg:rgba(210,63,63,.08); --hold:#b5791a; --hold-bg:rgba(181,121,26,.1); --frame:#d9d9d2; }
+* { box-sizing: border-box; } html, body { overflow-x: clip; }
+body { margin: 0; background: var(--frame); color: var(--ink); font: 14px/1.45 Geist, system-ui, sans-serif; }
+.mono { font-family: "Geist Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+.muted { color: var(--ink-3); } .ink2 { color: var(--ink-2); } .small { font-size: 12.5px; } .pos { color: var(--go); } .neg { color: var(--stop); }
+.ctl { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 12px 16px; background: var(--s2); border-bottom: 1px solid var(--rule); font-size: 13px; }
+.ctl button { border: 1px solid var(--rule-2); background: var(--s1); color: var(--ink); border-radius: 6px; padding: 4px 10px; cursor: pointer; font: inherit; min-height: 36px; }
+.ctl button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+.note { max-width: 1280px; margin: 12px auto 0; padding: 0 16px; font-size: 13px; color: var(--ink-2); }
+.wrap { padding: 14px 16px 28px; display: grid; justify-items: center; }
+.screen { width: 100%; max-width: var(--w, 400px); background: var(--bg); border: 1px solid var(--rule-2); border-radius: 14px; overflow: hidden; min-width: 0; container-type: inline-size; }
+/* header: ONE line */
+.hd { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--rule); min-height: 48px; }
+.hd a { color: var(--accent); text-decoration: none; font-size: 13px; white-space: nowrap; }
+.hd h1 { margin: 0; font-size: 16px; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: 12px; white-space: nowrap; border: 1px solid var(--rule-2); }
+.chip.go { color: var(--go); background: var(--go-bg); border-color: transparent; } .chip.acc { color: var(--accent); background: var(--accent-bg); border-color: transparent; }
+.ib { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--rule-2); background: none; color: var(--ink-2); font: inherit; cursor: pointer; }
+/* the two selectors: one row */
+.sel { display: flex; gap: 8px; padding: 10px 12px; flex-wrap: wrap; align-items: center; }
+.dd { position: relative; }
+.dd > button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--rule-2); background: var(--s1); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+.dd > button b { font-weight: 600; }
+.menu { position: absolute; z-index: 5; top: 42px; left: 0; min-width: 220px; background: var(--s1); border: 1px solid var(--rule-2); border-radius: 10px; padding: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.35); display: none; }
+.dd.open .menu { display: block; }
+.menu div { padding: 8px 10px; border-radius: 6px; font-size: 13px; cursor: pointer; } .menu div:hover, .menu div.on { background: var(--s2); }
+.menu hr { border: 0; border-top: 1px solid var(--rule); margin: 4px 0; } .menu small { display: block; color: var(--ink-3); padding: 4px 10px 6px; }
+.range { display: flex; gap: 6px; padding: 4px 6px 6px; } .range input { width: 50%; min-width: 0; padding: 6px; border-radius: 6px; border: 1px solid var(--rule-2); background: var(--s2); color: var(--ink); font: 12px "Geist Mono", monospace; }
+/* body grid: one column on a phone, two from 900 px */
+.grid { display: grid; gap: 10px; padding: 0 12px 12px; grid-template-columns: 1fr; }
+@container (min-width: 900px) { .grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; } .span { grid-column: 1 / -1; } }
+@container (min-width: 1800px) { .grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); } }
+.card { border: 1px solid var(--rule); border-radius: 12px; background: var(--s1); padding: 12px; min-width: 0; }
+.card h2 { margin: 0 0 8px; font-size: 11px; letter-spacing: .09em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; display: flex; justify-content: space-between; gap: 8px; }
+.health { display: flex; gap: 10px; align-items: center; }
+.light { width: 12px; height: 12px; border-radius: 50%; flex: none; background: var(--ink-3); } .light.go { background: var(--go); } .light.hold { background: var(--hold); } .light.stop { background: var(--stop); }
+.health b { font-size: 14px; } .health span { color: var(--ink-2); font-size: 12.5px; display: block; }
+/* position */
+.flat { font-size: 14px; } .flat small { display: block; color: var(--ink-2); margin-top: 2px; font-size: 12.5px; }
+.leg { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 8px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--rule); font-size: 13px; }
+.leg:first-of-type { border-top: 0; }
+.tag { font: 600 11px Geist, sans-serif; padding: 2px 7px; border-radius: 6px; white-space: nowrap; } .tag.sell { background: var(--hold-bg); color: var(--hold); } .tag.buy { background: var(--accent-bg); color: var(--accent); }
+.leg .m { grid-column: 2 / -1; font: 12px "Geist Mono", monospace; color: var(--ink-2); }
+.pl { display: flex; align-items: baseline; gap: 10px; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--rule); flex-wrap: wrap; }
+.pl b { font: 600 22px "Geist Mono", monospace; } .pl span { font-size: 12.5px; color: var(--ink-2); }
+/* numbers table */
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { padding: 6px 4px; text-align: right; border-top: 1px solid var(--rule); white-space: nowrap; }
+th { color: var(--ink-3); font-weight: 500; font-size: 11.5px; border-top: 0; } th:first-child, td:first-child { text-align: left; }
+td.mono { font-size: 12.5px; }
+.vrow td:first-child b { font-weight: 600; } .vrow.this { background: var(--accent-bg); }
+@container (max-width: 520px) { .vdesc { display: none; } th, td { padding: 6px 3px; } }
+.trade { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 7px 0; border-top: 1px solid var(--rule); font-size: 13px; }
+.trade:first-of-type { border-top: 0; } .trade a { color: var(--accent); text-decoration: none; font-size: 12.5px; white-space: nowrap; }
+/* folded sections */
+details { border: 1px solid var(--rule); border-radius: 12px; background: var(--s1); }
+details + details { margin-top: 8px; }
+summary { cursor: pointer; padding: 12px; font-size: 14px; list-style: none; display: flex; justify-content: space-between; gap: 8px; min-height: 44px; align-items: center; }
+summary::-webkit-details-marker { display: none; } summary::after { content: "▸"; color: var(--ink-3); } details[open] summary::after { content: "▾"; }
+summary span { color: var(--ink-3); font-size: 12.5px; margin-left: auto; margin-right: 6px; }
+details .in { padding: 0 12px 12px; font-size: 13px; color: var(--ink-2); }
+.foot { padding: 4px 12px 14px; font-size: 12px; color: var(--ink-3); }
+.q { border-left: 3px solid var(--hold); padding: 6px 10px; background: var(--hold-bg); border-radius: 6px; font-size: 13px; margin-top: 8px; }
+</style></head>
+<body data-theme="dark">
+<div class="ctl"><b>Mockup 49 · strategy page, compact</b>
+  <span>Theme <button data-t="dark" class="on">Dark</button> <button data-t="light">Light</button></span>
+  <span>Width <button data-w="400" class="on">Phone 400</button> <button data-w="1366">Laptop 1366</button> <button data-w="2560">Wide 2560</button></span>
+  <span>Position <button data-p="flat" class="on">Today (real: flat)</button> <button data-p="open">Open (example)</button></span>
+</div>
+<p class="note">One template for every strategy page, shown with RSI 52/32 v0.2's real numbers. On a phone the first screen shows the
+health light, the position now, backtest vs paper vs real, and the versions — controls are two small dropdowns. Rules, evidence and
+long lists are folded below. "Open (example)" shows how an open position looks (numbers from backtest trade 149 on 18 Mar 2026).</p>
+<div class="wrap"><div class="screen" id="screen">
+  <div class="hd">
+    <a href="#">‹ Strategies</a>
+    <h1>RSI 52/32 NIFTY options</h1>
+    <span class="chip acc">v0.2</span><span class="chip go">● paper</span>
+    <button class="ib" title="What this page is: backtest vs live paper vs your real trades. Research only — never an order.">i</button>
+  </div>
+  <div class="sel">
+    <div class="dd" id="ddm"><button><span class="muted">Market</span> <b>NIFTY</b> ▾</button>
+      <div class="menu"><div class="on">NIFTY · live since 7 Dec</div><hr><small>Not tested on Gold, Silver, Natural gas, Crude oil, Bitcoin, Ether</small></div></div>
+    <div class="dd" id="ddp"><button><span class="muted">Period</span> <b>Since live</b> ▾</button>
+      <div class="menu"><div class="on">Since live</div><div>Today</div><div>Yesterday</div><div>This week</div><div>Last week</div><div>This month</div><div>Last month</div><hr>
+        <small>Custom range</small><div class="range"><input value="2026-12-07" aria-label="From"><input value="2026-12-31" aria-label="To"></div></div></div>
+  </div>
+  <div class="grid">
+    <div class="card span">
+      <div class="health"><span class="light"></span><div><b>Too early to judge</b><span>No paper trade yet — 0.2 started flat on 7 Dec and waits for the next RSI signal.</span></div></div>
+    </div>
+    <div class="card" id="poscard">
+      <h2><span>Position now</span><span class="ink2" id="posat">Mon 7 Dec · 9:15 AM</span></h2>
+      <div id="pos"></div>
+    </div>
+    <div class="card">
+      <h2><span>Backtest · paper · real</span><span class="ink2">1 lot (65), after charges</span></h2>
+      <table>
+        <thead><tr><th></th><th>Trades</th><th>Win %</th><th>Net ₹</th><th>Worst fall</th></tr></thead>
+        <tbody>
+          <tr><td>Backtest</td><td class="mono">97</td><td class="mono">55%</td><td class="mono pos">+99,746</td><td class="mono neg">−29,961</td></tr>
+          <tr><td>Paper</td><td class="mono">0</td><td class="mono muted">—</td><td class="mono muted">—</td><td class="mono muted">—</td></tr>
+          <tr><td>Your real</td><td class="mono">0</td><td class="mono muted">—</td><td class="mono muted">—</td><td class="mono muted">—</td></tr>
+        </tbody>
+      </table>
+      <div class="foot" style="padding:6px 0 0">Backtest Sep 2021 – Dec 2026 at NSE closing prices · 2021–24 +₹69,760 · 2025–26 +₹29,986</div>
+    </div>
+    <div class="card">
+      <h2><span>Versions</span><span class="ink2">same period</span></h2>
+      <table>
+        <thead><tr><th></th><th>Backtest ₹</th><th>Worst fall</th><th>Paper ₹</th></tr></thead>
+        <tbody>
+          <tr class="vrow"><td><b>0.1</b> <span class="vdesc muted small">every signal</span></td><td class="mono pos">+44,536</td><td class="mono neg">−80,621</td><td class="mono muted">joins Mon</td></tr>
+          <tr class="vrow this"><td><b>0.2</b> <span class="vdesc muted small">sits out quick flips</span></td><td class="mono pos">+99,746</td><td class="mono neg">−29,961</td><td class="mono muted">flat</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h2><span>Latest trades</span><a href="#" style="color:var(--accent);text-transform:none;letter-spacing:0;font-size:12.5px">all 97 ›</a></h2>
+      <div class="trade"><span>6 Oct → 8 Oct · <b>sell PE</b></span><span class="mono neg">−₹8,039</span><a href="#">story ↗</a></div>
+      <div class="trade"><span>24 Sep → 6 Oct · <b>sell CE</b></span><span class="mono pos">+₹7,530</span><a href="#">story ↗</a></div>
+      <div class="trade"><span>18 Sep → 24 Sep · <b>sell PE</b></span><span class="mono neg">−₹3,773</span><a href="#">story ↗</a></div>
+      <div class="foot" style="padding:6px 0 0">Backtest trades until paper trades exist; then paper first.</div>
+    </div>
+    <div class="span">
+      <details><summary>Rules · version 0.2<span>6 steps</span></summary><div class="in">1 Signal: NIFTY 1-hour RSI(14) above 52 → sell PE side, below 32 → sell CE side · 2 Exit on every signal · 3 Sit out a signal that comes ≤ 5 days after the previous one · 4 Sell the quarterly at delta 0.30, buy the monthly 500 further out · 5 Roll on the 18th at 3:15 PM · 6 Paper: Kotak bid/ask, real charges.</div></details>
+      <details><summary>Evidence<span>2021–24 · 2025–26</span></summary><div class="in">…the evidence lines, unchanged…</div></details>
+      <details><summary>Every backtest trade<span>97, with stories</span></summary><div class="in">…the full table, unchanged…</div></details>
+      <details><summary>By month · by session<span>tables</span></summary><div class="in">…unchanged…</div></details>
+      <details><summary>Version history<span>0.1 → 0.2</span></summary><div class="in">…unchanged…</div></details>
+    </div>
+  </div>
+  <div class="foot">Research only — never an order. Backtest: research CSV (sha …), built 6 Dec 2026, charges nse-opt-charges-2026-12-06.</div>
+</div></div>
+<div class="note" style="padding-bottom:24px">
+  <div class="q">Owner to decide: 1) this layout for every strategy page? 2) on a phone, keep the folded sections closed by default? 3) anything you want on the first screen that is missing?</div>
+</div>
+<script>
+const POS = {
+  flat: { at: "Mon 7 Dec · 9:15 AM", html: '<div class="flat">Flat · waiting for the next RSI signal<small>The 9 Oct signal (sell PE) came 1 day after the one before, so 0.2 sat it out. 0.1 joins that side at 9:15 AM.</small></div>' },
+  open: { at: "example · Wed 18 Mar 2026 · 3:30 PM", html:
+    '<div class="leg"><span class="tag sell">SOLD</span><b>23,000 put · 30 Jun</b><span class="mono neg">+71.90</span><span class="m">in 498.30 → now 426.40 · NSE close 18 Mar</span></div>' +
+    '<div class="leg"><span class="tag buy">BOUGHT</span><b>22,500 put · 28 Apr</b><span class="mono">0.00</span><span class="m">in 216.75 → now 216.75 · opened 18 Mar</span></div>' +
+    '<div class="pl"><b class="pos">+₹2,506</b><span>P&amp;L now, before charges · NIFTY 23,764 · 764 above our 23,000</span></div>' },
+};
+function pos(k) { document.getElementById("pos").innerHTML = POS[k].html; document.getElementById("posat").textContent = POS[k].at; }
+pos("flat");
+document.querySelectorAll("[data-p]").forEach((b) => b.onclick = () => { pos(b.dataset.p); document.querySelectorAll("[data-p]").forEach((x) => x.classList.toggle("on", x === b)); });
+document.querySelectorAll("[data-t]").forEach((b) => b.onclick = () => { document.body.dataset.theme = b.dataset.t; document.querySelectorAll("[data-t]").forEach((x) => x.classList.toggle("on", x === b)); });
+document.querySelectorAll("[data-w]").forEach((b) => b.onclick = () => { document.getElementById("screen").style.setProperty("--w", b.dataset.w + "px"); document.querySelectorAll("[data-w]").forEach((x) => x.classList.toggle("on", x === b)); });
+document.querySelectorAll(".dd > button").forEach((b) => b.onclick = (e) => { e.stopPropagation(); const d = b.parentElement; document.querySelectorAll(".dd").forEach((x) => x !== d && x.classList.remove("open")); d.classList.toggle("open"); });
+document.addEventListener("click", () => document.querySelectorAll(".dd").forEach((x) => x.classList.remove("open")));
+</script></body></html>
