@@ -39,6 +39,7 @@ Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_t
 
 ## Next, in order
 - **5 Dec: strategy report periods (owner: "yesterday, this week, last month, a day range"; day ends 05:30 CoinDCX / 15:30 NSE; default Since live).** Built on the Strategies page (doc 49 §9). NEXT (owner's plan): owner uses it during analysis and every new question goes into doc 49 §9 as a candidate view; then Lens answers "how did crude do yesterday" with the same period code; open gaps: many untaken setups have no reason, market condition (trend/range, news) not on every signal.
+- **6 Dec: RSI 52/32 trade story — MOCKUP waiting for the owner's OK** (`docs/AiBot/TradeGenomeSentinel/mockups/104_rsi5232_trade_story_mockup.html`, trade 149, real numbers; 3 questions in it). After the OK: Story view build per doc 102 §3 + parity test vs backtest_d30.csv.
 - **6 Dec: NIFTY chart fix (owner screenshot: "CoinDCX", LIVE on a Sunday, London/Asia lines).** On main: label "NSE · Nifty 50", grey CLOSED chip, "NSE closed · opens Mon 09:15", no FX sessions / Asia H/L on NSE. Gold unchanged (owner question open: gold CLOSED at weekends?).
 - **4 Dec: NIFTY LIVE as a chart (doc 103 steps 1-7 DONE, e124d52f).** /s/nifty/ on 8780: minutes from instrument_bars,
   NSE calendar, viewer from 1 Jan 2025. BTC / ETH viewers PAUSED (owner: the T40 swaps; price alerts, SL, close, trail,

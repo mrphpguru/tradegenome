@@ -45,6 +45,11 @@ the contract becomes one of the three nearest monthlies; NIFTY options trade to 
   paper, money in ₹ for 1 lot, report periods. No R (no stop) and no session table (one NSE session).
 - **Chart**: "Show on chart" opens the NIFTY chart (8780) at the signal's 1-hour candle. A Story view (doc 102) is not
   built yet.
+- **Story (6 Dec 2026, owner: "a story any layman understands")**: mockup `mockups/104_rsi5232_trade_story_mockup.html`
+  with real numbers of backtest trade 149 (sell 23,000 PE Jun, insurance 22,500 PE Mar → Apr, −63.27 pts = −₹4,112.55):
+  numbered steps in plain words, NIFTY 1H with the marks + strike segments, RSI with 52 / 32, money by day with and
+  without the insurance, each option = the backtest CSV. **Waiting for the owner's OK** (DS-1 §10.6, doc 102 §4); then
+  build in the Story view (story.js + an engine `story()` in alerts/rsi5232.py, doc 102 §3 contract, parity test).
 
 ## 4 · Evidence (research_nifty_rsi_5232_2026-12-06, PREREGISTRATION.md)
 NSE closing prices, 173 signals 9 Sep 2021 → 9 Oct 2026, costs = charges + 2 pts slippage a side on the quarterly, 0.5
