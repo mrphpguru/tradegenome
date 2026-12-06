@@ -39,7 +39,7 @@ class BrokerImportWorkflowTest extends TestCase
 
         $this->actingAs($user);
 
-        $csv = file_get_contents(base_path('docs/Positions.csv'));
+        $csv = file_get_contents(base_path('tests/Fixtures/BrokerImport/KotakNeoPositions.csv'));
         $file = UploadedFile::fake()->createWithContent('positions.csv', $csv);
 
         $component = Livewire::test(BrokerImportWorkflow::class)
@@ -90,7 +90,7 @@ class BrokerImportWorkflowTest extends TestCase
         $version = $this->makeVersion($user);
         $this->actingAs($user);
 
-        $csv = file_get_contents(base_path('docs/Positions.csv'));
+        $csv = file_get_contents(base_path('tests/Fixtures/BrokerImport/KotakNeoPositions.csv'));
 
         // First import — compose all rows and commit.
         $first = Livewire::test(BrokerImportWorkflow::class)
@@ -144,7 +144,7 @@ class BrokerImportWorkflowTest extends TestCase
         $user = User::factory()->create();
         $this->actingAs($user);
 
-        $csv = file_get_contents(base_path('docs/Positions.csv'));
+        $csv = file_get_contents(base_path('tests/Fixtures/BrokerImport/KotakNeoPositions.csv'));
         $file = UploadedFile::fake()->createWithContent('positions.csv', $csv);
 
         $component = Livewire::test(BrokerImportWorkflow::class)
@@ -182,7 +182,7 @@ class BrokerImportWorkflowTest extends TestCase
         $version = $this->makeVersion($user);
         $this->actingAs($user);
 
-        $csv = file_get_contents(base_path('docs/Positions.csv'));
+        $csv = file_get_contents(base_path('tests/Fixtures/BrokerImport/KotakNeoPositions.csv'));
         $file = UploadedFile::fake()->createWithContent('positions.csv', $csv);
 
         $component = Livewire::test(BrokerImportWorkflow::class)
@@ -206,7 +206,7 @@ class BrokerImportWorkflowTest extends TestCase
         $version = $this->makeVersion($user);
         $this->actingAs($user);
 
-        $csv = file_get_contents(base_path('docs/Positions.csv'));
+        $csv = file_get_contents(base_path('tests/Fixtures/BrokerImport/KotakNeoPositions.csv'));
         $file = UploadedFile::fake()->createWithContent('positions.csv', $csv);
 
         $component = Livewire::test(BrokerImportWorkflow::class)
@@ -224,7 +224,7 @@ class BrokerImportWorkflowTest extends TestCase
         $user = User::factory()->create();
         $this->actingAs($user);
 
-        $csv = file_get_contents(base_path('docs/Positions.csv'));
+        $csv = file_get_contents(base_path('tests/Fixtures/BrokerImport/KotakNeoPositions.csv'));
         $file = UploadedFile::fake()->createWithContent('positions.csv', $csv);
 
         $component = Livewire::test(BrokerImportWorkflow::class)
@@ -255,7 +255,7 @@ class BrokerImportWorkflowTest extends TestCase
             'strategy_id' => $mcxStrategy->id, 'version_number' => 1, 'is_active' => true, 'effective_from' => now(),
         ]);
 
-        $csv = file_get_contents(base_path('docs/Positions.csv'));
+        $csv = file_get_contents(base_path('tests/Fixtures/BrokerImport/KotakNeoPositions.csv'));
         $file = UploadedFile::fake()->createWithContent('positions.csv', $csv);
 
         $component = Livewire::test(BrokerImportWorkflow::class)

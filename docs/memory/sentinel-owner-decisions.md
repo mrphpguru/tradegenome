@@ -8,7 +8,7 @@ metadata:
   modified: 2026-10-24T07:17:16.013Z
 ---
 
-Canonical: `docs/AiBot/TradeGenomeSentinel/HANDOVER.md` §2 — re-read it before Sentinel work.
+Canonical: `docs/archive/AiBot/TradeGenomeSentinel/HANDOVER.md` §2 (the 3 Nov hand-over, archived 6 Dec 2026 as a hand-over; its owner decisions still bind) — re-read it before Sentinel work.
 
 Key rules: sentinel_* tables in the existing `tradegenome` DB (local = root from Laravel .env, no grants, no backup);
 db:pull ignores sentinel_*; never touch the Senior EMA Coach; never run the full XAU suite unless owner says "go for

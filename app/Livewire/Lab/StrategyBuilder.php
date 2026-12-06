@@ -107,7 +107,7 @@ class StrategyBuilder extends Component
     public const STEP_LABELS = ['wait_for' => 'Wait for', 'mark' => 'Mark a candle', 'enter_when' => 'When → Enter'];
 
     /**
-     * Two modes (docs/strategy-lab/strategy-factory/todo.md — the Clone → Builder deep link):
+     * Two modes (docs/archive/strategy-lab/strategy-factory/todo.md — the Clone → Builder deep link):
      * with `?strategy=<id>` (an own Process strategy — e.g. a just-cloned library entry) the canvas
      * opens hydrated from its process_json, ready to edit; otherwise it's a fresh authoring session
      * pre-loaded with the rejection example.

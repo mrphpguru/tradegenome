@@ -1,6 +1,6 @@
 # Dataset Explorer — Dependency Graph (boundary artifact)
 
-> Written **before Phase 2 grows**, per `docs/backfronttest.md`. This is the binding
+> Written **before Phase 2 grows**, per `docs/archive/backfronttest.md`. This is the binding
 > dependency boundary for the `app/Domain/Dataset/` context. It is enforced by the
 > Phase 4 architectural guard test — a violation fails the build.
 

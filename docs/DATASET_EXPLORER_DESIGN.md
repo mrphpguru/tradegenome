@@ -1,6 +1,6 @@
 # Dataset Explorer — Bounded Context Design (domain-first)
 
-> Source: `docs/backfronttest.md` (owner reply). Scope: **the Dataset Explorer context only**,
+> Source: `docs/archive/backfronttest.md` (owner reply). Scope: **the Dataset Explorer context only**,
 > **domain architecture first — no screens.** Reconciles with and *subsumes* the
 > `MarketDataProviderInterface` seam from `docs/marketdataarchitecture.md`.
 > Status: **design only, no code.**

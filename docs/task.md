@@ -1,6 +1,6 @@
 # task.md — the live hand-over (read first, update last)
 
-**Last updated:** 6 Dec 2026 (RSI 52/32 trade story; NIFTY chart fix; RSI 52/32 NIFTY live on paper) · **Rule (owner, 27 Nov):** several bots and Claude accounts work here on
+**Last updated:** 6 Dec 2026 (docs organised: README, PROGRESS, INDEX, archive; RSI 52/32 trade story; NIFTY chart fix; RSI 52/32 NIFTY live on paper) · **Rule (owner, 27 Nov):** several bots and Claude accounts work here on
 several machines. Everyone works from this page. **Start:** `git pull`, read this file, then the newest
 dated lines of `docs/TODO.md`, then check the feed is at 100% (`php artisan market:health-json` in the T40 live checkout, read-only; fix what is short). **End:** add a dated line to `docs/TODO.md`, rewrite the sections below
 so they're true, commit and push to `main`. Don't start work that isn't listed here or in `TODO.md`
@@ -19,6 +19,7 @@ Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_t
   maths) with its own settings — one owner of the maths, two owners of the settings.
 
 ## Waiting on the owner
+- **Docs (6 Dec):** organised so anyone can follow the project: `README.md` (what it is), `docs/PROGRESS.md` (timeline + status board), `docs/INDEX.md` (every doc by status), stale to-do / hand-over / scratch files in `docs/archive/`. Owner to look and say: (1) Phase 2, move docs into status folders, yes/no; (2) any of the Sentinel checklist items not carried over should come back (TODO 6 Dec line).
 - **RSI 52/32 NIFTY options — LIVE ON PAPER (doc 104, deployed 6 Dec 01:00 IST).** First paper position joins the running PE side Mon 7 Dec 09:15 (live Kotak bid/ask). Check that first card + the Strategies page Monday. Waiting on the owner: Kotak's answers to doc 104 §6 (SEBI algo rules, static IP) before building Kotak order placement; delete exp/nifty-rsi-5232 + worktree (research moved to the library).
 - **CoinDCX 3 Dec:** positions view old 15:21–15:57 IST was CoinDCX's HTTP 500 outage (their side). Guard now says so instead of restarting our job; sync keeps working markets current. Deployed 3 Dec.
 - **Doc 102 chart story (approved 1 Dec):** stages 1–3 live for all 5 strategies (Story view, Trading chip, Analysis Stories tab). Tap a candle → its stories (LIVE 1 Dec 16:40, all markets). Open: forming in the funnel.
@@ -85,7 +86,7 @@ Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_t
 - **From 5 Dec:** Ubuntu release upgrade to 24.04.
 
 ## Backlog (see `docs/TODO.md` for detail)
-0c contracts as JSON Schema · 0d fold the area todo files · 0e garbage clean (G13 `sidecar/engine/`) ·
+0c contracts as JSON Schema · 0e garbage clean (G13 `sidecar/engine/`) ·
 0f engine convergence PHP → Python (proven identical first) · 6g data growth · doc 96 W2
 (memory-neutral design) · multi-chart / mockup 90 v2 · Kotak option-token reuse.
 

@@ -1,59 +1,79 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# TradeGenome
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+**One sentence:** TradeGenome helps one trader find out which trading rules really have an edge, trade them
+with discipline, and learn from every trade, on gold, silver, crude, natural gas (CoinDCX), and NIFTY (NSE).
 
-## About Laravel
+**The promise:** *"Validate your edge. Decode your behaviour."* There are two tracks on one product:
+- **Systematic:** idea → backtest → paper → live alerts → one-click → automatic, with the record kept at each step.
+- **Discretionary:** journal → review → what my own trades say about me.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+Read this page first (2 minutes). Then go to the page that matches what you need:
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+| You want to know… | Read |
+|---|---|
+| What is happening **right now**, what is waiting on the owner, what is next | [`docs/task.md`](docs/task.md) |
+| **How the project got here** (timeline) and what is live / paused / retired | [`docs/PROGRESS.md`](docs/PROGRESS.md) |
+| What **already exists** before you build anything ("I want to… → use this") | [`docs/START_HERE.md`](docs/START_HERE.md) |
+| **Every doc**, grouped by status (rule / live / paused / history) | [`docs/INDEX.md`](docs/INDEX.md) |
+| The **one to-do list** (every finding, dated) | [`docs/TODO.md`](docs/TODO.md) |
+| Rules for AI agents working here | [`CLAUDE.md`](CLAUDE.md) (Claude) · [`AGENTS.md`](AGENTS.md) (Codex and others) |
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+---
 
-## Learning Laravel
+## The product in one picture
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+```
+                 ┌──────────────────────────────── TradeGenome ─────────────────────────────────┐
+ Brokers /       │  Laravel (PHP) — the product shell + system of record                        │
+ data feeds      │   users · journal · executions · analytics · account ledger · strategy        │
+ ─────────────▶  │   registry · auto-trade control panel · the market-data platform              │
+ Kotak Neo (NSE) │   (instrument_bars, option chains, calendars, Feed Guard health)             │
+ SmartAPI, Fyers │                         ▲   four contracts (market record, engine fact,       │
+ CoinDCX (crypto)│                         ▼   strategy, execution)                              │
+                 │  Sentinel (Python) — every engine and worker                                 │
+                 │   market engines · chart viewers · strategy evaluation · Telegram alert cards │
+                 │   · SL / close / trailing with PIN · auto trade · Lens bot · Feed Guard      │
+                 └──────────────────────────────────────────────────────────────────────────────┘
+```
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+- **One owner per concept.** Laravel owns the product and the records; Sentinel (Python) owns every engine
+  and worker. Never build the same thing on both sides. Plan: [`docs/ONE_PRODUCT_PLAN.md`](docs/ONE_PRODUCT_PLAN.md).
+- **Coding rule for every line:** [`docs/SYSTEM_CODING.md`](docs/SYSTEM_CODING.md) (SC-1).
+  **Screen rule for every page:** [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md) (DS-1).
+- **Product principle (frozen):** every decision screen follows **Day → Focus → Trust → Trigger → Self**
+  ([`docs/PRODUCT_PRINCIPLE_DECISION_SPINE.md`](docs/PRODUCT_PRINCIPLE_DECISION_SPINE.md)).
+- **Doctrine:** describe, never make market calls; always show sample sizes; accuracy before features;
+  a strategy is automated only exactly as it was tested.
 
-## Laravel Sponsors
+## Where the code is
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+| Folder | What |
+|---|---|
+| `app/`, `routes/`, `resources/`, `database/` | Laravel 13 app (PHP 8.5 on the T40, Livewire 3, Tailwind, MySQL 8) |
+| `bots/tradegenome_sentinel/` | Sentinel: the Python engine service (engines, viewers, alerts, auto trade, Lens, Feed Guard) |
+| `sidecar/` | Kotak Neo broker sidecar (Python FastAPI around the official SDK) |
+| `sidecar-fyers/` | Fyers market-data sidecar (own venv) |
+| `config/markets.json` | **The** market registry (every market Sentinel runs) |
+| `contracts/` | Shared contracts read by PHP and Python (venues, schemas) |
+| `design/` | Design-system tokens and the page checker (`design/check.py`) |
+| `deploy/` | systemd units and deploy notes |
+| `docs/` | All documentation (start at [`docs/INDEX.md`](docs/INDEX.md)) |
+| `docs/memory/` | Shared memory for every bot and AI account (index: `docs/memory/MEMORY.md`) |
 
-### Premium Partners
+## Machines
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+- **T40** (Dell, Ubuntu): the only live server. Live copy `~/sentinel/tradegenome`: only `git pull` and restarts
+  there, **never tests**.
+- **Work copy** `~/work/tradegenome`: edit and test here. Experiments: `~/sentinel/tg-<name>` on `exp/<name>` branches.
+- Sentinel home page (everything in one place): `https://t40.taila10275.ts.net:8760/` (Tailscale).
 
-## Contributing
+## How every session works (people and AI agents alike)
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+1. `git pull`, read [`docs/task.md`](docs/task.md) and the newest dated lines of [`docs/TODO.md`](docs/TODO.md).
+2. Check the data feed is at 100% (`php artisan market:health-json` in the live copy, read-only). Fix what is short first.
+3. Find your topic in [`docs/START_HERE.md`](docs/START_HERE.md). **Search, then extend. Never build a parallel copy.**
+4. At the end: add a dated line to `docs/TODO.md`, update `docs/task.md` (and `docs/PROGRESS.md` if something
+   shipped, paused or retired), then commit and push to `main`. Unpushed work does not exist for the other sessions.
 
-## Code of Conduct
-
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+**Always ask the owner first** before changing a strategy rule or alert threshold, anything with real money or
+broker orders, deleting data not proven intact elsewhere, or anything outside the plan.

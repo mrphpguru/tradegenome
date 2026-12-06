@@ -1,6 +1,6 @@
 # TradeGenome — Master Product Map
 
-> Source: `docs/backfronttest.md` (owner reply). Scope: **the complete map before further
+> Source: `docs/archive/backfronttest.md` (owner reply). Scope: **the complete map before further
 > development — no code, no implementation.** Organizes everything already built into three
 > product pillars over one shared data foundation. Influencer validation is a *supporting*
 > capability of Pillar 3, not the centre of the product.

@@ -302,7 +302,7 @@ Three items in scope; rest defer to ROADMAP tech-debt watchlist.
 | 6 | Multi-leg edit semantics (currently append-only) | ⬜ Defer (decide + document only) |
 | 7 | Bulk evidence upload | ⬜ Defer |
 
-Deferred items go into `docs/ROADMAP.md` Tech Debt Watchlist.
+Deferred items go into `docs/TODO.md` (the old Tech Debt Watchlist is kept in `docs/archive/ROADMAP.md`).
 
 ## 12. Decisions of Record
 

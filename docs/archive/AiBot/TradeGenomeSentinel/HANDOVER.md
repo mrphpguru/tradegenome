@@ -744,7 +744,7 @@ review has not started; no market-structure accuracy figure exists.** Recommenda
     owner review. Never merge into `main` or deploy without the owner's explicit go-ahead.
 
 Copyable instruction for Claude Code at home:
-> Read `docs/AiBot/TradeGenomeSentinel/HANDOVER.md` section "000000000". Set up the experimental worktree on branch
+> Read `docs/archive/AiBot/TradeGenomeSentinel/HANDOVER.md` section "000000000". Set up the experimental worktree on branch
 > `exp/structure-15m` exactly as in its checklist (steps 1–7) and verify it. Then implement the owner-approved F-1
 > (failed-break correction, option B) and F-2 (seed from ongoing structure) in that worktree only, per doc 44 and the
 > validation report, with tests, and rerun the five-window validation. Do not touch the operational repo's code,

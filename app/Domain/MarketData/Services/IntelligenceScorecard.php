@@ -26,7 +26,7 @@ final class IntelligenceScorecard
 
     private const TIER_MEDIUM = 50; // = the pattern trust floor; Medium+ means "enough to weigh"
 
-    /** Minimum sample before a metric is trustworthy (research thresholds, per docs/phase4d.md). */
+    /** Minimum sample before a metric is trustworthy (research thresholds, per docs/archive/phase4d.md). */
     public const THRESHOLDS = [
         'pattern_occurrences' => 50,
         'regime_sessions' => 20,

@@ -20,7 +20,7 @@ class KotakNeoPositionsParserTest extends TestCase
 
     public function test_parses_real_positions_fixture(): void
     {
-        $csv = file_get_contents(dirname(__DIR__, 4).'/docs/Positions.csv');
+        $csv = file_get_contents(dirname(__DIR__, 4).'/tests/Fixtures/BrokerImport/KotakNeoPositions.csv');
 
         $rows = $this->parser->parse($csv, $this->tradingDate);
 
@@ -46,7 +46,7 @@ class KotakNeoPositionsParserTest extends TestCase
 
     public function test_total_row_is_dropped(): void
     {
-        $csv = file_get_contents(dirname(__DIR__, 4).'/docs/Positions.csv');
+        $csv = file_get_contents(dirname(__DIR__, 4).'/tests/Fixtures/BrokerImport/KotakNeoPositions.csv');
         $rows = $this->parser->parse($csv, $this->tradingDate);
 
         foreach ($rows as $row) {
@@ -56,7 +56,7 @@ class KotakNeoPositionsParserTest extends TestCase
 
     public function test_clustering_groups_all_eight_rows_by_underlying_and_expiry(): void
     {
-        $csv = file_get_contents(dirname(__DIR__, 4).'/docs/Positions.csv');
+        $csv = file_get_contents(dirname(__DIR__, 4).'/tests/Fixtures/BrokerImport/KotakNeoPositions.csv');
         $rows = $this->parser->parse($csv, $this->tradingDate);
 
         $clusters = [];
@@ -71,7 +71,7 @@ class KotakNeoPositionsParserTest extends TestCase
 
     public function test_recognizes_valid_header(): void
     {
-        $csv = file_get_contents(dirname(__DIR__, 4).'/docs/Positions.csv');
+        $csv = file_get_contents(dirname(__DIR__, 4).'/tests/Fixtures/BrokerImport/KotakNeoPositions.csv');
         $this->assertTrue($this->parser->recognizes($csv));
     }
 

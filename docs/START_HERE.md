@@ -3,7 +3,8 @@
 One page. Its job is to stop sessions rebuilding what is already here. **Keep it current:** when you add,
 pause or retire a capability, change its line here in the same commit.
 
-Last checked: 6 Dec 2026.
+Last checked: 6 Dec 2026. New here? `README.md` says what TradeGenome is; `docs/PROGRESS.md` how it got here and
+what is live / paused; `docs/INDEX.md` lists every doc by status.
 
 ## Every session, in this order (about 2 minutes; then work)
 1. Work in `~/work/tradegenome` (edit + test). The live copy `~/sentinel/tradegenome` only gets `git pull` + restarts.
@@ -11,7 +12,8 @@ Last checked: 6 Dec 2026.
 2. `git pull`, then read `docs/task.md` ("Active now", "Next, in order") and the newest dated lines of `docs/TODO.md`.
 3. Feed check (read-only, live copy): `php artisan market:health-json`; fix what is short first.
 4. Find the topic in the map below; read ONLY the docs and memory it names. Search before writing anything new.
-5. End: dated line in `docs/TODO.md`, update `docs/task.md`, commit + push to `main`. Deploy only with the owner's yes
+5. End: dated line in `docs/TODO.md`, update `docs/task.md` (+ `docs/PROGRESS.md` if something shipped / paused /
+   retired, + a `docs/INDEX.md` line for a new doc), commit + push to `main`. Deploy only with the owner's yes
    (memory `deploy-procedure`).
 
 ## The one rule

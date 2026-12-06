@@ -1,7 +1,7 @@
 # 06 · Option-Chain Canonical Identity — Architecture Review
 
 > **Date:** 2026-08-02 · **Status:** REVIEW ONLY — no code, no migration, no data change.
-> **Answers:** `docs/api-work/todo.md` §12 (the owner's 13 deliverables).
+> **Answers:** `docs/archive/api-work/todo.md` §12 (the owner's 13 deliverables).
 > **Authority:** `MARKET_DOMAIN_MODEL_FINAL_SIGNOFF.md` (frozen model) + `MARKET_DOMAIN_SCHEMA.md`.
 >
 > Every number below was measured **read-only against production** on 2026-08-02, not taken from

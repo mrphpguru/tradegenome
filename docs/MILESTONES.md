@@ -46,7 +46,7 @@ with a hard, evidence-backed limit on option coverage.**
   2. **Step C must enrich promptly** (same-day / pre-expiry), not as a one-time backfill.
   3. **Historical expired-option analysis needs a vendor** (GDFL / TrueData / similar) —
      SmartAPI cannot supply it. Now an evidence-backed prerequisite for the Expiry Cockpit
-     (recorded in `docs/expirycockpit.md`), not speculation.
+     (recorded in `docs/archive/expirycockpit.md`), not speculation.
 
 ## 2026-06-12 — MFE-2 Step A: SmartAPI historical-candle provider (built, dark)
 
@@ -73,7 +73,7 @@ lands, the same pattern as SA-2b.
   source-pinning ignores Kotak token, binding switch). Full suite **526 passing** (only the
   documented PHPUnit-12 `ExecutionStateMachineTest` baseline fails). Dev binding confirmed `fake`.
 
-**Architecture decision recorded same day** (`docs/expirycockpit.md`): the proposed
+**Architecture decision recorded same day** (`docs/archive/expirycockpit.md`): the proposed
 Expiry Cockpit is deferred to Phase 11/12 and reframed from market-analysis to
 *expiry-day execution intelligence*; MFE/MAE (this work) is its prerequisite.
 

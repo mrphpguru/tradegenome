@@ -1,6 +1,6 @@
 # TradeGenome — Research Workspace Design
 
-> Design brief source: `docs/backfronttest.md`. Status: **design only, no code.**
+> Design brief source: `docs/archive/backfronttest.md`. Status: **design only, no code.**
 > North star: *TradingView + Notion + Bloomberg* — a research notebook, not a broker terminal.
 > Primary goal: **validate YouTube-influencer trading strategies** on out-of-sample evidence.
 > Secondary goal: let traders **forward-test, replay, and backtest** any strategy.

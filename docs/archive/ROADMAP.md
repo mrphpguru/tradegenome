@@ -259,4 +259,4 @@ SD-1 legacy fixtures all in place).
 
 | Date | Upgrade | Description |
 |---|---|---|
-| 2026-05-16 | Laravel 12 → 13 | Upgraded framework, PHP 8.2→8.3, updated deps. See [task.md](task.md) for full details. |
+| 2026-05-16 | Laravel 12 → 13 | Upgraded framework, PHP 8.2→8.3, updated deps. See [task.md](../task.md) for full details. |

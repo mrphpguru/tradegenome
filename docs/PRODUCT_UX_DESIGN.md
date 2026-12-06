@@ -1,6 +1,6 @@
 # TradeGenome — Product UX Design
 
-> Source: `docs/backfronttest.md` (owner reply). Scope: **product experience only — no code,
+> Source: `docs/archive/backfronttest.md` (owner reply). Scope: **product experience only — no code,
 > no database tables.** Grounded in the *shipped* architecture: Dataset Context (SSOT candles/OI
 > for NIFTY · BANKNIFTY · FINNIFTY · SENSEX · CRUDEOIL · NATURALGAS) and Validation **Mode B**
 > (calls → scored → metrics → regime split → report → leaderboard). Supersedes the surface sketch

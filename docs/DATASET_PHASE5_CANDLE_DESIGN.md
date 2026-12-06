@@ -1,6 +1,6 @@
 # Dataset Explorer — Phase 5 Candle Storage
 
-> Source: `docs/backfronttest.md` (owner reply). **STATUS: SHIPPED & live-verified 2026-06-13**
+> Source: `docs/archive/backfronttest.md` (owner reply). **STATUS: SHIPPED & live-verified 2026-06-13**
 > (the sections below were the design review; the achievement is recorded at the top).
 > Companion to `DATASET_EXPLORER_DESIGN.md` / `_ROADMAP.md` / `_DEPENDENCY_GRAPH.md`.
 > Focus: **MCX commodities · NIFTY-family indices · option-backtesting requirements.**

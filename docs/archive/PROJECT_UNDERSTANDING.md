@@ -1155,8 +1155,8 @@ Business logic organized by context:
 ## 📚 **Team Guidelines**
 
 ### Before Coding
-1. Read [CODING_STANDARDS.md](./CODING_STANDARDS.md)
-2. Read [SYSTEM_ARCHITECTURE.md](./SYSTEM_ARCHITECTURE.md)
+1. Read [CODING_STANDARDS.md](../CODING_STANDARDS.md)
+2. Read [SYSTEM_ARCHITECTURE.md](../SYSTEM_ARCHITECTURE.md)
 3. Familiarize yourself with the domain you're working in
 4. Check [ROADMAP.md](./ROADMAP.md) for current phase priorities
 

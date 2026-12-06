@@ -1,7 +1,7 @@
 {{--
     Trader Operating System — preview (product-experience validation; sample data only).
     Visual spec: docs/trader-os/img/morningbrief.png — reverse-engineered layout
-    (visual fidelity sprint, docs/trader-os/task.md). Beats 1 & 2 content frozen
+    (visual fidelity sprint, docs/archive/trader-os/task.md). Beats 1 & 2 content frozen
     (docs/TX-1_BEAT_01_DAY.md, docs/TX-2_BEAT_02_FOCUS.md). No engines, no DB.
 --}}
 @php

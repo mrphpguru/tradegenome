@@ -1,0 +1,106 @@
+# PROGRESS — how TradeGenome got here, and where every part stands
+
+**Last updated:** 6 Dec 2026. **Keep it current:** when something ships, goes live, is paused or is retired,
+change its row in the status board and add one line to the timeline, in the same commit.
+Day-to-day detail is in `docs/TODO.md` (dated lines) and `docs/task.md` (now / next). This page is the big picture.
+
+---
+
+## 1 · Status board (6 Dec 2026)
+
+### Live and in use
+| What | Where | Doc |
+|---|---|---|
+| **Market data platform**: 1-minute candles (`instrument_bars`), NIFTY option chains, NSE bhavcopy back to Aug 2021, trading calendars, three brokers side by side (SmartAPI, Kotak, Fyers), nightly reconcile into one checked series | Laravel `app/Domain/MarketData/` + Feed Guard | `api-work/` (02, 18), `MD-2_OPTION_CHAIN_WAREHOUSE.md` |
+| **Sentinel chart viewers**: gold, silver, crude, natural gas (CoinDCX) and NIFTY (NSE, since 4 Dec) | `bots/tradegenome_sentinel/`, home page :8760 | Sentinel docs 11, 31, 103 |
+| **Live strategies (alerts + paper record)**: EMA5 snap-back (gold, silver, crude), EMA buy 15M (gold), EMA200 trendline F1 (gold), FVG after CHoCH (natgas, crude) | Sentinel | docs 47, 50, 67, 58, 78, 85 |
+| **RSI 52/32 NIFTY options**: on paper from Mon 7 Dec (first option strategy) | Sentinel | doc 104 |
+| **Telegram**: one card per setup, Took / Left buttons, Place SL, close and trailing SL with PIN, `/price`, `/trades`, `/news`, `/stop` | Sentinel | docs 60, 61, 63, 64, 86 |
+| **Strategy tracking**: backtest vs paper vs real, by session and by period | Sentinel `/strategies` | docs 48, 49, 76 |
+| **Chart story**: every mark on a candle explained; trade Story view | Sentinel | docs 89, 102 |
+| **Journal, executions, analytics, insights, calendar, replay, Today cockpit** | Laravel `/admin/...` | `ANALYTICS_FOUNDATION`, `INSIGHT_LAYER`, `CAL-1A`, `REF-1A`, `DL-1` |
+| **Broker import + broker connections** (Kotak Neo primary, SmartAPI, Fyers; CoinDCX account sync) | Laravel + `sidecar/` + Sentinel `account/` | `IMP-1`, `KN-1`, `SA-1`, Sentinel 36, 38 |
+| **Account ledger**: money in/out, P&L, fees, by market | Laravel `/admin/account` | `ACC-1_ACCOUNT_LEDGER.md` |
+| **News Risk Engine** | Sentinel job `news` | doc 62 |
+
+### Built, but switched off or waiting
+| What | State | Doc |
+|---|---|---|
+| **Auto trade** (control panel + execution) | Deployed. Master switch OFF / DRY. One-click Place worked live on crude 30 Nov. Kill switch built | docs 98, 99, 101 |
+| **Lens bot** (evening review bot) | Built; waiting on a new bot token (TODO AB16) | doc 97 |
+| **Kotak order placement** for NSE | Not built; waiting on Kotak's answers about SEBI retail-algo rules | doc 104 §6 |
+| **BTC / ETH viewers** | Paused until the T40 has 32 GB RAM (alerts and account sync still run) | doc 68 |
+| **Phase 5 legacy trades cutover** | Step 5a done; 5b–5f paused | `LEGACY_CUTOVER.md` |
+
+### Designed, never built or no longer used (do not restart without the owner)
+Laravel Strategy Lab, Strategy Compiler, Strategy Builder, Forward Test FT-1 (Sentinel replaced them in practice) ·
+Option Strategy Lab (reuse it for any option strategy) · MK-1 Market Structure Coach and its engines ·
+MSE-1 Market State Engine · OE-1 Opportunity Engine · LE-1 Liquidity Engine · MB-1 Market Breadth ·
+SMC engine (classic) · Option Structure Engine · Trader OS · IMP-2 contract-note import · Pillar 1 workspace.
+Full list with links: `docs/INDEX.md` § Paused.
+
+### Retired / tested with no edge (lessons kept, don't redo)
+Senior EMA Coach (retired 21 Nov) · Sentinel Phase-1 opportunity engine P4/P6 (removed 21 Nov) · SBR (removed 18 Nov) ·
+FCR break, EMA5 near, EMA 5/9 hammer, EMA20 reclaim 5M, Trend Rider, gold up-moves, SMC OB + fib, NIFTY edge scan
+(see `docs/memory/*-research.md` and `*-status.md`).
+
+---
+
+## 2 · Timeline
+
+### May 2026: Foundation (Laravel journal app)
+- 10 May: project started (Laravel). 16 May: Laravel 12 → 13.
+- Journal, executions with legs and fills, reviews, screenshots/evidence (E-1), workflow events (U-1).
+- **AN-1** behavioural analytics and **AN-2** insight cards (descriptive only, sample sizes always shown).
+- **SD-1** seed layer (golden data set for tests). Phase 5 legacy cutover started (5a done, then paused).
+
+### June 2026: Use it like a trader; connect brokers; market data
+- **OV-1** operational validation: use the product, find friction.
+- Shipped: **IMP-1** broker import, **CAL-1A** calendar, **REF-1A** replay, **DL-1** Today cockpit,
+  **SA-1** SmartAPI, **KN-1** Kotak Neo sidecar (primary broker).
+- Market data: option-chain warehouse (**MD-2**), OI migration (**MD-3**), candle storage.
+- Big design programmes written (mostly never built): MK-1 Market Structure Coach, MSE-1, LE-1, OE-1, Pillar 1.
+- 28 Jun: Strategy Lab architecture review; Option Strategy Lab designed then paused.
+
+### July 2026: Strategy lab, the Decision Spine, market-data hardening
+- 5 Jul: **Decision Spine frozen** (Day → Focus → Trust → Trigger → Self); TX-1 Day and TX-2 Focus frozen.
+- Strategy Compiler sprint (SC-ENG-001…020), Strategy Factory, SB-1 strategy grammar (frozen 14 Jul).
+- Option-chain intelligence analyst (OIA), multi-expiry capture, Trader OS preview, chart v5, PD-1 decision workspace.
+- 27–28 Jul: market-data warehouse audit and domain-model review; Gate 0 (continuous capture) passed.
+
+### August 2026: Canonical data
+- Canonical option identity, canonical bar store, collection authority; Replay Foundation slice 1 (16 Aug).
+- Quiet second half of the month.
+
+### October 2026: The Python bots begin
+- 10–13 Oct: Senior EMA Coach for CoinDCX gold (XAU-USDT): rulebook, simulator, ladder backtest.
+- 13 Oct: **TradeGenome Sentinel** started: data-quality gate, Market Observer (Phase 1 passed), live viewer + replay.
+- 14–24 Oct: opportunity engine experiments P4/P6 (later removed), zones (FVG/OB), multi-instrument (natural gas).
+- 24–26 Oct: alerts, CoinDCX account sync, lots managed one by one.
+
+### November 2026: Sentinel becomes the engine of the product
+- 1–2 Nov: first live strategies (EMA5 snap-back, EMA buy 15M on gold); strategy library (doc 48).
+- 5–9 Nov: Telegram decisions, Place SL with PIN, close from Telegram, trailing SL, two wallets, News Risk, EMA200 trendline F1.
+- 8 Nov: Dell T40 bought; 22–23 Nov it becomes **the only live server**.
+- 13–19 Nov: session analysis for every strategy, silver and crude added, decision coach plan, app design (doc 83), account ledger ACC-1.
+- 20 Nov: **design system DS-1**. 21 Nov: **one product plan** (Laravel + Sentinel), **SC-1 coding standard**, one to-do list, big clean-up.
+- 23–27 Nov: feed reliability (Feed Guard, calendar keeper, SmartAPI limiter), Lens bot v0, three sources one truth (doc 18).
+- 26–30 Nov: **auto trade** control panel and execution (DRY run, One-click, kill switch, "automate exactly as tested").
+- Several strategy ideas tested and dropped for no edge (hammer, EMA20 reclaim, Trend Rider).
+
+### December 2026: NIFTY joins Sentinel
+- 1 Dec: chart story rule (doc 102); FVG A2.
+- 2 Dec: Ubuntu only (Windows dropped); **one market registry** `config/markets.json`.
+- 4 Dec: **NIFTY live as a Sentinel chart** (doc 103).
+- 5 Dec: strategy report periods (yesterday, this week, a range); NIFTY edge scan and SMC OB + fib: no edge.
+- 6 Dec: **RSI 52/32 NIFTY options on paper** (doc 104) with a Story for every backtest trade; NIFTY chart shows NSE closed hours.
+- 6 Dec: docs organised: this page, `README.md`, `docs/INDEX.md`; stale to-do / hand-over / scratch files moved to `docs/archive/`.
+
+---
+
+## 3 · What comes next (owner's order; detail in `docs/task.md`)
+1. Watch RSI 52/32's first paper trades (from 7 Dec) and the Strategies page.
+2. Kotak order placement, after Kotak answers the SEBI questions (then One-click on NSE).
+3. Auto trade: a week of DRY, then One-click cells; crash reconciler + lease (doc 99 §4–5).
+4. NIFTY: gate report → level / zone alerts; BANK NIFTY after that.
+5. Backlog: contracts as JSON Schema (0c), garbage clean (0e), PHP → Python engine convergence (0f), multi-chart.

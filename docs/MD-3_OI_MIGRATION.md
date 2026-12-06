@@ -1,6 +1,6 @@
 # MD-3 — Institutional OI-Migration Terminal
 
-> Canonical for the OI-migration analysis program (`docs/optionchaintask.md` is the
+> Canonical for the OI-migration analysis program (`docs/archive/optionchaintask.md` is the
 > brief + the owner's approved decisions). Tracks where call/put writers move from
 > the session open to now, on top of the MD-2 capture warehouse. Read with
 > `docs/MD-2_OPTION_CHAIN_WAREHOUSE.md`.
@@ -108,7 +108,7 @@
 
 ## Phase 4B — Replay Validation + Commentary Accuracy — SHIPPED 2026-06-11
 
-Measures whether stored signals were predictive (per `docs/phase3reply.md`).
+Measures whether stored signals were predictive (per `docs/archive/phase3reply.md`).
 
 - `CommentaryValidation` service + `ValidationOutcome` DTO: for each commentary snapshot,
   compares the front-future price at the signal vs **+30 min** and the **session close**,
@@ -129,7 +129,7 @@ Measures whether stored signals were predictive (per `docs/phase3reply.md`).
 ## Phase 4C — OI Pattern Library — SHIPPED 2026-06-11
 
 Converts replay history into statistically validated patterns ("what usually happens
-when this OI structure appears"), per `docs/phase4.md`.
+when this OI structure appears"), per `docs/archive/phase4.md`.
 
 - `PatternLibrary` — 10 rule-defined `PatternDefinition`s (name, direction, conditions,
   matcher over an `OiMigrationView`): the four structure classifications + composite
@@ -149,7 +149,7 @@ when this OI structure appears"), per `docs/phase4.md`.
 ## Phase 4D — Research Scorecard — SHIPPED 2026-06-12
 
 TradeGenome's own report card — "can the market interpretation be trusted?" — per
-`docs/phase4d.md`. One place that evaluates the accuracy of every intelligence system.
+`docs/archive/phase4d.md`. One place that evaluates the accuracy of every intelligence system.
 
 - **Pattern category tagging** unifies alerts into the pattern dataset (no separate alert
   table): `PatternDefinition` gains a `category` (`structure | flow | alert`). The four
@@ -175,7 +175,7 @@ TradeGenome's own report card — "can the market interpretation be trusted?" �
 ### Phase 4D+ — Regime Breakdown + Statistical Confidence (2026-06-12)
 
 Reading the live 89 surfaced a dataset problem, not an intelligence one (all evidence from
-one trending-down session). Per `docs/phase4d.md`, two lenses were added so a high score
+one trending-down session). Per `docs/archive/phase4d.md`, two lenses were added so a high score
 can't masquerade as validated intelligence:
 
 - **Market Regime breakdown** — `RegimeClassifier` labels each session from the front-future
@@ -192,7 +192,7 @@ can't masquerade as validated intelligence:
 
 ### Phase 4D++ — Dataset quality over model complexity (2026-06-12)
 
-Owner directive (`docs/phase4d.md`): the bottleneck is **regime coverage, not intelligence**.
+Owner directive (`docs/archive/phase4d.md`): the bottleneck is **regime coverage, not intelligence**.
 Build data-collection infrastructure, not features. Shipped:
 
 - **Hands-off accumulation** — `market:detect-patterns` now runs on the scheduler nightly

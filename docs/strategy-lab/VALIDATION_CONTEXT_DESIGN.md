@@ -1,6 +1,6 @@
 # Validation Context — Bounded Context Design (architecture only)
 
-> Source: `docs/backfronttest.md` (owner reply). Scope: **architecture only — no UI, no
+> Source: `docs/archive/backfronttest.md` (owner reply). Scope: **architecture only — no UI, no
 > Blade, no Livewire, no implementation.** Dataset Context is **frozen**; Validation reads
 > market data *exclusively* through `DatasetGateway`. Builds on the SSOT (Dataset Explorer)
 > and the regime/confidence discipline from MD-3 Phase 4D.
