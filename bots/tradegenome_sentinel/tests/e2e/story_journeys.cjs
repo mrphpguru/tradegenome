@@ -1,0 +1,182 @@
+// End-to-end journeys of the Strategies page → trade story → Replay (owner 7 Dec 2026: "I clicked story then play — see
+// where is playing what. End to end work is not happening."). Runs a real browser on the RUNNING viewers, as a phone
+// (Pixel 5, touch) and a laptop, and fails on any broken step. Read-only: it only opens pages and presses buttons.
+//
+//   node bots/tradegenome_sentinel/tests/e2e/story_journeys.cjs [--host http://127.0.0.1] [--out DIR] [--only J1,J3]
+//        [--static DIR]   serve strategies.html/.js, story.js, app.js, index.html from DIR (test a change before deploy)
+//        [--video]        record the phone journeys (webm in DIR)
+//
+// Journeys: docs/AiBot/TradeGenomeSentinel/102_CHART_STORY_RULE.md §5. Run it before every viewer deploy (deploy-procedure).
+"use strict";
+const { chromium, devices } = require("playwright");
+const fs = require("fs");
+const path = require("path");
+
+const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : d; };
+const HOST = arg("host", "http://127.0.0.1");
+const OUT = arg("out", path.join(require("os").tmpdir(), "tg-story-journeys"));
+const ONLY = (arg("only", "") || "").split(",").filter(Boolean);
+const STATIC = arg("static", null);
+const VIDEO = process.argv.includes("--video");
+const PORT = { nifty: 8780, xau: 8766, natgas: 8768 };
+fs.mkdirSync(OUT, { recursive: true });
+
+const results = [];
+let shot = 0;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function page(ctx) {
+  const pg = await ctx.newPage();
+  pg.errs = [];
+  pg.on("pageerror", (e) => pg.errs.push(String(e)));
+  if (STATIC) {
+    await pg.route("**/*", (r) => {
+      const u = new URL(r.request().url());
+      const f = { "/strategies": "strategies.html", "/strategies.js": "strategies.js", "/story.js": "story.js", "/app.js": "app.js", "/": "index.html" }[u.pathname];
+      if (!f || (u.pathname === "/" && r.request().resourceType() !== "document")) return r.continue();
+      return r.fulfill({ body: fs.readFileSync(path.join(STATIC, f)), contentType: f.endsWith(".js") ? "application/javascript" : "text/html" });
+    });
+  }
+  return pg;
+}
+
+async function snap(pg, name) {
+  const f = path.join(OUT, `${String(++shot).padStart(2, "0")}_${name.replace(/\//g, "_")}.png`);
+  await pg.screenshot({ path: f });
+  return f;
+}
+
+function check(j, ok, what, detail = "") {
+  results.push({ j, ok: !!ok, what, detail });
+  console.log(`${ok ? "PASS" : "FAIL"} ${j} · ${what}${detail ? ` — ${detail}` : ""}`);
+}
+
+// the replay state the user sees: clock, last drawn candle, visible range, the chart's "Playing · step" line, the steps
+const state = (pg) => pg.evaluate(() => {
+  const IST = 19800;
+  const r = (() => { try { return chart.timeScale().getVisibleRange(); } catch { return null; } })();
+  const last = (S.drawn || []).slice(-1)[0];
+  const cur = [...document.querySelectorAll("#storypanel .ststep.now")].map((b) => b.dataset.i);
+  return { asOf: S.asOf, day: S.day && S.day.date, mode: S.mode, tf: S.tf, playing: !!S.timer, story: typeof Story !== "undefined" && Story.on(),
+    lastBar: last ? last.t : null, visFrom: r ? r.from - IST : null, visTo: r ? r.to - IST : null, now: cur[0] ?? null,
+    steps: document.querySelectorAll("#storypanel .ststep").length, later: document.querySelectorAll("#storypanel .ststep.later").length,
+    nav: ([...document.querySelectorAll(".stnav .stpos b")].find((b) => b.offsetParent) || {}).textContent || null, range: typeof Story !== "undefined" && Story.on() ? Story.range() : null };
+});
+
+// Play a story to its end, checking at every sample that the chart shows the clock's candle and a step is current
+async function playThrough(j, pg, maxMs = 150000) {
+  await pg.click("#play");
+  const t0 = Date.now(), days = new Set();
+  let lost = 0, samples = 0, stepsSeen = new Set(), st;
+  await sleep(2500);
+  while (Date.now() - t0 < maxMs) {
+    st = await state(pg);
+    samples++;
+    days.add(st.day);
+    if (st.now != null) stepsSeen.add(st.now);
+    // the clock's candle on screen: the last drawn candle inside the visible range
+    if (st.lastBar != null && st.visTo != null && !(st.lastBar >= st.visFrom - 1 && st.lastBar <= st.visTo + 1)) lost++;
+    if (!st.playing) { await sleep(1500); st = await state(pg); if (!st.playing) break; }
+    if (samples % 6 === 1) await snap(pg, `${j}_playing`);
+    await sleep(1200);
+  }
+  check(j, st.range && st.asOf * 1000 >= st.range.to - 1000 && !st.playing, "Play reaches the story's end and stops", `clock ${new Date(st.asOf * 1000 + 19800000).toISOString().slice(0, 16)} IST`);
+  check(j, lost === 0, "the chart keeps the playing candle in view", `${lost} of ${samples} samples off screen; days ${[...days].join(", ")}`);
+  check(j, stepsSeen.size >= 2, "the current step moves as the clock passes the steps", `${stepsSeen.size} steps marked current`);
+  check(j, st.later === 0, "at the end no step is still 'later'");
+  return st;
+}
+
+async function openStoryFromList(j, pg, url, nth = 0) {
+  await pg.goto(url, { waitUntil: "networkidle", timeout: 180000 });
+  await sleep(1500);
+  const bar = await pg.$eval(".mbar", (e) => e.textContent).catch(() => null);
+  check(j, bar && /Showing/.test(bar), "a tapped number shows its trades", bar || "no bar");
+  await snap(pg, `${j}_list`);
+  const links = await pg.$$("details.fold[open] tr[data-t]:not(.mhide) a.sty");
+  check(j, links.length > nth, "the list has story links", `${links.length}`);
+  if (!links[nth]) return false;
+  await links[nth].scrollIntoViewIfNeeded();
+  await Promise.all([pg.waitForNavigation({ timeout: 90000 }), links[nth].tap ? links[nth].tap() : links[nth].click()]);
+  await pg.waitForFunction(() => typeof Story !== "undefined" && Story.on(), null, { timeout: 120000 }).catch(() => {});
+  await sleep(2500);
+  const st = await state(pg);
+  check(j, st.story && st.steps > 0, "the story opens", `${st.steps} steps, ${st.mode}, ${st.tf}`);
+  await snap(pg, `${j}_story`);
+  return st.story;
+}
+
+async function journey(name, fn, ctxs) {
+  if (ONLY.length && !ONLY.includes(name)) return;
+  for (const [label, ctx] of ctxs) {
+    const pg = await page(ctx);
+    try { await fn(`${name}/${label}`, pg); } catch (e) { check(`${name}/${label}`, false, "ran without an exception", String(e).slice(0, 300)); }
+    check(`${name}/${label}`, pg.errs.length === 0, "no page errors", pg.errs.join(" | ").slice(0, 300));
+    await pg.close();
+  }
+}
+
+(async () => {
+  const b = await chromium.launch();
+  const phone = await b.newContext({ ...devices["Pixel 5"], ...(VIDEO ? { recordVideo: { dir: OUT, size: { width: 393, height: 851 } } } : {}) });
+  const laptop = await b.newContext({ viewport: { width: 1366, height: 860 } });
+  const both = [["phone", phone], ["laptop", laptop]];
+  const strat = (m, id, f) => `${HOST}:${PORT[m]}/strategies?id=${id}&market=${m}&${f}`;
+
+  // J1 RSI 52/32 v0.1: month → trade → story → Play across its days → What next → Next / Prev → ↩ List
+  await journey("J1-nifty-0.1", async (j, pg) => {
+    if (!(await openStoryFromList(j, pg, strat("nifty", "rsi-5232-nifty", "list=bt&month=2026-10&res=done"), 1))) return;
+    const st0 = await state(pg);
+    check(j, /of \d+/.test(st0.nav || ""), "Prev / Next of the list in the story", st0.nav || "none");
+    const end = await playThrough(j, pg);
+    const last = await pg.$eval("#storypanel .ststep.on", (e) => e.textContent).catch(() => "");
+    check(j, /What next/.test(last), "the end shows 'What next'", last.slice(0, 120));
+    await snap(pg, `${j}_end`);
+    const href = await pg.$eval(".stnav .stnext >> visible=true", (a) => a.href).catch(() => null);
+    if (href) {
+      await Promise.all([pg.waitForNavigation({ timeout: 90000 }), pg.click(".stnav .stnext >> visible=true")]);
+      await pg.waitForFunction(() => typeof Story !== "undefined" && Story.on(), null, { timeout: 120000 });
+      await sleep(2000);
+      const n = await state(pg);
+      check(j, n.nav && n.nav !== st0.nav, "Next opens the next trade of the list", `${st0.nav} → ${n.nav}`);
+    }
+    await Promise.all([pg.waitForNavigation({ timeout: 90000 }), pg.click(".stnav .stlist >> visible=true")]);
+    await sleep(2500);
+    const back = await pg.evaluate(() => ({ url: location.href, bar: (document.querySelector(".mbar") || {}).textContent, flash: !!document.querySelector("tr.flash") }));
+    check(j, /month=2026-10/.test(back.url) && /Showing/.test(back.bar || "") && back.flash, "↩ List returns to the same filtered list and row", back.url.split("?")[1]);
+    await snap(pg, `${j}_back`);
+    void end;
+  }, both);
+
+  // J2 RSI 52/32 v0.2: a trade's story plays to its end
+  await journey("J2-nifty-0.2", async (j, pg) => {
+    if (!(await openStoryFromList(j, pg, strat("nifty", "rsi-5232-nifty-02", "list=bt&res=done&month=2026-09"), 0))) return;
+    await playThrough(j, pg);
+    await snap(pg, `${j}_end`);
+  }, [["phone", phone]]);
+
+  // J3 a trade before the chart's history (Dec 2021): candles read on request, Play still runs through it
+  await journey("J3-nifty-2021", async (j, pg) => {
+    if (!(await openStoryFromList(j, pg, strat("nifty", "rsi-5232-nifty", "list=bt&month=2021-12&res=done"), 4))) return;
+    await playThrough(j, pg, 200000);
+    await snap(pg, `${j}_end`);
+  }, [["phone", phone]]);
+
+  // J4 gold EMA5 backtest trade (from the database minutes): story + Play
+  await journey("J4-gold-ema5", async (j, pg) => {
+    if (!(await openStoryFromList(j, pg, strat("xau", "ema5-snapback", "list=bt&month=2026-09&res=done"), 0))) return;
+    await playThrough(j, pg);
+    await snap(pg, `${j}_end`);
+  }, both);
+
+  // J5 gold EMA5 paper trade: opens its story (live engine)
+  await journey("J5-gold-paper", async (j, pg) => {
+    await openStoryFromList(j, pg, strat("xau", "ema5-snapback", "list=paper&res=done"), 0);
+  }, [["phone", phone]]);
+
+  await phone.close(); await laptop.close(); await b.close();
+  const bad = results.filter((r) => !r.ok);
+  fs.writeFileSync(path.join(OUT, "results.json"), JSON.stringify(results, null, 1));
+  console.log(`\n${results.length - bad.length} passed, ${bad.length} failed · screenshots ${OUT}`);
+  process.exit(bad.length ? 1 : 0);
+})();

@@ -4336,8 +4336,11 @@ function sessionNext(t) {
 // a positional trade spans days (owner 6 Dec 2026): on an exchange market Play goes on into the next trading day by itself
 // (the next day with candles, up to a week ahead) and keeps playing; it stops where the replay data ends
 let playHop = false;
-async function playNextDay() {
-  if (!S.exch || playHop) return;
+// the chart keeps the replay clock's candle in view (a story playing over days, owner 7 Dec 2026)
+function followClock() { try { chart.timeScale().scrollToRealTime(); } catch { /* fine */ } }
+
+async function playNextDay(story = false) {
+  if ((!S.exch && !story) || playHop) return;
   playHop = true;
   try {
     let d = S.day.date;
@@ -4349,6 +4352,7 @@ async function playNextDay() {
       const first = sessionNext(start);
       if (first === null) continue;
       setAsOfSec(first);
+      followClock();
       if (!S.timer) $("play").click();
       return;
     }
@@ -5073,10 +5077,26 @@ async function init() {
   $("back").onclick = () => setAsOf(+$("slider").value - 1);
   $("fwd").onclick = () => setAsOf(+$("slider").value + 1);
   $("play").onclick = () => {
-    if (S.timer) { clearInterval(S.timer); S.timer = null; $("play").innerHTML = '▶<span class="lbl"> Play</span>'; return; }
-    if (+$("slider").value >= +$("slider").max) setAsOf(0);
+    if (S.timer) { clearInterval(S.timer); S.timer = null; $("play").innerHTML = '▶<span class="lbl"> Play</span>'; render(); return; }
+    // owner 7 Dec 2026 ("I clicked story then play — where is it playing what?"): with a story open, Play plays THAT
+    // trade — from its first step when the clock is outside it, one story candle a tick, across its days, the chart
+    // following the clock, and it stops at the story's last step.
+    const story = typeof Story !== "undefined" && Story.on() && S.mode !== "live" ? Story.range() : null;
+    if (story && (S.asOf * 1000 < story.from - story.tf_ms * 10 || S.asOf * 1000 >= story.to)) { Story.replay(); return; }
+    if (!story && +$("slider").value >= +$("slider").max) setAsOf(0);
+    const storyMs = { 1: 800, 4: 350, 16: 120 };
     S.timer = setInterval(() => {
       const v = $("speed").value;
+      if (story) {
+        if (S.asOf * 1000 >= story.to) { $("play").click(); Story.ended(); return; }
+        const t = Math.min(S.asOf + story.tf_ms / 1000, story.to / 1000), open = sessionNext(t);
+        if (open === null || t > replayEnd()) {
+          if (S.asOf < replayEnd()) { setAsOfSec(replayEnd()); followClock(); return; }  // the day's last candle closes first
+          $("play").click(); playNextDay(true); return;
+        }
+        setAsOfSec(open); followClock();
+        return;
+      }
       if (v.startsWith("r")) {  // real time × the factor: the clock moves in seconds, candles form inside the minute
         if (S.asOf >= replayEnd()) { $("play").click(); if (S.day.source === "live") $("pickmsg").textContent = "The replay reached now: ● Live shows the market from here."; return; }
         const t = S.asOf + 0.25 * +v.slice(1), open = sessionNext(t);
@@ -5088,7 +5108,7 @@ async function init() {
       const next = S.day.start + (+$("slider").value + +v) * 180, open = sessionNext(next);
       if (open === null) { $("play").click(); playNextDay(); return; }  // the session's last candle has closed: on to the next day
       if (open !== next) setAsOfSec(open); else setAsOf(+$("slider").value + +v);
-    }, 250);
+    }, story ? storyMs[$("speed").value] || 800 : 250);
     $("play").innerHTML = '❚❚<span class="lbl"> Pause</span>';
   };
   $("save").onclick = async () => {

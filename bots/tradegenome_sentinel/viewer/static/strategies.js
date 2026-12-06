@@ -405,10 +405,11 @@ function wireShow() {
   }));
   $app.addEventListener("click", (e) => { const a = e.target.closest && e.target.closest("a.sty"); if (a) rememberList(a); }, true);
   // from the URL (a shared link, or ↩ back from a story): the same trades, then the row the story was opened from
+  const hash = location.hash;  // read first: showTrades rewrites the URL
   let f = Object.fromEntries(FK.filter((k) => q.get(k)).map((k) => [k, q.get(k)]));
   if (!f.list && /^\d{4}-\d{2}$/.test(q.get("month") || "")) f = { list: q.get("mf") === "paper" ? "paper" : "bt", month: q.get("month"), res: "done" };  // first links (month&mf)
-  if (f.list) showTrades(f, null, !location.hash);
-  const row = location.hash.length > 1 ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
+  if (f.list) showTrades(f, null, !hash);
+  const row = hash.length > 1 ? document.getElementById(decodeURIComponent(hash.slice(1))) : null;
   if (row) {
     const fold = row.closest("details.fold");
     if (fold) fold.open = true;

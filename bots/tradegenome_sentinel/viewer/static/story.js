@@ -448,10 +448,18 @@ const Story = (() => {
       const P = s.position, t = Math.min(S.asOf * 1000 + 60000, Date.now());
       if (t >= P.start_ms) {
         const ended = P.end_ms != null && t >= P.end_ms, v = ended && P.net != null ? P.net : pnlAt(P, t);
-        if (v != null) label(`${ended ? "Result" : "P&L now"} ${inr(v * P.lot)}${ended ? " after charges" : ""}`, 8, 14, v < 0 ? PAL.k("stop") : PAL.k("go"), false);
+        if (v != null) label(`${ended ? "Result" : "P&L now"} ${inr(v * P.lot)}${ended ? " after charges" : ""}`, 8, 14 + floatH(), v < 0 ? PAL.k("stop") : PAL.k("go"), false);
       }
       updatePos();
     }
+    // owner 7 Dec 2026 ("where is it playing what?"): in Replay the chart says which step of the story the clock is at
+    if (S.mode !== "live") {
+      const cur = curStep(), tot = s.steps.filter((x) => x.n).length;
+      const txt = cur ? `${S.timer ? "▶ Playing" : "Now"} · step ${cur.n} of ${tot} · ${cur.step} · ${cur.when || hm(cur.at || cur.ms) + " IST"}`
+        : `${S.timer ? "▶ Playing" : "Now"} · before step 1 · ${new Date(S.asOf * 1000 + 19800000).toISOString().slice(5, 16).replace("T", " ")} IST`;
+      label(txt, 8, (s.position ? 34 : 14) + floatH(), PAL.k("accent"), false);
+    }
+    follow();
     const sel = st.sel != null ? s.steps[st.sel] : st.hsel != null ? { at: st.hsel } : null;  // the step / hour picked in the list: a band on its candle
     if (sel) {
       const x = xs(sel.at || sel.ms);
@@ -669,6 +677,39 @@ const Story = (() => {
       `<div class="stleg2"><span><i style="border-top:2px solid ${v("hold")}"></i>Sold option</span><span><i style="border-top:2px dashed ${v("accent")}"></i>Insurance</span><span><i style="border-top:2px solid ${v("ink")}"></i>P&amp;L ₹ (lower)</span></div>`;
   }
   let posKey = null;
+  // the step list follows the replay clock: steps not reached yet are faded, the current one marked and (while playing)
+  // scrolled into view — without rebuilding the panel on every candle
+  let followKey = null;
+  function follow() {
+    const cur = curStep(), k = `${st.id}|${cur ? cur.n : 0}|${st.view}`;
+    if (k === followKey) return;
+    followKey = k;
+    document.querySelectorAll("#storypanel .ststep").forEach((b) => {
+      const x = st.story.steps[+b.dataset.i];
+      if (!x) return;
+      b.classList.toggle("later", !seen(x.at || x.ms));
+      b.classList.toggle("now", x === cur);
+    });
+    const el = document.querySelector("#storypanel .ststep.now");
+    if (el && S.timer) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+
+  // Play in a story (app.js): its time span, and the end — the last step (the result, "What next") shown
+  function range() {
+    const v = st.full.filter((x) => x.n && (x.at || x.ms));
+    if (!v.length) return null;
+    const P = st.story.position;  // a position closed after its last step's candle (the backtest's 3:30 PM close): play to it
+    return { from: v[0].at || v[0].ms, to: Math.max((v[v.length - 1].at || v[v.length - 1].ms) + st.story.tf_ms, (P && P.end_ms) || 0), tf_ms: st.story.tf_ms };
+  }
+  function ended() {
+    if (!st) return;
+    st.sel = st.story.steps.length - 1;
+    followKey = null;
+    panel();
+    const el = document.querySelector("#storypanel .ststep.on");
+    if (el) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+
   function updatePos() {  // on every chart draw: the box follows the replay clock (only rebuilt when the minute changes)
     if (!on() || !st.story.position) return;
     const el = document.getElementById("stpos"), k = Math.floor(S.asOf / 60);
@@ -712,10 +753,21 @@ const Story = (() => {
       `<a class="stlist" href="${esc(nav.back)}">↩ List</a></div>`;
   }
 
+  // on a phone the panel sits in a sheet: Prev / Next / ↩ List also float on the chart (CSS shows it below 761 px only)
+  const floatH = () => { const el = document.getElementById("stfloat"); return el && el.offsetHeight ? el.offsetHeight + 6 : 0; };
+  function floatNav() {
+    const wrap = document.getElementById("chartwrap");
+    let el = document.getElementById("stfloat");
+    const html = on() ? navHtml() : "";
+    if (!html) { if (el) el.remove(); return; }
+    if (!el && wrap) { el = document.createElement("div"); el.id = "stfloat"; el.className = "stfloat"; wrap.appendChild(el); }
+    if (el) el.innerHTML = html;
+  }
+
   function panel() {
     const p = document.getElementById("storypanel");
     if (!p) return;
-    if (!on()) { p.hidden = true; p.innerHTML = ""; return; }
+    if (!on()) { p.hidden = true; p.innerHTML = ""; floatNav(); return; }
     const s = st.story, live = S.mode === "live";
     let lastPh = null;
     const steps = s.steps.map((x, i) => {
@@ -737,6 +789,7 @@ const Story = (() => {
     const facts = s.facts.map((f) => `<div><span>${esc(f.name)}</span><b>${esc(f.value)}</b></div>`).join("");
     const layers = LAYERS.filter(([k]) => (k !== "ema" || s.series.length) && (!s.layers || s.layers.includes(k))).map(([k]) => `<label class="stlayer"><input type="checkbox" data-layer="${k}"${st.layers.has(k) ? " checked" : ""}> ${esc(layerName(k))}</label>`).join("");
     p.hidden = false;
+    floatNav();
     p.innerHTML = `<div class="sthead"><button type="button" class="stback" data-act="back">← ${esc(st.back === "analysis" ? "Analysis" : "Trading")} view</button>` +
       `<span class="stmode">${live ? "Live" : "Replay"}</span></div>` + navHtml() +
       `<h2 class="sttitle">${esc(s.name)}</h2><div class="stsub">${esc(s.head)}</div>` + phaseBar +
@@ -820,6 +873,6 @@ const Story = (() => {
     }
   } catch { /* no URL API: the prefetch puts it up */ }
 
-  return { open, close, on, marks, lines, draw, panel, frame, refresh, prices, prefetch, get id() { return st && st.id; } };
+  return { open, close, on, range, ended, replay, marks, lines, draw, panel, frame, refresh, prices, prefetch, get id() { return st && st.id; } };
 })();
 if (typeof module !== "undefined") module.exports = Story;

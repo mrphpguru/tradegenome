@@ -27,4 +27,8 @@ time first: viewers restarting = Replay unavailable ~5 min, alerts pause briefly
    sentinel@viewer-<key>`, restart `sentinel-feedwatch`, `sentinel@home`, `sentinel@alerts`, and set the phone route:
    `bots/.venv/bin/python -m bots.tradegenome_sentinel.appmap serve` prints the `tailscale serve` lines (add the new
    path, `--set-path /s/<slug> off` for a stopped one). Done this way 4 Dec 2026 (NIFTY on, BTC / ETH paused).
+9b. Story / Replay / Strategies page (owner 7 Dec 2026: "end to end work is not happening"): BEFORE pushing a change to
+   viewer/static or the story engines, run the journeys on the new files: `node bots/tradegenome_sentinel/tests/e2e/story_journeys.cjs
+   --static bots/tradegenome_sentinel/viewer/static` (phone + laptop, ~10 min, must end "0 failed"); AFTER the deploy
+   run it again without `--static` on the live pages. Journeys: doc 102 §5.
 10. Update docs/task.md + a dated docs/TODO.md line, push.

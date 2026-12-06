@@ -95,3 +95,31 @@ engine and market resolves (1,606 of 1,606). A new engine must answer this id to
 
 1. FVG after CHoCH (the case that started this), 2. EMA5, 3. EMA buy 15M, 4. EMA200 trendline F1, 5. any new
 strategy by the contract. Alert links switch to the Story view with step 1.
+
+## 5 · Play a story, and the journeys every deploy passes (owner 7 Dec 2026)
+Owner: "I clicked story then Play — see where is playing what. End to end work is not happening." What was wrong: Play
+restarted only the replay day loaded (the trade's last day) in 3-minute steps; the chart stayed on older days; nothing
+said which step was playing; on a phone Prev / Next sat inside the closed sheet.
+
+**Play in a story (app.js play, story.js range / follow / ended):**
+- With a story open in Replay, Play plays THAT trade: from step 1's candle (a few candles before) when the clock is
+  outside the trade, else from where the clock is; one story candle a tick (1H story: an hour; 3M story: 3 minutes;
+  speed ×1 / ×4 / ×16 = 0.8 s / 0.35 s / 0.12 s a candle); on an exchange market it closes each day's last candle, then
+  goes on into the next trading day by itself; the chart keeps the clock's candle in view (scrolls with it).
+- The chart says where it is: "▶ Playing · step 3 of 6 · Held · Wed 07 Oct · 3:30 PM" (under the P&L / Result line).
+  The step list fades steps not reached, marks the current one and scrolls to it. The position box follows the clock.
+- Play stops at the story's end (its last step's candle, or the position's close when later: the backtest's 3:30 PM
+  close) and shows the last step ("What next" for RSI 52/32).
+- On a phone (≤ 760 px) ‹ Prev · n of N · Next › · ↩ List float at the top of the chart.
+
+**Journeys (automated: `bots/tradegenome_sentinel/tests/e2e/story_journeys.cjs`, phone = Pixel 5 touch, laptop 1366):**
+- J1 RSI 52/32 0.1 (phone + laptop): strategy page with `list=bt&month=2026-10` → the bar "Showing Oct 2026 · 3 trades"
+  → a trade's story ↗ → story opens with "n of N" → Play → the clock's candle always on screen, the current step moves,
+  stops at the end with "What next" → Next opens the next trade of the list → ↩ List returns to the same filtered list
+  with that row flashed.
+- J2 RSI 52/32 0.2 (phone): a Sep 2026 trade plays over its 9 days to the end.
+- J3 a 2021 trade (phone): candles read on request; plays to the end.
+- J4 gold EMA5 backtest trade (phone + laptop): story from the database minutes; plays to the end.
+- J5 gold EMA5 paper trade (phone): opens its live story.
+Every journey also fails on any page error. Run before and after every viewer deploy (deploy-procedure 9b).
+
