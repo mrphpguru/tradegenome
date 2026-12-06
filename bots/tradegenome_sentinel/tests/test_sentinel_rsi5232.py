@@ -402,3 +402,41 @@ def test_the_position_at_any_time_is_built_from_real_prices_and_closes_at_the_ba
     sold = next(lg for lg in P["legs"] if lg["role"] == "sold")
     assert [p[1] for p in sold["prices"]] == [498.3, 426.4, 724.6]  # 17 Mar fill, 18 Mar NSE close, 19 Mar fill
     assert st["charts"][1]["kind"] == "prices" and len(st["charts"][1]["series"]) == 3
+
+
+def test_a_day_before_the_charts_history_is_read_on_request_candles_only(monkeypatch):
+    """Owner 6 Dec 2026: a 2023 trade's story showed an empty chart (the NIFTY viewer loads from 2025). A day before the
+    chart's history is built from instrument_bars for that day + look-back only, through the same session series."""
+    from decimal import Decimal
+    from bots.tradegenome_sentinel.data import calendars
+    from bots.tradegenome_sentinel.data.bars import Bar, Timeframe
+    from bots.tradegenome_sentinel.instrument import profile as ip
+    from bots.tradegenome_sentinel.live import db_feed
+    from bots.tradegenome_sentinel.store import db as store_db
+    from bots.tradegenome_sentinel.viewer import state as vs
+
+    m1, reads = {}, []
+    for d in (date(2023, 2, 27), date(2023, 2, 28), date(2023, 3, 1)):
+        for i in range(375):  # 09:15 … 15:29 IST
+            t = datetime.fromtimestamp(ist_ms(d.year, d.month, d.day, 9, 15) / 1000 + 60 * i, UTC)
+            px = Decimal(17000 + i)
+            m1[t] = Bar(Timeframe.M1, t, px, px + 1, px - 1, px, None)
+    monkeypatch.setattr(store_db, "connect", lambda: type("C", (), {"close": lambda self: None})())
+    monkeypatch.setattr(db_feed, "load_history", lambda conn, pair, lo, hi: (reads.append((lo, hi)), type("H", (), {"m1": m1})())[1])
+    monkeypatch.setattr(vs.State, "day", lambda self, d: {"date": d.isoformat(), "bars": {}, "facts": [], "regime": {}})
+    st = object.__new__(vs.MarketState)
+    from dataclasses import replace
+    st.profile = replace(ip.get("nifty"), history_start=datetime(2025, 1, 1, 3, 45, tzinfo=UTC))  # as MarketState sets it
+    with calendars.active(CAL):
+        out = st.day(date(2023, 3, 1))
+        h1 = out["bars"]["1H"]
+        assert [R.hm(b["t"] * 1000) for b in h1 if b["t"] >= ist_ms(2023, 3, 1, 9, 15) / 1000] == ["09:15", "10:15", "11:15", "12:15", "13:15", "14:15", "15:15"]
+        # fixed-length buckets like every other day (doc 103 N2: closes_at = open + 1H); its close = the 15:29 minute's
+        assert h1[-1]["ct"] - h1[-1]["t"] == 3600 and h1[-1]["c"] == str(Decimal(17000 + 374))
+        assert len(out["bars"]["1M"]) == 375 and "candles_only" in out and out["facts"] == []  # the whole day of 1M (+ 4 h before, like any day)
+        assert reads[0][1] - reads[0][0] == timedelta(days=31)  # that day + the 30-day look-back, never the whole history
+        assert st.day(date(2023, 3, 1)) is out and len(reads) == 1  # kept: no second read
+        for k in range(10):
+            st.day(date(2023, 1, 2) + timedelta(days=k))
+        assert len(st._old_days) == vs.MarketState.OLD_DAYS_KEPT
+        assert "candles_only" not in st.day(date(2025, 6, 2))  # inside the chart's history: the normal day

@@ -4378,6 +4378,7 @@ async function loadDay(d, at = null) {
   stopLive();
   S.day = deriveAll(day);
   $("livenote").classList.toggle("show", S.day.source === "live");
+  if (day.candles_only) $("pickmsg").textContent = day.candles_only;  // NSE days before the chart's history: candles only
   S.cal = d.slice(0, 7);
   calendar();
   $("slider").max = Math.ceil((replayEnd() - S.day.start) / 180);

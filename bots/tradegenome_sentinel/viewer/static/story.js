@@ -176,8 +176,11 @@ const Story = (() => {
     st = keep;
     if (!st) return false;
     S.view = "story"; document.body.classList.add("story");
-    if (!ok) { note("That day is not in the chart's history (it starts 1 Jan 2025): the step is told in the list only."); setTimeout(panel, 2500); }
-    else await settle();
+    if (!ok) { note("That day could not be opened: the step is told in the list."); setTimeout(panel, 2500); }
+    else {
+      await settle();
+      if (!((S.day.bars || {})["1H"] || []).length) cover(`No NIFTY candles on ${new Date(ms + 19800000).toUTCString().slice(0, 16)} in the database: the step is told in the list.`);
+    }
     return ok;
   }
 
@@ -462,8 +465,10 @@ const Story = (() => {
       let vr = null;
       try { vr = chart.timeScale().getVisibleRange(); } catch { /* none */ }
       const t0 = (steps[0].at || steps[0].ms) / 1000 + IST, t1 = (steps[steps.length - 1].at || steps[steps.length - 1].ms) / 1000 + IST;
-      if (vr && t0 > vr.to) { side = "right"; text = `Story → ${hm(steps[0].at || steps[0].ms)} · ${steps.length} steps ›`; }
-      else if (vr && t1 < vr.from) { side = "left"; text = `‹ Story ${hm(steps[0].at || steps[0].ms)}–${hm(steps[steps.length - 1].at || steps[steps.length - 1].ms)} · ${steps.length} steps`; }
+      // a story over days names its steps' days ("Wed 01 Mar · 3:30 PM"), not only a clock time
+      const w0 = steps[0].when || hm(steps[0].at || steps[0].ms), w1 = steps[steps.length - 1].when || hm(steps[steps.length - 1].at || steps[steps.length - 1].ms);
+      if (vr && t0 > vr.to) { side = "right"; text = `Story → ${w0} · ${steps.length} steps ›`; }
+      else if (vr && t1 < vr.from) { side = "left"; text = `‹ Story ${w0} – ${w1} · ${steps.length} steps`; }
     }
     if (!side) { if (el) el.hidden = true; return; }
     if (!el) {

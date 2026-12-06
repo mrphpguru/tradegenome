@@ -533,6 +533,45 @@ class MarketState(State):
         self.bars = {tf: [(e.opened_at, e.closes_at, e.bar) for e in series[tf].entries if e.valid] for tf in WINDOWS}
         self.data_days = sorted({o.date().isoformat() for o, _, _ in self.bars[Timeframe.M15]})
 
+    OLD_DAYS_KEPT = 6  # days before the chart's history kept in memory (each ≤ 30 days of minutes, ~11k rows)
+
+    def day(self, d: date) -> dict:
+        """A day before the chart's history (NSE: the viewer loads from viewer_from, doc 103 step 6) is built on request
+        from instrument_bars — that day plus each timeframe's look-back (4H: 30 days), the same canonical minutes and the
+        same session series as every other day (owner 6 Dec 2026: a story of a 2021–2024 trade showed an empty chart).
+        Candles only: the facts, zones and regime layers are not computed for those days (the payload says so)."""
+        start = datetime.combine(d, datetime.min.time(), UTC)
+        if self.profile.spec.venue != "nse" or start + timedelta(days=1) > self.profile.history_start:
+            return super().day(d)
+        kept = self.__dict__.setdefault("_old_days", {})
+        if d in kept:
+            return kept[d]
+        from bots.tradegenome_sentinel.data.aggregate import aggregate
+        from bots.tradegenome_sentinel.data.session_series import build
+        from bots.tradegenome_sentinel.live import db_feed
+        from bots.tradegenome_sentinel.store import db as store_db
+        end, lo = start + timedelta(days=1), start - max(WINDOWS.values())
+        conn = store_db.connect()
+        try:
+            m1 = db_feed.load_history(conn, self.profile.feed_pair, lo, end).m1
+        finally:
+            conn.close()
+        out = super().day(d)  # the payload's shape (empty layers); its candles are filled in below
+        bars = {}
+        for tf, window in WINDOWS.items():
+            series = build(tf, m1, None if tf is Timeframe.M1 else {tf: aggregate(m1, tf)}, end, start=lo)
+            bars[tf.label] = [{"t": int(e.opened_at.timestamp()), "ct": int(e.closes_at.timestamp()), "o": str(e.bar.open),
+                               "h": str(e.bar.high), "l": str(e.bar.low), "c": str(e.bar.close),
+                               "v": None if e.bar.volume is None else str(e.bar.volume)}
+                              for e in series.entries if e.valid and start - window <= e.opened_at and e.closes_at <= end]
+        out["bars"] = bars
+        out["candles_only"] = (f"{d:%d %b %Y} is before the chart's history ({self.profile.history_start:%d %b %Y}): its candles "
+                               "are read from the database for this day only; facts, zones and regime are not computed for it.")
+        kept[d] = out
+        while len(kept) > self.OLD_DAYS_KEPT:
+            del kept[next(iter(kept))]
+        return out
+
     def _build_mtf(self) -> None:
         try:
             t0 = time.perf_counter()

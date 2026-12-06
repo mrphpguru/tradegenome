@@ -757,8 +757,8 @@ class Handler(BaseHTTPRequestHandler):
         st = rsi5232.story(trade, bars, daily, intraday)
         first = p.viewer_from or p.history_start
         if t0 < int(first.timestamp() * 1000):
-            st["note"] = (f"This trade is older than the chart's candles (from {first:%d %b %Y}): the story, the prices and the "
-                          "money are complete; the candles and marks are not drawn.")
+            st["note"] = (f"This trade is older than the chart's history (from {first:%d %b %Y}): each day's candles are read from the "
+                          "database when you open it (candles only, no facts or zones on those days).")
         with STORY_LOCK:
             STORY_CACHE[("rsi5232", sid)] = {"at": now, "bt": trade["source"] == "backtest", "story": st}
         return st, None, 200

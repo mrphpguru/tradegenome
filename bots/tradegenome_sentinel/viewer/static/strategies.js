@@ -451,7 +451,7 @@ function rsi5232BacktestCard(list) {
   const ist = (ms) => new Date(ms + 19800000).toISOString().slice(0, 10);
   const rows = list.map((x, i) => {
     const sid = encodeURIComponent(`rsi5232|bt|${x.n}`), last = ist(x.exit_ms);
-    const href = last >= CHART_FROM ? `./?mode=replay&date=${last}&story=${sid}` : `./?mode=live&story=${sid}`;
+    const href = `./?mode=replay&date=${last}&story=${sid}`;  // older days' candles are read on request (6 Dec)
     return `<tr><td>${x.n}</td><td><a href="${href}" title="The whole position told on the NIFTY chart: signal, the options, every day held, the result">story ↗</a></td>` +
       `<td>${dt(x.entry_ms)}</td><td>${esc(x.side.toUpperCase())}</td><td>${dt(x.exit_ms)}</td>` +
       `<td>${pts(x.net_pts)}</td><td>${usd(+x.net_pts * lots)}</td><td>${usd(running[i])}</td></tr>`;
@@ -459,7 +459,7 @@ function rsi5232BacktestCard(list) {
   return `<div class="card"><h2>Every backtest trade, as a story <small class="mute">(${list.length} trades, newest first)</small></h2>` +
     `<div class="scroll"><table><thead><tr><th>#</th><th></th><th>Opened (IST)</th><th>Side</th><th>Closed</th><th>Pts</th><th>₹ (1 lot)</th><th>Running ₹</th></tr></thead><tbody>${rows}</tbody>` +
     `<tfoot><tr><th colspan="5" style="text-align:right">Total</th><th>${pts(list.reduce((s, x) => s + +x.net_pts, 0))}</th><th>${usd(total)}</th><th></th></tr></tfoot></table></div>` +
-    `<p class="mute"><small>NSE closing prices, after charges and slippage (doc 104 §4). “story” tells the trade in plain words: the signal candle, the option sold and the insurance bought, every day held (NIFTY, the options' prices, the money so far), each roll, the exit and the result — the same numbers as the backtest file. Trades before ${CHART_FROM.slice(0, 4)} open without candles (the chart's history starts then).</small></p></div>`;
+    `<p class="mute"><small>NSE closing prices, after charges and slippage (doc 104 §4). “story” tells the trade in plain words: the signal candle, the option sold and the insurance bought, every day held (NIFTY, the options' prices, the money so far), each roll, the exit and the result — the same numbers as the backtest file. Trades before ${CHART_FROM.slice(0, 4)} read their days' candles from the database on request (candles only: no facts or zones on those days).</small></p></div>`;
 }
 
 function backtestTradesCard(list, market) {
