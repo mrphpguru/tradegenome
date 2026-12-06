@@ -61,7 +61,7 @@ the contract becomes one of the three nearest monthlies; NIFTY options trade to 
     up ("7 quiet days: NIFTY closed between … and …; money between … and …"). **Every day** lists them all; **Hour by
     hour** lists NIFTY's 1H candles by day (close, change, RSI, distance to the sold strike) with each option's price
     only where one exists — a live capture that hour (option_chain_captures kotak, else smartapi; nearest expiries from
-    Jun 2026) or NSE's close on the day's last hour; "—" otherwise (never filled in). Tap an hour: its 1H candle.
+    Jun 2026) or NSE's close on the day's last hour; "—" otherwise (never filled in). Tap an hour: its 1H candle. A step or hour on another day than the one loaded opens that day in Replay first (6 Dec); NIFTY Play skips the closed hours.
   - **Opens from:** Strategies page → "Every backtest trade, as a story" → "story ↗" (Replay on the trade's last day;
     trades before 2025 open without candles — the chart's history starts 1 Jan 2025) · the paper card's "Show on chart"
     (`rsi5232|<PE|CE>|<signal ms>`, Live). Ids: `rsi5232|bt|<trade n>` (CSV `trade` = baseline row n).

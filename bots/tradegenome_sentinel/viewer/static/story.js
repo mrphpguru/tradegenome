@@ -119,9 +119,11 @@ const Story = (() => {
   }
 
   // one hour of the hour-by-hour list: its 1H candle, zoomed and marked
-  function focusMs(ms) {
+  async function focusMs(ms) {
     if (!st) return;
     st.sel = null; st.hsel = ms;
+    await ensureDay(ms);
+    if (!st) return;
     if (S.tf !== "1H") selectTfFromPanel("1H");
     render();
     const at = ms / 1000, idx = (S.drawn || []).findIndex((d) => d.t <= at && at < d.t + 3600);
@@ -161,11 +163,31 @@ const Story = (() => {
     return "15M";
   }
 
+  // owner 6 Dec 2026 ("I clicked on step 1 but the chart is not moving"): a step on another day than the loaded one (a
+  // weeks-long trade) opens that day in Replay first, to its end, so its candle is there and drawn; the story stays open
+  async function ensureDay(ms) {
+    const t = ms / 1000, bars = (S.day && S.day.bars["1H"]) || [];
+    if (S.day && seen(ms) && bars.some((b) => b.t <= t && t < b.ct)) return true;
+    const settle = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 150)));  // after loadDay's own fit (as replay())
+    const keep = st, d = new Date(ms).toISOString().slice(0, 10);
+    cover(`Opening ${new Date(ms + 19800000).toUTCString().slice(0, 11)} for this step…`);
+    let ok = false;
+    try { ok = await loadDay(d); } finally { cover(null); }
+    st = keep;
+    if (!st) return false;
+    S.view = "story"; document.body.classList.add("story");
+    if (!ok) { note("That day is not in the chart's history (it starts 1 Jan 2025): the step is told in the list only."); setTimeout(panel, 2500); }
+    else await settle();
+    return ok;
+  }
+
   // one step from the list: its candle, on the right timeframe, zoomed and marked
-  function focus(i) {
+  async function focus(i) {
     if (!st) return;
     const s = st.story.steps[i];
-    st.sel = i;
+    st.sel = i; st.hsel = null;
+    await ensureDay(s.at || s.ms);
+    if (!st) return;
     const tf = tfFor(s.at || s.ms, s.tf);
     if (tf !== S.tf) selectTfFromPanel(tf);
     render();

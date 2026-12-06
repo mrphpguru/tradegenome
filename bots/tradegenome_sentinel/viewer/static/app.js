@@ -4313,6 +4313,18 @@ function initNearby() {
 
 // Replaying today (a live-source day): the clock stops at the latest minute recorded, never in the empty future
 // (owner 20 Nov: at 13:38 the natgas replay ran on to 18:18 with the markings moving and no candles).
+// Play on an exchange market (NSE, owner 6 Dec 2026 "replay not smooth"): its replay day is 24 hours but the market trades
+// 6¼ of them, so the clock skips the closed hours to the next session minute and stops after the session's last candle —
+// every step moves a candle. `t` itself when it is inside the session, null when no minute is left. CoinDCX markets
+// (24 h, S.exch false) play exactly as before.
+function sessionNext(t) {
+  if (!S.exch) return t;
+  const m = (S.day && S.day.bars["1M"]) || [];
+  if (m.some((b) => b.t < t && t <= b.ct)) return t;
+  const nx = m.find((b) => b.t >= t);
+  return nx ? nx.ct : null;
+}
+
 function replayEnd() {
   const m = (S.day && S.day.bars["1M"]) || [], last = m.length ? m[m.length - 1].ct : null;
   return S.day.source === "live" && last ? Math.min(S.day.end, last) : S.day.end;
@@ -5035,10 +5047,15 @@ async function init() {
       const v = $("speed").value;
       if (v.startsWith("r")) {  // real time × the factor: the clock moves in seconds, candles form inside the minute
         if (S.asOf >= replayEnd()) { $("play").click(); if (S.day.source === "live") $("pickmsg").textContent = "The replay reached now: ● Live shows the market from here."; return; }
-        setAsOfSec(S.asOf + 0.25 * +v.slice(1));
+        const t = S.asOf + 0.25 * +v.slice(1), open = sessionNext(t);
+        if (open === null) { setAsOfSec(replayEnd()); $("play").click(); return; }
+        setAsOfSec(open);
         return;
       }
-      if (+$("slider").value >= +$("slider").max) { $("play").click(); if (S.day.source === "live") $("pickmsg").textContent = "The replay reached now: ● Live shows the market from here."; } else setAsOf(+$("slider").value + +v);
+      if (+$("slider").value >= +$("slider").max) { $("play").click(); if (S.day.source === "live") $("pickmsg").textContent = "The replay reached now: ● Live shows the market from here."; return; }
+      const next = S.day.start + (+$("slider").value + +v) * 180, open = sessionNext(next);
+      if (open === null) { setAsOf(+$("slider").max); $("play").click(); return; }  // the session's last candle has closed
+      if (open !== next) setAsOfSec(open); else setAsOf(+$("slider").value + +v);
     }, 250);
     $("play").innerHTML = '❚❚<span class="lbl"> Pause</span>';
   };
