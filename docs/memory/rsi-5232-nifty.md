@@ -31,4 +31,5 @@ viewer (candles only); never load the whole history into the viewer (T40 RAM). v
 wider levels, take profit / lock, event-day skips — none qualifies (island, cuts winners, fragile); the rule is very
 path-sensitive. Don't re-test these without new data (forward paper). Charges (6 Dec): owner's Kotak rates in
 config/option_charges.json → options/charges.py (one owner for every NSE option calc); baseline +685 pts; slippage
-assumption (935 pts) dwarfs charges (283).
+assumption (935 pts) dwarfs charges (283). Stop 2× test (6 Dec): the sold quarterly closed ≥ 2×
+only on RSI exit days (7 times) → a close-checked stop changes nothing; only an intraday stop could matter (no history).
