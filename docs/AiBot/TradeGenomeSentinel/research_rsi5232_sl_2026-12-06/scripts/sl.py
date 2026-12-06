@@ -15,7 +15,10 @@ from pathlib import Path
 import pandas as pd
 
 HERE = Path(__file__).resolve().parent
-OLD = HERE.parents[1] / "strategy_library/entries/rsi-5232-nifty/research/research_nifty_rsi_5232_2026-12-06/scripts"
+# the 0.1 study's scripts: beside this folder (in the library entry) or under the library from the experiment branch
+OLD = next(p for p in (HERE.parents[1] / "research_nifty_rsi_5232_2026-12-06/scripts",
+                       HERE.parents[1] / "strategy_library/entries/rsi-5232-nifty/research/research_nifty_rsi_5232_2026-12-06/scripts")
+           if p.exists())
 sys.path.insert(0, str(OLD))
 DATA = Path(sys.argv[1])
 RUNS = int(sys.argv[2]) if len(sys.argv) > 2 else 100
@@ -24,7 +27,8 @@ import backtest as B  # noqa: E402
 import check_signals as CS  # noqa: E402
 
 # the owner's real Kotak charges (one owner: config/option_charges.json, newest version) replace the 0.1 estimate
-_CH = max(json.loads((HERE.parents[4] / "config/option_charges.json").read_text())["versions"], key=lambda v: v["from"])
+_CFG = next(p / "config/option_charges.json" for p in HERE.parents if (p / "config/option_charges.json").exists())
+_CH = max(json.loads(_CFG.read_text())["versions"], key=lambda v: v["from"])
 
 
 def kotak_pts(day, price, sell):
