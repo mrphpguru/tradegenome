@@ -78,6 +78,11 @@ an action or the result). `marks[]`: `n`, `phase`, `kind` (forming, swing, break
 A new strategy goes live only when its `story()` passes the test that every mark has a candle, every level a source
 candle, and every ended story an end candle (like doc 86's card test).
 
+### 3a · Every step keeps its number (owner 6 Dec 2026: "I clicked a story, where is point 1 2 3?")
+Simple used to shrink the marks of the phases before the current one to 4 px dots without a number, so a finished
+story showed only its last phase's numbers. Now every step's numbered mark stays on its candle on every timeframe;
+Simple only dims the other phases' marks (70 %). A step without a price ("What next") has no mark.
+
 ### 3b · A story for every trade, any age (owner 6 Dec 2026)
 The live engines read a short window (EMA5 3 days, EMA buy 7, F1 and FVG 21), so older paper trades and backtest trades
 had no story. `/api/story?id=<engine>|entry|<entry ms>` (viewer/server.py `_story_entry`) reads the database minutes from
