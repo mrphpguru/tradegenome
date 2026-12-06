@@ -53,6 +53,15 @@ the contract becomes one of the three nearest monthlies; NIFTY options trade to 
   what the rule saw, words used. Chart: the signal / exit candles outlined, each strike a segment from its opening to
   its closing candle. Mockup `mockups/104_rsi5232_trade_story_mockup.html` (trade 149); its 3 questions taken at the
   mockup's defaults (fill at the 3:30 PM close as the backtest does; mid-days before charges; all trades + paper).
+  - **Key days / Every day / Hour by hour (owner 6 Dec: "yes … but sometime I want day by day, hrs by hrs"; "notes help
+    others to understand"):** the story opens on its **key days** (rule `keydays-0.1`, `KEY_DAYS_VERSION` /
+    `BIG_MOVE_PCT` in rsi5232.py): signal, opening, every roll, exit and close always; a held day when NIFTY closed or
+    opened ≥ 1.5 % from the day before, the closest close to the sold strike, the best and the worst day for the money.
+    Each key day says **why** ("Big move: NIFTY fell 434 points (1.7%) in a day.") and the quiet days before it are summed
+    up ("7 quiet days: NIFTY closed between … and …; money between … and …"). **Every day** lists them all; **Hour by
+    hour** lists NIFTY's 1H candles by day (close, change, RSI, distance to the sold strike) with each option's price
+    only where one exists — a live capture that hour (option_chain_captures kotak, else smartapi; nearest expiries from
+    Jun 2026) or NSE's close on the day's last hour; "—" otherwise (never filled in). Tap an hour: its 1H candle.
   - **Opens from:** Strategies page → "Every backtest trade, as a story" → "story ↗" (Replay on the trade's last day;
     trades before 2025 open without candles — the chart's history starts 1 Jan 2025) · the paper card's "Show on chart"
     (`rsi5232|<PE|CE>|<signal ms>`, Live). Ids: `rsi5232|bt|<trade n>` (CSV `trade` = baseline row n).

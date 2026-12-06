@@ -831,10 +831,10 @@ def story(trade: dict, bars: list[dict], daily: dict[str, dict[str, float]],
         for lg in sorted(legs_on, key=lambda x: x["role"] != "sold"):
             nm = ("Sold " + word) if lg["role"] == "sold" else "Insurance"
             got = [c for c in caps.get(leg_key(lg), []) if b["open_ms"] <= c[0] < b["close_ms"]]
-            if got:
+            if b["close_ms"] >= day_close_ms(d) and (daily.get(d.isoformat()) or {}).get(leg_key(lg)) is not None:
+                opts.append([nm, daily[d.isoformat()][leg_key(lg)], "NSE close"])  # the day's last hour: the price the backtest uses
+            elif got:
                 opts.append([nm, got[-1][1], got[-1][2]])
-            elif b["close_ms"] >= day_close_ms(d) and (daily.get(d.isoformat()) or {}).get(leg_key(lg)) is not None:
-                opts.append([nm, daily[d.isoformat()][leg_key(lg)], "NSE close"])
             else:
                 opts.append([nm, None, None])
         hours.append({"ms": b["open_ms"], "day": f"{d:%a %d %b}", "when": _when(b["close_ms"]).split(" · ")[1],
