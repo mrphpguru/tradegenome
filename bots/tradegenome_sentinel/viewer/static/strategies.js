@@ -126,51 +126,156 @@ function periodSummary(d) {
 
 // ---- one strategy on one market ------------------------------------------------------------------------------------
 
+// ---- one strategy (mockup 49, owner 6 Dec 2026: "the full page is options, nothing real to see — need compact design")
+// One template for every strategy: a one-line header, two small dropdowns (market, period), then the real things —
+// health, position now, backtest · paper · real, versions, latest trades — and every other card folded below.
+const fold = (title, hint, html, open = false) => (html ? `<details class="fold"${open ? " open" : ""}><summary><b>${esc(title)}</b>${hint ? `<span>${esc(hint)}</span>` : ""}</summary>${html}</details>` : "");
+const money = (v) => (v == null ? '<span class="mute">—</span>' : usd(v));
+// first-screen figures (compact: they must fit a phone): ₹ without paise and Indian grouping; $ with cents under 1,000
+const m0 = (v, neg = false) => {
+  if (v == null) return '<span class="mute">—</span>';
+  const cur = UNITS.cur || "$", a = Math.abs(+v), x = neg ? -a : +v;
+  const n = cur === "₹" ? Math.round(a).toLocaleString("en-IN") : a < 1000 ? a.toFixed(2) : Math.round(a).toLocaleString("en-US");
+  return `<span class="${x > 0 ? "pos" : x < 0 ? "neg" : ""}">${x < 0 ? "−" : x > 0 ? "+" : ""}${cur}${n}</span>`;
+};
+const p0 = (v) => (v == null ? '<span class="mute">—</span>' : `${Math.round(+v)}%`);
+const family = (n) => String(n).replace(/\s+v\d+(\.\d+)*$/, "");
+
+function tradeLink(engine, x, market) {
+  const now = Date.now();
+  const sid = storyId(engine, x);
+  if (sid && now - x.entry_ms < STORY_DAYS[engine] * 86400e3) return `<a href="./?mode=live&story=${encodeURIComponent(sid)}">story ↗</a>`;
+  const link = engine === "ngfvg" ? `/?mode=live&show=${new Date(x.entry_ms).toISOString().replace(".000Z", "Z")}&tf=3M&levels=${[x.entry, x.stop, x.target].filter(Boolean).join(",")}`
+    : engine === "trend200" ? trendLink(x) : engine === "emabuy" ? `/?mode=live&ebpast=30&ebsel=${x.entry_ms}` : `/?mode=live&ema5past=30&e5sel=${x.entry_ms}`;
+  return (market === "xau" || engine === "ngfvg") && now - x.entry_ms < 28 * 86400e3 ? `<a href="${link}">chart ↗</a>` : "";
+}
+
+function headerLine(s, d) {
+  const info = "backtest vs live paper vs your real trades · research only, never an order" + (d.computed_ms ? ` · updated ${dt(d.computed_ms).slice(6)} IST` : "");
+  return `<div class="sh"><a href="strategies" class="back">‹ Strategies</a><h2>${esc(family(s.name))}</h2>` +
+    `<span class="pill">v${esc(s.version)}</span>${pill(d.market_status.status)}` +
+    `${d.market_status.since ? `<span class="mute since">since ${esc(d.market_status.since)}</span>` : ""}` +
+    `<button type="button" class="info" title="${esc(info)}" aria-label="${esc(info)}">i</button></div>`;
+}
+
+function selectors(s, d, reg, id, market) {
+  const tested = reg.markets.filter((m) => ((s.markets[m.key] || {}).status || "not tested") !== "not tested");
+  const untested = reg.markets.filter((m) => !tested.includes(m));
+  const mk = `<details class="dd"><summary><span class="mute">Market</span> <b>${esc(d.market.label)}</b> ▾</summary><div class="menu">` +
+    tested.map((m) => `<a class="${m.key === market ? "on" : ""}" href="${withPer(`strategies?id=${encodeURIComponent(id)}&market=${m.key}`)}">${esc(m.label)} · ${esc((s.markets[m.key] || {}).status)}</a>`).join("") +
+    (untested.length ? `<small>Not tested on ${untested.map((m) => esc(m.label)).join(", ")}</small>` : "") + `</div></details>`;
+  const here = "strategies?" + [...q.entries()].filter(([k]) => !["period", "from", "to"].includes(k)).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
+  const cur = PER.period === "custom" ? `${PER.from} → ${PER.to || PER.from}` : (PERIODS.find(([k]) => k === PER.period) || PERIODS[0])[1];
+  const per = `<details class="dd"><summary><span class="mute">Period</span> <b>${esc(cur)}</b> ▾</summary><div class="menu">` +
+    PERIODS.map(([k, label]) => `<a class="${PER.period === k ? "on" : ""}" href="${esc(withPer(here, { period: k }))}" data-per="${k}">${label}</a>`).join("") +
+    `<small>Custom range${d.period && d.period.day_end ? ` · a day = ${esc(d.period.day_end)} → ${esc(d.period.day_end)} IST` : ""}</small>` +
+    `<div class="range"><input type="date" id="perFrom" value="${esc(PER.from)}" aria-label="From"><input type="date" id="perTo" value="${esc(PER.to)}" aria-label="To"><a href="#" id="perGo">Show</a></div></div></details>`;
+  return `<div class="sel">${mk}${per}</div>`;
+}
+
+function healthLine(h) {
+  if (!h) return "";
+  return `<div class="card hl"><span class="light l-${h.level}"></span><div><b>${esc(h.text)}</b>` +
+    (h.checks && h.checks.length ? `<details class="hlx"><summary>${h.checks.length} check${h.checks.length > 1 ? "s" : ""}</summary><ul class="checks">${h.checks.map((c) => `<li><span class="light l-${c.level}"></span>${esc(c.text)}</li>`).join("")}</ul></details>` : "") + `</div></div>`;
+}
+
+function positionCard(p, engine, market) {
+  const open = p ? p.setups.filter((x) => x.status === "open" && !x.skipped) : [];
+  let body;
+  if (!open.length) {
+    const last = p && p.setups.find((x) => x.status === "win" || x.status === "loss");
+    body = `<div class="flat">Flat · waiting for the next signal${last ? `<small>Last trade closed ${dt(last.exit_ms)} IST: ${pts(last.net_pts)} pts</small>` : ""}</div>`;
+  } else {
+    body = open.map((x) => {
+      const legs = (x.legs || []).filter((l) => !l.close_ms);
+      const head = `<div class="ph"><b>${esc(engine === "rsi5232" ? x.side.toUpperCase() : x.side === "short" ? "SELL" : "BUY")}</b> since ${dt(x.entry_ms)} IST ${tradeLink(engine, x, market)}</div>`;
+      if (legs.length) {
+        return head + legs.map((l) => `<div class="leg"><span class="tag ${l.role === "sold" ? "sell" : "buy"}">${l.role === "sold" ? "SOLD" : "BOUGHT"}</span>` +
+          `<b>${esc(Number(l.strike).toLocaleString("en-IN"))} ${esc(l.typ)} · ${esc(l.expiry)}</b><span class="m">in ${l.open_px == null ? "—" : (+l.open_px).toFixed(2)}${l.open_how ? ` (${esc(l.open_how)})` : ""}</span></div>`).join("") +
+          `<p class="mute"><small>Price now and P&amp;L: open the story (its position box follows the live prices).</small></p>`;
+      }
+      return head + `<div class="kv"><span>Entry</span><b>${esc(x.entry ?? "—")}</b><span>Stop</span><b>${esc(x.stop ?? "—")}</b><span>Target</span><b>${esc(x.target ?? "—")}</b></div>`;
+    }).join("");
+  }
+  return `<div class="card"><h2>Position now</h2>${body}</div>`;
+}
+
+function numbersCard(b, p, real) {
+  const B = (b && b.stats) || {}, L = (p && p.since_live) || {}, cur = UNITS.cur || "$";
+  const fall = (x) => (x.worst_dd_usd == null ? '<span class="mute">—</span>' : m0(x.worst_dd_usd, true));
+  const row = (label, x) => `<tr><td>${label}</td><td>${x.trades ?? 0}</td><td>${x.trades ? p0(x.win_pct) : '<span class="mute">—</span>'}</td><td>${x.trades ? m0(x.net_usd) : '<span class="mute">—</span>'}</td><td>${x.trades ? fall(x) : '<span class="mute">—</span>'}</td></tr>`;
+  const realRow = real && !real.error ? `<tr><td>Your real</td><td>${real.trades ?? 0}</td><td colspan="3" class="mute" style="text-align:right">${real.linked ?? 0} follow a signal · details below</td></tr>` : "";
+  return `<div class="card"><h2>Backtest · paper · real <small class="mute">${esc(UNITS.size)}, after fees</small></h2><table class="nums">` +
+    `<tr><th></th><th>Trades</th><th>Win</th><th>Net</th><th>Worst fall</th></tr>${b ? row("Backtest", B) : ""}${p ? row("Paper", L) : ""}${realRow}</table>` +
+    (b ? `<p class="mute"><small>Backtest ${day(b.data.from_ms)} → ${day(b.data.to_ms)}${b.periods ? " · " + Object.entries(b.periods).map(([k, v]) => `${esc(k.split(" (")[0])} ${m0(v.net_usd)}`).join(" · ") : ""}</small></p>` : "") + `</div>`;
+}
+
+async function versionsCard(s, market, reg) {
+  const sib = reg.strategies.filter((x) => family(x.name) === family(s.name));  // the list has no markets: each detail says
+  if (sib.length < 2) return "";
+  const rows = await Promise.all(sib.map(async (x) => {
+    try {
+      const d = await get(withPer(`/api/strategies/detail?id=${encodeURIComponent(x.id)}&market=${encodeURIComponent(market)}`));
+      const B = (d.baseline && d.baseline.stats) || {}, L = (d.paper && d.paper.since_live) || {};
+      return `<tr class="${x.id === s.id ? "this" : ""}"><td><a href="${withPer(`strategies?id=${encodeURIComponent(x.id)}&market=${market}`)}"><b>${esc(x.version)}</b></a></td>` +
+        `<td>${m0(B.net_usd)}</td><td>${B.worst_dd_usd == null ? "—" : m0(B.worst_dd_usd, true)}</td><td>${L.trades ? m0(L.net_usd) : '<span class="mute">none yet</span>'}</td></tr>`;
+    } catch (e) { return `<tr><td>${esc(x.version)}</td><td colspan="3" class="neg">${esc(e.message)}</td></tr>`; }
+  }));
+  return `<div class="card"><h2>Versions <small class="mute">side by side</small></h2><table class="nums"><tr><th></th><th>Backtest</th><th>Worst fall</th><th>Paper</th></tr>${rows.join("")}</table></div>`;
+}
+
+function latestCard(p, d, engine, market) {
+  const live = p ? p.setups.filter((x) => !x.skipped && (x.status === "win" || x.status === "loss")).slice(0, 3) : [];
+  const bt = !live.length && d.backtest_trades ? d.backtest_trades.slice(-3).reverse() : [];
+  const list = live.length ? live : bt;
+  if (!list.length) return "";
+  const side = (x) => (engine === "rsi5232" ? esc(String(x.side).toLowerCase()) : x.side === "short" ? "sell" : "buy");
+  const link = (x) => (x.story ? `<a href="./?mode=${day(x.exit_ms) >= "2025-01-01" ? `replay&date=${day(x.exit_ms)}` : "live"}&story=${encodeURIComponent(x.story)}">story ↗</a>` : tradeLink(engine, x, market));
+  return `<div class="card"><h2>Latest trades <small class="mute">${live.length ? "paper" : "backtest (no paper trade yet)"}</small></h2>` +
+    list.map((x) => `<div class="tr"><span>${dt(x.entry_ms).slice(0, 5)} → ${x.exit_ms ? dt(x.exit_ms).slice(0, 5) : "open"} · <b>${side(x)}</b></span><span>${m0(+x.net_pts * qtyOf())}</span><span>${link(x)}</span></div>`).join("") + `</div>`;
+}
+
 async function detail(id, market) {
   const d = await get(withPer(`/api/strategies/detail?id=${encodeURIComponent(id)}&market=${encodeURIComponent(market)}`));
   const s = d.strategy, b = d.baseline, p = d.paper, h = d.health, P = d.period && !d.period.error ? d.period : null;
   const real = P ? P.real : d.real;
   if (d.units) UNITS = d.units;
   document.title = `Sentinel · ${s.name} · ${d.market.label}`;
+  const sub = document.getElementById("sub");
+  if (sub) sub.hidden = true;  // its words live in the (i) of the header line
   const reg = await get("/api/strategies");
-  const tabs = reg.markets.map((m) => {
-    const st = (s.markets[m.key] || {}).status || "not tested";
-    return `<a class="${m.key === market ? "on" : st === "not tested" ? "off" : ""}" href="${withPer(`strategies?id=${encodeURIComponent(id)}&market=${m.key}`)}">${esc(m.label)} · ${esc(st)}</a>`;
-  }).join("");
-  let html = `<div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><h2 style="margin:0;font-size:20px">${esc(s.name)}</h2>` +
-    `<span class="pill">v${esc(s.version)}</span><span class="mute">${esc(s.timeframe)} · ${esc(d.market.label)}</span>${pill(d.market_status.status)}` +
-    `${d.market_status.since ? `<span class="mute">live since ${esc(d.market_status.since)}</span>` : ""}` +
-    `${d.computed_ms ? `<small class="mute" title="Answered from memory; refreshed in the background at most once a minute">updated ${dt(d.computed_ms).slice(6)} IST</small>` : ""}</div>` +
-    `<div class="tabs">${tabs}</div>` + periodBar(d.period ? d.period.day_end : null);
+  let html = headerLine(s, d) + selectors(s, d, reg, id, market);
   if (d.settings && !d.settings.ok) {
     html += `<div class="warn"><b>The live engine is not running version ${esc(s.version)}.</b> Its signals and Telegram messages follow other settings, so they are not this strategy. ` +
       `Differences: ${d.settings.diffs.map(esc).join(" · ")}. Switch on the chart page (Alerts → EMA5 → “Use rule ${esc(s.version)}”).</div>`;
   }
   if (d.period && d.period.error) html += `<div class="warn">${esc(d.period.label)}: ${esc(d.period.error)}</div>`;
-  if (P) html += periodCard(P, b);
-  if (h) {
-    html += `<div class="banner ${h.level}"><span class="light l-${h.level}" style="width:16px;height:16px;margin-top:3px"></span><div><div class="big">${esc(h.text)}</div>` +
-      `<ul class="checks">${h.checks.map((c) => `<li><span class="light l-${c.level}"></span>${esc(c.text)}</li>`).join("")}</ul></div></div>`;
-  }
   if (!b) {
     html += `<div class="card"><h2>Not tracked on ${esc(d.market.label)} yet</h2><p class="mute">${esc(d.market.note)}. This strategy has no backtest on this market, so there is nothing to compare live results with. ` +
       `Next steps: backtest it on this market's history, then add a baseline and switch the live engine on.</p></div>`;
   }
-  html += `<div class="grid2"><div>` + rulesCard(s, d.market_status, d.market) + `</div><div>` + (b ? compareCard(b, p, real) : "") + (real ? gapCard(real, P) : "") + `</div></div>`;
-  if (b && p) html += (P ? "" : monthCard(b, p)) + sessionsCard(P ? P.sessions : d.sessions, d.market_status, market, P);
-  if (p) html += tradesCard(P ? { ...p, setups: p.setups.filter((x) => x.entry_ms >= P.from_ms && x.entry_ms < P.to_ms) } : p, market, s.engine, P);
-  if (s.engine === "ngfvg" && d.backtest_trades) html += backtestTradesCard(d.backtest_trades, market);
-  if (s.engine === "trend200" && d.backtest_trades) html += trendBacktestCard(d.backtest_trades);
-  if (s.engine === "rsi5232" && d.backtest_trades) html += rsi5232BacktestCard(d.backtest_trades);
-  if (real && real.off_rule && real.off_rule.length) html += offCard(real);
-  html += missedCard(P ? P.missed : d.missed, P);
-  if (P && b && p) html += monthCard(b, p);
+  // the first screen: the real things
+  html += healthLine(h) + `<div class="top">` + positionCard(p, s.engine, market) + numbersCard(b, p, real) +
+    (await versionsCard(s, market, reg)) + latestCard(p, d, s.engine, market) + `</div>`;
+  if (P) html += fold(`${P.label}`, "the period in detail", periodCard(P, b), true);
+  // everything else, folded (closed by default; one tap opens)
+  html += `<div class="folds">` +
+    fold(`Rules · version ${s.version}`, `${s.rules.length} steps · evidence · versions`, rulesCard(s, d.market_status, d.market)) +
+    fold("Expected vs live", "the full comparison", (b ? compareCard(b, p, real) : "") + (real ? gapCard(real, P) : "")) +
+    (b && p ? fold("By month · by session", "tables", (P ? "" : monthCard(b, p)) + sessionsCard(P ? P.sessions : d.sessions, d.market_status, market, P) + (P && b && p ? monthCard(b, p) : "")) : "") +
+    (p ? fold(P ? `Every setup · ${P.label.toLowerCase()}` : "Every live setup", `${p.setups.length}`, tradesCard(P ? { ...p, setups: p.setups.filter((x) => x.entry_ms >= P.from_ms && x.entry_ms < P.to_ms) } : p, market, s.engine, P)) : "") +
+    (s.engine === "ngfvg" && d.backtest_trades ? fold("Every backtest trade", `${d.backtest_trades.length}`, backtestTradesCard(d.backtest_trades, market)) : "") +
+    (s.engine === "trend200" && d.backtest_trades ? fold("Every backtest trade", `${d.backtest_trades.length}`, trendBacktestCard(d.backtest_trades)) : "") +
+    (s.engine === "rsi5232" && d.backtest_trades ? fold("Every backtest trade, as a story", `${d.backtest_trades.length}`, rsi5232BacktestCard(d.backtest_trades)) : "") +
+    (real && real.off_rule && real.off_rule.length ? fold("Your trades not from a signal", `${real.off_rule.length}`, offCard(real)) : "") +
+    fold("Missed signals", "", missedCard(P ? P.missed : d.missed, P)) + `</div>`;
   if (b) html += `<p class="mute"><small>Backtest: ${esc(b.engine)} on ${esc(b.data.file)} (sha ${esc(b.data.sha256)}), ${day(b.data.from_ms)} → ${day(b.data.to_ms)}, built ${esc(b.built_utc)}. ` +
     `Paper: recorded live candles from ${p && p.first_ms ? day(p.first_ms) : "—"}, only trades entering after the backtest data ends. Fees ${esc(UNITS.fee)} per fill, ${esc(UNITS.size)}, both levels in one minute = the stop.</small></p>`;
   $app.innerHTML = html;
   wirePeriodBar();
   $app.querySelectorAll("[data-filter]").forEach((el) => (el.onchange = () => filterTrades()));
   filterTrades();
+  document.addEventListener("click", (e) => $app.querySelectorAll("details.dd[open]").forEach((x) => { if (!x.contains(e.target)) x.open = false; }));
 }
 
 // The period at a glance: the rule's trades in it, where that sits in the backtest's range, day by day, by condition.
