@@ -730,10 +730,15 @@ final class MarketOnboardService
     {
         $q = InstrumentMaster::query()
             ->where('source', 'smartapi')
-            ->where(function ($w) use ($request) {
+            ->where(function ($w) use ($request, $prefer) {
                 $w->where('name', $request->symbol)
                     ->orWhere('symbol', $request->symbol)
                     ->orWhere('symbol', $request->symbol.'-EQ');
+                if ($prefer === 'INDEX') {
+                    // SmartAPI names some indices with a space ('INDIA VIX') where our symbol and Fyers have none
+                    // ('INDIAVIX'); owner 6 Dec 2026: India VIX must be collected — compare without spaces.
+                    $w->orWhereRaw("REPLACE(UPPER(name), ' ', '') = ?", [strtoupper($request->symbol)]);
+                }
             })
             ->whereNull('expiry_date');
 

@@ -116,6 +116,30 @@ class MarketOnboardServiceTest extends TestCase
         $this->assertNull(DB::table('provider_instrument_map')->where('provider', 'fyers')->where('instrument_id', $id)->value('provider_symbol'));
     }
 
+    /** 6 Dec 2026: SmartAPI names India VIX 'INDIA VIX' (a space), Fyers 'INDIAVIX': both map onto NSE:INDIAVIX:INDEX. */
+    public function test_india_vix_maps_to_smartapi_and_fyers_despite_the_space_in_smartapis_name(): void
+    {
+        DB::table('instrument_master')->insert([
+            ['source' => 'smartapi', 'exchange' => 'NSE', 'instrument_token' => '99926017', 'symbol' => 'India VIX', 'name' => 'INDIA VIX',
+                'instrument_type' => 'AMXIDX', 'expiry_date' => null, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()],
+            ['source' => 'fyers', 'exchange' => 'NSE', 'instrument_token' => '101000000026017', 'symbol' => 'NSE:INDIAVIX-INDEX', 'name' => 'INDIAVIX',
+                'instrument_type' => null, 'expiry_date' => null, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()],
+        ]);
+        $user = User::factory()->create(['is_super_admin' => true]);
+
+        app(MarketOnboardService::class)->apply(MarketOnboardRequest::fromArray(['symbol' => 'INDIAVIX', 'display_name' => 'India VIX',
+            'market_type' => 'index', 'venue' => 'NSE', 'index' => true, 'spot_history_mode' => 'backfill', 'backfill_years' => 5]), $user->id);
+
+        $id = DB::table('instruments')->where('canonical_key', 'NSE:INDIAVIX:INDEX')->value('id');
+        $this->assertNotNull($id);
+        $this->assertSame('99926017', DB::table('provider_instrument_map')->where('provider', 'smartapi')->where('instrument_id', $id)->value('provider_token'));
+        $this->assertSame('NSE:INDIAVIX-INDEX', DB::table('provider_instrument_map')->where('provider', 'fyers')->where('instrument_id', $id)->value('provider_symbol'));
+        $p = DB::table('collection_policies')->where('scope_type', 'product')->where('fact_type', 'bars')
+            ->where('scope_id', DB::table('instruments')->where('id', $id)->value('product_id'))->first();
+        $this->assertTrue((bool) $p->backfill_enabled);
+        $this->assertSame(1825, (int) $p->history_depth_days);
+    }
+
     /** 23 Nov: an index gets its Fyers symbol too, so a refused SmartAPI request has a fallback. */
     public function test_an_index_is_also_mapped_to_its_fyers_index_symbol(): void
     {
