@@ -721,14 +721,23 @@ class Handler(BaseHTTPRequestHandler):
             hit = STORY_CACHE.get(("rsi5232", sid))
         if hit and (hit["bt"] or hit["at"] >= now - STORY_TTL):
             return hit["story"], None, 200
-        if len(parts) == 3 and parts[1] == "bt" and parts[2].isdigit():
-            rows = tracker.rsi5232_backtest_rows(p.key).get(int(parts[2]))
+        ver = {v["tag"]: v for v in rsi5232.VERSIONS}
+        if len(parts) == 3 and parts[1].startswith("bt") and parts[2].isdigit():  # bt = 0.1, bt0.2 = version 0.2
+            version = parts[1][2:] or "0.1"
+            try:
+                rows = tracker.rsi5232_backtest_rows(p.key, version).get(int(parts[2]))
+            except StopIteration:
+                return None, f"no RSI 52/32 version {version}", 404
             if not rows:
                 return None, f"no backtest trade {parts[2]}", 404
-            trade = {"source": "backtest", "n": int(parts[2]), "side": rows[0]["side"], "legs": rsi5232.backtest_legs(rows)}
-        elif len(parts) == 3 and parts[1] in ("PE", "CE") and parts[2].isdigit():
+            trade = {"source": "backtest", "n": int(parts[2]), "side": rows[0]["side"], "legs": rsi5232.backtest_legs(rows),
+                     "version": version}
+        elif len(parts) == 3 and parts[1].split(":")[-1] in ("PE", "CE") and parts[2].isdigit():
+            tag = parts[1].split(":")[0] if ":" in parts[1] else None  # rsi5232|v0.2:PE|ms = a version 0.2 position
+            if tag not in ver:
+                return None, f"unknown RSI 52/32 version {tag}", 404
             key = f"{parts[1]}|{parts[2]}"
-            r = (alert_store.load_state(m) or {}).get("rsi5232") or {}
+            r = (alert_store.load_state(m) or {}).get(ver[tag]["state"]) or {}
             t = next((x for x in r.get("trades") or [] if x.get("key") == key), None)
             pos = r.get("pos") or {}
             if t is None and pos.get("key") == key:
@@ -736,7 +745,7 @@ class Handler(BaseHTTPRequestHandler):
             if t is None or not t.get("legs"):
                 return None, "that paper position is not in the record", 404
             trade = {"source": "paper", "n": None, "side": t["side"], "legs": sorted(t["legs"], key=lambda x: x["open_ms"]),
-                     "joined": bool(t.get("joined")), "spot": t.get("spot")}
+                     "joined": bool(t.get("joined")), "spot": t.get("spot"), "version": ver[tag]["version"]}
         else:
             return None, "unknown RSI 52/32 story id", 404
         t0 = min(lg["open_ms"] for lg in trade["legs"])

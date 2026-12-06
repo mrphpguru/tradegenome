@@ -114,3 +114,24 @@ Version changes (strike rule, roll time, event filter) are new versions with the
 4. Is there a sandbox / UAT for testing order placement without real orders?
 5. Margin for a short quarterly NIFTY option hedged by a long monthly option (different expiries): is the hedge
    benefit given when both legs are placed together, and in which order should the legs go (buy first)?
+
+## 7 · Version 0.2 on paper beside 0.1 (owner's yes, 6 Dec 2026 20:58 IST)
+Owner: "short trades are the real reason — how to avoid them" → the diagnosis study (library research
+`research_rsi5232_why_2026-12-06`, part 2 pre-registered) found one entry filter that passed: **after a quick flip, sit
+out one signal**. Registry `rsi-5232-nifty-02` (version 0.2, same engine `rsi5232`, setting `skip_short_days` 5, paper
+state `rsi5232_v02`); 0.1 unchanged.
+- **The rule (= 0.1 + point 3):** 1. signal = the 1H RSI(14) side change (> 52 → sell PE side, < 32 → sell CE side);
+  2. on every signal the open position is closed (as 0.1); 3. **the new position is opened only if the previous signal's
+  day is MORE than 5 calendar days before this signal's day; otherwise stay completely flat (no sold leg, no hedge)
+  until the next signal, judged the same way (a sat-out signal counts as "the previous signal")**; 4–6 entry, hedge,
+  roll, fills, charges, hours as 0.1. A re-cross of the same level while flat is not a signal.
+- **Start:** the last two signals (8 Oct CE, 9 Oct PE) are 1 day apart → 0.2 starts flat on 7 Dec 2026 and waits; 0.1
+  joins the running PE side.
+- **Cards:** Telegram cards titled "… RSI 52/32 NIFTY options v0.2", ids `rsi5232|v0.2:<side>|<signal ms>`; a sit-out is
+  recorded on the Alerts page (silent: nothing to do). Strategies page shows 0.1 and 0.2 side by side; stories work for
+  both (backtest ids `rsi5232|bt0.2|<n>`).
+- **Baseline (real Kotak charges):** 97 trades, +1,534.55 pts (₹99,746 a lot), 2021–24 +1,073, 2025–26 +461, deepest
+  fall −461 (0.1 on the same basis: +685, −162, −1,240). From `results/backtest_v02_a1.csv` (the tested run, reproduced
+  exactly; test). Caution: 2021–26 was seen; the 8-day neighbour failed; forward paper is the test.
+- **Code:** `alerts/rsi5232_live.step(…, skip_short_days, tag)`, `rsi5232.VERSIONS`, `alerts/__main__.pass_rsi5232` runs
+  every version; `strategies/tracker.rsi5232_state_key`, `rsi5232_backtest_rows(market, version)`.

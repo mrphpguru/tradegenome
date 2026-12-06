@@ -34,4 +34,6 @@ config/option_charges.json → options/charges.py (one owner for every NSE optio
 assumption (935 pts) dwarfs charges (283). Stop 2× test (6 Dec): the sold quarterly closed ≥ 2×
 only on RSI exit days (7 times) → a close-checked stop changes nothing; only an intraday stop could matter (no history). Why 2025–26 failed (6 Dec): Feb–Mar 2026 chop (−832),
 not a regime break; 2025 was +413. Entry filter a1 (sit out the next signal after a ≤5-day trade) passed the
-pre-registered line (+685 → +1,535) — a candidate 0.2 for paper; trend EMA / ADX filters fail.
+pre-registered line (+685 → +1,535) — a candidate 0.2 for paper; trend EMA / ADX filters fail. v0.2 ON PAPER beside 0.1 from 7 Dec 2026 (doc 104 §7):
+same engine, `skip_short_days` 5 (sit out a signal ≤5 calendar days after the previous one), registry rsi-5232-nifty-02,
+state rsi5232_v02, cards "v0.2"; baseline +1,534.55 (97 trades, real charges).

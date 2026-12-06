@@ -765,19 +765,21 @@ _rsi5232_io: dict[str, Rsi5232Io] = {}
 _rsi5232_seen: dict[str, int] = {}
 
 
-def rsi5232_card(m: store.Market, pos: dict, step: str, ready: bool = False, after: bool = False, end: str | None = None) -> dict:
-    """A RSI 52/32 position's card (alerts/cards.py): one card per paper position, from its entry to its result."""
-    return {"id": f"rsi5232|{pos['key']}", "head": rsi5232.card_head(m.label, pos["side"], pos["since_ms"]), "step": step,
+def rsi5232_card(m: store.Market, pos: dict, step: str, ready: bool = False, after: bool = False, end: str | None = None,
+                 tag: str | None = None) -> dict:
+    """One card per position (doc 86); its id is the position's key (version 0.2's carry its tag: rsi5232|v0.2:PE|…)."""
+    return {"id": f"rsi5232|{pos['key']}", "head": rsi5232.card_head(m.label, pos["side"], pos["since_ms"], tag), "step": step,
             "ready": ready, "after": after, "end": end}
 
 
 def pass_rsi5232(m: store.Market, state: dict, s: dict, now: datetime, root: Path, io=None) -> None:
     """RSI 52/32 NIFTY options paper (alerts/rsi5232.py, rsi5232_live.py; 104_RSI_5232_NIFTY.md): once a clock minute,
-    the hourly RSI signal, the paper position at live Kotak bid / ask, the 18th roll; one card per position."""
+    the hourly RSI signal, the paper position at live Kotak bid / ask, the 18th roll; one card per position. Every version
+    in rsi5232.VERSIONS runs on the same engine with its own state (0.1 and 0.2 side by side, doc 104 §7)."""
     es = rsi5232.settings_of(s.get("rsi5232"))
-    st = state.setdefault("rsi5232", {})
     if not es["on"]:
-        st["status"] = {"state": "off"}
+        for v in rsi5232.VERSIONS:
+            state.setdefault(v["state"], {})["status"] = {"state": "off"}
         return
     minute = int(now.timestamp() // 60)
     if io is None:
@@ -791,13 +793,19 @@ def pass_rsi5232(m: store.Market, state: dict, s: dict, now: datetime, root: Pat
             io.reset()
             raise
     now_ms = int(now.timestamp() * 1000)
-    try:
-        events = rsi5232_live.step(st, io, now_ms)
-    except Exception:
-        if hasattr(io, "reset"):
-            io.reset()
-        raise
-    title = f"TradeGenome · {m.label} · {rsi5232.NAME}"
+    for v in rsi5232.VERSIONS:
+        st = state.setdefault(v["state"], {})
+        try:
+            events = rsi5232_live.step(st, io, now_ms, v["skip_short_days"], v["tag"])
+        except Exception:
+            if hasattr(io, "reset"):
+                io.reset()
+            raise
+        _rsi5232_cards(m, st, events, s, now, now_ms, root, v["tag"])
+
+
+def _rsi5232_cards(m: store.Market, st: dict, events: list[dict], s: dict, now: datetime, now_ms: int, root: Path, tag: str | None) -> None:
+    title = f"TradeGenome · {m.label} · {rsi5232.NAME}{' ' + tag if tag else ''}"
     for ev in events:
         if ev["event"] in ("open", "join"):
             pos, sig = ev["pos"], ev["sig"]
@@ -806,18 +814,23 @@ def pass_rsi5232(m: store.Market, state: dict, s: dict, now: datetime, root: Pat
                  root, settings=s, now=now, where=mark(m, sig["ms"] - rsi5232.HOUR_MS, "1H", [str(sig["price"])], ["Signal close"]),
                  rsi5232_key=pos["key"], event="ready", contract=rsi5232.contract(sold),
                  card=rsi5232_card(m, pos, "Paper position opened" if ev["event"] == "open" else "Paper joined the running side",
-                                   ready=True))
+                                   ready=True, tag=tag))
         elif ev["event"] in ("roll", "hedge_roll"):
             pos = ev["pos"]
             fire(m, "rsi5232", f"{title} {ev['what']}", rsi5232.roll_text(m.label, pos, ev["closed"], ev["what"]), None, root,
                  settings=s, now=now, where=mark(m, now_ms - now_ms % rsi5232.HOUR_MS, "1H"), rsi5232_key=pos["key"], event=ev["event"],
-                 card=rsi5232_card(m, pos, ev["what"].capitalize(), after=True))
+                 card=rsi5232_card(m, pos, ev["what"].capitalize(), after=True, tag=tag))
         elif ev["event"] == "result":
             tr = ev["trade"]
             fire(m, "rsi5232", f"{title} result", rsi5232.result_text(m.label, tr, rsi5232.score(st.get("trades") or []), ev["why"]),
                  None, root, settings=s, now=now, where=mark(m, now_ms - now_ms % rsi5232.HOUR_MS, "1H"), rsi5232_key=tr["key"],
                  event="result", card=rsi5232_card(m, {"key": tr["key"], "side": tr["side"], "since_ms": tr["since_ms"]}, "Result",
-                                                   after=True, end="done"))
+                                                   after=True, end="done", tag=tag))
+        elif ev["event"] == "sit_out":  # 0.2: told once, silent (no action to take)
+            sig = ev["sig"]
+            fire(m, "rsi5232", f"{title} sat out", rsi5232.sit_out_text(m.label, sig, ev["gap_days"], tag), None, root, push=False,
+                 settings=s, now=now, where=mark(m, sig["ms"] - rsi5232.HOUR_MS, "1H", [str(sig["price"])], ["Signal close"]),
+                 event="sit_out")
         elif ev["event"] == "no_price":
             fire(m, "rsi5232", f"{title} waiting for prices", rsi5232.no_price_text(m.label, ev.get("side") or "?", ev["what"]),
                  None, root, push=False, settings=s, now=now, event="no_price")

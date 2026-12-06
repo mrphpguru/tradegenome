@@ -1,0 +1,1379 @@
+{
+ "format": "tg-sentinel-baseline/1",
+ "strategy": "rsi-5232-nifty-02",
+ "version": "0.2",
+ "market": "nifty",
+ "settings": {
+  "strike_delta": "0.30",
+  "upper": "52",
+  "lower": "32",
+  "rsi": "14",
+  "hedge_gap": "500",
+  "roll": "18th 15:15",
+  "lots": "1",
+  "skip_short_days": "5"
+ },
+ "engine": "research scripts/backtest.py rule d30 (NSE closes; signals = alerts/rsi5232.py)",
+ "charges": "nse-opt-charges-2026-12-06",
+ "built_utc": "2026-12-06T15:30:58Z",
+ "data": {
+  "file": "docs/AiBot/TradeGenomeSentinel/strategy_library/entries/rsi-5232-nifty/research/research_rsi5232_why_2026-12-06/results/backtest_v02_a1.csv",
+  "sha256": "8760d58fde700e70",
+  "from_ms": 1631181600000,
+  "to_ms": 1791453600000
+ },
+ "stats": {
+  "trades": 97,
+  "weeks": 265.0,
+  "wins": 53,
+  "losses": 44,
+  "win_pct": 54.64,
+  "net_pts": 1534.55,
+  "net_usd": 99745.75,
+  "avg_pts": 15.82,
+  "sd_pts": 85.02,
+  "avg_win_pts": 76.99,
+  "avg_loss_pts": -57.86,
+  "pf": 1.6,
+  "worst_dd_usd": 29961.1,
+  "worst_streak": 5,
+  "avg_risk_pts": null,
+  "per_week": 0.4
+ },
+ "periods": {
+  "development (2021\u201324, rule picked)": {
+   "trades": 58,
+   "weeks": 172.8,
+   "wins": 31,
+   "losses": 27,
+   "win_pct": 53.45,
+   "net_pts": 1073.23,
+   "net_usd": 69759.95,
+   "avg_pts": 18.5,
+   "sd_pts": 78.95,
+   "avg_win_pts": 74.04,
+   "avg_loss_pts": -45.26,
+   "pf": 1.88,
+   "worst_dd_usd": 19754.8,
+   "worst_streak": 4,
+   "avg_risk_pts": null,
+   "per_week": 0.3,
+   "from_ms": 1631181600000,
+   "to_ms": 1735669800000
+  },
+  "confirmation (2025\u201326)": {
+   "trades": 39,
+   "weeks": 92.2,
+   "wins": 22,
+   "losses": 17,
+   "win_pct": 56.41,
+   "net_pts": 461.32,
+   "net_usd": 29985.8,
+   "avg_pts": 11.83,
+   "sd_pts": 94.26,
+   "avg_win_pts": 81.15,
+   "avg_loss_pts": -77.88,
+   "pf": 1.35,
+   "worst_dd_usd": 29961.1,
+   "worst_streak": 5,
+   "avg_risk_pts": null,
+   "per_week": 0.4,
+   "from_ms": 1735669800000,
+   "to_ms": 1791453600000
+  }
+ },
+ "by_month": {
+  "2021-09": {
+   "trades": 1,
+   "wins": 0,
+   "win_pct": 0.0,
+   "net_usd": -4504.5,
+   "avg_pts": -69.3,
+   "pf": 0.0
+  },
+  "2021-10": {
+   "trades": 2,
+   "wins": 0,
+   "win_pct": 0.0,
+   "net_usd": -1582.75,
+   "avg_pts": -12.18,
+   "pf": 0.0
+  },
+  "2021-11": {
+   "trades": 1,
+   "wins": 1,
+   "win_pct": 100.0,
+   "net_usd": 2900.95,
+   "avg_pts": 44.63,
+   "pf": null
+  },
+  "2021-12": {
+   "trades": 2,
+   "wins": 1,
+   "win_pct": 50.0,
+   "net_usd": -5605.6,
+   "avg_pts": -43.12,
+   "pf": 0.16
+  },
+  "2022-01": {
+   "trades": 2,
+   "wins": 2,
+   "win_pct": 100.0,
+   "net_usd": 5374.2,
+   "avg_pts": 41.34,
+   "pf": null
+  },
+  "2022-02": {
+   "trades": 3,
+   "wins": 1,
+   "win_pct": 33.33,
+   "net_usd": -5170.1,
+   "avg_pts": -26.51,
+   "pf": 0.3
+  },
+  "2022-04": {
+   "trades": 1,
+   "wins": 0,
+   "win_pct": 0.0,
+   "net_usd": -1924.0,
+   "avg_pts": -29.6,
+   "pf": 0.0
+  },
+  "2022-05": {
+   "trades": 2,
+   "wins": 1,
+   "win_pct": 50.0,
+   "net_usd": 4876.3,
+   "avg_pts": 37.51,
+   "pf": 3.38
+  },
+  "2022-06": {
+   "trades": 2,
+   "wins": 2,
+   "win_pct": 100.0,
+   "net_usd": 18187.0,
+   "avg_pts": 139.9,
+   "pf": null
+  },
+  "2022-08": {
+   "trades": 1,
+   "wins": 0,
+   "win_pct": 0.0,
+   "net_usd": -354.9,
+   "avg_pts": -5.46,
+   "pf": 0.0
+  },
+  "2022-09": {
+   "trades": 2,
+   "wins": 1,
+   "win_pct": 50.0,
+   "net_usd": 13137.8,
+   "avg_pts": 101.06,
+   "pf": 4.66
+  },
+  "2022-12": {
+   "trades": 1,
+   "wins": 0,
+   "win_pct": 0.0,
+   "net_usd": -598.65,
+   "avg_pts": -9.21,
+   "pf": 0.0
+  },
+  "2023-01": {
+   "trades": 2,
+   "wins": 1,
+   "win_pct": 50.0,
+   "net_usd": 3381.95,
+   "avg_pts": 26.02,
+   "pf": 5.52
+  },
+  "2023-02": {
+   "trades": 2,
+   "wins": 2,
+   "win_pct": 100.0,
+   "net_usd": 6884.8,
+   "avg_pts": 52.96,
+   "pf": null
+  },
+  "2023-03": {
+   "trades": 3,
+   "wins": 2,
+   "win_pct": 66.67,
+   "net_usd": 12582.05,
+   "avg_pts": 64.52,
+   "pf": 5.65
+  },
+  "2023-05": {
+   "trades": 1,
+   "wins": 0,
+   "win_pct": 0.0,
+   "net_usd": -1112.8,
+   "avg_pts": -17.12,
+   "pf": 0.0
+  },
+  "2023-08": {
+   "trades": 2,
+   "wins": 2,
+   "win_pct": 100.0,
+   "net_usd": 222.95,
+   "avg_pts": 1.72,
+   "pf": null
+  },
+  "2023-09": {
+   "trades": 2,
+   "wins": 1,
+   "win_pct": 50.0,
+   "net_usd": 977.6,
+   "avg_pts": 7.52,
+   "pf": 1.37
+  },
+  "2023-10": {
+   "trades": 2,
+   "wins": 2,
+   "win_pct": 100.0,
+   "net_usd": 13644.15,
+   "avg_pts": 104.96,
+   "pf": null
+  },
+  "2023-12": {
+   "trades": 2,
+   "wins": 1,
+   "win_pct": 50.0,
+   "net_usd": 2438.8,
+   "avg_pts": 18.76,
+   "pf": 6.93
+  },
+  "2024-01": {
+   "trades": 2,
+   "wins": 2,
+   "win_pct": 100.0,
+   "net_usd": 5066.1,
+   "avg_pts": 38.97,
+   "pf": null
+  },
+  "2024-03": {
+   "trades": 2,
+   "wins": 2,
+   "win_pct": 100.0,
+   "net_usd": 6117.15,
+   "avg_pts": 47.06,
+   "pf": null
+  },
+  "2024-04": {
+   "trades": 2,
+   "wins": 1,
+   "win_pct": 50.0,
+   "net_usd": -6148.35,
+   "avg_pts": -47.3,
+   "pf": 0.25
+  },
+  "2024-05": {
+   "trades": 3,
+   "wins": 2,
+   "win_pct": 66.67,
+   "net_usd": -2097.55,
+   "avg_pts": -10.76,
+   "pf": 0.7
+  },
+  "2024-07": {
+   "trades": 1,
+   "wins": 0,
+   "win_pct": 0.0,
+   "net_usd": -4694.95,
+   "avg_pts": -72.23,
+   "pf": 0.0
+  },
+  "2024-08": {
+   "trades": 1,
+   "wins": 0,
+   "win_pct": 0.0,
+   "net_usd": -2358.2,
+   "avg_pts": -36.28,
+   "pf": 0.0
+  },
+  "2024-09": {
+   "trades": 2,
+   "wins": 1,
+   "win_pct": 50.0,
+   "net_usd": 8629.4,
+   "avg_pts": 66.38,
+   "pf": 4.54
+  },
+  "2024-10": {
+   "trades": 3,
+   "wins": 1,
+   "win_pct": 33.33,
+   "net_usd": -692.25,
+   "avg_pts": -3.55,
+   "pf": 0.91
+  },
+  "2024-11": {
+   "trades": 3,
+   "wins": 2,
+   "win_pct": 66.67,
+   "net_usd": 10691.2,
+   "avg_pts": 54.83,
+   "pf": 5.32
+  },
+  "2024-12": {
+   "trades": 3,
+   "wins": 0,
+   "win_pct": 0.0,
+   "net_usd": -8507.85,
+   "avg_pts": -43.63,
+   "pf": 0.0
+  },
+  "2025-01": {
+   "trades": 3,
+   "wins": 1,
+   "win_pct": 33.33,
+   "net_usd": -3881.8,
+   "avg_pts": -19.91,
+   "pf": 0.46
+  },
+  "2025-02": {
+   "trades": 2,
+   "wins": 1,
+   "win_pct": 50.0,
+   "net_usd": 927.55,
+   "avg_pts": 7.14,
+   "pf": 1.35
+  },
+  "2025-03": {
+   "trades": 1,
+   "wins": 1,
+   "win_pct": 100.0,
+   "net_usd": 7949.5,
+   "avg_pts": 122.3,
+   "pf": null
+  },
+  "2025-04": {
+   "trades": 2,
+   "wins": 2,
+   "win_pct": 100.0,
+   "net_usd": 12175.8,
+   "avg_pts": 93.66,
+   "pf": null
+  },
+  "2025-05": {
+   "trades": 1,
+   "wins": 0,
+   "win_pct": 0.0,
+   "net_usd": -14127.1,
+   "avg_pts": -217.34,
+   "pf": 0.0
+  },
+  "2025-06": {
+   "trades": 1,
+   "wins": 0,
+   "win_pct": 0.0,
+   "net_usd": -2038.4,
+   "avg_pts": -31.36,
+   "pf": 0.0
+  },
+  "2025-07": {
+   "trades": 1,
+   "wins": 1,
+   "win_pct": 100.0,
+   "net_usd": 1066.0,
+   "avg_pts": 16.4,
+   "pf": null
+  },
+  "2025-08": {
+   "trades": 2,
+   "wins": 2,
+   "win_pct": 100.0,
+   "net_usd": 4665.05,
+   "avg_pts": 35.88,
+   "pf": null
+  },
+  "2025-09": {
+   "trades": 2,
+   "wins": 2,
+   "win_pct": 100.0,
+   "net_usd": 18159.05,
+   "avg_pts": 139.68,
+   "pf": null
+  },
+  "2025-10": {
+   "trades": 2,
+   "wins": 2,
+   "win_pct": 100.0,
+   "net_usd": 13865.8,
+   "avg_pts": 106.66,
+   "pf": null
+  },
+  "2025-11": {
+   "trades": 1,
+   "wins": 1,
+   "win_pct": 100.0,
+   "net_usd": 5743.4,
+   "avg_pts": 88.36,
+   "pf": null
+  },
+  "2025-12": {
+   "trades": 2,
+   "wins": 0,
+   "win_pct": 0.0,
+   "net_usd": -5179.85,
+   "avg_pts": -39.84,
+   "pf": 0.0
+  },
+  "2026-01": {
+   "trades": 3,
+   "wins": 1,
+   "win_pct": 33.33,
+   "net_usd": -6699.55,
+   "avg_pts": -34.36,
+   "pf": 0.43
+  },
+  "2026-02": {
+   "trades": 1,
+   "wins": 0,
+   "win_pct": 0.0,
+   "net_usd": -5506.8,
+   "avg_pts": -84.72,
+   "pf": 0.0
+  },
+  "2026-03": {
+   "trades": 2,
+   "wins": 0,
+   "win_pct": 0.0,
+   "net_usd": -12574.9,
+   "avg_pts": -96.73,
+   "pf": 0.0
+  },
+  "2026-04": {
+   "trades": 1,
+   "wins": 1,
+   "win_pct": 100.0,
+   "net_usd": 388.7,
+   "avg_pts": 5.98,
+   "pf": null
+  },
+  "2026-05": {
+   "trades": 2,
+   "wins": 2,
+   "win_pct": 100.0,
+   "net_usd": 6429.15,
+   "avg_pts": 49.46,
+   "pf": null
+  },
+  "2026-06": {
+   "trades": 2,
+   "wins": 1,
+   "win_pct": 50.0,
+   "net_usd": 8199.75,
+   "avg_pts": 63.08,
+   "pf": 4.67
+  },
+  "2026-07": {
+   "trades": 2,
+   "wins": 1,
+   "win_pct": 50.0,
+   "net_usd": -2716.35,
+   "avg_pts": -20.9,
+   "pf": 0.23
+  },
+  "2026-08": {
+   "trades": 2,
+   "wins": 1,
+   "win_pct": 50.0,
+   "net_usd": -651.3,
+   "avg_pts": -5.01,
+   "pf": 0.91
+  },
+  "2026-09": {
+   "trades": 3,
+   "wins": 2,
+   "win_pct": 66.67,
+   "net_usd": 11830.65,
+   "avg_pts": 60.67,
+   "pf": 4.14
+  },
+  "2026-10": {
+   "trades": 1,
+   "wins": 0,
+   "win_pct": 0.0,
+   "net_usd": -8038.55,
+   "avg_pts": -123.67,
+   "pf": 0.0
+  }
+ },
+ "by_session": {},
+ "trades": [
+  {
+   "side": "sell PE",
+   "entry_ms": 1631181600000,
+   "exit_ms": 1633082400000,
+   "status": "loss",
+   "net_pts": "-69.30",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1633082400000,
+   "exit_ms": 1633341600000,
+   "status": "loss",
+   "net_pts": "-23.41",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1634810400000,
+   "exit_ms": 1635242400000,
+   "status": "loss",
+   "net_pts": "-0.94",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1637229600000,
+   "exit_ms": 1638439200000,
+   "status": "win",
+   "net_pts": "44.63",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell PE",
+   "entry_ms": 1638439200000,
+   "exit_ms": 1638784800000,
+   "status": "loss",
+   "net_pts": "-102.96",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1639735200000,
+   "exit_ms": 1640167200000,
+   "status": "win",
+   "net_pts": "16.72",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1642586400000,
+   "exit_ms": 1643364000000,
+   "status": "win",
+   "net_pts": "75.31",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell PE",
+   "entry_ms": 1643364000000,
+   "exit_ms": 1644228000000,
+   "status": "win",
+   "net_pts": "7.37",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1644228000000,
+   "exit_ms": 1644400800000,
+   "status": "loss",
+   "net_pts": "-54.94",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1645524000000,
+   "exit_ms": 1646042400000,
+   "status": "win",
+   "net_pts": "34.65",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell PE",
+   "entry_ms": 1646042400000,
+   "exit_ms": 1646388000000,
+   "status": "loss",
+   "net_pts": "-59.25",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1650276000000,
+   "exit_ms": 1650535200000,
+   "status": "loss",
+   "net_pts": "-29.60",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1651658400000,
+   "exit_ms": 1652781600000,
+   "status": "win",
+   "net_pts": "106.49",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell PE",
+   "entry_ms": 1652781600000,
+   "exit_ms": 1655114400000,
+   "status": "loss",
+   "net_pts": "-31.47",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1655114400000,
+   "exit_ms": 1655805600000,
+   "status": "win",
+   "net_pts": "43.61",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell PE",
+   "entry_ms": 1655805600000,
+   "exit_ms": 1661162400000,
+   "status": "win",
+   "net_pts": "236.19",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1661162400000,
+   "exit_ms": 1661421600000,
+   "status": "loss",
+   "net_pts": "-5.46",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1663322400000,
+   "exit_ms": 1663668000000,
+   "status": "loss",
+   "net_pts": "-55.28",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell PE",
+   "entry_ms": 1664532000000,
+   "exit_ms": 1670580000000,
+   "status": "win",
+   "net_pts": "257.40",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1670580000000,
+   "exit_ms": 1670925600000,
+   "status": "loss",
+   "net_pts": "-9.21",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1672912800000,
+   "exit_ms": 1673258400000,
+   "status": "loss",
+   "net_pts": "-11.52",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1674640800000,
+   "exit_ms": 1675245600000,
+   "status": "win",
+   "net_pts": "63.55",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell PE",
+   "entry_ms": 1675245600000,
+   "exit_ms": 1677060000000,
+   "status": "win",
+   "net_pts": "49.30",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1677060000000,
+   "exit_ms": 1677664800000,
+   "status": "win",
+   "net_pts": "56.62",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell PE",
+   "entry_ms": 1677664800000,
+   "exit_ms": 1678442400000,
+   "status": "loss",
+   "net_pts": "-41.59",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1678442400000,
+   "exit_ms": 1679047200000,
+   "status": "win",
+   "net_pts": "83.56",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell PE",
+   "entry_ms": 1679047200000,
+   "exit_ms": 1684317600000,
+   "status": "win",
+   "net_pts": "151.60",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1684317600000,
+   "exit_ms": 1684749600000,
+   "status": "loss",
+   "net_pts": "-17.12",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1690970400000,
+   "exit_ms": 1691402400000,
+   "status": "win",
+   "net_pts": "2.35",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1692007200000,
+   "exit_ms": 1692180000000,
+   "status": "win",
+   "net_pts": "1.08",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1695204000000,
+   "exit_ms": 1695808800000,
+   "status": "win",
+   "net_pts": "55.85",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell PE",
+   "entry_ms": 1695808800000,
+   "exit_ms": 1695895200000,
+   "status": "loss",
+   "net_pts": "-40.81",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1697709600000,
+   "exit_ms": 1698660000000,
+   "status": "win",
+   "net_pts": "73.28",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell PE",
+   "entry_ms": 1698660000000,
+   "exit_ms": 1702461600000,
+   "status": "win",
+   "net_pts": "136.63",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell PE",
+   "entry_ms": 1702461600000,
+   "exit_ms": 1705485600000,
+   "status": "win",
+   "net_pts": "43.85",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1702461600000,
+   "exit_ms": 1702461600000,
+   "status": "loss",
+   "net_pts": "-6.33",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1705485600000,
+   "exit_ms": 1706522400000,
+   "status": "win",
+   "net_pts": "4.36",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell PE",
+   "entry_ms": 1706522400000,
+   "exit_ms": 1710324000000,
+   "status": "win",
+   "net_pts": "73.58",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1710324000000,
+   "exit_ms": 1711015200000,
+   "status": "win",
+   "net_pts": "48.89",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell PE",
+   "entry_ms": 1711015200000,
+   "exit_ms": 1713175200000,
+   "status": "win",
+   "net_pts": "45.22",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1713175200000,
+   "exit_ms": 1713780000000,
+   "status": "win",
+   "net_pts": "31.00",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell PE",
+   "entry_ms": 1713780000000,
+   "exit_ms": 1715076000000,
+   "status": "loss",
+   "net_pts": "-125.59",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1715076000000,
+   "exit_ms": 1715680800000,
+   "status": "win",
+   "net_pts": "5.59",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell PE",
+   "entry_ms": 1715680800000,
+   "exit_ms": 1717063200000,
+   "status": "win",
+   "net_pts": "71.42",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1717063200000,
+   "exit_ms": 1717408800000,
+   "status": "loss",
+   "net_pts": "-109.28",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1721728800000,
+   "exit_ms": 1721988000000,
+   "status": "loss",
+   "net_pts": "-72.23",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1722852000000,
+   "exit_ms": 1723197600000,
+   "status": "loss",
+   "net_pts": "-36.28",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1725616800000,
+   "exit_ms": 1725962400000,
+   "status": "loss",
+   "net_pts": "-37.55",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1727690400000,
+   "exit_ms": 1728468000000,
+   "status": "win",
+   "net_pts": "170.31",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell PE",
+   "entry_ms": 1728468000000,
+   "exit_ms": 1729159200000,
+   "status": "loss",
+   "net_pts": "-42.02",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1729159200000,
+   "exit_ms": 1730109600000,
+   "status": "win",
+   "net_pts": "102.34",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell PE",
+   "entry_ms": 1730109600000,
+   "exit_ms": 1730714400000,
+   "status": "loss",
+   "net_pts": "-70.97",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1730714400000,
+   "exit_ms": 1730800800000,
+   "status": "loss",
+   "net_pts": "-38.08",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1731405600000,
+   "exit_ms": 1732010400000,
+   "status": "win",
+   "net_pts": "122.61",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell PE",
+   "entry_ms": 1732010400000,
+   "exit_ms": 1734084000000,
+   "status": "win",
+   "net_pts": "79.95",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1734084000000,
+   "exit_ms": 1734084000000,
+   "status": "loss",
+   "net_pts": "-6.55",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell PE",
+   "entry_ms": 1734084000000,
+   "exit_ms": 1734429600000,
+   "status": "loss",
+   "net_pts": "-93.67",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell PE",
+   "entry_ms": 1735293600000,
+   "exit_ms": 1735639200000,
+   "status": "loss",
+   "net_pts": "-30.67",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1736503200000,
+   "exit_ms": 1737021600000,
+   "status": "win",
+   "net_pts": "50.68",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell PE",
+   "entry_ms": 1737021600000,
+   "exit_ms": 1737972000000,
+   "status": "loss",
+   "net_pts": "-81.49",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1737972000000,
+   "exit_ms": 1738058400000,
+   "status": "loss",
+   "net_pts": "-28.91",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1739268000000,
+   "exit_ms": 1739959200000,
+   "status": "win",
+   "net_pts": "55.31",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell PE",
+   "entry_ms": 1739959200000,
+   "exit_ms": 1740391200000,
+   "status": "loss",
+   "net_pts": "-41.04",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell PE",
+   "entry_ms": 1741168800000,
+   "exit_ms": 1743501600000,
+   "status": "win",
+   "net_pts": "122.30",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1743501600000,
+   "exit_ms": 1744365600000,
+   "status": "win",
+   "net_pts": "15.38",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell PE",
+   "entry_ms": 1744365600000,
+   "exit_ms": 1746698400000,
+   "status": "win",
+   "net_pts": "171.94",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1746698400000,
+   "exit_ms": 1747044000000,
+   "status": "loss",
+   "net_pts": "-217.34",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1749722400000,
+   "exit_ms": 1750068000000,
+   "status": "loss",
+   "net_pts": "-31.36",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1752228000000,
+   "exit_ms": 1752660000000,
+   "status": "win",
+   "net_pts": "16.40",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell PE",
+   "entry_ms": 1754560800000,
+   "exit_ms": 1756202400000,
+   "status": "win",
+   "net_pts": "41.99",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1756202400000,
+   "exit_ms": 1756807200000,
+   "status": "win",
+   "net_pts": "29.78",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell PE",
+   "entry_ms": 1756807200000,
+   "exit_ms": 1758621600000,
+   "status": "win",
+   "net_pts": "122.21",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1758621600000,
+   "exit_ms": 1759312800000,
+   "status": "win",
+   "net_pts": "157.16",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell PE",
+   "entry_ms": 1759312800000,
+   "exit_ms": 1761904800000,
+   "status": "win",
+   "net_pts": "124.43",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1761904800000,
+   "exit_ms": 1762768800000,
+   "status": "win",
+   "net_pts": "88.89",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell PE",
+   "entry_ms": 1762768800000,
+   "exit_ms": 1764756000000,
+   "status": "win",
+   "net_pts": "88.36",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1764756000000,
+   "exit_ms": 1764928800000,
+   "status": "loss",
+   "net_pts": "-25.35",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1767002400000,
+   "exit_ms": 1767175200000,
+   "status": "loss",
+   "net_pts": "-54.34",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1767866400000,
+   "exit_ms": 1768557600000,
+   "status": "win",
+   "net_pts": "76.52",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell PE",
+   "entry_ms": 1768557600000,
+   "exit_ms": 1768903200000,
+   "status": "loss",
+   "net_pts": "-105.93",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell PE",
+   "entry_ms": 1769594400000,
+   "exit_ms": 1770026400000,
+   "status": "loss",
+   "net_pts": "-73.66",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1770976800000,
+   "exit_ms": 1771322400000,
+   "status": "loss",
+   "net_pts": "-84.72",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell PE",
+   "entry_ms": 1773741600000,
+   "exit_ms": 1773914400000,
+   "status": "loss",
+   "net_pts": "-62.68",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell PE",
+   "entry_ms": 1774432800000,
+   "exit_ms": 1774864800000,
+   "status": "loss",
+   "net_pts": "-130.78",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1777024800000,
+   "exit_ms": 1777370400000,
+   "status": "win",
+   "net_pts": "5.98",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1778493600000,
+   "exit_ms": 1778752800000,
+   "status": "win",
+   "net_pts": "40.37",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1780048800000,
+   "exit_ms": 1781085600000,
+   "status": "win",
+   "net_pts": "58.54",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell PE",
+   "entry_ms": 1781085600000,
+   "exit_ms": 1782208800000,
+   "status": "win",
+   "net_pts": "160.52",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1782208800000,
+   "exit_ms": 1782295200000,
+   "status": "loss",
+   "net_pts": "-34.37",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1783504800000,
+   "exit_ms": 1783677600000,
+   "status": "loss",
+   "net_pts": "-54.55",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1784714400000,
+   "exit_ms": 1785146400000,
+   "status": "win",
+   "net_pts": "12.76",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1786528800000,
+   "exit_ms": 1787220000000,
+   "status": "win",
+   "net_pts": "105.72",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell PE",
+   "entry_ms": 1787220000000,
+   "exit_ms": 1788775200000,
+   "status": "loss",
+   "net_pts": "-115.74",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1788775200000,
+   "exit_ms": 1789725600000,
+   "status": "win",
+   "net_pts": "124.21",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell PE",
+   "entry_ms": 1789725600000,
+   "exit_ms": 1790244000000,
+   "status": "loss",
+   "net_pts": "-58.05",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell CE",
+   "entry_ms": 1790244000000,
+   "exit_ms": 1791280800000,
+   "status": "win",
+   "net_pts": "115.85",
+   "risk_pts": null,
+   "skipped": false
+  },
+  {
+   "side": "sell PE",
+   "entry_ms": 1791280800000,
+   "exit_ms": 1791453600000,
+   "status": "loss",
+   "net_pts": "-123.67",
+   "risk_pts": null,
+   "skipped": false
+  }
+ ]
+}

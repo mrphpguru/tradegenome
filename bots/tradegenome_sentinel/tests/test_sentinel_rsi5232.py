@@ -183,12 +183,14 @@ def test_the_alert_loop_fires_one_card_per_position(monkeypatch, tmp_path):
     io.now_ms = ist_ms(2026, 12, 7, 10, 16)
     state: dict = {}
     loop.pass_rsi5232(m, state, {}, datetime.fromtimestamp(io.now_ms / 1000, UTC), tmp_path, io=io)
+    fired[:] = [f for f in fired if "v0.2" not in f[1].get("card", {}).get("id", "")]  # 0.1's cards (0.2 runs beside it)
     kind, kw = fired[-1]
     assert kind == "rsi5232" and kw["event"] == "ready" and kw["card"]["ready"]
     assert kw["card"]["id"] == f"rsi5232|{state['rsi5232']['pos']['key']}" and kw["where"]["tf"] == "1H"
     io.bars = _bars([(0, "PE"), (270, "CE")], ist_ms(2026, 12, 8, 13, 15))
     io.now_ms = ist_ms(2026, 12, 8, 13, 16)
     loop.pass_rsi5232(m, state, {}, datetime.fromtimestamp(io.now_ms / 1000, UTC), tmp_path, io=io)
+    fired[:] = [f for f in fired if "v0.2" not in f[1].get("card", {}).get("id", "")]
     events = [(kw["event"], kw["card"]["step"], kw["card"].get("end")) for _, kw in fired[1:]]
     assert events == [("result", "Result", "done"), ("ready", "Paper position opened", None)]
     assert fired[1][1]["card"]["id"] == fired[0][1]["card"]["id"]  # the result lands on the PE position's card
@@ -457,4 +459,72 @@ def test_nse_option_charges_are_the_owners_kotak_rates_in_rupees():
     assert round(sell["stt"], 2) == 9.75 and sell["stamp"] == 0.0 and round(sell["total"], 2) == 24.24
     assert R.charges_pts(date(2026, 12, 7), 100.0, True) == C.order_pts(100.0, 65, True) == sell["total"] / 65
     assert R.BACKTEST_SLIP == {"sold": 2.0, "hedge": 0.5}  # slippage is a backtest assumption, not a charge
+
+
+# ---- version 0.2 (doc 104 §7): after a quick flip, sit out one signal --------------------------------------------------
+
+def test_v02_starts_flat_after_a_quick_flip_while_01_joins():
+    now = ist_ms(2026, 12, 7, 10, 16)
+    io = FakeIo(_bars([(0, "PE"), (250, "CE"), (280, "PE")], ist_ms(2026, 12, 7, 10, 15)))  # CE then PE 30 hours later
+    io.now_ms = now
+    s1, s2 = {}, {}
+    assert [e["event"] for e in L.step(s1, io, now)] == ["join"] and s1["pos"]["side"] == "PE"
+    assert L.step(s2, io, now, skip_short_days=5, tag="v0.2") == [] and not s2.get("pos")
+    assert s2["sat_out"]["sig"]["side"] == "PE" and s2["sat_out"]["gap_days"] <= 5 and not s2.get("pending")
+
+
+def test_v02_sits_out_every_signal_that_comes_5_days_or_less_after_the_previous_one(monkeypatch):
+    """An exact signal sequence: 0.2 judges every signal by its gap to the previous signal (traded or sat out)."""
+    sigs: list[dict] = []
+    monkeypatch.setattr(L.R, "signals", lambda bars: list(sigs))
+    sig = lambda side, y, mo, d: {"ms": ist_ms(y, mo, d, 11, 15), "side": side, "rsi": 55.0 if side == "PE" else 30.0, "price": 25700.0}  # noqa: E731
+    io = FakeIo([])
+    st: dict = {}
+
+    def run(y, mo, d):
+        t = ist_ms(y, mo, d, 11, 16)
+        io.bars, io.now_ms = _bars([(0, "PE")], ist_ms(y, mo, d, 11, 15)), t
+        return [e["event"] for e in L.step(st, io, t, 5, "v0.2")]
+
+    sigs[:] = [sig("CE", 2026, 11, 20), sig("PE", 2026, 11, 30)]
+    assert run(2026, 12, 7) == ["join"] and st["pos"]["side"] == "PE"  # 10 days apart: join
+    sigs.append(sig("CE", 2026, 12, 8))
+    assert run(2026, 12, 8) == ["result", "open"] and st["pos"]["side"] == "CE"  # 8 days after: flip
+    sigs.append(sig("PE", 2026, 12, 10))
+    assert run(2026, 12, 10) == ["result", "sit_out"] and st.get("pos") is None  # 2 days: close the CE, open nothing
+    assert st["sat_out"]["gap_days"] == 2 and st["trades"][-1]["side"] == "CE"
+    sigs.append(sig("CE", 2026, 12, 12))
+    assert run(2026, 12, 14) == ["sit_out"] and st.get("pos") is None  # 2 days after the sat-out one: sit out again
+    sigs.append(sig("PE", 2026, 12, 22))
+    assert run(2026, 12, 22) == ["open"] and st["pos"]["side"] == "PE" and st["sat_out"] is None  # 10 days: open
+    assert st["pos"]["key"].startswith("v0.2:PE|")
+
+
+def test_v02_cards_carry_its_tag_and_both_versions_run(monkeypatch, tmp_path):
+    from bots.tradegenome_sentinel.alerts import __main__ as loop
+    from bots.tradegenome_sentinel.alerts import store
+    fired = []
+    monkeypatch.setattr(loop, "fire", lambda m, kind, title, text, url, root, **kw: fired.append((title, kw)) or {})
+    io = FakeIo(_bars([(0, "PE"), (250, "CE"), (280, "PE")], ist_ms(2026, 12, 7, 10, 15)))
+    io.now_ms = ist_ms(2026, 12, 7, 10, 16)
+    state: dict = {}
+    loop.pass_rsi5232(store.MARKETS["nifty"], state, {}, datetime.fromtimestamp(io.now_ms / 1000, UTC), tmp_path, io=io)
+    assert set(state) >= {"rsi5232", "rsi5232_v02"} and state["rsi5232"]["pos"] and not state["rsi5232_v02"].get("pos")
+    assert [kw["card"]["id"].split("|")[1] for _, kw in fired] == ["PE"]  # only 0.1 joined; 0.2 sat out silently at start
+    assert R.card_head("NIFTY", "PE", io.now_ms, "v0.2").startswith("🟢 NIFTY · RSI 52/32 NIFTY options v0.2 · SELL PE")
+
+
+def test_v02_baseline_is_the_tested_rule_with_real_charges():
+    from bots.tradegenome_sentinel.strategies import tracker
+    st = tracker.find("rsi-5232-nifty-02")
+    assert st["version"] == "0.2" and st["engine"] == "rsi5232" and st["settings"]["skip_short_days"] == "5"
+    assert tracker.rsi5232_state_key(st) == "rsi5232_v02" and tracker.rsi5232_state_key(tracker.find("rsi-5232-nifty")) == "rsi5232"
+    base = tracker.baseline(st, "nifty")
+    assert base["stats"]["trades"] == 97 and base["stats"]["net_pts"] == 1534.55 and base["charges"] == "nse-opt-charges-2026-12-06"
+    rows = tracker.rsi5232_backtest_rows("nifty", "0.2")
+    assert sorted(rows) == list(range(1, 98))
+    for n, r in rows.items():
+        legs = R.backtest_legs(r)
+        assert min(lg["open_ms"] for lg in legs) == base["trades"][n - 1]["entry_ms"]
+        assert round(sum(lg["net_pts"] for lg in legs), 2) == float(base["trades"][n - 1]["net_pts"])
 

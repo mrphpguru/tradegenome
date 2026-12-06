@@ -348,8 +348,19 @@ def _px(lg: dict, at: str) -> str:
     return f"{p:.2f}{' last price' if how == 'ltp' else ''}{ba}"
 
 
-def card_head(label: str, side: str, ms: int) -> str:
-    return f"{'🔴' if side == 'CE' else '🟢'} {label} · {NAME} · SELL {side} · from {day_hm(ms)}"
+# the versions on paper side by side (doc 104 §7): state key in the alert store, card tag, version 0.2's sit-out rule
+VERSIONS = ({"version": "0.1", "state": "rsi5232", "tag": None, "skip_short_days": None},
+            {"version": "0.2", "state": "rsi5232_v02", "tag": "v0.2", "skip_short_days": 5})
+
+
+def card_head(label: str, side: str, ms: int, tag: str | None = None) -> str:
+    return f"{'🔴' if side == 'CE' else '🟢'} {label} · {NAME}{' ' + tag if tag else ''} · SELL {side} · from {day_hm(ms)}"
+
+
+def sit_out_text(label: str, sig: dict, gap: int, tag: str | None = None) -> str:
+    return (f"{label}: {NAME}{' ' + tag if tag else ''} · signal SELL {sig['side']} sat out (paper)\n"
+            f"RSI {sig['rsi']} at the {hm(sig['ms'])} candle close, only {gap} day{'s' if gap != 1 else ''} after the previous signal "
+            f"(version 0.2 sits out a signal that comes ≤ 5 days after the one before)\nNext: flat until the next signal")
 
 
 def open_text(label: str, pos: dict, sig: dict, joined: bool = False) -> str:
@@ -871,7 +882,8 @@ def story(trade: dict, bars: list[dict], daily: dict[str, dict[str, float]],
                       "series": [{"name": ("Sold " if lg["role"] == "sold" else "Insurance ") + _opt(lg), "tone": "hold" if lg["role"] == "sold" else "accent",
                                   "dash": lg["role"] != "sold", "points": [[p_[0], p_[1]] for p_ in px]} for lg, px in zip(legs, leg_px)]})
     tf = "1H" if (d1 - d0).days <= 6 else "4H"
-    return {"strategy": KIND, "name": f"{NAME} · " + (f"backtest trade {trade['n']}" if bt else "paper"),
+    vtag = f" v{trade['version']}" if trade.get("version") and trade["version"] != "0.1" else ""
+    return {"strategy": KIND, "name": f"{NAME}{vtag} · " + (f"backtest trade {trade['n']}" if bt else "paper"),
             "head": f"SELL {side} · {span} · {res_txt} (1 lot)", "side": "long" if put else "short",
             "tf": tf, "tf_ms": HOUR_MS if tf == "1H" else 4 * HOUR_MS, "frame": {"from_ms": fr0, "to_ms": fr1},
             "focus_ms": (bar_at[sig["ms"]]["open_ms"] if sig and sig["ms"] in bar_at else t0), "numbered": True,

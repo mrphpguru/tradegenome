@@ -95,8 +95,18 @@ def status(st: dict, bars: list[dict], now_ms: int) -> dict:
             "pending": (st.get("pending") or {}).get("what")}
 
 
-def step(st: dict, io, now_ms: int) -> list[dict]:
-    """One pass. Returns events for the cards: {"event": open|join|result|roll|hedge_roll|no_price, ...}."""
+def gap_days(sigs: list[dict], sig: dict) -> int | None:
+    """Calendar days between the IST day of the signal before `sig` and the IST day of `sig` (version 0.2's measure)."""
+    i = next((k for k, x in enumerate(sigs) if x["ms"] == sig["ms"]), None)
+    if not i:
+        return None
+    return (R.ist_date(sig["ms"]) - R.ist_date(sigs[i - 1]["ms"])).days
+
+
+def step(st: dict, io, now_ms: int, skip_short_days: int | None = None, tag: str | None = None) -> list[dict]:
+    """One pass. Returns events for the cards: {"event": open|join|result|roll|hedge_roll|no_price|sit_out, ...}.
+    `skip_short_days` (version 0.2, doc 104 §7): a signal that comes ≤ that many calendar days after the previous
+    signal closes the open position as usual but opens nothing — flat until the next signal, judged the same way."""
     cal = io.cal
     since = now_ms - R.WARM_DAYS * 86_400_000
     bars = R.final(io.hourly(since), now_ms)
@@ -108,14 +118,23 @@ def step(st: dict, io, now_ms: int) -> list[dict]:
     if not st.get("started"):
         st["started"], st["done_ms"] = True, bars[-1]["close_ms"]
         if not st.get("pos") and sigs:
-            st["pending"] = {"what": "join", "sig": sigs[-1]}
+            g = gap_days(sigs, sigs[-1]) if skip_short_days else None
+            if g is not None and g <= skip_short_days:  # 0.2: the running side came from a quick flip — start flat
+                st["sat_out"] = {"sig": sigs[-1], "gap_days": g, "ms": now_ms}
+            else:
+                st["pending"] = {"what": "join", "sig": sigs[-1]}
     new = [s for s in sigs if s["ms"] > st.get("done_ms", 0)]
     st["done_ms"] = bars[-1]["close_ms"]
     if new:
         sig = new[-1]
         held = (st.get("pos") or {}).get("side") or ((st.get("pending") or {}).get("sig") or {}).get("side")
-        if sig["side"] != held or (st.get("pending") or {}).get("what") == "join":
-            st["pending"] = {"what": "flip" if st.get("pos") else "open", "sig": sig, "skipped": len(new) - 1}
+        sat = (st.get("sat_out") or {}).get("sig", {}).get("side")
+        if sig["side"] != (held or sat) or (st.get("pending") or {}).get("what") == "join":
+            g = gap_days(sigs, sig) if skip_short_days else None
+            if g is not None and g <= skip_short_days:
+                st["pending"] = {"what": "sit_out", "sig": sig, "gap_days": g, "skipped": len(new) - 1}
+            else:
+                st["pending"] = {"what": "flip" if st.get("pos") else "open", "sig": sig, "skipped": len(new) - 1}
     d = R.ist_date(now_ms)
     month = d.strftime("%Y-%m")
     if (st.get("pos") and month not in (st.get("rolled") or []) and d == R.roll_day(d, cal)
@@ -125,6 +144,17 @@ def step(st: dict, io, now_ms: int) -> list[dict]:
         return events
     p = st["pending"]
     spot = bars[-1]["close"]
+    if p["what"] == "sit_out":  # 0.2: close what is open, open nothing
+        if st.get("pos"):
+            closed, ok = close_legs(io, st["pos"]["legs"], now_ms, "signal")
+            if not ok:
+                return _no_price(st, events, "closing the position")
+            trade = _finish(st, closed, now_ms, "opposite signal")
+            events.append({"event": "result", "trade": trade, "why": "opposite RSI signal"})
+        st["sat_out"] = {"sig": p["sig"], "gap_days": p["gap_days"], "ms": now_ms}
+        st["pending"] = None
+        events.append({"event": "sit_out", "sig": p["sig"], "gap_days": p["gap_days"]})
+        return events
     if p["what"] in ("flip", "open", "join"):
         if st.get("pos"):
             closed, ok = close_legs(io, st["pos"]["legs"], now_ms, "signal")
@@ -136,8 +166,8 @@ def step(st: dict, io, now_ms: int) -> list[dict]:
         if pos is None:
             st["pos"] = None
             return _no_price(st, events, why, side=p["sig"]["side"])
-        pos.update(key=R.key(p["sig"]["side"], p["sig"]["ms"]), since_ms=now_ms, signal=p["sig"], joined=p["what"] == "join")
-        st["pos"], st["pending"] = pos, None
+        pos.update(key=(f"{tag}:" if tag else "") + R.key(p["sig"]["side"], p["sig"]["ms"]), since_ms=now_ms, signal=p["sig"], joined=p["what"] == "join")
+        st["pos"], st["pending"], st["sat_out"] = pos, None, None
         events.append({"event": "join" if pos["joined"] else "open", "pos": pos, "sig": p["sig"]})
         return events
     if p["what"] == "roll":

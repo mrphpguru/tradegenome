@@ -450,7 +450,7 @@ function rsi5232BacktestCard(list) {
   const running = list.map((x) => (total += +x.net_pts * lots));
   const ist = (ms) => new Date(ms + 19800000).toISOString().slice(0, 10);
   const rows = list.map((x, i) => {
-    const sid = encodeURIComponent(`rsi5232|bt|${x.n}`), last = ist(x.exit_ms);
+    const sid = encodeURIComponent(x.story || `rsi5232|bt|${x.n}`), last = ist(x.exit_ms);  // 0.2: rsi5232|bt0.2|n
     const href = `./?mode=replay&date=${last}&story=${sid}`;  // older days' candles are read on request (6 Dec)
     return `<tr><td>${x.n}</td><td><a href="${href}" title="The whole position told on the NIFTY chart: signal, the options, every day held, the result">story ↗</a></td>` +
       `<td>${dt(x.entry_ms)}</td><td>${esc(x.side.toUpperCase())}</td><td>${dt(x.exit_ms)}</td>` +

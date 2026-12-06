@@ -49,7 +49,8 @@ sure, ask the owner. Mistake that created this page: [[feedback-check-existing-f
 Strategies on Sentinel (CoinDCX gold, silver, natgas, crude): EMA5 snap-back, EMA buy 15M, EMA200 trendline F1,
 FVG after CHoCH. **NIFTY: RSI 52/32 options on paper from 7 Dec 2026** (doc 104; the first option strategy: live Kotak
 option quotes + NSE daily closes `options/kotak_chain.py`, strike by delta `alerts/rsi5232.py` — extend these for the next
-option rule). Every RSI 52/32 trade has a plain-words Story (doc 104 §3, 6 Dec).
+option rule). Every RSI 52/32 trade has a plain-words Story (doc 104 §3, 6 Dec). **Version 0.2 (sit out the signal after a ≤5-day
+flip) runs on paper beside 0.1 from 7 Dec 2026** (doc 104 §7, registry `rsi-5232-nifty-02`; one engine, `rsi5232.VERSIONS`).
 T40 is the only live server.
 
 ## Designed, NOT built or not used (don't start a parallel version; ask the owner first)

@@ -315,10 +315,15 @@ def rsi5232_row(t: dict) -> dict:
             "joined": bool(t.get("joined")), "legs": t.get("legs"), "why": t.get("why"), "key": t.get("key")}
 
 
-def _rsi5232_paper(market: str) -> list[dict]:
+def rsi5232_state_key(st: dict) -> str:
+    """The alert store key of a version's paper record (alerts/rsi5232.VERSIONS): 0.1 'rsi5232', 0.2 'rsi5232_v02'."""
+    return next((v["state"] for v in rsi5232.VERSIONS if v["version"] == st["version"]), "rsi5232")
+
+
+def _rsi5232_paper(market: str, state_key: str = "rsi5232") -> list[dict]:
     from bots.tradegenome_sentinel.alerts import store  # noqa: PLC0415
     m = store.MARKETS.get(market)
-    r = ((store.load_state(m) or {}).get("rsi5232") or {}) if m else {}
+    r = ((store.load_state(m) or {}).get(state_key) or {}) if m else {}
     rows = [rsi5232_row(t) for t in r.get("trades") or []]
     if r.get("pos"):
         p = r["pos"]
@@ -330,7 +335,7 @@ def _rsi5232_paper(market: str) -> list[dict]:
 def _rsi5232_detail(st: dict, market: str, out: dict, base: dict | None, paper_rows=None) -> dict:
     lots, dp = rsi5232.LOT, 2
     out["units"] = RSI5232_UNITS
-    rows = _rsi5232_paper(market) if paper_rows is None else paper_rows
+    rows = _rsi5232_paper(market, rsi5232_state_key(st)) if paper_rows is None else paper_rows
     ms = st["markets"].get(market) or {}
     since = ist_midnight_ms(ms["since"]) if ms.get("since") else None
     first = min((x["entry_ms"] for x in rows), default=None)
@@ -349,20 +354,25 @@ def _rsi5232_detail(st: dict, market: str, out: dict, base: dict | None, paper_r
     out["sessions"] = {"note": "NSE has one session (09:15–15:30): no session table"}
     out["health"] = health(base["stats"], out["paper"]["stats"], fwd, True, None) if base else None
     if base:  # every backtest trade with its number: the Strategies page opens its Story view (doc 104 §3)
-        out["backtest_trades"] = [{**t, "n": i + 1} for i, t in enumerate(base["trades"])]
+        bt = "bt" if st["version"] == "0.1" else f"bt{st['version']}"  # story ids: rsi5232|bt|n (0.1), rsi5232|bt0.2|n
+        out["backtest_trades"] = [{**t, "n": i + 1, "story": f"rsi5232|{bt}|{i + 1}"} for i, t in enumerate(base["trades"])]
     return out
 
 
 def rsi5232_backtest_csv(st: dict, market: str) -> Path:
-    """The research backtest the baseline is built from (one row per leg, NSE closing prices, costs included)."""
-    return REPO / "docs/AiBot/TradeGenomeSentinel" / st["markets"][market]["research"] / "results/backtest_d30.csv"
+    """The research backtest the baseline is built from (one row per leg, NSE closing prices): the version's own file
+    (`backtest_csv` in its registry market) or the 0.1 study's results/backtest_d30.csv."""
+    ms = st["markets"][market]
+    if ms.get("backtest_csv"):
+        return REPO / "docs/AiBot/TradeGenomeSentinel" / ms["backtest_csv"]
+    return REPO / "docs/AiBot/TradeGenomeSentinel" / ms["research"] / "results/backtest_d30.csv"
 
 
-def rsi5232_backtest_rows(market: str) -> dict[int, list[dict]]:
+def rsi5232_backtest_rows(market: str, version: str = "0.1") -> dict[int, list[dict]]:
     """The backtest's legs by trade number (the CSV's `trade`; baseline trades are the same, in entry order) — the Story
-    view tells one of them (alerts/rsi5232.story)."""
+    view tells one of them (alerts/rsi5232.story). `version`: the registry entry of that RSI 52/32 version."""
     import csv  # noqa: PLC0415
-    st = next(s for s in registry()["strategies"] if s["engine"] == "rsi5232")
+    st = next(s for s in registry()["strategies"] if s["engine"] == "rsi5232" and s["version"] == version)
     by: dict[int, list[dict]] = {}
     for r in csv.DictReader(rsi5232_backtest_csv(st, market).read_text(encoding="utf-8").splitlines()):
         by.setdefault(int(r["trade"]), []).append(r)
