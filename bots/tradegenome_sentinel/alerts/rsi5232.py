@@ -820,6 +820,9 @@ def story(trade: dict, bars: list[dict], daily: dict[str, dict[str, float]],
     caps = intraday or {}
     hours = []
     prev_c = None
+    # each option's own price points over the trade (owner 6 Dec: "as the trade progresses I must see the options and the
+    # P&L"): its fills, every NSE close, and a live capture per hour where one exists — never a filled-in price
+    leg_px: list[list[list]] = [[[mark(lg["open_ms"]), lg["open_px"], "fill"]] for lg in legs]
     for b in bars:
         d = ist_date(b["open_ms"])
         if not (open_d <= d <= last_d):
@@ -831,17 +834,35 @@ def story(trade: dict, bars: list[dict], daily: dict[str, dict[str, float]],
         for lg in sorted(legs_on, key=lambda x: x["role"] != "sold"):
             nm = ("Sold " + word) if lg["role"] == "sold" else "Insurance"
             got = [c for c in caps.get(leg_key(lg), []) if b["open_ms"] <= c[0] < b["close_ms"]]
+            li = legs.index(lg)
             if b["close_ms"] >= day_close_ms(d) and (daily.get(d.isoformat()) or {}).get(leg_key(lg)) is not None:
                 opts.append([nm, daily[d.isoformat()][leg_key(lg)], "NSE close"])  # the day's last hour: the price the backtest uses
+                if mark(day_close_ms(d)) > leg_px[li][-1][0] and (not lg.get("close_ms") or day_close_ms(d) < lg["close_ms"]):
+                    leg_px[li].append([mark(day_close_ms(d)), daily[d.isoformat()][leg_key(lg)], "NSE close"])
             elif got:
                 opts.append([nm, got[-1][1], got[-1][2]])
+                if got[-1][0] > leg_px[li][-1][0]:
+                    leg_px[li].append([got[-1][0], got[-1][1], got[-1][2]])
             else:
                 opts.append([nm, None, None])
-        hours.append({"ms": b["open_ms"], "day": f"{d:%a %d %b}", "when": _when(b["close_ms"]).split(" · ")[1],
+        hours.append({"ms": b["open_ms"], "close_ms": b["close_ms"], "day": f"{d:%a %d %b}", "when": _when(b["close_ms"]).split(" · ")[1],
                       "open": b.get("open"), "high": b.get("high"), "low": b.get("low"), "close": b["close"],
                       "chg": None if prev_c is None else round(b["close"] - prev_c, 2),
                       "rsi": None if b.get("rsi") is None else round(b["rsi"], 2), "dist": round(dist(b["close"], k), 2), "k": k, "opts": opts})
         prev_c = b["close"]
+    for lg, px in zip(legs, leg_px):
+        if lg.get("close_ms") and lg.get("close_px") is not None:
+            px.append([mark(lg["close_ms"]), lg["close_px"], "fill"])
+    position = {"lot": lot, "side": side, "start_ms": mark(t0), "end_ms": mark(t1) if t1 else None, "net": net,
+                "legs": [{"name": _opt(lg), "role": lg["role"], "tag": "SOLD" if lg["role"] == "sold" else "BOUGHT",
+                          "open_ms": mark(lg["open_ms"]), "open_px": lg["open_px"],
+                          "close_ms": mark(lg["close_ms"]) if lg.get("close_ms") else None, "close_px": lg.get("close_px"),
+                          "gross": lg.get("gross_pts"), "prices": px} for lg, px in zip(legs, leg_px)],
+                "nifty": [[h["close_ms"], h["close"]] for h in hours]}
+    charts.insert(1, {"kind": "prices", "title": "Option prices day by day",
+                      "note": "Each option's price from its opening to its closing: NSE closing prices, plus the hours we captured live.",
+                      "series": [{"name": ("Sold " if lg["role"] == "sold" else "Insurance ") + _opt(lg), "tone": "hold" if lg["role"] == "sold" else "accent",
+                                  "dash": lg["role"] != "sold", "points": [[p_[0], p_[1]] for p_ in px]} for lg, px in zip(legs, leg_px)]})
     tf = "1H" if (d1 - d0).days <= 6 else "4H"
     return {"strategy": KIND, "name": f"{NAME} · " + (f"backtest trade {trade['n']}" if bt else "paper"),
             "head": f"SELL {side} · {span} · {res_txt} (1 lot)", "side": "long" if put else "short",
@@ -851,6 +872,6 @@ def story(trade: dict, bars: list[dict], daily: dict[str, dict[str, float]],
             "series": [], "levels": [], "path": [], "now": None, "checks": checks, "facts": facts,
             "bet": bet, "result": result, "legs": leg_table, "charts": charts, "words": words,
             "net_pts": net, "net_inr": None if net is None else round(net * lot, 2), "source": trade["source"], "n": trade.get("n"),
-            "no_bells": bt, "key_days": KEY_DAYS_VERSION, "hours": hours,
+            "no_bells": bt, "key_days": KEY_DAYS_VERSION, "hours": hours, "position": position,
             "hours_note": ("Option prices each hour only where we captured them live (Kotak / SmartAPI, nearest expiries, from Jun 2026); "
                            "the day's last hour shows NSE's closing price; '—' = no price for that hour.")}  # a backtest trade rang no phone: the panel leaves out doc 102's ring / silent tags

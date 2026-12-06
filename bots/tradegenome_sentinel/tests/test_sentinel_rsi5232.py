@@ -383,3 +383,21 @@ def test_intraday_prices_are_read_per_contract_while_held_kotak_first():
     out = kotak_chain.captured(conn, [("2027-03-30", 22000.0, "PE", ist_ms(2026, 10, 12, 9, 15), ist_ms(2026, 10, 30, 15, 31))])
     assert out == {"2027-03-30|22000|PE": [(ist_ms(2026, 10, 14, 10, 40) + 5_000, 302.0, "kotak")]}  # Kotak wins its minute; no 0 / empty prices
     assert Cur.q[0][0:3] == ("NIFTY", "2027-03-30", kotak_chain.INTRADAY_SOURCES) and Cur.q[0][3] == "2026-10-12 03:45:00"
+
+
+def test_the_position_at_any_time_is_built_from_real_prices_and_closes_at_the_backtest_numbers():
+    """Owner 6 Dec 2026: "as the trade progresses I must see the options and the P&L". Each option's price points run from
+    its opening fill to its closing fill, in time order, only real prices (fills, NSE closes, captures); at the close the
+    gross P&L equals the legs' and the result equals the backtest file."""
+    rows, st = _story149()
+    P = st["position"]
+    assert P["lot"] == 65 and P["net"] == -63.27 and P["start_ms"] < P["end_ms"]
+    for lg in P["legs"]:
+        px = lg["prices"]
+        assert px[0] == [lg["open_ms"], lg["open_px"], "fill"] and px[-1] == [lg["close_ms"], lg["close_px"], "fill"]
+        assert [p[0] for p in px] == sorted(p[0] for p in px) and {p[2] for p in px} <= {"fill", "NSE close", "kotak", "smartapi"}
+        assert round((lg["open_px"] - px[-1][1]) if lg["role"] == "sold" else (px[-1][1] - lg["open_px"]), 2) == lg["gross"]
+    assert round(sum(lg["gross"] for lg in P["legs"]), 2) == -53.25  # before charges; −63.27 after (the CSV)
+    sold = next(lg for lg in P["legs"] if lg["role"] == "sold")
+    assert [p[1] for p in sold["prices"]] == [498.3, 426.4, 724.6]  # 17 Mar fill, 18 Mar NSE close, 19 Mar fill
+    assert st["charts"][1]["kind"] == "prices" and len(st["charts"][1]["series"]) == 3
