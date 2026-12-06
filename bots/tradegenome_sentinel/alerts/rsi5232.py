@@ -396,6 +396,10 @@ def no_price_text(label: str, side: str, what: str) -> str:
 # words, charts. Facts only: every number comes from the legs, the NSE closing prices and the hourly candles passed in.
 
 STORY_PHASES = ("setup", "entered", "ended")
+# Key days (owner 6 Dec 2026: "long trades: the important days, but sometimes day by day, hour by hour"). Version keydays-0.1:
+# the signal, the opening, every roll, the exit and the close always; a held day when NIFTY moved or opened ≥ BIG_MOVE_PCT
+# from the day before, the closest close to the sold strike, and the best and worst days for the money (before charges).
+KEY_DAYS_VERSION, BIG_MOVE_PCT = "keydays-0.1", 1.5
 WHY_ROLL = {"hedge_roll": "hedge", "roll": "sold"}
 
 
@@ -471,11 +475,13 @@ def _gross(lg: dict, price: float) -> float:
     return (lg["open_px"] - price) if lg["role"] == "sold" else (price - lg["open_px"])
 
 
-def story(trade: dict, bars: list[dict], daily: dict[str, dict[str, float]]) -> dict:
+def story(trade: dict, bars: list[dict], daily: dict[str, dict[str, float]],
+          intraday: dict[str, list[tuple[int, float, str]]] | None = None) -> dict:
     """The Story view of one RSI 52/32 position.
     trade: {source 'backtest' | 'paper', n (backtest trade number) | None, side 'PE' | 'CE', legs (paper shape, rolls
     included, oldest first), joined}. bars: NIFTY hourly candles (open / high / low / close), from well before the
-    entry (the RSI needs ~100 candles) to the end. daily: {'YYYY-MM-DD': {leg_key: NSE closing price}}."""
+    entry (the RSI needs ~100 candles) to the end. daily: {'YYYY-MM-DD': {leg_key: NSE closing price}}.
+    intraday: {leg_key: [(ms, price, source)]} — the live captures where they exist (hour by hour); never filled in."""
     legs, side, bt = trade["legs"], trade["side"], trade["source"] == "backtest"
     put = side == "PE"
     word = "put" if put else "call"
@@ -541,9 +547,10 @@ def story(trade: dict, bars: list[dict], daily: dict[str, dict[str, float]]) -> 
 
     steps: list[dict] = []
 
-    def step(name, phase, at, price, text, facts, ring=False, pos=None, when_ms=None):
+    def step(name, phase, at, price, text, facts, ring=False, pos=None, when_ms=None, meta=None):
         steps.append({"n": len(steps) + 1, "step": name, "phase": phase, "at": at, "ms": at, "tf": "1H", "price": price, "when": _when(when_ms or (at + 60_000 if bt else at)),
-                      "pos": pos or ("above" if put else "below"), "ring": ring, "text": text, "now": text, "facts": facts})
+                      "pos": pos or ("above" if put else "below"), "ring": ring, "text": text, "now": text, "facts": facts,
+                      "key": meta is None or bool(meta.get("roll")), "why": [], "_m": meta})
 
     open_d = ist_date(t0)
     # ① the signal
@@ -608,7 +615,13 @@ def story(trade: dict, bars: list[dict], daily: dict[str, dict[str, float]]) -> 
                 text += f" and bought the {_opt(new, True)} at ₹{_p2(new['open_px'])}." if new else "."
         mny = money(d)
         f.append(["Money now", "—" if mny is None else inr(mny * lot), 0 if mny is None else (1 if mny > 0 else -1 if mny < 0 else 0)])
-        step("Rolled" if ring else "Held", "entered", mark(day_close_ms(d)), c, text, f, ring=ring)
+        gap_v = (days[d][0].get("open") - pc) if (pc is not None and days[d][0].get("open") is not None) else None
+        step("Rolled" if ring else "Held", "entered", mark(day_close_ms(d)), c, text, f, ring=ring,
+             meta={"roll": ring, "close": c, "chg_pct": None if pc is None else (c - pc) / pc * 100, "chg": None if pc is None else c - pc,
+                   "gap_pct": None if gap_v is None else gap_v / pc * 100, "gap": gap_v,
+                   "dist": dist(c, next((lg["strike"] for lg in active(d) if lg["role"] == "sold"), sold0["strike"])),
+                   "k": next((lg["strike"] for lg in active(d) if lg["role"] == "sold"), sold0["strike"]),
+                   "money": None if mny is None else mny * lot})
     # ④ the exit signal
     if ext is not None:
         eb = bar_at.get(ext["ms"])
@@ -645,6 +658,45 @@ def story(trade: dict, bars: list[dict], daily: dict[str, dict[str, float]]) -> 
              [["NIFTY", _p2(c) if c else "—"]] + [[("Sold " + word) if lg["role"] == "sold" else "Insurance",
                                                      f"{_p2(lg['close_px'])} ({pts(lg['gross_pts'])})"] for lg in sorted(fin, key=lambda x: x["role"] != "sold")]
              + [["Result", inr(net * lot), 1 if net > 0 else -1 if net < 0 else 0]], ring=True)
+    # key days (KEY_DAYS_VERSION): why each held day is worth reading, and what the quiet days between them did
+    held_steps = [x for x in steps if x["_m"] is not None]
+    for x in held_steps:
+        m_ = x["_m"]
+        if m_["chg_pct"] is not None and abs(m_["chg_pct"]) >= BIG_MOVE_PCT:
+            x["why"].append(f"Big move: NIFTY {'rose' if m_['chg'] > 0 else 'fell'} {_n_pts(m_['chg'])} ({abs(m_['chg_pct']):.1f}%) in a day.")
+        if m_["gap_pct"] is not None and abs(m_["gap_pct"]) >= BIG_MOVE_PCT:
+            x["why"].append(f"Big gap: NIFTY opened {_n_pts(m_['gap'])} ({abs(m_['gap_pct']):.1f}%) {'above' if m_['gap'] > 0 else 'below'} the day before's close.")
+    if held_steps:
+        near = min(held_steps, key=lambda x: x["_m"]["dist"])
+        near["why"].append(f"The closest NIFTY came to our {near['_m']['k']:,.0f} at a day's close: {dist_text(near['_m']['close'], near['_m']['k'])}.")
+        with_m = [x for x in held_steps if x["_m"]["money"] is not None]
+        if with_m:
+            best, worst = max(with_m, key=lambda x: x["_m"]["money"]), min(with_m, key=lambda x: x["_m"]["money"])
+            if best["_m"]["money"] > 0:
+                best["why"].append(f"The best day for the money while held: {inr(best['_m']['money'])} if closed that evening (before charges).")
+            if worst["_m"]["money"] < 0:
+                worst["why"].append(f"The worst day for the money while held: {inr(worst['_m']['money'])} if closed that evening (before charges).")
+    for x in held_steps:
+        if x["why"]:
+            x["key"] = True
+        if x["_m"]["roll"]:
+            x["why"].insert(0, "Roll day: the rule changes an option.")
+    quiet: list[dict] = []
+    for x in steps:
+        if not x["key"]:
+            quiet.append(x)
+            continue
+        if quiet:
+            cl = [q["_m"]["close"] for q in quiet]
+            mo = [q["_m"]["money"] for q in quiet if q["_m"]["money"] is not None]
+            if len(quiet) == 1:
+                x["quiet"] = (f"1 quiet day before this: NIFTY closed at {_p2(cl[0])}" + (f"; money {inr(mo[0])} (before charges)." if mo else "."))
+            else:
+                x["quiet"] = (f"{len(quiet)} quiet days before this: NIFTY closed between {_p2(min(cl))} and {_p2(max(cl))}"
+                              + (f"; money between {inr(min(mo))} and {inr(max(mo))} (before charges)." if mo else "."))
+            quiet = []
+    for x in steps:
+        del x["_m"]
     # the chart: each option's strike from its opening candle to its closing candle (doc 102: no endless lines)
     lines = []
     for lg in legs:
@@ -762,6 +814,34 @@ def story(trade: dict, bars: list[dict], daily: dict[str, dict[str, float]]) -> 
         now_line = steps[-1]["text"] if steps else "Open."
     if steps:
         steps[-1] = {**steps[-1], "now": now_line}
+    # hour by hour (owner 6 Dec: "sometimes day by day, hours by hours"): NIFTY's 1H candles over the trade with the RSI,
+    # the distance to the sold strike and each option's price where one exists — a live capture inside that hour, the
+    # NSE close on the day's last candle, else none (the page says so; nothing is filled in)
+    caps = intraday or {}
+    hours = []
+    prev_c = None
+    for b in bars:
+        d = ist_date(b["open_ms"])
+        if not (open_d <= d <= last_d):
+            prev_c = b["close"]
+            continue
+        k = next((lg["strike"] for lg in active(d) if lg["role"] == "sold"), sold0["strike"])
+        opts = []
+        legs_on = [lg for lg in legs if lg["open_ms"] - 60_000 <= b["close_ms"] and (not lg.get("close_ms") or lg["close_ms"] > b["open_ms"])]
+        for lg in sorted(legs_on, key=lambda x: x["role"] != "sold"):
+            nm = ("Sold " + word) if lg["role"] == "sold" else "Insurance"
+            got = [c for c in caps.get(leg_key(lg), []) if b["open_ms"] <= c[0] < b["close_ms"]]
+            if got:
+                opts.append([nm, got[-1][1], got[-1][2]])
+            elif b["close_ms"] >= day_close_ms(d) and (daily.get(d.isoformat()) or {}).get(leg_key(lg)) is not None:
+                opts.append([nm, daily[d.isoformat()][leg_key(lg)], "NSE close"])
+            else:
+                opts.append([nm, None, None])
+        hours.append({"ms": b["open_ms"], "day": f"{d:%a %d %b}", "when": _when(b["close_ms"]).split(" · ")[1],
+                      "open": b.get("open"), "high": b.get("high"), "low": b.get("low"), "close": b["close"],
+                      "chg": None if prev_c is None else round(b["close"] - prev_c, 2),
+                      "rsi": None if b.get("rsi") is None else round(b["rsi"], 2), "dist": round(dist(b["close"], k), 2), "k": k, "opts": opts})
+        prev_c = b["close"]
     tf = "1H" if (d1 - d0).days <= 6 else "4H"
     return {"strategy": KIND, "name": f"{NAME} · " + (f"backtest trade {trade['n']}" if bt else "paper"),
             "head": f"SELL {side} · {span} · {res_txt} (1 lot)", "side": "long" if put else "short",
@@ -771,4 +851,6 @@ def story(trade: dict, bars: list[dict], daily: dict[str, dict[str, float]]) -> 
             "series": [], "levels": [], "path": [], "now": None, "checks": checks, "facts": facts,
             "bet": bet, "result": result, "legs": leg_table, "charts": charts, "words": words,
             "net_pts": net, "net_inr": None if net is None else round(net * lot, 2), "source": trade["source"], "n": trade.get("n"),
-            "no_bells": bt}  # a backtest trade rang no phone: the panel leaves out doc 102's ring / silent tags
+            "no_bells": bt, "key_days": KEY_DAYS_VERSION, "hours": hours,
+            "hours_note": ("Option prices each hour only where we captured them live (Kotak / SmartAPI, nearest expiries, from Jun 2026); "
+                           "the day's last hour shows NSE's closing price; '—' = no price for that hour.")}  # a backtest trade rang no phone: the panel leaves out doc 102's ring / silent tags

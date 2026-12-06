@@ -746,11 +746,15 @@ class Handler(BaseHTTPRequestHandler):
             rows = instrument_bars.minutes(conn, m.pair, t0 - 90 * 86_400_000, t1 + 2 * 86_400_000)
             bars = rsi5232.hourly({int(r[0]): tuple(float(x) for x in r[1:5]) for r in rows}, calendars.current())
             del rows
-            daily = kotak_chain.closes(conn, [(lg["expiry"], lg["strike"], lg["typ"]) for lg in trade["legs"]],
-                                       rsi5232.ist_date(t0), rsi5232.ist_date(t1))
+            contracts = [(lg["expiry"], lg["strike"], lg["typ"]) for lg in trade["legs"]]
+            daily = kotak_chain.closes(conn, contracts, rsi5232.ist_date(t0), rsi5232.ist_date(t1))
+            # hour by hour, where captured: each contract only while it was held (from its opening day's 09:15)
+            day0 = lambda ms: ms - (ms + 19_800_000) % 86_400_000 + 33_300_000  # noqa: E731 - 09:15 IST of ms's IST day
+            intraday = kotak_chain.captured(conn, [(lg["expiry"], lg["strike"], lg["typ"], day0(lg["open_ms"]),
+                                                    (lg.get("close_ms") or int(now * 1000)) + 60_000) for lg in trade["legs"]])
         finally:
             conn.close()
-        st = rsi5232.story(trade, bars, daily)
+        st = rsi5232.story(trade, bars, daily, intraday)
         first = p.viewer_from or p.history_start
         if t0 < int(first.timestamp() * 1000):
             st["note"] = (f"This trade is older than the chart's candles (from {first:%d %b %Y}): the story, the prices and the "

@@ -328,3 +328,58 @@ def test_the_paper_card_opens_its_story():
     from bots.tradegenome_sentinel.alerts import cards
     assert "rsi5232" in cards.STORY_KINDS
     assert cards.story_url("rsi5232|PE|1", "https://x/s/nifty/?mode=live") == "https://x/s/nifty/?mode=live&story=rsi5232%7CPE%7C1"
+
+
+def test_a_long_trade_reads_by_its_key_days_and_says_why():
+    """Owner 6 Dec 2026: the important days by default (KEY_DAYS_VERSION), each with why; quiet days summed up; every
+    day and hour by hour still there."""
+    legs = [R.leg("sold", "PE", date(2027, 3, 30), 22_000.0, None, ist_ms(2026, 10, 12, 15, 29), {"bid": 300.0}),
+            R.leg("hedge", "PE", date(2026, 11, 24), 21_500.0, None, ist_ms(2026, 10, 12, 15, 29), {"ask": 40.0})]
+    m = _minutes_with_signals(date(2026, 8, 24), date(2026, 10, 30), (date(2026, 10, 12), 9, 15), (date(2099, 1, 1), 9, 15))
+    big = ist_ms(2026, 10, 21, 13, 15)  # one hour on Wed 21 Oct: NIFTY falls 500 (499 with that hour's −1 step, 2.2 %) and stays there
+    for t in sorted(m):
+        if t >= big:
+            o, h, lo, c = m[t]
+            m[t] = (o - 500, h - 500, lo - 500, c - 500)
+    bars = R.hourly(m, CAL)
+    daily = {f"2026-10-{d:02d}": {"2027-03-30|22000|PE": 300.0 + d, "2026-11-24|21500|PE": 40.0} for d in range(13, 31)}
+    caps = {"2027-03-30|22000|PE": [(ist_ms(2026, 10, 14, 10, 40), 301.5, "kotak")]}
+    st = R.story({"source": "paper", "n": None, "side": "PE", "legs": legs, "spot": 23_000.0}, bars, daily, caps)
+    s = st["steps"]
+    keys = [x for x in s if x["key"]]
+    assert st["key_days"] == R.KEY_DAYS_VERSION and len(s) > len(keys) >= 3
+    drop = next(x for x in s if x["when"].startswith("Wed 21 Oct"))
+    assert drop["key"] and any(w.startswith("Big move: NIFTY fell 499 points (2.2%)") for w in drop["why"])
+    assert any("quiet day" in (x.get("quiet") or "") for x in keys)
+    assert all(not x["why"] for x in s if not x["key"])
+    # hour by hour: a live capture inside its hour, NSE's close on the day's last hour, "none" otherwise — never filled in
+    h14 = [h for h in st["hours"] if h["day"] == "Wed 14 Oct"]
+    assert [h["when"] for h in h14][:2] == ["10:15 AM", "11:15 AM"] and len(h14) == 7
+    assert h14[1]["opts"][0] == ["Sold put", 301.5, "kotak"] and h14[0]["opts"][0] == ["Sold put", None, None]
+    assert h14[-1]["opts"][0] == ["Sold put", 314.0, "NSE close"] and "never" not in st["hours_note"]
+    assert all(h["rsi"] is not None and h["k"] == 22_000.0 for h in st["hours"])
+
+
+def test_intraday_prices_are_read_per_contract_while_held_kotak_first():
+    from bots.tradegenome_sentinel.options import kotak_chain
+
+    class Cur:
+        q = []
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def execute(self, sql, args):
+            Cur.q.append(args)
+
+        def fetchall(self):
+            t = ist_ms(2026, 10, 14, 10, 40)
+            return [(t, 301.5, "smartapi"), (t + 5_000, 302.0, "kotak"), (t + 60_000, None, "kotak"), (t + 120_000, 0, "smartapi")]
+
+    conn = type("C", (), {"cursor": lambda self: Cur()})()
+    out = kotak_chain.captured(conn, [("2027-03-30", 22000.0, "PE", ist_ms(2026, 10, 12, 9, 15), ist_ms(2026, 10, 30, 15, 31))])
+    assert out == {"2027-03-30|22000|PE": [(ist_ms(2026, 10, 14, 10, 40) + 5_000, 302.0, "kotak")]}  # Kotak wins its minute; no 0 / empty prices
+    assert Cur.q[0][0:3] == ("NIFTY", "2027-03-30", kotak_chain.INTRADAY_SOURCES) and Cur.q[0][3] == "2026-10-12 03:45:00"

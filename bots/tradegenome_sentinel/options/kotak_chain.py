@@ -5,7 +5,8 @@
   · prices: the Kotak sidecar's POST /quotes (live price, open interest, 5-level depth); its address and key come from
     Laravel's .env (KOTAK_SIDECAR_URL / KOTAK_SIDECAR_SECRET), never from source.
   · daily closes: NSE bhavcopy (Laravel's `option_chain_captures` source=bhavcopy ⨝ `option_chain_strikes`, written by
-    `market:backfill-bhavcopy`) — the day-by-day prices of a trade's story (`closes`).
+    `market:backfill-bhavcopy`) — the day-by-day prices of a trade's story (`closes`); intraday captures (source kotak /
+    smartapi, the nearest expiries from Jun 2026) — its hour-by-hour prices where they exist (`captured`).
 A quote here is {"token", "symbol", "ltp", "bid", "ask", "bid_qty", "ask_qty", "oi"}; bid / ask are None when the
 book side is empty.
 """
@@ -120,4 +121,37 @@ def closes(conn, contracts: list[tuple[str, float, str]], d0: date, d1: date) ->
             for d, px in c.fetchall():
                 if px is not None:
                     out.setdefault(str(d)[:10], {})[f"{e}|{float(k):.0f}|{typ}"] = float(px)
+    return out
+
+
+INTRADAY_SOURCES = ("kotak", "smartapi")  # Kotak first (primary), SmartAPI where Kotak has no capture that minute
+
+
+def captured(conn, contracts: list[tuple[str, float, str, int, int]]) -> dict[str, list[tuple[int, float, str]]]:
+    """Intraday last prices of the given contracts (expiry, strike, typ, since_ms, until_ms: the time each was held) as
+    captured live (option_chain_captures, sources INTRADAY_SOURCES): {'<expiry>|<strike>|<typ>': [(ms, price, source)]}
+    oldest first, one per minute (Kotak's when both have it). Most far (quarterly) contracts have none: only the nearest
+    expiries are captured."""
+    from datetime import UTC, datetime  # noqa: PLC0415
+    out: dict[str, list[tuple[int, float, str]]] = {}
+    with conn.cursor() as c:
+        for e, k, typ, since_ms, until_ms in sorted(set(contracts)):
+            lo = datetime.fromtimestamp(since_ms / 1000, UTC).strftime("%Y-%m-%d %H:%M:%S")
+            hi = datetime.fromtimestamp(until_ms / 1000, UTC).strftime("%Y-%m-%d %H:%M:%S")
+            col = "pe_ltp" if typ == "PE" else "ce_ltp"
+            c.execute(f"SELECT TIMESTAMPDIFF(SECOND, '1970-01-01 00:00:00', cc.captured_at) * 1000, s.{col}, cc.source "
+                      "FROM option_chain_captures cc JOIN option_chain_strikes s ON s.capture_id = cc.id "
+                      "WHERE cc.underlying=%s AND cc.expiry_date=%s AND cc.source IN %s AND cc.captured_at >= %s "
+                      "AND cc.captured_at < %s AND s.strike=%s ORDER BY cc.captured_at",
+                      (UNDERLYING, e, INTRADAY_SOURCES, lo, hi, k))
+            by_min: dict[int, tuple[int, float, str]] = {}
+            for ms, px, src in c.fetchall():
+                if px is None or float(px) <= 0:
+                    continue
+                m = int(ms) // 60_000 * 60_000
+                if m not in by_min or (src == "kotak" and by_min[m][2] != "kotak"):
+                    by_min[m] = (int(ms), float(px), str(src))
+            if by_min:
+                key = f"{e}|{float(k):.0f}|{typ}"
+                out[key] = sorted({**{x[0]: x for x in out.get(key, [])}, **{x[0]: x for x in by_min.values()}}.values())
     return out

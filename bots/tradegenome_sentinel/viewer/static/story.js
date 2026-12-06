@@ -69,7 +69,9 @@ const Story = (() => {
       setTimeout(() => { cover(null); if (typeof alertShowCard === "function") alertShowCard(id); }, 2200);
       return false;
     }
-    st = { id, story, back: S.view === "story" ? (st && st.back) || "trading" : S.view, layers: new Set(LAYERS.map(([k]) => k)), sel: null, timer: null, simple: true };
+    st = { id, story, back: S.view === "story" ? (st && st.back) || "trading" : S.view, layers: new Set(LAYERS.map(([k]) => k)), sel: null, timer: null, simple: true,
+      full: story.steps, view: story.key_days ? "key" : "all", hsel: null };
+    applyView();
     S.view = "story";
     document.body.classList.add("story");
     if (typeof fitMark === "function") fitMark();  // the price axis keeps the story's entry on screen
@@ -92,7 +94,7 @@ const Story = (() => {
 
   async function refresh() {
     if (!st || S.mode !== "live") return;
-    try { st.story = await fetchStory(st.id); render(); panel(); } catch { /* keep the last story */ }
+    try { st.story = await fetchStory(st.id); st.full = st.story.steps; applyView(); render(); panel(); } catch { /* keep the last story */ }
   }
 
   function close() {
@@ -108,6 +110,24 @@ const Story = (() => {
   }
 
   function on() { return !!st && S.view === "story"; }
+
+  // owner 6 Dec 2026: a long trade reads by its key days (the engine marks them and says why); "Every day" and "Hour by
+  // hour" when wanted. Key days are numbered 1, 2, 3 … in their own view so the marks on the chart match the list.
+  function applyView() {
+    if (!st || !st.full) return;
+    st.story.steps = st.view === "all" || !st.story.key_days ? st.full : st.full.filter((x) => x.key).map((x, i) => ({ ...x, n: i + 1 }));
+  }
+
+  // one hour of the hour-by-hour list: its 1H candle, zoomed and marked
+  function focusMs(ms) {
+    if (!st) return;
+    st.sel = null; st.hsel = ms;
+    if (S.tf !== "1H") selectTfFromPanel("1H");
+    render();
+    const at = ms / 1000, idx = (S.drawn || []).findIndex((d) => d.t <= at && at < d.t + 3600);
+    if (idx >= 0) { try { chart.timeScale().setVisibleLogicalRange({ from: idx - 30, to: idx + 20 }); } catch { /* none */ } }
+    panel();
+  }
 
   // the whole trade on screen: from a little before the line's first point to now / the exit
   function frame(whole = false) {
@@ -395,7 +415,7 @@ const Story = (() => {
       }
     }
     sign(ctx);
-    const sel = st.sel != null ? s.steps[st.sel] : null;  // the step picked in the list: a band on its candle
+    const sel = st.sel != null ? s.steps[st.sel] : st.hsel != null ? { at: st.hsel } : null;  // the step / hour picked in the list: a band on its candle
     if (sel) {
       const x = xs(sel.at || sel.ms);
       if (x !== null) { ctx.fillStyle = PAL.a("accent", 0.16); ctx.fillRect(x - 6, 0, 12, ctx.canvas.height); }
@@ -508,6 +528,26 @@ const Story = (() => {
     return `<div class="stsec">${esc(c.title)}</div><svg class="stchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(c.title)}">${body}</svg>`;
   }
 
+  // hour by hour: NIFTY's 1H candles over the trade, grouped by day — close, change, RSI, distance to the sold strike, each
+  // option's price only where one exists (a live capture that hour, or NSE's close on the last hour); "—" otherwise
+  function hoursHtml(s) {
+    const H = s.hours || [];
+    if (!H.length) return '<p class="stfoot">No hourly candles for this trade.</p>';
+    const days = [];
+    for (const h of H) { const d = days[days.length - 1]; if (!d || d.day !== h.day) days.push({ day: h.day, rows: [h] }); else d.rows.push(h); }
+    const f2 = (v) => (+v).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const where = (h) => { const safe = h.dist >= 0, w = s.side === "short" ? (safe ? "below" : "above") : (safe ? "above" : "below");
+      return `${Math.round(Math.abs(h.dist)).toLocaleString("en-IN")} ${w} ${Math.round(h.k).toLocaleString("en-IN")}`; };
+    const opt = (o) => `<span>${esc(o[0])} <b>${o[1] == null ? "—" : f2(o[1])}</b>${o[1] != null && o[2] ? ` <small>${esc(o[2] === "NSE close" ? "NSE close" : o[2] === "kotak" ? "Kotak" : "SmartAPI")}</small>` : ""}</span>`;
+    const row = (h) => `<button type="button" class="sthour${st.hsel === h.ms ? " on" : ""}" data-hms="${h.ms}"><span class="t">${esc(h.when)}</span>` +
+      `<span>NIFTY <b>${f2(h.close)}</b>${h.chg == null ? "" : ` <small class="${tone(h.chg)}">${h.chg > 0 ? "+" : h.chg < 0 ? "−" : ""}${Math.abs(h.chg).toFixed(0)}</small>`}</span>` +
+      `<span>RSI <b>${h.rsi == null ? "—" : h.rsi.toFixed(1)}</b></span><span>${esc(where(h))}</span>${h.opts.map(opt).join("")}</button>`;
+    return `<p class="stfoot">${esc(s.hours_note)}</p>` + days.map((d, i) => {
+      const c = d.rows[d.rows.length - 1], open = i === 0 || d.rows.some((h) => h.ms === st.hsel);
+      return `<details class="stday"${open ? " open" : ""}><summary><b>${esc(d.day)}</b> · NIFTY ${f2(c.close)} · ${esc(where(c))}</summary>${d.rows.map(row).join("")}</details>`;
+    }).join("");
+  }
+
   function panel() {
     const p = document.getElementById("storypanel");
     if (!p) return;
@@ -519,9 +559,11 @@ const Story = (() => {
       if (x.phase) lastPh = x.phase;
       // a story over several days names the day of each step (x.when, e.g. "Tue 17 Mar · 2:15 PM") and its numbers (x.facts)
       const facts = (x.facts || []).map(([k, v, t]) => `<span>${esc(k)}<b class="${t > 0 ? "up" : t < 0 ? "dn" : ""}">${esc(v)}</b></span>`).join("");
-      return grp + `<button type="button" class="ststep${x.when ? " w" : ""}${i === st.sel ? " on" : ""}${seen(x.at || x.ms) ? "" : " later"}" data-i="${i}">` +
+      const quiet = st.view === "key" && x.quiet ? `<div class="stquiet">${esc(x.quiet)}</div>` : "";
+      const why = x.why && x.why.length ? `<span class="stwhy"><b>Why this day:</b> ${esc(x.why.join(" "))}</span>` : "";
+      return grp + quiet + `<button type="button" class="ststep${x.when ? " w" : ""}${i === st.sel ? " on" : ""}${seen(x.at || x.ms) ? "" : " later"}" data-i="${i}">` +
         `<span class="t">${x.n ? `<b class="stn">${x.n}</b> ` : ""}${esc(x.when || hm(x.at || x.ms))}</span><b>${esc(x.step)}${s.numbered && !s.no_bells ? ` <span class="stbell${x.ring ? " ring" : ""}">${x.ring ? "🔔 phone" : "silent"}</span>` : ""}</b>` +
-        `<span class="d">${esc(x.text)}</span>${facts ? `<span class="stfx">${facts}</span>` : ""}</button>`;
+        `<span class="d">${esc(x.text)}</span>${why}${facts ? `<span class="stfx">${facts}</span>` : ""}</button>`;
     }).join("");
     const cur = curStep(), reached = new Set(seenSteps().map((x) => x.phase));
     const phaseBar = s.numbered ? `<div class="stphases">${s.phases.map((k) => `<span class="stph${cur && k === cur.phase ? " cur" : reached.has(k) ? " done" : cur && cur.phase === "ended" ? " never" : ""}">${PH[k]}</span>`).join("")}</div>` +
@@ -537,7 +579,11 @@ const Story = (() => {
       (s.not_a_setup ? '<div class="stnas">⚪ Not a setup: the rule refused it. Everything after the confirm is followed as if taken, recorded only.</div>' : "") +
       (s.now && live ? `<div class="stnow"><b class="${s.now.r >= 0 ? "up" : "dn"}">${s.now.r >= 0 ? "+" : ""}${s.now.r.toFixed(2)}R</b> open · best +${s.now.best_r.toFixed(2)}R · SL ${s.now.sl.toFixed(2)}</div>` : "") +
       `<div class="stbtns"><button type="button" data-act="replay">▶ Replay from the setup</button>${live ? "" : '<button type="button" data-act="live">● Live</button>'}<button type="button" data-act="frame">Whole trade</button>${s.numbered ? `<button type="button" data-act="simple">${st.simple ? "Simple" : "Full"}</button>` : ""}</div>` +
-      `<div class="stsec">The story <small>tap a step: its candle</small></div><div class="ststeps">${steps}</div>` +
+      (s.key_days ? `<div class="stsec">The story <small>${st.view === "hours" ? "tap an hour: its candle" : "tap a step: its candle"}</small></div>` +
+        `<div class="stview" role="group" aria-label="How much of the story">${[["key", `Key days (${st.full.filter((x) => x.key).length})`], ["all", `Every day (${st.full.length})`], ["hours", "Hour by hour"]]
+          .map(([v, t]) => `<button type="button" data-act="view" data-v="${v}" aria-pressed="${st.view === v}" class="${st.view === v ? "on" : ""}">${esc(t)}</button>`).join("")}</div>` +
+        (st.view === "hours" ? hoursHtml(s) : `<div class="ststeps">${steps}</div>`)
+        : `<div class="stsec">The story <small>tap a step: its candle</small></div><div class="ststeps">${steps}</div>`) +
       resultHtml(s) + (s.charts || []).map(chartHtml).join("") + legsHtml(s) +
       `<div class="stsec">What the rule saw</div><ul class="stchecks">${checks}</ul>` +
       (facts ? `<div class="stsec">Facts</div><div class="stfacts">${facts}</div>` : "") +
@@ -551,8 +597,15 @@ const Story = (() => {
     p.onclick = (e) => {
       const b = e.target.closest("[data-i]");
       if (b) { focus(+b.dataset.i); return; }
+      const hb = e.target.closest("[data-hms]");
+      if (hb) { focusMs(+hb.dataset.hms); return; }
       const a = e.target.closest("[data-act]");
       if (!a) return;
+      if (a.dataset.act === "view") {
+        st.view = a.dataset.v; st.sel = null; st.hsel = null; applyView();
+        if (st.view === "hours" && S.tf !== "1H") selectTfFromPanel("1H");
+        render(); panel(); return;
+      }
       if (a.dataset.act === "back") close();
       else if (a.dataset.act === "replay") replay();
       else if (a.dataset.act === "live") { enterLive(); }
