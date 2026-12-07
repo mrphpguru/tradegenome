@@ -29,12 +29,15 @@ class KotakRetireMissingTest extends TestCase
             $this->row($t, '2026-12-07 03:22:37');
         }
         $this->row('MCX1', '2026-06-07 13:14:21', 'mcx_fo');  // another segment: untouched
+        InstrumentMaster::query()->insert(['source' => 'kotak', 'exchange' => 'bse_fo', 'instrument_token' => 'EXPIRED',
+            'symbol' => 'SENSEX26NOV84000CE', 'name' => 'SENSEX', 'expiry_date' => '2026-11-26', 'strike_price' => 84000,
+            'option_type' => 'CE', 'is_active' => true, 'created_at' => '2026-06-07', 'updated_at' => '2026-06-07']);  // history: kept
 
         $retired = (new KotakScripMasterImporter)->retireMissing('bse_fo', $start, 4);
 
         $this->assertSame(2, $retired);
-        $this->assertSame(6, InstrumentMaster::query()->where('exchange', 'bse_fo')->count(), 'never deleted');
-        $this->assertSame(['NEW1', 'NEW2', 'NEW3', 'NEW4'], InstrumentMaster::query()->where('exchange', 'bse_fo')
+        $this->assertSame(7, InstrumentMaster::query()->where('exchange', 'bse_fo')->count(), 'never deleted');
+        $this->assertSame(['EXPIRED', 'NEW1', 'NEW2', 'NEW3', 'NEW4'], InstrumentMaster::query()->where('exchange', 'bse_fo')
             ->where('is_active', true)->orderBy('instrument_token')->pluck('instrument_token')->all());
         $this->assertTrue((bool) InstrumentMaster::query()->where('instrument_token', 'MCX1')->value('is_active'));
     }

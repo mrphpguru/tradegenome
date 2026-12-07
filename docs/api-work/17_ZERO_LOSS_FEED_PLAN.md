@@ -216,8 +216,8 @@ re-issued contracts (old tokens, never quoted). Now, on its own:
 - **Diagnose** (`chains.stale_contracts`): an underlying partial 3 minutes in a row → for each partial expiry, how many
   instrument rows are an old row of a contract that has a newer one.
 - **Repair** (`guard._heal`): resync that broker's instrument list for the segment (`instruments:sync-kotak
-  --segments=<seg>`). The sync now marks rows missing from the broker's fresh file **inactive — never deleted** — when
-  the file looks whole (≥ half of the active rows), and the capture uses only active rows, newest per strike × CE/PE.
+  --segments=<seg>`). The sync now marks live contracts (expiry today or later) missing from the broker's fresh file **inactive —
+  never deleted** — when the file looks whole (≥ half of the active live rows); expired contracts' rows stay as history, and the capture uses only active rows, newest per strike × CE/PE.
   At most once per broker × segment per 30 min; a resync that hangs is stopped after 5 min.
 - **Report accurately:** a partial-only incident names only that underlying and expiry ("SENSEX 31 Dec partial: 18
   old contracts (option chain)"), says what the guard did ("guard: … → ✔ 18 old contracts retired") and ends FIXED when

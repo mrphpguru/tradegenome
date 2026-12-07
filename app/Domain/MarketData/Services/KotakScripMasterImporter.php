@@ -51,13 +51,16 @@ final class KotakScripMasterImporter
     }
 
     /**
-     * After a segment's import: its rows not in the file just read (not touched since $start) become inactive, so a
-     * superseded contract's old token is never quoted again. Null (nothing changed) when the file looks short: fewer
-     * than half the rows that were active — a cut download must never switch the universe off.
+     * After a segment's import: its live rows (expiry today or later) not in the file just read (not touched since
+     * $start) become inactive, so a superseded contract's old token is never quoted again. Null (nothing changed) when
+     * the file looks short: fewer than half the live rows that were active — a cut download must never switch the
+     * universe off. Expired contracts' rows are history and stay as they are.
      */
     public function retireMissing(string $segment, CarbonImmutable $start, int $imported): ?int
     {
-        $q = fn () => InstrumentMaster::query()->where('source', self::SOURCE)->where('exchange', $segment)->where('is_active', true);
+        // only contracts still trading (or with no expiry): an expired contract's row is history, left as it is
+        $q = fn () => InstrumentMaster::query()->where('source', self::SOURCE)->where('exchange', $segment)->where('is_active', true)
+            ->where(fn ($w) => $w->whereNull('expiry_date')->orWhereDate('expiry_date', '>=', $start->setTimezone('Asia/Kolkata')->toDateString()));
         $active = $q()->count();
         if ($imported === 0 || $imported < $active / 2) {
             return null;
