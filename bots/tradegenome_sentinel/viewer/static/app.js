@@ -278,6 +278,7 @@ function render() {
   const pkD = S.pick && (S.pickTf || S.tf) === S.tf ? data.find((d) => d.time === S.pick.t + IST) : null;
   if (pkD) Object.assign(pkD, { color: PAL.k("chart-violet"), wickColor: PAL.k("chart-violet"), borderColor: PAL.k("ink") });
   const asLine = IN && S.style && S.style.type === "line", clear = "transparent";
+  S.lastPx = data.length ? data[data.length - 1].close : null;  // the countdown tag sits under it
   candles.setData(asLine ? data.map((d) => ({ time: d.time, open: d.open, high: d.high, low: d.low, close: d.close,
     color: clear, wickColor: clear, borderColor: clear })) : data);
   volume.setData(vols);
@@ -4259,6 +4260,77 @@ function exchLegend(clock) {
     `<div class="note">${lines || "Opening range and previous day: after the first 15 minutes of a session."}</div>`;
 }
 
+// ---- candle-close countdown (owner 7 Dec 2026: "15 mins box goes like 14 13 12 …") ---------------------------------
+// The time left until the candle of each chosen timeframe closes, on the chart's own bucketing: an exchange market from
+// its session open (NSE 09:15: 1H closes 10:15 … 15:15, the last at 15:30; 4H at 13:15 and 15:30), CoinDCX on UTC (1H at
+// :30 IST). Live on the wall clock, Replay on the replay clock; hidden while an exchange is closed. Display only.
+const CD_KEY = "sentinel.countdown";
+const cdDefault = () => (S.exch ? ["15M", "1H", "1D"] : ["15M", "1H", "4H", "1D"]);
+function cdTfs() {
+  try { const v = JSON.parse(localStorage.getItem(`${CD_KEY}.${CMD.key}`) || "null"); if (Array.isArray(v)) return v; } catch { /* default */ }
+  return cdDefault();
+}
+function cdSec(tf) { return tf === "1D" ? 86400 : (TFS.find(([n]) => n === tf) || [])[1] || tfSeconds(tf) || null; }
+function candleClose(tf, now) {
+  const sec = cdSec(tf);
+  if (!sec || !now) return null;
+  if (S.exch) {
+    const cat = exchCat();
+    if (!cat) return null;
+    if (S.mode === "live" && S.live && S.live.open === false) return null;
+    const d = istDay(now), wd = new Date(`${d}T12:00:00Z`).getUTCDay() || 7;
+    if (!(cat.days || [1, 2, 3, 4, 5]).includes(wd)) return null;
+    const ob = cat.buckets.find((b) => b.id.endsWith("_open")) || cat.buckets[0], cb = cat.buckets[cat.buckets.length - 1];
+    const open = istT(d, ob.start), close = istT(d, cb.end);
+    if (now < open || now >= close) return null;
+    return sec >= 86400 ? close : Math.min(open + (Math.floor((now - open) / sec) + 1) * sec, close);
+  }
+  if (sec >= 86400) {  // the chart's 1D candle here is the CME trading day (doc 72): it closes at the CME daily close
+    for (const t of [now, now + 43200, now + 86400]) { const c = typeof Sessions !== "undefined" && Sessions.cme ? Sessions.cme(t) : null; if (c && c.close > now) return c.close; }
+    return (Math.floor(now / 86400) + 1) * 86400;
+  }
+  return (Math.floor(now / sec) + 1) * sec;
+}
+function cdFmt(s) {
+  s = Math.max(0, Math.floor(s));
+  if (s < 60) return `0:${String(s).padStart(2, "0")}`;
+  const m = Math.floor(s / 60);
+  return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
+}
+function countdownTick() {
+  const el = $("cdstrip"), tag = $("cdtag");
+  if (!el || !S.day) return;
+  const now = S.mode === "live" ? Date.now() / 1000 : S.asOf;
+  const parts = cdTfs().map((tf) => { const c = candleClose(tf, now); return c == null ? null : { tf, left: c - now }; }).filter(Boolean);
+  el.hidden = !parts.length;
+  const html = parts.map((p) => `<span class="cd${p.left < 60 ? " soon" : ""}${p.tf === S.tf ? " on" : ""}" data-cd="${p.tf}" title="${p.tf === "1D" ? "The day" : `The ${p.tf} candle`} closes in ${cdFmt(p.left)}"><b>${p.tf === "1D" ? "Day" : p.tf}</b>${cdFmt(p.left)}</span>`).join("");
+  if (el.innerHTML !== html) el.innerHTML = html;
+  // the viewed timeframe: under the live price tag on the price axis
+  const c = candleClose(S.tf, now), y = S.lastPx != null ? candles.priceToCoordinate(+S.lastPx) : null;
+  if (!tag) return;
+  tag.hidden = c == null || y == null || S.tf === "1D";
+  if (tag.hidden) return;
+  tag.textContent = cdFmt(c - now);
+  tag.classList.toggle("soon", c - now < 60);
+  tag.style.top = `${Math.round(y)}px`;
+  tag.style.width = `${chart.priceScale("right").width()}px`;
+}
+function initCountdown() {
+  const box = $("cdopts");
+  if (box) {
+    const on = cdTfs(), list = [...TFS.map(([n]) => n).filter((n) => n !== "1D"), "1D"];
+    box.innerHTML = list.map((tf) => `<label><input type="checkbox" data-cdtf="${tf}"${on.includes(tf) ? " checked" : ""}> ${tf === "1D" ? "Day" : tf}</label>`).join("");
+    box.querySelectorAll("[data-cdtf]").forEach((c) => (c.onchange = () => {
+      const v = [...box.querySelectorAll("[data-cdtf]:checked")].map((x) => x.dataset.cdtf);
+      try { localStorage.setItem(`${CD_KEY}.${CMD.key}`, JSON.stringify(v)); } catch { /* per-viewer convenience only */ }
+      countdownTick();
+    }));
+  }
+  clearInterval(S.cdTimer);
+  S.cdTimer = setInterval(countdownTick, 500);
+  countdownTick();
+}
+
 // The "what session is it" chip and the legend; independent of the feed state shown in the header.
 function sessionStatus(clock) {
   $("sessver").textContent = Sessions.VERSION;
@@ -5160,6 +5232,7 @@ async function init() {
     } catch { /* retried on the next tick */ }
   }, 10000);
   initSessions();
+  initCountdown();
   $("meta").innerHTML = `dataset ${m.identity.lq02_dataset_id} · ${m.definition} · ${m.regime_version} · ${m.source.store}<br>facts ${m.facts_sha256.slice(0, 12)} · snapshot key ${m.source.snapshot_key} · ${m.source.counts.facts} facts · history from ${m.identity.history_start_utc.slice(0, 16)} UTC` +
     (m.identity.no_trade_fill && m.identity.no_trade_fill.filled_minutes ? ` · ${m.identity.no_trade_fill.filled_minutes} minutes filled` +
       (m.identity.no_trade_fill.closed_window ? ` (${m.identity.no_trade_fill.open_market} no-trade, ${m.identity.no_trade_fill.closed_window} closed-window in mixed 4H candles)` : "") +

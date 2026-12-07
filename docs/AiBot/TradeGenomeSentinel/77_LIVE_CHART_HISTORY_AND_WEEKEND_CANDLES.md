@@ -85,3 +85,14 @@ nothing is filled.
 
 On 16 Nov (gold, 15M EMA200): 3,910.58 market hours vs 3,864.43 with all CoinDCX candles. CoinDCX's own chart read
 3,864.37.
+
+## Candle-close countdown (owner 7 Dec 2026: "15 mins box goes like 14 13 12"; "no mockup, just do it")
+Chips under the bias ribbon: the time left until each chosen timeframe's candle closes — whole minutes (14m, 13m …),
+"2h 05m" above an hour, seconds (0:45) and amber in the last minute. The viewed timeframe's countdown also sits on the
+price axis under the live price. Boundaries are the chart's own candles: NSE from the 09:15 session open (1H closes
+10:15 … 15:15, the last at 15:30; 4H at 13:15 and 15:30; Day at 15:30), CoinDCX on UTC (1H at :30 IST, 4H at 01:30 /
+05:30 / 09:30 … IST) and the Day = the chart's 1D candle, the CME trading day (doc 72: 17:00 New York, 02:30 / 03:30
+IST), not 05:30. Defaults NIFTY 15M · 1H · Day, CoinDCX markets 15M · 1H · 4H · Day; ⚙ → Candle countdown, kept per
+market. Hidden while NSE is closed; Replay counts on the replay clock. No sound or Telegram. app.js candleClose /
+countdownTick; checked by tests/e2e/story_journeys.cjs J7.
+

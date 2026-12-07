@@ -214,6 +214,49 @@ async function journey(name, fn, ctxs) {
     await pg.evaluate(() => document.querySelector('#sesssec [data-sess="pd"]').click());
   }, both);
 
+  // J7 candle-close countdown (owner 7 Dec 2026: "15 mins box goes like 14 13 12"): exact minutes left on the chart's own
+  // candles, NSE from 09:15 and CoinDCX on UTC, in Replay at a known time; the viewed timeframe on the price axis; live
+  // NIFTY hides it while NSE is closed; a choice is kept per market
+  await journey("J7-countdown", async (j, pg) => {
+    const chips = () => pg.evaluate(() => Object.fromEntries([...document.querySelectorAll("#cdstrip .cd")].map((c) => [c.dataset.cd, c.textContent.slice(c.querySelector("b").textContent.length)])));
+    // NIFTY 8 Oct 2026 10:03 IST: 15M closes 10:15 (12m), 1H closes 10:15 (12m), the day 15:30 (5h 27m)
+    await pg.goto(`${HOST}:${PORT.nifty}/?mode=replay&date=2026-10-08&at=2026-10-08T04:33:00Z&tf=15M`, { waitUntil: "networkidle", timeout: 180000 });
+    await sleep(3000);
+    let c = await chips();
+    check(j, c["15M"] === "12m" && c["1H"] === "12m" && c["1D"] === "5h 27m", "NIFTY 10:03: 15M 12m · 1H 12m · Day 5h 27m", JSON.stringify(c));
+    const tag = await pg.$eval("#cdtag", (e) => (e.hidden ? "" : e.textContent)).catch(() => "");
+    check(j, tag === "12m", "the viewed timeframe's countdown sits on the price axis", tag);
+    await snap(pg, `${j}_nifty`);
+    // 15:25 IST: the last 1H candle closes at 15:30 with the session (5m), not 16:15
+    await pg.goto(`${HOST}:${PORT.nifty}/?mode=replay&date=2026-10-08&at=2026-10-08T09:55:00Z&tf=1H`, { waitUntil: "networkidle", timeout: 180000 });
+    await sleep(3000);
+    c = await chips();
+    check(j, c["1H"] === "5m" && c["15M"] === "5m", "NIFTY 15:25: the last 1H candle closes at 15:30", JSON.stringify(c));
+    // gold 7 Oct 2026 10:03 IST = 04:33 UTC: 15M 12m, 1H 27m (05:00 UTC), 4H 3h 27m (08:00 UTC)
+    await pg.goto(`${HOST}:${PORT.xau}/?mode=replay&date=2026-10-07&at=2026-10-07T04:33:00Z&tf=15M`, { waitUntil: "networkidle", timeout: 180000 });
+    await sleep(3000);
+    c = await chips();
+    check(j, c["15M"] === "12m" && c["1H"] === "27m" && c["4H"] === "3h 27m" && !!c["1D"], "gold 10:03 IST: 15M 12m · 1H 27m · 4H 3h 27m · Day", JSON.stringify(c));
+    await snap(pg, `${j}_gold`);
+    // the last minute: seconds, amber
+    await pg.goto(`${HOST}:${PORT.xau}/?mode=replay&date=2026-10-07&at=2026-10-07T04:44:15Z&tf=15M`, { waitUntil: "networkidle", timeout: 180000 });
+    await sleep(3000);
+    const soon = await pg.evaluate(() => { const e = document.querySelector('#cdstrip [data-cd="15M"]'); return e ? [e.textContent, e.classList.contains("soon")] : null; });
+    check(j, soon && /0:4\d/.test(soon[0]) && soon[1], "the last minute shows seconds and turns amber", JSON.stringify(soon));
+    // live NIFTY: hidden while NSE is closed, shown while open
+    await pg.goto(`${HOST}:${PORT.nifty}/`, { waitUntil: "load", timeout: 180000 });  // live polls: never network-idle
+    await sleep(5000);
+    const live = await pg.evaluate(() => ({ open: !!(S.live && S.live.open), hidden: document.getElementById("cdstrip").hidden, n: document.querySelectorAll("#cdstrip .cd").length }));
+    check(j, live.open ? !live.hidden && live.n >= 2 : live.hidden, `live NIFTY ${live.open ? "open: chips shown" : "closed: chips hidden"}`, JSON.stringify(live));
+    await snap(pg, `${j}_nifty_live`);
+    // a choice is kept for this market
+    await pg.evaluate(() => document.querySelector('#cdopts [data-cdtf="5M"]').click());
+    await pg.reload({ waitUntil: "load" }); await sleep(5000);
+    const kept = await pg.evaluate(() => document.querySelector('#cdopts [data-cdtf="5M"]').checked);
+    check(j, kept, "a countdown choice is kept for this market");
+    await pg.evaluate(() => document.querySelector('#cdopts [data-cdtf="5M"]').click());
+  }, both);
+
   await phone.close(); await laptop.close(); await b.close();
   const bad = results.filter((r) => !r.ok);
   fs.writeFileSync(path.join(OUT, "results.json"), JSON.stringify(results, null, 1));

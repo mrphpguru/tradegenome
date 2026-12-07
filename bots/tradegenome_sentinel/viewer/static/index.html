@@ -304,6 +304,7 @@
   .cfgpop .mtfgroup:first-child { margin-top: 0; }
   .sessmaster { font-weight: 700; border-bottom: 1px solid var(--rule); padding-bottom: 6px; margin-bottom: 6px !important; }
   #sessopts.disabled { opacity: .4; pointer-events: none; }
+  .cdopts { display: flex; flex-wrap: wrap; gap: 0 14px; } .cdopts label { display: inline-flex !important; gap: 4px; align-items: center; }
   #sesslegend table { margin-top: 8px; }
   #sesslegend td:nth-child(n+2), #sesslegend th:nth-child(n+2) { white-space: nowrap; }
   #sesslegend .sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
@@ -364,6 +365,14 @@
   .biasribbon { display: flex; align-items: center; gap: 8px; width: 100%; margin: 0 0 6px; padding: 5px 9px; border-radius: 8px; border: 1px solid var(--rule);
     background: var(--s2); color: var(--ink); font: inherit; font-size: 12px; cursor: pointer; text-align: left; white-space: nowrap; overflow: hidden; }
   .biasribbon.down { background: var(--stop-bg); border-color: var(--stop-bg); } .biasribbon.up { background: var(--go-bg); border-color: var(--go-bg); }
+  /* candle-close countdown (owner 7 Dec 2026): minutes left for each chosen timeframe; amber in the last minute */
+  .cdstrip { display: flex; gap: 6px; margin: -2px 0 6px; font-size: 12px; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
+  .cdstrip .cd { flex: none; padding: 2px 8px; border: 1px solid var(--rule); border-radius: 999px; background: var(--s2); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .cdstrip .cd b { color: var(--ink); font-weight: 600; margin-right: 4px; } .cdstrip .cd.on { border-color: var(--accent); }
+  .cdstrip .cd.soon, .cdstrip .cd.soon b { color: var(--hold); border-color: var(--hold); }
+  #cdtag { position: absolute; right: 0; z-index: 5; padding: 1px 5px; border-radius: 3px; background: var(--s2); color: var(--ink-2);
+    font: 600 11px "Geist Mono", ui-monospace, monospace; pointer-events: none; transform: translateY(14px); }
+  #cdtag.soon { color: var(--hold); } #cdtag[hidden], .cdstrip[hidden] { display: none; }
   .biasribbon b.down { color: var(--stop); } .biasribbon b.up { color: var(--go); } .biasribbon b { flex: none; }
   .biasribbon .tfs { color: var(--ink); overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
   .biasribbon .mbar { flex: 1 0 60px; margin: 0; height: 6px; }
@@ -1051,6 +1060,9 @@
             <div id="sesslegend"></div>
             <div class="note fxonly">Analytical time windows (<span id="sessver"></span>), not CoinDCX trading hours. Kill zones are a
               methodology convention, not a claim of higher volatility or probability. Context only — never a signal.</div>
+            <div class="mtfgroup">Candle countdown</div>
+            <div id="cdopts" class="cdopts"></div>
+            <div class="note">Time left until each chosen timeframe's candle closes, on the chart's own candles (NSE from 09:15; CoinDCX on UTC). Kept for this market.</div>
             <div class="note exonly" hidden>The exchange's own sessions (IST) from the one session catalog: pre-open, opening hour,
               mid-day, closing. Opening range and previous day from the 15M candles. Context only — never a signal.</div>
           </div>
@@ -1071,7 +1083,8 @@
       </span>
     </div>
     <button type="button" class="biasribbon" id="biasribbon" hidden title="Multi-timeframe bias (doc 72): tap for the full Market context panel"></button>
-    <div id="chartwrap"><canvas id="sessbg"></canvas><canvas id="zonebg"></canvas><div id="chart"></div><canvas id="sessfg"></canvas><canvas id="storyfg"></canvas><canvas id="drawfg"></canvas><div id="tvtip" hidden></div><div id="alertbanner" hidden></div><div id="armbar" hidden>🔔 Tap the chart where you want the alert <button type="button">✕ Cancel</button></div><div id="chtoast" hidden></div>
+    <div class="cdstrip" id="cdstrip" hidden role="timer" aria-label="Time left until each candle closes"></div>
+    <div id="chartwrap"><div id="cdtag" hidden></div><canvas id="sessbg"></canvas><canvas id="zonebg"></canvas><div id="chart"></div><canvas id="sessfg"></canvas><canvas id="storyfg"></canvas><canvas id="drawfg"></canvas><div id="tvtip" hidden></div><div id="alertbanner" hidden></div><div id="armbar" hidden>🔔 Tap the chart where you want the alert <button type="button">✕ Cancel</button></div><div id="chtoast" hidden></div>
       <div id="drawbar" role="toolbar" aria-label="Drawing tools" hidden></div>
       <div id="drawsel" role="toolbar" aria-label="Selected drawing" hidden><button type="button" data-dsel="del" title="Delete this drawing (Delete key)">🗑 Delete</button></div>
       <div id="chartnav" role="toolbar" aria-label="Chart navigation" hidden><button id="navout" type="button" aria-label="Zoom out" title="Zoom out: show a wider time range">−</button><button id="navin" type="button" aria-label="Zoom in" title="Zoom in: show a narrower time range">+</button><button id="navreset" type="button" aria-label="Reset chart view" title="Reset the chart view: the recent candles at a readable size, price axis back on automatic">⟳</button></div>
