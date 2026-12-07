@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Domain\MarketData\Models\InstrumentMaster;
 use App\Domain\MarketData\Services\KotakScripMasterImporter;
 use App\Domain\MarketData\Services\KotakScripMasterSource;
+use Carbon\CarbonImmutable;
 use Throwable;
 use Illuminate\Console\Command;
 
@@ -47,8 +48,16 @@ class SyncKotakInstrumentsCommand extends Command
         $total = 0;
         foreach ($urls as $segment => $url) {
             $this->line("Importing {$segment}…");
+            $start = CarbonImmutable::now()->subSecond();
             try {
-                $total += $importer->import($source->rows($url));
+                $n = $importer->import($source->rows($url));
+                $total += $n;
+                // owner 7 Dec 2026 (Feed Guard): a contract Kotak re-issued keeps its old row beside the new one, and the
+                // old token is never quoted again. Rows of this segment missing from today's file become inactive —
+                // never deleted — when the file looks whole (at least half of the rows that were active).
+                $retired = $importer->retireMissing($segment, $start, $n);
+                $this->line($retired === null ? "  {$segment}: file looks short ({$n} rows) — nothing retired"
+                    : "  Retired {$retired} {$segment} instruments no longer in Kotak's file");
             } catch (Throwable $e) {
                 $this->warn("  {$segment} failed: ".$e->getMessage());
             }

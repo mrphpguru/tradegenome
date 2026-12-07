@@ -43,6 +43,14 @@ DIGEST_EVERY = timedelta(minutes=5)
 OPEN_GRACE_MIN = 2
 
 
+def _day(e) -> str:
+    """'2026-12-31' → '31 Dec'."""
+    try:
+        return datetime.strptime(str(e)[:10], "%Y-%m-%d").strftime("%d %b").lstrip("0")
+    except ValueError:
+        return str(e)
+
+
 def hm(t: datetime) -> str:
     return t.astimezone(timezone(timedelta(hours=5, minutes=30))).strftime("%H:%M")
 
@@ -125,6 +133,33 @@ def start_repull(run: str, provider: str, force: bool = False, logs: Path | None
     return proc, out
 
 
+# owner 7 Dec 2026 ("the Feed Guard must fix it if that happens — that's why the bot"): a chain expiry partial for
+# minutes because the instrument list keeps a re-issued contract's old row → the guard resyncs that broker's list (old
+# rows retired, never deleted) and follows until the capture is whole again.
+RESYNC = {"kotak": lambda seg: ["php", "artisan", "instruments:sync-kotak", f"--segments={seg}"]}
+RESYNC_TIMEOUT_S = 300
+RESYNC_AGAIN_AFTER = timedelta(minutes=30)
+
+
+def start_resync(provider: str, segment: str, logs: Path | None = None):
+    """Start the broker's instrument-list resync for one segment; its answer goes to a file. (process, file) or None."""
+    make = RESYNC.get(provider)
+    if make is None:
+        return None
+    out = (logs or Path("/tmp")) / f"resync_{provider}_{segment}.out"
+    f = open(out, "w", encoding="utf-8")
+    proc = subprocess.Popen(make(segment), cwd=db.REPO, stdout=f, stderr=subprocess.STDOUT, start_new_session=True)
+    f.close()
+    return proc, out
+
+
+def read_resync(text: str) -> tuple[bool, int | None]:
+    """(ok, retired) from instruments:sync-kotak's output."""
+    import re
+    m = re.search(r"Retired (\d+) ", text)
+    return ("Imported" in text and "failed" not in text.lower()), (int(m.group(1)) if m else None)
+
+
 def relogin() -> tuple[bool, str]:
     try:
         p = subprocess.run(["php", "artisan", "feed:ensure"], cwd=db.REPO, capture_output=True, text=True, timeout=90)
@@ -174,12 +209,16 @@ def bars_trading(conn, venue: str, now: datetime, cache: dict) -> bool:
 class ChainGuard:
     def __init__(self, alert, logs: Path, connect=db.connect, plan_loader=chains.load_plan, running=run_is_running,
                  repull=start_repull, board: Board | None = None, relogin=relogin, trading=bars_trading,
-                 link=page_link, age=run_age, stop=stop_run) -> None:
+                 link=page_link, age=run_age, stop=stop_run, resync=start_resync, diagnose=chains.stale_contracts) -> None:
         self.alert, self.logs, self.connect = alert, logs, connect
         self.plan_loader, self.running, self.repull = plan_loader, running, repull
         self.board = board if board is not None else telegram_board(name="chains")
         self.relogin, self.trading, self.link = relogin, trading, link
         self.age, self.stop = age, stop
+        self.resync, self.diagnose = resync, diagnose
+        self.healing: dict[tuple[str, str], dict] = {}   # (provider, segment) -> the instrument-list resync running now
+        self.healed_at: dict[tuple[str, str], datetime] = {}
+        self.diag: dict[str, dict] = {}                   # underlying -> the partial expiry's diagnosis
         self.seen_open: set[tuple[str, str]] = set()   # (run, day): some minute of this run captured today
         self.recent_cause: dict[str, tuple[str, datetime]] = {}  # run -> last real fault seen (kind, when)
         self.attempts: dict[str, dict] = {}            # run -> the repair capture running now
@@ -247,6 +286,7 @@ class ChainGuard:
         finally:
             conn.close()
         opened, cleared = self._judge(plan, open_items, now, got, lo)
+        self._heal(plan, now)
         if not self.started:  # the first look only sets the starting point: never alarm about the past
             self.started = True
             self.incident.clear()
@@ -369,6 +409,8 @@ class ChainGuard:
                     continue  # outside what was read (start-up, or a long pause): never judged from no data
                 rows = got.get((it.name, m), [])
                 v = chains.judge(it.expiry_count, [(e, s) for e, s, _ in rows])
+                if v == chains.PARTIAL:
+                    self.diag.setdefault(it.name, {})["expiries"] = sorted({str(e) for e, s, _ in rows if s != "ok"})
                 self.judged[it.name] = last = m
                 if v != chains.MISSING:
                     self.seen_open.add((it.run, m.date().isoformat()))
@@ -389,10 +431,11 @@ class ChainGuard:
                     opened.append((it, inc))
         return opened, cleared
 
-    def _run_incident(self, plan, run: str, now: datetime, since: datetime, title: str | None = None) -> Incident:
+    def _run_incident(self, plan, run: str, now: datetime, since: datetime, title: str | None = None,
+                      names: list[str] | None = None) -> Incident:
         key = f"chains:{run}"
         inc = self.board.get(key)
-        names = [i.name for i in plan.items if i.run == run]
+        names = names or [i.name for i in plan.items if i.run == run]
         seg = next((i.segment for i in plan.items if i.run == run), "")
         prov = plan.runs[run].provider
         if inc is None:
@@ -412,6 +455,65 @@ class ChainGuard:
             inc.actions = [x for x in self.history.get(run, []) if x[0] >= since - timedelta(minutes=1)]
             self.board.start(inc, now)
         return inc
+
+    # ---- heal a partial chain (owner 7 Dec 2026) -------------------------------------------------------------------
+    def _heal(self, plan, now: datetime) -> None:
+        """A chain expiry partial PARTIAL_RUN minutes in a row: find whether the instrument list holds old rows of
+        re-issued contracts (the broker no longer quotes them), resync that broker's list (old rows retired, never
+        deleted), then the next minutes are judged as usual — the incident ends FIXED by the guard when whole again."""
+        for key, h in list(self.healing.items()):
+            done = h["proc"].poll() is not None
+            if not done and (now - h["started"]).total_seconds() < RESYNC_TIMEOUT_S:
+                continue
+            if not done:
+                h["proc"].kill()
+                ok, retired, why = False, None, f"no answer in {RESYNC_TIMEOUT_S} s (stopped it)"
+            else:
+                try:
+                    ok, retired = read_resync(Path(h["file"]).read_text(encoding="utf-8", errors="ignore"))
+                except OSError:
+                    ok, retired = False, None
+                why = "" if ok else "the resync failed (see its output)"
+            del self.healing[key]
+            self.healed_at[key] = now
+            self._note(h["run"], now, f"guard: instrument list resync ({key[1]}) for {h['what']} → "
+                       + (f"✔ {retired} old contracts retired; the next capture uses the current ones" if ok else why),
+                       None if ok else "stale_contracts")
+        for it in plan.items:
+            if self.partials.get(it.name, 0) < PARTIAL_RUN or not self.incident.get(it.name):
+                continue
+            prov = plan.runs[it.run].provider
+            key = (prov, it.segment)
+            if key in self.healing or (key in self.healed_at and now - self.healed_at[key] < RESYNC_AGAIN_AFTER):
+                continue
+            d = self.diag.setdefault(it.name, {})
+            exps = d.get("expiries") or []
+            try:
+                conn = self.connect()
+                try:
+                    found = [(e, self.diagnose(conn, prov, it.segment, it.name, e)) for e in exps]
+                finally:
+                    conn.close()
+            except Exception as e:  # noqa: BLE001 - a diagnosis that cannot run never stops the guard
+                found, d["error"] = [], f"{type(e).__name__}: {e}"[:160]
+            stale = sum(x["stale_active"] for _, x in found)
+            d["found"] = found
+            d["what"] = " · ".join(f"{it.name} {_day(e)}" for e in exps) or it.name
+            d["text"] = f"{d['what']} partial" + (f": {stale} old contracts" if stale else "")
+            if stale:
+                self.recent_cause[it.run] = ("stale_contracts", now)
+                inc = self.board.get(f"chains:{it.run}")
+                if inc:
+                    inc.cause = "stale_contracts"
+                    inc.title = f"{d['text']} (option chain)"
+            started = self.resync(prov, it.segment, self.logs)
+            if started is None:
+                self._note(it.run, now, f"{d['text']} — no automatic instrument-list resync for {BROKER.get(prov, prov)}")
+                self.healed_at[key] = now
+                continue
+            proc, out = started
+            self.healing[key] = {"proc": proc, "file": str(out), "started": now, "run": it.run, "what": d["text"]}
+            self._note(it.run, now, f"guard: {d['text']} → resyncing the {BROKER.get(prov, prov)} instrument list ({it.segment})")
 
     def _announce(self, plan, opened, cleared, now) -> None:
         # a whole run silent from the open: one incident for the run ("a holiday, or a feed fault?")
@@ -436,7 +538,12 @@ class ChainGuard:
             inc = self.incident.get(it.name)
             if inc and not inc["announced"] and (len(inc["missing"]) >= OUTAGE_MIN or len(inc["partial"]) >= PARTIAL_RUN):
                 inc["announced"] = True
-                self._run_incident(plan, it.run, now, inc["since"])
+                if not inc["missing"]:  # only partial: name the underlying and expiry, never the whole run (7 Dec 2026)
+                    d = self.diag.get(it.name) or {}
+                    self._run_incident(plan, it.run, now, inc["since"], f"{d.get('text') or it.name + ' partial'} (option chain)",
+                                       names=[it.name])
+                else:
+                    self._run_incident(plan, it.run, now, inc["since"])
         # lost minutes so far, per run, from the underlyings' incidents
         for key, board_inc in self.board.open.items():
             if not key.startswith("chains:"):

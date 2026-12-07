@@ -50,6 +50,22 @@ final class KotakScripMasterImporter
         return $count;
     }
 
+    /**
+     * After a segment's import: its rows not in the file just read (not touched since $start) become inactive, so a
+     * superseded contract's old token is never quoted again. Null (nothing changed) when the file looks short: fewer
+     * than half the rows that were active — a cut download must never switch the universe off.
+     */
+    public function retireMissing(string $segment, CarbonImmutable $start, int $imported): ?int
+    {
+        $q = fn () => InstrumentMaster::query()->where('source', self::SOURCE)->where('exchange', $segment)->where('is_active', true);
+        $active = $q()->count();
+        if ($imported === 0 || $imported < $active / 2) {
+            return null;
+        }
+
+        return $q()->where('updated_at', '<', $start)->update(['is_active' => false]);
+    }
+
     /** @param array<int, array<string, mixed>> $buffer */
     private function flush(array $buffer): void
     {

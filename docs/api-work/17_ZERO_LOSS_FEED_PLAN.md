@@ -208,3 +208,18 @@ the owner has bought the hardware, Z8 last.
   5/s, 50/min, 5,000/day (official; plan to be confirmed by the owner), SmartAPI quotes 10/s, 500/min, login 1/s (forum,
   moderator), Kotak 10/s all APIs (official). First minute counted: SmartAPI 147, Kotak 84, Fyers 10 — inside the limits;
   Kotak's refusals were same-second bursts → per-second view needed in Z3. CoinDCX (Python feed worker) not counted yet.
+
+## Self-repair: a chain expiry partial from old contracts (owner 7 Dec 2026: "the Feed Guard must fix it if that happens — that's why the bot")
+7 Dec 09:17–10:13 IST the guard reported "NSE option chains not captured" while NIFTY and BANKNIFTY were captured every
+minute: only SENSEX 31 Dec was partial, because Kotak's instrument list kept 18 rows from a June load beside the
+re-issued contracts (old tokens, never quoted). Now, on its own:
+- **Diagnose** (`chains.stale_contracts`): an underlying partial 3 minutes in a row → for each partial expiry, how many
+  instrument rows are an old row of a contract that has a newer one.
+- **Repair** (`guard._heal`): resync that broker's instrument list for the segment (`instruments:sync-kotak
+  --segments=<seg>`). The sync now marks rows missing from the broker's fresh file **inactive — never deleted** — when
+  the file looks whole (≥ half of the active rows), and the capture uses only active rows, newest per strike × CE/PE.
+  At most once per broker × segment per 30 min; a resync that hangs is stopped after 5 min.
+- **Report accurately:** a partial-only incident names only that underlying and expiry ("SENSEX 31 Dec partial: 18
+  old contracts (option chain)"), says what the guard did ("guard: … → ✔ 18 old contracts retired") and ends FIXED when
+  the next minutes are whole; the playbook records it as fixed by the guard. Tests: test_sentinel_feedguard
+  (stale count, partial → resync → fixed), Laravel KotakRetireMissingTest, NewestPerContractTest.

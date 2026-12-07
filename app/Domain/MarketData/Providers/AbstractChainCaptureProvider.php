@@ -51,7 +51,7 @@ abstract class AbstractChainCaptureProvider implements ChainCaptureProvider
         $legs = InstrumentMaster::query()
             ->where('source', $this->source())->where('exchange', $exchange)->where('name', $name)
             ->whereIn('option_type', ['CE', 'PE'])->whereDate('expiry_date', $expiry)
-            ->whereNotNull('strike_price')->get();
+            ->whereNotNull('strike_price')->where('is_active', true)->get();
         $legs = static::newestPerContract($legs);
 
         // ATM is resolved against the FULL board, then the board is narrowed — narrowing first

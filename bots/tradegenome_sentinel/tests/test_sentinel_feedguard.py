@@ -72,7 +72,7 @@ class FakeBoardIO:
         self.messages[mid] = text
 
 
-def guard(db, running=lambda run: False, answers=None, trading=True, relog=None, age=lambda run: None, stopped=None):
+def guard(db, running=lambda run: False, answers=None, trading=True, relog=None, age=lambda run: None, stopped=None, **kw):
     from bots.tradegenome_sentinel.feedguard.incident import Board
     alerts, io = [], FakeBoardIO()
     answers = answers or Answers()
@@ -80,7 +80,7 @@ def guard(db, running=lambda run: False, answers=None, trading=True, relog=None,
     g = ChainGuard(alerts.append, logs=__import__("pathlib").Path("/tmp"), connect=db.connect, plan_loader=lambda: PLAN,
                    running=running, repull=answers, board=Board(io.post, io.edit),
                    relogin=lambda: (relog.append(1) or (True, "CONNECTED")), trading=lambda *a: trading,
-                   age=age, stop=lambda run: (stopped.append(run) if stopped is not None else None) or [4242])
+                   age=age, stop=lambda run: (stopped.append(run) if stopped is not None else None) or [4242], **kw)
     g.io, g.answers = io, answers
     return g, alerts, answers.calls
 
@@ -735,3 +735,54 @@ def test_readiness_reports_nse_calendar_corrections_and_stops_on_an_unknown_sess
     text = io2.messages[1]
     assert "NSE traded on 2027-03-06 (bars stored) but the calendar has no such session" in text
     assert not text.startswith("✅")
+
+
+def test_stale_contracts_counts_old_rows_of_re_issued_contracts():
+    old, new = datetime(2026, 6, 7, 13, 14), datetime(2026, 12, 7, 3, 22)
+    rows = [(84000, "CE", old, 1), (84000, "CE", new, 1), (84000, "PE", new, 1), (84100, "CE", new, 1), (84100, "CE", old, 0)]
+    assert chains.stale_count(rows) == {"rows": 5, "contracts": 3, "stale": 2, "stale_active": 1}
+
+
+def test_a_partial_chain_from_old_contracts_is_fixed_by_the_guard_itself():
+    """Owner 7 Dec 2026: "the Feed Guard must fix it if that happens — that's why the bot" (SENSEX 31 Dec partial all
+    morning because Kotak's list kept 18 June-load rows of re-issued contracts)."""
+    db = FakeDB()
+    m0 = OPEN_NSE + timedelta(minutes=30)
+    healthy(db, m0 - timedelta(minutes=10), 10)
+
+    def minute(k, partial):
+        m = m0 + timedelta(minutes=k)
+        db.add("BANKNIFTY", m)
+        db.add("GOLD", m)
+        db.rows.append(("NIFTY", m.replace(tzinfo=None), "2026-11-25", "ok", "kotak"))
+        db.rows.append(("NIFTY", m.replace(tzinfo=None), "2026-12-31", "partial" if partial else "ok", "kotak"))
+    resyncs, diag = [], []
+
+    def resync(provider, segment, logs):
+        resyncs.append((provider, segment))
+        f = __import__("pathlib").Path("/tmp") / "fg_test_resync.out"
+        f.write_text("Imported 91234 Kotak instruments.\n  Retired 18 nse_fo instruments no longer in Kotak's file\n", encoding="utf-8")
+        return Proc(), f
+
+    def diagnose(conn, provider, segment, name, expiry):
+        diag.append((provider, segment, name, expiry))
+        return {"rows": 60, "contracts": 42, "stale": 18, "stale_active": 18}
+    for k in range(9):
+        minute(k, True)
+    g, alerts, _ = guard(db, resync=resync, diagnose=diagnose)
+    g.tick(m0)
+    for s in range(10, 9 * 60, 10):
+        g.tick(m0 + timedelta(seconds=s))
+    assert resyncs == [("kotak", "nse_fo")] and diag == [("kotak", "nse_fo", "NIFTY", "2026-12-31")]
+    text = g.io.messages[1]
+    assert text.startswith("🔴 NIFTY 31 Dec partial: 18 old contracts (option chain)"), text
+    assert "NIFTY — run nse" in text and "BANKNIFTY" not in text.split("\n")[1]   # only the short underlying, not the run
+    assert "resyncing the Kotak Neo instrument list (nse_fo)" in text and "✔ 18 old contracts retired" in text
+    for k in range(9, 15):
+        minute(k, False)
+    for s in range(9 * 60, 15 * 60, 10):
+        g.tick(m0 + timedelta(seconds=s))
+    text = g.io.messages[1]
+    assert text.startswith("✅") and "Status: FIXED at" in text and g.io.posts == 1
+    rec = g.board.playbook.data.get("chains:stale_contracts") or {}
+    assert (rec.get("last") or {}).get("fixed_by", "").startswith("guard: instrument list resync (nse_fo)"), rec

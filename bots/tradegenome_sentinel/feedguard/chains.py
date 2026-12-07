@@ -97,6 +97,28 @@ def judge(expected: int, rows: list[tuple[str, str]]) -> str:
     return COMPLETE if len(ok) >= expected else PARTIAL
 
 
+def stale_contracts(conn, source: str, exchange: str, name: str, expiry: str) -> dict:
+    """Why a chain expiry comes in partial (owner 7 Dec 2026: "the Feed Guard must fix it — that's why the bot"): the
+    instrument list's rows for it, how many are an OLD row of a contract that has a newer one (a re-issued contract
+    whose old token the broker no longer quotes), and how many are still marked active."""
+    with conn.cursor() as c:
+        c.execute("SELECT strike_price, option_type, updated_at, is_active FROM instrument_master WHERE source=%s AND exchange=%s "
+                  "AND name=%s AND expiry_date=%s AND option_type IN ('CE','PE')", (source, exchange, name, expiry))
+        rows = c.fetchall()
+    return stale_count(rows)
+
+
+def stale_count(rows) -> dict:
+    """rows: (strike, CE/PE, updated_at, is_active). A row is stale when the same strike × type has a newer row."""
+    newest: dict[tuple, object] = {}
+    for k, t, at, _ in rows:
+        key = (float(k), t)
+        if key not in newest or at > newest[key]:
+            newest[key] = at
+    stale = [r for r in rows if r[2] < newest[(float(r[0]), r[1])]]
+    return {"rows": len(rows), "contracts": len(newest), "stale": len(stale), "stale_active": sum(1 for r in stale if r[3])}
+
+
 def captured(conn, start: datetime, end: datetime) -> dict[tuple[str, datetime], list[tuple[str, str, str]]]:
     """(underlying, minute) -> [(expiry, status, source)] of the live captures in [start, end)."""
     out: dict[tuple[str, datetime], list[tuple[str, str, str]]] = {}
