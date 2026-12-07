@@ -4590,7 +4590,10 @@ async function playNextDay(story = false) {
       d = Replay.shiftDay(d, 1);
       if (Replay.sourceFor(d, S.meta.live.gated_last_day, S.meta.live.enabled) === "none") break;
       const start = Date.parse(d + "T00:00:00Z") / 1000;
-      if (!(await loadDay(d, start, true))) continue;
+      let ok = await loadDay(d, start, true);
+      // a busy server (market hours) can fail one day's load: try again before moving on, never stop Play on it
+      for (let k = 0; !ok && S.loadErr && k < 3; k++) { await new Promise((r) => setTimeout(r, 2000)); ok = await loadDay(d, start, true); }
+      if (!ok) continue;
       const first = sessionNext(start);
       if (first === null) continue;
       setAsOfSec(first);
@@ -4628,6 +4631,7 @@ async function loadDay(d, at = null, needSession = false) {
   let day;
   try { day = await (await fetch(src === "live" ? `/api/live/day?date=${d}` : `/api/day?date=${d}`)).json(); }
   catch (e) { day = { error: "The viewer server did not answer; is it still running?" }; }
+  S.loadErr = !!day.error;
   if (day.error) { $("pickmsg").textContent = `Could not open ${d}: ${day.error}`; return false; }  // current view kept
   // Play going on into the next day (owner 7 Dec 2026): a day without a session (weekend, holiday) is skipped unseen,
   // never shown for a moment with the clock days ahead of the last candle
