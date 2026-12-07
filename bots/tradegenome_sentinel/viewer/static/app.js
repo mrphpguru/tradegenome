@@ -87,7 +87,8 @@ const lineSeries = chart.addLineSeries({ color: PAL.k("accent"), lineWidth: 2, p
 const indSeries = [];  // one line series per indicator slot (indicators.js), reused across renders
 // RSI(14) on 1H closes with the 52 / 32 lines (RSI 52/32 on NIFTY, owner 7 Dec 2026): its own strip under the candles
 const rsiSeries = chart.addLineSeries({ priceScaleId: "rsi", color: PAL.k("chart-violet"), lineWidth: 1.5, priceLineVisible: false,
-  lastValueVisible: true, visible: false, priceFormat: { type: "price", precision: 1, minMove: 0.1 } });
+  lastValueVisible: true, visible: false, priceFormat: { type: "price", precision: 1, minMove: 0.1 },
+  autoscaleInfoProvider: () => ({ priceRange: { minValue: 15, maxValue: 85 } }) });  // fixed: 52 and 32 always in view
 const rsiLines = [52, 32].map((v) => rsiSeries.createPriceLine({ price: v, color: PAL.a("ink-2", 0.6), lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: String(v) }));
 const RSI_KEY = "sentinel.rsi5232";
 const VOL_KEY = "sentinel.volume";
@@ -4948,7 +4949,7 @@ function enterLive() {
   S.mode = "live"; S.liveFit = false; S.sel = null; S.loc = null;
   resetLiveData();
   document.body.classList.add("live");
-  $("modeLive").classList.add("on"); $("modeReplay").classList.remove("on"); document.body.classList.add("is-live");
+  $("modeLive").classList.add("on"); $("modeReplay").classList.remove("on"); document.body.classList.add("is-live"); if (S.exch && typeof loadPaper === "function") setTimeout(loadPaper, 0);  // the paper trade follows Live at once
   navDay(null);
   $("pickmsg").textContent = "";
   S.cal = new Date().toISOString().slice(0, 7); calendar();

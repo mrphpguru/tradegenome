@@ -288,7 +288,7 @@ async function journey(name, fn, ctxs) {
     check(j, r.paper && r.paper.versions && r.paper.versions.length === 2, "the paper trade is read (v0.1 and v0.2)", JSON.stringify(r.paper && r.paper.versions.map((v) => v.status)));
     const open = r.paper && r.paper.versions.find((v) => v.status === "open");
     if (open) {
-      check(j, /📄/.test(r.peek) && /₹/.test(r.peek), "the footer line shows the sold option and the P&L", r.peek);
+      if (j.endsWith("phone")) check(j, /📄/.test(r.peek) && /₹/.test(r.peek), "the footer line shows the sold option and the P&L", r.peek);  // a laptop shows the card beside the chart
       check(j, /SOLD/.test(r.deck) && /BOUGHT/.test(r.deck) && /After charges/.test(r.deck), "the card shows both options and the P&L after charges", r.deck.slice(0, 160));
       check(j, /makes money while NIFTY stays/.test(r.deck) && /RSI \(1H\) now/.test(r.deck), "plain words and RSI in the card");
       check(j, open.legs.every((l) => l.price != null || true), "each option has a price or says 'no live price'");
