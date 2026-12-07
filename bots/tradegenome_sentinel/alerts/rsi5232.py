@@ -496,15 +496,22 @@ def position_now(position: dict) -> dict:
     """The position at its latest real prices (the Strategies page's "Position now"; the story's box shows any replay
     time): each option's newest price point (a fill, an NSE close, a capture, a live quote — never filled in), its P&L in
     points before charges, and the total in points and rupees."""
-    lot, rows, tot = position["lot"], [], 0.0
+    lot, rows, tot, costs = position["lot"], [], 0.0, 0.0
     for lg in position["legs"]:
         last = lg["prices"][-1]
         closed = lg["close_ms"] is not None
-        pnl = (lg["open_px"] - last[1]) if lg["role"] == "sold" else (last[1] - lg["open_px"])
+        sold = lg["role"] == "sold"
+        pnl = (lg["open_px"] - last[1]) if sold else (last[1] - lg["open_px"])
+        at = last[3] if len(last) > 3 else last[0]
+        # owner 7 Dec 2026 ("how 0 on trade, not possible"): one owner of the position's numbers — the charges to open it
+        # and to close it at this price (the owner's Kotak rates), so the footer, the card and the story agree to the rupee
+        cost = charges_pts(ist_date(lg.get("open_ms") or at), lg["open_px"], sold) + charges_pts(ist_date(at), last[1], not sold)
         tot += pnl
+        costs += cost
         rows.append({"name": lg["name"], "role": lg["role"], "tag": lg["tag"], "open_px": lg["open_px"], "price": last[1],
-                     "src": last[2], "at_ms": last[3] if len(last) > 3 else last[0], "closed": closed, "pnl_pts": round(pnl, 2)})
-    return {"legs": rows, "pnl_pts": round(tot, 2), "pnl_inr": round(tot * lot, 2),
+                     "src": last[2], "at_ms": at, "closed": closed, "pnl_pts": round(pnl, 2), "cost_pts": round(cost, 2)})
+    return {"legs": rows, "pnl_pts": round(tot, 2), "pnl_inr": round(tot * lot, 2), "costs_pts": round(costs, 2),
+            "net_pts": round(tot - costs, 2), "net_inr": round((tot - costs) * lot, 2),
             "at_ms": max((r["at_ms"] for r in rows), default=None), "before_charges": True}
 
 

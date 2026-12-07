@@ -299,6 +299,22 @@ async function journey(name, fn, ctxs) {
     await pg.evaluate(() => { const s = document.querySelector("#sheet .spchev, #sheet .sptext"); if (s) s.click(); });
     await sleep(1200);
     await snap(pg, `${j}_card`);
+    // owner 7 Dec 2026 ("how 0 on trade, not possible"): the footer, the card, the story's box and the chart label show the
+    // SAME rupees — and never the entry price after the close
+    if (open) {
+      const rup = (t) => { const m = /([+−-])₹([\d,]+)/.exec(t || ""); return m ? (m[1] === "+" ? 1 : -1) * +m[2].replace(/,/g, "") : null; };
+      const want = Math.round(open.net_inr);
+      if (j.endsWith("phone")) check(j, rup(r.peek) === want, "footer = card (₹ after charges)", `${rup(r.peek)} vs ${want}`);
+      check(j, open.legs.every((l) => l.price !== l.open_px || l.src), "no option shown at its entry price for want of a price", JSON.stringify(open.legs.map((l) => [l.open_px, l.price, l.src])));
+      await pg.goto(`${HOST}:${PORT.nifty}/?mode=live&story=${encodeURIComponent(open.story)}`, { waitUntil: "load", timeout: 180000 });
+      await pg.waitForFunction(() => document.getElementById("stpos"), null, { timeout: 120000 }).catch(() => {});
+      await sleep(25000);  // the paper card's next read lands
+      const box = await pg.evaluate(() => ({ box: (document.getElementById("stpos") || {}).textContent || "", net: S.paper && (S.paper.versions.find((v) => v.status === "open") || {}).net_inr }));
+      const m = /after charges\s*([+−-]₹[\d,]+)/.exec(box.box);
+      check(j, m && rup(m[1]) === Math.round(box.net), "the story's box = the card (₹ after charges)", `${m && m[1]} vs ${box.net}`);
+      check(j, !/now\s*463\.75/.test(box.box) || open.legs[0].price === 463.75, "the story's box never falls back to the entry price");
+      await snap(pg, `${j}_story_box`);
+    }
   }, both);
 
   // J8 the same chart on every market (owner 7 Dec 2026: "header still not compact; the NIFTY footer differs from gold —

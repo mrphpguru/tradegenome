@@ -87,9 +87,10 @@ const lineSeries = chart.addLineSeries({ color: PAL.k("accent"), lineWidth: 2, p
 const indSeries = [];  // one line series per indicator slot (indicators.js), reused across renders
 // RSI(14) on 1H closes with the 52 / 32 lines (RSI 52/32 on NIFTY, owner 7 Dec 2026): its own strip under the candles
 const rsiSeries = chart.addLineSeries({ priceScaleId: "rsi", color: PAL.k("chart-violet"), lineWidth: 1.5, priceLineVisible: false,
-  lastValueVisible: true, visible: false, priceFormat: { type: "price", precision: 1, minMove: 0.1 },
+  lastValueVisible: false, visible: false, priceFormat: { type: "price", precision: 1, minMove: 0.1 },
   autoscaleInfoProvider: () => ({ priceRange: { minValue: 15, maxValue: 85 } }) });  // fixed: 52 and 32 always in view
-const rsiLines = [52, 32].map((v) => rsiSeries.createPriceLine({ price: v, color: PAL.a("ink-2", 0.6), lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: String(v) }));
+// its values sit inside the strip (a tag at its left), never on the price axis beside NIFTY's prices
+const rsiLines = [52, 32].map((v) => rsiSeries.createPriceLine({ price: v, color: PAL.a("ink-2", 0.6), lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: String(v) }));
 const RSI_KEY = "sentinel.rsi5232";
 const VOL_KEY = "sentinel.volume";
 S.vol = (() => { try { return localStorage.getItem(VOL_KEY) !== "off"; } catch { return true; } })();
@@ -99,7 +100,9 @@ function layoutVolume() {
   const rsiOn = !!(S.paper && S.paper.rsi && S.paper.rsi.length && S.rsiOn);
   const on = S.vol && !S.noVol && !rsiOn;  // the strip under the candles holds RSI on NIFTY (an index's volume is not traded volume)
   rsiSeries.applyOptions({ visible: rsiOn });
-  chart.priceScale("rsi").applyOptions({ scaleMargins: { top: 0.78, bottom: 0.02 }, visible: rsiOn });
+  chart.priceScale("rsi").applyOptions({ scaleMargins: { top: 0.78, bottom: 0.02 }, visible: false });
+  const tag = $("rsitag");
+  if (tag) { const r = rsiOn ? rsiNow() : null; tag.hidden = !r; if (r) tag.textContent = `RSI (1H) ${r[2].toFixed(1)}`; }
   volume.applyOptions({ visible: on });
   chart.priceScale("vol").applyOptions({ scaleMargins: { top: 0.8, bottom: S.sess && S.sess.on && S.sess.labels ? 0.075 : 0.01 } });
   candles.priceScale().applyOptions({ scaleMargins: { top: 0.06, bottom: on || rsiOn ? 0.24 : 0.08 } });
@@ -692,7 +695,8 @@ function paperCards() {
     }
     const put = v.side === "PE";
     const legs = v.legs.map((l) => {
-      const src = l.src ? (String(l.src).startsWith("kotak") ? "live Kotak" : l.src) + (l.at_ms ? ` ${hm2(l.at_ms)}` : "") : "no live price";
+      const shut = S.live && S.live.open === false;  // after the close the latest quote is the last price, said so
+      const src = l.src ? (shut ? "last price" : String(l.src).startsWith("kotak") ? "live Kotak" : l.src) + (l.at_ms ? ` ${hm2(l.at_ms)}` : "") : "no live price";
       const mv = l.price != null ? l.price - l.open_px : null;
       return `<div class="pl"><span class="tag ${l.role === "sold" ? "sell" : "buy"}">${l.role === "sold" ? "SOLD" : "BOUGHT"}</span>` +
         `<span><b>${esc(l.name)}</b><br><small>in ${l.open_px.toFixed(2)} → now ${l.price != null ? `<b>${l.price.toFixed(2)}</b>` : "—"} ${mv != null ? `(${mv >= 0 ? "+" : "−"}${Math.abs(mv).toFixed(2)})` : ""} · ${esc(src)}</small></span>` +
@@ -4327,7 +4331,8 @@ function drawExchSessions(bg, fg, clock, o) {
       if (txt) { fg.fillStyle = PAL.a("ink", 0.92); fg.fillText(txt, a + 3, y + LH / 2); }
     }
   }
-  if (o.or || o.pd) {
+  const storyOn = typeof Story !== "undefined" && Story.on();  // a story is one trade: its own marks, not the day's levels
+  if ((o.or || o.pd) && !storyOn) {
     fg.font = "600 10px Inter, Segoe UI, sans-serif"; fg.textBaseline = "alphabetic"; fg.lineWidth = 1;
     const placed = taken.slice();  // labels never pile up (nor on the day labels): a label moves down until it overlaps none
     const today = exchLevels(clock).map((x) => istDay(x.from)).sort().pop();  // the clock's trading day only: a clean chart
@@ -4424,9 +4429,10 @@ function countdownTick() {
   if (chip) {
     const shut = S.mode === "live" && S.exch && S.live && S.live.open === false;
     const h = shut ? exchHeadline().text.match(/opens (.+)$/) : null;
-    const t = nx ? txt : h ? `opens ${h[1].replace(/^today /, "")}` : "";
+    const t = nx ? txt : h ? (h[1].match(/\d\d:\d\d$/) || [h[1]])[0] : "";  // closed: just the opening time (the strip says when)
     chip.hidden = !t;
     if (chip.textContent !== t) chip.textContent = t;
+    chip.title = shut && h ? `${S.exchName} opens ${h[1]}` : "Next candle close · tap for every close";
     chip.classList.toggle("soon", !!nx && nx.left < 60);
     if (clk) clk.classList.toggle("cdon", !!t);
   }

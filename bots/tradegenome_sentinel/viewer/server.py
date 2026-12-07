@@ -694,17 +694,13 @@ class Handler(BaseHTTPRequestHandler):
                 sid = f"rsi5232|{(v['tag'] + ':') if v['tag'] else ''}{pos['key']}"
                 st, err, _ = self._story_data(sid)
                 now = ((st or {}).get("position") or {}).get("now") or {}
-                legs = []
+                legs = []  # the story's own position_now (one owner of the numbers): the card, the story and the chart agree
                 for lg, nl in zip(pos["legs"], now.get("legs") or [{}] * len(pos["legs"])):
-                    sold = lg["role"] == "sold"
-                    od = rsi5232.ist_date(lg["open_ms"])
-                    px = nl.get("price")
-                    cost = rsi5232.charges_pts(od, lg["open_px"], sold) + (rsi5232.charges_pts(rsi5232.ist_date(now_ms), px, not sold) if px else 0)
                     legs.append({"role": lg["role"], "typ": lg["typ"], "strike": lg["strike"], "expiry": lg["expiry"], "name": nl.get("name"),
-                                 "open_ms": lg["open_ms"], "open_px": lg["open_px"], "price": px, "src": nl.get("src"), "at_ms": nl.get("at_ms"),
-                                 "pnl_pts": nl.get("pnl_pts"), "cost_pts": round(cost, 2)})
+                                 "open_ms": lg["open_ms"], "open_px": lg["open_px"], "price": nl.get("price"), "src": nl.get("src"),
+                                 "at_ms": nl.get("at_ms"), "pnl_pts": nl.get("pnl_pts"), "cost_pts": nl.get("cost_pts")})
                 gross = now.get("pnl_pts")
-                costs = round(sum(x["cost_pts"] for x in legs), 2)
+                costs = now.get("costs_pts") or 0.0
                 today = rsi5232.ist_date(now_ms)
                 nxt = rsi5232.roll_day(today, nse)
                 if rsi5232.roll_ms(today, nse) <= now_ms:
@@ -712,8 +708,7 @@ class Handler(BaseHTTPRequestHandler):
                     nxt = rsi5232.roll_day(nm, nse)
                 item.update(status="open", side=pos.get("side"), story=sid, since_ms=pos.get("since_ms"), joined=bool(pos.get("joined")),
                             signal=pos.get("signal"), legs=legs, gross_pts=gross, costs_pts=costs,
-                            net_pts=None if gross is None else round(gross - costs, 2),
-                            net_inr=None if gross is None else round((gross - costs) * rsi5232.LOT, 2),
+                            net_pts=now.get("net_pts"), net_inr=now.get("net_inr"),
                             days_held=(today - rsi5232.ist_date(pos.get("since_ms") or now_ms)).days, roll_day=nxt.isoformat(),
                             error=err)
             elif r.get("sat_out"):

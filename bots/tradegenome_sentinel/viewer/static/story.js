@@ -451,8 +451,9 @@ const Story = (() => {
     }
     sign(ctx);
     if (s.position) {  // the P&L at the replay time on the chart itself (the phone keeps the panel in a sheet)
-      const P = s.position, t = Math.min(S.asOf * 1000 + 60000, Date.now());
-      if (t >= P.start_ms) {
+      const P = s.position, t = Math.min(S.asOf * 1000 + 60000, Date.now()), lp = livePaper();
+      if (lp && lp.net_inr != null) label(`P&L now ${inr(lp.net_inr)} after charges`, 8, 14 + floatH(), lp.net_inr < 0 ? PAL.k("stop") : PAL.k("go"), false);
+      else if (t >= P.start_ms) {
         const ended = P.end_ms != null && t >= P.end_ms, v = ended && P.net != null ? P.net : pnlAt(P, t);
         if (v != null) label(`${ended ? "Result" : "P&L now"} ${inr(v * P.lot)}${ended ? " after charges" : ""}`, 8, 14 + floatH(), v < 0 ? PAL.k("stop") : PAL.k("go"), false);
       }
@@ -624,9 +625,32 @@ const Story = (() => {
     const ts = [...new Set(P.legs.flatMap((lg) => lg.prices.filter(dayEnd).map((p) => p[0])))].sort((a, b) => a - b);
     return ts.map((t) => [t, pnlAt(P, t, false, true), pnlAt(P, t, true, true)]).filter((x) => x[1] != null);
   }
+  // owner 7 Dec 2026 ("how 0 on trade, not possible"): in Live an open paper position's numbers come from ONE place on the
+  // page — the chart's paper card (app.js S.paper, /api/rsi5232/now = rsi5232.position_now): the footer, the card, this
+  // box and the chart's P&L label show the same prices and rupees; after the close the last price stays, never the entry
+  function livePaper() {
+    if (!st || S.mode !== "live" || typeof S.paper === "undefined" || !S.paper) return null;
+    return S.paper.versions.find((v) => v.story === st.id && v.status === "open") || null;
+  }
+  function livePosHtml(P, v) {
+    const lot = P.lot, shut = S.live && S.live.open === false;
+    const src = (l) => (!l.src ? "no live price" : `${shut ? "last price" : String(l.src).startsWith("kotak") ? "live Kotak" : esc(l.src)} ${l.at_ms ? when(l.at_ms).slice(7) : ""}`);
+    const rows = v.legs.map((l) => `<div class="stposr"><span class="sttag ${l.role === "sold" ? "sell" : "buy"}">${l.role === "sold" ? "SOLD" : "BOUGHT"}</span><b>${esc(l.name)}</b>` +
+      `<span class="m">1 lot (${lot}) · in ${l.open_px.toFixed(2)} → now <b>${l.price != null ? l.price.toFixed(2) : "—"}</b> <small>${src(l)}</small></span>` +
+      `<span class="m ${tone(l.pnl_pts || 0)}">${l.pnl_pts == null ? "—" : `${l.pnl_pts > 0 ? "+" : l.pnl_pts < 0 ? "−" : ""}${Math.abs(l.pnl_pts).toFixed(2)} pts · ${inr(l.pnl_pts * lot)}`}</span></div>`).join("");
+    const bare = (v.legs.find((l) => l.role === "sold") || {}).pnl_pts;
+    return `<div class="stpos" id="stpos"><div class="stposh">POSITION · now${shut ? " · market closed, last prices" : ""}</div>${rows}` +
+      `<div class="stpost"><span>P&amp;L now, after charges</span><b class="${tone(v.net_inr || 0)}">${v.net_inr == null ? "—" : inr(v.net_inr)}</b>` +
+      `<small>${v.gross_pts == null ? "" : `${v.gross_pts >= 0 ? "+" : "−"}${Math.abs(v.gross_pts).toFixed(2)} pts before charges − ${v.costs_pts.toFixed(2)} pts charges`}</small></div>` +
+      `<div class="stposx"><span>Without the insurance <b class="${tone(bare || 0)}">${bare == null ? "—" : inr(bare * lot)}</b> <small>before charges</small></span></div>` +
+      posChart(P, Date.now()) + `<p class="stfoot">The same numbers as the chart's paper card: each option's latest real price (live Kotak quote, else the last capture or NSE close), never the entry price.</p></div>`;
+  }
+
   function posHtml(s) {
     const P = s.position;
     if (!P) return "";
+    const lp = livePaper();
+    if (lp) return livePosHtml(P, lp);
     const t = Math.min(S.asOf * 1000 + 60000, Date.now()), lot = P.lot;
     if (t < P.start_ms) return `<div class="stpos" id="stpos"><div class="stposh">POSITION · at ${esc(when(t))}</div><p class="stfoot">Not in the trade yet: it opens ${esc(when(P.start_ms + 60000))}.</p></div>`;
     const ended = P.end_ms != null && t >= P.end_ms;
@@ -718,7 +742,7 @@ const Story = (() => {
 
   function updatePos() {  // on every chart draw: the box follows the replay clock (only rebuilt when the minute changes)
     if (!on() || !st.story.position) return;
-    const el = document.getElementById("stpos"), k = Math.floor(S.asOf / 60);
+    const lp = livePaper(), el = document.getElementById("stpos"), k = `${Math.floor(S.asOf / 60)}|${lp ? lp.net_inr : ""}`;
     if (!el || k === posKey) return;
     posKey = k;
     el.outerHTML = posHtml(st.story);
