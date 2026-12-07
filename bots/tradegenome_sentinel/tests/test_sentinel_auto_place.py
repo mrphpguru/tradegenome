@@ -287,3 +287,62 @@ def test_the_card_worker_tells_cards_off_the_decision_path(tmp_path):
             break
         _t.sleep(0.05)
     assert src.told == [("xau", ["USDT"])]
+
+
+def _pin_setup(tmp_path, api):
+    st = protect_core.load(tmp_path / "protect.json")
+    protect_core.set_pin(st, "583917")
+    protect_core.save(st, tmp_path / "protect.json")
+    offers.save({"abc123": {**offer(), "markup": {"inline_keyboard": [[{"text": "Left", "callback_data": "left|r"}]]}}},
+                tmp_path / "offers.json")
+    return approve.Approver(api, "t", "42", offers_path=tmp_path / "offers.json", approvals=tmp_path / "appr",
+                            protect_path=tmp_path / "protect.json", now_ms=lambda: NOW)
+
+
+def test_a_failed_note_never_loses_a_pin_key(tmp_path):
+    """7 Dec 2026: Telegram answered 'connection reset' / 400 to some PIN keys; the keys must still count."""
+    calls = []
+
+    def api(tok, m, p):
+        calls.append(m)
+        if m == "answerCallbackQuery":
+            raise OSError("connection reset")
+        return {}
+    a = _pin_setup(tmp_path, api)
+    cb = lambda data: {"id": "c", "data": data, "message": {"message_id": 7, "chat": {"id": 42}}}  # noqa: E731
+    a.press(cb("ap|abc123"))
+    assert "editMessageReplyMarkup" in calls, "the keypad shows even when the note failed"
+    for k in "583917":
+        a.press(cb(f"apk|abc123|{k}"))
+    assert [x["id"] for x in offers.approvals(tmp_path / "appr")] == ["abc123"]
+
+
+def test_keys_after_a_listener_restart_still_count(tmp_path):
+    a = _pin_setup(tmp_path, lambda *x: {})
+    cb = lambda data: {"id": "c", "data": data, "message": {"message_id": 7, "chat": {"id": 42}}}  # noqa: E731
+    for k in "583917":  # the keypad was opened by the listener before it restarted
+        a.press(cb(f"apk|abc123|{k}"))
+    assert [x["id"] for x in offers.approvals(tmp_path / "appr")] == ["abc123"]
+
+
+def test_the_pin_as_one_message_approves_and_is_deleted(tmp_path):
+    calls = []
+    a = _pin_setup(tmp_path, lambda tok, m, p: calls.append((m, p)) or {})
+    msg = lambda text, mid=50: {"message_id": mid, "text": text, "chat": {"id": 42}}  # noqa: E731
+    assert a.typed_pin(msg("583917")) is False, "no keypad open: not for the Place flow"
+    a.press({"id": "c", "data": "ap|abc123", "message": {"message_id": 7, "chat": {"id": 42}}})
+    assert a.typed_pin(msg("hello")) is False
+    assert a.typed_pin(msg("583910")) is True
+    assert offers.approvals(tmp_path / "appr") == [] and protect_core.load(tmp_path / "protect.json")["wrong"] == 1
+    assert a.typed_pin(msg("583917", 51)) is True
+    assert [x["id"] for x in offers.approvals(tmp_path / "appr")] == ["abc123"]
+    assert protect_core.load(tmp_path / "protect.json")["wrong"] == 0
+    assert ("deleteMessage", {"chat_id": "42", "message_id": "51"}) in calls
+    assert any(m == "editMessageReplyMarkup" and p["message_id"] == "7" and "Left" in p["reply_markup"] for m, p in calls)
+
+
+def test_an_expired_limit_offer_names_its_own_window():
+    from bots.tradegenome_sentinel.auto import card
+    row = {"wallet": "INR", "signal": {"side": "long"}, "order": {"order": {}}}
+    o = {"state": "expired", "created_ms": NOW, "expires_ms": NOW + 30 * 60_000}
+    assert "30 min" in card.line(row, o)

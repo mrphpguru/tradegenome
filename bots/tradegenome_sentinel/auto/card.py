@@ -50,7 +50,9 @@ def line(row: dict, offer: dict | None = None) -> str:
         if st == "closed":
             return f"⚪ {w}: trade closed · {note}"
         if st == "expired":
-            return f"⌛ {w}: not placed, the 2 min to Place were over"
+            mins = max(1, round((int(offer.get("expires_ms") or 0) - int(offer.get("created_ms") or 0)) / 60_000)) \
+                if offer.get("created_ms") else 2
+            return f"⌛ {w}: not placed, no right PIN within the {mins} min to Place"
         if st == "cancelled":
             return f"✖ {w}: limit {note}"
         return f"⛔ {w}: NOT placed: {note}"

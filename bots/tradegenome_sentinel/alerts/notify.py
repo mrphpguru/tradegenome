@@ -40,6 +40,71 @@ def _api(token: str, method: str, params: dict) -> dict:
         return json.loads(r.read().decode("utf-8"))
 
 
+# Calls that do no harm when Telegram gets them twice: only these are tried again on a dropped kept-open connection.
+REPEAT_SAFE = frozenset({"getUpdates", "getMe", "answerCallbackQuery", "editMessageReplyMarkup", "editMessageText",
+                         "deleteMessage", "setMyCommands"})
+
+
+class KeepAlive:
+    """`_api` over ONE kept-open HTTPS connection (owner 7 Dec 2026: "entering the PIN takes too long").
+
+    `_api` opens a new connection for every call; tonight that cost 0.7-4.6 s per call from the T40 against
+    0.2-0.8 s on an open one, and every PIN key is two calls (the key's answer + the next poll). The decisions
+    listener (Place / Close / Place SL keypads) uses this. Same signature and errors as `_api`. One thread only.
+    """
+    HOST = "api.telegram.org"
+    IDLE_S = 30  # Telegram may close an idle connection; open a fresh one rather than find out on a PIN key
+
+    def __init__(self, timeout: float = 15, connect=None, clock=None) -> None:
+        import http.client
+        import time
+        self.timeout, self.clock = timeout, clock or time.monotonic
+        self.connect = connect or (lambda: http.client.HTTPSConnection(self.HOST, timeout=self.timeout))
+        self.conn, self.used = None, 0.0
+
+    def close(self) -> None:
+        if self.conn is not None:
+            try:
+                self.conn.close()
+            except Exception:  # noqa: BLE001
+                pass
+        self.conn = None
+
+    def _once(self, token: str, method: str, body: bytes) -> tuple[int, bytes]:
+        if self.conn is None or self.clock() - self.used > self.IDLE_S:
+            self.close()
+            self.conn = self.connect()
+        self.conn.request("POST", f"/bot{token}/{method}", body=body,
+                          headers={"Content-Type": "application/x-www-form-urlencoded", "Connection": "keep-alive"})
+        r = self.conn.getresponse()
+        raw = r.read()
+        self.used = self.clock()
+        if r.getheader("Connection", "").lower() == "close":
+            self.close()
+        return r.status, raw
+
+    def __call__(self, token: str, method: str, params: dict) -> dict:
+        import http.client
+        body = urllib.parse.urlencode(params).encode()
+        reused = self.conn is not None
+        try:
+            status, raw = self._once(token, method, body)
+        except (http.client.HTTPException, OSError) as e:
+            self.close()
+            if not (reused and method in REPEAT_SAFE):
+                raise urllib.error.URLError(e) from e
+            try:  # the kept-open connection had gone: once more on a fresh one
+                status, raw = self._once(token, method, body)
+            except (http.client.HTTPException, OSError) as e2:
+                self.close()
+                raise urllib.error.URLError(e2) from e2
+        if status >= 400:  # the same error `_api` raises (urlopen raises HTTPError on 4xx/5xx)
+            import io
+            raise urllib.error.HTTPError(f"https://{self.HOST}/bot…/{method}", status,
+                                         raw[:300].decode("utf-8", "replace"), None, io.BytesIO(raw))
+        return json.loads(raw.decode("utf-8"))
+
+
 def telegram(text: str, buttons: dict | None = None, bot: str = "trade") -> str:
     """bot="ops": a system message through the ops bot; if that bot is not set up or cannot deliver, the trade bot
     carries it (marked "via trade bot") so a system message is never lost."""

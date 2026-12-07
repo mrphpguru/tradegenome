@@ -36,7 +36,8 @@ COMMANDS = [{"command": "price", "description": "Prices, your trades, rule trade
             {"command": "lock", "description": "Turn SL placing and Close off"},
             {"command": "stop", "description": "Stop auto trading NOW (no PIN; start again only on the T40)"}]
 REVIEW_HOUR = 7  # IST: after the 06:00 archive
-SLEEP_ERROR = 5
+SLEEP_ERROR = 2  # a dropped poll: back quickly, a PIN may be waiting
+SLOW_S = 2.0
 
 
 def log(*a) -> None:
@@ -194,6 +195,8 @@ class Listener:
             return
         if self.closer and self.closer.typed_pin(msg):
             return
+        if self.approver and self.approver.typed_pin(msg):  # ▶ Place: the 6 digits as one message
+            return
         if text.lower().startswith("/lock") and self.protector:
             self.protector.lock()
             return
@@ -315,23 +318,28 @@ def main() -> int:
     from bots.tradegenome_sentinel.decisions.auto_changes import ChangeWatch
     from bots.tradegenome_sentinel.decisions.setup_tag import Tagger
     from bots.tradegenome_sentinel.auto.approve import Approver
-    me = Listener(token, chat, notify._api, protector=Protector(notify._api, token, chat), closer=Closer(notify._api, token, chat),
-                  tagger=Tagger(notify._api, token, chat), changes=ChangeWatch(notify._api, token, chat, log=log),
-                  approver=Approver(notify._api, token, chat))
+    tg = notify.KeepAlive()  # one kept-open connection: a PIN key is answered in a fraction of a second (7 Dec 2026)
+    me = Listener(token, chat, tg, protector=Protector(tg, token, chat), closer=Closer(tg, token, chat),
+                  tagger=Tagger(tg, token, chat), changes=ChangeWatch(tg, token, chat, log=log),
+                  approver=Approver(tg, token, chat, log=log))
     try:  # the "/" menu in Telegram
-        notify._api(token, "setMyCommands", {"commands": json.dumps(COMMANDS)})
+        tg(token, "setMyCommands", {"commands": json.dumps(COMMANDS)})
     except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
         log("command menu not set:", type(e).__name__)
     log("listening")
     while True:
         try:
-            out = notify._api(token, "getUpdates", {"timeout": "10", "offset": str(st.get("offset", 0)), "allowed_updates": '["message","callback_query"]'})
+            out = tg(token, "getUpdates", {"timeout": "10", "offset": str(st.get("offset", 0)), "allowed_updates": '["message","callback_query"]'})
             for u in out.get("result") or []:
                 st["offset"] = u["update_id"] + 1
+                t0 = time.monotonic()
                 try:
                     me.handle(u)
                 except Exception as e:  # noqa: BLE001 - one bad update must not stop the next
                     log("update failed:", type(e).__name__, str(e)[:200])
+                took = time.monotonic() - t0
+                if took > SLOW_S:  # a PIN key must feel instant: say when one was not
+                    log(f"slow update: {took:.1f} s", str((u.get("callback_query") or {}).get("data", "message")).split("|")[0])
             try:
                 me.due_reviews(st, datetime.now(UTC))
             except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:

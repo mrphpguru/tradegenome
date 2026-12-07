@@ -3,17 +3,21 @@
 The trade bot only checks your PIN — the same PIN and the same 3-wrong lock as Place SL and Close (protect/core.py) —
 and drops an approval file for the auto job (auto/offers.py). It never sends an order itself: the auto job is the only
 process that opens a position (99_AUTO_TRADE_EXECUTION.md §2). The keypad replaces the card's buttons while you type;
-Cancel or a finished PIN puts them back.
+Cancel or a finished PIN puts them back. The 6 digits may also be sent as one message (deleted at once), like Close:
+a second tap on the same key while Telegram still waits for the first is dropped by the phone (owner 7 Dec 2026, a
+NATGAS Place never got its right PIN on a slow night).
 """
 from __future__ import annotations
 
 import json
+import re
 import time
 
 from bots.tradegenome_sentinel.auto import offers
 from bots.tradegenome_sentinel.protect import core as protect_core
 
 PREFIXES = ("ap", "apk", "apx")
+PIN_RE = re.compile(r"^\d{6}$")
 
 
 def keypad(oid: str) -> dict:
@@ -24,17 +28,28 @@ def keypad(oid: str) -> dict:
 
 class Approver:
     def __init__(self, api, token: str, chat: str, offers_path=offers.OFFERS, approvals=offers.APPROVALS,
-                 protect_path=protect_core.STATE, now_ms=lambda: int(time.time() * 1000)) -> None:
-        self.api, self.token, self.chat = api, token, chat
+                 protect_path=protect_core.STATE, now_ms=lambda: int(time.time() * 1000), log=lambda *a: None) -> None:
+        self.api, self.token, self.chat, self.log = api, token, chat, log
         self.offers_path, self.approvals, self.protect_path, self.now_ms = offers_path, approvals, protect_path, now_ms
         self.typed: dict[str, str] = {}
+        self.cards: dict[str, dict] = {}  # offer → the card message whose keypad is open (for a PIN sent as a message)
 
     def owns(self, data: str) -> bool:
         return data.split("|", 1)[0] in PREFIXES
 
     def _answer(self, cb: dict, text: str = "", alert: bool = False) -> None:
-        self.api(self.token, "answerCallbackQuery", {"callback_query_id": cb["id"], "text": text[:190],
-                                                     **({"show_alert": "true"} if alert else {})})
+        """The little note on the phone. Failing to show it (network, a tap answered too late) never loses the key."""
+        try:
+            self.api(self.token, "answerCallbackQuery", {"callback_query_id": cb["id"], "text": text[:190],
+                                                         **({"show_alert": "true"} if alert else {})})
+        except Exception as e:  # noqa: BLE001
+            self.log("place PIN: note not shown:", type(e).__name__, str(e)[:160])
+
+    def _say(self, text: str) -> None:
+        try:
+            self.api(self.token, "sendMessage", {"chat_id": self.chat, "text": text})
+        except Exception as e:  # noqa: BLE001
+            self.log("place PIN: message not sent:", type(e).__name__, str(e)[:160])
 
     def _markup(self, msg: dict, markup: dict | None) -> None:
         try:
@@ -67,32 +82,69 @@ class Approver:
             self._markup(msg, o.get("markup"))
             return
         if parts[0] == "ap":
-            self.typed[oid] = ""
-            self._answer(cb, f"PIN to place {o['label']}")
+            self.typed[oid], self.cards[oid] = "", msg
+            self._answer(cb, f"PIN to place {o['label']} (or send the 6 digits as one message)")  # never raises
             self._markup(msg, keypad(oid))
             return
-        if parts[0] != "apk" or len(parts) != 3 or oid not in self.typed:
+        if parts[0] != "apk" or len(parts) != 3:
             self._answer(cb)
             return
-        typed = self.typed[oid]
+        self.cards.setdefault(oid, msg)  # a keypad on screen is a Place pressed (also before a listener restart)
+        typed = self.typed.get(oid, "")
         typed = typed[:-1] if parts[2] == "back" else (typed + parts[2])[:protect_core.PIN_LEN]
         self.typed[oid] = typed
         if len(typed) < protect_core.PIN_LEN:
             self._answer(cb, "●" * len(typed) + "○" * (protect_core.PIN_LEN - len(typed)))
             return
         self.typed.pop(oid, None)
+        self._check(oid, o, st, typed, msg, note=lambda t, alert=False: self._answer(cb, t, alert))
+
+    def _check(self, oid: str, o: dict, st: dict, typed: str, msg: dict, note) -> None:
         if not protect_core.pin_ok(st, typed):
             locked = protect_core.wrong_pin(st)
             protect_core.save(st, self.protect_path)
+            self.log("place PIN: wrong for", oid, f"({st['wrong']} of {protect_core.MAX_WRONG})")
             if locked:
-                self._answer(cb, "🔒 Wrong PIN 3 times: order placing is locked. Unlock it on the T40.", alert=True)
+                note("🔒 Wrong PIN 3 times: order placing is locked. Unlock it on the T40.", True)
                 self._markup(msg, o.get("markup"))
                 return
             self.typed[oid] = ""
-            self._answer(cb, f"Wrong PIN ({st['wrong']} of {protect_core.MAX_WRONG}). Type it again.", alert=True)
+            note(f"Wrong PIN ({st['wrong']} of {protect_core.MAX_WRONG}). Type it again, or send the 6 digits as one message.", True)
             return
         st["wrong"] = 0
         protect_core.save(st, self.protect_path)
         offers.approve(oid, self.now_ms(), self.approvals)
-        self._answer(cb, f"✅ PIN right: placing {o['label']} now…")
+        self.log("place PIN: right for", oid)
+        note(f"✅ PIN right: placing {o['label']} now…")
         self._markup(msg, o.get("markup"))
+
+    def typed_pin(self, msg: dict) -> bool:
+        """6 digits sent as one message while a Place keypad is open: that offer's PIN. The message is deleted at once.
+        False = not for us (no keypad open, or not 6 digits)."""
+        if str((msg.get("chat") or {}).get("id")) != self.chat or not PIN_RE.match((msg.get("text") or "").strip()):
+            return False
+        now, all_ = self.now_ms(), offers.load(self.offers_path)
+        waiting = [oid for oid in self.typed
+                   if (all_.get(oid) or {}).get("state") == "offered" and now <= int(all_[oid].get("expires_ms", 0))]
+        if not waiting:
+            return False
+        try:
+            self.api(self.token, "deleteMessage", {"chat_id": self.chat, "message_id": str(msg["message_id"])})
+        except Exception:  # noqa: BLE001 - told below; the PIN is still checked once
+            self._say("I could not delete your PIN message. Delete it yourself.")
+        if len(waiting) > 1:  # never guess which trade a PIN is for
+            for oid in waiting:
+                self.typed[oid] = ""
+            self._say("Two Place keypads are open: tap the PIN on the trade's own card (or Cancel one and send it again).")
+            return True
+        oid = waiting[0]
+        o = all_[oid]
+        if "markup" not in o:
+            o = {**o, "markup": offers.markup(oid, self.offers_path.parent / "markup.json")}
+        st = protect_core.load(self.protect_path)
+        if st.get("locked") or not st.get("pin"):
+            self._say("Order placing is locked (wrong PIN 3 times) or no PIN is set: unlock on the T40.")
+            return True
+        self.typed.pop(oid, None)
+        self._check(oid, o, st, msg["text"].strip(), self.cards.get(oid) or {}, note=lambda t, alert=False: self._say(t))
+        return True
