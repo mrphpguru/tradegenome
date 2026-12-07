@@ -290,7 +290,8 @@ function storyOf(engine, x, market) {
   }
   if (!x || !x.entry_ms || !STORY_DAYS[engine]) return null;
   const sid = storyId(engine, x);
-  if (sid && Date.now() - x.entry_ms < STORY_DAYS[engine] * 86400e3) return chartUrl(market, `/?mode=live&story=${encodeURIComponent(sid)}`);
+  // the live engine reads whole UTC days of recorded files: a day's margin, else the edge trade 404s (7 Dec 2026)
+  if (sid && Date.now() - x.entry_ms < (STORY_DAYS[engine] - 1) * 86400e3) return chartUrl(market, `/?mode=live&story=${encodeURIComponent(sid)}`);
   const utcDay = new Date(x.exit_ms || x.entry_ms).toISOString().slice(0, 10);
   return chartUrl(market, `/?mode=replay&date=${utcDay}&story=${encodeURIComponent(`${engine}|entry|${x.entry_ms}`)}`);
 }
