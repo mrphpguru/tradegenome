@@ -52,6 +52,7 @@ abstract class AbstractChainCaptureProvider implements ChainCaptureProvider
             ->where('source', $this->source())->where('exchange', $exchange)->where('name', $name)
             ->whereIn('option_type', ['CE', 'PE'])->whereDate('expiry_date', $expiry)
             ->whereNotNull('strike_price')->get();
+        $legs = static::newestPerContract($legs);
 
         // ATM is resolved against the FULL board, then the board is narrowed — narrowing first
         // would bias the ATM strike toward whatever slice happened to survive.
@@ -114,6 +115,19 @@ abstract class AbstractChainCaptureProvider implements ChainCaptureProvider
      * @param  array<string, mixed>|null  $scope
      * @return Collection<int, InstrumentMaster>
      */
+    /**
+     * One leg per strike × CE/PE: the newest row of the broker's instrument file. A re-issued contract keeps its old row
+     * (an earlier load's token, no longer quoted) beside the new one, and that stale row made every capture of the chain
+     * "partial" (7 Dec 2026: SENSEX 31 Dec, 18 June-load tokens; the Feed Guard reported NSE chains not captured).
+     */
+    public static function newestPerContract(Collection $legs): Collection
+    {
+        return $legs
+            ->sortByDesc(fn ($l) => sprintf('%012d%012d', $l->updated_at ? $l->updated_at->getTimestamp() : 0, $l->id))
+            ->unique(fn ($l) => ((float) $l->strike_price).'|'.$l->option_type)
+            ->values();
+    }
+
     protected function applyStrikeScope(Collection $legs, ?array $scope, ?float $atm): Collection
     {
         $band = (int) ($scope['atm_band'] ?? 0);
