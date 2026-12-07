@@ -85,15 +85,23 @@ const volume = chart.addHistogramSeries({ priceScaleId: "vol", priceFormat: { ty
 // Line chart type: closes as a line, the candles kept (transparent) so markers and price lines stay on their series.
 const lineSeries = chart.addLineSeries({ color: PAL.k("accent"), lineWidth: 2, priceLineVisible: false, lastValueVisible: true, visible: false });
 const indSeries = [];  // one line series per indicator slot (indicators.js), reused across renders
+// RSI(14) on 1H closes with the 52 / 32 lines (RSI 52/32 on NIFTY, owner 7 Dec 2026): its own strip under the candles
+const rsiSeries = chart.addLineSeries({ priceScaleId: "rsi", color: PAL.k("chart-violet"), lineWidth: 1.5, priceLineVisible: false,
+  lastValueVisible: true, visible: false, priceFormat: { type: "price", precision: 1, minMove: 0.1 } });
+const rsiLines = [52, 32].map((v) => rsiSeries.createPriceLine({ price: v, color: PAL.a("ink-2", 0.6), lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: String(v) }));
+const RSI_KEY = "sentinel.rsi5232";
 const VOL_KEY = "sentinel.volume";
 S.vol = (() => { try { return localStorage.getItem(VOL_KEY) !== "off"; } catch { return true; } })();
 // owner 6 Dec 2026 ("vol bar is not proper"): a market that reports no volume (NIFTY is an index: no traded volume) gets
 // no empty strip — the pane hides and the switch says why. Volume comes back by itself where the candles carry it.
 function layoutVolume() {
-  const on = S.vol && !S.noVol;
+  const rsiOn = !!(S.paper && S.paper.rsi && S.paper.rsi.length && S.rsiOn);
+  const on = S.vol && !S.noVol && !rsiOn;  // the strip under the candles holds RSI on NIFTY (an index's volume is not traded volume)
+  rsiSeries.applyOptions({ visible: rsiOn });
+  chart.priceScale("rsi").applyOptions({ scaleMargins: { top: 0.78, bottom: 0.02 }, visible: rsiOn });
   volume.applyOptions({ visible: on });
   chart.priceScale("vol").applyOptions({ scaleMargins: { top: 0.8, bottom: S.sess && S.sess.on && S.sess.labels ? 0.075 : 0.01 } });
-  candles.priceScale().applyOptions({ scaleMargins: { top: 0.06, bottom: on ? 0.24 : 0.08 } });
+  candles.priceScale().applyOptions({ scaleMargins: { top: 0.06, bottom: on || rsiOn ? 0.24 : 0.08 } });
   $("vol-on").checked = on;
   $("vol-on").disabled = !!S.noVol;
   const lab = $("vol-on").closest("label");
@@ -282,6 +290,7 @@ function render() {
   candles.setData(asLine ? data.map((d) => ({ time: d.time, open: d.open, high: d.high, low: d.low, close: d.close,
     color: clear, wickColor: clear, borderColor: clear })) : data);
   volume.setData(vols);
+  drawRsi(data);
   const noVol = shown.length > 0 && shown.every((b) => b.v == null || +b.v === 0);
   if (noVol !== !!S.noVol) { S.noVol = noVol; layoutVolume(); }
   S.drawn = data.map((d) => ({ t: d.time - IST }));
@@ -592,6 +601,8 @@ function peekLine() {
       (rr != null ? ` <b class="${rr >= 0 ? "up" : "down"}">${rr >= 0 ? "+" : "−"}${Math.abs(rr).toFixed(1)}R</b>` : pts != null ? ` <b class="${pts >= 0 ? "up" : "down"}">${pts >= 0 ? "+" : "−"}${Math.abs(pts).toFixed(DP)} pts</b>` : "") +
       (stop != null ? ` <span class="mute">SL ${n(stop)}</span>` : "");
   }
+  const pp = paperLine();
+  if (pp) return pp;
   // doc 102 stage 2 (phone): a live setup's phase and next action take the peek line; a tap opens the sheet with its chip
   const top = coachOn() && S.coach && !S.coach.error ? COACH.top(S.coach) : null, su = top && top.setup;
   if (su && su.phase) {
@@ -638,7 +649,78 @@ function renderDeckOnly() {
   // Trading view in Live: the coach's verdict replaces the level rows (they live in its FOCUS beat now, doc 82 §7)
   const cd = coachOn() && S.coach && !S.coach.error ? COACH.compact(S.coach, DP) : "";
   const ot = othersOn() ? COACH.others(S.coachOthers, AppLinks.at) : "";
-  el.innerHTML = pick || `${ot}${news ? `<div class="dk1">${news}</div>` : ""}${cd || `${row(up, "up")}${row(dn, "dn")}`}`;
+  el.innerHTML = pick || `${paperCards()}${ot}${news ? `<div class="dk1">${news}</div>` : ""}${cd || `${row(up, "up")}${row(dn, "dn")}`}`;
+}
+
+// ---- the RSI 52/32 paper trade, as it runs (owner 7 Dec 2026: "I can't see what the paper trade is doing, how the
+// option premium is behaving, how RSI is doing"). The server's /api/rsi5232/now: each version's position at the
+// latest real option prices (the story's own), charges to open and close it now, days held, the roll — and RSI(14) 1H.
+async function loadPaper() {
+  if (!S.exch || S.mode !== "live") { if (S.paper) { S.paper = null; layoutVolume(); renderDeck(); } return; }
+  try {
+    const d = await (await fetch("/api/rsi5232/now")).json();
+    S.paper = d && !d.error ? d : null;
+  } catch { /* keep the last answer */ }
+  $("rsi-row").hidden = !S.paper;
+  layoutVolume(); render();
+}
+const pnlCls = (v) => (v > 0 ? "up" : v < 0 ? "dn" : "");
+const inrS = (v) => `${v < 0 ? "−" : "+"}₹${Math.abs(Math.round(v)).toLocaleString("en-IN")}`;
+function paperOpen() { return S.paper ? S.paper.versions.filter((v) => v.status === "open") : []; }
+function rsiNow() { const r = S.paper && S.paper.rsi; return r && r.length ? r[r.length - 1] : null; }
+function paperLine() {
+  const v = paperOpen()[0];
+  if (!v) return "";
+  const s = v.legs.find((l) => l.role === "sold");
+  const r = rsiNow();
+  return `<b>📄 ${esc(s.name)}</b> <span class="n">${s.open_px.toFixed(2)}→${s.price != null ? s.price.toFixed(2) : "—"}</span>` +
+    (v.net_inr != null ? ` · <b class="${v.net_inr >= 0 ? "up" : "down"}">${inrS(v.net_inr)}</b>` : "") + (r ? ` <span class="mute">RSI ${r[2].toFixed(1)}</span>` : "");
+}
+function paperCards() {
+  if (!S.paper) return "";
+  const r = rsiNow(), up = S.paper.upper, lo = S.paper.lower;
+  const hm2 = (ms) => new Date(ms + 19800000).toISOString().slice(11, 16);
+  const d2 = (ms) => new Date(ms + 19800000).toUTCString().slice(5, 11);
+  return S.paper.versions.map((v) => {
+    const head = `<div class="ph"><b>RSI 52/32 v${esc(v.version)} · paper</b>`;
+    if (v.status !== "open") {
+      const why = v.status === "sat_out" ? `Flat. It sat out the last signal: it came only ${v.gap_days} day${v.gap_days === 1 ? "" : "s"} after the one before (v0.2 skips quick flips). It waits for the next signal.`
+        : "Flat — waiting for the next signal.";
+      return `<div class="pcard paper">${head}</div><div class="flatv">${esc(why)}</div></div>`;
+    }
+    const put = v.side === "PE";
+    const legs = v.legs.map((l) => {
+      const src = l.src ? (String(l.src).startsWith("kotak") ? "live Kotak" : l.src) + (l.at_ms ? ` ${hm2(l.at_ms)}` : "") : "no live price";
+      const mv = l.price != null ? l.price - l.open_px : null;
+      return `<div class="pl"><span class="tag ${l.role === "sold" ? "sell" : "buy"}">${l.role === "sold" ? "SOLD" : "BOUGHT"}</span>` +
+        `<span><b>${esc(l.name)}</b><br><small>in ${l.open_px.toFixed(2)} → now ${l.price != null ? `<b>${l.price.toFixed(2)}</b>` : "—"} ${mv != null ? `(${mv >= 0 ? "+" : "−"}${Math.abs(mv).toFixed(2)})` : ""} · ${esc(src)}</small></span>` +
+        `<b class="${pnlCls(l.pnl_pts)}">${l.pnl_pts != null ? `${l.pnl_pts >= 0 ? "+" : "−"}${Math.abs(l.pnl_pts).toFixed(2)}` : "—"}</b></div>`;
+    }).join("");
+    const k = v.legs.find((l) => l.role === "sold");
+    const next = S.asOf ? candleClose("1H", Date.now() / 1000) : null;
+    const plain = `${put ? "You sold a put" : "You sold a call"} and bought a cheaper one as insurance. The trade makes money while NIFTY stays ` +
+      `${put ? "above" : "below"} ${Number(k.strike).toLocaleString("en-IN")} and the sold option gets cheaper.`;
+    const rsiTxt = r ? `RSI (1H) now <b>${r[2].toFixed(1)}</b>. The trade ends when a 1H candle closes with RSI ${put ? `below ${lo}` : `above ${up}`}` +
+      `${next ? ` — next 1H close in ${cdFmt(next - Date.now() / 1000)}` : ""}.` : "RSI: no data yet.";
+    return `<div class="pcard paper">${head}<span class="mute"> · ${put ? "PUT" : "CALL"} side since ${d2(v.since_ms)} ${hm2(v.since_ms)} · day ${v.days_held + 1}</span></div>${legs}` +
+      `<div class="tot"><span>Before charges <b class="${pnlCls(v.gross_pts)}">${v.gross_pts != null ? `${v.gross_pts >= 0 ? "+" : "−"}${Math.abs(v.gross_pts).toFixed(2)} pts` : "—"}</b> · charges ${v.costs_pts.toFixed(2)} pts</span>` +
+      `<span>After charges <b class="${pnlCls(v.net_inr)}">${v.net_inr != null ? inrS(v.net_inr) : "—"}</b></span></div>` +
+      `<div class="why">${esc(plain)}</div><div class="why">${rsiTxt}</div>` +
+      `<div class="why">The insurance moves to next month on ${esc(new Date(v.roll_day + "T12:00:00Z").toUTCString().slice(0, 11))} at 15:15. ` +
+      `<a href="./?mode=live&story=${encodeURIComponent(v.story)}">Its story ↗</a></div></div>`;
+  }).join("");
+}
+function drawRsi(data) {
+  const R = S.paper && S.paper.rsi, sec = (TFS.find(([n]) => n === S.tf) || [])[1] || 0;
+  if (!R || !R.length || !S.rsiOn || sec > 3600) { rsiSeries.setData([]); return; }
+  let i = 0;
+  const out = [];
+  for (const d of data) {  // each candle: RSI of the last 1H candle closed by this candle's end
+    const end = (d.time - IST + sec) * 1000;
+    while (i + 1 < R.length && R[i + 1][1] <= end) i++;
+    if (R[i][1] <= end) out.push({ time: d.time, value: R[i][2] });
+  }
+  rsiSeries.setData(out);
 }
 
 // ---- Other markets' setups (owner 18 Nov): in Live, in both views, a ready / forming / open setup on another market
@@ -4388,6 +4470,10 @@ function initCountdown() {
   }
   $("cdpill").onclick = (e) => { e.stopPropagation(); cdPopToggle($("cdpill")); };
   document.addEventListener("click", (e) => { if (!$("cdpop").hidden && !e.target.closest("#cdpop, #cdpill, #chipcd")) $("cdpop").hidden = true; });
+  try { S.rsiOn = localStorage.getItem(RSI_KEY) !== "off"; } catch { S.rsiOn = true; }
+  $("rsi-on").checked = S.rsiOn;
+  $("rsi-on").onchange = (e) => { S.rsiOn = e.target.checked; try { localStorage.setItem(RSI_KEY, S.rsiOn ? "on" : "off"); } catch { /* per device */ } layoutVolume(); render(); };
+  if (S.exch) { loadPaper(); clearInterval(S.paperTimer); S.paperTimer = setInterval(loadPaper, 20000); }
   clearInterval(S.cdTimer);
   S.cdTimer = setInterval(countdownTick, 500);
   countdownTick();

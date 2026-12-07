@@ -379,6 +379,14 @@
   .cdpop .cdh { color: var(--ink-2); font-size: 12px; margin-bottom: 4px; }
   #cdtag { position: absolute; right: 0; z-index: 5; padding: 1px 5px; border-radius: 3px; background: var(--s2); color: var(--ink-2);
     font: 600 11px "Geist Mono", ui-monospace, monospace; pointer-events: none; transform: translateY(14px); }
+  /* the RSI 52/32 paper trade on the NIFTY chart (owner 7 Dec 2026): the same card shape as a real position */
+  .pcard.paper .pl { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 8px; align-items: baseline; font-size: 13px; margin: 4px 0; }
+  .pcard.paper .pl .tag { font-weight: 700; font-size: 11px; padding: 1px 6px; border-radius: 6px; }
+  .pcard.paper .pl .tag.sell { background: var(--hold-bg); color: var(--hold); } .pcard.paper .pl .tag.buy { background: var(--accent-bg); color: var(--accent); }
+  .pcard.paper .pl small, .pcard.paper .why { color: var(--ink-2); } .pcard.paper .why { font-size: 12.5px; margin: 6px 0 0; }
+  .pcard.paper .tot { display: flex; justify-content: space-between; border-top: 1px solid var(--rule); margin-top: 6px; padding-top: 6px; font-size: 13px; }
+  .pcard.paper .tot b.up { color: var(--go); } .pcard.paper .tot b.dn { color: var(--stop); }
+  .pcard.paper .flatv { font-size: 13px; color: var(--ink-2); margin: 4px 0; }
   #cdtag.soon { color: var(--hold); } #cdtag[hidden], .cdpop[hidden], .cdpill[hidden] { display: none; }
   .biasribbon b.down { color: var(--stop); } .biasribbon b.up { color: var(--go); } .biasribbon b { flex: none; }
   .biasribbon .tfs { color: var(--ink); overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
@@ -1055,6 +1063,7 @@
           <div class="mtfgroup">Chart</div>
           <span class="seg" id="ctype" role="group" aria-label="Chart type" hidden><button type="button" data-ctype="candles" title="Candlesticks">🕯 Candles</button><button type="button" data-ctype="line" title="Line of closes">〰 Line</button></span>
           <label title="Volume as reported by CoinDCX (summed from 1M candles); display only"><input type="checkbox" id="vol-on"> ▮ Volume</label>
+          <label id="rsi-row" hidden title="RSI(14) on 1H closes, with the strategy's 52 and 32 lines (RSI 52/32, doc 104)"><input type="checkbox" id="rsi-on"> RSI 52 / 32 (1H)</label>
           <label title="Off (default, OANDA style): market hours only — no weekend, daily break or holiday candles, like TradingView OANDA. On: the Saturday and Sunday candles CoinDCX trades are added; the daily break and holidays stay out. Live chart candles, scroll-back and the fixed timeframe EMA follow it; facts, labels and alerts always use market hours. Display only."><input type="checkbox" id="hours-wk"> Include Sat &amp; Sun (CoinDCX weekend)</label>
           <label title="Off (default). On: every CoinDCX candle, 24/7 — the weekend, holidays and the daily break hour — so candles and the fixed timeframe EMA match CoinDCX exactly. Facts, labels and alerts always use market hours. Display only."><input type="checkbox" id="hours-all"> Include holidays &amp; daily break (all CoinDCX candles)</label>
           <div class="mtfgroup">Your trades</div>

@@ -247,6 +247,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._stories()
         if url.path == "/api/story":  # a strategy trade's story for the Story view (89_TRADE_STORY.md): the engine's own numbers
             return self._story(url)
+        if url.path == "/api/rsi5232/now":  # owner 7 Dec 2026: the paper trade as it runs, on the NIFTY chart (doc 104 §3)
+            return self._json(self._cached(("rsi5232-now", self.state.profile.key), self._rsi5232_now))
         if url.path == "/api/account":
             # the CoinDCX account of this market (36_COINDCX_ACCOUNT_SYNC.md P1): read-only, cached, display only
             m = self._alert_market()
@@ -661,6 +663,76 @@ class Handler(BaseHTTPRequestHandler):
             if sec:
                 sections.append(sec)
         return sections
+
+    def _rsi5232_now(self) -> dict:
+        """Owner 7 Dec 2026 ("I can't see what the paper trade is doing, how the option premium behaves, how RSI is
+        doing"): each RSI 52/32 version's paper position now — the same position the story tells (its legs at the
+        latest real price: live Kotak quote, capture or NSE close; rsi5232.position_now), the charges to open and to
+        close it now (options/charges.py, the owner's Kotak rates), days held, the next roll — and RSI(14) on 1H closes.
+        Read-only; display only."""
+        from bots.tradegenome_sentinel.alerts import rsi5232, store as alert_store
+        from bots.tradegenome_sentinel.data import calendars
+        from bots.tradegenome_sentinel.store import db as store_db, instrument_bars
+        m = alert_store.MARKETS.get(self.state.profile.key)
+        if m is None or self.state.profile.spec.venue != "nse":
+            return {"error": "RSI 52/32 runs on NIFTY only"}
+        state = alert_store.load_state(m) or {}
+        now_ms = int(time.time() * 1000)
+        cal = calendars.current()
+        from bots.tradegenome_sentinel.data import nse_calendar
+        conn = store_db.connect()
+        try:
+            nse = nse_calendar.from_db(conn)  # the roll day is an NSE trading day (as rsi5232_live)
+        finally:
+            conn.close()
+        out = {"versions": [], "rsi": [], "upper": rsi5232.UPPER, "lower": rsi5232.LOWER, "lot": rsi5232.LOT}
+        for v in rsi5232.VERSIONS:
+            r = state.get(v["state"]) or {}
+            pos = r.get("pos") or {}
+            item = {"version": v["version"], "status": "flat"}
+            if pos.get("legs"):
+                sid = f"rsi5232|{(v['tag'] + ':') if v['tag'] else ''}{pos['key']}"
+                st, err, _ = self._story_data(sid)
+                now = ((st or {}).get("position") or {}).get("now") or {}
+                legs = []
+                for lg, nl in zip(pos["legs"], now.get("legs") or [{}] * len(pos["legs"])):
+                    sold = lg["role"] == "sold"
+                    od = rsi5232.ist_date(lg["open_ms"])
+                    px = nl.get("price")
+                    cost = rsi5232.charges_pts(od, lg["open_px"], sold) + (rsi5232.charges_pts(rsi5232.ist_date(now_ms), px, not sold) if px else 0)
+                    legs.append({"role": lg["role"], "typ": lg["typ"], "strike": lg["strike"], "expiry": lg["expiry"], "name": nl.get("name"),
+                                 "open_ms": lg["open_ms"], "open_px": lg["open_px"], "price": px, "src": nl.get("src"), "at_ms": nl.get("at_ms"),
+                                 "pnl_pts": nl.get("pnl_pts"), "cost_pts": round(cost, 2)})
+                gross = now.get("pnl_pts")
+                costs = round(sum(x["cost_pts"] for x in legs), 2)
+                today = rsi5232.ist_date(now_ms)
+                nxt = rsi5232.roll_day(today, nse)
+                if rsi5232.roll_ms(today, nse) <= now_ms:
+                    nm = (today.replace(day=1) + timedelta(days=32)).replace(day=1)
+                    nxt = rsi5232.roll_day(nm, nse)
+                item.update(status="open", side=pos.get("side"), story=sid, since_ms=pos.get("since_ms"), joined=bool(pos.get("joined")),
+                            signal=pos.get("signal"), legs=legs, gross_pts=gross, costs_pts=costs,
+                            net_pts=None if gross is None else round(gross - costs, 2),
+                            net_inr=None if gross is None else round((gross - costs) * rsi5232.LOT, 2),
+                            days_held=(today - rsi5232.ist_date(pos.get("since_ms") or now_ms)).days, roll_day=nxt.isoformat(),
+                            error=err)
+            elif r.get("sat_out"):
+                so = r["sat_out"]
+                item.update(status="sat_out", gap_days=so.get("gap_days"), signal=so.get("sig"))
+            out["versions"].append(item)
+        try:  # RSI(14) on the engine's own 1H closes (rsi5232.hourly), the last 120 bars
+            conn = store_db.connect()
+            try:
+                rows = instrument_bars.minutes(conn, m.pair, now_ms - 60 * 86_400_000, now_ms + 60_000)
+            finally:
+                conn.close()
+            bars = rsi5232.hourly({int(r[0]): tuple(float(x) for x in r[1:5]) for r in rows}, cal)
+            rs = rsi5232.rsi([b["close"] for b in bars])
+            out["rsi"] = [[b["open_ms"], b["close_ms"], round(x, 2)] for b, x in zip(bars, rs)
+                          if x is not None and b["close_ms"] <= now_ms][-120:]  # closed 1H candles only, as the engine
+        except Exception as e:  # noqa: BLE001 - the position still shows
+            out["rsi_error"] = f"{type(e).__name__}: {e}"[:160]
+        return out
 
     def _cached(self, key, build):
         now = time.time()
