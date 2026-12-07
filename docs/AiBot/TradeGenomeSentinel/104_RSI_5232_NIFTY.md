@@ -82,6 +82,16 @@ the contract becomes one of the three nearest monthlies; NIFTY options trade to 
     insurance with prices; "Next trade's story ↗"), or for **v0.2** "sits this signal out: the signal before it was only
     N days earlier (≤ 5) … the next trade opens on <day>". Trade totals unchanged (tests). `rsi5232._what_next`; the
     viewer passes the next backtest trade.
+  - **The paper trade on the live chart (owner 7 Dec 2026: "I can't see what the paper trade is doing, how the option
+    premium is behaving, how RSI is doing — just staring at the chart"):** the NIFTY chart's footer line (the same line
+    gold uses for its position) shows the open paper position: the sold option, its premium in → now, the P&L after
+    charges and RSI. Tap it: a card per version — both options (in, now, change, source and time of the price: live
+    Kotak, capture or NSE close; "no live price" when none), before charges / charges to open and close now (the owner's
+    Kotak rates) / after charges in ₹ for 1 lot, plain words ("you sold a put and bought a cheaper one as insurance; it
+    makes money while NIFTY stays above …"), RSI (1H) now, what ends the trade and the next 1H close, the roll day,
+    the story link; v0.2 flat says why (sat out a quick flip). An **RSI 52 / 32 (1H)** strip under the candles (⚙,
+    on by default on NIFTY; it takes the volume strip's place — an index has no traded volume). Data: viewer
+    `/api/rsi5232/now` (the story's position_now, rsi5232.charges_pts, RSI on the engine's own 1H closes); e2e J9.
   - **Opens from:** Strategies page → "Every backtest trade, as a story" → "story ↗" (Replay on the trade's last day;
     trades before 2025 open without candles — the chart's history starts 1 Jan 2025) · the paper card's "Show on chart"
     (`rsi5232|<PE|CE>|<signal ms>`, Live). Trades before 2025 (6 Dec): the NIFTY viewer keeps candles from 1 Jan 2025 in

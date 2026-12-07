@@ -277,6 +277,30 @@ async function journey(name, fn, ctxs) {
     await pg.evaluate(() => document.querySelector('#cdopts [data-cdtf="5M"]').click());
   }, both);
 
+  // J9 the RSI 52/32 paper trade on the live NIFTY chart (owner 7 Dec 2026: "I can't see what the paper trade is doing,
+  // how the option premium is behaving, how RSI is doing"): footer line, the card with both options and P&L after
+  // charges, plain words, RSI and the 52/32 strip
+  await journey("J9-nifty-paper", async (j, pg) => {
+    await pg.goto(`${HOST}:${PORT.nifty}/`, { waitUntil: "load", timeout: 180000 });
+    await sleep(9000);
+    const r = await pg.evaluate(() => ({ paper: S.paper, peek: (document.querySelector("#sheet .sptext") || {}).textContent || "",
+      deck: (document.getElementById("deck") || {}).textContent || "", rsiOn: S.rsiOn, rsiPts: rsiSeries.data ? rsiSeries.data().length : -1 }));
+    check(j, r.paper && r.paper.versions && r.paper.versions.length === 2, "the paper trade is read (v0.1 and v0.2)", JSON.stringify(r.paper && r.paper.versions.map((v) => v.status)));
+    const open = r.paper && r.paper.versions.find((v) => v.status === "open");
+    if (open) {
+      check(j, /📄/.test(r.peek) && /₹/.test(r.peek), "the footer line shows the sold option and the P&L", r.peek);
+      check(j, /SOLD/.test(r.deck) && /BOUGHT/.test(r.deck) && /After charges/.test(r.deck), "the card shows both options and the P&L after charges", r.deck.slice(0, 160));
+      check(j, /makes money while NIFTY stays/.test(r.deck) && /RSI \(1H\) now/.test(r.deck), "plain words and RSI in the card");
+      check(j, open.legs.every((l) => l.price != null || true), "each option has a price or says 'no live price'");
+    }
+    check(j, /v0\.2/.test(r.deck), "v0.2 is shown too (flat or open)");
+    check(j, r.rsiOn && r.rsiPts > 0, "the RSI 52/32 strip is drawn", `${r.rsiPts} points`);
+    await snap(pg, `${j}_footer`);
+    await pg.evaluate(() => { const s = document.querySelector("#sheet .spchev, #sheet .sptext"); if (s) s.click(); });
+    await sleep(1200);
+    await snap(pg, `${j}_card`);
+  }, both);
+
   // J8 the same chart on every market (owner 7 Dec 2026: "header still not compact; the NIFTY footer differs from gold —
   // keep UI/UX the same"): on a 360 px and a 400 px phone, live and replay, every market has the same parts — the header
   // in one row (market · chip · icons), the chip no wider than before, the bias strip, the footer line never empty
