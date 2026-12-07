@@ -784,5 +784,6 @@ def test_a_partial_chain_from_old_contracts_is_fixed_by_the_guard_itself():
         g.tick(m0 + timedelta(seconds=s))
     text = g.io.messages[1]
     assert text.startswith("✅") and "Status: FIXED at" in text and g.io.posts == 1
+    assert "nothing lost" in text and "min partial" in text and "data kept" in text  # partial minutes are captured data
     rec = g.board.playbook.data.get("chains:stale_contracts") or {}
     assert (rec.get("last") or {}).get("fixed_by", "").startswith("guard: instrument list resync (nse_fo)"), rec

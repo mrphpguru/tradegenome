@@ -549,18 +549,21 @@ class ChainGuard:
             if not key.startswith("chains:"):
                 continue
             run = key[7:]
-            lost = set(board_inc.lost)
+            lost, part = set(board_inc.lost), set(board_inc.partial)
             for it in plan.items:
                 inc = self.incident.get(it.name)
                 if it.run == run and inc:
-                    lost |= set(inc["missing"]) | set(inc["partial"])
+                    lost |= set(inc["missing"])
+                    part |= set(inc["partial"])
             board_inc.lost = sorted(lost)
+            board_inc.partial = sorted(part - lost)
         for it, inc in cleared:
             gone = inc["missing"] + inc["partial"]
             tried = [m for m in self.repull_minutes.get(it.name, []) if inc["since"] <= m <= inc["until"]]
             board_inc = self.board.get(f"chains:{it.run}")
             if inc["announced"] and board_inc:
-                board_inc.lost = sorted(set(board_inc.lost) | set(gone))
+                board_inc.lost = sorted(set(board_inc.lost) | set(inc["missing"]))
+                board_inc.partial = sorted((set(board_inc.partial) | set(inc["partial"])) - set(board_inc.lost))
                 board_inc.act(inc["until"], f"{it.name} captured again")
                 if not any(self.incident.get(i.name) for i in plan.items if i.run == it.run):
                     self.board.fix(f"chains:{it.run}", now)

@@ -141,6 +141,9 @@ class Incident:
     since: datetime
     actions: list[tuple[datetime, str]] = field(default_factory=list)
     lost: list[datetime] = field(default_factory=list)
+    # minutes captured but short of an expiry: the data is kept, so they are not "lost" (owner 7 Dec 2026: "so no data
+    # lost?" after "lost 56 min" for SENSEX 31 Dec, whose 21 strikes were captured every minute)
+    partial: list[datetime] = field(default_factory=list)
     cause: str = "unknown"
     state: str = "open"         # open · fixed · closed
     ended: datetime | None = None
@@ -169,7 +172,8 @@ class Incident:
         icon = {"open": "🔴", "fixed": "✅", "closed": "⚠️", "dismissed": "⚪"}[self.state]
         lines = [f"{icon} {self.title}", self.detail]
         if self.kind != "ready":
-            lines.append(f"Since {hm(self.since)} IST" + (f" · {len(self.lost)} min lost so far" if self.lost and self.state == "open" else ""))
+            lines.append(f"Since {hm(self.since)} IST" + (f" · {len(self.lost)} min lost so far" if self.lost and self.state == "open" else "")
+                         + (f" · {len(self.partial)} min partial (captured, one expiry short)" if self.partial and self.state == "open" else ""))
         lines += ["", "What the guard did:"]
         shown = self.actions[-8:]
         if len(self.actions) > len(shown):
@@ -189,7 +193,8 @@ class Incident:
             else:
                 lines.append(f"Status: NOT READY yet — checking and fixing every 3 min (checked {hm(now)} IST)")
         elif self.state == "fixed":
-            lines.append(f"Status: FIXED at {hm(self.ended)} IST" + (f" — lost {len(self.lost)} min ({lost})" if self.lost else " — nothing lost"))
+            lines.append(f"Status: FIXED at {hm(self.ended)} IST" + (f" — lost {len(self.lost)} min ({lost})" if self.lost else " — nothing lost")
+                         + (f"; {len(self.partial)} min partial ({_ranges(self.partial)}), data kept" if self.partial else ""))
         elif self.state == "closed":
             lines.append(f"Status: NOT FIXED before the market closed — lost {len(self.lost)} min ({lost})")
         else:
@@ -289,6 +294,7 @@ class Board:
             d["since"], d["ended"], d["sent_at"] = dt(d["since"]), dt(d.get("ended")), dt(d.get("sent_at"))
             d["actions"] = [(dt(t), x) for t, x in d.get("actions", [])]
             d["lost"] = [dt(t) for t in d.get("lost", [])]
+            d["partial"] = [dt(t) for t in d.get("partial", [])]
             inc = Incident(**{k: v for k, v in d.items() if k in Incident.__dataclass_fields__})
             out[inc.key] = inc
         return out
@@ -304,6 +310,7 @@ class Board:
             d["since"], d["ended"], d["sent_at"] = enc(inc.since), enc(inc.ended), enc(inc.sent_at)
             d["actions"] = [(enc(t), x) for t, x in inc.actions]
             d["lost"] = [enc(t) for t in inc.lost]
+            d["partial"] = [enc(t) for t in inc.partial]
             rows.append(d)
         try:
             self.path.write_text(json.dumps(rows), encoding="utf-8")
