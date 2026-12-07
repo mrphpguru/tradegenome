@@ -44,7 +44,7 @@ final class OptionChainCaptureService
      *
      * @return array<int, array{underlying: string, status: string, legs: int, strikes: int, source: ?string}>
      */
-    public function captureAll(bool $force = false, ?string $sessionFilter = null, ?string $providerPreference = null, bool $only = false, bool $frontOnly = false): array
+    public function captureAll(bool $force = false, ?string $sessionFilter = null, ?string $providerPreference = null, bool $only = false, bool $frontOnly = false, ?array $part = null): array
     {
         // One cycle = one snapshot minute. Stamped ONCE here, at cycle start, and shared by every
         // underlying in the cycle — never re-read per chain. The chains are fetched serially, so a
@@ -62,8 +62,16 @@ final class OptionChainCaptureService
         // dropped at cycle start rather than relying on the process being short-lived.
         $this->spot->flush();
 
+        $specs = $this->collection->optionChainSpecs($sessionFilter);
+        if ($part !== null) {
+            // --part=k/n: every n-th underlying from the k-th (7 Dec 2026: Angel answered slowly for hours and one MCX
+            // run of four chains passed the minute; two runs of two chains side by side finish inside it)
+            [$k, $n] = $part;
+            $specs = array_values(array_filter($specs, fn ($i) => $i % $n === $k - 1, ARRAY_FILTER_USE_KEY));
+        }
+
         $results = [];
-        foreach ($this->collection->optionChainSpecs($sessionFilter) as $spec) {
+        foreach ($specs as $spec) {
             if (! $force && ! $this->session->isOpen($spec['session'])) {
                 continue;
             }

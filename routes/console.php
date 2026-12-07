@@ -153,9 +153,13 @@ foreach (['08:57', '09:05'] as $seedAt) {
 $captureRuns = (array) config('marketdata.capture.session_providers', []);
 $captureStarts = [];  // per broker account: the n-th run on it starts n × 5 s after the minute (rate limits, 23 Nov)
 foreach ($captureRuns as $captureSession => $captureProvider) {
+  // a session may be split over parallel runs (marketdata.capture.session_parts): own command strings → own locks
+  $captureParts = max(1, (int) (config('marketdata.capture.session_parts')[$captureSession] ?? 1));
+  for ($capturePart = 1; $capturePart <= $captureParts; $capturePart++) {
     $captureDelay = 5 * ($captureStarts[$captureProvider] = ($captureStarts[$captureProvider] ?? -1) + 1);
     Schedule::command('market:capture-chains --session='.$captureSession.' --provider='.$captureProvider
-        .($captureDelay > 0 ? ' --delay='.$captureDelay : ''))
+        .($captureParts > 1 ? ' --part='.$capturePart.'/'.$captureParts : '')
+        .($captureDelay > 0 ? ' --delay='.min(30, $captureDelay) : ''))
         ->weekdays()
         ->everyMinute()
         ->timezone('Asia/Kolkata')
@@ -165,6 +169,7 @@ foreach ($captureRuns as $captureSession => $captureProvider) {
         // them one after another: once the runs together passed 60 s, each one's lock skipped every other minute
         // (server, 23 Nov: NIFTY / MCX every 2 min instead of every minute).
         ->when(fn () => (bool) config('marketdata.capture.enabled'));
+  }
 }
 
 // Doc 18 R2: spare chain copies from a second broker, beside the primary runs above (own command strings → own locks).

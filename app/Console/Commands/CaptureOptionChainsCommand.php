@@ -26,7 +26,8 @@ class CaptureOptionChainsCommand extends Command
         {--provider= : Prefer this provider (kotak|smartapi) for this run; the other stays as failover}
         {--only : Capture with the --provider broker only, no failover (a spare copy, doc 18)}
         {--front-only : The front expiry only (a spare copy)}
-        {--delay=0 : Seconds to wait before starting (runs sharing one broker account start apart, never in the same second)}';
+        {--delay=0 : Seconds to wait before starting (runs sharing one broker account start apart, never in the same second)}
+        {--part= : Only part k of n of the session\'s underlyings, as "k/n" (a slow session split over parallel runs)}';
 
     protected $description = 'Capture full option-chain OI snapshots for the tracked underlyings (MD-2).';
 
@@ -61,6 +62,7 @@ class CaptureOptionChainsCommand extends Command
             $this->option('provider') ?: null,
             (bool) $this->option('only'),
             (bool) $this->option('front-only'),
+            $this->part(),
         );
 
         if ($results === []) {
@@ -77,6 +79,17 @@ class CaptureOptionChainsCommand extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    /** @return array{0: int, 1: int}|null [k, n] from --part=k/n */
+    private function part(): ?array
+    {
+        if (! preg_match('#^(\d+)/(\d+)$#', (string) $this->option('part'), $m) || (int) $m[2] < 1
+            || (int) $m[1] < 1 || (int) $m[1] > (int) $m[2]) {
+            return null;
+        }
+
+        return [(int) $m[1], (int) $m[2]];
     }
 
     /**

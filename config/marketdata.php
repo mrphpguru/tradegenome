@@ -265,6 +265,12 @@ return [
             'mcx' => 'smartapi',
         ],
 
+        // A session split over parallel runs (--part=k/n, each its own lock). MCX: 7 Dec 2026 Angel answered each quote
+        // in 2-18 s for hours; one run of four chains still passed the minute now and then (a lost minute each time).
+        'session_parts' => [
+            'mcx' => (int) env('MARKETDATA_CAPTURE_MCX_PARTS', 2),
+        ],
+
         // Doc 18 R2 — SPARE copies, stored beside the primary (own `source`), never instead of it: front expiry, full
         // board, no failover. Fyers returns a whole chain in one request (NSE: ~5 a minute, inside its 50/min). Kotak takes
         // MCX only after the NSE close, so the NSE primary chains it carries are never slowed.
