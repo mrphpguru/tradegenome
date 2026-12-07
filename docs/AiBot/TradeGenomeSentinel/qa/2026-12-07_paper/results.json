@@ -1,0 +1,872 @@
+[
+ {
+  "j": "J7-countdown/phone",
+  "ok": true,
+  "what": "NIFTY 10:03 viewing 15M: the chip shows the next close up, 1H 12m",
+  "detail": "1H 12m"
+ },
+ {
+  "j": "J7-countdown/phone",
+  "ok": true,
+  "what": "the popover lists every close: 15M 12m · 1H 12m · Day 5h 27m",
+  "detail": "{\"15M\":\"12m\",\"1H\":\"12m\",\"Day\":\"5h 27m\"}"
+ },
+ {
+  "j": "J7-countdown/phone",
+  "ok": true,
+  "what": "a tap outside closes the popover",
+  "detail": ""
+ },
+ {
+  "j": "J7-countdown/phone",
+  "ok": true,
+  "what": "the viewed timeframe's countdown sits under the price on the price scale",
+  "detail": "12m"
+ },
+ {
+  "j": "J7-countdown/phone",
+  "ok": true,
+  "what": "the next close shows once (chip or pill, never both)",
+  "detail": "1"
+ },
+ {
+  "j": "J7-countdown/phone",
+  "ok": true,
+  "what": "the header does not wrap; the chip stays compact",
+  "detail": "{\"wraps\":false,\"chipW\":133,\"h\":112}"
+ },
+ {
+  "j": "J7-countdown/phone",
+  "ok": true,
+  "what": "NIFTY 15:25: the last 1H candle closes at 15:30",
+  "detail": "{\"15M\":\"5m\",\"1H\":\"5m\",\"Day\":\"5m\"}"
+ },
+ {
+  "j": "J7-countdown/phone",
+  "ok": true,
+  "what": "gold 10:03 viewing 15M: the chip shows 1H 27m",
+  "detail": "1H 27m"
+ },
+ {
+  "j": "J7-countdown/phone",
+  "ok": true,
+  "what": "gold 10:03 IST: 15M 12m · 1H 27m · 4H 3h 27m · Day",
+  "detail": "{\"15M\":\"12m\",\"1H\":\"27m\",\"4H\":\"3h 27m\",\"Day\":\"16h 27m\"}"
+ },
+ {
+  "j": "J7-countdown/phone",
+  "ok": true,
+  "what": "the last minute takes over the chip: 15M 0:4x, amber",
+  "detail": "[\"15M 0:45\",true]"
+ },
+ {
+  "j": "J7-countdown/phone",
+  "ok": true,
+  "what": "live NIFTY open: the next close counts",
+  "detail": "{\"open\":true,\"chip\":\"1H 13m\",\"pill\":\"⏱ 1H 13m\"}"
+ },
+ {
+  "j": "J7-countdown/phone",
+  "ok": true,
+  "what": "live header does not wrap",
+  "detail": "{\"wraps\":false,\"chipW\":126,\"h\":78}"
+ },
+ {
+  "j": "J7-countdown/phone",
+  "ok": true,
+  "what": "a countdown choice is kept for this market",
+  "detail": ""
+ },
+ {
+  "j": "J7-countdown/phone",
+  "ok": true,
+  "what": "no page errors",
+  "detail": ""
+ },
+ {
+  "j": "J7-countdown/laptop",
+  "ok": true,
+  "what": "NIFTY 10:03 viewing 15M: the chip shows the next close up, 1H 12m",
+  "detail": "1H 12m"
+ },
+ {
+  "j": "J7-countdown/laptop",
+  "ok": true,
+  "what": "the popover lists every close: 15M 12m · 1H 12m · Day 5h 27m",
+  "detail": "{\"15M\":\"12m\",\"1H\":\"12m\",\"Day\":\"5h 27m\"}"
+ },
+ {
+  "j": "J7-countdown/laptop",
+  "ok": true,
+  "what": "a tap outside closes the popover",
+  "detail": ""
+ },
+ {
+  "j": "J7-countdown/laptop",
+  "ok": true,
+  "what": "the viewed timeframe's countdown sits under the price on the price scale",
+  "detail": "12m"
+ },
+ {
+  "j": "J7-countdown/laptop",
+  "ok": true,
+  "what": "the next close shows once (chip or pill, never both)",
+  "detail": "1"
+ },
+ {
+  "j": "J7-countdown/laptop",
+  "ok": true,
+  "what": "the header does not wrap; the chip stays compact",
+  "detail": "{\"wraps\":false,\"chipW\":145,\"h\":86}"
+ },
+ {
+  "j": "J7-countdown/laptop",
+  "ok": true,
+  "what": "NIFTY 15:25: the last 1H candle closes at 15:30",
+  "detail": "{\"15M\":\"5m\",\"1H\":\"5m\",\"Day\":\"5m\"}"
+ },
+ {
+  "j": "J7-countdown/laptop",
+  "ok": true,
+  "what": "gold 10:03 viewing 15M: the chip shows 1H 27m",
+  "detail": "1H 27m"
+ },
+ {
+  "j": "J7-countdown/laptop",
+  "ok": true,
+  "what": "gold 10:03 IST: 15M 12m · 1H 27m · 4H 3h 27m · Day",
+  "detail": "{\"15M\":\"12m\",\"1H\":\"27m\",\"4H\":\"3h 27m\",\"Day\":\"16h 27m\"}"
+ },
+ {
+  "j": "J7-countdown/laptop",
+  "ok": true,
+  "what": "the last minute takes over the chip: 15M 0:4x, amber",
+  "detail": "[\"15M 0:45\",true]"
+ },
+ {
+  "j": "J7-countdown/laptop",
+  "ok": true,
+  "what": "live NIFTY open: the next close counts",
+  "detail": "{\"open\":true,\"chip\":\"1H 12m\",\"pill\":\"⏱ 1H 12m\"}"
+ },
+ {
+  "j": "J7-countdown/laptop",
+  "ok": true,
+  "what": "live header does not wrap",
+  "detail": "{\"wraps\":false,\"chipW\":142,\"h\":48}"
+ },
+ {
+  "j": "J7-countdown/laptop",
+  "ok": true,
+  "what": "a countdown choice is kept for this market",
+  "detail": ""
+ },
+ {
+  "j": "J7-countdown/laptop",
+  "ok": true,
+  "what": "no page errors",
+  "detail": ""
+ },
+ {
+  "j": "J9-nifty-paper/phone",
+  "ok": true,
+  "what": "the paper trade is read (v0.1 and v0.2)",
+  "detail": "[\"open\",\"sat_out\"]"
+ },
+ {
+  "j": "J9-nifty-paper/phone",
+  "ok": true,
+  "what": "the footer line shows the sold option and the P&L",
+  "detail": "📄 25,500 put 463.75→428.90 · +₹224 RSI 52.8"
+ },
+ {
+  "j": "J9-nifty-paper/phone",
+  "ok": true,
+  "what": "the card shows both options and the P&L after charges",
+  "detail": "RSI 52/32 v0.1 · paper · PUT side since 07 Dec 09:15 · day 1SOLD25,500 put · 30 Marin 463.75 → now 428.90 (−34.85) · live Kotak 15:02+34.85BOUGHT25,000 put · 29"
+ },
+ {
+  "j": "J9-nifty-paper/phone",
+  "ok": true,
+  "what": "plain words and RSI in the card",
+  "detail": ""
+ },
+ {
+  "j": "J9-nifty-paper/phone",
+  "ok": true,
+  "what": "each option has a price or says 'no live price'",
+  "detail": ""
+ },
+ {
+  "j": "J9-nifty-paper/phone",
+  "ok": true,
+  "what": "v0.2 is shown too (flat or open)",
+  "detail": ""
+ },
+ {
+  "j": "J9-nifty-paper/phone",
+  "ok": true,
+  "what": "the RSI 52/32 strip is drawn",
+  "detail": "295 points"
+ },
+ {
+  "j": "J9-nifty-paper/phone",
+  "ok": true,
+  "what": "no page errors",
+  "detail": ""
+ },
+ {
+  "j": "J9-nifty-paper/laptop",
+  "ok": true,
+  "what": "the paper trade is read (v0.1 and v0.2)",
+  "detail": "[\"open\",\"sat_out\"]"
+ },
+ {
+  "j": "J9-nifty-paper/laptop",
+  "ok": true,
+  "what": "the card shows both options and the P&L after charges",
+  "detail": "RSI 52/32 v0.1 · paper · PUT side since 07 Dec 09:15 · day 1SOLD25,500 put · 30 Marin 463.75 → now 428.90 (−34.85) · live Kotak 15:02+34.85BOUGHT25,000 put · 29"
+ },
+ {
+  "j": "J9-nifty-paper/laptop",
+  "ok": true,
+  "what": "plain words and RSI in the card",
+  "detail": ""
+ },
+ {
+  "j": "J9-nifty-paper/laptop",
+  "ok": true,
+  "what": "each option has a price or says 'no live price'",
+  "detail": ""
+ },
+ {
+  "j": "J9-nifty-paper/laptop",
+  "ok": true,
+  "what": "v0.2 is shown too (flat or open)",
+  "detail": ""
+ },
+ {
+  "j": "J9-nifty-paper/laptop",
+  "ok": true,
+  "what": "the RSI 52/32 strip is drawn",
+  "detail": "295 points"
+ },
+ {
+  "j": "J9-nifty-paper/laptop",
+  "ok": true,
+  "what": "no page errors",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "nifty live: header in one row (market · chip · icons)",
+  "detail": "{\"oneRow\":true,\"chipW\":126,\"ribbon\":true,\"peek\":\"📄 25,500 put 463.75→428.90 · +₹208 RSI 52.8\",\"sideways\":false}"
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "nifty live: the chip stays compact",
+  "detail": "126px"
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "nifty live: the bias strip is shown",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "nifty live: the footer line says something",
+  "detail": "📄 25,500 put 463.75→428.90 · +₹208 RSI 52.8"
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "nifty live: no sideways scroll",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "nifty replay: header in one row (market · chip · icons)",
+  "detail": "{\"oneRow\":true,\"chipW\":130,\"ribbon\":true,\"peek\":\"▲ 22692.95 OR 15m H · ▼ 22600.45 OR 15m L\",\"sideways\":false}"
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "nifty replay: the chip stays compact",
+  "detail": "130px"
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "nifty replay: the bias strip is shown",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "nifty replay: the footer line says something",
+  "detail": "▲ 22692.95 OR 15m H · ▼ 22600.45 OR 15m L"
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "nifty replay: no sideways scroll",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "xau live: header in one row (market · chip · icons)",
+  "detail": "{\"oneRow\":true,\"chipW\":126,\"ribbon\":true,\"peek\":\"▲ 3829.72 1H level · ▼ 3756.82 1H EQ\",\"sideways\":false}"
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "xau live: the chip stays compact",
+  "detail": "126px"
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "xau live: the bias strip is shown",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "xau live: the footer line says something",
+  "detail": "▲ 3829.72 1H level · ▼ 3756.82 1H EQ"
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "xau live: no sideways scroll",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "xau replay: header in one row (market · chip · icons)",
+  "detail": "{\"oneRow\":true,\"chipW\":131,\"ribbon\":true,\"peek\":\"▲ 4172.51 Asia H (forming) · ▼ 4131.56 Asia L (forming)\",\"sideways\":false}"
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "xau replay: the chip stays compact",
+  "detail": "131px"
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "xau replay: the bias strip is shown",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "xau replay: the footer line says something",
+  "detail": "▲ 4172.51 Asia H (forming) · ▼ 4131.56 Asia L (forming)"
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "xau replay: no sideways scroll",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "natgas live: header in one row (market · chip · icons)",
+  "detail": "{\"oneRow\":true,\"chipW\":126,\"ribbon\":true,\"peek\":\"▲ 3.522 1H level · ▼ 3.421 1H level\",\"sideways\":false}"
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "natgas live: the chip stays compact",
+  "detail": "126px"
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "natgas live: the bias strip is shown",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "natgas live: the footer line says something",
+  "detail": "▲ 3.522 1H level · ▼ 3.421 1H level"
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "natgas live: no sideways scroll",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "natgas replay: header in one row (market · chip · icons)",
+  "detail": "{\"oneRow\":true,\"chipW\":131,\"ribbon\":true,\"peek\":\"▲ 3.161 Asia H (forming) · ▼ 3.125 Asia L (forming)\",\"sideways\":false}"
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "natgas replay: the chip stays compact",
+  "detail": "131px"
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "natgas replay: the bias strip is shown",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "natgas replay: the footer line says something",
+  "detail": "▲ 3.161 Asia H (forming) · ▼ 3.125 Asia L (forming)"
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "natgas replay: no sideways scroll",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "xag live: header in one row (market · chip · icons)",
+  "detail": "{\"oneRow\":true,\"chipW\":126,\"ribbon\":true,\"peek\":\"▲ 47.35 1H level · ▼ 45.61 1H level\",\"sideways\":false}"
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "xag live: the chip stays compact",
+  "detail": "126px"
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "xag live: the bias strip is shown",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "xag live: the footer line says something",
+  "detail": "▲ 47.35 1H level · ▼ 45.61 1H level"
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "xag live: no sideways scroll",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "xag replay: header in one row (market · chip · icons)",
+  "detail": "{\"oneRow\":true,\"chipW\":131,\"ribbon\":true,\"peek\":\"▲ 61.55 1H level · ▼ 60.60 Asia L (forming)\",\"sideways\":false}"
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "xag replay: the chip stays compact",
+  "detail": "131px"
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "xag replay: the bias strip is shown",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "xag replay: the footer line says something",
+  "detail": "▲ 61.55 1H level · ▼ 60.60 Asia L (forming)"
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "xag replay: no sideways scroll",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "cl live: header in one row (market · chip · icons)",
+  "detail": "{\"oneRow\":true,\"chipW\":125,\"ribbon\":true,\"peek\":\"▲ 84.81 Asia H · ▼ 82.98 Asia L\",\"sideways\":false}"
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "cl live: the chip stays compact",
+  "detail": "125px"
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "cl live: the bias strip is shown",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "cl live: the footer line says something",
+  "detail": "▲ 84.81 Asia H · ▼ 82.98 Asia L"
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "cl live: no sideways scroll",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "cl replay: header in one row (market · chip · icons)",
+  "detail": "{\"oneRow\":true,\"chipW\":131,\"ribbon\":true,\"peek\":\"▲ 90.50 1H level · ▼ 89.77 Asia L (forming)\",\"sideways\":false}"
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "cl replay: the chip stays compact",
+  "detail": "131px"
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "cl replay: the bias strip is shown",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "cl replay: the footer line says something",
+  "detail": "▲ 90.50 1H level · ▼ 89.77 Asia L (forming)"
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "cl replay: no sideways scroll",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-360/phone",
+  "ok": true,
+  "what": "no page errors",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "nifty live: header in one row (market · chip · icons)",
+  "detail": "{\"oneRow\":true,\"chipW\":126,\"ribbon\":true,\"peek\":\"📄 25,500 put 463.75→425.75 · +₹322 RSI 52.8\",\"sideways\":false}"
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "nifty live: the chip stays compact",
+  "detail": "126px"
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "nifty live: the bias strip is shown",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "nifty live: the footer line says something",
+  "detail": "📄 25,500 put 463.75→425.75 · +₹322 RSI 52.8"
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "nifty live: no sideways scroll",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "nifty replay: header in one row (market · chip · icons)",
+  "detail": "{\"oneRow\":true,\"chipW\":130,\"ribbon\":true,\"peek\":\"▲ 22692.95 OR 15m H · ▼ 22600.45 OR 15m L\",\"sideways\":false}"
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "nifty replay: the chip stays compact",
+  "detail": "130px"
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "nifty replay: the bias strip is shown",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "nifty replay: the footer line says something",
+  "detail": "▲ 22692.95 OR 15m H · ▼ 22600.45 OR 15m L"
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "nifty replay: no sideways scroll",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "xau live: header in one row (market · chip · icons)",
+  "detail": "{\"oneRow\":true,\"chipW\":125,\"ribbon\":true,\"peek\":\"▲ 3829.72 1H level · ▼ 3756.82 1H EQ\",\"sideways\":false}"
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "xau live: the chip stays compact",
+  "detail": "125px"
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "xau live: the bias strip is shown",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "xau live: the footer line says something",
+  "detail": "▲ 3829.72 1H level · ▼ 3756.82 1H EQ"
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "xau live: no sideways scroll",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "xau replay: header in one row (market · chip · icons)",
+  "detail": "{\"oneRow\":true,\"chipW\":131,\"ribbon\":true,\"peek\":\"▲ 4172.51 Asia H (forming) · ▼ 4131.56 Asia L (forming)\",\"sideways\":false}"
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "xau replay: the chip stays compact",
+  "detail": "131px"
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "xau replay: the bias strip is shown",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "xau replay: the footer line says something",
+  "detail": "▲ 4172.51 Asia H (forming) · ▼ 4131.56 Asia L (forming)"
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "xau replay: no sideways scroll",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "natgas live: header in one row (market · chip · icons)",
+  "detail": "{\"oneRow\":true,\"chipW\":125,\"ribbon\":true,\"peek\":\"▲ 3.522 1H level · ▼ 3.455 Asia L\",\"sideways\":false}"
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "natgas live: the chip stays compact",
+  "detail": "125px"
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "natgas live: the bias strip is shown",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "natgas live: the footer line says something",
+  "detail": "▲ 3.522 1H level · ▼ 3.455 Asia L"
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "natgas live: no sideways scroll",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "natgas replay: header in one row (market · chip · icons)",
+  "detail": "{\"oneRow\":true,\"chipW\":131,\"ribbon\":true,\"peek\":\"▲ 3.161 Asia H (forming) · ▼ 3.125 Asia L (forming)\",\"sideways\":false}"
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "natgas replay: the chip stays compact",
+  "detail": "131px"
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "natgas replay: the bias strip is shown",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "natgas replay: the footer line says something",
+  "detail": "▲ 3.161 Asia H (forming) · ▼ 3.125 Asia L (forming)"
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "natgas replay: no sideways scroll",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "xag live: header in one row (market · chip · icons)",
+  "detail": "{\"oneRow\":true,\"chipW\":127,\"ribbon\":true,\"peek\":\"▲ 47.35 1H level · ▼ 45.61 1H level\",\"sideways\":false}"
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "xag live: the chip stays compact",
+  "detail": "127px"
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "xag live: the bias strip is shown",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "xag live: the footer line says something",
+  "detail": "▲ 47.35 1H level · ▼ 45.61 1H level"
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "xag live: no sideways scroll",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "xag replay: header in one row (market · chip · icons)",
+  "detail": "{\"oneRow\":true,\"chipW\":131,\"ribbon\":true,\"peek\":\"▲ 61.55 1H level · ▼ 60.60 Asia L (forming)\",\"sideways\":false}"
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "xag replay: the chip stays compact",
+  "detail": "131px"
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "xag replay: the bias strip is shown",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "xag replay: the footer line says something",
+  "detail": "▲ 61.55 1H level · ▼ 60.60 Asia L (forming)"
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "xag replay: no sideways scroll",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "cl live: header in one row (market · chip · icons)",
+  "detail": "{\"oneRow\":true,\"chipW\":127,\"ribbon\":true,\"peek\":\"▲ 84.81 Asia H · ▼ 82.98 Asia L\",\"sideways\":false}"
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "cl live: the chip stays compact",
+  "detail": "127px"
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "cl live: the bias strip is shown",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "cl live: the footer line says something",
+  "detail": "▲ 84.81 Asia H · ▼ 82.98 Asia L"
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "cl live: no sideways scroll",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "cl replay: header in one row (market · chip · icons)",
+  "detail": "{\"oneRow\":true,\"chipW\":131,\"ribbon\":true,\"peek\":\"▲ 90.50 1H level · ▼ 89.77 Asia L (forming)\",\"sideways\":false}"
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "cl replay: the chip stays compact",
+  "detail": "131px"
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "cl replay: the bias strip is shown",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "cl replay: the footer line says something",
+  "detail": "▲ 90.50 1H level · ▼ 89.77 Asia L (forming)"
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "cl replay: no sideways scroll",
+  "detail": ""
+ },
+ {
+  "j": "J8-layout-400/phone",
+  "ok": true,
+  "what": "no page errors",
+  "detail": ""
+ }
+]
