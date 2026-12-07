@@ -210,18 +210,32 @@ abstract class AbstractChainCaptureProvider implements ChainCaptureProvider
      */
     protected function atmReference(array $spec, Collection $legs): array
     {
-        [$futSegment, $futType] = $spec['fut'];
-        $future = InstrumentMaster::query()
-            ->where('source', $this->source())->where('exchange', $this->exchangeFor($futSegment))
-            ->where('name', $spec['name'])->where('instrument_type', $futType)->whereNull('option_type')
-            ->whereDate('expiry_date', '>=', CarbonImmutable::now()->toDateString())
-            ->orderBy('expiry_date')->first();
-
+        $future = $this->frontFuture($spec);
         if ($future === null) {
             return [null, null, null, null, null, null];
         }
 
-        $quote = $this->quotes()->quotesFor([$future])[$future->id] ?? null;
+        return $this->atmFrom($this->quotes()->quotesFor([$future])[$future->id] ?? null, $legs);
+    }
+
+    /** The front-month future of the chain's underlying (its ATM reference), or null. */
+    protected function frontFuture(array $spec): ?InstrumentMaster
+    {
+        [$futSegment, $futType] = $spec['fut'];
+
+        return InstrumentMaster::query()
+            ->where('source', $this->source())->where('exchange', $this->exchangeFor($futSegment))
+            ->where('name', $spec['name'])->where('instrument_type', $futType)->whereNull('option_type')
+            ->whereDate('expiry_date', '>=', CarbonImmutable::now()->toDateString())
+            ->orderBy('expiry_date')->first();
+    }
+
+    /**
+     * @param  Collection<int, InstrumentMaster>  $legs
+     * @return array{0: ?float, 1: ?int, 2: ?float, 3: ?float, 4: ?float, 5: ?array}
+     */
+    protected function atmFrom(?MarketQuote $quote, Collection $legs): array
+    {
         $ref = $quote?->ltp;
         if ($ref === null || $ref <= 0) {
             return [null, null, null, null, null, null];

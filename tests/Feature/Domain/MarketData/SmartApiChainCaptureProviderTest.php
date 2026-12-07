@@ -124,7 +124,7 @@ class SmartApiChainCaptureProviderTest extends TestCase
         $this->assertSame('ok', $chain->status);
         $this->assertSame(20, $chain->quotedLegs);   // 5 chunks of 4 legs, every leg back
         $this->assertSame(104.0, $chain->futureRef);
-        Http::assertSentCount(1 + 1 + 5);            // login, the future, 5 chunks
+        Http::assertSentCount(1 + 1 + 5);            // login, the future, 5 chunks: all in ONE parallel round
     }
 
     public function test_a_failing_chunk_is_retried_once_and_the_rest_kept_as_partial(): void

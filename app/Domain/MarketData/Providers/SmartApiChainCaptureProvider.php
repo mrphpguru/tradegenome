@@ -46,6 +46,44 @@ final class SmartApiChainCaptureProvider extends AbstractChainCaptureProvider
         return $this->spot;
     }
 
+    /** The leg chunks' answers, asked in the same round as the future by atmReference(); used once by quoteInChunks(). */
+    private ?array $prefetched = null;
+
+    /**
+     * Full board (no ATM band): the future AND every leg chunk in one parallel round, so a slow Angel costs one wait
+     * per chain, not two (7 Dec 2026: six MCX chains × two slow rounds still ran past the minute). A banded board
+     * needs the ATM before it knows its legs, so it keeps the two rounds.
+     */
+    protected function atmReference(array $spec, Collection $legs): array
+    {
+        $this->prefetched = null;
+        if (! config('marketdata.capture.smartapi_parallel', true) || ($spec['strike_scope']['strike_mode'] ?? null) === 'atm_band') {
+            return parent::atmReference($spec, $legs);
+        }
+        $future = $this->frontFuture($spec);
+        if ($future === null) {
+            return [null, null, null, null, null, null];
+        }
+        $answers = $this->quoteProvider->quotesForMany([collect([$future]), ...$this->chunksOf($legs)]);
+        $first = array_shift($answers);
+        $this->prefetched = ['legs' => self::idsOf($legs), 'answers' => $answers];
+
+        return $this->atmFrom(is_array($first) ? ($first[$future->id] ?? null) : null, $legs);
+    }
+
+    /** @return list<Collection> */
+    private function chunksOf(Collection $legs): array
+    {
+        $chunk = min(SmartApiQuoteProvider::MAX_TOKENS, max(1, (int) config('marketdata.capture.chunk_size', 50)));
+
+        return $legs->chunk($chunk)->map(fn ($c) => $c->values())->values()->all();
+    }
+
+    private static function idsOf(Collection $legs): string
+    {
+        return $legs->pluck('id')->implode(',');
+    }
+
     /**
      * Every chunk of the board asked at once (SmartApiQuoteProvider::quotesForMany), not one after another: on a slow
      * Angel evening (7 Dec 2026, 2-18 s a call) one after another took an MCX run past the minute and lost the next.
@@ -60,15 +98,21 @@ final class SmartApiChainCaptureProvider extends AbstractChainCaptureProvider
         if (! config('marketdata.capture.smartapi_parallel', true)) {
             return parent::quoteInChunks($legs);
         }
-        $chunk = min(SmartApiQuoteProvider::MAX_TOKENS, max(1, (int) config('marketdata.capture.chunk_size', 50)));
-        $groups = $legs->chunk($chunk)->map(fn ($c) => $c->values())->values()->all();
-        if ($groups === []) {
-            return [];
+        $pre = $this->prefetched;
+        $this->prefetched = null;
+        if ($pre !== null && $pre['legs'] === self::idsOf($legs)) {
+            $answers = $pre['answers'];
+        } else {
+            $groups = $this->chunksOf($legs);
+            if ($groups === []) {
+                return [];
+            }
+            $answers = $this->quoteProvider->quotesForMany($groups);
         }
 
         $map = [];
         $failed = null;
-        foreach ($this->quoteProvider->quotesForMany($groups) as $answer) {
+        foreach ($answers as $answer) {
             if ($answer instanceof Throwable) {
                 report($answer);
                 $failed ??= $answer;
