@@ -186,6 +186,34 @@ async function journey(name, fn, ctxs) {
     await openStoryFromList(j, pg, strat("xau", "ema5-snapback", "list=paper&res=done"), 0);
   }, [["phone", phone]]);
 
+  // J6 NIFTY session settings (owner 7 Dec 2026: "in NIFTY session settings not working"): the NSE set is shown (no
+  // kill zones / Asian range), and every toggle visibly changes the chart and is kept for this market
+  await journey("J6-nifty-sessions", async (j, pg) => {
+    await pg.goto(`${HOST}:${PORT.nifty}/?mode=replay&date=2026-10-08&at=2026-10-08T06:30:00Z&tf=15M`, { waitUntil: "networkidle", timeout: 180000 });
+    await sleep(4000);
+    const vis = await pg.evaluate(() => [...document.querySelectorAll("#sesssec [data-sess]")].filter((c) => !c.closest("[hidden]")).map((c) => c.dataset.sess));
+    check(j, ["bands", "bounds", "or", "pd", "labels"].every((k) => vis.includes(k)) && !vis.includes("kz") && !vis.includes("asia"), "the NSE settings are offered (no kill zones / Asian range)", vis.join(","));
+    const legend = await pg.$eval("#sesslegend", (e) => e.textContent).catch(() => "");
+    check(j, /Pre-open/.test(legend) && /09:15/.test(legend) && /Opening/.test(legend), "the legend lists NSE's sessions", legend.slice(0, 120));
+    const sig = () => pg.evaluate(() => { const h = (c) => { const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let s = 0; for (let i = 3; i < d.length; i += 16) s += d[i]; return s; }; return h(document.getElementById("sessbg")) + h(document.getElementById("sessfg")) * 7; });
+    await snap(pg, `${j}_all_on`);
+    for (const k of ["bands", "bounds", "labels", "or", "pd"]) {
+      const before = await sig();
+      await pg.evaluate((k) => document.querySelector(`#sesssec [data-sess="${k}"]`).click(), k);
+      await sleep(400);
+      const after = await sig();
+      await snap(pg, `${j}_${k}_off`);
+      await pg.evaluate((k) => document.querySelector(`#sesssec [data-sess="${k}"]`).click(), k);
+      await sleep(300);
+      check(j, before !== after, `"${k}" changes the chart`, `${before} → ${after}`);
+    }
+    await pg.evaluate(() => document.querySelector('#sesssec [data-sess="pd"]').click());
+    await pg.reload({ waitUntil: "networkidle" }); await sleep(3000);
+    const kept = await pg.evaluate(() => !document.querySelector('#sesssec [data-sess="pd"]').checked);
+    check(j, kept, "a setting is kept for this market after a reload");
+    await pg.evaluate(() => document.querySelector('#sesssec [data-sess="pd"]').click());
+  }, both);
+
   await phone.close(); await laptop.close(); await b.close();
   const bad = results.filter((r) => !r.ok);
   fs.writeFileSync(path.join(OUT, "results.json"), JSON.stringify(results, null, 1));

@@ -1042,13 +1042,17 @@
             <div id="sessopts">
               <label><input type="checkbox" data-sess="bands"> Session backgrounds</label>
               <label><input type="checkbox" data-sess="bounds"> Session &amp; day boundary lines</label>
-              <label><input type="checkbox" data-sess="kz"> Kill zones</label>
-              <label><input type="checkbox" data-sess="asia"> Asian high / low</label>
+              <label class="fxonly"><input type="checkbox" data-sess="kz"> Kill zones</label>
+              <label class="fxonly"><input type="checkbox" data-sess="asia"> Asian high / low</label>
+              <label class="exonly" hidden><input type="checkbox" data-sess="or"> Opening range (first 15 min · first hour)</label>
+              <label class="exonly" hidden><input type="checkbox" data-sess="pd"> Previous day high / low / close</label>
               <label><input type="checkbox" data-sess="labels"> Session labels</label>
             </div>
             <div id="sesslegend"></div>
-            <div class="note">Analytical time windows (<span id="sessver"></span>), not CoinDCX trading hours. Kill zones are a
+            <div class="note fxonly">Analytical time windows (<span id="sessver"></span>), not CoinDCX trading hours. Kill zones are a
               methodology convention, not a claim of higher volatility or probability. Context only — never a signal.</div>
+            <div class="note exonly" hidden>The exchange's own sessions (IST) from the one session catalog: pre-open, opening hour,
+              mid-day, closing. Opening range and previous day from the 15M candles. Context only — never a signal.</div>
           </div>
           <div class="mtfgroup">Legend</div>
 <details class="legend inset"><summary title="What the boxes, lines and markers mean">ⓘ Legend</summary><div class="legendpop">

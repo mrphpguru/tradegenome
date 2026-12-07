@@ -928,7 +928,10 @@ function exchHeadline() {
   const L = S.live || {}, now = Date.now() / 1000, tz = "Asia/Kolkata";
   if (S.mode !== "live" || !L.sessStart) return { on: false, text: "" };
   if (L.open && now < L.sessEnd) return { on: true, text: `${S.exchName} open · ${Sessions.dur(L.sessEnd - now)} left` };
-  const day = new Date(L.sessStart * 1000).toLocaleDateString("en-GB", { weekday: "short", timeZone: tz });
+  // owner 7 Dec 2026: at 07:14 on a Monday "opens Mon 09:15" → "opens today 09:15" (tomorrow when it is), else the weekday
+  const ymd = (t) => new Date(t * 1000).toLocaleDateString("en-CA", { timeZone: tz });
+  const day = ymd(L.sessStart) === ymd(now) ? "today" : ymd(L.sessStart) === ymd(now + 86400) ? "tomorrow"
+    : new Date(L.sessStart * 1000).toLocaleDateString("en-GB", { weekday: "short", timeZone: tz });
   return { on: false, text: `${S.exchName} closed · opens ${day} ${Sessions.hhmm(L.sessStart, tz)}` };
 }
 
@@ -4020,6 +4023,9 @@ function initZones(meta) {
 // markers, replay clock or analysis, and toggling it only redraws these two canvases. -------------------------------
 const SESS_KEY = "sentinel.sessionOverlay";
 const SESS_DEFAULT = { on: true, bands: true, bounds: true, kz: true, asia: true, labels: true };
+const EXCH_SESS_DEFAULT = { on: true, bands: true, bounds: true, labels: true, or: true, pd: true };
+const EXCH_RGB = { nse_pre: "148,163,184", nse_open: "45,212,191", nse_mid: "109,124,240", nse_close: "245,179,1",
+  mcx_day: "45,212,191", mcx_europe: "109,124,240", mcx_us: "245,179,1" };
 const SESS_RGB = { asia: "109,124,240", london: "45,212,191", newyork: "245,179,1", london_kz: "45,212,191", ny_kz: "245,179,1",
   ldn_ny: "192,132,252" };
 const ASIA_RGB = "165,180,252";
@@ -4061,6 +4067,7 @@ function drawSessions() {
   drawAlertMark(fg, H);
   drawAccountChip(fg);
   renderPos();
+  if (S.exch && o.on && S.day && S.drawn && S.drawn.length && clock) { drawExchSessions(bg, fg, clock, o); return; }
   if (!o.on || S.exch || !S.day || !S.drawn || !S.drawn.length || !clock) return;  // FX sessions mean nothing on NSE
   const tsc = chart.timeScale(), paneW = tsc.width(), paneH = H - tsc.height();
   const tfSec = TFS.find(([n]) => n === S.tf)[1];
@@ -4139,11 +4146,124 @@ function drawSessions() {
   bg.restore(); fg.restore();
 }
 
+// ---- an exchange market's own sessions (owner 7 Dec 2026): NSE's fixed IST sessions from the one catalog
+// (config/sessions.json `indian`), drawn on the trading days on the chart; the opening range (first 15 minutes and first
+// hour, from its 15M candles) and the previous day's high / low / close. Context only — never a signal.
+function exchCat() { return ((typeof SESSION_CATALOG !== "undefined" && SESSION_CATALOG.indian) || {})[S.exchVenue] || null; }
+const istT = (d, hm) => Date.parse(`${d}T${hm}:00+05:30`) / 1000;
+const istDay = (t) => new Date((t + 19800) * 1000).toISOString().slice(0, 10);
+function exchWindows(clock) {
+  const cat = exchCat();
+  if (!cat) return [];
+  const days = [...new Set((S.drawn || []).map((d) => istDay(d.t)))];
+  if (clock && !days.includes(istDay(clock))) days.push(istDay(clock));
+  const out = [];
+  for (const d of days) for (const b of cat.buckets) {
+    if (!/^\d\d:\d\d$/.test(b.end)) continue;
+    const start = istT(d, b.start), end = istT(d, b.end);
+    if (start > clock) continue;
+    out.push({ day: d, id: b.id, name: b.name, short: b.short, start, end, shownEnd: Math.min(end, clock), complete: end <= clock });
+  }
+  return out;
+}
+// per trading day: opening range 15 min / 1 hour and the previous trading day's high, low, close — from the 15M candles
+function exchLevels(clock) {
+  const cat = exchCat(), b15 = ((S.day && S.day.bars["15M"]) || []).filter((b) => b.ct <= clock);
+  if (!cat || !b15.length) return [];
+  const open = cat.buckets.find((b) => b.id.endsWith("_open")) || cat.buckets[0], close = cat.buckets[cat.buckets.length - 1];
+  const by = {};
+  for (const b of b15) (by[istDay(b.t)] = by[istDay(b.t)] || []).push(b);
+  const days = Object.keys(by).sort(), out = [];
+  const hl = (bs) => ({ h: Math.max(...bs.map((b) => +b.h)), l: Math.min(...bs.map((b) => +b.l)) });
+  days.forEach((d, i) => {
+    const o = istT(d, open.start), endDay = Math.min(istT(d, close.end), clock);
+    const first = by[d].filter((b) => b.t >= o);
+    if (first.length >= 1) out.push({ kind: "or", name: "OR 15m", from: first[0].ct, to: endDay, ...hl(first.slice(0, 1)) });
+    if (first.length >= 4 && first[3].t < o + 3600) out.push({ kind: "or", name: "OR 1h", from: first[3].ct, to: endDay, ...hl(first.slice(0, 4)) });
+    if (i > 0) {
+      const p = by[days[i - 1]];
+      out.push({ kind: "pd", name: "PD", from: o, to: endDay, ...hl(p), c: +p[p.length - 1].c });
+    }
+  });
+  return out;
+}
+function drawExchSessions(bg, fg, clock, o) {
+  const tsc = chart.timeScale(), paneW = tsc.width(), paneH = $("chart").clientHeight - tsc.height();
+  const tfSec = TFS.find(([n]) => n === S.tf)[1];
+  const X = (t) => Sessions.timeToX(t, S.drawn, tfSec, (i) => tsc.logicalToCoordinate(i));
+  const wins = exchWindows(clock);
+  for (const ctx of [bg, fg]) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, paneW, paneH); ctx.clip(); }
+  const span = (a0, b0) => { const a = X(a0), b = X(b0); return a === null || b === null || b < 0 || a > paneW ? null : [a, Math.max(b, a + 1)]; };
+  for (const w of wins) {
+    const sp = span(w.start, w.shownEnd); if (!sp) continue;
+    if (o.bands) { bg.fillStyle = `rgba(${EXCH_RGB[w.id] || "148,163,184"},0.08)`; bg.fillRect(sp[0], 0, sp[1] - sp[0], paneH); }
+  }
+  if (o.bounds) {
+    bg.font = "10px Inter, Segoe UI, sans-serif"; bg.fillStyle = PAL.a("ink", 0.7);
+    for (const w of wins) for (const [t, edge] of [[w.start, "start"], ...(w.complete ? [[w.end, "end"]] : [])]) {
+      const x = X(t); if (x === null || x < 0 || x > paneW) continue;
+      const main = (edge === "start" && w.id.endsWith("_open")) || (edge === "end" && w === wins.filter((v) => v.day === w.day).slice(-1)[0]);
+      bg.strokeStyle = main ? PAL.a("ink", 0.45) : `rgba(${EXCH_RGB[w.id] || "148,163,184"},0.45)`;
+      bg.lineWidth = 1; bg.setLineDash(main ? [] : [4, 4]);
+      bg.beginPath(); bg.moveTo(Math.round(x) + 0.5, 0); bg.lineTo(Math.round(x) + 0.5, paneH); bg.stroke();
+      if (main && edge === "start") bg.fillText(`${w.day.slice(8)}/${w.day.slice(5, 7)} open ${hm(t)}`, x + 4, 18);
+      if (main && edge === "end") bg.fillText(`close ${hm(t)}`, x + 4, 30);
+    }
+    bg.setLineDash([]);
+  }
+  if (o.labels) {
+    const LH = 11; fg.font = "600 9px Inter, Segoe UI, sans-serif"; fg.textBaseline = "middle";
+    for (const w of wins) {
+      const sp = span(w.start, w.shownEnd); if (!sp) continue;
+      const a = Math.max(sp[0], 0), b = Math.min(sp[1], paneW), y = paneH - LH - 2;
+      fg.fillStyle = `rgba(${EXCH_RGB[w.id] || "148,163,184"},0.3)`; fg.fillRect(a, y, b - a, LH - 1);
+      const txt = [`${w.short} ${hm(w.start)}–${hm(w.end)}${w.complete ? "" : " · running"}`, w.short].find((x) => fg.measureText(x).width + 6 <= b - a);
+      if (txt) { fg.fillStyle = PAL.a("ink", 0.92); fg.fillText(txt, a + 3, y + LH / 2); }
+    }
+  }
+  if (o.or || o.pd) {
+    fg.font = "600 10px Inter, Segoe UI, sans-serif"; fg.textBaseline = "alphabetic"; fg.lineWidth = 1;
+    const placed = [];  // labels never pile up: a label moves down until it overlaps none
+    const today = exchLevels(clock).map((x) => istDay(x.from)).sort().pop();  // the clock's trading day only: a clean chart
+    for (const L of exchLevels(clock).filter((x) => istDay(x.from) === today)) {
+      if ((L.kind === "or" && !o.or) || (L.kind === "pd" && !o.pd)) continue;
+      const a = X(L.from), e = X(L.to); if (a === null || e === null || e < 0 || a > paneW) continue;
+      const rows = L.kind === "pd" ? [[L.h, "PDH"], [L.l, "PDL"], [L.c, "PDC"]] : [[L.h, `${L.name} H`], [L.l, `${L.name} L`]];
+      fg.strokeStyle = L.kind === "pd" ? PAL.a("ink-2", 0.8) : L.name === "OR 15m" ? "rgba(45,212,191,0.9)" : "rgba(245,179,1,0.9)";
+      fg.setLineDash(L.kind === "pd" ? [6, 4] : L.name === "OR 15m" ? [] : [2, 3]);
+      for (const [px, name] of rows) {
+        const y = candles.priceToCoordinate(+px); if (y === null) continue;
+        fg.beginPath(); fg.moveTo(Math.max(a, 0), y); fg.lineTo(Math.min(e, paneW), y); fg.stroke();
+        const label = `${name} ${(+px).toFixed(DP)}`, w = fg.measureText(label).width + 4, lx = Math.min(Math.max(a + 4, 2), paneW - w - 6);
+        let ly = y - 3;
+        while (placed.some((r) => lx < r.x + r.w && lx + w > r.x && Math.abs(ly - r.y) < 12)) ly += 12;
+        placed.push({ x: lx, y: ly, w });
+        fg.fillStyle = PAL.a("s1", 0.75); fg.fillRect(lx - 2, ly - 10, w, 12);
+        fg.fillStyle = fg.strokeStyle; fg.fillText(label, lx, ly);
+      }
+    }
+    fg.setLineDash([]);
+  }
+  bg.restore(); fg.restore();
+}
+function exchLegend(clock) {
+  const h = exchHeadline(), cat = exchCat();
+  const now = clock && exchWindows(clock).find((w) => w.start <= clock && clock < w.end);
+  $("sessnow").textContent = S.mode === "live" && h.text ? h.text : clock ? `At ${fmt(clock).slice(5, 16)} IST · ${now ? now.name : "market closed"}` : "";
+  if (!cat) { $("sesslegend").innerHTML = ""; return; }
+  const rows = cat.buckets.map((b) => `<tr><td><span class="sw" style="background:rgb(${EXCH_RGB[b.id] || "148,163,184"})"></span>${esc(b.name)}</td><td>${esc(b.start)}–${esc(b.end)}</td></tr>`).join("");
+  const lv = clock ? exchLevels(clock).filter((x) => istDay(x.from) === istDay(clock)) : [];
+  const f = (v) => (+v).toFixed(DP);
+  const lines = lv.map((x) => (x.kind === "pd" ? `Previous day: H ${f(x.h)} · L ${f(x.l)} · C ${f(x.c)}` : `${x.name}: H ${f(x.h)} · L ${f(x.l)}`)).join("<br>");
+  $("sesslegend").innerHTML = `<table><tr><th>${esc(cat.name)} sessions (IST, Mon–Fri)</th><th>IST</th></tr>${rows}</table>` +
+    `<div class="note">${lines || "Opening range and previous day: after the first 15 minutes of a session."}</div>`;
+}
+
 // The "what session is it" chip and the legend; independent of the feed state shown in the header.
 function sessionStatus(clock) {
   $("sessver").textContent = Sessions.VERSION;
   if (!S.sess.on || !clock) { $("sessnow").textContent = ""; $("sesslegend").innerHTML = ""; return; }
-  if (S.exch) { $("sessnow").textContent = exchHeadline().text; $("sesslegend").innerHTML = ""; return; }
+  if (S.exch) { exchLegend(clock); return; }
   const on = Sessions.activeAt(clock).filter((w) => S.sess.kz || w.kind !== "killzone");
   $("sessnow").innerHTML = `${S.mode === "live" ? "Now" : "At"} ${fmt(clock).slice(5, 16)} IST · ` + (on.length
     ? on.map((w) => `<b style="color:rgb(${SESS_RGB[w.id]})">${esc(w.short)}</b>`).join(" · ") : "no session window");
@@ -4161,7 +4281,12 @@ function sessionStatus(clock) {
 }
 
 function initSessions() {
-  const save = () => { try { localStorage.setItem(SESS_KEY, JSON.stringify(S.sess)); } catch { /* per-viewer convenience only */ } };
+  // an exchange market (NSE) has its own settings, kept per market (owner 7 Dec 2026: "in NIFTY session settings not working")
+  const key = S.exch ? `${SESS_KEY}.${CMD.key}` : SESS_KEY;
+  if (S.exch) { try { S.sess = { ...EXCH_SESS_DEFAULT, ...JSON.parse(localStorage.getItem(key) || "{}") }; } catch { S.sess = { ...EXCH_SESS_DEFAULT }; } }
+  document.querySelectorAll("#sesssec .fxonly").forEach((x) => (x.hidden = !!S.exch));
+  document.querySelectorAll("#sesssec .exonly").forEach((x) => (x.hidden = !S.exch));
+  const save = () => { try { localStorage.setItem(key, JSON.stringify(S.sess)); } catch { /* per-viewer convenience only */ } };
   $("sess-on").checked = S.sess.on;
   document.querySelectorAll("[data-sess]").forEach((c) => (c.checked = !!S.sess[c.dataset.sess]));
   $("sess-on").onchange = (e) => { S.sess.on = e.target.checked; save(); layoutVolume(); drawSessions(); };
@@ -5001,6 +5126,7 @@ function applyInstrument(inst) {
   CMD.key = inst.key || "xau";
   S.exch = !!inst.venue && inst.venue !== "coindcx";  // an exchange market (NSE): its own session, no FX sessions / Asia range
   S.exchName = (inst.venue || "").toUpperCase();
+  S.exchVenue = (inst.venue || "").toLowerCase();
   if (S.exch) { try { const v = +localStorage.getItem(clkKey()); CLK.zone = Number.isInteger(v) && v >= 0 ? v : 0; } catch { CLK.zone = 0; } }
   if ($("mktbtn")) $("mktbtn").textContent = `${CMD.NAMES[CMD.key] || inst.label} ▾`;
   if (inst.key !== "xau") document.title = `${inst.label} · TradeGenome Sentinel`;

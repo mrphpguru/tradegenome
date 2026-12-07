@@ -108,3 +108,15 @@ start a NIFTY viewer if it cannot (never guesses). Later: move gold's CME calend
 definition.py) into the same table, so every market has one calendar system.
 
 Not in this plan: strategies on NIFTY (doc 81), Kotak trading, BANK NIFTY (after NIFTY, same path).
+
+## Session settings on NSE (owner 7 Dec 2026: "in NIFTY session settings not working")
+The chart's Sessions settings showed the FX set (kill zones, Asian high / low, London / New York) and did nothing on
+NIFTY. On an exchange market they are now the exchange's own, from the one session catalog (config/sessions.json
+`indian.nse`, no hard-coded times): **Session backgrounds** (pre-open 09:00–09:15, opening hour 09:15–10:15, mid-day
+10:15–14:30, closing 14:30–15:30), **Session & day boundary lines** (open 09:15 and close 15:30 solid with the day,
+the inner sessions dashed), **Opening range** (first 15 minutes and first hour high / low, from the 15M candles, from
+when it is known to the close), **Previous day high / low / close** (PDH / PDL / PDC on the day), **Session labels**.
+Levels are drawn for the clock's trading day only. Kill zones / Asian range are hidden on NSE; the legend lists NSE's
+times and today's levels. Settings are kept per market. The ribbon says "opens today / tomorrow 09:15" when it is.
+Checked by tests/e2e/story_journeys.cjs J6 (each toggle changes the chart, kept after a reload; phone + laptop).
+
