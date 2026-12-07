@@ -365,14 +365,21 @@
   .biasribbon { display: flex; align-items: center; gap: 8px; width: 100%; margin: 0 0 6px; padding: 5px 9px; border-radius: 8px; border: 1px solid var(--rule);
     background: var(--s2); color: var(--ink); font: inherit; font-size: 12px; cursor: pointer; text-align: left; white-space: nowrap; overflow: hidden; }
   .biasribbon.down { background: var(--stop-bg); border-color: var(--stop-bg); } .biasribbon.up { background: var(--go-bg); border-color: var(--go-bg); }
-  /* candle-close countdown (owner 7 Dec 2026): minutes left for each chosen timeframe; amber in the last minute */
-  .cdstrip { display: flex; gap: 6px; margin: -2px 0 6px; font-size: 12px; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
-  .cdstrip .cd { flex: none; padding: 2px 8px; border: 1px solid var(--rule); border-radius: 999px; background: var(--s2); color: var(--ink-2); font-variant-numeric: tabular-nums; }
-  .cdstrip .cd b { color: var(--ink); font-weight: 600; margin-right: 4px; } .cdstrip .cd.on { border-color: var(--accent); }
-  .cdstrip .cd.soon, .cdstrip .cd.soon b { color: var(--hold); border-color: var(--hold); }
+  /* candle-close countdown (owner 7 Dec 2026): the next close in the status chip (phone) / a pill (laptop), every close in a
+     popover, the viewed timeframe under the price; amber + seconds in the last minute. No extra row (owner: keep it compact) */
+  .livechip .cdc { padding: 1px 5px; margin-left: -1px; border-radius: 6px; background: var(--s3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .livechip .cdc.soon, .cdpill.soon { background: var(--hold-bg); color: var(--hold); }
+  .livechip.live .clk.cdon { display: none; }
+  .cdpill { cursor: pointer; border: 0; font: inherit; font-size: 12px; background: var(--s2); color: var(--ink); font-variant-numeric: tabular-nums; }
+  @media (max-width: 760px) { .cdpill { display: none !important; } }
+  .cdpop { position: fixed; z-index: 60; min-width: 190px; padding: 8px 10px; border: 1px solid var(--rule); border-radius: 10px; background: var(--s1);
+    color: var(--ink); font-size: 13px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+  .cdpop table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; } .cdpop td { padding: 3px 4px; }
+  .cdpop td:last-child { text-align: right; } .cdpop tr.on td { color: var(--accent); } .cdpop tr.soon td { color: var(--hold); }
+  .cdpop .cdh { color: var(--ink-2); font-size: 12px; margin-bottom: 4px; }
   #cdtag { position: absolute; right: 0; z-index: 5; padding: 1px 5px; border-radius: 3px; background: var(--s2); color: var(--ink-2);
     font: 600 11px "Geist Mono", ui-monospace, monospace; pointer-events: none; transform: translateY(14px); }
-  #cdtag.soon { color: var(--hold); } #cdtag[hidden], .cdstrip[hidden] { display: none; }
+  #cdtag.soon { color: var(--hold); } #cdtag[hidden], .cdpop[hidden], .cdpill[hidden] { display: none; }
   .biasribbon b.down { color: var(--stop); } .biasribbon b.up { color: var(--go); } .biasribbon b { flex: none; }
   .biasribbon .tfs { color: var(--ink); overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
   .biasribbon .mbar { flex: 1 0 60px; margin: 0; height: 6px; }
@@ -964,7 +971,7 @@
   <button type="button" class="m-only mktbtn" id="mktbtn" title="Markets: price and bias of every market, one tap to switch">GOLD ▾</button>
   <span class="sep"></span>
   <span class="mode"><button id="modeReplay" class="on">REPLAY</button><button id="modeLive">LIVE</button></span>
-  <button type="button" class="m-only livechip" id="livechip" title="Tap: switch Live ⇄ Replay"><span class="dot">●</span><span class="txt">REPLAY</span><span class="clk" id="chipclk" title="Tap: IST → NY → London → UTC · hold: sessions and key times"></span><span class="zap" id="chipzap" title="Live price: tap to switch the live stream / 10 s feed">⚡</span></button>
+  <button type="button" class="m-only livechip" id="livechip" title="Tap: switch Live ⇄ Replay"><span class="dot">●</span><span class="txt">REPLAY</span><span class="clk" id="chipclk" title="Tap: IST → NY → London → UTC · hold: sessions and key times"></span><span class="cdc" id="chipcd" hidden title="Next candle close · tap for every close"></span><span class="zap" id="chipzap" title="Live price: tap to switch the live stream / 10 s feed">⚡</span></button>
   <span class="sep"></span>
   <span class="daynav">
     <button id="dayprev" class="ib" title="Previous day with data">‹</button>
@@ -985,6 +992,8 @@
   </span>
   <span class="sep"></span>
   <span class="pill asof" id="asof">—</span>
+  <button type="button" class="pill cdpill" id="cdpill" hidden title="Next candle close · click for every close"></button>
+  <div class="cdpop" id="cdpop" hidden role="dialog" aria-label="Candle closes"></div>
   <span class="pill session" id="session" hidden></span>
   <span class="feed" id="feed" title="Live feed state">FEED …</span>
   <span class="feed" id="tickpill" role="button" hidden></span>
@@ -1083,7 +1092,6 @@
       </span>
     </div>
     <button type="button" class="biasribbon" id="biasribbon" hidden title="Multi-timeframe bias (doc 72): tap for the full Market context panel"></button>
-    <div class="cdstrip" id="cdstrip" hidden role="timer" aria-label="Time left until each candle closes"></div>
     <div id="chartwrap"><div id="cdtag" hidden></div><canvas id="sessbg"></canvas><canvas id="zonebg"></canvas><div id="chart"></div><canvas id="sessfg"></canvas><canvas id="storyfg"></canvas><canvas id="drawfg"></canvas><div id="tvtip" hidden></div><div id="alertbanner" hidden></div><div id="armbar" hidden>🔔 Tap the chart where you want the alert <button type="button">✕ Cancel</button></div><div id="chtoast" hidden></div>
       <div id="drawbar" role="toolbar" aria-label="Drawing tools" hidden></div>
       <div id="drawsel" role="toolbar" aria-label="Selected drawing" hidden><button type="button" data-dsel="del" title="Delete this drawing (Delete key)">🗑 Delete</button></div>

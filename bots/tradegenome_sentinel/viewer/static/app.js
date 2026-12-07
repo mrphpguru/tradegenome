@@ -1005,6 +1005,7 @@ function initCommandBar() {
       return;
     }
     if (e.target.id === "chipzap" && S.mode === "live") { tickToggle(); syncChip(); return; }
+    if (e.target.id === "chipcd") { cdPopToggle($("chipcd")); return; }  // the candle closes, not Live ⇄ Replay
     (S.mode === "live" ? $("modeReplay") : $("modeLive")).click();
     setTimeout(syncChip, 50);
   };
@@ -4297,16 +4298,38 @@ function cdFmt(s) {
   const m = Math.floor(s / 60);
   return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
 }
+// The next close shown in the chip: the first chosen timeframe above the one in view (in view 15M → 1H; 1H → 4H or the
+// Day), else the Day; any chosen close inside its last minute takes over (seconds, amber). The rest: tap → popover.
+function cdNext(parts) {
+  const soon = parts.filter((p) => p.left < 60).sort((a, b) => a.left - b.left)[0];
+  if (soon) return soon;
+  const cur = cdSec(S.tf) || 0;
+  return parts.filter((p) => cdSec(p.tf) > cur).sort((a, b) => cdSec(a.tf) - cdSec(b.tf))[0] || parts.find((p) => p.tf === "1D") || parts[parts.length - 1];
+}
+const cdName = (tf) => (tf === "1D" ? "Day" : tf);
+function cdParts(now) { return cdTfs().map((tf) => { const c = candleClose(tf, now); return c == null ? null : { tf, left: c - now, at: c }; }).filter(Boolean); }
 function countdownTick() {
-  const el = $("cdstrip"), tag = $("cdtag");
-  if (!el || !S.day) return;
+  if (!S.day) return;
   const now = S.mode === "live" ? Date.now() / 1000 : S.asOf;
-  const parts = cdTfs().map((tf) => { const c = candleClose(tf, now); return c == null ? null : { tf, left: c - now }; }).filter(Boolean);
-  el.hidden = !parts.length;
-  const html = parts.map((p) => `<span class="cd${p.left < 60 ? " soon" : ""}${p.tf === S.tf ? " on" : ""}" data-cd="${p.tf}" title="${p.tf === "1D" ? "The day" : `The ${p.tf} candle`} closes in ${cdFmt(p.left)}"><b>${p.tf === "1D" ? "Day" : p.tf}</b>${cdFmt(p.left)}</span>`).join("");
-  if (el.innerHTML !== html) el.innerHTML = html;
+  const parts = cdParts(now), nx = parts.length ? cdNext(parts) : null;
+  const txt = nx ? `${cdName(nx.tf)} ${cdFmt(nx.left)}` : "";
+  // phone: in the status chip, in place of the clock (the chip keeps its width); closed NSE: "opens 09:15"
+  const chip = $("chipcd"), clk = $("chipclk");
+  if (chip) {
+    const shut = S.mode === "live" && S.exch && S.live && S.live.open === false;
+    const h = shut ? exchHeadline().text.match(/opens (.+)$/) : null;
+    const t = nx ? txt : h ? `opens ${h[1].replace(/^today /, "")}` : "";
+    chip.hidden = !t;
+    if (chip.textContent !== t) chip.textContent = t;
+    chip.classList.toggle("soon", !!nx && nx.left < 60);
+    if (clk) clk.classList.toggle("cdon", !!t);
+  }
+  const pill = $("cdpill");
+  const chipShown = !!($("livechip") && $("livechip").offsetParent);  // where the status chip shows, it carries it: never twice
+  if (pill) { pill.hidden = !nx || chipShown; if (pill.textContent !== `⏱ ${txt}`) pill.textContent = `⏱ ${txt}`; pill.classList.toggle("soon", !!nx && nx.left < 60); }
+  if (!$("cdpop").hidden) cdPopFill(now, parts);
   // the viewed timeframe: under the live price tag on the price axis
-  const c = candleClose(S.tf, now), y = S.lastPx != null ? candles.priceToCoordinate(+S.lastPx) : null;
+  const tag = $("cdtag"), c = candleClose(S.tf, now), y = S.lastPx != null ? candles.priceToCoordinate(+S.lastPx) : null;
   if (!tag) return;
   tag.hidden = c == null || y == null || S.tf === "1D";
   if (tag.hidden) return;
@@ -4314,6 +4337,21 @@ function countdownTick() {
   tag.classList.toggle("soon", c - now < 60);
   tag.style.top = `${Math.round(y)}px`;
   tag.style.width = `${chart.priceScale("right").width()}px`;
+}
+function cdPopFill(now, parts) {
+  const z = Sessions.ZONES[CLK.zone] || Sessions.ZONES[0];
+  $("cdpop").innerHTML = `<div class="cdh">Candle closes · ${S.mode === "live" ? "now" : "replay"} ${Sessions.hhmm(now, z.tz)} ${z.short}</div><table>` +
+    (parts.length ? parts.map((p) => `<tr class="${p.tf === S.tf ? "on" : ""}${p.left < 60 ? " soon" : ""}"><td>${cdName(p.tf)}</td><td>${Sessions.hhmm(p.at, z.tz)}</td><td>${cdFmt(p.left)}</td></tr>`).join("")
+      : `<tr><td>${esc(S.exch ? exchHeadline().text || "Market closed" : "—")}</td></tr>`) + `</table>`;
+}
+function cdPopToggle(anchor) {
+  const pop = $("cdpop");
+  if (!pop.hidden) { pop.hidden = true; return; }
+  cdPopFill(S.mode === "live" ? Date.now() / 1000 : S.asOf, cdParts(S.mode === "live" ? Date.now() / 1000 : S.asOf));
+  const r = anchor.getBoundingClientRect();
+  pop.hidden = false;
+  pop.style.top = `${Math.round(r.bottom + 6)}px`;
+  pop.style.left = `${Math.max(8, Math.min(Math.round(r.left), innerWidth - pop.offsetWidth - 8))}px`;
 }
 function initCountdown() {
   const box = $("cdopts");
@@ -4326,6 +4364,8 @@ function initCountdown() {
       countdownTick();
     }));
   }
+  $("cdpill").onclick = (e) => { e.stopPropagation(); cdPopToggle($("cdpill")); };
+  document.addEventListener("click", (e) => { if (!$("cdpop").hidden && !e.target.closest("#cdpop, #cdpill, #chipcd")) $("cdpop").hidden = true; });
   clearInterval(S.cdTimer);
   S.cdTimer = setInterval(countdownTick, 500);
   countdownTick();
