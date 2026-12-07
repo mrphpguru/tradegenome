@@ -18,7 +18,7 @@ const OUT = arg("out", path.join(require("os").tmpdir(), "tg-story-journeys"));
 const ONLY = (arg("only", "") || "").split(",").filter(Boolean);
 const STATIC = arg("static", null);
 const VIDEO = process.argv.includes("--video");
-const PORT = { nifty: 8780, xau: 8766, natgas: 8768 };
+const PORT = { nifty: 8780, xau: 8766, natgas: 8768, xag: 8772, cl: 8774 };
 fs.mkdirSync(OUT, { recursive: true });
 
 const results = [];
@@ -276,6 +276,38 @@ async function journey(name, fn, ctxs) {
     check(j, kept, "a countdown choice is kept for this market");
     await pg.evaluate(() => document.querySelector('#cdopts [data-cdtf="5M"]').click());
   }, both);
+
+  // J8 the same chart on every market (owner 7 Dec 2026: "header still not compact; the NIFTY footer differs from gold —
+  // keep UI/UX the same"): on a 360 px and a 400 px phone, live and replay, every market has the same parts — the header
+  // in one row (market · chip · icons), the chip no wider than before, the bias strip, the footer line never empty
+  for (const width of [360, 400]) {
+    await journey(`J8-layout-${width}`, async (j, pg) => {
+      const rows = {};
+      for (const [m, port] of Object.entries(PORT)) {
+        for (const mode of ["live", "replay"]) {
+          await pg.setViewportSize({ width, height: 800 });
+          await pg.goto(`${HOST}:${port}/${mode === "replay" ? "?mode=replay&date=2026-10-07&at=2026-10-07T06:30:00Z" : ""}`, { waitUntil: "load", timeout: 180000 });
+          await sleep(7000);
+          const r = await pg.evaluate(() => {
+            const top = (el) => (el && el.offsetParent ? Math.round(el.getBoundingClientRect().top) : null);
+            const chip = document.getElementById("livechip"), icons = document.querySelector("header .hdrbtns"), mkt = document.getElementById("mktbtn");
+            const peek = document.querySelector("#sheet .sptext");
+            const same = (a, b) => a !== null && b !== null && Math.abs(a - b) <= 8;
+            return { oneRow: same(top(chip), top(icons)) && same(top(mkt), top(chip)), chipW: chip ? chip.offsetWidth : 0,
+              ribbon: !document.getElementById("biasribbon").hidden && !!document.getElementById("biasribbon").offsetParent,
+              peek: peek ? peek.textContent.trim() : null, sideways: document.documentElement.scrollWidth > innerWidth + 1 };
+          });
+          rows[`${m}/${mode}`] = r;
+          check(j, r.oneRow, `${m} ${mode}: header in one row (market · chip · icons)`, JSON.stringify(r));
+          check(j, r.chipW <= 160, `${m} ${mode}: the chip stays compact`, `${r.chipW}px`);
+          check(j, r.ribbon, `${m} ${mode}: the bias strip is shown`);
+          check(j, r.peek, `${m} ${mode}: the footer line says something`, r.peek || "empty");
+          check(j, !r.sideways, `${m} ${mode}: no sideways scroll`);
+          if (m === "nifty" || m === "xau") await snap(pg, `${j}_${m}_${mode}`);
+        }
+      }
+    }, [["phone", phone]]);
+  }
 
   await phone.close(); await laptop.close(); await b.close();
   const bad = results.filter((r) => !r.ok);

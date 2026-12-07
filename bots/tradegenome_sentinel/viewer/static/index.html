@@ -695,7 +695,13 @@
     header .hdrbtn { padding: 4px 6px; }
     body.is-live header .mktbtn, body.is-live header .livechip { flex: 0 1 auto; min-width: 0; overflow: hidden; }
     body.is-live header .hdrbtns { flex: 0 0 auto; }  /* ☰ always on screen */ header .hdrbtn .badge { font-size: 11px; padding: 1px 5px; } .jcnt { display: none; }
-    .mktbtn { padding: 4px 7px; } .livechip { padding: 4px 9px; }
+    .mktbtn { padding: 4px 7px; } .livechip { padding: 4px 6px; gap: 3px; } .livechip .cdc, .livechip .clk { padding: 1px 3px; }
+    header.bar { gap: 4px; }
+    /* one header row on every phone, every market (owner 7 Dec 2026, 360 px): the counts sit on the icons' corners */
+    header .hdrbtn .badge { position: absolute; top: -6px; right: -6px; margin: 0; min-width: 16px; height: 16px; line-height: 16px;
+      padding: 0 4px; border-radius: 8px; font-size: 10px; text-align: center; background: var(--accent); color: var(--bg); }
+    header .hdrbtn .badge.hot { background: var(--hold); } header .hdrbtns { gap: 4px; }
+    header .hdrbtn .badge.up, header .hdrbtn .badge.down { display: none; }  /* money (replay P&L) lives in the footer line, not on an icon */
     #viewsw { color: var(--ink); border-color: var(--rule); background: var(--s2); }
     /* under the chart: the chip already switches Live / Replay; Replay-from-here and Log appear once a candle is picked */
     #toLive, .pickbar button:disabled, .pickbar:has(#replayHere:disabled) #pick { display: none; }

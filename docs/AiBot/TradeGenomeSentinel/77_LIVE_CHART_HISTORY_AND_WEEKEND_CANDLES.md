@@ -99,3 +99,9 @@ IST), not 05:30. Defaults NIFTY 15M · 1H · Day, CoinDCX markets 15M · 1H · 4
 market. Hidden while NSE is closed; Replay counts on the replay clock. No sound or Telegram. app.js candleClose /
 countdownTick; checked by tests/e2e/story_journeys.cjs J7.
 
+**Same chart on every market (owner 7 Dec 2026, "keep UI/UX the same"):** on a phone (checked at 360 and 400 px) the
+header is one row on every market, live and replay: market ▾ · status chip (short countdown "1H 57m", "1D 4h23") ·
+icons with their counts on the corner. The bias strip always shows (no labels yet → it says so, the session part
+stays). The footer line shows the position, else a live setup, else the two nearest levels (NSE: opening range and
+previous day; CoinDCX: levels and the Asian range), never empty. tests/e2e/story_journeys.cjs J8 checks all five markets.
+

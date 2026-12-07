@@ -563,6 +563,15 @@ function deckLevels() {
     const tag = r.state === "forming" ? "Asia H (forming)" : "Asia H";
     out.push({ price: +r.high, name: tag, id: null }, { price: +r.low, name: tag.replace("H", "L"), id: null });
   }
+  // an exchange market's own levels, as gold's Asian range (owner 7 Dec 2026: the NIFTY footer was empty): the day's
+  // opening range and the previous day's high / low / close
+  if (S.exch) {
+    const lv = exchLevels(S.asOf), today = lv.map((x) => istDay(x.from)).sort().pop();
+    for (const x of lv.filter((y) => istDay(y.from) === today)) {
+      if (x.kind === "pd") out.push({ price: x.h, name: "PDH", id: null }, { price: x.l, name: "PDL", id: null }, { price: x.c, name: "PDC", id: null });
+      else out.push({ price: x.h, name: `${x.name} H`, id: null }, { price: x.l, name: `${x.name} L`, id: null });
+    }
+  }
   return out;
 }
 
@@ -590,10 +599,10 @@ function peekLine() {
     return `<b class="cph ${esc(su.phase)}">${COACH.PHASE[su.phase] || esc(su.phase)}</b> ${esc(su.name)} ${su.side === "long" ? "▲" : "▼"} <span class="mute">${esc(now)}</span>`;
   }
   const ref = S.ref;
-  if (ref == null) return "";
+  if (ref == null) return '<span class="mute">No open position</span>';
   const lv = deckLevels(), up = lv.filter((l) => l.price > ref).sort((a, b) => a.price - b.price)[0], dn = lv.filter((l) => l.price < ref).sort((a, b) => b.price - a.price)[0];
   const one = (l, d) => (l ? `<span class="ar ${d}">${d === "up" ? "▲" : "▼"}</span> <span class="n">${n(l.price)}</span> ${esc(l.name)}` : "");
-  return [one(up, "up"), one(dn, "dn")].filter(Boolean).join(" · ");
+  return [one(up, "up"), one(dn, "dn")].filter(Boolean).join(" · ") || '<span class="mute">No open position · no level near the price</span>';
 }
 let sheetWas = { pos: null, ready: null };
 function sheetPeek() {
@@ -913,8 +922,15 @@ function openClock() {
 function biasRibbon(rows, mt) {
   const el = $("biasribbon");
   if (!el) return;
-  el.hidden = mt.score == null;
-  if (el.hidden) return;
+  // the same strip on every market (owner 7 Dec 2026: NIFTY lost it while its labels were still unknown): no score yet
+  // says so, and the session part stays
+  el.hidden = false;
+  if (mt.score == null) {
+    el.className = "biasribbon";
+    el.innerHTML = `<b>↔ bias: no labels yet</b><span class="tfs"></span>` +
+      (() => { const h = S.exch ? exchHeadline() : Sessions.headline(S.asOf); return h.text ? `<span class="sess${h.on ? " on" : ""}">${esc(h.text)}</span>` : ""; })();
+    return;
+  }
   const cls = mt.score >= 25 ? "up" : mt.score <= -25 ? "down" : "";
   const tfs = ["1D", "4H", "1H", "30M", "15M"].map((tf) => { const r = rows.find((x) => x.tf === tf); return `${tf}${ARW[r ? r.dir : "na"]}`; }).join(" ");
   el.className = `biasribbon ${cls}`;
@@ -4200,6 +4216,7 @@ function drawExchSessions(bg, fg, clock, o) {
     const sp = span(w.start, w.shownEnd); if (!sp) continue;
     if (o.bands) { bg.fillStyle = `rgba(${EXCH_RGB[w.id] || "148,163,184"},0.08)`; bg.fillRect(sp[0], 0, sp[1] - sp[0], paneH); }
   }
+  const taken = [];  // label boxes already drawn: the level labels below keep clear of them (owner 7 Dec 2026: overlaps)
   if (o.bounds) {
     bg.font = "10px Inter, Segoe UI, sans-serif"; bg.fillStyle = PAL.a("ink", 0.7);
     for (const w of wins) for (const [t, edge] of [[w.start, "start"], ...(w.complete ? [[w.end, "end"]] : [])]) {
@@ -4208,8 +4225,11 @@ function drawExchSessions(bg, fg, clock, o) {
       bg.strokeStyle = main ? PAL.a("ink", 0.45) : `rgba(${EXCH_RGB[w.id] || "148,163,184"},0.45)`;
       bg.lineWidth = 1; bg.setLineDash(main ? [] : [4, 4]);
       bg.beginPath(); bg.moveTo(Math.round(x) + 0.5, 0); bg.lineTo(Math.round(x) + 0.5, paneH); bg.stroke();
-      if (main && edge === "start") bg.fillText(`${w.day.slice(8)}/${w.day.slice(5, 7)} open ${hm(t)}`, x + 4, 18);
-      if (main && edge === "end") bg.fillText(`close ${hm(t)}`, x + 4, 30);
+      if (main && edge === "start") {  // one label per day, as gold's "Day 07/12 · 05:30"; the close is its line
+        const t1 = `Day ${w.day.slice(8)}/${w.day.slice(5, 7)} · ${hm(t)}`;
+        bg.fillText(t1, x + 4, 18);
+        taken.push({ x: x + 4, y: 18, w: bg.measureText(t1).width });
+      }
     }
     bg.setLineDash([]);
   }
@@ -4225,7 +4245,7 @@ function drawExchSessions(bg, fg, clock, o) {
   }
   if (o.or || o.pd) {
     fg.font = "600 10px Inter, Segoe UI, sans-serif"; fg.textBaseline = "alphabetic"; fg.lineWidth = 1;
-    const placed = [];  // labels never pile up: a label moves down until it overlaps none
+    const placed = taken.slice();  // labels never pile up (nor on the day labels): a label moves down until it overlaps none
     const today = exchLevels(clock).map((x) => istDay(x.from)).sort().pop();  // the clock's trading day only: a clean chart
     for (const L of exchLevels(clock).filter((x) => istDay(x.from) === today)) {
       if ((L.kind === "or" && !o.or) || (L.kind === "pd" && !o.pd)) continue;
@@ -4307,12 +4327,14 @@ function cdNext(parts) {
   return parts.filter((p) => cdSec(p.tf) > cur).sort((a, b) => cdSec(a.tf) - cdSec(b.tf))[0] || parts.find((p) => p.tf === "1D") || parts[parts.length - 1];
 }
 const cdName = (tf) => (tf === "1D" ? "Day" : tf);
+// the chip's own short form (it keeps the clock's width): 1D 4h23 · 1H 57m · 15M 0:45
+const cdShort = (s) => { s = Math.max(0, Math.floor(s)); return s < 60 ? `0:${String(s).padStart(2, "0")}` : s < 3600 ? `${Math.floor(s / 60)}m` : `${Math.floor(s / 3600)}h${String(Math.floor(s / 60) % 60).padStart(2, "0")}`; };
 function cdParts(now) { return cdTfs().map((tf) => { const c = candleClose(tf, now); return c == null ? null : { tf, left: c - now, at: c }; }).filter(Boolean); }
 function countdownTick() {
   if (!S.day) return;
   const now = S.mode === "live" ? Date.now() / 1000 : S.asOf;
   const parts = cdParts(now), nx = parts.length ? cdNext(parts) : null;
-  const txt = nx ? `${cdName(nx.tf)} ${cdFmt(nx.left)}` : "";
+  const txt = nx ? `${nx.tf} ${cdShort(nx.left)}` : "";
   // phone: in the status chip, in place of the clock (the chip keeps its width); closed NSE: "opens 09:15"
   const chip = $("chipcd"), clk = $("chipclk");
   if (chip) {
