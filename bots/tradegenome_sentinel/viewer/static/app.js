@@ -674,7 +674,8 @@ function paperLine() {
   if (!v) return "";
   const s = v.legs.find((l) => l.role === "sold");
   const r = rsiNow();
-  return `<b>📄 ${esc(s.name)}</b> <span class="n">${s.open_px.toFixed(2)}→${s.price != null ? s.price.toFixed(2) : "—"}</span>` +
+  const nm = `${Number(s.strike).toLocaleString("en-IN")} ${s.typ === "PE" ? "put" : "call"}`;  // short: the line fits a 360 px phone
+  return `<b>📄 ${esc(nm)}</b> <span class="n">${s.open_px.toFixed(2)}→${s.price != null ? s.price.toFixed(2) : "—"}</span>` +
     (v.net_inr != null ? ` · <b class="${v.net_inr >= 0 ? "up" : "down"}">${inrS(v.net_inr)}</b>` : "") + (r ? ` <span class="mute">RSI ${r[2].toFixed(1)}</span>` : "");
 }
 function paperCards() {
