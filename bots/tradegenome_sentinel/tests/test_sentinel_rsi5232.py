@@ -437,9 +437,10 @@ def test_a_day_before_the_charts_history_is_read_on_request_candles_only(monkeyp
     with calendars.active(CAL):
         out = st.day(date(2023, 3, 1))
         h1 = out["bars"]["1H"]
-        assert [R.hm(b["t"] * 1000) for b in h1 if b["t"] >= ist_ms(2023, 3, 1, 9, 15) / 1000] == ["09:15", "10:15", "11:15", "12:15", "13:15", "14:15", "15:15"]
-        # fixed-length buckets like every other day (doc 103 N2: closes_at = open + 1H); its close = the 15:29 minute's
-        assert h1[-1]["ct"] - h1[-1]["t"] == 3600 and h1[-1]["c"] == str(Decimal(17000 + 374))
+        # 7 Dec 2026: the 15:15 candle, still open at the 15:30 close, is left to the page's forming candle as on every
+        # other day (Play showed the clock at 15:30 and the last candle at 14:15) — the closed ones end at 14:15
+        assert [R.hm(b["t"] * 1000) for b in h1 if b["t"] >= ist_ms(2023, 3, 1, 9, 15) / 1000] == ["09:15", "10:15", "11:15", "12:15", "13:15", "14:15"]
+        assert h1[-1]["ct"] - h1[-1]["t"] == 3600 and h1[-1]["c"] == str(Decimal(17000 + 359))  # 14:15 → its 15:14 minute
         assert len(out["bars"]["1M"]) == 375 and "candles_only" in out and out["facts"] == []  # the whole day of 1M (+ 4 h before, like any day)
         assert reads[0][1] - reads[0][0] == timedelta(days=31)  # that day + the 30-day look-back, never the whole history
         assert st.day(date(2023, 3, 1)) is out and len(reads) == 1  # kept: no second read
