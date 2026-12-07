@@ -264,8 +264,8 @@ async function journey(name, fn, ctxs) {
     // live NIFTY: open → the chip counts; closed → "opens …"
     await pg.goto(`${HOST}:${PORT.nifty}/`, { waitUntil: "load", timeout: 180000 });  // live polls: never network-idle
     await sleep(6000);
-    const live = await pg.evaluate(() => ({ open: !!(S.live && S.live.open), chip: (document.getElementById("chipcd") || {}).textContent, pill: (document.getElementById("cdpill") || {}).textContent }));
-    check(j, live.open ? /\d+m|0:\d\d/.test(live.chip || live.pill) : /opens/.test(live.chip || "") || !live.pill, `live NIFTY ${live.open ? "open: the next close counts" : "closed: opens …"}`, JSON.stringify(live));
+    const live = await pg.evaluate(() => ({ open: !!(S.live && S.live.open), chip: (document.getElementById("chipcd") || {}).textContent, title: (document.getElementById("chipcd") || {}).title, pill: (document.getElementById("cdpill") || {}).textContent }));
+    check(j, live.open ? /\d+m|0:\d\d/.test(live.chip || live.pill) : /^\d\d:\d\d$/.test(live.chip || "") && /opens/.test(live.title || ""), `live NIFTY ${live.open ? "open: the next close counts" : "closed: the chip says the opening time (one header row)"}`, JSON.stringify(live));
     const hl = await header();
     check(j, !hl.wraps, "live header does not wrap", JSON.stringify(hl));
     await snap(pg, `${j}_nifty_live`);
