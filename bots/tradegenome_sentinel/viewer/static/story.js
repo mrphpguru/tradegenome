@@ -88,13 +88,19 @@ const Story = (() => {
       if (i >= 0) { try { const u = new URL(location.href); u.searchParams.delete("step_at"); history.replaceState(null, "", u); } catch { /* fine */ } focus(i); }
     }
     clearInterval(st.timer);
-    if (story.now) st.timer = setInterval(refresh, 30000);  // an open trade: its SL moves and its R as they happen
+    // owner 7 Dec 2026 (Telegram said "ready, enter" while the chart still said "ready if ≤ …"): a story opened before it
+    // ended follows the live engine — a forming / pending setup refreshes until it ends, an open trade keeps its SL and R
+    if (!story.steps.some((x) => x.phase === "ended")) st.timer = setInterval(refresh, story.now ? 30000 : 10000);
     return true;
   }
 
   async function refresh() {
     if (!st || S.mode !== "live") return;
-    try { st.story = await fetchStory(st.id); st.full = st.story.steps; applyView(); render(); panel(); } catch { /* keep the last story */ }
+    try {
+      st.story = await fetchStory(st.id); st.full = st.story.steps; applyView(); render(); panel();
+      if (st.story.steps.some((x) => x.phase === "ended")) { clearInterval(st.timer); st.timer = null; }  // it ended: nothing more to follow
+      else if (st.story.now && st.timer) { clearInterval(st.timer); st.timer = setInterval(refresh, 30000); }  // entered: every 30 s
+    } catch { /* keep the last story */ }
   }
 
   function close() {

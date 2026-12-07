@@ -123,3 +123,7 @@ said which step was playing; on a phone Prev / Next sat inside the closed sheet.
 - J5 gold EMA5 paper trade (phone): opens its live story.
 Every journey also fails on any page error. Run before and after every viewer deploy (deploy-procedure 9b).
 
+**A live story follows the engine (7 Dec 2026):** a story opened while its setup is still forming or pending refreshes
+every 10 s until it ends (then every 30 s once entered; nothing once ended), so the chart and the Telegram card never
+disagree (owner: Telegram said "ready, enter" while the chart still said "ready if ≤ …").
+
