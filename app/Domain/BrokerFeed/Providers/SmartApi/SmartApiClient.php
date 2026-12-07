@@ -4,7 +4,10 @@ namespace App\Domain\BrokerFeed\Providers\SmartApi;
 
 use App\Domain\BrokerFeed\Exceptions\BrokerAuthException;
 use App\Domain\BrokerFeed\Exceptions\BrokerFeedException;
+use GuzzleHttp\Handler\CurlHandler;
 use Illuminate\Contracts\Redis\LimiterTimeoutException;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Redis;
@@ -18,6 +21,12 @@ use Throwable;
 final class SmartApiClient
 {
     private const TIMEOUT = 20;
+
+    /** A new connection to Angel takes 1-10 s when its route drops packets; a reused one does not (see http()). */
+    private const CONNECT_TIMEOUT = 5;
+
+    /** One curl handler per process: its handles keep the TCP + TLS connection to Angel open between requests. */
+    private static ?CurlHandler $handler = null;
 
     public function __construct(private readonly SmartApiConfig $config) {}
 
@@ -43,13 +52,33 @@ final class SmartApiClient
     }
 
     /**
+     * Every request goes through one shared curl handler, so the connection to Angel is opened once per process and
+     * reused (keep-alive). 7 Dec 2026 from 17:30 IST: Angel's endpoint answered a NEW connection in 1-10 s (dropped
+     * SYNs, slow TLS; other brokers fine). A fresh connection for each of the ~40 quote calls an MCX capture makes took
+     * the run from ~20 s to 100-130 s, so withoutOverlapping skipped every other minute (NATURALGAS / CRUDEOIL /
+     * GOLD / SILVER chains lost). Measured from the T40 that evening: 20 calls fresh 38.8 s, reused 6.6 s.
+     * Reads (quotes, candles) are retried once on a connection failure: a quote is safe to ask for twice.
+     *
+     * @param  array<string, string>  $headers
+     */
+    private function http(array $headers, bool $retry = false): PendingRequest
+    {
+        $request = Http::withHeaders($headers)
+            ->setHandler(self::$handler ??= new CurlHandler())
+            ->connectTimeout(self::CONNECT_TIMEOUT)
+            ->timeout(self::TIMEOUT);
+
+        // throw: false keeps an HTTP error a Response (unwrap() reports it as before); only a connection failure retries
+        return $retry ? $request->retry(2, 200, fn ($e) => $e instanceof ConnectionException, throw: false) : $request;
+    }
+
+    /**
      * @return array<string, mixed> the `data` payload (jwtToken, refreshToken, feedToken)
      */
     public function loginByPassword(string $totp, ?string $privateKey = null): array
     {
         $this->permit('login');
-        $response = Http::withHeaders($this->baseHeaders($privateKey))
-            ->timeout(self::TIMEOUT)
+        $response = $this->http($this->baseHeaders($privateKey))
             ->post($this->url('/rest/auth/angelbroking/user/v1/loginByPassword'), [
                 'clientcode' => $this->config->clientCode,
                 'password'   => $this->config->mpin,
@@ -64,8 +93,7 @@ final class SmartApiClient
      */
     public function generateTokens(string $jwtToken, string $refreshToken): array
     {
-        $response = Http::withHeaders($this->authHeaders($jwtToken))
-            ->timeout(self::TIMEOUT)
+        $response = $this->http($this->authHeaders($jwtToken))
             ->post($this->url('/rest/auth/angelbroking/jwt/v1/generateTokens'), [
                 'refreshToken' => $refreshToken,
             ]);
@@ -78,8 +106,7 @@ final class SmartApiClient
      */
     public function getProfile(string $jwtToken): array
     {
-        $response = Http::withHeaders($this->authHeaders($jwtToken))
-            ->timeout(self::TIMEOUT)
+        $response = $this->http($this->authHeaders($jwtToken))
             ->get($this->url('/rest/secure/angelbroking/user/v1/getProfile'));
 
         return $this->unwrap($response, 'profile');
@@ -92,8 +119,7 @@ final class SmartApiClient
      */
     public function getPositionBook(string $jwtToken): array
     {
-        $response = Http::withHeaders($this->authHeaders($jwtToken))
-            ->timeout(self::TIMEOUT)
+        $response = $this->http($this->authHeaders($jwtToken))
             ->get($this->url('/rest/secure/angelbroking/order/v1/getPosition'));
 
         return $this->unwrapList($response, 'positions');
@@ -106,8 +132,7 @@ final class SmartApiClient
      */
     public function getTradeBook(string $jwtToken): array
     {
-        $response = Http::withHeaders($this->authHeaders($jwtToken))
-            ->timeout(self::TIMEOUT)
+        $response = $this->http($this->authHeaders($jwtToken))
             ->get($this->url('/rest/secure/angelbroking/order/v1/getTradeBook'));
 
         return $this->unwrapList($response, 'tradebook');
@@ -130,8 +155,7 @@ final class SmartApiClient
         // Historical Data is a separate SmartAPI app, so its X-PrivateKey may differ
         // from the login/feeds key (falls back to the main key when not configured).
         $this->permit('candles');
-        $response = Http::withHeaders($this->authHeaders($jwtToken, $this->config->historicalKey()))
-            ->timeout(self::TIMEOUT)
+        $response = $this->http($this->authHeaders($jwtToken, $this->config->historicalKey()), retry: true)
             ->post($this->url('/rest/secure/angelbroking/historical/v1/getCandleData'), [
                 'exchange'    => $exchange,
                 'symboltoken' => $symbolToken,
@@ -156,8 +180,7 @@ final class SmartApiClient
         // Market Data is entitled to the data app key (which may differ from the login key),
         // so it carries its own X-PrivateKey — same arrangement as getCandleData.
         $this->permit('quotes');
-        $response = Http::withHeaders($this->authHeaders($jwtToken, $privateKey))
-            ->timeout(self::TIMEOUT)
+        $response = $this->http($this->authHeaders($jwtToken, $privateKey), retry: true)
             ->post($this->url('/rest/secure/angelbroking/market/v1/quote/'), [
                 'mode'           => $mode,
                 'exchangeTokens' => $exchangeTokens,
@@ -168,8 +191,7 @@ final class SmartApiClient
 
     public function logout(string $jwtToken): void
     {
-        Http::withHeaders($this->authHeaders($jwtToken))
-            ->timeout(self::TIMEOUT)
+        $this->http($this->authHeaders($jwtToken))
             ->post($this->url('/rest/secure/angelbroking/user/v1/logout'), [
                 'clientcode' => $this->config->clientCode,
             ]);

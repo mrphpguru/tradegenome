@@ -73,6 +73,59 @@ class SmartApiQuoteProviderTest extends TestCase
             && ($r['mode'] ?? null) === 'FULL');
     }
 
+    public function test_a_dropped_connection_is_retried_once_not_a_lost_chain(): void
+    {
+        // 7 Dec 2026: Angel's endpoint dropped new connections for hours; one quote call failing to connect made the
+        // whole MCX chain fail over or go partial. A quote is a read, so it is asked again once.
+        $this->configureSmartApi();
+        Http::fake([
+            'https://smartapi.test/rest/auth/angelbroking/user/v1/loginByPassword' => Http::response([
+                'status' => true, 'data' => ['jwtToken' => 'jwt', 'refreshToken' => 'r', 'feedToken' => 'f'],
+            ], 200),
+            'https://smartapi.test/rest/secure/angelbroking/market/v1/quote/' => Http::sequence()
+                ->pushFailedConnection('cURL error 28: Connection timeout after 5000 ms')
+                ->push(['status' => true, 'data' => ['fetched' => [[
+                    'exchange' => 'MCX', 'tradingSymbol' => 'NATURALGAS26DEC300CE', 'symbolToken' => '77701',
+                    'ltp' => 9.5, 'opnInterest' => 100, 'tradeVolume' => 5,
+                ]], 'unfetched' => []]], 200),
+        ]);
+
+        $leg = InstrumentMaster::create([
+            'source' => 'smartapi', 'exchange' => 'MCX', 'instrument_token' => '77701',
+            'symbol' => 'NATURALGAS26DEC300CE', 'name' => 'NATURALGAS', 'instrument_type' => 'OPTFUT',
+            'option_type' => 'CE', 'strike_price' => 300, 'expiry_date' => now()->addDays(10)->toDateString(),
+        ]);
+
+        $quotes = $this->provider()->quotesFor([$leg]);
+
+        $this->assertSame(9.5, $quotes[$leg->id]->ltp);
+        Http::assertSentCount(3);   // login + the dropped quote + its retry
+    }
+
+    public function test_an_http_error_is_not_retried(): void
+    {
+        $this->configureSmartApi();
+        Http::fake([
+            'https://smartapi.test/rest/auth/angelbroking/user/v1/loginByPassword' => Http::response([
+                'status' => true, 'data' => ['jwtToken' => 'jwt', 'refreshToken' => 'r', 'feedToken' => 'f'],
+            ], 200),
+            'https://smartapi.test/rest/secure/angelbroking/market/v1/quote/' => Http::response(['status' => false], 500),
+        ]);
+        $leg = InstrumentMaster::create([
+            'source' => 'smartapi', 'exchange' => 'MCX', 'instrument_token' => '77702',
+            'symbol' => 'NATURALGAS26DEC300PE', 'name' => 'NATURALGAS', 'instrument_type' => 'OPTFUT',
+            'option_type' => 'PE', 'strike_price' => 300, 'expiry_date' => now()->addDays(10)->toDateString(),
+        ]);
+
+        try {
+            $this->provider()->quotesFor([$leg]);
+            $this->fail('an HTTP 500 must still fail the quote');
+        } catch (\App\Domain\BrokerFeed\Exceptions\BrokerFeedException $e) {
+            $this->assertStringContainsString('HTTP 500', $e->getMessage());
+        }
+        Http::assertSentCount(2);   // login + one quote, no retry
+    }
+
     public function test_maps_circuit_limits_and_depth_when_present(): void
     {
         // Verified live 2026-07-27 against a real MCX FULL-mode quote — these are the actual
