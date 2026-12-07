@@ -42,11 +42,67 @@ final class SmartApiQuoteProvider implements MarketQuoteProvider
             return [];
         }
 
-        $exchangeTokens = $smart->groupBy(fn ($i) => (string) $i->exchange)
+        return $this->bind($smart, $this->quotesForTokens(self::tokensOf($smart)));
+    }
+
+    /**
+     * Quotes for several groups of instruments asked AT ONCE (one request per group of at most MAX_TOKENS), in the
+     * groups' order: a quote map like quotesFor(), or the Throwable that group failed with. A group that failed in the
+     * parallel ask is asked again on its own (that path re-logs on an expired session), so one bad answer costs a
+     * retry, not the group.
+     *
+     * @param  list<iterable>  $groups
+     * @return array<int, array<int|string, MarketQuote>|Throwable>
+     */
+    public function quotesForMany(array $groups): array
+    {
+        $smart = array_map(fn ($g) => Collection::make($g)->filter(fn ($i) => $i->source === 'smartapi'), array_values($groups));
+        $batches = [];
+        foreach ($smart as $i => $g) {
+            $tokens = self::tokensOf($g);
+            if ($g->isNotEmpty() && count(self::batches($tokens)) === 1) {
+                $batches[$i] = $tokens;
+            }
+        }
+
+        $out = [];
+        try {
+            $answers = $batches === [] ? [] : $this->client->getMarketDataMany($this->jwt(), 'FULL', array_values($batches), $this->config->marketKey());
+        } catch (Throwable $e) {
+            $answers = [];   // the login itself failed: each group goes the one-by-one way below, which re-logs
+        }
+        $answerOf = array_combine(array_keys($batches), array_pad($answers, count($batches), null)) ?: [];
+        foreach ($smart as $i => $g) {
+            $a = $answerOf[$i] ?? null;
+            if (is_array($a)) {
+                $out[$i] = $this->bind($g, $this->mapRows((array) ($a['fetched'] ?? [])));
+
+                continue;
+            }
+            try {
+                $out[$i] = $g->isEmpty() ? [] : $this->quotesFor($g);
+            } catch (Throwable $e) {
+                $out[$i] = $e;
+            }
+        }
+
+        return $out;
+    }
+
+    /** @return array<string, list<string>> */
+    private static function tokensOf(Collection $smart): array
+    {
+        return $smart->groupBy(fn ($i) => (string) $i->exchange)
             ->map(fn ($group) => $group->pluck('instrument_token')->map('strval')->values()->all())
             ->all();
+    }
 
-        $byToken = $this->quotesForTokens($exchangeTokens);
+    /**
+     * @param  array<string, MarketQuote>  $byToken
+     * @return array<int|string, MarketQuote>
+     */
+    private function bind(Collection $smart, array $byToken): array
+    {
         $byKey = $smart->keyBy(fn ($i) => $i->exchange.'|'.$i->instrument_token);
 
         $quotes = [];
@@ -91,6 +147,15 @@ final class SmartApiQuoteProvider implements MarketQuoteProvider
             array_push($rows, ...$this->fetch($batch));
         }
 
+        return $this->mapRows($rows);
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $rows
+     * @return array<string, MarketQuote>
+     */
+    private function mapRows(array $rows): array
+    {
         $quotes = [];
         foreach ($rows as $row) {
             $exchange = (string) ($row['exchange'] ?? '');

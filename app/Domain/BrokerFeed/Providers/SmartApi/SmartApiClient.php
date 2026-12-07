@@ -8,6 +8,7 @@ use GuzzleHttp\Handler\CurlHandler;
 use Illuminate\Contracts\Redis\LimiterTimeoutException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Pool;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Redis;
@@ -187,6 +188,49 @@ final class SmartApiClient
             ]);
 
         return $this->unwrap($response, 'marketData');
+    }
+
+    /**
+     * Several quote requests at once (one per batch of at most 50 tokens), answers in the batches' order: the `data`
+     * payload, or the Throwable that batch failed with. 7 Dec 2026 evening: Angel answered each quote call in 2-18 s
+     * (its side: no limiter wait, same connection, other brokers fine). An MCX capture asks ~40 of them; one after
+     * another the run took 100-130 s and the scheduler skipped every other minute. Asked together, a chain costs one
+     * slow answer. Each batch still takes a slot of the shared per-second limit first, so the rate stays inside Angel's.
+     *
+     * @param  list<array<string, array<int, string>>>  $batches
+     * @return array<int, array<string, mixed>|Throwable>
+     */
+    public function getMarketDataMany(string $jwtToken, string $mode, array $batches, ?string $privateKey = null): array
+    {
+        foreach ($batches as $_) {
+            $this->permit('quotes');
+        }
+        $headers = $this->authHeaders($jwtToken, $privateKey);
+        $url = $this->url('/rest/secure/angelbroking/market/v1/quote/');
+        $responses = Http::pool(fn (Pool $pool) => array_map(
+            fn ($i) => $pool->as('b'.$i)->withHeaders($headers)
+                ->connectTimeout(self::CONNECT_TIMEOUT)->timeout(self::TIMEOUT)
+                ->post($url, ['mode' => $mode, 'exchangeTokens' => $batches[$i]]),
+            array_keys($batches),
+        ));
+
+        $out = [];
+        foreach (array_keys($batches) as $i) {
+            $r = $responses['b'.$i] ?? null;
+            try {
+                if ($r instanceof Throwable) {
+                    throw $r;
+                }
+                if (! $r instanceof Response) {
+                    throw new BrokerFeedException('SmartAPI marketData: no answer');
+                }
+                $out[$i] = $this->unwrap($r, 'marketData');
+            } catch (Throwable $e) {
+                $out[$i] = $e;
+            }
+        }
+
+        return $out;
     }
 
     public function logout(string $jwtToken): void
