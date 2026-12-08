@@ -146,6 +146,13 @@ abstract class AbstractChainCaptureProvider implements ChainCaptureProvider
 
         // Kept as a list compared strictly: float strikes (1050.5) cannot be array keys without
         // being truncated to int.
+        // an open position's strike outside the band widens it to reach that strike (owner, 8 Dec 2026)
+        foreach ((array) ($scope['include_strikes'] ?? []) as $held) {
+            $i = $strikes->search(fn (float $s) => $s === (float) $held);
+            if ($i !== false) {
+                $band = max($band, abs($i - $atmIndex));
+            }
+        }
         $keep = $strikes->slice(max(0, $atmIndex - $band), $band * 2 + 1)->all();
 
         return $legs->filter(fn (InstrumentMaster $l) => in_array((float) $l->strike_price, $keep, true))->values();

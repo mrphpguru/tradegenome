@@ -7,6 +7,7 @@ use App\Domain\MarketData\Provider\Limits\LimitDimension;
 use App\Domain\MarketData\Provider\Limits\ProviderLimitRegistry;
 use App\Domain\MarketData\Provider\Limits\ProviderUsage;
 use App\Domain\MarketData\Services\MarketSession;
+use App\Domain\MarketData\Services\OptionChainCaptureService;
 use Illuminate\Console\Command;
 
 /**
@@ -23,7 +24,7 @@ class FeedPlanCommand extends Command
     /** The sources whose requests ProviderUsage counts (doc 17 Z2). */
     private const COUNTED = ['smartapi', 'kotak', 'fyers'];
 
-    public function handle(ActiveCollectionCatalog $catalog, MarketSession $session, ProviderLimitRegistry $registry): int
+    public function handle(ActiveCollectionCatalog $catalog, MarketSession $session, ProviderLimitRegistry $registry, OptionChainCaptureService $capture): int
     {
         $providers = (array) config('marketdata.capture.session_providers', []);
         $runs = [];
@@ -40,7 +41,8 @@ class FeedPlanCommand extends Command
                 continue;  // a run that is not scheduled is not collected (switched-off policies)
             }
             $items[] = ['name' => (string) $spec['name'], 'run' => $run, 'segment' => (string) ($spec['opt'] ?? ''),
-                'expiry_count' => max(1, (int) ($spec['expiry_count'] ?? 1))];
+                // the capture's own merged list (nearest-N + pinned + quarterly, each expiry once, 8 Dec 2026)
+                'expiry_count' => self::expected($spec, $capture)];
         }
         $limits = [];
         foreach (self::COUNTED as $provider) {
@@ -60,5 +62,19 @@ class FeedPlanCommand extends Command
             JSON_UNESCAPED_SLASHES));
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Expiries a minute must hold for one underlying: the capture's own merged list (nearest-N or pinned dates +
+     * quarterly + monthly, each expiry once; 8 Dec 2026). A rolling policy never expects fewer than its N, even when
+     * the broker's contract list cannot be read to name them.
+     *
+     * @param  array<string, mixed>  $spec
+     */
+    public static function expected(array $spec, OptionChainCaptureService $capture): int
+    {
+        $n = count($capture->plannedExpiries($spec));
+
+        return ($spec['expiry_mode'] ?? 'next') === 'fixed' ? $n : max(1, $n, (int) ($spec['expiry_count'] ?? 1));
     }
 }

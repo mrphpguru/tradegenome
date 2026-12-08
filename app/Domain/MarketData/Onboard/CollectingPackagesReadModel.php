@@ -2,6 +2,7 @@
 
 namespace App\Domain\MarketData\Onboard;
 
+use App\Domain\MarketData\Services\HeldContracts;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -96,7 +97,7 @@ final class CollectingPackagesReadModel
                 'product_id' => (int) $row->product_id,
                 'package' => $this->packageLabel($row, $selector),
                 'fact' => $row->fact_type === 'option_chain' ? 'Option chain (not candles)' : 'OHLC bars',
-                'detail' => $this->detail($row),
+                'detail' => $this->detail($row, $selector),
                 'on' => $on,
             ];
 
@@ -332,6 +333,7 @@ final class CollectingPackagesReadModel
     private function optionPackage(array $selector): string
     {
         $parts = [];
+        $extra = [];
         if (! empty($selector['current_month']) || (($selector['capture']['current_month'] ?? false) === true)) {
             $mode = $selector['expiry_mode'] ?? $selector['capture']['expiry_mode'] ?? 'monthly';
             $parts[] = 'Current month ('.$mode.')';
@@ -343,13 +345,38 @@ final class CollectingPackagesReadModel
         $band = $selector['atm_band'] ?? $selector['capture']['atm_band'] ?? null;
         $strikeLabel = $strike === 'full_chain' ? 'all strikes' : ('ATM±'.($band ?? '?'));
 
-        return 'Options'.($parts !== [] ? ' · '.implode(', ', $parts) : '').' · '.$strikeLabel;
+        foreach (['quarterly' => 'Quarterly', 'monthly' => 'Monthly'] as $k => $word) {  // 8 Dec 2026
+            $x = (array) ($selector['capture'][$k] ?? []);
+            if (! empty($x['on'])) {
+                $extra[] = "{$word} ATM±".($x['atm_band'] ?? 20);
+            }
+        }
+
+        return 'Options'.($parts !== [] ? ' · '.implode(', ', $parts) : '').' · '.$strikeLabel
+            .(! empty($extra) ? ' + '.implode(' + ', $extra) : '');
     }
 
     /** Venue is deliberately absent — it belongs to the instrument, not to each of its packages. */
-    private function detail(object $row): string
+    private function detail(object $row, array $selector = []): string
     {
         $bits = [];
+        // an expiry whose band is widened right now to reach an open position's strike (owner, 8 Dec 2026): from the
+        // latest minute's captures tagged "held" — 2N+1 strikes stored = ATM ±N
+        $name = (string) ($selector['capture']['name'] ?? '');
+        if ($row->fact_type === 'option_chain' && $name !== '' && HeldContracts::forUnderlying($name) !== []) {
+            $last = DB::table('option_chain_captures')->where('underlying', $name)->where('source', '!=', 'bhavcopy')->max('captured_at');
+            $held = $last === null ? collect() : DB::table('option_chain_captures as c')
+                ->where('c.underlying', $name)->where('c.captured_at', $last)->where('c.rules', 'like', '%held%')
+                ->get(['c.id', 'c.expiry_date']);
+            $cap = (array) ($selector['capture'] ?? []);
+            $own = max((int) ($cap['atm_band'] ?? 0), (int) (($cap['quarterly'] ?? [])['atm_band'] ?? 0), (int) (($cap['monthly'] ?? [])['atm_band'] ?? 0));
+            foreach ($held as $c) {
+                $n = intdiv(max(0, DB::table('option_chain_strikes')->where('capture_id', $c->id)->count() - 1), 2);
+                if ($own > 0 && $n > $own) {  // only a band that really grew past its own setting
+                    $bits[] = CarbonImmutable::parse((string) $c->expiry_date)->format('d M')." widened to ±{$n} for an open position";
+                }
+            }
+        }
         if ($row->fact_type === 'bars' && $row->backfill_enabled) {
             $bits[] = 'backfill on';
         }

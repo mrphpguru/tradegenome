@@ -35,6 +35,13 @@ final class MarketOnboardRequest
         public readonly int $backfillYears = 5,
         public readonly array $optionExpiryScopes = [],
         public readonly bool $replaceExisting = false,
+        // "Also store quarterly · ATM ±N" (owner, 8 Dec 2026): the current quarter's expiry, and in its last month the
+        // next quarter's too, beside the expiries ticked above; any options product
+        public readonly bool $optionsQuarterly = false,
+        public readonly int $quarterlyBand = 20,
+        // "Also store monthly · ATM ±N": this month's monthly expiry and next month's
+        public readonly bool $optionsMonthly = false,
+        public readonly int $monthlyBand = 20,
     ) {}
 
     /** @param  array<string, mixed>  $data */
@@ -68,6 +75,10 @@ final class MarketOnboardRequest
             backfillYears: max(1, min(5, $years)),
             optionExpiryScopes: self::scopes($data, $rolling, $optionExpiries, $strikeMode, $strikeCount),
             replaceExisting: (bool) ($data['replace_existing'] ?? false),
+            optionsQuarterly: (bool) ($data['options_quarterly'] ?? false),
+            quarterlyBand: max(1, min(100, (int) ($data['quarterly_band'] ?? 20))),
+            optionsMonthly: (bool) ($data['options_monthly'] ?? false),
+            monthlyBand: max(1, min(100, (int) ($data['monthly_band'] ?? 20))),
         );
     }
 

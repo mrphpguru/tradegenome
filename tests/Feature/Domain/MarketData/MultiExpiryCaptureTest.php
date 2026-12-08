@@ -18,6 +18,7 @@ use App\Domain\MarketData\Services\OptionChainCaptureService;
 use App\Domain\MarketData\Services\SpotReferenceResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Carbon\CarbonImmutable;
 use Tests\TestCase;
 
 class MultiExpiryCaptureTest extends TestCase
@@ -193,5 +194,50 @@ class MultiExpiryCaptureTest extends TestCase
 
         $this->assertSame('kotak', $service->captureUnderlying($spec)['source']);
         $this->assertSame('smartapi', $service->captureUnderlying($spec, null, 'smartapi')['source']);
+    }
+
+    /** Owner 8 Dec 2026: the 3 nearest + quarterly + monthly in ONE list — each expiry once, at the wider setting, tagged. */
+    public function test_quarterly_and_monthly_merge_with_the_nearest_without_duplicates(): void
+    {
+        \Illuminate\Support\Carbon::setTestNow('2026-12-08 05:00:00');
+        CarbonImmutable::setTestNow('2026-12-08 05:00:00');
+        $this->seedExpiryDates(['2026-12-08', '2026-12-15', '2026-12-22', '2026-12-29', '2027-01-25', '2027-03-30', '2027-06-29']);
+        \App\Domain\MarketData\Services\HeldContracts::flush();
+        $spec = ['name' => 'PIN', 'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse', 'expiry_mode' => 'next',
+            'expiry_count' => 3, 'expiry_scopes' => [['slot' => 1, 'strike_mode' => 'full_chain'], ['slot' => 2, 'strike_mode' => 'atm_band', 'atm_band' => 10],
+                ['slot' => 3, 'strike_mode' => 'atm_band', 'atm_band' => 10]],
+            'quarterly' => ['on' => true, 'atm_band' => 20], 'monthly' => ['on' => true, 'atm_band' => 20]];
+
+        $plan = $this->kotakService()->plannedExpiries($spec);
+        $dates = array_column($plan, 0);
+
+        $this->assertSame(['2026-12-08', '2026-12-15', '2026-12-22', '2026-12-29', '2027-01-25', '2027-03-30'], $dates, 'each expiry once, nearest first');
+        $by = array_combine($dates, array_column($plan, 1));
+        $this->assertSame('full_chain', $by['2026-12-08']['strike_mode']);
+        $this->assertSame('nearest', $by['2026-12-08']['rules']);
+        $this->assertSame(10, $by['2026-12-22']['atm_band']);          // nearest slot 3 (no extra rule asks for it)
+        $this->assertSame('quarterly,monthly', $by['2026-12-29']['rules']);  // asked twice, stored once
+        $this->assertSame(20, $by['2026-12-29']['atm_band']);
+        $this->assertSame('quarterly', $by['2027-03-30']['rules']);
+        $this->assertSame('monthly', $by['2027-01-25']['rules']);
+    }
+
+    public function test_an_expiry_in_the_nearest_and_the_quarterly_keeps_the_wider_board(): void
+    {
+        CarbonImmutable::setTestNow('2026-12-23 05:00:00');
+        \Illuminate\Support\Carbon::setTestNow('2026-12-23 05:00:00');
+        $this->seedExpiryDates(['2026-12-23', '2026-12-29', '2027-01-05', '2027-03-30']);
+        \App\Domain\MarketData\Services\HeldContracts::flush();
+        $spec = ['name' => 'PIN', 'opt' => 'nse_fo', 'fut' => ['nse_fo', 'FUTIDX'], 'session' => 'nse', 'expiry_mode' => 'next',
+            'expiry_count' => 3, 'expiry_scopes' => [['slot' => 1, 'strike_mode' => 'full_chain'], ['slot' => 2, 'strike_mode' => 'full_chain'],
+                ['slot' => 3, 'strike_mode' => 'atm_band', 'atm_band' => 10]],
+            'quarterly' => ['on' => true, 'atm_band' => 20]];
+
+        $plan = $this->kotakService()->plannedExpiries($spec);
+        $by = array_combine(array_column($plan, 0), array_column($plan, 1));
+
+        $this->assertSame(['2026-12-23', '2026-12-29', '2027-01-05', '2027-03-30'], array_keys($by));
+        $this->assertSame('full_chain', $by['2026-12-29']['strike_mode'], 'all strikes beats ±20');
+        $this->assertSame('nearest,quarterly', $by['2026-12-29']['rules']);
     }
 }

@@ -246,6 +246,9 @@ final class MarketUniverseService
             'expiries' => $spec['expiries'] ?? [],
             'current_month' => $spec['current_month'] ?? false,
             'expiry_scopes' => $spec['expiry_scopes'] ?? [],
+            // "Also store quarterly / monthly" (8 Dec 2026) travel with the spec; absent = off
+            'quarterly' => $spec['quarterly'] ?? ['on' => false, 'atm_band' => 20],
+            'monthly' => $spec['monthly'] ?? ['on' => false, 'atm_band' => 20],
         ];
     }
 }

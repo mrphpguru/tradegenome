@@ -307,6 +307,10 @@ final class MarketOnboardService
             'option_expiries' => [],
             'option_expiry_scopes' => [],
             'options_roll_mode' => 'monthly',
+            'options_quarterly' => false,
+            'quarterly_band' => 20,
+            'options_monthly' => false,
+            'monthly_band' => 20,
             'spot_history_mode' => 'forward',
             'backfill_years' => 5,
         ];
@@ -320,6 +324,10 @@ final class MarketOnboardService
                 $picks['options_current_month'] = (bool) ($capture['current_month'] ?? false);
                 $picks['options_roll_mode'] = ($capture['expiry_mode'] ?? '') === 'next' ? 'next' : 'monthly';
                 $picks['option_expiry_scopes'] = array_values($scopes);
+                $picks['options_quarterly'] = (bool) (($capture['quarterly'] ?? [])['on'] ?? false);
+                $picks['quarterly_band'] = (int) (($capture['quarterly'] ?? [])['atm_band'] ?? 20);
+                $picks['options_monthly'] = (bool) (($capture['monthly'] ?? [])['on'] ?? false);
+                $picks['monthly_band'] = (int) (($capture['monthly'] ?? [])['atm_band'] ?? 20);
                 $picks['option_expiries'] = $picks['options_current_month']
                     ? array_values((array) ($capture['expiries'] ?? []))
                     : array_values(array_filter(array_column($scopes, 'date')));
@@ -456,6 +464,12 @@ final class MarketOnboardService
         foreach ($scopes as $scope) {
             $legs += $scope->estimatedLegs(self::FULL_CHAIN_LEGS);
         }
+        if ($request->optionsQuarterly) {  // up to two quarterly expiries (the quarter's last month), each ATM ±N
+            $legs += 2 * (2 * $request->quarterlyBand + 1) * 2;
+        }
+        if ($request->optionsMonthly) {  // this month's and next month's monthly, each ATM ±N
+            $legs += 2 * (2 * $request->monthlyBand + 1) * 2;
+        }
 
         return max(1, $legs);
     }
@@ -491,6 +505,8 @@ final class MarketOnboardService
             'atm_band' => $request->strikeCount,
             'expiries' => $request->optionExpiries,
             'current_month' => $rolling,
+            'quarterly' => ['on' => $request->optionsQuarterly, 'atm_band' => $request->quarterlyBand],
+            'monthly' => ['on' => $request->optionsMonthly, 'atm_band' => $request->monthlyBand],
         ];
     }
 
@@ -549,6 +565,12 @@ final class MarketOnboardService
         }
         if ($request->futuresCurrentMonth) {
             $labels[] = 'Futures · Current month';
+        }
+        if ($request->optionsQuarterly && $request->wantsOptions()) {
+            $labels[] = "Options · Quarterly ATM ±{$request->quarterlyBand}";
+        }
+        if ($request->optionsMonthly && $request->wantsOptions()) {
+            $labels[] = "Options · Monthly ATM ±{$request->monthlyBand}";
         }
         foreach ($request->futureExpiries as $d) {
             $labels[] = 'Futures · '.CarbonImmutable::parse($d)->format('M Y');

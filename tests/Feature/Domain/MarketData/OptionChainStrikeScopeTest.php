@@ -92,6 +92,15 @@ class OptionChainStrikeScopeTest extends TestCase
         $this->assertSame(5, $this->capture(['strike_mode' => 'atm_band', 'atm_band' => 2])['strikes']);
     }
 
+    /** Owner 8 Dec 2026: an open position's strike outside the band widens it to reach that strike. */
+    public function test_an_open_position_strike_outside_the_band_widens_it(): void
+    {
+        $atm2 = $this->capture(['strike_mode' => 'atm_band', 'atm_band' => 2])['strikes'];
+        $held = $this->capture(['strike_mode' => 'atm_band', 'atm_band' => 2, 'include_strikes' => [self::STRIKES[0]]])['strikes'];
+        $this->assertSame(5, $atm2);
+        $this->assertGreaterThan($atm2, $held, 'the band reaches the held strike');
+    }
+
     public function test_a_band_wider_than_the_board_keeps_everything(): void
     {
         $this->assertSame(count(self::STRIKES), $this->capture(['strike_mode' => 'atm_band', 'atm_band' => 99])['strikes']);

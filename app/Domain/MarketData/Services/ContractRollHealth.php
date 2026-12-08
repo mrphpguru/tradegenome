@@ -86,9 +86,8 @@ final class ContractRollHealth
             if (! $this->session->isOpen($session, $now) || ($this->session->minutesSinceOpen($session, $now) ?? 0) < 10) {
                 continue;
             }
-            $expected = ($spec['expiry_mode'] ?? 'next') === 'fixed'
-                ? count(array_filter((array) ($spec['expiry_scopes'] ?? []), fn ($s) => ($s['date'] ?? '') >= $now->toDateString()))
-                : max(1, (int) ($spec['expiry_count'] ?? 1));
+            // the capture's own merged list (nearest-N or pinned + quarterly, each expiry once; 8 Dec 2026)
+            $expected = \App\Console\Commands\FeedPlanCommand::expected($spec, app(OptionChainCaptureService::class));
             $have = DB::table('option_chain_captures')->where('underlying', $spec['name'])->where('captured_at', '>=', $since)
                 ->where('source', '!=', 'bhavcopy')->distinct()->count('expiry_date');
             if ($have < $expected) {

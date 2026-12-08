@@ -116,6 +116,30 @@ points.
 
 ---
 
+### Also store quarterly / monthly · open positions (added 2026-12-08, owner)
+
+Two switches on every options product, each with its own ATM ±N band (default 20), beside the expiries ticked above:
+
+- **Quarterly** — the current quarter's expiry (the last listed expiry of Mar / Jun / Sep / Dec). In the quarter's
+  last month, also the next quarter's (owner: "when March starts it will auto start the next quarter along with the
+  current"). Jan–Feb → Mar; Mar → Mar + Jun; after Mar's expiry → Jun.
+- **Monthly** — this month's monthly expiry (until it passes) and next month's (the insurance leg's months).
+- Dates come from the broker's contract list (`instrument_master`), never typed in.
+
+**One merged list per minute** (`OptionChainCaptureService::plannedExpiries`): the policy's own expiries (rolling
+nearest-N or pinned) + quarterly + monthly. An expiry asked for more than once is captured **once**, at the wider
+setting (all strikes beats a band, a wider band beats a narrower). Each capture row records the rule(s) that asked
+for it in `option_chain_captures.rules` (`nearest` · `pinned` · `quarterly` · `monthly` · `held`). The existing
+`capture_unique` (underlying, expiry, minute, source) keeps one board per minute; strikes are one row each in it.
+
+**Open positions widen the band**: a strike held by an open position (Sentinel paper records, `HeldContracts`; real
+broker positions join when option orders go live) on a stored expiry, outside that expiry's band, widens the band to
+reach it (e.g. ±52) while the position is open; the row in the Control Center says "29 Dec widened to ±52 for an open
+position". The Feed Guard's expected expiries per minute (`market:feed-plan`) and the roll health read the same
+merged list. Switch from the command line (audited like the page): `php artisan market:option-extras NIFTY
+--quarterly=20 --monthly=20 --reason="…"` (0 = off). Tests: QuarterlyExpiriesTest, MultiExpiryCaptureTest (merge,
+dedup), OptionChainStrikeScopeTest (widening).
+
 ## 6 · Data flow
 
 ```text

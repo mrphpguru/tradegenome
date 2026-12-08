@@ -319,6 +319,48 @@
                                 <p class="mt-1.5 text-[11px] text-slate-400">
                                     “All strikes” on any expiry is the heaviest option and needs an explicit acknowledgement.
                                 </p>
+
+                                {{-- Owner 8 Dec 2026: quarterly beside the ticked expiries — the current quarter's expiry, and in
+                                     its last month the next quarter's too; an expiry already ticked above is stored once, at the
+                                     wider depth. Dates come from the broker's contract list. --}}
+                                <button type="button" @click="optionsQuarterly = !optionsQuarterly"
+                                        :class="optionsQuarterly ? '{{ $tileOn }}' : '{{ $tileOff }}'" class="{{ $tile }} mt-3">
+                                    <span class="mt-0.5" x-html="mark(optionsQuarterly)"></span>
+                                    <span>
+                                        <span class="block text-sm font-medium">Also store quarterly</span>
+                                        <span class="block text-xs opacity-75">
+                                            Jan–Feb: the March expiry. From 1 March: March and June. Same for every quarter — follows by itself.
+                                            Not stored twice when it is already one of the expiries above.
+                                        </span>
+                                    </span>
+                                </button>
+                                <label class="mt-2 flex items-center gap-1.5 text-xs text-slate-600" x-show="optionsQuarterly" x-cloak>
+                                    Quarterly depth · ATM ±
+                                    <input type="number" min="1" max="100" x-model.number="quarterlyBand"
+                                           class="w-16 rounded-lg border-slate-200 py-1 text-xs focus:border-primary-500 focus:ring-2 focus:ring-primary-500/30" />
+                                    strikes
+                                </label>
+
+                                <button type="button" @click="optionsMonthly = !optionsMonthly"
+                                        :class="optionsMonthly ? '{{ $tileOn }}' : '{{ $tileOff }}'" class="{{ $tile }} mt-3">
+                                    <span class="mt-0.5" x-html="mark(optionsMonthly)"></span>
+                                    <span>
+                                        <span class="block text-sm font-medium">Also store monthly</span>
+                                        <span class="block text-xs opacity-75">
+                                            This month's monthly expiry (until it passes) and next month's — follows by itself.
+                                            Not stored twice when it is already one of the expiries above.
+                                        </span>
+                                    </span>
+                                </button>
+                                <label class="mt-2 flex items-center gap-1.5 text-xs text-slate-600" x-show="optionsMonthly" x-cloak>
+                                    Monthly depth · ATM ±
+                                    <input type="number" min="1" max="100" x-model.number="monthlyBand"
+                                           class="w-16 rounded-lg border-slate-200 py-1 text-xs focus:border-primary-500 focus:ring-2 focus:ring-primary-500/30" />
+                                    strikes
+                                </label>
+                                <p class="mt-1.5 text-[11px] text-slate-400">
+                                    An open position's strike outside a stored expiry's band widens that band while the position is open.
+                                </p>
                             @endif
                         </section>
                     @endif
@@ -393,6 +435,10 @@
         futureExpiries: [],
         optionsRolling: false,
         optionsRollMode: 'monthly',
+        optionsQuarterly: false,
+        quarterlyBand: 20,
+        optionsMonthly: false,
+        monthlyBand: 20,
         // date -> { on, mode, band }. Depth is stored per expiry so the front month can hold the
         // full board while later months stay narrow.
         optionPicks: {},
@@ -435,6 +481,10 @@
             this.futureExpiries = [...(prefill.future_expiries ?? [])];
             this.optionsRolling = !!prefill.options_current_month;
             this.optionsRollMode = prefill.options_roll_mode ?? 'monthly';
+            this.optionsQuarterly = !!prefill.options_quarterly;
+            this.quarterlyBand = prefill.quarterly_band ?? 20;
+            this.optionsMonthly = !!prefill.options_monthly;
+            this.monthlyBand = prefill.monthly_band ?? 20;
             this.spotHistoryMode = prefill.spot_history_mode ?? 'forward';
             this.backfillYears = prefill.backfill_years ?? 5;
 
@@ -462,6 +512,10 @@
             this.futureExpiries = [];
             this.optionsRolling = false;
             this.optionsRollMode = 'monthly';
+            this.optionsQuarterly = false;
+            this.quarterlyBand = 20;
+            this.optionsMonthly = false;
+            this.monthlyBand = 20;
             this.optionPicks = {};
             this.spotHistoryMode = 'forward';
             this.backfillYears = 5;
@@ -590,6 +644,10 @@
                 option_expiries: expiries,
                 option_expiry_scopes: this.expiryScopes(),
                 options_roll_mode: this.optionsRollMode,
+                options_quarterly: this.optionsQuarterly && expiries.length > 0,
+                quarterly_band: Number(this.quarterlyBand) || 20,
+                options_monthly: this.optionsMonthly && expiries.length > 0,
+                monthly_band: Number(this.monthlyBand) || 20,
                 spot_history_mode: this.spotHistoryMode,
                 backfill_years: Number(this.backfillYears) || 5,
             };

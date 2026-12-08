@@ -83,7 +83,7 @@ final class OptionChainCaptureService
                 // a spare (parallel) copy takes the front expiry only, full board (doc 18 R2)
                 $spec = ['expiry_count' => 1, 'expiry_mode' => 'next', 'expiry_scopes' => []] + $spec;
             }
-            foreach ($this->expiryPlan($spec) as [$expiry, $scope]) {
+            foreach ($this->plannedExpiries($spec) as [$expiry, $scope]) {
                 $specForExpiry = $expiry !== null ? ['expiry' => $expiry] + $spec : $spec;
                 if ($scope !== null) {
                     $specForExpiry['strike_scope'] = $scope;
@@ -109,6 +109,81 @@ final class OptionChainCaptureService
      * @param  array<string, mixed>  $spec
      * @return list<array{0: string|null, 1: array<string, mixed>|null}>
      */
+    /**
+     * The expiries one minute captures for an underlying: the policy's own plan (rolling nearest-N or pinned dates)
+     * merged with its "Also store quarterly" ones (owner, 8 Dec 2026). One list, so an expiry asked for twice is
+     * captured ONCE, at the wider strike setting (all strikes beats a band, a wider band beats a narrower), and each
+     * entry says which rule(s) asked for it (scope `rules`: nearest · pinned · quarterly). The Feed Guard's expected
+     * count reads this same list (market:feed-plan), so the guard and the capture never disagree.
+     *
+     * @param  array<string, mixed>  $spec
+     * @return list<array{0: string|null, 1: array<string, mixed>|null}>
+     */
+    public function plannedExpiries(array $spec): array
+    {
+        $plan = $this->expiryPlan($spec);
+        $q = (array) ($spec['quarterly'] ?? []);
+        $mo = (array) ($spec['monthly'] ?? []);
+        $held = HeldContracts::forUnderlying((string) ($spec['name'] ?? ''));
+        if (empty($q['on']) && empty($mo['on']) && $held === []) {  // nothing to merge: the policy's own plan, tagged
+            $rule = ($spec['expiry_mode'] ?? 'next') === 'fixed' ? 'pinned' : 'nearest';
+
+            return array_map(fn (array $e) => [$e[0], ($e[1] ?? []) + ['rules' => $rule]], $plan);
+        }
+        $primary = $this->providers->ordered()[0] ?? null;
+        if (! $primary instanceof AbstractChainCaptureProvider) {
+            return $plan;
+        }
+        $listed = $primary->nextExpiries($spec, 400);   // every listed expiry from today (the broker's own list)
+        $base = ($spec['expiry_mode'] ?? 'next') === 'fixed' ? 'pinned' : 'nearest';
+        $merged = [];
+        foreach ($plan as $i => [$expiry, $scope]) {
+            // the historic "nearest only" entry has no date: it is the first listed expiry
+            $expiry ??= $listed[$i] ?? null;
+            if ($expiry === null) {
+                return $plan;
+            }
+            $merged[$expiry] = ($scope ?? ['strike_mode' => 'full_chain']) + ['rules' => [$base]];
+        }
+        $today = CarbonImmutable::now('Asia/Kolkata');
+        foreach ([['quarterly', $q, fn () => QuarterlyExpiries::pick($listed, $today)],
+            ['monthly', $mo, fn () => QuarterlyExpiries::monthly($listed, $today)]] as [$rule, $cfg, $dates]) {
+            if (empty($cfg['on'])) {
+                continue;
+            }
+            $band = max(1, (int) ($cfg['atm_band'] ?? 20));
+            foreach ($dates() as $date) {
+                $mine = ['strike_mode' => 'atm_band', 'atm_band' => $band, 'rules' => [$rule]];
+                $merged[$date] = isset($merged[$date]) ? self::wider($merged[$date], $mine) : $mine;
+            }
+        }
+        // an open position's strikes on a stored expiry are always inside its band (owner, 8 Dec 2026): the band
+        // widens to reach them while the position is open (applyStrikeScope), then is back to its own width
+        foreach ($held as $date => $strikes) {
+            if (isset($merged[$date])) {
+                $merged[$date]['include_strikes'] = array_values(array_unique(array_merge($merged[$date]['include_strikes'] ?? [], $strikes)));
+                $merged[$date]['rules'] = array_merge((array) $merged[$date]['rules'], ['held']);
+            }
+        }
+        ksort($merged);
+        $out = [];
+        foreach ($merged as $date => $scope) {
+            $scope['rules'] = implode(',', array_unique((array) $scope['rules']));
+            $out[] = [$date, $scope];
+        }
+
+        return $out;
+    }
+
+    /** @param array<string, mixed> $a @param array<string, mixed> $b @return array<string, mixed> */
+    private static function wider(array $a, array $b): array
+    {
+        $full = fn (array $s) => ($s['strike_mode'] ?? 'full_chain') === 'full_chain' || empty($s['atm_band']);
+        $keep = $full($a) ? $a : ($full($b) ? $b : ((int) $a['atm_band'] >= (int) $b['atm_band'] ? $a : $b));
+
+        return ['rules' => array_merge((array) ($a['rules'] ?? []), (array) ($b['rules'] ?? []))] + $keep;
+    }
+
     private function expiryPlan(array $spec): array
     {
         $scopes = array_values(array_filter((array) ($spec['expiry_scopes'] ?? []), 'is_array'));
@@ -208,7 +283,7 @@ final class OptionChainCaptureService
                     'strikes' => count($chain->rows), 'source' => $provider->source().' (spare)', 'expiry' => $chain->expiry];
             }
 
-            $capture = $this->persist($chain, $provider->source(), $cycleAt);
+            $capture = $this->persist($chain, $provider->source(), $cycleAt, $spec['strike_scope']['rules'] ?? null);
             // Freeze today's immutable baseline from the first OK capture of the session.
             $this->baseline->ensure($capture->load('strikes'));
 
@@ -222,9 +297,9 @@ final class OptionChainCaptureService
         return ['underlying' => $name, 'status' => 'failed', 'legs' => 0, 'strikes' => 0, 'source' => null, 'expiry' => $spec['expiry'] ?? null];
     }
 
-    private function persist(CapturedChain $chain, string $source, CarbonImmutable $cycleAt): OptionChainCapture
+    private function persist(CapturedChain $chain, string $source, CarbonImmutable $cycleAt, ?string $rules = null): OptionChainCapture
     {
-        $capture = DB::transaction(function () use ($chain, $source, $cycleAt) {
+        $capture = DB::transaction(function () use ($chain, $source, $cycleAt, $rules) {
             // Match the capture_unique tuple by hand rather than via updateOrCreate. Truncating
             // captured_at to the minute makes a same-minute repeat collide with that unique index
             // where second-precision never did (a forced manual run alongside the scheduler, or a
@@ -240,6 +315,7 @@ final class OptionChainCaptureService
                 'future_depth' => $chain->futureDepth,
                 'future_oi' => $chain->futureOi,
                 'atm_strike' => $chain->atm, 'leg_count' => $chain->quotedLegs, 'status' => $chain->status,
+                'rules' => $rules,   // which collection rule(s) asked for this expiry (nearest · pinned · quarterly)
             ];
 
             // ONE live board per (underlying, expiry, minute), whichever broker read it (owner, 24 Nov 2026): two
