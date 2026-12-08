@@ -16,8 +16,20 @@ import time
 from bots.tradegenome_sentinel.auto import offers
 from bots.tradegenome_sentinel.protect import core as protect_core
 
-PREFIXES = ("ap", "apk", "apx")
+PREFIXES = ("ap", "apk", "apx", "apc")
+UNLOCK_MS = 5 * 60_000  # owner 8 Dec 2026 ("A"): after a right PIN, other cards for 5 min need ▶ Place + ✅ Confirm, no PIN
 PIN_RE = re.compile(r"^\d{6}$")
+
+
+def confirm_keys(oid: str, o: dict) -> dict:
+    """Two different buttons: one stray tap never places (owner 8 Dec 2026)."""
+    try:
+        from bots.tradegenome_sentinel import markets  # noqa: PLC0415
+        name = markets.get(o["market"]).name
+    except Exception:  # noqa: BLE001
+        name = str(o.get("market", "")).upper()
+    return {"inline_keyboard": [[{"text": f"✅ Confirm {o['label']} {name}", "callback_data": f"apc|{oid}"}],
+                                [{"text": "Cancel", "callback_data": f"apx|{oid}"}]]}
 
 
 def keypad(oid: str) -> dict:
@@ -32,6 +44,8 @@ class Approver:
         self.api, self.token, self.chat, self.log = api, token, chat, log
         self.offers_path, self.approvals, self.protect_path, self.now_ms = offers_path, approvals, protect_path, now_ms
         self.typed: dict[str, str] = {}
+        self.unlocked_until = 0  # memory only: after a restart, a wrong PIN, /lock or /stop the PIN is asked again
+        self.confirming: set[str] = set()  # offers showing ✅ Confirm (shown inside the 5 min)
         self.cards: dict[str, dict] = {}  # offer → the card message whose keypad is open (for a PIN sent as a message)
 
     def owns(self, data: str) -> bool:
@@ -74,12 +88,33 @@ class Approver:
             return
         st = protect_core.load(self.protect_path)
         if st.get("locked") or not st.get("pin"):
+            self.unlocked_until = 0
             self._answer(cb, "Order placing is locked (wrong PIN 3 times) or no PIN is set: unlock on the T40.", alert=True)
             return
         if parts[0] == "apx":
             self.typed.pop(oid, None)
+            self.confirming.discard(oid)
             self._answer(cb, "Not placed.")
             self._markup(msg, o.get("markup"))
+            return
+        if parts[0] == "apc":
+            if oid in self.confirming and self.now_ms() <= self.unlocked_until:
+                self.confirming.discard(oid)
+                offers.approve(oid, self.now_ms(), self.approvals)
+                self.log("place PIN: confirmed inside the 5 min for", oid)
+                self._answer(cb, f"✅ Placing {o['label']} now…")
+                self._markup(msg, o.get("markup"))
+                return
+            self.confirming.discard(oid)  # the 5 min ran out: the PIN again
+            self.typed[oid], self.cards[oid] = "", msg
+            self._answer(cb, "The 5 min after your PIN are over: type the PIN.", alert=True)
+            self._markup(msg, keypad(oid))
+            return
+        if parts[0] == "ap" and self.now_ms() <= self.unlocked_until:
+            self.typed.pop(oid, None)
+            self.confirming.add(oid)
+            self._answer(cb, "Tap ✅ Confirm to place (PIN given in the last 5 min)")
+            self._markup(msg, confirm_keys(oid, o))
             return
         if parts[0] == "ap":
             self.typed[oid], self.cards[oid] = "", msg
@@ -101,6 +136,7 @@ class Approver:
 
     def _check(self, oid: str, o: dict, st: dict, typed: str, msg: dict, note) -> None:
         if not protect_core.pin_ok(st, typed):
+            self.unlocked_until = 0
             locked = protect_core.wrong_pin(st)
             protect_core.save(st, self.protect_path)
             self.log("place PIN: wrong for", oid, f"({st['wrong']} of {protect_core.MAX_WRONG})")
@@ -114,6 +150,7 @@ class Approver:
         st["wrong"] = 0
         protect_core.save(st, self.protect_path)
         offers.approve(oid, self.now_ms(), self.approvals)
+        self.unlocked_until = self.now_ms() + UNLOCK_MS
         self.log("place PIN: right for", oid)
         note(f"✅ PIN right: placing {o['label']} now…")
         self._markup(msg, o.get("markup"))

@@ -348,3 +348,49 @@ def test_an_expired_limit_offer_names_its_own_window():
     row = {"wallet": "INR", "signal": {"side": "long"}, "order": {"order": {}}}
     o = {"state": "expired", "created_ms": NOW, "expires_ms": NOW + 30 * 60_000}
     assert "30 min" in card.line(row, o)
+
+
+def test_after_a_right_pin_other_cards_need_place_and_confirm_for_5_min(tmp_path):
+    """Owner 8 Dec 2026 ("A"): two cards at once; one PIN, then ▶ Place + ✅ Confirm (two buttons: no stray-tap trade)."""
+    now = [NOW]
+    calls = []
+    a = _pin_setup(tmp_path, lambda tok, m, p: calls.append((m, p)) or {})
+    a.now_ms = lambda: now[0]
+    allo = offers.load(tmp_path / "offers.json")
+    allo["def456"] = {**allo["abc123"], "id": "def456"}
+    allo["ghi789"] = {**allo["abc123"], "id": "ghi789", "expires_ms": NOW + 20 * 60_000}
+    offers.save(allo, tmp_path / "offers.json")
+    cb = lambda data: {"id": "c", "data": data, "message": {"message_id": 7, "chat": {"id": 42}}}  # noqa: E731
+    ids = lambda: [x["id"] for x in offers.approvals(tmp_path / "appr")]  # noqa: E731
+    a.press(cb("ap|def456"))
+    assert "apk|def456|1" in calls[-1][1]["reply_markup"], "no PIN given yet: the keypad"
+    a.press(cb("apx|def456"))
+    for k in "583917":
+        a.press(cb(f"apk|abc123|{k}"))
+    assert ids() == ["abc123"]
+    a.press(cb("ap|def456"))
+    assert ids() == ["abc123"], "one tap never places"
+    assert "apc|def456" in calls[-1][1]["reply_markup"] and "Cancel" in calls[-1][1]["reply_markup"]
+    a.press(cb("apc|def456"))
+    assert ids() == ["abc123", "def456"]
+    a.press(cb("apc|ghi789"))
+    assert ids() == ["abc123", "def456"], "a Confirm without its own ▶ Place does nothing"
+    a.press(cb("ap|ghi789"))
+    now[0] = NOW + 5 * 60_000 + 1
+    a.press(cb("apc|ghi789"))
+    assert ids() == ["abc123", "def456"] and "apk|ghi789|1" in calls[-1][1]["reply_markup"], "5 min over: the PIN again"
+
+
+def test_a_wrong_pin_ends_the_5_min(tmp_path):
+    a = _pin_setup(tmp_path, lambda *x: {})
+    cb = lambda data: {"id": "c", "data": data, "message": {"message_id": 7, "chat": {"id": 42}}}  # noqa: E731
+    allo = offers.load(tmp_path / "offers.json")
+    allo["def456"] = {**allo["abc123"], "id": "def456"}
+    offers.save(allo, tmp_path / "offers.json")
+    for k in "583917":
+        a.press(cb(f"apk|abc123|{k}"))
+    for k in "111111":
+        a.press(cb(f"apk|def456|{k}"))
+    a.press(cb("ap|def456"))
+    a.press(cb("apc|def456"))
+    assert [x["id"] for x in offers.approvals(tmp_path / "appr")] == ["abc123"]

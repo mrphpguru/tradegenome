@@ -325,6 +325,11 @@ together**, Default min R:R → 1 (riskier, waits to 1 Dec 06:00).
 | Card | auto job | the wallet's line becomes 🟢 PLACED qty @ avg · SL seen · target / ⏳ LIMIT resting / ⛔ NOT placed: why / ⌛ expired / ✖ cancelled |
 
 Never twice: an offer id with any line in `intents.jsonl` (hash-chained) is never sent again, across restarts.
+
+**Speed (owner 7-8 Dec 2026, several cards at once):** the listener keeps one Telegram connection open (`notify.KeepAlive`);
+the 6 digits may also be sent as one message (deleted at once); market offers stay open **5 min** (was 2); after a right
+PIN, other cards for **5 min** need ▶ Place + ✅ Confirm (two different buttons, no PIN, so a stray tap never places).
+A wrong PIN, `/lock`, `/stop` or a listener restart asks for the PIN again. A 2-digit PIN was declined as unsafe.
 Not built yet (doc 99 §3–5 rest): journal record with `opened_by: sentinel_auto` (the account sync + setup question
 still see the lot), the trail job's hand-over plan, the full reconciler for crashes between send and SL, the lease.
 

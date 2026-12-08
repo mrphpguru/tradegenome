@@ -191,6 +191,8 @@ class Listener:
         text = (msg.get("text") or "").strip()
         replied = msg.get("reply_to_message")
         if text.lower().split("@")[0] == "/stop" or text.lower().startswith("/stop "):  # first: nothing may swallow a STOP
+            if self.approver:
+                self.approver.unlocked_until = 0  # the next ▶ Place asks for the PIN again
             self.say(stop_auto(self.ticket, self.kill_path))
             return
         if self.closer and self.closer.typed_pin(msg):
@@ -198,6 +200,8 @@ class Listener:
         if self.approver and self.approver.typed_pin(msg):  # ▶ Place: the 6 digits as one message
             return
         if text.lower().startswith("/lock") and self.protector:
+            if self.approver:
+                self.approver.unlocked_until = 0
             self.protector.lock()
             return
         if text.lower().startswith("/start"):  # t.me/<bot>?start=sl_xau_INR from the viewer's position card (doc 73)
