@@ -264,6 +264,38 @@ class CollectingPackagesReadModelTest extends TestCase
         $this->assertSame(['ACC', 'Nifty 50'], $names);
     }
 
+    /** A rolling option plan shows the dates captured now, not the dates of the day it was saved (8 Dec 2026). */
+    public function test_rolling_option_plan_shows_live_dates_not_stale_saved_ones(): void
+    {
+        $this->seedPolicies();
+        DB::table('collection_policies')->where('fact_type', 'option_chain')->update(['selector' => json_encode([
+            'expiries' => ['2020-08-11'],
+            'capture' => ['name' => 'NIFTY', 'opt' => 'NFO', 'current_month' => true, 'expiry_mode' => 'next',
+                'expiries' => ['2020-08-11'], 'strike_mode' => 'atm_band', 'atm_band' => 10],
+        ])]);
+        $nifty = collect(app(CollectingPackagesReadModel::class)->rows())->firstWhere('symbol', 'NIFTY');
+        $label = collect($nifty['packages'])->firstWhere('fact', 'Option chain (not candles)')['package'];
+
+        $this->assertStringContainsString('Current month (next)', $label);
+        $this->assertStringNotContainsString('2020', $label);
+    }
+
+    /** A saved fixed date that has passed is no longer collected, so it is not listed. */
+    public function test_expired_fixed_dates_are_not_listed(): void
+    {
+        $this->seedPolicies();
+        DB::table('collection_policies')->where('fact_type', 'option_chain')->update(['selector' => json_encode([
+            'capture' => ['name' => 'NIFTY', 'expiry_mode' => 'fixed', 'expiries' => ['2020-08-11', '2099-01-06'],
+                'strike_mode' => 'atm_band', 'atm_band' => 10],
+        ])]);
+
+        $nifty = collect(app(CollectingPackagesReadModel::class)->rows())->firstWhere('symbol', 'NIFTY');
+        $label = collect($nifty['packages'])->firstWhere('fact', 'Option chain (not candles)')['package'];
+
+        $this->assertStringContainsString('06 Jan 2099', $label);
+        $this->assertStringNotContainsString('2020', $label);
+    }
+
     private function seedPolicies(): void
     {
         $nse = DB::table('exchanges')->insertGetId([

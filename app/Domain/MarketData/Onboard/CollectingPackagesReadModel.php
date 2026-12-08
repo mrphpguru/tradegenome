@@ -3,6 +3,7 @@
 namespace App\Domain\MarketData\Onboard;
 
 use App\Domain\MarketData\Services\HeldContracts;
+use App\Domain\MarketData\Services\OptionChainCaptureService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -320,6 +321,9 @@ final class CollectingPackagesReadModel
                 $parts[] = 'Current month';
             }
             foreach ($fut['expiries'] ?? [] as $d) {
+                if (CarbonImmutable::parse((string) $d)->endOfDay()->isPast()) {
+                    continue;   // an expired contract is not collected any more (8 Dec 2026: NIFTY still said "Aug 2026")
+                }
                 $parts[] = CarbonImmutable::parse((string) $d)->format('M Y');
             }
 
@@ -338,7 +342,7 @@ final class CollectingPackagesReadModel
             $mode = $selector['expiry_mode'] ?? $selector['capture']['expiry_mode'] ?? 'monthly';
             $parts[] = 'Current month ('.$mode.')';
         }
-        foreach ($selector['expiries'] ?? $selector['capture']['expiries'] ?? [] as $d) {
+        foreach ($this->optionDates($selector) as $d) {
             $parts[] = CarbonImmutable::parse((string) $d)->format('d M Y');
         }
         $strike = $selector['strike_mode'] ?? $selector['capture']['strike_mode'] ?? 'atm_band';
@@ -354,6 +358,40 @@ final class CollectingPackagesReadModel
 
         return 'Options'.($parts !== [] ? ' · '.implode(', ', $parts) : '').' · '.$strikeLabel
             .(! empty($extra) ? ' + '.implode(' + ', $extra) : '');
+    }
+
+    /**
+     * The dates the option capture uses now. A rolling plan ("next", "monthly_pinned") stores the dates of the day it was
+     * saved; showing those read as "still collecting Aug 2026" in December (8 Dec 2026), so it is asked for its live dates.
+     *
+     * @param  array<string, mixed>  $selector
+     * @return list<string>
+     */
+    private function optionDates(array $selector): array
+    {
+        $stored = $selector['expiries'] ?? $selector['capture']['expiries'] ?? [];
+        $spec = (array) ($selector['capture'] ?? []);
+        $mode = $spec['expiry_mode'] ?? $selector['expiry_mode'] ?? 'next';
+        if ($mode !== 'fixed' && ($spec['name'] ?? '') !== '') {
+            try {
+                $live = [];
+                foreach (app(OptionChainCaptureService::class)->plannedExpiries($spec) as [$date, $scope]) {
+                    $rules = explode(',', implode(',', (array) ($scope['rules'] ?? [])));
+                    if ($date !== null && (in_array('nearest', $rules, true) || in_array('pinned', $rules, true))) {
+                        $live[] = (string) $date;
+                    }
+                }
+                if ($live !== []) {
+                    sort($live);
+
+                    return $live;
+                }
+            } catch (\Throwable) {
+                // the page still shows the stored dates below
+            }
+        }
+
+        return array_values(array_filter($stored, fn ($d) => ! CarbonImmutable::parse((string) $d)->endOfDay()->isPast()));
     }
 
     /** Venue is deliberately absent — it belongs to the instrument, not to each of its packages. */

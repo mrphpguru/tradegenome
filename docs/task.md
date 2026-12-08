@@ -19,6 +19,7 @@ Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_t
   maths) with its own settings — one owner of the maths, two owners of the settings.
 
 ## Waiting on the owner
+- **8 Dec: quarterly + monthly option storage (Control Center) — LIVE for NIFTY 11:44 IST** (TODO 2026-12-08 line). Next, owner to choose: the option chart on top of this data (premium strip under NIFTY / split screen).
 - **7 Dec 21:30: One-click PIN slow + NATGAS Place not placed — DEPLOYED 21:48 IST** (TODO 2026-12-07 line). Owner to test the PIN keypad on the phone.
 - **Docs (6 Dec):** organised so anyone can follow the project: `README.md` (what it is), `docs/PROGRESS.md` (timeline + status board), `docs/INDEX.md` (every doc by status), stale to-do / hand-over / scratch files in `docs/archive/`. Owner to look and say: (1) Phase 2, move docs into status folders, yes/no; (2) any of the Sentinel checklist items not carried over should come back (TODO 6 Dec line).
 - **RSI 52/32 NIFTY options — LIVE ON PAPER (doc 104, deployed 6 Dec 01:00 IST).** First paper position joins the running PE side Mon 7 Dec 09:15 (live Kotak bid/ask). Check that first card + the Strategies page Monday. Waiting on the owner: Kotak's answers to doc 104 §6 (SEBI algo rules, static IP) before building Kotak order placement; delete exp/nifty-rsi-5232 + worktree (research moved to the library).
