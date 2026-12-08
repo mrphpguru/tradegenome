@@ -93,6 +93,93 @@ class InstrumentBarSyncTest extends TestCase
             'the watermark was ignored and the sync cold-started again');
     }
 
+    /** @var list<array{0: string, 1: string}> every candle window asked for: [fromdate, todate] (exchange-local) */
+    private array $windows = [];
+
+    private function asIndexWithWindowLog(): void
+    {
+        DB::table('instruments')->where('id', $this->instrumentId)->update(['kind' => 'index', 'expiry_date' => null]);
+        Http::fake([
+            'https://smartapi.test/rest/auth/angelbroking/user/v1/loginByPassword' => Http::response(
+                ['status' => true, 'data' => ['jwtToken' => 'jwt']], 200),
+            'https://smartapi.test/rest/secure/angelbroking/historical/v1/getCandleData' => function ($request) {
+                $this->windows[] = [$request->data()['fromdate'], $request->data()['todate']];
+
+                return Http::response(['status' => true, 'data' => [[str_replace(' ', 'T', $request->data()['todate']).':00+05:30', 1, 1, 1, 1, 1]]], 200);
+            },
+        ]);
+    }
+
+    private function storeBar(string $tsUtc): void
+    {
+        DB::table('instrument_bars')->insert(['instrument_id' => $this->instrumentId, 'granularity' => 'm1', 'ts_utc' => $tsUtc,
+            'open' => 1, 'high' => 1, 'low' => 1, 'close' => 1, 'provider' => 'smartapi', 'grade' => 0, 'revision' => 0,
+            'created_at' => now(), 'updated_at' => now()]);
+    }
+
+    /**
+     * After a long stop the sync walks forward one source window at a time. Asked as ONE window, SmartAPI answered only
+     * the last ~30 days and the watermark jumped over the rest (8 Dec 2026: India VIX lost 6 Aug–5 Nov).
+     */
+    public function test_a_long_stop_is_caught_up_window_by_window_never_jumped(): void
+    {
+        $this->asIndexWithWindowLog();
+        $this->storeBar('2026-04-27 04:00:00');
+
+        app(InstrumentBarSync::class)->sync(CarbonImmutable::parse('2026-07-27 09:00', 'UTC'), force: true);
+
+        $this->assertCount(4, $this->windows, json_encode($this->windows));
+        $this->assertStringStartsWith('2026-04-27', $this->windows[0][0]);
+        foreach ($this->windows as $i => [$from, $to]) {
+            $this->assertLessThanOrEqual(30, CarbonImmutable::parse($from)->diffInDays(CarbonImmutable::parse($to)));
+            if ($i > 0) {
+                $this->assertSame($this->windows[$i - 1][1], $from, 'windows must join without a hole');
+            }
+        }
+    }
+
+    /** A window the source cannot read stops the walk: the watermark stays before it and the next run asks again. */
+    public function test_a_window_that_fails_stops_the_catch_up_there(): void
+    {
+        DB::table('instruments')->where('id', $this->instrumentId)->update(['kind' => 'index', 'expiry_date' => null]);
+        $this->storeBar('2026-04-27 04:00:00');
+        Http::fake([
+            'https://smartapi.test/rest/auth/angelbroking/user/v1/loginByPassword' => Http::response(
+                ['status' => true, 'data' => ['jwtToken' => 'jwt']], 200),
+            'https://smartapi.test/rest/secure/angelbroking/historical/v1/getCandleData' => function ($request) {
+                $this->windows[] = [$request->data()['fromdate'], $request->data()['todate']];
+
+                return Http::response(['status' => false, 'message' => 'Something Went Wrong'], 500);
+            },
+        ]);
+
+        app(InstrumentBarSync::class)->sync(CarbonImmutable::parse('2026-07-27 09:00', 'UTC'), force: true);
+
+        $this->assertSame(['2026-04-27'], array_values(array_unique(array_map(fn ($w) => substr($w[0], 0, 10), $this->windows))),
+            'only the first window may be asked (retries allowed), never the later ones');
+        $this->assertSame('2026-04-27 04:00:00', (string) DB::table('instrument_bars')->max('ts_utc'));
+    }
+
+    /** The nightly backfill fills a hole INSIDE the series first (newest hole), before walking back from the oldest bar. */
+    public function test_backfill_fills_a_hole_inside_the_series_first(): void
+    {
+        $this->asIndexWithWindowLog();
+        DB::table('collection_policies')->update(['backfill_enabled' => true, 'history_depth_days' => 365]);
+        $now = CarbonImmutable::now('UTC');
+        $this->storeBar($now->subDays(200)->format('Y-m-d').' 04:00:00');   // old stretch
+        $this->storeBar($now->subDays(100)->format('Y-m-d').' 04:00:00');   // ... then nothing for 60 days ...
+        $this->storeBar($now->subDays(40)->format('Y-m-d').' 04:00:00');    // newer stretch
+
+        $result = app(InstrumentBarSync::class)->backfill(maxChunks: 6);
+
+        $this->assertNotEmpty($this->windows);
+        $first = CarbonImmutable::parse($this->windows[0][1], 'Asia/Kolkata');
+        $this->assertSame($now->subDays(40)->format('Y-m-d'), $first->format('Y-m-d'), 'the walk starts at the end of the newest hole');
+        $lowest = min(array_map(fn ($w) => $w[0], $this->windows));
+        $this->assertGreaterThanOrEqual($now->subDays(100)->format('Y-m-d'), substr($lowest, 0, 10), 'it stops at the hole, not past it');
+        $this->assertSame(0, $result['complete']);
+    }
+
     /** Backfill walks BACKWARDS from the oldest stored bar until history_depth_days is reached. */
     public function test_backfill_only_runs_for_policies_that_asked_for_history(): void
     {

@@ -58,6 +58,12 @@ final class InstrumentBarSync
      */
     private const FALLBACK_BACKFILL_CHUNK_DAYS = 30;
 
+    /** Forward windows one sync run may walk to catch up after a long stop (6 × 30 days); the next run continues. */
+    private const CATCH_UP_WINDOWS = 6;
+
+    /** Days without one stored bar, inside a series, that count as a hole for the backfill (NSE never closes > 5). */
+    private const HOLE_DAYS = 7;
+
     public function __construct(
         // The engine names NO provider. It asks the registry for the adapter the policy's
         // precedence selects, and every source — broker, data vendor, exchange feed, file drop —
@@ -284,14 +290,63 @@ final class InstrumentBarSync
             ->limit(LimitDimension::MaxWindowDays, 'bars')
             ->valueOr(self::FALLBACK_BACKFILL_CHUNK_DAYS);
 
+        // A hole inside the stored series is filled first, newest hole first, then the walk goes on from the oldest bar
+        // (8 Dec 2026: India VIX held nothing 6 Aug–5 Nov while the walk only ever went back from its oldest bar).
+        $hole = $this->newestHole($instrument->id, $granularity, $target);
+        if ($hole !== null) {
+            [$holeFrom, $holeTo] = $hole;
+            $written = $this->walkBack($instrument, $adapter, $granularity, $holeTo, $holeFrom, $chunkDays, $maxChunks, $dryRun, $cursorAfter);
+            if ($written > 0 || $cursorAfter->greaterThan($holeFrom)) {
+                return [$written, false];   // still busy in the hole (or it gave bars): the next run looks again
+            }
+            Log::info('Bar backfill: the source has nothing for this hole, walking on from the oldest bar', [
+                'instrument_id' => $instrument->id, 'from' => $holeFrom->toDateString(), 'to' => $holeTo->toDateString(),
+            ]);
+        }
+
         // Start from the oldest bar we hold; with none, from now — the first window then doubles as
         // a cold start and the walk proceeds backwards from there.
         $cursor = $this->earliestBar($instrument->id, $timeframe) ?? $asOf;
+        $written = $this->walkBack($instrument, $adapter, $granularity, $cursor, $target, $chunkDays, $maxChunks, $dryRun, $cursor);
+
+        return [$written, $cursor->lessThanOrEqualTo($target)];
+    }
+
+    /**
+     * The newest stretch of more than HOLE_DAYS calendar days without one stored bar, between the target and the newest
+     * bar: [end of the last stored day before it, start of the first stored day after it] (UTC).
+     *
+     * @return array{0: CarbonImmutable, 1: CarbonImmutable}|null
+     */
+    private function newestHole(int $instrumentId, Granularity $granularity, CarbonImmutable $target): ?array
+    {
+        $days = DB::table('instrument_bars')
+            ->where('instrument_id', $instrumentId)->where('granularity', $granularity->value)
+            ->where('ts_utc', '>=', $target->toDateTimeString())
+            ->selectRaw('DATE(ts_utc) as d, MIN(ts_utc) as first_ts, MAX(ts_utc) as last_ts')
+            ->groupByRaw('DATE(ts_utc)')->orderByDesc('d')->get();
+        for ($i = 0; $i + 1 < $days->count(); $i++) {
+            [$after, $before] = [$days[$i], $days[$i + 1]];
+            $gap = CarbonImmutable::parse((string) $before->d, 'UTC')->diffInDays(CarbonImmutable::parse((string) $after->d, 'UTC'));
+            if ($gap > self::HOLE_DAYS) {
+                return [CarbonImmutable::parse((string) $before->last_ts, 'UTC'), CarbonImmutable::parse((string) $after->first_ts, 'UTC')];
+            }
+        }
+
+        return null;
+    }
+
+    /** Backwards from $cursor to $floor in source-sized windows; $cursorOut = where it stopped. Returns bars written. */
+    private function walkBack(
+        Instrument $instrument, CandleAcquisition $adapter, Granularity $granularity,
+        CarbonImmutable $cursor, CarbonImmutable $floor, int $chunkDays, int $maxChunks, bool $dryRun, ?CarbonImmutable &$cursorOut,
+    ): int {
         $written = 0;
+        $target = $floor;
 
         for ($chunk = 0; $chunk < $maxChunks; $chunk++) {
             if ($cursor->lessThanOrEqualTo($target)) {
-                return [$written, true];
+                break;
             }
 
             $windowTo = $cursor;
@@ -333,8 +388,9 @@ final class InstrumentBarSync
             $written += count($bars);
             $cursor = $windowFrom;
         }
+        $cursorOut = $cursor;
 
-        return [$written, $cursor->lessThanOrEqualTo($target)];
+        return $written;
     }
 
     private function syncOne(
@@ -350,19 +406,67 @@ final class InstrumentBarSync
         }
 
         $granularity = $this->granularityFor($timeframe);
+        $precedence = $this->precedenceFor($policy);
 
+        // Forward from the watermark ONE source window at a time. Asked as one long window, SmartAPI answered only its
+        // last ~30 days and the watermark jumped over the rest: India VIX lost 6 Aug–5 Nov 2026 and the BANKNIFTY /
+        // FINNIFTY / MIDCPNIFTY indexes 6 Aug–22 Oct when they were switched on again (8 Dec 2026). A window that
+        // cannot be read stops the walk, so the next run asks for it again instead of jumping past it.
+        $span = $this->windowDays($precedence);
+        $fetched = 0;
+        for ($i = 0; $i < self::CATCH_UP_WINDOWS && $from->lt($asOf); $i++) {
+            $to = $from->addDays($span)->min($asOf);
+            [$n, $ok] = $this->syncWindow($instrument, $granularity, $precedence, $from, $to, $dryRun);
+            $fetched += $n;
+            if (! $ok) {
+                break;
+            }
+            $from = $to;
+        }
+
+        return $fetched;
+    }
+
+    /**
+     * The longest window every source in the precedence honours (each provider's declared max_window_days, else the
+     * engine's conservative fallback) — the router may fall back to any of them mid-walk.
+     *
+     * @param  list<string>  $precedence
+     */
+    private function windowDays(array $precedence): int
+    {
+        $days = [];
+        foreach ($precedence as $provider) {
+            $days[] = (int) $this->limits->for((string) $provider)
+                ->limit(LimitDimension::MaxWindowDays, 'bars')
+                ->valueOr(self::FALLBACK_BACKFILL_CHUNK_DAYS);
+        }
+
+        return max(1, $days === [] ? self::FALLBACK_BACKFILL_CHUNK_DAYS : min($days));
+    }
+
+    /**
+     * @param  list<string>  $precedence
+     * @return array{0: int, 1: bool} bars fetched, and whether the window was read (false = stop the walk here)
+     */
+    private function syncWindow(
+        Instrument $instrument, Granularity $granularity, array $precedence,
+        CarbonImmutable $from, CarbonImmutable $to, bool $dryRun,
+    ): array {
         // The router picks a source from precedence, falls back if one refuses, and records why.
         // Normalized, UTC, source-agnostic: whatever identifier, window format or timezone the
         // source needed was the adapter's problem and stopped at its boundary.
         $routed = $this->router->fetchCandles(
-            $instrument, $granularity, new TimeWindow($from, $asOf, $granularity),
-            $this->precedenceFor($policy), 'bars',
+            $instrument, $granularity, new TimeWindow($from, $to, $granularity), $precedence, 'bars',
         );
 
         $bars = $this->withOpenInterest($instrument, $routed->bars, $granularity);
 
-        if (! $routed->succeeded() || $bars === [] || $dryRun) {
-            return count($bars);
+        if (! $routed->succeeded()) {
+            return [count($bars), false];
+        }
+        if ($bars === [] || $dryRun) {
+            return [count($bars), true];
         }
 
         // Live capture and historical backfill go through the SAME canonical writer, whichever
@@ -390,7 +494,7 @@ final class InstrumentBarSync
             ]);
         }
 
-        return $result->counts->fetched;
+        return [$result->counts->fetched, true];
     }
 
     /**
