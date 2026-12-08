@@ -1,6 +1,6 @@
 ---
 name: asia-box-breakout
-description: Asia box breakout 1.0 (gold, doc 105): researched 8 Dec, LIVE ON PAPER from 9 Dec; auto fail-closed until a 16:00 London time-exit close is built (owner decision)
+description: Asia box breakout 1.0 (gold, doc 105): researched 8 Dec, LIVE ON PAPER from 9 Dec; automatable (entry market) with the auto job closing at 16:00 London (built 8 Dec, owner yes)
 metadata:
   type: project
 ---
@@ -14,7 +14,7 @@ gold year). Engine `alerts/asiabo.py` (exact parity with research), card per Lon
 baseline 124 trades, trade tag `asiabo` (SentinelSetup::AsiaBox). Research moved to the library entry; exp branch deleted.
 
 **Why:** owner wants strategies he can relate to every day, built from what the data shows, with honest tests.
-**How to apply:** judge paper after ~30 trades (doc 49). The registry has NO `entry` → auto job never acts on it
-(doc 105 §4). Next build only with the owner's yes: automated time-exit close at 16:00 London for auto-opened positions,
-then `entry: market`. The owner also prefers plain-language explanations and not proposing deletion early
+**How to apply:** judge paper after ~30 trades (doc 49). Auto: registry `entry: market`; the signal carries
+`exit_at_ms` and `auto/execute.py _time_exit` (from the 15 s reconciler) sends the full exit at 16:00 London, not while
+STOPPED (doc 105 §4). The panel cell starts OFF: owner sets DRY then One-click. The owner also prefers plain-language explanations and not proposing deletion early
 ([[strategy-research-lessons]], [[feedback-auto-trade-as-tested]], [[strategy-lifecycle]]).

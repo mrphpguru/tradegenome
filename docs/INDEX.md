@@ -86,7 +86,7 @@ Sentinel docs keep their number: the next new one is **105**.
 | [67](AiBot/TradeGenomeSentinel/67_EMA200_TRENDLINE_F1.md) | EMA200 trendline F1, gold (live) |
 | [58](AiBot/TradeGenomeSentinel/58_NATGAS_FVG_AFTER_CHOCH_PAPER_SPEC.md), [59](AiBot/TradeGenomeSentinel/59_NIGHT_SESSION_FVG_PAPER_SPEC.md) | FVG after CHoCH (live); night-session variant |
 | [104](AiBot/TradeGenomeSentinel/104_RSI_5232_NIFTY.md) | RSI 52/32 NIFTY options (paper from 7 Dec) |
-| [105](AiBot/TradeGenomeSentinel/105_ASIA_BOX_BREAKOUT.md) | Asia box breakout, gold (paper from 9 Dec; auto fail-closed until the time exit is automated) |
+| [105](AiBot/TradeGenomeSentinel/105_ASIA_BOX_BREAKOUT.md) | Asia box breakout, gold (paper from 9 Dec; auto trade with its own 16:00 London time exit) |
 | [55](AiBot/TradeGenomeSentinel/55_NATGAS_REPORT_AND_LEVEL_RULES_SPEC.md), [56](AiBot/TradeGenomeSentinel/56_NATGAS_FIRST_CHOCH_SPEC.md), [57](AiBot/TradeGenomeSentinel/57_NATGAS_FIRST_CHOCH_TRAILING_SPEC.md) | Earlier natgas rule specs (frozen; 58 is the live one) |
 | [74](AiBot/TradeGenomeSentinel/74_SBR_SWEEP_BREAK_RETEST_SPEC.md), [80](AiBot/TradeGenomeSentinel/80_SWEEP_SHIFT_STRATEGY_PLAN.md), [100](AiBot/TradeGenomeSentinel/100_TREND_RIDER_PLAN.md) | Plans that were tested and dropped (record only) |
 

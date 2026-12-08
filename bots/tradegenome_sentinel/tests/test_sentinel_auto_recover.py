@@ -140,3 +140,36 @@ def test_approvals_wait_until_a_clean_reconcile(tmp_path):
     e.states = lambda k: (_ for _ in ()).throw(RuntimeError("down")) if k == "zz" else []
     r.step(NOW)
     assert not r.reconciled and len(offers.approvals(tmp_path / "appr")) == 1 and ex.calls == [], "the approval waits"
+
+
+def test_a_clock_exit_closes_the_placed_trade_at_its_time(tmp_path):
+    """Asia box breakout (doc 105 §4): the signal's exit_at_ms closes the position (full exit) once, as tested."""
+    ex = Ex()
+    e = ex_(tmp_path, ex)
+    at = NOW + 3_600_000
+    placed = offer(state="placed", note="SL 3570.84 on CoinDCX", signal={**SIG, "exit_at_ms": at})
+    crash_after(e, placed, "sending", "sent", "filled", "protected", sl="3570.84")
+    ex.filled, ex.sl = True, 3570.84
+    assert e.repair(placed, at - 15_000) == placed and ex.calls == [], "before the time: nothing"
+    out = e.repair(placed, at + 5_000)
+    assert out["state"] == "closed" and "time exit" in out["note"] and ("exit", "p1") in ex.calls
+    assert e.states(placed["id"])[-1]["state"] == "time_exit"
+    assert e.repair(out, at + 30_000) == out, "done: never twice"
+
+
+def test_a_clock_exit_is_left_to_you_while_stopped_and_retried_on_failure(tmp_path):
+    from bots.tradegenome_sentinel.auto import kill
+    ex = Ex()
+    e = ex_(tmp_path, ex)
+    at = NOW
+    placed = offer(state="placed", note="SL 3570.84 on CoinDCX", signal={**SIG, "exit_at_ms": at})
+    crash_after(e, placed, "sending", "sent", "filled", "protected", sl="3570.84")
+    ex.filled, ex.sl = True, 3570.84
+    kill.stop("test", path=tmp_path / "STOP")
+    out = e.repair(placed, at + 1_000)
+    assert out["state"] == "placed" and "STOPPED" in out["note"] and not any(c[0] == "exit" for c in ex.calls)
+    kill.start(tmp_path / "STOP")
+    e.ex["exit"] = lambda pid: (_ for _ in ()).throw(RuntimeError("502"))
+    for _ in range(3):
+        out = e.repair(out, at + 20_000)
+    assert out["state"] == "placed" and "time exit FAILED 3×" in out["note"]

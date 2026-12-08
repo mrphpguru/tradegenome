@@ -7,6 +7,8 @@ Market entry (EMA5, EMA buy, Trendline):
 Limit entry (FVG): the same checks → intent → a resting limit at the strategy's price (`resting`, its order id). Every
   pass (reconcile): filled → SL + target as above; cancelled when 05:30 IST comes (end of the CoinDCX day), when the
   price reaches the SL side first, or when you STOP.
+Time exit (Asia box breakout, doc 105 §4; owner 8 Dec 2026 "yes do"): a placed trade whose signal carries `exit_at_ms`
+  is closed by the reconciler at that time (the same full exit as ✖ Close), as tested; while STOPPED it is left to you.
 Never twice: an offer id with any intent line is never sent again (also after a restart). One book (pair + wallet) is
 locked from the fresh read to the SL. Every read failure means nothing is sent.
 """
@@ -228,7 +230,8 @@ class Executor:
         return o
 
     # ---- the reconciler (doc 99 §5): at every start and every 15 s, before any new entry ------------------------------
-    DONE = ("failed", "not_filled", "exited", "cancelled", "closed", "lost", "unprotected")
+    DONE = ("failed", "not_filled", "exited", "cancelled", "closed", "lost", "unprotected", "time_exit")
+    TIME_EXIT_TELL_AFTER = 3  # failed time-exit tries (15 s apart) before the card says "close it yourself"
     WATCH = ("protected", "target", "trail", "sl_restored")
     LOST_AFTER_MS = 60_000
 
@@ -289,6 +292,8 @@ class Executor:
             if pos is None:
                 self._intent(o, "closed")
                 return {**o, "state": "closed", "note": (o.get("note") or "") + " · closed", "done_ms": now_ms}
+            if sig.get("exit_at_ms") and now_ms >= int(sig["exit_at_ms"]):
+                return self._time_exit(o, pos, now_ms)
             if d(pos.get("stop_loss_trigger")):
                 return o
             sl = next((r.get("sl") for r in reversed(rows) if r.get("sl")), None) or sig["stop"]
@@ -309,6 +314,25 @@ class Executor:
                 self._intent(o, "unprotected", why=f"SL gone, exit failed: {str(e)[:120]}")
                 return {**o, "state": "failed", "note": "⚠️ SL gone and the exit failed: close it in the CoinDCX app NOW", "done_ms": now_ms}
         return o
+
+    def _time_exit(self, o: dict, pos: dict, now_ms: int) -> dict:
+        """The strategy's own clock exit: the whole position closed (positions/exit, as ✖ Close). STOP = left to you."""
+        base = (o.get("note") or "").split(" · time exit")[0]
+        if kill.stopped(self.kill_path):
+            if "STOPPED" not in (o.get("note") or ""):
+                return {**o, "note": base + " · time exit due, but auto trading is STOPPED: close it yourself (✖ Close)"}
+            return o
+        pid = str(pos.get("id"))
+        try:
+            self.ex["exit"](pid)
+        except Exception as e:  # noqa: BLE001 - tried again next pass (15 s); told after a few tries
+            tries = int(o.get("time_exit_tries") or 0) + 1
+            why = str(e)[:80]
+            note = base + (f" · time exit FAILED {tries}×: close it in the CoinDCX app or ✖ Close ({why})" if tries >= self.TIME_EXIT_TELL_AFTER
+                           else f" · time exit: trying again ({why})")
+            return {**o, "time_exit_tries": tries, "note": note}
+        self._intent(o, "time_exit", position_id=pid)
+        return {**o, "state": "closed", "note": base + " · time exit: the position was closed (the rule's clock)", "done_ms": now_ms}
 
     # ---- every pass: resting limits ----------------------------------------------------------------------------------
     def reconcile(self, o: dict, now_ms: int, price: Decimal | None) -> dict:

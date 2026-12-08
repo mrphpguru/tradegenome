@@ -135,7 +135,8 @@ def setups(market: str, alerts_root: Path = store.ROOT) -> list[dict]:
         for tr in (st.get(eng) or {}).get("trades") or []:
             trails = bool(tr.get("trail"))
             levels[(eng, str(tr.get("key")))] = {"side": _side(tr.get("side", "")), "entry": tr.get("entry"), "stop": tr.get("stop"),
-                                                 "target": None if trails else tr.get("target"), "trail": trails, "_tr": tr}
+                                                 "target": None if trails else tr.get("target"), "trail": trails, "_tr": tr,
+                                                 **({"exit_at_ms": tr["exit_at"]} if tr.get("exit_at") else {})}  # a clock exit (asiabo)
     for x in (st.get("ngfvg") or {}).get("last") or []:
         if "stop" in x:
             levels[("ngfvg", str(x["key"]))] = {"side": _side(x.get("side", "")), "entry": x.get("entry"), "stop": x.get("stop"),

@@ -159,7 +159,7 @@ def test_registry_and_hooks():
 
     st = tracker.find("asia-box-breakout")
     assert st["engine"] == "asiabo" and st["markets"]["xau"]["status"] == "live"
-    assert "asiabo" not in run.engines(tracker.registry())  # fail closed: no auto until the time exit is automated (doc 105 §4)
+    assert run.engines(tracker.registry())["asiabo"] == ("asia-box-breakout", "market")  # auto closes it at 16:00 London (doc 105 §4)
     assert "asiabo" in store.MARKETS["xau"].engines and decisions.KEYS["asiabo"] == "asiabo_key"
     base = json.loads((tracker.ROOT / st["markets"]["xau"]["baseline"]).read_text())
     assert base["stats"]["trades"] == 124 and abs(base["stats"]["net_r"] - 51.9) < 0.05
@@ -171,3 +171,16 @@ def test_every_registry_strategy_has_what_the_page_reads():
     for st in tracker.registry()["strategies"]:
         for k in ("id", "name", "version", "engine", "idea", "rules", "evidence", "verdict", "history", "markets", "spec", "research"):
             assert k in st, (st["id"], k)
+
+
+def test_setups_carry_the_clock_exit_to_auto(tmp_path, monkeypatch):
+    from bots.tradegenome_sentinel.alerts import store
+    from bots.tradegenome_sentinel.protect import core
+    m = store.MARKETS["xau"]
+    tr = {"key": "asiabo|2026-12-09", "side": "long", "entry": "3800.00", "stop": "3790.00", "target": None, "trail": False,
+          "status": "open", "exit_at": 1796832000000}
+    monkeypatch.setattr(store, "load_state", lambda mk, root=None: {"asiabo": {"trades": [tr]}} if mk is m else {})
+    monkeypatch.setattr(store, "fired", lambda mk, root=None, **k: [{"kind": "asiabo", "event": "ready", "asiabo_key": tr["key"],
+                                                                      "at_utc": "2026-12-09T06:10:00+00:00", "notified": {}}] if mk is m else [])
+    got = core.setups("xau")
+    assert got and got[0]["exit_at_ms"] == 1796832000000 and got[0]["target"] is None and got[0]["engine"] == "asiabo"

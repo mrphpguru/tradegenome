@@ -19,7 +19,7 @@ Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_t
   maths) with its own settings — one owner of the maths, two owners of the settings.
 
 ## Waiting on the owner
-- **8 Dec: Asia box breakout (gold, doc 105) — LIVE ON PAPER from 9 Dec** (TODO 2026-12-08 line). Waiting on the owner: build the automated 16:00 London time-exit close so the strategy can be auto traded (until then auto is fail-closed for it). Check the first cards Wed 9 Dec 11:30 IST (box) and the Strategies page.
+- **8 Dec: Asia box breakout (gold, doc 105) — LIVE ON PAPER from 9 Dec** (TODO 2026-12-08 line). Auto trade built 8 Dec 23:xx IST (time exit at 16:00 London by the reconciler); owner to set the panel cell DRY → One-click. Check the first cards Wed 9 Dec 11:30 IST (box) and the Strategies page.
 - **8 Dec: quarterly + monthly option storage (Control Center) — LIVE for NIFTY 11:44 IST** (TODO 2026-12-08 line). Next, owner to choose: the option chart on top of this data (premium strip under NIFTY / split screen).
 - **7 Dec 21:30: One-click PIN slow + NATGAS Place not placed — DEPLOYED 21:48 IST** (TODO 2026-12-07 line). Owner to test the PIN keypad on the phone.
 - **Docs (6 Dec):** organised so anyone can follow the project: `README.md` (what it is), `docs/PROGRESS.md` (timeline + status board), `docs/INDEX.md` (every doc by status), stale to-do / hand-over / scratch files in `docs/archive/`. Owner to look and say: (1) Phase 2, move docs into status folders, yes/no; (2) any of the Sentinel checklist items not carried over should come back (TODO 6 Dec line).

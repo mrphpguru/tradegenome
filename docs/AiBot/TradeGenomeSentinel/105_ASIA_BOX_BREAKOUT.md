@@ -61,25 +61,31 @@ only the live record can add evidence. Judge the paper record after ~30 trades (
   3. **Time exit now** (at 21:30 IST, rings): the rule closes here, win or lose.
   4. **Result**: SL or time exit, R, $ at 0.40 lots, live score.
   5. **No trade today** (silent): no break, only a break against the trend, or risk over 3 ATR.
+- **Auto trade**: see §4.
 - **Strategies page** (`strategies/registry.json` id `asia-box-breakout`, engine `asiabo`): backtest = the live engine
   on the stored history to the go-live day (baseline `baselines/asia-box-breakout_1.0_xau.json`); paper = since live;
   real = your journal trades tagged "Asia box breakout"; the session table (doc 76: the rule trades only London hours).
 - **Story view** (doc 89 / 102): box lines, break levels, the break minute, entry, SL, EMA 200, result.
 - **Trade tag** (doc 66): "Asia box breakout" on Telegram and in the journal (`SentinelSetup::AsiaBox`).
 
-## 4 · Auto trade (doc 98 / 99) — fail closed until the time exit is automated
+## 4 · Auto trade (doc 98 / 99) — as tested, with the clock exit
 
-Auto trade must trade a strategy **as tested** (memory `feedback-auto-trade-as-tested`): its entry, its SL and its own
-exit. This rule's exit is a **clock** (21:30 IST), which the auto job and the trail job cannot do today: they place
-an SL on CoinDCX and follow trails, but nothing closes a position at a set time by itself.
+Owner, 8 Dec 2026 22:18 IST ("Your call: auto trade — yes do"). Auto trade must trade a strategy **as tested** (memory
+`feedback-auto-trade-as-tested`): its entry, its SL and its own exit.
 
-So in 1.0 the registry declares **no auto entry** for this strategy: the auto job never acts on it whatever the panel
-says (`auto/run.py engines()`, fail closed). You can still take it by hand from the card, with Place SL (PIN), and
-close it at 21:30 with ✖ Close under /trades; the "Time exit now" card reminds you.
-
-**Next step (owner's decision, then build):** an automated time-exit close for this strategy (the same exit call as ✖
-Close, sent by the auto job at 16:00 London for a position it opened, with the panel's master switch and the kill
-switch respected). After that, the registry gets `entry: market` and the panel cell can go to DRY → One-click.
+- **Entry** (`entry: market` in the registry): the "In the trade" card is the signal; the auto job decides per panel
+  cell (OFF / DRY / One-click) with every safety gate. Reward : risk is "n/a" (no target). One-click = ▶ Place (PIN)
+  on the card: a market order, then the SL on CoinDCX (read back; refused or unseen → the position is exited at once).
+  No target is placed.
+- **Time exit** (`exit_at_ms` on the signal = 16:00 London): the reconciler, which watches every placed trade every
+  15 s, sends the full exit (positions/exit, the same call as ✖ Close) once that time has come, and records
+  `time_exit`. A failed exit is tried again every 15 s; after 3 failures the card says to close it yourself.
+- **STOP** (kill switch): while auto trading is STOPPED the time exit is not sent; the card says to close it yourself.
+  The SL stays on CoinDCX either way.
+- Code: `auto/execute.py` (`Executor._time_exit`, reached from `repair`), `auto/run.py` (signal field), `protect/core.py`
+  (`setups` carries the trade's `exit_at`). Tests: `test_sentinel_auto_recover.py` (closes once at its time; STOP;
+  retries).
+- To use it: on the auto trade panel, set the "Asia box breakout · gold" cell to DRY first, then One-click.
 
 ## 5 · Not in 1.0
 

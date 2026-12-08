@@ -410,7 +410,8 @@
      "change": "06:00 London Asia box, stop order at box ± 0.1 ATR, only with the 15M EMA 200, SL 1.5 ATR inside the box, no target, out 16:00 London; live engine with exact research parity (124 trades, +51.9R)"
     }
    ],
-   "auto": "not automatable in 1.0: the exit is a clock (16:00 London) that the auto job cannot send yet (doc 105 §4)",
+   "entry": "market",
+   "auto": "market entry at the break; the auto job closes the position itself at 16:00 London (the rule's time exit, doc 105 §4)",
    "rules": [
     {
      "step": "Clock",
