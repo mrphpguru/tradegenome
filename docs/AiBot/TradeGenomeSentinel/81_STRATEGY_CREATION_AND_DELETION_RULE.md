@@ -107,6 +107,7 @@ A state belongs to one **strategy × market**. EMA5 can be live on gold and reti
 | EMA buy 15M 1.0 | gold | `ema-buy-15m/research/ema_buy_reverse_2026-11-01` |
 | EMA200 trendline F1 | gold | `exp/gold-trendline`, only on the home PC (to push and move, §8) |
 | FVG after CHoCH A | natural gas, crude | `ng-fvg-choch/research/natgas_choch_2026-11-04` (the daily paper records run from its `scripts/`) |
+| Asia box breakout 1.0 | gold | `asia-box-breakout/research/asia_sweep_london_2026-12-08` (live 9 Dec 2026, doc 105; `exp/asia-sweep-london` deleted) |
 
 ### Archived (Experiments)
 

@@ -692,13 +692,14 @@ function totalsTable(list, lst) {
 // EMA200 trendline F1: the live chart at the break candle with the line level, entry and stop drawn
 // A trade's Story view (89_TRADE_STORY.md): its id is the strategy and the trade's own key, as on its Telegram card.
 // The engines read so many days back, so older trades open the chart instead.
-const STORY_DAYS = { ema5: 3, emabuy: 7, ngfvg: 21, trend200: 21, rsi5232: Infinity };  // RSI 52/32 reads its story from the database
+const STORY_DAYS = { ema5: 3, emabuy: 7, ngfvg: 21, trend200: 21, asiabo: 21, rsi5232: Infinity };  // RSI 52/32 reads its story from the database
 function storyId(engine, x) {
   if (engine === "ema5" && x.ret_ms) return `ema5|${x.side}|${x.ret_ms}`;
   if (engine === "emabuy" && x.ret_ms) return `emabuy|long|${x.ret_ms}`;
   if (engine === "trend200" && x.conf_ms) return `trend200|f1|${x.side}|${x.conf_ms}`;
   if (engine === "ngfvg" && x.conf_ms) return `ngfvg|${x.conf_ms}`;
   if (engine === "rsi5232" && x.key) return `rsi5232|${x.key}`;  // a paper position: its card id
+  if (engine === "asiabo" && x.entry_ms) return `asiabo|${new Date(x.entry_ms).toLocaleDateString("en-CA", { timeZone: "Europe/London" })}`;  // the London day's card
   return null;
 }
 

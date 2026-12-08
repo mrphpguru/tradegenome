@@ -1,0 +1,32 @@
+{
+ "format": "tg-library-entry/1",
+ "id": "asia-box-breakout",
+ "kind": "strategy",
+ "name": "Asia box breakout",
+ "markets": [
+  "xau"
+ ],
+ "timeframes": [
+  "1M",
+  "15M"
+ ],
+ "status": "live",
+ "status_note": "Live on paper (alerts, Strategies page, story, trade tag) from 9 Dec 2026, gold only (owner, 8 Dec: \"Yes build. Backtest, paper test, live as we have EMA5\"). Not automatable in 1.0: its exit is a clock (16:00 London) the auto job cannot send yet (doc 105 §4). Research under research/ (doc 81 §4).",
+ "created": "2026-12-08",
+ "updated": "2026-12-08",
+ "idea": "Gold's Asia box (00:00-06:00 London): trade the first London break of it (06:00-10:00) in the direction of the 15M EMA 200, stop 1.5 ATR back inside the box, no target, out at 16:00 London.",
+ "docs": [
+  "docs/AiBot/TradeGenomeSentinel/105_ASIA_BOX_BREAKOUT.md"
+ ],
+ "decisions": [
+  "2026-12-08 owner: research the Asia sweep / London reversal; it failed (sweep direction = coin flip); owner: \"why hurry to delete, make a strategy we can relate every day\" -> daily map -> breakout",
+  "2026-12-08 owner \"Yes do\": spend gold's validation look on the one rule (passed, +11.5R / 23)",
+  "2026-12-08 owner \"Do back test on full data\": holdout one-shot passed (+12.4R / 50); silver/crude replication failed -> gold only",
+  "2026-12-08 owner: build it live on paper as EMA5, follow the deployment rule; auto trade fail-closed until the time exit is automated"
+ ],
+ "tags": [
+  "gold",
+  "session",
+  "breakout"
+ ]
+}

@@ -52,7 +52,7 @@ Trigger=live condition eval · Self=Journal+risk). Canonical: `docs/PRODUCT_PRIN
 **Keeping the docs tidy (6 Dec 2026):** a new doc gets a line in `docs/INDEX.md` in the same commit; something
 shipped / paused / retired changes `docs/PROGRESS.md`; to-dos go ONLY in `docs/TODO.md` (no area `todo.md`,
 `task.md` or `HANDOVER.md` files); stale briefs and scratch go to `docs/archive/` with links fixed. Sentinel docs
-are numbered: next is 105. The old doc table and June–July state are in `docs/archive/CLAUDE_md_until_2026-12-06.md`.
+are numbered: next is 106. The old doc table and June–July state are in `docs/archive/CLAUDE_md_until_2026-12-06.md`.
 
 ## Shared-state rule (owner, 27 Nov 2026)
 

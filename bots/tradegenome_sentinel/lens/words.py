@@ -19,7 +19,7 @@ NOT_READY = {
     "learning": ("📚 WHAT TO WORK ON\n⚪ Not ready yet: it needs each trade compared with your rule (next step).\n"
                  "Meanwhile: tap 03 Missed chances."),
 }
-STRATEGY_IDS = {"ema5": "ema5-snapback", "emabuy": "ema-buy-15m", "ngfvg": "ng-fvg-choch", "trend200": "ema200-trendline"}
+STRATEGY_IDS = {"ema5": "ema5-snapback", "emabuy": "ema-buy-15m", "ngfvg": "ng-fvg-choch", "trend200": "ema200-trendline", "asiabo": "asia-box-breakout"}
 LIVE_MARKETS = ["xau", "xag", "natgas", "cl"]
 NEAR_STOP_R = Decimal("0.3")
 

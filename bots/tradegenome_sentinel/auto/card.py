@@ -95,7 +95,7 @@ def block(rows: list[dict], offers: dict | None = None) -> str:
 def ready_row(market: str, engine: str, key: str, root=store.ROOT) -> dict | None:
     """The fired "ready" row of this setup (its message id, text and buttons as sent)."""
     m = store.MARKETS[market]
-    field = {"ema5": "ema5_key", "emabuy": "emabuy_key", "trend200": "trend200_key", "ngfvg": "ngfvg_key"}.get(engine)
+    field = {"ema5": "ema5_key", "emabuy": "emabuy_key", "trend200": "trend200_key", "ngfvg": "ngfvg_key", "asiabo": "asiabo_key"}.get(engine)
     for r in reversed(store.fired(m, root)):
         if r.get("kind") == engine and str(r.get(field)) == str(key) and r.get("event") in ("ready", "setup", "place"):
             return r

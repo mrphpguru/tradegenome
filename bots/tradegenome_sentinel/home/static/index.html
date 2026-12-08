@@ -154,7 +154,7 @@ const hm = (ms) => new Date(ms).toLocaleTimeString("en-GB", { ...IST, hour: "2-d
 const dayKey = (d) => d.toLocaleDateString("en-GB", IST);
 const when = (iso) => { const d = new Date(iso); return dayKey(d) === dayKey(new Date()) ? hm(d) : d.toLocaleDateString("en-GB", { ...IST, day: "2-digit", month: "2-digit", year: "numeric" }).replaceAll("/", "-") + " " + hm(d); };
 const sign = (n, dp = 2) => (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toFixed(dp);
-const KIND = { ema5: "EMA5", ema5_near: "EMA5 near miss", emabuy: "EMA buy", level: "Key level", health: "System", price: "Price", zone: "Zone", setup: "Setup", position: "Position" };
+const KIND = { ema5: "EMA5", ema5_near: "EMA5 near miss", emabuy: "EMA buy", asiabo: "Asia box", trend200: "EMA200 trendline", level: "Key level", health: "System", price: "Price", zone: "Zone", setup: "Setup", position: "Position" };
 const ICON = {
   list: '<path d="M4 6h16M4 12h16M4 18h10"/>', pos: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>', chart: '<path d="M4 20V4M4 20h16"/><path d="m8 15 4-5 3 3 5-7"/>',

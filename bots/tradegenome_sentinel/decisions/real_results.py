@@ -14,6 +14,7 @@ from bots.tradegenome_sentinel.decisions import core
 
 SETUP_WORDS = {"ema5": "ema5", "emabuy": "emabuy", "ema-buy": "emabuy", "fvg": "ngfvg", "ngfvg": "ngfvg", "choch": "ngfvg",
                "f1": "trend200", "trend200": "trend200", "ema200": "trend200", "trendline": "trend200",
+               "asiabo": "asiabo", "asia": "asiabo", "box": "asiabo",
                "own": "own", "untagged": "untagged", "untag": "untagged"}
 BY_WORDS = {"wallet": "wallet", "wallets": "wallet", "both": "setup_wallet", "symbol": "symbol", "market": "symbol",
             "markets": "symbol", "setup": "setup", "setups": "setup"}
@@ -21,7 +22,7 @@ WALLET_WORDS = {"inr": "INR", "usdt": "USDT"}
 HELP = ("/setups shows your real closed trades per setup, last 30 days. Add any of:\n"
         "  week · month · quarter · year · all (the period)\n"
         "  wallet · both · market (how to split: by wallet, setup × wallet, or market)\n"
-        "  ema5 · emabuy · fvg · f1 · own · untagged (one setup)\n"
+        "  ema5 · emabuy · fvg · f1 · asia · own · untagged (one setup)\n"
         "  inr · usdt (one wallet)\n"
         "e.g. /setups month both · /setups ema5 · /setups all usdt · /tag to tag older trades")
 

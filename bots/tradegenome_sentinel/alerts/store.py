@@ -21,7 +21,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from bots.tradegenome_sentinel import markets as registry
-from bots.tradegenome_sentinel.alerts import ema5, emabuy, trend200
+from bots.tradegenome_sentinel.alerts import asiabo, ema5, emabuy, trend200
 from bots.tradegenome_sentinel.data import native
 from bots.tradegenome_sentinel.live.feed import LIVE_DIR
 
@@ -44,7 +44,7 @@ class Market:
 
 # Strategy engines the alert loop runs on a market's recorder minutes (docs 78, 85). Strategy deployment, not market
 # facts: the markets themselves come from the registry (config/markets.json).
-ENGINES = {"xau": ("ema5", "emabuy", "trend200"), "xag": ("ema5",), "cl": ("ema5",), "nifty": ("rsi5232",)}
+ENGINES = {"xau": ("ema5", "emabuy", "trend200", "asiabo"), "xag": ("ema5",), "cl": ("ema5",), "nifty": ("rsi5232",)}
 
 
 def _live_dir(key: str) -> Path | None:
@@ -110,7 +110,8 @@ def default_settings(m: Market) -> dict:
     nearing an untouched key level (PDH / PDL, EQ, 4H), within level_near price points; ema5: the EMA5 live signals
     (alerts/ema5.py), and emabuy: the EMA buy 15M live signals (alerts/emabuy.py), on markets with a live recorder
     folder only, each on the markets that run it (Market.engines)."""
-    eng = {"ema5": lambda: ema5.defaults(m.key), "emabuy": lambda: dict(emabuy.DEFAULTS), "trend200": lambda: dict(trend200.DEFAULTS)}
+    eng = {"ema5": lambda: ema5.defaults(m.key), "emabuy": lambda: dict(emabuy.DEFAULTS), "trend200": lambda: dict(trend200.DEFAULTS),
+           "asiabo": lambda: dict(asiabo.DEFAULTS)}
     return {**{k: eng[k]() for k in on_market(m)},"sound": True, "session_only": True, "trades": True, "near": m.near,
             "pnl_loss": "", "pnl_gain": "", "push": True, "telegram": True, "snooze_until": None,
             "levels": True, "level_near": m.level_near}
@@ -122,7 +123,8 @@ def load(m: Market, root: Path = ROOT) -> dict:
     s = {**default_settings(m), **(d.get("settings") or {})}
     s.pop("setup_tfs", None)  # SBR setup alerts were removed (owner, 18 Nov 2026)
     on = on_market(m)
-    for k, of in (("ema5", lambda v: ema5.settings_of(v, m.key)), ("emabuy", emabuy.settings_of), ("trend200", trend200.settings_of)):
+    for k, of in (("ema5", lambda v: ema5.settings_of(v, m.key)), ("emabuy", emabuy.settings_of), ("trend200", trend200.settings_of),
+                  ("asiabo", asiabo.settings_of)):
         if k in on:
             s[k] = of(s.get(k))
         else:
@@ -251,6 +253,8 @@ def set_settings(m: Market, patch: dict, root: Path = ROOT, now: datetime | None
             s["emabuy"] = emabuy.clean(patch["emabuy"] or {}, s.get("emabuy"))
         if "trend200" in patch and "trend200" in on:
             s["trend200"] = trend200.clean(patch["trend200"] or {}, s.get("trend200"))
+        if "asiabo" in patch and "asiabo" in on:
+            s["asiabo"] = asiabo.clean(patch["asiabo"] or {}, s.get("asiabo"))
         for k, what in (("pnl_loss", "the loss alert"), ("pnl_gain", "the gain alert")):
             if k in patch:
                 s[k] = _amount(patch[k], what, allow_blank=True)
@@ -315,7 +319,8 @@ def view(m: Market, root: Path = ROOT, limit: int = 30) -> dict:
             "trades_checked_utc": st.get("trades_checked_utc"), "trades_error": st.get("trades_error"),
             "levels_error": st.get("levels_error"),
             **{k: view() for k, view in (("ema5", lambda: ema5_view(st.get("ema5") or {}, m.key)), ("emabuy", lambda: emabuy_view(st.get("emabuy") or {})),
-                                         ("trend200", lambda: trend200_view(st.get("trend200") or {}))) if k in on_market(m)}}
+                                         ("trend200", lambda: trend200_view(st.get("trend200") or {})),
+                                         ("asiabo", lambda: asiabo_view(st.get("asiabo") or {}))) if k in on_market(m)}}
 
 
 def ema5_view(st: dict, market: str | None = None) -> dict:
@@ -330,6 +335,11 @@ def ema5_view(st: dict, market: str | None = None) -> dict:
 def trend200_view(st: dict) -> dict:
     trades = [t for t in st.get("trades") or [] if t.get("status") in ("waiting", "open", "win", "loss")]
     return {"score": st.get("score") or trend200.score([]), "trades": trades[-15:][::-1], "error": st.get("error")}
+
+
+def asiabo_view(st: dict) -> dict:
+    trades = [t for t in st.get("trades") or [] if t.get("status") in ("waiting", "open", "win", "loss")]
+    return {"score": st.get("score") or asiabo.score([]), "trades": trades[-15:][::-1], "today": st.get("today"), "error": st.get("error")}
 
 
 def emabuy_view(st: dict) -> dict:

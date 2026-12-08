@@ -70,7 +70,7 @@ async function load() {
   $("trades").innerHTML = data.trades.map((r) => {
     // a strategy trade opens its Story view (doc 89: its id is the strategy and the trade key, as on its card); the
     // engines read EMA5 3 days, EMA buy 7, FVG and the trendline 21, so older ones open the moment as before
-    const days = { ema5: 3, emabuy: 7, ngfvg: 21, trend200: 21 }[r.engine], recent = days && r.at && Date.now() - Date.parse(r.at) < days * 86400e3;
+    const days = { ema5: 3, emabuy: 7, ngfvg: 21, trend200: 21, asiabo: 21 }[r.engine], recent = days && r.at && Date.now() - Date.parse(r.at) < days * 86400e3;
     const base = r.url ? rehost(r.url) : null;
     const href = base && recent ? `${base.split("?")[0]}?mode=live&story=${encodeURIComponent(`${r.engine}|${r.key}`)}` : base;
     const res = r.result && !r.result.no_trade ? r.result : null;

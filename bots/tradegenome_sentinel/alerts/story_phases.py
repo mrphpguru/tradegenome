@@ -115,7 +115,7 @@ def apply(st: dict) -> dict:
 # ---- tap a candle → its stories (owner 1 Dec 2026): each numbered step on its own candle
 
 TF_MS = {"1M": 60_000, "3M": 180_000, "5M": 300_000, "15M": 900_000, "1H": 3_600_000}
-NAMES = {"ema5": "EMA5", "ema5_near": "EMA5", "emabuy": "EMA buy 15M", "trend200": "EMA200 trendline F1", "ngfvg": "FVG after CHoCH"}
+NAMES = {"ema5": "EMA5", "ema5_near": "EMA5", "emabuy": "EMA buy 15M", "trend200": "EMA200 trendline F1", "ngfvg": "FVG after CHoCH", "asiabo": "Asia box breakout"}
 
 
 def candle_steps(sid: str, st: dict | None) -> dict | None:

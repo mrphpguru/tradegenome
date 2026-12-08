@@ -20,7 +20,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from bots.tradegenome_sentinel import appmap  # noqa: E402
-from bots.tradegenome_sentinel.alerts import cards, ema5, emabuy, engine, ngfvg, notify, rsi5232, rsi5232_live, store, trend200  # noqa: E402
+from bots.tradegenome_sentinel.alerts import asiabo, cards, ema5, emabuy, engine, ngfvg, notify, rsi5232, rsi5232_live, store, trend200  # noqa: E402
 from bots.tradegenome_sentinel.data.sessions import closed  # noqa: E402
 from bots.tradegenome_sentinel.decisions import core as decisions  # noqa: E402
 
@@ -702,6 +702,76 @@ def pass_trend200(m: store.Market, state: dict, s: dict, now: datetime, root: Pa
     st["sent"] = sorted(sent)[-1000:]
 
 
+ASIABO_LATE = timedelta(minutes=10)  # an Asia box breakout message older than this is recorded, not pushed
+ASIABO_STEPS = {"box": "Box ready · waiting for a break", "ready": "IN THE TRADE", "time exit": "Time exit now · close",
+                "result": "Result", "no trade": "No trade today"}
+_asiabo_seen: dict[str, int] = {}
+_asiabo_newest: dict[str, int] = {}
+
+
+def pass_asiabo(m: store.Market, state: dict, s: dict, now: datetime, root: Path, minutes=None) -> None:
+    """Asia box breakout 1.0 (alerts/asiabo.py, doc 105): one card a London weekday — box ready (heads-up at the box
+    end), in the trade at the break, time exit now at 16:00 London, the result; no trade (silent) when the window ends
+    without a trade. Each message once (state asiabo.sent); days before the first pass are never sent."""
+    st = state.setdefault("asiabo", {"sent": [], "started_ms": int(now.timestamp() * 1000)})
+    cfg = s.get("asiabo") or {}
+    if not cfg.get("on", True):
+        return
+    now_ms = int(now.timestamp() * 1000)
+    if minutes is None and _asiabo_seen.get(m.key) == now_ms // 60000:
+        return
+    minutes = asiabo.minutes(now) if minutes is None else minutes
+    _asiabo_seen[m.key] = now_ms // 60000
+    if not minutes:
+        return
+    newest = max(minutes)
+    if _asiabo_newest.get(m.key) == newest:
+        return
+    _asiabo_newest[m.key] = newest
+    P = asiabo.prep(minutes)
+    rows = asiabo.book(P, now_ms - 10 * 86_400_000)
+    trades = [asiabo.trade(x) for x in rows if x["stage"] in ("open", "closed", "skip")]
+    st["trades"] = trades[-60:]
+    st["score"] = asiabo.score([t for t in trades if (t.get("entry_ms") or 0) >= st["started_ms"]])
+    st["newest_minute"] = newest
+    st["today"] = {k: rows[-1].get(k) for k in ("day", "stage", "hi", "lo", "buy_level", "sell_level", "buy_stop", "sell_stop")} if rows else None
+    sent = set(st.get("sent") or [])
+
+    def send(step: str, x: dict, at_ms: int, text: str, tf: str, levels, names=(), push: bool = True, **extra) -> None:
+        k = f"{x['key']}|{step}"
+        if k in sent:
+            return
+        sent.add(k)
+        st["sent"] = sorted(sent)  # before sending: never twice
+        side = {"long": "BUY", "short": "SELL"}.get(x.get("side"), "")
+        fire(m, "asiabo", f"TradeGenome · {m.label} {side + ' · ' if side and step != 'box' else ''}{asiabo.NAME} {step}", text, None, root,
+             push=push and now_ms - at_ms <= ASIABO_LATE.total_seconds() * 1000, settings=s, now=now,
+             where=mark(m, at_ms, tf, [v for v in levels if v is not None], [n for n, v in zip(names, levels) if v is not None]),
+             asiabo_key=x["key"], event=step,
+             card={"id": f"asiabo|{x['key'].split('|', 1)[1]}", "head": f"🟦 {m.label} · {asiabo.NAME} · {x['day']}",
+                   "step": ASIABO_STEPS.get(step, step), "ready": step == "ready", "after": step in ("time exit", "result"),
+                   "end": "ended" if step == "no trade" else ("done" if step == "result" else None)}, **extra)
+
+    for x in rows:
+        if "hi" not in x or x["box_to"] < st["started_ms"]:
+            continue
+        if cfg.get("heads_up", True):
+            send("box", x, x["box_to"], asiabo.box_text(m.label, x), "15M", [x["buy_level"], x["sell_level"]], ["Buy above", "Sell below"])
+        if x["stage"] in ("none", "skip"):
+            if f"{x['key']}|box" in sent:
+                send("no trade", x, x["entry_end"], asiabo.no_trade_text(m.label, x), "15M", [x.get("stop")], ["SL"], push=False)
+            continue
+        if x.get("entry") is None:
+            continue
+        send("ready", x, x["entry_ms"], asiabo.ready_text(m.label, x), "1M", [x["entry"], x["stop"]], ["Entry", "SL"])
+        if (x["stage"] == "closed" and x["exit_kind"] == "time") or (x["stage"] == "open" and now_ms >= x["exit_at"]):
+            send("time exit", x, x["exit_at"], asiabo.time_exit_text(m.label, x), "1M", [x["entry"], x["stop"]], ["Entry", "SL"])
+        if x["stage"] == "closed":
+            send("result", x, x["exit_ms"], asiabo.result_text(m.label, x, st["score"]), "1M", [x["entry"], x["exit"]], ["Entry", "Exit"],
+                 result=decisions.result_of_trade(asiabo.trade(x)))
+    st["sent"] = sorted(sent)[-1000:]
+
+
 class Rsi5232Io:
     """The outside world of RSI 52/32 (alerts/rsi5232_live.py): NIFTY hourly candles from instrument_bars (the days
     before today built once per IST day, today's re-read each pass), the NSE calendar and listed expiries (re-read each
@@ -838,7 +908,7 @@ def _rsi5232_cards(m: store.Market, st: dict, events: list[dict], s: dict, now: 
 
 def pass_market(m: store.Market, state: dict, now: datetime, get, root: Path = store.ROOT, trades=None,
                 levels=None, lots_view=None, ema5_minutes=None, emabuy_minutes=None, ngfvg_minutes=None,
-                trend200_minutes=None) -> dict:
+                trend200_minutes=None, asiabo_minutes=None) -> dict:
     trades = trades or open_trades
     lots_view = lots_view or lot_view
     levels = levels or key_levels
@@ -945,6 +1015,15 @@ def pass_market(m: store.Market, state: dict, now: datetime, get, root: Path = s
             if (state.get("trend200") or {}).get("error") != err:
                 log(err, m.key, traceback.format_exc(limit=3))
             state.setdefault("trend200", {})["error"] = err
+    if "asiabo" in m.engines:
+        try:
+            pass_asiabo(m, state, s, now, root, asiabo_minutes)
+            state.setdefault("asiabo", {})["error"] = None
+        except Exception as e:  # paper and by hand: its problem never stops the other alerts
+            err = f"Asia box breakout pass failed: {type(e).__name__}: {e}"[:200]
+            if (state.get("asiabo") or {}).get("error") != err:
+                log(err, m.key, traceback.format_exc(limit=3))
+            state.setdefault("asiabo", {})["error"] = err
     if "rsi5232" in m.engines:
         try:
             pass_rsi5232(m, state, s, now, root)

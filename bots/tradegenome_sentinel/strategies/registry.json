@@ -391,6 +391,112 @@
    ]
   },
   {
+   "id": "asia-box-breakout",
+   "name": "Asia box breakout",
+   "version": "1.0",
+   "timeframe": "1M + 15M",
+   "engine": "asiabo",
+   "conditions": [
+    "session"
+   ],
+   "idea": "Gold builds a range in the quiet Asian hours. When London breaks it in the direction of the 15M EMA 200, get in on the break, keep the stop back inside the box, no target, and close at 16:00 London. Most trades lose a small fixed amount; a few days run far.",
+   "spec": "docs/AiBot/TradeGenomeSentinel/105_ASIA_BOX_BREAKOUT.md",
+   "research": "strategy_library/entries/asia-box-breakout/research/asia_sweep_london_2026-12-08/REPORT.md (step 2-4)",
+   "auto": "not automatable in 1.0: the exit is a clock (16:00 London) that the auto job cannot send yet (doc 105 §4)",
+   "rules": [
+    {
+     "step": "Clock",
+     "text": "London clock (UK summer time followed), Monday to Friday. IST in winter: box 05:30-11:30, entries 11:30-15:30, exit 21:30; in summer 1 hour earlier."
+    },
+    {
+     "step": "1 · Asia box",
+     "text": "The highest high and lowest low of the 1-minute candles 00:00-06:00 London. Under 80 % of those minutes recorded: no trade that day."
+    },
+    {
+     "step": "2 · Levels",
+     "text": "Buy level = box high + 0.1 × ATR, sell level = box low − 0.1 × ATR (ATR = 15M ATR 14 at 06:00)."
+    },
+    {
+     "step": "3 · Break",
+     "text": "06:00-10:00 London: the first minute through a level, filled like a stop order (at the level, or the open if it opened beyond). Buy checked first in the same minute."
+    },
+    {
+     "step": "4 · Trend",
+     "text": "Buy only above the 15M EMA 200, sell only below. A break against the trend is ignored; the other side may still trade."
+    },
+    {
+     "step": "Stop",
+     "text": "1.5 × ATR back inside the box from the broken edge; it never moves. No trade if that is more than 3 × ATR from the entry."
+    },
+    {
+     "step": "Exit",
+     "text": "No target. The stop, or the open of the 16:00 London minute (time exit)."
+    },
+    {
+     "step": "One",
+     "text": "One trade a day, 0.40 lots on paper. Costs: 0.01 % a fill + 0.10 pt slippage on the entry and on a stop or time exit."
+    }
+   ],
+   "settings": {
+    "version": "1.0"
+   },
+   "markets": {
+    "xau": {
+     "status": "live",
+     "since": "2026-12-09",
+     "backtest_to": "2026-12-09",
+     "baseline": "baselines/asia-box-breakout_1.0_xau.json",
+     "research": "strategy_library/entries/asia-box-breakout/research/asia_sweep_london_2026-12-08",
+     "research_pages": [
+      {
+       "title": "Report",
+       "path": "REPORT.md"
+      },
+      {
+       "title": "Daily map",
+       "path": "results/daymap.html"
+      }
+     ]
+    },
+    "xag": {
+     "status": "not tested"
+    },
+    "natgas": {
+     "status": "not tested"
+    },
+    "cl": {
+     "status": "not tested"
+    }
+   },
+   "evidence": [
+    {
+     "period": "Gold · 19 Feb – 8 Dec 2026 (all data)",
+     "result": "+51.9R · 124 trades · 31 % won · PF 1.56 · +$216 at 0.40 lots",
+     "note": "beats 97 % of same-risk coin flips; the rule was shaped on Feb–Jun"
+    },
+    {
+     "period": "Gold validation 23 Jun – 14 Aug (unseen)",
+     "result": "+11.5R · 23 trades · PF 1.70",
+     "note": "one look, pre-registered"
+    },
+    {
+     "period": "Gold holdout 17 Aug – 8 Dec (sealed)",
+     "result": "+12.4R · 50 trades · PF 1.32",
+     "note": "one look, pre-registered"
+    },
+    {
+     "period": "Silver / crude sealed",
+     "result": "−12.2R / +5.3R",
+     "note": "replication failed: gold only"
+    },
+    {
+     "period": "By side (gold, all)",
+     "result": "sells +55.8R · buys −3.9R",
+     "note": "2026 was a falling gold year"
+    }
+   ]
+  },
+  {
    "id": "ng-fvg-choch",
    "entry": "limit",
    "window": "ngfvg_a",

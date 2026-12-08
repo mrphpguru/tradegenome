@@ -17,12 +17,12 @@ from bots.tradegenome_sentinel.data import native
 
 ROOT = native.STORAGE / "decisions"
 IST = timedelta(hours=5, minutes=30)
-KEYS = {"ema5": "ema5_key", "emabuy": "emabuy_key", "ngfvg": "ngfvg_key", "trend200": "trend200_key", "rsi5232": "rsi5232_key", "trade": "trade_id",
+KEYS = {"ema5": "ema5_key", "emabuy": "emabuy_key", "ngfvg": "ngfvg_key", "trend200": "trend200_key", "rsi5232": "rsi5232_key", "asiabo": "asiabo_key", "trade": "trade_id",
         "ema5_near": "card"}  # a near miss is known by its card (notes only: it never asks Left / Took)
 NAMES = {"ema5": "EMA5", "emabuy": "EMA buy 15M", "ngfvg": "FVG after CHoCH", "trend200": "EMA200 trendline F1",
-         "rsi5232": "RSI 52/32 NIFTY options", "trade": "Your trade", "ema5_near": "EMA5 near miss"}
+         "rsi5232": "RSI 52/32 NIFTY options", "asiabo": "Asia box breakout", "trade": "Your trade", "ema5_near": "EMA5 near miss"}
 ASK_EVENTS = {"ema5": ("ready",), "emabuy": ("ready",), "ngfvg": ("setup", "place"), "trend200": ("ready",),
-              "rsi5232": ("ready",)}
+              "rsi5232": ("ready",), "asiabo": ("ready",)}
 ACTIONS = ("left", "took")
 SMALL_SAMPLE = 30
 
@@ -158,7 +158,7 @@ def _results(alerts_root: Path) -> dict[tuple, dict]:
     out: dict[tuple, dict] = {}
     for k, m in store.MARKETS.items():
         st = store.load_state(m, alerts_root) or {}
-        for eng in ("ema5", "emabuy", "trend200"):
+        for eng in ("ema5", "emabuy", "trend200", "asiabo"):
             for tr in (st.get(eng) or {}).get("trades") or []:
                 if tr.get("status") in ("win", "loss"):
                     out[(k, eng, str(tr["key"]))] = result_of_trade(tr)

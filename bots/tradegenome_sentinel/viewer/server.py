@@ -505,6 +505,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._story_ngfvg(sid)
         if kind == "rsi5232" and key:
             return self._story_rsi5232(sid)
+        if kind == "asiabo" and key:
+            return self._story_asiabo(sid)
         if kind != "trend200" or not key:
             return None, "no story for this kind of alert yet", 404
         if self.state.profile.key != "xau":
@@ -520,11 +522,24 @@ class Handler(BaseHTTPRequestHandler):
             return None, "that trade is not in the last 21 days", 404
         return trend200.story(P, x), None, 200
 
+    def _story_asiabo(self, sid: str):
+        """An Asia box breakout day's story (gold): the engine's own day over the alert loop's minutes."""
+        if self.state.profile.key != "xau":
+            return None, "Asia box breakout runs on gold only", 404
+        from bots.tradegenome_sentinel.alerts import asiabo
+        now = time.time()
+        with STORY_LOCK:
+            if STORY_CACHE.get("asiabo", {}).get("at", 0) < now - STORY_TTL:
+                STORY_CACHE["asiabo"] = {"at": now, "minutes": asiabo.minutes(datetime.now(timezone.utc))}
+            minutes = STORY_CACHE["asiabo"]["minutes"]
+        st = asiabo.story_of(minutes, sid)
+        return (st, None, 200) if st else (None, "that day is not in the last 21 days", 404)
+
     # owner 6 Dec 2026 ("every trade must open in story"): a trade older than its engine's live window (EMA5 3 days, EMA
     # buy 7, trendline and FVG 21), or a backtest trade, is told from the database minutes around it: id
     # <engine>|entry|<entry ms>. The strategy's own version settings find the setup entering at that minute with the
     # same past() the backtest and paper use, then the engine's own story tells it — the same story as a live one.
-    ENTRY_DAYS = {"ema5": 3, "emabuy": 7, "trend200": 21, "ngfvg": 21}
+    ENTRY_DAYS = {"ema5": 3, "emabuy": 7, "trend200": 21, "ngfvg": 21, "asiabo": 21}
     ENTRY_AFTER_DAYS = 4  # minutes read after the entry: the longest hold (trendline: 3 days) and its exit
 
     def _story_entry(self, kind: str, entry_ms: int):
@@ -563,6 +578,9 @@ class Handler(BaseHTTPRequestHandler):
             elif kind == "trend200":
                 from bots.tradegenome_sentinel.alerts import trend200
                 story = trend200.story_of(minutes, x["key"])
+            elif kind == "asiabo":
+                from bots.tradegenome_sentinel.alerts import asiabo
+                story = asiabo.story_of(minutes, x["key"])
             else:
                 story = eng.story_of(minutes, f"ngfvg|{x['conf_ms']}", None)
             v = (story, None, 200) if story else (None, "the engine found the setup but told no story", 404)
@@ -651,7 +669,8 @@ class Handler(BaseHTTPRequestHandler):
         m = alert_store.MARKETS.get(self.state.profile.key)
         on = alert_store.on_market(m) if m else []
         sections = []
-        for eng, fn in (("ngfvg", self._stories_ngfvg), ("ema5", self._stories_ema5), ("emabuy", self._stories_emabuy), ("trend200", self._stories_f1)):
+        for eng, fn in (("ngfvg", self._stories_ngfvg), ("ema5", self._stories_ema5), ("emabuy", self._stories_emabuy), ("trend200", self._stories_f1),
+                        ("asiabo", self._stories_asiabo)):
             if eng == "ngfvg" and self.state.profile.key not in ngfvg.MARKETS:
                 continue
             if eng != "ngfvg" and (m is None or eng not in on):
@@ -792,6 +811,14 @@ class Handler(BaseHTTPRequestHandler):
         minutes = self._cached(("trend200", "stories-min"), lambda: trend200.minutes(datetime.now(timezone.utc)))
         rows = self._cached(("trend200-stories", max(minutes) if minutes else 0), lambda: trend200.past(minutes, None, 21)["setups"])
         return self._taken_section("trend200", trend200.NAME, 21, rows, lambda x: f"trend200|{x['key']}", "pts")
+
+    def _stories_asiabo(self, m) -> dict | None:
+        from bots.tradegenome_sentinel.alerts import asiabo
+        if self.state.profile.key != "xau":
+            return None
+        minutes = self._cached(("asiabo", "stories-min"), lambda: asiabo.minutes(datetime.now(timezone.utc)))
+        rows = self._cached(("asiabo-stories", max(minutes) if minutes else 0), lambda: asiabo.past(minutes, None, 21)["setups"])
+        return self._taken_section("asiabo", asiabo.NAME, 21, rows, lambda x: x["key"], "pts")
 
     def _stories_ngfvg(self, m) -> dict:
         """FVG after CHoCH: every signal its own trade over the engine's 21 days (signals → order → filled → won)."""

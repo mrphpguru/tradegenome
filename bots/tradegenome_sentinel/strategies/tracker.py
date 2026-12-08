@@ -24,10 +24,10 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-from bots.tradegenome_sentinel.alerts import ema5, emabuy, ngfvg, rsi5232, trend200
+from bots.tradegenome_sentinel.alerts import asiabo, ema5, emabuy, ngfvg, rsi5232, trend200
 
-ENGINES = {"ema5": ema5, "emabuy": emabuy, "ngfvg": ngfvg, "trend200": trend200}  # registry "engine" → the live engine module (settings_of, past)
-WARMUP_DAYS = {"ema5": 0, "emabuy": 7, "ngfvg": ngfvg.WINDOW_DAYS, "trend200": trend200.WINDOW_DAYS}  # extra recorded days read before the paper period (EMA 34 / 200 on 15M settle slowly)
+ENGINES = {"ema5": ema5, "emabuy": emabuy, "ngfvg": ngfvg, "trend200": trend200, "asiabo": asiabo}  # registry "engine" → the live engine module (settings_of, past)
+WARMUP_DAYS = {"ema5": 0, "emabuy": 7, "ngfvg": ngfvg.WINDOW_DAYS, "trend200": trend200.WINDOW_DAYS, "asiabo": asiabo.WINDOW_DAYS}  # extra recorded days read before the paper period (EMA 34 / 200 on 15M settle slowly)
 
 ROOT = Path(__file__).resolve().parent
 REGISTRY = ROOT / "registry.json"
@@ -303,6 +303,8 @@ def build_baseline(sid: str, market: str) -> Path:
         return _build_ngfvg_baseline(st, market)
     if st and st["engine"] == "trend200" and market == "xau":
         return _build_trend200_baseline(st, market)
+    if st and st["engine"] == "asiabo" and market == "xau":
+        return _build_asiabo_baseline(st, market)
     if st and st["engine"] == "ema5" and market != "xau" and market in ema5.UNITS:
         return _build_ema5_market_baseline(st, market)
     if not st or st["engine"] not in ENGINES or market != "xau":
@@ -524,6 +526,39 @@ def _build_ngfvg_baseline(st: dict, market: str) -> Path:
            "stats": stats(tk, (end_ms - start) / (7 * 86_400_000), *unit), "periods": per, "by_month": split(tk, month, *unit), "by_session": split(tk, session, *unit),
            "trades": [{k: t[k] for k in ("side", "entry_ms", "exit_ms", "status", "net_pts", "net_usd", "risk_pts", "entry", "stop", "target", "exit", "exit_kind", "conf_ms")} for t in tk]}
     p = ROOT / st["markets"][market]["baseline"]
+    p.write_text(json.dumps(out, indent=1), encoding="utf-8")
+    return p
+
+
+ASIABO_PERIODS = {"Development 19 Feb – 23 Jun": ("2026-02-19", "2026-06-24"), "Validation 24 Jun – 16 Aug": ("2026-06-24", "2026-08-17"),
+                  "Holdout 17 Aug – 8 Dec": ("2026-08-17", "2026-12-09")}
+
+
+def _build_asiabo_baseline(st: dict, market: str, minutes: dict | None = None) -> Path:
+    """Asia box breakout 1.0 (doc 105): the live engine over gold's archived minutes in the database (warm-up from 19 Jan),
+    London days from 19 Feb to the go-live day (`backtest_to`, IST midnight); the research's 124 trades / +51.9R."""
+    mk = st["markets"][market]
+    start, end_ms = ist_midnight_ms("2026-02-19"), ist_midnight_ms(mk["backtest_to"])
+    if minutes is None:
+        minutes = asiabo.history_minutes(ist_midnight_ms("2026-01-19"), end_ms)
+    minutes = {t: v for t, v in minutes.items() if t < end_ms}
+    tk = taken(setups(asiabo.past(minutes, since_ms=start)))
+    unit = (asiabo.LOTS, asiabo.PTS_DP)
+    per = {}
+    for name, (a, b) in ASIABO_PERIODS.items():
+        lo, hi = ist_midnight_ms(a), min(ist_midnight_ms(b), end_ms)
+        per[name] = stats([t for t in tk if lo <= t["entry_ms"] < hi], (hi - lo) / (7 * 86_400_000), *unit) | {"from_ms": lo, "to_ms": hi,
+                    "net_r": round(sum(float(t["r"]) for t in tk if lo <= t["entry_ms"] < hi), 2)}
+    stamp = hashlib.sha256(json.dumps([[t, *map(str, v)] for t, v in sorted(minutes.items())]).encode()).hexdigest()[:16]
+    keep = ("side", "entry_ms", "exit_ms", "status", "net_pts", "net_usd", "risk_pts", "entry", "stop", "target", "exit", "exit_kind", "conf_ms")
+    out = {"format": "tg-sentinel-baseline/1", "strategy": st["id"], "version": st["version"], "market": market,
+           "settings": asiabo.settings_of(), "engine": "alerts/asiabo.py past (the live engine's code)",
+           "built_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+           "data": {"file": f"instrument_bars {asiabo.PAIR}", "sha256": stamp, "from_ms": start, "to_ms": end_ms},
+           "stats": stats(tk, (end_ms - start) / (7 * 86_400_000), *unit) | {"net_r": round(sum(float(t["r"]) for t in tk), 2)},
+           "periods": per, "by_month": split(tk, month, *unit), "by_session": split(tk, session, *unit),
+           "trades": [{k: t[k] for k in keep} | {"r": t["r"]} for t in tk]}
+    p = ROOT / mk["baseline"]
     p.write_text(json.dumps(out, indent=1), encoding="utf-8")
     return p
 
