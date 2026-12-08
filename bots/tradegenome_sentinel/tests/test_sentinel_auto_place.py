@@ -194,7 +194,7 @@ def test_runner_offers_a_place_button_and_places_after_the_approval(tmp_path):
                kill_path=tmp_path / "STOP", executor=e, offers_path=tmp_path / "offers.json", approvals_path=tmp_path / "appr")
     rows = r.step(NOW)
     o = offers.load(tmp_path / "offers.json")[oid(rows[0])]
-    assert o["state"] == "offered" and o["label"] == "USDT · BUY 0.01" and o["expires_ms"] == NOW + 120_000
+    assert o["state"] == "offered" and o["label"] == "USDT · BUY 0.01" and o["expires_ms"] == NOW + 300_000
     assert ex.calls == [], "nothing is sent without your PIN"
     offers.approve(o["id"], NOW + 5000, tmp_path / "appr")
     r.step(NOW + 5000)
@@ -212,7 +212,9 @@ def test_an_offer_nobody_approves_expires(tmp_path):
     r = Runner(Fixed(doc()), Log(tmp_path / "log.jsonl"), Src([DSIG]), REGISTRY, status_path=tmp_path / "s.json",
                kill_path=tmp_path / "STOP", executor=e, offers_path=tmp_path / "offers.json", approvals_path=tmp_path / "appr")
     k = oid(r.step(NOW)[0])
-    r.step(NOW + 121_000)
+    r.step(NOW + 121_000)  # owner 8 Dec 2026: 5 min, not 2 (two cards at once need two PINs)
+    assert offers.load(tmp_path / "offers.json")[k]["state"] == "offered"
+    r.step(NOW + 301_000)
     assert offers.load(tmp_path / "offers.json")[k]["state"] == "expired" and ex.calls == []
 
 

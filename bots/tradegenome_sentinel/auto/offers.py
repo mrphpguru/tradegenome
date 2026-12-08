@@ -17,7 +17,7 @@ from bots.tradegenome_sentinel.data import native
 ROOT = native.STORAGE / "auto"
 OFFERS = ROOT / "offers.json"
 APPROVALS = ROOT / "approvals"
-MARKET_EXPIRE_MS = 2 * 60_000   # doc 98 §2: a One-click card expires after 2 min (and the chase check runs again)
+MARKET_EXPIRE_MS = 5 * 60_000   # owner 8 Dec 2026 (was 2 min, doc 98 §2): two cards at once need time for two PINs; the chase check runs again at the PIN
 LIMIT_EXPIRE_MS = 30 * 60_000   # a resting-limit offer: 30 min to approve; price is checked again at the PIN
 OPEN = ("offered",)
 LIVE_STATES = ("offered", "placing", "resting")

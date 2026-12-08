@@ -76,7 +76,7 @@ Inputs, each with its owner (never a second copy):
 | 2 | Settings | the cell's mode (strategy × market × wallet) and its rules (own or Default) | no valid settings → OFF |
 | 3 | Gates | doc 98 §3, every one, each result logged (✅/❌ + the number) | any hard ❌ → skipped; in Auto modes soft = hard |
 | 4 | Size | doc 79 §4.5 steps 1–6, with the **smaller** of the strategy's risk and your limit (doc 98 §11); max qty ceiling | 0 or below the minimum → skipped, risk never raised |
-| 5 | Mode | Paper / Alert: as today. One-click: card with the exact order, Place → PIN (doc 61 flow), expires 2 min or once price passes the chase limit | expired → skipped |
+| 5 | Mode | Paper / Alert: as today. One-click: card with the exact order, Place → PIN (doc 61 flow), expires 5 min (owner 8 Dec 2026; was 2) or once price passes the chase limit | expired → skipped |
 | 6 | Intent | written and fsynced **before** anything is sent (§4) | cannot write → no entry |
 | 7 | Lock + read | book lock (§4) → read positions + open orders of the book: must be flat and order-free; re-check chase + stop side at the live price | busy → skipped |
 | 8 | Entry | `limit_order`, `immediate_or_cancel`, price = entry ± slippage cap (doc 98 §3.4), quantity from step 4, the pair's own leverage, the cell's wallet | refused → intent `failed`, logged, card says why |
@@ -165,7 +165,7 @@ Until the start-up reconcile is clean, the entry path stays closed. Telegram on 
 > goes on the same message when sending is built. The lines below are the earlier plan, kept for history.
 
 - One-click card: `🤖 READY · EMA buy 15M · GOLD BUY · USDT` / entry ≤ cap · SL · qty · risk R / every gate ✅ in one line,
-  ❌ named / `[Place (PIN)] [Skip]` / expires in 2 min.
+  ❌ named / `[Place (PIN)] [Skip]` / expires in 5 min.
 - After Place: the same card becomes `placed · 0.004 @ 3583.40 · SL 3575.10 · −1.00 R if hit` or the reason it did not.
 - DRY: the card says `DRY: would send …` with the exact body; nothing is sent.
 - Faults (SL refused, orphan, mismatch) go to the **trade bot** too: they are about money, not the machine.
@@ -316,7 +316,7 @@ together**, Default min R:R → 1 (riskier, waits to 1 Dec 06:00).
 
 | Step | Who | What |
 |---|---|---|
-| Decision | auto job | a One-click cell's decision that would send becomes an **offer** (`storage/bot-sentinel/auto/offers.json`, id = the log line's hash, 12 chars); open 2 min (market) or 30 min (FVG limit) |
+| Decision | auto job | a One-click cell's decision that would send becomes an **offer** (`storage/bot-sentinel/auto/offers.json`, id = the log line's hash, 12 chars); open 5 min (market; 2 min before 8 Dec 2026) or 30 min (FVG limit) |
 | Button | auto job | `▶ Place USDT · BUY 0.01 (PIN)` under the block on the strategy's own card (reply edit, or the card's own buttons via `alerts/cards.auto_buttons`) |
 | PIN | trade bot (`auto/approve.py`) | the keypad replaces the card's buttons; the **same PIN and 3-wrong lock** as Place SL / Close (`protect/core.py`); a right PIN drops `approvals/<id>.json`; the bot never sends |
 | Place | auto job (`auto/execute.py`), the only sender | offer still open, no STOP, panel valid and not OFF, cell still One-click → book lock → fresh CoinDCX read (book flat, no open order) → every gate again at the live price (not "signal fresh") → the pair's leverage from CoinDCX → intent `sending` fsynced → entry (`auto/orders.py`, one body builder, qty ≤ the decision's max qty) |

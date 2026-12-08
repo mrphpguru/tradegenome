@@ -82,7 +82,7 @@ You can hand over **any** trade, even one you opened by hand, and Sentinel runs 
 | **Off** | Nothing. | — |
 | **Paper** | Recorded on paper only (doc 49). The default for every new cell. | — |
 | **Alert** | Telegram card as today (doc 86). You trade by hand. | — |
-| **One-click** | One card with the exact order: side, entry, SL, target, qty, risk ₹/R, every gate's result. **Place** asks for your PIN. It expires after 2 min or once price passes the chasing limit, whichever is first. | PIN set, trade key |
+| **One-click** | One card with the exact order: side, entry, SL, target, qty, risk ₹/R, every gate's result. **Place** asks for your PIN. It expires after 5 min (owner 8 Dec 2026; was 2 min) or once price passes the chasing limit, whichever is first. | PIN set, trade key |
 | **Auto with veto** | Card: "Placing in 60 s" with **✖ Don't**. No answer = placed. | ladder level 2 (§8) |
 | **Auto** | Placed at once; card says what was done and why. | ladder level 3 (§8) |
 
@@ -336,7 +336,7 @@ made in a bad moment, or by someone with your laptop.
   PIN, login failures limited and told on Telegram. Laravel owns the settings (doc 79 §6, versioned); Sentinel reads
   them and does the work (ONE_PRODUCT D-1). If Sentinel cannot read valid settings, everything is OFF.
 - Telegram: commands and buttons accepted only from the owner's chat id; every button carries a one-time nonce that
-  expires (One-click 2 min, others 10 min); a PIN message is deleted at once (doc 63); 3 wrong PINs lock everything
+  expires (One-click 5 min (8 Dec; was 2), others 10 min); a PIN message is deleted at once (doc 63); 3 wrong PINs lock everything
   until unlocked on the machine.
 - **Lost phone:** the worst a thief can do is lower modes, close trades, or approve a One-click that Sentinel itself
   proposed, and only with your PIN. They cannot raise anything.
