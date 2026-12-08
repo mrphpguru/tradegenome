@@ -163,3 +163,11 @@ def test_registry_and_hooks():
     assert "asiabo" in store.MARKETS["xau"].engines and decisions.KEYS["asiabo"] == "asiabo_key"
     base = json.loads((tracker.ROOT / st["markets"]["xau"]["baseline"]).read_text())
     assert base["stats"]["trades"] == 124 and abs(base["stats"]["net_r"] - 51.9) < 0.05
+
+
+def test_every_registry_strategy_has_what_the_page_reads():
+    """The Strategies page reads these on every strategy (8 Dec: a missing `history` broke the Asia box page)."""
+    from bots.tradegenome_sentinel.strategies import tracker
+    for st in tracker.registry()["strategies"]:
+        for k in ("id", "name", "version", "engine", "idea", "rules", "evidence", "verdict", "history", "markets", "spec", "research"):
+            assert k in st, (st["id"], k)

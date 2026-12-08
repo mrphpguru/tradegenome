@@ -497,7 +497,7 @@ function rulesCard(s, ms, mk) {
     `<ul class="rules">${s.rules.map((r) => `<li><b>${esc(r.step)}</b><span>${esc(r.text)}</span></li>`).join("")}</ul>` +
     `<h3>Backtest evidence</h3><table>${s.evidence.map((e) => `<tr><td style="white-space:normal">${esc(e.period)}</td><td style="white-space:normal">${esc(e.result)}</td></tr>${e.note ? `<tr><td colspan="2" class="mute" style="text-align:left;white-space:normal"><small>${esc(e.note)}</small></td></tr>` : ""}`).join("")}</table>` +
     `<p><b>Verdict:</b> ${esc(s.verdict)}</p>` +
-    `<h3>Versions</h3><table>${s.history.slice().reverse().map((v) => `<tr><td><b>${esc(v.version)}</b></td><td class="mute" style="text-align:left">${esc(v.date)}</td><td style="text-align:left;white-space:normal">${esc(v.change)}</td></tr>`).join("")}</table>` +
+    `<h3>Versions</h3><table>${(s.history || []).slice().reverse().map((v) => `<tr><td><b>${esc(v.version)}</b></td><td class="mute" style="text-align:left">${esc(v.date)}</td><td style="text-align:left;white-space:normal">${esc(v.change)}</td></tr>`).join("")}</table>` +
     `<p class="mute"><small>Spec: ${esc(s.spec)}<br>Research: ${esc(s.research)}` +
     // doc 81 §4: a live strategy's research sits under its library entry on main, opened through the home page
     (ms && ms.research ? `<br>${esc(mk.label)} research: ` + (ms.research_pages || [{ title: "Read me", path: "README.md" }]).map((x) =>

@@ -402,6 +402,14 @@
    "idea": "Gold builds a range in the quiet Asian hours. When London breaks it in the direction of the 15M EMA 200, get in on the break, keep the stop back inside the box, no target, and close at 16:00 London. Most trades lose a small fixed amount; a few days run far.",
    "spec": "docs/AiBot/TradeGenomeSentinel/105_ASIA_BOX_BREAKOUT.md",
    "research": "strategy_library/entries/asia-box-breakout/research/asia_sweep_london_2026-12-08/REPORT.md (step 2-4)",
+   "verdict": "Gold-only edge on all past data (124 trades, +51.9R; validation and holdout passed, silver did not). Not proven until the paper record from 9 Dec 2026 shows it on new days: judged after 30 closed trades.",
+   "history": [
+    {
+     "version": "1.0",
+     "date": "2026-12-08",
+     "change": "06:00 London Asia box, stop order at box ± 0.1 ATR, only with the 15M EMA 200, SL 1.5 ATR inside the box, no target, out 16:00 London; live engine with exact research parity (124 trades, +51.9R)"
+    }
+   ],
    "auto": "not automatable in 1.0: the exit is a clock (16:00 London) that the auto job cannot send yet (doc 105 §4)",
    "rules": [
     {
