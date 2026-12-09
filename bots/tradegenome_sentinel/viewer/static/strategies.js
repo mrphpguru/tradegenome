@@ -439,7 +439,7 @@ async function detail(id, market) {
       `Next steps: backtest it on this market's history, then add a baseline and switch the live engine on.</p></div>`;
   }
   // the first screen: the real things
-  html += healthLine(h) + `<div class="top">` + (await positionCard(p, s.engine, market)) + numbersCard(b, p, real) +
+  html += healthLine(h) + researchLine(d.market_status, d.market) + `<div class="top">` + (await positionCard(p, s.engine, market)) + numbersCard(b, p, real) +
     (await versionsCard(s, market, reg)) + latestCard(p, d, s.engine, market) + `</div>`;
   if (P) html += fold(`${P.label}`, "the period in detail", periodCard(P, b), true);
   // everything else, folded (closed by default; one tap opens)
@@ -488,6 +488,16 @@ function periodCard(P, b) {
       keys.map((k) => `<tr><td>${esc(k)}</td><td>${c((v.paper || {})[k], { list: "paper", res: "done", cond: `${ck}=${k}` })}</td><td>${c((v.backtest || {})[k], { list: "bt", res: "done", cond: `${ck}=${k}` })}</td><td>${c((v.real || {})[k], { list: "real", cond: `${ck}=${k}` })}</td></tr>`).join("") + `</table></div>`;
   });
   return html + before + `</div>`;
+}
+
+// owner 9 Dec 2026: the research and dated reviews one tap from the top of every strategy page (registry research_pages,
+// newest review first), the same links the Rules card lists at its foot
+function researchLine(ms, mk) {
+  if (!ms || !ms.research) return "";
+  const pages = ms.research_pages || [{ title: "Read me", path: "README.md" }];
+  return `<p class="mute"><small>📚 Research & reviews · ${esc(mk.label)}: ` + pages.map((x) =>
+    `<a href="${AppLinks.home("/doc/")}TradeGenomeSentinel/${encodeURI(ms.research)}/${encodeURI(x.path)}" target="_blank" rel="noopener">${esc(x.title)} ↗</a>`).join(" · ") +
+    `</small></p>`;
 }
 
 function rulesCard(s, ms, mk) {
