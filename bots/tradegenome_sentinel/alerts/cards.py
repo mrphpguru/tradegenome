@@ -120,24 +120,36 @@ def _p(v, dp: int) -> str:
     return f"{float(v):.{dp}f}"
 
 
+SEP = "━━━━━━━━━━━━"
+
+
 def brief_text(label: str, b: dict, grade: dict | None, bias_line: str, now=None) -> str:
-    """The short ready card (owner 9 Dec 2026: "clear and readable in one short, as time matters"), one layout for every
-    strategy and market: what + grade · the numbers · until when · why. `b`: side, name, entry, stop, target (None = no
-    fixed target), note (the strategy's own exit / order kind), dp, take_by_ms (default now + TAKE_MINUTES)."""
+    """The ready card (owner 9 Dec 2026: "entry, SL how many points, TP, all in separate lines, give separation, then
+    other info … what happens if executed"), one layout for every strategy and market:
+      head (what + grade) · ━ · Entry / SL / TP one per line · ━ · If you take it (what happens) · ━ · Why · Take by.
+    The money for each wallet is added under it by the auto job (auto/card.py) when a cell decides on the setup.
+    `b`: side, name, entry, stop, target (None = no fixed target), dp, entry_note (how the entry fills), tp_note (what
+    replaces a target), exit (what Sentinel does once taken), take_by_ms (default now + TAKE_MINUTES)."""
     dp = int(b.get("dp", 2))
     word = "🔴 SELL" if b.get("side") == "short" else "🟢 BUY"
     head = f"{word} {label} · {b['name']} · " + (f"Grade {grade['grade']}" if grade else "Grade: not set yet")
-    nums = []
-    if b.get("entry") is not None:
-        nums.append(f"Entry {'≈ ' if b.get('approx') else ''}{_p(b['entry'], dp)}")
-    if b.get("stop") is not None:
-        dist = f" ({abs(float(b['entry']) - float(b['stop'])):.{dp}f})" if b.get("entry") is not None else ""
-        nums.append(f"SL {_p(b['stop'], dp)}{dist}")
-    nums.append(f"TP {_p(b['target'], dp)}" if b.get("target") is not None else (b.get("note") or "no target"))
+    lines = [head, SEP]
+    e, sl, tp = b.get("entry"), b.get("stop"), b.get("target")
+    risk = abs(float(e) - float(sl)) if e is not None and sl is not None else None
+    if e is not None:
+        lines.append(f"Entry  {'≈ ' if b.get('approx') else ''}{_p(e, dp)}" + (f"  · {b['entry_note']}" if b.get("entry_note") else ""))
+    if sl is not None:
+        lines.append(f"SL       {_p(sl, dp)}" + (f"  · {risk:.{dp}f} pts away" if risk is not None else ""))
+    if tp is not None:
+        rr = f" ({abs(float(tp) - float(e)) / risk:.1f}R)" if risk else ""
+        lines.append(f"TP       {_p(tp, dp)}  · {abs(float(tp) - float(e)):.{dp}f} pts away{rr}" if e is not None else f"TP       {_p(tp, dp)}")
+    else:
+        lines.append(f"TP       none · {b.get('tp_note') or 'no fixed target'}")
+    lines += [SEP, "If you take it:", b.get("exit") or "Sentinel places the SL on CoinDCX at once; the trade ends at the TP or the SL.", SEP]
+    lines.append(f"Why {grade['grade']}: {grade['why']}" if grade else bias_line)
     by = b.get("take_by_ms") or (int(((now or datetime.now(UTC)).timestamp()) * 1000) + TAKE_MINUTES * 60_000)
-    when = f"Take by {hm(by)}" + (f" · {b['note']}" if b.get("note") and b.get("target") is not None else "")
-    why = f"Why {grade['grade']}: {grade['why']}" if grade else bias_line
-    return "\n".join([head, " · ".join(nums), when, why])
+    lines.append(f"⏳ Take by {hm(by)}")
+    return "\n".join(lines)
 
 
 def render(c: dict) -> str:

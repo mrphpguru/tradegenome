@@ -34,7 +34,8 @@ def setup(tmp_path, monkeypatch, card_msg=999):
 
 
 def test_lines_say_what_each_wallet_would_do():
-    assert card.line(SENT) == "✅ INR: would SELL 0.01 at market · risk ₹412.50 (0.5 %)"
+    assert card.line(SENT) == ("💰 INR · SELL 0.01 lot · at market\n   SL hit → −₹412.50 (0.5 % of the wallet)\n"
+                               "   TP: none, the strategy's own exit decides")  # owner 9 Dec: the money if taken
     assert card.line(SKIP) == "⛔ USDT: skipped, session"
     b = card.block([SENT, SKIP])
     assert "🧪 Auto · DRY RUN: nothing sent" in b and "Not checked yet (2): daily loss stop, spread" in b
@@ -70,4 +71,4 @@ def test_no_ready_message_no_telegram(tmp_path, monkeypatch):
 def test_a_limit_entry_line_says_it_rests_and_when_it_is_cancelled():
     lim = {**SENT, "order": {"order": {"order_type": "limit_order", "price": "83.98", "time_in_force": "good_till_cancel",
                                        "total_quantity": "1"}}}
-    assert card.line(lim) == "✅ INR: would place SELL 1 LIMIT @ 83.98, cancelled 05:30 IST if not filled · risk ₹412.50 (0.5 %)"
+    assert card.line(lim).startswith("💰 INR · SELL 1 lot · LIMIT @ 83.98, cancelled 05:30 IST if not filled\n   SL hit → −₹412.50")

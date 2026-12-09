@@ -65,12 +65,29 @@ def line(row: dict, offer: dict | None = None) -> str:
             how = "at market"
         else:
             how = f"limit ≤ {o.get('price')} (IOC)"
-        risk = f" · risk {CCY.get(w, '')}{size['risk_wallet']}" if size.get("risk_wallet") else ""
-        pct = f" ({_num(size['risk_pct_used'])} %)" if size.get("risk_pct_used") else ""
-        verb = {"would_send": "would", "not_sent": "LIVE not built, did not", "sent": "sent:"}[row["outcome"]]
-        verb += " place" if o.get("time_in_force") == "good_till_cancel" else ""
-        return f"✅ {w}: {verb} {SIDE.get(row['signal'].get('side'), '?')} {o.get('total_quantity')} {how}{risk}{pct}"
+        return money(row, o, size, how)
     return f"⛔ {w}: skipped, {row['why'].removeprefix('failed: ')}"
+
+
+def money(row: dict, o: dict, size: dict, how: str) -> str:
+    """What the trade means in the wallet's money (owner 9 Dec 2026: "SL how many points (−120 rs or $) … what happens
+    if executed"): the SL's loss and the TP's gain at this size, from the sizing the ▶ Take it button sends."""
+    w, sig, c = row["wallet"], row["signal"], CCY.get(row["wallet"], "")
+    head = f"💰 {w} · {SIDE.get(sig.get('side'), '?')} {o.get('total_quantity')} lot · {how}"
+    if not size.get("risk_wallet"):
+        return head
+    risk = Decimal(str(size["risk_wallet"]))
+    pct = f" ({_num(size['risk_pct_used'])} % of the wallet)" if size.get("risk_pct_used") else ""
+    out = [head, f"   SL hit → −{c}{risk:.2f}{pct}"]
+    try:
+        e, sl, tp = (Decimal(str(sig[k])) if sig.get(k) is not None else None for k in ("entry", "stop", "target"))
+        if tp is not None and e is not None and sl is not None and e != sl:
+            out.append(f"   TP hit → +{c}{(risk * abs(tp - e) / abs(e - sl)):.2f}")
+        else:
+            out.append("   TP: none, the strategy's own exit decides")
+    except Exception:  # noqa: BLE001
+        pass
+    return "\n".join(out)
 
 
 def block(rows: list[dict], offers: dict | None = None) -> str:

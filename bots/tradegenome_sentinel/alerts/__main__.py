@@ -367,7 +367,9 @@ def pass_ema5(m: store.Market, state: dict, s: dict, now: datetime, root: Path, 
              None, root, push=fresh, settings=s, now=now, where=mark(m, r["conf_ms"], "3M", [str(r["conf_close"])], ["Confirm close"]),
              ema5_key=ema5.key(r), event="ready", ema200=tag, card=ema5_card(m, r, "Setup ready", ready=True),
              brief={"side": r["side"], "name": "EMA5", "entry": r["conf_close"], "approx": True, "dp": m.dp,
-                    "stop": lv[0] if lv else None, "target": lv[1] if lv else None, "note": None if lv else "SL not beyond the entry: void"})
+                    "stop": lv[0] if lv else None, "target": lv[1] if lv else None, "entry_note": f"market, at the {ema5.hm(r['entry_ms'])} open",
+                    "exit": "Sentinel places the SL on CoinDCX at once; the trade ends at the TP or the SL, nothing else."
+                    if lv else "The SL is not beyond the entry: void, no trade."})
     if pending and es["heads_up"] and ema5.side_on(es, pending["side"]):
         k = "H|" + ema5.key(pending)
         if k not in sent:
@@ -568,7 +570,9 @@ def pass_emabuy(m: store.Market, state: dict, s: dict, now: datetime, root: Path
              brief={"side": "long", "name": emabuy.NAME, "entry": r["conf_close"], "approx": True, "dp": m.dp,
                     "stop": r["setup_extreme"] - Decimal(es["stop_buffer"]),
                     "target": None if es["trail"] else r["conf_close"] + (r["conf_close"] - r["setup_extreme"] + Decimal(es["stop_buffer"])),
-                    "note": "trails from 1R" if es["trail"] else None})
+                    "entry_note": f"market, at the {emabuy.hm(r['entry_ms'])} open", "tp_note": "the SL trails from +1R",
+                    "exit": "SL on CoinDCX at once; at +1R it moves to the entry, then trails under the last 3 candles' low."
+                    if es["trail"] else None})
     if pending and es["heads_up"]:
         k = "H|" + emabuy.key(pending)
         if k not in sent:
@@ -650,7 +654,8 @@ def pass_ngfvg(m: store.Market, state: dict, s: dict, now: datetime, root: Path,
             continue
         send("setup", x, x["ready"], eng.setup_text(m.label, x, x["ready"]), "3M", levels,
              brief={"side": x["side"], "name": ngfvg.NAME, "entry": x["entry"], "stop": x["stop"], "target": x["target"], "dp": m.dp,
-                    "note": "limit order", "take_by_ms": now_ms + 30 * 60_000})
+                    "entry_note": "limit order, waits for price", "take_by_ms": now_ms + 30 * 60_000,
+                    "exit": "A resting limit; once filled, SL and TP on CoinDCX. Not filled by 05:30 IST → cancelled, nothing happens."})
         if x["stage"] == "setup" and x["ready"] < x["open_ms"] <= newest + 60_000:
             send("place", x, x["open_ms"], eng.place_text(m.label, x), "3M", levels)
         window = eng.report_window(x["open_ms"])
@@ -756,7 +761,8 @@ def pass_trend200(m: store.Market, state: dict, s: dict, now: datetime, root: Pa
             continue
         send("ready", x, broke, trend200.ready_text(m.label, x), "15M", [x["level"], x.get("stop")], names=["Line", "SL"],
              brief={"side": x["side"], "name": trend200.NAME, "entry": x.get("entry", x.get("entry_est")), "approx": x.get("entry") is None,
-                    "stop": x.get("stop"), "target": None, "dp": m.dp, "note": "no target · steps from +1R"})
+                    "stop": x.get("stop"), "target": None, "dp": m.dp, "entry_note": "market, next 1M open", "tp_note": "the SL steps up from +1R",
+                    "exit": "SL on CoinDCX at once; +1R → SL to entry + 1, +2R → +1R locked, +3R → +2R locked, then a swing trail."})
         if x["stage"] == "waiting":
             continue
         send("filled", x, x["entry_ms"], trend200.filled_text(m.label, x), "1M", [x["entry"], x["stop"]], names=["Entry", "SL"])
@@ -833,7 +839,8 @@ def pass_asiabo(m: store.Market, state: dict, s: dict, now: datetime, root: Path
             continue
         send("ready", x, x["entry_ms"], asiabo.ready_text(m.label, x), "1M", [x["entry"], x["stop"]], ["Entry", "SL"],
              brief={"side": x["side"], "name": asiabo.NAME, "entry": x["entry"], "stop": x["stop"], "target": None, "dp": m.dp,
-                    "note": f"no target · out {asiabo.hm(x['exit_at'])} IST"})
+                    "entry_note": "market, the break", "tp_note": f"closes at {asiabo.hm(x['exit_at'])} IST",
+                    "exit": f"SL on CoinDCX at once; no target; Sentinel closes it at {asiabo.hm(x['exit_at'])} IST if the SL has not hit."})
         if (x["stage"] == "closed" and x["exit_kind"] == "time") or (x["stage"] == "open" and now_ms >= x["exit_at"]):
             send("time exit", x, x["exit_at"], asiabo.time_exit_text(m.label, x), "1M", [x["entry"], x["stop"]], ["Entry", "SL"])
         if x["stage"] == "closed":
