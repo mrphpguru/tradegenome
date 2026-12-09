@@ -429,6 +429,20 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(live.older_bars(tf, datetime.fromtimestamp(int(before), UTC), int(n), hours))
         if url.path == "/api/live/bias":
             return self._json(live.bias_view())
+        if url.path == "/api/live/liquidity_at":  # owner 9 Dec 2026: the liquidity picture at instants, "ms:price,…" (≤ 500)
+            from bots.tradegenome_sentinel.context import liquidity_context as lq
+            snap = live.snap if live is not None else None
+            if snap is None:
+                return self._json({"status": "pending"}, 503)
+            pts = []
+            for x in (parse_qs(url.query).get("at") or [""])[0].split(",")[:500]:
+                a, _, b = x.partition(":")
+                try:
+                    pts.append((int(a), float(b)))
+                except ValueError:
+                    continue
+            facts = snap["source"]["facts"]
+            return self._json({"status": "ready", "at": {str(t): lq.at(facts, t, p) for t, p in pts}})
         if url.path == "/api/live/bias_at":  # doc 106: the labels known at given instants (≤ 500 a call)
             raw = (parse_qs(url.query).get("ms") or [""])[0]
             ms = [int(x) for x in raw.split(",") if x.isdigit()][:500]
