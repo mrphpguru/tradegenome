@@ -128,7 +128,12 @@ def view(st: dict, market: str, root: Path = ROOT) -> dict:
 
 def snapshot_all(src, now: datetime | None = None, root: Path = ROOT) -> list[str]:
     """Every live strategy × market's page answer, stored for today (src: lens/facts.py Src: strategies(), strategy_detail())."""
-    data, why = src.strategies()
+    import time
+    for wait in (0, 20, 40):  # the overview computes every strategy: a cold viewer can time out once or twice
+        time.sleep(wait)
+        data, why = src.strategies()
+        if data:
+            break
     if not data:
         raise RuntimeError(f"tracker not answering ({why})")
     day, done = day_ist(now), []
