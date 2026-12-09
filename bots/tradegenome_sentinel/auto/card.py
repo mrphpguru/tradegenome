@@ -139,10 +139,12 @@ def _buttons(r: dict) -> dict | None:
     return notify.with_show(b, notify.phone_url(show)) if show else b
 
 
-def place_rows(rows: list[dict], offers: dict, grade: str | None = None) -> list[list[dict]]:
-    """▶ Full and ▶ Half per wallet while its offers are open (owner 9 Dec 2026); ⭐ marks the grade's suggestion
-    (A / B → Full, C → Half; no grade → Full)."""
-    star = "half" if grade == "C" else "full"
+def place_rows(rows: list[dict], offers: dict, grade: str | None = None, market: str | None = None) -> list[list[dict]]:
+    """▶ Full and ▶ Half per wallet while its offers are open (owner 9 Dec 2026); ⭐ marks the grade's suggestion from
+    config/setup_grades.json (`suggest`, per recipe or the default), never from code."""
+    from bots.tradegenome_sentinel.context import setup_grade  # noqa: PLC0415
+    engine = (rows[0].get("signal") or {}).get("engine") if rows else None
+    star = setup_grade.suggested_size(engine, market or (rows[0].get("market") if rows else None), grade)
     out = []
     for r in rows:
         row = []
@@ -170,7 +172,7 @@ def post(market: str, rows: list[dict], root=store.ROOT, offers: dict | None = N
     mid = ((r or {}).get("notified") or {}).get("message_id")
     if r is None or not mid:
         return "no ready message to add to", None, None
-    extra = place_rows(rows, offers, ((r or {}).get("grade") or {}).get("grade"))
+    extra = place_rows(rows, offers, ((r or {}).get("grade") or {}).get("grade"), market)
     card = cards.load(market, root).get(r.get("card") or "") or {}
     if card.get("msg") == mid:  # the ready step IS the card: the block joins the card, so every later re-render keeps it
         cards.set_auto_block(card["id"], block(rows, offers), extra)

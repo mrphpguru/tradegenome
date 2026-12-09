@@ -22,6 +22,22 @@ def _recipes(mtime: float) -> dict:
     return json.loads(CONFIG.read_text(encoding="utf-8")).get("recipes") or {}
 
 
+@lru_cache(maxsize=1)
+def _suggest(mtime: float) -> dict:
+    return json.loads(CONFIG.read_text(encoding="utf-8")).get("suggest") or {}
+
+
+def suggested_size(engine: str | None, market: str | None, grade: str | None) -> str:
+    """full | half: which ▶ button carries the ⭐ (config/setup_grades.json `suggest`, a recipe's own `suggest` first)."""
+    try:
+        own = (recipe(engine, market) or {}).get("suggest") or {} if engine and market else {}
+        default = _suggest(CONFIG.stat().st_mtime)
+    except (OSError, ValueError):
+        own, default = {}, {}
+    k = grade or "none"
+    return own.get(k) or default.get(k) or "full"
+
+
 def recipe(engine: str, market: str) -> dict | None:
     try:
         return _recipes(CONFIG.stat().st_mtime).get(f"{engine}|{market}")
