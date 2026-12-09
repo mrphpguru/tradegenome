@@ -94,7 +94,7 @@ def test_loop_silver_ready_and_result_in_silver_units(tmp_path, monkeypatch):
     rows.append(("46.82", "46.83", "46.70", "46.72"))  # confirm: 0.10 below the return close (needs 0.01)
     loop.pass_ema5(m, st, s, end(len(rows)), root, minutes_of(rows))
     ready = [t for t in sent if "🔴 SELL SILVER · EMA5" in t]  # the short card (owner 9 Dec 2026)
-    assert ready and "Grade: not set yet" in ready[0] and "SL       47.23" in ready[0]  # setup high 47.20 + 0.03; no silver recipe
+    assert ready and "Grade: not set yet" in ready[0] and "🛑 SL       47.23" in ready[0]  # setup high 47.20 + 0.03; no silver recipe
     assert st["ema5"]["trades"][0]["market"] == "xag"
     rows += [("46.72", "46.72", "46.10", "46.15")]  # entry 46.72, risk 0.51, target 46.21
     loop.pass_ema5(m, st, s, end(len(rows)), root, minutes_of(rows))

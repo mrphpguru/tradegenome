@@ -121,6 +121,7 @@ def _p(v, dp: int) -> str:
 
 
 SEP = "━━━━━━━━━━━━"
+GRADE_DOT = {"A": "🟢", "B": "🟡", "C": "⚪"}  # owner 9 Dec 2026: "use colour if required to highlight"
 
 
 def brief_text(label: str, b: dict, grade: dict | None, bias_line: str, now=None) -> str:
@@ -132,19 +133,19 @@ def brief_text(label: str, b: dict, grade: dict | None, bias_line: str, now=None
     replaces a target), exit (what Sentinel does once taken), take_by_ms (default now + TAKE_MINUTES)."""
     dp = int(b.get("dp", 2))
     word = "🔴 SELL" if b.get("side") == "short" else "🟢 BUY"
-    head = f"{word} {label} · {b['name']} · " + (f"Grade {grade['grade']}" if grade else "Grade: not set yet")
+    head = f"{word} {label} · {b['name']} · " + (f"{GRADE_DOT[grade['grade']]} Grade {grade['grade']}" if grade else "Grade: not set yet")
     lines = [head, SEP]
     e, sl, tp = b.get("entry"), b.get("stop"), b.get("target")
     risk = abs(float(e) - float(sl)) if e is not None and sl is not None else None
     if e is not None:
-        lines.append(f"Entry  {'≈ ' if b.get('approx') else ''}{_p(e, dp)}" + (f"  · {b['entry_note']}" if b.get("entry_note") else ""))
+        lines.append(f"▶️ Entry  {'≈ ' if b.get('approx') else ''}{_p(e, dp)}" + (f"  · {b['entry_note']}" if b.get("entry_note") else ""))
     if sl is not None:
-        lines.append(f"SL       {_p(sl, dp)}" + (f"  · {risk:.{dp}f} pts away" if risk is not None else ""))
+        lines.append(f"🛑 SL       {_p(sl, dp)}" + (f"  · {risk:.{dp}f} pts away" if risk is not None else ""))
     if tp is not None:
         rr = f" ({abs(float(tp) - float(e)) / risk:.1f}R)" if risk else ""
-        lines.append(f"TP       {_p(tp, dp)}  · {abs(float(tp) - float(e)):.{dp}f} pts away{rr}" if e is not None else f"TP       {_p(tp, dp)}")
+        lines.append(f"🎯 TP       {_p(tp, dp)}  · {abs(float(tp) - float(e)):.{dp}f} pts away{rr}" if e is not None else f"🎯 TP       {_p(tp, dp)}")
     else:
-        lines.append(f"TP       none · {b.get('tp_note') or 'no fixed target'}")
+        lines.append(f"🎯 TP       none · {b.get('tp_note') or 'no fixed target'}")
     lines += [SEP, "If you take it:", b.get("exit") or "Sentinel places the SL on CoinDCX at once; the trade ends at the TP or the SL.", SEP]
     lines.append(f"Why {grade['grade']}: {grade['why']}" if grade else bias_line)
     by = b.get("take_by_ms") or (int(((now or datetime.now(UTC)).timestamp()) * 1000) + TAKE_MINUTES * 60_000)

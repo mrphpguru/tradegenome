@@ -78,13 +78,13 @@ def money(row: dict, o: dict, size: dict, how: str) -> str:
         return head
     risk = Decimal(str(size["risk_wallet"]))
     pct = f" ({_num(size['risk_pct_used'])} % of the wallet)" if size.get("risk_pct_used") else ""
-    out = [head, f"   SL hit → −{c}{risk:.2f}{pct}"]
+    out = [head, f"   🔻 SL hit → −{c}{risk:.2f}{pct}"]
     try:
         e, sl, tp = (Decimal(str(sig[k])) if sig.get(k) is not None else None for k in ("entry", "stop", "target"))
         if tp is not None and e is not None and sl is not None and e != sl:
-            out.append(f"   TP hit → +{c}{(risk * abs(tp - e) / abs(e - sl)):.2f}")
+            out.append(f"   🔺 TP hit → +{c}{(risk * abs(tp - e) / abs(e - sl)):.2f}")
         else:
-            out.append("   TP: none, the strategy's own exit decides")
+            out.append("   🔺 TP: none, the strategy's own exit decides")
     except Exception:  # noqa: BLE001
         pass
     return "\n".join(out)

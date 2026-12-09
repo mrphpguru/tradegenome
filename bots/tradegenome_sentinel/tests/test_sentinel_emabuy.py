@@ -108,7 +108,7 @@ def test_loop_heads_up_ready_armed_result_each_once(tmp_path, monkeypatch):
     assert len(sent) == 1
     rows.append(CONF)
     loop.pass_emabuy(m, st, s, end(len(rows)), root, minutes_of(rows))
-    assert len(sent) == 2 and "🟢 BUY GOLD · EMA buy 15M · Grade: not set yet" in sent[1] and "SL       97.00  · 4.50 pts away" in sent[1] and "TP       none · the SL trails from +1R" in sent[1]
+    assert len(sent) == 2 and "🟢 BUY GOLD · EMA buy 15M · Grade: not set yet" in sent[1] and "🛑 SL       97.00  · 4.50 pts away" in sent[1] and "🎯 TP       none · the SL trails from +1R" in sent[1]
     rows += [("101.5", "103", "101", "102.8"), ("102.8", "106.5", "102.5", "106.2")]
     loop.pass_emabuy(m, st, s, end(len(rows)), root, minutes_of(rows))
     assert len(sent) == 3 and "1R 106.0" in sent[2] and st["emabuy"]["trades"][0]["status"] == "open"
