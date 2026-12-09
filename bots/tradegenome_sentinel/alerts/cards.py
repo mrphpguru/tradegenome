@@ -147,7 +147,10 @@ def brief_text(label: str, b: dict, grade: dict | None, bias_line: str, now=None
     else:
         lines.append(f"🎯 TP       none · {b.get('tp_note') or 'no fixed target'}")
     lines.append(SEP)  # owner 9 Dec 2026: no "If you take it" paragraph; a no-target exit is on the TP line
-    lines.append(f"Why {grade['grade']}: {grade['why']}" if grade else bias_line)
+    if grade:
+        lines.append(f"Why {grade['grade']}: {grade['why']}")
+    ctx = [bias_line] + list(b.get("context") or [])  # the market around the setup (owner 9 Dec: "this is required, a section")
+    lines += [SEP, "📊 Market", *ctx, SEP]
     by = b.get("take_by_ms") or (int(((now or datetime.now(UTC)).timestamp()) * 1000) + TAKE_MINUTES * 60_000)
     lines.append(f"⏳ Take by {hm(by)}")
     return "\n".join(lines)
