@@ -74,6 +74,10 @@ def block(card: dict, full: dict | None, week_start_ms: int) -> tuple[list[str],
         if v.get("trades", 0) >= MIN_N and v.get("gap_r") is not None and v["gap_r"] < GAP_R:
             found.append((f"{cell}: {HOW[k]} trades {_r(v['gap_r'])} a trade vs paper", "entry / exit off the rule, costs",
                           f"{cell}: look at the {HOW[k]} entries and exits; One-click if by hand"))
+    bias_line, bias_found = _bias(full, cell)
+    if bias_line:
+        lines.append(bias_line)
+    found += bias_found
     m = full.get("missed") or {}
     if m.get("setups"):
         top = sorted((m.get("by_reason") or {}).items(), key=lambda kv: -abs(kv[1]["paper_r"]))[:3]
@@ -88,6 +92,33 @@ def block(card: dict, full: dict | None, week_start_ms: int) -> tuple[list[str],
     else:
         lines.append("   Not traded: none")
     return lines, found
+
+
+BIAS_ORDER = ("with", "wait", "against")
+
+
+def _bias(full: dict, cell: str) -> tuple[str | None, list[tuple[str, str, str]]]:
+    """Doc 106 (owner 9 Dec 2026: the bias in the Monday review): the paper trades by the bias at entry — with / wait /
+    against — from the tracker's own table. A finding only when both with and against have MIN_N trades and against
+    lost while with made money."""
+    b = ((full.get("by_condition") or {}).get("bias") or {}).get("paper") or {}
+    if not b:
+        return None, []
+    def part(k):
+        v = b.get(k)
+        if not v:
+            return None
+        n = v["trades"]
+        return f"{k} {n} · {round(v['win_pct'])}% · {'+' if v['net_usd'] >= 0 else '−'}${abs(v['net_usd']):.0f}" + ("*" if n < MIN_N else "")
+    parts = [x for x in (part(k) for k in BIAS_ORDER) if x]
+    line = "   Bias at entry (paper): " + " | ".join(parts) + (" (* under 20: too early)" if any(p.endswith("*") for p in parts) else "")
+    w, a = b.get("with"), b.get("against")
+    found = []
+    if w and a and w["trades"] >= MIN_N and a["trades"] >= MIN_N and a["net_usd"] < 0 < w["net_usd"]:
+        found.append((f"{cell}: against the bias lost on paper ({a['trades']} trades, −${abs(a['net_usd']):.0f})",
+                      "selling into a rising bias (or buying into a falling one)",
+                      f"{cell}: test a version that skips or halves against-bias setups (your decision, doc 81)"))
+    return line, found
 
 
 def week_start_ms(today: date) -> int:

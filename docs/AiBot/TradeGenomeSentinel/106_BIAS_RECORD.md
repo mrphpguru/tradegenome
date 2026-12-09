@@ -55,6 +55,8 @@ the chart shows (context/trader_view.py `row`).
 - **Strategies page** (`strategies/tracker.py` conditions `bias`, `bias_4h`, `bias_1d`, `vol_1h`): read from
   `market_bias_runs` at each trade's entry minute (one load per market per minute). Backtest, paper and real use the
   same lookup.
+- **Monday review** (Lens, 07:30 IST, `lens/review.py _bias`; owner 9 Dec): one line per strategy × market, the paper
+  trades with / wait / against the bias; a finding only when both groups have 20+ trades and "against" lost while "with" made money.
 - **Viewer** `/api/live/bias_at?ms=…` (≤ 500): the labels at given instants from the chart's own rows (checks).
 - Tests: `tests/test_sentinel_bias_record.py`.
 

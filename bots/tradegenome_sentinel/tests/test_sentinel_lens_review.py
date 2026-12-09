@@ -72,3 +72,17 @@ def test_weekly_review_picks_three_stories_to_learn_from():
          {"id": "e", "at_ms": week - 5, "r": 3.0, "stage": "closed", "outcome": "last week"}]
     assert [x["id"] for x in review.pick(s, week)] == ["b", "c", "d"]  # b is the later of the two wins
     assert review.pick(s[:1], week) == s[:1] and review.pick([], week) == []
+
+
+def test_the_review_carries_the_bias_line_and_its_finding():
+    full = {"paper": {"since_live": {"trades": 30}}, "health": {"level": "ok"},
+            "by_condition": {"bias": {"paper": {"with": {"trades": 24, "win_pct": 70.8, "net_usd": 28.3},
+                                                "wait": {"trades": 86, "win_pct": 54.7, "net_usd": 25.7},
+                                                "against": {"trades": 14, "win_pct": 57.1, "net_usd": 9.0}}}}}
+    lines, found = review.block({"id": "ema5-snapback", "name": "EMA5", "market": {"label": "Gold"}}, full, 0)
+    assert "   Bias at entry (paper): with 24 · 71% · +$28 | wait 86 · 55% · +$26 | against 14 · 57% · +$9* (* under 20: too early)" in lines
+    assert not found
+    full["by_condition"]["bias"]["paper"]["against"] = {"trades": 25, "win_pct": 40.0, "net_usd": -12.0}
+    full["by_condition"]["bias"]["paper"]["with"]["trades"] = 25
+    _, found = review.block({"id": "ema5-snapback", "name": "EMA5", "market": {"label": "Gold"}}, full, 0)
+    assert any("against the bias lost on paper" in f[0] for f in found)
