@@ -70,7 +70,8 @@ def fire(m: store.Market, kind: str, title: str, text: str, url: str, root: Path
         if brief:  # the short card (owner 9 Dec 2026): the long text stays on the record for the page and the story
             ids["detail"] = text
             liq_lines = (bias.get("liquidity") or {}).get("lines") or []
-            text = cards.brief_text(m.label, {**brief, "context": list(brief.get("context") or []) + liq_lines}, bias["grade"], bias["line"], now)
+            text = cards.brief_text(m.label, {**brief, "side": bias.get("side") or brief.get("side"),
+                                              "context": list(brief.get("context") or []) + liq_lines}, bias["grade"], bias["line"], now)
         else:
             text = f"{text}\n{bias['line']}"
     if where:
@@ -123,7 +124,7 @@ def setup_bias(m: store.Market, kind: str, title: str, card: dict, ids: dict, no
     from bots.tradegenome_sentinel.decisions import core as decisions
     if kind not in BIAS_KINDS:
         return None
-    side = (brief or {}).get("side") or ("short" if " SELL" in title else "long" if " BUY" in title else None)
+    side = SIDE_WORD.get(str((brief or {}).get("side") or "").lower()) or ("short" if " SELL" in title else "long" if " BUY" in title else None)
     key = ids.get(decisions.KEYS.get(kind, ""), card.get("id"))
     at_ms = int((now or datetime.now(UTC)).timestamp() * 1000)
     snap = None
@@ -159,6 +160,7 @@ def setup_bias(m: store.Market, kind: str, title: str, card: dict, ids: dict, no
 
 
 BIAS_TIMEOUT_S = 3
+SIDE_WORD = {"long": "long", "buy": "long", "short": "short", "sell": "short"}  # FVG says buy / sell, the others long / short
 
 
 def setup_liquidity(m: store.Market, side: str | None, at_ms: int, brief: dict | None) -> dict | None:
@@ -678,7 +680,7 @@ def pass_ngfvg(m: store.Market, state: dict, s: dict, now: datetime, root: Path,
              where=mark(m, at_ms, tf, levels, ["Entry" if x.get("fill_ms") and step in ("filled", "result") else "Pending limit", "SL", "Target"], from_ms=x.get("ready"),
                         to_ms=at_ms if step in ("result", "cancelled", "no trade", "skipped", "void") else None),
              ngfvg_key=x["key"], event=step,
-             card={"id": f"ngfvg|{x['key']}", "head": f"{'🟢' if x['side'] == 'long' else '🔴'} {m.label} · {ngfvg.NAME} · {x['side'].upper()} · CHoCH {cards.hm(x.get('at'))}",
+             card={"id": f"ngfvg|{x['key']}", "head": f"{'🟢' if x['side'] in ('long', 'buy') else '🔴'} {m.label} · {ngfvg.NAME} · {x['side'].upper()} · CHoCH {cards.hm(x.get('at'))}",
                    "step": NGFVG_STEPS.get(step, step), "ready": step == "setup", "after": True,
                    "end": "done" if step in ("result", "cancelled", "no trade", "skipped", "void") else None}, **extra)
 

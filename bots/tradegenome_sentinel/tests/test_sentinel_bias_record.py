@@ -146,3 +146,19 @@ def test_every_recipe_uses_known_facts():
     from bots.tradegenome_sentinel.context import setup_grade as G
     for cell, r in G._recipes(G.CONFIG.stat().st_mtime).items():
         assert r.get("facts") and all(f["fact"] in G.CATALOG for f in r["facts"]), cell
+
+
+def test_fvg_buy_sell_words_are_read_as_long_short(monkeypatch, tmp_path):
+    """9 Dec: an FVG BUY card showed 'Bias SHORT 3/4' as ⚪ and no liquidity lines: FVG says buy / sell."""
+    from bots.tradegenome_sentinel.alerts import __main__ as A
+    from bots.tradegenome_sentinel.alerts import store
+    from bots.tradegenome_sentinel.status import bias as tg_bias
+    down = [{"tf": tf, "status": "closed", "label": "trending_down", "dir": "down", "volatility": "normal"} for tf in ("4H", "1H", "30M")]
+    monkeypatch.setattr(tg_bias, "fetch", lambda port, timeout=None: {"status": "ready", "rows": down})
+    monkeypatch.setattr(A, "setup_liquidity", lambda m, side, at, brief: {"trade": {"flow": None}, "lines": [f"side={side}"]})
+    monkeypatch.setattr(A.cards, "post", lambda *a, **k: {"card": "ngfvg|1", "telegram": "sent"})
+    row = A.fire(store.MARKETS["natgas"], "ngfvg", "TradeGenome · NATGAS BUY · FVG after CHoCH setup", "x", None, tmp_path,
+                 card={"id": "ngfvg|1", "head": "h", "step": "PENDING", "ready": True}, ngfvg_key="1",
+                 brief={"side": "buy", "name": "FVG after CHoCH", "entry": 3.385, "stop": 3.308, "target": 3.462, "dp": 3})
+    assert "❌ Bias SHORT 3/4 · against the buy" in row["text"] and "side=long" in row["text"] and "🟢 BUY NATGAS" in row["text"]
+    assert "━━━━━━━━━━━━\n━━━━━━━━━━━━" not in row["text"], "no empty section without a grade"

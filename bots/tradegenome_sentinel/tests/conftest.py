@@ -42,3 +42,5 @@ def _no_live_bias(monkeypatch):
     "not ready" (the card says "Bias: not known") unless a test supplies its own."""
     from bots.tradegenome_sentinel.status import bias as tg_bias
     monkeypatch.setattr(tg_bias, "fetch", lambda port, timeout=None: {"status": "error", "error": "test"})
+    from bots.tradegenome_sentinel.alerts import __main__ as alerts_loop  # the card's liquidity read too (9 Dec)
+    monkeypatch.setattr(alerts_loop, "setup_liquidity", lambda m, side, at_ms, brief: None)
