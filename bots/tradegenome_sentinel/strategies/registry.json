@@ -116,7 +116,7 @@
      "since": "2026-11-01",
      "baseline": "baselines/ema5-snapback_0.6_xau.json",
      "research": "strategy_library/entries/ema5-snapback/research/gold_2026-10-30",
-     "research_pages": [{"title": "Read me", "path": "README.md"}, {"title": "Flip, stop and target report", "path": "REPORT_FLIP_2026-11-01.md"}]
+     "research_pages": [{"title": "Review 9 Dec 2026", "path": "REVIEW_2026-12-09.md"}, {"title": "Read me", "path": "README.md"}, {"title": "Flip, stop and target report", "path": "REPORT_FLIP_2026-11-01.md"}]
     },
     "xag": {
      "status": "live",
