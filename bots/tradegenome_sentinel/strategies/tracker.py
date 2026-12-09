@@ -144,7 +144,9 @@ def split(trades: list[dict], by, lots=None, dp: int = 2) -> dict:
 # one function here that labels a list of trades. "session" exists for the backtest too (baseline.by_session); the
 # others are paper-only until the baselines carry them (C3).
 
-CONDITION_LABELS = {"session": "Session", "ema200_15m": "15M EMA200"}
+CONDITION_LABELS = {"session": "Session", "ema200_15m": "15M EMA200", "bias": "Bias (4H 1H 30M 15M)", "bias_4h": "4H trend",
+                    "bias_1d": "1D trend", "vol_1h": "1H volatility"}
+BIAS_CONDS = ("bias", "bias_4h", "bias_1d", "vol_1h")  # doc 106: read from market_bias_runs at each entry
 
 
 def condition_values(cond: str, trades: list[dict], ctx: dict) -> list[str | None]:
@@ -153,6 +155,20 @@ def condition_values(cond: str, trades: list[dict], ctx: dict) -> list[str | Non
     if cond == "ema200_15m":
         sides = ema5.ema200_sides(ctx.get("ema200_minutes") or {}, [t["entry_ms"] for t in trades])
         return [sides.get(t["entry_ms"]) for t in trades]
+    if cond in BIAS_CONDS:
+        from bots.tradegenome_sentinel.alerts import store
+        from bots.tradegenome_sentinel.context import bias_record as br
+        snaps = br.snaps_at(store.MARKETS[ctx["market"]].pair, sorted({int(t["entry_ms"]) for t in trades}))
+        def val(t):
+            sn = snaps.get(int(t["entry_ms"]))
+            if not sn:
+                return None
+            if cond == "bias":
+                return br.relation(t.get("side"), sn) if sn["bias"] is not None else None
+            if cond == "vol_1h":
+                return sn["vol"].get("1H")
+            return br.tf_relation(t.get("side"), sn["labels"].get("4H" if cond == "bias_4h" else "1D"))
+        return [val(t) for t in trades]
     raise KeyError(f"unknown condition {cond!r}")
 
 
@@ -208,6 +224,8 @@ def backtest_by(cond: str, st: dict, market: str, base_full: dict | None, lots=N
     trades = taken([{**t, "skipped": False} for t in base_full["trades"] if t.get("entry_ms")])
     if cond == "session":
         return split(trades, session, lots, dp)
+    if cond in BIAS_CONDS:
+        return split_values(trades, condition_values(cond, trades, {"market": market}), lots, dp)
     p = conditions_path(st, market)
     if p is None or not p.exists():
         return None
@@ -271,10 +289,18 @@ def tag(rows: list[dict], market: str, key: str = "entry_ms", conds: dict | None
 def backtest_conds(st: dict, market: str, base_full: dict | None) -> dict:
     """condition → {entry_ms: value} for the backtest trades, from the conditions file built from this very baseline."""
     p = conditions_path(st, market)
-    if base_full is None or p is None or not p.exists():
-        return {}
-    got = json.loads(p.read_text(encoding="utf-8"))
-    return got.get("values", {}) if got.get("baseline_sha256") == base_full["data"].get("sha256") else {}
+    out = {}
+    if base_full is not None and p is not None and p.exists():
+        got = json.loads(p.read_text(encoding="utf-8"))
+        out = dict(got.get("values", {})) if got.get("baseline_sha256") == base_full["data"].get("sha256") else {}
+    if base_full is not None:
+        trades = [t for t in base_full["trades"] if t.get("entry_ms")]
+        for cond in [c for c in st.get("conditions") or [] if c in BIAS_CONDS]:
+            try:
+                out[cond] = {str(t["entry_ms"]): v for t, v in zip(trades, condition_values(cond, trades, {"market": market}))}
+            except Exception:  # noqa: BLE001 - the store may be away: those trades stay unlabelled
+                pass
+    return out
 
 
 def paper_conds(st: dict, rows: list[dict], ctx: dict) -> dict:

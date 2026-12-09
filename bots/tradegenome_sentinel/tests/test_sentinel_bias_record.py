@@ -1,0 +1,125 @@
+"""The bias record (context/bias_record.py, doc 106): runs from regime rows, the label known at an instant, the bias and
+its relation to a setup, the store sync (idempotent), the card line and the Strategies page conditions."""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
+from bots.tradegenome_sentinel.context import bias_record as br  # noqa: E402
+
+H = 3_600_000
+
+
+def row(at_h: int, label: str, vol: str = "normal") -> dict:
+    from datetime import UTC, datetime
+    return {"at_ms": at_h * H, "label": label, "volatility": vol, "opened_at": datetime.fromtimestamp((at_h - 1) * 3600, UTC).isoformat()}
+
+
+def test_runs_store_only_changes():
+    rs = br.runs([row(1, "ranging"), row(2, "ranging"), row(3, "trending_down"), row(4, "trending_down", "expansion")])
+    assert [(r["label"], r["volatility"], r["known_ms"], r["last_ms"], r["bars"]) for r in rs] == [
+        ("ranging", "normal", H, 2 * H, 2), ("trending_down", "normal", 3 * H, 3 * H, 1), ("trending_down", "expansion", 4 * H, 4 * H, 1)]
+
+
+def test_label_known_at_an_instant_never_a_later_one():
+    loaded = {tf: [] for tf in br.TFS}
+    loaded["4H"] = [(H, "ranging", "normal", 0), (5 * H, "trending_down", "normal", H)]
+    at = {r["tf"]: r for r in br.rows_at(loaded, 5 * H - 1)}
+    assert at["4H"]["label"] == "ranging" and at["1H"]["status"] == "missing"
+    assert {r["tf"]: r for r in br.rows_at(loaded, 5 * H)}["4H"]["label"] == "trending_down"
+
+
+def snap_of(labels: dict) -> dict:
+    return br.snapshot([{"tf": tf, "status": "closed", "label": lab, "dir": br.tv.DIRECTION[lab], "volatility": "normal"}
+                        for tf, lab in labels.items()])
+
+
+def test_bias_relation_and_line():
+    s = snap_of({"4H": "trending_down", "1H": "trending_down", "30M": "trending_down", "15M": "ranging", "1D": "ranging"})
+    assert s["bias"] == "short" and s["bear"] == 3 and s["n"] == 4
+    assert br.relation("short", s) == "with" and br.relation("long", s) == "against"
+    assert br.line(s, "short").startswith("🧭 Bias SHORT 3/4 · with the sell · 4H down · 1H down")
+    w = snap_of({"4H": "trending_up", "1H": "trending_down", "30M": "ranging", "15M": "ranging"})
+    assert w["bias"] == "WAIT" and br.relation("short", w) == "wait"
+    assert "not known" in br.line(None, "short")
+    assert br.tf_relation("short", "trending_down") == "with" and br.tf_relation("short", "ranging") == "sideways"
+
+
+class Cur:
+    def __init__(self, db):
+        self.db, self.res = db, None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def execute(self, sql, args):
+        if sql.startswith("SELECT"):
+            iid, tf = args
+            rows = sorted((r for r in self.db if r[0] == iid and r[1] == tf), key=lambda r: -r[6])
+            self.res = (rows[0][6], rows[0][7]) if rows else None
+        else:  # UPDATE last_ms, bars
+            last, bars, iid, tf, known = args
+            for i, r in enumerate(self.db):
+                if r[:2] == (iid, tf) and r[6] == known:
+                    self.db[i] = (*r[:7], last, bars)
+
+    def executemany(self, sql, rows):
+        self.db.extend(rows)
+
+    def fetchone(self):
+        return self.res
+
+
+class Conn:
+    def __init__(self):
+        self.db = []
+
+    def cursor(self):
+        return Cur(self.db)
+
+    def commit(self):
+        pass
+
+
+def test_sync_is_incremental_and_idempotent():
+    c = Conn()
+    reg = {"4H": [row(1, "ranging"), row(2, "ranging")]}
+    assert br.sync(c, 7, reg) == 1 and len(c.db) == 1
+    assert br.sync(c, 7, reg) == 0, "nothing new: nothing written"
+    reg["4H"].append(row(3, "ranging"))
+    assert br.sync(c, 7, reg) == 1 and c.db[0][7] == 3 * H and c.db[0][8] == 3, "the open run is stretched"
+    reg["4H"].append(row(4, "trending_up"))
+    assert br.sync(c, 7, reg) == 1 and len(c.db) == 2 and c.db[1][3] == "trending_up"
+
+
+def test_strategies_page_conditions(monkeypatch):
+    from bots.tradegenome_sentinel.strategies import tracker
+    s = snap_of({"4H": "trending_down", "1H": "trending_down", "30M": "trending_down", "15M": "ranging", "1D": "trending_up"})
+    monkeypatch.setattr(br, "snaps_at", lambda pair, ms, conn=None: {m: s for m in ms})
+    trades = [{"entry_ms": 1, "side": "short"}, {"entry_ms": 2, "side": "long"}]
+    ctx = {"market": "xau"}
+    assert tracker.condition_values("bias", trades, ctx) == ["with", "against"]
+    assert tracker.condition_values("bias_4h", trades, ctx) == ["with", "against"]
+    assert tracker.condition_values("bias_1d", trades, ctx) == ["against", "with"]
+    assert tracker.condition_values("vol_1h", trades, ctx) == ["normal", "normal"]
+    for st in tracker.registry()["strategies"]:
+        if st["engine"] != "rsi5232":
+            assert set(tracker.BIAS_CONDS) <= set(st["conditions"]), st["id"]
+
+
+def test_a_setup_card_carries_the_bias_line(monkeypatch, tmp_path):
+    from bots.tradegenome_sentinel.alerts import __main__ as A
+    from bots.tradegenome_sentinel.alerts import store
+    s = snap_of({"4H": "trending_down", "1H": "trending_down", "30M": "trending_down", "15M": "ranging"})
+    monkeypatch.setattr(A, "setup_bias", lambda m, kind, title, card, ids, now: {"line": br.line(s, "short"), "relation": "with", **s})
+    monkeypatch.setattr(A.cards, "post", lambda *a, **k: {"card": "ema5|short|1", "telegram": "sent"})
+    row_ = A.fire(store.MARKETS["xau"], "ema5", "TradeGenome · GOLD SELL · EMA5 setup", "ready", None, tmp_path,
+                  card={"id": "ema5|short|1", "head": "h", "step": "Setup ready", "ready": True}, ema5_key="short|1")
+    assert row_["text"].endswith("🧭 Bias SHORT 3/4 · with the sell · 4H down · 1H down") and row_["bias"]["relation"] == "with"
+    row2 = A.fire(store.MARKETS["xau"], "ema5", "t", "result", None, tmp_path, card={"id": "ema5|short|1", "step": "Result", "after": True})
+    assert "Bias" not in row2["text"], "only the ready step"

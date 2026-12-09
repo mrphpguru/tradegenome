@@ -1,0 +1,64 @@
+# 106 · The bias record — every market, every strategy setup (RULE)
+
+Owner, 9 Dec 2026: "We are recording EMA200 15 mins; we must record the bias in detail so that it is clear … not only
+for gold, for all markets … every market, every instrument and every strategy, so database optimisation is important.
+Plan and build it; it is a rule now." Why: on EMA5 gold the bias at entry split the results sharply (backtest: with the
+bias 68 trades 65 % won +$124; against 85 trades −$25), but it was not stored, so the paper and real trades could not be
+checked against it.
+
+## 1 · The rule
+
+1. **Every market** with a chart (gold, silver, crude, natural gas, NIFTY, and every market added later) stores its
+   multi-timeframe labels in `market_bias_runs`, continuously, from its own chart job.
+2. **Every strategy setup** (EMA5, EMA buy 15M, EMA200 trendline, FVG after CHoCH, Asia box breakout, RSI 52/32, and
+   every new strategy) stores the bias of its moment in `setup_biases` when its card's ready step goes out, and the
+   card shows one line: `🧭 Bias SHORT 3/4 · with the sell · 4H down · 1H down`.
+3. **Every strategy's Strategies page** splits backtest, paper and your real trades by the bias (with / wait /
+   against), the 4H trend, the 1D trend and the 1H volatility (registry `conditions`).
+4. It is a **record, never a filter**: no rule changes because of it. Acting on it is a new strategy version (doc 81).
+5. A new strategy is done only when its setups carry the bias (its engine name in `alerts/__main__.py BIAS_KINDS`,
+   the four conditions in its registry entry). A new market is done only when its chart job syncs (automatic for every
+   viewer; checked in its `/api/live/status` → `bias_sync`).
+
+## 2 · What is recorded
+
+| Field | Meaning |
+|---|---|
+| bias | bias-0.1: 4H, 1H, 30M, 15M, strict majority → long / short / WAIT (setups/stage_a_bias.py DEFAULT) |
+| relation | with / wait / against the setup's side |
+| bull, bear | the votes (of 4) |
+| meter | the chart's agreement meter −100 … +100 (1D 3 · 4H 3 · 1H 2 · 30M 1 · 15M 1) |
+| l_1d … l_5m | each timeframe's label: trending up / down, turning up / down, ranging |
+| v_4h, v_1h | volatility: compression / normal / expansion |
+| missing | timeframes with no closed label at that moment (never counted as a reading) |
+| source, versions | live or backfill · bias-0.1 / regime-0.3 (1D regime-0.4) |
+
+The label at a moment is the newest label **closed at or before** it, never a later one (no look-ahead), exactly what
+the chart shows (context/trader_view.py `row`).
+
+## 3 · Storage (database optimisation)
+
+- **`market_bias_runs`** (instrument_id, tf, version, label, volatility, opened_ms, known_ms, last_ms, bars): one row
+  **only when a timeframe's label or volatility changes**, not per candle; the open run is stretched (`last_ms`,
+  `bars`). Timeframes 1D, 4H, 1H, 30M, 15M, 5M (3M / 1M never vote and change too often). A few dozen rows per market
+  per day. Unique index (instrument_id, tf, known_ms) = the lookup "label at t" is one seek.
+- **`setup_biases`**: one row per setup, unique (engine, instrument_id, setup_key), index (instrument_id, at_ms).
+- Laravel migration `2026_12_09_100000_create_market_bias_tables.php`. No foreign keys (as instrument_bars).
+
+## 4 · Who writes, who reads (code)
+
+- **Chart job** (`live/source.py _bias_sync`, after a build, at most once a minute): `context/bias_record.py sync`
+  writes the runs this build knows and the store does not. The first sync after a start writes the whole history the
+  chart holds (gold from 19 Jan 2026, crude / natural gas from Apr 2026, …) — the backfill needs no separate job.
+- **Alert job** (`alerts/__main__.py setup_bias`, from `fire()` on a ready step): reads the chart's `/api/live/bias`
+  (3 s timeout), saves `setup_biases`, adds the card line. A failure says "Bias: not known"; the alert never waits.
+- **Strategies page** (`strategies/tracker.py` conditions `bias`, `bias_4h`, `bias_1d`, `vol_1h`): read from
+  `market_bias_runs` at each trade's entry minute (one load per market per minute). Backtest, paper and real use the
+  same lookup.
+- **Viewer** `/api/live/bias_at?ms=…` (≤ 500): the labels at given instants from the chart's own rows (checks).
+- Tests: `tests/test_sentinel_bias_record.py`.
+
+## 5 · Not yet
+
+RSI 52/32 options' Strategies page has its own layout (no condition tables); its cards carry the line and its setups
+are stored. BTC / ETH charts are paused (memory), so their markets sync once their viewers run again.

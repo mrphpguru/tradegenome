@@ -64,6 +64,10 @@ def fire(m: store.Market, kind: str, title: str, text: str, url: str, root: Path
     `where` (mark()) = the candle and levels the page marks on "show"; its link replaces `url`.
     `card` = a strategy step under the card rule (alerts/cards.py, 86_ALERT_CARDS.md): one Telegram card per setup,
     edited at each step, with the step as a reply under it; silent before the setup is ready."""
+    bias = setup_bias(m, kind, title, card, ids, now) if card and card.get("ready") else None
+    if bias is not None:  # doc 106: every setup carries the bias of its moment (a fact, never a filter)
+        text = f"{text}\n{bias['line']}"
+        ids = {**ids, "bias": {k: v for k, v in bias.items() if k != "line"}}
     if where:
         url = where["url"]
         ids = {"at_ms": where["at_ms"], "tf": where["tf"], "levels": where["levels"], "level_names": where.get("level_names") or [],
@@ -101,6 +105,47 @@ def fire(m: store.Market, kind: str, title: str, text: str, url: str, root: Path
     store.record(m, row, root)
     log("ALERT", m.key, text, row["notified"])
     return row
+
+
+BIAS_KINDS = ("ema5", "emabuy", "trend200", "ngfvg", "asiabo", "rsi5232")  # every strategy's setup (doc 106)
+
+
+def setup_bias(m: store.Market, kind: str, title: str, card: dict, ids: dict, now: datetime | None) -> dict | None:
+    """The bias when a strategy's setup card goes out (its ready step): the chart's own labels (/api/live/bias),
+    saved in setup_biases once per setup. A read or write failure leaves the line "not known"; the alert never waits
+    more than BIAS_TIMEOUT_S."""
+    from bots.tradegenome_sentinel.context import bias_record
+    from bots.tradegenome_sentinel.decisions import core as decisions
+    if kind not in BIAS_KINDS:
+        return None
+    side = "short" if " SELL" in title else "long" if " BUY" in title else None
+    key = ids.get(decisions.KEYS.get(kind, ""), card.get("id"))
+    at_ms = int((now or datetime.now(UTC)).timestamp() * 1000)
+    snap = None
+    try:
+        from bots.tradegenome_sentinel.status import bias as tg_bias
+        view = tg_bias.fetch(m.port, timeout=BIAS_TIMEOUT_S)
+        if view.get("status") == "ready":
+            snap = bias_record.snapshot(view["rows"])
+    except Exception as e:  # noqa: BLE001
+        log("BIAS", m.key, f"read failed: {type(e).__name__}: {e}"[:200])
+    out = {"line": bias_record.line(snap, side), "side": side, "relation": bias_record.relation(side, snap) if snap else None,
+           **(snap or {"bias": None})}
+    if snap is not None:
+        try:
+            from bots.tradegenome_sentinel.store import instrument_bars
+            from bots.tradegenome_sentinel.store.db import connect
+            conn = connect()
+            try:
+                bias_record.save_setup(conn, kind, instrument_bars.instrument_id(conn, m.pair), str(key), at_ms, side, snap, "live")
+            finally:
+                conn.close()
+        except Exception as e:  # noqa: BLE001 - the card still carries it
+            log("BIAS", m.key, f"not stored: {type(e).__name__}: {e}"[:200])
+    return out
+
+
+BIAS_TIMEOUT_S = 3
 
 
 def card_keyboard(c: dict, url: str | None) -> dict | None:

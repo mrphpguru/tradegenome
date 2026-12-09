@@ -422,6 +422,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(live.older_bars(tf, datetime.fromtimestamp(int(before), UTC), int(n), hours))
         if url.path == "/api/live/bias":
             return self._json(live.bias_view())
+        if url.path == "/api/live/bias_at":  # doc 106: the labels known at given instants (≤ 500 a call)
+            raw = (parse_qs(url.query).get("ms") or [""])[0]
+            ms = [int(x) for x in raw.split(",") if x.isdigit()][:500]
+            return self._json(live.bias_at(ms))
         if url.path == "/api/live/record":
             q = (parse_qs(url.query).get("days") or ["90"])[0]
             days = min(max(int(q), 1), 365) if q.isdigit() else 90

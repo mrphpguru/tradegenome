@@ -25,6 +25,7 @@ sure, ask the owner. Mistake that created this page: [[feedback-check-existing-f
 | I want to… | It exists here | Read first |
 |---|---|---|
 | Create or test a **strategy** | Sentinel lifecycle: plan → experiment (`exp/<name>` + `~/sentinel/tg-<name>`) → live → retired / deleted | `docs/AiBot/TradeGenomeSentinel/81_STRATEGY_CREATION_AND_DELETION_RULE.md`, memory `strategy-lifecycle`, `feedback-research-pattern` |
+| Know the **bias** (MTF labels) at any moment / of any setup, any market | `market_bias_runs` (label runs) + `setup_biases` (per setup), `context/bias_record.py`; RULE: every new strategy + market records it | doc 106, memory `bias-record-rule` |
 | Know **how to research** without fooling myself | 12 lessons: fees first, random control, pre-registration, sealed test, walk-forward, replication… | memory `strategy-research-lessons` |
 | Store a strategy's versions, runs, reviews | Strategy library: `docs/AiBot/TradeGenomeSentinel/strategy_library/`, code `bots/tradegenome_sentinel/library/` | doc 48 |
 | Compare **backtest vs paper vs real**, or report **a period** (yesterday, this week, last month, a day range) | Strategy tracking: `bots/tradegenome_sentinel/strategies/registry.json` + `tracker.py` + `periods.py`, page `/strategies` (period selector, 5 Dec) | doc 49 (§9 periods), doc 76 (sessions) |

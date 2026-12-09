@@ -15,6 +15,7 @@ Day-to-day detail is in `docs/TODO.md` (dated lines) and `docs/task.md` (now / n
 | **Sentinel chart viewers**: gold, silver, crude, natural gas (CoinDCX) and NIFTY (NSE, since 4 Dec) | `bots/tradegenome_sentinel/`, home page :8760 | Sentinel docs 11, 31, 103 |
 | **Live strategies (alerts + paper record)**: EMA5 snap-back (gold, silver, crude), EMA buy 15M (gold), EMA200 trendline F1 (gold), FVG after CHoCH (natgas, crude) | Sentinel | docs 47, 50, 67, 58, 78, 85 |
 | **RSI 52/32 NIFTY options**: on paper from Mon 7 Dec (first option strategy) | Sentinel | doc 104 |
+| **Bias record** (RULE): every market's MTF label runs + every strategy setup's bias, card line, Strategies page tables (9 Dec) | Sentinel + MySQL | doc 106 |
 | **Asia box breakout** (gold): on paper from Wed 9 Dec · alerts, Strategies page, story, trade tag; auto trade not yet (time exit) | Sentinel | doc 105 |
 | **Telegram**: one card per setup, Took / Left buttons, Place SL, close and trailing SL with PIN, `/price`, `/trades`, `/news`, `/stop` | Sentinel | docs 60, 61, 63, 64, 86 |
 | **Strategy tracking**: backtest vs paper vs real, by session and by period | Sentinel `/strategies` | docs 48, 49, 76 |

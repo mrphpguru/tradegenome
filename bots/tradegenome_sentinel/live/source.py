@@ -629,6 +629,7 @@ class LiveSource:
                         self.on_built(snap)
                     except Exception as e:  # noqa: BLE001 - publishing never breaks the build
                         self.publish_error = f"{type(e).__name__}: {e}"[:300]
+                self._bias_sync(snap)
             except Exception as e:  # surfaced in the status and the build log (live/build_watch.py), never hidden
                 self.build_error = f"{type(e).__name__}: {e}"[:300]
             with self.lock:
@@ -655,7 +656,7 @@ class LiveSource:
                   "facts_asof": None if snap is None else snap["asof"].isoformat(), "facts_building": self.building,
                   "facts_error": self.build_error, "fact_revisions": self.revisions[-5:],
                   "fact_revision_count": sum(r["count"] for r in self.revisions), "consistency": self.consistency,
-                  "source_conflicts": self.conflicts, "definition": LIVE_DEFINITION,
+                  "source_conflicts": self.conflicts, "definition": LIVE_DEFINITION, "bias_sync": getattr(self, "bias_sync", None),
                   "regime_version": definition.REGIME_VERSION[LIVE_DEFINITION], "gated_end": self.gated_end.isoformat(),
                   "last_session_bar_close": None if self.last_session_open is None
                   else (self.last_session_open + MINUTE).isoformat(),
@@ -821,6 +822,49 @@ class LiveSource:
         mtf = snap["source"]["mtf"]
         regime = {**mtf.get("regime", {}), **mtf.get("regime_x", {}), **snap["source"].get("regime", {})}  # regime-0.2 wins
         return {"status": "ready", "days": days, **trader_view.record(trades, regime)}
+
+    BIAS_SYNC_S = 60
+
+    def _bias_sync(self, snap: dict) -> None:
+        """Doc 106: this market's regime labels into market_bias_runs (runs only), at most once a minute. The first
+        sync after a start writes the whole history the chart holds; later ones only what changed. Never breaks a build."""
+        now = time.monotonic()
+        if now - getattr(self, "_bias_synced", -1e9) < self.BIAS_SYNC_S or "mtf" not in snap["source"]:
+            return
+        self._bias_synced = now
+        try:
+            from bots.tradegenome_sentinel.alerts import store as alert_store
+            from bots.tradegenome_sentinel.context import bias_record
+            from bots.tradegenome_sentinel.store import instrument_bars
+            from bots.tradegenome_sentinel.store.db import connect
+            mtf = snap["source"]["mtf"]
+            regime = {**mtf.get("regime", {}), **mtf.get("regime_x", {}), **snap["source"].get("regime", {})}
+            if getattr(self, "_bias_conn", None) is None:
+                self._bias_conn = connect()
+            conn = self._bias_conn
+            iid = instrument_bars.instrument_id(conn, alert_store.MARKETS[self.profile.key].pair)
+            self.bias_sync = {"at": datetime.now(UTC).isoformat(timespec="seconds"), "written": bias_record.sync(conn, iid, regime), "error": None}
+        except Exception as e:  # noqa: BLE001 - the store may be away: said in the status, retried next minute
+            self.bias_sync = {"at": datetime.now(UTC).isoformat(timespec="seconds"), "error": f"{type(e).__name__}: {e}"[:200]}
+            try:
+                self._bias_conn.close()
+            except Exception:  # noqa: BLE001
+                pass
+            self._bias_conn = None
+
+    def bias_at(self, at_ms: list[int]) -> dict:
+        """The labels known at each instant (rows closed at or before it, never later ones) for every timeframe, from
+        this viewer's own regime rows — the same rows /api/live/bias reads now, so a setup's recorded bias equals the
+        chart's (doc 106). Read-only."""
+        from bots.tradegenome_sentinel.context import trader_view
+        snap = self.snap
+        if snap is None or "mtf" not in snap["source"]:
+            return {"status": "pending"}
+        mtf = snap["source"]["mtf"]
+        regime = {**mtf.get("regime", {}), **mtf.get("regime_x", {}), **snap["source"].get("regime", {})}  # as record_view
+        first = min((rows[0]["at_ms"] for rows in regime.values() if rows), default=None)
+        return {"status": "ready", "first_ms": first,
+                "at": {str(ms): [trader_view.row(tf, regime.get(tf, []), ms // 1000) for tf in trader_view.ORDER] for ms in at_ms}}
 
     def session_view(self, status: dict, forming: dict) -> dict:
         """Market-session state beside feed freshness (epoch seconds, like the view's other times). `latest_price` is
