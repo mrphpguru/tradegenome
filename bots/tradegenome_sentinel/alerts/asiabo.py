@@ -137,6 +137,8 @@ def day(P: dict, d: date) -> dict:
     key = f"asiabo|{d.isoformat()}"
     base = {"key": key, "day": d.isoformat(), "box_from": L0, "box_to": B, "entry_end": sig_end, "exit_at": t_exit}
     a, b = _idx(P, L0), _idx(P, B)
+    if not t1 or t1[-1] + M1 < B:  # the box is complete only once 06:00 London has come (9 Dec: a card went out at 10:19 IST)
+        return base | {"stage": "forming"}
     if b - a < BOX_MIN_SHARE * (B - L0) / M1:
         return base | {"stage": "hole" if t1 and t1[-1] >= B - M1 else "forming"}
     hi, lo = max(P["H"][a:b]), min(P["L"][a:b])

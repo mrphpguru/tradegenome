@@ -184,3 +184,9 @@ def test_setups_carry_the_clock_exit_to_auto(tmp_path, monkeypatch):
                                                                       "at_utc": "2026-12-09T06:10:00+00:00", "notified": {}}] if mk is m else [])
     got = core.setups("xau")
     assert got and got[0]["exit_at_ms"] == 1796832000000 and got[0]["target"] is None and got[0]["engine"] == "asiabo"
+
+
+def test_the_box_waits_for_06_00_london(P):
+    d = date(2026, 10, 8)
+    early = {t: (P["O"][i], P["H"][i], P["L"][i], P["C"][i]) for i, t in enumerate(P["t1"]) if t < asiabo.wall(d, 4 * 60 + 50)}
+    assert asiabo.day(asiabo.prep(early), d)["stage"] == "forming", "80 % of the box minutes is not a finished box"
