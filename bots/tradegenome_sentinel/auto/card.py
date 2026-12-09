@@ -122,7 +122,7 @@ def place_rows(rows: list[dict], offers: dict) -> list[list[dict]]:
     for r in rows:
         o = offers.get(_oid(r))
         if o and o.get("state") == "offered":
-            out.append([{"text": f"▶ Place {o['label']} (PIN)", "callback_data": f"ap|{o['id']}"}])
+            out.append([{"text": f"▶ Take it · {o['label']} (PIN)", "callback_data": f"ap|{o['id']}"}])
     return out
 
 

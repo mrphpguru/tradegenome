@@ -207,6 +207,8 @@ class Runner:
                 O.save(book, self.offers_path)  # at once: the next pass must see it was acted on
                 moved.add(o["id"])
                 print("AUTO place", o["id"], o["label"], book[o["id"]]["state"], book[o["id"]].get("note"), flush=True)
+                if book[o["id"]]["state"] in ("placed", "resting"):
+                    self._took(o)
             O.done(a)
         for k, o in list(book.items()):
             if o["state"] == "offered" and now_ms > int(o["expires_ms"]):
@@ -221,6 +223,18 @@ class Runner:
         if moved:
             O.save(book, self.offers_path)
         return [r for r in self.log.rows if oid(r) in moved]
+
+    @staticmethod
+    def _took(o: dict) -> None:
+        """▶ Take it placed the trade: the card's decision is Took (owner 9 Dec 2026: one question per card)."""
+        try:
+            from bots.tradegenome_sentinel.auto import card  # noqa: PLC0415
+            from bots.tradegenome_sentinel.decisions import core as decisions  # noqa: PLC0415
+            row = card.ready_row(o["market"], o["signal"]["engine"], str(o["signal"]["key"]))
+            if row and decisions.chosen(row["id"]) != "took":
+                decisions.record(o["market"], row, "took", text="▶ Take it (One-click)", source="one_click")
+        except Exception as e:  # noqa: BLE001 - the trade is placed either way; only the record is missing
+            print("AUTO took record failed", repr(e)[:200], flush=True)
 
     def tell(self, new: list[dict]) -> None:
         """Hand the card updates to the card worker (never blocks a decision or a ▶ Place: Telegram can take 15 s or

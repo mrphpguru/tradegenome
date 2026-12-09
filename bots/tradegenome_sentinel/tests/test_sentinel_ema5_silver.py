@@ -65,7 +65,7 @@ def test_silver_paper_trade_fee_size_and_four_decimals():
 def test_gold_silver_and_crude_run_ema5_and_silver_runs_nothing_else(tmp_path):
     assert store.MARKETS["xag"].live_dir is not None and store.on_market(store.MARKETS["xag"]) == ("ema5",)
     assert store.on_market(store.MARKETS["cl"]) == ("ema5",)  # 85_EMA5_CRUDE.md
-    assert store.on_market(store.MARKETS["xau"]) == ("ema5", "emabuy", "trend200")
+    assert store.on_market(store.MARKETS["xau"]) == ("ema5", "emabuy", "trend200", "asiabo")
     assert all(not store.on_market(store.MARKETS[k]) for k in ("natgas", "btc", "eth", "nifty"))
     m = replace(store.MARKETS["xag"], live_dir=tmp_path / "live")
     s = store.load(m, tmp_path / "alerts")["settings"]
@@ -93,8 +93,8 @@ def test_loop_silver_ready_and_result_in_silver_units(tmp_path, monkeypatch):
     loop.pass_ema5(m, st, s, end(len(rows)), root, minutes_of(rows))
     rows.append(("46.82", "46.83", "46.70", "46.72"))  # confirm: 0.10 below the return close (needs 0.01)
     loop.pass_ema5(m, st, s, end(len(rows)), root, minutes_of(rows))
-    ready = [t for t in sent if "EMA5 setup ready" in t]
-    assert ready and "🔴 SELL SILVER: EMA5 setup ready" in ready[0] and "SL ≈ 47.23" in ready[0]  # setup high 47.20 + 0.03
+    ready = [t for t in sent if "🔴 SELL SILVER · EMA5" in t]  # the short card (owner 9 Dec 2026)
+    assert ready and "Grade: not set yet" in ready[0] and "SL 47.23" in ready[0]  # setup high 47.20 + 0.03; no silver recipe
     assert st["ema5"]["trades"][0]["market"] == "xag"
     rows += [("46.72", "46.72", "46.10", "46.15")]  # entry 46.72, risk 0.51, target 46.21
     loop.pass_ema5(m, st, s, end(len(rows)), root, minutes_of(rows))

@@ -58,16 +58,20 @@ def mark(m: store.Market, at_ms: int, tf: str | None = None, levels=(), names=()
 
 def fire(m: store.Market, kind: str, title: str, text: str, url: str, root: Path, push: bool = True,
          settings: dict | None = None, now: datetime | None = None, where: dict | None = None, card: dict | None = None,
-         **ids) -> dict:
+         brief: dict | None = None, **ids) -> dict:
     """Record one alert and push it through the switched-on channels. Not pushed (recorded, listed on the page): a
     late setup, while alerts are paused, or with both channels off. `settings` None = every channel (health).
     `where` (mark()) = the candle and levels the page marks on "show"; its link replaces `url`.
     `card` = a strategy step under the card rule (alerts/cards.py, 86_ALERT_CARDS.md): one Telegram card per setup,
     edited at each step, with the step as a reply under it; silent before the setup is ready."""
-    bias = setup_bias(m, kind, title, card, ids, now) if card and card.get("ready") else None
-    if bias is not None:  # doc 106: every setup carries the bias of its moment (a fact, never a filter)
-        text = f"{text}\n{bias['line']}"
-        ids = {**ids, "bias": {k: v for k, v in bias.items() if k != "line"}}
+    bias = setup_bias(m, kind, title, card, ids, now, brief) if card and card.get("ready") else None
+    if bias is not None:  # doc 106: every setup carries the bias of its moment; the grade where its cell has a recipe
+        ids = {**ids, "bias": {k: v for k, v in bias.items() if k not in ("line", "grade")}, "grade": bias["grade"]}
+        if brief:  # the short card (owner 9 Dec 2026): the long text stays on the record for the page and the story
+            ids["detail"] = text
+            text = cards.brief_text(m.label, brief, bias["grade"], bias["line"], now)
+        else:
+            text = f"{text}\n{bias['line']}"
     if where:
         url = where["url"]
         ids = {"at_ms": where["at_ms"], "tf": where["tf"], "levels": where["levels"], "level_names": where.get("level_names") or [],
@@ -110,15 +114,15 @@ def fire(m: store.Market, kind: str, title: str, text: str, url: str, root: Path
 BIAS_KINDS = ("ema5", "emabuy", "trend200", "ngfvg", "asiabo", "rsi5232")  # every strategy's setup (doc 106)
 
 
-def setup_bias(m: store.Market, kind: str, title: str, card: dict, ids: dict, now: datetime | None) -> dict | None:
-    """The bias when a strategy's setup card goes out (its ready step): the chart's own labels (/api/live/bias),
-    saved in setup_biases once per setup. A read or write failure leaves the line "not known"; the alert never waits
-    more than BIAS_TIMEOUT_S."""
-    from bots.tradegenome_sentinel.context import bias_record
+def setup_bias(m: store.Market, kind: str, title: str, card: dict, ids: dict, now: datetime | None, brief: dict | None = None) -> dict | None:
+    """The bias when a strategy's setup card goes out (its ready step): the chart's own labels (/api/live/bias), the
+    cell's grade (config/setup_grades.json), saved in setup_biases once per setup. A read or write failure leaves
+    "Bias: not known"; the alert never waits more than BIAS_TIMEOUT_S."""
+    from bots.tradegenome_sentinel.context import bias_record, setup_grade
     from bots.tradegenome_sentinel.decisions import core as decisions
     if kind not in BIAS_KINDS:
         return None
-    side = "short" if " SELL" in title else "long" if " BUY" in title else None
+    side = (brief or {}).get("side") or ("short" if " SELL" in title else "long" if " BUY" in title else None)
     key = ids.get(decisions.KEYS.get(kind, ""), card.get("id"))
     at_ms = int((now or datetime.now(UTC)).timestamp() * 1000)
     snap = None
@@ -129,15 +133,22 @@ def setup_bias(m: store.Market, kind: str, title: str, card: dict, ids: dict, no
             snap = bias_record.snapshot(view["rows"])
     except Exception as e:  # noqa: BLE001
         log("BIAS", m.key, f"read failed: {type(e).__name__}: {e}"[:200])
+    stop_pts = None
+    try:
+        stop_pts = abs(float(brief["entry"]) - float(brief["stop"])) if brief and brief.get("entry") is not None and brief.get("stop") is not None else None
+    except (TypeError, ValueError):
+        pass
+    g = setup_grade.grade(kind, m.key, side, at_ms, stop_pts, snap)
     out = {"line": bias_record.line(snap, side), "side": side, "relation": bias_record.relation(side, snap) if snap else None,
-           **(snap or {"bias": None})}
+           "grade": g, **(snap or {"bias": None})}
     if snap is not None:
         try:
             from bots.tradegenome_sentinel.store import instrument_bars
             from bots.tradegenome_sentinel.store.db import connect
             conn = connect()
             try:
-                bias_record.save_setup(conn, kind, instrument_bars.instrument_id(conn, m.pair), str(key), at_ms, side, snap, "live")
+                bias_record.save_setup(conn, kind, instrument_bars.instrument_id(conn, m.pair), str(key), at_ms, side, snap, "live",
+                                       grade=(g or {}).get("grade"))
             finally:
                 conn.close()
         except Exception as e:  # noqa: BLE001 - the card still carries it
@@ -348,11 +359,15 @@ def pass_ema5(m: store.Market, state: dict, s: dict, now: datetime, root: Path, 
         fresh = now_ms - (r["conf_ms"] + ema5.STEP) <= EMA5_LATE.total_seconds() * 1000
         overlap = any(t["status"] in ("waiting", "open") and not t["overlap"] for t in st["trades"])
         tag = ema200_tag(m, now, r["entry_ms"])
+        tr0 = ema5.open_trade(r, es, overlap, m.key)
         if fresh:
-            st["trades"] = [*st["trades"], ema5.open_trade(r, es, overlap, m.key) | {"ema200": tag}][-200:]
+            st["trades"] = [*st["trades"], tr0 | {"ema200": tag}][-200:]
+        lv = ema5.levels(tr0, r["conf_close"])
         fire(m, "ema5", f"TradeGenome · {m.label} {ema5.word(r['side'])} · EMA5 setup", ema5.ready_text(m.label, r, es, overlap, tag),
              None, root, push=fresh, settings=s, now=now, where=mark(m, r["conf_ms"], "3M", [str(r["conf_close"])], ["Confirm close"]),
-             ema5_key=ema5.key(r), event="ready", ema200=tag, card=ema5_card(m, r, "Setup ready", ready=True))
+             ema5_key=ema5.key(r), event="ready", ema200=tag, card=ema5_card(m, r, "Setup ready", ready=True),
+             brief={"side": r["side"], "name": "EMA5", "entry": r["conf_close"], "approx": True, "dp": m.dp,
+                    "stop": lv[0] if lv else None, "target": lv[1] if lv else None, "note": None if lv else "SL not beyond the entry: void"})
     if pending and es["heads_up"] and ema5.side_on(es, pending["side"]):
         k = "H|" + ema5.key(pending)
         if k not in sent:
@@ -549,7 +564,11 @@ def pass_emabuy(m: store.Market, state: dict, s: dict, now: datetime, root: Path
             st["trades"] = [*st["trades"], emabuy.open_trade(r, es, overlap)][-200:]
         fire(m, "emabuy", f"TradeGenome · {m.label} BUY · {emabuy.NAME} setup", emabuy.ready_text(m.label, r, es, overlap), None, root,
              push=fresh, settings=s, now=now, where=mark(m, r["conf_ms"], "15M", [str(r["conf_close"])], ["Confirm close"]),
-             emabuy_key=emabuy.key(r), event="ready", card=emabuy_card(m, r, "Setup ready", ready=True))
+             emabuy_key=emabuy.key(r), event="ready", card=emabuy_card(m, r, "Setup ready", ready=True),
+             brief={"side": "long", "name": emabuy.NAME, "entry": r["conf_close"], "approx": True, "dp": m.dp,
+                    "stop": r["setup_extreme"] - Decimal(es["stop_buffer"]),
+                    "target": None if es["trail"] else r["conf_close"] + (r["conf_close"] - r["setup_extreme"] + Decimal(es["stop_buffer"])),
+                    "note": "trails from 1R" if es["trail"] else None})
     if pending and es["heads_up"]:
         k = "H|" + emabuy.key(pending)
         if k not in sent:
@@ -629,7 +648,9 @@ def pass_ngfvg(m: store.Market, state: dict, s: dict, now: datetime, root: Path,
         levels = [x["entry"], x["stop"], x["target"]]
         if x["stage"] == "dead" and x["touch_ms"] < x["open_ms"] and f"{x['key']}|setup" not in sent:
             continue
-        send("setup", x, x["ready"], eng.setup_text(m.label, x, x["ready"]), "3M", levels)
+        send("setup", x, x["ready"], eng.setup_text(m.label, x, x["ready"]), "3M", levels,
+             brief={"side": x["side"], "name": ngfvg.NAME, "entry": x["entry"], "stop": x["stop"], "target": x["target"], "dp": m.dp,
+                    "note": "limit order", "take_by_ms": now_ms + 30 * 60_000})
         if x["stage"] == "setup" and x["ready"] < x["open_ms"] <= newest + 60_000:
             send("place", x, x["open_ms"], eng.place_text(m.label, x), "3M", levels)
         window = eng.report_window(x["open_ms"])
@@ -733,7 +754,9 @@ def pass_trend200(m: store.Market, state: dict, s: dict, now: datetime, root: Pa
         if x["stage"] in ("weak", "stop"):
             send("no trade", x, broke, trend200.no_trade_text(m.label, x), "15M", [x["level"], x.get("stop")], names=["Line", "SL"])
             continue
-        send("ready", x, broke, trend200.ready_text(m.label, x), "15M", [x["level"], x.get("stop")], names=["Line", "SL"])
+        send("ready", x, broke, trend200.ready_text(m.label, x), "15M", [x["level"], x.get("stop")], names=["Line", "SL"],
+             brief={"side": x["side"], "name": trend200.NAME, "entry": x.get("entry", x.get("entry_est")), "approx": x.get("entry") is None,
+                    "stop": x.get("stop"), "target": None, "dp": m.dp, "note": "no target · steps from +1R"})
         if x["stage"] == "waiting":
             continue
         send("filled", x, x["entry_ms"], trend200.filled_text(m.label, x), "1M", [x["entry"], x["stop"]], names=["Entry", "SL"])
@@ -808,7 +831,9 @@ def pass_asiabo(m: store.Market, state: dict, s: dict, now: datetime, root: Path
             continue
         if x.get("entry") is None:
             continue
-        send("ready", x, x["entry_ms"], asiabo.ready_text(m.label, x), "1M", [x["entry"], x["stop"]], ["Entry", "SL"])
+        send("ready", x, x["entry_ms"], asiabo.ready_text(m.label, x), "1M", [x["entry"], x["stop"]], ["Entry", "SL"],
+             brief={"side": x["side"], "name": asiabo.NAME, "entry": x["entry"], "stop": x["stop"], "target": None, "dp": m.dp,
+                    "note": f"no target · out {asiabo.hm(x['exit_at'])} IST"})
         if (x["stage"] == "closed" and x["exit_kind"] == "time") or (x["stage"] == "open" and now_ms >= x["exit_at"]):
             send("time exit", x, x["exit_at"], asiabo.time_exit_text(m.label, x), "1M", [x["entry"], x["stop"]], ["Entry", "SL"])
         if x["stage"] == "closed":

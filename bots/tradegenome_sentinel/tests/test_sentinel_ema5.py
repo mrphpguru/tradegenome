@@ -110,7 +110,7 @@ def test_loop_heads_up_ready_result_each_once(tmp_path, monkeypatch):
     assert len(sent) == 1  # nothing new: never twice
     rows.append(("98.8", "98.9", "98.2", "98.3"))  # confirm 0.50 below
     loop.pass_ema5(m, st, s, end(len(rows)), root, minutes_of(rows))
-    assert len(sent) == 2 and "EMA5 setup ready" in sent[1] and "SL ≈ 108.30" in sent[1] and "🔴 SELL " in sent[1]
+    assert len(sent) == 2 and "🔴 SELL GOLD · EMA5 · Grade" in sent[1] and "SL 108.30 (10.00) · TP 88.30" in sent[1]  # the short card (9 Dec)
     assert st["ema5"]["trades"][0]["status"] == "waiting"
     rows += [("98.3", "98.4", "93", "93.5"), ("93.5", "93.6", "88", "88.4")]  # entry 98.30, target 88.30
     loop.pass_ema5(m, st, s, end(len(rows)), root, minutes_of(rows))
@@ -372,7 +372,8 @@ def test_loop_records_the_ema200_tag_on_the_setup_trade_and_result(tmp_path, mon
     loop.pass_ema5(m, st, s, end(len(rows)), root, minutes_of(rows))
     rows += [("101", "101", "98.7", "98.8"), ("98.8", "98.9", "98.2", "98.3")]
     loop.pass_ema5(m, st, s, end(len(rows)), root, minutes_of(rows))
-    assert "15M EMA200: BELOW (15M close 98.00, EMA200 99.50, 1.20 ATR below)" in sent[-1]
+    ready = next(r for r in store.fired(m, root) if r.get("event") == "ready")
+    assert "15M EMA200: BELOW (15M close 98.00, EMA200 99.50, 1.20 ATR below)" in ready["detail"]  # the long text stays on the record
     assert st["ema5"]["trades"][0]["ema200"] == fake
     rows += [("98.3", "98.4", "93", "93.5"), ("93.5", "93.6", "88", "88.4")]
     loop.pass_ema5(m, st, s, end(len(rows)), root, minutes_of(rows))

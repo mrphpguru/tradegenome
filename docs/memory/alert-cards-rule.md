@@ -22,3 +22,8 @@ Tested live on the real bot with a TEST card (ids 1406–1408).
 **Why:** the steps of one setup arrived as unrelated messages and the owner could not tell which belonged together.
 **How to apply:** any new strategy or new step message must pass a `card` to fire(). Non-strategy alerts (own trade
 levels, key levels, price alerts, account, health) stay single messages. Related: [[trade-decisions]], [[ema5-near-research]].
+
+**9 Dec 2026 (owner):** the ready step is a SHORT card for every strategy and market (doc 106 §6): what + Grade ·
+numbers · Take by · Why; long text kept as `detail`. A new strategy passes `brief=` at its ready fire. Buttons: ✅ Took
+it / ✋ Skip (+ one-tap reason); ▶ Take it (PIN) records Took. Grades only from `config/setup_grades.json` per
+strategy × market.

@@ -33,10 +33,20 @@ def asks(row: dict) -> bool:
     return row.get("event") in ASK_EVENTS.get(kind, ())
 
 
+SKIP_REASONS = (("busy", "busy"), ("view", "my view"), ("bias", "bias against"), ("risk", "risk / size"), ("other", "other"))
+
+
 def keyboard(row_id: str, chosen: str | None = None) -> dict:
-    mark = lambda a, word: f"✓ {word}" if a == chosen else word  # noqa: E731
-    return {"inline_keyboard": [[{"text": mark("left", "Left"), "callback_data": f"left|{row_id}"},
-                                 {"text": mark("took", "Took it"), "callback_data": f"took|{row_id}"}]]}
+    """One question per card (owner 9 Dec 2026): ✅ Took it (by hand) or ✋ Skip; a One-click ▶ Take it (PIN) row is added
+    above by the auto job. Skip = the old Left (same record)."""
+    mark = lambda a, icon, word: f"✓ {word}" if a == chosen else f"{icon} {word}"  # noqa: E731
+    return {"inline_keyboard": [[{"text": mark("took", "✅", "Took it"), "callback_data": f"took|{row_id}"},
+                                 {"text": mark("left", "✋", "Skip"), "callback_data": f"left|{row_id}"}]]}
+
+
+def skip_reasons(row_id: str) -> dict:
+    return {"inline_keyboard": [[{"text": w, "callback_data": f"lr|{k}|{row_id}"} for k, w in SKIP_REASONS[:3]],
+                                [{"text": w, "callback_data": f"lr|{k}|{row_id}"} for k, w in SKIP_REASONS[3:]]]}
 
 
 def trade_of(row: dict) -> tuple[str, str] | None:

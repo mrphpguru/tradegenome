@@ -162,13 +162,26 @@ class Listener:
         if str((msg.get("chat") or {}).get("id")) != self.chat:
             return
         action, _, row_id = str(cb.get("data")).partition("|")
+        if action == "lr":  # ✋ Skip's one-tap reason (owner 9 Dec 2026)
+            code, _, row_id = row_id.partition("|")
+            found = core.find_row(row_id, self.alerts_root)
+            word = dict(core.SKIP_REASONS).get(code, code)
+            if found and core.trade_of(found[1]):
+                core.record(found[0], found[1], "left", text=f"reason: {word}", root=self.root)
+            self.api(self.token, "answerCallbackQuery", {"callback_query_id": cb["id"], "text": f"Saved: skipped · {word}"})
+            try:
+                self.api(self.token, "editMessageText", {"chat_id": self.chat, "message_id": str(msg["message_id"]),
+                                                         "text": f"✋ SKIPPED · {word}"})
+            except urllib.error.HTTPError:
+                pass
+            return
         found = core.find_row(row_id, self.alerts_root) if action in core.ACTIONS else None
         if not found or not core.trade_of(found[1]):
             self.api(self.token, "answerCallbackQuery", {"callback_query_id": cb["id"], "text": "Not saved: I could not find that trade."})
             return
         market, row = found
         core.record(market, row, action, root=self.root)
-        word = "LEFT" if action == "left" else "TOOK"
+        word = "SKIPPED" if action == "left" else "TOOK"
         self.api(self.token, "answerCallbackQuery", {"callback_query_id": cb["id"], "text": f"Saved: {word}"})
         try:
             kb = core.keyboard(row_id, action)  # the ✓ on the pressed button; the rows under it (📈 Show on chart) stay
@@ -176,6 +189,9 @@ class Listener:
             self.api(self.token, "editMessageReplyMarkup", {"chat_id": self.chat, "message_id": str(msg["message_id"]), "reply_markup": json.dumps(kb)})
         except urllib.error.HTTPError:
             pass  # Telegram answers 400 "message is not modified" when the same button is pressed again; the decision is saved
+        if action == "left":  # one tap for the reason; a typed reply still works
+            self.say(f"✋ Skipped. Why? (one tap)\nRef: {row_id}", msg["message_id"], core.skip_reasons(row_id))
+            return
         self.say(f"Saved: {word}, {describe(market, row)}.\nReply to this message with your reason.\nRef: {row_id}", msg["message_id"])
 
     def row_for_reply(self, replied: dict) -> tuple[str, dict] | None:

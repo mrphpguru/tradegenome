@@ -34,3 +34,11 @@ def pytest_collection_modifyitems(config, items):
     for item in items:
         if "slow" in item.keywords:
             item.add_marker(skip)
+
+
+@pytest.fixture(autouse=True)
+def _no_live_bias(monkeypatch):
+    """Doc 106: a setup card reads the chart's live bias over HTTP. Tests never reach a running viewer: the read answers
+    "not ready" (the card says "Bias: not known") unless a test supplies its own."""
+    from bots.tradegenome_sentinel.status import bias as tg_bias
+    monkeypatch.setattr(tg_bias, "fetch", lambda port, timeout=None: {"status": "error", "error": "test"})

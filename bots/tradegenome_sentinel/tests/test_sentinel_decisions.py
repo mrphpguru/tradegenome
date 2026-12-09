@@ -49,9 +49,11 @@ def test_button_saves_the_decision_against_that_trade(tmp_path):
     press(me, "left|ema5-1-a")
     d = core.load(droot)
     assert len(d) == 1 and d[0]["action"] == "left" and d[0]["market"] == "xau" and d[0]["engine"] == "ema5" and d[0]["key"] == "short|1" and d[0]["side"] == "SELL"
-    assert "Saved: LEFT, GOLD SELL EMA5" in said(calls)[0] and "Ref: ema5-1-a" in said(calls)[0]
+    assert "✋ Skipped. Why? (one tap)" in said(calls)[0] and "Ref: ema5-1-a" in said(calls)[0]  # owner 9 Dec: one-tap reason
     marks = [json.loads(p["reply_markup"]) for m, p in calls if m == "editMessageReplyMarkup"]
-    assert marks[0]["inline_keyboard"][0][0]["text"] == "✓ Left"
+    assert marks[0]["inline_keyboard"][0][1]["text"] == "✓ Skip"
+    press(me, "lr|busy|ema5-1-a")
+    assert core.load(droot)[-1]["text"] == "reason: busy" and core.load(droot)[-1]["action"] == "left"
     press(me, "took|ema5-1-a")  # changed the mind: the newest counts
     assert core.trades(droot, aroot)[0]["action"] == "took"
 
@@ -184,7 +186,7 @@ def test_a_setup_message_carries_the_buttons_and_only_then(tmp_path, monkeypatch
     loop.fire(GOLD, "ema5", "t", "x", None, tmp_path, ema5_key="short|1", event="ready")
     loop.fire(GOLD, "ema5", "t", "x", None, tmp_path, ema5_key="short|1", event="heads_up")
     rows = store.fired(GOLD, tmp_path)
-    assert got[0]["inline_keyboard"][0][0]["callback_data"] == f"left|{rows[0]['id']}" and got[1] is None and rows[0]["ask"] and "ask" not in rows[1]
+    assert got[0]["inline_keyboard"][0][1]["callback_data"] == f"left|{rows[0]['id']}" and got[1] is None and rows[0]["ask"] and "ask" not in rows[1]
     assert len(got[0]["inline_keyboard"][0][1]["callback_data"]) <= 64
 
 
@@ -294,4 +296,4 @@ def test_pressing_left_keeps_the_show_on_chart_row(tmp_path):
     me.handle({"callback_query": {"id": "c", "data": "left|ema5-1-a", "message": {"message_id": 7, "chat": {"id": int(CHAT)},
                "reply_markup": {"inline_keyboard": [[{"text": "Left"}, {"text": "Took it"}], show]}}}})
     kb = [json.loads(p["reply_markup"]) for m, p in calls if m == "editMessageReplyMarkup"][0]["inline_keyboard"]
-    assert kb[0][0]["text"] == "✓ Left" and kb[1] == show
+    assert kb[0][1]["text"] == "✓ Skip" and kb[1] == show

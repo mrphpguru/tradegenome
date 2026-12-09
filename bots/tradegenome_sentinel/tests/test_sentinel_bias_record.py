@@ -116,10 +116,27 @@ def test_a_setup_card_carries_the_bias_line(monkeypatch, tmp_path):
     from bots.tradegenome_sentinel.alerts import __main__ as A
     from bots.tradegenome_sentinel.alerts import store
     s = snap_of({"4H": "trending_down", "1H": "trending_down", "30M": "trending_down", "15M": "ranging"})
-    monkeypatch.setattr(A, "setup_bias", lambda m, kind, title, card, ids, now: {"line": br.line(s, "short"), "relation": "with", **s})
+    monkeypatch.setattr(A, "setup_bias", lambda m, kind, title, card, ids, now, brief=None: {"line": br.line(s, "short"), "relation": "with", "grade": None, **s})
     monkeypatch.setattr(A.cards, "post", lambda *a, **k: {"card": "ema5|short|1", "telegram": "sent"})
     row_ = A.fire(store.MARKETS["xau"], "ema5", "TradeGenome · GOLD SELL · EMA5 setup", "ready", None, tmp_path,
                   card={"id": "ema5|short|1", "head": "h", "step": "Setup ready", "ready": True}, ema5_key="short|1")
     assert row_["text"].endswith("🧭 Bias SHORT 3/4 · with the sell · 4H down · 1H down") and row_["bias"]["relation"] == "with"
     row2 = A.fire(store.MARKETS["xau"], "ema5", "t", "result", None, tmp_path, card={"id": "ema5|short|1", "step": "Result", "after": True})
     assert "Bias" not in row2["text"], "only the ready step"
+
+
+def test_setup_grade():
+    from datetime import UTC, datetime
+    from bots.tradegenome_sentinel.context import setup_grade as G
+    eve = int(datetime(2026, 12, 9, 14, 40, tzinfo=UTC).timestamp() * 1000)  # 20:10 IST
+    morn = int(datetime(2026, 12, 9, 3, 30, tzinfo=UTC).timestamp() * 1000)  # 09:00 IST
+    down = snap_of({"1D": "trending_down", "4H": "trending_down", "1H": "trending_down", "30M": "trending_down", "15M": "ranging"})
+    wait = snap_of({"1D": "trending_up", "4H": "ranging", "1H": "ranging", "30M": "ranging", "15M": "ranging"})
+    a = G.grade("ema5", "xau", "short", eve, 15.0, down)
+    assert a == {"grade": "A", "why": "in 18–22 IST · bias with · 1D ↓ 4H ↓ · busy"}
+    assert G.grade("ema5", "xau", "short", eve, 9.0, down)["grade"] == "B", "quiet evening is B"
+    assert G.grade("ema5", "xau", "short", morn, 15.0, down)["grade"] == "B"
+    assert G.grade("ema5", "xau", "short", morn, 16.4, wait) == {"grade": "C", "why": "outside its hours · bias WAIT · 1D ↑ 4H ↔ · busy"}
+    assert G.grade("ema5", "xau", "long", eve, 15.0, down)["grade"] == "B"
+    assert G.grade("ema5", "cl", "short", eve, 0.5, down) is None, "no recipe: nothing borrowed from gold"
+    assert G.grade("ngfvg", "natgas", "short", eve, 0.01, down) is None

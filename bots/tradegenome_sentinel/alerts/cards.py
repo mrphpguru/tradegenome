@@ -113,6 +113,33 @@ def keyboard(c: dict, url: str | None, notify) -> dict | None:
     return notify.with_show(kb, notify.phone_url(url)) if url else kb
 
 
+TAKE_MINUTES = 5  # = auto/offers.MARKET_EXPIRE_MS: the ▶ Place offer's time on a market entry
+
+
+def _p(v, dp: int) -> str:
+    return f"{float(v):.{dp}f}"
+
+
+def brief_text(label: str, b: dict, grade: dict | None, bias_line: str, now=None) -> str:
+    """The short ready card (owner 9 Dec 2026: "clear and readable in one short, as time matters"), one layout for every
+    strategy and market: what + grade · the numbers · until when · why. `b`: side, name, entry, stop, target (None = no
+    fixed target), note (the strategy's own exit / order kind), dp, take_by_ms (default now + TAKE_MINUTES)."""
+    dp = int(b.get("dp", 2))
+    word = "🔴 SELL" if b.get("side") == "short" else "🟢 BUY"
+    head = f"{word} {label} · {b['name']} · " + (f"Grade {grade['grade']}" if grade else "Grade: not set yet")
+    nums = []
+    if b.get("entry") is not None:
+        nums.append(f"Entry {'≈ ' if b.get('approx') else ''}{_p(b['entry'], dp)}")
+    if b.get("stop") is not None:
+        dist = f" ({abs(float(b['entry']) - float(b['stop'])):.{dp}f})" if b.get("entry") is not None else ""
+        nums.append(f"SL {_p(b['stop'], dp)}{dist}")
+    nums.append(f"TP {_p(b['target'], dp)}" if b.get("target") is not None else (b.get("note") or "no target"))
+    by = b.get("take_by_ms") or (int(((now or datetime.now(UTC)).timestamp()) * 1000) + TAKE_MINUTES * 60_000)
+    when = f"Take by {hm(by)}" + (f" · {b['note']}" if b.get("note") and b.get("target") is not None else "")
+    why = f"Why {grade['grade']}: {grade['why']}" if grade else bias_line
+    return "\n".join([head, " · ".join(nums), when, why])
+
+
 def render(c: dict) -> str:
     """The card: its head, one line per step (✓ done, ● newest, ✕ ended), then the newest step's full message, then
     the auto job's block when it decided on this setup (it stays at every later step)."""

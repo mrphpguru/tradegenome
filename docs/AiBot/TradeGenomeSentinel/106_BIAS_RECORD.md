@@ -64,3 +64,15 @@ the chart shows (context/trader_view.py `row`).
 
 RSI 52/32 options' Strategies page has its own layout (no condition tables); its cards carry the line and its setups
 are stored. BTC / ETH charts are paused (memory), so their markets sync once their viewers run again.
+
+## 6 · The short card and the grade (owner 9 Dec 2026: "one short, clear card, as time matters"; "a card per strategy and instrument")
+
+- **One layout for every strategy and market** (`alerts/cards.py brief_text`, from each strategy's `brief` at its ready step):
+  `🔴 SELL GOLD · EMA5 · Grade A` / `Entry · SL (distance) · TP or its own exit` / `Take by HH:MM` / `Why A: …` (or the
+  🧭 bias line where there is no grade). The strategy's long text stays on the record (`detail`) for the page and story.
+- **Grade A / B / C per strategy × market** from its own record: `config/setup_grades.json` recipes (window IST hours,
+  busy_pts), `context/setup_grade.py`. No recipe = "Grade: not set yet" — nothing is borrowed from another market. Stored
+  in `setup_biases.grade`. Only `ema5|xau` has a recipe (9 Dec); each other cell gets one after its own analysis with the owner.
+- **One question:** ✅ Took it / ✋ Skip (with a one-tap reason: busy · my view · bias against · risk / size · other), and
+  ▶ Take it (PIN) from the auto job on One-click cells, which records Took itself.
+
