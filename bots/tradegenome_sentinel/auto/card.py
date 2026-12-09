@@ -77,12 +77,15 @@ def money(row: dict, o: dict, size: dict, how: str) -> str:
     if not size.get("risk_wallet"):
         return head
     risk = Decimal(str(size["risk_wallet"]))
+    hr = Decimal(str(size["half_risk_wallet"])) if size.get("half_risk_wallet") else None
     pct = f" ({_num(size['risk_pct_used'])} % of the wallet)" if size.get("risk_pct_used") else ""
-    out = [head, f"   🔻 SL hit → −{c}{risk:.2f}{pct}"]
+    both = lambda v, k: f"{c}{v:.2f}" + (f" full · {c}{v * k:.2f} half" if hr is not None else "")  # noqa: E731
+    k = (hr / risk) if hr is not None and risk else Decimal(0)
+    out = [head + (f" · half {size['half_qty']}" if hr is not None else ""), f"   🔻 SL hit → −{both(risk, k)}{pct}"]
     try:
-        e, sl, tp = (Decimal(str(sig[k])) if sig.get(k) is not None else None for k in ("entry", "stop", "target"))
+        e, sl, tp = (Decimal(str(sig[x])) if sig.get(x) is not None else None for x in ("entry", "stop", "target"))
         if tp is not None and e is not None and sl is not None and e != sl:
-            out.append(f"   🔺 TP hit → +{c}{(risk * abs(tp - e) / abs(e - sl)):.2f}")
+            out.append(f"   🔺 TP hit → +{both(risk * abs(tp - e) / abs(e - sl), k)}")
         else:
             out.append("   🔺 TP: none, the strategy's own exit decides")
     except Exception:  # noqa: BLE001
@@ -96,10 +99,13 @@ def block(rows: list[dict], offers: dict | None = None) -> str:
     master = rows[0]["master"]
     mine = [r for r in rows if _oid(r) in offers]
     if master == "dry":
-        head = "🧪 Auto · DRY RUN: only your ▶ Place sends" if mine else "🧪 Auto · DRY RUN: nothing sent"
+        head = "🧪 Auto · DRY RUN: only your ▶ Full / ▶ Half sends" if mine else "🧪 Auto · DRY RUN: nothing sent"
     else:
         head = "🤖 Auto · LIVE"
-    out = [cards.RULE, head, *[line(r, offers.get(_oid(r))) for r in rows]]
+    def acted(r):  # Full or Half: the one you took tells the story
+        h = offers.get(_oid(r) + "h")
+        return h if h and h.get("state") not in ("offered", "cancelled") else offers.get(_oid(r))
+    out = [cards.RULE, head, *[line(r, acted(r)) for r in rows]]
     nw = sorted({n for r in rows for n in (r.get("not_wired") or [])})
     if nw:
         out.append(f"Not checked yet ({len(nw)}): {', '.join(nw)}")
@@ -133,13 +139,20 @@ def _buttons(r: dict) -> dict | None:
     return notify.with_show(b, notify.phone_url(show)) if show else b
 
 
-def place_rows(rows: list[dict], offers: dict) -> list[list[dict]]:
-    """One ▶ Place button per open offer of this signal."""
+def place_rows(rows: list[dict], offers: dict, grade: str | None = None) -> list[list[dict]]:
+    """▶ Full and ▶ Half per wallet while its offers are open (owner 9 Dec 2026); ⭐ marks the grade's suggestion
+    (A / B → Full, C → Half; no grade → Full)."""
+    star = "half" if grade == "C" else "full"
     out = []
     for r in rows:
-        o = offers.get(_oid(r))
-        if o and o.get("state") == "offered":
-            out.append([{"text": f"▶ Take it · {o['label']} (PIN)", "callback_data": f"ap|{o['id']}"}])
+        row = []
+        for oid_, word in ((_oid(r), "Full"), (_oid(r) + "h", "Half")):
+            o = offers.get(oid_)
+            if o and o.get("state") == "offered":
+                q = o["order"].get("total_quantity")
+                row.append({"text": f"▶ {word} {r['wallet']} {q}{' ⭐' if word.lower() == star else ''} (PIN)", "callback_data": f"ap|{o['id']}"})
+        if row:
+            out.append(row)
     return out
 
 
@@ -157,7 +170,7 @@ def post(market: str, rows: list[dict], root=store.ROOT, offers: dict | None = N
     mid = ((r or {}).get("notified") or {}).get("message_id")
     if r is None or not mid:
         return "no ready message to add to", None, None
-    extra = place_rows(rows, offers)
+    extra = place_rows(rows, offers, ((r or {}).get("grade") or {}).get("grade"))
     card = cards.load(market, root).get(r.get("card") or "") or {}
     if card.get("msg") == mid:  # the ready step IS the card: the block joins the card, so every later re-render keeps it
         cards.set_auto_block(card["id"], block(rows, offers), extra)

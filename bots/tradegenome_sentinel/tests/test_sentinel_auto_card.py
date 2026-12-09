@@ -72,3 +72,20 @@ def test_a_limit_entry_line_says_it_rests_and_when_it_is_cancelled():
     lim = {**SENT, "order": {"order": {"order_type": "limit_order", "price": "83.98", "time_in_force": "good_till_cancel",
                                        "total_quantity": "1"}}}
     assert card.line(lim).startswith("💰 INR · SELL 1 lot · LIMIT @ 83.98, cancelled 05:30 IST if not filled\n   🔻 SL hit → −₹412.50")
+
+
+def test_full_and_half_buttons_with_the_grade_star_and_money():
+    """Owner 9 Dec 2026: ▶ Full and ▶ Half per wallet; ⭐ on the grade's suggestion (A / B Full, C Half)."""
+    sent = {**SENT, "hash": "abcdef123456xyz", "signal": {**SENT["signal"], "entry": "3770", "stop": "3784", "target": "3756"},
+            "size": {**SENT["size"], "half_qty": "0.005", "half_risk_wallet": "206.25"}}
+    full = {"id": "abcdef123456", "state": "offered", "order": {"total_quantity": "0.01"}, "label": "INR 0.01"}
+    half = {"id": "abcdef123456h", "state": "offered", "order": {"total_quantity": "0.005"}, "label": "INR 0.005"}
+    offers = {"abcdef123456": full, "abcdef123456h": half}
+    rows = card.place_rows([sent], offers, "B")
+    assert [b["text"] for b in rows[0]] == ["▶ Full INR 0.01 ⭐ (PIN)", "▶ Half INR 0.005 (PIN)"]
+    assert [b["text"] for b in card.place_rows([sent], offers, "C")[0]] == ["▶ Full INR 0.01 (PIN)", "▶ Half INR 0.005 ⭐ (PIN)"]
+    assert "🔻 SL hit → −₹412.50 full · ₹206.25 half" in card.line(sent)
+    assert "🔺 TP hit → +₹412.50 full · ₹206.25 half" in card.line(sent)
+    b = card.block([sent], {"abcdef123456": {**full, "state": "cancelled", "note": "half chosen"},
+                            "abcdef123456h": {**half, "state": "placed", "qty": "0.005", "avg": "3770.2", "note": "SL 3784 on CoinDCX"}})
+    assert "PLACED SELL 0.005 @ 3770.2" in b, "the half you took tells the story"

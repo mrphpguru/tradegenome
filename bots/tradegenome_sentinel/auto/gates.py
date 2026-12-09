@@ -320,8 +320,11 @@ def plan(sig: dict, market: str, wallet: str, rules: dict, account: dict, qty_ce
             q, by = floor(cap), "your max quantity"
         if q < r.min_qty or q <= 0:
             return {**out, "qty": None, "blocked": "below CoinDCX's smallest order after your max quantity"}
-    out.update({"qty": format(q.normalize(), "f"), "decided_by": by,
-                "risk_wallet": str((q * abs(d(sig["entry"]) - d(sig["stop"])) * (facts.rate if wallet == "INR" and facts.rate else 1)).quantize(Decimal("0.01"), ROUND_DOWN))})
+    per = abs(d(sig["entry"]) - d(sig["stop"])) * (facts.rate if wallet == "INR" and facts.rate else 1)
+    out.update({"qty": format(q.normalize(), "f"), "decided_by": by, "risk_wallet": str((q * per).quantize(Decimal("0.01"), ROUND_DOWN))})
+    half = floor(q / 2)  # owner 9 Dec 2026: a Half button beside Full (grade-led size); only when CoinDCX takes it
+    if half > 0 and half >= r.min_qty:
+        out.update({"half_qty": format(half.normalize(), "f"), "half_risk_wallet": str((half * per).quantize(Decimal("0.01"), ROUND_DOWN))})
     return out
 
 

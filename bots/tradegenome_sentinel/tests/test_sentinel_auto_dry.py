@@ -393,3 +393,12 @@ def test_a_card_edit_telegram_refused_is_told_again_next_pass_and_the_decision_i
     assert len(src.told) == 1 and r.card_retry
     r.step(NOW + 5000)
     assert len(src.told) == 2 and not r.card_retry, "told again, and done once it worked"
+
+
+def test_the_plan_offers_a_half_size_when_coindcx_takes_it():
+    """Owner 9 Dec 2026: ▶ Half beside ▶ Full: half the quantity, rounded down to the lot step, only at or above
+    CoinDCX's smallest order; its risk is half the full risk or less."""
+    out = P(account={"max_qty_xau_USDT": "0.05"})
+    q = Decimal(out["qty"])
+    assert "half_qty" in out, out
+    assert Decimal(out["half_qty"]) <= q / 2 and Decimal(out["half_risk_wallet"]) <= Decimal(out["risk_wallet"]) / 2

@@ -163,8 +163,14 @@ class Runner:
             book[oid(r)] = {"id": oid(r), "key": r["key"], "market": r["market"], "wallet": r["wallet"], "mode": r["mode"],
                             "strategy": r["strategy"], "signal": r["signal"], "order": r["order"]["order"],
                             "max_qty": (r.get("size") or {}).get("max_qty") or r["order"]["order"]["total_quantity"],
-                            "label": card.label(r), "created_ms": now_ms, "state": "offered",
+                            "label": card.label(r), "created_ms": now_ms, "state": "offered", "size": "full",
                             "expires_ms": now_ms + (O.LIMIT_EXPIRE_MS if limit else O.MARKET_EXPIRE_MS)}
+            half = (r.get("size") or {}).get("half_qty")
+            if half:  # owner 9 Dec 2026: ▶ Half beside ▶ Full; taking one withdraws the other (act())
+                o = book[oid(r)]
+                book[oid(r) + "h"] = {**o, "id": oid(r) + "h", "size": "half", "order": {**o["order"], "total_quantity": half},
+                                      "max_qty": half, "label": f"{r['wallet']} {half}", "pair_id": oid(r)}
+                o["pair_id"] = oid(r) + "h"
         O.save(book, self.offers_path)
         return []
 
@@ -209,6 +215,10 @@ class Runner:
                 print("AUTO place", o["id"], o["label"], book[o["id"]]["state"], book[o["id"]].get("note"), flush=True)
                 if book[o["id"]]["state"] in ("placed", "resting"):
                     self._took(o)
+                twin = book.get(o.get("pair_id") or "")
+                if twin and twin.get("state") == "offered":  # Full or Half: one trade per setup, never both
+                    book[twin["id"]] = {**twin, "state": "cancelled", "note": f"{o.get('size', 'full')} chosen", "done_ms": now_ms}
+                    moved.add(twin["id"])
             O.done(a)
         for k, o in list(book.items()):
             if o["state"] == "offered" and now_ms > int(o["expires_ms"]):

@@ -77,4 +77,9 @@ are stored. BTC / ETH charts are paused (memory), so their markets sync once the
   in `setup_biases.grade`. Only `ema5|xau` has a recipe (9 Dec); each other cell gets one after its own analysis with the owner.
 - **One question:** ✅ Took it / ✋ Skip (with a one-tap reason: busy · my view · bias against · risk / size · other), and
   ▶ Take it (PIN) from the auto job on One-click cells, which records Took itself.
+- **Size by grade (owner 9 Dec 2026, "do it"):** each One-click wallet gets ▶ Full (the panel's risk) and ▶ Half (half
+  the quantity, rounded down to the lot step, only at or above CoinDCX's smallest order); ⭐ marks the grade's
+  suggestion (A / B Full, C Half, no grade Full). Taking one withdraws the other (auto/run.py act); the money lines show
+  both. Every taken offer records its size (offers.json `size`). Auto (if ever switched on) trades Full, as tested.
+- **Market section:** the 🧭 bias line plus the strategy's own context (EMA5: its 15M EMA200 line).
 
