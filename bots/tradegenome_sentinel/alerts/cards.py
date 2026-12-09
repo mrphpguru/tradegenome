@@ -146,7 +146,7 @@ def brief_text(label: str, b: dict, grade: dict | None, bias_line: str, now=None
         lines.append(f"🎯 TP       {_p(tp, dp)}  · {abs(float(tp) - float(e)):.{dp}f} pts away{rr}" if e is not None else f"🎯 TP       {_p(tp, dp)}")
     else:
         lines.append(f"🎯 TP       none · {b.get('tp_note') or 'no fixed target'}")
-    lines += [SEP, "If you take it:", b.get("exit") or "Sentinel places the SL on CoinDCX at once; the trade ends at the TP or the SL.", SEP]
+    lines.append(SEP)  # owner 9 Dec 2026: no "If you take it" paragraph; a no-target exit is on the TP line
     lines.append(f"Why {grade['grade']}: {grade['why']}" if grade else bias_line)
     by = b.get("take_by_ms") or (int(((now or datetime.now(UTC)).timestamp()) * 1000) + TAKE_MINUTES * 60_000)
     lines.append(f"⏳ Take by {hm(by)}")
