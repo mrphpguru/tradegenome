@@ -12,7 +12,7 @@ checked against it.
    multi-timeframe labels in `market_bias_runs`, continuously, from its own chart job.
 2. **Every strategy setup** (EMA5, EMA buy 15M, EMA200 trendline, FVG after CHoCH, Asia box breakout, RSI 52/32, and
    every new strategy) stores the bias of its moment in `setup_biases` when its card's ready step goes out, and the
-   card shows one line: `🧭 Bias SHORT 3/4 · with the sell · 4H down · 1H down`.
+   card shows one line: `✅ Bias SHORT 3/4 · with the sell · 4H down · 1H down` (✅ with · ❌ against · ⚪ wait).
 3. **Every strategy's Strategies page** splits backtest, paper and your real trades by the bias (with / wait /
    against), the 4H trend, the 1D trend and the 1H volatility (registry `conditions`).
 4. It is a **record, never a filter**: no rule changes because of it. Acting on it is a new strategy version (doc 81).

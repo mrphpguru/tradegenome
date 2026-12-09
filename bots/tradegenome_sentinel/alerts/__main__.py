@@ -159,6 +159,16 @@ def setup_bias(m: store.Market, kind: str, title: str, card: dict, ids: dict, no
 BIAS_TIMEOUT_S = 3
 
 
+def ema200_card_line(tag: dict | None, side: str) -> str:
+    """The 15M EMA200 on the card, read against the trade (owner 9 Dec 2026: "I do not want to read word by word")."""
+    if not tag:
+        return "❔ 15M EMA200: not enough candles recorded"
+    with_ = (tag["side"] == "below") == (side == "short")
+    dist = f" · {abs(tag['dist_atr']):.2f} ATR" if tag.get("dist_atr") is not None else ""
+    return (f"{'✅' if with_ else '❌'} Price {tag['side']} 15M EMA200 {tag['ema200']:.2f}{dist} · "
+            f"{'with' if with_ else 'against'} the {'sell' if side == 'short' else 'buy'}")
+
+
 def card_keyboard(c: dict, url: str | None) -> dict | None:
     return cards.keyboard(c, url, notify)
 
@@ -368,7 +378,7 @@ def pass_ema5(m: store.Market, state: dict, s: dict, now: datetime, root: Path, 
              ema5_key=ema5.key(r), event="ready", ema200=tag, card=ema5_card(m, r, "Setup ready", ready=True),
              brief={"side": r["side"], "name": "EMA5", "entry": r["conf_close"], "approx": True, "dp": m.dp,
                     "stop": lv[0] if lv else None, "target": lv[1] if lv else None, "entry_note": f"market, at the {ema5.hm(r['entry_ms'])} open",
-                    "context": [ema5.ema200_line(tag)] if tag is not None else [],
+                    "context": [ema200_card_line(tag, r["side"])] if tag is not None else [],
                     "exit": "Sentinel places the SL on CoinDCX at once; the trade ends at the TP or the SL, nothing else."
                     if lv else "The SL is not beyond the entry: void, no trade."})
     if pending and es["heads_up"] and ema5.side_on(es, pending["side"]):

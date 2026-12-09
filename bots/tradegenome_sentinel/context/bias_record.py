@@ -131,16 +131,20 @@ WORD = {"trending_up": "up", "trending_down": "down", "transition_up": "turning 
         "ranging": "sideways"}
 
 
+ICON = {"with": "✅", "against": "❌", "wait": "⚪"}
+
+
 def line(snap: dict | None, side: str | None) -> str:
     """One line for a setup card: 🧭 Bias SHORT 3/4 · with the sell · 4H down · 1H sideways."""
     if not snap:
-        return "🧭 Bias: not known (the chart's labels could not be read)"
+        return "❔ Bias: not known (the chart's labels could not be read)"
     rel = relation(side, snap)
     k = snap["bear"] if snap["bias"] == "short" else snap["bull"] if snap["bias"] == "long" else max(snap["bull"], snap["bear"])
     what = {"with": f"with the {'buy' if side == 'long' else 'sell'}", "against": f"against the {'buy' if side == 'long' else 'sell'}",
             "wait": "no clear majority"}.get(rel or "", "")
     big = " · ".join(f"{tf} {WORD.get(snap['labels'].get(tf) or '', '—')}" for tf in ("4H", "1H"))
-    return f"🧭 Bias {snap['bias'].upper() if snap['bias'] != 'WAIT' else 'WAIT'} {k}/{snap['n']}{' · ' + what if what else ''} · {big}"
+    icon = ICON.get(rel or "", "⚪")  # owner 9 Dec 2026: see with / against at a glance
+    return f"{icon} Bias {snap['bias'].upper() if snap['bias'] != 'WAIT' else 'WAIT'} {k}/{snap['n']}{' · ' + what if what else ''} · {big}"
 
 
 def save_setup(conn, engine: str, instrument_id: int, key: str, at_ms: int, side: str | None, snap: dict, source: str,

@@ -40,7 +40,7 @@ def test_bias_relation_and_line():
     s = snap_of({"4H": "trending_down", "1H": "trending_down", "30M": "trending_down", "15M": "ranging", "1D": "ranging"})
     assert s["bias"] == "short" and s["bear"] == 3 and s["n"] == 4
     assert br.relation("short", s) == "with" and br.relation("long", s) == "against"
-    assert br.line(s, "short").startswith("🧭 Bias SHORT 3/4 · with the sell · 4H down · 1H down")
+    assert br.line(s, "short").startswith("✅ Bias SHORT 3/4 · with the sell · 4H down · 1H down")
     w = snap_of({"4H": "trending_up", "1H": "trending_down", "30M": "ranging", "15M": "ranging"})
     assert w["bias"] == "WAIT" and br.relation("short", w) == "wait"
     assert "not known" in br.line(None, "short")
@@ -120,7 +120,7 @@ def test_a_setup_card_carries_the_bias_line(monkeypatch, tmp_path):
     monkeypatch.setattr(A.cards, "post", lambda *a, **k: {"card": "ema5|short|1", "telegram": "sent"})
     row_ = A.fire(store.MARKETS["xau"], "ema5", "TradeGenome · GOLD SELL · EMA5 setup", "ready", None, tmp_path,
                   card={"id": "ema5|short|1", "head": "h", "step": "Setup ready", "ready": True}, ema5_key="short|1")
-    assert row_["text"].endswith("🧭 Bias SHORT 3/4 · with the sell · 4H down · 1H down") and row_["bias"]["relation"] == "with"
+    assert row_["text"].endswith("✅ Bias SHORT 3/4 · with the sell · 4H down · 1H down") and row_["bias"]["relation"] == "with"
     row2 = A.fire(store.MARKETS["xau"], "ema5", "t", "result", None, tmp_path, card={"id": "ema5|short|1", "step": "Result", "after": True})
     assert "Bias" not in row2["text"], "only the ready step"
 

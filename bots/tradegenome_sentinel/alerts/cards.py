@@ -150,7 +150,8 @@ def brief_text(label: str, b: dict, grade: dict | None, bias_line: str, now=None
     if grade:
         lines.append(f"Why {grade['grade']}: {grade['why']}")
     ctx = [bias_line] + list(b.get("context") or [])  # the market around the setup (owner 9 Dec: "this is required, a section")
-    lines += [SEP, "📊 Market", *ctx, SEP]
+    n_with, n_against = sum(x.startswith("✅") for x in ctx), sum(x.startswith("❌") for x in ctx)
+    lines += [SEP, f"📊 Market · {n_with} ✅ with · {n_against} ❌ against", *ctx, SEP]
     by = b.get("take_by_ms") or (int(((now or datetime.now(UTC)).timestamp()) * 1000) + TAKE_MINUTES * 60_000)
     lines.append(f"⏳ Take by {hm(by)}")
     return "\n".join(lines)
