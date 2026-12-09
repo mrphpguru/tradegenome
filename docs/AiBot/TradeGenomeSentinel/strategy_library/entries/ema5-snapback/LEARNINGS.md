@@ -13,3 +13,9 @@ Append-only, dated, never rewritten. One entry per observation: what was seen, t
   53 %, +$66; LONG (against the sell) 85, 52 %, −$25. 4H trending/transition down +$146 vs up ≈ $0. Bear-vote count is
   not monotonic (2 votes −$104): noisy below the full bias. Paper trades after 10 Oct have no stored bias → proposed:
   record the bias as a condition on every EMA5 signal (tag only, no rule change).
+- 2026-12-09 · Filters checked on paper (124 trades, Oct–Dec, unseen by the analysis). (1) 15M EMA200 side: paper
+  above +$33 / below +$33 → not proven. (2) Evening 18–22 IST: paper 27 trades 67 % won +$61 vs rest 97 +$2 → holding,
+  but 20:00–21:00 IST alone +$67 on 9; judge at ~50 evening paper trades. (3) Small stops (< 9.2 pts): backtest −$81,
+  paper +$18 → FAILED as a filter; big stops (≥ 13.4) +$202 BT / +$49 paper (+3 pts a trade both); big stop + evening
+  BT +$213 on 107, paper +$67 on 20 (75 % won); big stop outside the evening paper −$23. Owner guidance: grade hand
+  trades (evening + bias with + wide stop = A), no rule change.
