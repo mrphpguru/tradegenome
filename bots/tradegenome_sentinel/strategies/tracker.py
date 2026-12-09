@@ -147,6 +147,12 @@ def split(trades: list[dict], by, lots=None, dp: int = 2) -> dict:
 CONDITION_LABELS = {"session": "Session", "ema200_15m": "15M EMA200", "bias": "Bias (4H 1H 30M 15M)", "bias_4h": "4H trend",
                     "bias_1d": "1D trend", "vol_1h": "1H volatility"}
 BIAS_CONDS = ("bias", "bias_4h", "bias_1d", "vol_1h")  # doc 106: read from market_bias_runs at each entry
+LIQ_CONDS = ("liq_flow", "liq_tp", "liq_sl", "liq_last")  # owner 9 Dec 2026: the chart's liquidity at each entry
+CONDITION_LABELS.update({"liq_flow": "Liquidity flow (last take)", "liq_tp": "Liquidity toward the TP", "liq_sl": "Liquidity behind the SL",
+                         "liq_last": "Last liquidity taken"})
+
+
+_LIQ_CACHE: dict = {}
 
 
 def condition_values(cond: str, trades: list[dict], ctx: dict) -> list[str | None]:
@@ -155,6 +161,17 @@ def condition_values(cond: str, trades: list[dict], ctx: dict) -> list[str | Non
     if cond == "ema200_15m":
         sides = ema5.ema200_sides(ctx.get("ema200_minutes") or {}, [t["entry_ms"] for t in trades])
         return [sides.get(t["entry_ms"]) for t in trades]
+    if cond in LIQ_CONDS:
+        from bots.tradegenome_sentinel.context import liquidity_context as lq
+        key = (ctx["market"], tuple(int(t["entry_ms"]) for t in trades))
+        vals = _LIQ_CACHE.get(key)
+        if vals is None:
+            st = ctx.get("strategy") or {}
+            vals = lq.trade_values(ctx["market"], trades, settings_for(st, ctx["market"]) if st else None)
+            _LIQ_CACHE.clear() if len(_LIQ_CACHE) > 50 else None
+            _LIQ_CACHE[key] = vals
+        k = cond[4:]
+        return [None if v is None else v[k] for v in vals]
     if cond in BIAS_CONDS:
         from bots.tradegenome_sentinel.alerts import store
         from bots.tradegenome_sentinel.context import bias_record as br
@@ -224,8 +241,8 @@ def backtest_by(cond: str, st: dict, market: str, base_full: dict | None, lots=N
     trades = taken([{**t, "skipped": False} for t in base_full["trades"] if t.get("entry_ms")])
     if cond == "session":
         return split(trades, session, lots, dp)
-    if cond in BIAS_CONDS:
-        return split_values(trades, condition_values(cond, trades, {"market": market}), lots, dp)
+    if cond in BIAS_CONDS or cond in LIQ_CONDS:
+        return split_values(trades, condition_values(cond, trades, {"market": market, "strategy": st}), lots, dp)
     p = conditions_path(st, market)
     if p is None or not p.exists():
         return None
@@ -295,9 +312,9 @@ def backtest_conds(st: dict, market: str, base_full: dict | None) -> dict:
         out = dict(got.get("values", {})) if got.get("baseline_sha256") == base_full["data"].get("sha256") else {}
     if base_full is not None:
         trades = [t for t in base_full["trades"] if t.get("entry_ms")]
-        for cond in [c for c in st.get("conditions") or [] if c in BIAS_CONDS]:
+        for cond in [c for c in st.get("conditions") or [] if c in BIAS_CONDS or c in LIQ_CONDS]:
             try:
-                out[cond] = {str(t["entry_ms"]): v for t, v in zip(trades, condition_values(cond, trades, {"market": market}))}
+                out[cond] = {str(t["entry_ms"]): v for t, v in zip(trades, condition_values(cond, trades, {"market": market, "strategy": st}))}
             except Exception:  # noqa: BLE001 - the store may be away: those trades stay unlabelled
                 pass
     return out
@@ -414,7 +431,7 @@ def _rsi5232_detail(st: dict, market: str, out: dict, base: dict | None, paper_r
                     "since_live": stats(fwd, weeks or None, lots, dp), "by_month": split(fwd, month, lots, dp), "by_session": {},
                     "setups": rows[::-1], "open": sum(x["status"] == "open" for x in rows), "void": 0, "atr_skipped": 0,
                     "skipped": 0, "joined": sum(x["joined"] for x in rows)}
-    ctx = {"market": market, "base_full": base}
+    ctx = {"market": market, "base_full": base, "strategy": st}
     out["_raw"] = {"rows": rows, "all_rows": fwd, "bt": [], "since": since, "after": since or 0, "lots": lots, "dp": dp,
                    "fee": None, "ctx": ctx, "base_stats": (base or {}).get("stats") or {}, "real": None}
     out["by_condition"] = {}
@@ -1038,7 +1055,7 @@ def detail(sid: str, market: str, now: datetime, live_dir: Path | None, live_all
                     "void": sum(not x["skipped"] and x["status"] == "void" for x in rows),
                     "atr_skipped": sum(not x["skipped"] and x["status"] == "skip" for x in rows),
                     "skipped": sum(x["skipped"] for x in rows)}
-    ctx = {"market": market, "base_full": base}
+    ctx = {"market": market, "base_full": base, "strategy": st}
     raw = {"rows": rows, "all_rows": fwd, "bt": base["trades"], "since": since, "after": after, "lots": lots, "dp": dp,
            "fee": getattr(eng, "FEE_RATE", None), "ctx": ctx, "base_stats": base["stats"], "real": None}
     out["_raw"] = raw  # kept beside the cached answer (never sent): report periods are cut from it (periods.py)

@@ -505,13 +505,13 @@ async function loadJournal(id, market) {
   const pair = (x) => (x && x[0] ? `${x[0]} · ${money(x[1])}` : "—");
   const rows = (j.weeks || []).map((w) => `<tr><td>${esc(w.day)}</td><td>${esc(w.version || "")}</td>` +
     `<td>${w.paper[0] ?? "—"} · ${w.paper[1] != null ? Math.round(w.paper[1]) + "%" : "—"} · ${money(w.paper[2])} · PF ${w.paper[3] ?? "—"}</td>` +
-    `<td>${pair(w.since_live)}</td><td>${pair(w.bias.with)} / ${pair(w.bias.against)}</td><td>${pair(w.bias_4h.with)} / ${pair(w.bias_4h.against)}</td>` +
+    `<td>${pair(w.since_live)}</td><td>${pair(w.bias.with)} / ${pair(w.bias.against)}</td><td>${pair(w.bias_4h.with)} / ${pair(w.bias_4h.against)}</td><td>${w.liq_flow ? `${pair(w.liq_flow.with)} / ${pair(w.liq_flow.against)}` : "—"}</td>` +
     `<td>${w.taken[0] ?? "—"} of ${w.taken[1] ?? "—"}${w.taken[2] != null ? ` · ${(+w.taken[2]).toFixed(2)} pts` : ""}</td><td>${esc(w.health || "")}</td></tr>`).join("");
   const KIND = { version: "🏷 Version", decision: "🧑 Decision", lesson: "📝 Lesson", review: "📚 Review" };
   const tl = (j.timeline || []).map((x) => `<tr><td>${esc(x.day || "")}</td><td>${KIND[x.kind] || esc(x.kind)}</td><td style="text-align:left;white-space:normal">` +
     (x.path && x.research ? `<a href="${AppLinks.home("/doc/")}TradeGenomeSentinel/${encodeURI(x.research)}/${encodeURI(x.path)}" target="_blank" rel="noopener">${esc(x.text)} ↗</a>` : esc(x.text)) + `</td></tr>`).join("");
   el.innerHTML = `<h3>Week by week <small class="mute">(${j.snapshots} snapshot${j.snapshots === 1 ? "" : "s"}, every Monday 07:30 IST)</small></h3>` +
-    (rows ? `<div class="scroll"><table><tr><th>Day</th><th>Version</th><th>Paper · won · net · PF</th><th>Since live</th><th>Bias with / against</th><th>4H with / against</th><th>Your trades of the signals</th><th>Health</th></tr>${rows}</table></div>`
+    (rows ? `<div class="scroll"><table><tr><th>Day</th><th>Version</th><th>Paper · won · net · PF</th><th>Since live</th><th>Bias with / against</th><th>4H with / against</th><th>Liquidity flow with / against</th><th>Your trades of the signals</th><th>Health</th></tr>${rows}</table></div>`
       : '<p class="mute">The first snapshot is stored with the next Monday review.</p>') +
     `<h3>Timeline <small class="mute">(newest first)</small></h3>` + (tl ? `<div class="scroll"><table>${tl}</table></div>` : '<p class="mute">Nothing dated yet.</p>');
 }

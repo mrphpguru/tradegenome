@@ -28,3 +28,7 @@ Append-only, dated, never rewritten. One entry per observation: what was seen, t
   one position. (7) Execution: 93 real gold trades since live; 78 discretionary (not from a signal) −$64; 15 linked
   (hand −0.21R/trade vs paper, One-click +0.06R); entries 0.74 pts better than the rule, results −1.83 pts/trade;
   paper all signals +$63. The real leak is discretionary trades + after-entry management.
+- 2026-12-09 · Liquidity at entry (LIQUIDITY_2026-12-09.md): flow with the sell (last take points down) backtest 200
+  +$81 / paper 54 +$33 vs against 255 +$40 / 57 +$7 → holding; last taken = buy-side swept back is the best group in
+  both (164 +$81 / 46 +$28); liquidity before the TP and a level near the SL not consistent (small groups). Recorded on
+  every setup from 9 Dec; candidate grade fact liq_flow for the owner at the next review.

@@ -82,7 +82,7 @@ def week_row(s: dict) -> dict:
     p, ex = s.get("paper") or {}, (s.get("execution") or {}).get("gap") or {}
     return {"day": s["day"], "version": s.get("version"), "paper": [p.get("trades"), p.get("win_pct"), p.get("net_usd"), p.get("pf")],
             "since_live": [(s.get("since_live") or {}).get("trades"), (s.get("since_live") or {}).get("net_usd")],
-            "bias": cond("bias", "with", "against"), "bias_4h": cond("bias_4h", "with", "against"),
+            "bias": cond("bias", "with", "against"), "bias_4h": cond("bias_4h", "with", "against"), "liq_flow": cond("liq_flow", "with", "against"),
             "taken": [ex.get("taken"), ex.get("signals"), ex.get("avg_result_gap_pts")], "health": (s.get("health") or {}).get("level")}
 
 

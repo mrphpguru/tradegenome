@@ -148,15 +148,16 @@ def line(snap: dict | None, side: str | None) -> str:
 
 
 def save_setup(conn, engine: str, instrument_id: int, key: str, at_ms: int, side: str | None, snap: dict, source: str,
-               grade: str | None = None) -> None:
+               grade: str | None = None, liq: dict | None = None) -> None:
     lab, vol = snap["labels"], snap["vol"]
     with conn.cursor() as c:
         c.execute("INSERT IGNORE INTO setup_biases (engine, instrument_id, setup_key, at_ms, side, bias, relation, bull, bear, meter, "
-                  "l_1d, l_4h, l_1h, l_30m, l_15m, l_5m, v_4h, v_1h, missing, source, versions, grade) "
-                  "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                  "l_1d, l_4h, l_1h, l_30m, l_15m, l_5m, v_4h, v_1h, missing, source, versions, grade, liq_flow, liq_tp, liq_sl, liq_last) "
+                  "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
                   (engine, instrument_id, str(key)[:64], int(at_ms), side, snap["bias"], relation(side, snap), snap["bull"], snap["bear"],
                    snap["meter"], lab.get("1D"), lab.get("4H"), lab.get("1H"), lab.get("30M"), lab.get("15M"), lab.get("5M"),
-                   vol.get("4H"), vol.get("1H"), ",".join(snap["missing"]) or None, source, snap["versions"], grade))
+                   vol.get("4H"), vol.get("1H"), ",".join(snap["missing"]) or None, source, snap["versions"], grade,
+                   (liq or {}).get("flow"), (liq or {}).get("tp"), (liq or {}).get("sl"), (liq or {}).get("last")))
     conn.commit()
 
 

@@ -91,14 +91,26 @@ def _vol(f, s):
     return v in f["in"], f"{f.get('tf', '1H')} {v}"
 
 
-CATALOG = {"window": _window, "bias": _bias, "trend": _trend, "trend_or_bias": _trend_or_bias, "stop_min": _stop_min, "vol": _vol}
+def _liq_flow(f, s):
+    v = ((s.get("liq") or {}).get("trade") or {}).get("flow")
+    return (None, "liquidity flow not known") if v is None else (v == "with", f"liquidity flow {v}")
 
 
-def grade(engine: str, market: str, side: str | None, at_ms: int, stop_pts: float | None, snap: dict | None) -> dict | None:
+def _liq_tp(f, s):
+    v = ((s.get("liq") or {}).get("trade") or {}).get("tp")
+    return (None, "liquidity to TP not known") if v is None else (v != "before", "liquidity in the way" if v == "before" else "path to TP clear")
+
+
+CATALOG = {"window": _window, "bias": _bias, "trend": _trend, "trend_or_bias": _trend_or_bias, "stop_min": _stop_min, "vol": _vol,
+           "liq_flow": _liq_flow, "liq_tp": _liq_tp}
+
+
+def grade(engine: str, market: str, side: str | None, at_ms: int, stop_pts: float | None, snap: dict | None,
+          liq: dict | None = None) -> dict | None:
     r = recipe(engine, market)
     if not r or not r.get("facts"):
         return None
-    s = {"side": side, "at_ms": at_ms, "stop_pts": stop_pts, "snap": snap}
+    s = {"side": side, "at_ms": at_ms, "stop_pts": stop_pts, "snap": snap, "liq": liq}
     got = [CATALOG[f["fact"]](f, s) for f in r["facts"] if f.get("fact") in CATALOG]
     n = sum(1 for ok, _ in got if ok)
     g = "A" if got and n == len(got) else "B" if n else "C"

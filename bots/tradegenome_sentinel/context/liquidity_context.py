@@ -84,6 +84,63 @@ def for_trade(pic: dict, side: str, entry: float, stop: float | None, target: fl
     return out
 
 
+def trade_values(market: str, trades: list[dict], settings: dict | None = None) -> list[dict | None]:
+    """For the Strategies page: each trade's liquidity reading at its entry minute, from its market's chart
+    (/api/live/liquidity_at). A trade without an entry price gets its entry minute's open from the bar store; a rule
+    with a risk-multiple target (EMA5: 1R) gets that target back. None where nothing could be read."""
+    import json
+    import urllib.request
+    from decimal import Decimal
+
+    from bots.tradegenome_sentinel import appmap
+    from bots.tradegenome_sentinel.alerts import store
+    m = store.MARKETS[market]
+    need = [int(t["entry_ms"]) for t in trades if t.get("entry") in (None, "")]
+    opens = {}
+    if need:
+        from datetime import UTC, datetime
+
+        from bots.tradegenome_sentinel.store import instrument_bars
+        from bots.tradegenome_sentinel.store.db import connect
+        conn = connect()
+        try:
+            iid = instrument_bars.instrument_id(conn, m.pair)
+            with conn.cursor() as c:
+                for i in range(0, len(need), 400):
+                    part = need[i:i + 400]
+                    c.execute("SELECT TIMESTAMPDIFF(SECOND, '1970-01-01 00:00:00', ts_utc) * 1000, open FROM instrument_bars WHERE instrument_id=%s "
+                              "AND granularity='m1' AND ts_utc IN (" + ",".join(["%s"] * len(part)) + ")",
+                              (iid, *[datetime.fromtimestamp(x / 1000, UTC).strftime("%Y-%m-%d %H:%M:%S") for x in part]))
+                    opens.update({int(a): float(b) for a, b in c.fetchall()})
+        finally:
+            conn.close()
+    pts = []
+    for t in trades:
+        e = float(t["entry"]) if t.get("entry") not in (None, "") else opens.get(int(t["entry_ms"]))
+        pts.append(e)
+    pics: dict[str, dict] = {}
+    q = [f"{int(t['entry_ms'])}:{e}" for t, e in zip(trades, pts) if e is not None]
+    for i in range(0, len(q), 200):
+        with urllib.request.urlopen(appmap.local_url(m.port, "/api/live/liquidity_at?at=" + ",".join(q[i:i + 200])), timeout=60) as r:
+            pics.update(json.loads(r.read().decode("utf-8")).get("at") or {})
+    tr_r = Decimal(str((settings or {}).get("target_r") or 0)) if (settings or {}).get("target_mode") == "risk" else None
+    out = []
+    for t, e in zip(trades, pts):
+        pic = pics.get(str(int(t["entry_ms"])))
+        if pic is None or e is None or t.get("side") not in ("long", "short"):
+            out.append(None)
+            continue
+        sgn = -1 if t["side"] == "short" else 1
+        risk = float(t["risk_pts"]) if t.get("risk_pts") else None
+        stop = float(t["stop"]) if t.get("stop") not in (None, "") else (e - sgn * risk if risk else None)
+        tp = float(t["target"]) if t.get("target") not in (None, "") else (e + sgn * risk * float(tr_r) if risk and tr_r else None)
+        tr = for_trade(pic, t["side"], e, stop, tp)
+        last = pic.get("last_taken") or {}
+        out.append({"flow": tr["flow"] or "none", "tp": tr["tp"] or "none", "sl": tr["sl"] or "none",
+                    "last": f"{last.get('side', 'none')}-{last.get('after', 'none')}"})
+    return out
+
+
 def _p(v: float, dp: int) -> str:
     return f"{v:,.{dp}f}"
 

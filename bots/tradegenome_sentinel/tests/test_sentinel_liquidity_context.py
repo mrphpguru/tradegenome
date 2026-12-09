@@ -32,3 +32,23 @@ def test_against_a_sell_and_the_card_lines():
     assert ls[0].startswith("✅ Last taken: buy-side 4H EQ highs 3,789.10") and "swept back → heading down · with the sell" in ls[0]
     assert ls[1] == "✅ Next liquidity ↓: 1H low 3,760.00 · 15.00 pts · beyond the TP"
     assert ls[2] == "❌ Liquidity ↑ near SL: 4H high 3,792.00 · 2.00 pts beyond the SL"
+
+
+def test_the_card_carries_liquidity_lines_and_the_page_reads_them(monkeypatch, tmp_path):
+    from bots.tradegenome_sentinel.alerts import __main__ as A
+    from bots.tradegenome_sentinel.alerts import store
+    from bots.tradegenome_sentinel.strategies import tracker
+    p = lq.at(FACTS, 12 * H, 3775.0)
+    tr = lq.for_trade(p, "short", 3775.0, 3790.0, 3762.0)
+    monkeypatch.setattr(A, "setup_liquidity", lambda m, side, at, brief: {"trade": {"flow": "with", "tp": "beyond", "sl": "near", "last": "buy-sweep"},
+                                                                       "lines": lq.lines(p, tr, "short", 3775.0)})
+    monkeypatch.setattr(A.cards, "post", lambda *a, **k: {"card": "ema5|short|1", "telegram": "sent"})
+    row = A.fire(store.MARKETS["xau"], "ema5", "TradeGenome · GOLD SELL · EMA5 setup", "ready", None, tmp_path,
+                 card={"id": "ema5|short|1", "head": "h", "step": "Setup ready", "ready": True}, ema5_key="short|1",
+                 brief={"side": "short", "name": "EMA5", "entry": 3775.0, "stop": 3790.0, "target": 3762.0, "dp": 2})
+    assert "✅ Last taken: buy-side 4H EQ highs" in row["text"] and "❌ Liquidity ↑ near SL" in row["text"]
+    assert "📊 Market · 2 ✅ with · 1 ❌ against" in row["text"]
+    monkeypatch.setattr(lq, "trade_values", lambda market, trades, settings=None: [{"flow": "with", "tp": "beyond", "sl": "clear", "last": "buy-sweep"}] * len(trades))
+    tracker._LIQ_CACHE.clear()
+    assert tracker.condition_values("liq_flow", [{"entry_ms": 1, "side": "short"}], {"market": "xau"}) == ["with"]
+    assert tracker.condition_values("liq_last", [{"entry_ms": 1, "side": "short"}], {"market": "xau"}) == ["buy-sweep"]

@@ -69,7 +69,8 @@ def fire(m: store.Market, kind: str, title: str, text: str, url: str, root: Path
         ids = {**ids, "bias": {k: v for k, v in bias.items() if k not in ("line", "grade")}, "grade": bias["grade"]}
         if brief:  # the short card (owner 9 Dec 2026): the long text stays on the record for the page and the story
             ids["detail"] = text
-            text = cards.brief_text(m.label, brief, bias["grade"], bias["line"], now)
+            liq_lines = (bias.get("liquidity") or {}).get("lines") or []
+            text = cards.brief_text(m.label, {**brief, "context": list(brief.get("context") or []) + liq_lines}, bias["grade"], bias["line"], now)
         else:
             text = f"{text}\n{bias['line']}"
     if where:
@@ -138,8 +139,9 @@ def setup_bias(m: store.Market, kind: str, title: str, card: dict, ids: dict, no
         stop_pts = abs(float(brief["entry"]) - float(brief["stop"])) if brief and brief.get("entry") is not None and brief.get("stop") is not None else None
     except (TypeError, ValueError):
         pass
-    g = setup_grade.grade(kind, m.key, side, at_ms, stop_pts, snap)
-    out = {"line": bias_record.line(snap, side), "side": side, "relation": bias_record.relation(side, snap) if snap else None,
+    liq = setup_liquidity(m, side, at_ms, brief)
+    g = setup_grade.grade(kind, m.key, side, at_ms, stop_pts, snap, liq)
+    out = {"line": bias_record.line(snap, side), "side": side, "relation": bias_record.relation(side, snap) if snap else None, "liquidity": liq,
            "grade": g, **(snap or {"bias": None})}
     if snap is not None:
         try:
@@ -148,7 +150,7 @@ def setup_bias(m: store.Market, kind: str, title: str, card: dict, ids: dict, no
             conn = connect()
             try:
                 bias_record.save_setup(conn, kind, instrument_bars.instrument_id(conn, m.pair), str(key), at_ms, side, snap, "live",
-                                       grade=(g or {}).get("grade"))
+                                       grade=(g or {}).get("grade"), liq=(liq or {}).get("trade"))
             finally:
                 conn.close()
         except Exception as e:  # noqa: BLE001 - the card still carries it
@@ -157,6 +159,29 @@ def setup_bias(m: store.Market, kind: str, title: str, card: dict, ids: dict, no
 
 
 BIAS_TIMEOUT_S = 3
+
+
+def setup_liquidity(m: store.Market, side: str | None, at_ms: int, brief: dict | None) -> dict | None:
+    """Owner 9 Dec 2026 ("liquidity is important, in depth"): the chart's liquidity picture at the setup
+    (/api/live/liquidity_at, context/liquidity_context.py) read against its entry, SL and TP, and the card's lines."""
+    from bots.tradegenome_sentinel.context import liquidity_context as lq
+    if not brief or brief.get("entry") is None or side not in ("long", "short"):
+        return None
+    try:
+        import json as _json
+        import urllib.request
+        e = float(brief["entry"])
+        with urllib.request.urlopen(appmap.local_url(m.port, f"/api/live/liquidity_at?at={at_ms}:{e}"), timeout=BIAS_TIMEOUT_S) as r:
+            pic = _json.loads(r.read().decode("utf-8"))["at"][str(at_ms)]
+        stop = float(brief["stop"]) if brief.get("stop") is not None else None
+        tp = float(brief["target"]) if brief.get("target") is not None else None
+        tr = lq.for_trade(pic, side, e, stop, tp)
+        last = pic.get("last_taken") or {}
+        return {"trade": {"flow": tr["flow"], "tp": tr["tp"], "sl": tr["sl"], "last": f"{last.get('side', 'none')}-{last.get('after', 'none')}"},
+                "lines": lq.lines(pic, tr, side, e, int(brief.get("dp", 2)))}
+    except Exception as e:  # noqa: BLE001 - the card goes out without it
+        log("LIQ", m.key, f"read failed: {type(e).__name__}: {e}"[:200])
+        return None
 
 
 def ema200_card_line(tag: dict | None, side: str) -> str:
