@@ -352,10 +352,24 @@ def body(order_type: str, sig: dict, pair: str, wallet: str, qty: str, rules: di
     return {"order": o}
 
 
+def explain(gates: list[Gate], names: list[str]) -> str:
+    """The failed checks WITH their numbers (owner 9 Dec 2026: "chasing" alone said nothing; do it for all):
+    'chasing (price 3800.93 is +6.46 past the entry, limit 4.467)'."""
+    by = {}
+    for g in gates:
+        by.setdefault(g.name, g)
+    out = []
+    for n in names:
+        g = by.get(n)
+        out.append(f"{n} ({g.detail})" if g is not None and g.detail else n)
+    return ", ".join(out)
+
+
 def verdict(gates: list[Gate], mode: str) -> dict:
     strict = mode in AUTO_MODES
     hard = [x for x in gates if x.ok is False and (x.level == "hard" or strict)]
     soft = [x for x in gates if x.ok is False and x.level == "soft" and not strict]
     nw = [x.name for x in gates if not x.wired and x.level == "hard"]
     return {"pass": not hard, "failed": [x.name for x in hard], "warnings": [x.name for x in soft], "not_wired": nw,
+            "failed_why": explain(hard, [x.name for x in hard]),
             "gates": [asdict(x) for x in gates]}

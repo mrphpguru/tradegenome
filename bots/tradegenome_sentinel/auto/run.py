@@ -325,9 +325,9 @@ class Runner:
         if v["pass"] and size and size.get("qty"):
             order = G.body(str(rules.get("entry_order", "market")), sig, pair, wallet, size["qty"], rules, facts.exchange)
         if not rules:
-            v = {**v, "pass": False, "failed": ["no rules for this cell on the panel"]}
+            v = {**v, "pass": False, "failed": ["no rules for this cell on the panel"], "failed_why": "no rules for this cell on the panel"}
         if not v["pass"]:
-            outcome, why = "skip", "failed: " + ", ".join(v["failed"])
+            outcome, why = "skip", "failed: " + (v.get("failed_why") or ", ".join(v["failed"]))
         elif order is None:
             outcome, why = "skip", (size or {}).get("blocked") or "no quantity"
         elif master == "dry":

@@ -132,6 +132,7 @@ def test_checks_run_again_at_the_live_price(tmp_path):
                  locks=tmp_path / "locks", sleep=lambda s: None)
     out = e.place(offer(), NOW)
     assert out["state"] == "refused" and "stop side" in out["note"] and ex.calls == []
+    assert "stop side (price 3570" in out["note"], "the card says the numbers, not only the check's name (owner 9 Dec 2026)"
 
 
 def test_a_resting_limit_is_protected_when_filled_and_cancelled_at_0530_or_past_the_sl(tmp_path):
@@ -394,3 +395,12 @@ def test_a_wrong_pin_ends_the_5_min(tmp_path):
     a.press(cb("ap|def456"))
     a.press(cb("apc|def456"))
     assert [x["id"] for x in offers.approvals(tmp_path / "appr")] == ["abc123"]
+
+
+def test_explain_gives_every_failed_check_its_numbers():
+    from bots.tradegenome_sentinel.auto import gates as G
+    gl = [G.Gate("chasing", False, "hard", "price 3800.93 is +6.46 past the entry (limit 4.467)"),
+          G.Gate("spread", True, "hard", "0.01"), G.Gate("news", False, "hard", "")]
+    assert G.explain(gl, ["chasing", "news"]) == "chasing (price 3800.93 is +6.46 past the entry (limit 4.467)), news"
+    v = G.verdict(gl, "one_click")
+    assert v["failed"] == ["chasing", "news"] and v["failed_why"].startswith("chasing (price 3800.93")

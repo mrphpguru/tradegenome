@@ -157,8 +157,8 @@ class Executor:
                 gl = [g for g in G.evaluate(sig, o["market"], rules, doc["account"], facts) if g.name not in SKIP_ON_PLACE]
                 gl.append(G.margin(sig, {"qty": o["order"]["total_quantity"]}, wallet, facts))
                 failed = [g.name for g in gl if g.ok is False and g.level == "hard"]
-                if failed:
-                    return refuse("checks at the live price: " + ", ".join(failed))
+                if failed:  # with the numbers: what the price was and what the limit is (owner 9 Dec 2026)
+                    return refuse("checks at the live price: " + G.explain(gl, failed))
                 self._intent(o, "sending", order=o["order"], leverage=str(lev))
                 try:
                     reply = self.ex["send"](o["order"], o["max_qty"], lev)
