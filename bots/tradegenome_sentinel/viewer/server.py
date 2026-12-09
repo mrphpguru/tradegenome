@@ -206,6 +206,13 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, (STATIC / "strategies.js").read_bytes(), "text/javascript; charset=utf-8")
         if url.path in ("/api/strategies", "/api/strategies/detail"):
             return self._strategies(url)
+        if url.path == "/api/strategies/journal":  # owner 9 Dec 2026: how a strategy evolves (strategies/journal.py)
+            from bots.tradegenome_sentinel.strategies import journal
+            q = parse_qs(url.query)
+            st = tracker.find((q.get("id") or [""])[0])
+            if st is None:
+                return self._json({"error": "unknown strategy"}, 404)
+            return self._json(journal.view(st, (q.get("market") or ["xau"])[0]))
         if url.path == "/sentinel-logo.svg":
             return self._send(200, (STATIC / "sentinel-logo.svg").read_bytes(), "image/svg+xml")
         if url.path in ("/app.js", "/replay.js", "/sessions.js", "/nearby.js", "/mtf.js", "/execsel.js",

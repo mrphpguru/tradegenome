@@ -117,6 +117,11 @@ def weekly_review(me, st: dict) -> None:
     try:
         me.say(review.text(me.src, today_ist(now)))
         log("weekly review sent", st["review_week"])
+        try:  # owner 9 Dec 2026: the week's bookkeeping snapshot of every strategy (strategies/journal.py)
+            from bots.tradegenome_sentinel.strategies import journal  # noqa: PLC0415
+            log("strategy journal stored", len(journal.snapshot_all(me.src)))
+        except Exception as e:  # noqa: BLE001 - the review is sent either way; the snapshot can be taken by hand
+            log("strategy journal not stored:", type(e).__name__, str(e)[:200])
     except Exception as e:  # noqa: BLE001 - try again next pass
         st["review_week"] = before
         log("weekly review not sent:", type(e).__name__, str(e)[:200])

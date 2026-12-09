@@ -451,10 +451,12 @@ async function detail(id, market) {
     (d.backtest_trades ? fold("Every backtest trade", `${d.backtest_trades.length} · each with its story`, s.engine === "ngfvg" ? backtestTradesCard(d.backtest_trades, market)
       : s.engine === "trend200" ? trendBacktestCard(d.backtest_trades) : s.engine === "rsi5232" ? rsi5232BacktestCard(d.backtest_trades) : plainBacktestCard(d.backtest_trades), false, "f-bt") : "") +
     (real && !real.error && p ? fold("Your real trades", "journal", realCard(p, real, P), false, "f-real") : "") +
-    fold("Missed signals", "", missedCard(P ? P.missed : d.missed, P), false, "f-missed") + `</div>`;
+    fold("Missed signals", "", missedCard(P ? P.missed : d.missed, P), false, "f-missed") +
+    fold("📈 How it has evolved", "versions · decisions · lessons · reviews · week by week", `<div id="journal" class="card"><p class="mute">Loading…</p></div>`, false, "f-journal") + `</div>`;
   if (b) html += `<p class="mute"><small>Backtest: ${esc(b.engine)} on ${esc(b.data.file)} (sha ${esc(b.data.sha256)}), ${day(b.data.from_ms)} → ${day(b.data.to_ms)}, built ${esc(b.built_utc)}. ` +
     `Paper: recorded live candles from ${p && p.first_ms ? day(p.first_ms) : "—"}, only trades entering after the backtest data ends. Fees ${esc(UNITS.fee)} per fill, ${esc(UNITS.size)}, both levels in one minute = the stop.</small></p>`;
   $app.innerHTML = html;
+  loadJournal(s.id, market);
   wirePeriodBar();
   $app.querySelectorAll("[data-filter]").forEach((el) => (el.onchange = () => filterTrades()));
   filterTrades();
@@ -492,6 +494,28 @@ function periodCard(P, b) {
 
 // owner 9 Dec 2026: the research and dated reviews one tap from the top of every strategy page (registry research_pages,
 // newest review first), the same links the Rules card lists at its foot
+// owner 9 Dec 2026: "very detailed book keeping to understand how the strategy is evolving" (/api/strategies/journal)
+async function loadJournal(id, market) {
+  const el = document.getElementById("journal");
+  if (!el) return;
+  let j;
+  try { j = await (await fetch(`/api/strategies/journal?id=${encodeURIComponent(id)}&market=${encodeURIComponent(market)}`)).json(); }
+  catch (e) { el.innerHTML = '<p class="mute">The journal could not be read.</p>'; return; }
+  const money = (v) => (v == null ? "—" : usd(v));
+  const pair = (x) => (x && x[0] ? `${x[0]} · ${money(x[1])}` : "—");
+  const rows = (j.weeks || []).map((w) => `<tr><td>${esc(w.day)}</td><td>${esc(w.version || "")}</td>` +
+    `<td>${w.paper[0] ?? "—"} · ${w.paper[1] != null ? Math.round(w.paper[1]) + "%" : "—"} · ${money(w.paper[2])} · PF ${w.paper[3] ?? "—"}</td>` +
+    `<td>${pair(w.since_live)}</td><td>${pair(w.bias.with)} / ${pair(w.bias.against)}</td><td>${pair(w.bias_4h.with)} / ${pair(w.bias_4h.against)}</td>` +
+    `<td>${w.taken[0] ?? "—"} of ${w.taken[1] ?? "—"}${w.taken[2] != null ? ` · ${(+w.taken[2]).toFixed(2)} pts` : ""}</td><td>${esc(w.health || "")}</td></tr>`).join("");
+  const KIND = { version: "🏷 Version", decision: "🧑 Decision", lesson: "📝 Lesson", review: "📚 Review" };
+  const tl = (j.timeline || []).map((x) => `<tr><td>${esc(x.day || "")}</td><td>${KIND[x.kind] || esc(x.kind)}</td><td style="text-align:left;white-space:normal">` +
+    (x.path && x.research ? `<a href="${AppLinks.home("/doc/")}TradeGenomeSentinel/${encodeURI(x.research)}/${encodeURI(x.path)}" target="_blank" rel="noopener">${esc(x.text)} ↗</a>` : esc(x.text)) + `</td></tr>`).join("");
+  el.innerHTML = `<h3>Week by week <small class="mute">(${j.snapshots} snapshot${j.snapshots === 1 ? "" : "s"}, every Monday 07:30 IST)</small></h3>` +
+    (rows ? `<div class="scroll"><table><tr><th>Day</th><th>Version</th><th>Paper · won · net · PF</th><th>Since live</th><th>Bias with / against</th><th>4H with / against</th><th>Your trades of the signals</th><th>Health</th></tr>${rows}</table></div>`
+      : '<p class="mute">The first snapshot is stored with the next Monday review.</p>') +
+    `<h3>Timeline <small class="mute">(newest first)</small></h3>` + (tl ? `<div class="scroll"><table>${tl}</table></div>` : '<p class="mute">Nothing dated yet.</p>');
+}
+
 function researchLine(ms, mk) {
   if (!ms || !ms.research) return "";
   const pages = ms.research_pages || [{ title: "Read me", path: "README.md" }];
