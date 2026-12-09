@@ -132,11 +132,12 @@ def test_setup_grade():
     morn = int(datetime(2026, 12, 9, 3, 30, tzinfo=UTC).timestamp() * 1000)  # 09:00 IST
     down = snap_of({"1D": "trending_down", "4H": "trending_down", "1H": "trending_down", "30M": "trending_down", "15M": "ranging"})
     wait = snap_of({"1D": "trending_up", "4H": "ranging", "1H": "ranging", "30M": "ranging", "15M": "ranging"})
-    a = G.grade("ema5", "xau", "short", eve, 15.0, down)
-    assert a == {"grade": "A", "why": "in 18–22 IST · bias with · 1D ↓ 4H ↓ · busy", "facts": "3/3"}
+    a = G.grade("ema5", "xau", "short", eve, 15.0, down, {"trade": {"flow": "with"}})
+    assert a == {"grade": "A", "why": "in 18–22 IST · bias with · 1D ↓ 4H ↓ · busy · liquidity flow with", "facts": "4/4"}
+    assert G.grade("ema5", "xau", "short", eve, 15.0, down, {"trade": {"flow": "against"}})["grade"] == "B", "9 Dec: + liq_flow"
     assert G.grade("ema5", "xau", "short", eve, 9.0, down)["grade"] == "B", "quiet evening: some facts"
-    assert G.grade("ema5", "xau", "short", morn, 9.0, wait) == {"grade": "C", "why": "outside its hours · bias WAIT · 1D ↑ 4H ↔ · quiet", "facts": "0/3"}
-    assert G.grade("ema5", "xau", "short", morn, 9.0, None)["why"] == "outside its hours · bias not known · trend not known · quiet"
+    assert G.grade("ema5", "xau", "short", morn, 9.0, wait) == {"grade": "C", "why": "outside its hours · bias WAIT · 1D ↑ 4H ↔ · quiet · liquidity flow not known", "facts": "0/4"}
+    assert G.grade("ema5", "xau", "short", morn, 9.0, None)["why"] == "outside its hours · bias not known · trend not known · quiet · liquidity flow not known"
     assert G.grade("ema5", "cl", "short", eve, 0.5, down) is None, "no recipe: nothing borrowed from gold"
     assert G.grade("trend200", "xau", "short", eve, 15.0, down) is None, "another strategy on gold: its own recipe or none"
 

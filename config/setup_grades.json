@@ -2,7 +2,8 @@
  "about": "Setup grade recipes per strategy engine × market (owner 9 Dec 2026): each cell lists only the facts that held on ITS OWN backtest AND paper record; A = all its facts present, B = some, C = none; a cell without a recipe shows 'Grade: not set yet'. Facts (context/setup_grade.py CATALOG): window {hours:[from,to)} IST · bias (bias-0.1 with the trade) · trend {tfs:[...]} (all with the trade) · trend_or_bias {tfs} · stop_min {pts} · vol {tf, in:[...]}. Evidence: strategy_library/entries/<id>/LEARNINGS.md. suggest = which ▶ button gets the ⭐ per grade (full | half); a recipe may set its own, else this default.",
  "suggest": {"A": "full", "B": "full", "C": "half", "none": "full"},
  "recipes": {
-  "ema5|xau": {"since": "2026-12-09", "evidence": "ema5-snapback LEARNINGS 9 Dec",
-               "facts": [{"fact": "window", "hours": [18, 22]}, {"fact": "trend_or_bias", "tfs": ["1D", "4H"]}, {"fact": "stop_min", "pts": 13}]}
+  "ema5|xau": {"since": "2026-12-09", "evidence": "ema5-snapback LEARNINGS 9 Dec; LIQUIDITY_2026-12-09.md",
+               "facts": [{"fact": "window", "hours": [18, 22]}, {"fact": "trend_or_bias", "tfs": ["1D", "4H"]}, {"fact": "stop_min", "pts": 13}, {"fact": "liq_flow"}],
+               "changed": "2026-12-09 owner \"add it\": + liq_flow (LIQUIDITY_2026-12-09.md: flow with the sell held on backtest + paper)"}
  }
 }
