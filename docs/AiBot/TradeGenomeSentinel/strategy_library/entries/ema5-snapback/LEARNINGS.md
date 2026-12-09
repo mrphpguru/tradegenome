@@ -23,3 +23,8 @@ Append-only, dated, never rewritten. One entry per observation: what was seen, t
   conditions): 1D with the sell BT +$130 on 225 / paper +$60 on 93 (60 %), against BT +$25 / paper +$9; 4H with BT +$123
   on 216 / paper +$58 on 56 (62 %), against BT −$16 / paper +$16 → HOLDING; candidate EMA5 0.7 idea (daily not up +
   evening) for the owner, paper beside 0.6 first.
+- 2026-12-09 · (6) Combined EMA5 + Asia box: daily R correlation 0.12; on 117 shared days 41 both lost, 21 both won;
+  months often offset (Apr/May/Aug Asia +, EMA5 −); only Jul + Dec bad for both → no new cap; count same-side gold as
+  one position. (7) Execution: 93 real gold trades since live; 78 discretionary (not from a signal) −$64; 15 linked
+  (hand −0.21R/trade vs paper, One-click +0.06R); entries 0.74 pts better than the rule, results −1.83 pts/trade;
+  paper all signals +$63. The real leak is discretionary trades + after-entry management.
