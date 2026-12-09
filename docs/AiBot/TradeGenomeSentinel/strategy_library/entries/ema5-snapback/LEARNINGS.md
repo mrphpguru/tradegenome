@@ -19,3 +19,7 @@ Append-only, dated, never rewritten. One entry per observation: what was seen, t
   paper +$18 → FAILED as a filter; big stops (≥ 13.4) +$202 BT / +$49 paper (+3 pts a trade both); big stop + evening
   BT +$213 on 107, paper +$67 on 20 (75 % won); big stop outside the evening paper −$23. Owner guidance: grade hand
   trades (evening + bias with + wide stop = A), no rule change.
+- 2026-12-09 · (4) Avoid midday 12–18 IST: backtest −$98 on 111, paper +$7 on 29 → FAILED. (5) Bigger trend (bias record
+  conditions): 1D with the sell BT +$130 on 225 / paper +$60 on 93 (60 %), against BT +$25 / paper +$9; 4H with BT +$123
+  on 216 / paper +$58 on 56 (62 %), against BT −$16 / paper +$16 → HOLDING; candidate EMA5 0.7 idea (daily not up +
+  evening) for the owner, paper beside 0.6 first.
