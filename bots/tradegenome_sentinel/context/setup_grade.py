@@ -1,13 +1,8 @@
-"""Setup grade A / B / C (owner 9 Dec 2026): one rule for every strategy and market, each cell's recipe from its own
-record in config/setup_grades.json. No recipe → no grade ("not set yet"); nothing is borrowed from another market.
-
-  window   the entry falls in the recipe's IST hours (when the recipe has one)
-  trend    1D and 4H both in the trade's direction (bias record, doc 106)
-  bias     bias-0.1 with the trade
-  busy     the stop is at least the recipe's busy_pts (when the recipe has one)
-
-  A = window (if set) + (bias or trend) + busy (if set) · B = any one of window, bias, trend · C = none.
-Never a filter and never a size: shown on the card and stored with the setup so its own record can be checked.
+"""Setup grade A / B / C (owner 9 Dec 2026): each strategy × market lists only the facts that held on its own record
+(config/setup_grades.json); A = all its facts present, B = some, C = none. No recipe → no grade ("not set yet"); nothing
+is borrowed from another strategy or market. The facts come from one catalog (CATALOG), each measured once; a strategy
+that needs its own fact adds one entry here. Never a filter and never a size: shown on the card, stored with the setup
+(setup_biases.grade) so each cell's own record keeps checking its recipe.
 """
 from __future__ import annotations
 
@@ -34,32 +29,61 @@ def recipe(engine: str, market: str) -> dict | None:
         return None
 
 
+# ---- the catalog: fact(f, s) → (present: bool | None, words) — None = cannot be read now (counts as not present) ----
+
+def _trend(f, s):
+    tfs = f.get("tfs") or ["1D", "4H"]
+    lab = (s["snap"] or {}).get("labels") or {}
+    if not s["snap"] or s["side"] not in TREND:
+        return None, "trend not known"
+    ok = all(lab.get(tf) in TREND[s["side"]] for tf in tfs)
+    return ok, " ".join(f"{tf} {ARROW.get(lab.get(tf) or '', '·')}" for tf in tfs)
+
+
+def _bias(f, s):
+    sn = s["snap"]
+    if not sn or s["side"] not in TREND:
+        return None, "bias not known"
+    ok = sn.get("bias") == s["side"]
+    return ok, "bias " + ("with" if ok else "WAIT" if sn.get("bias") == "WAIT" else "against")
+
+
+def _trend_or_bias(f, s):
+    t, tw = _trend(f, s)
+    b, bw = _bias(f, s)
+    return (None if t is None and b is None else bool(t or b)), f"{bw} · {tw}"
+
+
+def _window(f, s):
+    a, b = f["hours"]
+    h = (datetime.fromtimestamp(s["at_ms"] / 1000, UTC) + IST).hour
+    ok = a <= h < b
+    return ok, f"in {a}–{b} IST" if ok else "outside its hours"
+
+
+def _stop_min(f, s):
+    if s["stop_pts"] is None:
+        return None, "stop not known"
+    ok = s["stop_pts"] >= float(f["pts"])
+    return ok, "busy" if ok else "quiet"
+
+
+def _vol(f, s):
+    v = ((s["snap"] or {}).get("vol") or {}).get(f.get("tf", "1H"))
+    if v is None:
+        return None, "volatility not known"
+    return v in f["in"], f"{f.get('tf', '1H')} {v}"
+
+
+CATALOG = {"window": _window, "bias": _bias, "trend": _trend, "trend_or_bias": _trend_or_bias, "stop_min": _stop_min, "vol": _vol}
+
+
 def grade(engine: str, market: str, side: str | None, at_ms: int, stop_pts: float | None, snap: dict | None) -> dict | None:
     r = recipe(engine, market)
-    if r is None:
+    if not r or not r.get("facts"):
         return None
-    h = (datetime.fromtimestamp(at_ms / 1000, UTC) + IST).hour
-    win = r.get("window")
-    in_win = bool(win) and win[0] <= h < win[1]
-    labels = (snap or {}).get("labels") or {}
-    trend = side in TREND and all(labels.get(tf) in TREND[side] for tf in ("1D", "4H"))
-    bias = bool(snap) and side in ("long", "short") and snap.get("bias") == side
-    busy_at = r.get("busy_pts")
-    busy = busy_at is not None and stop_pts is not None and stop_pts >= busy_at
-    if (in_win or not win) and (bias or trend) and (busy or busy_at is None):
-        g = "A"
-    elif in_win or bias or trend:
-        g = "B"
-    else:
-        g = "C"
-    parts = []
-    if win:
-        parts.append(f"in {win[0]}–{win[1]} IST" if in_win else "outside its hours")
-    if snap:
-        parts.append("bias " + ("with" if bias else "WAIT" if snap.get("bias") == "WAIT" else "against"))
-        parts.append(f"1D {ARROW.get(labels.get('1D') or '', '·')} 4H {ARROW.get(labels.get('4H') or '', '·')}")
-    else:
-        parts.append("bias not known")
-    if busy_at is not None and stop_pts is not None:
-        parts.append("busy" if busy else "quiet")
-    return {"grade": g, "why": " · ".join(parts)}
+    s = {"side": side, "at_ms": at_ms, "stop_pts": stop_pts, "snap": snap}
+    got = [CATALOG[f["fact"]](f, s) for f in r["facts"] if f.get("fact") in CATALOG]
+    n = sum(1 for ok, _ in got if ok)
+    g = "A" if got and n == len(got) else "B" if n else "C"
+    return {"grade": g, "why": " · ".join(w for _, w in got), "facts": f"{n}/{len(got)}"}

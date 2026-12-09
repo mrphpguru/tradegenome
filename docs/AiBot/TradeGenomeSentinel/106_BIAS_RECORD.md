@@ -70,8 +70,10 @@ are stored. BTC / ETH charts are paused (memory), so their markets sync once the
 - **One layout for every strategy and market** (`alerts/cards.py brief_text`, from each strategy's `brief` at its ready step):
   `🔴 SELL GOLD · EMA5 · Grade A` / `Entry · SL (distance) · TP or its own exit` / `Take by HH:MM` / `Why A: …` (or the
   🧭 bias line where there is no grade). The strategy's long text stays on the record (`detail`) for the page and story.
-- **Grade A / B / C per strategy × market** from its own record: `config/setup_grades.json` recipes (window IST hours,
-  busy_pts), `context/setup_grade.py`. No recipe = "Grade: not set yet" — nothing is borrowed from another market. Stored
+- **Grade A / B / C per strategy × market** from its own record (owner 9 Dec: "every instrument and every strategy has
+  a different mechanism"): each recipe in `config/setup_grades.json` lists only the facts that held on that cell's own
+  backtest AND paper record, picked from one catalog (`context/setup_grade.py CATALOG`: window, bias, trend, trend_or_bias,
+  stop_min, vol; a strategy-specific fact is one new catalog entry). A = all its facts, B = some, C = none. No recipe = "Grade: not set yet" — nothing is borrowed from another market. Stored
   in `setup_biases.grade`. Only `ema5|xau` has a recipe (9 Dec); each other cell gets one after its own analysis with the owner.
 - **One question:** ✅ Took it / ✋ Skip (with a one-tap reason: busy · my view · bias against · risk / size · other), and
   ▶ Take it (PIN) from the auto job on One-click cells, which records Took itself.

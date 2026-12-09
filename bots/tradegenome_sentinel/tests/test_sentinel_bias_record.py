@@ -133,10 +133,15 @@ def test_setup_grade():
     down = snap_of({"1D": "trending_down", "4H": "trending_down", "1H": "trending_down", "30M": "trending_down", "15M": "ranging"})
     wait = snap_of({"1D": "trending_up", "4H": "ranging", "1H": "ranging", "30M": "ranging", "15M": "ranging"})
     a = G.grade("ema5", "xau", "short", eve, 15.0, down)
-    assert a == {"grade": "A", "why": "in 18–22 IST · bias with · 1D ↓ 4H ↓ · busy"}
-    assert G.grade("ema5", "xau", "short", eve, 9.0, down)["grade"] == "B", "quiet evening is B"
-    assert G.grade("ema5", "xau", "short", morn, 15.0, down)["grade"] == "B"
-    assert G.grade("ema5", "xau", "short", morn, 16.4, wait) == {"grade": "C", "why": "outside its hours · bias WAIT · 1D ↑ 4H ↔ · busy"}
-    assert G.grade("ema5", "xau", "long", eve, 15.0, down)["grade"] == "B"
+    assert a == {"grade": "A", "why": "in 18–22 IST · bias with · 1D ↓ 4H ↓ · busy", "facts": "3/3"}
+    assert G.grade("ema5", "xau", "short", eve, 9.0, down)["grade"] == "B", "quiet evening: some facts"
+    assert G.grade("ema5", "xau", "short", morn, 9.0, wait) == {"grade": "C", "why": "outside its hours · bias WAIT · 1D ↑ 4H ↔ · quiet", "facts": "0/3"}
+    assert G.grade("ema5", "xau", "short", morn, 9.0, None)["why"] == "outside its hours · bias not known · trend not known · quiet"
     assert G.grade("ema5", "cl", "short", eve, 0.5, down) is None, "no recipe: nothing borrowed from gold"
-    assert G.grade("ngfvg", "natgas", "short", eve, 0.01, down) is None
+    assert G.grade("trend200", "xau", "short", eve, 15.0, down) is None, "another strategy on gold: its own recipe or none"
+
+
+def test_every_recipe_uses_known_facts():
+    from bots.tradegenome_sentinel.context import setup_grade as G
+    for cell, r in G._recipes(G.CONFIG.stat().st_mtime).items():
+        assert r.get("facts") and all(f["fact"] in G.CATALOG for f in r["facts"]), cell
