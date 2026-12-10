@@ -126,3 +126,15 @@ Sharing values AFTER the parse made memory worse (fragmentation): it must happen
   only after a shadow run measures page + worker at or below its single viewer.
 - Rejected: fork + copy-on-write (refcounts copy the pages), page as a pure proxy (requests still wait on the build),
   numeric arrays for bars (every engine reads `Bar`; B1–B4 shrink the build anyway).
+
+### 7.1 · Live result contract (draft agreed 10 Dec 2026 with the strategy-runner plan; nothing built until the owner's yes to step 2)
+
+One history owner per market: `sentinel@compute-<market>`. Consumers (thin chart page, alerts, the shared strategy
+runner planned as doc 110) read only this; none loads a gated cache. Contract file to write: `contracts/live_result.schema.json`.
+
+- `md:live:<market>:built` (stream, one entry per finished build): `{seq, asof_ms, built_at, closed: {"1M": bar_close_ms, "5M": …, "15M": …, "1H": …, "1D": …}}` — consumers XREAD BLOCK and act on candle close only.
+- `md:live:<market>` (newest build, JSON): `{v, seq, market, definition, asof_ms, built_at, feed_source, session_state (open | break | holiday | closed),
+  bars: {tf: last 600 completed candles {t, ct, o, h, l, c, v}, exact decimal text, never the forming one},
+  indicators: {tf: {ema5, ema9, ema20, ema34, ema50, ema200, rsi14, atr14} as of the last closed bar, computed by the worker over the full history (state/indicators.py is the one owner of the maths)},
+  facts, regime, mtf, bias (doc 106 labels), zones01, entryzones, missing_open_minutes}`.
+- Older or full history: the worker answers on a local port from the app map; never a second load. Ticks stay on the feed bus (auto tier only).
