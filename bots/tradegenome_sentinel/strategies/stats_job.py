@@ -62,9 +62,16 @@ def _journal_sig(journal, market: str, now: datetime) -> str:
     return _h([{k: r.get(k) for k in ("id", "opened_at", "closed_at", "realized_pnl", "status")} for r in rows])
 
 
+PARTS = ("files+settings", "alert trades", "journal", "records", "day")
+
+
+def parts(st: dict, market: str, live_dir, live_all, journal, now: datetime, records: str) -> list[str]:
+    return [_h(tracker._key(st, market, live_dir, live_all, journal)), _alert_trades(st["engine"], market, now),
+            _journal_sig(journal, market, now), records, _ist_day(now)]
+
+
 def fingerprint(st: dict, market: str, live_dir, live_all, journal, now: datetime, records: str) -> str:
-    return _h([tracker._key(st, market, live_dir, live_all, journal), _alert_trades(st["engine"], market, now),
-               _journal_sig(journal, market, now), records, _ist_day(now)])
+    return _h(parts(st, market, live_dir, live_all, journal, now, records))
 
 
 def write(sid: str, market: str, saved: dict, root: Path | None = None) -> Path:
@@ -76,11 +83,11 @@ def write(sid: str, market: str, saved: dict, root: Path | None = None) -> Path:
     return p
 
 
-def stored_fp(sid: str, market: str, root: Path | None = None) -> str | None:
+def stored(sid: str, market: str, root: Path | None = None) -> dict:
     try:
-        return pickle.loads(tracker.stats_path(sid, market, root).read_bytes()).get("fp")
+        return pickle.loads(tracker.stats_path(sid, market, root).read_bytes())
     except (FileNotFoundError, EOFError, pickle.UnpicklingError, AttributeError):
-        return None
+        return {}
 
 
 def run_once(markets_live: dict, journal, now: datetime | None = None, root: Path | None = None, log=print) -> list[str]:
@@ -93,9 +100,13 @@ def run_once(markets_live: dict, journal, now: datetime | None = None, root: Pat
             if not ms.get("baseline"):
                 continue
             live_dir, live_all = markets_live.get(market, (None, None))
-            fp = fingerprint(st, market, live_dir, live_all, journal, now, records)
-            if fp == stored_fp(st["id"], market, root):
+            now_parts = parts(st, market, live_dir, live_all, journal, now, records)
+            fp = _h(now_parts)
+            old = stored(st["id"], market, root)
+            if fp == old.get("fp"):
                 continue
+            was = old.get("parts") or [None] * len(PARTS)
+            why = ", ".join(n for n, a, b in zip(PARTS, was, now_parts, strict=True) if a != b) or "first"
             t0 = time.monotonic()
             try:
                 out = tracker.detail(st["id"], market, now, live_dir, live_all, journal)
@@ -104,9 +115,9 @@ def run_once(markets_live: dict, journal, now: datetime | None = None, root: Pat
                 continue
             raw = out.pop("_raw", None)
             out["computed_ms"] = int(time.time() * 1000)
-            write(st["id"], market, {"fp": fp, "out": out, "raw": raw}, root)
+            write(st["id"], market, {"fp": fp, "parts": now_parts, "out": out, "raw": raw}, root)
             done.append(f"{st['id']}/{market}")
-            log(f"{st['id']} {market}: {time.monotonic() - t0:.1f} s")
+            log(f"{st['id']} {market}: {time.monotonic() - t0:.1f} s ({why} changed)")
     return done
 
 
