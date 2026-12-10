@@ -311,7 +311,12 @@ async function journey(name, fn, ctxs) {
       if (j.endsWith("phone")) check(j, rup(r.peek) === want, "footer = card (₹ after charges)", `${rup(r.peek)} vs ${want}`);
       check(j, open.legs.every((l) => l.price !== l.open_px || l.src), "no option shown at its entry price for want of a price", JSON.stringify(open.legs.map((l) => [l.open_px, l.price, l.src])));
       await pg.goto(`${HOST}:${PORT.nifty}/?mode=live&story=${encodeURIComponent(open.story)}`, { waitUntil: "load", timeout: 180000 });
-      await pg.waitForFunction(() => document.getElementById("stpos"), null, { timeout: 120000 }).catch(() => {});
+      // owner 10 Dec 2026 (mockup 108): a story link opens in Replay, also with mode=live; "● Live" follows the open trade
+      await pg.waitForFunction(() => typeof Story !== "undefined" && Story.on() && S.mode === "replay", null, { timeout: 120000 }).catch(() => {});
+      check(j, await pg.evaluate(() => S.mode === "replay" && Story.on()), "a story link opens in Replay (mode=live too)");
+      await pg.waitForFunction(() => document.querySelector('#storypanel [data-act="live"]'), null, { timeout: 60000 }).catch(() => {});
+      await pg.evaluate(() => { const b = document.querySelector('#storypanel [data-act="live"]'); if (b) b.click(); });
+      await pg.waitForFunction(() => S.mode === "live" && S.paper && /POSITION · now/.test((document.getElementById("stpos") || {}).textContent || ""), null, { timeout: 120000 }).catch(() => {});
       await sleep(25000);  // the paper card's next read lands
       const box = await pg.evaluate(() => ({ box: (document.getElementById("stpos") || {}).textContent || "", net: S.paper && (S.paper.versions.find((v) => v.status === "open") || {}).net_inr }));
       const m = /after charges\s*([+−-]₹[\d,]+)/.exec(box.box);
