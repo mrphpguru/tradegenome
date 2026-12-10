@@ -30,6 +30,7 @@ class Calendar:
     def trading_day_close(self, d: date) -> datetime: raise NotImplementedError
     def next_trading_day(self, d: date) -> date: raise NotImplementedError
     def bucket_open(self, t: datetime, tf: Timeframe) -> datetime: raise NotImplementedError
+    def trading_day_open(self, d: date) -> datetime: raise NotImplementedError  # where trading day d's session opens
 
     # anchored-bar calendars only (anchors_bars = True; doc 103 N2): bars keep their fixed length (closes_at = open + tf),
     # but only the SESSION minutes of a bucket must be present, and the next bucket follows the calendar's anchors.
@@ -84,6 +85,9 @@ class CmeCalendar(Calendar):
     def trading_day_close(self, d):
         with _own_cme():
             return sessions.trading_day_close(d)
+
+    def trading_day_open(self, d):  # 18:00 New York on the previous calendar day
+        return datetime.combine(d - timedelta(days=1), sessions.OPEN, sessions.NEW_YORK).astimezone(bars.UTC)
 
     def next_trading_day(self, d):
         with _own_cme():

@@ -120,6 +120,10 @@ class NseCalendar(Calendar):
         r = self.day(d)
         return datetime.combine(d, r.close, IST).astimezone(timezone.utc)
 
+    def trading_day_open(self, d: date) -> datetime:
+        r = self.day(d)
+        return datetime.combine(d, r.open, IST).astimezone(timezone.utc)
+
     def next_trading_day(self, d: date) -> date:
         n = d + timedelta(days=1)
         for _ in range(30):

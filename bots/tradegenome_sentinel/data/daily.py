@@ -18,7 +18,7 @@ from datetime import date, datetime, timedelta
 
 from bots.tradegenome_sentinel.data.bars import UTC, Bar
 from bots.tradegenome_sentinel.data.session_series import SessionSeries
-from bots.tradegenome_sentinel.data.sessions import NEW_YORK, OPEN, trading_day, trading_day_close
+from bots.tradegenome_sentinel.data.sessions import trading_day, trading_day_close
 
 LABEL = "1D"
 
@@ -50,7 +50,11 @@ class DayEntry:
 
 
 def day_open(d: date) -> datetime:
-    return datetime.combine(d - timedelta(days=1), OPEN, NEW_YORK).astimezone(UTC)
+    """Where trading day d opens on the ACTIVE calendar (gold / CoinDCX: 18:00 New York the evening before; NSE: the
+    09:15 IST session open). Was CME-only until 10 Dec 2026, so NIFTY's 1D row never had a day (owner: "Nifty
+    higher-timeframe context, why is data not coming")."""
+    from bots.tradegenome_sentinel.data import calendars
+    return calendars.current().trading_day_open(d)
 
 
 def series_1d(h1: SessionSeries, end: datetime) -> SessionSeries:
@@ -66,7 +70,9 @@ def series_1d(h1: SessionSeries, end: datetime) -> SessionSeries:
         if close > end:
             continue
         opened = day_open(d)
-        whole = (hours[0].opened_at == opened and hours[-1].closes_at == close
+        # the last hour reaches the close: CME's ends at it; an anchored NSE 1H bar keeps its fixed length (15:15–16:15)
+        # while the session closes at 15:30 inside it (doc 103 N2)
+        whole = (hours[0].opened_at == opened and hours[-1].opened_at < close <= hours[-1].closes_at
                  and all(b.opened_at == a.closes_at for a, b in zip(hours, hours[1:])))
         bar = None
         if whole and all(e.valid for e in hours):

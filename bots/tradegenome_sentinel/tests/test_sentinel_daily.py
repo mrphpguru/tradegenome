@@ -74,3 +74,34 @@ def test_consecutive_days_feed_the_regime_rules_as_one_run():
     assert len(rows) == 30 and all(r.tf == "1D" for r in rows)
     assert rows[-1].label in ("trending_up", "ranging") and rows[-1].label != "unknown"
     assert "trending_up" in {r.label for r in rows}
+
+
+def test_nse_days_run_from_the_0915_open_to_the_1530_close():
+    """owner 10 Dec 2026 ("Nifty higher-timeframe context, why is data not coming"): the 1D series used gold's 18:00 New
+    York day for every market, so a NIFTY day was never whole and the 1D row had no data. NSE days now run on the active
+    calendar: 09:15 → 15:30 IST, the anchored 1H bars 09:15 … 15:15 (a short last bar, doc 103 N2); a holiday has no day
+    and a missing hour still makes the day invalid (never filled)."""
+    from datetime import time, timezone
+    from bots.tradegenome_sentinel.data import calendars
+    from bots.tradegenome_sentinel.data.nse_calendar import IST, Day, NseCalendar
+    days = [date(2026, 4, 13) + timedelta(days=k) for k in range(4)]  # Mon, Tue = holiday, Wed, Thu
+    cal = NseCalendar({d: Day(d != date(2026, 4, 14), time(9, 15), time(15, 30)) for d in days},
+                      {"open": "09:15", "close": "15:30"})
+
+    def hours(d: date, drop: int | None = None) -> list[Entry]:
+        out = []
+        for n in range(7):  # 09:15 … 15:15
+            o = datetime.combine(d, time(9 + n, 15), IST).astimezone(timezone.utc)
+            p = Decimal(100 + n)
+            out.append(Entry(Timeframe.H1, o, None if n == drop else Bar(Timeframe.H1, o, p, p + 2, p - 1, p + 1, Decimal(1))))
+        return out
+
+    with calendars.active(cal):
+        entries = hours(days[0]) + hours(days[2], drop=6) + hours(days[3])
+        s = daily.series_1d(SessionSeries(Timeframe.H1, entries), datetime(2026, 4, 17, tzinfo=UTC))
+    assert [e.day for e in s.entries] == [days[0], days[2], days[3]]
+    mon = s.entries[0]
+    assert mon.opened_at == datetime(2026, 4, 13, 3, 45, tzinfo=UTC) and mon.closes_at == datetime(2026, 4, 13, 10, tzinfo=UTC)
+    assert mon.valid and mon.bar.open == Decimal("100") and mon.bar.close == Decimal("107") and mon.bar.high == Decimal("108")
+    assert not s.entries[1].valid and s.entries[2].valid  # Wed's 15:15 bar missing → invalid, never filled
+    assert daily.day_open(days[0]) == datetime(2026, 4, 12, 22, tzinfo=UTC)  # outside the block: gold's day again

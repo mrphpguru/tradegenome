@@ -5,6 +5,14 @@ metadata:
   type: project
 ---
 
+**10 Dec 2026 — Higher-timeframe context panel empty on NIFTY (owner).** Two causes: (1) the 1D series
+(data/daily.py) used gold's 18:00 New York day for every market → no NIFTY day ever whole; FIXED: day open/close from
+the active calendar (`Calendar.trading_day_open`), test in test_sentinel_daily.py. (2) 4H / 1H "unknown": days before
+7 Dec miss 15:20–15:29 minutes (SmartAPI's settled history ends 15:14, Fyers live minutes partly kept; `market:dataset
+status` NIFTY 361/375), so the strict runs break every 1–3 days and ATR(14) / structure never warm up. Whole days from
+7 Dec: 1H fills in days, 4H ~16 Dec, 1D ~end Dec — unless the owner decides how the old closing minutes are treated
+(same open question as BANKNIFTY in TODO 2026-12-09).
+
 Owner 2 Dec 2026: "nifty first" (BANK NIFTY after), industry standard = bar-by-bar compute before adding load.
 Plan of record: docs/api-work/14 P5 + doc 96; hand-over in docs/task.md "Next, in order".
 
