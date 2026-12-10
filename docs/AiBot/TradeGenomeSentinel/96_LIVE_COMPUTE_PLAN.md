@@ -102,3 +102,24 @@ Strategy rules themselves (no rule changes; accuracy must not change). The feed 
   (`have=`) so a browser still downloads only what changed.
 - Shape for W1: the worker writes the finished JSON views (live view, day views, bias, zones / entry-zone views),
   not Python objects; the page server answers from them.
+
+## 7 · W2 memory-neutral design (proposed 10 Dec 2026, waiting on the owner)
+
+W2 as first written (page 658 MB + worker 1,111 MB = 1,769 MB for BTC, against 1,192 MB for one viewer) breaks the
+memory rule because both processes hold the gated 1M history. Measured 10 Dec on the repo's cache files (cloud copy,
+not the T40): the history costs ~1.25 KB a minute (BTC 440,302 minutes = 524 MB), mostly one `Decimal` per price and
+volume field, while only ~22 % of the values are distinct. Parsing the cache with one shared object per distinct value
+(`json.loads(parse_float=...)` with a pool keyed on the exact text, so `1.0` and `1.00` stay different) gives BTC
+368 MB (−156), ETH −163, silver −182, crude −146, nat gas −156 MB; a sha256 over every minute's values is unchanged.
+Sharing values AFTER the parse made memory worse (fragmentation): it must happen inside the parse.
+
+- **Step 1:** shared values in `data/loader.read_cache`, every viewer (~600 MB back on the T40 across the four running
+  CoinDCX viewers). No rule or answer changes; proof = per-minute hash + `viewer/answers.py`. Gold and NIFTY load
+  through other paths: measure separately.
+- **Step 2:** the worker is the only process holding the history. It writes the page's ready answers (day view,
+  live view, entry zones, bias, status) as JSON to `md:live:<market>`; the page serves those bytes, reads past days
+  from the replay store as today, and forwards history-wide requests (older bars, fixed EMA, coach) to the worker on a
+  local port from the app map. Alerts read the same result. BTC budget ≈ 955 + 100–200 MB ≤ 1,192; switch a market
+  only after a shadow run measures page + worker at or below its single viewer.
+- Rejected: fork + copy-on-write (refcounts copy the pages), page as a pure proxy (requests still wait on the build),
+  numeric arrays for bars (every engine reads `Bar`; B1–B4 shrink the build anyway).
