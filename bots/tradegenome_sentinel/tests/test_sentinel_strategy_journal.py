@@ -33,6 +33,6 @@ def test_timeline_is_dated_newest_first_from_what_exists():
     assert {"version", "lesson", "review"} <= kinds
     days = [x["day"] for x in t if x.get("day")]
     assert days == sorted(days, reverse=True)
-    rv = next(x for x in t if x["kind"] == "review")
-    assert rv["day"] == "2026-12-09" and rv["path"] == "REVIEW_2026-12-09.md"
+    reviews = [x for x in t if x["kind"] == "review"]
+    assert reviews[0]["day"] == "2026-12-09" and "REVIEW_2026-12-09.md" in {x["path"] for x in reviews}  # more than one review a day
     assert any(x["kind"] == "lesson" and "Bias engine" in x["text"] for x in t), "multi-line lessons are joined"

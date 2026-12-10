@@ -963,6 +963,126 @@
      "change": "rule from an outside developer, strike by delta 0.30 (owner: probability, not a fixed premium); paper from 7 Dec"
     }
    ]
+  },
+  {
+   "id": "news-bracket",
+   "name": "News bracket",
+   "version": "1.0",
+   "timeframe": "1M + 15M",
+   "engine": "newsbr",
+   "conditions": [
+    "session",
+    "bias",
+    "bias_4h",
+    "bias_1d",
+    "vol_1h",
+    "liq_flow",
+    "liq_tp",
+    "liq_sl",
+    "liq_last"
+   ],
+   "idea": "Gold and silver jump the moment a Fed decision, CPI or jobs report comes out, and the first minutes usually set the direction. One minute before, place a buy stop and a sell stop a quarter ATR either side; whichever fills is the trade, stop 1.5 ATR, no target, out 15 minutes after the release.",
+   "spec": "docs/AiBot/TradeGenomeSentinel/107_NEWS_BRACKET.md",
+   "research": "strategy_library/entries/news-bracket/research/news_event_2026-12-10/README.md",
+   "verdict": "Passed its pre-registered bar on gold (29 trades +15.6R; with the 6 Nov jobs report the research missed, 30 trades +14.6R), silver sealed one look +7.6R / 11, MCX gold +9.3R / 7. Fills inside the release minute and real slippage are not known from 1-minute data: the paper record (and the order-book recorder) decide, judged after 30 closed trades (gold + silver).",
+   "history": [
+    {
+     "version": "1.0",
+     "date": "2026-12-10",
+     "change": "Fed / CPI / jobs releases (News Risk Engine HIGH): OCO stop entries ±0.25 ATR(15M) from the close before the release, live 10 min, SL 1.5 ATR, no target, out at +15 min; losing side taken when one minute reaches both; $3 slippage a fill on gold (same share on silver)"
+    }
+   ],
+   "entry": "none",
+   "auto": "not automatable yet: the spike and chasing safety checks refuse market entries at a release; needs two resting stop ENTRY orders placed a minute before (CoinDCX support to confirm), doc 107 §5",
+   "rules": [
+    {
+     "step": "Releases",
+     "text": "Every Fed rate decision, US CPI and US jobs report (the News Risk Engine's HIGH events for gold and silver), at the official time."
+    },
+    {
+     "step": "1 · ATR",
+     "text": "A = 15M ATR(14, Wilder) of the 15-minute candles before the release."
+    },
+    {
+     "step": "2 · Levels",
+     "text": "From the close of the minute before the release: buy stop + 0.25 × A, sell stop − 0.25 × A. One cancels the other; live for 10 minutes."
+    },
+    {
+     "step": "3 · Fill",
+     "text": "At the level, or the minute's open if it opened beyond it, plus slippage. A minute that reaches both levels takes the side against its close (the losing side, as tested)."
+    },
+    {
+     "step": "Stop",
+     "text": "1.5 × A from the fill; it never moves. Hit on the fill minute if that minute reached it."
+    },
+    {
+     "step": "Exit",
+     "text": "No target. The stop, or the close of the 15th minute after the release (time exit)."
+    },
+    {
+     "step": "Size",
+     "text": "Paper 0.40 lots gold, 13 silver. Costs: 0.01 % a fill + $3 slippage a fill on gold (silver: $3 × price / 3,800)."
+    }
+   ],
+   "settings": {
+    "version": "1.0"
+   },
+   "markets": {
+    "xau": {
+     "status": "live",
+     "since": "2026-12-10 12:00",
+     "backtest_to": "2026-12-10 12:00",
+     "baseline": "baselines/news-bracket_1.0_xau.json",
+     "research": "strategy_library/entries/news-bracket/research/news_event_2026-12-10",
+     "research_pages": [
+      {
+       "title": "Report",
+       "path": "README.md"
+      },
+      {
+       "title": "All variants",
+       "path": "results/index.html"
+      }
+     ]
+    },
+    "xag": {
+     "status": "live",
+     "since": "2026-12-10 12:00",
+     "backtest_to": "2026-12-10 12:00",
+     "baseline": "baselines/news-bracket_1.0_xag.json",
+     "research": "strategy_library/entries/news-bracket/research/news_event_2026-12-10",
+     "research_pages": [
+      {
+       "title": "Report",
+       "path": "README.md"
+      }
+     ]
+    },
+    "natgas": {
+     "status": "not tested"
+    },
+    "cl": {
+     "status": "not tested"
+    }
+   },
+   "evidence": [
+    {
+     "period": "Gold · Jan – Dec 2026 (all data, structured re-test)",
+     "result": "+15.6R · 29 trades · 52 % won · no-news control −0.62R a trade"
+    },
+    {
+     "period": "Silver · Feb – Jul 2026 (development)",
+     "result": "+13.5R · 17 trades"
+    },
+    {
+     "period": "Silver · Aug – Dec 2026 (sealed, one look)",
+     "result": "+7.6R · 11 trades"
+    },
+    {
+     "period": "MCX gold · Aug – Dec 2026 (CPI + jobs)",
+     "result": "+9.3R · 7 trades"
+    }
+   ]
   }
  ]
 }

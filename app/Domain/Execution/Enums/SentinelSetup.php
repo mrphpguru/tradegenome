@@ -13,6 +13,7 @@ enum SentinelSetup: string
     case FvgChoch = 'ngfvg';
     case Trend200 = 'trend200';
     case AsiaBox = 'asiabo';
+    case NewsBracket = 'newsbr';
     case Own = 'own';
 
     public function label(): string
@@ -23,6 +24,7 @@ enum SentinelSetup: string
             self::FvgChoch => 'FVG after CHoCH',
             self::Trend200 => 'EMA200 trendline F1',
             self::AsiaBox => 'Asia box breakout',
+            self::NewsBracket => 'News bracket',
             self::Own => 'Own idea',
         };
     }

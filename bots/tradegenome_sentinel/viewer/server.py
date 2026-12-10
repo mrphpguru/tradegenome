@@ -532,6 +532,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._story_rsi5232(sid)
         if kind == "asiabo" and key:
             return self._story_asiabo(sid)
+        if kind == "newsbr" and key:
+            return self._story_newsbr(sid)
         if kind != "trend200" or not key:
             return None, "no story for this kind of alert yet", 404
         if self.state.profile.key != "xau":
@@ -560,11 +562,26 @@ class Handler(BaseHTTPRequestHandler):
         st = asiabo.story_of(minutes, sid)
         return (st, None, 200) if st else (None, "that day is not in the last 21 days", 404)
 
+    def _story_newsbr(self, sid: str):
+        """A news bracket release's story (gold, silver): the engine's own release over the alert loop's minutes."""
+        from bots.tradegenome_sentinel.alerts import newsbr
+        key = self.state.profile.key
+        if key not in newsbr.MARKETS:
+            return None, "News bracket runs on gold and silver only", 404
+        now = time.time()
+        with STORY_LOCK:
+            ck = ("newsbr", key)
+            if STORY_CACHE.get(ck, {}).get("at", 0) < now - STORY_TTL:
+                STORY_CACHE[ck] = {"at": now, "minutes": newsbr.minutes(key, datetime.now(timezone.utc))}
+            minutes = STORY_CACHE[ck]["minutes"]
+        st = newsbr.story_of(minutes, sid, key)
+        return (st, None, 200) if st else (None, "that release is not in the last 3 days", 404)
+
     # owner 6 Dec 2026 ("every trade must open in story"): a trade older than its engine's live window (EMA5 3 days, EMA
     # buy 7, trendline and FVG 21), or a backtest trade, is told from the database minutes around it: id
     # <engine>|entry|<entry ms>. The strategy's own version settings find the setup entering at that minute with the
     # same past() the backtest and paper use, then the engine's own story tells it — the same story as a live one.
-    ENTRY_DAYS = {"ema5": 3, "emabuy": 7, "trend200": 21, "ngfvg": 21, "asiabo": 21}
+    ENTRY_DAYS = {"ema5": 3, "emabuy": 7, "trend200": 21, "ngfvg": 21, "asiabo": 21, "newsbr": 3}
     ENTRY_AFTER_DAYS = 4  # minutes read after the entry: the longest hold (trendline: 3 days) and its exit
 
     def _story_entry(self, kind: str, entry_ms: int):
@@ -606,6 +623,8 @@ class Handler(BaseHTTPRequestHandler):
             elif kind == "asiabo":
                 from bots.tradegenome_sentinel.alerts import asiabo
                 story = asiabo.story_of(minutes, x["key"])
+            elif kind == "newsbr":
+                story = eng.story_of(minutes, x["key"])
             else:
                 story = eng.story_of(minutes, f"ngfvg|{x['conf_ms']}", None)
             v = (story, None, 200) if story else (None, "the engine found the setup but told no story", 404)
@@ -695,7 +714,7 @@ class Handler(BaseHTTPRequestHandler):
         on = alert_store.on_market(m) if m else []
         sections = []
         for eng, fn in (("ngfvg", self._stories_ngfvg), ("ema5", self._stories_ema5), ("emabuy", self._stories_emabuy), ("trend200", self._stories_f1),
-                        ("asiabo", self._stories_asiabo)):
+                        ("asiabo", self._stories_asiabo), ("newsbr", self._stories_newsbr)):
             if eng == "ngfvg" and self.state.profile.key not in ngfvg.MARKETS:
                 continue
             if eng != "ngfvg" and (m is None or eng not in on):
@@ -844,6 +863,15 @@ class Handler(BaseHTTPRequestHandler):
         minutes = self._cached(("asiabo", "stories-min"), lambda: asiabo.minutes(datetime.now(timezone.utc)))
         rows = self._cached(("asiabo-stories", max(minutes) if minutes else 0), lambda: asiabo.past(minutes, None, 21)["setups"])
         return self._taken_section("asiabo", asiabo.NAME, 21, rows, lambda x: x["key"], "pts")
+
+    def _stories_newsbr(self, m) -> dict | None:
+        from bots.tradegenome_sentinel.alerts import newsbr
+        key = self.state.profile.key
+        if key not in newsbr.MARKETS:
+            return None
+        minutes = self._cached(("newsbr", key, "stories-min"), lambda: newsbr.minutes(key, datetime.now(timezone.utc)))
+        rows = self._cached(("newsbr-stories", key, max(minutes) if minutes else 0), lambda: newsbr.past(minutes, None, 3, market=key)["setups"])
+        return self._taken_section("newsbr", newsbr.NAME, 3, rows, lambda x: x["key"], "pts")
 
     def _stories_ngfvg(self, m) -> dict:
         """FVG after CHoCH: every signal its own trade over the engine's 21 days (signals → order → filled → won)."""

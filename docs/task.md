@@ -1,6 +1,6 @@
 # task.md — the live hand-over (read first, update last)
 
-**Last updated:** 8 Dec 2026 (Asia box breakout live on paper) (docs organised: README, PROGRESS, INDEX, archive; RSI 52/32 trade story; NIFTY chart fix; RSI 52/32 NIFTY live on paper) · **Rule (owner, 27 Nov):** several bots and Claude accounts work here on
+**Last updated:** 10 Dec 2026 (News bracket live on paper) (8 Dec: Asia box breakout live on paper) (docs organised: README, PROGRESS, INDEX, archive; RSI 52/32 trade story; NIFTY chart fix; RSI 52/32 NIFTY live on paper) · **Rule (owner, 27 Nov):** several bots and Claude accounts work here on
 several machines. Everyone works from this page. **Start:** `git pull`, read this file, then the newest
 dated lines of `docs/TODO.md`, then check the feed is at 100% (`php artisan market:health-json` in the T40 live checkout, read-only; fix what is short). **End:** add a dated line to `docs/TODO.md`, rewrite the sections below
 so they're true, commit and push to `main`. Don't start work that isn't listed here or in `TODO.md`
@@ -19,6 +19,7 @@ Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_t
   maths) with its own settings — one owner of the maths, two owners of the settings.
 
 ## Waiting on the owner
+- **10 Dec: News bracket (gold + silver, doc 107) — LIVE ON PAPER from 10 Dec 12:00 IST** (TODO 2026-12-10 line). First release: US CPI 10 Dec 19:00 IST (armed card 18:55). Order-book recorder (`news-book-recorder` user unit) records every release to 31 Jan. Not automatable in 1.0; owner to decide a tiny CoinDCX stop-entry test before any auto build.
 - **10 Dec: setup grade per strategy × market** — EMA5 gold (9 Dec) and EMA5 silver (10 Dec, provisional) recipes in `config/setup_grades.json`; next EMA5 crude, then the other cells (TODO 2026-12-10 line). Review all on ~9 Jan 2027.
 - **8 Dec: Asia box breakout (gold, doc 105) — LIVE ON PAPER from 9 Dec** (TODO 2026-12-08 line). Auto trade built 8 Dec 23:xx IST (time exit at 16:00 London by the reconciler); owner to set the panel cell DRY → One-click. Check the first cards Wed 9 Dec 11:30 IST (box) and the Strategies page.
 - **8 Dec: quarterly + monthly option storage (Control Center) — LIVE for NIFTY 11:44 IST** (TODO 2026-12-08 line). Next, owner to choose: the option chart on top of this data (premium strip under NIFTY / split screen).

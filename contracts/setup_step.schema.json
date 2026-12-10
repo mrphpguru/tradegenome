@@ -3,7 +3,7 @@
   "$id": "https://tradegenome.local/contracts/setup_step.schema.json",
   "title": "Strategy setup step",
   "description": "One step of a live strategy setup, forming to SL / target (doc 96 W2b, owner 23 Nov 2026). Written by Sentinel's alert loop as one line of storage/bot-sentinel/alerts/<market>/fired.jsonl (the outbox: the alert never waits on the database); copied into strategy_setup_steps by `php artisan strategy:ingest-setup-steps`, the one record Laravel reads. Only rows whose kind is a strategy below are steps. Sentinel's cards.STORY_KINDS must equal `strategies` (tested on both sides).",
-  "strategies": ["trend200", "ema5", "ema5_near", "emabuy", "ngfvg", "rsi5232", "asiabo"],
+  "strategies": ["trend200", "ema5", "ema5_near", "emabuy", "ngfvg", "rsi5232", "asiabo", "newsbr"],
   "type": "object",
   "required": ["id", "kind", "at_utc", "title", "text", "url", "notified"],
   "properties": {

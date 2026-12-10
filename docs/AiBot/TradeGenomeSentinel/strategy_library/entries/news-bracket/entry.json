@@ -1,0 +1,34 @@
+{
+ "format": "tg-library-entry/1",
+ "id": "news-bracket",
+ "kind": "strategy",
+ "name": "News bracket",
+ "markets": [
+  "xau",
+  "xag"
+ ],
+ "timeframes": [
+  "1M",
+  "15M"
+ ],
+ "status": "live",
+ "status_note": "Live on paper (alerts, Strategies page, story, trade tag) from 10 Dec 2026 12:00 IST, gold and silver (owner, 10 Dec: \"Ok let's create a event strategy make it live follow the rule\"). Not automatable in 1.0: needs resting stop entries placed before the release (doc 107 §3). Research under research/ (doc 81 §4).",
+ "created": "2026-12-10",
+ "updated": "2026-12-10",
+ "idea": "One minute before a Fed decision, CPI or jobs report: buy stop and sell stop 0.25 ATR(15M) either side, one cancels the other; SL 1.5 ATR, no target, out 15 minutes after the release.",
+ "docs": [
+  "docs/AiBot/TradeGenomeSentinel/107_NEWS_BRACKET.md"
+ ],
+ "decisions": [
+  "2026-12-10 owner: analyse the 9-10 Dec FOMC gold move and plan a strategy",
+  "2026-12-10 owner \"Please do in details as we will paper testing and live automate\": pre-registered study (34 variants), finalist passed gold + silver sealed + MCX",
+  "2026-12-10 owner: covered = every HIGH-severity event (Fed, CPI, jobs) since data start",
+  "2026-12-10 owner \"Ok let's create a event strategy make it live follow the rule\": live on paper gold + silver; auto fail-closed until resting stop entries exist"
+ ],
+ "tags": [
+  "gold",
+  "silver",
+  "news",
+  "breakout"
+ ]
+}

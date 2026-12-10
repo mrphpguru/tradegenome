@@ -7,6 +7,7 @@
 """
 from __future__ import annotations
 
+import json
 import os
 import secrets
 import urllib.parse
@@ -20,7 +21,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from bots.tradegenome_sentinel import appmap  # noqa: E402
-from bots.tradegenome_sentinel.alerts import asiabo, cards, ema5, emabuy, engine, ngfvg, notify, rsi5232, rsi5232_live, store, trend200  # noqa: E402
+from bots.tradegenome_sentinel.alerts import asiabo, cards, ema5, emabuy, engine, newsbr, ngfvg, notify, rsi5232, rsi5232_live, store, trend200  # noqa: E402
 from bots.tradegenome_sentinel.data.sessions import closed  # noqa: E402
 from bots.tradegenome_sentinel.decisions import core as decisions  # noqa: E402
 
@@ -113,7 +114,7 @@ def fire(m: store.Market, kind: str, title: str, text: str, url: str, root: Path
     return row
 
 
-BIAS_KINDS = ("ema5", "emabuy", "trend200", "ngfvg", "asiabo", "rsi5232")  # every strategy's setup (doc 106)
+BIAS_KINDS = ("ema5", "emabuy", "trend200", "ngfvg", "asiabo", "newsbr", "rsi5232")  # every strategy's setup (doc 106)
 
 
 def setup_bias(m: store.Market, kind: str, title: str, card: dict, ids: dict, now: datetime | None, brief: dict | None = None) -> dict | None:
@@ -887,6 +888,101 @@ def pass_asiabo(m: store.Market, state: dict, s: dict, now: datetime, root: Path
     st["sent"] = sorted(sent)[-1000:]
 
 
+NEWSBR_LATE = timedelta(minutes=5)  # a news bracket message older than this is recorded, not pushed
+NEWSBR_STEPS = {"armed": "Release soon · levels next", "ready": "IN THE TRADE", "time exit": "Time exit now · close",
+                "result": "Result", "no trade": "No trade"}
+_newsbr_seen: dict[str, int] = {}
+
+
+def _newsbr_release(t0: int) -> dict:
+    """What the calendar knew about a release (forecast / previous per line), stored on the card for later analysis."""
+    try:
+        cal = json.loads((newsbr.NEWS / "calendar.json").read_text(encoding="utf-8")).get("events") or {}
+    except (OSError, ValueError):
+        return {}
+    for k, e in cal.items():
+        if e.get("scheduled_ms") == t0:
+            return {"event_key": k, "verdict": e.get("verdict"), "lines": {t: {"forecast": v.get("forecast", ""), "previous": v.get("previous", "")}
+                                                                          for t, v in (e.get("ff") or {}).items()}}
+    return {}
+
+
+def pass_newsbr(m: store.Market, state: dict, s: dict, now: datetime, root: Path, minutes=None) -> None:
+    """News bracket 1.0 (alerts/newsbr.py, doc 107): one card a Fed decision / CPI / jobs release — armed (heads-up
+    5 min before), in the trade at the fill, time exit now at +15 min, the result; no trade (silent) when neither level
+    is reached in 10 minutes. Each message once (state newsbr.sent); releases before the first pass are never sent."""
+    st = state.setdefault("newsbr", {"sent": [], "started_ms": int(now.timestamp() * 1000)})
+    cfg = s.get("newsbr") or {}
+    if not cfg.get("on", True):
+        return
+    now_ms = int(now.timestamp() * 1000)
+    if minutes is None and _newsbr_seen.get(m.key) == now_ms // 60000:
+        return
+    evs = newsbr.events()
+    near = [e for e in evs if now_ms - 3 * 86_400_000 <= e[0] <= now_ms + newsbr.ARM_MIN * newsbr.M1]
+    nxt = next((e for e in evs if e[0] > now_ms), None)
+    st["next"] = {"t0": nxt[0], "type": nxt[1], "name": newsbr.TYPES[nxt[1]]} if nxt else None
+    _newsbr_seen[m.key] = now_ms // 60000
+    if not near:
+        return
+    minutes = newsbr.minutes(m.key, now) if minutes is None else minutes
+    if not minutes:
+        return
+    b = newsbr.floats(minutes)
+    rows = [newsbr.event(b, t0, typ, m.key, now_ms) for t0, typ in near]
+    trades = [newsbr.trade(x) for x in rows if x["stage"] in ("open", "closed")]
+    old = {t["key"]: t for t in st.get("trades") or []}
+    old.update({t["key"]: t for t in trades})
+    st["trades"] = sorted(old.values(), key=lambda t: t.get("entry_ms") or 0)[-60:]
+    st["score"] = newsbr.score([t for t in st["trades"] if (t.get("entry_ms") or 0) >= st["started_ms"]])
+    st["newest_minute"] = max(b)
+    sent = set(st.get("sent") or [])
+
+    def send(step: str, x: dict, at_ms: int, text: str, levels, names=(), push: bool = True, **extra) -> None:
+        k = f"{x['key']}|{step}"
+        if k in sent:
+            return
+        sent.add(k)
+        st["sent"] = sorted(sent)  # before sending: never twice
+        side = {"long": "BUY", "short": "SELL"}.get(x.get("side"), "")
+        fire(m, "newsbr", f"TradeGenome · {m.label} {side + ' · ' if side else ''}{newsbr.NAME} {step}", text, None, root,
+             push=push and now_ms - at_ms <= NEWSBR_LATE.total_seconds() * 1000, settings=s, now=now,
+             where=mark(m, at_ms, "1M", [v for v in levels if v is not None], [n for n, v in zip(names, levels) if v is not None]),
+             newsbr_key=x["key"], event=step, release={"type": x["type"], "t0": x["t0"], **_newsbr_release(x["t0"])},
+             card={"id": f"newsbr|{x['t0']}", "head": f"📰 {m.label} · {newsbr.NAME} · {x['name']} {newsbr.hm(x['t0'])} IST",
+                   "step": NEWSBR_STEPS.get(step, step), "ready": step == "ready", "after": step in ("time exit", "result"),
+                   "end": "ended" if step == "no trade" else ("done" if step == "result" else None)}, **extra)
+
+    for x in rows:
+        if x["t0"] - newsbr.ARM_MIN * newsbr.M1 < st["started_ms"] and f"{x['key']}|armed" not in sent:
+            continue
+        if x["stage"] == "armed":
+            if cfg.get("heads_up", True):
+                send("armed", x, x["t0"] - newsbr.ARM_MIN * newsbr.M1, newsbr.armed_text(m.label, x), [])
+            continue
+        if x["stage"] in ("none", "hole"):
+            if f"{x['key']}|armed" in sent:
+                send("no trade", x, x["live_to"], newsbr.no_trade_text(m.label, x), [x.get("buy_level"), x.get("sell_level")],
+                     ["Buy above", "Sell below"], push=False)
+            continue
+        if x.get("entry") is None:
+            continue
+        facts = {"atr": round(x["atr"], 4), "ref": x["ref"], "buy_level": x["buy_level"], "sell_level": x["sell_level"],
+                 "slip": round(x["slip"], 4), "both_sides": x["both"], "fill_vs_level": round((x["entry"] - x["level"]) * x["s"], 4)}
+        send("ready", x, x["entry_ms"], newsbr.ready_text(m.label, x), [x["entry"], x["stop"]], ["Entry", "SL"], newsbr_facts=facts,
+             brief={"side": x["side"], "name": newsbr.NAME, "entry": x["entry"], "stop": x["stop"], "target": None, "dp": m.dp,
+                    "entry_note": f"stop order, {x['name']}", "tp_note": f"closes at {newsbr.hm(x['exit_at'])} IST",
+                    "exit": f"no target; out at {newsbr.hm(x['exit_at'])} IST (15 min after the release) if the SL has not hit."})
+        if (x["stage"] == "closed" and x["exit_kind"] == "time") or (x["stage"] == "open" and now_ms >= x["exit_at"]):
+            send("time exit", x, x["exit_at"], f"{engine.side_head(m.label, x['side'] == 'long')}: {newsbr.NAME} TIME EXIT NOW · close the trade\n"
+                 f"It is {newsbr.hm(x['exit_at'])} IST: 15 minutes after the release, the rule closes here\nNext: the result card",
+                 [x["entry"], x["stop"]], ["Entry", "SL"])
+        if x["stage"] == "closed":
+            send("result", x, x["exit_ms"], newsbr.result_text(m.label, x, st["score"]), [x["entry"], x["exit"]], ["Entry", "Exit"],
+                 result=decisions.result_of_trade(newsbr.trade(x)), path={"best_r": x["best_r"], "worst_r": x["worst_r"]})
+    st["sent"] = sorted(sent)[-1000:]
+
+
 class Rsi5232Io:
     """The outside world of RSI 52/32 (alerts/rsi5232_live.py): NIFTY hourly candles from instrument_bars (the days
     before today built once per IST day, today's re-read each pass), the NSE calendar and listed expiries (re-read each
@@ -1023,7 +1119,7 @@ def _rsi5232_cards(m: store.Market, st: dict, events: list[dict], s: dict, now: 
 
 def pass_market(m: store.Market, state: dict, now: datetime, get, root: Path = store.ROOT, trades=None,
                 levels=None, lots_view=None, ema5_minutes=None, emabuy_minutes=None, ngfvg_minutes=None,
-                trend200_minutes=None, asiabo_minutes=None) -> dict:
+                trend200_minutes=None, asiabo_minutes=None, newsbr_minutes=None) -> dict:
     trades = trades or open_trades
     lots_view = lots_view or lot_view
     levels = levels or key_levels
@@ -1139,6 +1235,15 @@ def pass_market(m: store.Market, state: dict, now: datetime, get, root: Path = s
             if (state.get("asiabo") or {}).get("error") != err:
                 log(err, m.key, traceback.format_exc(limit=3))
             state.setdefault("asiabo", {})["error"] = err
+    if "newsbr" in m.engines:
+        try:
+            pass_newsbr(m, state, s, now, root, newsbr_minutes)
+            state.setdefault("newsbr", {})["error"] = None
+        except Exception as e:  # paper and by hand: its problem never stops the other alerts
+            err = f"News bracket pass failed: {type(e).__name__}: {e}"[:200]
+            if (state.get("newsbr") or {}).get("error") != err:
+                log(err, m.key, traceback.format_exc(limit=3))
+            state.setdefault("newsbr", {})["error"] = err
     if "rsi5232" in m.engines:
         try:
             pass_rsi5232(m, state, s, now, root)

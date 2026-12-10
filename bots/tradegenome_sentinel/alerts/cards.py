@@ -29,7 +29,7 @@ STALE_MS = 6 * 3_600_000
 KEEP_MS = 3 * 86_400_000  # finished cards stay in the file this long (replies to them still find their setup)
 RULE = "────────"
 AUTO_DIR = native.STORAGE / "auto" / "cards"  # the auto job's block per card (auto/card.py writes, render() shows)
-STORY_KINDS = ("trend200", "ema5", "ema5_near", "emabuy", "ngfvg", "rsi5232", "asiabo")  # strategies whose engine tells its trade's story (89_TRADE_STORY.md)
+STORY_KINDS = ("trend200", "ema5", "ema5_near", "emabuy", "ngfvg", "rsi5232", "asiabo", "newsbr")  # strategies whose engine tells its trade's story (89_TRADE_STORY.md)
 
 
 def story_url(card_id: str, url: str | None, at_ms: int | None = None) -> str | None:

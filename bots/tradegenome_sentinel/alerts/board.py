@@ -15,7 +15,7 @@ from decimal import Decimal
 from bots.tradegenome_sentinel.alerts import store
 from bots.tradegenome_sentinel.decisions import core as decisions
 
-SETUP_KINDS = ("ema5", "emabuy", "trend200", "ngfvg", "asiabo")
+SETUP_KINDS = ("ema5", "emabuy", "trend200", "ngfvg", "asiabo", "newsbr")
 CATEGORY = {"ema5_near": "near", "price": "price", "zone": "price", "level": "levels", "trade": "trades"}
 CATEGORIES = [("setups", "Setups"), ("near", "Near misses"), ("price", "My price alerts"), ("levels", "Key levels"),
               ("trades", "Trades"), ("system", "System")]
@@ -188,6 +188,8 @@ def results(root=store.ROOT) -> list[dict]:
                 sc = store.trend200_view(st.get("trend200") or {})["score"]
             elif eng == "asiabo":
                 sc = store.asiabo_view(st.get("asiabo") or {})["score"]
+            elif eng == "newsbr":
+                sc = store.newsbr_view(st.get("newsbr") or {})["score"]
             else:
                 ng = st.get(eng) or {}
                 sc = ng.get("score_all") or ng.get("score")
@@ -266,14 +268,14 @@ def watching(answers: dict, levels: dict, root=store.ROOT) -> list[dict]:
 # per strategy only the alert preferences are editable. The strategy's own rule numbers are shown read only: changing
 # them is a new version of the strategy (doc 81), not an alert setting.
 DELIVERY = ("telegram", "push", "session_only", "sound")
-PREFS = {"ema5": ("on", "heads_up", "near_miss", "near_gaps", "near_min"), "emabuy": ("on", "heads_up"), "trend200": ("on",), "asiabo": ("on", "heads_up")}
+PREFS = {"ema5": ("on", "heads_up", "near_miss", "near_gaps", "near_min"), "emabuy": ("on", "heads_up"), "trend200": ("on",), "asiabo": ("on", "heads_up"), "newsbr": ("on", "heads_up")}
 PREF_WORDS = {"on": "setups", "heads_up": "a heads-up while forming", "near_miss": "near misses", "near_gaps": "small-gap messages",
               "near_min": "from a gap of"}  # words inside the Settings sentences ("Send setups, a heads-up while forming, …")
 MARKET_KEYS = ("levels", "level_near", "trades", "near", "pnl_loss", "pnl_gain")
 
 
 def _rules(key: str, eng: str, s: dict) -> dict:
-    from bots.tradegenome_sentinel.alerts import asiabo, ema5, emabuy, ngfvg, trend200
+    from bots.tradegenome_sentinel.alerts import asiabo, ema5, emabuy, newsbr, ngfvg, trend200
     from bots.tradegenome_sentinel.strategies import tracker
     st = next((x for x in tracker.registry()["strategies"] if x["engine"] == eng), {})
     if eng == "ema5":
@@ -284,6 +286,8 @@ def _rules(key: str, eng: str, s: dict) -> dict:
         cur, ref = trend200.settings_of(s.get("trend200")), {"version": trend200.VERSION}
     elif eng == "asiabo":
         cur, ref = asiabo.settings_of(s.get("asiabo")), {"version": asiabo.VERSION}
+    elif eng == "newsbr":
+        cur, ref = newsbr.settings_of(s.get("newsbr")), {"version": newsbr.VERSION}
     else:
         cur = ref = ngfvg.settings_of()
     rule = {k: v for k, v in cur.items() if k not in PREFS.get(eng, ()) and k in ref}

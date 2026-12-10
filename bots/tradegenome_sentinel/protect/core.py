@@ -131,12 +131,12 @@ def setups(market: str, alerts_root: Path = store.ROOT) -> list[dict]:
     m = store.MARKETS[market]
     st = store.load_state(m, alerts_root) or {}
     levels: dict[tuple, dict] = {}
-    for eng in ("ema5", "emabuy", "trend200", "asiabo"):
+    for eng in ("ema5", "emabuy", "trend200", "asiabo", "newsbr"):
         for tr in (st.get(eng) or {}).get("trades") or []:
             trails = bool(tr.get("trail"))
             levels[(eng, str(tr.get("key")))] = {"side": _side(tr.get("side", "")), "entry": tr.get("entry"), "stop": tr.get("stop"),
                                                  "target": None if trails else tr.get("target"), "trail": trails, "_tr": tr,
-                                                 **({"exit_at_ms": tr["exit_at"]} if tr.get("exit_at") else {})}  # a clock exit (asiabo)
+                                                 **({"exit_at_ms": tr["exit_at"]} if tr.get("exit_at") else {})}  # a clock exit (asiabo, newsbr)
     for x in (st.get("ngfvg") or {}).get("last") or []:
         if "stop" in x:
             levels[("ngfvg", str(x["key"]))] = {"side": _side(x.get("side", "")), "entry": x.get("entry"), "stop": x.get("stop"),
@@ -144,7 +144,7 @@ def setups(market: str, alerts_root: Path = store.ROOT) -> list[dict]:
     out = []
     for r in store.fired(m, alerts_root):
         kind, ev = r.get("kind"), r.get("event")
-        key = r.get({"ema5": "ema5_key", "emabuy": "emabuy_key", "ngfvg": "ngfvg_key", "trend200": "trend200_key", "asiabo": "asiabo_key"}.get(kind, ""), None)
+        key = r.get({"ema5": "ema5_key", "emabuy": "emabuy_key", "ngfvg": "ngfvg_key", "trend200": "trend200_key", "asiabo": "asiabo_key", "newsbr": "newsbr_key"}.get(kind, ""), None)
         if key is None or ev not in ("ready", "setup", "place") or (r.get("notified") or {}).get("skipped"):
             continue
         lv = levels.get((kind, str(key)))

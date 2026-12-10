@@ -24,10 +24,10 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-from bots.tradegenome_sentinel.alerts import asiabo, ema5, emabuy, ngfvg, rsi5232, trend200
+from bots.tradegenome_sentinel.alerts import asiabo, ema5, emabuy, newsbr, ngfvg, rsi5232, trend200
 
-ENGINES = {"ema5": ema5, "emabuy": emabuy, "ngfvg": ngfvg, "trend200": trend200, "asiabo": asiabo}  # registry "engine" → the live engine module (settings_of, past)
-WARMUP_DAYS = {"ema5": 0, "emabuy": 7, "ngfvg": ngfvg.WINDOW_DAYS, "trend200": trend200.WINDOW_DAYS, "asiabo": asiabo.WINDOW_DAYS}  # extra recorded days read before the paper period (EMA 34 / 200 on 15M settle slowly)
+ENGINES = {"ema5": ema5, "emabuy": emabuy, "ngfvg": ngfvg, "trend200": trend200, "asiabo": asiabo, "newsbr": newsbr}  # registry "engine" → the live engine module (settings_of, past)
+WARMUP_DAYS = {"ema5": 0, "emabuy": 7, "ngfvg": ngfvg.WINDOW_DAYS, "trend200": trend200.WINDOW_DAYS, "asiabo": asiabo.WINDOW_DAYS, "newsbr": newsbr.WINDOW_DAYS}  # extra recorded days read before the paper period (EMA 34 / 200 on 15M settle slowly)
 
 ROOT = Path(__file__).resolve().parent
 REGISTRY = ROOT / "registry.json"
@@ -72,8 +72,11 @@ def month(ms: int) -> str:
 
 
 def ist_midnight_ms(day: str) -> int:
-    y, m, d = map(int, day.split("-"))
-    return int((datetime(y, m, d, tzinfo=UTC) - IST).timestamp() * 1000)
+    """IST midnight of YYYY-MM-DD, or the IST moment of "YYYY-MM-DD HH:MM" (a strategy that went live mid-day)."""
+    date_part, _, clock = day.partition(" ")
+    y, m, d = map(int, date_part.split("-"))
+    hh, mm = map(int, clock.split(":")) if clock else (0, 0)
+    return int((datetime(y, m, d, hh, mm, tzinfo=UTC) - IST).timestamp() * 1000)
 
 
 def setups(past_out: dict, after_ms: int = 0) -> list[dict]:
@@ -348,6 +351,8 @@ def build_baseline(sid: str, market: str) -> Path:
         return _build_trend200_baseline(st, market)
     if st and st["engine"] == "asiabo" and market == "xau":
         return _build_asiabo_baseline(st, market)
+    if st and st["engine"] == "newsbr" and market in newsbr.MARKETS:
+        return _build_newsbr_baseline(st, market)
     if st and st["engine"] == "ema5" and market != "xau" and market in ema5.UNITS:
         return _build_ema5_market_baseline(st, market)
     if not st or st["engine"] not in ENGINES or market != "xau":
@@ -601,6 +606,42 @@ def _build_asiabo_baseline(st: dict, market: str, minutes: dict | None = None) -
            "stats": stats(tk, (end_ms - start) / (7 * 86_400_000), *unit) | {"net_r": round(sum(float(t["r"]) for t in tk), 2)},
            "periods": per, "by_month": split(tk, month, *unit), "by_session": split(tk, session, *unit),
            "trades": [{k: t[k] for k in keep} | {"r": t["r"]} for t in tk]}
+    p = ROOT / mk["baseline"]
+    p.write_text(json.dumps(out, indent=1), encoding="utf-8")
+    return p
+
+
+NEWSBR_PERIODS = {"Jan – Jun 2026": ("2026-01-01", "2026-07-01"), "Jul – go-live 2026": ("2026-07-01", None)}
+
+
+def _build_newsbr_baseline(st: dict, market: str, minutes: dict | None = None) -> Path:
+    """News bracket 1.0 (doc 107): the live engine over the market's archived minutes in the database, every Fed / CPI /
+    jobs release up to the go-live moment (`backtest_to`, IST); research gold 29 + the 6 Nov jobs report = 30 trades."""
+    mk = st["markets"][market]
+    start, end_ms = ist_midnight_ms("2026-01-01"), ist_midnight_ms(mk["backtest_to"])
+    if minutes is None:
+        minutes = newsbr.history_minutes(market, ist_midnight_ms("2025-12-28"), end_ms)
+    minutes = {t: v for t, v in minutes.items() if t < end_ms}
+    evs = [e for e in newsbr.events() if e[0] < end_ms]
+    tk = taken(setups(newsbr.past(minutes, since_ms=start, market=market, evs=evs)))
+    unit = (newsbr.MARKETS[market]["lots"], newsbr.MARKETS[market]["dp"])
+    per = {}
+    for name, (a, b) in NEWSBR_PERIODS.items():
+        lo, hi = ist_midnight_ms(a), (ist_midnight_ms(b) if b else end_ms)
+        rows = [t for t in tk if lo <= t["entry_ms"] < hi]
+        per[name] = stats(rows, (hi - lo) / (7 * 86_400_000), *unit) | {"from_ms": lo, "to_ms": hi,
+                                                                       "net_r": round(sum(float(t["r"]) for t in rows), 2)}
+    stamp = hashlib.sha256(json.dumps([[t, *map(str, v)] for t, v in sorted(minutes.items())]).encode()).hexdigest()[:16]
+    keep = ("side", "entry_ms", "exit_ms", "status", "net_pts", "net_usd", "risk_pts", "entry", "stop", "target", "exit",
+            "exit_kind", "conf_ms", "event", "both_sides")
+    out = {"format": "tg-sentinel-baseline/1", "strategy": st["id"], "version": st["version"], "market": market,
+           "settings": newsbr.settings_of(), "engine": "alerts/newsbr.py past (the live engine's code)",
+           "built_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+           "data": {"file": f"instrument_bars {newsbr.MARKETS[market]['pair']}", "sha256": stamp, "from_ms": start, "to_ms": end_ms,
+                    "releases": len(evs)},
+           "stats": stats(tk, (end_ms - start) / (7 * 86_400_000), *unit) | {"net_r": round(sum(float(t["r"]) for t in tk), 2)},
+           "periods": per, "by_month": split(tk, month, *unit), "by_session": split(tk, session, *unit),
+           "trades": [{k: t.get(k) for k in keep} | {"r": t["r"]} for t in tk]}
     p = ROOT / mk["baseline"]
     p.write_text(json.dumps(out, indent=1), encoding="utf-8")
     return p

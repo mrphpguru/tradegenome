@@ -1,6 +1,6 @@
 ---
 name: news-event-gold-research
-description: 10 Dec 2026 news-event bracket study (exp/news-event, worktree ~/sentinel/tg-news-event): finalist ±0.25A bracket / 1.5A stop / out +15m PASSED gold + silver sealed + MCX; paper/auto design awaits owner yes; order-book recorder running
+description: News bracket 1.0 (doc 107) LIVE ON PAPER gold + silver from 10 Dec 2026 12:00 IST; research in strategy_library/entries/news-bracket; order-book recorder running; auto not built (resting stop entries)
 metadata:
   type: project
 ---
@@ -25,3 +25,10 @@ release minutes touched both sides (assumed loser); real fill cost. Read-only `n
 around every release into data/book/. Auto blockers: hard spike + chasing gates refuse market entries at releases →
 needs resting stop ENTRY orders at t0−60 s (CoinDCX standalone stop entry unconfirmed). Waiting on owner: build paper
 strategy `news-bracket` (gold + silver).
+
+**10 Dec 09:52 IST owner "Ok let's create a event strategy make it live follow the rule" → LIVE ON PAPER** (doc 107 is
+the main record now): engine `alerts/newsbr.py` (gold + silver), registry `news-bracket` (`entry: none` = auto
+fail-closed), baselines gold 30 tr +14.57R / silver 29 tr +21.32R, trade tag `newsbr`. Research moved to
+`strategy_library/entries/news-bracket/research/news_event_2026-12-10`; exp branch + worktree deleted. Recorder unit
+now runs from that folder in the live tree. Owner also asked what to record per trade → doc 107 §4 (actual numbers /
+surprise still missing). Next: watch CPI 10 Dec 19:00 IST cards; judge at 30 trades.

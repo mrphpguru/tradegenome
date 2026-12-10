@@ -1,0 +1,1941 @@
+{
+ "events": 30,
+ "control_events": 130,
+ "rows": [
+  {
+   "n": 29,
+   "won": 15,
+   "total_r": 15.57,
+   "mean_r": 0.537,
+   "total_usd": 260.0,
+   "h1": 5.82,
+   "h2": 9.75,
+   "wo_best3": 2.61,
+   "name": "A bracket \u00b10.25A stop 1.5A out 15m",
+   "fam": "A",
+   "p": [
+    0.25,
+    1.5,
+    15
+   ],
+   "control_mean_r": -0.617,
+   "control_n": 109,
+   "slip1_mean_r": 0.867,
+   "slip6_mean_r": 0.178,
+   "neutral_mean_r": 1.224,
+   "report_only": {
+    "n": 9,
+    "won": 3,
+    "total_r": -0.46,
+    "mean_r": -0.051,
+    "total_usd": -5.3,
+    "h1": 0,
+    "h2": -0.46,
+    "wo_best3": -2.89
+   },
+   "by_type": {
+    "us_cpi": [
+     11,
+     4.04
+    ],
+    "fomc_decision": [
+     8,
+     7.91
+    ],
+    "us_jobs": [
+     10,
+     3.61
+    ]
+   },
+   "neighbour_pos": 3,
+   "checks": {
+    "n>=20": true,
+    "mean>=0.20R": true,
+    "beats control by 0.20R": true,
+    "both halves >0": true,
+    "without best 3 >0": true,
+    "a neighbour >0": true,
+    "$6 slippage >0": true
+   },
+   "pass": true
+  },
+  {
+   "n": 29,
+   "won": 12,
+   "total_r": 11.36,
+   "mean_r": 0.392,
+   "total_usd": 169.7,
+   "h1": 5.13,
+   "h2": 6.24,
+   "wo_best3": -0.6,
+   "name": "A bracket \u00b10.25A stop 1.5A out 30m",
+   "fam": "A",
+   "p": [
+    0.25,
+    1.5,
+    30
+   ],
+   "control_mean_r": -0.586,
+   "control_n": 109,
+   "slip1_mean_r": 0.714,
+   "slip6_mean_r": 0.043,
+   "neutral_mean_r": 1.082,
+   "report_only": {
+    "n": 9,
+    "won": 5,
+    "total_r": 0.89,
+    "mean_r": 0.099,
+    "total_usd": 27.0,
+    "h1": 0,
+    "h2": 0.89,
+    "wo_best3": -2.1
+   },
+   "by_type": {
+    "us_cpi": [
+     11,
+     1.59
+    ],
+    "fomc_decision": [
+     8,
+     5.65
+    ],
+    "us_jobs": [
+     10,
+     4.12
+    ]
+   },
+   "neighbour_pos": 4,
+   "checks": {
+    "n>=20": true,
+    "mean>=0.20R": true,
+    "beats control by 0.20R": true,
+    "both halves >0": true,
+    "without best 3 >0": false,
+    "a neighbour >0": true,
+    "$6 slippage >0": true
+   },
+   "pass": false
+  },
+  {
+   "n": 29,
+   "won": 14,
+   "total_r": 12.88,
+   "mean_r": 0.444,
+   "total_usd": 200.8,
+   "h1": 7.56,
+   "h2": 5.31,
+   "wo_best3": 0.16,
+   "name": "A bracket \u00b10.25A stop 1.5A out 60m",
+   "fam": "A",
+   "p": [
+    0.25,
+    1.5,
+    60
+   ],
+   "control_mean_r": -0.578,
+   "control_n": 109,
+   "slip1_mean_r": 0.732,
+   "slip6_mean_r": 0.082,
+   "neutral_mean_r": 1.061,
+   "report_only": {
+    "n": 9,
+    "won": 4,
+    "total_r": 0.46,
+    "mean_r": 0.051,
+    "total_usd": 28.4,
+    "h1": 0,
+    "h2": 0.46,
+    "wo_best3": -3.14
+   },
+   "by_type": {
+    "us_cpi": [
+     11,
+     4.11
+    ],
+    "fomc_decision": [
+     8,
+     5.65
+    ],
+    "us_jobs": [
+     10,
+     3.11
+    ]
+   },
+   "neighbour_pos": 3,
+   "checks": {
+    "n>=20": true,
+    "mean>=0.20R": true,
+    "beats control by 0.20R": true,
+    "both halves >0": true,
+    "without best 3 >0": true,
+    "a neighbour >0": true,
+    "$6 slippage >0": true
+   },
+   "pass": true
+  },
+  {
+   "n": 29,
+   "won": 15,
+   "total_r": 5.4,
+   "mean_r": 0.186,
+   "total_usd": 178.0,
+   "h1": 3.18,
+   "h2": 2.22,
+   "wo_best3": -2.08,
+   "name": "A bracket \u00b10.25A stop 3.0A out 15m",
+   "fam": "A",
+   "p": [
+    0.25,
+    3.0,
+    15
+   ],
+   "control_mean_r": -0.439,
+   "control_n": 109,
+   "slip1_mean_r": 0.332,
+   "slip6_mean_r": 0.015,
+   "neutral_mean_r": 0.684,
+   "report_only": {
+    "n": 9,
+    "won": 3,
+    "total_r": -0.72,
+    "mean_r": -0.08,
+    "total_usd": -14.9,
+    "h1": 0,
+    "h2": -0.72,
+    "wo_best3": -2.07
+   },
+   "by_type": {
+    "us_cpi": [
+     11,
+     1.49
+    ],
+    "fomc_decision": [
+     8,
+     3.6
+    ],
+    "us_jobs": [
+     10,
+     0.31
+    ]
+   },
+   "neighbour_pos": 3,
+   "checks": {
+    "n>=20": true,
+    "mean>=0.20R": false,
+    "beats control by 0.20R": true,
+    "both halves >0": true,
+    "without best 3 >0": false,
+    "a neighbour >0": true,
+    "$6 slippage >0": true
+   },
+   "pass": false
+  },
+  {
+   "n": 29,
+   "won": 12,
+   "total_r": 2.8,
+   "mean_r": 0.097,
+   "total_usd": 78.4,
+   "h1": 2.6,
+   "h2": 0.21,
+   "wo_best3": -4.09,
+   "name": "A bracket \u00b10.25A stop 3.0A out 30m",
+   "fam": "A",
+   "p": [
+    0.25,
+    3.0,
+    30
+   ],
+   "control_mean_r": -0.413,
+   "control_n": 109,
+   "slip1_mean_r": 0.243,
+   "slip6_mean_r": -0.065,
+   "neutral_mean_r": 0.601,
+   "report_only": {
+    "n": 9,
+    "won": 5,
+    "total_r": 0.01,
+    "mean_r": 0.001,
+    "total_usd": 17.4,
+    "h1": 0,
+    "h2": 0.01,
+    "wo_best3": -1.65
+   },
+   "by_type": {
+    "us_cpi": [
+     11,
+     -0.19
+    ],
+    "fomc_decision": [
+     8,
+     2.33
+    ],
+    "us_jobs": [
+     10,
+     0.66
+    ]
+   },
+   "neighbour_pos": 4,
+   "checks": {
+    "n>=20": true,
+    "mean>=0.20R": false,
+    "beats control by 0.20R": true,
+    "both halves >0": true,
+    "without best 3 >0": false,
+    "a neighbour >0": true,
+    "$6 slippage >0": false
+   },
+   "pass": false
+  },
+  {
+   "n": 29,
+   "won": 14,
+   "total_r": 3.15,
+   "mean_r": 0.109,
+   "total_usd": 94.8,
+   "h1": 3.46,
+   "h2": -0.31,
+   "wo_best3": -4.18,
+   "name": "A bracket \u00b10.25A stop 3.0A out 60m",
+   "fam": "A",
+   "p": [
+    0.25,
+    3.0,
+    60
+   ],
+   "control_mean_r": -0.426,
+   "control_n": 109,
+   "slip1_mean_r": 0.254,
+   "slip6_mean_r": -0.064,
+   "neutral_mean_r": 0.627,
+   "report_only": {
+    "n": 9,
+    "won": 4,
+    "total_r": -0.37,
+    "mean_r": -0.041,
+    "total_usd": 15.4,
+    "h1": 0,
+    "h2": -0.37,
+    "wo_best3": -2.36
+   },
+   "by_type": {
+    "us_cpi": [
+     11,
+     0.75
+    ],
+    "fomc_decision": [
+     8,
+     2.33
+    ],
+    "us_jobs": [
+     10,
+     0.07
+    ]
+   },
+   "neighbour_pos": 3,
+   "checks": {
+    "n>=20": true,
+    "mean>=0.20R": false,
+    "beats control by 0.20R": true,
+    "both halves >0": false,
+    "without best 3 >0": false,
+    "a neighbour >0": true,
+    "$6 slippage >0": false
+   },
+   "pass": false
+  },
+  {
+   "n": 29,
+   "won": 17,
+   "total_r": 26.22,
+   "mean_r": 0.904,
+   "total_usd": 418.1,
+   "h1": 3.09,
+   "h2": 23.13,
+   "wo_best3": 12.22,
+   "name": "A bracket \u00b10.5A stop 1.5A out 15m",
+   "fam": "A",
+   "p": [
+    0.5,
+    1.5,
+    15
+   ],
+   "control_mean_r": -0.646,
+   "control_n": 76,
+   "slip1_mean_r": 1.318,
+   "slip6_mean_r": -0.13,
+   "neutral_mean_r": 1.089,
+   "report_only": {
+    "n": 8,
+    "won": 3,
+    "total_r": -1.41,
+    "mean_r": -0.177,
+    "total_usd": -18.3,
+    "h1": 0,
+    "h2": -1.41,
+    "wo_best3": -3.45
+   },
+   "by_type": {
+    "us_cpi": [
+     11,
+     3.29
+    ],
+    "fomc_decision": [
+     8,
+     7.11
+    ],
+    "us_jobs": [
+     10,
+     15.82
+    ]
+   },
+   "neighbour_pos": 3,
+   "checks": {
+    "n>=20": true,
+    "mean>=0.20R": true,
+    "beats control by 0.20R": true,
+    "both halves >0": true,
+    "without best 3 >0": true,
+    "a neighbour >0": true,
+    "$6 slippage >0": false
+   },
+   "pass": false
+  },
+  {
+   "n": 29,
+   "won": 14,
+   "total_r": 21.44,
+   "mean_r": 0.739,
+   "total_usd": 316.0,
+   "h1": 2.15,
+   "h2": 19.29,
+   "wo_best3": 7.96,
+   "name": "A bracket \u00b10.5A stop 1.5A out 30m",
+   "fam": "A",
+   "p": [
+    0.5,
+    1.5,
+    30
+   ],
+   "control_mean_r": -0.59,
+   "control_n": 76,
+   "slip1_mean_r": 1.145,
+   "slip6_mean_r": -0.214,
+   "neutral_mean_r": 0.949,
+   "report_only": {
+    "n": 8,
+    "won": 3,
+    "total_r": -1.0,
+    "mean_r": -0.125,
+    "total_usd": -5.0,
+    "h1": 0,
+    "h2": -1.0,
+    "wo_best3": -3.32
+   },
+   "by_type": {
+    "us_cpi": [
+     11,
+     0.84
+    ],
+    "fomc_decision": [
+     8,
+     4.61
+    ],
+    "us_jobs": [
+     10,
+     15.99
+    ]
+   },
+   "neighbour_pos": 4,
+   "checks": {
+    "n>=20": true,
+    "mean>=0.20R": true,
+    "beats control by 0.20R": true,
+    "both halves >0": true,
+    "without best 3 >0": true,
+    "a neighbour >0": true,
+    "$6 slippage >0": false
+   },
+   "pass": false
+  },
+  {
+   "n": 29,
+   "won": 15,
+   "total_r": 21.57,
+   "mean_r": 0.744,
+   "total_usd": 327.9,
+   "h1": 4.37,
+   "h2": 17.21,
+   "wo_best3": 8.62,
+   "name": "A bracket \u00b10.5A stop 1.5A out 60m",
+   "fam": "A",
+   "p": [
+    0.5,
+    1.5,
+    60
+   ],
+   "control_mean_r": -0.545,
+   "control_n": 76,
+   "slip1_mean_r": 1.156,
+   "slip6_mean_r": -0.254,
+   "neutral_mean_r": 0.927,
+   "report_only": {
+    "n": 8,
+    "won": 3,
+    "total_r": -1.06,
+    "mean_r": -0.133,
+    "total_usd": -1.8,
+    "h1": 0,
+    "h2": -1.06,
+    "wo_best3": -4.24
+   },
+   "by_type": {
+    "us_cpi": [
+     11,
+     3.36
+    ],
+    "fomc_decision": [
+     8,
+     4.61
+    ],
+    "us_jobs": [
+     10,
+     13.6
+    ]
+   },
+   "neighbour_pos": 3,
+   "checks": {
+    "n>=20": true,
+    "mean>=0.20R": true,
+    "beats control by 0.20R": true,
+    "both halves >0": true,
+    "without best 3 >0": true,
+    "a neighbour >0": true,
+    "$6 slippage >0": false
+   },
+   "pass": false
+  },
+  {
+   "n": 29,
+   "won": 18,
+   "total_r": 13.02,
+   "mean_r": 0.449,
+   "total_usd": 378.4,
+   "h1": 1.86,
+   "h2": 11.16,
+   "wo_best3": 4.92,
+   "name": "A bracket \u00b10.5A stop 3.0A out 15m",
+   "fam": "A",
+   "p": [
+    0.5,
+    3.0,
+    15
+   ],
+   "control_mean_r": -0.462,
+   "control_n": 76,
+   "slip1_mean_r": 0.614,
+   "slip6_mean_r": 0.234,
+   "neutral_mean_r": 0.618,
+   "report_only": {
+    "n": 8,
+    "won": 3,
+    "total_r": -1.35,
+    "mean_r": -0.169,
+    "total_usd": -30.5,
+    "h1": 0,
+    "h2": -1.35,
+    "wo_best3": -2.48
+   },
+   "by_type": {
+    "us_cpi": [
+     11,
+     0.62
+    ],
+    "fomc_decision": [
+     8,
+     3.15
+    ],
+    "us_jobs": [
+     10,
+     9.24
+    ]
+   },
+   "neighbour_pos": 4,
+   "checks": {
+    "n>=20": true,
+    "mean>=0.20R": true,
+    "beats control by 0.20R": true,
+    "both halves >0": true,
+    "without best 3 >0": true,
+    "a neighbour >0": true,
+    "$6 slippage >0": true
+   },
+   "pass": true
+  },
+  {
+   "n": 29,
+   "won": 15,
+   "total_r": 10.08,
+   "mean_r": 0.348,
+   "total_usd": 268.7,
+   "h1": 1.12,
+   "h2": 8.96,
+   "wo_best3": 2.29,
+   "name": "A bracket \u00b10.5A stop 3.0A out 30m",
+   "fam": "A",
+   "p": [
+    0.5,
+    3.0,
+    30
+   ],
+   "control_mean_r": -0.432,
+   "control_n": 76,
+   "slip1_mean_r": 0.505,
+   "slip6_mean_r": 0.15,
+   "neutral_mean_r": 0.535,
+   "report_only": {
+    "n": 8,
+    "won": 3,
+    "total_r": -1.57,
+    "mean_r": -0.196,
+    "total_usd": -30.9,
+    "h1": 0,
+    "h2": -1.57,
+    "wo_best3": -2.84
+   },
+   "by_type": {
+    "us_cpi": [
+     11,
+     -1.22
+    ],
+    "fomc_decision": [
+     8,
+     1.89
+    ],
+    "us_jobs": [
+     10,
+     9.41
+    ]
+   },
+   "neighbour_pos": 5,
+   "checks": {
+    "n>=20": true,
+    "mean>=0.20R": true,
+    "beats control by 0.20R": true,
+    "both halves >0": true,
+    "without best 3 >0": true,
+    "a neighbour >0": true,
+    "$6 slippage >0": true
+   },
+   "pass": true
+  },
+  {
+   "n": 29,
+   "won": 16,
+   "total_r": 10.75,
+   "mean_r": 0.371,
+   "total_usd": 298.8,
+   "h1": 2.98,
+   "h2": 7.77,
+   "wo_best3": 3.34,
+   "name": "A bracket \u00b10.5A stop 3.0A out 60m",
+   "fam": "A",
+   "p": [
+    0.5,
+    3.0,
+    60
+   ],
+   "control_mean_r": -0.404,
+   "control_n": 76,
+   "slip1_mean_r": 0.529,
+   "slip6_mean_r": 0.172,
+   "neutral_mean_r": 0.561,
+   "report_only": {
+    "n": 8,
+    "won": 3,
+    "total_r": -1.8,
+    "mean_r": -0.225,
+    "total_usd": -32.7,
+    "h1": 0,
+    "h2": -1.8,
+    "wo_best3": -3.55
+   },
+   "by_type": {
+    "us_cpi": [
+     11,
+     0.72
+    ],
+    "fomc_decision": [
+     8,
+     1.89
+    ],
+    "us_jobs": [
+     10,
+     8.14
+    ]
+   },
+   "neighbour_pos": 4,
+   "checks": {
+    "n>=20": true,
+    "mean>=0.20R": true,
+    "beats control by 0.20R": true,
+    "both halves >0": true,
+    "without best 3 >0": true,
+    "a neighbour >0": true,
+    "$6 slippage >0": true
+   },
+   "pass": true
+  },
+  {
+   "n": 26,
+   "won": 10,
+   "total_r": -0.35,
+   "mean_r": -0.014,
+   "total_usd": 24.2,
+   "h1": 3.58,
+   "h2": -3.94,
+   "wo_best3": -11.26,
+   "name": "A bracket \u00b11.0A stop 1.5A out 15m",
+   "fam": "A",
+   "p": [
+    1.0,
+    1.5,
+    15
+   ],
+   "control_mean_r": -0.756,
+   "control_n": 25,
+   "slip1_mean_r": 1.351,
+   "slip6_mean_r": -0.811,
+   "neutral_mean_r": 1.111,
+   "report_only": {
+    "n": 4,
+    "won": 2,
+    "total_r": 0.26,
+    "mean_r": 0.065,
+    "total_usd": 12.8,
+    "h1": 0,
+    "h2": 0.26,
+    "wo_best3": -1.0
+   },
+   "by_type": {
+    "us_cpi": [
+     10,
+     -6.34
+    ],
+    "us_jobs": [
+     10,
+     1.28
+    ],
+    "fomc_decision": [
+     6,
+     4.7
+    ]
+   },
+   "neighbour_pos": 2,
+   "checks": {
+    "n>=20": true,
+    "mean>=0.20R": false,
+    "beats control by 0.20R": true,
+    "both halves >0": false,
+    "without best 3 >0": false,
+    "a neighbour >0": true,
+    "$6 slippage >0": false
+   },
+   "pass": false
+  },
+  {
+   "n": 26,
+   "won": 7,
+   "total_r": -1.39,
+   "mean_r": -0.054,
+   "total_usd": -14.6,
+   "h1": 3.65,
+   "h2": -5.04,
+   "wo_best3": -11.4,
+   "name": "A bracket \u00b11.0A stop 1.5A out 30m",
+   "fam": "A",
+   "p": [
+    1.0,
+    1.5,
+    30
+   ],
+   "control_mean_r": -0.668,
+   "control_n": 25,
+   "slip1_mean_r": 1.187,
+   "slip6_mean_r": -0.856,
+   "neutral_mean_r": 0.967,
+   "report_only": {
+    "n": 4,
+    "won": 2,
+    "total_r": 0.12,
+    "mean_r": 0.031,
+    "total_usd": 12.2,
+    "h1": 0,
+    "h2": 0.12,
+    "wo_best3": -1.0
+   },
+   "by_type": {
+    "us_cpi": [
+     10,
+     -6.57
+    ],
+    "us_jobs": [
+     10,
+     1.53
+    ],
+    "fomc_decision": [
+     6,
+     3.64
+    ]
+   },
+   "neighbour_pos": 2,
+   "checks": {
+    "n>=20": true,
+    "mean>=0.20R": false,
+    "beats control by 0.20R": true,
+    "both halves >0": false,
+    "without best 3 >0": false,
+    "a neighbour >0": true,
+    "$6 slippage >0": false
+   },
+   "pass": false
+  },
+  {
+   "n": 26,
+   "won": 7,
+   "total_r": -3.72,
+   "mean_r": -0.143,
+   "total_usd": -51.7,
+   "h1": 3.82,
+   "h2": -7.54,
+   "wo_best3": -13.64,
+   "name": "A bracket \u00b11.0A stop 1.5A out 60m",
+   "fam": "A",
+   "p": [
+    1.0,
+    1.5,
+    60
+   ],
+   "control_mean_r": -0.625,
+   "control_n": 25,
+   "slip1_mean_r": 1.111,
+   "slip6_mean_r": -0.854,
+   "neutral_mean_r": 0.881,
+   "report_only": {
+    "n": 4,
+    "won": 2,
+    "total_r": 0.53,
+    "mean_r": 0.132,
+    "total_usd": 23.3,
+    "h1": 0,
+    "h2": 0.53,
+    "wo_best3": -1.0
+   },
+   "by_type": {
+    "us_cpi": [
+     10,
+     -6.57
+    ],
+    "us_jobs": [
+     10,
+     -0.79
+    ],
+    "fomc_decision": [
+     6,
+     3.64
+    ]
+   },
+   "neighbour_pos": 2,
+   "checks": {
+    "n>=20": true,
+    "mean>=0.20R": false,
+    "beats control by 0.20R": true,
+    "both halves >0": false,
+    "without best 3 >0": false,
+    "a neighbour >0": true,
+    "$6 slippage >0": false
+   },
+   "pass": false
+  },
+  {
+   "n": 26,
+   "won": 16,
+   "total_r": 11.72,
+   "mean_r": 0.451,
+   "total_usd": 344.3,
+   "h1": 1.84,
+   "h2": 9.88,
+   "wo_best3": 4.04,
+   "name": "A bracket \u00b11.0A stop 3.0A out 15m",
+   "fam": "A",
+   "p": [
+    1.0,
+    3.0,
+    15
+   ],
+   "control_mean_r": -0.569,
+   "control_n": 25,
+   "slip1_mean_r": 0.619,
+   "slip6_mean_r": 0.239,
+   "neutral_mean_r": 0.602,
+   "report_only": {
+    "n": 4,
+    "won": 2,
+    "total_r": 0.49,
+    "mean_r": 0.124,
+    "total_usd": 21.3,
+    "h1": 0,
+    "h2": 0.49,
+    "wo_best3": -0.2
+   },
+   "by_type": {
+    "us_cpi": [
+     10,
+     0.78
+    ],
+    "us_jobs": [
+     10,
+     7.94
+    ],
+    "fomc_decision": [
+     6,
+     3.0
+    ]
+   },
+   "neighbour_pos": 2,
+   "checks": {
+    "n>=20": true,
+    "mean>=0.20R": true,
+    "beats control by 0.20R": true,
+    "both halves >0": true,
+    "without best 3 >0": true,
+    "a neighbour >0": true,
+    "$6 slippage >0": true
+   },
+   "pass": true
+  },
+  {
+   "n": 26,
+   "won": 13,
+   "total_r": 9.78,
+   "mean_r": 0.376,
+   "total_usd": 270.1,
+   "h1": 2.1,
+   "h2": 7.68,
+   "wo_best3": 2.41,
+   "name": "A bracket \u00b11.0A stop 3.0A out 30m",
+   "fam": "A",
+   "p": [
+    1.0,
+    3.0,
+    30
+   ],
+   "control_mean_r": -0.506,
+   "control_n": 25,
+   "slip1_mean_r": 0.541,
+   "slip6_mean_r": 0.171,
+   "neutral_mean_r": 0.527,
+   "report_only": {
+    "n": 4,
+    "won": 2,
+    "total_r": -0.39,
+    "mean_r": -0.098,
+    "total_usd": 3.3,
+    "h1": 0,
+    "h2": -0.39,
+    "wo_best3": -1.0
+   },
+   "by_type": {
+    "us_cpi": [
+     10,
+     -0.23
+    ],
+    "us_jobs": [
+     10,
+     8.11
+    ],
+    "fomc_decision": [
+     6,
+     1.91
+    ]
+   },
+   "neighbour_pos": 3,
+   "checks": {
+    "n>=20": true,
+    "mean>=0.20R": true,
+    "beats control by 0.20R": true,
+    "both halves >0": true,
+    "without best 3 >0": true,
+    "a neighbour >0": true,
+    "$6 slippage >0": true
+   },
+   "pass": true
+  },
+  {
+   "n": 26,
+   "won": 14,
+   "total_r": 9.55,
+   "mean_r": 0.367,
+   "total_usd": 272.7,
+   "h1": 3.07,
+   "h2": 6.48,
+   "wo_best3": 2.56,
+   "name": "A bracket \u00b11.0A stop 3.0A out 60m",
+   "fam": "A",
+   "p": [
+    1.0,
+    3.0,
+    60
+   ],
+   "control_mean_r": -0.465,
+   "control_n": 25,
+   "slip1_mean_r": 0.53,
+   "slip6_mean_r": 0.163,
+   "neutral_mean_r": 0.542,
+   "report_only": {
+    "n": 4,
+    "won": 2,
+    "total_r": -0.35,
+    "mean_r": -0.087,
+    "total_usd": 10.8,
+    "h1": 0,
+    "h2": -0.35,
+    "wo_best3": -1.0
+   },
+   "by_type": {
+    "us_cpi": [
+     10,
+     0.81
+    ],
+    "us_jobs": [
+     10,
+     6.83
+    ],
+    "fomc_decision": [
+     6,
+     1.91
+    ]
+   },
+   "neighbour_pos": 2,
+   "checks": {
+    "n>=20": true,
+    "mean>=0.20R": true,
+    "beats control by 0.20R": true,
+    "both halves >0": true,
+    "without best 3 >0": true,
+    "a neighbour >0": true,
+    "$6 slippage >0": true
+   },
+   "pass": true
+  },
+  {
+   "n": 23,
+   "won": 8,
+   "total_r": -2.65,
+   "mean_r": -0.115,
+   "total_usd": -122.0,
+   "h1": -1.78,
+   "h2": -0.87,
+   "wo_best3": -6.81,
+   "name": "B first-5m break stop range out 60m",
+   "fam": "B",
+   "p": [
+    5,
+    "range",
+    60
+   ],
+   "control_mean_r": -0.699,
+   "control_n": 129,
+   "slip1_mean_r": 0.014,
+   "slip6_mean_r": -0.251,
+   "neutral_mean_r": -0.115,
+   "report_only": {
+    "n": 9,
+    "won": 2,
+    "total_r": -2.59,
+    "mean_r": -0.288,
+    "total_usd": -52.1,
+    "h1": 0,
+    "h2": -2.59,
+    "wo_best3": -3.48
+   },
+   "by_type": {
+    "us_cpi": [
+     7,
+     -1.58
+    ],
+    "fomc_decision": [
+     8,
+     0.36
+    ],
+    "us_jobs": [
+     8,
+     -1.42
+    ]
+   },
+   "neighbour_pos": 1,
+   "checks": {
+    "n>=20": true,
+    "mean>=0.20R": false,
+    "beats control by 0.20R": true,
+    "both halves >0": false,
+    "without best 3 >0": false,
+    "a neighbour >0": true,
+    "$6 slippage >0": false
+   },
+   "pass": false
+  },
+  {
+   "n": 23,
+   "won": 8,
+   "total_r": 5.67,
+   "mean_r": 0.246,
+   "total_usd": 79.4,
+   "h1": 6.42,
+   "h2": -0.75,
+   "wo_best3": -8.85,
+   "name": "B first-5m break stop range out 240m",
+   "fam": "B",
+   "p": [
+    5,
+    "range",
+    240
+   ],
+   "control_mean_r": -0.654,
+   "control_n": 129,
+   "slip1_mean_r": 0.449,
+   "slip6_mean_r": 0.038,
+   "neutral_mean_r": 0.246,
+   "report_only": {
+    "n": 9,
+    "won": 3,
+    "total_r": -2.65,
+    "mean_r": -0.295,
+    "total_usd": -64.4,
+    "h1": 0,
+    "h2": -2.65,
+    "wo_best3": -5.33
+   },
+   "by_type": {
+    "us_cpi": [
+     7,
+     -3.48
+    ],
+    "fomc_decision": [
+     8,
+     6.81
+    ],
+    "us_jobs": [
+     8,
+     2.33
+    ]
+   },
+   "neighbour_pos": 1,
+   "checks": {
+    "n>=20": true,
+    "mean>=0.20R": true,
+    "beats control by 0.20R": true,
+    "both halves >0": false,
+    "without best 3 >0": false,
+    "a neighbour >0": true,
+    "$6 slippage >0": true
+   },
+   "pass": false
+  },
+  {
+   "n": 23,
+   "won": 5,
+   "total_r": -11.64,
+   "mean_r": -0.506,
+   "total_usd": -160.4,
+   "h1": -3.96,
+   "h2": -7.68,
+   "wo_best3": -16.18,
+   "name": "B first-5m break stop atr out 60m",
+   "fam": "B",
+   "p": [
+    5,
+    "atr",
+    60
+   ],
+   "control_mean_r": -0.73,
+   "control_n": 129,
+   "slip1_mean_r": -0.109,
+   "slip6_mean_r": -0.654,
+   "neutral_mean_r": -0.3,
+   "report_only": {
+    "n": 9,
+    "won": 2,
+    "total_r": -2.64,
+    "mean_r": -0.294,
+    "total_usd": -46.0,
+    "h1": 0,
+    "h2": -2.64,
+    "wo_best3": -4.04
+   },
+   "by_type": {
+    "us_cpi": [
+     7,
+     -5.5
+    ],
+    "fomc_decision": [
+     8,
+     -2.57
+    ],
+    "us_jobs": [
+     8,
+     -3.56
+    ]
+   },
+   "neighbour_pos": 0,
+   "checks": {
+    "n>=20": true,
+    "mean>=0.20R": false,
+    "beats control by 0.20R": true,
+    "both halves >0": false,
+    "without best 3 >0": false,
+    "a neighbour >0": false,
+    "$6 slippage >0": false
+   },
+   "pass": false
+  },
+  {
+   "n": 23,
+   "won": 4,
+   "total_r": -0.25,
+   "mean_r": -0.011,
+   "total_usd": 86.8,
+   "h1": 5.45,
+   "h2": -5.69,
+   "wo_best3": -16.94,
+   "name": "B first-5m break stop atr out 240m",
+   "fam": "B",
+   "p": [
+    5,
+    "atr",
+    240
+   ],
+   "control_mean_r": -0.734,
+   "control_n": 129,
+   "slip1_mean_r": 0.311,
+   "slip6_mean_r": -0.318,
+   "neutral_mean_r": 0.132,
+   "report_only": {
+    "n": 9,
+    "won": 4,
+    "total_r": -1.25,
+    "mean_r": -0.139,
+    "total_usd": -26.3,
+    "h1": 0,
+    "h2": -1.25,
+    "wo_best3": -4.74
+   },
+   "by_type": {
+    "us_cpi": [
+     7,
+     -7.0
+    ],
+    "fomc_decision": [
+     8,
+     1.95
+    ],
+    "us_jobs": [
+     8,
+     4.8
+    ]
+   },
+   "neighbour_pos": 1,
+   "checks": {
+    "n>=20": true,
+    "mean>=0.20R": false,
+    "beats control by 0.20R": true,
+    "both halves >0": false,
+    "without best 3 >0": false,
+    "a neighbour >0": true,
+    "$6 slippage >0": false
+   },
+   "pass": false
+  },
+  {
+   "n": 20,
+   "won": 4,
+   "total_r": -4.47,
+   "mean_r": -0.223,
+   "total_usd": -198.0,
+   "h1": -3.28,
+   "h2": -1.19,
+   "wo_best3": -6.68,
+   "name": "B first-15m break stop range out 60m",
+   "fam": "B",
+   "p": [
+    15,
+    "range",
+    60
+   ],
+   "control_mean_r": -0.586,
+   "control_n": 122,
+   "slip1_mean_r": -0.138,
+   "slip6_mean_r": -0.319,
+   "neutral_mean_r": -0.223,
+   "report_only": {
+    "n": 9,
+    "won": 1,
+    "total_r": -2.02,
+    "mean_r": -0.225,
+    "total_usd": -55.8,
+    "h1": 0,
+    "h2": -2.02,
+    "wo_best3": -1.92
+   },
+   "by_type": {
+    "us_cpi": [
+     7,
+     -2.3
+    ],
+    "fomc_decision": [
+     7,
+     -1.17
+    ],
+    "us_jobs": [
+     6,
+     -1.0
+    ]
+   },
+   "neighbour_pos": 1,
+   "checks": {
+    "n>=20": true,
+    "mean>=0.20R": false,
+    "beats control by 0.20R": true,
+    "both halves >0": false,
+    "without best 3 >0": false,
+    "a neighbour >0": true,
+    "$6 slippage >0": false
+   },
+   "pass": false
+  },
+  {
+   "n": 20,
+   "won": 6,
+   "total_r": 1.53,
+   "mean_r": 0.076,
+   "total_usd": 38.9,
+   "h1": 1.42,
+   "h2": 0.1,
+   "wo_best3": -7.73,
+   "name": "B first-15m break stop range out 240m",
+   "fam": "B",
+   "p": [
+    15,
+    "range",
+    240
+   ],
+   "control_mean_r": -0.639,
+   "control_n": 122,
+   "slip1_mean_r": 0.198,
+   "slip6_mean_r": -0.061,
+   "neutral_mean_r": 0.076,
+   "report_only": {
+    "n": 9,
+    "won": 5,
+    "total_r": -0.61,
+    "mean_r": -0.068,
+    "total_usd": -37.7,
+    "h1": 0,
+    "h2": -0.61,
+    "wo_best3": -2.51
+   },
+   "by_type": {
+    "us_cpi": [
+     7,
+     -4.27
+    ],
+    "fomc_decision": [
+     7,
+     3.78
+    ],
+    "us_jobs": [
+     6,
+     2.02
+    ]
+   },
+   "neighbour_pos": 1,
+   "checks": {
+    "n>=20": true,
+    "mean>=0.20R": false,
+    "beats control by 0.20R": true,
+    "both halves >0": true,
+    "without best 3 >0": false,
+    "a neighbour >0": true,
+    "$6 slippage >0": false
+   },
+   "pass": false
+  },
+  {
+   "n": 20,
+   "won": 4,
+   "total_r": -9.44,
+   "mean_r": -0.472,
+   "total_usd": -142.5,
+   "h1": -4.08,
+   "h2": -5.36,
+   "wo_best3": -13.68,
+   "name": "B first-15m break stop atr out 60m",
+   "fam": "B",
+   "p": [
+    15,
+    "atr",
+    60
+   ],
+   "control_mean_r": -0.669,
+   "control_n": 122,
+   "slip1_mean_r": -0.301,
+   "slip6_mean_r": -0.607,
+   "neutral_mean_r": -0.472,
+   "report_only": {
+    "n": 9,
+    "won": 1,
+    "total_r": -3.58,
+    "mean_r": -0.398,
+    "total_usd": -63.4,
+    "h1": 0,
+    "h2": -3.58,
+    "wo_best3": -3.65
+   },
+   "by_type": {
+    "us_cpi": [
+     7,
+     -3.31
+    ],
+    "fomc_decision": [
+     7,
+     -2.99
+    ],
+    "us_jobs": [
+     6,
+     -3.14
+    ]
+   },
+   "neighbour_pos": 0,
+   "checks": {
+    "n>=20": true,
+    "mean>=0.20R": false,
+    "beats control by 0.20R": false,
+    "both halves >0": false,
+    "without best 3 >0": false,
+    "a neighbour >0": false,
+    "$6 slippage >0": false
+   },
+   "pass": false
+  },
+  {
+   "n": 20,
+   "won": 3,
+   "total_r": -2.56,
+   "mean_r": -0.128,
+   "total_usd": 34.5,
+   "h1": 5.43,
+   "h2": -8.0,
+   "wo_best3": -17.0,
+   "name": "B first-15m break stop atr out 240m",
+   "fam": "B",
+   "p": [
+    15,
+    "atr",
+    240
+   ],
+   "control_mean_r": -0.719,
+   "control_n": 122,
+   "slip1_mean_r": 0.216,
+   "slip6_mean_r": -0.26,
+   "neutral_mean_r": -0.128,
+   "report_only": {
+    "n": 9,
+    "won": 5,
+    "total_r": -0.44,
+    "mean_r": -0.049,
+    "total_usd": -11.4,
+    "h1": 0,
+    "h2": -0.44,
+    "wo_best3": -2.97
+   },
+   "by_type": {
+    "us_cpi": [
+     7,
+     -7.0
+    ],
+    "fomc_decision": [
+     7,
+     2.4
+    ],
+    "us_jobs": [
+     6,
+     2.04
+    ]
+   },
+   "neighbour_pos": 1,
+   "checks": {
+    "n>=20": true,
+    "mean>=0.20R": false,
+    "beats control by 0.20R": true,
+    "both halves >0": false,
+    "without best 3 >0": false,
+    "a neighbour >0": true,
+    "$6 slippage >0": false
+   },
+   "pass": false
+  },
+  {
+   "n": 16,
+   "won": 4,
+   "total_r": 1.86,
+   "mean_r": 0.116,
+   "total_usd": 154.8,
+   "h1": 1.98,
+   "h2": -0.13,
+   "wo_best3": -6.18,
+   "name": "C next 06:30 fade if move\u22653A",
+   "fam": "C",
+   "p": [
+    3,
+    [
+     6,
+     30
+    ],
+    "fade"
+   ],
+   "control_mean_r": -0.522,
+   "control_n": 37,
+   "slip1_mean_r": 0.291,
+   "slip6_mean_r": -0.123,
+   "neutral_mean_r": 0.116,
+   "report_only": {
+    "n": 3,
+    "won": 1,
+    "total_r": -1.68,
+    "mean_r": -0.56,
+    "total_usd": -36.1,
+    "h1": 0,
+    "h2": -1.68,
+    "wo_best3": 0
+   },
+   "by_type": {
+    "fomc_decision": [
+     5,
+     4.29
+    ],
+    "us_cpi": [
+     5,
+     0.68
+    ],
+    "us_jobs": [
+     6,
+     -3.12
+    ]
+   },
+   "neighbour_pos": 1,
+   "checks": {
+    "n>=20": false,
+    "mean>=0.20R": false,
+    "beats control by 0.20R": true,
+    "both halves >0": false,
+    "without best 3 >0": false,
+    "a neighbour >0": true,
+    "$6 slippage >0": false
+   },
+   "pass": false
+  },
+  {
+   "n": 16,
+   "won": 4,
+   "total_r": -4.87,
+   "mean_r": -0.304,
+   "total_usd": -87.4,
+   "h1": 0.51,
+   "h2": -5.37,
+   "wo_best3": -8.77,
+   "name": "C next 06:30 with if move\u22653A",
+   "fam": "C",
+   "p": [
+    3,
+    [
+     6,
+     30
+    ],
+    "with"
+   ],
+   "control_mean_r": -0.695,
+   "control_n": 37,
+   "slip1_mean_r": -0.177,
+   "slip6_mean_r": -0.633,
+   "neutral_mean_r": -0.304,
+   "report_only": {
+    "n": 3,
+    "won": 1,
+    "total_r": -0.52,
+    "mean_r": -0.175,
+    "total_usd": -15.2,
+    "h1": 0,
+    "h2": -0.52,
+    "wo_best3": 0
+   },
+   "by_type": {
+    "fomc_decision": [
+     5,
+     -1.77
+    ],
+    "us_cpi": [
+     5,
+     -3.18
+    ],
+    "us_jobs": [
+     6,
+     0.09
+    ]
+   },
+   "neighbour_pos": 2,
+   "checks": {
+    "n>=20": false,
+    "mean>=0.20R": false,
+    "beats control by 0.20R": true,
+    "both halves >0": false,
+    "without best 3 >0": false,
+    "a neighbour >0": true,
+    "$6 slippage >0": false
+   },
+   "pass": false
+  },
+  {
+   "n": 16,
+   "won": 3,
+   "total_r": -3.95,
+   "mean_r": -0.247,
+   "total_usd": -37.4,
+   "h1": -1.97,
+   "h2": -1.98,
+   "wo_best3": -8.95,
+   "name": "C next 12:30 fade if move\u22653A",
+   "fam": "C",
+   "p": [
+    3,
+    [
+     12,
+     30
+    ],
+    "fade"
+   ],
+   "control_mean_r": -0.618,
+   "control_n": 37,
+   "slip1_mean_r": -0.074,
+   "slip6_mean_r": -0.492,
+   "neutral_mean_r": -0.247,
+   "report_only": {
+    "n": 3,
+    "won": 1,
+    "total_r": -0.76,
+    "mean_r": -0.253,
+    "total_usd": -15.0,
+    "h1": 0,
+    "h2": -0.76,
+    "wo_best3": 0
+   },
+   "by_type": {
+    "fomc_decision": [
+     5,
+     3.0
+    ],
+    "us_cpi": [
+     5,
+     -4.32
+    ],
+    "us_jobs": [
+     6,
+     -2.63
+    ]
+   },
+   "neighbour_pos": 2,
+   "checks": {
+    "n>=20": false,
+    "mean>=0.20R": false,
+    "beats control by 0.20R": true,
+    "both halves >0": false,
+    "without best 3 >0": false,
+    "a neighbour >0": true,
+    "$6 slippage >0": false
+   },
+   "pass": false
+  },
+  {
+   "n": 16,
+   "won": 4,
+   "total_r": 2.11,
+   "mean_r": 0.132,
+   "total_usd": 95.7,
+   "h1": 6.91,
+   "h2": -4.81,
+   "wo_best3": -6.64,
+   "name": "C next 12:30 with if move\u22653A",
+   "fam": "C",
+   "p": [
+    3,
+    [
+     12,
+     30
+    ],
+    "with"
+   ],
+   "control_mean_r": -0.469,
+   "control_n": 37,
+   "slip1_mean_r": 0.311,
+   "slip6_mean_r": -0.156,
+   "neutral_mean_r": 0.132,
+   "report_only": {
+    "n": 3,
+    "won": 1,
+    "total_r": -1.76,
+    "mean_r": -0.585,
+    "total_usd": -37.8,
+    "h1": 0,
+    "h2": -1.76,
+    "wo_best3": 0
+   },
+   "by_type": {
+    "fomc_decision": [
+     5,
+     5.18
+    ],
+    "us_cpi": [
+     5,
+     -1.08
+    ],
+    "us_jobs": [
+     6,
+     -1.99
+    ]
+   },
+   "neighbour_pos": 0,
+   "checks": {
+    "n>=20": false,
+    "mean>=0.20R": false,
+    "beats control by 0.20R": true,
+    "both halves >0": false,
+    "without best 3 >0": false,
+    "a neighbour >0": false,
+    "$6 slippage >0": false
+   },
+   "pass": false
+  },
+  {
+   "n": 9,
+   "won": 3,
+   "total_r": 4.93,
+   "mean_r": 0.548,
+   "total_usd": 226.8,
+   "h1": 4.25,
+   "h2": 0.68,
+   "wo_best3": -2.97,
+   "name": "C next 06:30 fade if move\u22656A",
+   "fam": "C",
+   "p": [
+    6,
+    [
+     6,
+     30
+    ],
+    "fade"
+   ],
+   "control_mean_r": -0.864,
+   "control_n": 15,
+   "slip1_mean_r": 0.781,
+   "slip6_mean_r": 0.214,
+   "neutral_mean_r": 0.548,
+   "report_only": {
+    "n": 0
+   },
+   "by_type": {
+    "fomc_decision": [
+     3,
+     6.29
+    ],
+    "us_jobs": [
+     4,
+     -1.9
+    ],
+    "us_cpi": [
+     2,
+     0.54
+    ]
+   },
+   "neighbour_pos": 1,
+   "checks": {
+    "n>=20": false,
+    "mean>=0.20R": true,
+    "beats control by 0.20R": true,
+    "both halves >0": true,
+    "without best 3 >0": false,
+    "a neighbour >0": true,
+    "$6 slippage >0": true
+   },
+   "pass": false
+  },
+  {
+   "n": 9,
+   "won": 1,
+   "total_r": -5.62,
+   "mean_r": -0.624,
+   "total_usd": -130.2,
+   "h1": -1.29,
+   "h2": -4.33,
+   "wo_best3": -5.57,
+   "name": "C next 06:30 with if move\u22656A",
+   "fam": "C",
+   "p": [
+    6,
+    [
+     6,
+     30
+    ],
+    "with"
+   ],
+   "control_mean_r": -0.527,
+   "control_n": 15,
+   "slip1_mean_r": -0.523,
+   "slip6_mean_r": -0.741,
+   "neutral_mean_r": -0.624,
+   "report_only": {
+    "n": 0
+   },
+   "by_type": {
+    "fomc_decision": [
+     3,
+     -3.0
+    ],
+    "us_jobs": [
+     4,
+     -0.62
+    ],
+    "us_cpi": [
+     2,
+     -2.0
+    ]
+   },
+   "neighbour_pos": 1,
+   "checks": {
+    "n>=20": false,
+    "mean>=0.20R": false,
+    "beats control by 0.20R": false,
+    "both halves >0": false,
+    "without best 3 >0": false,
+    "a neighbour >0": true,
+    "$6 slippage >0": false
+   },
+   "pass": false
+  },
+  {
+   "n": 9,
+   "won": 2,
+   "total_r": -0.01,
+   "mean_r": -0.001,
+   "total_usd": 57.9,
+   "h1": 0.52,
+   "h2": -0.54,
+   "wo_best3": -4.36,
+   "name": "C next 12:30 fade if move\u22656A",
+   "fam": "C",
+   "p": [
+    6,
+    [
+     12,
+     30
+    ],
+    "fade"
+   ],
+   "control_mean_r": -0.604,
+   "control_n": 15,
+   "slip1_mean_r": 0.158,
+   "slip6_mean_r": -0.229,
+   "neutral_mean_r": -0.001,
+   "report_only": {
+    "n": 0
+   },
+   "by_type": {
+    "fomc_decision": [
+     3,
+     3.44
+    ],
+    "us_jobs": [
+     4,
+     -1.45
+    ],
+    "us_cpi": [
+     2,
+     -2.0
+    ]
+   },
+   "neighbour_pos": 1,
+   "checks": {
+    "n>=20": false,
+    "mean>=0.20R": false,
+    "beats control by 0.20R": true,
+    "both halves >0": false,
+    "without best 3 >0": false,
+    "a neighbour >0": true,
+    "$6 slippage >0": false
+   },
+   "pass": false
+  },
+  {
+   "n": 9,
+   "won": 2,
+   "total_r": -1.56,
+   "mean_r": -0.173,
+   "total_usd": -47.2,
+   "h1": 1.1,
+   "h2": -2.66,
+   "wo_best3": -4.26,
+   "name": "C next 12:30 with if move\u22656A",
+   "fam": "C",
+   "p": [
+    6,
+    [
+     12,
+     30
+    ],
+    "with"
+   ],
+   "control_mean_r": -0.482,
+   "control_n": 15,
+   "slip1_mean_r": 0.005,
+   "slip6_mean_r": -0.509,
+   "neutral_mean_r": -0.173,
+   "report_only": {
+    "n": 0
+   },
+   "by_type": {
+    "fomc_decision": [
+     3,
+     0.42
+    ],
+    "us_jobs": [
+     4,
+     -1.55
+    ],
+    "us_cpi": [
+     2,
+     -0.43
+    ]
+   },
+   "neighbour_pos": 1,
+   "checks": {
+    "n>=20": false,
+    "mean>=0.20R": false,
+    "beats control by 0.20R": true,
+    "both halves >0": false,
+    "without best 3 >0": false,
+    "a neighbour >0": true,
+    "$6 slippage >0": false
+   },
+   "pass": false
+  }
+ ],
+ "finalist": "A bracket \u00b10.25A stop 1.5A out 15m"
+}

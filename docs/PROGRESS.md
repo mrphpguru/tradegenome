@@ -17,6 +17,7 @@ Day-to-day detail is in `docs/TODO.md` (dated lines) and `docs/task.md` (now / n
 | **RSI 52/32 NIFTY options**: on paper from Mon 7 Dec (first option strategy) | Sentinel | doc 104 |
 | **Bias record** (RULE): every market's MTF label runs + every strategy setup's bias, card line, Strategies page tables (9 Dec) | Sentinel + MySQL | doc 106 |
 | **Asia box breakout** (gold): on paper from Wed 9 Dec · alerts, Strategies page, story, trade tag; auto trade not yet (time exit) | Sentinel | doc 105 |
+| **News bracket** (gold + silver): on paper from 10 Dec 12:00 IST · Fed / CPI / jobs OCO bracket, alerts, Strategies page, story, trade tag, order-book recorder; auto not yet (resting stop entries) | Sentinel | doc 107 |
 | **Telegram**: one card per setup, Took / Left buttons, Place SL, close and trailing SL with PIN, `/price`, `/trades`, `/news`, `/stop` | Sentinel | docs 60, 61, 63, 64, 86 |
 | **Strategy tracking**: backtest vs paper vs real, by session and by period | Sentinel `/strategies` | docs 48, 49, 76 |
 | **Chart story**: every mark on a candle explained; trade Story view | Sentinel | docs 89, 102 |
@@ -97,6 +98,7 @@ FCR break, EMA5 near, EMA 5/9 hammer, EMA20 reclaim 5M, Trend Rider, gold up-mov
 - 5 Dec: strategy report periods (yesterday, this week, a range); NIFTY edge scan and SMC OB + fib: no edge.
 - 6 Dec: **RSI 52/32 NIFTY options on paper** (doc 104) with a Story for every backtest trade; NIFTY chart shows NSE closed hours.
 - 8 Dec: **Asia box breakout** (doc 105): researched in one day (reversal failed; breakout with the 15M EMA 200 trend passed validation and holdout on gold, not on silver), live on paper for gold.
+- 10 Dec: **News bracket** (doc 107): after the FOMC night (gold −$68 then +$136), a pre-registered study of 41 US releases; the release bracket passed on gold (+15.6R / 29), silver sealed (+7.6R / 11) and MCX gold; live on paper for gold and silver.
 - 6 Dec: docs organised: this page, `README.md`, `docs/INDEX.md`; stale to-do / hand-over / scratch files moved to `docs/archive/`.
 
 ---
