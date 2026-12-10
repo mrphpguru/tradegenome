@@ -9,32 +9,32 @@
   "version": "1.0"
  },
  "engine": "alerts/newsbr.py past (the live engine's code)",
- "built_utc": "2026-12-10T04:29:34Z",
+ "built_utc": "2026-12-10T05:59:21Z",
  "data": {
   "file": "instrument_bars B-XAU_USDT",
-  "sha256": "174bad4705511f7a",
+  "sha256": "be99cc59ff61a141",
   "from_ms": 1767205800000,
-  "to_ms": 1796884200000,
-  "releases": 31
+  "to_ms": 1796841000000,
+  "releases": 30
  },
  "stats": {
-  "trades": 30,
-  "weeks": 49.1,
-  "wins": 15,
+  "trades": 29,
+  "weeks": 49.0,
+  "wins": 14,
   "losses": 15,
-  "win_pct": 50.0,
-  "net_pts": 244.63,
-  "net_usd": 97.85,
-  "avg_pts": 8.15,
-  "sd_pts": 27.72,
-  "avg_win_pts": 29.1,
+  "win_pct": 48.28,
+  "net_pts": 191.22,
+  "net_usd": 76.49,
+  "avg_pts": 6.59,
+  "sd_pts": 26.84,
+  "avg_win_pts": 27.37,
   "avg_loss_pts": -12.79,
-  "pf": 2.27,
+  "pf": 2.0,
   "worst_dd_usd": 32.46,
   "worst_streak": 5,
-  "avg_risk_pts": 13.33,
+  "avg_risk_pts": 13.35,
   "per_week": 0.6,
-  "net_r": 14.57
+  "net_r": 11.29
  },
  "periods": {
   "Jan \u2013 Jun 2026": {
@@ -59,25 +59,25 @@
    "net_r": 5.82
   },
   "Jul \u2013 go-live 2026": {
-   "trades": 15,
-   "weeks": 23.2,
-   "wins": 6,
+   "trades": 14,
+   "weeks": 23.1,
+   "wins": 5,
    "losses": 9,
-   "win_pct": 40.0,
-   "net_pts": 123.3,
-   "net_usd": 49.32,
-   "avg_pts": 8.22,
-   "sd_pts": 31.56,
-   "avg_win_pts": 43.38,
+   "win_pct": 35.71,
+   "net_pts": 69.89,
+   "net_usd": 27.96,
+   "avg_pts": 4.99,
+   "sd_pts": 30.07,
+   "avg_win_pts": 41.37,
    "avg_loss_pts": -15.22,
-   "pf": 1.9,
+   "pf": 1.51,
    "worst_dd_usd": 32.46,
    "worst_streak": 5,
-   "avg_risk_pts": 11.3,
+   "avg_risk_pts": 11.21,
    "per_week": 0.6,
    "from_ms": 1782844200000,
-   "to_ms": 1796884200000,
-   "net_r": 8.75
+   "to_ms": 1796841000000,
+   "net_r": 5.47
   }
  },
  "by_month": {
@@ -170,12 +170,12 @@
    "pf": 0.0
   },
   "2026-12": {
-   "trades": 2,
-   "wins": 1,
-   "win_pct": 50.0,
-   "net_usd": 14.87,
-   "avg_pts": 18.59,
-   "pf": 3.29
+   "trades": 1,
+   "wins": 0,
+   "win_pct": 0.0,
+   "net_usd": -6.49,
+   "avg_pts": -16.23,
+   "pf": 0.0
   }
  },
  "by_session": {
@@ -188,12 +188,12 @@
    "pf": 1.72
   },
   "NY": {
-   "trades": 8,
-   "wins": 4,
-   "win_pct": 50.0,
-   "net_usd": 54.29,
-   "avg_pts": 16.97,
-   "pf": 4.32
+   "trades": 7,
+   "wins": 3,
+   "win_pct": 42.86,
+   "net_usd": 32.93,
+   "avg_pts": 11.76,
+   "pf": 3.01
   }
  },
  "trades": [
@@ -718,24 +718,6 @@
    "event": null,
    "both_sides": null,
    "r": -1.0
-  },
-  {
-   "side": "short",
-   "entry_ms": 1796842800000,
-   "exit_ms": 1796843700000,
-   "status": "win",
-   "net_pts": "53.41",
-   "net_usd": "21.36",
-   "risk_pts": "12.54",
-   "entry": "3784.73",
-   "stop": "3797.27",
-   "target": null,
-   "exit": "3730.57",
-   "exit_kind": "time",
-   "conf_ms": 1796842800000,
-   "event": null,
-   "both_sides": null,
-   "r": 3.278
   }
  ]
 }

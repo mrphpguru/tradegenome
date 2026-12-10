@@ -47,7 +47,13 @@ Live baselines (`strategies/baselines/news-bracket_1.0_{xau,xag}.json`, the live
 the test assumed the losing side every time; the bar-close side gives +1.22R a trade. And the real fill cost at the
 release second. Both are measured from 10 Dec by the order-book recorder (§4) and the paper record.
 
-## 3 · What Sentinel does (paper, from 10 Dec 2026 12:00 IST)
+## 3 · What Sentinel does (paper, from 10 Dec 2026 00:00 IST)
+
+Owner, 10 Dec 11:28 IST: "Please fill one trade as paper trade of yesterday news" → the paper record starts at
+10 Dec 00:00 IST, so the 10 Dec 00:30 Fed decision (+3.28R gold, +3.56R silver) is its first trade. That release was
+also in the research (in-sample): judge the paper record with and without it. Baselines end at 10 Dec 00:00
+(gold 29 trades +11.29R, silver 28 trades +17.75R).
+
 
 - Engine `alerts/newsbr.py` (pure; recomputed each pass), loop `alerts/__main__.py pass_newsbr`, gold + silver.
 - One Telegram card per release and market (doc 86): **armed** 5 min before (A, distance, SL distance, the levels at

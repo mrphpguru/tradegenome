@@ -1030,8 +1030,8 @@
    "markets": {
     "xau": {
      "status": "live",
-     "since": "2026-12-10 12:00",
-     "backtest_to": "2026-12-10 12:00",
+     "since": "2026-12-10",
+     "backtest_to": "2026-12-10",
      "baseline": "baselines/news-bracket_1.0_xau.json",
      "research": "strategy_library/entries/news-bracket/research/news_event_2026-12-10",
      "research_pages": [
@@ -1047,8 +1047,8 @@
     },
     "xag": {
      "status": "live",
-     "since": "2026-12-10 12:00",
-     "backtest_to": "2026-12-10 12:00",
+     "since": "2026-12-10",
+     "backtest_to": "2026-12-10",
      "baseline": "baselines/news-bracket_1.0_xag.json",
      "research": "strategy_library/entries/news-bracket/research/news_event_2026-12-10",
      "research_pages": [
