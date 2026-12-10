@@ -32,9 +32,9 @@ X_ATR, STOP_ATR = 0.25, 1.5
 LIVE_MIN, HOLD_MIN = 10, 15
 ARM_MIN = 5  # the heads-up card goes this many minutes before the release
 ATR_N, ATR_SLOTS = 14, 120
-SLIP_GOLD, SLIP_REF = 3.0, 3800.0
-MARKETS = {"xau": {"pair": "B-XAU_USDT", "lots": Decimal("0.40"), "fee": 0.0001, "dp": 2},
-           "xag": {"pair": "B-XAG_USDT", "lots": Decimal("13"), "fee": 0.0001, "dp": 4}}
+# Rule 1.0 slippage a fill (research cost): a fixed $3 on gold, the same share of the price ($3 at 3,800) on silver.
+SLIP = {"xau": ("usd", 3.0), "xag": ("share", 3.0 / 3800.0)}
+MARKETS = tuple(SLIP)
 WINDOW_DAYS = 3
 DEFAULTS = {"on": True, "heads_up": True, "version": VERSION}
 NEWS = native.STORAGE / "news"
@@ -55,7 +55,18 @@ def clean(patch: dict, current: dict) -> dict:
 
 
 def slip(market: str, price: float) -> float:
-    return SLIP_GOLD if market == "xau" else SLIP_GOLD * price / SLIP_REF
+    kind, v = SLIP[market]
+    return v if kind == "usd" else v * price
+
+
+def unit(market: str) -> dict:
+    """The market's pair (registry), fee (instrument profile) and paper size / decimals (the paper units, ema5.units)."""
+    from bots.tradegenome_sentinel import markets as registry
+    from bots.tradegenome_sentinel.alerts import ema5
+    from bots.tradegenome_sentinel.instrument import profile as ip
+    u = ema5.units(market)
+    return {"pair": registry.get(market).pair, "fee": float(ip.get(market).fee_rate), "lots": u["lots"], "dp": u["dp"],
+            "size": ema5.for_market(market).UNITS["size"]}
 
 
 # ---- the releases ------------------------------------------------------------------------------------------------------
@@ -128,7 +139,7 @@ def event(b: dict, t0: int, typ: str, market: str, now_ms: int | None = None) ->
     if A is None or p is None:
         return base | {"stage": "hole"}
     sl_ = slip(market, p)
-    fee = MARKETS[market]["fee"]
+    fee = unit(market)["fee"]
     up, dn = p + X_ATR * A, p - X_ATR * A
     base |= {"atr": A, "ref": p, "buy_level": up, "sell_level": dn, "slip": sl_, "stop_dist": STOP_ATR * A}
     hit = None
@@ -205,7 +216,7 @@ def _f(v, dp: int):
 
 def trade(x: dict) -> dict:
     """A release row in the shape of the other engines' trades (protect/, status/, decisions/ read these)."""
-    dp = MARKETS[x["market"]]["dp"]
+    dp = unit(x["market"])["dp"]
     status = {"open": "open", "waiting": "waiting", "armed": "waiting"}.get(x["stage"])
     if x["stage"] == "closed":
         status = "win" if x["net_pts"] > 0 else "loss"
@@ -214,7 +225,7 @@ def trade(x: dict) -> dict:
            "risk": None if x.get("risk") is None else round(x["risk"], dp), "best_r": x.get("best_r"),
            "exit_at": x["exit_at"], "event": x["type"], "why": None}
     if x["stage"] == "closed":
-        lots = MARKETS[x["market"]]["lots"]
+        lots = unit(x["market"])["lots"]
         out |= {"exit": _f(x["exit"], dp), "exit_ms": x["exit_ms"], "exit_kind": x["exit_kind"],
                 "net_pts": _f(x["net_pts"], dp), "net_usd": str(round(Decimal(str(x["net_pts"])) * lots, 2)), "r": x["r"]}
     return out
@@ -238,7 +249,7 @@ def past(minutes: dict, s: dict | None = None, days_back: int = 10_000, since_ms
         return {"setups": []}
     b = floats(minutes)
     start = since_ms if since_ms is not None else max(min(b), max(b) - days_back * 86_400_000)
-    dp = MARKETS[market]["dp"]
+    dp = unit(market)["dp"]
     out = []
     for x in book(b, market, start, evs=evs):
         if x["stage"] not in ("open", "closed"):
@@ -260,7 +271,7 @@ def history_minutes(market: str, since_ms: int = 0, before_ms: int | None = None
     from bots.tradegenome_sentinel.store.db import connect
 
     conn = connect()
-    rows = instrument_bars.minutes(conn, MARKETS[market]["pair"], since_ms, before_ms)
+    rows = instrument_bars.minutes(conn, unit(market)["pair"], since_ms, before_ms)
     conn.close()
     return {int(t): (Decimal(str(o)), Decimal(str(h)), Decimal(str(lo)), Decimal(str(x))) for t, o, h, lo, x in rows}
 
@@ -292,7 +303,7 @@ def hm(ms: int) -> str:
 
 
 def _p(x: dict, v) -> str:
-    return "—" if v is None else f"{v:.{MARKETS[x['market']]['dp']}f}"
+    return "—" if v is None else f"{v:.{unit(x['market'])['dp']}f}"
 
 
 def armed_text(label: str, x: dict) -> str:
@@ -318,11 +329,11 @@ def ready_text(label: str, x: dict) -> str:
 
 def result_text(label: str, x: dict, sc: dict) -> str:
     what = {"stop": "SL hit", "time": f"Time exit {hm(x['exit_at'])} IST"}.get(x["exit_kind"], "Exit")
-    lots = MARKETS[x["market"]]["lots"]
+    lots = unit(x["market"])["lots"]
     usd = Decimal(str(round(x["net_pts"], 6))) * lots
     return (f"{side_head(label, x['side'] == 'long')}: {NAME} {what} at {hm(x['exit_ms'])} IST · {x['name']}\n"
             f"Entry {_p(x, x['entry'])} · Exit {_p(x, x['exit'])} · best {x['best_r']:+.1f}R\n"
-            f"{x['net_pts']:+.{MARKETS[x['market']]['dp']}f} pts ({x['r']:+.2f}R, ${usd:+.2f} at {lots}) after costs\n"
+            f"{x['net_pts']:+.{unit(x['market'])['dp']}f} pts ({x['r']:+.2f}R, ${usd:+.2f} at {lots}) after costs\n"
             f"Live score {sc['wins']}/{sc['trades']} won, {sc['net_r']:+.2f}R\nNext: the next Fed / CPI / jobs release")
 
 
@@ -404,10 +415,11 @@ class Market:
             raise KeyError(f"News bracket has no values for market {key!r}")
         self.key = key
         self.NAME, self.VERSION = NAME, VERSION
-        u = MARKETS[key]
+        u = unit(key)
         self.LOTS, self.PTS_DP = u["lots"], u["dp"]
-        self.UNITS = {"dp": u["dp"], "size": f"{u['lots']} {'lots' if key == 'xau' else 'quantity'}",
-                      "fee": f"0.01 % a fill + slippage {'$3' if key == 'xau' else '$3 × price / 3,800'} a fill"}
+        kind, v = SLIP[key]
+        self.UNITS = {"dp": u["dp"], "size": u["size"],
+                      "fee": f"{u['fee'] * 100:g} % a fill + slippage {f'${v:g}' if kind == 'usd' else f'{v * 100:.3f} % of the price'} a fill"}
 
     def settings_of(self, saved: dict | None = None) -> dict:
         return settings_of(saved)

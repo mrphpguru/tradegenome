@@ -455,6 +455,7 @@ def main(argv: list[str]) -> int:
     p = argparse.ArgumentParser(prog="news")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("run")
+    sub.add_parser("book")
     sub.add_parser("rule-stops")
     ex = sub.add_parser("excursions")
     ex.add_argument("--since", required=True)
@@ -486,6 +487,9 @@ def main(argv: list[str]) -> int:
     a = p.parse_args(argv)
     if a.cmd == "run":
         return run()
+    if a.cmd == "book":
+        from bots.tradegenome_sentinel.news import book
+        return book.run()
     if a.cmd == "once":
         state, sent = _load(STATE, calendar.empty()), _load(SENT, {})
         for msg in cycle(state, sent, a.send, {}):

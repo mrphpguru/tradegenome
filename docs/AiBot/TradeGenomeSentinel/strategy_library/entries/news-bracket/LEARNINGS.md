@@ -10,3 +10,8 @@ Append-only, dated, never rewritten. One entry per observation: what was seen, t
   missed the 6 Nov 2026 jobs report (not in reactions.json); the live engine also reads the calendar and includes it
   (−1R): gold 30 trades +14.6R. Decision: live on paper gold + silver, order-book recorder on, judge after 30 trades.
 - 2026-12-10 · Owner: count the 10 Dec 00:30 Fed decision as the first paper trade (paper from 10 Dec 00:00 IST; gold +3.28R, silver +3.56R). It was in the research data, so it is in-sample: judge paper with and without it. Baselines now end 10 Dec 00:00 (gold 29 tr +11.29R, silver 28 tr +17.75R). The owner traded that night too, outside this strategy (not tagged news bracket).
+- 2026-12-10 · Owner's rule check: the random-direction control (doc 81 §2) had been skipped. Run now (2,000 coin-flip
+  runs, same entries / stop / exit / costs): gold rule +15.6R vs random median +5.3R, p 10.8 % (NOT significant);
+  silver +21.1R vs +5.9R, p 1.9 %. A coin flip itself profits (long-volatility payoff: big release moves vs a 1.5 ATR
+  stop, no target). Decision: keep on paper; judge the direction part on paper vs the same random control. Silver fee
+  now from the instrument profile (0.0118 %): silver baseline 28 trades +17.51R.

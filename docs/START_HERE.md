@@ -3,7 +3,7 @@
 One page. Its job is to stop sessions rebuilding what is already here. **Keep it current:** when you add,
 pause or retire a capability, change its line here in the same commit.
 
-Last checked: 6 Dec 2026. New here? `README.md` says what TradeGenome is; `docs/PROGRESS.md` how it got here and
+Last checked: 10 Dec 2026. New here? `README.md` says what TradeGenome is; `docs/PROGRESS.md` how it got here and
 what is live / paused; `docs/INDEX.md` lists every doc by status.
 
 ## Every session, in this order (about 2 minutes; then work)
@@ -27,6 +27,7 @@ sure, ask the owner. Mistake that created this page: [[feedback-check-existing-f
 | Create or test a **strategy** | Sentinel lifecycle: plan → experiment (`exp/<name>` + `~/sentinel/tg-<name>`) → live → retired / deleted | `docs/AiBot/TradeGenomeSentinel/81_STRATEGY_CREATION_AND_DELETION_RULE.md`, memory `strategy-lifecycle`, `feedback-research-pattern` |
 | Know the **bias** (MTF labels) at any moment / of any setup, any market | `market_bias_runs` (label runs) + `setup_biases` (per setup), `context/bias_record.py`; RULE: every new strategy + market records it | doc 106, memory `bias-record-rule` |
 | Know **how to research** without fooling myself | 12 lessons: fees first, random control, pre-registration, sealed test, walk-forward, replication… | memory `strategy-research-lessons` |
+| Work with **scheduled news** (Fed, CPI, jobs, EIA…): times, past reactions, actual numbers, the order book at the release | News Risk Engine `bots/tradegenome_sentinel/news/`: calendar `storage/bot-sentinel/news/calendar.json` (official + Forex Factory), past reactions `news/reactions.json` (per event × market), severity `news/impact.py`, actual numbers `sentinel_news_actuals` (`news actual`, entered by hand), order book −5 → +15 min around every release (job `news-book`, `news/book.py`, `storage/bot-sentinel/news/book/`). A strategy reads release times from here (example `alerts/newsbr.py events()`) — never its own list | doc 62, doc 107 §4, memory `news-risk-engine` |
 | Store a strategy's versions, runs, reviews | Strategy library: `docs/AiBot/TradeGenomeSentinel/strategy_library/`, code `bots/tradegenome_sentinel/library/` | doc 48 |
 | Compare **backtest vs paper vs real**, or report **a period** (yesterday, this week, last month, a day range) | Strategy tracking: `bots/tradegenome_sentinel/strategies/registry.json` + `tracker.py` + `periods.py`, page `/strategies` (period selector, 5 Dec) | doc 49 (§9 periods), doc 76 (sessions) |
 | See **one trade as a story** (how it started, each day, the result; plain words) | The chart's Story view (doc 89 / 102): every strategy's engine sends `story()`; RSI 52/32 for every backtest trade + paper position (Strategies page "story ↗"); options parts (bet, legs, money by day) in `story.js` for any option rule | doc 102, doc 104 §3, memory `chart-story-doc102` |
@@ -48,7 +49,10 @@ sure, ask the owner. Mistake that created this page: [[feedback-check-existing-f
 
 ## Live now
 Strategies on Sentinel (CoinDCX gold, silver, natgas, crude): EMA5 snap-back, EMA buy 15M, EMA200 trendline F1,
-FVG after CHoCH. **NIFTY: RSI 52/32 options on paper from 7 Dec 2026** (doc 104; the first option strategy: live Kotak
+FVG after CHoCH, **Asia box breakout** (gold, paper from 9 Dec, doc 105), **News bracket** (gold + silver, paper from
+10 Dec, doc 107: Fed / CPI / jobs OCO bracket; not automatable in 1.0). Adding a strategy touches ~25 engine-name lists
+(alerts, store, board, cards, decisions, protect, status, lens, viewer, home, tracker, registry, Laravel `SentinelSetup`,
+tests): copy the newest go-live commit (news bracket `3e09463f`, Asia box `f1864026`) as the checklist. **NIFTY: RSI 52/32 options on paper from 7 Dec 2026** (doc 104; the first option strategy: live Kotak
 option quotes + NSE daily closes `options/kotak_chain.py`, strike by delta `alerts/rsi5232.py` — extend these for the next
 option rule). Every RSI 52/32 trade has a plain-words Story (doc 104 §3, 6 Dec). **Version 0.2 (sit out the signal after a ≤5-day
 flip) runs on paper beside 0.1 from 7 Dec 2026** (doc 104 §7, registry `rsi-5232-nifty-02`; one engine, `rsi5232.VERSIONS`).

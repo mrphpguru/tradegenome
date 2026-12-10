@@ -20,3 +20,11 @@ session of tokens. The owner asked for a fix so that no session reinvents the wh
 - If you're not sure something exists, ask before building.
 
 Related: [[feedback-research-pattern]], [[strategy-lifecycle]], [[strategy-research-lessons]].
+
+**10 Dec 2026 (owner: "you do not follow our rule, you do what you want … always see what docs say, START_HERE, keep
+updating so every agent follows and no one redoes and wastes tokens"):** a session started in `~/work` again (no
+CLAUDE.md loaded at first), built and deployed the news bracket and missed: START_HERE line, the doc 81 random-direction
+control, R6 (fees / lots in code, "if gold"), R10/R16 (a research script running as a service), the existing
+`news actual` table (claimed it did not exist), the session-start feed check and the after-deploy checks (story
+journeys on live, design/check.py, R11 measure). Before any build, walk START_HERE → the map row's docs → SC-1 §2
+"Definition of done" → doc 81 §2/§4 → memory `deploy-procedure`, and tick each item in the thread's checklist.

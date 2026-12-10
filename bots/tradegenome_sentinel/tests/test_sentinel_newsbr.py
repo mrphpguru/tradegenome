@@ -82,7 +82,7 @@ def test_buy_fill_stop_distance_and_time_exit():
         b[T0 + i * M1] = (P0 + A, P0 + A + 0.1, P0 + A - 0.1, P0 + A)
     x = newsbr.event(b, T0, "us_jobs", "xau", T0 + 20 * M1)
     assert x["stage"] == "closed" and x["side"] == "long" and x["exit_kind"] == "time"
-    assert abs(x["entry"] - (P0 + 0.25 * A + newsbr.SLIP_GOLD)) < 1e-9
+    assert abs(x["entry"] - (P0 + 0.25 * A + newsbr.slip("xau", P0))) < 1e-9
     assert abs(x["stop"] - (x["entry"] - 1.5 * A)) < 1e-9
     assert x["exit_ms"] == T0 + 15 * M1
 
@@ -96,7 +96,7 @@ def test_both_levels_in_one_minute_takes_the_losing_side():
 
 
 def test_silver_slippage_scales_with_price():
-    assert abs(newsbr.slip("xag", 38.0) - 0.03) < 1e-12 and newsbr.slip("xau", 4000.0) == newsbr.SLIP_GOLD
+    assert abs(newsbr.slip("xag", 38.0) - 0.03) < 1e-12 and newsbr.slip("xau", 4000.0) == 3.0
 
 
 def test_messages_and_story():
@@ -125,4 +125,4 @@ def test_events_read_reactions_and_calendar(tmp_path):
 
 
 def test_market_units_for_the_tracker():
-    assert newsbr.for_market("xag").LOTS == newsbr.MARKETS["xag"]["lots"] and newsbr.for_market("xau").PTS_DP == 2
+    assert newsbr.for_market("xag").LOTS == 13 and newsbr.unit("xag")["fee"] == 0.000118 and newsbr.for_market("xau").PTS_DP == 2

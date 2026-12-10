@@ -73,6 +73,7 @@ env.*
 
 # News Risk Engine (62_NEWS_RISK.md D3): Forex Factory content stays on this machine; records/ is synced
 /storage/bot-sentinel/news/raw/
+/storage/bot-sentinel/news/book/
 /storage/bot-sentinel/news/calendar.json
 /storage/bot-sentinel/news/sent.json
 /storage/bot-sentinel/news/pending.jsonl

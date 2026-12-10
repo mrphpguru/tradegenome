@@ -624,7 +624,7 @@ def _build_newsbr_baseline(st: dict, market: str, minutes: dict | None = None) -
     minutes = {t: v for t, v in minutes.items() if t < end_ms}
     evs = [e for e in newsbr.events() if e[0] < end_ms]
     tk = taken(setups(newsbr.past(minutes, since_ms=start, market=market, evs=evs)))
-    unit = (newsbr.MARKETS[market]["lots"], newsbr.MARKETS[market]["dp"])
+    unit = (newsbr.unit(market)["lots"], newsbr.unit(market)["dp"])
     per = {}
     for name, (a, b) in NEWSBR_PERIODS.items():
         lo, hi = ist_midnight_ms(a), (ist_midnight_ms(b) if b else end_ms)
@@ -637,7 +637,7 @@ def _build_newsbr_baseline(st: dict, market: str, minutes: dict | None = None) -
     out = {"format": "tg-sentinel-baseline/1", "strategy": st["id"], "version": st["version"], "market": market,
            "settings": newsbr.settings_of(), "engine": "alerts/newsbr.py past (the live engine's code)",
            "built_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-           "data": {"file": f"instrument_bars {newsbr.MARKETS[market]['pair']}", "sha256": stamp, "from_ms": start, "to_ms": end_ms,
+           "data": {"file": f"instrument_bars {newsbr.unit(market)['pair']}", "sha256": stamp, "from_ms": start, "to_ms": end_ms,
                     "releases": len(evs)},
            "stats": stats(tk, (end_ms - start) / (7 * 86_400_000), *unit) | {"net_r": round(sum(float(t["r"]) for t in tk), 2)},
            "periods": per, "by_month": split(tk, month, *unit), "by_session": split(tk, session, *unit),

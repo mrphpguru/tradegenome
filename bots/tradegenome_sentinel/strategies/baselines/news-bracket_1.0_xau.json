@@ -9,7 +9,7 @@
   "version": "1.0"
  },
  "engine": "alerts/newsbr.py past (the live engine's code)",
- "built_utc": "2026-12-10T05:59:21Z",
+ "built_utc": "2026-12-10T06:41:00Z",
  "data": {
   "file": "instrument_bars B-XAU_USDT",
   "sha256": "be99cc59ff61a141",

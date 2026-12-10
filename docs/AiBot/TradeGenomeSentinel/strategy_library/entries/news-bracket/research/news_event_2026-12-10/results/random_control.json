@@ -1,0 +1,16 @@
+{
+ "xau": {
+  "trades": 29,
+  "rule_total_r": 15.57,
+  "random_median_r": 5.32,
+  "random_p95_r": 18.64,
+  "p_random_at_or_above": 0.1075
+ },
+ "xag": {
+  "trades": 28,
+  "rule_total_r": 21.13,
+  "random_median_r": 5.89,
+  "random_p95_r": 18.35,
+  "p_random_at_or_above": 0.019
+ }
+}

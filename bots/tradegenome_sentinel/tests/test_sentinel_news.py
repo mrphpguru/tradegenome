@@ -451,3 +451,15 @@ def test_severity_shows_in_news_price_and_warnings():
     stats = {("us_jobs", "xau"): {"n": 10, "median": 38.6, "median_x": 19.0, "max": 110.0, "max_ms": T, "up": 4, "down": 6, "back": 1}}
     assert "Severity:\n      🔴 GOLD HIGH (38.60, 19×)" in board.text(T - 180 * MIN, "/news", st, stats, {}, {})
     assert "Severity:\n   🔴 GOLD HIGH (38.60, 19×)" in alerts.decide(st, T - 60 * MIN, {}, {}, PRICES, stats, set())[0].text
+
+
+def test_book_plan_records_each_release_for_its_markets():
+    from bots.tradegenome_sentinel.news import book
+    st = {"events": {"us_cpi:2027-01": {"type": "us_cpi", "scheduled_ms": 10_000_000, "status": "scheduled"},
+                     "eia_gas:2027-W2": {"type": "eia_gas", "scheduled_ms": 20_000_000, "status": "scheduled"},
+                     "reopen:x": {"type": "session_reopen", "scheduled_ms": 15_000_000, "status": "scheduled"},
+                     "us_jobs:2027-01": {"type": "us_jobs", "scheduled_ms": 30_000_000, "status": "cancelled"}}}
+    p = book.plan(st, 0)
+    assert [(t, k, sorted(m for m, _ in ms)) for t, k, ms in p] == [(10_000_000, "us_cpi:2027-01", ["cl", "xag", "xau"]),
+                                                                   (20_000_000, "eia_gas:2027-W2", ["natgas"])]
+    assert book.plan(st, 10_000_000 + book.AFTER_S * 1000) == [(20_000_000, "eia_gas:2027-W2", [("natgas", "B-NATGAS_USDT")])]

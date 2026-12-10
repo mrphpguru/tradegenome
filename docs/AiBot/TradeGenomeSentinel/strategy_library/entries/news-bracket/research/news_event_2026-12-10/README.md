@@ -61,3 +61,11 @@ Pre-registered bar met (gold passes all 7 checks; silver sealed > 0 and MCX > 0)
   +15 min with the existing `_time_exit`. Needs: CoinDCX futures accepting a standalone `stop_market` / `stop_limit`
   ENTRY order (our code uses them only as position stops — to confirm with the owner's go), and a "both filled" guard
   (second fill within the cancel latency → close at once).
+
+## 6. Random-direction control (added 10 Dec after the owner's rule check)
+
+`scripts/random_control.py` → `results/random_control.json`. Same entry minute, stop distance, 15-minute exit and costs;
+side by coin flip; 2,000 runs. Gold: rule +15.6R, random median +5.3R, 95th percentile +18.6R, random ≥ rule 10.8 %
+(not significant). Silver (all data incl. sealed): rule +21.1R, random median +5.9R, random ≥ rule 1.9 %. The coin flip
+is positive because release moves are big against a 1.5 ATR stop with no target. The order-book recorder moved into
+Sentinel as job `news-book` (`news/book.py`); `scripts/book_recorder.py` is kept as the research record only.

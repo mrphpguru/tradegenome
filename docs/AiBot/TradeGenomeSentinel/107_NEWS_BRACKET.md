@@ -39,6 +39,13 @@ minute fell to 3,752: sell filled 3,784.73 (with $3 slippage), SL 3,797.27; out 
 | Silver sealed (Aug – Dec), one look | 11 | +7.6R | |
 | MCX gold (CPI + jobs, Aug – Dec) | 7 | +9.3R | |
 
+**Random-direction control (doc 81 §2; added 10 Dec after the owner's rule check):** the same entry minute, stop
+distance, exit and costs, side by coin flip, 2,000 runs. Gold: rule +15.6R vs random median +5.3R, **random ≥ rule in
+10.8 % of runs — not significant at 5 %**. Silver: +21.1R vs +5.9R, random ≥ rule 1.9 % — significant. A coin flip
+itself makes money here: news moves are large against a 1.5 ATR stop with no target (a long-volatility payoff). So part
+of the result is that payoff, not the bracket's direction; on gold the direction part is not proven
+(`results/random_control.json`, `scripts/random_control.py`).
+
 Other families failed: trading the break of the first 5/15 minutes (move already over), next-morning fade/follow.
 Live baselines (`strategies/baselines/news-bracket_1.0_{xau,xag}.json`, the live engine's own code): gold 30 trades
 +14.57R, silver 29 trades +21.32R. Parity: the live engine gives the research's 29 gold trades exactly (test).
@@ -76,16 +83,17 @@ Already stored automatically on each card row (`alerts/<market>/fired.jsonl`, `s
 | The trade | side, fill time and price, SL, exit time / price / kind, net pts, R, $, **best R (MFE) and worst R (MAE)** (`path`) |
 | The market | the full bias at the fill — every timeframe's label and volatility, grade, liquidity lines (doc 106) |
 | The decision | Left / Took, setup tag, reply notes, and for real trades the fill, fees, wallet and journal link (docs 60, 66) |
-| The book | CoinDCX order book every 0.5 s from −5 to +15 min, gold and silver (`research/news_event_2026-12-10/data/book/`, recorder below) |
+| The book | CoinDCX order book (20 levels) every 0.5 s from −5 to +15 min around every scheduled release, each live CoinDCX market the release is tier 1–2 for (`storage/bot-sentinel/news/book/`, job below) |
 
-Still to add (TODO): the **actual** released numbers and the surprise (actual − forecast) — the FF JSON has no actuals;
-an official-source reader is needed. For real trades (doc 101 §5): send → ack → fill times, paper fill vs real fill,
+Actual released numbers: the News Risk Engine already stores them (`sentinel_news_actuals`, entered with
+`python -m bots.tradegenome_sentinel.news actual --key <event> --title <line> --value <v>`; the review shows them). They
+are entered by hand today; an automatic official-source reader and the surprise (actual − forecast) on the card are TODO. For real trades (doc 101 §5): send → ack → fill times, paper fill vs real fill,
 and a reason code for every difference. Derivable later from the minutes, so not stored: moves at +1/+5/+60/+240 min,
 the 2 h drift and range before the release.
 
-**Order-book recorder:** `research/news_event_2026-12-10/scripts/book_recorder.py`, systemd user unit
-`news-book-recorder` (read-only public endpoint, no key, no orders; runs to 31 Jan 2027; a transient unit — after a
-reboot start it again: `systemd-run --user --unit=news-book-recorder --working-directory=<scripts> ~/sentinel/tradegenome/bots/.venv/bin/python book_recorder.py --until 2027-01-31`).
+**Order-book recorder:** job `sentinel@news-book` (`news/book.py`, `python -m bots.tradegenome_sentinel.news book`):
+reads the news calendar, records each release, re-reads the calendar every 10 minutes. Public endpoint (`account/client.py
+ORDERBOOK`), no key, no orders. From 10 Dec 2026 it replaced the research folder's one-off recorder.
 
 ## 5 · Judging
 

@@ -154,6 +154,7 @@ def inr_rate(opener=urllib.request.urlopen) -> str:
 
 
 PRICES = "https://public.coindcx.com/market_data/v3/current_prices/futures/rt"  # public market data: no key
+ORDERBOOK = "https://public.coindcx.com/market_data/v3/orderbook/{pair}-futures/{depth}"  # public market data: no key
 
 
 def prices(opener=urllib.request.urlopen) -> dict:
