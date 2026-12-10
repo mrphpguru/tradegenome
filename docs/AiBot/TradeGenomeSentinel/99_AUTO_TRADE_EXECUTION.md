@@ -403,3 +403,10 @@ until one pass read CoinDCX cleanly. From each offer's last intent line:
 | same | no position | `closed` (card: ⚪ trade closed) |
 
 Never sends a new entry. A read failure leaves everything for the next pass.
+
+
+## 17 · ↻ Take it late (doc 109, built 10 Dec 2026, not deployed)
+
+A market ▶ Place that expired unused can be asked for once more per setup and wallet (`↻ Take it late` on the card, or a
+reply "take"), only while the strategy's own trade is still open and price is within the panel's chase limit; sized from
+the live price; your PIN as always. Detail in doc 109.

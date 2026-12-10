@@ -16,9 +16,10 @@ import time
 from bots.tradegenome_sentinel.auto import offers
 from bots.tradegenome_sentinel.protect import core as protect_core
 
-PREFIXES = ("ap", "apk", "apx", "apc")
+PREFIXES = ("ap", "apk", "apx", "apc", "lt")
 UNLOCK_MS = 5 * 60_000  # owner 8 Dec 2026 ("A"): after a right PIN, other cards for 5 min need ▶ Place + ✅ Confirm, no PIN
 PIN_RE = re.compile(r"^\d{6}$")
+TAKE_RE = re.compile(r"^(take|late|take (it|now|it now|it late|late|trade|trade now|the trade))[\s.!]*$", re.I)  # a reply on the card (doc 109)
 
 
 def confirm_keys(oid: str, o: dict) -> dict:
@@ -40,7 +41,10 @@ def keypad(oid: str) -> dict:
 
 class Approver:
     def __init__(self, api, token: str, chat: str, offers_path=offers.OFFERS, approvals=offers.APPROVALS,
-                 protect_path=protect_core.STATE, now_ms=lambda: int(time.time() * 1000), log=lambda *a: None) -> None:
+                 protect_path=protect_core.STATE, now_ms=lambda: int(time.time() * 1000), log=lambda *a: None,
+                 late_root=offers.LATE_ASKS, alerts_root=None) -> None:
+        from bots.tradegenome_sentinel.alerts import store  # noqa: PLC0415
+        self.late_root, self.alerts_root = late_root, alerts_root or store.ROOT
         self.api, self.token, self.chat, self.log = api, token, chat, log
         self.offers_path, self.approvals, self.protect_path, self.now_ms = offers_path, approvals, protect_path, now_ms
         self.typed: dict[str, str] = {}
@@ -54,7 +58,7 @@ class Approver:
     def _answer(self, cb: dict, text: str = "", alert: bool = False) -> None:
         """The little note on the phone. Failing to show it (network, a tap answered too late) never loses the key."""
         try:
-            self.api(self.token, "answerCallbackQuery", {"callback_query_id": cb["id"], "text": text[:190],
+            self.api(self.token, "answerCallbackQuery", {"callback_query_id": cb["id"], "text": text[:200],
                                                          **({"show_alert": "true"} if alert else {})})
         except Exception as e:  # noqa: BLE001
             self.log("place PIN: note not shown:", type(e).__name__, str(e)[:160])
@@ -72,12 +76,27 @@ class Approver:
         except Exception:  # noqa: BLE001 - "not modified" and the like
             pass
 
+    def ask_late(self, market: str, row: dict) -> str:
+        """↻ Take it late or a reply "take" (doc 109): only an ask for the auto job, never an order. Returns the answer."""
+        from bots.tradegenome_sentinel.decisions import core as decisions  # noqa: PLC0415
+        tk = decisions.trade_of(row)
+        if not tk:
+            return "That message is not a setup."
+        offers.ask_late(market, tk[0], tk[1], self.now_ms(), self.late_root)
+        self.log("take late: asked for", market, tk[0], tk[1])
+        return "↻ Checking the setup is still live… if it is, ▶ Place (PIN) shows on the card."
+
     def press(self, cb: dict) -> None:
         msg = cb.get("message") or {}
         if str((msg.get("chat") or {}).get("id")) != self.chat:
             return
         parts = str(cb.get("data")).split("|")
         oid = parts[1] if len(parts) > 1 else ""
+        if parts[0] == "lt":
+            from bots.tradegenome_sentinel.decisions import core as decisions  # noqa: PLC0415
+            found = decisions.find_row(oid, self.alerts_root)
+            self._answer(cb, self.ask_late(*found) if found else "Not found: that setup is no longer in the record.")
+            return
         o = offers.load(self.offers_path).get(oid)
         if o is not None and "markup" not in o:  # the card's buttons live beside the offers (the card worker's file)
             o = {**o, "markup": offers.markup(oid, self.offers_path.parent / "markup.json")}
@@ -113,12 +132,15 @@ class Approver:
         if parts[0] == "ap" and self.now_ms() <= self.unlocked_until:
             self.typed.pop(oid, None)
             self.confirming.add(oid)
-            self._answer(cb, "Tap ✅ Confirm to place (PIN given in the last 5 min)")
+            self._answer(cb, (o["late_note"] + " · " if o.get("late_note") else "") + "Tap ✅ Confirm to place (PIN given in the last 5 min)",
+                         alert=bool(o.get("late_note")))
             self._markup(msg, confirm_keys(oid, o))
             return
         if parts[0] == "ap":
             self.typed[oid], self.cards[oid] = "", msg
-            self._answer(cb, f"PIN to place {o['label']} (or send the 6 digits as one message)")  # never raises
+            self._answer(cb, f"{o['late_note']} · PIN to place {o['label']}" if o.get("late_note") else
+                         f"PIN to place {o['label']} (or send the 6 digits as one message)",
+                         alert=bool(o.get("late_note")))  # a late offer: what you lose / win now, as a box to read (doc 109)
             self._markup(msg, keypad(oid))
             return
         if parts[0] != "apk" or len(parts) != 3:

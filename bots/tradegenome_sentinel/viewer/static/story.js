@@ -72,7 +72,7 @@ const Story = (() => {
     st = { id, story, back: S.view === "story" ? (st && st.back) || "trading" : S.view, layers: new Set(LAYERS.map(([k]) => k)), sel: null, timer: null, simple: true,
       full: story.steps, view: story.key_days ? "key" : "all", hsel: null };
     applyView();
-    S.view = "story";
+    S.view = "story"; S.lastStory = id;  // the header's 📖 opens it again after the trader looked elsewhere
     document.body.classList.add("story");
     if (typeof fitMark === "function") fitMark();  // the price axis keeps the story's entry on screen
     if (S.tf !== story.tf && typeof selectTfFromPanel === "function") selectTfFromPanel(story.tf);
@@ -104,6 +104,7 @@ const Story = (() => {
   }
 
   function close() {
+    replayRun++;
     if (!st) return;
     clearInterval(st.timer);
     S.view = TV.view(st.back);
@@ -206,24 +207,38 @@ const Story = (() => {
   }
 
   // Replay from the setup (owner 1 Dec: "I click replay, nothing happens"): the day opens a few candles before the story's
-  // first step, those candles sit at the left at the normal size with room for the story on the right, and it plays
-  async function replay() {
+  // first step, those candles sit at the left at the normal size with room for the story on the right, and it plays.
+  // play = false (a story link, owner 10 Dec 2026: "a story opens in Replay"): the same start, Play one tap away
+  let replayRun = 0;  // a newer action (● Live, another story, closing) ends a replay still waiting for its day
+  // a story link or the header's 📖 (owner 10 Dec 2026, mockup 108): open the story, then its first step in Replay with
+  // Play one tap away — unless the trader acted first (● Live while the story was still loading)
+  async function openReplay(id) {
+    const run = ++replayRun;
+    const ok = await open(id);
+    if (ok && run === replayRun) await replay(false);
+    return ok;
+  }
+  async function replay(play = true) {
     if (!st) return;
+    const run = ++replayRun;
     const first = st.story.steps.find((x) => x.n) || st.story.steps[0];
     const t0 = first.at || first.ms, d = new Date(t0).toISOString().slice(0, 10);  // the first step's UTC day
     const start = Math.max(t0 - 8 * st.story.tf_ms, Date.parse(d + "T00:00:00Z"));
     const keep = { ...st };
     // right after a viewer restart the day's facts take a few minutes to build (503): say so, retry, then play
     let ok = false;
-    for (let i = 0; i < 40 && st && st.id === keep.id; i++) {
-      ok = await loadDay(d, start / 1000 + 60);
-      if (ok) break;
+    for (let i = 0; i < 40 && st && st.id === keep.id && run === replayRun; i++) {
+      // ● Live, or Play (a story link: Play pressed before its day arrived plays the story itself), while the day loads: the
+      // trader's tap wins and the late day is dropped
+      ok = await loadDay(d, start / 1000 + 60, false, () => run === replayRun && (play || !S.timer));
+      if (ok || run !== replayRun || (!play && S.timer)) break;
       cover(`Replay is getting ready (the day is being prepared on the server). Trying again… ${i ? `(${i * 10} s)` : ""}`);
       const pn = document.querySelector("#storypanel .stbtns");
       if (pn && !pn.querySelector(".stwait")) pn.insertAdjacentHTML("beforeend", '<span class="stwait">Replay is getting ready… it starts by itself.</span>');
       await new Promise((r) => setTimeout(r, 10000));
     }
     cover(null);
+    if (run !== replayRun || (!play && S.timer)) return;
     if (ok) {
       st = keep; st.sel = null; S.view = "story"; document.body.classList.add("story");
       if (S.tf !== st.story.tf) selectTfFromPanel(st.story.tf);
@@ -231,7 +246,7 @@ const Story = (() => {
       requestAnimationFrame(() => setTimeout(() => {  // after loadDay's own fit, which the chart applies a moment later
         const n = (S.drawn || []).length, big = Math.max(ChartNav.MIN_BARS, Math.round(chart.timeScale().width() / ChartNav.PX_PER_BAR));
         try { chart.timeScale().setVisibleLogicalRange({ from: n - 10, to: n - 10 + big }); } catch { frame(); }
-        if (!S.timer && $("play")) $("play").click();  // play: the story unfolds candle by candle
+        if (play && !S.timer && $("play")) $("play").click();  // play: the story unfolds candle by candle
       }, 120));
     }
   }
@@ -651,6 +666,10 @@ const Story = (() => {
     if (!P) return "";
     const lp = livePaper();
     if (lp) return livePosHtml(P, lp);
+    // ● Live on a running paper trade before the chart's paper card has answered (it reads every 20 s): say so, never the
+    // replay maths at the chart clock for a moment (owner 10 Dec 2026, mockup 108 journeys)
+    if (S.mode === "live" && S.exch && P.end_ms == null && !S.paper)
+      return `<div class="stpos" id="stpos"><div class="stposh">POSITION · now</div><p class="stfoot">Loading the live prices of this paper trade…</p></div>`;
     const t = Math.min(S.asOf * 1000 + 60000, Date.now()), lot = P.lot;
     if (t < P.start_ms) return `<div class="stpos" id="stpos"><div class="stposh">POSITION · at ${esc(when(t))}</div><p class="stfoot">Not in the trade yet: it opens ${esc(when(P.start_ms + 60000))}.</p></div>`;
     const ended = P.end_ms != null && t >= P.end_ms;
@@ -742,7 +761,7 @@ const Story = (() => {
 
   function updatePos() {  // on every chart draw: the box follows the replay clock (only rebuilt when the minute changes)
     if (!on() || !st.story.position) return;
-    const lp = livePaper(), el = document.getElementById("stpos"), k = `${Math.floor(S.asOf / 60)}|${lp ? lp.net_inr : ""}`;
+    const lp = livePaper(), el = document.getElementById("stpos"), k = `${Math.floor(S.asOf / 60)}|${S.mode}|${S.paper ? 1 : 0}|${lp ? lp.net_inr : ""}`;
     if (!el || k === posKey) return;
     posKey = k;
     el.outerHTML = posHtml(st.story);
@@ -856,7 +875,7 @@ const Story = (() => {
       }
       if (a.dataset.act === "back") close();
       else if (a.dataset.act === "replay") replay();
-      else if (a.dataset.act === "live") { enterLive(); }
+      else if (a.dataset.act === "live") { replayRun++; enterLive(); }
       else if (a.dataset.act === "note") saveNote(p);
       else if (a.dataset.act === "simple") { st.simple = !st.simple; render(); panel(); }
       else if (a.dataset.act === "frame") { st.sel = null; if (S.tf !== s.tf) selectTfFromPanel(s.tf); render(); frame(true); panel(); }
@@ -903,6 +922,6 @@ const Story = (() => {
     }
   } catch { /* no URL API: the prefetch puts it up */ }
 
-  return { open, close, on, range, ended, replay, marks, lines, draw, panel, frame, refresh, prices, prefetch, get id() { return st && st.id; } };
+  return { open, openReplay, close, on, range, ended, replay, marks, lines, draw, panel, frame, refresh, prices, prefetch, get id() { return st && st.id; } };
 })();
 if (typeof module !== "undefined") module.exports = Story;

@@ -99,6 +99,7 @@ FCR break, EMA5 near, EMA 5/9 hammer, EMA20 reclaim 5M, Trend Rider, gold up-mov
 - 6 Dec: **RSI 52/32 NIFTY options on paper** (doc 104) with a Story for every backtest trade; NIFTY chart shows NSE closed hours.
 - 8 Dec: **Asia box breakout** (doc 105): researched in one day (reversal failed; breakout with the 15M EMA 200 trend passed validation and holdout on gold, not on silver), live on paper for gold.
 - 10 Dec: **News bracket** (doc 107): after the FOMC night (gold −$68 then +$136), a pre-registered study of 41 US releases; the release bracket passed on gold (+15.6R / 29), silver sealed (+7.6R / 11) and MCX gold; live on paper for gold and silver.
+- 10 Dec: **Story view** (mockup 108): 🔬 Analysis · 📖 Story · 🎯 Trading in the header; story links open in Replay with Play; the chart shows only the strategy's numbered steps, a plain story (no extra marks).
 - 6 Dec: docs organised: this page, `README.md`, `docs/INDEX.md`; stale to-do / hand-over / scratch files moved to `docs/archive/`.
 
 ---

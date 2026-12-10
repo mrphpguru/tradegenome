@@ -136,6 +136,7 @@ def setups(market: str, alerts_root: Path = store.ROOT) -> list[dict]:
             trails = bool(tr.get("trail"))
             levels[(eng, str(tr.get("key")))] = {"side": _side(tr.get("side", "")), "entry": tr.get("entry"), "stop": tr.get("stop"),
                                                  "target": None if trails else tr.get("target"), "trail": trails, "_tr": tr,
+                                                 "status": tr.get("status"), "stop_now": tr.get("trail_stop") or tr.get("stop"),
                                                  **({"exit_at_ms": tr["exit_at"]} if tr.get("exit_at") else {})}  # a clock exit (asiabo, newsbr)
     for x in (st.get("ngfvg") or {}).get("last") or []:
         if "stop" in x:
@@ -182,9 +183,13 @@ def card_levels(kind: str, lv: dict, fired: dict) -> dict | None:
     return None
 
 
+HAND_CHASE_R = Decimal("0.3")  # the panel's chase default (doc 98 §3.4); protect has no panel read
+
+
 def match(lot: dict, cands: list[dict]) -> dict | None:
     """The newest setup on the lot's side, sent before the fill, whose SL is on the right side of the real entry and whose
-    entry is within 1R of it."""
+    entry is within 1R of it — and no more than HAND_CHASE_R past it in the trade's direction (owner 10 Dec 2026, doc 109
+    D4: a late hand entry follows the same chase limit as ↻ Take it late)."""
     entry, opened = _d(lot.get("entry")), int(lot.get("opened_ms") or 0)
     if entry is None:
         return None
@@ -194,7 +199,9 @@ def match(lot: dict, cands: list[dict]) -> dict | None:
         risk = abs(c_entry - stop)
         if c["side"] != lot.get("side") or not risk or not (opened - SETUP_BEFORE_MS <= c["at_ms"] <= opened + 120_000):
             continue
-        if (lot["side"] == "long" and stop >= entry) or (lot["side"] == "short" and stop <= entry) or abs(entry - c_entry) > risk:
+        worse = (entry - c_entry) if lot["side"] == "long" else (c_entry - entry)
+        if (lot["side"] == "long" and stop >= entry) or (lot["side"] == "short" and stop <= entry) or abs(entry - c_entry) > risk \
+                or worse > HAND_CHASE_R * risk:
             continue
         if best is None or c["at_ms"] > best["at_ms"]:
             best = c

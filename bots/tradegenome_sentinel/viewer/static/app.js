@@ -2008,7 +2008,7 @@ function drawTvBoxes(ctx, X, right, paneW) {
 function renderTrade() {
   if (!TVOK) return;
   const sw = $("viewsw");
-  sw.dataset.view = S.view; sw.textContent = S.view === "story" ? "Story view" : S.view === "trading" ? "Trading view" : "Analysis view";
+  sw.querySelectorAll("[data-view]").forEach((b) => b.classList.toggle("on", b.dataset.view === S.view));
   const lines = (S.lineTips || []).length, marks = S.markTips ? S.markTips.size : 0;
   // the legend is reference: it sits behind the ⓘ in the panel's title (doc 37)
   $("tvlegend").innerHTML = `<div class="mtfgroup">On this chart</div><div class="tvlegend">` +
@@ -2023,9 +2023,19 @@ function initTradeView() {
   const sw = $("viewsw");
   if (!TVOK || !sw) return;
   sw.hidden = false;
-  sw.onclick = () => {
-    if (typeof Story !== "undefined" && Story.on()) { Story.close(); return; }  // Story view: the switch goes back
-    S.view = TV.view(S.view === "trading" ? "analysis" : "trading");
+  // the three views (owner 10 Dec 2026, mockup 108): 🔬 Analysis · 📖 Story · 🎯 Trading, always in the header
+  sw.onclick = (e) => {
+    const b = e.target.closest("[data-view]");
+    if (!b || b.dataset.view === S.view) return;
+    const story = typeof Story !== "undefined";
+    if (b.dataset.view === "story") {  // the last story again, else this market's stories to pick from (Analysis → Stories)
+      if (story && S.lastStory) { Story.openReplay(S.lastStory); return; }
+      S.view = "analysis"; S.stab = "stories"; applySideTab(); render(); loadCoach();
+      showInPanel($("storiesout"));
+      return;
+    }
+    if (story && Story.on()) Story.close();
+    S.view = TV.view(b.dataset.view);
     render();
     loadCoach();
   };
@@ -4340,7 +4350,7 @@ function drawExchSessions(bg, fg, clock, o) {
       if ((L.kind === "or" && !o.or) || (L.kind === "pd" && !o.pd)) continue;
       const a = X(L.from), e = X(L.to); if (a === null || e === null || e < 0 || a > paneW) continue;
       const rows = L.kind === "pd" ? [[L.h, "PDH"], [L.l, "PDL"], [L.c, "PDC"]] : [[L.h, `${L.name} H`], [L.l, `${L.name} L`]];
-      fg.strokeStyle = L.kind === "pd" ? PAL.a("ink-2", 0.8) : L.name === "OR 15m" ? "rgba(45,212,191,0.9)" : "rgba(245,179,1,0.9)";
+      fg.strokeStyle = L.kind === "pd" ? PAL.a("ink-2", 0.8) : L.name === "OR 15m" ? PAL.a("chart-teal", 0.9) : PAL.a("hold", 0.9);
       fg.setLineDash(L.kind === "pd" ? [6, 4] : L.name === "OR 15m" ? [] : [2, 3]);
       for (const [px, name] of rows) {
         const y = candles.priceToCoordinate(+px); if (y === null) continue;
@@ -4742,11 +4752,14 @@ function setAsOfSec(t) {
 
 // `at`: start the replay clock there instead of at the end of the day. Gated days come from the loaded snapshot
 // (/api/day, unchanged); days after the gated dataset come from the live source (/api/live/day).
-async function loadDay(d, at = null, needSession = false) {
+// wanted (optional): asked once the day has arrived; false = the trader moved on meanwhile (● Live in a story still
+// loading its Replay day, owner 10 Dec 2026), so the day is dropped and the current view kept
+async function loadDay(d, at = null, needSession = false, wanted = null) {
   const src = Replay.sourceFor(d, S.meta.live.gated_last_day, S.meta.live.enabled);
   let day;
   try { day = await (await fetch(src === "live" ? `/api/live/day?date=${d}` : `/api/day?date=${d}`)).json(); }
   catch (e) { day = { error: "The viewer server did not answer; is it still running?" }; }
+  if (wanted && !wanted()) return false;
   S.loadErr = !!day.error;
   if (day.error) { $("pickmsg").textContent = `Could not open ${d}: ${day.error}`; return false; }  // current view kept
   // Play going on into the next day (owner 7 Dec 2026): a day without a session (weekend, holiday) is skipped unseen,
@@ -5520,9 +5533,11 @@ async function init() {
   if (q.get("story") && typeof Story !== "undefined") {  // ?story=<card id>: a strategy trade's Story view (89_TRADE_STORY.md)
     S.al.mark = null;  // owner 1 Dec: no other alert's marks while the story opens
     Story.prefetch(q.get("story"));
-    if (q.get("mode") !== "replay" && !q.get("date") && !q.get("at")) enterLive();
-    if (S.mode === "live") S.storyPending = q.get("story");  // opened when the live data arrives (liveTick)
-    else Story.open(q.get("story"));
+    // owner 10 Dec 2026 (mockup 108): a story link opens in REPLAY at the trade's first step, Play one tap away, also a
+    // Telegram link with mode=live (it had stayed Live: Play hidden, the live strip and cards over the story).
+    // A step link (?step_at= / ?step=) lands on that step's day instead; "● Live" in the story panel follows it live.
+    if (!q.get("step_at") && !q.get("step") && !q.get("date") && !q.get("at")) Story.openReplay(q.get("story"));
+    else Story.open(q.get("story"), q.get("step"));
   } else if (/^\d+$/.test(q.get("trade") || "")) await openTrade(+q.get("trade"));  // ?trade=<journal id>: Analyze in Sentinel
   // Live by default (owner 2026-10-27); Replay with ?mode=replay or a replay link (?date= / ?at= / ?zone=)
   else if (q.get("mode") !== "replay" && !q.get("date") && !q.get("at") && !q.get("zone")) enterLive();

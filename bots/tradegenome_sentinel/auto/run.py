@@ -24,6 +24,9 @@ STATUS = native.STORAGE / "auto" / "status.json"
 HEARTBEAT_S = 30
 LOOK_BACK_MS = 30 * 60_000  # a signal older than this is never logged (start-up after a gap: no flood of old setups)
 WALLETS = ("INR", "USDT")
+LATE = "|late"
+LATE_SKIPS = {"signal fresh", "chasing"}  # doc 109: a missed setup taken late is its own decision key (one late chance per setup and wallet)
+DONE_STATES = ("offered", "expired", "refused", "failed", "cancelled")  # an offer in any other state traded
 ACTS_ON = {"one_click"}  # Auto + veto / Auto are locked on the panel (doc 98 §8)
 CARD_RETRIES = 60  # a failed card edit is tried again each pass (5 s) for about 5 minutes
 SLOW_PASS_MS = 3000  # a pass slower than this is logged with where its time went
@@ -72,6 +75,7 @@ class Runner:
         self.cards_q = None  # the card worker's queue (start_card_worker); None = cards told in the pass (tests)
         self.last_pass: dict = {}
         self.offers_path, self.approvals_path = offers_path or O.OFFERS, approvals_path or O.APPROVALS
+        self.late_path = (offers_path.parent / "late") if offers_path else O.LATE_ASKS
         self.map = engines(registry)
         self.windows = windows(registry)
         self.status: dict = {}
@@ -113,10 +117,11 @@ class Runner:
         lap("reconcile")
         changed += self.act(now_ms)
         lap("approvals")
+        late = self.late_all(now_ms) if self.reconciled else []
         out = self._decide_all(now_ms)
         lap("signals")
-        self.offer(out, now_ms)
-        self.tell(out + changed)
+        self.offer(out + late, now_ms)
+        self.tell(out + changed + late)
         lap("cards")
         self.last_pass = ms
         if sum(ms.values()) > SLOW_PASS_MS:  # owner 3 Dec: a setup decided 54 s after its card — find where the time goes
@@ -164,6 +169,7 @@ class Runner:
                             "strategy": r["strategy"], "signal": r["signal"], "order": r["order"]["order"],
                             "max_qty": (r.get("size") or {}).get("max_qty") or r["order"]["order"]["total_quantity"],
                             "label": card.label(r), "created_ms": now_ms, "state": "offered", "size": "full",
+                            **({"late": r["late"], "late_note": card.late_note(r)} if r.get("late") else {}),
                             "expires_ms": now_ms + (O.LIMIT_EXPIRE_MS if limit else O.MARKET_EXPIRE_MS)}
             half = (r.get("size") or {}).get("half_qty")
             if half:  # owner 9 Dec 2026: ▶ Half beside ▶ Full; taking one withdraws the other (act())
@@ -209,7 +215,8 @@ class Runner:
         for a in (O.approvals(self.approvals_path) if self.reconciled else []):  # none before a clean reconcile
             o = book.get(str(a.get("id")))
             if o is not None:
-                book[o["id"]] = self.executor.place(o, now_ms)
+                gone = self.late_gone(o, now_ms) if o.get("state") == "offered" else None
+                book[o["id"]] = {**o, "state": "refused", "note": gone, "done_ms": now_ms} if gone else self.executor.place(o, now_ms)
                 O.save(book, self.offers_path)  # at once: the next pass must see it was acted on
                 moved.add(o["id"])
                 print("AUTO place", o["id"], o["label"], book[o["id"]]["state"], book[o["id"]].get("note"), flush=True)
@@ -242,9 +249,85 @@ class Runner:
             from bots.tradegenome_sentinel.decisions import core as decisions  # noqa: PLC0415
             row = card.ready_row(o["market"], o["signal"]["engine"], str(o["signal"]["key"]))
             if row and decisions.chosen(row["id"]) != "took":
-                decisions.record(o["market"], row, "took", text="▶ Take it (One-click)", source="one_click")
+                late = str(o.get("key", "")).endswith(LATE)
+                decisions.record(o["market"], row, "took", text="↻ Take it late (One-click)" if late else "▶ Take it (One-click)",
+                                 source="one_click_late" if late else "one_click")
         except Exception as e:  # noqa: BLE001 - the trade is placed either way; only the record is missing
             print("AUTO took record failed", repr(e)[:200], flush=True)
+
+    def _setup(self, market: str, engine: str, key: str) -> dict | None:
+        return next((x for x in self.src.setups(market) if x.get("engine") == engine and str(x.get("key")) == str(key)), None)
+
+    def late_gone(self, o: dict, now_ms: int) -> str | None:
+        """At your PIN, a late offer (doc 109) is checked against the strategy again: still open, the same SL, price
+        short of the SL and target. None = go on to Place, which runs every other gate at the live price."""
+        if not str(o.get("key", "")).endswith(LATE):
+            return None
+        sig = o["signal"]
+        cur = self._setup(o["market"], sig["engine"], str(sig["key"]))
+        if cur is None:
+            return "the strategy no longer holds this setup"
+        stop = cur.get("stop_now") or cur.get("stop")
+        if str(stop) != str(sig["stop"]):
+            return f"the strategy moved its SL to {stop}: tap ↻ Take it late again"
+        g = G.still_live({**cur, "stop": stop}, self.src.price(o["order"]["pair"]), now_ms)
+        return None if g.ok else g.detail
+
+    def late_all(self, now_ms: int) -> list[dict]:
+        """↻ Take it late / a reply "take" on the card (doc 109, owner 10 Dec 2026): each ask is decided once at the
+        live price. A passing decision becomes an offer (▶ Place, PIN) like any other; the rest are told on the card."""
+        from bots.tradegenome_sentinel.auto import offers as O  # noqa: PLC0415
+        out = []
+        for a in O.late_asks(self.late_path):
+            try:
+                rows, why = self.late_one(a, now_ms)
+            except Exception as e:  # noqa: BLE001 - one bad ask never stops the job
+                rows, why = [], f"not checked ({repr(e)[:120]})"
+            out += rows
+            if why:
+                say = getattr(self.src, "say", None)
+                if say:
+                    say(a.get("market"), a.get("engine"), str(a.get("key")), f"↻ Take it late: {why}")
+                print("AUTO late", a.get("market"), a.get("engine"), a.get("key"), why, flush=True)
+            O.done(a)
+        return out
+
+    def late_one(self, a: dict, now_ms: int) -> tuple[list[dict], str | None]:
+        from bots.tradegenome_sentinel.auto import offers as O  # noqa: PLC0415
+        market, engine, key = a.get("market"), a.get("engine"), str(a.get("key"))
+        stop = kill.stopped(self.kill_path)
+        if stop:
+            return [], f"auto trading is STOPPED (by {stop.get('by')})"
+        doc, why = self.settings.get()
+        master = S.master(doc)
+        if doc is None or master == "off":
+            return [], "auto trading is OFF" if doc else f"no valid settings from the panel ({why})"
+        sid, entry = self.map.get(engine, (None, None))
+        if sid is None:
+            return [], "this strategy is not automated"
+        if entry != "market":
+            return [], "only market-entry strategies can be taken late (a limit setup waits at its own price)"
+        sig = self._setup(market, engine, key)
+        if sig is None:
+            return [], "the strategy no longer holds this setup"
+        sig = {**sig, "stop": sig.get("stop_now") or sig["stop"], "entry_type": entry, "window": self.windows.get(engine)}
+        book, rows, notes = O.load(self.offers_path), [], []
+        for wallet in WALLETS:
+            if S.mode(doc, sid, market, wallet) not in ACTS_ON:
+                continue
+            base = f"{sid}|{market}|{wallet}|{sig['key']}"
+            mine = [o for o in book.values() if o.get("key") in (base, base + LATE)]
+            if any(o.get("state") == "offered" for o in mine):
+                notes.append(f"{wallet}: its ▶ Place is still open on the card")
+            elif any(o.get("state") not in DONE_STATES for o in mine):
+                notes.append(f"{wallet}: already taken")
+            elif self.log.seen(base + LATE):
+                notes.append(f"{wallet}: already had its late chance")
+            else:
+                rows.append(self.decide(doc, master, sid, market, wallet, "one_click", sig, base + LATE, now_ms, late=True))
+        if not rows:
+            return [], "; ".join(notes) or "no One-click wallet for this strategy on the panel"
+        return rows, None
 
     def tell(self, new: list[dict]) -> None:
         """Hand the card updates to the card worker (never blocks a decision or a ▶ Place: Telegram can take 15 s or
@@ -307,7 +390,7 @@ class Runner:
                 if self.card_retry[sig] > CARD_RETRIES:
                     self.card_retry.pop(sig, None)
 
-    def decide(self, doc, master, sid, market, wallet, mode, sig, key, now_ms) -> dict:
+    def decide(self, doc, master, sid, market, wallet, mode, sig, key, now_ms, late: bool = False) -> dict:
         rules, account = S.rules(doc, sid, market, wallet) or {}, doc["account"]
         pair = self.src.pair(market)
         cell_n, all_n = self._counts(sid, now_ms)
@@ -316,14 +399,20 @@ class Runner:
         facts_ms = int((time.monotonic() - t0) * 1000)
         facts.trades_today_cell, facts.trades_today_all = cell_n, all_n
         gl = G.evaluate(sig, market, rules, account, facts)
+        sized = sig
+        if late:  # doc 109: the strategy's trade still open replaces "signal fresh" and "chasing" (owner 10 Dec 2026:
+            # "fully trader decision … no too much restriction": the card shows what is lost / won from the live price)
+            gl = [G.still_live(sig, facts.price, now_ms), *(g for g in gl if g.name not in LATE_SKIPS)]
+            if facts.price is not None:
+                sized = {**sig, "entry": str(facts.price)}
         v = G.verdict(gl, mode)
-        size = G.plan(sig, market, wallet, rules, account, doc.get("qty_ceiling") or {}, facts) if v["pass"] else None
+        size = G.plan(sized, market, wallet, rules, account, doc.get("qty_ceiling") or {}, facts) if v["pass"] else None
         if size and size.get("qty"):  # margin / liquidation needs the quantity (doc 98 §3.5)
-            gl.append(G.margin(sig, size, wallet, facts))
+            gl.append(G.margin(sized, size, wallet, facts))
             v = G.verdict(gl, mode)
         order = None
         if v["pass"] and size and size.get("qty"):
-            order = G.body(str(rules.get("entry_order", "market")), sig, pair, wallet, size["qty"], rules, facts.exchange)
+            order = G.body(str(rules.get("entry_order", "market")), sized, pair, wallet, size["qty"], rules, facts.exchange)
         if not rules:
             v = {**v, "pass": False, "failed": ["no rules for this cell on the panel"], "failed_why": "no rules for this cell on the panel"}
         if not v["pass"]:
@@ -340,6 +429,7 @@ class Runner:
             "settings_version": doc.get("version"), "settings_hash": doc.get("hash"),
             "signal": {k: sig.get(k) for k in ("engine", "key", "at_ms", "side", "entry", "stop", "target", "trail", "entry_type", "window", "exit_at_ms")},
             "price": None if facts.price is None else str(facts.price),
+            **({"late": G.late_facts(sig, facts.price, now_ms)} if late else {}),
             "outcome": outcome, "why": why, "warnings": v["warnings"], "not_wired": v["not_wired"],
             "gates": v["gates"], "size": size, "order": order,
             # how late the decision is after the card, and where the time went (owner 1 Dec: the offer came 63 s late)
@@ -360,6 +450,13 @@ class Sources:
     def tell(self, market: str, rows: list[dict], offers: dict):
         from bots.tradegenome_sentinel.auto import card  # noqa: PLC0415
         return card.post(market, rows, offers=offers)
+
+    def say(self, market: str, engine: str, key: str, text: str) -> None:
+        """A short answer under the setup's card (↻ Take it late that could not be offered, doc 109)."""
+        from bots.tradegenome_sentinel.alerts import notify  # noqa: PLC0415
+        from bots.tradegenome_sentinel.auto import card  # noqa: PLC0415
+        r = card.ready_row(market, engine, key)
+        notify.telegram_post(text, reply_to=((r or {}).get("notified") or {}).get("message_id"))
 
     def price(self, pair: str):
         from bots.tradegenome_sentinel.account import client  # noqa: PLC0415
