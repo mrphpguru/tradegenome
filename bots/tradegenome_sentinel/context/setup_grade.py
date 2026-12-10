@@ -1,5 +1,5 @@
 """Setup grade A / B / C (owner 9 Dec 2026): each strategy × market lists only the facts that held on its own record
-(config/setup_grades.json); A = all its facts present, B = some, C = none. No recipe → no grade ("not set yet"); nothing
+(config/setup_grades.json); A = all its facts present (or at least the recipe's a_min), B = some, C = none. No recipe → no grade ("not set yet"); nothing
 is borrowed from another strategy or market. The facts come from one catalog (CATALOG), each measured once; a strategy
 that needs its own fact adds one entry here. Never a filter and never a size: shown on the card, stored with the setup
 (setup_biases.grade) so each cell's own record keeps checking its recipe.
@@ -121,5 +121,6 @@ def grade(engine: str, market: str, side: str | None, at_ms: int, stop_pts: floa
     s = {"side": side, "at_ms": at_ms, "stop_pts": stop_pts, "snap": snap, "liq": liq, "ema200": ema200}
     got = [CATALOG[f["fact"]](f, s) for f in r["facts"] if f.get("fact") in CATALOG]
     n = sum(1 for ok, _ in got if ok)
-    g = "A" if got and n == len(got) else "B" if n else "C"
+    a_min = int(r.get("a_min") or len(got))  # owner 10 Dec 2026: a cell may set where A starts (gold: 3 of 4)
+    g = "A" if got and n >= a_min else "B" if n else "C"
     return {"grade": g, "why": " · ".join(w for _, w in got), "facts": f"{n}/{len(got)}"}

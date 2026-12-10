@@ -37,3 +37,6 @@ Append-only, dated, never rewritten. One entry per observation: what was seen, t
   (+48.9 vs −90.4 / +1.8 vs −8.4), below the 15M EMA200 (+95.7 vs −81.6 / +5.1 vs −18.4). Liquidity flow and last-taken
   REVERSED on paper, gold's evening window does not hold → left out. Owner "Ok": recipe ema5|xag = vol 1H expansion ·
   trend 4H · ema200 (new catalog fact), provisional. Paper by grade: A 7 +$8.5, B 30 +$9.4, C 15 27 % won −$35.1.
+- 2026-12-10 · Gold grade A line: by number of facts, 3 or 4 of 4 = backtest 66 trades +$206, paper 15 ~80 % won +$64
+  (¾ of paper's +$86); 1–2 ≈ break-even both; 0 = backtest −$47, paper 19 +$13. Owner "Ok": recipe ema5|xau a_min 3
+  (A from 3 facts). Stars unchanged (A, B Full; C Half).

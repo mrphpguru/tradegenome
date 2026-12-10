@@ -134,7 +134,8 @@ def test_setup_grade():
     wait = snap_of({"1D": "trending_up", "4H": "ranging", "1H": "ranging", "30M": "ranging", "15M": "ranging"})
     a = G.grade("ema5", "xau", "short", eve, 15.0, down, {"trade": {"flow": "with"}})
     assert a == {"grade": "A", "why": "in 18–22 IST · bias with · 1D ↓ 4H ↓ · busy · liquidity flow with", "facts": "4/4"}
-    assert G.grade("ema5", "xau", "short", eve, 15.0, down, {"trade": {"flow": "against"}})["grade"] == "B", "9 Dec: + liq_flow"
+    assert G.grade("ema5", "xau", "short", eve, 15.0, down, {"trade": {"flow": "against"}})["grade"] == "A", "10 Dec: A from 3 of 4"
+    assert G.grade("ema5", "xau", "short", eve, 9.0, down, {"trade": {"flow": "against"}})["grade"] == "B", "2 of 4"
     assert G.grade("ema5", "xau", "short", eve, 9.0, down)["grade"] == "B", "quiet evening: some facts"
     assert G.grade("ema5", "xau", "short", morn, 9.0, wait) == {"grade": "C", "why": "outside its hours · bias WAIT · 1D ↑ 4H ↔ · quiet · liquidity flow not known", "facts": "0/4"}
     assert G.grade("ema5", "xau", "short", morn, 9.0, None)["why"] == "outside its hours · bias not known · trend not known · quiet · liquidity flow not known"
