@@ -133,8 +133,8 @@ One history owner per market: `sentinel@compute-<market>`. Consumers (thin chart
 runner planned as doc 110) read only this; none loads a gated cache. Contract file to write: `contracts/live_result.schema.json`.
 
 - `md:live:<market>:built` (stream, one entry per finished build): `{seq, asof_ms, built_at, closed: {"1M": bar_close_ms, "5M": …, "15M": …, "1H": …, "1D": …}}` — consumers XREAD BLOCK and act on candle close only.
-- `md:live:<market>` (newest build, JSON): `{v, seq, market, definition, asof_ms, built_at, feed_source, session_state (open | break | holiday | closed),
+- `md:live:<market>` (newest build, JSON): `{v, seq, market, definition, asof_ms, built_at, feed_source: {tf: primary | failover:<vendor>}, session_state (open | break | holiday | closed),
   bars: {tf: last 600 completed candles {t, ct, o, h, l, c, v}, exact decimal text, never the forming one},
-  indicators: {tf: {ema5, ema9, ema20, ema34, ema50, ema200, rsi14, atr14} as of the last closed bar, computed by the worker over the full history (state/indicators.py is the one owner of the maths)},
   facts, regime, mtf, bias (doc 106 labels), zones01, entryzones, missing_open_minutes}`.
+- Shared indicators (EMA, RSI, ATR) are computed once by the runner from these bars (maths owner `state/indicators.py`); a strategy needing more than 600 bars asks the history port at start-up. No sub-minute timeframes.
 - Older or full history: the worker answers on a local port from the app map; never a second load. Ticks stay on the feed bus (auto tier only).
