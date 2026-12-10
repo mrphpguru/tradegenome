@@ -25,14 +25,18 @@ def linux_jobs() -> set[str]:
     # install.sh reads the viewers from the market registry (config/markets.json), as `markets viewers` prints them
     if '"${VIEWERS[@]}"' in names:
         names = (names - {'"${VIEWERS[@]}"'}) | {f"viewer-{k}" for k in markets.keys()}
+    # and the switched markets' compute workers from live/compute_markets.json (doc 96 §7 step 2)
+    if '"${COMPUTE[@]}"' in names:
+        from bots.tradegenome_sentinel.live import compute_worker
+        names = (names - {'"${COMPUTE[@]}"'}) | {f"compute-{k}" for k in compute_worker.listed("worker")}
     return names
 
 
 def test_every_installed_job_is_a_known_job():
     job = load(OPS / "linux" / "sentinel_job.py", "sentinel_job_t")
     for name in linux_jobs():
-        if name.startswith("viewer-"):
-            assert name.removeprefix("viewer-") in markets.keys(), name
+        if name.startswith(("viewer-", "compute-")):
+            assert name.split("-", 1)[1] in markets.keys(), name
         else:
             assert name in job.MODULES or name in ("home", "library", "news", "feed-coindcx"), name
     assert {f"viewer-{k}" for k in markets.keys()} <= linux_jobs()

@@ -3,9 +3,16 @@ the same code, following the same feed bus — outside the page server.
 
 Shadow first: while a market is listed under "shadow" in live/compute_markets.json, the worker and that market's
 viewer both publish a digest of every build (the page's day view for the build's day, the full facts, the regime rows,
-the entry zones) to Redis, and `compare` matches them minute by minute. Nothing reads the worker's results yet (W2).
+the entry zones) to Redis, and `compare` matches them minute by minute.
 
-    python -m bots.tradegenome_sentinel.live.compute_worker run btc        the worker (job sentinel@compute-btc)
+Switched (doc 96 §7 step 2, doc 110 §2): a market listed under "worker" runs the viewer's own code here, on the market's
+worker_port (config/markets.json), as the ONLY process holding its history and its build. Its viewer port becomes a
+thin page that forwards every history or build request to this port (viewer/server.py FORWARD). Each finished build is
+published as the live result contract (contracts/live_result.schema.json): md:live:<market> (newest result) and the
+stream md:live:<market>:built (one entry per build), which the alerts and the strategy runner read.
+
+    python -m bots.tradegenome_sentinel.live.compute_worker run btc        job sentinel@compute-btc (serve if switched)
+    python -m bots.tradegenome_sentinel.live.compute_worker units          the switched markets' jobs (install.sh)
     python -m bots.tradegenome_sentinel.live.compute_worker compare btc    worker vs viewer, every common minute
     python -m bots.tradegenome_sentinel.live.compute_worker explain btc MS where one minute's answers differ (kept 2 h)
 """
@@ -27,11 +34,100 @@ MAXLEN = 5000  # ~3 days of builds
 PARTS = ("facts", "regime", "day", "entryzones")
 
 
+LIVE = "md:live:{market}"
+BUILT = "md:live:{market}:built"
+SEQ = "md:live:{market}:seq"
+LIVE_BARS = 600  # completed candles per timeframe in md:live (doc 110 §2); more = the worker's history port
+CONTRACT_VERSION = 1
+
+
 def listed(kind: str) -> set[str]:
     try:
         return set(json.loads(SWITCH.read_text(encoding="utf-8")).get(kind, []))
     except (OSError, ValueError):
         return set()
+
+
+def switched(market: str) -> bool:
+    """The market's worker holds its history and its viewer port is a thin page (doc 96 §7 step 2)."""
+    return market in listed("worker")
+
+
+def worker_port(market: str) -> int:
+    from bots.tradegenome_sentinel import markets
+    port = markets.get(market).worker_port
+    if port is None:
+        raise SystemExit(f"{market}: no worker_port in config/markets.json")
+    return port
+
+
+def build_unit(market: str) -> str:
+    """The systemd unit holding the market's history and build: the one to watch for memory and to restart for it."""
+    return f"sentinel@compute-{market}" if switched(market) else f"sentinel@viewer-{market}"
+
+
+def units(market: str) -> list[str]:
+    """Every unit serving the market's chart, in restart order (the worker first, the thin page after)."""
+    return [f"sentinel@compute-{market}", f"sentinel@viewer-{market}"] if switched(market) else [f"sentinel@viewer-{market}"]
+
+
+def session_state(t: datetime) -> str:
+    """open | break | holiday | closed at instant t, from the process's active market calendar (data/sessions.py)."""
+    from bots.tradegenome_sentinel.data import sessions
+    kind = sessions.closed(t)
+    return {None: "open", "daily_break": "break", "weekend": "closed"}.get(kind, "holiday")
+
+
+def _bar(o: datetime, c: datetime, b) -> dict:
+    return {"t": int(o.timestamp()), "ct": int(c.timestamp()), "o": str(b.open), "h": str(b.high), "l": str(b.low),
+            "c": str(b.close), "v": None if b.volume is None else str(b.volume)}
+
+
+def live_result(market: str, live, snap: dict, seq: int, definition_name: str) -> dict:
+    """One build as the live result contract (doc 110 §2): completed candles only, prices as exact decimal text."""
+    asof = snap["asof"]
+    bars, closed = {}, {}
+    for tf, rows in (snap.get("bars") or {}).items():
+        done = [r for r in rows if r[1] <= asof][-LIVE_BARS:]
+        bars[tf.label] = [_bar(*r) for r in done]
+        if done:
+            closed[tf.label] = int(done[-1][1].timestamp() * 1000)
+    res = result(live, snap)
+    try:
+        bias = live.bias_view()
+    except Exception as e:  # noqa: BLE001 - the labels are said missing, never a lost result
+        bias = {"status": "error", "error": f"{type(e).__name__}: {e}"[:200]}
+    mtf = snap["source"].get("mtf") or {}
+    return {"v": CONTRACT_VERSION, "seq": seq, "market": market, "definition": definition_name,
+            "asof_ms": snap["asof_ms"], "built_at": snap["built_at"],
+            # one live vendor per market today (CoinDCX, or the platform's canonical instrument_bars for NSE): no
+            # failover minutes enter this build; a labelled failover would set failover:<vendor> for its timeframes
+            "feed_source": {tf: "primary" for tf in bars}, "session_state": session_state(asof - timedelta(minutes=1)),
+            "closed": closed, "bars": bars, "facts": res["facts"], "regime": res["regime"],
+            "mtf": {k: v for k, v in mtf.items() if k not in ("timings", "cache_hits", "verification", "verification_x")},
+            "bias": bias, "zones01": (res["day"] or {}).get("zones01") if isinstance(res["day"], dict) else None,
+            "entryzones": res["entryzones"], "missing_open_minutes": snap.get("missing_open_minutes") or []}
+
+
+class LivePublisher:
+    """Each finished build into md:live:<market> and one entry of md:live:<market>:built (doc 110 §2)."""
+
+    def __init__(self, market: str, live, redis_=None, definition_name: str = "") -> None:
+        self.market, self.live, self.r, self.definition = market, live, redis_, definition_name
+        self.last: dict | None = None  # the newest published entry (asof_ms, seq, bytes), for /api/live/status
+
+    def __call__(self, snap: dict) -> None:
+        if self.r is None:
+            from bots.tradegenome_sentinel.live import bus
+            self.r = bus.RedisBus().r
+        seq = int(self.r.incr(SEQ.format(market=self.market)))
+        res = live_result(self.market, self.live, snap, seq, self.definition)
+        body = json.dumps(res, separators=(",", ":"), default=str)
+        self.r.set(LIVE.format(market=self.market), body)
+        self.r.xadd(BUILT.format(market=self.market),
+                    {"seq": seq, "asof_ms": res["asof_ms"], "built_at": res["built_at"], "closed": json.dumps(res["closed"])},
+                    maxlen=MAXLEN, approximate=True)
+        self.last = {"seq": seq, "asof_ms": res["asof_ms"], "bytes": len(body)}
 
 
 def _sha(obj) -> str:
@@ -137,7 +233,20 @@ def explain(market: str, asof_ms: int, r=None, limit: int = 15) -> list[str]:
     return out
 
 
-def run(market: str) -> None:
+def serve(market: str, viewer_args: list[str]) -> None:
+    """The switched market's worker: the viewer's own code and arguments (ops/linux/sentinel_job.viewer_argv) on the
+    worker port, publishing every build (doc 96 §7 step 2)."""
+    from bots.tradegenome_sentinel.viewer import server
+    args = list(viewer_args)
+    args[args.index("--port") + 1] = str(worker_port(market))
+    server.main(args + ["--role", "worker"])
+
+
+def run(market: str, viewer_args: list[str] | None = None) -> None:
+    if switched(market):
+        if viewer_args is None:
+            raise SystemExit(f"{market} is switched to its worker: start it as the job sentinel@compute-{market}")
+        return serve(market, viewer_args)
     from bots.tradegenome_sentinel.instrument import profile as ip
     from bots.tradegenome_sentinel.live import bus
     from bots.tradegenome_sentinel.viewer.state import MarketState
@@ -167,6 +276,9 @@ def run(market: str) -> None:
 
 
 def main(argv: list[str]) -> None:
+    if argv[:1] == ["units"]:  # ops/linux/install.sh: the compute jobs of the switched markets
+        print(" ".join(f"compute-{m}" for m in sorted(listed("worker"))))
+        return
     if len(argv) < 2 or argv[0] not in ("run", "compare", "explain"):
         raise SystemExit(__doc__)
     if argv[0] == "run":

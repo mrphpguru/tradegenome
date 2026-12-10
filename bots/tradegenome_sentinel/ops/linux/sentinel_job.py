@@ -50,11 +50,15 @@ def main(name: str) -> None:
             time.sleep(300)  # systemd restarts it; check again in 5 min
             raise SystemExit(3)
     if name.startswith("viewer-"):
-        from bots.tradegenome_sentinel.viewer import server
-        server.main(viewer_argv(name.removeprefix("viewer-")))
-    elif name.startswith("compute-"):  # doc 96 W1: a market's live compute worker
         from bots.tradegenome_sentinel.live import compute_worker
-        compute_worker.run(name.removeprefix("compute-"))
+        from bots.tradegenome_sentinel.viewer import server
+        market = name.removeprefix("viewer-")
+        # doc 96 §7 step 2: a market switched to its worker gets a thin page here (no history, no build)
+        server.main(viewer_argv(market) + (["--role", "page"] if compute_worker.switched(market) else []))
+    elif name.startswith("compute-"):  # doc 96 W1 shadow / §7 step 2 worker (live/compute_markets.json)
+        from bots.tradegenome_sentinel.live import compute_worker
+        market = name.removeprefix("compute-")
+        compute_worker.run(market, viewer_argv(market))
     elif name in MODULES:
         sys.argv = MODULES[name]
         runpy.run_module(f"bots.tradegenome_sentinel.{MODULES[name][0]}", run_name="__main__")

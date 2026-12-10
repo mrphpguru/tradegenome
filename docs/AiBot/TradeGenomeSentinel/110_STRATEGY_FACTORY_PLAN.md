@@ -83,7 +83,7 @@ started), then nothing for 10 min with no trade change.
 ## 6 · Steps, in order
 
 1. Strategies numbers on trade close (§4), out of every viewer. Measure gold viewer CPU before/after.
-2. Worker + md:live + thin page per market (doc 96 step 2; that thread), memory gate as doc 96.
+2. Worker + md:live + thin page per market (doc 96 step 2; that thread), memory gate as doc 96. BUILT 10 Dec (doc 96 §7: `--role worker|page`, `LivePublisher`, contract file `contracts/live_result.schema.json`); no market switched yet — crude first, owner's deploy.
 3. Strategy runner on md:live (§3); move existing paper strategies one market at a time, results identical in shadow.
 4. Strategy add-on template + backtest queue; "give me a link → add-on + backtest → paper" routine.
 5. Public results site (separate host; ask the owner first: hosting, domain, what is public).

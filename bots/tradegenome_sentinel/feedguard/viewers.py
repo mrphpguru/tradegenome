@@ -40,9 +40,11 @@ ROLL_TIMEOUT = timedelta(minutes=3)    # a rolling restart moves on after this e
 
 
 def unit_age(mkey: str) -> float | None:
-    """Seconds since sentinel@viewer-<mkey> (re)started, from systemd (None: unknown / not running)."""
+    """Seconds since the unit holding the market's build (re)started, from systemd (None: unknown / not running):
+    sentinel@viewer-<mkey>, or sentinel@compute-<mkey> once the market is switched to its worker (doc 96 §7 step 2)."""
+    from bots.tradegenome_sentinel.live import compute_worker
     try:
-        p = subprocess.run(["systemctl", "show", "-p", "ActiveEnterTimestampMonotonic", "--value", f"sentinel@viewer-{mkey}"],
+        p = subprocess.run(["systemctl", "show", "-p", "ActiveEnterTimestampMonotonic", "--value", compute_worker.build_unit(mkey)],
                            capture_output=True, text=True, timeout=10)
         started = int((p.stdout or "0").strip() or 0)
     except (subprocess.TimeoutExpired, ValueError, OSError):
@@ -214,8 +216,8 @@ class ViewerWatch:
                 return
         if self.queue:
             key = self.queue.pop(0)
-            ok, out = self.restart(f"sentinel@viewer-{key}")
-            self.note(f"rolling restart: restart sentinel@viewer-{key} → {'done' if ok else 'FAILED: ' + out}"
+            ok, out, names = self._restart_market(key)
+            self.note(f"rolling restart: restart {names} → {'done' if ok else 'FAILED: ' + out}"
                       + (f" ({len(self.queue)} to go)" if self.queue else " (last one)"))
             self.rolling = (key, now)
 
@@ -233,10 +235,21 @@ class ViewerWatch:
         elif kind == "stale" and self._all_coindcx_stale(problems):
             unit, verb, why = "sentinel@feed-coindcx", "restart", "every CoinDCX market is stale → restart the shared CoinDCX feed"
         else:
-            unit, verb, why = f"sentinel@viewer-{mkey}", "restart", f"restart the {mkey} viewer"
+            ok, out, unit = self._restart_market(mkey)
+            done.append(now)
+            what = "viewer" if unit == f"sentinel@viewer-{mkey}" else "compute worker and thin page"
+            inc.act(now, f"restart the {mkey} {what} (restart {unit}) → {'✔ done' if ok else 'FAILED: ' + out}")
+            return
         ok, out = self.restart(unit, verb)
         done.append(now)
         inc.act(now, f"{why} ({verb} {unit}) → {'✔ done' if ok else 'FAILED: ' + out}")
+
+    def _restart_market(self, mkey: str) -> tuple[bool, str, str]:
+        """Every unit serving the market's chart: the viewer, or its compute worker then its thin page (doc 96 §7)."""
+        from bots.tradegenome_sentinel.live import compute_worker
+        names = compute_worker.units(mkey)
+        results = [self.restart(u) for u in names]
+        return all(ok for ok, _ in results), "; ".join(out for ok, out in results if not ok), " + ".join(names)
 
     def _all_coindcx_stale(self, problems) -> bool:
         from bots.tradegenome_sentinel import markets as registry

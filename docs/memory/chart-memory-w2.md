@@ -10,4 +10,4 @@ on the exact text) saves 146–182 MB per CoinDCX market with identical values; 
 Plan in doc 96 §7: step 1 loader change for every viewer, step 2 worker owns the history and the page serves its JSON.
 
 **Why:** W2 as first written needed 1,769 MB for BTC against 1,192 MB today (both processes held the history).
-**How to apply:** read doc 96 §6–7 before any viewer memory or W2 work; don't rebuild the measurement. Step 1 BUILT 10 Dec (owner "Fix"): read_cache shares values, gold 465→273 MB etc.; step 2 still needs the owner's yes.
+**How to apply:** read doc 96 §6–7 before any viewer memory or W2 work; don't rebuild the measurement. Step 1 BUILT 10 Dec (owner "Fix"): read_cache shares values, gold 465→273 MB etc.; Step 2 BUILT 10 Dec (owner "Step 2"): --role worker/page, md:live contract, Feed Guard on the build unit; no market switched yet — switch crude by doc 96 §7 and measure page + worker vs the old viewer.

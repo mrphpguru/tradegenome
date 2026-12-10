@@ -27,6 +27,7 @@ import re
 import sys
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
@@ -142,9 +143,64 @@ def save_review(body: dict) -> str:
 
 GZIP_MIN_BYTES, GZIP_LEVEL = 1024, 3
 
+# doc 96 §7 step 2: on a thin page (--role page) these requests need the market's history or its build, so they are
+# answered by the market's compute worker (live/compute_worker.py) on its worker_port; everything else is served here.
+FORWARD_GET = frozenset({"/api/meta", "/api/day", "/api/fema", "/api/entryzones", "/api/coach", "/api/alerts/levels"})
+FORWARD_GET_PREFIX = "/api/live/"
+FORWARD_POST = frozenset({"/api/alerts/add", "/api/alerts/edit", "/api/alerts/delete", "/api/alerts/settings",
+                          "/api/alerts/test"})  # the worker stays the only writer of alerts.json (it knows the last price)
+FORWARD_TIMEOUT_S = 60
+
+
+class ThinState:
+    """A thin page's state (doc 96 §7 step 2): the market only. No gated minutes, no facts, no build, no replay days."""
+
+    def __init__(self, p: ip.Profile, worker_port: int) -> None:
+        self.profile, self.worker_port = p, worker_port
+        self.live, self.stop = None, threading.Event()
+        self.live_reason = f"served by the {p.name} compute worker (port {worker_port})"
+
 
 class Handler(BaseHTTPRequestHandler):
     state: State
+    forward_port: int | None = None  # set on a thin page: the market's compute worker
+
+    def _forwarded(self, method: str, path: str) -> bool:
+        if self.forward_port is None:
+            return False
+        if method == "POST":
+            return path in FORWARD_POST
+        return path in FORWARD_GET or path.startswith(FORWARD_GET_PREFIX)
+
+    def _forward(self, method: str) -> None:
+        """The request as it came, to the worker, and its answer back as it came (status, type, gzip)."""
+        body = None
+        if method == "POST":
+            length = int(self.headers.get("Content-Length", "0"))
+            if length <= 0 or length > MAX_BODY:
+                return self._json({"error": "bad length"}, HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+            body = self.rfile.read(length)
+        req = urllib.request.Request(f"http://127.0.0.1:{self.forward_port}{self.path}", data=body, method=method)
+        for h in ("Accept-Encoding", "Content-Type"):
+            if self.headers.get(h):
+                req.add_header(h, self.headers[h])
+        try:
+            with urllib.request.urlopen(req, timeout=FORWARD_TIMEOUT_S) as r:
+                status, headers, data = r.status, r.headers, r.read()
+        except urllib.error.HTTPError as e:
+            status, headers, data = e.code, e.headers, e.read()
+        except (urllib.error.URLError, OSError) as e:  # the worker is (re)starting: said, like a viewer restarting
+            return self._json({"error": f"the {self.state.profile.name} compute worker is not answering yet "
+                                        f"({type(getattr(e, 'reason', e)).__name__}); try again shortly",
+                               "state": "STARTING"}, 503)
+        self.send_response(status)
+        for h in ("Content-Type", "Content-Encoding", "Vary"):
+            if headers.get(h):
+                self.send_header(h, headers[h])
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
 
     def _send(self, status: int, body: bytes, ctype: str) -> None:
         zipped = len(body) >= GZIP_MIN_BYTES and not ctype.startswith("image/png") and "gzip" in self.headers.get("Accept-Encoding", "")
@@ -216,6 +272,8 @@ class Handler(BaseHTTPRequestHandler):
                         "/zones01.js", "/entryzones.js", "/chartnav.js", "/sheet.js", "/palette.js", "/bias.js", "/liquidity.js", "/drawings.js", "/indicators.js",
                         "/tradeview.js", "/journal.js", "/livetick.js", "/livedelta.js", "/coach.js", "/story.js"):
             return self._send(200, (STATIC / url.path[1:]).read_bytes(), "text/javascript; charset=utf-8")
+        if self._forwarded("GET", url.path):
+            return self._forward("GET")
         if url.path == "/api/meta":
             return self._json(self.state.meta())
         if url.path == "/api/day":
@@ -285,7 +343,10 @@ class Handler(BaseHTTPRequestHandler):
                 MARKET_VIEWS = tg_bias.ViewsCache(lambda port: tg_bias.fetch(port, timeout=3))
             views = MARKET_VIEWS.get([k for k in keys if k != own])
             live = self.state.live
-            views[own] = live.bias_view() if live is not None else {"status": "error", "error": "live off"}
+            if self.forward_port is not None:  # a thin page: its own market's reading comes from its worker
+                views[own] = tg_bias.fetch(self.forward_port, timeout=3)
+            else:
+                views[own] = live.bias_view() if live is not None else {"status": "error", "error": "live off"}
             pos = {p["pair"]: p for p in (PORTFOLIO.get().get("positions") or [])}
             out = []
             for k in keys:
@@ -1129,6 +1190,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         path = urlparse(self.path).path
+        if self._forwarded("POST", path):
+            return self._forward("POST")
         if path in ("/api/journal/ticket/open", "/api/journal/ticket/fill"):
             return self._ticket(path)
         if path in ("/api/alerts/add", "/api/alerts/edit", "/api/alerts/delete", "/api/alerts/settings", "/api/alerts/test"):
@@ -1181,6 +1244,13 @@ def main(argv: list[str] | None = None) -> None:
         i = args.index("--instrument")
         market = args[i + 1]
         del args[i:i + 2]
+    role = "viewer"  # viewer = history + build + page (today) · worker / page = doc 96 §7 step 2 split
+    if "--role" in args:
+        i = args.index("--role")
+        role = args[i + 1]
+        del args[i:i + 2]
+        if role not in ("viewer", "worker", "page"):
+            raise SystemExit(f"--role must be viewer, worker or page, not {role!r}")
     live = "--no-live" not in args
     args = [a for a in args if a != "--no-live"]
     definition.use(args[0] if args else definition.LATEST)
@@ -1196,6 +1266,13 @@ def main(argv: list[str] | None = None) -> None:
             conn.close()
         calendars.use(cal)
         print(f"Calendar: NSE (trading_calendar, {len(cal.rows)} days to {cal.known_to})", flush=True)
+    if role == "page":  # no history, no build: the worker answers what needs them (doc 96 §7 step 2)
+        from bots.tradegenome_sentinel.live import compute_worker
+        wp = compute_worker.worker_port(p.key)
+        Handler.state, Handler.forward_port = ThinState(p, wp), wp
+        print(f"{p.name}: thin page on {port}; history, build and live answers from the compute worker on {wp}", flush=True)
+        ViewerHTTPServer((HOST, port), Handler).serve_forever()
+        return
     if p.key == ip.DEFAULT:
         print("Loading Observer facts from MySQL and the session series (about 30 s)…", flush=True)
         Handler.state = State(live)
@@ -1204,6 +1281,9 @@ def main(argv: list[str] | None = None) -> None:
         print(f"{p.name}: computing facts from {where} (in memory; nothing is written to MySQL)…", flush=True)
         Handler.state = MarketState(live, p)
     gc_watch.freeze("start-up: gated minutes, facts, saved past days")
+    if role == "worker" and Handler.state.live is not None:  # every build leaves as the live result (doc 110 §2)
+        from bots.tradegenome_sentinel.live import compute_worker
+        Handler.state.live.on_built = compute_worker.LivePublisher(p.key, Handler.state.live, definition_name=definition.current())
     if Handler.state.live is not None:
         gc_watch.freeze_after(lambda: Handler.state.live.snap is not None, "first live build", Handler.state.stop)
     if Handler.state.live is None:

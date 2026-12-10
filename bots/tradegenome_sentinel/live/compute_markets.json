@@ -1,5 +1,5 @@
 {
- "about": "doc 96 W1: shadow = the compute worker builds beside the viewer and both publish a digest of every build; worker = the viewer reads the worker's results (W2, not built yet). Empty = nothing changed. 25 Nov 2026: BTC shadow PASSED (1,470 minutes, 0 different) and was stopped to free 1.1 GB \u2014 the T40 swaps; W2 waits for the memory-neutral design (docs/TODO.md 25 Nov).",
+ "about": "doc 96 W1 + §7 step 2: shadow = the compute worker builds beside the viewer and both publish a digest of every build; worker = the market's compute worker (job sentinel@compute-<m>, viewer code --role worker on worker_port) is the only history owner and publishes md:live:<m> (contracts/live_result.schema.json); its viewer job becomes a thin page (--role page) forwarding history/build requests. Switch procedure in doc 96 §7 (crude first). Empty = nothing changed. 25 Nov 2026: BTC shadow PASSED (1,470 minutes, 0 different).",
  "shadow": [],
  "worker": []
 }

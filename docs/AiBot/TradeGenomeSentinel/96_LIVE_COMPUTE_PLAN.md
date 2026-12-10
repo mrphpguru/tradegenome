@@ -124,6 +124,26 @@ Sharing values AFTER the parse made memory worse (fragmentation): it must happen
   from the replay store as today, and forwards history-wide requests (older bars, fixed EMA, coach) to the worker on a
   local port from the app map. Alerts read the same result. BTC budget ≈ 955 + 100–200 MB ≤ 1,192; switch a market
   only after a shadow run measures page + worker at or below its single viewer.
+- **Step 2 BUILT 10 Dec 2026 (owner "Step 2"), switch per market, nothing switched yet.** As built:
+  · `sentinel@compute-<m>` for a market listed under `"worker"` in `live/compute_markets.json` runs the viewer's own
+    code (`viewer/server.py --role worker`) on the market's `worker_port` (`config/markets.json`, viewer port + 100,
+    127.0.0.1 only): the ONLY process with the gated history, the build, the replay store, the coach shadow and the
+    alerts.json writes. After every build `LivePublisher` writes the doc 110 §2 contract (`contracts/live_result.schema.json`)
+    to `md:live:<m>` and one entry to `md:live:<m>:built` (seq survives restarts).
+  · `sentinel@viewer-<m>` becomes `--role page`: no history, no build (measured 31 MB in the cloud copy). It serves
+    static files, stories, strategies, journal, account, deck itself and FORWARDS the history / build requests
+    (`/api/meta`, `/api/day`, `/api/fema`, `/api/entryzones`, `/api/live/*`, `/api/coach`, `/api/alerts/levels`, alert
+    POSTs) to the worker unchanged (status, type, gzip): every answer is the worker's own, byte for byte. Worker down →
+    503 `STARTING`, like a viewer restarting. A page-only deploy restarts in seconds with no rebuild.
+  · Feed Guard: memory / age / pid read the build unit (`compute_worker.build_unit`); a market restart restarts the
+    worker then the page (`compute_worker.units`). `install.sh` enables the switched markets' compute jobs.
+  · Deviation from the line above, said plainly: the page forwards build requests instead of serving `md:live`
+    bytes, so a live-view request still waits on the worker while it builds (as today, never worse). Next (2b):
+    serve `/api/live/view` and `/api/live/bias` from `md:live` in the page. The memory goal is met without it.
+  · Switching a market (crude first; reversible by emptying the list): (1) add it to `"worker"`; (2) pull the live copy;
+    (3) `sudo systemctl enable --now sentinel@compute-<m>`, wait for `curl 127.0.0.1:<worker_port>/api/live/status` LIVE;
+    (4) `feedguard restart-viewers <m>`; (5) measure `ps -o rss` of both against the viewer's RSS before; keep only if
+    page + worker ≤ viewer before. Undo: empty the list, `feedguard restart-viewers <m>`, `systemctl disable --now sentinel@compute-<m>`.
 - Rejected: fork + copy-on-write (refcounts copy the pages), page as a pure proxy (requests still wait on the build),
   numeric arrays for bars (every engine reads `Bar`; B1–B4 shrink the build anyway).
 

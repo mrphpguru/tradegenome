@@ -43,6 +43,7 @@ class Market:
     account_strategy: str | None
     account_backfill_from: str | None
     stage: str = "live"  # live | paused | building (see the module docstring)
+    worker_port: int | None = None  # doc 96 §7 step 2: the compute worker's port
 
     @property
     def live(self) -> bool:
@@ -66,7 +67,8 @@ def _row(r: dict) -> Market:
                   name=r["name"], slug=r["slug"], port=r["port"], alert_near=r["alert_near"],
                   alert_level_near=r["alert_level_near"], watch_name=r["watch_name"], archive_name=arc.get("name"),
                   archive_first_day=date.fromisoformat(first) if first else None,
-                  account_strategy=acc.get("strategy"), account_backfill_from=acc.get("backfill_from"), stage=r.get("stage", "live"))
+                  account_strategy=acc.get("strategy"), account_backfill_from=acc.get("backfill_from"), stage=r.get("stage", "live"),
+                  worker_port=r.get("worker_port"))
 
 
 @lru_cache(maxsize=1)
@@ -74,10 +76,12 @@ def every() -> tuple[Market, ...]:
     """Every row, building ones included."""
     rows = json.loads(PATH.read_text(encoding="utf-8"))["markets"]
     out = tuple(_row(r) for r in rows)
-    for field in ("key", "port", "slug"):
-        seen = [getattr(m, field) for m in out]
+    for field in ("key", "port", "slug", "worker_port"):
+        seen = [getattr(m, field) for m in out if getattr(m, field) is not None]
         if len(seen) != len(set(seen)):
             raise ValueError(f"config/markets.json: duplicate {field} in {seen}")
+    if {m.worker_port for m in out} & {m.port for m in out}:
+        raise ValueError("config/markets.json: a worker_port equals a viewer port")
     bad = [m.key for m in out if m.stage not in ("live", "paused", "building")]
     if bad:
         raise ValueError(f"config/markets.json: unknown stage for {bad}")

@@ -45,8 +45,10 @@ MAX_AUTO = 6           # automatic restarts a day, all reasons together
 
 # ---- readings (each injectable in tests) -------------------------------------------------------------------------
 def unit_pid(mkey: str) -> int | None:
+    """The process holding the market's history and build (its compute worker once switched, doc 96 §7 step 2)."""
+    from bots.tradegenome_sentinel.live import compute_worker
     try:
-        p = subprocess.run(["systemctl", "show", "-p", "MainPID", "--value", f"sentinel@viewer-{mkey}"],
+        p = subprocess.run(["systemctl", "show", "-p", "MainPID", "--value", compute_worker.build_unit(mkey)],
                            capture_output=True, text=True, timeout=10)
         pid = int((p.stdout or "0").strip() or 0)
     except (subprocess.TimeoutExpired, ValueError, OSError):
