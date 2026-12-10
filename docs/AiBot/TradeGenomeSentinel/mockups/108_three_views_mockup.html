@@ -91,7 +91,7 @@ h2 { font-size: 1rem; margin: 0 0 8px; text-wrap: balance; }
 .steplist .n { font: 600 11px/1 var(--mono); color: var(--accent); }
 .steplist .tm { font: 500 11px/1 var(--mono); color: var(--ink-3); }
 .steplist .now { background: var(--hold-bg); border-radius: 6px; padding: 3px 0; }
-.lap { display: grid; grid-template-columns: 1fr 340px; min-height: 520px; }
+.lap { display: grid; grid-template-columns: 1fr 380px; min-height: 520px; align-items: start; }
 .lap .side { border-left: 1px solid var(--rule); background: var(--s1); padding: 12px 14px; display: grid; gap: 12px; align-content: start; }
 .gone { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
 .gone > div { background: var(--s1); border: 1px solid var(--rule); border-radius: 10px; padding: 10px 12px; font-size: 13px; }
@@ -131,7 +131,8 @@ h2 { font-size: 1rem; margin: 0 0 8px; text-wrap: balance; }
   <header>
     <div class="eyebrow">Mockup 108 · for the owner's yes before building</div>
     <h1>Story view: learn from every trade, one by one</h1>
-    <p class="lead">Today a story opened from a link stays in LIVE, so Play and Replay are hidden and the live bias strip, the level footer, the other markets' cards and "Alert here / Size" sit on top of it. Version 2 (owner, 10 Dec 13:09 IST: "Story view is not for enjoying the replay … a learning and optimisation place: why it succeeded, why it failed, what we should have done, what notes we keep for research"). Every line below is worked out from this trade and its strategy's own record (backtest, paper, real); nothing is fixed text. The example is a real trade: the gold EMA5 snap-back sell of 10 Dec 2026, entered 05:24 IST at 3832.88, target hit, +0.95R. Its alert was never answered.</p>
+    <p class="lead"><b>The panel answers six questions in order:</b> ① the market when it started ② what price action said ③ why it worked or failed ④ how to save money ⑤ how to make more ⑥ what is saved for later. Above them, Claude's read of the trade in plain words.</p>
+    <p class="lead">Today a story opened from a link stays in LIVE, so Play and Replay are hidden and the live bias strip, the level footer, the other markets' cards and "Alert here / Size" sit on top of it. Version 3 (owner, 10 Dec 13:31 IST: "how to save money, how to increase profit, what price action is telling, the market context and bias when the story started, what is saved for analysis if it goes wrong"). Version 2 (owner, 10 Dec 13:09 IST: "Story view is not for enjoying the replay … a learning and optimisation place: why it succeeded, why it failed, what we should have done, what notes we keep for research"). Every line below is worked out from this trade and its strategy's own record (backtest, paper, real); nothing is fixed text. The example is a real trade: the gold EMA5 snap-back sell of 10 Dec 2026, entered 05:24 IST at 3832.88, target hit, +0.95R. Its alert was never answered.</p>
   </header>
 
   <section>
@@ -209,25 +210,46 @@ h2 { font-size: 1rem; margin: 0 0 8px; text-wrap: balance; }
           </div>
           <div class="playing">▶ Playing · step 4 of 5 · In the trade · Thu 10 Dec · 05:24</div>
           <div class="sheet">
-            <div class="result"><span class="r">+0.95R</span><span class="t">SELL · target hit 05:44 · 13.30 pts after fees</span></div>
-            <div class="lesson"><span><b>Lesson:</b> the setup was right and the money was left on the table. The alert at 05:21 got no answer; 22 alerts have gone unanswered since 1 Nov (+0.67R together).</span></div>
-            <div class="sec"><h3>Grade B · 2 of the 4 things that pay in this record</h3>
-              <div class="grade"><span class="y">✓ stop 14.07 ≥ 13</span><span class="y">✓ flow with the sell</span><span class="n">✕ 05:24, not 18–22 IST</span><span class="n">✕ 1D sideways, 4H against</span></div></div>
-            <div class="sec"><h3>Why it worked</h3>
-              <div class="why">
-                <div class="row"><span>1H volatility: expansion</span><span class="eff up">helped</span><small>backtest 100 trades +3.56 pts · paper 34 +2.71 pts</small></div>
-                <div class="row"><span>Nothing behind the SL (liquidity clear)</span><span class="eff up">helped</span><small>backtest 408 +0.81 pts · paper 99 +1.77 pts</small></div>
-                <div class="row"><span>After-hours entry</span><span class="eff mx">unclear</span><small>backtest 36 −1.56 pts · paper 7 +4.68 pts (too few)</small></div>
-              </div></div>
-            <div class="sec"><h3>What we could have done</h3>
+            <div class="result"><span class="r">+0.95R</span><span class="t">SELL 3832.88 · target 3818.81 hit 05:44 · +$5.32 at 0.40 lots · alert not answered</span></div>
+            <div class="lesson"><span><b>Claude's read</b> <small class="src">(written when the story ended, from the numbers below)</small><br>You sold the second failed push at the post-Fed top. The Fed spike had made 3857.64 at 02:30; the 05:00 rally stopped 11.7 lower at 3845.95, took the buy stops there and closed back under the EMA5. The higher timeframes were still up, so this sold against them; this strategy's sells pay in Asia (paper +2.08 pts a trade) and lose in London (−3.95). The setup was good; two things were missed: the trade itself (no answer to the alert) and the rest of the move (gold fell another 61 pts, 4.4R, by 07:15).</span></div>
+            <div class="sec"><h3>① Market when the story started · 05:09 IST</h3>
               <div class="whatif">
-                <div><span>Answered the alert (One-click)</span><span>+0.95R</span></div>
-                <div><span>Best the price gave</span><span>+1.11R</span></div>
-                <div><span>Worst before the target</span><span>−0.06R</span></div>
+                <div><span>News</span><span>Fed decision 4 h 39 m earlier</span></div>
+                <div><span>After the Fed: low → high</span><span>3721.55 → 3857.64</span></div>
+                <div><span>9 Dec range (1D)</span><span>136 pts · widest this week</span></div>
+                <div><span>1D · 4H · 1H · 15M</span><span>↔ · ▲ · ▲ exp · ↗</span></div>
+                <div><span>Bias (4H 1H 30M 15M)</span><span>wait · 4H against the sell</span></div>
+                <div><span>15M EMA200</span><span>price above</span></div>
+                <div><span>Next news</span><span>US CPI 19:00 IST</span></div>
               </div></div>
-            <div class="idea"><span><b>Research idea from this trade:</b> 1H expansion held in both the backtest (100 trades, +3.56 pts each) and paper (34, +2.71), and it is not in the gold grade. Test it on the next 30 paper trades.</span>
-              <span class="acts mini"><span class="btn pri">＋ Add to research list</span><span class="btn">Not useful</span></span></div>
-            <div class="mynote">✎ Your note on this trade… (kept with the story and in the research list)</div>
+            <div class="sec"><h3>② What price action said</h3>
+              <div class="why">
+                <div class="row"><span>Lower high: 3845.95 under the Fed high 3857.64</span><span class="eff up">sellers in</span><small>the second push up failed 11.7 pts lower</small></div>
+                <div class="row"><span>Buy stops above 3845 taken, then rejected</span><span class="eff up">buy-sweep</span><small>record: BT 164 · +1.24 pts · paper 48 · +2.01</small></div>
+                <div class="row"><span>05:18 closed 51 % under the EMA5</span><span class="eff up">entry signal</span><small>the rule needs 45 %</small></div>
+              </div></div>
+            <div class="sec"><h3>③ Why it worked · this trade's conditions in the record</h3>
+              <div class="why">
+                <div class="row"><span>1H volatility: expansion</span><span class="eff up">helped</span><small>BT 100 · +3.56 pts · paper 34 · +2.71</small></div>
+                <div class="row"><span>Nothing behind the SL</span><span class="eff up">helped</span><small>BT 408 · +0.81 · paper 99 · +1.77</small></div>
+                <div class="row"><span>4H trend up (against the sell)</span><span class="eff mx">mixed</span><small>BT 151 · −0.27 · paper 35 · +2.77</small></div>
+              </div></div>
+            <div class="sec"><h3>④ How to save money · this strategy's record</h3>
+              <div class="why">
+                <div class="row"><span>Skip London-session sells</span><span class="eff dn">−$117 lost</span><small>BT 87 · −$81 · paper 23 · −$36 · both halves negative</small></div>
+                <div class="row"><span>Skip stops under 9.2 pts</span><span class="eff mx">BT only</span><small>BT −$68 · paper +$18: not proven</small></div>
+                <div class="row"><span>This trade</span><span class="eff up">none needed</span><small>Asia, stop 14.07: both on the paying side</small></div>
+              </div></div>
+            <div class="sec"><h3>⑤ How to make more</h3>
+              <div class="why">
+                <div class="row"><span>Answer the alert (One-click)</span><span class="eff up">+$5.32</span><small>22 alerts unanswered since 1 Nov: +0.67R together</small></div>
+                <div class="row"><span>Price went 4.4R past the target</span><span class="eff mx">not a rule</span><small>on the record a 2R target made less: +$87 vs +$140 (dev)</small></div>
+              </div></div>
+            <div class="idea"><span><b>Research ideas from this story</b><br>1 · Half at 1R, trail the rest on days after a Fed / CPI release with 1H expansion (not tested on EMA5).<br>2 · Add 1H expansion to the gold grade (held in backtest and paper).</span>
+              <span class="acts mini"><span class="btn pri">＋ Add both</span><span class="btn">Pick one</span><span class="btn">Not useful</span></span></div>
+            <div class="sec"><h3>⑥ Saved for later analysis</h3>
+              <div class="grade"><span class="y">✓ 9 conditions + grade B</span><span class="y">✓ steps + best / worst</span><span class="y">✓ your answer: none</span><span class="y">✓ news distance 4 h 39 m (new)</span><span class="y">✓ price after the exit: −61 pts in 90 min (new)</span><span class="y">✓ your note (new)</span></div></div>
+            <div class="mynote">✎ Your note on this trade… (saved with the story and in the research list)</div>
           </div>
         </div>
         <p class="cap">Phone pane: the lesson first, under the chart. The live bias strip, level footer, other markets' cards and Alert here / Size are not in Story.</p>
@@ -284,23 +306,48 @@ h2 { font-size: 1rem; margin: 0 0 8px; text-wrap: balance; }
               <div class="playing">▶ Playing · step 4 of 5 · In the trade · Thu 10 Dec · 05:24 IST</div>
             </div>
             <aside class="side">
-              <div class="result"><span class="r">+0.95R</span><span class="t">SELL · target hit 05:44 · 13.30 pts after fees</span></div>
               <div class="tabs"><span class="on">Learn</span><span>Steps</span><span>Research list (3)</span></div>
-              <div class="lesson"><span><b>Lesson:</b> the setup was right and the money was left on the table. The alert at 05:21 got no answer; 22 alerts have gone unanswered since 1 Nov (+0.67R together).</span></div>
-              <div class="sec"><h3>Grade B · 2 of 4</h3>
-                <div class="grade"><span class="y">✓ stop 14.07 ≥ 13</span><span class="y">✓ flow with</span><span class="n">✕ not 18–22 IST</span><span class="n">✕ 1D / 4H not with</span></div></div>
-              <div class="sec"><h3>Why it worked · this trade's conditions in the record</h3>
-                <div class="why">
-                  <div class="row"><span>1H volatility: expansion</span><span class="eff up">helped</span><small>BT 100 · +3.56 pts · paper 34 · +2.71</small></div>
-                  <div class="row"><span>Liquidity behind the SL: clear</span><span class="eff up">helped</span><small>BT 408 · +0.81 · paper 99 · +1.77</small></div>
-                  <div class="row"><span>4H trend against the sell</span><span class="eff mx">mixed</span><small>BT 151 · −0.27 · paper 35 · +2.77</small></div>
-                  <div class="row"><span>After-hours entry</span><span class="eff mx">unclear</span><small>BT 36 · −1.56 · paper 7 · +4.68 (too few)</small></div>
-                </div></div>
-              <div class="sec"><h3>What we could have done</h3>
-                <div class="whatif"><div><span>Answered the alert</span><span>+0.95R</span></div><div><span>Best the price gave</span><span>+1.11R</span></div><div><span>Worst before the target</span><span>−0.06R</span></div></div></div>
-              <div class="idea"><span><b>Research idea:</b> 1H expansion held in both the backtest (100 trades, +3.56 pts each) and paper (34, +2.71), and it is not in the gold grade. Test on the next 30 paper trades.</span>
-                <span class="acts mini"><span class="btn pri">＋ Add to research list</span><span class="btn">Not useful</span></span></div>
-              <div class="ask"><span class="in">Ask about this trade, e.g. "would a 1.5R target have worked on trades like this?"</span><span class="btn">Ask</span></div>
+            <div class="result"><span class="r">+0.95R</span><span class="t">SELL 3832.88 · target 3818.81 hit 05:44 · +$5.32 at 0.40 lots · alert not answered</span></div>
+            <div class="lesson"><span><b>Claude's read</b> <small class="src">(written when the story ended, from the numbers below)</small><br>You sold the second failed push at the post-Fed top. The Fed spike had made 3857.64 at 02:30; the 05:00 rally stopped 11.7 lower at 3845.95, took the buy stops there and closed back under the EMA5. The higher timeframes were still up, so this sold against them; this strategy's sells pay in Asia (paper +2.08 pts a trade) and lose in London (−3.95). The setup was good; two things were missed: the trade itself (no answer to the alert) and the rest of the move (gold fell another 61 pts, 4.4R, by 07:15).</span></div>
+            <div class="sec"><h3>① Market when the story started · 05:09 IST</h3>
+              <div class="whatif">
+                <div><span>News</span><span>Fed decision 4 h 39 m earlier</span></div>
+                <div><span>After the Fed: low → high</span><span>3721.55 → 3857.64</span></div>
+                <div><span>9 Dec range (1D)</span><span>136 pts · widest this week</span></div>
+                <div><span>1D · 4H · 1H · 15M</span><span>↔ · ▲ · ▲ exp · ↗</span></div>
+                <div><span>Bias (4H 1H 30M 15M)</span><span>wait · 4H against the sell</span></div>
+                <div><span>15M EMA200</span><span>price above</span></div>
+                <div><span>Next news</span><span>US CPI 19:00 IST</span></div>
+              </div></div>
+            <div class="sec"><h3>② What price action said</h3>
+              <div class="why">
+                <div class="row"><span>Lower high: 3845.95 under the Fed high 3857.64</span><span class="eff up">sellers in</span><small>the second push up failed 11.7 pts lower</small></div>
+                <div class="row"><span>Buy stops above 3845 taken, then rejected</span><span class="eff up">buy-sweep</span><small>record: BT 164 · +1.24 pts · paper 48 · +2.01</small></div>
+                <div class="row"><span>05:18 closed 51 % under the EMA5</span><span class="eff up">entry signal</span><small>the rule needs 45 %</small></div>
+              </div></div>
+            <div class="sec"><h3>③ Why it worked · this trade's conditions in the record</h3>
+              <div class="why">
+                <div class="row"><span>1H volatility: expansion</span><span class="eff up">helped</span><small>BT 100 · +3.56 pts · paper 34 · +2.71</small></div>
+                <div class="row"><span>Nothing behind the SL</span><span class="eff up">helped</span><small>BT 408 · +0.81 · paper 99 · +1.77</small></div>
+                <div class="row"><span>4H trend up (against the sell)</span><span class="eff mx">mixed</span><small>BT 151 · −0.27 · paper 35 · +2.77</small></div>
+              </div></div>
+            <div class="sec"><h3>④ How to save money · this strategy's record</h3>
+              <div class="why">
+                <div class="row"><span>Skip London-session sells</span><span class="eff dn">−$117 lost</span><small>BT 87 · −$81 · paper 23 · −$36 · both halves negative</small></div>
+                <div class="row"><span>Skip stops under 9.2 pts</span><span class="eff mx">BT only</span><small>BT −$68 · paper +$18: not proven</small></div>
+                <div class="row"><span>This trade</span><span class="eff up">none needed</span><small>Asia, stop 14.07: both on the paying side</small></div>
+              </div></div>
+            <div class="sec"><h3>⑤ How to make more</h3>
+              <div class="why">
+                <div class="row"><span>Answer the alert (One-click)</span><span class="eff up">+$5.32</span><small>22 alerts unanswered since 1 Nov: +0.67R together</small></div>
+                <div class="row"><span>Price went 4.4R past the target</span><span class="eff mx">not a rule</span><small>on the record a 2R target made less: +$87 vs +$140 (dev)</small></div>
+              </div></div>
+            <div class="idea"><span><b>Research ideas from this story</b><br>1 · Half at 1R, trail the rest on days after a Fed / CPI release with 1H expansion (not tested on EMA5).<br>2 · Add 1H expansion to the gold grade (held in backtest and paper).</span>
+              <span class="acts mini"><span class="btn pri">＋ Add both</span><span class="btn">Pick one</span><span class="btn">Not useful</span></span></div>
+            <div class="sec"><h3>⑥ Saved for later analysis</h3>
+              <div class="grade"><span class="y">✓ 9 conditions + grade B</span><span class="y">✓ steps + best / worst</span><span class="y">✓ your answer: none</span><span class="y">✓ news distance 4 h 39 m (new)</span><span class="y">✓ price after the exit: −61 pts in 90 min (new)</span><span class="y">✓ your note (new)</span></div></div>
+            <div class="mynote">✎ Your note on this trade… (saved with the story and in the research list)</div>
+            <div class="ask"><span class="in">Ask about this trade, e.g. "did fades after Fed days pay in this record?"</span><span class="btn">Ask</span></div>
             </aside>
           </div>
         </div>
@@ -310,22 +357,36 @@ h2 { font-size: 1rem; margin: 0 0 8px; text-wrap: balance; }
   </section>
 
   <section>
-    <h2>3 · Where every line comes from (worked out, never typed in)</h2>
-    <div class="gone">
-      <div><b>Lesson</b>One sentence picked from the facts below: the result, the biggest reason, and what you did (Took, Left, no answer, from the Telegram card buttons).</div>
-      <div><b>Grade</b>The strategy × market recipe (config/setup_grades.json) checked against this trade. Grade A, B or C, with each fact ✓ or ✕.</div>
-      <div><b>Why it worked / failed</b>Each condition stored on the setup (bias record, liquidity, volatility, session) with the record of every backtest and paper trade that had the same condition. Only conditions that clearly helped or hurt are shown; the rest are under "all conditions".</div>
-      <div><b>What we could have done</b>From this trade's own path and your action: best and worst price, other exits that the record supports, the One-click result, the size the grade suggests.</div>
-      <div><b>Research idea</b>A condition that stands out in this trade and in the record but is not yet in the strategy's grade or rule. "Add" puts it in the strategy's research list (its LEARNINGS.md) with this story as evidence; it becomes a test, never a rule change by itself (doc 81).</div>
-      <div><b>A losing trade</b>Same parts: "Why it failed" leads, e.g. a stop under 9.2 pts (backtest −$68 on those trades) or against the 1D trend, and the lesson names the condition to skip next time.</div>
+    <h2>3 · The same panel on a losing trade (gold EMA5 sell, 27 Oct 17:12 IST, −$3.34)</h2>
+    <div class="note" style="max-width:720px;display:grid;gap:10px">
+      <div class="lesson"><span><b>Claude's read:</b> a London-session sell with a 7.55-pt stop. London sells lost in both backtest and paper, and small stops lost in the backtest; the 1D trend with the sell was not enough to carry it. A trade to skip.</span></div>
+      <div class="why">
+        <div class="row"><span>London session</span><span class="eff dn">hurt</span><small>BT 87 · −2.33 pts · paper 23 · −3.95 pts</small></div>
+        <div class="row"><span>Stop 7.55 pts (under 9.2)</span><span class="eff dn">hurt (BT)</span><small>BT −$68 on those trades · paper not proven</small></div>
+        <div class="row"><span>1D trend with the sell</span><span class="eff up">helped</span><small>BT 225 · +1.44 · paper 93 · +1.60 (not enough here)</small></div>
+      </div>
+      <div class="whatif"><div><span>④ Saved by skipping London</span><span>+$3.34 here · $117 over the record</span></div><div><span>Grade</span><span>B · only 1D trend of 4 facts</span></div></div>
     </div>
   </section>
 
   <section>
-    <h2>4 · Your decisions</h2>
+    <h2>4 · Where every line comes from (worked out, never typed in)</h2>
+    <div class="gone">
+      <div><b>① Market</b>The news calendar (time since / until each Fed, CPI, jobs release), the 1D range, the bias record's labels at the setup (doc 106), the 15M EMA200 side.</div>
+      <div><b>② Price action</b>The chart's own swings and liquidity facts: the last high before the setup, lower high or higher high, which stops were taken just before (sweep), the story's candles.</div>
+      <div><b>③ Why</b>Each condition stored on the setup, with every backtest and paper trade that had the same condition (Strategies page records). Only groups that clearly helped or hurt are shown.</div>
+      <div><b>④ Save money</b>The strategy's losing groups that lost in both backtest and paper, and whether this trade was in one.</div>
+      <div><b>⑤ Make more</b>Your answer on the alert card (Took, Left, none), the One-click result, best price, the move after the exit, and what the record says about bigger targets.</div>
+      <div><b>⑥ Saved</b>What is stored today plus three new items: news distance, the price after the exit (1 h, 4 h), your note. The research list writes to the strategy's LEARNINGS.md; an idea becomes a test, never a rule change by itself (doc 81).</div>
+      <div><b>Claude's read</b>Written once when the story ends, from ①–⑥ only, by Claude Code on the T40 (your existing login, no API key). Saved with the story; numbers must match the panel or it is not shown.</div>
+    </div>
+  </section>
+
+  <section>
+    <h2>5 · Your decisions</h2>
     <div class="q">
-      <div><b>A.</b> The lesson, grade, why, what-if and research idea are worked out by the page from the record, the same for every strategy and market. <b>Recommended: build these first.</b></div>
-      <div><b>B.</b> "Ask about this trade": answered by Claude with this trade's numbers. It needs a Claude API key on the T40 and costs a little per question. <b>Recommended: second step, after A works.</b></div>
+      <div><b>A.</b> ①–⑥ are worked out from the record for every strategy and market, and the three new items are saved from today. <b>Recommended: build first.</b></div>
+      <div><b>B.</b> Claude's read of every finished story, written by Claude Code on the T40 with your login (no API key), and "Ask about this trade" the same way. <b>Recommended: build right after A.</b></div>
       <div><b>C.</b> The header switch 🔬 Analysis · 📖 Story · 🎯 Trading and opening every story in Replay stay as in version 1.</div>
     </div>
   </section>
