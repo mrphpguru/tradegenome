@@ -65,12 +65,24 @@ def _journal_sig(journal, market: str, now: datetime) -> str:
 PARTS = ("files+settings", "alert trades", "journal", "records", "day")
 
 
-def parts(st: dict, market: str, live_dir, live_all, journal, now: datetime, records: str) -> list[str]:
+def _records_sig(records, st: dict, market: str) -> str:
+    """The decisions, auto log and offers of THIS strategy on THIS market only. The records are global: one auto log
+    line for any strategy used to recompute all of them (10 Dec 2026, a line during a viewer roll → all 12)."""
+    if isinstance(records, str):
+        return records
+    dec, log, offers = records
+    offers = offers.values() if isinstance(offers, dict) else offers or []
+    return _h([[r for r in dec or [] if r.get("market") == market and r.get("engine") == st["engine"]],
+               [r for r in log or [] if r.get("market") == market and r.get("strategy") == st["id"]],
+               [r for r in offers if isinstance(r, dict) and r.get("market") == market and r.get("strategy") == st["id"]]])
+
+
+def parts(st: dict, market: str, live_dir, live_all, journal, now: datetime, records) -> list[str]:
     return [_h(tracker._key(st, market, live_dir, live_all, journal)), _alert_trades(st["engine"], market, now),
-            _journal_sig(journal, market, now), records, _ist_day(now)]
+            _journal_sig(journal, market, now), _records_sig(records, st, market), _ist_day(now)]
 
 
-def fingerprint(st: dict, market: str, live_dir, live_all, journal, now: datetime, records: str) -> str:
+def fingerprint(st: dict, market: str, live_dir, live_all, journal, now: datetime, records) -> str:
     return _h(parts(st, market, live_dir, live_all, journal, now, records))
 
 
@@ -93,7 +105,7 @@ def stored(sid: str, market: str, root: Path | None = None) -> dict:
 def run_once(markets_live: dict, journal, now: datetime | None = None, root: Path | None = None, log=print) -> list[str]:
     """Recompute every strategy × market whose fingerprint changed; returns the ids done."""
     now = now or datetime.now(UTC)
-    records = _h(tracker._records())
+    records = tracker._records()
     done = []
     for st in tracker.registry()["strategies"]:
         for market, ms in st["markets"].items():

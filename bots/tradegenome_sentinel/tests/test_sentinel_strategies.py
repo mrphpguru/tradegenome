@@ -202,3 +202,23 @@ def test_viewer_reads_the_stats_job_answer_and_never_computes(monkeypatch, tmp_p
     assert stats_job.run_once({}, None, now + timedelta(days=1)) != []  # a new IST day: one fresh answer a day
     card = tracker.overview(now, {}, None)
     assert not any("error" in c for c in card["cards"] if c["id"] == "ema5-snapback" and c["market"]["key"] == "xau")
+
+
+def test_an_auto_log_line_recomputes_only_its_own_strategy_and_market(monkeypatch, tmp_path):
+    """10 Dec 2026: the records (decisions, auto log, offers) are global; one auto log line for ema200-trendline on
+    gold recomputed all 12 strategy x market answers. Now only that strategy on that market."""
+    from bots.tradegenome_sentinel.strategies import stats_job
+    monkeypatch.setattr(tracker, "detail", lambda sid, market, now, ld, la, j=None: {"baseline": None, "_raw": {"rows": []}})
+    monkeypatch.setattr(tracker, "STATS_DIR", tmp_path)
+    monkeypatch.setattr(stats_job.alerts_store, "load_state", lambda m, *a: {})
+    log, dec, offers = [], [], {}
+    monkeypatch.setattr(tracker, "_records", lambda: (dec, log, offers))
+    now = datetime(2026, 12, 10, 12, tzinfo=UTC)
+    assert stats_job.run_once({}, None, now)
+    assert stats_job.run_once({}, None, now) == []
+    log.append({"market": "xau", "strategy": "ema200-trendline", "key": "k1", "outcome": "skip"})
+    assert stats_job.run_once({}, None, now) == ["ema200-trendline/xau"]
+    offers["o1"] = {"market": "cl", "strategy": "ng-fvg-choch", "state": "offered"}
+    assert stats_job.run_once({}, None, now) == ["ng-fvg-choch/cl"]
+    dec.append({"market": "xag", "engine": "ema5", "key": "x", "action": "took"})
+    assert stats_job.run_once({}, None, now) == ["ema5-snapback/xag"]
