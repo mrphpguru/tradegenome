@@ -1,0 +1,302 @@
+<title>Three chart views · mockup 108</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+<style>
+/* Mockup 108 (doc 108): Analysis · Story · Trading, one header switch with icons; Story = one trade of one strategy, in Replay,
+   with Play, its strategy's strengths / weaknesses / details. Real case: gold EMA5 snap-back sell of 10 Dec 2026 05:18 IST.
+   Token values copied from design/tokens.json (dark default, light by the app's switch or the system). Layout: a phone
+   pane and a laptop pane side by side, stacking when narrow. */
+:root { --bg:#f6f6f3; --s1:#fff; --s2:#f3f3ef; --s3:#ebebe6; --rule:#e6e5df; --rule-2:#d6d5ce; --ink:#15171c; --ink-2:#505663; --ink-3:#858a95;
+  --accent:#4f5fe8; --accent-bg:rgba(79,95,232,.09); --go:#13915e; --go-bg:rgba(19,145,94,.09); --stop:#d23f3f; --stop-bg:rgba(210,63,63,.08);
+  --hold:#b5791a; --hold-bg:rgba(181,121,26,.1); --frame:#d9d9d2; --violet:#7a4fd6; --sky:#1f86c7; --up:#13915e; --dn:#d23f3f; --chart:#fbfbf9;
+  --sans: Geist, system-ui, -apple-system, "Segoe UI", sans-serif; --mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, monospace; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#0c0f15; --s1:#11151d; --s2:#171c26; --s3:#1e2431; --rule:#1d2330; --rule-2:#2a3141;
+  --ink:#e7eaf0; --ink-2:#a1a9b8; --ink-3:#6f7889; --accent:#8b9cff; --accent-bg:rgba(139,156,255,.12); --go:#3ccf91; --go-bg:rgba(60,207,145,.12);
+  --stop:#f06a6a; --stop-bg:rgba(240,106,106,.12); --hold:#f2b84b; --hold-bg:rgba(242,184,75,.12); --frame:#05070b; --violet:#b48cff; --sky:#5cc0f5;
+  --up:#3ccf91; --dn:#f06a6a; --chart:#0f131b; color-scheme: dark; } }
+:root[data-theme="dark"] { --bg:#0c0f15; --s1:#11151d; --s2:#171c26; --s3:#1e2431; --rule:#1d2330; --rule-2:#2a3141;
+  --ink:#e7eaf0; --ink-2:#a1a9b8; --ink-3:#6f7889; --accent:#8b9cff; --accent-bg:rgba(139,156,255,.12); --go:#3ccf91; --go-bg:rgba(60,207,145,.12);
+  --stop:#f06a6a; --stop-bg:rgba(240,106,106,.12); --hold:#f2b84b; --hold-bg:rgba(242,184,75,.12); --frame:#05070b; --violet:#b48cff; --sky:#5cc0f5;
+  --up:#3ccf91; --dn:#f06a6a; --chart:#0f131b; color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { overflow-x: clip; }
+body { margin: 0; background: var(--frame); color: var(--ink); font: 14px/1.45 var(--sans); }
+.wrap { max-width: 1500px; margin: 0 auto; padding-block: 20px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 24px; }
+h1 { font-size: 1.35rem; margin: 0; text-wrap: balance; }
+h2 { font-size: 1rem; margin: 0 0 8px; text-wrap: balance; }
+.lead { color: var(--ink-2); max-width: 75ch; margin: 6px 0 0; }
+.eyebrow { font: 600 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+.note { background: var(--s1); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; }
+.note ul, .note ol { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 4px; }
+.cols { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.cols > * { min-width: 0; }
+.cap { font-size: 12px; color: var(--ink-3); margin-top: 6px; }
+
+/* ---- the app frame (phone pane < 760 px look, laptop pane regular look) ---- */
+.app { background: var(--bg); border: 1px solid var(--rule-2); border-radius: 18px; overflow: hidden; display: flex; flex-direction: column; }
+.phone { width: 380px; max-width: 100%; }
+.laptopbox { flex: 1 1 760px; min-width: 0; overflow-x: auto; }
+.laptop { width: 1040px; }
+.hdr { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--rule); background: var(--s1); }
+.mk { font-weight: 700; padding: 5px 9px; border: 1px solid var(--rule-2); border-radius: 8px; white-space: nowrap; }
+.seg { display: inline-flex; border: 1px solid var(--rule-2); border-radius: 9px; overflow: hidden; background: var(--s2); }
+.seg span { display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; font-size: 12.5px; color: var(--ink-2); border-right: 1px solid var(--rule-2); white-space: nowrap; }
+.seg span:last-child { border-right: 0; }
+.seg .on { background: var(--accent); color: var(--bg); font-weight: 600; }
+.seg i { font-style: normal; font-size: 14px; }
+.chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 999px; font: 600 11.5px/1.2 var(--mono); white-space: nowrap; }
+.chip.replay { background: var(--hold-bg); color: var(--hold); }
+.chip.live { background: var(--go-bg); color: var(--go); }
+.sp { flex: 1; }
+.ib { width: 30px; height: 30px; display: inline-grid; place-items: center; border: 1px solid var(--rule-2); border-radius: 8px; color: var(--ink-2); font-size: 13px; }
+.storybar { display: flex; align-items: center; gap: 8px; padding: 7px 10px; background: var(--accent-bg); border-bottom: 1px solid var(--rule); font-size: 12.5px; }
+.stratchip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 6px; background: var(--s1); border: 1px solid var(--rule-2); font-weight: 600; white-space: nowrap; }
+.stratchip small { font-weight: 400; color: var(--ink-3); }
+.nav { display: inline-flex; gap: 4px; align-items: center; color: var(--ink-2); white-space: nowrap; }
+.nav b { color: var(--ink); }
+.btn { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border: 1px solid var(--rule-2); border-radius: 8px; background: var(--s1); font-size: 12.5px; white-space: nowrap; }
+.btn.pri { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 600; }
+.tfs { display: flex; gap: 4px; padding: 6px 10px; border-bottom: 1px solid var(--rule); }
+.tfs span { padding: 3px 8px; border-radius: 6px; font: 500 12px/1.3 var(--mono); color: var(--ink-3); }
+.tfs .on { color: var(--ink); outline: 1px solid var(--accent); }
+.tfs .why { margin-left: auto; font: 400 11px/1.3 var(--sans); color: var(--ink-3); outline: 0; align-self: center; }
+.chart { background: var(--chart); position: relative; }
+.chart svg { display: block; width: 100%; height: auto; }
+.player { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--rule); background: var(--s1); }
+.steps { display: flex; gap: 0; align-items: center; flex: 1; min-width: 0; }
+.steps .d { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font: 600 10.5px/1 var(--mono); background: var(--s3); color: var(--ink-3); flex: none; }
+.steps .d.done { background: var(--accent); color: var(--bg); }
+.steps .d.now { background: var(--hold); color: var(--bg); box-shadow: 0 0 0 3px var(--hold-bg); }
+.steps .l { height: 2px; flex: 1; background: var(--rule-2); }
+.steps .l.done { background: var(--accent); }
+.playing { font: 500 11.5px/1.3 var(--mono); color: var(--ink-2); padding: 0 10px 8px; background: var(--s1); }
+.sheet { background: var(--s1); border-top: 1px solid var(--rule); padding: 10px 12px 14px; display: grid; gap: 10px; }
+.result { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.result .r { font: 700 18px/1 var(--mono); color: var(--go); }
+.result .t { color: var(--ink-2); font-size: 12.5px; }
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--rule); }
+.tabs span { padding: 6px 10px; font-size: 12.5px; color: var(--ink-3); border-bottom: 2px solid transparent; white-space: nowrap; }
+.tabs .on { color: var(--ink); border-color: var(--accent); font-weight: 600; }
+.pc { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pc > div { border-radius: 8px; padding: 8px 10px; min-width: 0; }
+.pc .pro { background: var(--go-bg); } .pc .con { background: var(--stop-bg); }
+.pc h4 { margin: 0 0 4px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+.pc .pro h4 { color: var(--go); } .pc .con h4 { color: var(--stop); }
+.pc ul { margin: 0; padding-left: 16px; display: grid; gap: 3px; font-size: 12.5px; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: 12.5px; }
+.kv dt { color: var(--ink-3); } .kv dd { margin: 0; font-variant-numeric: tabular-nums; }
+.src { font-size: 11px; color: var(--ink-3); }
+.steplist { display: grid; gap: 6px; font-size: 12.5px; }
+.steplist div { display: grid; grid-template-columns: 22px 44px 1fr; gap: 6px; align-items: baseline; }
+.steplist .n { font: 600 11px/1 var(--mono); color: var(--accent); }
+.steplist .tm { font: 500 11px/1 var(--mono); color: var(--ink-3); }
+.steplist .now { background: var(--hold-bg); border-radius: 6px; padding: 3px 0; }
+.lap { display: grid; grid-template-columns: 1fr 340px; min-height: 520px; }
+.lap .side { border-left: 1px solid var(--rule); background: var(--s1); padding: 12px 14px; display: grid; gap: 12px; align-content: start; }
+.gone { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+.gone > div { background: var(--s1); border: 1px solid var(--rule); border-radius: 10px; padding: 10px 12px; font-size: 13px; }
+.gone b { display: block; margin-bottom: 2px; }
+.x { color: var(--stop); font-weight: 700; } .ok { color: var(--go); font-weight: 700; }
+.views { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+.views > div { background: var(--s1); border: 1px solid var(--rule); border-radius: 10px; padding: 12px 14px; }
+.views .ic { font-size: 22px; }
+.views p { margin: 4px 0 0; color: var(--ink-2); font-size: 13px; }
+.q { display: grid; gap: 8px; }
+.q > div { background: var(--s1); border: 1px solid var(--rule); border-radius: 10px; padding: 10px 14px; }
+.q b { color: var(--accent); }
+@media (max-width: 420px) { .pc { grid-template-columns: 1fr; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Mockup 108 · for the owner's yes before building</div>
+    <h1>Analysis, Story and Trading: three views, one switch</h1>
+    <p class="lead">Today a story opened from a link stays in LIVE, so Play and Replay are hidden and the live bias strip, the level footer, the other markets' cards and "Alert here / Size" sit on top of it. This mockup separates the three views. The example is a real trade: the gold EMA5 snap-back sell of 10 Dec 2026, entered 05:24 IST at 3832.88, target 3818.81 hit, +0.95R.</p>
+  </header>
+
+  <section>
+    <h2>1 · The three views, always named in the header</h2>
+    <div class="views">
+      <div><span class="ic">🔬</span> <b>Analysis</b><p>Study the market: every fact, zone and level, named. The Stories tab lists each strategy's stories to learn from. Live or Replay.</p></div>
+      <div><span class="ic">📖</span> <b>Story</b><p>One trade of one strategy, start to end. Always opens in Replay at the trade's first step, with Play. Shows the strategy's strengths, weaknesses and details. Nothing else on the chart.</p></div>
+      <div><span class="ic">🎯</span> <b>Trading</b><p>Act now: price, your position, the live setups as chips (tap a chip to open its Story). Live only.</p></div>
+    </div>
+    <p class="cap">The header's one 🔬 toggle (it cycles Analysis ⇄ Trading today and has no Story) becomes a three-part switch. On a phone pane only the chosen view shows its word, so the header stays one row.</p>
+  </section>
+
+  <section>
+    <h2>2 · Story view, opened from a story link</h2>
+    <div class="cols">
+      <div>
+        <div class="app phone" aria-label="Phone pane, Story view">
+          <div class="hdr">
+            <span class="mk">GOLD ▾</span>
+            <span class="seg"><span><i>🔬</i></span><span class="on"><i>📖</i>Story</span><span><i>🎯</i></span></span>
+            <span class="sp"></span>
+            <span class="chip replay">◷ REPLAY 05:24</span>
+          </div>
+          <div class="storybar">
+            <span class="stratchip">EMA5 snap-back <small>v0.6 · 3M</small></span>
+            <span class="sp"></span>
+            <span class="nav">‹ <b>3 of 12</b> ›</span>
+            <span class="btn">↩ List</span>
+          </div>
+          <div class="chart"><svg viewBox="0 0 380 300" role="img" aria-label="3-minute gold candles with the story's numbered steps">
+            <g font-family="Geist Mono, monospace" font-size="9">
+              <line x1="0" x2="330" y1="60" y2="60" stroke="var(--rule)"/><line x1="0" x2="330" y1="130" y2="130" stroke="var(--rule)"/><line x1="0" x2="330" y1="200" y2="200" stroke="var(--rule)"/>
+              <text x="336" y="63" fill="var(--ink-3)">3846</text><text x="336" y="133" fill="var(--ink-3)">3833</text><text x="336" y="203" fill="var(--ink-3)">3819</text>
+              <!-- candles -->
+              <g stroke-width="1">
+                <line x1="20" x2="20" y1="150" y2="200" stroke="var(--dn)"/><rect x="15" y="158" width="10" height="34" fill="var(--dn)"/>
+                <line x1="38" x2="38" y1="120" y2="175" stroke="var(--up)"/><rect x="33" y="128" width="10" height="38" fill="var(--up)"/>
+                <line x1="56" x2="56" y1="95" y2="135" stroke="var(--up)"/><rect x="51" y="102" width="10" height="26" fill="var(--up)"/>
+                <line x1="74" x2="74" y1="72" y2="110" stroke="var(--up)"/><rect x="69" y="78" width="10" height="24" fill="var(--up)"/>
+                <line x1="92" x2="92" y1="62" y2="98" stroke="var(--dn)"/><rect x="87" y="70" width="10" height="18" fill="var(--dn)"/>
+                <line x1="110" x2="110" y1="80" y2="112" stroke="var(--dn)"/><rect x="105" y="86" width="10" height="18" fill="var(--dn)"/>
+                <line x1="128" x2="128" y1="84" y2="112" stroke="var(--up)"/><rect x="123" y="90" width="10" height="14" fill="var(--up)"/>
+                <line x1="146" x2="146" y1="88" y2="140" stroke="var(--dn)"/><rect x="141" y="92" width="10" height="42" fill="var(--dn)"/>
+                <line x1="164" x2="164" y1="128" y2="152" stroke="var(--dn)"/><rect x="159" y="131" width="10" height="14" fill="var(--dn)"/>
+                <line x1="182" x2="182" y1="135" y2="175" stroke="var(--dn)"/><rect x="177" y="140" width="10" height="28" fill="var(--dn)"/>
+                <line x1="200" x2="200" y1="150" y2="182" stroke="var(--up)"/><rect x="195" y="158" width="10" height="16" fill="var(--up)"/>
+                <line x1="218" x2="218" y1="150" y2="196" stroke="var(--dn)"/><rect x="213" y="156" width="10" height="34" fill="var(--dn)"/>
+                <line x1="236" x2="236" y1="180" y2="206" stroke="var(--dn)"/><rect x="231" y="186" width="10" height="14" fill="var(--dn)"/>
+              </g>
+              <!-- not yet played (Replay draws only to the clock) -->
+              <rect x="244" y="20" width="86" height="250" fill="var(--s3)" opacity=".55"/>
+              <text x="250" y="262" fill="var(--ink-3)">not played yet</text>
+              <!-- EMA5 -->
+              <polyline points="20,180 38,160 56,135 74,112 92,96 110,98 128,100 146,112 164,130 182,150 200,160 218,172 236,186" fill="none" stroke="var(--hold)" stroke-width="1.5"/>
+              <!-- levels as segments from their source candle -->
+              <line x1="92" x2="244" y1="58" y2="58" stroke="var(--stop)" stroke-dasharray="4 3"/><text x="96" y="52" fill="var(--stop)">SL 3846.95 · setup high</text>
+              <line x1="164" x2="244" y1="131" y2="131" stroke="var(--ink-2)"/><text x="172" y="125" fill="var(--ink-2)">Entry 3832.88</text>
+              <line x1="164" x2="244" y1="200" y2="200" stroke="var(--go)" stroke-dasharray="4 3"/><text x="172" y="214" fill="var(--go)">Target 3818.81 · 1R</text>
+              <!-- numbered steps on their candles -->
+              <g font-weight="700" font-size="9.5">
+                <circle cx="74" cy="66" r="8" fill="var(--violet)"/><text x="71" y="69.5" fill="var(--bg)">1</text>
+                <circle cx="146" cy="82" r="8" fill="var(--violet)"/><text x="143" y="85.5" fill="var(--bg)">2</text>
+                <circle cx="164" cy="160" r="8" fill="var(--violet)"/><text x="161" y="163.5" fill="var(--bg)">3</text>
+                <circle cx="182" cy="186" r="9" fill="var(--hold)"/><text x="179" y="189.5" fill="var(--bg)">4</text>
+              </g>
+              <line x1="244" x2="244" y1="20" y2="270" stroke="var(--hold)" stroke-width="1.5"/>
+              <text x="6" y="290" fill="var(--ink-3)">05:09</text><text x="120" y="290" fill="var(--ink-3)">05:18</text><text x="210" y="290" fill="var(--ink-3)">05:27</text>
+            </g>
+          </svg></div>
+          <div class="player">
+            <span class="btn pri">❚❚ Pause</span><span class="btn">×4</span>
+            <div class="steps" aria-label="Steps 1 to 5, step 4 now">
+              <span class="d done">1</span><span class="l done"></span><span class="d done">2</span><span class="l done"></span><span class="d done">3</span><span class="l done"></span><span class="d now">4</span><span class="l"></span><span class="d">5</span>
+            </div>
+          </div>
+          <div class="playing">▶ Playing · step 4 of 5 · In the trade · Thu 10 Dec · 05:24</div>
+          <div class="sheet">
+            <div class="result"><span class="r">+0.95R</span><span class="t">SELL · target hit 05:44 · 13.30 pts after fees</span></div>
+            <div class="tabs"><span>Steps</span><span class="on">The strategy</span><span>Details</span></div>
+            <div class="pc">
+              <div class="pro"><h4>Strengths</h4><ul><li>Positive in every gold test period (development, validation, holdout)</li><li>Clear, mechanical entry: one confirm candle, no judgement</li><li>Small stop from the setup high</li></ul></div>
+              <div class="con"><h4>Weaknesses</h4><ul><li>Edge is small after development: holdout PF 1.05</li><li>Fails on silver (random direction as good in 30 % of runs)</li><li>Sells only; 3M noise around news</li></ul></div>
+            </div>
+            <p class="src">From the strategy's library entry: verdict and evidence (registry), paper record since 1 Nov 2026.</p>
+          </div>
+        </div>
+        <p class="cap">Phone pane. The bias strip, level footer, other markets' cards and Alert here / Size are not shown in Story.</p>
+      </div>
+
+      <div class="laptopbox">
+        <div class="app laptop" aria-label="Laptop pane, Story view">
+          <div class="hdr">
+            <span class="mk">GOLD ▾</span>
+            <span class="seg"><span><i>🔬</i>Analysis</span><span class="on"><i>📖</i>Story</span><span><i>🎯</i>Trading</span></span>
+            <span class="chip replay">◷ REPLAY · Thu 10 Dec 05:24 IST</span>
+            <span class="sp"></span>
+            <span class="ib">⊞</span><span class="ib">☰</span>
+          </div>
+          <div class="storybar">
+            <span class="stratchip">📖 EMA5 snap-back <small>v0.6 · gold · 3M · paper trade</small></span>
+            <span class="nav">‹ Prev · <b>3 of 12</b> · Next ›</span>
+            <span class="btn">↩ List: every paper trade since 1 Nov</span>
+            <span class="sp"></span>
+            <span class="btn">● Live now</span>
+          </div>
+          <div class="lap">
+            <div style="display:flex;flex-direction:column;min-width:0">
+              <div class="tfs"><span>1M</span><span class="on">3M</span><span>5M</span><span>15M</span><span>1H</span><span class="why">3M = this strategy's chart</span></div>
+              <div class="chart" style="flex:1"><svg viewBox="0 0 700 330" role="img" aria-label="The same trade on a wider pane">
+                <g font-family="Geist Mono, monospace" font-size="10">
+                  <line x1="0" x2="640" y1="70" y2="70" stroke="var(--rule)"/><line x1="0" x2="640" y1="150" y2="150" stroke="var(--rule)"/><line x1="0" x2="640" y1="230" y2="230" stroke="var(--rule)"/>
+                  <text x="648" y="73" fill="var(--ink-3)">3846</text><text x="648" y="153" fill="var(--ink-3)">3833</text><text x="648" y="233" fill="var(--ink-3)">3819</text>
+                  <g>
+                    <rect x="30" y="180" width="14" height="38" fill="var(--dn)"/><rect x="60" y="148" width="14" height="42" fill="var(--up)"/><rect x="90" y="118" width="14" height="30" fill="var(--up)"/>
+                    <rect x="120" y="92" width="14" height="27" fill="var(--up)"/><rect x="150" y="80" width="14" height="20" fill="var(--dn)"/><rect x="180" y="98" width="14" height="20" fill="var(--dn)"/>
+                    <rect x="210" y="102" width="14" height="16" fill="var(--up)"/><rect x="240" y="105" width="14" height="48" fill="var(--dn)"/><rect x="270" y="150" width="14" height="16" fill="var(--dn)"/>
+                    <rect x="300" y="160" width="14" height="32" fill="var(--dn)"/><rect x="330" y="180" width="14" height="18" fill="var(--up)"/><rect x="360" y="178" width="14" height="38" fill="var(--dn)"/>
+                    <rect x="390" y="212" width="14" height="16" fill="var(--dn)"/>
+                  </g>
+                  <rect x="410" y="20" width="230" height="280" fill="var(--s3)" opacity=".55"/><text x="420" y="292" fill="var(--ink-3)">not played yet</text>
+                  <polyline points="37,205 67,180 97,152 127,126 157,108 187,110 217,113 247,128 277,150 307,172 337,184 367,198 397,214" fill="none" stroke="var(--hold)" stroke-width="1.6"/>
+                  <line x1="150" x2="410" y1="68" y2="68" stroke="var(--stop)" stroke-dasharray="4 3"/><text x="156" y="60" fill="var(--stop)">SL 3846.95 · setup high</text>
+                  <line x1="270" x2="410" y1="150" y2="150" stroke="var(--ink-2)"/><text x="276" y="143" fill="var(--ink-2)">Entry 3832.88</text>
+                  <line x1="270" x2="410" y1="230" y2="230" stroke="var(--go)" stroke-dasharray="4 3"/><text x="276" y="246" fill="var(--go)">Target 3818.81 · 1R</text>
+                  <g font-weight="700"><circle cx="127" cy="80" r="9" fill="var(--violet)"/><text x="123.5" y="84" fill="var(--bg)">1</text>
+                    <circle cx="247" cy="92" r="9" fill="var(--violet)"/><text x="243.5" y="96" fill="var(--bg)">2</text>
+                    <circle cx="277" cy="180" r="9" fill="var(--violet)"/><text x="273.5" y="184" fill="var(--bg)">3</text>
+                    <circle cx="307" cy="206" r="10" fill="var(--hold)"/><text x="303.5" y="210" fill="var(--bg)">4</text></g>
+                  <line x1="410" x2="410" y1="20" y2="300" stroke="var(--hold)" stroke-width="1.5"/>
+                  <text x="20" y="320" fill="var(--ink-3)">05:09</text><text x="230" y="320" fill="var(--ink-3)">05:18</text><text x="390" y="320" fill="var(--ink-3)">05:27</text><text x="560" y="320" fill="var(--ink-3)">05:44</text>
+                </g>
+              </svg></div>
+              <div class="player">
+                <span class="btn">⏮ Step 1</span><span class="btn pri">❚❚ Pause</span><span class="btn">×1</span><span class="btn">×4</span><span class="btn">×16</span>
+                <div class="steps"><span class="d done">1</span><span class="l done"></span><span class="d done">2</span><span class="l done"></span><span class="d done">3</span><span class="l done"></span><span class="d now">4</span><span class="l"></span><span class="d">5</span></div>
+                <span class="btn">Whole trade</span>
+              </div>
+              <div class="playing">▶ Playing · step 4 of 5 · In the trade · Thu 10 Dec · 05:24 IST</div>
+            </div>
+            <aside class="side">
+              <div class="result"><span class="r">+0.95R</span><span class="t">SELL · target hit 05:44 · 13.30 pts after fees</span></div>
+              <div class="tabs"><span class="on">Steps</span><span>The strategy</span><span>Details</span></div>
+              <div class="steplist">
+                <div><span class="n">1</span><span class="tm">05:09</span><span><b>Gap starts</b> · low 3840.39 is 1.49 above the EMA5</span></div>
+                <div><span class="n">2</span><span class="tm">05:18</span><span><b>Return candle</b> · closed 3834.96, 51 % below the EMA</span></div>
+                <div><span class="n">3</span><span class="tm">05:21</span><span><b>Confirmed</b> · closed 3832.88 · 🔔 phone rang</span></div>
+                <div class="now"><span class="n">4</span><span class="tm">05:24</span><span><b>In the trade</b> · sell at 3832.88 · SL 3846.95</span></div>
+                <div style="opacity:.45"><span class="n">5</span><span class="tm">05:44</span><span><b>Target hit</b> · 3818.81 · +0.95R</span></div>
+              </div>
+              <div class="pc">
+                <div class="pro"><h4>Strengths</h4><ul><li>Positive in every gold test period</li><li>Mechanical: one confirm candle</li></ul></div>
+                <div class="con"><h4>Weaknesses</h4><ul><li>Holdout PF only 1.05</li><li>Fails on silver</li></ul></div>
+              </div>
+              <dl class="kv">
+                <dt>Paper record</dt><dd>gold since 1 Nov 2026 (from the Strategies page)</dd>
+                <dt>Rule</dt><dd>gap ≥ 1 pt · return ≥ 45 % body · confirm 0.35 · SL setup high + 1 · target 1R</dd>
+                <dt>Bias then</dt><dd>the setup's 1D / 4H / 1H / 15M labels from the bias record (doc 106)</dd>
+                <dt>Spec</dt><dd>doc 47 §10.19 · library entry ema5-snapback</dd>
+              </dl>
+            </aside>
+          </div>
+        </div>
+        <p class="cap">Laptop pane (regular look). Same parts, side by side. "● Live now" leaves the story for the live chart.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>3 · What changes, and what stays where it is</h2>
+    <div class="gone">
+      <div><b><span class="ok">✓</span> Opens in Replay</b>A story link (Telegram, Strategies page, the Analysis list, a Trading chip) always opens Replay at step 1, playing is one tap. A trade still open shows "● Live now" to follow it live.</div>
+      <div><b><span class="ok">✓</span> Play bar under the chart</b>Pause / Play, speed, the step dots and "Whole trade" sit under the chart on every pane, never inside a sheet you have to open.</div>
+      <div><b><span class="ok">✓</span> The strategy, every time</b>Every story names its strategy and version on top, and its tabs give Steps, The strategy (strengths, weaknesses, record) and Details (rule, bias, spec).</div>
+      <div><b><span class="x">✕</span> Not in Story</b>The live bias strip, the level footer, other markets' setup cards, Alert here / Size, Asia lines and every fact that is not part of this trade.</div>
+      <div><b><span class="ok">✓</span> One template</b>All six markets and both looks use the same chart page; only the strategy's data changes. NIFTY's RSI 52/32 keeps its option parts in Details.</div>
+      <div><b><span class="ok">✓</span> Leaving Story</b>The switch goes to Analysis or Trading; ↩ List goes back to the list the story came from.</div>
+    </div>
+  </section>
+
+  <section>
+    <h2>4 · Your decisions</h2>
+    <div class="q">
+      <div><b>A.</b> Strengths and weaknesses: I write them once per strategy in its registry entry (2 to 4 each, from its research numbers), and the Strategies page shows the same lines. Or you write them yourself. <b>Recommended: I draft, you correct.</b></div>
+      <div><b>B.</b> Icons: 🔬 Analysis · 📖 Story · 🎯 Trading (🔬 and 🎯 are already on the toggle today). <b>Recommended: keep these.</b></div>
+      <div><b>C.</b> A story link for a trade that is still open: Replay from step 1 with "● Live now" (as drawn), or open live at the current step. <b>Recommended: Replay from step 1.</b></div>
+    </div>
+  </section>
+</div>

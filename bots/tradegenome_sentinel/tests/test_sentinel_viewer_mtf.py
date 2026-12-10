@@ -343,7 +343,9 @@ def test_the_page_loads_mtf_js_and_renders_the_panel_from_the_replay_instant():
     # regime-0.2 rows win; regime-0.4 extras (1M / 3M / 1D, doc 72) sit beside regime-0.3, never over it
     assert "const regime = { ...(ready ? { ...m.regime, ...(m.regime_x || {}) } : {}), ...S.day.regime };" in block
     assert "MTF.flips(rd.day.regime, S.asOf, MTF.COVERED)" in block and "selectTfFromPanel(r.dataset.tf)" in block
-    assert "Date.now" not in block and "Date.now" not in MTF_JS.read_text(encoding="utf-8")
+    # the panel and the trader view read the replay instant only; the command bar after them (doc 73) is the live clock
+    panel = app[app.index("// ---- Multi-timeframe regime panel"):app.index("// ---- Command bar (doc 73)")]
+    assert "Date.now" not in panel and "Date.now" not in MTF_JS.read_text(encoding="utf-8")
     assert "S.cands" not in block and "S.p6" not in block  # replay-only overlays stay out of the panel
     assert "renderRegime();" in app[app.index("function render()"):app.index("function renderRegime()")]
 
