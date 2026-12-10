@@ -138,6 +138,5 @@ disagree (owner: Telegram said "ready, enter" while the chart still said "ready 
 - ● Live (or Play) pressed while the story's Replay day is still loading wins: the late day is dropped (`loadDay(…, wanted)`), and
   until the chart's paper card has answered, an open paper position's box says "Loading the live prices…" instead of
   replay numbers (story.js `posHtml`). Journey J9 checks the box = the card by waiting for the same read (≤ 25 s).
-- **Owner 10 Dec 2026 15:24 IST: he likes the NUMBERED MARKS ON THE CHART as they are today.** Any learning analysis
-  (mockup 108 ①–⑦, decisions A/B) is added in that same form (a few more numbered marks, e.g. "Fed high 3857",
-  "lower high"), not as a separate report. Not built yet: waits for the owner's go.
+- **Owner 10 Dec 2026 17:00 IST: NO extra learning marks.** The chart keeps only the strategy's numbered steps as today (entry, exit, …), always clear; each trade is told as a simple story a layman understands. Learning marks are dropped (not planned).
+  (15:24 IST he had said he likes the numbered marks as they are; the 17:00 IST correction makes that the whole rule.)
