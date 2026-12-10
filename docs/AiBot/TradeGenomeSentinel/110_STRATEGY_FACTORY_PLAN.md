@@ -55,6 +55,20 @@ changed fingerprint, writing `storage/bot-sentinel/stats/<id>__<market>.pickle` 
 (`tracker.SOURCE = "job"`); a missing answer is "pending" (503 on the detail page), never computed in the viewer.
 Engines outside the alert state (ngfvg, rsi5232) refresh at most hourly. Test: `test_viewer_reads_the_stats_job_answer_and_never_computes`.
 
+LIVE 10 Dec 2026: job started 22:59 IST (first run: all 12 strategy × market in ~28 s at nice 10), viewers rolled by
+the Feed Guard 23:00–23:04 IST, no traceback, health ok. Before → after (5–10 min each):
+
+| | Before (22:49–22:59) | After (23:08–23:13) |
+|---|---|---|
+| Gold viewer memory | 1.94–2.02 GB (+~600 MB per tracker refresh) | 1.38 GB |
+| Gold viewer CPU | 12.3 s/min | 12.1 s/min (the tracker ran every 10 min, now never) |
+| `/api/strategies` | 0.09–0.36 s | 0.01 s |
+| All viewers | 7.3 GB | 5.9 GB; free memory 5.1 → 6.3 GB |
+| strategy-stats job | — | 195 MB, idle between changes (62 s CPU in its first 15 min) |
+
+The job recomputed everything twice more during the viewer roll (23:02, 23:03 IST: its inputs changed as the viewers
+started), then nothing for 10 min with no trade change.
+
 ## 5 · Tiers, backtest queue, public page, clean-up
 
 - Tiers: paper (candle close, cheap, every strategy) → One-click (Telegram card + PIN) → Auto (per-tick watch, trail,
