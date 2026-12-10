@@ -228,15 +228,17 @@ const Story = (() => {
     // right after a viewer restart the day's facts take a few minutes to build (503): say so, retry, then play
     let ok = false;
     for (let i = 0; i < 40 && st && st.id === keep.id && run === replayRun; i++) {
-      ok = await loadDay(d, start / 1000 + 60);
-      if (ok) break;
+      // ● Live, or Play (a story link: Play pressed before its day arrived plays the story itself), while the day loads: the
+      // trader's tap wins and the late day is dropped
+      ok = await loadDay(d, start / 1000 + 60, false, () => run === replayRun && (play || !S.timer));
+      if (ok || run !== replayRun || (!play && S.timer)) break;
       cover(`Replay is getting ready (the day is being prepared on the server). Trying again… ${i ? `(${i * 10} s)` : ""}`);
       const pn = document.querySelector("#storypanel .stbtns");
       if (pn && !pn.querySelector(".stwait")) pn.insertAdjacentHTML("beforeend", '<span class="stwait">Replay is getting ready… it starts by itself.</span>');
       await new Promise((r) => setTimeout(r, 10000));
     }
     cover(null);
-    if (run !== replayRun) return;
+    if (run !== replayRun || (!play && S.timer)) return;
     if (ok) {
       st = keep; st.sel = null; S.view = "story"; document.body.classList.add("story");
       if (S.tf !== st.story.tf) selectTfFromPanel(st.story.tf);
@@ -664,6 +666,10 @@ const Story = (() => {
     if (!P) return "";
     const lp = livePaper();
     if (lp) return livePosHtml(P, lp);
+    // ● Live on a running paper trade before the chart's paper card has answered (it reads every 20 s): say so, never the
+    // replay maths at the chart clock for a moment (owner 10 Dec 2026, mockup 108 journeys)
+    if (S.mode === "live" && S.exch && P.end_ms == null && !S.paper)
+      return `<div class="stpos" id="stpos"><div class="stposh">POSITION · now</div><p class="stfoot">Loading the live prices of this paper trade…</p></div>`;
     const t = Math.min(S.asOf * 1000 + 60000, Date.now()), lot = P.lot;
     if (t < P.start_ms) return `<div class="stpos" id="stpos"><div class="stposh">POSITION · at ${esc(when(t))}</div><p class="stfoot">Not in the trade yet: it opens ${esc(when(P.start_ms + 60000))}.</p></div>`;
     const ended = P.end_ms != null && t >= P.end_ms;
@@ -755,7 +761,7 @@ const Story = (() => {
 
   function updatePos() {  // on every chart draw: the box follows the replay clock (only rebuilt when the minute changes)
     if (!on() || !st.story.position) return;
-    const lp = livePaper(), el = document.getElementById("stpos"), k = `${Math.floor(S.asOf / 60)}|${lp ? lp.net_inr : ""}`;
+    const lp = livePaper(), el = document.getElementById("stpos"), k = `${Math.floor(S.asOf / 60)}|${S.mode}|${S.paper ? 1 : 0}|${lp ? lp.net_inr : ""}`;
     if (!el || k === posKey) return;
     posKey = k;
     el.outerHTML = posHtml(st.story);

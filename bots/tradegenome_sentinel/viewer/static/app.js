@@ -4752,11 +4752,14 @@ function setAsOfSec(t) {
 
 // `at`: start the replay clock there instead of at the end of the day. Gated days come from the loaded snapshot
 // (/api/day, unchanged); days after the gated dataset come from the live source (/api/live/day).
-async function loadDay(d, at = null, needSession = false) {
+// wanted (optional): asked once the day has arrived; false = the trader moved on meanwhile (● Live in a story still
+// loading its Replay day, owner 10 Dec 2026), so the day is dropped and the current view kept
+async function loadDay(d, at = null, needSession = false, wanted = null) {
   const src = Replay.sourceFor(d, S.meta.live.gated_last_day, S.meta.live.enabled);
   let day;
   try { day = await (await fetch(src === "live" ? `/api/live/day?date=${d}` : `/api/day?date=${d}`)).json(); }
   catch (e) { day = { error: "The viewer server did not answer; is it still running?" }; }
+  if (wanted && !wanted()) return false;
   S.loadErr = !!day.error;
   if (day.error) { $("pickmsg").textContent = `Could not open ${d}: ${day.error}`; return false; }  // current view kept
   // Play going on into the next day (owner 7 Dec 2026): a day without a session (weekend, holiday) is skipped unseen,

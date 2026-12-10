@@ -127,3 +127,17 @@ Every journey also fails on any page error. Run before and after every viewer de
 every 10 s until it ends (then every 30 s once entered; nothing once ended), so the chart and the Telegram card never
 disagree (owner: Telegram said "ready, enter" while the chart still said "ready if ≤ …").
 
+## 6 · Three views in the header; a story opens in Replay (owner 10 Dec 2026, mockup 108 §1–2 + decision C)
+- The header always shows 🔬 Analysis · 📖 Story · 🎯 Trading (`#viewsw` in index.html, app.js `initTradeView`). The
+  chosen view shows its word; on a phone / compact header the others show only their icon. 📖 reopens the last story
+  (`S.lastStory`); with none yet, Analysis → Stories lists this market's stories to pick from.
+- Every story link (`?story=`, also a Telegram link with `mode=live`) opens in REPLAY at the trade's first step with
+  Play one tap away (`Story.openReplay`, `replay(false)`). A step link (`?step_at=` / `?step=`) lands on that step.
+- While a story is open: no live bias strip, level footer (deck), other markets' cards, today strip or the Alert here /
+  Size / Log bar under the chart (index.html `body.story …`). The story panel's ● Live follows the open trade live.
+- ● Live (or Play) pressed while the story's Replay day is still loading wins: the late day is dropped (`loadDay(…, wanted)`), and
+  until the chart's paper card has answered, an open paper position's box says "Loading the live prices…" instead of
+  replay numbers (story.js `posHtml`). Journey J9 checks the box = the card by waiting for the same read (≤ 25 s).
+- **Owner 10 Dec 2026 15:24 IST: he likes the NUMBERED MARKS ON THE CHART as they are today.** Any learning analysis
+  (mockup 108 ①–⑦, decisions A/B) is added in that same form (a few more numbered marks, e.g. "Fed high 3857",
+  "lower high"), not as a separate report. Not built yet: waits for the owner's go.

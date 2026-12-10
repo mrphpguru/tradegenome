@@ -317,7 +317,12 @@ async function journey(name, fn, ctxs) {
       await pg.waitForFunction(() => document.querySelector('#storypanel [data-act="live"]'), null, { timeout: 60000 }).catch(() => {});
       await pg.evaluate(() => { const b = document.querySelector('#storypanel [data-act="live"]'); if (b) b.click(); });
       await pg.waitForFunction(() => S.mode === "live" && S.paper && /POSITION · now/.test((document.getElementById("stpos") || {}).textContent || ""), null, { timeout: 120000 }).catch(() => {});
-      await sleep(25000);  // the paper card's next read lands
+      // the paper card reads every 20 s: wait (up to 25 s) until the box and the card show the same read, not a fixed delay
+      await pg.waitForFunction(() => {
+        const t = (document.getElementById("stpos") || {}).textContent || "", m = /after charges\s*([+−-])₹([\d,]+)/.exec(t);
+        const v = S.paper && S.paper.versions.find((x) => x.status === "open");
+        return m && v && v.net_inr != null && (m[1] === "+" ? 1 : -1) * +m[2].replace(/,/g, "") === Math.round(v.net_inr);
+      }, null, { timeout: 25000, polling: 500 }).catch(() => {});
       const box = await pg.evaluate(() => ({ box: (document.getElementById("stpos") || {}).textContent || "", net: S.paper && (S.paper.versions.find((v) => v.status === "open") || {}).net_inr }));
       const m = /after charges\s*([+−-]₹[\d,]+)/.exec(box.box);
       check(j, m && rup(m[1]) === Math.round(box.net), "the story's box = the card (₹ after charges)", `${m && m[1]} vs ${box.net}`);

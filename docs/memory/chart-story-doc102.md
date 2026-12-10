@@ -1,6 +1,6 @@
 ---
 name: chart-story-doc102
-description: "1 Dec 2026: doc 102 chart story LIVE for all 5 strategies — five phases, numbered marks on candles, NOW sentence, only actions ring; Trading chip; Analysis Stories tab"
+description: "1 Dec 2026: doc 102 chart story LIVE for all 5 strategies — five phases, numbered marks on candles, NOW sentence, only actions ring; Trading chip; Analysis Stories tab; 10 Dec header switch + Replay links; owner likes the numbered marks"
 metadata:
   type: project
 ---
@@ -23,3 +23,6 @@ before going live; its card id = "<engine>|<key>" = its coach key. Related: [[fv
 optional options parts (bet, result, legs, money/RSI charts, words, step `when`/`facts`, `no_bells` for backtest). Related: [[rsi-5232-nifty]].
 
 **Every trade, any age (6 Dec 2026, owner "every trade or number must open in story"):** `<engine>|entry|<entry ms>` tells an old paper or backtest trade from database minutes (server `_story_entry`, doc 102 §3b); the Strategies page makes every number a tap to its trades and every row a story link, with ‹ Prev / Next › / ↩ List in the story (doc 49). New engines must support the entry id.
+
+**10 Dec 2026 (mockup 108 C, owner-approved):** header switch 🔬 Analysis · 📖 Story · 🎯 Trading; every story link opens in Replay with Play visible (also `mode=live`); live strip, deck, other markets' cards and the Alert/Size bar hidden in Story; ● Live in the story wins over a Replay day still loading. Doc 102 §6. On branch `claude/story-header-switch` until the owner says deploy.
+**Owner 10 Dec 15:24 IST: "I like number marked on chart as we have today."** **How to apply:** the story's learning/analysis (mockup 108 A/B) goes onto the chart as a few more numbered marks in the same style, never a separate report panel; don't build it without the owner's go.
