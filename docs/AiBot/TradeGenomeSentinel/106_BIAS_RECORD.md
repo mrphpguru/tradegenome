@@ -73,8 +73,9 @@ are stored. BTC / ETH charts are paused (memory), so their markets sync once the
 - **Grade A / B / C per strategy × market** from its own record (owner 9 Dec: "every instrument and every strategy has
   a different mechanism"): each recipe in `config/setup_grades.json` lists only the facts that held on that cell's own
   backtest AND paper record, picked from one catalog (`context/setup_grade.py CATALOG`: window, bias, trend, trend_or_bias,
-  stop_min, vol; a strategy-specific fact is one new catalog entry). A = all its facts, B = some, C = none. No recipe = "Grade: not set yet" — nothing is borrowed from another market. Stored
-  in `setup_biases.grade`. Only `ema5|xau` has a recipe (9 Dec); each other cell gets one after its own analysis with the owner.
+  stop_min, vol, liq_flow, liq_tp, ema200; a strategy-specific fact is one new catalog entry). A = all its facts, B = some, C = none. No recipe = "Grade: not set yet" — nothing is borrowed from another market. Stored
+  in `setup_biases.grade`. Recipes: `ema5|xau` (9 Dec), `ema5|xag` (10 Dec, provisional); each other cell gets one after its own analysis with the owner.
+- **Grade table and drift alert (owner 10 Dec 2026: "it must be dynamic, and if it starts deviating from its benchmark it must alert, and we need to fix and act"):** the tracker grades every backtest and paper trade with the card's own function and today's recipe (condition `grade`, every non-RSI strategy), so the Strategies page's **Grade A / B / C** card (top of the page: backtest = benchmark · paper · your trades) re-grades at once when a recipe changes. `tracker.grade_checks`: each grade with ≥ 10 paper trades against the backtest's same grade (wins below the binomial range → watch; also losing money where the backtest made money → alert) and grade C beating A per trade (watch); they join the strategy's health. Lens pushes a newly bad grade check once a day from 08:00 IST (`lens/grade_watch.py`) with what to do; the fix (recipe change) is the owner's.
 - **One question:** ✅ Took it / ✋ Skip (with a one-tap reason: busy · my view · bias against · risk / size · other), and
   ▶ Take it (PIN) from the auto job on One-click cells, which records Took itself.
 - **Size by grade (owner 9 Dec 2026, "do it"):** each One-click wallet gets ▶ Full (the panel's risk) and ▶ Half (half

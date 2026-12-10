@@ -439,7 +439,7 @@ async function detail(id, market) {
       `Next steps: backtest it on this market's history, then add a baseline and switch the live engine on.</p></div>`;
   }
   // the first screen: the real things
-  html += healthLine(h) + researchLine(d.market_status, d.market) + `<div class="top">` + (await positionCard(p, s.engine, market)) + numbersCard(b, p, real) +
+  html += healthLine(h) + researchLine(d.market_status, d.market) + gradeCard(d, h) + `<div class="top">` + (await positionCard(p, s.engine, market)) + numbersCard(b, p, real) +
     (await versionsCard(s, market, reg)) + latestCard(p, d, s.engine, market) + `</div>`;
   if (P) html += fold(`${P.label}`, "the period in detail", periodCard(P, b), true);
   // everything else, folded (closed by default; one tap opens)
@@ -514,6 +514,29 @@ async function loadJournal(id, market) {
     (rows ? `<div class="scroll"><table><tr><th>Day</th><th>Version</th><th>Paper · won · net · PF</th><th>Since live</th><th>Bias with / against</th><th>4H with / against</th><th>Liquidity flow with / against</th><th>Your trades of the signals</th><th>Health</th></tr>${rows}</table></div>`
       : '<p class="mute">The first snapshot is stored with the next Monday review.</p>') +
     `<h3>Timeline <small class="mute">(newest first)</small></h3>` + (tl ? `<div class="scroll"><table>${tl}</table></div>` : '<p class="mute">Nothing dated yet.</p>');
+}
+
+// owner 10 Dec 2026: "A: 7 trades, 71% won, +$8.5 … it must be dynamic, and if it starts deviating from its benchmark,
+// alert". Each grade by the CURRENT recipe (config/setup_grades.json): backtest = the benchmark, paper, your trades; the light
+// is the tracker's grade check (grade_checks), the same one Lens pushes.
+function gradeCard(d, h) {
+  const g = (d.by_condition || {}).grade;
+  if (!g || g.error || !d.grade_recipe) return "";
+  const checks = Object.fromEntries(((h && h.checks) || []).filter((c) => c.key.startsWith("grade_")).map((c) => [c.key, c]));
+  const facts = d.grade_recipe.facts.map((f) => esc(f.fact + (f.hours ? ` ${f.hours.join("–")} IST` : f.tfs ? ` ${f.tfs.join(" ")}` : f.in ? ` ${f.tf || "1H"} ${f.in.join("/")}` : f.pts ? ` ≥ ${f.pts} pts` : ""))).join(" · ");
+  const c = (x, f) => (x && x.trades ? tap(`${x.trades} · ${pct(x.win_pct)} · ${usd(x.net_usd)} ›`, f, x.trades) : '<span class="mute">—</span>');
+  const rows = ["A", "B", "C"].map((k) => {
+    const ck = checks[`grade_${k}`];
+    return `<tr><td><span class="light l-${ck ? ck.level : "early"}"></span> <b>${k}</b></td>` +
+      `<td>${c((g.backtest || {})[k], { list: "bt", res: "done", cond: `grade=${k}` })}</td><td>${c((g.paper || {})[k], { list: "paper", res: "done", cond: `grade=${k}` })}</td>` +
+      `<td>${c((g.real || {})[k], { list: "real", cond: `grade=${k}` })}</td></tr>`;
+  }).join("");
+  const off = Object.values(checks).filter((x) => x.level === "watch" || x.level === "alert");
+  return `<div class="card"><h2>Grade A / B / C <small class="mute">${esc(d.grade_recipe.since || "")}${d.grade_recipe.provisional ? " · provisional" : ""}</small></h2>` +
+    `<div class="scroll"><table><tr><th></th><th>Backtest (benchmark)</th><th>Paper</th><th>Your trades</th></tr>${rows}</table></div>` +
+    (off.length ? `<div class="warn">${off.map((x) => esc(x.text)).join("<br>")}<br><b>To do:</b> review this grade's facts on the next data; any recipe change needs your OK.</div>` : "") +
+    `<p class="mute"><small>Facts: ${facts}. A = all present, B = some, C = none. Graded by today's recipe, so a recipe change re-grades every trade. ` +
+    `Light: a grade is judged after ${10} paper trades against the backtest's same grade.</small></p></div>`;
 }
 
 function researchLine(ms, mk) {

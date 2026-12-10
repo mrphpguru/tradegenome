@@ -19,3 +19,8 @@ stored to check it on paper and real trades.
 **How to apply:** a new strategy = add its engine to `alerts/__main__.py BIAS_KINDS` and the four conditions to its
 registry entry; a new market syncs by itself (check `/api/live/status` bias_sync). Never filter on it without a new
 version (doc 81). Doc 106. Related: [[session-analysis-rule]], [[mtf-bias-doc72]], [[strategy-lifecycle]].
+
+10 Dec 2026 (owner): the grade is per strategy × market (`config/setup_grades.json`, gold + silver EMA5 so far), its
+A/B/C table is dynamic on every Strategies page (tracker condition `grade`) and a grade off its backtest benchmark is
+checked (health) and pushed daily by Lens (`lens/grade_watch.py`). A new recipe = owner's OK + a dated study in the
+strategy's research folder. Doc 106 §6.

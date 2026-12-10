@@ -234,7 +234,7 @@ def strategy_lines(c: dict) -> list[str]:
 AS_BACKTEST = {"win_pct": "win rate", "avg_pts": "per trade", "drawdown": "drawdown", "streak": "losing runs",
                "frequency": "trades a week", "stop_size": "stops", "last_20": "last 20"}
 VALUE_NAME = {"above": "▲ ABOVE", "below": "▼ BELOW", "not known": "NOT KNOWN (too few candles then)", "LDN/NY overlap": "LDN/NY OVERLAP"}
-COND_ICON = {"ema200_15m": "📐", "session": "🕒", "bias": "🧭", "bias_4h": "🧭", "bias_1d": "🧭", "vol_1h": "🌊", "liq_flow": "💧", "liq_tp": "💧", "liq_sl": "💧", "liq_last": "💧"}
+COND_ICON = {"ema200_15m": "📐", "session": "🕒", "bias": "🧭", "bias_4h": "🧭", "bias_1d": "🧭", "vol_1h": "🌊", "liq_flow": "💧", "liq_tp": "💧", "liq_sl": "💧", "liq_last": "💧", "grade": "🅰️"}
 FEW = 10
 
 

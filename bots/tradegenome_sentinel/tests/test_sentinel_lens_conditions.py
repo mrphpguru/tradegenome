@@ -45,7 +45,7 @@ def test_every_declared_condition_is_known():
         assert st.get("conditions"), st["id"]
         for cond in st["conditions"]:
             assert cond in tracker.CONDITION_LABELS, (st["id"], cond)
-    assert tracker.find("ema5-snapback")["conditions"] == ["ema200_15m", "session", "bias", "bias_4h", "bias_1d", "vol_1h", "liq_flow", "liq_tp", "liq_sl", "liq_last"]  # doc 106
+    assert tracker.find("ema5-snapback")["conditions"] == ["ema200_15m", "session", "bias", "bias_4h", "bias_1d", "vol_1h", "liq_flow", "liq_tp", "liq_sl", "liq_last", "grade"]  # doc 106
 
 
 def _trade(ms, status, pts):
@@ -128,4 +128,4 @@ def test_versions_newest_first_live_one_with_its_paper_record():
 def test_the_overview_serves_history_and_conditions():
     out = tracker.overview(datetime(2026, 11, 25, tzinfo=UTC), {}, None)
     ema = next(s for s in out["strategies"] if s["id"] == "ema5-snapback")
-    assert ema["conditions"] == ["ema200_15m", "session", "bias", "bias_4h", "bias_1d", "vol_1h", "liq_flow", "liq_tp", "liq_sl", "liq_last"] and ema["history"][0]["version"] == "0.1"
+    assert ema["conditions"] == ["ema200_15m", "session", "bias", "bias_4h", "bias_1d", "vol_1h", "liq_flow", "liq_tp", "liq_sl", "liq_last", "grade"] and ema["history"][0]["version"] == "0.1"

@@ -155,7 +155,58 @@ CONDITION_LABELS.update({"liq_flow": "Liquidity flow (last take)", "liq_tp": "Li
                          "liq_last": "Last liquidity taken"})
 
 
+CONDITION_LABELS["grade"] = "Grade (A / B / C)"  # owner 10 Dec 2026: config/setup_grades.json, the card's own grade
+
+
 _LIQ_CACHE: dict = {}
+
+
+def _liq_vals(trades: list[dict], ctx: dict) -> list[dict | None]:
+    from bots.tradegenome_sentinel.context import liquidity_context as lq
+    key = (ctx["market"], tuple(int(t["entry_ms"]) for t in trades))
+    vals = _LIQ_CACHE.get(key)
+    if vals is None:
+        st = ctx.get("strategy") or {}
+        vals = lq.trade_values(ctx["market"], trades, settings_for(st, ctx["market"]) if st else None)
+        _LIQ_CACHE.clear() if len(_LIQ_CACHE) > 50 else None
+        _LIQ_CACHE[key] = vals
+    return vals
+
+
+GRADE_SNAP_FACTS = {"bias", "trend", "trend_or_bias", "vol"}
+
+
+def grade_values(trades: list[dict], ctx: dict) -> list[str | None]:
+    """Each trade's grade by its strategy × market recipe, with the very function the card uses (context/setup_grade.py),
+    from the facts as known at its entry: the bias record, the chart's liquidity, the 15M EMA200 side. "not set" without
+    a recipe. Always the current recipe, so a changed recipe re-grades the backtest and paper at once."""
+    from bots.tradegenome_sentinel.context import setup_grade as G
+    st = ctx.get("strategy") or {}
+    r = G.recipe(st.get("engine"), ctx["market"])
+    if not r or not r.get("facts"):
+        return ["not set"] * len(trades)
+    need = {f.get("fact") for f in r["facts"]}
+    snaps = {}
+    if need & GRADE_SNAP_FACTS:
+        from bots.tradegenome_sentinel.alerts import store
+        from bots.tradegenome_sentinel.context import bias_record as br
+        snaps = br.snaps_at(store.MARKETS[ctx["market"]].pair, sorted({int(t["entry_ms"]) for t in trades}))
+    liq = _liq_vals(trades, ctx) if need & {"liq_flow", "liq_tp"} else [None] * len(trades)
+    e200: dict = {}
+    if "ema200" in need:
+        if ctx.get("ema200_values") is not None:
+            e200 = {int(k): v for k, v in ctx["ema200_values"].items()}
+        elif ctx.get("ema200_minutes"):
+            e200 = ema5.ema200_sides(ctx["ema200_minutes"], [t["entry_ms"] for t in trades])
+    out = []
+    for t, lv in zip(trades, liq):
+        ms = int(t["entry_ms"])
+        tr = None if lv is None else {k: (None if lv[k] == "none" else lv[k]) for k in ("flow", "tp")}
+        side = e200.get(ms)
+        g = G.grade(st.get("engine"), ctx["market"], t.get("side"), ms, float(t["risk_pts"]) if t.get("risk_pts") else None,
+                    snaps.get(ms), {"trade": tr} if tr else None, {"side": side} if side else None)
+        out.append(g["grade"] if g else None)
+    return out
 
 
 def condition_values(cond: str, trades: list[dict], ctx: dict) -> list[str | None]:
@@ -164,15 +215,10 @@ def condition_values(cond: str, trades: list[dict], ctx: dict) -> list[str | Non
     if cond == "ema200_15m":
         sides = ema5.ema200_sides(ctx.get("ema200_minutes") or {}, [t["entry_ms"] for t in trades])
         return [sides.get(t["entry_ms"]) for t in trades]
+    if cond == "grade":
+        return grade_values(trades, ctx)
     if cond in LIQ_CONDS:
-        from bots.tradegenome_sentinel.context import liquidity_context as lq
-        key = (ctx["market"], tuple(int(t["entry_ms"]) for t in trades))
-        vals = _LIQ_CACHE.get(key)
-        if vals is None:
-            st = ctx.get("strategy") or {}
-            vals = lq.trade_values(ctx["market"], trades, settings_for(st, ctx["market"]) if st else None)
-            _LIQ_CACHE.clear() if len(_LIQ_CACHE) > 50 else None
-            _LIQ_CACHE[key] = vals
+        vals = _liq_vals(trades, ctx)
         k = cond[4:]
         return [None if v is None else v[k] for v in vals]
     if cond in BIAS_CONDS:
@@ -246,6 +292,9 @@ def backtest_by(cond: str, st: dict, market: str, base_full: dict | None, lots=N
         return split(trades, session, lots, dp)
     if cond in BIAS_CONDS or cond in LIQ_CONDS:
         return split_values(trades, condition_values(cond, trades, {"market": market, "strategy": st}), lots, dp)
+    if cond == "grade":
+        return split_values(trades, grade_values(trades, {"market": market, "strategy": st,
+                                                          "ema200_values": _file_values(st, market, base_full).get("ema200_15m") or {}}), lots, dp)
     p = conditions_path(st, market)
     if p is None or not p.exists():
         return None
@@ -306,19 +355,30 @@ def tag(rows: list[dict], market: str, key: str = "entry_ms", conds: dict | None
     return out
 
 
+def _file_values(st: dict, market: str, base_full: dict | None) -> dict:
+    """condition → {entry_ms: value} from the conditions file, only when built from this very baseline."""
+    p = conditions_path(st, market)
+    if base_full is None or p is None or not p.exists():
+        return {}
+    got = json.loads(p.read_text(encoding="utf-8"))
+    return dict(got.get("values", {})) if got.get("baseline_sha256") == base_full["data"].get("sha256") else {}
+
+
 def backtest_conds(st: dict, market: str, base_full: dict | None) -> dict:
     """condition → {entry_ms: value} for the backtest trades, from the conditions file built from this very baseline."""
-    p = conditions_path(st, market)
-    out = {}
-    if base_full is not None and p is not None and p.exists():
-        got = json.loads(p.read_text(encoding="utf-8"))
-        out = dict(got.get("values", {})) if got.get("baseline_sha256") == base_full["data"].get("sha256") else {}
+    out = _file_values(st, market, base_full)
     if base_full is not None:
         trades = [t for t in base_full["trades"] if t.get("entry_ms")]
         for cond in [c for c in st.get("conditions") or [] if c in BIAS_CONDS or c in LIQ_CONDS]:
             try:
                 out[cond] = {str(t["entry_ms"]): v for t, v in zip(trades, condition_values(cond, trades, {"market": market, "strategy": st}))}
             except Exception:  # noqa: BLE001 - the store may be away: those trades stay unlabelled
+                pass
+        if "grade" in (st.get("conditions") or []):
+            try:
+                out["grade"] = {str(t["entry_ms"]): v for t, v in zip(trades, grade_values(
+                    trades, {"market": market, "strategy": st, "ema200_values": out.get("ema200_15m") or {}}))}
+            except Exception:  # noqa: BLE001
                 pass
     return out
 
@@ -965,7 +1025,43 @@ def period_view(st: dict, market: str, out: dict, raw: dict | None, per) -> dict
 
 # ---- health ---------------------------------------------------------------------------------------------------------
 
-def health(base: dict, live: dict, live_trades: list[dict], settings_ok: bool, gap: dict | None) -> dict:
+GRADE_MIN = 10  # paper trades in a grade before its record is judged against the backtest's same grade
+
+
+def grade_checks(g: dict | None) -> list[dict]:
+    """Owner 10 Dec 2026: each grade's paper record against its own benchmark (the backtest's same grade), and the order
+    of the grades; a check that turns watch / alert is pushed by Lens (grade watch) with what to do."""
+    out = []
+    if not g or g.get("error"):
+        return out
+    paper, bt = g.get("paper") or {}, g.get("backtest") or {}
+    rec = lambda x: f"{x['trades']} · {x['win_pct']:.0f} % won · ${x['net_usd']:+.2f}"
+    for k in ("A", "B", "C"):
+        x, y = paper.get(k), bt.get(k)
+        if not x or not y or not y.get("trades"):
+            continue
+        n = x["trades"]
+        if n < GRADE_MIN:
+            out.append({"key": f"grade_{k}", "level": "early", "text": f"Grade {k}: {rec(x)} on paper, fewer than {GRADE_MIN}; backtest {rec(y)}.",
+                        "short": f"Grade {k}: too few to judge"})
+            continue
+        p0 = y["win_pct"] / 100
+        lo = 100 * (p0 - 1.96 * math.sqrt(p0 * (1 - p0) / n))
+        low_win, lost = x["win_pct"] < lo, (y.get("net_usd") or 0) > 0 and (x.get("net_usd") or 0) < 0
+        level = "alert" if low_win and lost else "watch" if low_win or lost else "ok"
+        what = (" Wins below the backtest range and losing money where the backtest made money." if level == "alert"
+                else " Wins below the backtest range." if low_win else " Losing money where the backtest made money." if lost else "")
+        out.append({"key": f"grade_{k}", "level": level,
+                    "text": f"Grade {k}: paper {rec(x)}; benchmark (backtest grade {k}) {rec(y)}, wins expected ≥ {max(lo, 0):.0f} % for {n} trades.{what}",
+                    "short": f"📉 Grade {k} off its benchmark" if level != "ok" else f"Grade {k} as benchmark"})
+    a, c = paper.get("A"), paper.get("C")
+    if a and c and a["trades"] >= GRADE_MIN and c["trades"] >= GRADE_MIN and (a.get("avg_pts") or 0) < (c.get("avg_pts") or 0):
+        out.append({"key": "grade_order", "level": "watch", "text": f"Grade C ({rec(c)}) is doing better per trade than grade A ({rec(a)}) on paper: "
+                    "the grade is not sorting the trades.", "short": "🔀 Grade C beating grade A"})
+    return out
+
+
+def health(base: dict, live: dict, live_trades: list[dict], settings_ok: bool, gap: dict | None, grades: dict | None = None) -> dict:
     """Checks of paper against backtest (and real against paper), each ok / early / watch / alert with a plain fact and a
     short label for small screens (Lens, Telegram; owner 25 Nov 2026: readable at a glance)."""
     checks = []
@@ -1033,6 +1129,7 @@ def health(base: dict, live: dict, live_trades: list[dict], settings_ok: bool, g
             add("result_gap", "early" if few else "watch" if g < -1 else "ok", f"Your linked trades made {g:+} pts a trade compared with the rule's paper trade "
                 f"(${gap['result_gap_usd']:+.2f} at 0.40 lots).",
                 f"👤 You {g:+} pts a trade vs the rule")
+    checks += grade_checks(grades)
     worst = max((LEVELS.index(c["level"]) for c in checks if c["level"] != "early"), default=0)
     if worst == LEVELS.index("ok") and n < EARLY:
         worst = LEVELS.index("early")
@@ -1103,6 +1200,8 @@ def detail(sid: str, market: str, now: datetime, live_dir: Path | None, live_all
     if "ema200_15m" in (st.get("conditions") or []) and live_dir is not None:
         ctx["ema200_minutes"] = ema5.recent_minutes(now, days=days + ema5.EMA200_DAYS, root=live_dir)
     out["by_condition"] = by_condition(st, fwd, out["baseline"], ctx, lots, dp)
+    from bots.tradegenome_sentinel.context import setup_grade
+    out["grade_recipe"] = setup_grade.recipe(st["engine"], market)
     out["paper"]["setups"] = tag(out["paper"]["setups"], market, conds=paper_conds(st, taken(rows), ctx))
     out["settings"] = {"ok": not diffs, "diffs": diffs, "live": live_settings}
     real, gap, links, off = None, None, {}, []
@@ -1132,7 +1231,7 @@ def detail(sid: str, market: str, now: datetime, live_dir: Path | None, live_all
                     v["real"] = real_by(cond, candidates, links, ctx)
                 except Exception as e:  # noqa: BLE001
                     v["real_error"] = f"{type(e).__name__}: {e}"[:160]
-    out["health"] = health(base["stats"], out["paper"]["stats"], fwd, not diffs, gap)
+    out["health"] = health(base["stats"], out["paper"]["stats"], fwd, not diffs, gap, (out.get("by_condition") or {}).get("grade"))
     # doc 76: the session table, the same for every strategy (backtest · paper · live · your trades by session)
     try:
         from bots.tradegenome_sentinel.strategies import sessions as sess_mod

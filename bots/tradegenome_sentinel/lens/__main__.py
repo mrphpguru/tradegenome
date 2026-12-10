@@ -2,7 +2,8 @@
 
 Its own bot (SENTINEL_LENS_TELEGRAM_TOKEN in bots/tradegenome_sentinel/.env), so it never reads the trade bot's
 messages (Telegram lets one process read a bot). Answers only the owner's chat (SENTINEL_TELEGRAM_CHAT_ID); every
-other chat gets nothing. Pull only: it sends nothing unless asked. Read-only.
+other chat gets nothing. Pull only: it sends nothing unless asked, except the weekly review and the daily grade watch
+(lens/grade_watch.py). Read-only.
 """
 from __future__ import annotations
 
@@ -128,6 +129,22 @@ def weekly_review(me, st: dict) -> None:
     STATE.write_text(json.dumps(st), encoding="utf-8")
 
 
+def grade_watch(me, st: dict) -> None:
+    """Owner 10 Dec 2026: a grade off its benchmark is pushed once a day (lens/grade_watch.py). A failure is tried again
+    the next day; it never stops the poll loop."""
+    from bots.tradegenome_sentinel.lens import grade_watch as gw  # noqa: PLC0415
+    before = st.get("grade_day")
+    try:
+        got = gw.run(me.say, me.src, st, me.clock())
+        if got:
+            log("grade watch sent", len(got))
+    except Exception as e:  # noqa: BLE001
+        st["grade_day"] = before
+        log("grade watch failed:", type(e).__name__, str(e)[:200])
+    if st.get("grade_day") != before:
+        STATE.write_text(json.dumps(st), encoding="utf-8")
+
+
 def main() -> int:
     token, chat = config()
     if not token or not chat:
@@ -157,6 +174,7 @@ def main() -> int:
                 except Exception as e:  # noqa: BLE001 - one bad update must not stop the next
                     log("update failed:", type(e).__name__, str(e)[:200])
             weekly_review(me, st)
+            grade_watch(me, st)
         except urllib.error.HTTPError as e:
             failures += 1
             asked = None
