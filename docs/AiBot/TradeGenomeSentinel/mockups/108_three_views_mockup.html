@@ -21,7 +21,7 @@
 * { box-sizing: border-box; }
 html, body { overflow-x: clip; }
 body { margin: 0; background: var(--frame); color: var(--ink); font: 14px/1.45 var(--sans); }
-.wrap { max-width: 1500px; margin: 0 auto; padding-block: 20px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 24px; }
+.wrap { max-width: 1500px; margin: 0 auto; padding-block: 20px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
 h1 { font-size: 1.35rem; margin: 0; text-wrap: balance; }
 h2 { font-size: 1rem; margin: 0 0 8px; text-wrap: balance; }
 .lead { color: var(--ink-2); max-width: 75ch; margin: 6px 0 0; }
@@ -29,7 +29,7 @@ h2 { font-size: 1rem; margin: 0 0 8px; text-wrap: balance; }
 .note { background: var(--s1); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; }
 .note ul, .note ol { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 4px; }
 .cols { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
-.cols > * { min-width: 0; }
+.cols > * { min-width: 0; max-width: 100%; }
 .cap { font-size: 12px; color: var(--ink-3); margin-top: 6px; }
 
 /* ---- the app frame (phone pane < 760 px look, laptop pane regular look) ---- */
@@ -104,21 +104,41 @@ h2 { font-size: 1rem; margin: 0 0 8px; text-wrap: balance; }
 .q { display: grid; gap: 8px; }
 .q > div { background: var(--s1); border: 1px solid var(--rule); border-radius: 10px; padding: 10px 14px; }
 .q b { color: var(--accent); }
+.lesson { background: var(--accent-bg); border-radius: 8px; padding: 9px 11px; font-size: 13px; display: grid; gap: 4px; }
+.lesson b { color: var(--ink); }
+.sec { display: grid; gap: 6px; }
+.sec h3 { margin: 0; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-3); }
+.grade { display: flex; flex-wrap: wrap; gap: 4px; font-size: 12px; }
+.grade span { padding: 2px 7px; border-radius: 6px; background: var(--s2); border: 1px solid var(--rule); }
+.grade .y { color: var(--go); } .grade .n { color: var(--stop); }
+.why { display: grid; gap: 4px; font-size: 12px; }
+.why .row { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 5px 8px; border-radius: 6px; background: var(--s2); }
+.why .row small { grid-column: 1 / -1; color: var(--ink-3); font: 500 11px/1.35 var(--mono); }
+.eff { font: 600 10.5px/1.2 var(--mono); padding: 2px 6px; border-radius: 5px; white-space: nowrap; align-self: start; }
+.eff.up { background: var(--go-bg); color: var(--go); } .eff.dn { background: var(--stop-bg); color: var(--stop); } .eff.mx { background: var(--hold-bg); color: var(--hold); }
+.whatif { display: grid; gap: 3px; font-size: 12.5px; }
+.whatif div { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px dashed var(--rule); padding: 3px 0; }
+.whatif span:last-child { font: 600 12px/1.3 var(--mono); white-space: nowrap; }
+.idea { border: 1px solid var(--accent); border-radius: 8px; padding: 9px 11px; font-size: 12.5px; display: grid; gap: 6px; }
+.idea .acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.mynote { border: 1px dashed var(--rule-2); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; color: var(--ink-3); }
+.ask { display: flex; gap: 6px; } .ask .in { flex: 1; border: 1px solid var(--rule-2); border-radius: 8px; padding: 6px 9px; font-size: 12.5px; color: var(--ink-3); background: var(--s2); min-width: 0; }
+.mini .btn { padding: 4px 8px; }
 @media (max-width: 420px) { .pc { grid-template-columns: 1fr; } }
 </style>
 
 <div class="wrap">
   <header>
     <div class="eyebrow">Mockup 108 · for the owner's yes before building</div>
-    <h1>Analysis, Story and Trading: three views, one switch</h1>
-    <p class="lead">Today a story opened from a link stays in LIVE, so Play and Replay are hidden and the live bias strip, the level footer, the other markets' cards and "Alert here / Size" sit on top of it. This mockup separates the three views. The example is a real trade: the gold EMA5 snap-back sell of 10 Dec 2026, entered 05:24 IST at 3832.88, target 3818.81 hit, +0.95R.</p>
+    <h1>Story view: learn from every trade, one by one</h1>
+    <p class="lead">Today a story opened from a link stays in LIVE, so Play and Replay are hidden and the live bias strip, the level footer, the other markets' cards and "Alert here / Size" sit on top of it. Version 2 (owner, 10 Dec 13:09 IST: "Story view is not for enjoying the replay … a learning and optimisation place: why it succeeded, why it failed, what we should have done, what notes we keep for research"). Every line below is worked out from this trade and its strategy's own record (backtest, paper, real); nothing is fixed text. The example is a real trade: the gold EMA5 snap-back sell of 10 Dec 2026, entered 05:24 IST at 3832.88, target hit, +0.95R. Its alert was never answered.</p>
   </header>
 
   <section>
     <h2>1 · The three views, always named in the header</h2>
     <div class="views">
       <div><span class="ic">🔬</span> <b>Analysis</b><p>Study the market: every fact, zone and level, named. The Stories tab lists each strategy's stories to learn from. Live or Replay.</p></div>
-      <div><span class="ic">📖</span> <b>Story</b><p>One trade of one strategy, start to end. Always opens in Replay at the trade's first step, with Play. Shows the strategy's strengths, weaknesses and details. Nothing else on the chart.</p></div>
+      <div><span class="ic">📖</span> <b>Story</b><p>Learn from one trade: why it won or lost, what else we could have done, which idea it adds to the strategy's research. The chart shows only this trade, in Replay.</p></div>
       <div><span class="ic">🎯</span> <b>Trading</b><p>Act now: price, your position, the live setups as chips (tap a chip to open its Story). Live only.</p></div>
     </div>
     <p class="cap">The header's one 🔬 toggle (it cycles Analysis ⇄ Trading today and has no Story) becomes a three-part switch. On a phone pane only the chosen view shows its word, so the header stays one row.</p>
@@ -190,15 +210,27 @@ h2 { font-size: 1rem; margin: 0 0 8px; text-wrap: balance; }
           <div class="playing">▶ Playing · step 4 of 5 · In the trade · Thu 10 Dec · 05:24</div>
           <div class="sheet">
             <div class="result"><span class="r">+0.95R</span><span class="t">SELL · target hit 05:44 · 13.30 pts after fees</span></div>
-            <div class="tabs"><span>Steps</span><span class="on">The strategy</span><span>Details</span></div>
-            <div class="pc">
-              <div class="pro"><h4>Strengths</h4><ul><li>Positive in every gold test period (development, validation, holdout)</li><li>Clear, mechanical entry: one confirm candle, no judgement</li><li>Small stop from the setup high</li></ul></div>
-              <div class="con"><h4>Weaknesses</h4><ul><li>Edge is small after development: holdout PF 1.05</li><li>Fails on silver (random direction as good in 30 % of runs)</li><li>Sells only; 3M noise around news</li></ul></div>
-            </div>
-            <p class="src">From the strategy's library entry: verdict and evidence (registry), paper record since 1 Nov 2026.</p>
+            <div class="lesson"><span><b>Lesson:</b> the setup was right and the money was left on the table. The alert at 05:21 got no answer; 22 alerts have gone unanswered since 1 Nov (+0.67R together).</span></div>
+            <div class="sec"><h3>Grade B · 2 of the 4 things that pay in this record</h3>
+              <div class="grade"><span class="y">✓ stop 14.07 ≥ 13</span><span class="y">✓ flow with the sell</span><span class="n">✕ 05:24, not 18–22 IST</span><span class="n">✕ 1D sideways, 4H against</span></div></div>
+            <div class="sec"><h3>Why it worked</h3>
+              <div class="why">
+                <div class="row"><span>1H volatility: expansion</span><span class="eff up">helped</span><small>backtest 100 trades +3.56 pts · paper 34 +2.71 pts</small></div>
+                <div class="row"><span>Nothing behind the SL (liquidity clear)</span><span class="eff up">helped</span><small>backtest 408 +0.81 pts · paper 99 +1.77 pts</small></div>
+                <div class="row"><span>After-hours entry</span><span class="eff mx">unclear</span><small>backtest 36 −1.56 pts · paper 7 +4.68 pts (too few)</small></div>
+              </div></div>
+            <div class="sec"><h3>What we could have done</h3>
+              <div class="whatif">
+                <div><span>Answered the alert (One-click)</span><span>+0.95R</span></div>
+                <div><span>Best the price gave</span><span>+1.11R</span></div>
+                <div><span>Worst before the target</span><span>−0.06R</span></div>
+              </div></div>
+            <div class="idea"><span><b>Research idea from this trade:</b> 1H expansion held in both the backtest (100 trades, +3.56 pts each) and paper (34, +2.71), and it is not in the gold grade. Test it on the next 30 paper trades.</span>
+              <span class="acts mini"><span class="btn pri">＋ Add to research list</span><span class="btn">Not useful</span></span></div>
+            <div class="mynote">✎ Your note on this trade… (kept with the story and in the research list)</div>
           </div>
         </div>
-        <p class="cap">Phone pane. The bias strip, level footer, other markets' cards and Alert here / Size are not shown in Story.</p>
+        <p class="cap">Phone pane: the lesson first, under the chart. The live bias strip, level footer, other markets' cards and Alert here / Size are not in Story.</p>
       </div>
 
       <div class="laptopbox">
@@ -253,50 +285,48 @@ h2 { font-size: 1rem; margin: 0 0 8px; text-wrap: balance; }
             </div>
             <aside class="side">
               <div class="result"><span class="r">+0.95R</span><span class="t">SELL · target hit 05:44 · 13.30 pts after fees</span></div>
-              <div class="tabs"><span class="on">Steps</span><span>The strategy</span><span>Details</span></div>
-              <div class="steplist">
-                <div><span class="n">1</span><span class="tm">05:09</span><span><b>Gap starts</b> · low 3840.39 is 1.49 above the EMA5</span></div>
-                <div><span class="n">2</span><span class="tm">05:18</span><span><b>Return candle</b> · closed 3834.96, 51 % below the EMA</span></div>
-                <div><span class="n">3</span><span class="tm">05:21</span><span><b>Confirmed</b> · closed 3832.88 · 🔔 phone rang</span></div>
-                <div class="now"><span class="n">4</span><span class="tm">05:24</span><span><b>In the trade</b> · sell at 3832.88 · SL 3846.95</span></div>
-                <div style="opacity:.45"><span class="n">5</span><span class="tm">05:44</span><span><b>Target hit</b> · 3818.81 · +0.95R</span></div>
-              </div>
-              <div class="pc">
-                <div class="pro"><h4>Strengths</h4><ul><li>Positive in every gold test period</li><li>Mechanical: one confirm candle</li></ul></div>
-                <div class="con"><h4>Weaknesses</h4><ul><li>Holdout PF only 1.05</li><li>Fails on silver</li></ul></div>
-              </div>
-              <dl class="kv">
-                <dt>Paper record</dt><dd>gold since 1 Nov 2026 (from the Strategies page)</dd>
-                <dt>Rule</dt><dd>gap ≥ 1 pt · return ≥ 45 % body · confirm 0.35 · SL setup high + 1 · target 1R</dd>
-                <dt>Bias then</dt><dd>the setup's 1D / 4H / 1H / 15M labels from the bias record (doc 106)</dd>
-                <dt>Spec</dt><dd>doc 47 §10.19 · library entry ema5-snapback</dd>
-              </dl>
+              <div class="tabs"><span class="on">Learn</span><span>Steps</span><span>Research list (3)</span></div>
+              <div class="lesson"><span><b>Lesson:</b> the setup was right and the money was left on the table. The alert at 05:21 got no answer; 22 alerts have gone unanswered since 1 Nov (+0.67R together).</span></div>
+              <div class="sec"><h3>Grade B · 2 of 4</h3>
+                <div class="grade"><span class="y">✓ stop 14.07 ≥ 13</span><span class="y">✓ flow with</span><span class="n">✕ not 18–22 IST</span><span class="n">✕ 1D / 4H not with</span></div></div>
+              <div class="sec"><h3>Why it worked · this trade's conditions in the record</h3>
+                <div class="why">
+                  <div class="row"><span>1H volatility: expansion</span><span class="eff up">helped</span><small>BT 100 · +3.56 pts · paper 34 · +2.71</small></div>
+                  <div class="row"><span>Liquidity behind the SL: clear</span><span class="eff up">helped</span><small>BT 408 · +0.81 · paper 99 · +1.77</small></div>
+                  <div class="row"><span>4H trend against the sell</span><span class="eff mx">mixed</span><small>BT 151 · −0.27 · paper 35 · +2.77</small></div>
+                  <div class="row"><span>After-hours entry</span><span class="eff mx">unclear</span><small>BT 36 · −1.56 · paper 7 · +4.68 (too few)</small></div>
+                </div></div>
+              <div class="sec"><h3>What we could have done</h3>
+                <div class="whatif"><div><span>Answered the alert</span><span>+0.95R</span></div><div><span>Best the price gave</span><span>+1.11R</span></div><div><span>Worst before the target</span><span>−0.06R</span></div></div></div>
+              <div class="idea"><span><b>Research idea:</b> 1H expansion held in both the backtest (100 trades, +3.56 pts each) and paper (34, +2.71), and it is not in the gold grade. Test on the next 30 paper trades.</span>
+                <span class="acts mini"><span class="btn pri">＋ Add to research list</span><span class="btn">Not useful</span></span></div>
+              <div class="ask"><span class="in">Ask about this trade, e.g. "would a 1.5R target have worked on trades like this?"</span><span class="btn">Ask</span></div>
             </aside>
           </div>
         </div>
-        <p class="cap">Laptop pane (regular look). Same parts, side by side. "● Live now" leaves the story for the live chart.</p>
+        <p class="cap">Laptop pane: the chart on the left, Learn beside it. "Research list" gathers the ideas added from every story of this strategy, with how many stories back each one.</p>
       </div>
     </div>
   </section>
 
   <section>
-    <h2>3 · What changes, and what stays where it is</h2>
+    <h2>3 · Where every line comes from (worked out, never typed in)</h2>
     <div class="gone">
-      <div><b><span class="ok">✓</span> Opens in Replay</b>A story link (Telegram, Strategies page, the Analysis list, a Trading chip) always opens Replay at step 1, playing is one tap. A trade still open shows "● Live now" to follow it live.</div>
-      <div><b><span class="ok">✓</span> Play bar under the chart</b>Pause / Play, speed, the step dots and "Whole trade" sit under the chart on every pane, never inside a sheet you have to open.</div>
-      <div><b><span class="ok">✓</span> The strategy, every time</b>Every story names its strategy and version on top, and its tabs give Steps, The strategy (strengths, weaknesses, record) and Details (rule, bias, spec).</div>
-      <div><b><span class="x">✕</span> Not in Story</b>The live bias strip, the level footer, other markets' setup cards, Alert here / Size, Asia lines and every fact that is not part of this trade.</div>
-      <div><b><span class="ok">✓</span> One template</b>All six markets and both looks use the same chart page; only the strategy's data changes. NIFTY's RSI 52/32 keeps its option parts in Details.</div>
-      <div><b><span class="ok">✓</span> Leaving Story</b>The switch goes to Analysis or Trading; ↩ List goes back to the list the story came from.</div>
+      <div><b>Lesson</b>One sentence picked from the facts below: the result, the biggest reason, and what you did (Took, Left, no answer, from the Telegram card buttons).</div>
+      <div><b>Grade</b>The strategy × market recipe (config/setup_grades.json) checked against this trade. Grade A, B or C, with each fact ✓ or ✕.</div>
+      <div><b>Why it worked / failed</b>Each condition stored on the setup (bias record, liquidity, volatility, session) with the record of every backtest and paper trade that had the same condition. Only conditions that clearly helped or hurt are shown; the rest are under "all conditions".</div>
+      <div><b>What we could have done</b>From this trade's own path and your action: best and worst price, other exits that the record supports, the One-click result, the size the grade suggests.</div>
+      <div><b>Research idea</b>A condition that stands out in this trade and in the record but is not yet in the strategy's grade or rule. "Add" puts it in the strategy's research list (its LEARNINGS.md) with this story as evidence; it becomes a test, never a rule change by itself (doc 81).</div>
+      <div><b>A losing trade</b>Same parts: "Why it failed" leads, e.g. a stop under 9.2 pts (backtest −$68 on those trades) or against the 1D trend, and the lesson names the condition to skip next time.</div>
     </div>
   </section>
 
   <section>
     <h2>4 · Your decisions</h2>
     <div class="q">
-      <div><b>A.</b> Strengths and weaknesses: I write them once per strategy in its registry entry (2 to 4 each, from its research numbers), and the Strategies page shows the same lines. Or you write them yourself. <b>Recommended: I draft, you correct.</b></div>
-      <div><b>B.</b> Icons: 🔬 Analysis · 📖 Story · 🎯 Trading (🔬 and 🎯 are already on the toggle today). <b>Recommended: keep these.</b></div>
-      <div><b>C.</b> A story link for a trade that is still open: Replay from step 1 with "● Live now" (as drawn), or open live at the current step. <b>Recommended: Replay from step 1.</b></div>
+      <div><b>A.</b> The lesson, grade, why, what-if and research idea are worked out by the page from the record, the same for every strategy and market. <b>Recommended: build these first.</b></div>
+      <div><b>B.</b> "Ask about this trade": answered by Claude with this trade's numbers. It needs a Claude API key on the T40 and costs a little per question. <b>Recommended: second step, after A works.</b></div>
+      <div><b>C.</b> The header switch 🔬 Analysis · 📖 Story · 🎯 Trading and opening every story in Replay stay as in version 1.</div>
     </div>
   </section>
 </div>
