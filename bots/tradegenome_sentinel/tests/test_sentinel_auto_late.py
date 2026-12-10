@@ -94,7 +94,7 @@ def test_a_missed_setup_is_offered_again_late_sized_from_the_live_price_and_plac
     assert "already taken" in src.said[-1] and len([x for x in r.log.rows if x["key"].endswith(LATE)]) == 1
 
 
-def test_no_late_offer_once_the_strategys_trade_closed_or_price_ran_past_the_chase_limit(tmp_path):
+def test_no_late_offer_once_the_strategys_trade_closed_but_no_chase_limit_for_a_late_take(tmp_path):
     src = LiveSrc([{**OPEN, "status": "loss"}])
     r, _ = world(tmp_path, src)
     offers.ask_late("xau", "emabuy", OPEN["key"], NOW, tmp_path / "late")
@@ -102,12 +102,13 @@ def test_no_late_offer_once_the_strategys_trade_closed_or_price_ran_past_the_cha
     assert late_offer(tmp_path) is None
     row = next(x for x in r.log.rows if x["key"].endswith(LATE))
     assert row["outcome"] == "skip" and "setup still live" in row["why"]
-    src2 = LiveSrc([OPEN], price="3582.00")  # 3.09 past the entry > 0.3 R (2.42)
+    src2 = LiveSrc([OPEN], price="3585.00")  # 0.75 R past the entry: owner 10 Dec, the trader's call
     r2, _ = world(tmp_path / "b", src2)
     offers.ask_late("xau", "emabuy", OPEN["key"], NOW, tmp_path / "b" / "late")
     r2.step(NOW)
-    row2 = next(x for x in r2.log.rows if x["key"].endswith(LATE))
-    assert row2["outcome"] == "skip" and "chasing" in row2["why"] and late_offer(tmp_path / "b") is None
+    o = late_offer(tmp_path / "b")
+    assert o and o["state"] == "offered"
+    assert "+6.09 from the entry 3578.91" in o["late_note"] and "SL 3570.84 hit" in o["late_note"]
 
 
 def test_one_late_chance_and_never_while_the_first_place_is_open(tmp_path):
@@ -160,7 +161,7 @@ def test_the_card_shows_take_it_late_only_after_an_unused_market_place_expired()
     assert card.late_button([limit], {"aaaaaaaaaaaa": {"state": "expired"}}, "x") == []
     late = {**row, "late": {"min": 7, "r": "0.13", "price": "3580.00"}, "outcome": "would_send",
             "order": {"order": {"total_quantity": "0.01", "order_type": "market_order"}}, "size": {}}
-    assert card.line(late).startswith("↻ LATE 7 min · 0.13 R past the entry · ")
+    assert card.line(late).startswith("↻ LATE 7 min · price 3580.00 is +1.09 pts (0.13 R) from the entry 3578.91 · ")
 
 
 def test_the_trade_bot_only_asks_from_a_tap_or_a_take_reply(tmp_path):
@@ -185,15 +186,13 @@ def test_a_hand_entry_more_than_the_chase_limit_late_gets_no_place_sl_match():
     assert protect_core.match({**lot, "entry": "95"}, [c]), "a better entry within 1 R still matches"
 
 
-def test_at_the_pin_more_risk_per_lot_than_the_late_size_allowed_is_refused(tmp_path):
-    src = LiveSrc([OPEN], price="3572.00")  # sized near the SL: 1.16 per lot
-    r, ex, _ = missed(tmp_path, src)
-    offers.ask_late("xau", "emabuy", OPEN["key"], NOW + 400_000, tmp_path / "late")
-    r.step(NOW + 400_000)
-    o = late_offer(tmp_path)
-    assert o["late"]["price"] == "3572.00"
-    src.p = Decimal("3580.00")  # still inside the chase limit, but 9.16 per lot
-    offers.approve(o["id"], NOW + 410_000, tmp_path / "appr")
-    r.step(NOW + 410_000)
-    got = offers.load(tmp_path / "offers.json")[o["id"]]
-    assert got["state"] == "refused" and "further from the SL" in got["note"] and ex.calls == []
+def test_at_the_pin_the_size_is_cut_when_price_ran_further_from_the_sl_never_refused(tmp_path):
+    from bots.tradegenome_sentinel.auto.execute import late_resize
+    o = {"key": "k|late", "late": {"price": "3572.00"}, "signal": OPEN, "order": {"total_quantity": "0.08"}}
+    got, why = late_resize(o, Decimal("3580.00"), {"quantity_increment": "0.001", "min_quantity": "0.001"})
+    assert why is None and got["order"]["total_quantity"] == "0.01"  # 0.08 × 1.16 / 9.16 = 0.0101 → 0.010
+    assert "size cut 0.08 → 0.01" in got["resized"]
+    same, _ = late_resize(o, Decimal("3571.50"), {"quantity_increment": "0.001"})
+    assert same["order"]["total_quantity"] == "0.08", "closer to the SL: never raised"
+    _, why = late_resize({**o, "order": {"total_quantity": "0.001"}}, Decimal("3580.00"), {"quantity_increment": "0.001", "min_quantity": "0.001"})
+    assert "below the minimum lot" in why

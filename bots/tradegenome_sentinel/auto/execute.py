@@ -52,6 +52,28 @@ def arm_rule_trail(o: dict, pos: dict, sl: str, requests=None) -> None:
                        entry=str(pos.get("avg_price")), sl=sl, style="rule", rule_key=str(sig.get("key")), position=str(pos.get("id")))
 
 
+def late_resize(o: dict, price, exchange: dict) -> tuple[dict, str | None]:
+    """A late offer (doc 109) at your PIN: same SL and TP, never refused for price (owner 10 Dec 2026: the trader's call),
+    but when price ran further from the SL since the size was set, the quantity is cut so a hit SL still loses what
+    the card showed. Never raised."""
+    sized = (o.get("late") or {}).get("price")
+    if price is None or not sized:
+        return o, None
+    stop = Decimal(str(o["signal"]["stop"]))
+    then, now = abs(Decimal(str(sized)) - stop), abs(Decimal(str(price)) - stop)
+    if not then or now <= then:
+        return o, None
+    q = Decimal(str(o["order"]["total_quantity"])) * then / now
+    step = Decimal(str(exchange.get("quantity_increment") or "0")) or None
+    if step:
+        q = (q / step).to_integral_value(rounding="ROUND_DOWN") * step
+    if q <= 0 or q < Decimal(str(exchange.get("min_quantity") or "0")):
+        return o, f"price {price} ran so far from the SL that the size for the card's risk is below the minimum lot"
+    q = q.normalize()
+    return {**o, "order": {**o["order"], "total_quantity": format(q, "f")},
+            "resized": f"size cut {o['order']['total_quantity']} → {format(q, 'f')}: price {price} is further from the SL"}, None
+
+
 def entry_type(order: dict) -> str:
     """limit for a resting limit (FVG), else market: read from the order the decision built, never assumed."""
     return "limit" if order.get("order_type") == "limit_order" and order.get("time_in_force") == "good_till_cancel" else "market"
@@ -154,11 +176,16 @@ class Executor:
                 # the fresh read above is the truth for this book: flat, no order of ours, the pair's leverage
                 facts.book_busy, facts.open_orders, facts.leverage = False, 0, d(lev)
                 rules = S.rules(doc, o["strategy"], o["market"], wallet) or {}
-                gl = [g for g in G.evaluate(sig, o["market"], rules, doc["account"], facts) if g.name not in SKIP_ON_PLACE]
+                skip = SKIP_ON_PLACE | ({"chasing"} if str(o.get("key", "")).endswith("|late") else set())  # doc 109: the trader's call
+                gl = [g for g in G.evaluate(sig, o["market"], rules, doc["account"], facts) if g.name not in skip]
                 gl.append(G.margin(sig, {"qty": o["order"]["total_quantity"]}, wallet, facts))
                 failed = [g.name for g in gl if g.ok is False and g.level == "hard"]
                 if failed:  # with the numbers: what the price was and what the limit is (owner 9 Dec 2026)
                     return refuse("checks at the live price: " + G.explain(gl, failed))
+                if str(o.get("key", "")).endswith("|late"):
+                    o, why = late_resize(o, facts.price, facts.exchange or {})
+                    if why:
+                        return refuse(why)
                 self._intent(o, "sending", order=o["order"], leverage=str(lev))
                 try:
                     reply = self.ex["send"](o["order"], o["max_qty"], lev)
@@ -212,7 +239,7 @@ class Executor:
                 self._intent(o, "unprotected", why=f"SL not placed: {err}; exit failed: {str(e)[:120]}")
                 return {**o, "state": "failed", "note": f"⚠️ SL NOT placed and the exit failed: close it in the CoinDCX app NOW ({str(e)[:80]})"}
         self._intent(o, "protected", sl=str(seen))
-        o = {**o, "state": "placed", "sl_seen": str(seen), "note": f"SL {seen} on CoinDCX"}
+        o = {**o, "state": "placed", "sl_seen": str(seen), "note": f"SL {seen} on CoinDCX" + (f" · {o['resized']}" if o.get("resized") else "")}
         if sig.get("trail"):  # as tested (owner 30 Nov): the strategy's own trail follows the trade (trail job style A · rule)
             try:
                 self.ex["trail"](o, pos, str(seen))

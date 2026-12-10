@@ -58,7 +58,7 @@ class Approver:
     def _answer(self, cb: dict, text: str = "", alert: bool = False) -> None:
         """The little note on the phone. Failing to show it (network, a tap answered too late) never loses the key."""
         try:
-            self.api(self.token, "answerCallbackQuery", {"callback_query_id": cb["id"], "text": text[:190],
+            self.api(self.token, "answerCallbackQuery", {"callback_query_id": cb["id"], "text": text[:200],
                                                          **({"show_alert": "true"} if alert else {})})
         except Exception as e:  # noqa: BLE001
             self.log("place PIN: note not shown:", type(e).__name__, str(e)[:160])
@@ -132,12 +132,15 @@ class Approver:
         if parts[0] == "ap" and self.now_ms() <= self.unlocked_until:
             self.typed.pop(oid, None)
             self.confirming.add(oid)
-            self._answer(cb, "Tap ✅ Confirm to place (PIN given in the last 5 min)")
+            self._answer(cb, (o["late_note"] + " · " if o.get("late_note") else "") + "Tap ✅ Confirm to place (PIN given in the last 5 min)",
+                         alert=bool(o.get("late_note")))
             self._markup(msg, confirm_keys(oid, o))
             return
         if parts[0] == "ap":
             self.typed[oid], self.cards[oid] = "", msg
-            self._answer(cb, f"PIN to place {o['label']} (or send the 6 digits as one message)")  # never raises
+            self._answer(cb, f"{o['late_note']} · PIN to place {o['label']}" if o.get("late_note") else
+                         f"PIN to place {o['label']} (or send the 6 digits as one message)",
+                         alert=bool(o.get("late_note")))  # a late offer: what you lose / win now, as a box to read (doc 109)
             self._markup(msg, keypad(oid))
             return
         if parts[0] != "apk" or len(parts) != 3:

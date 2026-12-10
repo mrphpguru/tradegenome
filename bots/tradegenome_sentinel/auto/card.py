@@ -41,10 +41,36 @@ def line(row: dict, offer: dict | None = None) -> str:
     and its money is from the live price it was sized at."""
     lt = row.get("late")
     if lt:
-        head = f"↻ LATE {lt.get('min')} min · {lt.get('r') or '?'} R past the entry · "
+        try:
+            e, p = Decimal(str(row["signal"]["entry"])), Decimal(str(lt["price"]))
+            mv = (p - e) if row["signal"].get("side") == "long" else (e - p)
+            moved = f"{'+' if mv >= 0 else ''}{_num(mv)} pts ({lt.get('r')} R) from the entry {_num(e)}"
+        except Exception:  # noqa: BLE001
+            moved = f"{lt.get('r') or '?'} R from the entry"
+        head = f"↻ LATE {lt.get('min')} min · price {lt.get('price')} is {moved} · "
         sig = {**row["signal"], **({"entry": lt["price"]} if lt.get("price") else {})}
         return head + _line({**row, "signal": sig}, offer)
     return _line(row, offer)
+
+
+def late_note(row: dict) -> str:
+    """One line for the PIN prompt of a late offer (owner 10 Dec 2026: "just give what we lose and profit now, how much
+    the market moved from the entry point")."""
+    lt, sig, c = row.get("late") or {}, row["signal"], CCY.get(row["wallet"], "")
+    try:
+        p, e, sl = Decimal(str(lt["price"])), Decimal(str(sig["entry"])), Decimal(str(sig["stop"]))
+        moved = (p - e) if sig.get("side") == "long" else (e - p)
+        out = [f"Late {lt.get('min')} min: price {_num(p)} is {_num(moved) if moved < 0 else '+' + _num(moved)} from the entry {_num(e)} ({lt.get('r')} R)"]
+        risk = (row.get("size") or {}).get("risk_wallet")
+        if risk:
+            risk = Decimal(str(risk))
+            out.append(f"SL {_num(sl)} hit → −{c}{risk:.2f}")
+            tp = sig.get("target")
+            out.append(f"TP {_num(tp)} hit → +{c}{risk * abs(Decimal(str(tp)) - p) / abs(p - sl):.2f}" if tp and not sig.get("trail") and p != sl
+                       else "TP: none, the strategy's own exit")
+        return " · ".join(out)
+    except Exception:  # noqa: BLE001
+        return f"Late {lt.get('min')} min"
 
 
 def _line(row: dict, offer: dict | None = None) -> str:

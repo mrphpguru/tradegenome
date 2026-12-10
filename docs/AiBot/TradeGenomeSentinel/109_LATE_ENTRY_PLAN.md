@@ -67,12 +67,12 @@ Place works with master DRY only because the PIN is the approval (doc 99 §15); 
 ## 5 · Owner decisions (answered 10 Dec 2026)
 
 - **D1 yes:** one late chance per setup and wallet (decision key `<setup key>|late`), beside doc 99's one on-time chance.
-- **D2 yes:** the late chase limit is the panel's own `chase_r` (default 0.3 R), from the strategy's entry.
+- **D2 yes, then reversed 10 Dec 20:13 IST (owner):** no chase limit on a late take; the trader decides from the card's numbers.
 - **D3 yes:** `↻ Take it late` shows by itself on a card whose market ▶ Place expired unused; a reply "take" works too.
 - **D4 yes:** Place SL (hand entry) no longer matches a setup when the entry is more than 0.3 R worse than the rule's
   (`protect.core.HAND_CHASE_R`); a better entry within 1 R still matches.
 - Reward : risk at the late price is **not** checked: automation runs as tested and R:R is one of the as-tested-off
-  gates (doc 99 §16); the chase limit bounds it and the card shows the SL loss and TP gain at the late size.
+  gates (doc 99 §16); the card shows the SL loss and TP gain at the late size.
 
 ## 6 · Built (10 Dec 2026, not deployed)
 
@@ -85,7 +85,7 @@ Place works with master DRY only because the PIN is the approval (doc 99 §15); 
 | At your PIN: the setup again (gone, SL moved, trade closed, past SL/target → refused), then the normal Place path | `auto/run.py late_gone`, `auto/execute.place` |
 | Card: `↻ LATE n min · x R past the entry · 💰 …`, `▶ Full late …` buttons, `↻ Take it late` button | `auto/card.py` |
 | Decision record: Took with `source: one_click_late` | `auto/run.py _took` |
-| At your PIN: risk per lot at the live price may be at most 10 % above what the late size was set at (`run.LATE_RISK_SLACK`, codex P1 on PR 2), else refused | `auto/run.py late_gone` |
+| **Owner 10 Dec 20:13 IST ("fully trader decision … no too much restriction … just give what we lose and profit now, how much the market moved from the entry")**: a late offer skips the **chasing** gate (`run.LATE_SKIPS`, also at the PIN); the card and the PIN box show price, points + R from the entry, SL loss and TP gain at the late size (`card.late_note`). Never refused for price at the PIN: if price ran further from the SL since sizing, the quantity is **cut** so a hit SL still loses what the card showed, never raised (`execute.late_resize`; replaces the 10 % refusal of 17884d8d, codex P1 on PR 2) | `auto/run.py`, `auto/card.py`, `auto/approve.py`, `auto/execute.py` |
 | Tests (10) | `tests/test_sentinel_auto_late.py` |
 
 Not built: FVG (limit) late re-place; the journal / tracker split of late trades as their own track (doc 101 §5 reason
