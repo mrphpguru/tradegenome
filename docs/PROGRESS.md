@@ -20,6 +20,7 @@ Day-to-day detail is in `docs/TODO.md` (dated lines) and `docs/task.md` (now / n
 | **News bracket** (gold + silver): on paper from 10 Dec 12:00 IST · Fed / CPI / jobs OCO bracket, alerts, Strategies page, story, trade tag, order-book recorder; auto not yet (resting stop entries) | Sentinel | doc 107 |
 | **Telegram**: one card per setup, Took / Left buttons, Place SL, close and trailing SL with PIN, `/price`, `/trades`, `/news`, `/stop` | Sentinel | docs 60, 61, 63, 64, 86 |
 | **Strategy tracking**: backtest vs paper vs real, by session and by period | Sentinel `/strategies` | docs 48, 49, 76 |
+| **Speed** (10 Dec): home cards every 10 min, viewer self-checks cut, loader value sharing, market sheet cache, Feed Guard speed watch (restarts a heavy chart by itself); RULE speed for every agent; strategy factory plan for 100+ strategies | Sentinel | doc 110, memory `speed-rule`, `speed-watch` |
 | **Chart story**: every mark on a candle explained; trade Story view | Sentinel | docs 89, 102 |
 | **Journal, executions, analytics, insights, calendar, replay, Today cockpit** | Laravel `/admin/...` | `ANALYTICS_FOUNDATION`, `INSIGHT_LAYER`, `CAL-1A`, `REF-1A`, `DL-1` |
 | **Broker import + broker connections** (Kotak Neo primary, SmartAPI, Fyers; CoinDCX account sync) | Laravel + `sidecar/` + Sentinel `account/` | `IMP-1`, `KN-1`, `SA-1`, Sentinel 36, 38 |

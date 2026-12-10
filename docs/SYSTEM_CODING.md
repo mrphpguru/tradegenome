@@ -126,6 +126,10 @@ shown; "not enough data yet (n = X, need Y)" instead of hiding.
 - **Measure before and after** any change to a live process: memory, CPU, latency.
 - **No extra full-market process beside the live ones** without checking free memory first (lesson, 20 Nov).
 - Long or heavy jobs run at low priority, one at a time.
+- **Speed rule (owner, 10 Dec 2026, every agent):** no heavy work in a process that answers a page; recompute only on
+  an input change (closed bar, trade opened / closed, backtest done), never on a timer over a whole history; a page
+  never waits for another process (background-refreshed cache, timeouts); budgets: page answer < 1 s worst, viewer
+  ≤ 2.6 GB (speed watch); public traffic never reaches the T40. Memory `speed-rule`, doc 110.
 
 ### R12 · No garbage
 
@@ -203,6 +207,7 @@ another job's process.
 7. **No garbage left (R12):** nothing commented out, no unused code from this change.
 8. **Docs and TODO:** the owning doc updated; findings and "later" items added to `docs/TODO.md` (R14).
 9. **Committed and deployed as the owner's rules say;** measured if a live process changed (R11).
+10. **Speed rule (R11, memory `speed-rule`):** no new per-request or per-minute full recompute, no page waiting on another process; before / after numbers in the TODO line.
 
 ---
 

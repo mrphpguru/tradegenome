@@ -12,9 +12,11 @@ Owner, 10 Dec 2026: "every agent must follow the rule so that the final product 
 4. Numbers (Strategies page, stats, reviews) are recomputed only when a trade opens or closes or a backtest ends.
 5. Backtests and other heavy jobs go in the queue at low priority, off the live path.
 6. Public visitors never reach the T40: they read published results on a separate site.
-7. Measure before and after every change to live code (CPU s/min, RSS, page time); write the numbers in the commit or
+7. A page never waits for another process: it reads a cache refreshed in the background (as `/api/markets` does with
+   `status/bias.ViewsCache`); every outgoing call has a timeout. Budgets: page answer < 1 s worst, viewer ≤ 2.6 GB.
+8. Measure before and after every change to live code (CPU s/min, RSS, page time); write the numbers in the commit or
    doc. The Feed Guard speed watch [[speed-watch]] flags breaches.
 
 **Why:** 10 Dec the T40 crawled (swap 4.8 GB, pages 6–10 s) because history-wide work ran inside viewers; the owner
 plans to add 1–4 strategies a week.
-**How to apply:** check these 7 points in every plan and review; a breach is a bug to fix, not a TODO.
+**How to apply:** check these 8 points in every plan and review; a breach is a bug to fix, not a TODO.
