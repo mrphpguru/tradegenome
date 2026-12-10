@@ -82,5 +82,6 @@ T40 is the only live server.
   (about break-even after costs). Superseded by doc 104 / `strategy_library/entries/rsi-5232-nifty` (same signal).
 
 ## Finished experiments (lessons kept; don't redo)
-EMA 5/9 hammer, EMA20 reclaim 5M, Trend Rider, FVG wait, EMA5 near, FCR break, SBR, gold up-moves: no edge.
+EMA 5/9 hammer, EMA20 reclaim 5M, Trend Rider, FVG wait, EMA5 near, FCR break, SBR, gold up-moves, SMC OB + fib,
+Asia sweep → 1M MSS + FVG (10 Dec, `exp/asia-sweep-fvg`): no edge.
 Details in the matching `docs/memory/*-research.md` / `*-status.md`.
