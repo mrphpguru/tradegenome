@@ -457,7 +457,7 @@ class Sources:
             return rows, client.orders()
         jobs = {"status": lambda: self._get(appmap.local_url(port, "/api/live/status"), 5),
                 "coach": lambda: self._get(appmap.local_url(port, "/api/coach"), 20).get("facts"),
-                "orderbook": lambda: self._get(f"https://public.coindcx.com/market_data/v3/orderbook/{pair}-futures/10", 5),
+                "orderbook": lambda: self._get(client.ORDERBOOK.format(pair=pair, depth=10), 5),
                 "book": book_read}
         if strategy:
             jobs["health"] = lambda: self._get(appmap.local_url(port, f"/api/strategies/detail?id={strategy}&market={market}"), 20)

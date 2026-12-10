@@ -80,7 +80,10 @@ async function playThrough(j, pg, maxMs = 150000) {
     if (st.lastBar != null && st.visTo != null && !(st.lastBar >= st.visFrom - 1 && st.lastBar <= st.visTo + 1)) lost++;
     // and that last candle IS the clock's candle (owner 7 Dec: clock 24-09 11:33, chart's last candle 21-09)
     if (st.lastBar != null && st.asOf - st.lastBar > st.tfSec) { behind++; worst = Math.max(worst, st.asOf - st.lastBar); if (ex.length < 3) ex.push(`clock ${ist(st.asOf)} day ${st.day} last ${ist(st.lastBar)} ${st.tf}`); }
-    if (!st.playing) { await sleep(1500); st = await state(pg); if (!st.playing) break; }
+    if (!st.playing) {  // a day still loading on a busy server pauses Play a moment: wait up to 12 s before calling it the end
+      for (let k = 0; k < 8 && !st.playing && !(st.range && st.asOf * 1000 >= st.range.to - 1000); k++) { await sleep(1500); st = await state(pg); }
+      if (!st.playing) break;
+    }
     if (samples % 6 === 1) await snap(pg, `${j}_playing`);
     await sleep(1200);
   }
@@ -146,7 +149,8 @@ async function journey(name, fn, ctxs) {
       check(j, n.nav && n.nav !== st0.nav, "Next opens the next trade of the list", `${st0.nav} → ${n.nav}`);
     }
     await Promise.all([pg.waitForNavigation({ timeout: 90000 }), pg.click(".stnav .stlist >> visible=true")]);
-    await sleep(2500);
+    await pg.waitForFunction(() => /Showing/.test((document.querySelector(".mbar") || {}).textContent || "") && !!document.querySelector("tr.flash"),
+      null, { timeout: 20000 }).catch(() => {});  // the list loads after the page: up to 20 s on a busy server
     const back = await pg.evaluate(() => ({ url: location.href, bar: (document.querySelector(".mbar") || {}).textContent, flash: !!document.querySelector("tr.flash") }));
     check(j, /month=2026-10/.test(back.url) && /Showing/.test(back.bar || "") && back.flash, "↩ List returns to the same filtered list and row", back.url.split("?")[1]);
     await snap(pg, `${j}_back`);

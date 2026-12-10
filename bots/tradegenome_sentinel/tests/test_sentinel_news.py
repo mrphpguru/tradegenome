@@ -463,3 +463,6 @@ def test_book_plan_records_each_release_for_its_markets():
     assert [(t, k, sorted(m for m, _ in ms)) for t, k, ms in p] == [(10_000_000, "us_cpi:2027-01", ["cl", "xag", "xau"]),
                                                                    (20_000_000, "eia_gas:2027-W2", ["natgas"])]
     assert book.plan(st, 10_000_000 + book.AFTER_S * 1000) == [(20_000_000, "eia_gas:2027-W2", [("natgas", "B-NATGAS_USDT")])]
+    st["events"]["us_claims:2027-W1"] = {"type": "us_claims", "scheduled_ms": 10_000_000, "status": "scheduled"}
+    first = book.plan(st, 0)[0]
+    assert first[1] == "us_claims:2027-W1+us_cpi:2027-01" and [m for m, _ in first[2]] == ["cl", "xag", "xau"]  # one recording

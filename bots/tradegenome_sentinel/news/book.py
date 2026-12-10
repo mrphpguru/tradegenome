@@ -22,17 +22,20 @@ NOT_RELEASES = ("session_reopen",)
 
 
 def plan(state: dict, now_ms: int) -> list[tuple[int, str, list[str]]]:
-    """(release ms, event key, [(market, pair)]) still to record, soonest first."""
+    """(release ms, event key(s), [(market, pair)]) still to record, soonest first. Releases at the same minute (CPI and
+    jobless claims) are one recording: their keys joined with "+", their markets together."""
     live = [m for m in registry.every() if m.venue == "coindcx" and m.live]
-    out = []
+    by: dict[int, tuple[set, dict]] = {}
     for key, e in (state.get("events") or {}).items():
         t0 = e.get("scheduled_ms")
         if not t0 or e.get("status") == "cancelled" or e.get("type") in NOT_RELEASES or t0 + AFTER_S * 1000 <= now_ms:
             continue
-        ms = [(m.key, m.pair) for m in live if catalog.BY_KEY.get(e["type"]) and catalog.BY_KEY[e["type"]].tiers.get(m.key, 0) in (1, 2)]
+        ms = {m.key: m.pair for m in live if catalog.BY_KEY.get(e["type"]) and catalog.BY_KEY[e["type"]].tiers.get(m.key, 0) in (1, 2)}
         if ms:
-            out.append((int(t0), key, ms))
-    return sorted(out)
+            keys, mk = by.setdefault(int(t0), (set(), {}))
+            keys.add(key)
+            mk.update(ms)
+    return [(t0, "+".join(sorted(keys)), sorted(mk.items())) for t0, (keys, mk) in sorted(by.items())]
 
 
 def snap(pair: str) -> dict:
