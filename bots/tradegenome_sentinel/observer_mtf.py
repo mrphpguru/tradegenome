@@ -51,7 +51,8 @@ def regime_row(r) -> dict:
 # untouched; the extras have their own resumable scanners, their own check and their own `verification_x`.
 X_LABELS = [t.label for t in REGIME_04_TFS] + [daily.LABEL]
 DAY_LOOKBACK_MS = 120 * 86_400_000  # 1D rows and bars a viewer day carries (label age, yesterday / last-days ranges)
-X_VERIFY_EVERY = 5  # live: one extras part (a full 1M or 3M recomputation) checked every 5th rebuild
+X_VERIFY_EVERY = 15  # live: one extras part (a full 1M or 3M recomputation) checked every 15th rebuild (was 5; owner 10 Dec 2026
+# "every page is slow": py-spy, the extras check was half of gold's CPU after the strategies fix; same pace as Z01_CHECK_EVERY)
 
 
 def x_header() -> dict:

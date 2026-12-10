@@ -16,7 +16,7 @@ doc 96 speed-ups in the live viewer (3 Dec 2026). Answers never change; each is 
 | B3c finished liquidity lifecycles | `facts/liquidity.py` LifecycleMemo (+ live/source.py _facts) | no (same lifecycle(); keeps only TERMINAL outcomes) | follows automatically; if a NEW terminal event kind is added, add it to `TERMINAL`; if a lifecycle starts reading data after its last event, the memo is wrong (the live check catches it) |
 | B3b regime-0.2 step by step | `state/resumable.py` TfScanner (+ live/source.py _regimes) | YES: a step-by-step mirror of facts/regime.py | change BOTH; only used while regime_version() == regime-0.2 |
 
-MTF resumable store (regime-0.3 / struct parts): first build checks every part, then one part every `MTF_VERIFY_EVERY` (3) rebuilds (owner 10 Dec 2026: the every-rebuild check was ~¼ of a viewer's CPU).
+MTF resumable store (regime-0.3 / struct parts): first build checks every part, then one part every `MTF_VERIFY_EVERY` (3) rebuilds; regime-0.4 extras one part every `observer_mtf.X_VERIFY_EVERY` (15, was 5) (owner 10 Dec 2026: the checks were most of a viewer's CPU).
 
 Safety net: `live/source.py` compares zones, rejections, setups, liquidity facts and regime-0.2 with the full path on the first and
 every 15th build (`Z01_CHECK_EVERY`); a mismatch or an error switches that speed-up off for the process and serves the
