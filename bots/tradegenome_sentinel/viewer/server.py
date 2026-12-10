@@ -42,6 +42,7 @@ from bots.tradegenome_sentinel.data.bars import UTC  # noqa: E402
 from bots.tradegenome_sentinel.live.source import HOURS, HOURS_MARKET  # noqa: E402
 from bots.tradegenome_sentinel.viewer import live_delta  # noqa: E402
 from bots.tradegenome_sentinel.viewer import journal as journal_mod  # noqa: E402
+from bots.tradegenome_sentinel.strategies import stats_job  # noqa: E402
 from bots.tradegenome_sentinel.account import client as account_client  # noqa: E402
 from bots.tradegenome_sentinel.account import live as account_live  # noqa: E402
 from bots.tradegenome_sentinel.alerts import engine as alerts_engine  # noqa: E402
@@ -66,12 +67,7 @@ def appmap_local(port, rest: str) -> str:
     return appmap.local_url(port, rest)
 
 
-def strategies_live() -> dict:
-    """market key → (live recorder folder, the market's alert settings), for the strategy tracker."""
-    out = {key: (m.live_dir, alerts_store.load(m)["settings"]) for key, m in alerts_store.MARKETS.items() if m.live_dir}
-    for key, eng in ngfvg.MARKETS.items():
-        out[key] = (eng.live_dir(), {**alerts_store.load(alerts_store.MARKETS[key])["settings"], "ngfvg": ngfvg.settings_of()})
-    return out
+strategies_live = stats_job.strategies_live  # one owner: strategies/stats_job.py
 
 
 STORY_TTL = 20  # seconds: the Story view of an open trade refreshes from minutes at most this old
@@ -504,6 +500,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(tracker.detail_cached(sid, market, ld, ls, journal_mod.trades_between, period(market) if period else None))
         except KeyError as e:
             return self._json({"error": f"unknown strategy or market: {e}"}, 404)
+        except tracker.NotReady as e:
+            return self._json({"pending": str(e)}, 503)
 
     def _alert_market(self) -> alerts_store.Market:
         p = getattr(self.state, "profile", None)
@@ -1214,8 +1212,6 @@ def main(argv: list[str] | None = None) -> None:
         src = "the platform's instrument_bars" if p.spec.venue == "nse" else "CoinDCX"
         print(f"Live view on: polling {src} {p.feed_pair} 1M (read-only); live facts build in the background", flush=True)
     server = ViewerHTTPServer((HOST, port), Handler)
-    if getattr(alerts_store.MARKETS.get(p.key), "live_dir", None):  # this market's strategies answer from a warm cache
-        threading.Thread(target=lambda: tracker.warm(strategies_live(), journal_mod.trades_between), daemon=True).start()
     if Handler.state.live is not None:  # the coach's shadow record (doc 82 step 6), this market only
         from bots.tradegenome_sentinel.viewer import coach_api
         m = alerts_store.MARKETS.get(p.key)

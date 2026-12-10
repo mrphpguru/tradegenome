@@ -572,3 +572,4 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
 - 2026-12-10 DEPLOYED 22:28 IST (owner "Watch yes"): Feed Guard speed watch (82b29481), only sentinel-feedwatch restarted; active, no traceback, speed_health.json written every 30 s (22:29: free 5.3 GB, swap 2.0 GB, no problems; viewers 1.2-2.1 GB, answers 0.01 s). No viewer restarted.
 
 - 10 Dec 2026 22:50 IST — Doc 110 strategy factory plan written (owner "Plan yes"); doc 96 §7.1 contract moved into it; speed rule added to CLAUDE.md, START_HERE, memory `speed-rule`. Step 1 (Strategies numbers on trade close) next.
+- 10 Dec 2026 23:20 IST — Doc 110 step 1 built: `sentinel@strategy-stats` job owns tracker.detail(); recomputes on a changed fingerprint only; viewers read `storage/bot-sentinel/stats/`. Deploy: install.sh shadow (enables the job), wait for stats files, then Feed Guard restart-viewers; measure gold viewer CPU/RSS before/after.

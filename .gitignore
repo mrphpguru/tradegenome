@@ -65,6 +65,7 @@ env.*
 /storage/bot-sentinel/live/
 # Sentinel supervisor / viewer / backup run logs: per-machine process output, not data
 /storage/bot-sentinel/logs/
+/storage/bot-sentinel/stats/
 # Sentinel research ledgers: large and reproducible from the code, snapshot and gated cache; summary.json is tracked
 /storage/bot-sentinel/research/**/ledger.jsonl
 

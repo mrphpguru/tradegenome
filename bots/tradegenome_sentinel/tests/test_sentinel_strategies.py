@@ -1,7 +1,7 @@
 """Strategy tracking (strategies/tracker.py, 49_STRATEGY_TRACKING.md): measures, journal linking, health checks, and
 the registry / baseline files. No network, no database."""
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from bots.tradegenome_sentinel.instrument import profile as ip
 from bots.tradegenome_sentinel.strategies import tracker
@@ -89,6 +89,7 @@ def test_detail_cache_serves_kept_answer_and_refreshes_in_the_background(monkeyp
     calls = []
     monkeypatch.setattr(tracker, "detail", lambda sid, market, now, ld, la, j=None: calls.append(sid) or {"n": len(calls)})
     monkeypatch.setattr(tracker, "_cache", {})
+    monkeypatch.setattr(tracker, "SOURCE", "inline")
     live = {"ema5": {"min_gap": "1"}}
     a = tracker.detail_cached("ema5-snapback", "xau", None, live)
     b = tracker.detail_cached("ema5-snapback", "xau", None, live)
@@ -171,3 +172,33 @@ def test_story_by_entry_id_is_routed():
     from bots.tradegenome_sentinel.viewer import server
     H = next(c for c in vars(server).values() if isinstance(c, type) and hasattr(c, "_story_entry"))
     assert set(H.ENTRY_DAYS) == {"ema5", "emabuy", "trend200", "ngfvg", "asiabo", "newsbr"}
+
+
+def test_viewer_reads_the_stats_job_answer_and_never_computes(monkeypatch, tmp_path):
+    """Doc 110 §4: with SOURCE "job" a request only reads the job's file; the job recomputes only on a change."""
+    from bots.tradegenome_sentinel.strategies import stats_job
+    calls = []
+    monkeypatch.setattr(tracker, "detail", lambda sid, market, now, ld, la, j=None: calls.append((sid, market)) or {"n": len(calls), "baseline": None, "_raw": {"rows": []}})
+    monkeypatch.setattr(tracker, "STATS_DIR", tmp_path)
+    monkeypatch.setattr(tracker, "_files", {})
+    monkeypatch.setattr(tracker, "_records", lambda: ([], [], {}))
+    monkeypatch.setattr(tracker, "SOURCE", "job")
+    import pytest
+    with pytest.raises(tracker.NotReady):
+        tracker.detail_cached("ema5-snapback", "xau", None, {})
+    assert calls == []
+    trades = {"ema5": {"trades": [{"key": "a", "status": "open"}]}}
+    monkeypatch.setattr(stats_job.alerts_store, "load_state", lambda m, *a: trades)
+    now = datetime(2026, 12, 10, 12, tzinfo=UTC)
+    first = stats_job.run_once({}, None, now)
+    n = len(first)
+    assert n >= 1 and "ema5-snapback/xau" in first
+    assert stats_job.run_once({}, None, now + timedelta(minutes=1)) == []  # nothing changed: nothing recomputed
+    trades["ema5"]["trades"][0]["status"] = "closed"
+    again = stats_job.run_once({}, None, now + timedelta(minutes=2))
+    assert "ema5-snapback/xau" in again and all(x.startswith("ema5-snapback/") for x in again)  # only the changed strategy
+    got = tracker.detail_cached("ema5-snapback", "xau", None, {})
+    assert got["n"] == max(i for i, c in enumerate(calls) if c == ("ema5-snapback", "xau")) + 1 and got["computed_ms"]
+    assert stats_job.run_once({}, None, now + timedelta(days=1)) != []  # a new IST day: one fresh answer a day
+    card = tracker.overview(now, {}, None)
+    assert not any("error" in c for c in card["cards"] if c["id"] == "ema5-snapback" and c["market"]["key"] == "xau")

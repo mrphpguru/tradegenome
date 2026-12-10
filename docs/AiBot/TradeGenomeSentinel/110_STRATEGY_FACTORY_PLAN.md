@@ -48,6 +48,13 @@ The Strategies page and home read a stored summary per strategy × market (paper
 rewritten by a separate job only when a trade opens or closes, or a backtest finishes. No viewer, page or home
 request ever recomputes history. Old: `tracker` cache 600 s inside the gold viewer.
 
+BUILT 10 Dec 2026: job `sentinel@strategy-stats` (`strategies/stats_job.py`, nice 10, in install.sh RECORD). Each
+minute it fingerprints every strategy × market (registry + baseline files, live settings, the engine's trades in the
+alert state, journal trades of the last 3 days, decisions / auto records, IST day) and runs `tracker.detail()` only for a
+changed fingerprint, writing `storage/bot-sentinel/stats/<id>__<market>.pickle` (gitignored). Viewers read it
+(`tracker.SOURCE = "job"`); a missing answer is "pending" (503 on the detail page), never computed in the viewer.
+Engines outside the alert state (ngfvg, rsi5232) refresh at most hourly. Test: `test_viewer_reads_the_stats_job_answer_and_never_computes`.
+
 ## 5 · Tiers, backtest queue, public page, clean-up
 
 - Tiers: paper (candle close, cheap, every strategy) → One-click (Telegram card + PIN) → Auto (per-tick watch, trail,

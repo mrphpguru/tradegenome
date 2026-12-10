@@ -1310,12 +1310,56 @@ def detail_cached(sid: str, market: str, live_dir: Path | None, live_all: dict |
     return out | {"period": period_view(find(sid), market, out, raw, period)}
 
 
+# ---- answers from the strategy-stats job (doc 110 §4, speed rule) ---------------------------------------------------
+#
+# SOURCE "job": a viewer, the home or any request only READS the answer the strategy-stats job wrote
+# (strategies/stats_job.py, systemd sentinel@strategy-stats); it never replays history itself. The job recomputes a
+# strategy × market only when its trades, settings, baseline, journal or decisions change (and once a day).
+# SOURCE "inline": computed in this process through the cache above (the job itself, tests, the command line).
+
+SOURCE = "job"
+STATS_DIR = ROOT.parents[2] / "storage/bot-sentinel/stats"
+_files: dict = {}  # (sid, market) → (mtime_ns, answer)
+
+
+class NotReady(Exception):
+    """The strategy-stats job has not written this answer yet."""
+
+
+def stats_path(sid: str, market: str, root: Path | None = None) -> Path:
+    return (root or STATS_DIR) / f"{sid}__{market}.pickle"
+
+
+def _from_job(sid: str, market: str) -> dict:
+    import pickle  # noqa: PLC0415 - written only by our own job, never from outside
+    p = stats_path(sid, market)
+    try:
+        mt = p.stat().st_mtime_ns
+    except FileNotFoundError:
+        raise NotReady(f"{sid} on {market}: the strategy-stats job is still computing it") from None
+    with _lock:
+        hit = _files.get((sid, market))
+        if hit and hit[0] == mt:
+            return hit[1]
+    saved = pickle.loads(p.read_bytes())
+    out = saved["out"]
+    with _lock:
+        old = _files.get((sid, market))
+        if old:
+            _raws.pop(id(old[1]), None)
+        _files[(sid, market)] = (mt, out)
+        _raws[id(out)] = saved.get("raw")
+    return out
+
+
 def _detail_cached(sid: str, market: str, live_dir: Path | None, live_all: dict | None, journal=None) -> dict:
     st = find(sid)
     if not st:
         raise KeyError(sid)
     if not any(m["key"] == market for m in registry()["markets"]):
         raise KeyError(market)
+    if SOURCE == "job":
+        return _from_job(sid, market)
     key = _key(st, market, live_dir, live_all, journal)
     args = (sid, market, live_dir, live_all, journal)
     with _lock:
@@ -1347,7 +1391,9 @@ def _detail_cached(sid: str, market: str, live_dir: Path | None, live_all: dict 
 
 
 def warm(markets_live: dict, journal=None) -> None:
-    """Fill the cache for every strategy × market with a baseline (the viewer calls it in a thread at start)."""
+    """Fill the cache for every strategy × market with a baseline (inline only; with SOURCE "job" the job does it)."""
+    if SOURCE == "job":
+        return
     for st in registry()["strategies"]:
         for key, ms in st["markets"].items():
             if ms.get("baseline"):
@@ -1383,6 +1429,8 @@ def overview(now: datetime, markets_live: dict, journal=None, period=None) -> di
                         pv = d["period"]
                         card["period"] = {k: pv.get(k) for k in ("key", "label", "first", "last", "day_end", "early", "stats", "expected", "error")} | {
                             "real": {k: (pv.get("real") or {}).get(k) for k in ("trades", "linked")}}
+                except NotReady as e:
+                    card["pending"] = str(e)
                 except Exception as e:
                     card["error"] = f"{type(e).__name__}: {e}"[:200]
             cards.append(card)

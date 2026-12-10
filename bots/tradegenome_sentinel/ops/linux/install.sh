@@ -14,7 +14,7 @@ REPO=$(cd "$HERE/../../../.." && pwd)
 app_paths() { (cd "$REPO" && bots/.venv/bin/python -m bots.tradegenome_sentinel.appmap "$1") | while read -r cmd; do $cmd >/dev/null 2>&1 || true; done; }
 # SBR and its forward trackers were removed (owner, 18 Nov 2026; doc 74)
 read -r -a VIEWERS <<< "$(cd "$REPO" && bots/.venv/bin/python -m bots.tradegenome_sentinel.markets viewers)"  # config/markets.json
-RECORD=(feed-coindcx "${VIEWERS[@]}" home library news news-book)
+RECORD=(feed-coindcx "${VIEWERS[@]}" home library news news-book strategy-stats)
 LIVE=(alerts decisions account trail lens auto)
 read -r -a PORTS <<< "$(cd "$(dirname "$0")/../../../.." && bots/.venv/bin/python -m bots.tradegenome_sentinel.appmap ports)"  # config/app_map.json
 

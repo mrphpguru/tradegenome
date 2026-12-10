@@ -29,6 +29,7 @@ MODULES = {
     "trail": ["trail", "run"],
     "feed-coindcx": ["live.feed_worker"],  # api-work 14 P2: the venue feed, out of the viewers
     "lens": ["lens"],  # TradeGenome Lens (doc 97): its own Telegram bot, answers when asked, read-only
+    "strategy-stats": ["strategies.stats_job"],  # doc 110 §4: the Strategies numbers, only when a trade changes
     "auto": ["auto"],  # auto trade (doc 99): build step 1 DRY only, logs the order it would send, sends nothing
 }
 LIVE_JOBS = {"alerts", "decisions", "account", "trail", "lens", "auto"}
