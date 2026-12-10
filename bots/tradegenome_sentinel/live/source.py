@@ -181,6 +181,8 @@ def provisional_bars(m1: dict[datetime, Bar], pending: list, tf: Timeframe) -> l
     return out
 
 
+MTF_VERIFY_EVERY = 3  # owner 10 Dec 2026 "every page is slow": the MTF part check ran every rebuild (~¼ of a viewer's
+# CPU, py-spy); now every 3rd rebuild, each part still checked every 27 rebuilds (the other speed-ups: every 15)
 Z01_CHECK_EVERY = 15  # doc 96 D2: compare zone reuse with the full evaluation every 15 builds (~15 min)
 
 
@@ -317,12 +319,15 @@ class LiveSource:
         if store is not None and store.healthy:
             try:
                 out = store.compute(series)
+                self._mtf_builds = getattr(self, "_mtf_builds", 0) + 1 if self._mtf_full_verified else 0
                 t0 = time.perf_counter()
                 if not self._mtf_full_verified:
                     _, full = store.verify(series)
                     if store.healthy:
                         store.verify_v2(series, full)
                     self._mtf_full_verified, what, what_v2 = True, "all parts", "all parts"
+                elif getattr(self, "_mtf_builds", 0) % MTF_VERIFY_EVERY:
+                    what = what_v2 = None
                 else:
                     part = store.next_part()
                     store.verify_part(series, part)
@@ -331,6 +336,8 @@ class LiveSource:
                         part_v2 = store.next_part_v2()
                         store.verify_part(series, part_v2)
                         what_v2 = store.part_name(part_v2)
+                if what is None:  # not this rebuild's turn: the last check stands
+                    return {**out, "verification": store.status()}
                 self.mtf_verify = {"at": datetime.now(UTC).isoformat(), "checked": what, "ok": store.healthy,
                                    "count": store.verifications, "seconds": round(time.perf_counter() - t0, 2),
                                    "checked_v2": what_v2}

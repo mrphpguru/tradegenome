@@ -325,9 +325,11 @@ def test_r12_resumable_recovers_from_a_late_fill_and_a_revised_bar():
     assert r.event_rows_v2 == rows(s3[Timeframe.M3])
 
 
-def test_r12_live_store_verifies_struct02_separately_and_a_mismatch_serves_full():
+def test_r12_live_store_verifies_struct02_separately_and_a_mismatch_serves_full(monkeypatch):
     from types import SimpleNamespace
+    from bots.tradegenome_sentinel.live import source
     from bots.tradegenome_sentinel.live.source import LiveSource
+    monkeypatch.setattr(source, "MTF_VERIFY_EVERY", 1)  # every rebuild checks a part (live: every 3rd)
     start, end = utc(2026, 4, 13), utc(2026, 4, 14)
     s = build(irregular(start, end, 4), start, end)
     with definition.active(definition.LQ05):

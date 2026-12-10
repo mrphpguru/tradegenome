@@ -1260,7 +1260,8 @@ def detail(sid: str, market: str, now: datetime, live_dir: Path | None, live_all
 # a fresh one. The key holds the live settings of the strategy's engine and the registry / baseline file times, so a
 # settings change or a new version computes at once instead of serving the old answer.
 
-CACHE_SECONDS = 60
+CACHE_SECONDS = 600  # owner 10 Dec 2026 "every page is slow": at 60 s every Strategies / home call recomputed every
+# strategy × market in the gold viewer (half its CPU, py-spy); the numbers move with closed trades, a few a day
 _cache: dict = {}
 _refreshing: set = set()
 _first: dict = {}  # key → Event while the first answer is being computed (a second request waits for it)

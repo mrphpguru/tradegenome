@@ -259,8 +259,10 @@ def _fake_live(store):
     return SimpleNamespace(mtf_store=store, mtf_cache=om.TfCache(), _mtf_full_verified=False, mtf_verify=None)
 
 
-def test_live_source_serves_the_full_recomputation_in_the_same_rebuild_that_detects_a_mismatch():
+def test_live_source_serves_the_full_recomputation_in_the_same_rebuild_that_detects_a_mismatch(monkeypatch):
+    from bots.tradegenome_sentinel.live import source
     from bots.tradegenome_sentinel.live.source import LiveSource
+    monkeypatch.setattr(source, "MTF_VERIFY_EVERY", 1)
     start, end = utc(2026, 4, 13), utc(2026, 4, 14)
     s = build(noisy(start, end), start, end)
     with definition.active(definition.LQ05):
@@ -474,3 +476,19 @@ def test_regime_04_extras_resume_exactly_and_a_mismatch_switches_only_the_extras
     assert not store.x_healthy and store.x_disabled_reason == "mismatch regime:1M" and store.healthy
     assert served["verification_x"]["mode"] == "full" and served["regime_x"] == om.compute_x(s)["regime_x"]
     assert all(r["label"] != "bogus" for r in served["regime_x"]["1M"])
+
+
+def test_after_the_first_full_check_one_part_is_checked_every_third_rebuild():
+    """Owner 10 Dec 2026 "every page is slow": the part check every rebuild was ~¼ of a viewer's CPU."""
+    from bots.tradegenome_sentinel.live.source import MTF_VERIFY_EVERY, LiveSource
+    start, end = utc(2026, 4, 13), utc(2026, 4, 14)
+    s = build(noisy(start, end), start, end)
+    with definition.active(definition.LQ05):
+        fake = _fake_live(om.ResumableStore())
+        checked = []
+        for _ in range(1 + 2 * MTF_VERIFY_EVERY):
+            before = fake.mtf_store.verifications
+            out = LiveSource._mtf(fake, s)
+            checked.append(fake.mtf_store.verifications != before)
+            assert out["mode"] == "resumable"
+    assert MTF_VERIFY_EVERY == 3 and checked == [True, False, False, True, False, False, True]
