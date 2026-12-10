@@ -103,7 +103,7 @@ Strategy rules themselves (no rule changes; accuracy must not change). The feed 
 - Shape for W1: the worker writes the finished JSON views (live view, day views, bias, zones / entry-zone views),
   not Python objects; the page server answers from them.
 
-## 7 · W2 memory-neutral design (proposed 10 Dec 2026, waiting on the owner)
+## 7 · W2 memory-neutral design (proposed 10 Dec 2026; step 1 BUILT 10 Dec, owner "Fix")
 
 W2 as first written (page 658 MB + worker 1,111 MB = 1,769 MB for BTC, against 1,192 MB for one viewer) breaks the
 memory rule because both processes hold the gated 1M history. Measured 10 Dec on the repo's cache files (cloud copy,
@@ -113,7 +113,10 @@ volume field, while only ~22 % of the values are distinct. Parsing the cache wit
 368 MB (−156), ETH −163, silver −182, crude −146, nat gas −156 MB; a sha256 over every minute's values is unchanged.
 Sharing values AFTER the parse made memory worse (fragmentation): it must happen inside the parse.
 
-- **Step 1:** shared values in `data/loader.read_cache`, every viewer (~600 MB back on the T40 across the four running
+- **Step 1 (BUILT 10 Dec):** shared values in `data/loader.read_cache`, every viewer. Proven on every cache with
+  the real loader, old vs new: per-minute values, issues, exclusions and gaps identical; memory after load gold
+  465 → 273, BTC 519 → 340, ETH 511 → 328, silver 479 → 287, crude 352 → 193, nat gas 329 → 165 MB (≈ −700 MB over
+  the four running CoinDCX viewers incl. gold). Live at each viewer's next Feed Guard restart. Was: (~600 MB back on the T40 across the four running
   CoinDCX viewers). No rule or answer changes; proof = per-minute hash + `viewer/answers.py`. Gold and NIFTY load
   through other paths: measure separately.
 - **Step 2:** the worker is the only process holding the history. It writes the page's ready answers (day view,

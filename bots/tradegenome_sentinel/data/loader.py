@@ -121,7 +121,18 @@ def parse_rows(rows: Iterable[dict], tf: Timeframe, as_of: datetime | None = Non
 
 def read_cache(path: Path) -> tuple[dict, list[dict]]:
     """A CoinDCX cache file: metadata and raw rows. Decimals are parsed from the JSON text exactly (no float)."""
-    data = json.loads(path.read_text(encoding="utf-8"), parse_float=Decimal)
+    # One Decimal per distinct number text, shared by every bar that repeats it (Decimals are immutable): about a third
+    # less memory for a market's history (doc 96 §7). Keyed on the exact text, so 1.0 and 1.00 stay different.
+    # Shared inside the parse, not after it: replacing objects afterwards fragments the heap and keeps the memory.
+    pool: dict[str, Decimal] = {}
+
+    def shared(text: str) -> Decimal:
+        d = pool.get(text)
+        if d is None:
+            d = pool[text] = Decimal(text)
+        return d
+
+    data = json.loads(path.read_text(encoding="utf-8"), parse_float=shared)
     meta = {k: v for k, v in data.items() if k != "rows"}
     return meta, data["rows"]
 

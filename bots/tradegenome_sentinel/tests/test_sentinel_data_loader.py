@@ -94,3 +94,16 @@ def test_cache_file_decimals_are_exact(tmp_path):
     assert bar.high == Decimal("4470.43") and bar.volume == Decimal("0.381")
     assert str(bar.open) == "4469.4"
     assert json.loads(path.read_text())["rows"][0]["volume"] == 0.381  # file untouched
+
+
+def test_cache_file_shares_equal_numbers_but_keeps_their_exact_text(tmp_path):
+    t = int(T0.timestamp() * 1000) - 120_000
+    path = tmp_path / "c.json"
+    path.write_text('{"rows": [{"time": %d, "open": 70.0, "high": 70.10, "low": 70.0, "close": 70.1, "volume": 1.5},'
+                    ' {"time": %d, "open": 70.1, "high": 70.10, "low": 70.0, "close": 70.0, "volume": 1.5}]}'
+                    % (t, t + 60_000), encoding="utf-8")
+    a, b = load_cache(path, Timeframe.M1).bars.values()
+    assert a.open is a.low is b.low is b.close  # one object for one number text (doc 96 §7)
+    assert a.close is b.open and a.volume is b.volume
+    assert a.high is b.high and str(a.high) == "70.10" and str(a.close) == "70.1"
+    assert a.high is not a.close  # equal value, different text: kept apart

@@ -106,7 +106,7 @@ Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_t
 ## Backlog (see `docs/TODO.md` for detail)
 0c contracts as JSON Schema · 0e garbage clean (G13 `sidecar/engine/`) ·
 0f engine convergence PHP → Python (proven identical first) · 6g data growth · doc 96 W2
-(memory-neutral design: doc 96 §7, proposed 10 Dec, step 1 = shared price values on load, owner's yes pending) · multi-chart / mockup 90 v2 · Kotak option-token reuse.
+(memory-neutral design: doc 96 §7; step 1 shared price values on load BUILT 10 Dec, ~−700 MB at next viewer restart; step 2 waits) · multi-chart / mockup 90 v2 · Kotak option-token reuse.
 
 ## Standing limits (always ask first)
 Strategy-rule or alert-threshold changes · real-money or broker-order actions · deleting data not
