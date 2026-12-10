@@ -7,6 +7,10 @@ Last checked: 10 Dec 2026. New here? `README.md` says what TradeGenome is; `docs
 what is live / paused; `docs/INDEX.md` lists every doc by status.
 
 ## Every session, in this order (about 2 minutes; then work)
+**RULE (owner, 10 Dec 2026): every thread, bot and Claude account follows this page, and keeps this page, the owning
+docs and `docs/memory/` updated as it works — not only at the end.** A capability added, changed, paused or retired
+changes its line here in the same commit; a fact a later session would have to ask again goes into memory the same
+turn. Before building, also walk `docs/SYSTEM_CODING.md` §2 "Definition of done". Memory `feedback-follow-start-here`.
 1. Work in `~/work/tradegenome` (edit + test). The live copy `~/sentinel/tradegenome` only gets `git pull` + restarts.
    Experiments: `~/sentinel/tg-<name>`. Memory `repo-layout-work-live-exp`.
 2. `git pull`, then read `docs/task.md` ("Active now", "Next, in order") and the newest dated lines of `docs/TODO.md`.
