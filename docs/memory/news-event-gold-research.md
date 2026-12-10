@@ -1,6 +1,6 @@
 ---
 name: news-event-gold-research
-description: 10 Dec 2026 first look at a news-event (FOMC/CPI/jobs) strategy for gold — 9–10 Dec FOMC whipsaw mapped; pre-release bracket +0.45R/trade in-sample but all profit Jun–Dec and slippage-bound; formal study awaits owner yes
+description: 10 Dec 2026 news-event bracket study (exp/news-event, worktree ~/sentinel/tg-news-event): finalist ±0.25A bracket / 1.5A stop / out +15m PASSED gold + silver sealed + MCX; paper/auto design awaits owner yes; order-book recorder running
 metadata:
   type: project
 ---
@@ -12,3 +12,16 @@ Owner 10 Dec 2026 (new "strategy general" thread): last night's gold move was hu
 Bracket (stop orders ±$5 from the close 1 min before release, stop $20, exit +30 min), FOMC/CPI/jobs only: 30 trades, 17 won, +$308 at $3 slippage per fill (~+0.45R a trade); same clock on non-news days −$5.7 a trade (control). Silver (%-scaled) also positive. Weak points: Jan–May −$66, Jun–Dec +$383 (regime); breaks even near $6 slippage per fill (real release-second fills unknown); CPI weak, jobs + FOMC carry it; parameters picked on this data.
 
 **Plan offered (awaiting owner yes):** pre-registered study on exp/news-event worktree (vol-scaled distances, exit before the FOMC presser, walk-forward, random control, silver/MCX gold replication, also test "break of first 5-min range" entry and next-morning fade); measure real fills; then paper via the News Risk Engine calendar with the shared signal card + full bias reading. Related: [[news-risk-engine]], [[strategy-research-lessons]].
+
+**10 Dec 09:12 IST owner "Please do in details as we will paper testing and live automate" → formal study done** on
+`exp/news-event` (worktree `~/sentinel/tg-news-event`, folder `research_news_event_2026-12-10`, prereg 887b7a02, results
+73e608d6; page http://127.0.0.1:8760/x/research_news_event_2026-12-10/results/index.html). 34 variants: A bracket 8/18
+pass, B range-breakout and C next-morning all fail. Finalist: ±0.25×ATR(15M) OCO stop entries 1 min before release,
+stop 1.5 ATR, out +15 min (Fed before presser). Gold 29 tr +15.6R (+0.54R, control −0.62R, both halves +, $6 slip
++0.18R, ≈+$104 @0.4 lot); silver dev +13.5R/17, **silver sealed one-shot +7.6R/11**; MCX gold +9.3R/7. Unknowns: 12/29
+release minutes touched both sides (assumed loser); real fill cost. Read-only `news-book-recorder` systemd USER unit
+(transient — gone after reboot; restart: `systemd-run --user --unit=news-book-recorder --working-directory=<scripts>
+~/sentinel/tradegenome/bots/.venv/bin/python book_recorder.py --until 2027-01-31`) records CoinDCX order book −5→+15 min
+around every release into data/book/. Auto blockers: hard spike + chasing gates refuse market entries at releases →
+needs resting stop ENTRY orders at t0−60 s (CoinDCX standalone stop entry unconfirmed). Waiting on owner: build paper
+strategy `news-bracket` (gold + silver).

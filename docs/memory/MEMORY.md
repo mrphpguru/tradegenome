@@ -35,7 +35,7 @@ File format: frontmatter `name` (kebab slug) / `description` (one line) / `metad
 - [Trade decisions](trade-decisions.md) — Telegram Left/Took buttons, reply notes, weekly/monthly/quarterly reviews (doc 60); live since 5 Nov restart, owner used buttons and a reply note on Telegram 2026-11-06, works
 - [Place SL with PIN](place-sl-pin.md) — doc 61: position SL after PIN, phone approves only; LIVE since 6 Nov evening, first live SL placed on natgas
 - [News Risk Engine](news-risk-engine.md) — doc 62, live 7 Nov as job 'news'; DDL applied 7 Nov, MySQL live; /news with past impact on Telegram
-- [News-event gold study](news-event-gold-research.md) — 10 Dec: FOMC 9–10 Dec whipsaw mapped; pre-release bracket +0.45R/trade in-sample (30 events), all profit Jun–Dec, slippage-bound; formal study awaits owner yes
+- [News-event bracket study](news-event-gold-research.md) — 10 Dec: exp/news-event; ±0.25A bracket/1.5A stop/out 15m PASSED gold (+15.6R/29), silver sealed (+7.6R/11), MCX; book recorder running; paper build awaits owner yes
 - [Telegram light status](telegram-light-status.md) — /price, /trades, /price gold with 🔄 refresh: the weak-network view of markets and trades
 - [Close from Telegram](close-from-telegram.md) — doc 63: ✖ Close under /trades, full exit + 🛡 SL tighten-only with PIN; LIVE since 7 Nov 23:21; reduce not built (no reduce-only)
 - [Trailing SL](trailing-sl.md) — doc 64: trail job A–D + 💰 book 50% at target (plain opposite order, netting tested live, min 612 INR, backstop 3R); LIVE since 7 Nov 23:21
