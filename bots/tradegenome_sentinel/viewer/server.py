@@ -123,6 +123,7 @@ DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 MAX_BODY = 64_000
 ACCOUNTS: dict = {}  # pair → account_live.AccountCache (the CoinDCX account view, P1)
 ACCOUNT_LOCK = threading.Lock()
+MARKET_VIEWS = None  # status.bias.ViewsCache for /api/markets, made on first use
 PORTFOLIO = account_live.PortfolioCache()  # all open positions, every instrument (doc 36 · positions everywhere)
 
 
@@ -283,7 +284,10 @@ class Handler(BaseHTTPRequestHandler):
             from bots.tradegenome_sentinel.status import bias as tg_bias
             own = self.state.profile.key
             keys = list(alert_store.MARKETS)
-            views = tg_bias.fetch_all([k for k in keys if k != own], lambda port: tg_bias.fetch(port, timeout=3))
+            global MARKET_VIEWS
+            if MARKET_VIEWS is None:  # the other markets' last readings, refreshed in the background (status/bias.py)
+                MARKET_VIEWS = tg_bias.ViewsCache(lambda port: tg_bias.fetch(port, timeout=3))
+            views = MARKET_VIEWS.get([k for k in keys if k != own])
             live = self.state.live
             views[own] = live.bias_view() if live is not None else {"status": "error", "error": "live off"}
             pos = {p["pair"]: p for p in (PORTFOLIO.get().get("positions") or [])}

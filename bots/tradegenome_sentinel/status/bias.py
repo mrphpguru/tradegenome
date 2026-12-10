@@ -6,6 +6,8 @@ long each label has held. A 🔄 button edits the same message. Read-only; descr
 from __future__ import annotations
 
 import json
+import threading
+import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
@@ -55,6 +57,50 @@ def record_lines(m: str, rec: dict) -> list[str]:
 def fetch_all(markets: list[str], fetcher=fetch) -> dict[str, dict]:
     with ThreadPoolExecutor(max_workers=len(markets) or 1) as ex:
         return dict(zip(markets, ex.map(lambda m: fetcher(store.MARKETS[m].port), markets)))
+
+
+class ViewsCache:
+    """The market sheet's other markets (owner 10 Dec 2026 "every page is slow"): /api/markets asked every viewer live
+    and waited up to 3 s for one busy with its once-a-minute build. Now each market's last reading is answered at once
+    and refreshed in the background when older than FRESH_S; only a market never read (or not read for KEEP_S) is
+    fetched while the page waits. A failed refresh keeps a good reading younger than KEEP_S."""
+    FRESH_S, KEEP_S = 5.0, 60.0
+
+    def __init__(self, fetcher, now=time.time, spawn=None) -> None:
+        self.fetcher, self.now = fetcher, now
+        self.spawn = spawn or (lambda fn: threading.Thread(target=fn, daemon=True).start())
+        self.rows: dict[str, tuple[float, dict]] = {}
+        self.lock, self.busy = threading.Lock(), False
+
+    def _store(self, got: dict[str, dict], at: float) -> None:
+        with self.lock:
+            for k, v in got.items():
+                old = self.rows.get(k)
+                if v.get("status") == "error" and old and old[1].get("status") != "error" and at - old[0] < self.KEEP_S:
+                    continue  # a busy viewer that missed the timeout does not blank its row
+                self.rows[k] = (at, v)
+
+    def get(self, markets: list[str]) -> dict[str, dict]:
+        t = self.now()
+        with self.lock:
+            missing = [k for k in markets if k not in self.rows or t - self.rows[k][0] >= self.KEEP_S]
+        if missing:
+            self._store(fetch_all(missing, self.fetcher), t)
+        with self.lock:
+            stale = [k for k in markets if t - self.rows[k][0] >= self.FRESH_S]
+            start = bool(stale) and not self.busy
+            if start:
+                self.busy = True
+            out = {k: self.rows[k][1] for k in markets}
+        if start:
+            def refresh() -> None:
+                try:
+                    self._store(fetch_all(stale, self.fetcher), self.now())
+                finally:
+                    with self.lock:
+                        self.busy = False
+            self.spawn(refresh)
+        return out
 
 
 def _num(m: str, v) -> str:
