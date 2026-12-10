@@ -138,6 +138,12 @@ def _measure(m: dict | None) -> dict | None:
     return {k: m.get(k) for k in ("trades", "win_pct", "net_pts", "net_usd")} if m else None
 
 
+# The strategy cards come from the gold viewer's /api/strategies, which refreshes every strategy x market answer older
+# than tracker.CACHE_SECONDS in that viewer's process. Every 60 s that cost ~12 s of CPU per minute inside the gold
+# viewer and slowed every page (owner 10 Dec 2026, py-spy: half of gold's CPU). The cards are daily-scale numbers.
+STRATEGIES_EVERY_S = 600
+
+
 def strategy_cards(port: int) -> list[dict]:
     d = _get_json(port, "/api/strategies", 25)
     rows = []
@@ -278,14 +284,14 @@ class State:
             with self.lock:
                 self.exps, self.doc_rows = exps, docs
             self._catalog_at = now
-        if now - self._strategies_at > 60:
+        if now - self._strategies_at > STRATEGIES_EVERY_S:
             try:
                 cards = strategy_cards(next(iter(alerts_store.MARKETS.values())).port)
                 with self.lock:
                     self.strategies = cards
                 self._strategies_at = now
             except Exception:  # noqa: BLE001  - keep the last good list while the gold viewer is busy or starting
-                self._strategies_at = now - 45
+                self._strategies_at = now - STRATEGIES_EVERY_S + 15
         if now - self._phone_at > 600:
             self.phone = phone_host() or self.phone
             self._phone_at = now
