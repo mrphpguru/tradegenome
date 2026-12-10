@@ -18,6 +18,7 @@ from bots.tradegenome_sentinel.decisions import core
 
 REF = re.compile(r"^Ref: (\S+)$", re.M)
 HELP = ("Reply to a Sentinel message to save a note on that trade. Press Left or Took it under a setup.\n"
+        "Missed a ▶ Place? Reply \"take\" on the setup's card (or tap ↻ Take it late): if the setup is still live, ▶ Place (PIN) comes back.\n"
         "/price shows prices and your trades (/price gold, /trades). /news shows the coming news (/news week, /news gold).\n"
         "/bias shows every market's trend on 1D…15M in one message (/bias gold: every timeframe).\n"
         "/review shows this week, month and quarter. /setups shows your real trades per setup and wallet (/setups help).\n"
@@ -38,6 +39,11 @@ COMMANDS = [{"command": "price", "description": "Prices, your trades, rule trade
 REVIEW_HOUR = 7  # IST: after the 06:00 archive
 SLEEP_ERROR = 2  # a dropped poll: back quickly, a PIN may be waiting
 SLOW_S = 2.0
+
+
+def approve_late(text: str) -> bool:
+    from bots.tradegenome_sentinel.auto import approve  # noqa: PLC0415
+    return bool(approve.TAKE_RE.match(text))
 
 
 def log(*a) -> None:
@@ -255,6 +261,11 @@ class Listener:
         if text.lower().startswith("/tag") and self.tagger:
             self.say(self.tagger.ask_untagged())
             return
+        if replied and self.approver and approve_late(text):  # doc 109: "take" on a setup's card asks for ↻ Take it late
+            found = self.row_for_reply(replied)
+            if found:
+                self.say(self.approver.ask_late(*found), msg["message_id"])
+                return
         if not replied:
             self.say(HELP, msg["message_id"])
             return

@@ -2,7 +2,7 @@
 
 **Status:** plan written 10 Dec 2026 (owner: "I got an entry message in crude and natural gas that I did not take.
 After seeing the crude story I want to take that trade. How to reactivate and take the trade as it is still live
-according to the strategy? Plan, tell me how"). **Nothing here is built. No order, live code or config was changed.**
+according to the strategy? Plan, tell me how"). **BUILT 10 Dec 2026 on branch `claude/project-thread-001g91` (owner: D1–D4 "ok"), NOT deployed: §6.**
 Builds on doc 61 (Place SL), 63 (Close), 64 (Trailing SL), 98 (panel), 99 (execution, §15 One-click Place), 101 (rule).
 
 ---
@@ -64,11 +64,29 @@ says hand trade, not a late One-click, so the auto track cannot tell it apart (d
 Safety that stays as it is: `/stop`, panel Stop and the T40 STOP file block a late Place too; master OFF blocks it;
 Place works with master DRY only because the PIN is the approval (doc 99 §15); Auto modes stay locked.
 
-## 5 · Owner decisions before a build
+## 5 · Owner decisions (answered 10 Dec 2026)
 
-- **D1** Allow one late chance per setup key (changes the "one key one chance" rule of doc 99 §3)?
-- **D2** The late chase limit: the panel's `chase_r` (0.3 R) or a separate, tighter late limit? (alert-threshold
-  change: owner's call)
-- **D3** Show `↻ Take it late` automatically on every expired card, or only on request (a Telegram `/late` list of
-  setups still live)?
-- **D4** For the hand path today: tighten the Place SL match from 1 R to the chase limit?
+- **D1 yes:** one late chance per setup and wallet (decision key `<setup key>|late`), beside doc 99's one on-time chance.
+- **D2 yes:** the late chase limit is the panel's own `chase_r` (default 0.3 R), from the strategy's entry.
+- **D3 yes:** `↻ Take it late` shows by itself on a card whose market ▶ Place expired unused; a reply "take" works too.
+- **D4 yes:** Place SL (hand entry) no longer matches a setup when the entry is more than 0.3 R worse than the rule's
+  (`protect.core.HAND_CHASE_R`); a better entry within 1 R still matches.
+- Reward : risk at the late price is **not** checked: automation runs as tested and R:R is one of the as-tested-off
+  gates (doc 99 §16); the chase limit bounds it and the card shows the SL loss and TP gain at the late size.
+
+## 6 · Built (10 Dec 2026, not deployed)
+
+| Part | Where |
+|---|---|
+| `protect.core.setups` carries the strategy trade's `status` and current SL `stop_now` (trail / moved SL) | `protect/core.py` |
+| Gate `setup still live` (status open, price short of SL / target, before its time exit) + `late_facts` (min, R late) | `auto/gates.py` |
+| The ask: `lt|<ready row id>` button or a reply matching `approve.TAKE_RE` ("take", "take now", "take trade now" …) drops `storage/bot-sentinel/auto/late/<…>.json`; the trade bot never decides | `auto/approve.py`, `auto/offers.py`, `decisions/__main__.py` |
+| The auto job (after a clean reconcile): STOP / OFF / not automated / limit entry / setup gone → a short reply under the card; per One-click wallet: Place still open, already taken, already late → said; else `decide(late=True)`: every gate except "signal fresh", plus still-live; size, margin and IOC cap from the live price; the record keeps the strategy's entry + `late` {price, min, r} | `auto/run.py late_all / late_one / decide` |
+| At your PIN: the setup again (gone, SL moved, trade closed, past SL/target → refused), then the normal Place path | `auto/run.py late_gone`, `auto/execute.place` |
+| Card: `↻ LATE n min · x R past the entry · 💰 …`, `▶ Full late …` buttons, `↻ Take it late` button | `auto/card.py` |
+| Decision record: Took with `source: one_click_late` | `auto/run.py _took` |
+| Tests (9) | `tests/test_sentinel_auto_late.py` |
+
+Not built: FVG (limit) late re-place; the journal / tracker split of late trades as their own track (doc 101 §5 reason
+code `late_entry` is in the decision log and the Took record only). Deploy = restart `auto` and `decisions` (memory
+`deploy-procedure`); owner's yes first.

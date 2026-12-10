@@ -87,7 +87,7 @@ Sentinel docs keep their number: the next new one is **105**.
 | [58](AiBot/TradeGenomeSentinel/58_NATGAS_FVG_AFTER_CHOCH_PAPER_SPEC.md), [59](AiBot/TradeGenomeSentinel/59_NIGHT_SESSION_FVG_PAPER_SPEC.md) | FVG after CHoCH (live); night-session variant |
 | [104](AiBot/TradeGenomeSentinel/104_RSI_5232_NIFTY.md) | RSI 52/32 NIFTY options (paper from 7 Dec) |
 | [107](AiBot/TradeGenomeSentinel/107_NEWS_BRACKET.md) | News bracket, gold + silver around Fed / CPI / jobs (paper from 10 Dec; not automatable in 1.0; what every trade records §4) |
-| [109](AiBot/TradeGenomeSentinel/109_LATE_ENTRY_PLAN.md) | Take a missed setup late: what "still live" means per strategy, the hand path today (enter + Place SL with PIN), the "↻ Take it late" build (plan only, 10 Dec; owner decisions D1–D4) |
+| [109](AiBot/TradeGenomeSentinel/109_LATE_ENTRY_PLAN.md) | Take a missed setup late: what "still live" means per strategy, the hand path today (enter + Place SL with PIN), "↻ Take it late" / reply "take" (BUILT 10 Dec on branch, not deployed; D1–D4 answered) |
 | [106](AiBot/TradeGenomeSentinel/106_BIAS_RECORD.md) | RULE: the bias record — every market's label runs + every strategy setup's bias (9 Dec) |
 | [105](AiBot/TradeGenomeSentinel/105_ASIA_BOX_BREAKOUT.md) | Asia box breakout, gold (paper from 9 Dec; auto trade with its own 16:00 London time exit) |
 | [55](AiBot/TradeGenomeSentinel/55_NATGAS_REPORT_AND_LEVEL_RULES_SPEC.md), [56](AiBot/TradeGenomeSentinel/56_NATGAS_FIRST_CHOCH_SPEC.md), [57](AiBot/TradeGenomeSentinel/57_NATGAS_FIRST_CHOCH_TRAILING_SPEC.md) | Earlier natgas rule specs (frozen; 58 is the live one) |

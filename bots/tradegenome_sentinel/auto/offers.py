@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 
 from bots.tradegenome_sentinel.data import native
@@ -17,6 +18,7 @@ from bots.tradegenome_sentinel.data import native
 ROOT = native.STORAGE / "auto"
 OFFERS = ROOT / "offers.json"
 APPROVALS = ROOT / "approvals"
+LATE_ASKS = ROOT / "late"  # doc 109: "↻ Take it late" or a reply "take" on the card asks the auto job to check a missed setup
 MARKET_EXPIRE_MS = 5 * 60_000   # owner 8 Dec 2026 (was 2 min, doc 98 §2): two cards at once need time for two PINs; the chase check runs again at the PIN
 LIMIT_EXPIRE_MS = 30 * 60_000   # a resting-limit offer: 30 min to approve; price is checked again at the PIN
 OPEN = ("offered",)
@@ -84,3 +86,17 @@ def done(approval: dict) -> None:
         os.remove(approval["_file"])
     except OSError:
         pass
+
+
+def ask_late(market: str, engine: str, key: str, at_ms: int, root: Path = LATE_ASKS) -> None:
+    """The trade bot, for ↻ Take it late or a reply "take" (doc 109): one file per ask. It only asks: the auto job checks
+    the setup is still live and offers ▶ Place, which still needs your PIN."""
+    root.mkdir(parents=True, exist_ok=True)
+    name = re.sub(r"[^A-Za-z0-9_.-]", "_", f"{market}-{engine}-{key}")
+    tmp = root / f"{name}.tmp"
+    tmp.write_text(json.dumps({"market": market, "engine": engine, "key": str(key), "at_ms": at_ms}), encoding="utf-8")
+    os.replace(tmp, root / f"{name}.json")
+
+
+def late_asks(root: Path = LATE_ASKS) -> list[dict]:
+    return approvals(root)

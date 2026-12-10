@@ -16,9 +16,10 @@ import time
 from bots.tradegenome_sentinel.auto import offers
 from bots.tradegenome_sentinel.protect import core as protect_core
 
-PREFIXES = ("ap", "apk", "apx", "apc")
+PREFIXES = ("ap", "apk", "apx", "apc", "lt")
 UNLOCK_MS = 5 * 60_000  # owner 8 Dec 2026 ("A"): after a right PIN, other cards for 5 min need ▶ Place + ✅ Confirm, no PIN
 PIN_RE = re.compile(r"^\d{6}$")
+TAKE_RE = re.compile(r"^(take|late|take (it|now|it now|it late|late|trade|trade now|the trade))[\s.!]*$", re.I)  # a reply on the card (doc 109)
 
 
 def confirm_keys(oid: str, o: dict) -> dict:
@@ -40,7 +41,10 @@ def keypad(oid: str) -> dict:
 
 class Approver:
     def __init__(self, api, token: str, chat: str, offers_path=offers.OFFERS, approvals=offers.APPROVALS,
-                 protect_path=protect_core.STATE, now_ms=lambda: int(time.time() * 1000), log=lambda *a: None) -> None:
+                 protect_path=protect_core.STATE, now_ms=lambda: int(time.time() * 1000), log=lambda *a: None,
+                 late_root=offers.LATE_ASKS, alerts_root=None) -> None:
+        from bots.tradegenome_sentinel.alerts import store  # noqa: PLC0415
+        self.late_root, self.alerts_root = late_root, alerts_root or store.ROOT
         self.api, self.token, self.chat, self.log = api, token, chat, log
         self.offers_path, self.approvals, self.protect_path, self.now_ms = offers_path, approvals, protect_path, now_ms
         self.typed: dict[str, str] = {}
@@ -72,12 +76,27 @@ class Approver:
         except Exception:  # noqa: BLE001 - "not modified" and the like
             pass
 
+    def ask_late(self, market: str, row: dict) -> str:
+        """↻ Take it late or a reply "take" (doc 109): only an ask for the auto job, never an order. Returns the answer."""
+        from bots.tradegenome_sentinel.decisions import core as decisions  # noqa: PLC0415
+        tk = decisions.trade_of(row)
+        if not tk:
+            return "That message is not a setup."
+        offers.ask_late(market, tk[0], tk[1], self.now_ms(), self.late_root)
+        self.log("take late: asked for", market, tk[0], tk[1])
+        return "↻ Checking the setup is still live… if it is, ▶ Place (PIN) shows on the card."
+
     def press(self, cb: dict) -> None:
         msg = cb.get("message") or {}
         if str((msg.get("chat") or {}).get("id")) != self.chat:
             return
         parts = str(cb.get("data")).split("|")
         oid = parts[1] if len(parts) > 1 else ""
+        if parts[0] == "lt":
+            from bots.tradegenome_sentinel.decisions import core as decisions  # noqa: PLC0415
+            found = decisions.find_row(oid, self.alerts_root)
+            self._answer(cb, self.ask_late(*found) if found else "Not found: that setup is no longer in the record.")
+            return
         o = offers.load(self.offers_path).get(oid)
         if o is not None and "markup" not in o:  # the card's buttons live beside the offers (the card worker's file)
             o = {**o, "markup": offers.markup(oid, self.offers_path.parent / "markup.json")}

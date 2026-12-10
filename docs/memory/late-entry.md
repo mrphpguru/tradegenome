@@ -1,0 +1,14 @@
+---
+name: late-entry
+description: ↻ Take it late (doc 109): missed One-click setups, owner D1–D4, status
+metadata:
+  type: project
+---
+Owner 10 Dec 2026: a missed ▶ Place (offer expired after 5 min) can be taken late, recorded against the same signal.
+Decisions: D1 one late chance per setup + wallet; D2 chase limit = panel chase_r (0.3 R) from the strategy's entry;
+D3 `↻ Take it late` button on expired cards + reply "take" on the card; D4 Place SL hand match refuses > 0.3 R late.
+R:R at the late price is not checked (as tested). Text never places: the reply only asks, the PIN approves.
+Built 10 Dec on branch claude/project-thread-001g91 (not deployed). Open: FVG late re-place, late trades as own track.
+
+**Why:** the owner wants to take a still-valid setup after seeing its story, without breaking "as tested".
+**How to apply:** any change to late entry reads doc 109 first; still-live = the strategy's own paper trade status.
