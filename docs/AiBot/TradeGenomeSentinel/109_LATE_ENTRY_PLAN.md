@@ -85,7 +85,8 @@ Place works with master DRY only because the PIN is the approval (doc 99 §15); 
 | At your PIN: the setup again (gone, SL moved, trade closed, past SL/target → refused), then the normal Place path | `auto/run.py late_gone`, `auto/execute.place` |
 | Card: `↻ LATE n min · x R past the entry · 💰 …`, `▶ Full late …` buttons, `↻ Take it late` button | `auto/card.py` |
 | Decision record: Took with `source: one_click_late` | `auto/run.py _took` |
-| Tests (9) | `tests/test_sentinel_auto_late.py` |
+| At your PIN: risk per lot at the live price may be at most 10 % above what the late size was set at (`run.LATE_RISK_SLACK`, codex P1 on PR 2), else refused | `auto/run.py late_gone` |
+| Tests (10) | `tests/test_sentinel_auto_late.py` |
 
 Not built: FVG (limit) late re-place; the journal / tracker split of late trades as their own track (doc 101 §5 reason
 code `late_entry` is in the decision log and the Took record only). Deploy = restart `auto` and `decisions` (memory

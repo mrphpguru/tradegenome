@@ -183,3 +183,17 @@ def test_a_hand_entry_more_than_the_chase_limit_late_gets_no_place_sl_match():
     assert protect_core.match({**lot, "entry": "102.5"}, [c]), "0.25 R late: matched"
     assert protect_core.match({**lot, "entry": "104"}, [c]) is None, "0.4 R late: owner D4, no match"
     assert protect_core.match({**lot, "entry": "95"}, [c]), "a better entry within 1 R still matches"
+
+
+def test_at_the_pin_more_risk_per_lot_than_the_late_size_allowed_is_refused(tmp_path):
+    src = LiveSrc([OPEN], price="3572.00")  # sized near the SL: 1.16 per lot
+    r, ex, _ = missed(tmp_path, src)
+    offers.ask_late("xau", "emabuy", OPEN["key"], NOW + 400_000, tmp_path / "late")
+    r.step(NOW + 400_000)
+    o = late_offer(tmp_path)
+    assert o["late"]["price"] == "3572.00"
+    src.p = Decimal("3580.00")  # still inside the chase limit, but 9.16 per lot
+    offers.approve(o["id"], NOW + 410_000, tmp_path / "appr")
+    r.step(NOW + 410_000)
+    got = offers.load(tmp_path / "offers.json")[o["id"]]
+    assert got["state"] == "refused" and "further from the SL" in got["note"] and ex.calls == []

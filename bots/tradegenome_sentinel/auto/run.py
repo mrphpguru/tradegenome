@@ -24,6 +24,7 @@ STATUS = native.STORAGE / "auto" / "status.json"
 HEARTBEAT_S = 30
 LOOK_BACK_MS = 30 * 60_000  # a signal older than this is never logged (start-up after a gap: no flood of old setups)
 WALLETS = ("INR", "USDT")
+LATE_RISK_SLACK = Decimal("1.1")  # at the PIN, risk per lot may be at most 10 % above what the late offer was sized at
 LATE = "|late"  # doc 109: a missed setup taken late is its own decision key (one late chance per setup and wallet)
 DONE_STATES = ("offered", "expired", "refused", "failed", "cancelled")  # an offer in any other state traded
 ACTS_ON = {"one_click"}  # Auto + veto / Auto are locked on the panel (doc 98 §8)
@@ -168,6 +169,7 @@ class Runner:
                             "strategy": r["strategy"], "signal": r["signal"], "order": r["order"]["order"],
                             "max_qty": (r.get("size") or {}).get("max_qty") or r["order"]["order"]["total_quantity"],
                             "label": card.label(r), "created_ms": now_ms, "state": "offered", "size": "full",
+                            **({"late": r["late"]} if r.get("late") else {}),
                             "expires_ms": now_ms + (O.LIMIT_EXPIRE_MS if limit else O.MARKET_EXPIRE_MS)}
             half = (r.get("size") or {}).get("half_qty")
             if half:  # owner 9 Dec 2026: ▶ Half beside ▶ Full; taking one withdraws the other (act())
@@ -268,8 +270,17 @@ class Runner:
         stop = cur.get("stop_now") or cur.get("stop")
         if str(stop) != str(sig["stop"]):
             return f"the strategy moved its SL to {stop}: tap ↻ Take it late again"
-        g = G.still_live({**cur, "stop": stop}, self.src.price(o["order"]["pair"]), now_ms)
-        return None if g.ok else g.detail
+        price = self.src.price(o["order"]["pair"])
+        g = G.still_live({**cur, "stop": stop}, price, now_ms)
+        if not g.ok:
+            return g.detail
+        sized = (o.get("late") or {}).get("price")
+        if not sized:
+            return "the price the late offer was sized at is not known: tap ↻ Take it late again"
+        then, now = abs(Decimal(str(sized)) - Decimal(str(stop))), abs(price - Decimal(str(stop)))
+        if now > then * LATE_RISK_SLACK:  # the quantity was sized at `then`: never more risk than approved (codex P1, PR 2)
+            return f"price {price} is further from the SL than when the size was set ({sized}): tap ↻ Take it late again"
+        return None
 
     def late_all(self, now_ms: int) -> list[dict]:
         """↻ Take it late / a reply "take" on the card (doc 109, owner 10 Dec 2026): each ask is decided once at the
