@@ -15,7 +15,9 @@ turn. Before building, also walk `docs/SYSTEM_CODING.md` §2 "Definition of done
    Experiments: `~/sentinel/tg-<name>`. Memory `repo-layout-work-live-exp`.
 2. `git pull`, then read `docs/task.md` ("Active now", "Next, in order") and the newest dated lines of `docs/TODO.md`.
 3. Feed check (read-only, live copy): `php artisan market:health-json`; fix what is short first.
-4. Find the topic in the map below; read ONLY the docs and memory it names. Search before writing anything new.
+4. **Speed rule (owner, 10 Dec 2026):** nothing heavy in a viewer, page or request; one history owner per market;
+   one shared strategy runner; numbers only when a trade changes; measure before/after. Doc 110 §7, memory `speed-rule`.
+   Find the topic in the map below; read ONLY the docs and memory it names. Search before writing anything new.
 5. End: dated line in `docs/TODO.md`, update `docs/task.md` (+ `docs/PROGRESS.md` if something shipped / paused /
    retired, + a `docs/INDEX.md` line for a new doc), commit + push to `main`. Deploy only with the owner's yes
    (memory `deploy-procedure`).
@@ -47,6 +49,7 @@ sure, ask the owner. Mistake that created this page: [[feedback-check-existing-f
 | Use a **broker** | NSE: Kotak Neo sidecar (`sidecar/`, KN-1). Crypto: CoinDCX (Sentinel `account/`). Alt: SmartAPI, Fyers | `docs/KN-1_KOTAK_NEO_FEED.md`, docs 36/38 |
 | **Run tests** | Targeted files only (memory `run-targeted-tests-only`), in the WORK copy. Full real-history proofs are marked `slow` and skipped by default: run them with `--slow` (about 30 min or more); they run every night at 04:40 IST (`ops/linux/run_slow_tests.sh`, `sentinel-slowtests.timer`, log `storage/bot-sentinel/logs/slow_tests.log`, ops Telegram on failure). After `requirements.txt` changes, update the work copy's venv too: `uv pip install --python bots/.venv/bin/python -r bots/tradegenome_sentinel/requirements.txt` (the venv has no pip; experiments run on the live venv) | `bots/tradegenome_sentinel/tests/conftest.py` |
 | Keep Sentinel **fast** (slow pages, memory, swap, CPU hogs) | Feed Guard speed watch `feedguard/speed.py` (every 30 s, in `sentinel-feedwatch`): heavy chart / low memory → one-at-a-time viewer restart by itself; slow-but-not-heavy and CPU hogs → Telegram with numbers (code look). Profile with py-spy (work venv) | memory `speed-watch`, docs/TODO.md 10 Dec |
+| Add **many strategies** (1 a day / 4 a week) without slowing Sentinel; public paper results | Strategy factory plan doc 110: contract `md:live:<market>` (worker, doc 96 step 2), one shared runner, numbers on trade close, backtest queue, public site. PLAN — step 1 in progress | doc 110, memory `speed-rule` |
 | **Deploy** a change to the T40 | Verified checklist: pull, Feed Guard viewer restart, only the units that load changed code, config:cache, health | memory `deploy-procedure` |
 | Cut a chart viewer's **memory** / split the build into a worker (doc 96 W2) | Compute worker `live/compute_worker.py` (shadow passed on BTC, switch `live/compute_markets.json`), saved replay days `viewer/replay_store.py`; cache values shared on load (`data/loader.read_cache`, 10 Dec); measured costs + memory-neutral plan in doc 96 §7 | doc 96 §6–7, memory `chart-memory-w2` |
 | Continue **NIFTY into Sentinel** (live like gold) | doc 96 speed work done; build per doc 103 (7 steps, per-market calendar first) | `docs/AiBot/TradeGenomeSentinel/103_NIFTY_LIVE_MARKET_PLAN.md`, memory `nifty-into-sentinel` |

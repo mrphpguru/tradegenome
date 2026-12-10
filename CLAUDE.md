@@ -52,7 +52,7 @@ Trigger=live condition eval · Self=Journal+risk). Canonical: `docs/PRODUCT_PRIN
 **Keeping the docs tidy (6 Dec 2026):** a new doc gets a line in `docs/INDEX.md` in the same commit; something
 shipped / paused / retired changes `docs/PROGRESS.md`; to-dos go ONLY in `docs/TODO.md` (no area `todo.md`,
 `task.md` or `HANDOVER.md` files); stale briefs and scratch go to `docs/archive/` with links fixed. Sentinel docs
-are numbered: next is 110. The old doc table and June–July state are in `docs/archive/CLAUDE_md_until_2026-12-06.md`.
+are numbered: next is 111. The old doc table and June–July state are in `docs/archive/CLAUDE_md_until_2026-12-06.md`.
 
 ## Shared-state rule (owner, 27 Nov 2026)
 
@@ -115,6 +115,8 @@ These rules are enforced by tests. Breaking them fails CI.
 - Every analytics report and every insight surface has a **forbidden-vocabulary test guard**. Adding interpretive or judgmental language to a description / observation / title fails the build. Don't disable the guard; fix the language.
 
 ## How Claude should work in this repo
+
+- **Speed rule (owner, 10 Dec 2026, every agent):** no heavy work in a viewer, page or request; one history owner per market; one shared strategy runner on candle close; numbers recompute only when a trade changes; heavy jobs queued at low priority; public traffic never on the T40; measure before/after. Doc 110 §7, memory `speed-rule`.
 
 - **Follow `docs/SYSTEM_CODING.md` (SC-1) for every change and add findings to `docs/TODO.md`** — one owner per concept, no duplicates, Laravel = product, Python = engines/workers.
 - **Always `git pull`, then check `docs/task.md` + the newest `docs/TODO.md` lines first** when starting a session; **before ending, update `docs/task.md` + `docs/TODO.md` (and `docs/PROGRESS.md` if the big picture changed), commit and push** — other bots/accounts rely on it.

@@ -127,14 +127,6 @@ Sharing values AFTER the parse made memory worse (fragmentation): it must happen
 - Rejected: fork + copy-on-write (refcounts copy the pages), page as a pure proxy (requests still wait on the build),
   numeric arrays for bars (every engine reads `Bar`; B1–B4 shrink the build anyway).
 
-### 7.1 · Live result contract (draft agreed 10 Dec 2026 with the strategy-runner plan; nothing built until the owner's yes to step 2)
+### 7.1 · Live result contract
 
-One history owner per market: `sentinel@compute-<market>`. Consumers (thin chart page, alerts, the shared strategy
-runner planned as doc 110) read only this; none loads a gated cache. Contract file to write: `contracts/live_result.schema.json`.
-
-- `md:live:<market>:built` (stream, one entry per finished build): `{seq, asof_ms, built_at, closed: {"1M": bar_close_ms, "5M": …, "15M": …, "1H": …, "1D": …}}` — consumers XREAD BLOCK and act on candle close only.
-- `md:live:<market>` (newest build, JSON): `{v, seq, market, definition, asof_ms, built_at, feed_source: {tf: primary | failover:<vendor>}, session_state (open | break | holiday | closed),
-  bars: {tf: last 600 completed candles {t, ct, o, h, l, c, v}, exact decimal text, never the forming one},
-  facts, regime, mtf, bias (doc 106 labels), zones01, entryzones, missing_open_minutes}`.
-- Shared indicators (EMA, RSI, ATR) are computed once by the runner from these bars (maths owner `state/indicators.py`); a strategy needing more than 600 bars asks the history port at start-up. No sub-minute timeframes.
-- Older or full history: the worker answers on a local port from the app map; never a second load. Ticks stay on the feed bus (auto tier only).
+Moved to doc 110 §2 (10 Dec 2026, owner "Plan yes"): one contract for the thin page and the shared strategy runner.
