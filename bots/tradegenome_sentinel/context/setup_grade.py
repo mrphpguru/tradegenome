@@ -101,16 +101,24 @@ def _liq_tp(f, s):
     return (None, "liquidity to TP not known") if v is None else (v != "before", "liquidity in the way" if v == "before" else "path to TP clear")
 
 
+def _ema200(f, s):
+    tag, side = s.get("ema200"), s["side"]
+    if not tag or side not in TREND:
+        return None, "15M EMA200 not known"
+    ok = (tag["side"] == "below") == (side == "short")
+    return ok, f"{tag['side']} 15M EMA200"
+
+
 CATALOG = {"window": _window, "bias": _bias, "trend": _trend, "trend_or_bias": _trend_or_bias, "stop_min": _stop_min, "vol": _vol,
-           "liq_flow": _liq_flow, "liq_tp": _liq_tp}
+           "liq_flow": _liq_flow, "liq_tp": _liq_tp, "ema200": _ema200}
 
 
 def grade(engine: str, market: str, side: str | None, at_ms: int, stop_pts: float | None, snap: dict | None,
-          liq: dict | None = None) -> dict | None:
+          liq: dict | None = None, ema200: dict | None = None) -> dict | None:
     r = recipe(engine, market)
     if not r or not r.get("facts"):
         return None
-    s = {"side": side, "at_ms": at_ms, "stop_pts": stop_pts, "snap": snap, "liq": liq}
+    s = {"side": side, "at_ms": at_ms, "stop_pts": stop_pts, "snap": snap, "liq": liq, "ema200": ema200}
     got = [CATALOG[f["fact"]](f, s) for f in r["facts"] if f.get("fact") in CATALOG]
     n = sum(1 for ok, _ in got if ok)
     g = "A" if got and n == len(got) else "B" if n else "C"

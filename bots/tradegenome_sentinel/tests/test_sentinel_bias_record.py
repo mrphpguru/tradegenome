@@ -162,3 +162,17 @@ def test_fvg_buy_sell_words_are_read_as_long_short(monkeypatch, tmp_path):
                  brief={"side": "buy", "name": "FVG after CHoCH", "entry": 3.385, "stop": 3.308, "target": 3.462, "dp": 3})
     assert "❌ Bias SHORT 3/4 · against the buy" in row["text"] and "side=long" in row["text"] and "🟢 BUY NATGAS" in row["text"]
     assert "━━━━━━━━━━━━\n━━━━━━━━━━━━" not in row["text"], "no empty section without a grade"
+
+
+def test_silver_grade_has_its_own_facts():
+    """10 Dec 2026 (owner "Ok"): EMA5 silver = 1H expansion · 4H down · below the 15M EMA200; nothing from gold."""
+    from bots.tradegenome_sentinel.context import setup_grade as G
+    def sn(lab4h, vol1h):
+        s = snap_of({"4H": lab4h, "1H": "ranging", "30M": "ranging", "15M": "ranging"})
+        return s | {"vol": {"4H": "normal", "1H": vol1h}}
+    below, above = {"side": "below"}, {"side": "above"}
+    a = G.grade("ema5", "xag", "short", 0, 0.3, sn("trending_down", "expansion"), {"trade": {"flow": "against"}}, below)
+    assert a == {"grade": "A", "why": "1H expansion · 4H ↓ · below 15M EMA200", "facts": "3/3"}
+    assert G.grade("ema5", "xag", "short", 0, 0.3, sn("trending_down", "normal"), None, above)["grade"] == "B"
+    assert G.grade("ema5", "xag", "short", 0, 0.3, sn("trending_up", "compression"), None, above)["grade"] == "C"
+    assert G.grade("ema5", "xag", "short", 0, 0.3, sn("trending_down", "expansion"), None, None)["why"].endswith("15M EMA200 not known")

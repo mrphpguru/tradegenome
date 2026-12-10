@@ -124,7 +124,7 @@
      "baseline": "baselines/ema5-snapback_0.6_xag.json",
      "backtest_to": "2026-11-03",
      "research": "strategy_library/entries/ema5-snapback/research/silver_2026-11-17",
-     "research_pages": [{"title": "Backtest", "path": "results/index.html"}, {"title": "Read me", "path": "README.md"}],
+     "research_pages": [{"title": "Grade study 10 Dec 2026", "path": "GRADE_2026-12-10.md"}, {"title": "Backtest", "path": "results/index.html"}, {"title": "Read me", "path": "README.md"}],
      "note": "Gold's point values ÷ 32.4 (silver's volatility ratio) on the 0.01 tick: gap 0.03 · cancel 0.01 · confirm 0.01 · stop buffer 0.03. Size 13 quantity, fee 0.0118 % a fill (doc 78).",
      "settings": {
       "sells": true,

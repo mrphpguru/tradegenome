@@ -32,3 +32,8 @@ Append-only, dated, never rewritten. One entry per observation: what was seen, t
   +$81 / paper 54 +$33 vs against 255 +$40 / 57 +$7 → holding; last taken = buy-side swept back is the best group in
   both (164 +$81 / 46 +$28); liquidity before the TP and a level near the SL not consistent (small groups). Recorded on
   every setup from 9 Dec; candidate grade fact liq_flow for the owner at the next review.
+- 2026-12-10 · Silver grade (research/silver_2026-11-17/GRADE_2026-12-10.md): no edge overall (backtest 536 +1.08 pts,
+  paper 52 −$17). Held in BOTH periods: 1H volatility expansion (128 +107.9 pts / 12 +22.0), 4H with the sell
+  (+48.9 vs −90.4 / +1.8 vs −8.4), below the 15M EMA200 (+95.7 vs −81.6 / +5.1 vs −18.4). Liquidity flow and last-taken
+  REVERSED on paper, gold's evening window does not hold → left out. Owner "Ok": recipe ema5|xag = vol 1H expansion ·
+  trend 4H · ema200 (new catalog fact), provisional. Paper by grade: A 7 +$8.5, B 30 +$9.4, C 15 27 % won −$35.1.

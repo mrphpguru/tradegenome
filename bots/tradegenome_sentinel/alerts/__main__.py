@@ -141,7 +141,7 @@ def setup_bias(m: store.Market, kind: str, title: str, card: dict, ids: dict, no
     except (TypeError, ValueError):
         pass
     liq = setup_liquidity(m, side, at_ms, brief)
-    g = setup_grade.grade(kind, m.key, side, at_ms, stop_pts, snap, liq)
+    g = setup_grade.grade(kind, m.key, side, at_ms, stop_pts, snap, liq, (brief or {}).get("ema200"))
     out = {"line": bias_record.line(snap, side), "side": side, "relation": bias_record.relation(side, snap) if snap else None, "liquidity": liq,
            "grade": g, **(snap or {"bias": None})}
     if snap is not None:
@@ -405,7 +405,7 @@ def pass_ema5(m: store.Market, state: dict, s: dict, now: datetime, root: Path, 
              ema5_key=ema5.key(r), event="ready", ema200=tag, card=ema5_card(m, r, "Setup ready", ready=True),
              brief={"side": r["side"], "name": "EMA5", "entry": r["conf_close"], "approx": True, "dp": m.dp,
                     "stop": lv[0] if lv else None, "target": lv[1] if lv else None, "entry_note": f"market, at the {ema5.hm(r['entry_ms'])} open",
-                    "context": [ema200_card_line(tag, r["side"])] if tag is not None else [],
+                    "context": [ema200_card_line(tag, r["side"])] if tag is not None else [], "ema200": tag,
                     "exit": "Sentinel places the SL on CoinDCX at once; the trade ends at the TP or the SL, nothing else."
                     if lv else "The SL is not beyond the entry: void, no trade."})
     if pending and es["heads_up"] and ema5.side_on(es, pending["side"]):
