@@ -9,6 +9,7 @@ without the owner's yes.
 Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_trader_os_preview.md`.
 
 ## Active now
+- **10 Dec: Sentinel speed (owner "every page slow", "Fix").** LIVE: home strategy cards every 10 min (21:03 IST); viewer round 21:13-21:18 IST (loader value sharing, tracker cache 600 s, MTF checks every 3rd / extras every 15th). Viewers ~1.6 GB less, CPU -10-25 %. Left: market sheet waits up to 3 s for a viewer mid-build (proposed: background-cached bias in /api/markets); viewer memory growth ~10 MB/min to trace. docs/TODO.md 10 Dec lines.
 - **Auto trade (doc 98, `docs/AiBot/TradeGenomeSentinel/98_AUTO_TRADE_CONTROL_PANEL.md`).** The control
   panel `/admin/auto-trade` is built (bd8abfa5, 13 tests) and **DEPLOYED to the T40 27 Nov 12:58 IST** (migrated,
   master switch OFF, Sentinel endpoint answers, `auto-trade:apply-due` scheduled). First cell: EMA buy 15M ·
