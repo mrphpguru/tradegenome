@@ -238,6 +238,38 @@ def evaluate(sig: dict, market: str, rules: dict, account: dict, facts: Facts) -
     return [Gate(x.name, None, x.level, OFF_WHY) if x.name in AS_TESTED_OFF else x for x in g]
 
 
+def still_live(sig: dict, price: Decimal | None, now_ms: int) -> Gate:
+    """A missed setup taken late (doc 109): only while the strategy's own trade for it is still open, price is on the
+    right side of its current SL and short of its target, and before its own exit time. The chase limit (price past
+    the entry) stays the panel's "chasing" gate, measured from the strategy's entry."""
+    name = "setup still live"
+    st = sig.get("status")
+    if st != "open":
+        return Gate(name, False, "hard", "the strategy has not entered yet: use ▶ Place" if st == "waiting"
+                    else f"the strategy's trade is {st or 'not known'}, no longer open")
+    if price is None:
+        return Gate(name, False, "hard", "no live price")
+    long, stop = sig["side"] == "long", d(sig["stop"])
+    if (price <= stop) if long else (price >= stop):
+        return Gate(name, False, "hard", f"price {price} is past the SL {stop}")
+    tgt = sig.get("target")
+    if tgt is not None and not sig.get("trail") and ((price >= d(tgt)) if long else (price <= d(tgt))):
+        return Gate(name, False, "hard", f"price {price} already reached the target {tgt}")
+    ex = sig.get("exit_at_ms")
+    if ex and now_ms >= int(ex):
+        return Gate(name, False, "hard", "past the strategy's own exit time")
+    return Gate(name, True, "hard", f"the strategy's trade is open · SL {stop}" + (f" · target {tgt}" if tgt and not sig.get("trail") else ""))
+
+
+def late_facts(sig: dict, price: Decimal | None, now_ms: int) -> dict:
+    """How late, in minutes and in R past the strategy's entry (for the card and the record)."""
+    entry, stop = d(sig["entry"]), d(sig["stop"])
+    risk = abs(entry - stop)
+    past = None if price is None else ((price - entry) if sig["side"] == "long" else (entry - price))
+    return {"price": None if price is None else str(price), "min": max(0, (now_ms - int(sig["at_ms"])) // 60_000),
+            "r": None if past is None or not risk else f"{past / risk:.2f}"}
+
+
 def margin(sig: dict, size: dict | None, wallet: str, facts: Facts) -> Gate:
     """After the size: the wallet can carry the margin, and the liquidation price is beyond the SL by ≥ 1 R."""
     q = d(size["qty"]) if size and size.get("qty") else None

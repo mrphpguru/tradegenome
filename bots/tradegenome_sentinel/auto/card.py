@@ -37,7 +37,17 @@ def label(row: dict) -> str:
 
 
 def line(row: dict, offer: dict | None = None) -> str:
-    """One wallet's decision in one line; with an offer, what happened to it."""
+    """One wallet's decision in one line; with an offer, what happened to it. A late decision (doc 109) says so first,
+    and its money is from the live price it was sized at."""
+    lt = row.get("late")
+    if lt:
+        head = f"↻ LATE {lt.get('min')} min · {lt.get('r') or '?'} R past the entry · "
+        sig = {**row["signal"], **({"entry": lt["price"]} if lt.get("price") else {})}
+        return head + _line({**row, "signal": sig}, offer)
+    return _line(row, offer)
+
+
+def _line(row: dict, offer: dict | None = None) -> str:
     w = row["wallet"]
     if offer and offer.get("state") not in ("offered",):
         st, note = offer["state"], offer.get("note") or ""
@@ -152,10 +162,22 @@ def place_rows(rows: list[dict], offers: dict, grade: str | None = None, market:
             o = offers.get(oid_)
             if o and o.get("state") == "offered":
                 q = o["order"].get("total_quantity")
-                row.append({"text": f"▶ {word} {r['wallet']} {q}{' ⭐' if word.lower() == star else ''} (PIN)", "callback_data": f"ap|{o['id']}"})
+                late = "late " if r.get("late") else ""
+                row.append({"text": f"▶ {word} {late}{r['wallet']} {q}{' ⭐' if word.lower() == star else ''} (PIN)", "callback_data": f"ap|{o['id']}"})
         if row:
             out.append(row)
     return out
+
+
+def late_button(rows: list[dict], offers: dict, ready_id: str | None) -> list[list[dict]]:
+    """↻ Take it late (doc 109, owner 10 Dec 2026): on a card whose market-entry ▶ Place expired unused and that has
+    had no late try yet. A tap only asks: the auto job checks the setup is still live, then offers ▶ Place (PIN)."""
+    if not ready_id or any(r.get("late") for r in rows):
+        return []
+    missed = [r for r in rows if (offers.get(_oid(r)) or {}).get("state") == "expired"
+              and ((r.get("order") or {}).get("order") or {}).get("time_in_force") != "good_till_cancel"
+              and (offers.get(_oid(r) + "h") or {}).get("state") in (None, "expired", "cancelled")]
+    return [[{"text": "↻ Take it late (checks, then PIN)", "callback_data": f"lt|{ready_id}"}]] if missed else []
 
 
 def _with(kb: dict | None, extra: list[list[dict]]) -> dict | None:
@@ -172,7 +194,7 @@ def post(market: str, rows: list[dict], root=store.ROOT, offers: dict | None = N
     mid = ((r or {}).get("notified") or {}).get("message_id")
     if r is None or not mid:
         return "no ready message to add to", None, None
-    extra = place_rows(rows, offers, ((r or {}).get("grade") or {}).get("grade"), market)
+    extra = place_rows(rows, offers, ((r or {}).get("grade") or {}).get("grade"), market) + late_button(rows, offers, r.get("id"))
     card = cards.load(market, root).get(r.get("card") or "") or {}
     if card.get("msg") == mid:  # the ready step IS the card: the block joins the card, so every later re-render keeps it
         cards.set_auto_block(card["id"], block(rows, offers), extra)
