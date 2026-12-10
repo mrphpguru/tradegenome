@@ -122,3 +122,7 @@ def test_events_read_reactions_and_calendar(tmp_path):
         "us_jobs:2027-01": {"type": "us_jobs", "scheduled_ms": 9 * M1, "status": "scheduled"},
         "fomc_decision:2027-01": {"type": "fomc_decision", "scheduled_ms": 11 * M1, "status": "cancelled"}}}))
     assert newsbr.events(tmp_path) == [(5 * M1, "us_cpi"), (9 * M1, "us_jobs")]
+
+
+def test_market_units_for_the_tracker():
+    assert newsbr.for_market("xag").LOTS == newsbr.MARKETS["xag"]["lots"] and newsbr.for_market("xau").PTS_DP == 2

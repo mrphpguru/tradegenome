@@ -404,6 +404,10 @@ class Market:
             raise KeyError(f"News bracket has no values for market {key!r}")
         self.key = key
         self.NAME, self.VERSION = NAME, VERSION
+        u = MARKETS[key]
+        self.LOTS, self.PTS_DP = u["lots"], u["dp"]
+        self.UNITS = {"dp": u["dp"], "size": f"{u['lots']} {'lots' if key == 'xau' else 'quantity'}",
+                      "fee": f"0.01 % a fill + slippage {'$3' if key == 'xau' else '$3 × price / 3,800'} a fill"}
 
     def settings_of(self, saved: dict | None = None) -> dict:
         return settings_of(saved)
