@@ -138,8 +138,10 @@ Sharing values AFTER the parse made memory worse (fragmentation): it must happen
   · Feed Guard: memory / age / pid read the build unit (`compute_worker.build_unit`); a market restart restarts the
     worker then the page (`compute_worker.units`). `install.sh` enables the switched markets' compute jobs.
   · Deviation from the line above, said plainly: the page forwards build requests instead of serving `md:live`
-    bytes, so a live-view request still waits on the worker while it builds (as today, never worse). Next (2b):
-    serve `/api/live/view` and `/api/live/bias` from `md:live` in the page. The memory goal is met without it.
+    bytes, so a live-view request still waits on the worker while it builds (as today, never worse). 2b (page
+    serves `/api/live/view` / `/api/live/bias` from `md:live`) DROPPED 10 Dec after reading `live_view`: both carry the
+    forming candle and the feed status, which change between builds and live only in the worker, so a build-time copy
+    would show a stale candle. The stall fix stays with B1–B4 (cheaper builds). The memory goal does not need 2b.
   · Switching a market (crude first; reversible by emptying the list): (1) add it to `"worker"`; (2) pull the live copy;
     (3) `sudo systemctl enable --now sentinel@compute-<m>`, wait for `curl 127.0.0.1:<worker_port>/api/live/status` LIVE;
     (4) `feedguard restart-viewers <m>`; (5) measure `ps -o rss` of both against the viewer's RSS before; keep only if
