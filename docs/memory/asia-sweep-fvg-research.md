@@ -15,6 +15,10 @@ Result: rule as written, gold development 65 trades +4.3R PF 1.12, beats only 75
 all gold history −11.5R / 138, silver −17.4R. Best of 12 pre-set cells, 0.2 (FVG middle, no BE), +19.9R in
 development but gold validation −10.4R, holdout −6.1R, silver dev −6.4R (silver sealed +12.1R): FAIL. Buys lost every run.
 
+11 Dec (owner "try all different possibilities"): 7,776-cell pre-registered grid (box, window, swing, FVG in leg vs
+made by the shift, EMA200 trend, entry edge/middle/far, wait, min stop, TP 2-4R, BE); 3 best development families all
+lost on unseen gold (−14 to −22R); all cells: 11 % positive unseen vs 75 % in development, rank corr −0.06. Dead.
+
 **Why:** third sweep-and-shift study with no edge (with [[smc-ob-ote-research]] and the 8 Dec Asia sweep → London
 reversal, [[asia-box-breakout]]): sweep reversal direction is a coin flip on gold; a 1M FVG entry does not fix it.
 **How to apply:** do not re-propose sweep → shift → FVG/OB entries on gold/silver without a genuinely new
