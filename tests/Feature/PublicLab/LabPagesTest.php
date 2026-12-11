@@ -94,7 +94,8 @@ class LabPagesTest extends TestCase
     public function test_backtest_trades_are_listed_after_the_guess_each_with_its_story_link(): void
     {
         $page = '/lab/gold/asiafvg';
-        $this->get($page)->assertOk()->assertSee('Backtest trades (2)')->assertDontSee('/lab/gold/asiafvg/trade/1760000000000');
+        // the challenge button may link any published trade (random): the backtest table itself comes only after the guess
+        $this->get($page)->assertOk()->assertSee('Backtest trades (2)')->assertDontSee('lab-trades', false)->assertDontSee('+2.40 R');
         $id = (string) Str::uuid();
         Livewire::withCookie(Visitor::COOKIE, $id)->test(StrategyPage::class, ['market' => 'gold', 'id' => 'asiafvg'])->call('guess', true);
         $this->withCookie(Visitor::COOKIE, $id)->get($page)->assertOk()
