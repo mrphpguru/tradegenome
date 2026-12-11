@@ -160,3 +160,11 @@ nothing.
 4. ~~Site name~~ DECIDED 11 Dec 2026 (owner): **tradegenome.in** (lab at lab.tradegenome.in or /lab).
 
 Decided 11 Dec 2026 (owner): host **Hetzner now**, moving later to a small **India-based server**. So the public host is one entry in the app map (memory `feedback-no-hardcoded-hosts`); moving = new host entry + DNS, the T40 publisher unchanged.
+
+Decided 11 Dec 2026 (owner): **public delay.** CoinDCX / global markets (gold, silver, crude, natgas): paper trades and
+replays appear **one day after the trade closes**. **Indian securities markets (NSE: NIFTY and any Indian stock,
+future or option): only data at least 3 months old** on public pages, replays, challenges, share cards and videos —
+SEBI's Jan 2025 rule: a person offering education may not use market price data of the preceding three months.
+So for Indian markets there is no live session watch, no recent replay and no live YouTube chart; verdicts and paper
+records show trades older than 3 months only. The publisher enforces both delays by market (a test fails if a
+newer Indian price reaches a public snapshot).
