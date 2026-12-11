@@ -313,6 +313,7 @@ ended, 1–2 min late). Now:
   `/api/live/ticks` in the CoinDCX shape plus `"source"`, so `app.js` needs no special path. No tick for 30 s →
   `connected: false` → the page shows the minute candles (grey), as for gold.
 - **Display only.** Candles, facts, strategies and alerts stay on the checked minutes (doc 18, no vendor mixing).
+- LIVE 11 Dec 2026 11:28 IST (unit enabled; nifty viewer restarted 11:30). The T40 runs Redis 6.0: BusTicks reads with XREAD (no exclusive XRANGE).
 - Measured 11 Dec 11:24–11:27 IST: ~7–8 ticks a second, exchange time to bus < 1 s, bus price = Fyers REST quote
   within 0.2 points (timing).
 - The 1–2 min delay of NIFTY's *finished* candles is the broker's historical-minute API publishing a minute late; the
