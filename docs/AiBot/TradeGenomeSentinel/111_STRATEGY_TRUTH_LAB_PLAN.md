@@ -168,9 +168,9 @@ nothing.
 Decided 11 Dec 2026 (owner): host **Hetzner now**, moving later to a small **India-based server**. So the public host is one entry in the app map (memory `feedback-no-hardcoded-hosts`); moving = new host entry + DNS, the T40 publisher unchanged.
 
 Decided 11 Dec 2026 (owner): **public delay.** CoinDCX / global markets (gold, silver, crude, natgas): paper trades and
-replays appear **one day after the trade closes**. **Indian securities markets (NSE: NIFTY and any Indian stock,
-future or option): only data at least 3 months old** on public pages, replays, challenges, share cards and videos —
-SEBI's Jan 2025 rule: a person offering education may not use market price data of the preceding three months.
+replays appear **one day after the trade closes**. **Indian markets (NSE: NIFTY and any Indian stock, future or
+option; MCX): only data at least 30 days old** on public pages, replays, challenges, share cards and videos — SEBI
+circular of 8 May 2026 (in force 1 Jul 2026), which replaced the Jan 2025 3-month rule (owner may keep 3 months as margin).
 So for Indian markets there is no live session watch, no recent replay and no live YouTube chart; verdicts and paper
-records show trades older than 3 months only. The publisher enforces both delays by market (a test fails if a
+records show trades older than the Indian lag only. The publisher enforces both delays by market (a test fails if a
 newer Indian price reaches a public snapshot).
