@@ -100,6 +100,12 @@
                     'active' => request()->routeIs('lab.*'),
                     'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M9.75 3v6.75L4.6 18.45A1.5 1.5 0 0 0 5.9 20.7h12.2a1.5 1.5 0 0 0 1.3-2.25L14.25 9.75V3M8.25 3h7.5M7.4 14.25h9.2"/>',
                 ],
+                [
+                    'label'  => 'Truth Lab (public)',
+                    'href'   => route('publiclab.home'),
+                    'active' => request()->routeIs('publiclab.*'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+                ],
             ],
         ],
         [
