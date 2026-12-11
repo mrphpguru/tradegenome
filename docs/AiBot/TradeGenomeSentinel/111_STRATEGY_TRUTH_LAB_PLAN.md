@@ -154,7 +154,7 @@ nothing.
 
 ## 7 · Open questions for the owner (later)
 
-1. Public host and domain (separate small server; the T40 only publishes).
+1. ~~Public host~~ DECIDED 11 Dec 2026 (owner): **the existing Hetzner server first, then a small India-based server.** The T40 only publishes static snapshots to it. Before use, check the Hetzner server's disk and memory (TODO 0g: disk 95 %, OOM); the public site is static files + a small form store, so it needs little. Moving later = copy the files + change DNS.
 2. Paper trades before a verdict leaves "Too early" (proposal: 30 trades).
 3. Public delay for live paper (proposal: shown after the trade closes).
 4. ~~Site name~~ DECIDED 11 Dec 2026 (owner): **tradegenome.in** (lab at lab.tradegenome.in or /lab).
