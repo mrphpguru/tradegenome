@@ -1,0 +1,119 @@
+<?php
+
+namespace Tests\Feature\PublicLab;
+
+use App\Domain\PublicLab\Support\Visitor;
+use App\Livewire\PublicLab\LabHome;
+use App\Livewire\PublicLab\StrategyPage;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class LabPagesTest extends TestCase
+{
+    use LabFixtures;
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+        $this->publishLab();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->tearDownLab();
+        parent::tearDown();
+    }
+
+    public function test_home_lists_every_strategy_with_its_delay_tag_without_sign_in(): void
+    {
+        $this->get('/lab')->assertOk()
+            ->assertSee('Asia sweep FVG 5M')->assertSee('Opening range break')->assertSee('Guess first')->assertDontSee('+22.0 R')
+            ->assertSee('Paper trade · shown 1 day late')
+            ->assertSee('https://www.sebi.gov.in/legal/circulars/may-2026/norms-for-sharing-and-usage-of-price-data-for-educational-purposes_101293.html', false)
+            ->assertSee('Not investment advice');
+    }
+
+    public function test_home_shows_a_result_once_the_visitor_guessed_it(): void
+    {
+        $me = (string) Str::uuid();
+        Livewire::withCookie(Visitor::COOKIE, $me)->test(StrategyPage::class, ['market' => 'gold', 'id' => 'asiafvg'])->call('guess', false);
+        Livewire::withCookie(Visitor::COOKIE, $me)->test(LabHome::class)->assertSee('+22.0 R')->assertDontSee('-9.5 R');
+    }
+
+    public function test_home_filters_by_market(): void
+    {
+        Livewire::test(LabHome::class)->set('market', 'nifty')
+            ->assertSee('Opening range break')->assertDontSee('Asia sweep FVG 5M');
+    }
+
+    public function test_the_result_stays_hidden_until_the_visitor_guesses(): void
+    {
+        $this->get('/lab/gold/asiafvg')->assertOk()->assertSee('Guess first to see the result')->assertDontSee('+22.0 R');
+
+        Livewire::test(StrategyPage::class, ['market' => 'gold', 'id' => 'asiafvg'])
+            ->set('winBand', '30-45')->call('guess', true)
+            ->assertSee('Gained in the test · +22.0 R')->assertSee('100 % of 1 said it holds up');
+        $this->assertDatabaseHas('lab_predictions', ['strategy_key' => 'asiafvg__gold', 'holds_up' => true, 'win_band' => '30-45']);
+    }
+
+    public function test_unknown_strategy_is_not_found(): void
+    {
+        $this->get('/lab/gold/nope')->assertNotFound();
+        $this->get('/lab/gold/..%2F..%2Fenv')->assertNotFound();
+    }
+
+    public function test_an_indian_market_page_links_the_sebi_circular_and_shows_no_newer_data_than_published(): void
+    {
+        $this->get('/lab/nifty/orb')->assertOk()
+            ->assertSee('NSE data · shown 30+ days late', false)
+            ->assertSee('sebi.gov.in/legal/circulars/may-2026', false)
+            ->assertSee('Not enough data yet (n = 0)', false);
+    }
+
+    public function test_replay_json_only_for_a_listed_trade(): void
+    {
+        $this->getJson('/lab/replay/gold/asiafvg/1764900000000')->assertOk()->assertJsonPath('kind', 'replay');
+        $this->getJson('/lab/replay/gold/asiafvg/1764990000000')->assertNotFound();
+    }
+
+    public function test_challenge_answer_counts_once_per_visitor_and_returns_the_crowd(): void
+    {
+        $c = Livewire::withCookie(Visitor::COOKIE, (string) Str::uuid())->test(StrategyPage::class, ['market' => 'gold', 'id' => 'asiafvg']);
+        $this->assertEquals(['total' => 1, 'take_pct' => 100], $c->call('answer', 1764900000000, 'take')->effects['returns'][0]);
+        $this->assertEquals(['total' => 1, 'take_pct' => 100], $c->call('answer', 1764900000000, 'skip')->effects['returns'][0]);
+        $this->assertEquals(['total' => 0, 'take_pct' => null], $c->call('answer', 1764990000000, 'take')->effects['returns'][0]);
+    }
+
+    public function test_a_rule_flag_is_public_as_under_review_and_links_are_refused(): void
+    {
+        Livewire::test(StrategyPage::class, ['market' => 'gold', 'id' => 'asiafvg'])
+            ->set('flagStep', '2')->set('flagSays', 'The video says the sweep must close back inside the box.')->set('flagTime', '4:12')
+            ->call('flag')->assertHasNoErrors()->assertSee('Step 2 · Under review')->assertSee('1 correction under review');
+
+        Livewire::test(StrategyPage::class, ['market' => 'gold', 'id' => 'asiafvg'])
+            ->set('flagStep', '2')->set('flagSays', 'join my group t.me/profits for the real rules')
+            ->call('flag')->assertHasErrors('flagSays');
+        Livewire::test(StrategyPage::class, ['market' => 'gold', 'id' => 'asiafvg'])
+            ->set('flagStep', '9')->set('flagSays', 'a step that does not exist')
+            ->call('flag')->assertHasErrors('flagStep');
+        $this->assertDatabaseCount('lab_rule_flags', 1);
+    }
+
+    public function test_request_queue_dedupes_links_and_votes(): void
+    {
+        $me = (string) Str::uuid();
+        Livewire::withCookie(Visitor::COOKIE, $me)->test(LabHome::class)->set('requestUrl', 'https://www.youtube.com/watch?v=XYZ&utm_source=share')->call('requestTest')
+            ->assertSee('Added to the queue');
+        Livewire::withCookie(Visitor::COOKIE, $me)->test(LabHome::class)->set('requestUrl', 'https://youtube.com/watch?v=XYZ')->call('requestTest')
+            ->assertSee('Already in the queue')->assertSee('✓ Voted');
+        $this->assertDatabaseHas('lab_test_requests', ['url' => 'https://youtube.com/watch?v=XYZ', 'votes' => 1]);
+
+        Livewire::withCookie(Visitor::COOKIE, (string) Str::uuid())->test(LabHome::class)->call('vote', 1)->assertSee('2 votes');
+
+        Livewire::test(LabHome::class)->set('requestUrl', 'not a link')->call('requestTest')->assertHasErrors('requestUrl');
+    }
+}

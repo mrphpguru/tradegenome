@@ -1,0 +1,66 @@
+<?php
+
+namespace Tests\Feature\PublicLab;
+
+use App\Domain\PublicLab\Repositories\Contracts\LabSnapshotRepository;
+use Illuminate\Support\Facades\File;
+
+/** Writes published files in the shape of contracts/public_lab.schema.json v1 to a temp folder the site reads. */
+trait LabFixtures
+{
+    protected string $labDir;
+
+    protected function publishLab(array $override = []): void
+    {
+        $this->labDir = sys_get_temp_dir().'/lab-'.uniqid();
+        $tag = fn (string $venue) => [
+            'label' => $venue === 'nse' ? 'NSE data · shown 30+ days late (SEBI education rule) · education only' : 'Paper trade · shown 1 day late · education only',
+            'lag_days' => $venue === 'nse' ? 30 : 1,
+            'rule_link' => $venue === 'nse' ? 'https://www.sebi.gov.in/legal/circulars/may-2026/norms-for-sharing-and-usage-of-price-data-for-educational-purposes_101293.html' : null,
+            'disclaimer' => 'Educational record of past tests. Not investment advice. Past results do not predict future results. Fees and slippage as stated.',
+        ];
+        $bt = ['trades' => 48, 'wins' => 20, 'win_pct' => 41.7, 'net_r' => 22.04, 'net_pts' => 310.5, 'worst_losing_streak' => 6, 'fees_included' => true];
+        $trades = [
+            ['entry_ms' => 1764900000000, 'exit_ms' => 1764903600000, 'side' => 'short', 'entry' => '4210.5', 'stop' => '4218', 'target' => '4190', 'exit' => '4190', 'result' => 'win', 'r' => 2.1, 'replay' => 'replay/asiafvg__gold__1764900000000.json'],
+            ['entry_ms' => 1764990000000, 'exit_ms' => 1764993600000, 'side' => 'long', 'entry' => '4200', 'stop' => '4192', 'target' => '4220', 'exit' => '4192', 'result' => 'loss', 'r' => -1.0, 'replay' => null],
+        ];
+        $gold = array_replace([
+            'kind' => 'strategy', 'v' => 1, 'published_ms' => 1765000000000, 'id' => 'asiafvg', 'version' => '0.1',
+            'name' => 'Asia sweep FVG 5M', 'idea' => 'The Asia box is swept, then price shifts back and leaves a gap.', 'timeframe' => '5M', 'status' => 'paper',
+            'market' => ['key' => 'gold', 'name' => 'Gold', 'venue' => 'coindcx'],
+            'source' => ['title' => 'Gold Asian Session Strategy 2026', 'url' => 'https://youtube.com/watch?v=abc'],
+            'rules' => [['step' => '1', 'text' => 'Mark the Asia box high and low.'], ['step' => '2', 'text' => 'Wait for a sweep of one side.']],
+            'evidence' => [['period' => '2026 Jan–Dec', 'result' => '48 trades, +22.0 R after fees']],
+            'backtest' => $bt,
+            'paper' => ['stats' => ['trades' => 2, 'wins' => 1, 'win_pct' => 50.0, 'net_r' => 1.1, 'worst_losing_streak' => 1, 'fees_included' => true],
+                'since_ms' => 1764800000000, 'shown_until_ms' => 1764999999999, 'trades' => $trades],
+            'tag' => $tag('coindcx'),
+        ], $override);
+        $nifty = array_replace($gold, ['id' => 'orb', 'name' => 'Opening range break', 'market' => ['key' => 'nifty', 'name' => 'NIFTY 50', 'venue' => 'nse'],
+            'source' => null, 'backtest' => array_replace($bt, ['net_r' => -9.5]), 'tag' => $tag('nse'),
+            'paper' => ['stats' => ['trades' => 0, 'wins' => 0, 'fees_included' => true], 'since_ms' => null, 'shown_until_ms' => 1762400000000, 'trades' => []]]);
+        $card = fn ($d) => ['id' => $d['id'], 'market' => $d['market']['key'], 'name' => $d['name'], 'status' => $d['status'], 'timeframe' => $d['timeframe'],
+            'backtest' => $d['backtest'], 'paper' => $d['paper']['stats'], 'tag' => $d['tag']];
+        $replay = ['kind' => 'replay', 'v' => 1, 'id' => 'asiafvg', 'market' => 'gold', 'tf' => '5M', 'pause_ms' => 1764900000000,
+            'bars' => [[1764899940000, '4215', '4216', '4210', '4211'], [1764900000000, '4211', '4212', '4209', '4210.5']],
+            'story' => ['steps' => [['ms' => 1764900000000, 'step' => 'In the trade', 'text' => 'entry 4210.5']], 'levels' => []], 'tag' => $tag('coindcx')];
+
+        File::ensureDirectoryExists($this->labDir.'/strategy');
+        File::ensureDirectoryExists($this->labDir.'/replay');
+        File::put($this->labDir.'/index.json', json_encode(['kind' => 'index', 'v' => 1, 'published_ms' => 1765000000000, 'strategies' => [$card($gold), $card($nifty)]]));
+        File::put($this->labDir.'/strategy/asiafvg__gold.json', json_encode($gold));
+        File::put($this->labDir.'/strategy/orb__nifty.json', json_encode($nifty));
+        File::put($this->labDir.'/replay/asiafvg__gold__1764900000000.json', json_encode($replay));
+        File::put($this->labDir.'/replay/asiafvg__gold__1764990000000.json', json_encode($replay));
+
+        config(['public_lab.snapshot_path' => $this->labDir]);
+        $this->app->forgetInstance(LabSnapshotRepository::class);
+    }
+
+    protected function tearDownLab(): void
+    {
+        if (isset($this->labDir)) {
+            File::deleteDirectory($this->labDir);
+        }
+    }
+}

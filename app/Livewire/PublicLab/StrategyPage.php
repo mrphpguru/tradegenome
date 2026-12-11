@@ -1,0 +1,127 @@
+<?php
+
+namespace App\Livewire\PublicLab;
+
+use App\Domain\PublicLab\Actions\FlagRuleStep;
+use App\Domain\PublicLab\Actions\RecordChallengeAnswer;
+use App\Domain\PublicLab\Actions\RecordPrediction;
+use App\Domain\PublicLab\DTOs\LabStrategyPage;
+use App\Domain\PublicLab\Enums\ChallengeChoice;
+use App\Domain\PublicLab\Repositories\Contracts\LabEngagementRepository;
+use App\Domain\PublicLab\Repositories\Contracts\LabSnapshotRepository;
+use App\Domain\PublicLab\Support\Visitor;
+use InvalidArgumentException;
+use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
+use Livewire\Component;
+
+/** One public strategy page (mockup 111 v2): the answer on one screen, every deeper part in a drawer or pop-up. */
+#[Layout('layouts.lab')]
+class StrategyPage extends Component
+{
+    #[Locked]
+    public string $market;
+
+    #[Locked]
+    public string $strategyId;
+
+    public ?string $winBand = null;
+
+    public string $flagStep = '';
+
+    public string $flagSays = '';
+
+    public string $flagTime = '';
+
+    public string $flagCredit = '';
+
+    public ?string $flagDone = null;
+
+    public function mount(string $market, string $id, LabSnapshotRepository $snapshots): void
+    {
+        abort_unless($snapshots->strategy($id, $market), 404);
+        $this->market = $market;
+        $this->strategyId = $id;
+    }
+
+    public function guess(bool $holdsUp, RecordPrediction $record): void
+    {
+        $record($this->page()->key(), Visitor::id(request()), $holdsUp, $this->winBand);
+    }
+
+    public function flag(FlagRuleStep $flag): void
+    {
+        $page = $this->page();
+        $steps = array_map(fn ($r) => $r['step'], $page->rules);
+        $this->validate([
+            'flagStep' => ['required', 'in:'.implode(',', $steps ?: ['-'])],
+            'flagSays' => ['required', 'string', 'min:5', 'max:600'],
+            'flagTime' => ['nullable', 'regex:/^\d{1,2}(:\d{2}){1,2}$/'],
+            'flagCredit' => ['nullable', 'string', 'max:40'],
+        ]);
+        try {
+            $flag($page->key(), $page->version, $this->flagStep, $this->flagSays, $this->flagTime ?: null, $this->flagCredit ?: null, Visitor::id(request()));
+        } catch (InvalidArgumentException $e) {
+            $this->addError('flagSays', $e->getMessage());
+
+            return;
+        }
+        $this->reset('flagSays', 'flagTime', 'flagCredit');
+        $this->flagDone = 'Thanks: your flag is public as “under review”. An accepted fix becomes a new version beside this one.';
+    }
+
+    /** Called from the replay player after the visitor answers; returns the crowd's split for that trade. */
+    public function answer(int $entryMs, string $choice, RecordChallengeAnswer $record): array
+    {
+        $page = $this->page();
+        $known = array_filter($page->paperTrades, fn ($t) => $t->entryMs() === $entryMs && $t->replay !== null);
+        $pick = ChallengeChoice::tryFrom($choice);
+        if (! $known || ! $pick) {
+            return ['total' => 0, 'take_pct' => null];
+        }
+
+        return $record($page->key().'__'.$entryMs, Visitor::id(request()), $pick);
+    }
+
+    public function render(LabEngagementRepository $lab)
+    {
+        $page = $this->page();
+        $mine = $lab->predictionOf($page->key(), Visitor::id(request()));
+
+        return view('livewire.public-lab.strategy-page', [
+            'page' => $page,
+            'guessed' => $mine !== null,
+            'mine' => $mine,
+            'crowd' => $mine ? $lab->predictionCrowd($page->key()) : null,
+            'flags' => $lab->flags($page->key()),
+            'curve' => self::curve(array_map(fn ($t) => $t->r ?? 0.0, $page->paperTrades)),
+        ])->title($page->name.' · '.$page->marketName.' · TradeGenome Lab');
+    }
+
+    private function page(): LabStrategyPage
+    {
+        return app(LabSnapshotRepository::class)->strategy($this->strategyId, $this->market) ?? abort(404);
+    }
+
+    /** Cumulative R as SVG points in a 400 × 120 box (an empty string below two trades). */
+    public static function curve(array $rs): string
+    {
+        if (count($rs) < 2) {
+            return '';
+        }
+        $sum = 0.0;
+        $pts = [0.0];
+        foreach ($rs as $r) {
+            $pts[] = $sum += $r;
+        }
+        $lo = min($pts);
+        $hi = max($pts);
+        $span = ($hi - $lo) ?: 1.0;
+        $n = count($pts) - 1;
+
+        return implode(' ', array_map(
+            fn ($v, $i) => round(400 * $i / $n, 1).','.round(110 - 100 * ($v - $lo) / $span, 1),
+            $pts, array_keys($pts),
+        ));
+    }
+}

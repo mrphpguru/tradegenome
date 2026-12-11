@@ -2,9 +2,8 @@
 
 namespace App\Providers;
 
-use App\Domain\MarketData\Provider\Limits\ProviderUsage;
-use Illuminate\Http\Client\Events\RequestSending;
-use Illuminate\Support\Facades\Event;
+use App\Domain\Account\Repositories\Contracts\AccountRepository;
+use App\Domain\Account\Repositories\Eloquent\EloquentAccountRepository;
 use App\Domain\Analyst\Evidence\Builders\DefendersObservationBuilder;
 use App\Domain\Analyst\Evidence\Builders\DistanceObservationBuilder;
 use App\Domain\Analyst\Evidence\Builders\PremiumObservationBuilder;
@@ -59,7 +58,6 @@ use App\Domain\MarketData\Acquisition\Providers\FyersCandleAcquisition;
 use App\Domain\MarketData\Acquisition\Providers\SmartApiCandleAcquisition;
 use App\Domain\MarketData\Acquisition\Providers\TwelveDataCandleAcquisition;
 use App\Domain\MarketData\Acquisition\Services\CandleAcquisitionRegistry;
-use App\Domain\MarketData\Provider\Limits\ProviderLimitRegistry;
 use App\Domain\MarketData\Bhavcopy\BhavcopyDownloader;
 use App\Domain\MarketData\Bhavcopy\HttpBhavcopyDownloader;
 use App\Domain\MarketData\Chart\Overlays\ChartOverlayRegistry;
@@ -67,10 +65,6 @@ use App\Domain\MarketData\Chart\Overlays\Providers\OptionWallsOverlayProvider;
 use App\Domain\MarketData\Chart\Overlays\Providers\PriceStructureOverlayProvider;
 use App\Domain\MarketData\Chart\Query\ChartReadModel;
 use App\Domain\MarketData\Context\InstrumentContextResolver;
-use App\Domain\MarketData\Time\CalendarStepper;
-use App\Domain\MarketData\Time\ContextConductor;
-use App\Domain\MarketData\Time\MarketClock;
-use App\Domain\MarketData\Time\MarketContextBinding;
 use App\Domain\MarketData\Contracts\CommentaryEngine;
 use App\Domain\MarketData\Contracts\ExternalQuoteProvider;
 use App\Domain\MarketData\Contracts\MarketDataProvider;
@@ -106,6 +100,8 @@ use App\Domain\MarketData\Opportunity\Services\OpportunityReliabilityService;
 use App\Domain\MarketData\OptionStructure\Conditions\OptionStructureConditionSchema;
 use App\Domain\MarketData\OptionStructure\OptionStructureEngine;
 use App\Domain\MarketData\OptionStructure\Query\OptionStructureReadModel;
+use App\Domain\MarketData\Provider\Limits\ProviderLimitRegistry;
+use App\Domain\MarketData\Provider\Limits\ProviderUsage;
 use App\Domain\MarketData\Providers\FakeMarketDataProvider;
 use App\Domain\MarketData\Providers\KotakQuoteProvider;
 use App\Domain\MarketData\Providers\SmartApiMarketDataProvider;
@@ -128,10 +124,16 @@ use App\Domain\MarketData\Structure\Query\PriceStructureReadModel;
 use App\Domain\MarketData\Structure\Strategy\Schema\FamilyConditionSchemaRegistry;
 use App\Domain\MarketData\Structure\Strategy\Schema\StructureSmcConditionSchema;
 use App\Domain\MarketData\Summary\Query\MarketSummaryReadModel;
-use App\Domain\Account\Repositories\Contracts\AccountRepository;
-use App\Domain\Account\Repositories\Eloquent\EloquentAccountRepository;
+use App\Domain\MarketData\Time\CalendarStepper;
+use App\Domain\MarketData\Time\ContextConductor;
+use App\Domain\MarketData\Time\MarketClock;
+use App\Domain\MarketData\Time\MarketContextBinding;
 use App\Domain\Preparation\Repositories\Contracts\PreparationRepository;
 use App\Domain\Preparation\Repositories\Eloquent\EloquentPreparationRepository;
+use App\Domain\PublicLab\Repositories\Contracts\LabEngagementRepository;
+use App\Domain\PublicLab\Repositories\Contracts\LabSnapshotRepository;
+use App\Domain\PublicLab\Repositories\Eloquent\EloquentLabEngagementRepository;
+use App\Domain\PublicLab\Repositories\File\FileLabSnapshotRepository;
 use App\Domain\Strategy\Repositories\Contracts\StrategyRepository;
 use App\Domain\Strategy\Repositories\Contracts\StrategyVersionRepository;
 use App\Domain\Strategy\Repositories\Eloquent\EloquentStrategyRepository;
@@ -156,6 +158,8 @@ use App\Domain\Validation\Library\Cloning\SequentialProcessCloner;
 use App\Domain\Validation\Library\Cloning\SystematicSingleCloner;
 use App\Domain\Validation\Library\Learning\LearningAssetPolicy;
 use App\Domain\Validation\Services\CandleRegimeClassifier;
+use Illuminate\Http\Client\Events\RequestSending;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
@@ -194,6 +198,9 @@ class DomainServiceProvider extends ServiceProvider
         // Evidence (Phase E-1)
         EvidenceRepository::class => EloquentEvidenceRepository::class,
 
+        // Public strategy lab: visitors' guesses, votes, challenge answers, rule flags (doc 111 §3)
+        LabEngagementRepository::class => EloquentLabEngagementRepository::class,
+
         // Preparation / Today cockpit (Phase DL-1)
         PreparationRepository::class => EloquentPreparationRepository::class,
 
@@ -218,6 +225,12 @@ class DomainServiceProvider extends ServiceProvider
 
     public function register(): void
     {
+        // Public strategy lab (doc 111): the published files' folder comes from config, so no $bindings entry.
+        $this->app->singleton(LabSnapshotRepository::class, fn () => new FileLabSnapshotRepository(
+            root: (string) config('public_lab.snapshot_path'),
+            version: (int) config('public_lab.contract_version'),
+        ));
+
         // Config-driven constructor args, so it can't use the $bindings array.
         $this->app->bind(ContractNoteDecryptor::class, fn () => new PdftotextDecryptor(
             binaryPath: (string) config('broker_import.pdftotext_path'),

@@ -1,0 +1,21 @@
+<?php
+
+namespace App\Domain\PublicLab\Repositories\Contracts;
+
+use App\Domain\PublicLab\DTOs\LabStrategyCard;
+use App\Domain\PublicLab\DTOs\LabStrategyPage;
+use Carbon\CarbonImmutable;
+
+/** What Sentinel's publisher wrote (contracts/public_lab.schema.json). Read-only: the public site never computes. */
+interface LabSnapshotRepository
+{
+    /** @return list<LabStrategyCard> */
+    public function strategies(): array;
+
+    public function publishedAt(): ?CarbonImmutable;
+
+    public function strategy(string $id, string $market): ?LabStrategyPage;
+
+    /** The replay of one published paper trade, or null when that trade has none. */
+    public function replay(string $id, string $market, int $entryMs): ?array;
+}

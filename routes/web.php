@@ -16,6 +16,7 @@ use App\Http\Controllers\Internal\SentinelAutoTradeController;
 use App\Http\Controllers\Internal\SentinelCredentialController;
 use App\Http\Controllers\Internal\SentinelTradeController;
 use App\Http\Controllers\LiquidityChartController;
+use App\Http\Controllers\PublicLab\LabReplayController;
 use App\Http\Controllers\StructureChartController;
 use App\Http\Middleware\CaptureFatalErrors;
 use App\Livewire\Actions\Logout;
@@ -34,6 +35,8 @@ use App\Livewire\Market\OiValidation;
 use App\Livewire\Market\OptionChain;
 use App\Livewire\Market\PriceTerminal;
 use App\Livewire\Market\ReplayCursor;
+use App\Livewire\PublicLab\LabHome as PublicLabHome;
+use App\Livewire\PublicLab\StrategyPage as PublicLabStrategyPage;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 
@@ -379,3 +382,12 @@ Route::post('/logout', function (Logout $logout) {
 })->middleware('auth')->name('logout');
 
 require __DIR__.'/auth.php';
+
+// Public strategy lab (doc 111): education only, read from Sentinel's published files; no sign-in. Visitors' writes
+// (guesses, votes, flags, challenge answers) are throttled per address.
+Route::prefix('lab')->name('publiclab.')->middleware('throttle:60,1')->group(function () {
+    Route::get('/', PublicLabHome::class)->name('home');
+    Route::get('/replay/{market}/{id}/{entryMs}', LabReplayController::class)
+        ->whereNumber('entryMs')->name('replay');
+    Route::get('/{market}/{id}', PublicLabStrategyPage::class)->name('strategy');
+});
