@@ -30,6 +30,10 @@ candle, BE at 1R, 1R/2R/3R, bias) `results/replay/`, also claude.ai artifact R1P
 all lost unseen gold (−13 to −20R). Everything wins Feb–Jun, loses Jul–Oct; avg 4H box 23–49 pt → 15–21 pt after June.
 BE that locks +0.1R after costs beats stop-at-entry (gives up 6 winners/16R, saves 26 losers/33R) but can't fix the entry.
 
+11 Dec loss study: 105 losers = 38 wrong from start, 32 up then stop, 32 BE; 24 of 71 stops later hit 3R. Wider
+SL / kept target / re-entry (PREREGISTRATION_6, 32 cells) gave 0 candidates; best dev cell −27R later. Owner: keep
+researching, no paper/delete yet.
+
 **Why:** third sweep-and-shift study with no edge (with [[smc-ob-ote-research]] and the 8 Dec Asia sweep → London
 reversal, [[asia-box-breakout]]): sweep reversal direction is a coin flip on gold; a 1M FVG entry does not fix it.
 **How to apply:** do not re-propose sweep → shift → FVG/OB entries on gold/silver without a genuinely new
