@@ -58,14 +58,35 @@ function bars(tf, upTo = Infinity) {
 function render() {
     if (!S.day || !chart) return;
     const shown = bars(S.tf, S.asOf);
-    candles.setData(shown.map((b) => ({ time: b.t + IST, open: b.o, high: b.h, low: b.l, close: b.c })));
+    candles.setData(shown.map(bar));
     S.drawn = shown.map((b) => ({ t: b.t }));
+    storyMarks(shown);
+    document.querySelectorAll('[data-tf]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tf === S.tf)));
+    requestAnimationFrame(draw);
+}
+
+const bar = (b) => ({ time: b.t + IST, open: b.o, high: b.h, low: b.l, close: b.c });
+
+// the story's lines and numbered marks for the candles shown (Sentinel's own Story code)
+function storyMarks(shown) {
     for (const l of S.lines) candles.removePriceLine(l);
     S.lines = [];
     Story.lines();
     const barAt = (at) => shown.find((b) => b.t <= at - 1 && at - 1 < b.t + sec(S.tf));
     markers.setMarkers(Story.marks(barAt).sort((a, b) => a.time - b.time).map(({ time, position, color, shape, text }) => ({ time, position, color, shape, text })));
-    document.querySelectorAll('[data-tf]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tf === S.tf)));
+}
+
+// one step of Play (owner 11 Dec 2026: "chart playing is not smooth"): only the forming candle changes, a new candle is
+// appended; the story's lines and marks are redrawn only when a candle is added, never the whole series
+function tick() {
+    const shown = bars(S.tf, S.asOf), n = S.drawn.length;
+    if (shown.length < n || (n && shown[n - 1] && shown[n - 1].t !== S.drawn[n - 1].t)) { render(); return; }
+    for (let i = Math.max(0, n - 1); i < shown.length; i++) candles.update(bar(shown[i]));
+    if (shown.length !== n) {
+        S.drawn = shown.map((b) => ({ t: b.t }));
+        storyMarks(shown);
+        follow();
+    }
     requestAnimationFrame(draw);
 }
 
@@ -100,7 +121,8 @@ async function loadDay(_d, at = null, _needSession = false, wanted = null) {
 }
 
 function stop() {
-    clearInterval(S.timer); S.timer = null;
+    if (S.timer) cancelAnimationFrame(S.timer);
+    S.timer = null;
     el('play').innerHTML = '▶ Play';
     render();
 }
@@ -112,14 +134,26 @@ function play() {
     if (!r) return;
     if (S.asOf * 1000 < r.from - r.tf_ms * 10 || S.asOf * 1000 >= r.to) { Story.replay(); return; }
     el('play').innerHTML = '❚❚ Pause';
-    S.timer = setInterval(() => {
-        if (S.asOf * 1000 >= r.to) { stop(); Story.ended(); return; }
-        const t = Math.min(S.asOf + r.tf_ms / 1000, r.to / 1000);
-        if (game.pending && t * 1000 >= game.pause) { S.asOf = Math.max(S.asOf, game.pause / 1000 - 61); stop(); game.ask(); return; }
-        S.asOf = t;
-        render();
-        follow();
-    }, SPEED[el('speed').value] || 350);
+    // the clock runs on animation frames: one story candle every SPEED ms, moved a whole minute at a time, so the
+    // forming candle grows smoothly instead of jumping a candle a tick
+    let last = performance.now(), carry = 0;
+    const step = (now) => {
+        if (!S.timer) return;
+        const perMs = (r.tf_ms / 1000) / (SPEED[el('speed').value] || 350);  // market seconds per real millisecond
+        carry += (now - last) * perMs;
+        last = now;
+        const minutes = Math.floor(carry / 60);
+        if (minutes > 0) {
+            carry -= minutes * 60;
+            const t = Math.min(S.asOf + minutes * 60, r.to / 1000);
+            if (game.pending && t * 1000 >= game.pause) { S.asOf = Math.max(S.asOf, game.pause / 1000 - 61); stop(); game.ask(); return; }
+            S.asOf = t;
+            tick();
+            if (S.asOf * 1000 >= r.to) { stop(); Story.ended(); return; }
+        }
+        S.timer = requestAnimationFrame(step);
+    };
+    S.timer = requestAnimationFrame(step);
 }
 
 function follow() {
