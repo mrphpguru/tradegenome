@@ -28,7 +28,7 @@ def trade(entry, exit_, status="win", **kw):
 
 def answers(rows):
     return lambda sid, m: {"out": {"baseline": {"stats": {"trades": 10, "wins": 6, "win_pct": 60, "net_pts": 5,
-                                                           "worst_streak": 2, "net_usd": 99}}},
+                                                           "worst_streak": 2, "net_usd": 987654}}},
                            "raw": {"rows": rows}}
 
 
@@ -72,7 +72,7 @@ def test_nothing_of_the_owners_money_is_published(tmp_path):
     build(tmp_path, [trade(NOW - 3 * DAY, NOW - 2 * DAY)])
     for p in tmp_path.rglob("*.json"):
         text = p.read_text()
-        for k in ('"net_usd"', '"qty"', '"notes"', '"position"', '"wallet"', "owner note", "99"):
+        for k in ('"net_usd"', '"qty"', '"notes"', '"position"', '"wallet"', "owner note", "987654"):
             assert k not in text, f"{k} in {p.name}"
 
 
@@ -196,3 +196,21 @@ def test_a_replay_is_built_once_and_reused_until_the_version_changes(tmp_path):
     assert d["paper"]["trades"][0]["replay"]
     run(reg(version="2.0"))
     assert len(calls) == 2, "a new rule version builds its replays again"
+
+
+def test_a_long_trade_replay_reaches_the_exit_and_keeps_the_first_step(tmp_path):
+    """11 Dec 2026: Asia box replays ended ~4 h before the exit (cut at frame start + 600 min), so Play ran past the
+    candles. Now the end is the exit (+15 min) and a too-long window is trimmed from the start, never past the first step."""
+    e = NOW - 40 * DAY
+    x = e + 30 * 3600_000  # a 30-hour trade, longer than max_replay_minutes
+
+    def long_story(market, engine, entry_ms):
+        return {"frame": {"from_ms": e - 6 * 3600_000, "to_ms": x}, "tf_ms": 900_000,
+                "steps": [{"phase": "forming", "ms": e - 2 * 3600_000}, {"phase": "entered", "ms": e}]}
+    publish.build(now_ms=NOW, out=tmp_path, cfg=CFG, conn=object(), answers=answers([trade(e, x)]), get_story=long_story,
+                  get_bars=bars, registry=reg())
+    rp = json.loads(next((tmp_path / "replay").glob("*.json")).read_text())
+    first, last = rp["bars"][0][0], rp["bars"][-1][0]
+    assert last >= x, "the exit candle is inside"
+    assert first <= e - 2 * 3600_000 - 3600_000 + 60_000, "an hour before the first numbered step is inside"
+    assert rp["format"] == publish.REPLAY_FORMAT

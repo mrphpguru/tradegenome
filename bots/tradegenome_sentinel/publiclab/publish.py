@@ -33,6 +33,7 @@ CONFIG = REPO / "config" / "public_lab.json"
 OUT = REPO / "storage" / "bot-sentinel" / "public"
 DAY_MS = 86_400_000
 NO_PUBLIC_ENGINES = {"rsi5232"}
+REPLAY_FORMAT = 2  # bump when replay() changes: kept replays are rebuilt (2: the window always reaches the exit)
 RENAME = {"Best": "Furthest in favour"}  # story fact names (doc 102) → words allowed in public (guard.py)  # option legs and premiums: not on the public site in wave 1
 
 
@@ -146,9 +147,11 @@ def replay(conn, st_id: str, m: markets.Market, engine: str, tf: str, t: dict, c
     s = get_story(m.key, engine, t["entry_ms"])
     if not s:
         return None
-    fr, span = s.get("frame") or {}, int(cfg["max_replay_minutes"]) * 60_000
-    lo = max(int(fr.get("from_ms") or 0), t["entry_ms"] - span // 2)  # the setup and the entry are always inside
-    hi = min(int(fr.get("to_ms") or t["exit_ms"]) + 15 * 60_000, t["exit_ms"] + 60 * 60_000, lo + span, cut)
+    fr, span, hour = s.get("frame") or {}, int(cfg["max_replay_minutes"]) * 60_000, 60 * 60_000
+    first = min([int(x["ms"]) for x in s.get("steps") or [] if x.get("ms")] + [t["entry_ms"]])
+    hi = min(max(int(fr.get("to_ms") or 0), t["exit_ms"]) + 15 * 60_000, cut)  # Play always reaches the exit candle
+    lo = max(int(fr.get("from_ms") or 0), first - hour)
+    lo = min(max(lo, hi - span), first - hour)  # too long: trimmed from the start, never past the first step
     b = get_bars(conn, m.pair, lo, hi)
     if not b:
         return None
@@ -332,7 +335,7 @@ def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, c
             rp = replay(conn, st["id"], m, st["engine"], st.get("timeframe") or "1M", t, cut, cfg, get_story, get_bars)
             if rp is None or guard.check(rp, cfg):
                 continue
-            rp["version"] = doc["version"]
+            rp["version"], rp["format"] = doc["version"], REPLAY_FORMAT
             t["replay"] = name
             reps.append((name, rp))
         _write(out, f"strategy/{st['id']}__{mk}.json", doc)
@@ -364,7 +367,7 @@ def _kept(p: Path, version: str) -> bool:
         d = json.loads(p.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return False
-    return d.get("v") == 3 and d.get("version") == version
+    return d.get("v") == 3 and d.get("version") == version and d.get("format") == REPLAY_FORMAT
 
 
 def _write(out: Path, name: str, obj: dict) -> None:
