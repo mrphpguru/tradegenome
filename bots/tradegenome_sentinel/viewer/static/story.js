@@ -16,6 +16,9 @@ const Story = (() => {
   };
   let st = null;  // { id, story, back, layers, sel, timer }
   let notes = [];  // what the trader wrote on this trade (Telegram replies and story notes), oldest first
+  // doc 111 (owner 11 Dec 2026, "replay must be like sentinel"): the public Truth Lab page loads this same file; it hands
+  // the published story in (load) and asks for the public panel (no notes, no way back to the owner's views, no bells)
+  const opt = { load: null, public: false };
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const hm = (ms) => new Date(ms + 19800000).toISOString().slice(11, 16);
   const col = (c) => (typeof TH !== "undefined" ? TH.c(c) : c);
@@ -46,6 +49,7 @@ const Story = (() => {
   }
 
   async function fetchStory(id) {
+    if (opt.load) { notes = []; return opt.load(id); }
     if (pre[id]) {
       const p = pre[id]; delete pre[id];
       const { ok, status, d } = await p;
@@ -381,7 +385,7 @@ const Story = (() => {
     }
     if (st.layers.has("trade")) {
       const sl = s.levels.find((l) => l.kind === "sl"), en = s.levels.find((l) => l.kind === "entry");
-      if (sl && seen(sl.origin.ms)) {  // the first SL from the candle it comes from: a dot on that candle's high / low, then the level
+      if (sl && sl.origin && seen(sl.origin.ms)) {  // the first SL from the candle it comes from: a dot on that candle's high / low, then the level
         const ox = xs(sl.origin.ms), oy = Y(sl.origin.price), y = Y(sl.price), xe = xs(clip(sl.to_ms));
         if (ox !== null && oy !== null && y !== null && span(ox, xe)) {
           ctx.fillStyle = C.sl; ctx.beginPath(); ctx.arc(ox, oy, 4, 0, 2 * Math.PI); ctx.fill();
@@ -390,6 +394,9 @@ const Story = (() => {
           label(sl.label, ox, y, C.sl, s.side === "short");
           tip(ox - 6, Math.min(oy, y) - 6, Math.max((xe || paneW) - ox, 12), Math.abs(y - oy) + 12, sl.tip);
         }
+      } else if (sl && seen(sl.from_ms)) {  // an SL from a rule, not a candle (the Asia box: 1.5 ATR): its name where it starts; the path draws it
+        const x = xs(sl.from_ms), y = Y(sl.price);
+        if (x !== null && y !== null && onX(x)) label(sl.label, x, y, C.sl, s.side === "short");
       }
       if (en && seen(en.from_ms)) {
         const x1 = xs(en.from_ms), x2 = xs(clip(en.to_ms)), y = Y(en.price);
@@ -827,7 +834,7 @@ const Story = (() => {
       const quiet = st.view === "key" && x.quiet ? `<div class="stquiet">${esc(x.quiet)}</div>` : "";
       const why = x.why && x.why.length ? `<span class="stwhy"><b>Why this day:</b> ${esc(x.why.join(" "))}</span>` : "";
       return grp + quiet + `<button type="button" class="ststep${x.when ? " w" : ""}${i === st.sel ? " on" : ""}${seen(x.at || x.ms) ? "" : " later"}" data-i="${i}">` +
-        `<span class="t">${x.n ? `<b class="stn">${x.n}</b> ` : ""}${esc(x.when || hm(x.at || x.ms))}</span><b>${esc(x.step)}${s.numbered && !s.no_bells ? ` <span class="stbell${x.ring ? " ring" : ""}">${x.ring ? "🔔 phone" : "silent"}</span>` : ""}</b>` +
+        `<span class="t">${x.n ? `<b class="stn">${x.n}</b> ` : ""}${esc(x.when || hm(x.at || x.ms))}</span><b>${esc(x.step)}${s.numbered && !s.no_bells && !opt.public ? ` <span class="stbell${x.ring ? " ring" : ""}">${x.ring ? "🔔 phone" : "silent"}</span>` : ""}</b>` +
         `<span class="d">${esc(x.text)}</span>${why}${facts ? `<span class="stfx">${facts}</span>` : ""}</button>` +
         (x.link ? `<a class="stnextlink" href="./?mode=replay&date=${esc(x.link.date || "")}&story=${encodeURIComponent(x.link.story)}">Next trade's story ↗</a>` : "");
     }).join("");
@@ -839,13 +846,13 @@ const Story = (() => {
     const layers = LAYERS.filter(([k]) => (k !== "ema" || s.series.length) && (!s.layers || s.layers.includes(k))).map(([k]) => `<label class="stlayer"><input type="checkbox" data-layer="${k}"${st.layers.has(k) ? " checked" : ""}> ${esc(layerName(k))}</label>`).join("");
     p.hidden = false;
     floatNav();
-    p.innerHTML = `<div class="sthead"><button type="button" class="stback" data-act="back">← ${esc(st.back === "analysis" ? "Analysis" : "Trading")} view</button>` +
+    p.innerHTML = `<div class="sthead">${opt.public ? "<span></span>" : `<button type="button" class="stback" data-act="back">← ${esc(st.back === "analysis" ? "Analysis" : "Trading")} view</button>`}` +
       `<span class="stmode">${live ? "Live" : "Replay"}</span></div>` + navHtml() +
       `<h2 class="sttitle">${esc(s.name)}</h2><div class="stsub">${esc(s.head)}</div>` + phaseBar +
       (s.note ? `<div class="stnote">${esc(s.note)}</div>` : "") + posHtml(s) + betHtml(s) +
       (s.not_a_setup ? '<div class="stnas">⚪ Not a setup: the rule refused it. Everything after the confirm is followed as if taken, recorded only.</div>' : "") +
       (s.now && live ? `<div class="stnow"><b class="${s.now.r >= 0 ? "up" : "dn"}">${s.now.r >= 0 ? "+" : ""}${s.now.r.toFixed(2)}R</b> open · best +${s.now.best_r.toFixed(2)}R · SL ${s.now.sl.toFixed(2)}</div>` : "") +
-      `<div class="stbtns"><button type="button" data-act="replay">▶ Replay from the setup</button>${live ? "" : '<button type="button" data-act="live">● Live</button>'}<button type="button" data-act="frame">Whole trade</button>${s.numbered ? `<button type="button" data-act="simple">${st.simple ? "Simple" : "Full"}</button>` : ""}</div>` +
+      `<div class="stbtns"><button type="button" data-act="replay">▶ Replay from the setup</button>${live || opt.public ? "" : '<button type="button" data-act="live">● Live</button>'}<button type="button" data-act="frame">Whole trade</button>${s.numbered ? `<button type="button" data-act="simple">${st.simple ? "Simple" : "Full"}</button>` : ""}</div>` +
       (s.key_days ? `<div class="stsec">The story <small>${st.view === "hours" ? "tap an hour: its candle" : "tap a step: its candle"}</small></div>` +
         `<div class="stview" role="group" aria-label="How much of the story">${[["key", `Key days (${st.full.filter((x) => x.key).length})`], ["all", `Every day (${st.full.length})`], ["hours", "Hour by hour"]]
           .map(([v, t]) => `<button type="button" data-act="view" data-v="${v}" aria-pressed="${st.view === v}" class="${st.view === v ? "on" : ""}">${esc(t)}</button>`).join("")}</div>` +
@@ -855,10 +862,10 @@ const Story = (() => {
       `<div class="stsec">What the rule saw</div><ul class="stchecks">${checks}</ul>` +
       (facts ? `<div class="stsec">Facts</div><div class="stfacts">${facts}</div>` : "") +
       wordsHtml(s) +
-      `<div class="stsec">Your notes <small>what you saw, what you learned</small></div>` +
+      (opt.public ? "" : `<div class="stsec">Your notes <small>what you saw, what you learned</small></div>` +
       (notes.length ? `<ul class="stnotes">${notes.map((n) => `<li><span class="t">${esc(n.at.slice(5, 16).replace("T", " "))}</span> ${esc(n.text)}</li>`).join("")}</ul>` : "") +
       `<textarea class="stnoteinput" rows="3" maxlength="1500" placeholder="e.g. the break was strong, but price stalled at the Asia low"></textarea>` +
-      `<div class="stbtns"><button type="button" data-act="note">Save note</button><span class="stsaved" role="status"></span></div>` +
+      `<div class="stbtns"><button type="button" data-act="note">Save note</button><span class="stsaved" role="status"></span></div>`) +
       `<div class="stsec">On the chart</div><div class="stlayers">${layers}</div>` +
       `<p class="stfoot">Hover or tap anything drawn on the chart for what it is. ${live ? "" : "In Replay the story is drawn as far as the replay time; step or play to watch it unfold."}</p>`;
     p.onclick = (e) => {
@@ -922,6 +929,8 @@ const Story = (() => {
     }
   } catch { /* no URL API: the prefetch puts it up */ }
 
-  return { open, openReplay, close, on, range, ended, replay, marks, lines, draw, panel, frame, refresh, prices, prefetch, get id() { return st && st.id; } };
+  function setup(o) { Object.assign(opt, o); }
+
+  return { setup, open, openReplay, close, on, range, ended, replay, marks, lines, draw, panel, frame, refresh, prices, prefetch, get id() { return st && st.id; } };
 })();
 if (typeof module !== "undefined") module.exports = Story;

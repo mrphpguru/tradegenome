@@ -4,13 +4,14 @@ namespace App\Domain\PublicLab\DTOs;
 
 use Carbon\CarbonImmutable;
 
-/** One public strategy page (strategy/<id>__<market>.json, contract v1). */
+/** One public strategy page (strategy/<id>__<market>.json, contract v1; v2 and v3 only add fields). */
 final readonly class LabStrategyPage
 {
     /**
      * @param  list<array{step: string, text: string}>  $rules
      * @param  list<array{period: mixed, result: mixed}>  $evidence
      * @param  list<LabTrade>  $paperTrades
+     * @param  list<LabTrade>  $backtestTrades  v3: every backtest trade before the lag, oldest first
      */
     public function __construct(
         public string $id,
@@ -41,6 +42,7 @@ final readonly class LabStrategyPage
         public ?array $stillFailsIf = null,
         public ?array $tryIt = null,
         public ?CarbonImmutable $nextSession = null,
+        public array $backtestTrades = [],
     ) {}
 
     public static function fromArray(array $a): self
@@ -76,6 +78,7 @@ final readonly class LabStrategyPage
             $a['still_fails_if'] ?? null,
             $a['try_it'] ?? null,
             isset($a['next_session_ms']) ? CarbonImmutable::createFromTimestampMs((int) $a['next_session_ms'], 'UTC') : null,
+            array_values(array_map(LabTrade::fromArray(...), array_filter($a['backtest_trades'] ?? [], fn ($t) => isset($t['entry_ms'])))),
         );
     }
 
@@ -99,6 +102,24 @@ final readonly class LabStrategyPage
         $secs = isset($m[3]) ? $m[1] * 3600 + $m[2] * 60 + $m[3] : $m[1] * 60 + $m[2];
 
         return str_contains($url, 'youtu') ? $url.(str_contains($url, '?') ? '&' : '?').'t='.$secs.'s' : $url;
+    }
+
+    /** The trade (paper or backtest) whose replay the publisher wrote for this entry time; null when none is public. */
+    public function replayable(int $entryMs): ?LabTrade
+    {
+        foreach ([...$this->paperTrades, ...$this->backtestTrades] as $t) {
+            if ($t->replay !== null && $t->entryMs() === $entryMs) {
+                return $t;
+            }
+        }
+
+        return null;
+    }
+
+    /** @return list<LabTrade> every trade with a public replay, paper first */
+    public function replayableTrades(): array
+    {
+        return array_values(array_filter([...$this->paperTrades, ...$this->backtestTrades], fn ($t) => $t->replay !== null));
     }
 
     public function key(): string

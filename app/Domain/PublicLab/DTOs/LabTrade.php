@@ -4,7 +4,7 @@ namespace App\Domain\PublicLab\DTOs;
 
 use Carbon\CarbonImmutable;
 
-/** One closed paper trade, already past its venue's public lag. Prices are exact decimal text (contract v1). */
+/** One closed paper or backtest trade, already past its venue's public lag. Prices are exact decimal text (contract v1). */
 final readonly class LabTrade
 {
     public function __construct(

@@ -44,16 +44,10 @@ final class FileLabSnapshotRepository implements LabSnapshotRepository
 
     public function replay(string $id, string $market, int $entryMs): ?array
     {
-        $page = $this->strategy($id, $market);
         $name = "replay/{$id}__{$market}__{$entryMs}.json";
-        // only a replay the strategy file itself lists is served: the publisher decided it was public
-        foreach ($page?->paperTrades ?? [] as $t) {
-            if ($t->replay === $name) {
-                return $this->file($name, 'replay');
-            }
-        }
 
-        return null;
+        // only a replay the strategy file itself lists is served: the publisher decided it was public
+        return $this->strategy($id, $market)?->replayable($entryMs)?->replay === $name ? $this->file($name, 'replay') : null;
     }
 
     private function safe(string $part): bool

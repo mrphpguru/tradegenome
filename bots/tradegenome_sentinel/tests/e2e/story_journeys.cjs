@@ -32,9 +32,9 @@ async function page(ctx) {
   if (STATIC) {
     await pg.route("**/*", (r) => {
       const u = new URL(r.request().url());
-      const f = { "/strategies": "strategies.html", "/strategies.js": "strategies.js", "/story.js": "story.js", "/app.js": "app.js", "/replay.js": "replay.js", "/": "index.html" }[u.pathname];
+      const f = { "/strategies": "strategies.html", "/strategies.js": "strategies.js", "/story.js": "story.js", "/story.css": "story.css", "/app.js": "app.js", "/replay.js": "replay.js", "/": "index.html" }[u.pathname];
       if (!f || (u.pathname === "/" && r.request().resourceType() !== "document")) return r.continue();
-      return r.fulfill({ body: fs.readFileSync(path.join(STATIC, f)), contentType: f.endsWith(".js") ? "application/javascript" : "text/html" });
+      return r.fulfill({ body: fs.readFileSync(path.join(STATIC, f)), contentType: f.endsWith(".js") ? "application/javascript" : f.endsWith(".css") ? "text/css" : "text/html" });
     });
   }
   return pg;

@@ -8,6 +8,7 @@
     <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}">
     @include('components.tg.head')
     @vite(['resources/css/lab.css', 'resources/js/lab.js'])
+    @stack('lab-head')
 </head>
 <body class="lab">
     {{ $slot }}

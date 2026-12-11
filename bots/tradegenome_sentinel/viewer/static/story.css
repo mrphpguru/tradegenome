@@ -1,0 +1,95 @@
+/* The Story view's panel and chart signs (story.js, 89_TRADE_STORY.md, doc 102). One file for every page that shows a
+   story: the Sentinel chart page and the public Truth Lab trade page (doc 111). Tokens only. */
+.storypanel { display: flex; flex-direction: column; gap: 10px; }
+.storypanel .sthead { display: flex; justify-content: space-between; align-items: center; }
+.storypanel .stback, .storypanel .stbtns button { background: var(--s2); color: var(--ink); border: 1px solid var(--rule); border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 13px; cursor: pointer; }
+.storypanel .stmode { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+.stfloat { display: none; }
+@media (max-width: 760px) { body.story .stfloat { display: block; position: absolute; left: 8px; right: 8px; top: 4px; z-index: 6; }
+  .stfloat .stnav { margin: 0; background: var(--bg); border: 1px solid var(--rule); border-radius: 10px; padding: 4px; } }
+.stfloat .stnav, .storypanel .stnav { display: grid; grid-template-columns: auto 1fr auto auto; gap: 6px; align-items: center; margin: 8px 0 4px; }
+.stfloat .stnav a, .stfloat .stnav .off, .storypanel .stnav a, .storypanel .stnav .off { background: var(--s2); color: var(--ink); border: 1px solid var(--rule); border-radius: 8px; padding: 6px 10px; font-size: 13px; text-decoration: none; white-space: nowrap; }
+.stfloat .stnav .off, .storypanel .stnav .off { opacity: .4; }
+.storypanel .stnextlink { display: block; margin: -2px 0 8px 12px; font-size: 13px; }
+.stfloat .stnav .stpos, .storypanel .stnav .stpos { display: flex; flex-direction: column; align-items: center; min-width: 0; font-size: 12px; text-align: center; }
+.stfloat .stnav .stpos small, .storypanel .stnav .stpos small { color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.storypanel .sttitle { margin: 2px 0 0; font-size: 17px; } .storypanel .stsub { color: var(--ink-2); font-size: 13px; }
+.storypanel .stnow { font-size: 14px; } .storypanel .stnow .up { color: var(--go); } .storypanel .stnow .dn { color: var(--stop); }
+.storypanel .stbtns { display: flex; gap: 6px; flex-wrap: wrap; }
+.storypanel .stsec { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); margin-top: 6px; border-top: 1px solid var(--rule); padding-top: 10px; }
+.storypanel .stsec small { text-transform: none; letter-spacing: 0; margin-left: 6px; }
+.storypanel .ststeps { display: flex; flex-direction: column; }
+.storypanel .ststep { display: grid; grid-template-columns: 44px 1fr; gap: 2px 8px; text-align: left; background: none; border: 0; border-left: 2px solid var(--rule); padding: 6px 8px; color: var(--ink); font: inherit; cursor: pointer; }
+.storypanel .ststep:hover { background: var(--s2); } .storypanel .ststep.on { border-left-color: var(--chart-sky); background: var(--s2); }
+.storypanel .ststep.later { opacity: .45; } .storypanel .ststep.now { border-left-color: var(--accent); background: var(--s2); }
+.storypanel .ststep .t { font: 12px "Geist Mono", ui-monospace, monospace; color: var(--ink-2); grid-row: span 2; padding-top: 1px; }
+.storypanel .ststep b { font-size: 13px; font-weight: 600; } .storypanel .ststep .d { color: var(--ink-2); font-size: 12.5px; }
+.storypanel .stchecks { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+.storypanel .stchecks .ok { color: var(--ink); } .storypanel .stchecks .no { color: var(--stop); }
+.storypanel .stfacts { display: grid; gap: 4px; font-size: 13px; } .storypanel .stfacts div { display: flex; justify-content: space-between; gap: 12px; }
+.storypanel .stfacts span { color: var(--ink-2); } .storypanel .stfacts b { font: 500 13px "Geist Mono", ui-monospace, monospace; }
+.storypanel .stlayers { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 13px; } .storypanel .stfoot { color: var(--ink-2); font-size: 12px; margin: 4px 0 0; }
+.storypanel .stnote { color: var(--ink-2); font-size: 13px; }
+/* doc 102: phases, the NOW sentence, phase groups, ring / silent */
+.storypanel .stphases { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; }
+.storypanel .stph { text-align: center; font-size: 10.5px; font-weight: 600; padding: 5px 2px; border-radius: 6px; background: var(--s2); color: var(--ink-3, var(--ink-2)); }
+.storypanel .stph.done { color: var(--ink-2); } .storypanel .stph.cur { background: var(--accent); color: var(--on-accent); } .storypanel .stph.never { text-decoration: line-through; opacity: .6; }
+.storypanel .stnowline { padding: 10px 12px; border-radius: 10px; background: var(--s2); border-left: 4px solid var(--rule); font-size: 14px; }
+.storypanel .stnowline.act { border-left-color: var(--hold); background: var(--hold-bg, var(--s2)); }
+.storypanel .stnowline b { display: block; font-size: 11px; letter-spacing: .06em; color: var(--ink-2); margin-bottom: 2px; }
+.storypanel .stphgrp { font-size: 11px; font-weight: 700; letter-spacing: .06em; color: var(--ink-2); padding: 8px 0 2px; }
+.storypanel .ststep .stn { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--s3, var(--s2)); color: var(--ink); font: 700 11px Geist, sans-serif; }
+.storypanel .stbell { font-size: 11px; font-weight: 500; color: var(--ink-2); }
+/* doc 104 §3 (mockup 104): an options story — the bet, dated steps with their numbers, result, legs, small charts, words */
+.storypanel .ststep.w { grid-template-columns: 1fr; } .storypanel .ststep.w .t { grid-row: auto; }
+.storypanel .ststep .stfx { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.storypanel .ststep .stfx span { background: var(--s2); border-radius: 6px; padding: 2px 6px; font-size: 11.5px; color: var(--ink-2); }
+.storypanel .ststep .stfx b { font: 600 12px "Geist Mono", ui-monospace, monospace; color: var(--ink); margin-left: 4px; }
+.storypanel .ststep.on .stfx span { background: var(--s3); }
+.storypanel .up { color: var(--go); } .storypanel .dn { color: var(--stop); }
+.storypanel .stbet { display: grid; gap: 8px; font-size: 13px; } .storypanel .stbet > div { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: start; }
+.storypanel .sttag { font: 600 11px Geist, sans-serif; padding: 2px 7px; border-radius: 6px; white-space: nowrap; }
+.storypanel .sttag.sell { background: var(--hold-bg); color: var(--hold); } .storypanel .sttag.buy { background: var(--accent-bg); color: var(--accent); }
+.storypanel .stres { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px; }
+.storypanel .stres > div { background: var(--s2); border-radius: 8px; padding: 7px 9px; display: grid; gap: 1px; }
+.storypanel .stres small { color: var(--ink-2); font-size: 11.5px; } .storypanel .stres b { font: 600 18px "Geist Mono", ui-monospace, monospace; }
+.storypanel .stlegs { display: grid; } .storypanel .stleg { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 8px; padding: 6px 0; border-top: 1px solid var(--rule); font-size: 12.5px; }
+.storypanel .stleg:first-child { border-top: 0; } .storypanel .stleg .m { grid-column: 2; font: 12px "Geist Mono", ui-monospace, monospace; color: var(--ink-2); }
+.storypanel .stleg .m.up { color: var(--go); } .storypanel .stleg .m.dn { color: var(--stop); } .storypanel .stleg.tot b { font-weight: 700; }
+.storypanel .stchart { display: block; width: 100%; height: auto; font: 10.5px "Geist Mono", ui-monospace, monospace; overflow: visible; }
+.storypanel .stleg2 { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--ink-2); }
+.storypanel .stleg2 i { display: inline-block; width: 16px; height: 0; vertical-align: middle; margin-right: 5px; }
+.storypanel .stwords { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; font-size: 12.5px; }
+.storypanel .stwords dt { font-weight: 600; } .storypanel .stwords dd { margin: 0; color: var(--ink-2); }
+/* owner 6 Dec: key days by default, every day / hour by hour when wanted; why each key day; what the quiet days did */
+.storypanel .stview { display: flex; border: 1px solid var(--rule-2); border-radius: 8px; overflow: hidden; }
+.storypanel .stview button { flex: 1; min-height: 36px; padding: 6px 8px; border: 0; border-left: 1px solid var(--rule-2); background: var(--s1); color: var(--ink-2); font: inherit; font-size: 12.5px; cursor: pointer; }
+.storypanel .stview button:first-child { border-left: 0; } .storypanel .stview button.on { background: var(--accent-bg); color: var(--accent); font-weight: 600; }
+.storypanel .stquiet { font-size: 12px; color: var(--ink-3); padding: 4px 8px 4px 10px; border-left: 2px dotted var(--rule-2); }
+.storypanel .ststep .stwhy { display: block; margin-top: 3px; font-size: 12.5px; color: var(--ink); } .storypanel .ststep .stwhy b { color: var(--hold); font-weight: 600; }
+.storypanel .stday { border-top: 1px solid var(--rule); } .storypanel .stday summary { cursor: pointer; padding: 8px 4px; font-size: 13px; color: var(--ink-2); min-height: 36px; }
+.storypanel .stday summary b { color: var(--ink); }
+.storypanel .sthour { display: flex; flex-wrap: wrap; gap: 2px 10px; width: 100%; text-align: left; background: none; border: 0; border-left: 2px solid var(--rule); padding: 5px 8px; color: var(--ink-2); font: inherit; font-size: 12px; cursor: pointer; }
+.storypanel .sthour:hover, .storypanel .sthour.on { background: var(--s2); } .storypanel .sthour.on { border-left-color: var(--accent); }
+/* owner 6 Dec: the position at the replay time — each option now, P&L, without the insurance, best / worst so far */
+.storypanel .stpos { border: 1px solid var(--rule-2); border-radius: 10px; padding: 10px 12px; background: var(--s1); display: grid; gap: 6px; }
+.storypanel .stposh { font-size: 11px; letter-spacing: .08em; color: var(--ink-2); font-weight: 600; }
+.storypanel .stposn { font-size: 13px; color: var(--ink-2); } .storypanel .stposn b { font: 600 13px "Geist Mono", ui-monospace, monospace; color: var(--ink); }
+.storypanel .stposr { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 8px; padding: 5px 0; border-top: 1px solid var(--rule); font-size: 12.5px; }
+.storypanel .stposr.shut { opacity: .6; } .storypanel .stposr .m { grid-column: 2; font: 12px "Geist Mono", ui-monospace, monospace; color: var(--ink-2); }
+.storypanel .stposr .m b { color: var(--ink); } .storypanel .stposr .m.up { color: var(--go); } .storypanel .stposr .m.dn { color: var(--stop); }
+.storypanel .stpost { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; border-top: 1px solid var(--rule); padding-top: 6px; }
+.storypanel .stpost span { font-size: 12.5px; color: var(--ink-2); } .storypanel .stpost b { font: 600 20px "Geist Mono", ui-monospace, monospace; }
+.storypanel .stpost small { font: 11.5px "Geist Mono", ui-monospace, monospace; color: var(--ink-3); }
+.storypanel .stposx { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--ink-2); } .storypanel .stposx b { font: 600 12.5px "Geist Mono", ui-monospace, monospace; }
+.storypanel .sthour .t { font-family: "Geist Mono", ui-monospace, monospace; color: var(--ink); min-width: 62px; } .storypanel .sthour b { font: 600 12px "Geist Mono", ui-monospace, monospace; color: var(--ink); }
+.storycover { position: absolute; inset: 0; z-index: 7; display: grid; place-items: center; padding: 24px; text-align: center; background: var(--s1); color: var(--ink-2); font: 500 14px Geist, sans-serif; }
+.storycover[hidden] { display: none; }
+.storypanel .stwait { font-size: 12.5px; color: var(--hold); align-self: center; }
+.storysign { position: absolute; top: 42%; z-index: 6; padding: 7px 12px; border-radius: 99px; border: 1px solid var(--accent); background: var(--s2); color: var(--ink); font: 600 12.5px Geist, sans-serif; cursor: pointer; min-height: 32px; }
+.storysign[data-side="right"] { right: 64px; } .storysign[data-side="left"] { left: 10px; } .storysign[hidden] { display: none; } .storypanel .stbell.ring { color: var(--hold); font-weight: 600; }
+.storypanel .stnotes { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.storypanel .stnotes .t { font: 11.5px "Geist Mono", ui-monospace, monospace; color: var(--ink-2); margin-right: 6px; }
+.storypanel .stnoteinput { width: 100%; box-sizing: border-box; background: var(--s2); color: var(--ink); border: 1px solid var(--rule); border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 14px; resize: vertical; }
+.storypanel .stsaved { color: var(--ink-2); font-size: 12.5px; align-self: center; }
+.storypanel .stnas { font-size: 13px; border: 1px solid var(--rule); border-radius: 8px; padding: 8px 10px; color: var(--ink-2); }

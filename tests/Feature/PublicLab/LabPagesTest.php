@@ -5,6 +5,7 @@ namespace Tests\Feature\PublicLab;
 use App\Domain\PublicLab\Support\Visitor;
 use App\Livewire\PublicLab\LabHome;
 use App\Livewire\PublicLab\StrategyPage;
+use App\Livewire\PublicLab\TradeStory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
@@ -84,10 +85,31 @@ class LabPagesTest extends TestCase
 
     public function test_challenge_answer_counts_once_per_visitor_and_returns_the_crowd(): void
     {
-        $c = Livewire::withCookie(Visitor::COOKIE, (string) Str::uuid())->test(StrategyPage::class, ['market' => 'gold', 'id' => 'asiafvg']);
-        $this->assertEquals(['total' => 1, 'take_pct' => 100], $c->call('answer', 1764900000000, 'take')->effects['returns'][0]);
-        $this->assertEquals(['total' => 1, 'take_pct' => 100], $c->call('answer', 1764900000000, 'skip')->effects['returns'][0]);
-        $this->assertEquals(['total' => 0, 'take_pct' => null], $c->call('answer', 1764990000000, 'take')->effects['returns'][0]);
+        $c = Livewire::withCookie(Visitor::COOKIE, (string) Str::uuid())->test(TradeStory::class, ['market' => 'gold', 'id' => 'asiafvg', 'entryMs' => 1764900000000]);
+        $this->assertEquals(['total' => 1, 'take_pct' => 100], $c->call('answer', 'take')->effects['returns'][0]);
+        $this->assertEquals(['total' => 1, 'take_pct' => 100], $c->call('answer', 'skip')->effects['returns'][0]);
+        $this->assertEquals(['total' => 0, 'take_pct' => null], $c->call('answer', 'maybe')->effects['returns'][0]);
+    }
+
+    public function test_backtest_trades_are_listed_after_the_guess_each_with_its_story_link(): void
+    {
+        $page = '/lab/gold/asiafvg';
+        $this->get($page)->assertOk()->assertSee('Backtest trades (2)')->assertDontSee('/lab/gold/asiafvg/trade/1760000000000');
+        $id = (string) Str::uuid();
+        Livewire::withCookie(Visitor::COOKIE, $id)->test(StrategyPage::class, ['market' => 'gold', 'id' => 'asiafvg'])->call('guess', true);
+        $this->withCookie(Visitor::COOKIE, $id)->get($page)->assertOk()
+            ->assertSee('/lab/gold/asiafvg/trade/1760000000000')->assertSee('+2.40 R')->assertSee('-1.05 R')
+            ->assertDontSee('/lab/gold/asiafvg/trade/1760100000000');
+    }
+
+    public function test_trade_page_serves_only_a_published_replay_and_loads_sentinels_story_view(): void
+    {
+        $this->get('/lab/gold/asiafvg/trade/1760000000000')->assertOk()->assertSee('data-lab-trade', false)
+            ->assertSee('/lab/replay/gold/asiafvg/1760000000000')->assertSee('Backtest trade')->assertSee('lab-story', false);
+        $this->get('/lab/gold/asiafvg/trade/1764900000000?challenge=1')->assertOk()->assertSee('Would you take it?')->assertSee('data-mode="ask"', false);
+        $this->get('/lab/gold/asiafvg/trade/1760100000000')->assertNotFound();
+        $this->getJson('/lab/replay/gold/asiafvg/1760000000000')->assertOk()->assertJsonPath('tf_ms', 300000);
+        $this->getJson('/lab/replay/gold/asiafvg/1760100000000')->assertNotFound();
     }
 
     public function test_a_rule_flag_is_public_as_under_review_and_links_are_refused(): void

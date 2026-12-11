@@ -37,6 +37,7 @@ use App\Livewire\Market\PriceTerminal;
 use App\Livewire\Market\ReplayCursor;
 use App\Livewire\PublicLab\LabHome as PublicLabHome;
 use App\Livewire\PublicLab\StrategyPage as PublicLabStrategyPage;
+use App\Livewire\PublicLab\TradeStory as PublicLabTradeStory;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 
@@ -390,4 +391,5 @@ Route::prefix('lab')->name('publiclab.')->middleware('throttle:60,1')->group(fun
     Route::get('/replay/{market}/{id}/{entryMs}', LabReplayController::class)
         ->whereNumber('entryMs')->name('replay');
     Route::get('/{market}/{id}', PublicLabStrategyPage::class)->name('strategy');
+    Route::get('/{market}/{id}/trade/{entryMs}', PublicLabTradeStory::class)->whereNumber('entryMs')->name('trade');
 });

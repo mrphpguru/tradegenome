@@ -280,6 +280,8 @@ class Handler(BaseHTTPRequestHandler):
             if st is None:
                 return self._json({"error": "unknown strategy"}, 404)
             return self._json(journal.view(st, (q.get("market") or ["xau"])[0]))
+        if url.path == "/story.css":  # the Story view's styles, shared with the public Truth Lab trade page (doc 111)
+            return self._send(200, (STATIC / "story.css").read_bytes(), "text/css; charset=utf-8")
         if url.path == "/sentinel-logo.svg":
             return self._send(200, (STATIC / "sentinel-logo.svg").read_bytes(), "image/svg+xml")
         if url.path in ("/app.js", "/replay.js", "/sessions.js", "/nearby.js", "/mtf.js", "/execsel.js",

@@ -1,10 +1,13 @@
 @php
     $bt = $page->backtest;
-    $replays = array_values(array_filter($page->paperTrades, fn ($t) => $t->replay !== null));
+    $replays = $page->replayableTrades();
+    $story = fn ($t, $challenge = false) => route('publiclab.trade', ['market' => $page->marketKey, 'id' => $page->id, 'entryMs' => $t->entryMs()] + ($challenge ? ['challenge' => 1] : []));
+    $ist = fn ($t) => $t->entryAt->timezone('Asia/Kolkata');
+    $withStory = count(array_filter($page->backtestTrades, fn ($t) => $t->replay !== null));
     $flagCount = $flags->where('status', \App\Domain\PublicLab\Enums\LabFlagStatus::Review)->count();
     $url = route('publiclab.strategy', ['market' => $page->marketKey, 'id' => $page->id]);
 @endphp
-<div data-lab-page data-replay-base="{{ route('publiclab.replay', ['market' => $page->marketKey, 'id' => $page->id, 'entryMs' => 0]) }}">
+<div data-lab-page>
     <x-tg.lab-top><span>{{ $page->marketName }}: {{ \Illuminate\Support\Str::before($page->tag->label, ' · education only') }}</span></x-tg.lab-top>
 
     <main class="lab-main two">
@@ -70,7 +73,7 @@
                     <button type="button" class="lab-btn pri" data-open="guess">🎯 Guess first</button>
                 @endif
                 @if ($replays !== [])
-                    <button type="button" class="lab-btn" data-challenge="{{ $replays[array_rand($replays)]->entryMs() }}">🕹 Would you take it?</button>
+                    <a class="lab-btn" href="{{ $story($replays[array_rand($replays)], true) }}">🕹 Would you take it?</a>
                 @endif
                 <button type="button" class="lab-btn" data-open="share">↗ Share</button>
             </div>
@@ -84,7 +87,7 @@
             @endif
             <div class="lab-tiles">
                 <button type="button" class="lab-tile {{ $flagCount ? 'hot' : '' }}" data-open="rules"><b>📋 Rules we tested</b><span>{{ count($page->rules) }} steps, fixed before testing</span>@if ($flagCount)<span class="n">{{ $flagCount }} {{ \Illuminate\Support\Str::plural('correction', $flagCount) }} under review</span>@endif</button>
-                <button type="button" class="lab-tile" data-open="trades"><b>▶ Replay trades</b><span>{{ count($replays) }} paper trades, step by step</span></button>
+                <button type="button" class="lab-tile" data-open="backtest"><b>📈 Backtest trades</b><span>{{ count($page->backtestTrades) }} trades · {{ $withStory }} with their story on the chart</span></button>
                 <button type="button" class="lab-tile" data-open="paper"><b>📒 Paper record</b><span>n = {{ $page->paper->trades }} closed · {{ $page->tag->lagDays }} {{ \Illuminate\Support\Str::plural('day', $page->tag->lagDays) }} late</span></button>
                 <button type="button" class="lab-tile" data-open="tests"><b>🧾 Test record</b><span>{{ count($page->evidence) }} {{ \Illuminate\Support\Str::plural('check', count($page->evidence)) }} on file</span></button>
                 @if ($page->versions !== [])
@@ -145,16 +148,21 @@
         <p class="m3">An accepted correction becomes a new version beside this one; the old version stays visible with its result.</p>
     </x-tg.lab-overlay>
 
-    {{-- trade list --}}
-    <x-tg.lab-overlay id="trades" title="Replay trades">
-        @if ($replays === [])
-            <p class="lab-empty">Not enough data yet (n = 0): replays appear once paper trades close and pass the delay.</p>
+    {{-- every backtest trade (contract v3), each with its story on Sentinel's own chart when one is published --}}
+    <x-tg.lab-overlay id="backtest" title="Backtest trades ({{ count($page->backtestTrades) }})">
+        @if ($page->backtestTrades === [])
+            <p class="lab-empty">Not enough data yet (n = 0): the backtest trades appear with the next publish.</p>
+        @elseif (! $guessed)
+            <p class="m2">{{ count($page->backtestTrades) }} trades, fees included. The results stay hidden until you guess.</p>
+            <button type="button" class="lab-btn pri" data-open="guess">🎯 Guess first</button>
         @else
-            <table><thead><tr><th>Day</th><th>Side</th><th class="r">Result</th><th></th></tr></thead><tbody>
-                @foreach (array_reverse($replays) as $t)
-                    <tr><td>{{ $t->entryAt->timezone('Asia/Kolkata')->format('j M') }}</td><td>{{ $t->side === 'long' ? '▲ long' : '▼ short' }}</td>
+            <p class="m2">Every trade of the test, newest first, fees included. ▶ Story replays the trade on the chart, step by step, as the rule saw it ({{ $withStory }} newest).</p>
+            <table class="lab-trades"><thead><tr><th>Day (IST)</th><th>Side</th><th>Entry → exit</th><th class="r">Result</th><th></th></tr></thead><tbody>
+                @foreach (array_reverse($page->backtestTrades) as $t)
+                    <tr><td>{{ $ist($t)->format('j M Y') }}<small>{{ $ist($t)->format('H:i') }}</small></td><td>{{ $t->side === 'long' ? '▲ long' : '▼ short' }}</td>
+                        <td class="mono">{{ $t->entry ?? '—' }} → {{ $t->exit ?? '—' }}<small>SL {{ $t->stop ?? '—' }} · target {{ $t->target ?? '—' }}</small></td>
                         <td class="r mono {{ ($t->r ?? 0) >= 0 ? 'up' : 'dn' }}">{{ $t->r === null ? $t->result : sprintf('%+.2f R', $t->r) }}</td>
-                        <td><button type="button" class="lab-chip" data-replay="{{ $t->entryMs() }}">▶ Replay</button></td></tr>
+                        <td>@if ($t->replay)<a class="lab-chip" href="{{ $story($t) }}">▶ Story</a>@endif</td></tr>
                 @endforeach
             </tbody></table>
         @endif
@@ -164,11 +172,12 @@
     <x-tg.lab-overlay id="paper" title="Paper record (public, cannot be edited)">
         <div class="lab-row"><x-tg.lab-tag :tag="$page->tag" :until="$page->shownUntil" /></div>
         <p class="m2">Closed paper trades: <b>n = {{ $page->paper->trades }} so far</b>@if ($page->paper->netR !== null), {{ sprintf('%+.2f R', $page->paper->netR) }} after fees @endif. The paper record shows from its first trade, always with its count.</p>
-        <table><thead><tr><th>Day</th><th>Side</th><th class="r">Result</th></tr></thead><tbody>
+        <table><thead><tr><th>Day</th><th>Side</th><th class="r">Result</th><th></th></tr></thead><tbody>
             @forelse (array_reverse($page->paperTrades) as $t)
-                <tr><td>{{ $t->entryAt->timezone('Asia/Kolkata')->format('j M Y') }}</td><td>{{ $t->side === 'long' ? '▲ long' : '▼ short' }}</td><td class="r mono {{ ($t->r ?? 0) >= 0 ? 'up' : 'dn' }}">{{ $t->r === null ? $t->result : sprintf('%+.2f R', $t->r) }}</td></tr>
+                <tr><td>{{ $t->entryAt->timezone('Asia/Kolkata')->format('j M Y') }}</td><td>{{ $t->side === 'long' ? '▲ long' : '▼ short' }}</td><td class="r mono {{ ($t->r ?? 0) >= 0 ? 'up' : 'dn' }}">{{ $t->r === null ? $t->result : sprintf('%+.2f R', $t->r) }}</td>
+                    <td>@if ($t->replay)<a class="lab-chip" href="{{ $story($t) }}">▶ Story</a>@endif</td></tr>
             @empty
-                <tr><td colspan="3" class="lab-empty">Not enough data yet (n = 0). A trade appears here once it closes and passes the delay.</td></tr>
+                <tr><td colspan="4" class="lab-empty">Not enough data yet (n = 0). A trade appears here once it closes and passes the delay.</td></tr>
             @endforelse
         </tbody></table>
     </x-tg.lab-overlay>
@@ -233,18 +242,5 @@
             <a class="lab-btn" target="_blank" rel="noopener" href="https://wa.me/?text={{ urlencode($page->name.' '.$url) }}">WhatsApp</a>
             <button type="button" class="lab-btn" data-copy="{{ $url }}">Copy link</button>
         </div>
-    </x-tg.lab-overlay>
-
-    {{-- one replay player for both the replay and the "Would you take it?" challenge (doc 111 §3.1) --}}
-    <x-tg.lab-overlay id="player" title="Replay" kind="pop wide" :static="true">
-        <div class="lab-chart"><canvas width="800" height="260" data-player-canvas aria-label="Replay chart"></canvas></div>
-        <p class="lab-step" data-player-step aria-live="polite"></p>
-        <div class="lab-row" data-player-replay>
-            <button type="button" class="lab-btn" data-player-prev>◀ Back</button><button type="button" class="lab-btn pri" data-player-next>Next step ▶</button><span class="m3" data-player-count></span>
-        </div>
-        <div class="lab-row lab-hidden" data-player-challenge>
-            <button type="button" class="lab-btn" data-choice="take">✓ Take it</button><button type="button" class="lab-btn" data-choice="skip">✗ Skip it</button>
-        </div>
-        <p class="m3"><x-tg.lab-tag :tag="$page->tag" /></p>
     </x-tg.lab-overlay>
 </div>

@@ -3,10 +3,8 @@
 namespace App\Livewire\PublicLab;
 
 use App\Domain\PublicLab\Actions\FlagRuleStep;
-use App\Domain\PublicLab\Actions\RecordChallengeAnswer;
 use App\Domain\PublicLab\Actions\RecordPrediction;
 use App\Domain\PublicLab\DTOs\LabStrategyPage;
-use App\Domain\PublicLab\Enums\ChallengeChoice;
 use App\Domain\PublicLab\Repositories\Contracts\LabEngagementRepository;
 use App\Domain\PublicLab\Repositories\Contracts\LabSnapshotRepository;
 use App\Domain\PublicLab\Support\Visitor;
@@ -68,19 +66,6 @@ class StrategyPage extends Component
         }
         $this->reset('flagSays', 'flagTime', 'flagCredit');
         $this->flagDone = 'Thanks: your flag is public as “under review”. An accepted fix becomes a new version beside this one.';
-    }
-
-    /** Called from the replay player after the visitor answers; returns the crowd's split for that trade. */
-    public function answer(int $entryMs, string $choice, RecordChallengeAnswer $record): array
-    {
-        $page = $this->page();
-        $known = array_filter($page->paperTrades, fn ($t) => $t->entryMs() === $entryMs && $t->replay !== null);
-        $pick = ChallengeChoice::tryFrom($choice);
-        if (! $known || ! $pick) {
-            return ['total' => 0, 'take_pct' => null];
-        }
-
-        return $record($page->key().'__'.$entryMs, Visitor::id(request()), $pick);
     }
 
     public function render(LabEngagementRepository $lab)

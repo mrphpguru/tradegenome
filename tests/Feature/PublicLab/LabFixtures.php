@@ -5,7 +5,7 @@ namespace Tests\Feature\PublicLab;
 use App\Domain\PublicLab\Repositories\Contracts\LabSnapshotRepository;
 use Illuminate\Support\Facades\File;
 
-/** Writes published files in the shape of contracts/public_lab.schema.json v1 to a temp folder the site reads. */
+/** Writes published files in the shape of contracts/public_lab.schema.json (v1–v3) to a temp folder the site reads. */
 trait LabFixtures
 {
     protected string $labDir;
@@ -25,7 +25,7 @@ trait LabFixtures
             ['entry_ms' => 1764990000000, 'exit_ms' => 1764993600000, 'side' => 'long', 'entry' => '4200', 'stop' => '4192', 'target' => '4220', 'exit' => '4192', 'result' => 'loss', 'r' => -1.0, 'replay' => null],
         ];
         $gold = array_replace([
-            'kind' => 'strategy', 'v' => 2, 'published_ms' => 1765000000000, 'id' => 'asiafvg', 'version' => '0.1',
+            'kind' => 'strategy', 'v' => 3, 'published_ms' => 1765000000000, 'id' => 'asiafvg', 'version' => '0.1',
             'name' => 'Asia sweep FVG 5M', 'idea' => 'The Asia box is swept, then price shifts back and leaves a gap.', 'timeframe' => '5M', 'status' => 'paper',
             'market' => ['key' => 'gold', 'name' => 'Gold', 'venue' => 'coindcx'],
             'source' => ['title' => 'Gold Asian Session Strategy 2026', 'url' => 'https://youtube.com/watch?v=abc'],
@@ -42,9 +42,14 @@ trait LabFixtures
             'versions' => [['version' => '0.1', 'date' => '2026-12-11', 'change' => '5-minute reading', 'current' => true]],
             'still_fails_if' => [['change' => '3 min', 'trades' => 60, 'net_r' => -4.0, 'random_beaten_pct' => 40.0]],
             'try_it' => null, 'next_session_ms' => 1765500000000,
+            'backtest_trades' => [
+                ['entry_ms' => 1760000000000, 'exit_ms' => 1760003600000, 'side' => 'long', 'entry' => '4100', 'stop' => '4092', 'target' => null, 'exit' => '4120', 'result' => 'win', 'r' => 2.4, 'net_pts' => 19.6, 'replay' => 'replay/asiafvg__gold__1760000000000.json'],
+                ['entry_ms' => 1760100000000, 'exit_ms' => 1760103600000, 'side' => 'short', 'entry' => '4150', 'stop' => '4158', 'target' => null, 'exit' => '4158', 'result' => 'loss', 'r' => -1.05, 'net_pts' => -8.4, 'replay' => null],
+                ['entry_ms' => null, 'exit_ms' => 1760203600000, 'side' => 'short', 'entry' => null, 'stop' => null, 'target' => null, 'exit' => null, 'result' => 'loss', 'r' => -1.0, 'net_pts' => null, 'replay' => null],
+            ],
         ], $override);
         $nifty = array_replace($gold, ['v' => 1, 'verdict' => null, 'random_beaten_pct' => null, 'random_note' => null, 'other_markets' => [], 'equity_curve' => null,
-            'versions' => [], 'still_fails_if' => null, 'next_session_ms' => null, 'id' => 'orb', 'name' => 'Opening range break', 'market' => ['key' => 'nifty', 'name' => 'NIFTY 50', 'venue' => 'nse'],
+            'versions' => [], 'still_fails_if' => null, 'next_session_ms' => null, 'backtest_trades' => [], 'id' => 'orb', 'name' => 'Opening range break', 'market' => ['key' => 'nifty', 'name' => 'NIFTY 50', 'venue' => 'nse'],
             'source' => null, 'backtest' => array_replace($bt, ['net_r' => -9.5]), 'tag' => $tag('nse'),
             'paper' => ['stats' => ['trades' => 0, 'wins' => 0, 'fees_included' => true], 'since_ms' => null, 'shown_until_ms' => 1762400000000, 'trades' => []]]);
         $card = fn ($d) => ['id' => $d['id'], 'market' => $d['market']['key'], 'name' => $d['name'], 'status' => $d['status'], 'timeframe' => $d['timeframe'],
@@ -60,6 +65,8 @@ trait LabFixtures
         File::put($this->labDir.'/strategy/orb__nifty.json', json_encode($nifty));
         File::put($this->labDir.'/replay/asiafvg__gold__1764900000000.json', json_encode($replay));
         File::put($this->labDir.'/replay/asiafvg__gold__1764990000000.json', json_encode($replay));
+        File::put($this->labDir.'/replay/asiafvg__gold__1760000000000.json', json_encode(['v' => 3, 'tf_ms' => 300000] + $replay));
+        File::put($this->labDir.'/replay/asiafvg__gold__1760100000000.json', json_encode($replay));
 
         config(['public_lab.snapshot_path' => $this->labDir]);
         $this->app->forgetInstance(LabSnapshotRepository::class);
