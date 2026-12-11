@@ -19,6 +19,12 @@ development but gold validation −10.4R, holdout −6.1R, silver dev −6.4R (s
 made by the shift, EMA200 trend, entry edge/middle/far, wait, min stop, TP 2-4R, BE); 3 best development families all
 lost on unseen gold (−14 to −22R); all cells: 11 % positive unseen vs 75 % in development, rank corr −0.06. Dead.
 
+11 Dec: bias-0.1 as filter / confirmation (PREREGISTRATION_4) also fails all 15 cells; a sweep reversal is almost
+never WITH the bias (0.1: 6 with, 34 against, 98 WAIT). Bias rebuilt offline with Sentinel's own code from the repo
+archive (`scripts/bias_test.py regimes()`: observer_mtf.all_series on ALL raw minutes, not market-hours-filtered, else 4H
+is all unknown) = 99–100 % parity with the chart cache: reusable for any study. Replay page (every trade candle by
+candle, BE at 1R, 1R/2R/3R, bias) `results/replay/`, also claude.ai artifact R1Pu7yPifiZCoxD7R1Qp68.
+
 **Why:** third sweep-and-shift study with no edge (with [[smc-ob-ote-research]] and the 8 Dec Asia sweep → London
 reversal, [[asia-box-breakout]]): sweep reversal direction is a coin flip on gold; a 1M FVG entry does not fix it.
 **How to apply:** do not re-propose sweep → shift → FVG/OB entries on gold/silver without a genuinely new
