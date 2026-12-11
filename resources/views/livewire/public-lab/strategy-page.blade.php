@@ -26,6 +26,8 @@
                 <x-tg.lab-tag :tag="$page->tag" :until="$page->shownUntil" />
                 @if (! $guessed)
                     <span class="lab-badge lock">🔒 Guess first to see the result</span>
+                @elseif ($page->verdict)
+                    <span class="lab-badge {{ \App\Domain\PublicLab\DTOs\LabStrategyPage::tone($page->verdict['code'] ?? null) }}" title="{{ $page->verdict['basis'] ?? '' }}">{{ $page->verdict['words'] }}</span>
                 @elseif ($bt->netR === null)
                     <span class="lab-badge lock">Backtest: not enough data yet (n = {{ $bt->trades }})</span>
                 @elseif ($bt->netR >= 0)
@@ -37,17 +39,25 @@
 
             <div class="lab-stats {{ $guessed ? '' : 'locked' }}" @unless ($guessed) aria-hidden="true" @endunless>
                 <div class="lab-stat"><div class="v {{ $guessed ? (($bt->netR ?? 0) >= 0 ? 'up' : 'dn') : '' }}">{{ $guessed && $bt->netR !== null ? sprintf('%+.1f R', $bt->netR) : '±0.0 R' }}</div><div class="l">backtest, {{ $bt->trades }} trades, after fees</div></div>
-                <div class="lab-stat"><div class="v">{{ $guessed && $bt->winPct !== null ? number_format($bt->winPct, 1).' %' : '00.0 %' }}</div><div class="l">trades that won</div></div>
-                <div class="lab-stat"><div class="v">{{ $guessed ? ($bt->worstLosingStreak ?? '—') : '0' }}</div><div class="l">longest losing streak</div></div>
+                @if ($page->randomBeatenPct !== null)
+                    <div class="lab-stat"><div class="v">{{ $guessed ? number_format($page->randomBeatenPct, 1).' %' : '00.0 %' }}</div><div class="l">of random entries at the same risk did worse</div></div>
+                @else
+                    <div class="lab-stat"><div class="v">{{ $guessed && $bt->winPct !== null ? number_format($bt->winPct, 1).' %' : '00.0 %' }}</div><div class="l">trades that won</div></div>
+                @endif
+                @if ($page->otherMarkets !== [])
+                    <div class="lab-stat"><div class="v">{{ $guessed ? count($page->otherMarkets) : '0' }}</div><div class="l">other markets tested{{ $guessed ? ': '.collect($page->otherMarkets)->map(fn ($m) => ($m['name'] ?? $m['market']).(isset($m['net_r']) ? sprintf(' %+.1f R', $m['net_r']) : ''))->implode(', ') : '' }}</div></div>
+                @else
+                    <div class="lab-stat"><div class="v">{{ $guessed ? ($bt->worstLosingStreak ?? '—') : '0' }}</div><div class="l">longest losing streak</div></div>
+                @endif
                 <div class="lab-stat"><div class="v">{{ $page->paper->trades }}</div><div class="l">paper trades closed so far @if ($page->paperSince)(from {{ $page->paperSince->timezone('Asia/Kolkata')->format('j M') }})@endif</div></div>
             </div>
 
             <div class="lab-curve {{ $guessed ? '' : 'locked' }}">
                 @if ($curve !== '')
-                    <svg viewBox="0 0 400 120" preserveAspectRatio="none" role="img" aria-label="Paper record: cumulative R after fees, {{ $page->paper->trades }} trades">
+                    <svg viewBox="0 0 400 120" preserveAspectRatio="none" role="img" aria-label="{{ $curveLabel }}">
                         <polyline fill="none" stroke="var(--tg-accent)" stroke-width="2" points="{{ $curve }}" />
                     </svg>
-                    <div class="m3">Paper record in R, fees included, {{ $page->paper->trades }} trades</div>
+                    <div class="m3">{{ $curveLabel }}</div>
                 @else
                     <p class="lab-empty">Paper record curve: not enough data yet (n = {{ $page->paper->trades }}, need 2).</p>
                 @endif
@@ -67,11 +77,22 @@
         </section>
 
         <div class="lab-side">
+            @if ($page->nextSession)
+                <section class="lab-card"><b>Next session</b> <span class="m3">{{ $page->marketName }}</span>
+                    <div class="mono m2">{{ $page->nextSession->timezone('Asia/Kolkata')->format('D j M, H:i') }} IST</div>
+                    <div class="m3">Its paper trade appears here {{ $page->tag->lagDays }} {{ \Illuminate\Support\Str::plural('day', $page->tag->lagDays) }} after it closes.</div></section>
+            @endif
             <div class="lab-tiles">
                 <button type="button" class="lab-tile {{ $flagCount ? 'hot' : '' }}" data-open="rules"><b>📋 Rules we tested</b><span>{{ count($page->rules) }} steps, fixed before testing</span>@if ($flagCount)<span class="n">{{ $flagCount }} {{ \Illuminate\Support\Str::plural('correction', $flagCount) }} under review</span>@endif</button>
                 <button type="button" class="lab-tile" data-open="trades"><b>▶ Replay trades</b><span>{{ count($replays) }} paper trades, step by step</span></button>
                 <button type="button" class="lab-tile" data-open="paper"><b>📒 Paper record</b><span>n = {{ $page->paper->trades }} closed · {{ $page->tag->lagDays }} {{ \Illuminate\Support\Str::plural('day', $page->tag->lagDays) }} late</span></button>
                 <button type="button" class="lab-tile" data-open="tests"><b>🧾 Test record</b><span>{{ count($page->evidence) }} {{ \Illuminate\Support\Str::plural('check', count($page->evidence)) }} on file</span></button>
+                @if ($page->versions !== [])
+                    <button type="button" class="lab-tile" data-open="versions"><b>🗂 Versions</b><span>{{ count($page->versions) }} {{ \Illuminate\Support\Str::plural('version', count($page->versions)) }}, all shown</span></button>
+                @endif
+                @if ($page->stillFailsIf)
+                    <button type="button" class="lab-tile" data-open="stillfails"><b>🔁 Still fails if…</b><span>nearby versions, already tested</span></button>
+                @endif
             </div>
         </div>
     </main>
@@ -102,7 +123,7 @@
         <p class="m2">Written as numbered steps before any result existed. Spot a step that differs from the source? Flag it.</p>
         <ol class="rules">
             @foreach ($page->rules as $r)
-                <li>{{ $r['text'] }} <button type="button" class="lab-chip" wire:click="$set('flagStep', '{{ $r['step'] }}')" data-focus="flag-says">⚑ Flag</button></li>
+                <li>{{ $r['text'] }}@if ($r['at'] && $page->sourceAt($r['at'])) <a class="lab-chip" href="{{ $page->sourceAt($r['at']) }}" rel="noopener nofollow" target="_blank">▶ {{ $r['at'] }}</a>@endif <button type="button" class="lab-chip" wire:click="$set('flagStep', '{{ $r['step'] }}')" data-focus="flag-says">⚑ Flag</button></li>
             @endforeach
         </ol>
         <form wire:submit="flag" class="{{ $flagStep === '' ? 'lab-hidden' : '' }}">
@@ -163,9 +184,40 @@
             @empty
                 <p class="lab-empty">No test lines published yet.</p>
             @endforelse
+            @if ($page->verdict)<p><b>{{ $page->verdict['words'] }}</b> <span class="m3">{{ $page->verdict['basis'] ?? '' }}</span></p>@endif
+            @if ($page->randomNote)<p class="m2">{{ $page->randomNote }}</p>@endif
+            @foreach ($page->otherMarkets as $m)
+                <div class="lab-cm"><b>{{ $m['name'] ?? $m['market'] }}</b> <span class="m3">· {{ $m['status'] }}</span><div class="m2 mono">{{ isset($m['net_r']) ? sprintf('%+.1f R', $m['net_r']) : '—' }}@if (isset($m['trades'])) · n = {{ $m['trades'] }}@endif</div></div>
+            @endforeach
             <p class="m3">Backtest: {{ $bt->trades }} trades, fees {{ $bt->feesIncluded ? 'included' : 'not included' }}@if ($bt->netPts !== null), {{ sprintf('%+.1f', $bt->netPts) }} points @endif.</p>
         @endif
     </x-tg.lab-overlay>
+
+    @if ($page->versions !== [])
+        <x-tg.lab-overlay id="versions" title="Versions (nothing is hidden)">
+            @foreach (array_reverse($page->versions) as $v)
+                <div class="lab-cm"><b>Version {{ $v['version'] ?? '' }}</b>@if (! empty($v['current'])) <span class="lab-chip">current</span>@endif @if (! empty($v['date']))<span class="m3"> · {{ $v['date'] }}</span>@endif
+                    @if (! empty($v['change']))<div class="m2">{{ $v['change'] }}</div>@endif</div>
+            @endforeach
+        </x-tg.lab-overlay>
+    @endif
+
+    @if ($page->stillFailsIf)
+        <x-tg.lab-overlay id="stillfails" title="Still fails if…?">
+            <p class="m2">The changes people usually suggest, already tested. If “you did it wrong” would change the answer, it shows here.</p>
+            @if (! $guessed)
+                <button type="button" class="lab-btn pri" data-open="guess">🎯 Guess first</button>
+            @else
+                <table><thead><tr><th>Change</th><th class="r">Trades</th><th class="r">Net R</th><th class="r">Random</th></tr></thead><tbody>
+                    @foreach ($page->stillFailsIf as $row)
+                        <tr><td>{{ $row['change'] ?? '' }}</td><td class="r mono">{{ $row['trades'] ?? '—' }}</td>
+                            <td class="r mono {{ ($row['net_r'] ?? 0) >= 0 ? 'up' : 'dn' }}">{{ isset($row['net_r']) ? sprintf('%+.1f', $row['net_r']) : '—' }}</td>
+                            <td class="r mono">{{ isset($row['random_beaten_pct']) ? number_format($row['random_beaten_pct'], 1).' %' : '—' }}</td></tr>
+                    @endforeach
+                </tbody></table>
+            @endif
+        </x-tg.lab-overlay>
+    @endif
 
     @if ($page->source && ! empty($page->source['url']))
         <x-tg.lab-overlay id="source" title="The claim, as published" kind="pop">

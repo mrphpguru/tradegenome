@@ -31,7 +31,7 @@
                             <tr>
                                 <td><a href="{{ route('publiclab.strategy', ['market' => $s->market, 'id' => $s->id]) }}">{{ $s->name }}</a><br><span class="m3">{{ ucfirst($s->market) }}@if ($s->timeframe) · {{ $s->timeframe }}@endif</span></td>
                                 @if (in_array($s->key(), $guessed, true))
-                                    <td class="r mono {{ ($s->backtest->netR ?? 0) >= 0 ? 'up' : 'dn' }}">{{ $s->backtest->netR === null ? '—' : sprintf('%+.1f R', $s->backtest->netR) }} <span class="m3">n = {{ $s->backtest->trades }}</span></td>
+                                    <td class="r mono {{ ($s->backtest->netR ?? 0) >= 0 ? 'up' : 'dn' }}">{{ $s->backtest->netR === null ? '—' : sprintf('%+.1f R', $s->backtest->netR) }} <span class="m3">n = {{ $s->backtest->trades }}</span>@if ($s->verdict)<br><span class="lab-badge {{ \App\Domain\PublicLab\DTOs\LabStrategyPage::tone($s->verdict['code'] ?? null) }}">{{ $s->verdict['words'] }}</span>@endif</td>
                                     <td class="r mono">{{ $s->paper->netR === null ? '—' : sprintf('%+.1f R', $s->paper->netR) }} <span class="m3">n = {{ $s->paper->trades }}</span></td>
                                 @else
                                     <td class="r" colspan="2"><a class="lab-chip" href="{{ route('publiclab.strategy', ['market' => $s->market, 'id' => $s->id]) }}">🔒 Guess first</a> <span class="m3">n = {{ $s->backtest->trades }}</span></td>

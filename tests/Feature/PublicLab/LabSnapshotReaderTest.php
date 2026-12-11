@@ -52,7 +52,7 @@ class LabSnapshotReaderTest extends TestCase
 
     public function test_a_file_of_another_contract_version_is_not_shown(): void
     {
-        $this->publishLab(['v' => 2]);
+        $this->publishLab(['v' => 3]);
         $this->assertNull($this->repo()->strategy('asiafvg', 'gold'));
     }
 

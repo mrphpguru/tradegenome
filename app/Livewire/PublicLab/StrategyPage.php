@@ -94,7 +94,12 @@ class StrategyPage extends Component
             'mine' => $mine,
             'crowd' => $mine ? $lab->predictionCrowd($page->key()) : null,
             'flags' => $lab->flags($page->key()),
-            'curve' => self::curve(array_map(fn ($t) => $t->r ?? 0.0, $page->paperTrades)),
+            'curve' => $page->equityCurve
+                ? self::line(array_map(fn ($p) => (float) $p[1], $page->equityCurve['points'] ?? []))
+                : self::curve(array_map(fn ($t) => $t->r ?? 0.0, $page->paperTrades)),
+            'curveLabel' => $page->equityCurve
+                ? 'Backtest equity in '.($page->equityCurve['unit'] ?? 'R').', fees included, '.count($page->equityCurve['points'] ?? []).' trades'
+                : 'Paper record in R, fees included, '.$page->paper->trades.' trades',
         ])->title($page->name.' · '.$page->marketName.' · TradeGenome Lab');
     }
 
@@ -106,13 +111,20 @@ class StrategyPage extends Component
     /** Cumulative R as SVG points in a 400 × 120 box (an empty string below two trades). */
     public static function curve(array $rs): string
     {
-        if (count($rs) < 2) {
-            return '';
-        }
         $sum = 0.0;
         $pts = [0.0];
         foreach ($rs as $r) {
             $pts[] = $sum += $r;
+        }
+
+        return count($rs) < 2 ? '' : self::line($pts);
+    }
+
+    /** Already-cumulative values as SVG points in a 400 × 120 box. */
+    public static function line(array $pts): string
+    {
+        if (count($pts) < 2) {
+            return '';
         }
         $lo = min($pts);
         $hi = max($pts);

@@ -56,7 +56,9 @@ class LabPagesTest extends TestCase
 
         Livewire::test(StrategyPage::class, ['market' => 'gold', 'id' => 'asiafvg'])
             ->set('winBand', '30-45')->call('guess', true)
-            ->assertSee('Gained in the test · +22.0 R')->assertSee('100 % of 1 said it holds up');
+            ->assertSee('Held up only on gold')->assertSee('99.7 %')->assertSee('Silver -6.2 R')
+            ->assertSee('Backtest equity in R')->assertSee('Still fails if')->assertSee('t=125s', false)
+            ->assertSee('100 % of 1 said it holds up');
         $this->assertDatabaseHas('lab_predictions', ['strategy_key' => 'asiafvg__gold', 'holds_up' => true, 'win_band' => '30-45']);
     }
 

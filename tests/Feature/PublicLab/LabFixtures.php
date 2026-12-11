@@ -25,29 +25,37 @@ trait LabFixtures
             ['entry_ms' => 1764990000000, 'exit_ms' => 1764993600000, 'side' => 'long', 'entry' => '4200', 'stop' => '4192', 'target' => '4220', 'exit' => '4192', 'result' => 'loss', 'r' => -1.0, 'replay' => null],
         ];
         $gold = array_replace([
-            'kind' => 'strategy', 'v' => 1, 'published_ms' => 1765000000000, 'id' => 'asiafvg', 'version' => '0.1',
+            'kind' => 'strategy', 'v' => 2, 'published_ms' => 1765000000000, 'id' => 'asiafvg', 'version' => '0.1',
             'name' => 'Asia sweep FVG 5M', 'idea' => 'The Asia box is swept, then price shifts back and leaves a gap.', 'timeframe' => '5M', 'status' => 'paper',
             'market' => ['key' => 'gold', 'name' => 'Gold', 'venue' => 'coindcx'],
             'source' => ['title' => 'Gold Asian Session Strategy 2026', 'url' => 'https://youtube.com/watch?v=abc'],
-            'rules' => [['step' => '1', 'text' => 'Mark the Asia box high and low.'], ['step' => '2', 'text' => 'Wait for a sweep of one side.']],
+            'rules' => [['step' => '1', 'text' => 'Mark the Asia box high and low.', 'at' => '2:05'], ['step' => '2', 'text' => 'Wait for a sweep of one side.']],
             'evidence' => [['period' => '2026 Jan–Dec', 'result' => '48 trades, +22.0 R after fees']],
             'backtest' => $bt,
             'paper' => ['stats' => ['trades' => 2, 'wins' => 1, 'win_pct' => 50.0, 'net_r' => 1.1, 'worst_losing_streak' => 1, 'fees_included' => true],
                 'since_ms' => 1764800000000, 'shown_until_ms' => 1764999999999, 'trades' => $trades],
             'tag' => $tag('coindcx'),
+            'verdict' => ['code' => 'only_in', 'words' => 'Held up only on gold', 'basis' => 'net +22.0 R after fees, ahead of 99.7 % of random runs; lost on silver'],
+            'random_beaten_pct' => 99.7, 'random_note' => '1,000 random-entry runs at the same risk',
+            'other_markets' => [['market' => 'silver', 'name' => 'Silver', 'status' => 'tested', 'trades' => 40, 'net_r' => -6.2]],
+            'equity_curve' => ['unit' => 'R', 'points' => [[1764000000000, 1.0], [1764100000000, 0.0], [1764200000000, 22.04]]],
+            'versions' => [['version' => '0.1', 'date' => '2026-12-11', 'change' => '5-minute reading', 'current' => true]],
+            'still_fails_if' => [['change' => '3 min', 'trades' => 60, 'net_r' => -4.0, 'random_beaten_pct' => 40.0]],
+            'try_it' => null, 'next_session_ms' => 1765500000000,
         ], $override);
-        $nifty = array_replace($gold, ['id' => 'orb', 'name' => 'Opening range break', 'market' => ['key' => 'nifty', 'name' => 'NIFTY 50', 'venue' => 'nse'],
+        $nifty = array_replace($gold, ['v' => 1, 'verdict' => null, 'random_beaten_pct' => null, 'random_note' => null, 'other_markets' => [], 'equity_curve' => null,
+            'versions' => [], 'still_fails_if' => null, 'next_session_ms' => null, 'id' => 'orb', 'name' => 'Opening range break', 'market' => ['key' => 'nifty', 'name' => 'NIFTY 50', 'venue' => 'nse'],
             'source' => null, 'backtest' => array_replace($bt, ['net_r' => -9.5]), 'tag' => $tag('nse'),
             'paper' => ['stats' => ['trades' => 0, 'wins' => 0, 'fees_included' => true], 'since_ms' => null, 'shown_until_ms' => 1762400000000, 'trades' => []]]);
         $card = fn ($d) => ['id' => $d['id'], 'market' => $d['market']['key'], 'name' => $d['name'], 'status' => $d['status'], 'timeframe' => $d['timeframe'],
-            'backtest' => $d['backtest'], 'paper' => $d['paper']['stats'], 'tag' => $d['tag']];
+            'backtest' => $d['backtest'], 'paper' => $d['paper']['stats'], 'tag' => $d['tag'], 'verdict' => $d['verdict'], 'random_beaten_pct' => $d['random_beaten_pct']];
         $replay = ['kind' => 'replay', 'v' => 1, 'id' => 'asiafvg', 'market' => 'gold', 'tf' => '5M', 'pause_ms' => 1764900000000,
             'bars' => [[1764899940000, '4215', '4216', '4210', '4211'], [1764900000000, '4211', '4212', '4209', '4210.5']],
             'story' => ['steps' => [['ms' => 1764900000000, 'step' => 'In the trade', 'text' => 'entry 4210.5']], 'levels' => []], 'tag' => $tag('coindcx')];
 
         File::ensureDirectoryExists($this->labDir.'/strategy');
         File::ensureDirectoryExists($this->labDir.'/replay');
-        File::put($this->labDir.'/index.json', json_encode(['kind' => 'index', 'v' => 1, 'published_ms' => 1765000000000, 'strategies' => [$card($gold), $card($nifty)]]));
+        File::put($this->labDir.'/index.json', json_encode(['kind' => 'index', 'v' => 2, 'published_ms' => 1765000000000, 'strategies' => [$card($gold), $card($nifty)]]));
         File::put($this->labDir.'/strategy/asiafvg__gold.json', json_encode($gold));
         File::put($this->labDir.'/strategy/orb__nifty.json', json_encode($nifty));
         File::put($this->labDir.'/replay/asiafvg__gold__1764900000000.json', json_encode($replay));

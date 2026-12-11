@@ -6,6 +6,6 @@ return array_merge(
     json_decode((string) file_get_contents(__DIR__.'/public_lab.json'), true) ?? [],
     [
         'snapshot_path' => env('PUBLIC_LAB_SNAPSHOTS', storage_path('bot-sentinel/public')),
-        'contract_version' => 1,
+        'contract_versions' => [1, 2],
     ],
 );

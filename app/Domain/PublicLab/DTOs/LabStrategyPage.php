@@ -32,6 +32,15 @@ final readonly class LabStrategyPage
         public array $paperTrades,
         public LabTag $tag,
         public CarbonImmutable $publishedAt,
+        public ?array $verdict = null,
+        public ?float $randomBeatenPct = null,
+        public ?string $randomNote = null,
+        public array $otherMarkets = [],
+        public ?array $equityCurve = null,
+        public array $versions = [],
+        public ?array $stillFailsIf = null,
+        public ?array $tryIt = null,
+        public ?CarbonImmutable $nextSession = null,
     ) {}
 
     public static function fromArray(array $a): self
@@ -49,7 +58,7 @@ final readonly class LabStrategyPage
             (string) $a['market']['name'],
             (string) $a['market']['venue'],
             $a['source'] ?? null,
-            array_values(array_map(fn ($r) => ['step' => (string) ($r['step'] ?? ''), 'text' => (string) ($r['text'] ?? '')], $a['rules'] ?? [])),
+            array_values(array_map(fn ($r) => ['step' => (string) ($r['step'] ?? ''), 'text' => (string) ($r['text'] ?? ''), 'at' => $r['at'] ?? null], $a['rules'] ?? [])),
             array_values($a['evidence'] ?? []),
             LabStats::fromArray($a['backtest'] ?? null),
             LabStats::fromArray($p['stats'] ?? null),
@@ -58,7 +67,38 @@ final readonly class LabStrategyPage
             array_values(array_map(LabTrade::fromArray(...), $p['trades'] ?? [])),
             LabTag::fromArray($a['tag']),
             CarbonImmutable::createFromTimestampMs((int) $a['published_ms'], 'UTC'),
+            $a['verdict'] ?? null,
+            isset($a['random_beaten_pct']) ? (float) $a['random_beaten_pct'] : null,
+            $a['random_note'] ?? null,
+            array_values($a['other_markets'] ?? []),
+            $a['equity_curve'] ?? null,
+            array_values($a['versions'] ?? []),
+            $a['still_fails_if'] ?? null,
+            $a['try_it'] ?? null,
+            isset($a['next_session_ms']) ? CarbonImmutable::createFromTimestampMs((int) $a['next_session_ms'], 'UTC') : null,
         );
+    }
+
+    /** The DS-1 badge tone of a verdict code (contract v2): a past fact, coloured by sign only. */
+    public static function tone(?string $code): string
+    {
+        return match ($code) {
+            'held_up', 'gained_in_test' => 'yes',
+            'did_not_hold_up', 'lost_in_test' => 'no',
+            default => 'only',
+        };
+    }
+
+    /** A YouTube link to the moment a rule step comes from ("4:12" → &t=252s); other sources link as they are. */
+    public function sourceAt(?string $at): ?string
+    {
+        $url = $this->source['url'] ?? null;
+        if (! $url || ! $at || ! preg_match('/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/', $at, $m)) {
+            return $url;
+        }
+        $secs = isset($m[3]) ? $m[1] * 3600 + $m[2] * 60 + $m[3] : $m[1] * 60 + $m[2];
+
+        return str_contains($url, 'youtu') ? $url.(str_contains($url, '?') ? '&' : '?').'t='.$secs.'s' : $url;
     }
 
     public function key(): string

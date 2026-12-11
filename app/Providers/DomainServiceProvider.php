@@ -228,7 +228,7 @@ class DomainServiceProvider extends ServiceProvider
         // Public strategy lab (doc 111): the published files' folder comes from config, so no $bindings entry.
         $this->app->singleton(LabSnapshotRepository::class, fn () => new FileLabSnapshotRepository(
             root: (string) config('public_lab.snapshot_path'),
-            version: (int) config('public_lab.contract_version'),
+            versions: (array) config('public_lab.contract_versions'),
         ));
 
         // Config-driven constructor args, so it can't use the $bindings array.

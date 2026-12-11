@@ -15,7 +15,8 @@ final class FileLabSnapshotRepository implements LabSnapshotRepository
     /** @var array<string, ?array> */
     private array $read = [];
 
-    public function __construct(private readonly string $root, private readonly int $version) {}
+    /** @param  list<int>  $versions  contract versions this site can read (v2 only adds fields) */
+    public function __construct(private readonly string $root, private readonly array $versions) {}
 
     public function strategies(): array
     {
@@ -67,7 +68,7 @@ final class FileLabSnapshotRepository implements LabSnapshotRepository
         }
         $path = rtrim($this->root, '/').'/'.$name;
         $doc = is_file($path) ? json_decode((string) file_get_contents($path), true) : null;
-        if (is_array($doc) && (($doc['kind'] ?? null) !== $kind || (int) ($doc['v'] ?? 0) !== $this->version)) {
+        if (is_array($doc) && (($doc['kind'] ?? null) !== $kind || ! in_array((int) ($doc['v'] ?? 0), $this->versions, true))) {
             Log::warning('public lab: snapshot does not match contract', ['file' => $name, 'kind' => $doc['kind'] ?? null, 'v' => $doc['v'] ?? null]);
             $doc = null;
         }
