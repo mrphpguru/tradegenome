@@ -72,6 +72,22 @@ their request moving up). Everything is education: no money, no prizes tied to t
 - **Weekly "Truth Report"** video plus 30-second clips; a live session where the community votes the next test.
 - Embeddable result card that other creators can put on their page with a link back (opt-in creators only, §6).
 
+**3.6 · Getting the rules right: corrections from visitors and creators (owner 11 Dec 2026)**
+- **Rule card first, results later.** Before testing, the rules are published as a numbered rule card (market, time,
+  setup, entry, stop, target, management), each line with the video timestamp it comes from. A **48-hour review
+  window** lets visitors and the creator correct it *before* any result exists, so nobody can say afterwards "you
+  tested it wrong" and nobody can move the rules after seeing the result.
+- **"Our reading" is shown.** Where the source is vague ("enter immediately"), the card says how we read it and lists
+  the other readings; the main ones are tested as named variants.
+- **Suggest a correction** on any rule line: what is wrong, the timestamp or quote that shows it. Public queue:
+  open → reviewed → accepted (a new version is tested the same way, shown beside the old, credited to the suggester)
+  or not accepted (with the reason).
+- **Creator-confirmed rules.** A creator can confirm or correct the card (ownership shown by a code placed in their
+  video description or channel). The page then carries "Rules confirmed by the creator", which neither praises nor
+  judges them; their correction becomes the official version.
+- **No moving goalposts.** Every corrected version is tested on the same data plus months not used before; the page
+  shows how many versions were tried, so many attempts are visible, not hidden.
+
 **3.5 · Measure (owner's dashboard)**
 Return visitors a week, challenges played, predictions, requests, follows, shares, and time on replay. Each feature is
 kept or dropped by these numbers.
