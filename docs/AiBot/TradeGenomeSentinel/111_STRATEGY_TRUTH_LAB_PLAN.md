@@ -44,6 +44,10 @@ their request moving up). Everything is education: no money, no prizes tied to t
   so nothing is computed per visit (doc 110 speed rule). This teaches that tuning can fool you.
 - **Strategy face-off (monthly).** Strategies on paper meet in pairs for a month. Visitors pick a winner; the month's
   paper record decides it. Points only.
+- **Live session watch.** During a strategy's session a delayed chart shows the box, the sweep and "waiting for the
+  shift…" in plain words, with a countdown and a reminder button. Appointment viewing that pairs with YouTube live.
+- Mockup 111 shows the first wave on one strategy page: guess first, the replay challenge ("Spot the entry"),
+  the playground ("Try it yourself", learning vs unseen months), follow, discussion, queue, live watch.
 
 **3.2 · Belong: a free account (email or phone OTP), no payments**
 - **Follow a strategy or a market.** The visitor gets a weekly summary and "new test published" or "strategy archived"
