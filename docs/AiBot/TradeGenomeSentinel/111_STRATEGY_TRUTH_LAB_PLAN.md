@@ -98,9 +98,9 @@ here", never a claim about the person.
 6. **"Still fails if…" table.** Every test shows the nearby versions people usually suggest: other SL sizes, other
    targets, the session filter, the other timeframe. A reader can see at once whether "you did it wrong" would change
    the answer. These come from the pre-computed grid (§3.1 playground), so they cost nothing per visit.
-8. **No moving goalposts.** Every corrected version is also tested on months not used before, and the page shows
+7. **No moving goalposts.** Every corrected version is also tested on months not used before, and the page shows
    how many versions were tried.
-7. **Disputed, not hidden.** While a correction is open, the page shows "under review". If the creator and we still
+8. **Disputed, not hidden.** While a correction is open, the page shows "under review". If the creator and we still
    disagree, both versions stay with their results, side by side; the reader decides. We never take a result down
    because it is unwelcome (§6: only the creator's quote and link can be removed on request).
 
