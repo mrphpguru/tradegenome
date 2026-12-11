@@ -23,3 +23,8 @@ Label them exactly "Mobile" and "T40", give both every time, and curl both (200)
 built work is not done until it runs on the T40 (deployed per [[deploy-procedure]]) and both links are checked and sent.
 Screenshots or a cloud copy are extra, never instead. Laravel pages: Mobile `https://t40.taila10275.ts.net/<path>`,
 T40 `http://127.0.0.1/<path>` (e.g. the public lab preview `/lab`).
+
+**Thumb rule (owner, 11 Dec 2026: "Always thumb rule everything must be on t40"):** whatever is built to be seen
+(pages, mockups, the public /lab, research results) is put on the T40 and shown with both links. A built but not
+deployed thing is not "done" for the owner. Deploy steps still follow memory `deploy-procedure`; a step that changes
+the live database or restarts a trading unit still gets the owner's explicit yes for that step.
