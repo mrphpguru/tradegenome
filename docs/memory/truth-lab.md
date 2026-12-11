@@ -13,6 +13,8 @@ paper and replay (doc 111, mockup 111). "I do not want to go any legal issue so 
 - Test published rules, never judge creators; link sources, no logos/thumbnails without permission.
 - Visitors never reach the T40: published snapshots on a separate host (doc 110 §7).
 
+- Domain decided 11 Dec 2026: tradegenome.in (lab under it). Owner checks availability/trademark himself.
+
 **Why:** owner wants viewers and to save people money without legal exposure.
 **How to apply:** check every public feature against doc 111 §6 before building; anything that looks like advice or a
 signal needs the owner's explicit decision.

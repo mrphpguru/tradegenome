@@ -157,4 +157,4 @@ nothing.
 1. Public host and domain (separate small server; the T40 only publishes).
 2. Paper trades before a verdict leaves "Too early" (proposal: 30 trades).
 3. Public delay for live paper (proposal: shown after the trade closes).
-4. Site name ("Strategy Truth Lab" is a working name).
+4. ~~Site name~~ DECIDED 11 Dec 2026 (owner): **tradegenome.in** (lab at lab.tradegenome.in or /lab).
