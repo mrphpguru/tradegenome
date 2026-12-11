@@ -112,7 +112,7 @@ def test_files_carry_every_field_the_contract_requires(tmp_path):
         d = json.loads(p.read_text())
         kinds.add(d["kind"])
         assert set(required[d["kind"]]) <= set(d), (p.name, set(required[d["kind"]]) - set(d))
-        assert d["v"] == 2
+        assert d["v"] == 3
         for t in [d.get("tag")] + [s.get("tag") for s in d.get("strategies", [])]:
             if t is not None:
                 assert set(tag_req) <= set(t)
@@ -145,7 +145,7 @@ def test_v2_verdict_curve_other_markets_versions_and_next_session(tmp_path):
     assert d["versions"] == [{"version": "1.0", "date": "2026-12-01", "change": "first", "current": True}]
     assert d["next_session_ms"] > NOW and d["next_session_ms"] - NOW <= DAY
     i = json.loads((tmp_path / "index.json").read_text())
-    assert i["v"] == 2 and {s["market"] for s in i["strategies"]} == {"xau", "xag"}
+    assert i["v"] == 3 and {s["market"] for s in i["strategies"]} == {"xau", "xag"}
     silver = json.loads((tmp_path / "strategy/s1__xag.json").read_text())
     assert silver["verdict"]["code"] == "did_not_hold_up" or silver["verdict"]["code"] == "lost_in_test"
 
@@ -158,3 +158,41 @@ def test_verdict_words_are_past_facts_only():
     assert publish.verdict(2.0, None, 99, {}, [])["code"] == "held_up"
     assert publish.verdict(2.0, None, 60, {}, [])["code"] == "did_not_hold_up"
     assert publish.verdict(-1, None, 99, {"verdict": "mixed"}, [])["code"] == "mixed"
+
+
+def test_v3_every_backtest_trade_is_listed_and_the_newest_get_replays(tmp_path):
+    bt = [{"entry_ms": NOW - (90 - i) * DAY, "exit_ms": NOW - (90 - i) * DAY + 3600_000, "side": "long", "entry": "100",
+           "stop": "99", "target": "102", "exit": "102", "status": "win", "net_pts": "2", "risk_pts": "1"} for i in range(70)]
+    bt.append({**bt[-1], "entry_ms": NOW - 3600_000, "exit_ms": NOW - 1000})  # inside the lag: not listed
+
+    def ans(sid, mk):
+        return {"out": {"baseline": {"stats": {"trades": 71}}, "backtest_trades": bt}, "raw": {"rows": []}}
+    def story_at(market, engine, entry_ms):
+        return {"frame": {"from_ms": entry_ms - 3600_000, "to_ms": entry_ms + 7200_000}, "tf_ms": 180_000,
+                "steps": [{"phase": "entered", "ms": entry_ms}]}
+    publish.build(now_ms=NOW, out=tmp_path, cfg=CFG, conn=object(), answers=ans, get_story=story_at, get_bars=bars, registry=reg())
+    d = json.loads((tmp_path / "strategy/s1__xau.json").read_text())
+    assert len(d["backtest_trades"]) == 70 and d["backtest_trades"][0]["entry"] == "100"
+    with_replay = [t for t in d["backtest_trades"] if t["replay"]]
+    assert len(with_replay) == CFG["max_backtest_replays"] and with_replay[-1] == d["backtest_trades"][-1]
+    rp = json.loads((tmp_path / with_replay[0]["replay"]).read_text())
+    assert rp["v"] == 3 and rp["tf_ms"] == 180_000
+
+
+def test_a_replay_is_built_once_and_reused_until_the_version_changes(tmp_path):
+    calls = []
+
+    def story_at(market, engine, entry_ms):
+        calls.append(entry_ms)
+        return {"frame": {"from_ms": entry_ms - 3600_000, "to_ms": entry_ms + 7200_000}, "tf_ms": 180_000,
+                "steps": [{"phase": "entered", "ms": entry_ms}]}
+    rows = [trade(NOW - 40 * DAY, NOW - 40 * DAY + 3600_000)]
+    run = lambda r: publish.build(now_ms=NOW, out=tmp_path, cfg=CFG, conn=object(), answers=answers(rows),  # noqa: E731
+                                  get_story=story_at, get_bars=bars, registry=r)
+    run(reg())
+    run(reg())
+    assert len(calls) == 1, "the second build reads the kept file, no story call to the viewer"
+    d = json.loads((tmp_path / "strategy/s1__xau.json").read_text())
+    assert d["paper"]["trades"][0]["replay"]
+    run(reg(version="2.0"))
+    assert len(calls) == 2, "a new rule version builds its replays again"

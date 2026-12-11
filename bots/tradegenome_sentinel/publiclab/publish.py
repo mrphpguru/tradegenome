@@ -153,7 +153,7 @@ def replay(conn, st_id: str, m: markets.Market, engine: str, tf: str, t: dict, c
     if not b:
         return None
     pause = next((int(x["ms"]) for x in s.get("steps") or [] if x.get("phase") == "entered" and x.get("ms")), None)
-    return {"kind": "replay", "v": 2, "id": st_id, "market": m.key, "tf": tf, "pause_ms": pause, "bars": b,
+    return {"kind": "replay", "v": 3, "id": st_id, "market": m.key, "tf": tf, "tf_ms": s.get("tf_ms"), "pause_ms": pause, "bars": b,
             "story": strip_story(s), "tag": tag(m.venue, cfg)}
 
 
@@ -163,7 +163,11 @@ def backtest_trades(bt: list[dict], cut: int) -> list[dict]:
     for t in bt or []:
         if t.get("skipped") or t.get("status") not in ("win", "loss", "flat") or not t.get("exit_ms") or int(t["exit_ms"]) >= cut:
             continue
-        out.append({"exit_ms": int(t["exit_ms"]), "result": t["status"], "r": trade_r(t), "net_pts": _f(t.get("net_pts"))})
+        out.append({"entry_ms": int(t["entry_ms"]) if t.get("entry_ms") else None, "exit_ms": int(t["exit_ms"]),
+                    "side": "long" if t.get("side") in ("long", "buy") else "short",
+                    "entry": _dec(t.get("entry")), "stop": _dec(t.get("stop")), "target": _dec(t.get("target")),
+                    "exit": _dec(t.get("exit")), "result": t["status"], "r": trade_r(t), "net_pts": _f(t.get("net_pts")),
+                    "replay": None})
     return sorted(out, key=lambda x: x["exit_ms"])
 
 
@@ -279,7 +283,7 @@ def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, c
             pub = ms.get("public") or {}
             g = grids(st["id"], mk)
             rules = [{"step": r.get("step", ""), "text": r.get("text", ""), "at": r.get("at")} for r in st.get("rules") or []]
-            doc = {"kind": "strategy", "v": 2, "published_ms": now_ms, "id": st["id"], "version": str(st.get("version")),
+            doc = {"kind": "strategy", "v": 3, "published_ms": now_ms, "id": st["id"], "version": str(st.get("version")),
                    "name": st["name"], "idea": st.get("idea") or "", "timeframe": st.get("timeframe"),
                    "status": ms.get("status") or "tested",
                    "market": {"key": m.key, "name": m.name, "venue": m.venue},
@@ -288,6 +292,7 @@ def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, c
                    "evidence": [{k: e.get(k) for k in ("period", "result")} for e in st.get("evidence") or []],
                    "backtest": bstats,
                    "equity_curve": equity_curve(bt),
+                   "backtest_trades": bt,
                    "random_beaten_pct": _f(pub.get("random_beaten_pct")),
                    "random_note": pub.get("random_note"),
                    "versions": versions(st),
@@ -317,11 +322,17 @@ def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, c
             refused.append({"id": st["id"], "market": mk, "why": bad[:5]})
             continue
         reps = []
-        for t in doc["paper"]["trades"][-int(cfg["max_replays_per_market"]):]:
+        wanted = doc["paper"]["trades"][-int(cfg["max_replays_per_market"]):] + \
+            [t for t in doc["backtest_trades"] if t["entry_ms"]][-int(cfg["max_backtest_replays"]):]
+        for t in wanted:
+            name = f"replay/{st['id']}__{mk}__{t['entry_ms']}.json"
+            if _kept(out / name, doc["version"]):  # a closed trade's replay never changes: built once (speed rule)
+                t["replay"] = name
+                continue
             rp = replay(conn, st["id"], m, st["engine"], st.get("timeframe") or "1M", t, cut, cfg, get_story, get_bars)
             if rp is None or guard.check(rp, cfg):
                 continue
-            name = f"replay/{st['id']}__{mk}__{t['entry_ms']}.json"
+            rp["version"] = doc["version"]
             t["replay"] = name
             reps.append((name, rp))
         _write(out, f"strategy/{st['id']}__{mk}.json", doc)
@@ -332,7 +343,7 @@ def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, c
                       "timeframe": doc["timeframe"], "backtest": doc["backtest"], "paper": doc["paper"]["stats"],
                       "verdict": doc["verdict"], "random_beaten_pct": doc["random_beaten_pct"],
                       "next_session_ms": doc["next_session_ms"], "tag": doc["tag"]})
-    _write(out, "index.json", {"kind": "index", "v": 2, "published_ms": now_ms, "strategies": index})
+    _write(out, "index.json", {"kind": "index", "v": 3, "published_ms": now_ms, "strategies": index})
     return {"written": written, "refused": refused}
 
 
@@ -346,6 +357,14 @@ def _answer(sid: str, market: str) -> dict | None:
         return pickle.loads(tracker.stats_path(sid, market).read_bytes())  # our own strategy-stats job's file
     except (FileNotFoundError, EOFError, pickle.UnpicklingError):
         return None
+
+
+def _kept(p: Path, version: str) -> bool:
+    try:
+        d = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return d.get("v") == 3 and d.get("version") == version
 
 
 def _write(out: Path, name: str, obj: dict) -> None:

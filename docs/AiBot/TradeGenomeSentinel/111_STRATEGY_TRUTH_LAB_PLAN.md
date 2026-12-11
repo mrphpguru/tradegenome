@@ -239,6 +239,19 @@ numbers are shown as they are, with their count.
 Trial on the T40's data: 11 files, 0 refused; numbers equal the registry evidence (e.g. ema5 silver −17.41R, trendline
 +48.82R).
 
+### 8.2 · Contract v3 (11 Dec 2026, owner: "give list of backtest", replay "like Sentinel")
+
+- `strategy.backtest_trades[]`: every backtest trade before the venue lag (entry, SL, target, exit, result, R, points),
+  each with `replay` when one was written.
+- Replays for the newest `max_backtest_replays` (60) backtest trades plus up to 30 paper trades per strategy x market.
+  `replay.tf_ms` and `replay.version` were added.
+- A replay is built once and reused while the strategy version is the same (a closed trade never changes). Only new
+  trades ask the viewer for a story (speed rule). The first full build on the T40 asks for ~730 stories (~7 min); later
+  builds ask only for the new ones.
+- The replay file carries the engine's own story (`/api/story`, the same JSON the Sentinel Story view draws) + 1-minute
+  bars. The public page draws it with Sentinel's own Story renderer (owner: "replay must be like sentinel"), not a
+  second drawing.
+
 ## 9 · Built: wave 1, Laravel side (11 Dec 2026)
 
 Mockup 111 v2 (owner 11 Dec: "no need to make so long page, use modern pop up, model, side drawer"): the answer on

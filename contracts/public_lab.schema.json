@@ -1,8 +1,8 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
  "$id": "https://tradegenome.in/contracts/public_lab.schema.json",
- "title": "Public strategy lab snapshot (doc 111), version 2",
- "description": "What Sentinel's publisher (bots/tradegenome_sentinel/publiclab) writes and the public site (Laravel) reads. Education only: no live entries, no owner trades, Indian market data only after its lag (config/public_lab.json). Times are UTC epoch ms; prices are exact decimal text. v2 (11 Dec 2026): verdict, random_beaten_pct, other_markets, equity_curve, versions, rule step source times (rules[].at), still_fails_if / try_it grids, session + next_session_ms. A reader accepts v 1 and 2 (v2 only adds fields).",
+ "title": "Public strategy lab snapshot (doc 111), version 3",
+ "description": "What Sentinel's publisher (bots/tradegenome_sentinel/publiclab) writes and the public site (Laravel) reads. Education only: no live entries, no owner trades, Indian market data only after its lag (config/public_lab.json). Times are UTC epoch ms; prices are exact decimal text. v2 (11 Dec 2026): verdict, random_beaten_pct, other_markets, equity_curve, versions, rule step source times (rules[].at), still_fails_if / try_it grids, session + next_session_ms. A reader accepts v 1 and 2 (v2 only adds fields). v3 (11 Dec 2026): strategy.backtest_trades (every backtest trade before the lag, each with a replay link when one was written: the newest max_backtest_replays), replay.tf_ms. A reader accepts v 1-3.",
  "$defs": {
   "dec": {
    "type": [
@@ -92,7 +92,10 @@
    ],
    "properties": {
     "entry_ms": {
-     "type": "integer"
+     "type": [
+      "integer",
+      "null"
+     ]
     },
     "exit_ms": {
      "type": "integer"
@@ -131,6 +134,12 @@
     "replay": {
      "type": [
       "string",
+      "null"
+     ]
+    },
+    "net_pts": {
+     "type": [
+      "number",
       "null"
      ]
     }
@@ -180,7 +189,8 @@
     "v": {
      "enum": [
       1,
-      2
+      2,
+      3
      ]
     },
     "published_ms": {
@@ -273,7 +283,8 @@
     "v": {
      "enum": [
       1,
-      2
+      2,
+      3
      ]
     },
     "published_ms": {
@@ -535,6 +546,12 @@
       "integer",
       "null"
      ]
+    },
+    "backtest_trades": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/trade"
+     }
     }
    }
   },
@@ -558,7 +575,8 @@
     "v": {
      "enum": [
       1,
-      2
+      2,
+      3
      ]
     },
     "id": {
@@ -607,6 +625,12 @@
     },
     "tag": {
      "$ref": "#/$defs/tag"
+    },
+    "tf_ms": {
+     "type": [
+      "integer",
+      "null"
+     ]
     }
    }
   }
