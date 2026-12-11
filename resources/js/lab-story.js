@@ -93,7 +93,8 @@ function selectTf(tf) {
 // Sentinel opens a day for Replay; here the whole published window is the day: the clock moves to `at` (or its end)
 async function loadDay(_d, at = null, _needSession = false, wanted = null) {
     if (wanted && !wanted()) return false;
-    S.asOf = at ?? m1[m1.length - 1].ct;
+    // a long story can start before the published candles: never open on a near-empty chart (about 24 candles at least)
+    S.asOf = Math.min(m1[m1.length - 1].ct, Math.max(at ?? m1[m1.length - 1].ct, m1[0].t + 24 * sec(S.tf)));
     render();
     return true;
 }
@@ -152,7 +153,7 @@ const game = {
 
 function theme() {
     if (!chart) return;
-    chart.applyOptions({ layout: { background: { color: PAL.k('s1') }, textColor: PAL.k('ink-2'), fontFamily: getComputedStyle(document.body).fontFamily },
+    chart.applyOptions({ layout: { attributionLogo: false, background: { color: PAL.k('s1') }, textColor: PAL.k('ink-2'), fontFamily: getComputedStyle(document.body).fontFamily },
         grid: { vertLines: { color: PAL.k('rule') }, horzLines: { color: PAL.k('rule') } },
         rightPriceScale: { borderColor: PAL.k('rule-2') }, timeScale: { borderColor: PAL.k('rule-2'), timeVisible: true, secondsVisible: false } });
     candles.applyOptions({ upColor: PAL.k('up'), downColor: PAL.k('dn'), wickUpColor: PAL.k('up'), wickDownColor: PAL.k('dn'), borderVisible: false });
@@ -191,7 +192,11 @@ async function boot() {
     el('play').onclick = play;
     document.querySelectorAll('[data-tf]').forEach((b) => { b.onclick = () => selectTf(b.dataset.tf); });
     document.querySelectorAll('[data-choice]').forEach((b) => { b.onclick = () => game.answer(b.dataset.choice); });
-    el('lab-whole').onclick = () => { Story.frame(true); };
+    el('speed').onclick = () => {
+        const b = el('speed'), next = { 1: '4', 4: '16', 16: '1' }[b.value];
+        b.value = next; b.textContent = { 1: '0.5×', 4: '1×', 16: '3×' }[next];
+        if (S.timer) { stop(); play(); }
+    };
 
     Story.setup({ public: true, load: async () => data.story });
     if (page.dataset.mode === 'ask') {
@@ -199,9 +204,10 @@ async function boot() {
         game.pause = data.pause_ms || null;
         if (!game.pause) game.pending = false;
     }
-    el('lab-cover').hidden = true;
     await Story.open('lab');
     await Story.replay(page.dataset.mode === 'ask');
+    if (!S.drawn.length) { S.asOf = m1[m1.length - 1].ct; render(); Story.frame(true); }
+    el('lab-cover').hidden = true;
 }
 
 document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', boot) : boot();

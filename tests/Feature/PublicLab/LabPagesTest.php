@@ -106,7 +106,7 @@ class LabPagesTest extends TestCase
     public function test_trade_page_serves_only_a_published_replay_and_loads_sentinels_story_view(): void
     {
         $this->get('/lab/gold/asiafvg/trade/1760000000000')->assertOk()->assertSee('data-lab-trade', false)
-            ->assertSee('/lab/replay/gold/asiafvg/1760000000000')->assertSee('Backtest trade')->assertSee('lab-story', false);
+            ->assertSee('/lab/replay/gold/asiafvg/1760000000000')->assertSee('Backtest ·')->assertSee('lab-story', false);
         $this->get('/lab/gold/asiafvg/trade/1764900000000?challenge=1')->assertOk()->assertSee('Would you take it?')->assertSee('data-mode="ask"', false);
         $this->get('/lab/gold/asiafvg/trade/1760100000000')->assertNotFound();
         $this->getJson('/lab/replay/gold/asiafvg/1760000000000')->assertOk()->assertJsonPath('tf_ms', 300000);
