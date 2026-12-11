@@ -33,7 +33,8 @@ CONFIG = REPO / "config" / "public_lab.json"
 OUT = REPO / "storage" / "bot-sentinel" / "public"
 DAY_MS = 86_400_000
 NO_PUBLIC_ENGINES = {"rsi5232"}
-REPLAY_FORMAT = 3  # bump when replay() changes: kept replays are rebuilt (2: the window reaches the exit; 3: frame clamped to the bars)
+REPLAY_FORMAT = 4  # bump when replay() changes: kept replays are rebuilt (2: the window reaches the exit; 3: frame in the bars; 4: 2 h lead-in)
+LEAD_MS = 2 * 3600_000  # candles shown before the story starts
 RENAME = {"Best": "Furthest in favour"}  # story fact names (doc 102) → words allowed in public (guard.py)  # option legs and premiums: not on the public site in wave 1
 
 
@@ -152,12 +153,13 @@ def replay(conn, st_id: str, m: markets.Market, engine: str, tf: str, t: dict, c
     hi = min(max(int(fr.get("to_ms") or 0), t["exit_ms"]) + 15 * 60_000, cut)  # Play always reaches the exit candle
     lo = max(int(fr.get("from_ms") or 0), first - hour)
     lo = min(max(lo, hi - span), first - hour)  # too long: trimmed from the start, never past the first step
-    b = get_bars(conn, m.pair, lo, hi)
+    b = get_bars(conn, m.pair, lo - LEAD_MS, hi)
     if not b:
         return None
-    # the story starts where the published candles start: a frame opening before the first bar drew an empty chart
-    # until Play reached the data (owner 11 Dec 2026: "chart blank")
-    s = {**s, "frame": {**fr, "from_ms": max(int(fr.get("from_ms") or b[0][0]), b[0][0]), "to_ms": min(int(fr.get("to_ms") or b[-1][0]), b[-1][0] + 60_000)}}
+    # the story opens on candles: LEAD_MS of bars before the story's start (Sentinel shows the day before it too), and the
+    # frame never starts before the data (owner 11 Dec 2026: "chart blank" when the trade page opened)
+    start = max(int(fr.get("from_ms") or lo), lo, b[0][0] + LEAD_MS)
+    s = {**s, "frame": {**fr, "from_ms": start, "to_ms": min(int(fr.get("to_ms") or b[-1][0]), b[-1][0] + 60_000)}}
     pause = next((int(x["ms"]) for x in s.get("steps") or [] if x.get("phase") == "entered" and x.get("ms")), None)
     return {"kind": "replay", "v": 3, "id": st_id, "market": m.key, "tf": tf, "tf_ms": s.get("tf_ms"), "pause_ms": pause, "bars": b,
             "story": strip_story(s), "tag": tag(m.venue, cfg)}
@@ -372,12 +374,6 @@ def _kept(p: Path, version: str) -> bool:
         return False
     if d.get("v") != 3 or d.get("version") != version:
         return False
-    if d.get("format") == 2 and d.get("bars"):  # 2 → 3 needs no new story: clamp the frame to the kept bars
-        fr = (d.get("story") or {}).get("frame") or {}
-        b0, b1 = d["bars"][0][0], d["bars"][-1][0]
-        d["story"]["frame"] = {**fr, "from_ms": max(int(fr.get("from_ms") or b0), b0), "to_ms": min(int(fr.get("to_ms") or b1), b1 + 60_000)}
-        d["format"] = REPLAY_FORMAT
-        _write(p.parent.parent, f"{p.parent.name}/{p.name}", d)
     return d.get("format") == REPLAY_FORMAT
 
 

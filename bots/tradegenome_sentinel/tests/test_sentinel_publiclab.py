@@ -225,5 +225,5 @@ def test_the_story_frame_starts_and_ends_inside_the_published_bars(tmp_path):
     publish.build(now_ms=NOW, out=tmp_path, cfg=CFG, conn=object(), answers=answers([trade(e, e + 1800_000)]), get_story=early,
                   get_bars=bars, registry=reg())
     rp = json.loads(next((tmp_path / "replay").glob("*.json")).read_text())
-    assert rp["story"]["frame"]["from_ms"] >= rp["bars"][0][0]
+    assert rp["story"]["frame"]["from_ms"] >= rp["bars"][0][0] + publish.LEAD_MS, "two hours of candles before the story starts"
     assert rp["story"]["frame"]["to_ms"] <= rp["bars"][-1][0] + 60_000
