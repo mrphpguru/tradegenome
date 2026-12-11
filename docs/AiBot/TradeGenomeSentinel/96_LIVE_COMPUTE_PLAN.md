@@ -157,6 +157,16 @@ Sharing values AFTER the parse made memory worse (fragmentation): it must happen
   (Strategies answers read from the stats job, the market sheet cache, forwarded 0.5 MB live views): measure what the
   page holds before trying again; (3) the `restart-viewers` CLI waits out its deadline when a viewer is back within one
   10 s poll (it never sees "restarting"), the restart itself is fine.
+- **Crude retry with the thin-page fix (1422cb12), 11 Dec 2026 09:11–09:45 IST (owner "Crude switch yes"): gate
+  FAILED again, rolled back.** Before: crude viewer 1,137 MB (up 1.5 h), 7.0 s CPU/min, worst live view 0.9 s. After 30 min
+  of normal use: page 222 MB (0.2 s CPU/min), worker 1,176 MB (9.2 s CPU/min) = **1,398 MB**; worst live view 1.9 s.
+  `/api/debug/memory` (tracemalloc): page max RSS 278 MB but only **7.1 MB traced Python memory** (top: tracker.py:1347
+  3.8 MB, ema5.py:148 1.7 MB). So the page's ~200 MB is not Python objects: it is C-heap / arena memory kept after
+  short peaks (reading the stats answers and minutes), never given back to the OS. The worker alone is already ≥ the
+  old viewer. Rolled back: list emptied (1dd5c91e), tracemalloc drop-in removed, viewer rebuilt, `compute-cl` disabled
+  09:45, LIVE. Note: `restart-viewers cl` while switched restarts BOTH worker and page (`compute_worker.units`).
+  Ideas before a third try: run the page with `MALLOC_ARENA_MAX=2` + `malloc_trim(0)` after big answers, and shrink
+  the worker (B1–B4) so worker alone < viewer.
 - Rejected: fork + copy-on-write (refcounts copy the pages), page as a pure proxy (requests still wait on the build),
   numeric arrays for bars (every engine reads `Bar`; B1–B4 shrink the build anyway).
 

@@ -5017,7 +5017,7 @@ async function tickPoll() {
   k.busy = false;
   if (!k.on) return;
   const was = k.connected;
-  k.connected = !!(d && d.connected);
+  k.connected = LiveTick.connectedAfter(was, d);  // a missed poll is not a lost stream (FRESH_MS decides)
   if (d && !d.error && d.seq !== undefined) {
     k.seq = d.seq;
     const now = Date.now();

@@ -180,3 +180,14 @@ def test_the_stream_reconnects_after_a_failure_and_says_so(monkeypatch):
 
 def test_no_origin_is_sent_because_coindcx_refuses_a_foreign_one():
     assert "suppress_origin=True" in (ROOT / "live/ticks.py").read_text(encoding="utf-8")
+
+
+@need_node
+def test_a_missed_poll_keeps_the_live_price_only_the_viewer_ends_it():
+    """Owner 11 Dec 2026: the gold forming candle went grey (10 s feed) while CoinDCX trades kept arriving: a single
+    /api/live/ticks poll that timed out while the viewer was busy set "disconnected" at once."""
+    r = run("""return [LiveTick.connectedAfter(true, null), LiveTick.connectedAfter(false, null),
+                       LiveTick.connectedAfter(true, {connected: false}), LiveTick.connectedAfter(false, {connected: true})];""")
+    assert r == [True, False, False, True]
+    src = (STATIC / "app.js").read_text(encoding="utf-8")
+    assert "k.connected = LiveTick.connectedAfter(was, d)" in src

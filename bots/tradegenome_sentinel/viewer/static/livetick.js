@@ -31,6 +31,11 @@ const LiveTick = {
 
   fresh(st, connected, nowMs) { return !!connected && st.price !== null && nowMs - st.lastRecv < this.FRESH_MS; },
 
+  // After one poll of /api/live/ticks: only the viewer's own "connected: false" ends the live price at once. A poll
+  // with no answer (timed out while the viewer was busy with its minute build, or a dropped phone request) keeps the
+  // last state; FRESH_MS then decides (owner 11 Dec 2026: the gold forming candle flipped to the grey 10 s candle).
+  connectedAfter(was, answer) { return answer == null ? !!was : !!answer.connected; },
+
   // The trades of [from, to): open, high, low, close; null when there were none.
   range(st, from, to) {
     let out = null;
