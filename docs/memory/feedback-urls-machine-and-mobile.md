@@ -28,3 +28,8 @@ T40 `http://127.0.0.1/<path>` (e.g. the public lab preview `/lab`).
 (pages, mockups, the public /lab, research results) is put on the T40 and shown with both links. A built but not
 deployed thing is not "done" for the owner. Deploy steps still follow memory `deploy-procedure`; a step that changes
 the live database or restarts a trading unit still gets the owner's explicit yes for that step.
+
+**Owner 11 Dec 2026, 16:18 IST (the release rule):** "Our main server is t40 … I will access all work on t40 once I approve
+ask you publish then only goes live". So: all TradeGenome + Sentinel work runs on the T40 (private network, Tailscale)
+and is pushed to git; the owner reviews it there; nothing goes public (Hetzner, tradegenome.in, any outside host) until
+he says "publish" for that item.
