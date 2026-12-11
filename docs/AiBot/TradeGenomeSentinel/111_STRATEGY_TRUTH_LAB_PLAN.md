@@ -27,12 +27,50 @@ The site is **education and published test results only.** It never tells anyone
 | **Request + vote** | visitors submit a public video/post link and vote; the most-voted are tested next |
 | **Predict first** | before a result is revealed, visitors guess "will it hold up?"; after the reveal they see how the crowd did |
 
-## 3 · Why people come back
+## 3 · Why people come back: the engagement loop (owner 11 Dec 2026: "missing user engagement")
 
-- A weekly "Truth Report" video + short clips: one strategy, one verdict, linked to its page.
-- Share images for every verdict (X, Instagram, WhatsApp), generated from the published numbers.
-- Comments per strategy and per trade; "I tried this too" notes (moderated).
-- Live paper pages change every day, so there is always something new to watch.
+Every feature below follows one loop: **a hook** (something new to see) → **an action** (the visitor does something,
+not only reads) → **a reward** (they learn how they did) → **a reason to return** (the next result, their streak,
+their request moving up). Everything is education: no money, no prizes tied to trading, no tips (§6).
+
+**3.1 · Play: the visitor acts, not only reads**
+- **"Would you take it?" (replay challenge).** A real past trade from a tested strategy is replayed candle by candle
+  and paused at the setup. The visitor picks Take / Skip and places an SL. Then the replay runs to the end and shows
+  what happened, with their score. Built from the Story view frames (doc 102), so it costs the T40 nothing.
+- **Predict first.** Before a test result is revealed, the visitor guesses: holds up / does not, and win % in a range.
+  After the reveal they see their guess against the crowd and the truth.
+- **Strategy playground.** On a tested strategy, the visitor moves a few pre-set dials (SL size, target 1:2 / 1:3,
+  session on/off) and sees that variation's test, including the random control. Only pre-computed grids are served,
+  so nothing is computed per visit (doc 110 speed rule). This teaches that tuning can fool you.
+- **Strategy face-off (monthly).** Strategies on paper meet in pairs for a month. Visitors pick a winner; the month's
+  paper record decides it. Points only.
+
+**3.2 · Belong: a free account (email or phone OTP), no payments**
+- **Follow a strategy or a market.** The visitor gets a weekly summary and "new test published" or "strategy archived"
+  notes by email, WhatsApp channel or Telegram channel. Never an entry or exit while a trade is open (§6).
+- **Personal record.** Their predictions, challenge scores and accuracy over time. "You spotted 7 of 10 fakes."
+- **Streaks and levels.** Daily challenge streak; levels from Beginner to Strategy Detective. Badges for things like
+  "first 10 replays", "predicted 5 in a row", "suggested a strategy that got tested".
+- **Request + vote with credit.** The requester's name (if they want) is on the test page: "tested because 214 of you
+  asked, first requested by …". Each request shows its place in the queue, so people come back to check it.
+- **Community notes.** Per strategy and per trade: "I tried this too", what they noticed. Upvotes, moderated (§6:
+  posts with tips or paid-group promotion are removed).
+
+**3.3 · Learn: every strategy teaches its building blocks**
+- Each concept used (liquidity sweep, FVG, MSS, EMA, RSI, breakout) gets a short explainer with its own chart replay
+  and a 3-question quiz. Strategies link to their concepts, so a visitor learns by browsing.
+- **"Why it failed" / "why it held"**: one plain paragraph per test: fees, coin-flip result, which session lost.
+  This is the money-saving part that people share.
+
+**3.4 · Share: every result travels**
+- Share cards per verdict, per challenge score ("I beat the crowd on this one") and per streak, for X, Instagram and
+  WhatsApp, each linking back to the page.
+- **Weekly "Truth Report"** video plus 30-second clips; a live session where the community votes the next test.
+- Embeddable result card that other creators can put on their page with a link back (opt-in creators only, §6).
+
+**3.5 · Measure (owner's dashboard)**
+Return visitors a week, challenges played, predictions, requests, follows, shares, and time on replay. Each feature is
+kept or dropped by these numbers.
 
 ## 4 · How it fits what exists (search first, extend)
 
@@ -54,7 +92,9 @@ nothing.
    FVG, Asia box, news bracket, RSI 52/32, and the failed studies: hammer, EMA20 reclaim, Trend Rider, SMC OB,
    Asia sweep FVG). The first story: the Asia sweep FVG test (−11.5R on gold, −17.4R silver).
 2. **Replay in public** (read-only Story view from snapshots).
-3. **Request + vote + predict-first.**
+3. **Engagement, first wave:** request + vote, predict first, the "Would you take it?" replay challenge, share cards.
+   **Second wave:** free account (follow, streaks, levels, personal record), community notes, concept explainers +
+   quizzes, strategy playground, monthly face-off (§3).
 4. **Share images + weekly report routine**: link → rules written → backtest (~1 day) → video → paper.
 5. Longer data: a long outside 1-minute series per market, kept as its own source (no vendor mixing), so tests can
    say "years", not months (memory: gold 1M on the T40 starts Jan 2026).
