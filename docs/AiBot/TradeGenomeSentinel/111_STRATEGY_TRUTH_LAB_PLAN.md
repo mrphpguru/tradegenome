@@ -139,9 +139,9 @@ nothing.
 - **No live signals to the public.** DECIDED 11 Dec 2026 (owner): public paper trades appear **one day later**; for
   **Indian markets (NSE NIFTY, MCX)** only price data **at least 30 days old** is used in anything public (pages,
   replays, challenges, videos, share images). SEBI's circular of 8 May 2026 (in force from 1 Jul 2026) sets a uniform
-  30-day lag for educational use of Indian market price data and replaced the January 2025 rule of 3 months. The owner
-  asked for 3 months: the stricter 3 months may be kept as an extra margin (owner's choice; the rule needs ≥ 30 days),
-  and no Indian security is named with fresher prices in a way that hints at future direction. CoinDCX perpetuals
+  30-day lag for educational use of Indian market price data and replaced the January 2025 rule of 3 months (circular
+  HO/47/17/12(11)2025-MRD-POD3/I/11107/2026, https://www.sebi.gov.in/legal/circulars/may-2026/norms-for-sharing-and-usage-of-price-data-for-educational-purposes_101293.html).
+  No Indian security is named with fresher prices in a way that hints at future direction. CoinDCX perpetuals
   (gold, silver, crude, natgas) are not SEBI-regulated Indian securities: one day later applies there. A lawyer
   confirms this reading before launch (it is our reading of press and legal summaries, not legal advice).
   **Tag (owner 11 Dec 2026: "we will tag that"):** every public page, chart, replay, challenge, video frame and share
@@ -149,8 +149,8 @@ nothing.
   education only"; CoinDCX items carry "paper trade · shown 1 day late". The publisher writes the label from the market's
   venue, so it can never be forgotten, and a test fails if an Indian-market item has data newer than the lag.
   **Lag fixed at 30 days (owner 11 Dec 2026).** The words "SEBI education rule" in the tag link to the circular:
-  SEBI circular of 8 May 2026 as published by NSE, https://nsearchives.nseindia.com/content/circulars/COMP74156.pdf
-  (the link is one entry in the app config, so it can be swapped for SEBI's own page; the test checks the link is there).
+  SEBI's own page (above) as the main link, the NSE copy https://nsearchives.nseindia.com/content/circulars/COMP74156.pdf as
+  a backup (one entry in the app config; the test checks the link is there).
 - **No paid alerts, no automation or money management for other people**, and no copy-trading. Automation for others
   is out of scope unless the owner decides otherwise later with proper professional advice.
 - **Every page:** "Educational record of past tests. Not investment advice. Past results do not predict future
@@ -169,7 +169,7 @@ nothing.
 
 1. ~~Public host~~ DECIDED 11 Dec 2026 (owner): **the existing Hetzner server first, then a small India-based server.** The T40 only publishes static snapshots to it. Before use, check the Hetzner server's disk and memory (TODO 0g: disk 95 %, OOM); the public site is static files + a small form store, so it needs little. Moving later = copy the files + change DNS.
 2. Paper trades before a verdict leaves "Too early" (proposal: 30 trades).
-3. ~~Public delay~~ DECIDED 11 Dec 2026 (owner): one day later; Indian markets ≥ 30 days old per SEBI (owner said 3 months; 30 days is the current rule, 3 months may stay as margin): §6.
+3. ~~Public delay~~ DECIDED 11 Dec 2026 (owner): one day later; Indian markets ≥ 30 days old per SEBI (owner chose 30 days, the current rule): §6.
 4. ~~Site name~~ DECIDED 11 Dec 2026 (owner): **tradegenome.in** (lab at lab.tradegenome.in or /lab).
 
 Decided 11 Dec 2026 (owner): host **Hetzner now**, moving later to a small **India-based server**. So the public host is one entry in the app map (memory `feedback-no-hardcoded-hosts`); moving = new host entry + DNS, the T40 publisher unchanged.
