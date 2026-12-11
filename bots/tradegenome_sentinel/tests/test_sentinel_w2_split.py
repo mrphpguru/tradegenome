@@ -173,3 +173,19 @@ def test_memory_report_names_lines_when_tracing():
     finally:
         tracemalloc.stop()
     assert server.memory_report()["tracing"] is False
+
+
+def test_chain_runs_both_build_hooks_even_when_the_first_fails():
+    seen = []
+
+    def bad(snap):
+        seen.append("shadow")
+        raise RuntimeError("digest failed")
+    hook = cw.chain(bad, lambda snap: seen.append("live"))
+    with pytest.raises(RuntimeError):
+        hook({})
+    assert seen == ["shadow", "live"] and cw.chain(None, len) is len
+
+
+def test_publish_list_is_empty_until_a_market_is_listed():
+    assert cw.listed("publish") == set()

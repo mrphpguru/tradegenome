@@ -109,6 +109,19 @@ def live_result(market: str, live, snap: dict, seq: int, definition_name: str) -
             "entryzones": res["entryzones"], "missing_open_minutes": snap.get("missing_open_minutes") or []}
 
 
+def chain(first, second):
+    """Both build hooks (a shadow digest and the live result), the first one's failure never skipping the second."""
+    if first is None:
+        return second
+
+    def both(snap: dict) -> None:
+        try:
+            first(snap)
+        finally:
+            second(snap)
+    return both
+
+
 class LivePublisher:
     """Each finished build into md:live:<market> and one entry of md:live:<market>:built (doc 110 §2)."""
 

@@ -183,3 +183,21 @@ them. Fixed: the page keeps only the answer; a period request reads the rows aga
 records), so the retry measures it: start the page with `TG_TRACEMALLOC=1` (systemd drop-in `Environment=`) and read
 `/api/debug/memory` (top lines holding memory) at 0 and 15 min. Gate unchanged: page + worker ≤ the single viewer.
 Also: `feedguard restart-viewers` no longer waits out its deadline when a restart came back between two looks.
+
+### 7.3 · After the second rollback (11 Dec 2026): the split cannot beat one viewer; publish from the viewer instead
+
+Second crude try (09:45 IST): page 222 + worker 1,176 = 1,398 MB vs 1,137 MB single viewer. Tracemalloc on the page
+traced 7.1 MB at a 278 MB peak, so the page's size is C-heap kept by glibc's per-thread arenas after big responses
+(each request is a thread), not Python objects. Offline reproduction (fake worker sending 2.4 MB views, 480 forwarded
+requests, 16 at a time): page 28 → 45 MB; with `MALLOC_ARENA_MAX=2` 28 → 34 MB.
+
+The deeper point: the worker IS the viewer (same code, same history, same build, same replay days), so worker ≈ viewer
+and page + worker > viewer whatever the page weighs. The split only saves memory once the build itself shrinks
+(B1–B4) or the history leaves Python objects. What the strategy runner needs (doc 110 §2) is `md:live`, not the split.
+So, built and switchable, nothing listed:
+- `"publish"` in `live/compute_markets.json`: that market's single viewer publishes `md:live:<m>` + `:built` itself
+  (same `LivePublisher`, chained after any shadow digest). One process, one history owner, zero extra memory beyond
+  the JSON per build (measure: build timings + RSS before / after).
+- `"worker"` (the split) stays in the code for after B1–B4 / a RAM upgrade.
+- Owner decision pending: publish from the viewers (recommended) vs keep trying the split; and `MALLOC_ARENA_MAX=2`
+  for the Sentinel units (offline: −11 MB on the page test; in the viewers it may return more, measure on one market).

@@ -1300,9 +1300,11 @@ def main(argv: list[str] | None = None) -> None:
         print(f"{p.name}: computing facts from {where} (in memory; nothing is written to MySQL)…", flush=True)
         Handler.state = MarketState(live, p)
     gc_watch.freeze("start-up: gated minutes, facts, saved past days")
-    if role == "worker" and Handler.state.live is not None:  # every build leaves as the live result (doc 110 §2)
-        from bots.tradegenome_sentinel.live import compute_worker
-        Handler.state.live.on_built = compute_worker.LivePublisher(p.key, Handler.state.live, definition_name=definition.current())
+    if Handler.state.live is not None:  # every build leaves as the live result (doc 110 §2): from the worker, or from
+        from bots.tradegenome_sentinel.live import compute_worker  # a single viewer listed under "publish" (doc 96 §7.3)
+        if role == "worker" or (role == "viewer" and p.key in compute_worker.listed("publish")):
+            Handler.state.live.on_built = compute_worker.chain(Handler.state.live.on_built, compute_worker.LivePublisher(
+                p.key, Handler.state.live, definition_name=definition.current()))
     if Handler.state.live is not None:
         gc_watch.freeze_after(lambda: Handler.state.live.snap is not None, "first live build", Handler.state.stop)
     if Handler.state.live is None:
