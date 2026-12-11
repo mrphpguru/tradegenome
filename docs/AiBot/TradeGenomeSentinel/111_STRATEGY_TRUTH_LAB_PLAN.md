@@ -92,6 +92,32 @@ their request moving up). Everything is education: no money, no prizes tied to t
 Return visitors a week, challenges played, predictions, requests, follows, shares, and time on replay. Each feature is
 kept or dropped by these numbers.
 
+## 3.6 · "Did we test it right?": rules open to correction (owner 11 Dec 2026)
+
+We may misread or miss a point of a creator's rule. So the rules are public **before** and **after** the test, and
+anyone, including the creator, can correct them. This also protects us: a test is only ever "the rule as written
+here", never a claim about the person.
+
+1. **Rule sheet first.** Every strategy page shows the exact coded rules as numbered plain steps (box, sweep, entry,
+   SL, target, time window, filters, fees). Each step links to the moment in the source video or post ("at 4:12").
+2. **Public rule review before the test (48 h).** The rule sheet is published as "rules under review". Viewers and the
+   creator can flag a step ("step 4: the SL goes above the wick, not the body", with the video time). The test runs on
+   the reviewed sheet, so most mistakes are fixed before any result exists. The review itself makes a good short video.
+3. **Correction after the test.** Any step can still be flagged. A flag gives the step, what the source says and the
+   video time. The page shows "1 correction under review".
+4. **Accepted correction = a new version beside the old one,** never an edit (SC-1 R5): "v1 as we first read it:
+   −11R · v2 corrected by @viewer / by the creator: …". Both stay visible, with a short changelog. The person who
+   spotted it is credited if they want, and earns a "Rule Fixer" badge (§3.2).
+5. **Creator-confirmed.** A creator can claim their strategy page (verified by a link from their own channel or
+   profile). They can then confirm the rule sheet ("creator-confirmed" badge) or submit their own exact rules, which
+   are tested as "the creator's version" beside ours. Opt-in only; we never claim confirmation we don't have.
+6. **"Still fails if…" table.** Every test shows the nearby versions people usually suggest: other SL sizes, other
+   targets, the session filter, the other timeframe. A reader can see at once whether "you did it wrong" would change
+   the answer. These come from the pre-computed grid (§3.1 playground), so they cost nothing per visit.
+7. **Disputed, not hidden.** While a correction is open, the page shows "under review". If the creator and we still
+   disagree, both versions stay with their results, side by side; the reader decides. We never take a result down
+   because it is unwelcome (§6: only the creator's quote and link can be removed on request).
+
 ## 4 · How it fits what exists (search first, extend)
 
 | Need | Exists | To build |
@@ -113,6 +139,7 @@ nothing.
    Asia sweep FVG). The first story: the Asia sweep FVG test (−11.5R on gold, −17.4R silver).
 2. **Replay in public** (read-only Story view from snapshots).
 3. **Engagement, first wave:** request + vote, predict first, the "Would you take it?" replay challenge, share cards.
+   **Also first wave:** rule sheet + 48 h public rule review + correction flags with versions (§3.6).
    **Second wave:** free account (follow, streaks, levels, personal record), community notes, concept explainers +
    quizzes, strategy playground, monthly face-off (§3).
 4. **Share images + weekly report routine**: link → rules written → backtest (~1 day) → video → paper.
