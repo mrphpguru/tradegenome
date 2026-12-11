@@ -38,6 +38,12 @@ researching, no paper/delete yet.
 prior-day H/L level: all cells win Feb–Jun, all lose Jul–Nov. ~200 cells, all flip at end-June: needs longer gold
 history (more regimes) before any further reversal study.
 
+11 Dec long history (PREREGISTRATION_9, run on the T40, commit f81c9fd0): the T40 has NO gold/silver 1M that trades
+Asia hours before Jan 2026 — only CoinDCX XAUUSDT perp from 9 Jan (silver 19 Jan); storage/bot-backtest gold is the
+same feed; no CME/OANDA gold in MySQL; MCX closed then. Whole series: 0.1 −3.1R, 0.2 +4.9R, grid5 #1 +25.1R (PF 1.30,
+beats 78 %), P −0.4R; all win to June, lose after; silver all negative. Forward month 11 Nov–10 Dec: gold 0.1 +6.5R /
+15 trades (not significant). Nothing passes. A real multi-year test needs an outside long gold 1M series (owner's call).
+
 **Why:** third sweep-and-shift study with no edge (with [[smc-ob-ote-research]] and the 8 Dec Asia sweep → London
 reversal, [[asia-box-breakout]]): sweep reversal direction is a coin flip on gold; a 1M FVG entry does not fix it.
 **How to apply:** do not re-propose sweep → shift → FVG/OB entries on gold/silver without a genuinely new

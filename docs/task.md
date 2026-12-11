@@ -9,7 +9,7 @@ without the owner's yes.
 Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_trader_os_preview.md`.
 
 ## Active now
-- **11 Dec: crude W2 switch tried and rolled back** (memory gate 1,323 > 1,179 MB, doc 96 §7); next: find why the thin page grows to 219 MB before retrying. Gold Asian sweep/MSS/FVG study FAILED (memory asia-sweep-fvg-research), owner to choose archive or delete.
+- **11 Dec: crude W2 switch tried and rolled back** (memory gate 1,323 > 1,179 MB, doc 96 §7); next: find why the thin page grows to 219 MB before retrying. Gold Asian sweep/MSS/FVG study FAILED, also on all T40 history (9 Jan–10 Dec 2026, the longest there is; memory asia-sweep-fvg-research); owner: get outside long gold 1M history, archive, or delete.
 
 - 10 Dec 22:46 IST (owner "Plan yes"): doc 110 strategy factory. Step 1 = Strategies numbers only on trade close, out of every viewer. Speed rule (memory `speed-rule`) binds every agent.
 - **10 Dec: Sentinel speed (owner "every page slow", "Fix").** LIVE: home strategy cards every 10 min (21:03 IST); viewer round 21:13-21:18 IST (loader value sharing, tracker cache 600 s, MTF checks every 3rd / extras every 15th). Viewers ~1.6 GB less, CPU -10-25 %. Market sheet cache LIVE 21:48 IST (worst 3.9 -> 1.4 s). Memory: no leak; gold +~600 MB per 10-min tracker refresh (option: tracker in its own process, owner to decide). Feed Guard speed watch LIVE 22:28 IST (memory speed-watch). docs/TODO.md 10 Dec lines.
