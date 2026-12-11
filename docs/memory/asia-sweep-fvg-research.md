@@ -25,6 +25,11 @@ archive (`scripts/bias_test.py regimes()`: observer_mtf.all_series on ALL raw mi
 is all unknown) = 99–100 % parity with the chart cache: reusable for any study. Replay page (every trade candle by
 candle, BE at 1R, 1R/2R/3R, bias) `results/replay/`, also claude.ai artifact R1Pu7yPifiZCoxD7R1Qp68.
 
+11 Dec deep check (owner "it must work"): data + engine audit clean (0 trades changed by same-candle choices);
+96 more readings (box 13–17 NY, reclaim inside box, target other box side, BE lock +0.1R, swing 1) — best 3 dev +25–43R
+all lost unseen gold (−13 to −20R). Everything wins Feb–Jun, loses Jul–Oct; avg 4H box 23–49 pt → 15–21 pt after June.
+BE that locks +0.1R after costs beats stop-at-entry (gives up 6 winners/16R, saves 26 losers/33R) but can't fix the entry.
+
 **Why:** third sweep-and-shift study with no edge (with [[smc-ob-ote-research]] and the 8 Dec Asia sweep → London
 reversal, [[asia-box-breakout]]): sweep reversal direction is a coin flip on gold; a 1M FVG entry does not fix it.
 **How to apply:** do not re-propose sweep → shift → FVG/OB entries on gold/silver without a genuinely new
