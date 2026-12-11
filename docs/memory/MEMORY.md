@@ -25,7 +25,7 @@ File format: frontmatter `name` (kebab slug) / `description` (one line) / `metad
 - [EMA buy 15M](ema-buy-reverse-status.md) — 15M EMA34 buy + 4-ATR skip + trail; live on Sentinel gold from 2026-11-02 (committed 3089188)
 - [Power cut 2026-11-02](sentinel-power-cut-2026-11-02.md) — recovery hardening in 3089188; CoinDCX key replaced on home only (IP-bound); open: Laragon Start All
 - [FCR Break status](fcr-break-status.md) — DELETED 21 Nov (owner): no edge (121 trades, −29.6R); branch + worktree gone, doc 81 §7
-- [Live price stream](live-price-stream.md) — trades relayed by the viewer, display only; browser origin refused by CoinDCX; pill switches to the 10 s feed
+- [Live price stream](live-price-stream.md) — trades relayed by the viewer, display only; CoinDCX via the viewer, NIFTY via the Fyers tick job on Redis md:ticks (11 Dec); ⚡ always opens live
 - [EMA5 missed 3 Nov](ema5-missed-2026-11-03.md) — no alert was the 1-point gap filter, not a fault; owner's decision on the filter is open
 - [URLs for machine and mobile](feedback-urls-machine-and-mobile.md) — RULE: always give both links, labelled Mobile (https://t40.taila10275.ts.net/s/<market>/…) and T40 (http://127.0.0.1:<port>/…), checked first
 - [Four markets the same](four-markets-same.md) — gold, natgas, silver, crude behave alike and all live on main (8766, 8768, 8772, 8774); EMA buy gold only, EMA5 gold + silver + crude (19 Nov)

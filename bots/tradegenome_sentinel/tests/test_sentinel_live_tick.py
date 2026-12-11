@@ -200,3 +200,74 @@ def test_the_live_price_choice_is_not_remembered_every_chart_opens_live():
     block = src[src.index("const TICK_KEY"):src.index("function tickStart")]
     assert "localStorage.removeItem(TICK_KEY)" in block
     assert "localStorage.setItem" not in block and "localStorage.getItem" not in block
+
+
+# ---- NIFTY (11 Dec 2026, owner "Nifty live yes"): ticks from the Fyers job on the bus --------------------------------
+class FakeRedis:
+    def __init__(self):
+        self.rows, self.n = [], 0
+
+    def add(self, T, p):
+        self.n += 1
+        self.rows.append((f"{self.n}-0", {"T": str(T), "p": str(p), "src": "fyers"}))
+
+    def xrevrange(self, key, count):
+        assert key == "md:ticks:NSE:NIFTY:INDEX"
+        return list(reversed(self.rows))[:count]
+
+    def xrange(self, key, min, count):
+        after = int(min.lstrip("(").split("-")[0])
+        return [r for r in self.rows if int(r[0].split("-")[0]) > after][:count]
+
+
+def test_bus_ticks_answer_like_the_coindcx_stream_and_go_quiet_after_30_s():
+    from bots.tradegenome_sentinel.live.ticks import BusTicks
+    r, now = FakeRedis(), [MS + 5_000]
+    r.add(MS, "25669.85")
+    r.add(MS + 1000, "25670.10")
+    b = BusTicks("NSE:NIFTY:INDEX", r=r, now_ms=lambda: now[0])
+    first = b.since(0)
+    assert first["connected"] and first["seq"] == 2 and first["trades"] == [[MS, "25669.85"], [MS + 1000, "25670.10"]]
+    r.add(MS + 2000, "25671.00")
+    r.add(MS + 3000, "bad")
+    nxt = b.since(first["seq"])
+    assert nxt["trades"] == [[MS + 2000, "25671.00"]] and nxt["seq"] == 3
+    now[0] = MS + 2000 + 31_000
+    quiet = b.since(nxt["seq"])
+    assert not quiet["connected"] and quiet["trades"] == [] and "no fyers tick" in quiet["error"]
+
+
+def test_bus_ticks_say_not_connected_when_redis_is_away():
+    from bots.tradegenome_sentinel.live.ticks import BusTicks
+
+    class Down:
+        def xrevrange(self, *a, **k):
+            raise ConnectionError("refused")
+    d = BusTicks("NSE:NIFTY:INDEX", r=Down(), now_ms=lambda: MS).since(0)
+    assert not d["connected"] and "refused" in d["error"]
+
+
+def test_nifty_takes_its_live_price_from_fyers_and_the_coindcx_markets_keep_their_own():
+    from bots.tradegenome_sentinel import markets
+    assert markets.get("nifty").live_ticks == ("fyers", "NSE:NIFTY50-INDEX")
+    assert all(markets.get(k).live_ticks is None for k in ("xau", "xag", "cl", "natgas"))
+
+
+def _fyers_ticks_module():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("fyers_ticks", ROOT.parents[1] / "sidecar-fyers" / "ticks.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def test_the_fyers_job_subscribes_from_the_registry_and_keeps_only_real_ticks():
+    m = _fyers_ticks_module()
+    subs = m.subscriptions()
+    assert subs == {"NSE:NIFTY50-INDEX": "NSE:NIFTY:INDEX"}
+    msg = {"ltp": 25669.85, "exch_feed_time": 1796968323, "type": "if", "symbol": "NSE:NIFTY50-INDEX"}
+    assert m.tick_of(msg, subs) == ("NSE:NIFTY:INDEX", 1796968323000, "25669.85")
+    assert m.tick_of({"type": "cn", "code": 200, "s": "ok"}, subs) is None
+    assert m.tick_of({**msg, "symbol": "NSE:BANKNIFTY-INDEX"}, subs) is None
+    assert m.tick_of({**msg, "ltp": 0}, subs) is None
+    assert m.stream("NSE:NIFTY:INDEX") == "md:ticks:NSE:NIFTY:INDEX"

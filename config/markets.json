@@ -8,6 +8,7 @@
     "name": "the market's name on pages (home, alerts list)",
     "slug": "app path /s/<slug>/ (config/app_map.json markets_path)",
     "port": "the market viewer's local port",
+    "live_ticks": "optional: where the chart's live price comes from when the venue has no trade stream of its own (11 Dec 2026, NIFTY): {provider: fyers, symbol: <Fyers symbol>}; sidecar-fyers/ticks.py puts the ticks on Redis md:ticks:<pair>, display only",
     "worker_port": "the market's compute worker's local port (doc 96 §7 step 2): when the market is switched in live/compute_markets.json the worker holds the history and answers here; the viewer port becomes a thin page that forwards to it",
     "alert_near": "default 'near your stop / target' distance, price points (gold's / the profile's ATR ratio, on the tick)",
     "alert_level_near": "default 'near a key level' distance, price points",
@@ -37,6 +38,6 @@
      "archive": {"name": "eth", "first_day": "2022-07-31"}, "account": {"strategy": "CoinDCX Ether", "backfill_from": "2026-11-10"}, "stage": "paused"},
     {"key": "nifty", "venue": "nse", "label": "NIFTY", "name": "Nifty 50", "slug": "nifty", "port": 8780, "worker_port": 8880,
      "alert_near": "6.10", "alert_level_near": "12.25", "watch_name": "nifty",
-     "archive": null, "account": null}
+     "archive": null, "account": null, "live_ticks": {"provider": "fyers", "symbol": "NSE:NIFTY50-INDEX"}}
   ]
 }

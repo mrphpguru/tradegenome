@@ -251,7 +251,12 @@ class State:
         """The live price stream of this viewer's market: connected at the first page that asks for it."""
         with TICKS_LOCK:
             if getattr(self, "_ticks", None) is None:
-                self._ticks = TickStream(pair)
+                lt = sentinel_markets.get(self.profile.key).live_ticks
+                if lt:  # a venue without its own trade stream (NIFTY): the broker tick job's bus (live/ticks.py BusTicks)
+                    from bots.tradegenome_sentinel.live.ticks import BusTicks
+                    self._ticks = BusTicks(pair, source=lt[0])
+                else:
+                    self._ticks = TickStream(pair)
                 self._ticks.start()
             return self._ticks
 

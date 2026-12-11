@@ -44,6 +44,7 @@ class Market:
     account_backfill_from: str | None
     stage: str = "live"  # live | paused | building (see the module docstring)
     worker_port: int | None = None  # doc 96 §7 step 2: the compute worker's port
+    live_ticks: tuple[str, str] | None = None  # (provider, symbol) of the chart's live price when the venue has none
 
     @property
     def live(self) -> bool:
@@ -68,7 +69,8 @@ def _row(r: dict) -> Market:
                   alert_level_near=r["alert_level_near"], watch_name=r["watch_name"], archive_name=arc.get("name"),
                   archive_first_day=date.fromisoformat(first) if first else None,
                   account_strategy=acc.get("strategy"), account_backfill_from=acc.get("backfill_from"), stage=r.get("stage", "live"),
-                  worker_port=r.get("worker_port"))
+                  worker_port=r.get("worker_port"),
+                  live_ticks=(r["live_ticks"]["provider"], r["live_ticks"]["symbol"]) if r.get("live_ticks") else None)
 
 
 @lru_cache(maxsize=1)

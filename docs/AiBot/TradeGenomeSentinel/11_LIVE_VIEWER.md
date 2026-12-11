@@ -300,6 +300,24 @@ with no pill; the Stage A trackers open the page that way.
 
 Other markets in the header's total keep the server's price; only this page's market is revalued.
 
+### 12.1 · NIFTY's live price from the Fyers data socket (11 Dec 2026, owner "Nifty live yes")
+
+NSE has no public trade stream, so NIFTY's chart had only the polled 1-minute bars (a candle appeared after its minute
+ended, 1–2 min late). Now:
+- **`sidecar-fyers/ticks.py`** (unit `tradegenome-fyers-ticks`, the Fyers sidecar's venv because fyers-apiv3 pins old
+  libraries): one Fyers websocket for every market with `"live_ticks": {"provider": "fyers", "symbol": …}` in
+  `config/markets.json` (NIFTY: `NSE:NIFTY50-INDEX`). Every SymbolUpdate goes to Redis `md:ticks:<pair>` as
+  `{T: exchange ms, p: price, src: fyers}` (MAXLEN ~5000). Token: the Fyers sidecar's token file, re-read at every
+  reconnect. Silence of 90 s in NSE hours → reconnect; backoff up to 60 s.
+- **The viewer** (`live/ticks.py BusTicks`, chosen in `viewer/state.py ticks()` by `markets.Market.live_ticks`) answers
+  `/api/live/ticks` in the CoinDCX shape plus `"source"`, so `app.js` needs no special path. No tick for 30 s →
+  `connected: false` → the page shows the minute candles (grey), as for gold.
+- **Display only.** Candles, facts, strategies and alerts stay on the checked minutes (doc 18, no vendor mixing).
+- Measured 11 Dec 11:24–11:27 IST: ~7–8 ticks a second, exchange time to bus < 1 s, bus price = Fyers REST quote
+  within 0.2 points (timing).
+- The 1–2 min delay of NIFTY's *finished* candles is the broker's historical-minute API publishing a minute late; the
+  live forming candle now covers that gap. Building finished minutes from ticks would mix vendors; not done.
+
 ## Power cuts and restarts (2026-11-02)
 
 What happened: a hard power-off at about 03:33 IST on 2 Nov left NUL bytes at the end of gold's recording, and the

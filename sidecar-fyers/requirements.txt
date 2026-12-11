@@ -8,3 +8,4 @@ pyotp==2.9.*  # auto_login.py (TOTP login); was missing, the service could not s
 requests==2.31.*
 # protobuf is required by fyers_apiv3.FyersWebsocket.msg_pb2 but NOT declared by the SDK.
 protobuf>=5,<8
+redis>=5  # ticks.py: live index ticks onto the T40's Redis bus (11 Dec 2026)

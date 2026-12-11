@@ -146,3 +146,68 @@ class TickStream:
             with self.lock:
                 self.reconnects += 1
             self.stop_flag.wait(wait)
+
+
+# ---- a venue without a trade stream of its own (NSE, 11 Dec 2026): ticks from the bus --------------------------------
+BUS_PREFIX = "md:ticks"   # sidecar-fyers/ticks.py writes md:ticks:<pair> {"T": exchange ms, "p": price, "src": provider}
+BUS_SILENT_S = 30.0       # no tick on the bus for this long: "not connected" (the page then shows the minute candles)
+
+
+class BusTicks:
+    """The same answer as TickStream.since(), read from the Redis bus that the broker tick job fills. Display only.
+    `r` is a redis client (decode_responses=True); `now_ms` is injectable for tests."""
+
+    def __init__(self, pair: str, r=None, now_ms: Callable[[], int] | None = None, source: str = "fyers") -> None:
+        self.pair, self.source = pair, source
+        self.r = r if r is not None else _redis()
+        self.now_ms = now_ms or (lambda: int(time.time() * 1000))
+        self.lock = threading.Lock()
+        self.seq, self.last_id = 0, None
+        self.trades: deque[tuple[int, int, str]] = deque(maxlen=KEEP)
+        self.error: str | None = None
+
+    def start(self) -> None:  # nothing to run: the tick job owns the connection
+        return None
+
+    def _pull(self) -> None:
+        key = f"{BUS_PREFIX}:{self.pair}"
+        try:
+            if self.last_id is None:
+                rows = list(reversed(self.r.xrevrange(key, count=FIRST_READ)))
+            else:
+                rows = self.r.xrange(key, min=f"({self.last_id}", count=KEEP)
+            self.error = None
+        except Exception as e:  # noqa: BLE001 - Redis away: the page falls back to the minute candles
+            self.error = f"{type(e).__name__}: {e}"[:200]
+            return
+        for rid, f in rows:
+            self.last_id = rid
+            try:
+                at, price = int(f["T"]), str(f["p"])
+                if Decimal(price) <= 0 or at <= 0:
+                    continue
+            except (KeyError, ValueError, TypeError, InvalidOperation):
+                continue
+            self.seq += 1
+            self.trades.append((self.seq, at, price))
+
+    def since(self, seq: int) -> dict:
+        with self.lock:
+            self._pull()
+            if seq <= 0 or seq > self.seq:
+                rows = list(self.trades)[-FIRST_READ:]
+            else:
+                rows = [t for t in self.trades if t[0] > seq]
+            newest = self.trades[-1][1] if self.trades else 0
+            connected = self.error is None and bool(self.trades) and self.now_ms() - newest < BUS_SILENT_S * 1000
+            return {"connected": connected, "seq": self.seq, "trades": [[t[1], t[2]] for t in rows],
+                    "error": self.error if self.error or connected else f"no {self.source} tick for {BUS_SILENT_S:.0f} s",
+                    "source": self.source}
+
+
+def _redis():
+    import redis
+    from bots.tradegenome_sentinel.store import db
+    e = db._read_env(db.LARAVEL_ENV)
+    return redis.Redis(host=e.get("REDIS_HOST") or "127.0.0.1", port=int(e.get("REDIS_PORT") or 6379),
+                       password=e.get("REDIS_PASSWORD") or None, decode_responses=True, socket_timeout=5)

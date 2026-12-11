@@ -5053,7 +5053,7 @@ function tickPill() {
   const live = tickFresh(), chosen = !S.tick.on;
   el.className = `feed ${live ? "PRICE_LIVE" : chosen ? "" : "PRICE_DELAYED"}`;
   el.textContent = live ? "PRICE LIVE" : chosen ? "PRICE 10 S" : "PRICE DELAYED";
-  el.title = (live ? "Forming candle and P&L move with CoinDCX's trades. Closed candles, facts and alerts stay on the settled feed."
+  el.title = (live ? `Forming candle and P&L move with ${S.exch ? "the broker's live ticks (Fyers, display only)" : "CoinDCX's trades"}. Closed candles, facts and alerts stay on the settled feed.`
     : chosen ? "Showing only the feed polled every 10 s."
     : "The live price is not reaching this page (stream reconnecting, or no answer from the viewer). Showing the feed polled every 10 s.") +
     (chosen ? " Tap to turn the live price on." : " Tap to use only the 10 s feed.");

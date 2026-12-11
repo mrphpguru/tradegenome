@@ -1,0 +1,15 @@
+[Unit]
+Description=TradeGenome Fyers live ticks onto the Redis bus (NIFTY chart's live price, display only; sidecar-fyers/ticks.py)
+After=network-online.target redis-server.service tradegenome-sidecar-fyers.service
+Wants=network-online.target
+
+[Service]
+User=sunanda
+WorkingDirectory=/home/sunanda/sentinel/tradegenome/sidecar-fyers
+ExecStart=/home/sunanda/sentinel/tradegenome/sidecar-fyers/.venv/bin/python ticks.py
+Restart=always
+RestartSec=10
+Nice=5
+
+[Install]
+WantedBy=multi-user.target
