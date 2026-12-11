@@ -24,3 +24,4 @@ paper and replay (doc 111, mockup 111). "I do not want to go any legal issue so 
 **Why:** owner wants viewers and to save people money without legal exposure.
 **How to apply:** check every public feature against doc 111 §6 before building; anything that looks like advice or a
 signal needs the owner's explicit decision.
+- 11 Dec 2026 (owner): Indian lag = 30 days, and every public Indian item shows a tag "shown 30 days late (SEBI rule)" + newest bar date.
