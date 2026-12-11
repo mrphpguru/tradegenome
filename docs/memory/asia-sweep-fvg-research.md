@@ -54,5 +54,5 @@ frozen rules on 5M: grid5 #1 (13–17 NY box, other side of the box as target, F
 gold — 48 trades, +22.0R, PF 2.19, beats 99.7 %, halves +17.0/+5.0R, silver +2.8R. Weak: 3M −4.7R, 15M −4.6R, 5M candle
 start moved 1–4 min −4.5…+22R (avg +9.6R), crude +7.4R (not above random), natgas −9.3R. Live engine `alerts/asiafvg.py`
 (engine `asiafvg`, registry `asia-sweep-fvg`, doc 112), exact parity 48 / +21.95R; paper from 11 Dec IST, judge at ~30
-trades (~7 months). Research copied to the library entry; `exp/asia-sweep-fvg` not deleted yet (owner's yes needed).
+trades (~7 months). Research copied to the library entry (checked identical); `exp/asia-sweep-fvg` + worktree DELETED 11 Dec (owner "Sure", doc 81; last tip 906c41d3). Bias / session / liquidity tables fill by themselves in the strategy-stats job (no conditions file needed: no ema200 condition; build-sessions is ngfvg only).
 1M lesson stands: on 1M gold, costs (~1 pt a round trip) eat the whole edge of a ~10 pt stop.
