@@ -18,7 +18,9 @@ time first: viewers restarting = Replay unavailable ~5 min, alerts pause briefly
    (`bots.tradegenome_sentinel.<job>.__main__`, `home.server`, `live.feed_worker`) and testing `sys.modules`. Leave
    `auto`, `trail` and `feed-coindcx` alone unless their code changed (trading-critical / feed gap). One at a time:
    `sudo -n systemctl restart sentinel@<job>.service`, then `systemctl is-active`. Feed watch: `sentinel-feedwatch.service`.
-6. Laravel: `php artisan config:cache` if config/ or config/*.json changed; Blade recompiles by itself.
+6. Laravel: `php artisan config:cache` if config/ or config/*.json changed; `php artisan route:cache` if routes/ changed
+   (the T40 keeps a route cache: on 11 Dec it was from 30 Nov and /lab 404ed until rebuilt; compare `route:list` before and
+   after); `npm --prefix <live> run build` if resources/css or js / vite.config.js changed; Blade recompiles by itself.
 7. New systemd units: copy from `bots/tradegenome_sentinel/ops/linux/systemd/` to `/etc/systemd/system/`,
    `daemon-reload`, `enable --now` (sudo -n works on the T40).
 8. Check: `php artisan market:health-json` (all ok), `storage/bot-sentinel/logs/feed_health.json` (every market LIVE),
