@@ -178,5 +178,5 @@ circular of 8 May 2026 (in force 1 Jul 2026), which replaced the Jan 2025 3-mont
 So for Indian markets there is no live session watch, no recent replay and no live YouTube chart; verdicts and paper
 records show trades older than the Indian lag only. The publisher enforces both delays by market (a test fails if a
 newer Indian price reaches a public snapshot).
-Decided 11 Dec 2026 (owner, "we will tag that"): the lag is **30 days**, and every public Indian-market item carries a
-visible tag, e.g. "Indian market data, shown 30 days late (SEBI rule)", with the date of its newest bar.
+Decided 11 Dec 2026 (owner, "we will tag that"): the lag is **30 days**, and every public item carries the delay tag in §6
+(with the date of its newest bar).
