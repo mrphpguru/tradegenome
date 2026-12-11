@@ -148,6 +148,9 @@ nothing.
   image with Indian market data carries a visible label, e.g. "NSE data · shown 30+ days late (SEBI education rule) ·
   education only"; CoinDCX items carry "paper trade · shown 1 day late". The publisher writes the label from the market's
   venue, so it can never be forgotten, and a test fails if an Indian-market item has data newer than the lag.
+  **Lag fixed at 30 days (owner 11 Dec 2026).** The words "SEBI education rule" in the tag link to the circular:
+  SEBI circular of 8 May 2026 as published by NSE, https://nsearchives.nseindia.com/content/circulars/COMP74156.pdf
+  (the link is one entry in the app config, so it can be swapped for SEBI's own page; the test checks the link is there).
 - **No paid alerts, no automation or money management for other people**, and no copy-trading. Automation for others
   is out of scope unless the owner decides otherwise later with proper professional advice.
 - **Every page:** "Educational record of past tests. Not investment advice. Past results do not predict future
