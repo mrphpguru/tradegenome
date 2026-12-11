@@ -16,6 +16,7 @@ import tokens from '../../design/tokens.json';
 const IST = 19800; // display shift only, as on the Sentinel chart
 const TFS = [['1M', 60], ['3M', 180], ['5M', 300], ['15M', 900], ['1H', 3600], ['4H', 14400]];
 const SPEED = { 1: 800, 4: 350, 16: 120 }; // ms a story candle, as Sentinel's Play
+const LEAD = 2 * 3600; // seconds of candles the publisher puts before a story (publiclab LEAD_MS)
 const el = (id) => document.getElementById(id);
 const sec = (tf) => (TFS.find(([n]) => n === tf) || TFS[3])[1];
 
@@ -114,8 +115,10 @@ function selectTf(tf) {
 // Sentinel opens a day for Replay; here the whole published window is the day: the clock moves to `at` (or its end)
 async function loadDay(_d, at = null, _needSession = false, wanted = null) {
     if (wanted && !wanted()) return false;
-    // a long story can start before the published candles: never open on a near-empty chart (about 24 candles at least)
-    S.asOf = Math.min(m1[m1.length - 1].ct, Math.max(at ?? m1[m1.length - 1].ct, m1[0].t + 24 * sec(S.tf)));
+    // never open on an empty chart, and never past the story's start: the published replay carries LEAD (2 h) of
+    // candles before the story, so the clock starts there at the earliest (24 candles pushed a short story to its end,
+    // and Play had nothing left to play: owner 11 Dec 2026 "playing is not smooth")
+    S.asOf = Math.min(m1[m1.length - 1].ct, Math.max(at ?? m1[m1.length - 1].ct, m1[0].t + LEAD));
     render();
     return true;
 }
