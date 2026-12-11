@@ -62,7 +62,7 @@ def restart_viewers(keys: list[str], wait: bool) -> None:
     if not wait:
         return
     deadline = time.time() + 6 * 2 * ROLL_TIMEOUT.total_seconds()
-    seen_busy, last = False, None
+    seen_busy, last, quiet = False, None, 0
     while time.time() < deadline:
         time.sleep(10)
         try:
@@ -76,7 +76,9 @@ def restart_viewers(keys: list[str], wait: bool) -> None:
             print(time.strftime("%H:%M:%S"), line, flush=True)
             last = line
         seen_busy = seen_busy or bool(busy)
-        if seen_busy and not busy and not pending:
+        # the guard took the request and nothing is busy: done, even when a restart came back between two looks
+        quiet = quiet + 1 if not busy and not pending else 0
+        if (seen_busy and not busy and not pending) or quiet >= 6:  # 60 s: two guard looks
             fixing = [n for n, m in markets.items() if m.get("guard") == "fixing"]
             print("done" + (f" — the guard is still fixing: {', '.join(fixing)} (its Telegram message follows it)" if fixing else
                             ": every viewer is live again"))

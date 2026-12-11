@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import os
 import re
 import sys
 import threading
@@ -152,6 +153,19 @@ FORWARD_POST = frozenset({"/api/alerts/add", "/api/alerts/edit", "/api/alerts/de
 FORWARD_TIMEOUT_S = 60
 
 
+def memory_report(top: int = 25) -> dict:
+    """The biggest Python allocations by source line, when the process started with TG_TRACEMALLOC=1."""
+    import resource
+    import tracemalloc
+    out = {"max_rss_mb": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024, "tracing": tracemalloc.is_tracing()}
+    if out["tracing"]:
+        snap = tracemalloc.take_snapshot()
+        out["traced_mb"] = round(sum(s.size for s in snap.statistics("filename")) / 2**20, 1)
+        out["top"] = [{"mb": round(s.size / 2**20, 2), "count": s.count, "where": str(s.traceback[0])}
+                      for s in snap.statistics("lineno")[:top]]
+    return out
+
+
 class ThinState:
     """A thin page's state (doc 96 §7 step 2): the market only. No gated minutes, no facts, no build, no replay days."""
 
@@ -274,6 +288,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, (STATIC / url.path[1:]).read_bytes(), "text/javascript; charset=utf-8")
         if self._forwarded("GET", url.path):
             return self._forward("GET")
+        if url.path == "/api/debug/memory":  # TG_TRACEMALLOC=1 only: where this process's memory is (doc 96 §7)
+            return self._json(memory_report())
         if url.path == "/api/meta":
             return self._json(self.state.meta())
         if url.path == "/api/day":
@@ -1266,6 +1282,9 @@ def main(argv: list[str] | None = None) -> None:
             conn.close()
         calendars.use(cal)
         print(f"Calendar: NSE (trading_calendar, {len(cal.rows)} days to {cal.known_to})", flush=True)
+    if os.environ.get("TG_TRACEMALLOC") == "1":  # /api/debug/memory names the lines holding memory (costs speed)
+        import tracemalloc
+        tracemalloc.start(1)
     if role == "page":  # no history, no build: the worker answers what needs them (doc 96 §7 step 2)
         from bots.tradegenome_sentinel.live import compute_worker
         wp = compute_worker.worker_port(p.key)

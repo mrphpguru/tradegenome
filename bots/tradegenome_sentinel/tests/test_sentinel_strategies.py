@@ -222,3 +222,19 @@ def test_an_auto_log_line_recomputes_only_its_own_strategy_and_market(monkeypatc
     assert stats_job.run_once({}, None, now) == ["ng-fvg-choch/cl"]
     dec.append({"market": "xag", "engine": "ema5", "key": "x", "action": "took"})
     assert stats_job.run_once({}, None, now) == ["ema5-snapback/xag"]
+
+
+def test_a_page_keeps_only_the_job_answer_and_reads_the_rows_again_for_a_period(monkeypatch, tmp_path):
+    """11 Dec 2026 (doc 96 §7): every strategy x market's rows kept in a chart page grew it 33 -> 219 MB on the T40."""
+    import pickle
+    monkeypatch.setattr(tracker, "STATS_DIR", tmp_path)
+    monkeypatch.setattr(tracker, "_files", {})
+    monkeypatch.setattr(tracker, "_raws", {})
+    monkeypatch.setattr(tracker, "SOURCE", "job")
+    tracker.stats_path("ema5-snapback", "xau").write_bytes(pickle.dumps({"out": {"n": 1}, "raw": {"rows": [1, 2]}}))
+    assert tracker.detail_cached("ema5-snapback", "xau", None, {}) == {"n": 1}
+    assert tracker._raws == {}  # nothing but the answer is held
+    seen = []
+    monkeypatch.setattr(tracker, "period_view", lambda st, mk, out, raw, per: seen.append(raw) or {"ok": True})
+    got = tracker.detail_cached("ema5-snapback", "xau", None, {}, None, object())
+    assert got == {"n": 1, "period": {"ok": True}} and seen == [{"rows": [1, 2]}]

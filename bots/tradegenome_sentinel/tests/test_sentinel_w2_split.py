@@ -161,3 +161,15 @@ def test_feed_guard_restarts_the_worker_then_the_page_of_a_switched_market(switc
     done.clear()
     ok, _, names = watch._restart_market("cl")
     assert ok and done == ["sentinel@compute-cl", "sentinel@viewer-cl"] and names == "sentinel@compute-cl + sentinel@viewer-cl"
+
+
+def test_memory_report_names_lines_when_tracing():
+    import tracemalloc
+    tracemalloc.start(1)
+    try:
+        keep = [bytearray(1000) for _ in range(2000)]  # noqa: F841 - held while the report is taken
+        rep = server.memory_report(5)
+        assert rep["tracing"] and rep["top"] and rep["traced_mb"] >= 1
+    finally:
+        tracemalloc.stop()
+    assert server.memory_report()["tracing"] is False

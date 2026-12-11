@@ -1305,8 +1305,11 @@ def detail_cached(sid: str, market: str, live_dir: Path | None, live_all: dict |
     out = _detail_cached(sid, market, live_dir, live_all, journal)
     if period is None:
         return out
-    with _lock:
-        raw = _raws.get(id(out))
+    if SOURCE == "job":
+        raw = _raw_from_job(sid, market)
+    else:
+        with _lock:
+            raw = _raws.get(id(out))
     return out | {"period": period_view(find(sid), market, out, raw, period)}
 
 
@@ -1341,15 +1344,21 @@ def _from_job(sid: str, market: str) -> dict:
         hit = _files.get((sid, market))
         if hit and hit[0] == mt:
             return hit[1]
-    saved = pickle.loads(p.read_bytes())
-    out = saved["out"]
+    out = pickle.loads(p.read_bytes())["out"]
+    # only the answer stays in memory: the rows it was built from (every trade of every strategy × market) are read
+    # from the same file again when a report period asks for them (_raw_from_job). Keeping them made a chart page
+    # grow 33 → 219 MB on the T40 (doc 96 §7, 11 Dec 2026).
     with _lock:
-        old = _files.get((sid, market))
-        if old:
-            _raws.pop(id(old[1]), None)
         _files[(sid, market)] = (mt, out)
-        _raws[id(out)] = saved.get("raw")
     return out
+
+
+def _raw_from_job(sid: str, market: str):
+    import pickle  # noqa: PLC0415 - written only by our own job, never from outside
+    try:
+        return pickle.loads(stats_path(sid, market).read_bytes()).get("raw")
+    except FileNotFoundError:
+        return None
 
 
 def _detail_cached(sid: str, market: str, live_dir: Path | None, live_all: dict | None, journal=None) -> dict:

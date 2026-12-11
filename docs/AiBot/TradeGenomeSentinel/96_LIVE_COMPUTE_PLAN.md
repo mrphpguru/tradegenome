@@ -163,3 +163,13 @@ Sharing values AFTER the parse made memory worse (fragmentation): it must happen
 ### 7.1 · Live result contract
 
 Moved to doc 110 §2 (10 Dec 2026, owner "Plan yes"): one contract for the thin page and the shared strategy runner.
+
+### 7.2 · Why the thin page grew 33 → 219 MB (11 Dec 2026) and the fix
+
+The page serves the Strategies page, and `tracker._from_job` kept, for every strategy × market answer it read, the
+pickled rows it was built from (`_raws`, every trade and live record) next to the answer — only report periods need
+them. Fixed: the page keeps only the answer; a period request reads the rows again from the same job file
+(`tracker._raw_from_job`). Not measurable in the cloud copy (its stats files total 405 KB; the T40's hold the live
+records), so the retry measures it: start the page with `TG_TRACEMALLOC=1` (systemd drop-in `Environment=`) and read
+`/api/debug/memory` (top lines holding memory) at 0 and 15 min. Gate unchanged: page + worker ≤ the single viewer.
+Also: `feedguard restart-viewers` no longer waits out its deadline when a restart came back between two looks.
