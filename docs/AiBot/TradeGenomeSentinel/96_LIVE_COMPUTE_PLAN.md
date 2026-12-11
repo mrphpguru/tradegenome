@@ -146,6 +146,17 @@ Sharing values AFTER the parse made memory worse (fragmentation): it must happen
     (3) `sudo systemctl enable --now sentinel@compute-<m>`, wait for `curl 127.0.0.1:<worker_port>/api/live/status` LIVE;
     (4) `feedguard restart-viewers <m>`; (5) measure `ps -o rss` of both against the viewer's RSS before; keep only if
     page + worker ≤ viewer before. Undo: empty the list, `feedguard restart-viewers <m>`, `systemctl disable --now sentinel@compute-<m>`.
+- **Crude switched and ROLLED BACK, 11 Dec 2026 07:18–07:40 IST (owner "crude switch yes"; memory gate failed).**
+  Before: one crude viewer 1,179 MB (running ~10 h), 6.6 s CPU/min, worst live view 1.0 s. Worker up 07:18 (LIVE
+  and first build in ~1.5 min), page restarted 07:20 (33 MB, live in 35 s). Chart, Story, replay day, alerts levels,
+  Telegram cards (alerts job) and `md:live:cl` (seq 13+) all worked through the page. The Feed Guard needed its own restart
+  (07:31) to watch the worker instead of the page. After 18 min: worker 1,104 MB + 7.7 s CPU/min, page 219 MB + 0.1 s,
+  together **1,323 MB > 1,179 MB**: gate failed, rolled back by the steps above (list emptied 7e84fb9f, crude viewer
+  rebuilt 07:37, `compute-cl` disabled 07:39, health ok). Findings: (1) the worker alone is about the old viewer's
+  size, so the split saves nothing until the page is truly thin; (2) the page grew 33 → 219 MB in 15 min while serving
+  (Strategies answers read from the stats job, the market sheet cache, forwarded 0.5 MB live views): measure what the
+  page holds before trying again; (3) the `restart-viewers` CLI waits out its deadline when a viewer is back within one
+  10 s poll (it never sees "restarting"), the restart itself is fine.
 - Rejected: fork + copy-on-write (refcounts copy the pages), page as a pure proxy (requests still wait on the build),
   numeric arrays for bars (every engine reads `Bar`; B1–B4 shrink the build anyway).
 
