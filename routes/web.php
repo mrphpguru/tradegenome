@@ -384,9 +384,10 @@ Route::post('/logout', function (Logout $logout) {
 
 require __DIR__.'/auth.php';
 
-// Public strategy lab (doc 111): education only, read from Sentinel's published files; no sign-in. Visitors' writes
-// (guesses, votes, flags, challenge answers) are throttled per address.
-Route::prefix('lab')->name('publiclab.')->middleware('throttle:60,1')->group(function () {
+// Public strategy lab (doc 111): education only, read from Sentinel's published files; no sign-in. Page reads get a
+// wide per-address limit (many Indian mobile phones share one address); visitors' writes go through Livewire and are
+// limited per visitor and per address in Livewire/PublicLab/Concerns/LimitsVisitorWrites.
+Route::prefix('lab')->name('publiclab.')->middleware('throttle:600,1')->group(function () {
     Route::get('/', PublicLabHome::class)->name('home');
     Route::get('/replay/{market}/{id}/{entryMs}', LabReplayController::class)
         ->whereNumber('entryMs')->name('replay');

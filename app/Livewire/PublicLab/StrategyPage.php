@@ -8,6 +8,7 @@ use App\Domain\PublicLab\DTOs\LabStrategyPage;
 use App\Domain\PublicLab\Repositories\Contracts\LabEngagementRepository;
 use App\Domain\PublicLab\Repositories\Contracts\LabSnapshotRepository;
 use App\Domain\PublicLab\Support\Visitor;
+use App\Livewire\PublicLab\Concerns\LimitsVisitorWrites;
 use InvalidArgumentException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -17,6 +18,8 @@ use Livewire\Component;
 #[Layout('layouts.lab')]
 class StrategyPage extends Component
 {
+    use LimitsVisitorWrites;
+
     #[Locked]
     public string $market;
 
@@ -44,7 +47,9 @@ class StrategyPage extends Component
 
     public function guess(bool $holdsUp, RecordPrediction $record): void
     {
-        $record($this->page()->key(), Visitor::id(request()), $holdsUp, $this->winBand);
+        if ($this->writeAllowed()) {
+            $record($this->page()->key(), Visitor::id(request()), $holdsUp, $this->winBand);
+        }
     }
 
     public function flag(FlagRuleStep $flag): void
@@ -57,6 +62,11 @@ class StrategyPage extends Component
             'flagTime' => ['nullable', 'regex:/^\d{1,2}(:\d{2}){1,2}$/'],
             'flagCredit' => ['nullable', 'string', 'max:40'],
         ]);
+        if (! $this->writeAllowed()) {
+            $this->addError('flagSays', 'Too many flags from here in a minute. Try again shortly.');
+
+            return;
+        }
         try {
             $flag($page->key(), $page->version, $this->flagStep, $this->flagSays, $this->flagTime ?: null, $this->flagCredit ?: null, Visitor::id(request()));
         } catch (InvalidArgumentException $e) {

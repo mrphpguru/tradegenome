@@ -7,6 +7,7 @@ use App\Domain\PublicLab\DTOs\LabStrategyPage;
 use App\Domain\PublicLab\Enums\ChallengeChoice;
 use App\Domain\PublicLab\Repositories\Contracts\LabSnapshotRepository;
 use App\Domain\PublicLab\Support\Visitor;
+use App\Livewire\PublicLab\Concerns\LimitsVisitorWrites;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -18,6 +19,8 @@ use Livewire\Component;
 #[Layout('layouts.lab')]
 class TradeStory extends Component
 {
+    use LimitsVisitorWrites;
+
     #[Locked]
     public string $market;
 
@@ -43,7 +46,7 @@ class TradeStory extends Component
     public function answer(string $choice, RecordChallengeAnswer $record): array
     {
         $pick = ChallengeChoice::tryFrom($choice);
-        if (! $pick) {
+        if (! $pick || ! $this->writeAllowed()) {
             return ['total' => 0, 'take_pct' => null];
         }
 

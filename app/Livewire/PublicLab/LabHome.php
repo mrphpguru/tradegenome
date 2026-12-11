@@ -7,6 +7,7 @@ use App\Domain\PublicLab\Actions\VoteForTestRequest;
 use App\Domain\PublicLab\Repositories\Contracts\LabEngagementRepository;
 use App\Domain\PublicLab\Repositories\Contracts\LabSnapshotRepository;
 use App\Domain\PublicLab\Support\Visitor;
+use App\Livewire\PublicLab\Concerns\LimitsVisitorWrites;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -15,6 +16,8 @@ use Livewire\Component;
 #[Layout('layouts.lab')]
 class LabHome extends Component
 {
+    use LimitsVisitorWrites;
+
     #[Url(as: 'market')]
     public string $market = '';
 
@@ -33,6 +36,11 @@ class LabHome extends Component
             'requestUrl' => ['required', 'url:https', 'max:500'],
             'creditName' => ['nullable', 'string', 'max:40'],
         ]);
+        if (! $this->writeAllowed()) {
+            $this->addError('requestUrl', 'Too many requests from here in a minute. Try again shortly.');
+
+            return;
+        }
         $request = $submit($this->requestUrl, Visitor::id(request()), $this->creditName ?: null);
         $this->reset('requestUrl', 'creditName');
         $this->requestDone = $request->wasRecentlyCreated
@@ -42,7 +50,9 @@ class LabHome extends Component
 
     public function vote(int $requestId, VoteForTestRequest $vote): void
     {
-        $vote($requestId, Visitor::id(request()));
+        if ($this->writeAllowed()) {
+            $vote($requestId, Visitor::id(request()));
+        }
     }
 
     public function render(LabSnapshotRepository $snapshots, LabEngagementRepository $lab)

@@ -113,6 +113,18 @@ class LabPagesTest extends TestCase
         $this->getJson('/lab/replay/gold/asiafvg/1760100000000')->assertNotFound();
     }
 
+    public function test_visitor_writes_are_limited_per_visitor_but_reading_is_not(): void
+    {
+        $c = Livewire::withCookie(Visitor::COOKIE, (string) Str::uuid())->test(TradeStory::class, ['market' => 'gold', 'id' => 'asiafvg', 'entryMs' => 1764900000000]);
+        for ($i = 0; $i < TradeStory::WRITES_PER_VISITOR; $i++) {
+            $this->assertSame(1, $c->call('answer', 'take')->effects['returns'][0]['total']);
+        }
+        $this->assertSame(0, $c->call('answer', 'take')->effects['returns'][0]['total']);
+        for ($i = 0; $i < 70; $i++) {
+            $this->get('/lab/gold/asiafvg')->assertOk();
+        }
+    }
+
     public function test_a_rule_flag_is_public_as_under_review_and_links_are_refused(): void
     {
         Livewire::test(StrategyPage::class, ['market' => 'gold', 'id' => 'asiafvg'])
