@@ -1,0 +1,51 @@
+"""Public lab publisher (doc 111).
+
+    python -m bots.tradegenome_sentinel.publiclab build   write the files once (storage/bot-sentinel/public)
+    python -m bots.tradegenome_sentinel.publiclab run     the job: rebuild when a strategy's numbers or the registry change,
+                                                          and once an hour (the lag window moves on by itself)
+"""
+from __future__ import annotations
+
+import json
+import sys
+import time
+
+from bots.tradegenome_sentinel.publiclab import publish
+from bots.tradegenome_sentinel.strategies import tracker
+
+EVERY_S = 300
+FULL_S = 3600
+
+
+def fingerprint() -> tuple:
+    files = sorted(tracker.STATS_DIR.glob("*.pickle")) + [tracker.REGISTRY, publish.CONFIG]
+    return tuple((p.name, p.stat().st_mtime_ns) for p in files if p.exists())
+
+
+def run() -> None:
+    last, last_full = None, 0.0
+    while True:
+        fp = fingerprint()
+        if fp != last or time.time() - last_full >= FULL_S:
+            try:
+                r = publish.build()
+                print(time.strftime("%H:%M:%S"), f"published {len(r['written'])}, refused {r['refused']}", flush=True)
+                last, last_full = fp, time.time()
+            except Exception as e:  # noqa: BLE001 - keep the last files; try again next round
+                print(f"publish failed: {type(e).__name__}: {e}"[:300], file=sys.stderr, flush=True)
+        time.sleep(EVERY_S)
+
+
+def main(argv: list[str]) -> int:
+    if argv[:1] == ["build"]:
+        print(json.dumps(publish.build(), ensure_ascii=False, indent=1))
+        return 0
+    if argv[:1] == ["run"]:
+        run()
+        return 0
+    print(__doc__)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

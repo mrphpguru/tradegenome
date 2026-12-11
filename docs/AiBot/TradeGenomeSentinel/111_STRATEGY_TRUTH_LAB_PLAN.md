@@ -189,3 +189,33 @@ Decided 11 Dec 2026 (owner, "we will tag that"): the lag is **30 days**, and eve
 Decided 11 Dec 2026 (owner, 15:47 IST): **mockup 111 approved; build wave 1** (§5 steps 1–3 first wave). "Design rule
 must follow by tradegenome. Coding structure also must follow so follow the doc": DS-1, SC-1, CODING_STANDARDS apply.
 Split: Sentinel publisher + `contracts/public_lab.schema.json` (T40 session); Laravel public section (this thread).
+
+## 8 · Built: wave 1, Sentinel side (11 Dec 2026, owner "Yes approved … Build wave 1 … follow the doc")
+
+Owner, 11 Dec 2026: **no minimum number of paper trades** before a strategy is shown (no "Too early" gate); the
+numbers are shown as they are, with their count.
+
+- **Contract** `contracts/public_lab.schema.json` (v1): `index.json`, `strategy/<id>__<market>.json`,
+  `replay/<id>__<market>__<entry ms>.json`. The Laravel public section reads only these files.
+- **Config** `config/public_lab.json`: lag per venue (NSE / MCX 30 days, CoinDCX 1 day), tag labels, the SEBI circular
+  link (+ NSE copy), the disclaimer, the forbidden words, replay limits. Changing it is an owner decision.
+- **Publisher** `bots/tradegenome_sentinel/publiclab/` (`publish.py`, `guard.py`, `python -m … publiclab build|run`;
+  job `public-lab` in `sentinel_job.py`, not enabled yet). It reads the registry, the strategy-stats answers
+  (doc 110 §4), the stored 1-minute bars and the viewer's `/api/story`, never changes them. It writes:
+  - closed paper trades older than the venue's lag;
+  - test numbers in R and points (no USD, no quantities, no real trades);
+  - the rule sheet;
+  - up to 30 replays per strategy x market (1-minute bars that contain the setup and the entry; the engine's story
+    stripped of notes and positions; `pause_ms` = the entry, for the challenge).
+
+  A strategy with a forbidden word anywhere is not written ("refused"). Options strategies (rsi5232) stay off in
+  wave 1.
+- **Trial on the T40's data 11 Dec (read-only, to a scratch folder):** 11 strategy x market files, 143 replays,
+  3.4 MB, 0 refused; every replay contains its entry. Tests: `tests/test_sentinel_publiclab.py` (lag 1 day / 30 days,
+  no owner money, words, contract fields, options off).
+- **Next:**
+  - the Laravel public section (pages from mockup 111, request + vote, predict first, the challenge, share cards,
+    rule flags);
+  - a push of `storage/bot-sentinel/public` to the public host (one app-map entry);
+  - enabling the `public-lab` job: owner yes, with the host.
+

@@ -21,6 +21,9 @@ paper and replay (doc 111, mockup 111). "I do not want to go any legal issue so 
   old** (SEBI circular 8 May 2026, in force 1 Jul 2026, replaced the Jan 2025 3-month rule; owner may keep 3 months as
   margin). CoinDCX perps: one day. Lawyer to confirm before launch.
 
+- Publisher BUILT 11 Dec (doc 111 §8): `publiclab/` writes index / strategy / replay JSON per contract
+  `contracts/public_lab.schema.json`; lags, labels, words in `config/public_lab.json`; owner: no minimum paper trades.
+
 **Why:** owner wants viewers and to save people money without legal exposure.
 **How to apply:** check every public feature against doc 111 §6 before building; anything that looks like advice or a
 signal needs the owner's explicit decision.

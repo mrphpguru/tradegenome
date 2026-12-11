@@ -1,0 +1,15 @@
+{
+  "about": "The public strategy lab (doc 111): what the publisher (bots/tradegenome_sentinel/publiclab) may put on the public site. Education only (doc 111 §6, memory truth-lab). Changing a lag or the words here is an owner decision recorded in doc 111.",
+  "lag_days": {"nse": 30, "mcx": 30, "coindcx": 1},
+  "lag_label": {
+    "nse": "NSE data · shown 30+ days late (SEBI education rule) · education only",
+    "mcx": "MCX data · shown 30+ days late (SEBI education rule) · education only",
+    "coindcx": "Paper trade · shown 1 day late · education only"
+  },
+  "rule_link": "https://www.sebi.gov.in/legal/circulars/may-2026/norms-for-sharing-and-usage-of-price-data-for-educational-purposes_101293.html",
+  "rule_link_backup": "https://nsearchives.nseindia.com/content/circulars/COMP74156.pdf",
+  "disclaimer": "Educational record of past tests. Not investment advice. Past results do not predict future results. Fees and slippage as stated.",
+  "forbidden_words": ["should", "recommend", "recommended", "buy now", "sell now", "guaranteed", "guarantee", "sure-shot", "sure shot", "best", "safe", "high accuracy", "can't lose", "risk-free", "you must", "take this trade"],
+  "max_replays_per_market": 30,
+  "max_replay_minutes": 600
+}
