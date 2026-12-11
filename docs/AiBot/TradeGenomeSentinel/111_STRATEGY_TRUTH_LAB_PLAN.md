@@ -214,8 +214,26 @@ numbers are shown as they are, with their count.
   3.4 MB, 0 refused; every replay contains its entry. Tests: `tests/test_sentinel_publiclab.py` (lag 1 day / 30 days,
   no owner money, words, contract fields, options off).
 - **Next:**
-  - the Laravel public section (pages from mockup 111, request + vote, predict first, the challenge, share cards,
-    rule flags);
   - a push of `storage/bot-sentinel/public` to the public host (one app-map entry);
   - enabling the `public-lab` job: owner yes, with the host.
+
+## 9 · Built: wave 1, Laravel side (11 Dec 2026)
+
+Mockup 111 v2 (owner 11 Dec: "no need to make so long page, use modern pop up, model, side drawer"): the answer on
+one screen, every deeper part one tap away. Built as the public section `/lab` (no sign-in), DS-1 tokens only.
+
+| Piece | Where |
+|---|---|
+| Read the published files (contract v1; only listed replays; no path escape; a file of another version is ignored) | `app/Domain/PublicLab/Repositories/File/FileLabSnapshotRepository.php`, folder from `config/public_lab.php` (`PUBLIC_LAB_SNAPSHOTS`, default `storage/bot-sentinel/public`) |
+| Visitor actions: test requests + votes, guess first, "Would you take it?" answers, rule-step flags | `app/Domain/PublicLab/{Actions,Models}`, `EloquentLabEngagementRepository`, migration `2026_12_11_160000_create_public_lab_engagement_tables`. Visitors are anonymous: a random cookie stored as a keyed hash (`Support/Visitor`); no user_id, IP or account. Notes refuse links, group invites, handles and phone numbers (`Support/VisitorText`) |
+| Pages | `app/Livewire/PublicLab/{LabHome,StrategyPage}`, views `resources/views/livewire/public-lab/`, layout `layouts/lab`, components `components/tg/lab-{top,overlay,tag}`, `resources/css/lab.css`, `resources/js/lab.js` (overlays + the one replay / challenge player, canvas from the replay's bars and story) |
+| Guess first | the result (numbers, curve, test record, leaderboard row) stays locked until the visitor guesses; then their guess vs the crowd |
+| Tests | `tests/Feature/PublicLab/` (17): reader, pages, the words guard (config/public_lab.json + the project's words, on the rendered pages), delay tag + SEBI link + disclaimer on every page |
+
+Shown in wave 1 only what contract v1 carries. **Contract v2 needed** (publisher side) for the rest of mockup 111 v2:
+the verdict (held up / did not / only in …), "random entries did worse in X %", other markets, the backtest equity
+curve, versions with their results, source video times per rule step, the "Still fails if…" and "Try it yourself"
+grids, the next session time. Until then the page says "gained / lost in the test" from the backtest net R.
+Wave 2 (accounts): follow, streaks and levels, discussion, concepts + quizzes, face-off, creator claim.
+The design check (`design/check.py`, T40 tree) runs on `/lab` before it goes public.
 

@@ -28,3 +28,4 @@ paper and replay (doc 111, mockup 111). "I do not want to go any legal issue so 
 **How to apply:** check every public feature against doc 111 §6 before building; anything that looks like advice or a
 signal needs the owner's explicit decision.
 - 11 Dec 2026 (owner): Indian lag = 30 days, and every public Indian item shows a tag "shown 30 days late (SEBI rule)" + newest bar date.
+- Laravel public section BUILT 11 Dec (doc 111 §9): `/lab`, `app/Domain/PublicLab` (NOT `app/Livewire/Lab`, which is the old admin Strategy Lab), route names `publiclab.*`. Owner wants short pages: drawers / pop-ups, minimum scroll. Contract v2 (verdict, random %, grids, versions) still to add on the publisher side.

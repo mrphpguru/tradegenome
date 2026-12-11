@@ -9,6 +9,7 @@ without the owner's yes.
 Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_trader_os_preview.md`.
 
 ## Active now
+- **11 Dec: public strategy lab (doc 111) wave 1 BUILT both sides, not public.** Sentinel publisher (job `public-lab`, not enabled) + Laravel `/lab` (doc 111 §8–9). Next: owner OK on mockup v2; contract v2 fields; Hetzner cleanup + deploy + tradegenome.in.
 - **11 Dec: crude W2 switch tried and rolled back** (memory gate 1,323 > 1,179 MB, doc 96 §7); next: find why the thin page grows to 219 MB before retrying. Gold Asian sweep/MSS/FVG: 1M failed on all T40 history (9 Jan–10 Dec 2026, the longest there is); the 5M reading is live on paper from 11 Dec (doc 111).
 
 - 10 Dec 22:46 IST (owner "Plan yes"): doc 110 strategy factory. Step 1 = Strategies numbers only on trade close, out of every viewer. Speed rule (memory `speed-rule`) binds every agent.
