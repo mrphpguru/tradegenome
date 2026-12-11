@@ -158,3 +158,5 @@ nothing.
 2. Paper trades before a verdict leaves "Too early" (proposal: 30 trades).
 3. Public delay for live paper (proposal: shown after the trade closes).
 4. ~~Site name~~ DECIDED 11 Dec 2026 (owner): **tradegenome.in** (lab at lab.tradegenome.in or /lab).
+
+Decided 11 Dec 2026 (owner): host **Hetzner now**, moving later to a small **India-based server**. So the public host is one entry in the app map (memory `feedback-no-hardcoded-hosts`); moving = new host entry + DNS, the T40 publisher unchanged.
