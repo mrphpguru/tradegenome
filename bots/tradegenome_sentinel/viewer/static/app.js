@@ -4984,14 +4984,18 @@ const TICK_POLL_MS = 500, TICK_PAINT_MS = 250, TICK_INFO_MS = 1000, TICK_TIMEOUT
 
 function tickFresh() { return !!S.tick.st && S.mode === "live" && LiveTick.fresh(S.tick.st, S.tick.connected, Date.now()); }
 
-// The polled feed always runs underneath. Tapping the pill goes back to it alone, as it was before the live price
-// (grey forming candle included), and back again; each browser remembers its choice.
+// The polled feed always runs underneath. Tapping the pill / ⚡ goes back to it alone, as it was before the live price
+// (grey forming candle included), and back again. The choice lasts only while this page is open: every chart opens
+// with the live price on (owner 11 Dec 2026: an accidental tap on the ⚡ inside the LIVE chip was remembered for good
+// and the candles only jumped every 10 s). The old remembered "off" is cleared.
 const TICK_KEY = "sentinel.livePrice", tickUrlOff = () => new URLSearchParams(location.search).get("ticks") === "0";
-function tickChosenOff() { try { return localStorage.getItem(TICK_KEY) === "off"; } catch { return false; } }
+try { localStorage.removeItem(TICK_KEY); } catch { /* private mode */ }
+let tickOffNow = false;
+function tickChosenOff() { return tickOffNow; }
 
 function tickToggle() {
   const off = !tickChosenOff();
-  try { off ? localStorage.setItem(TICK_KEY, "off") : localStorage.removeItem(TICK_KEY); } catch { /* private mode: this page only */ }
+  tickOffNow = off;
   tickStop();
   if (!off) tickStart();
   tickFallback();
