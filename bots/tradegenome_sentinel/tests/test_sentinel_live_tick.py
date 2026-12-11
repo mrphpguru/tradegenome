@@ -191,3 +191,12 @@ def test_a_missed_poll_keeps_the_live_price_only_the_viewer_ends_it():
     assert r == [True, False, False, True]
     src = (STATIC / "app.js").read_text(encoding="utf-8")
     assert "k.connected = LiveTick.connectedAfter(was, d)" in src
+
+
+def test_the_live_price_choice_is_not_remembered_every_chart_opens_live():
+    """Owner 11 Dec 2026: an accidental tap on the ⚡ inside the LIVE chip was stored in localStorage for good, so the
+    candles only jumped every 10 s. The choice now lasts while the page is open and the old stored "off" is cleared."""
+    src = (STATIC / "app.js").read_text(encoding="utf-8")
+    block = src[src.index("const TICK_KEY"):src.index("function tickStart")]
+    assert "localStorage.removeItem(TICK_KEY)" in block
+    assert "localStorage.setItem" not in block and "localStorage.getItem" not in block
