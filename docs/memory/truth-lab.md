@@ -1,0 +1,18 @@
+---
+name: truth-lab
+description: RULE 11 Dec 2026 (owner) — public Strategy Truth Lab is education only; read before any public page, video tooling or alerts for others
+metadata:
+  type: feedback
+---
+Owner 11 Dec 2026: build a public site that tests strategies from YouTube/social media on real data, shows results,
+paper and replay (doc 111, mockup 111). "I do not want to go any legal issue so no recommendation."
+
+- No recommendations, no buy/sell calls, no live signals to the public (public paper shown delayed / after close).
+- No paid alerts, no automation or copy-trading for other people.
+- Verdicts are past facts about a test ("held up / did not hold up"); disclaimer visible on every page.
+- Test published rules, never judge creators; link sources, no logos/thumbnails without permission.
+- Visitors never reach the T40: published snapshots on a separate host (doc 110 §7).
+
+**Why:** owner wants viewers and to save people money without legal exposure.
+**How to apply:** check every public feature against doc 111 §6 before building; anything that looks like advice or a
+signal needs the owner's explicit decision.

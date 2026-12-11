@@ -1,0 +1,98 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strategy Truth Lab · strategy page · mockup 111</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+<style>/* Mockup 111 (doc 111): one public strategy page. Token values copied from design/tokens.json for the mockup only. Numbers are the real Asia sweep FVG study (10 Dec 2026). */
+:root,[data-theme="dark"]{--bg:#0c0f15;--s1:#11151d;--s2:#171c26;--s3:#1e2431;--rule:#1d2330;--rule-2:#2a3141;--ink:#e7eaf0;--ink-2:#a1a9b8;--ink-3:#6f7889;--accent:#8b9cff;--accent-bg:rgba(139,156,255,.12);--go:#3ccf91;--go-bg:rgba(60,207,145,.12);--stop:#f06a6a;--stop-bg:rgba(240,106,106,.12);--hold:#f2b84b;--hold-bg:rgba(242,184,75,.12)}
+[data-theme="light"]{--bg:#f6f6f3;--s1:#fff;--s2:#f3f3ef;--s3:#ebebe6;--rule:#e6e5df;--rule-2:#d6d5ce;--ink:#15171c;--ink-2:#505663;--ink-3:#858a95;--accent:#4f5fe8;--accent-bg:rgba(79,95,232,.09);--go:#13915e;--go-bg:rgba(19,145,94,.09);--stop:#d23f3f;--stop-bg:rgba(210,63,63,.08);--hold:#b5791a;--hold-bg:rgba(181,121,26,.1)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Geist,system-ui,sans-serif}
+.mono{font-family:"Geist Mono",ui-monospace,monospace}.muted{color:var(--ink-3)}.ink2{color:var(--ink-2)}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--rule);background:var(--s1)}
+header b{font-size:16px}nav a{color:var(--ink-2);text-decoration:none;margin-left:14px}
+main{max-width:1100px;margin:0 auto;padding:16px;display:grid;gap:16px}
+.card{background:var(--s1);border:1px solid var(--rule);border-radius:12px;padding:16px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.badge{display:inline-block;padding:4px 10px;border-radius:999px;font-weight:600;font-size:13px}
+.no{background:var(--stop-bg);color:var(--stop)}.yes{background:var(--go-bg);color:var(--go)}.wait{background:var(--hold-bg);color:var(--hold)}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.stat{background:var(--s2);border-radius:8px;padding:10px 12px}.stat .v{font-size:20px;font-weight:600}.stat .l{font-size:12px;color:var(--ink-3)}
+.cols{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+ol{margin:0;padding-left:18px}li{margin:3px 0}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 8px;border-bottom:1px solid var(--rule);text-align:left}th{color:var(--ink-3);font-weight:500}
+.r{text-align:right}.dn{color:var(--stop)}.up{color:var(--go)}
+.curve{height:150px;background:var(--s2);border-radius:8px}
+.btn{border:1px solid var(--rule-2);background:var(--s2);color:var(--ink);border-radius:8px;padding:6px 12px;font:inherit;cursor:pointer}
+.note{border-left:3px solid var(--hold);background:var(--hold-bg);padding:10px 12px;border-radius:6px;font-size:13px}
+.vote{display:flex;gap:8px;flex-wrap:wrap}
+footer{max-width:1100px;margin:0 auto;padding:8px 16px 32px;color:var(--ink-3);font-size:12px}
+</style></head><body>
+<header><b>Strategy Truth Lab</b><nav><a href="#">Strategies</a><a href="#">Leaderboard</a><a href="#">Request a test</a><a href="#">How we test</a></nav></header>
+<main>
+<section class="card">
+  <div class="muted">Gold · 1 minute entries · Asian session · tested 10 Dec 2026 · version 0.1</div>
+  <h1>Asian session sweep → structure shift + FVG</h1>
+  <p class="ink2" style="margin:4px 0 10px">Source: a public YouTube video, "Gold Asian Session Strategy 2026" <a href="#" style="color:var(--accent)">(link)</a>. The video describes a 1:3 risk-to-reward setup.</p>
+  <span class="badge no">Did not hold up in this test</span>
+  <span class="muted" style="margin-left:8px">gold and silver, after fees</span>
+</section>
+
+<section class="card">
+  <h2>What happened in the test</h2>
+  <div class="grid">
+    <div class="stat"><div class="v mono dn">−11.5 R</div><div class="l">gold, all history, 138 trades</div></div>
+    <div class="stat"><div class="v mono dn">−17.4 R</div><div class="l">silver, same rules</div></div>
+    <div class="stat"><div class="v mono">75 %</div><div class="l">of random entries at the same risk did worse (95 % needed)</div></div>
+    <div class="stat"><div class="v mono">8–9 pts</div><div class="l">typical stop size; fees about 4–5 pts a round trip</div></div>
+  </div>
+  <div class="curve" style="margin-top:12px" aria-label="equity curve placeholder"></div>
+  <p class="muted" style="margin:6px 0 0">Equity curve in R, fees and slippage included. Grey band: 1,000 random-entry runs at the same risk.</p>
+</section>
+
+<div class="cols">
+<section class="card">
+  <h2>The rules we tested (written before testing)</h2>
+  <ol>
+    <li>Mark the high and low of the 4-hour candle before Asia (4–8 PM New York).</li>
+    <li>From 8 PM to midnight New York, wait for price to break that high or low.</li>
+    <li>On 1 minute, wait for a structure shift the other way that leaves a fair value gap.</li>
+    <li>Limit order at the gap; it must fill within minutes or no trade.</li>
+    <li>Stop beyond the sweep; target 3R; stop to break-even at 1R. One trade a day.</li>
+  </ol>
+  <p class="muted" style="margin:8px 0 0">12 variations were fixed in advance. The best one gained in the learning months (+19.9R) and lost in the check (−10.4R) and sealed months (−6.1R).</p>
+</section>
+<section class="card">
+  <h2>Cost of learning</h2>
+  <p style="margin:0 0 8px">Following these rules on gold for the tested period, risking 1 % a trade, after fees:</p>
+  <div class="stat"><div class="v mono dn">₹1,00,000 → ₹88,900</div><div class="l">a past result of this test, not a prediction</div></div>
+  <h2 style="margin-top:14px">Risk box</h2>
+  <table><tr><th>Longest losing streak</th><td class="r mono">9</td></tr><tr><th>Stops hit</th><td class="r mono">68 %</td></tr><tr><th>Fees as share of the stop</th><td class="r mono">≈ 55 %</td></tr></table>
+</section>
+</div>
+
+<section class="card">
+  <h2>Every trade, as a story</h2>
+  <table>
+    <tr><th>Date</th><th>Side</th><th class="r">Result</th><th></th></tr>
+    <tr><td class="mono">4 Nov 2026</td><td>Sell</td><td class="r mono up">+3.0 R</td><td class="r"><button class="btn">▶ Replay</button></td></tr>
+    <tr><td class="mono">5 Nov 2026</td><td>Buy</td><td class="r mono dn">−1.0 R</td><td class="r"><button class="btn">▶ Replay</button></td></tr>
+    <tr><td class="mono">6 Nov 2026</td><td>Sell</td><td class="r mono">0.0 R (break-even)</td><td class="r"><button class="btn">▶ Replay</button></td></tr>
+  </table>
+  <p class="muted" style="margin:6px 0 0">Replay opens the real chart and walks through the box, the sweep, the entry and the exit, step by step.</p>
+</section>
+
+<div class="cols">
+<section class="card">
+  <h2>Paper record</h2>
+  <span class="badge wait">Not on paper</span>
+  <p class="ink2" style="margin:8px 0 0">Strategies that do not hold up are not followed on paper. Trades of followed strategies appear here after they close.</p>
+</section>
+<section class="card">
+  <h2>Before you saw the result, the crowd guessed</h2>
+  <div class="grid"><div class="stat"><div class="v mono">62 %</div><div class="l">"it will hold up"</div></div><div class="stat"><div class="v mono">38 %</div><div class="l">"it won't"</div></div></div>
+  <div class="vote" style="margin-top:10px"><button class="btn">Share this result</button><button class="btn">Request a strategy</button></div>
+</section>
+</div>
+
+<p class="note">Educational record of a past test. Not investment advice and not a recommendation to buy or sell. Past results do not predict future results. Fees and slippage as stated. We test published rules, not people.</p>
+</main>
+<footer>Mockup 111 for doc 111. Numbers from the 10 Dec 2026 study except the illustrative trade rows, crowd guess, cost-of-learning and risk-box figures.</footer>
+</body></html>
