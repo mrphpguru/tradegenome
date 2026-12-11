@@ -214,3 +214,16 @@ def test_a_long_trade_replay_reaches_the_exit_and_keeps_the_first_step(tmp_path)
     assert last >= x, "the exit candle is inside"
     assert first <= e - 2 * 3600_000 - 3600_000 + 60_000, "an hour before the first numbered step is inside"
     assert rp["format"] == publish.REPLAY_FORMAT
+
+
+def test_the_story_frame_starts_and_ends_inside_the_published_bars(tmp_path):
+    """Owner 11 Dec 2026: the trade page opened on an empty chart: the story frame began hours before the first bar."""
+    e = NOW - 40 * DAY
+
+    def early(market, engine, entry_ms):
+        return {"frame": {"from_ms": e - 20 * 3600_000, "to_ms": e + 3600_000}, "steps": [{"phase": "entered", "ms": e}]}
+    publish.build(now_ms=NOW, out=tmp_path, cfg=CFG, conn=object(), answers=answers([trade(e, e + 1800_000)]), get_story=early,
+                  get_bars=bars, registry=reg())
+    rp = json.loads(next((tmp_path / "replay").glob("*.json")).read_text())
+    assert rp["story"]["frame"]["from_ms"] >= rp["bars"][0][0]
+    assert rp["story"]["frame"]["to_ms"] <= rp["bars"][-1][0] + 60_000
