@@ -175,7 +175,8 @@ class BusTicks:
             if self.last_id is None:
                 rows = list(reversed(self.r.xrevrange(key, count=FIRST_READ)))
             else:
-                rows = self.r.xrange(key, min=f"({self.last_id}", count=KEEP)
+                got = self.r.xread({key: self.last_id}, count=KEEP)  # entries after last_id (Redis 6.0: no "(" ranges)
+                rows = [e for _, entries in got or [] for e in entries]
             self.error = None
         except Exception as e:  # noqa: BLE001 - Redis away: the page falls back to the minute candles
             self.error = f"{type(e).__name__}: {e}"[:200]

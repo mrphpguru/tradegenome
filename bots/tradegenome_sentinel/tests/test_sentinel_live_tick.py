@@ -215,9 +215,11 @@ class FakeRedis:
         assert key == "md:ticks:NSE:NIFTY:INDEX"
         return list(reversed(self.rows))[:count]
 
-    def xrange(self, key, min, count):
-        after = int(min.lstrip("(").split("-")[0])
-        return [r for r in self.rows if int(r[0].split("-")[0]) > after][:count]
+    def xread(self, streams, count):  # the T40 runs Redis 6.0: no exclusive "(" ranges (live 11 Dec 2026)
+        (key, last), = streams.items()
+        assert key == "md:ticks:NSE:NIFTY:INDEX"
+        rows = [r for r in self.rows if int(r[0].split("-")[0]) > int(last.split("-")[0])][:count]
+        return [[key, rows]] if rows else []
 
 
 def test_bus_ticks_answer_like_the_coindcx_stream_and_go_quiet_after_30_s():
