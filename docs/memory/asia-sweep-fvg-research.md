@@ -34,6 +34,10 @@ BE that locks +0.1R after costs beats stop-at-entry (gives up 6 winners/16R, sav
 SL / kept target / re-entry (PREREGISTRATION_6, 32 cells) gave 0 candidates; best dev cell −27R later. Owner: keep
 researching, no paper/delete yet.
 
+11 Dec: second-sweep entry fails (too few trades); 16–20 box broken 98 % of sessions (not a real liquidity level);
+prior-day H/L level: all cells win Feb–Jun, all lose Jul–Nov. ~200 cells, all flip at end-June: needs longer gold
+history (more regimes) before any further reversal study.
+
 **Why:** third sweep-and-shift study with no edge (with [[smc-ob-ote-research]] and the 8 Dec Asia sweep → London
 reversal, [[asia-box-breakout]]): sweep reversal direction is a coin flip on gold; a 1M FVG entry does not fix it.
 **How to apply:** do not re-propose sweep → shift → FVG/OB entries on gold/silver without a genuinely new
