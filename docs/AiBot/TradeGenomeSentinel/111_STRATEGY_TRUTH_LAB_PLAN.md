@@ -16,7 +16,7 @@ The site is **education and published test results only.** It never tells anyone
 | Page | What it shows |
 |---|---|
 | **Strategy page** (one per strategy) | the claim as published (source link, the rules in the creator's words) · our written rules, fixed before testing · verdict badge · backtest · live paper record · every trade as a Replay story |
-| **Verdict badge** | one of: **Held up** · **Did not hold up** · **Too early** (fewer than N paper trades) · **Only in …** (one market / session). Facts, never advice |
+| **Verdict badge** | one of: **Held up** · **Did not hold up** · **Only in …** (one market / session). Facts, never advice |
 | **Backtest block** | trades, net R after fees and slippage, win rate, worst losing streak, max drawdown, equity curve, "random entries at the same risk did as well in X% of runs", the same rules on a second market |
 | **Cost of learning** | "following these rules for the tested period, after fees, would have changed ₹1,00,000 to ₹X" (a past fact, labelled as such) |
 | **Risk box** | typical stop size, fees as a share of the stop, longest losing streak, how often the stop was hit |
@@ -168,7 +168,9 @@ nothing.
 ## 7 · Open questions for the owner (later)
 
 1. ~~Public host~~ DECIDED 11 Dec 2026 (owner): **the existing Hetzner server first, then a small India-based server.** The T40 only publishes static snapshots to it. Before use, check the Hetzner server's disk and memory (TODO 0g: disk 95 %, OOM); the public site is static files + a small form store, so it needs little. Moving later = copy the files + change DNS.
-2. Paper trades before a verdict leaves "Too early" (proposal: 30 trades).
+2. ~~Paper trades before a verdict~~ DECIDED 11 Dec 2026 (owner: "No minimum criteria of papertrade"): **no minimum.**
+   The verdict comes from the backtest; the paper record shows beside it from its first trade, always with its count
+   ("paper: n = 4 so far", R9). There is no "Too early" badge.
 3. ~~Public delay~~ DECIDED 11 Dec 2026 (owner): one day later; Indian markets ≥ 30 days old per SEBI (owner chose 30 days, the current rule): §6.
 4. ~~Site name~~ DECIDED 11 Dec 2026 (owner): **tradegenome.in** (lab at lab.tradegenome.in or /lab).
 
@@ -183,3 +185,7 @@ records show trades older than the Indian lag only. The publisher enforces both 
 newer Indian price reaches a public snapshot).
 Decided 11 Dec 2026 (owner, "we will tag that"): the lag is **30 days**, and every public item carries the delay tag in §6
 (with the date of its newest bar).
+
+Decided 11 Dec 2026 (owner, 15:47 IST): **mockup 111 approved; build wave 1** (§5 steps 1–3 first wave). "Design rule
+must follow by tradegenome. Coding structure also must follow so follow the doc": DS-1, SC-1, CODING_STANDARDS apply.
+Split: Sentinel publisher + `contracts/public_lab.schema.json` (T40 session); Laravel public section (this thread).
