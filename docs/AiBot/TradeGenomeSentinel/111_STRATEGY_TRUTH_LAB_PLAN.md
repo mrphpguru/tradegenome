@@ -74,6 +74,10 @@ nothing.
 - **Language:** descriptive only (same spirit as the forbidden-vocabulary guards): no "guaranteed", "sure-shot",
   "best", "high accuracy".
 - **Comments:** moderated; posts that give tips or promote paid groups are removed.
+- **A forbidden-words test** on every public page and share image ("should", "recommend", "buy now", "sell now",
+  "guaranteed", "sure-shot", "best", "safe"), like the analytics vocabulary guards: the build fails on a hit.
+- **Takedown policy:** if a creator asks, we remove the quote and the link; our own test and its results stay.
+- **The owner's real trades and money are never public.** Only paper and backtest records are published.
 
 ## 7 · Open questions for the owner (later)
 
