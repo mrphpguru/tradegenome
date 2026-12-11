@@ -48,3 +48,11 @@ beats 78 %), P −0.4R; all win to June, lose after; silver all negative. Forwar
 reversal, [[asia-box-breakout]]): sweep reversal direction is a coin flip on gold; a 1M FVG entry does not fix it.
 **How to apply:** do not re-propose sweep → shift → FVG/OB entries on gold/silver without a genuinely new
 ingredient; the owner still chooses archive or delete (doc 81 §3). Fees were not the problem (median stop 7.6–9 pts).
+
+**11 Dec 5M (PREREGISTRATION_10) → LIVE ON PAPER (owner "Ok let's deploy, today data as paper live"):** the same
+frozen rules on 5M: grid5 #1 (13–17 NY box, other side of the box as target, FVG middle limit, BE lock +0.1R) passed on
+gold — 48 trades, +22.0R, PF 2.19, beats 99.7 %, halves +17.0/+5.0R, silver +2.8R. Weak: 3M −4.7R, 15M −4.6R, 5M candle
+start moved 1–4 min −4.5…+22R (avg +9.6R), crude +7.4R (not above random), natgas −9.3R. Live engine `alerts/asiafvg.py`
+(engine `asiafvg`, registry `asia-sweep-fvg`, doc 112), exact parity 48 / +21.95R; paper from 11 Dec IST, judge at ~30
+trades (~7 months). Research copied to the library entry; `exp/asia-sweep-fvg` not deleted yet (owner's yes needed).
+1M lesson stands: on 1M gold, costs (~1 pt a round trip) eat the whole edge of a ~10 pt stop.

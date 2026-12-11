@@ -16,7 +16,7 @@ BUTTON = {label.lower(): topic for label, topic in CATEGORIES}
 
 STRATEGY_WORDS = {"ema5": "ema5", "ema 5": "ema5", "snap": "ema5", "snapback": "ema5", "ema buy": "emabuy", "emabuy": "emabuy",
                   "ema34": "emabuy", "fvg": "ngfvg", "choch": "ngfvg", "trendline": "trend200", "trend200": "trend200",
-                  "ema200": "trend200", "f1": "trend200", "asia box": "asiabo", "asiabo": "asiabo", "asia": "asiabo",
+                  "ema200": "trend200", "f1": "trend200", "asia box": "asiabo", "asiabo": "asiabo", "asia": "asiabo", "asia sweep": "asiafvg", "asiafvg": "asiafvg", "sweep fvg": "asiafvg",
                   "news bracket": "newsbr", "newsbr": "newsbr", "bracket": "newsbr"}
 # first match wins; more specific topics first
 RULES: list[tuple[str, tuple[str, ...]]] = [

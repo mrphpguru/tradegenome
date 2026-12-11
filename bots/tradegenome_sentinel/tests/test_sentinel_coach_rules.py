@@ -7,7 +7,7 @@ import pytest
 from bots.tradegenome_sentinel.coach import rules as cr
 
 MARKETS = ["xau", "natgas", "xag", "cl", "btc", "eth"]
-LIVE = {"xau": ["ema5", "emabuy", "trend200", "asiabo", "newsbr"], "xag": ["ema5", "newsbr"], "natgas": ["ngfvg"], "cl": ["ngfvg"]}
+LIVE = {"xau": ["ema5", "emabuy", "trend200", "asiabo", "newsbr", "asiafvg"], "xag": ["ema5", "newsbr"], "natgas": ["ngfvg"], "cl": ["ngfvg"]}
 REPLAY = {"rules": {"xau:ema5": {"results": {
     "fixed": {"all": {"n": 640, "avg_r": -0.016}}, "rsteps_notarget": {"all": {"n": 640, "avg_r": -0.002}},
     "book50_rsteps": {"all": {"n": 640, "avg_r": -0.009}}, "book50_candle": {"all": {"n": 640, "avg_r": -0.039}}}}}}
@@ -23,7 +23,7 @@ def test_defaults_follow_the_registry_and_the_owner_decisions():
     assert d["default_plan"] == {"kind": "partial_trail", "style": "rsteps"} and d["atr_band"] == {"low": "0.6", "high": "2"}
     assert cr.clean(d, MARKETS, LIVE, MEAS) == d  # the defaults pass their own checks
     live = cr.live_engines()  # the real registry
-    assert live["xau"] == ["ema5", "emabuy", "trend200", "asiabo", "newsbr"] and live["xag"] == ["ema5", "newsbr"] and "btc" not in live
+    assert live["xau"] == ["ema5", "emabuy", "trend200", "asiabo", "newsbr", "asiafvg"] and live["xag"] == ["ema5", "newsbr"] and "btc" not in live
 
 
 def test_only_live_strategies_and_measured_exit_plans():
@@ -75,7 +75,7 @@ def test_a_new_instrument_uses_the_default_row():
     btc = cr.for_market(d, "btc")
     assert (btc["wallet"], btc["risk_pct"], btc["allowed"], btc["group"]) == ("INR", "0.5", [], "crypto")
     gold = cr.for_market(d, "xau")
-    assert gold["risk_pct"] == "0.75" and gold["group"] == "metals" and gold["allowed"] == ["ema5", "emabuy", "trend200", "asiabo", "newsbr"]
+    assert gold["risk_pct"] == "0.75" and gold["group"] == "metals" and gold["allowed"] == ["ema5", "emabuy", "trend200", "asiabo", "newsbr", "asiafvg"]
     assert cr.for_market(d, "newmarket")["group"] is None
 
 
@@ -88,7 +88,7 @@ def test_the_home_page_serves_and_saves_the_rules(tmp_path, monkeypatch):
     monkeypatch.setattr(balances, "BALANCES", tmp_path / "w.json")
     monkeypatch.setattr(balances.load, "__defaults__", (tmp_path / "w.json", None))
     v = server.coach_rules_view()
-    assert v["version"] == 0 and v["live"]["xau"] == ["ema5", "emabuy", "trend200", "asiabo", "newsbr"] and "ema5|xau" in v["options"]
+    assert v["version"] == 0 and v["live"]["xau"] == ["ema5", "emabuy", "trend200", "asiabo", "newsbr", "asiafvg"] and "ema5|xau" in v["options"]
     assert {m["key"] for m in v["markets"]} == {*MARKETS, "nifty"} and v["balances"]["stale"] and v["strategy_names"]["ema5"] == "EMA5 snap-back"
     rules = copy.deepcopy(v["rules"])
     rules["wallets"]["xag"] = {"wallet": "USDT", "risk_pct": "0.5"}

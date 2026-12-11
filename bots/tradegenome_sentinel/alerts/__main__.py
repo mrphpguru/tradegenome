@@ -21,7 +21,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from bots.tradegenome_sentinel import appmap  # noqa: E402
-from bots.tradegenome_sentinel.alerts import asiabo, cards, ema5, emabuy, engine, newsbr, ngfvg, notify, rsi5232, rsi5232_live, store, trend200  # noqa: E402
+from bots.tradegenome_sentinel.alerts import asiabo, asiafvg, cards, ema5, emabuy, engine, newsbr, ngfvg, notify, rsi5232, rsi5232_live, store, trend200  # noqa: E402
 from bots.tradegenome_sentinel.data.sessions import closed  # noqa: E402
 from bots.tradegenome_sentinel.decisions import core as decisions  # noqa: E402
 
@@ -114,7 +114,7 @@ def fire(m: store.Market, kind: str, title: str, text: str, url: str, root: Path
     return row
 
 
-BIAS_KINDS = ("ema5", "emabuy", "trend200", "ngfvg", "asiabo", "newsbr", "rsi5232")  # every strategy's setup (doc 106)
+BIAS_KINDS = ("ema5", "emabuy", "trend200", "ngfvg", "asiabo", "newsbr", "asiafvg", "rsi5232")  # every strategy's setup (doc 106)
 
 
 def setup_bias(m: store.Market, kind: str, title: str, card: dict, ids: dict, now: datetime | None, brief: dict | None = None) -> dict | None:
@@ -888,6 +888,83 @@ def pass_asiabo(m: store.Market, state: dict, s: dict, now: datetime, root: Path
     st["sent"] = sorted(sent)[-1000:]
 
 
+ASIAFVG_LATE = timedelta(minutes=10)  # an Asia sweep FVG message older than this is recorded, not pushed
+ASIAFVG_STEPS = {"box": "Box ready · watching for a sweep", "limit": "Limit ready · waiting for the fill", "ready": "IN THE TRADE",
+                 "+1R": "+1R · move SL", "result": "Result", "no trade": "No trade this session"}
+_asiafvg_seen: dict[str, int] = {}
+_asiafvg_newest: dict[str, int] = {}
+
+
+def pass_asiafvg(m: store.Market, state: dict, s: dict, now: datetime, root: Path, minutes=None) -> None:
+    """Asia sweep FVG 5M 1.0 (alerts/asiafvg.py, doc 112): one card a NY session — box ready (heads-up at 17:00 NY),
+    limit ready (the FVG limit, SL, TP), in the trade at the fill, +1R (move the SL), the result; no trade (silent).
+    Each message once (state asiafvg.sent); sessions whose box closed before the first pass are never sent."""
+    st = state.setdefault("asiafvg", {"sent": [], "started_ms": int(now.timestamp() * 1000)})
+    cfg = s.get("asiafvg") or {}
+    if not cfg.get("on", True):
+        return
+    now_ms = int(now.timestamp() * 1000)
+    if minutes is None and _asiafvg_seen.get(m.key) == now_ms // 60000:
+        return
+    minutes = asiafvg.minutes(now) if minutes is None else minutes
+    _asiafvg_seen[m.key] = now_ms // 60000
+    if not minutes:
+        return
+    newest = max(minutes)
+    if _asiafvg_newest.get(m.key) == newest:
+        return
+    _asiafvg_newest[m.key] = newest
+    bars = asiafvg.candles(minutes)
+    rows = asiafvg.book(bars, now_ms - 10 * 86_400_000)
+    trades = [asiafvg.trade(x) for x in rows if x["stage"] in ("open", "closed")]
+    st["trades"] = trades[-60:]
+    st["score"] = asiafvg.score([t for t in trades if (t.get("entry_ms") or 0) >= st["started_ms"]])
+    st["newest_minute"] = newest
+    st["today"] = {k: rows[-1].get(k) for k in ("day", "stage", "hi", "lo", "pending")} if rows else None
+    sent = set(st.get("sent") or [])
+
+    def send(step: str, x: dict, at_ms: int, text: str, levels, names=(), push: bool = True, **extra) -> None:
+        k = f"{x['key']}|{step}"
+        if k in sent:
+            return
+        sent.add(k)
+        st["sent"] = sorted(sent)  # before sending: never twice
+        side = {"long": "BUY", "short": "SELL", "buy": "BUY", "sell": "SELL"}.get(x.get("side") or (x.get("pending") or {}).get("side"), "")
+        fire(m, "asiafvg", f"TradeGenome · {m.label} {side + ' · ' if side and step != 'box' else ''}{asiafvg.NAME} {step}", text, None, root,
+             push=push and now_ms - at_ms <= ASIAFVG_LATE.total_seconds() * 1000, settings=s, now=now,
+             where=mark(m, at_ms, "5M", [v for v in levels if v is not None], [n for n, v in zip(names, levels) if v is not None]),
+             asiafvg_key=x["key"], event=step,
+             card={"id": f"asiafvg|{x['key'].split('|', 1)[1]}", "head": f"🟪 {m.label} · {asiafvg.NAME} · {x['day']}",
+                   "step": ASIAFVG_STEPS.get(step, step), "ready": step == "ready", "after": step in ("+1R", "result"),
+                   "end": "ended" if step == "no trade" else ("done" if step == "result" else None)}, **extra)
+
+    for x in rows:
+        if "hi" not in x or x["box_to"] < st["started_ms"]:
+            continue
+        if cfg.get("heads_up", True):
+            send("box", x, x["box_to"], asiafvg.box_text(m.label, x), [x["hi"], x["lo"]], ["Box high", "Box low"])
+        p = x.get("pending")
+        if p and now_ms < p["valid_to"]:
+            send(f"limit {p['fvg_ms']}", x | {"side": p["side"]}, p["fvg_ms"] + asiafvg.M5, asiafvg.limit_text(m.label, p),
+                 [p["entry"], p["stop"], p["target"]], ["Limit", "SL", "TP"])
+        if x["stage"] == "none":
+            if f"{x['key']}|box" in sent:
+                send("no trade", x, x["entry_end"], asiafvg.no_trade_text(m.label, x), [], push=False)
+            continue
+        if x.get("entry") is None:
+            continue
+        send("ready", x, x["entry_ms"], asiafvg.ready_text(m.label, x), [x["entry"], x["stop"], x["target"]], ["Entry", "SL", "TP"],
+             brief={"side": x["side"], "name": asiafvg.NAME, "entry": x["entry"], "stop": x["stop"], "target": x["target"], "dp": m.dp,
+                    "entry_note": "limit at the FVG middle", "tp_note": "the other side of the box",
+                    "exit": f"SL and TP on CoinDCX; at +1R move the SL to {x['be_px']:.2f}; close at {asiafvg.hm(x['exit_at'])} IST at the latest."})
+        if x.get("be_ms"):
+            send("+1R", x, x["be_ms"], asiafvg.be_text(m.label, x), [x["entry"], x["be_px"], x["target"]], ["Entry", "New SL", "TP"])
+        if x["stage"] == "closed":
+            send("result", x, x["exit_ms"], asiafvg.result_text(m.label, x, st["score"]), [x["entry"], x["exit"]], ["Entry", "Exit"],
+                 result=decisions.result_of_trade(asiafvg.trade(x)))
+    st["sent"] = sorted(sent)[-1000:]
+
+
 NEWSBR_LATE = timedelta(minutes=5)  # a news bracket message older than this is recorded, not pushed
 NEWSBR_STEPS = {"armed": "Release soon · levels next", "ready": "IN THE TRADE", "time exit": "Time exit now · close",
                 "result": "Result", "no trade": "No trade"}
@@ -1119,7 +1196,7 @@ def _rsi5232_cards(m: store.Market, st: dict, events: list[dict], s: dict, now: 
 
 def pass_market(m: store.Market, state: dict, now: datetime, get, root: Path = store.ROOT, trades=None,
                 levels=None, lots_view=None, ema5_minutes=None, emabuy_minutes=None, ngfvg_minutes=None,
-                trend200_minutes=None, asiabo_minutes=None, newsbr_minutes=None) -> dict:
+                trend200_minutes=None, asiabo_minutes=None, newsbr_minutes=None, asiafvg_minutes=None) -> dict:
     trades = trades or open_trades
     lots_view = lots_view or lot_view
     levels = levels or key_levels
@@ -1244,6 +1321,15 @@ def pass_market(m: store.Market, state: dict, now: datetime, get, root: Path = s
             if (state.get("newsbr") or {}).get("error") != err:
                 log(err, m.key, traceback.format_exc(limit=3))
             state.setdefault("newsbr", {})["error"] = err
+    if "asiafvg" in m.engines:
+        try:
+            pass_asiafvg(m, state, s, now, root, asiafvg_minutes)
+            state.setdefault("asiafvg", {})["error"] = None
+        except Exception as e:  # paper and by hand: its problem never stops the other alerts
+            err = f"Asia sweep FVG pass failed: {type(e).__name__}: {e}"[:200]
+            if (state.get("asiafvg") or {}).get("error") != err:
+                log(err, m.key, traceback.format_exc(limit=3))
+            state.setdefault("asiafvg", {})["error"] = err
     if "rsi5232" in m.engines:
         try:
             pass_rsi5232(m, state, s, now, root)

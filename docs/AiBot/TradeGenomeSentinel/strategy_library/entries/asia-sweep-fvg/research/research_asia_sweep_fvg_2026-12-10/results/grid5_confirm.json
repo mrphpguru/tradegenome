@@ -1,0 +1,80 @@
+[
+ {
+  "cell": {
+   "box": "D",
+   "reclaim": false,
+   "tp": "box",
+   "entry": "middle",
+   "be_mode": "lock",
+   "swing": 2
+  },
+  "gold_oos": {
+   "n": 53,
+   "net": -18.52,
+   "pf": 0.56,
+   "won": 30.2,
+   "no_best3": -37.01,
+   "beats": 16.1
+  },
+  "silver": {
+   "n": 103,
+   "net": -1.85,
+   "pf": 0.97,
+   "won": 54.4,
+   "no_best3": -22.43
+  },
+  "pass": false
+ },
+ {
+  "cell": {
+   "box": "A",
+   "reclaim": false,
+   "tp": "box",
+   "entry": "edge",
+   "be_mode": "entry",
+   "swing": 2
+  },
+  "gold_oos": {
+   "n": 70,
+   "net": -20.07,
+   "pf": 0.6,
+   "won": 20.0,
+   "no_best3": -35.23,
+   "beats": 22.6
+  },
+  "silver": {
+   "n": 130,
+   "net": -17.11,
+   "pf": 0.78,
+   "won": 20.0,
+   "no_best3": -36.28
+  },
+  "pass": false
+ },
+ {
+  "cell": {
+   "box": "D",
+   "reclaim": false,
+   "tp": "rr",
+   "entry": "edge",
+   "be_mode": "entry",
+   "swing": 2
+  },
+  "gold_oos": {
+   "n": 57,
+   "net": -12.58,
+   "pf": 0.69,
+   "won": 21.1,
+   "no_best3": -21.24,
+   "beats": 16.3
+  },
+  "silver": {
+   "n": 119,
+   "net": -13.93,
+   "pf": 0.78,
+   "won": 19.3,
+   "no_best3": -22.84
+  },
+  "pass": false
+ }
+]

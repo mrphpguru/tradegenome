@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Asia sweep FVG replay</title>
+<meta name="claude:search" content="A candle-by-candle replay of every backtest trade of a gold Asian-session sweep and 1-minute FVG rule. Pick a trade from the list, press play and watch the box, sweep, structure shift, FVG, entry and exit appear on a dark trading chart. Like a market replay or bar-by-bar backtest player.">
+<style>
+/* VOICE: calm trading terminal, facts only
+   IDEA: a broker's bar-replay mode
+   PICTURE: the chart itself, large, with numbered steps appearing as they happen
+   COLOUR and TYPE: aluminium/black ground, green/red candles, orange pointer; Geist
+   LAYOUT: chart + player on top, trade list below (beside it on wide screens) */
+@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap');
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#f6f6f7,#1c1d20);--ink:light-dark(#111,#eceef1);--mut:light-dark(#5d6066,#9a9ea6);--line:light-dark(#cfd1d5,#2c2e33);--up:light-dark(#0a7a3a,#3fbf7f);--dn:light-dark(#c0362c,#ff6b5e);--acc:#ff4f00;--blue:light-dark(#1f5fbf,#6fa8ff);--fvg:rgba(224,160,0,.28)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Geist,system-ui,sans-serif;overflow-x:clip}
+header{padding:14px max(3vw,14px) 6px}h1{font-size:22px;font-weight:600;margin:0}header p{margin:2px 0 0;color:var(--mut);font-size:13px}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:12px;padding:8px max(3vw,14px) 20px;max-width:1500px}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.fig{position:relative;height:clamp(320px,58vh,620px)}.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.now{padding:10px 14px;border-top:1px solid var(--line);min-height:48px;font-size:15px}
+.now b{color:var(--acc)}
+.ctl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px 14px;border-top:1px solid var(--line)}
+button,select{font:inherit;font-size:15px;min-height:40px;min-width:44px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:0 10px;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+input[type=range]{flex:1 1 160px;accent-color:var(--acc);height:40px}
+.clock{font-variant-numeric:tabular-nums;color:var(--mut);font-size:13px;white-space:nowrap}
+.side{display:flex;flex-direction:column}
+.side .top{padding:10px;display:grid;gap:6px;border-bottom:1px solid var(--line)}
+.sum{font-size:13px;color:var(--mut)}.sumt summary{cursor:pointer;font-weight:600;font-size:14px;padding:4px 0}.sumt td,.sumt th{padding:4px 6px}.sumt tr.cur td{background:var(--bg);font-weight:600}.nav{display:grid;grid-template-columns:1fr 1fr;gap:6px}.nav button{font-weight:600}.with{color:var(--up)}.against{color:var(--dn)}
+.list{overflow:auto;max-height:440px}
+table{border-collapse:collapse;width:100%;font-size:13px}td,th{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{position:sticky;top:0;background:var(--panel);color:var(--mut);font-weight:500}td:first-child,th:first-child{text-align:left}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--bg)}tbody tr.sel{outline:2px solid var(--acc);outline-offset:-2px}
+.pos{color:var(--up)}.mut{color:var(--mut);font-size:13px}.neg{color:var(--dn)}
+.steps{display:flex;flex-wrap:wrap;gap:4px 14px;padding:8px 14px;border-top:1px solid var(--line);font-size:13px;color:var(--mut)}
+.steps span.done{color:var(--ink)}.steps span.cur{color:var(--acc);font-weight:600}
+</style></head><body>
+<header><h1>Asia sweep → 1M shift + FVG · trade replay</h1>
+<p>Every backtest trade on gold, 19 Feb – 10 Nov 2026, candle by candle. Times in New York and IST. Research only: this rule failed its tests (REPORT.md).</p></header>
+<div class="wrap">
+<div class="card">
+<div class="fig"><canvas id="cv"></canvas></div>
+<div class="steps" id="steps"></div>
+<div class="now" id="now">Loading trades…</div>
+<div class="ctl">
+<button id="prevT" title="Previous trade">⏮</button>
+<button id="back" title="One candle back">−1</button>
+<button id="play" title="Play / pause">▶</button>
+<button id="fwd" title="One candle forward">+1</button>
+<button id="nextT" title="Next trade">⏭</button>
+<select id="speed" aria-label="Speed"><option value="600">0.5×</option><option value="300" selected>1×</option><option value="120">2.5×</option><option value="50">6×</option></select>
+<button id="toEntry">Jump to entry</button>
+<button id="toEnd">Show all</button>
+<input type="range" id="pos" min="0" max="0" value="0" aria-label="Candle">
+<span class="clock" id="clock"></span>
+</div>
+</div>
+<div class="card side">
+<div class="top">
+<select id="rule" aria-label="Rule"></select>
+<select id="filt" aria-label="Filter"><option value="all">All trades</option><option value="win">Winners</option><option value="loss">Losers</option><option value="buy">Buys</option><option value="sell">Sells</option><option value="with">With the bias</option><option value="against">Against the bias</option><option value="wait">Bias WAIT</option><option value="wrong">Losers: wrong from the start</option><option value="turned">Losers: went up, then stop</option><option value="hunted">Stopped, then target later</option></select>
+<div class="nav"><button id="prevT2">◀ Previous trade</button><button id="nextT2">Next trade ▶</button></div>
+<div class="sum" id="sum"></div>
+<details class="sumt" open><summary>Summary by filter</summary><table id="st"></table><p class="mut" id="stnote"></p></details>
+</div>
+<div class="list"><table><thead><tr><th>Day (NY)</th><th>Side</th><th>Bias</th><th>Exit</th><th>R</th></tr></thead><tbody id="tb"></tbody></table></div>
+</div>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d');
+let D=null,rule='0.1',list=[],ti=0,T=null,cur=0,timer=null;
+const STEPS=['Box','Sweep','Shift','FVG','Entry','Exit'];
+const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);
+const css=v=>{probe.style.color=`var(${v})`;return getComputedStyle(probe).color};
+const fmtT=(m,tz)=>new Date(m*60000).toLocaleTimeString('en-GB',{timeZone:tz,hour:'2-digit',minute:'2-digit'});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const rel=t=>t.bias.dir==='WAIT'?'':(t.bias.dir==='long')===(t.side==='buy')?'with':'against';
+const relTxt=t=>t.bias.dir==='WAIT'?'Wait':rel(t)==='with'?'With':'Against';
+const whyTxt={tp:'Target',sl:'Stop',be:'Break-even',time:'Time exit'};
+function stepAt(i){if(i>=T.exit)return 5;if(i>=T.fill)return 4;if(i>=T.fvg[0]+2&&i>=T.shift)return 3;if(i>=T.shift)return 2;if(i>=T.sweep)return 1;return 0}
+function nowText(i){
+  const sell=T.side==='sell',b=T.bars[i];
+  const s=stepAt(i);
+  if(s===0)return `<b>1 Box.</b> The 4H box before Asia is set: high ${T.box[0].toFixed(2)}, low ${T.box[1].toFixed(2)}. From 20:00 NY we wait for price to break one side.`;
+  if(s===1)return `<b>2 Sweep.</b> Price broke the box ${sell?'high':'low'}, so the rule looks only for a ${sell?'sell':'buy'}. It waits for a 1M candle to close ${sell?'below':'above'} the last swing ${sell?'low':'high'} (dotted).`;
+  if(s===2)return `<b>3 Shift.</b> A 1M candle closed ${sell?'below':'above'} ${T.swing[1].toFixed(2)}: the market structure shifted. Now it needs a fair value gap in that move.`;
+  if(s===3)return `<b>4 FVG.</b> The move left a gap ${T.fvg[1].toFixed(2)}–${T.fvg[2].toFixed(2)}. A ${sell?'sell':'buy'} limit waits at ${T.entry.toFixed(2)} for 5 minutes.`;
+  const biasLine=` <span class="mut">Bias at entry: <span class="${rel(T)}">${T.bias.dir==='WAIT'?'WAIT':T.bias.dir.toUpperCase()+' ('+rel(T)+' the trade)'}</span> · ${esc(T.bias.votes)}</span>`;
+  if(s===4){const sg=sell?-1:1,open=sg*(b[4]-T.entry)/T.risk;const be=T.be_i!=null&&i>T.be_i;
+    return `<b>5 In the trade.</b> ${sell?'Sold':'Bought'} at ${T.entry.toFixed(2)}, target ${T.tp.toFixed(2)} (3R). Now ${open>=0?'+':''}${open.toFixed(2)}R. `+
+    (be?`<b>1R reached: SL moved to break-even (${T.entry.toFixed(2)}).</b>`:T.be_at?`SL ${T.sl.toFixed(2)}; it moves to entry once price reaches 1R (${T.be_at.toFixed(2)}).`:`SL ${T.sl.toFixed(2)} (this rule has no break-even).`)+biasLine}
+  const P=T.path,why=P.kind?` <b>${esc(P.kind)}.</b>`:'';const best=` Best point in the trade: +${P.mfe.toFixed(2)}R.`;
+  const aft=P.after_stop==='target'?' After the stop, price reached the 3R target later that night, before 04:00 NY (the stop was hunted).':P.after_stop==='1R'?' After the stop, price reached +1R later that night, but not the target.':'';
+  return `<b>6 Result.</b> ${whyTxt[T.why]} at ${T.exit_px.toFixed(2)}: <span class="${T.r>=0?'pos':'neg'}">${T.r>=0?'+':''}${T.r.toFixed(2)}R</span> after fees.`+why+best+aft+biasLine;
+}
+function draw(){
+  if(!T)return;
+  const W=cv.clientWidth,H=cv.clientHeight,dpr=devicePixelRatio||1;
+  cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+  const n=Math.max(60,Math.min(140,Math.floor(W/7)));
+  const a=Math.max(0,cur-n+8),z=Math.min(T.bars.length-1,a+n-1);
+  const vis=T.bars.slice(a,cur+1);
+  let lo=Math.min(...vis.map(b=>b[3])),hi=Math.max(...vis.map(b=>b[2]));
+  const lv=[T.box[0],T.box[1]];const s=stepAt(cur);
+  if(s>=4)lv.push(T.sl,T.tp,T.entry);
+  for(const v of lv){if(v<hi+(hi-lo)*1.2&&v>lo-(hi-lo)*1.2){lo=Math.min(lo,v);hi=Math.max(hi,v)}}
+  const pad=(hi-lo)*0.08||1;lo-=pad;hi+=pad;
+  const R=62,L=6,Tp=10,B=24,cw=(W-L-R)/n;
+  const X=i=>L+(i-a+0.5)*cw,Y=p=>Tp+(hi-p)/(hi-lo)*(H-Tp-B);
+  ctx.font='11px Geist,system-ui';ctx.textBaseline='middle';
+  ctx.strokeStyle=css('--line');ctx.fillStyle=css('--mut');ctx.lineWidth=1;
+  const step=Math.pow(10,Math.floor(Math.log10((hi-lo)/5)));const st=[1,2,5,10].map(k=>k*step).find(k=>(hi-lo)/k<=7);
+  for(let p=Math.ceil(lo/st)*st;p<hi;p+=st){ctx.beginPath();ctx.moveTo(L,Y(p));ctx.lineTo(W-R,Y(p));ctx.stroke();ctx.fillText(p.toFixed(st<1?2:0),W-R+4,Y(p))}
+  for(let i=a;i<=z;i++){const m=T.t0+T.bars[i][0];if(m%15===0){ctx.fillText(fmtT(m,'America/New_York'),X(i)-14,H-12)}}
+  const hl=(y,c,dash,x0,lab)=>{if(y<lo||y>hi)return;ctx.strokeStyle=c;ctx.setLineDash(dash);ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(x0,Y(y));ctx.lineTo(W-R,Y(y));ctx.stroke();ctx.setLineDash([]);if(lab){ctx.fillStyle=c;ctx.fillRect(W-R,Y(y)-8,R,16);ctx.fillStyle='#fff';ctx.fillText(lab,W-R+3,Y(y))}};
+  const bl=s<4;hl(T.box[0],css('--mut'),[5,4],L,bl?'box H':'');hl(T.box[1],css('--mut'),[5,4],L,bl?'box L':'');
+  if(s>=1&&cur>=T.shift-1||s>=1){if(s>=1&&s<4){const sx=Math.max(L,X(T.swing[0]));ctx.strokeStyle='#8a5cd6';ctx.setLineDash([2,3]);ctx.beginPath();ctx.moveTo(sx,Y(T.swing[1]));ctx.lineTo(X(Math.min(cur,T.shift)),Y(T.swing[1]));ctx.stroke();ctx.setLineDash([])}}
+  if(s>=3){const x0=Math.max(L,X(T.fvg[0])-cw/2),x1=s>=4?X(T.fill):X(cur)+cw/2;ctx.fillStyle=css('--fvg');ctx.fillRect(x0,Y(T.fvg[2]),Math.max(2,x1-x0),Math.max(2,Y(T.fvg[1])-Y(T.fvg[2])))}
+  if(s>=4){const x0=Math.max(L,X(T.fill)),x1=X(Math.min(cur,T.exit));ctx.globalAlpha=.13;ctx.fillStyle=css('--dn');ctx.fillRect(x0,Math.min(Y(T.sl),Y(T.entry)),x1-x0+cw/2,Math.abs(Y(T.sl)-Y(T.entry)));ctx.fillStyle=css('--up');ctx.fillRect(x0,Math.min(Y(T.tp),Y(T.entry)),x1-x0+cw/2,Math.abs(Y(T.tp)-Y(T.entry)));ctx.globalAlpha=1;
+    const beOn=T.be_i!=null&&cur>T.be_i;
+    hl(T.r1,css('--mut'),[3,3],x0,'1R');hl(T.r2,css('--mut'),[3,3],x0,'2R');
+    if(beOn){ctx.globalAlpha=.35;hl(T.sl,css('--dn'),[4,4],x0,'');ctx.globalAlpha=1}else hl(T.sl,css('--dn'),[],x0,'SL');
+    hl(T.entry,css('--blue'),[],x0,beOn?'SL = BE':'Entry');hl(T.tp,css('--up'),[],x0,'3R TP')}
+  for(let i=a;i<=Math.min(cur,z);i++){const[,o,h,l,c]=T.bars[i];const col=c>=o?css('--up'):css('--dn');const x=X(i);ctx.strokeStyle=col;ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(x,Y(h));ctx.lineTo(x,Y(l));ctx.stroke();const bw=Math.max(1,cw*.62);ctx.fillRect(x-bw/2,Y(Math.max(o,c)),bw,Math.max(1,Math.abs(Y(o)-Y(c))))}
+  const pin=(i,num,above)=>{if(i<a||i>cur)return;const b=T.bars[i],x=X(i),y=above?Y(b[2])-14:Y(b[3])+14;ctx.fillStyle=css('--acc');ctx.beginPath();ctx.arc(x,y,9,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='600 11px Geist,system-ui';ctx.fillText(num,x,y+.5);ctx.textAlign='left';ctx.font='11px Geist,system-ui'};
+  const sell=T.side==='sell';
+  pin(T.sweep,2,sell);pin(T.shift,3,!sell);if(s>=3)pin(T.fvg[0]+1,4,sell);pin(T.fill,5,sell);if(T.be_i!=null&&cur>=T.be_i){const x=X(T.be_i),y=Y(T.r1);if(T.be_i>=a){ctx.fillStyle=css('--blue');ctx.fillRect(x-14,y-8,28,16);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.fillText('BE',x,y);ctx.textAlign='left'}}pin(T.exit,6,!sell);
+  const m=T.t0+T.bars[cur][0];
+  $('clock').textContent=`${fmtT(m,'America/New_York')} NY · ${fmtT(m,'Asia/Kolkata')} IST`;
+  $('now').innerHTML=nowText(cur);
+  $('steps').innerHTML=STEPS.map((x,k)=>`<span class="${k<s?'done':k===s?'cur':''}">${k+1} ${x}</span>`).join('');
+  $('pos').value=cur;
+}
+function setCur(i){cur=Math.max(0,Math.min(T.bars.length-1,i));draw();if(cur>=T.bars.length-1)stop()}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='▶';$('play').classList.remove('on')}
+function play(){if(timer){stop();return}if(cur>=T.bars.length-1)cur=0;$('play').textContent='⏸';$('play').classList.add('on');timer=setInterval(()=>setCur(cur+1),+$('speed').value)}
+function open(k){stop();ti=k;T=list[k];if(!T)return;$('pos').max=T.bars.length-1;cur=Math.max(0,T.sweep-25);
+  for(const tr of $('tb').rows)tr.classList.toggle('sel',+tr.dataset.k===k);
+  $('tb').rows[k]?.scrollIntoView({block:'nearest'});
+  try{history.replaceState(null,'','#r'+rule.replace('.','')+'-'+T.day)}catch(e){}
+  draw()}
+function fill(){
+  const f=$('filt').value;const all=D.rules[rule].trades;
+  list=all.filter(t=>f==='all'||(f==='win'&&t.r>0)||(f==='loss'&&t.r<=0)||t.side===f||(f==='wait'&&t.bias.dir==='WAIT')||((f==='with'||f==='against')&&rel(t)===f)||(f==='wrong'&&t.path.kind==='Wrong from the start')||(f==='turned'&&(t.path.kind||'').startsWith('Went'))||(f==='hunted'&&t.path.after_stop==='target'));
+  const net=all.reduce((s,t)=>s+t.r,0),w=all.filter(t=>t.r>0).length;
+  $('sum').textContent=`${all.length} trades · ${Math.round(100*w/all.length)}% won · net ${net>=0?'+':''}${net.toFixed(1)}R after fees · showing ${list.length}`;
+  summary(all);
+  $('tb').innerHTML=list.map((t,k)=>`<tr data-k="${k}"><td>${esc(t.day)}</td><td>${t.side==='sell'?'Sell':'Buy'}</td><td class="${rel(t)}">${relTxt(t)}</td><td>${esc(whyTxt[t.why])}</td><td class="${t.r>0?'pos':'neg'}">${t.r>0?'+':''}${t.r.toFixed(2)}</td></tr>`).join('');
+}
+function summary(all){
+  const g=[['all','All',all],['win','Winners',all.filter(t=>t.r>0)],['loss','Losers',all.filter(t=>t.r<=0)],['buy','Buys',all.filter(t=>t.side==='buy')],['sell','Sells',all.filter(t=>t.side==='sell')],
+    ['with','With the bias',all.filter(t=>rel(t)==='with')],['against','Against the bias',all.filter(t=>rel(t)==='against')],['wait','Bias WAIT',all.filter(t=>t.bias.dir==='WAIT')],['wrong','Wrong from the start',all.filter(t=>t.path.kind==='Wrong from the start')],['turned','Went up, then stop',all.filter(t=>(t.path.kind||'').startsWith('Went'))],['hunted','Stopped, then target later',all.filter(t=>t.path.after_stop==='target')]];
+  const f=$('filt').value;
+  $('st').innerHTML='<tr><th>Filter</th><th>Trades</th><th>Won</th><th>Net R</th></tr>'+g.map(([k,n,ts])=>{const net=ts.reduce((a,t)=>a+t.r,0),w=ts.filter(t=>t.r>0).length;
+    return `<tr class="${k===f?'cur':''}"><td>${n}</td><td>${ts.length}</td><td>${ts.length?Math.round(100*w/ts.length)+'%':'–'}</td><td class="${net>=0?'pos':'neg'}">${net>=0?'+':''}${net.toFixed(1)}</td></tr>`}).join('');
+  const ex={};for(const t of all){ex[t.why]=(ex[t.why]||0)+1}
+  $('stnote').textContent='Exits: '+Object.entries(ex).map(([k,n])=>`${whyTxt[k]} ${n}`).join(' · ')+'. Net R is after fees. Sells made money in Feb–Jun but lost from late June. A wider stop or a re-entry after a stop did not turn the stopped-then-target trades into profit (PREREGISTRATION_6).';
+}
+function fromHash(){const h=location.hash.match(/^#r(\d\d)-(\d{4}-\d\d-\d\d)$/);if(!h)return 0;const r=h[1][0]+'.'+h[1][1];if(D.rules[r]&&r!==rule){rule=r;$('rule').value=r;fill()}const k=list.findIndex(t=>t.day===h[2]);return k<0?0:k}
+$('tb').addEventListener('click',e=>{const tr=e.target.closest('tr');if(tr)open(+tr.dataset.k)});
+$('play').onclick=play;$('fwd').onclick=()=>{stop();setCur(cur+1)};$('back').onclick=()=>{stop();setCur(cur-1)};
+$('prevT2').onclick=()=>open(Math.max(0,ti-1));$('nextT2').onclick=()=>open(Math.min(list.length-1,ti+1));
+$('prevT').onclick=()=>open(Math.max(0,ti-1));$('nextT').onclick=()=>open(Math.min(list.length-1,ti+1));
+$('toEntry').onclick=()=>{stop();setCur(T.fill)};$('toEnd').onclick=()=>{stop();setCur(T.bars.length-1)};
+$('pos').oninput=e=>{stop();setCur(+e.target.value)};
+$('speed').onchange=()=>{if(timer){stop();play()}};
+$('rule').onchange=e=>{rule=e.target.value;fill();open(0)};$('filt').onchange=()=>{fill();open(0)};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='SELECT'||e.target.tagName==='INPUT')return;if(e.key===' '){e.preventDefault();play()}else if(e.key==='ArrowRight'){stop();setCur(cur+1)}else if(e.key==='ArrowLeft'){stop();setCur(cur-1)}});
+const ro=new ResizeObserver(()=>draw());ro.observe(cv);
+fetch('trades.json').then(r=>r.json()).then(d=>{D=d;$('rule').innerHTML=Object.entries(d.rules).map(([k,v])=>`<option value="${esc(k)}">${esc(v.label)}</option>`).join('');fill();open(fromHash())}).catch(()=>{$('now').textContent='Could not load trades.json.'});
+}
+</script>
+</body></html>

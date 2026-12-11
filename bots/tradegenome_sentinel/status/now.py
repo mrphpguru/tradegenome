@@ -27,7 +27,7 @@ WORDS = {"gold": "xau", "xau": "xau", "silver": "xag", "xag": "xag", "natgas": "
 # recorded by their viewers (8776, 8778); while a recording is behind, /price reads CoinDCX's public candles itself
 CRYPTO = {"btc": "B-BTC_USDT", "eth": "B-ETH_USDT"}
 STALE_MS = 3 * MIN
-RULES = {"ema5": "EMA5", "emabuy": "EMA buy 15M", "ngfvg": "FVG after CHoCH", "trend200": "EMA200 trendline F1", "asiabo": "Asia box breakout", "newsbr": "News bracket"}
+RULES = {"ema5": "EMA5", "emabuy": "EMA buy 15M", "ngfvg": "FVG after CHoCH", "trend200": "EMA200 trendline F1", "asiabo": "Asia box breakout", "newsbr": "News bracket", "asiafvg": "Asia sweep FVG 5M"}
 
 
 def _p(m: str, v) -> str:
@@ -108,7 +108,7 @@ def rule_trades(root=store.ROOT) -> list[dict]:
     out = []
     for m in store.MARKETS.values():
         st = store.load_state(m, root) or {}
-        for eng in ("ema5", "emabuy", "trend200", "asiabo", "newsbr"):
+        for eng in ("ema5", "emabuy", "trend200", "asiabo", "newsbr", "asiafvg"):
             for tr in (st.get(eng) or {}).get("trades") or []:
                 if tr.get("status") in ("open", "waiting"):
                     stop = _level(tr.get("trail_stop")) or _level(tr.get("stop")) or _level(tr.get("stop_level"))

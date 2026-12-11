@@ -25,7 +25,7 @@ from bots.tradegenome_sentinel.strategies import tracker
 EVERY_S = 60
 JOURNAL_DAYS = 3
 TRADE_FIELDS = ("key", "status", "entry", "stop", "target", "exit", "exit_ms", "exit_price", "result", "r", "closed_at")
-ALERT_ENGINES = {"ema5", "emabuy", "trend200", "asiabo", "newsbr"}  # engines whose trades sit in the alert state
+ALERT_ENGINES = {"ema5", "emabuy", "trend200", "asiabo", "newsbr", "asiafvg"}  # engines whose trades sit in the alert state
 
 
 def strategies_live() -> dict:

@@ -613,6 +613,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._story_asiabo(sid)
         if kind == "newsbr" and key:
             return self._story_newsbr(sid)
+        if kind == "asiafvg" and key:
+            return self._story_asiafvg(sid)
         if kind != "trend200" or not key:
             return None, "no story for this kind of alert yet", 404
         if self.state.profile.key != "xau":
@@ -641,6 +643,19 @@ class Handler(BaseHTTPRequestHandler):
         st = asiabo.story_of(minutes, sid)
         return (st, None, 200) if st else (None, "that day is not in the last 21 days", 404)
 
+    def _story_asiafvg(self, sid: str):
+        """An Asia sweep FVG session's story (gold): the engine's own session over the alert loop's minutes."""
+        if self.state.profile.key != "xau":
+            return None, "Asia sweep FVG runs on gold only", 404
+        from bots.tradegenome_sentinel.alerts import asiafvg
+        now = time.time()
+        with STORY_LOCK:
+            if STORY_CACHE.get("asiabo", {}).get("at", 0) < now - STORY_TTL:  # the same 21 days of gold minutes as Asia box: one copy
+                STORY_CACHE["asiabo"] = {"at": now, "minutes": asiafvg.minutes(datetime.now(timezone.utc))}
+            minutes = STORY_CACHE["asiabo"]["minutes"]
+        st = asiafvg.story_of(minutes, sid)
+        return (st, None, 200) if st else (None, "that session is not in the last 21 days", 404)
+
     def _story_newsbr(self, sid: str):
         """A news bracket release's story (gold, silver): the engine's own release over the alert loop's minutes."""
         from bots.tradegenome_sentinel.alerts import newsbr
@@ -660,7 +675,7 @@ class Handler(BaseHTTPRequestHandler):
     # buy 7, trendline and FVG 21), or a backtest trade, is told from the database minutes around it: id
     # <engine>|entry|<entry ms>. The strategy's own version settings find the setup entering at that minute with the
     # same past() the backtest and paper use, then the engine's own story tells it — the same story as a live one.
-    ENTRY_DAYS = {"ema5": 3, "emabuy": 7, "trend200": 21, "ngfvg": 21, "asiabo": 21, "newsbr": 3}
+    ENTRY_DAYS = {"ema5": 3, "emabuy": 7, "trend200": 21, "ngfvg": 21, "asiabo": 21, "newsbr": 3, "asiafvg": 21}
     ENTRY_AFTER_DAYS = 4  # minutes read after the entry: the longest hold (trendline: 3 days) and its exit
 
     def _story_entry(self, kind: str, entry_ms: int):
@@ -702,6 +717,9 @@ class Handler(BaseHTTPRequestHandler):
             elif kind == "asiabo":
                 from bots.tradegenome_sentinel.alerts import asiabo
                 story = asiabo.story_of(minutes, x["key"])
+            elif kind == "asiafvg":
+                from bots.tradegenome_sentinel.alerts import asiafvg
+                story = asiafvg.story_of(minutes, x["key"])
             elif kind == "newsbr":
                 story = eng.story_of(minutes, x["key"])
             else:
@@ -793,7 +811,7 @@ class Handler(BaseHTTPRequestHandler):
         on = alert_store.on_market(m) if m else []
         sections = []
         for eng, fn in (("ngfvg", self._stories_ngfvg), ("ema5", self._stories_ema5), ("emabuy", self._stories_emabuy), ("trend200", self._stories_f1),
-                        ("asiabo", self._stories_asiabo), ("newsbr", self._stories_newsbr)):
+                        ("asiabo", self._stories_asiabo), ("newsbr", self._stories_newsbr), ("asiafvg", self._stories_asiafvg)):
             if eng == "ngfvg" and self.state.profile.key not in ngfvg.MARKETS:
                 continue
             if eng != "ngfvg" and (m is None or eng not in on):
@@ -942,6 +960,14 @@ class Handler(BaseHTTPRequestHandler):
         minutes = self._cached(("asiabo", "stories-min"), lambda: asiabo.minutes(datetime.now(timezone.utc)))
         rows = self._cached(("asiabo-stories", max(minutes) if minutes else 0), lambda: asiabo.past(minutes, None, 21)["setups"])
         return self._taken_section("asiabo", asiabo.NAME, 21, rows, lambda x: x["key"], "pts")
+
+    def _stories_asiafvg(self, m) -> dict | None:
+        from bots.tradegenome_sentinel.alerts import asiafvg
+        if self.state.profile.key != "xau":
+            return None
+        minutes = self._cached(("asiabo", "stories-min"), lambda: asiafvg.minutes(datetime.now(timezone.utc)))  # shared with Asia box: no second copy
+        rows = self._cached(("asiafvg-stories", max(minutes) if minutes else 0), lambda: asiafvg.past(minutes, None, 21)["setups"])
+        return self._taken_section("asiafvg", asiafvg.NAME, 21, rows, lambda x: x["key"], "pts")
 
     def _stories_newsbr(self, m) -> dict | None:
         from bots.tradegenome_sentinel.alerts import newsbr

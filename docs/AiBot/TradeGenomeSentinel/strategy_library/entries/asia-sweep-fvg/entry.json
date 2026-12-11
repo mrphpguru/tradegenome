@@ -1,0 +1,32 @@
+{
+ "format": "tg-library-entry/1",
+ "id": "asia-sweep-fvg",
+ "kind": "strategy",
+ "name": "Asia sweep FVG 5M",
+ "markets": [
+  "xau"
+ ],
+ "timeframes": [
+  "5M"
+ ],
+ "status": "live",
+ "status_note": "Live on paper (alerts, Strategies page, story, trade tag) from 11 Dec 2026, gold only (owner, 11 Dec: \"Ok let's deploy, and today data you put as paper live\"). Not automated: limit entry + a moved SL at +1R + a clock exit (doc 112 §4). Research under research/ (doc 81 §4).",
+ "created": "2026-12-10",
+ "updated": "2026-12-11",
+ "idea": "Gold's 13-17 NY 4H candle is the box. In the Asia session (20:00-00:00 NY) price sweeps one side of it; a 5M close through the last swing and the FVG it leaves give a limit at the FVG middle back toward the box, SL beyond the sweep, target the other side of the box, SL locks +0.1R after +1R.",
+ "docs": [
+  "docs/AiBot/TradeGenomeSentinel/112_ASIA_SWEEP_FVG.md"
+ ],
+ "decisions": [
+  "2026-12-10 owner: test the YouTube Asia sweep -> 1M MSS + FVG rule; it failed on gold and silver (1M)",
+  "2026-12-11 owner \"go deep\": 7,776-variant grid, loss study, bias, prior-day level: every 1M reading failed unseen months",
+  "2026-12-11 owner \"Yes\": the same frozen rules on 5M/15M (PREREGISTRATION_10): grid5 #1 on 5M passed (48 gold trades +22.0R, beats 99.7 %, silver +2.8R); 3M/15M neighbours lose; candle-start check avg +9.6R; crude +7.4R not above random, natgas -9.3R",
+  "2026-12-11 owner \"Ok let's deploy, today data as paper live\": live on paper, gold only, paper record from 11 Dec IST"
+ ],
+ "tags": [
+  "gold",
+  "session",
+  "fvg",
+  "reversal"
+ ]
+}

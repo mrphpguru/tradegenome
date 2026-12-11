@@ -1,6 +1,6 @@
 # task.md — the live hand-over (read first, update last)
 
-**Last updated:** 10 Dec 2026 (Story header switch on branch; News bracket live on paper) (8 Dec: Asia box breakout live on paper) (docs organised: README, PROGRESS, INDEX, archive; RSI 52/32 trade story; NIFTY chart fix; RSI 52/32 NIFTY live on paper) · **Rule (owner, 27 Nov):** several bots and Claude accounts work here on
+**Last updated:** 11 Dec 2026 (Asia sweep FVG 5M live on paper) (10 Dec: Story header switch on branch; News bracket live on paper) (8 Dec: Asia box breakout live on paper) (docs organised: README, PROGRESS, INDEX, archive; RSI 52/32 trade story; NIFTY chart fix; RSI 52/32 NIFTY live on paper) · **Rule (owner, 27 Nov):** several bots and Claude accounts work here on
 several machines. Everyone works from this page. **Start:** `git pull`, read this file, then the newest
 dated lines of `docs/TODO.md`, then check the feed is at 100% (`php artisan market:health-json` in the T40 live checkout, read-only; fix what is short). **End:** add a dated line to `docs/TODO.md`, rewrite the sections below
 so they're true, commit and push to `main`. Don't start work that isn't listed here or in `TODO.md`
@@ -9,7 +9,7 @@ without the owner's yes.
 Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_trader_os_preview.md`.
 
 ## Active now
-- **11 Dec: crude W2 switch tried and rolled back** (memory gate 1,323 > 1,179 MB, doc 96 §7); next: find why the thin page grows to 219 MB before retrying. Gold Asian sweep/MSS/FVG study FAILED, also on all T40 history (9 Jan–10 Dec 2026, the longest there is; memory asia-sweep-fvg-research); owner: get outside long gold 1M history, archive, or delete.
+- **11 Dec: crude W2 switch tried and rolled back** (memory gate 1,323 > 1,179 MB, doc 96 §7); next: find why the thin page grows to 219 MB before retrying. Gold Asian sweep/MSS/FVG: 1M failed on all T40 history (9 Jan–10 Dec 2026, the longest there is); the 5M reading is live on paper from 11 Dec (doc 111).
 
 - 10 Dec 22:46 IST (owner "Plan yes"): doc 110 strategy factory. Step 1 = Strategies numbers only on trade close, out of every viewer. Speed rule (memory `speed-rule`) binds every agent.
 - **10 Dec: Sentinel speed (owner "every page slow", "Fix").** LIVE: home strategy cards every 10 min (21:03 IST); viewer round 21:13-21:18 IST (loader value sharing, tracker cache 600 s, MTF checks every 3rd / extras every 15th). Viewers ~1.6 GB less, CPU -10-25 %. Market sheet cache LIVE 21:48 IST (worst 3.9 -> 1.4 s). Memory: no leak; gold +~600 MB per 10-min tracker refresh (option: tracker in its own process, owner to decide). Feed Guard speed watch LIVE 22:28 IST (memory speed-watch). docs/TODO.md 10 Dec lines.
@@ -23,7 +23,7 @@ Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_t
   maths) with its own settings — one owner of the maths, two owners of the settings.
 
 ## Waiting on the owner
-- **10 Dec: Asia sweep → 1M MSS + FVG (YouTube gold rule) FAILED, incl. all 7,776 variants on 11 Dec** (`exp/asia-sweep-fvg`, REPORT.md, RESULTS_3.md; memory `asia-sweep-fvg-research`). Owner: archive or delete.
+- **11 Dec: Asia sweep FVG 5M (gold, doc 112) LIVE ON PAPER** (owner "Ok let's deploy, today data as paper live"): 1M readings all failed; 5M grid5 #1 passed (48 trades +22.0R, beats 99.7 %; 3M/15M lose, candle-start avg +9.6R). Paper from 11 Dec IST; judge at ~30 trades. Owner: delete `exp/asia-sweep-fvg` now that research is in the library (doc 81)?
 - **10 Dec: ↻ Take it late (doc 109) — DEPLOYED 10 Dec 20:07 IST (4640001c); late take without chase limit + size cut at the PIN (50e81efb) DEPLOYED 20:17 IST.** A missed market ▶ Place comes back once (button or reply "take") while the strategy trade is open (no chase limit since 20:13 IST, owner; size cut at the PIN if price ran from the SL); PIN; Place SL hand match ≤ 0.3 R late (D4).
 - **10 Dec: Story view header switch (mockup 108 C) — DEPLOYED 17:03 IST (owner "Merge and deploy"; merge 17af77d1).** 🔬 Analysis · 📖 Story · 🎯 Trading in the header; story links open in Replay with Play; live strip / deck / other markets' cards / Alert-Size hidden in Story; ● Live or Play pressed while the day loads wins (doc 102 §6). Live journeys 247/247. Owner to try a story link on the phone. Owner 17:00 IST: NO extra learning marks — only today's numbered strategy steps (entry, exit…), chart always clear, each trade a simple story a layman understands; learning marks / mockup 108 A/B dropped.
 - **10 Dec: News bracket (gold + silver, doc 107) — LIVE ON PAPER (paper from 10 Dec 00:00 IST; the 10 Dec Fed trade is paper trade 1, in-sample)** (TODO 2026-12-10 line). First release: US CPI 10 Dec 19:00 IST (armed card 18:55). Order book around every release: job `sentinel@news-book` (news/book.py). Random-direction control (added 10 Dec): gold NOT significant (p 10.8 %), silver p 1.9 % — doc 107 §2. Not automatable in 1.0; owner to decide a tiny CoinDCX stop-entry test before any auto build.

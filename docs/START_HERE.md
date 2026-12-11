@@ -60,10 +60,10 @@ sure, ask the owner. Mistake that created this page: [[feedback-check-existing-f
 
 ## Live now
 Strategies on Sentinel (CoinDCX gold, silver, natgas, crude): EMA5 snap-back, EMA buy 15M, EMA200 trendline F1,
-FVG after CHoCH, **Asia box breakout** (gold, paper from 9 Dec, doc 105), **News bracket** (gold + silver, paper from
+FVG after CHoCH, **Asia box breakout** (gold, paper from 9 Dec, doc 105), **Asia sweep FVG 5M** (gold, paper from 11 Dec, doc 112: 13–17 NY box sweep → 5M shift + FVG limit, target the other box side), **News bracket** (gold + silver, paper from
 10 Dec, doc 107: Fed / CPI / jobs OCO bracket; not automatable in 1.0). Adding a strategy touches ~25 engine-name lists
 (alerts, store, board, cards, decisions, protect, status, lens, viewer, home, tracker, registry, Laravel `SentinelSetup`,
-tests): copy the newest go-live commit (news bracket `3e09463f`, Asia box `f1864026`) as the checklist. **NIFTY: RSI 52/32 options on paper from 7 Dec 2026** (doc 104; the first option strategy: live Kotak
+tests): copy the newest go-live commit (Asia sweep FVG 11 Dec, news bracket `3e09463f`, Asia box `f1864026`) as the checklist. **NIFTY: RSI 52/32 options on paper from 7 Dec 2026** (doc 104; the first option strategy: live Kotak
 option quotes + NSE daily closes `options/kotak_chain.py`, strike by delta `alerts/rsi5232.py` — extend these for the next
 option rule). Every RSI 52/32 trade has a plain-words Story (doc 104 §3, 6 Dec). **Version 0.2 (sit out the signal after a ≤5-day
 flip) runs on paper beside 0.1 from 7 Dec 2026** (doc 104 §7, registry `rsi-5232-nifty-02`; one engine, `rsi5232.VERSIONS`).
@@ -85,5 +85,5 @@ T40 is the only live server.
 
 ## Finished experiments (lessons kept; don't redo)
 EMA 5/9 hammer, EMA20 reclaim 5M, Trend Rider, FVG wait, EMA5 near, FCR break, SBR, gold up-moves, SMC OB + fib,
-Asia sweep → 1M MSS + FVG (10 Dec, `exp/asia-sweep-fvg`): no edge.
+Asia sweep → 1M MSS + FVG (10–11 Dec): no edge on 1M (fees); the 5M reading went live on paper (doc 111).
 Details in the matching `docs/memory/*-research.md` / `*-status.md`.

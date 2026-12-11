@@ -1,0 +1,83 @@
+{
+ "cells": 7776,
+ "oos_positive": 840,
+ "dev_and_oos_positive_pf12": 291,
+ "rank_corr_dev_vs_oos": -0.061,
+ "oos_best5": [
+  {
+   "box": "B",
+   "win": 26,
+   "swing": 3,
+   "fvg": "shift",
+   "trend": false,
+   "entry": "middle",
+   "wait": 10,
+   "min_x": 6.0,
+   "rr": 4.0,
+   "be": true,
+   "dev": 4.52,
+   "oos": 14.83,
+   "pf": 1.49
+  },
+  {
+   "box": "A",
+   "win": 26,
+   "swing": 3,
+   "fvg": "shift",
+   "trend": false,
+   "entry": "middle",
+   "wait": 10,
+   "min_x": 3.0,
+   "rr": 4.0,
+   "be": true,
+   "dev": -8.19,
+   "oos": 14.46,
+   "pf": 1.31
+  },
+  {
+   "box": "B",
+   "win": 26,
+   "swing": 3,
+   "fvg": "leg",
+   "trend": true,
+   "entry": "far",
+   "wait": 5,
+   "min_x": 6.0,
+   "rr": 3.0,
+   "be": false,
+   "dev": 1.84,
+   "oos": 12.6,
+   "pf": 2.81
+  },
+  {
+   "box": "A",
+   "win": 24,
+   "swing": 3,
+   "fvg": "shift",
+   "trend": false,
+   "entry": "far",
+   "wait": 3,
+   "min_x": 3.0,
+   "rr": 4.0,
+   "be": true,
+   "dev": -3.81,
+   "oos": 12.42,
+   "pf": 1.46
+  },
+  {
+   "box": "A",
+   "win": 26,
+   "swing": 3,
+   "fvg": "shift",
+   "trend": false,
+   "entry": "far",
+   "wait": 3,
+   "min_x": 3.0,
+   "rr": 4.0,
+   "be": false,
+   "dev": 6.3,
+   "oos": 12.27,
+   "pf": 1.3
+  }
+ ]
+}

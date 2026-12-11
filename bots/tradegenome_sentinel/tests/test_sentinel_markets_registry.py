@@ -45,7 +45,7 @@ def test_registry_lists_the_six_markets_in_order_and_agrees_with_profiles_and_ve
 
 def test_alert_store_markets_are_unchanged():
     want = {
-        "xau": ("GOLD", "B-XAU_USDT", 8766, 2, "1.00", "2.00", LIVE_DIR, ("ema5", "emabuy", "trend200", "asiabo", "newsbr")),  # Asia box breakout 8 Dec (doc 105)
+        "xau": ("GOLD", "B-XAU_USDT", 8766, 2, "1.00", "2.00", LIVE_DIR, ("ema5", "emabuy", "trend200", "asiabo", "newsbr", "asiafvg")),  # Asia box breakout 8 Dec (doc 105)
         "natgas": ("NATGAS", "B-NATGAS_USDT", 8768, 3, "0.005", "0.010", None, ()),
         "xag": ("SILVER", "B-XAG_USDT", 8772, 2, "0.03", "0.06", INSTR / "xag" / "live" / "1m", ("ema5", "newsbr")),
         "cl": ("CRUDE", "B-CL_USDT", 8774, 2, "0.05", "0.10", INSTR / "cl" / "live" / "1m", ("ema5",)),

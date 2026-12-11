@@ -17,6 +17,7 @@ Day-to-day detail is in `docs/TODO.md` (dated lines) and `docs/task.md` (now / n
 | **RSI 52/32 NIFTY options**: on paper from Mon 7 Dec (first option strategy) | Sentinel | doc 104 |
 | **Bias record** (RULE): every market's MTF label runs + every strategy setup's bias, card line, Strategies page tables (9 Dec) | Sentinel + MySQL | doc 106 |
 | **Asia box breakout** (gold): on paper from Wed 9 Dec · alerts, Strategies page, story, trade tag; auto trade not yet (time exit) | Sentinel | doc 105 |
+| **Asia sweep FVG 5M** (gold): on paper from 11 Dec · 13–17 NY box sweep → 5M shift + FVG limit, target the other box side; alerts, Strategies page, story, trade tag; not automated | Sentinel | doc 112 |
 | **News bracket** (gold + silver): on paper from 10 Dec 12:00 IST · Fed / CPI / jobs OCO bracket, alerts, Strategies page, story, trade tag, order-book recorder; auto not yet (resting stop entries) | Sentinel | doc 107 |
 | **Telegram**: one card per setup, Took / Left buttons, Place SL, close and trailing SL with PIN, `/price`, `/trades`, `/news`, `/stop` | Sentinel | docs 60, 61, 63, 64, 86 |
 | **Strategy tracking**: backtest vs paper vs real, by session and by period | Sentinel `/strategies` | docs 48, 49, 76 |

@@ -171,7 +171,7 @@ def test_tag_labels_each_trade_as_the_tables_count_it():
 def test_story_by_entry_id_is_routed():
     from bots.tradegenome_sentinel.viewer import server
     H = next(c for c in vars(server).values() if isinstance(c, type) and hasattr(c, "_story_entry"))
-    assert set(H.ENTRY_DAYS) == {"ema5", "emabuy", "trend200", "ngfvg", "asiabo", "newsbr"}
+    assert set(H.ENTRY_DAYS) == {"ema5", "emabuy", "trend200", "ngfvg", "asiabo", "newsbr", "asiafvg"}
 
 
 def test_viewer_reads_the_stats_job_answer_and_never_computes(monkeypatch, tmp_path):

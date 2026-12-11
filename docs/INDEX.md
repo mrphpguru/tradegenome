@@ -86,6 +86,7 @@ Sentinel docs keep their number: the next new one is **105**.
 | [67](AiBot/TradeGenomeSentinel/67_EMA200_TRENDLINE_F1.md) | EMA200 trendline F1, gold (live) |
 | [58](AiBot/TradeGenomeSentinel/58_NATGAS_FVG_AFTER_CHOCH_PAPER_SPEC.md), [59](AiBot/TradeGenomeSentinel/59_NIGHT_SESSION_FVG_PAPER_SPEC.md) | FVG after CHoCH (live); night-session variant |
 | [104](AiBot/TradeGenomeSentinel/104_RSI_5232_NIFTY.md) | RSI 52/32 NIFTY options (paper from 7 Dec) |
+| [112](AiBot/TradeGenomeSentinel/112_ASIA_SWEEP_FVG.md) | Asia sweep FVG 5M, gold (paper from 11 Dec; 13–17 NY box sweep → 5M shift + FVG limit; not automated) |
 | [107](AiBot/TradeGenomeSentinel/107_NEWS_BRACKET.md) | News bracket, gold + silver around Fed / CPI / jobs (paper from 10 Dec; not automatable in 1.0; what every trade records §4) |
 | [109](AiBot/TradeGenomeSentinel/109_LATE_ENTRY_PLAN.md) | Take a missed setup late: what "still live" means per strategy, the hand path today (enter + Place SL with PIN), "↻ Take it late" / reply "take" (BUILT 10 Dec on branch, not deployed; D1–D4 answered) |
 | [110](AiBot/TradeGenomeSentinel/110_STRATEGY_FACTORY_PLAN.md) | Strategy factory: 100+ strategies still fast — live result contract (from doc 96 §7.1), one shared strategy runner, numbers on trade close, backtest queue, public results site, auto archive; the speed rule (PLAN, owner yes 10 Dec; step 1 in progress) |

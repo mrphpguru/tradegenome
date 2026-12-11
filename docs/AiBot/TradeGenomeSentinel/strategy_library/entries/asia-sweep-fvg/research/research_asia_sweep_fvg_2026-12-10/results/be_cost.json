@@ -1,0 +1,79 @@
+{
+ "no BE": {
+  "trades": 138,
+  "won_pct": 27.5,
+  "net_r": -22.58,
+  "pf": 0.8,
+  "dev_net": -0.84,
+  "later_net": -21.74,
+  "exits": {
+   "tp": 27,
+   "sl": 97,
+   "be": 0,
+   "time": 14
+  }
+ },
+ "plain BE (stop at entry)": {
+  "trades": 138,
+  "won_pct": 38.4,
+  "net_r": -6.42,
+  "pf": 0.92,
+  "dev_net": 7.13,
+  "later_net": -13.56,
+  "exits": {
+   "tp": 22,
+   "sl": 71,
+   "be": 32,
+   "time": 13
+  },
+  "be_exits": 32,
+  "be_avg_r": 0.0,
+  "lost_winners": 5,
+  "lost_winners_r": 14.07,
+  "saved_losers": 26,
+  "saved_r": 30.23,
+  "net_effect_r": 16.16
+ },
+ "BE+ locks +0.1R net": {
+  "trades": 138,
+  "won_pct": 47.1,
+  "net_r": -6.01,
+  "pf": 0.93,
+  "dev_net": 8.93,
+  "later_net": -14.94,
+  "exits": {
+   "tp": 21,
+   "sl": 71,
+   "be": 33,
+   "time": 13
+  },
+  "be_exits": 33,
+  "be_avg_r": 0.1,
+  "lost_winners": 6,
+  "lost_winners_r": 16.36,
+  "saved_losers": 26,
+  "saved_r": 32.93,
+  "net_effect_r": 16.57
+ },
+ "BE+ locks +0.25R net": {
+  "trades": 138,
+  "won_pct": 47.1,
+  "net_r": -14.26,
+  "pf": 0.83,
+  "dev_net": 8.17,
+  "later_net": -22.43,
+  "exits": {
+   "tp": 17,
+   "sl": 71,
+   "be": 39,
+   "time": 11
+  },
+  "be_exits": 39,
+  "be_avg_r": 0.25,
+  "lost_winners": 10,
+  "lost_winners_r": 25.94,
+  "saved_losers": 26,
+  "saved_r": 36.98,
+  "net_effect_r": 8.32
+ }
+}

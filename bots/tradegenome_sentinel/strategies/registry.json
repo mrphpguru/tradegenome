@@ -1083,6 +1083,128 @@
      "result": "+9.3R · 7 trades"
     }
    ]
+  },
+  {
+   "id": "asia-sweep-fvg",
+   "name": "Asia sweep FVG 5M",
+   "version": "1.0",
+   "timeframe": "5M",
+   "engine": "asiafvg",
+   "conditions": [
+    "session",
+    "bias",
+    "bias_4h",
+    "bias_1d",
+    "vol_1h",
+    "liq_flow",
+    "liq_tp",
+    "liq_sl",
+    "liq_last",
+    "grade"
+   ],
+   "idea": "Gold's last 4H candle before the daily break (13:00-17:00 New York) is the box. In the Asia hours price often runs past one side of it and comes back. After the run (sweep), a 5M candle closing through the last swing and the gap (FVG) it leaves give a limit order at the gap's middle back toward the box: SL just beyond the sweep, target the other side of the box, and at +1R the SL locks a small profit.",
+   "spec": "docs/AiBot/TradeGenomeSentinel/112_ASIA_SWEEP_FVG.md",
+   "research": "strategy_library/entries/asia-sweep-fvg/research/research_asia_sweep_fvg_2026-12-10/REPORT.md (Bigger candles: 5M and 15M)",
+   "verdict": "Gold 5M passed its pre-registered line (48 trades, +22.0R, PF 2.19, beats 99.7 % of coin flips, both halves positive; silver +2.8R), but 3M and 15M lose and moving the 5M candle start by 1-4 minutes gives -4.5R to +22R (avg +9.6R). A small, noisy gold edge at best: the paper record from 11 Dec 2026 decides, judged after 30 closed trades.",
+   "history": [
+    {
+     "version": "1.0",
+     "date": "2026-12-11",
+     "change": "5M candles: 13-17 NY box, Asia 20:00-00:00 NY sweep, 2-candle swing shift, FVG middle limit for 25 min, SL sweep +-0.10, target the other side of the box (min 1R), SL locks costs + 0.1R at +1R, out 04:00 NY; live engine with exact research parity (48 trades, +21.95R)"
+    }
+   ],
+   "entry": "limit",
+   "auto": "not automated: a limit entry, an SL moved at +1R and a 04:00 NY clock exit (doc 111 §4); paper and by hand only",
+   "rules": [
+    {
+     "step": "Clock",
+     "text": "New York clock (US summer time followed), sessions Sunday to Thursday evening. IST in winter: box 23:30-03:30, Asia window 06:30-10:30, exit 14:30 (an hour earlier in US summer)."
+    },
+    {
+     "step": "1 · Box",
+     "text": "Highest high and lowest low of the 5M candles 13:00-17:00 NY. Under 40 candles: no trade."
+    },
+    {
+     "step": "2 · Sweep",
+     "text": "20:00-00:00 NY: a candle above the box high = sweep up (look for a SELL); below the box low = sweep down (look for a BUY). The sweep extreme follows price."
+    },
+    {
+     "step": "3 · Shift",
+     "text": "A 5M close below the last 2-candle swing low (sell) / above the last swing high (buy) before the extreme."
+    },
+    {
+     "step": "4 · FVG",
+     "text": "The newest 3-candle gap between the sweep and the candle after the shift. Limit at its middle, valid 25 minutes; no fill = the next sweep is watched."
+    },
+    {
+     "step": "Stop / target",
+     "text": "SL = sweep extreme +-0.10. Target = the other side of the box; skip if under 1R, or if the SL is under 3x the round-trip cost."
+    },
+    {
+     "step": "Manage",
+     "text": "At +1R the SL moves to entry + costs + 0.1R. Exit at the SL, the target, or the 04:00 NY candle's open."
+    },
+    {
+     "step": "One",
+     "text": "One trade a session (the earlier fill of the two sides), 0.40 lots on paper. Costs: 0.01 % a fill + 0.10 pt slippage on stops and time exits."
+    }
+   ],
+   "settings": {
+    "version": "1.0"
+   },
+   "markets": {
+    "xau": {
+     "status": "live",
+     "since": "2026-12-11",
+     "backtest_to": "2026-12-11",
+     "baseline": "baselines/asia-sweep-fvg_1.0_xau.json",
+     "research": "strategy_library/entries/asia-sweep-fvg/research/research_asia_sweep_fvg_2026-12-10",
+     "research_pages": [
+      {
+       "title": "Report",
+       "path": "REPORT.md"
+      },
+      {
+       "title": "Trade replay",
+       "path": "results/index.html"
+      }
+     ]
+    },
+    "xag": {
+     "status": "not live",
+     "note": "5M +2.8R (39 trades), not above random"
+    },
+    "natgas": {
+     "status": "not live",
+     "note": "5M -9.3R (21 trades)"
+    },
+    "cl": {
+     "status": "not live",
+     "note": "5M +7.4R (31 trades), beats random 52 %"
+    }
+   },
+   "evidence": [
+    {
+     "period": "Gold 5M · 11 Jan - 10 Dec 2026 (all data)",
+     "result": "+22.0R · 48 trades · 65 % won · PF 2.19",
+     "note": "beats 99.7 % of same-risk coin flips; halves +17.0R / +5.0R; PREREGISTRATION_10"
+    },
+    {
+     "period": "Gold 5M · candle start moved 1-4 min",
+     "result": "+12.5R, -4.5R, +1.6R, +16.5R (avg with :00 +9.6R)",
+     "note": "exploratory: the +22R is the luckiest cut"
+    },
+    {
+     "period": "Gold 3M / 15M",
+     "result": "-4.7R / -4.6R",
+     "note": "neighbouring candle sizes lose"
+    },
+    {
+     "period": "Silver / crude / natgas 5M",
+     "result": "+2.8R (39) / +7.4R (31) / -9.3R (21)",
+     "note": "only gold beats random"
+    }
+   ]
   }
  ]
 }

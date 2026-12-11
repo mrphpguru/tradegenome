@@ -1,0 +1,431 @@
+{
+ "market": "xau",
+ "period": "validation",
+ "from": "2026-06-24",
+ "to": "2026-08-17",
+ "sessions": 38,
+ "sessions_with_box": 30,
+ "rule": "0.2",
+ "result": {
+  "trades": 24,
+  "won_pct": 20.8,
+  "net_r": -10.4,
+  "pf": 0.53,
+  "avg_r": -0.433,
+  "without_best3": -18.86,
+  "max_dd_r": 12.43,
+  "fees_pct_of_gross_moves": 9.0,
+  "median_risk_pts": 6.09,
+  "median_hold_min": 16.0,
+  "exits": {
+   "tp": 3,
+   "sl": 19,
+   "be": 0,
+   "time": 2
+  },
+  "net_r_by_side": {
+   "sell": -8.08,
+   "buy": -2.32
+  },
+  "sides": {
+   "sell": 14,
+   "buy": 10
+  }
+ },
+ "control": {
+  "runs": 2000,
+  "median_net_r": -0.28,
+  "p90_net_r": 8.62,
+  "rule_beats_pct": 8.0
+ },
+ "break_even": {
+  "r_saved": 0.0,
+  "r_given_up": 0.0
+ },
+ "trades": [
+  {
+   "side": "buy",
+   "entry": 4000.005,
+   "ext": 3996.2,
+   "fvg": [
+    4000.0,
+    4000.01
+   ],
+   "risk": 3.905,
+   "why": "sl",
+   "r": -1.23,
+   "be_armed": false,
+   "hold_min": 3.0,
+   "day": "2026-06-30",
+   "fill_ms": 1782867540000
+  },
+  {
+   "side": "sell",
+   "entry": 4043.795,
+   "ext": 4051.35,
+   "fvg": [
+    4043.51,
+    4044.08
+   ],
+   "risk": 7.655,
+   "why": "sl",
+   "r": -1.119,
+   "be_armed": false,
+   "hold_min": 4.0,
+   "day": "2026-07-01",
+   "fill_ms": 1782953100000
+  },
+  {
+   "side": "sell",
+   "entry": 4178.995,
+   "ext": 4184.13,
+   "fvg": [
+    4178.6,
+    4179.39
+   ],
+   "risk": 5.235,
+   "why": "sl",
+   "r": -1.179,
+   "be_armed": false,
+   "hold_min": 4.0,
+   "day": "2026-07-02",
+   "fill_ms": 1783043640000
+  },
+  {
+   "side": "buy",
+   "entry": 4144.505,
+   "ext": 4140.12,
+   "fvg": [
+    4143.81,
+    4145.2
+   ],
+   "risk": 4.485,
+   "why": "sl",
+   "r": -1.207,
+   "be_armed": false,
+   "hold_min": 1.0,
+   "day": "2026-07-06",
+   "fill_ms": 1783391340000
+  },
+  {
+   "side": "sell",
+   "entry": 4107.32,
+   "ext": 4128.4,
+   "fvg": [
+    4104.26,
+    4110.38
+   ],
+   "risk": 21.18,
+   "why": "sl",
+   "r": -1.044,
+   "be_armed": false,
+   "hold_min": 113.0,
+   "day": "2026-07-07",
+   "fill_ms": 1783472880000
+  },
+  {
+   "side": "sell",
+   "entry": 4079.175,
+   "ext": 4091.74,
+   "fvg": [
+    4078.84,
+    4079.51
+   ],
+   "risk": 12.665,
+   "why": "sl",
+   "r": -1.072,
+   "be_armed": false,
+   "hold_min": 331.0,
+   "day": "2026-07-08",
+   "fill_ms": 1783556940000
+  },
+  {
+   "side": "buy",
+   "entry": 4125.695,
+   "ext": 4122.22,
+   "fvg": [
+    4125.44,
+    4125.95
+   ],
+   "risk": 3.575,
+   "why": "sl",
+   "r": -1.259,
+   "be_armed": false,
+   "hold_min": 14.0,
+   "day": "2026-07-09",
+   "fill_ms": 1783641960000
+  },
+  {
+   "side": "buy",
+   "entry": 4005.245,
+   "ext": 3986.44,
+   "fvg": [
+    4004.04,
+    4006.45
+   ],
+   "risk": 18.905,
+   "why": "time",
+   "r": 0.898,
+   "be_armed": false,
+   "hold_min": 444.0,
+   "day": "2026-07-13",
+   "fill_ms": 1783989360000
+  },
+  {
+   "side": "sell",
+   "entry": 4057.715,
+   "ext": 4061.06,
+   "fvg": [
+    4057.46,
+    4057.97
+   ],
+   "risk": 3.445,
+   "why": "sl",
+   "r": -1.265,
+   "be_armed": false,
+   "hold_min": 17.0,
+   "day": "2026-07-14",
+   "fill_ms": 1784075880000
+  },
+  {
+   "side": "buy",
+   "entry": 4045.845,
+   "ext": 4036.89,
+   "fvg": [
+    4045.62,
+    4046.07
+   ],
+   "risk": 9.055,
+   "why": "sl",
+   "r": -1.1,
+   "be_armed": false,
+   "hold_min": 23.0,
+   "day": "2026-07-15",
+   "fill_ms": 1784166120000
+  },
+  {
+   "side": "sell",
+   "entry": 3988.635,
+   "ext": 3995.34,
+   "fvg": [
+    3988.41,
+    3988.86
+   ],
+   "risk": 6.805,
+   "why": "sl",
+   "r": -1.132,
+   "be_armed": false,
+   "hold_min": 26.0,
+   "day": "2026-07-16",
+   "fill_ms": 1784248320000
+  },
+  {
+   "side": "sell",
+   "entry": 4119.255,
+   "ext": 4126.0,
+   "fvg": [
+    4118.38,
+    4120.13
+   ],
+   "risk": 6.845,
+   "why": "sl",
+   "r": -1.135,
+   "be_armed": false,
+   "hold_min": 23.0,
+   "day": "2026-07-21",
+   "fill_ms": 1784683200000
+  },
+  {
+   "side": "sell",
+   "entry": 4137.855,
+   "ext": 4144.06,
+   "fvg": [
+    4135.59,
+    4140.12
+   ],
+   "risk": 6.305,
+   "why": "tp",
+   "r": 2.869,
+   "be_armed": false,
+   "hold_min": 22.0,
+   "day": "2026-07-22",
+   "fill_ms": 1784770440000
+  },
+  {
+   "side": "buy",
+   "entry": 4053.825,
+   "ext": 4045.62,
+   "fvg": [
+    4053.74,
+    4053.91
+   ],
+   "risk": 8.305,
+   "why": "sl",
+   "r": -1.11,
+   "be_armed": false,
+   "hold_min": 14.0,
+   "day": "2026-07-23",
+   "fill_ms": 1784854200000
+  },
+  {
+   "side": "buy",
+   "entry": 4053.38,
+   "ext": 4048.64,
+   "fvg": [
+    4052.8,
+    4053.96
+   ],
+   "risk": 4.84,
+   "why": "sl",
+   "r": -1.188,
+   "be_armed": false,
+   "hold_min": 13.0,
+   "day": "2026-07-27",
+   "fill_ms": 1785202680000
+  },
+  {
+   "side": "sell",
+   "entry": 4036.245,
+   "ext": 4041.74,
+   "fvg": [
+    4035.66,
+    4036.83
+   ],
+   "risk": 5.595,
+   "why": "sl",
+   "r": -1.162,
+   "be_armed": false,
+   "hold_min": 167.0,
+   "day": "2026-07-28",
+   "fill_ms": 1785293820000
+  },
+  {
+   "side": "buy",
+   "entry": 4082.41,
+   "ext": 4079.15,
+   "fvg": [
+    4082.32,
+    4082.5
+   ],
+   "risk": 3.36,
+   "why": "tp",
+   "r": 2.757,
+   "be_armed": false,
+   "hold_min": 161.0,
+   "day": "2026-07-30",
+   "fill_ms": 1785468900000
+  },
+  {
+   "side": "buy",
+   "entry": 4056.605,
+   "ext": 4050.45,
+   "fvg": [
+    4056.28,
+    4056.93
+   ],
+   "risk": 6.255,
+   "why": "time",
+   "r": 2.274,
+   "be_armed": false,
+   "hold_min": 399.0,
+   "day": "2026-08-03",
+   "fill_ms": 1785806460000
+  },
+  {
+   "side": "sell",
+   "entry": 4086.315,
+   "ext": 4091.45,
+   "fvg": [
+    4085.97,
+    4086.66
+   ],
+   "risk": 5.235,
+   "why": "sl",
+   "r": -1.175,
+   "be_armed": false,
+   "hold_min": 8.0,
+   "day": "2026-08-04",
+   "fill_ms": 1785891780000
+  },
+  {
+   "side": "sell",
+   "entry": 4302.02,
+   "ext": 4307.27,
+   "fvg": [
+    4300.27,
+    4303.77
+   ],
+   "risk": 5.35,
+   "why": "tp",
+   "r": 2.839,
+   "be_armed": false,
+   "hold_min": 3.0,
+   "day": "2026-08-05",
+   "fill_ms": 1785978540000
+  },
+  {
+   "side": "sell",
+   "entry": 4255.435,
+   "ext": 4259.87,
+   "fvg": [
+    4255.29,
+    4255.58
+   ],
+   "risk": 4.535,
+   "why": "sl",
+   "r": -1.21,
+   "be_armed": false,
+   "hold_min": 5.0,
+   "day": "2026-08-06",
+   "fill_ms": 1786070820000
+  },
+  {
+   "side": "sell",
+   "entry": 4407.08,
+   "ext": 4423.91,
+   "fvg": [
+    4404.76,
+    4409.4
+   ],
+   "risk": 16.93,
+   "why": "sl",
+   "r": -1.058,
+   "be_armed": false,
+   "hold_min": 16.0,
+   "day": "2026-08-10",
+   "fill_ms": 1786410300000
+  },
+  {
+   "side": "sell",
+   "entry": 4384.525,
+   "ext": 4388.62,
+   "fvg": [
+    4384.13,
+    4384.92
+   ],
+   "risk": 4.195,
+   "why": "sl",
+   "r": -1.233,
+   "be_armed": false,
+   "hold_min": 3.0,
+   "day": "2026-08-11",
+   "fill_ms": 1786496220000
+  },
+  {
+   "side": "buy",
+   "entry": 4326.015,
+   "ext": 4320.03,
+   "fvg": [
+    4325.85,
+    4326.18
+   ],
+   "risk": 6.085,
+   "why": "sl",
+   "r": -1.159,
+   "be_armed": false,
+   "hold_min": 5.0,
+   "day": "2026-08-13",
+   "fill_ms": 1786672020000
+  }
+ ]
+}

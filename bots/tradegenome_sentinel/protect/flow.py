@@ -12,7 +12,7 @@ from pathlib import Path
 from bots.tradegenome_sentinel.alerts import store
 from bots.tradegenome_sentinel.protect import core
 
-NAMES = {"ema5": "EMA5", "emabuy": "EMA buy 15M", "ngfvg": "FVG after CHoCH", "trend200": "EMA200 trendline F1", "asiabo": "Asia box breakout", "newsbr": "News bracket"}
+NAMES = {"ema5": "EMA5", "emabuy": "EMA buy 15M", "ngfvg": "FVG after CHoCH", "trend200": "EMA200 trendline F1", "asiabo": "Asia box breakout", "newsbr": "News bracket", "asiafvg": "Asia sweep FVG 5M"}
 
 
 def _reads():

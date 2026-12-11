@@ -23,7 +23,7 @@ from bots.tradegenome_sentinel.decisions import core
 STATE = core.ROOT / "trade_setups.json"
 FRESH_MS = 30 * 60_000  # only a lot opened in the last 30 minutes is asked; an older one is recorded as not asked
 CHOICES = (("ema5", "EMA5"), ("emabuy", "EMA buy 15M"), ("ngfvg", "FVG after CHoCH"), ("trend200", "EMA200 trendline F1"),
-           ("asiabo", "Asia box breakout"), ("newsbr", "News bracket"), ("own", "Own idea"))
+           ("asiabo", "Asia box breakout"), ("newsbr", "News bracket"), ("asiafvg", "Asia sweep FVG 5M"), ("own", "Own idea"))
 LABEL = dict(CHOICES)
 IST = timedelta(hours=5, minutes=30)
 

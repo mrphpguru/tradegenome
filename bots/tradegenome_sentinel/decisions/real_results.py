@@ -15,6 +15,7 @@ from bots.tradegenome_sentinel.decisions import core
 SETUP_WORDS = {"ema5": "ema5", "emabuy": "emabuy", "ema-buy": "emabuy", "fvg": "ngfvg", "ngfvg": "ngfvg", "choch": "ngfvg",
                "f1": "trend200", "trend200": "trend200", "ema200": "trend200", "trendline": "trend200",
                "asiabo": "asiabo", "asia": "asiabo", "box": "asiabo",
+               "asiafvg": "asiafvg", "sweep": "asiafvg",
                "newsbr": "newsbr", "news": "newsbr", "bracket": "newsbr",
                "own": "own", "untagged": "untagged", "untag": "untagged"}
 BY_WORDS = {"wallet": "wallet", "wallets": "wallet", "both": "setup_wallet", "symbol": "symbol", "market": "symbol",
