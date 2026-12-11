@@ -17,6 +17,10 @@ paper and replay (doc 111, mockup 111). "I do not want to go any legal issue so 
 - Host decided 11 Dec 2026: Hetzner now, later a small India-based server; host only from the app map.
 - Public delay decided 11 Dec 2026: global/CoinDCX markets one day after close; Indian markets (NSE) only data ≥ 3 months old (SEBI Jan 2025 education rule) — no live watch / recent replay for NIFTY; publisher enforces by market.
 
+- Public delay (owner 11 Dec): paper trades one day later; **Indian markets (NSE, MCX) only with price data ≥ 30 days
+  old** (SEBI circular 8 May 2026, in force 1 Jul 2026, replaced the Jan 2025 3-month rule; owner may keep 3 months as
+  margin). CoinDCX perps: one day. Lawyer to confirm before launch.
+
 **Why:** owner wants viewers and to save people money without legal exposure.
 **How to apply:** check every public feature against doc 111 §6 before building; anything that looks like advice or a
 signal needs the owner's explicit decision.
