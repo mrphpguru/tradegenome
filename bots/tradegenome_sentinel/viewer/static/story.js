@@ -747,7 +747,18 @@ const Story = (() => {
       b.classList.toggle("now", x === cur);
     });
     const el = document.querySelector("#storypanel .ststep.now");
-    if (el && S.timer) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    if (el && S.timer) reveal(el);
+  }
+
+  // the current step comes into view in the list. The public lab (owner 11 Dec 2026: the page jumped to the list while
+  // the candles played on a phone) scrolls only inside the panel when it has its own scroll, never the page
+  function reveal(el) {
+    if (!opt.public) { el.scrollIntoView({ block: "nearest", behavior: "smooth" }); return; }
+    const p = document.getElementById("storypanel");
+    if (!p || p.scrollHeight <= p.clientHeight) return;
+    const top = el.offsetTop - p.offsetTop, bottom = top + el.offsetHeight;
+    if (top < p.scrollTop) p.scrollTo({ top, behavior: "smooth" });
+    else if (bottom > p.scrollTop + p.clientHeight) p.scrollTo({ top: bottom - p.clientHeight, behavior: "smooth" });
   }
 
   // Play in a story (app.js): its time span, and the end — the last step (the result, "What next") shown
@@ -763,7 +774,7 @@ const Story = (() => {
     followKey = null;
     panel();
     const el = document.querySelector("#storypanel .ststep.on");
-    if (el) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    if (el) reveal(el);
   }
 
   function updatePos() {  // on every chart draw: the box follows the replay clock (only rebuilt when the minute changes)
