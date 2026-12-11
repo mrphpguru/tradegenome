@@ -18,3 +18,8 @@ Every time I give the owner a page, chart or result to look at, give both URLs: 
 - **Mobile:** `https://t40.taila10275.ts.net/...` — charts via the app path `/s/<gold|silver|natgas|crude|btc|eth>/?…`, home `/s/`, research `:8760/x/<folder>/…`, docs/mockups `:8760/doc/TradeGenomeSentinel/…`
 - **T40:** `http://127.0.0.1:<port>/...` (charts 8766 gold · 8768 natgas · 8772 silver · 8774 crude · 8776 btc · 8778 eth; home 8760)
 Label them exactly "Mobile" and "T40", give both every time, and curl both (200) before sending. The desktop-eulmnmo host above is the old setup.
+
+**Repeated 11 Dec 2026 (owner: "As our rule always give link for mobile and t40" · "Always thumb rule everything must be on t40"):**
+built work is not done until it runs on the T40 (deployed per [[deploy-procedure]]) and both links are checked and sent.
+Screenshots or a cloud copy are extra, never instead. Laravel pages: Mobile `https://t40.taila10275.ts.net/<path>`,
+T40 `http://127.0.0.1/<path>` (e.g. the public lab preview `/lab`).
