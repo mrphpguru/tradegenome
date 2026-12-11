@@ -153,8 +153,99 @@ def replay(conn, st_id: str, m: markets.Market, engine: str, tf: str, t: dict, c
     if not b:
         return None
     pause = next((int(x["ms"]) for x in s.get("steps") or [] if x.get("phase") == "entered" and x.get("ms")), None)
-    return {"kind": "replay", "v": 1, "id": st_id, "market": m.key, "tf": tf, "pause_ms": pause, "bars": b,
+    return {"kind": "replay", "v": 2, "id": st_id, "market": m.key, "tf": tf, "pause_ms": pause, "bars": b,
             "story": strip_story(s), "tag": tag(m.venue, cfg)}
+
+
+def backtest_trades(bt: list[dict], cut: int) -> list[dict]:
+    """The backtest's closed trades before the cut, with R; the curve and the backtest numbers come from these."""
+    out = []
+    for t in bt or []:
+        if t.get("skipped") or t.get("status") not in ("win", "loss", "flat") or not t.get("exit_ms") or int(t["exit_ms"]) >= cut:
+            continue
+        out.append({"exit_ms": int(t["exit_ms"]), "result": t["status"], "r": trade_r(t), "net_pts": _f(t.get("net_pts"))})
+    return sorted(out, key=lambda x: x["exit_ms"])
+
+
+def equity_curve(trades: list[dict], max_points: int = 300) -> dict:
+    """Cumulative R after each trade (points when a trade has no R), thinned to max_points, last point kept."""
+    unit = "R" if trades and all(t["r"] is not None for t in trades) else "pts"
+    pts, total = [], 0.0
+    for t in trades:
+        total += (t["r"] if unit == "R" else (t["net_pts"] or 0.0))
+        pts.append([t["exit_ms"], round(total, 3)])
+    if len(pts) > max_points:
+        step = len(pts) / max_points
+        pts = [pts[int(i * step)] for i in range(max_points - 1)] + [pts[-1]]
+    return {"unit": unit, "points": pts}
+
+
+VERDICT_WORDS = {
+    "held_up": "Held up in this test (after fees, ahead of same-risk random entries)",
+    "did_not_hold_up": "Did not hold up in this test",
+    "mixed": "Mixed result in this test",
+    "only_in": "Held up only on {markets} in this test",
+    "gained_in_test": "Gained in this test after fees (not compared with random entries)",
+    "lost_in_test": "Lost in this test after fees",
+}
+
+
+def verdict(net_r: float | None, net_pts: float | None, random_pct: float | None, pub: dict, others: list[dict]) -> dict:
+    """Past facts about the test, never advice (doc 111 §6). A verdict set in the registry's public block wins."""
+    if pub.get("verdict") in VERDICT_WORDS:
+        code, basis = pub["verdict"], "set by the research record"
+    else:
+        net = net_r if net_r is not None else net_pts
+        if net is None:
+            code, basis = "mixed", "no closed backtest trades"
+        elif random_pct is None:
+            code, basis = ("gained_in_test" if net > 0 else "lost_in_test"), "backtest net after fees"
+        elif net > 0 and random_pct >= 95:
+            code, basis = "held_up", f"net after fees > 0 and ahead of {random_pct:g} % of random runs"
+        elif net <= 0 or random_pct < 80:
+            code, basis = "did_not_hold_up", f"net after fees {net:+g}, ahead of {random_pct:g} % of random runs"
+        else:
+            code, basis = "mixed", f"net after fees {net:+g}, ahead of {random_pct:g} % of random runs"
+        losing_elsewhere = [o for o in others if o.get("net") is not None and o["net"] <= 0]
+        if code == "held_up" and losing_elsewhere:
+            code = "only_in"
+    words = VERDICT_WORDS[code]
+    return {"code": code, "words": words.replace("{markets}", "this market"), "basis": basis}
+
+
+def versions(st: dict) -> list[dict]:
+    cur = str(st.get("version"))
+    return [{"version": str(h.get("version")), "date": h.get("date"), "change": h.get("change"),
+             "current": str(h.get("version")) == cur} for h in st.get("history") or []]
+
+
+def next_session_ms(session: dict | None, now_ms: int) -> int | None:
+    """The next start of the strategy's own session window ({tz, start "HH:MM", days: Mon=0}), UTC ms."""
+    if not session:
+        return None
+    from datetime import timedelta
+    from zoneinfo import ZoneInfo
+    tz = ZoneInfo(session["tz"])
+    hh, mm = (int(x) for x in session["start"].split(":"))
+    now = datetime.fromtimestamp(now_ms / 1000, tz)
+    for d in range(0, 8):
+        day = (now + timedelta(days=d)).date()
+        if day.weekday() not in session.get("days", range(7)):
+            continue
+        at = datetime(day.year, day.month, day.day, hh, mm, tzinfo=tz)
+        if at.timestamp() * 1000 > now_ms:
+            return int(at.timestamp() * 1000)
+    return None
+
+
+def grids(st_id: str, market: str) -> dict:
+    """Pre-computed variation tables the research wrote for the public page (doc 111 §3.1 / §3.6), if any:
+    strategy_library/entries/<id>/public/<market>_grid.json = {"still_fails_if": [...], "try_it": {...}}."""
+    p = REPO / "strategy_library" / "entries" / st_id / "public" / f"{market}_grid.json"
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
 
 
 def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, conn=None, answers=None,
@@ -167,7 +258,7 @@ def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, c
     if conn is None:
         from bots.tradegenome_sentinel.store import db
         conn = db.connect()
-    written, refused, index = [], [], []
+    written, refused, index, docs = [], [], [], []
     for st in registry["strategies"]:
         if st.get("engine") in NO_PUBLIC_ENGINES:
             continue
@@ -178,38 +269,70 @@ def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, c
             ans = answers(st["id"], mk)
             if ans is None:
                 continue
+            o = ans.get("out") or {}
             cut = cut_ms(m.venue, now_ms, cfg)
             trades = public_trades(((ans.get("raw") or {}).get("rows")), cut)
-            doc = {"kind": "strategy", "v": 1, "published_ms": now_ms, "id": st["id"], "version": str(st.get("version")),
+            bt = backtest_trades(o.get("backtest_trades"), cut)
+            bstats = backtest_stats(o.get("baseline"))
+            if bt and bstats.get("net_r") is None and all(t["r"] is not None for t in bt):
+                bstats["net_r"] = round(sum(t["r"] for t in bt), 2)
+            pub = ms.get("public") or {}
+            g = grids(st["id"], mk)
+            rules = [{"step": r.get("step", ""), "text": r.get("text", ""), "at": r.get("at")} for r in st.get("rules") or []]
+            doc = {"kind": "strategy", "v": 2, "published_ms": now_ms, "id": st["id"], "version": str(st.get("version")),
                    "name": st["name"], "idea": st.get("idea") or "", "timeframe": st.get("timeframe"),
                    "status": ms.get("status") or "tested",
                    "market": {"key": m.key, "name": m.name, "venue": m.venue},
-                   "source": st.get("source"),
-                   "rules": [{"step": r.get("step", ""), "text": r.get("text", "")} for r in st.get("rules") or []],
+                   "source": pub.get("source") or st.get("source"),
+                   "rules": rules,
                    "evidence": [{k: e.get(k) for k in ("period", "result")} for e in st.get("evidence") or []],
-                   "backtest": backtest_stats((ans.get("out") or {}).get("baseline")),
+                   "backtest": bstats,
+                   "equity_curve": equity_curve(bt),
+                   "random_beaten_pct": _f(pub.get("random_beaten_pct")),
+                   "random_note": pub.get("random_note"),
+                   "versions": versions(st),
+                   "still_fails_if": g.get("still_fails_if"),
+                   "try_it": g.get("try_it"),
+                   "session": pub.get("session"),
+                   "next_session_ms": next_session_ms(pub.get("session"), now_ms),
                    "paper": {"stats": stats_of(trades), "since_ms": _since(ms), "shown_until_ms": cut, "trades": trades},
                    "tag": tag(m.venue, cfg)}
-            bad = guard.check(doc, cfg)
-            if bad:
-                refused.append({"id": st["id"], "market": mk, "why": bad[:5]})
+            docs.append((st, mk, m, cut, pub, doc))
+    by_strategy: dict[str, list] = {}
+    for st, mk, _m, _c, _p, doc in docs:
+        by_strategy.setdefault(st["id"], []).append({"market": mk, "name": doc["market"]["name"], "status": doc["status"],
+                                                      "trades": doc["backtest"]["trades"], "net_r": doc["backtest"]["net_r"],
+                                                      "net_pts": doc["backtest"]["net_pts"],
+                                                      "net": doc["backtest"]["net_r"] if doc["backtest"]["net_r"] is not None else doc["backtest"]["net_pts"]})
+    for st, mk, m, cut, pub, doc in docs:
+        others = [x for x in by_strategy[st["id"]] if x["market"] != mk]
+        for mk2, ms2 in st["markets"].items():  # tested elsewhere without a public page: listed with its status only
+            if mk2 != mk and not ms2.get("baseline") and ms2.get("status") not in (None, "not tested"):
+                others.append({"market": mk2, "name": markets.get(mk2).name, "status": ms2["status"], "trades": None,
+                               "net_r": None, "net_pts": None, "net": None})
+        doc["other_markets"] = [{k: v for k, v in x.items() if k != "net"} for x in others]
+        doc["verdict"] = verdict(doc["backtest"]["net_r"], doc["backtest"]["net_pts"], doc["random_beaten_pct"], pub, others)
+        bad = guard.check(doc, cfg)
+        if bad:
+            refused.append({"id": st["id"], "market": mk, "why": bad[:5]})
+            continue
+        reps = []
+        for t in doc["paper"]["trades"][-int(cfg["max_replays_per_market"]):]:
+            rp = replay(conn, st["id"], m, st["engine"], st.get("timeframe") or "1M", t, cut, cfg, get_story, get_bars)
+            if rp is None or guard.check(rp, cfg):
                 continue
-            reps = []
-            for t in trades[-int(cfg["max_replays_per_market"]):]:
-                rp = replay(conn, st["id"], m, st["engine"], st.get("timeframe") or "1M", t, cut, cfg, get_story, get_bars)
-                if rp is None or guard.check(rp, cfg):
-                    continue
-                name = f"replay/{st['id']}__{mk}__{t['entry_ms']}.json"
-                t["replay"] = name
-                reps.append((name, rp))
-            _write(out, f"strategy/{st['id']}__{mk}.json", doc)
-            for name, rp in reps:
-                _write(out, name, rp)
-            written.append(f"{st['id']}__{mk}")
-            index.append({"id": st["id"], "market": mk, "name": st["name"], "status": doc["status"],
-                          "timeframe": doc["timeframe"], "backtest": doc["backtest"], "paper": doc["paper"]["stats"],
-                          "tag": doc["tag"]})
-    _write(out, "index.json", {"kind": "index", "v": 1, "published_ms": now_ms, "strategies": index})
+            name = f"replay/{st['id']}__{mk}__{t['entry_ms']}.json"
+            t["replay"] = name
+            reps.append((name, rp))
+        _write(out, f"strategy/{st['id']}__{mk}.json", doc)
+        for name, rp in reps:
+            _write(out, name, rp)
+        written.append(f"{st['id']}__{mk}")
+        index.append({"id": st["id"], "market": mk, "name": st["name"], "status": doc["status"],
+                      "timeframe": doc["timeframe"], "backtest": doc["backtest"], "paper": doc["paper"]["stats"],
+                      "verdict": doc["verdict"], "random_beaten_pct": doc["random_beaten_pct"],
+                      "next_session_ms": doc["next_session_ms"], "tag": doc["tag"]})
+    _write(out, "index.json", {"kind": "index", "v": 2, "published_ms": now_ms, "strategies": index})
     return {"written": written, "refused": refused}
 
 

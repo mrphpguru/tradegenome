@@ -112,7 +112,7 @@ def test_files_carry_every_field_the_contract_requires(tmp_path):
         d = json.loads(p.read_text())
         kinds.add(d["kind"])
         assert set(required[d["kind"]]) <= set(d), (p.name, set(required[d["kind"]]) - set(d))
-        assert d["v"] == 1
+        assert d["v"] == 2
         for t in [d.get("tag")] + [s.get("tag") for s in d.get("strategies", [])]:
             if t is not None:
                 assert set(tag_req) <= set(t)
@@ -122,3 +122,39 @@ def test_files_carry_every_field_the_contract_requires(tmp_path):
 def test_lags_and_links_come_from_the_one_config():
     assert CFG["lag_days"] == {"nse": 30, "mcx": 30, "coindcx": 1}
     assert CFG["rule_link"].startswith("https://www.sebi.gov.in/legal/circulars/may-2026/")
+
+
+def test_v2_verdict_curve_other_markets_versions_and_next_session(tmp_path):
+    rows = [trade(NOW - 3 * DAY, NOW - 2 * DAY)]
+    bt = [{"exit_ms": NOW - 50 * DAY + i * DAY, "status": "win" if i % 2 else "loss", "net_pts": "2" if i % 2 else "-1",
+           "risk_pts": "1"} for i in range(6)] + [{"exit_ms": NOW - 1000, "status": "win", "net_pts": "9", "risk_pts": "1"}]
+    reg_ = reg(history=[{"version": "1.0", "date": "2026-12-01", "change": "first"}])
+    reg_["strategies"][0]["markets"]["xau"]["public"] = {"random_beaten_pct": 99, "session": {"tz": "America/New_York", "start": "20:00", "end": "24:00", "days": [0, 1, 2, 3, 4, 5, 6]}}
+    reg_["strategies"][0]["markets"]["xag"] = {"status": "live", "baseline": "b2.json"}
+    reg_["strategies"][0]["markets"]["cl"] = {"status": "failed"}
+
+    def ans(sid, mk):
+        base = {"stats": {"trades": 6, "wins": 3, "net_pts": 3 if mk == "xau" else -4}}
+        return {"out": {"baseline": base, "backtest_trades": bt if mk == "xau" else bt[:1]}, "raw": {"rows": rows}}
+    publish.build(now_ms=NOW, out=tmp_path, cfg=CFG, conn=object(), answers=ans, get_story=story, get_bars=bars, registry=reg_)
+    d = json.loads((tmp_path / "strategy/s1__xau.json").read_text())
+    assert d["equity_curve"]["unit"] == "R" and d["equity_curve"]["points"][-1][1] == 3.0, "the fresh backtest trade waits for the lag"
+    assert d["backtest"]["net_r"] == 3.0 and d["random_beaten_pct"] == 99.0
+    assert d["verdict"]["code"] == "only_in", "held up here, lost on silver"
+    assert {o["market"]: o["status"] for o in d["other_markets"]} == {"xag": "live", "cl": "failed"}
+    assert d["versions"] == [{"version": "1.0", "date": "2026-12-01", "change": "first", "current": True}]
+    assert d["next_session_ms"] > NOW and d["next_session_ms"] - NOW <= DAY
+    i = json.loads((tmp_path / "index.json").read_text())
+    assert i["v"] == 2 and {s["market"] for s in i["strategies"]} == {"xau", "xag"}
+    silver = json.loads((tmp_path / "strategy/s1__xag.json").read_text())
+    assert silver["verdict"]["code"] == "did_not_hold_up" or silver["verdict"]["code"] == "lost_in_test"
+
+
+def test_verdict_words_are_past_facts_only():
+    for code, words in publish.VERDICT_WORDS.items():
+        assert guard.check({"w": words}, CFG) == [], code
+    assert publish.verdict(None, None, None, {}, [])["code"] == "mixed"
+    assert publish.verdict(2.0, None, None, {}, [])["code"] == "gained_in_test"
+    assert publish.verdict(2.0, None, 99, {}, [])["code"] == "held_up"
+    assert publish.verdict(2.0, None, 60, {}, [])["code"] == "did_not_hold_up"
+    assert publish.verdict(-1, None, 99, {"verdict": "mixed"}, [])["code"] == "mixed"

@@ -1,80 +1,614 @@
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://tradegenome.in/contracts/public_lab.schema.json",
-  "title": "Public strategy lab snapshot (doc 111), version 1",
-  "description": "What Sentinel's publisher (bots/tradegenome_sentinel/publiclab) writes and the public site (Laravel) reads. Education only: no live entries, no owner trades, Indian market data only after its lag (config/public_lab.json). Times are UTC epoch ms; prices are exact decimal text.",
-  "$defs": {
-    "dec": {"type": ["string", "null"], "pattern": "^-?[0-9]+(\\.[0-9]+)?$"},
-    "tag": {
-      "type": "object",
-      "required": ["label", "lag_days", "rule_link", "disclaimer"],
-      "properties": {"label": {"type": "string"}, "lag_days": {"type": "integer", "minimum": 1},
-                     "rule_link": {"type": ["string", "null"]}, "disclaimer": {"type": "string"}}
-    },
-    "stats": {
-      "type": "object",
-      "properties": {"trades": {"type": "integer"}, "wins": {"type": "integer"}, "win_pct": {"type": ["number", "null"]},
-                     "net_r": {"type": ["number", "null"]}, "net_pts": {"type": ["number", "null"]},
-                     "avg_r": {"type": ["number", "null"]}, "worst_losing_streak": {"type": ["integer", "null"]},
-                     "fees_included": {"type": "boolean"}}
-    },
-    "trade": {
-      "type": "object",
-      "required": ["entry_ms", "exit_ms", "side", "result"],
-      "properties": {"entry_ms": {"type": "integer"}, "exit_ms": {"type": "integer"}, "side": {"enum": ["long", "short"]},
-                     "entry": {"$ref": "#/$defs/dec"}, "stop": {"$ref": "#/$defs/dec"}, "target": {"$ref": "#/$defs/dec"},
-                     "exit": {"$ref": "#/$defs/dec"}, "result": {"enum": ["win", "loss", "flat"]},
-                     "r": {"type": ["number", "null"]}, "replay": {"type": ["string", "null"]}}
-    }
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://tradegenome.in/contracts/public_lab.schema.json",
+ "title": "Public strategy lab snapshot (doc 111), version 2",
+ "description": "What Sentinel's publisher (bots/tradegenome_sentinel/publiclab) writes and the public site (Laravel) reads. Education only: no live entries, no owner trades, Indian market data only after its lag (config/public_lab.json). Times are UTC epoch ms; prices are exact decimal text. v2 (11 Dec 2026): verdict, random_beaten_pct, other_markets, equity_curve, versions, rule step source times (rules[].at), still_fails_if / try_it grids, session + next_session_ms. A reader accepts v 1 and 2 (v2 only adds fields).",
+ "$defs": {
+  "dec": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
   },
-  "oneOf": [
-    {
-      "title": "index.json",
-      "type": "object",
-      "required": ["kind", "v", "published_ms", "strategies"],
-      "properties": {
-        "kind": {"const": "index"}, "v": {"const": 1}, "published_ms": {"type": "integer"},
-        "strategies": {"type": "array", "items": {"type": "object",
-          "required": ["id", "market", "name", "status", "backtest", "paper", "tag"],
-          "properties": {"id": {"type": "string"}, "market": {"type": "string"}, "name": {"type": "string"},
-                         "status": {"type": "string"}, "timeframe": {"type": "string"},
-                         "backtest": {"$ref": "#/$defs/stats"}, "paper": {"$ref": "#/$defs/stats"},
-                         "tag": {"$ref": "#/$defs/tag"}}}}
-      }
+  "tag": {
+   "type": "object",
+   "required": [
+    "label",
+    "lag_days",
+    "rule_link",
+    "disclaimer"
+   ],
+   "properties": {
+    "label": {
+     "type": "string"
     },
-    {
-      "title": "strategy/<id>__<market>.json",
-      "type": "object",
-      "required": ["kind", "v", "published_ms", "id", "version", "market", "name", "idea", "rules", "backtest", "paper", "tag"],
-      "properties": {
-        "kind": {"const": "strategy"}, "v": {"const": 1}, "published_ms": {"type": "integer"},
-        "id": {"type": "string"}, "version": {"type": "string"}, "name": {"type": "string"}, "idea": {"type": "string"},
-        "timeframe": {"type": "string"}, "status": {"type": "string"},
-        "market": {"type": "object", "required": ["key", "name", "venue"],
-                   "properties": {"key": {"type": "string"}, "name": {"type": "string"}, "venue": {"type": "string"}}},
-        "source": {"type": ["object", "null"], "description": "the public video / post the rule comes from, quoted neutrally; null when the rule is our own"},
-        "rules": {"type": "array", "items": {"type": "object", "required": ["step", "text"],
-                                              "properties": {"step": {"type": "string"}, "text": {"type": "string"}}}},
-        "evidence": {"type": "array", "items": {"type": "object"}},
-        "backtest": {"$ref": "#/$defs/stats"},
-        "paper": {"type": "object", "properties": {"stats": {"$ref": "#/$defs/stats"}, "since_ms": {"type": ["integer", "null"]},
-                                                   "shown_until_ms": {"type": "integer"},
-                                                   "trades": {"type": "array", "items": {"$ref": "#/$defs/trade"}}}},
-        "tag": {"$ref": "#/$defs/tag"}
-      }
+    "lag_days": {
+     "type": "integer",
+     "minimum": 1
     },
-    {
-      "title": "replay/<id>__<market>__<entry_ms>.json",
-      "type": "object",
-      "required": ["kind", "v", "id", "market", "tf", "bars", "story", "tag"],
-      "properties": {
-        "kind": {"const": "replay"}, "v": {"const": 1}, "id": {"type": "string"}, "market": {"type": "string"},
-        "tf": {"type": "string"}, "pause_ms": {"type": ["integer", "null"], "description": "the setup moment: the challenge stops here"},
-        "bars": {"type": "array", "description": "1-minute bars [open_ms, open, high, low, close], oldest first",
-                 "items": {"type": "array", "prefixItems": [{"type": "integer"}, {"$ref": "#/$defs/dec"}, {"$ref": "#/$defs/dec"}, {"$ref": "#/$defs/dec"}, {"$ref": "#/$defs/dec"}]}},
-        "story": {"type": "object", "description": "the engine's own story (doc 102): lines, steps, outcome; prices only, no owner data"},
-        "tag": {"$ref": "#/$defs/tag"}
-      }
+    "rule_link": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "disclaimer": {
+     "type": "string"
     }
-  ]
+   }
+  },
+  "stats": {
+   "type": "object",
+   "properties": {
+    "trades": {
+     "type": "integer"
+    },
+    "wins": {
+     "type": "integer"
+    },
+    "win_pct": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "net_r": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "net_pts": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "avg_r": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "worst_losing_streak": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "fees_included": {
+     "type": "boolean"
+    }
+   }
+  },
+  "trade": {
+   "type": "object",
+   "required": [
+    "entry_ms",
+    "exit_ms",
+    "side",
+    "result"
+   ],
+   "properties": {
+    "entry_ms": {
+     "type": "integer"
+    },
+    "exit_ms": {
+     "type": "integer"
+    },
+    "side": {
+     "enum": [
+      "long",
+      "short"
+     ]
+    },
+    "entry": {
+     "$ref": "#/$defs/dec"
+    },
+    "stop": {
+     "$ref": "#/$defs/dec"
+    },
+    "target": {
+     "$ref": "#/$defs/dec"
+    },
+    "exit": {
+     "$ref": "#/$defs/dec"
+    },
+    "result": {
+     "enum": [
+      "win",
+      "loss",
+      "flat"
+     ]
+    },
+    "r": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "replay": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   }
+  },
+  "verdict": {
+   "type": "object",
+   "required": [
+    "code",
+    "words",
+    "basis"
+   ],
+   "properties": {
+    "code": {
+     "enum": [
+      "held_up",
+      "did_not_hold_up",
+      "mixed",
+      "only_in",
+      "gained_in_test",
+      "lost_in_test"
+     ]
+    },
+    "words": {
+     "type": "string"
+    },
+    "basis": {
+     "type": "string"
+    }
+   }
+  }
+ },
+ "oneOf": [
+  {
+   "title": "index.json",
+   "type": "object",
+   "required": [
+    "kind",
+    "v",
+    "published_ms",
+    "strategies"
+   ],
+   "properties": {
+    "kind": {
+     "const": "index"
+    },
+    "v": {
+     "enum": [
+      1,
+      2
+     ]
+    },
+    "published_ms": {
+     "type": "integer"
+    },
+    "strategies": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "id",
+       "market",
+       "name",
+       "status",
+       "backtest",
+       "paper",
+       "tag"
+      ],
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "market": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       },
+       "status": {
+        "type": "string"
+       },
+       "timeframe": {
+        "type": "string"
+       },
+       "backtest": {
+        "$ref": "#/$defs/stats"
+       },
+       "paper": {
+        "$ref": "#/$defs/stats"
+       },
+       "tag": {
+        "$ref": "#/$defs/tag"
+       },
+       "verdict": {
+        "$ref": "#/$defs/verdict"
+       },
+       "random_beaten_pct": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "next_session_ms": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "title": "strategy/<id>__<market>.json",
+   "type": "object",
+   "required": [
+    "kind",
+    "v",
+    "published_ms",
+    "id",
+    "version",
+    "market",
+    "name",
+    "idea",
+    "rules",
+    "backtest",
+    "paper",
+    "tag",
+    "verdict",
+    "other_markets",
+    "equity_curve",
+    "versions",
+    "next_session_ms"
+   ],
+   "properties": {
+    "kind": {
+     "const": "strategy"
+    },
+    "v": {
+     "enum": [
+      1,
+      2
+     ]
+    },
+    "published_ms": {
+     "type": "integer"
+    },
+    "id": {
+     "type": "string"
+    },
+    "version": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "idea": {
+     "type": "string"
+    },
+    "timeframe": {
+     "type": "string"
+    },
+    "status": {
+     "type": "string"
+    },
+    "market": {
+     "type": "object",
+     "required": [
+      "key",
+      "name",
+      "venue"
+     ],
+     "properties": {
+      "key": {
+       "type": "string"
+      },
+      "name": {
+       "type": "string"
+      },
+      "venue": {
+       "type": "string"
+      }
+     }
+    },
+    "source": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "description": "the public video / post the rule comes from, quoted neutrally; null when the rule is our own"
+    },
+    "rules": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "step",
+       "text"
+      ],
+      "properties": {
+       "step": {
+        "type": "string"
+       },
+       "text": {
+        "type": "string"
+       },
+       "at": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "the moment in the source video, e.g. \"4:12\""
+       }
+      }
+     }
+    },
+    "evidence": {
+     "type": "array",
+     "items": {
+      "type": "object"
+     }
+    },
+    "backtest": {
+     "$ref": "#/$defs/stats"
+    },
+    "paper": {
+     "type": "object",
+     "properties": {
+      "stats": {
+       "$ref": "#/$defs/stats"
+      },
+      "since_ms": {
+       "type": [
+        "integer",
+        "null"
+       ]
+      },
+      "shown_until_ms": {
+       "type": "integer"
+      },
+      "trades": {
+       "type": "array",
+       "items": {
+        "$ref": "#/$defs/trade"
+       }
+      }
+     }
+    },
+    "tag": {
+     "$ref": "#/$defs/tag"
+    },
+    "verdict": {
+     "$ref": "#/$defs/verdict"
+    },
+    "random_beaten_pct": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "description": "share of same-risk random-entry runs this rule beat, from the research record; null when not measured"
+    },
+    "random_note": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "other_markets": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "market",
+       "status"
+      ],
+      "properties": {
+       "market": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       },
+       "status": {
+        "type": "string"
+       },
+       "trades": {
+        "type": [
+         "integer",
+         "null"
+        ]
+       },
+       "net_r": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "net_pts": {
+        "type": [
+         "number",
+         "null"
+        ]
+       }
+      }
+     }
+    },
+    "equity_curve": {
+     "type": "object",
+     "required": [
+      "unit",
+      "points"
+     ],
+     "properties": {
+      "unit": {
+       "enum": [
+        "R",
+        "pts"
+       ]
+      },
+      "points": {
+       "type": "array",
+       "items": {
+        "type": "array",
+        "prefixItems": [
+         {
+          "type": "integer"
+         },
+         {
+          "type": "number"
+         }
+        ]
+       }
+      }
+     }
+    },
+    "versions": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "version": {
+        "type": "string"
+       },
+       "date": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "change": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "current": {
+        "type": "boolean"
+       }
+      }
+     }
+    },
+    "still_fails_if": {
+     "type": [
+      "array",
+      "null"
+     ],
+     "description": "pre-computed nearby versions: [{change, trades, net_r, random_beaten_pct}] from strategy_library/entries/<id>/public/<market>_grid.json"
+    },
+    "try_it": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "description": "pre-computed dials and cells for the playground, same file"
+    },
+    "session": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "properties": {
+      "tz": {
+       "type": "string"
+      },
+      "start": {
+       "type": "string"
+      },
+      "end": {
+       "type": "string"
+      },
+      "days": {
+       "type": "array",
+       "items": {
+        "type": "integer"
+       }
+      }
+     }
+    },
+    "next_session_ms": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    }
+   }
+  },
+  {
+   "title": "replay/<id>__<market>__<entry_ms>.json",
+   "type": "object",
+   "required": [
+    "kind",
+    "v",
+    "id",
+    "market",
+    "tf",
+    "bars",
+    "story",
+    "tag"
+   ],
+   "properties": {
+    "kind": {
+     "const": "replay"
+    },
+    "v": {
+     "enum": [
+      1,
+      2
+     ]
+    },
+    "id": {
+     "type": "string"
+    },
+    "market": {
+     "type": "string"
+    },
+    "tf": {
+     "type": "string"
+    },
+    "pause_ms": {
+     "type": [
+      "integer",
+      "null"
+     ],
+     "description": "the setup moment: the challenge stops here"
+    },
+    "bars": {
+     "type": "array",
+     "description": "1-minute bars [open_ms, open, high, low, close], oldest first",
+     "items": {
+      "type": "array",
+      "prefixItems": [
+       {
+        "type": "integer"
+       },
+       {
+        "$ref": "#/$defs/dec"
+       },
+       {
+        "$ref": "#/$defs/dec"
+       },
+       {
+        "$ref": "#/$defs/dec"
+       },
+       {
+        "$ref": "#/$defs/dec"
+       }
+      ]
+     }
+    },
+    "story": {
+     "type": "object",
+     "description": "the engine's own story (doc 102): lines, steps, outcome; prices only, no owner data"
+    },
+    "tag": {
+     "$ref": "#/$defs/tag"
+    }
+   }
+  }
+ ]
 }

@@ -217,6 +217,28 @@ numbers are shown as they are, with their count.
   - a push of `storage/bot-sentinel/public` to the public host (one app-map entry);
   - enabling the `public-lab` job: owner yes, with the host.
 
+### 8.1 · Contract v2 (11 Dec 2026, for mockup 111 v2)
+
+`contracts/public_lab.schema.json` v2 only adds fields; a reader accepts v 1 and 2. Per strategy x market:
+- **`verdict`** `{code, words, basis}`: past facts only. Codes: held_up (net after fees > 0 and ahead of ≥ 95 % of
+  random runs), did_not_hold_up (net ≤ 0 or < 80 %), mixed, only_in (held up here but lost on another tested
+  market), gained_in_test / lost_in_test (no random comparison recorded). A `verdict` in the registry's
+  `markets.<m>.public` block wins.
+- **`random_beaten_pct` + `random_note`**: only from the research record, never estimated. Today set for
+  ema200-trendline gold 99.8, asia-sweep-fvg gold 99.7, ema5 silver 70; null elsewhere until a research session adds
+  it.
+- **`other_markets`**: the same rule on its other tested markets.
+- **`equity_curve`**: cumulative R per backtest trade, ≤ 300 points, cut at the venue lag.
+- **`versions`**: the registry history, current flagged.
+- **`rules[].at`**: the moment in the source video.
+- **`still_fails_if` / `try_it`**: from `strategy_library/entries/<id>/public/<market>_grid.json` when the research
+  wrote one. None exists yet; the page hides these blocks while null.
+- **`session` + `next_session_ms`**: from the registry's public block. Today: asia-sweep-fvg (20:00–24:00 New York)
+  and asia-box-breakout (06:00–16:00 London).
+
+Trial on the T40's data: 11 files, 0 refused; numbers equal the registry evidence (e.g. ema5 silver −17.41R, trendline
++48.82R).
+
 ## 9 · Built: wave 1, Laravel side (11 Dec 2026)
 
 Mockup 111 v2 (owner 11 Dec: "no need to make so long page, use modern pop up, model, side drawer"): the answer on

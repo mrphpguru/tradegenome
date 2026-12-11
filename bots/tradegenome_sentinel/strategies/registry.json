@@ -119,6 +119,7 @@
      "research_pages": [{"title": "Liquidity study 9 Dec 2026", "path": "LIQUIDITY_2026-12-09.md"}, {"title": "Review 9 Dec 2026", "path": "REVIEW_2026-12-09.md"}, {"title": "Read me", "path": "README.md"}, {"title": "Flip, stop and target report", "path": "REPORT_FLIP_2026-11-01.md"}]
     },
     "xag": {
+     "public": {"random_beaten_pct": 70.0, "random_note": "random direction as good in 30 % of runs (evidence above)"},
      "status": "live",
      "since": "2026-11-17",
      "baseline": "baselines/ema5-snapback_0.6_xag.json",
@@ -369,6 +370,7 @@
    },
    "markets": {
     "xau": {
+     "public": {"random_beaten_pct": 99.8, "random_note": "random entries with the same stops and management reached the result in 0.2 % of 1000 runs (evidence above)"},
      "status": "live",
      "since": "2026-11-09",
      "baseline": "baselines/ema200-trendline_F1_xau.json"
@@ -449,6 +451,7 @@
    },
    "markets": {
     "xau": {
+     "public": {"session": {"tz": "Europe/London", "start": "06:00", "end": "16:00", "days": [0, 1, 2, 3, 4]}},
      "status": "live",
      "since": "2026-12-09",
      "backtest_to": "2026-12-09",
@@ -1154,6 +1157,7 @@
    },
    "markets": {
     "xau": {
+     "public": {"random_beaten_pct": 99.7, "random_note": "the 5M rule beats 99.7 % of same-risk random entries (doc 112)", "session": {"tz": "America/New_York", "start": "20:00", "end": "24:00", "days": [6, 0, 1, 2, 3]}},
      "status": "live",
      "since": "2026-12-11",
      "backtest_to": "2026-12-11",
