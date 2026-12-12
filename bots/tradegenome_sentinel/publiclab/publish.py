@@ -509,7 +509,7 @@ def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, c
         for name, rp in reps:
             _write(out, name, rp)
         written.append(f"{st['id']}__{mk}")
-        index.append({"id": st["id"], "market": mk, "name": st["name"], "status": doc["status"],
+        index.append({"id": st["id"], "market": mk, "market_name": m.name, "name": st["name"], "status": doc["status"],
                       "timeframe": doc["timeframe"], "backtest": doc["backtest"], "paper": doc["paper"]["stats"],
                       "verdict": doc["verdict"], "random_beaten_pct": doc["random_beaten_pct"],
                       "next_session_ms": doc["next_session_ms"], "tag": doc["tag"],

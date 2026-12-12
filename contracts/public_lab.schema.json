@@ -253,6 +253,17 @@
          "integer",
          "null"
         ]
+       },
+       "market_name": {
+        "type": "string",
+        "description": "the market's display name, e.g. \"Gold\" (leaderboard filter)"
+       },
+       "cover": {
+        "type": [
+         "object",
+         "null"
+        ],
+        "description": "v7: {thumb} for the leaderboard"
        }
       }
      }

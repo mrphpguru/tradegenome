@@ -451,3 +451,9 @@ def test_v7_weekly_post_counts_this_weeks_tests_in_plain_words(tmp_path):
     post = json.loads((tmp_path / f"weekly/{r['week']}.json").read_text())
     assert r["tested"] == 2 and r["held_up"] == 1 and post["words"].startswith("This week in the TradeGenome Lab: 2 tested, 1 held up")
     assert "not advice" in post["words"] and guard.check(post, CFG) == []
+
+
+def test_index_cards_carry_the_market_name(tmp_path):
+    build(tmp_path, [])
+    i = json.loads((tmp_path / "index.json").read_text())
+    assert i["strategies"][0]["market_name"] == "Gold"
