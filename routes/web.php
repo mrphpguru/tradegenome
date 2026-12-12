@@ -16,6 +16,7 @@ use App\Http\Controllers\Internal\SentinelAutoTradeController;
 use App\Http\Controllers\Internal\SentinelCredentialController;
 use App\Http\Controllers\Internal\SentinelTradeController;
 use App\Http\Controllers\LiquidityChartController;
+use App\Http\Controllers\PublicLab\LabPictureController;
 use App\Http\Controllers\PublicLab\LabReplayController;
 use App\Http\Controllers\StructureChartController;
 use App\Http\Middleware\CaptureFatalErrors;
@@ -389,6 +390,7 @@ require __DIR__.'/auth.php';
 // limited per visitor and per address in Livewire/PublicLab/Concerns/LimitsVisitorWrites.
 Route::prefix('lab')->name('publiclab.')->middleware('throttle:600,1')->group(function () {
     Route::get('/', PublicLabHome::class)->name('home');
+    Route::get('/img/{market}/{id}/{file}', LabPictureController::class)->where('file', '[a-z0-9_-]+\.webp')->name('picture');
     Route::get('/replay/{market}/{id}/{entryMs}', LabReplayController::class)
         ->whereNumber('entryMs')->name('replay');
     Route::get('/{market}/{id}', PublicLabStrategyPage::class)->name('strategy');

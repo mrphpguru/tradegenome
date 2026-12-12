@@ -90,6 +90,9 @@
                 <button type="button" class="lab-tile" data-open="backtest"><b>📈 Backtest trades</b><span>{{ count($page->backtestTrades) }} trades · {{ $withStory }} with their story on the chart</span></button>
                 <button type="button" class="lab-tile" data-open="paper"><b>📒 Paper record</b><span>n = {{ $page->paper->trades }} closed · {{ $page->tag->lagDays }} {{ \Illuminate\Support\Str::plural('day', $page->tag->lagDays) }} late</span></button>
                 <button type="button" class="lab-tile" data-open="tests"><b>🧾 Test record</b><span>{{ count($page->evidence) }} {{ \Illuminate\Support\Str::plural('check', count($page->evidence)) }} on file</span></button>
+                @if ($page->gallery !== [])
+                    <button type="button" class="lab-tile" data-open="gallery"><b>🖼 The rules in pictures</b><span>{{ count($page->gallery) }} real moments from past trades</span></button>
+                @endif
                 @if ($page->whatIf && $guessed)
                     <button type="button" class="lab-tile" data-open="whatif"><b>₹ ₹1 lakh what-if</b><span>{{ \App\Domain\PublicLab\DTOs\LabStrategyPage::rupees($page->whatIf['start'] ?? 100000) }} at 1 % risk a trade, after fees · past test</span></button>
                 @endif
@@ -151,6 +154,22 @@
         </x-tg.lab-overlay>
     @endif
 
+    {{-- the rules in pictures (owner 12 Dec 2026: "image speak louder"): real past trades drawn by the publisher (contract v6) --}}
+    @if ($page->gallery !== [])
+        <x-tg.lab-overlay id="gallery" title="The rules in pictures">
+            <p class="m2">Each picture is a real moment from a past trade of this strategy, on the chart. Tap one to see it large or play that trade.</p>
+            <div class="lab-gallery">
+                @foreach ($page->gallery as $g)
+                    @include('livewire.public-lab.partials.lab-picture', ['g' => $g, 'label' => true])
+                @endforeach
+            </div>
+        </x-tg.lab-overlay>
+        <x-tg.lab-overlay id="pic" title="Picture" kind="pop" :static="true">
+            <figure class="lab-pic-big"><img class="lt" alt=""><img class="dk" alt=""><figcaption></figcaption></figure>
+            <a class="lab-btn pri" data-pic-play href="#">▶ Play this trade from here</a>
+        </x-tg.lab-overlay>
+    @endif
+
     {{-- rule sheet + corrections (doc 111 §3.6) --}}
     <x-tg.lab-overlay id="rules" title="Rules we tested (version {{ $page->version }})">
         <p class="m2">Written in full before any result existed: setup, entry, stop loss, target, exit, risk and costs. Spot a part that differs from the source? Flag it.</p>
@@ -161,6 +180,9 @@
                 @foreach ($sections as $sec)
                     <section class="lab-rule" data-part="{{ $sec['part'] }}">
                         <h3>{{ $sec['heading'] }}</h3>
+                        @foreach ($page->picturesOf($sec['part']) as $g)
+                            @include('livewire.public-lab.partials.lab-picture', ['g' => $g])
+                        @endforeach
                         @foreach ($sec['steps'] as $r)
                             <p>@if ($r['title'] && $r['title'] !== $sec['heading'])<b>{{ $r['title'] }}.</b> @endif{{ $r['text'] }}@if ($r['at'] && $page->sourceAt($r['at'])) <a class="lab-chip" href="{{ $page->sourceAt($r['at']) }}" rel="noopener nofollow" target="_blank">▶ {{ $r['at'] }}</a>@endif <button type="button" class="lab-chip" wire:click="$set('flagStep', '{{ $r['step'] }}')" data-focus="flag-says">⚑ Flag</button></p>
                         @endforeach

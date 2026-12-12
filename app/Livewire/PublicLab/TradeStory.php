@@ -33,6 +33,13 @@ class TradeStory extends Component
     #[Locked]
     public bool $challenge = false;
 
+    /** ?shot=1&at=<ms>&theme=light|dark: the chart alone, frozen at one moment, for the publisher's rule-sheet pictures */
+    public bool $shot = false;
+
+    public ?int $atMs = null;
+
+    public ?string $theme = null;
+
     public function mount(string $market, string $id, int $entryMs, LabSnapshotRepository $snapshots): void
     {
         abort_unless($snapshots->strategy($id, $market)?->replayable($entryMs), 404);
@@ -40,6 +47,12 @@ class TradeStory extends Component
         $this->strategyId = $id;
         $this->entryMs = $entryMs;
         $this->challenge = request()->boolean('challenge');
+        $this->shot = request()->boolean('shot');
+        $this->atMs = request()->integer('at') ?: null;
+        $this->theme = in_array(request()->query('theme'), ['light', 'dark'], true) ? request()->query('theme') : null;
+        if ($this->shot) {
+            $this->challenge = false;
+        }
     }
 
     /** The visitor's answer at the pause; returns the crowd's split for this trade. */

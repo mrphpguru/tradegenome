@@ -50,6 +50,20 @@ final class FileLabSnapshotRepository implements LabSnapshotRepository
         return $this->strategy($id, $market)?->replayable($entryMs)?->replay === $name ? $this->file($name, 'replay') : null;
     }
 
+    public function picture(string $id, string $market, string $file): ?string
+    {
+        if (! $this->safe($id) || ! $this->safe($market) || ! preg_match('/^[a-z0-9][a-z0-9_-]{0,63}\.webp$/', $file)) {
+            return null;
+        }
+        $name = "gallery/{$id}__{$market}/{$file}";
+        if (! $this->strategy($id, $market)?->listsPicture($name)) {
+            return null;
+        }
+        $path = rtrim($this->root, '/').'/'.$name;
+
+        return is_file($path) ? $path : null;
+    }
+
     private function safe(string $part): bool
     {
         return (bool) preg_match(self::KEY, $part);

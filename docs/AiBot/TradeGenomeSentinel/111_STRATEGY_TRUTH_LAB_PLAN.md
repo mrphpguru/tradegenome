@@ -336,6 +336,16 @@ target etc must be in details". Publisher side (page side: coordinator, f98f2f3b
 - **Verdict `watching`**: no closed backtest trades yet but the paper record runs → "Watching on paper".
 - Format-5 replays get `what_if_1` added in place (no story call); format 6.
 
+### 8.7 · Page side for contract v6: the rules in pictures (12 Dec 2026, owner 18:47 IST "image speak louder")
+
+- Trade page `?shot=1&at=<ms>&theme=light|dark`: the chart alone (no header, toolbar, panel, strip, signpost), clock at
+  `at` with the story drawn up to it, last ~48 candles in view; `body[data-shot-ready="1"]` once drawn. Without
+  `shot`, `?at=` opens a normal trade page at that moment ("▶ Play this trade from here").
+- Pictures are served only through `/lab/img/{market}/{id}/{file}.webp` (`LabPictureController`), and only files the
+  strategy's `gallery[]` lists (`FileLabSnapshotRepository::picture`), cached a day.
+- Rules drawer: each part shows its pictures above its text; tile "🖼 The rules in pictures" opens all of them; a tap
+  opens the picture large (theme-matched light/dark file) with its caption and "▶ Play this trade from here".
+
 ## 9 · Built: wave 1, Laravel side (11 Dec 2026)
 
 Mockup 111 v2 (owner 11 Dec: "no need to make so long page, use modern pop up, model, side drawer"): the answer on

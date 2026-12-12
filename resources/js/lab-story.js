@@ -355,7 +355,17 @@ async function boot() {
     await Story.open('lab');
     await Story.replay(page.dataset.mode === 'ask');
     if (!S.drawn.length) { S.asOf = m1[m1.length - 1].ct; render(); Story.frame(true); }
+    // ?at=<ms>: open at that moment with the story drawn up to it (a gallery picture links here; ?shot=1 is the picture)
+    const at = +page.dataset.at;
     el('lab-cover').hidden = true;
+    if (!at) { if (page.dataset.shot) document.body.dataset.shotReady = '1'; return; }
+    // story.js frames the chart a moment after replay() (rAF + 120 ms): the moment is set after that
+    await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 300)));
+    S.asOf = Math.min(m1[m1.length - 1].ct, Math.max(m1[0].t + 60, at / 1000));
+    render(); card.sync();
+    const n = S.drawn.length;
+    chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - 48), to: n + 6 });
+    if (page.dataset.shot) requestAnimationFrame(() => requestAnimationFrame(() => { draw(); document.body.dataset.shotReady = '1'; }));
 }
 
 document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', boot) : boot();

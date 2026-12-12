@@ -3,9 +3,10 @@
     $back = route('publiclab.strategy', ['market' => $page->marketKey, 'id' => $page->id]);
 @endphp
 @push('lab-head')
+    @if ($theme)<script>document.documentElement.dataset.theme = @json($theme);</script>@endif
     @vite('resources/js/lab-story.js')
 @endpush
-<div class="lab-trade" data-lab-trade data-replay="{{ $replayUrl }}" data-mode="{{ $challenge ? 'ask' : 'told' }}" data-card='@json($card)'>
+<div class="lab-trade" data-lab-trade data-replay="{{ $replayUrl }}" data-mode="{{ $challenge ? 'ask' : 'told' }}" data-card='@json($card)' @if ($shot) data-shot="1" @endif @if ($atMs) data-at="{{ $atMs }}" @endif>
     <x-tg.lab-top><span>{{ $page->marketName }}: {{ \Illuminate\Support\Str::before($page->tag->label, ' · education only') }}</span></x-tg.lab-top>
 
     <div class="lab-trade-head">

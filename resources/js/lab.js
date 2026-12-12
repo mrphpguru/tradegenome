@@ -15,6 +15,17 @@ document.addEventListener('click', (e) => {
     if (o) { e.preventDefault(); openOverlay(o.dataset.open); return; }
     if (e.target.closest('[data-close]')) { e.target.closest('dialog')?.close(); return; }
     if (e.target.tagName === 'DIALOG') { e.target.close(); return; }
+    const pic = e.target.closest('[data-pic]');
+    if (pic) {
+        const g = JSON.parse(pic.dataset.pic), d = document.getElementById('pic');
+        d.querySelector('.lt').src = g.light; d.querySelector('.dk').src = g.dark;
+        d.querySelectorAll('img').forEach((i) => { i.alt = g.caption; });
+        d.querySelector('figcaption').textContent = g.caption;
+        document.getElementById('pic-t').textContent = g.title;
+        d.querySelector('[data-pic-play]').href = g.play;
+        openOverlay('pic');
+        return;
+    }
     const f = e.target.closest('[data-focus]');
     if (f) setTimeout(() => document.getElementById(f.dataset.focus)?.focus(), 150);
     const t = e.target.closest('[data-theme-toggle]');

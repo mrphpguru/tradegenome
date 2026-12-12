@@ -150,6 +150,18 @@ class LabPagesTest extends TestCase
             ->assertSee('🔸 Held up only on gold')->assertSee('₹1 lakh what-if')->assertSee('₹1,24,000')->assertSee('+₹24,000')->assertSee('Past test, not a forecast.');
     }
 
+    public function test_rule_pictures_show_under_their_part_and_only_listed_files_are_served(): void
+    {
+        Livewire::test(StrategyPage::class, ['market' => 'gold', 'id' => 'asiafvg'])
+            ->assertSee('The rules in pictures')->assertSee('/lab/img/gold/asiafvg/1-light.webp')->assertSee('/lab/img/gold/asiafvg/1-dark.webp')
+            ->assertSee('Entry: the first close below the box, 7 Oct 2026.')->assertSee('trade/1760000000000?at=1760000300000', false);
+        $this->get('/lab/img/gold/asiafvg/1-light.webp')->assertOk()->assertHeader('Content-Type', 'image/webp');
+        $this->get('/lab/img/gold/asiafvg/9-light.webp')->assertNotFound();
+        $this->get('/lab/img/gold/asiafvg/..%2Fx.webp')->assertNotFound();
+        $this->get('/lab/gold/asiafvg/trade/1760000000000?shot=1&at=1760000300000&theme=light')->assertOk()
+            ->assertSee('data-shot="1"', false)->assertSee('data-at="1760000300000"', false);
+    }
+
     public function test_visitor_writes_are_limited_per_visitor_but_reading_is_not(): void
     {
         $c = Livewire::withCookie(Visitor::COOKIE, (string) Str::uuid())->test(TradeStory::class, ['market' => 'gold', 'id' => 'asiafvg', 'entryMs' => 1764900000000]);

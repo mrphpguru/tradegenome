@@ -45,6 +45,7 @@ final readonly class LabStrategyPage
         public array $backtestTrades = [],
         public ?array $whatIf = null,
         public ?array $paperWhatIf = null,
+        public array $gallery = [],
     ) {}
 
     public static function fromArray(array $a): self
@@ -83,6 +84,7 @@ final readonly class LabStrategyPage
             array_values(array_map(LabTrade::fromArray(...), array_filter($a['backtest_trades'] ?? [], fn ($t) => isset($t['entry_ms'])))),
             $a['what_if'] ?? null,
             $p['what_if'] ?? null,
+            array_values(array_filter($a['gallery'] ?? [], fn ($g) => isset($g['part'], $g['light'], $g['dark']))),
         );
     }
 
@@ -92,6 +94,24 @@ final readonly class LabStrategyPage
         'stop' => 'Stop loss', 'target' => 'Target', 'management' => 'Managing the trade', 'exit' => 'Exit',
         'risk' => 'Risk per trade', 'filters' => 'When it skips a trade', 'costs' => 'Fees and slippage',
     ];
+
+    /** @return list<array>  the gallery pictures of one rule part (contract v6) */
+    public function picturesOf(string $part): array
+    {
+        return array_values(array_filter($this->gallery, fn ($g) => $g['part'] === $part));
+    }
+
+    /** True when a published picture file is one this strategy's gallery lists (only listed files are served). */
+    public function listsPicture(string $file): bool
+    {
+        foreach ($this->gallery as $g) {
+            if (in_array($file, [$g['light'], $g['dark']], true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /** A rule step's plain name for flags and corrections: "Stop loss" (v5) or "step 2" (flat list). */
     public function stepName(string $step): string
