@@ -240,6 +240,8 @@ ${i.challenge ? `<a class="lab-btn" href="${esc(i.challenge)}">🕹 Would you ta
         // owner 12 Dec 2026: "at the end make details highlighted and point to it"
         el('lab-details').classList.add('lit');
         el('lab-point').hidden = false;
+        // the pointer covers the chart's top-right label on a phone: it goes after a few seconds, the lit button stays
+        clearTimeout(this.pointT); this.pointT = setTimeout(() => { el('lab-point').hidden = true; }, 5000);
     },
     hideEnd() {
         const s = el('lab-end'); if (s) s.hidden = true;
