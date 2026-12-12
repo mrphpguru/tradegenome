@@ -35,7 +35,7 @@ DAY_MS = 86_400_000
 NO_PUBLIC_ENGINES = {"rsi5232"}
 REPLAY_FORMAT = 6  # 6: summary.what_if_1 (contract v5) · 5: summary (the trade card, contract v4) · bump when replay() changes: kept replays are rebuilt (2: the window reaches the exit; 3: frame in the bars; 4: 2 h lead-in)
 LEAD_MS = 2 * 3600_000  # candles shown before the story starts
-V = 5  # contract version of every file written (contracts/public_lab.schema.json)
+V = 6  # 6: gallery · 5: rule sheets, what-if · contract version of every file written (contracts/public_lab.schema.json)
 RULES = Path(__file__).resolve().parent / "rules"  # the public rule sheet per strategy: plain full sentences (owner 12 Dec 2026)
 LIBRARY = REPO / "docs" / "AiBot" / "TradeGenomeSentinel" / "strategy_library" / "entries"
 RULE_PARTS = ("idea", "market_time", "setup", "entry", "stop", "target", "management", "exit", "risk", "filters", "costs")
@@ -471,6 +471,7 @@ def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, c
                 others.append({"market": mk2, "name": markets.get(mk2).name, "status": ms2["status"], "trades": None,
                                "net_r": None, "net_pts": None, "net": None})
         doc["other_markets"] = [{k: v for k, v in x.items() if k != "net"} for x in others]
+        doc["gallery"] = gallery_items(out, f"{st['id']}__{mk}", doc["version"])
         doc["verdict"] = verdict(doc["backtest"]["net_r"], doc["backtest"]["net_pts"], doc["random_beaten_pct"], pub, others,
                                  paper_trades=doc["paper"]["stats"]["trades"])
         bad = guard.check(doc, cfg)
@@ -528,7 +529,7 @@ def _kept(p: Path, version: str) -> bool:
         d = json.loads(p.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return False
-    if d.get("v") not in (3, 4, V) or d.get("version") != version:
+    if d.get("v") not in (3, 4, 5, V) or d.get("version") != version:
         return False
     return d.get("format") == REPLAY_FORMAT
 
@@ -541,6 +542,18 @@ def _upgrade(p: Path, version: str, wi: dict | None) -> None:
     if d.get("format") == 5 and d.get("v") == 4 and d.get("version") == version and isinstance(d.get("summary"), dict):
         d["summary"]["what_if_1"], d["v"], d["format"] = wi, V, REPLAY_FORMAT
         _write(p.parent.parent, f"replay/{p.name}", d)
+
+
+def gallery_items(out: Path, key: str, version: str) -> list[dict]:
+    """The strategy file's `gallery` (doc 111 §8.7): the manifest gallery.py wrote, when it is for this version and every
+    picture exists; captions pass the guard with the rest of the file."""
+    try:
+        man = json.loads((out / "gallery" / key / "gallery.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    if man.get("version") != version:
+        return []
+    return [i for i in man.get("items") or [] if all(i.get(k) and (out / i[k]).is_file() for k in ("light", "dark"))]
 
 
 def _write(out: Path, name: str, obj: dict) -> None:
