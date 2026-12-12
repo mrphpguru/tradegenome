@@ -576,3 +576,8 @@ what visitors send, theme in the browser, server logs ≤14 days) and what is ne
 past results, no advice, takedown route. The contact email comes from `PUBLIC_LAB_CONTACT_EMAIL` (owner to give
 it; until then the page shows the takedown steps without an address). Forbidden-words test covers the three pages.
 Still before the domain: lawyer's check (§6), HTTPS.
+
+**10.8 · Uptime watch (12 Dec 2026).** The Feed Guard (`feedguard/public_site.py`, in `feed_watch.py`) opens
+`public_site_url` from `config/public_lab.json` every 5 min from the T40; 2 failed looks in a row (no 200, or no Lab
+page) → one ops message; the first good look → "back up". Read-only. Visitor write limits already exist (per visitor,
+LabPagesTest). Tests: `test_sentinel_feedguard_public_site.py`. Live once the Feed Guard restarts (owner's yes).

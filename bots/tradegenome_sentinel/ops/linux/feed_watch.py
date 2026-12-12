@@ -134,6 +134,8 @@ def main() -> None:
                        RestartRequests(LOGS / "viewer_restart_request.json").add,
                        busy=lambda: offers_busy(auto_offers.OFFERS), rolling=lambda: bool(viewers.rolling or viewers.queue),
                        busiest=busiest, note=lambda m: log(m), path=LOGS / "speed_health.json")
+    from bots.tradegenome_sentinel.feedguard.public_site import PublicSiteWatch
+    public_site = PublicSiteWatch(telegram_board(lambda m: log(m, "feed_alerts.log"), "public_site"), note=lambda m: log(m))
     import threading
     from bots.tradegenome_sentinel.feedguard.readiness import Readiness
     readiness = Readiness(telegram_board(lambda m: log(m, "feed_alerts.log"), "readiness"))
@@ -163,6 +165,7 @@ def main() -> None:
         guarded("chart pages", lambda: viewers.tick(t), guard_errors)
         guarded("CoinDCX keys", lambda: keys.tick(t), guard_errors)
         guarded("speed and memory", lambda: speed.tick(t), guard_errors)
+        guarded("public site", lambda: public_site.tick(t), guard_errors)  # every 5 min inside (doc 111 §10.8)
         ecc = ecc_counts()
         if ecc and ecc_seen and ecc != ecc_seen:
             alert(f"MEMORY ERROR on the T40: ECC counted {ecc[0] - ecc_seen[0]} corrected and {ecc[1] - ecc_seen[1]} "
