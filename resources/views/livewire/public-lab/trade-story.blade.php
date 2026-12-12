@@ -37,6 +37,12 @@
                 <div id="chart"></div><canvas id="storyfg" aria-hidden="true"></canvas>
                 <div id="lab-tip" class="lab-tip" role="tooltip" hidden></div>
                 <div id="lab-cover" class="lab-cover">Opening the story…</div>
+                {{-- the end of the story (owner 12 Dec 2026: the card popped up at once and the Details button was off the
+                     phone screen): a result strip on the chart itself; the card opens only when tapped --}}
+                <div id="lab-end" class="lab-end" role="status" hidden>
+                    <span id="lab-end-text" class="lab-end-t"></span>
+                    <button type="button" id="lab-end-open" class="lab-btn pri">Trade details ›</button>
+                </div>
             </div>
             <div id="lab-ask" class="lab-ask" hidden>
                 <p><b>Paused at the setup.</b> The rule's steps so far are on the chart. Would you take this trade?</p>

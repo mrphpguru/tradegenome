@@ -139,6 +139,7 @@ function play() {
     if (!r) return;
     if (S.asOf * 1000 < r.from - r.tf_ms * 10 || S.asOf * 1000 >= r.to) { Story.replay(); return; }
     el('play').innerHTML = '❚❚ Pause';
+    card.hideEnd();
     // the clock runs on animation frames: one story candle every SPEED ms, moved a whole minute at a time, so the
     // forming candle grows smoothly instead of jumping a candle a tick
     let last = performance.now(), carry = 0;
@@ -154,7 +155,7 @@ function play() {
             if (game.pending && t * 1000 >= game.pause) { S.asOf = Math.max(S.asOf, game.pause / 1000 - 61); stop(); game.ask(); return; }
             S.asOf = t;
             tick();
-            if (S.asOf * 1000 >= r.to) { stop(); Story.ended(); card.open(); return; }
+            if (S.asOf * 1000 >= r.to) { stop(); Story.ended(); card.ended(); return; }
         }
         S.timer = requestAnimationFrame(step);
     };
@@ -223,6 +224,19 @@ ${steps ? `<h3>The rule's steps</h3><ol class="lab-steps">${steps}</ol>` : ''}${
 ${i.challenge ? `<a class="lab-btn" href="${esc(i.challenge)}">🕹 Would you take it?</a>` : ''}<button type="button" class="lab-btn" data-card-share>↗ Share</button><a class="lab-btn q" href="${esc(i.back)}">← All trades</a></div>
 <p class="m3">${esc(i.tag)} · a past test of the rules as written, not advice.</p>`;
     },
+    // the story has ended: the result shows on the chart for a moment's look at the last candle; the card opens on a tap
+    ended() {
+        if (!this.ready()) return;
+        const x = this.summary(), word = { win: 'WIN', loss: 'LOSS', flat: 'FLAT' }[x.result] || x.result;
+        el('lab-end-text').innerHTML = `<b class="${x.result === 'win' ? 'up' : x.result === 'loss' ? 'dn' : ''}">${esc(word)} ${esc(this.r(x.r))}</b>` +
+            `<span>${x.reason ? esc(x.reason) + ' · ' : ''}held ${esc(this.held(x.held_ms))}</span>`;
+        const strip = el('lab-end');
+        strip.hidden = false;
+        strip.classList.remove('in');
+        requestAnimationFrame(() => strip.classList.add('in'));
+        this.sync();
+    },
+    hideEnd() { const s = el('lab-end'); if (s) s.hidden = true; },
     open() {
         if (!this.ready()) return;
         el('lab-card').innerHTML = this.html();
@@ -307,6 +321,7 @@ async function boot() {
     card.data = data;
     card.info = JSON.parse(page.dataset.card || '{}');
     el('lab-details').onclick = () => card.open();
+    el('lab-end-open').onclick = () => card.open();
     el('lab-card').addEventListener('click', (e) => {
         if (e.target.closest('[data-card-replay]')) { el('tradecard').close(); Story.replay(true); }
         const sh = e.target.closest('[data-card-share]');
