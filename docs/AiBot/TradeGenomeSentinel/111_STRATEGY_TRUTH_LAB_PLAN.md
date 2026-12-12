@@ -540,3 +540,18 @@ turns on `App\Http\Middleware\PublicSiteOnly`, first in the `web` group: only `/
 `/admin/dashboard` goes to lab-comments; every other route (journal, admin modules, `internal/sentinel/*`) is 404.
 Tests: `tests/Feature/PublicLab/PublicSiteOnlyTest.php`. Release 2 (sign-in + a limited journal at `/app`) widens this
 list on purpose, with its own tests. Server SSH: owner's choice (a), passwords kept + fail2ban.
+
+**10.4 · Installed on the Hetzner server, private (12 Dec 2026 23:05 IST).** Owner's words: "1 not req, 2 delete,
+3 delete, 4 delete all the table and create what req for go live"; option 2 ("keep tradegenome, update via git, run
+the migration"); "Yes, set the MySQL trigger setting on Hetzner, and do steps 5 and 6".
+- `/var/www/tradegenome` = current main (deploy kit `deploy/public-site/`), `.env` from `env.template`
+  (PUBLIC_SITE_ONLY=true, no broker / Telegram / sidecar keys; DB login carried over on the server). The old app and the
+  four old systemd units are deleted. fail2ban not installed (owner: not required).
+- MySQL `log_bin_trust_function_creators = 1` (persisted); all migrations ran: 124 tables.
+- nginx :8080 private: the server itself without a password, everyone else needs the owner's preview password
+  (`/etc/nginx/tradegenome-preview.htpasswd`, made by the owner). Before: `/root/nginx-tradegenome-before-20261212.conf`.
+- Lab files: user `labpush` (locked password, key only, `rrsync -wo /srv/lab-public`); the T40 pushes every 5 min
+  (`tradegenome-lab-push.timer`); the files are kept fresh by `sentinel@public-lab` (enabled); daily 03:40 IST
+  `tradegenome-lab-daily.timer` = gallery, covers, weekly, then the lab database backup to `~/backups/lab/` (14 kept).
+- Still to do: a read-only GitHub deploy key (server key `/root/.ssh/tg_github_deploy`) so the folder becomes a git
+  checkout (`git pull` + migrate + build); the owner's preview password and admin user; domain + HTTPS; "publish".
