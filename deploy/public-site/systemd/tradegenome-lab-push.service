@@ -1,0 +1,12 @@
+[Unit]
+Description=TradeGenome public site: push the lab files to the server (doc 111 §10)
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=sunanda
+Nice=15
+IOSchedulingClass=idle
+WorkingDirectory=/home/sunanda/sentinel/tradegenome
+ExecStart=/home/sunanda/sentinel/tradegenome/deploy/public-site/push.sh
+TimeoutStartSec=600

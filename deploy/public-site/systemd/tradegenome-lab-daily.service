@@ -1,0 +1,12 @@
+[Unit]
+Description=TradeGenome public site: rule pictures, covers, weekly post, then the lab database backup (doc 111 §10)
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=sunanda
+Nice=19
+IOSchedulingClass=idle
+WorkingDirectory=/home/sunanda/sentinel/tradegenome
+ExecStart=/bin/bash -c 'bots/.venv/bin/python -m bots.tradegenome_sentinel.publiclab gallery; bots/.venv/bin/python -m bots.tradegenome_sentinel.publiclab covers; bots/.venv/bin/python -m bots.tradegenome_sentinel.publiclab weekly; deploy/public-site/backup.sh >> storage/bot-sentinel/logs/lab_backup.log 2>&1'
+TimeoutStartSec=3600
