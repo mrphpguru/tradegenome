@@ -33,7 +33,12 @@ trait LabFixtures
                 ['part' => 'stop', 'text' => 'Stop 1 point beyond the sweep wick.'], ['part' => 'target', 'text' => 'Target the other side of the box, about 2 R.'],
                 ['part' => 'exit', 'text' => 'Out at the stop, the target or 16:00 London.'], ['part' => 'risk', 'text' => '1 R a trade, one trade a day.'], ['part' => 'costs', 'text' => 'Fees 0.05 % a side, slippage 0.1 point.']],
             'gallery' => [['part' => 'entry', 'caption' => 'Entry: the first close below the box, 7 Oct 2026.', 'entry_ms' => 1760000000000, 'at_ms' => 1760000300000, 'result' => 'win',
-                'light' => 'gallery/asiafvg__gold/1-light.webp', 'dark' => 'gallery/asiafvg__gold/1-dark.webp', 'w' => 1200, 'h' => 675]],
+                'light' => 'gallery/asiafvg__gold/1-light.webp', 'dark' => 'gallery/asiafvg__gold/1-dark.webp', 'w' => 1200, 'h' => 675],
+                ['part' => 'stop', 'caption' => 'Stopped out one point past the wick.', 'entry_ms' => 1764990000000, 'at_ms' => 1764990600000, 'result' => 'loss', 'pair' => 'loss',
+                    'rule_text' => 'Stop 1 point beyond the sweep wick, never moved further away.', 'light' => 'gallery/asiafvg__gold/3-light.webp', 'dark' => 'gallery/asiafvg__gold/3-dark.webp'],
+                ['part' => 'exit', 'caption' => 'Out at the target.', 'entry_ms' => 1760000000000, 'at_ms' => 1760003600000, 'result' => 'win', 'pair' => 'win',
+                    'light' => 'gallery/asiafvg__gold/2-light.webp', 'dark' => 'gallery/asiafvg__gold/2-dark.webp']],
+            'cover' => ['og' => 'cover/asiafvg__gold.jpg', 'thumb' => 'cover/asiafvg__gold-thumb.webp', 'w' => 1200, 'h' => 630, 'thumb_w' => 480, 'thumb_h' => 252],
             'what_if' => ['start' => 100000, 'label' => 'Past test, not a forecast.', 'choices' => [['risk_pct' => 0.5, 'end' => 111500, 'max_drawdown_pct' => 3.1], ['risk_pct' => 1.0, 'end' => 124000, 'max_drawdown_pct' => 6.0], ['risk_pct' => 2.0, 'end' => 151200, 'max_drawdown_pct' => 11.8, 'worst_month' => ['month' => 'Mar 2026', 'change_pct' => -7.4]]]],
             'evidence' => [['period' => '2026 Jan–Dec', 'result' => '48 trades, +22.0 R after fees']],
             'backtest' => $bt,
@@ -53,13 +58,14 @@ trait LabFixtures
                 ['entry_ms' => null, 'exit_ms' => 1760203600000, 'side' => 'short', 'entry' => null, 'stop' => null, 'target' => null, 'exit' => null, 'result' => 'loss', 'r' => -1.0, 'net_pts' => null, 'replay' => null],
             ],
         ], $override);
-        $nifty = array_replace($gold, ['v' => 1, 'verdict' => null, 'random_beaten_pct' => null, 'random_note' => null, 'other_markets' => [], 'equity_curve' => null,
+        $nifty = array_replace($gold, ['v' => 1, 'verdict' => null, 'gallery' => [], 'cover' => null, 'random_beaten_pct' => null, 'random_note' => null, 'other_markets' => [], 'equity_curve' => null,
             'versions' => [], 'still_fails_if' => null, 'next_session_ms' => null, 'backtest_trades' => [], 'what_if' => null,
             'rules' => [['step' => '1', 'text' => 'Mark the first 15 minutes high and low.'], ['step' => '2', 'text' => 'Buy a close above the high.']], 'id' => 'orb', 'name' => 'Opening range break', 'market' => ['key' => 'nifty', 'name' => 'NIFTY 50', 'venue' => 'nse'],
             'source' => null, 'backtest' => array_replace($bt, ['net_r' => -9.5]), 'tag' => $tag('nse'),
             'paper' => ['stats' => ['trades' => 0, 'wins' => 0, 'fees_included' => true], 'since_ms' => null, 'shown_until_ms' => 1762400000000, 'trades' => []]]);
         $card = fn ($d) => ['id' => $d['id'], 'market' => $d['market']['key'], 'name' => $d['name'], 'status' => $d['status'], 'timeframe' => $d['timeframe'],
-            'backtest' => $d['backtest'], 'paper' => $d['paper']['stats'], 'tag' => $d['tag'], 'verdict' => $d['verdict'], 'random_beaten_pct' => $d['random_beaten_pct']];
+            'backtest' => $d['backtest'], 'paper' => $d['paper']['stats'], 'tag' => $d['tag'], 'verdict' => $d['verdict'], 'random_beaten_pct' => $d['random_beaten_pct'],
+            'cover' => $d['cover'] ? ['thumb' => $d['cover']['thumb']] : null];
         $replay = ['kind' => 'replay', 'v' => 1, 'id' => 'asiafvg', 'market' => 'gold', 'tf' => '5M', 'pause_ms' => 1764900000000,
             'bars' => [[1764899940000, '4215', '4216', '4210', '4211'], [1764900000000, '4211', '4212', '4209', '4210.5']],
             'story' => ['steps' => [['ms' => 1764900000000, 'step' => 'In the trade', 'text' => 'entry 4210.5']], 'levels' => []], 'tag' => $tag('coindcx')];
@@ -67,9 +73,17 @@ trait LabFixtures
         File::ensureDirectoryExists($this->labDir.'/strategy');
         File::ensureDirectoryExists($this->labDir.'/replay');
         File::ensureDirectoryExists($this->labDir.'/gallery/asiafvg__gold');
-        foreach (['1-light', '1-dark', '9-light'] as $f) {
+        foreach (['1-light', '1-dark', '2-light', '2-dark', '3-light', '3-dark', '9-light'] as $f) {
             File::put($this->labDir."/gallery/asiafvg__gold/{$f}.webp", 'RIFF0000WEBP');
         }
+        File::ensureDirectoryExists($this->labDir.'/cover');
+        File::put($this->labDir.'/cover/asiafvg__gold.jpg', "\xFF\xD8\xFFjpeg");
+        File::put($this->labDir.'/cover/asiafvg__gold-thumb.webp', 'RIFF0000WEBP');
+        File::ensureDirectoryExists($this->labDir.'/weekly');
+        File::put($this->labDir.'/weekly/2026-W50.json', json_encode(['week' => '2026-W50', 'from_ms' => 1765000000000, 'to_ms' => 1765600000000,
+            'tested' => [['id' => 'asiafvg', 'market' => 'gold', 'name' => 'Asia sweep FVG 5M', 'market_name' => 'Gold', 'badge' => '✅ Held up only in this market']],
+            'held_up' => ['asiafvg__gold'], 'words' => '4 tested, 1 held up after fees', 'link_path' => '/lab', 'image' => 'weekly/2026-W50.jpg']));
+        File::put($this->labDir.'/weekly/2026-W50.jpg', "\xFF\xD8\xFFjpeg");
         File::put($this->labDir.'/index.json', json_encode(['kind' => 'index', 'v' => 2, 'published_ms' => 1765000000000, 'strategies' => [$card($gold), $card($nifty)]]));
         File::put($this->labDir.'/strategy/asiafvg__gold.json', json_encode($gold));
         File::put($this->labDir.'/strategy/orb__nifty.json', json_encode($nifty));

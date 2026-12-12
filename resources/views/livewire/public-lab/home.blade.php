@@ -25,12 +25,14 @@
                 <p class="lab-empty">Not enough data yet (n = 0): the first results appear here once they are published.</p>
             @else
                 <div class="lab-scroll"><table class="lab-board">
-                    <thead><tr><th>Strategy</th><th class="r">Backtest</th><th class="r">Paper</th><th>Delay</th></tr></thead>
+                    <thead><tr><th><span class="sr-only">Picture</span></th><th>Strategy</th><th class="r">Backtest</th><th class="r">Paper</th><th>Delay</th></tr></thead>
                     <tbody>
                         @foreach ($rows as $s)
+                            @php($seen = in_array($s->key(), $guessed, true))
                             <tr>
+                                <td class="lab-cover-cell">@if ($s->coverThumb)<a href="{{ route('publiclab.strategy', ['market' => $s->market, 'id' => $s->id]) }}" tabindex="-1" aria-hidden="true"><img class="lab-thumb{{ $seen ? '' : ' locked' }}" src="{{ route('publiclab.cover', ['market' => $s->market, 'id' => $s->id, 'size' => 'thumb']) }}" width="480" height="252" loading="lazy" alt=""></a>@endif</td>
                                 <td><a href="{{ route('publiclab.strategy', ['market' => $s->market, 'id' => $s->id]) }}">{{ $s->name }}</a><br><span class="m3">{{ ucfirst($s->market) }}@if ($s->timeframe) · {{ $s->timeframe }}@endif</span></td>
-                                @if (in_array($s->key(), $guessed, true))
+                                @if ($seen)
                                     <td class="r mono {{ ($s->backtest->netR ?? 0) >= 0 ? 'up' : 'dn' }}">{{ $s->backtest->netR === null ? '—' : sprintf('%+.1f R', $s->backtest->netR) }} <span class="m3">n = {{ $s->backtest->trades }}</span>@if ($s->verdict)<br>@php($badge = \App\Domain\PublicLab\DTOs\LabStrategyPage::badge($s->verdict))<span class="lab-badge {{ $badge['tone'] }}">{{ $badge['text'] }}</span>@endif</td>
                                     <td class="r mono">{{ $s->paper->netR === null ? '—' : sprintf('%+.1f R', $s->paper->netR) }} <span class="m3">n = {{ $s->paper->trades }}</span></td>
                                 @else

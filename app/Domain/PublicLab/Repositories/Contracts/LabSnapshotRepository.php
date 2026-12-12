@@ -19,6 +19,12 @@ interface LabSnapshotRepository
     /** The replay of one published paper trade, or null when that trade has none. */
     public function replay(string $id, string $market, int $entryMs): ?array;
 
-    /** The absolute path of a gallery picture the strategy lists (contract v6), or null. */
-    public function picture(string $id, string $market, string $file): ?string;
+    /** The absolute path of a picture the strategy lists (gallery/… or cover/…, contract v6-v7), or null. */
+    public function picture(string $id, string $market, string $path): ?string;
+
+    /** @return list<array> the newest weekly summaries (weekly/<yyyy>-W<ww>.json), newest first */
+    public function weeklyPosts(int $limit = 8): array;
+
+    /** The absolute path of a weekly summary image, or null. */
+    public function weeklyImage(string $week): ?string;
 }

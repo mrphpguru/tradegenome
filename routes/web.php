@@ -22,6 +22,7 @@ use App\Http\Controllers\StructureChartController;
 use App\Http\Middleware\CaptureFatalErrors;
 use App\Livewire\Actions\Logout;
 use App\Livewire\Admin\LabComments as LabCommentsReview;
+use App\Livewire\Admin\LabWeekly;
 use App\Livewire\Admin\MarketDataControlCenter;
 use App\Livewire\Analyst\EvidenceCard;
 use App\Livewire\Analyst\OptionsIntelligenceAnalyst;
@@ -39,6 +40,7 @@ use App\Livewire\Market\PriceTerminal;
 use App\Livewire\Market\ReplayCursor;
 use App\Livewire\PublicLab\LabHome as PublicLabHome;
 use App\Livewire\PublicLab\StrategyPage as PublicLabStrategyPage;
+use App\Livewire\PublicLab\StrategyPictures as PublicLabStrategyPictures;
 use App\Livewire\PublicLab\TradeStory as PublicLabTradeStory;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
@@ -358,6 +360,7 @@ Route::middleware('auth')->prefix('admin')->group(function () {
 
         // public Truth Lab comments: the owner's review (doc 111 §3.2)
         Route::get('/lab-comments', LabCommentsReview::class)->name('lab-comments');
+        Route::get('/lab-weekly', LabWeekly::class)->name('lab-weekly');
     });
 
     // SMC Structure — Validation Lab (docs/smc-engine-clasic/27). Super-admin dev tool.
@@ -395,6 +398,9 @@ require __DIR__.'/auth.php';
 Route::prefix('lab')->name('publiclab.')->middleware('throttle:600,1')->group(function () {
     Route::get('/', PublicLabHome::class)->name('home');
     Route::get('/img/{market}/{id}/{file}', LabPictureController::class)->where('file', '[a-z0-9_-]+\.webp')->name('picture');
+    Route::get('/cover/{market}/{id}/{size}', [LabPictureController::class, 'cover'])->whereIn('size', ['og', 'thumb'])->name('cover');
+    Route::get('/weekly/{week}.jpg', [LabPictureController::class, 'weekly'])->where('week', '[0-9]{4}-W[0-9]{2}')->name('weekly');
+    Route::get('/{market}/{id}/pictures', PublicLabStrategyPictures::class)->name('pictures');
     Route::get('/replay/{market}/{id}/{entryMs}', LabReplayController::class)
         ->whereNumber('entryMs')->name('replay');
     Route::get('/{market}/{id}', PublicLabStrategyPage::class)->name('strategy');

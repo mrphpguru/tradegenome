@@ -96,7 +96,8 @@ class StrategyPage extends Component
             'curveLabel' => $page->equityCurve
                 ? 'Backtest equity in '.($page->equityCurve['unit'] ?? 'R').', fees included, '.count($page->equityCurve['points'] ?? []).' trades'
                 : 'Paper record in R, fees included, '.$page->paper->trades.' trades',
-        ])->title($page->name.' · '.$page->marketName.' · TradeGenome Lab');
+        ])->title($page->name.' · '.$page->marketName.' · TradeGenome Lab')
+            ->layoutData(['og' => OpenGraph::for($page, route('publiclab.strategy', ['market' => $page->marketKey, 'id' => $page->id]))]);
     }
 
     private function page(): LabStrategyPage

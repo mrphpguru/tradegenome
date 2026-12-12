@@ -46,6 +46,7 @@ final readonly class LabStrategyPage
         public ?array $whatIf = null,
         public ?array $paperWhatIf = null,
         public array $gallery = [],
+        public ?array $cover = null,
     ) {}
 
     public static function fromArray(array $a): self
@@ -85,6 +86,7 @@ final readonly class LabStrategyPage
             $a['what_if'] ?? null,
             $p['what_if'] ?? null,
             array_values(array_filter($a['gallery'] ?? [], fn ($g) => isset($g['part'], $g['light'], $g['dark']))),
+            isset($a['cover']['og'], $a['cover']['thumb']) ? $a['cover'] : null,
         );
     }
 
@@ -101,7 +103,7 @@ final readonly class LabStrategyPage
         return array_values(array_filter($this->gallery, fn ($g) => $g['part'] === $part));
     }
 
-    /** True when a published picture file is one this strategy's gallery lists (only listed files are served). */
+    /** True when a published file is one this strategy lists: a gallery picture or its cover (contract v6-v7). */
     public function listsPicture(string $file): bool
     {
         foreach ($this->gallery as $g) {
@@ -110,7 +112,29 @@ final readonly class LabStrategyPage
             }
         }
 
-        return false;
+        return $this->cover !== null && in_array($file, [$this->cover['og'], $this->cover['thumb']], true);
+    }
+
+    /**
+     * The picture story in rule order (owner 12 Dec 2026): setup, entry, management, target / exit, stop, each with
+     * its rule sentence; plus the Win vs Loss pair (a winning exit and a stop-out) when both exist.
+     *
+     * @return array{slides: list<array>, win: ?array, loss: ?array}
+     */
+    public function pictureStory(): array
+    {
+        $order = array_flip(['setup', 'entry', 'management', 'target', 'exit', 'stop']);
+        $slides = $this->gallery;
+        usort($slides, fn ($a, $b) => ($order[$a['part']] ?? 9) <=> ($order[$b['part']] ?? 9));
+        foreach ($slides as &$g) {
+            $g['heading'] = self::RULE_PARTS[$g['part']] ?? ucfirst($g['part']);
+            $g['rule'] = $g['rule_text'] ?? (collect($this->rules)->firstWhere('part', $g['part'])['text'] ?? null);
+        }
+        unset($g);
+        $win = collect($slides)->first(fn ($g) => ($g['result'] ?? null) === 'win' && in_array($g['part'], ['target', 'exit', 'management'], true));
+        $loss = collect($slides)->first(fn ($g) => ($g['result'] ?? null) === 'loss' && $g['part'] === 'stop');
+
+        return ['slides' => $slides, 'win' => $win, 'loss' => $loss];
     }
 
     /** A rule step's plain name for flags and corrections: "Stop loss" (v5) or "step 2" (flat list). */

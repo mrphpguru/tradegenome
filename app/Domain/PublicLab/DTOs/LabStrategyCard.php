@@ -16,6 +16,7 @@ final readonly class LabStrategyCard
         public LabTag $tag,
         public ?array $verdict = null,
         public ?float $randomBeatenPct = null,
+        public ?string $coverThumb = null,
     ) {}
 
     public static function fromArray(array $a): self
@@ -31,6 +32,7 @@ final readonly class LabStrategyCard
             LabTag::fromArray($a['tag']),
             $a['verdict'] ?? null,
             isset($a['random_beaten_pct']) ? (float) $a['random_beaten_pct'] : null,
+            $a['cover']['thumb'] ?? null,
         );
     }
 

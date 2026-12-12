@@ -50,18 +50,40 @@ final class FileLabSnapshotRepository implements LabSnapshotRepository
         return $this->strategy($id, $market)?->replayable($entryMs)?->replay === $name ? $this->file($name, 'replay') : null;
     }
 
-    public function picture(string $id, string $market, string $file): ?string
+    public function picture(string $id, string $market, string $path): ?string
     {
-        if (! $this->safe($id) || ! $this->safe($market) || ! preg_match('/^[a-z0-9][a-z0-9_-]{0,63}\.webp$/', $file)) {
+        if (! $this->safe($id) || ! $this->safe($market) || ! preg_match('~^(gallery/[a-z0-9][a-z0-9_-]{0,80}|cover)/[a-z0-9][a-z0-9._-]{0,130}\.(webp|jpg)$~', $path) || str_contains($path, '..')) {
             return null;
         }
-        $name = "gallery/{$id}__{$market}/{$file}";
-        if (! $this->strategy($id, $market)?->listsPicture($name)) {
+        if (! $this->strategy($id, $market)?->listsPicture($path)) {
             return null;
         }
-        $path = rtrim($this->root, '/').'/'.$name;
+        $full = rtrim($this->root, '/').'/'.$path;
 
-        return is_file($path) ? $path : null;
+        return is_file($full) ? $full : null;
+    }
+
+    public function weeklyPosts(int $limit = 8): array
+    {
+        $files = glob(rtrim($this->root, '/').'/weekly/*.json') ?: [];
+        rsort($files);
+        $out = [];
+        foreach (array_slice($files, 0, $limit) as $f) {
+            $name = basename($f, '.json');
+            $doc = preg_match('~^\d{4}-W\d{2}$~', $name) ? json_decode((string) file_get_contents($f), true) : null;
+            if (is_array($doc)) {
+                $out[] = ['week' => $name, 'image' => is_file(dirname($f)."/{$name}.jpg") ? $name : null] + $doc;
+            }
+        }
+
+        return $out;
+    }
+
+    public function weeklyImage(string $week): ?string
+    {
+        $full = rtrim($this->root, '/')."/weekly/{$week}.jpg";
+
+        return preg_match('~^\d{4}-W\d{2}$~', $week) && is_file($full) && is_file(rtrim($this->root, '/')."/weekly/{$week}.json") ? $full : null;
     }
 
     private function safe(string $part): bool

@@ -24,6 +24,18 @@
             </div>
             <h1 id="t">{{ $page->name }}</h1>
             @if ($page->idea)<p class="m2">{{ $page->idea }}</p>@endif
+            @if ($page->gallery !== [])
+                @php($first = $page->pictureStory()['slides'][0])
+                @php($pic = fn ($f) => route('publiclab.picture', ['market' => $page->marketKey, 'id' => $page->id, 'file' => basename($f)]))
+                <a class="lab-hero" href="{{ route('publiclab.pictures', ['market' => $page->marketKey, 'id' => $page->id]) }}">
+                    @if ($guessed && $page->cover)
+                        <img src="{{ route('publiclab.cover', ['market' => $page->marketKey, 'id' => $page->id, 'size' => 'og']) }}" width="1200" height="630" alt="{{ $page->name }}: cover">
+                    @else
+                        <img class="lt" src="{{ $pic($first['light']) }}" width="800" height="450" alt="A past trade of this rule on the chart"><img class="dk" src="{{ $pic($first['dark']) }}" width="800" height="450" alt="A past trade of this rule on the chart">
+                    @endif
+                    <span>▶ See the rule in {{ count($page->gallery) }} pictures</span>
+                </a>
+            @endif
 
             <div class="lab-row lab-between">
                 <x-tg.lab-tag :tag="$page->tag" :until="$page->shownUntil" />
@@ -92,7 +104,7 @@
                 <button type="button" class="lab-tile" data-open="tests"><b>🧾 Test record</b><span>{{ count($page->evidence) }} {{ \Illuminate\Support\Str::plural('check', count($page->evidence)) }} on file</span></button>
                 <button type="button" class="lab-tile" data-open="talk"><b>💬 Comments</b><span>{{ $talk['strategy'] }} on the rules · {{ $talk['trades'] }} on single trades</span></button>
                 @if ($page->gallery !== [])
-                    <button type="button" class="lab-tile" data-open="gallery"><b>🖼 The rules in pictures</b><span>{{ count($page->gallery) }} real moments from past trades</span></button>
+                    <a class="lab-tile" href="{{ route('publiclab.pictures', ['market' => $page->marketKey, 'id' => $page->id]) }}"><b>🖼 The rules in pictures</b><span>{{ count($page->gallery) }} real moments from past trades, swipe through</span></a>
                 @endif
                 @if ($page->whatIf && $guessed)
                     <button type="button" class="lab-tile" data-open="whatif"><b>₹ ₹1 lakh what-if</b><span>{{ \App\Domain\PublicLab\DTOs\LabStrategyPage::rupees($page->whatIf['start'] ?? 100000) }} at 1 % risk a trade, after fees · past test</span></button>

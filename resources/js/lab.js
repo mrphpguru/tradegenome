@@ -43,3 +43,24 @@ document.addEventListener('DOMContentLoaded', () => {
     const o = $('[data-open-on-load]');
     if (o) openOverlay(o.dataset.openOnLoad);
 });
+
+// The rule in pictures: one slide at a time on a phone (scroll-snap), arrows and keys move by one slide.
+document.addEventListener('DOMContentLoaded', () => {
+    const track = $('[data-track]');
+    if (!track) return;
+    const slides = [...track.querySelectorAll('[data-slide]')];
+    const at = $('[data-track-at]');
+    const step = () => (slides[1] ? slides[1].offsetLeft - slides[0].offsetLeft : track.clientWidth) || 1;
+    const index = () => Math.round(track.scrollLeft / step());
+    const go = (i) => slides[Math.max(0, Math.min(slides.length - 1, i))]?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'start' });
+    $('[data-track-prev]')?.addEventListener('click', () => go(index() - 1));
+    $('[data-track-next]')?.addEventListener('click', () => go(index() + 1));
+    track.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight') { e.preventDefault(); go(index() + 1); }
+        if (e.key === 'ArrowLeft') { e.preventDefault(); go(index() - 1); }
+    });
+    track.addEventListener('scroll', () => { if (at) at.textContent = `${index() + 1}/${slides.length}`; }, { passive: true });
+    const hash = location.hash.slice(1);
+    const start = hash && document.getElementById(hash);
+    if (start && slides.includes(start)) start.scrollIntoView({ block: 'start', inline: 'start' });
+});

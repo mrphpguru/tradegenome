@@ -112,6 +112,12 @@
                     'active' => request()->routeIs('system.lab-comments'),
                     'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M7.5 8.25h9m-9 3h6M4.5 19.5l3-3h10.5a1.5 1.5 0 0 0 1.5-1.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v13.5z"/>',
                 ],
+                [
+                    'label'  => 'Lab weekly post',
+                    'href'   => route('system.lab-weekly'),
+                    'active' => request()->routeIs('system.lab-weekly'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M6.75 3v2.25M17.25 3v2.25M3.75 8.25h16.5M5.25 5.25h13.5a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5H5.25a1.5 1.5 0 0 1-1.5-1.5v-12a1.5 1.5 0 0 1 1.5-1.5z"/>',
+                ],
             ],
         ],
         [

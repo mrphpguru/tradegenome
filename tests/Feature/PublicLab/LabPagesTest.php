@@ -4,6 +4,7 @@ namespace Tests\Feature\PublicLab;
 
 use App\Domain\PublicLab\DTOs\LabStrategyPage;
 use App\Domain\PublicLab\Support\Visitor;
+use App\Livewire\Admin\LabWeekly;
 use App\Livewire\PublicLab\LabHome;
 use App\Livewire\PublicLab\StrategyPage;
 use App\Livewire\PublicLab\TradeStory;
@@ -160,6 +161,37 @@ class LabPagesTest extends TestCase
         $this->get('/lab/img/gold/asiafvg/..%2Fx.webp')->assertNotFound();
         $this->get('/lab/gold/asiafvg/trade/1760000000000?shot=1&at=1760000300000&theme=light')->assertOk()
             ->assertSee('data-shot="1"', false)->assertSee('data-at="1760000300000"', false);
+    }
+
+    public function test_the_rule_in_pictures_page_tells_the_rule_in_order_with_a_win_and_a_loss(): void
+    {
+        $this->get('/lab/gold/asiafvg/pictures')->assertOk()
+            ->assertSeeInOrder(['Entry', 'Exit', 'Stop loss'])
+            ->assertSee('Stop 1 point beyond the sweep wick, never moved further away.')
+            ->assertSee('Limit order at the fair value gap after the sweep.')
+            ->assertSee('Same rule: one win, one loss')->assertSee('4 of 4')
+            ->assertSee('property="og:image"', false)->assertSee('/lab/cover/gold/asiafvg/og', false);
+        $this->get('/lab/nifty/orb/pictures')->assertNotFound();
+        $this->get('/lab/gold/asiafvg')->assertOk()->assertSee('See the rule in 3 pictures')->assertSee('/lab/gold/asiafvg/pictures', false)
+            ->assertSee('property="og:title"', false);
+    }
+
+    public function test_covers_show_on_the_leaderboard_and_only_listed_covers_are_served(): void
+    {
+        $this->get('/lab')->assertOk()->assertSee('/lab/cover/gold/asiafvg/thumb', false)->assertSee('lab-thumb locked', false)->assertDontSee('/lab/cover/nifty/orb', false);
+        $this->get('/lab/cover/gold/asiafvg/og')->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->get('/lab/cover/gold/asiafvg/thumb')->assertOk()->assertHeader('Content-Type', 'image/webp');
+        $this->get('/lab/cover/nifty/orb/og')->assertNotFound();
+        $this->get('/lab/cover/gold/asiafvg/big')->assertNotFound();
+        $this->get('/lab/weekly/2026-W50.jpg')->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->get('/lab/weekly/2026-W49.jpg')->assertNotFound();
+    }
+
+    public function test_the_owner_sees_the_weekly_post_to_copy_and_it_is_not_public(): void
+    {
+        Livewire::test(LabWeekly::class)->assertSee('2026-W50')->assertSee('4 tested, 1 held up after fees')->assertSee('/lab/weekly/2026-W50.jpg', false)
+            ->assertSee('Asia sweep FVG 5M');
+        $this->get('/admin/system/lab-weekly')->assertRedirect();
     }
 
     public function test_visitor_writes_are_limited_per_visitor_but_reading_is_not(): void

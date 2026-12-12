@@ -389,6 +389,24 @@ Publisher side (`publiclab/covers.py`, page side by the coordinator):
   days, how many held up, plain words to paste (guarded, "education only, not advice"), and a collage `.jpg` of up to 3
   covers. Nothing is sent: the owner posts by hand until a channel exists and the site is published.
 
+### 8.9 · Page side for contract v7 (12 Dec 2026, owner 19:42 IST "implement all")
+
+- **The rule in pictures** page `/lab/{market}/{id}/pictures` (`Livewire/PublicLab/StrategyPictures`, view
+  `strategy-pictures`): the gallery in rule order (setup, entry, management, target, exit, stop), each slide with its
+  caption, "The rule:" sentence (`rule_text`, else the sheet text for that part) and ▶ Play this trade from here; last
+  slide "Same rule: one win, one loss" from the `pair` pictures. Phone: one slide at a time (scroll-snap, ‹ › and a
+  counter, arrow keys, `#stop` style links open at that part); laptop: two columns. 404 without a gallery.
+- **Strategy page**: an opening picture under the idea, "▶ See the rule in N pictures" (the cover after the guess, the
+  first rule picture before it, so the verdict stays locked); the 🖼 tile now opens the pictures page.
+- **Leaderboard**: the cover thumbnail per row (a card per strategy on a phone, a picture column on a laptop), blurred
+  until the visitor has guessed that strategy.
+- **Link previews**: og/twitter tags on the strategy and pictures pages (`Livewire/PublicLab/OpenGraph`, layout `lab`),
+  image = the cover.
+- **Pictures served** only when the strategy lists them (`picture()` takes `gallery/…` or `cover/…`), routes
+  `publiclab.cover` (og|thumb) and `publiclab.weekly` (`/lab/weekly/<yyyy>-W<ww>.jpg`).
+- **Weekly post, owner only**: `/admin/system/lab-weekly` (left menu "Lab weekly post"): the newest weekly posts with
+  picture, words + link, Copy text and Download picture. Nothing is sent.
+
 ## 9 · Built: wave 1, Laravel side (11 Dec 2026)
 
 Mockup 111 v2 (owner 11 Dec: "no need to make so long page, use modern pop up, model, side drawer"): the answer on
