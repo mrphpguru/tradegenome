@@ -479,3 +479,36 @@ lab reuses the tradegenome folder, MySQL database and its user. Order (each gate
 6. Replace the code in the same folder with current main in lab-only mode (old local changes saved in the backup);
    binlogs 1 day or off; swap 2 GB; PHP 8.5 beside the old PHP if globetrader needs the old one.
 7. Then §10 steps 5–9 (push job, domain + HTTPS, privacy/terms/lawyer/limits/backup, soft launch, "publish").
+
+**10.2 · Step 1 done: read-only inventory of the Hetzner server (12 Dec 2026 21:30 IST, owner "Yes you can").** Logged
+in as `tgsync` (key only, no sudo; MySQL `tg_archive` = SELECT). Nothing was changed.
+- **Machine:** Ubuntu, 4 GB RAM (2.2 GB available), swap 1 GB (234 MB used), disk 38 GB at 52 % (18 GB free), up 195
+  days, load 0.0. PHP 8.3.31 (fpm), MySQL, Redis, nginx.
+- **Sites (nginx):** `marketplace` on :80 by IP (149 MB), **tradegenome on :8080 by IP** (2.1 GB folder incl. the
+  sidecar venvs), `globetraderNew` (2.6 GB) + `globetraderNew-v1` (282 MB) on `*.157.90.244.59.nip.io`. No real domain
+  on any site.
+- **tradegenome processes:** `schedule:work` + `queue:work redis` (up 21 days), Kotak sidecar + Fyers sidecar (uvicorn,
+  as root, up ~127 days), php-fpm. **Collection stopped 23 Nov 06:00 UTC** (last rows in instrument_bars, quotes,
+  option_chain_captures, observations): the T40 became the sole collector that day.
+- **Checkout:** 77f1c310 (21 Nov 2026), no uncommitted changes; `.env` readable only by root/www-data (keys not listed).
+- **Database `tradegenome`: 3.0 GB, 91 tables.** Market data ≈ 2.95 GB: instrument_quotes 1.27 GB (1.29 M rows),
+  option_chain_captures 492 MB, instrument_master 366 MB, option_chain_pattern_occurrences 292 MB,
+  provider_health_events 191 MB, instrument_bars 187 MB, market_candles 78 MB, option_structure_facts/edges 99 MB,
+  option_chain_strikes 27 MB (already trimmed), provider_instrument_map 22 MB, instruments 20 MB, observations 12 MB, the
+  rest < 10 MB. Product tables are tiny: users 7 (all `tradegenome.test` seed accounts), trades 10, journal_entries 29,
+  trade_legs 141, execution_reviews 30, strategy_executions 69, strategies 5, broker_sessions 3.
+- **Server vs T40:** every product row id on the server also exists on the T40 (users 7/7, trades 10/10, journal 29 of
+  31, strategies 5 of 10, strategy_versions 7 of 12, execution_reviews 30 of 280): nothing product-side lives only on
+  the server. Market tables: the T40 archive (`server_sync status`) confirmed days **to 20 Nov**; last copy 22 Nov
+  06:00 UTC. So the server's market rows from 21 Nov to 23 Nov 06:00 UTC may exist only there → the full dump in
+  step 3 keeps them before anything is deleted.
+- **T40 dependencies:** none running. `server_sync` has no timer (last run 22 Nov); `DB_PULL_SCHEDULE_ENABLED=false`;
+  `sentinel-archive` only archives locally + pushes the backup. Open: whether any broker app still uses this server's
+  IP / redirect URL (the Kotak + Fyers sidecars still run here).
+- **Security:** `PermitRootLogin yes`, password login on (default), **fail2ban not running**, ufw active. Before going
+  public: key-only SSH, no root password login, fail2ban.
+- **Proposed delete list (after the step-3 dump is proven on the T40):** every one of the 91 tables in `tradegenome`
+  (market, reference, product, logs; the public lab keeps none of them), then the lab migrations create only
+  `lab_*` + users/sessions/cache/jobs/migrations. Frees ≈ 3.0 GB of tables (+ their binlogs). Disk is not short today
+  (18 GB free), so the reason is privacy, not space. Also stop/disable: tradegenome scheduler, worker, both sidecars
+  (≈ 200 MB RAM back), after confirming no broker uses them.
