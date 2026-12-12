@@ -281,6 +281,12 @@ facts only, points and R, no money, no advice. Reads `replay.summary` (v4) and f
 for older files; rank and the test average also come from the page (`TradeStory::render` → `data-card`). Code:
 `resources/js/lab-story.js` (`card`), `trade-story.blade.php`, `lab.css` (`.lab-kv*`).
 
+**Changed 12 Dec 2026 (owner: "it comes immediately after the story end; Trade details button not within mobile
+area"):** the sheet no longer opens by itself. At the end a result strip sits on the chart's lower edge
+(`#lab-end`: WIN/LOSS + R, why it ended, time held, **Trade details ›**), so the last candles stay visible; the sheet
+opens only on that tap or 📋 Details. The toolbar wraps (no sideways scroll), so Details is always on a phone screen.
+The strip hides when Play starts again. Checked 360 px, Pixel 5, 1366, light and dark (a31f1cde).
+
 ## 9 · Built: wave 1, Laravel side (11 Dec 2026)
 
 Mockup 111 v2 (owner 11 Dec: "no need to make so long page, use modern pop up, model, side drawer"): the answer on
