@@ -78,10 +78,11 @@ def shots(doc: dict, win, loss) -> list[dict]:
         tf = int(rp.get("tf_ms") or 60_000)
         setup = [x for x in steps if x.get("phase") in ("pending", "setup") and x.get("ms")]
         if setup:
-            add("setup", t, rp, int(setup[-1]["ms"]), setup[-1].get("text"))
+            x = setup[-1]  # "setup ready" can carry the entry's time; the picture is one minute before the entry at most
+            add("setup", t, rp, min(int(x.get("at") or x["ms"]), t["entry_ms"] - 60_000), x.get("text"))
         ent = next((x for x in steps if x.get("phase") == "entered"), None)
         later = [int(x["ms"]) for x in steps if x.get("ms") and int(x["ms"]) > t["entry_ms"]]
-        at = min([t["entry_ms"] + 3 * tf] + [m - 60_000 for m in later])  # before the next step (e.g. +1R) changes the picture
+        at = min([t["entry_ms"] + 3 * tf] + [m - m % tf - 60_000 for m in later])  # before the candle of the next step (e.g. +1R)
         add("entry", t, rp, max(at, t["entry_ms"] + 60_000), (ent or {}).get("text") or "the trade opens")
         moves = [x for x in steps if x.get("phase") == "entered" and x.get("sl") and x.get("ms")]
         if moves:
