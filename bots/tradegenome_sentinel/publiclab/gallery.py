@@ -80,7 +80,9 @@ def shots(doc: dict, win, loss) -> list[dict]:
         if setup:
             add("setup", t, rp, int(setup[-1]["ms"]), setup[-1].get("text"))
         ent = next((x for x in steps if x.get("phase") == "entered"), None)
-        add("entry", t, rp, t["entry_ms"] + 3 * tf, (ent or {}).get("text") or "the trade opens")
+        later = [int(x["ms"]) for x in steps if x.get("ms") and int(x["ms"]) > t["entry_ms"]]
+        at = min([t["entry_ms"] + 3 * tf] + [m - 60_000 for m in later])  # before the next step (e.g. +1R) changes the picture
+        add("entry", t, rp, max(at, t["entry_ms"] + 60_000), (ent or {}).get("text") or "the trade opens")
         moves = [x for x in steps if x.get("phase") == "entered" and x.get("sl") and x.get("ms")]
         if moves:
             add("management", t, rp, int(moves[0]["ms"]) + 2 * 60_000, moves[0].get("text"))
