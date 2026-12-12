@@ -13,6 +13,7 @@
         <a class="lab-icon" href="{{ $back }}" aria-label="Back to {{ $page->name }}">←</a>
         <span class="lab-trade-t"><b>{{ $page->name }}</b>
             <span class="m3">{{ $challenge ? 'Would you take it? · a real past trade' : ($paper ? 'Paper' : 'Backtest').' · '.$at->format('j M Y, H:i').' IST · '.($trade->side === 'long' ? '▲ long' : '▼ short') }}</span></span>
+        <button type="button" class="lab-icon lab-talk" data-open="talk" aria-label="Comments on this trade ({{ $talk }})">💬@if ($talk)<small>{{ $talk }}</small>@endif</button>
         <span class="lab-pager" aria-label="Trade {{ $n }} of {{ $of }}">
             @if ($prev)<a class="lab-icon" href="{{ $prev }}" aria-label="Previous trade">‹</a>@else<span class="lab-icon off" aria-hidden="true">‹</span>@endif
             <span class="mono">{{ $n }}/{{ $of }}</span>
@@ -60,6 +61,10 @@
 
     {{-- the trade card (owner 12 Dec 2026 "when story end people want to see the complete details of trade"): opens when
          Play reaches the end, or from "Trade details" once the replay has passed the exit; filled by lab-story.js --}}
+    <x-tg.lab-overlay id="talk" title="Comments on this trade">
+        <livewire:public-lab.comments :market="$page->marketKey" :strategy-id="$page->id" :entry-ms="$trade->entryMs()" :key="'talk-'.$trade->entryMs()" />
+    </x-tg.lab-overlay>
+
     <x-tg.lab-overlay id="tradecard" title="Trade details" kind="drawer" :static="true"><div id="lab-card" aria-live="polite"></div></x-tg.lab-overlay>
 
     <footer class="lab-foot"><x-tg.lab-tag :tag="$page->tag" :until="$page->shownUntil" /> {{ $page->tag->disclaimer }} The story is the strategy's own record of the trade, as its rule saw it. Charts: <a href="https://www.tradingview.com/" rel="noopener" target="_blank">TradingView Lightweight Charts</a>.</footer>

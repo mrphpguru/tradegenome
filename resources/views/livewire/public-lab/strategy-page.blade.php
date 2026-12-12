@@ -90,6 +90,7 @@
                 <button type="button" class="lab-tile" data-open="backtest"><b>📈 Backtest trades</b><span>{{ count($page->backtestTrades) }} trades · {{ $withStory }} with their story on the chart</span></button>
                 <button type="button" class="lab-tile" data-open="paper"><b>📒 Paper record</b><span>n = {{ $page->paper->trades }} closed · {{ $page->tag->lagDays }} {{ \Illuminate\Support\Str::plural('day', $page->tag->lagDays) }} late</span></button>
                 <button type="button" class="lab-tile" data-open="tests"><b>🧾 Test record</b><span>{{ count($page->evidence) }} {{ \Illuminate\Support\Str::plural('check', count($page->evidence)) }} on file</span></button>
+                <button type="button" class="lab-tile" data-open="talk"><b>💬 Comments</b><span>{{ $talk['strategy'] }} on the rules · {{ $talk['trades'] }} on single trades</span></button>
                 @if ($page->gallery !== [])
                     <button type="button" class="lab-tile" data-open="gallery"><b>🖼 The rules in pictures</b><span>{{ count($page->gallery) }} real moments from past trades</span></button>
                 @endif
@@ -169,6 +170,10 @@
             <a class="lab-btn pri" data-pic-play href="#">▶ Play this trade from here</a>
         </x-tg.lab-overlay>
     @endif
+
+    <x-tg.lab-overlay id="talk" title="Comments: {{ $page->name }}">
+        <livewire:public-lab.comments :market="$page->marketKey" :strategy-id="$page->id" :key="'talk-'.$page->key()" />
+    </x-tg.lab-overlay>
 
     {{-- rule sheet + corrections (doc 111 §3.6) --}}
     <x-tg.lab-overlay id="rules" title="Rules we tested (version {{ $page->version }})">

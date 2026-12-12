@@ -5,6 +5,7 @@ namespace App\Livewire\PublicLab;
 use App\Domain\PublicLab\Actions\RecordChallengeAnswer;
 use App\Domain\PublicLab\DTOs\LabStrategyPage;
 use App\Domain\PublicLab\Enums\ChallengeChoice;
+use App\Domain\PublicLab\Repositories\Contracts\LabEngagementRepository;
 use App\Domain\PublicLab\Repositories\Contracts\LabSnapshotRepository;
 use App\Domain\PublicLab\Support\Visitor;
 use App\Livewire\PublicLab\Concerns\LimitsVisitorWrites;
@@ -66,7 +67,7 @@ class TradeStory extends Component
         return $record($this->page()->key().'__'.$this->entryMs, Visitor::id(request()), $pick);
     }
 
-    public function render()
+    public function render(LabEngagementRepository $lab)
     {
         $page = $this->page();
         $trade = $page->replayable($this->entryMs) ?? abort(404);
@@ -90,6 +91,7 @@ class TradeStory extends Component
             'of' => count($all),
             'prev' => $link($all[$i - 1] ?? null),
             'next' => $link($all[$i + 1] ?? null),
+            'talk' => $lab->commentCounts($page->key())['by_trade'][$this->entryMs] ?? 0,
             'replayUrl' => route('publiclab.replay', ['market' => $page->marketKey, 'id' => $page->id, 'entryMs' => $this->entryMs]),
             'card' => [
                 'rank' => $rank,

@@ -106,6 +106,12 @@
                     'active' => request()->routeIs('publiclab.*'),
                     'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
                 ],
+                [
+                    'label'  => 'Lab comments',
+                    'href'   => route('system.lab-comments'),
+                    'active' => request()->routeIs('system.lab-comments'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M7.5 8.25h9m-9 3h6M4.5 19.5l3-3h10.5a1.5 1.5 0 0 0 1.5-1.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v13.5z"/>',
+                ],
             ],
         ],
         [

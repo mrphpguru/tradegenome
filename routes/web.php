@@ -21,6 +21,7 @@ use App\Http\Controllers\PublicLab\LabReplayController;
 use App\Http\Controllers\StructureChartController;
 use App\Http\Middleware\CaptureFatalErrors;
 use App\Livewire\Actions\Logout;
+use App\Livewire\Admin\LabComments as LabCommentsReview;
 use App\Livewire\Admin\MarketDataControlCenter;
 use App\Livewire\Analyst\EvidenceCard;
 use App\Livewire\Analyst\OptionsIntelligenceAnalyst;
@@ -354,6 +355,9 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         // read-only. Supersedes the instrument-master list as the operational surface; the old
         // browser stays until slice B moves its controls here.
         Route::get('/market-data', MarketDataControlCenter::class)->name('market-data');
+
+        // public Truth Lab comments: the owner's review (doc 111 §3.2)
+        Route::get('/lab-comments', LabCommentsReview::class)->name('lab-comments');
     });
 
     // SMC Structure — Validation Lab (docs/smc-engine-clasic/27). Super-admin dev tool.

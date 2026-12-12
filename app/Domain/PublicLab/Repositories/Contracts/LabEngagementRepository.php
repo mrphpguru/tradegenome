@@ -3,6 +3,8 @@
 namespace App\Domain\PublicLab\Repositories\Contracts;
 
 use App\Domain\PublicLab\Enums\ChallengeChoice;
+use App\Domain\PublicLab\Enums\LabCommentStatus;
+use App\Domain\PublicLab\Models\LabComment;
 use App\Domain\PublicLab\Models\LabPrediction;
 use App\Domain\PublicLab\Models\LabRuleFlag;
 use App\Domain\PublicLab\Models\LabTestRequest;
@@ -45,4 +47,23 @@ interface LabEngagementRepository
 
     /** @return Collection<int, LabRuleFlag> newest first */
     public function flags(string $strategyKey): Collection;
+
+    public function postComment(string $strategyKey, ?int $entryMs, string $body, ?string $name, string $visitor): LabComment;
+
+    /** @return Collection<int, LabComment> shown comments, most helpful then newest; entryMs null = the strategy's own */
+    public function comments(string $strategyKey, ?int $entryMs, int $limit = 50): Collection;
+
+    /** @return Collection<int, LabComment> the newest shown comments on any trade of this strategy */
+    public function tradeComments(string $strategyKey, int $limit = 10): Collection;
+
+    /** @return array{strategy: int, trades: int, by_trade: array<int, int>} shown comment counts */
+    public function commentCounts(string $strategyKey): array;
+
+    /** false when this visitor already marked it that way, or it is not shown */
+    public function markComment(int $commentId, string $kind, string $visitor): bool;
+
+    /** @return Collection<int, LabComment> newest first, every status (owner's review page) */
+    public function commentsForReview(?string $status, int $limit = 100): Collection;
+
+    public function setCommentStatus(int $commentId, LabCommentStatus $status): void;
 }

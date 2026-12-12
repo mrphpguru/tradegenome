@@ -3,8 +3,11 @@
 namespace App\Domain\PublicLab\Repositories\Eloquent;
 
 use App\Domain\PublicLab\Enums\ChallengeChoice;
+use App\Domain\PublicLab\Enums\LabCommentStatus;
 use App\Domain\PublicLab\Enums\LabRequestStatus;
 use App\Domain\PublicLab\Models\LabChallengeAnswer;
+use App\Domain\PublicLab\Models\LabComment;
+use App\Domain\PublicLab\Models\LabCommentMark;
 use App\Domain\PublicLab\Models\LabPrediction;
 use App\Domain\PublicLab\Models\LabRequestVote;
 use App\Domain\PublicLab\Models\LabRuleFlag;
@@ -104,5 +107,80 @@ final class EloquentLabEngagementRepository implements LabEngagementRepository
     public function flags(string $strategyKey): Collection
     {
         return LabRuleFlag::query()->where('strategy_key', $strategyKey)->latest('id')->limit(50)->get();
+    }
+
+    public function postComment(string $strategyKey, ?int $entryMs, string $body, ?string $name, string $visitor): LabComment
+    {
+        return LabComment::query()->create([
+            'strategy_key' => $strategyKey, 'entry_ms' => $entryMs, 'visitor' => $visitor, 'name' => $name, 'body' => $body,
+            'status' => LabCommentStatus::Shown,
+        ]);
+    }
+
+    public function comments(string $strategyKey, ?int $entryMs, int $limit = 50): Collection
+    {
+        return LabComment::query()->where('strategy_key', $strategyKey)
+            ->when($entryMs === null, fn ($q) => $q->whereNull('entry_ms'), fn ($q) => $q->where('entry_ms', $entryMs))
+            ->where('status', LabCommentStatus::Shown)
+            ->orderByDesc('helpful')->orderByDesc('id')->limit($limit)->get();
+    }
+
+    public function tradeComments(string $strategyKey, int $limit = 10): Collection
+    {
+        return LabComment::query()->where('strategy_key', $strategyKey)->whereNotNull('entry_ms')
+            ->where('status', LabCommentStatus::Shown)->orderByDesc('id')->limit($limit)->get();
+    }
+
+    public function commentCounts(string $strategyKey): array
+    {
+        $rows = LabComment::query()->where('strategy_key', $strategyKey)->where('status', LabCommentStatus::Shown)
+            ->selectRaw('entry_ms, count(*) as n')->groupBy('entry_ms')->pluck('n', 'entry_ms');
+        $byTrade = [];
+        $own = 0;
+        foreach ($rows as $ms => $n) {
+            if ($ms === '' || $ms === null) {
+                $own = (int) $n;
+            } else {
+                $byTrade[(int) $ms] = (int) $n;
+            }
+        }
+
+        return ['strategy' => $own, 'trades' => array_sum($byTrade), 'by_trade' => $byTrade];
+    }
+
+    public function markComment(int $commentId, string $kind, string $visitor): bool
+    {
+        return DB::transaction(function () use ($commentId, $kind, $visitor) {
+            $comment = LabComment::query()->lockForUpdate()->find($commentId);
+            if (! $comment || $comment->status !== LabCommentStatus::Shown) {
+                return false;
+            }
+            $mark = LabCommentMark::query()->firstOrCreate(['lab_comment_id' => $commentId, 'visitor' => $visitor, 'kind' => $kind]);
+            if (! $mark->wasRecentlyCreated) {
+                return false;
+            }
+            if ($kind === 'helpful') {
+                $comment->increment('helpful');
+            } else {
+                $comment->reports++;
+                if ($comment->reports >= LabComment::HIDE_AFTER_REPORTS) {
+                    $comment->status = LabCommentStatus::Hidden;
+                }
+                $comment->save();
+            }
+
+            return true;
+        });
+    }
+
+    public function commentsForReview(?string $status, int $limit = 100): Collection
+    {
+        return LabComment::query()->when($status, fn ($q) => $q->where('status', $status))
+            ->orderByDesc('reports')->orderByDesc('id')->limit($limit)->get();
+    }
+
+    public function setCommentStatus(int $commentId, LabCommentStatus $status): void
+    {
+        LabComment::query()->whereKey($commentId)->update(['status' => $status]);
     }
 }

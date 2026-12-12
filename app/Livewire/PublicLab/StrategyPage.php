@@ -89,6 +89,7 @@ class StrategyPage extends Component
             'mine' => $mine,
             'crowd' => $mine ? $lab->predictionCrowd($page->key()) : null,
             'flags' => $lab->flags($page->key()),
+            'talk' => $lab->commentCounts($page->key()),
             'curve' => $page->equityCurve
                 ? self::line(array_map(fn ($p) => (float) $p[1], $page->equityCurve['points'] ?? []))
                 : self::curve(array_map(fn ($t) => $t->r ?? 0.0, $page->paperTrades)),

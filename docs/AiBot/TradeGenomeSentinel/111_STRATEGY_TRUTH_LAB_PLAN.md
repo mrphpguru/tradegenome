@@ -358,6 +358,18 @@ into the strategy file `gallery[] = {part, caption, entry_ms, at_ms, result, lig
 manifest's version is current and every file exists. Captions come from the engine's story words + the date and pass
 the words guard. A failed capture writes no manifest. Same lag as every public item (the replays already obey it).
 
+### 8.8 · Comments on a strategy and on each trade (12 Dec 2026, owner "each trade has comments", then "next point")
+
+- Tables `lab_comments` + `lab_comment_marks` (migration `2026_12_12_190000_create_lab_comments_tables`), anonymous like
+  the other lab tables (visitor hash only). `entry_ms` null = a comment on the strategy's rules.
+- Livewire `PublicLab\Comments` (one component, used twice): the strategy page tile "💬 Comments (n on the rules · m on
+  single trades)" and the trade page's 💬 button (with a count) and the trade card's 💬 Comments button.
+- Checked on the way in (`PostComment`): no links, handles, phone numbers, group invites (VisitorText), no paid-group
+  pitch ("join my group", "dm me", "VIP group", "free signals"…) and none of the site's forbidden words except the
+  everyday "should / best / safe". Writes are limited per visitor and per address (LimitsVisitorWrites).
+- Shown at once; 👍 Helpful (once per visitor, sorts the list); ⚑ Report: three reports hide it until the owner
+  looks. Owner review page `/admin/system/lab-comments` (left menu "Lab comments"): show, hide or remove.
+
 ## 9 · Built: wave 1, Laravel side (11 Dec 2026)
 
 Mockup 111 v2 (owner 11 Dec: "no need to make so long page, use modern pop up, model, side drawer"): the answer on

@@ -224,7 +224,7 @@ ${x.session || x.weekday || x.bias ? `<h3>The market then</h3><div class="lab-kv
 ${cmp.length ? `<h3>Compared with the whole test</h3><p class="m2">This trade ${esc(this.r(x.r))} · ${cmp.map(esc).join(' · ')}.</p>` : ''}
 ${steps ? `<h3>The rule's steps</h3><ol class="lab-steps">${steps}</ol>` : ''}${checks ? `<h3>What the rule saw</h3><ul class="lab-checks">${checks}</ul>` : ''}
 <div class="lab-row lab-gap"><button type="button" class="lab-btn" data-card-replay>↻ Replay</button>${i.next ? `<a class="lab-btn pri" href="${esc(i.next)}">Next trade ›</a>` : ''}${i.prev ? `<a class="lab-btn" href="${esc(i.prev)}">‹ Previous</a>` : ''}
-${i.challenge ? `<a class="lab-btn" href="${esc(i.challenge)}">🕹 Would you take it?</a>` : ''}<button type="button" class="lab-btn" data-card-share>↗ Share</button><a class="lab-btn q" href="${esc(i.back)}">← All trades</a></div>
+${i.challenge ? `<a class="lab-btn" href="${esc(i.challenge)}">🕹 Would you take it?</a>` : ''}<button type="button" class="lab-btn" data-open="talk">💬 Comments</button><button type="button" class="lab-btn" data-card-share>↗ Share</button><a class="lab-btn q" href="${esc(i.back)}">← All trades</a></div>
 <p class="m3">${esc(i.tag)} · a past test of the rules as written, not advice.</p>`;
     },
     // the story has ended: the result shows on the chart for a moment's look at the last candle; the card opens on a tap
