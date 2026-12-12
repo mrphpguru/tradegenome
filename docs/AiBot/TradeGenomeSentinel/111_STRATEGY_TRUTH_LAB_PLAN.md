@@ -429,3 +429,36 @@ grids, the next session time. Until then the page says "gained / lost in the tes
 Wave 2 (accounts): follow, streaks and levels, discussion, concepts + quizzes, face-off, creator claim.
 The design check (`design/check.py`, T40 tree) runs on `/lab` before it goes public.
 
+
+## 10 · Go-live plan on the current (Hetzner) server (owner 12 Dec 2026 21:15 IST: "go live on our current server, plan first")
+
+PLAN ONLY: nothing on the server changes until the owner says yes to each gated step; nothing is public until "publish".
+
+**Shape.** The public site is a separate, lab-only copy of the app on the Hetzner server (157.90.244.59), never the
+owner's full TradeGenome: its own folder, its own small database (only the `lab_*` tables: guesses, votes, requests,
+comments), only the `/lab` pages + the image routes + one owner login for comment review and the weekly post. No
+owner data, trades, broker keys or Sentinel on it. The T40 builds the files (publisher, as now) and pushes them one
+way to the server (rsync over SSH, a key that can only write that one folder). The server never calls the T40
+(speed rule: public traffic never on the T40).
+
+**Server state last seen (TODO 0g, 21 Nov):** 4 GB RAM, no swap (scheduler OOM-killed 39 times), disk 87–95 % (MySQL
+option chains, other sites), old app c68be273 with local changes, broker sidecars. So step 1 is a fresh read-only check.
+
+| # | Step | Gate |
+|---|---|---|
+| 0 | Owner buys thetradegenome.com (domain only); decide Cloudflare free in front (recommended: HTTPS, caches images and files, hides the server IP, absorbs spikes) | owner |
+| 1 | Read-only health check of the server: disk, memory, swap, PHP version, nginx sites, what still runs (old app, sidecars, other sites) | owner OK to log in |
+| 2 | Prepare: 2 GB swap; free disk to ≥ 10 GB (old option-chain data is on the T40 already, confirm first); PHP 8.5 + extensions beside the old PHP (old app untouched) | owner yes (production changes) |
+| 3 | Lab-only mode in the code (work copy, tests): a config switch that registers only the lab routes + owner login, lab tables only; nginx site for the domain → the lab folder | build on T40, tests |
+| 4 | Install the lab copy on the server (git deploy, `.env` by the owner: DB password, app key), migrate the `lab_*` tables only | owner yes |
+| 5 | Push: enable the T40 `public-lab` job + gallery/covers/weekly at low priority, rsync `storage/bot-sentinel/public` → server every 5 min, only when files changed | owner yes |
+| 6 | Domain: DNS to Cloudflare / the server, Let's Encrypt HTTPS, robots + sitemap, link-preview test (WhatsApp / X) | owner (DNS) |
+| 7 | Before going public: privacy notice + terms + takedown/grievance contact page (cookies, comments, names: India DPDP Act 2023), the lawyer's check of the SEBI reading (§6), rate limits on guesses/comments/requests, a 503 "maintenance" switch, uptime check, nightly backup of the lab database | owner + lawyer |
+| 8 | Soft launch: the real domain behind a password for the owner only; Playwright check on phone + laptop | owner check |
+| 9 | "publish": remove the password; announce (weekly post) | owner says "publish" |
+
+**Rollback:** the maintenance switch or DNS off; the T40 and Sentinel are not affected by anything on the server.
+**Capacity:** pages read ready-made files; images go through Cloudflare's cache; 4 GB is enough for the lab alone if
+the old app's scheduler / sidecars are stopped or limited (decide in step 1). Memory `t40-main-server-decision` said
+the Hetzner server would be deleted once broker feeds run from the T40: hosting the lab there changes that (keep it,
+or move to a small India VPS later = copy + DNS).
