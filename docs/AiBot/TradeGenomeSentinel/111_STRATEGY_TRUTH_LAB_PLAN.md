@@ -376,6 +376,19 @@ the words guard. A failed capture writes no manifest. Same lag as every public i
 - Shown at once; 👍 Helpful (once per visitor, sorts the list); ⚑ Report: three reports hide it until the owner
   looks. Owner review page `/admin/system/lab-comments` (left menu "Lab comments"): show, hide or remove.
 
+### 8.8 · Contract v7: covers, the picture story, the weekly post (12 Dec 2026, owner "implement all")
+
+Publisher side (`publiclab/covers.py`, page side by the coordinator):
+- **Cover** per strategy x market: its entry picture (else setup), with name · market, the badge (✅ Held up in our
+  test / ❌ Did not hold up / 👀 Watching on paper / the verdict words), "N trades · net ±X R after fees" and the
+  `cover_footer` line (config; the domain goes there once bought and published). `cover/<id>__<m>.jpg` 1200x630 for
+  link previews (JPEG), `cover/<id>__<m>-thumb.webp` 480x252 for the leaderboard; strategy `cover`, index `cover.thumb`.
+  Remade only when the printed text or picture changes (`publiclab covers`, nice 19).
+- **Picture story**: gallery items gain `rule_text` (that part's sheet sentence) and `pair` (win exit/target, loss stop).
+- **Weekly post** (`publiclab weekly`): `weekly/<yyyy>-W<ww>.json` = strategies whose current version is dated in the 7
+  days, how many held up, plain words to paste (guarded, "education only, not advice"), and a collage `.jpg` of up to 3
+  covers. Nothing is sent: the owner posts by hand until a channel exists and the site is published.
+
 ## 9 · Built: wave 1, Laravel side (11 Dec 2026)
 
 Mockup 111 v2 (owner 11 Dec: "no need to make so long page, use modern pop up, model, side drawer"): the answer on

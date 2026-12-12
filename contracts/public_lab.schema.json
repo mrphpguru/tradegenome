@@ -194,7 +194,8 @@
       3,
       4,
       5,
-      6
+      6,
+      7
      ]
     },
     "published_ms": {
@@ -291,7 +292,8 @@
       3,
       4,
       5,
-      6
+      6,
+      7
      ]
     },
     "published_ms": {
@@ -695,7 +697,49 @@
        },
        "h": {
         "type": "integer"
+       },
+       "rule_text": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "v7: the rule sheet sentence of this part"
+       },
+       "pair": {
+        "enum": [
+         "win",
+         "loss",
+         null
+        ],
+        "description": "v7: the Win vs Loss pair (win exit/target, loss stop)"
        }
+      }
+     }
+    },
+    "cover": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "description": "v7 (doc 111 §8.8): og = cover/<id>__<market>.jpg 1200x630 (link previews), thumb = cover/<id>__<market>-thumb.webp 480x252 (leaderboard)",
+     "properties": {
+      "og": {
+       "type": "string"
+      },
+      "thumb": {
+       "type": "string"
+      },
+      "w": {
+       "type": "integer"
+      },
+      "h": {
+       "type": "integer"
+      },
+      "thumb_w": {
+       "type": "integer"
+      },
+      "thumb_h": {
+       "type": "integer"
       }
      }
     }
@@ -725,7 +769,8 @@
       3,
       4,
       5,
-      6
+      6,
+      7
      ]
     },
     "id": {

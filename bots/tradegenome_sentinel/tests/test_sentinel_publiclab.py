@@ -401,3 +401,53 @@ def test_a_box_setup_is_shown_whole(tmp_path):
                   get_bars=bars, registry=reg())
     rp = json.loads(next((tmp_path / "replay").glob("*.json")).read_text())
     assert rp["story"]["frame"]["from_ms"] == box0 and rp["bars"][0][0] <= box0 - publish.LEAD_MS
+
+
+def test_v7_gallery_items_carry_their_rule_text_and_the_win_loss_pair():
+    rules = [{"part": "entry", "text": "Sell at the open."}, {"part": "exit", "text": "At the stop or the target."},
+             {"part": "stop", "text": "Above the high."}]
+    items = [{"part": "entry", "result": "win"}, {"part": "target", "result": "win"}, {"part": "stop", "result": "loss"}]
+    got = publish.with_rule_text(items, rules)
+    assert [g["rule_text"] for g in got] == ["Sell at the open.", "At the stop or the target.", "Above the high."]
+    assert [g["pair"] for g in got] == [None, "win", "loss"]
+
+
+def test_v7_covers_print_name_badge_numbers_and_stay_until_the_text_changes(tmp_path):
+    from bots.tradegenome_sentinel.publiclab import covers
+    _gallery_fixture(tmp_path)
+    doc = json.loads((tmp_path / "strategy/s1__xau.json").read_text())
+    doc.update({"name": "Test rule", "market": {"name": "Gold"}, "verdict": {"code": "held_up"},
+                "backtest": {"trades": 124, "net_r": 48.8}})
+    publish._write(tmp_path, "strategy/s1__xau.json", doc)
+    publish._write(tmp_path, "gallery/s1__xau/gallery.json", {"version": "1.0", "items": [
+        {"part": "entry", "light": "gallery/s1__xau/2-light.webp", "dark": "gallery/s1__xau/2-dark.webp"}]})
+    for n in ("2-light", "2-dark"):
+        (tmp_path / f"gallery/s1__xau/{n}.webp").write_bytes(b"RIFF")
+    pages = []
+
+    def cap(jobs):
+        for j in jobs:
+            pages.append(j)
+            Path(j["path"]).parent.mkdir(parents=True, exist_ok=True)
+            Path(j["path"]).write_bytes(b"x")
+        return [{"path": j["path"], "ok": True} for j in jobs]
+    assert covers.covers(out=tmp_path, cfg=CFG, cap=cap)["done"] == ["s1__xau"]
+    assert {(j["w"], j["h"]) for j in pages} == {(1200, 630), (480, 252)} and pages[0]["path"].endswith("cover/s1__xau.jpg")
+    assert "✅ Held up in our test" in pages[0]["html"] and "124 trades · net +48.8 R after fees" in pages[0]["html"]
+    assert "education only" in pages[0]["html"]
+    assert publish.cover_of(tmp_path, "s1__xau")["og"] == "cover/s1__xau.jpg"
+    assert covers.covers(out=tmp_path, cfg=CFG, cap=cap)["kept"] == ["s1__xau"]
+
+
+def test_v7_weekly_post_counts_this_weeks_tests_in_plain_words(tmp_path):
+    from bots.tradegenome_sentinel.publiclab import covers
+    day = lambda ms: __import__("datetime").datetime.fromtimestamp(ms / 1000).strftime("%Y-%m-%d")
+    docs = {"a": ("held_up", day(NOW - 2 * DAY)), "b": ("did_not_hold_up", day(NOW - 3 * DAY)), "c": ("held_up", day(NOW - 30 * DAY))}
+    for sid, (code, d) in docs.items():
+        publish._write(tmp_path, f"strategy/{sid}__xau.json", {"name": sid.upper(), "market": {"name": "Gold"}, "verdict": {"code": code},
+                                                               "backtest": {"trades": 10, "net_r": 2.0}, "versions": [{"date": d, "current": True}]})
+    publish._write(tmp_path, "index.json", {"strategies": [{"id": s, "market": "xau"} for s in docs]})
+    r = covers.weekly(now_ms=NOW, out=tmp_path, cfg=CFG, cap=lambda jobs: [])
+    post = json.loads((tmp_path / f"weekly/{r['week']}.json").read_text())
+    assert r["tested"] == 2 and r["held_up"] == 1 and post["words"].startswith("This week in the TradeGenome Lab: 2 tested, 1 held up")
+    assert "not advice" in post["words"] and guard.check(post, CFG) == []

@@ -4,6 +4,8 @@
     python -m bots.tradegenome_sentinel.publiclab run     the job: rebuild when a strategy's numbers or the registry change,
                                                           and once an hour (the lag window moves on by itself)
     nice -n 19 python -m bots.tradegenome_sentinel.publiclab gallery [--force] [--only <id>]   rule pictures (doc 111 §8.7), then a build
+    nice -n 19 python -m bots.tradegenome_sentinel.publiclab covers [--force]   one cover per strategy (doc 111 §8.8), then a build
+    nice -n 19 python -m bots.tradegenome_sentinel.publiclab weekly   this week's post: weekly/<yyyy>-W<ww>.json (+ .jpg)
 """
 from __future__ import annotations
 
@@ -46,6 +48,14 @@ def main(argv: list[str]) -> int:
         print(json.dumps(gallery.run(force="--force" in argv, only=argv[argv.index("--only") + 1] if "--only" in argv else None), ensure_ascii=False, indent=1, default=str))
         r = publish.build()
         print(json.dumps({"written": len(r["written"]), "refused": r["refused"]}, ensure_ascii=False))
+        return 0
+    if argv[:1] in (["covers"], ["weekly"]):
+        from bots.tradegenome_sentinel.publiclab import covers
+        r = covers.covers(force="--force" in argv) if argv[0] == "covers" else covers.weekly()
+        print(json.dumps(r, ensure_ascii=False, indent=1, default=str))
+        if argv[0] == "covers":
+            b = publish.build()
+            print(json.dumps({"written": len(b["written"]), "refused": b["refused"]}, ensure_ascii=False))
         return 0
     if argv[:1] == ["run"]:
         run()

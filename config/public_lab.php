@@ -6,6 +6,6 @@ return array_merge(
     json_decode((string) file_get_contents(__DIR__.'/public_lab.json'), true) ?? [],
     [
         'snapshot_path' => env('PUBLIC_LAB_SNAPSHOTS', storage_path('bot-sentinel/public')),
-        'contract_versions' => [1, 2, 3, 4, 5, 6],  // v3-v6 (11-12 Dec) only add fields: backtest_trades, replay tf_ms / version, replay summary (the trade card), v5 rules[].part/title, what_if, verdict watching, v6 gallery
+        'contract_versions' => [1, 2, 3, 4, 5, 6, 7],  // v3-v7 (11-12 Dec) only add fields: backtest_trades, replay tf_ms / version, replay summary (the trade card), v5 rules[].part/title, what_if, verdict watching, v6 gallery, v7 cover + weekly
     ],
 );

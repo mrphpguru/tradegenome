@@ -35,7 +35,7 @@ DAY_MS = 86_400_000
 NO_PUBLIC_ENGINES = {"rsi5232"}
 REPLAY_FORMAT = 7  # 7: a box setup is shown whole · 6: summary.what_if_1 (contract v5) · 5: summary (the trade card, contract v4) · bump when replay() changes: kept replays are rebuilt (2: the window reaches the exit; 3: frame in the bars; 4: 2 h lead-in)
 LEAD_MS = 2 * 3600_000  # candles shown before the story starts
-V = 6  # 6: gallery · 5: rule sheets, what-if · contract version of every file written (contracts/public_lab.schema.json)
+V = 7  # 7: cover, gallery rule_text + pair, weekly · 6: gallery · 5: rule sheets, what-if · contract version of every file written (contracts/public_lab.schema.json)
 RULES = Path(__file__).resolve().parent / "rules"  # the public rule sheet per strategy: plain full sentences (owner 12 Dec 2026)
 LIBRARY = REPO / "docs" / "AiBot" / "TradeGenomeSentinel" / "strategy_library" / "entries"
 RULE_PARTS = ("idea", "market_time", "setup", "entry", "stop", "target", "management", "exit", "risk", "filters", "costs")
@@ -475,7 +475,8 @@ def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, c
                 others.append({"market": mk2, "name": markets.get(mk2).name, "status": ms2["status"], "trades": None,
                                "net_r": None, "net_pts": None, "net": None})
         doc["other_markets"] = [{k: v for k, v in x.items() if k != "net"} for x in others]
-        doc["gallery"] = gallery_items(out, f"{st['id']}__{mk}", doc["version"])
+        doc["gallery"] = with_rule_text(gallery_items(out, f"{st['id']}__{mk}", doc["version"]), doc["rules"])
+        doc["cover"] = cover_of(out, f"{st['id']}__{mk}")
         doc["verdict"] = verdict(doc["backtest"]["net_r"], doc["backtest"]["net_pts"], doc["random_beaten_pct"], pub, others,
                                  paper_trades=doc["paper"]["stats"]["trades"])
         bad = guard.check(doc, cfg)
@@ -511,7 +512,8 @@ def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, c
         index.append({"id": st["id"], "market": mk, "name": st["name"], "status": doc["status"],
                       "timeframe": doc["timeframe"], "backtest": doc["backtest"], "paper": doc["paper"]["stats"],
                       "verdict": doc["verdict"], "random_beaten_pct": doc["random_beaten_pct"],
-                      "next_session_ms": doc["next_session_ms"], "tag": doc["tag"]})
+                      "next_session_ms": doc["next_session_ms"], "tag": doc["tag"],
+                      "cover": {"thumb": doc["cover"]["thumb"]} if doc.get("cover") else None})
     _write(out, "index.json", {"kind": "index", "v": V, "published_ms": now_ms, "strategies": index})
     return {"written": written, "refused": refused}
 
@@ -533,7 +535,7 @@ def _kept(p: Path, version: str) -> bool:
         d = json.loads(p.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return False
-    if d.get("v") not in (3, 4, 5, V) or d.get("version") != version:
+    if d.get("v") not in (3, 4, 5, 6, V) or d.get("version") != version:
         return False
     return d.get("format") == REPLAY_FORMAT
 
@@ -558,6 +560,29 @@ def gallery_items(out: Path, key: str, version: str) -> list[dict]:
     if man.get("version") != version:
         return []
     return [i for i in man.get("items") or [] if all(i.get(k) and (out / i[k]).is_file() for k in ("light", "dark"))]
+
+
+def with_rule_text(items: list[dict], rules: list[dict]) -> list[dict]:
+    """v7: each picture carries its rule part's sentence (the picture story page), and the Win vs Loss pair is marked:
+    the win's exit / target picture and the loss's stop picture."""
+    text = {r["part"]: r["text"] for r in rules if r.get("part")}
+    out = []
+    for i in items:
+        part = i.get("part")
+        pair = "win" if part in ("exit", "target") and i.get("result") == "win" else "loss" if part == "stop" else None
+        out.append({**i, "rule_text": text.get(part) or (text.get("exit") if part == "target" else None), "pair": pair})
+    return out
+
+
+def cover_of(out: Path, key: str) -> dict | None:
+    """v7: the cover covers.py made (cover/<key>.json), when both files exist."""
+    try:
+        c = json.loads((out / "cover" / f"{key}.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not all(c.get(k) and (out / c[k]).is_file() for k in ("og", "thumb")):
+        return None
+    return {"og": c["og"], "thumb": c["thumb"], "w": 1200, "h": 630, "thumb_w": 480, "thumb_h": 252}
 
 
 def _write(out: Path, name: str, obj: dict) -> None:
