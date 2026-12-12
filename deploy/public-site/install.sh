@@ -1,17 +1,16 @@
 #!/usr/bin/env bash
 # Install / update the lab-only public site on the server (doc 111 §10). Run as root on the server:
 #   bash install.sh /tmp/tradegenome-<sha>.tar.gz
-# First run moves the previous app aside to /var/www/tradegenome-old-<date> (root-only, it holds the old .env).
+# First run deletes the previous full app (owner 12 Dec 2026), keeping only its database login for the new .env.
 set -euo pipefail
 TAR=${1:?tarball}
 APP=/var/www/tradegenome
 NEW=$APP.new
 rm -rf "$NEW"; mkdir -p "$NEW"; tar -xzf "$TAR" -C "$NEW"
 if [ -f "$APP/.env" ] && ! grep -q '^PUBLIC_SITE_ONLY=true' "$APP/.env"; then   # first run: the old full app
-  OLD=/var/www/tradegenome-old-$(date +%Y%m%d)
-  mv "$APP" "$OLD"; chmod 700 "$OLD"; PREV_ENV="$OLD/.env"
   cp "$(dirname "$0")/env.template" "$NEW/.env"
-  grep -E '^DB_(HOST|PORT|DATABASE|USERNAME|PASSWORD)=' "$PREV_ENV" >> "$NEW/.env"   # never printed
+  grep -E '^DB_(HOST|PORT|DATABASE|USERNAME|PASSWORD)=' "$APP/.env" >> "$NEW/.env"   # never printed
+  rm -rf "$APP"   # the old full app (owner 12 Dec 2026: delete it; its broker keys go with it)
   echo "APP_KEY=" >> "$NEW/.env"
   KEYGEN=1
 else
