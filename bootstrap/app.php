@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Middleware\EnsureSuperAdmin;
+use App\Http\Middleware\EstablishMarketContext;
+use App\Http\Middleware\PublicSiteOnly;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -12,13 +15,15 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
-            'super-admin' => \App\Http\Middleware\EnsureSuperAdmin::class,
+            'super-admin' => EnsureSuperAdmin::class,
         ]);
         // The LIVE composition root. Appended to `web` so every browser request declares which
         // market instant it is examining before any read model runs — the layer below throws
         // rather than assuming "now", so this declaration cannot be skipped.
-        $middleware->web(append: [
-            \App\Http\Middleware\EstablishMarketContext::class,
+        $middleware->web(prepend: [
+            PublicSiteOnly::class,  // the public server answers the lab only (doc 111 §10)
+        ], append: [
+            EstablishMarketContext::class,
         ]);
         // The one app (config/app_map.json): the journal is served through a proxy on this machine (tailscale serve,
         // https). Trust it, so links and login redirects keep the app's https address instead of dropping to http.

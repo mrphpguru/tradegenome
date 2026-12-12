@@ -532,3 +532,11 @@ tradegenome database on Hetzner"; "Backup not req").** Root access = the T40 key
 DECIDED 12 Dec 2026 (owner, 22:03 IST: "Yes yes" to the login plan): **release 1 = the Lab open to everyone, no
 login**; **release 2 = sign-in (email code + Google) and a limited journal + analysis at /app** on the same site. The
 owner's own data, Sentinel, brokers and admin stay on the T40 only.
+### 10.4 · Lab-only mode, Laravel side (12 Dec 2026, owner 22:03 IST "Yes" to release 1 = lab open, no login)
+
+`PUBLIC_SITE_ONLY=true` in the public server's `.env` (config `public_lab.site_only`, default off so the T40 is unchanged)
+turns on `App\Http\Middleware\PublicSiteOnly`, first in the `web` group: only `/lab*`, `/livewire/*`, `/up`, `/login`,
+`/logout` and the owner's `/admin/system/lab-comments` + `/lab-weekly` answer; `/` goes to `/lab`, the post-login
+`/admin/dashboard` goes to lab-comments; every other route (journal, admin modules, `internal/sentinel/*`) is 404.
+Tests: `tests/Feature/PublicLab/PublicSiteOnlyTest.php`. Release 2 (sign-in + a limited journal at `/app`) widens this
+list on purpose, with its own tests. Server SSH: owner's choice (a), passwords kept + fail2ban.
