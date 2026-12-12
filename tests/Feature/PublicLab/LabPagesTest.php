@@ -151,6 +151,16 @@ class LabPagesTest extends TestCase
             ->assertSee('🔸 Held up only in this market')->assertSee('Held up only on gold')->assertSee('₹1 lakh what-if')->assertSee('₹1,24,000')->assertSee('+₹24,000')->assertSee('Past test, not a forecast.');
     }
 
+    public function test_where_the_result_came_from_shows_only_after_the_guess_with_sample_sizes(): void
+    {
+        $id = (string) Str::uuid();
+        Livewire::withCookie(Visitor::COOKIE, $id)->test(StrategyPage::class, ['market' => 'gold', 'id' => 'asiafvg'])
+            ->assertDontSee('Why it held up')->assertDontSee('The 5 largest wins');
+        Livewire::withCookie(Visitor::COOKIE, $id)->test(StrategyPage::class, ['market' => 'gold', 'id' => 'asiafvg'])->call('guess', true)
+            ->assertSee('🔍 Why it held up')->assertSee('The 5 largest wins add up to +14.0 R')
+            ->assertSee('Long and short')->assertSee('By session')->assertSee('Asian / Tokyo')->assertSee('few trades')->assertSee('+18.5');
+    }
+
     public function test_rule_pictures_show_under_their_part_and_only_listed_files_are_served(): void
     {
         Livewire::test(StrategyPage::class, ['market' => 'gold', 'id' => 'asiafvg'])

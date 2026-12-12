@@ -581,3 +581,12 @@ Still before the domain: lawyer's check (§6), HTTPS.
 `public_site_url` from `config/public_lab.json` every 5 min from the T40; 2 failed looks in a row (no 200, or no Lab
 page) → one ops message; the first good look → "back up". Read-only. Visitor write limits already exist (per visitor,
 LabPagesTest). Tests: `test_sentinel_feedguard_public_site.py`. Live once the Feed Guard restarts (owner's yes).
+
+**10.9 · "Why it held up / did not hold up" (12 Dec 2026, owner's pick on the next-points card).** The publisher adds
+`strategy.why` (`publiclab/why.py`, contract v7 additive field, no version bump): cohort splits of the page's own
+backtest trades (long/short, session of the entry via `session_catalog`, how trades ended, first/second half of the
+test) with trades, win % and net per group, the 5 largest wins (or losses) against the rest, and plain sentences
+(`lines`, `text`) built only from those numbers plus the random comparison and other markets that lost. Null under 5
+trades; groups under 5 trades are marked "few trades". Descriptive only (guard words checked, no causes). The page
+shows a 🔍 tile after the guess ("Why it held up" / "Why it did not hold up" / "Where the result came from" by
+verdict) that opens a drawer with the sentences, the two top-vs-rest boxes and the group tables. Pages only display.

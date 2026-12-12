@@ -463,3 +463,32 @@ def test_every_verdict_has_short_badge_words():
     for code in publish.VERDICT_WORDS:
         v = publish.verdict(None, None, None, {"verdict": code}, [])
         assert v["short"] and len(v["short"]) <= 30 and guard.check(v, CFG) == []
+
+
+def _bt(i, side, r, exit_kind):
+    ms = 1_765_000_000_000 + i * 3_600_000 * 7  # spread across sessions
+    return {"entry_ms": ms, "exit_ms": ms + 600_000, "side": side, "r": r, "net_pts": None, "result": "win" if r > 0 else "loss",
+            "exit_kind": exit_kind, "exit": None, "stop": None, "target": None}
+
+
+def test_why_splits_the_result_by_side_session_exit_and_time_with_sample_sizes():
+    from bots.tradegenome_sentinel.publiclab import why
+    ts = [_bt(i, "long", 2.0, "target") for i in range(6)] + [_bt(i + 6, "short", -1.0, "stop") for i in range(4)]
+    w = why.where_from(ts, "xau", 99.5, [{"market": "xag", "name": "Silver", "net": -3.0}])
+    assert w["unit"] == "R" and w["trades"] == 10 and w["net"] == 8.0
+    by = {g["id"]: g for g in w["groups"]}
+    assert [(r["label"], r["trades"], r["net"], r["small"]) for r in by["side"]["rows"]] == [("Long", 6, 12.0, False), ("Short", 4, -4.0, True)]
+    assert {r["label"]: r["trades"] for r in by["exit"]["rows"]} == {"Target reached": 6, "Stop hit": 4}
+    assert sum(r["trades"] for r in by["session"]["rows"]) == 10
+    assert [r["trades"] for r in by["time"]["rows"]] == [5, 5]
+    assert w["top"]["net"] == 10.0 and w["top"]["rest_net"] == -2.0
+    assert "gained +8.0 R after fees" in w["text"] and "Silver" in w["text"] and "99.5 %" in w["text"]
+    assert guard.check(w, publish.config()) == []
+
+
+def test_why_is_left_out_below_five_trades_and_reads_points_without_r():
+    from bots.tradegenome_sentinel.publiclab import why
+    assert why.where_from([_bt(i, "long", 1.0, "target") for i in range(4)], "xau") is None
+    ts = [{**_bt(i, "long", 1.0, "time"), "r": None, "net_pts": -5.0, "result": "loss"} for i in range(6)]
+    w = why.where_from(ts, "nifty")
+    assert w["unit"] == "pts" and w["net"] == -30.0 and "lost" in w["text"] and "The 5 largest losses" in w["text"]

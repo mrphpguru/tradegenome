@@ -757,6 +757,98 @@
        "type": "integer"
       }
      }
+    },
+    "why": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "description": "v7 addition (12 Dec 2026, doc 111 §10.9): where the backtest result came from. Cohort splits of backtest_trades with sample sizes, null under 5 trades. Past facts only.",
+     "properties": {
+      "unit": {
+       "enum": [
+        "R",
+        "pts"
+       ]
+      },
+      "trades": {
+       "type": "integer"
+      },
+      "net": {
+       "type": "number"
+      },
+      "groups": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "required": [
+         "id",
+         "title",
+         "rows"
+        ],
+        "properties": {
+         "id": {
+          "enum": [
+           "side",
+           "session",
+           "exit",
+           "time"
+          ]
+         },
+         "title": {
+          "type": "string"
+         },
+         "rows": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "required": [
+            "label",
+            "trades",
+            "net"
+           ],
+           "properties": {
+            "label": {
+             "type": "string"
+            },
+            "trades": {
+             "type": "integer"
+            },
+            "net": {
+             "type": "number"
+            },
+            "win_pct": {
+             "type": "number"
+            },
+            "small": {
+             "type": "boolean"
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      "top": {
+       "type": "object"
+      },
+      "lines": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "text": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "unit",
+      "trades",
+      "net",
+      "groups",
+      "text"
+     ]
     }
    }
   },

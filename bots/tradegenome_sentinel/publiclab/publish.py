@@ -26,6 +26,7 @@ from pathlib import Path
 
 from bots.tradegenome_sentinel import appmap, markets
 from bots.tradegenome_sentinel.publiclab import guard
+from bots.tradegenome_sentinel.publiclab import why as why_mod
 from bots.tradegenome_sentinel.strategies import tracker
 
 REPO = Path(__file__).resolve().parents[3]
@@ -484,6 +485,7 @@ def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, c
         doc["cover"] = cover_of(out, f"{st['id']}__{mk}")
         doc["verdict"] = verdict(doc["backtest"]["net_r"], doc["backtest"]["net_pts"], doc["random_beaten_pct"], pub, others,
                                  paper_trades=doc["paper"]["stats"]["trades"])
+        doc["why"] = why_mod.where_from(doc["backtest_trades"], mk, doc["random_beaten_pct"], others)
         bad = guard.check(doc, cfg)
         if bad:
             refused.append({"id": st["id"], "market": mk, "why": bad[:5]})

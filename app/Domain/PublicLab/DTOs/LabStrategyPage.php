@@ -48,6 +48,7 @@ final readonly class LabStrategyPage
         public ?array $paperWhatIf = null,
         public array $gallery = [],
         public ?array $cover = null,
+        public ?array $why = null,
     ) {}
 
     public static function fromArray(array $a): self
@@ -88,6 +89,7 @@ final readonly class LabStrategyPage
             $p['what_if'] ?? null,
             array_values(array_filter($a['gallery'] ?? [], fn ($g) => isset($g['part'], $g['light'], $g['dark']))),
             isset($a['cover']['og'], $a['cover']['thumb']) ? $a['cover'] : null,
+            isset($a['why']['text'], $a['why']['groups']) && is_array($a['why']['groups']) ? $a['why'] : null,
         );
     }
 
@@ -173,6 +175,16 @@ final readonly class LabStrategyPage
      *
      * @return array{text: string, tone: string, basis: string, words: string}|null
      */
+    /** The tile's title for the "where the result came from" drawer, by verdict (doc 111 §10.9). */
+    public function whyTitle(): string
+    {
+        return match ($this->verdict['code'] ?? null) {
+            'held_up', 'only_in' => 'Why it held up',
+            'did_not_hold_up' => 'Why it did not hold up',
+            default => 'Where the result came from',
+        };
+    }
+
     public static function badge(?array $verdict): ?array
     {
         if (! $verdict) {

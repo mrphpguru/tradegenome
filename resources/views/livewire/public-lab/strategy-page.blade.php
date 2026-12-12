@@ -105,6 +105,9 @@
                 @if ($page->whatIf && $guessed)
                     <button type="button" class="lab-tile" data-open="whatif"><b>₹ ₹1 lakh what-if</b><span>{{ \App\Domain\PublicLab\DTOs\LabStrategyPage::rupees($page->whatIf['start'] ?? 100000) }} at 1 % risk a trade, after fees · past test</span></button>
                 @endif
+                @if ($page->why && $guessed)
+                    <button type="button" class="lab-tile" data-open="why"><b>🔍 {{ $page->whyTitle() }}</b><span>Where the {{ $page->why['unit'] }} came from: long or short, session, exits, over time</span></button>
+                @endif
                 @if ($page->versions !== [])
                     <button type="button" class="lab-tile" data-open="versions"><b>🗂 Versions</b><span>{{ count($page->versions) }} {{ \Illuminate\Support\Str::plural('version', count($page->versions)) }}, all shown</span></button>
                 @endif
@@ -288,6 +291,36 @@
                 <div class="lab-cm"><b>Version {{ $v['version'] ?? '' }}</b>@if (! empty($v['current'])) <span class="lab-chip">current</span>@endif @if (! empty($v['date']))<span class="m3"> · {{ $v['date'] }}</span>@endif
                     @if (! empty($v['change']))<div class="m2">{{ $v['change'] }}</div>@endif</div>
             @endforeach
+        </x-tg.lab-overlay>
+    @endif
+
+    @if ($page->why && $guessed)
+        @php($u = $page->why['unit'] ?? 'R')
+        <x-tg.lab-overlay id="why" title="{{ $page->whyTitle() }}">
+            @if (! empty($page->why['lines']) && is_array($page->why['lines']))
+                <ul class="lab-why-lines">@foreach ($page->why['lines'] as $line)<li>{{ $line }}</li>@endforeach</ul>
+            @else
+                <p>{{ $page->why['text'] }}</p>
+            @endif
+            @if (! empty($page->why['top']))
+                @php($tp = $page->why['top'])
+                <div class="lab-why-top">
+                    <div><b class="mono {{ ($tp['net'] ?? 0) >= 0 ? 'up' : 'dn' }}">{{ sprintf('%+.1f', $tp['net'] ?? 0) }} {{ $u }}</b><span class="m2">{{ $tp['label'] }}</span></div>
+                    <div><b class="mono {{ ($tp['rest_net'] ?? 0) >= 0 ? 'up' : 'dn' }}">{{ sprintf('%+.1f', $tp['rest_net'] ?? 0) }} {{ $u }}</b><span class="m2">{{ $tp['rest_label'] }}</span></div>
+                </div>
+            @endif
+            @foreach ($page->why['groups'] as $g)
+                <h3>{{ $g['title'] }}</h3>
+                <table><thead><tr><th></th><th class="r">Trades</th><th class="r">Won</th><th class="r">Net {{ $u }}</th></tr></thead><tbody>
+                    @foreach ($g['rows'] ?? [] as $r)
+                        <tr><td>{{ $r['label'] }}@if (! empty($r['small'])) <span class="m3">· few trades</span>@endif</td>
+                            <td class="r mono">{{ $r['trades'] }}</td>
+                            <td class="r mono">{{ isset($r['win_pct']) ? number_format($r['win_pct'], 0).' %' : '—' }}</td>
+                            <td class="r mono {{ ($r['net'] ?? 0) >= 0 ? 'up' : 'dn' }}">{{ sprintf('%+.1f', $r['net'] ?? 0) }}</td></tr>
+                    @endforeach
+                </tbody></table>
+            @endforeach
+            <p class="m3">Counted from the backtest trades listed on this page, after fees. Groups under 5 trades are marked “few trades”. Past test, not a forecast.</p>
         </x-tg.lab-overlay>
     @endif
 

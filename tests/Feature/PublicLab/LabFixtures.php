@@ -40,6 +40,13 @@ trait LabFixtures
                     'light' => 'gallery/asiafvg__gold/2-light.webp', 'dark' => 'gallery/asiafvg__gold/2-dark.webp']],
             'cover' => ['og' => 'cover/asiafvg__gold.jpg', 'thumb' => 'cover/asiafvg__gold-thumb.webp', 'w' => 1200, 'h' => 630, 'thumb_w' => 480, 'thumb_h' => 252],
             'what_if' => ['start' => 100000, 'label' => 'Past test, not a forecast.', 'choices' => [['risk_pct' => 0.5, 'end' => 111500, 'max_drawdown_pct' => 3.1], ['risk_pct' => 1.0, 'end' => 124000, 'max_drawdown_pct' => 6.0], ['risk_pct' => 2.0, 'end' => 151200, 'max_drawdown_pct' => 11.8, 'worst_month' => ['month' => 'Mar 2026', 'change_pct' => -7.4]]]],
+            'why' => ['unit' => 'R', 'trades' => 48, 'net' => 22.0,
+                'text' => 'Over 48 trades the backtest gained +22.0 R after fees. The 5 largest wins add up to +14.0 R; the other 43 trades +8.0 R.',
+                'top' => ['label' => 'The 5 largest wins', 'trades' => 5, 'net' => 14.0, 'rest_label' => 'The other 43 trades', 'rest_net' => 8.0],
+                'groups' => [
+                    ['id' => 'side', 'title' => 'Long and short', 'rows' => [['label' => 'Long', 'trades' => 30, 'net' => 18.5, 'win_pct' => 46.7, 'small' => false], ['label' => 'Short', 'trades' => 18, 'net' => 3.5, 'win_pct' => 38.9, 'small' => false]]],
+                    ['id' => 'session', 'title' => 'By session', 'rows' => [['label' => 'Asian / Tokyo', 'trades' => 44, 'net' => 23.1, 'win_pct' => 45.5, 'small' => false], ['label' => 'London', 'trades' => 4, 'net' => -1.1, 'win_pct' => 25.0, 'small' => true]]],
+                ]],
             'evidence' => [['period' => '2026 Jan–Dec', 'result' => '48 trades, +22.0 R after fees']],
             'backtest' => $bt,
             'paper' => ['stats' => ['trades' => 2, 'wins' => 1, 'win_pct' => 50.0, 'net_r' => 1.1, 'worst_losing_streak' => 1, 'fees_included' => true],
