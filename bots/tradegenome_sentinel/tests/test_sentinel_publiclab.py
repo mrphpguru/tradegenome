@@ -492,3 +492,28 @@ def test_why_is_left_out_below_five_trades_and_reads_points_without_r():
     ts = [{**_bt(i, "long", 1.0, "time"), "r": None, "net_pts": -5.0, "result": "loss"} for i in range(6)]
     w = why.where_from(ts, "nifty")
     assert w["unit"] == "pts" and w["net"] == -30.0 and "lost" in w["text"] and "The 5 largest losses" in w["text"]
+
+
+def test_risk_box_stop_size_fees_stop_hits_losing_run_and_the_deepest_drop():
+    from bots.tradegenome_sentinel.publiclab import risk
+
+    def t(i, r, result, kind, exit_):
+        return {"entry_ms": i, "exit_ms": i + 1, "side": "long", "entry": "100", "stop": "98", "exit": exit_, "r": r,
+                "net_pts": (float(exit_) - 100) - 0.2, "result": result, "exit_kind": kind}
+    ts = [t(1, 2.0, "win", "target", "104"), t(2, -1.1, "loss", "stop", "98"), t(3, -1.1, "loss", "stop", "98"),
+          t(4, -1.1, "loss", "stop", "98"), t(5, 1.0, "win", "time", "102"), t(6, 2.5, "win", "target", "105")]
+    b = risk.risk_box(ts)
+    assert b["stop_pts"] == 2.0 and b["stop_pct"] == 2.0 and b["fee_share_pct"] == 10.0
+    assert b["stop_hits"] == 3 and b["stop_hit_pct"] == 50.0
+    assert b["losing_run"] == 3 and b["losing_run_r"] == -3.3
+    assert b["drawdown"] == {"r": -3.3, "trades": 3, "back_after": 2, "recovered": True}
+    assert b["avg_win_r"] == 1.83 and b["avg_loss_r"] == -1.1 and b["worst_r"] == -1.1
+    assert risk.risk_box(ts[:4]) is None
+    assert guard.check(b, publish.config()) == []
+
+
+def test_risk_box_reads_risk_points_when_rows_carry_no_prices_and_leaves_stop_hits_unknown():
+    from bots.tradegenome_sentinel.publiclab import risk
+    ts = [{"entry_ms": i, "exit_ms": i + 1, "side": "short", "risk_pts": 3.0, "net_pts": 1.0, "r": 0.33, "result": "win"} for i in range(6)]
+    b = risk.risk_box(ts)
+    assert b["stop_pts"] == 3.0 and b["stop_pct"] is None and b["stop_hit_pct"] is None and b["stop_hits"] is None

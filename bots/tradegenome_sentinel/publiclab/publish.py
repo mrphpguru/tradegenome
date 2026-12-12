@@ -26,6 +26,7 @@ from pathlib import Path
 
 from bots.tradegenome_sentinel import appmap, markets
 from bots.tradegenome_sentinel.publiclab import guard
+from bots.tradegenome_sentinel.publiclab import risk as risk_mod
 from bots.tradegenome_sentinel.publiclab import why as why_mod
 from bots.tradegenome_sentinel.strategies import tracker
 
@@ -261,7 +262,7 @@ def backtest_trades(bt: list[dict], cut: int) -> list[dict]:
                     "side": "long" if t.get("side") in ("long", "buy") else "short",
                     "entry": _dec(t.get("entry")), "stop": _dec(t.get("stop")), "target": _dec(t.get("target")),
                     "exit": _dec(t.get("exit")), "result": t["status"], "r": trade_r(t), "net_pts": _f(t.get("net_pts")),
-                    "replay": None, "session": t.get("ses"), "exit_kind": t.get("exit_kind")})
+                    "replay": None, "session": t.get("ses"), "exit_kind": t.get("exit_kind"), "risk_pts": _f(t.get("risk_pts"))})
     return sorted(out, key=lambda x: x["exit_ms"])
 
 
@@ -486,6 +487,7 @@ def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, c
         doc["verdict"] = verdict(doc["backtest"]["net_r"], doc["backtest"]["net_pts"], doc["random_beaten_pct"], pub, others,
                                  paper_trades=doc["paper"]["stats"]["trades"])
         doc["why"] = why_mod.where_from(doc["backtest_trades"], mk, doc["random_beaten_pct"], others)
+        doc["risk"] = risk_mod.risk_box(doc["backtest_trades"])
         bad = guard.check(doc, cfg)
         if bad:
             refused.append({"id": st["id"], "market": mk, "why": bad[:5]})

@@ -161,6 +161,16 @@ class LabPagesTest extends TestCase
             ->assertSee('Long and short')->assertSee('By session')->assertSee('Asian / Tokyo')->assertSee('few trades')->assertSee('+18.5');
     }
 
+    public function test_risk_box_shows_after_the_guess_with_the_deepest_drop_and_losing_run(): void
+    {
+        $id = (string) Str::uuid();
+        Livewire::withCookie(Visitor::COOKIE, $id)->test(StrategyPage::class, ['market' => 'gold', 'id' => 'asiafvg'])->assertDontSee('Risk box');
+        Livewire::withCookie(Visitor::COOKIE, $id)->test(StrategyPage::class, ['market' => 'gold', 'id' => 'asiafvg'])->call('guess', true)
+            ->assertSee('⚖️ Risk box')->assertSee('Deepest drop -9.3 R')->assertSee('7 losses in a row at worst')
+            ->assertSee('4.5 pts')->assertSee('8.4 % of the stop')->assertSee('26 of 48 trades ended at the stop')
+            ->assertSee('back to that high 9 trades later')->assertSee('roughly 9.3 % of the balance');
+    }
+
     public function test_rule_pictures_show_under_their_part_and_only_listed_files_are_served(): void
     {
         Livewire::test(StrategyPage::class, ['market' => 'gold', 'id' => 'asiafvg'])

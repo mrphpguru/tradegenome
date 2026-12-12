@@ -142,6 +142,12 @@
       "number",
       "null"
      ]
+    },
+    "risk_pts": {
+     "type": [
+      "number",
+      "null"
+     ]
     }
    }
   },
@@ -849,6 +855,87 @@
       "groups",
       "text"
      ]
+    },
+    "risk": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "description": "v7 addition (12 Dec 2026, doc 111 §10.10): the risk box from backtest_trades, null under 5 trades. stop_pts/stop_pct = median entry-to-stop distance; fee_share_pct = median fees+slippage as % of the stop; stop_hit_pct over exits_known; losing_run (+ its R); drawdown {r, trades, back_after|null, recovered}; avg_win_r, avg_loss_r, worst_r. Past facts only.",
+     "required": [
+      "trades"
+     ],
+     "properties": {
+      "trades": {
+       "type": "integer"
+      },
+      "stop_pts": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "stop_pct": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "fee_share_pct": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "stop_hit_pct": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "stop_hits": {
+       "type": [
+        "integer",
+        "null"
+       ]
+      },
+      "exits_known": {
+       "type": "integer"
+      },
+      "losing_run": {
+       "type": "integer"
+      },
+      "losing_run_r": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "drawdown": {
+       "type": [
+        "object",
+        "null"
+       ]
+      },
+      "avg_win_r": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "avg_loss_r": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "worst_r": {
+       "type": [
+        "number",
+        "null"
+       ]
+      }
+     }
     }
    }
   },

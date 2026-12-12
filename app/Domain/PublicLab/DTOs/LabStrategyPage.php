@@ -49,6 +49,7 @@ final readonly class LabStrategyPage
         public array $gallery = [],
         public ?array $cover = null,
         public ?array $why = null,
+        public ?array $risk = null,
     ) {}
 
     public static function fromArray(array $a): self
@@ -90,6 +91,7 @@ final readonly class LabStrategyPage
             array_values(array_filter($a['gallery'] ?? [], fn ($g) => isset($g['part'], $g['light'], $g['dark']))),
             isset($a['cover']['og'], $a['cover']['thumb']) ? $a['cover'] : null,
             isset($a['why']['text'], $a['why']['groups']) && is_array($a['why']['groups']) ? $a['why'] : null,
+            isset($a['risk']['trades']) ? $a['risk'] : null,
         );
     }
 

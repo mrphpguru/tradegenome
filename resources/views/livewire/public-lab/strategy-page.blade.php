@@ -108,6 +108,10 @@
                 @if ($page->why && $guessed)
                     <button type="button" class="lab-tile" data-open="why"><b>🔍 {{ $page->whyTitle() }}</b><span>Where the {{ $page->why['unit'] }} came from: long or short, session, exits, over time</span></button>
                 @endif
+                @if ($page->risk && $guessed)
+                    @php($dd = $page->risk['drawdown'] ?? null)
+                    <button type="button" class="lab-tile" data-open="risk"><b>⚖️ Risk box</b><span>{{ $dd ? sprintf('Deepest drop %+.1f R', $dd['r']).' · ' : '' }}{{ $page->risk['losing_run'] }} {{ \Illuminate\Support\Str::plural('loss', $page->risk['losing_run']) }} in a row at worst</span></button>
+                @endif
                 @if ($page->versions !== [])
                     <button type="button" class="lab-tile" data-open="versions"><b>🗂 Versions</b><span>{{ count($page->versions) }} {{ \Illuminate\Support\Str::plural('version', count($page->versions)) }}, all shown</span></button>
                 @endif
@@ -321,6 +325,36 @@
                 </tbody></table>
             @endforeach
             <p class="m3">Counted from the backtest trades listed on this page, after fees. Groups under 5 trades are marked “few trades”. Past test, not a forecast.</p>
+        </x-tg.lab-overlay>
+    @endif
+
+    @if ($page->risk && $guessed)
+        @php($rk = $page->risk)
+        @php($dd = $rk['drawdown'] ?? null)
+        <x-tg.lab-overlay id="risk" title="Risk box">
+            <p class="m2">What following every backtest trade in a row looked like, from the {{ $rk['trades'] }} trades on this page, after fees.</p>
+            <div class="lab-risk">
+                @if (($rk['stop_pts'] ?? null) !== null)
+                    <div class="lab-kv"><span class="m2">Typical stop</span><b class="mono">{{ rtrim(rtrim(number_format($rk['stop_pts'], 2), '0'), '.') }} pts{{ ($rk['stop_pct'] ?? null) !== null ? ' · '.number_format($rk['stop_pct'], 2).' % of price' : '' }}</b><span class="m3">middle distance from entry to stop</span></div>
+                @endif
+                @if (($rk['fee_share_pct'] ?? null) !== null)
+                    <div class="lab-kv"><span class="m2">Fees and slippage</span><b class="mono">{{ number_format($rk['fee_share_pct'], 1) }} % of the stop</b><span class="m3">a typical trade's costs, against its risk</span></div>
+                @endif
+                @if (($rk['stop_hit_pct'] ?? null) !== null)
+                    <div class="lab-kv"><span class="m2">Stop hit</span><b class="mono">{{ number_format($rk['stop_hit_pct'], 0) }} %</b><span class="m3">{{ $rk['stop_hits'] }} of {{ $rk['exits_known'] ?? $rk['trades'] }} trades ended at the stop</span></div>
+                @endif
+                <div class="lab-kv"><span class="m2">Longest losing run</span><b class="mono dn">{{ $rk['losing_run'] }} in a row{{ $rk['losing_run_r'] !== null ? sprintf(' · %+.1f R', $rk['losing_run_r']) : '' }}</b><span class="m3">losses one after another</span></div>
+                @if ($dd)
+                    <div class="lab-kv"><span class="m2">Deepest drop</span><b class="mono dn">{{ sprintf('%+.1f R', $dd['r']) }}</b><span class="m3">from a high, over {{ $dd['trades'] }} trades · {{ $dd['back_after'] !== null ? 'back to that high '.$dd['back_after'].' trades later' : ($dd['r'] < 0 ? 'not back to that high by the end of the test' : 'no drop') }}</span></div>
+                @endif
+                @if ($rk['avg_win_r'] !== null || $rk['avg_loss_r'] !== null)
+                    <div class="lab-kv"><span class="m2">Average win / loss</span><b class="mono"><span class="up">{{ $rk['avg_win_r'] !== null ? sprintf('%+.2f', $rk['avg_win_r']) : '—' }}</span> / <span class="dn">{{ $rk['avg_loss_r'] !== null ? sprintf('%+.2f', $rk['avg_loss_r']) : '—' }}</span> R</b><span class="m3">worst single trade {{ $rk['worst_r'] !== null ? sprintf('%+.2f R', $rk['worst_r']) : '—' }}</span></div>
+                @endif
+            </div>
+            @if ($dd && $dd['r'] < 0)
+                <p class="m2">At 1 % risk a trade, a drop of {{ sprintf('%.1f R', abs($dd['r'])) }} is roughly {{ sprintf('%.1f', abs($dd['r'])) }} % of the balance.</p>
+            @endif
+            <p class="m3">R = the amount risked on one trade (entry to stop). Past test, not a forecast.</p>
         </x-tg.lab-overlay>
     @endif
 

@@ -590,3 +590,10 @@ test) with trades, win % and net per group, the 5 largest wins (or losses) again
 trades; groups under 5 trades are marked "few trades". Descriptive only (guard words checked, no causes). The page
 shows a 🔍 tile after the guess ("Why it held up" / "Why it did not hold up" / "Where the result came from" by
 verdict) that opens a drawer with the sentences, the two top-vs-rest boxes and the group tables. Pages only display.
+
+**10.10 · Risk box (12 Dec 2026, owner: "Ok riskbox finish").** The publisher adds `strategy.risk`
+(`publiclab/risk.py`): median stop size in points and % of price (entry–stop, else the row's `risk_pts`, now kept on
+backtest rows), fees + slippage as % of the stop (from net vs gross points, else a full stop's loss beyond −1 R),
+stop-hit % over the trades whose exit is known, the longest losing run and its R, the deepest drop from a high in R
+with how many trades it took and when it was back, average win / loss and the worst trade. Null under 5 trades. The
+page shows a ⚖️ tile after the guess and a drawer with the figures and the 1 %-risk reading of the drop.
