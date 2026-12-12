@@ -186,6 +186,16 @@ newer Indian price reaches a public snapshot).
 Decided 11 Dec 2026 (owner, "we will tag that"): the lag is **30 days**, and every public item carries the delay tag in §6
 (with the date of its newest bar).
 
+Asked 12 Dec 2026 (owner, 18:20 IST), waiting for the owner's answer:
+- **Badge words.** The owner suggested "✅ Works · ❌ Doesn't work · 👀 Watching on paper". Claude proposed past-fact
+  words with the same emojis: "✅ Held up in our test · ❌ Did not hold up · 👀 Watching on paper" (new rules, no full
+  test yet). "Works" reads as a promise (§6).
+- **₹1 lakh "what if" per trade and per strategy** (extends "Cost of learning", §2). Claude proposed: ₹1,00,000 with
+  1% risk a trade, after fees and slippage, labelled "past test, not a forecast", and the visitor picks the risk %
+  from ready choices. This is the only money on the public site.
+- **Comments on each trade** (§3.2 community notes, moderated) and a **weekly email / Telegram post "3 tested,
+  1 survived"** (§3.2 weekly summary, §3.4 Truth Report).
+
 Decided 11 Dec 2026 (owner, 15:47 IST): **mockup 111 approved; build wave 1** (§5 steps 1–3 first wave). "Design rule
 must follow by tradegenome. Coding structure also must follow so follow the doc": DS-1, SC-1, CODING_STANDARDS apply.
 Split: Sentinel publisher + `contracts/public_lab.schema.json` (T40 session); Laravel public section (this thread).
