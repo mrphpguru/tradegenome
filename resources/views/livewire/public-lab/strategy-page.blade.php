@@ -345,7 +345,7 @@
                 @endif
                 <div class="lab-kv"><span class="m2">Longest losing run</span><b class="mono dn">{{ $rk['losing_run'] }} in a row{{ $rk['losing_run_r'] !== null ? sprintf(' · %+.1f R', $rk['losing_run_r']) : '' }}</b><span class="m3">losses one after another</span></div>
                 @if ($dd)
-                    <div class="lab-kv"><span class="m2">Deepest drop</span><b class="mono dn">{{ sprintf('%+.1f R', $dd['r']) }}</b><span class="m3">from a high, over {{ $dd['trades'] }} trades · {{ $dd['back_after'] !== null ? 'back to that high '.$dd['back_after'].' trades later' : ($dd['r'] < 0 ? 'not back to that high by the end of the test' : 'no drop') }}</span></div>
+                    <div class="lab-kv"><span class="m2">Deepest drop</span><b class="mono dn">{{ sprintf('%+.1f R', $dd['r']) }}</b><span class="m3">from a high, over {{ $dd['trades'] }} {{ \Illuminate\Support\Str::plural('trade', $dd['trades']) }} · {{ $dd['back_after'] !== null ? 'back to that high '.$dd['back_after'].' '.\Illuminate\Support\Str::plural('trade', $dd['back_after']).' later' : ($dd['r'] < 0 ? 'not back to that high by the end of the test' : 'no drop') }}</span></div>
                 @endif
                 @if ($rk['avg_win_r'] !== null || $rk['avg_loss_r'] !== null)
                     <div class="lab-kv"><span class="m2">Average win / loss</span><b class="mono"><span class="up">{{ $rk['avg_win_r'] !== null ? sprintf('%+.2f', $rk['avg_win_r']) : '—' }}</span> / <span class="dn">{{ $rk['avg_loss_r'] !== null ? sprintf('%+.2f', $rk['avg_loss_r']) : '—' }}</span> R</b><span class="m3">worst single trade {{ $rk['worst_r'] !== null ? sprintf('%+.2f R', $rk['worst_r']) : '—' }}</span></div>
