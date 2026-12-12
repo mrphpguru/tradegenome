@@ -113,6 +113,18 @@ class LabPagesTest extends TestCase
         $this->getJson('/lab/replay/gold/asiafvg/1760100000000')->assertNotFound();
     }
 
+    public function test_trade_page_carries_the_trade_card_with_its_rank_in_the_test(): void
+    {
+        $res = $this->get('/lab/gold/asiafvg/trade/1760000000000')->assertOk()
+            ->assertSee('id="tradecard"', false)->assertSee('id="lab-details"', false)->assertSee('data-card=', false);
+        preg_match("/data-card='([^']*)'/", $res->getContent(), $m);
+        $card = json_decode(html_entity_decode($m[1] ?? '{}', ENT_QUOTES), true);
+        $this->assertSame(['n' => 1, 'of' => 2], $card['rank']);
+        $this->assertSame('4100', $card['trade']['entry']);
+        $this->assertSame(1760003600000, $card['trade']['exit_ms']);
+        $this->assertStringEndsWith('/lab/gold/asiafvg/trade/1764900000000', $card['next']);
+    }
+
     public function test_visitor_writes_are_limited_per_visitor_but_reading_is_not(): void
     {
         $c = Livewire::withCookie(Visitor::COOKIE, (string) Str::uuid())->test(TradeStory::class, ['market' => 'gold', 'id' => 'asiafvg', 'entryMs' => 1764900000000]);

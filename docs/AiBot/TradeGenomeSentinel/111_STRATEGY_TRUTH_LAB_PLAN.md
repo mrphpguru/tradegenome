@@ -269,6 +269,18 @@ Trade rows also carry session + exit_kind. Replay format 5 rebuilds every replay
 (`config/public_lab.php`). Trial on the T40's data (asia-box + trendline): exits stop 67 · target 27 · time 20 ·
 trail 20; 0 refused.
 
+### 8.5 · Built: the trade card, page side (12 Dec 2026)
+
+When Play passes the exit, a "Trade details" sheet opens (phone: bottom sheet; laptop: side drawer, `tradecard`
+overlay on `/lab/{market}/{id}/trade/{ms}`). The 📋 Details button opens it again, but only once the replay has passed
+the exit and any "Would you take it?" answer is in. It shows: result badge + R (+ points after fees when published),
+side, time held; entry / stop + words / target / exit + reason; furthest in favour / against; session, weekday, trend
+label; "Nth best of M trades", the test's average trade and win %; the rule's numbered steps and checks; the visitor's
+own Take/Skip answer with the crowd; then Replay · Next/Previous trade · Would you take it? · Share · All trades. Past
+facts only, points and R, no money, no advice. Reads `replay.summary` (v4) and falls back to the trade row + story
+for older files; rank and the test average also come from the page (`TradeStory::render` → `data-card`). Code:
+`resources/js/lab-story.js` (`card`), `trade-story.blade.php`, `lab.css` (`.lab-kv*`).
+
 ## 9 · Built: wave 1, Laravel side (11 Dec 2026)
 
 Mockup 111 v2 (owner 11 Dec: "no need to make so long page, use modern pop up, model, side drawer"): the answer on

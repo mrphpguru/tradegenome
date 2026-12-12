@@ -62,6 +62,13 @@ class TradeStory extends Component
         $i = array_search($this->entryMs, array_map(fn ($t) => $t->entryMs(), $all), true);
         $link = fn ($t) => $t ? route('publiclab.trade', ['market' => $page->marketKey, 'id' => $page->id, 'entryMs' => $t->entryMs()]) : null;
 
+        // the trade card's "where it sits": its place by R among the test's trades, and the test's own averages
+        $rs = array_map(fn ($t) => $t->r ?? 0.0, $page->backtestTrades);
+        rsort($rs);
+        $rank = $trade->r !== null && $rs !== [] && ! in_array($trade, $page->paperTrades, true)
+            ? ['n' => array_search($trade->r, $rs, true) + 1, 'of' => count($rs)] : null;
+        $pick = array_values(array_filter($all, fn ($t) => $t->entryMs() !== $this->entryMs));
+
         return view('livewire.public-lab.trade-story', [
             'page' => $page,
             'trade' => $trade,
@@ -71,6 +78,17 @@ class TradeStory extends Component
             'prev' => $link($all[$i - 1] ?? null),
             'next' => $link($all[$i + 1] ?? null),
             'replayUrl' => route('publiclab.replay', ['market' => $page->marketKey, 'id' => $page->id, 'entryMs' => $this->entryMs]),
+            'card' => [
+                'rank' => $rank,
+                'stats' => ['trades' => $page->backtest->trades, 'avg_r' => $page->backtest->avgR ?? ($page->backtest->trades && $page->backtest->netR !== null ? round($page->backtest->netR / $page->backtest->trades, 3) : null), 'win_pct' => $page->backtest->winPct],
+                'trade' => ['entry' => $trade->entry, 'stop' => $trade->stop, 'target' => $trade->target, 'exit' => $trade->exit, 'r' => $trade->r, 'result' => $trade->result, 'side' => $trade->side,
+                    'entry_ms' => $trade->entryMs(), 'exit_ms' => (int) $trade->exitAt->getTimestampMs()],
+                'next' => $link($all[$i + 1] ?? null), 'prev' => $link($all[$i - 1] ?? null),
+                'challenge' => $pick ? route('publiclab.trade', ['market' => $page->marketKey, 'id' => $page->id, 'entryMs' => $pick[array_rand($pick)]->entryMs(), 'challenge' => 1]) : null,
+                'back' => route('publiclab.strategy', ['market' => $page->marketKey, 'id' => $page->id]),
+                'title' => $page->name.' · '.$page->marketName,
+                'tag' => $page->tag->label,
+            ],
         ])->title($page->name.' · trade of '.$trade->entryAt->timezone('Asia/Kolkata')->format('j M Y').' · TradeGenome Lab');
     }
 

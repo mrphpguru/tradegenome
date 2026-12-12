@@ -62,6 +62,7 @@ function render() {
     candles.setData(shown.map(bar));
     S.drawn = shown.map((b) => ({ t: b.t }));
     storyMarks(shown);
+    card.sync();
     document.querySelectorAll('[data-tf]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tf === S.tf)));
     requestAnimationFrame(draw);
 }
@@ -87,6 +88,7 @@ function tick() {
         S.drawn = shown.map((b) => ({ t: b.t }));
         storyMarks(shown);
         follow();
+        card.sync();
     }
     requestAnimationFrame(draw);
 }
@@ -152,7 +154,7 @@ function play() {
             if (game.pending && t * 1000 >= game.pause) { S.asOf = Math.max(S.asOf, game.pause / 1000 - 61); stop(); game.ask(); return; }
             S.asOf = t;
             tick();
-            if (S.asOf * 1000 >= r.to) { stop(); Story.ended(); return; }
+            if (S.asOf * 1000 >= r.to) { stop(); Story.ended(); card.open(); return; }
         }
         S.timer = requestAnimationFrame(step);
     };
@@ -163,6 +165,72 @@ function follow() {
     const ts = chart.timeScale(), v = ts.getVisibleLogicalRange(), n = S.drawn.length;
     if (v && n - 1 > v.to - 3) ts.setVisibleLogicalRange({ from: v.from + (n - 1 - (v.to - 3)), to: n + 2 });
 }
+
+// The trade card (owner 12 Dec 2026: "when story end people want to see the complete details of trade"): the whole
+// trade in one sheet once the replay has passed the exit. Past facts only, points and R, no money and no advice. It
+// reads replay.summary (contract v4, written by the publisher); before v4 it falls back to the trade row and the story.
+const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const card = {
+    data: null, info: null, crowd: null, choice: null,
+    when(ms) { return ms ? new Date(ms + IST * 1000).toISOString().slice(0, 16).replace('T', ' ') + ' IST' : '—'; },
+    held(ms) { if (!ms || ms < 0) return '—'; const m = Math.round(ms / 60000), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60);
+        return [d ? d + ' d' : '', h ? h + ' h' : '', (m % 60) + ' min'].filter(Boolean).join(' '); },
+    r(v) { return v == null ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(+v).toFixed(2) + ' R'; },
+    pts(v) { return v == null ? null : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(+v).toFixed(2) + ' pts'; },
+    // one shape whatever the publisher wrote (nested {ms, price} or flat entry_ms / entry)
+    summary() {
+        const s = this.data.summary || {}, t = this.info.trade, st = this.data.story || {};
+        const pick = (o, k) => (o && typeof o === 'object' ? o[k] : undefined);
+        const fact = (re) => { const f = (st.facts || []).find((x) => re.test(x.name)); return f ? f.value : null; };
+        const exitLvl = (st.levels || []).find((l) => l.kind === 'exit'), slLvl = (st.levels || []).find((l) => l.kind === 'sl'), tgLvl = (st.levels || []).find((l) => l.kind === 'target');
+        const reason = (pick(s.exit, 'reason') ?? s.exit_reason ?? null) === 'other' ? null : (pick(s.exit, 'reason') ?? s.exit_reason ?? null);
+        return {
+            side: s.side ?? t.side, result: s.result ?? t.result, r: s.r ?? t.r, net_pts: s.net_pts ?? null, fees_pts: s.fees_pts ?? null,
+            entry_ms: pick(s.entry, 'ms') ?? s.entry_ms ?? t.entry_ms, entry: pick(s.entry, 'price') ?? (typeof s.entry === 'string' ? s.entry : null) ?? t.entry,
+            stop: pick(s.stop, 'price') ?? (typeof s.stop === 'string' ? s.stop : null) ?? t.stop, stop_words: pick(s.stop, 'words') ?? (slLvl && slLvl.tip) ?? null,
+            target: pick(s.target, 'price') ?? (typeof s.target === 'string' ? s.target : null) ?? t.target, target_words: pick(s.target, 'words') ?? (tgLvl && tgLvl.tip) ?? null,
+            exit_ms: pick(s.exit, 'ms') ?? s.exit_ms ?? t.exit_ms, exit: pick(s.exit, 'price') ?? (typeof s.exit === 'string' ? s.exit : null) ?? t.exit,
+            exit_words: pick(s.exit, 'words') ?? (exitLvl && exitLvl.tip) ?? null,
+            reason: reason ? { stop: 'Stop loss hit', target: 'Target reached', time: 'Time exit', trail: 'Trailing stop hit' }[reason] || reason : null,
+            held_ms: s.held_ms ?? ((t.exit_ms && t.entry_ms) ? t.exit_ms - t.entry_ms : null),
+            best_r: s.best_r ?? s.mfe_r ?? null, worst_r: s.worst_r ?? s.mae_r ?? null, best_fact: fact(/furthest in favour/i),
+            session: s.session ?? null, weekday: s.weekday ?? null, bias: s.bias ? ({ with: 'with the trade', against: 'against the trade', mixed: 'mixed' }[s.bias] || s.bias) : null,
+            rank: s.rank ?? this.info.rank, strat: s.strategy ?? this.info.stats,
+        };
+    },
+    ready() { return !!this.data && !game.pending && S.asOf * 1000 >= (this.summary().exit_ms || Infinity); },
+    sync() { const b = el('lab-details'); if (b) b.disabled = !this.ready(); },
+    html() {
+        const x = this.summary(), st = this.data.story || {}, row = (k, v, sub, prose) => v == null || v === '' ? '' : `<div class="lab-kv"><span>${esc(k)}</span><b${prose ? ' class="prose"' : ''}>${esc(v)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>`;
+        const tone = x.result === 'win' ? 'yes' : x.result === 'loss' ? 'no' : 'only', word = { win: 'WIN', loss: 'LOSS', flat: 'FLAT' }[x.result] || esc(x.result);
+        const checks = (st.checks || []).map((c) => `<li class="${c.ok ? 'ok' : 'no'}">${c.ok ? '✓' : '✗'} ${esc(c.text)}</li>`).join('');
+        const steps = (st.steps || []).filter((z) => z.n).map((z) => `<li><b class="mono">${esc(z.when || this.when(z.at || z.ms).slice(11))}</b> ${esc(z.step)}</li>`).join('');
+        const best = x.best_r != null ? this.r(x.best_r) : x.best_fact;
+        const avg = x.strat && x.strat.avg_r != null ? this.r(x.strat.avg_r) : null;
+        const cmp = [x.rank ? `${ordinal(x.rank.n)} best of ${x.rank.of} trades in the test` : null, avg ? `average trade ${avg}` : null,
+            x.strat && x.strat.win_pct != null ? `${(+x.strat.win_pct).toFixed(0)} % of trades won` : null].filter(Boolean);
+        const said = this.choice ? `<p class="m2">You chose to ${this.choice === 'take' ? 'take it' : 'skip it'}${this.crowd && this.crowd.total ? ` · players who took it: ${this.crowd.take_pct} % (n = ${this.crowd.total})` : ''}.</p>` : '';
+        const i = this.info;
+        return `<div class="lab-card-head"><span class="lab-badge ${tone}">${word}</span><b class="mono">${esc(this.r(x.r))}</b>${this.pts(x.net_pts) ? `<span class="m3">${esc(this.pts(x.net_pts))} after fees</span>` : '<span class="m3">fees included</span>'}</div>
+<p class="m2">${esc(i.title)} · ${x.side === 'long' ? '▲ long' : '▼ short'} · held ${esc(this.held(x.held_ms))}</p>${said}
+<h3>The trade</h3><div class="lab-kvs">${row('Entry', x.entry, this.when(x.entry_ms))}${row('Stop loss', x.stop, x.stop_words)}${row('Target', x.target ?? 'none', x.target ? x.target_words : 'no fixed target')}
+${row('Exit', x.exit, [this.when(x.exit_ms), x.reason].filter(Boolean).join(' · '))}${x.exit_words && !x.reason ? row('Why it ended', x.exit_words, null, true) : ''}${row('Fees', this.pts(x.fees_pts))}</div>
+<h3>How it moved</h3><div class="lab-kvs">${row('Furthest in favour', best)}${row('Furthest against', x.worst_r != null ? this.r(x.worst_r) : null)}${row('Result', this.r(x.r))}</div>
+${x.session || x.weekday || x.bias ? `<h3>The market then</h3><div class="lab-kvs">${row('Session', x.session)}${row('Day', x.weekday)}${row('Trend label', x.bias)}</div>` : ''}
+${cmp.length ? `<h3>Compared with the whole test</h3><p class="m2">This trade ${esc(this.r(x.r))} · ${cmp.map(esc).join(' · ')}.</p>` : ''}
+${steps ? `<h3>The rule's steps</h3><ol class="lab-steps">${steps}</ol>` : ''}${checks ? `<h3>What the rule saw</h3><ul class="lab-checks">${checks}</ul>` : ''}
+<div class="lab-row lab-gap"><button type="button" class="lab-btn" data-card-replay>↻ Replay</button>${i.next ? `<a class="lab-btn pri" href="${esc(i.next)}">Next trade ›</a>` : ''}${i.prev ? `<a class="lab-btn" href="${esc(i.prev)}">‹ Previous</a>` : ''}
+${i.challenge ? `<a class="lab-btn" href="${esc(i.challenge)}">🕹 Would you take it?</a>` : ''}<button type="button" class="lab-btn" data-card-share>↗ Share</button><a class="lab-btn q" href="${esc(i.back)}">← All trades</a></div>
+<p class="m3">${esc(i.tag)} · a past test of the rules as written, not advice.</p>`;
+    },
+    open() {
+        if (!this.ready()) return;
+        el('lab-card').innerHTML = this.html();
+        document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+        el('tradecard').showModal();
+    },
+};
+const ordinal = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 
 // "Would you take it?" (doc 111 §3.1): the story plays to the setup, stops before the entry and asks; the story list
 // and the result stay hidden until the answer
@@ -182,6 +250,7 @@ const game = {
         } catch (_) { /* shown without the crowd */ }
         el('lab-said').textContent = `You chose to ${choice === 'take' ? 'take it' : 'skip it'}.` +
             (crowd && crowd.total ? ` Players who took it: ${crowd.take_pct} % (n = ${crowd.total}).` : '') + ' Now see what happened.';
+        card.choice = choice; card.crowd = crowd; card.sync();
         document.querySelector('[data-lab-trade]').dataset.mode = 'told';
         Story.panel();
         play();
@@ -235,6 +304,18 @@ async function boot() {
         if (S.timer) { stop(); play(); }
     };
 
+    card.data = data;
+    card.info = JSON.parse(page.dataset.card || '{}');
+    el('lab-details').onclick = () => card.open();
+    el('lab-card').addEventListener('click', (e) => {
+        if (e.target.closest('[data-card-replay]')) { el('tradecard').close(); Story.replay(true); }
+        const sh = e.target.closest('[data-card-share]');
+        if (sh) {
+            const u = location.href.split('?')[0];
+            if (navigator.share) navigator.share({ title: document.title, url: u }).catch(() => {});
+            else navigator.clipboard?.writeText(u).then(() => { sh.textContent = '✓ Link copied'; });
+        }
+    });
     Story.setup({ public: true, load: async () => data.story });
     if (page.dataset.mode === 'ask') {
         game.pending = true;

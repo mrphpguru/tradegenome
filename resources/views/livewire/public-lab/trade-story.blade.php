@@ -5,7 +5,7 @@
 @push('lab-head')
     @vite('resources/js/lab-story.js')
 @endpush
-<div class="lab-trade" data-lab-trade data-replay="{{ $replayUrl }}" data-mode="{{ $challenge ? 'ask' : 'told' }}">
+<div class="lab-trade" data-lab-trade data-replay="{{ $replayUrl }}" data-mode="{{ $challenge ? 'ask' : 'told' }}" data-card='@json($card)'>
     <x-tg.lab-top><span>{{ $page->marketName }}: {{ \Illuminate\Support\Str::before($page->tag->label, ' · education only') }}</span></x-tg.lab-top>
 
     <div class="lab-trade-head">
@@ -31,6 +31,7 @@
                     <button type="button" id="play" class="pri">▶ Play</button>
                     <button type="button" id="speed" value="4" aria-label="Play speed">1×</button>
                 </span>
+                <button type="button" id="lab-details" class="lab-btn lab-details" disabled title="Opens when the trade has ended in the replay">📋 Details</button>
             </div>
             <div id="chartwrap" class="lab-chartwrap">
                 <div id="chart"></div><canvas id="storyfg" aria-hidden="true"></canvas>
@@ -45,6 +46,10 @@
         </section>
         <aside class="panel storypanel lab-storypanel" id="storypanel" wire:ignore hidden aria-label="The trade's story"></aside>
     </main>
+
+    {{-- the trade card (owner 12 Dec 2026 "when story end people want to see the complete details of trade"): opens when
+         Play reaches the end, or from "Trade details" once the replay has passed the exit; filled by lab-story.js --}}
+    <x-tg.lab-overlay id="tradecard" title="Trade details" kind="drawer" :static="true"><div id="lab-card" aria-live="polite"></div></x-tg.lab-overlay>
 
     <footer class="lab-foot"><x-tg.lab-tag :tag="$page->tag" :until="$page->shownUntil" /> {{ $page->tag->disclaimer }} The story is the strategy's own record of the trade, as its rule saw it. Charts: <a href="https://www.tradingview.com/" rel="noopener" target="_blank">TradingView Lightweight Charts</a>.</footer>
 </div>
