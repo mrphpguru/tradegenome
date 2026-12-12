@@ -462,3 +462,20 @@ option chains, other sites), old app c68be273 with local changes, broker sidecar
 the old app's scheduler / sidecars are stopped or limited (decide in step 1). Memory `t40-main-server-decision` said
 the Hetzner server would be deleted once broker feeds run from the T40: hosting the lab there changes that (keep it,
 or move to a small India VPS later = copy + DNS).
+
+**10.1 · Revised (owner 12 Dec 2026 21:23 IST): "use the tradegenome space and database on Hetzner; delete database data
+which are not required".** The server hosts two sites, tradegenome and globetrader; globetrader is never touched. The
+lab reuses the tradegenome folder, MySQL database and its user. Order (each gated, PLAN ONLY):
+1. Read-only inventory (owner OK to log in): tables + sizes + row counts, services (scheduler, worker, Kotak / Fyers
+   sidecars), disk, swap, PHP, nginx sites + domains, which `.env` keys exist (names only, never values).
+2. Confirm nothing on the T40 still depends on the server (feeds, db:pull, broker relay).
+3. Full backup to the T40 before any delete: compressed dump of the tradegenome database + the folder (incl. `.env`,
+   kept private on the T40), counts checked against the server (memory `feedback-t40-data-never-deleted`).
+4. Stop and disable the old tradegenome services (scheduler, worker, sidecars) — owner yes.
+5. Empty the database: the public lab must hold no owner data (users, trades, journals, broker tokens, market data
+   all go; ~24 GB option chains were the bulk). Drop every table (backup proven first), keep the database + user, run
+   only the lab migrations, one owner login with a new password — owner yes (not undoable on the server; the T40
+   backup is the copy).
+6. Replace the code in the same folder with current main in lab-only mode (old local changes saved in the backup);
+   binlogs 1 day or off; swap 2 GB; PHP 8.5 beside the old PHP if globetrader needs the old one.
+7. Then §10 steps 5–9 (push job, domain + HTTPS, privacy/terms/lawyer/limits/backup, soft launch, "publish").
