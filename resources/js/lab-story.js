@@ -198,7 +198,7 @@ const card = {
             held_ms: s.held_ms ?? ((t.exit_ms && t.entry_ms) ? t.exit_ms - t.entry_ms : null),
             best_r: s.best_r ?? s.mfe_r ?? null, worst_r: s.worst_r ?? s.mae_r ?? null, best_fact: fact(/furthest in favour/i),
             session: s.session ?? null, weekday: s.weekday ?? null, bias: s.bias ? ({ with: 'with the trade', against: 'against the trade', mixed: 'mixed' }[s.bias] || s.bias) : null,
-            rank: s.rank ?? this.info.rank, strat: s.strategy ?? this.info.stats,
+            rank: s.rank ?? this.info.rank, strat: s.strategy ?? this.info.stats, what_if: s.what_if_1 ?? t.what_if_1 ?? null,
         };
     },
     ready() { return !!this.data && !game.pending && S.asOf * 1000 >= (this.summary().exit_ms || Infinity); },
@@ -219,6 +219,7 @@ const card = {
 <h3>The trade</h3><div class="lab-kvs">${row('Entry', x.entry, this.when(x.entry_ms))}${row('Stop loss', x.stop, x.stop_words)}${row('Target', x.target ?? 'none', x.target ? x.target_words : 'no fixed target')}
 ${row('Exit', x.exit, [this.when(x.exit_ms), x.reason].filter(Boolean).join(' · '))}${x.exit_words && !x.reason ? row('Why it ended', x.exit_words, null, true) : ''}${row('Fees', this.pts(x.fees_pts))}</div>
 <h3>How it moved</h3><div class="lab-kvs">${row('Furthest in favour', best)}${row('Furthest against', x.worst_r != null ? this.r(x.worst_r) : null)}${row('Result', this.r(x.r))}</div>
+${x.what_if ? `<h3>With ₹1 lakh, 1 % risk a trade</h3><div class="lab-kvs">${row('Balance before', rupees(x.what_if.before))}${row('This trade', rupees(x.what_if.pnl, true))}${row('Balance after', rupees(x.what_if.after))}</div><p class="m3">Past test, not a forecast. Hypothetical: no real money was traded.</p>` : ''}
 ${x.session || x.weekday || x.bias ? `<h3>The market then</h3><div class="lab-kvs">${row('Session', x.session)}${row('Day', x.weekday)}${row('Trend label', x.bias)}</div>` : ''}
 ${cmp.length ? `<h3>Compared with the whole test</h3><p class="m2">This trade ${esc(this.r(x.r))} · ${cmp.map(esc).join(' · ')}.</p>` : ''}
 ${steps ? `<h3>The rule's steps</h3><ol class="lab-steps">${steps}</ol>` : ''}${checks ? `<h3>What the rule saw</h3><ul class="lab-checks">${checks}</ul>` : ''}
@@ -255,6 +256,7 @@ ${i.challenge ? `<a class="lab-btn" href="${esc(i.challenge)}">🕹 Would you ta
         el('tradecard').showModal();
     },
 };
+const rupees = (v, sign) => v == null ? null : (sign ? (v > 0 ? '+' : v < 0 ? '−' : '') : (v < 0 ? '−' : '')) + '₹' + Math.abs(Math.round(v)).toLocaleString('en-IN');
 const ordinal = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 
 // "Would you take it?" (doc 111 §3.1): the story plays to the setup, stops before the entry and asks; the story list

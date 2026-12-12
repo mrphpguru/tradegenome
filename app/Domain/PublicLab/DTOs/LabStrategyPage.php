@@ -8,7 +8,7 @@ use Carbon\CarbonImmutable;
 final readonly class LabStrategyPage
 {
     /**
-     * @param  list<array{step: string, text: string}>  $rules
+     * @param  list<array{step: string, part: ?string, title: ?string, text: string, at: ?string}>  $rules  v5: part + title (setup, entry, stop …)
      * @param  list<array{period: mixed, result: mixed}>  $evidence
      * @param  list<LabTrade>  $paperTrades
      * @param  list<LabTrade>  $backtestTrades  v3: every backtest trade before the lag, oldest first
@@ -43,6 +43,8 @@ final readonly class LabStrategyPage
         public ?array $tryIt = null,
         public ?CarbonImmutable $nextSession = null,
         public array $backtestTrades = [],
+        public ?array $whatIf = null,
+        public ?array $paperWhatIf = null,
     ) {}
 
     public static function fromArray(array $a): self
@@ -60,7 +62,7 @@ final readonly class LabStrategyPage
             (string) $a['market']['name'],
             (string) $a['market']['venue'],
             $a['source'] ?? null,
-            array_values(array_map(fn ($r) => ['step' => (string) ($r['step'] ?? ''), 'text' => (string) ($r['text'] ?? ''), 'at' => $r['at'] ?? null], $a['rules'] ?? [])),
+            array_values(array_map(fn ($r, $i) => ['step' => (string) ($r['step'] ?? $i + 1), 'part' => $r['part'] ?? null, 'title' => $r['title'] ?? null, 'text' => (string) ($r['text'] ?? ''), 'at' => $r['at'] ?? null], $a['rules'] ?? [], array_keys($a['rules'] ?? []))),
             array_values($a['evidence'] ?? []),
             LabStats::fromArray($a['backtest'] ?? null),
             LabStats::fromArray($p['stats'] ?? null),
@@ -79,7 +81,84 @@ final readonly class LabStrategyPage
             $a['try_it'] ?? null,
             isset($a['next_session_ms']) ? CarbonImmutable::createFromTimestampMs((int) $a['next_session_ms'], 'UTC') : null,
             array_values(array_map(LabTrade::fromArray(...), array_filter($a['backtest_trades'] ?? [], fn ($t) => isset($t['entry_ms'])))),
+            $a['what_if'] ?? null,
+            $p['what_if'] ?? null,
         );
+    }
+
+    /** The rule sheet's parts in reading order (contract v5), with their plain headings. */
+    public const RULE_PARTS = [
+        'idea' => 'The idea', 'market_time' => 'Market and time', 'setup' => 'Setup', 'entry' => 'Entry',
+        'stop' => 'Stop loss', 'target' => 'Target', 'management' => 'Managing the trade', 'exit' => 'Exit',
+        'risk' => 'Risk per trade', 'filters' => 'When it skips a trade', 'costs' => 'Fees and slippage',
+    ];
+
+    /** A rule step's plain name for flags and corrections: "Stop loss" (v5) or "step 2" (flat list). */
+    public function stepName(string $step): string
+    {
+        foreach ($this->rules as $r) {
+            if ($r['step'] === $step && $r['part'] !== null) {
+                return self::RULE_PARTS[$r['part']] ?? ($r['title'] ?: 'step '.$step);
+            }
+        }
+
+        return 'step '.$step;
+    }
+
+    /** @return list<array{part: string, heading: string, steps: list<array>}>|null  null for an old flat rule list */
+    public function ruleSections(): ?array
+    {
+        if (! array_filter($this->rules, fn ($r) => $r['part'] !== null)) {
+            return null;
+        }
+        $out = [];
+        foreach ($this->rules as $r) {
+            $part = $r['part'] ?? 'other';
+            $out[$part] ??= ['part' => $part, 'heading' => self::RULE_PARTS[$part] ?? ($r['title'] ?: 'More'), 'steps' => []];
+            $out[$part]['steps'][] = $r;
+        }
+        $order = array_flip(array_keys(self::RULE_PARTS));
+        uasort($out, fn ($a, $b) => ($order[$a['part']] ?? 99) <=> ($order[$b['part']] ?? 99));
+
+        return array_values($out);
+    }
+
+    /**
+     * The verdict as a simple badge (owner 12 Dec 2026: ✅ / ❌ / 👀). Words stay past facts about the test, never a promise.
+     *
+     * @return array{text: string, tone: string, basis: string}|null
+     */
+    public static function badge(?array $verdict): ?array
+    {
+        if (! $verdict) {
+            return null;
+        }
+        $code = $verdict['code'] ?? null;
+        $words = (string) ($verdict['words'] ?? '');
+        $text = match ($code) {
+            'held_up' => '✅ Held up in our test',
+            'did_not_hold_up' => '❌ Did not hold up',
+            'watching' => '👀 Watching on paper',
+            'only_in' => '🔸 '.$words,
+            'mixed' => '〰 '.$words,
+            'gained_in_test' => '📈 '.$words,
+            'lost_in_test' => '❌ '.$words,
+            default => $words,
+        };
+
+        return ['text' => $text, 'tone' => self::tone($code), 'basis' => (string) ($verdict['basis'] ?? '')];
+    }
+
+    /** Rupees the Indian way (₹1,00,000), whole rupees: the ₹1 lakh what-if is a past test, never a forecast. */
+    public static function rupees(int|float|null $v, bool $sign = false): string
+    {
+        if ($v === null) {
+            return '—';
+        }
+        $n = (int) round($v);
+        $txt = (new \NumberFormatter('en_IN', \NumberFormatter::DECIMAL))->format(abs($n));
+
+        return ($sign ? ($n > 0 ? '+' : ($n < 0 ? '−' : '')) : ($n < 0 ? '−' : '')).'₹'.$txt;
     }
 
     /** The DS-1 badge tone of a verdict code (contract v2): a past fact, coloured by sign only. */

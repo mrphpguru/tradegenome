@@ -30,7 +30,7 @@
                 @if (! $guessed)
                     <span class="lab-badge lock">🔒 Guess first to see the result</span>
                 @elseif ($page->verdict)
-                    <span class="lab-badge {{ \App\Domain\PublicLab\DTOs\LabStrategyPage::tone($page->verdict['code'] ?? null) }}" title="{{ $page->verdict['basis'] ?? '' }}">{{ $page->verdict['words'] }}</span>
+                    @php($badge = \App\Domain\PublicLab\DTOs\LabStrategyPage::badge($page->verdict))<span class="lab-badge {{ $badge['tone'] }}" title="{{ $badge['basis'] }}">{{ $badge['text'] }}</span>
                 @elseif ($bt->netR === null)
                     <span class="lab-badge lock">Backtest: not enough data yet (n = {{ $bt->trades }})</span>
                 @elseif ($bt->netR >= 0)
@@ -86,10 +86,13 @@
                     <div class="m3">Its paper trade appears here {{ $page->tag->lagDays }} {{ \Illuminate\Support\Str::plural('day', $page->tag->lagDays) }} after it closes.</div></section>
             @endif
             <div class="lab-tiles">
-                <button type="button" class="lab-tile {{ $flagCount ? 'hot' : '' }}" data-open="rules"><b>📋 Rules we tested</b><span>{{ count($page->rules) }} steps, fixed before testing</span>@if ($flagCount)<span class="n">{{ $flagCount }} {{ \Illuminate\Support\Str::plural('correction', $flagCount) }} under review</span>@endif</button>
+                <button type="button" class="lab-tile {{ $flagCount ? 'hot' : '' }}" data-open="rules"><b>📋 Rules we tested</b><span>{{ $page->ruleSections() ? 'Entry, stop, target, exit and risk in full' : count($page->rules).' steps' }}, fixed before testing</span>@if ($flagCount)<span class="n">{{ $flagCount }} {{ \Illuminate\Support\Str::plural('correction', $flagCount) }} under review</span>@endif</button>
                 <button type="button" class="lab-tile" data-open="backtest"><b>📈 Backtest trades</b><span>{{ count($page->backtestTrades) }} trades · {{ $withStory }} with their story on the chart</span></button>
                 <button type="button" class="lab-tile" data-open="paper"><b>📒 Paper record</b><span>n = {{ $page->paper->trades }} closed · {{ $page->tag->lagDays }} {{ \Illuminate\Support\Str::plural('day', $page->tag->lagDays) }} late</span></button>
                 <button type="button" class="lab-tile" data-open="tests"><b>🧾 Test record</b><span>{{ count($page->evidence) }} {{ \Illuminate\Support\Str::plural('check', count($page->evidence)) }} on file</span></button>
+                @if ($page->whatIf && $guessed)
+                    <button type="button" class="lab-tile" data-open="whatif"><b>₹ ₹1 lakh what-if</b><span>{{ \App\Domain\PublicLab\DTOs\LabStrategyPage::rupees($page->whatIf['start'] ?? 100000) }} at 1 % risk a trade, after fees · past test</span></button>
+                @endif
                 @if ($page->versions !== [])
                     <button type="button" class="lab-tile" data-open="versions"><b>🗂 Versions</b><span>{{ count($page->versions) }} {{ \Illuminate\Support\Str::plural('version', count($page->versions)) }}, all shown</span></button>
                 @endif
@@ -121,16 +124,57 @@
         @endif
     </x-tg.lab-overlay>
 
+    {{-- ₹1 lakh what-if (owner 12 Dec 2026: start ₹1,00,000, risk 1 % of the balance a trade, after fees): numbers written by
+         the publisher, the page only shows them; a past test, never a forecast --}}
+    @if ($page->whatIf && $guessed)
+        <x-tg.lab-overlay id="whatif" title="₹1 lakh what-if">
+            @php($W = \App\Domain\PublicLab\DTOs\LabStrategyPage::class)
+            <p class="m2">If someone had followed every backtest trade from {{ $W::rupees($page->whatIf['start'] ?? 100000) }}, risking a share of the balance on each trade, after fees and slippage:</p>
+            <div class="lab-whatif" role="radiogroup" aria-label="Risk a trade">
+                @foreach ($page->whatIf['choices'] ?? [] as $i => $c)
+                    <input type="radio" name="wi" id="wi-{{ $i }}" @checked(abs(($c['risk_pct'] ?? 0) - 1.0) < 0.001)>
+                    <label for="wi-{{ $i }}">{{ rtrim(rtrim(number_format((float) $c['risk_pct'], 1), '0'), '.') }} % a trade</label>
+                @endforeach
+                @foreach ($page->whatIf['choices'] ?? [] as $i => $c)
+                    <div class="lab-wi" data-wi="{{ $i }}">
+                        <b class="mono {{ ($c['end'] ?? 0) >= ($page->whatIf['start'] ?? 100000) ? 'up' : 'dn' }}">{{ $W::rupees($c['end'] ?? null) }}</b>
+                        <span class="m2">would have been the balance after {{ $page->backtest->trades }} trades <span class="nw">({{ $W::rupees(($c['end'] ?? 0) - ($page->whatIf['start'] ?? 100000), true) }})</span></span>
+                        @isset($c['max_drawdown_pct'])<span class="m3">Deepest fall from a high on the way: {{ number_format((float) $c['max_drawdown_pct'], 1) }} %</span>@endisset
+                    </div>
+                @endforeach
+            </div>
+            @if ($page->paperWhatIf)
+                <p class="m2">Paper record so far at 1 %: {{ $W::rupees($page->paperWhatIf['start'] ?? 100000) }} → {{ $W::rupees(collect($page->paperWhatIf['choices'] ?? [])->first(fn ($c) => abs(($c['risk_pct'] ?? 0) - 1.0) < 0.001)['end'] ?? null) }} (n = {{ $page->paper->trades }}).</p>
+            @endif
+            <p class="m3">{{ $page->whatIf['label'] ?? 'Past test, not a forecast.' }} Hypothetical: no real money was traded. Fees and slippage as stated in the rules.</p>
+        </x-tg.lab-overlay>
+    @endif
+
     {{-- rule sheet + corrections (doc 111 §3.6) --}}
     <x-tg.lab-overlay id="rules" title="Rules we tested (version {{ $page->version }})">
-        <p class="m2">Written as numbered steps before any result existed. Spot a step that differs from the source? Flag it.</p>
-        <ol class="rules">
-            @foreach ($page->rules as $r)
-                <li>{{ $r['text'] }}@if ($r['at'] && $page->sourceAt($r['at'])) <a class="lab-chip" href="{{ $page->sourceAt($r['at']) }}" rel="noopener nofollow" target="_blank">▶ {{ $r['at'] }}</a>@endif <button type="button" class="lab-chip" wire:click="$set('flagStep', '{{ $r['step'] }}')" data-focus="flag-says">⚑ Flag</button></li>
-            @endforeach
-        </ol>
+        <p class="m2">Written in full before any result existed: setup, entry, stop loss, target, exit, risk and costs. Spot a part that differs from the source? Flag it.</p>
+        @php($sections = $page->ruleSections())
+        @if ($sections)
+            {{-- the full rule sheet (owner 12 Dec 2026: "entry exit risk target etc must be in details") --}}
+            <div class="lab-rulesheet">
+                @foreach ($sections as $sec)
+                    <section class="lab-rule" data-part="{{ $sec['part'] }}">
+                        <h3>{{ $sec['heading'] }}</h3>
+                        @foreach ($sec['steps'] as $r)
+                            <p>@if ($r['title'] && $r['title'] !== $sec['heading'])<b>{{ $r['title'] }}.</b> @endif{{ $r['text'] }}@if ($r['at'] && $page->sourceAt($r['at'])) <a class="lab-chip" href="{{ $page->sourceAt($r['at']) }}" rel="noopener nofollow" target="_blank">▶ {{ $r['at'] }}</a>@endif <button type="button" class="lab-chip" wire:click="$set('flagStep', '{{ $r['step'] }}')" data-focus="flag-says">⚑ Flag</button></p>
+                        @endforeach
+                    </section>
+                @endforeach
+            </div>
+        @else
+            <ol class="rules">
+                @foreach ($page->rules as $r)
+                    <li>{{ $r['text'] }}@if ($r['at'] && $page->sourceAt($r['at'])) <a class="lab-chip" href="{{ $page->sourceAt($r['at']) }}" rel="noopener nofollow" target="_blank">▶ {{ $r['at'] }}</a>@endif <button type="button" class="lab-chip" wire:click="$set('flagStep', '{{ $r['step'] }}')" data-focus="flag-says">⚑ Flag</button></li>
+                @endforeach
+            </ol>
+        @endif
         <form wire:submit="flag" class="{{ $flagStep === '' ? 'lab-hidden' : '' }}">
-            <h3>Flag step {{ $flagStep }}</h3>
+            <h3>Flag {{ $page->stepName($flagStep) }}</h3>
             <label class="f">What the source says<textarea id="flag-says" rows="3" wire:model="flagSays" maxlength="600" placeholder="e.g. the stop goes above the wick, not the body"></textarea></label>
             @error('flagSays')<div class="lab-err">{{ $message }}</div>@enderror
             <label class="f">Video time (optional)<input type="text" wire:model="flagTime" placeholder="4:12" maxlength="8"></label>
@@ -141,7 +185,7 @@
         @if ($flagDone)<p class="m2" role="status">{{ $flagDone }}</p>@endif
         <h3>Corrections</h3>
         @forelse ($flags as $f)
-            <div class="lab-cm"><b>Step {{ $f->step }} · {{ $f->status->label() }}</b><div class="m2">“{{ $f->source_says }}”@if ($f->video_time) · ▶ {{ $f->video_time }}@endif @if ($f->credit_name) · {{ $f->credit_name }}@endif · {{ $f->created_at?->diffForHumans() }}</div></div>
+            <div class="lab-cm"><b>{{ ucfirst($page->stepName($f->step)) }} · {{ $f->status->label() }}</b><div class="m2">“{{ $f->source_says }}”@if ($f->video_time) · ▶ {{ $f->video_time }}@endif @if ($f->credit_name) · {{ $f->credit_name }}@endif · {{ $f->created_at?->diffForHumans() }}</div></div>
         @empty
             <p class="lab-empty">No corrections yet.</p>
         @endforelse
@@ -193,7 +237,7 @@
             @empty
                 <p class="lab-empty">No test lines published yet.</p>
             @endforelse
-            @if ($page->verdict)<p><b>{{ $page->verdict['words'] }}</b> <span class="m3">{{ $page->verdict['basis'] ?? '' }}</span></p>@endif
+            @if ($page->verdict)<p><b>{{ \App\Domain\PublicLab\DTOs\LabStrategyPage::badge($page->verdict)['text'] }}</b> <span class="m3">{{ $page->verdict['basis'] ?? '' }}</span></p>@endif
             @if ($page->randomNote)<p class="m2">{{ $page->randomNote }}</p>@endif
             @foreach ($page->otherMarkets as $m)
                 <div class="lab-cm"><b>{{ $m['name'] ?? $m['market'] }}</b> <span class="m3">· {{ $m['status'] }}</span><div class="m2 mono">{{ isset($m['net_r']) ? sprintf('%+.1f R', $m['net_r']) : '—' }}@if (isset($m['trades'])) · n = {{ $m['trades'] }}@endif</div></div>

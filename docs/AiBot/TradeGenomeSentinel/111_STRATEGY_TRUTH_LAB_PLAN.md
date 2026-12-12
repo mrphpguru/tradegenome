@@ -303,6 +303,21 @@ timeframes scroll sideways; Play, speed and 📋 Details stay fixed on the right
 pulses four times and a "The full trade is here" pointer sits under it; the result strip on the chart opens the card
 too. Play or opening the card clears the highlight.
 
+### 8.6 · Page side for contract v5 (12 Dec 2026, owner 18:25 IST: "go with your recommendation … entry exit risk target
+etc must be in details")
+
+- **Rule sheet in full:** `rules[].part` (idea, market_time, setup, entry, stop, target, management, exit, risk, filters,
+  costs) is shown as headed sections in that order (`LabStrategyPage::RULE_PARTS`, `ruleSections()`); entry / stop /
+  target / exit carry an accent edge. Each part has its own ⚑ Flag; flags store the step number (column is 10 chars).
+  An old flat list still shows as numbered steps.
+- **Badges** (owner chose the past-fact wording): held_up ✅ Held up in our test · did_not_hold_up ❌ Did not hold up ·
+  watching 👀 Watching on paper · only_in 🔸 / mixed 〰 / gained 📈 / lost ❌ + the publisher's words
+  (`LabStrategyPage::badge()`), on the strategy page and the leaderboard.
+- **₹1 lakh what-if** (owner chose: ₹1,00,000, 1 % of the balance a trade, after fees): tile + drawer after the guess,
+  choices 0.5 / 1 / 2 % from `what_if.choices`, deepest fall, "Past test, not a forecast. Hypothetical: no real money
+  was traded."; paper line from `paper.what_if`; the trade card shows `what_if_1` (balance before, this trade, after).
+  Indian grouping (₹1,24,000). The page only shows the publisher's numbers (speed rule).
+
 ## 9 · Built: wave 1, Laravel side (11 Dec 2026)
 
 Mockup 111 v2 (owner 11 Dec: "no need to make so long page, use modern pop up, model, side drawer"): the answer on

@@ -145,3 +145,20 @@
 .lab-end .lab-btn{flex:none;min-height:2.5rem}
 @media (prefers-reduced-motion: reduce){.lab-end{transition:none}}
 
+/* full rule sheet (owner 12 Dec 2026) and the ₹1 lakh what-if */
+.lab-rulesheet{display:grid;gap:0.5rem}
+.lab-rule{border:1px solid var(--tg-rule);border-radius:var(--tg-r-md);background:var(--tg-s2);padding:0.625rem 0.75rem}
+.lab-rule h3{margin:0 0 0.25rem;font-size:0.75rem;font-weight:600;color:var(--tg-ink-3);text-transform:uppercase;letter-spacing:0.04em}
+.lab-rule p{margin:0.25rem 0;line-height:1.5}
+.lab-rule[data-part=entry],.lab-rule[data-part=stop],.lab-rule[data-part=target],.lab-rule[data-part=exit]{border-left:3px solid var(--tg-accent)}
+.lab-whatif{display:flex;flex-wrap:wrap;gap:0.375rem;align-items:center;margin:0.5rem 0}
+.lab-whatif input{position:absolute;opacity:0;pointer-events:none}
+.lab-whatif label{border:1px solid var(--tg-rule-2);border-radius:var(--tg-r-full);padding:0.375rem 0.75rem;cursor:pointer;font-size:0.8125rem}
+.lab-whatif input:checked+label{background:var(--tg-accent-bg);color:var(--tg-accent);border-color:var(--tg-accent);font-weight:600}
+.lab-whatif input:focus-visible+label{outline:2px solid var(--tg-accent)}
+.lab-wi{display:none;flex-direction:column;gap:0.25rem;width:100%;margin-top:0.5rem}.lab-wi b{font-size:1.5rem}
+.lab-whatif:has(#wi-0:checked) .lab-wi[data-wi="0"]{display:flex}
+.lab-whatif:has(#wi-1:checked) .lab-wi[data-wi="1"]{display:flex}
+.lab-whatif:has(#wi-2:checked) .lab-wi[data-wi="2"]{display:flex}
+.lab-whatif:has(#wi-3:checked) .lab-wi[data-wi="3"]{display:flex}
+.lab .nw{white-space:nowrap}

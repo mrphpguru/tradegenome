@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\PublicLab;
 
+use App\Domain\PublicLab\DTOs\LabStrategyPage;
 use App\Domain\PublicLab\Support\Visitor;
 use App\Livewire\PublicLab\LabHome;
 use App\Livewire\PublicLab\StrategyPage;
@@ -122,7 +123,31 @@ class LabPagesTest extends TestCase
         $this->assertSame(['n' => 1, 'of' => 2], $card['rank']);
         $this->assertSame('4100', $card['trade']['entry']);
         $this->assertSame(1760003600000, $card['trade']['exit_ms']);
+        $this->assertSame(2400, $card['trade']['what_if_1']['pnl']);
         $this->assertStringEndsWith('/lab/gold/asiafvg/trade/1764900000000', $card['next']);
+    }
+
+    public function test_rule_sheet_shows_every_part_in_full_and_old_flat_lists_still_read(): void
+    {
+        Livewire::test(StrategyPage::class, ['market' => 'gold', 'id' => 'asiafvg'])
+            ->assertSee('lab-rulesheet', false)->assertSeeInOrder(['Setup', 'Entry', 'Stop loss', 'Target', 'Exit', 'Risk per trade', 'Fees and slippage'])
+            ->assertSee('Stop 1 point beyond the sweep wick.')->assertSee('Entry, stop, target, exit and risk in full');
+        Livewire::test(StrategyPage::class, ['market' => 'nifty', 'id' => 'orb'])
+            ->assertDontSee('lab-rulesheet', false)->assertSee('Buy a close above the high.');
+    }
+
+    public function test_verdict_badge_and_one_lakh_what_if_after_the_guess(): void
+    {
+        $this->assertSame('✅ Held up in our test', LabStrategyPage::badge(['code' => 'held_up', 'words' => 'x'])['text']);
+        $this->assertSame('❌ Did not hold up', LabStrategyPage::badge(['code' => 'did_not_hold_up', 'words' => 'x'])['text']);
+        $this->assertSame('👀 Watching on paper', LabStrategyPage::badge(['code' => 'watching', 'words' => 'x'])['text']);
+        $this->assertSame('₹1,00,000', LabStrategyPage::rupees(100000));
+        $this->assertSame('−₹12,34,567', LabStrategyPage::rupees(-1234567, true));
+
+        $id = (string) Str::uuid();
+        Livewire::withCookie(Visitor::COOKIE, $id)->test(StrategyPage::class, ['market' => 'gold', 'id' => 'asiafvg'])->assertDontSee('₹1 lakh what-if');
+        Livewire::withCookie(Visitor::COOKIE, $id)->test(StrategyPage::class, ['market' => 'gold', 'id' => 'asiafvg'])->call('guess', true)
+            ->assertSee('🔸 Held up only on gold')->assertSee('₹1 lakh what-if')->assertSee('₹1,24,000')->assertSee('+₹24,000')->assertSee('Past test, not a forecast.');
     }
 
     public function test_visitor_writes_are_limited_per_visitor_but_reading_is_not(): void
@@ -141,7 +166,7 @@ class LabPagesTest extends TestCase
     {
         Livewire::test(StrategyPage::class, ['market' => 'gold', 'id' => 'asiafvg'])
             ->set('flagStep', '2')->set('flagSays', 'The video says the sweep must close back inside the box.')->set('flagTime', '4:12')
-            ->call('flag')->assertHasNoErrors()->assertSee('Step 2 · Under review')->assertSee('1 correction under review');
+            ->call('flag')->assertHasNoErrors()->assertSee('Entry · Under review')->assertSee('1 correction under review');
 
         Livewire::test(StrategyPage::class, ['market' => 'gold', 'id' => 'asiafvg'])
             ->set('flagStep', '2')->set('flagSays', 'join my group t.me/profits for the real rules')

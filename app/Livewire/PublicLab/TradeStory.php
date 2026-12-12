@@ -82,7 +82,7 @@ class TradeStory extends Component
                 'rank' => $rank,
                 'stats' => ['trades' => $page->backtest->trades, 'avg_r' => $page->backtest->avgR ?? ($page->backtest->trades && $page->backtest->netR !== null ? round($page->backtest->netR / $page->backtest->trades, 3) : null), 'win_pct' => $page->backtest->winPct],
                 'trade' => ['entry' => $trade->entry, 'stop' => $trade->stop, 'target' => $trade->target, 'exit' => $trade->exit, 'r' => $trade->r, 'result' => $trade->result, 'side' => $trade->side,
-                    'entry_ms' => $trade->entryMs(), 'exit_ms' => (int) $trade->exitAt->getTimestampMs()],
+                    'entry_ms' => $trade->entryMs(), 'exit_ms' => (int) $trade->exitAt->getTimestampMs(), 'what_if_1' => $trade->whatIf],
                 'next' => $link($all[$i + 1] ?? null), 'prev' => $link($all[$i - 1] ?? null),
                 'challenge' => $pick ? route('publiclab.trade', ['market' => $page->marketKey, 'id' => $page->id, 'entryMs' => $pick[array_rand($pick)]->entryMs(), 'challenge' => 1]) : null,
                 'back' => route('publiclab.strategy', ['market' => $page->marketKey, 'id' => $page->id]),

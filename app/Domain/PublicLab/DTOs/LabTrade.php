@@ -18,6 +18,7 @@ final readonly class LabTrade
         public string $result,
         public ?float $r,
         public ?string $replay,
+        public ?array $whatIf = null,
     ) {}
 
     public static function fromArray(array $a): self
@@ -33,6 +34,7 @@ final readonly class LabTrade
             (string) $a['result'],
             isset($a['r']) ? (float) $a['r'] : null,
             $a['replay'] ?? null,
+            $a['what_if_1'] ?? null,
         );
     }
 
