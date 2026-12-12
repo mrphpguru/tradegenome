@@ -18,7 +18,8 @@ document.addEventListener('click', (e) => {
     const pic = e.target.closest('[data-pic]');
     if (pic) {
         const g = JSON.parse(pic.dataset.pic), d = document.getElementById('pic');
-        d.querySelector('.lt').src = g.light; d.querySelector('.dk').src = g.dark;
+        d.querySelector('.lt img').src = g.light; d.querySelector('.dk img').src = g.dark;
+        d.querySelector('a.lt').href = g.light; d.querySelector('a.dk').href = g.dark;
         d.querySelectorAll('img').forEach((i) => { i.alt = g.caption; });
         d.querySelector('figcaption').textContent = g.caption;
         document.getElementById('pic-t').textContent = g.title;

@@ -165,7 +165,7 @@
             </div>
         </x-tg.lab-overlay>
         <x-tg.lab-overlay id="pic" title="Picture" kind="pop" :static="true">
-            <figure class="lab-pic-big"><img class="lt" alt=""><img class="dk" alt=""><figcaption></figcaption></figure>
+            <figure class="lab-pic-big"><a class="lt" data-pic-full target="_blank" rel="noopener" title="Open full size (pinch to zoom)"><img alt=""></a><a class="dk" data-pic-full target="_blank" rel="noopener" title="Open full size (pinch to zoom)"><img alt=""></a><figcaption></figcaption></figure>
             <a class="lab-btn pri" data-pic-play href="#">▶ Play this trade from here</a>
         </x-tg.lab-overlay>
     @endif
