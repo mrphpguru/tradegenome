@@ -528,3 +528,7 @@ tradegenome database on Hetzner"; "Backup not req").** Root access = the T40 key
   fail2ban not installed): owner to choose (a) keep passwords + fail2ban or (b) keys only. The users `tg_archive` /
   `tg_retention` (MySQL) and `tgsync` (SSH) still exist; remove once nothing needs them. Lab install waits for the
   account-model decision (Lab open + login for a limited journal, owner 12 Dec).
+
+DECIDED 12 Dec 2026 (owner, 22:03 IST: "Yes yes" to the login plan): **release 1 = the Lab open to everyone, no
+login**; **release 2 = sign-in (email code + Google) and a limited journal + analysis at /app** on the same site. The
+owner's own data, Sentinel, brokers and admin stay on the T40 only.
