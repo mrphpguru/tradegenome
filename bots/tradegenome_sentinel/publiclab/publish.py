@@ -33,7 +33,7 @@ CONFIG = REPO / "config" / "public_lab.json"
 OUT = REPO / "storage" / "bot-sentinel" / "public"
 DAY_MS = 86_400_000
 NO_PUBLIC_ENGINES = {"rsi5232"}
-REPLAY_FORMAT = 6  # 6: summary.what_if_1 (contract v5) · 5: summary (the trade card, contract v4) · bump when replay() changes: kept replays are rebuilt (2: the window reaches the exit; 3: frame in the bars; 4: 2 h lead-in)
+REPLAY_FORMAT = 7  # 7: a box setup is shown whole · 6: summary.what_if_1 (contract v5) · 5: summary (the trade card, contract v4) · bump when replay() changes: kept replays are rebuilt (2: the window reaches the exit; 3: frame in the bars; 4: 2 h lead-in)
 LEAD_MS = 2 * 3600_000  # candles shown before the story starts
 V = 6  # 6: gallery · 5: rule sheets, what-if · contract version of every file written (contracts/public_lab.schema.json)
 RULES = Path(__file__).resolve().parent / "rules"  # the public rule sheet per strategy: plain full sentences (owner 12 Dec 2026)
@@ -157,6 +157,10 @@ def replay(conn, st_id: str, m: markets.Market, engine: str, tf: str, t: dict, c
         return None
     fr, span, hour = s.get("frame") or {}, int(cfg["max_replay_minutes"]) * 60_000, 60 * 60_000
     first = min([int(x["ms"]) for x in s.get("steps") or [] if x.get("ms")] + [t["entry_ms"]])
+    box = [int(p[0]) for ln in s.get("lines") or [] if ln.get("kind") == "box" for p in ln.get("points") or [] if p]
+    box0 = min(box) if box else None  # a box / range setup is shown whole: the story opens where the box starts
+    if box0 is not None:
+        first = min(first, box0)
     hi = min(max(int(fr.get("to_ms") or 0), t["exit_ms"]) + 15 * 60_000, cut)  # Play always reaches the exit candle
     lo = max(int(fr.get("from_ms") or 0), first - hour)
     lo = min(max(lo, hi - span), first - hour)  # too long: trimmed from the start, never past the first step
@@ -165,7 +169,7 @@ def replay(conn, st_id: str, m: markets.Market, engine: str, tf: str, t: dict, c
         return None
     # the story opens on candles: LEAD_MS of bars before the story's start (Sentinel shows the day before it too), and the
     # frame never starts before the data (owner 11 Dec 2026: "chart blank" when the trade page opened)
-    start = max(int(fr.get("from_ms") or lo), lo, b[0][0] + LEAD_MS)
+    start = max(min(int(fr.get("from_ms") or lo), box0 if box0 is not None else 1 << 62), lo, b[0][0] + LEAD_MS)
     s = {**s, "frame": {**fr, "from_ms": start, "to_ms": min(int(fr.get("to_ms") or b[-1][0]), b[-1][0] + 60_000)}}
     pause = next((int(x["ms"]) for x in s.get("steps") or [] if x.get("phase") == "entered" and x.get("ms")), None)
     return {"kind": "replay", "v": V, "id": st_id, "market": m.key, "tf": tf, "tf_ms": s.get("tf_ms"), "pause_ms": pause, "bars": b,

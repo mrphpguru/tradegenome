@@ -386,3 +386,18 @@ def test_v6_a_failed_capture_writes_no_manifest(tmp_path):
     _gallery_fixture(tmp_path)
     r = gallery.run(out=tmp_path, cfg=CFG, cap=lambda jobs: [{"path": j["path"], "ok": False, "error": "timeout"} for j in jobs])
     assert r["failed"] and not (tmp_path / "gallery/s1__xau/gallery.json").exists()
+
+
+def test_a_box_setup_is_shown_whole(tmp_path):
+    """The Asia box picture showed only the box low: the replay opened 2 h before the setup, not at the box start."""
+    e = NOW - 40 * DAY
+    box0 = e - 9 * 3600_000
+
+    def st(market, engine, entry_ms):
+        return {"frame": {"from_ms": e - 3 * 3600_000, "to_ms": e + 3600_000}, "tf_ms": 900_000,
+                "lines": [{"kind": "box", "points": [[box0, 101], [e - 3 * 3600_000, 101]]}],
+                "steps": [{"phase": "pending", "ms": e - 3 * 3600_000}, {"phase": "entered", "ms": e}]}
+    publish.build(now_ms=NOW, out=tmp_path, cfg=CFG, conn=object(), answers=answers([trade(e, e + 600_000)]), get_story=st,
+                  get_bars=bars, registry=reg())
+    rp = json.loads(next((tmp_path / "replay").glob("*.json")).read_text())
+    assert rp["story"]["frame"]["from_ms"] == box0 and rp["bars"][0][0] <= box0 - publish.LEAD_MS

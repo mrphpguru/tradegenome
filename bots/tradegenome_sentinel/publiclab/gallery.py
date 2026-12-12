@@ -116,12 +116,15 @@ def capture(jobs: list[dict], timeout: int = 900) -> list[dict]:
         return [{"path": j["path"], "ok": False, "error": (r.stderr or "")[-300:]} for j in jobs]
 
 
-def run(out: Path = publish.OUT, cfg: dict | None = None, base: str = BASE, cap=capture, force: bool = False) -> dict:
+def run(out: Path = publish.OUT, cfg: dict | None = None, base: str = BASE, cap=capture, force: bool = False,
+        only: str | None = None) -> dict:
     cfg = cfg or publish.config()
     idx = _read(out, "index.json") or {}
     done, kept, failed = [], [], []
     for s in idx.get("strategies") or []:
         key = f"{s['id']}__{s['market']}"
+        if only and s["id"] != only:
+            continue
         doc = _read(out, f"strategy/{key}.json")
         if not doc:
             continue
