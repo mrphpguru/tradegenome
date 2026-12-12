@@ -18,7 +18,7 @@ else
   rm -rf "$APP.prev"; mv "$APP" "$APP.prev"; KEYGEN=0
 fi
 mv "$NEW" "$APP"; cd "$APP"
-mkdir -p storage/framework/{cache,sessions,views} storage/logs bootstrap/cache
+mkdir -p storage/app/public storage/framework/{cache,sessions,views} storage/logs bootstrap/cache
 COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --optimize-autoloader --no-interaction -q
 [ "$KEYGEN" = 1 ] && php artisan key:generate --force -q
 npm ci --no-audit --no-fund --silent && npm run build --silent && rm -rf node_modules
