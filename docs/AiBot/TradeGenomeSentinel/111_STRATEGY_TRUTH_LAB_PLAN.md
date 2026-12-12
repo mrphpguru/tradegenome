@@ -515,3 +515,16 @@ in as `tgsync` (key only, no sudo; MySQL `tg_archive` = SELECT). Nothing was cha
   `lab_*` + users/sessions/cache/jobs/migrations. Frees ≈ 3.0 GB of tables (+ their binlogs). Disk is not short today
   (18 GB free), so the reason is privacy, not space. Also stop/disable: tradegenome scheduler, worker, both sidecars
   (≈ 200 MB RAM back), after confirming no broker uses them.
+
+**10.3 · Cleanup done on the Hetzner server (12 Dec 2026, owner: "No stop all"; "Yes, delete all tables in the
+tradegenome database on Hetzner"; "Backup not req").** Root access = the T40 key `~/.ssh/tg_hetzner_root_ed25519`
+(added by the owner).
+- Stopped + disabled: `tradegenome-scheduler`, `tradegenome-worker`, `tradegenome-sidecar`, `tradegenome-sidecar-fyers`
+  (no /var/www/tradegenome process left). nginx, php8.3-fpm, MySQL, Redis untouched; marketplace 200, globetrader 302.
+- Database `tradegenome`: all 91 tables dropped (no backup, owner's decision); the database and its MySQL user kept.
+  `globetradeNew` (254 tables) and `marketplace` (60) unchanged, counted before and after. Binary logs purged (6 → 1).
+- After: disk 52 % → 41 % (22 GB free), memory 2.4 GB available, swap 40 MB used.
+- Open: login security (owner logs in as root with a password via PuTTY; user `deploy` has a password and no key;
+  fail2ban not installed): owner to choose (a) keep passwords + fail2ban or (b) keys only. The users `tg_archive` /
+  `tg_retention` (MySQL) and `tgsync` (SSH) still exist; remove once nothing needs them. Lab install waits for the
+  account-model decision (Lab open + login for a limited journal, owner 12 Dec).
