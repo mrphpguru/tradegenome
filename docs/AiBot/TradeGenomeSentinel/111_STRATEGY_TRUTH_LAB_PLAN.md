@@ -561,3 +561,10 @@ the migration"); "Yes, set the MySQL trigger setting on Hetzner, and do steps 5 
 `bash /var/www/tradegenome/deploy/public-site/update.sh` as root** (maintenance page, git pull, composer --no-dev, npm
 build, migrate, caches, reload). Checked after the swap through 127.0.0.1:8080: /lab, strategy, pictures, trade, cover
 200; /admin/journal, /internal/sentinel/strategies 404; nothing to migrate.
+
+**10.6 · PUBLISHED on the server address (12 Dec 2026 23:11 IST, owner: "Right now publish, give url as we had for
+tradegenome; when I purchase then we will point").** The preview lock is off: **http://157.90.244.59:8080/lab** is open
+to everyone (lab-only mode; `APP_URL` = that address until the domain). The private conf is kept in
+`/root/nginx-tradegenome-private-20261212.conf`. Checked from the T40 (outside the server), Pixel 5 + 1366, light + dark,
+before + after the guess: /lab, strategy, pictures, trade 200, 0 errors, no sideways scroll; /admin/journal and
+/internal/sentinel/strategies 404. Still before the domain: privacy notice + terms, the lawyer's check (§6), HTTPS.

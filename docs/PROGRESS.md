@@ -27,6 +27,7 @@ Day-to-day detail is in `docs/TODO.md` (dated lines) and `docs/task.md` (now / n
 | **Broker import + broker connections** (Kotak Neo primary, SmartAPI, Fyers; CoinDCX account sync) | Laravel + `sidecar/` + Sentinel `account/` | `IMP-1`, `KN-1`, `SA-1`, Sentinel 36, 38 |
 | **Account ledger**: money in/out, P&L, fees, by market | Laravel `/admin/account` | `ACC-1_ACCOUNT_LEDGER.md` |
 | **News Risk Engine** | Sentinel job `news` | doc 62 |
+| **Strategy Truth Lab, public** (education only): leaderboard, strategy pages, rule sheets, pictures, replays, guess / challenge / comments — open at http://157.90.244.59:8080/lab since 12 Dec 2026 23:11 IST (Hetzner, lab-only mode; files pushed from the T40 every 5 min); domain thetradegenome.com next | `/lab` (Laravel) + `publiclab` (Sentinel) | doc 111 |
 
 ### Built, but switched off or waiting
 | What | State | Doc |
