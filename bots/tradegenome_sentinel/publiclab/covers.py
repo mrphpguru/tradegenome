@@ -25,7 +25,8 @@ OG = (1200, 630)
 THUMB = (480, 252)
 IST = timezone(timedelta(hours=5, minutes=30))
 BADGE = {"held_up": "✅ Held up in our test", "did_not_hold_up": "❌ Did not hold up",
-         "watching": "👀 Watching on paper"}
+         "watching": "👀 Watching on paper", "only_in": "✅ Held up only in this market",
+         "gained_in_test": "📈 Gained after fees", "lost_in_test": "📉 Lost after fees", "mixed": "〰 Mixed result"}
 TONE = {"held_up": "#1f8a4c", "only_in": "#1f8a4c", "gained_in_test": "#1f8a4c", "did_not_hold_up": "#c0392b",
         "lost_in_test": "#c0392b", "watching": "#4a5bd4", "mixed": "#8a6d1f"}
 
@@ -143,7 +144,8 @@ def weekly(now_ms: int | None = None, out: Path = publish.OUT, cfg: dict | None 
     bad = guard.check({"words": words}, cfg)
     if bad:
         return {"week": name, "refused": bad[:3]}
-    pics = [out / t["cover"] for t in tested if (out / t["cover"]).is_file()][:3]
+    first = sorted(tested, key=lambda t: t["verdict"] not in ("held_up", "only_in"))  # what held up leads the picture
+    pics = [out / t["cover"] for t in first if (out / t["cover"]).is_file()][:3]
     if pics:
         img = f"weekly/{name}.jpg"
         res = cap([{"html": weekly_html(head, pics, cfg.get("cover_footer") or "TradeGenome Lab · education only, not advice"),
