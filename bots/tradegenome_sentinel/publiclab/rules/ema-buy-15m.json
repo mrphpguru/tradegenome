@@ -1,0 +1,61 @@
+{
+ "id": "ema-buy-15m",
+ "version": "1.0",
+ "rules": [
+  {
+   "part": "idea",
+   "title": "The idea",
+   "text": "The EMA 5 sell turned upside down on a slower chart: price drops away below the EMA 34 without touching it, then snaps back up. The rule buys once the next candle confirms, skips setups whose stop is too wide for the day's candles, and lets winners run on a trailing stop."
+  },
+  {
+   "part": "market_time",
+   "title": "Market and time",
+   "text": "Gold (CoinDCX XAU-USDT perpetual), 15-minute candles with the EMA 34 (exponential moving average of the last 34 closes). Only complete candles count; gold's daily-break candles are left out. Any hour the market is open."
+  },
+  {
+   "part": "setup",
+   "title": "Setup: gap, return, confirm",
+   "text": "1. Gap: a candle whose high is more than 1.00 below the EMA arms a buy. There can be several gap candles in a row; the newest counts as the last gap candle. 2. Return: the first green candle with at least 45 % of its body above the EMA. Less than 45 %: keep waiting. 3. Confirm: the very next candle must close at least 0.35 above the return candle's close. If it does not, the setup ends."
+  },
+  {
+   "part": "entry",
+   "title": "Entry",
+   "text": "Buy at the open of the candle right after the confirm candle (a market order)."
+  },
+  {
+   "part": "stop",
+   "title": "Stop loss",
+   "text": "The lowest low from the first gap candle to the confirm candle, minus 1.00. If that is not below the entry price, the setup is void."
+  },
+  {
+   "part": "target",
+   "title": "Target",
+   "text": "No fixed target. A winning trade is followed by the trailing stop below."
+  },
+  {
+   "part": "filters",
+   "title": "When there is no trade",
+   "text": "Buys only. While waiting for the return, a candle that closes 0.25 or more below the last gap candle's low cancels the setup. Skipped when the stop is more than 4 × ATR below the entry (ATR = the average high-to-low range of the 14 candles up to the confirm candle). One trade at a time; a skipped or void setup does not block the next one."
+  },
+  {
+   "part": "management",
+   "title": "While the trade is open",
+   "text": "When price reaches +1 R, the stop moves up to the entry (break-even). From then on, after every 15-minute candle the stop moves up to the lowest low of the last 3 candles. It only ever moves up, never down. No break-even move before +1 R and no early exit."
+  },
+  {
+   "part": "exit",
+   "title": "How a trade ends",
+   "text": "When price reaches the stop: the first stop for a loss, the break-even stop for about zero, or the trailing stop for a win."
+  },
+  {
+   "part": "risk",
+   "title": "Risk",
+   "text": "1 R = the distance from the entry to the first stop. One trade at a time. Results are counted in R and in price points after costs."
+  },
+  {
+   "part": "costs",
+   "title": "Costs counted",
+   "text": "A fee of 0.01 % on the entry and on the exit. No slippage is added (the entry is at a candle's open)."
+  }
+ ]
+}

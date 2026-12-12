@@ -5,12 +5,26 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from bots.tradegenome_sentinel.publiclab import guard, publish
 
 REPO = Path(__file__).resolve().parents[3]
 CFG = publish.config()
 DAY = publish.DAY_MS
 NOW = 1_797_000_000_000
+
+
+SHEET = {"id": "s1", "version": "1.0", "rules": [{"part": p, "title": p.title(), "text": f"The {p} of the test rule."}
+                                                for p in publish.NEEDED_PARTS]}
+
+
+@pytest.fixture(autouse=True)
+def _sheet(tmp_path_factory, monkeypatch):
+    d = tmp_path_factory.mktemp("rules")
+    (d / "s1.json").write_text(json.dumps(SHEET), encoding="utf-8")
+    monkeypatch.setattr(publish, "RULES", d)
+    return d
 
 
 def reg(engine="ema5", market="xau", **kw):
@@ -112,7 +126,7 @@ def test_files_carry_every_field_the_contract_requires(tmp_path):
         d = json.loads(p.read_text())
         kinds.add(d["kind"])
         assert set(required[d["kind"]]) <= set(d), (p.name, set(required[d["kind"]]) - set(d))
-        assert d["v"] == 4
+        assert d["v"] == publish.V
         for t in [d.get("tag")] + [s.get("tag") for s in d.get("strategies", [])]:
             if t is not None:
                 assert set(tag_req) <= set(t)
@@ -145,7 +159,7 @@ def test_v2_verdict_curve_other_markets_versions_and_next_session(tmp_path):
     assert d["versions"] == [{"version": "1.0", "date": "2026-12-01", "change": "first", "current": True}]
     assert d["next_session_ms"] > NOW and d["next_session_ms"] - NOW <= DAY
     i = json.loads((tmp_path / "index.json").read_text())
-    assert i["v"] == 4 and {s["market"] for s in i["strategies"]} == {"xau", "xag"}
+    assert i["v"] == publish.V and {s["market"] for s in i["strategies"]} == {"xau", "xag"}
     silver = json.loads((tmp_path / "strategy/s1__xag.json").read_text())
     assert silver["verdict"]["code"] == "did_not_hold_up" or silver["verdict"]["code"] == "lost_in_test"
 
@@ -176,7 +190,7 @@ def test_v3_every_backtest_trade_is_listed_and_the_newest_get_replays(tmp_path):
     with_replay = [t for t in d["backtest_trades"] if t["replay"]]
     assert len(with_replay) == CFG["max_backtest_replays"] and with_replay[-1] == d["backtest_trades"][-1]
     rp = json.loads((tmp_path / with_replay[0]["replay"]).read_text())
-    assert rp["v"] == 4 and rp["tf_ms"] == 180_000
+    assert rp["v"] == publish.V and rp["tf_ms"] == 180_000
 
 
 def test_a_replay_is_built_once_and_reused_until_the_version_changes(tmp_path):
@@ -194,6 +208,7 @@ def test_a_replay_is_built_once_and_reused_until_the_version_changes(tmp_path):
     assert len(calls) == 1, "the second build reads the kept file, no story call to the viewer"
     d = json.loads((tmp_path / "strategy/s1__xau.json").read_text())
     assert d["paper"]["trades"][0]["replay"]
+    (publish.RULES / "s1.json").write_text(json.dumps({**SHEET, "version": "2.0"}), encoding="utf-8")
     run(reg(version="2.0"))
     assert len(calls) == 2, "a new rule version builds its replays again"
 
@@ -254,3 +269,66 @@ def test_v4_each_replay_carries_the_trade_card(tmp_path):
     assert c["session"] == "London" and c["weekday"] and c["bias"] == "with the higher-timeframe trend"
     assert c["strategy"]["trades"] == 10 and set(c) >= {"rank", "fees_pts"}
     assert guard.check(rp, CFG) == []
+
+
+def test_v5_rule_sheet_in_full_or_not_published(tmp_path, _sheet):
+    """Owner 12 Dec 2026: "entry exit risk target etc must be in details". Every needed part, for this version."""
+    build(tmp_path, [])
+    doc = json.loads((tmp_path / "strategy/s1__xau.json").read_text())
+    assert [r["part"] for r in doc["rules"]] == list(publish.NEEDED_PARTS)
+    assert all(r["title"] and r["text"] for r in doc["rules"])
+    (_sheet / "s1.json").write_text(json.dumps({**SHEET, "rules": SHEET["rules"][:-1]}), encoding="utf-8")
+    res = build(tmp_path / "b", [])
+    assert res["written"] == [] and "costs" in res["refused"][0]["why"][0]
+    (_sheet / "s1.json").write_text(json.dumps({**SHEET, "version": "0.9"}), encoding="utf-8")
+    assert "version" in build(tmp_path / "c", [])["refused"][0]["why"][0]
+
+
+def test_v5_rule_sheet_fills_each_markets_own_numbers(_sheet):
+    sheet = {**SHEET, "values": {"xau": {"gap": "1.00"}, "xag": {"gap": "0.03"}}}
+    sheet["rules"] = [dict(r, text="Gap more than {gap}.") if r["part"] == "setup" else r for r in SHEET["rules"]]
+    (_sheet / "s1.json").write_text(json.dumps(sheet), encoding="utf-8")
+    st = reg()["strategies"][0]
+    setup = lambda m: next(r["text"] for r in publish.rule_sheet(st, m)[0] if r["part"] == "setup")
+    assert setup("xau") == "Gap more than 1.00." and setup("xag") == "Gap more than 0.03."
+    assert publish.rule_sheet(st, "cl")[0] is None
+
+
+def test_every_published_strategy_has_a_full_rule_sheet():
+    """The real sheets in publiclab/rules: one per public strategy, its current version, every needed part, no
+    advice words, and every market's numbers filled."""
+    from bots.tradegenome_sentinel.strategies import tracker
+    for st in tracker.registry()["strategies"]:
+        if st.get("engine") in publish.NO_PUBLIC_ENGINES:
+            continue
+        for mk, ms in st["markets"].items():
+            if not ms.get("baseline"):
+                continue
+            rules, why = publish.rule_sheet(st, mk, folder=Path(publish.__file__).parent / "rules")
+            assert rules, f"{st['id']} {mk}: {why}"
+            assert guard.check({"rules": rules}, CFG) == [], st["id"]
+
+
+def test_v5_what_if_one_lakh_compounds_r_after_costs():
+    ts = [{"entry_ms": i, "exit_ms": NOW - (10 - i) * DAY, "r": r} for i, r in enumerate([1.0, -1.0, 2.0], start=1)]
+    wi, per = publish.what_if(ts)
+    one = next(c for c in wi["choices"] if c["risk_pct"] == 1.0)
+    assert one["end"] == round(100_000 * 1.01 * 0.99 * 1.02)
+    assert per[1] == {"before": 100_000, "after": 101_000, "change": 1_000} and per[2]["change"] == -1_010
+    assert one["max_drawdown_pct"] == 1.0 and wi["label"] == "past test, not a forecast" and wi["start"] == 100_000
+    assert publish.what_if([]) == (None, {})
+
+
+def test_v5_trades_and_the_trade_card_carry_the_what_if(tmp_path):
+    e = NOW - 40 * DAY
+    build(tmp_path, [trade(e, e + 600_000)])
+    doc = json.loads((tmp_path / "strategy/s1__xau.json").read_text())
+    assert doc["paper"]["what_if"]["choices"][1]["end"] == 102_000  # +2R at 1 %
+    assert doc["paper"]["trades"][0]["what_if_1"] == {"before": 100_000, "after": 102_000, "change": 2_000}
+    rp = json.loads(next((tmp_path / "replay").glob("*.json")).read_text())
+    assert rp["v"] == 5 and rp["summary"]["what_if_1"]["change"] == 2_000 and guard.check(doc, CFG) == []
+
+
+def test_v5_watching_on_paper_when_no_backtest_yet():
+    assert publish.verdict(None, None, None, {}, [], paper_trades=3)["code"] == "watching"
+    assert publish.verdict(None, None, None, {}, [])["code"] == "mixed"

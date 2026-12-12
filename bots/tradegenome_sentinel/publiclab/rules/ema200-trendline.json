@@ -1,0 +1,17 @@
+{
+ "id": "ema200-trendline",
+ "version": "F1",
+ "rules": [
+  {"part": "idea", "title": "The idea", "text": "Trade only with the big trend, shown by the 15-minute EMA 200. Draw a flat line through two matching swings while every close stayed on the trend side, wait for a strong 15-minute close through that line, enter on the next 1-minute candle, then protect the trade in steps and let it run."},
+  {"part": "market_time", "title": "Market and time", "text": "Gold (CoinDCX XAU-USDT perpetual). The setup is read on 15-minute candles with the EMA 200, the EMA 20 and ATR 14 (the average candle range of the last 14 candles); entry and stop use the 1-minute chart. No new trade over the weekend (Friday 17:00 to Sunday 18:00 New York)."},
+  {"part": "setup", "title": "Setup: trend, swings, line, strong break", "text": "1. Trend: above the EMA 200 only buys, below it only sells. 2. Swings: a swing high is a 15-minute high above the 2 candles before it and the highest of the 5 around it (a swing low is the mirror). A swing is known 2 candles after it. 3. Line: the newest swing and one of the 3 swings before it (45 minutes to 2 days earlier) within 0.25 × ATR of each other. Buy level = the higher of the two highs; sell level = the lower of the two lows. No 15-minute close beyond that level since the first swing, and every close since the first swing on the trend side of the EMA 200. A line lives for 2 days and is traded once. 4. Strong break: a 15-minute close beyond the level that is at least 1 × ATR away from the EMA 20."},
+  {"part": "entry", "title": "Entry", "text": "Buy (or sell) at the open of the next 1-minute candle after the strong break close (a market order)."},
+  {"part": "stop", "title": "Stop loss", "text": "For a buy: the lowest 1-minute low from the second swing to the entry, minus 0.1 × ATR. For a sell: the highest 1-minute high over the same time, plus 0.1 × ATR."},
+  {"part": "target", "title": "Target", "text": "No fixed target. The trade is protected in steps (below) and runs until the stop is hit or 3 days pass."},
+  {"part": "filters", "title": "When there is no trade", "text": "A weak break (close less than 1 × ATR from the EMA 20) is not traded. No trade when the stop is less than 2 points or more than 3 × ATR from the entry. Neither blocks the next setup. One trade at a time."},
+  {"part": "management", "title": "While the trade is open", "text": "At +1 R the stop moves to the entry + 1 point. At +2 R it locks +1 R. At +3 R it locks +2 R. From +1 R the stop also follows each new 15-minute swing (0.1 × ATR beyond it), but only ever tighter, never looser."},
+  {"part": "exit", "title": "How a trade ends", "text": "When price reaches the stop (the first stop, or one of the locked stops), or after the longest hold of 3 days."},
+  {"part": "risk", "title": "Risk", "text": "1 R = the distance from the entry to the first stop. One trade at a time. Results are counted in R and in price points after costs."},
+  {"part": "costs", "title": "Costs counted", "text": "1 point of cost is taken off every trade."}
+ ]
+}

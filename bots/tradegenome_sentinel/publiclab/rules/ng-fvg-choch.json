@@ -1,0 +1,61 @@
+{
+ "id": "ng-fvg-choch",
+ "version": "A",
+ "rules": [
+  {
+   "part": "idea",
+   "title": "The idea",
+   "text": "After the 15-minute chart changes character (CHoCH: price breaks the last swing against the trend), wait for the first clean 3-minute fair value gap (FVG: a gap left by three candles where the first and third do not overlap) in the new direction, and buy or sell the return to its middle, in the evening session only, for a 1 R target."
+  },
+  {
+   "part": "market_time",
+   "title": "Market and time",
+   "text": "Natural gas and crude oil (CoinDCX perpetuals). Signal on 15-minute candles, gap on 3-minute candles, fill checked on 1-minute candles. The first touch of the order must be between 18:00 and 23:00 IST."
+  },
+  {
+   "part": "setup",
+   "title": "Setup: change of character, then a gap",
+   "text": "1. Signal: every 15-minute CHoCH (swing structure with a 0.1 filter), known when its candle closes. 2. Gap: the first 3-minute FVG whose third candle opens at or after that close. The gap is at least 1 tick in the CHoCH direction, the second candle closes in that direction, and the third candle is not inside the second."
+  },
+  {
+   "part": "entry",
+   "title": "Entry",
+   "text": "A limit order at the middle of the gap. It fills when a 1-minute candle trades 1 tick through it."
+  },
+  {
+   "part": "stop",
+   "title": "Stop loss",
+   "text": "1 tick beyond the start of the move that made the change of character."
+  },
+  {
+   "part": "target",
+   "title": "Target",
+   "text": "1 R: the same distance from the entry as the stop, in the trade's direction. If the stop and the target are both reached in the same minute, it counts as the stop."
+  },
+  {
+   "part": "filters",
+   "title": "When there is no trade",
+   "text": "No trade when the stop would be under 5 ticks from the entry, or when the first touch is outside 18:00–23:00 IST. The order is cancelled by a 15-minute close beyond the start of the move, by the end of the CoinDCX day at 05:30 IST, or (from 1 Dec 2026) when price reaches the 1 R target before the order fills. One trade at a time."
+  },
+  {
+   "part": "management",
+   "title": "While the trade is open",
+   "text": "Nothing is changed: no trailing stop, no break-even move."
+  },
+  {
+   "part": "exit",
+   "title": "How a trade ends",
+   "text": "At the stop or at the 1 R target, whichever is reached first."
+  },
+  {
+   "part": "risk",
+   "title": "Risk",
+   "text": "1 R = the distance from the entry to the stop; a win is about +1 R and a loss about −1 R before costs. One trade at a time. Results are counted in R and in price points after costs."
+  },
+  {
+   "part": "costs",
+   "title": "Costs counted",
+   "text": "A fee of 0.0118 % on the entry and on the exit, plus 1 tick of slippage on stops and time exits (none on the limit entry or the target). Funding is not included."
+  }
+ ]
+}

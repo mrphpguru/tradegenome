@@ -1,0 +1,17 @@
+{
+ "id": "asia-sweep-fvg",
+ "version": "1.0",
+ "rules": [
+  {"part": "idea", "title": "The idea", "text": "Gold's last 4-hour candle before its daily break (13:00–17:00 New York) forms a box. In the Asian hours price often runs past one side of that box (a \"sweep\") and then comes back. After the sweep, a 5-minute close through the last small swing shows the turn; the gap it leaves behind (a fair value gap, FVG) gives a limit order back toward the box."},
+  {"part": "market_time", "title": "Market and time", "text": "Gold (CoinDCX XAU-USDT perpetual), 5-minute candles, on the New York clock (US summer time followed), sessions Sunday to Thursday evening. In Indian time during the US winter: box 23:30–03:30 IST, sweep window 06:30–10:30 IST, last exit 14:30 IST. In the US summer every time is one hour earlier."},
+  {"part": "setup", "title": "Setup: box, sweep, shift", "text": "1. Box: the highest high and lowest low of the 5-minute candles 13:00–17:00 New York. 2. Sweep: between 20:00 and 00:00 New York, a candle above the box top is a sweep up (look for a sell); a candle below the box bottom is a sweep down (look for a buy). The sweep's extreme keeps updating while price keeps going. 3. Shift: a 5-minute close below the last 2-candle swing low before the extreme (for a sell), or above the last swing high (for a buy). 4. Gap: the newest 3-candle gap (FVG) between the sweep and the candle after the shift."},
+  {"part": "entry", "title": "Entry", "text": "A limit order at the middle of that gap, back toward the box: a sell limit after a sweep up, a buy limit after a sweep down. The order stays for 25 minutes; if it does not fill, the next sweep is watched."},
+  {"part": "stop", "title": "Stop loss", "text": "Just beyond the sweep's extreme: 0.10 points above the highest price for a sell, 0.10 points below the lowest price for a buy."},
+  {"part": "target", "title": "Target", "text": "The other side of the box: the box bottom for a sell, the box top for a buy."},
+  {"part": "filters", "title": "When there is no trade", "text": "No trade when the box has fewer than 40 candles, when the target is less than 1 R away, or when the stop is closer than 3 × the round-trip cost."},
+  {"part": "management", "title": "While the trade is open", "text": "When the trade reaches +1 R, the stop moves to the entry plus costs plus 0.1 R, so the trade can no longer turn into a loss after costs."},
+  {"part": "exit", "title": "How a trade ends", "text": "At the stop, at the target, or at the open of the 04:00 New York candle (time exit), whichever comes first."},
+  {"part": "risk", "title": "Risk", "text": "1 R = the distance from the entry to the stop. One trade a session: the earlier fill of the two sides. Results are counted in R and in price points after costs."},
+  {"part": "costs", "title": "Costs counted", "text": "A fee of 0.01 % on every fill, plus 0.10 points of slippage on stops and time exits."}
+ ]
+}

@@ -160,7 +160,8 @@
       "mixed",
       "only_in",
       "gained_in_test",
-      "lost_in_test"
+      "lost_in_test",
+      "watching"
      ]
     },
     "words": {
@@ -191,7 +192,8 @@
       1,
       2,
       3,
-      4
+      4,
+      5
      ]
     },
     "published_ms": {
@@ -286,7 +288,8 @@
       1,
       2,
       3,
-      4
+      4,
+      5
      ]
     },
     "published_ms": {
@@ -341,12 +344,12 @@
      "items": {
       "type": "object",
       "required": [
-       "step",
        "text"
       ],
       "properties": {
        "step": {
-        "type": "string"
+        "type": "string",
+        "description": "v1-v4 step label; v5 writes part + title instead"
        },
        "text": {
         "type": "string"
@@ -357,6 +360,27 @@
          "null"
         ],
         "description": "the moment in the source video, e.g. \"4:12\""
+       },
+       "part": {
+        "type": "string",
+        "enum": [
+         "idea",
+         "market_time",
+         "setup",
+         "entry",
+         "stop",
+         "target",
+         "management",
+         "exit",
+         "risk",
+         "filters",
+         "costs"
+        ],
+        "description": "v5: the rule sheet section; idea, setup, entry, stop, target, exit, risk and costs are always present"
+       },
+       "title": {
+        "type": "string",
+        "description": "v5: the section heading, e.g. \"Stop loss\" (step carries the same text for older readers)"
        }
       }
      }
@@ -554,6 +578,66 @@
      "items": {
       "$ref": "#/$defs/trade"
      }
+    },
+    "what_if": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "description": "v5: ₹1,00,000 what-if (doc 111 §8.6): compounding, each trade risks risk_pct of the balance; R after fees and slippage; a past fact (label)",
+     "properties": {
+      "start": {
+       "type": "integer"
+      },
+      "default_risk_pct": {
+       "type": "number"
+      },
+      "trades": {
+       "type": "integer"
+      },
+      "sizing": {
+       "type": "string"
+      },
+      "label": {
+       "type": "string"
+      },
+      "choices": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "required": [
+         "risk_pct",
+         "end",
+         "max_drawdown_pct"
+        ],
+        "properties": {
+         "risk_pct": {
+          "type": "number"
+         },
+         "end": {
+          "type": "integer"
+         },
+         "max_drawdown_pct": {
+          "type": "number"
+         },
+         "worst_month": {
+          "type": [
+           "object",
+           "null"
+          ],
+          "properties": {
+           "month": {
+            "type": "string"
+           },
+           "change_pct": {
+            "type": "number"
+           }
+          }
+         }
+        }
+       }
+      }
+     }
     }
    }
   },
@@ -579,7 +663,8 @@
       1,
       2,
       3,
-      4
+      4,
+      5
      ]
     },
     "id": {

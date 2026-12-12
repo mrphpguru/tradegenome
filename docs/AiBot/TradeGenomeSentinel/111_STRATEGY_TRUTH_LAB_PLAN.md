@@ -318,6 +318,24 @@ etc must be in details")
   was traded."; paper line from `paper.what_if`; the trade card shows `what_if_1` (balance before, this trade, after).
   Indian grouping (₹1,24,000). The page only shows the publisher's numbers (speed rule).
 
+### 8.6 · Contract v5: full rule sheets, the ₹1 lakh what-if, "Watching on paper" (12 Dec 2026)
+
+Owner 12 Dec 2026 (18:25 IST): "go with your recommendation … information must be clearly written … entry exit risk
+target etc must be in details". Publisher side (page side: coordinator, f98f2f3b):
+- **Rule sheet** = `bots/tradegenome_sentinel/publiclab/rules/<id>.json`, one per public strategy, plain full sentences
+  written from the engine and its spec (a description, no rule change). Parts: idea, market_time, setup, entry, stop,
+  target, management, exit, risk, filters, costs; **idea, setup, entry, stop, target, exit, risk and costs are
+  required**. The sheet names the strategy version it describes: a new version without a new sheet, or a missing part,
+  = the strategy is refused (not published). Per-market numbers (EMA5 on silver / crude) come from the sheet's
+  `values` (`{gap}` etc.). Published as `rules[] = {part, title, text, at}`. Changing a sheet = a commit, read by the
+  next publish.
+- **₹1,00,000 what-if** (`what_if` on the backtest and on `paper`): compounding, each trade risks 0.5 / 1 / 2 % of the
+  balance at that time, from each trade's R after fees and slippage; end, max drawdown %, worst month; label "past
+  test, not a forecast". Each trade row and `replay.summary` carry `what_if_1 = {before, after, change}` at 1 % (the key
+  is not `pnl`: guard.py refuses that name). The only rupees on the site; hypothetical, never the owner's money.
+- **Verdict `watching`**: no closed backtest trades yet but the paper record runs → "Watching on paper".
+- Format-5 replays get `what_if_1` added in place (no story call); format 6.
+
 ## 9 · Built: wave 1, Laravel side (11 Dec 2026)
 
 Mockup 111 v2 (owner 11 Dec: "no need to make so long page, use modern pop up, model, side drawer"): the answer on

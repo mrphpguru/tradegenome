@@ -1,0 +1,17 @@
+{
+ "id": "asia-box-breakout",
+ "version": "1.0",
+ "rules": [
+  {"part": "idea", "title": "The idea", "text": "In the quiet Asian hours gold usually trades in a narrow range (the \"box\"). When London opens, price often breaks out of that box. The rule trades the break, but only in the direction of the bigger trend, keeps a fixed stop back inside the box, has no target, and closes the trade in the afternoon. Most trades lose a small fixed amount; a few days run far."},
+  {"part": "market_time", "title": "Market and time", "text": "Gold (CoinDCX XAU-USDT perpetual), Monday to Friday, on the London clock (UK summer time followed). The box is built from 1-minute candles; the trend is read on 15-minute candles. In Indian time during the UK winter: box 05:30–11:30 IST, new entries 11:30–15:30 IST, last exit 21:30 IST. In the UK summer every time is one hour earlier."},
+  {"part": "setup", "title": "Setup: build the box", "text": "Take every 1-minute candle from 00:00 to 06:00 London. The box top is their highest high and the box bottom their lowest low. Then measure ATR: the average 15-minute candle range over the last 14 candles, taken at 06:00 London. Buy level = box top + 0.1 × ATR. Sell level = box bottom − 0.1 × ATR."},
+  {"part": "entry", "title": "Entry", "text": "Between 06:00 and 10:00 London, the first 1-minute candle that trades through a level opens the trade, like a stop order: through the buy level = buy, through the sell level = sell. The fill is the level itself, or the candle's open if the candle opened already beyond it. If one minute crosses both levels, the buy is checked first."},
+  {"part": "filters", "title": "When there is no trade", "text": "Trend filter: a buy is taken only when price is above the 15-minute EMA 200, a sell only when below it. A break against the trend is ignored, and the other side can still trade later that morning. No trade that day when fewer than 80 % of the box minutes were recorded, or when the stop would be more than 3 × ATR from the entry."},
+  {"part": "stop", "title": "Stop loss", "text": "Placed 1.5 × ATR back inside the box, measured from the edge that broke (a buy's stop is 1.5 × ATR below the box top; a sell's stop 1.5 × ATR above the box bottom). It is fixed when the trade opens and never moves."},
+  {"part": "target", "title": "Target", "text": "No fixed target. The rule lets a winning day run until the time exit."},
+  {"part": "management", "title": "While the trade is open", "text": "Nothing is changed: no trailing stop, no break-even move, no partial exit."},
+  {"part": "exit", "title": "How a trade ends", "text": "Either the stop is hit, or the trade is closed at the open of the 16:00 London minute (time exit), whichever comes first."},
+  {"part": "risk", "title": "Risk", "text": "1 R = the distance from the entry to the stop, so a stop-out loses about 1 R plus costs. One trade a day at most. Results are counted in R and in price points after costs."},
+  {"part": "costs", "title": "Costs counted", "text": "A fee of 0.01 % on every fill, plus 0.10 points of slippage on the entry and on a stop or time exit."}
+ ]
+}

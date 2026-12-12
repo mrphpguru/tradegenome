@@ -1,0 +1,17 @@
+{
+ "id": "news-bracket",
+ "version": "1.0",
+ "rules": [
+  {"part": "idea", "title": "The idea", "text": "Gold and silver often jump the moment a big US number comes out, and the first minutes tend to set the direction. One minute before the release, a buy stop and a sell stop are placed a quarter ATR either side of price. Whichever fills is the trade; the other order is cancelled."},
+  {"part": "market_time", "title": "Market and time", "text": "Gold and silver (CoinDCX perpetuals), 1-minute candles, with ATR from 15-minute candles. Only at every Fed rate decision, US CPI and US jobs report (the high-impact events for gold and silver in the News Risk Engine), at their official release time."},
+  {"part": "setup", "title": "Setup: the two levels", "text": "A = the 15-minute ATR 14 (Wilder's average range of the last 14 fifteen-minute candles before the release). From the close of the minute before the release: buy stop = that close + 0.25 × A; sell stop = that close − 0.25 × A."},
+  {"part": "entry", "title": "Entry", "text": "Whichever stop order price reaches first opens the trade and cancels the other (one cancels the other). The orders are live for 10 minutes. The fill is the level, or the minute's open if the minute opened beyond it, plus slippage. If one minute reaches both levels, the test takes the side against that minute's close (the losing side), so the result is not flattered."},
+  {"part": "stop", "title": "Stop loss", "text": "1.5 × A from the fill price. It never moves. It can be hit in the same minute as the fill if that minute reached it."},
+  {"part": "target", "title": "Target", "text": "No fixed target."},
+  {"part": "filters", "title": "When there is no trade", "text": "No trade when neither level is reached within 10 minutes of the release. Nothing outside the listed releases."},
+  {"part": "management", "title": "While the trade is open", "text": "Nothing is changed: no trailing stop, no break-even move."},
+  {"part": "exit", "title": "How a trade ends", "text": "At the stop, or at the close of the 15th minute after the release (time exit), whichever comes first."},
+  {"part": "risk", "title": "Risk", "text": "1 R = 1.5 × A, the distance from the fill to the stop. At most one trade per release. Results are counted in R and in price points after costs."},
+  {"part": "costs", "title": "Costs counted", "text": "A fee of 0.01 % on every fill, plus slippage of 3 points a fill on gold (on silver the same amount scaled to silver's price: 3 × silver price ÷ 3,800)."}
+ ]
+}

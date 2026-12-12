@@ -33,8 +33,14 @@ CONFIG = REPO / "config" / "public_lab.json"
 OUT = REPO / "storage" / "bot-sentinel" / "public"
 DAY_MS = 86_400_000
 NO_PUBLIC_ENGINES = {"rsi5232"}
-REPLAY_FORMAT = 5  # 5: summary (the trade card, contract v4) · bump when replay() changes: kept replays are rebuilt (2: the window reaches the exit; 3: frame in the bars; 4: 2 h lead-in)
+REPLAY_FORMAT = 6  # 6: summary.what_if_1 (contract v5) · 5: summary (the trade card, contract v4) · bump when replay() changes: kept replays are rebuilt (2: the window reaches the exit; 3: frame in the bars; 4: 2 h lead-in)
 LEAD_MS = 2 * 3600_000  # candles shown before the story starts
+V = 5  # contract version of every file written (contracts/public_lab.schema.json)
+RULES = Path(__file__).resolve().parent / "rules"  # the public rule sheet per strategy: plain full sentences (owner 12 Dec 2026)
+LIBRARY = REPO / "docs" / "AiBot" / "TradeGenomeSentinel" / "strategy_library" / "entries"
+RULE_PARTS = ("idea", "market_time", "setup", "entry", "stop", "target", "management", "exit", "risk", "filters", "costs")
+NEEDED_PARTS = ("idea", "setup", "entry", "stop", "target", "exit", "risk", "costs")
+WHAT_IF = {"start": 100_000, "choices": (0.5, 1.0, 2.0), "default": 1.0, "label": "past test, not a forecast"}
 RENAME = {"Best": "Furthest in favour"}  # story fact names (doc 102) → words allowed in public (guard.py)  # option legs and premiums: not on the public site in wave 1
 
 
@@ -162,7 +168,7 @@ def replay(conn, st_id: str, m: markets.Market, engine: str, tf: str, t: dict, c
     start = max(int(fr.get("from_ms") or lo), lo, b[0][0] + LEAD_MS)
     s = {**s, "frame": {**fr, "from_ms": start, "to_ms": min(int(fr.get("to_ms") or b[-1][0]), b[-1][0] + 60_000)}}
     pause = next((int(x["ms"]) for x in s.get("steps") or [] if x.get("phase") == "entered" and x.get("ms")), None)
-    return {"kind": "replay", "v": 4, "id": st_id, "market": m.key, "tf": tf, "tf_ms": s.get("tf_ms"), "pause_ms": pause, "bars": b,
+    return {"kind": "replay", "v": V, "id": st_id, "market": m.key, "tf": tf, "tf_ms": s.get("tf_ms"), "pause_ms": pause, "bars": b,
             "story": strip_story(s), "tag": tag(m.venue, cfg)}
 
 
@@ -274,16 +280,20 @@ VERDICT_WORDS = {
     "only_in": "Held up only on {markets} in this test",
     "gained_in_test": "Gained in this test after fees (not compared with random entries)",
     "lost_in_test": "Lost in this test after fees",
+    "watching": "Watching on paper (no full backtest yet)",
 }
 
 
-def verdict(net_r: float | None, net_pts: float | None, random_pct: float | None, pub: dict, others: list[dict]) -> dict:
+def verdict(net_r: float | None, net_pts: float | None, random_pct: float | None, pub: dict, others: list[dict],
+            paper_trades: int = 0) -> dict:
     """Past facts about the test, never advice (doc 111 §6). A verdict set in the registry's public block wins."""
     if pub.get("verdict") in VERDICT_WORDS:
         code, basis = pub["verdict"], "set by the research record"
     else:
         net = net_r if net_r is not None else net_pts
-        if net is None:
+        if net is None and paper_trades:
+            code, basis = "watching", "no closed backtest trades; the paper record is running"
+        elif net is None:
             code, basis = "mixed", "no closed backtest trades"
         elif random_pct is None:
             code, basis = ("gained_in_test" if net > 0 else "lost_in_test"), "backtest net after fees"
@@ -327,12 +337,63 @@ def next_session_ms(session: dict | None, now_ms: int) -> int | None:
 
 def grids(st_id: str, market: str) -> dict:
     """Pre-computed variation tables the research wrote for the public page (doc 111 §3.1 / §3.6), if any:
-    strategy_library/entries/<id>/public/<market>_grid.json = {"still_fails_if": [...], "try_it": {...}}."""
-    p = REPO / "strategy_library" / "entries" / st_id / "public" / f"{market}_grid.json"
+    docs/AiBot/TradeGenomeSentinel/strategy_library/entries/<id>/public/<market>_grid.json = {"still_fails_if": [...], "try_it": {...}}."""
+    p = LIBRARY / st_id / "public" / f"{market}_grid.json"
     try:
         return json.loads(p.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
+
+
+def rule_sheet(st: dict, market: str, folder: Path | None = None) -> tuple[list[dict] | None, str | None]:
+    """The public rule sheet (doc 111 §8.6): rules/<id>.json, written for the strategy's current version, every needed
+    part present; {name} is filled from the sheet's per-market values. (None, why) = the strategy is refused."""
+    try:
+        d = json.loads(((folder or RULES) / f"{st['id']}.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None, "no public rule sheet (publiclab/rules/<id>.json)"
+    if str(d.get("version")) != str(st.get("version")):
+        return None, f"rule sheet is for version {d.get('version')}, the strategy is {st.get('version')}"
+    vals = (d.get("values") or {}).get(market) or {}
+    out = []
+    for r in d.get("rules") or []:
+        if r.get("part") not in RULE_PARTS or not r.get("text"):
+            return None, f"rule sheet part {r.get('part')!r} unknown or empty"
+        text = r["text"]
+        for k, v in vals.items():
+            text = text.replace("{" + k + "}", str(v))
+        if "{" in text:
+            return None, f"rule sheet: no {market} value in {r['part']}"
+        out.append({"part": r["part"], "title": r.get("title") or r["part"], "text": text, "at": r.get("at")})
+    missing = [p for p in NEEDED_PARTS if p not in {r["part"] for r in out}]
+    return (None, "rule sheet misses " + ", ".join(missing)) if missing else (out, None)
+
+
+def what_if(trades: list[dict]) -> tuple[dict | None, dict[int, dict]]:
+    """₹1,00,000, risking a share of the balance on each trade (compounding), from each trade's R after costs (doc 111
+    §8.6). A past fact about the test, labelled so; (block, entry ms → {before, after, change} at the default share)."""
+    rs = [t for t in trades if t.get("r") is not None]
+    if not rs:
+        return None, {}
+    choices, per = [], {}
+    for pct in WHAT_IF["choices"]:
+        bal = peak = float(WHAT_IF["start"])
+        dd, months = 0.0, {}
+        for t in rs:
+            before = bal
+            bal = max(bal + bal * pct / 100 * t["r"], 0.0)
+            peak = max(peak, bal)
+            dd = max(dd, (peak - bal) / peak * 100 if peak else 0.0)
+            mo = datetime.fromtimestamp(t["exit_ms"] / 1000, UTC).strftime("%Y-%m")
+            months[mo] = months.get(mo, 1.0) * (bal / before if before else 1.0)
+            if pct == WHAT_IF["default"] and t.get("entry_ms"):
+                per[t["entry_ms"]] = {"before": round(before), "after": round(bal), "change": round(bal) - round(before)}
+        worst = min(months.items(), key=lambda kv: kv[1]) if months else None
+        choices.append({"risk_pct": pct, "end": round(bal), "max_drawdown_pct": round(dd, 1),
+                        "worst_month": {"month": worst[0], "change_pct": round((worst[1] - 1) * 100, 1)} if worst and worst[1] < 1 else None})
+    return {"start": WHAT_IF["start"], "default_risk_pct": WHAT_IF["default"], "choices": choices, "trades": len(rs),
+            "sizing": "each trade risks the chosen share of the balance at that time (compounding); R after fees and slippage",
+            "label": WHAT_IF["label"]}, per
 
 
 def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, conn=None, answers=None,
@@ -365,8 +426,17 @@ def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, c
                 bstats["net_r"] = round(sum(t["r"] for t in bt), 2)
             pub = ms.get("public") or {}
             g = grids(st["id"], mk)
-            rules = [{"step": r.get("step", ""), "text": r.get("text", ""), "at": r.get("at")} for r in st.get("rules") or []]
-            doc = {"kind": "strategy", "v": 4, "published_ms": now_ms, "id": st["id"], "version": str(st.get("version")),
+            rules, why = rule_sheet(st, mk)
+            if rules is None:
+                refused.append({"id": st["id"], "market": mk, "why": [why]})
+                continue
+            bt_wi, bt_per = what_if(bt)
+            for t in bt:
+                t["what_if_1"] = bt_per.get(t["entry_ms"])
+            pp_wi, pp_per = what_if(trades)
+            for t in trades:
+                t["what_if_1"] = pp_per.get(t["entry_ms"])
+            doc = {"kind": "strategy", "v": V, "published_ms": now_ms, "id": st["id"], "version": str(st.get("version")),
                    "name": st["name"], "idea": st.get("idea") or "", "timeframe": st.get("timeframe"),
                    "status": ms.get("status") or "tested",
                    "market": {"key": m.key, "name": m.name, "venue": m.venue},
@@ -374,6 +444,7 @@ def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, c
                    "rules": rules,
                    "evidence": [{k: e.get(k) for k in ("period", "result")} for e in st.get("evidence") or []],
                    "backtest": bstats,
+                   "what_if": bt_wi,
                    "equity_curve": equity_curve(bt),
                    "backtest_trades": bt,
                    "random_beaten_pct": _f(pub.get("random_beaten_pct")),
@@ -383,7 +454,8 @@ def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, c
                    "try_it": g.get("try_it"),
                    "session": pub.get("session"),
                    "next_session_ms": next_session_ms(pub.get("session"), now_ms),
-                   "paper": {"stats": stats_of(trades), "since_ms": _since(ms), "shown_until_ms": cut, "trades": trades},
+                   "paper": {"stats": stats_of(trades), "since_ms": _since(ms), "shown_until_ms": cut, "trades": trades,
+                             "what_if": pp_wi},
                    "tag": tag(m.venue, cfg)}
             docs.append((st, mk, m, cut, pub, doc))
     by_strategy: dict[str, list] = {}
@@ -399,7 +471,8 @@ def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, c
                 others.append({"market": mk2, "name": markets.get(mk2).name, "status": ms2["status"], "trades": None,
                                "net_r": None, "net_pts": None, "net": None})
         doc["other_markets"] = [{k: v for k, v in x.items() if k != "net"} for x in others]
-        doc["verdict"] = verdict(doc["backtest"]["net_r"], doc["backtest"]["net_pts"], doc["random_beaten_pct"], pub, others)
+        doc["verdict"] = verdict(doc["backtest"]["net_r"], doc["backtest"]["net_pts"], doc["random_beaten_pct"], pub, others,
+                                 paper_trades=doc["paper"]["stats"]["trades"])
         bad = guard.check(doc, cfg)
         if bad:
             refused.append({"id": st["id"], "market": mk, "why": bad[:5]})
@@ -407,6 +480,8 @@ def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, c
         reps = []
         wanted = doc["paper"]["trades"][-int(cfg["max_replays_per_market"]):] + \
             [t for t in doc["backtest_trades"] if t["entry_ms"]][-int(cfg["max_backtest_replays"]):]
+        for t in wanted:  # a format-5 replay only lacks summary.what_if_1: added in place, no story call (speed rule)
+            _upgrade(out / f"replay/{st['id']}__{mk}__{t['entry_ms']}.json", doc["version"], t.get("what_if_1"))
         todo = [t for t in wanted if not _kept(out / f"replay/{st['id']}__{mk}__{t['entry_ms']}.json", doc["version"])]
         biases = get_bias(m.pair, todo, conn) if todo else {}
         for t in wanted:
@@ -418,6 +493,7 @@ def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, c
             if rp is None:
                 continue
             rp["summary"] = summary(t, rp, doc["backtest_trades"], doc["backtest"], biases.get(t["entry_ms"]))
+            rp["summary"]["what_if_1"] = t.get("what_if_1")
             if guard.check(rp, cfg):
                 continue
             rp["version"], rp["format"] = doc["version"], REPLAY_FORMAT
@@ -431,7 +507,7 @@ def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, c
                       "timeframe": doc["timeframe"], "backtest": doc["backtest"], "paper": doc["paper"]["stats"],
                       "verdict": doc["verdict"], "random_beaten_pct": doc["random_beaten_pct"],
                       "next_session_ms": doc["next_session_ms"], "tag": doc["tag"]})
-    _write(out, "index.json", {"kind": "index", "v": 4, "published_ms": now_ms, "strategies": index})
+    _write(out, "index.json", {"kind": "index", "v": V, "published_ms": now_ms, "strategies": index})
     return {"written": written, "refused": refused}
 
 
@@ -452,9 +528,19 @@ def _kept(p: Path, version: str) -> bool:
         d = json.loads(p.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return False
-    if d.get("v") not in (3, 4) or d.get("version") != version:
+    if d.get("v") not in (3, 4, V) or d.get("version") != version:
         return False
     return d.get("format") == REPLAY_FORMAT
+
+
+def _upgrade(p: Path, version: str, wi: dict | None) -> None:
+    try:
+        d = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    if d.get("format") == 5 and d.get("v") == 4 and d.get("version") == version and isinstance(d.get("summary"), dict):
+        d["summary"]["what_if_1"], d["v"], d["format"] = wi, V, REPLAY_FORMAT
+        _write(p.parent.parent, f"replay/{p.name}", d)
 
 
 def _write(out: Path, name: str, obj: dict) -> None:
