@@ -56,7 +56,7 @@ def pick(doc: dict, out: Path) -> tuple[tuple[dict, dict] | None, tuple[dict, di
         reason = ((rp.get("summary") or {}).get("exit") or {}).get("reason")
         if t["result"] == "win" and t["r"] > 0:
             wins.append((t, rp))
-        elif t["result"] == "loss" and reason == "stop":
+        elif t["result"] == "loss" and (reason == "stop" or reason in (None, "other") and t["r"] <= -0.9):
             losses.append((t, rp))
     win = max(wins, key=lambda x: x[0]["r"], default=None)
     loss = min(losses, key=lambda x: abs(x[0]["r"] + 1), default=None)
@@ -86,12 +86,18 @@ def shots(doc: dict, win, loss) -> list[dict]:
             add("management", t, rp, int(moves[0]["ms"]) + 2 * 60_000, moves[0].get("text"))
         reason = ((rp.get("summary") or {}).get("exit") or {}).get("reason")
         end = next((x for x in reversed(steps) if x.get("phase") == "ended"), None)
-        add("target" if reason == "target" else "exit", t, rp, t["exit_ms"] + 3 * tf, (end or {}).get("text") or "the trade ends")
+        words = (end or {}).get("text") or ""
+        if reason not in ("target", "stop", "time", "trail"):
+            words = f"the trade ends, {words}" if words else "the trade ends"
+        add("target" if reason == "target" else "exit", t, rp, t["exit_ms"] + 3 * tf, words)
     if loss:
         t, rp = loss
         tf = int(rp.get("tf_ms") or 60_000)
         end = next((x for x in reversed(rp["story"]["steps"]) if x.get("phase") == "ended"), None)
-        add("stop", t, rp, t["exit_ms"] + 3 * tf, (end or {}).get("text") or "the stop is hit")
+        words = (end or {}).get("text") or ""
+        if not any(w in words.lower() for w in ("sl", "stop")):  # some engines end with only "price · R"
+            words = f"the stop is hit, {words}" if words else "the stop is hit"
+        add("stop", t, rp, t["exit_ms"] + 3 * tf, words)
     return out
 
 
