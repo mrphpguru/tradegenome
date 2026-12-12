@@ -186,6 +186,12 @@ newer Indian price reaches a public snapshot).
 Decided 11 Dec 2026 (owner, "we will tag that"): the lag is **30 days**, and every public item carries the delay tag in §6
 (with the date of its newest bar).
 
+Asked 12 Dec 2026 (owner, 19:18 IST): the owner is buying **thetradegenome.com** (GoDaddy) and asked about GoDaddy web
+hosting (cPanel shared plans). Claude's advice: buy the domain only; not shared hosting (the lab is Laravel + Livewire
+with its own database tables and a file push from the T40; shared plans limit PHP versions, background work and CPU,
+and the low price is a 3-year prepay). Host stays as decided (§7.1: Hetzner first, then a small India VPS), with DNS
+pointed there only after the owner's "publish". Open: does .com replace tradegenome.in?
+
 Asked 12 Dec 2026 (owner, 18:20 IST), waiting for the owner's answer:
 - **Badge words.** The owner suggested "✅ Works · ❌ Doesn't work · 👀 Watching on paper". Claude proposed past-fact
   words with the same emojis: "✅ Held up in our test · ❌ Did not hold up · 👀 Watching on paper" (new rules, no full
