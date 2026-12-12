@@ -17,6 +17,7 @@ final readonly class LabStrategyCard
         public ?array $verdict = null,
         public ?float $randomBeatenPct = null,
         public ?string $coverThumb = null,
+        public ?string $marketName = null,
     ) {}
 
     public static function fromArray(array $a): self
@@ -33,7 +34,13 @@ final readonly class LabStrategyCard
             $a['verdict'] ?? null,
             isset($a['random_beaten_pct']) ? (float) $a['random_beaten_pct'] : null,
             $a['cover']['thumb'] ?? null,
+            $a['market_name'] ?? null,
         );
+    }
+
+    public function marketLabel(): string
+    {
+        return $this->marketName ?? ucfirst($this->market);
     }
 
     public function key(): string

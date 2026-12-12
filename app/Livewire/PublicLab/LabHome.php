@@ -59,7 +59,7 @@ class LabHome extends Component
     {
         $all = $snapshots->strategies();
         usort($all, fn ($a, $b) => [$b->backtest->netR !== null, $b->backtest->netR] <=> [$a->backtest->netR !== null, $a->backtest->netR]);
-        $markets = array_values(array_unique(array_map(fn ($s) => $s->market, $all)));
+        $markets = collect($all)->mapWithKeys(fn ($s) => [$s->market => $s->marketLabel()])->all();
         $rows = $this->market === '' ? $all : array_values(array_filter($all, fn ($s) => $s->market === $this->market));
 
         return view('livewire.public-lab.home', [

@@ -16,8 +16,8 @@
                 <h2 id="lb">Leaderboard · net R after fees</h2>
                 <div class="lab-row" role="group" aria-label="Market">
                     <button type="button" class="lab-btn" wire:click="$set('market', '')" aria-pressed="{{ $market === '' ? 'true' : 'false' }}">All</button>
-                    @foreach ($markets as $m)
-                        <button type="button" class="lab-btn" wire:click="$set('market', '{{ $m }}')" aria-pressed="{{ $market === $m ? 'true' : 'false' }}">{{ ucfirst($m) }}</button>
+                    @foreach ($markets as $m => $label)
+                        <button type="button" class="lab-btn" wire:click="$set('market', '{{ $m }}')" aria-pressed="{{ $market === $m ? 'true' : 'false' }}">{{ $label }}</button>
                     @endforeach
                 </div>
             </div>
@@ -31,7 +31,7 @@
                             @php($seen = in_array($s->key(), $guessed, true))
                             <tr>
                                 <td class="lab-cover-cell">@if ($s->coverThumb)<a href="{{ route('publiclab.strategy', ['market' => $s->market, 'id' => $s->id]) }}" tabindex="-1" aria-hidden="true"><img class="lab-thumb{{ $seen ? '' : ' locked' }}" src="{{ route('publiclab.cover', ['market' => $s->market, 'id' => $s->id, 'size' => 'thumb']) }}" width="480" height="252" loading="lazy" alt=""></a>@endif</td>
-                                <td><a href="{{ route('publiclab.strategy', ['market' => $s->market, 'id' => $s->id]) }}">{{ $s->name }}</a><br><span class="m3">{{ ucfirst($s->market) }}@if ($s->timeframe) · {{ $s->timeframe }}@endif</span></td>
+                                <td><a href="{{ route('publiclab.strategy', ['market' => $s->market, 'id' => $s->id]) }}">{{ $s->name }}</a><br><span class="m3">{{ $s->marketLabel() }}@if ($s->timeframe) · {{ $s->timeframe }}@endif</span></td>
                                 @if ($seen)
                                     <td class="r mono {{ ($s->backtest->netR ?? 0) >= 0 ? 'up' : 'dn' }}">{{ $s->backtest->netR === null ? '—' : sprintf('%+.1f R', $s->backtest->netR) }} <span class="m3">n = {{ $s->backtest->trades }}</span>@if ($s->verdict)<br>@php($badge = \App\Domain\PublicLab\DTOs\LabStrategyPage::badge($s->verdict))<span class="lab-badge {{ $badge['tone'] }}">{{ $badge['text'] }}</span>@endif</td>
                                     <td class="r mono">{{ $s->paper->netR === null ? '—' : sprintf('%+.1f R', $s->paper->netR) }} <span class="m3">n = {{ $s->paper->trades }}</span></td>
