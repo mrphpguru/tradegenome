@@ -115,3 +115,4 @@ File format: frontmatter `name` (kebab slug) / `description` (one line) / `metad
 - [Speed rule](speed-rule.md) — RULE 10 Dec (owner): no heavy work in viewers/pages; one history owner per market; one shared strategy runner; numbers only on trade close; heavy jobs queued; public never on T40; measure before/after (doc 110 §7)
 - [Asia sweep FVG](asia-sweep-fvg-research.md) — 1M FAILED everywhere (fees); 11 Dec 5M grid5 #1 passed gold (48, +22R, beats 99.7 %, but 3M/15M lose) → LIVE ON PAPER gold 11 Dec (doc 112, engine asiafvg); T40 has no Asia-hours gold before Jan 2026
 - [Truth Lab](truth-lab.md) — RULE 11 Dec (owner): public strategy-test site (doc 111) is education only: no recommendations, no live public signals, no paid alerts/automation for others; visitors never on the T40
+- [Public site on Hetzner](public-site-hetzner.md) — thetradegenome.com Lab: git checkout, update.sh only, T40 pushes lab files; owner 12 Dec
