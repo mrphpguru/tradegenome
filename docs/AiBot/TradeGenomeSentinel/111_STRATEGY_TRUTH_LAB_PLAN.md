@@ -252,6 +252,23 @@ Trial on the T40's data: 11 files, 0 refused; numbers equal the registry evidenc
   bars. The public page draws it with Sentinel's own Story renderer (owner: "replay must be like sentinel"), not a
   second drawing.
 
+### 8.4 · Contract v4: the trade card (12 Dec 2026, owner "when story end people want to see the complete details")
+
+Each replay carries `summary` (field names agreed with the page side):
+- side, result, r, net_pts, fees_pts (null: not separated in the records);
+- entry {ms, price}; stop {price, words}; target {price, words} | null. The words are the story's own level tip,
+  e.g. "1.5 ATR inside the box".
+- exit {ms, price, reason stop | target | time | trail | other, words}. The reason comes from the record's exit_kind,
+  else from the story's last step words, else from the exit price.
+- held_ms; best_r / worst_r: furthest in favour / against, from the 1M candles between entry and exit.
+- session (the tracker's own label), weekday (IST), bias (doc 106: with / against the higher-timeframe trend, or
+  mixed).
+- rank {n, of} by R among the backtest trades; strategy {trades, avg_r, win_pct}.
+
+Trade rows also carry session + exit_kind. Replay format 5 rebuilds every replay once. A reader accepts v 1–4
+(`config/public_lab.php`). Trial on the T40's data (asia-box + trendline): exits stop 67 · target 27 · time 20 ·
+trail 20; 0 refused.
+
 ## 9 · Built: wave 1, Laravel side (11 Dec 2026)
 
 Mockup 111 v2 (owner 11 Dec: "no need to make so long page, use modern pop up, model, side drawer"): the answer on

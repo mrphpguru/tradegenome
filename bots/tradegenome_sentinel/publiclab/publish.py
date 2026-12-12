@@ -33,7 +33,7 @@ CONFIG = REPO / "config" / "public_lab.json"
 OUT = REPO / "storage" / "bot-sentinel" / "public"
 DAY_MS = 86_400_000
 NO_PUBLIC_ENGINES = {"rsi5232"}
-REPLAY_FORMAT = 4  # bump when replay() changes: kept replays are rebuilt (2: the window reaches the exit; 3: frame in the bars; 4: 2 h lead-in)
+REPLAY_FORMAT = 5  # 5: summary (the trade card, contract v4) · bump when replay() changes: kept replays are rebuilt (2: the window reaches the exit; 3: frame in the bars; 4: 2 h lead-in)
 LEAD_MS = 2 * 3600_000  # candles shown before the story starts
 RENAME = {"Best": "Furthest in favour"}  # story fact names (doc 102) → words allowed in public (guard.py)  # option legs and premiums: not on the public site in wave 1
 
@@ -88,7 +88,8 @@ def public_trades(rows: list[dict], cut: int) -> list[dict]:
         out.append({"entry_ms": int(t["entry_ms"]), "exit_ms": int(t["exit_ms"]),
                     "side": "long" if t.get("side") in ("long", "buy") else "short",
                     "entry": _dec(t.get("entry")), "stop": _dec(t.get("stop")), "target": _dec(t.get("target")),
-                    "exit": _dec(t.get("exit")), "result": t["status"], "r": trade_r(t), "replay": None})
+                    "exit": _dec(t.get("exit")), "result": t["status"], "r": trade_r(t), "replay": None,
+                    "session": t.get("ses"), "exit_kind": t.get("exit_kind"), "net_pts": _f(t.get("net_pts"))})
     return sorted(out, key=lambda x: x["entry_ms"])
 
 
@@ -161,8 +162,82 @@ def replay(conn, st_id: str, m: markets.Market, engine: str, tf: str, t: dict, c
     start = max(int(fr.get("from_ms") or lo), lo, b[0][0] + LEAD_MS)
     s = {**s, "frame": {**fr, "from_ms": start, "to_ms": min(int(fr.get("to_ms") or b[-1][0]), b[-1][0] + 60_000)}}
     pause = next((int(x["ms"]) for x in s.get("steps") or [] if x.get("phase") == "entered" and x.get("ms")), None)
-    return {"kind": "replay", "v": 3, "id": st_id, "market": m.key, "tf": tf, "tf_ms": s.get("tf_ms"), "pause_ms": pause, "bars": b,
+    return {"kind": "replay", "v": 4, "id": st_id, "market": m.key, "tf": tf, "tf_ms": s.get("tf_ms"), "pause_ms": pause, "bars": b,
             "story": strip_story(s), "tag": tag(m.venue, cfg)}
+
+
+EXIT_KIND = {"stop": "stop", "sl": "stop", "be": "stop", "target": "target", "tp": "target", "1R": "target", "2R": "target",
+             "3R": "target", "time": "time", "trail": "trail"}
+WEEKDAY = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+BIAS_WORDS = {"with": "with the higher-timeframe trend", "against": "against the higher-timeframe trend",
+              "wait": "higher timeframes mixed"}
+
+
+def _level(story_: dict, kind: str) -> dict | None:
+    return next((x for x in story_.get("levels") or [] if x.get("kind") == kind), None)
+
+
+def exit_reason(t: dict, story_: dict) -> tuple[str, str | None]:
+    """stop | target | time | trail | other, and the story's own words for the exit (doc 102)."""
+    end = next((x for x in reversed(story_.get("steps") or []) if x.get("phase") == "ended"), None)
+    words = (end or {}).get("text") or ((_level(story_, "exit") or {}).get("tip"))
+    kind = EXIT_KIND.get(str(t.get("exit_kind")))
+    if kind is None:
+        w = (words or "").lower()
+        kind = ("time" if "time exit" in w or "out at" in w else "trail" if "trail" in w else
+                "target" if "target" in w or "tp " in w else "stop" if "sl " in w or "stop" in w or "sl hit" in w else None)
+    if kind is None and t.get("exit") is not None:
+        kind = "stop" if t["exit"] == t.get("stop") else "target" if t["exit"] == t.get("target") else "other"
+    return kind or "other", words
+
+
+def excursion(t: dict, bars_: list[list]) -> tuple[float | None, float | None]:
+    """Furthest in favour and against, in R, from the 1M candles between the entry and the exit."""
+    try:
+        e, sl = float(t["entry"]), float(t["stop"])
+    except (TypeError, ValueError, KeyError):
+        return None, None
+    risk = abs(e - sl)
+    inside = [b for b in bars_ if t["entry_ms"] <= b[0] < t["exit_ms"]]
+    if not risk or not inside:
+        return None, None
+    hi, lo = max(float(b[2]) for b in inside), min(float(b[3]) for b in inside)
+    best, worst = ((hi - e), (e - lo)) if t["side"] == "long" else ((e - lo), (hi - e))
+    return round(max(best, 0) / risk, 2), round(-max(worst, 0) / risk, 2)
+
+
+def summary(t: dict, rp: dict, bt: list[dict], bstats: dict, bias: dict | None) -> dict:
+    """The trade card at the end of the story (doc 111 §8.4, contract v4): past facts about one trade, no advice."""
+    st_ = rp["story"]
+    reason, words = exit_reason(t, st_)
+    best, worst = excursion(t, rp["bars"])
+    sl, tp = _level(st_, "sl"), _level(st_, "tp") or _level(st_, "target")
+    rs = sorted((x["r"] for x in bt if x["r"] is not None), reverse=True)
+    rank = {"n": 1 + sum(1 for x in rs if x > t["r"]), "of": len(rs)} if t.get("r") is not None and rs else None
+    rel = BIAS_WORDS.get(bias.get("relation")) if bias else None
+    from datetime import timedelta, timezone
+    wd = WEEKDAY[datetime.fromtimestamp(t["entry_ms"] / 1000, timezone(timedelta(hours=5, minutes=30))).weekday()]
+    n = bstats.get("trades") or 0
+    return {"side": t["side"], "result": t["result"], "r": t.get("r"), "net_pts": t.get("net_pts"), "fees_pts": None,
+            "entry": {"ms": t["entry_ms"], "price": t.get("entry")},
+            "stop": {"price": t.get("stop"), "words": (sl or {}).get("tip")},
+            "target": None if t.get("target") is None else {"price": t["target"], "words": (tp or {}).get("tip")},
+            "exit": {"ms": t["exit_ms"], "price": t.get("exit"), "reason": reason, "words": words},
+            "held_ms": t["exit_ms"] - t["entry_ms"], "best_r": best, "worst_r": worst,
+            "session": t.get("session"), "weekday": wd, "bias": rel, "rank": rank,
+            "strategy": {"trades": n, "avg_r": round(bstats["net_r"] / n, 3) if bstats.get("net_r") is not None and n else None,
+                         "win_pct": bstats.get("win_pct")}}
+
+
+def bias_at(pair: str, trades: list[dict], conn) -> dict[int, dict]:
+    """entry ms → {"relation": with | against | wait}, from the bias record (doc 106); {} when it cannot be read."""
+    try:
+        from bots.tradegenome_sentinel.context import bias_record as br
+        snaps = br.snaps_at(pair, sorted({t["entry_ms"] for t in trades}), conn=conn)
+        return {ms: {"relation": br.relation(next((t["side"] for t in trades if t["entry_ms"] == ms), None), sn)}
+                for ms, sn in snaps.items() if sn}
+    except Exception:  # noqa: BLE001 - the card shows no bias line
+        return {}
 
 
 def backtest_trades(bt: list[dict], cut: int) -> list[dict]:
@@ -175,7 +250,7 @@ def backtest_trades(bt: list[dict], cut: int) -> list[dict]:
                     "side": "long" if t.get("side") in ("long", "buy") else "short",
                     "entry": _dec(t.get("entry")), "stop": _dec(t.get("stop")), "target": _dec(t.get("target")),
                     "exit": _dec(t.get("exit")), "result": t["status"], "r": trade_r(t), "net_pts": _f(t.get("net_pts")),
-                    "replay": None})
+                    "replay": None, "session": t.get("ses"), "exit_kind": t.get("exit_kind")})
     return sorted(out, key=lambda x: x["exit_ms"])
 
 
@@ -261,7 +336,7 @@ def grids(st_id: str, market: str) -> dict:
 
 
 def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, conn=None, answers=None,
-          get_story=story, get_bars=bars, registry=None) -> dict:
+          get_story=story, get_bars=bars, registry=None, get_bias=bias_at) -> dict:
     """Write every public file; returns what was written and what was refused (by the guard)."""
     cfg = cfg or config()
     now_ms = now_ms or int(time.time() * 1000)
@@ -291,7 +366,7 @@ def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, c
             pub = ms.get("public") or {}
             g = grids(st["id"], mk)
             rules = [{"step": r.get("step", ""), "text": r.get("text", ""), "at": r.get("at")} for r in st.get("rules") or []]
-            doc = {"kind": "strategy", "v": 3, "published_ms": now_ms, "id": st["id"], "version": str(st.get("version")),
+            doc = {"kind": "strategy", "v": 4, "published_ms": now_ms, "id": st["id"], "version": str(st.get("version")),
                    "name": st["name"], "idea": st.get("idea") or "", "timeframe": st.get("timeframe"),
                    "status": ms.get("status") or "tested",
                    "market": {"key": m.key, "name": m.name, "venue": m.venue},
@@ -332,13 +407,18 @@ def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, c
         reps = []
         wanted = doc["paper"]["trades"][-int(cfg["max_replays_per_market"]):] + \
             [t for t in doc["backtest_trades"] if t["entry_ms"]][-int(cfg["max_backtest_replays"]):]
+        todo = [t for t in wanted if not _kept(out / f"replay/{st['id']}__{mk}__{t['entry_ms']}.json", doc["version"])]
+        biases = get_bias(m.pair, todo, conn) if todo else {}
         for t in wanted:
             name = f"replay/{st['id']}__{mk}__{t['entry_ms']}.json"
-            if _kept(out / name, doc["version"]):  # a closed trade's replay never changes: built once (speed rule)
+            if t not in todo:  # a closed trade's replay never changes: built once (speed rule)
                 t["replay"] = name
                 continue
             rp = replay(conn, st["id"], m, st["engine"], st.get("timeframe") or "1M", t, cut, cfg, get_story, get_bars)
-            if rp is None or guard.check(rp, cfg):
+            if rp is None:
+                continue
+            rp["summary"] = summary(t, rp, doc["backtest_trades"], doc["backtest"], biases.get(t["entry_ms"]))
+            if guard.check(rp, cfg):
                 continue
             rp["version"], rp["format"] = doc["version"], REPLAY_FORMAT
             t["replay"] = name
@@ -351,7 +431,7 @@ def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, c
                       "timeframe": doc["timeframe"], "backtest": doc["backtest"], "paper": doc["paper"]["stats"],
                       "verdict": doc["verdict"], "random_beaten_pct": doc["random_beaten_pct"],
                       "next_session_ms": doc["next_session_ms"], "tag": doc["tag"]})
-    _write(out, "index.json", {"kind": "index", "v": 3, "published_ms": now_ms, "strategies": index})
+    _write(out, "index.json", {"kind": "index", "v": 4, "published_ms": now_ms, "strategies": index})
     return {"written": written, "refused": refused}
 
 
@@ -372,7 +452,7 @@ def _kept(p: Path, version: str) -> bool:
         d = json.loads(p.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return False
-    if d.get("v") != 3 or d.get("version") != version:
+    if d.get("v") not in (3, 4) or d.get("version") != version:
         return False
     return d.get("format") == REPLAY_FORMAT
 

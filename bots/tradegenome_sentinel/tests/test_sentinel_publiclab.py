@@ -112,7 +112,7 @@ def test_files_carry_every_field_the_contract_requires(tmp_path):
         d = json.loads(p.read_text())
         kinds.add(d["kind"])
         assert set(required[d["kind"]]) <= set(d), (p.name, set(required[d["kind"]]) - set(d))
-        assert d["v"] == 3
+        assert d["v"] == 4
         for t in [d.get("tag")] + [s.get("tag") for s in d.get("strategies", [])]:
             if t is not None:
                 assert set(tag_req) <= set(t)
@@ -145,7 +145,7 @@ def test_v2_verdict_curve_other_markets_versions_and_next_session(tmp_path):
     assert d["versions"] == [{"version": "1.0", "date": "2026-12-01", "change": "first", "current": True}]
     assert d["next_session_ms"] > NOW and d["next_session_ms"] - NOW <= DAY
     i = json.loads((tmp_path / "index.json").read_text())
-    assert i["v"] == 3 and {s["market"] for s in i["strategies"]} == {"xau", "xag"}
+    assert i["v"] == 4 and {s["market"] for s in i["strategies"]} == {"xau", "xag"}
     silver = json.loads((tmp_path / "strategy/s1__xag.json").read_text())
     assert silver["verdict"]["code"] == "did_not_hold_up" or silver["verdict"]["code"] == "lost_in_test"
 
@@ -176,7 +176,7 @@ def test_v3_every_backtest_trade_is_listed_and_the_newest_get_replays(tmp_path):
     with_replay = [t for t in d["backtest_trades"] if t["replay"]]
     assert len(with_replay) == CFG["max_backtest_replays"] and with_replay[-1] == d["backtest_trades"][-1]
     rp = json.loads((tmp_path / with_replay[0]["replay"]).read_text())
-    assert rp["v"] == 3 and rp["tf_ms"] == 180_000
+    assert rp["v"] == 4 and rp["tf_ms"] == 180_000
 
 
 def test_a_replay_is_built_once_and_reused_until_the_version_changes(tmp_path):
@@ -227,3 +227,30 @@ def test_the_story_frame_starts_and_ends_inside_the_published_bars(tmp_path):
     rp = json.loads(next((tmp_path / "replay").glob("*.json")).read_text())
     assert rp["story"]["frame"]["from_ms"] >= rp["bars"][0][0] + publish.LEAD_MS, "two hours of candles before the story starts"
     assert rp["story"]["frame"]["to_ms"] <= rp["bars"][-1][0] + 60_000
+
+
+def test_v4_each_replay_carries_the_trade_card(tmp_path):
+    """Owner 12 Dec 2026: when the story ends, people want the complete details of the trade."""
+    e = NOW - 40 * DAY
+    x = e + 3 * 3600_000
+    t = trade(e, x, status="win", ses="London", exit_kind=None)
+    t.update({"side": "long", "entry": "100", "stop": "98", "target": None, "exit": "103", "net_pts": "3", "risk_pts": "2"})
+
+    def st(market, engine, entry_ms):
+        return {"frame": {"from_ms": e - 3600_000, "to_ms": x}, "tf_ms": 900_000,
+                "steps": [{"phase": "entered", "ms": e}, {"phase": "ended", "ms": x, "text": "time exit at 20:30 IST: +1.50R"}],
+                "levels": [{"kind": "sl", "price": 98, "tip": "1.5 ATR inside the box"}]}
+
+    def bars_(conn, pair, lo, hi):
+        return [[m, "100", "104" if e <= m < x else "100.5", "99" if e <= m < x else "99.5", "101"] for m in range(lo - lo % 60_000, hi, 60_000)]
+    publish.build(now_ms=NOW, out=tmp_path, cfg=CFG, conn=object(), answers=answers([t]), get_story=st, get_bars=bars_,
+                  registry=reg(), get_bias=lambda pair, trades, conn: {e: {"relation": "with"}})
+    rp = json.loads(next((tmp_path / "replay").glob("*.json")).read_text())
+    c = rp["summary"]
+    assert c["side"] == "long" and c["result"] == "win" and c["r"] == 1.5 and c["net_pts"] == 3.0
+    assert c["entry"] == {"ms": e, "price": "100"} and c["stop"] == {"price": "98", "words": "1.5 ATR inside the box"}
+    assert c["target"] is None and c["exit"]["reason"] == "time" and "time exit" in c["exit"]["words"]
+    assert c["held_ms"] == 3 * 3600_000 and c["best_r"] == 2.0 and c["worst_r"] == -0.5
+    assert c["session"] == "London" and c["weekday"] and c["bias"] == "with the higher-timeframe trend"
+    assert c["strategy"]["trades"] == 10 and set(c) >= {"rank", "fees_pts"}
+    assert guard.check(rp, CFG) == []
