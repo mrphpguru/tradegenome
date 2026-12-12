@@ -3,6 +3,7 @@
 namespace App\Domain\PublicLab\DTOs;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
 
 /** One public strategy page (strategy/<id>__<market>.json, contract v1; v2 and v3 only add fields). */
 final readonly class LabStrategyPage
@@ -170,7 +171,7 @@ final readonly class LabStrategyPage
     /**
      * The verdict as a simple badge (owner 12 Dec 2026: ✅ / ❌ / 👀). Words stay past facts about the test, never a promise.
      *
-     * @return array{text: string, tone: string, basis: string}|null
+     * @return array{text: string, tone: string, basis: string, words: string}|null
      */
     public static function badge(?array $verdict): ?array
     {
@@ -183,14 +184,18 @@ final readonly class LabStrategyPage
             'held_up' => '✅ Held up in our test',
             'did_not_hold_up' => '❌ Did not hold up',
             'watching' => '👀 Watching on paper',
-            'only_in' => '🔸 '.$words,
-            'mixed' => '〰 '.$words,
-            'gained_in_test' => '📈 '.$words,
-            'lost_in_test' => '❌ '.$words,
-            default => $words,
+            'only_in' => '🔸 Held up only in this market',
+            'mixed' => '〰 Mixed result',
+            'gained_in_test' => '📈 Gained after fees',
+            'lost_in_test' => '📉 Lost after fees',
+            default => Str::limit($words, 32),
         };
+        if (! empty($verdict['short']) && mb_strlen((string) $verdict['short']) <= 40) {
+            $text = (string) $verdict['short'];
+        }
+        $long = in_array($code, ['held_up', 'did_not_hold_up', 'watching'], true) ? '' : $words;
 
-        return ['text' => $text, 'tone' => self::tone($code), 'basis' => (string) ($verdict['basis'] ?? '')];
+        return ['text' => $text, 'tone' => self::tone($code), 'basis' => (string) ($verdict['basis'] ?? ''), 'words' => $long];
     }
 
     /** Rupees the Indian way (₹1,00,000), whole rupees: the ₹1 lakh what-if is a past test, never a forecast. */

@@ -24,18 +24,6 @@
             </div>
             <h1 id="t">{{ $page->name }}</h1>
             @if ($page->idea)<p class="m2">{{ $page->idea }}</p>@endif
-            @if ($page->gallery !== [])
-                @php($first = $page->pictureStory()['slides'][0])
-                @php($pic = fn ($f) => route('publiclab.picture', ['market' => $page->marketKey, 'id' => $page->id, 'file' => basename($f)]))
-                <a class="lab-hero" href="{{ route('publiclab.pictures', ['market' => $page->marketKey, 'id' => $page->id]) }}">
-                    @if ($guessed && $page->cover)
-                        <img src="{{ route('publiclab.cover', ['market' => $page->marketKey, 'id' => $page->id, 'size' => 'og']) }}" width="1200" height="630" alt="{{ $page->name }}: cover">
-                    @else
-                        <img class="lt" src="{{ $pic($first['light']) }}" width="800" height="450" alt="A past trade of this rule on the chart"><img class="dk" src="{{ $pic($first['dark']) }}" width="800" height="450" alt="A past trade of this rule on the chart">
-                    @endif
-                    <span>▶ See the rule in {{ count($page->gallery) }} pictures</span>
-                </a>
-            @endif
 
             <div class="lab-row lab-between">
                 <x-tg.lab-tag :tag="$page->tag" :until="$page->shownUntil" />
@@ -51,6 +39,9 @@
                     <span class="lab-badge no">▼ Lost in the test · {{ sprintf('%+.1f R', $bt->netR) }}</span>
                 @endif
             </div>
+            @if ($guessed && $page->verdict && ($badge['words'] || $badge['basis']))
+                <p class="m3 lab-basis">{{ collect([$badge['words'], $badge['basis']])->filter()->implode(' · ') }}</p>
+            @endif
 
             <div class="lab-stats {{ $guessed ? '' : 'locked' }}" @unless ($guessed) aria-hidden="true" @endunless>
                 <div class="lab-stat"><div class="v {{ $guessed ? (($bt->netR ?? 0) >= 0 ? 'up' : 'dn') : '' }}">{{ $guessed && $bt->netR !== null ? sprintf('%+.1f R', $bt->netR) : '±0.0 R' }}</div><div class="l">backtest, {{ $bt->trades }} trades, after fees</div></div>
@@ -98,14 +89,19 @@
                     <div class="m3">Its paper trade appears here {{ $page->tag->lagDays }} {{ \Illuminate\Support\Str::plural('day', $page->tag->lagDays) }} after it closes.</div></section>
             @endif
             <div class="lab-tiles">
+                @if ($page->gallery !== [])
+                    @php($first = $page->pictureStory()['slides'][0])
+                    @php($pic = fn ($f) => route('publiclab.picture', ['market' => $page->marketKey, 'id' => $page->id, 'file' => basename($f)]))
+                    <a class="lab-tile lab-pic-tile" href="{{ route('publiclab.pictures', ['market' => $page->marketKey, 'id' => $page->id]) }}">
+                        <img class="lt" src="{{ $pic($first['light']) }}" width="800" height="450" alt="" loading="lazy"><img class="dk" src="{{ $pic($first['dark']) }}" width="800" height="450" alt="" loading="lazy">
+                        <b>🖼 See the rule in {{ count($page->gallery) }} pictures</b><span>Real moments from past trades: setup, entry, exit, stop, a win and a loss</span>
+                    </a>
+                @endif
                 <button type="button" class="lab-tile {{ $flagCount ? 'hot' : '' }}" data-open="rules"><b>📋 Rules we tested</b><span>{{ $page->ruleSections() ? 'Entry, stop, target, exit and risk in full' : count($page->rules).' steps' }}, fixed before testing</span>@if ($flagCount)<span class="n">{{ $flagCount }} {{ \Illuminate\Support\Str::plural('correction', $flagCount) }} under review</span>@endif</button>
                 <button type="button" class="lab-tile" data-open="backtest"><b>📈 Backtest trades</b><span>{{ count($page->backtestTrades) }} trades · {{ $withStory }} with their story on the chart</span></button>
                 <button type="button" class="lab-tile" data-open="paper"><b>📒 Paper record</b><span>n = {{ $page->paper->trades }} closed · {{ $page->tag->lagDays }} {{ \Illuminate\Support\Str::plural('day', $page->tag->lagDays) }} late</span></button>
                 <button type="button" class="lab-tile" data-open="tests"><b>🧾 Test record</b><span>{{ count($page->evidence) }} {{ \Illuminate\Support\Str::plural('check', count($page->evidence)) }} on file</span></button>
                 <button type="button" class="lab-tile" data-open="talk"><b>💬 Comments</b><span>{{ $talk['strategy'] }} on the rules · {{ $talk['trades'] }} on single trades</span></button>
-                @if ($page->gallery !== [])
-                    <a class="lab-tile" href="{{ route('publiclab.pictures', ['market' => $page->marketKey, 'id' => $page->id]) }}"><b>🖼 The rules in pictures</b><span>{{ count($page->gallery) }} real moments from past trades, swipe through</span></a>
-                @endif
                 @if ($page->whatIf && $guessed)
                     <button type="button" class="lab-tile" data-open="whatif"><b>₹ ₹1 lakh what-if</b><span>{{ \App\Domain\PublicLab\DTOs\LabStrategyPage::rupees($page->whatIf['start'] ?? 100000) }} at 1 % risk a trade, after fees · past test</span></button>
                 @endif

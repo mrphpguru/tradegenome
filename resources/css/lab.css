@@ -222,3 +222,11 @@ a.lab-tile{text-decoration:none;color:inherit}
   .lab-board .lab-thumb{width:100%;height:auto;border:1px solid var(--tg-rule);border-radius:var(--tg-r-sm)}
   .lab-board td:nth-child(2){padding-top:0.625rem}
 }
+.lab-pic-tile{grid-column:1/-1}
+.lab-pic-tile img{display:block;width:100%;height:auto;aspect-ratio:5/2;object-fit:cover;object-position:right center;border-radius:var(--tg-r-md);margin-bottom:0.375rem}
+.lab .lab-badge{font-family:var(--tg-ui);white-space:nowrap}
+.lab-basis{margin:0.25rem 0 0;font-size:0.75rem}
+.lab-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%}.lab-chips::-webkit-scrollbar{display:none}.lab-chips .lab-btn{flex:none}
+.lab-num b{font-weight:600;font-size:0.9375rem}.lab-num small{color:var(--tg-ink-3);font-size:0.75rem}
+.lab-ph{display:none;color:var(--tg-ink-3);font-size:0.75rem}
+@media (max-width:40rem){.lab-ph{display:inline}}

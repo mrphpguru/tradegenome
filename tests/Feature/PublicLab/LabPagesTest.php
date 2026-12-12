@@ -148,7 +148,7 @@ class LabPagesTest extends TestCase
         $id = (string) Str::uuid();
         Livewire::withCookie(Visitor::COOKIE, $id)->test(StrategyPage::class, ['market' => 'gold', 'id' => 'asiafvg'])->assertDontSee('₹1 lakh what-if');
         Livewire::withCookie(Visitor::COOKIE, $id)->test(StrategyPage::class, ['market' => 'gold', 'id' => 'asiafvg'])->call('guess', true)
-            ->assertSee('🔸 Held up only on gold')->assertSee('₹1 lakh what-if')->assertSee('₹1,24,000')->assertSee('+₹24,000')->assertSee('Past test, not a forecast.');
+            ->assertSee('🔸 Held up only in this market')->assertSee('Held up only on gold')->assertSee('₹1 lakh what-if')->assertSee('₹1,24,000')->assertSee('+₹24,000')->assertSee('Past test, not a forecast.');
     }
 
     public function test_rule_pictures_show_under_their_part_and_only_listed_files_are_served(): void
@@ -172,7 +172,7 @@ class LabPagesTest extends TestCase
             ->assertSee('Same rule: one win, one loss')->assertSee('4 of 4')
             ->assertSee('property="og:image"', false)->assertSee('/lab/cover/gold/asiafvg/og', false);
         $this->get('/lab/nifty/orb/pictures')->assertNotFound();
-        $this->get('/lab/gold/asiafvg')->assertOk()->assertSee('See the rule in 3 pictures')->assertSee('/lab/gold/asiafvg/pictures', false)
+        $this->get('/lab/gold/asiafvg')->assertOk()->assertSee('See the rule in 3 pictures')->assertDontSee('lab-hero', false)->assertSee('/lab/gold/asiafvg/pictures', false)
             ->assertSee('property="og:title"', false);
     }
 

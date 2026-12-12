@@ -14,7 +14,7 @@
         <section class="lab-card" aria-labelledby="lb">
             <div class="lab-row lab-between">
                 <h2 id="lb">Leaderboard · net R after fees</h2>
-                <div class="lab-row" role="group" aria-label="Market">
+                <div class="lab-row lab-chips" role="group" aria-label="Market">
                     <button type="button" class="lab-btn" wire:click="$set('market', '')" aria-pressed="{{ $market === '' ? 'true' : 'false' }}">All</button>
                     @foreach ($markets as $m => $label)
                         <button type="button" class="lab-btn" wire:click="$set('market', '{{ $m }}')" aria-pressed="{{ $market === $m ? 'true' : 'false' }}">{{ $label }}</button>
@@ -30,13 +30,14 @@
                         @foreach ($rows as $s)
                             @php($seen = in_array($s->key(), $guessed, true))
                             <tr>
-                                <td class="lab-cover-cell">@if ($s->coverThumb)<a href="{{ route('publiclab.strategy', ['market' => $s->market, 'id' => $s->id]) }}" tabindex="-1" aria-hidden="true"><img class="lab-thumb{{ $seen ? '' : ' locked' }}" src="{{ route('publiclab.cover', ['market' => $s->market, 'id' => $s->id, 'size' => 'thumb']) }}" width="480" height="252" loading="lazy" alt=""></a>@endif</td>
+                                <td class="lab-cover-cell">@if ($s->coverThumb)<a href="{{ route('publiclab.strategy', ['market' => $s->market, 'id' => $s->id]) }}" tabindex="-1" aria-hidden="true"><img class="lab-thumb{{ $seen ? '' : ' locked' }}" src="{{ route('publiclab.cover', ['market' => $s->market, 'id' => $s->id, 'size' => 'thumb', 'v' => $publishedAt?->getTimestamp()]) }}" width="480" height="270" loading="lazy" alt=""></a>@endif</td>
                                 <td><a href="{{ route('publiclab.strategy', ['market' => $s->market, 'id' => $s->id]) }}">{{ $s->name }}</a><br><span class="m3">{{ $s->marketLabel() }}@if ($s->timeframe) · {{ $s->timeframe }}@endif</span></td>
                                 @if ($seen)
-                                    <td class="r mono {{ ($s->backtest->netR ?? 0) >= 0 ? 'up' : 'dn' }}">{{ $s->backtest->netR === null ? '—' : sprintf('%+.1f R', $s->backtest->netR) }} <span class="m3">n = {{ $s->backtest->trades }}</span>@if ($s->verdict)<br>@php($badge = \App\Domain\PublicLab\DTOs\LabStrategyPage::badge($s->verdict))<span class="lab-badge {{ $badge['tone'] }}">{{ $badge['text'] }}</span>@endif</td>
-                                    <td class="r mono">{{ $s->paper->netR === null ? '—' : sprintf('%+.1f R', $s->paper->netR) }} <span class="m3">n = {{ $s->paper->trades }}</span></td>
+                                    @php($badge = $s->verdict ? \App\Domain\PublicLab\DTOs\LabStrategyPage::badge($s->verdict) : null)
+                                    <td class="r lab-num"><span class="lab-ph">Backtest </span><b class="mono {{ ($s->backtest->netR ?? 0) >= 0 ? 'up' : 'dn' }}">{{ $s->backtest->netR === null ? '—' : sprintf('%+.1f', $s->backtest->netR) }}</b><small> R · {{ $s->backtest->trades }} trades</small>@if ($badge)<br><span class="lab-badge {{ $badge['tone'] }}" title="{{ collect([$badge['words'], $badge['basis']])->filter()->implode(' · ') }}">{{ $badge['text'] }}</span>@endif</td>
+                                    <td class="r lab-num">@if ($s->paper->trades > 0 && $s->paper->netR !== null)<span class="lab-ph">Paper </span><b class="mono">{{ sprintf('%+.1f', $s->paper->netR) }}</b><small> R · {{ $s->paper->trades }} {{ \Illuminate\Support\Str::plural('trade', $s->paper->trades) }}</small>@else<span class="m3">Paper: no trades yet</span>@endif</td>
                                 @else
-                                    <td class="r" colspan="2"><a class="lab-chip" href="{{ route('publiclab.strategy', ['market' => $s->market, 'id' => $s->id]) }}">🔒 Guess first</a> <span class="m3">n = {{ $s->backtest->trades }}</span></td>
+                                    <td class="r" colspan="2"><a class="lab-chip" href="{{ route('publiclab.strategy', ['market' => $s->market, 'id' => $s->id]) }}">🔒 Guess first</a> <span class="m3">{{ $s->backtest->trades }} trades tested</span></td>
                                 @endif
                                 <td><x-tg.lab-tag :tag="$s->tag" /></td>
                             </tr>
