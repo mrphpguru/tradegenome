@@ -303,7 +303,7 @@ timeframes scroll sideways; Play, speed and 📋 Details stay fixed on the right
 pulses four times and a "The full trade is here" pointer sits under it; the result strip on the chart opens the card
 too. Play or opening the card clears the highlight.
 
-### 8.6 · Page side for contract v5 (12 Dec 2026, owner 18:25 IST: "go with your recommendation … entry exit risk target
+### 8.6a · Page side for contract v5 (12 Dec 2026, owner 18:25 IST: "go with your recommendation … entry exit risk target
 etc must be in details")
 
 - **Rule sheet in full:** `rules[].part` (idea, market_time, setup, entry, stop, target, management, exit, risk, filters,
@@ -336,7 +336,7 @@ target etc must be in details". Publisher side (page side: coordinator, f98f2f3b
 - **Verdict `watching`**: no closed backtest trades yet but the paper record runs → "Watching on paper".
 - Format-5 replays get `what_if_1` added in place (no story call); format 6.
 
-### 8.7 · Page side for contract v6: the rules in pictures (12 Dec 2026, owner 18:47 IST "image speak louder")
+### 8.7a · Page side for contract v6: the rules in pictures (12 Dec 2026, owner 18:47 IST "image speak louder")
 
 - Trade page `?shot=1&at=<ms>&theme=light|dark`: the chart alone (no header, toolbar, panel, strip, signpost), clock at
   `at` with the story drawn up to it, last ~48 candles in view; `body[data-shot-ready="1"]` once drawn. Without
