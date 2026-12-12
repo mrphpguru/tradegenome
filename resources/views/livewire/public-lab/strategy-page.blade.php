@@ -132,7 +132,7 @@
             <p class="m2">If someone had followed every backtest trade from {{ $W::rupees($page->whatIf['start'] ?? 100000) }}, risking a share of the balance on each trade, after fees and slippage:</p>
             <div class="lab-whatif" role="radiogroup" aria-label="Risk a trade">
                 @foreach ($page->whatIf['choices'] ?? [] as $i => $c)
-                    <input type="radio" name="wi" id="wi-{{ $i }}" @checked(abs(($c['risk_pct'] ?? 0) - 1.0) < 0.001)>
+                    <input type="radio" name="wi" id="wi-{{ $i }}" @checked(abs(($c['risk_pct'] ?? 0) - (float) ($page->whatIf['default_risk_pct'] ?? 1.0)) < 0.001)>
                     <label for="wi-{{ $i }}">{{ rtrim(rtrim(number_format((float) $c['risk_pct'], 1), '0'), '.') }} % a trade</label>
                 @endforeach
                 @foreach ($page->whatIf['choices'] ?? [] as $i => $c)
@@ -140,6 +140,7 @@
                         <b class="mono {{ ($c['end'] ?? 0) >= ($page->whatIf['start'] ?? 100000) ? 'up' : 'dn' }}">{{ $W::rupees($c['end'] ?? null) }}</b>
                         <span class="m2">would have been the balance after {{ $page->backtest->trades }} trades <span class="nw">({{ $W::rupees(($c['end'] ?? 0) - ($page->whatIf['start'] ?? 100000), true) }})</span></span>
                         @isset($c['max_drawdown_pct'])<span class="m3">Deepest fall from a high on the way: {{ number_format((float) $c['max_drawdown_pct'], 1) }} %</span>@endisset
+                        @if (! empty($c['worst_month']))<span class="m3">Weakest month: {{ $c['worst_month']['month'] }} ({{ sprintf('%+.1f', (float) $c['worst_month']['change_pct']) }} %)</span>@endif
                     </div>
                 @endforeach
             </div>

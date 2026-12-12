@@ -32,7 +32,7 @@ trait LabFixtures
             'rules' => [['part' => 'setup', 'text' => 'Mark the Asia box high and low.', 'at' => '2:05'], ['part' => 'entry', 'text' => 'Limit order at the fair value gap after the sweep.'],
                 ['part' => 'stop', 'text' => 'Stop 1 point beyond the sweep wick.'], ['part' => 'target', 'text' => 'Target the other side of the box, about 2 R.'],
                 ['part' => 'exit', 'text' => 'Out at the stop, the target or 16:00 London.'], ['part' => 'risk', 'text' => '1 R a trade, one trade a day.'], ['part' => 'costs', 'text' => 'Fees 0.05 % a side, slippage 0.1 point.']],
-            'what_if' => ['start' => 100000, 'label' => 'Past test, not a forecast.', 'choices' => [['risk_pct' => 0.5, 'end' => 111500, 'max_drawdown_pct' => 3.1], ['risk_pct' => 1.0, 'end' => 124000, 'max_drawdown_pct' => 6.0], ['risk_pct' => 2.0, 'end' => 151200, 'max_drawdown_pct' => 11.8]]],
+            'what_if' => ['start' => 100000, 'label' => 'Past test, not a forecast.', 'choices' => [['risk_pct' => 0.5, 'end' => 111500, 'max_drawdown_pct' => 3.1], ['risk_pct' => 1.0, 'end' => 124000, 'max_drawdown_pct' => 6.0], ['risk_pct' => 2.0, 'end' => 151200, 'max_drawdown_pct' => 11.8, 'worst_month' => ['month' => 'Mar 2026', 'change_pct' => -7.4]]]],
             'evidence' => [['period' => '2026 Jan–Dec', 'result' => '48 trades, +22.0 R after fees']],
             'backtest' => $bt,
             'paper' => ['stats' => ['trades' => 2, 'wins' => 1, 'win_pct' => 50.0, 'net_r' => 1.1, 'worst_losing_streak' => 1, 'fees_included' => true],
@@ -46,7 +46,7 @@ trait LabFixtures
             'still_fails_if' => [['change' => '3 min', 'trades' => 60, 'net_r' => -4.0, 'random_beaten_pct' => 40.0]],
             'try_it' => null, 'next_session_ms' => 1765500000000,
             'backtest_trades' => [
-                ['entry_ms' => 1760000000000, 'exit_ms' => 1760003600000, 'side' => 'long', 'entry' => '4100', 'stop' => '4092', 'target' => null, 'exit' => '4120', 'result' => 'win', 'r' => 2.4, 'net_pts' => 19.6, 'replay' => 'replay/asiafvg__gold__1760000000000.json', 'what_if_1' => ['before' => 100000, 'after' => 102400, 'pnl' => 2400]],
+                ['entry_ms' => 1760000000000, 'exit_ms' => 1760003600000, 'side' => 'long', 'entry' => '4100', 'stop' => '4092', 'target' => null, 'exit' => '4120', 'result' => 'win', 'r' => 2.4, 'net_pts' => 19.6, 'replay' => 'replay/asiafvg__gold__1760000000000.json', 'what_if_1' => ['before' => 100000, 'after' => 102400, 'change' => 2400]],
                 ['entry_ms' => 1760100000000, 'exit_ms' => 1760103600000, 'side' => 'short', 'entry' => '4150', 'stop' => '4158', 'target' => null, 'exit' => '4158', 'result' => 'loss', 'r' => -1.05, 'net_pts' => -8.4, 'replay' => null],
                 ['entry_ms' => null, 'exit_ms' => 1760203600000, 'side' => 'short', 'entry' => null, 'stop' => null, 'target' => null, 'exit' => null, 'result' => 'loss', 'r' => -1.0, 'net_pts' => null, 'replay' => null],
             ],

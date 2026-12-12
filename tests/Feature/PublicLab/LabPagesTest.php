@@ -123,7 +123,7 @@ class LabPagesTest extends TestCase
         $this->assertSame(['n' => 1, 'of' => 2], $card['rank']);
         $this->assertSame('4100', $card['trade']['entry']);
         $this->assertSame(1760003600000, $card['trade']['exit_ms']);
-        $this->assertSame(2400, $card['trade']['what_if_1']['pnl']);
+        $this->assertSame(2400, $card['trade']['what_if_1']['change']);
         $this->assertStringEndsWith('/lab/gold/asiafvg/trade/1764900000000', $card['next']);
     }
 
