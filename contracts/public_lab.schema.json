@@ -193,7 +193,8 @@
       2,
       3,
       4,
-      5
+      5,
+      6
      ]
     },
     "published_ms": {
@@ -289,7 +290,8 @@
       2,
       3,
       4,
-      5
+      5,
+      6
      ]
     },
     "published_ms": {
@@ -638,6 +640,64 @@
        }
       }
      }
+    },
+    "gallery": {
+     "type": "array",
+     "description": "v6 (doc 111 §8.7): rule pictures, the lab's trade page frozen at one story moment of a real backtest trade (public replay), WebP in both themes",
+     "items": {
+      "type": "object",
+      "required": [
+       "part",
+       "caption",
+       "entry_ms",
+       "at_ms",
+       "result",
+       "light",
+       "dark",
+       "w",
+       "h"
+      ],
+      "properties": {
+       "part": {
+        "enum": [
+         "setup",
+         "entry",
+         "management",
+         "target",
+         "exit",
+         "stop"
+        ]
+       },
+       "caption": {
+        "type": "string"
+       },
+       "entry_ms": {
+        "type": "integer"
+       },
+       "at_ms": {
+        "type": "integer"
+       },
+       "result": {
+        "enum": [
+         "win",
+         "loss"
+        ]
+       },
+       "light": {
+        "type": "string",
+        "description": "gallery/<id>__<market>/<n>-light.webp"
+       },
+       "dark": {
+        "type": "string"
+       },
+       "w": {
+        "type": "integer"
+       },
+       "h": {
+        "type": "integer"
+       }
+      }
+     }
     }
    }
   },
@@ -664,7 +724,8 @@
       2,
       3,
       4,
-      5
+      5,
+      6
      ]
     },
     "id": {

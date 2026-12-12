@@ -336,6 +336,19 @@ target etc must be in details". Publisher side (page side: coordinator, f98f2f3b
 - **Verdict `watching`**: no closed backtest trades yet but the paper record runs → "Watching on paper".
 - Format-5 replays get `what_if_1` added in place (no story call); format 6.
 
+### 8.7 · Contract v6: rule pictures (12 Dec 2026, owner "put some real image as gallery … image speak louder")
+
+`nice -n 19 python -m bots.tradegenome_sentinel.publiclab gallery` (off the live path, once per strategy version;
+then a build). Per strategy x market, from its public backtest replays: the biggest win and the stop-out nearest −1 R.
+Pictures: setup (the setup-ready step), entry (+3 candles), management (first stop move, trailing rules), target or
+exit (+3 candles after the exit) from the win, stop from the loss. Each = the lab's own trade page in shot mode
+(`/lab/<m>/<id>/trade/<entry ms>?shot=1&at=<ms>&theme=light|dark`, page side by the coordinator), captured by
+`publiclab/shots.cjs` (Playwright, 1200x675 at 2x, WebP 0.8 via Chromium's canvas encoder), saved to
+`public/gallery/<id>__<market>/<n>-{light,dark}.webp` + `gallery.json` (version, items). The publisher copies the items
+into the strategy file `gallery[] = {part, caption, entry_ms, at_ms, result, light, dark, w, h}` only while the
+manifest's version is current and every file exists. Captions come from the engine's story words + the date and pass
+the words guard. A failed capture writes no manifest. Same lag as every public item (the replays already obey it).
+
 ## 9 · Built: wave 1, Laravel side (11 Dec 2026)
 
 Mockup 111 v2 (owner 11 Dec: "no need to make so long page, use modern pop up, model, side drawer"): the answer on

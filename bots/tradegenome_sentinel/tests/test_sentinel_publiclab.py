@@ -326,9 +326,63 @@ def test_v5_trades_and_the_trade_card_carry_the_what_if(tmp_path):
     assert doc["paper"]["what_if"]["choices"][1]["end"] == 102_000  # +2R at 1 %
     assert doc["paper"]["trades"][0]["what_if_1"] == {"before": 100_000, "after": 102_000, "change": 2_000}
     rp = json.loads(next((tmp_path / "replay").glob("*.json")).read_text())
-    assert rp["v"] == 5 and rp["summary"]["what_if_1"]["change"] == 2_000 and guard.check(doc, CFG) == []
+    assert rp["v"] == publish.V and rp["summary"]["what_if_1"]["change"] == 2_000 and guard.check(doc, CFG) == []
 
 
 def test_v5_watching_on_paper_when_no_backtest_yet():
     assert publish.verdict(None, None, None, {}, [], paper_trades=3)["code"] == "watching"
     assert publish.verdict(None, None, None, {}, [])["code"] == "mixed"
+
+
+def _gallery_fixture(tmp_path):
+    """A published strategy with one trailing win and one stop-out, each with its replay."""
+    from bots.tradegenome_sentinel.publiclab import gallery  # noqa: F401
+    e1, e2 = NOW - 50 * DAY, NOW - 45 * DAY
+    bars_ = lambda e: [[e - 3600_000 + i * 60_000, "1", "1", "1", "1"] for i in range(400)]
+    win = {"entry_ms": e1, "exit_ms": e1 + 3 * 3600_000, "result": "win", "r": 2.2, "replay": "replay/s1__xau__1.json"}
+    loss = {"entry_ms": e2, "exit_ms": e2 + 600_000, "result": "loss", "r": -1.05, "replay": "replay/s1__xau__2.json"}
+    rw = {"tf_ms": 900_000, "bars": bars_(e1), "summary": {"exit": {"reason": "trail"}},
+          "story": {"steps": [{"ms": e1 - 900_000, "phase": "pending", "text": "the 15M close broke the flat line"},
+                              {"ms": e1, "phase": "entered", "text": "entry 100, SL 98"},
+                              {"ms": e1 + 3600_000, "phase": "entered", "sl": "100.1", "text": "+1R reached: SL to entry + 1"},
+                              {"ms": e1 + 3 * 3600_000, "phase": "ended", "text": "trailing SL hit at 104: +2.20R"}]}}
+    rl = {"tf_ms": 900_000, "bars": bars_(e2), "summary": {"exit": {"reason": "stop"}},
+          "story": {"steps": [{"ms": e2, "phase": "entered", "text": "entry 100"},
+                              {"ms": e2 + 600_000, "phase": "ended", "text": "SL hit at 98: -1.05R"}]}}
+    for name, d in (("replay/s1__xau__1.json", rw), ("replay/s1__xau__2.json", rl)):
+        publish._write(tmp_path, name, d)
+    publish._write(tmp_path, "strategy/s1__xau.json", {"version": "1.0", "backtest_trades": [win, loss]})
+    publish._write(tmp_path, "index.json", {"strategies": [{"id": "s1", "market": "xau"}]})
+    return e1, e2
+
+
+def test_v6_gallery_pictures_each_rule_part_from_real_trades(tmp_path):
+    """Owner 12 Dec 2026: "put some real image as gallery to understand the rule"."""
+    from bots.tradegenome_sentinel.publiclab import gallery
+    e1, e2 = _gallery_fixture(tmp_path)
+    seen = []
+
+    def cap(jobs):
+        seen.extend(jobs)
+        for j in jobs:
+            Path(j["path"]).parent.mkdir(parents=True, exist_ok=True)
+            Path(j["path"]).write_bytes(b"RIFF")
+        return [{"path": j["path"], "ok": True} for j in jobs]
+    r = gallery.run(out=tmp_path, cfg=CFG, cap=cap)
+    assert r["done"] == ["s1__xau"] and r["failed"] == []
+    items = publish.gallery_items(tmp_path, "s1__xau", "1.0")
+    assert [i["part"] for i in items] == ["setup", "entry", "management", "exit", "stop"]
+    assert items[0]["at_ms"] == e1 - 900_000 and items[1]["at_ms"] == e1 + 3 * 900_000
+    assert items[-1]["result"] == "loss" and items[-1]["entry_ms"] == e2 and items[-1]["caption"].startswith("Stop loss: SL hit at 98")
+    assert all(i["caption"].endswith(".") and i["w"] == 1200 for i in items)
+    assert len(seen) == 10 and all("?shot=1&at=" in j["url"] and ("theme=light" in j["url"] or "theme=dark" in j["url"]) for j in seen)
+    assert guard.check({"g": items}, CFG) == []
+    assert gallery.run(out=tmp_path, cfg=CFG, cap=cap)["kept"] == ["s1__xau"], "once per version"
+    assert publish.gallery_items(tmp_path, "s1__xau", "2.0") == [], "a new version needs new pictures"
+
+
+def test_v6_a_failed_capture_writes_no_manifest(tmp_path):
+    from bots.tradegenome_sentinel.publiclab import gallery
+    _gallery_fixture(tmp_path)
+    r = gallery.run(out=tmp_path, cfg=CFG, cap=lambda jobs: [{"path": j["path"], "ok": False, "error": "timeout"} for j in jobs])
+    assert r["failed"] and not (tmp_path / "gallery/s1__xau/gallery.json").exists()

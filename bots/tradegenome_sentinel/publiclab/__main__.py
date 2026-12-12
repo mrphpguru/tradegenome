@@ -3,6 +3,7 @@
     python -m bots.tradegenome_sentinel.publiclab build   write the files once (storage/bot-sentinel/public)
     python -m bots.tradegenome_sentinel.publiclab run     the job: rebuild when a strategy's numbers or the registry change,
                                                           and once an hour (the lag window moves on by itself)
+    nice -n 19 python -m bots.tradegenome_sentinel.publiclab gallery   rule pictures (doc 111 §8.7), then a build
 """
 from __future__ import annotations
 
@@ -39,6 +40,12 @@ def run() -> None:
 def main(argv: list[str]) -> int:
     if argv[:1] == ["build"]:
         print(json.dumps(publish.build(), ensure_ascii=False, indent=1))
+        return 0
+    if argv[:1] == ["gallery"]:
+        from bots.tradegenome_sentinel.publiclab import gallery
+        print(json.dumps(gallery.run(force="--force" in argv), ensure_ascii=False, indent=1, default=str))
+        r = publish.build()
+        print(json.dumps({"written": len(r["written"]), "refused": r["refused"]}, ensure_ascii=False))
         return 0
     if argv[:1] == ["run"]:
         run()
