@@ -234,3 +234,5 @@ a.lab-tile{text-decoration:none;color:inherit}
 @media (max-width:40rem){.lab-ph{display:inline}}
 @media (max-width:40rem){.lab .lab-badge{white-space:normal;max-width:100%}}
 .lab-tile.lab-pic-tile{padding:0.5rem}.lab-pic-tile b,.lab-pic-tile span{padding:0 0.25rem}
+.lab-prose{max-width:46rem}.lab-prose h1{margin:0 0 0.25rem}.lab-prose h2{font-size:1rem;margin:1.25rem 0 0.375rem}.lab-prose p,.lab-prose li{line-height:1.6}.lab-prose ul{padding-left:1.25rem}
+.lab-links{display:inline}.lab-links a{color:var(--tg-ink-2)}

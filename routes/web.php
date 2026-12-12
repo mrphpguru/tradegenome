@@ -40,6 +40,7 @@ use App\Livewire\Market\PriceTerminal;
 use App\Livewire\Market\ReplayCursor;
 use App\Livewire\PublicLab\LabHome as PublicLabHome;
 use App\Livewire\PublicLab\StrategyPage as PublicLabStrategyPage;
+use App\Livewire\PublicLab\InfoPage as PublicLabInfoPage;
 use App\Livewire\PublicLab\StrategyPictures as PublicLabStrategyPictures;
 use App\Livewire\PublicLab\TradeStory as PublicLabTradeStory;
 use Illuminate\Support\Facades\Route;
@@ -397,6 +398,7 @@ require __DIR__.'/auth.php';
 // limited per visitor and per address in Livewire/PublicLab/Concerns/LimitsVisitorWrites.
 Route::prefix('lab')->name('publiclab.')->middleware('throttle:600,1')->group(function () {
     Route::get('/', PublicLabHome::class)->name('home');
+    Route::get('/about/{page}', PublicLabInfoPage::class)->whereIn('page', ['privacy', 'terms', 'contact'])->name('info');
     Route::get('/img/{market}/{id}/{file}', LabPictureController::class)->where('file', '[a-z0-9_-]+\.webp')->name('picture');
     Route::get('/cover/{market}/{id}/{size}', [LabPictureController::class, 'cover'])->whereIn('size', ['og', 'thumb'])->name('cover');
     Route::get('/weekly/{week}.jpg', [LabPictureController::class, 'weekly'])->where('week', '[0-9]{4}-W[0-9]{2}')->name('weekly');

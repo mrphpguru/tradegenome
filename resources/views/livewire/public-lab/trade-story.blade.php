@@ -67,5 +67,5 @@
 
     <x-tg.lab-overlay id="tradecard" title="Trade details" kind="drawer" :static="true"><div id="lab-card" aria-live="polite"></div></x-tg.lab-overlay>
 
-    <footer class="lab-foot"><x-tg.lab-tag :tag="$page->tag" :until="$page->shownUntil" /> {{ $page->tag->disclaimer }} The story is the strategy's own record of the trade, as its rule saw it. Charts: <a href="https://www.tradingview.com/" rel="noopener" target="_blank">TradingView Lightweight Charts</a>.</footer>
+    <footer class="lab-foot"><x-tg.lab-tag :tag="$page->tag" :until="$page->shownUntil" /> {{ $page->tag->disclaimer }} The story is the strategy's own record of the trade, as its rule saw it. Charts: <a href="https://www.tradingview.com/" rel="noopener" target="_blank">TradingView Lightweight Charts</a>. <x-tg.lab-links /></footer>
 </div>

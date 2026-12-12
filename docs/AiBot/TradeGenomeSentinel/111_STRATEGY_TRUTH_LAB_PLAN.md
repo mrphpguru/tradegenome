@@ -568,3 +568,11 @@ to everyone (lab-only mode; `APP_URL` = that address until the domain). The priv
 `/root/nginx-tradegenome-private-20261212.conf`. Checked from the T40 (outside the server), Pixel 5 + 1366, light + dark,
 before + after the guess: /lab, strategy, pictures, trade 200, 0 errors, no sideways scroll; /admin/journal and
 /internal/sentinel/strategies 404. Still before the domain: privacy notice + terms, the lawyer's check (§6), HTTPS.
+
+**10.7 · Privacy, terms and contact pages (12 Dec 2026).** `/lab/about/privacy`, `/lab/about/terms`,
+`/lab/about/contact` (Livewire `PublicLab\InfoPage`, views `info-*.blade.php`), linked from every lab footer
+(`<x-tg.lab-links />`) and the ☰ menu; open under `PUBLIC_SITE_ONLY`. Privacy lists what is kept (visitor cookie,
+what visitors send, theme in the browser, server logs ≤14 days) and what is never done. Terms = education only,
+past results, no advice, takedown route. The contact email comes from `PUBLIC_LAB_CONTACT_EMAIL` (owner to give
+it; until then the page shows the takedown steps without an address). Forbidden-words test covers the three pages.
+Still before the domain: lawyer's check (§6), HTTPS.

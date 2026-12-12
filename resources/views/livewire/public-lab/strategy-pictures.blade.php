@@ -55,5 +55,5 @@
         <a class="lab-btn pri" href="{{ $back }}">📋 The full rules and the test</a>
         <button type="button" class="lab-btn" data-copy="{{ route('publiclab.pictures', ['market' => $page->marketKey, 'id' => $page->id]) }}">↗ Copy link</button>
     </div>
-    <footer class="lab-foot"><x-tg.lab-tag :tag="$page->tag" :until="$page->shownUntil" /> {{ $page->tag->disclaimer }} Pictures are past trades drawn from the published data; they show how the rule works, not what comes next.</footer>
+    <footer class="lab-foot"><x-tg.lab-tag :tag="$page->tag" :until="$page->shownUntil" /> {{ $page->tag->disclaimer }} Pictures are past trades drawn from the published data; they show how the rule works, not what comes next. <x-tg.lab-links /></footer>
 </div>

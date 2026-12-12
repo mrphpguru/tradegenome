@@ -114,7 +114,7 @@
             </div>
         </div>
     </main>
-    <footer class="lab-foot">{{ $page->tag->disclaimer }} Results are past tests of the rules exactly as written here. We test rules as written, never judge people: a creator can ask us to remove their quote and link.</footer>
+    <footer class="lab-foot">{{ $page->tag->disclaimer }} Results are past tests of the rules exactly as written here. We test rules as written, never judge people: a creator can ask us to remove their quote and link. <x-tg.lab-links /></footer>
 
     {{-- guess first (doc 111 §3.1) --}}
     <x-tg.lab-overlay id="guess" title="Guess first: does it hold up?" kind="pop">

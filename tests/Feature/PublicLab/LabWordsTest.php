@@ -55,6 +55,9 @@ class LabWordsTest extends TestCase
         $this->assertClean($this->get('/lab')->getContent(), '/lab');
         $this->assertClean($this->get('/lab?open=queue')->getContent(), '/lab queue');
         $this->assertClean($this->get('/lab/nifty/orb')->getContent(), '/lab/nifty/orb');
+        foreach (['privacy', 'terms', 'contact'] as $page) {
+            $this->assertClean($this->get('/lab/about/'.$page)->getContent(), '/lab/about/'.$page);
+        }
 
         $me = (string) Str::uuid();
         Livewire::withCookie(Visitor::COOKIE, $me)->test(StrategyPage::class, ['market' => 'gold', 'id' => 'asiafvg'])->call('guess', true);

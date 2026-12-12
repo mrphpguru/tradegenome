@@ -47,7 +47,7 @@
             @endif
         </section>
     </main>
-    <footer class="lab-foot">{{ config('public_lab.disclaimer') }} We test rules as written, never judge people.</footer>
+    <footer class="lab-foot">{{ config('public_lab.disclaimer') }} We test rules as written, never judge people. <x-tg.lab-links /></footer>
 
     <x-tg.lab-overlay id="queue" title="Request a test + vote">
         <form wire:submit="requestTest">

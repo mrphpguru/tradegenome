@@ -50,6 +50,18 @@ class PublicSiteOnlyTest extends TestCase
         $this->actingAs($owner)->get('/admin/journal')->assertNotFound();
     }
 
+    public function test_privacy_terms_and_contact_pages_are_public_and_linked_from_every_footer(): void
+    {
+        config(['public_lab.site_only' => true, 'public_lab.contact_email' => 'lab@example.test']);
+
+        $this->get('/lab/about/privacy')->assertOk()->assertSee('Privacy');
+        $this->get('/lab/about/terms')->assertOk()->assertSee('Terms');
+        $this->get('/lab/about/contact')->assertOk()->assertSee('lab@example.test');
+        $this->get('/lab/about/cookies')->assertNotFound();
+        $this->get('/lab')->assertOk()->assertSee('/lab/about/privacy', false)->assertSee('/lab/about/contact', false);
+        $this->get('/lab/gold/asiafvg')->assertOk()->assertSee('/lab/about/terms', false);
+    }
+
     public function test_off_by_default_so_the_t40_is_unchanged(): void
     {
         $this->get('/')->assertRedirect('/admin/dashboard');

@@ -23,6 +23,9 @@
         <a class="lab-btn" href="{{ route('publiclab.home') }}">🏆 Leaderboard</a>
         <a class="lab-btn" href="{{ route('publiclab.home', ['open' => 'queue']) }}">🗳 Request a test</a>
         <button type="button" class="lab-btn" data-open="how">How we test</button>
+        <a class="lab-btn" href="{{ route('publiclab.info', ['page' => 'privacy']) }}">Privacy</a>
+        <a class="lab-btn" href="{{ route('publiclab.info', ['page' => 'terms']) }}">Terms</a>
+        <a class="lab-btn" href="{{ route('publiclab.info', ['page' => 'contact']) }}">Contact and takedown</a>
     </div>
 </x-tg.lab-overlay>
 
