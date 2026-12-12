@@ -288,6 +288,11 @@ VERDICT_WORDS = {
 }
 
 
+VERDICT_SHORT = {"held_up": "✅ Held up in our test", "did_not_hold_up": "❌ Did not hold up",
+                 "watching": "👀 Watching on paper", "only_in": "✅ Held up only in this market",
+                 "gained_in_test": "📈 Gained after fees", "lost_in_test": "📉 Lost after fees", "mixed": "〰 Mixed result"}
+
+
 def verdict(net_r: float | None, net_pts: float | None, random_pct: float | None, pub: dict, others: list[dict],
             paper_trades: int = 0) -> dict:
     """Past facts about the test, never advice (doc 111 §6). A verdict set in the registry's public block wins."""
@@ -311,7 +316,7 @@ def verdict(net_r: float | None, net_pts: float | None, random_pct: float | None
         if code == "held_up" and losing_elsewhere:
             code = "only_in"
     words = VERDICT_WORDS[code]
-    return {"code": code, "words": words.replace("{markets}", "this market"), "basis": basis}
+    return {"code": code, "words": words.replace("{markets}", "this market"), "short": VERDICT_SHORT[code], "basis": basis}
 
 
 def versions(st: dict) -> list[dict]:
@@ -582,7 +587,7 @@ def cover_of(out: Path, key: str) -> dict | None:
         return None
     if not all(c.get(k) and (out / c[k]).is_file() for k in ("og", "thumb")):
         return None
-    return {"og": c["og"], "thumb": c["thumb"], "w": 1200, "h": 630, "thumb_w": 480, "thumb_h": 252}
+    return {"og": c["og"], "thumb": c["thumb"], "w": 1200, "h": 630, "thumb_w": 480, "thumb_h": 270}
 
 
 def _write(out: Path, name: str, obj: dict) -> None:

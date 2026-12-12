@@ -432,7 +432,7 @@ def test_v7_covers_print_name_badge_numbers_and_stay_until_the_text_changes(tmp_
             Path(j["path"]).write_bytes(b"x")
         return [{"path": j["path"], "ok": True} for j in jobs]
     assert covers.covers(out=tmp_path, cfg=CFG, cap=cap)["done"] == ["s1__xau"]
-    assert {(j["w"], j["h"]) for j in pages} == {(1200, 630), (480, 252)} and pages[0]["path"].endswith("cover/s1__xau.jpg")
+    assert {(j["w"], j["h"]) for j in pages} == {(1200, 630), (480, 270)} and pages[0]["path"].endswith("cover/s1__xau.jpg")
     assert "✅ Held up in our test" in pages[0]["html"] and "124 trades · net +48.8 R after fees" in pages[0]["html"]
     assert "education only" in pages[0]["html"]
     assert publish.cover_of(tmp_path, "s1__xau")["og"] == "cover/s1__xau.jpg"
@@ -457,3 +457,9 @@ def test_index_cards_carry_the_market_name(tmp_path):
     build(tmp_path, [])
     i = json.loads((tmp_path / "index.json").read_text())
     assert i["strategies"][0]["market_name"] == "Gold"
+
+
+def test_every_verdict_has_short_badge_words():
+    for code in publish.VERDICT_WORDS:
+        v = publish.verdict(None, None, None, {"verdict": code}, [])
+        assert v["short"] and len(v["short"]) <= 30 and guard.check(v, CFG) == []

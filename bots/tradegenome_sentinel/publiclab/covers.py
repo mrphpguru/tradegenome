@@ -3,7 +3,7 @@
 Cover = one picture per strategy x market for the leaderboard, link previews (og:image) and the weekly post: the
 strategy's clearest rule picture (entry, else setup) with its name, verdict badge and test numbers on a band, and the
 education line. `cover/<id>__<market>.jpg` (1200x630, JPEG: link previews do not all read WebP) +
-`cover/<id>__<market>-thumb.webp` (480x252). Remade only when its printed text or picture changes.
+`cover/<id>__<market>-thumb.webp` (480x270, the chart only). Remade only when its printed text or picture changes.
 
 Weekly post = `weekly/<yyyy>-W<ww>.json` (+ `.jpg` when something was tested): the strategies whose current version is
 dated in the 7 days to the run, how many held up, plain words to paste, a link path. Nothing is sent anywhere: the
@@ -22,11 +22,9 @@ from pathlib import Path
 from bots.tradegenome_sentinel.publiclab import gallery, guard, publish
 
 OG = (1200, 630)
-THUMB = (480, 252)
+THUMB = (480, 270)  # the chart alone: printed words would be unreadable this small (owner 12 Dec photo)
 IST = timezone(timedelta(hours=5, minutes=30))
-BADGE = {"held_up": "✅ Held up in our test", "did_not_hold_up": "❌ Did not hold up",
-         "watching": "👀 Watching on paper", "only_in": "✅ Held up only in this market",
-         "gained_in_test": "📈 Gained after fees", "lost_in_test": "📉 Lost after fees", "mixed": "〰 Mixed result"}
+BADGE = publish.VERDICT_SHORT
 TONE = {"held_up": "#1f8a4c", "only_in": "#1f8a4c", "gained_in_test": "#1f8a4c", "did_not_hold_up": "#c0392b",
         "lost_in_test": "#c0392b", "watching": "#4a5bd4", "mixed": "#8a6d1f"}
 
@@ -64,6 +62,11 @@ padding:2.2vw 3.2vw;display:flex;flex-direction:column;justify-content:space-bet
 <div class="row"><span class="b">{e(badge_text)}</span><span>{e(stats)}</span></div><div class="f">{e(footer)}</div></div>"""
 
 
+def thumb_html(picture: Path) -> str:
+    return f"""<!doctype html><meta charset="utf-8"><style>*{{margin:0}}html,body{{width:100vw;height:100vh;overflow:hidden;
+background:#fff url(data:image/webp;base64,{_b64(picture)}) center/cover}}</style>"""
+
+
 def _cover_picture(out: Path, items: list[dict]) -> Path | None:
     it = next((i for i in items if i.get("part") == "entry"), None) or next((i for i in items if i.get("part") == "setup"), None)
     return out / it["light"] if it and (out / it["light"]).is_file() else None
@@ -83,7 +86,7 @@ def covers(out: Path = publish.OUT, cfg: dict | None = None, cap=gallery.capture
         if pic is None:
             failed.append({"key": key, "why": ["no entry / setup picture yet (run gallery first)"]})
             continue
-        text = {"name": doc["name"], "market": doc["market"]["name"], "badge": badge(doc.get("verdict")),
+        text = {"thumb": "chart only", "name": doc["name"], "market": doc["market"]["name"], "badge": badge(doc.get("verdict")),
                 "stats": stats_line(doc), "footer": footer, "picture": pic.name, "version": doc["version"]}
         bad = guard.check(text, cfg)
         if bad:
@@ -97,7 +100,7 @@ def covers(out: Path = publish.OUT, cfg: dict | None = None, cap=gallery.capture
         page = cover_html(pic, text["name"], text["market"], text["badge"],
                           TONE.get((doc.get("verdict") or {}).get("code"), "#5b6068"), text["stats"], footer)
         res = cap([{"html": page, "path": str(out / og), "w": OG[0], "h": OG[1]},
-                   {"html": page, "path": str(out / th), "w": THUMB[0], "h": THUMB[1], "q": 0.72}])
+                   {"html": thumb_html(pic), "path": str(out / th), "w": THUMB[0], "h": THUMB[1], "q": 0.72}])
         if not res or not all(r.get("ok") for r in res):
             failed.append({"key": key, "why": [r.get("error") for r in res or [] if not r.get("ok")][:2] or ["no result"]})
             continue

@@ -169,6 +169,10 @@
     },
     "basis": {
      "type": "string"
+    },
+    "short": {
+     "type": "string",
+     "description": "short badge words for small spaces, e.g. \"📈 Gained after fees\""
     }
    }
   }
