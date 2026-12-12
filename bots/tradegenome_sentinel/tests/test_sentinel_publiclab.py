@@ -374,7 +374,7 @@ def test_v6_gallery_pictures_each_rule_part_from_real_trades(tmp_path):
     assert [i["part"] for i in items] == ["setup", "entry", "management", "exit", "stop"]
     assert items[0]["at_ms"] == e1 - 900_000 and items[1]["at_ms"] == e1 + 3 * 900_000
     assert items[-1]["result"] == "loss" and items[-1]["entry_ms"] == e2 and items[-1]["caption"].startswith("Stop loss: SL hit at 98")
-    assert all(i["caption"].endswith(".") and i["w"] == 1200 for i in items)
+    assert all(i["caption"].endswith(".") and i["w"] == 800 for i in items)
     assert len(seen) == 10 and all("?shot=1&at=" in j["url"] and ("theme=light" in j["url"] or "theme=dark" in j["url"]) for j in seen)
     assert guard.check({"g": items}, CFG) == []
     assert gallery.run(out=tmp_path, cfg=CFG, cap=cap)["kept"] == ["s1__xau"], "once per version"

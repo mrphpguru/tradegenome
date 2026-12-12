@@ -22,7 +22,7 @@ from bots.tradegenome_sentinel.publiclab import guard, publish
 
 SHOTS_JS = Path(__file__).resolve().parent / "shots.cjs"
 BASE = "http://127.0.0.1"
-W, H = 1200, 675
+W, H = 800, 450
 IST = timezone(timedelta(hours=5, minutes=30))
 PART_WORDS = {"setup": "Setup", "entry": "Entry", "management": "While the trade is open", "target": "Target",
               "exit": "Exit", "stop": "Stop loss"}
