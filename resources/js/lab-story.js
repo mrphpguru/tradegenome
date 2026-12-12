@@ -64,6 +64,8 @@ function render() {
     storyMarks(shown);
     card.sync();
     document.querySelectorAll('[data-tf]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tf === S.tf)));
+    const tfs = el('lab-tfs'), on = tfs && tfs.querySelector('[aria-pressed=true]');
+    if (on) { const a = tfs.getBoundingClientRect(), b = on.getBoundingClientRect(); if (b.left < a.left || b.right > a.right) tfs.scrollLeft += b.left - a.left; }
     requestAnimationFrame(draw);
 }
 
@@ -235,8 +237,15 @@ ${i.challenge ? `<a class="lab-btn" href="${esc(i.challenge)}">🕹 Would you ta
         strip.classList.remove('in');
         requestAnimationFrame(() => strip.classList.add('in'));
         this.sync();
+        // owner 12 Dec 2026: "at the end make details highlighted and point to it"
+        el('lab-details').classList.add('lit');
+        el('lab-point').hidden = false;
     },
-    hideEnd() { const s = el('lab-end'); if (s) s.hidden = true; },
+    hideEnd() {
+        const s = el('lab-end'); if (s) s.hidden = true;
+        el('lab-details').classList.remove('lit');
+        el('lab-point').hidden = true;
+    },
     open() {
         if (!this.ready()) return;
         el('lab-card').innerHTML = this.html();
@@ -309,6 +318,8 @@ async function boot() {
     wrap.addEventListener('mousemove', tips);
     wrap.addEventListener('mouseleave', () => { el('lab-tip').hidden = true; });
 
+    const own = TFS.find(([, sec]) => sec * 1000 === data.tf_ms);
+    if (own) { const tfs = el('lab-tfs'), b = tfs.querySelector(`[data-tf="${own[0]}"]`); if (b) { tfs.prepend(b); b.title = "The strategy's own timeframe"; } }
     el('play').onclick = play;
     document.querySelectorAll('[data-tf]').forEach((b) => { b.onclick = () => selectTf(b.dataset.tf); });
     document.querySelectorAll('[data-choice]').forEach((b) => { b.onclick = () => game.answer(b.dataset.choice); });
@@ -320,8 +331,8 @@ async function boot() {
 
     card.data = data;
     card.info = JSON.parse(page.dataset.card || '{}');
-    el('lab-details').onclick = () => card.open();
-    el('lab-end-open').onclick = () => card.open();
+    el('lab-details').onclick = () => { el('lab-point').hidden = true; el('lab-details').classList.remove('lit'); card.open(); };
+    el('lab-end').onclick = () => el('lab-details').click();
     el('lab-card').addEventListener('click', (e) => {
         if (e.target.closest('[data-card-replay]')) { el('tradecard').close(); Story.replay(true); }
         const sh = e.target.closest('[data-card-share]');

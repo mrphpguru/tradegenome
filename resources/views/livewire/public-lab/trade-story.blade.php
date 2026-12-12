@@ -21,17 +21,22 @@
 
     <main class="lab-trade-body">
         <section class="lab-trade-chart" wire:ignore>
+            {{-- one line (owner 12 Dec 2026): the strategy's own timeframe first and selected, the rest scroll sideways;
+                 Play, speed and Details always on screen --}}
             <div class="lab-trade-bar" role="toolbar" aria-label="Chart">
-                <span class="lab-seg" role="group" aria-label="Timeframe">
+                <span class="lab-seg lab-tfs" id="lab-tfs" role="group" aria-label="Timeframe">
                     @foreach (['1M', '3M', '5M', '15M', '1H'] as $tf)
                         <button type="button" data-tf="{{ $tf }}" aria-pressed="false">{{ $tf }}</button>
                     @endforeach
                 </span>
-                <span class="lab-seg">
-                    <button type="button" id="play" class="pri">▶ Play</button>
-                    <button type="button" id="speed" value="4" aria-label="Play speed">1×</button>
+                <span class="lab-trade-act">
+                    <span class="lab-seg">
+                        <button type="button" id="play" class="pri">▶ Play</button>
+                        <button type="button" id="speed" value="4" aria-label="Play speed">1×</button>
+                    </span>
+                    <button type="button" id="lab-details" class="lab-btn lab-details" disabled title="Opens when the trade has ended in the replay">📋 Details</button>
+                    <span id="lab-point" class="lab-point" hidden>The full trade is here</span>
                 </span>
-                <button type="button" id="lab-details" class="lab-btn lab-details" disabled title="Opens when the trade has ended in the replay">📋 Details</button>
             </div>
             <div id="chartwrap" class="lab-chartwrap">
                 <div id="chart"></div><canvas id="storyfg" aria-hidden="true"></canvas>
@@ -39,9 +44,8 @@
                 <div id="lab-cover" class="lab-cover">Opening the story…</div>
                 {{-- the end of the story (owner 12 Dec 2026: the card popped up at once and the Details button was off the
                      phone screen): a result strip on the chart itself; the card opens only when tapped --}}
-                <div id="lab-end" class="lab-end" role="status" hidden>
+                <div id="lab-end" class="lab-end" role="status" hidden title="Open the trade details">
                     <span id="lab-end-text" class="lab-end-t"></span>
-                    <button type="button" id="lab-end-open" class="lab-btn pri">Trade details ›</button>
                 </div>
             </div>
             <div id="lab-ask" class="lab-ask" hidden>

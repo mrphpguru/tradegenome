@@ -287,6 +287,12 @@ area"):** the sheet no longer opens by itself. At the end a result strip sits on
 opens only on that tap or 📋 Details. The toolbar wraps (no sideways scroll), so Details is always on a phone screen.
 The strip hides when Play starts again. Checked 360 px, Pixel 5, 1366, light and dark (a31f1cde).
 
+Toolbar (owner 12 Dec 17:32 IST, "put it in one line, make time part scrollable", "at the end make details
+highlighted and point to it"): one line at every width; the strategy's own timeframe is first and selected, the other
+timeframes scroll sideways; Play, speed and 📋 Details stay fixed on the right. At the end Details turns accent,
+pulses four times and a "The full trade is here" pointer sits under it; the result strip on the chart opens the card
+too. Play or opening the card clears the highlight.
+
 ## 9 · Built: wave 1, Laravel side (11 Dec 2026)
 
 Mockup 111 v2 (owner 11 Dec: "no need to make so long page, use modern pop up, model, side drawer"): the answer on
