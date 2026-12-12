@@ -5,7 +5,8 @@ data, brokers, Sentinel or Telegram keys. The T40 builds the lab files and pushe
 
 | File | Runs on | What |
 |---|---|---|
-| `install.sh` | server, as root, once (and to update: same script) | code from a T40 `git archive` tarball, composer, npm build, `.env` from `env.template` (DB login copied server-side from the previous `.env`, never printed), migrate, caches, permissions |
+| `update.sh` | server, as root, every update | `git pull` (read-only deploy key), composer --no-dev, npm build, migrate, caches, php-fpm reload, maintenance page meanwhile |
+| `install.sh` | server, as root, first install only (done 12 Dec 2026) | code from a T40 `git archive` tarball, composer, npm build, `.env` from `env.template` (DB login copied server-side from the previous `.env`, never printed), migrate, caches, permissions |
 | `env.template` | — | the server `.env` without secrets; APP_KEY generated on the server |
 | `nginx-8080-private.conf` | server | :8080 private until DNS + "publish": the server itself without a password, everyone else needs the owner's preview password (he creates it on the server himself) |
 | `push.sh` | T40, timer every 5 min | `rsync` of `storage/bot-sentinel/public/` to the server's `labpush` user (rrsync, only /srv/lab-public) |

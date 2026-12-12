@@ -555,3 +555,9 @@ the migration"); "Yes, set the MySQL trigger setting on Hetzner, and do steps 5 
   `tradegenome-lab-daily.timer` = gallery, covers, weekly, then the lab database backup to `~/backups/lab/` (14 kept).
 - Still to do: a read-only GitHub deploy key (server key `/root/.ssh/tg_github_deploy`) so the folder becomes a git
   checkout (`git pull` + migrate + build); the owner's preview password and admin user; domain + HTTPS; "publish".
+
+**10.5 · The server folder is a git checkout (12 Dec 2026 23:12 IST).** The owner added the read-only deploy key
+(`/root/.ssh/tg_github_deploy`, write off). `/var/www/tradegenome` = shallow clone of main; `.env` kept. **Update =
+`bash /var/www/tradegenome/deploy/public-site/update.sh` as root** (maintenance page, git pull, composer --no-dev, npm
+build, migrate, caches, reload). Checked after the swap through 127.0.0.1:8080: /lab, strategy, pictures, trade, cover
+200; /admin/journal, /internal/sentinel/strategies 404; nothing to migrate.
