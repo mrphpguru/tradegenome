@@ -507,6 +507,8 @@ def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, c
         doc["cover"] = cover_of(out, f"{st['id']}__{mk}")
         from bots.tradegenome_sentinel.publiclab import concepts as _concepts  # (imports publish: late)
         doc["concepts"] = _concepts.strategy_concepts(st["id"], out)
+        from bots.tradegenome_sentinel.publiclab import sessions as _sessions
+        doc["sessions"] = _sessions.listing(out, f"{st['id']}__{mk}")
         doc["verdict"] = verdict(doc["backtest"]["net_r"], doc["backtest"]["net_pts"], doc["random_beaten_pct"], pub, others,
                                  paper_trades=doc["paper"]["stats"]["trades"])
         doc["why"] = why_mod.where_from(doc["backtest_trades"], mk, doc["random_beaten_pct"], others)

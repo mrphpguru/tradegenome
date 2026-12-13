@@ -5,6 +5,7 @@
                                                           and once an hour (the lag window moves on by itself)
     nice -n 19 python -m bots.tradegenome_sentinel.publiclab gallery [--force] [--only <id>]   rule pictures (doc 111 §8.7), then a build
     nice -n 19 python -m bots.tradegenome_sentinel.publiclab covers [--force]   one cover per strategy (doc 111 §8.8), then a build
+    python -m bots.tradegenome_sentinel.publiclab faceoff | sessions   face-offs; past sessions to watch (nightly)
     python -m bots.tradegenome_sentinel.publiclab channel [tick|test|preview]   the public Telegram channel (channel.py)
     nice -n 19 python -m bots.tradegenome_sentinel.publiclab concepts [--force]   concept lessons + their pictures
     nice -n 19 python -m bots.tradegenome_sentinel.publiclab variants   'Still fails if…' + 'Try it yourself' (same entries, other exits)
@@ -26,6 +27,7 @@ FULL_S = 3600
 def fingerprint() -> tuple:
     files = sorted(tracker.STATS_DIR.glob("*.pickle")) + [tracker.REGISTRY, publish.CONFIG]
     files += sorted((publish.REPO / "storage" / "bot-sentinel" / "public-variants").glob("*.json"))  # nightly variants
+    files += sorted((publish.OUT / "sessions").glob("*.json"))
     files += sorted((publish.OUT / "concepts").glob("*.json")) + sorted((publish.OUT / "cover").glob("*.json")) + sorted((publish.OUT / "gallery").glob("*/gallery.json"))
     return tuple((p.name, p.stat().st_mtime_ns) for p in files if p.exists())
 
@@ -67,6 +69,10 @@ def main(argv: list[str]) -> int:
         sub = argv[1] if len(argv) > 1 else "tick"
         r = channel.test_post() if sub == "test" else channel.preview() if sub == "preview" else channel.tick()
         print(json.dumps(r, ensure_ascii=False, indent=1, default=str))
+        return 0
+    if argv[:1] in (["faceoff"], ["sessions"]):
+        from bots.tradegenome_sentinel.publiclab import faceoff, sessions
+        print(json.dumps(faceoff.run() if argv[0] == "faceoff" else sessions.run(), ensure_ascii=False, indent=1, default=str))
         return 0
     if argv[:1] == ["concepts"]:
         from bots.tradegenome_sentinel.publiclab import concepts

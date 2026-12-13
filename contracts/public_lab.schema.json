@@ -181,6 +181,127 @@
      "description": "short badge words for small spaces, e.g. \"📈 Gained after fees\""
     }
    }
+  },
+  "faceoff": {
+   "description": "faceoff/<id>.json (doc 111 §3.1): id yyyy-mm-dd (first 2026-12-15, then yyyy-mm-01), plain JSON",
+   "type": "object",
+   "required": [
+    "id",
+    "title",
+    "from_ms",
+    "to_ms",
+    "picks_close_ms",
+    "final",
+    "pairs"
+   ],
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "from_ms": {
+     "type": "integer"
+    },
+    "to_ms": {
+     "type": "integer"
+    },
+    "picks_close_ms": {
+     "type": "integer"
+    },
+    "final": {
+     "type": "boolean"
+    },
+    "rule": {
+     "type": "string"
+    },
+    "note": {
+     "type": "string"
+    },
+    "pairs": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "id",
+       "market",
+       "market_name",
+       "a",
+       "b",
+       "result"
+      ],
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "market": {
+        "type": "string"
+       },
+       "market_name": {
+        "type": "string"
+       },
+       "a": {
+        "type": "object",
+        "description": "{key, id, name, market, trades, net_r, win_pct, losses}"
+       },
+       "b": {
+        "type": "object"
+       },
+       "result": {
+        "type": "object",
+        "required": [
+         "a_r",
+         "a_n",
+         "b_r",
+         "b_n",
+         "winner",
+         "as_of_ms"
+        ],
+        "properties": {
+         "winner": {
+          "enum": [
+           "a",
+           "b",
+           "tie",
+           null
+          ]
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "session": {
+   "description": "sessions/<id>__<market>__<yyyy-mm-dd>.json (doc 111 §3.1 session watch, CoinDCX only, ≥1 day late)",
+   "type": "object",
+   "required": [
+    "id",
+    "market",
+    "date",
+    "from_ms",
+    "start_ms",
+    "end_ms",
+    "bars",
+    "lines",
+    "trades",
+    "words"
+   ],
+   "properties": {
+    "bars": {
+     "type": "array"
+    },
+    "lines": {
+     "type": "array",
+     "description": "[{kind:'box', label, price, from_ms, to_ms}]"
+    },
+    "trades": {
+     "type": "array",
+     "description": "[{entry_ms, exit_ms, side, result, r, replay}]"
+    }
+   }
   }
  },
  "oneOf": [
@@ -1015,6 +1136,10 @@
       "null"
      ],
      "description": "v8: the current rule version's first date (00:00 IST); the 48-hour public rule review counts from here"
+    },
+    "sessions": {
+     "type": "array",
+     "description": "v8+: [{date, file, trades, start_ms, end_ms}] newest first (session strategies only)"
     }
    }
   },
