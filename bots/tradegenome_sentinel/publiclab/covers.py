@@ -62,6 +62,13 @@ padding:2.2vw 3.2vw;display:flex;flex-direction:column;justify-content:space-bet
 <div class="row"><span class="b">{e(badge_text)}</span><span>{e(stats)}</span></div><div class="f">{e(footer)}</div></div>"""
 
 
+def crowd_html(picture: Path, name: str, market: str, badge_text: str, tone: str, footer: str) -> str:
+    """The share card a visitor sends after guessing right (owner 13 Dec 2026: share cards): no numbers, so the
+    result stays a surprise for whoever opens the link."""
+    return cover_html(picture, f"🎯 I beat the crowd on {name}", market, badge_text, tone,
+                      "Can you? Guess first, then see the test", footer)
+
+
 def thumb_html(picture: Path) -> str:
     return f"""<!doctype html><meta charset="utf-8"><style>*{{margin:0}}html,body{{width:100vw;height:100vh;overflow:hidden;
 background:#fff url(data:image/webp;base64,{_b64(picture)}) center/cover}}</style>"""
@@ -86,25 +93,28 @@ def covers(out: Path = publish.OUT, cfg: dict | None = None, cap=gallery.capture
         if pic is None:
             failed.append({"key": key, "why": ["no entry / setup picture yet (run gallery first)"]})
             continue
-        text = {"thumb": "chart only", "name": doc["name"], "market": doc["market"]["name"], "badge": badge(doc.get("verdict")),
+        text = {"thumb": "chart only", "crowd": "v1", "name": doc["name"], "market": doc["market"]["name"], "badge": badge(doc.get("verdict")),
                 "stats": stats_line(doc), "footer": footer, "picture": pic.name, "version": doc["version"]}
         bad = guard.check(text, cfg)
         if bad:
             failed.append({"key": key, "why": bad[:3]})
             continue
         man = gallery._read(out / "cover", f"{key}.json") or {}
-        og, th = f"cover/{key}.jpg", f"cover/{key}-thumb.webp"
-        if not force and man.get("text") == text and (out / og).is_file() and (out / th).is_file():
+        og, th, cr = f"cover/{key}.jpg", f"cover/{key}-thumb.webp", f"cover/{key}-crowd.jpg"
+        if not force and man.get("text") == text and all((out / f).is_file() for f in (og, th, cr)):
             kept.append(key)
             continue
         page = cover_html(pic, text["name"], text["market"], text["badge"],
                           TONE.get((doc.get("verdict") or {}).get("code"), "#5b6068"), text["stats"], footer)
+        tone = TONE.get((doc.get("verdict") or {}).get("code"), "#5b6068")
+        crowd = crowd_html(pic, text["name"], text["market"], text["badge"], tone, footer)
         res = cap([{"html": page, "path": str(out / og), "w": OG[0], "h": OG[1]},
-                   {"html": thumb_html(pic), "path": str(out / th), "w": THUMB[0], "h": THUMB[1], "q": 0.72}])
+                   {"html": thumb_html(pic), "path": str(out / th), "w": THUMB[0], "h": THUMB[1], "q": 0.72},
+                   {"html": crowd, "path": str(out / cr), "w": OG[0], "h": OG[1]}])
         if not res or not all(r.get("ok") for r in res):
             failed.append({"key": key, "why": [r.get("error") for r in res or [] if not r.get("ok")][:2] or ["no result"]})
             continue
-        publish._write(out, f"cover/{key}.json", {"text": text, "og": og, "thumb": th})
+        publish._write(out, f"cover/{key}.json", {"text": text, "og": og, "thumb": th, "crowd": cr})
         done.append(key)
     return {"done": done, "kept": kept, "failed": failed}
 

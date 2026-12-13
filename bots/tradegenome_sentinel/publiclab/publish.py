@@ -591,7 +591,8 @@ def cover_of(out: Path, key: str) -> dict | None:
         return None
     if not all(c.get(k) and (out / c[k]).is_file() for k in ("og", "thumb")):
         return None
-    return {"og": c["og"], "thumb": c["thumb"], "w": 1200, "h": 630, "thumb_w": 480, "thumb_h": 270}
+    crowd = c.get("crowd") if c.get("crowd") and (out / c["crowd"]).is_file() else None  # share card "I beat the crowd"
+    return {"og": c["og"], "thumb": c["thumb"], "crowd": crowd, "w": 1200, "h": 630, "thumb_w": 480, "thumb_h": 270}
 
 
 def _write(out: Path, name: str, obj: dict) -> None:
