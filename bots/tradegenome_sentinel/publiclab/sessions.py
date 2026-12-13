@@ -3,7 +3,8 @@
 For each session strategy on a CoinDCX market (never NSE / MCX), the last 7 sessions that ended at least the venue's
 lag ago (1 day): the 1-minute candles of the session and its lead-in, the strategy's box drawn from those candles, and
 the trades it took in that session (with their replay when published). The page plays it like a replay, with the
-countdown to the next session. Writes sessions/<id>__<market>__<yyyy-mm-dd>.json; the strategy file lists them
+countdown to the next session. Writes sessions/<id>__<market>__<yyyy-mm-dd IST>.json (the coordinator's contract: kind session, v 1,
+bars, story {frame, steps, levels, lines}, outcome {traded, words, entry_ms}, next_session_ms, session_name, tag); the strategy file lists them
 (`sessions`, newest first). Nightly, low priority:
     nice -n 19 python -m bots.tradegenome_sentinel.publiclab sessions
 """
@@ -15,13 +16,16 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from datetime import timezone
+
 from bots.tradegenome_sentinel.publiclab import guard, publish
 
 KEEP = 7
+IST = timezone(timedelta(hours=5, minutes=30))
 # the session strategies: lead-in before the session start, and the box the rule draws (same clock as the session)
 WATCH = {
-    "asia-box-breakout": {"lead_h": 6, "box": ("00:00", "06:00"), "box_label": "Asia box"},
-    "asia-sweep-fvg": {"lead_h": 7, "box": ("13:00", "17:00"), "box_label": "Box (13:00–17:00 New York)"},
+    "asia-box-breakout": {"lead_h": 6, "box": ("00:00", "06:00"), "box_label": "Asia box", "name": "London session"},
+    "asia-sweep-fvg": {"lead_h": 7, "box": ("13:00", "17:00"), "box_label": "Box", "name": "Asia session"},
 }
 
 
@@ -49,6 +53,7 @@ def past_sessions(session: dict, cut_ms: int, n: int = KEEP) -> list[tuple[str, 
 
 
 def box_lines(bars: list[list], session: dict, date: str, spec: dict) -> list[dict]:
+    """The rule's box from the session's own candles, in the story's line shape (lab-story.js draws it)."""
     tz = ZoneInfo(session["tz"])
     d = datetime.fromisoformat(date).date()
     lo_ms, hi_ms = (int(_at(d, t, tz).timestamp() * 1000) for t in spec["box"])
@@ -56,8 +61,32 @@ def box_lines(bars: list[list], session: dict, date: str, spec: dict) -> list[di
     if not inside:
         return []
     hi, lo = max(float(b[2]) for b in inside), min(float(b[3]) for b in inside)
-    return [{"kind": "box", "label": f"{spec['box_label']} high", "price": hi, "from_ms": lo_ms, "to_ms": hi_ms},
-            {"kind": "box", "label": f"{spec['box_label']} low", "price": lo, "from_ms": lo_ms, "to_ms": hi_ms}]
+    return [{"kind": "box", "points": [[lo_ms, hi], [hi_ms, hi]], "label": f"{spec['box_label']} high {hi:g}",
+             "tip": f"{spec['box_label']} high: the highest 1M high in the box window"},
+            {"kind": "box", "points": [[lo_ms, lo], [hi_ms, lo]], "label": f"{spec['box_label']} low {lo:g}",
+             "tip": f"{spec['box_label']} low: the lowest 1M low in the box window"}]
+
+
+def story_of(out: Path, key: str, trade: dict | None, lines: list[dict], start: int, end: int, box_end: int, frame_from: int) -> dict:
+    """Steps and levels: the session opening, the box, and (when it traded) the trade's own story steps + levels."""
+    steps = [{"ms": box_end, "phase": "setup", "step": "Box complete", "text": "the box for this session is set"},
+             {"ms": start, "phase": "forming", "step": "Session opens", "text": "the rule watches for its setup"}]
+    levels, rlines = [], []
+    if trade and trade.get("replay"):
+        try:
+            rp = json.loads((out / trade["replay"]).read_text(encoding="utf-8"))
+            st = rp.get("story") or {}
+            steps += [x for x in st.get("steps") or [] if x.get("phase") in ("pending", "entered", "ended")]
+            levels, rlines = st.get("levels") or [], [ln for ln in st.get("lines") or [] if ln.get("kind") != "box"]
+        except (OSError, ValueError):
+            pass
+    else:
+        steps.append({"ms": end, "phase": "ended", "step": "Session over", "text": "no trade in this session"})
+    steps.sort(key=lambda x: int(x["ms"]))
+    for n, x in enumerate(steps, start=1):
+        x["n"] = n
+    return {"frame": {"from_ms": frame_from, "to_ms": end}, "steps": steps, "levels": levels, "lines": lines + rlines,
+            "phases": ["forming", "setup", "pending", "entered", "ended"], "numbered": True}
 
 
 def run(out: Path = publish.OUT, cfg: dict | None = None, now_ms: int | None = None, conn=None, get_bars=None) -> dict:
@@ -79,7 +108,12 @@ def run(out: Path = publish.OUT, cfg: dict | None = None, now_ms: int | None = N
         cut = publish.cut_ms("coindcx", now_ms, cfg)
         gb = get_bars or (lambda lo, hi, p=m.pair: publish.bars(conn, p, lo, hi))
         trades = (doc.get("paper") or {}).get("trades") or []
-        for date, a, b in past_sessions(doc["session"], cut):
+        tf = doc.get("timeframe") or "1M"
+        tf_ms = 900_000 if "15M" in tf else 300_000 if "5M" in tf else 60_000
+        for sdate, a, b in past_sessions(doc["session"], cut):
+            date = datetime.fromtimestamp(a / 1000, IST).date().isoformat()  # the file's date is the IST date
+            if date >= datetime.fromtimestamp(now_ms / 1000, IST).date().isoformat():
+                continue
             name = f"sessions/{key}__{date}.json"
             if (out / name).is_file():
                 continue  # a past session never changes
@@ -87,14 +121,19 @@ def run(out: Path = publish.OUT, cfg: dict | None = None, now_ms: int | None = N
             bars_ = gb(lead, b)
             if not bars_:
                 continue
-            took = [{"entry_ms": t["entry_ms"], "exit_ms": t["exit_ms"], "side": t["side"], "result": t["result"], "r": t.get("r"),
-                     "replay": t.get("replay")} for t in trades if lead <= int(t["entry_ms"]) < b]
-            body = {"id": s["id"], "market": s["market"], "market_name": doc["market"]["name"], "name": doc["name"], "date": date,
-                    "tz": doc["session"]["tz"], "from_ms": lead, "start_ms": a, "end_ms": b, "bars": bars_,
-                    "lines": box_lines(bars_, doc["session"], date, spec), "trades": took,
-                    "words": (f"{len(took)} paper {'trade' if len(took) == 1 else 'trades'} in this session."
-                              if took else "No trade in this session: the rule's conditions were not all met."),
-                    "tag": doc.get("tag"), "note": "Past session, shown a day late. Education only, not advice."}
+            took = [x for x in trades if lead <= int(x["entry_ms"]) < b]
+            trade = took[0] if took else None
+            tz = ZoneInfo(doc["session"]["tz"])
+            box_end = int(_at(datetime.fromisoformat(sdate).date(), spec["box"][1], tz).timestamp() * 1000)
+            lines = box_lines(bars_, doc["session"], sdate, spec)
+            words = ("A trade was taken in this session; see its replay." if trade else
+                     "No trade in this session: the rule's conditions were not all met.")
+            body = {"kind": "session", "v": 1, "id": s["id"], "market": s["market"], "tf": tf, "tf_ms": tf_ms, "date": date,
+                    "session_name": spec.get("name", "Session"), "bars": bars_,
+                    "story": story_of(out, key, trade, lines, a, b, box_end, lead),
+                    "outcome": {"traded": bool(trade), "words": words, "entry_ms": trade["entry_ms"] if trade else None},
+                    "next_session_ms": doc.get("next_session_ms"), "tag": doc.get("tag"),
+                    "start_ms": a, "end_ms": b, "name": doc["name"], "market_name": doc["market"]["name"]}
             if guard.check({k: v for k, v in body.items() if k != "bars"}, cfg):
                 continue
             publish._write(out, name, body)
@@ -115,6 +154,6 @@ def listing(out: Path, key: str) -> list[dict]:
             d = json.loads(f.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        rows.append({"date": d["date"], "file": f"sessions/{f.name}", "trades": len(d.get("trades") or []),
+        rows.append({"date": d["date"], "file": f"sessions/{f.name}", "traded": (d.get("outcome") or {}).get("traded", False),
                      "start_ms": d["start_ms"], "end_ms": d["end_ms"]})
     return rows

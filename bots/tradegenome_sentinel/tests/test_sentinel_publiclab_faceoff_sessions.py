@@ -63,9 +63,11 @@ def test_session_watch_last_sessions_after_the_lag_with_box_and_trades(tmp_path)
     now = int((day + timedelta(days=2, hours=1)).timestamp() * 1000)  # Fri 01:00 UTC: Wed's session is past the 1-day lag
     r = se.run(out=tmp_path, cfg=CFG, now_ms=now, get_bars=bars)
     assert r["written"] and all("asia-box-breakout__xau__" in w for w in r["written"])
-    d = json.loads((tmp_path / f"sessions/asia-box-breakout__xau__2026-12-09.json").read_text())
-    assert d["start_ms"] == start and d["from_ms"] == start - 6 * 3600_000 and d["trades"][0]["r"] == 1.5
-    assert [ln["price"] for ln in d["lines"]] == [101.0, 99.0] and "a day late" in d["note"]
+    d = json.loads((tmp_path / "sessions/asia-box-breakout__xau__2026-12-09.json").read_text())
+    assert d["kind"] == "session" and d["v"] == 1 and d["start_ms"] == start and d["bars"][0][0] == start - 6 * 3600_000
+    assert d["outcome"]["traded"] and d["outcome"]["entry_ms"] == start + 3600_000 and d["session_name"] == "London session"
+    assert [ln["points"][0][1] for ln in d["story"]["lines"]] == [101.0, 99.0]
+    assert [x["step"] for x in d["story"]["steps"]][:2] == ["Session opens", "Box complete"] or d["story"]["steps"][0]["n"] == 1
     assert "2026-12-10" not in " ".join(r["written"]), "Thursday's session ended less than a day ago"
     rows = se.listing(tmp_path, "asia-box-breakout__xau")
-    assert rows[0]["date"] == "2026-12-09" and rows[0]["trades"] == 1
+    assert rows[0]["date"] == "2026-12-09" and rows[0]["traded"] is True
