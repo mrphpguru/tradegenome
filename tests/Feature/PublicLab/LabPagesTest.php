@@ -246,7 +246,8 @@ class LabPagesTest extends TestCase
     public function test_the_owner_sees_the_weekly_post_to_copy_and_it_is_not_public(): void
     {
         Livewire::test(LabWeekly::class)->assertSee('2026-W50')->assertSee('4 tested, 1 held up after fees')->assertSee('/lab/weekly/2026-W50.jpg', false)
-            ->assertSee('Asia sweep FVG 5M');
+            ->assertSee('Asia sweep FVG 5M')->assertSee('Copy for WhatsApp')->assertSee('Copy for X')
+            ->assertSee('utm_source=telegram', false)->assertSee('utm_campaign=weekly-2026-W50', false)->assertSee('utm_source=whatsapp', false)->assertSee('utm_source=x', false);
         $this->get('/admin/system/lab-weekly')->assertRedirect();
     }
 

@@ -3,6 +3,7 @@
 namespace App\Livewire\Admin;
 
 use App\Domain\PublicLab\Repositories\Contracts\LabSnapshotRepository;
+use App\Domain\PublicLab\Support\LabCounter;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Layout;
@@ -67,6 +68,11 @@ class LabStats extends Component
             return ['name' => $names[$key] ?? $key, 'views' => (int) $n, 'guesses' => (int) ($g->total ?? 0), 'right' => $right];
         })->values()->all();
 
-        return view('livewire.admin.lab-stats', ['dates' => $dates->all(), 'rows' => $rows, 'top' => $top, 'days' => $days]);
+        $bySource = DB::table('lab_daily_stats')->where('metric', 'like', 'from_%')->where('day', '>=', $from->toDateString())
+            ->groupBy('metric')->selectRaw('metric, sum(count) as n')->pluck('n', 'metric');
+        $sources = collect(LabCounter::SOURCES)->map(fn ($label, $key) => ['label' => $label, 'views' => (int) ($bySource['from_'.$key] ?? 0)])
+            ->sortByDesc('views')->values()->all();
+
+        return view('livewire.admin.lab-stats', ['dates' => $dates->all(), 'rows' => $rows, 'top' => $top, 'days' => $days, 'sources' => $sources]);
     }
 }

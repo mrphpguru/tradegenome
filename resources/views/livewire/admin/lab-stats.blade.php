@@ -61,6 +61,21 @@
 
     <section class="{{ $card }}">
         <div class="border-b border-slate-100 px-5 py-4">
+            <h2 class="text-sm font-semibold text-slate-900">Where visitors came from</h2>
+            <p class="text-xs text-slate-500">Page views in the period from tagged links (the weekly posts tag every link). Untagged visits are not split.</p>
+        </div>
+        <ul class="grid grid-cols-2 divide-x divide-y divide-slate-100 sm:grid-cols-3 lg:grid-cols-6">
+            @foreach ($sources as $src)
+                <li class="px-5 py-4">
+                    <p class="text-xs font-medium uppercase tracking-wider text-slate-500">{{ $src['label'] }}</p>
+                    <p class="mt-1 text-2xl font-semibold tabular-nums {{ $src['views'] ? 'text-slate-900' : 'text-slate-300' }}">{{ number_format($src['views']) }}</p>
+                </li>
+            @endforeach
+        </ul>
+    </section>
+
+    <section class="{{ $card }}">
+        <div class="border-b border-slate-100 px-5 py-4">
             <h2 class="text-sm font-semibold text-slate-900">Most viewed pages</h2>
             <p class="text-xs text-slate-500">Views in the period; guesses and the crowd's hit rate are all time.</p>
         </div>

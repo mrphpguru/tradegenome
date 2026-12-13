@@ -56,6 +56,10 @@ class CountLabView
             return;
         }
         LabCounter::hit('view', $subject);
+        $source = strtolower((string) $request->query('utm_source'));
+        if (isset(LabCounter::SOURCES[$source])) {
+            LabCounter::hit('from_'.$source, $subject);
+        }
         if ($route->getName() === 'publiclab.trade' && $request->boolean('challenge')) {
             LabCounter::hit('challenge_view', $subject);
         }

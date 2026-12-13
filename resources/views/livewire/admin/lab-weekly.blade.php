@@ -13,7 +13,10 @@
     </div>
 
     @forelse ($posts as $p)
-        @php($text = trim(($p['words'] ?? '')."\n".(isset($p['link_path']) ? url($p['link_path']) : '')))
+        @php($link = static fn (string $src) => isset($p['link_path']) ? url($p['link_path']).'?utm_source='.$src.'&utm_campaign=weekly-'.$p['week'] : '')
+        @php($words = trim($p['words'] ?? ''))
+        @php($text = trim($words."\n".$link('telegram')))
+        @php($variants = ['Telegram' => $text, 'WhatsApp' => trim($words."\n".$link('whatsapp')), 'X' => trim(\Illuminate\Support\Str::limit(strtok($words, "\n") ?: '', 240)."\n".$link('x'))])
         @php($pic = route('publiclab.weekly', ['week' => $p['week']]))
         <section class="{{ $card }}" wire:key="wk{{ $p['week'] }}">
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/50 px-5 py-4">
@@ -24,7 +27,9 @@
                     @endisset
                 </div>
                 <div class="flex flex-wrap gap-2">
-                    <button type="button" class="{{ $btnMain }}" x-data x-on:click="navigator.clipboard.writeText(@js($text)); $el.textContent = 'Copied'">Copy text</button>
+                    @foreach ($variants as $name => $v)
+                        <button type="button" class="{{ $loop->first ? $btnMain : $btn }}" x-data x-on:click="navigator.clipboard.writeText(@js($v)); $el.textContent = 'Copied for {{ $name }}'">Copy for {{ $name }}</button>
+                    @endforeach
                     @if ($p['image'])<a class="{{ $btn }}" href="{{ $pic }}" download="lab-{{ $p['week'] }}.jpg">Download picture</a>@endif
                 </div>
             </div>

@@ -52,4 +52,18 @@ class LabStatsTest extends TestCase
         auth()->logout();
         $this->get('/admin/system/lab-stats')->assertRedirect('/login');
     }
+
+    public function test_tagged_links_are_counted_by_source_and_shown_to_the_owner(): void
+    {
+        $browser = ['User-Agent' => 'Mozilla/5.0 (Linux; Android 14) Mobile Safari'];
+        $this->withHeaders($browser)->get('/lab?utm_source=telegram&utm_campaign=weekly-2026-W50')->assertOk();
+        $this->withHeaders($browser)->get('/lab/gold/asiafvg?utm_source=Telegram')->assertOk();
+        $this->withHeaders($browser)->get('/lab?utm_source=spam')->assertOk();
+        $this->withHeaders(['User-Agent' => 'TelegramBot (like TwitterBot)'])->get('/lab?utm_source=telegram')->assertOk();
+
+        $this->assertSame(2, (int) DB::table('lab_daily_stats')->where('metric', 'from_telegram')->sum('count'));
+        $this->assertSame(0, DB::table('lab_daily_stats')->where('metric', 'from_spam')->count());
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $this->actingAs($owner)->get('/admin/system/lab-stats')->assertOk()->assertSee('Where visitors came from')->assertSee('Telegram');
+    }
 }

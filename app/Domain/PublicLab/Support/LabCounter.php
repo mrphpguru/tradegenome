@@ -10,6 +10,9 @@ final class LabCounter
     /** Share buttons and other clicks a page may report (anything else is ignored). */
     public const CLICKS = ['share_whatsapp', 'share_x', 'share_copy', 'share_save', 'share_native'];
 
+    /** Where a visit came from, read from the link's ?utm_source tag (the weekly posts tag every link). */
+    public const SOURCES = ['telegram' => 'Telegram', 'whatsapp' => 'WhatsApp', 'x' => 'X', 'youtube' => 'YouTube', 'instagram' => 'Instagram', 'email' => 'Email'];
+
     public static function hit(string $metric, string $subject = ''): void
     {
         $day = now('Asia/Kolkata')->toDateString();
