@@ -11,9 +11,9 @@ final class RecordChallengeAnswer
     public function __construct(private readonly LabEngagementRepository $lab) {}
 
     /** @return array{total: int, take_pct: ?float} */
-    public function __invoke(string $replayKey, string $visitor, ChallengeChoice $choice): array
+    public function __invoke(string $replayKey, string $visitor, ChallengeChoice $choice, ?float $stopMult = null, ?float $outcomeR = null, ?float $ruleR = null): array
     {
-        $this->lab->answerChallenge($replayKey, $visitor, $choice);
+        $this->lab->answerChallenge($replayKey, $visitor, $choice, $stopMult, $outcomeR, $ruleR);
 
         return $this->lab->challengeCrowd($replayKey);
     }

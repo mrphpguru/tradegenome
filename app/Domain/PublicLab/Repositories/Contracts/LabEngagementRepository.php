@@ -38,7 +38,10 @@ interface LabEngagementRepository
     /** @return array{total: int, holds_up_pct: ?float} */
     public function predictionCrowd(string $strategyKey): array;
 
-    public function answerChallenge(string $replayKey, string $visitor, ChallengeChoice $choice): void;
+    public function answerChallenge(string $replayKey, string $visitor, ChallengeChoice $choice, ?float $stopMult = null, ?float $outcomeR = null, ?float $ruleR = null): void;
+
+    /** The visitor's "Would you take it?" score: calls with a known answer, right calls, R of the trades taken (own stops). @return array{calls: int, right: int, taken: int, taken_r: float} */
+    public function challengeScore(string $visitor): array;
 
     /** @return array{total: int, take_pct: ?float} */
     public function challengeCrowd(string $replayKey): array;

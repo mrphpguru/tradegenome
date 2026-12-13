@@ -82,9 +82,21 @@ final class EloquentLabEngagementRepository implements LabEngagementRepository
         return ['total' => $total, 'holds_up_pct' => $total ? round(100 * (int) $row->yes / $total, 1) : null];
     }
 
-    public function answerChallenge(string $replayKey, string $visitor, ChallengeChoice $choice): void
+    public function answerChallenge(string $replayKey, string $visitor, ChallengeChoice $choice, ?float $stopMult = null, ?float $outcomeR = null, ?float $ruleR = null): void
     {
-        LabChallengeAnswer::query()->firstOrCreate(['replay_key' => $replayKey, 'visitor' => $visitor], ['choice' => $choice]);
+        LabChallengeAnswer::query()->firstOrCreate(['replay_key' => $replayKey, 'visitor' => $visitor],
+            ['choice' => $choice, 'stop_mult' => $stopMult, 'outcome_r' => $outcomeR, 'rule_r' => $ruleR]);
+    }
+
+    public function challengeScore(string $visitor): array
+    {
+        $row = LabChallengeAnswer::query()->where('visitor', $visitor)->whereNotNull('rule_r')
+            ->selectRaw("count(*) as calls,
+                sum(case when (choice = 'take' and rule_r > 0) or (choice = 'skip' and rule_r <= 0) then 1 else 0 end) as ok,
+                sum(case when choice = 'take' then 1 else 0 end) as taken,
+                sum(case when choice = 'take' then outcome_r else 0 end) as taken_r")->first();
+
+        return ['calls' => (int) ($row->calls ?? 0), 'right' => (int) ($row->ok ?? 0), 'taken' => (int) ($row->taken ?? 0), 'taken_r' => round((float) ($row->taken_r ?? 0), 2)];
     }
 
     public function challengeCrowd(string $replayKey): array

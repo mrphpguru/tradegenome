@@ -233,6 +233,8 @@ ${i.challenge ? `<a class="lab-btn" href="${esc(i.challenge)}">🕹 Would you ta
         const x = this.summary(), word = { win: 'WIN', loss: 'LOSS', flat: 'FLAT' }[x.result] || x.result;
         el('lab-end-text').innerHTML = `<b class="${x.result === 'win' ? 'up' : x.result === 'loss' ? 'dn' : ''}">${esc(word)} ${esc(this.r(x.r))}</b>` +
             `<span>${x.reason ? esc(x.reason) + ' · ' : ''}held ${esc(this.held(x.held_ms))}</span>`;
+        const said = game.verdict();
+        if (said) el('lab-said').textContent = said;
         const strip = el('lab-end');
         strip.hidden = false;
         strip.classList.remove('in');
@@ -267,16 +269,33 @@ const game = {
         el('lab-ask').hidden = false;
         el('lab-ask').scrollIntoView({ block: 'nearest' });
     },
+    result: null,
+    // after the story: the call, the trade with the visitor's own stop, and the running score (doc 111 §10.12)
+    verdict() {
+        const x = this.result;
+        if (!x || x.right == null) return '';
+        const R = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(2)} R`;
+        const how = { stop: 'your stop was hit', rule_exit: "same exit as the rule", target: "it reached the rule's target", end: 'still open at the end of the chart' };
+        const parts = [x.right ? '✅ Good call.' : '❌ Not this time.'];
+        if (card.choice === 'take' && x.you) parts.push(`With your stop (${x.stop === 1 ? 'as written' : x.stop + ' ×'}): ${R(x.you.r)}${x.you.how === 'rule_exit' ? '' : ' before fees'}, ${how[x.you.how] || ''}. The rule's trade: ${R(x.rule_r)}.`);
+        else if (card.choice === 'skip') parts.push(`The rule's trade: ${R(x.rule_r)}.`);
+        if (card.choice === 'take' && x.you && x.stop !== 1) parts.push('(R = the rule\'s risk on this trade.)');
+        const s = x.score;
+        if (s && s.calls) parts.push(`Your score: ${s.right} of ${s.calls} calls right · ${R(s.taken_r)} from the ${s.taken} ${s.taken === 1 ? 'trade' : 'trades'} you took.`);
+        return parts.join(' ');
+    },
     async answer(choice) {
         this.pending = false;
         el('lab-ask').querySelectorAll('button').forEach((b) => { b.disabled = true; b.setAttribute('aria-pressed', String(b.dataset.choice === choice)); });
         let crowd = null;
         try {
             const root = document.querySelector('[data-lab-trade]').closest('[wire\\:id]');
-            crowd = await window.Livewire.find(root.getAttribute('wire:id')).answer(choice);
+            const stop = Number(document.querySelector('input[name="own-stop"]:checked')?.value || 1);
+            crowd = await window.Livewire.find(root.getAttribute('wire:id')).answer(choice, stop);
         } catch (_) { /* shown without the crowd */ }
         el('lab-said').textContent = `You chose to ${choice === 'take' ? 'take it' : 'skip it'}.` +
             (crowd && crowd.total ? ` Players who took it: ${crowd.take_pct} % (n = ${crowd.total}).` : '') + ' Now see what happened.';
+        this.result = crowd;
         card.choice = choice; card.crowd = crowd; card.sync();
         document.querySelector('[data-lab-trade]').dataset.mode = 'told';
         Story.panel();

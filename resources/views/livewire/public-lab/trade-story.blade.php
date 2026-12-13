@@ -52,6 +52,14 @@
             </div>
             <div id="lab-ask" class="lab-ask" hidden>
                 <p><b>Paused at the setup.</b> The rule's steps so far are on the chart. Would you take this trade?</p>
+                <fieldset class="lab-stopset">
+                    <legend class="m2">Your stop, against the rule's stop</legend>
+                    <div class="lab-chips" role="radiogroup">
+                        @foreach (['0.5' => '½ × tighter', '1' => 'As written', '1.5' => '1.5 × wider', '2' => '2 × wider'] as $v => $label)
+                            <label class="lab-chip"><input type="radio" name="own-stop" value="{{ $v }}" @checked($v === '1')> {{ $label }}</label>
+                        @endforeach
+                    </div>
+                </fieldset>
                 <div class="lab-row"><button type="button" class="lab-btn pri" data-choice="take">✓ Take it</button><button type="button" class="lab-btn" data-choice="skip">✗ Skip it</button></div>
             </div>
             <p id="lab-said" class="m2" role="status"></p>

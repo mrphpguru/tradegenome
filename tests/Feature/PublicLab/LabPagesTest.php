@@ -89,8 +89,13 @@ class LabPagesTest extends TestCase
     public function test_challenge_answer_counts_once_per_visitor_and_returns_the_crowd(): void
     {
         $c = Livewire::withCookie(Visitor::COOKIE, (string) Str::uuid())->test(TradeStory::class, ['market' => 'gold', 'id' => 'asiafvg', 'entryMs' => 1764900000000]);
-        $this->assertEquals(['total' => 1, 'take_pct' => 100], $c->call('answer', 'take')->effects['returns'][0]);
-        $this->assertEquals(['total' => 1, 'take_pct' => 100], $c->call('answer', 'skip')->effects['returns'][0]);
+        $first = $c->call('answer', 'take', 1.5)->effects['returns'][0];
+        $this->assertSame([1, 100], [$first['total'], (int) $first['take_pct']]);
+        $this->assertSame(1.5, $first['stop']);
+        $this->assertTrue($first['right']);
+        $this->assertSame(['calls' => 1, 'right' => 1, 'taken' => 1], array_intersect_key($first['score'], array_flip(['calls', 'right', 'taken'])));
+        $again = $c->call('answer', 'skip')->effects['returns'][0];
+        $this->assertSame([1, 100], [$again['total'], (int) $again['take_pct']]);
         $this->assertEquals(['total' => 0, 'take_pct' => null], $c->call('answer', 'maybe')->effects['returns'][0]);
     }
 

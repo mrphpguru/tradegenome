@@ -7,6 +7,7 @@ use App\Domain\PublicLab\DTOs\LabStrategyPage;
 use App\Domain\PublicLab\Enums\ChallengeChoice;
 use App\Domain\PublicLab\Repositories\Contracts\LabEngagementRepository;
 use App\Domain\PublicLab\Repositories\Contracts\LabSnapshotRepository;
+use App\Domain\PublicLab\Support\OwnStopOutcome;
 use App\Domain\PublicLab\Support\Visitor;
 use App\Livewire\PublicLab\Concerns\LimitsVisitorWrites;
 use Livewire\Attributes\Layout;
@@ -56,15 +57,35 @@ class TradeStory extends Component
         }
     }
 
-    /** The visitor's answer at the pause; returns the crowd's split for this trade. */
-    public function answer(string $choice, RecordChallengeAnswer $record): array
+    /**
+     * The visitor's answer at the pause, with their own stop (× the rule's stop); returns the crowd's split, what the
+     * trade gave with that stop and the visitor's running score (doc 111 §10.12).
+     */
+    public function answer(string $choice, LabSnapshotRepository $snapshots, LabEngagementRepository $lab, RecordChallengeAnswer $record, float $stop = 1.0): array
     {
         $pick = ChallengeChoice::tryFrom($choice);
         if (! $pick || ! $this->writeAllowed()) {
             return ['total' => 0, 'take_pct' => null];
         }
+        $mult = in_array($stop, OwnStopOutcome::MULTS, true) ? $stop : 1.0;
+        $page = $this->page();
+        $trade = $page->replayable($this->entryMs);
+        $you = null;
+        if ($trade && $trade->r !== null && $trade->entry !== null && $trade->stop !== null) {
+            $bars = $snapshots->replay($page->id, $page->marketKey, $this->entryMs)['bars'] ?? [];
+            $you = OwnStopOutcome::of($bars, $trade->side, (float) $trade->entry, (float) $trade->stop, $trade->target !== null ? (float) $trade->target : null,
+                $this->entryMs, (int) $trade->exitAt->getTimestampMs(), (float) $trade->r, $mult);
+        }
+        $visitor = Visitor::id(request());
+        $crowd = $record($page->key().'__'.$this->entryMs, $visitor, $pick, $mult, $pick === ChallengeChoice::Take ? ($you['r'] ?? null) : null, $trade?->r);
 
-        return $record($this->page()->key().'__'.$this->entryMs, Visitor::id(request()), $pick);
+        return $crowd + [
+            'stop' => $mult,
+            'you' => $you,
+            'rule_r' => $trade?->r,
+            'right' => $trade?->r === null ? null : ($pick === ChallengeChoice::Take) === ($trade->r > 0),
+            'score' => $lab->challengeScore($visitor),
+        ];
     }
 
     public function render(LabEngagementRepository $lab)
