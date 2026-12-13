@@ -346,14 +346,19 @@ def next_session_ms(session: dict | None, now_ms: int) -> int | None:
     return None
 
 
-def grids(st_id: str, market: str) -> dict:
+def grids(st_id: str, market: str, version: str | None = None) -> dict:
     """Pre-computed variation tables the research wrote for the public page (doc 111 §3.1 / §3.6), if any:
+    storage/bot-sentinel/public-variants/<id>__<market>.json (variants.py, nightly) or a research grid in
     docs/AiBot/TradeGenomeSentinel/strategy_library/entries/<id>/public/<market>_grid.json = {"still_fails_if": [...], "try_it": {...}}."""
-    p = LIBRARY / st_id / "public" / f"{market}_grid.json"
-    try:
-        return json.loads(p.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
+    for p in (REPO / "storage" / "bot-sentinel" / "public-variants" / f"{st_id}__{market}.json",  # publiclab variants (nightly)
+              LIBRARY / st_id / "public" / f"{market}_grid.json"):                               # hand-made research grid
+        try:
+            g = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if version is None or g.get("version") in (None, version):  # made for another rule version: not shown
+            return g
+    return {}
 
 
 def rule_sheet(st: dict, market: str, folder: Path | None = None) -> tuple[list[dict] | None, str | None]:
@@ -436,7 +441,7 @@ def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, c
             if bt and bstats.get("net_r") is None and all(t["r"] is not None for t in bt):
                 bstats["net_r"] = round(sum(t["r"] for t in bt), 2)
             pub = ms.get("public") or {}
-            g = grids(st["id"], mk)
+            g = grids(st["id"], mk, str(st.get("version")))
             rules, why = rule_sheet(st, mk)
             if rules is None:
                 refused.append({"id": st["id"], "market": mk, "why": [why]})

@@ -5,6 +5,7 @@
                                                           and once an hour (the lag window moves on by itself)
     nice -n 19 python -m bots.tradegenome_sentinel.publiclab gallery [--force] [--only <id>]   rule pictures (doc 111 §8.7), then a build
     nice -n 19 python -m bots.tradegenome_sentinel.publiclab covers [--force]   one cover per strategy (doc 111 §8.8), then a build
+    nice -n 19 python -m bots.tradegenome_sentinel.publiclab variants   'Still fails if…' + 'Try it yourself' (same entries, other exits)
     nice -n 19 python -m bots.tradegenome_sentinel.publiclab weekly   this week's post: weekly/<yyyy>-W<ww>.json (+ .jpg)
 """
 from __future__ import annotations
@@ -56,6 +57,10 @@ def main(argv: list[str]) -> int:
         if argv[0] == "covers":
             b = publish.build()
             print(json.dumps({"written": len(b["written"]), "refused": b["refused"]}, ensure_ascii=False))
+        return 0
+    if argv[:1] == ["variants"]:
+        from bots.tradegenome_sentinel.publiclab import variants
+        print(json.dumps(variants.run(), ensure_ascii=False, indent=1))
         return 0
     if argv[:1] == ["run"]:
         run()

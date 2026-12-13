@@ -521,3 +521,36 @@ def test_risk_box_reads_risk_points_when_rows_carry_no_prices_and_leaves_stop_hi
     ts = [{"entry_ms": i, "exit_ms": i + 1, "side": "short", "risk_pts": 3.0, "net_pts": 1.0, "r": 0.33, "result": "win"} for i in range(6)]
     b = risk.risk_box(ts)
     assert b["stop_pts"] == 3.0 and b["stop_pct"] is None and b["stop_hit_pct"] is None and b["stop_hits"] is None
+
+
+def test_variants_replay_the_same_entries_with_other_exits():
+    """Owner 13 Dec 2026: 'Still fails if…' + 'Try it yourself' — same entries, other exits, costs kept."""
+    from bots.tradegenome_sentinel.publiclab import variants as v
+    t = {"entry_ms": 0, "exit_ms": 600_000, "side": "long", "entry": "100", "stop": "99", "exit": "99", "target": "102",
+         "net_pts": "-1.1", "exit_kind": "stop"}
+    p = v.priced([t])[0]
+    assert p["risk"] == 1 and abs(p["cost"] - 0.1) < 1e-9
+    up = [[i * 60_000, "100", "100.5" if i < 3 else "103", "99.5", "100"] for i in range(10)]  # 2R reached at minute 3
+    assert v.replay_exit(p, up, 1.0, 2.0, 600_000) == round((2 - 0.1) / 1, 4)
+    assert v.replay_exit(p, up, 0.5, 2.0, 600_000) == round((-0.5 - 0.1) / 0.5, 4), "half stop: 99.5 touched first minute"
+    both = [[0, "100", "103", "98", "100"]]
+    assert v.replay_exit(p, both, 1.0, 2.0, 600_000) < 0, "stop and target in one minute = the stop"
+    flat = [[i * 60_000, "100", "100.2", "99.8", "100.1"] for i in range(5)]
+    assert v.replay_exit(p, flat, 1.0, None, 240_000) == round((0.1 - 0.1) / 1, 4), "time exit at the last close"
+
+
+def test_variants_tables_and_too_few_trades():
+    from bots.tradegenome_sentinel.publiclab import variants as v
+    trades = [{"entry_ms": i * 3600_000, "exit_ms": i * 3600_000 + 600_000, "side": "short", "entry": "100", "stop": "101",
+               "exit": "98", "target": "98", "net_pts": "1.9", "exit_kind": "target"} for i in range(25)]
+    bars_ = lambda lo, hi: [[m, "100", "100.2", "97.5", "98"] for m in range(lo, hi + 1, 60_000)]
+    cells = v.grid(trades, bars_)
+    assert v.rule_target_r(trades) == 2.0 and cells[(1.0, 2.0)][0] == 25
+    rows, try_it = v.tables(cells, 2.0)
+    assert rows[0]["change"].startswith("Same entries") and rows[0]["trades"] == 25 and rows[0]["net_r"] > 0
+    assert len(try_it["cells"]) == len(v.STOPS) * len(v.TARGETS)
+    assert [d["id"] for d in try_it["dials"]] == ["stop", "target"] and try_it["dials"][1]["default"] == "2R"
+    c = try_it["cells"]["stop=1|target=2R"]
+    assert c["trades"] == 25 and c["net_r"] > 0 and c["worst_drop_r"] <= 0 and "stop=1.5|target=none" in try_it["cells"]
+    assert guard.check({"rows": rows, "try_it": try_it}, CFG) == []
+    assert v.grid(trades[:5], bars_) is None

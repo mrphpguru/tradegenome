@@ -560,14 +560,59 @@
       "array",
       "null"
      ],
-     "description": "pre-computed nearby versions: [{change, trades, net_r, random_beaten_pct}] from strategy_library/entries/<id>/public/<market>_grid.json"
+     "description": "v8: same entries, other exits (publiclab/variants.py, nightly) or a research grid",
+     "items": {
+      "type": "object",
+      "required": [
+       "change",
+       "trades",
+       "net_r"
+      ],
+      "properties": {
+       "change": {
+        "type": "string"
+       },
+       "trades": {
+        "type": "integer"
+       },
+       "net_r": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "win_pct": {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "random_beaten_pct": {
+        "type": [
+         "number",
+         "null"
+        ]
+       }
+      }
+     }
     },
     "try_it": {
      "type": [
       "object",
       "null"
      ],
-     "description": "pre-computed dials and cells for the playground, same file"
+     "description": "v8: {dials:[{id,label,options:[{v,label}],default}], cells:{'stop=1|target=2R': {trades,net_r,win_pct,worst_drop_r}}, note}; cell key = every dial in dials order as id=v joined by '|'",
+     "properties": {
+      "dials": {
+       "type": "array"
+      },
+      "cells": {
+       "type": "object"
+      },
+      "note": {
+       "type": "string"
+      }
+     }
     },
     "session": {
      "type": [
