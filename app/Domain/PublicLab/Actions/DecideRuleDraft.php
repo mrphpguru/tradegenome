@@ -146,6 +146,7 @@ final class DecideRuleDraft
             'request_id' => $draft->request_id,
             'draft_id' => $draft->id,
             'approved_at' => now()->toIso8601String(),
+            'sheet' => $this->renderer->sheet($ir, $draft->summary, $draft->marks ?? []),
             'ir' => $ir,
         ];
         $path = self::exportDir().'/'.$ir['key'].'.v'.$version->id.'.json';

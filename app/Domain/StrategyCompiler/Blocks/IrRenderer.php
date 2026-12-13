@@ -57,6 +57,54 @@ final class IrRenderer
         return $out;
     }
 
+    /**
+     * The public rule sheet (publiclab rule-sheet parts) for an approved rule: full sentences from the blocks, the
+     * video times as "at". Costs carry {fee_pct} and {slip_pct}, filled per market by Sentinel's bench (its owner).
+     *
+     * @param  array<string, string>  $marks  IR part path => video time
+     * @return array{idea: string, rules: list<array{part: string, title: string, text: string, at: ?string}>}
+     */
+    public function sheet(array $ir, ?string $idea = null, array $marks = []): array
+    {
+        $lines = $this->lines($ir);
+        $reading = isset($ir['source']['url']) ? ' This is our reading of the video\'s rules; the creator can confirm or correct it.' : '';
+        $rules = [['part' => 'idea', 'title' => 'The idea', 'text' => $this->sentence(trim($idea ?: $ir['name'])).$reading, 'at' => null]];
+        $n = ['setup' => 0, 'manage' => 0, 'exit' => 0];
+        $manage = $exits = [];
+        foreach ($lines as $l) {
+            $key = isset($n[$l['part']]) ? $l['part'].'['.($n[$l['part']]++).']' : $l['part'];
+            $at = $marks[$key] ?? null;
+            match ($l['part']) {
+                'market' => $rules[] = ['part' => 'market_time', 'title' => 'Market and time', 'text' => $this->sentence($l['text']), 'at' => $at],
+                'setup' => $rules[] = ['part' => 'setup', 'title' => 'Setup '.$n['setup'].': '.$this->vocabulary->block($ir['setup'][$n['setup'] - 1]['block'])['label'],
+                    'text' => $this->sentence($l['text']), 'at' => $at],
+                'entry' => $rules[] = ['part' => 'entry', 'title' => 'Entry', 'text' => $this->sentence($l['text']).' Not filled in time: no trade. The fill is the level itself, or the 1-minute open when it opened beyond it.', 'at' => $at],
+                'stop' => $rules[] = ['part' => 'stop', 'title' => 'Stop loss', 'text' => $this->sentence($l['text']), 'at' => $at],
+                'target' => $rules[] = ['part' => 'target', 'title' => 'Target', 'text' => $this->sentence($l['text']), 'at' => $at],
+                'manage' => $manage[] = $this->sentence($l['text']),
+                'exit' => $exits[] = $this->sentence($l['text']),
+            };
+        }
+        $rules[] = ['part' => 'management', 'title' => 'While the trade is open',
+            'text' => $manage ? implode(' ', $manage) : 'Nothing is changed: no trailing stop, no break-even move, no partial exit.', 'at' => null];
+        $rules[] = ['part' => 'exit', 'title' => 'How a trade ends',
+            'text' => trim('The stop or the target, whichever is touched first (both in the same 1-minute candle count as the stop). '.implode(' ', $exits)), 'at' => null];
+        $max = $ir['max_trades_per_day'] ?? 1;
+        $rules[] = ['part' => 'risk', 'title' => 'Risk',
+            'text' => '1 R = the distance from the entry to the stop, so a stop-out loses about 1 R plus costs. At most '.$max.' '.($max === 1 ? 'trade' : 'trades').' a day. Results are counted in R after costs.', 'at' => null];
+        $rules[] = ['part' => 'costs', 'title' => 'Costs counted',
+            'text' => 'A fee of {fee_pct} % on the entry and on the exit, plus slippage of {slip_pct} % of the entry price, on every trade.', 'at' => null];
+
+        return ['idea' => $rules[0]['text'], 'rules' => $rules];
+    }
+
+    private function sentence(string $t): string
+    {
+        $t = trim($t);
+
+        return $t === '' || str_ends_with($t, '.') ? $t : $t.'.';
+    }
+
     public function text(array $ir): string
     {
         return implode("\n", array_map(fn ($l) => $l['label'].': '.$l['text'], $this->lines($ir)));

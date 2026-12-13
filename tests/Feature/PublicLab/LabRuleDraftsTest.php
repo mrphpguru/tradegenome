@@ -98,6 +98,15 @@ class LabRuleDraftsTest extends TestCase
         $this->assertSame($v->id, $out['version_id']);
         $this->assertSame($v->ir_hash, $out['ir_hash']);
         $this->assertSame(12, $out['request_id']);
+        $parts = array_column($out['sheet']['rules'], 'part');
+        foreach (['idea', 'setup', 'entry', 'stop', 'target', 'exit', 'risk', 'costs'] as $needed) {
+            $this->assertContains($needed, $parts);
+        }
+        $byPart = array_column($out['sheet']['rules'], null, 'part');
+        $this->assertStringStartsWith('Trade the London open in the Asia trend after a pullback. This is our reading', $byPart['idea']['text']);
+        $this->assertSame('2 R.', $byPart['target']['text']);
+        $this->assertSame('6:12', $byPart['entry']['at']);
+        $this->assertStringContainsString('{fee_pct}', $byPart['costs']['text']);
 
         $this->expectException(\LogicException::class);
         $v->update(['ir' => ['changed' => true]]);
