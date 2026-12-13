@@ -297,6 +297,13 @@ def test_approved_rule_versions_join_the_bench_and_the_publisher(tmp_path, monke
     assert [s["id"] for s, _ in bench.due(bench.with_ir({"strategies": []}), tmp_path / "bench")] == ["ldn-ir"]
     rules, why = publish.rule_sheet(e[0], "xau")
     assert rules is None and "plain-words sheet" in why
+    exp["sheet"] = {"idea": "The idea.", "rules": [{"part": p, "title": p, "text": f"The {p}."} for p in publish.NEEDED_PARTS if p != "costs"]
+                    + [{"part": "costs", "title": "Costs", "text": "A fee of {fee_pct} % a side plus {slip_pct} % slippage."}]}
+    (tmp_path / "ldn-ir.v12.json").write_text(json.dumps(exp))
+    e = ir_eval.registry_entries(tmp_path)
+    assert e[0]["sheet"]["values"]["xag"] == {"fee_pct": "0.0118", "slip_pct": "0.002"}
+    rules, why = publish.rule_sheet(e[0], "xau")
+    assert why is None and rules[-1]["text"] == "A fee of 0.01 % a side plus 0.002 % slippage."
 
 
 def _random_minutes(days=40, seed=3):
