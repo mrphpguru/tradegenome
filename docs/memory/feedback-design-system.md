@@ -23,3 +23,9 @@ Build order is DS0–DS5, each approved by the owner. DS0 done 20 Nov: edit desi
 **How to apply:** before any UI work, read DESIGN_SYSTEM.md and meet its §10 definition of done. No raw colours or sizes in pages. Mockup first. Related: [[feedback-design-for-space-not-device]], [[app-design]], [[feedback-chart-big-candles]].
 
 **7 Dec 2026, owner: "Keep a standard template throughout the site" and "keep UI/UX the same; be a professional coder, not doing one thing and ignoring others".** After the countdown chip wrapped the phone header on every market, the owner asked for one template everywhere. **How to apply:** every change to a shared surface (header, ribbon, footer line, settings) is checked on ALL markets (NIFTY, gold, silver, crude, natgas), live and replay, at 360 / 400 px and a laptop. An exchange may differ only where the market really differs (sessions, closed state). Run `node bots/tradegenome_sentinel/tests/e2e/story_journeys.cjs` (J8 = layout on every market) before reporting.
+
+**Admin pages ARE on the tokens (corrected 13 Dec 2026):** `public/css/tg-journal.css` (DESIGN_SYSTEM F16, generated from
+`design/tokens.json`, loaded by `components/tg/head`) remaps Tailwind's slate / gray / primary / emerald / rose steps
+onto `--tg-*` tokens, so `text-slate-500`, `bg-primary-600` … in an admin view already render token colours in both
+themes. Do not tell the owner the admin is "off the design system" because it uses slate/primary classes (a session
+did, 13 Dec); DS3 for Laravel is only class-name tidying. New admin views: use those classes + the shared components.
