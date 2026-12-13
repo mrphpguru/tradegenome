@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import types
+from pathlib import Path
 from decimal import Decimal
 
 import pytest
@@ -236,3 +237,46 @@ def test_queue_note_carries_a_new_draft_once(tmp_path):
         assert again["lines"] == []
     finally:
         queue.channel.token, queue.channel.owner_chat = old
+
+
+def _random_minutes(days=40, seed=3):
+    """A random walk of 1-minute candles over weekdays, enough for the London pullback to trade some days."""
+    import random as _r
+    rng = _r.Random(seed)
+    t0 = tracker.ist_midnight_ms("2026-01-05")
+    out, p = {}, 100.0
+    for k in range(days * 1440):
+        t = t0 + k * 60_000
+        o = p
+        p = max(1.0, p + rng.gauss(0, 0.12))
+        h, lo = max(o, p) + abs(rng.gauss(0, 0.05)), min(o, p) - abs(rng.gauss(0, 0.05))
+        out[t] = tuple(Decimal(str(round(v, 3))) for v in (o, h, lo, p))
+    return out, t0
+
+
+def test_ir_sample_matches_the_hand_coded_london_pullback_trade_for_trade():
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    from bots.tradegenome_sentinel.strategies.lab import londonpb
+    ir = json.loads((Path(__file__).resolve().parents[3] / "contracts/samples/strategy_ir_v1_london_pullback.json").read_text())
+    assert ir_eval.coverage(ir) == []
+    total = 0
+    for seed in (1, 2, 3, 4):
+        mins, t0 = _random_minutes(seed=seed)
+        a = londonpb.past(mins, since_ms=t0)["setups"]
+        b = ir_eval.past_ir(ir, mins, since_ms=t0)["setups"]
+        assert a == b, seed
+        total += len(a)
+    assert total > 0
+    var = ir_eval.past_ir(ir, mins, since_ms=t0, s={"target.params": {"kind": "level", "level": "t.far"}})["setups"]
+    ref = londonpb.past(mins, since_ms=t0, s={"target": "far"})["setups"]
+    assert var == ref
+
+
+def test_ir_coverage_names_what_it_cannot_run():
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    ir = {"setup": [{"id": "a", "block": "vwap"}], "entry": {"block": "order"}, "stop": {"block": "stop"},
+          "target": {"block": "target"}, "exit": [{"block": "at_close"}]}
+    bad = ir_eval.coverage(ir)
+    assert "setup block 'vwap'" in bad and "exit block 'at_close'" in bad
+    with pytest.raises(ir_eval.NeedsPerson):
+        ir_eval.past_ir(ir, {1: (1, 1, 1, 1)})

@@ -1,0 +1,572 @@
+"""Strategy IR v1 evaluator (SB-3 step 2; owner 13 Dec 2026: "Build as planned").
+
+Laravel owns the rule (contracts/strategy_ir.schema.json, blocks from contracts/strategy_vocabulary.json) and writes each
+approved version to storage/bot-sentinel/strategy-ir/<key>.v<version_id>.json = {version_id, version_number, ir_hash,
+request_id, draft_id, approved_at, ir}. This module only reads it: it runs the IR over 1-minute candles and returns the
+live engines' past() shape, so strategies/bench.py tests it unchanged (registry engine "ir:<version_id>").
+
+The binding semantics are the schema's description (1)-(12); the trade is followed exactly like the hand-coded
+engines (strategies/lab/londonpb.py is the acceptance reference: the same rule as IR must give the same trades).
+EMA comes from alerts/ema5.ema and true ranges from coach/inputs._trs (no second copy of that math). A block with no
+implementation here is "needs_person" (coverage()), never skipped.
+"""
+from __future__ import annotations
+
+import json
+import re
+import types
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from bots.tradegenome_sentinel.strategies import tracker
+
+MIN = 60_000
+DAY_MS = 86_400_000
+FOLDER = tracker.REPO / "storage" / "bot-sentinel" / "strategy-ir"
+VOCAB = tracker.REPO / "contracts" / "strategy_vocabulary.json"
+DAYS = {"mon": 0, "tue": 1, "wed": 2, "thu": 3, "fri": 4, "sat": 5, "sun": 6}
+TF_MIN = {"1m": 1, "3m": 3, "5m": 5, "15m": 15, "30m": 30, "1h": 60, "4h": 240, "1d": 1440}
+MARKET = {"ng": "natgas"}  # vocabulary market key -> Sentinel market key
+NEED = 0.6  # a candle with under 60 % of its minutes does not exist (semantics 3)
+
+
+class NeedsPerson(Exception):
+    pass
+
+
+# ---- the export file --------------------------------------------------------------------------------------------------
+
+def load(version_id: int | str, folder: Path | None = None) -> dict:
+    hits = sorted((folder or FOLDER).glob(f"*.v{version_id}.json"))
+    if not hits:
+        raise SystemExit(f"no strategy-ir export for version {version_id}")
+    return json.loads(hits[0].read_text(encoding="utf-8"))
+
+
+def market_of(ir: dict) -> str:
+    return MARKET.get(ir["market"], ir["market"])
+
+
+def coverage(ir: dict) -> list[str]:
+    """Blocks / options this evaluator cannot run (empty = it runs). Anything listed makes the rule needs_person."""
+    bad = []
+    for s in ir.get("setup") or []:
+        if s["block"] not in SETUP:
+            bad.append(f"setup block {s['block']!r}")
+    for part, ok in (("entry", {"order"}), ("stop", {"stop"}), ("target", {"target"})):
+        b = ir.get(part) or {}
+        if b.get("block") not in ok:
+            bad.append(f"{part} block {b.get('block')!r}")
+    for b in ir.get("manage") or []:
+        if b.get("block") != "manage" or (b.get("params") or {}).get("kind") not in MANAGE:
+            bad.append(f"manage {(b.get('params') or {}).get('kind')!r}")
+    for b in ir.get("exit") or []:
+        if b.get("block") != "time_exit":
+            bad.append(f"exit block {b.get('block')!r}")
+    for s in ir.get("setup") or []:
+        for k in ("tf",):
+            tf = (s.get("params") or {}).get(k)
+            if tf and tf not in TF_MIN:
+                bad.append(f"timeframe {tf!r}")
+    return bad
+
+
+# ---- candles -----------------------------------------------------------------------------------------------------------
+
+def candle(f: dict, lo: int, minutes_: int):
+    """(o, h, l, c) of the 1M candles in [lo, lo + minutes_), or None under 60 % of them (semantics 3)."""
+    rows = [f[t] for t in range(lo, lo + minutes_ * MIN, MIN) if t in f]
+    if len(rows) < NEED * minutes_:
+        return None
+    return rows[0][0], max(r[1] for r in rows), min(r[2] for r in rows), rows[-1][3]
+
+
+def grid(lo: int, hi: int, tf: int, tz: ZoneInfo) -> list[int]:
+    """Candle starts of a tf-minute grid inside [lo, hi), aligned to the zone's midnight."""
+    day0 = int(datetime.fromtimestamp(lo / 1000, tz).replace(hour=0, minute=0, second=0, microsecond=0).timestamp() * 1000)
+    step = tf * MIN
+    t = lo + (-(lo - day0)) % step
+    out = []
+    while t + step <= hi:
+        out.append(t)
+        t += step
+    return out
+
+
+def swing_points(bars: list, swing_bars: int) -> tuple[list[int], list[int]]:
+    """Swing highs / lows: a candle higher (lower) than the (swing_bars - 1) / 2 candles on each side, strictly."""
+    n = max(1, (int(swing_bars) - 1) // 2)
+    sh = [i for i in range(n, len(bars) - n)
+          if all(bars[i][1] > bars[i - k][1] and bars[i][1] > bars[i + k][1] for k in range(1, n + 1))]
+    sl = [i for i in range(n, len(bars) - n)
+          if all(bars[i][2] < bars[i - k][2] and bars[i][2] < bars[i + k][2] for k in range(1, n + 1))]
+    return sh, sl
+
+
+def ema_series(f: dict, until: int, tf: int, period: int, tz: ZoneInfo) -> list[tuple[int, float, float]]:
+    """[(candle start, close, EMA)] up to `until` (5 days of warm-up), from alerts/ema5.ema."""
+    from bots.tradegenome_sentinel.alerts import ema5
+    starts = grid(until - 5 * DAY_MS, until, tf, tz)
+    bars = [(t, c) for t in starts if (c := candle(f, t, tf))]
+    if len(bars) < period * 3:
+        return []
+    em = ema5.ema([(t, c) for t, c in bars], 2.0 / (period + 1))
+    return [(t, c[3], float(e)) for (t, c), e in zip(bars, em)]
+
+
+def atr(f: dict, until: int, tf: int, tz: ZoneInfo, n: int = 14) -> float | None:
+    from bots.tradegenome_sentinel.coach import inputs
+    bars = [(t, c) for t in grid(until - 3 * DAY_MS, until, tf, tz) if (c := candle(f, t, tf))]
+    tr = inputs._trs(bars)
+    return float(sum(tr[-n:]) / n) if len(tr) >= n else None
+
+
+# ---- the day's state ---------------------------------------------------------------------------------------------------
+
+class Day:
+    def __init__(self, f: dict, d: date, ir: dict):
+        self.f, self.d, self.ir = f, d, ir
+        self.tz = ZoneInfo(ir["tz"])
+        self.out: dict[str, dict] = {}
+        self.dir: int | None = {"long": 1, "short": -1}.get(ir.get("side", "both"))
+        self.t: int | None = None  # when the last step was decided
+        self.signal = None  # (o, h, l, c) of the last candle-making step
+        self.signal_tf = TF_MIN.get(ir.get("tf", "15m"), 15)
+
+    def at(self, hhmm: str) -> int:
+        h, m = (int(x) for x in hhmm.split(":"))
+        return int(datetime(self.d.year, self.d.month, self.d.day, h, m, tzinfo=self.tz).timestamp() * 1000)
+
+    def window(self, s: dict, tf: int) -> tuple[int, int]:
+        if s.get("window"):
+            return self.at(s["window"]["from"]), self.at(s["window"]["to"])
+        if s.get("within_bars") and self.t is not None:
+            return self.t, self.t + int(s["within_bars"]) * tf * MIN
+        raise NeedsPerson(f"step {s['id']}: no window and no within_bars")
+
+    def ref(self, name: str, sg: int | None = None) -> float | None:
+        sid, _, field = name.partition(".")
+        o = self.out.get(sid)
+        if o is None:
+            return None
+        sg = sg if sg is not None else self.dir
+        if not field:
+            return None
+        if field in ("far", "near"):
+            if not sg or "high" not in o:
+                return None
+            far = o["high"] if sg == 1 else o["low"]
+            near = o["low"] if sg == 1 else o["high"]
+            return far if field == "far" else near
+        v = o.get(field)
+        return v if isinstance(v, (int, float)) else None
+
+    def set_dir(self, s: dict, sg: int) -> bool:
+        if self.ir.get("direction_from") == s["id"] or self.dir is None:
+            if self.ir.get("side", "both") != "both" and {"long": 1, "short": -1}[self.ir["side"]] != sg:
+                return False
+            self.dir = sg
+            return True
+        return self.dir == sg
+
+
+# ---- setup blocks ------------------------------------------------------------------------------------------------------
+
+def _tf(s: dict, default: str = "15m") -> int:
+    return TF_MIN[(s.get("params") or {}).get("tf", default)]
+
+
+def b_box(D: Day, s: dict) -> bool:
+    tf = _tf(s)
+    lo, hi = D.window(s, tf)
+    bars = [candle(D.f, t, tf) for t in grid(lo, hi, tf, D.tz)]
+    if not bars or any(b is None for b in bars):
+        return False
+    h, l_ = max(b[1] for b in bars), min(b[2] for b in bars)
+    D.out[s["id"]] = {"high": h, "low": l_, "range": h - l_}
+    D.t = hi
+    return True
+
+
+def b_trend(D: Day, s: dict) -> bool:
+    p = s.get("params") or {}
+    tf = _tf(s)
+    lo, hi = D.window(s, tf)
+    bars = [candle(D.f, t, tf) for t in grid(lo, hi, tf, D.tz)]
+    if len(bars) < 3 or any(b is None for b in bars):
+        return False
+    sh, sl = swing_points(bars, int(p.get("swing_bars", 3)))
+    if len(sh) < 2 or len(sl) < 2:
+        return False
+    cc = p.get("close_confirms", True)
+    hs, ls = [bars[i][1] for i in sh], [bars[i][2] for i in sl]
+    up = hs[-1] > hs[-2] and ls[-1] > ls[-2] and (not cc or bars[-1][3] > bars[0][0])
+    down = hs[-1] < hs[-2] and ls[-1] < ls[-2] and (not cc or bars[-1][3] < bars[0][0])
+    if up == down:
+        return False
+    sg = 1 if up else -1
+    h, l_ = max(b[1] for b in bars), min(b[2] for b in bars)
+    D.out[s["id"]] = {"direction": sg, "high": h, "low": l_, "range": h - l_}
+    D.t = hi
+    return D.set_dir(s, sg)
+
+
+def b_pullback(D: Day, s: dict) -> bool:
+    p = s.get("params") or {}
+    ref = D.out.get(p["of"])
+    sg = (ref or {}).get("direction") or D.dir
+    if not ref or not sg or "range" not in ref:
+        return False
+    lo, hi = D.window(s, TF_MIN.get(D.ir.get("tf", "15m"), 15))
+    pb = candle(D.f, lo, (hi - lo) // MIN)  # one aggregate of the window (vocabulary: window block)
+    rng = ref["range"]
+    if pb is None or rng <= 0:
+        return False
+    pct, nne = float(p["min_pct"]) / 100, p.get("no_new_extreme", True)
+    if sg == -1 and (pb[1] - ref["low"] < pct * rng or (nne and pb[2] < ref["low"])):
+        return False
+    if sg == 1 and (ref["high"] - pb[2] < pct * rng or (nne and pb[1] > ref["high"])):
+        return False
+    D.out[s["id"]] = {"high": pb[1], "low": pb[2]}
+    D.t = hi
+    return True
+
+
+def _pattern(kind: str, c, prev, sg: int) -> bool:
+    o, h, lo, cl = c
+    if (cl - o) * sg <= 0:
+        return False
+    if kind == "close_with_direction":
+        return True
+    body = abs(cl - o)
+    if kind == "engulfing":
+        return prev is not None and (prev[3] - prev[0]) * sg < 0 and max(o, cl) >= max(prev[0], prev[3]) and \
+            min(o, cl) <= min(prev[0], prev[3])
+    if kind == "pin":
+        tail = (min(o, cl) - lo) if sg == 1 else (h - max(o, cl))
+        return body > 0 and tail >= 2 * body
+    if kind == "inside":
+        return prev is not None and h <= prev[1] and lo >= prev[2]
+    raise NeedsPerson(f"candle pattern {kind!r}")
+
+
+def b_candle(D: Day, s: dict) -> bool:
+    p = s.get("params") or {}
+    sg = D.dir
+    if not sg:
+        return False
+    tfs = sorted((TF_MIN[x] for x in p["tfs"]))
+    small, big = tfs[0], tfs[-1]
+    lo, hi = D.window(s, big)
+    lo = max(lo, D.t or 0) if not s.get("window") else lo
+    for t in grid(lo, hi, big, D.tz):
+        end = t + big * MIN
+        cs = candle(D.f, end - small * MIN, small)
+        prev = candle(D.f, end - 2 * small * MIN, small)
+        if not cs or not _pattern(p.get("pattern", "close_with_direction"), cs, prev, sg):
+            continue
+        if p.get("together", True) and any((c := candle(D.f, end - m * MIN, m)) is None or (c[3] - c[0]) * sg <= 0 for m in tfs[1:]):
+            continue
+        D.out[s["id"]] = {"candle": cs}
+        D.signal, D.signal_tf, D.t = cs, small, end
+        return True
+    return False
+
+
+def _events(D: Day, s: dict, tf: int):
+    lo, hi = D.window(s, tf)
+    if D.t is not None and not s.get("window"):
+        lo = D.t
+    for t in grid(lo, hi, tf, D.tz):
+        c = candle(D.f, t, tf)
+        if c:
+            yield t, c
+
+
+def _hl_ref(D: Day, name: str) -> list[tuple[int, float]]:
+    """(direction it gives, level) pairs: a step id = both its high (up = long) and low (down = short)."""
+    sid, _, field = name.partition(".")
+    o = D.out.get(sid) or {}
+    if field == "high":
+        return [(1, o["high"])] if "high" in o else []
+    if field == "low":
+        return [(-1, o["low"])] if "low" in o else []
+    return [(1, o["high"]), (-1, o["low"])] if "high" in o else []
+
+
+def b_break(D: Day, s: dict) -> bool:
+    p = s.get("params") or {}
+    tf = _tf(s)
+    for t, c in _events(D, s, tf):
+        for sg, lvl in _hl_ref(D, p["level"]):
+            past = (c[3] if p.get("by", "close") == "close" else (c[1] if sg == 1 else c[2]))
+            if (past - lvl) * sg > 0 and D.set_dir(s, sg):
+                D.out[s["id"]] = {"direction": sg, "candle": c}
+                D.signal, D.signal_tf, D.t = c, tf, t + tf * MIN
+                return True
+    return False
+
+
+def b_sweep(D: Day, s: dict) -> bool:
+    p = s.get("params") or {}
+    tf = _tf(s)
+    for t, c in _events(D, s, tf):
+        for side, lvl in _hl_ref(D, p["level"]):
+            if side == 1 and c[1] > lvl and c[3] < lvl and D.set_dir(s, -1):
+                D.out[s["id"]] = {"direction": -1, "candle": c, "extreme": c[1]}
+            elif side == -1 and c[2] < lvl and c[3] > lvl and D.set_dir(s, 1):
+                D.out[s["id"]] = {"direction": 1, "candle": c, "extreme": c[2]}
+            else:
+                continue
+            D.signal, D.signal_tf, D.t = c, tf, t + tf * MIN
+            return True
+    return False
+
+
+def b_structure_shift(D: Day, s: dict) -> bool:
+    p = s.get("params") or {}
+    tf, sb = _tf(s), int(p.get("swing_bars", 3))
+    lo, hi = D.window(s, tf)
+    start = D.t if (D.t is not None and not s.get("window")) else lo
+    hist = [(t, c) for t in grid(start - 30 * tf * MIN, hi, tf, D.tz) if (c := candle(D.f, t, tf))]
+    for j, (t, c) in enumerate(hist):
+        if t < start:
+            continue
+        bars = [x[1] for x in hist[:j]]
+        sh, sl = swing_points(bars, sb)
+        for sg in ((D.dir,) if p.get("against", "prior_move") == "prior_move" and D.dir else (1, -1)):
+            ref = [bars[i][1] for i in sh] if sg == 1 else [bars[i][2] for i in sl]
+            if ref and (c[3] - ref[-1]) * sg > 0 and D.set_dir(s, sg):
+                opp = [bars[i][2] for i in sl] if sg == 1 else [bars[i][1] for i in sh]
+                D.out[s["id"]] = {"direction": sg, "candle": c, "swing": opp[-1] if opp else None}
+                D.signal, D.signal_tf, D.t = c, tf, t + tf * MIN
+                return True
+    return False
+
+
+def b_fvg(D: Day, s: dict) -> bool:
+    p = s.get("params") or {}
+    tf = _tf(s, "5m")
+    sg = D.dir
+    if not sg:
+        return False
+    lo, hi = D.window(s, tf)
+    start = D.t if (D.t is not None and not s.get("window")) else lo
+    cs = [(t, c) for t in grid(start - 2 * tf * MIN, hi, tf, D.tz) if (c := candle(D.f, t, tf))]
+    for i in range(2, len(cs)):
+        (t1, c1), (t3, c3) = cs[i - 2], cs[i]
+        if t3 < start or t3 - t1 != 2 * tf * MIN:
+            continue
+        top, bot = (c3[2], c1[1]) if sg == 1 else (c1[2], c3[1])
+        if top <= bot:
+            continue
+        if float(p.get("min_atr", 0)) > 0:
+            a = atr(D.f, t3, tf, D.tz, int(p.get("atr_period", 14)))
+            if a is None or top - bot < float(p["min_atr"]) * a:
+                continue
+        D.out[s["id"]] = {"direction": sg, "candle": c3, "top": top, "bottom": bot, "mid": (top + bot) / 2}
+        D.signal, D.signal_tf, D.t = c3, tf, t3 + tf * MIN
+        return True
+    return False
+
+
+def b_ema(D: Day, s: dict) -> bool:
+    p = s.get("params") or {}
+    tf, period, cond = _tf(s), int(p["period"]), p["condition"]
+    if s.get("window") or s.get("within_bars"):
+        lo, hi = D.window(s, tf)
+        if D.t is not None and not s.get("window"):
+            lo = D.t
+        checks = [t + tf * MIN for t in grid(lo, hi, tf, D.tz)]
+    else:
+        checks = [D.t] if D.t else []
+    for at_ in checks:
+        ser = ema_series(D.f, at_, tf, period, D.tz)
+        if len(ser) < 2:
+            continue
+        (_, c0, e0), (t1, c1, e1) = ser[-2], ser[-1]
+        rel, crossed = (1 if c1 > e1 else -1), ((c0 - e0) * (c1 - e1) < 0)
+        want = {"above": 1, "below": -1, "cross_up": 1, "cross_down": -1}.get(cond, D.dir)
+        if cond.startswith("cross") and not crossed:
+            continue
+        if want is None:
+            if cond in ("with_direction", "cross_with_direction"):
+                continue
+        if rel != want:
+            continue
+        c = candle(D.f, t1, tf)
+        if cond.startswith("cross") or cond in ("above", "below"):
+            if not D.set_dir(s, rel) and cond not in ("above", "below"):
+                continue
+        D.out[s["id"]] = {"direction": rel, "candle": c}
+        if checks != [D.t]:
+            D.signal, D.signal_tf, D.t = c, tf, at_
+        return True
+    return False
+
+
+SETUP = {"box": b_box, "trend": b_trend, "pullback": b_pullback, "candle": b_candle, "break": b_break, "sweep": b_sweep,
+         "structure_shift": b_structure_shift, "fvg": b_fvg, "ema": b_ema}
+MANAGE = {"breakeven", "half_off", "trail_atr", "trail_swing"}
+
+
+# ---- the trade (semantics 6-9) -----------------------------------------------------------------------------------------
+
+def trade(D: Day) -> dict | None:
+    ir, f, sg = D.ir, D.f, D.dir
+    en, st_, tg = ir["entry"].get("params") or {}, ir["stop"].get("params") or {}, ir["target"].get("params") or {}
+    t_sig, sig, tf = D.t, D.signal, D.signal_tf
+    exits = [D.at(b["params"]["at"]) for b in ir.get("exit") or [] if b.get("block") == "time_exit"]
+    t_exit = min((x + DAY_MS if x <= t_sig else x) for x in exits) if exits else t_sig + 3 * DAY_MS
+    off_e = float(en.get("offset_pts", 0))
+    typ = en["type"]
+    if typ == "close":
+        level = sig[3] if sig else None
+    elif en.get("at", "signal_candle") == "signal_candle":
+        level = None if sig is None else ((sig[1] if sg == 1 else sig[2]) + (off_e * sg if typ == "stop" else -off_e * sg))
+    else:
+        level = D.ref(en["at"])
+        if level is not None:
+            level += off_e * sg if typ == "stop" else -off_e * sg
+    if level is None:
+        return None
+    valid = int(en.get("valid_bars", 1)) * tf * MIN
+    t, filled = t_sig, None
+    while t < t_sig + valid and t < t_exit:
+        b = f.get(t)
+        if b:
+            if typ == "close":
+                filled = (t, b[0])
+            elif typ == "stop" and ((b[1] >= level) if sg == 1 else (b[2] <= level)):
+                filled = (t, max(level, b[0]) if sg == 1 else min(level, b[0]))
+            elif typ == "limit" and ((b[2] <= level) if sg == 1 else (b[1] >= level)):
+                filled = (t, min(level, b[0]) if sg == 1 else max(level, b[0]))
+            if filled:
+                break
+        t += MIN
+    if filled is None:
+        return None
+    t_in, px = filled
+    at_ = st_["at"]
+    if at_ == "signal_candle":
+        stop = None if sig is None else (sig[2] if sg == 1 else sig[1])
+    elif at_ == "swing":
+        stop = next((o["swing"] for o in reversed(list(D.out.values())) if o.get("swing") is not None), None)
+    elif at_ == "points":
+        stop = px - sg * float(st_["points"])
+    elif at_ == "atr":
+        a = atr(f, t_sig, tf, D.tz)
+        stop = None if a is None else px - sg * float(st_["atr_mult"]) * a
+    else:
+        stop = D.ref(st_["level"], -sg) if st_.get("level") else None
+    if stop is None:
+        return None
+    stop -= sg * float(st_.get("offset_pts", 0))
+    risk = (px - stop) * sg
+    if risk <= 0:
+        return None
+    kind = tg["kind"]
+    target = px + sg * risk * float(tg["r"]) if kind == "r" else D.ref(tg["level"]) if kind == "level" else None
+    if kind == "level" and (target is None or (target - px) * sg <= 0):
+        return None
+    mg = {b["params"]["kind"]: b["params"] for b in ir.get("manage") or []}
+    t, out, half_px, cur = t_in, None, None, stop
+    while t < t_exit:
+        b = f.get(t)
+        if b:
+            if (b[2] <= cur) if sg == 1 else (b[1] >= cur):
+                gap = b[0] if t != t_in and (b[0] - cur) * sg < 0 else cur
+                out = (t, gap, "stop" if cur == stop else "managed stop")
+                break
+            if target is not None and ((b[1] >= target) if sg == 1 else (b[2] <= target)):
+                out = (t, target, "target")
+                break
+            best = (b[1] - px) if sg == 1 else (px - b[2])
+            if "breakeven" in mg and best >= float(mg["breakeven"]["at_r"]) * risk and (cur - px) * sg < 0:
+                cur = px
+            if "half_off" in mg and half_px is None and best >= float(mg["half_off"]["at_r"]) * risk:
+                half_px = px + sg * float(mg["half_off"]["at_r"]) * risk
+            if ("trail_atr" in mg or "trail_swing" in mg) and (t + MIN - t_in) % (tf * MIN) == 0:
+                if "trail_atr" in mg:
+                    a = atr(f, t + MIN, tf, D.tz)
+                    lvl = None if a is None else ((b[3] - float(mg["trail_atr"]["atr_mult"]) * a) if sg == 1 else
+                                                  (b[3] + float(mg["trail_atr"]["atr_mult"]) * a))
+                else:
+                    ttf = TF_MIN[mg["trail_swing"].get("tf") or ir.get("tf", "15m")]
+                    bars = [c for x in grid(t_in - 20 * ttf * MIN, t + MIN, ttf, D.tz) if (c := candle(f, x, ttf))]
+                    sh, sl = swing_points(bars, 3)
+                    lvl = (bars[sl[-1]][2] if sl else None) if sg == 1 else (bars[sh[-1]][1] if sh else None)
+                if lvl is not None and (lvl - cur) * sg > 0:
+                    cur = lvl
+        t += MIN
+    if out is None:
+        last = max((x for x in range(t_in, t_exit, MIN) if x in f), default=t_in)
+        out = (t_exit if t_exit in f else last, f[t_exit][0] if t_exit in f else f[last][3], "time")
+    t_out, xp, why = out
+    if half_px is not None:
+        xp = (xp + half_px) / 2
+    gross = (xp - px) * sg
+    return {"side": "long" if sg == 1 else "short", "entry_ms": t_in, "exit_ms": t_out + MIN, "conf_ms": t_sig,
+            "entry": f"{px:.4f}", "stop": f"{stop:.4f}", "target": None if target is None else f"{target:.4f}",
+            "exit": f"{xp:.4f}", "exit_kind": why, "status": "win" if gross > 0 else "loss", "net_pts": f"{gross:.4f}",
+            "skipped": False}
+
+
+def run_day(f: dict, d: date, ir: dict) -> list[dict]:
+    out, after = [], None
+    for _ in range(int(ir.get("max_trades_per_day", 1))):
+        D = Day(f, d, ir)
+        if after is not None:
+            D.t = after
+        ok = all(SETUP[s["block"]](D, s) for s in ir["setup"])
+        if not ok or D.dir is None:
+            break
+        x = trade(D)
+        if x is None:
+            break
+        out.append(x)
+        after = x["exit_ms"]
+    return out
+
+
+def with_settings(ir: dict, s: dict | None) -> dict:
+    """A 'still fails if' variant: {"setup[1].window.to": "10:00", "target.params.kind": "level", ...}."""
+    if not s:
+        return ir
+    r = json.loads(json.dumps(ir))
+    for path, v in s.items():
+        parts = [int(x) if x.isdigit() else x for x in re.split(r"[.\[\]]+", path) if x]
+        cur = r
+        for k in parts[:-1]:
+            cur = cur[k]
+        cur[parts[-1]] = v
+    return r
+
+
+def past_ir(ir: dict, minutes: dict, since_ms: int | None = None, s: dict | None = None) -> dict:
+    """Every day's trades on the given minutes, in the engines' past() shape."""
+    if coverage(ir):
+        raise NeedsPerson("; ".join(coverage(ir)))
+    if not minutes:
+        return {"setups": []}
+    r = with_settings(ir, s)
+    tz = ZoneInfo(r["tz"])
+    days = {DAYS[x] for x in r["days"]}
+    f = {int(t): tuple(float(x) for x in v) for t, v in minutes.items()}
+    d = datetime.fromtimestamp(max(min(f), since_ms or 0) / 1000, tz).date()
+    last = datetime.fromtimestamp(max(f) / 1000, tz).date()
+    out = []
+    while d <= last:
+        if d.weekday() in days:
+            out += run_day(f, d, r)
+        d += timedelta(days=1)
+    return {"setups": out}
+
+
+def engine(version_id: int | str, folder: Path | None = None):
+    """The bench engine for registry engine "ir:<version_id>"."""
+    exp = load(version_id, folder)
+    ir = exp["ir"]
+    return types.SimpleNamespace(past=lambda minutes, since_ms=None, market=None, s=None: past_ir(ir, minutes, since_ms, s),
+                                 export=exp, ir=ir)
