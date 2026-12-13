@@ -1,0 +1,189 @@
+<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TradeGenome · admin shell clean-up · mockup 113</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+<style>/* Mockup 113 (owner 13 Dec 2026: "Admin page clean up header footer side panel etc").
+   Token values copied from design/tokens.json for the mockup only; the built shell keeps reading tokens.css. */
+:root,[data-theme="dark"]{--bg:#0c0f15;--s1:#11151d;--s2:#171c26;--s3:#1e2431;--rule:#1d2330;--rule-2:#2a3141;--ink:#e7eaf0;--ink-2:#a1a9b8;--ink-3:#868e9e;--accent:#8b9cff;--accent-bg:rgba(139,156,255,.12);--go:#3ccf91;--go-bg:rgba(60,207,145,.12);--stop:#f06a6a;--hold:#f2b84b;--hold-bg:rgba(242,184,75,.13);--scrim:rgba(0,0,0,.5);--on-accent:#0c0f15}
+[data-theme="light"]{--bg:#f6f6f3;--s1:#fff;--s2:#f3f3ef;--s3:#ebebe6;--rule:#e6e5df;--rule-2:#d6d5ce;--ink:#15171c;--ink-2:#505663;--ink-3:#616670;--accent:#4f5fe8;--accent-bg:rgba(79,95,232,.09);--go:#0f744b;--go-bg:rgba(19,145,94,.09);--stop:#c02d2d;--hold:#8a5c14;--hold-bg:rgba(181,121,26,.11);--scrim:rgba(0,0,0,.17);--on-accent:#fff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:0.875rem/1.5 Geist,system-ui,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}a{color:inherit;text-decoration:none}
+.intro{max-width:76rem;margin:0 auto;padding:1rem}
+.intro h1{font-size:1.25rem;margin:0 0 .25rem}.intro p{margin:.25rem 0;color:var(--ink-2)}
+.seg{display:flex;flex-wrap:wrap;gap:.375rem;margin:.75rem 0}
+.btn{border:1px solid var(--rule-2);background:var(--s1);border-radius:12px;padding:.5rem .875rem;font-weight:500;min-height:2.5rem}
+.btn[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.frame{max-width:76rem;margin:0 auto 1rem;border:1px solid var(--rule-2);border-radius:12px;overflow:hidden;background:var(--bg);position:relative}
+.shell{display:flex;min-height:40rem}
+/* side menu */
+aside{width:16.5rem;flex:none;background:var(--s1);border-right:1px solid var(--rule);display:flex;flex-direction:column}
+.brand{display:flex;align-items:center;gap:.625rem;height:3.5rem;padding:0 1rem;border-bottom:1px solid var(--rule);font-weight:600}
+.logo{width:2rem;height:2rem;border-radius:10px;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;font-size:.9rem}
+.new{margin:.75rem 1rem .25rem;display:flex;justify-content:center;gap:.375rem;border:1px solid var(--rule-2);background:var(--s2);border-radius:10px;padding:.5rem;font-weight:500}
+nav.menu{flex:1;overflow:auto;padding:0 .5rem 1rem}
+.g{padding:.875rem .5rem .375rem;font-size:.6875rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);display:flex;justify-content:space-between}
+.i{display:flex;align-items:center;gap:.625rem;padding:.4375rem .625rem;border-radius:8px;color:var(--ink-2);position:relative}
+.i:hover{background:var(--s2);color:var(--ink)}.i .ic{width:1rem;text-align:center;opacity:.8}
+.i.on{background:var(--accent-bg);color:var(--accent);font-weight:500}.i.on:before{content:"";position:absolute;left:0;top:.375rem;bottom:.375rem;width:3px;border-radius:3px;background:var(--accent)}
+.i .ext{margin-left:auto;font-size:.75rem;color:var(--ink-3)}
+.sub{font-size:.8125rem;color:var(--ink-3);padding:.375rem .625rem}
+/* main */
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+header{height:3.5rem;display:flex;align-items:center;gap:.5rem;padding:0 1.25rem;border-bottom:1px solid var(--rule);background:var(--s1)}
+.go{display:flex;align-items:center;justify-content:flex-start;text-align:left;gap:.5rem;border:1px solid var(--rule);background:var(--s2);border-radius:10px;padding:.4375rem .75rem;color:var(--ink-3);width:18rem;max-width:40%}
+.go kbd{margin-left:auto;font:500 .6875rem Geist Mono,monospace;border:1px solid var(--rule-2);border-radius:5px;padding:0 .3rem}
+.right{margin-left:auto;display:flex;align-items:center;gap:.25rem}
+.ib{border:0;background:none;border-radius:8px;padding:.4375rem .5rem;color:var(--ink-2)}.ib:hover{background:var(--s2)}
+.me{display:flex;align-items:center;gap:.5rem;padding:.25rem .5rem;border-radius:10px}.av{width:2rem;height:2rem;border-radius:50%;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;font-weight:600}
+.me small{display:block;color:var(--ink-3);font-size:.75rem;line-height:1.1}
+.ticker{display:flex;gap:1.25rem;overflow:hidden;white-space:nowrap;padding:.375rem 1.25rem;border-bottom:1px solid var(--rule);font:500 .75rem Geist Mono,monospace;color:var(--ink-2);background:var(--s1)}
+.ticker b{color:var(--ink)}.up{color:var(--go)}.dn{color:var(--stop)}
+.page{padding:1.25rem;flex:1}
+.eyebrow{font-size:.75rem;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--accent)}
+.page h2{margin:.25rem 0 .125rem;font-size:1.5rem;letter-spacing:-.01em}.page p{margin:0 0 1rem;color:var(--ink-2)}
+.cards{display:grid;gap:.75rem;grid-template-columns:repeat(auto-fill,minmax(9rem,1fr))}
+.card{background:var(--s1);border:1px solid var(--rule);border-radius:16px;padding:1rem}.card .l{font-size:.6875rem;text-transform:uppercase;letter-spacing:.1em;color:var(--ink-3)}.card .v{font:600 1.5rem Geist Mono,monospace}
+.ph{height:8rem;margin-top:.75rem;border:1px dashed var(--rule-2);border-radius:16px;display:grid;place-items:center;color:var(--ink-3)}
+footer{display:flex;flex-wrap:wrap;gap:.5rem 1.25rem;align-items:center;justify-content:space-between;padding:.875rem 1.25rem;border-top:1px solid var(--rule);background:var(--s1);font-size:.75rem;color:var(--ink-3)}
+footer nav{display:flex;flex-wrap:wrap;gap:.25rem 1rem}footer a:hover{color:var(--ink)}
+.palette{position:absolute;inset:0;background:var(--scrim);display:none;align-items:flex-start;justify-content:center;padding-top:5rem;z-index:5}
+.palette.on{display:flex}.pal{width:min(30rem,92%);background:var(--s1);border:1px solid var(--rule-2);border-radius:12px;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+.pal input{width:100%;border:0;border-bottom:1px solid var(--rule);background:none;color:var(--ink);padding:.875rem 1rem;font:inherit;outline:none}
+.pal .i{margin:.25rem .5rem}.pal .grp{color:var(--ink-3);font-size:.75rem;margin-left:auto}
+/* phone */
+.phone .shell{display:block}.phone{max-width:min(22.5rem,100%)}
+.phone aside{position:absolute;inset:0 auto 0 0;z-index:4;width:17rem;transform:translateX(-100%);transition:transform .2s}
+.phone.open aside{transform:none}.phone .scrim{position:absolute;inset:0;background:var(--scrim);z-index:3;display:none}.phone.open .scrim{display:block}
+.phone .go,.phone .me small,.phone .meName{display:none}.phone header{padding:0 .75rem}.phone .page{padding:1rem}
+.wideonly{display:inline}.phone .wideonly{display:none}.phoneonly{display:none}.phone .phoneonly{display:inline-flex}
+.notes{max-width:76rem;margin:0 auto 2rem;padding:0 1rem}
+.notes table{width:100%;border-collapse:collapse;font-size:.8125rem;background:var(--s1);border:1px solid var(--rule);border-radius:12px;overflow:hidden}
+.notes th,.notes td{text-align:left;padding:.5rem .75rem;border-bottom:1px solid var(--rule);vertical-align:top}.notes th{color:var(--ink-3);font-weight:500;background:var(--s2)}
+.notes td:first-child{font-weight:500}.notes{overflow-x:auto}
+.hid{display:none!important}
+</style></head><body>
+<div class="intro">
+  <h1>Admin pages: one clean shell (mockup 113)</h1>
+  <p>The top bar, side menu and footer that every logged-in page uses. Nothing here is a new feature: it removes what is fake or broken and regroups the menu.</p>
+  <div class="seg" role="group" aria-label="View">
+    <button class="btn" data-v="wide" aria-pressed="true">Laptop</button>
+    <button class="btn" data-v="phone">Phone</button>
+    <button class="btn" data-v="phoneopen">Phone, menu open</button>
+    <button class="btn" data-v="public">Public server</button>
+    <button class="btn" data-v="pal">Go to… (⌘K)</button>
+    <button class="btn" id="th">Light / dark</button>
+  </div>
+</div>
+
+<div class="frame" id="f">
+  <div class="scrim"></div>
+  <div class="shell">
+    <aside>
+      <div class="brand"><span class="logo">↗</span>TradeGenome</div>
+      <a class="new t40" href="#">＋ New execution</a>
+      <nav class="menu">
+        <div class="t40">
+          <div class="g">Daily</div>
+          <a class="i" href="#"><span class="ic">☑</span>Today</a>
+          <a class="i" href="#"><span class="ic">▦</span>Calendar</a>
+          <a class="i" href="#"><span class="ic">⌂</span>Dashboard</a>
+          <div class="g">Trading</div>
+          <a class="i" href="#"><span class="ic">↗</span>Strategies</a>
+          <a class="i" href="#"><span class="ic">⚡</span>Executions</a>
+          <a class="i" href="#"><span class="ic">⚙</span>Auto trade</a>
+          <a class="i" href="#"><span class="ic">₹</span>Account</a>
+          <a class="i" href="#"><span class="ic">⚿</span>Connections</a>
+          <div class="g">Strategy lab</div>
+          <a class="i" href="#"><span class="ic">✦</span>Strategy OS</a>
+          <a class="i" href="#"><span class="ic">▥</span>Strategy library</a>
+          <a class="i" href="#"><span class="ic">⚗</span>Strategy lab</a>
+          <a class="i" href="#"><span class="ic">⌬</span>Strategy compiler</a>
+        </div>
+        <div class="g">Truth Lab</div>
+        <a class="i" href="#"><span class="ic">◍</span>Public site<span class="ext">↗</span></a>
+        <a class="i on" href="#"><span class="ic">▮</span>Visitor stats</a>
+        <a class="i" href="#"><span class="ic">✉</span>Comments</a>
+        <a class="i" href="#"><span class="ic">⚑</span>Corrections</a>
+        <a class="i" href="#"><span class="ic">☰</span>Test requests</a>
+        <a class="i" href="#"><span class="ic">✈</span>Weekly post</a>
+        <div class="t40">
+          <div class="g">Markets</div>
+          <a class="i" href="#"><span class="ic">∿</span>Markets</a>
+          <a class="i" href="#"><span class="ic">⚐</span>Cockpit</a>
+          <a class="i" href="#"><span class="ic">⌗</span>Option chain</a>
+          <a class="i" href="#"><span class="ic">◷</span>Option history</a>
+          <a class="i" href="#"><span class="ic">◔</span>Options analyst</a>
+          <a class="i" href="#"><span class="ic">▤</span>Evidence card</a>
+          <div class="g">OI terminal <span>›</span></div>
+          <div class="g">Feed &amp; data <span>›</span></div>
+          <div class="g">Broker import <span>›</span></div>
+          <div class="g">Admin <span>⌄</span></div>
+          <a class="i" href="#"><span class="ic">∿</span>Market data</a>
+          <a class="i" href="#"><span class="ic">≡</span>Instruments</a>
+          <a class="i" href="#"><span class="ic">✓</span>Validation lab</a>
+          <a class="i" href="#"><span class="ic">⇄</span>Detector compare</a>
+          <a class="i" href="#"><span class="ic">◎</span>Strategy check</a>
+          <a class="i" href="#"><span class="ic">⚙</span>Operations</a>
+          <div class="g">Older pages <span>›</span></div>
+        </div>
+      </nav>
+    </aside>
+    <div class="main">
+      <header>
+        <button class="ib phoneonly" aria-label="Menu">☰</button>
+        <span class="phoneonly" style="align-items:center;gap:.5rem;font-weight:600"><span class="logo">↗</span>TradeGenome</span>
+        <button class="go wideonly" type="button" id="goBtn">⌕ Go to a page… <kbd>⌘K</kbd></button>
+        <div class="right">
+          <a class="ib t40" href="#">◉ <span class="wideonly">Sentinel</span></a>
+          <button class="ib" aria-label="Light or dark">☾</button>
+          <span class="me"><span class="av">A</span><span class="meName"><b>Austin</b><small>Owner</small></span></span>
+        </div>
+      </header>
+      <div class="ticker t40"><span><b>GOLD</b> 2,671.4 <i class="up">+0.42%</i></span><span><b>SILVER</b> 31.08 <i class="dn">−0.18%</i></span><span><b>CRUDE</b> 5,812 <i class="up">+0.9%</i></span><span><b>NATGAS</b> 291.2 <i class="dn">−1.1%</i></span><span><b>NIFTY</b> 24,768 <i class="up">+0.2%</i></span></div>
+      <div class="page">
+        <div class="eyebrow">Truth Lab</div>
+        <h2>Visitor stats</h2>
+        <p>Every admin page keeps the layout it has today; only the frame around it changes.</p>
+        <div class="cards"><div class="card"><div class="l">Visitors</div><div class="v">0</div></div><div class="card"><div class="l">Page views</div><div class="v">0</div></div><div class="card"><div class="l">Guesses</div><div class="v">38</div></div><div class="card"><div class="l">Shares</div><div class="v">0</div></div></div>
+        <div class="ph">the page itself</div>
+      </div>
+      <footer>
+        <span>© 2026 TradeGenome</span>
+        <nav><a href="#">Truth Lab</a><a href="#">Privacy</a><a href="#">Terms</a><a href="#">Contact</a><a class="t40" href="#">Feed status</a></nav>
+      </footer>
+    </div>
+  </div>
+  <div class="palette" id="pal"><div class="pal"><input value="lab" aria-label="Go to a page">
+    <a class="i on" href="#">Visitor stats<span class="grp">Truth Lab</span></a>
+    <a class="i" href="#">Strategy lab<span class="grp">Strategy lab</span></a>
+    <a class="i" href="#">Corrections<span class="grp">Truth Lab</span></a>
+    <a class="i" href="#">Validation lab<span class="grp">Admin</span></a>
+  </div></div>
+</div>
+
+<div class="notes">
+<table>
+<tr><th>Part</th><th>Today</th><th>After</th></tr>
+<tr><td>Side menu</td><td>14 headings for 45 links; four headings hold one link each ("Strategy OS" under "Strategy OS"); "Market Data" twice; Profile in the menu and the user menu</td><td>7 headings in the order of the day: Daily, Trading, Strategy lab, Truth Lab, Markets, then folded: OI terminal, Feed &amp; data, Broker import, Admin, Older pages (Trader OS preview, legacy Trades). Same pages, same addresses, shorter names. A folded heading opens by itself when you are on one of its pages</td></tr>
+<tr><td>AI Insight box</td><td>A fixed sentence, not an insight; white box unreadable in dark</td><td>Removed</td></tr>
+<tr><td>New Execution</td><td>Big blue button above the menu</td><td>Same link as a quiet button, so the page you are on stays the brightest thing</td></tr>
+<tr><td>Search box</td><td>Does nothing; ⌘K does nothing</td><td>"Go to a page…": type a few letters, Enter opens the page (⌘K / Ctrl K anywhere). Real, because it searches the menu</td></tr>
+<tr><td>LIVE pill</td><td>Always green, checks nothing</td><td>Removed. The price strip below already shows live prices</td></tr>
+<tr><td>Bell</td><td>Blinking dot, no notifications exist</td><td>Removed (Telegram does alerts)</td></tr>
+<tr><td>Footer</td><td>Status, Docs, Privacy, Terms all go nowhere; "All systems normal" is typed in</td><td>Truth Lab, Privacy, Terms, Contact (the lab's real pages), Feed status (the real feed page, T40 only)</td></tr>
+<tr><td>Phone</td><td>No name in the top bar</td><td>☰ + TradeGenome on the left, theme and you on the right</td></tr>
+<tr><td>Public server</td><td>All 45 links shown; 40 of them are closed there and 404</td><td>Only the Truth Lab links; no New execution, Sentinel link or price strip</td></tr>
+<tr><td>Today, Calendar, Broker import</td><td>Still on the old grey Breeze frame</td><td>Moved into this shell</td></tr>
+<tr><td>Buttons, inputs, headers</td><td>Old grey/indigo shared buttons and a page header with no style</td><td>The house style already on the lab admin pages, in shared parts, so every form matches</td></tr>
+</table>
+</div>
+<script>
+const f=document.getElementById('f'),pal=document.getElementById('pal');
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('[data-v]').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  const v=b.dataset.v;f.className='frame'+(v.startsWith('phone')?' phone':'')+(v==='phoneopen'?' open':'');
+  document.querySelectorAll('.t40').forEach(e=>e.classList.toggle('hid',v==='public'));
+  pal.classList.toggle('on',v==='pal');});
+document.getElementById('th').onclick=()=>{const h=document.documentElement;h.dataset.theme=h.dataset.theme==='dark'?'light':'dark'};
+document.getElementById('goBtn').onclick=()=>pal.classList.add('on');pal.onclick=e=>{if(e.target===pal)pal.classList.remove('on')};
+</script>
+</body></html>
