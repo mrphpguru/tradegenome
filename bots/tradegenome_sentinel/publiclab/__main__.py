@@ -5,6 +5,7 @@
                                                           and once an hour (the lag window moves on by itself)
     nice -n 19 python -m bots.tradegenome_sentinel.publiclab gallery [--force] [--only <id>]   rule pictures (doc 111 §8.7), then a build
     nice -n 19 python -m bots.tradegenome_sentinel.publiclab covers [--force]   one cover per strategy (doc 111 §8.8), then a build
+    nice -n 19 python -m bots.tradegenome_sentinel.publiclab concepts [--force]   concept lessons + their pictures
     nice -n 19 python -m bots.tradegenome_sentinel.publiclab variants   'Still fails if…' + 'Try it yourself' (same entries, other exits)
     nice -n 19 python -m bots.tradegenome_sentinel.publiclab weekly   this week's post: weekly/<yyyy>-W<ww>.json (+ .jpg)
 """
@@ -24,7 +25,7 @@ FULL_S = 3600
 def fingerprint() -> tuple:
     files = sorted(tracker.STATS_DIR.glob("*.pickle")) + [tracker.REGISTRY, publish.CONFIG]
     files += sorted((publish.REPO / "storage" / "bot-sentinel" / "public-variants").glob("*.json"))  # nightly variants
-    files += sorted((publish.OUT / "cover").glob("*.json")) + sorted((publish.OUT / "gallery").glob("*/gallery.json"))
+    files += sorted((publish.OUT / "concepts").glob("*.json")) + sorted((publish.OUT / "cover").glob("*.json")) + sorted((publish.OUT / "gallery").glob("*/gallery.json"))
     return tuple((p.name, p.stat().st_mtime_ns) for p in files if p.exists())
 
 
@@ -59,6 +60,10 @@ def main(argv: list[str]) -> int:
         if argv[0] == "covers":
             b = publish.build()
             print(json.dumps({"written": len(b["written"]), "refused": b["refused"]}, ensure_ascii=False))
+        return 0
+    if argv[:1] == ["concepts"]:
+        from bots.tradegenome_sentinel.publiclab import concepts
+        print(json.dumps(concepts.run(force="--force" in argv), ensure_ascii=False, indent=1, default=str))
         return 0
     if argv[:1] == ["variants"]:
         from bots.tradegenome_sentinel.publiclab import variants

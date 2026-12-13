@@ -8,6 +8,6 @@ return array_merge(
         'contact_email' => env('PUBLIC_LAB_CONTACT_EMAIL'),  // shown on /lab/about/contact; owner sets it
         'site_only' => (bool) env('PUBLIC_SITE_ONLY', false),  // the public server: lab routes only (PublicSiteOnly)
         'snapshot_path' => env('PUBLIC_LAB_SNAPSHOTS', storage_path('bot-sentinel/public')),
-        'contract_versions' => [1, 2, 3, 4, 5, 6, 7],  // v3-v7 (11-12 Dec) only add fields: backtest_trades, replay tf_ms / version, replay summary (the trade card), v5 rules[].part/title, what_if, verdict watching, v6 gallery, v7 cover + weekly
+        'contract_versions' => [1, 2, 3, 4, 5, 6, 7, 8],  // v3-v7 (11-12 Dec) only add fields: backtest_trades, replay tf_ms / version, replay summary (the trade card), v5 rules[].part/title, what_if, verdict watching, v6 gallery, v7 cover + weekly
     ],
 );

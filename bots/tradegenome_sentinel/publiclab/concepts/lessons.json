@@ -1,0 +1,129 @@
+{
+ "version": 1,
+ "about": "Concept lessons for the public lab (doc 111 §3.3, owner 13 Dec 2026). Plain words, past facts, no advice. Pictures are picked by concepts.py from real public replays: strategy + market + the story step whose step/text contains `match` (first winning trade, else the first trade).",
+ "lessons": [
+  {
+   "slug": "liquidity-sweep",
+   "title": "Liquidity sweep",
+   "summary": "Price runs a little past an obvious high or low, where many stop orders sit, and then comes back.",
+   "sections": [
+    {"h": "What it is", "text": "Many traders put their stop loss just beyond a clear high or low. When price pushes through that level, those stops fill in a burst. A sweep is that push past the level followed by a move back inside."},
+    {"h": "How a rule uses it", "text": "A rule first marks the level (for example the high and low of a box of candles), then waits for a candle to trade beyond it, then waits for a sign that price has turned back before any entry. The sweep alone is not an entry."},
+    {"h": "What the test shows", "text": "In our tests a sweep by itself was common and did not lead to a result on its own; the turn after it and the costs decided the result. See the strategies below for the numbers."}
+   ],
+   "pictures": [
+    {"strategy": "asia-sweep-fvg", "market": "xau", "match": "Setup ready", "caption": "The box (13:00–17:00 New York) and the run past one side of it in the Asia hours"},
+    {"strategy": "asia-sweep-fvg", "market": "xau", "match": "Result", "caption": "How the same trade ended"}
+   ],
+   "quiz": [
+    {"q": "What is a liquidity sweep?", "options": ["Price runs past a clear high or low and comes back", "A candle with no wicks", "A slow trend with small candles"], "answer": 0, "why": "The run past the level fills the stops placed there; the move back is what makes it a sweep."},
+    {"q": "In the rules tested here, is the sweep itself the entry?", "options": ["Yes, the entry is the first candle beyond the level", "No, the rule waits for a turn back first"], "answer": 1, "why": "The tested rules wait for a shift back inside before any order."},
+    {"q": "Why do stop orders gather just beyond a clear high or low?", "options": ["Many traders place their stop loss there", "The exchange puts them there", "Brokers require it"], "answer": 0, "why": "A clear level is an obvious place for a stop, so many stops sit just beyond it."}
+   ]
+  },
+  {
+   "slug": "fair-value-gap",
+   "title": "Fair value gap (FVG)",
+   "summary": "A three-candle pattern where the first and third candles do not overlap, leaving a gap that price later often trades back into.",
+   "sections": [
+    {"h": "What it is", "text": "Take three candles in a row. If the high of the first is below the low of the third (or the low of the first is above the high of the third), the space between them is a fair value gap: price moved through it so fast that it traded there only briefly."},
+    {"h": "How a rule uses it", "text": "After a change of direction, a rule waits for the first gap in the new direction and places a limit order inside it (often at its middle). If price never comes back, there is no trade."},
+    {"h": "What the test shows", "text": "A limit order in a gap fills only when price returns, so some good moves are missed, and some fills happen just before price keeps going against the trade. The strategy pages show how often each happened."}
+   ],
+   "pictures": [
+    {"strategy": "ng-fvg-choch", "market": "natgas", "match": "Gap", "caption": "The first 3-minute gap after the turn, with the limit at its middle"},
+    {"strategy": "ng-fvg-choch", "market": "natgas", "match": "Result", "caption": "How the same trade ended"}
+   ],
+   "quiz": [
+    {"q": "Which candles form a fair value gap?", "options": ["The first and the third of three candles do not overlap", "Two candles of the same colour", "Any candle with a long wick"], "answer": 0, "why": "The gap is the space between candle 1 and candle 3 that candle 2 moved through."},
+    {"q": "A limit order sits in a gap and price never comes back. What happens?", "options": ["The trade opens anyway at the next candle", "There is no trade"], "answer": 1, "why": "A limit order fills only at its price."},
+    {"q": "Where do the tested rules place the limit?", "options": ["At the middle of the gap", "Far above the gap", "At the day's open"], "answer": 0, "why": "The rules tested here use the middle of the gap."}
+   ]
+  },
+  {
+   "slug": "moving-average",
+   "title": "Moving average (EMA)",
+   "summary": "An average of recent closing prices that follows price; the EMA gives more weight to the newest candles.",
+   "sections": [
+    {"h": "What it is", "text": "An EMA 5 averages roughly the last 5 closes, an EMA 200 the last 200, with more weight on the newest. A short EMA hugs price; a long EMA moves slowly and is often read as the direction of the bigger trend."},
+    {"h": "How rules use it", "text": "Some rules wait for price to move away from a short EMA without touching it and then come back (a snap-back). Others only take trades on one side of a long EMA: buys above the EMA 200, sells below."},
+    {"h": "What the test shows", "text": "The same EMA idea can gain on one market and lose on another, and costs matter most when the stop is small. Each strategy page shows its own result after fees."}
+   ],
+   "pictures": [
+    {"strategy": "ema5-snapback", "market": "xau", "match": "Gap starts", "caption": "Candles moving away from the EMA 5 without touching it"},
+    {"strategy": "ema200-trendline", "market": "xau", "match": "Setup ready", "caption": "A break on the trend side of the EMA 200"}
+   ],
+   "quiz": [
+    {"q": "Which follows price more closely?", "options": ["EMA 5", "EMA 200"], "answer": 0, "why": "A short average reacts to the newest candles; a long one moves slowly."},
+    {"q": "A rule takes buys only above the EMA 200. A break happens below it. What does the rule do?", "options": ["Buys anyway", "Ignores it"], "answer": 1, "why": "The trend filter rules out trades against the side of the EMA 200."},
+    {"q": "Does the same EMA idea give the same result on every market?", "options": ["Yes, always", "No, the tests differ by market"], "answer": 1, "why": "The tests show gains on some markets and losses on others."}
+   ]
+  },
+  {
+   "slug": "breakout",
+   "title": "Breakout",
+   "summary": "Price leaves a range or crosses a line that held before, and a rule enters in the direction of the break.",
+   "sections": [
+    {"h": "What it is", "text": "A range is a period where price stays between a high and a low (for example the quiet Asian hours). A breakout is the first trade beyond that high or low, or a close beyond a line drawn through earlier swings."},
+    {"h": "How a rule uses it", "text": "The rule sets the levels in advance, often a little beyond the range so small pokes do not count, and enters with a stop order when price reaches them. Many breakouts fail and come back, so the stop size and the exit decide the result."},
+    {"h": "What the test shows", "text": "In the Asia box test most trades lost a small fixed amount and a few days ran far; the result came from those few days. The risk box on the strategy page shows the losing runs."}
+   ],
+   "pictures": [
+    {"strategy": "asia-box-breakout", "market": "xau", "match": "Setup ready", "caption": "The Asia box: the high and low of the quiet hours"},
+    {"strategy": "asia-box-breakout", "market": "xau", "match": "In the trade", "caption": "The break through a level and the entry"}
+   ],
+   "quiz": [
+    {"q": "What is a breakout?", "options": ["Price trades beyond a range or a line that held before", "A candle that closes where it opened", "A gap between two days"], "answer": 0, "why": "The break is the first trade beyond the level that held."},
+    {"q": "Why do some rules set the level a little beyond the range?", "options": ["So small pokes do not count as a break", "To pay lower fees"], "answer": 0, "why": "The extra distance filters out tiny moves past the edge."},
+    {"q": "In the Asia box test, where did most of the result come from?", "options": ["Every trade gaining a little", "A few days that ran far"], "answer": 1, "why": "Most trades lost a small fixed amount; a few long days made the total."}
+   ]
+  },
+  {
+   "slug": "stop-loss-and-r",
+   "title": "Stop loss and R",
+   "summary": "The stop loss is where a trade is closed if price goes against it; R is the distance from entry to stop, used to measure every result.",
+   "sections": [
+    {"h": "What it is", "text": "If a trade enters at 100 with a stop at 98, the risk is 2 points. That risk is 1 R. A trade that makes 4 points made +2 R; a trade stopped out lost about −1 R plus costs."},
+    {"h": "Why results are in R", "text": "R makes trades with different stop sizes comparable. A strategy with +50 R over 100 trades gained 50 times its typical risk, whatever the price of the market."},
+    {"h": "What the test shows", "text": "Stopped-out trades usually show a little worse than −1 R because of fees and slippage. The 'Still fails if…' table shows what other stop sizes did on the same entries."}
+   ],
+   "pictures": [
+    {"strategy": "ema200-trendline", "market": "xau", "match": "In the trade", "caption": "Entry, stop and the R levels (1R, 2R, 3R) on the chart"},
+    {"strategy": "ema200-trendline", "market": "xau", "match": "+1R reached", "caption": "At +1R this rule moves its stop to the entry"}
+   ],
+   "quiz": [
+    {"q": "Entry 100, stop 98. What is 1 R?", "options": ["2 points", "100 points", "98 points"], "answer": 0, "why": "1 R is the distance from entry to stop."},
+    {"q": "The same trade exits at 104. What is the result in R before costs?", "options": ["+2 R", "+4 R", "+1 R"], "answer": 0, "why": "4 points gained ÷ 2 points of risk = 2 R."},
+    {"q": "Why do stopped trades often show a little worse than −1 R?", "options": ["Fees and slippage", "The chart is wrong"], "answer": 0, "why": "Costs are added to every trade."}
+   ]
+  },
+  {
+   "slug": "fees-and-slippage",
+   "title": "Fees and slippage",
+   "summary": "Every trade pays a fee, and fills can be a little worse than the planned price. With small stops these costs are a large part of the risk.",
+   "sections": [
+    {"h": "What it is", "text": "The exchange charges a fee on each fill (entry and exit). Slippage is the difference between the price a rule plans and the price it gets, for example when a stop order fills in a fast candle."},
+    {"h": "Why it matters", "text": "Costs are paid on every trade, winners and losers. If a stop is 10 points and costs are 1 point, every trade gives up about 0.1 R. Over hundreds of trades that adds up."},
+    {"h": "What the test shows", "text": "Every result on this site is after fees and slippage. The risk box shows each strategy's costs as a share of its stop; several studies in the Lab had a gain before costs and a loss after."}
+   ],
+   "pictures": [
+    {"strategy": "ema5-snapback", "market": "xau", "match": "SL reached", "caption": "A stop-out: the loss is a little more than 1 R after fees"},
+    {"strategy": "news-bracket", "market": "xau", "match": "Result", "caption": "A fast news minute: slippage is counted on every fill"}
+   ],
+   "quiz": [
+    {"q": "Are fees paid only on losing trades?", "options": ["Yes", "No, on every trade"], "answer": 1, "why": "Each fill pays a fee, win or lose."},
+    {"q": "Stop 10 points, costs 1 point. About how much R does each trade give up to costs?", "options": ["0.1 R", "1 R", "10 R"], "answer": 0, "why": "1 point ÷ 10 points of risk = 0.1 R."},
+    {"q": "Are the results on this site before or after costs?", "options": ["Before", "After fees and slippage"], "answer": 1, "why": "Every number here includes the costs stated in the rules."}
+   ]
+  }
+ ],
+ "strategies": {
+  "asia-sweep-fvg": ["liquidity-sweep", "fair-value-gap", "stop-loss-and-r", "fees-and-slippage"],
+  "ng-fvg-choch": ["fair-value-gap", "stop-loss-and-r", "fees-and-slippage"],
+  "ema5-snapback": ["moving-average", "stop-loss-and-r", "fees-and-slippage"],
+  "ema-buy-15m": ["moving-average", "stop-loss-and-r", "fees-and-slippage"],
+  "ema200-trendline": ["moving-average", "breakout", "stop-loss-and-r", "fees-and-slippage"],
+  "asia-box-breakout": ["breakout", "stop-loss-and-r", "fees-and-slippage"],
+  "news-bracket": ["breakout", "stop-loss-and-r", "fees-and-slippage"]
+ }
+}

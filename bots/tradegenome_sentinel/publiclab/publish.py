@@ -37,7 +37,7 @@ DAY_MS = 86_400_000
 NO_PUBLIC_ENGINES = {"rsi5232"}
 REPLAY_FORMAT = 7  # 7: a box setup is shown whole · 6: summary.what_if_1 (contract v5) · 5: summary (the trade card, contract v4) · bump when replay() changes: kept replays are rebuilt (2: the window reaches the exit; 3: frame in the bars; 4: 2 h lead-in)
 LEAD_MS = 2 * 3600_000  # candles shown before the story starts
-V = 7  # 7: cover, gallery rule_text + pair, weekly · 6: gallery · 5: rule sheets, what-if · contract version of every file written (contracts/public_lab.schema.json)
+V = 8  # 8: concepts, rules_since_ms, versions[].credit, still_fails_if/try_it shapes · 7: cover, gallery rule_text + pair, weekly · 6: gallery · 5: rule sheets, what-if · contract version of every file written (contracts/public_lab.schema.json)
 RULES = Path(__file__).resolve().parent / "rules"  # the public rule sheet per strategy: plain full sentences (owner 12 Dec 2026)
 LIBRARY = REPO / "docs" / "AiBot" / "TradeGenomeSentinel" / "strategy_library" / "entries"
 RULE_PARTS = ("idea", "market_time", "setup", "entry", "stop", "target", "management", "exit", "risk", "filters", "costs")
@@ -324,7 +324,22 @@ def verdict(net_r: float | None, net_pts: float | None, random_pct: float | None
 def versions(st: dict) -> list[dict]:
     cur = str(st.get("version"))
     return [{"version": str(h.get("version")), "date": h.get("date"), "change": h.get("change"),
-             "current": str(h.get("version")) == cur} for h in st.get("history") or []]
+             "current": str(h.get("version")) == cur, "credit": h.get("credit")} for h in st.get("history") or []]
+
+
+def rules_since_ms(st: dict) -> int | None:
+    """When the current rule version first appeared (its first history date, 00:00 IST): the 48-hour public rule
+    review counts from here (doc 111 §3.6)."""
+    cur = str(st.get("version"))
+    days = sorted(str(h["date"]) for h in st.get("history") or [] if str(h.get("version")) == cur and h.get("date"))
+    if not days:
+        return None
+    from datetime import timedelta, timezone
+    try:
+        d = datetime.fromisoformat(days[0][:10]).replace(tzinfo=timezone(timedelta(hours=5, minutes=30)))
+    except ValueError:
+        return None
+    return int(d.timestamp() * 1000)
 
 
 def next_session_ms(session: dict | None, now_ms: int) -> int | None:
@@ -466,6 +481,7 @@ def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, c
                    "random_beaten_pct": _f(pub.get("random_beaten_pct")),
                    "random_note": pub.get("random_note"),
                    "versions": versions(st),
+                   "rules_since_ms": rules_since_ms(st),
                    "still_fails_if": g.get("still_fails_if"),
                    "try_it": g.get("try_it"),
                    "session": pub.get("session"),
@@ -489,6 +505,8 @@ def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, c
         doc["other_markets"] = [{k: v for k, v in x.items() if k != "net"} for x in others]
         doc["gallery"] = with_rule_text(gallery_items(out, f"{st['id']}__{mk}", doc["version"]), doc["rules"])
         doc["cover"] = cover_of(out, f"{st['id']}__{mk}")
+        from bots.tradegenome_sentinel.publiclab import concepts as _concepts  # (imports publish: late)
+        doc["concepts"] = _concepts.strategy_concepts(st["id"], out)
         doc["verdict"] = verdict(doc["backtest"]["net_r"], doc["backtest"]["net_pts"], doc["random_beaten_pct"], pub, others,
                                  paper_trades=doc["paper"]["stats"]["trades"])
         doc["why"] = why_mod.where_from(doc["backtest_trades"], mk, doc["random_beaten_pct"], others)
@@ -528,7 +546,11 @@ def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, c
                       "verdict": doc["verdict"], "random_beaten_pct": doc["random_beaten_pct"],
                       "next_session_ms": doc["next_session_ms"], "tag": doc["tag"],
                       "cover": {"thumb": doc["cover"]["thumb"]} if doc.get("cover") else None})
-    _write(out, "index.json", {"kind": "index", "v": V, "published_ms": now_ms, "strategies": index})
+    try:
+        lessons = json.loads((out / "concepts" / "index.json").read_text(encoding="utf-8")).get("concepts") or []
+    except (OSError, ValueError):
+        lessons = []
+    _write(out, "index.json", {"kind": "index", "v": V, "published_ms": now_ms, "strategies": index, "concepts": lessons})
     return {"written": written, "refused": refused}
 
 
@@ -549,7 +571,7 @@ def _kept(p: Path, version: str) -> bool:
         d = json.loads(p.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return False
-    if d.get("v") not in (3, 4, 5, 6, V) or d.get("version") != version:
+    if d.get("v") not in (3, 4, 5, 6, 7, V) or d.get("version") != version:
         return False
     return d.get("format") == REPLAY_FORMAT
 

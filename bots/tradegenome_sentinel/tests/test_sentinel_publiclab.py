@@ -156,7 +156,7 @@ def test_v2_verdict_curve_other_markets_versions_and_next_session(tmp_path):
     assert d["backtest"]["net_r"] == 3.0 and d["random_beaten_pct"] == 99.0
     assert d["verdict"]["code"] == "only_in", "held up here, lost on silver"
     assert {o["market"]: o["status"] for o in d["other_markets"]} == {"xag": "live", "cl": "failed"}
-    assert d["versions"] == [{"version": "1.0", "date": "2026-12-01", "change": "first", "current": True}]
+    assert d["versions"] == [{"version": "1.0", "date": "2026-12-01", "change": "first", "current": True, "credit": None}]
     assert d["next_session_ms"] > NOW and d["next_session_ms"] - NOW <= DAY
     i = json.loads((tmp_path / "index.json").read_text())
     assert i["v"] == publish.V and {s["market"] for s in i["strategies"]} == {"xau", "xag"}
@@ -556,3 +556,55 @@ def test_variants_tables_and_too_few_trades():
     assert c["trades"] == 25 and c["net_r"] > 0 and c["worst_drop_r"] <= 0 and "stop=1.5|target=none" in try_it["cells"]
     assert guard.check({"rows": rows, "try_it": try_it}, CFG) == []
     assert v.grid(trades[:5], bars_) is None
+
+
+def test_concept_lessons_are_plain_words_with_valid_quizzes():
+    """Owner 13 Dec 2026: concept explainers with a replay and a 3-question quiz."""
+    from bots.tradegenome_sentinel.publiclab import concepts
+    d = concepts.lessons()
+    assert len(d["lessons"]) == 6 and guard.check(d, CFG) == []
+    for le in d["lessons"]:
+        assert len(le["quiz"]) == 3 and le["pictures"] and le["sections"]
+        assert all(0 <= q["answer"] < len(q["options"]) and q["why"] for q in le["quiz"]), le["slug"]
+    slugs = {le["slug"] for le in d["lessons"]}
+    assert all(set(v) <= slugs for v in d["strategies"].values())
+
+
+def test_concepts_pick_a_real_moment_and_write_the_files(tmp_path):
+    from bots.tradegenome_sentinel.publiclab import concepts
+    e = NOW - 40 * DAY
+    rp = {"tf_ms": 60_000, "bars": [[e + i * 60_000, "1", "1", "1", "1"] for i in range(30)], "summary": {"result": "win"},
+          "story": {"steps": [{"ms": e - 60_000, "phase": "pending", "step": "Setup ready", "text": "box done"},
+                              {"ms": e, "phase": "entered", "step": "In the trade", "text": "entry"},
+                              {"ms": e + 600_000, "phase": "ended", "step": "Result", "text": "SL hit"}]}}
+    publish._write(tmp_path, f"replay/s1__xau__{e}.json", rp)
+    publish._write(tmp_path, "index.json", {"strategies": [{"id": "s1", "market": "xau", "name": "Test rule"}]})
+    lessons = {"lessons": [{"slug": "breakout", "title": "Breakout", "summary": "A break.", "sections": [{"h": "What", "text": "Price leaves a range."}],
+                            "pictures": [{"strategy": "s1", "market": "xau", "match": "Result", "caption": "The end"}],
+                            "quiz": [{"q": "Q?", "options": ["a", "b"], "answer": 1, "why": "b"}]}],
+               "strategies": {"s1": ["breakout"]}}
+    p = tmp_path / "lessons.json"
+    p.write_text(json.dumps(lessons), encoding="utf-8")
+    jobs = []
+
+    def cap(js):
+        jobs.extend(js)
+        for j in js:
+            Path(j["path"]).parent.mkdir(parents=True, exist_ok=True)
+            Path(j["path"]).write_bytes(b"RIFF")
+        return [{"path": j["path"], "ok": True} for j in js]
+    r = concepts.run(out=tmp_path, cfg=CFG, cap=cap, path=p)
+    assert r["done"] == ["breakout"]
+    doc = json.loads((tmp_path / "concepts/breakout.json").read_text())
+    pic = doc["pictures"][0]
+    assert pic["at_ms"] == e + 13 * 60_000 and pic["entry_ms"] == e
+    assert pic["light"] == "concepts/breakout/1-light.webp" and doc["body"] == ["Price leaves a range."]
+    assert doc["strategies"] == [{"id": "s1", "market": "xau", "name": "Test rule"}] and len(jobs) == 2
+    assert concepts.run(out=tmp_path, cfg=CFG, cap=cap, path=p)["kept"] == ["breakout"]
+    assert concepts.strategy_concepts("s1", tmp_path) == ["breakout"]
+
+
+def test_rules_since_and_version_credit():
+    st = {"version": "2", "history": [{"version": "1", "date": "2026-12-01"}, {"version": "2", "date": "2026-12-10", "credit": "a visitor"}]}
+    assert publish.rules_since_ms(st) == 1796841000000
+    assert publish.versions(st)[1]["credit"] == "a visitor" and publish.versions(st)[0]["credit"] is None

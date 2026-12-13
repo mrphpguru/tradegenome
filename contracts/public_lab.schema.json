@@ -205,7 +205,8 @@
       4,
       5,
       6,
-      7
+      7,
+      8
      ]
     },
     "published_ms": {
@@ -277,6 +278,10 @@
        }
       }
      }
+    },
+    "concepts": {
+     "type": "array",
+     "description": "v8: [{slug, title, summary}] — lessons at concepts/<slug>.json = {slug, title, summary, sections:[{h,text}], body:[str], pictures:[{light, dark, caption, replay, market, id, entry_ms, at_ms, w, h}], quiz:[{q, options, answer, why}], strategies:[{id, market, name}]}"
     }
    }
   },
@@ -314,7 +319,8 @@
       4,
       5,
       6,
-      7
+      7,
+      8
      ]
     },
     "published_ms": {
@@ -551,6 +557,13 @@
        },
        "current": {
         "type": "boolean"
+       },
+       "credit": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "v8: who spotted the correction that made this version"
        }
       }
      }
@@ -988,6 +1001,20 @@
        ]
       }
      }
+    },
+    "concepts": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "v8: lesson slugs this strategy uses (concepts/<slug>.json)"
+    },
+    "rules_since_ms": {
+     "type": [
+      "integer",
+      "null"
+     ],
+     "description": "v8: the current rule version's first date (00:00 IST); the 48-hour public rule review counts from here"
     }
    }
   },
@@ -1016,7 +1043,8 @@
       4,
       5,
       6,
-      7
+      7,
+      8
      ]
     },
     "id": {
