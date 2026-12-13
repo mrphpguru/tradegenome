@@ -501,7 +501,7 @@ def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, c
                    "random_note": pub.get("random_note"),
                    "versions": versions(st),
                    "rules_since_ms": rules_since_ms(st),
-                   "still_fails_if": g.get("still_fails_if"),
+                   "still_fails_if": (pub.get("rule_variants") or []) + (g.get("still_fails_if") or []) or None,
                    "try_it": g.get("try_it"),
                    "session": pub.get("session"),
                    "next_session_ms": next_session_ms(pub.get("session"), now_ms),

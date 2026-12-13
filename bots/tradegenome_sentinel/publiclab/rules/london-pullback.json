@@ -1,0 +1,19 @@
+{
+ "id": "london-pullback",
+ "version": "0.1",
+ "note": "Our reading of the video's rules (from a summary of the video), fixed before any test. The creator can confirm or correct it; a correction becomes a new version.",
+ "rules": [
+  {"part": "idea", "title": "The idea", "text": "Do not buy the high or sell the low right at the London open. Read the trend of the second half of the Asian session, wait for price to pull back against it in the hour before London opens, then trade the first move back in the trend direction once London opens, confirmed by two candle sizes closing the same way. This is our reading of the video's rules; the creator can confirm or correct it.", "at": "0:15"},
+  {"part": "market_time", "title": "Market and time", "text": "Gold (CoinDCX XAU-USDT perpetual), Monday to Friday, on the London clock (UK summer time followed). Asia trend 03:00–07:00, pullback 07:00–08:00, London open 08:00, confirmation 08:00–09:00, last exit 10:00. In Indian time during the UK winter: trend 08:30–12:30 IST, pullback 12:30–13:30 IST, confirmation 13:30–14:30 IST, exit 15:30 IST; in the UK summer every time is one hour earlier. One trade a day at most.", "at": "2:14"},
+  {"part": "setup", "title": "Setup 1: the Asia trend", "text": "Take the sixteen 15-minute candles from 03:00 to 07:00 London. A swing high is a candle whose high is above the highs of the candles on both sides; a swing low is a candle whose low is below the lows on both sides. Uptrend: the last two swing highs are rising, the last two swing lows are rising, and the 07:00 close is above the 03:00 open. Downtrend: the mirror. Anything else is a range: no trade that day.", "at": "2:52"},
+  {"part": "setup", "title": "Setup 2: the pre-London pullback", "text": "Between 07:00 and 08:00 price must move against the trend by at least 25 % of the 03:00–07:00 range, without a new trend extreme. Downtrend: the 07:00–08:00 high minus the Asia window low is at least a quarter of the Asia range, and no low goes below the Asia window low. Uptrend: the mirror (the Asia window high minus the 07:00–08:00 low, and no high above the Asia window high).", "at": "4:37"},
+  {"part": "setup", "title": "Setup 3: confirmation", "text": "From 08:00 to 09:00, the first 15-minute candle that closes in the trend direction together with its 30-minute candle (the 15-minute candle that ends 08:30 or 09:00, and the 30-minute candle 08:00–08:30 or 08:30–09:00, both bullish for a buy or both bearish for a sell). No confirmation by 09:00: no trade.", "at": "7:17"},
+  {"part": "entry", "title": "Entry", "text": "A stop order at the break of the confirmation candle: a buy at its high, a sell at its low. It stays for the next two 15-minute candles (30 minutes); not filled by then, no trade. The fill is the level itself, or the 1-minute candle's open if it opened already beyond it.", "at": "7:25"},
+  {"part": "stop", "title": "Stop loss", "text": "The other end of the confirmation candle: a buy's stop at its low, a sell's stop at its high. It never moves.", "at": "7:25"},
+  {"part": "target", "title": "Target", "text": "1R: the same distance as the stop, in the trade's direction (the creator's stated minimum of 1:1).", "at": "8:50"},
+  {"part": "management", "title": "While the trade is open", "text": "Nothing is changed: no trailing stop, no break-even move, no partial exit."},
+  {"part": "exit", "title": "How a trade ends", "text": "The stop or the target, whichever is touched first (both in the same 1-minute candle count as the stop), or at the open of the 10:00 London minute."},
+  {"part": "risk", "title": "Risk", "text": "1 R = the distance from the entry to the stop, so a stop-out loses about 1 R plus costs. One trade a day at most. Results are counted in R after costs."},
+  {"part": "costs", "title": "Costs counted", "text": "A fee of 0.01 % on the entry and on the exit, plus slippage of 0.002 % of the entry price, on every trade."}
+ ]
+}

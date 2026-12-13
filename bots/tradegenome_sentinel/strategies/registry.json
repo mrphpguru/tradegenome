@@ -1209,6 +1209,79 @@
      "note": "only gold beats random"
     }
    ]
+  },
+  {
+   "id": "london-pullback",
+   "name": "London open pullback continuation",
+   "version": "0.1",
+   "timeframe": "15M",
+   "engine": "londonpb",
+   "idea": "Read the trend of the second half of the Asian session on 15-minute candles. Before London opens, wait for price to pull back against that trend, then trade the London open's first move back in the trend direction, confirmed by a 15-minute and a 30-minute candle closing together. Stop at the confirmation candle, target 1R, out by 10:00 London.",
+   "source": {
+    "title": "I Use This Entry Strategy Almost Every London Session! (Live Trade)",
+    "by": "Tradesharpe",
+    "url": "https://www.youtube.com/watch?v=ci24AdpcRaA"
+   },
+   "spec": "docs/AiBot/TradeGenomeSentinel/113_BACKTEST_QUEUE.md",
+   "verdict": "Backtest queue request #1: tested on the bench only (doc 113); not on paper.",
+   "history": [
+    {
+     "version": "0.1",
+     "date": "2026-12-13",
+     "change": "First reading of the video's rules (from a summary): 03:00-07:00 London 15M swing trend, 07:00-08:00 pullback of at least 25 % of that range, 15M + 30M confirmation 08:00-09:00, stop order at the confirmation candle, stop at its other end, target 1R, out 10:00 London",
+     "credit": "Request #1 (thetradegenome.com)"
+    }
+   ],
+   "entry": "stop order",
+   "auto": "not automated: backtest queue, education only",
+   "markets": {
+    "xau": {
+     "status": "testing",
+     "request_id": 1,
+     "public": {
+      "session": {
+       "tz": "Europe/London",
+       "start": "07:00",
+       "end": "10:00",
+       "days": [
+        0,
+        1,
+        2,
+        3,
+        4
+       ]
+      }
+     },
+     "bench": {
+      "second": "xag",
+      "variants": [
+       {
+        "label": "Target the far end of the Asia range instead of 1R",
+        "settings": {
+         "target": "far"
+        }
+       },
+       {
+        "label": "Confirmation allowed until 10:00 (exit 11:00)",
+        "settings": {
+         "confirm_until": "10:00"
+        }
+       },
+       {
+        "label": "30M + 1H candles agree instead of 15M + 30M",
+        "settings": {
+         "tfs": [
+          30,
+          60
+         ],
+         "confirm_until": "10:00"
+        }
+       }
+      ]
+     }
+    }
+   },
+   "evidence": []
   }
- ]
+]
 }

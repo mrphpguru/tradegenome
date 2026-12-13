@@ -191,9 +191,18 @@ def bench(st: dict, market: str, second: str | None = None, now_ms: int | None =
     cut = now_ms - LAG_MS
     sealed_from = cut - SEALED_DAYS * DAY_MS
 
-    def run_on(mk: str) -> tuple[list[dict], dict]:
-        mins = minutes_of(mk, start - 2 * DAY_MS, cut)
-        out = eng.past(mins, since_ms=start, market=mk) if "market" in eng.past.__code__.co_varnames else eng.past(mins, since_ms=start)
+    cache: dict = {}
+
+    def run_on(mk: str, sets: dict | None = None) -> tuple[list[dict], dict]:
+        if mk not in cache:
+            cache[mk] = minutes_of(mk, start - 2 * DAY_MS, cut)
+        mins = cache[mk]
+        kw = {"since_ms": start}
+        if "market" in eng.past.__code__.co_varnames:
+            kw["market"] = mk
+        if sets is not None:
+            kw["s"] = sets
+        out = eng.past(mins, **kw)
         ts = [t for t in priced(tracker.setups(out, start), mk) if t["exit_ms"] < cut]
         return ts, mins
 
@@ -208,6 +217,11 @@ def bench(st: dict, market: str, second: str | None = None, now_ms: int | None =
     if second:
         ts2, _ = run_on(second)
         sec = {"market": second, "market_name": markets.get(second).name, **{k: agg(ts2)[k] for k in ("trades", "net_r")}}
+    rule_variants = []
+    for v in (st["markets"].get(market, {}).get("bench") or {}).get("variants") or []:  # 'still fails if' rule changes
+        a_ = agg(run_on(market, v["settings"])[0])
+        rule_variants.append({"change": v["label"], "trades": a_["trades"], "net_r": round(a_["net_r"], 1) if a_["trades"] else None,
+                              "win_pct": a_["win_pct"], "random_beaten_pct": None})
     code, basis = verdict(full, sealed, random_pct, sec)
     stamp = hashlib.sha256(json.dumps([[k, *map(str, v)] for k, v in sorted(mins.items())]).encode()).hexdigest()[:16]
     test = {"from_ms": start, "to_ms": cut, "sealed_from_ms": sealed_from,
@@ -216,7 +230,7 @@ def bench(st: dict, market: str, second: str | None = None, now_ms: int | None =
             "random_runs": runs, "random_beaten_pct": random_pct, "sealed": sealed, "second_market": sec,
             "by_session": grouped(ts, tracker.session, "label"), "by_month": grouped(ts, tracker.month, "month"),
             "request": {"id": st["request_id"]} if st.get("request_id") else None}
-    return {"trades": ts, "full": full, "test": test, "verdict": code, "verdict_basis": basis, "stamp": stamp,
+    return {"trades": ts, "full": full, "test": test, "rule_variants": rule_variants, "verdict": code, "verdict_basis": basis, "stamp": stamp,
             "start": start, "cut": cut}
 
 
@@ -259,7 +273,8 @@ def write(st: dict, market: str, res: dict, out=None):
     body = {"version": str(st["version"]), "built_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "baseline": baseline(st, market, res),
             "public": {"verdict": res["verdict"], "verdict_basis": res["verdict_basis"],
-                       "random_beaten_pct": res["test"]["random_beaten_pct"], "test": res["test"]}}
+                       "random_beaten_pct": res["test"]["random_beaten_pct"], "test": res["test"],
+                       "rule_variants": res.get("rule_variants") or []}}
     tmp = p.with_suffix(".tmp")
     tmp.write_text(json.dumps(body, indent=1), encoding="utf-8")
     tmp.replace(p)

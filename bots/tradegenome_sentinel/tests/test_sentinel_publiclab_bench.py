@@ -153,3 +153,42 @@ def test_queue_note_says_only_what_is_new(tmp_path, eng):
         assert queue.check(rows=rows, registry=reg, bench_dir=bench_dir, state_path=state, call=call) == {"sent": False, "lines": []}
     finally:
         queue.channel.token, queue.channel.owner_chat = monkeypatch_tok
+
+
+def _day_minutes(bars15, start_ms):
+    """1-minute candles from 15M (o, h, l, c): a straight path from open to close, the high touched at minute 5, the
+    low at minute 10."""
+    out = {}
+    for k, (o, h, lo, c) in enumerate(bars15):
+        for m in range(15):
+            a = o + (c - o) * m / 15
+            b = o + (c - o) * (m + 1) / 15
+            hi_, lo_ = max(a, b), min(a, b)
+            if m == 5:
+                hi_ = h
+            if m == 10:
+                lo_ = lo
+            out[start_ms + (k * 15 + m) * 60_000] = tuple(Decimal(str(round(v, 4))) for v in (a, hi_, lo_, b))
+    return out
+
+
+def test_london_pullback_reads_the_trend_pullback_and_15m_30m_confirmation():
+    from bots.tradegenome_sentinel.strategies.lab import londonpb
+    highs = [10, 11, 10, 9.5, 10.2, 9.4, 9, 9.6, 8.8, 8.5, 9.0, 8.2, 8, 8.4, 7.8, 7.6]
+    asia = [(highs[0] - 0.5 if i == 0 else highs[i - 1] - 0.5, h, h - 1, h - 0.6) for i, h in enumerate(highs)]
+    asia[0] = (10, 10, 9, 9.4)
+    pull = [(7.0, 8.0, 6.9, 7.8), (7.8, 7.95, 7.5, 7.9), (7.9, 7.95, 7.6, 7.85), (7.85, 7.95, 7.7, 8.0)]
+    london = [(8.0, 8.05, 7.7, 7.8), (7.8, 7.9, 7.5, 7.6), (7.6, 7.65, 7.0, 7.05), (7.05, 7.1, 6.9, 7.0),
+              (7.0, 7.1, 6.9, 7.0), (7.0, 7.1, 6.9, 7.0), (7.0, 7.1, 6.9, 7.0), (7.0, 7.1, 6.9, 7.0)]
+    t3 = londonpb.at(londonpb.date(2026, 1, 5), "03:00")  # a Monday, London = UTC in winter
+    mins = _day_minutes(asia + pull + london, t3)
+    assert londonpb.trend([tuple(map(float, b)) for b in asia]) == -1
+    rows = londonpb.past(mins, since_ms=t3 - 3_600_000)["setups"]
+    assert len(rows) == 1
+    t = rows[0]
+    assert t["side"] == "short" and float(t["entry"]) == 7.5 and float(t["stop"]) == 7.9 and float(t["target"]) == pytest.approx(7.1)
+    assert t["exit_kind"] == "target" and t["conf_ms"] == londonpb.at(londonpb.date(2026, 1, 5), "08:30")
+    far = londonpb.past(mins, since_ms=t3 - 3_600_000, s={"target": "far"})["setups"]
+    assert far == [] or float(far[0]["target"]) < 7.5  # the Asia low as target (6.6): below the entry
+    flat = _day_minutes([(10, 10.2, 9.8, 10)] * 24, t3)
+    assert londonpb.past(flat, since_ms=t3 - 3_600_000)["setups"] == []  # a range day: no trade
