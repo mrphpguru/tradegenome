@@ -82,3 +82,23 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 });
+
+// Try it yourself (doc 111 §10.13): every dial setting was tested overnight; the page only looks the cell up. The drawer
+// arrives with Livewire after the guess, so everything is delegated.
+const tryIt = (box) => {
+    if (!box) return;
+    const { dials, cells } = JSON.parse(box.querySelector('[data-tryit-cells]').textContent);
+    const base = cells[dials.map((d) => `${d.id}=${d.default}`).join('|')];
+    const R = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)} R`;
+    const out = (k) => box.querySelector(`[data-out="${k}"]`);
+    const key = dials.map((d) => `${d.id}=${box.querySelector(`input[data-dial="${d.id}"]:checked`)?.value}`).join('|');
+    const c = cells[key];
+    const net = out('net_r');
+    net.textContent = c ? R(c.net_r) : 'not tested';
+    net.className = 'mono ' + (c ? (c.net_r >= 0 ? 'up' : 'dn') : '');
+    out('trades').textContent = c ? `${c.trades} · ${Math.round(c.win_pct)} % won` : '—';
+    out('worst_drop_r').textContent = c && c.worst_drop_r != null ? R(c.worst_drop_r) : '—';
+    out('vs').textContent = c && base && c !== base ? `As written: ${R(base.net_r)}. This setting: ${R(c.net_r - base.net_r)} compared with that.` : (c && c === base ? 'This is the rule as written.' : '');
+};
+document.addEventListener('change', (e) => { if (e.target.closest('[data-dial]')) tryIt(e.target.closest('[data-tryit]')); });
+document.addEventListener('click', (e) => { if (e.target.closest('[data-open="tryit"]')) tryIt(document.querySelector('[data-tryit]')); });

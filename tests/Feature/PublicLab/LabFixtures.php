@@ -61,7 +61,12 @@ trait LabFixtures
             'equity_curve' => ['unit' => 'R', 'points' => [[1764000000000, 1.0], [1764100000000, 0.0], [1764200000000, 22.04]]],
             'versions' => [['version' => '0.1', 'date' => '2026-12-11', 'change' => '5-minute reading', 'current' => true]],
             'still_fails_if' => [['change' => '3 min', 'trades' => 60, 'net_r' => -4.0, 'random_beaten_pct' => 40.0]],
-            'try_it' => null, 'next_session_ms' => 1765500000000,
+            'try_it' => ['dials' => [
+                ['id' => 'stop', 'label' => 'Stop', 'options' => [['v' => '1', 'label' => 'As written'], ['v' => '2', 'label' => '2× wider']], 'default' => '1'],
+                ['id' => 'target', 'label' => 'Target', 'options' => [['v' => '2R', 'label' => '2 R'], ['v' => 'none', 'label' => 'None']], 'default' => '2R']],
+                'cells' => ['stop=1|target=2R' => ['trades' => 48, 'net_r' => 22.0, 'win_pct' => 41.7, 'worst_drop_r' => -9.3], 'stop=2|target=2R' => ['trades' => 48, 'net_r' => 11.4, 'win_pct' => 52.1, 'worst_drop_r' => -14.0]],
+                'note' => 'Same entries; only the exit changed. Fees per trade in points.'],
+            'next_session_ms' => 1765500000000,
             'backtest_trades' => [
                 ['entry_ms' => 1760000000000, 'exit_ms' => 1760003600000, 'side' => 'long', 'entry' => '4100', 'stop' => '4092', 'target' => null, 'exit' => '4120', 'result' => 'win', 'r' => 2.4, 'net_pts' => 19.6, 'replay' => 'replay/asiafvg__gold__1760000000000.json', 'what_if_1' => ['before' => 100000, 'after' => 102400, 'change' => 2400]],
                 ['entry_ms' => 1760100000000, 'exit_ms' => 1760103600000, 'side' => 'short', 'entry' => '4150', 'stop' => '4158', 'target' => null, 'exit' => '4158', 'result' => 'loss', 'r' => -1.05, 'net_pts' => -8.4, 'replay' => null],

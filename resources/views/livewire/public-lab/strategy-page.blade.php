@@ -13,7 +13,32 @@
     <main class="lab-main two">
         <section class="lab-card" aria-labelledby="t">
             <div class="lab-row">
-                @if ($page->source && ! empty($page->source['url']))
+                @if (! empty($page->tryIt['cells']) && $guessed)
+        <x-tg.lab-overlay id="tryit" title="Try it yourself">
+            <div data-tryit>
+                <script type="application/json" data-tryit-cells>@json(['dials' => $page->tryIt['dials'] ?? [], 'cells' => $page->tryIt['cells']])</script>
+                @foreach ($page->tryIt['dials'] ?? [] as $d)
+                    <fieldset class="lab-stopset">
+                        <legend class="m2">{{ $d['label'] ?? $d['id'] }}</legend>
+                        <div class="lab-chips" role="radiogroup">
+                            @foreach ($d['options'] ?? [] as $o)
+                                <label class="lab-chip"><input type="radio" name="try-{{ $d['id'] }}" value="{{ $o['v'] }}" data-dial="{{ $d['id'] }}" @checked((string) $o['v'] === (string) ($d['default'] ?? ''))> {{ $o['label'] ?? $o['v'] }}</label>
+                            @endforeach
+                        </div>
+                    </fieldset>
+                @endforeach
+                <div class="lab-risk" aria-live="polite">
+                    <div class="lab-kv"><span class="m2">Net after fees</span><b class="mono" data-out="net_r">—</b></div>
+                    <div class="lab-kv"><span class="m2">Trades · won</span><b class="mono" data-out="trades">—</b></div>
+                    <div class="lab-kv"><span class="m2">Deepest drop</span><b class="mono dn" data-out="worst_drop_r">—</b></div>
+                </div>
+                <p class="m2" data-out="vs"></p>
+            </div>
+            <p class="m3">{{ $page->tryIt['note'] ?? 'Same entries; only the exit changed.' }} Past test, not a forecast.</p>
+        </x-tg.lab-overlay>
+    @endif
+
+    @if ($page->source && ! empty($page->source['url']))
                     <button type="button" class="lab-chip" data-open="source">▶ Source: {{ \Illuminate\Support\Str::limit($page->source['title'] ?? 'public video', 60) }}</button>
                 @else
                     <span class="lab-chip">Rule: our own</span>
@@ -116,7 +141,10 @@
                     <button type="button" class="lab-tile" data-open="versions"><b>🗂 Versions</b><span>{{ count($page->versions) }} {{ \Illuminate\Support\Str::plural('version', count($page->versions)) }}, all shown</span></button>
                 @endif
                 @if ($page->stillFailsIf)
-                    <button type="button" class="lab-tile" data-open="stillfails"><b>🔁 Still fails if…</b><span>nearby versions, already tested</span></button>
+                    <button type="button" class="lab-tile" data-open="stillfails"><b>🔁 Still fails if…</b><span>{{ count($page->stillFailsIf) }} nearby {{ \Illuminate\Support\Str::plural('version', count($page->stillFailsIf)) }}, already tested</span></button>
+                @endif
+                @if (! empty($page->tryIt['cells']) && $guessed)
+                    <button type="button" class="lab-tile" data-open="tryit"><b>🎛 Try it yourself</b><span>change the stop or target, same entries, see the result</span></button>
                 @endif
             </div>
         </div>
@@ -364,13 +392,16 @@
             @if (! $guessed)
                 <button type="button" class="lab-btn pri" data-open="guess">🎯 Guess first</button>
             @else
-                <table><thead><tr><th>Change</th><th class="r">Trades</th><th class="r">Net R</th><th class="r">Random</th></tr></thead><tbody>
+                <table><thead><tr><th>Change</th><th class="r">Trades</th><th class="r">Won</th><th class="r">Net R</th></tr></thead><tbody>
+                    <tr class="lab-base"><td>As written</td><td class="r mono">{{ $bt->trades }}</td><td class="r mono">{{ $bt->winPct !== null ? number_format($bt->winPct, 0).' %' : '—' }}</td>
+                        <td class="r mono {{ ($bt->netR ?? 0) >= 0 ? 'up' : 'dn' }}">{{ $bt->netR !== null ? sprintf('%+.1f', $bt->netR) : '—' }}</td></tr>
                     @foreach ($page->stillFailsIf as $row)
                         <tr><td>{{ $row['change'] ?? '' }}</td><td class="r mono">{{ $row['trades'] ?? '—' }}</td>
-                            <td class="r mono {{ ($row['net_r'] ?? 0) >= 0 ? 'up' : 'dn' }}">{{ isset($row['net_r']) ? sprintf('%+.1f', $row['net_r']) : '—' }}</td>
-                            <td class="r mono">{{ isset($row['random_beaten_pct']) ? number_format($row['random_beaten_pct'], 1).' %' : '—' }}</td></tr>
+                            <td class="r mono">{{ isset($row['win_pct']) ? number_format($row['win_pct'], 0).' %' : '—' }}</td>
+                            <td class="r mono {{ ($row['net_r'] ?? 0) >= 0 ? 'up' : 'dn' }}">{{ isset($row['net_r']) ? sprintf('%+.1f', $row['net_r']) : '—' }}</td></tr>
                     @endforeach
                 </tbody></table>
+                <p class="m3">Same entries; only the exit changed. After fees. Past test, not a forecast.</p>
             @endif
         </x-tg.lab-overlay>
     @endif

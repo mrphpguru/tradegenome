@@ -194,6 +194,15 @@ class LabPagesTest extends TestCase
             ->assertSee('Not this time.')->assertDontSee('card=crowd', false)->assertSee('/lab/cover/gold/asiafvg/og', false);
     }
 
+    public function test_still_fails_if_and_try_it_yourself_show_after_the_guess(): void
+    {
+        $id = (string) Str::uuid();
+        Livewire::withCookie(Visitor::COOKIE, $id)->test(StrategyPage::class, ['market' => 'gold', 'id' => 'asiafvg'])->assertDontSee('Try it yourself');
+        Livewire::withCookie(Visitor::COOKIE, $id)->test(StrategyPage::class, ['market' => 'gold', 'id' => 'asiafvg'])->call('guess', true)
+            ->assertSee('🎛 Try it yourself')->assertSee('2× wider')->assertSee('stop=2|target=2R', false)
+            ->assertSee('1 nearby version,')->assertSee('As written')->assertSee('Same entries; only the exit changed.');
+    }
+
     public function test_rule_pictures_show_under_their_part_and_only_listed_files_are_served(): void
     {
         Livewire::test(StrategyPage::class, ['market' => 'gold', 'id' => 'asiafvg'])
