@@ -53,6 +53,9 @@ DAY_MS = 86_400_000
 
 
 def engine(name: str):
+    if name.startswith("ir:"):  # a Laravel-approved rule version (contracts/strategy_ir.schema.json)
+        from bots.tradegenome_sentinel.strategies import ir_eval
+        return ir_eval.engine(name[3:])
     try:
         return importlib.import_module(f"bots.tradegenome_sentinel.strategies.lab.{name}")
     except ModuleNotFoundError:
@@ -260,9 +263,20 @@ def path_of(sid: str, market: str, out=None):
 def done(st: dict, market: str, out=None) -> bool:
     """Benched already for this rule version: the sealed months are used (a changed rule is a new version, doc 81)."""
     try:
-        return json.loads(path_of(st["id"], market, out).read_text(encoding="utf-8")).get("version") == str(st["version"])
+        b = json.loads(path_of(st["id"], market, out).read_text(encoding="utf-8"))
+        return b.get("version") == str(st["version"]) and b.get("ir_hash") == ir_hash(st)
     except (OSError, ValueError):
         return False
+
+
+def ir_hash(st: dict) -> str | None:
+    """Laravel's hash of an IR version (the sealed one-shot keys on version + hash); None for code engines."""
+    if not str(st.get("engine", "")).startswith("ir:"):
+        return None
+    try:
+        return engine(st["engine"]).export.get("ir_hash")
+    except SystemExit:
+        return None
 
 
 def write(st: dict, market: str, res: dict, out=None):
@@ -270,7 +284,7 @@ def write(st: dict, market: str, res: dict, out=None):
     for a registry market with status testing/tested and no paper (publish.build)."""
     p = path_of(st["id"], market, out)
     p.parent.mkdir(parents=True, exist_ok=True)
-    body = {"version": str(st["version"]), "built_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    body = {"version": str(st["version"]), "ir_hash": ir_hash(st), "built_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "baseline": baseline(st, market, res),
             "public": {"verdict": res["verdict"], "verdict_basis": res["verdict_basis"],
                        "random_beaten_pct": res["test"]["random_beaten_pct"], "test": res["test"],
