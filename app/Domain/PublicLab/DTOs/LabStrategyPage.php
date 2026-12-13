@@ -50,6 +50,8 @@ final readonly class LabStrategyPage
         public ?array $cover = null,
         public ?array $why = null,
         public ?array $risk = null,
+        public ?CarbonImmutable $rulesSince = null,
+        public array $concepts = [],
     ) {}
 
     public static function fromArray(array $a): self
@@ -92,6 +94,8 @@ final readonly class LabStrategyPage
             isset($a['cover']['og'], $a['cover']['thumb']) ? $a['cover'] : null,
             isset($a['why']['text'], $a['why']['groups']) && is_array($a['why']['groups']) ? $a['why'] : null,
             isset($a['risk']['trades']) ? $a['risk'] : null,
+            isset($a['rules_since_ms']) ? CarbonImmutable::createFromTimestampMs((int) $a['rules_since_ms'], 'UTC') : null,
+            array_values(array_filter($a['concepts'] ?? [], fn ($c) => is_string($c) && preg_match('~^[a-z0-9-]{1,40}$~', $c))),
         );
     }
 
@@ -185,6 +189,17 @@ final readonly class LabStrategyPage
             'did_not_hold_up', 'lost_in_test' => false,
             default => null,
         };
+    }
+
+    /** Hours left in the 48-hour open review of the current rules (doc 111 §10.16), null once it is over. */
+    public function reviewHoursLeft(?CarbonImmutable $now = null): ?int
+    {
+        if (! $this->rulesSince) {
+            return null;
+        }
+        $left = ($now ?? CarbonImmutable::now())->diffInHours($this->rulesSince->addHours(48), false);
+
+        return $left > 0 ? (int) ceil($left) : null;
     }
 
     /** The tile's title for the "where the result came from" drawer, by verdict (doc 111 §10.9). */

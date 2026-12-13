@@ -59,7 +59,8 @@ trait LabFixtures
             'random_beaten_pct' => 99.7, 'random_note' => '1,000 random-entry runs at the same risk',
             'other_markets' => [['market' => 'silver', 'name' => 'Silver', 'status' => 'tested', 'trades' => 40, 'net_r' => -6.2]],
             'equity_curve' => ['unit' => 'R', 'points' => [[1764000000000, 1.0], [1764100000000, 0.0], [1764200000000, 22.04]]],
-            'versions' => [['version' => '0.1', 'date' => '2026-12-11', 'change' => '5-minute reading', 'current' => true]],
+            'versions' => [['version' => '0.1', 'date' => '2026-12-11', 'change' => '5-minute reading', 'current' => true, 'credit' => 'Meena']],
+            'rules_since_ms' => now()->subHours(10)->getTimestampMs(), 'concepts' => ['fvg', 'liquidity-sweep'],
             'still_fails_if' => [['change' => '3 min', 'trades' => 60, 'net_r' => -4.0, 'random_beaten_pct' => 40.0]],
             'try_it' => ['dials' => [
                 ['id' => 'stop', 'label' => 'Stop', 'options' => [['v' => '1', 'label' => 'As written'], ['v' => '2', 'label' => '2× wider']], 'default' => '1'],

@@ -5,6 +5,7 @@ namespace App\Livewire\PublicLab;
 use App\Domain\PublicLab\Actions\FlagRuleStep;
 use App\Domain\PublicLab\Actions\RecordPrediction;
 use App\Domain\PublicLab\DTOs\LabStrategyPage;
+use App\Domain\PublicLab\Models\LabCreatorClaim;
 use App\Domain\PublicLab\Repositories\Contracts\LabEngagementRepository;
 use App\Domain\PublicLab\Repositories\Contracts\LabSnapshotRepository;
 use App\Domain\PublicLab\Support\Visitor;
@@ -40,6 +41,16 @@ class StrategyPage extends Component
     public string $flagCredit = '';
 
     public ?string $flagDone = null;
+
+    public string $claimName = '';
+
+    public string $claimUrl = '';
+
+    public string $claimEmail = '';
+
+    public string $claimMessage = '';
+
+    public ?string $claimDone = null;
 
     public function mount(string $market, string $id, LabSnapshotRepository $snapshots): void
     {
@@ -82,6 +93,28 @@ class StrategyPage extends Component
         $this->flagDone = 'Thanks: your flag is public as “under review”. An accepted fix becomes a new version beside this one.';
     }
 
+    /** A creator claims the page of a strategy taken from their video or post (doc 111 §10.16); the owner answers by email. */
+    public function claim(): void
+    {
+        $this->validate([
+            'claimName' => ['required', 'string', 'min:2', 'max:80'],
+            'claimUrl' => ['required', 'url:https', 'max:300'],
+            'claimEmail' => ['required', 'email', 'max:160'],
+            'claimMessage' => ['nullable', 'string', 'max:1000'],
+        ]);
+        if (! $this->writeAllowed()) {
+            $this->addError('claimName', 'Too many messages from here in a minute. Try again shortly.');
+
+            return;
+        }
+        LabCreatorClaim::query()->create([
+            'strategy_key' => $this->page()->key(), 'name' => $this->claimName, 'profile_url' => $this->claimUrl,
+            'email' => $this->claimEmail, 'message' => $this->claimMessage ?: null, 'visitor' => Visitor::id(request()),
+        ]);
+        $this->reset('claimName', 'claimUrl', 'claimEmail', 'claimMessage');
+        $this->claimDone = 'Thanks. We will check the link and reply by email, usually within two working days.';
+    }
+
     public function render(LabEngagementRepository $lab)
     {
         $page = $this->page();
@@ -103,6 +136,7 @@ class StrategyPage extends Component
             'flags' => $lab->flags($page->key()),
             'talk' => $lab->commentCounts($page->key()),
             'asked' => $lab->requestFor($page->key()),
+            'reviewLeft' => $page->reviewHoursLeft(),
             'curve' => $page->equityCurve
                 ? self::line(array_map(fn ($p) => (float) $p[1], $page->equityCurve['points'] ?? []))
                 : self::curve(array_map(fn ($t) => $t->r ?? 0.0, $page->paperTrades)),

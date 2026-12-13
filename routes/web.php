@@ -24,6 +24,7 @@ use App\Http\Middleware\CaptureFatalErrors;
 use App\Http\Middleware\CountLabView;
 use App\Livewire\Actions\Logout;
 use App\Livewire\Admin\LabComments as LabCommentsReview;
+use App\Livewire\Admin\LabCorrections;
 use App\Livewire\Admin\LabRequests;
 use App\Livewire\Admin\LabStats;
 use App\Livewire\Admin\LabWeekly;
@@ -368,6 +369,7 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         Route::get('/lab-weekly', LabWeekly::class)->name('lab-weekly');
         Route::get('/lab-requests', LabRequests::class)->name('lab-requests');
         Route::get('/lab-stats', LabStats::class)->name('lab-stats');
+        Route::get('/lab-corrections', LabCorrections::class)->name('lab-corrections');
     });
 
     // SMC Structure — Validation Lab (docs/smc-engine-clasic/27). Super-admin dev tool.

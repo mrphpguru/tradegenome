@@ -49,6 +49,9 @@
             </div>
             <h1 id="t">{{ $page->name }}</h1>
             @if ($page->idea)<p class="m2">{{ $page->idea }}</p>@endif
+            @if ($reviewLeft)
+                <div class="lab-review" role="note">🆕 <b>Open review:</b> version {{ $page->version }} of these rules is new. For {{ $reviewLeft }} more {{ \Illuminate\Support\Str::plural('hour', $reviewLeft) }} (until {{ $page->rulesSince->addHours(48)->timezone('Asia/Kolkata')->format('j M, g:i A') }} IST) anyone can flag a step that differs from the source. <button type="button" class="lab-chip" data-open="rules">📋 Check the rules</button></div>
+            @endif
 
             <div class="lab-row lab-between">
                 <x-tg.lab-tag :tag="$page->tag" :until="$page->shownUntil" />
@@ -259,7 +262,7 @@
         @if ($flagDone)<p class="m2" role="status">{{ $flagDone }}</p>@endif
         <h3>Corrections</h3>
         @forelse ($flags as $f)
-            <div class="lab-cm"><b>{{ ucfirst($page->stepName($f->step)) }} · {{ $f->status->label() }}</b><div class="m2">“{{ $f->source_says }}”@if ($f->video_time) · ▶ {{ $f->video_time }}@endif @if ($f->credit_name) · {{ $f->credit_name }}@endif · {{ $f->created_at?->diffForHumans() }}</div></div>
+            <div class="lab-cm"><b>{{ ucfirst($page->stepName($f->step)) }} · {{ $f->status->label() }}@if ($f->fixed_in_version) (version {{ $f->fixed_in_version }})@endif</b>@if ($f->owner_note)<div class="m2">Our reply: {{ $f->owner_note }}</div>@endif<div class="m2">“{{ $f->source_says }}”@if ($f->video_time) · ▶ {{ $f->video_time }}@endif @if ($f->credit_name) · {{ $f->credit_name }}@endif · {{ $f->created_at?->diffForHumans() }}</div></div>
         @empty
             <p class="lab-empty">No corrections yet.</p>
         @endforelse
@@ -324,7 +327,11 @@
         <x-tg.lab-overlay id="versions" title="Versions (nothing is hidden)">
             @foreach (array_reverse($page->versions) as $v)
                 <div class="lab-cm"><b>Version {{ $v['version'] ?? '' }}</b>@if (! empty($v['current'])) <span class="lab-chip">current</span>@endif @if (! empty($v['date']))<span class="m3"> · {{ $v['date'] }}</span>@endif
-                    @if (! empty($v['change']))<div class="m2">{{ $v['change'] }}</div>@endif</div>
+                    @if (! empty($v['change']))<div class="m2">{{ $v['change'] }}</div>@endif
+                    @if (! empty($v['credit']))<div class="m3">🙏 Correction credited to {{ $v['credit'] }}</div>@endif
+                    @foreach ($flags->where('fixed_in_version', $v['version'] ?? '') as $f)
+                        <div class="m3">🙏 {{ ucfirst($page->stepName($f->step)) }} corrected after a flag by {{ $f->credit_name ?: 'a visitor' }}</div>
+                    @endforeach</div>
             @endforeach
         </x-tg.lab-overlay>
     @endif
@@ -413,6 +420,21 @@
         <x-tg.lab-overlay id="source" title="The claim, as published" kind="pop">
             <p><a href="{{ $page->source['url'] }}" rel="noopener nofollow" target="_blank">{{ $page->source['title'] ?? 'Open the source' }} ↗</a></p>
             <p class="m3">We quote at most one line and link the source. The creator can ask us to remove both, or confirm or correct our rule sheet.</p>
+            <h3>Is this your video or post?</h3>
+            @if ($claimDone)
+                <p class="m2" role="status">{{ $claimDone }}</p>
+            @else
+                <form wire:submit="claim" class="lab-form">
+                    <label class="f">Your name or channel name<input type="text" wire:model="claimName" maxlength="80" required></label>
+                    <label class="f">Link to your channel or profile<input type="url" wire:model="claimUrl" maxlength="300" placeholder="https://youtube.com/@…" required></label>
+                    <label class="f">Email we can reply to (only we see it)<input type="email" wire:model="claimEmail" maxlength="160" required></label>
+                    <label class="f">What would you like? (confirm, correct, credit, or remove)<textarea wire:model="claimMessage" maxlength="1000" rows="3"></textarea></label>
+                    @error('claimName')<div class="lab-err">{{ $message }}</div>@enderror
+                    @error('claimUrl')<div class="lab-err">{{ $message }}</div>@enderror
+                    @error('claimEmail')<div class="lab-err">{{ $message }}</div>@enderror
+                    <button type="submit" class="lab-btn pri">Claim this page</button>
+                </form>
+            @endif
         </x-tg.lab-overlay>
     @endif
 

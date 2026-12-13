@@ -9,12 +9,13 @@
                 <li><b>A random visitor number</b> in a cookie, so your guess, answers and votes count once. We store only a scrambled form of it. It is not linked to your name, email or phone.</li>
                 <li><b>What you choose to send:</b> guesses, "Would you take it?" answers, rule flags, test requests and comments, with the name you type, if any.</li>
                 <li><b>Your light or dark choice</b>, kept in your own browser only.</li>
+                <li><b>If you claim a page as its creator:</b> your name, profile link and email, seen only by us and used only to reply.</li>
                 <li><b>Daily counts</b>: how many pages were viewed and share buttons pressed each day, and how many different visitor numbers came by. Counts only, used to see what people find useful.</li>
                 <li><b>Server logs</b> (address, time, page) for security, kept up to 14 days.</li>
             </ul>
             <h2>What we do not do</h2>
             <ul>
-                <li>No sign-up, no email or phone number asked, no payment details.</li>
+                <li>No sign-up and no payment details. No email or phone number asked, except an email from a creator claiming their page.</li>
                 <li>No advertising, no tracking pixels, no selling or sharing of data.</li>
                 <li>No trading account of yours is ever connected here.</li>
             </ul>

@@ -119,6 +119,12 @@
                     'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M4.5 19.5V10.5m5 9V4.5m5 15v-6m5 6V8.25"/>',
                 ],
                 [
+                    'label'  => 'Lab corrections',
+                    'href'   => route('system.lab-corrections'),
+                    'active' => request()->routeIs('system.lab-corrections'),
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M4.5 21V4.5m0 0h11.25l-1.5 3.75 1.5 3.75H4.5"/>',
+                ],
+                [
                     'label'  => 'Lab test requests',
                     'href'   => route('system.lab-requests'),
                     'active' => request()->routeIs('system.lab-requests'),
