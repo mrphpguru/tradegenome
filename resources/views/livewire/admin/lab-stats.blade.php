@@ -1,7 +1,7 @@
 @php
     $card = 'overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm';
-    $th = 'whitespace-nowrap px-5 py-3 font-semibold';
-    $td = 'whitespace-nowrap px-5 py-3 tabular-nums';
+    $th = 'px-3 py-3 font-semibold first:pl-5 last:pr-5';
+    $td = 'whitespace-nowrap px-3 py-3 tabular-nums first:pl-5 last:pr-5';
     $tone = ['Visitors' => 'accent', 'Page views' => 'default', 'Guesses' => 'default', 'Challenges played' => 'default', 'Shares' => 'success'];
 @endphp
 
