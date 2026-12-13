@@ -64,3 +64,21 @@ document.addEventListener('DOMContentLoaded', () => {
     const start = hash && document.getElementById(hash);
     if (start && slides.includes(start)) start.scrollIntoView({ block: 'start', inline: 'start' });
 });
+
+// Share cards: on a phone that can share files, send the picture itself with the link (WhatsApp, X…).
+document.addEventListener('DOMContentLoaded', () => {
+    const btns = document.querySelectorAll('[data-share-pic]');
+    if (!btns.length || !navigator.canShare) return;
+    btns.forEach((b) => {
+        b.hidden = false;
+        b.addEventListener('click', async () => {
+            try {
+                const blob = await (await fetch(b.dataset.sharePic)).blob();
+                const file = new File([blob], 'tradegenome-lab.jpg', { type: blob.type || 'image/jpeg' });
+                const data = { files: [file], text: `${b.dataset.shareText} ${b.dataset.shareUrl}` };
+                if (navigator.canShare(data)) await navigator.share(data);
+                else await navigator.share({ text: b.dataset.shareText, url: b.dataset.shareUrl });
+            } catch (_) { /* closed by the visitor */ }
+        });
+    });
+});

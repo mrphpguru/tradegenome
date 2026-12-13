@@ -38,7 +38,7 @@ trait LabFixtures
                     'rule_text' => 'Stop 1 point beyond the sweep wick, never moved further away.', 'light' => 'gallery/asiafvg__gold/3-light.webp', 'dark' => 'gallery/asiafvg__gold/3-dark.webp'],
                 ['part' => 'exit', 'caption' => 'Out at the target.', 'entry_ms' => 1760000000000, 'at_ms' => 1760003600000, 'result' => 'win', 'pair' => 'win',
                     'light' => 'gallery/asiafvg__gold/2-light.webp', 'dark' => 'gallery/asiafvg__gold/2-dark.webp']],
-            'cover' => ['og' => 'cover/asiafvg__gold.jpg', 'thumb' => 'cover/asiafvg__gold-thumb.webp', 'w' => 1200, 'h' => 630, 'thumb_w' => 480, 'thumb_h' => 252],
+            'cover' => ['og' => 'cover/asiafvg__gold.jpg', 'crowd' => 'cover/asiafvg__gold-crowd.jpg', 'thumb' => 'cover/asiafvg__gold-thumb.webp', 'w' => 1200, 'h' => 630, 'thumb_w' => 480, 'thumb_h' => 252],
             'what_if' => ['start' => 100000, 'label' => 'Past test, not a forecast.', 'choices' => [['risk_pct' => 0.5, 'end' => 111500, 'max_drawdown_pct' => 3.1], ['risk_pct' => 1.0, 'end' => 124000, 'max_drawdown_pct' => 6.0], ['risk_pct' => 2.0, 'end' => 151200, 'max_drawdown_pct' => 11.8, 'worst_month' => ['month' => 'Mar 2026', 'change_pct' => -7.4]]]],
             'risk' => ['trades' => 48, 'stop_pts' => 4.5, 'stop_pct' => 0.112, 'fee_share_pct' => 8.4, 'stop_hit_pct' => 54.2, 'stop_hits' => 26, 'exits_known' => 48,
                 'losing_run' => 7, 'losing_run_r' => -7.6, 'drawdown' => ['r' => -9.3, 'trades' => 12, 'back_after' => 9, 'recovered' => true],
@@ -89,6 +89,7 @@ trait LabFixtures
         File::ensureDirectoryExists($this->labDir.'/cover');
         File::put($this->labDir.'/cover/asiafvg__gold.jpg', "\xFF\xD8\xFFjpeg");
         File::put($this->labDir.'/cover/asiafvg__gold-thumb.webp', 'RIFF0000WEBP');
+        File::put($this->labDir.'/cover/asiafvg__gold-crowd.jpg', "\xFF\xD8\xFFcrowd");
         File::ensureDirectoryExists($this->labDir.'/weekly');
         File::put($this->labDir.'/weekly/2026-W50.json', json_encode(['week' => '2026-W50', 'from_ms' => 1765000000000, 'to_ms' => 1765600000000,
             'tested' => [['id' => 'asiafvg', 'market' => 'gold', 'name' => 'Asia sweep FVG 5M', 'market_name' => 'Gold', 'badge' => '✅ Held up only in this market']],

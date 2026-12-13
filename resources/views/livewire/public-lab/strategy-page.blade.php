@@ -383,11 +383,28 @@
     @endif
 
     <x-tg.lab-overlay id="share" title="Share" kind="pop">
-        <div class="lab-card"><b>{{ $page->name }}</b><div class="m2">{{ $page->marketName }} · tested by TradeGenome Lab · education only</div></div>
+        @php($shareUrl = $beatCrowd ? $url.'?card=crowd' : $url)
+        @php($shareText = $beatCrowd ? 'I beat the crowd on '.$page->name.'. Can you? Guess first, then see the test.' : $page->name.' · '.$page->marketName.' · tested on real data, fees included.')
+        @php($pic = $page->cover ? route('publiclab.cover', ['market' => $page->marketKey, 'id' => $page->id, 'size' => $beatCrowd ? 'crowd' : 'og']) : null)
+        @if ($guessed && $right !== null)
+            <p class="m2">{{ $right ? 'You called it.' : 'Not this time.' }}@if ($crowdRight !== null) {{ $crowdRight }} % of {{ $crowd['total'] }} {{ \Illuminate\Support\Str::plural('visitor', $crowd['total']) }} got it right.@endif</p>
+        @endif
+        @if ($pic && $guessed)
+            <img class="lab-share-pic" src="{{ $pic }}?v={{ $page->publishedAt->timestamp }}" alt="{{ $beatCrowd ? 'I beat the crowd card' : 'Result card' }} for {{ $page->name }}" width="1200" height="630" loading="lazy">
+        @else
+            <div class="lab-card"><b>{{ $page->name }}</b><div class="m2">{{ $page->marketName }} · tested by TradeGenome Lab · education only</div></div>
+        @endif
         <div class="lab-row lab-gap">
-            <a class="lab-btn" target="_blank" rel="noopener" href="https://x.com/intent/post?url={{ urlencode($url) }}">X</a>
-            <a class="lab-btn" target="_blank" rel="noopener" href="https://wa.me/?text={{ urlencode($page->name.' '.$url) }}">WhatsApp</a>
-            <button type="button" class="lab-btn" data-copy="{{ $url }}">Copy link</button>
+            @if ($pic && $guessed)
+                <button type="button" class="lab-btn pri" data-share-pic="{{ $pic }}" data-share-text="{{ $shareText }}" data-share-url="{{ $shareUrl }}" hidden>📤 Share picture</button>
+            @endif
+            <a class="lab-btn" target="_blank" rel="noopener" href="https://wa.me/?text={{ urlencode($shareText.' '.$shareUrl) }}">WhatsApp</a>
+            <a class="lab-btn" target="_blank" rel="noopener" href="https://x.com/intent/post?text={{ urlencode($shareText) }}&url={{ urlencode($shareUrl) }}">X</a>
+            <button type="button" class="lab-btn" data-copy="{{ $shareUrl }}">Copy link</button>
+            @if ($pic && $guessed)
+                <a class="lab-btn" href="{{ $pic }}" download="{{ $page->id }}-{{ $page->marketKey }}{{ $beatCrowd ? '-crowd' : '' }}.jpg">⬇ Save picture</a>
+            @endif
         </div>
+        <p class="m3">The link shows this card as its preview on WhatsApp and X. Past test, education only.</p>
     </x-tg.lab-overlay>
 </div>

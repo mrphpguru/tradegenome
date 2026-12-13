@@ -28,6 +28,9 @@ class StrategyPage extends Component
 
     public ?string $winBand = null;
 
+    #[Locked]
+    public ?string $card = null;
+
     public string $flagStep = '';
 
     public string $flagSays = '';
@@ -43,6 +46,7 @@ class StrategyPage extends Component
         abort_unless($snapshots->strategy($id, $market), 404);
         $this->market = $market;
         $this->strategyId = $id;
+        $this->card = request()->query('card') === 'crowd' ? 'crowd' : null;
     }
 
     public function guess(bool $holdsUp, RecordPrediction $record): void
@@ -82,12 +86,20 @@ class StrategyPage extends Component
     {
         $page = $this->page();
         $mine = $lab->predictionOf($page->key(), Visitor::id(request()));
+        $crowd = $mine ? $lab->predictionCrowd($page->key()) : null;
+        $held = $page->heldUp();
+        $right = $mine && $held !== null ? (bool) $mine->holds_up === $held : null;
+        $crowdRight = $crowd && $held !== null && ($crowd['total'] ?? 0) > 0
+            ? (int) round($held ? ($crowd['holds_up_pct'] ?? 0) : 100 - ($crowd['holds_up_pct'] ?? 0)) : null;
 
         return view('livewire.public-lab.strategy-page', [
             'page' => $page,
             'guessed' => $mine !== null,
             'mine' => $mine,
-            'crowd' => $mine ? $lab->predictionCrowd($page->key()) : null,
+            'crowd' => $crowd,
+            'right' => $right,
+            'crowdRight' => $crowdRight,
+            'beatCrowd' => $right === true && $crowdRight !== null && $crowdRight < 50 && ! empty($page->cover['crowd']),
             'flags' => $lab->flags($page->key()),
             'talk' => $lab->commentCounts($page->key()),
             'curve' => $page->equityCurve
@@ -97,7 +109,7 @@ class StrategyPage extends Component
                 ? 'Backtest equity in '.($page->equityCurve['unit'] ?? 'R').', fees included, '.count($page->equityCurve['points'] ?? []).' trades'
                 : 'Paper record in R, fees included, '.$page->paper->trades.' trades',
         ])->title($page->name.' · '.$page->marketName.' · TradeGenome Lab')
-            ->layoutData(['og' => OpenGraph::for($page, route('publiclab.strategy', ['market' => $page->marketKey, 'id' => $page->id]))]);
+            ->layoutData(['og' => OpenGraph::for($page, route('publiclab.strategy', ['market' => $page->marketKey, 'id' => $page->id]), $this->card)]);
     }
 
     private function page(): LabStrategyPage

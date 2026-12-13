@@ -21,7 +21,7 @@ final class LabPictureController
     public function cover(string $market, string $id, string $size, LabSnapshotRepository $snapshots): BinaryFileResponse
     {
         $page = $snapshots->strategy($id, $market) ?? abort(404);
-        $file = $page->cover[$size === 'og' ? 'og' : 'thumb'] ?? abort(404);
+        $file = $page->cover[in_array($size, ['og', 'crowd'], true) ? $size : 'thumb'] ?? abort(404);
 
         return self::send($snapshots->picture($id, $market, $file) ?? abort(404));
     }

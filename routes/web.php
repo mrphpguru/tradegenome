@@ -400,7 +400,7 @@ Route::prefix('lab')->name('publiclab.')->middleware('throttle:600,1')->group(fu
     Route::get('/', PublicLabHome::class)->name('home');
     Route::get('/about/{page}', PublicLabInfoPage::class)->whereIn('page', ['privacy', 'terms', 'contact'])->name('info');
     Route::get('/img/{market}/{id}/{file}', LabPictureController::class)->where('file', '[a-z0-9_-]+\.webp')->name('picture');
-    Route::get('/cover/{market}/{id}/{size}', [LabPictureController::class, 'cover'])->whereIn('size', ['og', 'thumb'])->name('cover');
+    Route::get('/cover/{market}/{id}/{size}', [LabPictureController::class, 'cover'])->whereIn('size', ['og', 'thumb', 'crowd'])->name('cover');
     Route::get('/weekly/{week}.jpg', [LabPictureController::class, 'weekly'])->where('week', '[0-9]{4}-W[0-9]{2}')->name('weekly');
     Route::get('/{market}/{id}/pictures', PublicLabStrategyPictures::class)->name('pictures');
     Route::get('/replay/{market}/{id}/{entryMs}', LabReplayController::class)

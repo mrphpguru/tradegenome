@@ -117,7 +117,7 @@ final readonly class LabStrategyPage
             }
         }
 
-        return $this->cover !== null && in_array($file, [$this->cover['og'], $this->cover['thumb']], true);
+        return $this->cover !== null && in_array($file, array_filter([$this->cover['og'], $this->cover['thumb'], $this->cover['crowd'] ?? null]), true);
     }
 
     /**
@@ -177,6 +177,16 @@ final readonly class LabStrategyPage
      *
      * @return array{text: string, tone: string, basis: string, words: string}|null
      */
+    /** The answer to "does it hold up?" by the verdict: true / false, null when the test has no yes-or-no answer. */
+    public function heldUp(): ?bool
+    {
+        return match ($this->verdict['code'] ?? null) {
+            'held_up', 'only_in', 'gained_in_test' => true,
+            'did_not_hold_up', 'lost_in_test' => false,
+            default => null,
+        };
+    }
+
     /** The tile's title for the "where the result came from" drawer, by verdict (doc 111 §10.9). */
     public function whyTitle(): string
     {

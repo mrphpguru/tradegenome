@@ -3,6 +3,7 @@
 namespace Tests\Feature\PublicLab;
 
 use App\Domain\PublicLab\DTOs\LabStrategyPage;
+use App\Domain\PublicLab\Models\LabPrediction;
 use App\Domain\PublicLab\Support\Visitor;
 use App\Livewire\Admin\LabWeekly;
 use App\Livewire\PublicLab\LabHome;
@@ -169,6 +170,23 @@ class LabPagesTest extends TestCase
             ->assertSee('⚖️ Risk box')->assertSee('Deepest drop -9.3 R')->assertSee('7 losses in a row at worst')
             ->assertSee('4.5 pts')->assertSee('8.4 % of the stop')->assertSee('26 of 48 trades ended at the stop')
             ->assertSee('back to that high 9 trades later')->assertSee('roughly 9.3 % of the balance');
+    }
+
+    public function test_share_cards_the_result_card_for_all_and_the_crowd_card_when_the_visitor_beat_the_crowd(): void
+    {
+        foreach (['a', 'b', 'c'] as $v) {
+            LabPrediction::create(['strategy_key' => 'asiafvg__gold', 'visitor' => $v, 'holds_up' => false]);
+        }
+        $this->get('/lab/cover/gold/asiafvg/crowd')->assertOk();
+        $this->get('/lab/gold/asiafvg?card=crowd')->assertOk()->assertSee('I beat the crowd on', false)->assertSee('/lab/cover/gold/asiafvg/crowd', false);
+        $this->get('/lab/gold/asiafvg')->assertOk()->assertSee('/lab/cover/gold/asiafvg/og', false)->assertDontSee('I beat the crowd on', false);
+
+        $id = (string) Str::uuid();
+        Livewire::withCookie(Visitor::COOKIE, $id)->test(StrategyPage::class, ['market' => 'gold', 'id' => 'asiafvg'])->call('guess', true)
+            ->assertSee('You called it.')->assertSee('25 % of 4 visitors got it right.')->assertSee('card=crowd', false)->assertSee('Save picture');
+        $other = (string) Str::uuid();
+        Livewire::withCookie(Visitor::COOKIE, $other)->test(StrategyPage::class, ['market' => 'gold', 'id' => 'asiafvg'])->call('guess', false)
+            ->assertSee('Not this time.')->assertDontSee('card=crowd', false)->assertSee('/lab/cover/gold/asiafvg/og', false);
     }
 
     public function test_rule_pictures_show_under_their_part_and_only_listed_files_are_served(): void
