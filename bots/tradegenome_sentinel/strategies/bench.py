@@ -273,6 +273,8 @@ def ir_hash(st: dict) -> str | None:
     """Laravel's hash of an IR version (the sealed one-shot keys on version + hash); None for code engines."""
     if not str(st.get("engine", "")).startswith("ir:"):
         return None
+    if st.get("ir_hash"):
+        return st["ir_hash"]
     try:
         return engine(st["engine"]).export.get("ir_hash")
     except SystemExit:
@@ -295,9 +297,16 @@ def write(st: dict, market: str, res: dict, out=None):
     return p
 
 
+def with_ir(reg: dict) -> dict:
+    """The registry plus the Laravel-approved rule versions (strategies/ir_eval.registry_entries)."""
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    have = {st["id"] for st in reg["strategies"]}
+    return {**reg, "strategies": reg["strategies"] + ir_eval.registry_entries(taken=have)}
+
+
 def due(registry: dict | None = None, out=None) -> list[tuple[dict, str]]:
     """Registry markets waiting for the bench: status "testing", an engine, not benched at this version."""
-    reg = registry or tracker.registry()
+    reg = registry or with_ir(tracker.registry())
     return [(st, mk) for st in reg["strategies"] for mk, ms in st["markets"].items()
             if ms.get("status") == "testing" and st.get("engine") and not done(st, mk, out)]
 
@@ -305,6 +314,7 @@ def due(registry: dict | None = None, out=None) -> list[tuple[dict, str]]:
 def run(registry: dict | None = None, out=None, minutes_of=load_minutes, now_ms: int | None = None) -> dict:
     """Every due bench (nightly, low priority): python -m bots.tradegenome_sentinel.publiclab bench"""
     ok, failed = [], []
+    registry = registry or with_ir(tracker.registry())
     for st, mk in due(registry, out):
         try:
             res = bench(st, mk, (st["markets"][mk].get("bench") or {}).get("second"), now_ms, minutes_of)

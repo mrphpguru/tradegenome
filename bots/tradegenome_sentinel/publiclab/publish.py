@@ -387,10 +387,15 @@ def grids(st_id: str, market: str, version: str | None = None) -> dict:
 def rule_sheet(st: dict, market: str, folder: Path | None = None) -> tuple[list[dict] | None, str | None]:
     """The public rule sheet (doc 111 §8.6): rules/<id>.json, written for the strategy's current version, every needed
     part present; {name} is filled from the sheet's per-market values. (None, why) = the strategy is refused."""
-    try:
-        d = json.loads(((folder or RULES) / f"{st['id']}.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None, "no public rule sheet (publiclab/rules/<id>.json)"
+    if st.get("engine", "").startswith("ir:"):  # Laravel's plain-words sheet, written with the approved version
+        d = {**(st.get("sheet") or {}), "version": st.get("version")}
+        if not d.get("rules"):
+            return None, "no plain-words sheet in the rule version export (strategy-ir/<key>.v<id>.json)"
+    else:
+        try:
+            d = json.loads(((folder or RULES) / f"{st['id']}.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None, "no public rule sheet (publiclab/rules/<id>.json)"
     if str(d.get("version")) != str(st.get("version")):
         return None, f"rule sheet is for version {d.get('version')}, the strategy is {st.get('version')}"
     vals = (d.get("values") or {}).get(market) or {}
@@ -440,7 +445,9 @@ def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, c
     """Write every public file; returns what was written and what was refused (by the guard)."""
     cfg = cfg or config()
     now_ms = now_ms or int(time.time() * 1000)
-    registry = registry or tracker.registry()
+    if registry is None:
+        from bots.tradegenome_sentinel.strategies import bench as _bench
+        registry = _bench.with_ir(tracker.registry())  # + the Laravel-approved rule versions (SB-3)
     answers = answers or _answer
     if conn is None:
         from bots.tradegenome_sentinel.store import db

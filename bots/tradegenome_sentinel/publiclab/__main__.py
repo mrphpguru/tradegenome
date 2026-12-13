@@ -31,6 +31,7 @@ def fingerprint() -> tuple:
     files += sorted((publish.REPO / "storage" / "bot-sentinel" / "public-variants").glob("*.json"))  # nightly variants
     files += sorted((publish.OUT / "sessions").glob("*.json"))
     files += sorted((publish.REPO / "storage" / "bot-sentinel" / "public-bench").glob("*.json"))  # the test bench (doc 113)
+    files += sorted((publish.REPO / "storage" / "bot-sentinel" / "strategy-ir").glob("*.json"))  # approved rule versions (SB-3)
     files += sorted((publish.OUT / "concepts").glob("*.json")) + sorted((publish.OUT / "cover").glob("*.json")) + sorted((publish.OUT / "gallery").glob("*/gallery.json"))
     return tuple((p.name, p.stat().st_mtime_ns) for p in files if p.exists())
 

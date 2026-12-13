@@ -71,7 +71,7 @@ def lines(rows: list[dict], registry: dict, bench_dir: Path, seen: dict, drafts_
             if d:
                 now[f"d{rid}"] = 1
                 if f"d{rid}" not in seen:
-                    out.append(d)
+                    out.append(("draft", rid, d))
         elif rid in res:
             b = res[rid]
             k = f"b{rid}:{b['version']}"
@@ -91,7 +91,7 @@ def check(dry: bool = False, rows: list[dict] | None = None, registry: dict | No
     from bots.tradegenome_sentinel.publiclab import draft
     from bots.tradegenome_sentinel.strategies import bench, tracker
     rows = server_rows() if rows is None else rows
-    registry = registry or tracker.registry()
+    registry = registry or bench.with_ir(tracker.registry())
     todo = [r for r in rows if r["id"] not in has_strategy(registry)]  # a request with rules written needs no draft
     drafted = (make_drafts or draft.run)(todo, drafts_dir) if not dry else None  # Gemini drafts of queued videos (capped)
     registry = registry or tracker.registry()
@@ -99,17 +99,26 @@ def check(dry: bool = False, rows: list[dict] | None = None, registry: dict | No
         seen = json.loads(state_path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         seen = {}
-    out, now = lines(rows, registry, bench_dir or bench.OUT, seen, drafts_dir)
-    if not out:
+    found, now = lines(rows, registry, bench_dir or bench.OUT, seen, drafts_dir)
+    out = [x for x in found if isinstance(x, str)]
+    cards = [x for x in found if not isinstance(x, str)]  # one message per draft, with its buttons
+    every = out + [c[2] for c in cards]
+    if not every:
         return {"sent": False, "lines": [], "drafts": drafted}
     text = "🧪 Lab test queue\n\n" + "\n\n".join(out)
     if dry:
-        return {"sent": False, "lines": out, "text": text}
+        return {"sent": False, "lines": every, "text": text}
     tok, owner = channel.token(), channel.owner_chat()
     if not tok or not owner:
-        return {"sent": False, "lines": out, "why": "no Lab bot token or owner chat"}
-    r = channel.send(tok, owner, {"caption": text[:4000]}, call=call)
-    if r.get("ok"):
+        return {"sent": False, "lines": every, "why": "no Lab bot token or owner chat"}
+    oks = []
+    if out:
+        oks.append(channel.send(tok, owner, {"caption": text[:4000]}, call=call))
+    for _, rid, body in cards:
+        oks.append(channel.send(tok, owner, {"caption": body[:4000]}, draft.buttons(rid, drafts_dir), call=call))
+    ok = all(r.get("ok") for r in oks)
+    if ok:
         state_path.parent.mkdir(parents=True, exist_ok=True)
         state_path.write_text(json.dumps({**seen, **now}), encoding="utf-8")
-    return {"sent": bool(r.get("ok")), "lines": out, "drafts": drafted, "error": None if r.get("ok") else r.get("description")}
+    bad = next((r.get("description") for r in oks if not r.get("ok")), None)
+    return {"sent": ok, "lines": every, "drafts": drafted, "error": bad}

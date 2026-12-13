@@ -196,34 +196,55 @@ def test_london_pullback_reads_the_trend_pullback_and_15m_30m_confirmation():
     assert londonpb.past(flat, since_ms=t3 - 3_600_000)["setups"] == []  # a range day: no trade
 
 
-def test_gemini_drafts_queued_youtube_requests_once_within_the_daily_cap(tmp_path):
+SAMPLE_IR = json.loads((Path(__file__).resolve().parents[3] / "contracts/samples/strategy_ir_v1_london_pullback.json").read_text())
+
+
+def _gemini(k, url, model=None):
+    return {"title": "London entry", "creator": "Someone", "summary": "Trade the London open after a pullback.",
+            "ir": json.loads(json.dumps(SAMPLE_IR)),
+            "choices": [{"at": "setup[0].window.from", "question": "When does the Asia trend window start?", "options": ["03:00", "00:00"]},
+                        {"at": "x", "question": "bad", "options": ["only one"]}],
+            "marks": {"entry": "7:25"}, "not_fitting": []}
+
+
+def test_gemini_drafts_are_rule_draft_v1_imported_once_within_the_daily_cap(tmp_path):
     from bots.tradegenome_sentinel.publiclab import draft
     assert draft.youtube_id("https://youtu.be/ci24AdpcRaA") == "ci24AdpcRaA"
     assert draft.youtube_id("https://www.youtube.com/watch?v=ci24AdpcRaA&t=3") == "ci24AdpcRaA"
     assert draft.youtube_id("https://example.com/x") is None
-    asked = []
+    assert "structure_shift" in draft.prompt() and '"key": "london-pullback"' in draft.prompt()
+    asked, imported = [], []
 
     def call(k, url, model=None):
         asked.append(url)
-        return {"title": "London entry", "creator": "Someone", "markets": ["Gold"], "timeframes": ["15M"],
-                "rules": [{"part": "entry", "text": "Sell stop at the low.", "at": "7:25"}, {"part": "bogus", "text": "x"}],
-                "vague": ["how a clear trend is measured"], "testable": True}
+        return _gemini(k, url, model)
+
+    def importer(path):
+        imported.append(path)
+        return [{"draft_id": 100 + len(imported), "status": "pending", "errors": [], "not_fitting": []}]
     rows = [{"id": i, "status": "queued", "url": f"https://youtu.be/abcdefghij{i}"} for i in range(1, 8)]
     rows.append({"id": 20, "status": "queued", "url": "https://example.com/post"})
-    r = draft.run(rows, tmp_path, now_ms=NOW, call=call, api_key="k", cap=5)
-    assert r["made"] == [1, 2, 3, 4, 5] and len(asked) == 5 and asked[0] == "https://www.youtube.com/watch?v=abcdefghij1"
-    assert draft.run(rows, tmp_path, now_ms=NOW, call=call, api_key="k", cap=5)["made"] == []  # the cap holds for the day
-    assert draft.run(rows, tmp_path, now_ms=NOW + DAY, call=call, api_key="k", cap=5)["made"] == [6, 7]
+    r = draft.run(rows, tmp_path, now_ms=NOW, call=call, api_key="k", cap=5, importer=importer)
+    assert r["made"] == [1, 2, 3, 4, 5] and len(asked) == 5 and len(imported) == 5
+    assert draft.run(rows, tmp_path, now_ms=NOW, call=call, api_key="k", cap=5, importer=importer)["made"] == []
+    assert draft.run(rows, tmp_path, now_ms=NOW + DAY, call=call, api_key="k", cap=5, importer=importer)["made"] == [6, 7]
     b = json.loads(draft.path_of(1, tmp_path).read_text())
-    assert b["status"] == "draft" and [x["part"] for x in b["draft"]["rules"]] == ["entry"]
+    assert b["draft_version"] == 1 and b["request_id"] == 1 and b["ir"]["key"] == "london-pullback"
+    assert len(b["choices"]) == 1 and b["marks"] == {"entry": "7:25"} and b["not_fitting"] == []
     s = draft.summary(1, tmp_path)
-    assert "request #1" in s and "(Gold; 15M)" in s and "1 rule line, 1 point left open" in s
+    assert "request #1" in s and "trend → pullback → candle" in s and "Approve to test it" in s
+    kb = draft.buttons(1, tmp_path, base="https://host")
+    assert kb["inline_keyboard"][0][0]["callback_data"] == "dr:ok:101"
+    assert kb["inline_keyboard"][1][0]["url"] == "https://host/admin/system/lab-requests?draft=101"
+    assert draft.decide(101, True, runner=lambda *a: [{"draft_id": 101, "status": "approved", "version_id": 7}]).startswith("Approved: rule version 7")
+    assert "needs a person" in draft.decide(101, False, runner=lambda *a: [{"draft_id": 101, "status": "needs_person"}])
 
 
-def test_queue_note_carries_a_new_draft_once(tmp_path):
+def test_queue_sends_each_new_draft_with_its_buttons_once(tmp_path):
     from bots.tradegenome_sentinel.publiclab import draft
     rows = [{"id": 3, "status": "queued", "votes": 0, "strategy_key": None, "url": "https://youtu.be/abcdefghij3"}]
-    make = lambda rows_, d: draft.run(rows_, d, now_ms=NOW, api_key="k", call=lambda k, u, m=None: {"title": "T", "rules": [], "testable": False, "why_not": "no stop given"})  # noqa: E731
+    make = lambda rows_, d: draft.run(rows_, d, now_ms=NOW, api_key="k", call=_gemini,  # noqa: E731
+                                      importer=lambda p: [{"draft_id": 9, "status": "needs_person", "errors": ["no stop"], "not_fitting": []}])
     sent = []
     call = lambda tok, method, params, photo=None: sent.append(params) or {"ok": True}  # noqa: E731
     old = (queue.channel.token, queue.channel.owner_chat)
@@ -231,12 +252,51 @@ def test_queue_note_carries_a_new_draft_once(tmp_path):
     try:
         a = queue.check(rows=rows, registry={"strategies": []}, bench_dir=tmp_path / "b", state_path=tmp_path / "q.json", call=call,
                         drafts_dir=tmp_path / "d", make_drafts=make)
-        assert a["sent"] and "Draft rules for request #3" in sent[0]["text"] and "not testable: no stop given" in sent[0]["text"]
+        assert a["sent"] and len(sent) == 2  # the queue note + the draft card
+        card = sent[1]
+        assert "Draft rules for request #3" in card["text"] and "Needs a person: no stop" in card["text"]
+        kb = json.loads(card["reply_markup"])["inline_keyboard"]
+        assert [b["callback_data"] for b in kb[0]] == ["dr:np:9"]  # no Approve on a draft that needs a person
         again = queue.check(rows=rows, registry={"strategies": []}, bench_dir=tmp_path / "b", state_path=tmp_path / "q.json", call=call,
                             drafts_dir=tmp_path / "d", make_drafts=make)
         assert again["lines"] == []
     finally:
         queue.channel.token, queue.channel.owner_chat = old
+
+
+def test_the_owners_draft_tap_runs_lab_draft_decide(monkeypatch):
+    from bots.tradegenome_sentinel.publiclab import channel
+    got = []
+    monkeypatch.setattr(channel, "decide_runner", lambda *a: got.append(a) or [{"draft_id": 5, "status": "approved", "version_id": 12}])
+    calls = []
+
+    def call(tok, method, params, photo=None):
+        calls.append((method, params))
+        if method == "getUpdates":
+            return {"result": [{"update_id": 1, "callback_query": {"id": "c", "from": {"id": 42}, "data": "dr:ok:5"}},
+                               {"update_id": 2, "callback_query": {"id": "d", "from": {"id": 99}, "data": "dr:ok:5"}}]}
+        return {"ok": True}
+    st = {"offset": 0, "pending": {}, "done": []}
+    out = channel.approvals(st, "t", "42", {"telegram": "@x"}, call=call)
+    assert got == [("lab:draft-decide", "5", "approve", "--note=from Telegram")] and len(out) == 1  # a stranger's tap ignored
+    assert st["offset"] == 3 and any(m == "sendMessage" and "rule version 12" in p["text"] for m, p in calls)
+
+
+def test_approved_rule_versions_join_the_bench_and_the_publisher(tmp_path, monkeypatch):
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    exp = {"version_id": 12, "version_number": 1, "ir_hash": "h1", "request_id": 4, "draft_id": 5, "approved_at": "2026-12-14T03:00:00+05:30",
+           "ir": json.loads(json.dumps(SAMPLE_IR)) | {"key": "ldn-ir"}}
+    (tmp_path / "ldn-ir.v12.json").write_text(json.dumps(exp))
+    old = json.loads(json.dumps(exp)) | {"version_id": 11}
+    (tmp_path / "ldn-ir.v11.json").write_text(json.dumps(old))
+    e = ir_eval.registry_entries(tmp_path)
+    assert len(e) == 1 and e[0]["engine"] == "ir:12" and e[0]["markets"]["xau"]["bench"]["second"] == "xag"
+    assert e[0]["markets"]["xau"]["request_id"] == 4 and e[0]["ir_hash"] == "h1"
+    assert ir_eval.registry_entries(tmp_path, taken={"ldn-ir"}) == []
+    monkeypatch.setattr(ir_eval, "FOLDER", tmp_path)
+    assert [s["id"] for s, _ in bench.due(bench.with_ir({"strategies": []}), tmp_path / "bench")] == ["ldn-ir"]
+    rules, why = publish.rule_sheet(e[0], "xau")
+    assert rules is None and "plain-words sheet" in why
 
 
 def _random_minutes(days=40, seed=3):

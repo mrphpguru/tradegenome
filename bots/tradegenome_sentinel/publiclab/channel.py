@@ -176,6 +176,9 @@ def offer(st: dict, post: dict, tok: str, owner: str, sets: dict, call=api) -> s
     return "asked"
 
 
+decide_runner = None  # tests replace the artisan call (draft.artisan by default)
+
+
 def approvals(st: dict, tok: str, owner: str, sets: dict, call=api) -> list[str]:
     """The owner's taps (only callbacks from the owner's own chat count)."""
     r = call(tok, "getUpdates", {"offset": st.get("offset", 0), "timeout": 0, "allowed_updates": json.dumps(["callback_query"])})
@@ -186,6 +189,14 @@ def approvals(st: dict, tok: str, owner: str, sets: dict, call=api) -> list[str]
         if str((cq.get("from") or {}).get("id")) != str(owner):
             continue
         action, _, pid = str(cq.get("data") or "").partition(":")
+        if action == "dr":  # a rule draft (backtest queue, SB-3): Approve / Not testable -> lab:draft-decide
+            from bots.tradegenome_sentinel.publiclab import draft
+            kind, _, did = pid.partition(":")
+            msg = draft.decide(int(did), kind == "ok", runner=decide_runner) if did.isdigit() and kind in ("ok", "np") else "Unknown button."
+            call(tok, "answerCallbackQuery", {"callback_query_id": cq.get("id"), "text": msg[:190]})
+            call(tok, "sendMessage", {"chat_id": owner, "text": f"Draft {did}: {msg}"})
+            out.append(f"draft {did}: {msg}")
+            continue
         post = st["pending"].pop(pid, None)
         if post is None:
             call(tok, "answerCallbackQuery", {"callback_query_id": cq.get("id"), "text": "Already done."})

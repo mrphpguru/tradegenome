@@ -564,6 +564,41 @@ def past_ir(ir: dict, minutes: dict, since_ms: int | None = None, s: dict | None
     return {"setups": out}
 
 
+SECOND = {"xau": "xag", "xag": "xau", "cl": "natgas", "natgas": "cl", "btc": "eth", "eth": "btc"}
+
+
+def registry_entries(folder: Path | None = None, taken: set[str] | None = None) -> list[dict]:
+    """Approved rule versions as registry-shaped strategies (the newest version per key), for the bench and the
+    publisher: engine "ir:<version_id>", status "testing" until the bench has a result. A key already in
+    strategies/registry.json is left to that entry."""
+    by_key: dict[str, dict] = {}
+    for p in sorted((folder or FOLDER).glob("*.v*.json")):
+        try:
+            e = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        ir = e.get("ir") or {}
+        k = ir.get("key")
+        if k and (k not in by_key or int(e["version_id"]) > int(by_key[k]["version_id"])):
+            by_key[k] = e
+    out = []
+    for k, e in sorted(by_key.items()):
+        if k in (taken or set()):
+            continue
+        ir = e["ir"]
+        mk = market_of(ir)
+        src = ir.get("source") or {}
+        out.append({"id": k, "name": ir["name"], "version": f"ir{e['version_id']}", "timeframe": ir.get("tf", "").upper(),
+                    "engine": f"ir:{e['version_id']}", "idea": (e.get("sheet") or {}).get("idea") or "",
+                    "source": {"title": src.get("title") or ir["name"], "by": src.get("creator"), "url": src.get("url")} if src.get("url") else None,
+                    "sheet": e.get("sheet"), "request_id": e.get("request_id"), "ir_hash": e.get("ir_hash"),
+                    "history": [{"version": f"ir{e['version_id']}", "date": str(e.get("approved_at", ""))[:10],
+                                 "change": "Rules approved from the request's draft", "credit": f"Request #{e['request_id']}" if e.get("request_id") else None}],
+                    "markets": {mk: {"status": "testing", "request_id": e.get("request_id"), "bench": {"second": SECOND.get(mk)}}},
+                    "evidence": []})
+    return out
+
+
 def engine(version_id: int | str, folder: Path | None = None):
     """The bench engine for registry engine "ir:<version_id>"."""
     exp = load(version_id, folder)

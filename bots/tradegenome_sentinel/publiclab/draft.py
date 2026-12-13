@@ -1,11 +1,14 @@
-"""Draft rules from a requested video (doc 113 §4; owner 13 Dec 2026 gave a Gemini key for this).
+"""Draft rules from a requested video (doc 113 §1b, SB-3 step 3; owner 13 Dec 2026: "Build as planned").
 
 For a queued request whose link is a public YouTube video, the Gemini API (video understanding: the YouTube URL as a
-file input) is asked for the rule sheet in our parts, with the video's timestamps and a list of the points the video
-leaves vague. The answer is a DRAFT: saved under storage/bot-sentinel/public-drafts/request-<id>.json, never
-published, never benched. A session turns an approved draft into exact rules (strategies/lab/<engine>.py, the rule sheet,
-a registry entry with status "testing"); only then does the bench run. One request at a time, at most DAILY_CAP a day,
-nightly at low priority from the queue job.
+file input) is asked to write the strategy as IR v1 blocks (contracts/strategy_ir.schema.json, the blocks of
+contracts/strategy_vocabulary.json, both owned by Laravel), with its reading of every vague point listed as a choice,
+video times as marks, and the rules no block can say as not_fitting. The answer is a rule draft v1
+(contracts/rule_draft.schema.json), saved as storage/bot-sentinel/public-drafts/request-<id>.json and handed to Laravel
+with `php artisan lab:draft-import <file>`, which validates it and stores it for the owner (pending | needs_person).
+Never published, never benched: only an approved draft (lab:draft-decide, from the Telegram buttons or the admin page)
+becomes a rule version, which the bench runs through strategies/ir_eval.py. One request at a time, at most DAILY_CAP a
+day, nightly at low priority from the queue job.
 
 The key: ~/.config/tradegenome/gemini.env (GEMINI_API_KEY, 600; typed by the owner, never printed or logged).
 """
@@ -13,6 +16,7 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 import time
 import urllib.error
 import urllib.request
@@ -23,28 +27,35 @@ from bots.tradegenome_sentinel.publiclab import publish
 
 KEY_FILE = Path.home() / ".config" / "tradegenome" / "gemini.env"
 OUT = publish.REPO / "storage" / "bot-sentinel" / "public-drafts"
+VOCAB = publish.REPO / "contracts" / "strategy_vocabulary.json"
+SAMPLE = publish.REPO / "contracts" / "samples" / "strategy_ir_v1_london_pullback.json"
 MODEL = "gemini-flash-latest"
 FALLBACK = ("gemini-2.5-flash", "gemini-pro-latest")  # tried in turn when a model is busy (HTTP 503 / 429)
 DAILY_CAP = 5
 IST = timezone(timedelta(hours=5, minutes=30))
 YT = re.compile(r"^https?://(?:www\.|m\.)?(?:youtube\.com/(?:watch\?(?:.*&)?v=|shorts/|live/)|youtu\.be/)([A-Za-z0-9_-]{11})")
-PARTS = ("idea", "market_time", "setup", "entry", "stop", "target", "management", "exit", "risk", "filters")
+ADMIN_PATH = "/admin/system/lab-requests"
 
 PROMPT = """You read a public trading video so its rules can be tested on past data. Write down ONLY what the video says or
-shows; never add rules of your own, never improve the strategy, never give advice. Answer in JSON with these keys:
+shows; never add rules of your own, never improve the strategy, never give advice. Express the strategy with these
+building blocks and nothing else (JSON, "blocks" = name -> role, kind, params with types and ranges, outputs, words):
+{vocab}
+
+Answer one JSON object:
   "title": the video title; "creator": the channel name;
-  "markets": the markets the video uses or says it works on (e.g. ["Gold"]);
-  "timeframes": candle sizes used (e.g. ["15M", "30M"]);
-  "clock": every time window the video uses, each {"what", "from", "to", "time_zone"} exactly as stated or shown on
-           screen (say "not stated" when it is not given);
-  "rules": a list of {"part", "text", "at"}: part is one of idea, market_time, setup, entry, stop, target, management,
-           exit, risk, filters; text is a plain, complete sentence with every number the video gives; at is the video
-           time "m:ss" where it is said or shown (null if nowhere);
-  "vague": a list of points a tester must decide because the video leaves them open (e.g. "how a 'clear trend' is
-           measured", "how long the order stays open"), each with what the video says;
-  "testable": true if entry, stop and exit can be made exact from the video, else false; "why_not": a short reason
-           when false.
-Plain English, no hype words."""
+  "summary": one or two plain sentences: what the video says the strategy is;
+  "ir": the strategy as IR v1, in exactly this shape (an example of the FORMAT, a different strategy):
+{sample}
+     ir_version 1, vocabulary_version 1, key = a short lowercase id with dashes, market one of {markets},
+     tf one of {tfs}, tz an IANA zone, days, max_trades_per_day, side, direction_from, setup (steps with id, block,
+     window {{from, to}} in tz or within_bars, params), entry, stop, target, manage, exit;
+  "choices": for EVERY number or setting the video does not state exactly (clock hours, time zone, percentages, how long
+     an order stays, swing size...): {{"at": the path in ir (e.g. "setup[1].window.to", "target.params.r"),
+     "question": what the video leaves open, "options": 2-4 values (the one you put in ir first), "mark": "m:ss"}};
+  "marks": {{ir part path (e.g. "setup[0]", "entry") -> video time "m:ss" where it is said or shown}};
+  "not_fitting": rules from the video that no block can say, in plain words (empty when everything fits).
+If the video gives no rules a person could follow (no entry, stop or exit), still fill ir with your best reading, and
+list what is missing in not_fitting. Plain English, no hype words."""
 
 
 def key() -> str | None:
@@ -63,9 +74,17 @@ def youtube_id(url: str) -> str | None:
     return m.group(1) if m else None
 
 
+def prompt() -> str:
+    v = json.loads(VOCAB.read_text(encoding="utf-8"))
+    blocks = {k: {x: b.get(x) for x in ("role", "kind", "params", "outputs", "words")} for k, b in v["blocks"].items()}
+    notes = {k: v[k] for k in v if k.endswith("_note")}
+    return PROMPT.format(vocab=json.dumps({"blocks": blocks, **notes}, separators=(",", ":")),
+                         sample=SAMPLE.read_text(encoding="utf-8"), markets=v["markets"], tfs=v["timeframes"])
+
+
 def ask(api_key: str, video_url: str, model: str = MODEL, timeout: float = 600) -> dict:
     """One generateContent call with the video; the parsed JSON answer. Errors never carry the key."""
-    body = {"contents": [{"parts": [{"file_data": {"file_uri": video_url}}, {"text": PROMPT}]}],
+    body = {"contents": [{"parts": [{"file_data": {"file_uri": video_url}}, {"text": prompt()}]}],
             "generationConfig": {"responseMimeType": "application/json", "temperature": 0.1}}
     req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
                                  data=json.dumps(body).encode(), method="POST",
@@ -84,14 +103,45 @@ def ask(api_key: str, video_url: str, model: str = MODEL, timeout: float = 600) 
         raise RuntimeError("Gemini answer was not JSON") from None
 
 
-def clean(ans: dict) -> dict:
-    """Only the expected keys and parts; the words stay Gemini's (a draft, never public)."""
-    rules = [{"part": r.get("part"), "text": str(r.get("text") or "").strip(), "at": r.get("at")}
-             for r in ans.get("rules") or [] if isinstance(r, dict) and r.get("part") in PARTS and r.get("text")]
-    return {"title": ans.get("title"), "creator": ans.get("creator"), "markets": list(ans.get("markets") or []),
-            "timeframes": list(ans.get("timeframes") or []), "clock": list(ans.get("clock") or []), "rules": rules,
-            "vague": [str(v) if not isinstance(v, dict) else json.dumps(v, ensure_ascii=False) for v in ans.get("vague") or []],
-            "testable": bool(ans.get("testable")), "why_not": ans.get("why_not")}
+def to_draft(ans: dict, rid: int, url: str, model: str, now_ms: int) -> dict:
+    """The rule draft v1 (contracts/rule_draft.schema.json). Laravel validates the ir; nothing here judges it."""
+    ir = ans.get("ir") if isinstance(ans.get("ir"), dict) else {}
+    ir.setdefault("ir_version", 1)
+    ir.setdefault("vocabulary_version", 1)
+    ir.setdefault("source", {"url": url, **({"creator": ans["creator"]} if ans.get("creator") else {}),
+                             **({"title": ans["title"]} if ans.get("title") else {})})
+    choices = [c for c in ans.get("choices") or [] if isinstance(c, dict) and c.get("at") and c.get("question")
+               and isinstance(c.get("options"), list) and len(c["options"]) >= 2]
+    marks = {str(k): str(v) for k, v in (ans.get("marks") or {}).items()} if isinstance(ans.get("marks"), dict) else {}
+    return {"draft_version": 1, "request_id": rid, "url": url, "model": model,
+            "made_ist": datetime.fromtimestamp(now_ms / 1000, IST).isoformat(), "summary": str(ans.get("summary") or "")[:600],
+            "ir": ir, "choices": choices[:20], "marks": marks, "not_fitting": [str(x) for x in ans.get("not_fitting") or []][:20]}
+
+
+def artisan(*args: str, cwd: Path | None = None, timeout: int = 120) -> list[dict]:
+    """A Laravel command in this checkout; its JSON lines (Sentinel never writes Laravel tables itself)."""
+    p = subprocess.run(["php", "artisan", *args], cwd=str(cwd or publish.REPO), capture_output=True, text=True,
+                       timeout=timeout, check=False)
+    out = []
+    for line in (p.stdout or "").splitlines():
+        try:
+            out.append(json.loads(line))
+        except ValueError:
+            continue
+    if not out:
+        out.append({"error": (p.stderr or p.stdout or f"exit {p.returncode}").strip()[-300:]})
+    return out
+
+
+def imported_path(out: Path | None = None) -> Path:
+    return (out or OUT) / "imported.json"
+
+
+def imported(out: Path | None = None) -> dict:
+    try:
+        return json.loads(imported_path(out).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
 
 
 def path_of(rid: int, out: Path | None = None) -> Path:
@@ -111,7 +161,7 @@ def made_today(out: Path, now_ms: int) -> int:
 
 
 def run(rows: list[dict], out: Path | None = None, now_ms: int | None = None, call=ask, api_key: str | None = None,
-        cap: int = DAILY_CAP) -> dict:
+        cap: int = DAILY_CAP, importer=None) -> dict:
     """Draft the queued YouTube requests that have none yet, oldest first, within the daily cap."""
     out = out or OUT
     now_ms = now_ms or int(time.time() * 1000)
@@ -131,7 +181,7 @@ def run(rows: list[dict], out: Path | None = None, now_ms: int | None = None, ca
         d, err, used = None, None, None
         for model in (MODEL, *FALLBACK):
             try:
-                d, used = clean(call(k, url, model) if call is not ask else ask(k, url, model)), model
+                d, used = (call(k, url, model) if call is not ask else ask(k, url, model)), model
                 break
             except RuntimeError as e:
                 err = str(e)[:200]
@@ -140,27 +190,67 @@ def run(rows: list[dict], out: Path | None = None, now_ms: int | None = None, ca
         if d is None:
             failed.append({"id": r["id"], "why": err})
             continue
-        body = {"request_id": r["id"], "url": url, "model": used, "made_ist": datetime.fromtimestamp(now_ms / 1000, IST).isoformat(),
-                "status": "draft", "draft": d,
-                "note": "Gemini's reading of the video. Not public, not tested: a session writes exact rules after approval."}
+        body = to_draft(d, r["id"], url, used, now_ms)
         out.mkdir(parents=True, exist_ok=True)
-        path_of(r["id"], out).write_text(json.dumps(body, indent=1, ensure_ascii=False), encoding="utf-8")
+        path = path_of(r["id"], out)
+        path.write_text(json.dumps(body, indent=1, ensure_ascii=False), encoding="utf-8")
+        res = (importer or (lambda f: artisan("lab:draft-import", str(f))))(path)[0]
+        book = imported(out)
+        book[str(r["id"])] = {k: res.get(k) for k in ("draft_id", "status", "errors", "not_fitting", "error")}
+        imported_path(out).write_text(json.dumps(book, indent=1, ensure_ascii=False), encoding="utf-8")
         made.append(r["id"])
     return {"made": made, "failed": failed}
 
 
 def summary(rid: int, out: Path | None = None) -> str | None:
-    """One short paragraph for the owner's queue note."""
+    """The owner's Telegram note for one draft."""
     try:
         b = json.loads(path_of(rid, out).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    d = b["draft"]
-    mk = ", ".join(d["markets"][:3]) or "market not stated"
-    tf = ", ".join(d["timeframes"][:3]) or "timeframe not stated"
-    head = f"Draft rules for request #{rid}: \"{(d.get('title') or '')[:80]}\" by {d.get('creator') or 'unknown'} ({mk}; {tf})."
-    n, v = len(d["rules"]), len(d["vague"])
-    tail = (f" {n} rule line{'s' * (n != 1)}, {v} point{'s' * (v != 1)} left open." +
-            ("" if d["testable"] else f" Gemini says not testable: {(d.get('why_not') or '')[:120]}.") +
-            " Approve it, then I write the exact rules and the bench tests it.")
-    return head + tail
+    if b.get("draft_version") != 1:
+        return None
+    imp = imported(out).get(str(rid)) or {}
+    ir = b.get("ir") or {}
+    src = ir.get("source") or {}
+    steps = " → ".join(str(x.get("block")) for x in ir.get("setup") or [])
+    lines = [f"🧩 Draft rules for request #{rid}: \"{(src.get('title') or '')[:80]}\" by {src.get('creator') or 'unknown'}",
+             b.get("summary") or "",
+             f"{ir.get('market', '?')} {ir.get('tf', '?')} · {ir.get('tz', '?')} · setup: {steps or 'none'}",
+             f"{len(b.get('choices') or [])} choice(s) made where the video is unclear."]
+    if b.get("not_fitting"):
+        lines.append("Doesn't fit the blocks: " + "; ".join(b["not_fitting"])[:300])
+    if imp.get("error"):
+        lines.append(f"Not stored: {str(imp['error'])[:200]}")
+    elif imp.get("status") == "needs_person":
+        lines.append("Needs a person: " + "; ".join(str(e) for e in (imp.get("errors") or []) + (imp.get("not_fitting") or []))[:300])
+    else:
+        lines.append("Approve to test it the next night (nothing is tested or public before you approve).")
+    return "\n".join(x for x in lines if x)
+
+
+def buttons(rid: int, out: Path | None = None, base: str | None = None) -> dict | None:
+    """Approve / Not testable (lab:draft-decide via the Lab bot) and Open the draft (the admin page)."""
+    imp = imported(out).get(str(rid)) or {}
+    did = imp.get("draft_id")
+    if not did:
+        return None
+    from bots.tradegenome_sentinel import appmap
+    base = base or appmap.public_url()
+    row = [{"text": "✅ Approve", "callback_data": f"dr:ok:{did}"}] if imp.get("status") == "pending" else []
+    row.append({"text": "✖ Not testable", "callback_data": f"dr:np:{did}"})
+    rows = [row]
+    if base:
+        rows.append([{"text": "Open the draft", "url": f"{base}{ADMIN_PATH}?draft={did}"}])
+    return {"inline_keyboard": rows}
+
+
+def decide(draft_id: int, ok: bool, runner=None) -> str:
+    """The owner's tap: lab:draft-decide <id> approve|needs-person; a short answer for Telegram."""
+    res = (runner or artisan)("lab:draft-decide", str(int(draft_id)), "approve" if ok else "needs-person",
+                              "--note=from Telegram")[0]
+    if res.get("error"):
+        return f"Not done: {str(res['error'])[:150]}"
+    if ok:
+        return f"Approved: rule version {res.get('version_id', '?')}; the bench tests it tonight."
+    return "Marked: needs a person (not testable as drafted)."

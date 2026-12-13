@@ -57,6 +57,25 @@ owner (or the coordinator) approves, a session writes the exact rules (§1 step 
 #1, 13 Dec): the video gives no clock hours or time zone for the Asian session, pre-London hour or London open, so
 those numbers stay our reading (rules/london-pullback.json).
 
+## 1c. Rule blocks (SB-3; owner 13 Dec 2026: "The building block will be in laravel", then "Build as planned")
+
+Laravel owns the blocks (contracts/strategy_vocabulary.json), the rule IR (contracts/strategy_ir.schema.json; the binding
+semantics are its description), drafts (lab_rule_drafts) and versions (strategy_versions.ir + ir_hash): doc
+docs/strategy-builder/SB-3_FIRST_SLICE_TEST_QUEUE.md. Sentinel's part:
+* `strategies/ir_eval.py`: runs an approved version (storage/bot-sentinel/strategy-ir/<key>.v<version_id>.json,
+  written by Laravel) over 1M candles in the engines' past() shape; bench engine "ir:<version_id>"; a block it cannot
+  run is needs_person (coverage), never skipped. Acceptance: the sample London pullback IR gives exactly the
+  hand-coded engine's trades (unit test on random data, and on real CoinDCX data: 24 trades, -7.68R, sealed 4 / -4R,
+  random 8.7 %, silver 25 / -0.52R).
+* `ir_eval.registry_entries()`: each key's newest approved version joins the bench and the publisher as a strategy
+  (status testing, second market by SECOND); a key already in registry.json stays with that entry. The sealed one-shot
+  keys on version + Laravel's ir_hash. The public rule sheet comes from the export's `sheet` (Laravel's plain words).
+* `publiclab/draft.py`: Gemini writes rule draft v1 (contracts/rule_draft.schema.json: ir + choices + marks +
+  not_fitting) with the vocabulary and the sample IR in its prompt; `php artisan lab:draft-import` stores it
+  (pending | needs_person). The owner gets one Telegram card per draft from the Lab bot: ✅ Approve / ✖ Not testable
+  (callbacks `dr:ok|np:<draft_id>`, handled in channel.approvals, which run `php artisan lab:draft-decide`) and
+  "Open the draft" (/admin/system/lab-requests?draft=<id>). Schedule 03:40 IST and the cap of 5 a day unchanged.
+
 ## 2. Contract v9
 
 `contracts/public_lab.schema.json` (v enum 1–9, status, on_paper, test); samples
