@@ -34,7 +34,7 @@ class LabQueueTestPagesTest extends TestCase
                 'sealed' => ['trades' => 12, 'net_r' => -3.1, 'win_pct' => 33.3],
                 'second_market' => ['market' => 'xau', 'market_name' => 'Gold', 'trades' => 58, 'net_r' => -4.4],
                 'by_session' => [['label' => 'London', 'trades' => 30, 'net_r' => -6.0, 'win_pct' => 30.0], ['session' => 'New York', 'trades' => 31, 'net_r' => -3.5]],
-                'by_month' => [['month' => 'Jan 2026', 'trades' => 5, 'net_r' => 1.2]], 'request' => null],
+                'by_month' => [['month' => 'Jan 2026', 'trades' => 5, 'net_r' => 1.2]], 'request' => ['id' => 7]],
         ]);
         $queued = array_replace($gold, ['v' => 9, 'id' => 'london-orb', 'name' => 'London open range', 'status' => 'testing', 'on_paper' => false,
             'market' => ['key' => 'crude', 'name' => 'Crude oil', 'venue' => 'coindcx'], 'cover' => null, 'gallery' => [],
@@ -63,7 +63,7 @@ class LabQueueTestPagesTest extends TestCase
             ->assertSee('Guess first')->assertDontSee('How we tested it')->assertDontSee('-3.1 R')
             ->call('guess', false)
             ->assertSee('❌ Did not hold up')->assertSee('How we tested it')->assertSee('-3.1 R')->assertSee('sealed months')
-            ->assertSee('Second market')->assertSee('London')->assertDontSee('Paper record')->assertDontSee('paper trades closed');
+            ->assertSee('Tested because a visitor asked (request #7)')->assertSee('Second market')->assertSee('London')->assertDontSee('Paper record')->assertDontSee('paper trades closed');
         Livewire::withCookie(Visitor::COOKIE, $me)->test(LabHome::class)->assertSee('EMA pullback 15M')->assertSee('Not on paper');
     }
 

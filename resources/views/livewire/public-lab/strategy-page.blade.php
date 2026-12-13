@@ -77,6 +77,8 @@
             @endif
             @if ($asked)
                 <p class="m3 lab-asked">🗳 Tested because {{ $asked->votes }} of you asked @if ($asked->credit_name)· first asked by {{ $asked->credit_name }}@endif</p>
+            @elseif (! empty($page->test['request']['id']))
+                <p class="m3 lab-asked">🗳 Tested because a visitor asked (request #{{ (int) $page->test['request']['id'] }})</p>
             @endif
 
             @if ($page->testing())
@@ -475,7 +477,7 @@
                             <td class="r mono {{ ($row['net_r'] ?? 0) >= 0 ? 'up' : 'dn' }}">{{ isset($row['net_r']) ? sprintf('%+.1f', $row['net_r']) : '—' }}</td></tr>
                     @endforeach
                 </tbody></table>
-                <p class="m3">Same entries; only the exit changed. After fees. Past test, not a forecast.</p>
+                <p class="m3">Nearby versions of the rule, on the same data with the same fees. Past test, not a forecast.</p>
             @endif
         </x-tg.lab-overlay>
     @endif
