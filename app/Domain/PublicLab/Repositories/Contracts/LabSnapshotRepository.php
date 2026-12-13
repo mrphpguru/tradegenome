@@ -12,6 +12,12 @@ interface LabSnapshotRepository
     /** @return list<LabStrategyCard> */
     public function strategies(): array;
 
+    /** The concept lessons (contract v8, concepts/index.json): [{slug, title, summary}]. @return list<array{slug: string, title: string, summary: string}> */
+    public function concepts(): array;
+
+    /** One lesson (concepts/<slug>.json), or null. */
+    public function concept(string $slug): ?array;
+
     public function publishedAt(): ?CarbonImmutable;
 
     public function strategy(string $id, string $market): ?LabStrategyPage;

@@ -49,6 +49,9 @@
             </div>
             <h1 id="t">{{ $page->name }}</h1>
             @if ($page->idea)<p class="m2">{{ $page->idea }}</p>@endif
+            @if ($lessons !== [])
+                <div class="lab-chips lab-learn-chips"><span class="m3">📚 Learn:</span>@foreach ($lessons as $l)<a class="lab-chip" href="{{ route('publiclab.learn', ['slug' => $l['slug']]) }}">{{ $l['title'] }}</a>@endforeach</div>
+            @endif
             @if ($reviewLeft)
                 <div class="lab-review" role="note">🆕 <b>Open review:</b> version {{ $page->version }} of these rules is new. For {{ $reviewLeft }} more {{ \Illuminate\Support\Str::plural('hour', $reviewLeft) }} (until {{ $page->rulesSince->addHours(48)->timezone('Asia/Kolkata')->format('j M, g:i A') }} IST) anyone can flag a step that differs from the source. <button type="button" class="lab-chip" data-open="rules">📋 Check the rules</button></div>
             @endif

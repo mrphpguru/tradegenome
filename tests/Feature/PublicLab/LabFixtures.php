@@ -60,7 +60,7 @@ trait LabFixtures
             'other_markets' => [['market' => 'silver', 'name' => 'Silver', 'status' => 'tested', 'trades' => 40, 'net_r' => -6.2]],
             'equity_curve' => ['unit' => 'R', 'points' => [[1764000000000, 1.0], [1764100000000, 0.0], [1764200000000, 22.04]]],
             'versions' => [['version' => '0.1', 'date' => '2026-12-11', 'change' => '5-minute reading', 'current' => true, 'credit' => 'Meena']],
-            'rules_since_ms' => now()->subHours(10)->getTimestampMs(), 'concepts' => ['fvg', 'liquidity-sweep'],
+            'rules_since_ms' => now()->subHours(10)->getTimestampMs(), 'concepts' => ['fvg'],
             'still_fails_if' => [['change' => '3 min', 'trades' => 60, 'net_r' => -4.0, 'random_beaten_pct' => 40.0]],
             'try_it' => ['dials' => [
                 ['id' => 'stop', 'label' => 'Stop', 'options' => [['v' => '1', 'label' => 'As written'], ['v' => '2', 'label' => '2× wider']], 'default' => '1'],
@@ -96,6 +96,25 @@ trait LabFixtures
         File::put($this->labDir.'/cover/asiafvg__gold.jpg', "\xFF\xD8\xFFjpeg");
         File::put($this->labDir.'/cover/asiafvg__gold-thumb.webp', 'RIFF0000WEBP');
         File::put($this->labDir.'/cover/asiafvg__gold-crowd.jpg', "\xFF\xD8\xFFcrowd");
+        File::ensureDirectoryExists($this->labDir.'/concepts/fvg');
+        File::put($this->labDir.'/concepts/index.json', json_encode(['concepts' => [
+            ['slug' => 'fvg', 'title' => 'Fair value gap (FVG)', 'summary' => 'Three candles where the middle one moves so fast that the first and third do not overlap.'],
+            ['slug' => 'liquidity-sweep', 'title' => 'Liquidity sweep', 'summary' => 'Price runs past an obvious level and comes back.'],
+        ], 'strategies' => ['asiafvg' => ['fvg']]]));
+        File::put($this->labDir.'/concepts/fvg.json', json_encode([
+            'slug' => 'fvg', 'title' => 'Fair value gap (FVG)', 'summary' => 'Three candles where the middle one moves so fast that the first and third do not overlap.',
+            'sections' => [['h' => 'What it is', 'text' => 'A gap between the first candle and the third candle.'], ['h' => 'How a rule uses it', 'text' => 'A limit order waits inside the gap.']],
+            'body' => ['A gap between the first candle and the third candle.'],
+            'pictures' => [['light' => 'concepts/fvg/1-light.webp', 'dark' => 'concepts/fvg/1-dark.webp', 'caption' => 'The gap after the sweep', 'replay' => 'replay/asiafvg__gold__1764900000000.json', 'market' => 'gold', 'id' => 'asiafvg', 'entry_ms' => 1764900000000, 'at_ms' => 1764900060000, 'w' => 800, 'h' => 450]],
+            'quiz' => [
+                ['q' => 'How many candles make an FVG?', 'options' => ['Two', 'Three', 'Five'], 'answer' => 1, 'why' => 'The first and third candle frame the gap.'],
+                ['q' => 'Is an FVG an entry by itself in these rules?', 'options' => ['Yes', 'No'], 'answer' => 1, 'why' => 'The rule waits for price to come back into it.'],
+            ],
+            'strategies' => [['id' => 'asiafvg', 'market' => 'gold', 'name' => 'Asia sweep FVG 5M']],
+        ]));
+        File::put($this->labDir.'/concepts/fvg/1-light.webp', 'RIFF0000WEBP');
+        File::put($this->labDir.'/concepts/fvg/1-dark.webp', 'RIFF0000WEBP');
+        File::put($this->labDir.'/concepts/fvg/secret.webp', 'RIFF0000WEBP');
         File::ensureDirectoryExists($this->labDir.'/weekly');
         File::put($this->labDir.'/weekly/2026-W50.json', json_encode(['week' => '2026-W50', 'from_ms' => 1765000000000, 'to_ms' => 1765600000000,
             'tested' => [['id' => 'asiafvg', 'market' => 'gold', 'name' => 'Asia sweep FVG 5M', 'market_name' => 'Gold', 'badge' => '✅ Held up only in this market']],

@@ -5,10 +5,10 @@ namespace App\Http\Controllers;
 use App\Domain\MarketData\Contracts\MarketDataProvider;
 use App\Domain\MarketData\DTOs\Candle;
 use App\Domain\MarketData\DTOs\MarketInstrument;
+use App\Domain\MarketData\Enums\Timeframe;
 use App\Domain\MarketData\Liquidity\Contracts\ChainSnapshotProvider;
 use App\Domain\MarketData\Liquidity\Detectors\SwingHighDetector;
 use App\Domain\MarketData\Liquidity\Detectors\SwingLowDetector;
-use App\Domain\MarketData\Liquidity\DTOs\LiquidityInputs;
 use App\Domain\MarketData\Liquidity\DTOs\LiquidityProfile;
 use App\Domain\MarketData\Liquidity\DTOs\LiquidityResult;
 use App\Domain\MarketData\Liquidity\Enums\ZoneDirection;
@@ -16,6 +16,7 @@ use App\Domain\MarketData\Liquidity\Services\LiquidityEngine;
 use App\Domain\MarketData\Liquidity\Services\LiquidityInputsBuilder;
 use App\Domain\MarketData\Liquidity\Services\LiquidityProfileRegistry;
 use App\Domain\MarketData\Liquidity\Support\LiquidityLabels;
+use App\Domain\Trades\Enums\Market;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 
@@ -122,7 +123,7 @@ final class LiquidityChartController extends Controller
      *
      * @return array<int, array{time: int, open: float, high: float, low: float, close: float}>
      */
-    private function candles(string $symbol, \App\Domain\Trades\Enums\Market $market, \App\Domain\MarketData\Enums\Timeframe $tf, CarbonImmutable $asOf): array
+    private function candles(string $symbol, Market $market, Timeframe $tf, CarbonImmutable $asOf): array
     {
         $candles = $this->provider->getCandles(new MarketInstrument($symbol, $market), $asOf->subDays(7), $asOf, $tf);
         $candles = array_values(array_filter($candles, static fn (Candle $c) => $c->timestamp->lte($asOf)));
@@ -153,7 +154,9 @@ final class LiquidityChartController extends Controller
         return array_map(static function ($z): array {
             $color = $z->swept
                 ? '#94a3b8'
-                : match ($z->direction) { ZoneDirection::Above => '#f43f5e', ZoneDirection::Below => '#10b981', default => '#f59e0b' };
+                : match ($z->direction) {
+                    ZoneDirection::Above => '#f43f5e', ZoneDirection::Below => '#10b981', default => '#f59e0b'
+                };
 
             $sources = array_map(static fn ($s) => ucfirst(LiquidityLabels::noun($s)), $z->contributingSources);
 

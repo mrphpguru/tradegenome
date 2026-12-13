@@ -4,6 +4,7 @@
     <a class="logo" href="{{ route('publiclab.home') }}">TradeGenome <span>Lab</span></a>
     <nav aria-label="Lab">
         <a class="lab-btn q" href="{{ route('publiclab.home') }}">🏆 Leaderboard</a>
+        <a class="lab-btn q" href="{{ route('publiclab.learn.index') }}">📚 Learn</a>
         @if ($home)
             <button type="button" class="lab-btn q" data-open="queue">🗳 Request a test</button>
         @else
@@ -21,6 +22,7 @@
 <x-tg.lab-overlay id="menu" title="TradeGenome Lab">
     <div class="lab-stack">
         <a class="lab-btn" href="{{ route('publiclab.home') }}">🏆 Leaderboard</a>
+        <a class="lab-btn" href="{{ route('publiclab.learn.index') }}">📚 Learn</a>
         <a class="lab-btn" href="{{ route('publiclab.home', ['open' => 'queue']) }}">🗳 Request a test</a>
         <button type="button" class="lab-btn" data-open="how">How we test</button>
         <a class="lab-btn" href="{{ route('publiclab.info', ['page' => 'privacy']) }}">Privacy</a>

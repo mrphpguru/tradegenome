@@ -45,6 +45,8 @@ use App\Livewire\Market\PriceTerminal;
 use App\Livewire\Market\ReplayCursor;
 use App\Livewire\PublicLab\InfoPage as PublicLabInfoPage;
 use App\Livewire\PublicLab\LabHome as PublicLabHome;
+use App\Livewire\PublicLab\LearnIndex;
+use App\Livewire\PublicLab\LearnPage;
 use App\Livewire\PublicLab\StrategyPage as PublicLabStrategyPage;
 use App\Livewire\PublicLab\StrategyPictures as PublicLabStrategyPictures;
 use App\Livewire\PublicLab\TradeStory as PublicLabTradeStory;
@@ -410,6 +412,9 @@ Route::prefix('lab')->name('publiclab.')->middleware(['throttle:600,1', CountLab
     Route::get('/about/{page}', PublicLabInfoPage::class)->whereIn('page', ['privacy', 'terms', 'contact'])->name('info');
     Route::get('/img/{market}/{id}/{file}', LabPictureController::class)->where('file', '[a-z0-9_-]+\.webp')->name('picture');
     Route::get('/cover/{market}/{id}/{size}', [LabPictureController::class, 'cover'])->whereIn('size', ['og', 'thumb', 'crowd'])->name('cover');
+    Route::get('/learn', LearnIndex::class)->name('learn.index');
+    Route::get('/learn/{slug}', LearnPage::class)->where('slug', '[a-z0-9-]{1,40}')->name('learn');
+    Route::get('/learn/{slug}/{file}', [LabPictureController::class, 'concept'])->where(['slug' => '[a-z0-9-]{1,40}', 'file' => '[a-z0-9._-]{1,60}\.webp'])->name('concept.picture');
     Route::get('/weekly/{week}.jpg', [LabPictureController::class, 'weekly'])->where('week', '[0-9]{4}-W[0-9]{2}')->name('weekly');
     Route::get('/{market}/{id}/pictures', PublicLabStrategyPictures::class)->name('pictures');
     Route::get('/replay/{market}/{id}/{entryMs}', LabReplayController::class)

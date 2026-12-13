@@ -26,6 +26,11 @@ final class LabPictureController
         return self::send($snapshots->picture($id, $market, $file) ?? abort(404));
     }
 
+    public function concept(string $slug, string $file, LabSnapshotRepository $snapshots): BinaryFileResponse
+    {
+        return self::send($snapshots->picture('_concept', $slug, "concepts/{$slug}/{$file}") ?? abort(404));
+    }
+
     public function weekly(string $week, LabSnapshotRepository $snapshots): BinaryFileResponse
     {
         return self::send($snapshots->weeklyImage($week) ?? abort(404));

@@ -615,3 +615,22 @@ page shows a ⚖️ tile after the guess and a drawer with the figures and the 1
   tested (with its page) / not testable. The strategy page says "🗳 Tested because N of you asked · first asked by X";
   the queue shows "Tested because you asked", each visitor's own requests with their place in the line, and the place
   right after a request.
+
+**10.15–10.17 · Stats, rules open to correction, concept lessons, page side (13 Dec 2026, owner: "1 to 3 finish end to end").**
+- **Stats (§10.15):** `lab_daily_stats` (day, metric, subject, count) + `lab_daily_visitors` (day, keyed visitor hash) —
+  migration 2026_12_13_090000. `CountLabView` middleware on /lab counts page views (link-preview fetches as `preview`,
+  robots not at all); share buttons send a beacon to POST /lab/count (allow-listed metrics, CSRF-exempt, throttled).
+  Owner page `/admin/system/lab-stats` (menu "Lab stats"): visitors, views, guesses, challenges, quiz answers, shares,
+  previews, comments, flags, requests per IST day (7/14/30/90), most viewed pages with all-time guesses and crowd-right %.
+  Privacy page lists the daily counts.
+- **Rules open to correction (§10.16):** a strategy whose rules were first published under 48 h ago shows an "Open
+  review" banner (from `strategy.rules_since_ms`). Owner page `/admin/system/lab-corrections` answers rule flags:
+  accepted needs the fixing version (`lab_rule_flags.fixed_in_version`) and credits the visitor on that version; kept
+  shows the owner's public reply (`owner_note`). Versions also show `versions[].credit` from the registry. Creators claim
+  a page from the source pop-up (`lab_creator_claims`: name, profile link, email seen only by the owner) —
+  migration 2026_12_13_100000. Rule step video times were already linked (`rules[].at`).
+- **Concept lessons (§10.17):** `/lab/learn` and `/lab/learn/<slug>` read `concepts/index.json` and
+  `concepts/<slug>.json` (publisher, RC side): sections, real-replay pictures (light/dark, served only when the lesson
+  lists them) with "▶ Play this trade", a quiz whose first answer per question is kept (`lab_quiz_answers`, migration
+  2026_12_13_110000) with the crowd's right %, and the tested rules that use it. Strategy pages show "📚 Learn" chips
+  (`strategy.concepts`); the top menu links Learn.

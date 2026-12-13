@@ -249,3 +249,11 @@ a.lab-tile{text-decoration:none;color:inherit}
 .lab [hidden]{display:none!important}
 .lab-review{margin:0.5rem 0;padding:0.5rem 0.75rem;border:1px solid var(--tg-accent);border-radius:var(--tg-r-md);background:var(--tg-s2);font-size:0.8125rem}
 .lab-form{display:flex;flex-direction:column;gap:0.5rem}
+.lab-lesson{display:flex;flex-direction:column;gap:0.25rem;text-decoration:none;color:inherit}
+.lab-lesson-pic{margin:0.75rem 0}
+.lab-lesson-pic img{display:block;width:100%;height:auto;border-radius:var(--tg-r-md);border:1px solid var(--tg-line)}
+.lab-quiz{padding:0.5rem 0;border-top:1px solid var(--tg-line)}
+.lab-quiz-opts{display:flex;flex-direction:column;gap:0.375rem}
+.lab-quiz-opts .lab-btn{justify-content:flex-start;text-align:left;white-space:normal}
+.lab-quiz-opts .lab-btn.ok{border-color:var(--tg-up);color:var(--tg-up)}
+.lab-quiz-opts .lab-btn.no{border-color:var(--tg-dn);color:var(--tg-dn)}

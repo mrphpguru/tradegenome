@@ -137,6 +137,7 @@ class StrategyPage extends Component
             'talk' => $lab->commentCounts($page->key()),
             'asked' => $lab->requestFor($page->key()),
             'reviewLeft' => $page->reviewHoursLeft(),
+            'lessons' => array_values(array_filter(app(LabSnapshotRepository::class)->concepts(), fn ($c) => in_array($c['slug'], $page->concepts, true))),
             'curve' => $page->equityCurve
                 ? self::line(array_map(fn ($p) => (float) $p[1], $page->equityCurve['points'] ?? []))
                 : self::curve(array_map(fn ($t) => $t->r ?? 0.0, $page->paperTrades)),

@@ -25,6 +25,23 @@ final class FileLabSnapshotRepository implements LabSnapshotRepository
         return array_values(array_map(LabStrategyCard::fromArray(...), $index['strategies'] ?? []));
     }
 
+    public function concepts(): array
+    {
+        $doc = $this->plain('concepts/index.json');
+
+        return array_values(array_filter($doc['concepts'] ?? [], fn ($c) => isset($c['slug'], $c['title']) && $this->safe((string) $c['slug'])));
+    }
+
+    public function concept(string $slug): ?array
+    {
+        if (! $this->safe($slug) || ! in_array($slug, array_column($this->concepts(), 'slug'), true)) {
+            return null;
+        }
+        $doc = $this->plain("concepts/{$slug}.json");
+
+        return isset($doc['slug'], $doc['title']) && $doc['slug'] === $slug ? $doc : null;
+    }
+
     public function publishedAt(): ?CarbonImmutable
     {
         $index = $this->file('index.json', 'index');
@@ -52,6 +69,13 @@ final class FileLabSnapshotRepository implements LabSnapshotRepository
 
     public function picture(string $id, string $market, string $path): ?string
     {
+        if ($id === '_concept') {
+            $lesson = $this->concept($market);
+            $listed = $lesson && in_array($path, array_merge(array_column($lesson['pictures'] ?? [], 'light'), array_column($lesson['pictures'] ?? [], 'dark')), true);
+            $full = rtrim($this->root, '/').'/'.$path;
+
+            return $listed && ! str_contains($path, '..') && preg_match('~^concepts/[a-z0-9-]{1,40}/[a-z0-9._-]{1,60}\.webp$~', $path) && is_file($full) ? $full : null;
+        }
         if (! $this->safe($id) || ! $this->safe($market) || ! preg_match('~^(gallery/[a-z0-9][a-z0-9_-]{0,80}|cover)/[a-z0-9][a-z0-9._-]{0,130}\.(webp|jpg)$~', $path) || str_contains($path, '..')) {
             return null;
         }
@@ -84,6 +108,18 @@ final class FileLabSnapshotRepository implements LabSnapshotRepository
         $full = rtrim($this->root, '/')."/weekly/{$week}.jpg";
 
         return preg_match('~^\d{4}-W\d{2}$~', $week) && is_file($full) && is_file(rtrim($this->root, '/')."/weekly/{$week}.json") ? $full : null;
+    }
+
+    /** A publisher file without the kind/v envelope (the concept lessons). */
+    private function plain(string $name): ?array
+    {
+        if (array_key_exists($name, $this->read)) {
+            return $this->read[$name];
+        }
+        $path = rtrim($this->root, '/').'/'.$name;
+        $doc = is_file($path) ? json_decode((string) file_get_contents($path), true) : null;
+
+        return $this->read[$name] = is_array($doc) ? $doc : null;
     }
 
     private function safe(string $part): bool
