@@ -1,0 +1,511 @@
+{
+  "vocabulary_version": 1,
+  "owner": "Laravel (app/Domain/StrategyCompiler/Blocks); doc SB-3. Sentinel reads it for the Gemini prompt and its coverage check.",
+  "timeframes": [
+    "1m",
+    "3m",
+    "5m",
+    "15m",
+    "30m",
+    "1h",
+    "4h",
+    "1d"
+  ],
+  "markets": [
+    "xau",
+    "xag",
+    "cl",
+    "ng",
+    "btc",
+    "eth",
+    "nifty"
+  ],
+  "outputs_note": "A setup step's outputs are referenced by later blocks as '<step id>.<output>', e.g. 't.high'. 'far' is the window extreme in the trade direction, 'near' the other one. 'candle' is the candle that completed the step (the signal candle when it is the last candle-making step).",
+  "blocks": {
+    "box": {
+      "role": "setup",
+      "kind": "window",
+      "label": "Box",
+      "needs_window": true,
+      "words": "Box: the high and low of the {tf} candles in {window}",
+      "params": {
+        "tf": {
+          "type": "timeframe",
+          "default": "15m"
+        }
+      },
+      "outputs": [
+        "high",
+        "low",
+        "range",
+        "far",
+        "near"
+      ]
+    },
+    "trend": {
+      "role": "setup",
+      "kind": "window",
+      "label": "Trend",
+      "needs_window": true,
+      "words": "Trend in {window}: on {tf} candles the last two {swing_bars}-candle swing highs and lows both rise{close_confirms? and the window closes above where it opened} = up; the mirror = down; anything else = no trade",
+      "params": {
+        "tf": {
+          "type": "timeframe",
+          "default": "15m"
+        },
+        "swing_bars": {
+          "type": "int",
+          "min": 3,
+          "max": 11,
+          "default": 3,
+          "unit": "candles"
+        },
+        "close_confirms": {
+          "type": "bool",
+          "default": true
+        }
+      },
+      "outputs": [
+        "direction",
+        "high",
+        "low",
+        "range",
+        "far",
+        "near"
+      ]
+    },
+    "pullback": {
+      "role": "setup",
+      "kind": "window",
+      "label": "Pullback",
+      "needs_window": true,
+      "words": "Pullback in {window}: price moves against {of} by at least {min_pct}% of its range{no_new_extreme?, without a new extreme}",
+      "params": {
+        "of": {
+          "type": "ref",
+          "needs": [
+            "direction",
+            "range"
+          ],
+          "required": true
+        },
+        "min_pct": {
+          "type": "number",
+          "min": 1,
+          "max": 100,
+          "unit": "%",
+          "required": true
+        },
+        "no_new_extreme": {
+          "type": "bool",
+          "default": true
+        }
+      },
+      "outputs": [
+        "high",
+        "low"
+      ]
+    },
+    "break": {
+      "role": "setup",
+      "kind": "event",
+      "label": "Break",
+      "needs_window": true,
+      "words": "Break: a {tf} candle that {by}s past {level}",
+      "params": {
+        "level": {
+          "type": "ref",
+          "needs": [
+            "high",
+            "low"
+          ],
+          "required": true,
+          "note": "a step id: up through its high = long, down through its low = short; or '<id>.high' / '<id>.low' for one side"
+        },
+        "by": {
+          "type": "enum",
+          "values": [
+            "close",
+            "wick"
+          ],
+          "default": "close",
+          "words": {
+            "close": "close",
+            "wick": "trade"
+          }
+        },
+        "tf": {
+          "type": "timeframe",
+          "default": "15m"
+        }
+      },
+      "outputs": [
+        "direction",
+        "candle"
+      ]
+    },
+    "sweep": {
+      "role": "setup",
+      "kind": "event",
+      "label": "Sweep",
+      "needs_window": true,
+      "words": "Sweep in {window}: a {tf} candle trades past {level} and closes back inside",
+      "params": {
+        "level": {
+          "type": "ref",
+          "needs": [
+            "high",
+            "low"
+          ],
+          "required": true,
+          "note": "sweep of the high = short, of the low = long"
+        },
+        "tf": {
+          "type": "timeframe",
+          "default": "15m"
+        }
+      },
+      "outputs": [
+        "direction",
+        "candle",
+        "extreme"
+      ]
+    },
+    "structure_shift": {
+      "role": "setup",
+      "kind": "event",
+      "label": "Structure shift",
+      "needs_window": true,
+      "words": "Structure shift in {window}: a {tf} candle closes past the last {swing_bars}-candle swing, {against}",
+      "params": {
+        "tf": {
+          "type": "timeframe",
+          "default": "15m"
+        },
+        "swing_bars": {
+          "type": "int",
+          "min": 3,
+          "max": 11,
+          "default": 3,
+          "unit": "candles"
+        },
+        "against": {
+          "type": "enum",
+          "values": [
+            "prior_move",
+            "any"
+          ],
+          "default": "prior_move",
+          "words": {
+            "prior_move": "against the move before it",
+            "any": "in either direction"
+          }
+        }
+      },
+      "outputs": [
+        "direction",
+        "candle",
+        "swing"
+      ]
+    },
+    "fvg": {
+      "role": "setup",
+      "kind": "event",
+      "label": "FVG",
+      "needs_window": true,
+      "words": "FVG in {window}: a 3-candle gap on {tf}, in the trade direction{min_atr?, at least {min_atr} ATR({atr_period}) tall}",
+      "params": {
+        "tf": {
+          "type": "timeframe",
+          "default": "5m"
+        },
+        "min_atr": {
+          "type": "number",
+          "min": 0,
+          "max": 5,
+          "default": 0,
+          "unit": "ATR"
+        },
+        "atr_period": {
+          "type": "int",
+          "min": 2,
+          "max": 200,
+          "default": 14,
+          "unit": "candles"
+        }
+      },
+      "outputs": [
+        "direction",
+        "candle",
+        "top",
+        "bottom",
+        "mid"
+      ]
+    },
+    "ema": {
+      "role": "setup",
+      "kind": "event",
+      "label": "EMA",
+      "needs_window": false,
+      "words": "EMA: the {tf} close {condition} EMA({period})",
+      "params": {
+        "tf": {
+          "type": "timeframe",
+          "default": "15m"
+        },
+        "period": {
+          "type": "int",
+          "min": 2,
+          "max": 500,
+          "required": true,
+          "unit": "candles"
+        },
+        "condition": {
+          "type": "enum",
+          "values": [
+            "above",
+            "below",
+            "with_direction",
+            "cross_up",
+            "cross_down",
+            "cross_with_direction"
+          ],
+          "required": true,
+          "words": {
+            "above": "closes above",
+            "below": "closes below",
+            "with_direction": "closes on the trade's side of",
+            "cross_up": "crosses up through",
+            "cross_down": "crosses down through",
+            "cross_with_direction": "crosses, in the trade direction, through"
+          }
+        }
+      },
+      "outputs": [
+        "direction",
+        "candle"
+      ]
+    },
+    "candle": {
+      "role": "setup",
+      "kind": "event",
+      "label": "Candle",
+      "needs_window": true,
+      "words": "Candle in {window}: {pattern} on {tfs}{together?, closing together}",
+      "params": {
+        "pattern": {
+          "type": "enum",
+          "values": [
+            "close_with_direction",
+            "engulfing",
+            "pin",
+            "inside"
+          ],
+          "default": "close_with_direction",
+          "words": {
+            "close_with_direction": "a candle closing in the trade direction",
+            "engulfing": "an engulfing candle",
+            "pin": "a pin bar",
+            "inside": "an inside candle"
+          }
+        },
+        "tfs": {
+          "type": "timeframes",
+          "min_items": 1,
+          "max_items": 3,
+          "required": true,
+          "note": "smallest first; with more than one, the smallest candle that ends the biggest one, all meeting the pattern"
+        },
+        "together": {
+          "type": "bool",
+          "default": true
+        }
+      },
+      "outputs": [
+        "candle"
+      ]
+    },
+    "order": {
+      "role": "entry",
+      "label": "Order",
+      "needs_window": false,
+      "words": "Entry: {type}{at? at {at}}{offset_pts? {offset_pts} pts beyond}, valid for {valid_bars} candles",
+      "params": {
+        "type": {
+          "type": "enum",
+          "values": [
+            "close",
+            "stop",
+            "limit"
+          ],
+          "required": true,
+          "words": {
+            "close": "at the signal candle's close",
+            "stop": "stop order",
+            "limit": "limit order"
+          }
+        },
+        "at": {
+          "type": "level",
+          "default": "signal_candle",
+          "note": "'signal_candle' (its high for a long stop order, low for a short) or '<id>.<output>'"
+        },
+        "offset_pts": {
+          "type": "number",
+          "min": 0,
+          "max": 100000,
+          "default": 0,
+          "unit": "price points"
+        },
+        "valid_bars": {
+          "type": "int",
+          "min": 1,
+          "max": 100,
+          "default": 1,
+          "unit": "candles of the signal timeframe"
+        }
+      },
+      "outputs": []
+    },
+    "stop": {
+      "role": "stop",
+      "label": "Stop",
+      "needs_window": false,
+      "words": "Stop: {at}{offset_pts? {offset_pts} pts beyond}",
+      "params": {
+        "at": {
+          "type": "enum",
+          "values": [
+            "signal_candle",
+            "swing",
+            "points",
+            "atr",
+            "level"
+          ],
+          "required": true,
+          "words": {
+            "signal_candle": "the other end of the signal candle",
+            "swing": "the last swing",
+            "points": "{points} pts from entry",
+            "atr": "{atr_mult} ATR from entry",
+            "level": "{level}"
+          }
+        },
+        "level": {
+          "type": "ref",
+          "needs": [],
+          "note": "with at = level: '<id>.<output>'"
+        },
+        "points": {
+          "type": "number",
+          "min": 0,
+          "max": 100000,
+          "unit": "price points"
+        },
+        "atr_mult": {
+          "type": "number",
+          "min": 0.1,
+          "max": 20,
+          "unit": "ATR"
+        },
+        "offset_pts": {
+          "type": "number",
+          "min": 0,
+          "max": 100000,
+          "default": 0,
+          "unit": "price points"
+        }
+      },
+      "outputs": []
+    },
+    "target": {
+      "role": "target",
+      "label": "Target",
+      "needs_window": false,
+      "words": "Target: {kind}",
+      "params": {
+        "kind": {
+          "type": "enum",
+          "values": [
+            "r",
+            "level",
+            "none"
+          ],
+          "required": true,
+          "words": {
+            "r": "{r} R",
+            "level": "{level}",
+            "none": "none: the stop or the time exit closes it"
+          }
+        },
+        "r": {
+          "type": "number",
+          "min": 0.1,
+          "max": 50,
+          "unit": "R"
+        },
+        "level": {
+          "type": "ref",
+          "needs": [],
+          "note": "with kind = level: '<id>.<output>'"
+        }
+      },
+      "outputs": []
+    },
+    "manage": {
+      "role": "manage",
+      "label": "Manage",
+      "needs_window": false,
+      "words": "Manage: {kind}",
+      "params": {
+        "kind": {
+          "type": "enum",
+          "values": [
+            "breakeven",
+            "half_off",
+            "trail_atr",
+            "trail_swing"
+          ],
+          "required": true,
+          "words": {
+            "breakeven": "stop to entry at {at_r} R",
+            "half_off": "take half off at {at_r} R",
+            "trail_atr": "trail the stop {atr_mult} ATR behind",
+            "trail_swing": "trail the stop behind each {tf} swing"
+          }
+        },
+        "at_r": {
+          "type": "number",
+          "min": 0.1,
+          "max": 50,
+          "unit": "R"
+        },
+        "atr_mult": {
+          "type": "number",
+          "min": 0.1,
+          "max": 20,
+          "unit": "ATR"
+        },
+        "tf": {
+          "type": "timeframe"
+        }
+      },
+      "outputs": []
+    },
+    "time_exit": {
+      "role": "exit",
+      "label": "Time exit",
+      "needs_window": false,
+      "words": "Exit: out at {at} (that minute's open) if still open",
+      "params": {
+        "at": {
+          "type": "time",
+          "required": true
+        }
+      },
+      "outputs": []
+    }
+  },
+  "kinds_note": "window: reads its whole window and is decided when the window ends. event: fires on the first candle inside its window (or within_bars) that meets it; that candle is its 'candle' output.",
+  "template_note": "words: {param} = its value in plain words; {param? text} = text only when param is set and not false/0; {window} = the step's window or 'within N candles'; an enum param's 'words' map gives each value's phrase (which may use other params)."
+}

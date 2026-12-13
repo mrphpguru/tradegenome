@@ -1,0 +1,330 @@
+<?php
+
+namespace App\Domain\StrategyCompiler\Blocks;
+
+use DateTimeZone;
+
+/**
+ * Checks a strategy IR v1 (contracts/strategy_ir.schema.json) against the rule blocks. Returns plain-words errors,
+ * each prefixed with where it is; an empty list means the IR can be stored as a version and tested.
+ */
+final class IrValidator
+{
+    private const TOP = ['ir_version', 'vocabulary_version', 'key', 'name', 'source', 'market', 'tf', 'tz', 'days',
+        'max_trades_per_day', 'side', 'direction_from', 'setup', 'entry', 'stop', 'target', 'manage', 'exit'];
+
+    private const REQUIRED = ['ir_version', 'vocabulary_version', 'key', 'name', 'market', 'tf', 'tz', 'days', 'setup',
+        'entry', 'stop', 'target', 'exit'];
+
+    private const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+
+    /** @var list<string> */
+    private array $errors = [];
+
+    /** @var array<string, array> step id => its block definition */
+    private array $steps = [];
+
+    public function __construct(private readonly Vocabulary $vocabulary)
+    {
+    }
+
+    /** @return list<string> */
+    public function validate(array $ir): array
+    {
+        $this->errors = [];
+        $this->steps = [];
+
+        foreach (array_diff(array_keys($ir), self::TOP) as $k) {
+            $this->err($k, 'is not part of the rule format');
+        }
+        foreach (self::REQUIRED as $k) {
+            if (! array_key_exists($k, $ir)) {
+                $this->err($k, 'is missing');
+            }
+        }
+        if ($this->errors !== []) {
+            return $this->errors;
+        }
+
+        $this->top($ir);
+        $this->setup($ir['setup']);
+        $this->roleBlock('entry', $ir['entry'], 'entry');
+        $this->roleBlock('stop', $ir['stop'], 'stop');
+        $this->roleBlock('target', $ir['target'], 'target');
+        foreach (['manage' => 4, 'exit' => 2] as $part => $max) {
+            $list = $ir[$part] ?? [];
+            if (! is_array($list) || ! array_is_list($list) || count($list) > $max) {
+                $this->err($part, "must be a list of at most {$max} blocks");
+
+                continue;
+            }
+            foreach ($list as $i => $b) {
+                $this->roleBlock("{$part}[{$i}]", $b, $part);
+            }
+        }
+        $this->direction($ir);
+
+        return $this->errors;
+    }
+
+    private function top(array $ir): void
+    {
+        if ($ir['ir_version'] !== 1) {
+            $this->err('ir_version', 'must be 1');
+        }
+        if ($ir['vocabulary_version'] !== $this->vocabulary->version()) {
+            $this->err('vocabulary_version', 'must be '.$this->vocabulary->version());
+        }
+        if (! is_string($ir['key']) || ! preg_match('/^[a-z0-9][a-z0-9-]{1,48}$/', $ir['key'])) {
+            $this->err('key', 'must be lower-case letters, digits and dashes (2–49)');
+        }
+        if (! is_string($ir['name']) || mb_strlen($ir['name']) < 3 || mb_strlen($ir['name']) > 80) {
+            $this->err('name', 'must be 3–80 characters');
+        }
+        if (isset($ir['source']) && (! is_array($ir['source']) || array_diff(array_keys($ir['source']), ['url', 'creator', 'title']) !== [])) {
+            $this->err('source', 'may only hold url, creator and title');
+        }
+        if (! in_array($ir['market'], $this->vocabulary->markets(), true)) {
+            $this->err('market', 'is not one of '.implode(', ', $this->vocabulary->markets()));
+        }
+        if (! in_array($ir['tf'], $this->vocabulary->timeframes(), true)) {
+            $this->err('tf', 'is not a known timeframe');
+        }
+        if (! is_string($ir['tz']) || ! in_array($ir['tz'], DateTimeZone::listIdentifiers(), true)) {
+            $this->err('tz', 'must be an IANA time zone such as Europe/London');
+        }
+        $days = $ir['days'];
+        if (! is_array($days) || $days === [] || ! array_is_list($days) || array_diff($days, self::DAYS) !== [] || count(array_unique($days)) !== count($days)) {
+            $this->err('days', 'must be a non-empty list of mon…sun without repeats');
+        }
+        $max = $ir['max_trades_per_day'] ?? 1;
+        if (! is_int($max) || $max < 1 || $max > 20) {
+            $this->err('max_trades_per_day', 'must be a whole number 1–20');
+        }
+        if (! in_array($ir['side'] ?? 'both', ['long', 'short', 'both'], true)) {
+            $this->err('side', 'must be long, short or both');
+        }
+    }
+
+    private function setup(mixed $setup): void
+    {
+        if (! is_array($setup) || ! array_is_list($setup) || $setup === [] || count($setup) > 8) {
+            $this->err('setup', 'must be a list of 1–8 steps');
+
+            return;
+        }
+        foreach ($setup as $i => $step) {
+            $at = "setup[{$i}]";
+            if (! is_array($step)) {
+                $this->err($at, 'must be a step');
+
+                continue;
+            }
+            foreach (array_diff(array_keys($step), ['id', 'block', 'params', 'window', 'within_bars']) as $k) {
+                $this->err("{$at}.{$k}", 'is not part of a step');
+            }
+            $id = $step['id'] ?? null;
+            if (! is_string($id) || ! preg_match('/^[a-z][a-z0-9_]{0,15}$/', $id)) {
+                $this->err("{$at}.id", 'must be a short lower-case name');
+
+                continue;
+            }
+            if (isset($this->steps[$id])) {
+                $this->err("{$at}.id", "'{$id}' is used twice");
+
+                continue;
+            }
+            $def = $this->blockOf($at, $step, 'setup');
+            if ($def === null) {
+                continue;
+            }
+            $this->timing($at, $step, $def, $i);
+            $this->params($at, $def, $step['params'] ?? []);
+            $this->steps[$id] = $def;
+        }
+    }
+
+    private function timing(string $at, array $step, array $def, int $i): void
+    {
+        $window = $step['window'] ?? null;
+        $within = $step['within_bars'] ?? null;
+        if ($window !== null && $within !== null) {
+            $this->err($at, 'has both a window and within_bars; give one');
+        }
+        if ($window !== null) {
+            $from = $window['from'] ?? null;
+            $to = $window['to'] ?? null;
+            if (! is_array($window) || array_diff(array_keys($window), ['from', 'to']) !== [] || ! $this->isTime($from) || ! $this->isTime($to)) {
+                $this->err("{$at}.window", 'must be {from, to} as HH:MM');
+            } elseif ($from >= $to) {
+                $this->err("{$at}.window", 'must end after it starts on the same day');
+            }
+        }
+        if ($within !== null && (! is_int($within) || $within < 1 || $within > 500 || $i === 0)) {
+            $this->err("{$at}.within_bars", $i === 0 ? 'the first step needs a window' : 'must be 1–500 candles');
+        }
+        if (($def['needs_window'] ?? false) && $window === null && ($def['kind'] === 'window' || $within === null)) {
+            $this->err($at, ($def['kind'] === 'window' ? 'needs a window (from, to)' : 'needs a window or within_bars'));
+        }
+    }
+
+    private function roleBlock(string $at, mixed $b, string $role): void
+    {
+        if (! is_array($b)) {
+            $this->err($at, 'must be a block');
+
+            return;
+        }
+        foreach (array_diff(array_keys($b), ['block', 'params']) as $k) {
+            $this->err("{$at}.{$k}", 'is not part of a block');
+        }
+        $def = $this->blockOf($at, $b, $role);
+        if ($def !== null) {
+            $this->params($at, $def, $b['params'] ?? [], $b['block']);
+        }
+    }
+
+    private function blockOf(string $at, array $b, string $role): ?array
+    {
+        $name = $b['block'] ?? null;
+        $def = is_string($name) ? $this->vocabulary->block($name) : null;
+        if ($def === null) {
+            $this->err("{$at}.block", "'".(is_string($name) ? $name : '?')."' is not a known block");
+
+            return null;
+        }
+        if ($def['role'] !== $role) {
+            $this->err("{$at}.block", "'{$name}' is a {$def['role']} block, not {$role}");
+
+            return null;
+        }
+
+        return $def;
+    }
+
+    private function params(string $at, array $def, mixed $params, ?string $name = null): void
+    {
+        if (! is_array($params) || ($params !== [] && array_is_list($params))) {
+            $this->err("{$at}.params", 'must be named settings');
+
+            return;
+        }
+        $spec = $def['params'];
+        foreach (array_diff(array_keys($params), array_keys($spec)) as $k) {
+            $this->err("{$at}.params.{$k}", 'is not a setting of '.$def['label']);
+        }
+        foreach ($spec as $p => $s) {
+            if (! array_key_exists($p, $params)) {
+                if ($s['required'] ?? false) {
+                    $this->err("{$at}.params.{$p}", 'is required');
+                }
+
+                continue;
+            }
+            $this->value("{$at}.params.{$p}", $s, $params[$p]);
+        }
+        $this->conditional($at, $name, $params);
+    }
+
+    private function value(string $at, array $s, mixed $v): void
+    {
+        $tfs = $this->vocabulary->timeframes();
+        $ok = match ($s['type']) {
+            'timeframe' => in_array($v, $tfs, true),
+            'timeframes' => is_array($v) && array_is_list($v) && count($v) >= ($s['min_items'] ?? 1) && count($v) <= ($s['max_items'] ?? 3)
+                && array_diff($v, $tfs) === [] && count(array_unique($v)) === count($v),
+            'int' => is_int($v) && $this->inRange($v, $s),
+            'number' => (is_int($v) || is_float($v)) && $this->inRange($v, $s),
+            'bool' => is_bool($v),
+            'enum' => in_array($v, $s['values'], true),
+            'time' => $this->isTime($v),
+            'ref' => $this->ref($v, $s['needs'] ?? []),
+            'level' => $v === 'signal_candle' || $this->ref($v, []),
+            default => false,
+        };
+        if (! $ok) {
+            $this->err($at, match ($s['type']) {
+                'timeframe' => 'must be a known timeframe',
+                'timeframes' => 'must be a list of different known timeframes',
+                'int', 'number' => 'must be a '.($s['type'] === 'int' ? 'whole ' : '').'number'.(isset($s['min']) ? " {$s['min']}–{$s['max']}" : ''),
+                'bool' => 'must be true or false',
+                'enum' => 'must be one of '.implode(', ', $s['values']),
+                'time' => 'must be HH:MM',
+                default => 'must name an earlier step'.(($s['needs'] ?? []) !== [] ? ' with '.implode(' and ', $s['needs']) : '').", e.g. 'step' or 'step.output'",
+            });
+        }
+    }
+
+    private function conditional(string $at, ?string $name, array $p): void
+    {
+        $need = match ($name) {
+            'stop' => ['level' => 'level', 'points' => 'points', 'atr' => 'atr_mult'][$p['at'] ?? ''] ?? null,
+            'target' => ['r' => 'r', 'level' => 'level'][$p['kind'] ?? ''] ?? null,
+            'manage' => ['breakeven' => 'at_r', 'half_off' => 'at_r', 'trail_atr' => 'atr_mult', 'trail_swing' => 'tf'][$p['kind'] ?? ''] ?? null,
+            default => null,
+        };
+        if ($need !== null && ! array_key_exists($need, $p)) {
+            $this->err("{$at}.params.{$need}", 'is required for this choice');
+        }
+        if ($name === 'order' && ($p['at'] ?? 'signal_candle') === 'signal_candle' && ($p['type'] ?? '') !== 'close' && ! $this->hasStepOutput('candle')) {
+            $this->err("{$at}.params.at", 'needs a setup step that makes a candle (break, sweep, candle, …)');
+        }
+        if ($name === 'stop' && ($p['at'] ?? '') === 'signal_candle' && ! $this->hasStepOutput('candle')) {
+            $this->err("{$at}.params.at", 'needs a setup step that makes a candle');
+        }
+    }
+
+    private function direction(array $ir): void
+    {
+        $from = $ir['direction_from'] ?? null;
+        if ($from !== null && ! in_array('direction', $this->steps[$from]['outputs'] ?? [], true)) {
+            $this->err('direction_from', 'must name a setup step that gives a direction');
+        }
+        if (($ir['side'] ?? 'both') === 'both' && $from === null) {
+            $this->err('direction_from', "is required when side is 'both'");
+        }
+    }
+
+    private function ref(mixed $v, array $needs): bool
+    {
+        if (! is_string($v)) {
+            return false;
+        }
+        [$id, $out] = array_pad(explode('.', $v, 2), 2, null);
+        $def = $this->steps[$id] ?? null;
+        if ($def === null) {
+            return false;
+        }
+        if ($out !== null) {
+            return in_array($out, $def['outputs'], true);
+        }
+
+        return $needs === [] ? false : array_diff($needs, $def['outputs']) === [];
+    }
+
+    private function hasStepOutput(string $out): bool
+    {
+        foreach ($this->steps as $def) {
+            if (in_array($out, $def['outputs'], true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function inRange(int|float $v, array $s): bool
+    {
+        return (! isset($s['min']) || $v >= $s['min']) && (! isset($s['max']) || $v <= $s['max']);
+    }
+
+    private function isTime(mixed $v): bool
+    {
+        return is_string($v) && (bool) preg_match('/^([01][0-9]|2[0-3]):[0-5][0-9]$/', $v);
+    }
+
+    private function err(string $at, string $msg): void
+    {
+        $this->errors[] = "{$at}: {$msg}";
+    }
+}

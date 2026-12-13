@@ -1,0 +1,48 @@
+<?php
+
+namespace App\Domain\PublicLab\Actions;
+
+use App\Domain\PublicLab\Enums\LabDraftStatus;
+use App\Domain\PublicLab\Models\LabRuleDraft;
+use App\Domain\StrategyCompiler\Blocks\IrValidator;
+use InvalidArgumentException;
+
+/**
+ * Stores one AI draft file (contracts/rule_draft.schema.json). Importing the same file twice keeps one row. A draft
+ * whose rule doesn't fit the blocks is kept as "needs a person" with the reasons, never dropped.
+ */
+final class ImportRuleDraft
+{
+    public function __construct(private readonly IrValidator $validator)
+    {
+    }
+
+    public function __invoke(string $json): LabRuleDraft
+    {
+        $d = json_decode($json, true);
+        if (! is_array($d) || ($d['draft_version'] ?? null) !== 1 || ! is_array($d['ir'] ?? null)) {
+            throw new InvalidArgumentException('Not a rule draft v1 (draft_version 1 with an ir object).');
+        }
+        $hash = hash('sha256', $json);
+        $existing = LabRuleDraft::where('file_hash', $hash)->first();
+        if ($existing) {
+            return $existing;
+        }
+        $errors = $this->validator->validate($d['ir']);
+        $notFitting = array_values(array_filter((array) ($d['not_fitting'] ?? []), 'is_string'));
+
+        return LabRuleDraft::create([
+            'request_id' => is_int($d['request_id'] ?? null) ? $d['request_id'] : null,
+            'source_url' => is_string($d['url'] ?? null) ? mb_substr($d['url'], 0, 500) : null,
+            'model' => is_string($d['model'] ?? null) ? mb_substr($d['model'], 0, 80) : null,
+            'file_hash' => $hash,
+            'summary' => is_string($d['summary'] ?? null) ? $d['summary'] : null,
+            'ir' => $d['ir'],
+            'choices' => array_values(array_filter((array) ($d['choices'] ?? []), fn ($c) => is_array($c) && isset($c['at'], $c['question'], $c['options']))),
+            'marks' => is_array($d['marks'] ?? null) ? $d['marks'] : [],
+            'not_fitting' => $notFitting,
+            'errors' => $errors,
+            'status' => ($errors === [] && $notFitting === []) ? LabDraftStatus::Pending : LabDraftStatus::NeedsPerson,
+        ]);
+    }
+}

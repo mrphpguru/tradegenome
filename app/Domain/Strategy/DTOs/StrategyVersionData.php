@@ -15,6 +15,8 @@ final class StrategyVersionData
         public readonly ?array $markets = null,
         public readonly ?string $notes = null,
         public readonly ?CarbonImmutable $effectiveFrom = null,
+        public readonly ?array $ir = null,
+        public readonly ?string $irHash = null,
     ) {
     }
 
@@ -29,6 +31,8 @@ final class StrategyVersionData
             'markets'        => $this->markets,
             'notes'          => $this->notes,
             'effective_from' => $this->effectiveFrom,
+            'ir'             => $this->ir,
+            'ir_hash'        => $this->irHash,
         ];
     }
 }

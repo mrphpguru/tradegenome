@@ -1,0 +1,24 @@
+{
+  "ir_version": 1,
+  "vocabulary_version": 1,
+  "key": "london-pullback",
+  "name": "London open pullback continuation",
+  "source": {"url": "https://youtu.be/ci24AdpcRaA", "creator": "Tradesharpe"},
+  "market": "xau",
+  "tf": "15m",
+  "tz": "Europe/London",
+  "days": ["mon", "tue", "wed", "thu", "fri"],
+  "max_trades_per_day": 1,
+  "side": "both",
+  "direction_from": "t",
+  "setup": [
+    {"id": "t", "block": "trend", "window": {"from": "03:00", "to": "07:00"}, "params": {"tf": "15m", "swing_bars": 3, "close_confirms": true}},
+    {"id": "p", "block": "pullback", "window": {"from": "07:00", "to": "08:00"}, "params": {"of": "t", "min_pct": 25, "no_new_extreme": true}},
+    {"id": "c", "block": "candle", "window": {"from": "08:00", "to": "09:00"}, "params": {"pattern": "close_with_direction", "tfs": ["15m", "30m"], "together": true}}
+  ],
+  "entry": {"block": "order", "params": {"type": "stop", "at": "signal_candle", "offset_pts": 0, "valid_bars": 2}},
+  "stop": {"block": "stop", "params": {"at": "signal_candle", "offset_pts": 0}},
+  "target": {"block": "target", "params": {"kind": "r", "r": 1}},
+  "manage": [],
+  "exit": [{"block": "time_exit", "params": {"at": "10:00"}}]
+}

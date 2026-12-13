@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://thetradegenome.com/contracts/strategy_ir.schema.json",
+  "title": "TradeGenome strategy IR v1 (SB-3 first slice of the SB-1 grammar)",
+  "description": "One strategy version as blocks from contracts/strategy_vocabulary.json. Laravel owns, validates and stores it (strategy_versions.ir, never changed once stored: an edit is a new version). Sentinel evaluates it and never writes it. SEMANTICS (binding for every evaluator): (1) Steps are checked on bar close of their own timeframe. (2) setup[] is a SEQUENCE: steps in order, each inside its window [from, to) in the IR's IANA time zone (DST by the zone), or within within_bars candles of the previous step; it resets at the day boundary of that zone; at most one active instance. (3) A candle with under 60 % of its 1M minutes does not exist; a window missing any candle means no trade that day. (4) Two timeframes 'close together' = the smaller candle that ends the bigger one, both meeting the condition. (5) direction: taken from direction_from (a step with a 'direction' output), else from fixed side. (6) Orders are valid for valid_bars candles of the signal timeframe after the signal candle closes; unfilled = no trade. (7) Fill = the level, or the 1M open when that minute opened beyond it. (8) Stop and target touched in one minute count as the stop, the entry minute included; a later minute that opens beyond the stop exits at its open. (9) Time exit at the open of that minute. (10) max_trades_per_day per day of the IR's zone. (11) Fees, slippage and the random control belong to the bench, not the IR. (12) A block with no evaluator implementation is needs_person, never skipped.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ir_version", "vocabulary_version", "key", "name", "market", "tf", "tz", "days", "setup", "entry", "stop", "target", "exit"],
+  "properties": {
+    "ir_version": {"const": 1},
+    "vocabulary_version": {"const": 1},
+    "key": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,48}$", "description": "lab strategy id, e.g. london-pullback"},
+    "name": {"type": "string", "minLength": 3, "maxLength": 80},
+    "source": {"type": "object", "additionalProperties": false, "properties": {
+      "url": {"type": "string"}, "creator": {"type": "string"}, "title": {"type": "string"}}},
+    "market": {"type": "string", "description": "one of the vocabulary's markets"},
+    "tf": {"type": "string", "description": "signal timeframe, one of the vocabulary's timeframes"},
+    "tz": {"type": "string", "description": "IANA zone, e.g. Europe/London"},
+    "days": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]}},
+    "max_trades_per_day": {"type": "integer", "minimum": 1, "maximum": 20, "default": 1},
+    "side": {"enum": ["long", "short", "both"], "default": "both"},
+    "direction_from": {"type": "string", "description": "id of a setup step with a 'direction' output"},
+    "setup": {"type": "array", "minItems": 1, "maxItems": 8, "items": {"$ref": "#/$defs/step"}},
+    "entry": {"$ref": "#/$defs/block"},
+    "stop": {"$ref": "#/$defs/block"},
+    "target": {"$ref": "#/$defs/block"},
+    "manage": {"type": "array", "maxItems": 4, "items": {"$ref": "#/$defs/block"}},
+    "exit": {"type": "array", "maxItems": 2, "items": {"$ref": "#/$defs/block"}}
+  },
+  "$defs": {
+    "time": {"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"},
+    "block": {
+      "type": "object", "additionalProperties": false, "required": ["block"],
+      "properties": {
+        "block": {"type": "string", "description": "a key of strategy_vocabulary.json blocks"},
+        "params": {"type": "object"}
+      }
+    },
+    "step": {
+      "type": "object", "additionalProperties": false, "required": ["id", "block"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,15}$"},
+        "block": {"type": "string"},
+        "params": {"type": "object"},
+        "window": {"type": "object", "additionalProperties": false, "required": ["from", "to"], "properties": {
+          "from": {"$ref": "#/$defs/time"}, "to": {"$ref": "#/$defs/time"}}},
+        "within_bars": {"type": "integer", "minimum": 1, "maximum": 500}
+      }
+    }
+  }
+}

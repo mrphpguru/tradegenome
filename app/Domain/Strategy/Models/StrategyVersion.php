@@ -22,6 +22,8 @@ class StrategyVersion extends Model
         'notes',
         'is_active',
         'effective_from',
+        'ir',
+        'ir_hash',
     ];
 
     protected function casts(): array
@@ -31,7 +33,18 @@ class StrategyVersion extends Model
             'markets'        => 'array',
             'is_active'      => 'boolean',
             'effective_from' => 'datetime',
+            'ir'             => 'array',
         ];
+    }
+
+    /** A stored rule (SB-3) is never changed: a new rule is a new version, so its sealed test months stay one-shot. */
+    protected static function booted(): void
+    {
+        static::updating(function (self $v) {
+            if ($v->getOriginal('ir_hash') !== null && ($v->isDirty('ir') || $v->isDirty('ir_hash'))) {
+                throw new \LogicException('A stored rule (ir) is never changed; publish a new version.');
+            }
+        });
     }
 
     public function strategy(): BelongsTo
