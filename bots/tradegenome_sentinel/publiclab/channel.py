@@ -1,6 +1,6 @@
-"""The Lab's public Telegram channel (doc 111 §10.9, owner 13 Dec 2026: "weekly post is very important for marketing").
+"""The Lab's public Telegram channel (doc 111 §10.18, owner 13 Dec 2026: "weekly post is very important for marketing").
 
-What it posts (education only, the words guard runs first, links tagged ?utm_source=telegram):
+What it posts (education only, the words guard runs first, links tagged ?utm_source=telegram&utm_campaign=weekly-<week> | new-<strategy key>):
   WEEKLY     the weekly picture (weekly/<yyyy>-W<ww>.jpg) + its words, at config channel.post_weekday/post_time_ist
   NEW TEST   a strategy page that appears (or a new rule version): its "I beat the crowd"-style card, no result
              ("Did it hold up? Guess first, then see the test")
@@ -55,8 +55,9 @@ def site_base(cfg: dict) -> str:
     return url[:-4] if url.endswith("/lab") else url.rstrip("/")
 
 
-def tagged(url: str) -> str:
-    return url + ("&" if "?" in url else "?") + "utm_source=telegram&utm_medium=channel"
+def tagged(url: str, campaign: str) -> str:
+    """The same tags as the Laravel weekly page's copy buttons (Stats: "Where visitors came from")."""
+    return url + ("&" if "?" in url else "?") + f"utm_source=telegram&utm_campaign={urllib.parse.quote(campaign)}"
 
 
 # ---- posts -----------------------------------------------------------------------------------------------------------
@@ -71,7 +72,7 @@ def weekly_post(out: Path, cfg: dict, week: str | None = None) -> dict | None:
     if not w.get("tested"):
         return None
     lines = [ln for ln in (w.get("words") or "").splitlines() if not ln.startswith("Full results")]
-    caption = "\n".join(lines + ["", "See every test, guess first: " + tagged(site_base(cfg) + "/lab")])
+    caption = "\n".join(lines + ["", "See every test, guess first: " + tagged(site_base(cfg) + "/lab", f"weekly-{w['week']}")])
     photo = out / w["image"] if w.get("image") else None
     return {"kind": "weekly", "key": f"weekly:{w['week']}", "caption": caption[:1024],
             "photo": str(photo) if photo and photo.is_file() else None}
@@ -93,7 +94,7 @@ def new_test_posts(out: Path, cfg: dict, seen: set[str]) -> list[dict]:
         if k in seen:
             continue
         cover = (doc.get("cover") or {}).get("crowd")
-        url = tagged(f"{site_base(cfg)}/lab/{s['market']}/{s['id']}")
+        url = tagged(f"{site_base(cfg)}/lab/{s['market']}/{s['id']}", f"new-{key}")
         caption = (f"New test in the TradeGenome Lab: {doc['name']} ({doc['market']['name']}).\n"
                    f"Did it hold up after fees? Guess first, then see the test and replay every trade:\n{url}\n\n"
                    "Past test of the rules as written. Education only, not advice.")

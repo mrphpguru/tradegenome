@@ -1,4 +1,4 @@
-"""The Lab's public Telegram channel (doc 111 §10.9): approval first, owner-only taps, education words, tagged links."""
+"""The Lab's public Telegram channel (doc 111 §10.18): approval first, owner-only taps, education words, tagged links."""
 import json
 from datetime import datetime, timezone
 
@@ -36,7 +36,7 @@ def test_weekly_post_waits_for_the_owners_tap_and_only_his(tmp_path):
     r = ch.tick(SUN_0930, out=tmp_path, cfg=CFG, call=tg, state_path=tmp_path / "st.json", tok="T", owner="42")
     assert any(o.startswith("weekly:2026-W50: asked") for o in r["offered"])
     sent = [c for c in tg.calls if c[0] == "sendPhoto"]
-    assert sent and sent[0][1] == "42" and "utm_source=telegram" in sent[0][2] and "@lab" in sent[0][2]
+    assert sent and sent[0][1] == "42" and "utm_source=telegram&utm_campaign=weekly-2026-W50" in sent[0][2] and "@lab" in sent[0][2]
     assert not [c for c in tg.calls if c[1] == "@lab"], "nothing public before the tap"
     st = json.loads((tmp_path / "st.json").read_text())
     pid = next(iter(st["pending"]))
@@ -68,6 +68,6 @@ def test_without_token_channel_or_owner_it_does_nothing(tmp_path):
 def test_new_test_caption_gives_no_result_and_passes_the_guard(tmp_path):
     site(tmp_path)
     p = ch.new_test_posts(tmp_path, CFG, set())[0]
-    assert "Guess first" in p["caption"] and "hold up after fees?" in p["caption"] and " R " not in p["caption"] and "%" not in p["caption"]
+    assert "utm_campaign=new-s1__xau" in p["caption"] and "Guess first" in p["caption"] and "hold up after fees?" in p["caption"] and " R " not in p["caption"] and "%" not in p["caption"]
     from bots.tradegenome_sentinel.publiclab import guard
     assert guard.check({"c": p["caption"]}, CFG) == []

@@ -1,5 +1,5 @@
 [Unit]
-Description=TradeGenome public Telegram channel: the owner's approval taps, the weekly post, new tests (doc 111 §10.9)
+Description=TradeGenome public Telegram channel: the owner's approval taps, the weekly post, new tests (doc 111 §10.18)
 After=network-online.target
 
 [Service]

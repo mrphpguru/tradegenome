@@ -635,7 +635,7 @@ page shows a ⚖️ tile after the guess and a drawer with the figures and the 1
   2026_12_13_110000) with the crowd's right %, and the tested rules that use it. Strategy pages show "📚 Learn" chips
   (`strategy.concepts`); the top menu links Learn.
 
-**10.9 · The public Telegram channel (13 Dec 2026, owner: "weekly post … very important for marketing").** The owner keeps
+**10.18 · The public Telegram channel (13 Dec 2026, owner: "weekly post … very important for marketing").** The owner keeps
 his channel, cleaned up (education-only description). A separate public bot (token only in
 `~/.config/tradegenome/lab-telegram.env`, LAB_TELEGRAM_BOT_TOKEN, saved by the owner) posts. `publiclab/channel.py`,
 every minute (`tradegenome-lab-channel.timer`): the weekly picture + words at `channel.post_weekday`/`post_time_ist`
