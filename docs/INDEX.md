@@ -157,6 +157,7 @@ Sentinel docs keep their number: the next new one is **105**.
 | Doc / folder | What |
 |---|---|
 | [`strategy-lab/`](strategy-lab/README.md), [`strategy-compiler/`](strategy-compiler/), [`strategy-builder/`](strategy-builder/) | Laravel Strategy Lab, Compiler (sprint stories SC-ENG-001…020), Builder, FT-1. Tables exist, unused: Sentinel replaced them |
+| [`strategy-builder/SB-3_FIRST_SLICE_TEST_QUEUE.md`](strategy-builder/SB-3_FIRST_SLICE_TEST_QUEUE.md) | **Proposed 13 Dec (awaiting owner):** first live slice of SB-1/SB-2: rule blocks in Laravel, Gemini drafts → owner approval (mockup 114) → Sentinel evaluates. Read before any block / rule-draft work |
 | [`option-strategy-lab/OPTION_STRATEGY_LAB.md`](option-strategy-lab/OPTION_STRATEGY_LAB.md) | Multi-leg option strategies. **Reuse it for any option strategy** |
 | `MK-1_*.md` (except cockpit/wireframes) | Market Structure Coach: archetypes, primitives v2, salience, phase-1 package |
 | `MSE-1*.md`, [`OE-1`](OE-1_OPPORTUNITY_ENGINE.md), `LE-1*.md`, [`MB-1`](MB-1_MARKET_BREADTH_ENGINE.md), [`MC-1`](MC-1_MARKET_COCKPIT.md) | Market state, opportunity, liquidity, breadth engines; market cockpit |

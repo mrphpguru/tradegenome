@@ -1,0 +1,158 @@
+<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TradeGenome · test request draft approval · mockup 114</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+<style>/* Mockup 114 (owner 13 Dec 2026: "Yes, build the blocks next"). The approval step of the backtest queue: a video link
+   becomes a draft in building blocks overnight; the owner approves it on Telegram or on the Test requests admin page.
+   Token values copied from design/tokens.json for the mockup only. */
+:root,[data-theme="dark"]{--bg:#0c0f15;--s1:#11151d;--s2:#171c26;--s3:#1e2431;--rule:#1d2330;--rule-2:#2a3141;--ink:#e7eaf0;--ink-2:#a1a9b8;--ink-3:#868e9e;--accent:#8b9cff;--accent-bg:rgba(139,156,255,.12);--go:#3ccf91;--go-bg:rgba(60,207,145,.12);--stop:#f06a6a;--stop-bg:rgba(240,106,106,.12);--hold:#f2b84b;--hold-bg:rgba(242,184,75,.13);--on-accent:#0c0f15;--tg:#17212b;--tg-b:#182533}
+[data-theme="light"]{--bg:#f6f6f3;--s1:#fff;--s2:#f3f3ef;--s3:#ebebe6;--rule:#e6e5df;--rule-2:#d6d5ce;--ink:#15171c;--ink-2:#505663;--ink-3:#616670;--accent:#4f5fe8;--accent-bg:rgba(79,95,232,.09);--go:#0f744b;--go-bg:rgba(19,145,94,.09);--stop:#c02d2d;--stop-bg:rgba(210,63,63,.08);--hold:#8a5c14;--hold-bg:rgba(181,121,26,.11);--on-accent:#fff;--tg:#e7ebf0;--tg-b:#fff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:0.875rem/1.5 Geist,system-ui,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+.wrap{max-width:76rem;margin:0 auto;padding:1rem}
+h1{font-size:1.25rem;margin:0 0 .25rem}.lead{color:var(--ink-2);margin:.25rem 0 1rem}
+.seg{display:flex;flex-wrap:wrap;gap:.375rem;margin:0 0 1rem}
+.btn{border:1px solid var(--rule-2);background:var(--s1);border-radius:12px;padding:.5rem .875rem;font-weight:500;min-height:2.5rem}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+.btn.ok{background:var(--go);border-color:var(--go);color:var(--on-accent);font-weight:600}
+.btn[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.grid{display:grid;gap:1rem;grid-template-columns:minmax(0,1fr)}
+@media (min-width:62rem){.grid{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}}
+.eyebrow{font-size:.75rem;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--accent)}
+h2{margin:.25rem 0 .125rem;font-size:1.5rem;letter-spacing:-.01em}.sub{color:var(--ink-2);margin:0 0 1rem}
+.card{background:var(--s1);border:1px solid var(--rule);border-radius:16px;overflow:hidden}
+.ch{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;justify-content:space-between;padding:1rem 1.25rem;border-bottom:1px solid var(--rule);background:color-mix(in oklab,var(--s2) 50%,var(--s1))}
+.ch b{font-size:1rem}.cb{padding:1rem 1.25rem}
+.pill{display:inline-flex;align-items:center;border-radius:6px;padding:.125rem .5rem;font-size:.75rem;font-weight:500}
+.p-hold{background:var(--hold-bg);color:var(--hold)}.p-go{background:var(--go-bg);color:var(--go)}.p-acc{background:var(--accent-bg);color:var(--accent)}.p-stop{background:var(--stop-bg);color:var(--stop)}
+.m2{color:var(--ink-2)}.m3{color:var(--ink-3);font-size:.8125rem}.mono{font-family:"Geist Mono",monospace}
+.sentence{background:var(--s2);border-radius:12px;padding:.875rem 1rem;font-size:.9375rem;line-height:1.6}
+.sentence .n{font-family:"Geist Mono",monospace;background:var(--accent-bg);color:var(--accent);border-radius:5px;padding:0 .3rem}
+.blocks{display:grid;gap:.5rem;margin-top:1rem}
+.blk{display:grid;grid-template-columns:7.5rem minmax(0,1fr);gap:.25rem .75rem;align-items:start;border:1px solid var(--rule);border-radius:12px;padding:.625rem .875rem}
+@media (max-width:30rem){.blk{grid-template-columns:1fr}}
+.blk .k{font-size:.6875rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);padding-top:.15rem}
+.blk .v{display:flex;flex-wrap:wrap;gap:.375rem;align-items:center}
+.chip{display:inline-flex;gap:.25rem;align-items:center;border:1px solid var(--rule-2);background:var(--s2);border-radius:8px;padding:.125rem .5rem;font-size:.8125rem}
+.chip i{font-style:normal;color:var(--ink-3)}
+.chip.guess{border-color:var(--hold);background:var(--hold-bg)}
+.ts{font-family:"Geist Mono",monospace;font-size:.75rem;color:var(--accent)}
+.choices{margin:1rem 0 0;padding:0;list-style:none;display:grid;gap:.5rem}
+.choices li{border-left:3px solid var(--hold);background:var(--hold-bg);border-radius:6px;padding:.5rem .75rem;font-size:.8125rem}
+.acts{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1rem}
+.queue .row{display:flex;flex-wrap:wrap;gap:.25rem .75rem;justify-content:space-between;align-items:center;padding:.75rem 1.25rem;border-bottom:1px solid var(--rule)}
+.queue .row:last-child{border-bottom:0}.queue .row.on{background:var(--accent-bg)}
+/* telegram */
+.phone{max-width:22.5rem;margin:0 auto;background:var(--tg);border-radius:20px;padding:.75rem;border:1px solid var(--rule-2)}
+.bubble{background:var(--tg-b);border-radius:14px;padding:.75rem .875rem;font-size:.875rem;line-height:1.45}
+.bubble b{font-weight:600}.kb{display:grid;grid-template-columns:1fr 1fr;gap:.375rem;margin-top:.375rem}
+.kb button{border:0;border-radius:10px;padding:.5rem;background:color-mix(in oklab,var(--tg-b) 70%,var(--accent));color:var(--ink);font-size:.8125rem}
+.kb .wide{grid-column:1/-1}
+.notes{margin-top:1rem}.notes table{width:100%;border-collapse:collapse;font-size:.8125rem}
+.notes th,.notes td{text-align:left;padding:.5rem .75rem;border-bottom:1px solid var(--rule);vertical-align:top}.notes th{color:var(--ink-3);font-weight:500}
+.scroll{overflow-x:auto}.hid{display:none!important}
+</style></head><body>
+<div class="wrap">
+  <h1>Backtest queue: approving a video's rules (mockup 114)</h1>
+  <p class="lead">Overnight, Gemini reads a requested video and writes its rules in building blocks. You approve on Telegram or on the Test requests admin page. Approved drafts are tested the next night with no code.</p>
+  <div class="seg" role="group" aria-label="View">
+    <button class="btn" data-v="admin" aria-pressed="true">Admin page</button>
+    <button class="btn" data-v="tg">Telegram note</button>
+    <button class="btn" data-v="nofit">Video that doesn't fit</button>
+    <button class="btn" id="th">Light / dark</button>
+  </div>
+
+  <!-- ADMIN -->
+  <section id="admin">
+    <div class="eyebrow">Truth Lab</div>
+    <h2>Test requests</h2>
+    <p class="sub">Visitor requests, the most votes first. A draft appears the night after a request arrives.</p>
+    <div class="grid">
+      <div class="card">
+        <div class="ch"><span><b>Request #12</b> <span class="pill p-hold">Draft ready · waiting for you</span></span><span class="m3">4 votes · first asked by Ravi</span></div>
+        <div class="cb">
+          <p class="m2" style="margin-top:0">▶ <a href="#" style="color:var(--accent)">“My London Breakout Strategy (Gold)”</a> · Tradesharpe · 14:32 min</p>
+          <div class="sentence">On <span class="n">Gold 15M</span>, between <span class="n">07:00 and 10:00 London</span>, when the first 15M candle after <span class="n">08:00</span> closes <span class="n">above the Asia box high</span>, buy with a <span class="n">stop order 1 point above that candle</span>, stop <span class="n">below the candle's low</span>, target <span class="n">2 R</span>, out at <span class="n">11:00 London</span>. One trade a day.</div>
+          <div class="blocks">
+            <div class="blk"><span class="k">Market</span><span class="v"><span class="chip">Gold</span><span class="chip">15M</span><span class="chip"><i>max</i> 1 trade a day</span></span></div>
+            <div class="blk"><span class="k">When</span><span class="v"><span class="chip">07:00–10:00 London</span><span class="chip">Mon–Fri</span><span class="ts">1:05</span></span></div>
+            <div class="blk"><span class="k">Setup</span><span class="v"><span class="chip">1 · Box <i>00:00–07:00 London</i></span><span class="chip guess">2 · Break <i>close above box high</i></span><span class="ts">3:40</span></span></div>
+            <div class="blk"><span class="k">Entry</span><span class="v"><span class="chip">Stop order <i>1 pt past the candle</i></span><span class="chip"><i>valid</i> 2 candles</span><span class="ts">6:12</span></span></div>
+            <div class="blk"><span class="k">Stop</span><span class="v"><span class="chip">Beyond the break candle</span><span class="ts">6:30</span></span></div>
+            <div class="blk"><span class="k">Target</span><span class="v"><span class="chip guess">2 R</span><span class="ts">9:02</span></span></div>
+            <div class="blk"><span class="k">Exit</span><span class="v"><span class="chip guess">Out at 11:00 London</span></span></div>
+          </div>
+          <ul class="choices" aria-label="Choices made where the video is vague">
+            <li><b>Box hours:</b> the video says “the Asian range”; we used 00:00–07:00 London. <span class="m3">Change it in the block.</span></li>
+            <li><b>Target:</b> the video shows “2 to 3 R”; we used 2 R and test 3 R as a nearby version.</li>
+            <li><b>Time exit:</b> not stated; we used 11:00 London (3 hours after the open).</li>
+          </ul>
+          <div class="acts">
+            <button class="btn ok">✓ Approve and test tonight</button>
+            <button class="btn">✎ Change a block</button>
+            <button class="btn">Needs a person</button>
+            <button class="btn">Not testable as written</button>
+          </div>
+          <p class="m3" style="margin-bottom:0">Approving fixes these rules as version 0.1 before any result is seen. The rule sheet on the public page is written from these blocks, word for word.</p>
+        </div>
+      </div>
+      <div class="card queue">
+        <div class="ch"><b>Queue</b><span class="m3">5 a night at most</span></div>
+        <div class="row on"><span><b>#12</b> London breakout · <span class="m3">4 votes</span></span><span class="pill p-hold">Draft ready</span></div>
+        <div class="row"><span><b>#9</b> EMA 9/21 scalp · <span class="m3">3 votes</span></span><span class="pill p-acc">Approved · tests tonight</span></div>
+        <div class="row"><span><b>#14</b> Order-flow footprint · <span class="m3">2 votes</span></span><span class="pill p-stop">Needs a person</span></div>
+        <div class="row"><span><b>#15</b> New link · <span class="m3">1 vote</span></span><span class="pill">Draft tonight</span></div>
+        <div class="row"><span><b>#1</b> London pullback · <span class="m3">1 vote</span></span><span class="pill p-go">Tested · did not hold up</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TELEGRAM -->
+  <section id="tg" class="hid">
+    <div class="phone">
+      <div class="bubble">
+        🧪 <b>Draft rules for request #12</b> (4 votes)<br>
+        “My London Breakout Strategy (Gold)”<br><br>
+        Gold 15M, 07:00–10:00 London: first 15M close above the Asia box high after 08:00 → buy stop 1 pt above, stop below the candle, target 2 R, out 11:00.<br><br>
+        ⚠ 3 choices made where the video is vague (box hours, target, time exit).
+      </div>
+      <div class="kb">
+        <button>✅ Approve</button><button>❌ Not testable</button>
+        <button class="wide">🔎 Open the draft (admin page)</button>
+      </div>
+    </div>
+    <p class="m3" style="text-align:center">One note per draft. “Open the draft” goes to the admin page to change a block.</p>
+  </section>
+
+  <!-- NOFIT -->
+  <section id="nofit" class="hid">
+    <div class="card" style="max-width:44rem">
+      <div class="ch"><span><b>Request #14</b> <span class="pill p-stop">Needs a person</span></span><span class="m3">2 votes</span></div>
+      <div class="cb">
+        <p class="m2" style="margin-top:0">▶ “Footprint charts: how I read order flow”</p>
+        <p>The rules use something our blocks don't have yet:</p>
+        <ul class="choices"><li><b>Footprint / order-flow imbalance</b> at 3:15: needs bid/ask volume per price, which our candle data doesn't hold.</li></ul>
+        <div class="acts"><button class="btn">Write it by hand (Claude)</button><button class="btn">Not testable as written</button></div>
+        <p class="m3" style="margin-bottom:0">Visitors see “Not testable as written” with the reason, so the queue stays honest.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="notes scroll">
+    <table>
+      <tr><th>Part</th><th>What it does</th></tr>
+      <tr><td>Plain sentence</td><td>The whole rule in one line, generated from the blocks; numbers highlighted</td></tr>
+      <tr><td>Blocks</td><td>One row per rule part (our rule sheet parts), each with its numbers and the video timestamp; amber chips are choices made where the video is vague</td></tr>
+      <tr><td>Choices list</td><td>Every vague point and the number picked, so you approve them knowingly</td></tr>
+      <tr><td>Approve</td><td>Fixes the rules as version 0.1; tested the next night (fees, 1,000 random runs, sealed months, second market); page on the T40 first</td></tr>
+      <tr><td>Change a block</td><td>Opens that block's numbers on this page; the sentence updates</td></tr>
+      <tr><td>Needs a person / Not testable</td><td>Goes to Claude, or shows “Not testable as written” with the reason on the public queue</td></tr>
+    </table>
+  </div>
+</div>
+<script>
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('[data-v]').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  ['admin','tg','nofit'].forEach(id=>document.getElementById(id).classList.toggle('hid',id!==b.dataset.v));});
+document.getElementById('th').onclick=()=>{const h=document.documentElement;h.dataset.theme=h.dataset.theme==='dark'?'light':'dark'};
+</script>
+</body></html>

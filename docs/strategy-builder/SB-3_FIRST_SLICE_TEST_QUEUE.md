@@ -1,0 +1,55 @@
+# SB-3 · First slice: SB-1 strategies for the Truth Lab test queue
+
+> **Status:** PLAN, waiting on the owner (13 Dec 2026). Owner's asks that started it: "build the blocks next" (card, 13 Dec
+> 23:54 IST) and "The building block will be in laravel not in sentinel as our rule" (23:55 IST).
+> **Builds on, never changes:** SB-1 (grammar, FROZEN), SB-2 (builder UX: blocks, Vocabulary Registry §5, producers §8–9),
+> ONE_PRODUCT_PLAN (definition in the Laravel registry, evaluation in the Python engine), doc 111/113 (Truth Lab, queue).
+> **Mockup:** `docs/AiBot/TradeGenomeSentinel/mockups/114_rule_draft_approval_mockup.html` (the approval step).
+
+## 1 · Why this, not a new block format
+
+A video's rules must become something the engine runs with no hand-written code. SB-1 already is that language
+(`WHEN <conditions> DO <action> SIZED <risk> UNTIL <exit>`), SB-2 §5 already names the "blocks" (the Vocabulary
+Registry: trader phrase → IR macro) and SB-2 §9 already plans AI as a producer of the same IR ("never executed
+blind", it lands in the builder for confirmation). The Laravel `StrategyCompiler` is scaffolding (71 files, one
+NoopPass). So this slice gives SB-1 its first concrete schema and its first producer/consumer pair, which SB-1 §9
+steps 2–3 and SB-2 §11.5 ask for. No parallel copy (SC-1).
+
+## 2 · Who owns what
+
+| Piece | Owner | Where |
+|---|---|---|
+| IR v1 schema (SB-1 §6, memoryless single-object slice + SEQUENCE + Variable/SET for levels like a box) | **contract**, read by both | `contracts/strategy_ir.schema.json` |
+| Vocabulary Registry v1 (the blocks), expansion to IR, validation, plain-words sheet | **Laravel** | `app/Domain/StrategyCompiler` (Registry, a validate pass, a render pass) |
+| Rule versions (IR stored per version), drafts, approvals | **Laravel** (migration) | `strategy_versions` gains `ir` (json) + a `lab_rule_drafts` table (request, IR, choices, state) |
+| Approval screens | **Laravel** | Test requests admin page (mockup 114) |
+| Gemini draft (AI producer, SB-2 §9) | **Sentinel job** writes, **Laravel** validates | the draft is IR macros + a list of choices; invalid or unknown → needs a person |
+| Evaluating IR over candles: bench, random control, sealed months, later paper | **Sentinel** (one evaluator, same code for backtest and paper) | reuses box / sweep / FVG / CHoCH / EMA / ATR code; never a second copy |
+
+## 3 · Vocabulary Registry v1 (about 10 blocks)
+
+Box (window high/low) · Trend (swing highs/lows over a window) · Pullback (% of a range against the trend) ·
+Break (close past a level) · Sweep (past a level, close back inside) · Structure shift (close past the last swing) ·
+FVG (3-candle gap) · EMA (side or cross) · Candle (close direction, engulfing / pin / inside, multi-timeframe
+agreement) · Orders (close / limit at a level / stop past a candle, valid n bars) · Stop (candle, swing, points, ATR) ·
+Target (R, level, none) · Manage (breakeven at xR, trail, half off) · Time exit. Each is a named macro over SB-1
+primitives, expandable ("show me what this means"), with its numbers as params (SB-1 §6: optimisation = sweepable
+params, which is also what "Still fails if…" uses).
+
+## 4 · Settling SB-1 §8 for this slice
+
+1. Signal library **closed** (curated registry) — SB-1's own recommendation.
+2. Variable scope: trade + strategy owners first, schema not capped at two (SB-1 recommendation).
+3. One strategy definition: the Truth Lab tests and Austin's paper strategies use the same IR + registry; the Sentinel
+   library entry points at the Laravel version.
+4. Option-chain conditions: out of this slice (no point-in-time chain history).
+5. Execution fidelity: fees, slippage and fills stay in the evaluator (bench), never in the IR.
+
+## 5 · Order of work
+
+1. IR v1 schema + 10 blocks + validator + plain-words renderer, with SB-1 §11 strategies as acceptance tests (Laravel).
+2. Evaluator v1 in Sentinel; acceptance: london-pullback 0.1 as IR gives exactly the hand-coded bench result.
+3. Gemini emits blocks; draft → `lab_rule_drafts`; Telegram ✅ / ❌ and the admin page (after mockup 114 is approved).
+4. Approved draft → strategy version with IR → bench the next night → result page (doc 113 chain, unchanged).
+
+Out of scope: the full visual builder canvas (SB-2), user-authored macros, options, portfolios.
