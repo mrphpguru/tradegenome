@@ -57,4 +57,15 @@ class LabFaceOffTest extends TestCase
         DB::table('lab_faceoff_picks')->insert(['round' => '2026-11-01', 'pair' => 'gold-1', 'visitor' => hash_hmac('sha256', $me, (string) config('app.key')), 'pick' => 'a', 'created_at' => now()]);
         Livewire::withCookie(Visitor::COOKIE, $me)->test(FaceOff::class)->assertSee('Your points: 1 of 1');
     }
+
+    public function test_search_engines_get_a_sitemap_of_lab_pages_and_robots_points_to_it(): void
+    {
+        $this->get('/sitemap.xml')->assertOk()->assertHeader('Content-Type', 'application/xml')
+            ->assertSee(route('publiclab.faceoff'), false)->assertSee(route('publiclab.strategy', ['market' => 'gold', 'id' => 'asiafvg']), false)
+            ->assertSee(route('publiclab.learn', ['slug' => 'fvg']), false)->assertDontSee('/admin', false);
+        $this->get('/robots.txt')->assertOk()->assertSee('Sitemap: '.url('/sitemap.xml'))->assertSee('Disallow: /admin/');
+        config(['public_lab.site_only' => true]);
+        $this->get('/sitemap.xml')->assertOk();
+        $this->get('/robots.txt')->assertOk();
+    }
 }

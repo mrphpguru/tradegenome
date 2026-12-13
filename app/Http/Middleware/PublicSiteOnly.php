@@ -13,7 +13,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class PublicSiteOnly
 {
-    private const OPEN = ['lab', 'lab/*', 'livewire/*', 'up', 'login', 'logout', 'admin/system/lab-comments', 'admin/system/lab-weekly', 'admin/system/lab-requests', 'admin/system/lab-stats', 'admin/system/lab-corrections'];
+    private const OPEN = ['lab', 'lab/*', 'sitemap.xml', 'robots.txt', 'livewire/*', 'up', 'login', 'logout', 'admin/system/lab-comments', 'admin/system/lab-weekly', 'admin/system/lab-requests', 'admin/system/lab-stats', 'admin/system/lab-corrections'];
 
     public function handle(Request $request, Closure $next): Response
     {

@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $title ?? 'TradeGenome Lab' }}</title>
+    <link rel="canonical" href="{{ isset($og) ? $og['url'] : url()->current() }}">
     @isset($og)
         <meta property="og:type" content="website">
         <meta property="og:site_name" content="TradeGenome Lab">

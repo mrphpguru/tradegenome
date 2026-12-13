@@ -20,6 +20,7 @@ use App\Http\Controllers\PublicLab\LabCountController;
 use App\Http\Controllers\PublicLab\LabPictureController;
 use App\Http\Controllers\PublicLab\LabReplayController;
 use App\Http\Controllers\PublicLab\LabSessionController;
+use App\Http\Controllers\PublicLab\LabSitemapController;
 use App\Http\Controllers\StructureChartController;
 use App\Http\Middleware\CaptureFatalErrors;
 use App\Http\Middleware\CountLabView;
@@ -409,6 +410,8 @@ require __DIR__.'/auth.php';
 // Public strategy lab (doc 111): education only, read from Sentinel's published files; no sign-in. Page reads get a
 // wide per-address limit (many Indian mobile phones share one address); visitors' writes go through Livewire and are
 // limited per visitor and per address in Livewire/PublicLab/Concerns/LimitsVisitorWrites.
+Route::get('/robots.txt', fn () => response("User-agent: *\nDisallow: /admin/\nDisallow: /livewire/\nDisallow: /lab/count\n\nSitemap: ".url('/sitemap.xml')."\n", 200, ['Content-Type' => 'text/plain']))->name('publiclab.robots');
+Route::get('/sitemap.xml', LabSitemapController::class)->middleware('throttle:60,1')->name('publiclab.sitemap');
 Route::prefix('lab')->name('publiclab.')->middleware(['throttle:600,1', CountLabView::class])->group(function () {
     Route::post('/count', LabCountController::class)->middleware('throttle:60,1')->name('count');
     Route::get('/', PublicLabHome::class)->name('home');
