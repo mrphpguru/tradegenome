@@ -8,7 +8,7 @@
 <div class="space-y-6">
     <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary-600">Strategy Lab</p>
+            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary-600">Truth Lab</p>
             <h1 class="mt-1 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">Visitor stats</h1>
             <p class="mt-1 max-w-xl text-sm text-slate-500">What visitors do on the public lab. Counts only: no names, addresses or accounts. Days are in IST.</p>
         </div>

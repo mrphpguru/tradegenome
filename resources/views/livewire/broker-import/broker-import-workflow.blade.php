@@ -1,4 +1,4 @@
-<div class="mx-auto max-w-6xl space-y-6 px-4 py-6">
+<div class="space-y-6">
 
     {{-- ============================================
          Header

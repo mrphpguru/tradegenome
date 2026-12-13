@@ -8,7 +8,7 @@
 
 <div class="space-y-6">
     <div>
-        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary-600">Strategy Lab</p>
+        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary-600">Truth Lab</p>
         <h1 class="mt-1 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">Test requests</h1>
         <p class="mt-1 max-w-xl text-sm text-slate-500">What visitors asked to be tested, most votes first. Mark one tested and pick its page: that page then says "tested because N of you asked".</p>
     </div>

@@ -19,11 +19,11 @@
     };
 @endphp
 
-<div class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8 space-y-6">
+<div class="space-y-6">
 
     {{-- Sticky header: date navigation + day P&L --}}
-    <div class="sticky top-0 z-10 bg-gray-100/95 backdrop-blur py-2 -my-2">
-        <div class="flex items-center justify-between bg-white rounded-lg shadow px-4 py-3">
+    <div>
+        <div class="flex items-center justify-between rounded-2xl border border-slate-200 bg-white shadow-sm px-4 py-3">
             <div class="flex items-center gap-2">
                 <button wire:click="previousDay" class="px-2 py-1 rounded hover:bg-gray-100 text-gray-600" aria-label="Previous day">&larr;</button>
                 <div>
@@ -60,7 +60,7 @@
             return 'bg-rose-500';
         };
     @endphp
-    <section class="bg-white rounded-lg shadow">
+    <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div class="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
             <h2 class="text-sm font-semibold text-gray-700 uppercase tracking-wide">Process scorecard</h2>
             <span class="text-[11px] text-gray-400">Process quality, not P&amp;L · {{ $sc->applicableCount }} of {{ count($sc->dimensions) }} dimensions apply</span>
@@ -88,7 +88,7 @@
     </section>
 
     {{-- ============ MORNING — Preparation ============ --}}
-    <section class="bg-white rounded-lg shadow">
+    <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div class="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
             <h2 class="text-sm font-semibold text-gray-700 uppercase tracking-wide">Morning — Plan the day</h2>
             @if (session('prep-saved'))
@@ -298,7 +298,7 @@
     </section>
 
     {{-- ============ LIVE — open / planned ============ --}}
-    <section class="bg-white rounded-lg shadow">
+    <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div class="px-4 py-3 border-b border-gray-100">
             <h2 class="text-sm font-semibold text-gray-700 uppercase tracking-wide">Live — Open &amp; planned</h2>
         </div>
@@ -335,7 +335,7 @@
     </section>
 
     {{-- ============ EVENING — closed today / review ============ --}}
-    <section class="bg-white rounded-lg shadow">
+    <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div class="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
             <h2 class="text-sm font-semibold text-gray-700 uppercase tracking-wide">Evening — Review &amp; learn</h2>
             @if ($cockpit->needsReviewCount > 0)
@@ -377,7 +377,7 @@
     </section>
 
     {{-- ============ PERIODIC — trailing process snapshot ============ --}}
-    <section class="bg-white rounded-lg shadow">
+    <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div class="px-4 py-3 border-b border-gray-100">
             <h2 class="text-sm font-semibold text-gray-700 uppercase tracking-wide">Trailing 90 days</h2>
         </div>

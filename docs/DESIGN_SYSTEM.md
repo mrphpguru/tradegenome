@@ -166,6 +166,7 @@ Each step is approved by the owner before the next.
 | 20 Nov 2026 | Mockup 91 approved. The sheet never moves by itself: a ready setup or an SL / target hit lights the peek line instead (owner unsure; recommended because a moving layout can shift Close / Move SL under a finger, and Telegram + pop-ups already ring). Can become a setting | "Yes · 2 I am not sure" |
 | 20 Nov 2026 | No screen is an exception to the rules, the phone included (F8): the phone chart page gets a pull-up sheet instead of scrolling | "Phone is not exception" |
 | 20 Nov 2026 | The gallery (DS1) approved as built; the colours stay plain: one accent, green / amber / red only where they carry meaning | "Trade is storytelling and a journey, so simplicity is the best way to explain." Colour is kept for meaning, never decoration |
+| 13 Dec 2026 | Admin shell (mockup 113, approved "Build as shown"): one frame for every logged-in page (Today, Calendar, Broker import moved onto it; layouts/app + layouts/admin deleted); menu in 7 headings + folded ones; nothing fake in the frame (no always-on LIVE pill, bell dot, dead search or `#` links; "Go to a page" Ctrl K searches the menu); the public server's menu holds only the Truth Lab pages; shared buttons, inputs, labels, status badge and page header in the house style | "Admin page clean up header footer side panel etc" |
 
 ## 14 · Findings tracker
 

@@ -48,7 +48,7 @@ class LabStatsTest extends TestCase
     {
         $this->withHeaders(['User-Agent' => 'Mozilla/5.0'])->get('/lab/gold/asiafvg');
         $owner = User::factory()->create(['is_super_admin' => true]);
-        $this->actingAs($owner)->get('/admin/system/lab-stats')->assertOk()->assertSee('Lab stats')->assertSee('Asia sweep FVG 5M')->assertSee('Page views');
+        $this->actingAs($owner)->get('/admin/system/lab-stats')->assertOk()->assertSee('Visitor stats')->assertSee('Asia sweep FVG 5M')->assertSee('Page views');
         auth()->logout();
         $this->get('/admin/system/lab-stats')->assertRedirect('/login');
     }

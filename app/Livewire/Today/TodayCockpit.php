@@ -25,7 +25,7 @@ use Livewire\Component;
  * and hosts the morning-prep + trade-plan capture. Reads are assembled by
  * TodayCockpitAssembler; writes go through PreparationService.
  */
-#[Layout('layouts.app')]
+#[Layout('components.app-layout')]
 #[Title('Today')]
 class TodayCockpit extends Component
 {

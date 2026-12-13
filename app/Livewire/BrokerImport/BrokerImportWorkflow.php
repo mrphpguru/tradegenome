@@ -38,7 +38,7 @@ use Livewire\WithFileUploads;
  *
  * See docs/IMP-1_BROKER_IMPORT.md for the canonical spec.
  */
-#[Layout('layouts.app')]
+#[Layout('components.app-layout')]
 #[Title('Import broker trades')]
 class BrokerImportWorkflow extends Component
 {

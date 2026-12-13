@@ -9,7 +9,7 @@
 
 <div class="space-y-6">
     <div>
-        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary-600">Strategy Lab</p>
+        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary-600">Truth Lab</p>
         <h1 class="mt-1 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">Corrections</h1>
         <p class="mt-1 max-w-2xl text-sm text-slate-500">Visitors' rule flags and creators' page claims. Accept a flag once the rule sheet is fixed in a new version (the page then credits the visitor). Otherwise keep the rule with a short public reply.</p>
     </div>

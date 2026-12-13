@@ -27,7 +27,7 @@ use Livewire\Component;
  *
  * See docs/CAL-1A_PORTFOLIO_CALENDAR.md for the canonical spec.
  */
-#[Layout('layouts.app')]
+#[Layout('components.app-layout')]
 #[Title('Portfolio Calendar')]
 class PortfolioCalendar extends Component
 {
