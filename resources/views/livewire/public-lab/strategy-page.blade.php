@@ -58,7 +58,9 @@
 
             <div class="lab-row lab-between">
                 <x-tg.lab-tag :tag="$page->tag" :until="$page->shownUntil" />
-                @if (! $guessed)
+                @if ($page->testing())
+                    <span class="lab-badge lock">🧪 In the test queue</span>
+                @elseif (! $guessed)
                     <span class="lab-badge lock">🔒 Guess first to see the result</span>
                 @elseif ($page->verdict)
                     @php($badge = \App\Domain\PublicLab\DTOs\LabStrategyPage::badge($page->verdict))<span class="lab-badge {{ $badge['tone'] }}" title="{{ $badge['basis'] }}">{{ $badge['text'] }}</span>
@@ -77,6 +79,9 @@
                 <p class="m3 lab-asked">🗳 Tested because {{ $asked->votes }} of you asked @if ($asked->credit_name)· first asked by {{ $asked->credit_name }}@endif</p>
             @endif
 
+            @if ($page->testing())
+                <p class="lab-review" role="note">The rules below are written and fixed before the test. The test runs on our own data with fees, against random entries at the same risk, with the last months kept sealed. The result appears here whatever it shows.</p>
+            @else
             <div class="lab-stats {{ $guessed ? '' : 'locked' }}" @unless ($guessed) aria-hidden="true" @endunless>
                 <div class="lab-stat"><div class="v {{ $guessed ? (($bt->netR ?? 0) >= 0 ? 'up' : 'dn') : '' }}">{{ $guessed && $bt->netR !== null ? sprintf('%+.1f R', $bt->netR) : '±0.0 R' }}</div><div class="l">backtest, {{ $bt->trades }} trades, after fees</div></div>
                 @if ($page->randomBeatenPct !== null)
@@ -89,7 +94,14 @@
                 @else
                     <div class="lab-stat"><div class="v">{{ $guessed ? ($bt->worstLosingStreak ?? '—') : '0' }}</div><div class="l">longest losing streak</div></div>
                 @endif
-                <div class="lab-stat"><div class="v">{{ $page->paper->trades }}</div><div class="l">paper trades closed so far @if ($page->paperSince)(from {{ $page->paperSince->timezone('Asia/Kolkata')->format('j M') }})@endif</div></div>
+                @if ($page->onPaper)
+                    <div class="lab-stat"><div class="v">{{ $page->paper->trades }}</div><div class="l">paper trades closed so far @if ($page->paperSince)(from {{ $page->paperSince->timezone('Asia/Kolkata')->format('j M') }})@endif</div></div>
+                @elseif (isset($page->test['sealed']['net_r']))
+                    @php($sealed = $page->test['sealed'])
+                    <div class="lab-stat"><div class="v {{ $guessed ? (($sealed['net_r'] ?? 0) >= 0 ? 'up' : 'dn') : '' }}">{{ $guessed ? sprintf('%+.1f R', $sealed['net_r']) : '±0.0 R' }}</div><div class="l">sealed months, {{ $sealed['trades'] ?? 0 }} trades, kept unseen until the end</div></div>
+                @else
+                    <div class="lab-stat"><div class="v">—</div><div class="l">not followed on paper</div></div>
+                @endif
             </div>
 
             <div class="lab-curve {{ $guessed ? '' : 'locked' }}">
@@ -99,7 +111,7 @@
                     </svg>
                     <div class="m3">{{ $curveLabel }}</div>
                 @else
-                    <p class="lab-empty">Paper record curve: not enough data yet (n = {{ $page->paper->trades }}, need 2).</p>
+                    <p class="lab-empty">{{ $page->onPaper ? 'Paper record curve' : 'Backtest curve' }}: not enough data yet (n = {{ $page->onPaper ? $page->paper->trades : $bt->trades }}, need 2).</p>
                 @endif
             </div>
 
@@ -114,10 +126,11 @@
                 @endif
                 <button type="button" class="lab-btn" data-open="share">↗ Share</button>
             </div>
+            @endif
         </section>
 
         <div class="lab-side">
-            @if ($page->nextSession)
+            @if ($page->nextSession && $page->onPaper)
                 <section class="lab-card"><b>Next session</b> <span class="m3">{{ $page->marketName }}</span>
                     <div class="mono m2">{{ $page->nextSession->timezone('Asia/Kolkata')->format('D j M, H:i') }} IST</div>
                     <div class="m3">Its paper trade appears here {{ $page->tag->lagDays }} {{ \Illuminate\Support\Str::plural('day', $page->tag->lagDays) }} after it closes.</div>
@@ -132,10 +145,17 @@
                         <b>🖼 See the rule in {{ count($page->gallery) }} pictures</b><span>Real moments from past trades: setup, entry, exit, stop, a win and a loss</span>
                     </a>
                 @endif
-                <button type="button" class="lab-tile {{ $flagCount ? 'hot' : '' }}" data-open="rules"><b>📋 Rules we tested</b><span>{{ $page->ruleSections() ? 'Entry, stop, target, exit and risk in full' : count($page->rules).' steps' }}, fixed before testing</span>@if ($flagCount)<span class="n">{{ $flagCount }} {{ \Illuminate\Support\Str::plural('correction', $flagCount) }} under review</span>@endif</button>
+                <button type="button" class="lab-tile {{ $flagCount ? 'hot' : '' }}" data-open="rules"><b>📋 {{ $page->testing() ? 'Rules we will test' : 'Rules we tested' }}</b><span>{{ $page->ruleSections() ? 'Entry, stop, target, exit and risk in full' : count($page->rules).' steps' }}, fixed before testing</span>@if ($flagCount)<span class="n">{{ $flagCount }} {{ \Illuminate\Support\Str::plural('correction', $flagCount) }} under review</span>@endif</button>
+                @if ($page->test && $guessed && ! $page->testing())
+                    <button type="button" class="lab-tile" data-open="howtested"><b>🧪 How we tested it</b><span>{{ $page->testDates()['from']->format('M Y') }} to {{ $page->testDates()['to']->format('M Y') }} · sealed months · random control @if (! empty($page->test['second_market']))· second market @endif</span></button>
+                @endif
+                @unless ($page->testing())
                 <button type="button" class="lab-tile" data-open="backtest"><b>📈 Backtest trades</b><span>{{ count($page->backtestTrades) }} trades · {{ $withStory }} with their story on the chart</span></button>
-                <button type="button" class="lab-tile" data-open="paper"><b>📒 Paper record</b><span>n = {{ $page->paper->trades }} closed · {{ $page->tag->lagDays }} {{ \Illuminate\Support\Str::plural('day', $page->tag->lagDays) }} late</span></button>
+                @if ($page->onPaper)
+                    <button type="button" class="lab-tile" data-open="paper"><b>📒 Paper record</b><span>n = {{ $page->paper->trades }} closed · {{ $page->tag->lagDays }} {{ \Illuminate\Support\Str::plural('day', $page->tag->lagDays) }} late</span></button>
+                @endif
                 <button type="button" class="lab-tile" data-open="tests"><b>🧾 Test record</b><span>{{ count($page->evidence) }} {{ \Illuminate\Support\Str::plural('check', count($page->evidence)) }} on file</span></button>
+                @endunless
                 <button type="button" class="lab-tile" data-open="talk"><b>💬 Comments</b><span>{{ $talk['strategy'] }} on the rules · {{ $talk['trades'] }} on single trades</span></button>
                 @if ($page->whatIf && $guessed)
                     <button type="button" class="lab-tile" data-open="whatif"><b>₹ ₹1 lakh what-if</b><span>{{ \App\Domain\PublicLab\DTOs\LabStrategyPage::rupees($page->whatIf['start'] ?? 100000) }} at 1 % risk a trade, after fees · past test</span></button>
@@ -162,6 +182,7 @@
     <footer class="lab-foot">{{ $page->tag->disclaimer }} Results are past tests of the rules exactly as written here. We test rules as written, never judge people: a creator can ask us to remove their quote and link. <x-tg.lab-links /></footer>
 
     {{-- guess first (doc 111 §3.1) --}}
+    @if (! $page->testing())
     <x-tg.lab-overlay id="guess" title="Guess first: does it hold up?" kind="pop">
         @if ($guessed)
             <p>Your guess: <b>{{ $mine->holds_up ? 'it holds up' : 'it does not' }}</b>.</p>
@@ -180,6 +201,7 @@
             <div class="lab-row"><button type="button" class="lab-btn pri" wire:click="guess(true)">👍 It holds up</button><button type="button" class="lab-btn pri" wire:click="guess(false)">👎 It does not</button></div>
         @endif
     </x-tg.lab-overlay>
+    @endif
 
     {{-- ₹1 lakh what-if (owner 12 Dec 2026: start ₹1,00,000, risk 1 % of the balance a trade, after fees): numbers written by
          the publisher, the page only shows them; a past test, never a forecast --}}
@@ -274,6 +296,7 @@
     </x-tg.lab-overlay>
 
     {{-- every backtest trade (contract v3), each with its story on Sentinel's own chart when one is published --}}
+    @if (! $page->testing())
     <x-tg.lab-overlay id="backtest" title="Backtest trades ({{ count($page->backtestTrades) }})">
         @if ($page->backtestTrades === [])
             <p class="lab-empty">Not enough data yet (n = 0): the backtest trades appear with the next publish.</p>
@@ -292,8 +315,42 @@
             </tbody></table>
         @endif
     </x-tg.lab-overlay>
+    @endif
+
+    {{-- how the queue's test bench tested it (contract v9 test block) --}}
+    @if ($page->test && $guessed && ! $page->testing())
+        @php($tt = $page->test)
+        @php($td = $page->testDates())
+        @php($rr = fn ($v) => $v === null ? '—' : sprintf('%+.1f R', $v))
+        <x-tg.lab-overlay id="howtested" title="How we tested it">
+            <p class="m2">Rules fixed first, then tested once on {{ $tt['data'] ?? 'our own recorded data' }}, with fees and slippage in every trade. Past test, not a forecast.</p>
+            <div class="lab-risk">
+                <div class="lab-kv"><span class="m2">Period</span><b class="mono">{{ $td['from']->format('j M Y') }} – {{ $td['to']->format('j M Y') }}</b></div>
+                @if ($td['sealed'])
+                    <div class="lab-kv"><span class="m2">Sealed part</span><b class="mono {{ ($tt['sealed']['net_r'] ?? 0) >= 0 ? 'up' : 'dn' }}">{{ $rr($tt['sealed']['net_r'] ?? null) }}</b><span class="m3">from {{ $td['sealed']->format('j M Y') }}, kept unseen while the rules were written · {{ $tt['sealed']['trades'] ?? 0 }} trades{{ isset($tt['sealed']['win_pct']) ? ' · '.number_format($tt['sealed']['win_pct'], 0).' % won' : '' }}</span></div>
+                @endif
+                @if (isset($tt['random_beaten_pct']))
+                    <div class="lab-kv"><span class="m2">Random control</span><b class="mono">{{ number_format($tt['random_beaten_pct'], 1) }} %</b><span class="m3">of {{ number_format($tt['random_runs'] ?? 1000) }} runs of random entries at the same risk did worse</span></div>
+                @endif
+                @if (! empty($tt['second_market']))
+                    <div class="lab-kv"><span class="m2">Second market</span><b class="mono {{ ($tt['second_market']['net_r'] ?? 0) >= 0 ? 'up' : 'dn' }}">{{ $rr($tt['second_market']['net_r'] ?? null) }}</b><span class="m3">{{ $tt['second_market']['market_name'] ?? $tt['second_market']['market'] }}, same rules · {{ $tt['second_market']['trades'] ?? 0 }} trades</span></div>
+                @endif
+            </div>
+            @foreach (['by_session' => ['By session', 'session'], 'by_month' => ['By month', 'month']] as $k => [$title, $col])
+                @if (! empty($tt[$k]))
+                    <h3>{{ $title }}</h3>
+                    <table><thead><tr><th>{{ ucfirst($col) }}</th><th class="r">Trades</th><th class="r">Won</th><th class="r">Net after fees</th></tr></thead><tbody>
+                        @foreach ($tt[$k] as $row)
+                            <tr><td>{{ $row[$col] ?? $row['label'] ?? '' }}</td><td class="r mono">{{ $row['trades'] ?? 0 }}</td><td class="r mono">{{ isset($row['win_pct']) ? number_format($row['win_pct'], 0).' %' : '—' }}</td><td class="r mono {{ ($row['net_r'] ?? 0) >= 0 ? 'up' : 'dn' }}">{{ $rr($row['net_r'] ?? null) }}</td></tr>
+                        @endforeach
+                    </tbody></table>
+                @endif
+            @endforeach
+        </x-tg.lab-overlay>
+    @endif
 
     {{-- paper record --}}
+    @if ($page->onPaper && ! $page->testing())
     <x-tg.lab-overlay id="paper" title="Paper record (public, cannot be edited)">
         <div class="lab-row"><x-tg.lab-tag :tag="$page->tag" :until="$page->shownUntil" /></div>
         <p class="m2">Closed paper trades: <b>n = {{ $page->paper->trades }} so far</b>@if ($page->paper->netR !== null), {{ sprintf('%+.2f R', $page->paper->netR) }} after fees @endif. The paper record shows from its first trade, always with its count.</p>
@@ -306,8 +363,10 @@
             @endforelse
         </tbody></table>
     </x-tg.lab-overlay>
+    @endif
 
     {{-- test record (evidence lines from the strategy library) --}}
+    @if (! $page->testing())
     <x-tg.lab-overlay id="tests" title="Test record">
         @if (! $guessed)
             <p class="m2">The test record opens after your guess.</p>
@@ -326,6 +385,7 @@
             <p class="m3">Backtest: {{ $bt->trades }} trades, fees {{ $bt->feesIncluded ? 'included' : 'not included' }}@if ($bt->netPts !== null), {{ sprintf('%+.1f', $bt->netPts) }} points @endif.</p>
         @endif
     </x-tg.lab-overlay>
+    @endif
 
     @if ($page->versions !== [])
         <x-tg.lab-overlay id="versions" title="Versions (nothing is hidden)">
@@ -442,6 +502,7 @@
         </x-tg.lab-overlay>
     @endif
 
+    @if (! $page->testing())
     <x-tg.lab-overlay id="share" title="Share" kind="pop">
         @php($shareUrl = $beatCrowd ? $url.'?card=crowd' : $url)
         @php($shareText = $beatCrowd ? 'I beat the crowd on '.$page->name.'. Can you? Guess first, then see the test.' : $page->name.' · '.$page->marketName.' · tested on real data, fees included.')
@@ -467,4 +528,5 @@
         </div>
         <p class="m3">The link shows this card as its preview on WhatsApp and X. Past test, education only.</p>
     </x-tg.lab-overlay>
+    @endif
 </div>

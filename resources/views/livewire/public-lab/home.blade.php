@@ -32,10 +32,12 @@
                             <tr>
                                 <td class="lab-cover-cell">@if ($s->coverThumb)<a href="{{ route('publiclab.strategy', ['market' => $s->market, 'id' => $s->id]) }}" tabindex="-1" aria-hidden="true"><img class="lab-thumb{{ $seen ? '' : ' locked' }}" src="{{ route('publiclab.cover', ['market' => $s->market, 'id' => $s->id, 'size' => 'thumb', 'v' => $publishedAt?->getTimestamp()]) }}" width="480" height="270" loading="lazy" alt=""></a>@endif</td>
                                 <td><a href="{{ route('publiclab.strategy', ['market' => $s->market, 'id' => $s->id]) }}">{{ $s->name }}</a><br><span class="m3">{{ $s->marketLabel() }}@if ($s->timeframe) · {{ $s->timeframe }}@endif</span></td>
-                                @if ($seen)
+                                @if ($s->testing())
+                                    <td class="r" colspan="2"><span class="lab-badge lock">🧪 In the test queue</span> <span class="m3">rules fixed, result to come</span></td>
+                                @elseif ($seen)
                                     @php($badge = $s->verdict ? \App\Domain\PublicLab\DTOs\LabStrategyPage::badge($s->verdict) : null)
                                     <td class="r lab-num"><span class="lab-ph">Backtest </span><b class="mono {{ ($s->backtest->netR ?? 0) >= 0 ? 'up' : 'dn' }}">{{ $s->backtest->netR === null ? '—' : sprintf('%+.1f', $s->backtest->netR) }}</b><small> R · {{ $s->backtest->trades }} trades</small>@if ($badge)<br><span class="lab-badge {{ $badge['tone'] }}" title="{{ collect([$badge['words'], $badge['basis']])->filter()->implode(' · ') }}">{{ $badge['text'] }}</span>@endif</td>
-                                    <td class="r lab-num">@if ($s->paper->trades > 0 && $s->paper->netR !== null)<span class="lab-ph">Paper </span><b class="mono">{{ sprintf('%+.1f', $s->paper->netR) }}</b><small> R · {{ $s->paper->trades }} {{ \Illuminate\Support\Str::plural('trade', $s->paper->trades) }}</small>@else<span class="m3">Paper: no trades yet</span>@endif</td>
+                                    <td class="r lab-num">@if ($s->paper->trades > 0 && $s->paper->netR !== null)<span class="lab-ph">Paper </span><b class="mono">{{ sprintf('%+.1f', $s->paper->netR) }}</b><small> R · {{ $s->paper->trades }} {{ \Illuminate\Support\Str::plural('trade', $s->paper->trades) }}</small>@elseif (! $s->onPaper)<span class="m3">Not on paper</span>@else<span class="m3">Paper: no trades yet</span>@endif</td>
                                 @else
                                     <td class="r" colspan="2"><a class="lab-chip" href="{{ route('publiclab.strategy', ['market' => $s->market, 'id' => $s->id]) }}">🔒 Guess first</a> <span class="m3">{{ $s->backtest->trades }} trades tested</span></td>
                                 @endif

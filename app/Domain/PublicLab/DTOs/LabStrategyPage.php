@@ -52,6 +52,8 @@ final readonly class LabStrategyPage
         public ?array $risk = null,
         public ?CarbonImmutable $rulesSince = null,
         public array $concepts = [],
+        public bool $onPaper = true,
+        public ?array $test = null,
     ) {}
 
     public static function fromArray(array $a): self
@@ -96,7 +98,26 @@ final readonly class LabStrategyPage
             isset($a['risk']['trades']) ? $a['risk'] : null,
             isset($a['rules_since_ms']) ? CarbonImmutable::createFromTimestampMs((int) $a['rules_since_ms'], 'UTC') : null,
             array_values(array_filter($a['concepts'] ?? [], fn ($c) => is_string($c) && preg_match('~^[a-z0-9-]{1,40}$~', $c))),
+            (bool) ($a['on_paper'] ?? true),
+            isset($a['test']['from_ms'], $a['test']['to_ms']) ? $a['test'] : null,
         );
+    }
+
+    /** Contract v9: rules written and fixed, the queue's test not finished yet (no result on the page). */
+    public function testing(): bool
+    {
+        return $this->status === 'testing';
+    }
+
+    /** Contract v9 test block dates in IST: the whole period, and where the sealed part starts. */
+    public function testDates(): ?array
+    {
+        if ($this->test === null) {
+            return null;
+        }
+        $d = fn ($ms) => $ms === null ? null : CarbonImmutable::createFromTimestampMs((int) $ms, 'UTC')->timezone('Asia/Kolkata');
+
+        return ['from' => $d($this->test['from_ms']), 'to' => $d($this->test['to_ms']), 'sealed' => $d($this->test['sealed_from_ms'] ?? null)];
     }
 
     /** The rule sheet's parts in reading order (contract v5), with their plain headings. */

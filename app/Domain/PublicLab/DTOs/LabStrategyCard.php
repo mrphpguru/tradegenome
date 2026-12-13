@@ -18,6 +18,7 @@ final readonly class LabStrategyCard
         public ?float $randomBeatenPct = null,
         public ?string $coverThumb = null,
         public ?string $marketName = null,
+        public bool $onPaper = true,
     ) {}
 
     public static function fromArray(array $a): self
@@ -35,7 +36,14 @@ final readonly class LabStrategyCard
             isset($a['random_beaten_pct']) ? (float) $a['random_beaten_pct'] : null,
             $a['cover']['thumb'] ?? null,
             $a['market_name'] ?? null,
+            (bool) ($a['on_paper'] ?? true),
         );
+    }
+
+    /** Contract v9: rules written and fixed, the queue's test not finished yet (no result on the page). */
+    public function testing(): bool
+    {
+        return $this->status === 'testing';
     }
 
     public function marketLabel(): string
