@@ -45,6 +45,28 @@ params, which is also what "Still fails if…" uses).
 4. Option-chain conditions: out of this slice (no point-in-time chain history).
 5. Execution fidelity: fees, slippage and fills stay in the evaluator (bench), never in the IR.
 
+## 4b · Contract details agreed with the Sentinel side (13 Dec)
+
+1. **Macro kept beside its expansion.** Each block in the IR is `{macro: "fvg", params, expansion}`. The evaluator runs a
+   macro with the registered Sentinel code (one FVG definition, SC-1) and uses the primitive expansion only for logic
+   outside macros. Acceptance: one fixture where both paths give the same result.
+2. **Vocabulary as a contract file**: `contracts/strategy_vocabulary.json` (names, typed params with units and ranges,
+   plain-words template), owned by Laravel. Sentinel reads it for the Gemini prompt and for a coverage check: a macro
+   with no Sentinel implementation means needs_person, never a silent skip.
+3. **Semantics in the IR contract**, each with an example: trigger = bar close per tf; two timeframes "close together"
+   = the smaller candle that ends the bigger one, both true; SEQUENCE steps in order, each with a window (from/to or
+   within n bars), reset at the session/day boundary, one active instance; order validity in bars of the signal's tf,
+   unfilled = no trade; fill at the level, or the 1M open when it opens beyond it; stop and target in one minute = stop
+   (entry minute included); time exit at that minute's open; windows `[from, to)` in an IANA zone (DST by the zone);
+   max trades per day; a window with under 60 % of its minutes = no trade that day. Fees, slippage and the random
+   control stay in the bench.
+4. **Where it runs**: drafts, approvals, versions and IR live in the **T40 Laravel** (the registry machine, next to the
+   Gemini key, Telegram and the bench). `php artisan lab:draft-import <file>` validates a Gemini draft;
+   `php artisan lab:draft-decide <id> approve|reject|needs-person` is what the Telegram buttons call. Hetzner keeps
+   receiving published result files only. Sentinel never writes Laravel tables.
+5. **Identity**: the Sentinel registry entry points at `ir_version_id` + content hash. A stored version's IR is never
+   changed; an edit is a new version, so the bench's one-shot sealed months key on that version.
+
 ## 5 · Order of work
 
 1. IR v1 schema + 10 blocks + validator + plain-words renderer, with SB-1 §11 strategies as acceptance tests (Laravel).
