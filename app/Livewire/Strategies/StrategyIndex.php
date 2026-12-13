@@ -19,7 +19,7 @@ class StrategyIndex extends Component
 
         return view('livewire.strategies.strategy-index', [
             'strategies' => $list,
-            'statsById'  => $statsById,
+            'statsById' => $statsById,
         ]);
     }
 }

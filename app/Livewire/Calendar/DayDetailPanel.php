@@ -24,6 +24,7 @@ use Livewire\Component;
 class DayDetailPanel extends Component
 {
     public string $date = '';
+
     public ?int $strategyId = null;
 
     /** Encoded card identity: 'g:<group_id>' or 'e:<execution_id>'. */
@@ -51,12 +52,12 @@ class DayDetailPanel extends Component
 
         if ($this->selectedCardKey !== '') {
             return view('livewire.calendar.day-detail-panel', [
-                'mode'         => 'group',
-                'timezone'     => $timezone,
-                'dateLabel'    => CarbonImmutable::parse($this->date, $timezone)->format('l, M j, Y'),
-                'cards'        => [],
-                'dayPnl'       => 0.0,
-                'cardKey'      => $this->selectedCardKey,
+                'mode' => 'group',
+                'timezone' => $timezone,
+                'dateLabel' => CarbonImmutable::parse($this->date, $timezone)->format('l, M j, Y'),
+                'cards' => [],
+                'dayPnl' => 0.0,
+                'cardKey' => $this->selectedCardKey,
             ]);
         }
 
@@ -72,12 +73,12 @@ class DayDetailPanel extends Component
         }
 
         return view('livewire.calendar.day-detail-panel', [
-            'mode'      => 'day',
-            'timezone'  => $timezone,
+            'mode' => 'day',
+            'timezone' => $timezone,
             'dateLabel' => CarbonImmutable::parse($this->date, $timezone)->format('l, M j, Y'),
-            'cards'     => $cards,
-            'dayPnl'    => $dayPnl,
-            'cardKey'   => '',
+            'cards' => $cards,
+            'dayPnl' => $dayPnl,
+            'cardKey' => '',
         ]);
     }
 

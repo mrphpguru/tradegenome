@@ -8,6 +8,7 @@ use App\Domain\MarketData\Services\DataQuality;
 use App\Domain\MarketData\Services\FeedHealth;
 use App\Domain\MarketData\Services\SchedulerHealth;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
 use Livewire\Component;
 
 /**
@@ -72,7 +73,7 @@ class OpsCenter extends Component
             $snap = $quality->snapshot();
             $warns = collect($snap['checks'])->where('status', 'warn')->count();
             $status = $warns === 0 ? 'ok' : 'warn';
-            $stat = $warns === 0 ? 'All checks pass' : "{$warns} ".\Illuminate\Support\Str::plural('issue', $warns);
+            $stat = $warns === 0 ? 'All checks pass' : "{$warns} ".Str::plural('issue', $warns);
         } catch (\Throwable) {
             $status = 'down';
             $stat = 'Unavailable';
@@ -172,5 +173,4 @@ class OpsCenter extends Component
             'stat' => $stat,
         ];
     }
-
 }

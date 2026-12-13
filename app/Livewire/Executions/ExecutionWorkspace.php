@@ -81,18 +81,18 @@ class ExecutionWorkspace extends Component
             : [];
 
         return view('livewire.executions.execution-workspace', [
-            'execution'        => $execution,
-            'metrics'          => $metrics,
-            'signals'          => $signals,
-            'evidence'         => $evidence,
-            'insightCards'     => $insightCards,
-            'latestLesson'     => $this->latestLessonFor($execution),
+            'execution' => $execution,
+            'metrics' => $metrics,
+            'signals' => $signals,
+            'evidence' => $evidence,
+            'insightCards' => $insightCards,
+            'latestLesson' => $this->latestLessonFor($execution),
             'openQuantityHint' => $this->formatQty($metrics->openQuantity),
-            'isActive'         => $execution->status === ExecutionStatus::Open,
-            'isPlanned'        => $execution->status === ExecutionStatus::Planned,
-            'isClosed'         => $execution->status === ExecutionStatus::Closed,
-            'isCancelled'      => $execution->status === ExecutionStatus::Cancelled,
-            'isAbandoned'      => $execution->status === ExecutionStatus::Abandoned,
+            'isActive' => $execution->status === ExecutionStatus::Open,
+            'isPlanned' => $execution->status === ExecutionStatus::Planned,
+            'isClosed' => $execution->status === ExecutionStatus::Closed,
+            'isCancelled' => $execution->status === ExecutionStatus::Cancelled,
+            'isAbandoned' => $execution->status === ExecutionStatus::Abandoned,
         ]);
     }
 

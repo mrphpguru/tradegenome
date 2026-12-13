@@ -33,24 +33,34 @@ class QuickTradeForm extends Component
     public int $strategyId;
 
     public bool $expanded = false;
+
     public bool $advanced = false;
 
     // Required
     public string $symbol = '';
+
     public string $direction = 'long';
+
     public string $quantity = '';
+
     public string $entry_price = '';
 
     // Optional
     public ?string $stop_loss = null;
+
     public ?string $take_profit = null;
+
     public ?string $notes = null;
 
     // Advanced
     public string $market = 'other';
+
     public string $execution_environment = 'live';
+
     public string $session_type = '';
+
     public string $market_regime = '';
+
     public bool $plan_only = false;
 
     public function mount(Strategy $strategy): void
@@ -71,18 +81,18 @@ class QuickTradeForm extends Component
     protected function rules(): array
     {
         return [
-            'symbol'                => ['required', 'string', 'max:32'],
-            'direction'             => ['required', Rule::enum(Direction::class)],
-            'quantity'              => ['required', 'numeric', 'gt:0'],
-            'entry_price'           => ['required', 'numeric', 'gt:0'],
-            'stop_loss'             => ['nullable', 'numeric', 'gt:0'],
-            'take_profit'           => ['nullable', 'numeric', 'gt:0'],
-            'notes'                 => ['nullable', 'string', 'max:2000'],
-            'market'                => ['required', Rule::enum(Market::class)],
+            'symbol' => ['required', 'string', 'max:32'],
+            'direction' => ['required', Rule::enum(Direction::class)],
+            'quantity' => ['required', 'numeric', 'gt:0'],
+            'entry_price' => ['required', 'numeric', 'gt:0'],
+            'stop_loss' => ['nullable', 'numeric', 'gt:0'],
+            'take_profit' => ['nullable', 'numeric', 'gt:0'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+            'market' => ['required', Rule::enum(Market::class)],
             'execution_environment' => ['required', Rule::enum(ExecutionEnvironment::class)],
-            'session_type'          => ['nullable', Rule::enum(SessionType::class)],
-            'market_regime'         => ['nullable', Rule::enum(MarketRegime::class)],
-            'plan_only'             => ['boolean'],
+            'session_type' => ['nullable', Rule::enum(SessionType::class)],
+            'market_regime' => ['nullable', Rule::enum(MarketRegime::class)],
+            'plan_only' => ['boolean'],
         ];
     }
 
@@ -104,19 +114,19 @@ class QuickTradeForm extends Component
         $now = CarbonImmutable::now();
 
         $planData = new ExecutionPlanData(
-            userId:               auth()->id(),
-            strategyVersionId:    $activeVersion->id,
-            symbol:               strtoupper(trim($validated['symbol'])),
-            market:               Market::from($validated['market']),
-            direction:            Direction::from($validated['direction']),
-            plannedAt:            $now,
+            userId: auth()->id(),
+            strategyVersionId: $activeVersion->id,
+            symbol: strtoupper(trim($validated['symbol'])),
+            market: Market::from($validated['market']),
+            direction: Direction::from($validated['direction']),
+            plannedAt: $now,
             executionEnvironment: ExecutionEnvironment::from($validated['execution_environment']),
-            sessionType:          $validated['session_type']  ? SessionType::from($validated['session_type'])   : null,
-            marketRegime:         $validated['market_regime'] ? MarketRegime::from($validated['market_regime']) : null,
-            plannedQuantity:      (string) $validated['quantity'],
-            plannedEntry:         (string) $validated['entry_price'],
-            plannedStop:          $validated['stop_loss']   ? (string) $validated['stop_loss']   : null,
-            plannedTarget:        $validated['take_profit'] ? (string) $validated['take_profit'] : null,
+            sessionType: $validated['session_type'] ? SessionType::from($validated['session_type']) : null,
+            marketRegime: $validated['market_regime'] ? MarketRegime::from($validated['market_regime']) : null,
+            plannedQuantity: (string) $validated['quantity'],
+            plannedEntry: (string) $validated['entry_price'],
+            plannedStop: $validated['stop_loss'] ? (string) $validated['stop_loss'] : null,
+            plannedTarget: $validated['take_profit'] ? (string) $validated['take_profit'] : null,
         );
 
         if ($validated['plan_only'] ?? false) {
@@ -124,10 +134,10 @@ class QuickTradeForm extends Component
             session()->flash('status', 'Trade saved as planned. Open it from the trade detail when filled.');
         } else {
             $service->recordTrade($planData, new OpenExecutionData(
-                quantity:   (string) $validated['quantity'],
-                price:      (string) $validated['entry_price'],
+                quantity: (string) $validated['quantity'],
+                price: (string) $validated['entry_price'],
                 executedAt: $now,
-                notes:      $validated['notes'] ?: null,
+                notes: $validated['notes'] ?: null,
             ));
             session()->flash('status', 'Trade logged.');
         }
@@ -139,10 +149,10 @@ class QuickTradeForm extends Component
     {
         return view('livewire.strategies.quick-trade-form', [
             'directions' => Direction::cases(),
-            'markets'    => Market::cases(),
-            'envs'       => ExecutionEnvironment::cases(),
-            'sessions'   => SessionType::cases(),
-            'regimes'    => MarketRegime::cases(),
+            'markets' => Market::cases(),
+            'envs' => ExecutionEnvironment::cases(),
+            'sessions' => SessionType::cases(),
+            'regimes' => MarketRegime::cases(),
         ]);
     }
 }

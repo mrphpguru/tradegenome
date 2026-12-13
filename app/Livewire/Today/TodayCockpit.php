@@ -7,6 +7,7 @@ use App\Domain\Preparation\DTOs\ScenarioData;
 use App\Domain\Preparation\DTOs\TradePlanData;
 use App\Domain\Preparation\Enums\MarketBias;
 use App\Domain\Preparation\Enums\ScenarioType;
+use App\Domain\Preparation\Repositories\Contracts\PreparationRepository;
 use App\Domain\Preparation\Services\PreparationService;
 use App\Domain\Preparation\Services\TodayCockpitAssembler;
 use App\Domain\Strategy\Models\Strategy;
@@ -34,25 +35,39 @@ class TodayCockpit extends Component
 
     // --- Day prep fields ---
     public string $marketBias = '';
+
     public ?int $biasConfidence = null;
+
     public string $watchlist = '';
+
     public string $newsSummary = '';
+
     public string $notes = '';
 
     // --- New trade-plan form ---
     public string $planSymbol = '';
+
     public string $planMarket = '';
+
     public ?int $planStrategyVersionId = null;
+
     public string $planBias = '';
+
     public ?string $planSupport = null;
+
     public ?string $planResistance = null;
 
     // --- Per-plan scenario adders (keyed by plan id) ---
     public array $scenarioType = [];
+
     public array $scenarioConditions = [];
+
     public array $scenarioEntry = [];
+
     public array $scenarioStop = [];
+
     public array $scenarioTarget = [];
+
     public array $scenarioQuantity = [];
 
     public function mount(): void
@@ -72,20 +87,20 @@ class TodayCockpit extends Component
     public function savePreparation(PreparationService $service): void
     {
         $this->validate([
-            'marketBias'     => ['nullable', Rule::enum(MarketBias::class)],
+            'marketBias' => ['nullable', Rule::enum(MarketBias::class)],
             'biasConfidence' => ['nullable', 'integer', 'in:20,40,60,80,100'],
-            'newsSummary'    => ['nullable', 'string', 'max:5000'],
-            'notes'          => ['nullable', 'string', 'max:5000'],
+            'newsSummary' => ['nullable', 'string', 'max:5000'],
+            'notes' => ['nullable', 'string', 'max:5000'],
         ]);
 
         $service->savePreparation(new DailyPreparationData(
-            userId:         auth()->id(),
-            prepDate:       $this->tradingDate,
-            marketBias:     $this->marketBias === '' ? null : MarketBias::from($this->marketBias),
+            userId: auth()->id(),
+            prepDate: $this->tradingDate,
+            marketBias: $this->marketBias === '' ? null : MarketBias::from($this->marketBias),
             biasConfidence: $this->biasConfidence,
-            watchlist:      $this->parseWatchlist(),
-            newsSummary:    $this->newsSummary === '' ? null : $this->newsSummary,
-            notes:          $this->notes === '' ? null : $this->notes,
+            watchlist: $this->parseWatchlist(),
+            newsSummary: $this->newsSummary === '' ? null : $this->newsSummary,
+            notes: $this->notes === '' ? null : $this->notes,
         ));
 
         session()->flash('prep-saved', 'Preparation saved.');
@@ -94,25 +109,25 @@ class TodayCockpit extends Component
     public function addPlan(PreparationService $service): void
     {
         $this->validate([
-            'planSymbol'            => ['required', 'string', 'max:32'],
-            'planMarket'            => ['nullable', Rule::enum(Market::class)],
+            'planSymbol' => ['required', 'string', 'max:32'],
+            'planMarket' => ['nullable', Rule::enum(Market::class)],
             'planStrategyVersionId' => ['nullable', 'integer'],
-            'planBias'              => ['nullable', Rule::enum(MarketBias::class)],
-            'planSupport'           => ['nullable', 'numeric'],
-            'planResistance'        => ['nullable', 'numeric'],
+            'planBias' => ['nullable', Rule::enum(MarketBias::class)],
+            'planSupport' => ['nullable', 'numeric'],
+            'planResistance' => ['nullable', 'numeric'],
         ]);
 
         $prep = $service->findOrStartForDate(auth()->id(), $this->tradingDate);
 
         $service->addPlan(new TradePlanData(
             dailyPreparationId: $prep->id,
-            userId:             auth()->id(),
-            symbol:             $this->planSymbol,
-            market:             $this->planMarket === '' ? null : Market::from($this->planMarket),
-            strategyVersionId:  $this->resolveStrategyVersionId($this->planStrategyVersionId),
-            bias:               $this->planBias === '' ? null : MarketBias::from($this->planBias),
-            support:            $this->planSupport,
-            resistance:         $this->planResistance,
+            userId: auth()->id(),
+            symbol: $this->planSymbol,
+            market: $this->planMarket === '' ? null : Market::from($this->planMarket),
+            strategyVersionId: $this->resolveStrategyVersionId($this->planStrategyVersionId),
+            bias: $this->planBias === '' ? null : MarketBias::from($this->planBias),
+            support: $this->planSupport,
+            resistance: $this->planResistance,
         ));
 
         $this->reset('planSymbol', 'planMarket', 'planStrategyVersionId', 'planBias', 'planSupport', 'planResistance');
@@ -120,7 +135,7 @@ class TodayCockpit extends Component
 
     public function removePlan(int $planId, PreparationService $service): void
     {
-        $plan = app(\App\Domain\Preparation\Repositories\Contracts\PreparationRepository::class)
+        $plan = app(PreparationRepository::class)
             ->findPlanForUser($planId, auth()->id());
 
         if ($plan !== null) {
@@ -133,25 +148,26 @@ class TodayCockpit extends Component
         $type = $this->scenarioType[$planId] ?? '';
         if ($type === '' || ! in_array($type, array_column(ScenarioType::cases(), 'value'), true)) {
             $this->addError("scenarioType.$planId", 'Pick a scenario type.');
+
             return;
         }
 
-        $repo = app(\App\Domain\Preparation\Repositories\Contracts\PreparationRepository::class);
+        $repo = app(PreparationRepository::class);
         $plan = $repo->findPlanForUser($planId, auth()->id());
         if ($plan === null) {
             return;
         }
 
         $service->addScenario(new ScenarioData(
-            tradePlanId:     $plan->id,
-            userId:          auth()->id(),
-            type:            ScenarioType::from($type),
-            conditions:      $this->blankToNull($this->scenarioConditions[$planId] ?? null),
-            entry:           $this->blankToNull($this->scenarioEntry[$planId] ?? null),
-            stop:            $this->blankToNull($this->scenarioStop[$planId] ?? null),
-            target:          $this->blankToNull($this->scenarioTarget[$planId] ?? null),
+            tradePlanId: $plan->id,
+            userId: auth()->id(),
+            type: ScenarioType::from($type),
+            conditions: $this->blankToNull($this->scenarioConditions[$planId] ?? null),
+            entry: $this->blankToNull($this->scenarioEntry[$planId] ?? null),
+            stop: $this->blankToNull($this->scenarioStop[$planId] ?? null),
+            target: $this->blankToNull($this->scenarioTarget[$planId] ?? null),
             plannedQuantity: $this->blankToNull($this->scenarioQuantity[$planId] ?? null),
-            sortOrder:       $plan->scenarios()->count(),
+            sortOrder: $plan->scenarios()->count(),
         ));
 
         unset(
@@ -163,7 +179,7 @@ class TodayCockpit extends Component
 
     public function removeScenario(int $scenarioId, PreparationService $service): void
     {
-        $scenario = app(\App\Domain\Preparation\Repositories\Contracts\PreparationRepository::class)
+        $scenario = app(PreparationRepository::class)
             ->findScenarioForUser($scenarioId, auth()->id());
 
         if ($scenario !== null) {
@@ -200,12 +216,12 @@ class TodayCockpit extends Component
         $focused = CarbonImmutable::parse($this->tradingDate, $this->timezone());
 
         return view('livewire.today.today-cockpit', [
-            'cockpit'      => $cockpit,
-            'dateLabel'    => $focused->isoFormat('ddd, D MMM YYYY'),
-            'isToday'      => $this->tradingDate === CarbonImmutable::now($this->timezone())->format('Y-m-d'),
-            'strategies'   => $this->strategiesWithVersions(),
-            'markets'      => Market::cases(),
-            'biases'       => MarketBias::cases(),
+            'cockpit' => $cockpit,
+            'dateLabel' => $focused->isoFormat('ddd, D MMM YYYY'),
+            'isToday' => $this->tradingDate === CarbonImmutable::now($this->timezone())->format('Y-m-d'),
+            'strategies' => $this->strategiesWithVersions(),
+            'markets' => Market::cases(),
+            'biases' => MarketBias::cases(),
             'scenarioTypes' => ScenarioType::cases(),
             'confidenceOptions' => [20, 40, 60, 80, 100],
         ]);
@@ -227,6 +243,7 @@ class TodayCockpit extends Component
     private function blankToNull(?string $value): ?string
     {
         $value = $value === null ? null : trim($value);
+
         return ($value === null || $value === '') ? null : $value;
     }
 

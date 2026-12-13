@@ -17,6 +17,7 @@ class OiValidation extends Component
 {
     #[Url]
     public string $instrument = 'NIFTY';
+
     #[Url]
     public string $result = 'all'; // all | Correct | Incorrect
 

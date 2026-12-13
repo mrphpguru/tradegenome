@@ -2,7 +2,6 @@
 
 namespace App\Livewire\Executions;
 
-use App\Domain\Behavior\Enums\BehavioralSignalSeverity;
 use App\Domain\Behavior\Enums\BehavioralSignalStatus;
 use App\Domain\Behavior\Models\BehavioralSignal;
 use App\Domain\Evidence\Repositories\Contracts\EvidenceRepository;
@@ -39,20 +38,35 @@ class ExecutionReviewForm extends Component
     public int $executionId;
 
     public ?string $followed_plan = null;
+
     public ?string $would_repeat_setup = null;
+
     public ?int $confidence_before_trade = null;
+
     public ?int $confidence_after_trade = null;
+
     public ?int $execution_quality_score = null;
+
     public ?int $discipline_score = null;
+
     public ?string $dominant_emotion = null;
+
     public ?int $emotion_intensity = null;
+
     public ?string $biggest_mistake_type = null;
+
     public ?string $biggest_strength_type = null;
+
     public ?string $biggest_mistake = null;
+
     public ?string $biggest_strength = null;
+
     public ?string $lesson_learned = null;
+
     public ?string $improvement_intent = null;
+
     public ?string $freeform_reflection = null;
+
     public bool $submitted = false;
 
     /**
@@ -74,21 +88,21 @@ class ExecutionReviewForm extends Component
 
         $version = $execution->executionReview?->currentVersion;
         if ($version !== null) {
-            $this->followed_plan           = $version->followed_plan?->value;
-            $this->would_repeat_setup      = $version->would_repeat_setup?->value;
+            $this->followed_plan = $version->followed_plan?->value;
+            $this->would_repeat_setup = $version->would_repeat_setup?->value;
             $this->confidence_before_trade = $version->confidence_before_trade;
-            $this->confidence_after_trade  = $version->confidence_after_trade;
+            $this->confidence_after_trade = $version->confidence_after_trade;
             $this->execution_quality_score = $version->execution_quality_score;
-            $this->discipline_score        = $version->discipline_score;
-            $this->dominant_emotion        = $version->dominant_emotion?->value;
-            $this->emotion_intensity       = $version->emotion_intensity;
-            $this->biggest_mistake_type    = $version->biggest_mistake_type?->value;
-            $this->biggest_strength_type   = $version->biggest_strength_type?->value;
-            $this->biggest_mistake         = $version->biggest_mistake;
-            $this->biggest_strength        = $version->biggest_strength;
-            $this->lesson_learned          = $version->lesson_learned;
-            $this->improvement_intent      = $version->improvement_intent;
-            $this->freeform_reflection     = $version->freeform_reflection;
+            $this->discipline_score = $version->discipline_score;
+            $this->dominant_emotion = $version->dominant_emotion?->value;
+            $this->emotion_intensity = $version->emotion_intensity;
+            $this->biggest_mistake_type = $version->biggest_mistake_type?->value;
+            $this->biggest_strength_type = $version->biggest_strength_type?->value;
+            $this->biggest_mistake = $version->biggest_mistake;
+            $this->biggest_strength = $version->biggest_strength;
+            $this->lesson_learned = $version->lesson_learned;
+            $this->improvement_intent = $version->improvement_intent;
+            $this->freeform_reflection = $version->freeform_reflection;
 
             foreach ((array) ($version->signal_responses ?? []) as $entry) {
                 if (! is_array($entry) || ! isset($entry['signal_type'])) {
@@ -96,7 +110,7 @@ class ExecutionReviewForm extends Component
                 }
                 $this->signal_responses[(string) $entry['signal_type']] = [
                     'trader_response' => $entry['trader_response'] ?? null,
-                    'note'            => $entry['note']            ?? null,
+                    'note' => $entry['note'] ?? null,
                 ];
             }
         }
@@ -117,25 +131,25 @@ class ExecutionReviewForm extends Component
     protected function rules(): array
     {
         return [
-            'followed_plan'           => ['nullable', Rule::enum(PlanAdherenceAnswer::class)],
-            'would_repeat_setup'      => ['nullable', Rule::enum(RepeatSetupAnswer::class)],
+            'followed_plan' => ['nullable', Rule::enum(PlanAdherenceAnswer::class)],
+            'would_repeat_setup' => ['nullable', Rule::enum(RepeatSetupAnswer::class)],
             'confidence_before_trade' => ['nullable', 'integer', 'between:1,5'],
-            'confidence_after_trade'  => ['nullable', 'integer', 'between:1,5'],
+            'confidence_after_trade' => ['nullable', 'integer', 'between:1,5'],
             'execution_quality_score' => ['nullable', 'integer', 'between:1,5'],
-            'discipline_score'        => ['nullable', 'integer', 'between:1,5'],
-            'dominant_emotion'        => ['nullable', Rule::enum(ReviewEmotion::class)],
-            'emotion_intensity'       => ['nullable', 'integer', 'between:1,5'],
-            'biggest_mistake_type'    => ['nullable', Rule::enum(ReviewMistakeType::class)],
-            'biggest_strength_type'   => ['nullable', Rule::enum(ReviewStrengthType::class)],
-            'biggest_mistake'         => ['nullable', 'string', 'max:5000'],
-            'biggest_strength'        => ['nullable', 'string', 'max:5000'],
-            'lesson_learned'          => ['nullable', 'string', 'max:5000'],
-            'improvement_intent'      => ['nullable', 'string', 'max:5000'],
-            'freeform_reflection'     => ['nullable', 'string', 'max:5000'],
+            'discipline_score' => ['nullable', 'integer', 'between:1,5'],
+            'dominant_emotion' => ['nullable', Rule::enum(ReviewEmotion::class)],
+            'emotion_intensity' => ['nullable', 'integer', 'between:1,5'],
+            'biggest_mistake_type' => ['nullable', Rule::enum(ReviewMistakeType::class)],
+            'biggest_strength_type' => ['nullable', Rule::enum(ReviewStrengthType::class)],
+            'biggest_mistake' => ['nullable', 'string', 'max:5000'],
+            'biggest_strength' => ['nullable', 'string', 'max:5000'],
+            'lesson_learned' => ['nullable', 'string', 'max:5000'],
+            'improvement_intent' => ['nullable', 'string', 'max:5000'],
+            'freeform_reflection' => ['nullable', 'string', 'max:5000'],
 
-            'signal_responses'                    => ['array'],
-            'signal_responses.*.trader_response'  => ['nullable', Rule::in(['confirmed', 'rejected'])],
-            'signal_responses.*.note'             => ['nullable', 'string', 'max:1000'],
+            'signal_responses' => ['array'],
+            'signal_responses.*.trader_response' => ['nullable', Rule::in(['confirmed', 'rejected'])],
+            'signal_responses.*.note' => ['nullable', 'string', 'max:1000'],
         ];
     }
 
@@ -184,23 +198,23 @@ class ExecutionReviewForm extends Component
         abort_unless($execution->status === ExecutionStatus::Closed, 404);
 
         $action($execution, new ExecutionReviewData(
-            journalEntryId:        $execution->journalEntry?->id,
-            followedPlan:          $validated['followed_plan']      ? PlanAdherenceAnswer::from($validated['followed_plan']) : null,
-            wouldRepeatSetup:      $validated['would_repeat_setup'] ? RepeatSetupAnswer::from($validated['would_repeat_setup']) : null,
+            journalEntryId: $execution->journalEntry?->id,
+            followedPlan: $validated['followed_plan'] ? PlanAdherenceAnswer::from($validated['followed_plan']) : null,
+            wouldRepeatSetup: $validated['would_repeat_setup'] ? RepeatSetupAnswer::from($validated['would_repeat_setup']) : null,
             confidenceBeforeTrade: $validated['confidence_before_trade'],
-            confidenceAfterTrade:  $validated['confidence_after_trade'],
+            confidenceAfterTrade: $validated['confidence_after_trade'],
             executionQualityScore: $validated['execution_quality_score'],
-            disciplineScore:       $validated['discipline_score'],
-            dominantEmotion:       $validated['dominant_emotion']      ? ReviewEmotion::from($validated['dominant_emotion']) : null,
-            emotionIntensity:      $validated['emotion_intensity'],
-            biggestMistakeType:    $validated['biggest_mistake_type']  ? ReviewMistakeType::from($validated['biggest_mistake_type']) : null,
-            biggestStrengthType:   $validated['biggest_strength_type'] ? ReviewStrengthType::from($validated['biggest_strength_type']) : null,
-            signalResponses:       $this->toSignalResponseList($validated['signal_responses'] ?? []),
-            biggestMistake:        $validated['biggest_mistake']      ?: null,
-            biggestStrength:       $validated['biggest_strength']     ?: null,
-            lessonLearned:         $validated['lesson_learned']       ?: null,
-            improvementIntent:     $validated['improvement_intent']   ?: null,
-            freeformReflection:    $validated['freeform_reflection']  ?: null,
+            disciplineScore: $validated['discipline_score'],
+            dominantEmotion: $validated['dominant_emotion'] ? ReviewEmotion::from($validated['dominant_emotion']) : null,
+            emotionIntensity: $validated['emotion_intensity'],
+            biggestMistakeType: $validated['biggest_mistake_type'] ? ReviewMistakeType::from($validated['biggest_mistake_type']) : null,
+            biggestStrengthType: $validated['biggest_strength_type'] ? ReviewStrengthType::from($validated['biggest_strength_type']) : null,
+            signalResponses: $this->toSignalResponseList($validated['signal_responses'] ?? []),
+            biggestMistake: $validated['biggest_mistake'] ?: null,
+            biggestStrength: $validated['biggest_strength'] ?: null,
+            lessonLearned: $validated['lesson_learned'] ?: null,
+            improvementIntent: $validated['improvement_intent'] ?: null,
+            freeformReflection: $validated['freeform_reflection'] ?: null,
         ));
 
         $this->submitted = true;
@@ -232,23 +246,23 @@ class ExecutionReviewForm extends Component
             ->sortByDesc(fn (BehavioralSignal $s) => $s->detected_at?->getTimestamp() ?? 0)
             ->values();
 
-        $review  = $execution->executionReview;
+        $review = $execution->executionReview;
         $history = $review?->versions->sortByDesc('version_number')->values() ?? collect();
         $evidence = $evidenceRepo->forExecution($execution->id, auth()->id());
 
         return view('livewire.executions.execution-review-form', [
-            'execution'      => $execution,
-            'metrics'        => $metrics,
-            'signals'        => $signals,
-            'evidence'       => $evidence,
-            'review'         => $review,
-            'history'        => $history,
-            'isRevision'     => $review !== null && $review->status !== ExecutionReviewStatus::Draft,
-            'planAdherence'  => PlanAdherenceAnswer::cases(),
-            'repeatAnswers'  => RepeatSetupAnswer::cases(),
-            'emotions'       => ReviewEmotion::cases(),
-            'mistakeTypes'   => ReviewMistakeType::cases(),
-            'strengthTypes'  => ReviewStrengthType::cases(),
+            'execution' => $execution,
+            'metrics' => $metrics,
+            'signals' => $signals,
+            'evidence' => $evidence,
+            'review' => $review,
+            'history' => $history,
+            'isRevision' => $review !== null && $review->status !== ExecutionReviewStatus::Draft,
+            'planAdherence' => PlanAdherenceAnswer::cases(),
+            'repeatAnswers' => RepeatSetupAnswer::cases(),
+            'emotions' => ReviewEmotion::cases(),
+            'mistakeTypes' => ReviewMistakeType::cases(),
+            'strengthTypes' => ReviewStrengthType::cases(),
         ]);
     }
 
@@ -268,9 +282,9 @@ class ExecutionReviewForm extends Component
                 continue;
             }
             $list[] = [
-                'signal_type'     => (string) $signalType,
+                'signal_type' => (string) $signalType,
                 'trader_response' => (string) $response,
-                'note'            => isset($entry['note']) && $entry['note'] !== '' ? (string) $entry['note'] : null,
+                'note' => isset($entry['note']) && $entry['note'] !== '' ? (string) $entry['note'] : null,
             ];
         }
 

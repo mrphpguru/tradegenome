@@ -12,7 +12,9 @@ use App\Domain\MarketData\DTOs\OiMigrationView;
 trait RendersOiMigration
 {
     public string $sort = 'strike';
+
     public string $dir = 'asc';
+
     public string $search = '';
 
     /** @var array<int, string> */
@@ -100,8 +102,8 @@ trait RendersOiMigration
 
         return match (true) {
             $a >= 1_000_000 => number_format($v / 1_000_000, 2).'M',
-            $a >= 1_000     => number_format($v / 1_000, 1).'K',
-            default         => (string) $v,
+            $a >= 1_000 => number_format($v / 1_000, 1).'K',
+            default => (string) $v,
         };
     }
 

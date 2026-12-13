@@ -23,17 +23,25 @@ class PlanExecutionForm extends Component
     public ?int $trade_plan_id = null;
 
     public ?int $strategy_version_id = null;
+
     public string $symbol = '';
+
     public string $market = '';
+
     public string $direction = 'long';
 
     public string $execution_environment = 'live';
+
     public string $session_type = '';
+
     public string $market_regime = '';
 
     public ?string $planned_quantity = null;
+
     public ?string $planned_entry = null;
+
     public ?string $planned_stop = null;
+
     public ?string $planned_target = null;
 
     public function mount(): void
@@ -48,6 +56,7 @@ class PlanExecutionForm extends Component
     {
         if ($this->trade_plan_id === null || $this->trade_plan_id === '') {
             $this->trade_plan_id = null;
+
             return;
         }
 
@@ -65,6 +74,7 @@ class PlanExecutionForm extends Component
 
         if ($plan === null) {
             $this->trade_plan_id = null;
+
             return;
         }
 
@@ -79,8 +89,8 @@ class PlanExecutionForm extends Component
         // Carry the first scenario that carries price levels into the plan box.
         $scenario = $plan->scenarios->first(fn ($s) => $s->entry !== null);
         if ($scenario !== null) {
-            $this->planned_entry  = $this->trimDecimal($scenario->entry);
-            $this->planned_stop   = $this->trimDecimal($scenario->stop);
+            $this->planned_entry = $this->trimDecimal($scenario->entry);
+            $this->planned_stop = $this->trimDecimal($scenario->stop);
             $this->planned_target = $this->trimDecimal($scenario->target);
             if ($scenario->planned_quantity !== null) {
                 $this->planned_quantity = $this->trimDecimal($scenario->planned_quantity);
@@ -100,18 +110,18 @@ class PlanExecutionForm extends Component
     protected function rules(): array
     {
         return [
-            'trade_plan_id'         => ['nullable', 'integer'],
-            'strategy_version_id'   => ['required', 'integer', 'exists:strategy_versions,id'],
-            'symbol'                => ['required', 'string', 'max:32'],
-            'market'                => ['required', Rule::enum(Market::class)],
-            'direction'             => ['required', Rule::enum(Direction::class)],
+            'trade_plan_id' => ['nullable', 'integer'],
+            'strategy_version_id' => ['required', 'integer', 'exists:strategy_versions,id'],
+            'symbol' => ['required', 'string', 'max:32'],
+            'market' => ['required', Rule::enum(Market::class)],
+            'direction' => ['required', Rule::enum(Direction::class)],
             'execution_environment' => ['required', Rule::enum(ExecutionEnvironment::class)],
-            'session_type'          => ['nullable', Rule::enum(SessionType::class)],
-            'market_regime'         => ['nullable', Rule::enum(MarketRegime::class)],
-            'planned_quantity'      => ['nullable', 'numeric', 'gt:0'],
-            'planned_entry'         => ['nullable', 'numeric', 'gt:0'],
-            'planned_stop'          => ['nullable', 'numeric', 'gt:0'],
-            'planned_target'        => ['nullable', 'numeric', 'gt:0'],
+            'session_type' => ['nullable', Rule::enum(SessionType::class)],
+            'market_regime' => ['nullable', Rule::enum(MarketRegime::class)],
+            'planned_quantity' => ['nullable', 'numeric', 'gt:0'],
+            'planned_entry' => ['nullable', 'numeric', 'gt:0'],
+            'planned_stop' => ['nullable', 'numeric', 'gt:0'],
+            'planned_target' => ['nullable', 'numeric', 'gt:0'],
         ];
     }
 
@@ -126,20 +136,20 @@ class PlanExecutionForm extends Component
         }
 
         $execution = $service->plan(new ExecutionPlanData(
-            userId:               auth()->id(),
-            strategyVersionId:    (int) $validated['strategy_version_id'],
-            symbol:               strtoupper(trim($validated['symbol'])),
-            market:               Market::from($validated['market']),
-            direction:            Direction::from($validated['direction']),
-            plannedAt:            CarbonImmutable::now(),
+            userId: auth()->id(),
+            strategyVersionId: (int) $validated['strategy_version_id'],
+            symbol: strtoupper(trim($validated['symbol'])),
+            market: Market::from($validated['market']),
+            direction: Direction::from($validated['direction']),
+            plannedAt: CarbonImmutable::now(),
             executionEnvironment: ExecutionEnvironment::from($validated['execution_environment']),
-            sessionType:          $validated['session_type']  ? SessionType::from($validated['session_type'])   : null,
-            marketRegime:         $validated['market_regime'] ? MarketRegime::from($validated['market_regime']) : null,
-            plannedQuantity:      $validated['planned_quantity'] ? (string) $validated['planned_quantity'] : null,
-            plannedEntry:         $validated['planned_entry']    ? (string) $validated['planned_entry']    : null,
-            plannedStop:          $validated['planned_stop']     ? (string) $validated['planned_stop']     : null,
-            plannedTarget:        $validated['planned_target']   ? (string) $validated['planned_target']   : null,
-            tradePlanId:          $tradePlanId,
+            sessionType: $validated['session_type'] ? SessionType::from($validated['session_type']) : null,
+            marketRegime: $validated['market_regime'] ? MarketRegime::from($validated['market_regime']) : null,
+            plannedQuantity: $validated['planned_quantity'] ? (string) $validated['planned_quantity'] : null,
+            plannedEntry: $validated['planned_entry'] ? (string) $validated['planned_entry'] : null,
+            plannedStop: $validated['planned_stop'] ? (string) $validated['planned_stop'] : null,
+            plannedTarget: $validated['planned_target'] ? (string) $validated['planned_target'] : null,
+            tradePlanId: $tradePlanId,
         ));
 
         session()->flash('status', 'Execution planned. Open it when you fill the first leg.');
@@ -152,11 +162,11 @@ class PlanExecutionForm extends Component
 
         return view('livewire.executions.plan-execution-form', [
             'strategies' => $list,
-            'markets'    => Market::cases(),
+            'markets' => Market::cases(),
             'directions' => Direction::cases(),
-            'envs'       => ExecutionEnvironment::cases(),
-            'sessions'   => SessionType::cases(),
-            'regimes'    => MarketRegime::cases(),
+            'envs' => ExecutionEnvironment::cases(),
+            'sessions' => SessionType::cases(),
+            'regimes' => MarketRegime::cases(),
             'tradePlans' => $plans->recentPlansForUser(auth()->id()),
         ]);
     }

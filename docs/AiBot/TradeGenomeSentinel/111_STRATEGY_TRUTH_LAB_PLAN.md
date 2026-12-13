@@ -597,3 +597,21 @@ backtest rows), fees + slippage as % of the stop (from net vs gross points, else
 stop-hit % over the trades whose exit is known, the longest losing run and its R, the deepest drop from a high in R
 with how many trades it took and when it was back, average win / loss and the worst trade. Null under 5 trades. The
 page shows a ⚖️ tile after the guess and a drawer with the figures and the 1 %-risk reading of the drop.
+
+**10.11–10.14 · The four lab points, page side (13 Dec 2026, owner: "Do all end to end in one go").**
+- **Share cards:** the share sheet shows the result card (cover.og) after the guess, or the "I beat the crowd" card
+  (cover.crowd, no numbers) when the visitor's guess matched the result and under half the crowd did. Phone share sends
+  the picture itself (Web Share with a file), plus WhatsApp, X, copy link, save picture. `?card=crowd` makes the link
+  preview (og:image, twitter large image) the crowd card. Route `/lab/cover/{m}/{id}/crowd`.
+- **Would you take it? with your own stop + score:** at the pause the visitor picks ½×, as written, 1.5× or 2× the rule's
+  stop. `OwnStopOutcome` walks the replay's own 1M bars (as written = the rule's trade with fees; other stops before
+  fees, in R of the rule's risk; a wider stop that outlives the rule's stop runs to the rule's target or the last bar).
+  `lab_challenge_answers` gains stop_mult, outcome_r, rule_r (migration 2026_12_13_070000); score = right calls and the R
+  of the trades taken, shown after the story.
+- **Still fails if… / Try it yourself:** the publisher's nightly variants (RC side) fill still_fails_if and try_it; the
+  page shows the table with the rule as written first, and a 🎛 playground that looks up the tested cell (no compute).
+- **Request credit + queue:** `lab_test_requests` gains strategy_key + tested_at (migration 2026_12_13_080000). Owner
+  page `/admin/system/lab-requests` (menu "Lab test requests", open under PUBLIC_SITE_ONLY) marks a request testing /
+  tested (with its page) / not testable. The strategy page says "🗳 Tested because N of you asked · first asked by X";
+  the queue shows "Tested because you asked", each visitor's own requests with their place in the line, and the place
+  right after a request.

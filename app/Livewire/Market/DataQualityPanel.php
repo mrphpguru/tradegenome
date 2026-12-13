@@ -11,6 +11,7 @@ use Livewire\Component;
 class DataQualityPanel extends Component
 {
     public ?string $flash = null;
+
     public bool $flashOk = false;
 
     public function render(DataQuality $quality)

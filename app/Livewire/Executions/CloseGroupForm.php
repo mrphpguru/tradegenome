@@ -26,7 +26,7 @@ class CloseGroupForm extends Component
     public array $closes = [];
 
     public string $executed_at = '';
-    
+
     public bool $isOpen = false; // toggle for form visibility
 
     public function mount(ExecutionGroup $group): void
@@ -50,10 +50,10 @@ class CloseGroupForm extends Component
             'executed_at' => ['required', 'date', 'before_or_equal:now'],
             'closes.*.selected' => ['required', 'boolean'],
             'closes.*.price' => ['required_if:closes.*.selected,true', 'nullable', 'numeric', 'gt:0'],
-            'closes.*.fees'  => ['nullable', 'numeric', 'gte:0'],
+            'closes.*.fees' => ['nullable', 'numeric', 'gte:0'],
         ];
     }
-    
+
     protected function messages(): array
     {
         return [
@@ -83,20 +83,21 @@ class CloseGroupForm extends Component
                     $execution = $group->executions->firstWhere('id', $executionId);
                     if ($execution && $execution->status === ExecutionStatus::Open) {
                         $service->close($execution, new CloseExecutionData(
-                            price:       (string) $data['price'],
-                            executedAt:  $executedAt,
-                            kind:        LegKind::Exit,
-                            fees:        !empty($data['fees']) ? (string) $data['fees'] : null,
+                            price: (string) $data['price'],
+                            executedAt: $executedAt,
+                            kind: LegKind::Exit,
+                            fees: ! empty($data['fees']) ? (string) $data['fees'] : null,
                         ));
                     }
                 }
-                
-                if (!$processedAny) {
+
+                if (! $processedAny) {
                     throw new InvalidExecutionStateTransition('Please select at least one leg to close.');
                 }
             });
         } catch (InvalidExecutionStateTransition $e) {
-            $this->addError('executed_at', 'Failed to close: ' . $e->getMessage());
+            $this->addError('executed_at', 'Failed to close: '.$e->getMessage());
+
             return;
         }
 

@@ -17,10 +17,12 @@ class OiPatterns extends Component
 {
     #[Url]
     public string $instrument = '';
+
     #[Url]
     public ?string $selected = null;
 
     public string $sort = 'occurrences';
+
     public string $dir = 'desc';
 
     private const SORTABLE = ['name', 'occurrences', 'winClose', 'win30', 'avgClose', 'lastSeen'];

@@ -43,9 +43,12 @@ class LabHome extends Component
         }
         $request = $submit($this->requestUrl, Visitor::id(request()), $this->creditName ?: null);
         $this->reset('requestUrl', 'creditName');
-        $this->requestDone = $request->wasRecentlyCreated
+        $line = app(LabEngagementRepository::class)->requestQueue(500)->pluck('id')->all();
+        $at = array_search($request->id, $line, true);
+        $place = $at === false ? '' : ' It is #'.($at + 1).' in the line.';
+        $this->requestDone = ($request->wasRecentlyCreated
             ? 'Added to the queue with your vote.'
-            : 'Already in the queue: your vote is counted.';
+            : 'Already in the queue: your vote is counted.').$place;
     }
 
     public function vote(int $requestId, VoteForTestRequest $vote): void
@@ -69,6 +72,9 @@ class LabHome extends Component
             'queue' => $lab->requestQueue(),
             'voted' => $lab->votedBy(Visitor::id(request())),
             'guessed' => $lab->guessedBy(Visitor::id(request())),
+            'mine' => collect($lab->myRequests(Visitor::id(request())))->mapWithKeys(fn ($m) => [$m['request']->id => $m['position']])->all(),
+            'tested' => $lab->recentlyTested()->map(fn ($r) => ['request' => $r, 'page' => collect($all)->first(fn ($s) => $s->key() === $r->strategy_key)])
+                ->filter(fn ($t) => $t['page'] !== null)->values()->all(),
         ])->title('TradeGenome Lab: strategies tested in public');
     }
 }

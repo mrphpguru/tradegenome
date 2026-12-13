@@ -22,6 +22,7 @@ use App\Http\Controllers\StructureChartController;
 use App\Http\Middleware\CaptureFatalErrors;
 use App\Livewire\Actions\Logout;
 use App\Livewire\Admin\LabComments as LabCommentsReview;
+use App\Livewire\Admin\LabRequests;
 use App\Livewire\Admin\LabWeekly;
 use App\Livewire\Admin\MarketDataControlCenter;
 use App\Livewire\Analyst\EvidenceCard;
@@ -38,9 +39,9 @@ use App\Livewire\Market\OiValidation;
 use App\Livewire\Market\OptionChain;
 use App\Livewire\Market\PriceTerminal;
 use App\Livewire\Market\ReplayCursor;
+use App\Livewire\PublicLab\InfoPage as PublicLabInfoPage;
 use App\Livewire\PublicLab\LabHome as PublicLabHome;
 use App\Livewire\PublicLab\StrategyPage as PublicLabStrategyPage;
-use App\Livewire\PublicLab\InfoPage as PublicLabInfoPage;
 use App\Livewire\PublicLab\StrategyPictures as PublicLabStrategyPictures;
 use App\Livewire\PublicLab\TradeStory as PublicLabTradeStory;
 use Illuminate\Support\Facades\Route;
@@ -362,6 +363,7 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         // public Truth Lab comments: the owner's review (doc 111 §3.2)
         Route::get('/lab-comments', LabCommentsReview::class)->name('lab-comments');
         Route::get('/lab-weekly', LabWeekly::class)->name('lab-weekly');
+        Route::get('/lab-requests', LabRequests::class)->name('lab-requests');
     });
 
     // SMC Structure — Validation Lab (docs/smc-engine-clasic/27). Super-admin dev tool.

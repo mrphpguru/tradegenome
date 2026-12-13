@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Market;
 
+use App\Domain\MarketData\DTOs\Candle;
 use App\Domain\MarketData\Enums\Timeframe;
 use App\Domain\MarketData\Models\InstrumentMaster;
 use App\Domain\MarketData\Providers\SmartApiMarketDataProvider;
@@ -27,9 +28,13 @@ class PriceTerminal extends Component
     public const RANGES = ['1D' => 1, '1W' => 7, '1M' => 30, '3M' => 90, '1Y' => 365];
 
     public string $query = '';
+
     public ?int $instrumentId = null;
+
     public string $timeframe = 'd1';
+
     public string $range = '3M';
+
     public ?string $error = null;
 
     /** Header stats for the selected instrument (server-rendered). */
@@ -37,6 +42,7 @@ class PriceTerminal extends Component
 
     /** Candle + volume payloads for the chart (pushed to JS). */
     public array $series = [];
+
     public array $volume = [];
 
     public function mount(): void
@@ -140,7 +146,7 @@ class PriceTerminal extends Component
         $this->dispatch('chart-data', series: $series, volume: $volume);
     }
 
-    /** @param array<int, \App\Domain\MarketData\DTOs\Candle> $candles */
+    /** @param array<int, Candle> $candles */
     private function buildMeta(InstrumentMaster $row, array $candles): array
     {
         $first = $candles[0] ?? null;

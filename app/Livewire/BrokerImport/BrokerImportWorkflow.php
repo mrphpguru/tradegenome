@@ -2,6 +2,8 @@
 
 namespace App\Livewire\BrokerImport;
 
+use App\Domain\BrokerFeed\Contracts\BrokerExecutionFetcher;
+use App\Domain\BrokerFeed\Contracts\BrokerSessionProvider;
 use App\Domain\BrokerImport\Actions\ImportTradeDraftsAction;
 use App\Domain\BrokerImport\Decryption\Contracts\ContractNoteDecryptor;
 use App\Domain\BrokerImport\DTOs\CarryForwardPosition;
@@ -12,8 +14,6 @@ use App\Domain\BrokerImport\DTOs\NormalizedRow;
 use App\Domain\BrokerImport\Enums\BrokerSource;
 use App\Domain\BrokerImport\Exceptions\ContractNoteDecryptionException;
 use App\Domain\BrokerImport\Exceptions\ContractNoteParseException;
-use App\Domain\BrokerFeed\Contracts\BrokerExecutionFetcher;
-use App\Domain\BrokerFeed\Contracts\BrokerSessionProvider;
 use App\Domain\BrokerImport\Parsers\KotakNeoContractNoteParser;
 use App\Domain\BrokerImport\Parsers\KotakNeoPositionsParser;
 use App\Domain\BrokerImport\Services\FillAggregator;
@@ -22,7 +22,7 @@ use App\Domain\Execution\Enums\Direction;
 use App\Domain\Strategy\Models\Strategy;
 use App\Domain\Strategy\Models\StrategyVersion;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Str;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -48,12 +48,16 @@ class BrokerImportWorkflow extends Component
 
     // --- Upload step state -------------------------------------------------
     public string $uploadMode = 'csv';   // 'csv' (Positions) | 'pdf' (Contract note)
+
     public $csvFile = null;
+
     public string $tradingDate;
+
     public ?string $parserError = null;
 
     // --- Contract-note (PDF) upload state ----------------------------------
     public $pdfFile = null;
+
     // SECURITY: never persisted beyond the request that decrypts (see
     // parseContractNote + docs/IMP-2 §3). Bound deferred, cleared after use.
     public string $password = '';
@@ -75,6 +79,7 @@ class BrokerImportWorkflow extends Component
     // --- Compose step state ------------------------------------------------
     /** @var array<int, array{name: string, strategy_version_id: ?int, legs: array<int, array{row_index: int, direction: string}>}> */
     public array $trades = [];
+
     /** @var array<int, int> */
     public array $selectedRowIndexes = [];
 
@@ -82,14 +87,20 @@ class BrokerImportWorkflow extends Component
     // When set, identifies which trade card is currently in "create new
     // strategy" mode. Only one card can be in this state at a time.
     public ?int $creatingStrategyForTradeIndex = null;
+
     public string $newStrategyName = '';
+
     public ?string $importError = null;
 
     // --- Done step state ---------------------------------------------------
     public ?int $resultGroupCount = null;
+
     public ?int $resultExecutionCount = null;
+
     public ?int $resultLegCount = null;
+
     public ?string $resultBatchId = null;
+
     public ?string $resultPnl = null;
 
     public function mount(): void
@@ -113,7 +124,7 @@ class BrokerImportWorkflow extends Component
         $this->parserError = null;
 
         $this->validate([
-            'csvFile'     => ['required', 'file', 'mimes:csv,txt', 'max:2048'],
+            'csvFile' => ['required', 'file', 'mimes:csv,txt', 'max:2048'],
             'tradingDate' => ['required', 'date', 'before_or_equal:today'],
         ]);
 
@@ -121,6 +132,7 @@ class BrokerImportWorkflow extends Component
 
         if (! $parser->recognizes($content)) {
             $this->parserError = 'This file does not look like a Kotak Neo Positions export. Check the header row, or wait for Trade Book support in IMP-2.';
+
             return;
         }
 
@@ -129,6 +141,7 @@ class BrokerImportWorkflow extends Component
 
         if ($rows === []) {
             $this->parserError = 'The CSV parsed without errors but had no importable rows (Total / carry-forward / non-closed positions are skipped).';
+
             return;
         }
 
@@ -151,7 +164,7 @@ class BrokerImportWorkflow extends Component
         $this->crossCheck = [];
 
         $this->validate([
-            'pdfFile'  => ['required', 'file', 'mimes:pdf', 'max:10240'],
+            'pdfFile' => ['required', 'file', 'mimes:pdf', 'max:10240'],
             'password' => ['nullable', 'string', 'max:255'],
         ]);
 
@@ -159,7 +172,7 @@ class BrokerImportWorkflow extends Component
             $text = $decryptor->extractText($this->pdfFile->getRealPath(), $this->password);
             $parsed = $parser->parse($text);
             $result = $aggregator->aggregate($parsed->fills, $parsed->summary);
-        } catch (ContractNoteDecryptionException | ContractNoteParseException $e) {
+        } catch (ContractNoteDecryptionException|ContractNoteParseException $e) {
             $this->parserError = $e->getMessage();
 
             return;
@@ -188,9 +201,9 @@ class BrokerImportWorkflow extends Component
             $dedup,
         );
         $this->carryForward = array_map(fn (CarryForwardPosition $cf) => [
-            'instrument'   => $cf->instrument,
+            'instrument' => $cf->instrument,
             'net_quantity' => $cf->netQuantity,
-            'side'         => $cf->side->value,
+            'side' => $cf->side->value,
         ], $result->carryForward);
         $this->crossCheck = $result->crossCheck;
 
@@ -219,6 +232,7 @@ class BrokerImportWorkflow extends Component
 
         if (! $sessions->isConnected(auth()->id())) {
             $this->parserError = 'No connected broker. Connect a broker first — this needs a Trading API key (a Market Feeds key cannot read positions).';
+
             return;
         }
 
@@ -228,11 +242,13 @@ class BrokerImportWorkflow extends Component
             $rows = $fetcher->fetchClosedPositions(auth()->id(), $referenceDate);
         } catch (\Throwable $e) {
             $this->parserError = 'Broker fetch failed: '.$e->getMessage();
+
             return;
         }
 
         if ($rows === []) {
             $this->parserError = 'The broker returned no closed positions for '.$referenceDate->toDateString().'.';
+
             return;
         }
 
@@ -278,9 +294,9 @@ class BrokerImportWorkflow extends Component
         }
 
         $this->trades[] = [
-            'name'                => $this->defaultTradeName(),
+            'name' => $this->defaultTradeName(),
             'strategy_version_id' => null,
-            'legs'                => $legs,
+            'legs' => $legs,
         ];
         $this->selectedRowIndexes = [];
     }
@@ -303,7 +319,7 @@ class BrokerImportWorkflow extends Component
             if (count($byOpt) === 2 && isset($byOpt['CALL'], $byOpt['PUT'])) {
                 [, , $strike] = explode('|', $key);
                 $this->trades[] = [
-                    'name'                => "Synthetic {$strike}",
+                    'name' => "Synthetic {$strike}",
                     'strategy_version_id' => null,
                     'legs' => [
                         ['row_index' => $byOpt['CALL'], 'direction' => Direction::Long->value],
@@ -385,6 +401,7 @@ class BrokerImportWorkflow extends Component
         }
         if (! isset($this->trades[$this->creatingStrategyForTradeIndex])) {
             $this->cancelCreateStrategy();
+
             return;
         }
 
@@ -394,13 +411,13 @@ class BrokerImportWorkflow extends Component
 
         $strategy = Strategy::create([
             'user_id' => auth()->id(),
-            'name'    => trim($this->newStrategyName),
+            'name' => trim($this->newStrategyName),
         ]);
 
         $version = StrategyVersion::create([
-            'strategy_id'    => $strategy->id,
+            'strategy_id' => $strategy->id,
             'version_number' => 1,
-            'is_active'      => true,
+            'is_active' => true,
             'effective_from' => now(),
         ]);
 
@@ -433,6 +450,7 @@ class BrokerImportWorkflow extends Component
         foreach ($this->trades as $i => $trade) {
             if (empty($trade['strategy_version_id'])) {
                 $this->importError = "Assign a strategy to every trade card before importing — '{$trade['name']}' is missing one.";
+
                 return;
             }
         }
@@ -459,11 +477,12 @@ class BrokerImportWorkflow extends Component
                 tradingDate: CarbonImmutable::parse($this->tradingDate, 'Asia/Kolkata'),
                 source: BrokerSource::from($this->importSource),
             );
-        } catch (\Illuminate\Database\UniqueConstraintViolationException) {
+        } catch (UniqueConstraintViolationException) {
             // Backstop behind the compose-screen exclusion: a position in this
             // batch was already imported. Re-open the file to refresh which
             // rows are new.
             $this->importError = 'One or more of these positions were already imported. Re-upload the file to refresh which rows are new.';
+
             return;
         }
 
@@ -483,10 +502,10 @@ class BrokerImportWorkflow extends Component
     {
         return view('livewire.broker-import.broker-import-workflow', [
             'strategyVersions' => $this->loadStrategyVersionsForPicker(),
-            'rowClusters'      => $this->clusterRows(),
-            'assignedRowSet'   => $this->assignedRowIndexes(),
-            'newRowCount'      => $this->newRowCount(),
-            'brokerConnected'  => app(BrokerSessionProvider::class)->isConnected(auth()->id()),
+            'rowClusters' => $this->clusterRows(),
+            'assignedRowSet' => $this->assignedRowIndexes(),
+            'newRowCount' => $this->newRowCount(),
+            'brokerConnected' => app(BrokerSessionProvider::class)->isConnected(auth()->id()),
         ]);
     }
 
@@ -539,7 +558,7 @@ class BrokerImportWorkflow extends Component
             ->orderByDesc('id')
             ->get()
             ->map(fn (StrategyVersion $v) => [
-                'id'    => $v->id,
+                'id' => $v->id,
                 'label' => sprintf('%s (v%d)', $v->strategy->name, $v->version_number),
             ])
             ->all();
@@ -555,6 +574,7 @@ class BrokerImportWorkflow extends Component
             $key = $row['unparseable'] ? '__unparseable' : ($row['underlying'].' '.$row['expiry']);
             $clusters[$key][] = $index;
         }
+
         return $clusters;
     }
 
@@ -567,12 +587,14 @@ class BrokerImportWorkflow extends Component
                 $assigned[] = $leg['row_index'];
             }
         }
+
         return $assigned;
     }
 
     private function defaultTradeName(?int $atIndex = null): string
     {
         $n = $atIndex ?? count($this->trades) + 1;
+
         return "Trade #{$n}";
     }
 
@@ -583,6 +605,7 @@ class BrokerImportWorkflow extends Component
         foreach ($drafts as $draft) {
             $total = bcadd($total, $draft->netPnl(), 2);
         }
+
         return $total;
     }
 
@@ -590,25 +613,25 @@ class BrokerImportWorkflow extends Component
     private function serializeRow(NormalizedRow $row, bool $alreadyImported = false): array
     {
         return [
-            'already_imported'   => $alreadyImported,
-            'symbol_raw'         => $row->symbolRaw,
-            'underlying'         => $row->underlying,
-            'strike'             => $row->strike,
-            'opt_type'           => $row->optType,
-            'expiry'             => $row->expiry?->format('Y-m-d'),
-            'exchange'           => $row->exchange,
-            'product'            => $row->product,
-            'buy_qty'            => $row->buyQty,
-            'buy_avg_price'      => $row->buyAvgPrice,
-            'sell_qty'           => $row->sellQty,
-            'sell_avg_price'     => $row->sellAvgPrice,
-            'realized_pnl'       => $row->realizedPnl,
-            'status'             => $row->status,
-            'unparseable'        => $row->unparseable,
+            'already_imported' => $alreadyImported,
+            'symbol_raw' => $row->symbolRaw,
+            'underlying' => $row->underlying,
+            'strike' => $row->strike,
+            'opt_type' => $row->optType,
+            'expiry' => $row->expiry?->format('Y-m-d'),
+            'exchange' => $row->exchange,
+            'product' => $row->product,
+            'buy_qty' => $row->buyQty,
+            'buy_avg_price' => $row->buyAvgPrice,
+            'sell_qty' => $row->sellQty,
+            'sell_avg_price' => $row->sellAvgPrice,
+            'realized_pnl' => $row->realizedPnl,
+            'status' => $row->status,
+            'unparseable' => $row->unparseable,
             'unparseable_reason' => $row->unparseableReason,
-            'opened_at'          => $row->openedAt?->toIso8601String(),
-            'closed_at'          => $row->closedAt?->toIso8601String(),
-            'direction'          => $row->direction?->value,
+            'opened_at' => $row->openedAt?->toIso8601String(),
+            'closed_at' => $row->closedAt?->toIso8601String(),
+            'direction' => $row->direction?->value,
         ];
     }
 

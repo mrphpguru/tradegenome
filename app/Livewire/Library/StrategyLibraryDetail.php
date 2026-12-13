@@ -7,6 +7,7 @@ use App\Domain\Validation\Library\Catalog\CatalogQuery;
 use App\Domain\Validation\Library\DTOs\OscillatorDiagram;
 use App\Domain\Validation\Library\DTOs\PayoffDiagram;
 use App\Domain\Validation\Library\DTOs\SetupDiagram;
+use App\Domain\Validation\Library\Learning\LearningAssetService;
 use App\Domain\Validation\Models\StrategyDefinition;
 use App\Domain\Validation\Process\DTOs\StrategyProcess;
 use App\Domain\Validation\Process\Enums\StepKind;
@@ -48,7 +49,7 @@ class StrategyLibraryDetail extends Component
             : $this->redirectRoute('lab.build', ['strategy' => $clone->id], navigate: true);
     }
 
-    public function render(CatalogQuery $catalog, StrategyNarrator $narrator, ProcessNarrator $processNarrator, \App\Domain\Validation\Library\Learning\LearningAssetService $learning)
+    public function render(CatalogQuery $catalog, StrategyNarrator $narrator, ProcessNarrator $processNarrator, LearningAssetService $learning)
     {
         $entry = $catalog->find($this->strategy);
         $type = $entry->profile->illustrationType();

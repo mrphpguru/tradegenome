@@ -102,6 +102,7 @@ class StrategyPage extends Component
             'beatCrowd' => $right === true && $crowdRight !== null && $crowdRight < 50 && ! empty($page->cover['crowd']),
             'flags' => $lab->flags($page->key()),
             'talk' => $lab->commentCounts($page->key()),
+            'asked' => $lab->requestFor($page->key()),
             'curve' => $page->equityCurve
                 ? self::line(array_map(fn ($p) => (float) $p[1], $page->equityCurve['points'] ?? []))
                 : self::curve(array_map(fn ($t) => $t->r ?? 0.0, $page->paperTrades)),

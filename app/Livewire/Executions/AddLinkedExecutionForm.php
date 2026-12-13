@@ -30,17 +30,23 @@ class AddLinkedExecutionForm extends Component
     public bool $expanded = false;
 
     public string $symbol = '';
+
     public string $market = '';
+
     public string $direction = 'long';
+
     public ?string $planned_quantity = null;
+
     public ?string $planned_entry = null;
+
     public ?string $planned_stop = null;
+
     public ?string $planned_target = null;
 
     public function mount(StrategyExecution $execution): void
     {
         $this->sourceExecutionId = $execution->id;
-        $this->market            = $execution->market->value;
+        $this->market = $execution->market->value;
     }
 
     public function toggle(): void
@@ -51,13 +57,13 @@ class AddLinkedExecutionForm extends Component
     protected function rules(): array
     {
         return [
-            'symbol'           => ['required', 'string', 'max:32'],
-            'market'           => ['required', Rule::enum(Market::class)],
-            'direction'        => ['required', Rule::enum(Direction::class)],
+            'symbol' => ['required', 'string', 'max:32'],
+            'market' => ['required', Rule::enum(Market::class)],
+            'direction' => ['required', Rule::enum(Direction::class)],
             'planned_quantity' => ['nullable', 'numeric', 'gt:0'],
-            'planned_entry'    => ['nullable', 'numeric', 'gt:0'],
-            'planned_stop'     => ['nullable', 'numeric', 'gt:0'],
-            'planned_target'   => ['nullable', 'numeric', 'gt:0'],
+            'planned_entry' => ['nullable', 'numeric', 'gt:0'],
+            'planned_stop' => ['nullable', 'numeric', 'gt:0'],
+            'planned_target' => ['nullable', 'numeric', 'gt:0'],
         ];
     }
 
@@ -70,19 +76,19 @@ class AddLinkedExecutionForm extends Component
         $this->authorize('update', $source);
 
         $sibling = $service->addLinkedExecution($source, new ExecutionPlanData(
-            userId:            $source->user_id,
+            userId: $source->user_id,
             strategyVersionId: $source->strategy_version_id,
-            symbol:            strtoupper(trim($validated['symbol'])),
-            market:            Market::from($validated['market']),
-            direction:         Direction::from($validated['direction']),
-            plannedAt:         CarbonImmutable::now(),
+            symbol: strtoupper(trim($validated['symbol'])),
+            market: Market::from($validated['market']),
+            direction: Direction::from($validated['direction']),
+            plannedAt: CarbonImmutable::now(),
             executionEnvironment: $source->execution_environment,
-            sessionType:       $source->session_type,
-            marketRegime:      $source->market_regime,
-            plannedQuantity:   $validated['planned_quantity'] ? (string) $validated['planned_quantity'] : null,
-            plannedEntry:      $validated['planned_entry']    ? (string) $validated['planned_entry']    : null,
-            plannedStop:       $validated['planned_stop']     ? (string) $validated['planned_stop']     : null,
-            plannedTarget:     $validated['planned_target']   ? (string) $validated['planned_target']   : null,
+            sessionType: $source->session_type,
+            marketRegime: $source->market_regime,
+            plannedQuantity: $validated['planned_quantity'] ? (string) $validated['planned_quantity'] : null,
+            plannedEntry: $validated['planned_entry'] ? (string) $validated['planned_entry'] : null,
+            plannedStop: $validated['planned_stop'] ? (string) $validated['planned_stop'] : null,
+            plannedTarget: $validated['planned_target'] ? (string) $validated['planned_target'] : null,
         ));
 
         session()->flash('status', 'Linked position added to the group.');
@@ -92,7 +98,7 @@ class AddLinkedExecutionForm extends Component
     public function render()
     {
         return view('livewire.executions.add-linked-execution-form', [
-            'markets'    => Market::cases(),
+            'markets' => Market::cases(),
             'directions' => Direction::cases(),
         ]);
     }

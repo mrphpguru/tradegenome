@@ -10,6 +10,7 @@ use App\Domain\Validation\DTOs\SimulationReport;
 use App\Domain\Validation\Inspector\DefinitionToDraft;
 use App\Domain\Validation\Inspector\InspectableTrade;
 use App\Domain\Validation\Inspector\TradeInspectorAssembler;
+use App\Domain\Validation\Inspector\TradeInspectorView;
 use App\Domain\Validation\Models\StrategyBacktest;
 use App\Domain\Validation\Models\StrategyDefinition;
 use App\Domain\Validation\Services\LabBacktestService;
@@ -31,22 +32,32 @@ class BacktestWorkspace extends Component
     public StrategyDefinition $strategy;
 
     public string $from = '';
+
     public string $to = '';
+
     public string $granularity = 'm1';
+
     public float $capital = 100000;
+
     public float $brokerage = 20;
+
     public float $exchangeBps = 0.5;
+
     public float $sttBps = 1.25;
+
     public float $slippageBps = 1.0;
 
     public bool $hasRun = false;
+
     public ?string $error = null;
 
     /** Cache key of the last completed run — so opening/navigating a trade never re-runs the backtest. */
     public ?string $runKey = null;
 
     public string $filter = 'all';
+
     public bool $inspectOpen = false;
+
     public int $cursor = 0;
 
     private const CACHE_TTL = 1800; // 30 min
@@ -273,7 +284,7 @@ class BacktestWorkspace extends Component
      * @param  array<int, float>  $pnlPts
      * @return array{trades:int,wins:int,losses:int,totalPts:float,grossRs:float,netRs:float,costsRs:float}
      */
-    private function tableFooter(\App\Domain\Validation\DTOs\LabBacktestResult $result, array $pnlPts): array
+    private function tableFooter(LabBacktestResult $result, array $pnlPts): array
     {
         $sim = $result->simulation;
 
@@ -295,7 +306,7 @@ class BacktestWorkspace extends Component
      *
      * @return array<int, float>
      */
-    private function pnlPoints(\App\Domain\Validation\DTOs\LabBacktestResult $result): array
+    private function pnlPoints(LabBacktestResult $result): array
     {
         $out = [];
         foreach ($result->report->outcomes as $i => $o) {
@@ -317,7 +328,7 @@ class BacktestWorkspace extends Component
      *
      * @return array<int, array<int, array{qty:string,exitAt:string,exitPrice:string,pnl:string,reason:string}>>
      */
-    private function legRows(\App\Domain\Validation\DTOs\LabBacktestResult $result): array
+    private function legRows(LabBacktestResult $result): array
     {
         if ($result->positionPlan === null) {
             return [];
@@ -347,7 +358,7 @@ class BacktestWorkspace extends Component
      *
      * @return array{entry:string,partial:?string,runner:string}|null
      */
-    private function positionCard(\App\Domain\Validation\DTOs\LabBacktestResult $result): ?array
+    private function positionCard(LabBacktestResult $result): ?array
     {
         $plan = $result->positionPlan;
         if ($plan === null) {
@@ -396,7 +407,7 @@ class BacktestWorkspace extends Component
     }
 
     /** Assemble the inspector modal for the trade at the current cursor within the filtered set. */
-    private function inspectorView(LabBacktestResult $result, array $filtered, TradeInspectorAssembler $assembler): ?\App\Domain\Validation\Inspector\TradeInspectorView
+    private function inspectorView(LabBacktestResult $result, array $filtered, TradeInspectorAssembler $assembler): ?TradeInspectorView
     {
         if ($filtered === []) {
             return null;

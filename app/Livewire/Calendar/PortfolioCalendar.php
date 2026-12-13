@@ -2,15 +2,16 @@
 
 namespace App\Livewire\Calendar;
 
-use App\Domain\Analytics\DTOs\CalendarDay;
 use App\Domain\Analytics\DTOs\Period;
 use App\Domain\Analytics\DTOs\Scope;
 use App\Domain\Analytics\Enums\PeriodGranularity;
+use App\Domain\Analytics\Reports\PortfolioCalendarReport;
 use App\Domain\Analytics\Services\AnalyticsService;
 use App\Domain\Execution\Enums\ExecutionStatus;
 use App\Domain\Execution\Models\StrategyExecution;
 use App\Domain\Strategy\Models\Strategy;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
@@ -100,10 +101,10 @@ class PortfolioCalendar extends Component
         $monthEnd = $focusedStart->addMonth();
 
         $period = new Period(
-            start:       $focusedStart,
-            end:         $monthEnd,
+            start: $focusedStart,
+            end: $monthEnd,
             granularity: PeriodGranularity::Month,
-            label:       $focusedStart->format('F Y'),
+            label: $focusedStart->format('F Y'),
         );
 
         $scope = $this->buildScope();
@@ -114,20 +115,20 @@ class PortfolioCalendar extends Component
             $timezone,
         );
 
-        $report = app(\App\Domain\Analytics\Reports\PortfolioCalendarReport::class);
+        $report = app(PortfolioCalendarReport::class);
         $weeks = $report->weeklyProjection($result, $timezone);
 
         $today = CarbonImmutable::now($timezone)->format('Y-m-d');
 
         return view('livewire.calendar.portfolio-calendar', [
-            'result'           => $result,
-            'weeks'            => $weeks,
-            'focusedStart'     => $focusedStart,
-            'today'            => $today,
-            'previousLabel'    => $focusedStart->subMonth()->format('M Y'),
-            'nextLabel'        => $focusedStart->addMonth()->format('M Y'),
-            'monthLabel'       => $focusedStart->format('F Y'),
-            'strategies'       => $this->loadStrategies(),
+            'result' => $result,
+            'weeks' => $weeks,
+            'focusedStart' => $focusedStart,
+            'today' => $today,
+            'previousLabel' => $focusedStart->subMonth()->format('M Y'),
+            'nextLabel' => $focusedStart->addMonth()->format('M Y'),
+            'monthLabel' => $focusedStart->format('F Y'),
+            'strategies' => $this->loadStrategies(),
             'selectedStrategy' => $this->selectedStrategyId
                 ? Strategy::where('user_id', auth()->id())->find($this->selectedStrategyId)
                 : null,
@@ -137,13 +138,13 @@ class PortfolioCalendar extends Component
     private function buildScope(): Scope
     {
         return new Scope(
-            userId:     auth()->id(),
+            userId: auth()->id(),
             strategyId: $this->selectedStrategyId,
         );
     }
 
     /**
-     * @return \Illuminate\Support\Collection<int, Strategy>
+     * @return Collection<int, Strategy>
      */
     private function loadStrategies()
     {
@@ -166,12 +167,14 @@ class PortfolioCalendar extends Component
         if ($abs >= 1_000) {
             return number_format($abs / 1_000, 1).'k';
         }
+
         return number_format($abs, 0);
     }
 
     private function focusedMonthStart(): CarbonImmutable
     {
         $tz = $this->timezone();
+
         return CarbonImmutable::createFromFormat('Y-m', $this->focusedMonth, $tz)
             ->startOfMonth();
     }

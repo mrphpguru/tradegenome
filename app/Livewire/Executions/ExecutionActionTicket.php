@@ -39,9 +39,13 @@ class ExecutionActionTicket extends Component
     public string $openQuantityHint = '';
 
     public string $quantity = '';
+
     public string $price = '';
+
     public string $executed_at = '';
+
     public ?string $fees = null;
+
     public ?string $notes = null;
 
     public function mount(StrategyExecution $execution, string $openQuantityHint = ''): void
@@ -54,26 +58,26 @@ class ExecutionActionTicket extends Component
     public function scaleIn(ExecutionService $service, StrategyExecutionRepository $repo): void
     {
         $validated = $this->validate([
-            'quantity'    => ['required', 'numeric', 'gt:0'],
-            'price'       => ['required', 'numeric', 'gt:0'],
+            'quantity' => ['required', 'numeric', 'gt:0'],
+            'price' => ['required', 'numeric', 'gt:0'],
             'executed_at' => ['required', 'date', 'before_or_equal:now'],
-            'fees'        => ['nullable', 'numeric', 'gte:0'],
-            'notes'       => ['nullable', 'string', 'max:255'],
+            'fees' => ['nullable', 'numeric', 'gte:0'],
+            'notes' => ['nullable', 'string', 'max:255'],
         ]);
 
         $execution = $this->resolveExecution($repo);
 
         try {
             $service->addLeg($execution, new AddLegData(
-                kind:       LegKind::ScaleIn,
-                side:       $execution->direction === Direction::Long ? LegSide::Buy : LegSide::Sell,
-                quantity:   (string) $validated['quantity'],
-                price:      (string) $validated['price'],
+                kind: LegKind::ScaleIn,
+                side: $execution->direction === Direction::Long ? LegSide::Buy : LegSide::Sell,
+                quantity: (string) $validated['quantity'],
+                price: (string) $validated['price'],
                 executedAt: CarbonImmutable::parse($validated['executed_at']),
-                fees:       $this->normalizedFees($validated['fees']),
-                notes:      $validated['notes'] ?: null,
+                fees: $this->normalizedFees($validated['fees']),
+                notes: $validated['notes'] ?: null,
             ));
-        } catch (InvalidExecutionStateTransition | DomainException $e) {
+        } catch (InvalidExecutionStateTransition|DomainException $e) {
             $this->recordFailure('scale_in', $e, 'quantity');
             $this->addError('quantity', $e->getMessage());
 
@@ -87,26 +91,26 @@ class ExecutionActionTicket extends Component
     public function partialExit(ExecutionService $service, StrategyExecutionRepository $repo): void
     {
         $validated = $this->validate([
-            'quantity'    => ['required', 'numeric', 'gt:0'],
-            'price'       => ['required', 'numeric', 'gt:0'],
+            'quantity' => ['required', 'numeric', 'gt:0'],
+            'price' => ['required', 'numeric', 'gt:0'],
             'executed_at' => ['required', 'date', 'before_or_equal:now'],
-            'fees'        => ['nullable', 'numeric', 'gte:0'],
-            'notes'       => ['nullable', 'string', 'max:255'],
+            'fees' => ['nullable', 'numeric', 'gte:0'],
+            'notes' => ['nullable', 'string', 'max:255'],
         ]);
 
         $execution = $this->resolveExecution($repo);
 
         try {
             $service->addLeg($execution, new AddLegData(
-                kind:       LegKind::PartialExit,
-                side:       $execution->direction === Direction::Long ? LegSide::Sell : LegSide::Buy,
-                quantity:   (string) $validated['quantity'],
-                price:      (string) $validated['price'],
+                kind: LegKind::PartialExit,
+                side: $execution->direction === Direction::Long ? LegSide::Sell : LegSide::Buy,
+                quantity: (string) $validated['quantity'],
+                price: (string) $validated['price'],
                 executedAt: CarbonImmutable::parse($validated['executed_at']),
-                fees:       $this->normalizedFees($validated['fees']),
-                notes:      $validated['notes'] ?: null,
+                fees: $this->normalizedFees($validated['fees']),
+                notes: $validated['notes'] ?: null,
             ));
-        } catch (InvalidExecutionStateTransition | DomainException $e) {
+        } catch (InvalidExecutionStateTransition|DomainException $e) {
             $this->recordFailure('partial_exit', $e, 'quantity');
             $this->addError('quantity', $e->getMessage());
 
@@ -122,23 +126,23 @@ class ExecutionActionTicket extends Component
         // Close Remaining intentionally ignores the quantity input — it always
         // closes whatever is left open at the given price.
         $validated = $this->validate([
-            'price'       => ['required', 'numeric', 'gt:0'],
+            'price' => ['required', 'numeric', 'gt:0'],
             'executed_at' => ['required', 'date', 'before_or_equal:now'],
-            'fees'        => ['nullable', 'numeric', 'gte:0'],
-            'notes'       => ['nullable', 'string', 'max:255'],
+            'fees' => ['nullable', 'numeric', 'gte:0'],
+            'notes' => ['nullable', 'string', 'max:255'],
         ]);
 
         $execution = $this->resolveExecution($repo);
 
         try {
             $service->close($execution, new CloseExecutionData(
-                price:      (string) $validated['price'],
+                price: (string) $validated['price'],
                 executedAt: CarbonImmutable::parse($validated['executed_at']),
-                kind:       LegKind::Exit,
-                fees:       $this->normalizedFees($validated['fees']),
-                notes:      $validated['notes'] ?: null,
+                kind: LegKind::Exit,
+                fees: $this->normalizedFees($validated['fees']),
+                notes: $validated['notes'] ?: null,
             ));
-        } catch (InvalidExecutionStateTransition | DomainException $e) {
+        } catch (InvalidExecutionStateTransition|DomainException $e) {
             $this->recordFailure('close_remaining', $e, 'price');
             $this->addError('price', $e->getMessage());
 
@@ -192,10 +196,10 @@ class ExecutionActionTicket extends Component
             auth()->id(),
             null,
             [
-                'verb'             => $verb,
-                'error'            => class_basename($e),
-                'field'            => $field,
-                'execution_id'     => $this->executionId,
+                'verb' => $verb,
+                'error' => class_basename($e),
+                'field' => $field,
+                'execution_id' => $this->executionId,
             ],
         );
     }

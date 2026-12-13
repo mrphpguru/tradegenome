@@ -14,6 +14,7 @@ use Livewire\Component;
 class CandleMonitor extends Component
 {
     public ?string $flash = null;
+
     public bool $flashOk = false;
 
     private function flashMessage(string $message, bool $ok): void

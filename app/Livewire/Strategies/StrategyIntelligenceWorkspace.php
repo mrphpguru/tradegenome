@@ -53,22 +53,22 @@ class StrategyIntelligenceWorkspace extends Component
         $timezone = auth()->user()->timezone ?? 'Asia/Kolkata';
 
         $period = match ($this->selectedPeriod) {
-            'today'   => $periodFactory->today($timezone),
-            'week'    => $periodFactory->thisWeek($timezone),
+            'today' => $periodFactory->today($timezone),
+            'week' => $periodFactory->thisWeek($timezone),
             'quarter' => $periodFactory->thisQuarter($timezone),
-            'year'    => $periodFactory->lastNDays(365, $timezone),
-            default   => $periodFactory->thisMonth($timezone),
+            'year' => $periodFactory->lastNDays(365, $timezone),
+            default => $periodFactory->thisMonth($timezone),
         };
 
         $scope = new Scope(
-            userId:     auth()->id(),
+            userId: auth()->id(),
             strategyId: $this->strategyId,
         );
 
-        $health           = $analytics->outcomeBaseline($period, $scope);
-        $signalReport     = $analytics->signalCorrelation($period, $scope);
+        $health = $analytics->outcomeBaseline($period, $scope);
+        $signalReport = $analytics->signalCorrelation($period, $scope);
         $operationalState = $executionRepo->operationalStateForStrategy($this->strategyId);
-        $recentTrades     = $executionRepo->recentForStrategy($this->strategyId, 10);
+        $recentTrades = $executionRepo->recentForStrategy($this->strategyId, 10);
 
         $periodPnlRow = StrategyExecution::query()
             ->join('strategy_versions', 'strategy_executions.strategy_version_id', '=', 'strategy_versions.id')
@@ -94,15 +94,15 @@ class StrategyIntelligenceWorkspace extends Component
         $activeVersion = $strategy->versions->firstWhere('is_active', true);
 
         return view('livewire.strategies.strategy-intelligence-workspace', [
-            'strategy'         => $strategy,
-            'activeVersion'    => $activeVersion,
-            'period'           => $period,
-            'health'           => $health,
-            'signalReport'     => $signalReport,
+            'strategy' => $strategy,
+            'activeVersion' => $activeVersion,
+            'period' => $period,
+            'health' => $health,
+            'signalReport' => $signalReport,
             'operationalState' => $operationalState,
-            'periodPnl'        => $periodPnl,
-            'recentTrades'     => $recentTrades,
-            'recentReviews'    => $recentReviews,
+            'periodPnl' => $periodPnl,
+            'recentTrades' => $recentTrades,
+            'recentReviews' => $recentReviews,
         ]);
     }
 }

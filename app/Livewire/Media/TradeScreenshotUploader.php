@@ -18,6 +18,7 @@ class TradeScreenshotUploader extends Component
     public int $tradeId;
 
     public $upload = null;
+
     public ?string $caption = null;
 
     public function mount(Trade $trade): void
@@ -28,7 +29,7 @@ class TradeScreenshotUploader extends Component
     protected function rules(): array
     {
         return [
-            'upload'  => ['required', 'image', 'max:5120', 'mimes:jpg,jpeg,png,webp'],
+            'upload' => ['required', 'image', 'max:5120', 'mimes:jpg,jpeg,png,webp'],
             'caption' => ['nullable', 'string', 'max:255'],
         ];
     }
@@ -39,8 +40,8 @@ class TradeScreenshotUploader extends Component
 
         $service->upload(new ScreenshotUploadData(
             tradeId: $this->tradeId,
-            userId:  auth()->id(),
-            file:    $this->upload,
+            userId: auth()->id(),
+            file: $this->upload,
             caption: $this->caption ?: null,
         ));
 

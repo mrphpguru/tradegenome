@@ -14,6 +14,7 @@ use Livewire\Component;
 class PendingFeesForm extends Component
 {
     public int $executionId;
+
     /** @var array<int, string> leg id => fee typed */
     public array $fees = [];
 

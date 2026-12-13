@@ -57,11 +57,18 @@
             <button type="submit" class="lab-btn pri">Request</button>
             @if ($requestDone)<p class="m2" role="status">{{ $requestDone }}</p>@endif
         </form>
+        @if ($tested !== [])
+            <h3>Tested because you asked</h3>
+            @foreach ($tested as $t)
+                <div class="lab-cm"><a href="{{ route('publiclab.strategy', ['market' => $t['page']->market, 'id' => $t['page']->id]) }}"><b>{{ $t['page']->name }}</b></a> · {{ $t['page']->marketLabel() }}<br>
+                    <span class="m3">tested because {{ $t['request']->votes }} of you asked @if ($t['request']->credit_name)· first asked by {{ $t['request']->credit_name }}@endif</span></div>
+            @endforeach
+        @endif
         <h3>Queue: the most votes are tested next</h3>
         @forelse ($queue as $i => $q)
             <div class="lab-cm lab-row lab-between">
                 <span><b>#{{ $i + 1 }}</b> <a href="{{ $q->url }}" rel="noopener nofollow ugc" target="_blank">{{ \Illuminate\Support\Str::limit(preg_replace('~^https://~', '', $q->url), 48) }}</a><br>
-                    <span class="m3">{{ $q->status->label() }} · {{ $q->votes }} {{ \Illuminate\Support\Str::plural('vote', $q->votes) }}@if ($q->credit_name) · first asked by {{ $q->credit_name }}@endif</span></span>
+                    <span class="m3">{{ $q->status->label() }} · {{ $q->votes }} {{ \Illuminate\Support\Str::plural('vote', $q->votes) }}@if ($q->credit_name) · first asked by {{ $q->credit_name }}@endif @isset($mine[$q->id])· <b>yours, #{{ $mine[$q->id] }} in the line</b>@endisset</span></span>
                 @if (in_array($q->id, $voted, true))
                     <span class="lab-chip">✓ Voted</span>
                 @else

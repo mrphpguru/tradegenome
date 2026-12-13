@@ -26,6 +26,44 @@ final class EloquentLabEngagementRepository implements LabEngagementRepository
             ->limit($limit)->get();
     }
 
+    public function myRequests(string $visitor): array
+    {
+        $line = $this->requestQueue(500)->pluck('id')->all();
+        $mine = LabTestRequest::query()->whereIn('status', [LabRequestStatus::Queued, LabRequestStatus::Testing])
+            ->where(fn ($q) => $q->where('visitor', $visitor)->orWhereHas('voteRows', fn ($v) => $v->where('visitor', $visitor)))
+            ->latest('id')->limit(10)->get();
+
+        return $mine->map(fn (LabTestRequest $r) => ['request' => $r, 'position' => (int) array_search($r->id, $line, true) + 1])->values()->all();
+    }
+
+    public function requestFor(string $strategyKey): ?LabTestRequest
+    {
+        return LabTestRequest::query()->where('strategy_key', $strategyKey)->where('status', LabRequestStatus::Tested)
+            ->orderByDesc('votes')->first();
+    }
+
+    public function recentlyTested(int $limit = 5): Collection
+    {
+        return LabTestRequest::query()->where('status', LabRequestStatus::Tested)->whereNotNull('strategy_key')
+            ->latest('tested_at')->limit($limit)->get();
+    }
+
+    public function setRequestStatus(int $requestId, LabRequestStatus $status, ?string $strategyKey = null): void
+    {
+        $r = LabTestRequest::query()->findOrFail($requestId);
+        $r->status = $status;
+        $r->strategy_key = $status === LabRequestStatus::Tested ? $strategyKey : null;
+        $r->tested_at = $status === LabRequestStatus::Tested ? now() : null;
+        $r->save();
+    }
+
+    public function allRequests(int $limit = 200): Collection
+    {
+        return LabTestRequest::query()
+            ->orderByRaw("case when status in ('queued', 'testing') then 0 else 1 end")
+            ->orderByDesc('votes')->orderBy('id')->limit($limit)->get();
+    }
+
     public function submitRequest(string $url, string $visitor, ?string $creditName): LabTestRequest
     {
         $request = LabTestRequest::query()->firstOrCreate(

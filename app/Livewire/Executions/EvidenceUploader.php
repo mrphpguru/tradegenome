@@ -32,8 +32,11 @@ class EvidenceUploader extends Component
     public int $executionId;
 
     public $upload = null;
+
     public string $category = EvidenceCategory::Setup->value;
+
     public ?string $caption = null;
+
     public string $captured_at = '';
 
     public function mount(StrategyExecution $execution): void
@@ -51,13 +54,13 @@ class EvidenceUploader extends Component
     public function applyMoment(string $moment): void
     {
         $presets = [
-            'before_entry'      => [EvidenceCategory::Setup,      'Setup — before entry'],
-            'after_entry'       => [EvidenceCategory::Entry,      'Entry — fill confirmation'],
-            'scale_in'          => [EvidenceCategory::Adjustment, 'Scale-in'],
-            'hedge_added'       => [EvidenceCategory::Hedge,      'Hedge added'],
-            'stop_hit'          => [EvidenceCategory::Exit,       'Stop hit'],
-            'partial_exit'     => [EvidenceCategory::Exit,        'Partial exit'],
-            'final_exit'        => [EvidenceCategory::Exit,       'Final exit'],
+            'before_entry' => [EvidenceCategory::Setup,      'Setup — before entry'],
+            'after_entry' => [EvidenceCategory::Entry,      'Entry — fill confirmation'],
+            'scale_in' => [EvidenceCategory::Adjustment, 'Scale-in'],
+            'hedge_added' => [EvidenceCategory::Hedge,      'Hedge added'],
+            'stop_hit' => [EvidenceCategory::Exit,       'Stop hit'],
+            'partial_exit' => [EvidenceCategory::Exit,        'Partial exit'],
+            'final_exit' => [EvidenceCategory::Exit,       'Final exit'],
             'post_trade_review' => [EvidenceCategory::Review,     'Post-trade review'],
         ];
 
@@ -67,15 +70,15 @@ class EvidenceUploader extends Component
 
         [$category, $caption] = $presets[$moment];
         $this->category = $category->value;
-        $this->caption  = $caption;
+        $this->caption = $caption;
     }
 
     protected function rules(): array
     {
         return [
-            'upload'      => ['required', 'image', 'max:5120', 'mimes:jpg,jpeg,png,webp'],
-            'category'    => ['required', Rule::enum(EvidenceCategory::class)],
-            'caption'     => ['nullable', 'string', 'max:500'],
+            'upload' => ['required', 'image', 'max:5120', 'mimes:jpg,jpeg,png,webp'],
+            'category' => ['required', Rule::enum(EvidenceCategory::class)],
+            'caption' => ['nullable', 'string', 'max:500'],
             'captured_at' => ['required', 'date', 'before_or_equal:now'],
         ];
     }
@@ -91,13 +94,13 @@ class EvidenceUploader extends Component
         $this->authorize('view', $execution);
 
         $service->upload(new EvidenceUploadData(
-            userId:      $execution->user_id,
+            userId: $execution->user_id,
             executionId: $execution->id,
-            tradeLegId:  null,
-            category:    EvidenceCategory::from($validated['category']),
-            file:        $this->upload,
-            caption:     $validated['caption'] ?: null,
-            capturedAt:  CarbonImmutable::parse($validated['captured_at']),
+            tradeLegId: null,
+            category: EvidenceCategory::from($validated['category']),
+            file: $this->upload,
+            caption: $validated['caption'] ?: null,
+            capturedAt: CarbonImmutable::parse($validated['captured_at']),
         ));
 
         $this->reset(['upload', 'caption']);
@@ -118,16 +121,16 @@ class EvidenceUploader extends Component
     public function render(EvidenceRepository $repo)
     {
         return view('livewire.executions.evidence-uploader', [
-            'evidence'   => $repo->forExecution($this->executionId, auth()->id()),
+            'evidence' => $repo->forExecution($this->executionId, auth()->id()),
             'categories' => EvidenceCategory::cases(),
-            'moments'    => [
-                'before_entry'      => 'Before entry',
-                'after_entry'       => 'After entry',
-                'scale_in'          => 'Scale-in',
-                'hedge_added'       => 'Hedge added',
-                'stop_hit'          => 'Stop hit',
-                'partial_exit'     => 'Partial exit',
-                'final_exit'        => 'Final exit',
+            'moments' => [
+                'before_entry' => 'Before entry',
+                'after_entry' => 'After entry',
+                'scale_in' => 'Scale-in',
+                'hedge_added' => 'Hedge added',
+                'stop_hit' => 'Stop hit',
+                'partial_exit' => 'Partial exit',
+                'final_exit' => 'Final exit',
                 'post_trade_review' => 'Post-trade review',
             ],
         ]);

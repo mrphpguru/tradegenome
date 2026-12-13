@@ -27,22 +27,37 @@ use Livewire\Component;
 class LogCompletedTradeForm extends Component
 {
     public const CURRENCIES = ['INR', 'USDT'];
+
     private const LOCAL = 'Y-m-d\TH:i';
 
     public ?int $strategy_version_id = null;
+
     public string $symbol = '';
+
     public string $market = 'crypto';
+
     public string $currency = 'USDT';
+
     public string $direction = 'long';
+
     public string $execution_environment = 'live';
+
     public ?string $planned_stop = null;
+
     public ?string $planned_target = null;
+
     public string $entry_quantity = '';
+
     public string $entry_price = '';
+
     public string $entry_at = '';
+
     public ?string $entry_fees = null;
+
     public ?string $entry_order_id = null;
+
     public ?string $notes = null;
+
     /** @var list<array{quantity: string, price: string, at: string, fees: ?string, kind: string, order_id: ?string}> */
     public array $exits = [];
 
@@ -75,27 +90,27 @@ class LogCompletedTradeForm extends Component
     protected function rules(): array
     {
         return [
-            'strategy_version_id'   => ['required', 'integer', 'exists:strategy_versions,id'],
-            'symbol'                => ['required', 'string', 'max:32'],
-            'market'                => ['required', Rule::enum(Market::class)],
-            'currency'              => ['required', Rule::in(self::CURRENCIES)],
-            'direction'             => ['required', Rule::enum(Direction::class)],
+            'strategy_version_id' => ['required', 'integer', 'exists:strategy_versions,id'],
+            'symbol' => ['required', 'string', 'max:32'],
+            'market' => ['required', Rule::enum(Market::class)],
+            'currency' => ['required', Rule::in(self::CURRENCIES)],
+            'direction' => ['required', Rule::enum(Direction::class)],
             'execution_environment' => ['required', Rule::in([ExecutionEnvironment::Live->value, ExecutionEnvironment::Paper->value])],
-            'planned_stop'          => ['nullable', 'numeric', 'gt:0'],
-            'planned_target'        => ['nullable', 'numeric', 'gt:0'],
-            'entry_quantity'        => ['required', 'numeric', 'gt:0'],
-            'entry_price'           => ['required', 'numeric', 'gt:0'],
-            'entry_at'              => ['required', 'date_format:'.self::LOCAL],
-            'entry_fees'            => ['required', 'numeric', 'gte:0'],
-            'entry_order_id'        => ['nullable', 'string', 'max:64'],
-            'notes'                 => ['nullable', 'string', 'max:255'],
-            'exits'                 => ['array'],
-            'exits.*.quantity'      => ['required', 'numeric', 'gt:0'],
-            'exits.*.price'         => ['required', 'numeric', 'gt:0'],
-            'exits.*.at'            => ['required', 'date_format:'.self::LOCAL],
-            'exits.*.fees'          => ['required', 'numeric', 'gte:0'],
-            'exits.*.kind'          => ['required', Rule::in([LegKind::Exit->value, LegKind::Target->value, LegKind::Stop->value])],
-            'exits.*.order_id'      => ['nullable', 'string', 'max:64'],
+            'planned_stop' => ['nullable', 'numeric', 'gt:0'],
+            'planned_target' => ['nullable', 'numeric', 'gt:0'],
+            'entry_quantity' => ['required', 'numeric', 'gt:0'],
+            'entry_price' => ['required', 'numeric', 'gt:0'],
+            'entry_at' => ['required', 'date_format:'.self::LOCAL],
+            'entry_fees' => ['required', 'numeric', 'gte:0'],
+            'entry_order_id' => ['nullable', 'string', 'max:64'],
+            'notes' => ['nullable', 'string', 'max:255'],
+            'exits' => ['array'],
+            'exits.*.quantity' => ['required', 'numeric', 'gt:0'],
+            'exits.*.price' => ['required', 'numeric', 'gt:0'],
+            'exits.*.at' => ['required', 'date_format:'.self::LOCAL],
+            'exits.*.fees' => ['required', 'numeric', 'gte:0'],
+            'exits.*.kind' => ['required', Rule::in([LegKind::Exit->value, LegKind::Target->value, LegKind::Stop->value])],
+            'exits.*.order_id' => ['nullable', 'string', 'max:64'],
         ];
     }
 
@@ -175,8 +190,8 @@ class LogCompletedTradeForm extends Component
     {
         return view('livewire.executions.log-completed-trade-form', [
             'strategies' => $strategies->listForUser(auth()->id())->load(['versions' => fn ($q) => $q->where('is_active', true)]),
-            'markets'    => Market::cases(),
-            'timezone'   => $this->timezone(),
+            'markets' => Market::cases(),
+            'timezone' => $this->timezone(),
         ]);
     }
 

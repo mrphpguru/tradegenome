@@ -13,10 +13,15 @@ class ExecutionIndex extends Component
     protected $paginationTheme = 'tailwind';
 
     public string $search = '';
+
     public string $status = '';
+
     public string $environment = '';
+
     public string $market = '';
+
     public string $setup = '';
+
     public string $wallet = '';
 
     protected $queryString = [

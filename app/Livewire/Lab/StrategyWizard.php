@@ -2,10 +2,13 @@
 
 namespace App\Livewire\Lab;
 
+use App\Domain\Validation\Enums\ConfidenceTier;
 use App\Domain\Validation\Models\StrategyDraft;
+use App\Domain\Validation\Process\ProcessNarrator;
 use App\Domain\Validation\Services\StudyLockService;
 use App\Domain\Validation\Strategy\DraftRulesetTransformer;
 use App\Domain\Validation\Strategy\StrategyExpressibility;
+use App\Domain\Validation\Strategy\StrategyNarrator;
 use Livewire\Component;
 
 /**
@@ -18,40 +21,99 @@ use Livewire\Component;
 class StrategyWizard extends Component
 {
     public int $draftId;
+
     public int $step = 0;
+
     public bool $attemptedLock = false;
+
     public ?string $highlight = null;
+
     public const LAST_STEP = 8;
 
     // Identity / claim
-    public ?string $name = null, $source = 'own_idea', $sourceUrl = null, $claimedEdge = null, $notes = null;
-    public ?int $claimWinMin = null, $claimWinMax = null;
+    public ?string $name = null;
+
+    public ?string $source = 'own_idea';
+
+    public ?string $sourceUrl = null;
+
+    public ?string $claimedEdge = null;
+
+    public ?string $notes = null;
+
+    public ?int $claimWinMin = null;
+
+    public ?int $claimWinMax = null;
+
     public ?float $claimPf = null;
 
     // Market scope
-    public ?string $instrument = null, $timeframe = 'm1', $direction = 'bull', $style = 'intraday';
+    public ?string $instrument = null;
+
+    public ?string $timeframe = 'm1';
+
+    public ?string $direction = 'bull';
+
+    public ?string $style = 'intraday';
 
     // Session-rule toggles (UI only) — the times themselves live in $rules['session'].
-    public bool $sessionEnterOn = false, $sessionNoEntryOn = false, $sessionSquareOffOn = false;
+    public bool $sessionEnterOn = false;
+
+    public bool $sessionNoEntryOn = false;
+
+    public bool $sessionSquareOffOn = false;
 
     // Thesis
-    public ?string $intent = null, $edgeThesis = null, $frequency = null, $holding = null, $predictedFailure = null;
-    public array $regimeWorks = [], $regimeAvoid = [];
-    public ?float $failMaxDd = null, $failMinPf = null, $failMaxDev = null, $failMinWin = null;
+    public ?string $intent = null;
+
+    public ?string $edgeThesis = null;
+
+    public ?string $frequency = null;
+
+    public ?string $holding = null;
+
+    public ?string $predictedFailure = null;
+
+    public array $regimeWorks = [];
+
+    public array $regimeAvoid = [];
+
+    public ?float $failMaxDd = null;
+
+    public ?float $failMinPf = null;
+
+    public ?float $failMaxDev = null;
+
+    public ?float $failMinWin = null;
+
     public bool $failBeatFd = false;
+
     public ?string $capitalMode = null;
-    public ?float $capitalAmount = null, $capitalPct = null;
+
+    public ?float $capitalAmount = null;
+
+    public ?float $capitalPct = null;
+
     public ?int $confidence = null;
 
     // Performance expectations (Strategy Fingerprint) — trader's numbers, not engine outputs
-    public ?float $expWinRate = null, $expPf = null, $expDrawdown = null;
+    public ?float $expWinRate = null;
+
+    public ?float $expPf = null;
+
+    public ?float $expDrawdown = null;
+
     public ?int $expMonthlyTrades = null;
 
     // Position management (P3-M1) — entry allocation + one partial target + remainder runner.
     public ?int $posEntryQty = null;
+
     public string $posEntryUnit = 'lots';
+
     public bool $posPartialOn = false;
+
     public ?int $posPartialQty = null;
+
     public ?float $posPartialPoints = null;
 
     // Rules (friendly shape)
@@ -180,8 +242,8 @@ class StrategyWizard extends Component
         StudyLockService $locker,
         StrategyExpressibility $expressibility,
         DraftRulesetTransformer $transformer,
-        \App\Domain\Validation\Strategy\StrategyNarrator $narrator,
-        \App\Domain\Validation\Process\ProcessNarrator $processNarrator,
+        StrategyNarrator $narrator,
+        ProcessNarrator $processNarrator,
     ) {
         $draft = $this->sync();
 
@@ -200,7 +262,7 @@ class StrategyWizard extends Component
             'series' => $this->availableSeries($transformer),
             // Final-review only: rules in plain English (never raw JSON) + confidence tier.
             'narration' => $hasEntry ? $narrator->narrate($engineRuleset) : null,
-            'confidenceTier' => \App\Domain\Validation\Enums\ConfidenceTier::fromScore($this->confidence),
+            'confidenceTier' => ConfidenceTier::fromScore($this->confidence),
             'entryNote' => $entryClause === '' ? '' : 'Enter '.($this->direction === 'bear' ? 'short' : 'long').' the moment '.$entryClause.'.',
             'exitNote' => $exitClause === '' ? '' : 'Exit when '.$exitClause.'.',
         ]);

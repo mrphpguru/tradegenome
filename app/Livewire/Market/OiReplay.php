@@ -4,6 +4,7 @@ namespace App\Livewire\Market;
 
 use App\Domain\MarketData\Contracts\CommentaryEngine;
 use App\Domain\MarketData\Models\OptionChainCommentarySnapshot;
+use App\Domain\MarketData\Services\CommentaryValidation;
 use App\Domain\MarketData\Services\OptionChainMigration;
 use App\Livewire\Market\Concerns\RendersOiMigration;
 use Livewire\Attributes\Layout;
@@ -23,13 +24,17 @@ class OiReplay extends Component
 
     #[Url]
     public string $instrument = 'NIFTY';
+
     #[Url]
     public string $date = '';
+
     #[Url]
     public ?string $time = null;
 
     public int $frameIndex = 0;
+
     public bool $playing = false;
+
     public int $speed = 1;
 
     public function mount(OptionChainMigration $migration): void
@@ -99,7 +104,7 @@ class OiReplay extends Component
         }
     }
 
-    public function render(OptionChainMigration $migration, CommentaryEngine $engine, \App\Domain\MarketData\Services\CommentaryValidation $validation)
+    public function render(OptionChainMigration $migration, CommentaryEngine $engine, CommentaryValidation $validation)
     {
         $instruments = collect(config('marketdata.capture.underlyings', []))->pluck('name');
         $dates = $migration->availableDates($this->instrument);

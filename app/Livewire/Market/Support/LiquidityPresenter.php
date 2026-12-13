@@ -5,7 +5,6 @@ namespace App\Livewire\Market\Support;
 use App\Domain\MarketData\Liquidity\DTOs\Barrier;
 use App\Domain\MarketData\Liquidity\DTOs\LiquidityEvent;
 use App\Domain\MarketData\Liquidity\DTOs\LiquidityMap;
-use App\Domain\MarketData\Liquidity\DTOs\LiquidityZone;
 use App\Domain\MarketData\Liquidity\DTOs\MarketContext;
 
 /**

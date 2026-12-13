@@ -4,6 +4,7 @@ namespace App\Domain\PublicLab\Repositories\Contracts;
 
 use App\Domain\PublicLab\Enums\ChallengeChoice;
 use App\Domain\PublicLab\Enums\LabCommentStatus;
+use App\Domain\PublicLab\Enums\LabRequestStatus;
 use App\Domain\PublicLab\Models\LabComment;
 use App\Domain\PublicLab\Models\LabPrediction;
 use App\Domain\PublicLab\Models\LabRuleFlag;
@@ -18,6 +19,21 @@ interface LabEngagementRepository
 {
     /** @return Collection<int, LabTestRequest> most voted first */
     public function requestQueue(int $limit = 20): Collection;
+
+    /** The visitor's own open requests with their place in the line (1 = next), most recent first. @return list<array{request: LabTestRequest, position: int}> */
+    public function myRequests(string $visitor): array;
+
+    /** The tested request behind a published strategy page, if a request led to it. */
+    public function requestFor(string $strategyKey): ?LabTestRequest;
+
+    /** @return Collection<int, LabTestRequest> newest first */
+    public function recentlyTested(int $limit = 5): Collection;
+
+    /** Owner only: move a request along; a tested one points at the strategy page it led to. */
+    public function setRequestStatus(int $requestId, LabRequestStatus $status, ?string $strategyKey = null): void;
+
+    /** Owner only: every request, open ones first, most votes first. @return Collection<int, LabTestRequest> */
+    public function allRequests(int $limit = 200): Collection;
 
     public function submitRequest(string $url, string $visitor, ?string $creditName): LabTestRequest;
 

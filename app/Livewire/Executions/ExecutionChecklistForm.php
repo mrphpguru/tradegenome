@@ -17,14 +17,21 @@ use Livewire\Component;
 class ExecutionChecklistForm extends Component
 {
     public int $executionId;
+
     public bool $authorized = false;
+
     public string $symbol = '';
 
     public bool $bias_confirmed = false;
+
     public bool $trend_confirmed = false;
+
     public bool $liquidity_identified = false;
+
     public bool $risk_calculated = false;
+
     public bool $position_size_valid = false;
+
     public string $notes = '';
 
     public function mount(int $executionId): void
@@ -65,14 +72,14 @@ class ExecutionChecklistForm extends Component
         }
 
         app(PreparationService::class)->saveChecklist(new ChecklistData(
-            userId:              auth()->id(),
+            userId: auth()->id(),
             strategyExecutionId: $this->executionId,
-            biasConfirmed:       $this->bias_confirmed,
-            trendConfirmed:      $this->trend_confirmed,
+            biasConfirmed: $this->bias_confirmed,
+            trendConfirmed: $this->trend_confirmed,
             liquidityIdentified: $this->liquidity_identified,
-            riskCalculated:      $this->risk_calculated,
-            positionSizeValid:   $this->position_size_valid,
-            notes:               $this->notes === '' ? null : $this->notes,
+            riskCalculated: $this->risk_calculated,
+            positionSizeValid: $this->position_size_valid,
+            notes: $this->notes === '' ? null : $this->notes,
         ));
     }
 
@@ -88,7 +95,7 @@ class ExecutionChecklistForm extends Component
     public function render()
     {
         return view('livewire.executions.execution-checklist-form', [
-            'items'     => ExecutionChecklist::ITEMS,
+            'items' => ExecutionChecklist::ITEMS,
             'readiness' => $this->readiness(),
         ]);
     }

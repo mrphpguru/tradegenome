@@ -4,9 +4,10 @@ namespace App\Livewire\Lab;
 
 use App\Domain\Dataset\Enums\Granularity;
 use App\Domain\Validation\Enums\ForwardTestStatus;
-use App\Domain\Validation\Models\ForwardTest;
 use App\Domain\Validation\Library\Capability\CapabilityResolver;
+use App\Domain\Validation\Models\ForwardTest;
 use App\Domain\Validation\Models\StrategyDefinition;
+use App\Domain\Validation\Services\KillSwitchMonitor;
 use App\Domain\Validation\Services\StrategyCoverageProbe;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Component;
@@ -23,14 +24,14 @@ class StrategyLabHome extends Component
     /** @var array<int, bool> strategy id => selected (for the future Compare page) */
     public array $selected = [];
 
-    private ?\App\Domain\Validation\Services\KillSwitchMonitor $killSwitchMonitor = null;
+    private ?KillSwitchMonitor $killSwitchMonitor = null;
 
     public function toggle(int $id): void
     {
         $this->selected[$id] = ! ($this->selected[$id] ?? false);
     }
 
-    public function render(StrategyCoverageProbe $probe, CapabilityResolver $resolver, \App\Domain\Validation\Services\KillSwitchMonitor $monitor)
+    public function render(StrategyCoverageProbe $probe, CapabilityResolver $resolver, KillSwitchMonitor $monitor)
     {
         $this->killSwitchMonitor = $monitor;
 

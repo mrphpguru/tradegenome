@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Market;
 
+use App\Domain\MarketData\DTOs\ChainHistoryPoint;
 use App\Domain\MarketData\Services\OptionChainHistory;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -15,9 +16,11 @@ use Livewire\Component;
 class OptionHistory extends Component
 {
     public string $underlying = 'NIFTY';
+
     public string $range = '3M';
 
     private const RANGES = ['1D' => 1, '1W' => 7, '1M' => 30, '3M' => 90, '6M' => 180, '1Y' => 365];
+
     private const CHART_W = 1000;
 
     public function setUnderlying(string $u): void
@@ -82,7 +85,7 @@ class OptionHistory extends Component
      * Display-ready table rows, including the PCR regime colour (computed here so the
      * view stays free of nested-ternary @php blocks).
      *
-     * @param  Collection<int, \App\Domain\MarketData\DTOs\ChainHistoryPoint>  $series
+     * @param  Collection<int, ChainHistoryPoint>  $series
      */
     private function tableRows(Collection $series): array
     {
@@ -105,7 +108,7 @@ class OptionHistory extends Component
      * Realized next-day return bucketed by signal — does PCR / pin-side actually
      * precede moves? Each bucket reports n, average next-day %, and up-day rate.
      *
-     * @param  Collection<int, \App\Domain\MarketData\DTOs\ChainHistoryPoint>  $series
+     * @param  Collection<int, ChainHistoryPoint>  $series
      */
     private function edge(Collection $series): array
     {
@@ -129,7 +132,7 @@ class OptionHistory extends Component
         ];
     }
 
-    /** @param Collection<int, \App\Domain\MarketData\DTOs\ChainHistoryPoint> $series */
+    /** @param Collection<int, ChainHistoryPoint> $series */
     private function summary(Collection $series): array
     {
         $pcrs = $series->map(fn ($p) => $p->pcrFull)->filter();
@@ -189,7 +192,7 @@ class OptionHistory extends Component
         ];
     }
 
-    /** @param Collection<int, \App\Domain\MarketData\DTOs\ChainHistoryPoint> $series */
+    /** @param Collection<int, ChainHistoryPoint> $series */
     private function polyline(Collection $series, callable $val, float $min, float $max, float $h): string
     {
         $n = $series->count();
@@ -233,7 +236,7 @@ class OptionHistory extends Component
         return $ticks;
     }
 
-    /** @param Collection<int, \App\Domain\MarketData\DTOs\ChainHistoryPoint> $series */
+    /** @param Collection<int, ChainHistoryPoint> $series */
     private function xLabels(Collection $series): array
     {
         $n = $series->count();

@@ -67,6 +67,9 @@
             @if ($guessed && $page->verdict && ($badge['words'] || $badge['basis']))
                 <p class="m3 lab-basis">{{ collect([$badge['words'], $badge['basis']])->filter()->implode(' · ') }}</p>
             @endif
+            @if ($asked)
+                <p class="m3 lab-asked">🗳 Tested because {{ $asked->votes }} of you asked @if ($asked->credit_name)· first asked by {{ $asked->credit_name }}@endif</p>
+            @endif
 
             <div class="lab-stats {{ $guessed ? '' : 'locked' }}" @unless ($guessed) aria-hidden="true" @endunless>
                 <div class="lab-stat"><div class="v {{ $guessed ? (($bt->netR ?? 0) >= 0 ? 'up' : 'dn') : '' }}">{{ $guessed && $bt->netR !== null ? sprintf('%+.1f R', $bt->netR) : '±0.0 R' }}</div><div class="l">backtest, {{ $bt->trades }} trades, after fees</div></div>

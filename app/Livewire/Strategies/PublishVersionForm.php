@@ -17,9 +17,13 @@ class PublishVersionForm extends Component
     public int $strategyId;
 
     public string $entry_rules = '';
+
     public string $exit_rules = '';
+
     public string $risk_rules = '';
+
     public string $timeframe = '';
+
     public string $notes = '';
 
     public function mount(Strategy $strategy): void
@@ -31,10 +35,10 @@ class PublishVersionForm extends Component
     {
         return [
             'entry_rules' => ['nullable', 'string', 'max:5000'],
-            'exit_rules'  => ['nullable', 'string', 'max:5000'],
-            'risk_rules'  => ['nullable', 'string', 'max:5000'],
-            'timeframe'   => ['nullable', 'string', 'max:8'],
-            'notes'       => ['nullable', 'string', 'max:1000'],
+            'exit_rules' => ['nullable', 'string', 'max:5000'],
+            'risk_rules' => ['nullable', 'string', 'max:5000'],
+            'timeframe' => ['nullable', 'string', 'max:8'],
+            'notes' => ['nullable', 'string', 'max:1000'],
         ];
     }
 
@@ -48,10 +52,10 @@ class PublishVersionForm extends Component
         $service->publishVersion(new StrategyVersionData(
             strategyId: $strategy->id,
             entryRules: $validated['entry_rules'] ?: null,
-            exitRules:  $validated['exit_rules']  ?: null,
-            riskRules:  $validated['risk_rules']  ?: null,
-            timeframe:  $validated['timeframe']   ?: null,
-            notes:      $validated['notes']       ?: null,
+            exitRules: $validated['exit_rules'] ?: null,
+            riskRules: $validated['risk_rules'] ?: null,
+            timeframe: $validated['timeframe'] ?: null,
+            notes: $validated['notes'] ?: null,
         ));
 
         session()->flash('status', 'New strategy version published.');

@@ -22,17 +22,45 @@ class InstrumentBrowser extends Component
 {
     use WithPagination;
 
-    #[Url] public string $search = '';
-    #[Url] public string $source = '';
-    #[Url] public string $exchange = '';
-    #[Url] public string $type = '';
-    #[Url] public string $active = '';
+    #[Url]
+    public string $search = '';
 
-    public function updatedSearch(): void { $this->resetPage(); }
-    public function updatedSource(): void { $this->resetPage(); }
-    public function updatedExchange(): void { $this->resetPage(); }
-    public function updatedType(): void { $this->resetPage(); }
-    public function updatedActive(): void { $this->resetPage(); }
+    #[Url]
+    public string $source = '';
+
+    #[Url]
+    public string $exchange = '';
+
+    #[Url]
+    public string $type = '';
+
+    #[Url]
+    public string $active = '';
+
+    public function updatedSearch(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedSource(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedExchange(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedType(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedActive(): void
+    {
+        $this->resetPage();
+    }
 
     public function toggleActive(int $id): void
     {
@@ -138,12 +166,12 @@ class InstrumentBrowser extends Component
 
         return view('livewire.admin.instrument-browser', [
             'instruments' => $instruments,
-            'sources'     => InstrumentMaster::query()->distinct()->orderBy('source')->pluck('source'),
-            'exchanges'   => $scoped()->distinct()->orderBy('exchange')->pluck('exchange'),
-            'types'       => $scoped()->whereNotNull('instrument_type')->distinct()->orderBy('instrument_type')->pluck('instrument_type'),
-            'counts'      => $scoped()->selectRaw('exchange, count(*) as c')->groupBy('exchange')->orderBy('exchange')->pluck('c', 'exchange'),
-            'total'       => $scoped()->count(),
-            'providers'   => $this->providerPanel(),
+            'sources' => InstrumentMaster::query()->distinct()->orderBy('source')->pluck('source'),
+            'exchanges' => $scoped()->distinct()->orderBy('exchange')->pluck('exchange'),
+            'types' => $scoped()->whereNotNull('instrument_type')->distinct()->orderBy('instrument_type')->pluck('instrument_type'),
+            'counts' => $scoped()->selectRaw('exchange, count(*) as c')->groupBy('exchange')->orderBy('exchange')->pluck('c', 'exchange'),
+            'total' => $scoped()->count(),
+            'providers' => $this->providerPanel(),
         ]);
     }
 }

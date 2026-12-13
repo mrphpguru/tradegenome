@@ -13,7 +13,9 @@ use Livewire\Component;
 class GroupDetailView extends Component
 {
     public string $cardKey = '';
+
     public string $date = '';
+
     public ?int $expandedLegId = null;
 
     public function mount(string $cardKey, string $date): void
@@ -33,28 +35,27 @@ class GroupDetailView extends Component
         $workspace = $replay->run($this->cardKey, $this->date, auth()->id(), $timezone);
 
         return view('livewire.calendar.group-detail-view', [
-            'notFound'        => $workspace->notFound,
-            'dateLabel'       => $workspace->dateLabel,
-            'timezone'        => $workspace->timezone,
-            'label'           => $workspace->label,
-            'isGroup'         => $workspace->isGroup,
-            'executions'      => $workspace->executions,
-            'timelineEvents'  => $workspace->timelineEvents,
-            'totalPnl'        => $workspace->totalPnl,
-            'avgR'            => $workspace->averageR,
-            'rangeOpened'     => $workspace->openedAt,
-            'rangeClosed'     => $workspace->closedAt,
+            'notFound' => $workspace->notFound,
+            'dateLabel' => $workspace->dateLabel,
+            'timezone' => $workspace->timezone,
+            'label' => $workspace->label,
+            'isGroup' => $workspace->isGroup,
+            'executions' => $workspace->executions,
+            'timelineEvents' => $workspace->timelineEvents,
+            'totalPnl' => $workspace->totalPnl,
+            'avgR' => $workspace->averageR,
+            'rangeOpened' => $workspace->openedAt,
+            'rangeClosed' => $workspace->closedAt,
             'unreviewedCount' => $workspace->unreviewedLegCount,
-            'signals'         => $workspace->signals,
-            'journals'        => $workspace->journals,
-            'evidence'        => $workspace->evidence,
-            'evidenceGroups'  => $workspace->evidenceByCategory(),
-            'reflection'      => $workspace->reflection,
+            'signals' => $workspace->signals,
+            'journals' => $workspace->journals,
+            'evidence' => $workspace->evidence,
+            'evidenceGroups' => $workspace->evidenceByCategory(),
+            'reflection' => $workspace->reflection,
             'planComparisons' => $workspace->planComparisons,
             'tradePlanComparison' => $workspace->tradePlanComparison,
-            'workspaceHref'   => $workspace->workspaceHref,
-            'workspaceLabel'  => $workspace->workspaceLabel,
+            'workspaceHref' => $workspace->workspaceHref,
+            'workspaceLabel' => $workspace->workspaceLabel,
         ]);
     }
-
 }

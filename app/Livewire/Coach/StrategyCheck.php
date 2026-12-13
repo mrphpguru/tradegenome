@@ -5,6 +5,7 @@ namespace App\Livewire\Coach;
 use App\Domain\MarketData\Structure\Strategy\Live\LiveStrategyEvaluator;
 use App\Domain\MarketData\Structure\Strategy\StructureStrategy;
 use App\Domain\Validation\Models\StrategyDefinition;
+use Illuminate\Support\Collection;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 
@@ -23,7 +24,7 @@ class StrategyCheck extends Component
         $this->strategyId = $this->strategies()->first()?->id;
     }
 
-    /** @return \Illuminate\Support\Collection<int,StrategyDefinition> the user's (or global) fact-based strategies */
+    /** @return Collection<int,StrategyDefinition> the user's (or global) fact-based strategies */
     public function strategies()
     {
         return StrategyDefinition::query()

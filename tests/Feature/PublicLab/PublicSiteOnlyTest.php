@@ -47,6 +47,7 @@ class PublicSiteOnlyTest extends TestCase
 
         $this->actingAs($owner)->get('/admin/system/lab-comments')->assertOk();
         $this->actingAs($owner)->get('/admin/system/lab-weekly')->assertOk();
+        $this->actingAs($owner)->get('/admin/system/lab-requests')->assertOk();
         $this->actingAs($owner)->get('/admin/journal')->assertNotFound();
     }
 

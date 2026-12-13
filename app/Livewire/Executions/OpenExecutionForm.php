@@ -3,7 +3,6 @@
 namespace App\Livewire\Executions;
 
 use App\Domain\Execution\DTOs\OpenExecutionData;
-use App\Domain\Execution\Enums\ExecutionStatus;
 use App\Domain\Execution\Exceptions\InvalidExecutionStateTransition;
 use App\Domain\Execution\Models\StrategyExecution;
 use App\Domain\Execution\Repositories\Contracts\StrategyExecutionRepository;
@@ -22,9 +21,13 @@ class OpenExecutionForm extends Component
     public int $executionId;
 
     public string $quantity = '';
+
     public string $price = '';
+
     public string $executed_at = '';
+
     public ?string $fees = null;
+
     public ?string $notes = null;
 
     public function mount(StrategyExecution $execution): void
@@ -42,11 +45,11 @@ class OpenExecutionForm extends Component
     protected function rules(): array
     {
         return [
-            'quantity'    => ['required', 'numeric', 'gt:0'],
-            'price'       => ['required', 'numeric', 'gt:0'],
+            'quantity' => ['required', 'numeric', 'gt:0'],
+            'price' => ['required', 'numeric', 'gt:0'],
             'executed_at' => ['required', 'date', 'before_or_equal:now'],
-            'fees'        => ['nullable', 'numeric', 'gte:0'],
-            'notes'       => ['nullable', 'string', 'max:255'],
+            'fees' => ['nullable', 'numeric', 'gte:0'],
+            'notes' => ['nullable', 'string', 'max:255'],
         ];
     }
 
@@ -60,11 +63,11 @@ class OpenExecutionForm extends Component
 
         try {
             $service->open($execution, new OpenExecutionData(
-                quantity:    (string) $validated['quantity'],
-                price:       (string) $validated['price'],
-                executedAt:  CarbonImmutable::parse($validated['executed_at']),
-                fees:        $validated['fees'] !== null && $validated['fees'] !== '' ? (string) $validated['fees'] : null,
-                notes:       $validated['notes'] ?: null,
+                quantity: (string) $validated['quantity'],
+                price: (string) $validated['price'],
+                executedAt: CarbonImmutable::parse($validated['executed_at']),
+                fees: $validated['fees'] !== null && $validated['fees'] !== '' ? (string) $validated['fees'] : null,
+                notes: $validated['notes'] ?: null,
             ));
         } catch (InvalidExecutionStateTransition $e) {
             app(WorkflowEventRecorder::class)->record('execution.action_failed', auth()->id(), null, [

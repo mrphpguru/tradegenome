@@ -4,10 +4,15 @@ namespace App\Livewire\Lab;
 
 use App\Domain\Dataset\Enums\Granularity;
 use App\Domain\Validation\DTOs\CostModel;
+use App\Domain\Validation\Inspector\DefinitionToDraft;
+use App\Domain\Validation\Inspector\InspectableTrade;
+use App\Domain\Validation\Inspector\TradeInspectorAssembler;
+use App\Domain\Validation\Inspector\TradeInspectorView;
 use App\Domain\Validation\Models\ForwardTest;
 use App\Domain\Validation\Models\StrategyDefinition;
 use App\Domain\Validation\Services\ForwardTestAdvancer;
 use App\Domain\Validation\Services\ForwardTestDeployer;
+use App\Domain\Validation\Services\KillSwitchMonitor;
 use App\Domain\Validation\Services\StrategyCoverageProbe;
 use App\Domain\Validation\Strategy\StrategyExpressibility;
 use App\Models\User;
@@ -25,10 +30,15 @@ class ForwardTestPanel extends Component
     public StrategyDefinition $strategy;
 
     public float $capital = 100000;
+
     public float $brokerage = 20;
+
     public float $exchangeBps = 0.5;
+
     public float $sttBps = 1.25;
+
     public float $slippageBps = 1.0;
+
     public string $deployDate = '';
 
     public bool $inspectOpen = false;
@@ -57,7 +67,7 @@ class ForwardTestPanel extends Component
     }
 
     /** From the inspector: clone this strategy into a fresh draft and jump to the wizard's rules step. */
-    public function adjustRules(\App\Domain\Validation\Inspector\DefinitionToDraft $cloner)
+    public function adjustRules(DefinitionToDraft $cloner)
     {
         $draft = $cloner->clone($this->strategy, (int) auth()->id());
 
@@ -111,7 +121,7 @@ class ForwardTestPanel extends Component
         $advancer->advance($test); // seed the first snapshot immediately
     }
 
-    public function render(StrategyCoverageProbe $coverage, StrategyExpressibility $expressibility, \App\Domain\Validation\Services\KillSwitchMonitor $monitor, \App\Domain\Validation\Services\ForwardTestAdvancer $advancer, \App\Domain\Validation\Inspector\TradeInspectorAssembler $inspector)
+    public function render(StrategyCoverageProbe $coverage, StrategyExpressibility $expressibility, KillSwitchMonitor $monitor, ForwardTestAdvancer $advancer, TradeInspectorAssembler $inspector)
     {
         $test = ForwardTest::query()
             ->where('strategy_definition_id', $this->strategy->id)
@@ -154,14 +164,14 @@ class ForwardTestPanel extends Component
 
     /** The Trade Inspector (chart + entry/exit + conditions) for the clicked forward trade — the
      *  same modal the backtest uses, fed a forward TradeEvent. Null unless a trade is open. */
-    private function inspectorView(\App\Domain\Validation\Models\ForwardTest $test, array $completed, \App\Domain\Validation\Inspector\TradeInspectorAssembler $assembler): ?\App\Domain\Validation\Inspector\TradeInspectorView
+    private function inspectorView(ForwardTest $test, array $completed, TradeInspectorAssembler $assembler): ?TradeInspectorView
     {
         if (! $this->inspectOpen || $completed === []) {
             return null;
         }
         $event = $completed[min($this->cursor, count($completed) - 1)];
 
-        return $assembler->assemble(\App\Domain\Validation\Inspector\InspectableTrade::fromForward($test->strategy, $event));
+        return $assembler->assemble(InspectableTrade::fromForward($test->strategy, $event));
     }
 
     /**

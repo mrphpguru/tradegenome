@@ -15,6 +15,7 @@ use Livewire\Component;
 class FeedStatus extends Component
 {
     public ?string $flash = null;
+
     public bool $flashOk = false;
 
     /** Re-establish the Kotak session via the sidecar (hands-off if KOTAK_TOTP_SECRET is set). */

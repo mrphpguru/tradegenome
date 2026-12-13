@@ -21,6 +21,7 @@ use Livewire\Component;
 class CaptureStatus extends Component
 {
     public ?string $flash = null;
+
     public bool $flashOk = false;
 
     /** Month shown in the day-wise completeness matrix, as 'Y-m' (IST). */

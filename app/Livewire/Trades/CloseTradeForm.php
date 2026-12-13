@@ -20,11 +20,12 @@ class CloseTradeForm extends Component
     public int $tradeId;
 
     public string $exit_price = '';
+
     public string $closed_at = '';
 
     public function mount(Trade $trade): void
     {
-        $this->tradeId   = $trade->id;
+        $this->tradeId = $trade->id;
         $this->closed_at = now()->format('Y-m-d\TH:i');
     }
 
@@ -32,7 +33,7 @@ class CloseTradeForm extends Component
     {
         return [
             'exit_price' => ['required', 'numeric', 'gt:0'],
-            'closed_at'  => ['required', 'date', 'before_or_equal:now'],
+            'closed_at' => ['required', 'date', 'before_or_equal:now'],
         ];
     }
 
@@ -40,7 +41,7 @@ class CloseTradeForm extends Component
     {
         return [
             'exit_price' => 'exit price',
-            'closed_at'  => 'close time',
+            'closed_at' => 'close time',
         ];
     }
 
@@ -55,7 +56,7 @@ class CloseTradeForm extends Component
 
         $trades->close($trade, new ClosePositionData(
             exitPrice: (string) $validated['exit_price'],
-            closedAt:  CarbonImmutable::parse($validated['closed_at']),
+            closedAt: CarbonImmutable::parse($validated['closed_at']),
         ));
 
         session()->flash('status', 'Position closed.');
