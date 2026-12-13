@@ -46,11 +46,11 @@ final class IrRenderer
             $out[] = ['part' => 'setup', 'label' => 'Step '.($i + 1), 'text' => $this->block($step, $step)];
         }
         foreach (['entry', 'stop', 'target'] as $part) {
-            $out[] = ['part' => $part, 'label' => ucfirst($part), 'text' => $this->block($ir[$part])];
+            $out[] = ['part' => $part, 'label' => ucfirst($part), 'text' => $this->unlabelled(ucfirst($part), $this->block($ir[$part]))];
         }
         foreach (['manage', 'exit'] as $part) {
             foreach ($ir[$part] ?? [] as $b) {
-                $out[] = ['part' => $part, 'label' => ucfirst($part), 'text' => $this->block($b)];
+                $out[] = ['part' => $part, 'label' => ucfirst($part), 'text' => $this->unlabelled(ucfirst($part), $this->block($b))];
             }
         }
 
@@ -59,7 +59,7 @@ final class IrRenderer
 
     public function text(array $ir): string
     {
-        return implode("\n", array_map(fn ($l) => $l['label'].': '.$this->stripLead($l['text']), $this->lines($ir)));
+        return implode("\n", array_map(fn ($l) => $l['label'].': '.$l['text'], $this->lines($ir)));
     }
 
     private function block(array $b, ?array $step = null): string
@@ -154,8 +154,8 @@ final class IrRenderer
         return implode(', ', array_map(fn ($x) => self::DAYS[$x], $d));
     }
 
-    private function stripLead(string $text): string
+    private function unlabelled(string $label, string $text): string
     {
-        return preg_replace('/^[A-Z][\w ]*?: /', '', $text, 1);
+        return str_starts_with($text, $label.': ') ? ucfirst(substr($text, strlen($label) + 2)) : $text;
     }
 }

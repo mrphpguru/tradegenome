@@ -8,7 +8,9 @@ use App\Domain\PublicLab\Models\LabRuleDraft;
 use App\Domain\Strategy\Models\StrategyVersion;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use App\Livewire\Admin\LabRequests;
 use Illuminate\Support\Facades\File;
+use Livewire\Livewire;
 use Tests\Feature\StrategyCompiler\RuleBlocksTest;
 use Tests\TestCase;
 
@@ -108,5 +110,41 @@ class LabRuleDraftsTest extends TestCase
         $this->artisan('lab:draft-decide', ['id' => $d->id, 'decision' => 'reject', '--note' => 'needs order flow'])->assertSuccessful();
         $this->assertSame(LabDraftStatus::Rejected, $d->fresh()->status);
         $this->artisan('lab:draft-decide', ['id' => $d->id, 'decision' => 'approve'])->assertFailed();
+    }
+
+    public function test_the_owner_reviews_picks_and_approves_on_the_test_requests_page(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $this->artisan('lab:draft-import', ['files' => [$this->draftFile()]])->assertSuccessful();
+        $d = LabRuleDraft::first();
+
+        $this->actingAs($owner)->get('/admin/system/lab-requests?draft='.$d->id)->assertOk()
+            ->assertSee('Request #12')->assertSee('Waiting for your OK')
+            ->assertSee('Trade the London open in the Asia trend after a pullback.')
+            ->assertSee('Pullback in 07:00–08:00 London')->assertSee("AI's choice", false)->assertSee('▶ 6:12')
+            ->assertSee('Approve and test tonight');
+
+        Livewire::actingAs($owner)->test(LabRequests::class, ['draftId' => $d->id])
+            ->call('pick', 0, 2)->assertSee('Target: the video says')
+            ->call('decide', 'approve')->assertHasNoErrors()->assertSee('approved. It is tested the next night.');
+
+        $d->refresh();
+        $this->assertSame(LabDraftStatus::Approved, $d->status);
+        $this->assertSame($owner->id, $d->decided_by);
+        $this->assertSame(2, $d->version->ir['target']['params']['r']);
+    }
+
+    public function test_a_bad_edit_is_refused_and_the_draft_needs_a_person(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $this->artisan('lab:draft-import', ['files' => [$this->draftFile()]])->assertSuccessful();
+        $d = LabRuleDraft::first();
+        $ir = $d->ir;
+        $ir['target']['params'] = ['kind' => 'level'];
+
+        Livewire::actingAs($owner)->test(LabRequests::class, ['draftId' => $d->id])
+            ->call('edit')->set('irJson', json_encode($ir))->call('saveEdit')
+            ->assertSee('target.params.level: is required for this choice')->assertDontSee('Approve and test tonight');
+        $this->assertSame(LabDraftStatus::NeedsPerson, $d->fresh()->status);
     }
 }

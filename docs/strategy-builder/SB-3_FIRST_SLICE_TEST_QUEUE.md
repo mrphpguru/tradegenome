@@ -1,5 +1,13 @@
 # SB-3 · First slice: SB-1 strategies for the Truth Lab test queue
 
+> **Status 13 Dec 2026: APPROVED by the owner ("Build as planned"); Laravel step 1 + approval page BUILT.** Built as: the
+> blocks are the IR nodes themselves (no primitive expansion stored in v1; the evaluator runs each block with the
+> existing Sentinel code, §4b.1). Files: `contracts/strategy_vocabulary.json`, `contracts/strategy_ir.schema.json`,
+> `contracts/rule_draft.schema.json`, sample `contracts/samples/strategy_ir_v1_london_pullback.json`,
+> `app/Domain/StrategyCompiler/Blocks/*`, `app/Domain/PublicLab/Actions/{ImportRuleDraft,DecideRuleDraft}.php`,
+> admin `/admin/system/lab-requests?draft=<id>`. Approve writes `storage/bot-sentinel/strategy-ir/<key>.v<version_id>.json`.
+> Next: Sentinel `strategies/ir_eval.py` (acceptance: London pullback = 24 trades, −7.68R) and draft.py emitting rule_draft v1.
+
 > **Status:** PLAN, waiting on the owner (13 Dec 2026). Owner's asks that started it: "build the blocks next" (card, 13 Dec
 > 23:54 IST) and "The building block will be in laravel not in sentinel as our rule" (23:55 IST).
 > **Builds on, never changes:** SB-1 (grammar, FROZEN), SB-2 (builder UX: blocks, Vocabulary Registry §5, producers §8–9),

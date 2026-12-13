@@ -4,18 +4,149 @@
     $btnMain = 'inline-flex min-h-9 items-center rounded-xl bg-primary-600 px-3 py-1.5 text-sm font-medium text-white shadow-sm transition hover:bg-primary-700';
     $input = 'rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-primary-500 focus:ring-primary-500';
     $pill = ['queued' => 'bg-slate-100 text-slate-700', 'testing' => 'bg-primary-50 text-primary-700', 'tested' => 'bg-emerald-50 text-emerald-700', 'declined' => 'bg-rose-50 text-rose-700'];
+    $draftPill = ['pending' => 'bg-amber-50 text-amber-800', 'needs_person' => 'bg-rose-50 text-rose-700', 'approved' => 'bg-emerald-50 text-emerald-700', 'rejected' => 'bg-slate-100 text-slate-700'];
+    $btnOk = 'inline-flex min-h-9 items-center rounded-xl bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-700';
+    $open = $draft && in_array($draft->status->value, ['pending', 'needs_person'], true);
 @endphp
 
 <div class="space-y-6">
     <div>
         <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary-600">Truth Lab</p>
         <h1 class="mt-1 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">Test requests</h1>
-        <p class="mt-1 max-w-xl text-sm text-slate-500">What visitors asked to be tested, most votes first. Mark one tested and pick its page: that page then says "tested because N of you asked".</p>
+        <p class="mt-1 max-w-xl text-sm text-slate-500">What visitors asked to be tested, most votes first. Overnight the AI writes each video's rules as blocks; nothing is tested until you approve a draft.</p>
     </div>
 
     @if ($done)
         <p class="rounded-xl bg-emerald-50 px-4 py-2.5 text-sm text-emerald-700" role="status">{{ $done }}</p>
     @endif
+
+    @error('draft')<p class="rounded-xl bg-rose-50 px-4 py-2.5 text-sm text-rose-700" role="alert">{{ $message }}</p>@enderror
+
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+        <section class="{{ $card }}" aria-labelledby="draft-h">
+            @if (! $draft)
+                <x-empty-state title="No rule drafts yet" description="The night after a request arrives, the AI reads the video and writes its rules as blocks. The draft appears here and on Telegram." />
+            @else
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/50 px-5 py-3">
+                    <h2 id="draft-h" class="text-sm font-semibold text-slate-900">
+                        {{ $draft->request_id ? 'Request #'.$draft->request_id : 'Draft #'.$draft->id }}
+                        <span class="ml-1 inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium {{ $draftPill[$draft->status->value] }}">{{ $draft->status->label() }}</span>
+                    </h2>
+                    <span class="text-xs text-slate-500">Draft #{{ $draft->id }}@if ($draft->model) · {{ $draft->model }}@endif · {{ $draft->created_at->timezone('Asia/Kolkata')->format('j M, g:i A') }} IST</span>
+                </div>
+                <div class="space-y-4 px-5 py-4">
+                    @if ($draft->source_url)
+                        <p class="text-sm text-slate-500">▶ <a href="{{ $draft->source_url }}" target="_blank" rel="noopener nofollow" class="break-all font-medium text-primary-600 hover:text-primary-700">{{ $draft->ir['name'] ?? $draft->source_url }}</a>@if ($draft->ir['source']['creator'] ?? null) · {{ $draft->ir['source']['creator'] }}@endif</p>
+                    @endif
+                    @if ($draft->summary)
+                        <p class="rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3 text-sm leading-relaxed text-slate-800">{{ $draft->summary }}</p>
+                    @endif
+
+                    @if ($lines)
+                        <dl class="divide-y divide-slate-100 rounded-xl border border-slate-200">
+                            @foreach ($lines as $l)
+                                <div class="grid grid-cols-1 gap-1 px-4 py-2.5 sm:grid-cols-[6rem_minmax(0,1fr)_auto] sm:items-baseline sm:gap-3 {{ $l['guess'] ? 'bg-amber-50' : '' }}" wire:key="ln-{{ $l['key'] }}">
+                                    <dt class="text-xs font-semibold uppercase tracking-wider text-slate-500">{{ $l['label'] }}</dt>
+                                    <dd class="text-sm text-slate-900">{{ $l['text'] }}@if ($l['guess'])<span class="ml-2 inline-flex items-center rounded-md bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-800">AI's choice</span>@endif</dd>
+                                    <dd class="font-mono text-xs tabular-nums text-slate-500">@if ($l['mark'])▶ {{ $l['mark'] }}@endif</dd>
+                                </div>
+                            @endforeach
+                        </dl>
+                    @endif
+
+                    @if ($draft->errors)
+                        <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3">
+                            <p class="text-sm font-semibold text-rose-700">The blocks don't check out yet</p>
+                            <ul class="mt-1 list-disc space-y-0.5 pl-5 text-sm text-rose-700">@foreach ($draft->errors as $e)<li class="break-words">{{ $e }}</li>@endforeach</ul>
+                        </div>
+                    @endif
+                    @if ($draft->not_fitting)
+                        <div class="rounded-xl border border-slate-200 px-4 py-3">
+                            <p class="text-sm font-semibold text-slate-900">Rules our blocks can't say yet</p>
+                            <ul class="mt-1 list-disc space-y-0.5 pl-5 text-sm text-slate-700">@foreach ($draft->not_fitting as $t)<li>{{ $t }}</li>@endforeach</ul>
+                        </div>
+                    @endif
+
+                    @if ($draft->choices)
+                        <div>
+                            <h3 class="text-sm font-semibold text-slate-900">Where the video is vague</h3>
+                            <ul class="mt-2 space-y-3">
+                                @foreach ($draft->choices as $ci => $c)
+                                    @php $now = data_get($draft->ir, preg_replace('/\[(\d+)\]/', '.$1', $c['at'])); @endphp
+                                    <li class="text-sm text-slate-700" wire:key="ch{{ $ci }}">
+                                        <p>{{ $c['question'] }}@if ($c['mark'] ?? null) <span class="font-mono text-xs text-slate-500">▶ {{ $c['mark'] }}</span>@endif</p>
+                                        <div class="mt-1.5 flex flex-wrap gap-2" role="group" aria-label="Options">
+                                            @foreach ($c['options'] as $oi => $o)
+                                                @php $picked = $now === $o; @endphp
+                                                <button type="button" @disabled(! $open) wire:click="pick({{ $ci }}, {{ $oi }})" aria-pressed="{{ $picked ? 'true' : 'false' }}"
+                                                        class="rounded-xl px-3 py-1.5 text-sm font-medium transition disabled:opacity-60 {{ $picked ? 'bg-amber-100 text-amber-900 ring-1 ring-amber-300' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50' }}">{{ is_scalar($o) ? (is_bool($o) ? ($o ? 'yes' : 'no') : $o) : json_encode($o) }}</button>
+                                            @endforeach
+                                        </div>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
+
+                    @if ($editing)
+                        <div>
+                            <label for="irJson" class="text-sm font-semibold text-slate-900">Blocks (rule format v1)</label>
+                            <textarea id="irJson" wire:model="irJson" rows="16" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-xs text-slate-900 focus:border-primary-500 focus:ring-primary-500"></textarea>
+                            @error('irJson')<p class="text-sm text-rose-600">{{ $message }}</p>@enderror
+                            <div class="mt-2 flex flex-wrap gap-2">
+                                <button type="button" class="{{ $btnMain }}" wire:click="saveEdit">Check and save</button>
+                                <button type="button" class="{{ $btn }}" wire:click="$set('editing', false)">Cancel</button>
+                            </div>
+                        </div>
+                    @endif
+
+                    @if ($open)
+                        <div class="space-y-2 border-t border-slate-100 pt-4">
+                            <label for="draft-note" class="sr-only">Note</label>
+                            <input id="draft-note" type="text" wire:model="note" placeholder="Note (optional): why" class="{{ $input }} w-full sm:max-w-md">
+                            <div class="flex flex-wrap gap-2">
+                                @if ($draft->status->value === 'pending')
+                                    <button type="button" class="{{ $btnOk }}" wire:click="decide('approve')">✓ Approve and test tonight</button>
+                                @endif
+                                @unless ($editing)<button type="button" class="{{ $btn }}" wire:click="edit">✎ Change a block</button>@endunless
+                                @if ($draft->status->value === 'pending')
+                                    <button type="button" class="{{ $btn }}" wire:click="decide('needs_person')">Needs a person</button>
+                                @endif
+                                <button type="button" class="{{ $btn }}" wire:click="decide('reject')">Not testable as written</button>
+                            </div>
+                            <p class="text-xs text-slate-500">Approving fixes these rules as a new version before any result is seen. The rule sheet on the public page is written from these blocks, word for word.</p>
+                        </div>
+                    @elseif ($draft->status->value === 'approved' && $draft->version)
+                        <p class="border-t border-slate-100 pt-4 text-sm text-slate-500">Stored as {{ $draft->version->strategy?->name }} version {{ $draft->version->version_number }}{{ $draft->decided_at ? ', '.$draft->decided_at->timezone('Asia/Kolkata')->format('j M, g:i A').' IST' : '' }}.{{ $draft->note ? ' Note: '.$draft->note : '' }}</p>
+                    @elseif ($draft->note)
+                        <p class="border-t border-slate-100 pt-4 text-sm text-slate-500">Note: {{ $draft->note }}</p>
+                    @endif
+                </div>
+            @endif
+        </section>
+
+        <section class="{{ $card }} self-start" aria-labelledby="drafts-h">
+            <div class="flex items-center justify-between border-b border-slate-100 bg-slate-50/50 px-5 py-3">
+                <h2 id="drafts-h" class="text-sm font-semibold text-slate-900">Rule drafts</h2>
+                <span class="text-xs text-slate-500">5 a night at most</span>
+            </div>
+            @if ($drafts->isEmpty())
+                <p class="px-5 py-4 text-sm text-slate-500">None yet.</p>
+            @else
+                <ul class="divide-y divide-slate-100">
+                    @foreach ($drafts as $d)
+                        <li wire:key="dr{{ $d->id }}">
+                            <button type="button" wire:click="openDraft({{ $d->id }})" aria-current="{{ $draft?->id === $d->id ? 'true' : 'false' }}"
+                                    class="flex w-full flex-col items-start gap-1 px-5 py-3 text-left transition hover:bg-slate-50 {{ $draft?->id === $d->id ? 'bg-primary-50/60' : '' }}">
+                                <span class="text-sm text-slate-900"><b>{{ $d->request_id ? '#'.$d->request_id : 'Draft '.$d->id }}</b> {{ \Illuminate\Support\Str::limit($d->ir['name'] ?? 'Untitled', 32) }}</span>
+                                <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium {{ $draftPill[$d->status->value] }}">{{ $d->status->label() }}</span>
+                            </button>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        </section>
+    </div>
 
     <section class="{{ $card }}">
         @if ($requests->isEmpty())

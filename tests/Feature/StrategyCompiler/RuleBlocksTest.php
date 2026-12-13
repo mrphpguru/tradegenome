@@ -96,9 +96,9 @@ class RuleBlocksTest extends TestCase
         $this->assertStringContainsString('XAU on 15M candles, Mon–Fri, times in London, at most 1 trade a day, direction from the trend (step 1)', $text);
         $this->assertStringContainsString('Step 2: Pullback in 07:00–08:00 London: price moves against the trend (step 1) by at least 25% of its range, without a new extreme', $text);
         $this->assertStringContainsString('on 15M + 30M, closing together', $text);
-        $this->assertStringContainsString("Entry: stop order at the signal candle's high (buy) or low (sell), valid for 2 candles", $text);
+        $this->assertStringContainsString("Entry: Stop order at the signal candle's high (buy) or low (sell), valid for 2 candles", $text);
         $this->assertStringContainsString('Target: 1 R', $text);
-        $this->assertStringContainsString('Exit: out at 10:00 London', $text);
+        $this->assertStringContainsString('Exit: Out at 10:00 London', $text);
         $this->assertDoesNotMatchRegularExpression('/\{\w+\??/', $text);
     }
 
