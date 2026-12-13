@@ -548,6 +548,8 @@ def test_variants_tables_and_too_few_trades():
     assert v.rule_target_r(trades) == 2.0 and cells[(1.0, 2.0)][0] == 25
     rows, try_it = v.tables(cells, 2.0)
     assert rows[0]["change"].startswith("Same entries") and rows[0]["trades"] == 25 and rows[0]["net_r"] > 0
+    same = v.tables(cells, 2.0, rows[0]["net_r"])[0]
+    assert not same[0]["change"].startswith("Same entries"), "no repeat of the rule's own row when the plain exits match it"
     assert len(try_it["cells"]) == len(v.STOPS) * len(v.TARGETS)
     assert [d["id"] for d in try_it["dials"]] == ["stop", "target"] and try_it["dials"][1]["default"] == "2R"
     c = try_it["cells"]["stop=1|target=2R"]

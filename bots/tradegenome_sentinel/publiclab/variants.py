@@ -100,14 +100,16 @@ def _t(tr: float | None) -> str:
     return f"{tr:g}R" if tr else "none"
 
 
-def tables(cells: dict, rule_target: float | None) -> tuple[list[dict], dict]:
+def tables(cells: dict, rule_target: float | None, rule_net_r: float | None = None) -> tuple[list[dict], dict]:
     """still_fails_if rows and the try_it dials + cells (the page's shapes, contract v8)."""
     def row(change, key):
         n, net, w, _p, _dd = cells.get(key, (0, 0.0, 0, 0.0, 0.0))
         return {"change": change, "trades": n, "net_r": round(net, 1) if n else None,
                 "win_pct": round(100 * w / n, 1) if n else None, "random_beaten_pct": None}
     base = (1.0, rule_target)
-    rows = [row("Same entries, plain exits with the rule's stop" + (f" and {rule_target:g}R target" if rule_target else ", no target"), base)]
+    first = row("Same entries, plain exits with the rule's stop" + (f" and {rule_target:g}R target" if rule_target else ", no target"), base)
+    # the page shows the rule itself ("As written") first; this row only when the plain exits differ from it (a trail)
+    rows = [] if rule_net_r is not None and first["net_r"] is not None and abs(first["net_r"] - rule_net_r) < 0.5 else [first]
     rows += [row(STOP_WORDS[sx], (sx, rule_target)) for sx in (0.5, 0.75, 1.5, 2.0)]
     rows += [row(f"Target {tr:g}R" if tr else "No target (stop or time only)", (1.0, tr)) for tr in TARGETS if tr != rule_target]
     stop_label = {0.5: "0.5× (half)", 0.75: "0.75× tighter", 1.0: "As written", 1.5: "1.5× wider", 2.0: "2× wider"}
@@ -154,7 +156,7 @@ def run(out: Path = publish.OUT, dest: Path = OUT, cfg: dict | None = None, conn
         if not cells:
             skipped.append({"key": key, "why": f"fewer than {MIN_TRADES} backtest trades with prices"})
             continue
-        rows, try_it = tables(cells, rule_target_r(bt))
+        rows, try_it = tables(cells, rule_target_r(bt), (doc.get("backtest") or {}).get("net_r"))
         body = {"version": doc["version"], "still_fails_if": rows, "try_it": try_it}
         if guard.check(body, cfg):
             skipped.append({"key": key, "why": "words guard"})
