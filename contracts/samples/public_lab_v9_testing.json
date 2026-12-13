@@ -1,0 +1,127 @@
+{
+ "kind": "strategy",
+ "v": 9,
+ "published_ms": 1797181329224,
+ "id": "sample-testing",
+ "version": "0.1",
+ "name": "Sample: in the test queue",
+ "idea": "Price runs away from the EMA(5) without touching it, then snaps back: trade the return to the EMA once the next candle confirms.",
+ "timeframe": "3M",
+ "status": "testing",
+ "on_paper": false,
+ "market": {
+  "key": "xag",
+  "name": "Silver",
+  "venue": "coindcx"
+ },
+ "source": null,
+ "rules": [
+  {
+   "part": "idea",
+   "title": "The idea",
+   "text": "Price sometimes runs away from its very short average (the EMA 5) without touching it, then snaps back. The rule sells that return to the EMA once the next candle confirms the move down.",
+   "at": null
+  },
+  {
+   "part": "market_time",
+   "title": "Market and time",
+   "text": "3-minute candles with the EMA 5 (exponential moving average of the last 5 closes). Tested on gold, silver and crude oil (CoinDCX perpetuals), any hour the market is open. Gold's point values are the rule's own; silver and crude use the same values scaled by how far each market usually moves (median 5-minute range against gold's), shown here in each market's own prices.",
+   "at": null
+  },
+  {
+   "part": "setup",
+   "title": "Setup: gap, return, confirm",
+   "text": "A candle \"touches\" the EMA when its high-to-low range contains it; while candles keep touching, nothing happens. 1. Gap: a candle whose low is more than 0.03 above the EMA arms a sell. There can be several gap candles in a row; the newest one counts as the last gap candle. 2. Return: the first red candle with at least 45 % of its body below the EMA. Less than 45 %: keep waiting. 3. Confirm: the very next candle must close at least 0.01 below the return candle's close. If it does not, the setup ends; a later candle never counts.",
+   "at": null
+  },
+  {
+   "part": "entry",
+   "title": "Entry",
+   "text": "Sell at the open of the candle right after the confirm candle (a market order).",
+   "at": null
+  },
+  {
+   "part": "stop",
+   "title": "Stop loss",
+   "text": "The highest high from the first gap candle to the confirm candle, plus 0.03. If that is not above the entry price, the setup is void.",
+   "at": null
+  },
+  {
+   "part": "target",
+   "title": "Target",
+   "text": "The same distance below the entry as the stop is above it: 1 × risk (1 R). If the stop and the target are both reached in the same minute, it counts as the stop.",
+   "at": null
+  },
+  {
+   "part": "filters",
+   "title": "When there is no trade",
+   "text": "Buys are watched but never traded (sells only). While waiting for the return, a candle that closes 0.01 or more above the last gap candle's high cancels the setup. No new setup while a trade is open.",
+   "at": null
+  },
+  {
+   "part": "management",
+   "title": "While the trade is open",
+   "text": "Nothing is changed: no trailing stop, no break-even move, no early exit, no flip to the other side.",
+   "at": null
+  },
+  {
+   "part": "exit",
+   "title": "How a trade ends",
+   "text": "At the stop or at the 1 R target, whichever is reached first.",
+   "at": null
+  },
+  {
+   "part": "risk",
+   "title": "Risk",
+   "text": "1 R = the distance from the entry to the stop; a win is about +1 R and a loss about −1 R before costs. One trade at a time. Results are counted in R and in price points after costs.",
+   "at": null
+  },
+  {
+   "part": "costs",
+   "title": "Costs counted",
+   "text": "A fee on the entry and on the exit: 0.01 % a fill on gold, 0.0118 % a fill on silver and crude oil. No slippage is added (entries are at a candle's open).",
+   "at": null
+  }
+ ],
+ "evidence": [],
+ "backtest": null,
+ "what_if": null,
+ "equity_curve": [],
+ "backtest_trades": [],
+ "random_beaten_pct": null,
+ "random_note": null,
+ "versions": [
+  {
+   "version": "0.1",
+   "date": "2026-10-30",
+   "change": "first EMA5 idea (C5/C6 pair), 41 trades, no edge",
+   "current": false,
+   "credit": null
+  }
+ ],
+ "rules_since_ms": 1793471400000,
+ "still_fails_if": null,
+ "try_it": null,
+ "session": null,
+ "next_session_ms": null,
+ "paper": null,
+ "test": {
+  "request": {
+   "id": 13
+  }
+ },
+ "tag": {
+  "label": "Paper trade · shown 1 day late · education only",
+  "lag_days": 1,
+  "rule_link": null,
+  "disclaimer": "Educational record of past tests. Not investment advice. Past results do not predict future results. Fees and slippage as stated."
+ },
+ "other_markets": [],
+ "gallery": [],
+ "cover": null,
+ "concepts": [],
+ "sessions": [],
+ "verdict": null,
+ "why": null,
+ "risk": null
+}
