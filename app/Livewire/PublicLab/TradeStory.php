@@ -77,6 +77,7 @@ class TradeStory extends Component
                 $this->entryMs, (int) $trade->exitAt->getTimestampMs(), (float) $trade->r, $mult);
         }
         $visitor = Visitor::id(request());
+        $again = $lab->challengeAnswered($page->key().'__'.$this->entryMs, $visitor);
         $crowd = $record($page->key().'__'.$this->entryMs, $visitor, $pick, $mult, $pick === ChallengeChoice::Take ? ($you['r'] ?? null) : null, $trade?->r);
 
         return $crowd + [
@@ -85,6 +86,7 @@ class TradeStory extends Component
             'rule_r' => $trade?->r,
             'right' => $trade?->r === null ? null : ($pick === ChallengeChoice::Take) === ($trade->r > 0),
             'score' => $lab->challengeScore($visitor),
+            'again' => $again,
         ];
     }
 
@@ -113,6 +115,7 @@ class TradeStory extends Component
             'prev' => $link($all[$i - 1] ?? null),
             'next' => $link($all[$i + 1] ?? null),
             'talk' => $lab->commentCounts($page->key())['by_trade'][$this->entryMs] ?? 0,
+            'againUrl' => route('publiclab.trade', ['market' => $page->marketKey, 'id' => $page->id, 'entryMs' => $this->entryMs, 'challenge' => 1]),
             'replayUrl' => route('publiclab.replay', ['market' => $page->marketKey, 'id' => $page->id, 'entryMs' => $this->entryMs]),
             'card' => [
                 'rank' => $rank,

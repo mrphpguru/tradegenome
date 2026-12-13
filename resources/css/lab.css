@@ -246,3 +246,4 @@ a.lab-tile{text-decoration:none;color:inherit}
 .lab-stopset .lab-chip{display:inline-flex;align-items:center;gap:0.25rem;cursor:pointer}
 .lab-stopset .lab-chip input{accent-color:var(--tg-accent)}
 .lab-base{font-weight:600}
+.lab [hidden]{display:none!important}

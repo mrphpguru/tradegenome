@@ -63,6 +63,12 @@
                 <div class="lab-row"><button type="button" class="lab-btn pri" data-choice="take">✓ Take it</button><button type="button" class="lab-btn" data-choice="skip">✗ Skip it</button></div>
             </div>
             <p id="lab-said" class="m2" role="status"></p>
+            @if ($challenge)
+                <div id="lab-again" hidden><div class="lab-row lab-gap">
+                    <a class="lab-btn" href="{{ $againUrl }}">🔁 Play this trade again</a>
+                    @if ($card['challenge'])<a class="lab-btn pri" href="{{ $card['challenge'] }}">▶ Another trade</a>@endif
+                </div></div>
+            @endif
         </section>
         <aside class="panel storypanel lab-storypanel" id="storypanel" wire:ignore hidden aria-label="The trade's story"></aside>
     </main>

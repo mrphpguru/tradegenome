@@ -235,6 +235,7 @@ ${i.challenge ? `<a class="lab-btn" href="${esc(i.challenge)}">🕹 Would you ta
             `<span>${x.reason ? esc(x.reason) + ' · ' : ''}held ${esc(this.held(x.held_ms))}</span>`;
         const said = game.verdict();
         if (said) el('lab-said').textContent = said;
+        if (game.result && el('lab-again')) el('lab-again').hidden = false;
         const strip = el('lab-end');
         strip.hidden = false;
         strip.classList.remove('in');
@@ -280,6 +281,7 @@ const game = {
         if (card.choice === 'take' && x.you) parts.push(`With your stop (${x.stop === 1 ? 'as written' : x.stop + ' ×'}): ${R(x.you.r)}${x.you.how === 'rule_exit' ? '' : ' before fees'}, ${how[x.you.how] || ''}. The rule's trade: ${R(x.rule_r)}.`);
         else if (card.choice === 'skip') parts.push(`The rule's trade: ${R(x.rule_r)}.`);
         if (card.choice === 'take' && x.you && x.stop !== 1) parts.push('(R = the rule\'s risk on this trade.)');
+        if (x.again) parts.push('Played again: your first answer on this trade is the one in the score.');
         const s = x.score;
         if (s && s.calls) parts.push(`Your score: ${s.right} of ${s.calls} calls right · ${R(s.taken_r)} from the ${s.taken} ${s.taken === 1 ? 'trade' : 'trades'} you took.`);
         return parts.join(' ');

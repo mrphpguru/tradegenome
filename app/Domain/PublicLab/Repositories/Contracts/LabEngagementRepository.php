@@ -62,6 +62,8 @@ interface LabEngagementRepository
     /** @return array{total: int, take_pct: ?float} */
     public function challengeCrowd(string $replayKey): array;
 
+    public function challengeAnswered(string $replayKey, string $visitor): bool;
+
     public function flagRule(string $strategyKey, string $version, string $step, string $sourceSays, ?string $videoTime, ?string $creditName, string $visitor): LabRuleFlag;
 
     /** @return Collection<int, LabRuleFlag> newest first */

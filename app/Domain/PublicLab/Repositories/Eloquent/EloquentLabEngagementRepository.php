@@ -137,6 +137,11 @@ final class EloquentLabEngagementRepository implements LabEngagementRepository
         return ['calls' => (int) ($row->calls ?? 0), 'right' => (int) ($row->ok ?? 0), 'taken' => (int) ($row->taken ?? 0), 'taken_r' => round((float) ($row->taken_r ?? 0), 2)];
     }
 
+    public function challengeAnswered(string $replayKey, string $visitor): bool
+    {
+        return LabChallengeAnswer::query()->where('replay_key', $replayKey)->where('visitor', $visitor)->exists();
+    }
+
     public function challengeCrowd(string $replayKey): array
     {
         $row = LabChallengeAnswer::query()->where('replay_key', $replayKey)

@@ -96,6 +96,10 @@ class LabPagesTest extends TestCase
         $this->assertSame(['calls' => 1, 'right' => 1, 'taken' => 1], array_intersect_key($first['score'], array_flip(['calls', 'right', 'taken'])));
         $again = $c->call('answer', 'skip')->effects['returns'][0];
         $this->assertSame([1, 100], [$again['total'], (int) $again['take_pct']]);
+        $this->assertFalse($first['again']);
+        $this->assertTrue($again['again']);
+        $this->assertSame(1, $again['score']['calls']);
+        $this->get('/lab/gold/asiafvg/trade/1764900000000?challenge=1')->assertOk()->assertSee('Play this trade again')->assertSee('Another trade');
         $this->assertEquals(['total' => 0, 'take_pct' => null], $c->call('answer', 'maybe')->effects['returns'][0]);
     }
 
