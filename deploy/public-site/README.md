@@ -9,6 +9,8 @@ data, brokers, Sentinel or Telegram keys. The T40 builds the lab files and pushe
 | `install.sh` | server, as root, first install only (done 12 Dec 2026) | code from a T40 `git archive` tarball, composer, npm build, `.env` from `env.template` (DB login copied server-side from the previous `.env`, never printed), migrate, caches, permissions |
 | `env.template` | — | the server `.env` without secrets; APP_KEY generated on the server |
 | `nginx-8080-private.conf` | server | :8080 private until DNS + "publish": the server itself without a password, everyone else needs the owner's preview password (he creates it on the server himself) |
+| `nginx-thetradegenome.conf` | server | the domain site (HTTP first; certbot --nginx adds HTTPS + redirect, auto-renew); www → bare domain |
+| `nginx-8080-redirect.conf` | server | after the domain: the old :8080 address forwards to https://thetradegenome.com |
 | `push.sh` | T40, timer every 5 min | `rsync` of `storage/bot-sentinel/public/` to the server's `labpush` user (rrsync, only /srv/lab-public) |
 | `systemd/tradegenome-lab-push.*` | T40 | every 5 min: push.sh (nice 15, idle IO) |
 | `systemd/tradegenome-lab-daily.*` | T40 | 03:40 IST: gallery, covers, weekly, then backup.sh |
