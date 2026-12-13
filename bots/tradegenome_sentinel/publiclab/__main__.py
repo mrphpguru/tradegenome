@@ -5,6 +5,7 @@
                                                           and once an hour (the lag window moves on by itself)
     nice -n 19 python -m bots.tradegenome_sentinel.publiclab gallery [--force] [--only <id>]   rule pictures (doc 111 §8.7), then a build
     nice -n 19 python -m bots.tradegenome_sentinel.publiclab covers [--force]   one cover per strategy (doc 111 §8.8), then a build
+    python -m bots.tradegenome_sentinel.publiclab channel [tick|test|preview]   the public Telegram channel (channel.py)
     nice -n 19 python -m bots.tradegenome_sentinel.publiclab concepts [--force]   concept lessons + their pictures
     nice -n 19 python -m bots.tradegenome_sentinel.publiclab variants   'Still fails if…' + 'Try it yourself' (same entries, other exits)
     nice -n 19 python -m bots.tradegenome_sentinel.publiclab weekly   this week's post: weekly/<yyyy>-W<ww>.json (+ .jpg)
@@ -60,6 +61,12 @@ def main(argv: list[str]) -> int:
         if argv[0] == "covers":
             b = publish.build()
             print(json.dumps({"written": len(b["written"]), "refused": b["refused"]}, ensure_ascii=False))
+        return 0
+    if argv[:1] == ["channel"]:
+        from bots.tradegenome_sentinel.publiclab import channel
+        sub = argv[1] if len(argv) > 1 else "tick"
+        r = channel.test_post() if sub == "test" else channel.preview() if sub == "preview" else channel.tick()
+        print(json.dumps(r, ensure_ascii=False, indent=1, default=str))
         return 0
     if argv[:1] == ["concepts"]:
         from bots.tradegenome_sentinel.publiclab import concepts

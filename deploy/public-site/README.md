@@ -12,6 +12,7 @@ data, brokers, Sentinel or Telegram keys. The T40 builds the lab files and pushe
 | `push.sh` | T40, timer every 5 min | `rsync` of `storage/bot-sentinel/public/` to the server's `labpush` user (rrsync, only /srv/lab-public) |
 | `systemd/tradegenome-lab-push.*` | T40 | every 5 min: push.sh (nice 15, idle IO) |
 | `systemd/tradegenome-lab-daily.*` | T40 | 03:40 IST: gallery, covers, weekly, then backup.sh |
+| `systemd/tradegenome-lab-channel.*` | T40 | every minute: `publiclab channel tick` — the owner's ✅/✖ taps, the weekly post at the configured time, new tests (only when `channel.live`) |
 | `backup.sh` | T40, timer daily | `mysqldump` of the lab database over SSH (tgsync, read-only MySQL user) → `~/backups/lab/`, 14 kept |
 
 Preview: Mobile http://157.90.244.59:8080/lab (preview password) · T40 the same, or `ssh -L 8081:127.0.0.1:8080 root@157.90.244.59` then http://127.0.0.1:8081/lab.

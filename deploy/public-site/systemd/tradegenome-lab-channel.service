@@ -1,0 +1,11 @@
+[Unit]
+Description=TradeGenome public Telegram channel: the owner's approval taps, the weekly post, new tests (doc 111 §10.9)
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=sunanda
+Nice=15
+WorkingDirectory=/home/sunanda/sentinel/tradegenome
+ExecStart=/home/sunanda/sentinel/tradegenome/bots/.venv/bin/python -m bots.tradegenome_sentinel.publiclab channel tick
+TimeoutStartSec=120

@@ -634,3 +634,13 @@ page shows a ⚖️ tile after the guess and a drawer with the figures and the 1
   lists them) with "▶ Play this trade", a quiz whose first answer per question is kept (`lab_quiz_answers`, migration
   2026_12_13_110000) with the crowd's right %, and the tested rules that use it. Strategy pages show "📚 Learn" chips
   (`strategy.concepts`); the top menu links Learn.
+
+**10.9 · The public Telegram channel (13 Dec 2026, owner: "weekly post … very important for marketing").** The owner keeps
+his channel, cleaned up (education-only description). A separate public bot (token only in
+`~/.config/tradegenome/lab-telegram.env`, LAB_TELEGRAM_BOT_TOKEN, saved by the owner) posts. `publiclab/channel.py`,
+every minute (`tradegenome-lab-channel.timer`): the weekly picture + words at `channel.post_weekday`/`post_time_ist`
+(default Sunday 09:00 IST) and a "New test … guess first" card for each new strategy page or rule version, links
+tagged `utm_source=telegram`, words guard first. With `channel.approval` (default on, first 4 weeks) each post first
+goes to the owner's own chat from that bot with ✅ Post / ✖ Skip; only his tap posts. Nothing is scheduled until
+`channel.live` is true; `publiclab channel test` sends one marked test post. The owner presses Start on the Lab bot once
+so it can message him. Tests: `test_sentinel_publiclab_channel.py`.
