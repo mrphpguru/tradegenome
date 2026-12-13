@@ -10,6 +10,8 @@
     nice -n 19 python -m bots.tradegenome_sentinel.publiclab concepts [--force]   concept lessons + their pictures
     nice -n 19 python -m bots.tradegenome_sentinel.publiclab variants   'Still fails if…' + 'Try it yourself' (same entries, other exits)
     nice -n 19 python -m bots.tradegenome_sentinel.publiclab weekly   this week's post: weekly/<yyyy>-W<ww>.json (+ .jpg)
+    nice -n 19 python -m bots.tradegenome_sentinel.publiclab bench [<id> <market> [--second <mk>] [--write]]   the test bench (doc 113)
+    python -m bots.tradegenome_sentinel.publiclab queue [--dry]   the request queue check: a Telegram note to the owner (doc 113)
 """
 from __future__ import annotations
 
@@ -28,6 +30,7 @@ def fingerprint() -> tuple:
     files = sorted(tracker.STATS_DIR.glob("*.pickle")) + [tracker.REGISTRY, publish.CONFIG]
     files += sorted((publish.REPO / "storage" / "bot-sentinel" / "public-variants").glob("*.json"))  # nightly variants
     files += sorted((publish.OUT / "sessions").glob("*.json"))
+    files += sorted((publish.REPO / "storage" / "bot-sentinel" / "public-bench").glob("*.json"))  # the test bench (doc 113)
     files += sorted((publish.OUT / "concepts").glob("*.json")) + sorted((publish.OUT / "cover").glob("*.json")) + sorted((publish.OUT / "gallery").glob("*/gallery.json"))
     return tuple((p.name, p.stat().st_mtime_ns) for p in files if p.exists())
 
@@ -81,6 +84,13 @@ def main(argv: list[str]) -> int:
     if argv[:1] == ["variants"]:
         from bots.tradegenome_sentinel.publiclab import variants
         print(json.dumps(variants.run(), ensure_ascii=False, indent=1))
+        return 0
+    if argv[:1] == ["bench"]:
+        from bots.tradegenome_sentinel.strategies import bench
+        return bench.main(argv[1:])
+    if argv[:1] == ["queue"]:
+        from bots.tradegenome_sentinel.publiclab import queue
+        print(json.dumps(queue.check(dry="--dry" in argv), ensure_ascii=False, indent=1, default=str))
         return 0
     if argv[:1] == ["run"]:
         run()

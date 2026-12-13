@@ -1,0 +1,316 @@
+"""Test bench for the public lab's backtest queue (doc 113; owner 13 Dec 2026: "Build as planned").
+
+One command tests a strategy the same way every time, by the research lessons (memory strategy-research-lessons):
+  * data: the market's CoinDCX 1-minute candles in the database (canonical series, doc 18) from 1 Jan 2026 to the cut
+    (one day ago, the public lag);
+  * fees first: every trade's net is worked out here from its entry and exit prices, whatever the engine says:
+    the venue's fee on both sides (gold 0.01 %, other CoinDCX markets 0.0118 %) plus slippage 0.002 % of the entry;
+  * sealed holdout: the last 61 days (about 2 months) are reported on their own; a rule version is benched once
+    (a second run of the same version is refused, so the sealed part stays a one-shot test);
+  * same-risk random control: 1,000 runs, each trade replaced by a random-time, random-side entry with the same
+    stop distance, the same target in R (or the same holding time when it had no target) and the same fees;
+    random_beaten_pct = the share of runs that ended below the rule;
+  * a second market, when given: the same rule and fees there;
+  * results by session and by month.
+
+The strategy is a registry entry (strategies/registry.json) whose "engine" is a module with the live engines' past()
+shape (past(minutes, since_ms=..., market=...) -> {"setups": [...]} with side, entry_ms, exit_ms, entry, stop, target,
+exit, exit_kind, status, skipped): first looked up as strategies/lab/<engine>.py (queue requests), else a live engine.
+
+    nice -n 19 python -m bots.tradegenome_sentinel.publiclab bench [<id> <market> [--second <market>] [--write]]
+
+Without arguments it benches every registry market with status "testing" not yet benched at its version (the
+nightly lab job, like variants). With an id and market it prints; --write also writes. The result goes to
+storage/bot-sentinel/public-bench/<id>__<market>.json = {version, baseline (the existing baseline format), public
+{verdict, verdict_basis, random_beaten_pct, test}}; the publisher reads it. The registry is never edited by the
+bench, and nothing goes on paper or live (doc 81: that is the owner's yes).
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import importlib
+import json
+import sys
+import time
+from collections import defaultdict
+from datetime import datetime, timezone
+
+UTC = timezone.utc
+from decimal import Decimal
+
+from bots.tradegenome_sentinel.strategies import tracker
+
+FEE = {"xau": 0.0001}
+FEE_OTHER = 0.000118
+SLIP = 0.00002
+SEALED_DAYS = 61
+RUNS = 1000
+DATA_FROM = "2026-01-01"
+LAG_MS = 86_400_000
+MAX_HOLD_MIN = 3 * 1440
+DAY_MS = 86_400_000
+
+
+def engine(name: str):
+    try:
+        return importlib.import_module(f"bots.tradegenome_sentinel.strategies.lab.{name}")
+    except ModuleNotFoundError:
+        if name in tracker.ENGINES:
+            return tracker.ENGINES[name]
+        raise SystemExit(f"no engine '{name}': add strategies/lab/{name}.py") from None
+
+
+def load_minutes(market: str, lo: int, hi: int, conn=None) -> dict:
+    from bots.tradegenome_sentinel import markets
+    from bots.tradegenome_sentinel.store import db, instrument_bars
+    m = markets.get(market)
+    if m.venue != "coindcx":
+        raise SystemExit(f"{market} is on {m.venue}: the bench uses CoinDCX data only (licences, doc 111)")
+    own = conn is None
+    conn = conn or db.connect()
+    try:
+        rows = instrument_bars.minutes_sourced(conn, m.pair, lo, hi)
+    finally:
+        if own:
+            conn.close()
+    return {int(r[0]): tuple(Decimal(str(v)) for v in r[1:5]) for r in rows}
+
+
+def fee_rate(market: str) -> float:
+    return FEE.get(market, FEE_OTHER)
+
+
+def priced(rows: list[dict], market: str) -> list[dict]:
+    """The engine's closed trades with this bench's fees: net in points and R."""
+    rate, out = fee_rate(market), []
+    for x in rows:
+        if x.get("skipped") or x.get("status") not in ("win", "loss", "flat") or not x.get("exit_ms"):
+            continue
+        try:
+            e, s, xp = float(x["entry"]), float(x["stop"]), float(x["exit"])
+        except (TypeError, ValueError, KeyError):
+            continue
+        risk = abs(e - s)
+        if risk <= 0:
+            continue
+        sg = 1 if x["side"] in ("long", "buy") else -1
+        net = sg * (xp - e) - rate * (e + xp) - SLIP * e
+        tgt = x.get("target")
+        out.append({"side": "long" if sg == 1 else "short", "entry_ms": int(x["entry_ms"]), "exit_ms": int(x["exit_ms"]),
+                    "status": "win" if net > 0 else "loss", "net_pts": f"{net:.4f}", "risk_pts": f"{risk:.4f}",
+                    "entry": str(x["entry"]), "stop": str(x["stop"]), "target": None if tgt in (None, "") else str(tgt),
+                    "exit": str(x["exit"]), "exit_kind": x.get("exit_kind"), "conf_ms": x.get("conf_ms"),
+                    "ses": tracker.session(int(x["entry_ms"])),
+                    "r": round(net / risk, 4)})
+    return sorted(out, key=lambda t: t["entry_ms"])
+
+
+def agg(ts: list[dict]) -> dict:
+    n = len(ts)
+    return {"trades": n, "net_r": round(sum(t["r"] for t in ts), 2) if n else 0.0,
+            "win_pct": round(100 * sum(t["status"] == "win" for t in ts) / n, 1) if n else None}
+
+
+def grouped(ts: list[dict], key, name: str) -> list[dict]:
+    g = defaultdict(list)
+    for t in ts:
+        g[key(t["entry_ms"])].append(t)
+    return [{name: k, **agg(v)} for k, v in sorted(g.items())]
+
+
+def random_runs(trades: list[dict], minutes: dict, market: str, runs: int = RUNS, seed: int = 7) -> list[float]:
+    """Net R of each random run: per trade a random minute and side, the trade's own stop distance, target in R
+    (else its holding time) and this bench's fees. Stop first when both are touched in one minute. Plain Python (no
+    numpy in the Sentinel venv): each path stops at its first hit."""
+    import random
+    ks = sorted(minutes)
+    h = [float(minutes[k][1]) for k in ks]
+    lo = [float(minutes[k][2]) for k in ks]
+    c = [float(minutes[k][3]) for k in ks]
+    n, rate = len(ks), fee_rate(market)
+    rng = random.Random(seed)
+    total = [0.0] * runs
+    for t in trades:
+        d = float(t["risk_pts"])
+        tr = abs(float(t["target"]) - float(t["entry"])) / d if t.get("target") else None
+        hold = int(min(max((t["exit_ms"] - t["entry_ms"]) // 60_000, 1), MAX_HOLD_MIN))
+        if n <= hold + 2:
+            continue
+        for k in range(runs):
+            i = rng.randrange(0, n - hold - 1)
+            e = c[i]
+            if rng.random() < 0.5:
+                stop, tgt = e - d, (e + d * tr if tr is not None else None)
+                move = None
+                for j in range(i + 1, i + hold + 1):
+                    if lo[j] <= stop:
+                        move = -d
+                        break
+                    if tgt is not None and h[j] >= tgt:
+                        move = d * tr
+                        break
+                if move is None:
+                    move = c[i + hold] - e
+                xp = e + move
+            else:
+                stop, tgt = e + d, (e - d * tr if tr is not None else None)
+                move = None
+                for j in range(i + 1, i + hold + 1):
+                    if h[j] >= stop:
+                        move = -d
+                        break
+                    if tgt is not None and lo[j] <= tgt:
+                        move = d * tr
+                        break
+                if move is None:
+                    move = e - c[i + hold]
+                xp = e - move
+            total[k] += (move - rate * (e + xp) - SLIP * e) / d
+    return total
+
+
+def verdict(full: dict, sealed: dict, random_pct: float | None, second: dict | None) -> tuple[str, str]:
+    """The public verdict code (publish.VERDICT_WORDS) and its basis, from past facts only."""
+    basis = (f"net after fees {full['net_r']:+g}R, sealed last 2 months {sealed['net_r']:+g}R, "
+             f"ahead of {random_pct:g} % of random runs" + (f", {second['market_name']} {second['net_r']:+g}R" if second else ""))
+    if full["trades"] == 0 or full["net_r"] <= 0 or (random_pct or 0) < 80:
+        return "did_not_hold_up", basis
+    if (random_pct or 0) >= 95 and sealed["net_r"] > 0:
+        return ("only_in" if second and second["net_r"] <= 0 else "held_up"), basis
+    return "mixed", basis
+
+
+def bench(st: dict, market: str, second: str | None = None, now_ms: int | None = None, minutes_of=load_minutes,
+          runs: int = RUNS) -> dict:
+    """Everything the bench measures; nothing written."""
+    from bots.tradegenome_sentinel import markets
+    now_ms = now_ms or int(time.time() * 1000)
+    eng = engine(st["engine"])
+    start = tracker.ist_midnight_ms(DATA_FROM)
+    cut = now_ms - LAG_MS
+    sealed_from = cut - SEALED_DAYS * DAY_MS
+
+    def run_on(mk: str) -> tuple[list[dict], dict]:
+        mins = minutes_of(mk, start - 2 * DAY_MS, cut)
+        out = eng.past(mins, since_ms=start, market=mk) if "market" in eng.past.__code__.co_varnames else eng.past(mins, since_ms=start)
+        ts = [t for t in priced(tracker.setups(out, start), mk) if t["exit_ms"] < cut]
+        return ts, mins
+
+    ts, mins = run_on(market)
+    if not mins:
+        raise SystemExit(f"no candles for {market}")
+    full = agg(ts)
+    rr = random_runs(ts, mins, market, runs) if ts else []
+    random_pct = round(100 * sum(x < full["net_r"] for x in rr) / len(rr), 1) if rr else None
+    sealed = agg([t for t in ts if t["entry_ms"] >= sealed_from])
+    sec = None
+    if second:
+        ts2, _ = run_on(second)
+        sec = {"market": second, "market_name": markets.get(second).name, **{k: agg(ts2)[k] for k in ("trades", "net_r")}}
+    code, basis = verdict(full, sealed, random_pct, sec)
+    stamp = hashlib.sha256(json.dumps([[k, *map(str, v)] for k, v in sorted(mins.items())]).encode()).hexdigest()[:16]
+    test = {"from_ms": start, "to_ms": cut, "sealed_from_ms": sealed_from,
+            "data": f"CoinDCX 1-minute candles from {DATA_FROM}; fees {100 * fee_rate(market):g} % a side plus "
+                    f"{100 * SLIP:g} % slippage",
+            "random_runs": runs, "random_beaten_pct": random_pct, "sealed": sealed, "second_market": sec,
+            "by_session": grouped(ts, tracker.session, "label"), "by_month": grouped(ts, tracker.month, "month"),
+            "request": {"id": st["request_id"]} if st.get("request_id") else None}
+    return {"trades": ts, "full": full, "test": test, "verdict": code, "verdict_basis": basis, "stamp": stamp,
+            "start": start, "cut": cut}
+
+
+def baseline(st: dict, market: str, res: dict) -> dict:
+    ts = res["trades"]
+    weeks = (res["cut"] - res["start"]) / (7 * DAY_MS)
+    unit = (Decimal(1), 4)
+    sealed_from = res["test"]["sealed_from_ms"]
+    per = {"Development": [t for t in ts if t["entry_ms"] < sealed_from], "Sealed last 2 months": [t for t in ts if t["entry_ms"] >= sealed_from]}
+    return {"format": "tg-sentinel-baseline/1", "strategy": st["id"], "version": st["version"], "market": market,
+            "settings": {}, "engine": f"{st['engine']} past, priced by strategies/bench.py",
+            "built_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "data": {"file": f"instrument_bars {market} 1M", "sha256": res["stamp"], "from_ms": res["start"], "to_ms": res["cut"]},
+            "stats": tracker.stats(ts, weeks, *unit) | {"net_r": res["full"]["net_r"]},
+            "periods": {k: tracker.stats(v, None, *unit) | {"net_r": agg(v)["net_r"]} for k, v in per.items()},
+            "by_month": tracker.split(ts, tracker.month, *unit), "by_session": tracker.split(ts, tracker.session, *unit),
+            "trades": ts}
+
+
+OUT = tracker.REPO / "storage" / "bot-sentinel" / "public-bench"
+
+
+def path_of(sid: str, market: str, out=None):
+    return (out or OUT) / f"{sid}__{market}.json"
+
+
+def done(st: dict, market: str, out=None) -> bool:
+    """Benched already for this rule version: the sealed months are used (a changed rule is a new version, doc 81)."""
+    try:
+        return json.loads(path_of(st["id"], market, out).read_text(encoding="utf-8")).get("version") == str(st["version"])
+    except (OSError, ValueError):
+        return False
+
+
+def write(st: dict, market: str, res: dict, out=None):
+    """storage/bot-sentinel/public-bench/<id>__<market>.json: the baseline + the public block; the publisher reads it
+    for a registry market with status testing/tested and no paper (publish.build)."""
+    p = path_of(st["id"], market, out)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    body = {"version": str(st["version"]), "built_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "baseline": baseline(st, market, res),
+            "public": {"verdict": res["verdict"], "verdict_basis": res["verdict_basis"],
+                       "random_beaten_pct": res["test"]["random_beaten_pct"], "test": res["test"]}}
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(json.dumps(body, indent=1), encoding="utf-8")
+    tmp.replace(p)
+    return p
+
+
+def due(registry: dict | None = None, out=None) -> list[tuple[dict, str]]:
+    """Registry markets waiting for the bench: status "testing", an engine, not benched at this version."""
+    reg = registry or tracker.registry()
+    return [(st, mk) for st in reg["strategies"] for mk, ms in st["markets"].items()
+            if ms.get("status") == "testing" and st.get("engine") and not done(st, mk, out)]
+
+
+def run(registry: dict | None = None, out=None, minutes_of=load_minutes, now_ms: int | None = None) -> dict:
+    """Every due bench (nightly, low priority): python -m bots.tradegenome_sentinel.publiclab bench"""
+    ok, failed = [], []
+    for st, mk in due(registry, out):
+        try:
+            res = bench(st, mk, (st["markets"][mk].get("bench") or {}).get("second"), now_ms, minutes_of)
+        except (SystemExit, Exception) as e:  # noqa: BLE001 - one strategy's failure never stops the others
+            failed.append({"key": f"{st['id']}__{mk}", "why": str(e)[:200]})
+            continue
+        write(st, mk, res, out)
+        ok.append({"key": f"{st['id']}__{mk}", "verdict": res["verdict"], "trades": res["full"]["trades"],
+                   "net_r": res["full"]["net_r"], "request": (res["test"]["request"] or {}).get("id")})
+    return {"benched": ok, "failed": failed}
+
+
+def main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(prog="bench")
+    ap.add_argument("id", nargs="?")
+    ap.add_argument("market", nargs="?")
+    ap.add_argument("--second")
+    ap.add_argument("--write", action="store_true")
+    a = ap.parse_args(argv)
+    if not a.id:
+        print(json.dumps(run(), indent=1))
+        return 0
+    st = tracker.find(a.id)
+    if not st:
+        raise SystemExit(f"{a.id} is not in strategies/registry.json")
+    if a.write and done(st, a.market):
+        raise SystemExit(f"{a.id} {st['version']} on {a.market} is benched already: the sealed months are used. "
+                         "A changed rule is a new version (doc 81).")
+    res = bench(st, a.market, a.second or (st["markets"].get(a.market, {}).get("bench") or {}).get("second"))
+    print(json.dumps({"full": res["full"], "verdict": res["verdict"], "basis": res["verdict_basis"],
+                      "sealed": res["test"]["sealed"], "second": res["test"]["second_market"]}, indent=1))
+    if a.write:
+        print("wrote", write(st, a.market, res))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

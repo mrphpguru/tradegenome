@@ -150,7 +150,7 @@ def weekly(now_ms: int | None = None, out: Path = publish.OUT, cfg: dict | None 
             day = int(datetime.fromisoformat(str(cur["date"])).replace(tzinfo=IST).timestamp() * 1000) if cur and cur.get("date") else None
         except ValueError:
             day = None
-        if day is None or not lo <= day <= hi:
+        if day is None or not lo <= day <= hi or doc.get("status") == "testing":
             continue
         v = doc.get("verdict") or {}
         tested.append({"id": s["id"], "market": s["market"], "name": doc["name"], "market_name": doc["market"]["name"],

@@ -1,0 +1,56 @@
+# 113 · Backtest queue: request → rules → test bench → public page
+
+Owner, 13 Dec 2026: "We will only do backtest queue only" and, on the plan card, "Build as planned".
+Part of the public Strategy Truth Lab (doc 111). Education only: nothing here goes on paper or live
+without the owner's yes (doc 81).
+
+## 1. The flow
+
+1. A visitor sends a strategy link on thetradegenome.com (`lab_test_requests`, status `queued`, votes).
+2. The owner marks a request `testing` in the admin.
+3. **Nightly queue check** (`publiclab queue`, T40, read-only): a SELECT on the Hetzner `lab_test_requests` as
+   tgsync / MySQL `tg_archive` (SELECT on `tradegenome` only, the archive route of `archive/server_sync.py`). One
+   short Telegram note to the owner from the Lab bot, only when something is new: a new queued request; a request
+   marked testing with no strategy yet ("ready for rules"); a request whose bench result is ready ("check its page,
+   then mark it tested in the admin"). What was said is kept in `storage/bot-sentinel/public-channel/queue.json`.
+4. **Rules** are written by a session (never guessed from a title): `bots/tradegenome_sentinel/strategies/lab/<engine>.py`
+   with the live engines' `past(minutes, since_ms=..., market=...) -> {"setups": [...]}` shape, a registry entry
+   (`strategies/registry.json`) whose market has `status: "testing"`, `request_id: N` and optionally
+   `bench: {"second": "<market>"}`, and the public rule sheet `publiclab/rules/<id>.json`. From then on the page shows
+   "In the test queue" with the rules.
+5. **Test bench** (`strategies/bench.py`; nightly `publiclab bench`, or by hand
+   `python -m bots.tradegenome_sentinel.publiclab bench <id> <market> [--second <mk>] [--write]`), per the research
+   lessons:
+   * data: the market's CoinDCX 1-minute candles (canonical series) from 1 Jan 2026 to one day ago; other venues refused
+     (Dukascopy/Fyers licences forbid public use, owner 13 Dec: "We will stick what we have");
+   * fees worked out by the bench from entry and exit prices (gold 0.01 % a side, other CoinDCX 0.0118 %) plus 0.002 %
+     slippage, whatever the engine says;
+   * the last 61 days are sealed: reported on their own; a rule version is benched once (`done()`), a changed rule is a
+     new version;
+   * 1,000 same-risk random runs (random minute and side, the trade's own stop distance, target in R or holding time,
+     same fees; stop first when both are touched in a minute) → `random_beaten_pct`;
+   * second market, by session, by month.
+   Verdict (`bench.verdict`): net ≤ 0 or random < 80 % → did_not_hold_up; random ≥ 95 % and sealed net > 0 → held_up
+   (only_in when the second market lost); else mixed. The basis sentence is published with it.
+   Output: `storage/bot-sentinel/public-bench/<id>__<market>.json` = {version, baseline (the existing
+   tg-sentinel-baseline/1 format), public {verdict, verdict_basis, random_beaten_pct, test}}. The registry is never
+   edited by the bench.
+6. **Publisher** (contract v9): a registry market without a paper baseline but with a bench file for its version is
+   published as `status: "tested"`, `on_paper: false`, empty paper (`stats.trades 0, since_ms null, trades [], what_if
+   null`), the `test` block and the tag "Backtest · data to <date> · education only". A market with `status: "testing"`
+   and no bench result is published with rules and status only (backtest, paper, verdict, why, risk null;
+   `test: {request: {id}}`). Index rows carry `status` and `on_paper`. Testing entries are left out of the weekly post
+   and the channel's new-test posts until tested. Bench engines have no viewer story yet: their trades are listed
+   without replays (TODO).
+7. The owner looks at the page, marks the request tested in the admin; paper or live only on the owner's yes (doc 81).
+
+## 2. Contract v9
+
+`contracts/public_lab.schema.json` (v enum 1–9, status, on_paper, test); samples
+`contracts/samples/public_lab_v9_tested.json` and `public_lab_v9_testing.json`; Laravel `config/public_lab.php`
+`contract_versions` includes 9. Pages: doc 111 §10 (coordinator, 8a7698ae).
+
+## 3. Jobs
+
+`deploy/public-site/systemd/tradegenome-lab-daily.service` runs `bench` first and `queue` after the weekly post.
+Tests: `bots/tradegenome_sentinel/tests/test_sentinel_publiclab_bench.py`.

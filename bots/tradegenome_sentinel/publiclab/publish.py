@@ -37,7 +37,7 @@ DAY_MS = 86_400_000
 NO_PUBLIC_ENGINES = {"rsi5232"}
 REPLAY_FORMAT = 7  # 7: a box setup is shown whole · 6: summary.what_if_1 (contract v5) · 5: summary (the trade card, contract v4) · bump when replay() changes: kept replays are rebuilt (2: the window reaches the exit; 3: frame in the bars; 4: 2 h lead-in)
 LEAD_MS = 2 * 3600_000  # candles shown before the story starts
-V = 8  # 8: concepts, rules_since_ms, versions[].credit, still_fails_if/try_it shapes · 7: cover, gallery rule_text + pair, weekly · 6: gallery · 5: rule sheets, what-if · contract version of every file written (contracts/public_lab.schema.json)
+V = 9  # 9: status tested|live|testing, on_paper, test block (backtest queue, doc 113) · 8: concepts, rules_since_ms, versions[].credit, still_fails_if/try_it shapes · 7: cover, gallery rule_text + pair, weekly · 6: gallery · 5: rule sheets, what-if · contract version of every file written (contracts/public_lab.schema.json)
 RULES = Path(__file__).resolve().parent / "rules"  # the public rule sheet per strategy: plain full sentences (owner 12 Dec 2026)
 LIBRARY = REPO / "docs" / "AiBot" / "TradeGenomeSentinel" / "strategy_library" / "entries"
 RULE_PARTS = ("idea", "market_time", "setup", "entry", "stop", "target", "management", "exit", "risk", "filters", "costs")
@@ -50,8 +50,16 @@ def config(path: Path = CONFIG) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def tag(venue: str, cfg: dict) -> dict:
-    return {"label": cfg["lag_label"][venue], "lag_days": int(cfg["lag_days"][venue]),
+def tag(venue: str, cfg: dict, data_to_ms: int | None = None, on_paper: bool = True) -> dict:
+    """The page's label. Not on paper (a tested-only or queued strategy): "Backtest · data to <date> · education only"
+    (the lag stays the market's rule)."""
+    label = cfg["lag_label"][venue]
+    if not on_paper:
+        from datetime import datetime, timedelta, timezone
+        to = (" · data to " + datetime.fromtimestamp(data_to_ms / 1000, timezone(timedelta(hours=5, minutes=30))).strftime("%-d %b %Y")
+              if data_to_ms else "")
+        label = f"Backtest{to} · education only"
+    return {"label": label, "lag_days": int(cfg["lag_days"][venue]),
             "rule_link": cfg["rule_link"] if venue in ("nse", "mcx") else None, "disclaimer": cfg["disclaimer"]}
 
 
@@ -299,7 +307,7 @@ def verdict(net_r: float | None, net_pts: float | None, random_pct: float | None
             paper_trades: int = 0) -> dict:
     """Past facts about the test, never advice (doc 111 §6). A verdict set in the registry's public block wins."""
     if pub.get("verdict") in VERDICT_WORDS:
-        code, basis = pub["verdict"], "set by the research record"
+        code, basis = pub["verdict"], pub.get("verdict_basis") or "set by the research record"
     else:
         net = net_r if net_r is not None else net_pts
         if net is None and paper_trades:
@@ -442,10 +450,21 @@ def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, c
         if st.get("engine") in NO_PUBLIC_ENGINES:
             continue
         for mk, ms in st["markets"].items():
-            if not ms.get("baseline"):
-                continue
             m = markets.get(mk)
-            ans = answers(st["id"], mk)
+            bench_res = bench_of(st, mk) if not ms.get("baseline") else None
+            if not ms.get("baseline") and bench_res is None:
+                if ms.get("status") == "testing":  # in the test queue: its rules and status only
+                    rules, why = rule_sheet(st, mk)
+                    if rules is None:
+                        refused.append({"id": st["id"], "market": mk, "why": [why]})
+                        continue
+                    docs.append((st, mk, m, cut_ms(m.venue, now_ms, cfg), ms.get("public") or {}, testing_doc(st, ms, m, rules, now_ms, cfg)))
+                continue
+            if bench_res is not None:  # tested on the bench, not on paper (doc 113)
+                ans = {"out": {"baseline": bench_res["baseline"], "backtest_trades": bench_res["baseline"]["trades"]}, "raw": {"rows": []}}
+                ms = {**ms, "status": "tested", "since": None, "public": {**(ms.get("public") or {}), **bench_res["public"]}}
+            else:
+                ans = answers(st["id"], mk)
             if ans is None:
                 continue
             o = ans.get("out") or {}
@@ -469,7 +488,7 @@ def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, c
                 t["what_if_1"] = pp_per.get(t["entry_ms"])
             doc = {"kind": "strategy", "v": V, "published_ms": now_ms, "id": st["id"], "version": str(st.get("version")),
                    "name": st["name"], "idea": st.get("idea") or "", "timeframe": st.get("timeframe"),
-                   "status": ms.get("status") or "tested",
+                   "status": ms.get("status") or "tested", "on_paper": _since(ms) is not None,
                    "market": {"key": m.key, "name": m.name, "venue": m.venue},
                    "source": pub.get("source") or st.get("source"),
                    "rules": rules,
@@ -488,15 +507,31 @@ def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, c
                    "next_session_ms": next_session_ms(pub.get("session"), now_ms),
                    "paper": {"stats": stats_of(trades), "since_ms": _since(ms), "shown_until_ms": cut, "trades": trades,
                              "what_if": pp_wi},
+                   "test": pub.get("test"),
                    "tag": tag(m.venue, cfg)}
+            if not doc["on_paper"]:
+                doc["paper"] = {"stats": {**stats_of([]), "trades": 0}, "since_ms": None, "shown_until_ms": None, "trades": [],
+                                "what_if": None}
+                doc["tag"] = tag(m.venue, cfg, (pub.get("test") or {}).get("to_ms") or (o.get("baseline") or {}).get("data", {}).get("to_ms"), False)
             docs.append((st, mk, m, cut, pub, doc))
     by_strategy: dict[str, list] = {}
     for st, mk, _m, _c, _p, doc in docs:
+        if doc["status"] == "testing":
+            by_strategy.setdefault(st["id"], [])
+            continue
         by_strategy.setdefault(st["id"], []).append({"market": mk, "name": doc["market"]["name"], "status": doc["status"],
                                                       "trades": doc["backtest"]["trades"], "net_r": doc["backtest"]["net_r"],
                                                       "net_pts": doc["backtest"]["net_pts"],
                                                       "net": doc["backtest"]["net_r"] if doc["backtest"]["net_r"] is not None else doc["backtest"]["net_pts"]})
     for st, mk, m, cut, pub, doc in docs:
+        if doc["status"] == "testing":
+            if guard.check(doc, cfg):
+                refused.append({"id": st["id"], "market": mk, "why": guard.check(doc, cfg)[:5]})
+                continue
+            _write(out, f"strategy/{st['id']}__{mk}.json", doc)
+            written.append(f"{st['id']}__{mk}")
+            index.append(index_row(st, mk, m, doc))
+            continue
         others = [x for x in by_strategy[st["id"]] if x["market"] != mk]
         for mk2, ms2 in st["markets"].items():  # tested elsewhere without a public page: listed with its status only
             if mk2 != mk and not ms2.get("baseline") and ms2.get("status") not in (None, "not tested"):
@@ -520,6 +555,8 @@ def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, c
         reps = []
         wanted = doc["paper"]["trades"][-int(cfg["max_replays_per_market"]):] + \
             [t for t in doc["backtest_trades"] if t["entry_ms"]][-int(cfg["max_backtest_replays"]):]
+        if not doc["on_paper"] and st.get("engine") not in tracker.ENGINES:
+            wanted = []  # a bench engine has no viewer story yet: its trades are listed without a replay
         for t in wanted:  # a format-5 replay only lacks summary.what_if_1: added in place, no story call (speed rule)
             _upgrade(out / f"replay/{st['id']}__{mk}__{t['entry_ms']}.json", doc["version"], t.get("what_if_1"))
         todo = [t for t in wanted if not _kept(out / f"replay/{st['id']}__{mk}__{t['entry_ms']}.json", doc["version"])]
@@ -543,17 +580,48 @@ def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, c
         for name, rp in reps:
             _write(out, name, rp)
         written.append(f"{st['id']}__{mk}")
-        index.append({"id": st["id"], "market": mk, "market_name": m.name, "name": st["name"], "status": doc["status"],
-                      "timeframe": doc["timeframe"], "backtest": doc["backtest"], "paper": doc["paper"]["stats"],
-                      "verdict": doc["verdict"], "random_beaten_pct": doc["random_beaten_pct"],
-                      "next_session_ms": doc["next_session_ms"], "tag": doc["tag"],
-                      "cover": {"thumb": doc["cover"]["thumb"]} if doc.get("cover") else None})
+        index.append(index_row(st, mk, m, doc))
     try:
         lessons = json.loads((out / "concepts" / "index.json").read_text(encoding="utf-8")).get("concepts") or []
     except (OSError, ValueError):
         lessons = []
     _write(out, "index.json", {"kind": "index", "v": V, "published_ms": now_ms, "strategies": index, "concepts": lessons})
     return {"written": written, "refused": refused}
+
+
+def index_row(st: dict, mk: str, m, doc: dict) -> dict:
+    return {"id": st["id"], "market": mk, "market_name": m.name, "name": st["name"], "status": doc["status"],
+            "on_paper": doc["on_paper"], "timeframe": doc["timeframe"], "backtest": doc["backtest"],
+            "paper": (doc.get("paper") or {}).get("stats"), "verdict": doc["verdict"], "random_beaten_pct": doc["random_beaten_pct"],
+            "next_session_ms": doc["next_session_ms"], "tag": doc["tag"],
+            "cover": {"thumb": doc["cover"]["thumb"]} if doc.get("cover") else None}
+
+
+BENCH = REPO / "storage" / "bot-sentinel" / "public-bench"
+
+
+def bench_of(st: dict, mk: str, folder: Path | None = None) -> dict | None:
+    """The test bench's result for this rule version (strategies/bench.py, doc 113), or None."""
+    try:
+        b = json.loads(((folder or BENCH) / f"{st['id']}__{mk}.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return b if b.get("version") == str(st.get("version")) and b.get("baseline") else None
+
+
+def testing_doc(st: dict, ms: dict, m, rules: list[dict], now_ms: int, cfg: dict) -> dict:
+    """A strategy in the test queue (contract v9): its rules and status only."""
+    rid = ms.get("request_id") or st.get("request_id")
+    return {"kind": "strategy", "v": V, "published_ms": now_ms, "id": st["id"], "version": str(st.get("version")),
+            "name": st["name"], "idea": st.get("idea") or "", "timeframe": st.get("timeframe"), "status": "testing",
+            "on_paper": False, "market": {"key": m.key, "name": m.name, "venue": m.venue},
+            "source": (ms.get("public") or {}).get("source") or st.get("source"), "rules": rules, "evidence": [],
+            "backtest": None, "what_if": None, "equity_curve": [], "backtest_trades": [], "random_beaten_pct": None,
+            "random_note": None, "versions": versions(st), "rules_since_ms": rules_since_ms(st), "still_fails_if": None,
+            "try_it": None, "session": None, "next_session_ms": None, "paper": None,
+            "test": {"request": {"id": int(rid)}} if rid else None, "tag": tag(m.venue, cfg, None, False),
+            "other_markets": [], "gallery": [], "cover": None, "concepts": [], "sessions": [], "verdict": None, "why": None,
+            "risk": None}
 
 
 def _since(ms: dict) -> int | None:

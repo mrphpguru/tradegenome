@@ -1,0 +1,155 @@
+"""The backtest queue (doc 113): the test bench's fees, random control, sealed months and second market; the publisher's
+tested-only and testing entries (contract v9); the queue check's note to the owner."""
+from __future__ import annotations
+
+import json
+import types
+from decimal import Decimal
+
+import pytest
+
+from bots.tradegenome_sentinel.publiclab import publish, queue
+from bots.tradegenome_sentinel.strategies import bench, tracker
+from bots.tradegenome_sentinel.tests.test_sentinel_publiclab import CFG, DAY, NOW, bars, story
+
+START = tracker.ist_midnight_ms(bench.DATA_FROM)
+
+
+def minutes(lo, hi, base=100.0):
+    """A flat-ish wave: price swings 1 point every 30 minutes."""
+    out = {}
+    for t in range(lo - lo % 60_000, hi, 60_000):
+        p = base + (1.0 if (t // 1_800_000) % 2 else 0.0)
+        out[t] = tuple(Decimal(str(v)) for v in (p, p + 0.2, p - 0.2, p))
+    return out
+
+
+def fake_engine(win=True):
+    """One trade a day at 10:00 UTC: long 100 -> exit 102 (win) or 99 (stop), stop 99, target 102."""
+    def past(mins, since_ms=None, market=None):
+        days = sorted({t // DAY for t in mins if t >= since_ms})
+        rows = [{"side": "long", "entry_ms": d * DAY + 36_000_000, "exit_ms": d * DAY + 39_600_000, "entry": "100",
+                 "stop": "99", "target": "102", "exit": "102" if win else "99", "status": "win" if win else "loss",
+                 "net_pts": "999", "skipped": False, "exit_kind": "target" if win else "stop"} for d in days]
+        return {"setups": rows}
+    return types.SimpleNamespace(past=past)
+
+
+def st(**kw):
+    return {"id": "q1", "engine": "fake", "name": "Queue rule", "version": "0.1", "timeframe": "1M", "request_id": 7,
+            "markets": {"xau": {"status": "testing"}}, **kw}
+
+
+@pytest.fixture
+def eng(monkeypatch):
+    holder = {"e": fake_engine()}
+    monkeypatch.setattr(bench, "engine", lambda name: holder["e"])
+    monkeypatch.setattr(tracker, "session", lambda ms: "London")
+    return holder
+
+
+def run_bench(second=None, runs=50):
+    return bench.bench(st(), "xau", second, now_ms=START + 120 * DAY, minutes_of=lambda mk, lo, hi: minutes(lo, hi), runs=runs)
+
+
+def test_bench_prices_every_trade_with_its_own_fees_not_the_engines(eng):
+    r = run_bench()
+    t = r["trades"][0]
+    fee = bench.FEE["xau"] * (100 + 102) + bench.SLIP * 100
+    assert float(t["net_pts"]) == pytest.approx(2 - fee, abs=1e-4) and t["r"] == pytest.approx(2 - fee, abs=1e-4)
+    assert t["ses"] == "London" and t["status"] == "win"
+    assert all(x["exit_ms"] < r["cut"] for x in r["trades"])
+
+
+def test_bench_seals_the_last_two_months_and_splits_by_month_and_session(eng):
+    r = run_bench()
+    test = r["test"]
+    assert test["sealed_from_ms"] == r["cut"] - 61 * DAY
+    assert test["sealed"]["trades"] == sum(1 for t in r["trades"] if t["entry_ms"] >= test["sealed_from_ms"]) > 0
+    assert sum(m["trades"] for m in test["by_month"]) == len(r["trades"]) and test["by_session"][0]["label"] == "London"
+    assert test["random_runs"] == 50 and test["request"] == {"id": 7}
+
+
+def test_random_control_and_verdicts(eng):
+    r = run_bench()
+    assert r["test"]["random_beaten_pct"] == 100.0 and r["verdict"] == "held_up"
+    eng["e"] = fake_engine(win=False)
+    r = run_bench(second="xag")
+    assert r["verdict"] == "did_not_hold_up" and r["test"]["second_market"]["market"] == "xag"
+    assert bench.verdict({"trades": 9, "net_r": 5}, {"net_r": 1}, 97, {"market_name": "Silver", "net_r": -2})[0] == "only_in"
+    assert bench.verdict({"trades": 9, "net_r": 5}, {"net_r": -1}, 97, None)[0] == "mixed"
+
+
+def test_random_runs_use_the_same_stop_and_target_in_r():
+    mins = minutes(0, 3 * DAY)
+    t = {"risk_pts": "1", "entry": "100", "target": "102", "entry_ms": 0, "exit_ms": 3_600_000}
+    rr = bench.random_runs([t], mins, "xau", runs=200)
+    assert len(rr) == 200 and max(rr) <= 2 and min(rr) >= -1.03  # each run: at most the 2R target, at worst the 1R stop + fees (0.02R here)
+
+
+def test_bench_writes_once_per_version_and_lists_what_is_due(eng, tmp_path):
+    r = run_bench()
+    s = st()
+    assert bench.due({"strategies": [s]}, tmp_path) == [(s, "xau")]
+    p = bench.write(s, "xau", r, tmp_path)
+    b = json.loads(p.read_text())
+    assert b["version"] == "0.1" and b["baseline"]["format"] == "tg-sentinel-baseline/1" and b["public"]["verdict"] == "held_up"
+    assert bench.due({"strategies": [s]}, tmp_path) == [] and bench.done(s, "xau", tmp_path)
+
+
+def _sheet(tmp_path, monkeypatch, sid):
+    d = tmp_path / "rules"
+    d.mkdir(exist_ok=True)
+    (d / f"{sid}.json").write_text(json.dumps({"id": sid, "version": "0.1", "rules": [
+        {"part": p, "title": p.title(), "text": f"The {p} of the queue rule."} for p in publish.NEEDED_PARTS]}))
+    monkeypatch.setattr(publish, "RULES", d)
+
+
+def test_publisher_tested_only_and_testing_entries(eng, tmp_path, monkeypatch):
+    _sheet(tmp_path, monkeypatch, "q1")
+    _sheet(tmp_path, monkeypatch, "q2")
+    r = run_bench()
+    bench_dir = tmp_path / "bench"
+    bench.write(st(), "xau", r, bench_dir)
+    monkeypatch.setattr(publish, "BENCH", bench_dir)
+    reg = {"strategies": [st(), st(id="q2", name="Queued rule", request_id=8)]}
+    out = tmp_path / "pub"
+    res = publish.build(now_ms=START + 121 * DAY, out=out, cfg=CFG, conn=object(), answers=lambda *a: None,
+                        get_story=story, get_bars=bars, registry=reg, get_bias=lambda *a: {})
+    assert sorted(res["written"]) == ["q1__xau", "q2__xau"], res["refused"]
+    d = json.loads((out / "strategy/q1__xau.json").read_text())
+    assert d["v"] == 9 and d["status"] == "tested" and d["on_paper"] is False
+    assert d["paper"] == {"stats": d["paper"]["stats"], "since_ms": None, "shown_until_ms": None, "trades": [], "what_if": None}
+    assert d["paper"]["stats"]["trades"] == 0 and d["verdict"]["code"] == "held_up" and d["verdict"]["basis"].startswith("net after fees")
+    assert d["test"]["sealed"]["trades"] > 0 and d["random_beaten_pct"] == d["test"]["random_beaten_pct"]
+    assert d["tag"]["label"].startswith("Backtest · data to ") and d["tag"]["lag_days"] == 1
+    assert d["backtest"]["trades"] == len(r["trades"]) and all(t["replay"] is None for t in d["backtest_trades"])
+    q = json.loads((out / "strategy/q2__xau.json").read_text())
+    assert q["status"] == "testing" and q["backtest"] is None and q["paper"] is None and q["verdict"] is None
+    assert q["rules"] and q["test"] == {"request": {"id": 8}} and q["tag"]["label"] == "Backtest · education only"
+    idx = json.loads((out / "index.json").read_text())
+    rows = {s["id"]: s for s in idx["strategies"]}
+    assert idx["v"] == 9 and rows["q1"]["on_paper"] is False and rows["q2"]["status"] == "testing" and rows["q2"]["paper"] is None
+
+
+def test_queue_note_says_only_what_is_new(tmp_path, eng):
+    r = run_bench()
+    bench_dir = tmp_path / "bench"
+    bench.write(st(), "xau", r, bench_dir)
+    reg = {"strategies": [st()]}
+    rows = [{"id": 6, "status": "queued", "votes": 1, "strategy_key": None, "url": "https://youtu.be/x"},
+            {"id": 7, "status": "testing", "votes": 3, "strategy_key": None, "url": "https://youtu.be/y"},
+            {"id": 9, "status": "testing", "votes": 0, "strategy_key": None, "url": "https://youtu.be/z"}]
+    sent = []
+    call = lambda tok, method, params, photo=None: sent.append(params) or {"ok": True}  # noqa: E731
+    monkeypatch_tok = (queue.channel.token, queue.channel.owner_chat)
+    queue.channel.token, queue.channel.owner_chat = (lambda: "t"), (lambda: "42")
+    try:
+        state = tmp_path / "q.json"
+        a = queue.check(rows=rows, registry=reg, bench_dir=bench_dir, state_path=state, call=call)
+        assert a["sent"] and len(a["lines"]) == 3 and sent[0]["chat_id"] == "42"
+        text = sent[0]["text"]
+        assert "New request #6 (1 vote)" in text and "Request #7 is tested: ✅ Held up" in text and "#9 is marked testing and is ready for rules" in text
+        assert queue.check(rows=rows, registry=reg, bench_dir=bench_dir, state_path=state, call=call) == {"sent": False, "lines": []}
+    finally:
+        queue.channel.token, queue.channel.owner_chat = monkeypatch_tok

@@ -327,7 +327,8 @@
       5,
       6,
       7,
-      8
+      8,
+      9
      ]
     },
     "published_ms": {
@@ -357,16 +358,37 @@
         "type": "string"
        },
        "status": {
-        "type": "string"
+        "enum": [
+         "tested",
+         "live",
+         "testing"
+        ],
+        "description": "v9: tested = benched, not on paper; live = on paper; testing = in the test queue (rules only)"
        },
        "timeframe": {
         "type": "string"
        },
        "backtest": {
-        "$ref": "#/$defs/stats"
+        "anyOf": [
+         {
+          "$ref": "#/$defs/stats"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "null for a testing entry (v9)"
        },
        "paper": {
-        "$ref": "#/$defs/stats"
+        "anyOf": [
+         {
+          "$ref": "#/$defs/stats"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "null for a testing entry (v9)"
        },
        "tag": {
         "$ref": "#/$defs/tag"
@@ -396,6 +418,10 @@
          "null"
         ],
         "description": "v7: {thumb} for the leaderboard"
+       },
+       "on_paper": {
+        "type": "boolean",
+        "description": "v9"
        }
       }
      }
@@ -441,7 +467,8 @@
       5,
       6,
       7,
-      8
+      8,
+      9
      ]
     },
     "published_ms": {
@@ -463,7 +490,12 @@
      "type": "string"
     },
     "status": {
-     "type": "string"
+     "enum": [
+      "tested",
+      "live",
+      "testing"
+     ],
+     "description": "v9: tested = benched on the test bench, not on paper (paper empty: stats.trades 0, since_ms null, trades [], what_if null); live = on paper; testing = in the test queue: rules, versions and status only (backtest, paper, verdict, why, risk null)"
     },
     "market": {
      "type": "object",
@@ -544,36 +576,60 @@
      }
     },
     "backtest": {
-     "$ref": "#/$defs/stats"
-    },
-    "paper": {
-     "type": "object",
-     "properties": {
-      "stats": {
+     "anyOf": [
+      {
        "$ref": "#/$defs/stats"
       },
-      "since_ms": {
-       "type": [
-        "integer",
-        "null"
-       ]
-      },
-      "shown_until_ms": {
-       "type": "integer"
-      },
-      "trades": {
-       "type": "array",
-       "items": {
-        "$ref": "#/$defs/trade"
-       }
+      {
+       "type": "null"
       }
-     }
+     ],
+     "description": "null for a testing entry (v9)"
+    },
+    "paper": {
+     "anyOf": [
+      {
+       "type": "object",
+       "properties": {
+        "stats": {
+         "$ref": "#/$defs/stats"
+        },
+        "since_ms": {
+         "type": [
+          "integer",
+          "null"
+         ]
+        },
+        "shown_until_ms": {
+         "type": "integer"
+        },
+        "trades": {
+         "type": "array",
+         "items": {
+          "$ref": "#/$defs/trade"
+         }
+        }
+       }
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "description": "null for a testing entry (v9)"
     },
     "tag": {
      "$ref": "#/$defs/tag"
     },
     "verdict": {
-     "$ref": "#/$defs/verdict"
+     "anyOf": [
+      {
+       "$ref": "#/$defs/verdict"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "description": "null for a testing entry (v9)"
     },
     "random_beaten_pct": {
      "type": [
@@ -1140,6 +1196,17 @@
     "sessions": {
      "type": "array",
      "description": "v8+: [{date, file, trades, start_ms, end_ms}] newest first (session strategies only)"
+    },
+    "on_paper": {
+     "type": "boolean",
+     "description": "v9: the strategy has a paper record"
+    },
+    "test": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "description": "v9: how it was tested (the bench, doc 113): {from_ms, to_ms, sealed_from_ms, data, random_runs, random_beaten_pct, sealed{trades, net_r, win_pct}, second_market{market, market_name, trades, net_r}|null, by_session[{label, trades, net_r, win_pct}], by_month[{month, trades, net_r, win_pct}], request{id}|null}; a testing entry carries {request{id}} only; null for strategies tested before the bench"
     }
    }
   },
@@ -1169,7 +1236,8 @@
       5,
       6,
       7,
-      8
+      8,
+      9
      ]
     },
     "id": {

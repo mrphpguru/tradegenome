@@ -91,7 +91,7 @@ def new_test_posts(out: Path, cfg: dict, seen: set[str]) -> list[dict]:
         except (OSError, ValueError):
             continue
         k = f"test:{key}:{doc.get('version')}"
-        if k in seen:
+        if k in seen or doc.get("status") == "testing":  # in the queue: posted once it is tested
             continue
         cover = (doc.get("cover") or {}).get("crowd")
         url = tagged(f"{site_base(cfg)}/lab/{s['market']}/{s['id']}", f"new-{key}")
