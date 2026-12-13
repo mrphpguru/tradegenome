@@ -146,11 +146,12 @@ def test_queue_note_says_only_what_is_new(tmp_path, eng):
     queue.channel.token, queue.channel.owner_chat = (lambda: "t"), (lambda: "42")
     try:
         state = tmp_path / "q.json"
-        a = queue.check(rows=rows, registry=reg, bench_dir=bench_dir, state_path=state, call=call)
+        a = queue.check(rows=rows, registry=reg, bench_dir=bench_dir, state_path=state, call=call, drafts_dir=tmp_path / 'd', make_drafts=lambda *a: None)
         assert a["sent"] and len(a["lines"]) == 3 and sent[0]["chat_id"] == "42"
         text = sent[0]["text"]
         assert "New request #6 (1 vote)" in text and "Request #7 is tested: ✅ Held up" in text and "#9 is marked testing and is ready for rules" in text
-        assert queue.check(rows=rows, registry=reg, bench_dir=bench_dir, state_path=state, call=call) == {"sent": False, "lines": []}
+        assert queue.check(rows=rows, registry=reg, bench_dir=bench_dir, state_path=state, call=call, drafts_dir=tmp_path / 'd',
+                           make_drafts=lambda *a: None)["lines"] == []
     finally:
         queue.channel.token, queue.channel.owner_chat = monkeypatch_tok
 
@@ -192,3 +193,46 @@ def test_london_pullback_reads_the_trend_pullback_and_15m_30m_confirmation():
     assert far == [] or float(far[0]["target"]) < 7.5  # the Asia low as target (6.6): below the entry
     flat = _day_minutes([(10, 10.2, 9.8, 10)] * 24, t3)
     assert londonpb.past(flat, since_ms=t3 - 3_600_000)["setups"] == []  # a range day: no trade
+
+
+def test_gemini_drafts_queued_youtube_requests_once_within_the_daily_cap(tmp_path):
+    from bots.tradegenome_sentinel.publiclab import draft
+    assert draft.youtube_id("https://youtu.be/ci24AdpcRaA") == "ci24AdpcRaA"
+    assert draft.youtube_id("https://www.youtube.com/watch?v=ci24AdpcRaA&t=3") == "ci24AdpcRaA"
+    assert draft.youtube_id("https://example.com/x") is None
+    asked = []
+
+    def call(k, url, model=None):
+        asked.append(url)
+        return {"title": "London entry", "creator": "Someone", "markets": ["Gold"], "timeframes": ["15M"],
+                "rules": [{"part": "entry", "text": "Sell stop at the low.", "at": "7:25"}, {"part": "bogus", "text": "x"}],
+                "vague": ["how a clear trend is measured"], "testable": True}
+    rows = [{"id": i, "status": "queued", "url": f"https://youtu.be/abcdefghij{i}"} for i in range(1, 8)]
+    rows.append({"id": 20, "status": "queued", "url": "https://example.com/post"})
+    r = draft.run(rows, tmp_path, now_ms=NOW, call=call, api_key="k", cap=5)
+    assert r["made"] == [1, 2, 3, 4, 5] and len(asked) == 5 and asked[0] == "https://www.youtube.com/watch?v=abcdefghij1"
+    assert draft.run(rows, tmp_path, now_ms=NOW, call=call, api_key="k", cap=5)["made"] == []  # the cap holds for the day
+    assert draft.run(rows, tmp_path, now_ms=NOW + DAY, call=call, api_key="k", cap=5)["made"] == [6, 7]
+    b = json.loads(draft.path_of(1, tmp_path).read_text())
+    assert b["status"] == "draft" and [x["part"] for x in b["draft"]["rules"]] == ["entry"]
+    s = draft.summary(1, tmp_path)
+    assert "request #1" in s and "(Gold; 15M)" in s and "1 rule line, 1 point left open" in s
+
+
+def test_queue_note_carries_a_new_draft_once(tmp_path):
+    from bots.tradegenome_sentinel.publiclab import draft
+    rows = [{"id": 3, "status": "queued", "votes": 0, "strategy_key": None, "url": "https://youtu.be/abcdefghij3"}]
+    make = lambda rows_, d: draft.run(rows_, d, now_ms=NOW, api_key="k", call=lambda k, u, m=None: {"title": "T", "rules": [], "testable": False, "why_not": "no stop given"})  # noqa: E731
+    sent = []
+    call = lambda tok, method, params, photo=None: sent.append(params) or {"ok": True}  # noqa: E731
+    old = (queue.channel.token, queue.channel.owner_chat)
+    queue.channel.token, queue.channel.owner_chat = (lambda: "t"), (lambda: "42")
+    try:
+        a = queue.check(rows=rows, registry={"strategies": []}, bench_dir=tmp_path / "b", state_path=tmp_path / "q.json", call=call,
+                        drafts_dir=tmp_path / "d", make_drafts=make)
+        assert a["sent"] and "Draft rules for request #3" in sent[0]["text"] and "not testable: no stop given" in sent[0]["text"]
+        again = queue.check(rows=rows, registry={"strategies": []}, bench_dir=tmp_path / "b", state_path=tmp_path / "q.json", call=call,
+                            drafts_dir=tmp_path / "d", make_drafts=make)
+        assert again["lines"] == []
+    finally:
+        queue.channel.token, queue.channel.owner_chat = old

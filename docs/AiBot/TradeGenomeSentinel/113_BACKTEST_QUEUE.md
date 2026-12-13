@@ -44,6 +44,19 @@ without the owner's yes (doc 81).
    without replays (TODO).
 7. The owner looks at the page, marks the request tested in the admin; paper or live only on the owner's yes (doc 81).
 
+## 1b. Gemini drafts of requested videos (13 Dec 2026, owner gave a Gemini key)
+
+`publiclab/draft.py`, run by the nightly queue job before its note: for each queued request with a public YouTube
+link and no strategy yet, the Gemini API (video understanding, the YouTube URL as `file_data`; model
+`gemini-flash-latest`, then `gemini-2.5-flash` / `gemini-pro-latest` when busy) returns the rule sheet in our parts with
+video timestamps, every time window as stated ("not stated" when not), the points left vague, and testable yes/no.
+Saved as `storage/bot-sentinel/public-drafts/request-<id>.json` (status draft): never published, never benched. One
+at a time, at most 5 a day (IST), once per request. The owner's queue note carries a one-line summary; after the
+owner (or the coordinator) approves, a session writes the exact rules (§1 step 4). Key:
+`~/.config/tradegenome/gemini.env` (GEMINI_API_KEY, 600, typed by the owner; never printed). First real draft (request
+#1, 13 Dec): the video gives no clock hours or time zone for the Asian session, pre-London hour or London open, so
+those numbers stay our reading (rules/london-pullback.json).
+
 ## 2. Contract v9
 
 `contracts/public_lab.schema.json` (v enum 1–9, status, on_paper, test); samples
