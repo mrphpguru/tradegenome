@@ -63,10 +63,21 @@ padding:2.2vw 3.2vw;display:flex;flex-direction:column;justify-content:space-bet
 
 
 def crowd_html(picture: Path, name: str, market: str, badge_text: str, tone: str, footer: str) -> str:
-    """The share card a visitor sends after guessing right (owner 13 Dec 2026: share cards): no numbers, so the
-    result stays a surprise for whoever opens the link."""
-    return cover_html(picture, f"🎯 I beat the crowd on {name}", market, badge_text, tone,
-                      "Can you? Guess first, then see the test", footer)
+    """The share card a visitor sends after guessing right (owner 13 Dec 2026: share cards). No verdict and no numbers:
+    whoever opens the link guesses first too."""
+    e = html.escape
+    return f"""<!doctype html><meta charset="utf-8"><style>
+*{{margin:0;box-sizing:border-box}}html,body{{width:100vw;height:100vh;overflow:hidden;background:#f6f5f1;
+font-family:"Noto Sans","DejaVu Sans",sans-serif,"Noto Color Emoji"}}
+.pic{{position:absolute;inset:0 0 40% 0;background:url(data:image/webp;base64,{_b64(picture)}) center 35%/cover}}
+.band{{position:absolute;left:0;right:0;bottom:0;height:40%;background:#fff;border-top:.4vw solid #4a5bd4;
+padding:2vw 3.2vw;display:flex;flex-direction:column;justify-content:space-between}}
+.h{{font-size:4.8vw;font-weight:800;color:#14161a}}
+.n{{font-size:3.2vw;font-weight:600;color:#33373d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+.c{{font-size:2.6vw;color:#4a5bd4;font-weight:600}}.f{{font-size:1.9vw;color:#6b7079}}</style>
+<div class="pic"></div><div class="band"><div class="h">🎯 I beat the crowd</div>
+<div class="n">{e(name)} · {e(market)}</div><div class="c">Can you? Guess first, then see the test</div>
+<div class="f">{e(footer)}</div></div>"""
 
 
 def thumb_html(picture: Path) -> str:
@@ -93,7 +104,7 @@ def covers(out: Path = publish.OUT, cfg: dict | None = None, cap=gallery.capture
         if pic is None:
             failed.append({"key": key, "why": ["no entry / setup picture yet (run gallery first)"]})
             continue
-        text = {"thumb": "chart only", "crowd": "v1", "name": doc["name"], "market": doc["market"]["name"], "badge": badge(doc.get("verdict")),
+        text = {"thumb": "chart only", "crowd": "v2", "name": doc["name"], "market": doc["market"]["name"], "badge": badge(doc.get("verdict")),
                 "stats": stats_line(doc), "footer": footer, "picture": pic.name, "version": doc["version"]}
         bad = guard.check(text, cfg)
         if bad:

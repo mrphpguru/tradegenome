@@ -434,7 +434,8 @@ def test_v7_covers_print_name_badge_numbers_and_stay_until_the_text_changes(tmp_
     assert covers.covers(out=tmp_path, cfg=CFG, cap=cap)["done"] == ["s1__xau"]
     assert {(j["w"], j["h"]) for j in pages} == {(1200, 630), (480, 270)}
     crowd = next(j for j in pages if j["path"].endswith("-crowd.jpg"))
-    assert "I beat the crowd on Test rule" in crowd["html"] and "Can you?" in crowd["html"] and "48.8" not in crowd["html"] and pages[0]["path"].endswith("cover/s1__xau.jpg")
+    assert "I beat the crowd" in crowd["html"] and "Test rule" in crowd["html"] and "Can you?" in crowd["html"]
+    assert "48.8" not in crowd["html"] and "Held up" not in crowd["html"], "the card must not give the result away" and pages[0]["path"].endswith("cover/s1__xau.jpg")
     assert "✅ Held up in our test" in pages[0]["html"] and "124 trades · net +48.8 R after fees" in pages[0]["html"]
     assert "education only" in pages[0]["html"]
     assert publish.cover_of(tmp_path, "s1__xau")["og"] == "cover/s1__xau.jpg"
