@@ -41,6 +41,8 @@ class CountLabView
             'publiclab.home' => 'home',
             'publiclab.strategy', 'publiclab.pictures', 'publiclab.trade' => $route->parameter('id').'__'.$route->parameter('market'),
             'publiclab.learn' => 'learn:'.$route->parameter('slug'),
+            'publiclab.faceoff' => 'faceoff',
+            'publiclab.session' => 'session:'.$route->parameter('id').'__'.$route->parameter('market'),
             'publiclab.info' => 'about:'.$route->parameter('page'),
             default => null,
         };

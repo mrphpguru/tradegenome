@@ -127,6 +127,7 @@ class StrategyPage extends Component
 
         return view('livewire.public-lab.strategy-page', [
             'page' => $page,
+            'hasSessions' => $page->tag->lagDays <= 1 && app(LabSnapshotRepository::class)->sessionDates($page->id, $page->marketKey) !== [],
             'guessed' => $mine !== null,
             'mine' => $mine,
             'crowd' => $crowd,

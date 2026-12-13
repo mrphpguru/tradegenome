@@ -120,6 +120,29 @@ trait LabFixtures
             'tested' => [['id' => 'asiafvg', 'market' => 'gold', 'name' => 'Asia sweep FVG 5M', 'market_name' => 'Gold', 'badge' => '✅ Held up only in this market']],
             'held_up' => ['asiafvg__gold'], 'words' => '4 tested, 1 held up after fees', 'link_path' => '/lab', 'image' => 'weekly/2026-W50.jpg']));
         File::put($this->labDir.'/weekly/2026-W50.jpg', "\xFF\xD8\xFFjpeg");
+        File::ensureDirectoryExists($this->labDir.'/faceoff');
+        $side = fn (string $id, string $name, ?float $r = null, int $n = 0) => ['key' => $id.'__gold', 'id' => $id, 'market' => 'gold', 'name' => $name] + ($r === null ? [] : ['net_r' => $r, 'trades' => $n, 'win_pct' => 50]);
+        $soon = now()->addDay()->getTimestampMs();
+        File::put($this->labDir.'/faceoff/2099-01-01.json', json_encode(['id' => '2099-01-01', 'title' => 'January 2099', 'from_ms' => $soon, 'to_ms' => $soon + 86400000 * 30,
+            'picks_close_ms' => $soon, 'final' => false, 'pairs' => [['id' => 'gold-1', 'market' => 'gold', 'market_name' => 'Gold',
+                'a' => $side('asiafvg', 'Asia sweep FVG 5M'), 'b' => $side('asiabox', 'Asia box breakout'), 'result' => ['winner' => null]]]]));
+        File::put($this->labDir.'/faceoff/2026-11-01.json', json_encode(['id' => '2026-11-01', 'title' => 'November 2026', 'from_ms' => 1761935400000, 'to_ms' => 1764527399000,
+            'picks_close_ms' => 1761935400000, 'final' => true, 'pairs' => [['id' => 'gold-1', 'market' => 'gold', 'market_name' => 'Gold',
+                'a' => $side('asiafvg', 'Asia sweep FVG 5M', 3.2, 6), 'b' => $side('asiabox', 'Asia box breakout', -1.5, 5),
+                'result' => ['a_r' => 3.2, 'a_n' => 6, 'b_r' => -1.5, 'b_n' => 5, 'winner' => 'a']]]]));
+        File::put($this->labDir.'/faceoff/bad-name.json', '{}');
+        File::ensureDirectoryExists($this->labDir.'/sessions');
+        $day = now('Asia/Kolkata')->subDays(2)->toDateString();
+        $start = now()->subDays(2)->startOfDay()->getTimestampMs();
+        $sess = fn (string $date, string $market, int $lag) => ['id' => 'asiafvg', 'market' => $market, 'market_name' => 'Gold', 'name' => 'Asia sweep FVG 5M', 'date' => $date,
+            'tz' => 'America/New_York', 'session_name' => 'Asia session', 'from_ms' => $start - 3600000, 'start_ms' => $start, 'end_ms' => $start + 28800000,
+            'bars' => [[$start, 4200, 4205, 4198, 4203], [$start + 60000, 4203, 4206, 4201, 4204]],
+            'lines' => [['kind' => 'box', 'label' => 'Box high', 'price' => 4206, 'from_ms' => $start, 'to_ms' => $start + 7200000]],
+            'trades' => [], 'words' => 'No setup: price did not sweep the box.', 'tag' => ['label' => 'Paper trade · shown 1 day late · education only', 'lag_days' => $lag]];
+        File::put($this->labDir."/sessions/asiafvg__gold__{$day}.json", json_encode($sess($day, 'gold', 1)));
+        $today = now('Asia/Kolkata')->toDateString();
+        File::put($this->labDir."/sessions/asiafvg__gold__{$today}.json", json_encode($sess($today, 'gold', 1)));
+        File::put($this->labDir."/sessions/orb__nifty__{$day}.json", json_encode(['id' => 'orb'] + $sess($day, 'nifty', 30)));
         File::put($this->labDir.'/index.json', json_encode(['kind' => 'index', 'v' => 2, 'published_ms' => 1765000000000, 'strategies' => [$card($gold), $card($nifty)]]));
         File::put($this->labDir.'/strategy/asiafvg__gold.json', json_encode($gold));
         File::put($this->labDir.'/strategy/orb__nifty.json', json_encode($nifty));

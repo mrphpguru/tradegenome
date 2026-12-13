@@ -18,6 +18,15 @@ interface LabSnapshotRepository
     /** One lesson (concepts/<slug>.json), or null. */
     public function concept(string $slug): ?array;
 
+    /** A strategy's replayed sessions (contract v9, sessions/<id>__<market>__<date>.json), newest first, before today IST. @return list<string> dates */
+    public function sessionDates(string $id, string $market): array;
+
+    /** One replayed session, or null when it is not published or not yet a day old. */
+    public function session(string $id, string $market, string $date): ?array;
+
+    /** The face-off rounds (contract v9, faceoff/<YYYY-MM-DD>.json), newest first. @return list<array<string, mixed>> */
+    public function faceoffs(int $limit = 12): array;
+
     public function publishedAt(): ?CarbonImmutable;
 
     public function strategy(string $id, string $market): ?LabStrategyPage;

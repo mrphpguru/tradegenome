@@ -42,6 +42,57 @@ final class FileLabSnapshotRepository implements LabSnapshotRepository
         return isset($doc['slug'], $doc['title']) && $doc['slug'] === $slug ? $doc : null;
     }
 
+    public function sessionDates(string $id, string $market): array
+    {
+        if (! $this->safe($id) || ! $this->safe($market)) {
+            return [];
+        }
+        $today = now('Asia/Kolkata')->toDateString();
+        $dates = [];
+        foreach (glob(rtrim($this->root, '/')."/sessions/{$id}__{$market}__*.json") ?: [] as $f) {
+            $date = substr(basename($f, '.json'), strlen("{$id}__{$market}__"));
+            if (preg_match('~^\d{4}-\d{2}-\d{2}$~', $date) && $date < $today) {
+                $dates[] = $date;
+            }
+        }
+        rsort($dates);
+
+        return array_slice($dates, 0, 7);
+    }
+
+    public function session(string $id, string $market, string $date): ?array
+    {
+        if (! in_array($date, $this->sessionDates($id, $market), true)) {
+            return null;
+        }
+        $doc = $this->plain("sessions/{$id}__{$market}__{$date}.json");
+
+        // never an Indian market here (doc 111 §6: no session watch under the 30-day rule), and only a finished session
+        return $doc && ($doc['id'] ?? null) === $id && ($doc['market'] ?? null) === $market && ($doc['date'] ?? null) === $date
+            && ! empty($doc['bars']) && (int) ($doc['tag']['lag_days'] ?? 99) <= 1
+            && (int) ($doc['end_ms'] ?? PHP_INT_MAX) < now()->getTimestampMs() ? $doc : null;
+    }
+
+    public function faceoffs(int $limit = 12): array
+    {
+        $files = glob(rtrim($this->root, '/').'/faceoff/*.json') ?: [];
+        rsort($files);
+        $out = [];
+        foreach ($files as $f) {
+            $id = basename($f, '.json');
+            $doc = preg_match('~^\d{4}-\d{2}-\d{2}$~', $id) ? $this->plain("faceoff/{$id}.json") : null;
+            if (isset($doc['id'], $doc['from_ms'], $doc['to_ms'], $doc['picks_close_ms'], $doc['pairs']) && $doc['id'] === $id && is_array($doc['pairs'])) {
+                $doc['pairs'] = array_values(array_filter($doc['pairs'], fn ($p) => isset($p['id'], $p['a']['key'], $p['b']['key'])));
+                $out[] = $doc;
+            }
+            if (count($out) >= $limit) {
+                break;
+            }
+        }
+
+        return $out;
+    }
+
     public function publishedAt(): ?CarbonImmutable
     {
         $index = $this->file('index.json', 'index');

@@ -56,6 +56,8 @@ class LabWordsTest extends TestCase
         $this->assertClean($this->get('/lab?open=queue')->getContent(), '/lab queue');
         $this->assertClean($this->get('/lab/nifty/orb')->getContent(), '/lab/nifty/orb');
         $this->assertClean($this->get('/lab/learn')->getContent(), '/lab/learn');
+        $this->assertClean($this->get('/lab/face-off')->getContent(), '/lab/face-off');
+        $this->assertClean($this->get('/lab/gold/asiafvg/session')->getContent(), '/lab/gold/asiafvg/session');
         $this->assertClean($this->get('/lab/learn/fvg')->getContent(), '/lab/learn/fvg');
         foreach (['privacy', 'terms', 'contact'] as $page) {
             $this->assertClean($this->get('/lab/about/'.$page)->getContent(), '/lab/about/'.$page);

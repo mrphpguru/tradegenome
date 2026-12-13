@@ -201,7 +201,7 @@ const card = {
             rank: s.rank ?? this.info.rank, strat: s.strategy ?? this.info.stats, what_if: s.what_if_1 ?? t.what_if_1 ?? null,
         };
     },
-    ready() { return !!this.data && !game.pending && S.asOf * 1000 >= (this.summary().exit_ms || Infinity); },
+    ready() { return !this.info?.session && !!this.data && !game.pending && S.asOf * 1000 >= (this.summary().exit_ms || Infinity); },
     sync() { const b = el('lab-details'); if (b) b.disabled = !this.ready(); },
     html() {
         const x = this.summary(), st = this.data.story || {}, row = (k, v, sub, prose) => v == null || v === '' ? '' : `<div class="lab-kv"><span>${esc(k)}</span><b${prose ? ' class="prose"' : ''}>${esc(v)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>`;
@@ -229,6 +229,13 @@ ${i.challenge ? `<a class="lab-btn" href="${esc(i.challenge)}">🕹 Would you ta
     },
     // the story has ended: the result shows on the chart for a moment's look at the last candle; the card opens on a tap
     ended() {
+        // a replayed session (doc 111 §10.20): no trade card, the session's own sentence on the chart instead
+        if (this.info.session) {
+            el('lab-end-text').innerHTML = `<b>${esc(this.info.session.title)}</b><span>${esc(this.info.session.words)}</span>`;
+            const strip = el('lab-end');
+            strip.hidden = false; strip.classList.remove('in'); requestAnimationFrame(() => strip.classList.add('in'));
+            return;
+        }
         if (!this.ready()) return;
         const x = this.summary(), word = { win: 'WIN', loss: 'LOSS', flat: 'FLAT' }[x.result] || x.result;
         el('lab-end-text').innerHTML = `<b class="${x.result === 'win' ? 'up' : x.result === 'loss' ? 'dn' : ''}">${esc(word)} ${esc(this.r(x.r))}</b>` +
@@ -357,7 +364,7 @@ async function boot() {
     card.data = data;
     card.info = JSON.parse(page.dataset.card || '{}');
     el('lab-details').onclick = () => { el('lab-point').hidden = true; el('lab-details').classList.remove('lit'); card.open(); };
-    el('lab-end').onclick = () => el('lab-details').click();
+    el('lab-end').onclick = () => { if (!card.info.session) el('lab-details').click(); };
     el('lab-card').addEventListener('click', (e) => {
         if (e.target.closest('[data-card-replay]')) { el('tradecard').close(); Story.replay(true); }
         const sh = e.target.closest('[data-card-share]');

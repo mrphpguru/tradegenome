@@ -120,7 +120,8 @@
             @if ($page->nextSession)
                 <section class="lab-card"><b>Next session</b> <span class="m3">{{ $page->marketName }}</span>
                     <div class="mono m2">{{ $page->nextSession->timezone('Asia/Kolkata')->format('D j M, H:i') }} IST</div>
-                    <div class="m3">Its paper trade appears here {{ $page->tag->lagDays }} {{ \Illuminate\Support\Str::plural('day', $page->tag->lagDays) }} after it closes.</div></section>
+                    <div class="m3">Its paper trade appears here {{ $page->tag->lagDays }} {{ \Illuminate\Support\Str::plural('day', $page->tag->lagDays) }} after it closes.</div>
+                    @if ($hasSessions)<a class="lab-btn" href="{{ route('publiclab.session', ['market' => $page->marketKey, 'id' => $page->id]) }}">📺 Replay the last session</a>@endif</section>
             @endif
             <div class="lab-tiles">
                 @if ($page->gallery !== [])

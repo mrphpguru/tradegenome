@@ -644,3 +644,20 @@ tagged `utm_source=telegram`, words guard first. With `channel.approval` (defaul
 goes to the owner's own chat from that bot with ✅ Post / ✖ Skip; only his tap posts. Nothing is scheduled until
 `channel.live` is true; `publiclab channel test` sends one marked test post. The owner presses Start on the Lab bot once
 so it can message him. Tests: `test_sentinel_publiclab_channel.py`.
+
+**10.19 · Face-off, page side (13 Dec 2026, owner "Finish 13 14").** `/lab/face-off` (Livewire `PublicLab/FaceOff`) reads
+`faceoff/<YYYY-MM-DD>.json` (contract v9, written by the publisher; plain JSON) and shows rounds as "Picks open",
+"Running now" and "Finished rounds". A visitor picks a or b per pair until `picks_close_ms` (one anonymous pick per
+pair, table `lab_faceoff_picks`, migration 2026_12_13_120000, LimitsVisitorWrites); after picking or once picks close,
+the crowd split shows. Points = right picks in final rounds ("Your points: N of M"). First round 15–31 Dec 2026, then
+calendar months (file on the 25th). The top bar and menu link it. Tests: `LabFaceOffTest`, words guard.
+
+**10.20 · Session watch, page side (13 Dec 2026, owner chose "Yesterday's session, replayed").** No live view: a
+finished session is shown the day after (the same one-day rule as paper trades) and never for an Indian market.
+`/lab/{market}/{id}/session/{date?}` (Livewire `PublicLab/SessionWatch`) plays `sessions/<id>__<market>__<date>.json`
+on the trade player (lab-story.js, with a session mode: no trade card, the session's sentence at the end), with a
+pager over the last 7 sessions, a link to the session's trade replay, and a countdown to the next session. The JSON
+for the player comes from `/lab/session-data/...` (`Support/SessionReplay` turns the session's lines, trades and
+words into story steps; when the publisher adds the strategy's own `story`, that is used as is). Only dates before
+today IST and files with `tag.lag_days <= 1` are served. The strategy page's "Next session" card links "Replay the
+last session". Tests: `LabSessionWatchTest`, words guard.
