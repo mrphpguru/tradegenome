@@ -1,34 +1,58 @@
-<div class="space-y-4">
+@php
+    $card = 'overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm';
+    $btn = 'inline-flex min-h-9 items-center rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50';
+    $btnMain = 'inline-flex min-h-9 items-center rounded-xl bg-primary-600 px-3 py-1.5 text-sm font-medium text-white shadow-sm transition hover:bg-primary-700';
+    $day = static fn ($ms, $f) => \Illuminate\Support\Carbon::createFromTimestampMs($ms)->timezone('Asia/Kolkata')->format($f);
+@endphp
+
+<div class="space-y-6">
     <div>
-        <h1 class="text-lg font-semibold">Lab weekly post</h1>
-        <p class="text-sm opacity-70">This week's Truth Lab summary, ready to copy into a post. Nothing is sent from here.</p>
+        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary-600">Strategy Lab</p>
+        <h1 class="mt-1 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">Weekly post</h1>
+        <p class="mt-1 max-w-xl text-sm text-slate-500">This week's Truth Lab summary, ready to copy into a post. Nothing is sent from here.</p>
     </div>
+
     @forelse ($posts as $p)
         @php($text = trim(($p['words'] ?? '')."\n".(isset($p['link_path']) ? url($p['link_path']) : '')))
-        <div class="rounded border p-3 space-y-3 text-sm" wire:key="wk{{ $p['week'] }}">
-            <div class="flex flex-wrap justify-between gap-2">
-                <b>{{ $p['week'] }}</b>
-                @isset($p['from_ms'], $p['to_ms'])
-                    <span class="opacity-70">{{ \Illuminate\Support\Carbon::createFromTimestampMs($p['from_ms'])->timezone('Asia/Kolkata')->format('j M') }} to {{ \Illuminate\Support\Carbon::createFromTimestampMs($p['to_ms'])->timezone('Asia/Kolkata')->format('j M Y') }}</span>
-                @endisset
+        @php($pic = route('publiclab.weekly', ['week' => $p['week']]))
+        <section class="{{ $card }}" wire:key="wk{{ $p['week'] }}">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/50 px-5 py-4">
+                <div>
+                    <h2 class="text-sm font-semibold text-slate-900">Week {{ $p['week'] }}</h2>
+                    @isset($p['from_ms'], $p['to_ms'])
+                        <p class="text-xs text-slate-500">{{ $day($p['from_ms'], 'j M') }} to {{ $day($p['to_ms'], 'j M Y') }}</p>
+                    @endisset
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" class="{{ $btnMain }}" x-data x-on:click="navigator.clipboard.writeText(@js($text)); $el.textContent = 'Copied'">Copy text</button>
+                    @if ($p['image'])<a class="{{ $btn }}" href="{{ $pic }}" download="lab-{{ $p['week'] }}.jpg">Download picture</a>@endif
+                </div>
             </div>
-            @if ($p['image'])
-                <a href="{{ route('publiclab.weekly', ['week' => $p['week']]) }}" target="_blank" rel="noopener"><img class="w-full max-w-xl rounded border" src="{{ route('publiclab.weekly', ['week' => $p['week']]) }}" alt="Weekly picture {{ $p['week'] }}" loading="lazy"></a>
-            @endif
-            <pre class="whitespace-pre-wrap rounded border p-2">{{ $text }}</pre>
-            @if (! empty($p['tested']))
-                <ul class="list-disc pl-5">
-                    @foreach ($p['tested'] as $t)
-                        <li>{{ $t['name'] ?? $t['id'] }} · {{ $t['market_name'] ?? $t['market'] }} · {{ $t['badge'] ?? '' }}</li>
-                    @endforeach
-                </ul>
-            @endif
-            <div class="flex gap-2">
-                <button type="button" class="rounded border px-3 py-1" x-data x-on:click="navigator.clipboard.writeText(@js($text)); $el.textContent = 'Copied'">Copy text</button>
-                @if ($p['image'])<a class="rounded border px-3 py-1" href="{{ route('publiclab.weekly', ['week' => $p['week']]) }}" download="lab-{{ $p['week'] }}.jpg">Download picture</a>@endif
+            <div class="grid gap-5 p-5 lg:grid-cols-2">
+                @if ($p['image'])
+                    <a href="{{ $pic }}" target="_blank" rel="noopener" class="block"><img class="w-full rounded-xl border border-slate-200" src="{{ $pic }}" alt="Weekly picture {{ $p['week'] }}" loading="lazy"></a>
+                @endif
+                <div class="space-y-4">
+                    <pre class="whitespace-pre-wrap rounded-xl border border-slate-200 bg-slate-50 p-4 font-sans text-sm text-slate-700">{{ $text }}</pre>
+                    @if (! empty($p['tested']))
+                        <div>
+                            <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Tested this week</p>
+                            <ul class="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200">
+                                @foreach ($p['tested'] as $t)
+                                    <li class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
+                                        <span class="font-medium text-slate-900">{{ $t['name'] ?? $t['id'] }} <span class="font-normal text-slate-500">· {{ $t['market_name'] ?? $t['market'] }}</span></span>
+                                        @if (! empty($t['badge']))<span class="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">{{ $t['badge'] }}</span>@endif
+                                    </li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
+                </div>
             </div>
-        </div>
+        </section>
     @empty
-        <p class="text-sm opacity-70">No weekly post yet. The T40 publisher writes one with <code>publiclab weekly</code>.</p>
+        <section class="{{ $card }}">
+            <x-empty-state title="No weekly post yet" description="The T40 publisher writes one each week with publiclab weekly." />
+        </section>
     @endforelse
 </div>

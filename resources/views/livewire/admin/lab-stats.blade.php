@@ -1,46 +1,96 @@
-<div class="space-y-4">
-    <div class="flex flex-wrap items-end justify-between gap-2">
+@php
+    $card = 'overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm';
+    $th = 'whitespace-nowrap px-5 py-3 font-semibold';
+    $td = 'whitespace-nowrap px-5 py-3 tabular-nums';
+    $tone = ['Visitors' => 'accent', 'Page views' => 'default', 'Guesses' => 'default', 'Challenges played' => 'default', 'Shares' => 'success'];
+@endphp
+
+<div class="space-y-6">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-            <h1 class="text-lg font-semibold">Lab stats</h1>
-            <p class="text-sm opacity-70">What visitors do on the public lab, counts only (no names, addresses or accounts). Days in IST.</p>
+            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary-600">Strategy Lab</p>
+            <h1 class="mt-1 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">Visitor stats</h1>
+            <p class="mt-1 max-w-xl text-sm text-slate-500">What visitors do on the public lab. Counts only: no names, addresses or accounts. Days are in IST.</p>
         </div>
-        <div class="flex gap-1 text-sm">
+        <div class="flex flex-wrap gap-2" role="tablist" aria-label="Period">
             @foreach ([7, 14, 30, 90] as $d)
-                <button type="button" wire:click="$set('days', {{ $d }})" class="rounded border px-2 py-1 {{ $days === $d ? 'font-semibold' : 'opacity-70' }}">{{ $d }} days</button>
+                <button type="button" role="tab" aria-selected="{{ $days === $d ? 'true' : 'false' }}" wire:click="$set('days', {{ $d }})"
+                        class="rounded-xl px-3.5 py-2 text-sm font-medium transition {{ $days === $d ? 'bg-primary-600 text-white' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50' }}">{{ $d }} days</button>
             @endforeach
         </div>
     </div>
 
-    <div class="grid grid-cols-2 gap-2 sm:grid-cols-5">
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
         @foreach (['Visitors', 'Page views', 'Guesses', 'Challenges played', 'Shares'] as $k)
-            <div class="rounded border p-3"><div class="text-xs opacity-70">{{ $k }}</div><div class="text-xl font-semibold tabular-nums">{{ number_format($rows[$k]['total']) }}</div></div>
+            <x-stat-card :label="$k" :value="number_format($rows[$k]['total'])" :meta="'Last '.$days.' days'" :tone="$tone[$k]" />
         @endforeach
     </div>
 
-    <div class="overflow-x-auto rounded border">
-        <table class="w-full text-sm tabular-nums">
-            <thead><tr><th class="p-2 text-left">Day</th>@foreach (array_keys($rows) as $k)<th class="p-2 text-right whitespace-nowrap">{{ $k }}</th>@endforeach</tr></thead>
-            <tbody>
-                @foreach (array_reverse($dates, true) as $i => $d)
-                    <tr class="border-t"><td class="p-2 whitespace-nowrap">{{ \Illuminate\Support\Carbon::parse($d)->format('D j M') }}</td>
-                        @foreach ($rows as $r)<td class="p-2 text-right">{{ $r['days'][$i] ?: '·' }}</td>@endforeach</tr>
-                @endforeach
-                <tr class="border-t font-semibold"><td class="p-2">Total</td>@foreach ($rows as $r)<td class="p-2 text-right">{{ number_format($r['total']) }}</td>@endforeach</tr>
-            </tbody>
-        </table>
-    </div>
+    <section class="{{ $card }}">
+        <div class="border-b border-slate-100 px-5 py-4">
+            <h2 class="text-sm font-semibold text-slate-900">By day</h2>
+            <p class="text-xs text-slate-500">Newest first. A dot means none that day.</p>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="min-w-full text-sm">
+                <thead class="bg-slate-50/60 text-xs uppercase tracking-wider text-slate-500">
+                    <tr>
+                        <th class="{{ $th }} text-left">Day</th>
+                        @foreach (array_keys($rows) as $k)<th class="{{ $th }} text-right">{{ $k }}</th>@endforeach
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 text-slate-900">
+                    @foreach (array_reverse($dates, true) as $i => $d)
+                        <tr class="transition hover:bg-slate-50/60">
+                            <td class="{{ $td }} text-slate-500">{{ \Illuminate\Support\Carbon::parse($d)->format('D j M') }}</td>
+                            @foreach ($rows as $r)
+                                <td class="{{ $td }} text-right font-mono {{ $r['days'][$i] ? '' : 'text-slate-300' }}">{{ $r['days'][$i] ?: '·' }}</td>
+                            @endforeach
+                        </tr>
+                    @endforeach
+                </tbody>
+                <tfoot class="border-t border-slate-200 bg-slate-50/60 font-semibold text-slate-900">
+                    <tr>
+                        <td class="{{ $td }}">Total</td>
+                        @foreach ($rows as $r)<td class="{{ $td }} text-right font-mono">{{ number_format($r['total']) }}</td>@endforeach
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </section>
 
-    <div class="overflow-x-auto rounded border">
-        <table class="w-full text-sm tabular-nums">
-            <thead><tr><th class="p-2 text-left">Most viewed pages</th><th class="p-2 text-right">Views</th><th class="p-2 text-right">Guesses (all time)</th><th class="p-2 text-right">Crowd right</th></tr></thead>
-            <tbody>
-                @forelse ($top as $t)
-                    <tr class="border-t"><td class="p-2">{{ $t['name'] }}</td><td class="p-2 text-right">{{ number_format($t['views']) }}</td><td class="p-2 text-right">{{ $t['guesses'] ?: '·' }}</td><td class="p-2 text-right">{{ $t['right'] !== null ? $t['right'].' %' : '·' }}</td></tr>
-                @empty
-                    <tr><td class="p-2 opacity-70" colspan="4">No views counted yet.</td></tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
-    <p class="text-xs opacity-70">Link previews = WhatsApp, X, Telegram and similar fetching a shared link. Robots are not counted. Shares = the share buttons pressed.</p>
+    <section class="{{ $card }}">
+        <div class="border-b border-slate-100 px-5 py-4">
+            <h2 class="text-sm font-semibold text-slate-900">Most viewed pages</h2>
+            <p class="text-xs text-slate-500">Views in the period; guesses and the crowd's hit rate are all time.</p>
+        </div>
+        @if (collect($top)->isEmpty())
+            <x-empty-state title="No views counted yet" description="Pages appear here once visitors open them." />
+        @else
+            <div class="overflow-x-auto">
+                <table class="min-w-full text-sm">
+                    <thead class="bg-slate-50/60 text-xs uppercase tracking-wider text-slate-500">
+                        <tr>
+                            <th class="{{ $th }} text-left">Page</th>
+                            <th class="{{ $th }} text-right">Views</th>
+                            <th class="{{ $th }} text-right">Guesses</th>
+                            <th class="{{ $th }} text-right">Crowd right</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 text-slate-900">
+                        @foreach ($top as $t)
+                            <tr class="transition hover:bg-slate-50/60">
+                                <td class="px-5 py-3 font-semibold">{{ $t['name'] }}</td>
+                                <td class="{{ $td }} text-right font-mono">{{ number_format($t['views']) }}</td>
+                                <td class="{{ $td }} text-right font-mono {{ $t['guesses'] ? '' : 'text-slate-300' }}">{{ $t['guesses'] ?: '·' }}</td>
+                                <td class="{{ $td }} text-right font-mono {{ $t['right'] !== null ? '' : 'text-slate-300' }}">{{ $t['right'] !== null ? $t['right'].' %' : '·' }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+    </section>
+
+    <p class="text-xs text-slate-500">Link previews are WhatsApp, X, Telegram and similar apps fetching a shared link. Robots are not counted. Shares are the share buttons pressed.</p>
 </div>
