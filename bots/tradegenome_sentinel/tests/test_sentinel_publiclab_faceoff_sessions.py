@@ -65,6 +65,7 @@ def test_session_watch_last_sessions_after_the_lag_with_box_and_trades(tmp_path)
     assert r["written"] and all("asia-box-breakout__xau__" in w for w in r["written"])
     d = json.loads((tmp_path / "sessions/asia-box-breakout__xau__2026-12-09.json").read_text())
     assert d["kind"] == "session" and d["v"] == 1 and d["start_ms"] == start and d["bars"][0][0] == start - 6 * 3600_000
+    assert all(isinstance(d["story"][k], list) for k in ("path", "touches", "candles", "series", "checks", "facts"))
     assert d["outcome"]["traded"] and d["outcome"]["entry_ms"] == start + 3600_000 and d["session_name"] == "London session"
     assert [ln["points"][0][1] for ln in d["story"]["lines"]] == [101.0, 99.0]
     assert [x["step"] for x in d["story"]["steps"]][:2] == ["Session opens", "Box complete"] or d["story"]["steps"][0]["n"] == 1

@@ -85,7 +85,16 @@ def story_of(out: Path, key: str, trade: dict | None, lines: list[dict], start: 
     steps.sort(key=lambda x: int(x["ms"]))
     for n, x in enumerate(steps, start=1):
         x["n"] = n
-    return {"frame": {"from_ms": frame_from, "to_ms": end}, "steps": steps, "levels": levels, "lines": lines + rlines,
+    base = {"strategy": key.split("__", 1)[0], "name": "", "side": None, "tf": None, "tf_ms": None, "key": None, "head": "",
+            "touches": [], "candles": [], "series": [], "path": [], "checks": [], "facts": [], "now": None,
+            "phase": steps[-1]["phase"] if steps else None, "now_text": ""}  # every key the story player reads
+    if trade and trade.get("replay"):
+        try:
+            base.update({k: v for k, v in (json.loads((out / trade["replay"]).read_text(encoding="utf-8")).get("story") or {}).items()
+                         if k not in ("frame", "steps", "levels", "lines")})
+        except (OSError, ValueError):
+            pass
+    return {**base, "frame": {"from_ms": frame_from, "to_ms": end}, "steps": steps, "levels": levels, "lines": lines + rlines,
             "phases": ["forming", "setup", "pending", "entered", "ended"], "numbered": True}
 
 
