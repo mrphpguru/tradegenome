@@ -23,6 +23,8 @@ FULL_S = 3600
 
 def fingerprint() -> tuple:
     files = sorted(tracker.STATS_DIR.glob("*.pickle")) + [tracker.REGISTRY, publish.CONFIG]
+    files += sorted((publish.REPO / "storage" / "bot-sentinel" / "public-variants").glob("*.json"))  # nightly variants
+    files += sorted((publish.OUT / "cover").glob("*.json")) + sorted((publish.OUT / "gallery").glob("*/gallery.json"))
     return tuple((p.name, p.stat().st_mtime_ns) for p in files if p.exists())
 
 
