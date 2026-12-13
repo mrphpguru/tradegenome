@@ -1,6 +1,6 @@
 # task.md — the live hand-over (read first, update last)
 
-**Last updated:** 11 Dec 2026 (Asia sweep FVG 5M live on paper) (10 Dec: Story header switch on branch; News bracket live on paper) (8 Dec: Asia box breakout live on paper) (docs organised: README, PROGRESS, INDEX, archive; RSI 52/32 trade story; NIFTY chart fix; RSI 52/32 NIFTY live on paper) · **Rule (owner, 27 Nov):** several bots and Claude accounts work here on
+**Last updated:** 13 Dec 2026 (Truth Lab live on thetradegenome.com; backtest queue next) (11 Dec: Asia sweep FVG 5M live on paper) (10 Dec: Story header switch on branch; News bracket live on paper) (8 Dec: Asia box breakout live on paper) (docs organised: README, PROGRESS, INDEX, archive; RSI 52/32 trade story; NIFTY chart fix; RSI 52/32 NIFTY live on paper) · **Rule (owner, 27 Nov):** several bots and Claude accounts work here on
 several machines. Everyone works from this page. **Start:** `git pull`, read this file, then the newest
 dated lines of `docs/TODO.md`, then check the feed is at 100% (`php artisan market:health-json` in the T40 live checkout, read-only; fix what is short). **End:** add a dated line to `docs/TODO.md`, rewrite the sections below
 so they're true, commit and push to `main`. Don't start work that isn't listed here or in `TODO.md`
@@ -9,6 +9,7 @@ without the owner's yes.
 Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_trader_os_preview.md`.
 
 ## Active now
+- **13 Dec (owner): Truth Lab is LIVE at https://thetradegenome.com (Hetzner, lab-only mode, HTTPS; doc 111 §10; memory `public-site-hetzner`).** Telegram channel @tradegenomelab live (owner's tap before each post). NOW: the **backtest queue** only (visitor request → rules → test on our data → page + paper). Everything else parked in `docs/TODO.md` (2026-12-13 23:00 LATER list); then a new module, then back to that list.
 - **11 Dec: public strategy lab (doc 111) wave 1 BUILT both sides, not public.** Sentinel publisher (job `public-lab`, not enabled) + Laravel `/lab` (doc 111 §8–9). On the T40 privately; 11 Dec evening: backtest trade list + each trade told by Sentinel's own Story view on `/lab/{market}/{id}/trade/{ms}` (owner's ask). Next: owner review on the T40; publisher replay window must keep the exit; publish only on the owner's word.
 - **11 Dec: crude W2 switch tried and rolled back** (memory gate 1,323 > 1,179 MB, doc 96 §7); next: find why the thin page grows to 219 MB before retrying. Gold Asian sweep/MSS/FVG: 1M failed on all T40 history (9 Jan–10 Dec 2026, the longest there is); the 5M reading is live on paper from 11 Dec (doc 111).
 
