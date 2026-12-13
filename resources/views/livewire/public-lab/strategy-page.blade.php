@@ -39,7 +39,7 @@
     @endif
 
     @if ($page->source && ! empty($page->source['url']))
-                    <button type="button" class="lab-chip" data-open="source">▶ Source: {{ \Illuminate\Support\Str::limit($page->source['title'] ?? 'public video', 60) }}</button>
+                    <button type="button" class="lab-chip lab-src" data-open="source">▶ Source: {{ \Illuminate\Support\Str::limit($page->source['title'] ?? 'public video', 60) }}</button>
                 @else
                     <span class="lab-chip">Rule: our own</span>
                 @endif
