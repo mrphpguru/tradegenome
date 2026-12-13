@@ -30,7 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $appMap = json_decode((string) @file_get_contents(dirname(__DIR__).'/config/app_map.json'), true) ?: [];
         $middleware->trustProxies(at: array_values(array_filter([$appMap['local_host'] ?? null])));
         // Internal machine-to-machine ingest (sidecar -> Laravel) is shared-secret authed, not CSRF.
-        $middleware->validateCsrfTokens(except: ['internal/sentinel/*']);
+        $middleware->validateCsrfTokens(except: ['internal/sentinel/*', 'lab/count']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

@@ -102,3 +102,13 @@ const tryIt = (box) => {
 };
 document.addEventListener('change', (e) => { if (e.target.closest('[data-dial]')) tryIt(e.target.closest('[data-tryit]')); });
 document.addEventListener('click', (e) => { if (e.target.closest('[data-open="tryit"]')) tryIt(document.querySelector('[data-tryit]')); });
+
+// Share clicks counted for the owner's stats (doc 111 §10.15): a beacon with the button's name and the page, nothing else.
+document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-count]');
+    if (!b || !navigator.sendBeacon) return;
+    const f = new FormData();
+    f.append('m', b.dataset.count);
+    f.append('s', b.dataset.countS || '');
+    navigator.sendBeacon(`${location.origin}/lab/count`, f);
+});

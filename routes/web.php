@@ -16,13 +16,16 @@ use App\Http\Controllers\Internal\SentinelAutoTradeController;
 use App\Http\Controllers\Internal\SentinelCredentialController;
 use App\Http\Controllers\Internal\SentinelTradeController;
 use App\Http\Controllers\LiquidityChartController;
+use App\Http\Controllers\PublicLab\LabCountController;
 use App\Http\Controllers\PublicLab\LabPictureController;
 use App\Http\Controllers\PublicLab\LabReplayController;
 use App\Http\Controllers\StructureChartController;
 use App\Http\Middleware\CaptureFatalErrors;
+use App\Http\Middleware\CountLabView;
 use App\Livewire\Actions\Logout;
 use App\Livewire\Admin\LabComments as LabCommentsReview;
 use App\Livewire\Admin\LabRequests;
+use App\Livewire\Admin\LabStats;
 use App\Livewire\Admin\LabWeekly;
 use App\Livewire\Admin\MarketDataControlCenter;
 use App\Livewire\Analyst\EvidenceCard;
@@ -364,6 +367,7 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         Route::get('/lab-comments', LabCommentsReview::class)->name('lab-comments');
         Route::get('/lab-weekly', LabWeekly::class)->name('lab-weekly');
         Route::get('/lab-requests', LabRequests::class)->name('lab-requests');
+        Route::get('/lab-stats', LabStats::class)->name('lab-stats');
     });
 
     // SMC Structure — Validation Lab (docs/smc-engine-clasic/27). Super-admin dev tool.
@@ -398,7 +402,8 @@ require __DIR__.'/auth.php';
 // Public strategy lab (doc 111): education only, read from Sentinel's published files; no sign-in. Page reads get a
 // wide per-address limit (many Indian mobile phones share one address); visitors' writes go through Livewire and are
 // limited per visitor and per address in Livewire/PublicLab/Concerns/LimitsVisitorWrites.
-Route::prefix('lab')->name('publiclab.')->middleware('throttle:600,1')->group(function () {
+Route::prefix('lab')->name('publiclab.')->middleware(['throttle:600,1', CountLabView::class])->group(function () {
+    Route::post('/count', LabCountController::class)->middleware('throttle:60,1')->name('count');
     Route::get('/', PublicLabHome::class)->name('home');
     Route::get('/about/{page}', PublicLabInfoPage::class)->whereIn('page', ['privacy', 'terms', 'contact'])->name('info');
     Route::get('/img/{market}/{id}/{file}', LabPictureController::class)->where('file', '[a-z0-9_-]+\.webp')->name('picture');

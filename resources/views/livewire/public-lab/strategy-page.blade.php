@@ -430,13 +430,13 @@
         @endif
         <div class="lab-row lab-gap">
             @if ($pic && $guessed)
-                <button type="button" class="lab-btn pri" data-share-pic="{{ $pic }}" data-share-text="{{ $shareText }}" data-share-url="{{ $shareUrl }}" hidden>📤 Share picture</button>
+                <button type="button" class="lab-btn pri" data-count="share_native" data-count-s="{{ $page->key() }}" data-share-pic="{{ $pic }}" data-share-text="{{ $shareText }}" data-share-url="{{ $shareUrl }}" hidden>📤 Share picture</button>
             @endif
-            <a class="lab-btn" target="_blank" rel="noopener" href="https://wa.me/?text={{ urlencode($shareText.' '.$shareUrl) }}">WhatsApp</a>
-            <a class="lab-btn" target="_blank" rel="noopener" href="https://x.com/intent/post?text={{ urlencode($shareText) }}&url={{ urlencode($shareUrl) }}">X</a>
-            <button type="button" class="lab-btn" data-copy="{{ $shareUrl }}">Copy link</button>
+            <a class="lab-btn" data-count="share_whatsapp" data-count-s="{{ $page->key() }}" target="_blank" rel="noopener" href="https://wa.me/?text={{ urlencode($shareText.' '.$shareUrl) }}">WhatsApp</a>
+            <a class="lab-btn" data-count="share_x" data-count-s="{{ $page->key() }}" target="_blank" rel="noopener" href="https://x.com/intent/post?text={{ urlencode($shareText) }}&url={{ urlencode($shareUrl) }}">X</a>
+            <button type="button" class="lab-btn" data-count="share_copy" data-count-s="{{ $page->key() }}" data-copy="{{ $shareUrl }}">Copy link</button>
             @if ($pic && $guessed)
-                <a class="lab-btn" href="{{ $pic }}" download="{{ $page->id }}-{{ $page->marketKey }}{{ $beatCrowd ? '-crowd' : '' }}.jpg">⬇ Save picture</a>
+                <a class="lab-btn" data-count="share_save" data-count-s="{{ $page->key() }}" href="{{ $pic }}" download="{{ $page->id }}-{{ $page->marketKey }}{{ $beatCrowd ? '-crowd' : '' }}.jpg">⬇ Save picture</a>
             @endif
         </div>
         <p class="m3">The link shows this card as its preview on WhatsApp and X. Past test, education only.</p>
