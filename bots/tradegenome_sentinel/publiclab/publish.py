@@ -463,6 +463,9 @@ def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, c
             if bench_res is not None:  # tested on the bench, not on paper (doc 113)
                 ans = {"out": {"baseline": bench_res["baseline"], "backtest_trades": bench_res["baseline"]["trades"]}, "raw": {"rows": []}}
                 ms = {**ms, "status": "tested", "since": None, "public": {**(ms.get("public") or {}), **bench_res["public"]}}
+                rid = ms.get("request_id") or st.get("request_id")
+                if rid and ms["public"].get("test") and not ms["public"]["test"].get("request"):
+                    ms["public"]["test"] = {**ms["public"]["test"], "request": {"id": int(rid)}}
             else:
                 ans = answers(st["id"], mk)
             if ans is None:

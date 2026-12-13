@@ -229,7 +229,7 @@ def bench(st: dict, market: str, second: str | None = None, now_ms: int | None =
                     f"{100 * SLIP:g} % slippage",
             "random_runs": runs, "random_beaten_pct": random_pct, "sealed": sealed, "second_market": sec,
             "by_session": grouped(ts, tracker.session, "label"), "by_month": grouped(ts, tracker.month, "month"),
-            "request": {"id": st["request_id"]} if st.get("request_id") else None}
+            "request": ({"id": int(rid)} if (rid := (st["markets"].get(market) or {}).get("request_id") or st.get("request_id")) else None)}
     return {"trades": ts, "full": full, "test": test, "rule_variants": rule_variants, "verdict": code, "verdict_basis": basis, "stamp": stamp,
             "start": start, "cut": cut}
 
