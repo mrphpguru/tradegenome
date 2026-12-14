@@ -84,7 +84,8 @@ class StrategyTestRunsTest extends TestCase
             'sealed' => ['trades' => 4, 'net_r' => -4.0], 'second_market' => ['market' => 'xag', 'trades' => 20, 'net_r' => -0.5],
             'verdict' => 'did_not_hold_up', 'verdict_basis' => 'net after fees -7.7R']));
         $this->artisan('strategy:test-runs', ['action' => 'finish', 'id' => $official->id, 'arg' => $file])->assertSuccessful();
-        $this->artisan('strategy:test-runs', ['action' => 'finish', 'id' => $explore->id, 'arg' => $file])->assertSuccessful();
+        File::put($this->dir.'/ex.json', json_encode(['trades' => 20, 'net_r' => -3.7, 'from_ms' => 1767205800000, 'to_ms' => 1760380200000]));
+        $this->artisan('strategy:test-runs', ['action' => 'finish', 'id' => $explore->id, 'arg' => $this->dir.'/ex.json'])->assertSuccessful();
         $this->artisan('strategy:test-runs', ['action' => 'fail', 'id' => $explore->id, 'arg' => 'x'])->assertFailed();
 
         $this->assertSame(TestRunStatus::Done, $official->fresh()->status);
@@ -93,7 +94,7 @@ class StrategyTestRunsTest extends TestCase
         $this->actingAs($owner)->get('/admin/system/lab-requests?draft='.$d->id)->assertOk()
             ->assertSee('❌ Did not hold up')->assertSee('on 24 trades, −7.7 R after costs.', false)
             ->assertSee('Sealed months: 4 trades, −4.0 R.', false)->assertSee('Silver: −0.5 R.', false)
-            ->assertSee('Test now, Gold, all data → −7.7 R on 24 trades')->assertSee('Approved version');
+            ->assertSee('Test now, Gold, all data → −7.7 R on 24 trades')->assertSee('1 Jan–14 Oct')->assertSee('Approved version');
     }
 
     public function test_a_failed_official_run_can_be_queued_again(): void
