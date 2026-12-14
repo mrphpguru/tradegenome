@@ -145,7 +145,7 @@
                                 @if ($draft->status->value === 'pending')
                                     <button type="button" class="{{ $btn }}" wire:click="decide('needs_person')">Needs a person</button>
                                 @endif
-                                <button type="button" class="{{ $btn }}" wire:click="decide('reject')">Not testable as written</button>
+                                <button type="button" class="{{ $btn }}" wire:click="decide('reject')" wire:confirm="Mark this draft as not testable as written?">Not testable as written</button>
                             </div>
                             <p class="text-xs text-slate-500">Approving fixes these rules as a new version before any result is seen. The rule sheet on the public page is written from these blocks, word for word.</p>
                         </div>
