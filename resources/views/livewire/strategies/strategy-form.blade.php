@@ -8,9 +8,12 @@
         </nav>
         <div class="mt-2 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
-                <h1 class="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">Create a new strategy</h1>
+                <h1 class="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">New journal strategy</h1>
                 <p class="mt-1 max-w-xl text-sm text-slate-500">
-                    Define the rules once, version them as your edge evolves. Every execution stays linked to the version it ran under.
+                    A name to tag your journal trades with. Every execution stays linked to the version it ran under.
+                </p>
+                <p class="mt-2 max-w-xl rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                    Rules typed here are free text and are never tested.@if (auth()->user()?->isSuperAdmin()) To test a strategy, add it in <a href="{{ route('system.lab-requests') }}" wire:navigate class="font-semibold underline">Ideas and rule drafts</a>.@endif
                 </p>
             </div>
         </div>
