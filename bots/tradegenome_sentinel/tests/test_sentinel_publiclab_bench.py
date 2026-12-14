@@ -347,3 +347,16 @@ def test_ir_coverage_names_what_it_cannot_run():
     assert "setup block 'vwap'" in bad and "exit block 'at_close'" in bad
     with pytest.raises(ir_eval.NeedsPerson):
         ir_eval.past_ir(ir, {1: (1, 1, 1, 1)})
+
+
+def test_the_owners_own_video_is_drafted_imported_and_sent_now(tmp_path):
+    from bots.tradegenome_sentinel.publiclab import draft
+    sent = []
+    r = draft.own("https://youtu.be/CIjoIQwEbXE?si=x", tmp_path, now_ms=NOW, call=_gemini, api_key="k",
+                  importer=lambda p: [{"draft_id": 33, "status": "pending", "errors": [], "not_fitting": []}],
+                  send=lambda t, kb: sent.append((t, kb)) or {"ok": True})
+    assert r["ok"] and r["draft_id"] == 33 and r["telegram"] and (tmp_path / "own-CIjoIQwEbXE.json").is_file()
+    b = json.loads((tmp_path / "own-CIjoIQwEbXE.json").read_text())
+    assert b["request_id"] is None and b["url"] == "https://www.youtube.com/watch?v=CIjoIQwEbXE"
+    assert "your video" in sent[0][0] and sent[0][1]["inline_keyboard"][0][0]["callback_data"] == "dr:ok:33"
+    assert draft.own("https://example.com", tmp_path)["ok"] is False

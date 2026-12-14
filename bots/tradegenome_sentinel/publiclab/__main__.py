@@ -11,6 +11,7 @@
     nice -n 19 python -m bots.tradegenome_sentinel.publiclab variants   'Still fails if…' + 'Try it yourself' (same entries, other exits)
     nice -n 19 python -m bots.tradegenome_sentinel.publiclab weekly   this week's post: weekly/<yyyy>-W<ww>.json (+ .jpg)
     nice -n 19 python -m bots.tradegenome_sentinel.publiclab bench [<id> <market> [--second <mk>] [--write]]   the test bench (doc 113)
+    python -m bots.tradegenome_sentinel.publiclab draft <youtube url>   the owner's own video now: rule draft + card (doc 113 §1c)
     python -m bots.tradegenome_sentinel.publiclab queue [--dry]   the request queue check: a Telegram note to the owner (doc 113)
 """
 from __future__ import annotations
@@ -89,6 +90,10 @@ def main(argv: list[str]) -> int:
     if argv[:1] == ["bench"]:
         from bots.tradegenome_sentinel.strategies import bench
         return bench.main(argv[1:])
+    if argv[:1] == ["draft"] and len(argv) > 1:  # the owner's own video, now: draft + import + Telegram card
+        from bots.tradegenome_sentinel.publiclab import draft
+        print(json.dumps(draft.own(argv[1]), ensure_ascii=False, indent=1, default=str))
+        return 0
     if argv[:1] == ["queue"]:
         from bots.tradegenome_sentinel.publiclab import queue
         print(json.dumps(queue.check(dry="--dry" in argv), ensure_ascii=False, indent=1, default=str))

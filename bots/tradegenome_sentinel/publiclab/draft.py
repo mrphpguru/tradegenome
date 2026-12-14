@@ -144,14 +144,15 @@ def imported(out: Path | None = None) -> dict:
         return {}
 
 
-def path_of(rid: int, out: Path | None = None) -> Path:
-    return (out or OUT) / f"request-{rid}.json"
+def path_of(rid: int | str, out: Path | None = None) -> Path:
+    """request-<id>.json for a public request; own-<video id>.json for the owner's own link (`draft <url>`)."""
+    return (out or OUT) / (f"request-{rid}.json" if isinstance(rid, int) else f"{rid}.json")
 
 
 def made_today(out: Path, now_ms: int) -> int:
     today = datetime.fromtimestamp(now_ms / 1000, IST).date().isoformat()
     n = 0
-    for p in out.glob("request-*.json") if out.is_dir() else []:
+    for p in [*out.glob("request-*.json"), *out.glob("own-*.json")] if out.is_dir() else []:
         try:
             if json.loads(p.read_text(encoding="utf-8")).get("made_ist", "")[:10] == today:
                 n += 1
@@ -178,31 +179,64 @@ def run(rows: list[dict], out: Path | None = None, now_ms: int | None = None, ca
             continue
         left -= 1
         url = f"https://www.youtube.com/watch?v={vid}"
-        d, err, used = None, None, None
-        for model in (MODEL, *FALLBACK):
-            try:
-                d, used = (call(k, url, model) if call is not ask else ask(k, url, model)), model
-                break
-            except RuntimeError as e:
-                err = str(e)[:200]
-                if "HTTP 503" not in err and "HTTP 429" not in err:
-                    break
-        if d is None:
-            failed.append({"id": r["id"], "why": err})
-            continue
-        body = to_draft(d, r["id"], url, used, now_ms)
-        out.mkdir(parents=True, exist_ok=True)
-        path = path_of(r["id"], out)
-        path.write_text(json.dumps(body, indent=1, ensure_ascii=False), encoding="utf-8")
-        res = (importer or (lambda f: artisan("lab:draft-import", str(f))))(path)[0]
-        book = imported(out)
-        book[str(r["id"])] = {k: res.get(k) for k in ("draft_id", "status", "errors", "not_fitting", "error")}
-        imported_path(out).write_text(json.dumps(book, indent=1, ensure_ascii=False), encoding="utf-8")
-        made.append(r["id"])
+        res = make(r["id"], url, r["id"], out, now_ms, call, k, importer)
+        (made if res.get("ok") else failed).append(r["id"] if res.get("ok") else {"id": r["id"], "why": res.get("why")})
     return {"made": made, "failed": failed}
 
 
-def summary(rid: int, out: Path | None = None) -> str | None:
+def make(key: int | str, url: str, request_id: int | None, out: Path, now_ms: int, call=ask, api_key: str | None = None,
+         importer=None) -> dict:
+    """One video: Gemini (falling back when busy) -> rule draft v1 file -> lab:draft-import. {ok, draft_id, status} or {ok: False, why}."""
+    k = api_key or key()
+    if not k:
+        return {"ok": False, "why": "no Gemini key file"}
+    d, err, used = None, None, None
+    for model in (MODEL, *FALLBACK):
+        try:
+            d, used = (call(k, url, model) if call is not ask else ask(k, url, model)), model
+            break
+        except RuntimeError as e:
+            err = str(e)[:200]
+            if "HTTP 503" not in err and "HTTP 429" not in err:
+                break
+    if d is None:
+        return {"ok": False, "why": err}
+    body = to_draft(d, request_id, url, used, now_ms)
+    out.mkdir(parents=True, exist_ok=True)
+    path = path_of(key, out)
+    path.write_text(json.dumps(body, indent=1, ensure_ascii=False), encoding="utf-8")
+    res = (importer or (lambda f: artisan("lab:draft-import", str(f))))(path)[0]
+    book = imported(out)
+    book[str(key)] = {x: res.get(x) for x in ("draft_id", "status", "errors", "not_fitting", "error")}
+    imported_path(out).write_text(json.dumps(book, indent=1, ensure_ascii=False), encoding="utf-8")
+    return {"ok": True, "file": str(path), **book[str(key)]}
+
+
+def own(url: str, out: Path | None = None, now_ms: int | None = None, call=ask, api_key: str | None = None, importer=None,
+        send=None) -> dict:
+    """The owner's own video, now (owner 14 Dec 2026: "no need to wait for the scheduler"): draft, import, and the
+    Telegram card. Counts against the daily cap. Never approved or tested here: the owner decides."""
+    out = out or OUT
+    now_ms = now_ms or int(time.time() * 1000)
+    vid = youtube_id(url)
+    if not vid:
+        return {"ok": False, "why": "not a YouTube video link"}
+    if made_today(out, now_ms) >= DAILY_CAP:
+        return {"ok": False, "why": f"today's cap of {DAILY_CAP} drafts is used"}
+    key = f"own-{vid}"
+    res = make(key, f"https://www.youtube.com/watch?v={vid}", None, out, now_ms, call, api_key, importer)
+    if not res.get("ok"):
+        return res
+    text = summary(key, out)
+    if send is None:
+        from bots.tradegenome_sentinel.publiclab import channel
+        tok, owner = channel.token(), channel.owner_chat()
+        send = (lambda t, kb: channel.send(tok, owner, {"caption": t[:4000]}, kb)) if tok and owner else None
+    sent = send(text, buttons(key, out)) if send else {"ok": False, "description": "no Lab bot token or owner chat"}
+    return {**res, "summary": text, "telegram": bool(sent.get("ok")), "telegram_error": None if sent.get("ok") else sent.get("description")}
+
+
+def summary(rid: int | str, out: Path | None = None) -> str | None:
     """The owner's Telegram note for one draft."""
     try:
         b = json.loads(path_of(rid, out).read_text(encoding="utf-8"))
@@ -214,7 +248,8 @@ def summary(rid: int, out: Path | None = None) -> str | None:
     ir = b.get("ir") or {}
     src = ir.get("source") or {}
     steps = " → ".join(str(x.get("block")) for x in ir.get("setup") or [])
-    lines = [f"🧩 Draft rules for request #{rid}: \"{(src.get('title') or '')[:80]}\" by {src.get('creator') or 'unknown'}",
+    who = f"request #{rid}" if isinstance(rid, int) else "your video"
+    lines = [f"🧩 Draft rules for {who}: \"{(src.get('title') or '')[:80]}\" by {src.get('creator') or 'unknown'}",
              b.get("summary") or "",
              f"{ir.get('market', '?')} {ir.get('tf', '?')} · {ir.get('tz', '?')} · setup: {steps or 'none'}",
              f"{len(b.get('choices') or [])} choice(s) made where the video is unclear."]
@@ -229,7 +264,7 @@ def summary(rid: int, out: Path | None = None) -> str | None:
     return "\n".join(x for x in lines if x)
 
 
-def buttons(rid: int, out: Path | None = None, base: str | None = None) -> dict | None:
+def buttons(rid: int | str, out: Path | None = None, base: str | None = None) -> dict | None:
     """Approve / Not testable (lab:draft-decide via the Lab bot) and Open the draft (the admin page)."""
     imp = imported(out).get(str(rid)) or {}
     did = imp.get("draft_id")
