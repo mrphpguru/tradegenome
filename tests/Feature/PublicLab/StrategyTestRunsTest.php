@@ -81,6 +81,8 @@ class StrategyTestRunsTest extends TestCase
 
         $file = $this->dir.'/res.json';
         File::put($file, json_encode(['trades' => 24, 'net_r' => -7.7, 'win_pct' => 37.5, 'random_beaten_pct' => 9.0,
+            'trade_list' => [['entry_ms' => 1770886800000, 'conf_ms' => 1770885000000, 'side' => 'sell', 'entry' => '2950.1', 'stop' => '2960.0',
+                'exit' => '2940.2', 'exit_kind' => 'target', 'r' => 0.97]],
             'sealed' => ['trades' => 4, 'net_r' => -4.0], 'second_market' => ['market' => 'xag', 'trades' => 20, 'net_r' => -0.5],
             'verdict' => 'did_not_hold_up', 'verdict_basis' => 'net after fees -7.7R']));
         $this->artisan('strategy:test-runs', ['action' => 'finish', 'id' => $official->id, 'arg' => $file])->assertSuccessful();
@@ -94,7 +96,8 @@ class StrategyTestRunsTest extends TestCase
         $this->actingAs($owner)->get('/admin/system/lab-requests?draft='.$d->id)->assertOk()
             ->assertSee('❌ Did not hold up')->assertSee('on 24 trades, −7.7 R after costs.', false)
             ->assertSee('Sealed months: 4 trades, −4.0 R.', false)->assertSee('Silver: −0.5 R.', false)
-            ->assertSee('Test now, Gold, all data → −7.7 R on 24 trades')->assertSee('1 Jan–14 Oct')->assertSee('Approved version');
+            ->assertSee('Test now, Gold, all data → −7.7 R on 24 trades')->assertSee('1 Jan–14 Oct')->assertSee('Each trade')->assertSee('Target')
+            ->assertSee('/s/gold/?mode=replay&amp;date=2026-02-12&amp;story=irpaper%7Cv'.$d->version->id.'%7C1770885000000', false)->assertSee('Approved version');
     }
 
     public function test_a_failed_official_run_can_be_queued_again(): void

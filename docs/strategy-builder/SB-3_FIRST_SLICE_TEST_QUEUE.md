@@ -94,6 +94,11 @@ One-click and Auto follow in that order (paper needs Sentinel's live runner for 
   second_market {market, trades, net_r}, verdict, verdict_basis, from_ms, to_ms}; trades and net_r required.
   If the nightly run already benched the version, the official run reports that same result (no second sealed run).
 - The page polls every 10 s while a run waits or runs.
+- Each trade (owner 14 Dec "I want explore each trade"): the result's `trade_list` [{entry_ms, exit_ms, conf_ms, side, entry,
+  stop, target, exit, exit_kind, status, r, ses, net_pts}] (else Sentinel's full file
+  `storage/bot-sentinel/strategy-test-runs/run-<id>.json`) fills the "Each trade" drawer; a trade's time opens its Story:
+  `<market path>?mode=replay&date=<UTC day of entry>&story=irpaper|v<version>|<conf_ms>` (path/port from the app map,
+  `App\\Domain\\Strategy\\Support\\ViewerLink`).
 
 ## 4d · Control panel phase 2: paper trading (owner 14 Dec 2026 "Ok"; "means Sentinel will deploy as others like gold EMA")
 

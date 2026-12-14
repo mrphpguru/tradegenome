@@ -54,6 +54,9 @@
                     @if (isset($res['second_market']['net_r'])) {{ $markets[$res['second_market']['market'] ?? ''][0] ?? ($res['second_market']['market_name'] ?? 'Second market') }}: {{ $r1($res['second_market']['net_r']) }} R.@endif
                 </p>
                 @if ($res['verdict_basis'] ?? null)<p class="mt-1 text-xs text-slate-500">{{ $res['verdict_basis'] }}</p>@endif
+                @if (! empty($tradeLists[$official->id]))
+                    <button type="button" x-data x-on:click="$dispatch('open-modal', 'run-trades-{{ $official->id }}')" class="{{ $btn }} mt-2">Open the full result: each trade</button>
+                @endif
             @else
                 <p class="mt-1 text-sm text-slate-500">No official test yet. Run “All our data” to get the verdict.</p>
             @endif
@@ -91,6 +94,9 @@
                                 <td class="whitespace-nowrap px-3 py-2">
                                     <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium {{ $runPill[$r->status->value] }}" @if ($r->error) title="{{ $r->error }}" @endif>{{ $r->status->label() }}</span>
                                     @if ($r->status->value === 'done' && ($res['trades'] ?? 0) < 10) <span class="block text-xs text-slate-500">few trades</span>@endif
+                                    @if (! empty($tradeLists[$r->id]))
+                                        <button type="button" x-data x-on:click="$dispatch('open-modal', 'run-trades-{{ $r->id }}')" class="mt-1 block text-xs font-medium text-primary-600 hover:text-primary-700">Each trade ›</button>
+                                    @endif
                                 </td>
                             </tr>
                         @endforeach
@@ -177,4 +183,43 @@
             </ul>
         </div>
     </div>
+
+    @foreach ($runs as $r)
+        @continue(empty($tradeLists[$r->id]))
+        @php $list = $tradeLists[$r->id]; @endphp
+        <x-modal name="run-trades-{{ $r->id }}" maxWidth="2xl">
+            <div class="flex items-center justify-between border-b border-slate-100 px-5 py-3">
+                <h3 class="text-sm font-semibold text-slate-900">{{ $markets[$r->market][0] ?? $r->market }} · {{ $r->isOfficial() ? 'all data' : 'explore' }} · {{ count($list) }} trades</h3>
+                <button type="button" x-on:click="$dispatch('close-modal', 'run-trades-{{ $r->id }}')" class="rounded-lg px-2 py-1 text-sm text-slate-500 hover:bg-slate-50" aria-label="Close">✕</button>
+            </div>
+            <div class="max-h-[70vh] overflow-auto">
+                <table class="w-full text-sm">
+                    <thead class="sticky top-0 bg-white text-left text-xs text-slate-500"><tr>
+                        <th class="whitespace-nowrap px-3 py-2 font-medium">#</th><th class="whitespace-nowrap px-3 py-2 font-medium">Entry (IST)</th>
+                        <th class="whitespace-nowrap px-3 py-2 font-medium">Side</th><th class="whitespace-nowrap px-3 py-2 text-right font-medium">R net</th>
+                        <th class="whitespace-nowrap px-3 py-2 font-medium">How it ended</th><th class="whitespace-nowrap px-3 py-2 text-right font-medium">Entry</th>
+                        <th class="whitespace-nowrap px-3 py-2 text-right font-medium">Stop</th><th class="whitespace-nowrap px-3 py-2 text-right font-medium">Exit</th>
+                    </tr></thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @foreach ($list as $i => $t)
+                            <tr wire:key="rt{{ $r->id }}-{{ $i }}">
+                                <td class="px-3 py-2 font-mono tabular-nums text-slate-500">{{ $i + 1 }}</td>
+                                <td class="whitespace-nowrap px-3 py-2 text-slate-700">@if ($t['story'])<a href="{{ $t['story']['path'] }}" data-port="{{ $t['story']['port'] }}" target="_blank" rel="noopener" class="tg-viewer-link font-medium text-primary-600 hover:text-primary-700" title="Open this trade's Story on the chart">{{ $t['when'] }} ↗</a>@else{{ $t['when'] }}@endif</td>
+                                <td class="px-3 py-2 text-slate-700">{{ $t['side'] }}</td>
+                                <td class="px-3 py-2 text-right font-mono tabular-nums {{ $t['r'] < 0 ? 'text-rose-600' : ($t['r'] > 0 ? 'text-emerald-600' : '') }}">{{ $r1($t['r']) }}</td>
+                                <td class="whitespace-nowrap px-3 py-2 text-slate-700">{{ $t['ended'] }}</td>
+                                <td class="px-3 py-2 text-right font-mono tabular-nums">{{ $t['entry'] }}</td>
+                                <td class="px-3 py-2 text-right font-mono tabular-nums">{{ $t['stop'] }}</td>
+                                <td class="px-3 py-2 text-right font-mono tabular-nums">{{ $t['exit'] }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            <p class="border-t border-slate-100 px-5 py-2 text-xs text-slate-500">After fees. Tap a trade's time to open its Story on the chart, step by step.</p>
+        </x-modal>
+    @endforeach
+    <script>
+        (() => { if (location.protocol === "http:") document.querySelectorAll("a.tg-viewer-link[data-port]").forEach(a => { const u = new URL(a.getAttribute("href"), location.href); a.href = `http://${location.hostname}:${a.dataset.port}/${u.search}`; }); })();
+    </script>
 </div>
