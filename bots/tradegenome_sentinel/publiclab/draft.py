@@ -30,7 +30,7 @@ OUT = publish.REPO / "storage" / "bot-sentinel" / "public-drafts"
 VOCAB = publish.REPO / "contracts" / "strategy_vocabulary.json"
 SAMPLE = publish.REPO / "contracts" / "samples" / "strategy_ir_v1_london_pullback.json"
 MODEL = "gemini-flash-latest"
-FALLBACK = ("gemini-2.5-flash", "gemini-pro-latest")  # tried in turn when a model is busy (HTTP 503 / 429)
+FALLBACK = ("gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-pro-latest")  # tried in turn when a model is busy or gone (HTTP 503 / 429 / 404)
 DAILY_CAP = 5
 IST = timezone(timedelta(hours=5, minutes=30))
 YT = re.compile(r"^https?://(?:www\.|m\.)?(?:youtube\.com/(?:watch\?(?:.*&)?v=|shorts/|live/)|youtu\.be/)([A-Za-z0-9_-]{11})")
@@ -210,7 +210,7 @@ def make(name: int | str, url: str, request_id: int | None, out: Path, now_ms: i
             break
         except RuntimeError as e:
             err = str(e)[:200]
-            if "HTTP 503" not in err and "HTTP 429" not in err:
+            if not any(f"HTTP {c}" in err for c in (503, 429, 404)):
                 break
     if d is None:
         return {"ok": False, "why": err}
