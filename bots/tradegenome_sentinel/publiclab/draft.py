@@ -98,9 +98,12 @@ def ask(api_key: str, video_url: str, model: str = MODEL, timeout: float = 600) 
         raise RuntimeError(f"Gemini unreachable: {type(e).__name__}") from None
     text = "".join(p.get("text", "") for c in d.get("candidates") or [] for p in (c.get("content") or {}).get("parts") or [])
     try:
-        return json.loads(text)
+        ans = json.loads(text)
     except ValueError:
         raise RuntimeError("Gemini answer was not JSON") from None
+    if isinstance(ans, dict):
+        ans["_raw"] = text  # Gemini's answer exactly as it came back (the owner opens it from the draft page)
+    return ans
 
 
 def _strings(v) -> list[str]:
@@ -211,7 +214,9 @@ def make(name: int | str, url: str, request_id: int | None, out: Path, now_ms: i
                 break
     if d is None:
         return {"ok": False, "why": err}
+    raw = d.pop("_raw", None) if isinstance(d, dict) else None
     body = to_draft(d, request_id, url, used, now_ms)
+    body["raw"] = raw if raw is not None else json.dumps(d, ensure_ascii=False, indent=1)  # rule_draft v1 "raw": Gemini's reply as returned
     out.mkdir(parents=True, exist_ok=True)
     path = path_of(name, out)
     path.write_text(json.dumps(body, indent=1, ensure_ascii=False), encoding="utf-8")
