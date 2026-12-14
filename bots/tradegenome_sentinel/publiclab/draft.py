@@ -184,7 +184,7 @@ def run(rows: list[dict], out: Path | None = None, now_ms: int | None = None, ca
     return {"made": made, "failed": failed}
 
 
-def make(key: int | str, url: str, request_id: int | None, out: Path, now_ms: int, call=ask, api_key: str | None = None,
+def make(name: int | str, url: str, request_id: int | None, out: Path, now_ms: int, call=ask, api_key: str | None = None,
          importer=None) -> dict:
     """One video: Gemini (falling back when busy) -> rule draft v1 file -> lab:draft-import. {ok, draft_id, status} or {ok: False, why}."""
     k = api_key or key()
@@ -203,13 +203,13 @@ def make(key: int | str, url: str, request_id: int | None, out: Path, now_ms: in
         return {"ok": False, "why": err}
     body = to_draft(d, request_id, url, used, now_ms)
     out.mkdir(parents=True, exist_ok=True)
-    path = path_of(key, out)
+    path = path_of(name, out)
     path.write_text(json.dumps(body, indent=1, ensure_ascii=False), encoding="utf-8")
     res = (importer or (lambda f: artisan("lab:draft-import", str(f))))(path)[0]
     book = imported(out)
-    book[str(key)] = {x: res.get(x) for x in ("draft_id", "status", "errors", "not_fitting", "error")}
+    book[str(name)] = {x: res.get(x) for x in ("draft_id", "status", "errors", "not_fitting", "error")}
     imported_path(out).write_text(json.dumps(book, indent=1, ensure_ascii=False), encoding="utf-8")
-    return {"ok": True, "file": str(path), **book[str(key)]}
+    return {"ok": True, "file": str(path), **book[str(name)]}
 
 
 def own(url: str, out: Path | None = None, now_ms: int | None = None, call=ask, api_key: str | None = None, importer=None,

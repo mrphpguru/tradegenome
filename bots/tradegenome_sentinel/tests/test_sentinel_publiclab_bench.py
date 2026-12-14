@@ -349,10 +349,11 @@ def test_ir_coverage_names_what_it_cannot_run():
         ir_eval.past_ir(ir, {1: (1, 1, 1, 1)})
 
 
-def test_the_owners_own_video_is_drafted_imported_and_sent_now(tmp_path):
+def test_the_owners_own_video_is_drafted_imported_and_sent_now(tmp_path, monkeypatch):
     from bots.tradegenome_sentinel.publiclab import draft
+    monkeypatch.setattr(draft, "key", lambda: "k")  # the key file (not the api_key argument): the path the command takes
     sent = []
-    r = draft.own("https://youtu.be/CIjoIQwEbXE?si=x", tmp_path, now_ms=NOW, call=_gemini, api_key="k",
+    r = draft.own("https://youtu.be/CIjoIQwEbXE?si=x", tmp_path, now_ms=NOW, call=_gemini,
                   importer=lambda p: [{"draft_id": 33, "status": "pending", "errors": [], "not_fitting": []}],
                   send=lambda t, kb: sent.append((t, kb)) or {"ok": True})
     assert r["ok"] and r["draft_id"] == 33 and r["telegram"] and (tmp_path / "own-CIjoIQwEbXE.json").is_file()
