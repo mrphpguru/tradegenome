@@ -103,19 +103,29 @@ def ask(api_key: str, video_url: str, model: str = MODEL, timeout: float = 600) 
         raise RuntimeError("Gemini answer was not JSON") from None
 
 
+def _strings(v) -> list[str]:
+    """A list of sentences, also when the model answers with one string."""
+    if not v:
+        return []
+    if isinstance(v, str):
+        return [v.strip()] if v.strip() else []
+    return [str(x).strip() for x in v if str(x).strip()]
+
+
 def to_draft(ans: dict, rid: int, url: str, model: str, now_ms: int) -> dict:
     """The rule draft v1 (contracts/rule_draft.schema.json). Laravel validates the ir; nothing here judges it."""
     ir = ans.get("ir") if isinstance(ans.get("ir"), dict) else {}
     ir.setdefault("ir_version", 1)
     ir.setdefault("vocabulary_version", 1)
-    ir.setdefault("source", {"url": url, **({"creator": ans["creator"]} if ans.get("creator") else {}),
-                             **({"title": ans["title"]} if ans.get("title") else {})})
+    src = ir.get("source") if isinstance(ir.get("source"), dict) else {}
+    ir["source"] = {**src, "url": url,  # the link we sent, never one the model writes back
+                    **({"creator": ans["creator"]} if ans.get("creator") else {}), **({"title": ans["title"]} if ans.get("title") else {})}
     choices = [c for c in ans.get("choices") or [] if isinstance(c, dict) and c.get("at") and c.get("question")
                and isinstance(c.get("options"), list) and len(c["options"]) >= 2]
     marks = {str(k): str(v) for k, v in (ans.get("marks") or {}).items()} if isinstance(ans.get("marks"), dict) else {}
     return {"draft_version": 1, "request_id": rid, "url": url, "model": model,
             "made_ist": datetime.fromtimestamp(now_ms / 1000, IST).isoformat(), "summary": str(ans.get("summary") or "")[:600],
-            "ir": ir, "choices": choices[:20], "marks": marks, "not_fitting": [str(x) for x in ans.get("not_fitting") or []][:20]}
+            "ir": ir, "choices": choices[:20], "marks": marks, "not_fitting": _strings(ans.get("not_fitting"))[:20]}
 
 
 def artisan(*args: str, cwd: Path | None = None, timeout: int = 120) -> list[dict]:

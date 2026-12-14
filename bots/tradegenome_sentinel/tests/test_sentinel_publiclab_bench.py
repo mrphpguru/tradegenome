@@ -361,3 +361,11 @@ def test_the_owners_own_video_is_drafted_imported_and_sent_now(tmp_path, monkeyp
     assert b["request_id"] is None and b["url"] == "https://www.youtube.com/watch?v=CIjoIQwEbXE"
     assert "your video" in sent[0][0] and sent[0][1]["inline_keyboard"][0][0]["callback_data"] == "dr:ok:33"
     assert draft.own("https://example.com", tmp_path)["ok"] is False
+
+
+def test_a_draft_keeps_our_link_and_reads_one_string_as_one_sentence():
+    from bots.tradegenome_sentinel.publiclab import draft
+    ans = {"title": "T", "creator": "C", "ir": {"source": {"url": "https://youtu.be/otherVideo1"}}, "not_fitting": "Filter on a bald candle"}
+    d = draft.to_draft(ans, None, "https://www.youtube.com/watch?v=CIjoIQwEbXE", "m", NOW)
+    assert d["ir"]["source"] == {"url": "https://www.youtube.com/watch?v=CIjoIQwEbXE", "creator": "C", "title": "T"}
+    assert d["not_fitting"] == ["Filter on a bald candle"]
