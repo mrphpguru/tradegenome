@@ -8,7 +8,11 @@ use App\Domain\PublicLab\Enums\LabRequestStatus;
 use App\Domain\PublicLab\Models\LabRuleDraft;
 use App\Domain\PublicLab\Repositories\Contracts\LabEngagementRepository;
 use App\Domain\PublicLab\Repositories\Contracts\LabSnapshotRepository;
+use App\Domain\Strategy\Actions\ChangeStrategyStage;
 use App\Domain\Strategy\Actions\QueueTestRun;
+use App\Domain\Strategy\Enums\StrategyStage;
+use App\Domain\Strategy\Models\StrategyStageChange;
+use App\Domain\Strategy\Support\PaperRecord;
 use App\Domain\Strategy\Enums\TestRunStatus;
 use App\Domain\Strategy\Models\StrategyTestRun;
 use App\Domain\StrategyCompiler\Blocks\IrRenderer;
@@ -111,6 +115,15 @@ class LabRequests extends Component
         $this->note = '';
     }
 
+    public function paper(string $market, bool $start, ChangeStrategyStage $change): void
+    {
+        $version = $this->current()?->version ?? abort(404);
+        $name = QueueTestRun::MARKETS[$market][0] ?? abort(422);
+        $this->run(fn () => $change($version, $market, $start ? StrategyStage::Paper : StrategyStage::Paused, auth()->user(), trim($this->note) ?: null),
+            $start ? 'Paper trading started on '.$name.'. Sentinel takes every setup on paper from the next candle and sends the Telegram cards.' : 'Paper trading paused on '.$name.'.');
+        $this->note = '';
+    }
+
     private function run(callable $f, string $done): bool
     {
         try {
@@ -173,6 +186,11 @@ class LabRequests extends Component
         $version = $draft?->status === LabDraftStatus::Approved ? $draft->version : null;
         $runs = $version ? StrategyTestRun::with('requester')->where('strategy_version_id', $version->id)->latest('id')->limit(20)->get() : collect();
         $official = $runs->first(fn ($r) => $r->isOfficial() && $r->status === TestRunStatus::Done);
+        $stages = $version ? StrategyStageChange::with('decider')->where('strategy_version_id', $version->id)->orderBy('id')->get() : collect();
+        $paper = $runs->filter(fn ($r) => $r->isOfficial() && $r->status === TestRunStatus::Done)->unique('market')
+            ->map(fn ($r) => ['market' => $r->market, 'backtest' => $r->result, 'stage' => $stages->where('market', $r->market)->last()?->stage,
+                'record' => PaperRecord::read($version->id, $r->market)])->values()->all();
+        $onPaper = collect($paper)->contains(fn ($p) => $p['stage'] === StrategyStage::Paper);
 
         return view('livewire.admin.lab-requests', [
             'drafts' => $drafts,
@@ -181,8 +199,9 @@ class LabRequests extends Component
             'version' => $version,
             'runs' => $runs,
             'official' => $official,
-            'stage' => ! $draft ? 0 : ($version ? ($official ? 3 : 2) : 1),
-            'history' => $draft ? $this->history($draft, $runs) : [],
+            'stage' => ! $draft ? 0 : ($version ? ($onPaper ? 4 : ($official ? 3 : 2)) : 1),
+            'paper' => $paper,
+            'history' => $draft ? $this->history($draft, $runs, $stages) : [],
             'markets' => QueueTestRun::MARKETS,
             'periods' => QueueTestRun::PERIODS,
             'requests' => $lab->allRequests(),
@@ -191,7 +210,7 @@ class LabRequests extends Component
     }
 
     /** Every decision on this strategy, newest first: who and when (mockup 115 "History"). */
-    private function history(LabRuleDraft $draft, $runs): array
+    private function history(LabRuleDraft $draft, $runs, $stages): array
     {
         $out = [['at' => $draft->created_at, 'who' => 'AI', 'what' => 'Draft from '.($draft->source_url ? 'the video' : 'the request')]];
         if ($draft->decided_at || $draft->status === LabDraftStatus::NeedsPerson) {
@@ -206,6 +225,10 @@ class LabRequests extends Component
             $out[] = ['at' => $r->created_at, 'who' => $r->requester?->name ?? 'Owner',
                 'what' => 'Test now, '.(QueueTestRun::MARKETS[$r->market][0] ?? $r->market).', '.($r->isOfficial() ? 'all data' : ($r->period === 'custom' ? 'custom dates' : $r->period.' explore'))
                     .match ($r->status) { TestRunStatus::Done => ' → '.str_replace('-', '−', number_format((float) ($r->result['net_r'] ?? 0), 1)).' R on '.($r->result['trades'] ?? 0).' trades', TestRunStatus::Failed => ' → failed', default => '' }];
+        }
+        foreach ($stages as $c) {
+            $out[] = ['at' => $c->created_at, 'who' => $c->decider?->name ?? 'Owner',
+                'what' => ($c->stage === StrategyStage::Paper ? 'Start paper trading, ' : 'Pause paper trading, ').(QueueTestRun::MARKETS[$c->market][0] ?? $c->market).($c->note ? ' ('.$c->note.')' : '')];
         }
         usort($out, fn ($a, $b) => $b['at'] <=> $a['at']);
 

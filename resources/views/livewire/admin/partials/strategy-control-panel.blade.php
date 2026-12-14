@@ -100,10 +100,73 @@
         @endif
     </div>
 
+    @if (collect($paper)->contains(fn ($p) => $p['stage'] !== null))
+        <div class="overflow-hidden rounded-xl border border-slate-200">
+            <div class="flex items-center justify-between border-b border-slate-100 bg-slate-50/50 px-4 py-2">
+                <h3 class="text-sm font-semibold text-slate-900">Backtest vs paper</h3><span class="text-xs text-slate-500">same fees</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead class="text-left text-xs text-slate-500"><tr>
+                        <th class="whitespace-nowrap px-3 py-2 font-medium">Track</th><th class="whitespace-nowrap px-3 py-2 text-right font-medium">Trades</th>
+                        <th class="whitespace-nowrap px-3 py-2 text-right font-medium">Won</th><th class="whitespace-nowrap px-3 py-2 text-right font-medium">Avg R</th>
+                        <th class="whitespace-nowrap px-3 py-2 text-right font-medium">Total R</th>
+                    </tr></thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @foreach ($paper as $p)
+                            @continue($p['stage'] === null)
+                            @php $bt = $p['backtest'] ?? []; $pr = $p['record']['summary'] ?? null; $name = $markets[$p['market']][0] ?? $p['market']; @endphp
+                            <tr wire:key="bvp-{{ $p['market'] }}">
+                                <td class="px-3 py-2 text-slate-700">{{ $name }} backtest (all data)</td>
+                                <td class="px-3 py-2 text-right font-mono tabular-nums">{{ $bt['trades'] ?? '—' }}</td>
+                                <td class="px-3 py-2 text-right font-mono tabular-nums">{{ isset($bt['win_pct']) ? $bt['win_pct'].' %' : '—' }}</td>
+                                <td class="px-3 py-2 text-right font-mono tabular-nums">{{ ! empty($bt['trades']) ? $r1(round($bt['net_r'] / $bt['trades'], 2)) : '—' }}</td>
+                                <td class="px-3 py-2 text-right font-mono tabular-nums">{{ $r1($bt['net_r'] ?? null) }}</td>
+                            </tr>
+                            <tr wire:key="bvp2-{{ $p['market'] }}">
+                                <td class="px-3 py-2 text-slate-700">{{ $name }} paper{{ isset($p['record']['since']) ? ' since '.\Carbon\CarbonImmutable::parse($p['record']['since'])->timezone('Asia/Kolkata')->format('j M') : '' }}</td>
+                                <td class="px-3 py-2 text-right font-mono tabular-nums">{{ $pr['trades'] ?? 0 }}</td>
+                                <td class="px-3 py-2 text-right font-mono tabular-nums">{{ isset($pr['win_pct']) ? $pr['win_pct'].' %' : '—' }}</td>
+                                <td class="px-3 py-2 text-right font-mono tabular-nums">{{ $r1($pr['avg_r'] ?? null) }}</td>
+                                <td class="px-3 py-2 text-right font-mono tabular-nums">{{ $r1($pr['net_r'] ?? null) }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            <p class="border-t border-slate-100 px-4 py-2 text-xs text-slate-500">Paper counts closed trades only, after the same fees as the backtest.</p>
+        </div>
+    @endif
+
     <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <div class="rounded-xl border border-dashed border-slate-200 px-4 py-3 text-slate-500">
-            <h3 class="text-sm font-semibold">Paper trade, live alerts, One-click, Auto</h3>
-            <p class="mt-1 text-sm">Coming next, in that order. Paper opens after the official test; live alerts after 30 paper trades within the backtest's range; One-click and Auto go through the Auto trade page with your PIN.</p>
+        <div class="space-y-4">
+            <div class="rounded-xl border border-slate-200 px-4 py-3">
+                <h3 class="text-sm font-semibold text-slate-900">Paper trade</h3>
+                <p class="mt-0.5 text-xs text-slate-500">Sentinel takes every setup on paper on candle close and sends the Telegram cards. No money. Opens on a market once its official test has run; a verdict is not required.</p>
+                @if ($paper === [])
+                    <p class="mt-2 text-sm text-slate-500">Run the official test (All our data) first.</p>
+                @else
+                    <ul class="mt-2 divide-y divide-slate-100">
+                        @foreach ($paper as $p)
+                            @php $on = $p['stage']?->value === 'paper'; @endphp
+                            <li class="flex flex-wrap items-center justify-between gap-2 py-2" wire:key="pp-{{ $p['market'] }}">
+                                <span class="text-sm text-slate-900">{{ $markets[$p['market']][0] ?? $p['market'] }}
+                                    @if ($p['stage'])<span class="ml-1 inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium {{ $on ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-700' }}">{{ $p['stage']->label() }}</span>@endif
+                                </span>
+                                @if ($on)
+                                    <button type="button" class="{{ $btn }}" wire:click="paper('{{ $p['market'] }}', false)">Pause paper</button>
+                                @else
+                                    <button type="button" class="{{ $btnMain }}" wire:click="paper('{{ $p['market'] }}', true)">{{ $p['stage'] ? 'Restart paper trading' : 'Start paper trading' }}</button>
+                                @endif
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+            </div>
+            <div class="rounded-xl border border-dashed border-slate-200 px-4 py-3 text-slate-500">
+                <h3 class="text-sm font-semibold">Live alerts, One-click, Auto</h3>
+                <p class="mt-1 text-sm">Coming next, in that order, after paper trades build up. They go through the Auto trade page with your PIN.</p>
+            </div>
         </div>
         <div class="overflow-hidden rounded-xl border border-slate-200">
             <div class="border-b border-slate-100 bg-slate-50/50 px-4 py-2"><h3 class="text-sm font-semibold text-slate-900">History</h3></div>

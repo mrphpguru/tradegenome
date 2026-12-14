@@ -105,4 +105,34 @@ class StrategyTestRunsTest extends TestCase
         $c->call('testNow')->assertHasNoErrors();
         $this->assertSame(2, StrategyTestRun::count());
     }
+
+    public function test_paper_opens_after_the_official_test_and_sentinel_reads_the_stage(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $d = $this->approved($owner);
+        $c = Livewire::actingAs($owner)->test(LabRequests::class, ['draftId' => $d->id])->assertSee('Run the official test (All our data) first.')
+            ->call('paper', 'xau', true)->assertSee('Run the official test (All our data) on this market first.');
+
+        $c->call('testNow');
+        $run = StrategyTestRun::first();
+        $file = $this->dir.'/res.json';
+        File::put($file, json_encode(['trades' => 24, 'net_r' => -7.7, 'win_pct' => 37.5, 'verdict' => 'did_not_hold_up']));
+        $this->artisan('strategy:test-runs', ['action' => 'finish', 'id' => $run->id, 'arg' => $file])->assertSuccessful();
+
+        $c->call('paper', 'xau', true)->assertHasNoErrors()->assertSee('Paper trading started on Gold.')
+            ->assertSee('Pause paper')->assertSee('Backtest vs paper');
+        $v = $d->version;
+        \Illuminate\Support\Facades\Artisan::call('strategy:stages');
+        $stages = json_decode(\Illuminate\Support\Facades\Artisan::output(), true);
+        $this->assertSame([$v->id, $v->ir['key'], 'xau', 'paper'], [$stages[0]['version_id'], $stages[0]['ir_key'], $stages[0]['market'], $stages[0]['stage']]);
+
+        File::ensureDirectoryExists(\App\Domain\Strategy\Support\PaperRecord::dir());
+        File::put(\App\Domain\Strategy\Support\PaperRecord::dir().'/v'.$v->id.'__xau.json', json_encode(['since' => '2026-12-14T08:00:00Z',
+            'summary' => ['trades' => 3, 'win_pct' => 66.7, 'net_r' => 1.5, 'avg_r' => 0.5]]));
+        $this->actingAs($owner)->get('/admin/system/lab-requests?draft='.$d->id)->assertOk()
+            ->assertSee('Gold paper since 14 Dec')->assertSee('66.7 %')->assertSee('+1.5')->assertSee('Start paper trading, Gold');
+
+        $c->call('paper', 'xau', false)->assertSee('Paper trading paused on Gold.')->assertSee('Restart paper trading');
+        $this->artisan('strategy:stages')->assertSuccessful()->expectsOutput('[]');
+    }
 }

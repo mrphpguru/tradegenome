@@ -95,6 +95,18 @@ One-click and Auto follow in that order (paper needs Sentinel's live runner for 
   If the nightly run already benched the version, the official run reports that same result (no second sealed run).
 - The page polls every 10 s while a run waits or runs.
 
+## 4d · Control panel phase 2: paper trading (owner 14 Dec 2026 "Ok"; "means Sentinel will deploy as others like gold EMA")
+
+- Record: table `strategy_stage_changes` (migration 2026_12_14_160000; newest row per version × market = current stage),
+  enum `StrategyStage` (paper, paused; live stages in phase 3), action `ChangeStrategyStage`. Start paper needs a done
+  official test on that market (no verdict needed, owner 11 Dec); pause only from paper.
+- Sentinel reads `php artisan strategy:stages` → JSON [{version_id, ir_key, ir_hash, ir_file, market, stage, since}]
+  (paused left out) and trades every "paper" entry like the hand-coded strategies: one shared runner on candle close
+  (speed rule), the step-by-step Telegram card (doc 86), paper record, Strategies page, Story view.
+- Paper record back to Laravel (read only): `storage/bot-sentinel/strategy-paper/v<version id>__<market>.json` =
+  {since, updated_at, summary {trades, win_pct, net_r, avg_r}, trades [...]} with the bench's fees. The panel shows
+  Backtest vs paper from it (`App\Domain\Strategy\Support\PaperRecord`).
+
 ## 5 · Order of work
 
 1. IR v1 schema + 10 blocks + validator + plain-words renderer, with SB-1 §11 strategies as acceptance tests (Laravel).
