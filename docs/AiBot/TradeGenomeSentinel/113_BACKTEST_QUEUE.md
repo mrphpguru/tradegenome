@@ -88,6 +88,17 @@ owned by a hand-coded registry.json entry is reported only, never written over i
 custom) = `bench.explore`: the window always ends where the sealed months begin, no verdict, actual from_ms/to_ms in
 the result. Deploy = git pull + restart sentinel@public-lab.
 
+## 1e. Paper for block rules (control panel phase 2, SB-3 §4d; owner 14 Dec 2026)
+
+The alerts job (the one shared strategy runner) asks Laravel at most once a minute (`php artisan strategy:stages`; paused
+entries are left out, so a pause takes effect at the next refresh) and runs every "paper" version on its market's
+recorder minutes (last 3 days) on each new settled minute: `alerts/irpaper.py` + `pass_irpaper` in alerts/__main__.py,
+the evaluator in live mode (`ir_eval.past_ir(live=True)`: an order still in time is "pending", a trade before its exit is
+"open"). One card per setup (doc 86): Order placed (paper) → IN THE TRADE (paper) → Result; each step once. The paper
+record for the panel: storage/bot-sentinel/strategy-paper/v<version_id>__<market>.json {since, updated_at, summary,
+trades} with the bench's fees; closed trades are kept in the alerts state. Not yet: the Sentinel Strategies page and the
+Story view for block-rule strategies (next). Deploy = git pull + restart sentinel@alerts.
+
 ## 2. Contract v9
 
 `contracts/public_lab.schema.json` (v enum 1–9, status, on_paper, test); samples
