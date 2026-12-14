@@ -140,3 +140,18 @@ disagree (owner: Telegram said "ready, enter" while the chart still said "ready 
   replay numbers (story.js `posHtml`). Journey J9 checks the box = the card by waiting for the same read (≤ 25 s).
 - **Owner 10 Dec 2026 17:00 IST: NO extra learning marks.** The chart keeps only the strategy's numbered steps as today (entry, exit, …), always clear; each trade is told as a simple story a layman understands. Learning marks are dropped (not planned).
   (15:24 IST he had said he likes the numbered marks as they are; the 17:00 IST correction makes that the whole rule.)
+
+## 7 · Why it hit the TP or the SL, under the last step (owner 10 Dec 2026)
+Owner: "In the chart I do not want more marks. I want forming to TP / SL. I am looking for why TP or SL happened … I like
+the step listing." So no new chart marks: under the story's ENDED step, once the replay clock reaches it, a short box
+"Why it hit the SL" / "Why it reached its exit with a profit" / "Why it closed flat" with up to four plain lines, every
+one with its numbers and never guessed (`viewer/story_why.py`, served as `why_end` by `/api/story`, drawn by story.js
+`whyEnd`, style `.stwhyend` in story.css):
+1. **The path** (the viewer's 1M minutes between entry and exit, only those minutes): how far it went your way first and
+   when, how far against, how long it took ("It went +0.49R your way first (best 05:29), then turned and hit the SL…").
+2. **News** (alerts/newsbr.events: Fed / CPI / jobs) inside the trade or in the hour before the entry.
+3. **Bigger trend at the setup** (the setup's stored conditions, doc 106): 1D and 4H with / against / sideways.
+4. **The strategy's record** (tracker `by_condition`): the one condition of this trade whose trades went the same way as
+   this result in the backtest (≥ 20) AND on paper (≥ 5), largest backtest average first.
+A part without data is left out; any error leaves the story without the box (the story itself always opens). Tests:
+`tests/test_sentinel_story_why.py`. Checked on real gold stories 14 Dec (trend200 SL, emabuy flat, asiafvg win).

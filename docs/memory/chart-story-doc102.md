@@ -26,3 +26,7 @@ optional options parts (bet, result, legs, money/RSI charts, words, step `when`/
 
 **10 Dec 2026 (mockup 108 C, owner-approved):** header switch 🔬 Analysis · 📖 Story · 🎯 Trading; every story link opens in Replay with Play visible (also `mode=live`); live strip, deck, other markets' cards and the Alert/Size bar hidden in Story; ● Live in the story wins over a Replay day still loading. Doc 102 §6. DEPLOYED 10 Dec 17:03 IST (merge 17af77d1); static-only change, no viewer restart needed (server.py reads static files per request).
 **Owner 10 Dec 17:00 IST (corrects 15:24): NO extra learning marks.** Keep only today's numbered steps of the strategy (entry, exit, …), chart always clear, each trade a simple story a layman understands. **How to apply:** don't add analysis marks, panels or reports to the Story view; learning marks / mockup 108 A/B are dropped.
+
+**Owner 10 Dec 14:09 IST: "forming to TP / SL … why TP or SL happened … I like the step listing."** Built 14 Dec: under the
+last (ENDED) step a "Why it hit the SL / reached its exit" box (path, news, bigger trend, the strategy's record), no chart
+marks (doc 102 §7, `viewer/story_why.py`). **How to apply:** answers go into the step list, never as new chart marks.
