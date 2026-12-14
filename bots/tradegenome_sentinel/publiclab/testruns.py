@@ -68,11 +68,36 @@ def result_of(run: dict, minutes_of=None, now_ms: int | None = None, bench_dir: 
     if bench.done(st, mk, bench_dir):  # already tested at this version + hash: the same result, no second sealed look
         b = json.loads(bench.path_of(st["id"], mk, bench_dir).read_text(encoding="utf-8"))
         return _official(b["public"], (b["baseline"].get("stats") or {}))
+    same = equivalent_code_result(exp["ir"], mk, bench_dir)
+    if same is not None:  # the same rule as a hand-coded strategy already benched: its result, no second sealed look
+        return same
     res = bench.bench(st, mk, second, now_ms, **kw)
     if st["id"] not in {x["id"] for x in tracker.registry()["strategies"]}:  # a hand-coded entry keeps its own file
         bench.write(st, mk, res, bench_dir)
     return _official({"verdict": res["verdict"], "verdict_basis": res["verdict_basis"],
                       "random_beaten_pct": res["test"]["random_beaten_pct"], "test": res["test"]}, res["full"])
+
+
+RULE_KEYS = ("market", "tf", "tz", "days", "max_trades_per_day", "side", "direction_from", "setup", "entry", "stop",
+             "target", "manage", "exit")
+
+
+def equivalent_code_result(ir: dict, mk: str, bench_dir: Path | None = None) -> dict | None:
+    """When a registry.json strategy names an IR file proven to give its own trades (`ir_equivalent`, a unit test
+    holds the proof) and this IR has exactly those rules, that strategy's stored bench result."""
+    from bots.tradegenome_sentinel.strategies import bench, tracker
+    st = tracker.find(ir.get("key", ""))
+    ref = (st or {}).get("ir_equivalent")
+    if not ref:
+        return None
+    try:
+        proven = json.loads((publish.REPO / ref).read_text(encoding="utf-8"))
+        b = json.loads(bench.path_of(st["id"], mk, bench_dir).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if any(ir.get(k) != proven.get(k) for k in RULE_KEYS) or b.get("version") != str(st["version"]):
+        return None
+    return _official(b["public"], (b["baseline"].get("stats") or {}))
 
 
 def _official(pub: dict, full: dict) -> dict:

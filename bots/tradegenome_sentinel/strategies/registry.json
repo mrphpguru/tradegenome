@@ -1213,6 +1213,7 @@
   },
   {
    "id": "london-pullback",
+   "ir_equivalent": "contracts/samples/strategy_ir_v1_london_pullback.json",
    "name": "London open pullback continuation",
    "version": "0.1",
    "timeframe": "15M",

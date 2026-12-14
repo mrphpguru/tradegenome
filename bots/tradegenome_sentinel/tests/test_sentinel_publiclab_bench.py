@@ -436,3 +436,25 @@ def test_test_now_tick_starts_each_run_in_its_own_process_and_reports_back(tmp_p
     testruns.CHILDREN.clear()
     out = testruns.child({"id": 9, "ir_file": str(tmp_path / "missing.json"), "market": "xau", "kind": "official"}, runner)
     assert calls[-1][0] == "fail" and calls[-1][1] == "9" and out["run_id"] == 9
+
+
+def test_an_approved_ir_with_the_hand_coded_rule_reports_the_hand_coded_result(tmp_path, monkeypatch):
+    from bots.tradegenome_sentinel.publiclab import testruns
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    assert tracker.find("london-pullback")["ir_equivalent"] == "contracts/samples/strategy_ir_v1_london_pullback.json"
+    monkeypatch.setattr(ir_eval, "FOLDER", tmp_path)
+    p = _export(tmp_path, vid=31, key="london-pullback")
+    bdir = tmp_path / "bench"
+    bdir.mkdir()
+    (bdir / "london-pullback__xau.json").write_text(json.dumps({"version": "0.1", "baseline": {"stats": {"trades": 24, "net_r": -7.68, "win_pct": 37.5}},
+        "public": {"verdict": "did_not_hold_up", "verdict_basis": "b", "random_beaten_pct": 8.7, "test": {"from_ms": 1, "to_ms": 2,
+                   "sealed": {"trades": 4, "net_r": -4.0}, "second_market": None}}}))
+    monkeypatch.setattr(bench, "bench", lambda *a, **k: (_ for _ in ()).throw(AssertionError("sealed months looked at again")))
+    run = {"id": 1, "ir_file": str(p), "market": "xau", "second_market": "xag", "kind": "official", "period": "all"}
+    r = testruns.result_of(run, bench_dir=bdir)
+    assert r["trades"] == 24 and r["verdict"] == "did_not_hold_up"
+    exp = json.loads(p.read_text())
+    exp["ir"]["target"]["params"]["r"] = 2  # a changed rule is a different strategy: no reuse
+    p.write_text(json.dumps(exp))
+    with pytest.raises(AssertionError, match="sealed months"):
+        testruns.result_of(run, bench_dir=bdir)
