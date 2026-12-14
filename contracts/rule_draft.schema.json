@@ -11,6 +11,7 @@
     "url": {"type": "string"},
     "model": {"type": "string"},
     "made_ist": {"type": "string"},
+    "raw": {"type": "string", "description": "the AI's full reply exactly as it came back, before it was read into blocks (shown to the owner beside the draft)"},
     "summary": {"type": "string", "description": "one or two plain sentences: what the video says the strategy is"},
     "ir": {"type": "object", "description": "the strategy IR v1, with the draft's best reading of every vague point"},
     "choices": {"type": "array", "items": {"type": "object", "required": ["at", "question", "options"], "properties": {

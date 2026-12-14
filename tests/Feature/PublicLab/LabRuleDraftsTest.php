@@ -156,4 +156,17 @@ class LabRuleDraftsTest extends TestCase
             ->assertSee('target.params.level: is required for this choice')->assertDontSee('Approve and test tonight');
         $this->assertSame(LabDraftStatus::NeedsPerson, $d->fresh()->status);
     }
+
+    public function test_the_ai_reply_as_it_came_back_is_kept_and_shown_and_resending_updates_the_same_draft(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $this->artisan('lab:draft-import', ['files' => [$this->draftFile()]])->assertSuccessful();
+        $this->artisan('lab:draft-import', ['files' => [$this->draftFile(['raw' => "```json\n{\"ir\": \"<x>\"}\n```"])]])->assertSuccessful();
+
+        $this->assertSame(1, LabRuleDraft::count());
+        $d = LabRuleDraft::first();
+        $this->assertStringContainsString('"ir"', $d->raw);
+        $this->actingAs($owner)->get('/admin/system/lab-requests?draft='.$d->id)->assertOk()
+            ->assertSee("Show the AI's reply as it came back", false)->assertSee('{"ir": "<x>"}');
+    }
 }

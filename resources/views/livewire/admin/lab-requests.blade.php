@@ -32,8 +32,28 @@
                         {{ $draft->request_id ? 'Request #'.$draft->request_id : 'Draft #'.$draft->id }}
                         <span class="ml-1 inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium {{ $draftPill[$draft->status->value] }}">{{ $draft->status->label() }}</span>
                     </h2>
-                    <span class="text-xs text-slate-500">Draft #{{ $draft->id }}@if ($draft->model) · {{ $draft->model }}@endif · {{ $draft->created_at->timezone('Asia/Kolkata')->format('j M, g:i A') }} IST</span>
+                    <span class="flex items-center gap-2 text-xs text-slate-500">
+                        Draft #{{ $draft->id }}@if ($draft->model) · {{ $draft->model }}@endif · {{ $draft->created_at->timezone('Asia/Kolkata')->format('j M, g:i A') }} IST
+                        @if ($draft->raw)
+                            <button type="button" x-data x-on:click="$dispatch('open-modal', 'draft-raw-{{ $draft->id }}')" title="The AI's reply as it came back"
+                                    class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50" aria-label="Show the AI's reply as it came back">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4" aria-hidden="true"><path d="M8 4H6a2 2 0 0 0-2 2v4l-2 2 2 2v4a2 2 0 0 0 2 2h2M16 4h2a2 2 0 0 1 2 2v4l2 2-2 2v4a2 2 0 0 1-2 2h-2"/></svg>
+                            </button>
+                        @endif
+                    </span>
                 </div>
+                @if ($draft->raw)
+                    <x-modal name="draft-raw-{{ $draft->id }}" maxWidth="2xl">
+                        <div class="flex items-center justify-between border-b border-slate-100 px-5 py-3">
+                            <h3 class="text-sm font-semibold text-slate-900">The AI's reply as it came back</h3>
+                            <button type="button" x-on:click="$dispatch('close-modal', 'draft-raw-{{ $draft->id }}')" class="rounded-lg px-2 py-1 text-sm text-slate-500 hover:bg-slate-50" aria-label="Close">✕</button>
+                        </div>
+                        <div class="px-5 py-4">
+                            <p class="text-xs text-slate-500">{{ $draft->model ?: 'AI' }} · draft #{{ $draft->id }}. The blocks above were read from this reply and checked; nothing here is tested until you approve.</p>
+                            <pre class="mt-3 max-h-[65vh] overflow-auto whitespace-pre-wrap break-words rounded-xl border border-slate-200 bg-slate-50 p-3 font-mono text-xs leading-relaxed text-slate-800">{{ $draft->raw }}</pre>
+                        </div>
+                    </x-modal>
+                @endif
                 <div class="space-y-4 px-5 py-4">
                     @if ($draft->source_url)
                         <p class="text-sm text-slate-500">▶ <a href="{{ $draft->source_url }}" target="_blank" rel="noopener nofollow" class="break-all font-medium text-primary-600 hover:text-primary-700">{{ $draft->ir['name'] ?? $draft->source_url }}</a>@if ($draft->ir['source']['creator'] ?? null) · {{ $draft->ir['source']['creator'] }}@endif</p>
