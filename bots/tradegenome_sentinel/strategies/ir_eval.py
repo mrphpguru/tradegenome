@@ -133,6 +133,7 @@ class Day:
         self.t: int | None = None  # when the last step was decided
         self.signal = None  # (o, h, l, c) of the last candle-making step
         self.signal_tf = TF_MIN.get(ir.get("tf", "15m"), 15)
+        self.live_last: int | None = None  # paper on live data: the newest minute (an order still waiting / a trade still open)
 
     def at(self, hhmm: str) -> int:
         h, m = (int(x) for x in hhmm.split(":"))
@@ -446,6 +447,16 @@ def trade(D: Day) -> dict | None:
                 break
         t += MIN
     if filled is None:
+        last = D.live_last
+        if last is not None and last + MIN < t_sig + valid and last + MIN < t_exit:  # minutes of the order still to come
+            stop0 = (sig[2] if sg == 1 else sig[1]) if (st_.get("at") == "signal_candle" and sig) else None
+            if stop0 is not None:
+                stop0 -= sg * float(st_.get("offset_pts", 0))
+            r0 = None if stop0 is None else (level - stop0) * sg
+            tgt0 = level + sg * r0 * float(tg["r"]) if (tg.get("kind") == "r" and r0) else (D.ref(tg["level"]) if tg.get("kind") == "level" else None)
+            return {"side": "long" if sg == 1 else "short", "status": "pending", "conf_ms": t_sig, "entry_ms": None,
+                    "valid_to": t_sig + valid, "entry": f"{level:.4f}", "stop": None if stop0 is None else f"{stop0:.4f}",
+                    "target": None if tgt0 is None else f"{tgt0:.4f}", "order": typ, "skipped": False}
         return None
     t_in, px = filled
     at_ = st_["at"]
@@ -500,6 +511,10 @@ def trade(D: Day) -> dict | None:
                 if lvl is not None and (lvl - cur) * sg > 0:
                     cur = lvl
         t += MIN
+    if out is None and D.live_last is not None and t_exit > D.live_last:  # paper: still open
+        return {"side": "long" if sg == 1 else "short", "entry_ms": t_in, "exit_ms": None, "conf_ms": t_sig,
+                "entry": f"{px:.4f}", "stop": f"{stop:.4f}", "target": None if target is None else f"{target:.4f}",
+                "exit": None, "exit_kind": None, "status": "open", "net_pts": None, "skipped": False, "stop_now": f"{cur:.4f}"}
     if out is None:
         last = max((x for x in range(t_in, t_exit, MIN) if x in f), default=t_in)
         out = (t_exit if t_exit in f else last, f[t_exit][0] if t_exit in f else f[last][3], "time")
@@ -513,10 +528,11 @@ def trade(D: Day) -> dict | None:
             "skipped": False}
 
 
-def run_day(f: dict, d: date, ir: dict) -> list[dict]:
+def run_day(f: dict, d: date, ir: dict, live_last: int | None = None) -> list[dict]:
     out, after = [], None
     for _ in range(int(ir.get("max_trades_per_day", 1))):
         D = Day(f, d, ir)
+        D.live_last = live_last
         if after is not None:
             D.t = after
         ok = all(SETUP[s["block"]](D, s) for s in ir["setup"])
@@ -526,6 +542,8 @@ def run_day(f: dict, d: date, ir: dict) -> list[dict]:
         if x is None:
             break
         out.append(x)
+        if x["status"] in ("pending", "open"):
+            break
         after = x["exit_ms"]
     return out
 
@@ -544,8 +562,9 @@ def with_settings(ir: dict, s: dict | None) -> dict:
     return r
 
 
-def past_ir(ir: dict, minutes: dict, since_ms: int | None = None, s: dict | None = None) -> dict:
-    """Every day's trades on the given minutes, in the engines' past() shape."""
+def past_ir(ir: dict, minutes: dict, since_ms: int | None = None, s: dict | None = None, live: bool = False) -> dict:
+    """Every day's trades on the given minutes, in the engines' past() shape. live: the minutes end now (paper), so an
+    order still in time is "pending" and a trade before its exit is "open" (never closed at the last minute)."""
     if coverage(ir):
         raise NeedsPerson("; ".join(coverage(ir)))
     if not minutes:
@@ -559,7 +578,7 @@ def past_ir(ir: dict, minutes: dict, since_ms: int | None = None, s: dict | None
     out = []
     while d <= last:
         if d.weekday() in days:
-            out += run_day(f, d, r)
+            out += run_day(f, d, r, max(f) if live else None)
         d += timedelta(days=1)
     return {"setups": out}
 

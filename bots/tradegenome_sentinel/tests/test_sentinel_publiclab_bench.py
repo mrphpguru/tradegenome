@@ -458,3 +458,44 @@ def test_an_approved_ir_with_the_hand_coded_rule_reports_the_hand_coded_result(t
     p.write_text(json.dumps(exp))
     with pytest.raises(AssertionError, match="sealed months"):
         testruns.result_of(run, bench_dir=bdir)
+
+
+def test_live_mode_keeps_an_order_waiting_and_a_trade_open_until_their_minutes_come():
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    mins, t0 = _random_minutes(seed=3)
+    done = ir_eval.past_ir(SAMPLE_IR, mins, since_ms=t0)["setups"]
+    x = done[0]
+    cut_open = {t: v for t, v in mins.items() if t <= x["entry_ms"]}  # data ends at the fill minute
+    live = ir_eval.past_ir(SAMPLE_IR, cut_open, since_ms=t0, live=True)["setups"]
+    assert live[-1]["status"] == "open" and live[-1]["entry_ms"] == x["entry_ms"] and live[-1]["exit"] is None
+    cut_wait = {t: v for t, v in mins.items() if t < x["conf_ms"]+ 60_000 and t < x["entry_ms"]}
+    if x["entry_ms"] > x["conf_ms"]:  # the order had to wait at least a minute
+        w = ir_eval.past_ir(SAMPLE_IR, cut_wait, since_ms=t0, live=True)["setups"]
+        assert w[-1]["status"] == "pending" and w[-1]["conf_ms"] == x["conf_ms"] and w[-1]["entry"]
+    again = ir_eval.past_ir(SAMPLE_IR, mins, since_ms=t0, live=True)["setups"]
+    assert [y for y in again if y["status"] in ("win", "loss")][: len(done) - 1] == done[: len(done) - 1]
+
+
+def test_paper_cards_go_once_per_step_and_the_record_has_fees(tmp_path, monkeypatch):
+    from bots.tradegenome_sentinel.alerts import irpaper
+    monkeypatch.setattr(tracker, "session", lambda ms: "London")
+    p = _export(tmp_path, vid=41)
+    mins, t0 = _random_minutes(seed=3)
+    row = {"version_id": 41, "ir_file": str(p), "market": "xau", "stage": "paper",
+           "since": datetime_iso(t0)}
+    sent = []
+    state = {}
+    out = irpaper.step(state, row, mins, None, lambda step, x, e: sent.append((step, x["conf_ms"])), tmp_path / "paper")
+    assert out and {s for s, _ in sent} <= {"ready", "entered", "result"} and ("result", sent[-1][1]) in sent
+    assert irpaper.step(state, row, mins, None, lambda *a: sent.append(a), tmp_path / "paper") == []  # same minute: nothing
+    rec = json.loads((tmp_path / "paper" / "v41__xau.json").read_text())
+    n = sum(1 for s, _ in sent if s == "result")
+    assert rec["summary"]["trades"] == n and len(rec["trades"]) == n and rec["since"].startswith("2026-01-04T18:30")  # IST midnight in UTC
+    t = rec["trades"][0]
+    assert float(t["net_pts"]) < abs(float(t["exit"]) - float(t["entry"])) + 1e-9  # fees taken off
+    assert irpaper.stages(now_s=1e12, runner=lambda *a: [[row, {**row, "stage": "paused"}]]) == [row]
+
+
+def datetime_iso(ms):
+    from datetime import datetime as _d, timezone as _tz
+    return _d.fromtimestamp(ms / 1000, _tz.utc).isoformat()

@@ -1348,7 +1348,42 @@ def pass_market(m: store.Market, state: dict, now: datetime, get, root: Path = s
             if (state.get("ngfvg") or {}).get("error") != err:
                 log(err, m.key, traceback.format_exc(limit=3))
             state.setdefault("ngfvg", {})["error"] = err
+    try:  # block rules on paper (control panel phase 2, SB-3 §4d): the owner's "paper" stages for this market
+        pass_irpaper(m, state, s, now, root)
+        state.setdefault("irpaper", {})["error"] = None
+    except Exception as e:  # paper only: its problem never stops the other alerts
+        err = f"Block-rule paper pass failed: {type(e).__name__}: {e}"[:200]
+        if (state.get("irpaper") or {}).get("error") != err:
+            log(err, m.key, traceback.format_exc(limit=3))
+        state.setdefault("irpaper", {})["error"] = err
     return state
+
+
+def pass_irpaper(m: store.Market, state: dict, s: dict, now: datetime, root: Path, rows=None, minutes=None) -> list[str]:
+    """Every approved block rule the owner put on paper for this market (alerts/irpaper.py): one card per setup."""
+    from bots.tradegenome_sentinel.alerts import irpaper
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    rows = [r for r in (irpaper.stages() if rows is None else rows) if ir_eval.MARKET.get(r["market"], r["market"]) == m.key]
+    if not rows:
+        return []
+    mins = irpaper.market_minutes(m.key, now) if minutes is None else minutes
+    st = state.setdefault("irpaper", {})
+    out = []
+    for row in rows:
+        def send(step: str, x: dict, e: dict, row=row) -> None:
+            ir, vid = e["ir"], int(row["version_id"])
+            at = x.get("exit_ms") if step == "result" else (x.get("entry_ms") if step == "entered" else x["conf_ms"])
+            levels = [float(v) for v in (x.get("entry"), x.get("stop"), x.get("target")) if v is not None]
+            names = [n for n, v in zip(("Entry", "SL", "TP"), (x.get("entry"), x.get("stop"), x.get("target"))) if v is not None]
+            side = "BUY" if x["side"] == "long" else "SELL"
+            fire(m, "irpaper", f"TradeGenome · {m.label} {side} · {ir['name']} (paper) {step}", irpaper.text(step, x, e, m.label), None, root,
+                 push=int(now.timestamp() * 1000) - int(at or 0) <= 15 * 60_000, settings=s, now=now,
+                 where=mark(m, int(at or x["conf_ms"]), None, levels, names), irpaper_key=f"v{vid}|{x['conf_ms']}", event=step,
+                 card={"id": f"irpaper|v{vid}|{x['conf_ms']}", "head": f"🧩 {m.label} · {ir['name']} · paper",
+                       "step": {"ready": "Order placed (paper)", "entered": "IN THE TRADE (paper)", "result": "Result"}[step],
+                       "ready": step == "ready", "after": step in ("entered", "result"), "end": "done" if step == "result" else None})
+        out += irpaper.step(st, row, mins, now, send)
+    return out
 
 
 def loop() -> None:
