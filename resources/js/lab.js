@@ -31,9 +31,7 @@ document.addEventListener('click', (e) => {
     if (f) setTimeout(() => document.getElementById(f.dataset.focus)?.focus(), 150);
     const t = e.target.closest('[data-theme-toggle]');
     if (t) {
-        const h = document.documentElement;
-        h.dataset.theme = h.dataset.theme === 'light' ? 'dark' : 'light';
-        try { localStorage.setItem('tg.theme', h.dataset.theme); } catch (_) { /* private mode */ }
+        window.tgTheme.toggle();  // components/tg/head: one choice for the whole project (cookie tg_theme)
     }
     const c = e.target.closest('[data-copy]');
     if (c) navigator.clipboard?.writeText(c.dataset.copy).then(() => { c.textContent = '✓ Copied'; });
