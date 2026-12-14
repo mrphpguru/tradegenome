@@ -358,6 +358,7 @@ def test_the_owners_own_video_is_drafted_imported_and_sent_now(tmp_path, monkeyp
                   send=lambda t, kb: sent.append((t, kb)) or {"ok": True})
     assert r["ok"] and r["draft_id"] == 33 and r["telegram"] and (tmp_path / "own-CIjoIQwEbXE.json").is_file()
     b = json.loads((tmp_path / "own-CIjoIQwEbXE.json").read_text())
+    assert isinstance(b["raw"], str) and json.loads(b["raw"])["summary"]  # Gemini's own answer kept for the page
     assert b["request_id"] is None and b["url"] == "https://www.youtube.com/watch?v=CIjoIQwEbXE"
     assert "your video" in sent[0][0] and sent[0][1]["inline_keyboard"][0][0]["callback_data"] == "dr:ok:33"
     assert draft.own("https://example.com", tmp_path)["ok"] is False
