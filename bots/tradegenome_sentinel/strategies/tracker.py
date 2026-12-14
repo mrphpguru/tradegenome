@@ -1305,7 +1305,8 @@ _raws: dict = {}  # id(cached answer) → the rows it was built from (report per
 
 def _key(st: dict, market: str, live_dir: Path | None, live_all: dict | None, journal) -> tuple:
     rel = (st["markets"].get(market) or {}).get("baseline")
-    files = [REGISTRY] + ([ROOT / rel] if rel else [])
+    from bots.tradegenome_sentinel.context import setup_grade  # a grade recipe change re-grades the page (owner 10 Dec 2026)
+    files = [REGISTRY, setup_grade.CONFIG] + ([ROOT / rel] if rel else [])
     stamp = tuple(f.stat().st_mtime_ns if f.exists() else 0 for f in files)
     return (st["id"], market, str(live_dir), json.dumps((live_all or {}).get(st["engine"]), sort_keys=True, default=str),
             stamp, journal is not None)

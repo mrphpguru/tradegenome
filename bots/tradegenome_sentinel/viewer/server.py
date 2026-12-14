@@ -595,7 +595,32 @@ class Handler(BaseHTTPRequestHandler):
         st, err, code = self._story_data(sid)
         if st is None:
             return self._json({"error": err}, code)
-        return self._json({"id": sid, "story": st, "notes": self._story_notes(sid)})
+        why = self._story_why(st)
+        return self._json({"id": sid, "story": {**st, "why_end": why} if why else st, "notes": self._story_notes(sid)})
+
+    def _story_why(self, st: dict):
+        """Why an ended story hit its TP or SL, for its last step (viewer/story_why.py, doc 102 §7): the trade's own
+        minutes, scheduled news, the setup's stored conditions and the strategy's record. Never fails the story."""
+        try:
+            from bots.tradegenome_sentinel.alerts import newsbr
+            from bots.tradegenome_sentinel.viewer import story_why
+            p = story_why.parts(st)
+            if p is None:
+                return None
+            live = getattr(self.state, "live", None)
+            m1 = live.merged_m1_cached() if live is not None else {}
+            market = self.state.profile.key if getattr(self.state, "profile", None) else ip.DEFAULT
+            setup, by_cond = None, None
+            sid = next((x["id"] for x in tracker.registry()["strategies"] if x.get("engine") == st.get("strategy")), None)
+            if sid:
+                ld, ls = strategies_live().get(market, (None, None))
+                d = tracker.detail_cached(sid, market, ld, ls, journal_mod.trades_between)
+                setup = next((x for x in (d.get("paper") or {}).get("setups", []) if abs(int(x.get("entry_ms") or 0) - p["t0"]) < 60_000), None)
+                by_cond = d.get("by_condition")
+            return story_why.why_end(st, m1, newsbr.events(), newsbr.TYPES, setup, by_cond)
+        except Exception as e:  # a story is told without its "why" rather than not at all
+            print(f"story why: {type(e).__name__}: {e}", flush=True)
+            return None
 
     def _story_data(self, sid: str):
         """(story, error, status) for a card id: the engine's own story over the alert loop's minutes (database +

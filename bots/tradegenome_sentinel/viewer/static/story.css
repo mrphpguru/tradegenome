@@ -66,6 +66,9 @@
 .storypanel .stview button { flex: 1; min-height: 36px; padding: 6px 8px; border: 0; border-left: 1px solid var(--rule-2); background: var(--s1); color: var(--ink-2); font: inherit; font-size: 12.5px; cursor: pointer; }
 .storypanel .stview button:first-child { border-left: 0; } .storypanel .stview button.on { background: var(--accent-bg); color: var(--accent); font-weight: 600; }
 .storypanel .stquiet { font-size: 12px; color: var(--ink-3); padding: 4px 8px 4px 10px; border-left: 2px dotted var(--rule-2); }
+.storypanel .stwhyend { margin: 4px 0 8px 22px; padding: 8px 10px; border-radius: 8px; background: var(--s2); border-left: 3px solid var(--ink-3); font-size: 12.5px; color: var(--ink); }
+.storypanel .stwhyend.up { border-left-color: var(--go); } .storypanel .stwhyend.dn { border-left-color: var(--stop); }
+.storypanel .stwhyend b { display: block; margin-bottom: 3px; } .storypanel .stwhyend ul { margin: 0; padding-left: 16px; display: grid; gap: 3px; }
 .storypanel .ststep .stwhy { display: block; margin-top: 3px; font-size: 12.5px; color: var(--ink); } .storypanel .ststep .stwhy b { color: var(--hold); font-weight: 600; }
 .storypanel .stday { border-top: 1px solid var(--rule); } .storypanel .stday summary { cursor: pointer; padding: 8px 4px; font-size: 13px; color: var(--ink-2); min-height: 36px; }
 .storypanel .stday summary b { color: var(--ink); }

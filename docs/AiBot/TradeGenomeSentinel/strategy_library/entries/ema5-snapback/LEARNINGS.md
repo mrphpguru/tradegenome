@@ -40,3 +40,4 @@ Append-only, dated, never rewritten. One entry per observation: what was seen, t
 - 2026-12-10 · Gold grade A line: by number of facts, 3 or 4 of 4 = backtest 66 trades +$206, paper 15 ~80 % won +$64
   (¾ of paper's +$86); 1–2 ≈ break-even both; 0 = backtest −$47, paper 19 +$13. Owner "Ok": recipe ema5|xau a_min 3
   (A from 3 facts). Stars unchanged (A, B Full; C Half).
+- 2026-12-14 · Grade study crude: no fact held in both backtest halves (rule near zero, 227 trades); no grade on crude cards (GRADE_STUDY_2026-12-14.md).

@@ -24,6 +24,8 @@ Every strategy, current (EMA5, EMA buy 15M, FVG after CHoCH, EMA200 trendline F1
    tag and Left/Took buttons ([[trade-setup-tag]], [[trade-decisions]]). Sentinel never places entry orders.
 7. **Changes** — a rule change or a dropped session is the owner's decision and a **new version** with its own
    baseline and record; the old record stays. Flags and verdicts only describe.
+7b. **Grade, always** (THUMB RULE 10 Dec 2026, [[feedback-grade-every-strategy]]): going live = a grade study the
+   same day; a recipe of the facts that held, or a dated "studied" line; the page table + drift alert follow.
 8. **End / changes → follow doc 81** (owner rule 18 Nov 2026, [[feedback-experiment-isolation-deletion]]): go live = research moves to the strategy's library entry and the exp branch is deleted; no edge = archive (stays in Experiments) or delete (worktree + branches + one line in doc 81 §7); a live strategy may be retired (planned code removal, record kept).
 
 **Why:** owner, 13 Nov 2026: "when we add any strategy we will follow same: backtest, paper, live, all will have

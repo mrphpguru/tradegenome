@@ -6,6 +6,18 @@
                "facts": [{"fact": "window", "hours": [18, 22]}, {"fact": "trend_or_bias", "tfs": ["1D", "4H"]}, {"fact": "stop_min", "pts": 13}, {"fact": "liq_flow"}],
                "a_min": 3,
                "changed": "2026-12-10 owner \"Ok\": A = 3 or 4 of the 4 facts (backtest 66 +$206, paper 15 ~80 % won +$64; all 4 = 11 / 1 trades) · 2026-12-09 owner \"add it\": + liq_flow (LIQUIDITY_2026-12-09.md)"},
-  "ema5|xag": {"since": "2026-12-10", "evidence": "ema5-snapback research/silver_2026-11-17/GRADE_2026-12-10.md", "provisional": "paper groups small (12 in expansion); recheck at ~30 paper trades a group", "facts": [{"fact": "vol", "tf": "1H", "in": ["expansion"]}, {"fact": "trend", "tfs": ["4H"]}, {"fact": "ema200"}], "changed": "2026-12-10 owner \"Ok\": the three facts that held on silver's backtest AND paper; liquidity reversed on paper, left out"}
+  "ema5|xag": {"since": "2026-12-10", "evidence": "ema5-snapback research/silver_2026-11-17/GRADE_2026-12-10.md", "provisional": "paper groups small (12 in expansion); recheck at ~30 paper trades a group", "facts": [{"fact": "vol", "tf": "1H", "in": ["expansion"]}, {"fact": "trend", "tfs": ["4H"]}, {"fact": "ema200"}], "changed": "2026-12-10 owner \"Ok\": the three facts that held on silver's backtest AND paper; liquidity reversed on paper, left out"},
+  "asiabo|xau": {"since": "2026-12-14", "provisional": "backtest halves only (no paper trade yet); recheck at ~30 paper trades", "evidence": "strategy_library/GRADE_STUDY_2026-12-14.md", "facts": [{"fact": "trend", "tfs": ["4H"]}, {"fact": "bias"}, {"fact": "vol", "tf": "1H", "in": ["normal", "expansion"]}], "changed": "2026-12-14 owner 10 Dec \"implement to all\": facts that held in both backtest halves"},
+  "trend200|xau": {"since": "2026-12-14", "provisional": "paper 13 trades: not judged yet", "evidence": "strategy_library/GRADE_STUDY_2026-12-14.md", "facts": [{"fact": "vol", "tf": "1H", "in": ["normal", "expansion"]}], "changed": "2026-12-14 owner 10 Dec \"implement to all\": the one fact that held in both backtest halves and on paper"}
+ },
+ "studied": {
+  "ema5|cl": {"day": "2026-12-14", "why": "no fact held in both backtest halves (rule near zero in the backtest)", "recheck": "each new ~30 paper trades or a new version"},
+  "emabuy|xau": {"day": "2026-12-14", "why": "no fact held: every split flipped between halves or on paper", "recheck": "each new ~30 paper trades or a new version"},
+  "ngfvg|natgas": {"day": "2026-12-14", "why": "1H expansion held in both halves but only 9 trades in the first (need 10); paper has none", "recheck": "each new ~30 paper trades or a new version"},
+  "ngfvg|cl": {"day": "2026-12-14", "why": "4H with the trade held in both halves and on paper but only 7 trades in the first half (need 10)", "recheck": "each new ~30 paper trades or a new version"},
+  "newsbr|xau": {"day": "2026-12-14", "why": "29 backtest trades: too few to split", "recheck": "each new ~30 paper trades or a new version"},
+  "newsbr|xag": {"day": "2026-12-14", "why": "28 backtest trades: too few to split", "recheck": "each new ~30 paper trades or a new version"},
+  "asiafvg|xau": {"day": "2026-12-14", "why": "48 backtest trades: no fact with 10+ trades on both sides in both halves", "recheck": "each new ~30 paper trades or a new version"},
+  "rsi5232|nifty": {"day": "2026-12-14", "why": "positional options, one session: no setup conditions are recorded (doc 104); not graded", "recheck": "each new ~30 paper trades or a new version"}
  }
 }

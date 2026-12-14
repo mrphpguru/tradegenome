@@ -831,6 +831,14 @@ const Story = (() => {
     if (el) el.innerHTML = html;
   }
 
+  // owner 10 Dec 2026 ("I want forming to TP / SL … why TP or SL happened"; no new chart marks): under the story's last
+  // step, why it ended there — the server's why_end (viewer/story_why.py), shown once the replay clock has reached it
+  function whyEnd(x, i) {
+    const w = st.story.why_end, steps = st.story.steps;
+    if (!w || x.phase !== "ended" || i !== steps.length - 1 - [...steps].reverse().findIndex((y) => y.phase === "ended") || !seen(x.at || x.ms)) return "";
+    return `<div class="stwhyend ${w.r > 0 ? "up" : w.r < 0 ? "dn" : ""}"><b>${esc(w.title)}</b><ul>${w.lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul></div>`;
+  }
+
   function panel() {
     const p = document.getElementById("storypanel");
     if (!p) return;
@@ -846,7 +854,7 @@ const Story = (() => {
       const why = x.why && x.why.length ? `<span class="stwhy"><b>Why this day:</b> ${esc(x.why.join(" "))}</span>` : "";
       return grp + quiet + `<button type="button" class="ststep${x.when ? " w" : ""}${i === st.sel ? " on" : ""}${seen(x.at || x.ms) ? "" : " later"}" data-i="${i}">` +
         `<span class="t">${x.n ? `<b class="stn">${x.n}</b> ` : ""}${esc(x.when || hm(x.at || x.ms))}</span><b>${esc(x.step)}${s.numbered && !s.no_bells && !opt.public ? ` <span class="stbell${x.ring ? " ring" : ""}">${x.ring ? "🔔 phone" : "silent"}</span>` : ""}</b>` +
-        `<span class="d">${esc(x.text)}</span>${why}${facts ? `<span class="stfx">${facts}</span>` : ""}</button>` +
+        `<span class="d">${esc(x.text)}</span>${why}${facts ? `<span class="stfx">${facts}</span>` : ""}</button>` + whyEnd(x, i) +
         (x.link ? `<a class="stnextlink" href="./?mode=replay&date=${esc(x.link.date || "")}&story=${encodeURIComponent(x.link.story)}">Next trade's story ↗</a>` : "");
     }).join("");
     const cur = curStep(), reached = new Set(seenSteps().map((x) => x.phase));

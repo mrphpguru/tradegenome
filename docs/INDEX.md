@@ -81,6 +81,7 @@ Sentinel docs keep their number: the next new one is **105**.
 |---|---|
 | [48](AiBot/TradeGenomeSentinel/48_STRATEGY_LIBRARY.md), [49](AiBot/TradeGenomeSentinel/49_STRATEGY_TRACKING.md) | Strategy library; tracking page `/strategies` (periods §9) |
 | [`strategy_library/`](AiBot/TradeGenomeSentinel/strategy_library/) | Every strategy's versions, research and `LEARNINGS.md` |
+| [`strategy_library/GRADE_STUDY_2026-12-14.md`](AiBot/TradeGenomeSentinel/strategy_library/GRADE_STUDY_2026-12-14.md) | Grade study of every live strategy × market (thumb rule, doc 106 §6) |
 | [47](AiBot/TradeGenomeSentinel/47_EMA5_SNAPBACK_SPEC.md), [78](AiBot/TradeGenomeSentinel/78_EMA5_SILVER.md), [85](AiBot/TradeGenomeSentinel/85_EMA5_CRUDE.md) | EMA5 snap-back: gold, silver, crude (live) |
 | [50](AiBot/TradeGenomeSentinel/50_EMA_BUY_15M.md) | EMA buy 15M, gold (live) |
 | [67](AiBot/TradeGenomeSentinel/67_EMA200_TRENDLINE_F1.md) | EMA200 trendline F1, gold (live) |

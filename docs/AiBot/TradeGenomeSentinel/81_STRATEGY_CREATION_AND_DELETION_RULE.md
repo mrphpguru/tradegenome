@@ -70,6 +70,12 @@ A state belongs to one **strategy × market**. EMA5 can be live on gold and reti
    - set `markets.<key>.research` in the registry, so the Strategies page links to it;
    - point the strategy's doc at the new place.
 4. **Then delete the experiment branch and worktree** (§6 steps 1–3). The research now lives on main.
+5. **Grade study (THUMB RULE, owner 10 Dec 2026: "for every strategy we have and every new one we deploy").** Each
+   strategy × market going live gets a grade study the same day (doc 106 §6, method in
+   `strategy_library/GRADE_STUDY_2026-12-14.md`): the facts that held in both backtest halves (and on paper once it has
+   10 a side) become its recipe in `config/setup_grades.json`; when none holds, a dated `studied` line says why. The
+   registry's `conditions` carry `grade`. The grade table, drift check, daily Lens alert and ⭐ Full / Half follow by
+   themselves. A test (`test_every_live_strategy_market_has_a_grade_study`) fails a live cell without either.
 
 ## 5 · Retiring a live strategy (strategy × market)
 

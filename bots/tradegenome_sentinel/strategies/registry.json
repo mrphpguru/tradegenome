@@ -982,7 +982,8 @@
     "liq_flow",
     "liq_tp",
     "liq_sl",
-    "liq_last"
+    "liq_last",
+    "grade"
    ],
    "idea": "Gold and silver jump the moment a Fed decision, CPI or jobs report comes out, and the first minutes usually set the direction. One minute before, place a buy stop and a sell stop a quarter ATR either side; whichever fills is the trade, stop 1.5 ATR, no target, out 15 minutes after the release.",
    "spec": "docs/AiBot/TradeGenomeSentinel/107_NEWS_BRACKET.md",
@@ -1232,6 +1233,9 @@
      "credit": "Request #1 (thetradegenome.com)"
     }
    ],
+   "rules": [{"step": "Trend", "text": "03:00-07:00 London: the 15M swings set the trend (higher highs and lows = up)."}, {"step": "Pullback", "text": "07:00-08:00 London: price pulls back at least 25 % of that range."}, {"step": "Confirm", "text": "08:00-09:00 London: a 15M and 30M candle close back with the trend."}, {"step": "Entry", "text": "Stop order at the confirmation candle's end, stop at its other end."}, {"step": "Exit", "text": "Target 1R; anything open is closed at 10:00 London."}],
+   "research": "docs/AiBot/TradeGenomeSentinel/113_BACKTEST_QUEUE.md (bench run, request #1)",
+   "conditions": ["session", "bias", "bias_4h", "bias_1d", "vol_1h", "liq_flow", "liq_tp", "liq_sl", "liq_last", "grade"],
    "entry": "stop order",
    "auto": "not automated: backtest queue, education only",
    "markets": {
