@@ -14,7 +14,7 @@ use InvalidArgumentException;
  */
 class LabDraftDecideCommand extends Command
 {
-    protected $signature = 'lab:draft-decide {id : draft id} {decision : approve|reject|needs-person} {--note= : why}';
+    protected $signature = 'lab:draft-decide {id : draft id} {decision : approve|reject|needs-person|reopen} {--note= : why}';
 
     protected $description = 'Approve or decline an AI rule draft (SB-3).';
 
@@ -32,7 +32,8 @@ class LabDraftDecideCommand extends Command
                 'approve' => ['version_id' => $decide->approve($draft, null, $note)->id],
                 'reject' => $decide->decline($draft, LabDraftStatus::Rejected, null, $note) ?? [],
                 'needs-person' => $decide->decline($draft, LabDraftStatus::NeedsPerson, null, $note) ?? [],
-                default => throw new InvalidArgumentException('decision must be approve, reject or needs-person'),
+                'reopen' => $decide->reopen($draft) ?? [],
+                default => throw new InvalidArgumentException('decision must be approve, reject, needs-person or reopen'),
             };
         } catch (InvalidArgumentException $e) {
             $this->line(json_encode(['draft_id' => $draft->id, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE));

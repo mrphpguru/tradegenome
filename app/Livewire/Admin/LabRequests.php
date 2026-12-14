@@ -115,6 +115,12 @@ class LabRequests extends Component
         $this->note = '';
     }
 
+    public function reopen(DecideRuleDraft $decide): void
+    {
+        $draft = $this->current() ?? abort(404);
+        $this->run(fn () => $decide->reopen($draft), 'Draft #'.$draft->id.' reopened. It waits for your decision again.');
+    }
+
     public function paper(string $market, bool $start, ChangeStrategyStage $change): void
     {
         $version = $this->current()?->version ?? abort(404);

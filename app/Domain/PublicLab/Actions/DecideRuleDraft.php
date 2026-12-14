@@ -82,6 +82,16 @@ final class DecideRuleDraft
         $draft->update(['status' => $to, 'decided_by' => $by?->id, 'decided_at' => $to === LabDraftStatus::Rejected ? now() : null, 'note' => $note]);
     }
 
+    /** Takes back a "not testable" decision (owner, 14 Dec 2026): the draft is checked again and waits for a decision. */
+    public function reopen(LabRuleDraft $draft): void
+    {
+        if ($draft->status !== LabDraftStatus::Rejected) {
+            throw new InvalidArgumentException('Only a draft marked not testable can be reopened.');
+        }
+        $draft->update(['decided_by' => null, 'decided_at' => null, 'note' => null]);
+        $this->recheck($draft, $draft->ir ?? []);
+    }
+
     /** Sets one value at a path like "target.params.r" or "setup[1].window.to", then re-checks the whole rule. */
     public function change(LabRuleDraft $draft, string $path, mixed $value): void
     {

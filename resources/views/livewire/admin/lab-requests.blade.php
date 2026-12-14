@@ -152,6 +152,11 @@
                     @elseif ($draft->status->value === 'approved' && $draft->version)
                         <p class="border-t border-slate-100 pt-4 text-sm text-slate-500">Stored as {{ $draft->version->strategy?->name }} version {{ $draft->version->version_number }}{{ $draft->decided_at ? ', '.$draft->decided_at->timezone('Asia/Kolkata')->format('j M, g:i A').' IST' : '' }}.{{ $draft->note ? ' Note: '.$draft->note : '' }}</p>
                         @include('livewire.admin.partials.strategy-control-panel')
+                    @elseif ($draft->status->value === 'rejected')
+                        <div class="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
+                            <p class="text-sm text-slate-500">Marked not testable as written{{ $draft->decided_at ? ', '.$draft->decided_at->timezone('Asia/Kolkata')->format('j M, g:i A').' IST' : '' }}.{{ $draft->note ? ' Note: '.$draft->note : '' }}</p>
+                            <button type="button" class="{{ $btn }}" wire:click="reopen">↺ Reopen this draft</button>
+                        </div>
                     @elseif ($draft->note)
                         <p class="border-t border-slate-100 pt-4 text-sm text-slate-500">Note: {{ $draft->note }}</p>
                     @endif

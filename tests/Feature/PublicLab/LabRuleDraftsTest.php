@@ -169,4 +169,18 @@ class LabRuleDraftsTest extends TestCase
         $this->actingAs($owner)->get('/admin/system/lab-requests?draft='.$d->id)->assertOk()
             ->assertSee("Show the AI's reply as it came back", false)->assertSee('{"ir": "<x>"}');
     }
+
+    public function test_a_draft_marked_not_testable_can_be_reopened_and_approved(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $this->artisan('lab:draft-import', ['files' => [$this->draftFile()]])->assertSuccessful();
+        $d = LabRuleDraft::first();
+        $this->artisan('lab:draft-decide', ['id' => $d->id, 'decision' => 'reject'])->assertSuccessful();
+
+        Livewire::actingAs($owner)->test(LabRequests::class, ['draftId' => $d->id])
+            ->assertSee('Reopen this draft')->call('reopen')->assertSee('reopened')->assertSee('✓ Approve')
+            ->call('decide', 'approve')->assertHasNoErrors();
+        $this->assertSame(LabDraftStatus::Approved, $d->fresh()->status);
+        $this->artisan('lab:draft-decide', ['id' => $d->id, 'decision' => 'reopen'])->assertFailed();
+    }
 }
