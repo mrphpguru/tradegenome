@@ -370,3 +370,69 @@ def test_a_draft_keeps_our_link_and_reads_one_string_as_one_sentence():
     d = draft.to_draft(ans, None, "https://www.youtube.com/watch?v=CIjoIQwEbXE", "m", NOW)
     assert d["ir"]["source"] == {"url": "https://www.youtube.com/watch?v=CIjoIQwEbXE", "creator": "C", "title": "T"}
     assert d["not_fitting"] == ["Filter on a bald candle"]
+
+
+def _export(tmp_path, vid=21, key="ldn-ir"):
+    exp = {"version_id": vid, "version_number": 1, "ir_hash": "h21", "request_id": None, "draft_id": 9,
+           "approved_at": "2026-12-14T08:00:00+05:30", "ir": json.loads(json.dumps(SAMPLE_IR)) | {"key": key}}
+    p = tmp_path / f"{key}.v{vid}.json"
+    p.write_text(json.dumps(exp))
+    return p
+
+
+def test_test_now_explore_ends_where_the_sealed_months_begin_and_has_no_verdict(tmp_path, monkeypatch):
+    from bots.tradegenome_sentinel.publiclab import testruns
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    monkeypatch.setattr(ir_eval, "FOLDER", tmp_path)
+    monkeypatch.setattr(tracker, "session", lambda ms: "London")
+    p = _export(tmp_path)
+    now = START + 200 * DAY
+    run = {"id": 5, "version_id": 21, "ir_hash": "h21", "ir_file": str(p), "market": "xau", "second_market": "xag",
+           "kind": "explore", "period": "3m", "from": None, "to": None}
+    mins, _ = _random_minutes(days=200, seed=5)
+    r = testruns.result_of(run, minutes_of=lambda mk, lo, hi: {t: v for t, v in mins.items() if lo <= t < hi}, now_ms=now)
+    w = bench.windows(now)
+    assert r["to_ms"] == w["sealed_from"] and r["from_ms"] == w["sealed_from"] - 91 * DAY
+    assert r["verdict"] is None and r["sealed"] is None and isinstance(r["trades"], int) and "net_r" in r
+
+
+def test_test_now_official_reports_the_stored_result_and_never_looks_at_the_sealed_months_twice(tmp_path, monkeypatch):
+    from bots.tradegenome_sentinel.publiclab import testruns
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    monkeypatch.setattr(ir_eval, "FOLDER", tmp_path)
+    p = _export(tmp_path)
+    st = ir_eval.entry_of(json.loads(p.read_text()))
+    bdir = tmp_path / "bench"
+    bdir.mkdir()
+    (bdir / "ldn-ir__xau.json").write_text(json.dumps({"version": "ir21", "ir_hash": "h21", "baseline": {"stats": {"trades": 24, "net_r": -7.68, "win_pct": 37.5}},
+        "public": {"verdict": "did_not_hold_up", "verdict_basis": "b", "random_beaten_pct": 8.7,
+                   "test": {"from_ms": 1, "to_ms": 2, "sealed": {"trades": 4, "net_r": -4.0}, "second_market": {"market": "xag", "market_name": "Silver", "trades": 25, "net_r": -0.52}}}}))
+    monkeypatch.setattr(bench, "bench", lambda *a, **k: (_ for _ in ()).throw(AssertionError("benched again")))
+    run = {"id": 6, "ir_file": str(p), "market": "xau", "second_market": "xag", "kind": "official", "period": "all"}
+    r = testruns.result_of(run, bench_dir=bdir)
+    assert r == {"trades": 24, "net_r": -7.68, "win_pct": 37.5, "random_beaten_pct": 8.7, "sealed": {"trades": 4, "net_r": -4.0},
+                 "second_market": {"market": "xag", "trades": 25, "net_r": -0.52}, "verdict": "did_not_hold_up",
+                 "verdict_basis": "b", "from_ms": 1, "to_ms": 2}
+    assert st["version"] == "ir21"
+
+
+def test_test_now_tick_starts_each_run_in_its_own_process_and_reports_back(tmp_path):
+    from bots.tradegenome_sentinel.publiclab import testruns
+    calls = []
+
+    def runner(*a):
+        calls.append(a)
+        if a[0] == "due":
+            return [[{"id": 7, "ir_file": "x", "market": "xau", "kind": "explore", "period": "3m"},
+                     {"id": 8, "ir_file": "y", "market": "xau", "kind": "explore", "period": "6m"}]]
+        return [{"run_id": int(a[1]), "status": "running" if a[0] == "start" else "done"}]
+
+    class P:
+        def poll(self):
+            return None
+    testruns.CHILDREN.clear()
+    assert testruns.tick(runner, spawn=lambda r: P()) == [7]  # one at a time; the second waits for the next minute
+    assert ("start", "7") in calls and ("start", "8") not in calls
+    testruns.CHILDREN.clear()
+    out = testruns.child({"id": 9, "ir_file": str(tmp_path / "missing.json"), "market": "xau", "kind": "official"}, runner)
+    assert calls[-1][0] == "fail" and calls[-1][1] == "9" and out["run_id"] == 9

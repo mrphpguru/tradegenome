@@ -237,6 +237,34 @@ def bench(st: dict, market: str, second: str | None = None, now_ms: int | None =
             "start": start, "cut": cut}
 
 
+def windows(now_ms: int | None = None) -> dict:
+    """The official window: data start, the cut (one day ago) and where the sealed months begin."""
+    now_ms = now_ms or int(time.time() * 1000)
+    cut = now_ms - LAG_MS
+    return {"start": tracker.ist_midnight_ms(DATA_FROM), "cut": cut, "sealed_from": cut - SEALED_DAYS * DAY_MS}
+
+
+def explore(st: dict, market: str, from_ms: int, to_ms: int, minutes_of=load_minutes, runs: int = RUNS,
+            now_ms: int | None = None) -> dict:
+    """An owner's look at a shorter window (Test now, period 3m / 6m / custom): the same engine, fees and random
+    control, but it always ends where the sealed months begin and never gives a verdict (the official test does)."""
+    w = windows(now_ms)
+    lo, hi = max(int(from_ms), w["start"]), min(int(to_ms), w["sealed_from"])
+    if hi <= lo:
+        raise SystemExit("the window is empty once the sealed months are kept out")
+    eng = engine(st["engine"])
+    mins = minutes_of(market, lo - 2 * DAY_MS, hi)
+    kw = {"since_ms": lo}
+    if "market" in eng.past.__code__.co_varnames:
+        kw["market"] = market
+    ts = [t for t in priced(tracker.setups(eng.past(mins, **kw), lo), market) if t["exit_ms"] < hi]
+    full = agg(ts)
+    rr = random_runs(ts, {t: v for t, v in mins.items() if lo <= t < hi}, market, runs) if ts else []
+    return {"trades": full["trades"], "net_r": full["net_r"], "win_pct": full["win_pct"],
+            "random_beaten_pct": round(100 * sum(x < full["net_r"] for x in rr) / len(rr), 1) if rr else None,
+            "sealed": None, "second_market": None, "verdict": None, "verdict_basis": None, "from_ms": lo, "to_ms": hi}
+
+
 def baseline(st: dict, market: str, res: dict) -> dict:
     ts = res["trades"]
     weeks = (res["cut"] - res["start"]) / (7 * DAY_MS)

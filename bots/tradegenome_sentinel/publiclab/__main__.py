@@ -24,6 +24,7 @@ from bots.tradegenome_sentinel.publiclab import publish
 from bots.tradegenome_sentinel.strategies import tracker
 
 EVERY_S = 300
+TICK_S = 60  # test runs are looked for every minute; the publisher still rebuilds every EVERY_S at most
 FULL_S = 3600
 
 
@@ -38,8 +39,18 @@ def fingerprint() -> tuple:
 
 
 def run() -> None:
-    last, last_full = None, 0.0
+    last, last_full, last_check = None, 0.0, 0.0
     while True:
+        try:  # Test now (mockup 115): every minute, never waiting for a run (each runs in its own process)
+            from bots.tradegenome_sentinel.publiclab import testruns
+            for rid in testruns.tick():
+                print(time.strftime("%H:%M:%S"), f"test run {rid} started", flush=True)
+        except Exception as e:  # noqa: BLE001 - the publisher goes on
+            print(f"test runs: {type(e).__name__}: {e}"[:300], file=sys.stderr, flush=True)
+        if time.time() - last_check < EVERY_S:
+            time.sleep(TICK_S)
+            continue
+        last_check = time.time()
         fp = fingerprint()
         if fp != last or time.time() - last_full >= FULL_S:
             try:
@@ -48,7 +59,7 @@ def run() -> None:
                 last, last_full = fp, time.time()
             except Exception as e:  # noqa: BLE001 - keep the last files; try again next round
                 print(f"publish failed: {type(e).__name__}: {e}"[:300], file=sys.stderr, flush=True)
-        time.sleep(EVERY_S)
+        time.sleep(TICK_S)
 
 
 def main(argv: list[str]) -> int:
@@ -93,6 +104,10 @@ def main(argv: list[str]) -> int:
     if argv[:1] == ["draft"] and len(argv) > 1:  # the owner's own video, now: draft + import + Telegram card
         from bots.tradegenome_sentinel.publiclab import draft
         print(json.dumps(draft.own(argv[1]), ensure_ascii=False, indent=1, default=str))
+        return 0
+    if argv[:1] == ["testrun"] and len(argv) > 1:  # one owner-queued test (the job starts this process)
+        from bots.tradegenome_sentinel.publiclab import testruns
+        print(json.dumps(testruns.child(json.loads(argv[1])), ensure_ascii=False, default=str))
         return 0
     if argv[:1] == ["queue"]:
         from bots.tradegenome_sentinel.publiclab import queue

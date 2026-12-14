@@ -1,0 +1,116 @@
+"""Test now (mockup 115 phase 1; SB-3 §4c; owner 14 Dec 2026): the owner queues a test of an approved rule version on
+the admin page; the public-lab job asks Laravel every minute (`php artisan strategy:test-runs due`) and runs each one
+in a separate low-priority process, so the publisher loop never waits (speed rule). Sentinel never writes Laravel
+tables: it reports with `start`, `finish <id> <result.json>` or `fail <id> <reason>`.
+
+* official (period all): the bench's whole window with the sealed months, 1,000 random runs and the second market, once
+  per version: when the nightly bench (or an earlier run) already tested this version + ir_hash, that same stored
+  result is reported, so the sealed months are never looked at twice. Its result is written like the nightly one
+  (public-bench/) unless the key belongs to a hand-coded strategy in registry.json (then reported only).
+* explore (3m / 6m / custom): bench.explore, ending where the sealed months begin; no verdict.
+
+    python -m bots.tradegenome_sentinel.publiclab testrun <run json>    (the child process; the job starts it)
+"""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import tempfile
+import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from bots.tradegenome_sentinel.publiclab import publish
+
+IST = timezone(timedelta(hours=5, minutes=30))
+DAY_MS = 86_400_000
+PERIOD_DAYS = {"3m": 91, "6m": 182}
+CHILDREN: list[subprocess.Popen] = []
+MAX_CHILDREN = 1
+
+
+def artisan(*args: str) -> list[dict]:
+    from bots.tradegenome_sentinel.publiclab import draft
+    return draft.artisan("strategy:test-runs", *args)
+
+
+def due(runner=artisan) -> list[dict]:
+    out = runner("due")
+    if out and isinstance(out[0], list):
+        return out[0]
+    return [r for r in out if isinstance(r, dict) and r.get("id")] if out and "error" not in out[0] else []
+
+
+def _ms(day: str | None) -> int | None:
+    if not day:
+        return None
+    y, m, d = (int(x) for x in day.split("-"))
+    return int(datetime(y, m, d, tzinfo=IST).timestamp() * 1000)
+
+
+def result_of(run: dict, minutes_of=None, now_ms: int | None = None, bench_dir: Path | None = None) -> dict:
+    """The result JSON (SB-3 §4c) for one queued run."""
+    from bots.tradegenome_sentinel.strategies import bench, ir_eval, tracker
+    exp = json.loads(Path(run["ir_file"]).read_text(encoding="utf-8"))
+    st = ir_eval.entry_of(exp)
+    mk = ir_eval.MARKET.get(run["market"], run["market"])
+    second = ir_eval.MARKET.get(run.get("second_market") or "", run.get("second_market")) or None
+    st["markets"] = {mk: {**(next(iter(st["markets"].values()))), "bench": {"second": second}}}
+    kw = {"minutes_of": minutes_of} if minutes_of else {}
+    if run.get("kind") != "official":
+        w = bench.windows(now_ms)
+        if run.get("period") in PERIOD_DAYS:
+            lo, hi = w["sealed_from"] - PERIOD_DAYS[run["period"]] * DAY_MS, w["sealed_from"]
+        else:
+            lo, hi = _ms(run.get("from")) or w["start"], (_ms(run.get("to")) or w["sealed_from"]) + DAY_MS
+        return bench.explore(st, mk, lo, hi, now_ms=now_ms, **kw)
+    if bench.done(st, mk, bench_dir):  # already tested at this version + hash: the same result, no second sealed look
+        b = json.loads(bench.path_of(st["id"], mk, bench_dir).read_text(encoding="utf-8"))
+        return _official(b["public"], (b["baseline"].get("stats") or {}))
+    res = bench.bench(st, mk, second, now_ms, **kw)
+    if st["id"] not in {x["id"] for x in tracker.registry()["strategies"]}:  # a hand-coded entry keeps its own file
+        bench.write(st, mk, res, bench_dir)
+    return _official({"verdict": res["verdict"], "verdict_basis": res["verdict_basis"],
+                      "random_beaten_pct": res["test"]["random_beaten_pct"], "test": res["test"]}, res["full"])
+
+
+def _official(pub: dict, full: dict) -> dict:
+    t = pub.get("test") or {}
+    sec = t.get("second_market")
+    return {"trades": int(full.get("trades") or 0), "net_r": full.get("net_r"), "win_pct": full.get("win_pct"),
+            "random_beaten_pct": pub.get("random_beaten_pct"),
+            "sealed": {"trades": (t.get("sealed") or {}).get("trades"), "net_r": (t.get("sealed") or {}).get("net_r")},
+            "second_market": {"market": sec["market"], "trades": sec["trades"], "net_r": sec["net_r"]} if sec else None,
+            "verdict": pub.get("verdict"), "verdict_basis": pub.get("verdict_basis"),
+            "from_ms": t.get("from_ms"), "to_ms": t.get("to_ms")}
+
+
+def child(run: dict, runner=artisan, **kw) -> dict:
+    """One run, in its own process: the result, then finish (or fail with the reason)."""
+    try:
+        res = result_of(run, **kw)
+    except (SystemExit, Exception) as e:  # noqa: BLE001 - the owner sees why on the page
+        return runner("fail", str(run["id"]), str(e)[:300] or type(e).__name__)[0]
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as fh:
+        json.dump(res, fh)
+    try:
+        return runner("finish", str(run["id"]), fh.name)[0]
+    finally:
+        Path(fh.name).unlink(missing_ok=True)
+
+
+def tick(runner=artisan, spawn=None) -> list[int]:
+    """Every minute from the public-lab loop: start what is queued, at most MAX_CHILDREN at once, never waiting."""
+    CHILDREN[:] = [c for c in CHILDREN if c.poll() is None]
+    started = []
+    for run in due(runner):
+        if len(CHILDREN) >= MAX_CHILDREN:
+            break
+        if (runner("start", str(run["id"]))[0] or {}).get("status") != "running":
+            continue
+        spawn = spawn or (lambda r: subprocess.Popen(["nice", "-n", "19", sys.executable, "-m", "bots.tradegenome_sentinel.publiclab",
+                                                      "testrun", json.dumps(r)], cwd=str(publish.REPO)))
+        CHILDREN.append(spawn(run))
+        started.append(run["id"])
+    return started

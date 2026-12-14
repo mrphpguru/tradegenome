@@ -76,6 +76,18 @@ docs/strategy-builder/SB-3_FIRST_SLICE_TEST_QUEUE.md. Sentinel's part:
   (callbacks `dr:ok|np:<draft_id>`, handled in channel.approvals, which run `php artisan lab:draft-decide`) and
   "Open the draft" (/admin/system/lab-requests?draft=<id>). Schedule 03:40 IST and the cap of 5 a day unchanged.
 
+## 1d. Test now (mockup 115 phase 1, SB-3 §4c; owner 14 Dec 2026)
+
+The owner queues a test of an approved version on the draft's control panel (Laravel `strategy_test_runs`). The
+public-lab job (`publiclab run`, now a 60 s tick; the publisher still rebuilds at most every 5 min) calls
+`php artisan strategy:test-runs due`, `start`s one run at a time and runs it in a separate `nice -n 19` process
+(`publiclab testrun <json>`, `publiclab/testruns.py`), which reports with `finish <id> <result.json>` or `fail <id> <why>`.
+Official (period all) = the bench's whole window with sealed months, random control and second market; when this
+version + ir_hash was already benched, the stored result is reported (the sealed months are looked at once). A key
+owned by a hand-coded registry.json entry is reported only, never written over its public-bench file. Explore (3m / 6m /
+custom) = `bench.explore`: the window always ends where the sealed months begin, no verdict, actual from_ms/to_ms in
+the result. Deploy = git pull + restart sentinel@public-lab.
+
 ## 2. Contract v9
 
 `contracts/public_lab.schema.json` (v enum 1–9, status, on_paper, test); samples

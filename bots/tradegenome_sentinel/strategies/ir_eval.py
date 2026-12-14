@@ -581,26 +581,27 @@ def registry_entries(folder: Path | None = None, taken: set[str] | None = None) 
         k = ir.get("key")
         if k and (k not in by_key or int(e["version_id"]) > int(by_key[k]["version_id"])):
             by_key[k] = e
+    return [entry_of(e) for k, e in sorted(by_key.items()) if k not in (taken or set())]
+
+
+def entry_of(e: dict) -> dict:
+    """One approved export as a registry-shaped strategy (engine "ir:<version_id>")."""
     from bots.tradegenome_sentinel.strategies import bench
-    out = []
-    for k, e in sorted(by_key.items()):
-        if k in (taken or set()):
-            continue
-        ir = e["ir"]
-        mk = market_of(ir)
-        if e.get("sheet"):  # the bench owns the costs: Laravel's {fee_pct} / {slip_pct} filled per market tested
-            e["sheet"] = {**e["sheet"], "values": {m: {"fee_pct": f"{bench.fee_rate(m) * 100:g}", "slip_pct": f"{bench.SLIP * 100:g}"}
-                                                   for m in (mk, SECOND.get(mk)) if m}}
-        src = ir.get("source") or {}
-        out.append({"id": k, "name": ir["name"], "version": f"ir{e['version_id']}", "timeframe": ir.get("tf", "").upper(),
-                    "engine": f"ir:{e['version_id']}", "idea": (e.get("sheet") or {}).get("idea") or "",
-                    "source": {"title": src.get("title") or ir["name"], "by": src.get("creator"), "url": src.get("url")} if src.get("url") else None,
-                    "sheet": e.get("sheet"), "request_id": e.get("request_id"), "ir_hash": e.get("ir_hash"),
-                    "history": [{"version": f"ir{e['version_id']}", "date": str(e.get("approved_at", ""))[:10],
-                                 "change": "Rules approved from the request's draft", "credit": f"Request #{e['request_id']}" if e.get("request_id") else None}],
-                    "markets": {mk: {"status": "testing", "request_id": e.get("request_id"), "bench": {"second": SECOND.get(mk)}}},
-                    "evidence": []})
-    return out
+    ir = e["ir"]
+    k = ir["key"]
+    mk = market_of(ir)
+    if e.get("sheet"):  # the bench owns the costs: Laravel's {fee_pct} / {slip_pct} filled per market tested
+        e = {**e, "sheet": {**e["sheet"], "values": {m: {"fee_pct": f"{bench.fee_rate(m) * 100:g}", "slip_pct": f"{bench.SLIP * 100:g}"}
+                                                     for m in (mk, SECOND.get(mk)) if m}}}
+    src = ir.get("source") or {}
+    return {"id": k, "name": ir["name"], "version": f"ir{e['version_id']}", "timeframe": ir.get("tf", "").upper(),
+            "engine": f"ir:{e['version_id']}", "idea": (e.get("sheet") or {}).get("idea") or "",
+            "source": {"title": src.get("title") or ir["name"], "by": src.get("creator"), "url": src.get("url")} if src.get("url") else None,
+            "sheet": e.get("sheet"), "request_id": e.get("request_id"), "ir_hash": e.get("ir_hash"),
+            "history": [{"version": f"ir{e['version_id']}", "date": str(e.get("approved_at", ""))[:10],
+                         "change": "Rules approved from the request's draft", "credit": f"Request #{e['request_id']}" if e.get("request_id") else None}],
+            "markets": {mk: {"status": "testing", "request_id": e.get("request_id"), "bench": {"second": SECOND.get(mk)}}},
+            "evidence": []}
 
 
 def engine(version_id: int | str, folder: Path | None = None):
