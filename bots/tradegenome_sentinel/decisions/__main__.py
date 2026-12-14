@@ -25,6 +25,7 @@ HELP = ("Reply to a Sentinel message to save a note on that trade. Press Left or
         "/tag asks the setup of recent trades that have none.\n"
         "A riskier auto-trade change saved on the panel comes here while it waits: ↩ Undo cancels it.\n"
         "✖ Close under /trades closes a whole position with your PIN (when switched on at home).\n"
+        "/restart restarts the charts with your PIN (one at a time); /restart status or /charts shows where they are.\n"
         "/lock turns SL placing and Close off.\n"
         "/stop stops auto trading at once (no PIN): master OFF, waiting changes cancelled; only the T40 can start it again.")
 COMMANDS = [{"command": "price", "description": "Prices, your trades, rule trades, next news (add gold, silver, natgas, crude)"},
@@ -34,6 +35,7 @@ COMMANDS = [{"command": "price", "description": "Prices, your trades, rule trade
             {"command": "review", "description": "Your decisions: this week, month and quarter"},
             {"command": "setups", "description": "Your real trades per setup / wallet (add week, month, all, both, wallet, ema5, usdt, help)"},
             {"command": "tag", "description": "Tag the setup of recent trades that have none"},
+            {"command": "restart", "description": "Restart the charts with your PIN (add status to see where they are)"},
             {"command": "lock", "description": "Turn SL placing and Close off"},
             {"command": "stop", "description": "Stop auto trading NOW (no PIN; start again only on the T40)"}]
 REVIEW_HOUR = 7  # IST: after the 06:00 archive
@@ -106,11 +108,12 @@ def core_protect_state(closer) -> dict:
 
 class Listener:
     def __init__(self, token: str, chat: str, api, root: Path = core.ROOT, alerts_root: Path = store.ROOT, ticket=None, protector=None,
-                 closer=None, tagger=None, changes=None, kill_path=None, approver=None):
+                 closer=None, tagger=None, changes=None, kill_path=None, approver=None, restarter=None):
         self.token, self.chat, self.api, self.root, self.alerts_root, self.ticket = token, chat, api, root, alerts_root, ticket
         self.protector = protector  # Place SL with the PIN (protect/, 61_PLACE_SL.md)
         self.closer = closer  # Close from Telegram with the same PIN (protect/close.py, 63_CLOSE_FROM_TELEGRAM.md)
         self.approver = approver  # ▶ Place … (PIN) on a strategy card: checks the PIN, the auto job sends (auto/approve.py)
+        self.restarter = restarter  # /restart: the chart viewers with the PIN, through the Feed Guard (decisions/restart.py)
         self.tagger = tagger  # which setup a real trade came from (decisions/setup_tag.py, 66_TRADE_SETUP_TAG.md)
         self.changes = changes  # the waiting auto-trade change line + Undo (decisions/auto_changes.py, doc 98 §6.2)
         self.kill_path = kill_path  # the auto job's STOP file (auto/kill.py); None = the real one
@@ -221,6 +224,15 @@ class Listener:
             return
         if self.approver and self.approver.typed_pin(msg):  # ▶ Place: the 6 digits as one message
             return
+        if self.restarter and self.restarter.typed_pin(msg):  # /restart: the 6 digits as one message
+            return
+        if text.lower().split("@")[0] in ("/restart", "/charts") and self.restarter:
+            from bots.tradegenome_sentinel.decisions import restart
+            if text.lower().split("@")[0] == "/charts" or "status" in text.lower():
+                self.say(restart.status_text())
+            else:
+                self.restarter.start()
+            return
         if text.lower().startswith("/lock") and self.protector:
             if self.approver:
                 self.approver.unlocked_until = 0
@@ -302,6 +314,8 @@ class Listener:
             self.closer.press(cb)
         elif cb and self.tagger and self.tagger.owns(str(cb.get("data"))):
             self.tagger.press(cb)
+        elif cb and self.restarter and self.restarter.owns(str(cb.get("data"))):
+            self.restarter.press(cb)
         elif cb and self.changes and self.changes.owns(str(cb.get("data"))):
             self.changes.press(cb)
         elif cb and str(cb.get("data")).startswith("now|"):
@@ -349,10 +363,11 @@ def main() -> int:
     from bots.tradegenome_sentinel.decisions.auto_changes import ChangeWatch
     from bots.tradegenome_sentinel.decisions.setup_tag import Tagger
     from bots.tradegenome_sentinel.auto.approve import Approver
+    from bots.tradegenome_sentinel.decisions.restart import Restarter
     tg = notify.KeepAlive()  # one kept-open connection: a PIN key is answered in a fraction of a second (7 Dec 2026)
     me = Listener(token, chat, tg, protector=Protector(tg, token, chat), closer=Closer(tg, token, chat),
                   tagger=Tagger(tg, token, chat), changes=ChangeWatch(tg, token, chat, log=log),
-                  approver=Approver(tg, token, chat, log=log))
+                  approver=Approver(tg, token, chat, log=log), restarter=Restarter(tg, token, chat, log=log))
     try:  # the "/" menu in Telegram
         tg(token, "setMyCommands", {"commands": json.dumps(COMMANDS)})
     except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
