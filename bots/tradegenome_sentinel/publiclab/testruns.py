@@ -16,7 +16,6 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
-import tempfile
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -64,10 +63,10 @@ def result_of(run: dict, minutes_of=None, now_ms: int | None = None, bench_dir: 
             lo, hi = w["sealed_from"] - PERIOD_DAYS[run["period"]] * DAY_MS, w["sealed_from"]
         else:
             lo, hi = _ms(run.get("from")) or w["start"], (_ms(run.get("to")) or w["sealed_from"]) + DAY_MS
-        return bench.explore(st, mk, lo, hi, now_ms=now_ms, **kw)
+        return bench.explore(st, mk, lo, hi, now_ms=now_ms, **kw)  # carries "trade_list"
     if bench.done(st, mk, bench_dir):  # already tested at this version + hash: the same result, no second sealed look
         b = json.loads(bench.path_of(st["id"], mk, bench_dir).read_text(encoding="utf-8"))
-        return _official(b["public"], (b["baseline"].get("stats") or {}))
+        return _official(b["public"], (b["baseline"].get("stats") or {}), b["baseline"].get("trades"))
     same = equivalent_code_result(exp["ir"], mk, bench_dir)
     if same is not None:  # the same rule as a hand-coded strategy already benched: its result, no second sealed look
         return same
@@ -75,7 +74,7 @@ def result_of(run: dict, minutes_of=None, now_ms: int | None = None, bench_dir: 
     if st["id"] not in {x["id"] for x in tracker.registry()["strategies"]}:  # a hand-coded entry keeps its own file
         bench.write(st, mk, res, bench_dir)
     return _official({"verdict": res["verdict"], "verdict_basis": res["verdict_basis"],
-                      "random_beaten_pct": res["test"]["random_beaten_pct"], "test": res["test"]}, res["full"])
+                      "random_beaten_pct": res["test"]["random_beaten_pct"], "test": res["test"]}, res["full"], res["trades"])
 
 
 RULE_KEYS = ("market", "tf", "tz", "days", "max_trades_per_day", "side", "direction_from", "setup", "entry", "stop",
@@ -97,10 +96,25 @@ def equivalent_code_result(ir: dict, mk: str, bench_dir: Path | None = None) -> 
         return None
     if any(ir.get(k) != proven.get(k) for k in RULE_KEYS) or b.get("version") != str(st["version"]):
         return None
-    return _official(b["public"], (b["baseline"].get("stats") or {}))
+    return _official(b["public"], (b["baseline"].get("stats") or {}), b["baseline"].get("trades"))
 
 
-def _official(pub: dict, full: dict) -> dict:
+TRADE_KEYS = ("entry_ms", "exit_ms", "conf_ms", "side", "entry", "stop", "target", "exit", "exit_kind", "status", "r", "ses", "net_pts")
+
+
+def trades_of(ts: list[dict] | None) -> list[dict]:
+    """Every trade of a run for the panel's full result (net after fees; conf_ms = the signal candle, the story key)."""
+    from bots.tradegenome_sentinel.strategies import tracker
+    out = []
+    for t in ts or []:
+        row = {k: t.get(k) for k in TRADE_KEYS}
+        if row["ses"] is None and row["entry_ms"]:
+            row["ses"] = tracker.session(int(row["entry_ms"]))
+        out.append(row)
+    return out
+
+
+def _official(pub: dict, full: dict, trades: list[dict] | None = None) -> dict:
     t = pub.get("test") or {}
     sec = t.get("second_market")
     return {"trades": int(full.get("trades") or 0), "net_r": full.get("net_r"), "win_pct": full.get("win_pct"),
@@ -108,7 +122,21 @@ def _official(pub: dict, full: dict) -> dict:
             "sealed": {"trades": (t.get("sealed") or {}).get("trades"), "net_r": (t.get("sealed") or {}).get("net_r")},
             "second_market": {"market": sec["market"], "trades": sec["trades"], "net_r": sec["net_r"]} if sec else None,
             "verdict": pub.get("verdict"), "verdict_basis": pub.get("verdict_basis"),
-            "from_ms": t.get("from_ms"), "to_ms": t.get("to_ms")}
+            "from_ms": t.get("from_ms"), "to_ms": t.get("to_ms"), "trade_list": trades_of(trades)}
+
+
+RESULTS = publish.REPO / "storage" / "bot-sentinel" / "strategy-test-runs"
+
+
+def save(run_id: int, res: dict, folder: Path | None = None) -> Path:
+    """Every run's full result kept as run-<id>.json (the panel's "Open the full result": every trade)."""
+    folder = folder or RESULTS
+    folder.mkdir(parents=True, exist_ok=True)
+    p = folder / f"run-{int(run_id)}.json"
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(json.dumps(res), encoding="utf-8")
+    tmp.replace(p)
+    return p
 
 
 def child(run: dict, runner=artisan, **kw) -> dict:
@@ -117,12 +145,8 @@ def child(run: dict, runner=artisan, **kw) -> dict:
         res = result_of(run, **kw)
     except (SystemExit, Exception) as e:  # noqa: BLE001 - the owner sees why on the page
         return runner("fail", str(run["id"]), str(e)[:300] or type(e).__name__)[0]
-    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as fh:
-        json.dump(res, fh)
-    try:
-        return runner("finish", str(run["id"]), fh.name)[0]
-    finally:
-        Path(fh.name).unlink(missing_ok=True)
+    path = save(run["id"], res)
+    return runner("finish", str(run["id"]), str(path))[0]
 
 
 def tick(runner=artisan, spawn=None) -> list[int]:

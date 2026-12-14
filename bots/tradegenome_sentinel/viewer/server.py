@@ -681,8 +681,31 @@ class Handler(BaseHTTPRequestHandler):
         if self.state.profile.key != market:
             return None, f"this rule runs on {market}", 404
         m1 = irpaper.market_minutes(market, datetime.now(timezone.utc))  # the paper runner's own minutes (last 3 days)
-        st = ir_eval.story(ir, m1, int(conf), key=key)
-        return (st, None, 200) if st else (None, "that trade is not in the last 3 days", 404)
+        c = int(conf)
+        if not m1 or c < min(m1) + 86_400_000:  # an older trade (a backtest / test run): the stored minutes of its days
+            rk = ("ir-story", market, key)
+            with STORY_LOCK:
+                hit = STORY_CACHE.get(rk)
+            if hit:
+                return hit["v"]
+            from decimal import Decimal
+            from bots.tradegenome_sentinel.store import db as store_db, instrument_bars
+            day = 86_400_000
+            conn = store_db.connect()
+            try:
+                rows = instrument_bars.minutes(conn, alerts_store.MARKETS[market].pair, c - 2 * day, min(c + 4 * day, int(time.time() * 1000)))
+            finally:
+                conn.close()
+            m1 = {int(t): (Decimal(str(o)), Decimal(str(h)), Decimal(str(lo)), Decimal(str(x))) for t, o, h, lo, x in rows}
+            st = ir_eval.story(ir, m1, c, key=key)
+            v = (st, None, 200) if st else (None, "no trade of this rule has its signal candle there", 404)
+            with STORY_LOCK:
+                for k in [k for k in STORY_CACHE if isinstance(k, tuple) and k and k[0] == "ir-story"][:-20]:
+                    del STORY_CACHE[k]
+                STORY_CACHE[rk] = {"at": time.time(), "v": v}
+            return v
+        st = ir_eval.story(ir, m1, c, key=key)
+        return (st, None, 200) if st else (None, "no trade of this rule has its signal candle there", 404)
 
     def _story_asiabo(self, sid: str):
         """An Asia box breakout day's story (gold): the engine's own day over the alert loop's minutes."""

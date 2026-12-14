@@ -394,6 +394,7 @@ def test_test_now_explore_ends_where_the_sealed_months_begin_and_has_no_verdict(
     w = bench.windows(now)
     assert r["to_ms"] == w["sealed_from"] and r["from_ms"] == w["sealed_from"] - 91 * DAY
     assert r["verdict"] is None and r["sealed"] is None and isinstance(r["trades"], int) and "net_r" in r
+    assert len(r["trade_list"]) == r["trades"] and all({"entry_ms", "conf_ms", "r", "ses", "exit_kind"} <= set(t) for t in r["trade_list"])
 
 
 def test_test_now_official_reports_the_stored_result_and_never_looks_at_the_sealed_months_twice(tmp_path, monkeypatch):
@@ -412,7 +413,7 @@ def test_test_now_official_reports_the_stored_result_and_never_looks_at_the_seal
     r = testruns.result_of(run, bench_dir=bdir)
     assert r == {"trades": 24, "net_r": -7.68, "win_pct": 37.5, "random_beaten_pct": 8.7, "sealed": {"trades": 4, "net_r": -4.0},
                  "second_market": {"market": "xag", "trades": 25, "net_r": -0.52}, "verdict": "did_not_hold_up",
-                 "verdict_basis": "b", "from_ms": 1, "to_ms": 2}
+                 "verdict_basis": "b", "from_ms": 1, "to_ms": 2, "trade_list": []}
     assert st["version"] == "ir21"
 
 

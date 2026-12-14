@@ -262,7 +262,9 @@ def explore(st: dict, market: str, from_ms: int, to_ms: int, minutes_of=load_min
     rr = random_runs(ts, {t: v for t, v in mins.items() if lo <= t < hi}, market, runs) if ts else []
     return {"trades": full["trades"], "net_r": full["net_r"], "win_pct": full["win_pct"],
             "random_beaten_pct": round(100 * sum(x < full["net_r"] for x in rr) / len(rr), 1) if rr else None,
-            "sealed": None, "second_market": None, "verdict": None, "verdict_basis": None, "from_ms": lo, "to_ms": hi}
+            "sealed": None, "second_market": None, "verdict": None, "verdict_basis": None, "from_ms": lo, "to_ms": hi,
+            "trade_list": [{k: t.get(k) for k in ("entry_ms", "exit_ms", "conf_ms", "side", "entry", "stop", "target", "exit", "exit_kind",
+                                              "status", "r", "ses", "net_pts")} for t in ts]}
 
 
 def baseline(st: dict, market: str, res: dict) -> dict:

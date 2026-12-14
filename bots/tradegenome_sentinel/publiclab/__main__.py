@@ -105,6 +105,11 @@ def main(argv: list[str]) -> int:
         from bots.tradegenome_sentinel.publiclab import draft
         print(json.dumps(draft.own(argv[1]), ensure_ascii=False, indent=1, default=str))
         return 0
+    if argv[:1] == ["testrun-backfill"] and len(argv) > 1:  # an earlier run's full result (with every trade), file only
+        from bots.tradegenome_sentinel.publiclab import testruns
+        run = json.loads(argv[1])
+        print(testruns.save(run["id"], testruns.result_of(run)))
+        return 0
     if argv[:1] == ["testrun"] and len(argv) > 1:  # one owner-queued test (the job starts this process)
         from bots.tradegenome_sentinel.publiclab import testruns
         print(json.dumps(testruns.child(json.loads(argv[1])), ensure_ascii=False, default=str))
