@@ -11,3 +11,4 @@ Evidence: 1 trade (too early to judge anything).
 Reason codes: exit_diff (0.02 slippage on the stop market fill).
 Decision: owner rule "as tested" — from 30 Nov FVG is offered only inside 18:00–23:00 IST; keep collecting (≥ 20
 One-click trades before any judgement).
+- 2026-12-14 · Grade study: natgas 1H expansion and crude 4H-with held in both halves but with 9 / 7 trades in half 1 (need 10): no grade yet; crude 4H is the first to recheck (GRADE_STUDY_2026-12-14.md).

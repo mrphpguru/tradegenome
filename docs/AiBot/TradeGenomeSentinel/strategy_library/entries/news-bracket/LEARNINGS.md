@@ -15,3 +15,4 @@ Append-only, dated, never rewritten. One entry per observation: what was seen, t
   silver +21.1R vs +5.9R, p 1.9 %. A coin flip itself profits (long-volatility payoff: big release moves vs a 1.5 ATR
   stop, no target). Decision: keep on paper; judge the direction part on paper vs the same random control. Silver fee
   now from the instrument profile (0.0118 %): silver baseline 28 trades +17.51R.
+- 2026-12-14 · Grade study: 29 / 28 backtest trades on gold / silver, too few to split; no grade yet (GRADE_STUDY_2026-12-14.md).

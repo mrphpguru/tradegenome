@@ -12,3 +12,4 @@ Append-only, dated, never rewritten. One entry per observation: what was seen, t
   against the rule's 31 % +51.9R. Exit time: 18:30 IST +23.3R, 19:30 +25.5R, 20:30 +39.5R, 21:30 +51.9R, 22:30 +58.3R,
   23:30 +48.9R; plateau 21:30–22:30, keep 21:30. Next: with ~30 paper trades, test a pre-declared filter (sells only /
   box width) and 21:30 vs 22:30 on the new days.
+- 2026-12-14 · Grade recipe asiabo|xau (provisional): 4H with · bias with · 1H not compressed — each held in both backtest halves; backtest A 17 +$159, B 83 +$87, C 24 −$30 (strategy_library/GRADE_STUDY_2026-12-14.md).

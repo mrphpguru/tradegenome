@@ -9,3 +9,4 @@ Append-only, dated, never rewritten. One entry per observation: what was seen, t
   silver +2.8R. Weak points: 3M (−4.7R) and 15M (−4.6R) lose; shifting the 5M candle start gives −4.5 to +22R (avg +9.6R);
   crude +7.4R (not above random), natgas −9.3R. Expect ~+1R a month and noisy months. Decision: live on paper, gold only,
   judge after ~30 paper trades (about 7 months at ~4 a month).
+- 2026-12-14 · Grade study: 48 trades, no fact with 10+ a side in both halves; no grade yet (GRADE_STUDY_2026-12-14.md).

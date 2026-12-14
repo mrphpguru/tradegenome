@@ -140,13 +140,33 @@ def test_setup_grade():
     assert G.grade("ema5", "xau", "short", morn, 9.0, wait) == {"grade": "C", "why": "outside its hours · bias WAIT · 1D ↑ 4H ↔ · quiet · liquidity flow not known", "facts": "0/4"}
     assert G.grade("ema5", "xau", "short", morn, 9.0, None)["why"] == "outside its hours · bias not known · trend not known · quiet · liquidity flow not known"
     assert G.grade("ema5", "cl", "short", eve, 0.5, down) is None, "no recipe: nothing borrowed from gold"
-    assert G.grade("trend200", "xau", "short", eve, 15.0, down) is None, "another strategy on gold: its own recipe or none"
+    assert G.grade("emabuy", "xau", "short", eve, 15.0, down) is None, "another strategy on gold: its own recipe or none"
 
 
 def test_every_recipe_uses_known_facts():
     from bots.tradegenome_sentinel.context import setup_grade as G
     for cell, r in G._recipes(G.CONFIG.stat().st_mtime).items():
         assert r.get("facts") and all(f["fact"] in G.CATALOG for f in r["facts"]), cell
+
+
+def test_every_live_strategy_market_has_a_grade_study():
+    """THUMB RULE (owner 10 Dec 2026: "we must implement to all … for every strategy we have and every new one we deploy"):
+    each live strategy × market has a grade recipe, or a dated study that says why none held (config/setup_grades.json
+    `studied`), and its registry conditions carry "grade" (the page table + the drift check). Going live without one fails."""
+    import json
+    from bots.tradegenome_sentinel.context import setup_grade as G
+    from bots.tradegenome_sentinel.strategies import tracker
+    cfg = json.loads(G.CONFIG.read_text(encoding="utf-8"))
+    done = set(cfg["recipes"]) | set(cfg.get("studied") or {})
+    for st in tracker.registry()["strategies"]:
+        for mk, ms in st["markets"].items():
+            if ms.get("status") != "live":
+                continue
+            assert f"{st['engine']}|{mk}" in done, f"{st['id']} on {mk}: live without a grade study (doc 81 §4 step 5)"
+            if st["engine"] != "rsi5232":
+                assert "grade" in (st.get("conditions") or []), st["id"]
+    for cell, s in (cfg.get("studied") or {}).items():
+        assert s.get("day") and s.get("why"), cell
 
 
 def test_fvg_buy_sell_words_are_read_as_long_short(monkeypatch, tmp_path):
