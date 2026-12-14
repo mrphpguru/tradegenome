@@ -54,6 +54,10 @@ Answer one JSON object:
      "question": what the video leaves open, "options": 2-4 values (the one you put in ir first), "mark": "m:ss"}};
   "marks": {{ir part path (e.g. "setup[0]", "entry") -> video time "m:ss" where it is said or shown}};
   "not_fitting": rules from the video that no block can say, in plain words (empty when everything fits).
+A step has EITHER "window": {{"from": "HH:MM", "to": "HH:MM"}} OR "within_bars": n beside "block" (never inside window).
+Never force a rule into a block that only looks similar: if a block would change what the video says (for example a box
+over the whole day for a two-candle pattern, or a stop the video does not use), keep the closest honest ir AND write the
+video's own rule in not_fitting. Every exit the video names (time, target, stop) belongs in ir.
 If the video gives no rules a person could follow (no entry, stop or exit), still fill ir with your best reading, and
 list what is missing in not_fitting. Plain English, no hype words."""
 
