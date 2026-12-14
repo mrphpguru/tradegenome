@@ -14,7 +14,7 @@ enum LabDraftStatus: string
         return match ($this) {
             self::Pending => 'Waiting for your OK',
             self::NeedsPerson => 'Needs a person',
-            self::Approved => 'Approved, tested next night',
+            self::Approved => 'Approved',
             self::Rejected => 'Not testable as written',
         };
     }

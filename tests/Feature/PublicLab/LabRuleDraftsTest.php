@@ -131,11 +131,11 @@ class LabRuleDraftsTest extends TestCase
             ->assertSee('Request #12')->assertSee('Waiting for your OK')
             ->assertSee('Trade the London open in the Asia trend after a pullback.')
             ->assertSee('Pullback in 07:00–08:00 London')->assertSee("AI's choice", false)->assertSee('▶ 6:12')
-            ->assertSee('Approve and test tonight');
+            ->assertSee('✓ Approve');
 
         Livewire::actingAs($owner)->test(LabRequests::class, ['draftId' => $d->id])
             ->call('pick', 0, 2)->assertSee('Target: the video says')
-            ->call('decide', 'approve')->assertHasNoErrors()->assertSee('approved. It is tested the next night.');
+            ->call('decide', 'approve')->assertHasNoErrors()->assertSee('approved. Test it now below; otherwise the nightly run tests it.');
 
         $d->refresh();
         $this->assertSame(LabDraftStatus::Approved, $d->status);
@@ -153,7 +153,7 @@ class LabRuleDraftsTest extends TestCase
 
         Livewire::actingAs($owner)->test(LabRequests::class, ['draftId' => $d->id])
             ->call('edit')->set('irJson', json_encode($ir))->call('saveEdit')
-            ->assertSee('target.params.level: is required for this choice')->assertDontSee('Approve and test tonight');
+            ->assertSee('target.params.level: is required for this choice')->assertDontSee('✓ Approve');
         $this->assertSame(LabDraftStatus::NeedsPerson, $d->fresh()->status);
     }
 

@@ -1,0 +1,82 @@
+<?php
+
+namespace App\Domain\Strategy\Actions;
+
+use App\Domain\Strategy\Enums\TestRunStatus;
+use App\Domain\Strategy\Models\StrategyTestRun;
+use App\Domain\Strategy\Models\StrategyVersion;
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use InvalidArgumentException;
+
+/**
+ * The owner's "Test now" (mockup 115): queues one bench run of a stored rule version for Sentinel on the T40.
+ * "all" is the official test (whole window, sealed last 2 months, verdict) and runs once per version and market, so
+ * the sealed months stay a one-shot test. Shorter periods are explore runs: Sentinel ends them where the sealed
+ * months begin and they never give a verdict. The window and the sealed rule are worked out by the bench (doc 113).
+ */
+final class QueueTestRun
+{
+    /** Markets the bench has data for (CoinDCX 1-minute candles, doc 113) => [name, default second market]. */
+    public const MARKETS = [
+        'xau' => ['Gold', 'xag'],
+        'xag' => ['Silver', 'xau'],
+        'cl' => ['Crude oil', 'ng'],
+        'ng' => ['Natural gas', 'cl'],
+    ];
+
+    public const PERIODS = [
+        'all' => 'All our data (official verdict)',
+        '3m' => '3 months before the sealed part (explore)',
+        '6m' => '6 months before the sealed part (explore)',
+        'custom' => 'Custom dates (explore)',
+    ];
+
+    public function __invoke(StrategyVersion $version, string $market, string $period, ?User $by = null,
+        ?string $from = null, ?string $to = null): StrategyTestRun
+    {
+        if (! is_array($version->ir) || ! $version->ir_hash) {
+            throw new InvalidArgumentException('This version has no rule blocks to test.');
+        }
+        if (! isset(self::MARKETS[$market])) {
+            throw new InvalidArgumentException('We have no test data for that market yet.');
+        }
+        if (! isset(self::PERIODS[$period])) {
+            throw new InvalidArgumentException('Pick a test period.');
+        }
+        $official = $period === 'all';
+        if ($official && StrategyTestRun::where('strategy_version_id', $version->id)->where('market', $market)
+            ->where('kind', StrategyTestRun::OFFICIAL)->where('status', '!=', TestRunStatus::Failed->value)->exists()) {
+            throw new InvalidArgumentException('The official test of this version on '.self::MARKETS[$market][0]
+                .' has already run. It runs once, so the sealed months stay unseen; change the rule as a new version to test again.');
+        }
+        if (StrategyTestRun::where('strategy_version_id', $version->id)
+            ->whereIn('status', [TestRunStatus::Queued->value, TestRunStatus::Running->value])->count() >= 3) {
+            throw new InvalidArgumentException('Three tests of this version are already waiting. Let them finish first.');
+        }
+        [$fromDate, $toDate] = [null, null];
+        if ($period === 'custom') {
+            try {
+                $fromDate = CarbonImmutable::createFromFormat('!Y-m-d', (string) $from);
+                $toDate = CarbonImmutable::createFromFormat('!Y-m-d', (string) $to);
+            } catch (\Throwable) {
+                throw new InvalidArgumentException('Give both dates for a custom test.');
+            }
+            if (! $fromDate || ! $toDate || $fromDate->gte($toDate)) {
+                throw new InvalidArgumentException('The start date must be before the end date.');
+            }
+        }
+
+        return StrategyTestRun::create([
+            'strategy_version_id' => $version->id,
+            'market' => $market,
+            'second_market' => $official ? self::MARKETS[$market][1] : null,
+            'period' => $period,
+            'kind' => $official ? StrategyTestRun::OFFICIAL : StrategyTestRun::EXPLORE,
+            'from_date' => $fromDate,
+            'to_date' => $toDate,
+            'status' => TestRunStatus::Queued,
+            'requested_by' => $by?->id,
+        ]);
+    }
+}

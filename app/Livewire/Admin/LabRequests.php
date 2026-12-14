@@ -8,6 +8,9 @@ use App\Domain\PublicLab\Enums\LabRequestStatus;
 use App\Domain\PublicLab\Models\LabRuleDraft;
 use App\Domain\PublicLab\Repositories\Contracts\LabEngagementRepository;
 use App\Domain\PublicLab\Repositories\Contracts\LabSnapshotRepository;
+use App\Domain\Strategy\Actions\QueueTestRun;
+use App\Domain\Strategy\Enums\TestRunStatus;
+use App\Domain\Strategy\Models\StrategyTestRun;
 use App\Domain\StrategyCompiler\Blocks\IrRenderer;
 use InvalidArgumentException;
 use Livewire\Attributes\Layout;
@@ -18,6 +21,8 @@ use Livewire\Component;
  * The owner's test-request queue (doc 111 §10.14, owner 13 Dec 2026): move a request along and, once tested, point it
  * at the published strategy page so that page says "tested because N of you asked". Rule drafts (SB-3, mockup 114): the
  * AI's reading of a requested video as rule blocks, which the owner approves, changes or declines here or on Telegram.
+ * Once approved, the same card is the strategy's control panel (mockup 115): stage bar, Test now with a period, the
+ * test runs and their result, and the history of every decision.
  */
 #[Layout('components.app-layout')]
 class LabRequests extends Component
@@ -36,10 +41,28 @@ class LabRequests extends Component
 
     public string $note = '';
 
+    public string $testMarket = '';
+
+    public string $testPeriod = 'all';
+
+    public string $testFrom = '';
+
+    public string $testTo = '';
+
+    public function testNow(QueueTestRun $queue): void
+    {
+        $version = $this->current()?->version ?? abort(404);
+        $market = $this->testMarket ?: ($version->ir['market'] ?? '');
+        $this->run(fn () => $queue($version, $market, $this->testPeriod, auth()->user(), $this->testFrom ?: null, $this->testTo ?: null),
+            'Test queued: '.(QueueTestRun::MARKETS[$market][0] ?? $market).', '.lcfirst(QueueTestRun::PERIODS[$this->testPeriod] ?? '').'. The T40 picks it up within a minute or two.');
+    }
+
     public function openDraft(int $id): void
     {
         $this->draftId = $id;
         $this->editing = false;
+        $this->testMarket = '';
+        $this->testPeriod = 'all';
         $this->resetErrorBag();
     }
 
@@ -81,7 +104,7 @@ class LabRequests extends Component
             'needs_person' => $decide->decline($draft, LabDraftStatus::NeedsPerson, auth()->user(), $note),
             default => abort(422),
         }, 'Draft #'.$draft->id.': '.match ($decision) {
-            'approve' => 'approved. It is tested the next night.',
+            'approve' => 'approved. Test it now below; otherwise the nightly run tests it.',
             'reject' => 'marked not testable as written.',
             default => 'marked as needing a person.',
         });
@@ -147,13 +170,45 @@ class LabRequests extends Component
         $drafts = LabRuleDraft::query()->latest('id')->limit(30)->get();
         $draft = $this->current() ?? $drafts->first(fn ($d) => in_array($d->status, [LabDraftStatus::Pending, LabDraftStatus::NeedsPerson], true));
         $this->draftId = $draft?->id;
+        $version = $draft?->status === LabDraftStatus::Approved ? $draft->version : null;
+        $runs = $version ? StrategyTestRun::with('requester')->where('strategy_version_id', $version->id)->latest('id')->limit(20)->get() : collect();
+        $official = $runs->first(fn ($r) => $r->isOfficial() && $r->status === TestRunStatus::Done);
 
         return view('livewire.admin.lab-requests', [
             'drafts' => $drafts,
             'draft' => $draft,
             'lines' => $draft && $draft->errors === [] && is_array($draft->ir) ? $this->keyed($renderer->lines($draft->ir), $draft) : [],
+            'version' => $version,
+            'runs' => $runs,
+            'official' => $official,
+            'stage' => ! $draft ? 0 : ($version ? ($official ? 3 : 2) : 1),
+            'history' => $draft ? $this->history($draft, $runs) : [],
+            'markets' => QueueTestRun::MARKETS,
+            'periods' => QueueTestRun::PERIODS,
             'requests' => $lab->allRequests(),
             'strategies' => collect($snapshots->strategies())->mapWithKeys(fn ($s) => [$s->key() => $s->name.' · '.$s->marketLabel()])->sort()->all(),
         ]);
+    }
+
+    /** Every decision on this strategy, newest first: who and when (mockup 115 "History"). */
+    private function history(LabRuleDraft $draft, $runs): array
+    {
+        $out = [['at' => $draft->created_at, 'who' => 'AI', 'what' => 'Draft from '.($draft->source_url ? 'the video' : 'the request')]];
+        if ($draft->decided_at || $draft->status === LabDraftStatus::NeedsPerson) {
+            $out[] = ['at' => $draft->decided_at ?? $draft->updated_at, 'who' => $draft->decided_by ? (\App\Models\User::find($draft->decided_by)?->name ?? 'Owner') : 'Telegram',
+                'what' => match ($draft->status) {
+                    LabDraftStatus::Approved => 'Approved version '.($draft->version?->version_number ?? ''),
+                    LabDraftStatus::Rejected => 'Not testable as written',
+                    default => 'Needs a person',
+                }];
+        }
+        foreach ($runs as $r) {
+            $out[] = ['at' => $r->created_at, 'who' => $r->requester?->name ?? 'Owner',
+                'what' => 'Test now, '.(QueueTestRun::MARKETS[$r->market][0] ?? $r->market).', '.($r->isOfficial() ? 'all data' : ($r->period === 'custom' ? 'custom dates' : $r->period.' explore'))
+                    .match ($r->status) { TestRunStatus::Done => ' → '.str_replace('-', '−', number_format((float) ($r->result['net_r'] ?? 0), 1)).' R on '.($r->result['trades'] ?? 0).' trades', TestRunStatus::Failed => ' → failed', default => '' }];
+        }
+        usort($out, fn ($a, $b) => $b['at'] <=> $a['at']);
+
+        return $out;
     }
 }

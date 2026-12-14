@@ -75,6 +75,26 @@ params, which is also what "Still fails if…" uses).
 5. **Identity**: the Sentinel registry entry points at `ir_version_id` + content hash. A stored version's IR is never
    changed; an edit is a new version, so the bench's one-shot sealed months key on that version.
 
+## 4c · Strategy control panel, phase 1: Test now (mockup 115, owner 14 Dec 2026 "Ok do let me see")
+
+An approved draft's card on Strategies › Ideas and rule drafts is the strategy's control panel: stage bar (Draft →
+Approved → Backtest → Paper → Live alerts → One-click → Auto, doc 101 stages), **Test now** with a period and market,
+the test runs table, the result, and the history of every decision. Phase 1 = Test now; paper, live alerts,
+One-click and Auto follow in that order (paper needs Sentinel's live runner for block rules).
+
+- Record: table `strategy_test_runs` (Laravel migration 2026_12_14_140000), model `App\Domain\Strategy\Models\StrategyTestRun`,
+  actions `QueueTestRun` (owner) and `RecordTestRun` (Sentinel's write-back).
+- Periods: `all` = the **official** test (bench's whole window, sealed last 61 days, 1,000 random runs, second market;
+  gives the verdict), once per version × market (a failed run may be queued again). `3m` / `6m` / `custom` = **explore**:
+  Sentinel ends the window where the sealed part begins (the bench owns the sealed rule), never a verdict
+  (`RecordTestRun` nulls it). Markets: xau, xag, cl, ng (CoinDCX data from Jan 2026; 1 year possible from Jan 2027).
+- Sentinel's door (never writes tables): `php artisan strategy:test-runs due` → JSON list {id, version_id, ir_key,
+  ir_hash, ir_file, market, second_market, kind, period, from, to}; `start <id>`; `finish <id> <result.json>`;
+  `fail <id> <reason>`. Result JSON: {trades, net_r, win_pct, random_beaten_pct, sealed {trades, net_r},
+  second_market {market, trades, net_r}, verdict, verdict_basis, from_ms, to_ms}; trades and net_r required.
+  If the nightly run already benched the version, the official run reports that same result (no second sealed run).
+- The page polls every 10 s while a run waits or runs.
+
 ## 5 · Order of work
 
 1. IR v1 schema + 10 blocks + validator + plain-words renderer, with SB-1 §11 strategies as acceptance tests (Laravel).

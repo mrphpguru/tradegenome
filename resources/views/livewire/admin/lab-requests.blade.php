@@ -7,6 +7,11 @@
     $draftPill = ['pending' => 'bg-amber-50 text-amber-800', 'needs_person' => 'bg-rose-50 text-rose-700', 'approved' => 'bg-emerald-50 text-emerald-700', 'rejected' => 'bg-slate-100 text-slate-700'];
     $btnOk = 'inline-flex min-h-9 items-center rounded-xl bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-700';
     $open = $draft && in_array($draft->status->value, ['pending', 'needs_person'], true);
+    $stepNames = ['Draft', 'Approved', 'Backtest', 'Paper', 'Live: alerts', 'One-click', 'Auto'];
+    $runPill = ['queued' => 'bg-slate-100 text-slate-700', 'running' => 'bg-primary-50 text-primary-700', 'done' => 'bg-emerald-50 text-emerald-700', 'failed' => 'bg-rose-50 text-rose-700'];
+    $verdictTone = fn ($c) => match ($c) { 'held_up' => 'bg-emerald-50 text-emerald-700', 'did_not_hold_up' => 'bg-rose-50 text-rose-700', default => 'bg-amber-50 text-amber-800' };
+    $ist = fn ($t) => $t?->timezone('Asia/Kolkata')->format('j M, g:i A');
+    $r1 = fn ($v) => $v === null ? '—' : (($v > 0 ? '+' : ($v < 0 ? '−' : '')).number_format(abs((float) $v), 1));
 @endphp
 
 <div class="space-y-6">
@@ -55,6 +60,14 @@
                     </x-modal>
                 @endif
                 <div class="space-y-4 px-5 py-4">
+                    @if ($draft->status->value !== 'rejected')
+                        <ol class="flex gap-1.5 overflow-x-auto pb-1 text-xs" aria-label="Stage">
+                            @foreach ($stepNames as $i => $name)
+                                @php $n = $i + 1; $isDone = $n <= $stage; $isNow = $n === $stage + 1; @endphp
+                                <li class="shrink-0 whitespace-nowrap rounded-lg border px-2.5 py-1 font-medium {{ $isDone ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : ($isNow ? 'border-primary-300 bg-primary-50 text-primary-700' : 'border-slate-200 text-slate-500') }}" @if ($isNow) aria-current="step" @endif>{{ $isDone ? '✓' : $n }} {{ $name }}@if ($n === 2 && $version) {{ $version->version_number }}@endif</li>
+                            @endforeach
+                        </ol>
+                    @endif
                     @if ($draft->source_url)
                         <p class="text-sm text-slate-500">▶ <a href="{{ $draft->source_url }}" target="_blank" rel="noopener nofollow" class="break-all font-medium text-primary-600 hover:text-primary-700">{{ $draft->ir['name'] ?? $draft->source_url }}</a>@if ($draft->ir['source']['creator'] ?? null) · {{ $draft->ir['source']['creator'] }}@endif</p>
                     @endif
@@ -126,7 +139,7 @@
                             <input id="draft-note" type="text" wire:model="note" placeholder="Note (optional): why" class="{{ $input }} w-full sm:max-w-md">
                             <div class="flex flex-wrap gap-2">
                                 @if ($draft->status->value === 'pending')
-                                    <button type="button" class="{{ $btnOk }}" wire:click="decide('approve')">✓ Approve and test tonight</button>
+                                    <button type="button" class="{{ $btnOk }}" wire:click="decide('approve')">✓ Approve</button>
                                 @endif
                                 @unless ($editing)<button type="button" class="{{ $btn }}" wire:click="edit">✎ Change a block</button>@endunless
                                 @if ($draft->status->value === 'pending')
@@ -138,6 +151,7 @@
                         </div>
                     @elseif ($draft->status->value === 'approved' && $draft->version)
                         <p class="border-t border-slate-100 pt-4 text-sm text-slate-500">Stored as {{ $draft->version->strategy?->name }} version {{ $draft->version->version_number }}{{ $draft->decided_at ? ', '.$draft->decided_at->timezone('Asia/Kolkata')->format('j M, g:i A').' IST' : '' }}.{{ $draft->note ? ' Note: '.$draft->note : '' }}</p>
+                        @include('livewire.admin.partials.strategy-control-panel')
                     @elseif ($draft->note)
                         <p class="border-t border-slate-100 pt-4 text-sm text-slate-500">Note: {{ $draft->note }}</p>
                     @endif
