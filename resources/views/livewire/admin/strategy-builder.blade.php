@@ -1,0 +1,254 @@
+@php
+    $card = 'overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm';
+    $head = 'flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/50 px-5 py-3';
+    $btn = 'inline-flex min-h-9 items-center rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50';
+    $btnMain = 'inline-flex min-h-9 items-center rounded-xl bg-primary-600 px-3 py-1.5 text-sm font-medium text-white shadow-sm transition hover:bg-primary-700';
+    $iconBtn = 'inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-sm text-slate-600 transition hover:bg-slate-50 disabled:opacity-40';
+    $input = 'min-h-9 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-primary-500 focus:ring-primary-500';
+    $lbl = 'text-xs text-slate-500';
+    $draftPill = ['pending' => 'bg-amber-50 text-amber-800', 'needs_person' => 'bg-rose-50 text-rose-700', 'approved' => 'bg-emerald-50 text-emerald-700', 'rejected' => 'bg-slate-100 text-slate-700'];
+    $setup = $ir['setup'] ?? [];
+    $all = count($setup);
+    $dirSteps = collect($setup)->filter(fn ($st) => in_array('direction', $blocks[$st['block']]['outputs'] ?? [], true));
+    $shown = fn (string $block, string $p, array $params) => ! in_array($p, (\App\Domain\StrategyCompiler\Blocks\IrValidator::CONDITIONAL[$block][1] ?? []), true)
+        || \App\Domain\StrategyCompiler\Blocks\IrValidator::needed($block, $params) === $p;
+    $optsFor = fn (array $s, int $before, bool $whole) => in_array($s['type'], ['ref', 'level'], true) ? $refs($before, $s['needs'] ?? [], $whole) : [];
+    $decided = $draft && in_array($draft->status->value, ['approved', 'rejected'], true);
+@endphp
+
+<div class="space-y-6">
+    <div>
+        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary-600">Strategies</p>
+        <h1 class="mt-1 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">{{ $draft ? 'Change a rule' : 'Build a strategy' }}</h1>
+        <p class="mt-1 max-w-2xl text-sm text-slate-500">Pick the steps from the dropdowns and fill the numbers. The plain words and the checks update as you go. Saving makes a rule draft; then Approve, Test now and Paper work as for any draft.</p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+        <label for="start" class="text-sm text-slate-600">Start from</label>
+        <select id="start" wire:model.live="start" class="{{ $input }} pr-8">
+            <option value="">Choose…</option>
+            <option value="blank">Blank</option>
+            <option value="sample">Example: London pullback</option>
+            @foreach ($drafts as $d)
+                <option value="draft:{{ $d->id }}">Draft #{{ $d->id }} · {{ \Illuminate\Support\Str::limit($d->summary ?: ($d->ir['name'] ?? 'rule'), 48) }}</option>
+            @endforeach
+        </select>
+        @if ($draft)
+            <span class="inline-flex items-center gap-1.5 text-xs text-slate-500">
+                Draft #{{ $draft->id }}
+                <span class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium {{ $draftPill[$draft->status->value] }}">{{ $draft->status->label() }}</span>
+                @if ($decided) · saving makes a new draft; this one stays as it is @endif
+            </span>
+        @endif
+    </div>
+
+    {{-- Market and time --}}
+    <section class="{{ $card }}" aria-labelledby="mk-h">
+        <div class="{{ $head }}"><h2 id="mk-h" class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Market and time</h2></div>
+        <div class="flex flex-wrap items-end gap-4 px-5 py-4">
+            <div class="flex min-w-0 grow flex-col gap-1 sm:grow-0">
+                <label for="f-name" class="{{ $lbl }}">Name</label>
+                <input id="f-name" type="text" wire:model.live.blur="ir.name" maxlength="80" placeholder="e.g. Traffic light breakout" class="{{ $input }} w-full sm:w-72">
+            </div>
+            <div class="flex flex-col gap-1">
+                <label for="f-market" class="{{ $lbl }}">Market</label>
+                <select id="f-market" wire:model.live="ir.market" class="{{ $input }} pr-8">
+                    @foreach ($markets as $k => $m)<option value="{{ $k }}">{{ $m }} (CoinDCX)</option>@endforeach
+                </select>
+            </div>
+            <div class="flex flex-col gap-1">
+                <label for="f-tf" class="{{ $lbl }}">Chart</label>
+                <select id="f-tf" wire:model.live="ir.tf" class="{{ $input }} pr-8">
+                    @foreach ($timeframes as $tf)<option value="{{ $tf }}">{{ strtoupper($tf) }}</option>@endforeach
+                </select>
+            </div>
+            <div class="flex flex-col gap-1">
+                <label for="f-tz" class="{{ $lbl }}">Times in</label>
+                <select id="f-tz" wire:model.live="ir.tz" class="{{ $input }} pr-8">
+                    @foreach ($zones as $z => $zl)<option value="{{ $z }}">{{ $zl }}</option>@endforeach
+                    @unless (isset($zones[$ir['tz'] ?? '']))<option value="{{ $ir['tz'] }}">{{ $ir['tz'] }}</option>@endunless
+                </select>
+            </div>
+            <div class="flex flex-col gap-1">
+                <label for="f-max" class="{{ $lbl }}">Trades a day, at most</label>
+                <input id="f-max" type="number" min="1" max="20" wire:model.live.blur="ir.max_trades_per_day" class="{{ $input }} w-24 font-mono tabular-nums">
+            </div>
+            <div class="flex flex-col gap-1">
+                <span class="{{ $lbl }}" id="days-l">Days</span>
+                <div class="flex flex-wrap gap-1" role="group" aria-labelledby="days-l">
+                    @foreach ($days as $dname)
+                        <label class="inline-flex min-h-9 items-center gap-1 rounded-xl border border-slate-200 bg-white px-2 text-sm text-slate-700">
+                            <input type="checkbox" value="{{ $dname }}" wire:model.live="ir.days" class="tg-check">{{ ucfirst($dname) }}
+                        </label>
+                    @endforeach
+                </div>
+            </div>
+            <div class="flex flex-col gap-1">
+                <label for="f-side" class="{{ $lbl }}">Trades</label>
+                <select id="f-side" wire:model.live="ir.side" class="{{ $input }} pr-8">
+                    <option value="both">Buys and sells</option>
+                    <option value="long">Buys only</option>
+                    <option value="short">Sells only</option>
+                </select>
+            </div>
+            @if (($ir['side'] ?? 'both') === 'both')
+                <div class="flex flex-col gap-1">
+                    <label for="f-dir" class="{{ $lbl }}">Buy or sell decided by</label>
+                    <select id="f-dir" wire:model.live="ir.direction_from" class="{{ $input }} pr-8">
+                        <option value="">Pick a step…</option>
+                        @foreach ($dirSteps as $n => $st)<option value="{{ $st['id'] }}">Step {{ $n + 1 }} · {{ $blocks[$st['block']]['label'] }}</option>@endforeach
+                    </select>
+                </div>
+            @endif
+        </div>
+    </section>
+
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div class="min-w-0 space-y-6">
+            {{-- Steps --}}
+            <section class="{{ $card }}" aria-labelledby="steps-h">
+                <div class="{{ $head }}">
+                    <h2 id="steps-h" class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Steps</h2>
+                    <span class="text-xs text-slate-500">in order: each step waits for the one before</span>
+                </div>
+                <ol class="divide-y divide-slate-100">
+                    @forelse ($setup as $i => $st)
+                        @php $def = $blocks[$st['block']] ?? null; @endphp
+                        <li class="space-y-3 px-5 py-4" wire:key="step-{{ $st['id'] }}">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <p class="text-sm font-semibold text-slate-900">{{ $i + 1 }} · {{ $def['label'] ?? $st['block'] }}</p>
+                                <div class="flex gap-1.5">
+                                    <button type="button" class="{{ $iconBtn }}" wire:click="moveStep({{ $i }}, -1)" @disabled($i === 0) aria-label="Move step {{ $i + 1 }} up">↑</button>
+                                    <button type="button" class="{{ $iconBtn }}" wire:click="moveStep({{ $i }}, 1)" @disabled($i === $all - 1) aria-label="Move step {{ $i + 1 }} down">↓</button>
+                                    <button type="button" class="{{ $iconBtn }}" wire:click="removeStep({{ $i }})" wire:confirm="Remove step {{ $i + 1 }}?" aria-label="Remove step {{ $i + 1 }}">✕</button>
+                                </div>
+                            </div>
+                            @if ($def)
+                                @if ($def['needs_window'] ?? false)
+                                    <div class="flex flex-wrap items-end gap-3">
+                                        @if ($def['kind'] === 'event' && $i > 0)
+                                            <div class="flex flex-col gap-1">
+                                                <span class="{{ $lbl }}">When</span>
+                                                <div class="inline-flex overflow-hidden rounded-xl border border-slate-200 text-sm">
+                                                    <button type="button" wire:click="timing({{ $i }}, 'window')" @class(['min-h-9 px-3', 'bg-primary-600 text-white' => isset($st['window']), 'bg-white text-slate-700' => ! isset($st['window'])])>Between times</button>
+                                                    <button type="button" wire:click="timing({{ $i }}, 'within')" @class(['min-h-9 px-3', 'bg-primary-600 text-white' => isset($st['within_bars']), 'bg-white text-slate-700' => ! isset($st['within_bars'])])>Within N candles</button>
+                                                </div>
+                                            </div>
+                                        @endif
+                                        @if (isset($st['within_bars']))
+                                            <div class="flex flex-col gap-1">
+                                                <label for="f-wb-{{ $i }}" class="{{ $lbl }}">within, candles of step {{ $i }}</label>
+                                                <input id="f-wb-{{ $i }}" type="number" min="1" max="500" wire:model.live.blur="ir.setup.{{ $i }}.within_bars" class="{{ $input }} w-24 font-mono tabular-nums">
+                                            </div>
+                                        @else
+                                            <div class="flex flex-col gap-1">
+                                                <label for="f-wf-{{ $i }}" class="{{ $lbl }}">from</label>
+                                                <input id="f-wf-{{ $i }}" type="time" wire:model.live.blur="ir.setup.{{ $i }}.window.from" class="{{ $input }} w-32">
+                                            </div>
+                                            <div class="flex flex-col gap-1">
+                                                <label for="f-wt-{{ $i }}" class="{{ $lbl }}">to</label>
+                                                <input id="f-wt-{{ $i }}" type="time" wire:model.live.blur="ir.setup.{{ $i }}.window.to" class="{{ $input }} w-32">
+                                            </div>
+                                        @endif
+                                    </div>
+                                @endif
+                                <div class="flex flex-wrap items-end gap-3">
+                                    @foreach ($def['params'] as $p => $s)
+                                        @include('livewire.admin.partials.builder-param', ['path' => "ir.setup.$i.params.$p", 'opts' => $optsFor($s, $i, true)])
+                                    @endforeach
+                                </div>
+                            @endif
+                        </li>
+                    @empty
+                        <li class="px-5 py-6 text-sm text-slate-500">No steps yet. Add the first one below, or start from the example.</li>
+                    @endforelse
+                </ol>
+                @if ($all < 8)
+                    <div class="flex flex-wrap items-center gap-2 border-t border-slate-100 px-5 py-3">
+                        <span class="text-sm text-slate-600">+ Add a step:</span>
+                        @foreach ($setupBlocks as $name => $b)
+                            <button type="button" class="{{ $btn }}" wire:click="addStep('{{ $name }}')">{{ $b['label'] }}</button>
+                        @endforeach
+                    </div>
+                @endif
+            </section>
+
+            {{-- Trade --}}
+            <section class="{{ $card }}" aria-labelledby="trade-h">
+                <div class="{{ $head }}"><h2 id="trade-h" class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Trade</h2></div>
+                <div class="divide-y divide-slate-100">
+                    @foreach (['entry' => 'Entry', 'stop' => 'Stop', 'target' => 'Target'] as $part => $title)
+                        @php $b = $ir[$part]; $def = $blocks[$b['block']]; @endphp
+                        <div class="flex flex-wrap items-end gap-3 px-5 py-4">
+                            <p class="w-16 shrink-0 pb-2 text-sm font-semibold text-slate-900">{{ $title }}</p>
+                            @foreach ($def['params'] as $p => $s)
+                                @if ($shown($b['block'], $p, $b['params'] ?? []))
+                                    @include('livewire.admin.partials.builder-param', ['path' => "ir.$part.params.$p", 'opts' => $optsFor($s, $all, false)])
+                                @endif
+                            @endforeach
+                        </div>
+                    @endforeach
+                    @foreach (['manage' => 'Manage', 'exit' => 'Exit'] as $part => $title)
+                        @foreach ($ir[$part] ?? [] as $k => $b)
+                            @php $def = $blocks[$b['block']]; @endphp
+                            <div class="flex flex-wrap items-end gap-3 px-5 py-4" wire:key="{{ $part }}-{{ $k }}">
+                                <p class="w-16 shrink-0 pb-2 text-sm font-semibold text-slate-900">{{ $title }}</p>
+                                @foreach ($def['params'] as $p => $s)
+                                    @if ($shown($b['block'], $p, $b['params'] ?? []))
+                                        @include('livewire.admin.partials.builder-param', ['path' => "ir.$part.$k.params.$p", 'opts' => $optsFor($s, $all, false)])
+                                    @endif
+                                @endforeach
+                                <button type="button" class="{{ $iconBtn }}" wire:click="removePart('{{ $part }}', {{ $k }})" aria-label="Remove this {{ strtolower($title) }} rule">✕</button>
+                            </div>
+                        @endforeach
+                    @endforeach
+                    <div class="flex flex-wrap gap-2 px-5 py-3">
+                        @if (count($ir['manage'] ?? []) < 4)<button type="button" class="{{ $btn }}" wire:click="addPart('manage')">+ Manage the open trade</button>@endif
+                        @if (count($ir['exit'] ?? []) < 2)<button type="button" class="{{ $btn }}" wire:click="addPart('exit')">+ Exit at a time</button>@endif
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        {{-- Plain words and checks --}}
+        <aside class="min-w-0 space-y-6 lg:sticky lg:top-4 lg:self-start">
+            <section class="{{ $card }}" aria-labelledby="words-h">
+                <div class="{{ $head }}"><h2 id="words-h" class="text-sm font-semibold text-slate-900">In plain words</h2></div>
+                <div class="px-5 py-4">
+                    @if ($lines === [])
+                        <p class="text-sm text-slate-500">The rule reads here once it has a step.</p>
+                    @else
+                        <dl class="space-y-2 text-sm">
+                            @foreach ($lines as $l)
+                                <div><dt class="font-medium text-slate-900">{{ $l['label'] }}</dt><dd class="text-slate-600">{{ $l['text'] }}</dd></div>
+                            @endforeach
+                        </dl>
+                    @endif
+                </div>
+            </section>
+            <section class="{{ $card }}" aria-labelledby="checks-h">
+                <div class="{{ $head }}">
+                    <h2 id="checks-h" class="text-sm font-semibold text-slate-900">Checks</h2>
+                    @if ($checks === [])
+                        <span class="inline-flex items-center rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">Ready to test</span>
+                    @else
+                        <span class="inline-flex items-center rounded-md bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">{{ count($checks) }} to fix</span>
+                    @endif
+                </div>
+                <div class="px-5 py-4">
+                    @if ($checks === [])
+                        <p class="text-sm text-slate-600">Every step fits the rule blocks. Save, then Approve and Test now on the drafts page.</p>
+                    @else
+                        <ul class="space-y-1.5 text-sm text-slate-700">
+                            @foreach ($checks as $c)<li class="break-words">✗ {{ $c }}</li>@endforeach
+                        </ul>
+                    @endif
+                </div>
+            </section>
+            <div class="space-y-2">
+                <button type="button" class="{{ $btnMain }} w-full justify-center" wire:click="save">{{ $draft && ! $decided ? 'Save changes to draft #'.$draft->id : 'Save as a new draft' }}</button>
+                <p class="text-xs text-slate-500">A draft with checks to fix is kept as “Needs a person” until they are fixed. Nothing is tested until you approve it.</p>
+            </div>
+        </aside>
+    </div>
+</div>

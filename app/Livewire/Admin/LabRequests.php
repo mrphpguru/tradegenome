@@ -40,10 +40,6 @@ class LabRequests extends Component
     #[Url(as: 'draft')]
     public ?int $draftId = null;
 
-    public bool $editing = false;
-
-    public string $irJson = '';
-
     public string $note = '';
 
     public string $testMarket = '';
@@ -65,7 +61,6 @@ class LabRequests extends Component
     public function openDraft(int $id): void
     {
         $this->draftId = $id;
-        $this->editing = false;
         $this->testMarket = '';
         $this->testPeriod = 'all';
         $this->resetErrorBag();
@@ -76,27 +71,6 @@ class LabRequests extends Component
         $draft = $this->current() ?? abort(404);
         $c = $draft->choices[$choice] ?? abort(422);
         $this->run(fn () => $decide->change($draft, $c['at'], $c['options'][$option] ?? abort(422)), 'Changed: '.$c['question']);
-    }
-
-    public function edit(): void
-    {
-        $draft = $this->current() ?? abort(404);
-        $this->irJson = json_encode($draft->ir, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-        $this->editing = true;
-    }
-
-    public function saveEdit(DecideRuleDraft $decide): void
-    {
-        $draft = $this->current() ?? abort(404);
-        $ir = json_decode($this->irJson, true);
-        if (! is_array($ir)) {
-            $this->addError('irJson', 'That is not valid JSON.');
-
-            return;
-        }
-        if ($this->run(fn () => $decide->replace($draft, $ir), 'Blocks saved and checked.')) {
-            $this->editing = false;
-        }
     }
 
     public function decide(string $decision, DecideRuleDraft $decide): void

@@ -47,6 +47,10 @@
             ['label' => 'All strategies', 'href' => route('strategies.index'), 'active' => request()->routeIs('strategies.*'),
              'icon' => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3.75 18.75 9 13.5l3 3 7.5-7.5M14.25 9h5.25v5.25"/>'],
             ...($user?->isSuperAdmin() ? [[
+                'label' => 'Build a strategy', 'href' => route('system.strategy-builder'), 'active' => request()->routeIs('system.strategy-builder'),
+             'icon' => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M12 4.5v15m7.5-7.5h-15"/>'],
+            ] : []),
+            ...($user?->isSuperAdmin() ? [[
                 'label' => 'Ideas and rule drafts', 'href' => route('system.lab-requests'), 'active' => request()->routeIs('system.lab-requests'),
              'icon' => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M9 12h6m-6 4h6M7.5 3.75h9A1.5 1.5 0 0 1 18 5.25v13.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 18.75V5.25a1.5 1.5 0 0 1 1.5-1.5zM9 8h6"/>',
             ]] : []),

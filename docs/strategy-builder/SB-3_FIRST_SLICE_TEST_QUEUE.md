@@ -112,6 +112,18 @@ One-click and Auto follow in that order (paper needs Sentinel's live runner for 
   {since, updated_at, summary {trades, win_pct, net_r, avg_r}, trades [...]} with the bench's fees. The panel shows
   Backtest vs paper from it (`App\Domain\Strategy\Support\PaperRecord`).
 
+## 4e · Strategy builder skeleton (owner 14 Dec 2026: "build skeleton, wait for review, we will go slow; build and use what we have")
+
+The first, small piece of the general builder (plan doc claude.ai/artifact/7GwwYgXTThZqW5rvqaseGf, mockup 117). It uses only
+what exists: the 14 blocks, rule format v1, the validator and plain-words renderer, rule drafts, and the Approve → Test now →
+Paper flow. Page `/admin/system/strategy-builder` (owner only): market and time, steps added from the setup blocks (window or
+"within N candles", every setting a dropdown or number, refs offered as "Step n · Block · output"), the trade (entry, stop,
+target, up to 4 manage, up to 2 time exits), plain words and checks live. Save = `SaveBuiltRule`: an undecided draft is
+updated (the AI's "doesn't fit" notes are cleared because a person built it); an approved or not-testable draft is never
+changed, a new draft keeps its key so approval adds a version to the same strategy. A new rule takes its key from its name.
+Crypto markets only (`QueueTestRun::MARKETS`). Not in the skeleton: chart preview, templates beyond "Start from" (blank, the
+London pullback example, any draft), AI changes, optimise, India pack and options, new blocks. Next only after the owner's review.
+
 ## 5 · Order of work
 
 1. IR v1 schema + 10 blocks + validator + plain-words renderer, with SB-1 §11 strategies as acceptance tests (Laravel).

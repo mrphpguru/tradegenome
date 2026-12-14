@@ -121,17 +121,6 @@
                         </div>
                     @endif
 
-                    @if ($editing)
-                        <div>
-                            <label for="irJson" class="text-sm font-semibold text-slate-900">Blocks (rule format v1)</label>
-                            <textarea id="irJson" wire:model="irJson" rows="16" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-xs text-slate-900 focus:border-primary-500 focus:ring-primary-500"></textarea>
-                            @error('irJson')<p class="text-sm text-rose-600">{{ $message }}</p>@enderror
-                            <div class="mt-2 flex flex-wrap gap-2">
-                                <button type="button" class="{{ $btnMain }}" wire:click="saveEdit">Check and save</button>
-                                <button type="button" class="{{ $btn }}" wire:click="$set('editing', false)">Cancel</button>
-                            </div>
-                        </div>
-                    @endif
 
                     @if ($open)
                         <div class="space-y-2 border-t border-slate-100 pt-4">
@@ -141,7 +130,7 @@
                                 @if ($draft->status->value === 'pending')
                                     <button type="button" class="{{ $btnOk }}" wire:click="decide('approve')">✓ Approve</button>
                                 @endif
-                                @unless ($editing)<button type="button" class="{{ $btn }}" wire:click="edit">✎ Change a block</button>@endunless
+                                <a href="{{ route('system.strategy-builder', ['draft' => $draft->id]) }}" class="{{ $btn }}" wire:navigate>✎ Change in the builder</a>
                                 @if ($draft->status->value === 'pending')
                                     <button type="button" class="{{ $btn }}" wire:click="decide('needs_person')">Needs a person</button>
                                 @endif
@@ -150,7 +139,8 @@
                             <p class="text-xs text-slate-500">Approving fixes these rules as a new version before any result is seen. The rule sheet on the public page is written from these blocks, word for word.</p>
                         </div>
                     @elseif ($draft->status->value === 'approved' && $draft->version)
-                        <p class="border-t border-slate-100 pt-4 text-sm text-slate-500">Stored as {{ $draft->version->strategy?->name }} version {{ $draft->version->version_number }}{{ $draft->decided_at ? ', '.$draft->decided_at->timezone('Asia/Kolkata')->format('j M, g:i A').' IST' : '' }}.{{ $draft->note ? ' Note: '.$draft->note : '' }}</p>
+                        <p class="border-t border-slate-100 pt-4 text-sm text-slate-500">Stored as {{ $draft->version->strategy?->name }} version {{ $draft->version->version_number }}{{ $draft->decided_at ? ', '.$draft->decided_at->timezone('Asia/Kolkata')->format('j M, g:i A').' IST' : '' }}.{{ $draft->note ? ' Note: '.$draft->note : '' }}
+                            <a href="{{ route('system.strategy-builder', ['draft' => $draft->id]) }}" class="ml-1 font-medium text-primary-700 underline-offset-2 hover:underline" wire:navigate>Change it in the builder</a> (saves a new draft; this version stays as it is).</p>
                         @include('livewire.admin.partials.strategy-control-panel')
                     @elseif ($draft->status->value === 'rejected')
                         <div class="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">

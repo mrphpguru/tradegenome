@@ -1,0 +1,329 @@
+<?php
+
+namespace App\Livewire\Admin;
+
+use App\Domain\PublicLab\Actions\SaveBuiltRule;
+use App\Domain\PublicLab\Models\LabRuleDraft;
+use App\Domain\Strategy\Actions\QueueTestRun;
+use App\Domain\StrategyCompiler\Blocks\IrRenderer;
+use App\Domain\StrategyCompiler\Blocks\IrValidator;
+use App\Domain\StrategyCompiler\Blocks\Vocabulary;
+use Illuminate\Support\Str;
+use Livewire\Attributes\Layout;
+use Livewire\Attributes\Url;
+use Livewire\Component;
+use Throwable;
+
+/**
+ * The strategy builder skeleton (mockup 117, crypto first): a rule made from the existing rule blocks (SB-3,
+ * contracts/strategy_vocabulary.json) with dropdowns and numbers, its plain words and checks shown as it is built,
+ * saved as a rule draft for the usual Approve → Test now → Paper flow. No new grammar, no chart preview yet.
+ */
+#[Layout('components.app-layout')]
+class StrategyBuilder extends Component
+{
+    private const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+
+    public const ZONES = ['Europe/London' => 'London', 'America/New_York' => 'New York', 'Asia/Kolkata' => 'India (IST)',
+        'Asia/Tokyo' => 'Tokyo', 'UTC' => 'UTC'];
+
+    private const SAMPLE = 'contracts/samples/strategy_ir_v1_london_pullback.json';
+
+    #[Url(as: 'draft')]
+    public ?int $draftId = null;
+
+    public array $ir = [];
+
+    public string $start = '';
+
+    /** A new rule takes its key from its name; a loaded one keeps its key, so it stays the same strategy. */
+    public bool $autoKey = true;
+
+    public function mount(): void
+    {
+        abort_unless(auth()->user()?->isSuperAdmin() === true, 403);
+        $draft = $this->draftId ? LabRuleDraft::find($this->draftId) : null;
+        $this->draftId = $draft?->id;
+        $this->ir = is_array($draft?->ir) ? array_replace($this->blank(), $draft->ir) : $this->blank();
+        $this->autoKey = ! is_array($draft?->ir);
+    }
+
+    public function updatedStart(string $value): void
+    {
+        if ($value === 'blank') {
+            $this->draftId = null;
+            $this->ir = $this->blank();
+            $this->autoKey = true;
+        } elseif ($value === 'sample') {
+            $this->draftId = null;
+            $this->ir = json_decode((string) file_get_contents(base_path(self::SAMPLE)), true);
+            $this->autoKey = false;
+        } elseif (preg_match('/^draft:(\d+)$/', $value, $m) && ($d = LabRuleDraft::find((int) $m[1])) && is_array($d->ir)) {
+            $this->draftId = $d->id;
+            $this->ir = array_replace($this->blank(), $d->ir);
+            $this->autoKey = false;
+        }
+        $this->start = '';
+    }
+
+    public function updated(string $property): void
+    {
+        if (str_starts_with($property, 'ir')) {
+            $this->normalize();
+        }
+    }
+
+    public function addStep(string $block, Vocabulary $vocabulary): void
+    {
+        $def = $vocabulary->block($block);
+        if ($def === null || $def['role'] !== 'setup' || count($this->ir['setup']) >= 8) {
+            return;
+        }
+        $step = ['id' => $this->nextId(), 'block' => $block, 'params' => $this->defaults($def)];
+        if ($def['needs_window'] ?? false) {
+            $step += ($def['kind'] === 'event' && $this->ir['setup'] !== []) ? ['within_bars' => 3] : ['window' => ['from' => '08:00', 'to' => '09:00']];
+        }
+        $this->ir['setup'][] = $step;
+        if (($this->ir['direction_from'] ?? null) === null && in_array('direction', $def['outputs'], true)) {
+            $this->ir['direction_from'] = $step['id'];
+        }
+    }
+
+    public function removeStep(int $i): void
+    {
+        $id = $this->ir['setup'][$i]['id'] ?? null;
+        array_splice($this->ir['setup'], $i, 1);
+        if (($this->ir['direction_from'] ?? null) === $id) {
+            $this->ir['direction_from'] = null;
+        }
+    }
+
+    public function moveStep(int $i, int $by): void
+    {
+        $j = $i + $by;
+        if (isset($this->ir['setup'][$i], $this->ir['setup'][$j])) {
+            [$this->ir['setup'][$i], $this->ir['setup'][$j]] = [$this->ir['setup'][$j], $this->ir['setup'][$i]];
+        }
+    }
+
+    public function timing(int $i, string $mode): void
+    {
+        if (! isset($this->ir['setup'][$i])) {
+            return;
+        }
+        $step = &$this->ir['setup'][$i];
+        unset($step['window'], $step['within_bars']);
+        $mode === 'within' ? $step['within_bars'] = 3 : $step['window'] = ['from' => '08:00', 'to' => '09:00'];
+    }
+
+    public function addPart(string $part, Vocabulary $vocabulary): void
+    {
+        $block = ['manage' => 'manage', 'exit' => 'time_exit'][$part] ?? null;
+        $max = ['manage' => 4, 'exit' => 2][$part] ?? 0;
+        if ($block === null || count($this->ir[$part] ?? []) >= $max) {
+            return;
+        }
+        $this->ir[$part][] = ['block' => $block, 'params' => $this->defaults($vocabulary->block($block))];
+        $this->normalize();
+    }
+
+    public function removePart(string $part, int $i): void
+    {
+        if (in_array($part, ['manage', 'exit'], true) && isset($this->ir[$part][$i])) {
+            array_splice($this->ir[$part], $i, 1);
+        }
+    }
+
+    public function save(SaveBuiltRule $save)
+    {
+        $this->normalize();
+        $draft = $save($this->ir, $this->draftId ? LabRuleDraft::find($this->draftId) : null);
+
+        return $this->redirectRoute('system.lab-requests', ['draft' => $draft->id]);
+    }
+
+    public function render(Vocabulary $vocabulary, IrValidator $validator, IrRenderer $renderer)
+    {
+        $errors = $validator->validate($this->ir);
+        try {
+            $lines = $renderer->lines($this->ir);
+        } catch (Throwable) {
+            $lines = [];
+        }
+        $blocks = $vocabulary->all()['blocks'];
+
+        return view('livewire.admin.strategy-builder', [
+            'blocks' => $blocks,
+            'setupBlocks' => array_filter($blocks, fn ($b) => $b['role'] === 'setup'),
+            'markets' => array_map(fn ($m) => $m[0], QueueTestRun::MARKETS),
+            'timeframes' => $vocabulary->timeframes(),
+            'days' => self::DAYS,
+            'zones' => self::ZONES,
+            'checks' => array_map([$this, 'plainError'], $errors),
+            'lines' => $lines,
+            'draft' => $this->draftId ? LabRuleDraft::find($this->draftId) : null,
+            'drafts' => LabRuleDraft::query()->whereNotNull('ir')->latest('id')->limit(20)->get(['id', 'summary', 'status', 'ir']),
+            'refs' => fn (int $before, array $needs = [], bool $whole = true) => $this->refOptions($blocks, $before, $needs, $whole),
+        ]);
+    }
+
+    /**
+     * Earlier steps a setting can point at: the whole step (when it gives what the setting needs) and each output.
+     *
+     * @return array<string, string> value => label
+     */
+    private function refOptions(array $blocks, int $before, array $needs = [], bool $wholeStep = true): array
+    {
+        $out = [];
+        foreach (array_slice($this->ir['setup'], 0, $before) as $n => $step) {
+            $def = $blocks[$step['block']] ?? null;
+            if ($def === null) {
+                continue;
+            }
+            $name = 'Step '.($n + 1).' · '.$def['label'];
+            if ($wholeStep && $needs !== [] && array_diff($needs, $def['outputs']) === []) {
+                $out[$step['id']] = $name;
+            }
+            foreach ($def['outputs'] as $o) {
+                $out[$step['id'].'.'.$o] = $name.' · '.self::outputLabel($o);
+            }
+        }
+
+        return $out;
+    }
+
+    public static function outputLabel(string $o): string
+    {
+        return ['far' => 'far side', 'near' => 'near side', 'candle' => 'its candle', 'mid' => 'middle', 'extreme' => 'extreme'][$o] ?? $o;
+    }
+
+    /** One enum value in plain words, without the numbers it fills in from other settings. */
+    public static function choiceWords(array $spec, string $value): string
+    {
+        $w = trim(preg_replace('/\s*\{[^}]*\}\s*/', ' … ', $spec['words'][$value] ?? str_replace('_', ' ', $value)));
+
+        return preg_match('/[a-z]{3}/', $w) ? $w : (['r' => 'a multiple of R', 'level' => 'a level from a step'][$value] ?? str_replace('_', ' ', $value));
+    }
+
+    private function plainError(string $e): string
+    {
+        [$at, $msg] = array_pad(explode(': ', $e, 2), 2, '');
+        $at = preg_replace_callback('/setup\[(\d+)\]/', fn ($m) => 'Step '.($m[1] + 1), $at);
+        $at = preg_replace_callback('/(manage|exit)\[(\d+)\]/', fn ($m) => ucfirst($m[1]).' '.($m[2] + 1), $at);
+        $at = str_replace(['.params.', '.params', '_'], [' · ', '', ' '], $at);
+
+        return ucfirst($at).': '.$msg;
+    }
+
+    private function blank(): array
+    {
+        return [
+            'ir_version' => 1,
+            'vocabulary_version' => app(Vocabulary::class)->version(),
+            'key' => '',
+            'name' => '',
+            'market' => 'xau',
+            'tf' => '15m',
+            'tz' => 'Europe/London',
+            'days' => ['mon', 'tue', 'wed', 'thu', 'fri'],
+            'max_trades_per_day' => 1,
+            'side' => 'both',
+            'direction_from' => null,
+            'setup' => [],
+            'entry' => ['block' => 'order', 'params' => ['type' => 'stop', 'at' => 'signal_candle', 'offset_pts' => 0, 'valid_bars' => 2]],
+            'stop' => ['block' => 'stop', 'params' => ['at' => 'signal_candle', 'offset_pts' => 0]],
+            'target' => ['block' => 'target', 'params' => ['kind' => 'r', 'r' => 2]],
+            'manage' => [],
+            'exit' => [],
+        ];
+    }
+
+    private function defaults(array $def): array
+    {
+        $p = [];
+        foreach ($def['params'] as $name => $s) {
+            if (array_key_exists('default', $s)) {
+                $p[$name] = $s['default'];
+            } elseif (($s['required'] ?? false) && $s['type'] === 'enum') {
+                $p[$name] = $s['values'][0];
+            } elseif (($s['required'] ?? false) && $s['type'] === 'timeframes') {
+                $p[$name] = [$this->ir['tf'] ?? '15m'];
+            }
+        }
+
+        return $p;
+    }
+
+    private function nextId(): string
+    {
+        $used = array_column($this->ir['setup'], 'id');
+        foreach (range('a', 'z') as $c) {
+            if (! in_array($c, $used, true)) {
+                return $c;
+            }
+        }
+
+        return 's'.count($used);
+    }
+
+    /** Casts what the form sends back to the types the blocks expect, and keeps only the settings that apply. */
+    private function normalize(): void
+    {
+        $vocabulary = app(Vocabulary::class);
+        $ir = &$this->ir;
+        $ir['name'] = trim((string) ($ir['name'] ?? ''));
+        if ($this->autoKey || ($ir['key'] ?? '') === '') {
+            $key = rtrim(Str::limit(Str::slug($ir['name']), 49, ''), '-');
+            $ir['key'] = strlen($key) >= 2 ? $key : 'rule';
+        }
+        $ir['max_trades_per_day'] = is_numeric($ir['max_trades_per_day'] ?? null) ? (int) $ir['max_trades_per_day'] : 1;
+        $ir['days'] = array_values(array_intersect(self::DAYS, (array) ($ir['days'] ?? [])));
+        if (($ir['direction_from'] ?? '') === '') {
+            $ir['direction_from'] = null;
+        }
+        foreach ($ir['setup'] as &$step) {
+            if (isset($step['within_bars'])) {
+                $step['within_bars'] = is_numeric($step['within_bars']) ? (int) $step['within_bars'] : $step['within_bars'];
+            }
+            $step['params'] = $this->cast($vocabulary->block($step['block']) ?? ['params' => []], $step['params'] ?? [], $step['block']);
+        }
+        unset($step);
+        foreach (['entry', 'stop', 'target'] as $part) {
+            $ir[$part]['params'] = $this->cast($vocabulary->block($ir[$part]['block']) ?? ['params' => []], $ir[$part]['params'] ?? [], $ir[$part]['block']);
+        }
+        foreach (['manage', 'exit'] as $part) {
+            foreach ($ir[$part] as &$b) {
+                $b['params'] = $this->cast($vocabulary->block($b['block']) ?? ['params' => []], $b['params'] ?? [], $b['block']);
+            }
+            unset($b);
+        }
+    }
+
+    private function cast(array $def, array $params, string $block): array
+    {
+        $conditional = IrValidator::CONDITIONAL[$block] ?? null;
+        $needed = IrValidator::needed($block, $params);
+        $out = [];
+        foreach ($def['params'] as $name => $s) {
+            if (! array_key_exists($name, $params)) {
+                continue;
+            }
+            if ($conditional && in_array($name, $conditional[1], true) && $name !== $needed) {
+                continue;
+            }
+            $v = $params[$name];
+            if ($v === '' || $v === null) {
+                continue;
+            }
+            $out[$name] = match ($s['type']) {
+                'int' => is_numeric($v) ? (int) $v : $v,
+                'number' => is_numeric($v) ? $v + 0 : $v,
+                'bool' => (bool) $v,
+                'timeframes' => array_values(array_intersect(app(Vocabulary::class)->timeframes(), (array) $v)),
+                default => $v,
+            };
+        }
+
+        return $out;
+    }
+}

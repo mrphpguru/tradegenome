@@ -28,6 +28,7 @@ use App\Livewire\Actions\Logout;
 use App\Livewire\Admin\LabComments as LabCommentsReview;
 use App\Livewire\Admin\LabCorrections;
 use App\Livewire\Admin\LabRequests;
+use App\Livewire\Admin\StrategyBuilder as RuleBuilder;
 use App\Livewire\Admin\LabStats;
 use App\Livewire\Admin\LabWeekly;
 use App\Livewire\Admin\MarketDataControlCenter;
@@ -374,6 +375,7 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         Route::get('/lab-comments', LabCommentsReview::class)->name('lab-comments');
         Route::get('/lab-weekly', LabWeekly::class)->name('lab-weekly');
         Route::get('/lab-requests', LabRequests::class)->name('lab-requests');
+        Route::get('/strategy-builder', RuleBuilder::class)->name('strategy-builder');
         Route::get('/lab-stats', LabStats::class)->name('lab-stats');
         Route::get('/lab-corrections', LabCorrections::class)->name('lab-corrections');
     });

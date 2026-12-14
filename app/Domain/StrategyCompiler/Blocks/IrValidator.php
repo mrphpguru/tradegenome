@@ -257,12 +257,7 @@ final class IrValidator
 
     private function conditional(string $at, ?string $name, array $p): void
     {
-        $need = match ($name) {
-            'stop' => ['level' => 'level', 'points' => 'points', 'atr' => 'atr_mult'][$p['at'] ?? ''] ?? null,
-            'target' => ['r' => 'r', 'level' => 'level'][$p['kind'] ?? ''] ?? null,
-            'manage' => ['breakeven' => 'at_r', 'half_off' => 'at_r', 'trail_atr' => 'atr_mult', 'trail_swing' => 'tf'][$p['kind'] ?? ''] ?? null,
-            default => null,
-        };
+        $need = $name === null ? null : self::needed($name, $p);
         if ($need !== null && ! array_key_exists($need, $p)) {
             $this->err("{$at}.params.{$need}", 'is required for this choice');
         }
@@ -272,6 +267,23 @@ final class IrValidator
         if ($name === 'stop' && ($p['at'] ?? '') === 'signal_candle' && ! $this->hasStepOutput('candle')) {
             $this->err("{$at}.params.at", 'needs a setup step that makes a candle');
         }
+    }
+
+    /**
+     * Settings that only apply to one choice of another setting: block => [the choosing setting, [choice => setting]].
+     */
+    public const CONDITIONAL = [
+        'stop' => ['at', ['level' => 'level', 'points' => 'points', 'atr' => 'atr_mult']],
+        'target' => ['kind', ['r' => 'r', 'level' => 'level']],
+        'manage' => ['kind', ['breakeven' => 'at_r', 'half_off' => 'at_r', 'trail_atr' => 'atr_mult', 'trail_swing' => 'tf']],
+    ];
+
+    /** The setting the current choice of a block needs, if any. */
+    public static function needed(string $block, array $params): ?string
+    {
+        [$by, $map] = self::CONDITIONAL[$block] ?? [null, []];
+
+        return $by === null ? null : ($map[$params[$by] ?? ''] ?? null);
     }
 
     private function direction(array $ir): void

@@ -9,6 +9,7 @@ use App\Domain\Strategy\Models\StrategyVersion;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use App\Livewire\Admin\LabRequests;
+use App\Livewire\Admin\StrategyBuilder;
 use Illuminate\Support\Facades\File;
 use Livewire\Livewire;
 use Tests\Feature\StrategyCompiler\RuleBlocksTest;
@@ -148,11 +149,11 @@ class LabRuleDraftsTest extends TestCase
         $owner = User::factory()->create(['is_super_admin' => true]);
         $this->artisan('lab:draft-import', ['files' => [$this->draftFile()]])->assertSuccessful();
         $d = LabRuleDraft::first();
-        $ir = $d->ir;
-        $ir['target']['params'] = ['kind' => 'level'];
 
+        Livewire::actingAs($owner)->test(StrategyBuilder::class, ['draftId' => $d->id])
+            ->set('ir.target.params.kind', 'level')->assertSee('Target · level: is required for this choice')
+            ->call('save')->assertRedirect(route('system.lab-requests', ['draft' => $d->id]));
         Livewire::actingAs($owner)->test(LabRequests::class, ['draftId' => $d->id])
-            ->call('edit')->set('irJson', json_encode($ir))->call('saveEdit')
             ->assertSee('target.params.level: is required for this choice')->assertDontSee('✓ Approve');
         $this->assertSame(LabDraftStatus::NeedsPerson, $d->fresh()->status);
     }
