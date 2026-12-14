@@ -27,6 +27,9 @@ return [
     // Sentinel's strategy registry (doc 49), read-only: the strategies and markets the auto trade panel lists (doc 98).
     'registry_path' => env('SENTINEL_REGISTRY_PATH', base_path('bots/tradegenome_sentinel/strategies/registry.json')),
 
+    // Chart viewers not running (BTC / ETH paused for T40 memory, 4 Dec 2026): left out of the restart card (mockup 116).
+    'paused_viewers' => array_filter(explode(',', (string) env('SENTINEL_PAUSED_VIEWERS', 'btc,eth'))),
+
     'viewers' => [
         'XAUUSDT' => env('SENTINEL_XAU_URL', 'http://127.0.0.1:8766'),
         'NATGASUSDT' => env('SENTINEL_NATGAS_URL', 'http://127.0.0.1:8768'),

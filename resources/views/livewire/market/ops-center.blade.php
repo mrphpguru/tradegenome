@@ -48,6 +48,9 @@
         @endforeach
     </div>
 
+    {{-- Sentinel charts: state + the owner's one-click restart (mockup 116) --}}
+    @livewire('market.sentinel-charts-card')
+
     {{-- Data explorers (raw warehouse inspection) --}}
     <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
         <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Data Explorers</div>
