@@ -499,3 +499,31 @@ def test_paper_cards_go_once_per_step_and_the_record_has_fees(tmp_path, monkeypa
 def datetime_iso(ms):
     from datetime import datetime as _d, timezone as _tz
     return _d.fromtimestamp(ms / 1000, _tz.utc).isoformat()
+
+
+def test_a_paper_trade_of_a_block_rule_has_a_story_of_numbered_steps():
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    mins, t0 = _random_minutes(seed=3)
+    x = ir_eval.past_ir(SAMPLE_IR, mins, since_ms=t0)["setups"][0]
+    st = ir_eval.story(SAMPLE_IR, mins, x["conf_ms"], key=f"v1|{x['conf_ms']}")
+    names = [s["step"] for s in st["steps"]]
+    assert names[:3] == ["Trend", "Pullback", "Candle"] and names[3:] == ["Order placed", "In the trade", "Result"]
+    assert [s["n"] for s in st["steps"]] == list(range(1, len(names) + 1)) or all("phase" in s for s in st["steps"])
+    assert {lv["kind"] for lv in st["levels"]} >= {"entry", "sl", "tp", "exit"} and st["lines"]
+    assert ir_eval.story(SAMPLE_IR, mins, x["conf_ms"] + 60_000) is None
+
+
+def test_block_rules_join_the_strategies_page_with_backtest_and_paper(tmp_path, monkeypatch):
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    monkeypatch.setattr(ir_eval, "FOLDER", tmp_path)
+    _export(tmp_path, vid=51, key="ldn-blocks")
+    monkeypatch.setattr(tracker, "IR_PAPER", tmp_path / "paper")
+    (tmp_path / "paper").mkdir()
+    t = {"side": "long", "entry_ms": NOW - 3 * DAY, "exit_ms": NOW - 3 * DAY + 3_600_000, "status": "win", "net_pts": "1.5",
+         "risk_pts": "1", "entry": "100", "stop": "99", "target": "101", "exit": "101.5", "r": 1.5}
+    (tmp_path / "paper" / "v51__xau.json").write_text(json.dumps({"since": "2026-12-10T00:00:00+00:00", "summary": {}, "trades": [t]}))
+    st = tracker.find("ldn-blocks")
+    assert st and st["markets"]["xau"]["status"] == "paper" and st["engine"] == "ir:51"
+    from datetime import datetime as _d, timezone as _tz
+    d = tracker.detail("ldn-blocks", "xau", _d.fromtimestamp(NOW / 1000, _tz.utc), None, None)
+    assert d["paper"]["stats"]["trades"] == 1 and d["baseline"] is None and d["backtest_trades"] == []

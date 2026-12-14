@@ -629,3 +629,85 @@ def engine(version_id: int | str, folder: Path | None = None):
     ir = exp["ir"]
     return types.SimpleNamespace(past=lambda minutes, since_ms=None, market=None, s=None: past_ir(ir, minutes, since_ms, s),
                                  export=exp, ir=ir)
+
+
+# ---- the Story view (doc 89 / doc 102: only the strategy's numbered steps) --------------------------------------------
+
+def _label(block: str) -> str:
+    try:
+        return json.loads(VOCAB.read_text(encoding="utf-8"))["blocks"][block]["label"]
+    except (OSError, ValueError, KeyError):
+        return block.replace("_", " ").capitalize()
+
+
+def _hm(ms: int, tz: ZoneInfo) -> str:
+    return datetime.fromtimestamp(ms / 1000, tz).strftime("%H:%M")
+
+
+def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str = "") -> dict | None:
+    """The story of the trade whose signal candle closed at conf_ms: each setup step where it was decided, the order,
+    the trade and the result, on the IR's signal timeframe (shape of the engines' story(), alerts/story_phases)."""
+    if not minutes:
+        return None
+    f = {int(t): tuple(float(x) for x in v) for t, v in minutes.items()}
+    tz = ZoneInfo(ir["tz"])
+    d = datetime.fromtimestamp(conf_ms / 1000, tz).date()
+    after = None
+    for _ in range(int(ir.get("max_trades_per_day", 1))):
+        D = Day(f, d, ir)
+        D.live_last = max(f)
+        if after is not None:
+            D.t = after
+        done = []
+        for s in ir["setup"]:
+            if not SETUP[s["block"]](D, s):
+                return None
+            done.append((s, D.t))
+        if D.t != conf_ms:
+            x = trade(D)
+            if x is None or x.get("exit_ms") is None:
+                return None
+            after = x["exit_ms"]
+            continue
+        x = trade(D)
+        break
+    else:
+        return None
+    if x is None:
+        return None
+    tfm = D.signal_tf
+    sd = D.dir
+    first = min(at for _, at in done) - 2 * 3600_000
+    end = x.get("exit_ms") or max(f)
+    out = {"strategy": kind, "name": ir["name"], "side": "long" if sd == 1 else "short", "tf": f"{tfm}M", "tf_ms": tfm * MIN,
+           "key": key, "head": f"{'BUY' if sd == 1 else 'SELL'} · {ir['name']}", "frame": {"from_ms": first, "to_ms": end},
+           "lines": [], "touches": [], "candles": [], "series": [], "levels": [], "path": [], "checks": [], "facts": [], "now": None,
+           "steps": []}
+    for s, at in done:
+        o = D.out.get(s["id"]) or {}
+        w = s.get("window") or {}
+        text = (f"{w.get('from', '')}–{w.get('to', '')} {ir['tz'].split('/')[-1]}" if w else "")
+        if "high" in o and w:
+            lo_ms, hi_ms = D.at(w["from"]), D.at(w["to"])
+            out["lines"] += [{"kind": "box", "points": [[lo_ms, o["high"]], [hi_ms, o["high"]]], "label": f"{_label(s['block'])} high {o['high']:g}"},
+                             {"kind": "box", "points": [[lo_ms, o["low"]], [hi_ms, o["low"]]], "label": f"{_label(s['block'])} low {o['low']:g}"}]
+            text += f": high {o['high']:g}, low {o['low']:g}"
+        if o.get("direction"):
+            text += f" → {'up' if o['direction'] == 1 else 'down'}"
+        out["steps"].append({"ms": at, "tf": f"{tfm}M", "step": _label(s["block"]), "text": text.strip()})
+    out["steps"].append({"ms": conf_ms, "tf": f"{tfm}M", "step": "Order placed",
+                         "text": f"{x.get('order', ir['entry']['params']['type'])} at {x['entry']}" + (f", SL {x['stop']}" if x.get("stop") else "")
+                         + (f", TP {x['target']}" if x.get("target") else "")})
+    lv_from = x.get("entry_ms") or conf_ms
+    for kind_, k, name in (("entry", "entry", "Entry"), ("sl", "stop", "SL"), ("tp", "target", "TP")):
+        if x.get(k):
+            out["levels"].append({"kind": kind_, "price": float(x[k]), "from_ms": lv_from, "to_ms": end, "label": f"{name} {x[k]}"})
+    if x.get("entry_ms"):
+        out["steps"].append({"ms": x["entry_ms"], "tf": f"{tfm}M", "step": "In the trade", "text": f"entry {x['entry']} at {_hm(x['entry_ms'], tz)}"})
+    if x.get("exit_ms"):
+        out["steps"].append({"ms": x["exit_ms"] - MIN, "tf": f"{tfm}M", "step": "Result",
+                             "text": f"{x['exit_kind']} at {x['exit']} ({x['status']}, before fees)"})
+        out["levels"].append({"kind": "exit", "price": float(x["exit"]), "from_ms": x["exit_ms"] - MIN, "to_ms": x["exit_ms"] + 6 * tfm * MIN,
+                              "label": f"Exit {x['exit']}"})
+    from bots.tradegenome_sentinel.alerts import story_phases
+    return story_phases.apply(out)

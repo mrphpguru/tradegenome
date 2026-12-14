@@ -55,7 +55,66 @@ def registry() -> dict:
 
 
 def find(sid: str) -> dict | None:
-    return next((s for s in registry()["strategies"] if s["id"] == sid), None)
+    hit = next((s for s in registry()["strategies"] if s["id"] == sid), None)
+    return hit if hit is not None else next((s for s in ir_strategies() if s["id"] == sid), None)
+
+
+def ir_strategies() -> list[dict]:
+    """Approved block-rule versions (Laravel's export, strategies/ir_eval.py) as strategies of the Strategies page:
+    status "paper" while their paper record runs, else "tested" / "testing". A key in registry.json keeps that entry."""
+    try:
+        from bots.tradegenome_sentinel.strategies import ir_eval
+        out = ir_eval.registry_entries(taken={s["id"] for s in registry()["strategies"]})
+    except Exception:  # noqa: BLE001 - the page never fails for them
+        return []
+    for st in out:
+        vid = st["engine"].split(":", 1)[1]
+        for mk, ms in st["markets"].items():
+            if (IR_PAPER / f"v{vid}__{mk}.json").exists():
+                ms["status"] = "paper"
+            elif (REPO / "storage" / "bot-sentinel" / "public-bench" / f"{st['id']}__{mk}.json").exists():
+                ms["status"] = "tested"
+    return out
+
+
+IR_PAPER = REPO / "storage" / "bot-sentinel" / "strategy-paper"
+
+
+def _ir_detail(st: dict, market: str, out: dict) -> dict:
+    """A block rule on the Strategies page: its bench result (public-bench) and its paper record (alerts/irpaper.py)."""
+    from bots.tradegenome_sentinel import markets as mk_mod
+    lots, dp = Decimal(1), mk_mod.get(market).dp if market in mk_mod.keys() else 2
+    out["units"] = {"dp": dp, "size": "1 unit", "qty": 1, "fee": "bench fees", "cur": "$"}
+    b = None
+    try:
+        b = json.loads((REPO / "storage" / "bot-sentinel" / "public-bench" / f"{st['id']}__{market}.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        pass
+    base = b["baseline"] if b and b.get("version") == str(st["version"]) else None
+    out["baseline"] = None if base is None else {k: base.get(k) for k in ("version", "settings", "engine", "built_utc", "data", "stats",
+                                                                            "periods", "by_month", "by_session")}
+    out["backtest_trades"] = tag([t for t in base["trades"] if t.get("entry_ms")], market) if base else []
+    vid = st["engine"].split(":", 1)[1]
+    try:
+        rec = json.loads((IR_PAPER / f"v{vid}__{market}.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        rec = None
+    if rec is None:
+        out["paper"] = None
+    else:
+        fwd = taken([{**t, "skipped": False} for t in rec.get("trades") or []])
+        since = int(datetime.fromisoformat(rec["since"]).timestamp() * 1000) if rec.get("since") else None
+        weeks = max((out["now_ms"] - (since or out["now_ms"])) / (7 * 86_400_000), 0.01)
+        out["paper"] = {"first_ms": since, "after_ms": since, "since_ms": since, "stats": stats(fwd, weeks, lots, dp),
+                        "since_live": stats(fwd, weeks, lots, dp), "by_month": split(fwd, month, lots, dp),
+                        "by_session": split(fwd, session, lots, dp), "setups": tag(fwd[::-1], market), "open": 0, "void": 0,
+                        "atr_skipped": 0, "skipped": 0}
+    out["by_condition"] = {}
+    out["settings"] = {"ok": True, "diffs": [], "live": None}
+    out["real"] = None
+    out["sessions"] = {"note": "block rule: backtest and paper by session are in the tables above"}
+    out["health"] = health(base["stats"], out["paper"]["stats"], taken([{**t, "skipped": False} for t in (rec or {}).get("trades") or []]), True, None) if base and out["paper"] else None
+    return out
 
 
 # ---- trades and their measures --------------------------------------------------------------------------------------
@@ -1197,6 +1256,8 @@ def detail(sid: str, market: str, now: datetime, live_dir: Path | None, live_all
                                                                       "periods", "by_month", "by_session")}
     if st["engine"] == "rsi5232":
         return _rsi5232_detail(st, market, out, base)
+    if str(st["engine"]).startswith("ir:"):
+        return _ir_detail(st, market, out)
     if base is not None:  # stored baselines grouped by the old UTC hours: regrouped by the catalog's sessions (doc 75)
         u = engine_for(st, market) if st["engine"] in ENGINES else None
         out["baseline"]["by_session"] = split(taken([{**t, "skipped": False} for t in base["trades"] if t.get("entry_ms")]), session,
@@ -1402,6 +1463,8 @@ def _detail_cached(sid: str, market: str, live_dir: Path | None, live_all: dict 
         raise KeyError(sid)
     if not any(m["key"] == market for m in registry()["markets"]):
         raise KeyError(market)
+    if str(st["engine"]).startswith("ir:"):  # a block rule: two small files read, no job and no cache needed
+        return detail(sid, market, datetime.now(UTC), live_dir, live_all, journal)
     if SOURCE == "job":
         return _from_job(sid, market)
     key = _key(st, market, live_dir, live_all, journal)
@@ -1452,6 +1515,7 @@ def overview(now: datetime, markets_live: dict, journal=None, period=None) -> di
     """Every strategy × market: status, health and the three headline numbers. markets_live: key → (live_dir, the
     market's alert settings with each engine's under its key)."""
     reg = registry()
+    reg = {**reg, "strategies": reg["strategies"] + ir_strategies()}  # + approved block rules (SB-3)
     cards = []
     for st in reg["strategies"]:
         for mk in reg["markets"]:
@@ -1461,7 +1525,7 @@ def overview(now: datetime, markets_live: dict, journal=None, period=None) -> di
             if st["engine"] == "rsi5232":
                 card["cur"] = RSI5232_UNITS["cur"]  # money in rupees (every other strategy: dollars)
             live_dir, live_settings = markets_live.get(mk["key"], (None, None))
-            if ms.get("baseline"):
+            if ms.get("baseline") or (str(st["engine"]).startswith("ir:") and mk["key"] in st["markets"]):
                 try:
                     per = period(mk["key"]) if period else None
                     d = detail_cached(st["id"], mk["key"], live_dir, live_settings, journal, per)

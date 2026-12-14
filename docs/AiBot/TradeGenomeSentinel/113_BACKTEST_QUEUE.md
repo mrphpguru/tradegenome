@@ -96,8 +96,12 @@ recorder minutes (last 3 days) on each new settled minute: `alerts/irpaper.py` +
 the evaluator in live mode (`ir_eval.past_ir(live=True)`: an order still in time is "pending", a trade before its exit is
 "open"). One card per setup (doc 86): Order placed (paper) → IN THE TRADE (paper) → Result; each step once. The paper
 record for the panel: storage/bot-sentinel/strategy-paper/v<version_id>__<market>.json {since, updated_at, summary,
-trades} with the bench's fees; closed trades are kept in the alerts state. Not yet: the Sentinel Strategies page and the
-Story view for block-rule strategies (next). Deploy = git pull + restart sentinel@alerts.
+trades} with the bench's fees; closed trades are kept in the alerts state. Deploy = git pull + restart sentinel@alerts.
+Strategies page: approved block rules join tracker.overview / find (`tracker.ir_strategies`, status paper / tested /
+testing) and `_ir_detail` shows the bench result (backtest, by session) beside the paper record, read inline (no
+strategy-stats job, no cache: two small files). Story view: card id `irpaper|v<version>|<signal ms>` →
+`ir_eval.story` (each setup step where it was decided, Order placed, In the trade, Result; numbered steps only, doc
+102), over the paper runner's own minutes (last 3 days). Deploy = git pull + Feed Guard restart-viewers.
 
 ## 2. Contract v9
 

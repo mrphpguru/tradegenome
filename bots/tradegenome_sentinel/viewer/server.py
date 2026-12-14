@@ -649,6 +649,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._story_newsbr(sid)
         if kind == "asiafvg" and key:
             return self._story_asiafvg(sid)
+        if kind == "irpaper" and key:
+            return self._story_irpaper(key)
         if kind != "trend200" or not key:
             return None, "no story for this kind of alert yet", 404
         if self.state.profile.key != "xau":
@@ -663,6 +665,24 @@ class Handler(BaseHTTPRequestHandler):
         if x is None:
             return None, "that trade is not in the last 21 days", 404
         return trend200.story(P, x), None, 200
+
+    def _story_irpaper(self, key: str):
+        """A block rule's paper trade (alerts/irpaper.py card id irpaper|v<version>|<signal ms>): the rule's own steps."""
+        from bots.tradegenome_sentinel.strategies import ir_eval
+        vid, _, conf = key.partition("|")
+        if not vid.startswith("v") or not conf.isdigit():
+            return None, "unknown block-rule trade", 404
+        try:
+            ir = ir_eval.load(vid[1:])["ir"]
+        except SystemExit:
+            return None, "that rule version is not on this machine", 404
+        from bots.tradegenome_sentinel.alerts import irpaper
+        market = ir_eval.market_of(ir)
+        if self.state.profile.key != market:
+            return None, f"this rule runs on {market}", 404
+        m1 = irpaper.market_minutes(market, datetime.now(timezone.utc))  # the paper runner's own minutes (last 3 days)
+        st = ir_eval.story(ir, m1, int(conf), key=key)
+        return (st, None, 200) if st else (None, "that trade is not in the last 3 days", 404)
 
     def _story_asiabo(self, sid: str):
         """An Asia box breakout day's story (gold): the engine's own day over the alert loop's minutes."""
