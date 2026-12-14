@@ -34,3 +34,5 @@ time first: viewers restarting = Replay unavailable ~5 min, alerts pause briefly
    --static bots/tradegenome_sentinel/viewer/static` (phone + laptop, ~10 min, must end "0 failed"); AFTER the deploy
    run it again without `--static` on the live pages. Journeys: doc 102 §5.
 10. Update docs/task.md + a dated docs/TODO.md line, push.
+
+- 14 Dec 2026: the T40 live copy has a ROUTE CACHE (bootstrap/cache/routes-v7.php). A deploy that adds or changes routes must run `php /home/sunanda/sentinel/tradegenome/artisan route:cache` after the pull, or new routes 404 and pages that link to them 500 (strategy builder deploy, ~3 min).
