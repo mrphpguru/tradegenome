@@ -163,3 +163,21 @@ def test_strategy_cards_are_asked_from_the_gold_viewer_at_most_every_ten_minutes
     now[0] = 1_000_000.0 + 601
     st.refresh_slow()
     assert len(calls) == 2
+
+
+def test_every_page_takes_the_one_light_dark_rule_from_tgtheme_js():
+    """Owner 14 Dec 2026: one dark / light choice across TradeGenome, Sentinel and the Lab: the cookie tg_theme first,
+    then localStorage, put inline by the servers from one file (no copy per page)."""
+    from pathlib import Path
+    from bots.tradegenome_sentinel.home import server as home
+    from bots.tradegenome_sentinel.viewer import server as viewer
+    js = (home.STATIC / "tgtheme.js").read_text(encoding="utf-8")
+    assert "tg_theme=" in js and 'localStorage.getItem("tg.theme")' in js and "window.tgTheme" in js
+    page = home.with_app(b"<html><head><title>x</title></head><body></body></html>")
+    assert page.index(b"window.tgTheme") < page.index(b"<title>")
+    assert b"window.tgTheme" in home.with_theme(b"<html><head></head></html>")
+    v = viewer._with_theme((viewer.STATIC / "index.html").read_bytes())
+    assert v.index(b"window.tgTheme") < v.index(b"</head>")
+    root = Path(home.STATIC).parents[1]
+    for f in list(root.glob("*/static/*.html")):
+        assert 'localStorage.getItem("tg.theme")' not in f.read_text(encoding="utf-8"), f"{f.name} keeps its own theme copy"

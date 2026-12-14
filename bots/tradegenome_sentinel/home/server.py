@@ -328,10 +328,20 @@ def md_page(path: Path) -> bytes:
     return shell.replace("{{title}}", catalog.md_title(path).replace("<", "&lt;")).replace("{{body}}", body).encode("utf-8")
 
 
+def THEME_JS() -> bytes:  # noqa: N802 - read each time: a git pull changes it without a restart
+    """The one light / dark rule (static/tgtheme.js) inline, before anything paints."""
+    return b"<script>" + (STATIC / "tgtheme.js").read_bytes() + b"</script>"
+
+
+def with_theme(page: bytes) -> bytes:
+    at = page.find(b"<head>")
+    return page[:at + 6] + THEME_JS() + page[at + 6:] if at >= 0 else THEME_JS() + page
+
+
 def with_app(page: bytes) -> bytes:
     """Every home page carries the app map and AppLinks inline, first in <head> (one app, owner 19 Nov): it works at
     its app path (/s/…) and on its own port, whatever folder it is in."""
-    js = b"<script>" + appmap.js().encode("utf-8") + b"</script>"
+    js = b"<script>" + appmap.js().encode("utf-8") + b"</script>" + THEME_JS()
     at = page.find(b"<head>")
     return page[:at + 6] + js + page[at + 6:] if at >= 0 else js + page
 
@@ -553,7 +563,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def missing(self) -> None:
-        self.reply(404, (STATIC / "missing.html").read_bytes(), TYPES[".html"])
+        self.reply(404, with_theme((STATIC / "missing.html").read_bytes()), TYPES[".html"])
 
     def file(self, p: Path | None) -> None:
         if p is None:

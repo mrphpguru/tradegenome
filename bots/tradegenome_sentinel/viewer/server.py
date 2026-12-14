@@ -87,6 +87,13 @@ STATIC = Path(__file__).resolve().parent / "static"
 TF_BY_LABEL = {tf.label: tf for tf in WINDOWS}
 
 
+def _with_theme(page: bytes) -> bytes:
+    """The one light / dark rule (home/static/tgtheme.js, shared with the home pages) inline at the top of <head>."""
+    js = b"<script>" + (STATIC.parent.parent / "home" / "static" / "tgtheme.js").read_bytes() + b"</script>"
+    at = page.find(b"<head>")
+    return page[:at + 6] + js + page[at + 6:] if at >= 0 else js + page
+
+
 def hours_arg(q: dict) -> str | None:
     """The chart candle mode (live/source.py HOURS): market hours by default (OANDA style); `weekend` adds the CoinDCX
     Saturday / Sunday candles; `all` is every CoinDCX candle (holidays and the daily break too)."""
@@ -250,9 +257,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
         if url.path in ("/", "/index.html"):
-            return self._send(200, (STATIC / "index.html").read_bytes(), "text/html; charset=utf-8")
+            return self._send(200, _with_theme((STATIC / "index.html").read_bytes()), "text/html; charset=utf-8")
         if url.path in ("/strategies", "/strategies.html"):
-            return self._send(200, (STATIC / "strategies.html").read_bytes(), "text/html; charset=utf-8")
+            return self._send(200, _with_theme((STATIC / "strategies.html").read_bytes()), "text/html; charset=utf-8")
         if url.path == "/session-catalog.js":  # the one session catalog (config/sessions.json, doc 75) for sessions.js
             from bots.tradegenome_sentinel import session_catalog
             body = ("const SESSION_CATALOG = " + json.dumps(session_catalog.catalog(), ensure_ascii=False) + ";\n"

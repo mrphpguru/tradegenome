@@ -17,13 +17,13 @@ const TG = (() => {
   const LOGO = '<svg class="logo" viewBox="0 0 92 92" aria-hidden="true"><path d="M4 46 Q46 2 88 46 Q46 90 4 46 Z" fill="none" stroke="var(--accent)" stroke-width="5"/><circle cx="46" cy="46" r="13" fill="var(--accent)"/></svg>';
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const theme = () => document.documentElement.dataset.theme || "dark";
+  const icons = (t) => document.querySelectorAll("[data-tg-theme]").forEach((b) => (b.innerHTML = ic(t === "dark" ? "sun" : "moon") + (b.dataset.tip ? `<span class="tip">${t === "dark" ? "Light" : "Dark"} theme</span>` : "")));
   const setTheme = (t) => {
-    const was = document.documentElement.dataset.theme;
-    document.documentElement.dataset.theme = t;
-    try { localStorage.setItem("tg.theme", t); } catch { /* this device only */ }
-    if (was !== t) window.dispatchEvent(new CustomEvent("tg-theme", { detail: t }));  // pages that draw (charts) recolour
-    document.querySelectorAll("[data-tg-theme]").forEach((b) => (b.innerHTML = ic(t === "dark" ? "sun" : "moon") + (b.dataset.tip ? `<span class="tip">${t === "dark" ? "Light" : "Dark"} theme</span>` : "")));
+    if (window.tgTheme) window.tgTheme.set(t);  // tgtheme.js: cookie tg_theme (every app on this host) + localStorage; fires "tg-theme"
+    else document.documentElement.dataset.theme = t;
+    icons(t);
   };
+  window.addEventListener("tg-theme", (e) => icons(e.detail));  // changed in another app of this host (back button)
   const links = () => {
     const L = typeof AppLinks !== "undefined" ? AppLinks : null;
     const j = L && L.service("journal");

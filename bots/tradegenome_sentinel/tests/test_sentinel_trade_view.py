@@ -202,4 +202,4 @@ def test_the_chart_page_follows_the_light_theme():
     assert out == ["#172436", "#22c55e", "rgba(8,15,25,0.92)", "#a1a9b8", "#c9d6e8", "#a1a9b8"]
     assert 'PAL.k("ink-2")' in th and 'PAL.k("grid")' in th and "#505663" not in th
     html = INDEX.read_text(encoding="utf-8")
-    assert '[data-theme="light"]' in html and "TG.rail(" in html and 'localStorage.getItem("tg.theme")' in html
+    assert '[data-theme="light"]' in html and "TG.rail(" in html and "theme: home/static/tgtheme.js" in html  # put inline by the server
