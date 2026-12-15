@@ -1,0 +1,9 @@
+[Unit]
+Description=TradeGenome: Zerodha charges check on the 1st of each month at 04:10 IST
+
+[Timer]
+OnCalendar=*-*-01 04:10:00 Asia/Kolkata
+Persistent=true
+
+[Install]
+WantedBy=timers.target

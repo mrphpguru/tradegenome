@@ -91,3 +91,4 @@ env.*
 # Sentinel saved replay days (doc 92): derived from the gated cache and the code, rebuilt by the viewer when either changes
 /storage/bot-sentinel/replay/
 /storage/bot-sentinel/public/
+/storage/bot-sentinel/charges/

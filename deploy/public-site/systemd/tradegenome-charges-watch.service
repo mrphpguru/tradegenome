@@ -1,0 +1,12 @@
+[Unit]
+Description=TradeGenome: monthly check of Zerodha's published charges (options/charges_watch.py); a change adds a dated version + one Telegram note
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=sunanda
+Nice=19
+IOSchedulingClass=idle
+WorkingDirectory=/home/sunanda/sentinel/tradegenome
+ExecStart=/bin/bash -c 'bots/.venv/bin/python -m bots.tradegenome_sentinel.options.charges_watch >> storage/bot-sentinel/logs/charges_watch.log 2>&1'
+TimeoutStartSec=600

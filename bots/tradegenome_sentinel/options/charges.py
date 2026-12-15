@@ -10,6 +10,9 @@ from functools import lru_cache
 from pathlib import Path
 
 CONFIG = Path(__file__).resolve().parents[3] / "config" / "option_charges.json"
+# New dated standard versions found by the monthly charges check (options/charges_watch.py), added beside the config's
+# own: data, so a rate change needs no commit. Its versions sit after the config's in each segment's list.
+AUTO = Path(__file__).resolve().parents[3] / "storage" / "bot-sentinel" / "charges" / "auto_versions.json"
 
 
 @lru_cache(maxsize=1)
@@ -45,7 +48,16 @@ def order_pts(price: float, qty: int, sell: bool, v: dict | None = None) -> floa
 # ---- every India segment and broker (owner 15 Dec 2026: "add NSE BSE charges and MCX charges, brokerage 20 / 10") --------
 
 def _cfg() -> dict:
-    return json.loads(CONFIG.read_text(encoding="utf-8"))
+    cfg = json.loads(CONFIG.read_text(encoding="utf-8"))
+    try:
+        auto = json.loads(AUTO.read_text(encoding="utf-8")).get("segments") or {}
+    except (OSError, ValueError):
+        auto = {}
+    for name, vs in auto.items():
+        if name in cfg["segments"]:
+            have = {v["id"] for v in cfg["segments"][name]}
+            cfg["segments"][name] += [v for v in vs if v.get("id") not in have and not v.get("broker")]
+    return cfg
 
 
 def segment(name: str, day: str | None = None, broker: str | None = None) -> dict:
