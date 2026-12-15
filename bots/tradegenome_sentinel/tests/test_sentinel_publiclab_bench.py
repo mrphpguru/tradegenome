@@ -620,30 +620,31 @@ def test_india_charges_per_segment_and_broker():
     k = charges.segment_order_inr("nse_index_future", 25000.0, 65, True, "kotak")
     turnover = 25000 * 65
     assert k["brokerage"] == 10 and k["stt"] == pytest.approx(0.0005 * turnover, abs=0.01) and k["stamp"] == 0
-    # the owner's Kotak screen, 15 Dec 2026: NIFTY FUT at 26016.20, lot 65: buy Rs 82.32, sell Rs 893.85
-    fb = charges.segment_order_inr("nse_index_future", 26016.20, 65, False, "kotak")
+    # the owner's Kotak screen records, 15 Dec 2026 (kept, not applied: Zerodha's rates are the standard for every broker)
+    # NIFTY FUT at 26016.20, lot 65: buy Rs 82.32, sell Rs 893.85
+    fb = charges.segment_order_inr("nse_index_future", 26016.20, 65, False, "kotak", record="nse-fut-2026-12-15-kotak")
     assert (fb["exchange"], fb["sebi"], fb["stamp"], fb["gst"], fb["total"]) == (29.26, 1.69, 34.0, 7.37, 82.32)
-    fs = charges.segment_order_inr("nse_index_future", 26016.20, 65, True, "kotak")
+    fs = charges.segment_order_inr("nse_index_future", 26016.20, 65, True, "kotak", record="nse-fut-2026-12-15-kotak")
     assert (fs["stt"], fs["total"]) == (845.53, 893.85)
-    ob = charges.segment_order_inr("nse_index_option", 183.30, 65, False, "kotak")
+    ob = charges.segment_order_inr("nse_index_option", 183.30, 65, False, "kotak", record="nse-opt-2026-12-15-kotak")
     assert (ob["exchange"], ob["sebi"], ob["stamp"], ob["gst"], ob["total"]) == (4.17, 0.01, 0.0, 2.55, 16.73)
     # NIFTY 26000 CALL at 183.30: buy Rs 16.73 (the screen rounds stamp duty 0.36 to 0.00), sell Rs 34.61
-    os_ = charges.segment_order_inr("nse_index_option", 183.30, 65, True, "kotak")
+    os_ = charges.segment_order_inr("nse_index_option", 183.30, 65, True, "kotak", record="nse-opt-2026-12-15-kotak")
     assert (os_["stt"], os_["total"]) == (17.88, 34.61)
     assert charges.segment("bse_index_option")["stt_sell_pct"] == charges.segment("nse_index_option")["stt_sell_pct"]
     b = charges.segment_order_inr("nse_index_future", 25000.0, 65, False, "kotak")
     assert b["stt"] == 0 and b["stamp"] == 33.0  # Rs 32.50 stamp duty, rounded half up to the rupee
-    f = charges.segment_order_inr("nse_index_future", 100.0, 1, False, "fyers")
-    assert f["brokerage"] == pytest.approx(0.03)  # Fyers futures: Rs 20 or 0.03 %, whichever is lower
+    f = charges.segment_order_inr("nse_index_future", 100.0, 1, False, "zerodha")
+    assert f["brokerage"] == pytest.approx(0.03)  # Zerodha futures: Rs 20 or 0.03 %, whichever is lower
     # MCX CRUDEOIL, Kotak screens 15 Dec 2026 (lot 100 BBL; the price moved between the screens, so each one is
     # checked at the price its transaction line implies)
-    m = charges.segment_order_inr("mcx_future", 7047.62, 100, False, "kotak")
+    m = charges.segment_order_inr("mcx_future", 7047.62, 100, False, "kotak", record="mcx-fut-2026-12-15-kotak")
     assert (m["estimate"], m["exchange"], m["sebi"], m["stamp"], m["gst"], m["total"]) == (False, 14.80, 0.70, 14.0, 4.59, 44.09)
-    ms = charges.segment_order_inr("mcx_future", 7038.0, 100, True, "kotak")
+    ms = charges.segment_order_inr("mcx_future", 7038.0, 100, True, "kotak", record="mcx-fut-2026-12-15-kotak")
     assert (ms["exchange"], ms["stt"], ms["sebi"], ms["gst"], ms["total"]) == (14.78, 70.38, 0.70, 4.59, 100.45)
-    ob2 = charges.segment_order_inr("mcx_option", 73.92, 100, False, "kotak")
+    ob2 = charges.segment_order_inr("mcx_option", 73.92, 100, False, "kotak", record="mcx-opt-2026-12-15-kotak")
     assert (ob2["exchange"], ob2["stamp"], ob2["gst"], ob2["total"]) == (3.09, 0.0, 2.36, 15.46)
-    os2 = charges.segment_order_inr("mcx_option", 74.16, 100, True, "kotak")
+    os2 = charges.segment_order_inr("mcx_option", 74.16, 100, True, "kotak", record="mcx-opt-2026-12-15-kotak")
     assert (os2["exchange"], os2["stt"], os2["gst"], os2["total"]) == (3.10, 3.71, 2.36, 19.18)
     pts = charges.round_trip_pts("nse_index_future", 25000, 25010, 1, 65, "kotak")
     assert pts == pytest.approx((b["total"] + charges.segment_order_inr("nse_index_future", 25010.0, 65, True, "kotak")["total"]) / 65, rel=1e-3)
@@ -654,23 +655,26 @@ def test_india_charges_per_segment_and_broker():
 def test_equity_round_trip_charges():
     """Owner 15 Dec 2026: equity from Zerodha's charges page (exchange, STT, stamp, SEBI are the same at every broker)."""
     from bots.tradegenome_sentinel.options import charges
-    buy = charges.segment_order_inr("nse_equity_intraday", 1000.0, 100, False, "kotak")  # turnover Rs 1,00,000
+    buy = charges.segment_order_inr("nse_equity_intraday", 1000.0, 100, False, "kotak")  # turnover Rs 1,00,000, Kotak Rs 10
     assert (buy["brokerage"], buy["exchange"], buy["stt"], buy["sebi"], buy["stamp"]) == (10.0, 3.07, 0.0, 0.1, 3.0)
     assert buy["gst"] == round(0.18 * (10 + 3.07 + 0.1), 2) and buy["total"] == round(10 + 3.07 + 0.1 + 3.0 + buy["gst"], 2)
     sell = charges.segment_order_inr("nse_equity_intraday", 1000.0, 100, True, "kotak")
     assert sell["stt"] == 25.0 and sell["stamp"] == 0.0
     d = charges.segment_order_inr("bse_equity_delivery", 1000.0, 100, False, "kotak")
     assert (d["exchange"], d["stt"], d["stamp"]) == (3.75, 100.0, 15.0)
-    assert charges.segment_order_inr("nse_equity_intraday", 100.0, 10, False, "fyers")["brokerage"] == 0.3  # 0.03 % of Rs 1,000 < Rs 20
+    assert charges.segment_order_inr("nse_equity_intraday", 100.0, 10, False, "zerodha")["brokerage"] == 0.3  # 0.03 % of Rs 1,000 < Rs 20
 
 
-def test_zerodha_is_the_default_standard_and_kotak_keeps_its_screens():
-    """Owner 15 Dec 2026: 'make Zerodha the default standard'."""
+def test_zerodha_charges_for_every_broker_only_the_brokerage_differs():
+    """Owner 15 Dec 2026: 'Kotak brokerage is 10 and Fyers 20; rest always Zerodha as default charges'."""
     from bots.tradegenome_sentinel.options import charges
     z = charges.segment_order_inr("nse_index_future", 26016.20, 65, False)  # no broker named → Zerodha
-    assert z["broker"] == "zerodha" and z["exchange"] == round(0.0000183 * 26016.20 * 65, 2) and z["brokerage"] == 20.0
-    assert charges.segment_order_inr("nse_index_option", 183.30, 65, False)["brokerage"] == 20.0
-    assert charges.segment_order_inr("bse_index_future", 80000.0, 20, False)["exchange"] == 0.0
-    assert charges.segment_order_inr("nse_equity_delivery", 1000.0, 10, False)["brokerage"] == 0.0
     k = charges.segment_order_inr("nse_index_future", 26016.20, 65, False, "kotak")
-    assert k["exchange"] == 29.26 and k["total"] == 82.32  # Kotak's own screen rates, unchanged
+    f = charges.segment_order_inr("nse_index_future", 26016.20, 65, False, "fyers")
+    assert z["broker"] == "zerodha" and z["exchange"] == round(0.0000183 * 26016.20 * 65, 2) == k["exchange"] == f["exchange"]
+    assert (z["brokerage"], k["brokerage"], f["brokerage"]) == (20.0, 10.0, 20.0)
+    assert {x["stamp"] for x in (z, k, f)} == {34.0} and {x["sebi"] for x in (z, k, f)} == {1.69}
+    assert charges.segment_order_inr("nse_index_future", 100.0, 1, False, "fyers")["brokerage"] == 20.0  # flat, no 0.03 % cap
+    assert charges.segment_order_inr("nse_equity_delivery", 1000.0, 10, False)["brokerage"] == 0.0  # Zerodha delivery
+    assert charges.segment_order_inr("nse_equity_delivery", 1000.0, 10, False, "kotak")["brokerage"] == 10.0
+    assert charges.segment_order_inr("bse_index_future", 80000.0, 20, False)["exchange"] == 0.0

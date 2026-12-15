@@ -1,5 +1,5 @@
 {
-  "_doc": "India trading charges, the one owner (SC-1): NSE/BSE index options and futures, MCX futures and options, and broker brokerage profiles. Read by bots/tradegenome_sentinel/options/charges.py. 'versions' = NSE index option charges (kept as they were for paper fills, cards and the RSI 52/32 baseline). 'segments' = per segment dated versions (the newest whose 'from' is not after the trade applies); 'brokers' = brokerage per order. Percentages are of turnover (price x quantity; premium for options). GST on the items in gst_on. Every version names its source; 'estimate' means no exchange/broker page or contract note was read. Slippage is not a charge. Owner 15 Dec 2026: add NSE/BSE and MCX charges, brokerage Rs 20 (Rs 10 Kotak). Owner 15 Dec 2026: Zerodha's published charges are the default standard; a broker's own screen versions (\"broker\": \"kotak\") apply when that broker is chosen.",
+  "_doc": "India trading charges, the one owner (SC-1): NSE/BSE index options and futures, MCX futures and options, and broker brokerage profiles. Read by bots/tradegenome_sentinel/options/charges.py. 'versions' = NSE index option charges (kept as they were for paper fills, cards and the RSI 52/32 baseline). 'segments' = per segment dated versions (the newest whose 'from' is not after the trade applies); 'brokers' = brokerage per order. Percentages are of turnover (price x quantity; premium for options). GST on the items in gst_on. Every version names its source; 'estimate' means no exchange/broker page or contract note was read. Slippage is not a charge. Owner 15 Dec 2026: add NSE/BSE and MCX charges, brokerage Rs 20 (Rs 10 Kotak). Owner 15 Dec 2026: 'Rest always Zerodha as default charges, only the brokerage differs by broker': every broker uses the standard (Zerodha) segment rates; versions marked \"broker\" are the owner's order-screen records, kept for reference and not applied.",
   "versions": [
     {
       "id": "nse-opt-charges-2026-11-05",
@@ -378,18 +378,12 @@
   },
   "brokers": {
     "kotak": {
-      "source": "https://www.kotakneo.com/pricing/ read 15 Dec 2026: flat Rs 10 an order for intraday and F&O",
-      "per_order": 10.0,
-      "note": "delivery brokerage not on the pricing page read 15 Dec 2026: Rs 10 an order assumed until a delivery screen confirms it"
+      "source": "owner 15 Dec 2026: 'Kotak brokerage is 10' (Rs 10 an order on every segment)",
+      "per_order": 10.0
     },
     "fyers": {
-      "source": "https://fyers.in/pricing read 15 Dec 2026: futures Rs 20 or 0.03 % an executed order, whichever is lower; options flat Rs 20; intraday equity the same Rs 20 or 0.03 % (Zerodha/Fyers discount-broker standard: verify)",
-      "per_order": 20.0,
-      "futures_pct_cap": 0.03,
-      "pct_cap_on": [
-        "future",
-        "intraday"
-      ]
+      "source": "owner 15 Dec 2026: 'fyers brokerage 20' (Rs 20 an order on every segment)",
+      "per_order": 20.0
     },
     "default": {
       "source": "owner 15 Dec 2026: 'Brokerage 20rs some broker'",

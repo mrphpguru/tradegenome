@@ -49,12 +49,13 @@ def _cfg() -> dict:
 
 
 def segment(name: str, day: str | None = None, broker: str | None = None) -> dict:
-    """The version of a segment's charges in force on `day` (YYYY-MM-DD; None = the newest). A broker with its own
-    versions (its order screens, "broker": "kotak") uses them; every other broker the standard ones (owner 15 Dec 2026:
-    Zerodha's published charges are the default)."""
+    """The standard (Zerodha) version of a segment's charges in force on `day` (YYYY-MM-DD; None = the newest): owner
+    15 Dec 2026 "rest always Zerodha as default charges, only the brokerage differs by broker". broker "record:<id>"
+    returns one stored order-screen version (versions marked "broker" are records, never applied by default)."""
     allv = _cfg()["segments"][name]
-    own = [v for v in allv if broker and v.get("broker") == broker]
-    vs = sorted(own or [v for v in allv if not v.get("broker")] or allv, key=lambda v: v["from"])
+    if broker and broker.startswith("record:"):  # a stored order-screen record, by version id (tests reproduce the screens)
+        return next(v for v in allv if v["id"] == broker[7:])
+    vs = sorted([v for v in allv if not v.get("broker")] or allv, key=lambda v: v["from"])
     if day is None:
         return vs[-1]
     ok = [v for v in vs if v["from"] <= day]
@@ -72,10 +73,13 @@ def brokerage(broker: str, seg: str, turnover: float) -> float:
     return fee
 
 
-def segment_order_inr(seg: str, price: float, qty: int, sell: bool, broker: str | None = None, day: str | None = None) -> dict:
+def segment_order_inr(seg: str, price: float, qty: int, sell: bool, broker: str | None = None, day: str | None = None,
+                      record: str | None = None) -> dict:
     """One order's charges in rupees, item by item: brokerage (by broker), exchange, STT/CTT, SEBI, stamp, GST."""
     broker = broker or _cfg().get("default_broker", "default")
-    v = segment(seg, day, broker)
+    v = segment(seg, day, f"record:{record}") if record else segment(seg, day)
+    if record:  # a screen record keeps the brokerage that screen showed
+        broker = v.get("broker") or broker
     turnover = price * qty
     out = {"brokerage": brokerage(broker, seg, turnover),
            "exchange": v["exchange_txn_pct"] / 100 * turnover,
