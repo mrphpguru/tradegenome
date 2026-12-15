@@ -122,7 +122,7 @@
       {
         "id": "mcx-fut-2026-12-15-kotak",
         "from": "2026-01-01",
-        "source": "owner's Kotak Neo order screens 'Estimated charges' (rate + amount), 15 Dec 2026, 20:43-20:45 IST: CRUDEOIL FUT 18 DEC, lot 100 BBL, NRML: buy ~7045 Rs 44.09 (txn 14.80, SEBI 0.70, stamp 14.00, GST 4.59), sell ~7040 Rs 100.45 (txn 14.78, CTT 70.38, SEBI 0.70, GST 4.59); the price moved between screens, so the rupee lines match to a few paise",
+        "source": "owner's Kotak Neo order screens 'Estimated charges' (rate + amount), 15 Dec 2026, 20:43-20:45 IST: CRUDEOIL FUT 18 DEC, lot 100 BBL, NRML: buy ~7045 Rs 44.09 (txn 14.80, SEBI 0.70, stamp 14.00, GST 4.59), sell ~7040 Rs 100.45 (txn 14.78, CTT 70.38, SEBI 0.70, GST 4.59); the price moved between screens, so the rupee lines match to a few paise; confirmed by https://zerodha.com/charges/#tab-commodities read 15 Dec 2026 (MCX futures txn 0.0021 %, CTT 0.01 % sell non-agri, stamp 0.002 % buy; options txn 0.0418 %, CTT 0.05 % sell, stamp 0.003 % buy; SEBI Rs 10/crore non-agri, Rs 1/crore agri). Owner 15 Dec 2026: 'MCX charges are fixed for all MCX' (every non-agri commodity: crude, natural gas, gold, silver…)",
         "exchange_txn_pct": 0.0021,
         "stt_sell_pct": 0.01,
         "stt_buy_pct": 0.0,
@@ -144,7 +144,7 @@
       {
         "id": "mcx-opt-2026-12-15-kotak",
         "from": "2026-01-01",
-        "source": "owner's Kotak Neo order screens 'Estimated charges' (rate + amount), 15 Dec 2026, 20:43-20:45 IST: CRUDEOIL 7050 CALL 16 DEC, lot 100 BBL: buy ~74.40 Rs 15.46 (txn 3.09, SEBI 0.01, stamp 0.00, GST 2.36), sell ~73.50 Rs 19.18 (txn 3.10, CTT 3.71, SEBI 0.01, GST 2.36); CTT on the sell premium",
+        "source": "owner's Kotak Neo order screens 'Estimated charges' (rate + amount), 15 Dec 2026, 20:43-20:45 IST: CRUDEOIL 7050 CALL 16 DEC, lot 100 BBL: buy ~74.40 Rs 15.46 (txn 3.09, SEBI 0.01, stamp 0.00, GST 2.36), sell ~73.50 Rs 19.18 (txn 3.10, CTT 3.71, SEBI 0.01, GST 2.36); CTT on the sell premium; confirmed by https://zerodha.com/charges/#tab-commodities read 15 Dec 2026 (MCX futures txn 0.0021 %, CTT 0.01 % sell non-agri, stamp 0.002 % buy; options txn 0.0418 %, CTT 0.05 % sell, stamp 0.003 % buy; SEBI Rs 10/crore non-agri, Rs 1/crore agri). Owner 15 Dec 2026: 'MCX charges are fixed for all MCX' (every non-agri commodity: crude, natural gas, gold, silver…)",
         "exchange_txn_pct": 0.0418,
         "stt_sell_pct": 0.05,
         "stt_buy_pct": 0.0,
