@@ -103,6 +103,9 @@ class StrategyBuilderTest extends TestCase
             ->assertSee('Pieces asked for');
 
         $this->assertSame(3, RulePieceRequest::count());
+        Livewire::actingAs($owner)->test(StrategyBuilder::class, ['draftId' => $d->id])->call('save');
+        $this->assertSame(LabDraftStatus::Pending, $d->fresh()->status);
+        $this->assertSame('Tested without: two candles of opposite colour side by side', $d->fresh()->note);
         $this->assertSame('7:06', RulePieceRequest::where('text', 'like', 'Mark%')->value('video_at'));
         $id = RulePieceRequest::first()->id;
         $this->artisan('lab:pieces', ['action' => 'added', 'id' => $id, 'block' => 'candle_pair'])->assertSuccessful();

@@ -251,6 +251,7 @@
                     @if ($draft && ($draft->not_fitting ?? []) !== [])
                         <div>
                             <p class="text-xs font-semibold uppercase tracking-[0.12em] text-amber-700">Not in the builder yet</p>
+                            <p class="mt-1 text-xs text-slate-500">Saving here tests the rule without these; they stay on the draft as a note “Tested without: …”.</p>
                             <ul class="mt-1 space-y-2">
                                 @foreach ($draft->not_fitting as $k => $nf)
                                     <li class="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">

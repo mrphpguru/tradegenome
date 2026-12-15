@@ -28,7 +28,9 @@ final class SaveBuiltRule
         $summary = is_string($ir['name'] ?? null) ? $ir['name'] : null;
 
         if ($from && in_array($from->status, [LabDraftStatus::Pending, LabDraftStatus::NeedsPerson], true)) {
-            $from->update(['ir' => $ir, 'errors' => $errors, 'not_fitting' => [], 'status' => $status]);
+            $left = $from->not_fitting ?? [];
+            $from->update(['ir' => $ir, 'errors' => $errors, 'not_fitting' => [], 'status' => $status,
+                'note' => $left === [] ? $from->note : trim(($from->note ? $from->note.' ' : '').'Tested without: '.implode('; ', $left))]);
 
             return $from;
         }
