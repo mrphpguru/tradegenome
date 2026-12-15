@@ -662,3 +662,15 @@ def test_equity_round_trip_charges():
     d = charges.segment_order_inr("bse_equity_delivery", 1000.0, 100, False, "kotak")
     assert (d["exchange"], d["stt"], d["stamp"]) == (3.75, 100.0, 15.0)
     assert charges.segment_order_inr("nse_equity_intraday", 100.0, 10, False, "fyers")["brokerage"] == 0.3  # 0.03 % of Rs 1,000 < Rs 20
+
+
+def test_zerodha_is_the_default_standard_and_kotak_keeps_its_screens():
+    """Owner 15 Dec 2026: 'make Zerodha the default standard'."""
+    from bots.tradegenome_sentinel.options import charges
+    z = charges.segment_order_inr("nse_index_future", 26016.20, 65, False)  # no broker named → Zerodha
+    assert z["broker"] == "zerodha" and z["exchange"] == round(0.0000183 * 26016.20 * 65, 2) and z["brokerage"] == 20.0
+    assert charges.segment_order_inr("nse_index_option", 183.30, 65, False)["brokerage"] == 20.0
+    assert charges.segment_order_inr("bse_index_future", 80000.0, 20, False)["exchange"] == 0.0
+    assert charges.segment_order_inr("nse_equity_delivery", 1000.0, 10, False)["brokerage"] == 0.0
+    k = charges.segment_order_inr("nse_index_future", 26016.20, 65, False, "kotak")
+    assert k["exchange"] == 29.26 and k["total"] == 82.32  # Kotak's own screen rates, unchanged

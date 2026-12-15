@@ -96,7 +96,7 @@ def cost_pts(market: str, entry: float, exit_: float, side: int = 1) -> float:
     seg = SEGMENT.get(market)
     if seg:
         from bots.tradegenome_sentinel.options import charges
-        lot = (charges.segment(seg).get("lots") or {}).get(market, 1)
+        lot = (charges.segment(seg, None, charges._cfg().get("default_broker")).get("lots") or {}).get(market, 1)
         return charges.round_trip_pts(seg, entry, exit_, side, lot) + SLIP * entry
     return fee_rate(market) * (entry + exit_) + SLIP * entry
 
@@ -254,7 +254,7 @@ def bench(st: dict, market: str, second: str | None = None, now_ms: int | None =
     stamp = hashlib.sha256(json.dumps([[k, *map(str, v)] for k, v in sorted(mins.items())]).encode()).hexdigest()[:16]
     test = {"from_ms": start, "to_ms": cut, "sealed_from_ms": sealed_from,
             "data": (f"{market.upper()} 1-minute candles from the T40's own store (private, never published) from {DATA_FROM}; "
-                     f"costs = the full charges of one {market.upper()} future lot via the default broker (config/option_charges.json) plus "
+                     f"costs = the full charges of one {market.upper()} future lot at Zerodha's published rates (the default broker, config/option_charges.json) plus "
                      f"{100 * SLIP:g} % slippage"
                      if market in PRIVATE else
                      f"CoinDCX 1-minute candles from {DATA_FROM}; fees {100 * fee_rate(market):g} % a side plus {100 * SLIP:g} % slippage"),

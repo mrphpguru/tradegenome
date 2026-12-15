@@ -1,5 +1,5 @@
 {
-  "_doc": "India trading charges, the one owner (SC-1): NSE/BSE index options and futures, MCX futures and options, and broker brokerage profiles. Read by bots/tradegenome_sentinel/options/charges.py. 'versions' = NSE index option charges (kept as they were for paper fills, cards and the RSI 52/32 baseline). 'segments' = per segment dated versions (the newest whose 'from' is not after the trade applies); 'brokers' = brokerage per order. Percentages are of turnover (price x quantity; premium for options). GST on the items in gst_on. Every version names its source; 'estimate' means no exchange/broker page or contract note was read. Slippage is not a charge. Owner 15 Dec 2026: add NSE/BSE and MCX charges, brokerage Rs 20 (Rs 10 Kotak).",
+  "_doc": "India trading charges, the one owner (SC-1): NSE/BSE index options and futures, MCX futures and options, and broker brokerage profiles. Read by bots/tradegenome_sentinel/options/charges.py. 'versions' = NSE index option charges (kept as they were for paper fills, cards and the RSI 52/32 baseline). 'segments' = per segment dated versions (the newest whose 'from' is not after the trade applies); 'brokers' = brokerage per order. Percentages are of turnover (price x quantity; premium for options). GST on the items in gst_on. Every version names its source; 'estimate' means no exchange/broker page or contract note was read. Slippage is not a charge. Owner 15 Dec 2026: add NSE/BSE and MCX charges, brokerage Rs 20 (Rs 10 Kotak). Owner 15 Dec 2026: Zerodha's published charges are the default standard; a broker's own screen versions (\"broker\": \"kotak\") apply when that broker is chosen.",
   "versions": [
     {
       "id": "nse-opt-charges-2026-11-05",
@@ -57,7 +57,8 @@
           "brokerage",
           "exchange",
           "sebi"
-        ]
+        ],
+        "broker": "kotak"
       },
       {
         "id": "nse-opt-2026-12-15-kotak",
@@ -74,7 +75,25 @@
           "brokerage",
           "exchange",
           "sebi"
-        ]
+        ],
+        "broker": "kotak"
+      },
+      {
+        "id": "nse-opt-zerodha-2026-12-15",
+        "source": "https://zerodha.com/charges/ read 15 Dec 2026; owner 15 Dec 2026: 'make Zerodha the default standard' (F&O options: NSE txn 0.03553 % of premium, STT 0.15 % sell, stamp 0.003 % buy)",
+        "from": "2026-01-01",
+        "stt_buy_pct": 0.0,
+        "sebi_pct": 0.0001,
+        "stamp_sell_pct": 0.0,
+        "gst_pct": 18.0,
+        "gst_on": [
+          "brokerage",
+          "exchange",
+          "sebi"
+        ],
+        "exchange_txn_pct": 0.03553,
+        "stt_sell_pct": 0.15,
+        "stamp_buy_pct": 0.003
       }
     ],
     "nse_index_future": [
@@ -96,6 +115,27 @@
         ],
         "lots": {
           "nifty": 65
+        },
+        "broker": "kotak"
+      },
+      {
+        "id": "nse-fut-zerodha-2026-12-15",
+        "source": "https://zerodha.com/charges/ read 15 Dec 2026; owner 15 Dec 2026: 'make Zerodha the default standard' (F&O futures: NSE txn 0.00183 %, STT 0.05 % sell, stamp 0.002 % buy)",
+        "from": "2026-01-01",
+        "stt_buy_pct": 0.0,
+        "sebi_pct": 0.0001,
+        "stamp_sell_pct": 0.0,
+        "gst_pct": 18.0,
+        "gst_on": [
+          "brokerage",
+          "exchange",
+          "sebi"
+        ],
+        "exchange_txn_pct": 0.00183,
+        "stt_sell_pct": 0.05,
+        "stamp_buy_pct": 0.002,
+        "lots": {
+          "nifty": 65
         }
       }
     ],
@@ -115,7 +155,25 @@
           "brokerage",
           "exchange",
           "sebi"
-        ]
+        ],
+        "broker": "kotak"
+      },
+      {
+        "id": "bse-opt-zerodha-2026-12-15",
+        "source": "https://zerodha.com/charges/ read 15 Dec 2026; owner 15 Dec 2026: 'make Zerodha the default standard' (F&O options: BSE txn 0.0325 % of premium, STT 0.15 % sell, stamp 0.003 % buy)",
+        "from": "2026-01-01",
+        "stt_buy_pct": 0.0,
+        "sebi_pct": 0.0001,
+        "stamp_sell_pct": 0.0,
+        "gst_pct": 18.0,
+        "gst_on": [
+          "brokerage",
+          "exchange",
+          "sebi"
+        ],
+        "exchange_txn_pct": 0.0325,
+        "stt_sell_pct": 0.15,
+        "stamp_buy_pct": 0.003
       }
     ],
     "mcx_future": [
@@ -135,6 +193,27 @@
           "exchange",
           "sebi"
         ],
+        "lots": {
+          "crudeoil": 100
+        },
+        "broker": "kotak"
+      },
+      {
+        "id": "mcx-fut-zerodha-2026-12-15",
+        "source": "https://zerodha.com/charges/ read 15 Dec 2026; owner 15 Dec 2026: 'make Zerodha the default standard' (Commodity futures: MCX txn 0.0021 %, CTT 0.01 % sell non-agri, stamp 0.002 % buy)",
+        "from": "2026-01-01",
+        "stt_buy_pct": 0.0,
+        "sebi_pct": 0.0001,
+        "stamp_sell_pct": 0.0,
+        "gst_pct": 18.0,
+        "gst_on": [
+          "brokerage",
+          "exchange",
+          "sebi"
+        ],
+        "exchange_txn_pct": 0.0021,
+        "stt_sell_pct": 0.01,
+        "stamp_buy_pct": 0.002,
         "lots": {
           "crudeoil": 100
         }
@@ -159,6 +238,27 @@
         ],
         "lots": {
           "crudeoil": 100
+        },
+        "broker": "kotak"
+      },
+      {
+        "id": "mcx-opt-zerodha-2026-12-15",
+        "source": "https://zerodha.com/charges/ read 15 Dec 2026; owner 15 Dec 2026: 'make Zerodha the default standard' (Commodity options: MCX txn 0.0418 % of premium, CTT 0.05 % sell, stamp 0.003 % buy)",
+        "from": "2026-01-01",
+        "stt_buy_pct": 0.0,
+        "sebi_pct": 0.0001,
+        "stamp_sell_pct": 0.0,
+        "gst_pct": 18.0,
+        "gst_on": [
+          "brokerage",
+          "exchange",
+          "sebi"
+        ],
+        "exchange_txn_pct": 0.0418,
+        "stt_sell_pct": 0.05,
+        "stamp_buy_pct": 0.003,
+        "lots": {
+          "crudeoil": 100
         }
       }
     ],
@@ -178,7 +278,25 @@
           "brokerage",
           "exchange",
           "sebi"
-        ]
+        ],
+        "broker": "kotak"
+      },
+      {
+        "id": "bse-fut-zerodha-2026-12-15",
+        "source": "https://zerodha.com/charges/ read 15 Dec 2026; owner 15 Dec 2026: 'make Zerodha the default standard' (F&O futures: BSE txn 0, STT 0.05 % sell, stamp 0.002 % buy)",
+        "from": "2026-01-01",
+        "stt_buy_pct": 0.0,
+        "sebi_pct": 0.0001,
+        "stamp_sell_pct": 0.0,
+        "gst_pct": 18.0,
+        "gst_on": [
+          "brokerage",
+          "exchange",
+          "sebi"
+        ],
+        "exchange_txn_pct": 0.0,
+        "stt_sell_pct": 0.05,
+        "stamp_buy_pct": 0.002
       }
     ],
     "nse_equity_intraday": [
@@ -276,7 +394,17 @@
     "default": {
       "source": "owner 15 Dec 2026: 'Brokerage 20rs some broker'",
       "per_order": 20.0
+    },
+    "zerodha": {
+      "source": "https://zerodha.com/charges/ read 15 Dec 2026; owner 15 Dec 2026: 'make Zerodha the default standard': futures and intraday Rs 20 or 0.03 % an order (whichever is lower), options Rs 20 flat, delivery zero",
+      "per_order": 20.0,
+      "futures_pct_cap": 0.03,
+      "pct_cap_on": [
+        "future",
+        "intraday"
+      ],
+      "delivery_per_order": 0.0
     }
   },
-  "default_broker": "kotak"
+  "default_broker": "zerodha"
 }

@@ -48,9 +48,13 @@ def _cfg() -> dict:
     return json.loads(CONFIG.read_text(encoding="utf-8"))
 
 
-def segment(name: str, day: str | None = None) -> dict:
-    """The version of a segment's charges in force on `day` (YYYY-MM-DD; None = the newest)."""
-    vs = sorted(_cfg()["segments"][name], key=lambda v: v["from"])
+def segment(name: str, day: str | None = None, broker: str | None = None) -> dict:
+    """The version of a segment's charges in force on `day` (YYYY-MM-DD; None = the newest). A broker with its own
+    versions (its order screens, "broker": "kotak") uses them; every other broker the standard ones (owner 15 Dec 2026:
+    Zerodha's published charges are the default)."""
+    allv = _cfg()["segments"][name]
+    own = [v for v in allv if broker and v.get("broker") == broker]
+    vs = sorted(own or [v for v in allv if not v.get("broker")] or allv, key=lambda v: v["from"])
     if day is None:
         return vs[-1]
     ok = [v for v in vs if v["from"] <= day]
@@ -70,8 +74,8 @@ def brokerage(broker: str, seg: str, turnover: float) -> float:
 
 def segment_order_inr(seg: str, price: float, qty: int, sell: bool, broker: str | None = None, day: str | None = None) -> dict:
     """One order's charges in rupees, item by item: brokerage (by broker), exchange, STT/CTT, SEBI, stamp, GST."""
-    v = segment(seg, day)
     broker = broker or _cfg().get("default_broker", "default")
+    v = segment(seg, day, broker)
     turnover = price * qty
     out = {"brokerage": brokerage(broker, seg, turnover),
            "exchange": v["exchange_txn_pct"] / 100 * turnover,
