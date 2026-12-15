@@ -107,8 +107,8 @@ def main(argv: list[str]) -> int:
         return 0
     if argv[:1] == ["testrun-backfill"] and len(argv) > 1:  # an earlier run's full result (with every trade), file only
         from bots.tradegenome_sentinel.publiclab import testruns
-        run = json.loads(argv[1])
-        print(testruns.save(run["id"], testruns.result_of(run)))
+        one = json.loads(argv[1])  # not "run": that name is the job loop below
+        print(testruns.save(one["id"], testruns.result_of(one)))
         return 0
     if argv[:1] == ["testrun"] and len(argv) > 1:  # one owner-queued test (the job starts this process)
         from bots.tradegenome_sentinel.publiclab import testruns

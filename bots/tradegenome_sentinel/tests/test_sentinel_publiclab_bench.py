@@ -603,3 +603,12 @@ def test_day_limits_stop_the_day_or_move_it_to_another_chart():
         for x in day[first_loss + 1:] if first_loss is not None else []:
             assert x["conf_ms"] % 300_000 == 0  # after the first loss: signals on 5-minute candle closes
     assert ir_eval.on_tf(_pair_ir(), "5m")["setup"][0]["params"]["tf"] == "5m"
+
+
+def test_the_job_entry_point_names_no_local_run():
+    """15 Dec 2026: a local variable named 'run' in main() shadowed the job loop and crashed the public-lab job."""
+    import ast
+    from pathlib import Path as _P
+    src = (_P(__file__).resolve().parents[1] / "publiclab" / "__main__.py").read_text()
+    main = next(n for n in ast.parse(src).body if isinstance(n, ast.FunctionDef) and n.name == "main")
+    assert "run" not in {n.id for n in ast.walk(main) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
