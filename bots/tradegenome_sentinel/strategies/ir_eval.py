@@ -575,11 +575,24 @@ def on_tf(ir: dict, tf: str) -> dict:
     return r
 
 
+def net_r_after_fees(x: dict, ir: dict) -> float:
+    """A closed trade's R after the bench's fees (strategies/bench.py), the schema's measure of a loss."""
+    from bots.tradegenome_sentinel.strategies import bench
+    e, s_, xp = float(x["entry"]), float(x["stop"]), float(x["exit"])
+    risk = abs(e - s_)
+    if risk <= 0:
+        return 0.0
+    mk = market_of(ir)
+    sg = 1 if x["side"] == "long" else -1
+    return (sg * (xp - e) - bench.fee_rate(mk) * (e + xp) - bench.SLIP * e) / risk
+
+
 def run_day(f: dict, d: date, ir: dict, live_last: int | None = None) -> list[dict]:
     """The day's trades one after another (max_trades_per_day). day_limits (owner 15 Dec 2026, the 'after stop losses'
     piece): max_losses stops the day after that many losing trades, max_consecutive_losses after that many in a row (a
     win resets the count), after_losses {count, tf} moves the rest of the day to another chart. A loss = a trade that
-    closed below its entry (before fees)."""
+    closed with net R < 0 after the bench's fees (a flat or winning trade resets the count in a row); a day stop wins
+    over a switch."""
     lim = ir.get("day_limits") or {}
     out, after, losses, in_row, cur = [], None, 0, 0, ir
     switch = lim.get("after_losses") or {}
@@ -604,9 +617,9 @@ def run_day(f: dict, d: date, ir: dict, live_last: int | None = None) -> list[di
         if x["status"] in ("pending", "open"):
             break
         after = x["exit_ms"]
-        if x["status"] == "loss":
+        if net_r_after_fees(x, cur) < 0:
             losses, in_row = losses + 1, in_row + 1
-        else:
+        else:  # a win or a flat trade resets the count in a row
             in_row = 0
         if lim.get("max_losses") and losses >= int(lim["max_losses"]):
             break
