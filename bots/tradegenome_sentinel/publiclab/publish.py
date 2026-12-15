@@ -457,6 +457,9 @@ def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, c
         if st.get("engine") in NO_PUBLIC_ENGINES:
             continue
         for mk, ms in st["markets"].items():
+            from bots.tradegenome_sentinel.strategies import bench as _b
+            if mk in _b.PRIVATE and str(st.get("engine", "")).startswith("ir:"):  # the owner's private block-rule tests (Nifty)
+                continue
             m = markets.get(mk)
             bench_res = bench_of(st, mk) if not ms.get("baseline") else None
             if not ms.get("baseline") and bench_res is None:

@@ -41,8 +41,11 @@ from decimal import Decimal
 
 from bots.tradegenome_sentinel.strategies import tracker
 
-FEE = {"xau": 0.0001}
+FEE = {"xau": 0.0001, "nifty": 0.0001}
 FEE_OTHER = 0.000118
+# Markets the owner may test for himself only (owner 15 Dec 2026: "Nifty data … only the free ones go public"): read from
+# the T40's own store, never published (publiclab skips them). Their costs are an ESTIMATE until India charges are modelled.
+PRIVATE = {"nifty"}
 SLIP = 0.00002
 SEALED_DAYS = 61
 RUNS = 1000
@@ -68,8 +71,8 @@ def load_minutes(market: str, lo: int, hi: int, conn=None) -> dict:
     from bots.tradegenome_sentinel import markets
     from bots.tradegenome_sentinel.store import db, instrument_bars
     m = markets.get(market)
-    if m.venue != "coindcx":
-        raise SystemExit(f"{market} is on {m.venue}: the bench uses CoinDCX data only (licences, doc 111)")
+    if m.venue != "coindcx" and market not in PRIVATE:
+        raise SystemExit(f"{market} is on {m.venue}: the bench uses CoinDCX data, and {', '.join(sorted(PRIVATE))} privately")
     own = conn is None
     conn = conn or db.connect()
     try:
@@ -228,8 +231,10 @@ def bench(st: dict, market: str, second: str | None = None, now_ms: int | None =
     code, basis = verdict(full, sealed, random_pct, sec)
     stamp = hashlib.sha256(json.dumps([[k, *map(str, v)] for k, v in sorted(mins.items())]).encode()).hexdigest()[:16]
     test = {"from_ms": start, "to_ms": cut, "sealed_from_ms": sealed_from,
-            "data": f"CoinDCX 1-minute candles from {DATA_FROM}; fees {100 * fee_rate(market):g} % a side plus "
-                    f"{100 * SLIP:g} % slippage",
+            "data": (f"{market.upper()} 1-minute candles from the T40's own store (private, never published) from {DATA_FROM}; "
+                     f"costs an ESTIMATE of {100 * fee_rate(market):g} % a side plus {100 * SLIP:g} % slippage (India charges not modelled yet)"
+                     if market in PRIVATE else
+                     f"CoinDCX 1-minute candles from {DATA_FROM}; fees {100 * fee_rate(market):g} % a side plus {100 * SLIP:g} % slippage"),
             "random_runs": runs, "random_beaten_pct": random_pct, "sealed": sealed, "second_market": sec,
             "by_session": grouped(ts, tracker.session, "label"), "by_month": grouped(ts, tracker.month, "month"),
             "request": ({"id": int(rid)} if (rid := (st["markets"].get(market) or {}).get("request_id") or st.get("request_id")) else None)}

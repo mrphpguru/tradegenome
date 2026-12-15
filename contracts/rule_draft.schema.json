@@ -4,22 +4,105 @@
   "title": "AI rule draft v1 (SB-3): what Sentinel's Gemini step writes and `php artisan lab:draft-import <file>` reads",
   "description": "Written by bots/tradegenome_sentinel/publiclab/draft.py under storage/bot-sentinel/public-drafts/. Laravel validates ir against contracts/strategy_ir.schema.json + strategy_vocabulary.json; an invalid ir or any not_fitting sentence makes the draft 'needs a person'. Nothing is tested until the owner approves.",
   "type": "object",
-  "required": ["draft_version", "ir"],
+  "required": [
+    "draft_version",
+    "ir"
+  ],
   "properties": {
-    "draft_version": {"const": 1},
-    "request_id": {"type": ["integer", "null"], "description": "lab_test_requests.id on the public site"},
-    "url": {"type": "string"},
-    "model": {"type": "string"},
-    "made_ist": {"type": "string"},
-    "raw": {"type": "string", "description": "the AI's full reply exactly as it came back, before it was read into blocks (shown to the owner beside the draft)"},
-    "summary": {"type": "string", "description": "one or two plain sentences: what the video says the strategy is"},
-    "ir": {"type": "object", "description": "the strategy IR v1, with the draft's best reading of every vague point"},
-    "choices": {"type": "array", "items": {"type": "object", "required": ["at", "question", "options"], "properties": {
-      "at": {"type": "string", "description": "path of the setting in ir, e.g. 'target.params.r' or 'setup[1].window.to'"},
-      "question": {"type": "string", "description": "what the video leaves open, in plain words"},
-      "options": {"type": "array", "minItems": 2, "maxItems": 4, "description": "values the owner can pick; the one in ir is the draft's reading"},
-      "mark": {"type": "string", "description": "video time m:ss where it is said"}}}},
-    "marks": {"type": "object", "additionalProperties": {"type": "string"}, "description": "ir part path (e.g. 'setup[0]', 'entry') => video time m:ss"},
-    "not_fitting": {"type": "array", "items": {"type": "string"}, "description": "rules from the video that no block can say, in plain words"}
+    "draft_version": {
+      "const": 1
+    },
+    "request_id": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "lab_test_requests.id on the public site"
+    },
+    "url": {
+      "type": "string"
+    },
+    "model": {
+      "type": "string"
+    },
+    "made_ist": {
+      "type": "string"
+    },
+    "raw": {
+      "type": "string",
+      "description": "the AI's full reply exactly as it came back, before it was read into blocks (shown to the owner beside the draft)"
+    },
+    "summary": {
+      "type": "string",
+      "description": "one or two plain sentences: what the video says the strategy is"
+    },
+    "ir": {
+      "type": "object",
+      "description": "the strategy IR v1, with the draft's best reading of every vague point"
+    },
+    "choices": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "at",
+          "question",
+          "options"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "description": "path of the setting in ir, e.g. 'target.params.r' or 'setup[1].window.to'"
+          },
+          "question": {
+            "type": "string",
+            "description": "what the video leaves open, in plain words"
+          },
+          "options": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 4,
+            "description": "values the owner can pick; the one in ir is the draft's reading"
+          },
+          "mark": {
+            "type": "string",
+            "description": "video time m:ss where it is said"
+          }
+        }
+      }
+    },
+    "marks": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "ir part path (e.g. 'setup[0]', 'entry') => video time m:ss"
+    },
+    "not_fitting": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "rules from the video that no block can say, in plain words"
+    },
+    "transcript": {
+      "type": "array",
+      "description": "every rule sentence the video says or shows, in order (owner 15 Dec 2026: the person checks the blocks against it)",
+      "items": {
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "description": "video time m:ss"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      }
+    }
   }
 }

@@ -528,3 +528,39 @@ def test_block_rules_join_the_strategies_page_with_backtest_and_paper(tmp_path, 
     from datetime import datetime as _d, timezone as _tz
     d = tracker.detail("ldn-blocks", "xau", _d.fromtimestamp(NOW / 1000, _tz.utc), None, None)
     assert d["paper"]["stats"]["trades"] == 1 and d["baseline"] is None and d["backtest_trades"] == []
+
+
+def test_candle_pair_then_break_reads_the_traffic_light():
+    """Owner 15 Dec 2026 ("Go"): the general 'candle pair' piece: two candles side by side, one red and one green."""
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    t9 = ir_eval.Day({}, ir_eval.date(2026, 1, 5), {"tz": "Asia/Kolkata"}).at("09:15")
+    bars = [(100, 101, 99, 100.5), (100.5, 100.8, 99.6, 100.2), (100.2, 100.9, 100.0, 100.7),  # skipped, red, green → pair
+            (100.7, 100.8, 100.3, 100.4), (100.4, 101.3, 100.3, 101.2), (101.2, 102.4, 101.1, 102.3)]  # inside, break up
+    mins = {}
+    for k, (o, h, lo, c) in enumerate(bars):
+        mins[t9 + k * 60_000] = tuple(Decimal(str(v)) for v in (o, h, lo, c))
+    for k in range(6, 40):
+        mins[t9 + k * 60_000] = tuple(Decimal(str(v)) for v in (102.3, 102.5, 102.2, 102.4))
+    ir = {"ir_version": 1, "vocabulary_version": 1, "key": "tl", "name": "Traffic light", "market": "nifty", "tf": "1m",
+          "tz": "Asia/Kolkata", "days": ["mon"], "max_trades_per_day": 1, "side": "both", "direction_from": "b",
+          "setup": [{"id": "p", "block": "candle_pair", "window": {"from": "09:15", "to": "15:00"}, "params": {"tf": "1m", "skip_first": 1}},
+                    {"id": "b", "block": "break", "window": {"from": "09:15", "to": "15:00"}, "params": {"level": "p", "by": "close", "tf": "1m"}}],
+          "entry": {"block": "order", "params": {"type": "close"}},
+          "stop": {"block": "stop", "params": {"at": "level", "level": "p.near"}},
+          "target": {"block": "target", "params": {"kind": "r", "r": 1}},
+          "exit": [{"block": "time_exit", "params": {"at": "15:15"}}]}
+    assert ir_eval.coverage(ir) == []
+    rows = ir_eval.past_ir(ir, mins, since_ms=t9 - 3_600_000)["setups"]
+    assert len(rows) == 1
+    x = rows[0]
+    assert x["side"] == "long" and x["conf_ms"] == t9 + 5 * 60_000  # the close above the pair's high (100.9)
+    assert float(x["stop"]) == pytest.approx(99.6)  # the pair's low
+    assert x["entry_ms"] == t9 + 5 * 60_000 and float(x["entry"]) == pytest.approx(101.2)  # the next minute's open
+
+
+def test_nifty_is_private_never_published(monkeypatch):
+    from bots.tradegenome_sentinel.publiclab import draft
+    assert "nifty" in bench.PRIVATE and bench.fee_rate("nifty") == 0.0001
+    d = draft.to_draft({"transcript": [{"at": "7:06", "text": "mark the high and low of the red and green pair"}, {"text": ""}]},
+                       None, "https://www.youtube.com/watch?v=djC2hSdNo74", "m", NOW)
+    assert d["transcript"] == [{"at": "7:06", "text": "mark the high and low of the red and green pair"}]
