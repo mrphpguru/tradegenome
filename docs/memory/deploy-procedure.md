@@ -17,7 +17,10 @@ time first: viewers restarting = Replay unavailable ~5 min, alerts pause briefly
 5. Other jobs: restart ONLY the units whose entry module loads changed code. Check by importing each entry module
    (`bots.tradegenome_sentinel.<job>.__main__`, `home.server`, `live.feed_worker`) and testing `sys.modules`. Leave
    `auto`, `trail` and `feed-coindcx` alone unless their code changed (trading-critical / feed gap). One at a time:
-   `sudo -n systemctl restart sentinel@<job>.service`, then `systemctl is-active`. Feed watch: `sentinel-feedwatch.service`.
+   `sudo -n systemctl restart sentinel@<job>.service`, then `systemctl is-active` AND the job's own log
+   (`storage/bot-sentinel/logs/<job>.service.log`, wait for its first good line): "active" alone also shows during a
+   crash loop's restart window. 15 Dec 2026: sentinel@public-lab crash-looped ~29 h after a deploy that only looked at
+   "active" (a local `run` shadowed the job loop). Feed watch: `sentinel-feedwatch.service`.
 6. Laravel: `php artisan config:cache` if config/ or config/*.json changed; `php artisan route:cache` if routes/ changed
    (the T40 keeps a route cache: on 11 Dec it was from 30 Nov and /lab 404ed until rebuilt; compare `route:list` before and
    after); `npm --prefix <live> run build` if resources/css or js / vite.config.js changed; Blade recompiles by itself.
