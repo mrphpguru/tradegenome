@@ -60,7 +60,10 @@ def segment(name: str, day: str | None = None) -> dict:
 def brokerage(broker: str, seg: str, turnover: float) -> float:
     b = _cfg()["brokers"].get(broker) or _cfg()["brokers"]["default"]
     fee = float(b["per_order"])
-    if b.get("futures_pct_cap") and seg.endswith("future"):
+    if seg.endswith("delivery") and b.get("delivery_per_order") is not None:
+        fee = float(b["delivery_per_order"])
+    capped = b.get("pct_cap_on") or (["future"] if b.get("futures_pct_cap") else [])
+    if b.get("futures_pct_cap") and any(seg.endswith(k) for k in capped):  # "Rs 20 or 0.03 %, whichever is lower"
         fee = min(fee, float(b["futures_pct_cap"]) / 100 * turnover)
     return fee
 

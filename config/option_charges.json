@@ -180,17 +180,98 @@
           "sebi"
         ]
       }
+    ],
+    "nse_equity_intraday": [
+      {
+        "id": "nse-eq-intraday-2026-12-15",
+        "from": "2026-01-01",
+        "source": "https://zerodha.com/charges/ (equity tab) read 15 Dec 2026, owner: 'You will also get equity and F&O from there'; exchange, STT, stamp and SEBI are the exchange's and the government's, the same at every broker (Equity intraday: STT 0.025 % sell, NSE txn 0.00307 %, stamp 0.003 % buy, SEBI Rs 10/crore)",
+        "exchange_txn_pct": 0.00307,
+        "stt_sell_pct": 0.025,
+        "stt_buy_pct": 0.0,
+        "sebi_pct": 0.0001,
+        "stamp_buy_pct": 0.003,
+        "stamp_sell_pct": 0.0,
+        "gst_pct": 18.0,
+        "gst_on": [
+          "brokerage",
+          "exchange",
+          "sebi"
+        ]
+      }
+    ],
+    "nse_equity_delivery": [
+      {
+        "id": "nse-eq-delivery-2026-12-15",
+        "from": "2026-01-01",
+        "source": "https://zerodha.com/charges/ (equity tab) read 15 Dec 2026, owner: 'You will also get equity and F&O from there'; exchange, STT, stamp and SEBI are the exchange's and the government's, the same at every broker (Equity delivery: STT 0.1 % buy and sell, NSE txn 0.00307 %, stamp 0.015 % buy, SEBI Rs 10/crore)",
+        "exchange_txn_pct": 0.00307,
+        "stt_sell_pct": 0.1,
+        "stt_buy_pct": 0.1,
+        "sebi_pct": 0.0001,
+        "stamp_buy_pct": 0.015,
+        "stamp_sell_pct": 0.0,
+        "gst_pct": 18.0,
+        "gst_on": [
+          "brokerage",
+          "exchange",
+          "sebi"
+        ]
+      }
+    ],
+    "bse_equity_intraday": [
+      {
+        "id": "bse-eq-intraday-2026-12-15",
+        "from": "2026-01-01",
+        "source": "https://zerodha.com/charges/ (equity tab) read 15 Dec 2026, owner: 'You will also get equity and F&O from there'; exchange, STT, stamp and SEBI are the exchange's and the government's, the same at every broker (Equity intraday: STT 0.025 % sell, BSE txn 0.00375 %, stamp 0.003 % buy, SEBI Rs 10/crore)",
+        "exchange_txn_pct": 0.00375,
+        "stt_sell_pct": 0.025,
+        "stt_buy_pct": 0.0,
+        "sebi_pct": 0.0001,
+        "stamp_buy_pct": 0.003,
+        "stamp_sell_pct": 0.0,
+        "gst_pct": 18.0,
+        "gst_on": [
+          "brokerage",
+          "exchange",
+          "sebi"
+        ]
+      }
+    ],
+    "bse_equity_delivery": [
+      {
+        "id": "bse-eq-delivery-2026-12-15",
+        "from": "2026-01-01",
+        "source": "https://zerodha.com/charges/ (equity tab) read 15 Dec 2026, owner: 'You will also get equity and F&O from there'; exchange, STT, stamp and SEBI are the exchange's and the government's, the same at every broker (Equity delivery: STT 0.1 % buy and sell, BSE txn 0.00375 %, stamp 0.015 % buy, SEBI Rs 10/crore)",
+        "exchange_txn_pct": 0.00375,
+        "stt_sell_pct": 0.1,
+        "stt_buy_pct": 0.1,
+        "sebi_pct": 0.0001,
+        "stamp_buy_pct": 0.015,
+        "stamp_sell_pct": 0.0,
+        "gst_pct": 18.0,
+        "gst_on": [
+          "brokerage",
+          "exchange",
+          "sebi"
+        ]
+      }
     ]
   },
   "brokers": {
     "kotak": {
       "source": "https://www.kotakneo.com/pricing/ read 15 Dec 2026: flat Rs 10 an order for intraday and F&O",
-      "per_order": 10.0
+      "per_order": 10.0,
+      "note": "delivery brokerage not on the pricing page read 15 Dec 2026: Rs 10 an order assumed until a delivery screen confirms it"
     },
     "fyers": {
-      "source": "https://fyers.in/pricing read 15 Dec 2026: futures Rs 20 or 0.03 % an executed order, whichever is lower; options flat Rs 20",
+      "source": "https://fyers.in/pricing read 15 Dec 2026: futures Rs 20 or 0.03 % an executed order, whichever is lower; options flat Rs 20; intraday equity the same Rs 20 or 0.03 % (Zerodha/Fyers discount-broker standard: verify)",
       "per_order": 20.0,
-      "futures_pct_cap": 0.03
+      "futures_pct_cap": 0.03,
+      "pct_cap_on": [
+        "future",
+        "intraday"
+      ]
     },
     "default": {
       "source": "owner 15 Dec 2026: 'Brokerage 20rs some broker'",

@@ -649,3 +649,16 @@ def test_india_charges_per_segment_and_broker():
     assert pts == pytest.approx((b["total"] + charges.segment_order_inr("nse_index_future", 25010.0, 65, True, "kotak")["total"]) / 65, rel=1e-3)
     assert bench.cost_pts("nifty", 25000, 25010, 1) > bench.cost_pts("xau", 25000, 25010, 1) * 0  # India pays its own charges
     assert charges.current()["id"] == "nse-opt-charges-2026-12-06"  # the option record used by paper / RSI 52/32 is unchanged
+
+
+def test_equity_round_trip_charges():
+    """Owner 15 Dec 2026: equity from Zerodha's charges page (exchange, STT, stamp, SEBI are the same at every broker)."""
+    from bots.tradegenome_sentinel.options import charges
+    buy = charges.segment_order_inr("nse_equity_intraday", 1000.0, 100, False, "kotak")  # turnover Rs 1,00,000
+    assert (buy["brokerage"], buy["exchange"], buy["stt"], buy["sebi"], buy["stamp"]) == (10.0, 3.07, 0.0, 0.1, 3.0)
+    assert buy["gst"] == round(0.18 * (10 + 3.07 + 0.1), 2) and buy["total"] == round(10 + 3.07 + 0.1 + 3.0 + buy["gst"], 2)
+    sell = charges.segment_order_inr("nse_equity_intraday", 1000.0, 100, True, "kotak")
+    assert sell["stt"] == 25.0 and sell["stamp"] == 0.0
+    d = charges.segment_order_inr("bse_equity_delivery", 1000.0, 100, False, "kotak")
+    assert (d["exchange"], d["stt"], d["stamp"]) == (3.75, 100.0, 15.0)
+    assert charges.segment_order_inr("nse_equity_intraday", 100.0, 10, False, "fyers")["brokerage"] == 0.3  # 0.03 % of Rs 1,000 < Rs 20
