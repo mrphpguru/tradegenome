@@ -564,3 +564,42 @@ def test_nifty_is_private_never_published(monkeypatch):
     d = draft.to_draft({"transcript": [{"at": "7:06", "text": "mark the high and low of the red and green pair"}, {"text": ""}]},
                        None, "https://www.youtube.com/watch?v=djC2hSdNo74", "m", NOW)
     assert d["transcript"] == [{"at": "7:06", "text": "mark the high and low of the red and green pair"}]
+
+
+def _pair_ir(**kw):
+    return {"ir_version": 1, "vocabulary_version": 1, "key": "tl", "name": "Traffic light", "market": "xau", "tf": "1m",
+            "tz": "Europe/London", "days": ["mon", "tue", "wed", "thu", "fri"], "max_trades_per_day": 6, "side": "both",
+            "direction_from": "b",
+            "setup": [{"id": "p", "block": "candle_pair", "window": {"from": "08:00", "to": "20:00"}, "params": {"tf": "1m"}},
+                      {"id": "b", "block": "break", "within_bars": 30, "params": {"level": "p", "by": "close", "tf": "1m"}}],
+            "entry": {"block": "order", "params": {"type": "close"}},
+            "stop": {"block": "stop", "params": {"at": "level", "level": "p.near"}},
+            "target": {"block": "target", "params": {"kind": "r", "r": 2}},
+            "exit": [{"block": "time_exit", "params": {"at": "20:30"}}], **kw}
+
+
+def test_day_limits_stop_the_day_or_move_it_to_another_chart():
+    """Owner 15 Dec 2026 ("Ok do it"): the 'after stop losses' piece (day_limits)."""
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    mins, t0 = _random_minutes(days=10, seed=11)
+    base = ir_eval.past_ir(_pair_ir(), mins, since_ms=t0)["setups"]
+    by_day = {}
+    for x in base:
+        by_day.setdefault(x["entry_ms"] // DAY, []).append(x)
+    assert any(sum(y["status"] == "loss" for y in v) >= 2 for v in by_day.values())  # the data has days with 2+ losses
+    one = ir_eval.past_ir(_pair_ir(day_limits={"max_losses": 1}), mins, since_ms=t0)["setups"]
+    for v in {x["entry_ms"] // DAY: None for x in one}:
+        day = [x for x in one if x["entry_ms"] // DAY == v]
+        losses = [i for i, x in enumerate(day) if x["status"] == "loss"]
+        assert not losses or losses[0] == len(day) - 1  # nothing after the first loss
+    row = ir_eval.past_ir(_pair_ir(day_limits={"max_consecutive_losses": 2}), mins, since_ms=t0)["setups"]
+    for v in {x["entry_ms"] // DAY for x in row}:
+        st = [x["status"] for x in row if x["entry_ms"] // DAY == v]
+        assert "loss,loss" not in ",".join(st[:-2]) if len(st) > 2 else True
+    sw = ir_eval.past_ir(_pair_ir(day_limits={"after_losses": {"count": 1, "tf": "5m"}}), mins, since_ms=t0)["setups"]
+    for v in {x["entry_ms"] // DAY for x in sw}:
+        day = [x for x in sw if x["entry_ms"] // DAY == v]
+        first_loss = next((i for i, x in enumerate(day) if x["status"] == "loss"), None)
+        for x in day[first_loss + 1:] if first_loss is not None else []:
+            assert x["conf_ms"] % 300_000 == 0  # after the first loss: signals on 5-minute candle closes
+    assert ir_eval.on_tf(_pair_ir(), "5m")["setup"][0]["params"]["tf"] == "5m"

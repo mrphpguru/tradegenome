@@ -378,9 +378,9 @@ def b_candle_pair(D: Day, s: dict) -> bool:
     p = s.get("params") or {}
     tf = TF_MIN[p.get("tf", "1m")]
     lo, hi = D.window(s, tf)
-    if D.t is not None and not s.get("window"):
-        lo = D.t
-    starts = grid(lo, hi, tf, D.tz)[int(p.get("skip_first", 1)):]
+    starts = grid(lo, hi, tf, D.tz)[int(p.get("skip_first", 1)):] if s.get("window") else grid(lo, hi, tf, D.tz)
+    if D.t is not None:  # a SEQUENCE: both candles after the step before (or the last exit)
+        starts = [t for t in starts if t >= D.t]
     want = p.get("colours", "either")
     prev = None
     for t in starts:
@@ -557,15 +557,45 @@ def trade(D: Day) -> dict | None:
             "skipped": False}
 
 
+EVENT_BLOCKS = ("candle", "break", "sweep", "structure_shift", "fvg", "ema", "candle_pair")
+
+
+def on_tf(ir: dict, tf: str) -> dict:
+    """The same rule on another chart: every candle-making (event) step and the signal timeframe on `tf`; window steps
+    (box, trend, pullback) keep their clock windows and their own candles."""
+    r = json.loads(json.dumps(ir))
+    r["tf"] = tf
+    for s in r["setup"]:
+        if s["block"] in EVENT_BLOCKS:
+            p = s.setdefault("params", {})
+            if "tfs" in p:
+                p["tfs"] = [tf] + [x for x in p["tfs"][1:] if TF_MIN.get(x, 0) > TF_MIN[tf]]
+            else:
+                p["tf"] = tf
+    return r
+
+
 def run_day(f: dict, d: date, ir: dict, live_last: int | None = None) -> list[dict]:
-    out, after = [], None
+    """The day's trades one after another (max_trades_per_day). day_limits (owner 15 Dec 2026, the 'after stop losses'
+    piece): max_losses stops the day after that many losing trades, max_consecutive_losses after that many in a row (a
+    win resets the count), after_losses {count, tf} moves the rest of the day to another chart. A loss = a trade that
+    closed below its entry (before fees)."""
+    lim = ir.get("day_limits") or {}
+    out, after, losses, in_row, cur = [], None, 0, 0, ir
+    switch = lim.get("after_losses") or {}
     for _ in range(int(ir.get("max_trades_per_day", 1))):
-        D = Day(f, d, ir)
+        D = Day(f, d, cur)
         D.live_last = live_last
-        if after is not None:
-            D.t = after
-        ok = all(SETUP[s["block"]](D, s) for s in ir["setup"])
+        ok = True
+        for s in cur["setup"]:
+            if after is not None:
+                D.t = max(D.t or after, after)  # never before the last exit (a window step resets the clock otherwise)
+            if not SETUP[s["block"]](D, s):
+                ok = False
+                break
         if not ok or D.dir is None:
+            break
+        if after is not None and D.t is not None and D.t <= after:
             break
         x = trade(D)
         if x is None:
@@ -574,6 +604,16 @@ def run_day(f: dict, d: date, ir: dict, live_last: int | None = None) -> list[di
         if x["status"] in ("pending", "open"):
             break
         after = x["exit_ms"]
+        if x["status"] == "loss":
+            losses, in_row = losses + 1, in_row + 1
+        else:
+            in_row = 0
+        if lim.get("max_losses") and losses >= int(lim["max_losses"]):
+            break
+        if lim.get("max_consecutive_losses") and in_row >= int(lim["max_consecutive_losses"]):
+            break
+        if switch.get("tf") and switch.get("count") and losses == int(switch["count"]) and cur is ir:
+            cur = on_tf(ir, switch["tf"])
     return out
 
 
