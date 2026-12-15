@@ -75,8 +75,15 @@ def segment_order_inr(seg: str, price: float, qty: int, sell: bool, broker: str 
            "stt": (v["stt_sell_pct"] if sell else v["stt_buy_pct"]) / 100 * turnover,
            "sebi": v["sebi_pct"] / 100 * turnover,
            "stamp": (v["stamp_sell_pct"] if sell else v["stamp_buy_pct"]) / 100 * turnover}
-    out["gst"] = v["gst_pct"] / 100 * sum(out[k] for k in v["gst_on"])
-    out["total"] = sum(out.values())
+    # rounded as the broker's order screen shows them (owner's Kotak screens, 15 Dec 2026): stamp duty to the rupee,
+    # STT/CTT up to the paisa, every other item to the paisa, GST on the rounded items
+    import math
+    raw = dict(out)
+    out = {k: round(x, 2) for k, x in raw.items()}
+    out["stamp"] = float(math.floor(raw["stamp"] + 0.5))
+    out["stt"] = math.ceil(round(raw["stt"] * 100, 6)) / 100
+    out["gst"] = round(v["gst_pct"] / 100 * sum(out[k] for k in v["gst_on"]), 2)
+    out["total"] = round(sum(out.values()), 2)
     out["version"], out["broker"], out["estimate"] = v["id"], broker, bool(v.get("estimate"))
     return out
 

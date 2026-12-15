@@ -619,10 +619,20 @@ def test_india_charges_per_segment_and_broker():
     from bots.tradegenome_sentinel.options import charges
     k = charges.segment_order_inr("nse_index_future", 25000.0, 65, True, "kotak")
     turnover = 25000 * 65
-    assert k["brokerage"] == 10 and k["stt"] == pytest.approx(0.0005 * turnover) and k["stamp"] == 0
-    assert k["gst"] == pytest.approx(0.18 * (10 + 0.000018299 * turnover + 0.000001 * turnover))
+    assert k["brokerage"] == 10 and k["stt"] == pytest.approx(0.0005 * turnover, abs=0.01) and k["stamp"] == 0
+    # the owner's Kotak screen, 15 Dec 2026: NIFTY FUT at 26016.20, lot 65: buy Rs 82.32, sell Rs 893.85
+    fb = charges.segment_order_inr("nse_index_future", 26016.20, 65, False, "kotak")
+    assert (fb["exchange"], fb["sebi"], fb["stamp"], fb["gst"], fb["total"]) == (29.26, 1.69, 34.0, 7.37, 82.32)
+    fs = charges.segment_order_inr("nse_index_future", 26016.20, 65, True, "kotak")
+    assert (fs["stt"], fs["total"]) == (845.53, 893.85)
+    ob = charges.segment_order_inr("nse_index_option", 183.30, 65, False, "kotak")
+    assert (ob["exchange"], ob["sebi"], ob["stamp"], ob["gst"], ob["total"]) == (4.17, 0.01, 0.0, 2.55, 16.73)
+    # NIFTY 26000 CALL at 183.30: buy Rs 16.73 (the screen rounds stamp duty 0.36 to 0.00), sell Rs 34.61
+    os_ = charges.segment_order_inr("nse_index_option", 183.30, 65, True, "kotak")
+    assert (os_["stt"], os_["total"]) == (17.88, 34.61)
+    assert charges.segment("bse_index_option")["stt_sell_pct"] == charges.segment("nse_index_option")["stt_sell_pct"]
     b = charges.segment_order_inr("nse_index_future", 25000.0, 65, False, "kotak")
-    assert b["stt"] == 0 and b["stamp"] == pytest.approx(0.00002 * turnover)
+    assert b["stt"] == 0 and b["stamp"] == 33.0  # Rs 32.50 stamp duty, rounded half up to the rupee
     f = charges.segment_order_inr("nse_index_future", 100.0, 1, False, "fyers")
     assert f["brokerage"] == pytest.approx(0.03)  # Fyers futures: Rs 20 or 0.03 %, whichever is lower
     assert charges.segment_order_inr("mcx_future", 6000.0, 100, True)["estimate"] is True

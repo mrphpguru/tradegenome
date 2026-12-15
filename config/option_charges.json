@@ -58,14 +58,31 @@
           "exchange",
           "sebi"
         ]
+      },
+      {
+        "id": "nse-opt-2026-12-15-kotak",
+        "from": "2026-12-06",
+        "source": "owner's Kotak Neo order screens 'Estimated charges' (rate + amount, buy and sell), 15 Dec 2026: NIFTY 26000 CALL 22 DEC, lot 65, NRML: buy Rs 16.73 (txn 4.17, SEBI 0.01, GST 2.55), sell Rs 34.61 (txn 4.17, STT 17.88, SEBI 0.01, GST 2.55); same rates as the 6 Dec screen",
+        "exchange_txn_pct": 0.03503,
+        "stt_sell_pct": 0.15,
+        "stt_buy_pct": 0.0,
+        "sebi_pct": 0.0001,
+        "stamp_buy_pct": 0.003,
+        "stamp_sell_pct": 0.0,
+        "gst_pct": 18.0,
+        "gst_on": [
+          "brokerage",
+          "exchange",
+          "sebi"
+        ]
       }
     ],
     "nse_index_future": [
       {
-        "id": "nse-fut-2026-12-15",
+        "id": "nse-fut-2026-12-15-kotak",
         "from": "2026-01-01",
-        "source": "Fyers' published charges list https://fyers.in/charges-list read 15 Dec 2026 (broker page; nseindia.com timed out, bseindia/mcxindia/incometaxindia returned 403); verify against a contract note",
-        "exchange_txn_pct": 0.0018299,
+        "source": "owner's Kotak Neo order screens 'Estimated charges' (rate + amount, buy and sell), 15 Dec 2026: NIFTY FUT 29 DEC, lot 65, NRML: buy Rs 82.32 (txn 29.26, SEBI 1.69, stamp 34.00, GST 7.37), sell Rs 893.85 (txn 29.26, STT 845.53, SEBI 1.69, GST 7.37)",
+        "exchange_txn_pct": 0.00173,
         "stt_sell_pct": 0.05,
         "stt_buy_pct": 0.0,
         "sebi_pct": 0.0001,
@@ -85,10 +102,9 @@
     "bse_index_option": [
       {
         "id": "bse-opt-2026-12-15",
-        "from": "2026-01-01",
-        "source": "Fyers' published charges list https://fyers.in/charges-list read 15 Dec 2026 (broker page; nseindia.com timed out, bseindia/mcxindia/incometaxindia returned 403); verify against a contract note (the BSE column of that table was ambiguous: estimate)",
-        "estimate": true,
-        "exchange_txn_pct": 0.0325,
+        "from": "2026-12-06",
+        "source": "owner 15 Dec 2026: 'In Indian market BSE and NSE same charge' (rates copied from the NSE segment); owner's Kotak Neo order screens 'Estimated charges' (rate + amount, buy and sell), 15 Dec 2026: NIFTY 26000 CALL 22 DEC, lot 65, NRML: buy Rs 16.73 (txn 4.17, SEBI 0.01, GST 2.55), sell Rs 34.61 (txn 4.17, STT 17.88, SEBI 0.01, GST 2.55); same rates as the 6 Dec screen",
+        "exchange_txn_pct": 0.03503,
         "stt_sell_pct": 0.15,
         "stt_buy_pct": 0.0,
         "sebi_pct": 0.0001,
@@ -133,6 +149,25 @@
         "stt_buy_pct": 0.0,
         "sebi_pct": 0.0001,
         "stamp_buy_pct": 0.003,
+        "stamp_sell_pct": 0.0,
+        "gst_pct": 18.0,
+        "gst_on": [
+          "brokerage",
+          "exchange",
+          "sebi"
+        ]
+      }
+    ],
+    "bse_index_future": [
+      {
+        "id": "bse-fut-2026-12-15",
+        "from": "2026-01-01",
+        "source": "owner 15 Dec 2026: 'In Indian market BSE and NSE same charge' (rates copied from the NSE segment); owner's Kotak Neo order screens 'Estimated charges' (rate + amount, buy and sell), 15 Dec 2026: NIFTY FUT 29 DEC, lot 65, NRML: buy Rs 82.32 (txn 29.26, SEBI 1.69, stamp 34.00, GST 7.37), sell Rs 893.85 (txn 29.26, STT 845.53, SEBI 1.69, GST 7.37)",
+        "exchange_txn_pct": 0.00173,
+        "stt_sell_pct": 0.05,
+        "stt_buy_pct": 0.0,
+        "sebi_pct": 0.0001,
+        "stamp_buy_pct": 0.002,
         "stamp_sell_pct": 0.0,
         "gst_pct": 18.0,
         "gst_on": [
