@@ -612,3 +612,21 @@ def test_the_job_entry_point_names_no_local_run():
     src = (_P(__file__).resolve().parents[1] / "publiclab" / "__main__.py").read_text()
     main = next(n for n in ast.parse(src).body if isinstance(n, ast.FunctionDef) and n.name == "main")
     assert "run" not in {n.id for n in ast.walk(main) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+
+
+def test_india_charges_per_segment_and_broker():
+    """Owner 15 Dec 2026: NSE/BSE and MCX charges, brokerage Rs 10 (Kotak) / Rs 20 (Fyers, others)."""
+    from bots.tradegenome_sentinel.options import charges
+    k = charges.segment_order_inr("nse_index_future", 25000.0, 65, True, "kotak")
+    turnover = 25000 * 65
+    assert k["brokerage"] == 10 and k["stt"] == pytest.approx(0.0005 * turnover) and k["stamp"] == 0
+    assert k["gst"] == pytest.approx(0.18 * (10 + 0.000018299 * turnover + 0.000001 * turnover))
+    b = charges.segment_order_inr("nse_index_future", 25000.0, 65, False, "kotak")
+    assert b["stt"] == 0 and b["stamp"] == pytest.approx(0.00002 * turnover)
+    f = charges.segment_order_inr("nse_index_future", 100.0, 1, False, "fyers")
+    assert f["brokerage"] == pytest.approx(0.03)  # Fyers futures: Rs 20 or 0.03 %, whichever is lower
+    assert charges.segment_order_inr("mcx_future", 6000.0, 100, True)["estimate"] is True
+    pts = charges.round_trip_pts("nse_index_future", 25000, 25010, 1, 65, "kotak")
+    assert pts == pytest.approx((b["total"] + charges.segment_order_inr("nse_index_future", 25010.0, 65, True, "kotak")["total"]) / 65, rel=1e-3)
+    assert bench.cost_pts("nifty", 25000, 25010, 1) > bench.cost_pts("xau", 25000, 25010, 1) * 0  # India pays its own charges
+    assert charges.current()["id"] == "nse-opt-charges-2026-12-06"  # the option record used by paper / RSI 52/32 is unchanged

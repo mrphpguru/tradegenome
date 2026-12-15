@@ -40,3 +40,50 @@ def order_inr(price: float, qty: int, sell: bool, v: dict | None = None) -> dict
 def order_pts(price: float, qty: int, sell: bool, v: dict | None = None) -> float:
     """One order's charges in index points per unit (₹ total ÷ quantity)."""
     return order_inr(price, qty, sell, v)["total"] / qty
+
+
+# ---- every India segment and broker (owner 15 Dec 2026: "add NSE BSE charges and MCX charges, brokerage 20 / 10") --------
+
+def _cfg() -> dict:
+    return json.loads(CONFIG.read_text(encoding="utf-8"))
+
+
+def segment(name: str, day: str | None = None) -> dict:
+    """The version of a segment's charges in force on `day` (YYYY-MM-DD; None = the newest)."""
+    vs = sorted(_cfg()["segments"][name], key=lambda v: v["from"])
+    if day is None:
+        return vs[-1]
+    ok = [v for v in vs if v["from"] <= day]
+    return ok[-1] if ok else vs[0]
+
+
+def brokerage(broker: str, seg: str, turnover: float) -> float:
+    b = _cfg()["brokers"].get(broker) or _cfg()["brokers"]["default"]
+    fee = float(b["per_order"])
+    if b.get("futures_pct_cap") and seg.endswith("future"):
+        fee = min(fee, float(b["futures_pct_cap"]) / 100 * turnover)
+    return fee
+
+
+def segment_order_inr(seg: str, price: float, qty: int, sell: bool, broker: str | None = None, day: str | None = None) -> dict:
+    """One order's charges in rupees, item by item: brokerage (by broker), exchange, STT/CTT, SEBI, stamp, GST."""
+    v = segment(seg, day)
+    broker = broker or _cfg().get("default_broker", "default")
+    turnover = price * qty
+    out = {"brokerage": brokerage(broker, seg, turnover),
+           "exchange": v["exchange_txn_pct"] / 100 * turnover,
+           "stt": (v["stt_sell_pct"] if sell else v["stt_buy_pct"]) / 100 * turnover,
+           "sebi": v["sebi_pct"] / 100 * turnover,
+           "stamp": (v["stamp_sell_pct"] if sell else v["stamp_buy_pct"]) / 100 * turnover}
+    out["gst"] = v["gst_pct"] / 100 * sum(out[k] for k in v["gst_on"])
+    out["total"] = sum(out.values())
+    out["version"], out["broker"], out["estimate"] = v["id"], broker, bool(v.get("estimate"))
+    return out
+
+
+def round_trip_pts(seg: str, entry: float, exit_: float, side: int, qty: int, broker: str | None = None,
+                   day: str | None = None) -> float:
+    """A whole trade's charges in price points per unit: the opening and the closing order (the sell pays STT/CTT)."""
+    buy_px, sell_px = (entry, exit_) if side == 1 else (exit_, entry)
+    t = segment_order_inr(seg, buy_px, qty, False, broker, day)["total"] + segment_order_inr(seg, sell_px, qty, True, broker, day)["total"]
+    return t / qty

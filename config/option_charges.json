@@ -1,5 +1,5 @@
 {
-  "_doc": "NSE index option charges per order (SC-1: one owner, versioned, nothing hard-coded). Read by bots/tradegenome_sentinel/options/charges.py for every NIFTY option calculation: paper fills, Telegram cards, the backtest baseline, trade stories, future option strategies. Percentages are of the premium turnover (price × quantity); GST is charged on the items listed in gst_on. The newest version applies; older ones stay for the record. Slippage is NOT a charge and is not here (a strategy's backtest assumption, e.g. alerts/rsi5232.py BACKTEST_SLIP).",
+  "_doc": "India trading charges, the one owner (SC-1): NSE/BSE index options and futures, MCX futures and options, and broker brokerage profiles. Read by bots/tradegenome_sentinel/options/charges.py. 'versions' = NSE index option charges (kept as they were for paper fills, cards and the RSI 52/32 baseline). 'segments' = per segment dated versions (the newest whose 'from' is not after the trade applies); 'brokers' = brokerage per order. Percentages are of turnover (price x quantity; premium for options). GST on the items in gst_on. Every version names its source; 'estimate' means no exchange/broker page or contract note was read. Slippage is not a charge. Owner 15 Dec 2026: add NSE/BSE and MCX charges, brokerage Rs 20 (Rs 10 Kotak).",
   "versions": [
     {
       "id": "nse-opt-charges-2026-11-05",
@@ -14,7 +14,11 @@
       "stamp_buy_pct": 0.003,
       "stamp_sell_pct": 0.0,
       "gst_pct": 18.0,
-      "gst_on": ["brokerage", "exchange", "sebi"]
+      "gst_on": [
+        "brokerage",
+        "exchange",
+        "sebi"
+      ]
     },
     {
       "id": "nse-opt-charges-2026-12-06",
@@ -29,7 +33,130 @@
       "stamp_buy_pct": 0.003,
       "stamp_sell_pct": 0.0,
       "gst_pct": 18.0,
-      "gst_on": ["brokerage", "exchange", "sebi"]
+      "gst_on": [
+        "brokerage",
+        "exchange",
+        "sebi"
+      ]
     }
-  ]
+  ],
+  "segments": {
+    "nse_index_option": [
+      {
+        "id": "nse-opt-2026-12-06",
+        "from": "2026-12-06",
+        "source": "owner's Kotak Neo order screen 'Estimated charges', 6 Dec 2026 (NIFTY CE, NRML)",
+        "exchange_txn_pct": 0.03503,
+        "stt_sell_pct": 0.15,
+        "stt_buy_pct": 0.0,
+        "sebi_pct": 0.0001,
+        "stamp_buy_pct": 0.003,
+        "stamp_sell_pct": 0.0,
+        "gst_pct": 18.0,
+        "gst_on": [
+          "brokerage",
+          "exchange",
+          "sebi"
+        ]
+      }
+    ],
+    "nse_index_future": [
+      {
+        "id": "nse-fut-2026-12-15",
+        "from": "2026-01-01",
+        "source": "Fyers' published charges list https://fyers.in/charges-list read 15 Dec 2026 (broker page; nseindia.com timed out, bseindia/mcxindia/incometaxindia returned 403); verify against a contract note",
+        "exchange_txn_pct": 0.0018299,
+        "stt_sell_pct": 0.05,
+        "stt_buy_pct": 0.0,
+        "sebi_pct": 0.0001,
+        "stamp_buy_pct": 0.002,
+        "stamp_sell_pct": 0.0,
+        "gst_pct": 18.0,
+        "gst_on": [
+          "brokerage",
+          "exchange",
+          "sebi"
+        ],
+        "lots": {
+          "nifty": 65
+        }
+      }
+    ],
+    "bse_index_option": [
+      {
+        "id": "bse-opt-2026-12-15",
+        "from": "2026-01-01",
+        "source": "Fyers' published charges list https://fyers.in/charges-list read 15 Dec 2026 (broker page; nseindia.com timed out, bseindia/mcxindia/incometaxindia returned 403); verify against a contract note (the BSE column of that table was ambiguous: estimate)",
+        "estimate": true,
+        "exchange_txn_pct": 0.0325,
+        "stt_sell_pct": 0.15,
+        "stt_buy_pct": 0.0,
+        "sebi_pct": 0.0001,
+        "stamp_buy_pct": 0.003,
+        "stamp_sell_pct": 0.0,
+        "gst_pct": 18.0,
+        "gst_on": [
+          "brokerage",
+          "exchange",
+          "sebi"
+        ]
+      }
+    ],
+    "mcx_future": [
+      {
+        "id": "mcx-fut-2026-12-15",
+        "from": "2026-01-01",
+        "source": "estimate (no MCX or broker page could be read 15 Dec 2026; CTT 0.01 % on non-agri futures sells per the long-standing rate): replace from a contract note",
+        "estimate": true,
+        "exchange_txn_pct": 0.0021,
+        "stt_sell_pct": 0.01,
+        "stt_buy_pct": 0.0,
+        "sebi_pct": 0.0001,
+        "stamp_buy_pct": 0.002,
+        "stamp_sell_pct": 0.0,
+        "gst_pct": 18.0,
+        "gst_on": [
+          "brokerage",
+          "exchange",
+          "sebi"
+        ]
+      }
+    ],
+    "mcx_option": [
+      {
+        "id": "mcx-opt-2026-12-15",
+        "from": "2026-01-01",
+        "source": "estimate (no MCX or broker page could be read 15 Dec 2026; CTT 0.05 % on option sells, on premium): replace from a contract note",
+        "estimate": true,
+        "exchange_txn_pct": 0.0418,
+        "stt_sell_pct": 0.05,
+        "stt_buy_pct": 0.0,
+        "sebi_pct": 0.0001,
+        "stamp_buy_pct": 0.003,
+        "stamp_sell_pct": 0.0,
+        "gst_pct": 18.0,
+        "gst_on": [
+          "brokerage",
+          "exchange",
+          "sebi"
+        ]
+      }
+    ]
+  },
+  "brokers": {
+    "kotak": {
+      "source": "https://www.kotakneo.com/pricing/ read 15 Dec 2026: flat Rs 10 an order for intraday and F&O",
+      "per_order": 10.0
+    },
+    "fyers": {
+      "source": "https://fyers.in/pricing read 15 Dec 2026: futures Rs 20 or 0.03 % an executed order, whichever is lower; options flat Rs 20",
+      "per_order": 20.0,
+      "futures_pct_cap": 0.03
+    },
+    "default": {
+      "source": "owner 15 Dec 2026: 'Brokerage 20rs some broker'",
+      "per_order": 20.0
+    }
+  },
+  "default_broker": "kotak"
 }

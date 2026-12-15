@@ -87,6 +87,20 @@ def fee_rate(market: str) -> float:
     return FEE.get(market, FEE_OTHER)
 
 
+SEGMENT = {"nifty": "nse_index_future"}  # a private India market's costs: one lot of its future via the default broker
+
+
+def cost_pts(market: str, entry: float, exit_: float, side: int = 1) -> float:
+    """A trade's costs in price points: CoinDCX fee on both sides plus slippage; an India market the full charges of one
+    lot of its future (options/charges.py, config/option_charges.json) plus slippage."""
+    seg = SEGMENT.get(market)
+    if seg:
+        from bots.tradegenome_sentinel.options import charges
+        lot = (charges.segment(seg).get("lots") or {}).get(market, 1)
+        return charges.round_trip_pts(seg, entry, exit_, side, lot) + SLIP * entry
+    return fee_rate(market) * (entry + exit_) + SLIP * entry
+
+
 def priced(rows: list[dict], market: str) -> list[dict]:
     """The engine's closed trades with this bench's fees: net in points and R."""
     rate, out = fee_rate(market), []
@@ -101,7 +115,7 @@ def priced(rows: list[dict], market: str) -> list[dict]:
         if risk <= 0:
             continue
         sg = 1 if x["side"] in ("long", "buy") else -1
-        net = sg * (xp - e) - rate * (e + xp) - SLIP * e
+        net = sg * (xp - e) - cost_pts(market, e, xp, sg)
         tgt = x.get("target")
         out.append({"side": "long" if sg == 1 else "short", "entry_ms": int(x["entry_ms"]), "exit_ms": int(x["exit_ms"]),
                     "status": "win" if net > 0 else "loss", "net_pts": f"{net:.4f}", "risk_pts": f"{risk:.4f}",
@@ -134,7 +148,15 @@ def random_runs(trades: list[dict], minutes: dict, market: str, runs: int = RUNS
     h = [float(minutes[k][1]) for k in ks]
     lo = [float(minutes[k][2]) for k in ks]
     c = [float(minutes[k][3]) for k in ks]
-    n, rate = len(ks), fee_rate(market)
+    n = len(ks)
+    if market in SEGMENT:  # India charges (mostly per-order and % items): one call a run is fine at 1,000 runs
+        def cost(e, xp, side, _m=market):
+            return cost_pts(_m, e, xp, side)
+    else:
+        rate = fee_rate(market)
+
+        def cost(e, xp, side):
+            return rate * (e + xp) + SLIP * e
     rng = random.Random(seed)
     total = [0.0] * runs
     for t in trades:
@@ -158,7 +180,7 @@ def random_runs(trades: list[dict], minutes: dict, market: str, runs: int = RUNS
                         break
                 if move is None:
                     move = c[i + hold] - e
-                xp = e + move
+                xp, sd = e + move, 1
             else:
                 stop, tgt = e + d, (e - d * tr if tr is not None else None)
                 move = None
@@ -171,8 +193,8 @@ def random_runs(trades: list[dict], minutes: dict, market: str, runs: int = RUNS
                         break
                 if move is None:
                     move = e - c[i + hold]
-                xp = e - move
-            total[k] += (move - rate * (e + xp) - SLIP * e) / d
+                xp, sd = e - move, -1
+            total[k] += (move - cost(e, xp, sd)) / d
     return total
 
 
@@ -232,7 +254,8 @@ def bench(st: dict, market: str, second: str | None = None, now_ms: int | None =
     stamp = hashlib.sha256(json.dumps([[k, *map(str, v)] for k, v in sorted(mins.items())]).encode()).hexdigest()[:16]
     test = {"from_ms": start, "to_ms": cut, "sealed_from_ms": sealed_from,
             "data": (f"{market.upper()} 1-minute candles from the T40's own store (private, never published) from {DATA_FROM}; "
-                     f"costs an ESTIMATE of {100 * fee_rate(market):g} % a side plus {100 * SLIP:g} % slippage (India charges not modelled yet)"
+                     f"costs = the full charges of one {market.upper()} future lot via the default broker (config/option_charges.json) plus "
+                     f"{100 * SLIP:g} % slippage"
                      if market in PRIVATE else
                      f"CoinDCX 1-minute candles from {DATA_FROM}; fees {100 * fee_rate(market):g} % a side plus {100 * SLIP:g} % slippage"),
             "random_runs": runs, "random_beaten_pct": random_pct, "sealed": sealed, "second_market": sec,

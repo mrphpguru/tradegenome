@@ -584,7 +584,7 @@ def net_r_after_fees(x: dict, ir: dict) -> float:
         return 0.0
     mk = market_of(ir)
     sg = 1 if x["side"] == "long" else -1
-    return (sg * (xp - e) - bench.fee_rate(mk) * (e + xp) - bench.SLIP * e) / risk
+    return (sg * (xp - e) - bench.cost_pts(mk, e, xp, sg)) / risk
 
 
 def run_day(f: dict, d: date, ir: dict, live_last: int | None = None) -> list[dict]:
