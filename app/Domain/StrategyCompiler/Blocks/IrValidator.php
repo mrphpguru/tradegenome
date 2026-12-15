@@ -11,7 +11,7 @@ use DateTimeZone;
 final class IrValidator
 {
     private const TOP = ['ir_version', 'vocabulary_version', 'key', 'name', 'source', 'market', 'tf', 'tz', 'days',
-        'max_trades_per_day', 'side', 'direction_from', 'setup', 'entry', 'stop', 'target', 'manage', 'exit'];
+        'max_trades_per_day', 'day_limits', 'side', 'direction_from', 'setup', 'entry', 'stop', 'target', 'manage', 'exit'];
 
     private const REQUIRED = ['ir_version', 'vocabulary_version', 'key', 'name', 'market', 'tf', 'tz', 'days', 'setup',
         'entry', 'stop', 'target', 'exit'];
@@ -101,8 +101,35 @@ final class IrValidator
         if (! is_int($max) || $max < 1 || $max > 20) {
             $this->err('max_trades_per_day', 'must be a whole number 1–20');
         }
+        if (array_key_exists('day_limits', $ir)) {
+            $this->dayLimits($ir['day_limits']);
+        }
         if (! in_array($ir['side'] ?? 'both', ['long', 'short', 'both'], true)) {
             $this->err('side', 'must be long, short or both');
+        }
+    }
+
+    private function dayLimits(mixed $d): void
+    {
+        $count = fn ($v) => is_int($v) && $v >= 1 && $v <= 20;
+        if (! is_array($d) || $d === [] || array_is_list($d) || array_diff(array_keys($d), ['max_losses', 'max_consecutive_losses', 'after_losses']) !== []) {
+            $this->err('day_limits', 'may hold max_losses, max_consecutive_losses and after_losses (at least one)');
+
+            return;
+        }
+        foreach (['max_losses', 'max_consecutive_losses'] as $k) {
+            if (array_key_exists($k, $d) && ! $count($d[$k])) {
+                $this->err("day_limits.{$k}", 'must be a whole number 1–20');
+            }
+        }
+        if (array_key_exists('after_losses', $d)) {
+            $a = $d['after_losses'];
+            if (! is_array($a) || array_diff(array_keys($a), ['count', 'tf']) !== [] || ! $count($a['count'] ?? null)) {
+                $this->err('day_limits.after_losses.count', 'must be a whole number 1–20');
+            }
+            if (! in_array($a['tf'] ?? null, $this->vocabulary->timeframes(), true)) {
+                $this->err('day_limits.after_losses.tf', 'must be a known timeframe');
+            }
         }
     }
 

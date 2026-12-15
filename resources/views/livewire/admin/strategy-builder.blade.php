@@ -91,6 +91,26 @@
                     <option value="short">Sells only</option>
                 </select>
             </div>
+            <div class="flex flex-col gap-1">
+                <label for="f-dl-max" class="{{ $lbl }}">Stop for the day after, losses</label>
+                <input id="f-dl-max" type="number" min="1" max="20" placeholder="—" wire:model.live.blur="ir.day_limits.max_losses" class="{{ $input }} w-24 font-mono tabular-nums">
+            </div>
+            <div class="flex flex-col gap-1">
+                <label for="f-dl-row" class="{{ $lbl }}">…or after, losses in a row</label>
+                <input id="f-dl-row" type="number" min="1" max="20" placeholder="—" wire:model.live.blur="ir.day_limits.max_consecutive_losses" class="{{ $input }} w-24 font-mono tabular-nums">
+            </div>
+            <div class="flex flex-col gap-1">
+                <span class="{{ $lbl }}" id="dl-sw">After N losses, switch the chart to</span>
+                <div class="flex gap-1.5" role="group" aria-labelledby="dl-sw">
+                    <label for="f-dl-n" class="sr-only">Losses before the switch</label>
+                    <input id="f-dl-n" type="number" min="1" max="20" placeholder="N" wire:model.live.blur="ir.day_limits.after_losses.count" class="{{ $input }} w-20 font-mono tabular-nums">
+                    <label for="f-dl-tf" class="sr-only">Chart after the switch</label>
+                    <select id="f-dl-tf" wire:model.live="ir.day_limits.after_losses.tf" class="{{ $input }} pr-8">
+                        <option value="">—</option>
+                        @foreach ($timeframes as $tf)<option value="{{ $tf }}">{{ strtoupper($tf) }}</option>@endforeach
+                    </select>
+                </div>
+            </div>
             @if (($ir['side'] ?? 'both') === 'both')
                 <div class="flex flex-col gap-1">
                     <label for="f-dir" class="{{ $lbl }}">Buy or sell decided by</label>

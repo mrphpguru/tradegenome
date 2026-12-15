@@ -78,6 +78,9 @@ class StrategyBuilderTest extends TestCase
             ->set('ir.setup.0.window.from', '09:15')->set('ir.setup.0.window.to', '15:00')
             ->call('addStep', 'break')->set('ir.setup.1.params.level', 'a')->set('ir.setup.1.params.tf', '1m')
             ->set('ir.stop.params.at', 'level')->set('ir.stop.params.level', 'a.near')
+            ->set('ir.day_limits.after_losses.count', '2')->set('ir.day_limits.after_losses.tf', '5m')
+            ->set('ir.day_limits.max_consecutive_losses', '3')
+            ->assertSee('After 2 losing trades the steps use 5M candles for the rest of the day; no new trade after 3 losses in a row')
             ->assertSee('one red and one green in either order')->assertSee('Ready to test')
             ->call('save');
 
@@ -85,6 +88,7 @@ class StrategyBuilderTest extends TestCase
         $this->assertSame([], $d->errors);
         $this->assertSame(['tf' => '1m', 'colours' => 'either', 'skip_first' => 1], $d->ir['setup'][0]['params']);
         $this->assertSame(['at' => 'level', 'level' => 'a.near', 'offset_pts' => 0], $d->ir['stop']['params']);
+        $this->assertSame(['max_consecutive_losses' => 3, 'after_losses' => ['count' => 2, 'tf' => '5m']], $d->ir['day_limits']);
     }
 
     public function test_the_owner_asks_for_a_missing_piece_from_the_video_or_in_his_words_once(): void

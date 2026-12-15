@@ -42,6 +42,9 @@ final class IrRenderer
                     default => 'direction from '.$this->stepName((string) ($ir['direction_from'] ?? '')),
                 }),
         ]];
+        if (($day = $this->dayLimits($ir['day_limits'] ?? [])) !== '') {
+            $out[] = ['part' => 'day', 'label' => 'Day limits', 'text' => $day];
+        }
         foreach ($ir['setup'] as $i => $step) {
             $out[] = ['part' => 'setup', 'label' => 'Step '.($i + 1), 'text' => $this->block($step, $step)];
         }
@@ -76,6 +79,7 @@ final class IrRenderer
             $at = $marks[$key] ?? null;
             match ($l['part']) {
                 'market' => $rules[] = ['part' => 'market_time', 'title' => 'Market and time', 'text' => $this->sentence($l['text']), 'at' => $at],
+                'day' => $rules[] = ['part' => 'day_limits', 'title' => 'Day limits', 'text' => $this->sentence($l['text']), 'at' => $at],
                 'setup' => $rules[] = ['part' => 'setup', 'title' => 'Setup '.$n['setup'].': '.$this->vocabulary->block($ir['setup'][$n['setup'] - 1]['block'])['label'],
                     'text' => $this->sentence($l['text']), 'at' => $at],
                 'entry' => $rules[] = ['part' => 'entry', 'title' => 'Entry', 'text' => $this->sentence($l['text']).' Not filled in time: no trade. The fill is the level itself, or the 1-minute open when it opened beyond it.', 'at' => $at],
@@ -190,6 +194,23 @@ final class IrRenderer
     private function tf(string $tf): string
     {
         return strtoupper($tf);
+    }
+
+    private function dayLimits(array $d): string
+    {
+        $parts = [];
+        if (isset($d['after_losses']['count'], $d['after_losses']['tf'])) {
+            $n = $d['after_losses']['count'];
+            $parts[] = 'after '.$n.' losing '.($n === 1 ? 'trade' : 'trades').' the steps use '.$this->tf($d['after_losses']['tf']).' candles for the rest of the day';
+        }
+        if (isset($d['max_consecutive_losses'])) {
+            $parts[] = 'no new trade after '.$d['max_consecutive_losses'].' losses in a row';
+        }
+        if (isset($d['max_losses'])) {
+            $parts[] = 'no new trade after '.$d['max_losses'].' losing '.($d['max_losses'] === 1 ? 'trade' : 'trades').' that day';
+        }
+
+        return ucfirst(implode('; ', $parts));
     }
 
     private function days(array $days): string

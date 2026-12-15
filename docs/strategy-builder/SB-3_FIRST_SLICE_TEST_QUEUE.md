@@ -124,6 +124,8 @@ changed, a new draft keeps its key so approval adds a version to the same strate
 Crypto markets only (`QueueTestRun::MARKETS`). Not in the skeleton: chart preview, templates beyond "Start from" (blank, the
 London pullback example, any draft), AI changes, optimise, India pack and options, new blocks. Next only after the owner's review.
 
+**15 Dec, later (owner "Ok do it"):** optional top-level `day_limits` (stop after N losses, after N in a row, or after N losses switch the steps to another chart for the rest of the day; semantics in the schema description).
+
 **15 Dec (owner "Go", NIFTY on our data allowed, private):** block 15 `candle_pair` (two consecutive closed candles of
 opposite colour in the window, `colours` either / red_then_green / green_then_red, `skip_first` candles ignored at the
 window start; outputs high, low, range, far, near, candle = the second), added without a vocabulary version bump because it

@@ -313,6 +313,22 @@ class StrategyBuilder extends Component
         }
         $ir['max_trades_per_day'] = is_numeric($ir['max_trades_per_day'] ?? null) ? (int) $ir['max_trades_per_day'] : 1;
         $ir['days'] = array_values(array_intersect(self::DAYS, (array) ($ir['days'] ?? [])));
+        $day = [];
+        foreach (['max_losses', 'max_consecutive_losses'] as $k) {
+            $v = $ir['day_limits'][$k] ?? null;
+            if ($v !== null && $v !== '') {
+                $day[$k] = is_numeric($v) ? (int) $v : $v;
+            }
+        }
+        $after = array_filter((array) ($ir['day_limits']['after_losses'] ?? []), fn ($v) => $v !== null && $v !== '');
+        if ($after !== []) {
+            $day['after_losses'] = array_map(fn ($v) => is_numeric($v) ? (int) $v : $v, $after);
+        }
+        if ($day === []) {
+            unset($ir['day_limits']);
+        } else {
+            $ir['day_limits'] = $day;
+        }
         if (($ir['direction_from'] ?? '') === '') {
             $ir['direction_from'] = null;
         }

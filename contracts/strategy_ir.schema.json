@@ -18,6 +18,10 @@
     "tz": {"type": "string", "description": "IANA zone, e.g. Europe/London"},
     "days": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]}},
     "max_trades_per_day": {"type": "integer", "minimum": 1, "maximum": 20, "default": 1},
+    "day_limits": {"type": "object", "minProperties": 1, "additionalProperties": false, "description": "rules over the day's closed trades (owner 15 Dec 2026, draft 9): max_losses = no new trade after N losing trades that day; max_consecutive_losses = none after N losses in a row; after_losses = after N losing trades the setup's candle-making steps and the signal tf use tf for the rest of the day, from after the last exit (window clocks unchanged; max_trades_per_day keeps counting). A loss = a closed trade with net R < 0 after fees; a win or flat trade resets the in-a-row count; a day stop wins over a switch", "properties": {
+      "max_losses": {"type": "integer", "minimum": 1, "maximum": 20},
+      "max_consecutive_losses": {"type": "integer", "minimum": 1, "maximum": 20},
+      "after_losses": {"type": "object", "required": ["count", "tf"], "additionalProperties": false, "properties": {"count": {"type": "integer", "minimum": 1, "maximum": 20}, "tf": {"type": "string", "description": "one of the vocabulary's timeframes"}}}}},
     "side": {"enum": ["long", "short", "both"], "default": "both"},
     "direction_from": {"type": "string", "description": "id of a setup step with a 'direction' output"},
     "setup": {"type": "array", "minItems": 1, "maxItems": 8, "items": {"$ref": "#/$defs/step"}},
