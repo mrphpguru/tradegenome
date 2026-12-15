@@ -277,8 +277,8 @@ def b_candle(D: Day, s: dict) -> bool:
 
 def _events(D: Day, s: dict, tf: int):
     lo, hi = D.window(s, tf)
-    if D.t is not None and not s.get("window"):
-        lo = D.t
+    if D.t is not None:  # a SEQUENCE: never before the step before it was decided (semantics 2)
+        lo = max(lo, D.t) if s.get("window") else D.t
     for t in grid(lo, hi, tf, D.tz):
         c = candle(D.f, t, tf)
         if c:
@@ -372,6 +372,35 @@ def b_fvg(D: Day, s: dict) -> bool:
     return False
 
 
+def b_candle_pair(D: Day, s: dict) -> bool:
+    """Two candles side by side, one red and one green (the 'traffic light'): their high and low. colours: either,
+    red_then_green, green_then_red; skip_first: candles from the window start not used. Doji (open = close) never count."""
+    p = s.get("params") or {}
+    tf = TF_MIN[p.get("tf", "1m")]
+    lo, hi = D.window(s, tf)
+    if D.t is not None and not s.get("window"):
+        lo = D.t
+    starts = grid(lo, hi, tf, D.tz)[int(p.get("skip_first", 1)):]
+    want = p.get("colours", "either")
+    prev = None
+    for t in starts:
+        c = candle(D.f, t, tf)
+        if c is None:
+            prev = None
+            continue
+        if prev is not None:
+            a, b = prev[1], c
+            ca, cb = (a[3] > a[0]) - (a[3] < a[0]), (b[3] > b[0]) - (b[3] < b[0])
+            ok = ca * cb == -1 and (want == "either" or (want == "red_then_green" and ca == -1) or (want == "green_then_red" and ca == 1))
+            if ok:
+                h, l_ = max(a[1], b[1]), min(a[2], b[2])
+                D.out[s["id"]] = {"high": h, "low": l_, "range": h - l_, "candle": b}
+                D.signal, D.signal_tf, D.t = b, tf, t + tf * MIN
+                return True
+        prev = (t, c)
+    return False
+
+
 def b_ema(D: Day, s: dict) -> bool:
     p = s.get("params") or {}
     tf, period, cond = _tf(s), int(p["period"]), p["condition"]
@@ -407,7 +436,7 @@ def b_ema(D: Day, s: dict) -> bool:
     return False
 
 
-SETUP = {"box": b_box, "trend": b_trend, "pullback": b_pullback, "candle": b_candle, "break": b_break, "sweep": b_sweep,
+SETUP = {"candle_pair": b_candle_pair, "box": b_box, "trend": b_trend, "pullback": b_pullback, "candle": b_candle, "break": b_break, "sweep": b_sweep,
          "structure_shift": b_structure_shift, "fvg": b_fvg, "ema": b_ema}
 MANAGE = {"breakeven", "half_off", "trail_atr", "trail_swing"}
 
@@ -470,7 +499,7 @@ def trade(D: Day) -> dict | None:
         a = atr(f, t_sig, tf, D.tz)
         stop = None if a is None else px - sg * float(st_["atr_mult"]) * a
     else:
-        stop = D.ref(st_["level"], -sg) if st_.get("level") else None
+        stop = D.ref(st_["level"], sg) if st_.get("level") else None
     if stop is None:
         return None
     stop -= sg * float(st_.get("offset_pts", 0))

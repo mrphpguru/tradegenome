@@ -54,6 +54,9 @@ Answer one JSON object:
      "question": what the video leaves open, "options": 2-4 values (the one you put in ir first), "mark": "m:ss"}};
   "marks": {{ir part path (e.g. "setup[0]", "entry") -> video time "m:ss" where it is said or shown}};
   "not_fitting": rules from the video that no block can say, in plain words (empty when everything fits).
+  "transcript": EVERY rule sentence the video says or shows, in order, each {{"at": "m:ss", "text": "..."}}, in plain
+     words close to the video's own (this is what a person checks the blocks against; include the rules that fit no
+     block too).
 A step has EITHER "window": {{"from": "HH:MM", "to": "HH:MM"}} OR "within_bars": n beside "block" (never inside window).
 Never force a rule into a block that only looks similar: if a block would change what the video says (for example a box
 over the whole day for a two-candle pattern, or a stop the video does not use), keep the closest honest ir AND write the
@@ -132,7 +135,9 @@ def to_draft(ans: dict, rid: int, url: str, model: str, now_ms: int) -> dict:
     marks = {str(k): str(v) for k, v in (ans.get("marks") or {}).items()} if isinstance(ans.get("marks"), dict) else {}
     return {"draft_version": 1, "request_id": rid, "url": url, "model": model,
             "made_ist": datetime.fromtimestamp(now_ms / 1000, IST).isoformat(), "summary": str(ans.get("summary") or "")[:600],
-            "ir": ir, "choices": choices[:20], "marks": marks, "not_fitting": _strings(ans.get("not_fitting"))[:20]}
+            "ir": ir, "choices": choices[:20], "marks": marks, "not_fitting": _strings(ans.get("not_fitting"))[:20],
+            "transcript": [{"at": str(t.get("at") or ""), "text": str(t.get("text") or "").strip()}
+                           for t in ans.get("transcript") or [] if isinstance(t, dict) and str(t.get("text") or "").strip()][:80]}
 
 
 def artisan(*args: str, cwd: Path | None = None, timeout: int = 120) -> list[dict]:
