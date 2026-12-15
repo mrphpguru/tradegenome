@@ -53,7 +53,7 @@
             <div class="flex flex-col gap-1">
                 <label for="f-market" class="{{ $lbl }}">Market</label>
                 <select id="f-market" wire:model.live="ir.market" class="{{ $input }} pr-8">
-                    @foreach ($markets as $k => $m)<option value="{{ $k }}">{{ $m }} (CoinDCX)</option>@endforeach
+                    @foreach ($markets as $k => $m)<option value="{{ $k }}">{{ $m }}{{ $k === 'nifty' ? '' : ' (CoinDCX)' }}</option>@endforeach
                 </select>
             </div>
             <div class="flex flex-col gap-1">
@@ -242,6 +242,57 @@
                         <ul class="space-y-1.5 text-sm text-slate-700">
                             @foreach ($checks as $c)<li class="break-words">✗ {{ $c }}</li>@endforeach
                         </ul>
+                    @endif
+                </div>
+            </section>
+            <section class="{{ $card }}" aria-labelledby="miss-h">
+                <div class="{{ $head }}"><h2 id="miss-h" class="text-sm font-semibold text-slate-900">Missing a piece?</h2></div>
+                <div class="space-y-3 px-5 py-4">
+                    @if ($draft && ($draft->not_fitting ?? []) !== [])
+                        <div>
+                            <p class="text-xs font-semibold uppercase tracking-[0.12em] text-amber-700">Not in the builder yet</p>
+                            <ul class="mt-1 space-y-2">
+                                @foreach ($draft->not_fitting as $k => $nf)
+                                    <li class="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                                        <span class="break-words">{{ $nf }}</span>
+                                        <button type="button" class="mt-1.5 {{ $btn }}" wire:click="askLine('n', {{ $k }})">Ask for this piece</button>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
+                    @if ($draft && ($draft->transcript ?? []) !== [])
+                        <details>
+                            <summary class="cursor-pointer text-sm font-medium text-slate-900">What the video says ({{ count($draft->transcript) }})</summary>
+                            <ol class="mt-2 space-y-2">
+                                @foreach ($draft->transcript as $k => $t)
+                                    <li class="text-sm text-slate-700">
+                                        <span class="font-mono text-xs tabular-nums text-slate-500">{{ $t['at'] ?? '' }}</span>
+                                        <span class="break-words">{{ $t['text'] }}</span>
+                                        <button type="button" class="ml-1 text-xs font-medium text-primary-700 hover:underline" wire:click="askLine('t', {{ $k }})">Ask for this piece</button>
+                                    </li>
+                                @endforeach
+                            </ol>
+                        </details>
+                    @endif
+                    <div class="space-y-1.5">
+                        <label for="f-missing" class="{{ $lbl }}">Say in your words what the builder can't do yet</label>
+                        <textarea id="f-missing" wire:model="missing" rows="2" placeholder="e.g. a red and a green candle side by side; their high and low are the range" class="{{ $input }} w-full"></textarea>
+                        @error('missing')<p class="text-sm text-rose-600">{{ $message }}</p>@enderror
+                        <button type="button" class="{{ $btn }}" wire:click="askPiece">Ask for this piece</button>
+                    </div>
+                    @if ($asked->isNotEmpty())
+                        <div>
+                            <p class="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">Pieces asked for</p>
+                            <ul class="mt-1 space-y-1.5 text-sm">
+                                @foreach ($asked as $a)
+                                    <li class="flex items-start justify-between gap-2">
+                                        <span class="min-w-0 break-words text-slate-700">{{ \Illuminate\Support\Str::limit($a->text, 90) }}@if ($a->lab_rule_draft_id) <span class="text-xs text-slate-500">· draft #{{ $a->lab_rule_draft_id }}{{ $a->video_at ? ' at '.$a->video_at : '' }}</span>@endif</span>
+                                        <span @class(['shrink-0 rounded-md px-2 py-0.5 text-xs font-medium', 'bg-emerald-50 text-emerald-700' => $a->status === 'added', 'bg-amber-50 text-amber-800' => $a->status !== 'added'])>{{ $a->status === 'added' ? 'Added' : 'Asked' }}</span>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        </div>
                     @endif
                 </div>
             </section>

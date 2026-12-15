@@ -5,6 +5,7 @@ namespace Tests\Feature\Admin;
 use App\Domain\PublicLab\Actions\SaveBuiltRule;
 use App\Domain\PublicLab\Enums\LabDraftStatus;
 use App\Domain\PublicLab\Models\LabRuleDraft;
+use App\Domain\PublicLab\Models\RulePieceRequest;
 use App\Livewire\Admin\StrategyBuilder;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -65,5 +66,46 @@ class StrategyBuilderTest extends TestCase
         $this->assertSame($old->ir['key'], $new->ir['key']);
         $this->assertSame(2, $new->ir['target']['params']['r']);
         $this->assertSame(LabDraftStatus::Pending, $new->status);
+    }
+
+    public function test_a_candle_pair_then_its_break_on_nifty_is_a_rule_ready_to_test(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+
+        Livewire::actingAs($owner)->test(StrategyBuilder::class)
+            ->set('ir.name', 'Traffic light')->set('ir.market', 'nifty')->set('ir.tf', '1m')->set('ir.tz', 'Asia/Kolkata')
+            ->call('addStep', 'candle_pair')
+            ->set('ir.setup.0.window.from', '09:15')->set('ir.setup.0.window.to', '15:00')
+            ->call('addStep', 'break')->set('ir.setup.1.params.level', 'a')->set('ir.setup.1.params.tf', '1m')
+            ->set('ir.stop.params.at', 'level')->set('ir.stop.params.level', 'a.near')
+            ->assertSee('one red and one green in either order')->assertSee('Ready to test')
+            ->call('save');
+
+        $d = LabRuleDraft::sole();
+        $this->assertSame([], $d->errors);
+        $this->assertSame(['tf' => '1m', 'colours' => 'either', 'skip_first' => 1], $d->ir['setup'][0]['params']);
+        $this->assertSame(['at' => 'level', 'level' => 'a.near', 'offset_pts' => 0], $d->ir['stop']['params']);
+    }
+
+    public function test_the_owner_asks_for_a_missing_piece_from_the_video_or_in_his_words_once(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $d = LabRuleDraft::create(['file_hash' => str_repeat('b', 64), 'ir' => RuleBlocksTest::londonPullback(), 'status' => LabDraftStatus::NeedsPerson,
+            'errors' => [], 'not_fitting' => ['two candles of opposite colour side by side'],
+            'transcript' => [['at' => '7:06', 'text' => 'Mark the high and low of a red candle followed by a green one.']]]);
+
+        Livewire::actingAs($owner)->test(StrategyBuilder::class, ['draftId' => $d->id])
+            ->assertSee('Not in the builder yet')->assertSee('What the video says (1)')
+            ->call('askLine', 't', 0)->call('askLine', 't', 0)
+            ->call('askLine', 'n', 0)
+            ->set('missing', 'x')->call('askPiece')->assertHasErrors('missing')
+            ->set('missing', 'exit when the candle closes back inside the range')->call('askPiece')
+            ->assertSee('Pieces asked for');
+
+        $this->assertSame(3, RulePieceRequest::count());
+        $this->assertSame('7:06', RulePieceRequest::where('text', 'like', 'Mark%')->value('video_at'));
+        $id = RulePieceRequest::first()->id;
+        $this->artisan('lab:pieces', ['action' => 'added', 'id' => $id, 'block' => 'candle_pair'])->assertSuccessful();
+        $this->assertSame('added', RulePieceRequest::find($id)->status);
     }
 }

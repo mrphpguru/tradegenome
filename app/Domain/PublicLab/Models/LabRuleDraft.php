@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /** An AI draft of a requested strategy as rule blocks (SB-3), waiting for the owner's decision. */
 class LabRuleDraft extends Model
 {
-    protected $fillable = ['request_id', 'source_url', 'model', 'file_hash', 'summary', 'raw', 'ir', 'choices', 'marks',
+    protected $fillable = ['request_id', 'source_url', 'model', 'file_hash', 'summary', 'raw', 'transcript', 'ir', 'choices', 'marks',
         'not_fitting', 'errors', 'status', 'decided_by', 'decided_at', 'note', 'strategy_version_id'];
 
     protected function casts(): array
@@ -18,6 +18,7 @@ class LabRuleDraft extends Model
         return [
             'request_id' => 'integer',
             'ir' => 'array',
+            'transcript' => 'array',
             'choices' => 'array',
             'marks' => 'array',
             'not_fitting' => 'array',

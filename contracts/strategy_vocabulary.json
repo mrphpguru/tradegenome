@@ -325,6 +325,50 @@
         "candle"
       ]
     },
+    "candle_pair": {
+      "role": "setup",
+      "kind": "event",
+      "label": "Candle pair",
+      "needs_window": true,
+      "words": "Candle pair in {window}: {colours}, two {tf} candles side by side{skip_first?, after the first {skip_first} candles of the window}; their joint high and low are the range",
+      "params": {
+        "tf": {
+          "type": "timeframe",
+          "default": "1m"
+        },
+        "colours": {
+          "type": "enum",
+          "values": [
+            "either",
+            "red_then_green",
+            "green_then_red"
+          ],
+          "default": "either",
+          "words": {
+            "either": "one red and one green in either order",
+            "red_then_green": "a red candle then a green one",
+            "green_then_red": "a green candle then a red one"
+          }
+        },
+        "skip_first": {
+          "type": "int",
+          "min": 0,
+          "max": 50,
+          "default": 1,
+          "unit": "candles",
+          "note": "candles at the start of the window that never count (e.g. the day's first candle)"
+        }
+      },
+      "outputs": [
+        "high",
+        "low",
+        "range",
+        "far",
+        "near",
+        "candle"
+      ],
+      "note": "fires on the first two consecutive closed candles of opposite colours inside the window; 'candle' is the second; far/near follow the trade direction from a later step (e.g. a break of this pair)"
+    },
     "order": {
       "role": "entry",
       "label": "Order",

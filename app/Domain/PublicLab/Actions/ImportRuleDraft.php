@@ -32,13 +32,15 @@ final class ImportRuleDraft
         $notFitting = array_values(array_filter((array) ($d['not_fitting'] ?? []), 'is_string'));
         $url = is_string($d['url'] ?? null) ? mb_substr($d['url'], 0, 500) : null;
         $raw = is_string($d['raw'] ?? null) ? $d['raw'] : null;
+        $transcript = array_values(array_filter((array) ($d['transcript'] ?? []), fn ($t) => is_array($t) && is_string($t['text'] ?? null)
+            && (! isset($t['at']) || is_string($t['at']))));
 
         // The same reading of the same video again (e.g. re-sent with its raw reply): update the undecided draft.
         $same = $url === null ? null : LabRuleDraft::where('source_url', $url)
             ->whereIn('status', [LabDraftStatus::Pending, LabDraftStatus::NeedsPerson])->latest('id')->get()
             ->first(fn ($x) => $x->ir == $d['ir']);
         if ($same) {
-            $same->update(['file_hash' => $hash, 'raw' => $raw ?? $same->raw, 'summary' => is_string($d['summary'] ?? null) ? $d['summary'] : $same->summary]);
+            $same->update(['file_hash' => $hash, 'raw' => $raw ?? $same->raw, 'transcript' => $transcript ?: $same->transcript, 'summary' => is_string($d['summary'] ?? null) ? $d['summary'] : $same->summary]);
 
             return $same;
         }
@@ -47,6 +49,7 @@ final class ImportRuleDraft
             'request_id' => is_int($d['request_id'] ?? null) ? $d['request_id'] : null,
             'source_url' => $url,
             'raw' => $raw,
+            'transcript' => $transcript,
             'model' => is_string($d['model'] ?? null) ? mb_substr($d['model'], 0, 80) : null,
             'file_hash' => $hash,
             'summary' => is_string($d['summary'] ?? null) ? $d['summary'] : null,

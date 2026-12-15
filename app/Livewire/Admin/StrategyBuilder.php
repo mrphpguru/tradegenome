@@ -4,6 +4,7 @@ namespace App\Livewire\Admin;
 
 use App\Domain\PublicLab\Actions\SaveBuiltRule;
 use App\Domain\PublicLab\Models\LabRuleDraft;
+use App\Domain\PublicLab\Models\RulePieceRequest;
 use App\Domain\Strategy\Actions\QueueTestRun;
 use App\Domain\StrategyCompiler\Blocks\IrRenderer;
 use App\Domain\StrategyCompiler\Blocks\IrValidator;
@@ -38,6 +39,8 @@ class StrategyBuilder extends Component
 
     /** A new rule takes its key from its name; a loaded one keeps its key, so it stays the same strategy. */
     public bool $autoKey = true;
+
+    public string $missing = '';
 
     public function mount(): void
     {
@@ -134,6 +137,37 @@ class StrategyBuilder extends Component
         }
     }
 
+    /** "Ask for this piece" on a line of the draft: 'n' = a rule the AI said doesn't fit, 't' = a transcript line. */
+    public function askLine(string $kind, int $i): void
+    {
+        $draft = $this->draftId ? LabRuleDraft::find($this->draftId) : null;
+        $line = match ($kind) {
+            'n' => ['text' => $draft?->not_fitting[$i] ?? null],
+            't' => $draft?->transcript[$i] ?? null,
+            default => null,
+        };
+        if (is_string($line['text'] ?? null)) {
+            $this->askPiece($line['text'], $line['at'] ?? null);
+        }
+    }
+
+    /** "Ask for this piece": a rule the blocks can't say yet goes on the list, with its video time, once. */
+    public function askPiece(?string $text = null, ?string $at = null): void
+    {
+        $text = trim((string) ($text ?? $this->missing));
+        if (mb_strlen($text) < 5) {
+            $this->addError('missing', 'Say in a few words what the missing piece does.');
+
+            return;
+        }
+        RulePieceRequest::firstOrCreate(
+            ['lab_rule_draft_id' => $this->draftId, 'text' => mb_substr($text, 0, 2000)],
+            ['video_at' => $at !== null && preg_match('/^\d{1,3}:[0-5]\d$/', $at) ? $at : null, 'asked_by' => auth()->id()],
+        );
+        $this->missing = '';
+        $this->resetErrorBag('missing');
+    }
+
     public function save(SaveBuiltRule $save)
     {
         $this->normalize();
@@ -163,6 +197,7 @@ class StrategyBuilder extends Component
             'lines' => $lines,
             'draft' => $this->draftId ? LabRuleDraft::find($this->draftId) : null,
             'drafts' => LabRuleDraft::query()->whereNotNull('ir')->latest('id')->limit(20)->get(['id', 'summary', 'status', 'ir']),
+            'asked' => RulePieceRequest::query()->latest('id')->limit(30)->get(),
             'refs' => fn (int $before, array $needs = [], bool $whole = true) => $this->refOptions($blocks, $before, $needs, $whole),
         ]);
     }

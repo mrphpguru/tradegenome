@@ -124,6 +124,15 @@ changed, a new draft keeps its key so approval adds a version to the same strate
 Crypto markets only (`QueueTestRun::MARKETS`). Not in the skeleton: chart preview, templates beyond "Start from" (blank, the
 London pullback example, any draft), AI changes, optimise, India pack and options, new blocks. Next only after the owner's review.
 
+**15 Dec (owner "Go", NIFTY on our data allowed, private):** block 15 `candle_pair` (two consecutive closed candles of
+opposite colour in the window, `colours` either / red_then_green / green_then_red, `skip_first` candles ignored at the
+window start; outputs high, low, range, far, near, candle = the second), added without a vocabulary version bump because it
+is additive; then `break` of the pair gives the direction. `nifty` joined the Test now markets as "NIFTY 50 (private)" (no
+second market; results never published until the owner decides at launch). Rule drafts carry an optional `transcript`
+([{at: "m:ss", text}], contracts/rule_draft.schema.json), shown on the drafts page with links to that moment of the video
+and in the builder. "Ask for this piece" in the builder (a not-fitting rule, a transcript line, or the owner's own words)
+stores `rule_piece_requests`; `lab:pieces` lists them and `lab:pieces added <id> <block>` closes one once its block exists.
+
 ## 5 · Order of work
 
 1. IR v1 schema + 10 blocks + validator + plain-words renderer, with SB-1 §11 strategies as acceptance tests (Laravel).

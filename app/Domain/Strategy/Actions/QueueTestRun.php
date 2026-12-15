@@ -23,6 +23,8 @@ final class QueueTestRun
         'xag' => ['Silver', 'xau'],
         'cl' => ['Crude oil', 'ng'],
         'ng' => ['Natural gas', 'cl'],
+        // owner 15 Dec 2026: NIFTY on our own data, private (never on the public lab until he decides at launch)
+        'nifty' => ['NIFTY 50 (private)', null],
     ];
 
     public const PERIODS = [

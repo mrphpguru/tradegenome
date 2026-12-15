@@ -12,6 +12,7 @@
     "model": {"type": "string"},
     "made_ist": {"type": "string"},
     "raw": {"type": "string", "description": "the AI's full reply exactly as it came back, before it was read into blocks (shown to the owner beside the draft)"},
+    "transcript": {"type": "array", "description": "every rule sentence the AI heard in the video, in order, with its video time m:ss (shown to the owner beside the draft, so he can check what the video really says)", "items": {"type": "object", "required": ["text"], "additionalProperties": false, "properties": {"at": {"type": "string", "pattern": "^[0-9]{1,3}:[0-5][0-9]$"}, "text": {"type": "string"}}}},
     "summary": {"type": "string", "description": "one or two plain sentences: what the video says the strategy is"},
     "ir": {"type": "object", "description": "the strategy IR v1, with the draft's best reading of every vague point"},
     "choices": {"type": "array", "items": {"type": "object", "required": ["at", "question", "options"], "properties": {

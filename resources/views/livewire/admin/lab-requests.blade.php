@@ -74,6 +74,23 @@
                     @if ($draft->summary)
                         <p class="rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3 text-sm leading-relaxed text-slate-800">{{ $draft->summary }}</p>
                     @endif
+                    @if ($draft->transcript)
+                        <details class="rounded-xl border border-slate-200" open>
+                            <summary class="cursor-pointer px-4 py-2.5 text-sm font-semibold text-slate-900">What the video says <span class="font-normal text-slate-500">· {{ count($draft->transcript) }} rules as the AI heard them, with the video time</span></summary>
+                            <ol class="divide-y divide-slate-100 border-t border-slate-100 text-sm">
+                                @foreach ($draft->transcript as $t)
+                                    @php
+                                        $secs = preg_match('/^(\d{1,3}):([0-5]\d)$/', $t['at'] ?? '', $mm) ? $mm[1] * 60 + $mm[2] : null;
+                                        $jump = $secs !== null && $draft->source_url ? $draft->source_url.(str_contains($draft->source_url, '?') ? '&' : '?').'t='.$secs.'s' : null;
+                                    @endphp
+                                    <li class="flex gap-3 px-4 py-2">
+                                        <span class="w-12 shrink-0 font-mono text-xs tabular-nums text-slate-500">@if ($jump)<a href="{{ $jump }}" target="_blank" rel="noopener nofollow" class="text-primary-600 hover:text-primary-700">{{ $t['at'] }}</a>@else{{ $t['at'] ?? '' }}@endif</span>
+                                        <span class="min-w-0 break-words text-slate-800">{{ $t['text'] }}</span>
+                                    </li>
+                                @endforeach
+                            </ol>
+                        </details>
+                    @endif
 
                     @if ($lines)
                         <dl class="divide-y divide-slate-100 rounded-xl border border-slate-200">

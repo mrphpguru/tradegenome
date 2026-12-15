@@ -184,4 +184,15 @@ class LabRuleDraftsTest extends TestCase
         $this->assertSame(LabDraftStatus::Approved, $d->fresh()->status);
         $this->artisan('lab:draft-decide', ['id' => $d->id, 'decision' => 'reopen'])->assertFailed();
     }
+
+    public function test_the_transcript_with_video_times_is_kept_and_shown_with_links_to_that_moment(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $this->artisan('lab:draft-import', ['files' => [$this->draftFile(['transcript' => [['at' => '7:06', 'text' => 'Mark the high and low of a red candle followed by a green one.'], ['bad' => 1]]])]])->assertSuccessful();
+
+        $d = LabRuleDraft::first();
+        $this->assertSame([['at' => '7:06', 'text' => 'Mark the high and low of a red candle followed by a green one.']], $d->transcript);
+        $this->actingAs($owner)->get('/admin/system/lab-requests?draft='.$d->id)->assertOk()
+            ->assertSee('What the video says')->assertSee('https://youtu.be/ci24AdpcRaA?t=426s', false);
+    }
 }

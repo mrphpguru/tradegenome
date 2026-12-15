@@ -21,7 +21,7 @@
                         <label for="test-market" class="block text-xs text-slate-500">Market</label>
                         <select id="test-market" wire:model="testMarket" class="{{ $input }}">
                             @foreach ($markets as $k => [$name, $second])
-                                <option value="{{ $k === $irMarket ? '' : $k }}">{{ $name }}{{ $k === $irMarket ? ' (the rule\'s market)' : '' }} · 2nd {{ $markets[$second][0] }}</option>
+                                <option value="{{ $k === $irMarket ? '' : $k }}">{{ $name }}{{ $k === $irMarket ? ' (the rule\'s market)' : '' }} @if ($second) · 2nd {{ $markets[$second][0] }}@endif</option>
                             @endforeach
                         </select>
                     </div>
