@@ -120,10 +120,9 @@
     ],
     "mcx_future": [
       {
-        "id": "mcx-fut-2026-12-15",
+        "id": "mcx-fut-2026-12-15-kotak",
         "from": "2026-01-01",
-        "source": "estimate (no MCX or broker page could be read 15 Dec 2026; CTT 0.01 % on non-agri futures sells per the long-standing rate): replace from a contract note",
-        "estimate": true,
+        "source": "owner's Kotak Neo order screens 'Estimated charges' (rate + amount), 15 Dec 2026, 20:43-20:45 IST: CRUDEOIL FUT 18 DEC, lot 100 BBL, NRML: buy ~7045 Rs 44.09 (txn 14.80, SEBI 0.70, stamp 14.00, GST 4.59), sell ~7040 Rs 100.45 (txn 14.78, CTT 70.38, SEBI 0.70, GST 4.59); the price moved between screens, so the rupee lines match to a few paise",
         "exchange_txn_pct": 0.0021,
         "stt_sell_pct": 0.01,
         "stt_buy_pct": 0.0,
@@ -135,15 +134,17 @@
           "brokerage",
           "exchange",
           "sebi"
-        ]
+        ],
+        "lots": {
+          "crudeoil": 100
+        }
       }
     ],
     "mcx_option": [
       {
-        "id": "mcx-opt-2026-12-15",
+        "id": "mcx-opt-2026-12-15-kotak",
         "from": "2026-01-01",
-        "source": "estimate (no MCX or broker page could be read 15 Dec 2026; CTT 0.05 % on option sells, on premium): replace from a contract note",
-        "estimate": true,
+        "source": "owner's Kotak Neo order screens 'Estimated charges' (rate + amount), 15 Dec 2026, 20:43-20:45 IST: CRUDEOIL 7050 CALL 16 DEC, lot 100 BBL: buy ~74.40 Rs 15.46 (txn 3.09, SEBI 0.01, stamp 0.00, GST 2.36), sell ~73.50 Rs 19.18 (txn 3.10, CTT 3.71, SEBI 0.01, GST 2.36); CTT on the sell premium",
         "exchange_txn_pct": 0.0418,
         "stt_sell_pct": 0.05,
         "stt_buy_pct": 0.0,
@@ -155,7 +156,10 @@
           "brokerage",
           "exchange",
           "sebi"
-        ]
+        ],
+        "lots": {
+          "crudeoil": 100
+        }
       }
     ],
     "bse_index_future": [

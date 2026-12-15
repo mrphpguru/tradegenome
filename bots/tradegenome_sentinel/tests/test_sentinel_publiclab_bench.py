@@ -635,7 +635,16 @@ def test_india_charges_per_segment_and_broker():
     assert b["stt"] == 0 and b["stamp"] == 33.0  # Rs 32.50 stamp duty, rounded half up to the rupee
     f = charges.segment_order_inr("nse_index_future", 100.0, 1, False, "fyers")
     assert f["brokerage"] == pytest.approx(0.03)  # Fyers futures: Rs 20 or 0.03 %, whichever is lower
-    assert charges.segment_order_inr("mcx_future", 6000.0, 100, True)["estimate"] is True
+    # MCX CRUDEOIL, Kotak screens 15 Dec 2026 (lot 100 BBL; the price moved between the screens, so each one is
+    # checked at the price its transaction line implies)
+    m = charges.segment_order_inr("mcx_future", 7047.62, 100, False, "kotak")
+    assert (m["estimate"], m["exchange"], m["sebi"], m["stamp"], m["gst"], m["total"]) == (False, 14.80, 0.70, 14.0, 4.59, 44.09)
+    ms = charges.segment_order_inr("mcx_future", 7038.0, 100, True, "kotak")
+    assert (ms["exchange"], ms["stt"], ms["sebi"], ms["gst"], ms["total"]) == (14.78, 70.38, 0.70, 4.59, 100.45)
+    ob2 = charges.segment_order_inr("mcx_option", 73.92, 100, False, "kotak")
+    assert (ob2["exchange"], ob2["stamp"], ob2["gst"], ob2["total"]) == (3.09, 0.0, 2.36, 15.46)
+    os2 = charges.segment_order_inr("mcx_option", 74.16, 100, True, "kotak")
+    assert (os2["exchange"], os2["stt"], os2["gst"], os2["total"]) == (3.10, 3.71, 2.36, 19.18)
     pts = charges.round_trip_pts("nse_index_future", 25000, 25010, 1, 65, "kotak")
     assert pts == pytest.approx((b["total"] + charges.segment_order_inr("nse_index_future", 25010.0, 65, True, "kotak")["total"]) / 65, rel=1e-3)
     assert bench.cost_pts("nifty", 25000, 25010, 1) > bench.cost_pts("xau", 25000, 25010, 1) * 0  # India pays its own charges
