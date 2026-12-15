@@ -678,3 +678,10 @@ def test_zerodha_charges_for_every_broker_only_the_brokerage_differs():
     assert charges.segment_order_inr("nse_equity_delivery", 1000.0, 10, False)["brokerage"] == 0.0  # Zerodha delivery
     assert charges.segment_order_inr("nse_equity_delivery", 1000.0, 10, False, "kotak")["brokerage"] == 10.0
     assert charges.segment_order_inr("bse_index_future", 80000.0, 20, False)["exchange"] == 0.0
+
+
+def test_a_broker_without_a_profile_pays_rs_20_an_order():
+    """Owner 15 Dec 2026: 'if brokerage is not defined for any broker then it will be 20 rs by default'."""
+    from bots.tradegenome_sentinel.options import charges
+    for seg in ("nse_index_future", "nse_index_option", "mcx_future", "nse_equity_intraday", "nse_equity_delivery"):
+        assert charges.segment_order_inr(seg, 1000.0, 10, False, "angel")["brokerage"] == 20.0
