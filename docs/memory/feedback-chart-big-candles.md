@@ -20,3 +20,5 @@ The size they approved: the Story view's setup on the phone, about 18 candles ac
 - Check the visible bar count on a 400 px phone (≈18) before shipping a chart change.
 
 Related: [[trade-story]], [[feedback-click-jumps-to-candle]].
+- 16 Dec 2026: the Story's entry is kept in the axis only while the entry's candles are on screen (`Story.prices()`,
+  visible time range); past the story it never squeezes the newer candles.

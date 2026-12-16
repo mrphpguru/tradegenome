@@ -947,7 +947,12 @@ const Story = (() => {
     const s = st.story, out = [];
     // only the entry: the candles decide the price range (owner 19 Nov: big candles), an SL or target off the chart
     // gets an edge chip instead of squeezing them
-    for (const l of s.levels) if (l.kind === "entry" && seen(l.from_ms)) out.push(+l.price);
+    // and only while the entry's own candles are on screen (owner 16 Dec 2026: scrolled or replayed past the story, the
+    // entry still stretched the axis and squeezed today's candles into a strip)
+    let vr = null;
+    try { vr = chart.timeScale().getVisibleRange(); } catch { /* no data yet */ }
+    const shown = (l) => !vr || (l.from_ms / 1000 + IST <= vr.to && (l.to_ms == null ? S.asOf : Math.min(l.to_ms / 1000, S.asOf)) + IST >= vr.from);
+    for (const l of s.levels) if (l.kind === "entry" && seen(l.from_ms) && shown(l)) out.push(+l.price);
     return out;
   }
 
