@@ -2406,11 +2406,45 @@ function alertBanner(rows) {
   const b = $("alertbanner");
   if (!b || !rows.length) return;
   S.al.bannerRows = rows;
-  b.innerHTML = rows.slice(0, 3).map((r, i) => `<div>🔔 ${esc(r.text)}${r.kind === "health" || r.kind === "test" ? ""
-    : ` <button type="button" data-albanner="${i}">show</button>`}</div>`).join("") + '<small>click to close</small>';
+  const body = rows.slice(0, 3).map((r, i) => `<div>🔔 ${esc(r.text).replaceAll("\n", "<br>")}${r.kind === "health" || r.kind === "test" ? ""
+    : ` <button type="button" data-albanner="${i}">show</button>`}</div>`).join("");
+  const first = String(rows[0].text || "").split("\n").filter(Boolean).join(" · ");
+  chartNote(body, `🔔 ${rows.length > 1 ? `${rows.length} new · ` : ""}${first}`, 30000);
+}
+
+// The chart's note (a new alert, a marked alert's words, Replay notes). Owner 16 Dec 2026: it showed as a big see-through
+// card over the middle of every chart. Now one solid line at the top left that never covers the price scale: ▾ (or a tap
+// on the line) opens the whole message, ✕ closes, and it goes by itself after `ms` unless it is open. One template for
+// every market (all the charts serve this file).
+function chartNote(html, summary, ms) {
+  const b = $("alertbanner");
+  if (!b) return;
+  if (summary == null) {  // the message's own words on one line: its title, then its lines
+    const d = document.createElement("div");
+    d.innerHTML = html.replace(/<br\s*\/?>/gi, " · ").replace(/<\/div>/gi, " · </div>");
+    d.querySelectorAll("small, button").forEach((x) => x.remove());
+    summary = d.textContent.replace(/(\s*·\s*)+/g, " · ").replace(/^ · | · $/g, "").replace(/^(🔔\s*)+/u, "🔔 ").trim();
+  }
+  b.innerHTML = `<div class="abhead"><span class="absum">${esc(summary)}</span>` +
+    `<button type="button" class="abmore" title="Show the whole message" aria-expanded="false">▾</button>` +
+    `<button type="button" class="abx" title="Close" aria-label="Close">✕</button></div><div class="abbody">${html}</div>`;
+  b.classList.remove("open");
   b.hidden = false;
   clearTimeout(S.al.bannerTimer);
-  S.al.bannerTimer = setTimeout(() => (b.hidden = true), 30000);
+  S.al.bannerTimer = setTimeout(() => chartNoteClose(), ms);
+  chartNoteRepaint();
+}
+
+function chartNoteClose() {
+  const b = $("alertbanner");
+  if (!b || b.hidden) return;
+  clearTimeout(S.al.bannerTimer);
+  b.hidden = true; b.classList.remove("open");
+  chartNoteRepaint();
+}
+
+function chartNoteRepaint() {  // the 🔔 time tag on the chart steps below the note (drawAlertMark)
+  if (typeof drawSessions === "function" && S.day) { try { drawSessions(); } catch { /* chart not ready */ } }
 }
 
 async function loadAlerts() {
@@ -3059,10 +3093,7 @@ function fitMark() {
 function alertNote(html) {
   const b = $("alertbanner");
   if (!b) return;
-  b.innerHTML = html + "<small>click to close</small>";
-  b.hidden = false;
-  clearTimeout(S.al.bannerTimer);
-  S.al.bannerTimer = setTimeout(() => (b.hidden = true), 20000);
+  chartNote(html, null, 20000);
 }
 
 // a story that could not be told: the card's latest alert, marked on its own candle with its own levels (no story)
@@ -3152,7 +3183,9 @@ function drawAlertMark(fg, H) {
   fg.strokeStyle = PAL.a("chart-yellow", 0.95); fg.lineWidth = 1.5; fg.setLineDash([5, 4]);
   fg.beginPath(); fg.moveTo(x, 0); fg.lineTo(x, paneH); fg.stroke(); fg.setLineDash([]);
   fg.font = "600 11px Inter, Segoe UI, sans-serif"; fg.textBaseline = "middle";
-  const w = fg.measureText(label).width + 10, left = x + w + 4 > paneW ? x - w - 4 : x + 4, y = 40;
+  const w = fg.measureText(label).width + 10, left = x + w + 4 > paneW ? x - w - 4 : x + 4, ban = $("alertbanner");
+  let y = 40;  // under the chart's note when they would meet (owner 16 Dec: the tag showed through the note's words)
+  if (ban && !ban.hidden && left < ban.offsetLeft + ban.offsetWidth && left + w > ban.offsetLeft) y = Math.min(paneH - 12, ban.offsetTop + ban.offsetHeight + 14);
   fg.fillStyle = PAL.a("chart-yellow", 0.95); fg.fillRect(left, y - 9, w, 18);
   fg.fillStyle = PAL.k("s1"); fg.textAlign = "left"; fg.fillText(label, left + 5, y);
   fg.restore();
@@ -3858,9 +3891,18 @@ function initAlerts() {
   if (wrap) wrap.addEventListener("contextmenu", alertMenu);
   const ban = $("alertbanner");
   if (ban) ban.onclick = (e) => {
+    e.stopPropagation();
     const s = e.target.closest("[data-albanner]");
     if (s) { alertShow(S.al.bannerRows[+s.dataset.albanner]); return; }  // the banner turns into the mark's note
-    ban.hidden = true;
+    if (e.target.closest(".abx")) { chartNoteClose(); return; }
+    if (e.target.closest(".abhead")) {  // ▾ or the line itself: the whole message; open, it stays until closed
+      const open = ban.classList.toggle("open");
+      const m = ban.querySelector(".abmore");
+      if (m) { m.textContent = open ? "▴" : "▾"; m.setAttribute("aria-expanded", String(open)); }
+      clearTimeout(S.al.bannerTimer);
+      if (!open) S.al.bannerTimer = setTimeout(() => chartNoteClose(), 20000);
+      chartNoteRepaint();
+    }
   };
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && S.al.arm) alertArm(false); });
   // browsers allow sound only after the first click on the page

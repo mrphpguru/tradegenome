@@ -174,11 +174,18 @@
   .viewsw button { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
   .viewsw button i { font-style: normal; }
   .viewsw button.on { font-weight: 600; color: var(--on-accent); background: var(--accent); }
-  #alertbanner { position: absolute; z-index: 7; top: 8px; left: 50%; transform: translateX(-50%); max-width: min(560px, 92%);
-    background: var(--accent-bg); color: var(--ink); border: 1px solid var(--accent); border-radius: 8px; padding: 8px 12px; font-size: 13px;
-    box-shadow: 0 6px 20px var(--scrim); cursor: pointer; }
+  /* the chart's note (owner 16 Dec 2026): one solid line at the top left, clear of the price scale; ▾ opens the message */
+  #alertbanner { position: absolute; z-index: 7; top: 6px; left: 6px; width: max-content; max-width: min(520px, calc(100% - 92px));
+    background: var(--s1); color: var(--ink); border: 1px solid var(--accent); border-left-width: 3px; border-radius: 6px;
+    font-size: 12px; line-height: 1.35; box-shadow: 0 3px 10px var(--scrim); }
+  #alertbanner[hidden] { display: none; }
+  #alertbanner .abhead { display: flex; align-items: center; gap: 2px; padding: 2px 2px 2px 8px; cursor: pointer; min-height: 26px; }
+  #alertbanner .absum { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+  #alertbanner .abhead button { flex: none; min-width: 26px; height: 26px; padding: 0; text-decoration: none; font-size: 13px; color: var(--ink-2); }
+  #alertbanner .abbody { display: none; padding: 6px 10px 8px; border-top: 1px solid var(--rule); max-height: min(38vh, 220px); overflow: auto; text-align: left; }
+  #alertbanner.open .abbody { display: block; }
   #alertbanner small { opacity: .7; }
-  #alertbanner .almsg { font-size: 12px; line-height: 1.4; max-height: 38vh; overflow: auto; text-align: left; }
+  #alertbanner .almsg { font-size: 12px; line-height: 1.4; text-align: left; }
   #alertArm.armed { background: var(--accent-bg); border-color: var(--accent); color: var(--ink); }
   #alout .alrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0; font-size: 12px; }
   #alout .alrow > span { color: var(--ink-2); }
