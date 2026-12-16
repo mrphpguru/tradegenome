@@ -18,6 +18,9 @@ metadata:
 - 15 Dec (owner): NIFTY tests on our data are fine PRIVATELY: TradeGenome is first for his own trading; only
   free-to-publish things go public, decided at launch. Licence questions (Fyers terms, NSE feed) wait for the lawyer.
 - Charges (15 Dec): Zerodha's published rates for every broker; only brokerage differs (Kotak 10, Fyers 20, other 20).
+- 16 Dec (owner "implement this on builder", TLM Strategy Pro video): a video request = draft it (`publiclab draft <url>`
+  on the live copy), add the missing GENERAL pieces (EMA touch, candle shapes, run-first ATR, no-zigzag built 16 Dec,
+  SB-3 §4e), test the builder on phone + laptop, deploy only on his yes, then finish the draft in the builder.
 - Open: paper → live gate (30 paper trades within the backtest range?).
 
 **Why:** one general builder scales to many strategies and users; per-video blocks dead-ended.

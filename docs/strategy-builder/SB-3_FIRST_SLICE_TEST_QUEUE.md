@@ -135,6 +135,20 @@ second market; results never published until the owner decides at launch). Rule 
 and in the builder. "Ask for this piece" in the builder (a not-fitting rule, a transcript line, or the owner's own words)
 stores `rule_piece_requests`; `lab:pieces` lists them and `lab:pieces added <id> <block>` closes one once its block exists.
 
+**16 Dec (owner "implement this on builder", video "TLM Strategy Pro Part 1", Trader Like Manu; Gemini draft #10):** general
+pieces, additive (no vocabulary version bump): `ema` condition `touch_with_direction` (the first candle whose range reaches the
+EMA and closes on one side; that side is the direction) and optional EMA settings for any condition: `patterns` (the candle
+must also be one of: doji, hammer, strong, engulfing, pin, close with direction; new setting type `enums`, ticked boxes via
+`toggleChoice`), `min_away_atr` (since the close was last on the other side, price first ran at least N ATR(14) beyond the
+EMA: the "move in one go" before the pullback), `cross_bars` + `max_crosses` (no zigzag: at most N closes across the EMA in
+the last M candles). Candle shapes `doji` (body > 0 and ≤ 30 % of the range, any colour), `hammer` (pin bar of any colour:
+tail against the trade ≥ 2 × body) and `strong` (trade colour, body ≥ 60 % of the range and ≥ 1.5 × the previous body) also
+join the `candle` block. An EMA step can now have a window or "within N candles" in the builder (a first EMA step must have a
+window; a later one may stay on the step before's candle). Sentinel `ir_eval` computes the day's EMA once per day
+(`_ema_day`; 30 days of gold 1M in 0.8 s). The video's reading: gold 1M, EMA 16 touch, doji / hammer / strong candle, run
+≥ 1 ATR first, ≤ 2 crosses in 30 candles, entry at the close, stop at the candle's other end, 10 R, at most 3 a day (1 ATR,
+30 candles and 2 crosses are our reading; the video gives no numbers).
+
 ## 5 · Order of work
 
 1. IR v1 schema + 10 blocks + validator + plain-words renderer, with SB-1 §11 strategies as acceptance tests (Laravel).
