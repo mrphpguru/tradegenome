@@ -16,6 +16,9 @@ see-through card (`--accent-bg`, 12% alpha) centred over the candles, and the �
   `#alertbanner` is one solid line (`--s1`) at the top left, clear of the price scale (`max-width: calc(100% - 92px)`),
   summary = the message on one line; ▾ / tap opens the whole message (stays until closed), ✕ closes, it goes by
   itself after 20–30 s when not open. `drawAlertMark` puts the 🔔 time tag below the note when they would meet.
+- **Always check light AND dark mode** (owner 16 Dec: "Always check in light and dark mode"): screenshots of both
+  themes (cookie `tg_theme=light|dark`) on phone and laptop before reporting. Chart text colours come from theme tokens
+  (`PAL.k(...)`), never a fixed rgb (the Asia H / L labels were fixed lavender, unreadable in light; now `chart-violet`).
 - Never add a second popup over the chart; extend `chartNote`. Test phone (Pixel 7) and laptop (1366×768) on the live
   page: Playwright with `page.route` serving the work copy's app.js / index.html CSS over the live viewer (no deploy).
 - Static files are read from disk per request (viewer/server.py), so a static-only change deploys with `git pull` on

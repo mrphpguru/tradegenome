@@ -4297,7 +4297,7 @@ function drawSessions() {
         const label = `${name} ${(+px).toFixed(DP)}${r.state === "complete" ? "" : " · forming"}`, lw = fg.measureText(label).width;
         const lx = Math.min(Math.max(a + 4, 2), paneW - lw - 4);  // at the session start: clear of the fact labels on the right
         fg.fillStyle = PAL.a("s1", 0.75); fg.fillRect(lx - 2, below ? y + 2 : y - 13, lw + 4, 12);
-        fg.fillStyle = `rgba(${ASIA_RGB},1)`; fg.fillText(label, lx, below ? y + 12 : y - 3);
+        fg.fillStyle = PAL.k("chart-violet"); fg.fillText(label, lx, below ? y + 12 : y - 3);  // a theme token: the pale lavender was unreadable in light mode (owner 16 Dec)
       }
     }
   }
