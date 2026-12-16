@@ -2462,7 +2462,8 @@ async function loadAlerts() {
   S.al.data = d;
   renderAlerts();
   // opened from a Telegram link before the alert history arrived: now its words, names and drawing
-  if (S.al.mark && S.al.mark.fromLink && !S.al.mark.id && !S.al.mark.pending) alertFocus();
+  // once: a link whose alert is not in the history re-opened its note every 10 s, also after ✕ (owner 16 Dec, "every chart")
+  if (S.al.mark && S.al.mark.fromLink && !S.al.mark.id && !S.al.mark.pending) { S.al.mark.fromLink = false; alertFocus(); }
   if (d.ema5) e5pTick(d);
   if (d.emabuy) ebpTick(d);
 }

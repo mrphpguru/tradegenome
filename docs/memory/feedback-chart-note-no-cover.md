@@ -23,3 +23,5 @@ see-through card (`--accent-bg`, 12% alpha) centred over the candles, and the ðŸ
   page: Playwright with `page.route` serving the work copy's app.js / index.html CSS over the live viewer (no deploy).
 - Static files are read from disk per request (viewer/server.py), so a static-only change deploys with `git pull` on
   the live copy and a page reload; no viewer restart.
+- 16 Dec: a `?show=` link whose alert is not in the history must try `alertFocus` once only (`fromLink` cleared in
+  `loadAlerts`); before, the note came back every 10 s even after âœ•.
