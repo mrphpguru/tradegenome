@@ -149,6 +149,32 @@ window; a later one may stay on the step before's candle). Sentinel `ir_eval` co
 ≥ 1 ATR first, ≤ 2 crosses in 30 candles, entry at the close, stop at the candle's other end, 10 R, at most 3 a day (1 ATR,
 30 candles and 2 crosses are our reading; the video gives no numbers).
 
+## 4f · Builder: chart side by side + start from a video (owner 16 Dec 2026: "Ok let's do it, keep user friendly and easy to understand what he is building")
+
+Agreed in the thread before any code (owner: "no code, only discussion; once finalized then coding").
+
+**Start from a video.** A box at the top of Build a strategy: paste a YouTube link, "Read the video". The same Gemini
+draft as `publiclab draft` (`draft.own`: model fallbacks, timed transcript, `lab:draft-import`, cap 5 a day, the Telegram
+card) runs at once in the Sentinel `builder` job; the page says "Reading the video… about 2 minutes" and opens the new
+draft in the builder (transcript, amber "doesn't fit" rows) when it is ready, or says why not.
+
+**The chart beside the rule.** Laptop: the builder on the left, the chart on the right (sticky, in the aside above the
+plain words). Phone: a "Rules | Chart" switch at the top. About 2 seconds after the last change of a valid rule (saved
+or not) the Sentinel `builder` job runs it over the last 30 days of the market's 1-minute data and returns up to three
+examples (newest win, newest loss, newest trade; fewer when there are fewer), each as Sentinel's own Story (numbered
+steps, entry / SL / TP, the EMA line for an EMA step), drawn by story.js in the page (one renderer, as the lab's trade
+page), with "N setups in 30 days". No setup: it names the step no day got past. Tap "Show" on a step and the chart
+frames that step. Never heavy in the page: one preview at a time per person, the newest wins, results kept 15 min.
+
+**Video or our choice.** For a draft from a video every plain-words line shows green "from the video m:ss" (a link to
+that moment, from the draft's marks) or amber "our choice" (the draft's choices, or no mark); a line changed in the
+builder shows "changed by you".
+
+**Transport.** Laravel pushes jobs to Redis list `builder:jobs` ({id, kind: preview | video, user, ir | url}); the job
+`sentinel@builder` (`publiclab/builder.py`, nice 10) takes them, keeps only each person's newest preview, and writes
+`builder:result:<id>` (15 min). The page polls only while it waits. Sentinel never writes Laravel tables (the draft
+import stays `lab:draft-import`).
+
 ## 5 · Order of work
 
 1. IR v1 schema + 10 blocks + validator + plain-words renderer, with SB-1 §11 strategies as acceptance tests (Laravel).
