@@ -141,6 +141,7 @@ function play() {
     if (!r) return;
     if (S.asOf * 1000 < r.from - r.tf_ms * 10 || S.asOf * 1000 >= r.to) { Story.replay(); return; }
     el('play').innerHTML = '❚❚ Pause';
+    priceFollows();
     card.hideEnd();
     // the clock runs on animation frames: one story candle every SPEED ms, moved a whole minute at a time, so the
     // forming candle grows smoothly instead of jumping a candle a tick
@@ -157,11 +158,17 @@ function play() {
             if (game.pending && t * 1000 >= game.pause) { S.asOf = Math.max(S.asOf, game.pause / 1000 - 61); stop(); game.ask(); return; }
             S.asOf = t;
             tick();
-            if (S.asOf * 1000 >= r.to) { stop(); Story.ended(); card.ended(); return; }
+            if (S.asOf * 1000 >= r.to) { stop(); Story.ended(); if (card.data) card.ended(); return; }
         }
         S.timer = requestAnimationFrame(step);
     };
     S.timer = requestAnimationFrame(step);
+}
+
+// a finger on the price axis (phone) turns its auto range off: Play and a new example give it back, or the candles can
+// run off the chart (owner 16 Dec 2026, builder: "it runs candles but where I don't know")
+function priceFollows() {
+    if (chart) chart.priceScale('right').applyOptions({ autoScale: true });
 }
 
 function follow() {
@@ -381,6 +388,7 @@ const builder = {
         }
         setBars(data.bars);
         ownTf(data.story.tf_ms, true);
+        priceFollows();
         Story.setup({ public: true, load: async () => data.story });
         await Story.open(`builder-${run}`);
         if (run !== this.run) return;
