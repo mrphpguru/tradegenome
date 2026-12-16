@@ -24,6 +24,9 @@ metadata:
 - 16 Dec evening (owner): wants (1) the strategy shown on the chart while building (2–3 example trades from our data)
   and (2) a 'start from a video link' box on Build a strategy. "Plan first": plan sent 16 Dec 20:45 IST (Show on chart =
   unsaved rule → Sentinel → 3 examples in the shared Story chart; video box = same Gemini draft, cap 5/day); waits for go.
+  16 Dec 20:50 IST owner: "No code, only discussion, once finalized then coding". Wants chart SIDE BY SIDE with the builder
+  (proposed: laptop two columns, phone Rules|Chart switch, auto redraw ~2 s after a change, tap a step to light it up) and
+  each rule line marked 'from the video (m:ss)' vs 'our choice' (amber).
 - Open: paper → live gate (30 paper trades within the backtest range?).
 
 **Why:** one general builder scales to many strategies and users; per-video blocks dead-ended.
