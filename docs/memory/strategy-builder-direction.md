@@ -29,6 +29,10 @@ metadata:
   each rule line marked 'from the video (m:ss)' vs 'our choice' (amber).
 - 16 Dec evening: owner "Ok let's do it, keep user friendly and easy to understand what he is building" → BUILT
   (SB-3 §4f): chart beside the rule (3 examples, 30 days, auto redraw), video box, origin tags. Deploy waits for his yes.
+- 17 Dec (owner, after draft 11): "it is next to impossible to build"; wants what the AI read shown as a PICTURE.
+  Proposed (no code yet): a program-drawn rule sketch per draft (one small drawing per block, numbered, video times,
+  red dashed 'missing' parts with one-tap fixes), above the real chart and the dropdowns; AI drafts self-check refs.
+  Offered a mockup first; waits for his answer.
 - Open: paper → live gate (30 paper trades within the backtest range?).
 
 **Why:** one general builder scales to many strategies and users; per-video blocks dead-ended.
