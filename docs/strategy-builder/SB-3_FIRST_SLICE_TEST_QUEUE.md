@@ -175,7 +175,7 @@ builder shows "changed by you".
 `builder:result:<id>` (15 min). The page polls only while it waits. Sentinel never writes Laravel tables (the draft
 import stays `lab:draft-import`).
 
-**Built 16 Dec (work copy, not deployed):** Laravel `App\Livewire\Admin\BuilderChart` + `BuilderVideo` (their own
+**Built 16 Dec, LIVE 16 Dec 21:53 IST (owner "Yes both"):** Laravel `App\Livewire\Admin\BuilderChart` + `BuilderVideo` (their own
 components inside the builder, so their polling never redraws the form; found in testing: a poll re-render reset a
 half-typed time), `PublicLab\Services\BuilderJobs` (Redis), plain-words origin tags in `StrategyBuilder::origins()`
 (the AI's own reading = the draft's `raw` reply). Sentinel `publiclab/builder.py` (job `builder` in
