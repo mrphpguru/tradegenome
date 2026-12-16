@@ -685,3 +685,59 @@ def test_a_broker_without_a_profile_pays_rs_20_an_order():
     from bots.tradegenome_sentinel.options import charges
     for seg in ("nse_index_future", "nse_index_option", "mcx_future", "nse_equity_intraday", "nse_equity_delivery"):
         assert charges.segment_order_inr(seg, 1000.0, 10, False, "angel")["brokerage"] == 20.0
+
+
+def _ema_touch_day(zigzag: bool = False):
+    """60 quiet 1M candles under 100, a run up to 102.4 in one go, a pullback, then a doji whose low reaches the EMA."""
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    t0 = ir_eval.Day({}, ir_eval.date(2026, 1, 5), {"tz": "UTC"}).at("08:00")
+    quiet = [(99.9, 100.0, 99.8, 99.9)] * 60
+    if zigzag:
+        quiet = quiet[:50] + [(99.9, 100.6, 99.8, 100.5), (100.5, 100.6, 99.5, 99.6)] * 5
+    bars = quiet + [(99.9, 100.8, 99.9, 100.7), (100.7, 101.6, 100.6, 101.5), (101.5, 102.4, 101.4, 102.3),
+                    (102.3, 102.4, 101.6, 101.7), (101.7, 101.8, 99.5, 101.6)]  # up in one go, pullback, the doji touch
+    bars += [(101.6, 101.7, 101.5, 101.6)] * 30
+    mins = {t0 + k * 60_000: tuple(Decimal(str(v)) for v in b) for k, b in enumerate(bars)}
+    ir = {"ir_version": 1, "vocabulary_version": 1, "key": "tlm", "name": "TLM", "market": "xau", "tf": "1m", "tz": "UTC",
+          "days": ["mon"], "max_trades_per_day": 1, "side": "both", "direction_from": "e",
+          "setup": [{"id": "e", "block": "ema", "window": {"from": "08:00", "to": "20:00"},
+                     "params": {"tf": "1m", "period": 16, "condition": "touch_with_direction", "patterns": ["doji", "hammer", "strong"],
+                                "min_away_atr": 1, "cross_bars": 30, "max_crosses": 2}}],
+          "entry": {"block": "order", "params": {"type": "close"}},
+          "stop": {"block": "stop", "params": {"at": "signal_candle"}},
+          "target": {"block": "target", "params": {"kind": "r", "r": 10}}}
+    return ir_eval, t0, mins, ir
+
+
+def test_ema_touch_after_a_run_in_one_go_with_a_doji_or_hammer_reads_the_tlm_video():
+    """Owner 16 Dec 2026 ("implement this on builder", TLM Strategy Pro): price runs away from EMA 16 in one go, pulls
+    back, and a doji / hammer / strong candle touches the EMA: trade on its side, stop at the candle's other end."""
+    ir_eval, t0, mins, ir = _ema_touch_day()
+    assert ir_eval.coverage(ir) == []
+    rows = ir_eval.past_ir(ir, mins, since_ms=t0 - 3_600_000)["setups"]
+    assert len(rows) == 1 and rows[0]["side"] == "long" and rows[0]["conf_ms"] == t0 + 65 * 60_000
+    assert float(rows[0]["stop"]) == pytest.approx(99.5)
+    # the same touch with no run in one go before it (needs 50 ATR) is no trade
+    far = json.loads(json.dumps(ir))
+    far["setup"][0]["params"]["min_away_atr"] = 50
+    assert ir_eval.past_ir(far, mins, since_ms=t0 - 3_600_000)["setups"] == []
+    # a red-bodied candle that is not a doji, hammer or strong candle is no trade either
+    plain = json.loads(json.dumps(ir))
+    plain["setup"][0]["params"]["patterns"] = ["engulfing"]
+    assert ir_eval.past_ir(plain, mins, since_ms=t0 - 3_600_000)["setups"] == []
+
+
+def test_ema_touch_skips_a_zigzag_market():
+    ir_eval, t0, mins, ir = _ema_touch_day(zigzag=True)
+    assert ir_eval.past_ir(ir, mins, since_ms=t0 - 3_600_000)["setups"] == []
+    loose = json.loads(json.dumps(ir))
+    del loose["setup"][0]["params"]["cross_bars"], loose["setup"][0]["params"]["max_crosses"]
+    assert len(ir_eval.past_ir(loose, mins, since_ms=t0 - 3_600_000)["setups"]) == 1
+
+
+def test_doji_hammer_and_strong_candle_shapes():
+    from bots.tradegenome_sentinel.strategies.ir_eval import _pattern
+    assert _pattern("doji", (10, 11, 9, 10.2), None, -1) and not _pattern("doji", (10, 10, 9, 10), None, 1)  # needs a body
+    assert _pattern("hammer", (10, 10.05, 8, 9.9), None, 1) and not _pattern("hammer", (10, 10.05, 8, 9.9), None, -1)
+    assert _pattern("strong", (10, 11.1, 9.9, 11), (9, 9.5, 8.9, 9.4), 1) and not _pattern("strong", (10, 11.1, 9.9, 11), None, 1)
+    assert not _pattern("strong", (11, 11.1, 9.9, 10), (9, 9.5, 8.9, 9.4), 1)  # a red candle is no strong buy

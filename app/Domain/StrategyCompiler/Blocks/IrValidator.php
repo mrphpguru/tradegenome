@@ -190,6 +190,9 @@ final class IrValidator
         if ($within !== null && (! is_int($within) || $within < 1 || $within > 500 || $i === 0)) {
             $this->err("{$at}.within_bars", $i === 0 ? 'the first step needs a window' : 'must be 1–500 candles');
         }
+        if (! ($def['needs_window'] ?? false) && $def['kind'] === 'event' && $i === 0 && $window === null && $within === null) {
+            $this->err($at, 'the first step needs a window (from, to)');
+        }
         if (($def['needs_window'] ?? false) && $window === null && ($def['kind'] === 'window' || $within === null)) {
             $this->err($at, ($def['kind'] === 'window' ? 'needs a window (from, to)' : 'needs a window or within_bars'));
         }
@@ -264,6 +267,8 @@ final class IrValidator
             'number' => (is_int($v) || is_float($v)) && $this->inRange($v, $s),
             'bool' => is_bool($v),
             'enum' => in_array($v, $s['values'], true),
+            'enums' => is_array($v) && array_is_list($v) && count($v) >= ($s['min_items'] ?? 1) && array_diff($v, $s['values']) === []
+                && count(array_unique($v)) === count($v),
             'time' => $this->isTime($v),
             'ref' => $this->ref($v, $s['needs'] ?? []),
             'level' => $v === 'signal_candle' || $this->ref($v, []),
@@ -276,6 +281,7 @@ final class IrValidator
                 'int', 'number' => 'must be a '.($s['type'] === 'int' ? 'whole ' : '').'number'.(isset($s['min']) ? " {$s['min']}–{$s['max']}" : ''),
                 'bool' => 'must be true or false',
                 'enum' => 'must be one of '.implode(', ', $s['values']),
+                'enums' => 'must be a list of different choices from '.implode(', ', $s['values']),
                 'time' => 'must be HH:MM',
                 default => 'must name an earlier step'.(($s['needs'] ?? []) !== [] ? ' with '.implode(' and ', $s['needs']) : '').", e.g. 'step' or 'step.output'",
             });

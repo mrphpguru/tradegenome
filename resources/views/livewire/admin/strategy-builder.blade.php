@@ -144,7 +144,8 @@
                                 </div>
                             </div>
                             @if ($def)
-                                @if ($def['needs_window'] ?? false)
+                                @php $optional = ! ($def['needs_window'] ?? false) && $def['kind'] === 'event'; @endphp
+                                @if (($def['needs_window'] ?? false) || $optional)
                                     <div class="flex flex-wrap items-end gap-3">
                                         @if ($def['kind'] === 'event' && $i > 0)
                                             <div class="flex flex-col gap-1">
@@ -152,6 +153,9 @@
                                                 <div class="inline-flex overflow-hidden rounded-xl border border-slate-200 text-sm">
                                                     <button type="button" wire:click="timing({{ $i }}, 'window')" @class(['min-h-9 px-3', 'bg-primary-600 text-white' => isset($st['window']), 'bg-white text-slate-700' => ! isset($st['window'])])>Between times</button>
                                                     <button type="button" wire:click="timing({{ $i }}, 'within')" @class(['min-h-9 px-3', 'bg-primary-600 text-white' => isset($st['within_bars']), 'bg-white text-slate-700' => ! isset($st['within_bars'])])>Within N candles</button>
+                                                    @if ($optional)
+                                                        <button type="button" wire:click="timing({{ $i }}, 'before')" @class(['min-h-9 px-3', 'bg-primary-600 text-white' => ! isset($st['window']) && ! isset($st['within_bars']), 'bg-white text-slate-700' => isset($st['window']) || isset($st['within_bars'])])>On step {{ $i }}'s candle</button>
+                                                    @endif
                                                 </div>
                                             </div>
                                         @endif
@@ -160,6 +164,8 @@
                                                 <label for="f-wb-{{ $i }}" class="{{ $lbl }}">within, candles of step {{ $i }}</label>
                                                 <input id="f-wb-{{ $i }}" type="number" min="1" max="500" wire:model.live.blur="ir.setup.{{ $i }}.within_bars" class="{{ $input }} w-24 font-mono tabular-nums">
                                             </div>
+                                        @elseif ($optional && ! isset($st['window']) && $i > 0)
+                                            <p class="pb-2 text-sm text-slate-500">Checked on the candle that finishes step {{ $i }}.</p>
                                         @else
                                             <div class="flex flex-col gap-1">
                                                 <label for="f-wf-{{ $i }}" class="{{ $lbl }}">from</label>

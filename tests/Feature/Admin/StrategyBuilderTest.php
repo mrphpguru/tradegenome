@@ -91,6 +91,34 @@ class StrategyBuilderTest extends TestCase
         $this->assertSame(['max_consecutive_losses' => 3, 'after_losses' => ['count' => 2, 'tf' => '5m']], $d->ir['day_limits']);
     }
 
+    public function test_an_ema_touch_with_candle_shapes_and_no_zigzag_is_a_rule_ready_to_test(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+
+        Livewire::actingAs($owner)->test(StrategyBuilder::class)
+            ->set('ir.name', 'TLM Strategy Pro')->set('ir.market', 'xau')->set('ir.tf', '1m')
+            ->call('addStep', 'ema')
+            ->set('ir.setup.0.window.from', '00:00')->set('ir.setup.0.window.to', '23:59')
+            ->set('ir.setup.0.params.tf', '1m')->set('ir.setup.0.params.period', '16')
+            ->set('ir.setup.0.params.condition', 'touch_with_direction')
+            ->call('toggleChoice', 'ir.setup.0.params.patterns', 'doji')->call('toggleChoice', 'ir.setup.0.params.patterns', 'pin')
+            ->call('toggleChoice', 'ir.setup.0.params.patterns', 'hammer')->call('toggleChoice', 'ir.setup.0.params.patterns', 'pin')
+            ->call('toggleChoice', 'ir.setup.0.params.patterns', 'strong')
+            ->set('ir.setup.0.params.min_away_atr', '1')
+            ->set('ir.setup.0.params.cross_bars', '30')->set('ir.setup.0.params.max_crosses', '2')
+            ->set('ir.direction_from', 'a')
+            ->set('ir.stop.params.at', 'signal_candle')->set('ir.target.params.r', '10')
+            ->assertSee('stays on one side after its candle touches')
+            ->assertSee('no zigzag: the close crossed the EMA at most 2 times in the last 30 candles')
+            ->assertSee('Ready to test')
+            ->call('save');
+
+        $d = LabRuleDraft::sole();
+        $this->assertSame([], $d->errors);
+        $this->assertSame(['tf' => '1m', 'period' => 16, 'condition' => 'touch_with_direction', 'patterns' => ['doji', 'hammer', 'strong'],
+            'min_away_atr' => 1, 'cross_bars' => 30, 'max_crosses' => 2], $d->ir['setup'][0]['params']);
+    }
+
     public function test_the_owner_asks_for_a_missing_piece_from_the_video_or_in_his_words_once(): void
     {
         $owner = User::factory()->create(['is_super_admin' => true]);

@@ -134,6 +134,7 @@ class Day:
         self.signal = None  # (o, h, l, c) of the last candle-making step
         self.signal_tf = TF_MIN.get(ir.get("tf", "15m"), 15)
         self.live_last: int | None = None  # paper on live data: the newest minute (an order still waiting / a trade still open)
+        self.cache: dict = {}  # per-day values shared by the day's trades (run_day passes one dict), e.g. _ema_day
 
     def at(self, hhmm: str) -> int:
         h, m = (int(x) for x in hhmm.split(":"))
@@ -236,11 +237,18 @@ def b_pullback(D: Day, s: dict) -> bool:
 
 def _pattern(kind: str, c, prev, sg: int) -> bool:
     o, h, lo, cl = c
+    body = abs(cl - o)
+    if kind == "doji":  # any colour, a small body that is not zero (16 Dec 2026, TLM video)
+        return 0 < body <= 0.3 * (h - lo)
+    if kind == "hammer":  # a pin bar of any colour: the long tail points against the trade
+        tail = (min(o, cl) - lo) if sg == 1 else (h - max(o, cl))
+        return body > 0 and tail >= 2 * body
     if (cl - o) * sg <= 0:
         return False
+    if kind == "strong":
+        return prev is not None and body >= 0.6 * (h - lo) and body >= 1.5 * abs(prev[3] - prev[0])
     if kind == "close_with_direction":
         return True
-    body = abs(cl - o)
     if kind == "engulfing":
         return prev is not None and (prev[3] - prev[0]) * sg < 0 and max(o, cl) >= max(prev[0], prev[3]) and \
             min(o, cl) <= min(prev[0], prev[3])
@@ -401,9 +409,87 @@ def b_candle_pair(D: Day, s: dict) -> bool:
     return False
 
 
+def _ema_day(D: Day, tf: int, period: int) -> tuple[list, dict]:
+    """The day's tf candles with their EMA (5 days of warm-up, seeded like ema_series), made once per day and rule."""
+    k = (tf, period)
+    if k not in D.cache:
+        from bots.tradegenome_sentinel.alerts import ema5
+        day0 = D.at("00:00")
+        bars = [(t, c) for t in grid(day0 - 5 * DAY_MS, day0 + 2 * DAY_MS, tf, D.tz) if (c := candle(D.f, t, tf))]
+        em = ema5.ema(bars, 2.0 / (period + 1)) if bars else []
+        rows = [(t, c, float(e)) for (t, c), e in zip(bars, em)]
+        D.cache[k] = (rows, {t: i for i, (t, _, _) in enumerate(rows)})
+    return D.cache[k]
+
+
+def _side(c, e: float) -> int:
+    return (c[3] > e) - (c[3] < e)
+
+
+def _ema_filters(D: Day, p: dict, tf: int, period: int, t1: int, sg: int) -> bool:
+    """The optional EMA settings: patterns (the candle's shape), min_away_atr (a move in one go before the pullback),
+    cross_bars + max_crosses (no zigzag)."""
+    if not (p.get("patterns") or p.get("min_away_atr") or p.get("cross_bars")):
+        return True
+    rows, idx = _ema_day(D, tf, period)
+    j = idx.get(t1)
+    if j is None or j < 1:
+        return False
+    c, prev = rows[j][1], rows[j - 1][1]
+    if p.get("patterns") and not any(_pattern(k, c, prev, sg) for k in p["patterns"]):
+        return False
+    if p.get("cross_bars"):
+        sides = [x for x in (_side(r[1], r[2]) for r in rows[max(0, j - int(p["cross_bars"])):j + 1]) if x]
+        if sum(a != b for a, b in zip(sides, sides[1:])) > int(p.get("max_crosses", 1)):
+            return False
+    if p.get("min_away_atr"):
+        k = j - 1
+        while k >= 0 and _side(rows[k][1], rows[k][2]) == sg:
+            k -= 1
+        run = rows[k + 1:j]
+        a = atr(D.f, t1, tf, D.tz)
+        if k < 0 or not run or not a:
+            return False
+        far = max((r[1][1] - r[2]) if sg == 1 else (r[2] - r[1][2]) for r in run)
+        if far < float(p["min_away_atr"]) * a:
+            return False
+    return True
+
+
+def _ema_touch(D: Day, s: dict, p: dict, tf: int, period: int) -> bool:
+    """touch_with_direction (16 Dec 2026): the first candle in the window (or after the step before) whose range reaches
+    the EMA and that closes on one side of it; that side is the direction."""
+    rows, idx = _ema_day(D, tf, period)
+    if s.get("window") or s.get("within_bars"):
+        lo, hi = D.window(s, tf)
+        if D.t is not None and not s.get("window"):
+            lo = D.t
+        starts = grid(lo, hi, tf, D.tz)
+    else:  # no window: the candle that ended when the step before was decided, as the other conditions
+        starts = [D.t - tf * MIN] if D.t else []
+    for t in starts:
+        j = idx.get(t)
+        if j is None or j < period * 3:
+            continue
+        c, e = rows[j][1], rows[j][2]
+        rel = _side(c, e)
+        if not rel or not c[2] <= e <= c[1]:
+            continue
+        if D.dir is not None and D.ir.get("direction_from") != s["id"] and rel != D.dir:
+            continue
+        if not _ema_filters(D, p, tf, period, t, rel) or not D.set_dir(s, rel):
+            continue
+        D.out[s["id"]] = {"direction": rel, "candle": c}
+        D.signal, D.signal_tf, D.t = c, tf, t + tf * MIN
+        return True
+    return False
+
+
 def b_ema(D: Day, s: dict) -> bool:
     p = s.get("params") or {}
     tf, period, cond = _tf(s), int(p["period"]), p["condition"]
+    if cond == "touch_with_direction":
+        return _ema_touch(D, s, p, tf, period)
     if s.get("window") or s.get("within_bars"):
         lo, hi = D.window(s, tf)
         if D.t is not None and not s.get("window"):
@@ -426,6 +512,8 @@ def b_ema(D: Day, s: dict) -> bool:
         if rel != want:
             continue
         c = candle(D.f, t1, tf)
+        if not _ema_filters(D, p, tf, period, t1, rel):
+            continue
         if cond.startswith("cross") or cond in ("above", "below"):
             if not D.set_dir(s, rel) and cond not in ("above", "below"):
                 continue
@@ -594,11 +682,11 @@ def run_day(f: dict, d: date, ir: dict, live_last: int | None = None) -> list[di
     closed with net R < 0 after the bench's fees (a flat or winning trade resets the count in a row); a day stop wins
     over a switch."""
     lim = ir.get("day_limits") or {}
-    out, after, losses, in_row, cur = [], None, 0, 0, ir
+    out, after, losses, in_row, cur, cache = [], None, 0, 0, ir, {}
     switch = lim.get("after_losses") or {}
     for _ in range(int(ir.get("max_trades_per_day", 1))):
         D = Day(f, d, cur)
-        D.live_last = live_last
+        D.live_last, D.cache = live_last, cache.setdefault(id(cur), {})
         ok = True
         for s in cur["setup"]:
             if after is not None:

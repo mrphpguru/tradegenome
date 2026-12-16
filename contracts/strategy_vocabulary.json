@@ -247,7 +247,7 @@
       "kind": "event",
       "label": "EMA",
       "needs_window": false,
-      "words": "EMA: the {tf} close {condition} EMA({period})",
+      "words": "EMA: the {tf} close {condition} EMA({period}){patterns?; that candle is {patterns}}{min_away_atr?; before the pullback price ran at least {min_away_atr} ATR beyond the EMA}{cross_bars?; no zigzag: the close crossed the EMA at most {max_crosses} times in the last {cross_bars} candles}",
       "params": {
         "tf": {
           "type": "timeframe",
@@ -268,7 +268,8 @@
             "with_direction",
             "cross_up",
             "cross_down",
-            "cross_with_direction"
+            "cross_with_direction",
+            "touch_with_direction"
           ],
           "required": true,
           "words": {
@@ -277,8 +278,51 @@
             "with_direction": "closes on the trade's side of",
             "cross_up": "crosses up through",
             "cross_down": "crosses down through",
-            "cross_with_direction": "crosses, in the trade direction, through"
+            "cross_with_direction": "crosses, in the trade direction, through",
+            "touch_with_direction": "stays on one side after its candle touches (that side is the trade direction)"
           }
+        },
+        "patterns": {
+          "type": "enums",
+          "values": [
+            "doji",
+            "hammer",
+            "strong",
+            "engulfing",
+            "pin",
+            "close_with_direction"
+          ],
+          "min_items": 1,
+          "words": {
+            "doji": "a doji (a small body under 30% of the candle, any colour)",
+            "hammer": "a hammer (a tail against the trade at least twice the body, any colour)",
+            "strong": "a strong candle (closing in the trade direction, body at least 60% of the candle and 1.5 times the one before)",
+            "engulfing": "an engulfing candle",
+            "pin": "a pin bar",
+            "close_with_direction": "a candle closing in the trade direction"
+          },
+          "note": "optional: the EMA's candle must also be one of these candle shapes (any one counts)"
+        },
+        "min_away_atr": {
+          "type": "number",
+          "min": 0.1,
+          "max": 20,
+          "unit": "ATR",
+          "note": "optional, for touch / above / below: since the close was last on the other side of the EMA, price reached at least this many ATR(14) beyond the EMA on the trade side before this candle (a move in one go, then the pullback)"
+        },
+        "cross_bars": {
+          "type": "int",
+          "min": 3,
+          "max": 500,
+          "unit": "candles",
+          "note": "optional no-zigzag filter: look back this many candles; with max_crosses"
+        },
+        "max_crosses": {
+          "type": "int",
+          "min": 1,
+          "max": 50,
+          "unit": "crosses",
+          "note": "with cross_bars: the most times the close may cross the EMA in those candles (1 when not given)"
         }
       },
       "outputs": [
@@ -299,14 +343,20 @@
             "close_with_direction",
             "engulfing",
             "pin",
-            "inside"
+            "inside",
+            "doji",
+            "hammer",
+            "strong"
           ],
           "default": "close_with_direction",
           "words": {
             "close_with_direction": "a candle closing in the trade direction",
             "engulfing": "an engulfing candle",
             "pin": "a pin bar",
-            "inside": "an inside candle"
+            "inside": "an inside candle",
+            "doji": "a doji (a small body under 30% of the candle, any colour)",
+            "hammer": "a hammer (a tail against the trade at least twice the body, any colour)",
+            "strong": "a strong candle (closing in the trade direction, body at least 60% of the candle and 1.5 times the one before)"
           }
         },
         "tfs": {

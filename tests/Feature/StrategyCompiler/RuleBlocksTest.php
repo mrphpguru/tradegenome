@@ -78,6 +78,24 @@ class RuleBlocksTest extends TestCase
         $this->assertContains('setup[0].colour: is not part of a step', $errors);
     }
 
+    public function test_an_ema_touch_lists_its_candle_shapes_and_a_first_ema_step_needs_a_window(): void
+    {
+        $ir = self::londonPullback();
+        $ir['setup'] = [['id' => 'e', 'block' => 'ema', 'params' => ['tf' => '1m', 'period' => 16, 'condition' => 'touch_with_direction', 'patterns' => ['doji', 'hammer', 'doji']]]];
+        $ir['direction_from'] = 'e';
+        $ir['stop'] = ['block' => 'stop', 'params' => ['at' => 'signal_candle']];
+        $errors = $this->errors($ir);
+
+        $this->assertContains('setup[0]: the first step needs a window (from, to)', $errors);
+        $this->assertContains('setup[0].params.patterns: must be a list of different choices from doji, hammer, strong, engulfing, pin, close_with_direction', $errors);
+
+        $ir['setup'][0]['window'] = ['from' => '00:00', 'to' => '23:59'];
+        $ir['setup'][0]['params']['patterns'] = ['doji', 'hammer'];
+        $this->assertSame([], $this->errors($ir));
+        $this->assertStringContainsString('that candle is a doji (a small body under 30% of the candle, any colour) or a hammer',
+            (new IrRenderer(new Vocabulary))->text($ir));
+    }
+
     public function test_unknown_blocks_and_missing_direction_are_refused(): void
     {
         $ir = self::londonPullback();

@@ -1,10 +1,10 @@
 {{-- One setting of a rule block as a dropdown or a number (strategy builder). Needs: $p (name), $s (spec), $path (wire path), $opts (ref options), $timeframes, $input. --}}
 @php
     $id = 'f-'.str_replace(['.', '_'], '-', $path);
-    $label = ['tf' => 'chart', 'tfs' => 'charts', 'at' => 'at', 'atr_mult' => 'ATR ×', 'at_r' => 'at R', 'r' => 'R', 'offset_pts' => 'beyond, pts', 'valid_bars' => 'valid for, candles', 'min_pct' => 'at least, %', 'swing_bars' => 'swing size, candles', 'min_atr' => 'at least, ATR', 'atr_period' => 'ATR period'][$p] ?? str_replace('_', ' ', $p);
+    $label = ['tf' => 'chart', 'tfs' => 'charts', 'at' => 'at', 'atr_mult' => 'ATR ×', 'at_r' => 'at R', 'r' => 'R', 'offset_pts' => 'beyond, pts', 'valid_bars' => 'valid for, candles', 'min_pct' => 'at least, %', 'swing_bars' => 'swing size, candles', 'min_atr' => 'at least, ATR', 'atr_period' => 'ATR period', 'patterns' => 'candle shape (any one)', 'min_away_atr' => 'ran first, ATR', 'cross_bars' => 'no zigzag: look back, candles', 'max_crosses' => 'at most, crosses'][$p] ?? str_replace('_', ' ', $p);
     $field = 'min-h-9 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus:border-primary-500 focus:ring-primary-500';
 @endphp
-<div class="flex flex-col gap-1">
+<div class="flex min-w-0 max-w-full flex-col gap-1">
     <label for="{{ $id }}" class="text-xs text-slate-500">{{ $label }}@if (isset($s['unit']) && ! in_array($s['type'], ['enum', 'ref', 'level', 'timeframe'], true) && ! str_contains($label, ',')) <span class="text-slate-400">({{ $s['unit'] }})</span>@endif</label>
     @switch($s['type'])
         @case('timeframe')
@@ -22,8 +22,18 @@
                 @endforeach
             </div>
             @break
+        @case('enums')
+            <div id="{{ $id }}" class="flex flex-wrap gap-1.5" role="group" aria-label="{{ $label }}">
+                @php $picked = (array) data_get(['ir' => $ir], $path, []); @endphp
+                @foreach ($s['values'] as $v)
+                    <label class="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 text-sm text-slate-700">
+                        <input type="checkbox" value="{{ $v }}" @checked(in_array($v, $picked, true)) wire:click="toggleChoice('{{ $path }}', '{{ $v }}')" class="tg-check">{{ str_replace('_', ' ', $v) }}
+                    </label>
+                @endforeach
+            </div>
+            @break
         @case('enum')
-            <select id="{{ $id }}" wire:model.live="{{ $path }}" class="{{ $field }} pr-8">
+            <select id="{{ $id }}" wire:model.live="{{ $path }}" class="{{ $field }} pr-8 max-w-full">
                 @foreach ($s['values'] as $v)<option value="{{ $v }}">{{ \App\Livewire\Admin\StrategyBuilder::choiceWords($s, $v) }}</option>@endforeach
             </select>
             @break

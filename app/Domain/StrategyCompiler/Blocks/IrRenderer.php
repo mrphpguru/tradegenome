@@ -157,6 +157,7 @@ final class IrRenderer
             'timeframes' => implode(' + ', array_map(fn ($t) => $this->tf($t), $v)),
             'bool' => $v ? 'yes' : 'no',
             'enum' => isset($s['words'][$v]) ? $this->fill($s['words'][$v], $def, $params, $step) : str_replace('_', ' ', $v),
+            'enums' => implode(' or ', array_map(fn ($x) => $s['words'][$x] ?? str_replace('_', ' ', $x), $v)),
             'ref' => $this->refName($v),
             'level' => $v === 'signal_candle' ? 'the signal candle\'s high (buy) or low (sell)' : $this->refName($v),
             'time' => $v.' '.$this->zone,

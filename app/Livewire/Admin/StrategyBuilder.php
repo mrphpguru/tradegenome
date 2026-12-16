@@ -85,6 +85,8 @@ class StrategyBuilder extends Component
         $step = ['id' => $this->nextId(), 'block' => $block, 'params' => $this->defaults($def)];
         if ($def['needs_window'] ?? false) {
             $step += ($def['kind'] === 'event' && $this->ir['setup'] !== []) ? ['within_bars' => 3] : ['window' => ['from' => '08:00', 'to' => '09:00']];
+        } elseif ($def['kind'] === 'event' && $this->ir['setup'] === []) {
+            $step['window'] = ['from' => '08:00', 'to' => '09:00'];  // a first step looks for its candle between times
         }
         $this->ir['setup'][] = $step;
         if (($this->ir['direction_from'] ?? null) === null && in_array('direction', $def['outputs'], true)) {
@@ -109,6 +111,17 @@ class StrategyBuilder extends Component
         }
     }
 
+    /** Tick or untick one choice of a list setting (the EMA's candle shapes); an empty list is left out. */
+    public function toggleChoice(string $path, string $value): void
+    {
+        if (! preg_match('/^ir\.setup\.(\d+)\.params\.(\w+)$/', $path, $m) || ! isset($this->ir['setup'][(int) $m[1]])) {
+            return;
+        }
+        $now = (array) ($this->ir['setup'][(int) $m[1]]['params'][$m[2]] ?? []);
+        $this->ir['setup'][(int) $m[1]]['params'][$m[2]] = in_array($value, $now, true) ? array_values(array_diff($now, [$value])) : [...$now, $value];
+        $this->normalize();
+    }
+
     public function timing(int $i, string $mode): void
     {
         if (! isset($this->ir['setup'][$i])) {
@@ -116,7 +129,11 @@ class StrategyBuilder extends Component
         }
         $step = &$this->ir['setup'][$i];
         unset($step['window'], $step['within_bars']);
-        $mode === 'within' ? $step['within_bars'] = 3 : $step['window'] = ['from' => '08:00', 'to' => '09:00'];
+        match ($mode) {
+            'within' => $step['within_bars'] = 3,
+            'window' => $step['window'] = ['from' => '08:00', 'to' => '09:00'],
+            default => null,  // 'before': checked on the candle that finished the step before (EMA)
+        };
     }
 
     public function addPart(string $part, Vocabulary $vocabulary): void
@@ -371,8 +388,12 @@ class StrategyBuilder extends Component
                 'number' => is_numeric($v) ? $v + 0 : $v,
                 'bool' => (bool) $v,
                 'timeframes' => array_values(array_intersect(app(Vocabulary::class)->timeframes(), (array) $v)),
+                'enums' => array_values(array_intersect($s['values'], (array) $v)),
                 default => $v,
             };
+            if ($s['type'] === 'enums' && $out[$name] === []) {
+                unset($out[$name]);
+            }
         }
 
         return $out;
