@@ -1,6 +1,6 @@
 # INDEX — every doc, grouped by status
 
-**Last checked:** 6 Dec 2026. Each doc sits in exactly one group:
+**Last checked:** 16 Dec 2026. Each doc sits in exactly one group:
 
 | Group | Meaning |
 |---|---|
@@ -14,7 +14,7 @@
 
 **When you add a doc,** add its line here in the same commit. **When a doc stops being current,** move its line
 (and, if it is a to-do / hand-over / scratch file, the file itself into `docs/archive/`).
-Sentinel docs keep their number: the next new one is **105**.
+Sentinel docs keep their number: the next new one is **114** (108 is a mockup only).
 
 ---
 
@@ -90,9 +90,9 @@ Sentinel docs keep their number: the next new one is **105**.
 | [112](AiBot/TradeGenomeSentinel/112_ASIA_SWEEP_FVG.md) | Asia sweep FVG 5M, gold (paper from 11 Dec; 13–17 NY box sweep → 5M shift + FVG limit; not automated) |
 | [113](AiBot/TradeGenomeSentinel/113_BACKTEST_QUEUE.md) | Backtest queue: request → rules (strategies/lab) → test bench (fees, 1,000 same-risk random runs, sealed last 2 months, 2nd market) → tested-only / testing public pages (contract v9) + nightly queue note to the owner (BUILT 13 Dec) |
 | [107](AiBot/TradeGenomeSentinel/107_NEWS_BRACKET.md) | News bracket, gold + silver around Fed / CPI / jobs (paper from 10 Dec; not automatable in 1.0; what every trade records §4) |
-| [109](AiBot/TradeGenomeSentinel/109_LATE_ENTRY_PLAN.md) | Take a missed setup late: what "still live" means per strategy, the hand path today (enter + Place SL with PIN), "↻ Take it late" / reply "take" (BUILT 10 Dec on branch, not deployed; D1–D4 answered) |
-| [110](AiBot/TradeGenomeSentinel/110_STRATEGY_FACTORY_PLAN.md) | Strategy factory: 100+ strategies still fast — live result contract (from doc 96 §7.1), one shared strategy runner, numbers on trade close, backtest queue, public results site, auto archive; the speed rule (PLAN, owner yes 10 Dec; step 1 in progress) |
-| [111](AiBot/TradeGenomeSentinel/111_STRATEGY_TRUTH_LAB_PLAN.md) | Strategy Truth Lab: public, education-only tests of popular strategies (claim vs test, verdict, replay, paper, leaderboard, request + vote); no recommendations, no signals, no paid alerts (PLAN, owner 11 Dec; mockup 111 awaits approval) |
+| [109](AiBot/TradeGenomeSentinel/109_LATE_ENTRY_PLAN.md) | Take a missed setup late: what "still live" means per strategy, the hand path today (enter + Place SL with PIN), "↻ Take it late" / reply "take" (LIVE 10 Dec 20:17 IST; D1–D4 answered) |
+| [110](AiBot/TradeGenomeSentinel/110_STRATEGY_FACTORY_PLAN.md) | Strategy factory: 100+ strategies still fast — live result contract (from doc 96 §7.1), one shared strategy runner, numbers on trade close, backtest queue, public results site, auto archive; the speed rule (PLAN, owner yes 10 Dec; step 1 built 10 Dec: job strategy-stats) |
+| [111](AiBot/TradeGenomeSentinel/111_STRATEGY_TRUTH_LAB_PLAN.md) | Strategy Truth Lab: public, education-only tests of popular strategies (claim vs test, verdict, replay, paper, leaderboard, request + vote); no recommendations, no signals, no paid alerts (owner 11 Dec; LIVE at https://thetradegenome.com since 13 Dec, §10) |
 | [106](AiBot/TradeGenomeSentinel/106_BIAS_RECORD.md) | RULE: the bias record — every market's label runs + every strategy setup's bias (9 Dec) |
 | [105](AiBot/TradeGenomeSentinel/105_ASIA_BOX_BREAKOUT.md) | Asia box breakout, gold (paper from 9 Dec; auto trade with its own 16:00 London time exit) |
 | [55](AiBot/TradeGenomeSentinel/55_NATGAS_REPORT_AND_LEVEL_RULES_SPEC.md), [56](AiBot/TradeGenomeSentinel/56_NATGAS_FIRST_CHOCH_SPEC.md), [57](AiBot/TradeGenomeSentinel/57_NATGAS_FIRST_CHOCH_TRAILING_SPEC.md) | Earlier natgas rule specs (frozen; 58 is the live one) |

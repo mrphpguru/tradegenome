@@ -1,12 +1,12 @@
 # PROGRESS — how TradeGenome got here, and where every part stands
 
-**Last updated:** 6 Dec 2026. **Keep it current:** when something ships, goes live, is paused or is retired,
+**Last updated:** 16 Dec 2026. **Keep it current:** when something ships, goes live, is paused or is retired,
 change its row in the status board and add one line to the timeline, in the same commit.
 Day-to-day detail is in `docs/TODO.md` (dated lines) and `docs/task.md` (now / next). This page is the big picture.
 
 ---
 
-## 1 · Status board (6 Dec 2026)
+## 1 · Status board (16 Dec 2026)
 
 ### Live and in use
 | What | Where | Doc |
@@ -27,7 +27,7 @@ Day-to-day detail is in `docs/TODO.md` (dated lines) and `docs/task.md` (now / n
 | **Broker import + broker connections** (Kotak Neo primary, SmartAPI, Fyers; CoinDCX account sync) | Laravel + `sidecar/` + Sentinel `account/` | `IMP-1`, `KN-1`, `SA-1`, Sentinel 36, 38 |
 | **Account ledger**: money in/out, P&L, fees, by market | Laravel `/admin/account` | `ACC-1_ACCOUNT_LEDGER.md` |
 | **News Risk Engine** | Sentinel job `news` | doc 62 |
-| **Strategy Truth Lab, public** (education only): leaderboard, strategy pages, rule sheets, pictures, replays, guess / challenge / comments — open at http://157.90.244.59:8080/lab since 12 Dec 2026 23:11 IST (Hetzner, lab-only mode; files pushed from the T40 every 5 min); domain thetradegenome.com next | `/lab` (Laravel) + `publiclab` (Sentinel) | doc 111 |
+| **Strategy Truth Lab, public** (education only): leaderboard, strategy pages, rule sheets, pictures, replays, guess / challenge / comments — open since 12 Dec 2026 23:11 IST, at https://thetradegenome.com since 13 Dec (Hetzner, lab-only mode; files pushed from the T40 every 5 min); Telegram channel @tradegenomelab (each post after the owner's tap); backtest queue + Test now (doc 113) | `/lab` (Laravel) + `publiclab` (Sentinel) | doc 111 |
 
 ### Built, but switched off or waiting
 | What | State | Doc |
@@ -39,7 +39,7 @@ Day-to-day detail is in `docs/TODO.md` (dated lines) and `docs/task.md` (now / n
 | **Phase 5 legacy trades cutover** | Step 5a done; 5b–5f paused | `LEGACY_CUTOVER.md` |
 
 ### Designed, never built or no longer used (do not restart without the owner)
-Laravel Strategy Lab, Strategy Compiler, Strategy Builder, Forward Test FT-1 (Sentinel replaced them in practice) ·
+Laravel Strategy Lab, the original Strategy Compiler and Strategy Builder designs, Forward Test FT-1 (Sentinel replaced them in practice; the SB-3 rule blocks and the strategy builder skeleton of 14 Dec are built and in use) ·
 Option Strategy Lab (reuse it for any option strategy) · MK-1 Market Structure Coach and its engines ·
 MSE-1 Market State Engine · OE-1 Opportunity Engine · LE-1 Liquidity Engine · MB-1 Market Breadth ·
 SMC engine (classic) · Option Structure Engine · Trader OS · IMP-2 contract-note import · Pillar 1 workspace.
@@ -103,6 +103,11 @@ FCR break, EMA5 near, EMA 5/9 hammer, EMA20 reclaim 5M, Trend Rider, gold up-mov
 - 8 Dec: **Asia box breakout** (doc 105): researched in one day (reversal failed; breakout with the 15M EMA 200 trend passed validation and holdout on gold, not on silver), live on paper for gold.
 - 10 Dec: **News bracket** (doc 107): after the FOMC night (gold −$68 then +$136), a pre-registered study of 41 US releases; the release bracket passed on gold (+15.6R / 29), silver sealed (+7.6R / 11) and MCX gold; live on paper for gold and silver.
 - 10 Dec: **Story view** (mockup 108): 🔬 Analysis · 📖 Story · 🎯 Trading in the header; story links open in Replay with Play; the chart shows only the strategy's numbered steps, a plain story (no extra marks).
+- 10 Dec: **Grade A / B / C** card on every strategy page + daily drift alert (doc 106 §6); **↻ Take it late** for a missed One-click (doc 109); Feed Guard speed watch.
+- 11 Dec: **Asia sweep FVG 5M** (doc 112) on paper for gold.
+- 13 Dec: **Strategy Truth Lab public at https://thetradegenome.com** (doc 111 §10), Telegram channel; backtest queue (doc 113).
+- 14 Dec: grade study of every live strategy × market; Story "Why it hit the SL / TP" box (doc 102 §7); rule blocks (SB-3) with Test now and paper for block rules; strategy builder skeleton (mockup 117); restart the charts from the admin panel (mockup 116).
+- 15 Dec: India + MCX charges for every segment and broker (Zerodha standard, doc 104 §2) with a monthly check; day limits and the candle pair piece in the rule format.
 - 6 Dec: docs organised: this page, `README.md`, `docs/INDEX.md`; stale to-do / hand-over / scratch files moved to `docs/archive/`.
 
 ---

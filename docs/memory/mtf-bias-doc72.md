@@ -13,6 +13,7 @@ Built and deployed 12 Nov 2026 (commit 5de2bc70; viewers and decisions restarted
 Owner decisions:
 - 1M and 3M are shown but don't vote.
 - 1D uses the CME trading day (18:00 → 17:00 New York), the same day as PDH/PDL.
+  10 Dec 2026 (045f3994): the 1D day now follows the market's active calendar (`Calendar.trading_day_open`): CME unchanged, NSE 09:15–15:30. NIFTY 4H / 1H stayed 'unknown' because days before 7 Dec miss closing minutes; they fill from whole days since 7 Dec (1H live 14 Dec, 4H about 16 Dec, 1D about end of Dec).
 
 What was built:
 - regime-0.4 serves 1M/3M/1D as `regime_x`, beside regime-0.3, never inside it.

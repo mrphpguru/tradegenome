@@ -2,7 +2,7 @@
 
 **Status:** plan written 10 Dec 2026 (owner: "I got an entry message in crude and natural gas that I did not take.
 After seeing the crude story I want to take that trade. How to reactivate and take the trade as it is still live
-according to the strategy? Plan, tell me how"). **BUILT 10 Dec 2026 on branch `claude/project-thread-001g91` (owner: D1–D4 "ok"), NOT deployed: §6.**
+according to the strategy? Plan, tell me how"). **BUILT 10 Dec 2026 on branch `claude/project-thread-001g91` (owner: D1–D4 "ok"), deployed 10 Dec 20:07 IST (merge 4640001c), late take without chase limit + size cut at the PIN deployed 20:17 IST (50e81efb): §6.**
 Builds on doc 61 (Place SL), 63 (Close), 64 (Trailing SL), 98 (panel), 99 (execution, §15 One-click Place), 101 (rule).
 
 ---
