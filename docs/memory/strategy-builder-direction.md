@@ -21,6 +21,9 @@ metadata:
 - 16 Dec (owner "implement this on builder", TLM Strategy Pro video): a video request = draft it (`publiclab draft <url>`
   on the live copy), add the missing GENERAL pieces (EMA touch, candle shapes, run-first ATR, no-zigzag built 16 Dec,
   SB-3 §4e), test the builder on phone + laptop, deploy only on his yes, then finish the draft in the builder.
+- 16 Dec evening (owner): wants (1) the strategy shown on the chart while building (2–3 example trades from our data)
+  and (2) a 'start from a video link' box on Build a strategy. "Plan first": plan sent 16 Dec 20:45 IST (Show on chart =
+  unsaved rule → Sentinel → 3 examples in the shared Story chart; video box = same Gemini draft, cap 5/day); waits for go.
 - Open: paper → live gate (30 paper trades within the backtest range?).
 
 **Why:** one general builder scales to many strategies and users; per-video blocks dead-ended.
