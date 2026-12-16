@@ -781,3 +781,29 @@ def test_builder_keeps_only_each_persons_newest_preview_and_examples_pick_win_lo
     ts = [{"entry_ms": i, "status": s} for i, s in enumerate(["win", "loss", "win", "loss", "loss"])]
     assert [t["entry_ms"] for t in builder.pick(ts)] == [4, 3, 2]  # newest win, newest loss, then the newest other
     assert builder.prefix({"APP_NAME": "TradeGenome"}) == "tradegenome-database-" and builder.prefix({"REDIS_PREFIX": ""}) == ""
+
+
+def test_the_story_of_a_second_trade_after_a_window_step_is_found():
+    """16 Dec 2026 (builder chart, draft 11): story() must follow run_day's 'never before the last exit' rule, or a
+    window step (box) resets the clock and the second trade of a day has no story."""
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    t8 = ir_eval.Day({}, ir_eval.date(2026, 1, 5), {"tz": "UTC"}).at("08:00")
+    mins = {}
+    for k in range(60):  # the box: 100–101
+        mins[t8 + k * 60_000] = (100.5, 101.0, 100.0, 100.5)
+    seq = [(100.5, 101.4, 100.4, 100.8), (100.8, 100.9, 100.4, 100.5), (100.5, 100.6, 99.9, 100.1)] + [(100.1, 100.3, 100.0, 100.2)] * 7
+    seq = seq + [(100.2, 100.6, 100.1, 100.5)] * 5 + seq
+    for k, b in enumerate(seq):
+        mins[t8 + (60 + k) * 60_000] = b
+    for k in range(60 + len(seq), 300):
+        mins[t8 + k * 60_000] = (100.2, 100.3, 100.1, 100.2)
+    ir = {"ir_version": 1, "vocabulary_version": 1, "key": "asia", "name": "Asia sweep", "market": "xau", "tf": "1m", "tz": "UTC",
+          "days": ["mon"], "max_trades_per_day": 3, "side": "both", "direction_from": "s",
+          "setup": [{"id": "box", "block": "box", "window": {"from": "08:00", "to": "09:00"}, "params": {"tf": "1m"}},
+                    {"id": "s", "block": "sweep", "window": {"from": "09:00", "to": "12:00"}, "params": {"tf": "1m", "level": "box.high"}}],
+          "entry": {"block": "order", "params": {"type": "close"}}, "stop": {"block": "stop", "params": {"at": "signal_candle"}},
+          "target": {"block": "target", "params": {"kind": "level", "level": "box.low"}}}
+    rows = ir_eval.past_ir(ir, mins, since_ms=t8 - 3_600_000)["setups"]
+    assert len(rows) >= 2
+    for x in rows[:2]:
+        assert ir_eval.story(ir, mins, x["conf_ms"]) is not None

@@ -833,10 +833,10 @@ def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str
     for _ in range(int(ir.get("max_trades_per_day", 1))):
         D = Day(f, d, ir)
         D.live_last = max(f)
-        if after is not None:
-            D.t = after
         done = []
         for s in ir["setup"]:
+            if after is not None:  # as run_day: never before the last exit (a window step resets the clock otherwise)
+                D.t = max(D.t or after, after)
             if not SETUP[s["block"]](D, s):
                 return None
             done.append((s, D.t))

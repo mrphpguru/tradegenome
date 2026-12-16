@@ -376,14 +376,14 @@ function ownTf(tfMs, use = false) {
 // same host draws up to three examples of the rule on screen, sent by the page (Livewire event builder-preview); an
 // example button shows another (builder-example), a step's "Show" frames that step (builder-step)
 const builder = {
-    examples: [], at: 0, run: 0,
+    examples: [], at: 0, run: 0, reason: '',
     async show(i) {
         const run = ++this.run, data = this.examples[i], cover = el('lab-cover');
         this.at = i;
         document.querySelectorAll('[data-example]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.example === i)));
         if (S.timer) stop();
         if (!data || !data.story || !(data.bars || []).length) {
-            cover.hidden = false; cover.textContent = 'No example to draw for this rule yet.';
+            cover.hidden = false; cover.textContent = this.reason || 'No example to draw for this rule yet.';
             return;
         }
         setBars(data.bars);
@@ -408,7 +408,7 @@ function bootBuilder() {
     makeChart();
     if (builder.on) return;
     builder.on = true;
-    window.addEventListener('builder-preview', (e) => { builder.examples = (e.detail && e.detail.examples) || []; builder.show(0); });
+    window.addEventListener('builder-preview', (e) => { builder.examples = (e.detail && e.detail.examples) || []; builder.reason = (e.detail && e.detail.reason) || ''; builder.show(0); });
     window.addEventListener('builder-example', (e) => builder.show(+e.detail.i));
     window.addEventListener('builder-step', (e) => builder.step(+e.detail.i));
 }

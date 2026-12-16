@@ -74,10 +74,12 @@ class BuilderChart extends Component
             return;
         }
         $this->due = 0;
-        if (($this->ir['setup'] ?? []) === [] || $validator->validate($this->ir) !== []) {
+        $n = count($validator->validate($this->ir));
+        if (($this->ir['setup'] ?? []) === [] || $n > 0) {
             $this->preview = [];
-            $this->note = 'Fix the checks and the chart shows this rule on our candles.';
-            $this->dispatch('builder-preview', examples: []);
+            $this->note = ($this->ir['setup'] ?? []) === [] ? 'Add a step and the chart draws the rule here.'
+                : 'Fix the '.($n === 1 ? 'red check' : "{$n} red checks").' in “What the rule does” (tap one, or “Fix it for me”), then the chart draws this rule.';
+            $this->dispatch('builder-preview', examples: [], reason: $this->note);
 
             return;
         }
@@ -92,7 +94,7 @@ class BuilderChart extends Component
         if (! ($r['ok'] ?? false)) {
             $this->preview = [];
             $this->note = (string) ($r['why'] ?? 'No answer.');
-            $this->dispatch('builder-preview', examples: []);
+            $this->dispatch('builder-preview', examples: [], reason: $this->note);
 
             return;
         }
@@ -105,7 +107,12 @@ class BuilderChart extends Component
                 'at' => isset($e['entry_ms']) ? Carbon::createFromTimestampMs((int) $e['entry_ms'])->setTimezone($tz)->format('j M H:i').' IST' : ''], $examples),
         ];
         $this->note = '';
-        $this->dispatch('builder-preview', examples: $examples);
+        $reason = match (true) {
+            $examples !== [] => '',
+            (int) ($r['setups'] ?? 0) > 0 => 'Found '.$r['setups'].' setups, but none could be drawn. Tell me and I\'ll look.',
+            default => 'No setup in '.($r['days'] ?? 30).' days: no day got past step '.((int) ($r['stuck_at'] ?? 0) + 1).'.',
+        };
+        $this->dispatch('builder-preview', examples: $examples, reason: $reason);
     }
 
     public function render()

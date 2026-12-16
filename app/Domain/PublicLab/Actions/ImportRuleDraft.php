@@ -4,6 +4,7 @@ namespace App\Domain\PublicLab\Actions;
 
 use App\Domain\PublicLab\Enums\LabDraftStatus;
 use App\Domain\PublicLab\Models\LabRuleDraft;
+use App\Domain\StrategyCompiler\Blocks\IrDoctor;
 use App\Domain\StrategyCompiler\Blocks\IrValidator;
 use InvalidArgumentException;
 
@@ -13,8 +14,33 @@ use InvalidArgumentException;
  */
 final class ImportRuleDraft
 {
-    public function __construct(private readonly IrValidator $validator)
+    public function __construct(private readonly IrValidator $validator, private readonly IrDoctor $doctor)
     {
+    }
+
+    /**
+     * The AI's slips a program can mend safely (owner 17 Dec 2026, draft 11: it pointed at a "box" it never added): a
+     * missing step it names, or a step in the wrong order. Each mend is kept as a choice marked auto, so the builder
+     * shows it as "added for you". Numbers the video does not give are never invented here.
+     *
+     * @return array{0: array, 1: list<array>}
+     */
+    private function mend(array $ir): array
+    {
+        $done = [];
+        for ($n = 0; $n < 4; $n++) {
+            $fix = collect($this->doctor->diagnose($ir, $this->validator->validate($ir)))
+                ->pluck('fix')->filter()->first(fn ($f) => collect($f['ops'])->contains(fn ($o) => in_array($o['op'], ['insert', 'move'], true)));
+            if ($fix === null) {
+                break;
+            }
+            $ir = $this->doctor->apply($ir, $fix);
+            $at = collect($fix['ops'])->first(fn ($o) => $o['op'] === 'insert');
+            $done[] = ['at' => $at ? 'setup['.$at['at'].']' : 'setup', 'question' => 'The AI left this out, so the program did it: '.$fix['label'].'. Check it against the video.',
+                'options' => [$fix['label']], 'auto' => true];
+        }
+
+        return [$ir, $done];
     }
 
     public function __invoke(string $json): LabRuleDraft
@@ -28,7 +54,8 @@ final class ImportRuleDraft
         if ($existing) {
             return $existing;
         }
-        $errors = $this->validator->validate($d['ir']);
+        [$ir, $mended] = $this->mend($d['ir']);
+        $errors = $this->validator->validate($ir);
         $notFitting = array_values(array_filter((array) ($d['not_fitting'] ?? []), 'is_string'));
         $url = is_string($d['url'] ?? null) ? mb_substr($d['url'], 0, 500) : null;
         $raw = is_string($d['raw'] ?? null) ? $d['raw'] : null;
@@ -38,7 +65,7 @@ final class ImportRuleDraft
         // The same reading of the same video again (e.g. re-sent with its raw reply): update the undecided draft.
         $same = $url === null ? null : LabRuleDraft::where('source_url', $url)
             ->whereIn('status', [LabDraftStatus::Pending, LabDraftStatus::NeedsPerson])->latest('id')->get()
-            ->first(fn ($x) => $x->ir == $d['ir']);
+            ->first(fn ($x) => $x->ir == $ir);
         if ($same) {
             $same->update(['file_hash' => $hash, 'raw' => $raw ?? $same->raw, 'transcript' => $transcript ?: $same->transcript, 'summary' => is_string($d['summary'] ?? null) ? $d['summary'] : $same->summary]);
 
@@ -53,8 +80,8 @@ final class ImportRuleDraft
             'model' => is_string($d['model'] ?? null) ? mb_substr($d['model'], 0, 80) : null,
             'file_hash' => $hash,
             'summary' => is_string($d['summary'] ?? null) ? $d['summary'] : null,
-            'ir' => $d['ir'],
-            'choices' => array_values(array_filter((array) ($d['choices'] ?? []), fn ($c) => is_array($c) && isset($c['at'], $c['question'], $c['options']))),
+            'ir' => $ir,
+            'choices' => [...$mended, ...array_values(array_filter((array) ($d['choices'] ?? []), fn ($c) => is_array($c) && isset($c['at'], $c['question'], $c['options'])))],
             'marks' => is_array($d['marks'] ?? null) ? $d['marks'] : [],
             'not_fitting' => $notFitting,
             'errors' => $errors,

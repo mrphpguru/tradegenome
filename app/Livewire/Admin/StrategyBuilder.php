@@ -6,8 +6,10 @@ use App\Domain\PublicLab\Actions\SaveBuiltRule;
 use App\Domain\PublicLab\Models\LabRuleDraft;
 use App\Domain\PublicLab\Models\RulePieceRequest;
 use App\Domain\Strategy\Actions\QueueTestRun;
+use App\Domain\StrategyCompiler\Blocks\IrDoctor;
 use App\Domain\StrategyCompiler\Blocks\IrRenderer;
 use App\Domain\StrategyCompiler\Blocks\IrValidator;
+use App\Domain\StrategyCompiler\Blocks\RulePicture;
 use App\Domain\StrategyCompiler\Blocks\Vocabulary;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
@@ -106,6 +108,7 @@ class StrategyBuilder extends Component
             $choice = collect((array) $draft->choices)->first(fn ($c) => $path !== null && str_starts_with((string) ($c['at'] ?? ''), $path));
             $at = $path !== null ? ($marks[$path] ?? null) : null;
             $out[$line] = match (true) {
+                ($choice['auto'] ?? false) => ['kind' => 'added', 'note' => (string) $choice['question']],
                 $now != $was => ['kind' => 'changed'],
                 $choice !== null => ['kind' => 'choice', 'note' => (string) ($choice['question'] ?? '')],
                 $at !== null => ['kind' => 'video', 'at' => $at, 'url' => $draft->source_url.(str_contains($draft->source_url, '?') ? '&' : '?').'t='.self::seconds($at)],
@@ -119,6 +122,25 @@ class StrategyBuilder extends Component
     private static function seconds(string $at): int
     {
         return array_reduce(explode(':', $at), fn ($s, $p) => $s * 60 + (int) $p, 0);
+    }
+
+    private function picture(): ?array
+    {
+        try {
+            return ($this->ir['setup'] ?? []) === [] ? null : app(RulePicture::class)->picture($this->ir);
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    /** "Fix it for me" on a check (owner 17 Dec 2026): the doctor's edits for check $k of the rule as it is now. */
+    public function fix(int $k, IrValidator $validator, IrDoctor $doctor): void
+    {
+        $fix = $doctor->diagnose($this->ir, $validator->validate($this->ir))[$k]['fix'] ?? null;
+        if ($fix !== null) {
+            $this->ir = $doctor->apply($this->ir, $fix);
+            $this->normalize();
+        }
     }
 
     public function addStep(string $block, Vocabulary $vocabulary): void
@@ -259,8 +281,9 @@ class StrategyBuilder extends Component
             'timeframes' => $vocabulary->timeframes(),
             'days' => self::DAYS,
             'zones' => self::ZONES,
-            'checks' => array_map([$this, 'plainError'], $errors),
+            'checks' => app(IrDoctor::class)->diagnose($this->ir, $errors),
             'lines' => $lines,
+            'pic' => $this->picture(),
             'draft' => $draft = ($this->draftId ? LabRuleDraft::find($this->draftId) : null),
             'origins' => $this->origins($draft),
             'drafts' => LabRuleDraft::query()->whereNotNull('ir')->latest('id')->limit(20)->get(['id', 'summary', 'status', 'ir']),
@@ -305,16 +328,6 @@ class StrategyBuilder extends Component
         $w = trim(preg_replace('/\s*\{[^}]*\}\s*/', ' … ', $spec['words'][$value] ?? str_replace('_', ' ', $value)));
 
         return preg_match('/[a-z]{3}/', $w) ? $w : (['r' => 'a multiple of R', 'level' => 'a level from a step'][$value] ?? str_replace('_', ' ', $value));
-    }
-
-    private function plainError(string $e): string
-    {
-        [$at, $msg] = array_pad(explode(': ', $e, 2), 2, '');
-        $at = preg_replace_callback('/setup\[(\d+)\]/', fn ($m) => 'Step '.($m[1] + 1), $at);
-        $at = preg_replace_callback('/(manage|exit)\[(\d+)\]/', fn ($m) => ucfirst($m[1]).' '.($m[2] + 1), $at);
-        $at = str_replace(['.params.', '.params', '_'], [' · ', '', ' '], $at);
-
-        return ucfirst($at).': '.$msg;
     }
 
     private function blank(): array

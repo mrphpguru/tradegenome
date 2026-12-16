@@ -2,9 +2,11 @@
 
 namespace Tests\Feature\StrategyCompiler;
 
+use App\Domain\StrategyCompiler\Blocks\IrDoctor;
 use App\Domain\StrategyCompiler\Blocks\IrHasher;
 use App\Domain\StrategyCompiler\Blocks\IrRenderer;
 use App\Domain\StrategyCompiler\Blocks\IrValidator;
+use App\Domain\StrategyCompiler\Blocks\RulePicture;
 use App\Domain\StrategyCompiler\Blocks\Vocabulary;
 use Tests\TestCase;
 
@@ -94,6 +96,68 @@ class RuleBlocksTest extends TestCase
         $this->assertSame([], $this->errors($ir));
         $this->assertStringContainsString('that candle is a doji (a small body under 30% of the candle, any colour) or a hammer',
             (new IrRenderer(new Vocabulary))->text($ir));
+    }
+
+    /** Draft 11 (owner 17 Dec 2026, "How I trade Asia session"): the AI pointed at a box it never added. */
+    public static function asiaSweep(): array
+    {
+        return ['ir_version' => 1, 'vocabulary_version' => 1, 'key' => 'asia-session', 'name' => 'How I trade Asia session', 'market' => 'xau',
+            'tf' => '1m', 'tz' => 'America/New_York', 'days' => ['mon', 'tue', 'wed', 'thu', 'fri'], 'max_trades_per_day' => 5, 'side' => 'both',
+            'direction_from' => 's',
+            'setup' => [['id' => 's', 'block' => 'sweep', 'window' => ['from' => '18:00', 'to' => '19:00'], 'params' => ['tf' => '1m', 'level' => 'box.high']]],
+            'entry' => ['block' => 'order', 'params' => ['type' => 'close', 'at' => 'signal_candle', 'offset_pts' => 0, 'valid_bars' => 1]],
+            'stop' => ['block' => 'stop', 'params' => ['at' => 'signal_candle', 'offset_pts' => 0]],
+            'target' => ['block' => 'target', 'params' => ['kind' => 'level', 'level' => 'box.low']], 'manage' => [], 'exit' => []];
+    }
+
+    public function test_a_check_says_what_is_wrong_in_plain_words_and_fixes_a_missing_step(): void
+    {
+        $v = new IrValidator(new Vocabulary);
+        $doc = new IrDoctor(new Vocabulary);
+        $ir = self::asiaSweep();
+        $checks = $doc->diagnose($ir, $v->validate($ir));
+
+        $this->assertCount(2, $checks);
+        $this->assertSame('Step 1 (Sweep) points at “box.high”, but there is no Box step called “box” above it.', $checks[0]['text']);
+        $this->assertSame('f-ir-setup-0-params-level', $checks[0]['field']);
+        $this->assertSame('Add a Box step for 18:00–19:00 as step 1; the Sweep then looks from 19:00 to 23:00', $checks[0]['fix']['label']);
+        $this->assertSame('f-ir-target-params-level', $checks[1]['field']);
+
+        $fixed = $doc->apply($ir, $checks[0]['fix']);
+        $this->assertSame([], $v->validate($fixed));
+        $this->assertSame(['box', 's'], array_column($fixed['setup'], 'id'));
+        $this->assertSame(['from' => '18:00', 'to' => '19:00'], $fixed['setup'][0]['window']);
+        $this->assertSame(['from' => '19:00', 'to' => '23:00'], $fixed['setup'][1]['window']);
+
+        $late = $fixed;
+        $late['setup'] = array_reverse($late['setup']);
+        $c = $doc->diagnose($late, $v->validate($late))[0];
+        $this->assertSame('Move step 2 (Box) up, before step 1 (sweep)', $c['fix']['label']);
+        $this->assertSame(['box', 's'], array_column($doc->apply($late, $c['fix'])['setup'], 'id'));
+    }
+
+    public function test_the_rule_picture_draws_each_step_and_marks_what_is_missing(): void
+    {
+        $pic = (new RulePicture(new Vocabulary))->picture(self::asiaSweep());
+        $words = array_column(array_filter($pic['shapes'], fn ($s) => $s['t'] === 'text'), 's');
+        $this->assertTrue($pic['missing']);
+        $this->assertSame('sell', $pic['side']);
+        $this->assertContains('missing “box”', $words);
+        $this->assertContains('target ?', $words);
+
+        $doc = new IrDoctor(new Vocabulary);
+        $ir = self::asiaSweep();
+        $fixed = $doc->apply($ir, $doc->diagnose($ir, (new IrValidator(new Vocabulary))->validate($ir))[0]['fix']);
+        $pic = (new RulePicture(new Vocabulary))->picture($fixed);
+        $words = array_column(array_filter($pic['shapes'], fn ($s) => $s['t'] === 'text'), 's');
+        $this->assertFalse($pic['missing']);
+        $this->assertContains('box high', $words);
+        $this->assertContains('pokes above, closes back inside', $words);
+        $this->assertContains('target', $words);
+        $this->assertSame(['1', '2'], array_values(array_column(array_filter($pic['shapes'], fn ($s) => $s['t'] === 'num'), 's')));
+        foreach (['london' => self::londonPullback()] as $ir) {
+            $this->assertNotEmpty((new RulePicture(new Vocabulary))->picture($ir)['shapes']);
+        }
     }
 
     public function test_unknown_blocks_and_missing_direction_are_refused(): void

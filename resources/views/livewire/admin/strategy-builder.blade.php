@@ -14,10 +14,10 @@
         || \App\Domain\StrategyCompiler\Blocks\IrValidator::needed($block, $params) === $p;
     $optsFor = fn (array $s, int $before, bool $whole) => in_array($s['type'], ['ref', 'level'], true) ? $refs($before, $s['needs'] ?? [], $whole) : [];
     $decided = $draft && in_array($draft->status->value, ['approved', 'rejected'], true);
-    $originTag = ['video' => 'bg-emerald-50 text-emerald-700', 'choice' => 'bg-amber-50 text-amber-800', 'ours' => 'bg-amber-50 text-amber-800', 'changed' => 'bg-sky-50 text-sky-800'];
+    $originTag = ['video' => 'bg-emerald-50 text-emerald-700', 'choice' => 'bg-amber-50 text-amber-800', 'ours' => 'bg-amber-50 text-amber-800', 'changed' => 'bg-sky-50 text-sky-800', 'added' => 'bg-amber-50 text-amber-800'];
 @endphp
 
-<div class="space-y-6" x-data="{ tab: 'rules' }">
+<div class="space-y-6" x-data="{ tab: '{{ $checks !== [] && $draft ? 'chart' : 'rules' }}' }">
     <div>
         <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary-600">Strategies</p>
         <h1 class="mt-1 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">{{ $draft ? 'Change a rule' : 'Build a strategy' }}</h1>
@@ -49,7 +49,7 @@
     <div class="sticky top-0 z-20 -mx-1 bg-slate-50/95 px-1 py-2 lg:hidden">
         <div class="tg-bseg tg-bfull w-full" role="group" aria-label="Show">
             <button type="button" x-on:click="tab = 'rules'" :aria-pressed="tab === 'rules'">Rules</button>
-            <button type="button" x-on:click="tab = 'chart'; $nextTick(() => document.getElementById('chart-h')?.scrollIntoView({ block: 'center' }))" :aria-pressed="tab === 'chart'">Chart</button>
+            <button type="button" x-on:click="tab = 'chart'; $nextTick(() => document.getElementById('words-h')?.scrollIntoView({ block: 'start' }))" :aria-pressed="tab === 'chart'">Picture &amp; chart</button>
         </div>
     </div>
 
@@ -250,14 +250,36 @@
 
         {{-- Plain words and checks --}}
         <aside class="min-w-0 space-y-6 lg:sticky lg:top-4 lg:self-start">
-            {{-- The rule on the chart (SB-3 §4f): its own component, so its waiting never redraws this form --}}
-            <div :class="tab === 'rules' && 'max-lg:hidden'">
-                <livewire:admin.builder-chart :ir="$ir" />
-            </div>
-
+            {{-- The rule as a picture, its checks with fixes, and its plain words (mockup 118) --}}
             <section class="{{ $card }}" aria-labelledby="words-h">
-                <div class="{{ $head }}"><h2 id="words-h" class="text-sm font-semibold text-slate-900">In plain words</h2></div>
-                <div class="px-5 py-4">
+                <div class="{{ $head }}">
+                    <h2 id="words-h" class="text-sm font-semibold text-slate-900">What the rule does</h2>
+                    @if ($checks === [])
+                        <span class="inline-flex items-center rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">Ready to test</span>
+                    @else
+                        <span class="inline-flex items-center rounded-md bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-700">{{ count($checks) }} to fix</span>
+                    @endif
+                </div>
+                <div class="space-y-4 px-5 py-4">
+                    @if ($pic)@include('livewire.admin.partials.rule-picture', ['pic' => $pic])@endif
+                    @if ($checks !== [])
+                        <div class="space-y-2 rounded-xl bg-rose-50 p-3" role="status">
+                            <p class="text-sm font-medium text-slate-900">{{ count($checks) === 1 ? '1 thing' : count($checks).' things' }} to fix before it can be tested. Tap one to go to it.</p>
+                            <ul class="space-y-2">
+                                @foreach ($checks as $k => $c)
+                                    <li class="flex flex-wrap items-center gap-2">
+                                        <button type="button" class="min-w-0 grow basis-48 text-left text-sm text-slate-700 underline decoration-dotted underline-offset-4 hover:text-slate-900"
+                                                @if ($c['field']) x-on:click="tab = 'rules'; $nextTick(() => { const e = document.getElementById('{{ $c['field'] }}'); if (e) { e.scrollIntoView({ block: 'center', behavior: 'smooth' }); e.classList.add('tg-flash'); setTimeout(() => e.classList.remove('tg-flash'), 2400); } })" @endif>✗ {{ $c['text'] }}</button>
+                                        @if ($c['fix'])
+                                            <button type="button" class="{{ $btnMain }}" wire:click="fix({{ $k }})" title="{{ $c['fix']['label'] }}">Fix it for me</button>
+                                            <span class="w-full text-xs text-slate-500">It will: {{ $c['fix']['label'] }}.</span>
+                                        @endif
+                                    </li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
+                    <h3 class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">In plain words</h3>
                     @if ($lines === [])
                         <p class="text-sm text-slate-500">The rule reads here once it has a step.</p>
                     @else
@@ -271,7 +293,7 @@
                                             @if ($o['kind'] === 'video')
                                                 <a href="{{ $o['url'] }}" target="_blank" rel="noopener" class="rounded-md px-2 py-0.5 text-xs font-medium {{ $originTag['video'] }}">from the video {{ $o['at'] }} ↗</a>
                                             @else
-                                                <span class="rounded-md px-2 py-0.5 text-xs font-medium {{ $originTag[$o['kind']] }}" @if (($o['note'] ?? '') !== '') title="{{ $o['note'] }}" @endif>{{ ['choice' => 'our choice: the video is vague', 'ours' => 'our choice: the video doesn\'t say', 'changed' => 'changed from the video\'s reading'][$o['kind']] }}</span>
+                                                <span class="rounded-md px-2 py-0.5 text-xs font-medium {{ $originTag[$o['kind']] }}" @if (($o['note'] ?? '') !== '') title="{{ $o['note'] }}" @endif>{{ ['choice' => 'our choice: the video is vague', 'ours' => 'our choice: the video doesn\'t say', 'changed' => 'changed from the video\'s reading', 'added' => 'added for you: the AI left it out'][$o['kind']] }}</span>
                                             @endif
                                         @endif
                                     </dt>
@@ -282,25 +304,12 @@
                     @endif
                 </div>
             </section>
-            <section class="{{ $card }}" aria-labelledby="checks-h">
-                <div class="{{ $head }}">
-                    <h2 id="checks-h" class="text-sm font-semibold text-slate-900">Checks</h2>
-                    @if ($checks === [])
-                        <span class="inline-flex items-center rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">Ready to test</span>
-                    @else
-                        <span class="inline-flex items-center rounded-md bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">{{ count($checks) }} to fix</span>
-                    @endif
-                </div>
-                <div class="px-5 py-4">
-                    @if ($checks === [])
-                        <p class="text-sm text-slate-600">Every step fits the rule blocks. Save, then Approve and Test now on the drafts page.</p>
-                    @else
-                        <ul class="space-y-1.5 text-sm text-slate-700">
-                            @foreach ($checks as $c)<li class="break-words">✗ {{ $c }}</li>@endforeach
-                        </ul>
-                    @endif
-                </div>
-            </section>
+
+            {{-- The rule on the chart (SB-3 §4f): its own component, so its waiting never redraws this form --}}
+            <div :class="tab === 'rules' && 'max-lg:hidden'">
+                <livewire:admin.builder-chart :ir="$ir" />
+            </div>
+
             <section class="{{ $card }}" aria-labelledby="miss-h">
                 <div class="{{ $head }}"><h2 id="miss-h" class="text-sm font-semibold text-slate-900">Missing a piece?</h2></div>
                 <div class="space-y-3 px-5 py-4">

@@ -33,6 +33,8 @@ metadata:
   Proposed (no code yet): a program-drawn rule sketch per draft (one small drawing per block, numbered, video times,
   red dashed 'missing' parts with one-tap fixes), above the real chart and the dropdowns; AI drafts self-check refs.
   Offered a mockup first; waits for his answer.
+- 17 Dec: owner approved mockup 118 → BUILT (SB-3 §4g): rule picture, checks that jump + fix, AI drafts self-mend.
+  Lesson: the owner judges the builder by whether a layman can finish a video draft; plain words + one-tap fixes first.
 - Open: paper → live gate (30 paper trades within the backtest range?).
 
 **Why:** one general builder scales to many strategies and users; per-video blocks dead-ended.

@@ -165,3 +165,4 @@ button:disabled,
 .tg-bpick { min-height: 2.25rem; padding: 0 .625rem; border: 1px solid var(--tg-rule-2); border-radius: var(--tg-r-md); background: var(--tg-s1); color: var(--tg-ink-2); font-size: .8125rem; font-weight: 500; cursor: pointer; }
 .tg-bpick[aria-pressed=true] { background: var(--tg-accent-bg); color: var(--tg-accent); border-color: var(--tg-accent); font-weight: 600; }
 .tg-bpick:focus-visible { outline: 2px solid var(--tg-accent); outline-offset: 2px; }
+.tg-flash { outline: 3px solid var(--tg-accent); outline-offset: 3px; border-radius: 10px; transition: outline-color .3s; }

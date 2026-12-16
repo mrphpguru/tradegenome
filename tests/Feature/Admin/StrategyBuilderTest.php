@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Domain\PublicLab\Actions\ImportRuleDraft;
 use App\Domain\PublicLab\Actions\SaveBuiltRule;
 use App\Domain\PublicLab\Enums\LabDraftStatus;
 use App\Domain\PublicLab\Models\LabRuleDraft;
@@ -232,5 +233,38 @@ class StrategyBuilderTest extends TestCase
             ->assertSee('our choice: the video is vague')
             ->set('ir.stop.params.offset_pts', 5)
             ->assertSee('changed from the video')->assertDontSee('from the video 4:24');
+    }
+
+    public function test_a_red_check_is_fixed_with_one_tap_and_the_picture_shows_the_rule(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $ir = RuleBlocksTest::asiaSweep();
+        $d = LabRuleDraft::create(['source_url' => 'https://www.youtube.com/watch?v=slXmukKAOEg', 'model' => 'builder', 'file_hash' => 'h11',
+            'summary' => 'Asia session', 'ir' => $ir, 'status' => LabDraftStatus::NeedsPerson, 'errors' => [], 'not_fitting' => []]);
+
+        Livewire::actingAs($owner)->test(StrategyBuilder::class, ['draftId' => $d->id])
+            ->assertSee('2 things to fix before it can be tested')
+            ->assertSee('Step 1 (Sweep) points at “box.high”')->assertSee('Fix it for me')
+            ->assertSee('missing “box”')
+            ->call('fix', 0)
+            ->assertSee('Ready to test')->assertDontSee('Fix it for me')
+            ->assertSee('box high')->assertSee('pokes above, closes back inside')
+            ->assertSet('ir.setup.0.block', 'box')->assertSet('ir.setup.1.window', ['from' => '19:00', 'to' => '23:00']);
+    }
+
+    public function test_an_ai_draft_that_forgot_a_step_is_mended_on_import_and_says_so(): void
+    {
+        $json = json_encode(['draft_version' => 1, 'url' => 'https://www.youtube.com/watch?v=slXmukKAOEg', 'model' => 'gemini-flash-latest',
+            'summary' => 'Asia session', 'ir' => RuleBlocksTest::asiaSweep(), 'not_fitting' => [], 'choices' => [], 'marks' => []]);
+        $d = app(ImportRuleDraft::class)($json);
+
+        $this->assertSame([], $d->errors);
+        $this->assertSame(LabDraftStatus::Pending, $d->status);
+        $this->assertSame(['box', 's'], array_column($d->ir['setup'], 'id'));
+        $this->assertTrue($d->choices[0]['auto']);
+        $this->assertStringContainsString('The AI left this out, so the program did it: Add a Box step for 18:00–19:00', $d->choices[0]['question']);
+
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        Livewire::actingAs($owner)->test(StrategyBuilder::class, ['draftId' => $d->id])->assertSee('added for you: the AI left it out');
     }
 }

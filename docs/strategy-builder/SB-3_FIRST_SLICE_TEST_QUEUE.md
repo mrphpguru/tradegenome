@@ -184,6 +184,22 @@ ops/linux/sentinel_job.py). The chart is the lab's host `resources/js/lab-story.
 the chart's clock. ir_eval's run-first ATR now reads the day's cache (same trades, 30 days of gold 1M 0.4 s, a strict
 rule 6 s → 1 s). Deploy: `git pull`, `npm run build` (CSS + JS), `systemctl enable --now sentinel@builder`.
 
+## 4g · The rule as a picture + checks that fix themselves (owner 17 Dec 2026: "it is next to impossible to build … visualise it, put it in image"; "those must be clickable and must help to fix if possible"; mockup 118 → "Ok great implement it")
+
+- **Picture:** `StrategyCompiler\Blocks\RulePicture` draws the rule from its own steps (one small drawing per block: box,
+  candle pair, trend, pullback, break, sweep, EMA, FVG, structure shift, candle; then entry, stop, target), rendered by
+  `partials/rule-picture.blade.php` in the builder's "What the rule does" card (tokens only). A level the rule points at
+  but has no step for is drawn red dashed ("missing “box”", "target ?"). Not real prices: the chart below shows those.
+- **Checks:** `StrategyCompiler\Blocks\IrDoctor` turns IrValidator's messages into plain sentences with the builder field
+  they are about (tap → Rules tab, scroll, outline) and, where safe, "Fix it for me" with what it will do: add a missing
+  step it can name (box, trend, fvg …; a window step takes the user's window, which then looks 4 hours after it), move a
+  step up, set "buy or sell decided by", give a first step a window. Never a number the video did not give.
+- **AI drafts mend themselves:** `ImportRuleDraft::mend()` applies the add / move fixes on import and keeps each as a
+  choice with `auto: true`; the builder tags that line "added for you: the AI left it out".
+- **Chart:** says why it is empty ("Fix the 2 red checks …", "no day got past step N").
+- **Bug found and fixed:** `ir_eval.story()` did not keep run_day's "never before the last exit", so with a window step
+  (box) the story of a day's second trade was never found and the builder drew no examples (test added).
+
 ## 5 · Order of work
 
 1. IR v1 schema + 10 blocks + validator + plain-words renderer, with SB-1 §11 strategies as acceptance tests (Laravel).

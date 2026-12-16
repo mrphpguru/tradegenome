@@ -151,7 +151,7 @@ class LabRuleDraftsTest extends TestCase
         $d = LabRuleDraft::first();
 
         Livewire::actingAs($owner)->test(StrategyBuilder::class, ['draftId' => $d->id])
-            ->set('ir.target.params.kind', 'level')->assertSee('Target · level: is required for this choice')
+            ->set('ir.target.params.kind', 'level')->assertSee('The target: fill in “level”.')
             ->call('save')->assertRedirect(route('system.lab-requests', ['draft' => $d->id]));
         Livewire::actingAs($owner)->test(LabRequests::class, ['draftId' => $d->id])
             ->assertSee('target.params.level: is required for this choice')->assertDontSee('✓ Approve');
