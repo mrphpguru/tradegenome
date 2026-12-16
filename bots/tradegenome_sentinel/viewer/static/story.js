@@ -145,6 +145,8 @@ const Story = (() => {
   // the whole trade on screen: from a little before the line's first point to now / the exit
   function frame(whole = false) {
     if (!st) return;
+    // the price axis follows the candles again (a finger on it on a phone fixes its range: owner 16 Dec 2026)
+    if (typeof candles !== "undefined" && candles) candles.priceScale().applyOptions({ autoScale: true });
     const f = st.story.frame, sec = TFS.find(([n]) => n === S.tf)[1];
     // by candle count from the frame's start, the whole trade's width: in Replay the candles then appear left to right
     // at their normal size instead of a few giant ones

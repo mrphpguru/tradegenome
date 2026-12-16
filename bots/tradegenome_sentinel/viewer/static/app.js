@@ -1809,7 +1809,8 @@ function initChartNav() {
 }
 
 // ⟳ and ≫ put the price axis back on automatic: a drag or pinch on the price axis (easy on a phone) switches it to a
-// fixed range, which then squashes the candles into a flat line (owner, 16 Nov 2026).
+// fixed range, which then squashes the candles into a flat line (owner, 16 Nov 2026). Since 16 Dec 2026 also Play, a
+// new day, a new timeframe and a story (owner: "it runs candles but where I don't know": they ran above the chart).
 function autoPrice() {
   candles.priceScale().applyOptions({ autoScale: true });
   chart.priceScale("vol").applyOptions({ autoScale: true });
@@ -4817,6 +4818,7 @@ async function loadDay(d, at = null, needSession = false, wanted = null) {
   }
   stopLive();
   S.day = deriveAll(day);
+  autoPrice();
   $("livenote").classList.toggle("show", S.day.source === "live");
   if (day.candles_only) $("pickmsg").textContent = day.candles_only;  // NSE days before the chart's history: candles only
   S.cal = d.slice(0, 7);
@@ -5345,6 +5347,7 @@ function selectTf(label) {
   const prevLast = lastT();
   S.tf = label; tabs();
   if (!S.day) return;
+  autoPrice();
   deriveAll(S.day); render();
   const sec = TFS.find(([n]) => n === label)[1];
   const r = MT ? MTF.keepRange(prev && { from: prev.from, to: prev.to }, sec, 20, { prevLast, newLast: lastT() }) : null;
@@ -5545,6 +5548,7 @@ async function init() {
       if (open !== next) setAsOfSec(open); else setAsOf(+$("slider").value + +v);
     }, story ? storyMs[$("speed").value] || 800 : 250);
     $("play").innerHTML = '❚❚<span class="lbl"> Pause</span>';
+    autoPrice();
   };
   $("save").onclick = async () => {
     if (S.mode === "live" || S.day.source === "live") {
