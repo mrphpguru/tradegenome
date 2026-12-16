@@ -31,10 +31,14 @@ turn. Before building, also walk `docs/SYSTEM_CODING.md` §2 "Definition of done
   piece", NIFTY as a PRIVATE test market, India / MCX / equity charges (Zerodha standard, brokers differ only in
   brokerage) with a monthly check, charts restart card + Telegram /restart, Test now + paper for block rules.
 - **Next / open:** owner reviews the builder; draft 9 (Traffic light, NIFTY) finished in the builder then Test now;
-  Sentinel paper runner for block rules (phase 2), then live alerts → One-click → Auto; open question: paper → live
+  draft 8 waits for the builder; block-rule paper is LIVE (alerts job since 14 Dec 14:41 IST), next live alerts →
+  One-click → Auto (phase 3, owner's go); open question: paper → live
   gate = 30 paper trades? Not before the owner's go: chart preview, templates, optimise, India pack UI, other users.
 - **Never public:** NIFTY / India results (owner 15 Dec: TradeGenome is first for his own trading; what is free to
   publish is decided at launch). Licence questions (Fyers, NSE feed) on hold with the lawyer list.
+- **Running state (16 Dec):** all five charts restarted 14–16 Dec, so they run the block-rule Strategies page + Story
+  code; `sentinel@decisions` up since 11 Dec, so Telegram `/restart` waits for "Yes, restart the Sentinel Telegram listener".
+- **Lesson:** after any restart read the job's log, not only "active" (public-lab crash-looped 29 h, 14–15 Dec).
 - Detail: `docs/task.md` "Active now", SB-3 §4c–4e, memory `strategy-builder-direction`.
 
 ## The one rule
@@ -71,6 +75,7 @@ sure, ask the owner. Mistake that created this page: [[feedback-check-existing-f
 | Show strategy tests to the **public** (YouTube viewers): claim vs test, verdict, replay, paper | Strategy Truth Lab plan doc 111 (education only: no recommendations, no live signals, no paid alerts); public section `/lab` (Laravel `app/Domain/PublicLab`, `app/Livewire/PublicLab`) LIVE at https://thetradegenome.com since 13 Dec (Hetzner, lab-only mode, memory `public-site-hetzner`); mockup 111 v2; a trade's replay = Sentinel's own Story view (`story.js` + `story.css`, hosted by `resources/js/lab-story.js`): change the story there once, both pages follow | doc 111, memory `truth-lab` |
 | Publish strategy results **to the public site** (files the Laravel public section reads) | `bots/tradegenome_sentinel/publiclab` (job `public-lab`), contract `contracts/public_lab.schema.json`, config `config/public_lab.json` (SEBI 30-day lag, tags, forbidden words) | doc 111 §8, memory `truth-lab` |
 | Test a **visitor-requested** strategy (backtest queue) | `strategies/bench.py` (fees, 1,000 same-risk random runs, sealed last 2 months, 2nd market) → `storage/bot-sentinel/public-bench/`; rules module `strategies/lab/<engine>.py`; queue note `publiclab/queue.py`; commands `publiclab bench` / `publiclab queue` | doc 113 |
+| Turn a **YouTube strategy video** into a rule draft (AI drafts, owner approves) | `publiclab/draft.py` (Gemini API, key `~/.config/tradegenome/gemini.env` on the T40, model fallbacks, timed transcript, raw reply kept); `publiclab draft <url>` for the owner's own link, nightly queue for requests; Laravel `lab:draft-import` / `lab:draft-decide`; Telegram ✅ / ✖ / Reopen | doc 113 §1b, SB-3 |
 | **Test now** from the admin control panel (official or a 3m / 6m / custom look) | Laravel `strategy_test_runs` + `strategy:test-runs`; Sentinel `publiclab/testruns.py` in the public-lab job, `bench.explore` | doc 113 §1d, SB-3 §4c |
 | A block rule **on paper** (cards + paper record) | `alerts/irpaper.py` + `pass_irpaper` (alerts job), `ir_eval.past_ir(live=True)`; Laravel `strategy:stages` | doc 113 §1e, SB-3 §4d |
 | **Build or change a strategy** from dropdowns (strategy builder skeleton, crypto; mockup 117) | Laravel `App\Livewire\Admin\StrategyBuilder` at `/admin/system/strategy-builder` (menu Strategies › Build a strategy; `?draft=<id>` opens a draft), saves through `PublicLab\Actions\SaveBuiltRule` into `lab_rule_drafts` (model `builder`); same blocks (15 with `candle_pair`, 15 Dec) and rule format v1 (+ `day_limits`: stop after N losses / N in a row, or switch chart after N losses), checks by `IrValidator`, plain words by `IrRenderer`; replaces the raw block editor on the drafts page. Markets: CoinDCX + `nifty` (PRIVATE, never on the public lab). Drafts carry the video transcript (times link into the video); rules that don't fit show amber with "Ask for this piece" (`rule_piece_requests`, `php artisan lab:pieces list|added`); saving with unfitting rules adds a "Tested without" note | SB-3 §4e |
