@@ -204,6 +204,10 @@ another job's process.
 4. **Nothing hard-coded (R6):** migrations for schema (R7).
 5. **The touched module's tests pass;** a new test for every fix (R8).
 6. **Screens:** `DESIGN_SYSTEM.md` definition of done; words per R9. A page change runs `design/check.py --page <page>` (no page errors) **before** it is deployed (lesson, 21 Nov).
+   **THUMB RULE (owner, 16 Dec 2026): every screen or chart change is checked in BOTH light and dark mode, on phone AND
+   laptop, on the live page, before it is reported done** (screenshots of all four; theme cookie `tg_theme=light|dark`).
+   Colours only from theme tokens (`var(--…)`, `PAL.k(...)` on canvases), never a fixed rgb or a see-through tint for text
+   or a panel over the chart. Memory `feedback-chart-note-no-cover`.
 7. **No garbage left (R12):** nothing commented out, no unused code from this change.
 8. **Docs and TODO:** the owning doc updated; findings and "later" items added to `docs/TODO.md` (R14).
 9. **Committed and deployed as the owner's rules say;** measured if a live process changed (R11).

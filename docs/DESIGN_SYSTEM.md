@@ -122,7 +122,7 @@ These are measured in the visual-test run and printed with the screenshots.
 ## 10 · Definition of done for any UI change
 
 1. Uses only tokens and existing components; any new component is added to the gallery and approved there.
-2. The visual tests pass at the four widths, in light and dark; no sideways scroll, overlap or clipped text.
+2. The visual tests pass at the four widths, in light and dark; no sideways scroll, overlap or clipped text. THUMB RULE (owner 16 Dec 2026): a person also checks the live page in light AND dark, phone AND laptop, before reporting done.
 3. The contrast and keyboard checks pass.
 4. The performance budget is met.
 5. The decision and its reason are recorded here or in the chapter.
