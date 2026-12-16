@@ -1,0 +1,235 @@
+<title>Rule picture mockup</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+<style>
+/* Mockup 118 (owner 17 Dec 2026: "it is next to impossible to build … what AI did, it pulled info and put it in the
+   builder; we need to visualise it, put it in image"). A program-drawn picture of the rule, one small drawing per
+   block, above the real chart and the dropdowns. Example: draft 11, "How I trade Asia session".
+   Layout: one column; the picture first, its numbered steps under it, then the real chart and the fine-tune link.
+   Tokens: TradeGenome DS-1 values (design/tokens.json), copied for the mockup only. */
+:root {
+  --bg: #f6f6f3; --s1: #ffffff; --s2: #f3f3ef; --rule: #e6e5df; --rule-2: #d6d5ce;
+  --ink: #15171c; --ink-2: #505663; --ink-3: #616670;
+  --accent: #4f5fe8; --accent-bg: rgba(79,95,232,.09); --on-accent: #ffffff;
+  --go: #13804b; --go-bg: rgba(19,128,75,.10); --stop: #c8323a; --stop-bg: rgba(200,50,58,.09);
+  --hold: #a35d00; --hold-bg: rgba(163,93,0,.10);
+  --up: #13804b; --dn: #c8323a; --box: rgba(79,95,232,.10);
+  --font: Geist, system-ui, -apple-system, "Segoe UI", sans-serif; --mono: "Geist Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0c0f15; --s1: #11151d; --s2: #171c26; --rule: #1d2330; --rule-2: #2a3141;
+  --ink: #e7eaf0; --ink-2: #a1a9b8; --ink-3: #868e9e;
+  --accent: #8b9cff; --accent-bg: rgba(139,156,255,.12); --on-accent: #0c0f15;
+  --go: #3ecf8e; --go-bg: rgba(62,207,142,.12); --stop: #ff6b6b; --stop-bg: rgba(255,107,107,.12);
+  --hold: #f0b44c; --hold-bg: rgba(240,180,76,.12); --up: #3ecf8e; --dn: #ff6b6b; --box: rgba(139,156,255,.14);
+  color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0c0f15; --s1: #11151d; --s2: #171c26; --rule: #1d2330; --rule-2: #2a3141;
+  --ink: #e7eaf0; --ink-2: #a1a9b8; --ink-3: #868e9e;
+  --accent: #8b9cff; --accent-bg: rgba(139,156,255,.12); --on-accent: #0c0f15;
+  --go: #3ecf8e; --go-bg: rgba(62,207,142,.12); --stop: #ff6b6b; --stop-bg: rgba(255,107,107,.12);
+  --hold: #f0b44c; --hold-bg: rgba(240,180,76,.12); --up: #3ecf8e; --dn: #ff6b6b; --box: rgba(139,156,255,.14);
+  color-scheme: dark; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--ink); font: 0.9375rem/1.55 var(--font); }
+.wrap { max-width: 52rem; margin: 0 auto; padding-block: 1.25rem 3rem;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 1rem; }
+.eyebrow { font-size: .75rem; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--accent); }
+h1 { margin: .25rem 0 0; font-size: 1.5rem; letter-spacing: -.01em; text-wrap: balance; }
+.lead { margin: .25rem 0 0; color: var(--ink-2); max-width: 40rem; }
+.card { background: var(--s1); border: 1px solid var(--rule); border-radius: 16px; overflow: hidden; }
+.ch { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: space-between; padding: .875rem 1.125rem; border-bottom: 1px solid var(--rule); }
+.ch b { font-size: 1rem; }
+.cb { padding: 1rem 1.125rem; display: grid; gap: .875rem; }
+.seg { display: inline-flex; border: 1px solid var(--rule-2); border-radius: 10px; overflow: hidden; max-width: 100%; }
+.seg button { border: 0; border-left: 1px solid var(--rule-2); background: var(--s1); color: var(--ink-2); font: inherit; font-size: .8125rem; font-weight: 500; min-height: 2.25rem; padding: 0 .75rem; cursor: pointer; }
+.seg button:first-child { border-left: 0; }
+.seg button[aria-pressed="true"] { background: var(--accent-bg); color: var(--accent); font-weight: 600; }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pic { border: 1px solid var(--rule); border-radius: 12px; background: var(--s2); overflow-x: auto; }
+.pic svg { display: block; width: 100%; min-width: 34rem; height: auto; }
+.pic text { font-family: var(--font); }
+.verdict { display: flex; gap: .5rem; align-items: flex-start; padding: .625rem .875rem; border-radius: 10px; font-size: .875rem; }
+.verdict.bad { background: var(--stop-bg); color: var(--ink); } .verdict.ok { background: var(--go-bg); color: var(--ink); }
+.verdict b { white-space: nowrap; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.step { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr); gap: .25rem .625rem; align-items: start;
+  border: 1px solid var(--rule); border-radius: 12px; padding: .625rem .75rem; }
+.step .n { width: 1.5rem; height: 1.5rem; border-radius: 50%; display: grid; place-items: center; font: 600 .75rem var(--mono); background: var(--accent-bg); color: var(--accent); }
+.step.bad { border-color: var(--stop); border-style: dashed; } .step.bad .n { background: var(--stop-bg); color: var(--stop); }
+.step.warn .n { background: var(--hold-bg); color: var(--hold); }
+.step .t { min-width: 0; }
+.step .t b { font-weight: 600; } .step .t p { margin: .125rem 0 0; color: var(--ink-2); font-size: .875rem; }
+.tags { display: flex; flex-wrap: wrap; gap: .375rem; margin-top: .375rem; align-items: center; }
+.tag { display: inline-flex; align-items: center; border-radius: 6px; padding: .125rem .5rem; font-size: .75rem; font-weight: 500; }
+.tag.video { background: var(--go-bg); color: var(--go); } .tag.ours { background: var(--hold-bg); color: var(--hold); }
+.tag.miss { background: var(--stop-bg); color: var(--stop); }
+.fix { border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); border-radius: 8px; font: inherit; font-size: .8125rem; font-weight: 600; min-height: 2rem; padding: 0 .75rem; cursor: pointer; }
+.fix.ghost { background: var(--s1); color: var(--accent); }
+.sub { font-size: .75rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); margin: .25rem 0 0; }
+.m2 { color: var(--ink-2); } .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.next { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+.next .card .cb { gap: .375rem; }
+.note { font-size: .8125rem; color: var(--ink-3); }
+.swipe { margin: -.5rem 0 0; }
+@media (min-width: 40rem) { .swipe { display: none; } }
+@media (prefers-reduced-motion: no-preference) { .pic svg .fade { transition: opacity .25s ease; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Strategies · Build a strategy · mockup 118</div>
+    <h1>How I trade Asia session</h1>
+    <p class="lead">Draft #11 from the video. The picture below is drawn by the program from the rule's own steps, so it always shows exactly what will be tested. Red means something is missing; one tap fixes it.</p>
+  </header>
+
+  <section class="card" aria-labelledby="pic-h">
+    <div class="ch">
+      <b id="pic-h">What the rule does</b>
+      <div class="seg" role="group" aria-label="Show the rule">
+        <button type="button" id="v-ai" aria-pressed="true">As the AI wrote it</button>
+        <button type="button" id="v-fix" aria-pressed="false">After "Fix it for me"</button>
+      </div>
+    </div>
+    <div class="cb">
+      <div class="verdict bad" id="verdict-bad" role="status"><b>2 things missing.</b><span>The video marks a box (the Globex range) but the AI never added it, so the sweep and the target point at nothing. Nothing can be tested yet.</span></div>
+      <div class="verdict ok" id="verdict-ok" role="status" hidden><b>Ready to test.</b><span>Every step has what it needs. The real chart below shows it on 30 days of our gold data.</span></div>
+
+      <div class="pic">
+        <svg viewBox="0 0 720 330" role="img" aria-labelledby="svg-t">
+          <title id="svg-t">Sketch: a box from 18:00 to 19:00 New York, price pokes above the box high, the trade sells when the candle closes back inside, stop above the poke, target at the box low.</title>
+          <!-- time axis 17:00–23:00 New York: 100 px an hour from x=40 -->
+          <g fill="var(--ink-3)" font-size="11">
+            <text x="40" y="318">17:00</text><text x="140" y="318">18:00</text><text x="240" y="318">19:00</text>
+            <text x="340" y="318">20:00</text><text x="440" y="318">21:00</text><text x="540" y="318">22:00</text><text x="640" y="318">23:00 NY</text>
+          </g>
+          <line x1="40" y1="300" x2="700" y2="300" stroke="var(--rule-2)" stroke-width="1"/>
+
+          <!-- ① the box (Globex range 18:00–19:00) -->
+          <g id="box-ok" class="fade" opacity="0">
+            <rect x="140" y="140" width="100" height="70" fill="var(--box)" stroke="var(--accent)" stroke-width="1.5"/>
+            <line x1="240" y1="140" x2="700" y2="140" stroke="var(--accent)" stroke-width="1" stroke-dasharray="2 4"/>
+            <line x1="240" y1="210" x2="700" y2="210" stroke="var(--accent)" stroke-width="1" stroke-dasharray="2 4"/>
+            <text x="146" y="133" fill="var(--accent)" font-size="12" font-weight="600">box high</text>
+            <text x="146" y="226" fill="var(--accent)" font-size="12" font-weight="600">box low</text>
+          </g>
+          <g id="box-miss" class="fade">
+            <rect x="140" y="140" width="100" height="70" fill="none" stroke="var(--stop)" stroke-width="2" stroke-dasharray="6 5"/>
+            <text x="146" y="133" fill="var(--stop)" font-size="12" font-weight="600">missing box</text>
+          </g>
+          <g><circle cx="190" cy="175" r="11" fill="var(--s1)" stroke="var(--accent)" stroke-width="1.5"/><text x="190" y="179" text-anchor="middle" fill="var(--accent)" font-size="11" font-weight="700" font-family="Geist Mono, monospace">1</text></g>
+
+          <!-- price path: quiet inside the box, drifts up, pokes above the high, closes back inside, falls to the low -->
+          <polyline fill="none" stroke="var(--ink-2)" stroke-width="2" stroke-linejoin="round"
+            points="40,190 70,180 100,196 140,182 160,160 180,190 200,150 220,176 240,170 270,160 300,152 330,146 360,150"/>
+          <!-- the sweep candle: wick to 96, body closes back at 150 -->
+          <line x1="378" y1="96" x2="378" y2="156" stroke="var(--dn)" stroke-width="2"/>
+          <rect x="371" y="118" width="14" height="32" fill="var(--dn)"/>
+          <polyline fill="none" stroke="var(--ink-2)" stroke-width="2" stroke-linejoin="round"
+            points="392,152 420,166 450,160 480,184 510,190 540,206 560,212"/>
+          <g><circle cx="404" cy="112" r="11" fill="var(--s1)" stroke="var(--accent)" stroke-width="1.5"/><text x="404" y="116" text-anchor="middle" fill="var(--accent)" font-size="11" font-weight="700" font-family="Geist Mono, monospace">2</text></g>
+          <text x="420" y="116" fill="var(--ink)" font-size="12">pokes above the box high, closes back inside</text>
+
+          <!-- ③ entry, ④ stop, ⑤ target -->
+          <circle cx="386" cy="150" r="5" fill="var(--accent)"/>
+          <g><circle cx="362" cy="128" r="11" fill="var(--s1)" stroke="var(--accent)" stroke-width="1.5"/><text x="362" y="132" text-anchor="middle" fill="var(--accent)" font-size="11" font-weight="700" font-family="Geist Mono, monospace">3</text></g>
+          <line x1="371" y1="90" x2="700" y2="90" stroke="var(--stop)" stroke-width="1.5" stroke-dasharray="5 4"/>
+          <text x="610" y="84" fill="var(--stop)" font-size="12" font-weight="600">stop</text>
+          <g><circle cx="590" cy="80" r="11" fill="var(--s1)" stroke="var(--accent)" stroke-width="1.5"/><text x="590" y="84" text-anchor="middle" fill="var(--accent)" font-size="11" font-weight="700" font-family="Geist Mono, monospace">4</text></g>
+          <line id="tgt-ok" class="fade" opacity="0" x1="386" y1="210" x2="700" y2="210" stroke="var(--go)" stroke-width="2"/>
+          <line id="tgt-miss" class="fade" x1="386" y1="210" x2="700" y2="210" stroke="var(--stop)" stroke-width="2" stroke-dasharray="6 5"/>
+          <text x="610" y="232" id="tgt-word" fill="var(--stop)" font-size="12" font-weight="600">target ?</text>
+          <g><circle cx="590" cy="228" r="11" fill="var(--s1)" stroke="var(--accent)" stroke-width="1.5"/><text x="590" y="232" text-anchor="middle" fill="var(--accent)" font-size="11" font-weight="700" font-family="Geist Mono, monospace">5</text></g>
+          <text x="40" y="28" fill="var(--ink-2)" font-size="12">Gold · 1-minute candles · sell shown; a poke below the box low is the same rule as a buy</text>
+        </svg>
+      </div>
+
+      <p class="note swipe">On a phone, swipe the picture sideways to see the stop and the target.</p>
+      <p class="sub">The steps, in plain words</p>
+      <ol class="steps">
+        <li class="step bad" id="s1">
+          <span class="n">1</span>
+          <div class="t"><b>Mark the box</b><p>The high and low of 18:00–19:00 New York (the Globex range).</p>
+            <div class="tags" id="s1-tags"><span class="tag miss">missing: the AI didn't add it</span><span class="tag ours">time: our reading, video ▶ 5:30</span><button type="button" class="fix" data-fix>Add it for me</button></div>
+          </div>
+        </li>
+        <li class="step warn" id="s2">
+          <span class="n">2</span>
+          <div class="t"><b>Wait for a poke past the box</b><p>A 1-minute candle goes above the high (or below the low) and closes back inside. That side sets the trade: above = sell, below = buy.</p>
+            <div class="tags" id="s2-tags"><span class="tag miss">points at the missing box</span></div>
+          </div>
+        </li>
+        <li class="step">
+          <span class="n">3</span>
+          <div class="t"><b>Enter</b><p>At the close of that candle.</p><div class="tags"><span class="tag ours">our choice: the video doesn't say</span></div></div>
+        </li>
+        <li class="step">
+          <span class="n">4</span>
+          <div class="t"><b>Stop</b><p>Just beyond the tip of the poke (the other end of that candle).</p><div class="tags"><span class="tag ours">our choice: the video doesn't say</span></div></div>
+        </li>
+        <li class="step warn" id="s5">
+          <span class="n">5</span>
+          <div class="t"><b>Target</b><p>The other side of the box.</p><div class="tags" id="s5-tags"><span class="tag miss">points at the missing box</span></div></div>
+        </li>
+      </ol>
+
+      <p class="sub">The video also says (not in the rule yet)</p>
+      <ol class="steps">
+        <li class="step warn">
+          <span class="n">+</span>
+          <div class="t"><b>Wait for a strong rejection candle</b><p>A long wick at the level and an engulfing candle the other way before entering.</p>
+            <div class="tags"><button type="button" class="fix ghost">Add step: engulfing candle</button><span class="note">we have this piece</span></div>
+          </div>
+        </li>
+        <li class="step warn">
+          <span class="n">+</span>
+          <div class="t"><b>Yesterday's value area (VAH / VAL)</b><p>The video also trades the value area high and low of the day before.</p>
+            <div class="tags"><button type="button" class="fix ghost">Ask for this piece</button><span class="note">the builder has no value-area piece yet</span></div>
+          </div>
+        </li>
+      </ol>
+      <p class="note">Market (gold) is the AI's reading of the examples, video ▶ 1:28.</p>
+    </div>
+  </section>
+
+  <div class="next">
+    <section class="card" aria-labelledby="chart-h"><div class="cb">
+      <b id="chart-h">Then: the real chart</b>
+      <p class="m2" id="chart-txt">Appears as soon as the picture has no red: 3 example trades from 30 days of our data, with Play.</p>
+    </div></section>
+    <section class="card" aria-labelledby="tune-h"><div class="cb">
+      <b id="tune-h">Fine-tune (optional)</b>
+      <p class="m2">The dropdowns, folded away. Open them only to change a number, for example the box hours.</p>
+    </div></section>
+  </div>
+</div>
+
+<script>
+(function () {
+  var fixed = false;
+  function $(id) { return document.getElementById(id); }
+  function show(f) {
+    fixed = f;
+    $('v-ai').setAttribute('aria-pressed', String(!f));
+    $('v-fix').setAttribute('aria-pressed', String(f));
+    $('verdict-bad').hidden = f; $('verdict-ok').hidden = !f;
+    $('box-ok').setAttribute('opacity', f ? '1' : '0'); $('box-miss').setAttribute('opacity', f ? '0' : '1');
+    $('tgt-ok').setAttribute('opacity', f ? '1' : '0'); $('tgt-miss').setAttribute('opacity', f ? '0' : '1');
+    $('tgt-word').textContent = f ? 'target' : 'target ?';
+    $('tgt-word').setAttribute('fill', f ? 'var(--go)' : 'var(--stop)');
+    $('s1').className = f ? 'step' : 'step bad';
+    $('s2').className = f ? 'step' : 'step warn';
+    $('s5').className = f ? 'step' : 'step warn';
+    $('s1-tags').innerHTML = f ? '<span class="tag ours">added for you: our reading of the video ▶ 5:30</span>'
+      : '<span class="tag miss">missing: the AI didn\'t add it</span><span class="tag ours">time: our reading, video ▶ 5:30</span><button type="button" class="fix" data-fix>Add it for me</button>';
+    $('s2-tags').innerHTML = f ? '<span class="tag video">from the video</span>' : '<span class="tag miss">points at the missing box</span>';
+    $('s5-tags').innerHTML = f ? '<span class="tag ours">our reading of the video</span>' : '<span class="tag miss">points at the missing box</span>';
+    $('chart-txt').textContent = f ? 'Now drawn: 3 example trades from 30 days of our data, with Play (the chart that is live today).'
+      : 'Appears as soon as the picture has no red: 3 example trades from 30 days of our data, with Play.';
+  }
+  $('v-ai').onclick = function () { show(false); };
+  $('v-fix').onclick = function () { show(true); };
+  document.addEventListener('click', function (e) { if (e.target.closest('[data-fix]')) show(true); });
+})();
+</script>
