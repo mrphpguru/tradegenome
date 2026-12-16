@@ -1090,6 +1090,8 @@ function openMenu() {
     `<button type="button" class="msrow" data-act="pf"><span>◉ Positions · all markets</span><small>${esc(pf || "—")}</small></button>` +
     `<button type="button" class="msrow" data-act="live"><span>${S.mode === "live" ? "⏪ Replay a day" : "● Back to Live"}</span><small>${S.mode === "live" ? "calendar" : ""}</small></button>` +
     `<a class="msrow" href="${AppLinks.home()}"><span>⌂ Home</span><small>every market, strategy and doc</small></a>` +
+    // the phone has no rail, so its sun / moon lives here (owner 16 Dec 2026: "how can I switch to dark mode")
+    (typeof TG !== "undefined" ? `<button type="button" class="msrow" data-act="theme"><span>${TG.theme() === "dark" ? "☀ Light mode" : "☾ Dark mode"}</span><small>every page on this device</small></button>` : "") +
     `<div class="msinfo"><b>Feed</b> · ${esc($("feed").textContent)}${$("tickpill").hidden ? "" : " · " + esc($("tickpill").textContent)}` +
     `${line ? "\n" + esc(line) : ""}${fi && fi !== "—" ? "\n" + esc(fi.slice(0, 600)) : ""}</div>`;
   sheet("menusheet", true);
@@ -1120,6 +1122,7 @@ function initCommandBar() {
     if (!b) return;
     sheet(null, false);
     if (b.dataset.act === "pf") openDrawer("drawer-pf");
+    if (b.dataset.act === "theme") { TG.setTheme(TG.theme() === "dark" ? "light" : "dark"); }
     if (b.dataset.act === "live") (S.mode === "live" ? $("modeReplay") : $("modeLive")).click();
   };
   // a sheet opened by a press-and-hold must not close on that same finger's release (its click lands on the backdrop)

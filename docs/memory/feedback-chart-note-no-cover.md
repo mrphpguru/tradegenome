@@ -25,3 +25,5 @@ see-through card (`--accent-bg`, 12% alpha) centred over the candles, and the �
   the live copy and a page reload; no viewer restart.
 - 16 Dec: a `?show=` link whose alert is not in the history must try `alertFocus` once only (`fromLink` cleared in
   `loadAlerts`); before, the note came back every 10 s even after ✕.
+- 16 Dec: never run a theme token through `TH.c()` (it flips near-greys for light mode and is only for fixed dark
+  colours); Story chips use the `s1` panel colour. The phone switches theme from the ☰ menu (`data-act="theme"`).

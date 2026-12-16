@@ -3,8 +3,9 @@
 // comes from and every move, R levels, steps, the rule's checks, facts); this file only draws and explains it, and in
 // Replay only what had happened by the replay time. Display only: it never works anything out about the market.
 const Story = (() => {
-  const C = { line: PAL.k("chart-yellow"), touch: PAL.k("chart-yellow"), brk: PAL.k("chart-pink"), ema: PAL.k("chart-violet"), entry: PAL.k("ink"), sl: PAL.k("dn"), r: PAL.k("up"),
-    now: PAL.k("chart-sky"), exit: PAL.k("chart-sky"), sel: PAL.k("accent") };
+  // read at use (PAL.live), so a dark / light switch recolours the story without a reload (owner 16 Dec 2026)
+  const C = PAL.live({ line: "@chart-yellow", touch: "@chart-yellow", brk: "@chart-pink", ema: "@chart-violet", entry: "@ink", sl: "@dn", r: "@up",
+    now: "@chart-sky", exit: "@chart-sky", sel: "@accent" });
   const LAYERS = [["setup", "Setup"], ["ema", "EMA"], ["trade", "Entry & SL"], ["r", "Targets"], ["steps", "Steps"]];
   const layerName = (k) => {  // the layer's name in the story's own terms (a trendline's line and break, EMA5's gaps…)
     const s = st && st.story;
@@ -21,7 +22,6 @@ const Story = (() => {
   const opt = { load: null, public: false };
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const hm = (ms) => new Date(ms + 19800000).toISOString().slice(11, 16);
-  const col = (c) => (typeof TH !== "undefined" ? TH.c(c) : c);
   const seen = (ms) => ms != null && ms / 1000 <= S.asOf + 60;  // in Replay: only what had happened by the replay time
 
   // doc 102: the steps seen so far, and the phase of the last one (the "now" of the story, live or in Replay)
@@ -264,7 +264,7 @@ const Story = (() => {
       s.steps.forEach((x, i) => {  // the steps the drawing does not already name: the R steps, trail moves and the result
         if (["Now", "Setup ready", "In the trade", "Return candle", "Would be ready (near miss)", "Would be in the trade", "CHoCH", "Setup · place the limit"].includes(x.step)) return;
         const pos = x.step === "Setup ready" ? (short ? "aboveBar" : "belowBar") : (short ? "belowBar" : "aboveBar");
-        add(x.at || x.ms, pos, i === st.sel ? C.sel : x.step === "Result" ? C.exit : /R reached|Trail/.test(x.step) ? C.r : x.step === "In the trade" ? col(C.entry) : C.brk,
+        add(x.at || x.ms, pos, i === st.sel ? C.sel : x.step === "Result" ? C.exit : /R reached|Trail/.test(x.step) ? C.r : x.step === "In the trade" ? C.entry : C.brk,
           x.step === "Setup ready" ? "arrowDown" : "circle", x.step === "Setup ready" ? "Setup" : x.step === "In the trade" ? "Entry" : x.step.replace(" reached", ""),
           `${hm(x.at || x.ms)} IST · ${x.step}: ${x.text}`);
       });
@@ -279,7 +279,7 @@ const Story = (() => {
       lineVisible: !s.numbered, title: s.numbered ? "" : title }));
     if (st.layers.has("trade")) {
       const e = s.levels.find((l) => l.kind === "entry");
-      if (e && seen(e.from_ms)) add(e.price, col(C.entry), "Entry");
+      if (e && seen(e.from_ms)) add(e.price, C.entry, "Entry");
       const now = s.now && seen(s.now.ms) ? s.now : null;
       const last = [...s.path].reverse().find((p) => seen(p.from_ms));
       if (last) add(last.price, C.sl, now ? "SL now" : "SL", 2);
@@ -297,7 +297,6 @@ const Story = (() => {
     const span = (a, b) => a !== null && (b === null ? paneW : b) >= 0 && a <= paneW;
     ctx.save();
     ctx.font = "600 11px Geist, Inter, Segoe UI, sans-serif"; ctx.textBaseline = "middle";
-    const light = typeof TH !== "undefined" && TH.light && TH.light();
     // a label in a chip; `left` = it ends at x (sits left of the point), so it never covers the candles after it
     const placed = [];  // labels already drawn: a new one moves up / down until it overlaps none
     const label = (text, x, y, color, above = true, left = false) => {
@@ -306,13 +305,26 @@ const Story = (() => {
       let yy = Math.max(10, Math.min(above ? y - 13 : y + 13, (paneH || 9999) - 10));  // never cut at the top or bottom
       for (const dy of [0, 18, -18, 36, -36, 54, -54, 72]) {
         const t = yy + dy;
-        if (!placed.some((r) => xx < r.x + r.w && xx + w > r.x && t - 8 < r.y + 16 && t + 8 > r.y)) { yy = t; break; }
+        if (!placed.some((r) => xx < r.x + r.w && xx + w > r.x && t - 8 < r.y + r.h && t + 8 > r.y)) { yy = t; break; }
       }
       placed.push({ x: xx, y: yy - 8, w, h: 16 });
-      ctx.fillStyle = light ? PAL.a("ink", 0.9) : PAL.a("bg", 0.82); ctx.fillRect(xx, yy - 8, w, 16);
+      // the chip is the chart's own panel colour in both themes, so the token text reads on it (owner 16 Dec: in light
+      // mode the chips were near-black with dark text, unreadable)
+      ctx.fillStyle = PAL.a("s1", 0.94); ctx.fillRect(xx, yy - 8, w, 16);
       ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.strokeRect(xx + 0.5, yy - 7.5, w - 1, 15);
       ctx.fillStyle = color; ctx.fillText(text, xx + 5, yy);
     };
+    // a step's numbered dot (drawn last): where it sits, so the labels are placed clear of it (owner 16 Dec 2026: labels
+    // were covered by the dots and by each other on a phone)
+    const stepSec = (TFS.find(([n]) => n === S.tf) || [0, 60])[1] * 1000;
+    const dotAt = (x) => {
+      if (x.price == null) return null;
+      const t = x.at || x.ms, x0 = xs(t), py = Y(x.price);
+      if (x0 === null || py === null) return null;
+      const cx = x0 + Math.max(4, (xs(t + stepSec) || x0 + 8) - x0) / 2;
+      return onX(cx) ? [cx, x.pos === "above" ? py - 16 : py + 16] : null;
+    };
+    if (s.numbered) for (const x of seenSteps()) { const d = dotAt(x); if (d) placed.push({ x: d[0] - 11, y: d[1] - 11, w: 22, h: 22 }); }
     if (st.layers.has("ema") && s.series[0]) {  // EMA200: the trend the rule needs every close to be on the right side of
       const pts = s.series[0].points.filter(([ms]) => seen(ms)).map(([ms, v]) => [xs(ms - s.tf_ms), Y(v)]).filter(([x, y]) => x !== null && y !== null);
       if (pts.length > 1) {
@@ -354,7 +366,7 @@ const Story = (() => {
         ctx.fillStyle = dc; ctx.fill();
         ctx.strokeStyle = PAL.k("s1"); ctx.lineWidth = 1.5; ctx.stroke();
         if (num) { ctx.fillStyle = PAL.k("s1"); ctx.fillText(n, x - ctx.measureText(n).width / 2, y + 0.5); }  // the point's number inside its dot
-        else label(wick ? "wick, no close" : t.label, x - 12, y, wick || under ? col(PAL.k("ink-2")) : PAL.k("hold"), t.pos !== "below");
+        else label(wick ? "wick, no close" : t.label, x - 12, y, wick || under ? PAL.k("ink-2") : PAL.k("hold"), t.pos !== "below");
         tip(x - 9, y - 9, 18, 18, t.tip);
       }
       for (const b of s.boxes || []) {  // a zone the setup trades from (FVG after CHoCH: the 3M fair value gap)
@@ -401,9 +413,9 @@ const Story = (() => {
       if (en && seen(en.from_ms)) {
         const x1 = xs(en.from_ms), x2 = xs(clip(en.to_ms)), y = Y(en.price);
         if (x1 !== null && y !== null && span(x1, x2)) {
-          ctx.strokeStyle = col(en.pending ? PAL.k("hold") : C.entry); ctx.lineWidth = 2; ctx.setLineDash(en.pending ? [8, 5] : []);  // doc 102: a limit not filled is dashed
+          ctx.strokeStyle = en.pending ? PAL.k("hold") : C.entry; ctx.lineWidth = 2; ctx.setLineDash(en.pending ? [8, 5] : []);  // doc 102: a limit not filled is dashed
           ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2 === null ? paneW : x2, y); ctx.stroke(); ctx.setLineDash([]);
-          label(en.label, x1, y + 13, col(C.entry), true, true);
+          label(en.label, x1, y + 13, C.entry, true, true);
           tip(x1, y - 5, Math.max((x2 || paneW) - x1, 12), 10, en.tip);
         }
       }
@@ -453,15 +465,14 @@ const Story = (() => {
       }
     }
     if (s.numbered) {  // doc 102: every step a numbered mark on its candle; Simple labels only the current phase's
-      const cur = curStep(), sec = TFS.find(([n]) => n === S.tf)[1] * 1000;
+      const cur = curStep();
       for (const x of seenSteps()) {
-        if (x.price == null) continue;
-        const t = x.at || x.ms, cx = xs(t) === null ? null : xs(t) + Math.max(4, (xs(t + sec) || xs(t) + 8) - xs(t)) / 2, py = Y(x.price);
-        if (cx === null || py === null) continue;
-        if (!onX(cx)) continue;
+        const d = dotAt(x);
+        if (!d) continue;
+        const t = x.at || x.ms, [cx, yy] = d;
         // owner 6 Dec 2026 ("where is point 1 2 3?"): every step keeps its number on its candle; Simple only dims the
         // other phases' marks (they were 4 px dots without a number, so a finished story showed its last phase only)
-        const yy = x.pos === "above" ? py - 16 : py + 16, dim = st.simple && cur && x.phase !== cur.phase && st.sel !== s.steps.indexOf(x);
+        const dim = st.simple && cur && x.phase !== cur.phase && st.sel !== s.steps.indexOf(x);
         const c = x.ring ? PAL.k("hold") : x.phase === "forming" ? PAL.k("chart-violet") : x.phase === "setup" ? PAL.k("chart-pink") : PAL.k("ink-2");
         ctx.globalAlpha = dim ? 0.7 : 1;
         ctx.beginPath(); ctx.arc(cx, yy, 9, 0, 2 * Math.PI); ctx.fillStyle = c; ctx.fill();
