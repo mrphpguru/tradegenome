@@ -107,7 +107,7 @@ FCR break, EMA5 near, EMA 5/9 hammer, EMA20 reclaim 5M, Trend Rider, gold up-mov
 - 11 Dec: **Asia sweep FVG 5M** (doc 112) on paper for gold.
 - 13 Dec: **Strategy Truth Lab public at https://thetradegenome.com** (doc 111 §10), Telegram channel; backtest queue (doc 113).
 - 14 Dec: grade study of every live strategy × market; Story "Why it hit the SL / TP" box (doc 102 §7); rule blocks (SB-3) with Test now and paper for block rules; strategy builder skeleton (mockup 117); restart the charts from the admin panel (mockup 116).
-- 15 Dec: India + MCX charges for every segment and broker (Zerodha standard, doc 104 §2) with a monthly check; day limits and the candle pair piece in the rule format.
+- 15 Dec: India + MCX + equity charges for every segment and broker (Zerodha standard, brokers differ only in brokerage; doc 104 §2) with a monthly check (timer `tradegenome-charges-watch`); day limits and the candle pair piece in the rule format; builder shows the video transcript and "Ask for this piece"; NIFTY 50 as a private Test now market.
 - 6 Dec: docs organised: this page, `README.md`, `docs/INDEX.md`; stale to-do / hand-over / scratch files moved to `docs/archive/`.
 
 ---

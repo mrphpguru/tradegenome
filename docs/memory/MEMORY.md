@@ -117,3 +117,4 @@ File format: frontmatter `name` (kebab slug) / `description` (one line) / `metad
 - [Truth Lab](truth-lab.md) — RULE 11 Dec (owner): public strategy-test site (doc 111) is education only: no recommendations, no live public signals, no paid alerts/automation for others; visitors never on the T40
 - [Public site on Hetzner](public-site-hetzner.md) — thetradegenome.com Lab: git checkout, update.sh only, T40 pushes lab files; owner 12 Dec
 - [Grade every strategy](feedback-grade-every-strategy.md) — THUMB RULE 10 Dec: every live strategy × market has a grade study (recipe or dated 'studied' line) the day it goes live; page table + drift alert follow; test enforces
+- [Strategy builder direction](strategy-builder-direction.md) — owner 14–16 Dec: ONE general builder, crypto first then India pack + options, other users on our data, go slow (review each piece), NIFTY private, Zerodha charges

@@ -1,0 +1,25 @@
+---
+name: strategy-builder-direction
+description: Owner's direction for the general strategy builder (14-16 Dec 2026): scope, order, limits
+metadata:
+  type: project
+---
+- 14 Dec 2026 (owner): stop one block per video. Build ONE general, user-friendly way to create, change / optimise
+  and test most strategies. Mockup 117 (`docs/AiBot/TradeGenomeSentinel/mockups/117_strategy_builder_mockup.html`):
+  Build, India pack with options, Optimise (optimise only on dev months, never the sealed 2 months).
+- Order: crypto (CoinDCX) first; India pack (NIFTY, MCX, options as the trade instrument; options can NOT be left
+  out) after. Other users will build too and see results on OUR collected data, with no broker.
+- Go slow: skeleton → owner review → next piece. "No coding" until he says go in words; he said go for the skeleton
+  (14 Dec) and for candle pair, transcript, Ask for this piece, NIFTY private tests, day limits, charges (15 Dec).
+- Not yet (needs his go): chart preview, templates from the SB-3 blocks, optimise, India pack UI, user accounts.
+- Live engines (asiabo, asiafvg, emabuy, ema5, trend200, fvg, newsbr, rsi5232) stay as they are; one moves to the
+  builder only after trade-for-trade parity + his yes. Fit check 14 Dec: ngfvg (cancel-if), trend200 (trendline),
+  newsbr (news time + bracket) need small general pieces.
+- 15 Dec (owner): NIFTY tests on our data are fine PRIVATELY: TradeGenome is first for his own trading; only
+  free-to-publish things go public, decided at launch. Licence questions (Fyers terms, NSE feed) wait for the lawyer.
+- Charges (15 Dec): Zerodha's published rates for every broker; only brokerage differs (Kotak 10, Fyers 20, other 20).
+- Open: paper → live gate (30 paper trades within the backtest range?).
+
+**Why:** one general builder scales to many strategies and users; per-video blocks dead-ended.
+**How to apply:** extend `StrategyBuilder` / SB-3 blocks / `ir_eval`; a missing piece is asked for ("Ask for this
+piece") and built as a general block, never a one-off; check START_HERE "Where we are" first.
