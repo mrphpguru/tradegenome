@@ -6,6 +6,9 @@ use App\Domain\PublicLab\Actions\SaveBuiltRule;
 use App\Domain\PublicLab\Enums\LabDraftStatus;
 use App\Domain\PublicLab\Models\LabRuleDraft;
 use App\Domain\PublicLab\Models\RulePieceRequest;
+use App\Domain\PublicLab\Services\BuilderJobs;
+use App\Livewire\Admin\BuilderChart;
+use App\Livewire\Admin\BuilderVideo;
 use App\Livewire\Admin\StrategyBuilder;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -142,5 +145,92 @@ class StrategyBuilderTest extends TestCase
         $id = RulePieceRequest::first()->id;
         $this->artisan('lab:pieces', ['action' => 'added', 'id' => $id, 'block' => 'candle_pair'])->assertSuccessful();
         $this->assertSame('added', RulePieceRequest::find($id)->status);
+    }
+
+    private function fakeJobs(): BuilderJobs
+    {
+        $fake = new class extends BuilderJobs
+        {
+            public array $pushed = [];
+
+            public array $answers = [];
+
+            protected function push(array $job): ?string
+            {
+                $job['id'] = 'j'.count($this->pushed);
+                $this->pushed[] = $job;
+
+                return $job['id'];
+            }
+
+            public function result(string $id): ?array
+            {
+                return $this->answers[$id] ?? null;
+            }
+        };
+        $this->app->instance(BuilderJobs::class, $fake);
+
+        return $fake;
+    }
+
+    public function test_a_video_link_is_read_by_sentinel_and_its_draft_opens_in_the_builder(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $jobs = $this->fakeJobs();
+        $box = Livewire::actingAs($owner)->test(BuilderVideo::class)
+            ->assertSee('5 of 5 left today')
+            ->set('url', 'https://example.com/clip')->call('read')
+            ->assertSee('That is not a YouTube video link.')
+            ->set('url', 'https://youtu.be/CuIcWFIrtRM?si=abc')->call('read')
+            ->assertSee('Reading the video');
+        $this->assertSame(['kind' => 'video', 'user' => $owner->id, 'url' => 'https://www.youtube.com/watch?v=CuIcWFIrtRM', 'id' => 'j0'], $jobs->pushed[0]);
+
+        $jobs->answers['j0'] = ['ok' => null, 'status' => 'reading'];
+        $box->call('tick')->assertNoRedirect();
+        $jobs->answers['j0'] = ['ok' => true, 'draft_id' => 42];
+        $box->call('tick')->assertRedirect(route('system.strategy-builder', ['draft' => 42]));
+        $this->assertSame('CuIcWFIrtRM', BuilderVideo::youtubeId('https://www.youtube.com/watch?feature=x&v=CuIcWFIrtRM'));
+        $this->actingAs($owner)->get('/admin/system/strategy-builder')->assertSee('Start from a video')->assertSee('On the chart');
+    }
+
+    public function test_the_chart_is_asked_after_a_change_and_shows_the_examples_or_the_step_no_day_passed(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $jobs = $this->fakeJobs();
+        $ir = RuleBlocksTest::londonPullback();
+        $chart = Livewire::actingAs($owner)->test(BuilderChart::class, ['ir' => $ir])
+            ->set('due', 1.0)->call('tick');
+        $this->assertSame('preview', $jobs->pushed[0]['kind']);
+        $this->assertSame($ir, $jobs->pushed[0]['ir']);
+
+        $jobs->answers['j0'] = ['ok' => true, 'setups' => 7, 'wins' => 3, 'net_r' => 2.5, 'days' => 30,
+            'examples' => [['r' => 2.1, 'side' => 'long', 'entry_ms' => 1765800000000, 'story' => ['steps' => []], 'bars' => [[1765800000000, 1, 2, 0.5, 1.5]]]]];
+        $chart->call('tick')->assertDispatched('builder-preview')->assertSee('7 setups')->assertSee('Win +2.1 R');
+
+        $ir['target']['params']['r'] = 3;
+        $chart->dispatch('builder-rule', ir: $ir)->set('due', 1.0)->call('tick');
+        $this->assertSame(3, $jobs->pushed[1]['ir']['target']['params']['r']);
+        $chart->dispatch('builder-rule', ir: RuleBlocksTest::londonPullback());  // changed again before the answer came
+        $jobs->answers['j1'] = ['ok' => true, 'setups' => 0, 'wins' => 0, 'net_r' => 0, 'days' => 30, 'stuck_at' => 1, 'examples' => []];
+        $chart->call('tick')->assertSee('7 setups')->assertDontSee('no day got past');  // an answer for an older rule is not shown
+        $chart->set('due', 1.0)->call('tick');
+        $jobs->answers['j2'] = ['ok' => true, 'setups' => 0, 'wins' => 0, 'net_r' => 0, 'days' => 30, 'stuck_at' => 1, 'examples' => []];
+        $chart->call('tick')->assertSee('no day got past')->assertSee('Step 2');
+    }
+
+    public function test_each_plain_words_line_says_if_it_is_from_the_video_or_our_choice(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $ir = RuleBlocksTest::londonPullback();
+        $d = LabRuleDraft::create(['source_url' => 'https://www.youtube.com/watch?v=CuIcWFIrtRM', 'model' => 'gemini-flash-latest',
+            'file_hash' => 'h1', 'summary' => 'x', 'raw' => json_encode(['ir' => $ir]), 'ir' => $ir, 'status' => LabDraftStatus::Pending,
+            'marks' => ['target' => '3:56', 'stop' => '4:24'], 'choices' => [['at' => 'setup[0].window.from', 'question' => 'When does it start?']],
+            'errors' => [], 'not_fitting' => []]);
+
+        Livewire::actingAs($owner)->test(StrategyBuilder::class, ['draftId' => $d->id])
+            ->assertSee('from the video 3:56')->assertSee('watch?v=CuIcWFIrtRM&amp;t=236', false)
+            ->assertSee('our choice: the video is vague')
+            ->set('ir.stop.params.offset_pts', 5)
+            ->assertSee('changed from the video')->assertDontSee('from the video 4:24');
     }
 }

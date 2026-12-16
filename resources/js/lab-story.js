@@ -256,8 +256,8 @@ ${i.challenge ? `<a class="lab-btn" href="${esc(i.challenge)}">🕹 Would you ta
     },
     hideEnd() {
         const s = el('lab-end'); if (s) s.hidden = true;
-        el('lab-details').classList.remove('lit');
-        el('lab-point').hidden = true;
+        el('lab-details')?.classList.remove('lit');
+        const p = el('lab-point'); if (p) p.hidden = true;
     },
     open() {
         if (!this.ready()) return;
@@ -328,17 +328,15 @@ function tips(e) {
     if (b) { tip.textContent = b.tip; tip.style.left = Math.min(x + 12, r.width - 260) + 'px'; tip.style.top = (y + 14) + 'px'; }
 }
 
-async function boot() {
-    const page = document.querySelector('[data-lab-trade]');
-    if (!page) return;
-    wrap = el('chartwrap');
-    const res = await fetch(page.dataset.replay, { headers: { Accept: 'application/json' } });
-    const data = res.ok ? await res.json() : null;
-    if (!data || !data.story || !(data.bars || []).length) { el('lab-cover').textContent = 'This replay is not available.'; return; }
-    m1 = data.bars.map(([ms, o, h, l, c]) => ({ t: ms / 1000, ct: ms / 1000 + 60, o: +o, h: +h, l: +l, c: +c }));
+// the replay's 1M bars become the day (every timeframe is built from them)
+function setBars(rows) {
+    m1 = rows.map(([ms, o, h, l, c]) => ({ t: ms / 1000, ct: ms / 1000 + 60, o: +o, h: +h, l: +l, c: +c }));
     S.day = { bars: Object.fromEntries(TFS.map(([n]) => [n, bars(n)])), source: 'replay' };
     S.asOf = m1[0].t;
+}
 
+function makeChart() {
+    wrap = el('chartwrap');
     chart = createChart(el('chart'), { autoSize: true, crosshair: { mode: 0 } });
     candles = chart.addSeries(CandlestickSeries, { priceLineVisible: false, lastValueVisible: true });
     markers = createSeriesMarkers(candles, []);
@@ -349,17 +347,75 @@ async function boot() {
     new MutationObserver(theme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     wrap.addEventListener('mousemove', tips);
     wrap.addEventListener('mouseleave', () => { el('lab-tip').hidden = true; });
-
-    const own = TFS.find(([, sec]) => sec * 1000 === data.tf_ms);
-    if (own) { const tfs = el('lab-tfs'), b = tfs.querySelector(`[data-tf="${own[0]}"]`); if (b) { tfs.prepend(b); b.title = "The strategy's own timeframe"; } }
     el('play').onclick = play;
     document.querySelectorAll('[data-tf]').forEach((b) => { b.onclick = () => selectTf(b.dataset.tf); });
-    document.querySelectorAll('[data-choice]').forEach((b) => { b.onclick = () => game.answer(b.dataset.choice); });
     el('speed').onclick = () => {
         const b = el('speed'), next = { 1: '4', 4: '16', 16: '1' }[b.value];
         b.value = next; b.textContent = { 1: '0.5×', 4: '1×', 16: '3×' }[next];
         if (S.timer) { stop(); play(); }
     };
+}
+
+// the strategy's own timeframe first among the buttons, and the chart on it
+function ownTf(tfMs, use = false) {
+    const own = TFS.find(([, sec]) => sec * 1000 === tfMs);
+    if (!own) return;
+    const tfs = el('lab-tfs'), b = tfs && tfs.querySelector(`[data-tf="${own[0]}"]`);
+    if (b) { tfs.prepend(b); b.title = "The strategy's own timeframe"; }
+    if (use) S.tf = own[0];
+}
+
+// The strategy builder (SB-3 §4f, owner 16 Dec 2026: "visualise the strategy in the chart while building it"): the
+// same host draws up to three examples of the rule on screen, sent by the page (Livewire event builder-preview); an
+// example button shows another (builder-example), a step's "Show" frames that step (builder-step)
+const builder = {
+    examples: [], at: 0, run: 0,
+    async show(i) {
+        const run = ++this.run, data = this.examples[i], cover = el('lab-cover');
+        this.at = i;
+        document.querySelectorAll('[data-example]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.example === i)));
+        if (S.timer) stop();
+        if (!data || !data.story || !(data.bars || []).length) {
+            cover.hidden = false; cover.textContent = 'No example to draw for this rule yet.';
+            return;
+        }
+        setBars(data.bars);
+        ownTf(data.story.tf_ms, true);
+        Story.setup({ public: true, load: async () => data.story });
+        await Story.open(`builder-${run}`);
+        if (run !== this.run) return;
+        S.asOf = m1[m1.length - 1].ct;
+        render();
+        Story.frame(true);
+        cover.hidden = true;
+    },
+    step(i) {
+        const b = document.querySelector(`#storypanel .ststep[data-i="${i}"]`);
+        if (b) b.click();
+    },
+};
+
+function bootBuilder() {
+    if (chart && document.body.contains(el('chart'))) return;
+    makeChart();
+    if (builder.on) return;
+    builder.on = true;
+    window.addEventListener('builder-preview', (e) => { builder.examples = (e.detail && e.detail.examples) || []; builder.show(0); });
+    window.addEventListener('builder-example', (e) => builder.show(+e.detail.i));
+    window.addEventListener('builder-step', (e) => builder.step(+e.detail.i));
+}
+
+async function boot() {
+    if (document.querySelector('[data-builder-chart]')) { bootBuilder(); return; }
+    const page = document.querySelector('[data-lab-trade]');
+    if (!page) return;
+    const res = await fetch(page.dataset.replay, { headers: { Accept: 'application/json' } });
+    const data = res.ok ? await res.json() : null;
+    if (!data || !data.story || !(data.bars || []).length) { el('lab-cover').textContent = 'This replay is not available.'; return; }
+    setBars(data.bars);
+    makeChart();
+    ownTf(data.tf_ms);
+    document.querySelectorAll('[data-choice]').forEach((b) => { b.onclick = () => game.answer(b.dataset.choice); });
 
     card.data = data;
     card.info = JSON.parse(page.dataset.card || '{}');
@@ -397,3 +453,4 @@ async function boot() {
 }
 
 document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', boot) : boot();
+document.addEventListener('livewire:navigated', () => { if (document.querySelector('[data-builder-chart]')) bootBuilder(); });

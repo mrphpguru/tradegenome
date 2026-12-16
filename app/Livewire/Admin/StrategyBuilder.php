@@ -18,7 +18,8 @@ use Throwable;
 /**
  * The strategy builder skeleton (mockup 117, crypto first): a rule made from the existing rule blocks (SB-3,
  * contracts/strategy_vocabulary.json) with dropdowns and numbers, its plain words and checks shown as it is built,
- * saved as a rule draft for the usual Approve → Test now → Paper flow. No new grammar, no chart preview yet.
+ * saved as a rule draft for the usual Approve → Test now → Paper flow. SB-3 §4f (16 Dec 2026): the rule's examples on
+ * the chart beside it (Sentinel's builder job, about 2 s after a change) and a new draft straight from a video link.
  */
 #[Layout('components.app-layout')]
 class StrategyBuilder extends Component
@@ -41,6 +42,9 @@ class StrategyBuilder extends Component
     public bool $autoKey = true;
 
     public string $missing = '';
+
+    /** The rule the chart beside the form was last told about (BuilderChart, SB-3 §4f). */
+    public ?string $sentHash = null;
 
     public function mount(): void
     {
@@ -74,6 +78,47 @@ class StrategyBuilder extends Component
         if (str_starts_with($property, 'ir')) {
             $this->normalize();
         }
+    }
+
+    /**
+     * Where each plain-words line comes from, for a draft read from a video: 'video' (with its moment), 'choice' (the
+     * AI's reading where the video is vague), 'changed' (no longer what the AI read from the video) or 'ours'.
+     *
+     * @return array<string, array{kind: string, at?: string, url?: string, note?: string}>
+     */
+    private function origins(?LabRuleDraft $draft): array
+    {
+        if ($draft === null || ! $draft->source_url || $draft->model === 'builder') {
+            return [];
+        }
+        $ai = json_decode((string) $draft->raw, true)['ir'] ?? $draft->ir;
+        $marks = (array) $draft->marks;
+        $out = [];
+        $parts = ['market' => null, 'entry' => 'entry', 'stop' => 'stop', 'target' => 'target'];
+        foreach ($this->ir['setup'] as $i => $step) {
+            $parts["setup{$i}"] = "setup[{$i}]";
+        }
+        foreach ($parts as $line => $path) {
+            $now = $path === null ? [$this->ir['market'], $this->ir['tf'], $this->ir['days'], $this->ir['max_trades_per_day'] ?? 1]
+                : data_get($this->ir, str_replace(['[', ']'], ['.', ''], $path));
+            $was = $path === null ? [$ai['market'] ?? null, $ai['tf'] ?? null, $ai['days'] ?? null, $ai['max_trades_per_day'] ?? 1]
+                : data_get($ai, str_replace(['[', ']'], ['.', ''], $path));
+            $choice = collect((array) $draft->choices)->first(fn ($c) => $path !== null && str_starts_with((string) ($c['at'] ?? ''), $path));
+            $at = $path !== null ? ($marks[$path] ?? null) : null;
+            $out[$line] = match (true) {
+                $now != $was => ['kind' => 'changed'],
+                $choice !== null => ['kind' => 'choice', 'note' => (string) ($choice['question'] ?? '')],
+                $at !== null => ['kind' => 'video', 'at' => $at, 'url' => $draft->source_url.(str_contains($draft->source_url, '?') ? '&' : '?').'t='.self::seconds($at)],
+                default => ['kind' => 'ours'],
+            };
+        }
+
+        return $out;
+    }
+
+    private static function seconds(string $at): int
+    {
+        return array_reduce(explode(':', $at), fn ($s, $p) => $s * 60 + (int) $p, 0);
     }
 
     public function addStep(string $block, Vocabulary $vocabulary): void
@@ -195,6 +240,10 @@ class StrategyBuilder extends Component
 
     public function render(Vocabulary $vocabulary, IrValidator $validator, IrRenderer $renderer)
     {
+        if (($hash = md5((string) json_encode($this->ir))) !== $this->sentHash) {
+            $this->sentHash = $hash;
+            $this->dispatch('builder-rule', ir: $this->ir)->to(BuilderChart::class);
+        }
         $errors = $validator->validate($this->ir);
         try {
             $lines = $renderer->lines($this->ir);
@@ -212,7 +261,8 @@ class StrategyBuilder extends Component
             'zones' => self::ZONES,
             'checks' => array_map([$this, 'plainError'], $errors),
             'lines' => $lines,
-            'draft' => $this->draftId ? LabRuleDraft::find($this->draftId) : null,
+            'draft' => $draft = ($this->draftId ? LabRuleDraft::find($this->draftId) : null),
+            'origins' => $this->origins($draft),
             'drafts' => LabRuleDraft::query()->whereNotNull('ir')->latest('id')->limit(20)->get(['id', 'summary', 'status', 'ir']),
             'asked' => RulePieceRequest::query()->latest('id')->limit(30)->get(),
             'refs' => fn (int $before, array $needs = [], bool $whole = true) => $this->refOptions($blocks, $before, $needs, $whole),

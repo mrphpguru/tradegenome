@@ -419,7 +419,14 @@ def _ema_day(D: Day, tf: int, period: int) -> tuple[list, dict]:
         em = ema5.ema(bars, 2.0 / (period + 1)) if bars else []
         rows = [(t, c, float(e)) for (t, c), e in zip(bars, em)]
         D.cache[k] = (rows, {t: i for i, (t, _, _) in enumerate(rows)})
+        D.cache[k + ("tr",)] = [0.0] + [max(c[1] - c[2], abs(c[1] - p[3]), abs(c[2] - p[3])) for (_, p), (_, c) in zip(bars, bars[1:])]
     return D.cache[k]
+
+
+def _ema_atr(D: Day, tf: int, period: int, j: int, n: int = 14) -> float | None:
+    """ATR(14) of the closed candles before row j: the mean true range, as atr() (coach/inputs._trs), from the day's cache."""
+    tr = D.cache[(tf, period, "tr")][max(1, j - n):j]
+    return sum(tr) / n if len(tr) == n else None
 
 
 def _side(c, e: float) -> int:
@@ -447,7 +454,7 @@ def _ema_filters(D: Day, p: dict, tf: int, period: int, t1: int, sg: int) -> boo
         while k >= 0 and _side(rows[k][1], rows[k][2]) == sg:
             k -= 1
         run = rows[k + 1:j]
-        a = atr(D.f, t1, tf, D.tz)
+        a = _ema_atr(D, tf, period, j)
         if k < 0 or not run or not a:
             return False
         far = max((r[1][1] - r[2]) if sg == 1 else (r[2] - r[1][2]) for r in run)

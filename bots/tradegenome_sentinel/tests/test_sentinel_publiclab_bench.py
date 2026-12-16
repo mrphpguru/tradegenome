@@ -741,3 +741,43 @@ def test_doji_hammer_and_strong_candle_shapes():
     assert _pattern("hammer", (10, 10.05, 8, 9.9), None, 1) and not _pattern("hammer", (10, 10.05, 8, 9.9), None, -1)
     assert _pattern("strong", (10, 11.1, 9.9, 11), (9, 9.5, 8.9, 9.4), 1) and not _pattern("strong", (10, 11.1, 9.9, 11), None, 1)
     assert not _pattern("strong", (11, 11.1, 9.9, 10), (9, 9.5, 8.9, 9.4), 1)  # a red candle is no strong buy
+
+
+class _FakeRedis:
+    def __init__(self, jobs=()):
+        self.list = [json.dumps(j) for j in jobs]
+        self.kv = {}
+
+    def lpop(self, key):
+        return self.list.pop(0) if self.list else None
+
+    def set(self, key, value, ex=None):
+        self.kv[key] = json.loads(value)
+
+
+def test_builder_preview_shows_examples_from_the_last_30_days_and_names_the_step_no_day_passed():
+    """Owner 16 Dec 2026 (SB-3 §4f): the rule on screen, drawn on our candles while it is being built."""
+    from bots.tradegenome_sentinel.publiclab import builder
+    ir_eval, t0, mins, ir = _ema_touch_day()
+    now = t0 + 2 * 3600_000
+    res = builder.preview(ir, now_ms=now, minutes_of=lambda mk, lo, hi: mins)
+    assert res["ok"] and res["setups"] == 1 and len(res["examples"]) == 1
+    ex = res["examples"][0]
+    assert ex["story"]["steps"][0]["step"] == "EMA" and ex["story"]["series"][0]["name"].startswith("EMA 16")
+    assert ex["bars"][0][0] <= t0 + 65 * 60_000 <= ex["bars"][-1][0]
+    far = json.loads(json.dumps(ir))
+    far["setup"][0]["params"]["min_away_atr"] = 50
+    res = builder.preview(far, now_ms=now, minutes_of=lambda mk, lo, hi: mins)
+    assert res["ok"] and res["setups"] == 0 and res["stuck_at"] == 0 and res["examples"] == []
+
+
+def test_builder_keeps_only_each_persons_newest_preview_and_examples_pick_win_loss_newest():
+    from bots.tradegenome_sentinel.publiclab import builder
+    r = _FakeRedis([{"id": "b", "kind": "preview", "user": 1}, {"id": "v", "kind": "video", "user": 1},
+                    {"id": "c", "kind": "preview", "user": 2}, {"id": "d", "kind": "preview", "user": 1}])
+    keep = builder.take(r, "p-", {"id": "a", "kind": "preview", "user": 1})
+    assert [j["id"] for j in keep] == ["v", "c", "d"]
+    assert r.kv["p-builder:result:a"] == {"ok": False, "superseded": True} and "p-builder:result:d" not in r.kv
+    ts = [{"entry_ms": i, "status": s} for i, s in enumerate(["win", "loss", "win", "loss", "loss"])]
+    assert [t["entry_ms"] for t in builder.pick(ts)] == [4, 3, 2]  # newest win, newest loss, then the newest other
+    assert builder.prefix({"APP_NAME": "TradeGenome"}) == "tradegenome-database-" and builder.prefix({"REDIS_PREFIX": ""}) == ""

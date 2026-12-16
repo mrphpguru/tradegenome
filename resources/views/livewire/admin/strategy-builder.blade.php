@@ -14,9 +14,10 @@
         || \App\Domain\StrategyCompiler\Blocks\IrValidator::needed($block, $params) === $p;
     $optsFor = fn (array $s, int $before, bool $whole) => in_array($s['type'], ['ref', 'level'], true) ? $refs($before, $s['needs'] ?? [], $whole) : [];
     $decided = $draft && in_array($draft->status->value, ['approved', 'rejected'], true);
+    $originTag = ['video' => 'bg-emerald-50 text-emerald-700', 'choice' => 'bg-amber-50 text-amber-800', 'ours' => 'bg-amber-50 text-amber-800', 'changed' => 'bg-sky-50 text-sky-800'];
 @endphp
 
-<div class="space-y-6">
+<div class="space-y-6" x-data="{ tab: 'rules' }">
     <div>
         <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary-600">Strategies</p>
         <h1 class="mt-1 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">{{ $draft ? 'Change a rule' : 'Build a strategy' }}</h1>
@@ -25,7 +26,7 @@
 
     <div class="flex flex-wrap items-center gap-2">
         <label for="start" class="text-sm text-slate-600">Start from</label>
-        <select id="start" wire:model.live="start" class="{{ $input }} pr-8">
+        <select id="start" wire:model.live="start" class="{{ $input }} min-w-0 max-w-full pr-8">
             <option value="">Choose…</option>
             <option value="blank">Blank</option>
             <option value="sample">Example: London pullback</option>
@@ -42,8 +43,18 @@
         @endif
     </div>
 
+    <div :class="tab === 'chart' && 'max-lg:hidden'"><livewire:admin.builder-video /></div>
+
+    {{-- Phone: one column at a time --}}
+    <div class="sticky top-0 z-20 -mx-1 bg-slate-50/95 px-1 py-2 lg:hidden">
+        <div class="tg-bseg tg-bfull w-full" role="group" aria-label="Show">
+            <button type="button" x-on:click="tab = 'rules'" :aria-pressed="tab === 'rules'">Rules</button>
+            <button type="button" x-on:click="tab = 'chart'; $nextTick(() => document.getElementById('chart-h')?.scrollIntoView({ block: 'center' }))" :aria-pressed="tab === 'chart'">Chart</button>
+        </div>
+    </div>
+
     {{-- Market and time --}}
-    <section class="{{ $card }}" aria-labelledby="mk-h">
+    <section class="{{ $card }}" aria-labelledby="mk-h" :class="tab === 'chart' && 'max-lg:hidden'">
         <div class="{{ $head }}"><h2 id="mk-h" class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Market and time</h2></div>
         <div class="flex flex-wrap items-end gap-4 px-5 py-4">
             <div class="flex min-w-0 grow flex-col gap-1 sm:grow-0">
@@ -123,8 +134,8 @@
         </div>
     </section>
 
-    <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <div class="min-w-0 space-y-6">
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+        <div class="min-w-0 space-y-6" :class="tab === 'chart' && 'max-lg:hidden'">
             {{-- Steps --}}
             <section class="{{ $card }}" aria-labelledby="steps-h">
                 <div class="{{ $head }}">
@@ -138,6 +149,7 @@
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <p class="text-sm font-semibold text-slate-900">{{ $i + 1 }} · {{ $def['label'] ?? $st['block'] }}</p>
                                 <div class="flex gap-1.5">
+                                    <button type="button" class="{{ $btn }}" x-on:click="tab = 'chart'; $dispatch('builder-step', { i: {{ $i }} }); $nextTick(() => document.getElementById('chart-h')?.scrollIntoView({ block: 'start', behavior: 'smooth' }))" title="Show where this step happens on the chart">Show on chart</button>
                                     <button type="button" class="{{ $iconBtn }}" wire:click="moveStep({{ $i }}, -1)" @disabled($i === 0) aria-label="Move step {{ $i + 1 }} up">↑</button>
                                     <button type="button" class="{{ $iconBtn }}" wire:click="moveStep({{ $i }}, 1)" @disabled($i === $all - 1) aria-label="Move step {{ $i + 1 }} down">↓</button>
                                     <button type="button" class="{{ $iconBtn }}" wire:click="removeStep({{ $i }})" wire:confirm="Remove step {{ $i + 1 }}?" aria-label="Remove step {{ $i + 1 }}">✕</button>
@@ -238,6 +250,11 @@
 
         {{-- Plain words and checks --}}
         <aside class="min-w-0 space-y-6 lg:sticky lg:top-4 lg:self-start">
+            {{-- The rule on the chart (SB-3 §4f): its own component, so its waiting never redraws this form --}}
+            <div :class="tab === 'rules' && 'max-lg:hidden'">
+                <livewire:admin.builder-chart :ir="$ir" />
+            </div>
+
             <section class="{{ $card }}" aria-labelledby="words-h">
                 <div class="{{ $head }}"><h2 id="words-h" class="text-sm font-semibold text-slate-900">In plain words</h2></div>
                 <div class="px-5 py-4">
@@ -245,8 +262,21 @@
                         <p class="text-sm text-slate-500">The rule reads here once it has a step.</p>
                     @else
                         <dl class="space-y-2 text-sm">
+                            @php $stepNo = 0; @endphp
                             @foreach ($lines as $l)
-                                <div><dt class="font-medium text-slate-900">{{ $l['label'] }}</dt><dd class="text-slate-600">{{ $l['text'] }}</dd></div>
+                                @php $o = $origins[$l['part'] === 'setup' ? 'setup'.($stepNo++) : $l['part']] ?? null; @endphp
+                                <div>
+                                    <dt class="flex flex-wrap items-center gap-2 font-medium text-slate-900">{{ $l['label'] }}
+                                        @if ($o)
+                                            @if ($o['kind'] === 'video')
+                                                <a href="{{ $o['url'] }}" target="_blank" rel="noopener" class="rounded-md px-2 py-0.5 text-xs font-medium {{ $originTag['video'] }}">from the video {{ $o['at'] }} ↗</a>
+                                            @else
+                                                <span class="rounded-md px-2 py-0.5 text-xs font-medium {{ $originTag[$o['kind']] }}" @if (($o['note'] ?? '') !== '') title="{{ $o['note'] }}" @endif>{{ ['choice' => 'our choice: the video is vague', 'ours' => 'our choice: the video doesn\'t say', 'changed' => 'changed from the video\'s reading'][$o['kind']] }}</span>
+                                            @endif
+                                        @endif
+                                    </dt>
+                                    <dd class="text-slate-600">{{ $l['text'] }}</dd>
+                                </div>
                             @endforeach
                         </dl>
                     @endif

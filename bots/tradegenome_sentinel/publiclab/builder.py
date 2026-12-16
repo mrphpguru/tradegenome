@@ -1,0 +1,231 @@
+"""The strategy builder's helper job (SB-3 §4f; owner 16 Dec 2026: "visualise the strategy in the chart while building
+it", "enter a new video link so that I start building from it directly").
+
+Job `sentinel@builder` (ops/linux/sentinel_job.py). Laravel pushes jobs to the Redis list `builder:jobs` (with Laravel's
+key prefix) and reads the answer from `builder:result:<id>` (kept 15 minutes). Two kinds:
+
+* preview {id, user, ir}: the rule on screen (saved or not) over the last 30 days of the market's 1-minute candles: up
+  to three examples (newest win, newest loss, newest trade), each Sentinel's own Story with its candles, as the lab's
+  trade page draws it (resources/js/lab-story.js); "N setups in 30 days"; with no setup, the step no day got past.
+  Only each person's newest preview is run (the others answer "superseded").
+* video {id, user, url}: publiclab.draft.own(url) (Gemini, timed transcript, lab:draft-import, the daily cap, the
+  Telegram card) in its own process, so previews never wait for a video; the answer carries the new draft id.
+
+Sentinel never writes Laravel tables here: the draft import stays `php artisan lab:draft-import`.
+"""
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import sys
+import time
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+JOBS = "builder:jobs"
+RESULT = "builder:result:"
+KEEP_S = 900
+DAYS = 30
+WARM_DAYS = 6  # the EMA's warm-up (ir_eval.ema_series looks 5 days back)
+DAY_MS = 86_400_000
+LEAD_MS = 2 * 3600_000  # candles before a story starts, as the lab's replay files (publiclab LEAD_MS)
+TAIL_MS = 3600_000  # and after its end
+MAX_SPAN_MS = 2 * DAY_MS  # a story's candles at most (a long trade is cut at its end side)
+VIDEOS: dict[str, subprocess.Popen] = {}
+
+
+# ---- Redis (Laravel's connection and key prefix) -----------------------------------------------------------------------
+
+def prefix(env: dict) -> str:
+    """Laravel's Redis key prefix (config/database.php): REDIS_PREFIX, else slug(APP_NAME) + '-database-'."""
+    if env.get("REDIS_PREFIX") is not None:
+        return env["REDIS_PREFIX"]
+    slug = re.sub(r"[^a-z0-9]+", "-", (env.get("APP_NAME") or "laravel").lower()).strip("-")
+    return f"{slug}-database-"
+
+
+def connect():
+    import redis
+    from bots.tradegenome_sentinel.store import db
+    e = db._read_env(db.LARAVEL_ENV)
+    r = redis.Redis(host=e.get("REDIS_HOST") or "127.0.0.1", port=int(e.get("REDIS_PORT") or 6379),
+                    password=e.get("REDIS_PASSWORD") or None, db=int(e.get("REDIS_DB") or 0), decode_responses=True,
+                    socket_timeout=30)
+    return r, prefix(e)
+
+
+# ---- preview -----------------------------------------------------------------------------------------------------------
+
+def _ema_series(ir: dict, minutes: dict, frm: int, to: int) -> list[dict]:
+    """The EMA line of each EMA step over the story's candles (the Story view's EMA layer)."""
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    out = []
+    tz = ZoneInfo(ir["tz"])
+    f = {int(t): tuple(float(x) for x in v) for t, v in minutes.items()}
+    for s in ir.get("setup") or []:
+        if s.get("block") != "ema":
+            continue
+        p = s.get("params") or {}
+        tf = ir_eval.TF_MIN[p.get("tf", "15m")]
+        ser = ir_eval.ema_series(f, to + tf * ir_eval.MIN, tf, int(p["period"]), tz)
+        pts = [[t + tf * ir_eval.MIN, round(e, 6)] for t, _, e in ser if frm <= t <= to]
+        if pts:
+            out.append({"name": f"EMA {p['period']} ({p.get('tf', '15m').upper()})", "points": pts,
+                        "tip": f"The {p.get('tf', '15m').upper()} EMA {p['period']} of step {s['id']}"})
+            break  # the Story view draws one EMA line
+    return out
+
+
+def furthest(ir: dict, minutes: dict, since_ms: int) -> dict:
+    """With no setup: how far each day got. {"stuck_at": step index (0 = step 1), "days": n}."""
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    tz = ZoneInfo(ir["tz"])
+    days = {ir_eval.DAYS[x] for x in ir["days"]}
+    f = {int(t): tuple(float(x) for x in v) for t, v in minutes.items()}
+    if not f:
+        return {"stuck_at": 0, "days": 0}
+    d = datetime.fromtimestamp(max(min(f), since_ms) / 1000, tz).date()
+    last = datetime.fromtimestamp(max(f) / 1000, tz).date()
+    best, n = -1, 0
+    while d <= last:
+        if d.weekday() in days:
+            n += 1
+            D = ir_eval.Day(f, d, ir)
+            got = 0
+            for s in ir["setup"]:
+                if not ir_eval.SETUP[s["block"]](D, s):
+                    break
+                got += 1
+            best = max(best, got)
+        d += timedelta(days=1)
+    return {"stuck_at": max(best, 0), "days": n}
+
+
+def pick(trades: list[dict]) -> list[dict]:
+    """Newest win, newest loss, newest trade (no repeats), newest first."""
+    out = []
+    for want in ("win", "loss", None):
+        x = next((t for t in reversed(trades) if (want is None or t["status"] == want) and t not in out), None)
+        if x is not None:
+            out.append(x)
+    return sorted(out, key=lambda t: t["entry_ms"], reverse=True)
+
+
+def preview(ir: dict, now_ms: int | None = None, minutes_of=None) -> dict:
+    from bots.tradegenome_sentinel.strategies import bench, ir_eval
+    now_ms = now_ms or int(time.time() * 1000)
+    bad = ir_eval.coverage(ir)
+    if bad:
+        return {"ok": False, "why": "This rule uses a piece the chart can't run yet: " + "; ".join(bad)}
+    mk = ir_eval.market_of(ir)
+    since = now_ms - DAYS * DAY_MS
+    minutes = (minutes_of or bench.load_minutes)(mk, since - WARM_DAYS * DAY_MS, now_ms)
+    if not minutes:
+        return {"ok": False, "why": f"No {mk} candles in the last {DAYS} days."}
+    rows = ir_eval.past_ir(ir, minutes, since_ms=since)["setups"]
+    trades = bench.priced(rows, mk)
+    out = {"ok": True, "market": mk, "days": DAYS, "setups": len(trades), "wins": sum(t["status"] == "win" for t in trades),
+           "net_r": round(sum(t["r"] for t in trades), 2), "examples": []}
+    if not trades:
+        out.update(furthest(ir, minutes, since))
+        return out
+    keys = sorted(minutes)
+    for x in pick(trades):
+        st = ir_eval.story(ir, minutes, int(x["conf_ms"]), kind="builder", key=ir.get("key", ""))
+        if st is None:
+            continue
+        frm = int(st["frame"]["from_ms"]) - LEAD_MS
+        to = min(int(st["frame"]["to_ms"]) + TAIL_MS, frm + MAX_SPAN_MS)
+        st["series"] = _ema_series(ir, minutes, frm, to) or st.get("series", [])
+        bars = [[t, *(float(v) for v in minutes[t])] for t in keys if frm <= t <= to]
+        out["examples"].append({"label": "Winner" if x["status"] == "win" else "Loser", "side": x["side"], "r": x["r"],
+                                "entry_ms": x["entry_ms"], "exit_kind": x.get("exit_kind"), "tf_ms": st.get("tf_ms"),
+                                "story": st, "bars": bars})
+    return out
+
+
+# ---- the loop ----------------------------------------------------------------------------------------------------------
+
+def answer(r, pfx: str, job_id: str, body: dict) -> None:
+    r.set(pfx + RESULT + job_id, json.dumps(body, ensure_ascii=False, default=str), ex=KEEP_S)
+
+
+def take(r, pfx: str, first: dict) -> list[dict]:
+    """The waiting jobs, with each person's older previews answered 'superseded' (the newest wins)."""
+    jobs = [first]
+    while (raw := r.lpop(pfx + JOBS)) is not None:
+        try:
+            jobs.append(json.loads(raw))
+        except ValueError:
+            continue
+    newest: dict = {}
+    for j in jobs:
+        if j.get("kind") == "preview":
+            newest[j.get("user")] = j
+    keep = []
+    for j in jobs:
+        if j.get("kind") == "preview" and newest.get(j.get("user")) is not j:
+            answer(r, pfx, str(j.get("id")), {"ok": False, "superseded": True})
+        else:
+            keep.append(j)
+    return keep
+
+
+def video_start(r, pfx: str, j: dict) -> None:
+    url = str(j.get("url") or "")
+    from bots.tradegenome_sentinel.publiclab import publish
+    p = subprocess.Popen([sys.executable, "-m", "bots.tradegenome_sentinel.publiclab", "draft", url], cwd=str(publish.REPO),
+                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    VIDEOS[str(j["id"])] = p
+    answer(r, pfx, str(j["id"]), {"ok": None, "status": "reading"})
+
+
+def video_check(r, pfx: str) -> None:
+    for jid, p in list(VIDEOS.items()):
+        if p.poll() is None:
+            continue
+        del VIDEOS[jid]
+        try:
+            res = json.loads(p.stdout.read() or "{}")
+        except ValueError:
+            res = {"ok": False, "why": "the drafting stopped without an answer"}
+        answer(r, pfx, jid, {"ok": bool(res.get("ok") and res.get("draft_id")), "draft_id": res.get("draft_id"),
+                             "status": res.get("status"), "why": res.get("why") or res.get("error")})
+
+
+def handle(r, pfx: str, j: dict) -> None:
+    jid = str(j.get("id"))
+    if j.get("kind") == "video":
+        video_start(r, pfx, j)
+        return
+    t0 = time.time()
+    try:
+        body = preview(j["ir"])
+    except Exception as e:  # noqa: BLE001 - the page says why, the job goes on
+        body = {"ok": False, "why": f"{type(e).__name__}: {e}"[:300]}
+    body["ms"] = int((time.time() - t0) * 1000)
+    answer(r, pfx, jid, body)
+    print(time.strftime("%H:%M:%S"), f"preview {jid}: {body.get('setups')} setups in {body['ms']} ms", flush=True)
+
+
+def run() -> None:
+    import os
+    os.nice(10)  # below the charts and the alerts (speed rule)
+    r, pfx = connect()
+    print(time.strftime("%H:%M:%S"), f"builder job listening on {pfx}{JOBS}", flush=True)
+    while True:
+        try:
+            got = r.blpop(pfx + JOBS, timeout=2)
+            video_check(r, pfx)
+            if got is None:
+                continue
+            for j in take(r, pfx, json.loads(got[1])):
+                handle(r, pfx, j)
+        except Exception as e:  # noqa: BLE001 - Redis away for a moment: wait and go on
+            print(f"builder: {type(e).__name__}: {e}"[:300], file=sys.stderr, flush=True)
+            time.sleep(5)
+
+
+if __name__ == "__main__":
+    run()

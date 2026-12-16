@@ -143,3 +143,25 @@ button:disabled,
 }
 .tg-check:focus-visible { outline: 2px solid var(--tg-accent); outline-offset: 2px; }
 .tg-check:disabled { cursor: not-allowed; opacity: .5; }
+
+/* The strategy builder's chart (SB-3 §4f, owner 16 Dec 2026): the lab's Story host (resources/js/lab-story.js) beside
+   the rule. Tokens only; the Story panel's own styles come from Sentinel's story.css. */
+.tg-bchart { position: relative; height: clamp(18rem, 52dvh, 34rem); border: 1px solid var(--tg-rule); border-radius: var(--tg-r-lg); overflow: hidden; background: var(--tg-s1); }
+.tg-bchart #chart { position: absolute; inset: 0; }
+.tg-bchart #storyfg { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 2; }
+.tg-bcover { position: absolute; inset: 0; z-index: 7; display: grid; place-items: center; padding: 1.5rem; text-align: center; background: var(--tg-s1); color: var(--tg-ink-2); font-size: .875rem; }
+.tg-bcover[hidden] { display: none; }
+.tg-btip { position: absolute; z-index: 6; max-width: 16rem; padding: .375rem .5rem; border-radius: var(--tg-r-md); background: var(--tg-s2); border: 1px solid var(--tg-rule-2); color: var(--tg-ink); font-size: .75rem; pointer-events: none; }
+.tg-bseg { display: inline-flex; max-width: 100%; overflow-x: auto; border: 1px solid var(--tg-rule-2); border-radius: var(--tg-r-md); scrollbar-width: none; }
+.tg-bseg button { flex: none; border: 0; border-left: 1px solid var(--tg-rule-2); background: var(--tg-s1); color: var(--tg-ink-2); font: inherit; font-size: .8125rem; font-weight: 500; min-height: 2.25rem; padding: 0 .625rem; cursor: pointer; }
+.tg-bseg button:first-child { border-left: 0; }
+.tg-bseg button[aria-pressed=true] { background: var(--tg-accent-bg); color: var(--tg-accent); font-weight: 600; }
+.tg-bseg button.pri { background: var(--tg-accent); color: var(--tg-on-accent); font-weight: 600; padding: 0 .875rem; }
+.tg-bseg button:focus-visible { outline: 2px solid var(--tg-accent); outline-offset: -2px; }
+.tg-bsteps { color: var(--tg-ink); font-size: .875rem; }
+.tg-bsteps .sthead, .tg-bsteps .stmode { display: none; }
+.tg-bseg.tg-bfull { display: flex; }
+.tg-bseg.tg-bfull button { flex: 1 1 0; }
+.tg-bpick { min-height: 2.25rem; padding: 0 .625rem; border: 1px solid var(--tg-rule-2); border-radius: var(--tg-r-md); background: var(--tg-s1); color: var(--tg-ink-2); font-size: .8125rem; font-weight: 500; cursor: pointer; }
+.tg-bpick[aria-pressed=true] { background: var(--tg-accent-bg); color: var(--tg-accent); border-color: var(--tg-accent); font-weight: 600; }
+.tg-bpick:focus-visible { outline: 2px solid var(--tg-accent); outline-offset: 2px; }

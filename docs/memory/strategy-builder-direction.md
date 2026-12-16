@@ -27,6 +27,8 @@ metadata:
   16 Dec 20:50 IST owner: "No code, only discussion, once finalized then coding". Wants chart SIDE BY SIDE with the builder
   (proposed: laptop two columns, phone Rules|Chart switch, auto redraw ~2 s after a change, tap a step to light it up) and
   each rule line marked 'from the video (m:ss)' vs 'our choice' (amber).
+- 16 Dec evening: owner "Ok let's do it, keep user friendly and easy to understand what he is building" → BUILT
+  (SB-3 §4f): chart beside the rule (3 examples, 30 days, auto redraw), video box, origin tags. Deploy waits for his yes.
 - Open: paper → live gate (30 paper trades within the backtest range?).
 
 **Why:** one general builder scales to many strategies and users; per-video blocks dead-ended.

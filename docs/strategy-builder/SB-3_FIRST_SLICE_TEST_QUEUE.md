@@ -175,6 +175,15 @@ builder shows "changed by you".
 `builder:result:<id>` (15 min). The page polls only while it waits. Sentinel never writes Laravel tables (the draft
 import stays `lab:draft-import`).
 
+**Built 16 Dec (work copy, not deployed):** Laravel `App\Livewire\Admin\BuilderChart` + `BuilderVideo` (their own
+components inside the builder, so their polling never redraws the form; found in testing: a poll re-render reset a
+half-typed time), `PublicLab\Services\BuilderJobs` (Redis), plain-words origin tags in `StrategyBuilder::origins()`
+(the AI's own reading = the draft's `raw` reply). Sentinel `publiclab/builder.py` (job `builder` in
+ops/linux/sentinel_job.py). The chart is the lab's host `resources/js/lab-story.js` (one renderer: `setBars`,
+`makeChart`, `ownTf` shared with the public trade page, which was re-checked on phone + laptop). Example times in IST,
+the chart's clock. ir_eval's run-first ATR now reads the day's cache (same trades, 30 days of gold 1M 0.4 s, a strict
+rule 6 s → 1 s). Deploy: `git pull`, `npm run build` (CSS + JS), `systemctl enable --now sentinel@builder`.
+
 ## 5 · Order of work
 
 1. IR v1 schema + 10 blocks + validator + plain-words renderer, with SB-1 §11 strategies as acceptance tests (Laravel).
