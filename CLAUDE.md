@@ -93,6 +93,9 @@ These rules are enforced by tests. Breaking them fails CI.
 - **`WorkflowEventRecorder::EVENTS` is an explicit allowlist.** Unknown event types are silently dropped. Adding a new event type means adding it to that constant.
 - **`subject_type` on `workflow_events` stores a logical alias** (`'execution'`, `'journal'`), never the model FQN. Tests querying events must use the short name.
 
+**Sessions (THUMB RULE, owner 17 Dec 2026)**:
+- **Every session, market hours, range or time window comes from `config/sessions.json` (doc 75)** — strategies, engines, pages, charts, the strategy builder, AI drafts. A missing one is added to the catalog first (own city time zone, cross-language test). Never a clock time in code. SC-1 R17.
+
 **General**:
 - **Every UI change follows `docs/DESIGN_SYSTEM.md`** — tokens only (no raw colours/sizes in a page), shared components, layout by space never by device, visual tests at the four widths, owner-approved mockup first.
 - **All repository queries scope by `user_id`** — single-tenant invariant.

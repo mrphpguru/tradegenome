@@ -47,6 +47,9 @@ A state belongs to one **strategy × market**. EMA5 can be live on gold and reti
    - If the experiment needs a new reusable piece (a bias reader, a liquidity check, a structure fact), it goes into
      Sentinel as a shared module with a **neutral name**, never named after the strategy.
    - Deleting the strategy must never touch it. Lesson: `stage_a_bias.py` outlived Stage A and still carries its name.
+   - **Sessions and time windows (thumb rule, owner 17 Dec 2026):** every session, range or market-hours window the
+     strategy uses comes from the global session catalog (`config/sessions.json`, doc 75); one it needs that is missing
+     is added there first (SC-1 R17).
 
 ## 3 · The end of an experiment (the owner chooses)
 

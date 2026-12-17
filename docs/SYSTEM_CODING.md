@@ -196,9 +196,23 @@ another job's process.
 - **Moving a job out of a process** (as doc 96 does with the chart's builds) is done shadow first, proven identical
   (R4), then switched one market at a time.
 
+### R17 · Global sessions everywhere (THUMB RULE, owner 17 Dec 2026)
+
+- Every session, market open / close, range or time window that a strategy, engine, page, chart, report, the strategy
+  builder or an AI draft uses comes from the ONE session catalog: `config/sessions.json` (doc 75), read through
+  `session_catalog.py` (Sentinel), `SessionCatalog.php` (Laravel) or `session-catalog.js` / `sessions.js` (pages).
+- A session that is not there yet (a video's "Globex range", "initial balance", a new market's open) is ADDED to the
+  catalog first, with its own city's time zone so daylight saving is right, and the cross-language test extended;
+  then the code reads it. Never a clock time or a session list written in code or in a rule.
+- Holidays, special sessions and breaks come from the market's calendar owner (Laravel `trading_calendar`, Sentinel
+  `nse_calendar.py`, CME `definition.py`), never a list of its own.
+- Live engines' frozen tested windows are moved onto catalog names only after trade-for-trade parity and the owner's yes.
+- Why: the strategy builder shipped with its own clock times although the catalog existed (owner: "builder missed means
+  we are not following doc and rule; reusability is very important"). Memory `feedback-global-sessions-everywhere`.
+
 ## 2 · Definition of done (every change)
 
-1. **R1 search done:** no second owner created.
+1. **R1 search done:** no second owner created; **R17:** every session / window / market hours from the global session catalog.
 2. **Right language and place (R2), right process (R16):** contracts respected (R3).
 3. **Proven identical (R4)**, or a new version beside the old one (R5).
 4. **Nothing hard-coded (R6):** migrations for schema (R7).

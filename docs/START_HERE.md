@@ -47,6 +47,10 @@ live page, before reporting done; colours only from theme tokens** (SYSTEM_CODIN
 **Search, then extend. Never build a parallel copy.** If something here nearly fits, extend it. If you're not
 sure, ask the owner. Mistake that created this page: [[feedback-check-existing-first]].
 
+**Thumb rule (owner 17 Dec 2026): global sessions everywhere.** Every session, market open / close, range or time window
+(strategies, engines, pages, the builder, AI drafts) comes from `config/sessions.json` (doc 75); a missing one is added
+there first, never written in code. SC-1 R17, memory `feedback-global-sessions-everywhere`.
+
 ## Map: "I want to…" → use this
 
 | I want to… | It exists here | Read first |
@@ -67,6 +71,7 @@ sure, ask the owner. Mistake that created this page: [[feedback-check-existing-f
 | **Add a market** to Sentinel | `config/markets.json` (THE market registry: label, names, slug, port, alert distances, archive, account) read through `bots/tradegenome_sentinel/markets.py`; identity in `contracts/venues/<venue>.json`; engine facts in `instrument/profile.py`. Never a market list in code. A row with `"stage": "building"` (NIFTY until doc 103 step 7) is seen by `markets.get()` / `every()` only, never by what runs markets | test `test_sentinel_markets_registry.py`, doc 31 |
 | Get **candles** (any market) | MySQL `instrument_bars` (1-min and up). NIFTY index 1-min from 20 Aug 2021; **India VIX** (NSE:INDIAVIX:INDEX, id 52935) 1-min collected live from 6 Dec 2026, history back to 21 Dec 2022 (filling to 5 years); BANKNIFTY / FINNIFTY / MIDCPNIFTY days from SmartAPI history (6 Aug–about 4 Dec) end at 15:14 (open owner question, TODO 9 Dec); MCX, CME, CoinDCX markets | `docs/api-work/` (02_CURRENT_STATE, 18_THREE_SOURCES_ONE_TRUTH) |
 | Get **option chains** | MySQL `option_chain_captures` + `option_chain_strikes`: intraday (Kotak, SmartAPI) from 12 Jun 2026 for NIFTY, BANKNIFTY, FINNIFTY, SENSEX, CRUDEOIL, NATURALGAS; MIDCPNIFTY from 6 Jul, MCX GOLD / SILVER from 8 Jul, a few stocks from 20–31 Jul; nearest ~3 weekly expiries, plus monthly / quarterly ± N strikes per product from the Control Center (8 Dec); MCX captured as two parallel runs (7 Dec). Feed Guard repairs a partial chain itself (`feedguard/guard.py`) | `docs/MD-2_OPTION_CHAIN_WAREHOUSE.md` |
+| Use a **session, market hours or a time window** (Asia / London / NY, Globex / pre-Tokyo range, initial balance, NSE / MCX hours, kill zones, the CME day) | THE session catalog `config/sessions.json` (doc 75): Python `session_catalog.py`, Laravel `SessionCatalog.php`, pages `session-catalog.js` + `sessions.js`; one cross-language test. THUMB RULE: never a clock time in code; add a missing session here first | doc 75, SC-1 R17, memory `feedback-global-sessions-everywhere` |
 | Know a market's **identity / trading days** | Laravel: `instruments` (tick, lot_size per contract, expiry; NSE from the Kotak scrip master), `trading_calendar` via `App\Domain\MarketData\Identity\Services\TradingCalendar` (NSE_IDX only from 25 May 2026, MCX_FUT from 8 Jul 2026), `php artisan` calendar keeper | `docs/api-work/` |
 | Get **NSE/BSE EOD option prices (bhavcopy)** | `App\Domain\MarketData\Bhavcopy\*` + `BhavcopyBackfillService` → `option_chain_captures` source=bhavcopy: NIFTY EVERY expiry from 2 Aug 2021 (config `all_expiries`; legacy NSE format before 2024), other underlyings nearest expiry from 29 Jun 2026; daily job `market:backfill-bhavcopy` | `docs/MD-2_OPTION_CHAIN_WAREHOUSE.md` |
 | Get **database access** | Credentials in `~/sentinel/tradegenome/.env` (DB_* names; read-only queries; strip `\r`) | — |

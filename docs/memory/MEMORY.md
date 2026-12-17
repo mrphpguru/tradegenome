@@ -121,3 +121,4 @@ File format: frontmatter `name` (kebab slug) / `description` (one line) / `metad
 - [Strategy builder direction](strategy-builder-direction.md) — owner 14–16 Dec: ONE general builder, crypto first then India pack + options, other users on our data, go slow (review each piece), NIFTY private, Zerodha charges
 - [App launch screen](app-launch-screen.md) — 17 Dec: installed app shows the eye + "tradeGenome" at launch (tgshell.js launch()); Android's splash itself can only show the icon
 - [Builder reuses global catalogs](feedback-builder-reuse-catalogs.md) — RULE 17 Dec: the builder pulls sessions (doc 75), markets, calendars, charges; a missing session goes into the global catalog first
+- [Global sessions everywhere](feedback-global-sessions-everywhere.md) — THUMB RULE 17 Dec: every session / market hours / window from config/sessions.json (doc 75); add a missing one there first; SC-1 R17
