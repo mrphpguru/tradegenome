@@ -120,7 +120,7 @@ class RuleBlocksTest extends TestCase
         $this->assertCount(2, $checks);
         $this->assertSame('Step 1 (Sweep) points at “box.high”, but there is no Box step called “box” above it.', $checks[0]['text']);
         $this->assertSame('f-ir-setup-0-params-level', $checks[0]['field']);
-        $this->assertSame('Add a Box step for 18:00–19:00 as step 1; the Sweep then looks from 19:00 to 23:00', $checks[0]['fix']['label']);
+        $this->assertMatchesRegularExpression('/^Add a Box step for 18:00–19:00 \((04:30–05:30|03:30–04:30) IST\) as step 1; the Sweep then looks from 19:00 to 23:00$/', $checks[0]['fix']['label']);
         $this->assertSame('f-ir-target-params-level', $checks[1]['field']);
 
         $fixed = $doc->apply($ir, $checks[0]['fix']);
@@ -202,6 +202,8 @@ class RuleBlocksTest extends TestCase
     public function test_the_rule_sheet_reads_in_plain_words(): void
     {
         $text = (new IrRenderer(new Vocabulary))->text(self::londonPullback());
+        $this->assertMatchesRegularExpression('/Pullback in 07:00–08:00 London \((12:30–13:30|11:30–12:30) IST\)/', $text);  // owner 17 Dec: IST beside every time
+        $text = preg_replace('/ \(\d\d:\d\d(–\d\d:\d\d)? IST\)/', '', $text);
 
         $this->assertStringContainsString('XAU on 15M candles, Mon–Fri, times in London, at most 1 trade a day, direction from the trend (step 1)', $text);
         $this->assertStringContainsString('Step 2: Pullback in 07:00–08:00 London: price moves against the trend (step 1) by at least 25% of its range, without a new extreme', $text);

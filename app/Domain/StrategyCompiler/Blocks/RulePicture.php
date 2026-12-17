@@ -472,16 +472,21 @@ class RulePicture
 
     private function axis(array $ir, array $slots): void
     {
-        $this->shapes[] = ['t' => 'line', 'x1' => self::X0, 'y1' => self::H - 26, 'x2' => self::X1, 'y2' => self::H - 26, 'tone' => 'rule', 'dash' => null];
+        $tz = (string) ($ir['tz'] ?? 'UTC');
+        $this->shapes[] = ['t' => 'line', 'x1' => self::X0, 'y1' => self::H - 40, 'x2' => self::X1, 'y2' => self::H - 40, 'tone' => 'rule', 'dash' => null];
         $lastX = -100.0;
         foreach ($ir['setup'] ?? [] as $i => $s) {
-            if (isset($s['window']['from']) && $slots[$i][0] - $lastX >= 44) {
-                $this->shapes[] = ['t' => 'text', 'x' => $slots[$i][0], 'y' => self::H - 10, 's' => $s['window']['from'], 'tone' => 'ink2'];
+            if (isset($s['window']['from']) && $slots[$i][0] - $lastX >= 64) {
+                $this->shapes[] = ['t' => 'text', 'x' => $slots[$i][0], 'y' => self::H - 24, 's' => $s['window']['from'], 'tone' => 'ink2'];
+                $ist = trim(SessionCatalog::inIst($s['window']['from'], null, $tz), ' ()');  // owner 17 Dec 2026: IST beside every time
+                if ($ist !== '') {
+                    $this->shapes[] = ['t' => 'text', 'x' => $slots[$i][0], 'y' => self::H - 8, 's' => $ist, 'tone' => 'ink2'];
+                }
                 $lastX = $slots[$i][0];
             }
         }
-        $zone = str_replace('_', ' ', substr((string) strrchr('/'.($ir['tz'] ?? 'UTC'), '/'), 1));
-        $this->shapes[] = ['t' => 'text', 'x' => self::X1, 'y' => self::H - 10, 's' => strtoupper((string) ($ir['market'] ?? '')).' · '.strtoupper((string) ($ir['tf'] ?? '')).' · times '.$zone, 'tone' => 'ink2', 'anchor' => 'end'];
+        $zone = str_replace('_', ' ', substr((string) strrchr('/'.$tz, '/'), 1));
+        $this->shapes[] = ['t' => 'text', 'x' => self::X1, 'y' => self::H - 24, 's' => strtoupper((string) ($ir['market'] ?? '')).' · '.strtoupper((string) ($ir['tf'] ?? '')).' · times '.$zone, 'tone' => 'ink2', 'anchor' => 'end'];
     }
 
     private function min(string $hhmm): int

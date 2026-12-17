@@ -128,7 +128,7 @@ class IrDoctor
 
                 return [$step, $ops, $words.'; the '.$this->label($user['block']).' then looks for the 4 hours after it'];
             }
-            $words = " for {$w['from']}–{$w['to']}";
+            $words = " for {$w['from']}–{$w['to']}".\App\Domain\MarketData\Sessions\SessionCatalog::inIst($w['from'], $w['to'], (string) ($ir['tz'] ?? 'UTC'));
             if (isset($user['window'])) {
                 $end = min(23 * 60 + 59, $this->minutes($w['to']) + 4 * 60);
                 $to = sprintf('%02d:%02d', intdiv($end, 60), $end % 60);

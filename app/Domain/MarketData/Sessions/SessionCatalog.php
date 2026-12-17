@@ -266,7 +266,10 @@ final class SessionCatalog
         $f = fn (int $ms) => (new DateTimeImmutable('@'.intdiv($ms, 1000)))->setTimezone($z)->format('H:i');
         $city = ['Asia/Kolkata' => 'IST', 'UTC' => 'UTC'][$tz] ?? str_replace('_', ' ', substr((string) strrchr('/'.$tz, '/'), 1));
 
-        return $name.' (now '.$f($r[0]).'–'.$f($r[1]).' '.$city.')';
+        $ist = $tz === 'Asia/Kolkata' ? '' : ' = '.(new DateTimeImmutable('@'.intdiv($r[0], 1000)))->setTimezone(new DateTimeZone('Asia/Kolkata'))->format('H:i')
+            .'–'.(new DateTimeImmutable('@'.intdiv($r[1], 1000)))->setTimezone(new DateTimeZone('Asia/Kolkata'))->format('H:i').' IST';
+
+        return $name.' (now '.$f($r[0]).'–'.$f($r[1]).' '.$city.$ist.')';
     }
 
     /** A rule window as clock times in the rule's zone: {from, to} as is, or a named window as it falls today (or $date). */
@@ -284,6 +287,23 @@ final class SessionCatalog
         $f = fn (int $ms) => (new DateTimeImmutable('@'.intdiv($ms, 1000)))->setTimezone($z)->format('H:i');
 
         return ['from' => $f($r[0]), 'to' => $f($r[1])];
+    }
+
+    /**
+     * " (04:30–05:30 IST)" for clock times in zone $tz (owner 17 Dec 2026: every time shown also in IST, in brackets);
+     * empty when $tz is IST already. Converted on today's (weekday) date, so it follows daylight saving.
+     */
+    public static function inIst(string $from, ?string $to, string $tz): string
+    {
+        if ($tz === 'Asia/Kolkata') {
+            return '';
+        }
+        $z = new DateTimeZone($tz);
+        $date = self::nextWeekday((new DateTimeImmutable('now', $z))->format('Y-m-d'), $tz);
+        $ist = new DateTimeZone('Asia/Kolkata');
+        $f = fn (string $hm) => (new DateTimeImmutable($date.' '.$hm, $z))->setTimezone($ist)->format('H:i');
+
+        return ' ('.$f($from).($to !== null ? '–'.$f($to) : '').' IST)';
     }
 
     /** Today, or the next Monday–Friday in that zone (a weekend has no session to show). */

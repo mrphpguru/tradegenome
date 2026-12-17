@@ -163,7 +163,7 @@ final class IrRenderer
             'enums' => implode(' or ', array_map(fn ($x) => $s['words'][$x] ?? str_replace('_', ' ', $x), $v)),
             'ref' => $this->refName($v),
             'level' => $v === 'signal_candle' ? 'the signal candle\'s high (buy) or low (sell)' : $this->refName($v),
-            'time' => $v.' '.$this->zone,
+            'time' => $v.' '.$this->zone.\App\Domain\MarketData\Sessions\SessionCatalog::inIst((string) $v, null, $this->tzName),
             default => is_float($v) ? rtrim(rtrim(number_format($v, 4, '.', ''), '0'), '.') : (string) $v,
         };
     }
@@ -174,7 +174,7 @@ final class IrRenderer
             return \App\Domain\MarketData\Sessions\SessionCatalog::words($step['window'], $this->tzName);
         }
         if (isset($step['window'])) {
-            return $step['window']['from'].'–'.$step['window']['to'].' '.$this->zone;
+            return $step['window']['from'].'–'.$step['window']['to'].' '.$this->zone.\App\Domain\MarketData\Sessions\SessionCatalog::inIst($step['window']['from'], $step['window']['to'], $this->tzName);
         }
         if (isset($step['within_bars'])) {
             return 'the next '.$step['within_bars'].' candles';
