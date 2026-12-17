@@ -15,6 +15,28 @@ const TG = (() => {
   };
   const ic = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k] || ""}</svg>`;
   const LOGO = '<svg class="logo" viewBox="0 0 92 92" aria-hidden="true"><path d="M4 46 Q46 2 88 46 Q46 90 4 46 Z" fill="none" stroke="var(--accent)" stroke-width="5"/><circle cx="46" cy="46" r="13" fill="var(--accent)"/></svg>';
+  // The launch screen (owner 17 Dec 2026): the app icon's eye + candles with the name "tradeGenome" under it. Android
+  // draws only the icon on its own splash, so the first app page of a launch carries on with the name for a moment.
+  // Shown once per launch in the installed app (or with ?launch=1); a tap closes it at once.
+  const MARK = '<svg class="tg-launch-mark" viewBox="100 130 310 200" aria-hidden="true"><defs><linearGradient id="tgLaunchG" gradientUnits="userSpaceOnUse" x1="110" y1="0" x2="400" y2="0">' +
+    '<stop offset="0" style="stop-color:var(--go)"/><stop offset="1" style="stop-color:var(--accent)"/></linearGradient></defs><g fill="url(#tgLaunchG)">' +
+    '<path d="M193 192Q140 215 110 256Q140 297 193 320Q150 256 193 192Z"/><path d="M318 192Q370 215 400 256Q370 297 318 320Q361 256 318 192Z"/><circle cx="380" cy="155" r="20"/></g>' +
+    '<g fill="var(--go)">' + [[205, 262, 287, 249, 297], [229, 248, 280, 235, 290], [253, 252, 274, 242, 283], [277, 222, 256, 207, 269], [301, 205, 236, 193, 248]]
+      .map(([x, b, e, w1, w2]) => `<rect x="${x - 6}" y="${b}" width="12" height="${e - b}"/><rect x="${x - 1.5}" y="${w1}" width="3" height="${w2 - w1}"/>`).join("") + "</g></svg>";
+  const launch = () => {
+    const forced = new URLSearchParams(location.search).get("launch") === "1";
+    const app = window.matchMedia && (matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches);
+    let seen = false;
+    try { seen = sessionStorage.getItem("tg.launched") === "1"; sessionStorage.setItem("tg.launched", "1"); } catch (e) { /* private mode: show once per page */ }
+    if (!forced && (!app || seen)) return;
+    const el = document.createElement("div");
+    el.className = "tg-launch"; el.setAttribute("role", "img"); el.setAttribute("aria-label", "tradeGenome");
+    el.innerHTML = MARK + '<div class="tg-launch-name">trade<b>Genome</b></div>';
+    document.body.appendChild(el);
+    const go = () => { if (!el.isConnected || el.classList.contains("out")) return; el.classList.add("out"); setTimeout(() => el.remove(), 350); };
+    el.addEventListener("click", go);
+    if (!forced) setTimeout(go, 1200);
+  };
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const theme = () => document.documentElement.dataset.theme || "dark";
   const icons = (t) => document.querySelectorAll("[data-tg-theme]").forEach((b) => (b.innerHTML = ic(t === "dark" ? "sun" : "moon") + (b.dataset.tip ? `<span class="tip">${t === "dark" ? "Light" : "Dark"} theme</span>` : "")));
@@ -46,6 +68,7 @@ const TG = (() => {
     shell(o) {
       const L = links(), dot = (k) => (o.dots && o.dots[k] ? '<span class="dot"></span>' : "");
       document.body.dataset.shell = "tg";
+      launch();
       document.body.insertAdjacentHTML("afterbegin", `<div class="tg-app"><nav class="tg-rail" aria-label="TradeGenome">${LOGO}
         ${NAV.map(([k, n]) => `<a href="${esc(L[k])}" class="${k === o.active ? "on" : ""}"${k === o.active ? ' aria-current="page"' : ""}>${ic(k)}${dot(k)}<span class="tip">${n}</span></a>`).join("")}
         <button type="button" class="low" data-tg-theme data-tip="1" aria-label="Switch theme"></button></nav>

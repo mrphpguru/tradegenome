@@ -119,3 +119,4 @@ File format: frontmatter `name` (kebab slug) / `description` (one line) / `metad
 - [Public site on Hetzner](public-site-hetzner.md) — thetradegenome.com Lab: git checkout, update.sh only, T40 pushes lab files; owner 12 Dec
 - [Grade every strategy](feedback-grade-every-strategy.md) — THUMB RULE 10 Dec: every live strategy × market has a grade study (recipe or dated 'studied' line) the day it goes live; page table + drift alert follow; test enforces
 - [Strategy builder direction](strategy-builder-direction.md) — owner 14–16 Dec: ONE general builder, crypto first then India pack + options, other users on our data, go slow (review each piece), NIFTY private, Zerodha charges
+- [App launch screen](app-launch-screen.md) — 17 Dec: installed app shows the eye + "tradeGenome" at launch (tgshell.js launch()); Android's splash itself can only show the icon

@@ -382,3 +382,11 @@ button.tg-chip { cursor: pointer; } button.tg-chip:hover { color: var(--ink); }
 .tg-pane .wide-only { display: none; }
 @container pane (max-width: 759px) { .tg-pane .regular-up { display: none; } .tg-pane .nm, .tg-pane .px { font-size: var(--fs-base); } }
 @container pane (min-width: 1600px) { .tg-pane .wide-only { display: inline-flex; } .tg-pane .nm, .tg-pane .px { font-size: var(--fs-lg); } }
+
+/* Launch screen (tgshell.js launch(), owner 17 Dec 2026): the eye + the name, centred, then fades into the page. */
+.tg-launch { position: fixed; inset: 0; z-index: 100000; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; transition: opacity .3s ease; cursor: pointer; }
+.tg-launch.out { opacity: 0; pointer-events: none; }
+.tg-launch-mark { width: min(46vw, 240px); height: auto; margin-top: calc(clamp(28px, 8vw, 40px) + 18px); }  /* the eye sits where Android's own splash drew it */
+.tg-launch-name { font-family: var(--ui); font-size: clamp(28px, 8vw, 40px); font-weight: 600; letter-spacing: -.02em; color: var(--ink); line-height: 1; }
+.tg-launch-name b { font-weight: 600; background: linear-gradient(90deg, var(--go), var(--accent)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+@media (prefers-reduced-motion: reduce) { .tg-launch { transition: none; } }
