@@ -133,3 +133,65 @@ def in_strategy_window(key: str, t: datetime | int) -> bool:
     w = strategy_window(key)
     loc = t.astimezone(ZoneInfo(w["tz"])).time()
     return _hm(w["start"]) <= loc < _hm(w["end"])
+
+
+# ---- named windows (SB-3 §4h; THUMB RULE owner 17 Dec 2026: every session or window comes from this catalog) ----------
+
+def named() -> dict:
+    return catalog()["named"]
+
+
+def named_window(wid: str) -> dict:
+    """A named window with its world window filled in: {id, name, sets, from?, to?, minutes?, world?}."""
+    w = next(x for x in named()["windows"] if x["id"] == wid)
+    if "world" in w:
+        ww = window(w["world"])
+        return {**w, "name": ww["name"], "tz": ww["tz"], "start": ww["start"], "end": ww["end"], "days": ww["days"]}
+    return w
+
+
+def named_windows(market: str | None = None) -> list[dict]:
+    """The named windows a market can use (its session set), in catalog order."""
+    kind = set_of(market)
+    return [named_window(w["id"]) for w in named()["windows"] if market is None or kind in w["sets"]]
+
+
+def _anchor_at(a: dict, d) -> datetime | None:
+    """The anchor's instant on its own local date d, or None when d is not one of its days."""
+    if d.isoweekday() not in a["days"]:
+        return None
+    tz = ZoneInfo(a["tz"])
+    at = a["at"]
+    if at == "mcx_close":
+        at = mcx_close(datetime.combine(d, time(12, 0), tz))
+    return datetime.combine(d, _hm(at), tz)
+
+
+def resolve(wid: str, day, tz: str, minutes: int | None = None) -> tuple[int, int] | None:
+    """(start ms, end ms) of window wid on rule day `day` (a date in zone `tz`): the instance that starts on that date
+    there. minutes: the rule's own length for a window that has one (initial balances). None = no window that day."""
+    w = named_window(wid)
+    rz = ZoneInfo(tz)
+    a = {"tz": w["tz"], "at": w["start"], "days": w["days"]} if "world" in w else named()["anchors"][w["from"]]
+    start = None
+    for k in (-1, 0, 1):
+        s = _anchor_at(a, day + timedelta(days=k))
+        if s is not None and s.astimezone(rz).date() == day:
+            start = s
+            break
+    if start is None:
+        return None
+    if "world" in w:
+        wz = ZoneInfo(w["tz"])
+        loc = start.astimezone(wz)
+        e = _hm(w["end"])
+        end = datetime.combine(loc.date() if e > loc.time() else loc.date() + timedelta(days=1), e, wz)
+    elif "minutes" in w:
+        end = start + timedelta(minutes=int(minutes or w["minutes"]))
+    else:
+        b = named()["anchors"][w["to"]]
+        d0 = start.astimezone(ZoneInfo(b["tz"])).date()
+        end = next((e for k in range(0, 5) if (e := _anchor_at(b, d0 + timedelta(days=k))) is not None and e > start), None)
+        if end is None:
+            return None
+    return int(start.timestamp() * 1000), int(end.timestamp() * 1000)

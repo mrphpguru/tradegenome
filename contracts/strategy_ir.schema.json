@@ -46,8 +46,13 @@
         "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,15}$"},
         "block": {"type": "string"},
         "params": {"type": "object"},
-        "window": {"type": "object", "additionalProperties": false, "required": ["from", "to"], "properties": {
-          "from": {"$ref": "#/$defs/time"}, "to": {"$ref": "#/$defs/time"}}},
+        "window": {"oneOf": [
+          {"type": "object", "additionalProperties": false, "required": ["from", "to"], "properties": {
+            "from": {"$ref": "#/$defs/time"}, "to": {"$ref": "#/$defs/time"}}},
+          {"type": "object", "additionalProperties": false, "required": ["session"],
+           "description": "A named window of the global session catalog (config/sessions.json named.windows, doc 75; THUMB RULE 17 Dec 2026), resolved per day in its own cities' clocks: the instance that starts on the rule day in the rule's tz. minutes changes the length of a window that has one (initial balances).",
+           "properties": {"session": {"type": "string", "pattern": "^[a-z][a-z0-9_]{1,40}$"}, "minutes": {"type": "integer", "minimum": 5, "maximum": 600}}}
+        ]},
         "within_bars": {"type": "integer", "minimum": 1, "maximum": 500}
       }
     }

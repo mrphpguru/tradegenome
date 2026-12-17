@@ -200,6 +200,24 @@ rule 6 s → 1 s). Deploy: `git pull`, `npm run build` (CSS + JS), `systemctl en
 - **Bug found and fixed:** `ir_eval.story()` did not keep run_day's "never before the last exit", so with a window step
   (box) the story of a day's second trade was never found and the builder drew no examples (test added).
 
+## 4h · Sessions from the global catalog (THUMB RULE owner 17 Dec 2026: "everywhere from now will use global session"; "start build")
+
+- `config/sessions.json` sess-1.2 gains `named`: anchors (Globex open, CME close, Tokyo open / close, London open /
+  close, NY open, NY cash open / close, NSE open / close, MCX open / close following New York summer time) and windows
+  (pre_tokyo = Globex range, tokyo_ib, asia, london_ib, london, london_kz, newyork, ny_kz, ny_cash, ny_ib, cme_day,
+  nse_day, nse_ib, mcx_session, mcx_ib), each with its market sets; `nifty` joined `market_sets` as nse (its session
+  tables now use NSE buckets, doc 75).
+- Readers: `session_catalog.named_windows / resolve` (Python) and `SessionCatalog::namedWindows / resolve / clock / words`
+  (PHP); a window on a rule day is the instance that STARTS on that date in the rule's zone; the cross-language test
+  compares Python and PHP over a year of dates, five zones and both DST changes.
+- Rule format v1 (additive): a step's window may be `{"session": id, "minutes"?: n}` (schema + IrValidator: known id, of
+  the rule's market set, minutes 5–600 only for a window with a length). ir_eval resolves it per day; story() finds a
+  trade past midnight in the day its window started (test).
+- Builder: "When" = A session | Clock times | Within N candles | On step N's candle; the session list is the market's
+  set; words "Pre-Tokyo range (Globex range) (now 18:00–19:00 New York)"; the picture names the session.
+- AI drafts: the Gemini prompt lists the named windows and must use them when the video names a session.
+- Not yet: the chart's own shading of the new named windows (sessions.js reads world windows only); value area.
+
 ## 5 · Order of work
 
 1. IR v1 schema + 10 blocks + validator + plain-words renderer, with SB-1 §11 strategies as acceptance tests (Laravel).

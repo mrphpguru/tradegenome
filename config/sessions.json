@@ -1,5 +1,5 @@
 {
- "version": "sess-1.1",
+ "version": "sess-1.2",
  "about": "The one session catalog for Sentinel (Python, viewer JavaScript) and TradeGenome (Laravel). Owner 13-11-2026: 'create a global session management so that everywhere we use and maintain consistency'. Readers: bots/tradegenome_sentinel/session_catalog.py, viewer /session-catalog.js + sessions.js, app/Domain/MarketData/Sessions/SessionCatalog.php. A cross-language test (tests/test_sentinel_session_catalog.py) keeps the three identical. Times are local wall times in each tz (IANA), so daylight saving is followed. Doc 75.",
  "world": {
   "about": "The standard for session-wise analysis everywhere (owner 13-11-2026: world sessions). Analytical windows, not exchange hours. days = ISO weekdays (1 = Mon) of the window's local start date.",
@@ -387,6 +387,298 @@
   "nse_fo": "nse",
   "bse_fo": "nse",
   "mcx": "mcx",
-  "mcx_fo": "mcx"
+  "mcx_fo": "mcx",
+  "nifty": "nse"
+ },
+ "named": {
+  "about": "Named windows for strategies, the strategy builder and AI drafts (SB-3 §4h; THUMB RULE owner 17 Dec 2026: every session or window comes from this file). An anchor is a wall time in its own city's zone on its listed ISO weekdays (daylight saving followed). A window runs from an anchor to the next instance of another anchor, or for 'minutes' (a default the rule may change). 'world' points at a world window above instead of repeating it. On a rule day D (a date in the rule's zone) a window is the instance that STARTS on D in that zone; none = no window that day. Readers: session_catalog.py named_window / resolve, SessionCatalog.php namedWindows / resolve; tests/test_sentinel_session_catalog.py keeps them identical.",
+  "anchors": {
+   "globex_open": {
+    "name": "Globex open (the CME day starts)",
+    "tz": "America/New_York",
+    "at": "18:00",
+    "days": [
+     7,
+     1,
+     2,
+     3,
+     4
+    ]
+   },
+   "cme_close": {
+    "name": "CME close",
+    "tz": "America/New_York",
+    "at": "17:00",
+    "days": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "tokyo_open": {
+    "name": "Tokyo open",
+    "tz": "Asia/Tokyo",
+    "at": "09:00",
+    "days": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "tokyo_close": {
+    "name": "Tokyo close",
+    "tz": "Asia/Tokyo",
+    "at": "18:00",
+    "days": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "london_open": {
+    "name": "London open",
+    "tz": "Europe/London",
+    "at": "08:00",
+    "days": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "london_close": {
+    "name": "London close",
+    "tz": "Europe/London",
+    "at": "17:00",
+    "days": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "ny_open": {
+    "name": "New York open (session)",
+    "tz": "America/New_York",
+    "at": "08:00",
+    "days": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "ny_cash_open": {
+    "name": "New York cash open (stocks)",
+    "tz": "America/New_York",
+    "at": "09:30",
+    "days": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "ny_cash_close": {
+    "name": "New York cash close (stocks)",
+    "tz": "America/New_York",
+    "at": "16:00",
+    "days": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "nse_open": {
+    "name": "NSE open",
+    "tz": "Asia/Kolkata",
+    "at": "09:15",
+    "days": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "nse_close": {
+    "name": "NSE close",
+    "tz": "Asia/Kolkata",
+    "at": "15:30",
+    "days": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "mcx_open": {
+    "name": "MCX open",
+    "tz": "Asia/Kolkata",
+    "at": "09:00",
+    "days": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "mcx_close": {
+    "name": "MCX close (23:30 IST with New York summer time, else 23:55)",
+    "tz": "Asia/Kolkata",
+    "at": "mcx_close",
+    "days": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  "windows": [
+   {
+    "id": "pre_tokyo",
+    "name": "Pre-Tokyo range (Globex range)",
+    "from": "globex_open",
+    "to": "tokyo_open",
+    "sets": [
+     "world"
+    ],
+    "about": "From the Globex open to the Tokyo open: the range Asia traders mark before Tokyo (video 'How I trade Asia session', owner 17 Dec 2026)."
+   },
+   {
+    "id": "tokyo_ib",
+    "name": "Tokyo initial balance",
+    "from": "tokyo_open",
+    "minutes": 60,
+    "sets": [
+     "world"
+    ],
+    "about": "The first minutes after the Tokyo open (60 unless the rule says otherwise)."
+   },
+   {
+    "id": "asia",
+    "world": "asia",
+    "sets": [
+     "world"
+    ]
+   },
+   {
+    "id": "london_ib",
+    "name": "London initial balance",
+    "from": "london_open",
+    "minutes": 60,
+    "sets": [
+     "world"
+    ]
+   },
+   {
+    "id": "london",
+    "world": "london",
+    "sets": [
+     "world"
+    ]
+   },
+   {
+    "id": "london_kz",
+    "world": "london_kz",
+    "sets": [
+     "world"
+    ]
+   },
+   {
+    "id": "newyork",
+    "world": "newyork",
+    "sets": [
+     "world"
+    ]
+   },
+   {
+    "id": "ny_kz",
+    "world": "ny_kz",
+    "sets": [
+     "world"
+    ]
+   },
+   {
+    "id": "ny_cash",
+    "name": "New York cash session (stocks)",
+    "from": "ny_cash_open",
+    "to": "ny_cash_close",
+    "sets": [
+     "world"
+    ],
+    "about": "09:30-16:00 New York: the day a value area / volume profile is usually built from."
+   },
+   {
+    "id": "ny_ib",
+    "name": "New York initial balance",
+    "from": "ny_cash_open",
+    "minutes": 60,
+    "sets": [
+     "world"
+    ]
+   },
+   {
+    "id": "cme_day",
+    "name": "CME trading day",
+    "from": "globex_open",
+    "to": "cme_close",
+    "sets": [
+     "world"
+    ]
+   },
+   {
+    "id": "nse_day",
+    "name": "NSE trading day",
+    "from": "nse_open",
+    "to": "nse_close",
+    "sets": [
+     "nse"
+    ]
+   },
+   {
+    "id": "nse_ib",
+    "name": "NSE initial balance",
+    "from": "nse_open",
+    "minutes": 60,
+    "sets": [
+     "nse"
+    ]
+   },
+   {
+    "id": "mcx_session",
+    "name": "MCX trading day",
+    "from": "mcx_open",
+    "to": "mcx_close",
+    "sets": [
+     "mcx"
+    ]
+   },
+   {
+    "id": "mcx_ib",
+    "name": "MCX initial balance",
+    "from": "mcx_open",
+    "minutes": 60,
+    "sets": [
+     "mcx"
+    ]
+   }
+  ]
  }
 }

@@ -807,3 +807,44 @@ def test_the_story_of_a_second_trade_after_a_window_step_is_found():
     assert len(rows) >= 2
     for x in rows[:2]:
         assert ir_eval.story(ir, mins, x["conf_ms"]) is not None
+
+
+def test_a_named_session_window_follows_its_city_clock():
+    """THUMB RULE (owner 17 Dec 2026): a step's window may name a catalog session; the evaluator resolves it per day."""
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    ir = {"tz": "America/New_York"}
+    winter = ir_eval.Day({}, ir_eval.date(2026, 12, 16), ir)
+    summer = ir_eval.Day({}, ir_eval.date(2026, 7, 15), ir)
+    s = {"id": "b", "block": "box", "window": {"session": "pre_tokyo"}}
+    assert [ir_eval._hm(x, winter.tz) for x in winter.window(s, 1)] == ["18:00", "19:00"]
+    assert [ir_eval._hm(x, summer.tz) for x in summer.window(s, 1)] == ["18:00", "20:00"]
+    ib = {"id": "i", "block": "box", "window": {"session": "tokyo_ib", "minutes": 30}}
+    assert [ir_eval._hm(x, winter.tz) for x in winter.window(ib, 1)] == ["19:00", "19:30"]
+    friday = ir_eval.Day({}, ir_eval.date(2026, 12, 18), ir)
+    lo, hi = friday.window(s, 1)
+    assert lo == hi  # no Globex open on a Friday evening: no window
+
+
+def test_a_trade_after_midnight_in_a_session_window_has_its_story():
+    """17 Dec 2026: the Asia session runs past midnight New York; the trade belongs to the day the window started."""
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    t0 = ir_eval.Day({}, ir_eval.date(2026, 1, 5), {"tz": "America/New_York"}).at("18:00")  # Monday: Globex open
+    mins = {t0 + k * 60_000: (100.5, 101.0, 100.0, 100.5) for k in range(60)}  # pre-Tokyo box 100–101
+    for k in range(60, 390):  # quiet inside the box until 00:30
+        mins[t0 + k * 60_000] = (100.5, 100.8, 100.2, 100.5)
+    seq = [(100.5, 101.4, 100.4, 100.8), (100.8, 100.9, 100.4, 100.5), (100.5, 100.6, 99.9, 100.1)]
+    for k, b in enumerate(seq):
+        mins[t0 + (390 + k) * 60_000] = b
+    for k in range(393, 600):
+        mins[t0 + k * 60_000] = (100.2, 100.3, 100.1, 100.2)
+    ir = {"ir_version": 1, "vocabulary_version": 1, "key": "asia", "name": "Asia sweep", "market": "xau", "tf": "1m",
+          "tz": "America/New_York", "days": ["mon"], "max_trades_per_day": 1, "side": "both", "direction_from": "s",
+          "setup": [{"id": "box", "block": "box", "window": {"session": "pre_tokyo"}, "params": {"tf": "1m"}},
+                    {"id": "s", "block": "sweep", "window": {"session": "asia"}, "params": {"tf": "1m", "level": "box.high"}}],
+          "entry": {"block": "order", "params": {"type": "close"}}, "stop": {"block": "stop", "params": {"at": "signal_candle"}},
+          "target": {"block": "target", "params": {"kind": "level", "level": "box.low"}}}
+    rows = ir_eval.past_ir(ir, mins, since_ms=t0 - 3_600_000)["setups"]
+    assert len(rows) == 1 and rows[0]["side"] == "short"
+    assert ir_eval._hm(rows[0]["conf_ms"], ir_eval.ZoneInfo("America/New_York")) == "00:31"
+    st = ir_eval.story(ir, mins, rows[0]["conf_ms"])
+    assert st is not None and st["steps"][0]["text"].startswith("Pre-Tokyo range (Globex range) 18:00–19:00")

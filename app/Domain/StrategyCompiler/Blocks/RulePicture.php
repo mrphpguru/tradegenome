@@ -2,6 +2,8 @@
 
 namespace App\Domain\StrategyCompiler\Blocks;
 
+use App\Domain\MarketData\Sessions\SessionCatalog;
+
 /**
  * The rule as a picture (mockup 118, owner 17 Dec 2026: "what AI did … we need to visualise it, put it in image"): a
  * sketch drawn from the rule's own steps, one small drawing per block, so it always shows what will be tested. Not a
@@ -42,6 +44,9 @@ class RulePicture
 
     private array $ids = [];
 
+    /** @var array<int, string> step index => the named session it uses */
+    private array $names = [];
+
     public function __construct(private readonly Vocabulary $vocabulary) {}
 
     public function picture(array $ir): array
@@ -50,6 +55,18 @@ class RulePicture
         $this->missing = false;
         $this->signal = null;
         $this->ids = array_column($ir['setup'] ?? [], 'id');
+        $this->names = [];
+        foreach ($ir['setup'] ?? [] as $k => $s) {  // a named session is drawn at today's clock times in the rule's zone
+            if (isset($s['window']['session'])) {
+                $this->names[$k] = (string) (SessionCatalog::namedWindow((string) $s['window']['session'])['name'] ?? $s['window']['session']);
+                $c = SessionCatalog::clock($s['window'], (string) ($ir['tz'] ?? 'UTC'));
+                if ($c !== null) {
+                    $ir['setup'][$k]['window'] = $c;
+                } else {
+                    unset($ir['setup'][$k]['window']);
+                }
+            }
+        }
         $this->sg = $this->side($ir);
         $slots = $this->slots($ir);
         $this->x = self::X0;
@@ -72,10 +89,23 @@ class RulePicture
     {
         $steps = $ir['setup'] ?? [];
         $times = [];
-        foreach ($steps as $s) {
+        $span2 = [];  // per step: [from, to] in minutes on one running clock (a window past midnight keeps going)
+        $prev = null;
+        foreach ($steps as $k => $s) {
             if (isset($s['window']['from'], $s['window']['to'])) {
-                $times[] = $this->min($s['window']['from']);
-                $times[] = $this->min($s['window']['to']);
+                $f = $this->min($s['window']['from']);
+                if ($prev !== null && $f < $prev - 360) {
+                    $f += 1440;
+                }
+                $t = $this->min($s['window']['to']) + (int) floor(($f) / 1440) * 1440;
+                if ($t <= $f) {
+                    $t += 1440;
+                }
+                $kind = $this->vocabulary->block($s['block'])['kind'] ?? 'event';
+                $span2[$k] = [$f, $t];
+                $times[] = $f;
+                $times[] = $kind === 'window' ? $t : min($t, $f + 90);  // an event's long window does not stretch the picture
+                $prev = $f;
             }
         }
         $span = self::X1 - self::X0 - 170;  // room for the trade after the last step
@@ -85,11 +115,12 @@ class RulePicture
             $hi = max(max($times), $lo + 90);
             $px = fn ($m) => self::X0 + ($m - $lo) / ($hi - $lo) * $span;
             $last = self::X0;
-            foreach ($steps as $s) {
-                if (isset($s['window']['from'], $s['window']['to'])) {
-                    $a = max($last, $px($this->min($s['window']['from'])));
+            foreach ($steps as $k => $s) {
+                if (isset($span2[$k])) {
+                    [$f, $t] = $span2[$k];
+                    $a = max($last, $px($f));
                     $kind = $this->vocabulary->block($s['block'])['kind'] ?? 'event';
-                    $b = $kind === 'window' ? max($a + 40, $px($this->min($s['window']['to']))) : min($a + 90, max($a + 50, $px($this->min($s['window']['to']))));
+                    $b = $kind === 'window' ? max($a + 40, $px($t)) : min($a + 90, max($a + 50, $px($t)));
                 } else {
                     $a = $last + 10;
                     $b = $a + 70;
@@ -115,7 +146,7 @@ class RulePicture
         $p = $s['params'] ?? [];
         $n = $i + 1;
         match ($s['block']) {
-            'box' => $this->box($s['id'], $a, $b, $n, 'box'),
+            'box' => $this->box($s['id'], $a, $b, $n, 'box', $this->names[$i] ?? null),
             'candle_pair' => $this->pair($s['id'], $a, $b, $n),
             'trend' => $this->trend($s['id'], $a, $b, $n),
             'pullback' => $this->pullback($s['id'], $a, $b, $n),
@@ -129,8 +160,11 @@ class RulePicture
         };
     }
 
-    private function box(string $id, float $a, float $b, int $n, string $word): void
+    private function box(string $id, float $a, float $b, int $n, string $word, ?string $session = null): void
     {
+        if ($session !== null) {
+            $this->shapes[] = ['t' => 'text', 'x' => $a, 'y' => self::MID + self::AMP * 0.55 + 32, 's' => $session, 'tone' => 'ink'];
+        }
         $hi = self::MID - self::AMP * 0.55;
         $lo = self::MID + self::AMP * 0.55;
         $this->shapes[] = ['t' => 'rect', 'x' => $a, 'y' => $hi, 'w' => $b - $a, 'h' => $lo - $hi, 'tone' => 'box'];
@@ -439,9 +473,11 @@ class RulePicture
     private function axis(array $ir, array $slots): void
     {
         $this->shapes[] = ['t' => 'line', 'x1' => self::X0, 'y1' => self::H - 26, 'x2' => self::X1, 'y2' => self::H - 26, 'tone' => 'rule', 'dash' => null];
+        $lastX = -100.0;
         foreach ($ir['setup'] ?? [] as $i => $s) {
-            if (isset($s['window']['from'])) {
+            if (isset($s['window']['from']) && $slots[$i][0] - $lastX >= 44) {
                 $this->shapes[] = ['t' => 'text', 'x' => $slots[$i][0], 'y' => self::H - 10, 's' => $s['window']['from'], 'tone' => 'ink2'];
+                $lastX = $slots[$i][0];
             }
         }
         $zone = str_replace('_', ' ', substr((string) strrchr('/'.($ir['tz'] ?? 'UTC'), '/'), 1));

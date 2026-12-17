@@ -80,7 +80,7 @@ FVG after CHoCH (natural gas, crude):
 
 All of it on this catalog.
 
-## 17 Dec 2026 · Sessions for the strategy builder: what we have, what we need (owner: "we must have universal session management and builder must pull"; PROPOSAL, no code until the owner says "start building")
+## 17 Dec 2026 · Sessions for the strategy builder (BUILT 17 Dec, sess-1.2 `named`; SB-3 §4h): what we had, what we needed (owner: "we must have universal session management and builder must pull"; PROPOSAL, no code until the owner says "start building")
 
 **What we have (this catalog, sess-1.1, and the calendars):**
 

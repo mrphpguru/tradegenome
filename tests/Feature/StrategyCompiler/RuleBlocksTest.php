@@ -160,6 +160,34 @@ class RuleBlocksTest extends TestCase
         }
     }
 
+    public function test_a_step_can_use_a_named_session_of_its_market(): void
+    {
+        $v = new IrValidator(new Vocabulary);
+        $ir = self::asiaSweep();
+        $ir['setup'] = [
+            ['id' => 'box', 'block' => 'box', 'window' => ['session' => 'pre_tokyo'], 'params' => ['tf' => '1m']],
+            ['id' => 's', 'block' => 'sweep', 'window' => ['session' => 'tokyo_ib', 'minutes' => 90], 'params' => ['tf' => '1m', 'level' => 'box.high']],
+        ];
+        $this->assertSame([], $v->validate($ir));
+        $words = (new IrRenderer(new Vocabulary))->text($ir);
+        $this->assertStringContainsString('Pre-Tokyo range (Globex range) (now 18:00–', $words);
+        $this->assertStringContainsString('Tokyo initial balance (90 min) (now ', $words);
+        $pic = (new RulePicture(new Vocabulary))->picture($ir);
+        $this->assertContains('Pre-Tokyo range (Globex range)', array_column(array_filter($pic['shapes'], fn ($s) => $s['t'] === 'text'), 's'));
+
+        $bad = $ir;
+        $bad['setup'][0]['window'] = ['session' => 'nse_ib'];
+        $bad['setup'][1]['window'] = ['session' => 'asia', 'minutes' => 30];
+        $errors = $v->validate($bad);
+        $this->assertContains("setup[0].window: 'nse_ib' is not a session of this market", $errors);
+        $this->assertContains('setup[1].window.minutes: this session has no length to change', $errors);
+        $nifty = $ir;
+        $nifty['market'] = 'nifty';
+        $nifty['setup'][0]['window'] = ['session' => 'nse_ib'];
+        $nifty['setup'][1]['window'] = ['session' => 'nse_day'];
+        $this->assertSame([], $v->validate($nifty));
+    }
+
     public function test_unknown_blocks_and_missing_direction_are_refused(): void
     {
         $ir = self::londonPullback();

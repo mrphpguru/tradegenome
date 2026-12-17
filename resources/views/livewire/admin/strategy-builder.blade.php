@@ -159,23 +159,47 @@
                                 @php $optional = ! ($def['needs_window'] ?? false) && $def['kind'] === 'event'; @endphp
                                 @if (($def['needs_window'] ?? false) || $optional)
                                     <div class="flex flex-wrap items-end gap-3">
-                                        @if ($def['kind'] === 'event' && $i > 0)
-                                            <div class="flex flex-col gap-1">
-                                                <span class="{{ $lbl }}">When</span>
-                                                <div class="inline-flex overflow-hidden rounded-xl border border-slate-200 text-sm">
-                                                    <button type="button" wire:click="timing({{ $i }}, 'window')" @class(['min-h-9 px-3', 'bg-primary-600 text-white' => isset($st['window']), 'bg-white text-slate-700' => ! isset($st['window'])])>Between times</button>
-                                                    <button type="button" wire:click="timing({{ $i }}, 'within')" @class(['min-h-9 px-3', 'bg-primary-600 text-white' => isset($st['within_bars']), 'bg-white text-slate-700' => ! isset($st['within_bars'])])>Within N candles</button>
+                                        @php
+                                            $on = fn (bool $x) => ['min-h-9 px-3', 'bg-primary-600 text-white' => $x, 'bg-white text-slate-700' => ! $x];
+                                            $isSession = isset($st['window']['session']);
+                                            $isTimes = isset($st['window']) && ! $isSession;
+                                        @endphp
+                                        <div class="flex flex-col gap-1">
+                                            <span class="{{ $lbl }}">When</span>
+                                            <div class="inline-flex max-w-full flex-wrap overflow-hidden rounded-xl border border-slate-200 text-sm">
+                                                <button type="button" wire:click="timing({{ $i }}, 'session')" @class($on($isSession))>A session</button>
+                                                <button type="button" wire:click="timing({{ $i }}, 'window')" @class($on($isTimes))>Clock times</button>
+                                                @if ($def['kind'] === 'event' && $i > 0)
+                                                    <button type="button" wire:click="timing({{ $i }}, 'within')" @class($on(isset($st['within_bars'])))>Within N candles</button>
                                                     @if ($optional)
-                                                        <button type="button" wire:click="timing({{ $i }}, 'before')" @class(['min-h-9 px-3', 'bg-primary-600 text-white' => ! isset($st['window']) && ! isset($st['within_bars']), 'bg-white text-slate-700' => isset($st['window']) || isset($st['within_bars'])])>On step {{ $i }}'s candle</button>
+                                                        <button type="button" wire:click="timing({{ $i }}, 'before')" @class($on(! isset($st['window']) && ! isset($st['within_bars'])))>On step {{ $i }}'s candle</button>
                                                     @endif
-                                                </div>
+                                                @endif
                                             </div>
-                                        @endif
+                                        </div>
                                         @if (isset($st['within_bars']))
                                             <div class="flex flex-col gap-1">
                                                 <label for="f-wb-{{ $i }}" class="{{ $lbl }}">within, candles of step {{ $i }}</label>
                                                 <input id="f-wb-{{ $i }}" type="number" min="1" max="500" wire:model.live.blur="ir.setup.{{ $i }}.within_bars" class="{{ $input }} w-24 font-mono tabular-nums">
                                             </div>
+                                        @elseif ($isSession)
+                                            @php $named = collect($sessions)->firstWhere('id', $st['window']['session']); @endphp
+                                            <div class="flex min-w-0 max-w-full flex-col gap-1">
+                                                <label for="f-ws-{{ $i }}" class="{{ $lbl }}">session (from the global session list)</label>
+                                                <select id="f-ws-{{ $i }}" wire:model.live="ir.setup.{{ $i }}.window.session" class="{{ $input }} max-w-full pr-8">
+                                                    @unless ($named)<option value="{{ $st['window']['session'] }}">{{ $st['window']['session'] }} (not a session of this market)</option>@endunless
+                                                    @foreach ($sessions as $ses)<option value="{{ $ses['id'] }}">{{ $ses['name'] }}</option>@endforeach
+                                                </select>
+                                            </div>
+                                            @if (isset($named['minutes']))
+                                                <div class="flex flex-col gap-1">
+                                                    <label for="f-wm-{{ $i }}" class="{{ $lbl }}">length, minutes</label>
+                                                    <input id="f-wm-{{ $i }}" type="number" min="5" max="600" placeholder="{{ $named['minutes'] }}" wire:model.live.blur="ir.setup.{{ $i }}.window.minutes" class="{{ $input }} w-24 font-mono tabular-nums">
+                                                </div>
+                                            @endif
+                                            @if ($named)
+                                                <p class="w-full text-xs text-slate-500">{{ \App\Domain\MarketData\Sessions\SessionCatalog::words($st['window'], $ir['tz'] ?? 'UTC') }} · follows each city's own clock (summer time included)</p>
+                                            @endif
                                         @elseif ($optional && ! isset($st['window']) && $i > 0)
                                             <p class="pb-2 text-sm text-slate-500">Checked on the candle that finishes step {{ $i }}.</p>
                                         @else

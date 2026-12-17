@@ -57,7 +57,11 @@ Answer one JSON object:
   "transcript": EVERY rule sentence the video says or shows, in order, each {{"at": "m:ss", "text": "..."}}, in plain
      words close to the video's own (this is what a person checks the blocks against; include the rules that fit no
      block too).
-A step has EITHER "window": {{"from": "HH:MM", "to": "HH:MM"}} OR "within_bars": n beside "block" (never inside window).
+A step has EITHER "window" OR "within_bars": n beside "block" (never inside window). When the video names a session or a
+range of one (Asia / Tokyo, London, New York, Globex or pre-Tokyo range, initial balance, kill zone, NSE / MCX day...),
+the window MUST be that named session: {{"session": id}} (an initial balance may add "minutes"), from this list (id:
+name, market set): {sessions}. Only when the video gives clock times that are no session, use {{"from": "HH:MM", "to": "HH:MM"}}.
+A level built from a session (its high / low) is a box step with that session as its window.
 Never force a rule into a block that only looks similar: if a block would change what the video says (for example a box
 over the whole day for a two-candle pattern, or a stop the video does not use), keep the closest honest ir AND write the
 video's own rule in not_fitting. Every exit the video names (time, target, stop) belongs in ir.
@@ -85,7 +89,9 @@ def prompt() -> str:
     v = json.loads(VOCAB.read_text(encoding="utf-8"))
     blocks = {k: {x: b.get(x) for x in ("role", "kind", "params", "outputs", "words")} for k, b in v["blocks"].items()}
     notes = {k: v[k] for k in v if k.endswith("_note")}
-    return PROMPT.format(vocab=json.dumps({"blocks": blocks, **notes}, separators=(",", ":")),
+    from bots.tradegenome_sentinel import session_catalog  # THUMB RULE (owner 17 Dec 2026): sessions only from the catalog
+    sessions = "; ".join(f"{w['id']}: {w['name']} ({'/'.join(w['sets'])})" for w in session_catalog.named_windows())
+    return PROMPT.format(vocab=json.dumps({"blocks": blocks, **notes}, separators=(",", ":")), sessions=sessions,
                          sample=SAMPLE.read_text(encoding="utf-8"), markets=v["markets"], tfs=v["timeframes"])
 
 

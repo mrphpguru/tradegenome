@@ -149,4 +149,159 @@ final class SessionCatalog
 
         return false;
     }
+
+    // ---- named windows (SB-3 §4h; THUMB RULE owner 17 Dec 2026: every session or window comes from this catalog) ------
+
+    /** A named window with its world window filled in: id, name, sets, from?, to?, minutes?, world?. */
+    public static function namedWindow(string $id): ?array
+    {
+        foreach (self::catalog()['named']['windows'] as $w) {
+            if ($w['id'] === $id) {
+                if (isset($w['world'])) {
+                    foreach (self::catalog()['world']['windows'] as $ww) {
+                        if ($ww['id'] === $w['world']) {
+                            return $w + ['name' => $ww['name'], 'tz' => $ww['tz'], 'start' => $ww['start'], 'end' => $ww['end'], 'days' => $ww['days']];
+                        }
+                    }
+                }
+
+                return $w;
+            }
+        }
+
+        return null;
+    }
+
+    /** @return list<array> the named windows a market can use (its session set), in catalog order; null = all */
+    public static function namedWindows(?string $market = null): array
+    {
+        $kind = self::setOf($market);
+        $out = [];
+        foreach (self::catalog()['named']['windows'] as $w) {
+            if ($market === null || in_array($kind, $w['sets'], true)) {
+                $out[] = self::namedWindow($w['id']);
+            }
+        }
+
+        return $out;
+    }
+
+    /** An anchor's instant on its own local date (Y-m-d), or null when that is not one of its days. */
+    private static function anchorAt(array $a, string $date): ?DateTimeImmutable
+    {
+        $tz = new DateTimeZone($a['tz']);
+        $d = new DateTimeImmutable($date.' 00:00', $tz);
+        if (! in_array((int) $d->format('N'), $a['days'], true)) {
+            return null;
+        }
+        $at = $a['at'] === 'mcx_close' ? self::mcxClose($d->setTime(12, 0)->setTimezone(new DateTimeZone('UTC'))) : $a['at'];
+        [$h, $m] = array_map('intval', explode(':', $at));
+
+        return $d->setTime($h, $m);
+    }
+
+    /**
+     * [start ms, end ms] of window $id on rule day $date (Y-m-d in zone $tz): the instance that starts on that date
+     * there; $minutes = the rule's own length for a window that has one. Null = no window that day. Same answer as
+     * session_catalog.resolve (cross-language test).
+     */
+    public static function resolve(string $id, string $date, string $tz, ?int $minutes = null): ?array
+    {
+        $w = self::namedWindow($id);
+        if ($w === null) {
+            return null;
+        }
+        $rz = new DateTimeZone($tz);
+        $a = isset($w['world']) ? ['tz' => $w['tz'], 'at' => $w['start'], 'days' => $w['days']] : self::catalog()['named']['anchors'][$w['from']];
+        $start = null;
+        foreach ([-1, 0, 1] as $k) {
+            $d = (new DateTimeImmutable($date.' 12:00', $rz))->modify("{$k} day")->format('Y-m-d');
+            $s = self::anchorAt($a, $d);
+            if ($s !== null && $s->setTimezone($rz)->format('Y-m-d') === $date) {
+                $start = $s;
+                break;
+            }
+        }
+        if ($start === null) {
+            return null;
+        }
+        if (isset($w['world'])) {
+            $wz = new DateTimeZone($w['tz']);
+            $loc = $start->setTimezone($wz);
+            [$eh, $em] = array_map('intval', explode(':', $w['end']));
+            $end = $loc->setTime($eh, $em);
+            if ($end <= $loc) {
+                $end = $end->modify('+1 day');
+            }
+        } elseif (isset($w['minutes'])) {
+            $end = $start->modify('+'.($minutes ?: (int) $w['minutes']).' minutes');
+        } else {
+            $b = self::catalog()['named']['anchors'][$w['to']];
+            $d0 = $start->setTimezone(new DateTimeZone($b['tz']));
+            $end = null;
+            for ($k = 0; $k < 5 && $end === null; $k++) {
+                $e = self::anchorAt($b, $d0->modify("+{$k} day")->format('Y-m-d'));
+                if ($e !== null && $e > $start) {
+                    $end = $e;
+                }
+            }
+            if ($end === null) {
+                return null;
+            }
+        }
+
+        return [$start->getTimestamp() * 1000, $end->getTimestamp() * 1000];
+    }
+
+    /** Plain words of a window on a date in the rule's zone, e.g. "Tokyo initial balance (19:00–20:00 New York)". */
+    public static function describe(string $id, string $date, string $tz, ?int $minutes = null): string
+    {
+        $w = self::namedWindow($id);
+        $r = self::resolve($id, $date, $tz, $minutes);
+        $name = ($w['name'] ?? $id).(isset($w['minutes']) ? ' ('.($minutes ?: $w['minutes']).' min)' : '');
+        if ($r === null) {
+            return $name;
+        }
+        $z = new DateTimeZone($tz);
+        $f = fn (int $ms) => (new DateTimeImmutable('@'.intdiv($ms, 1000)))->setTimezone($z)->format('H:i');
+        $city = ['Asia/Kolkata' => 'IST', 'UTC' => 'UTC'][$tz] ?? str_replace('_', ' ', substr((string) strrchr('/'.$tz, '/'), 1));
+
+        return $name.' (now '.$f($r[0]).'–'.$f($r[1]).' '.$city.')';
+    }
+
+    /** A rule window as clock times in the rule's zone: {from, to} as is, or a named window as it falls today (or $date). */
+    public static function clock(array $window, string $tz, ?string $date = null): ?array
+    {
+        if (! isset($window['session'])) {
+            return isset($window['from'], $window['to']) ? ['from' => $window['from'], 'to' => $window['to']] : null;
+        }
+        $z = new DateTimeZone($tz);
+        $date ??= self::nextWeekday((new DateTimeImmutable('now', $z))->format('Y-m-d'), $tz);
+        $r = self::resolve((string) $window['session'], $date, $tz, isset($window['minutes']) ? (int) $window['minutes'] : null);
+        if ($r === null) {
+            return null;
+        }
+        $f = fn (int $ms) => (new DateTimeImmutable('@'.intdiv($ms, 1000)))->setTimezone($z)->format('H:i');
+
+        return ['from' => $f($r[0]), 'to' => $f($r[1])];
+    }
+
+    /** Today, or the next Monday–Friday in that zone (a weekend has no session to show). */
+    private static function nextWeekday(string $date, string $tz): string
+    {
+        $d = new DateTimeImmutable($date.' 12:00', new DateTimeZone($tz));
+        while ((int) $d->format('N') > 5) {
+            $d = $d->modify('+1 day');
+        }
+
+        return $d->format('Y-m-d');
+    }
+
+    /** Words for a rule's named window, today's times in its zone (a weekday), e.g. "Tokyo initial balance (60 min) (now 19:00–20:00 New York)". */
+    public static function words(array $window, string $tz): string
+    {
+        $date = self::nextWeekday((new DateTimeImmutable('now', new DateTimeZone($tz)))->format('Y-m-d'), $tz);
+
+        return self::describe((string) $window['session'], $date, $tz, isset($window['minutes']) ? (int) $window['minutes'] : null);
+    }
 }

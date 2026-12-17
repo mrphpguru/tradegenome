@@ -267,4 +267,18 @@ class StrategyBuilderTest extends TestCase
         $owner = User::factory()->create(['is_super_admin' => true]);
         Livewire::actingAs($owner)->test(StrategyBuilder::class, ['draftId' => $d->id])->assertSee('added for you: the AI left it out');
     }
+
+    public function test_a_step_picks_a_session_from_the_global_list_of_its_market(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        Livewire::actingAs($owner)->test(StrategyBuilder::class)
+            ->set('ir.name', 'Asia session')->set('ir.market', 'xau')->set('ir.tf', '1m')->set('ir.tz', 'America/New_York')
+            ->call('addStep', 'box')
+            ->call('timing', 0, 'session')->assertSet('ir.setup.0.window', ['session' => 'pre_tokyo'])
+            ->assertSee('Pre-Tokyo range (Globex range)')->assertSee('Tokyo initial balance')->assertDontSee('NSE initial balance')
+            ->set('ir.setup.0.window.session', 'tokyo_ib')->set('ir.setup.0.window.minutes', '30')
+            ->assertSet('ir.setup.0.window.minutes', 30)
+            ->assertSee('Tokyo initial balance (30 min) (now ')
+            ->set('ir.market', 'nifty')->assertSee('NSE initial balance');
+    }
 }

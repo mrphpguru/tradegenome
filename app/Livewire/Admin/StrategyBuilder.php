@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Admin;
 
+use App\Domain\MarketData\Sessions\SessionCatalog;
 use App\Domain\PublicLab\Actions\SaveBuiltRule;
 use App\Domain\PublicLab\Models\LabRuleDraft;
 use App\Domain\PublicLab\Models\RulePieceRequest;
@@ -199,6 +200,7 @@ class StrategyBuilder extends Component
         match ($mode) {
             'within' => $step['within_bars'] = 3,
             'window' => $step['window'] = ['from' => '08:00', 'to' => '09:00'],
+            'session' => $step['window'] = ['session' => SessionCatalog::namedWindows($this->ir['market'] ?? null)[0]['id'] ?? 'asia'],
             default => null,  // 'before': checked on the candle that finished the step before (EMA)
         };
     }
@@ -281,6 +283,7 @@ class StrategyBuilder extends Component
             'timeframes' => $vocabulary->timeframes(),
             'days' => self::DAYS,
             'zones' => self::ZONES,
+            'sessions' => SessionCatalog::namedWindows($this->ir['market'] ?? null),
             'checks' => app(IrDoctor::class)->diagnose($this->ir, $errors),
             'lines' => $lines,
             'pic' => $this->picture(),
@@ -412,6 +415,17 @@ class StrategyBuilder extends Component
         if (($ir['direction_from'] ?? '') === '') {
             $ir['direction_from'] = null;
         }
+        foreach ($ir['setup'] as &$step) {
+            if (isset($step['window']['session']) && array_key_exists('minutes', $step['window'])) {
+                $m = $step['window']['minutes'];
+                if ($m === '' || $m === null) {
+                    unset($step['window']['minutes']);
+                } elseif (is_numeric($m)) {
+                    $step['window']['minutes'] = (int) $m;
+                }
+            }
+        }
+        unset($step);
         foreach ($ir['setup'] as &$step) {
             if (isset($step['within_bars'])) {
                 $step['within_bars'] = is_numeric($step['within_bars']) ? (int) $step['within_bars'] : $step['within_bars'];

@@ -15,6 +15,8 @@ final class IrRenderer
 
     private string $zone = '';
 
+    private string $tzName = 'UTC';
+
     public function __construct(private readonly Vocabulary $vocabulary)
     {
     }
@@ -25,6 +27,7 @@ final class IrRenderer
     public function lines(array $ir): array
     {
         $this->zone = str_replace('_', ' ', substr((string) strrchr('/'.$ir['tz'], '/'), 1));
+        $this->tzName = (string) $ir['tz'];
         $this->steps = [];
         foreach ($ir['setup'] as $i => $step) {
             $def = $this->vocabulary->block($step['block']);
@@ -167,6 +170,9 @@ final class IrRenderer
 
     private function window(?array $step): string
     {
+        if (isset($step['window']['session'])) {
+            return \App\Domain\MarketData\Sessions\SessionCatalog::words($step['window'], $this->tzName);
+        }
         if (isset($step['window'])) {
             return $step['window']['from'].'–'.$step['window']['to'].' '.$this->zone;
         }

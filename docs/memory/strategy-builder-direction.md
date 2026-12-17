@@ -35,6 +35,7 @@ metadata:
   Offered a mockup first; waits for his answer.
 - 17 Dec: owner approved mockup 118 → BUILT (SB-3 §4g): rule picture, checks that jump + fix, AI drafts self-mend.
   Lesson: the owner judges the builder by whether a layman can finish a video draft; plain words + one-tap fixes first.
+- 17 Dec: sessions come only from the global catalog (thumb rule); builder steps pick 'A session' (SB-3 §4h).
 - Open: paper → live gate (30 paper trades within the backtest range?).
 
 **Why:** one general builder scales to many strategies and users; per-video blocks dead-ended.

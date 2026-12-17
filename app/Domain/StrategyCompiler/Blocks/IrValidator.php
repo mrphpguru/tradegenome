@@ -24,6 +24,9 @@ final class IrValidator
     /** @var array<string, array> step id => its block definition */
     private array $steps = [];
 
+    /** The rule's market: which session set its named windows come from. */
+    private ?string $market = null;
+
     public function __construct(private readonly Vocabulary $vocabulary)
     {
     }
@@ -33,6 +36,7 @@ final class IrValidator
     {
         $this->errors = [];
         $this->steps = [];
+        $this->market = is_string($ir['market'] ?? null) ? $ir['market'] : null;
 
         foreach (array_diff(array_keys($ir), self::TOP) as $k) {
             $this->err($k, 'is not part of the rule format');
@@ -178,7 +182,17 @@ final class IrValidator
         if ($window !== null && $within !== null) {
             $this->err($at, 'has both a window and within_bars; give one');
         }
-        if ($window !== null) {
+        if (is_array($window) && array_key_exists('session', $window)) {
+            $named = \App\Domain\MarketData\Sessions\SessionCatalog::namedWindow((string) $window['session']);
+            $sets = \App\Domain\MarketData\Sessions\SessionCatalog::setOf($this->market);
+            if (array_diff(array_keys($window), ['session', 'minutes']) !== [] || $named === null) {
+                $this->err("{$at}.window", 'must name a session from the session catalog');
+            } elseif (! in_array($sets, $named['sets'], true)) {
+                $this->err("{$at}.window", "'{$window['session']}' is not a session of this market");
+            } elseif (array_key_exists('minutes', $window) && (! isset($named['minutes']) || ! is_int($window['minutes']) || $window['minutes'] < 5 || $window['minutes'] > 600)) {
+                $this->err("{$at}.window.minutes", isset($named['minutes']) ? 'must be 5–600 minutes' : 'this session has no length to change');
+            }
+        } elseif ($window !== null) {
             $from = $window['from'] ?? null;
             $to = $window['to'] ?? null;
             if (! is_array($window) || array_diff(array_keys($window), ['from', 'to']) !== [] || ! $this->isTime($from) || ! $this->isTime($to)) {

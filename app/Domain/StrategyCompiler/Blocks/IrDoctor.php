@@ -56,6 +56,10 @@ class IrDoctor
             && str_starts_with($msg, 'must name an earlier step')) {
             return $this->badRef($ir, $at, $m[2] !== '' ? (int) $m[2] : null, $where, $field, $msg);
         }
+        if (preg_match('/^setup\[(\d+)\]\.window(\.minutes)?$/', $at, $m) && str_contains($msg, 'session')) {
+            return ['text' => "{$where} names a session that is not in the session list for this market. Pick one from the list (add a missing one to the global list first).",
+                'field' => "f-ws-{$m[1]}", 'fix' => null];
+        }
         if ($at === 'direction_from') {
             $pick = $this->lastWithDirection($ir);
 
@@ -117,6 +121,13 @@ class IrDoctor
         if (($def['needs_window'] ?? false) || $def['kind'] === 'window') {
             $w = $user['window'] ?? ['from' => '08:00', 'to' => '09:00'];
             $step['window'] = $w;
+            if (isset($w['session'])) {  // a named session: the new step takes it, the step after looks on for 4 hours
+                $words = ' for '.(\App\Domain\MarketData\Sessions\SessionCatalog::namedWindow((string) $w['session'])['name'] ?? $w['session']).' as step '.($first + 1);
+                $bars = max(1, intdiv(240, ['1m' => 1, '3m' => 3, '5m' => 5, '15m' => 15, '30m' => 30, '1h' => 60, '4h' => 240][$tf] ?? 1));
+                $ops[] = ['op' => 'set', 'path' => 'setup.'.($first + 1), 'value' => array_diff_key($user, ['window' => 1]) + ['within_bars' => $bars]];
+
+                return [$step, $ops, $words.'; the '.$this->label($user['block']).' then looks for the 4 hours after it'];
+            }
             $words = " for {$w['from']}–{$w['to']}";
             if (isset($user['window'])) {
                 $end = min(23 * 60 + 59, $this->minutes($w['to']) + 4 * 60);

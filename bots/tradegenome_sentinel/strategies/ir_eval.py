@@ -141,6 +141,11 @@ class Day:
         return int(datetime(self.d.year, self.d.month, self.d.day, h, m, tzinfo=self.tz).timestamp() * 1000)
 
     def window(self, s: dict, tf: int) -> tuple[int, int]:
+        if s.get("window", {}).get("session"):  # a named session of the catalog (SC-1 R17), on this day, DST right
+            from bots.tradegenome_sentinel import session_catalog
+            w = s["window"]
+            r = session_catalog.resolve(w["session"], self.d, self.ir["tz"], w.get("minutes"))
+            return r if r is not None else (self.at("00:00"), self.at("00:00"))  # no such session today: an empty window
         if s.get("window"):
             return self.at(s["window"]["from"]), self.at(s["window"]["to"])
         if s.get("within_bars") and self.t is not None:
@@ -817,18 +822,20 @@ def _label(block: str) -> str:
         return block.replace("_", " ").capitalize()
 
 
+def _session_name(sid: str) -> str:
+    from bots.tradegenome_sentinel import session_catalog
+    try:
+        return session_catalog.named_window(sid)["name"]
+    except StopIteration:
+        return sid
+
+
 def _hm(ms: int, tz: ZoneInfo) -> str:
     return datetime.fromtimestamp(ms / 1000, tz).strftime("%H:%M")
 
 
-def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str = "") -> dict | None:
-    """The story of the trade whose signal candle closed at conf_ms: each setup step where it was decided, the order,
-    the trade and the result, on the IR's signal timeframe (shape of the engines' story(), alerts/story_phases)."""
-    if not minutes:
-        return None
-    f = {int(t): tuple(float(x) for x in v) for t, v in minutes.items()}
-    tz = ZoneInfo(ir["tz"])
-    d = datetime.fromtimestamp(conf_ms / 1000, tz).date()
+def _story_day(ir: dict, f: dict, d, conf_ms: int):
+    """(Day, trade, steps done) of the day-d trade whose signal closed at conf_ms, or None."""
     after = None
     for _ in range(int(ir.get("max_trades_per_day", 1))):
         D = Day(f, d, ir)
@@ -850,6 +857,23 @@ def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str
         break
     else:
         return None
+    return D, x, done
+
+
+def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str = "") -> dict | None:
+    """The story of the trade whose signal candle closed at conf_ms: each setup step where it was decided, the order,
+    the trade and the result, on the IR's signal timeframe (shape of the engines' story(), alerts/story_phases)."""
+    if not minutes:
+        return None
+    f = {int(t): tuple(float(x) for x in v) for t, v in minutes.items()}
+    tz = ZoneInfo(ir["tz"])
+    for d in (datetime.fromtimestamp(conf_ms / 1000, tz).date(), datetime.fromtimestamp(conf_ms / 1000, tz).date() - timedelta(days=1)):
+        found = _story_day(ir, f, d, conf_ms)  # a session window may run past midnight: the trade can belong to the day before
+        if found is not None:
+            break
+    else:
+        return None
+    D, x, done = found
     if x is None:
         return None
     tfm = D.signal_tf
@@ -863,9 +887,12 @@ def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str
     for s, at in done:
         o = D.out.get(s["id"]) or {}
         w = s.get("window") or {}
-        text = (f"{w.get('from', '')}–{w.get('to', '')} {ir['tz'].split('/')[-1]}" if w else "")
+        if w:
+            lo_ms, hi_ms = D.window(s, tfm)
+            text = (f"{_session_name(w['session'])} " if w.get("session") else "") + f"{_hm(lo_ms, tz)}–{_hm(hi_ms, tz)} {ir['tz'].split('/')[-1]}"
+        else:
+            text = ""
         if "high" in o and w:
-            lo_ms, hi_ms = D.at(w["from"]), D.at(w["to"])
             out["lines"] += [{"kind": "box", "points": [[lo_ms, o["high"]], [hi_ms, o["high"]]], "label": f"{_label(s['block'])} high {o['high']:g}"},
                              {"kind": "box", "points": [[lo_ms, o["low"]], [hi_ms, o["low"]]], "label": f"{_label(s['block'])} low {o['low']:g}"}]
             text += f": high {o['high']:g}, low {o['low']:g}"

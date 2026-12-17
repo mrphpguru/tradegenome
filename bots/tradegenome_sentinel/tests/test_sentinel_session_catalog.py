@@ -89,3 +89,37 @@ def test_indian_markets_use_their_fixed_sessions():
     assert sc.session_of(ist(2026, 11, 14, 12, 0), "nse") == "closed"  # Saturday
     assert sc.session_of(ist(2026, 11, 13, 20, 0), "xau") == sc.session_of(ist(2026, 11, 13, 20, 0))  # CoinDCX gold: world
     assert [sc.label(x) for x in sc.order("mcx")] == ["India day", "Europe", "US evening", "Closed"]
+
+
+def test_named_windows_follow_each_city_clock():
+    """THUMB RULE (owner 17 Dec 2026): the builder's sessions come from the catalog. Pre-Tokyo (Globex range) and the
+    Tokyo initial balance in New York time move an hour with US summer time; Tokyo has none."""
+    from datetime import date
+    from zoneinfo import ZoneInfo
+    ny = "America/New_York"
+    hm = lambda r, tz=ny: tuple(datetime.fromtimestamp(x / 1000, ZoneInfo(tz)).strftime("%H:%M") for x in r)  # noqa: E731
+    assert hm(sc.resolve("pre_tokyo", date(2026, 12, 16), ny)) == ("18:00", "19:00")
+    assert hm(sc.resolve("pre_tokyo", date(2026, 7, 15), ny)) == ("18:00", "20:00")
+    assert hm(sc.resolve("tokyo_ib", date(2026, 12, 16), ny)) == ("19:00", "20:00")
+    assert hm(sc.resolve("tokyo_ib", date(2026, 12, 16), ny, minutes=30)) == ("19:00", "19:30")
+    assert hm(sc.resolve("nse_ib", date(2026, 12, 16), "Asia/Kolkata"), "Asia/Kolkata") == ("09:15", "10:15")
+    assert hm(sc.resolve("mcx_session", date(2026, 7, 15), "Asia/Kolkata"), "Asia/Kolkata") == ("09:00", "23:30")
+    assert sc.resolve("tokyo_ib", date(2026, 12, 19), ny) is None  # Saturday in New York: no Tokyo open starts then
+    assert sc.resolve("pre_tokyo", date(2026, 12, 18), ny) is None  # Friday: no Globex open in the evening
+    assert [w["id"] for w in sc.named_windows("nifty")] == ["nse_day", "nse_ib"]
+    assert "pre_tokyo" in [w["id"] for w in sc.named_windows("xau")]
+
+
+@pytest.mark.skipif(shutil.which("php") is None, reason="php not installed")
+def test_php_named_windows_match_python():
+    from datetime import date
+    days = [date(2026, 1, 1) + timedelta(days=k) for k in range(0, 365, 3)] + \
+        [date(2026, m, d) for m, d in ((3, 7), (3, 8), (3, 9), (3, 28), (3, 29), (3, 30), (10, 24), (10, 25), (10, 31), (11, 1), (11, 2))]
+    ids = [w["id"] for w in sc.named()["windows"]]
+    zones = ["America/New_York", "Europe/London", "Asia/Kolkata", "Asia/Tokyo", "UTC"]
+    cases = [(i, d.isoformat(), z, m) for i in ids for d in days for z in zones for m in (None, 30)]
+    code = (f"require '{PHP}'; $cs = json_decode(stream_get_contents(STDIN), true);"
+            "echo json_encode(array_map(fn($c) => \\App\\Domain\\MarketData\\Sessions\\SessionCatalog::resolve($c[0], $c[1], $c[2], $c[3]), $cs));")
+    got = json.loads(subprocess.run(["php", "-r", code], input=json.dumps(cases), capture_output=True, text=True, check=True).stdout)
+    want = [sc.resolve(i, datetime.fromisoformat(d).date(), z, m) for i, d, z, m in cases]
+    assert [tuple(x) if x else None for x in got] == want
