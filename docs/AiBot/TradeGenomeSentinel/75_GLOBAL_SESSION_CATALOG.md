@@ -79,3 +79,38 @@ FVG after CHoCH (natural gas, crude):
 - a by-session table of backtest vs paper vs live vs your trades.
 
 All of it on this catalog.
+
+## 17 Dec 2026 · Sessions for the strategy builder: what we have, what we need (owner: "we must have universal session management and builder must pull"; PROPOSAL, no code until the owner says "start building")
+
+**What we have (this catalog, sess-1.1, and the calendars):**
+
+| Area | Crypto / world (CoinDCX gold, silver, crude, gas, BTC, ETH) | India · NSE / BSE (NIFTY) | MCX |
+|---|---|---|---|
+| Analysis sessions | Asia (Tokyo 09–18), London 08–17, NY 08–17, LDN/NY overlap, after-hours, each in its own city time (DST right) | Pre-open, Opening hour 09:15–10:15, Mid-day, Closing (IST) | India day, Europe, US evening; close 23:30 / 23:55 IST following New York DST |
+| Kill zones | London 07–10, NY 07–10 local | — | — |
+| Trading day | `days.cme` 18:00 → 17:00 NY (1D candle, PDH / PDL); `days.analysis` 05:30 IST | NSE 09:15–15:30 | MCX 09:00 → close |
+| Market open / closed | `markets.cme`: daily break 17–18 NY, weekend; CME holidays in `definition.py`; BTC / ETH 24/7 | Laravel `trading_calendar` + Sentinel `nse_calendar.py`: holidays, special sessions (Muhurat), auction-era breaks | Laravel `trading_calendar` (MCX from 8 Jul 2026) |
+| Readers | Python `session_catalog.py`, chart `sessions.js` (shading, labels), Laravel `SessionCatalog.php`; one cross-language test | same | same |
+
+**What the builder does today:** none of the above. A step's window is two clock times in ONE zone per rule (London, New
+York, IST, Tokyo, UTC); days are a weekday list; holidays are skipped only because no candles exist. Live engines keep
+their own frozen windows (Asia box 00:00–06:00 London, Asia sweep FVG, News bracket times from the news engine).
+
+**What we need:**
+1. **Named windows in this catalog** (one place, every reader): session opens as anchors in their own city time
+   (Globex open 18:00 NY, Tokyo open 09:00 Tokyo, London open 08:00, NY open 08:00 and NY cash open 09:30, NSE 09:15,
+   MCX 09:00) and ranges built from them: pre-Tokyo = Globex range (Globex open → Tokyo open), Tokyo / London / NY / NSE
+   initial balance (first N minutes after the open, N a setting), pre-London (Tokyo close → London open), the sessions
+   and kill zones above, previous trading day (per market's own day), previous session.
+2. **Builder pulls them:** a step's "When" gets a third choice, "A session", listing only the windows of the chosen
+   market's set (world for crypto / CoinDCX metals, NSE for NIFTY, MCX for MCX). The rule stores the window's name
+   (additive to rule format v1); Sentinel's evaluator resolves it per date with `session_catalog.py`, so Tokyo vs New
+   York daylight saving is always right (fixes the "one clock per rule" hour shift). Plain words: "Tokyo initial balance
+   (09:00–10:00 Tokyo = 19:00–20:00 New York today)".
+3. **Market calendar in every test:** a rule's days follow its market's calendar (holidays, special sessions, early
+   closes, the CME break) through the one calendar owner per market, and the builder says so.
+4. **Picture and chart draw the same sessions** (the chart's `sessions.js` shading; the rule picture labels them).
+5. **AI drafts pick from the list:** the Gemini prompt gets the named windows, so "Globex range" or "initial balance" maps
+   to a name instead of a guessed clock time.
+6. **Not yet / never silently:** value area (VAH / VAL / POC) is a volume-profile piece, not a session; live engines'
+   frozen windows move only with trade-for-trade parity and the owner's yes.
