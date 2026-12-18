@@ -199,6 +199,85 @@ const Sessions = {
     return out;
   },
 
+  // ---- named windows (catalog `named`, sess-1.2, doc 75; owner 18 Dec 2026 "this session must be available in the
+  // Sentinel chart too"): the Globex / pre-Tokyo range, the initial balances, NY cash, the CME / NSE / MCX day. Same
+  // answers as session_catalog.resolve (Python) and SessionCatalog::resolve (PHP); tests/test_sentinel_viewer_sessions.py.
+  namedWindow(id) {
+    const n = SESSION_CATALOG.named || { windows: [] }, w = n.windows.find((x) => x.id === id);
+    if (!w) return null;
+    if (!w.world) return w;
+    const ww = Sessions.WINDOWS.find((x) => x.id === w.world);
+    return { ...w, name: ww.name, short: ww.short, tz: ww.tz, start: ww.start, end: ww.end, days: ww.days };
+  },
+  namedWindows(set) {
+    return ((SESSION_CATALOG.named || { windows: [] }).windows).filter((w) => !set || w.sets.includes(set)).map((w) => Sessions.namedWindow(w.id));
+  },
+  _anchorAt(a, date) {  // an anchor's instant on its own local date, or null when that date is not one of its days
+    if (!a.days.includes(Sessions.isoWeekday(date))) return null;
+    const at = a.at === "mcx_close" ? Sessions.mcxClose(Sessions.localToUtc(date, "12:00", a.tz)) : a.at;
+    return Sessions.localToUtc(date, at, a.tz);
+  },
+  // [start, end] (epoch seconds) of named window `id` on date `date` of zone `tz`: the instance that STARTS on that
+  // date there; null = no window that day. `minutes`: a rule's own length for a window that has one.
+  namedResolve(id, date, tz, minutes = null) {
+    const w = Sessions.namedWindow(id);
+    if (!w) return null;
+    const a = w.world ? { tz: w.tz, at: w.start, days: w.days } : SESSION_CATALOG.named.anchors[w.from];
+    let start = null;
+    for (const k of [-1, 0, 1]) {
+      const t = Sessions._anchorAt(a, Sessions.shiftDate(date, k));
+      if (t !== null && Sessions.localDate(t, tz) === date) { start = t; break; }
+    }
+    if (start === null) return null;
+    let end = null;
+    if (w.world) {
+      const loc = Sessions.localDate(start, w.tz);
+      end = Sessions.localToUtc(loc, w.end, w.tz);
+      if (end <= start) end = Sessions.localToUtc(Sessions.shiftDate(loc, 1), w.end, w.tz);
+    } else if (w.minutes) {
+      end = start + 60 * (minutes || w.minutes);
+    } else {
+      const b = SESSION_CATALOG.named.anchors[w.to], d0 = Sessions.localDate(start, b.tz);
+      for (let k = 0; k < 5 && end === null; k++) {
+        const e = Sessions._anchorAt(b, Sessions.shiftDate(d0, k));
+        if (e !== null && e > start) end = e;
+      }
+      if (end === null) return null;
+    }
+    return [start, end];
+  },
+  // High / low of each instance of named window `id` that has started by `clock`, from completed candles closed by
+  // `clock` only (as asianRanges): a range is "forming" while its window runs, "complete" (knowable) at its end, and
+  // its lines then extend until the next instance starts.
+  namedRanges(id, bars, from, clock) {
+    const w = Sessions.namedWindow(id);
+    if (!w) return [];
+    const tz = w.world ? w.tz : SESSION_CATALOG.named.anchors[w.from].tz, out = [], seen = new Set();
+    const inst = [];
+    for (let d = Sessions.shiftDate(Sessions.localDate(from, tz), -1); d <= Sessions.localDate(clock, tz); d = Sessions.shiftDate(d, 1)) {
+      const r = Sessions.namedResolve(id, d, tz);
+      if (r && !seen.has(r[0])) { seen.add(r[0]); inst.push(r); }
+    }
+    inst.sort((a, b) => a[0] - b[0]);
+    inst.forEach(([start, end], i) => {
+      if (start >= clock || end <= from - 86400) return;
+      const inside = bars.filter((b) => !b.forming && b.t >= start && b.ct <= end && b.ct <= clock);
+      const complete = end <= clock;
+      const r = { id, name: w.name, short: w.short || w.name, start, end, state: complete ? "complete" : "forming",
+        high: null, low: null, n: inside.length, extendUntil: null };
+      for (const b of inside) {
+        if (r.high === null || +b.h > +r.high) r.high = b.h;
+        if (r.low === null || +b.l < +r.low) r.low = b.l;
+      }
+      if (complete) {
+        const next = inst[i + 1] || Sessions.namedResolve(id, Sessions.shiftDate(Sessions.localDate(start, tz), 1), tz);
+        r.extendUntil = Math.min(next ? next[0] : end + 86400, clock);
+      }
+      out.push(r);
+    });
+    return out;
+  },
+
   // Chart x of instant `t` over the drawn candles (sorted, `t` = open, UTC): `coordOf(i)` is the centre of candle i.
   // Interpolates inside a candle, so a boundary sits at the same instant on every timeframe; inside a gap between
   // candles (a market closure) it sits on the edge after the earlier candle.

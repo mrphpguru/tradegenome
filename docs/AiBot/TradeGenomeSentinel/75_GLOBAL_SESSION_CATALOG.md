@@ -114,3 +114,16 @@ their own frozen windows (Asia box 00:00–06:00 London, Asia sweep FVG, News br
    to a name instead of a guessed clock time.
 6. **Not yet / never silently:** value area (VAH / VAL / POC) is a volume-profile piece, not a session; live engines'
    frozen windows move only with trade-for-trade parity and the owner's yes.
+
+### Session ranges on the Sentinel chart (18 Dec 2026, owner "this session must be available in the Sentinel chart too, put it in the gear button under session")
+
+- ⚙ Chart → Sessions → **Session ranges (high / low)**: a tick per named window of the market's set (world: Pre-Tokyo /
+  Globex range, Tokyo / London / NY initial balance, London, NY, kill zones, NY cash, CME day; NSE: NSE day, NSE IB;
+  MCX: MCX day, MCX IB). Kept per viewer (localStorage `sentinel.sessionOverlay[.market]`, `named`), off by default.
+- `sessions.js` `namedWindow / namedResolve / namedRanges`: the same instances as `session_catalog.resolve` (Python) on
+  winter and summer days (test `test_named_windows_match_python_resolve_and_ranges_are_causal`); high / low from the
+  finest candles the page holds, closed by the clock only; a light box while the window runs (dashed lines while
+  forming), then named lines ("Globex H 3704.48", "Tokyo IB L 3691.58") that run on with the market until the next
+  instance starts, the name at the line's newest end. Named windows carry a `short` name for these labels.
+- Checked live data 18 Dec: gold Globex 3704.48 / 3693.51 and Tokyo IB 3706.44 / 3691.58 on the chart = the builder's
+  engine (`ir_eval.b_marks`) = raw candles.

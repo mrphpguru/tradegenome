@@ -4319,7 +4319,61 @@ function drawSessions() {
       fg.fillStyle = PAL.k("chart-violet"); fg.fillText(l.label, l.x, l.y + 10);  // a theme token (owner 16 Dec: light mode)
     }
   }
+  drawNamedRanges(bg, fg, X, paneW, paneH, from, clock);
   bg.restore(); fg.restore();
+}
+
+// ---- session ranges from the one session list (owner 18 Dec 2026: "this session must be available in the Sentinel
+// chart too, put it in the gear button under session"): any named window of the catalog (Globex / pre-Tokyo range,
+// Tokyo / London / NY / NSE / MCX initial balance, NY cash, CME / NSE / MCX day...) as a light box while it runs, then
+// its high and low as named lines that run on with the market until the next instance starts. Only candles closed by
+// the clock count (Sessions.namedRanges), so Replay never shows a range before it is known. Display only.
+const NAMED_TONES = ["chart-orange", "chart-sky", "chart-pink", "chart-teal", "chart-yellow", "chart-purple"];
+const sessSet = () => ((typeof SESSION_CATALOG !== "undefined" && SESSION_CATALOG.market_sets) || {})[String(CMD.key || "").toLowerCase()] || "world";
+function namedOpts(save) {
+  const box = $("namedopts");
+  if (!box || typeof Sessions === "undefined" || !Sessions.namedWindows) return;
+  const list = Sessions.namedWindows(sessSet()).filter((w) => w.id !== "asia" || S.exch);  // Asia has its own line above
+  if (!Array.isArray(S.sess.named)) S.sess.named = [];
+  box.innerHTML = list.map((w) => `<label title="${esc(w.name)}"><input type="checkbox" data-named="${esc(w.id)}"${S.sess.named.includes(w.id) ? " checked" : ""}> ${esc(w.name)}</label>`).join("");
+  box.querySelectorAll("[data-named]").forEach((c) => (c.onchange = () => {
+    const id = c.dataset.named;
+    S.sess.named = c.checked ? [...new Set([...S.sess.named, id])] : S.sess.named.filter((x) => x !== id);
+    save(); drawSessions();
+  }));
+}
+function namedBars() {  // the finest candles the page holds: the range's high / low as exact as the chart can know it
+  for (const tf of ["1M", "3M", "5M", "15M"]) { const b = S.day && S.day.bars[tf]; if (b && b.length) return b; }
+  return [];
+}
+function drawNamedRanges(bg, fg, X, paneW, paneH, from, clock) {
+  const ids = Array.isArray(S.sess.named) ? S.sess.named : [];
+  if (!ids.length || !Sessions.namedRanges) return;
+  const bars = namedBars(), put = [];
+  fg.font = "600 10px Inter, Segoe UI, sans-serif"; fg.textBaseline = "alphabetic";
+  ids.forEach((id, k) => {
+    const tone = NAMED_TONES[k % NAMED_TONES.length];
+    for (const r of Sessions.namedRanges(id, bars, from, clock).filter((x) => x.high !== null)) {
+      const a = X(r.start), e = X(r.state === "complete" ? r.end : clock), z = r.extendUntil ? X(r.extendUntil) : null;
+      const yh = candles.priceToCoordinate(+r.high), yl = candles.priceToCoordinate(+r.low);
+      if (a === null || e === null || yh === null || yl === null || e < 0 || a > paneW && (z === null || z < 0)) continue;
+      bg.fillStyle = PAL.a(tone, 0.08); bg.fillRect(a, yh, Math.max(e - a, 1), yl - yh);  // the session's own box
+      for (const [y, nm] of [[yh, "H"], [yl, "L"]]) {
+        fg.strokeStyle = PAL.k(tone); fg.lineWidth = 1.5; fg.setLineDash(r.state === "complete" ? [] : [6, 4]);
+        fg.beginPath(); fg.moveTo(a, y); fg.lineTo(e, y); fg.stroke();
+        if (z !== null && z > e) { fg.setLineDash([2, 3]); fg.lineWidth = 1; fg.beginPath(); fg.moveTo(e, y); fg.lineTo(z, y); fg.stroke(); }
+        fg.setLineDash([]);
+        const px = nm === "H" ? r.high : r.low, label = `${r.short} ${nm} ${(+px).toFixed(DP)}${r.state === "complete" ? "" : " · forming"}`;
+        const lw = fg.measureText(label).width, end = z !== null && z > e ? z : e;
+        const lx = Math.min(Math.max(Math.min(end, paneW) - lw - 6, 2), paneW - lw - 4);  // at the line's newest end: it moves with the market
+        let ly = nm === "H" ? y - 13 : y + 2;
+        for (const dy of [0, -13, 13, -26, 26]) { const t = ly + dy; if (!put.some((q) => lx < q.x + q.w && lx + lw + 4 > q.x && t < q.y + 13 && t + 13 > q.y)) { ly = t; break; } }
+        put.push({ x: lx, y: ly, w: lw + 4 });
+        fg.fillStyle = PAL.a("s1", 0.85); fg.fillRect(lx - 2, ly, lw + 4, 12);
+        fg.fillStyle = PAL.k(tone); fg.fillText(label, lx, ly + 10);
+      }
+    }
+  });
 }
 
 // ---- an exchange market's own sessions (owner 7 Dec 2026): NSE's fixed IST sessions from the one catalog
@@ -4425,6 +4479,7 @@ function drawExchSessions(bg, fg, clock, o) {
     }
     fg.setLineDash([]);
   }
+  drawNamedRanges(bg, fg, X, paneW, paneH, S.drawn[0].t - 86400, clock);
   bg.restore(); fg.restore();
 }
 function exchLegend(clock) {
@@ -4589,6 +4644,7 @@ function initSessions() {
   document.querySelectorAll("[data-sess]").forEach((c) => (c.checked = !!S.sess[c.dataset.sess]));
   $("sess-on").onchange = (e) => { S.sess.on = e.target.checked; save(); layoutVolume(); drawSessions(); };
   document.querySelectorAll("[data-sess]").forEach((c) => (c.onchange = () => { S.sess[c.dataset.sess] = c.checked; save(); layoutVolume(); drawSessions(); }));
+  namedOpts(save);
   hoursBoxes();
   $("hours-wk").onchange = (e) => setHours(e.target.checked ? "weekend" : "market");
   $("hours-all").onchange = (e) => setHours(e.target.checked ? "all" : $("hours-wk").checked ? "weekend" : "market");

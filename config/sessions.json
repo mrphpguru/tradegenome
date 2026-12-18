@@ -554,6 +554,7 @@
    {
     "id": "pre_tokyo",
     "name": "Pre-Tokyo range (Globex range)",
+    "short": "Globex",
     "from": "globex_open",
     "to": "tokyo_open",
     "sets": [
@@ -564,6 +565,7 @@
    {
     "id": "tokyo_ib",
     "name": "Tokyo initial balance",
+    "short": "Tokyo IB",
     "from": "tokyo_open",
     "minutes": 60,
     "sets": [
@@ -581,6 +583,7 @@
    {
     "id": "london_ib",
     "name": "London initial balance",
+    "short": "London IB",
     "from": "london_open",
     "minutes": 60,
     "sets": [
@@ -618,6 +621,7 @@
    {
     "id": "ny_cash",
     "name": "New York cash session (stocks)",
+    "short": "NY cash",
     "from": "ny_cash_open",
     "to": "ny_cash_close",
     "sets": [
@@ -628,6 +632,7 @@
    {
     "id": "ny_ib",
     "name": "New York initial balance",
+    "short": "NY IB",
     "from": "ny_cash_open",
     "minutes": 60,
     "sets": [
@@ -637,6 +642,7 @@
    {
     "id": "cme_day",
     "name": "CME trading day",
+    "short": "CME day",
     "from": "globex_open",
     "to": "cme_close",
     "sets": [
@@ -646,6 +652,7 @@
    {
     "id": "nse_day",
     "name": "NSE trading day",
+    "short": "NSE day",
     "from": "nse_open",
     "to": "nse_close",
     "sets": [
@@ -655,6 +662,7 @@
    {
     "id": "nse_ib",
     "name": "NSE initial balance",
+    "short": "NSE IB",
     "from": "nse_open",
     "minutes": 60,
     "sets": [
@@ -664,6 +672,7 @@
    {
     "id": "mcx_session",
     "name": "MCX trading day",
+    "short": "MCX day",
     "from": "mcx_open",
     "to": "mcx_close",
     "sets": [
@@ -673,6 +682,7 @@
    {
     "id": "mcx_ib",
     "name": "MCX initial balance",
+    "short": "MCX IB",
     "from": "mcx_open",
     "minutes": 60,
     "sets": [

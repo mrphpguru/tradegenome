@@ -206,3 +206,25 @@ def test_existing_markers_and_feed_status_are_untouched_by_the_overlay():
     block = app[app.index("// ---- Session / kill-zone"):app.index("function initSessions")]
     assert "feedState" not in block and "showStatus" not in block  # session status never reads the feed
     assert "feed" not in SESSIONS_JS.read_text(encoding="utf-8").lower()
+
+
+def test_named_windows_match_python_resolve_and_ranges_are_causal():
+    """Owner 18 Dec 2026 ("this session must be available in the Sentinel chart too"): the chart's named windows
+    (Globex / pre-Tokyo range, initial balances, NY cash, CME / NSE / MCX day) are the same instances as Python's
+    session_catalog.resolve on winter and summer days, and a range is only known once its window has ended."""
+    from bots.tradegenome_sentinel import session_catalog as sc
+    cases = [(w["id"], d, tz) for w in sc.named()["windows"]
+             for d in ("2026-01-13", "2026-03-10", "2026-07-14", "2026-11-02", "2026-01-16", "2026-01-18")
+             for tz in ("America/New_York", "Asia/Kolkata", "Europe/London")]
+    got = node("console.log(JSON.stringify(%s.map(([i, d, z]) => S.namedResolve(i, d, z))));" % json.dumps(cases))
+    for (wid, d, tz), js in zip(cases, got):
+        py = sc.resolve(wid, date.fromisoformat(d), tz)
+        assert (None if py is None else [py[0] // 1000, py[1] // 1000]) == js, (wid, d, tz)
+    # Tue 13 Jan 2026: Globex 23:00–00:00 UTC; one 15M bar each quarter, highs 100 + i
+    t0 = int(datetime(2026, 1, 13, 23, tzinfo=UTC).timestamp())
+    bars = [{"t": t0 + i * 900, "ct": t0 + (i + 1) * 900, "h": 100 + i, "l": 90 - i} for i in range(4)]
+    r = node("console.log(JSON.stringify([S.namedRanges('pre_tokyo', %s, %d, %d), S.namedRanges('pre_tokyo', %s, %d, %d)]));"
+             % (json.dumps(bars), t0 - 3600, t0 + 1800, json.dumps(bars), t0 - 3600, t0 + 7200))
+    forming, done = r[0][-1], r[1][-1]
+    assert forming["state"] == "forming" and (forming["high"], forming["low"]) == (101, 89) and forming["short"] == "Globex"
+    assert done["state"] == "complete" and (done["high"], done["low"]) == (103, 87) and done["extendUntil"] == t0 + 7200
