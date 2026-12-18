@@ -279,7 +279,7 @@ final class SessionCatalog
             return isset($window['from'], $window['to']) ? ['from' => $window['from'], 'to' => $window['to']] : null;
         }
         $z = new DateTimeZone($tz);
-        $date ??= self::nextWeekday((new DateTimeImmutable('now', $z))->format('Y-m-d'), $tz);
+        $date ??= self::nextDayWith((string) $window['session'], $tz);
         $r = self::resolve((string) $window['session'], $date, $tz, isset($window['minutes']) ? (int) $window['minutes'] : null);
         if ($r === null) {
             return null;
@@ -306,6 +306,20 @@ final class SessionCatalog
         return ' ('.$f($from).($to !== null ? '–'.$f($to) : '').' IST)';
     }
 
+    /** Today, or the next day in that zone on which the window starts (a Friday has no Globex open, a weekend no Tokyo). */
+    private static function nextDayWith(string $id, string $tz): string
+    {
+        $d = new DateTimeImmutable('now', new DateTimeZone($tz));
+        for ($k = 0; $k < 8; $k++) {
+            $date = $d->modify("+{$k} day")->format('Y-m-d');
+            if (self::resolve($id, $date, $tz) !== null) {
+                return $date;
+            }
+        }
+
+        return $d->format('Y-m-d');
+    }
+
     /** Today, or the next Monday–Friday in that zone (a weekend has no session to show). */
     private static function nextWeekday(string $date, string $tz): string
     {
@@ -320,7 +334,7 @@ final class SessionCatalog
     /** Words for a rule's named window, today's times in its zone (a weekday), e.g. "Tokyo initial balance (60 min) (now 19:00–20:00 New York)". */
     public static function words(array $window, string $tz): string
     {
-        $date = self::nextWeekday((new DateTimeImmutable('now', new DateTimeZone($tz)))->format('Y-m-d'), $tz);
+        $date = self::nextDayWith((string) $window['session'], $tz);
 
         return self::describe((string) $window['session'], $date, $tz, isset($window['minutes']) ? (int) $window['minutes'] : null);
     }

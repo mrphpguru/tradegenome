@@ -10,6 +10,7 @@ use App\Domain\Strategy\Actions\QueueTestRun;
 use App\Domain\StrategyCompiler\Blocks\IrDoctor;
 use App\Domain\StrategyCompiler\Blocks\IrRenderer;
 use App\Domain\StrategyCompiler\Blocks\IrValidator;
+use App\Domain\StrategyCompiler\Blocks\LevelRegistry;
 use App\Domain\StrategyCompiler\Blocks\RulePicture;
 use App\Domain\StrategyCompiler\Blocks\Vocabulary;
 use Illuminate\Support\Str;
@@ -315,6 +316,9 @@ class StrategyBuilder extends Component
             foreach ($def['outputs'] as $o) {
                 $out[$step['id'].'.'.$o] = $name.' · '.self::outputLabel($o);
             }
+        }
+        if (array_diff($needs, ['high', 'low', 'range']) === []) {  // the global levels (config/levels.json, SB-4 P1)
+            $out += LevelRegistry::options($this->ir['market'] ?? null, $wholeStep, $needs);
         }
 
         return $out;

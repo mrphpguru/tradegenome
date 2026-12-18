@@ -848,3 +848,50 @@ def test_a_trade_after_midnight_in_a_session_window_has_its_story():
     assert ir_eval._hm(rows[0]["conf_ms"], ir_eval.ZoneInfo("America/New_York")) == "00:31"
     st = ir_eval.story(ir, mins, rows[0]["conf_ms"])
     assert st is not None and st["steps"][0]["text"].startswith("Pre-Tokyo range (Globex range) 18:00–19:00")
+
+
+def test_global_levels_previous_session_day_and_week():
+    """SB-4 P1 (owner 18 Dec 2026): named levels from the level registry, windows only from the session catalog."""
+    from bots.tradegenome_sentinel.strategies import ir_eval, levels
+    ny = "America/New_York"
+    day = lambda d: ir_eval.Day({}, ir_eval.date(2026, 1, d), {"tz": ny})  # noqa: E731  Jan 2026: Mon 5 … Fri 9
+    f = {}
+    for d, hi, lo in ((5, 110.0, 100.0), (6, 120.0, 105.0), (7, 130.0, 125.0)):  # NY cash 09:30–16:00 each day
+        a = day(d).at("09:30")
+        for k in range(390):
+            f[a + k * 60_000] = (lo + 1, hi if k == 100 else lo + 2, lo if k == 200 else lo + 1, lo + 1.5)
+    at = day(7).at("19:00")  # the Asian evening of Wed 7 Jan: the previous NY cash session ended 16:00 that day
+    assert levels.value("lvl:prev:ny_cash", f, "xau", ny, at) == {"high": 130.0, "low": 125.0, "mid": 127.5, "range": 5.0}
+    assert levels.value("lvl:prev:ny_cash", f, "xau", ny, day(7).at("09:00"))["high"] == 120.0  # before Wed's session: Tue's
+    assert levels.value("lvl:prev:tokyo_ib", f, "xau", ny, at) is None  # no candles there: no level
+    assert levels.value("lvl:prev:nope", f, "xau", ny, at) is None and levels.parse("lvl:prev") is None
+    assert levels.words("lvl:prev:ny_cash.high") == "the previous New York cash session (stocks)'s high"
+    assert levels.words("lvl:prev_week.low") == "the previous week's low"
+    nxt = ir_eval.Day({}, ir_eval.date(2026, 1, 12), {"tz": ny}).at("19:00")  # Mon 12 Jan: last week = 5–9 Jan
+    wk = levels.value("lvl:prev_week", f, "xau", ny, nxt)
+    assert (wk["high"], wk["low"]) == (130.0, 100.0)
+
+
+def test_a_rule_sweeps_the_previous_ny_session_high():
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    ny = "America/New_York"
+    d7 = ir_eval.Day({}, ir_eval.date(2026, 1, 7), {"tz": ny})
+    f = {}
+    a = d7.at("09:30")
+    for k in range(390):  # Wed's NY cash session: 100–110
+        f[a + k * 60_000] = (105.0, 110.0 if k == 50 else 106.0, 100.0 if k == 60 else 104.0, 105.0)
+    t19 = d7.at("19:00")
+    for k in range(0, 300):  # Asian evening: quiet, one poke above 110 at 20:00 that closes back inside
+        o, h, lo, c = (105.0, 106.0, 104.0, 105.0)
+        if k == 60:
+            o, h, lo, c = (108.0, 111.0, 107.5, 108.0)
+        f[t19 + k * 60_000] = (o, h, lo, c)
+    ir = {"ir_version": 1, "vocabulary_version": 1, "key": "prev-ny", "name": "Previous NY sweep", "market": "xau", "tf": "1m",
+          "tz": ny, "days": ["wed"], "max_trades_per_day": 1, "side": "both", "direction_from": "s",
+          "setup": [{"id": "s", "block": "sweep", "window": {"session": "asia"}, "params": {"tf": "1m", "level": "lvl:prev:ny_cash.high"}}],
+          "entry": {"block": "order", "params": {"type": "close"}}, "stop": {"block": "stop", "params": {"at": "signal_candle"}},
+          "target": {"block": "target", "params": {"kind": "level", "level": "lvl:prev:ny_cash.low"}}}
+    rows = ir_eval.past_ir(ir, f, since_ms=a - 3_600_000)["setups"]
+    assert len(rows) == 1 and rows[0]["side"] == "short" and float(rows[0]["target"]) == 100.0
+    st = ir_eval.story(ir, f, rows[0]["conf_ms"])
+    assert st is not None and any("previous New York cash session (stocks) high 110" in ln["label"] for ln in st["lines"])

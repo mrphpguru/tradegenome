@@ -185,6 +185,9 @@ final class IrRenderer
 
     private function refName(string $ref): string
     {
+        if (str_starts_with($ref, 'lvl:')) {
+            return LevelRegistry::words($ref);
+        }
         [$id, $out] = array_pad(explode('.', $ref, 2), 2, null);
         $name = $this->stepName($id);
 

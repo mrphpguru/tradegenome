@@ -151,7 +151,7 @@ class RulePicture
             'trend' => $this->trend($s['id'], $a, $b, $n),
             'pullback' => $this->pullback($s['id'], $a, $b, $n),
             'break' => $this->breakOf($this->level($p['level'] ?? '', $a), $a, $b, $n),
-            'sweep' => $this->sweep($this->level($p['level'] ?? '', $a), $a, $b, $n),
+            'sweep' => $this->sweep($this->level($this->sweptSide((string) ($p['level'] ?? '')), $a), $a, $b, $n),
             'ema' => $this->ema($a, $b, $n, (int) ($p['period'] ?? 20), (string) ($p['condition'] ?? '')),
             'fvg' => $this->fvg($s['id'], $a, $b, $n),
             'structure_shift' => $this->shift($a, $b, $n),
@@ -377,6 +377,18 @@ class RulePicture
     private function level(string $ref, float $x, bool $quiet = false): float
     {
         [$id, $out] = array_pad(explode('.', $ref, 2), 2, null);
+        if (! isset($this->levels[$id]) && str_starts_with($id, 'lvl:') && LevelRegistry::parse($id) !== null) {
+            // a global level: drawn as a named band before the step that uses it (SB-4 P1)
+            $hi = self::MID - self::AMP * 0.55;
+            $lo = self::MID + self::AMP * 0.55;
+            $a = max(self::X0, $x - 150);
+            $this->shapes[] = ['t' => 'line', 'x1' => $a, 'y1' => $hi, 'x2' => self::X1, 'y2' => $hi, 'tone' => 'accent', 'dash' => '6 3'];
+            $this->shapes[] = ['t' => 'line', 'x1' => $a, 'y1' => $lo, 'x2' => self::X1, 'y2' => $lo, 'tone' => 'accent', 'dash' => '6 3'];
+            $name = ucfirst(substr(LevelRegistry::words($id), 4));
+            $this->shapes[] = ['t' => 'text', 'x' => $a, 'y' => $hi - 6, 's' => $name.' high', 'tone' => 'accent'];
+            $this->shapes[] = ['t' => 'text', 'x' => $a, 'y' => $lo + 15, 's' => $name.' low', 'tone' => 'accent'];
+            $this->levels[$id] = ['hi' => $hi, 'lo' => $lo];
+        }
         if (! isset($this->levels[$id])) {
             $this->missing = true;
             if ($quiet) {
@@ -398,10 +410,17 @@ class RulePicture
         return match ($out) {
             'high' => $l['hi'],
             'low' => $l['lo'],
+            'mid' => ($l['hi'] + $l['lo']) / 2,
             'far' => $this->sg === 1 ? $l['hi'] : $l['lo'],
             'near' => $this->sg === 1 ? $l['lo'] : $l['hi'],
             default => $this->sg === 1 ? $l['hi'] : $l['lo'],
         };
+    }
+
+    /** A sweep of a whole range pokes the side opposite the trade: below the low for a buy, above the high for a sell. */
+    private function sweptSide(string $ref): string
+    {
+        return $ref === '' || str_contains($ref, '.') ? $ref : $ref.($this->sg === 1 ? '.low' : '.high');
     }
 
     /** Buy or sell for the sketch: the rule's side, else what its first level step implies. */

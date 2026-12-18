@@ -93,6 +93,9 @@ class IrDoctor
         $j = array_search($id, $ids, true);
         $before = $i ?? count($ir['setup']);
         $what = $value === '' ? 'nothing yet' : "“{$value}”";
+        if (str_starts_with($value, 'lvl:')) {
+            return ['text' => "{$where} names a level that is not in the global level list for this market. Pick one from the list (Level · …).", 'field' => $field, 'fix' => null];
+        }
         if ($j !== false && $j >= $before) {
             return ['text' => "{$where} points at step ".($j + 1).', which comes after it. A step can only use steps above it.', 'field' => $field,
                 'fix' => ['label' => 'Move step '.($j + 1).' ('.$this->label($ir['setup'][$j]['block']).') up, before '.strtolower($where),

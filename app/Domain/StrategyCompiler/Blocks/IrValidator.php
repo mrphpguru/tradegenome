@@ -349,6 +349,9 @@ final class IrValidator
         if (! is_string($v)) {
             return false;
         }
+        if (str_starts_with($v, 'lvl:')) {  // a global level (config/levels.json, SB-4 P1)
+            return LevelRegistry::valid($v, $this->market, $needs);
+        }
         [$id, $out] = array_pad(explode('.', $v, 2), 2, null);
         $def = $this->steps[$id] ?? null;
         if ($def === null) {

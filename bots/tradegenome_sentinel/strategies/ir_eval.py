@@ -135,6 +135,16 @@ class Day:
         self.signal_tf = TF_MIN.get(ir.get("tf", "15m"), 15)
         self.live_last: int | None = None  # paper on live data: the newest minute (an order still waiting / a trade still open)
         self.cache: dict = {}  # per-day values shared by the day's trades (run_day passes one dict), e.g. _ema_day
+        self.level_at: int | None = None  # when the step now running starts looking: "previous" levels end by then
+
+    def level(self, base: str) -> dict | None:
+        """A global level (config/levels.json, lvl:...) as seen by the step now running: {high, low, mid, range}."""
+        from bots.tradegenome_sentinel.strategies import levels
+        at = self.level_at or self.t or self.at("00:00")
+        k = ("lvl", base, at)
+        if k not in self.cache:
+            self.cache[k] = levels.value(base, self.f, market_of(self.ir), self.ir["tz"], at)
+        return self.cache[k]
 
     def at(self, hhmm: str) -> int:
         h, m = (int(x) for x in hhmm.split(":"))
@@ -154,7 +164,7 @@ class Day:
 
     def ref(self, name: str, sg: int | None = None) -> float | None:
         sid, _, field = name.partition(".")
-        o = self.out.get(sid)
+        o = self.level(sid) if sid.startswith("lvl:") else self.out.get(sid)
         if o is None:
             return None
         sg = sg if sg is not None else self.dir
@@ -301,7 +311,7 @@ def _events(D: Day, s: dict, tf: int):
 def _hl_ref(D: Day, name: str) -> list[tuple[int, float]]:
     """(direction it gives, level) pairs: a step id = both its high (up = long) and low (down = short)."""
     sid, _, field = name.partition(".")
-    o = D.out.get(sid) or {}
+    o = (D.level(sid) if sid.startswith("lvl:") else D.out.get(sid)) or {}
     if field == "high":
         return [(1, o["high"])] if "high" in o else []
     if field == "low":
@@ -703,6 +713,7 @@ def run_day(f: dict, d: date, ir: dict, live_last: int | None = None) -> list[di
         for s in cur["setup"]:
             if after is not None:
                 D.t = max(D.t or after, after)  # never before the last exit (a window step resets the clock otherwise)
+            D.level_at = _step_start(D, s)
             if not SETUP[s["block"]](D, s):
                 ok = False
                 break
@@ -822,6 +833,17 @@ def _label(block: str) -> str:
         return block.replace("_", " ").capitalize()
 
 
+def _step_start(D: Day, s: dict) -> int | None:
+    """When a step starts looking (its window's start, else the step before's time): 'previous' levels end by then."""
+    try:
+        if s.get("window") or (s.get("within_bars") and D.t is not None):
+            lo = D.window(s, 1)[0]
+            return max(lo, D.t) if (D.t is not None and not s.get("window")) else lo
+    except NeedsPerson:
+        pass
+    return D.t
+
+
 def _session_name(sid: str) -> str:
     from bots.tradegenome_sentinel import session_catalog
     try:
@@ -844,6 +866,7 @@ def _story_day(ir: dict, f: dict, d, conf_ms: int):
         for s in ir["setup"]:
             if after is not None:  # as run_day: never before the last exit (a window step resets the clock otherwise)
                 D.t = max(D.t or after, after)
+            D.level_at = _step_start(D, s)
             if not SETUP[s["block"]](D, s):
                 return None
             done.append((s, D.t))
@@ -899,6 +922,15 @@ def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str
         if o.get("direction"):
             text += f" → {'up' if o['direction'] == 1 else 'down'}"
         out["steps"].append({"ms": at, "tf": f"{tfm}M", "step": _label(s["block"]), "text": text.strip()})
+    from bots.tradegenome_sentinel.strategies import levels as _levels
+    named = {v.partition(".")[0] for b in [*ir["setup"], ir["entry"], ir["stop"], ir["target"]]
+             for v in (b.get("params") or {}).values() if isinstance(v, str) and v.startswith("lvl:")}
+    for base in sorted(named):  # a global level the rule uses: drawn across the story as a named line
+        lv = D.level(base)
+        if lv:
+            nm = _levels.words(base).removeprefix("the ")
+            out["lines"] += [{"kind": "box", "points": [[first, lv["high"]], [conf_ms, lv["high"]]], "label": f"{nm} high {lv['high']:g}"},
+                             {"kind": "box", "points": [[first, lv["low"]], [conf_ms, lv["low"]]], "label": f"{nm} low {lv['low']:g}"}]
     out["steps"].append({"ms": conf_ms, "tf": f"{tfm}M", "step": "Order placed",
                          "text": f"{x.get('order', ir['entry']['params']['type'])} at {x['entry']}" + (f", SL {x['stop']}" if x.get("stop") else "")
                          + (f", TP {x['target']}" if x.get("target") else "")})

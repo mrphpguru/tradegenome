@@ -1,0 +1,18 @@
+{
+ "version": "lvl-1",
+ "about": "The global level registry (SB-4 P1, owner 18 Dec 2026 'build now'): named price levels a rule can point at instead of building them step by step. A level is the high / low / middle / range of the PREVIOUS instance of a window, taken from the session catalog (config/sessions.json, doc 75, THUMB RULE: no clock time here). 'Previous' = the most recent instance that had ENDED when the step that uses it starts looking, so 'previous NY cash session' in the Asian evening is the one that ended at 16:00 New York that day. A rule names a level as lvl:<kind>[:<session id>].<output>, e.g. lvl:prev_day.high, lvl:prev_week.low, lvl:prev:ny_cash.high. Readers: bots/tradegenome_sentinel/strategies/levels.py (prices), app/Domain/StrategyCompiler/Blocks/LevelRegistry.php (lists, words, checks).",
+ "kinds": {
+  "prev_day": {"name": "previous trading day", "day_window": {"world": "cme_day", "nse": "nse_day", "mcx": "mcx_session"}},
+  "prev_week": {"name": "previous week", "day_window": {"world": "cme_day", "nse": "nse_day", "mcx": "mcx_session"}, "week": true},
+  "prev": {"name": "previous {session}", "session": true}
+ },
+ "outputs": {
+  "high": "high",
+  "low": "low",
+  "mid": "middle",
+  "range": "range (high minus low)",
+  "far": "high (buy) or low (sell)",
+  "near": "low (buy) or high (sell)"
+ },
+ "min_share": 0.5
+}

@@ -188,6 +188,30 @@ class RuleBlocksTest extends TestCase
         $this->assertSame([], $v->validate($nifty));
     }
 
+    public function test_a_rule_can_point_at_a_global_level(): void
+    {
+        $v = new IrValidator(new Vocabulary);
+        $ir = self::asiaSweep();
+        $ir['setup'] = [['id' => 's', 'block' => 'sweep', 'window' => ['session' => 'asia'], 'params' => ['tf' => '1m', 'level' => 'lvl:prev:ny_cash']]];
+        $ir['target'] = ['block' => 'target', 'params' => ['kind' => 'level', 'level' => 'lvl:prev:ny_cash.low']];
+        $this->assertSame([], $v->validate($ir));
+        $words = (new IrRenderer(new Vocabulary))->text($ir);
+        $this->assertStringContainsString('trades past the previous New York cash session (stocks)', $words);
+        $this->assertStringContainsString("Target: The previous New York cash session (stocks)'s low", $words);
+        $texts = array_column(array_filter((new RulePicture(new Vocabulary))->picture($ir)['shapes'], fn ($s) => $s['t'] === 'text'), 's');
+        $this->assertContains('Previous New York cash session (stocks) high', $texts);
+        $this->assertNotContains('target ?', $texts);
+
+        $bad = $ir;
+        $bad['setup'][0]['params']['level'] = 'lvl:prev:nse_ib';
+        $bad['target']['params']['level'] = 'lvl:yesterday.low';
+        $errors = $v->validate($bad);
+        $this->assertContains("setup[0].params.level: must name an earlier step with high and low, e.g. 'step' or 'step.output'", $errors);
+        $this->assertContains("target.params.level: must name an earlier step, e.g. 'step' or 'step.output'", $errors);
+        $this->assertArrayHasKey('lvl:prev_day.high', \App\Domain\StrategyCompiler\Blocks\LevelRegistry::options('xau', true, ['high', 'low']));
+        $this->assertArrayNotHasKey('lvl:prev:nse_ib.high', \App\Domain\StrategyCompiler\Blocks\LevelRegistry::options('xau', true, ['high', 'low']));
+    }
+
     public function test_unknown_blocks_and_missing_direction_are_refused(): void
     {
         $ir = self::londonPullback();

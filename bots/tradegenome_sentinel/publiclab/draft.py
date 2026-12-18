@@ -61,7 +61,11 @@ A step has EITHER "window" OR "within_bars": n beside "block" (never inside wind
 range of one (Asia / Tokyo, London, New York, Globex or pre-Tokyo range, initial balance, kill zone, NSE / MCX day...),
 the window MUST be that named session: {{"session": id}} (an initial balance may add "minutes"), from this list (id:
 name, market set): {sessions}. Only when the video gives clock times that are no session, use {{"from": "HH:MM", "to": "HH:MM"}}.
-A level built from a session (its high / low) is a box step with that session as its window.
+A level built from a session of the SAME day (its high / low) is a box step with that session as its window. A level
+from a PREVIOUS day, week or session (previous day high/low, previous week, previous New York session, yesterday's
+Asian range ...) is NOT a step: any level setting (break / sweep "level", stop / target / entry "level") may name it
+directly as "lvl:prev_day", "lvl:prev_week" or "lvl:prev:<session id>", with ".high" / ".low" / ".mid" for one side
+(the global level registry; e.g. "lvl:prev:ny_cash.high").
 Never force a rule into a block that only looks similar: if a block would change what the video says (for example a box
 over the whole day for a two-candle pattern, or a stop the video does not use), keep the closest honest ir AND write the
 video's own rule in not_fitting. Every exit the video names (time, target, stop) belongs in ir.

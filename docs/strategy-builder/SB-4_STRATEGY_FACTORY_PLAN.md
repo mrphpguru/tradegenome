@@ -145,6 +145,22 @@ its genes and its results (per market, per session, per period). Then:
 Not planned: arbitrage / funding spreads (data and execution we lack), grid / DCA bots (not strategies with an edge
 test), HFT anything.
 
+## 7a · Built (P1 part 1, 18 Dec 2026, owner "Ok build now")
+
+- **Level registry** `config/levels.json` (lvl-1): previous trading day (the market's day window: CME day / NSE day /
+  MCX session), previous week (trading days by the date they END), previous instance of ANY named session window
+  (windows only from `config/sessions.json`). Refs `lvl:prev_day`, `lvl:prev_week`, `lvl:prev:<session>` + `.high`
+  `.low` `.mid` `.range` `.far` `.near`. "Previous" = the latest instance that ENDED by the moment the step that uses
+  it starts looking (`ir_eval._step_start`); a window under 50 % of its candles is skipped (holiday, gap).
+- Python `strategies/levels.py` (prices; `Day.level()` cached per day) — break / sweep / stop / target / entry read
+  them like a step's output; the Story draws them as named lines. Laravel `LevelRegistry.php` (parse, check per market
+  set, words, builder options "Level · …"); IrValidator, IrRenderer, RulePicture (named band; a sweep of a range pokes
+  the side opposite the trade), IrDoctor (plain text for an unknown level). Gemini prompt: previous-day / week /
+  session levels are refs, not steps.
+- Example (draft 11 reading D, real gold data, 30 days): sweep of the previous NY cash session in the Asian session +
+  engulfing, target its middle → 15 setups, 2 won, −12.35 R (the mockup's +3.8 R was made-up example data).
+- Next in P1: the compiler v1 blocks → SB-1 graph (lands with the P2 evaluator so nothing is built unused).
+
 ## 8 · Measures
 
 Share of videos reaching a verdict with no human edit · minutes from link to verdict · fidelity score · paper vs
