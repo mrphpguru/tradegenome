@@ -1,0 +1,151 @@
+# SB-4 · The strategy factory: any video in, a verdict out, with almost no human in between
+
+Status: **PLAN, 18 Dec 2026** (owner: "think of the universe of strategy; how to build a base for all in few steps;
+minimum human intervention; engine builds all with AI; fit TradeGenome / Sentinel for backtest, paper, live; go deep,
+surprise me; don't just agree"). No code until the owner says so. Builds on SB-1 (the frozen universal grammar), SB-3
+(rule blocks, builder, IR v1), doc 110 (strategy factory, speed rule), doc 113 (bench), doc 81 (lifecycle), doc 75
+(sessions), doc 106 (bias + grades), the News Risk Engine (doc 62) and the Option Strategy Lab design.
+
+## 0 · Where I disagree (so this is not just agreeing)
+
+1. **The 5 blocks (Universe · Trigger · Execution · Exit · Filter) are a good SCREEN, not the base.** A screen is for
+   people. The base must be something a machine can write, check, test and run without a person. We already froze
+   that base in July: SB-1's grammar (Objects → Signals → Expressions → Conditions → Actions, plus AGGREGATE and SET).
+   Our IR v1 "blocks" are not that grammar; they are 15 ready-made shortcuts. Keep adding shortcuts per video and we
+   are back to "one block per video", which the owner already rejected on 14 Dec.
+2. **Categories are labels, not structure.** Breakout, SMC, mean reversion … are useful for templates and for telling
+   the AI what to look for, but the engine must not have a "breakout engine" and an "SMC engine". One engine; families
+   are just starting points.
+3. **The AI must not give ONE reading.** A video is vague (draft 11: which box, which side, which times). One guess
+   then a person fixing dropdowns is the slow path we just lived through. The AI gives a SET of readings (2–8) and the
+   machine tests all of them; the person only looks at the result.
+4. **"Minimum human" must not mean "no human for money".** The machine may go from a link to a verdict, and from a
+   verdict to paper, alone. Money (one-click / auto) stays a person's yes, always (doc 101, SEBI).
+5. **Some of the table should be NO for now:** arbitrage / funding-rate spreads need tick data and two-venue
+   execution we don't have (1-minute bars, CoinDCX only); IV-rank options backtests have only ~6 months of chain
+   history (captures from Jun 2026); volume on CoinDCX gold is one exchange's volume, weak. The plan says so up front
+   instead of building things that can't be tested honestly.
+6. **The edge is not in building strategies faster. It is in learning ACROSS strategies.** That is the surprise (§6).
+
+## 1 · The base: three layers, one engine
+
+```
+  Video / text / idea                    (input, any)
+        │  AI (Gemini / Claude), constrained to our catalogs
+        ▼
+  READING SET  = 2–8 rule graphs (SB-1 grammar, JSON), each with a fidelity score
+        │  compiler (deterministic): macros → grammar nodes; catalogs resolve names
+        ▼
+  ONE ENGINE   = feature store (shared series per market) + incremental evaluator (state machine per rule)
+        │  same code path for:  backtest (history replay) · paper (live candles) · live (orders)
+        ▼
+  VERDICT CARD + paper record + live trades  (Laravel = record; Sentinel = engine)
+```
+
+**Layer A, the language (SB-1, already frozen).** Strategy = graph of Condition → Action over Objects. Everything in
+the owner's table fits: breakout (Condition on a Level object), trend (Signal EMA, SEQUENCE), SMC (SEQUENCE of sweep →
+shift → FVG), options (Action with legs over OptionLeg objects), events (Condition over Time = News object), filters
+(AND with context Signals). Our 15 IR v1 blocks become **macros** that compile into grammar nodes (the Box macro =
+AGGREGATE(max/min of High/Low over a Session); Sweep = SEQUENCE(cross beyond Level, close back inside)). New videos
+add **macros or Signals**, never engine code.
+
+**Layer B, the catalogs (the "universe", owned once):** sessions (doc 75, done), markets + calendars (done), charges
+(done), news events (News Risk Engine, done), and two still missing: a **Signal registry** (every indicator / level /
+pattern the engine can compute, with type and unit: EMA(n), ATR, RSI, VWAP±band, session high/low, previous-day /
+week high/low, value area, swing points, FVG list, structure state, option chain fields, spread / ratio of two
+instruments) and a **Level registry** (named levels: "previous NY session high", "Globex range low" … built from
+Signals + sessions). The AI may only use names from these catalogs; anything else becomes an "ask for this piece" row.
+
+**Layer C, the engine (one, shared, speed rule).**
+- **Feature store per market** (doc 110's shared runner + doc 96's compute worker): computes each registry Signal
+  ONCE per candle close for all strategies, and for history in one vectorised pass, cached by (market, signal, params,
+  data hash). 200 strategies reading EMA(20) cost one EMA(20).
+- **Incremental evaluator:** each rule is a small state machine (SB-1 §5.1, halting per bar) fed candle by candle.
+  Backtest = feed history; paper = feed live candles; live = same, plus orders through Auto trade. **Parity by
+  construction:** there is no second backtest implementation to drift from (today ir_eval is day-based and
+  re-scans; it becomes the reference the new evaluator must match trade-for-trade).
+
+## 2 · The AI pipeline (link in, verdict out)
+
+| Step | Machine does | Human |
+|---|---|---|
+| 1 Ingest | Gemini video → timed transcript + key frames (the creator's own chart examples, with time stamps) | – |
+| 2 Claims | Every rule sentence as a claim ("box = Globex range", "only after a sweep", "SL beyond the wick") with its time | – |
+| 3 Family + template | Names the family (breakout, level reaction, trend-pullback, mean reversion, SMC, indicator, pattern, event, options) and starts from that template | – |
+| 4 Reading set | 2–8 rule graphs covering the vague points (which box, which side, which confirmation), each a full rule | – |
+| 5 Self-repair | Compile + validate + IrDoctor; errors go back to the AI until clean (max 3 rounds); unfixable → "ask for this piece" | – |
+| 6 Fidelity check | Draws each reading on the creator's own example dates (from the frames) and asks a second model "does our trade match the video's example?"; scores 0–100 | – |
+| 7 Dedupe | Genome lookup (§6): "92 % the same as Asia sweep FVG, already tested" → reuse the result | – |
+| 8 Research | Bench (doc 113) on every reading: fees, sealed months, random control, second market, walk-forward; multiple-testing control across the readings | – |
+| 9 Verdict card | Failed / Promising / Passed, best reading, fidelity, the picture, 3 example trades with Play | **reads it** |
+| 10 Paper | Passed → paper automatically (grade card + daily drift alert per the 10 Dec rule) | can stop it |
+| 11 Live | Paper gate met (e.g. 30 trades within the backtest range) → asks | **yes / no** (money) |
+
+Human touch: two looks (verdict, live) instead of today's ~20 dropdown edits per video.
+The builder screen (5 blocks, picture, chart) stays, but becomes the **inspector**: open any reading, see why, change
+one thing, re-run. Not the main road.
+
+## 3 · Honest research by default (so automation does not fool us)
+
+Testing 8 readings × parameter grids × many videos is exactly how people find fake edges. Built in, not optional:
+pre-registration of the reading set before any result; sealed last 2 months looked at once; same-risk random control;
+a **multiple-testing haircut** (count every reading and variant ever tried for that video; the bar rises with it);
+second market and walk-forward; fees first (Zerodha / CoinDCX tables we own). The verdict says how many things were
+tried. This is our existing strategy-research lessons, made automatic.
+
+## 4 · Fit to TradeGenome and Sentinel (no parallel copies)
+
+- Laravel: drafts, reading sets, verdicts, approvals, stages (paper / one-click / auto) = the record (SB-3 §4c–4d).
+- Sentinel: feature store + evaluator + bench + paper + Auto trade = the engine (R16: compute per market, one alerts
+  job, thin pages). The builder job (Redis) stays the quick door for the screen.
+- Live engines (Asia box, Asia sweep FVG, EMA5, …) move onto the engine one by one: rebuilt as rules, trade-for-trade
+  parity, owner's yes (they keep their frozen windows until then).
+- Public lab: shows fidelity + verdict + Play for every video tested (education only, doc 111).
+
+## 5 · What we have today vs what this needs
+
+| Piece | Today | Needs |
+|---|---|---|
+| Language | SB-1 frozen (July), IR v1 blocks (Dec) | compiler v1 blocks → SB-1 graph; v1 rules give identical trades |
+| Catalogs | sessions, markets, calendars, charges, news | Signal registry, Level registry (previous day / week, value area, swings) |
+| Engine | ir_eval (day-based), bench, irpaper, builder job | feature store per market + incremental evaluator, parity with ir_eval |
+| AI | one Gemini draft, transcript, self-mend of a missing step | claims, family, reading set, repair loop, fidelity check on frames, genome dedupe |
+| Research | bench with fees, sealed, random, second market | reading-set testing + multiple-testing haircut, auto verdict card |
+| Lifecycle | approve → test → paper (manual taps) | auto paper on pass; live stays a person's yes |
+
+## 6 · The surprise: the strategy genome (the product's name, used literally)
+
+Every rule compiles to a graph; graphs break into **genes**: "Globex-range level", "sweep then close back inside",
+"engulfing confirmation", "target = opposite level", "Asia session", "EMA trend filter". Store every tested rule with
+its genes and its results (per market, per session, per period). Then:
+
+1. **Dedupe:** most YouTube strategies are the same 10–20 genes reshuffled. A new video that is 90 % an old one costs
+   seconds, not a day.
+2. **Gene scores across all tests:** "sweep-of-session-range on gold in Asia: positive in 7 of 9 strategies that used
+   it; engulfing confirmation: adds nothing in 11 of 12". The lab learns which PARTS carry edge, not just which videos.
+3. **Better than the video:** the factory proposes a variant built only from genes with evidence (clearly labelled as
+   ours, tested on the sealed months, with the multiple-testing haircut). Most creators' strategies fail; the genome
+   finds the 1 piece in them that works.
+4. **The trader's own genome:** the same genes tag the owner's real trades (journal, Your decisions). "Your winners
+   share 3 genes: Asia session, level sweep, 2R target. Your losers: no confirmation, NY afternoon." That is
+   "your trading DNA, decoded", the product's promise, finally computed from the same engine.
+
+## 7 · Phases (each ends with something the owner can see)
+
+| Phase | Builds | Done when |
+|---|---|---|
+| P1 | Signal + Level registry (start: previous day / week high-low, previous-session high-low, swings), compiler v1 blocks → SB-1 graph | every approved v1 rule gives identical trades through the compiler |
+| P2 | Feature store + incremental evaluator (gold first) | trade-for-trade parity with ir_eval on all drafts; paper uses it |
+| P3 | AI pipeline v2: claims, family, reading set, repair loop | 10 owner videos → verdict with zero dropdown edits in ≥ 7 |
+| P4 | Fidelity check on the creator's own example frames | fidelity score on every verdict; low fidelity → one question to the owner |
+| P5 | Genome store, dedupe, gene scores page | first "this video = 90 % of X" and first gene table |
+| P6 | Options legs (Option Strategy Lab design) + event triggers (News engine) | a straddle-at-news and a 09:20 short straddle tested on our chain data, honestly labelled by history length |
+| P7 | Trader genome on the owner's own trades | "your DNA" card on the journal |
+
+Not planned: arbitrage / funding spreads (data and execution we lack), grid / DCA bots (not strategies with an edge
+test), HFT anything.
+
+## 8 · Measures
+
+Share of videos reaching a verdict with no human edit · minutes from link to verdict · fidelity score · paper vs
+backtest drift (grade cards) · parity failures (must be 0) · T40 CPU per added strategy (speed rule).
