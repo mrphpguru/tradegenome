@@ -161,6 +161,22 @@ test), HFT anything.
   engulfing, target its middle → 15 setups, 2 won, −12.35 R (the mockup's +3.8 R was made-up example data).
 - Next in P1: the compiler v1 blocks → SB-1 graph (lands with the P2 evaluator so nothing is built unused).
 
+## 7b · P2 (18 Dec 2026, owner "Go P2"): what was found, what was built
+
+- **Found:** block rules already run ONE evaluator for backtest (bench, Test now), the builder chart and paper
+  (`alerts/irpaper.py` replays today with `past_ir(live=True)` every pass). So "same code for backtest / paper / live"
+  already holds; the P2 gain is sharing work between rules, which the factory's reading sets need.
+- **Built:** `strategies/features.py` Store (one market's minutes converted once; candles memoised; per-day EMA rows,
+  true ranges and global levels shared by every rule, keyed by day + zone) and `ir_eval.past_irs(irs, minutes)` (many
+  rules in one pass; a rule that cannot run reports an error without stopping the others). `past_ir(store=…)` keeps
+  its answers.
+- **Parity (real data, 180 days, every approved rule + 3 reading variants, gold and silver):** 8 / 8 rules give
+  identical trades (1,057 and 1,068 trades) against the code before P2; one by one 4.5 s, in one pass 2.2 s.
+- **Not done, on purpose:** a candle-by-candle rewrite of the evaluator. Paper replays one day at a time in well under a
+  second, and a rewrite would risk parity for no visible gain; it waits until one live engine moves onto the rules
+  (then its per-minute cost matters). A global EMA series (faster still) would change the EMA's warm-up seed and so
+  borderline trades: not taken.
+
 ## 8 · Measures
 
 Share of videos reaching a verdict with no human edit · minutes from link to verdict · fidelity score · paper vs

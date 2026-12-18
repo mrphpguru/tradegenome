@@ -74,8 +74,21 @@ def coverage(ir: dict) -> list[str]:
 
 # ---- candles -----------------------------------------------------------------------------------------------------------
 
+_STORE = None  # the Store whose minutes are being evaluated: its candles are memoised (SB-4 P2 feature store)
+
+
 def candle(f: dict, lo: int, minutes_: int):
     """(o, h, l, c) of the 1M candles in [lo, lo + minutes_), or None under 60 % of them (semantics 3)."""
+    st = _STORE
+    if st is not None and f is st.f:
+        k = (lo, minutes_)
+        if k not in st.candles:
+            st.candles[k] = _candle(f, lo, minutes_)
+        return st.candles[k]
+    return _candle(f, lo, minutes_)
+
+
+def _candle(f: dict, lo: int, minutes_: int):
     rows = [f[t] for t in range(lo, lo + minutes_ * MIN, MIN) if t in f]
     if len(rows) < NEED * minutes_:
         return None
@@ -141,7 +154,7 @@ class Day:
         """A global level (config/levels.json, lvl:...) as seen by the step now running: {high, low, mid, range}."""
         from bots.tradegenome_sentinel.strategies import levels
         at = self.level_at or self.t or self.at("00:00")
-        k = ("lvl", base, at)
+        k = ("lvl", base, self.ir["tz"], at)
         if k not in self.cache:
             self.cache[k] = levels.value(base, self.f, market_of(self.ir), self.ir["tz"], at)
         return self.cache[k]
@@ -697,7 +710,7 @@ def net_r_after_fees(x: dict, ir: dict) -> float:
     return (sg * (xp - e) - bench.cost_pts(mk, e, xp, sg)) / risk
 
 
-def run_day(f: dict, d: date, ir: dict, live_last: int | None = None) -> list[dict]:
+def run_day(f: dict, d: date, ir: dict, live_last: int | None = None, day_cache: dict | None = None) -> list[dict]:
     """The day's trades one after another (max_trades_per_day). day_limits (owner 15 Dec 2026, the 'after stop losses'
     piece): max_losses stops the day after that many losing trades, max_consecutive_losses after that many in a row (a
     win resets the count), after_losses {count, tf} moves the rest of the day to another chart. A loss = a trade that
@@ -708,7 +721,8 @@ def run_day(f: dict, d: date, ir: dict, live_last: int | None = None) -> list[di
     switch = lim.get("after_losses") or {}
     for _ in range(int(ir.get("max_trades_per_day", 1))):
         D = Day(f, d, cur)
-        D.live_last, D.cache = live_last, cache.setdefault(id(cur), {})
+        # the day's EMA rows, true ranges and levels are the same for every rule and chart: shared through the store
+        D.live_last, D.cache = live_last, (day_cache if day_cache is not None else cache.setdefault(id(cur), {}))
         ok = True
         for s in cur["setup"]:
             if after is not None:
@@ -755,25 +769,51 @@ def with_settings(ir: dict, s: dict | None) -> dict:
     return r
 
 
-def past_ir(ir: dict, minutes: dict, since_ms: int | None = None, s: dict | None = None, live: bool = False) -> dict:
+def past_ir(ir: dict, minutes: dict, since_ms: int | None = None, s: dict | None = None, live: bool = False,
+            store=None) -> dict:
     """Every day's trades on the given minutes, in the engines' past() shape. live: the minutes end now (paper), so an
-    order still in time is "pending" and a trade before its exit is "open" (never closed at the last minute)."""
+    order still in time is "pending" and a trade before its exit is "open" (never closed at the last minute).
+    store: a features.Store of these minutes shared with other rules (past_irs); none = this rule's own."""
+    global _STORE
     if coverage(ir):
         raise NeedsPerson("; ".join(coverage(ir)))
-    if not minutes:
+    if not minutes and store is None:
+        return {"setups": []}
+    from bots.tradegenome_sentinel.strategies import features
+    st = store or features.Store(minutes)
+    if not st.f:
         return {"setups": []}
     r = with_settings(ir, s)
     tz = ZoneInfo(r["tz"])
     days = {DAYS[x] for x in r["days"]}
-    f = {int(t): tuple(float(x) for x in v) for t, v in minutes.items()}
-    d = datetime.fromtimestamp(max(min(f), since_ms or 0) / 1000, tz).date()
-    last = datetime.fromtimestamp(max(f) / 1000, tz).date()
+    f = st.f
+    d = datetime.fromtimestamp(max(st.first, since_ms or 0) / 1000, tz).date()
+    last = datetime.fromtimestamp(st.last / 1000, tz).date()
     out = []
-    while d <= last:
-        if d.weekday() in days:
-            out += run_day(f, d, r, max(f) if live else None)
-        d += timedelta(days=1)
+    prev, _STORE = _STORE, st
+    try:
+        while d <= last:
+            if d.weekday() in days:
+                out += run_day(f, d, r, st.last if live else None, day_cache=st.day((d, r["tz"])))
+            d += timedelta(days=1)
+    finally:
+        _STORE = prev
     return {"setups": out}
+
+
+def past_irs(irs: list[dict], minutes: dict, since_ms: int | None = None, live: bool = False) -> list[dict]:
+    """Many rules (a video's readings, a parameter grid) on one market's minutes in one pass: the minutes are converted
+    once and every candle, EMA row and level is computed once for all of them (SB-4 P2). Same answers as past_ir one by
+    one. A rule this evaluator cannot run gives {"error": ...} instead of stopping the others."""
+    from bots.tradegenome_sentinel.strategies import features
+    st = features.Store(minutes)
+    out = []
+    for ir in irs:
+        try:
+            out.append(past_ir(ir, minutes, since_ms=since_ms, live=live, store=st))
+        except NeedsPerson as e:
+            out.append({"setups": [], "error": str(e)})
+    return out
 
 
 SECOND = {"xau": "xag", "xag": "xau", "cl": "natgas", "natgas": "cl", "btc": "eth", "eth": "btc"}

@@ -895,3 +895,18 @@ def test_a_rule_sweeps_the_previous_ny_session_high():
     assert len(rows) == 1 and rows[0]["side"] == "short" and float(rows[0]["target"]) == 100.0
     st = ir_eval.story(ir, f, rows[0]["conf_ms"])
     assert st is not None and any("previous New York cash session (stocks) high 110" in ln["label"] for ln in st["lines"])
+
+
+def test_many_rules_in_one_pass_give_the_same_trades_as_one_by_one():
+    """SB-4 P2 (owner 18 Dec 2026 "Go P2"): the shared feature store changes speed, never trades."""
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    _, t0, mins, ema_rule = _ema_touch_day()
+    loose = json.loads(json.dumps(ema_rule))
+    del loose["setup"][0]["params"]["cross_bars"], loose["setup"][0]["params"]["max_crosses"]
+    bad = json.loads(json.dumps(ema_rule))
+    bad["setup"][0]["block"] = "volume_profile"
+    one = [ir_eval.past_ir(r, mins, since_ms=t0 - 3_600_000)["setups"] for r in (ema_rule, loose)]
+    many = ir_eval.past_irs([ema_rule, loose, bad], mins, since_ms=t0 - 3_600_000)
+    assert [m["setups"] for m in many[:2]] == one and len(one[0]) == 1
+    assert many[2]["setups"] == [] and "volume_profile" in many[2]["error"]
+    assert ir_eval._STORE is None  # the store is only bound while it is evaluated
