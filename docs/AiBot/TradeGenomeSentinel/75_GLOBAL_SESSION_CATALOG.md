@@ -127,3 +127,9 @@ their own frozen windows (Asia box 00:00–06:00 London, Asia sweep FVG, News br
   instance starts, the name at the line's newest end. Named windows carry a `short` name for these labels.
 - Checked live data 18 Dec: gold Globex 3704.48 / 3693.51 and Tokyo IB 3706.44 / 3691.58 on the chart = the builder's
   engine (`ir_eval.b_marks`) = raw candles.
+
+### Later: session levels as liquidity (owner 18 Dec 2026, "we will do later")
+
+Liquidity version lq-0.6 beside lq-0.5: every chosen named session's high / low becomes a buy-side / sell-side
+liquidity fact once the session has ended, with the usual lifecycle; sessions only from this catalog. Plan and open
+question in `docs/TODO.md` (18 Dec 2026 LATER lines). Volume profile levels (VAH / VAL / POC) are a separate piece.
