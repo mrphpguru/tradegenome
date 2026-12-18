@@ -37,7 +37,8 @@ class LabFactoryCommand extends Command
         }
         if ($this->argument('action') === 'readings') {
             $this->line(json_encode(['draft_id' => $d->id, 'family' => $d->family, 'source_url' => $d->source_url,
-                'readings' => $d->readings ?? [['key' => 'A', 'label' => 'The rule', 'changes' => [], 'ir' => $d->ir, 'errors' => $d->errors ?? []]]],
+                // a draft from before the factory: its saved rule + the standard variations (its choices' paths may be stale)
+                'readings' => $d->readings ?? app(\App\Domain\PublicLab\Actions\BuildReadingSet::class)($d->ir ?? [], [], [], 'The saved rule')],
                 JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
 
             return self::SUCCESS;

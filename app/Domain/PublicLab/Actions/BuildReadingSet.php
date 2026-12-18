@@ -26,14 +26,17 @@ final class BuildReadingSet
      * @param  list<array{label?: string, changes?: array<string, mixed>}>  $alternatives
      * @return list<array{key: string, label: string, changes: array<string, mixed>, ir: array, errors: list<string>}>
      */
-    public function __invoke(array $ir, array $choices, array $alternatives = []): array
+    public function __invoke(array $ir, array $choices, array $alternatives = [], string $first = 'The AI\'s reading of the video'): array
     {
-        $out = [$this->reading('A', 'The AI\'s reading of the video', [], $ir)];
+        $out = [$this->reading('A', $first, [], $ir)];
         $variants = [];
         foreach ($alternatives as $alt) {
             if (is_array($alt['changes'] ?? null) && $alt['changes'] !== []) {
-                $variants[] = [(string) ($alt['label'] ?? 'An alternative reading'), $alt['changes']];
+                $variants[] = [(string) ($alt['label'] ?? 'An alternative reading'), $alt['changes'], $ir];
             }
+        }
+        foreach ($this->standard($out[0]['ir']) as [$label, $changes]) {  // tried whatever the AI noticed (owner 18 Dec)
+            $variants[] = [$label, $changes, $out[0]['ir']];
         }
         foreach ($choices as $c) {
             $path = (string) ($c['at'] ?? '');
@@ -41,15 +44,15 @@ final class BuildReadingSet
                 continue;
             }
             foreach (array_slice((array) ($c['options'] ?? []), 1) as $opt) {
-                $variants[] = [($c['question'] ?? $path).' → '.(is_scalar($opt) ? (string) $opt : json_encode($opt)), [$path => $opt]];
+                $variants[] = [($c['question'] ?? $path).' → '.(is_scalar($opt) ? (string) $opt : json_encode($opt)), [$path => $opt], $ir];
             }
         }
         $seen = [md5((string) json_encode($out[0]['ir']))];
-        foreach ($variants as [$label, $changes]) {
+        foreach ($variants as [$label, $changes, $base]) {
             if (count($out) >= self::MAX) {
                 break;
             }
-            $r = $ir;
+            $r = $base;
             foreach ($changes as $path => $value) {
                 if (in_array(strtok((string) $path, '.['), self::FIXED, true)) {
                     continue;
@@ -62,6 +65,46 @@ final class BuildReadingSet
                 $seen[] = $h;
                 $out[] = $one;
             }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Standard variations the engine always tries on a rule (owner 18 Dec 2026, draft 11: "this strategy is for both
+     * sides, why engine not able to identify it"): a sweep / break watching ONE side of a range also tried on both
+     * sides; a one-direction rule also tried both ways; a level target also tried at 2 R; a one-candle stop also tried
+     * at 1 ATR. Paths are on the mended rule.
+     *
+     * @return list<array{0: string, 1: array<string, mixed>}>
+     */
+    private function standard(array $ir): array
+    {
+        $out = [];
+        foreach ($ir['setup'] ?? [] as $i => $s) {
+            $lvl = $s['params']['level'] ?? null;
+            if (in_array($s['block'] ?? '', ['sweep', 'break'], true) && is_string($lvl) && preg_match('/^(.+)\.(high|low)$/', $lvl, $m)) {
+                // the trade's own exits follow the side: a sell rule's "low" target is the FAR side once buys come in too
+                $sell = ($s['block'] === 'sweep') === ($m[2] === 'high');
+                $side = $sell ? ['low' => 'far', 'high' => 'near'] : ['high' => 'far', 'low' => 'near'];
+                $changes = ["setup[{$i}].params.level" => $m[1]];
+                foreach (['entry' => 'at', 'stop' => 'level', 'target' => 'level'] as $part => $key) {
+                    $v = $ir[$part]['params'][$key] ?? null;
+                    if (is_string($v) && preg_match('/^'.preg_quote($m[1], '/').'\.(high|low)$/', $v, $o)) {
+                        $changes["{$part}.params.{$key}"] = $m[1].'.'.$side[$o[1]];
+                    }
+                }
+                $out[] = ['Both sides: step '.($i + 1).' watches the high and the low, so buys and sells', $changes];
+            }
+        }
+        if (in_array($ir['side'] ?? 'both', ['long', 'short'], true) && ($ir['direction_from'] ?? null) !== null) {
+            $out[] = ['Both directions (the rule had '.($ir['side'] === 'long' ? 'buys' : 'sells').' only)', ['side' => 'both']];
+        }
+        if (($ir['target']['params']['kind'] ?? '') === 'level') {
+            $out[] = ['Target 2 R instead of the level', ['target.params' => ['kind' => 'r', 'r' => 2]]];
+        }
+        if (($ir['stop']['params']['at'] ?? '') === 'signal_candle') {
+            $out[] = ['Stop 1 ATR from the entry instead of one candle', ['stop.params' => ['at' => 'atr', 'atr_mult' => 1, 'offset_pts' => 0]]];
         }
 
         return $out;

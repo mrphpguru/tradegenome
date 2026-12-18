@@ -194,6 +194,12 @@ test), HFT anything.
   `storage/bot-sentinel/factory/draft-<id>.json`, one Telegram note.
 - **First run (draft 11, real data, 21 s):** A (AI: NIFTY) no trades; B (gold) 523 trades −388.9 R, ahead of 87.8 % of
   random, sealed −4.6 R, silver −214 R → **Failed**. C (range from 19:00 to 19:00) refused by the checker, reported.
+- **Standard variations (18 Dec, owner: "this strategy is for both sides, why engine not able to identify it"):**
+  BuildReadingSet::standard() adds, whatever the AI noticed: both sides for a sweep / break watching one side of a range
+  (and the trade's own high / low refs turned into far / near), both directions for a one-way rule, target 2 R for a
+  level target, stop 1 ATR for a one-candle stop. A draft from before the factory gets its saved rule + these.
+  Draft 11 re-run (gold, all data): saved rule (sells only) 523 trades −389 R; both sides 823 trades (399 buys −253 R,
+  424 sells −393 R); target 2 R −492 R (dev); stop 1 ATR −450 R (dev) → Failed in every reading.
 - **Not yet:** verdict card on the page (mockup 119 screen 1), auto-paper for Passed (owner's rule: max 5), fidelity (P4).
 
 ## 8 · Measures

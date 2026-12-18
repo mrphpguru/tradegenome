@@ -309,4 +309,18 @@ class StrategyBuilderTest extends TestCase
         $this->artisan('lab:factory', ['action' => 'verdict', 'id' => $d->id, 'file' => $f])->assertSuccessful();
         $this->assertSame('failed', $d->fresh()->verdict['result']);
     }
+
+    public function test_the_engine_always_tries_both_sides_and_standard_exits(): void
+    {
+        $readings = app(\App\Domain\PublicLab\Actions\BuildReadingSet::class)(RuleBlocksTest::asiaSweep(), [], [], 'The saved rule');
+        $by = array_column($readings, null, 'label');
+        $both = $by['Both sides: step 2 watches the high and the low, so buys and sells'] ?? null;
+        $this->assertNotNull($both);
+        $this->assertSame('box', $both['ir']['setup'][1]['params']['level']);  // step 1 is the box the program added
+        $this->assertSame('box.far', $both['ir']['target']['params']['level']);  // the sells' "low" target = the far side
+        $this->assertSame([], $both['errors']);
+        $this->assertArrayHasKey('Target 2 R instead of the level', $by);
+        $this->assertArrayHasKey('Stop 1 ATR from the entry instead of one candle', $by);
+        $this->assertSame('The saved rule', $readings[0]['label']);
+    }
 }
