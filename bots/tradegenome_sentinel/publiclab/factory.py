@@ -64,8 +64,23 @@ def screen(readings: list[dict], market: str, minutes: dict, start: int, end: in
         rr = bench.random_runs(ts, dev, market, runs) if ts else []
         rows.append({"key": r["key"], "label": r["label"], "trades": a["trades"], "net_r": round(a["net_r"], 2) if ts else 0.0,
                      "win_pct": a["win_pct"], "random_beaten_pct": round(100 * sum(x < a["net_r"] for x in rr) / len(rr), 1) if rr else None,
-                     "error": o.get("error")})
+                     "error": o.get("error"), **costs(ts, market)})
     return rows
+
+
+def costs(ts: list[dict], market: str) -> dict:
+    """What costs do to a reading (owner 18 Dec 2026: draft 11 made money BEFORE costs): buys / sells, R before costs,
+    median stop and median cost in price points, and the cost as a share of the stop (0.5 = every trade starts −0.5 R)."""
+    from statistics import median
+    from bots.tradegenome_sentinel.strategies import bench
+    if not ts:
+        return {"buys": 0, "sells": 0, "gross_r": 0.0, "stop_pts": None, "cost_pts": None, "cost_share": None}
+    risk = [float(t["risk_pts"]) for t in ts]
+    cost = [bench.cost_pts(market, float(t["entry"]), float(t["exit"]), 1 if t["side"] == "long" else -1) for t in ts]
+    gross = sum(t["r"] + c / r for t, c, r in zip(ts, cost, risk) if r)
+    return {"buys": sum(t["side"] == "long" for t in ts), "sells": sum(t["side"] == "short" for t in ts), "gross_r": round(gross, 2),
+            "stop_pts": round(median(risk), 4), "cost_pts": round(median(cost), 4),
+            "cost_share": round(median(c / r for c, r in zip(cost, risk) if r), 2)}
 
 
 def decide(final: dict, tries: int) -> tuple[str, str]:
@@ -115,7 +130,8 @@ def run(draft_id: int, now_ms: int | None = None, artisan=None, minutes_of=None,
             final = bench.bench(st, mk, second=SECOND.get(mk) if mk not in bench.PRIVATE else None, now_ms=now_ms, minutes_of=minutes_of)
             res, why = decide(final, len(readings))
             v.update(result=res, reason=why, best={"key": best["key"], "label": best["label"]},
-                     final={**{k: final["full"][k] for k in ("trades", "net_r", "win_pct")}, "random_beaten_pct": final["test"]["random_beaten_pct"],
+                     final={**{k: final["full"][k] for k in ("trades", "net_r", "win_pct")}, **costs(final["trades"], mk),
+                            "random_beaten_pct": final["test"]["random_beaten_pct"],
                             "sealed": final["test"]["sealed"], "second_market": final["test"]["second_market"], "bench_verdict": final["verdict"]})
     out = out or OUT
     out.mkdir(parents=True, exist_ok=True)
@@ -137,7 +153,8 @@ def note(v: dict, url: str | None) -> str:
     lines = [f"🏭 Factory · draft #{v['draft_id']}: {head}", v.get("reason", "")]
     if v.get("best"):
         f = v["final"]
-        lines.append(f"Best of {v['tries']} readings: {v['best']['label']} · {f['trades']} trades, {f['net_r']:+.1f} R after costs")
+        lines.append(f"Best of {v['tries']} readings: {v['best']['label']} · {f['trades']} trades, {f['net_r']:+.1f} R after costs"
+                     + (f" ({f['gross_r']:+.1f} R before)" if f.get("gross_r") is not None else ""))
     if url:
         lines.append(url)
     return "\n".join(x for x in lines if x)

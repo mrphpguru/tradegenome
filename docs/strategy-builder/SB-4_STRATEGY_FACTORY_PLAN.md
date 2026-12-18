@@ -200,7 +200,13 @@ test), HFT anything.
   level target, stop 1 ATR for a one-candle stop. A draft from before the factory gets its saved rule + these.
   Draft 11 re-run (gold, all data): saved rule (sells only) 523 trades −389 R; both sides 823 trades (399 buys −253 R,
   424 sells −393 R); target 2 R −492 R (dev); stop 1 ATR −450 R (dev) → Failed in every reading.
-- **Not yet:** verdict card on the page (mockup 119 screen 1), auto-paper for Passed (owner's rule: max 5), fidelity (P4).
+- **Verdict card in the builder (18 Dec, owner "when I can see it in the builder"):** `App\Livewire\Admin\BuilderVerdict`
+  (own component, polls only while testing): result, reason, best reading on all data (buys / sells, R before and after
+  costs, sealed, second market), an amber note when costs decide it (cost ≥ 0.25 of the median stop), every reading's
+  row (buys / sells, before / after costs, beats random, cost / stop) with "Open" (loads that reading into the builder,
+  `StrategyBuilder::openReading`) and "Test again" (Redis builder job kind `factory` → `factory.start`). Factory rows
+  and the final now carry `factory.costs()`: buys, sells, gross_r, stop_pts, cost_pts, cost_share.
+- **Not yet:** auto-paper for Passed; the inspector's 5 blocks (mockup screen 2) (mockup 119 screen 1), auto-paper for Passed (owner's rule: max 5), fidelity (P4).
 
 ## 8 · Measures
 

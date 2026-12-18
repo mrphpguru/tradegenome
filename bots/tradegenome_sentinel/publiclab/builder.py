@@ -199,6 +199,11 @@ def handle(r, pfx: str, j: dict) -> None:
     if j.get("kind") == "video":
         video_start(r, pfx, j)
         return
+    if j.get("kind") == "factory":  # SB-4 P3: test a draft's reading set again (its own low-priority process)
+        from bots.tradegenome_sentinel.publiclab import factory
+        factory.start(int(j.get("draft_id") or 0))
+        answer(r, pfx, jid, {"ok": True, "status": "testing"})
+        return
     t0 = time.time()
     try:
         body = preview(j["ir"])

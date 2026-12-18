@@ -15,6 +15,7 @@ use App\Domain\StrategyCompiler\Blocks\RulePicture;
 use App\Domain\StrategyCompiler\Blocks\Vocabulary;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Throwable;
@@ -132,6 +133,22 @@ class StrategyBuilder extends Component
             return ($this->ir['setup'] ?? []) === [] ? null : app(RulePicture::class)->picture($this->ir);
         } catch (Throwable) {
             return null;
+        }
+    }
+
+    /** "Open" on a factory reading (SB-4 P3): that reading's rule into the builder; saving makes it the draft's rule. */
+    #[On('builder-open-reading')]
+    public function openReading(string $key): void
+    {
+        $d = $this->draftId ? LabRuleDraft::find($this->draftId) : null;
+        if ($d === null) {
+            return;
+        }
+        $readings = $d->readings ?? app(\App\Domain\PublicLab\Actions\BuildReadingSet::class)($d->ir ?? [], [], [], 'The saved rule');
+        $r = collect($readings)->firstWhere('key', $key);
+        if ($r !== null) {
+            $this->ir = array_replace($this->blank(), $r['ir']);
+            $this->normalize();
         }
     }
 

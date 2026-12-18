@@ -45,6 +45,10 @@
 
     <div :class="tab === 'chart' && 'max-lg:hidden'"><livewire:admin.builder-video /></div>
 
+    @if ($draft)
+        <livewire:admin.builder-verdict :draft-id="$draft->id" :key="'verdict-'.$draft->id" />
+    @endif
+
     {{-- Phone: one column at a time --}}
     <div class="sticky top-0 z-20 -mx-1 bg-slate-50/95 px-1 py-2 lg:hidden">
         <div class="tg-bseg tg-bfull w-full" role="group" aria-label="Show">

@@ -23,6 +23,12 @@ class BuilderJobs
         return $this->push(['kind' => 'preview', 'user' => $user, 'ir' => $ir]);
     }
 
+    /** Test a draft's reading set again (the factory, SB-4 P3); the verdict lands on the draft. */
+    public function factory(int $draftId, int $user): ?string
+    {
+        return $this->push(['kind' => 'factory', 'user' => $user, 'draft_id' => $draftId]);
+    }
+
     public function video(string $url, int $user): ?string
     {
         return $this->push(['kind' => 'video', 'user' => $user, 'url' => $url]);

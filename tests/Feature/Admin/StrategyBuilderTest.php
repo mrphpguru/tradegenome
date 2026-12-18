@@ -9,6 +9,7 @@ use App\Domain\PublicLab\Models\LabRuleDraft;
 use App\Domain\PublicLab\Models\RulePieceRequest;
 use App\Domain\PublicLab\Services\BuilderJobs;
 use App\Livewire\Admin\BuilderChart;
+use App\Livewire\Admin\BuilderVerdict;
 use App\Livewire\Admin\BuilderVideo;
 use App\Livewire\Admin\StrategyBuilder;
 use App\Models\User;
@@ -322,5 +323,29 @@ class StrategyBuilderTest extends TestCase
         $this->assertArrayHasKey('Target 2 R instead of the level', $by);
         $this->assertArrayHasKey('Stop 1 ATR from the entry instead of one candle', $by);
         $this->assertSame('The saved rule', $readings[0]['label']);
+    }
+
+    public function test_the_factory_verdict_shows_in_the_builder_and_a_reading_opens(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $jobs = $this->fakeJobs();
+        $d = LabRuleDraft::create(['source_url' => 'https://www.youtube.com/watch?v=slXmukKAOEg', 'model' => 'builder', 'file_hash' => 'v11',
+            'summary' => 'Asia', 'ir' => RuleBlocksTest::asiaSweep(), 'status' => LabDraftStatus::Pending, 'errors' => [], 'not_fitting' => [],
+            'verdict' => ['result' => 'failed', 'reason' => '-388.9 R after costs, ahead of only 87.9 % of random runs', 'made_ms' => 1797600000000, 'tries' => 4,
+                'best' => ['key' => 'A', 'label' => 'The saved rule'],
+                'final' => ['trades' => 523, 'net_r' => -388.9, 'gross_r' => 122.3, 'buys' => 0, 'sells' => 523, 'stop_pts' => 1.87, 'cost_pts' => 0.97, 'cost_share' => 0.51,
+                    'sealed' => ['net_r' => -4.6], 'second_market' => ['market_name' => 'Silver', 'net_r' => -214.0]],
+                'readings' => [['key' => 'A', 'label' => 'The saved rule', 'market' => 'xau', 'trades' => 439, 'net_r' => -384.3, 'gross_r' => 100.1, 'buys' => 0, 'sells' => 439, 'random_beaten_pct' => 66.0, 'cost_share' => 0.51],
+                    ['key' => 'B', 'label' => 'Both sides: step 2 watches the high and the low, so buys and sells', 'market' => 'xau', 'trades' => 664, 'net_r' => -526.4, 'gross_r' => 180.0, 'buys' => 320, 'sells' => 344, 'random_beaten_pct' => 96.7, 'cost_share' => 0.5]],
+                'skipped' => []]]);
+
+        Livewire::actingAs($owner)->test(BuilderVerdict::class, ['draftId' => $d->id])
+            ->assertSee('Failed')->assertSee('+122.3 R')->assertSee('Costs decide this one')->assertSee('320 / 344')
+            ->call('open', 'B')->assertDispatched('builder-open-reading')
+            ->call('testAgain')->assertSee('Testing');
+        $this->assertSame(['kind' => 'factory', 'user' => $owner->id, 'draft_id' => $d->id, 'id' => 'j0'], $jobs->pushed[0]);
+
+        Livewire::actingAs($owner)->test(StrategyBuilder::class, ['draftId' => $d->id])
+            ->call('openReading', 'B')->assertSet('ir.setup.1.params.level', 'box')->assertSet('ir.target.params.level', 'box.far');
     }
 }
