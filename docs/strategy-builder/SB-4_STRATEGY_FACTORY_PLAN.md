@@ -161,6 +161,32 @@ test), HFT anything.
   engulfing, target its middle → 15 setups, 2 won, −12.35 R (the mockup's +3.8 R was made-up example data).
 - Next in P1: the compiler v1 blocks → SB-1 graph (lands with the P2 evaluator so nothing is built unused).
 
+### 7a.2 · Mark levels (P1 part 2, 18 Dec 2026, owner "it must mark Globex and Tokyo IB … I want this properly")
+
+- **Why:** part 1 let a rule point at ONE earlier level; draft 11 still used clock times (box 18:00–19:00, labelled
+  "Box high") and could not say "the Globex range AND the Tokyo IB, trade a sweep of either".
+- **Block `marks` ("Mark levels", vocabulary, additive):** `params.items` = 1–6 ticks from the global lists: today's
+  named sessions `session:<id>` (config/sessions.json; usable once that session has ENDED) and earlier levels
+  `lvl:<kind>[:<session>]` without an output (config/levels.json). No window (each item keeps its own time).
+- **Any marked level:** a later sweep / break with `level: "<marks id>"` (or `.high` / `.low`) checks every ready level
+  on each candle; the one it used becomes the marks step's `.high .low .mid .range .far .near`, so stop / target /
+  entry follow the swept level (e.g. target `m.far` = the other side of the range that was swept).
+- **Python** `ir_eval.b_marks`, `_hl_ref(…, t)` + `_used`; Story lines carry each name ("Tokyo initial balance high
+  3706.44", "Pre-Tokyo range (Globex range) low …") and the step text gives times in the rule's city AND IST; session
+  window steps are labelled by the session's name too. **Laravel** `LevelRegistry::validMark / markName /
+  markOptions`, IrValidator (type `marks`, no window), IrRenderer ("Mark levels: today's Pre-Tokyo range (Globex
+  range) (now 18:00–19:00 New York = 04:30–05:30 IST) and …", "any level marked in step 1", "the far side of the marked
+  level that step used"), RulePicture (a box per session at its own time with its name, a dashed band per earlier
+  level), builder tick list (today's sessions open, earlier levels folded), ref options "Step 1 · Mark levels · any
+  marked level". Gemini prompt: several marked levels → ONE marks step.
+- **P1 checked on real data:** gold 10 Feb (winter), 14 Jul (summer), 15 Dec 2026: the Globex range (18:00 NY =
+  04:30 IST winter / 03:30 IST summer, to Tokyo 09:00 = 05:30 IST) and the Tokyo IB (05:30–06:30 IST) equal the raw
+  1-minute highs / lows of the same UTC spans on all three days.
+- **Draft 11 rebuilt** (Globex range + Tokyo IB, sweep of either in the Asian session, either side, target the swept
+  range's far side, stop the sweep candle): development months, gold 697 trades (326 buys, 371 sells), +108 R before
+  costs, −324 R after, median stop 2.3 pts vs cost ≈ 1 pt; Globex range only +119 R before; Tokyo IB only +4 R before;
+  silver +39 R before, −173 R after. Same finding as before: costs decide it (next: verification steps 2–4).
+
 ## 7b · P2 (18 Dec 2026, owner "Go P2"): what was found, what was built
 
 - **Found:** block rules already run ONE evaluator for backtest (bench, Test now), the builder chart and paper

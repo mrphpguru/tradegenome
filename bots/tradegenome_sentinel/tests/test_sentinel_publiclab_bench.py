@@ -897,6 +897,51 @@ def test_a_rule_sweeps_the_previous_ny_session_high():
     assert st is not None and any("previous New York cash session (stocks) high 110" in ln["label"] for ln in st["lines"])
 
 
+def test_mark_levels_globex_range_and_tokyo_ib_either_one_is_swept():
+    """SB-4 (owner 18 Dec 2026 "it must mark Globex and Tokyo IB"): one step marks today's pre-Tokyo (Globex) range and
+    the Tokyo initial balance, each with its own name; a sweep of ANY of them trades, and its target is the far side
+    of the level that was swept. Winter: Globex 18:00–19:00, Tokyo IB 19:00–20:00 New York (04:30–06:30 IST)."""
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    ny = "America/New_York"
+    d = ir_eval.Day({}, ir_eval.date(2026, 1, 13), {"tz": ny})  # Tue 13 Jan 2026
+    f = {}
+    t18 = d.at("18:00")
+    for k in range(600):  # 18:00–04:00: Globex 100–104, Tokyo IB 101–106, later one poke above 106 that closes back
+        o, h, lo, c = 102.0, 102.5, 101.5, 102.0
+        if k == 10:
+            h = 104.0
+        if k == 20:
+            lo = 100.0
+        if k == 70:  # the IB's high, closing above the Globex high (no sweep of it)
+            o, h, lo, c = 105.0, 106.0, 104.5, 105.5
+        if k == 80:
+            lo = 101.0
+        if k == 150:  # 20:30: pokes 106.8, closes 105.5 → sell; the Tokyo IB's far side = its low 101
+            o, h, lo, c = 105.8, 106.8, 105.2, 105.5
+        f[t18 + k * 60_000] = (o, h, lo, c)
+    ir = {"ir_version": 1, "vocabulary_version": 1, "key": "marks", "name": "Asia sweep", "market": "xau", "tf": "1m",
+          "tz": ny, "days": ["tue"], "max_trades_per_day": 1, "side": "both", "direction_from": "s",
+          "setup": [{"id": "m", "block": "marks", "params": {"items": ["session:pre_tokyo", "session:tokyo_ib"]}},
+                    {"id": "s", "block": "sweep", "window": {"session": "asia"}, "params": {"tf": "1m", "level": "m"}}],
+          "entry": {"block": "order", "params": {"type": "close"}}, "stop": {"block": "stop", "params": {"at": "signal_candle"}},
+          "target": {"block": "target", "params": {"kind": "level", "level": "m.far"}}}
+    rows = ir_eval.past_ir(ir, f, since_ms=t18 - 3_600_000)["setups"]
+    assert len(rows) == 1 and rows[0]["side"] == "short"
+    assert float(rows[0]["stop"]) == 106.8 and float(rows[0]["target"]) == 101.0
+    assert rows[0]["conf_ms"] == d.at("20:31")
+    st = ir_eval.story(ir, f, rows[0]["conf_ms"])
+    labels = [ln["label"] for ln in st["lines"]]
+    assert "Pre-Tokyo range (Globex range) high 104" in labels and "Tokyo initial balance low 101" in labels
+    text = " ".join(x["text"] for x in st["steps"])
+    assert "18:00–19:00 New York (04:30–05:30 IST)" in text and "at the Tokyo initial balance" in text
+    # before the Tokyo IB has ended only the Globex range counts: a poke above 104 at 19:30 is no sweep of the IB yet
+    early = json.loads(json.dumps(ir))
+    early["setup"][0]["params"]["items"] = ["session:tokyo_ib"]
+    f2 = dict(f)
+    f2[d.at("19:30")] = (103.0, 106.5, 102.8, 103.0)
+    assert [r["conf_ms"] for r in ir_eval.past_ir(early, f2, since_ms=t18 - 3_600_000)["setups"]] == [d.at("20:31")]
+
+
 def test_many_rules_in_one_pass_give_the_same_trades_as_one_by_one():
     """SB-4 P2 (owner 18 Dec 2026 "Go P2"): the shared feature store changes speed, never trades."""
     from bots.tradegenome_sentinel.strategies import ir_eval

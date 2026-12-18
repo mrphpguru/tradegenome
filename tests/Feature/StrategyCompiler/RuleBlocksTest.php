@@ -212,6 +212,36 @@ class RuleBlocksTest extends TestCase
         $this->assertArrayNotHasKey('lvl:prev:nse_ib.high', \App\Domain\StrategyCompiler\Blocks\LevelRegistry::options('xau', true, ['high', 'low']));
     }
 
+    public function test_mark_levels_names_each_session_and_any_of_them_can_be_swept(): void
+    {
+        // owner 18 Dec 2026: "it must mark Globex and Tokyo IB" (SB-4)
+        $v = new IrValidator(new Vocabulary);
+        $ir = self::asiaSweep();
+        $ir['setup'] = [['id' => 'm', 'block' => 'marks', 'params' => ['items' => ['session:pre_tokyo', 'session:tokyo_ib', 'lvl:prev_day']]],
+            ['id' => 's', 'block' => 'sweep', 'window' => ['session' => 'asia'], 'params' => ['tf' => '1m', 'level' => 'm']]];
+        $ir['target'] = ['block' => 'target', 'params' => ['kind' => 'level', 'level' => 'm.far']];
+        $this->assertSame([], $v->validate($ir));
+
+        $words = (new IrRenderer(new Vocabulary))->text($ir);
+        $this->assertMatchesRegularExpression("/Step 1: Mark levels: today's Pre-Tokyo range \\(Globex range\\) \\(now 18:00–(19|20):00 New York = 0[34]:30–05:30 IST\\), today's Tokyo initial balance/", $words);
+        $this->assertStringContainsString('and the previous trading day', $words);
+        $this->assertStringContainsString('trades past any level marked in step 1', $words);
+        $this->assertStringContainsString('Target: The far side of the marked level that step used (step 1)', $words);
+
+        $texts = array_column(array_filter((new RulePicture(new Vocabulary))->picture($ir)['shapes'], fn ($s) => $s['t'] === 'text'), 's');
+        $this->assertContains('1 Pre-Tokyo range (Globex range)', $texts);
+        $this->assertContains('2 Tokyo initial balance', $texts);
+        $this->assertContains('Previous trading day high / low', $texts);
+        $this->assertNotContains('target ?', $texts);
+
+        $bad = $ir;
+        $bad['setup'][0]['params']['items'] = ['session:nse_ib', 'session:nope'];
+        $bad['setup'][0]['window'] = ['session' => 'asia'];
+        $errors = $v->validate($bad);
+        $this->assertContains('setup[0].params.items: must tick 1–6 different sessions or levels of this market', $errors);
+        $this->assertContains('setup[0]: marks its sessions at their own times; it takes no window', $errors);
+    }
+
     public function test_unknown_blocks_and_missing_direction_are_refused(): void
     {
         $ir = self::londonPullback();

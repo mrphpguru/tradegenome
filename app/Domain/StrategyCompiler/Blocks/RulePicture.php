@@ -44,6 +44,9 @@ class RulePicture
 
     private array $ids = [];
 
+    /** @var array<int, list<array{item: string, name: string, clock: ?array}>> step index => its marked levels */
+    private array $marks = [];
+
     /** @var array<int, string> step index => the named session it uses */
     private array $names = [];
 
@@ -56,6 +59,20 @@ class RulePicture
         $this->signal = null;
         $this->ids = array_column($ir['setup'] ?? [], 'id');
         $this->names = [];
+        $this->marks = [];
+        foreach ($ir['setup'] ?? [] as $k => $s) {  // marked sessions sit at today's clock times (SB-4, owner 18 Dec 2026)
+            if (($s['block'] ?? '') !== 'marks') {
+                continue;
+            }
+            foreach ($s['params']['items'] ?? [] as $it) {
+                $c = str_starts_with((string) $it, 'session:') ? SessionCatalog::clock(['session' => substr((string) $it, 8)], (string) ($ir['tz'] ?? 'UTC')) : null;
+                $this->marks[$k][] = ['item' => (string) $it, 'name' => LevelRegistry::markName((string) $it), 'clock' => $c];
+            }
+            $clocks = array_values(array_filter(array_column($this->marks[$k] ?? [], 'clock')));
+            if ($clocks !== []) {
+                $ir['setup'][$k]['window'] = ['from' => $clocks[0]['from'], 'to' => end($clocks)['to']];
+            }
+        }
         foreach ($ir['setup'] ?? [] as $k => $s) {  // a named session is drawn at today's clock times in the rule's zone
             if (isset($s['window']['session'])) {
                 $this->names[$k] = (string) (SessionCatalog::namedWindow((string) $s['window']['session'])['name'] ?? $s['window']['session']);
@@ -147,6 +164,7 @@ class RulePicture
         $n = $i + 1;
         match ($s['block']) {
             'box' => $this->box($s['id'], $a, $b, $n, 'box', $this->names[$i] ?? null),
+            'marks' => $this->markLevels($s['id'], $this->marks[$i] ?? [], $s['window'] ?? null, $a, $b, $n),
             'candle_pair' => $this->pair($s['id'], $a, $b, $n),
             'trend' => $this->trend($s['id'], $a, $b, $n),
             'pullback' => $this->pullback($s['id'], $a, $b, $n),
@@ -173,6 +191,50 @@ class RulePicture
         $this->ext($b, $lo, 'accent');
         $this->shapes[] = ['t' => 'text', 'x' => $a + 4, 'y' => $hi - 6, 's' => "{$word} high", 'tone' => 'accent'];
         $this->shapes[] = ['t' => 'text', 'x' => $a + 4, 'y' => $lo + 15, 's' => "{$word} low", 'tone' => 'accent'];
+        $this->levels[$id] = ['hi' => $hi, 'lo' => $lo];
+        $this->num($n, ($a + $b) / 2, self::MID);
+    }
+
+    /**
+     * Mark levels: each marked session a box at its own time with its name, each earlier level a dashed band; a later
+     * sweep or break of this step watches all of them (drawn as the outermost high and low).
+     */
+    private function markLevels(string $id, array $marks, ?array $win, float $a, float $b, int $n): void
+    {
+        $hi = self::MID - self::AMP * 0.55;
+        $lo = self::MID + self::AMP * 0.55;
+        $from = isset($win['from']) ? $this->min($win['from']) : 0;
+        $to = isset($win['to']) ? $this->min($win['to']) : 0;
+        $to += $to <= $from ? 1440 : 0;
+        $sess = array_values(array_filter($marks, fn ($m) => $m['clock'] !== null));
+        foreach ($sess as $j => $m) {
+            $f = $this->min($m['clock']['from']);
+            $t = $this->min($m['clock']['to']);
+            $f += $f < $from ? 1440 : 0;
+            $t += $t <= $f ? 1440 : 0;
+            $x1 = $a + ($f - $from) / max(1, $to - $from) * ($b - $a);
+            $x2 = $a + ($t - $from) / max(1, $to - $from) * ($b - $a);
+            $d = $j % 2 ? 7 : 0;  // neighbouring boxes at slightly different prices, as two real ranges
+            $this->shapes[] = ['t' => 'rect', 'x' => $x1, 'y' => $hi + $d, 'w' => max(8, $x2 - $x1 - 2), 'h' => $lo - $hi - $d, 'tone' => 'box'];
+            $this->zigzag($x1, $x2 - 2, $hi + $d + 8, $lo - 8, 3);
+            $this->shapes[] = ['t' => 'text', 'x' => $x1 + 2, 'y' => $hi - 6 - 15 * (count($sess) - 1 - $j), 's' => ($j + 1).' '.$m['name'], 'tone' => 'accent'];  // names stacked, never on top of each other
+        }
+        $k = 0;
+        foreach ($marks as $m) {
+            if ($m['clock'] !== null) {
+                continue;
+            }
+            $y1 = $hi - 10 - 8 * $k;
+            $y2 = $lo + 10 + 8 * $k;
+            $this->shapes[] = ['t' => 'line', 'x1' => self::X0, 'y1' => $y1, 'x2' => self::X1, 'y2' => $y1, 'tone' => 'accent', 'dash' => '6 3'];
+            $this->shapes[] = ['t' => 'line', 'x1' => self::X0, 'y1' => $y2, 'x2' => self::X1, 'y2' => $y2, 'tone' => 'accent', 'dash' => '6 3'];
+            $this->shapes[] = ['t' => 'text', 'x' => self::X0, 'y' => $y2 + 14, 's' => ucfirst($m['name']).' high / low', 'tone' => 'accent'];
+            $k++;
+        }
+        if ($sess !== []) {
+            $this->ext($b, $hi, 'accent');
+            $this->ext($b, $lo, 'accent');
+        }
         $this->levels[$id] = ['hi' => $hi, 'lo' => $lo];
         $this->num($n, ($a + $b) / 2, self::MID);
     }
@@ -245,7 +307,8 @@ class RulePicture
         $this->x = $x + 8;
         $this->y = $c;
         $this->num($n, $x + 18, $tip);
-        $this->shapes[] = ['t' => 'text', 'x' => $x + 32, 'y' => $tip + 4, 's' => 'pokes '.($this->sg === 1 ? 'below' : 'above').', closes back inside', 'tone' => 'ink'];
+        $late = $x + 32 + 190 > self::X1;  // near the right edge: the words sit under the candle instead of running off
+        $this->shapes[] = ['t' => 'text', 'x' => $late ? self::X1 : $x + 32, 'y' => $tip + ($late ? 38 * $this->sg : 4), 's' => 'pokes '.($this->sg === 1 ? 'below' : 'above').', closes back inside', 'tone' => 'ink'] + ($late ? ['anchor' => 'end'] : []);
     }
 
     private function ema(float $a, float $b, int $n, int $period, string $cond): void
@@ -494,14 +557,23 @@ class RulePicture
         $tz = (string) ($ir['tz'] ?? 'UTC');
         $this->shapes[] = ['t' => 'line', 'x1' => self::X0, 'y1' => self::H - 40, 'x2' => self::X1, 'y2' => self::H - 40, 'tone' => 'rule', 'dash' => null];
         $lastX = -100.0;
+        $ticks = [];
         foreach ($ir['setup'] ?? [] as $i => $s) {
-            if (isset($s['window']['from']) && $slots[$i][0] - $lastX >= 64) {
-                $this->shapes[] = ['t' => 'text', 'x' => $slots[$i][0], 'y' => self::H - 24, 's' => $s['window']['from'], 'tone' => 'ink2'];
-                $ist = trim(SessionCatalog::inIst($s['window']['from'], null, $tz), ' ()');  // owner 17 Dec 2026: IST beside every time
-                if ($ist !== '') {
-                    $this->shapes[] = ['t' => 'text', 'x' => $slots[$i][0], 'y' => self::H - 8, 's' => $ist, 'tone' => 'ink2'];
+            if (isset($s['window']['from'])) {
+                $ticks[] = [$slots[$i][0], $s['window']['from']];
+                if (($s['block'] ?? '') === 'marks') {  // the marked sessions end here: the next step starts no earlier
+                    $ticks[] = [$slots[$i][1], $s['window']['to']];
                 }
-                $lastX = $slots[$i][0];
+            }
+        }
+        foreach ($ticks as [$x, $hm]) {
+            if ($x - $lastX >= 64) {
+                $this->shapes[] = ['t' => 'text', 'x' => $x, 'y' => self::H - 24, 's' => $hm, 'tone' => 'ink2'];
+                $ist = trim(SessionCatalog::inIst($hm, null, $tz), ' ()');  // owner 17 Dec 2026: IST beside every time
+                if ($ist !== '') {
+                    $this->shapes[] = ['t' => 'text', 'x' => $x, 'y' => self::H - 8, 's' => $ist, 'tone' => 'ink2'];
+                }
+                $lastX = $x;
             }
         }
         $zone = str_replace('_', ' ', substr((string) strrchr('/'.$tz, '/'), 1));

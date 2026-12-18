@@ -327,11 +327,12 @@ class StrategyBuilder extends Component
                 continue;
             }
             $name = 'Step '.($n + 1).' · '.$def['label'];
+            $marks = $step['block'] === 'marks';  // SB-4: any marked level, then the one a sweep / break used
             if ($wholeStep && $needs !== [] && array_diff($needs, $def['outputs']) === []) {
-                $out[$step['id']] = $name;
+                $out[$step['id']] = $marks ? $name.' · any marked level' : $name;
             }
             foreach ($def['outputs'] as $o) {
-                $out[$step['id'].'.'.$o] = $name.' · '.self::outputLabel($o);
+                $out[$step['id'].'.'.$o] = $name.' · '.($marks ? 'the used level’s ' : '').self::outputLabel($o);
             }
         }
         if (array_diff($needs, ['high', 'low', 'range']) === []) {  // the global levels (config/levels.json, SB-4 P1)
@@ -387,6 +388,8 @@ class StrategyBuilder extends Component
                 $p[$name] = $s['values'][0];
             } elseif (($s['required'] ?? false) && $s['type'] === 'timeframes') {
                 $p[$name] = [$this->ir['tf'] ?? '15m'];
+            } elseif (($s['required'] ?? false) && $s['type'] === 'marks') {
+                $p[$name] = ['lvl:prev_day'];  // every market has one; the person ticks the sessions they want
             }
         }
 
@@ -487,9 +490,10 @@ class StrategyBuilder extends Component
                 'bool' => (bool) $v,
                 'timeframes' => array_values(array_intersect(app(Vocabulary::class)->timeframes(), (array) $v)),
                 'enums' => array_values(array_intersect($s['values'], (array) $v)),
+                'marks' => array_values(array_unique(array_map('strval', (array) $v))),
                 default => $v,
             };
-            if ($s['type'] === 'enums' && $out[$name] === []) {
+            if (in_array($s['type'], ['enums', 'marks'], true) && $out[$name] === []) {
                 unset($out[$name]);
             }
         }

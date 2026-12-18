@@ -182,6 +182,9 @@ final class IrValidator
         if ($window !== null && $within !== null) {
             $this->err($at, 'has both a window and within_bars; give one');
         }
+        if (($step['block'] ?? '') === 'marks' && ($window !== null || $within !== null)) {
+            $this->err($at, 'marks its sessions at their own times; it takes no window');
+        }
         if (is_array($window) && array_key_exists('session', $window)) {
             $named = \App\Domain\MarketData\Sessions\SessionCatalog::namedWindow((string) $window['session']);
             $sets = \App\Domain\MarketData\Sessions\SessionCatalog::setOf($this->market);
@@ -284,6 +287,8 @@ final class IrValidator
             'enums' => is_array($v) && array_is_list($v) && count($v) >= ($s['min_items'] ?? 1) && array_diff($v, $s['values']) === []
                 && count(array_unique($v)) === count($v),
             'time' => $this->isTime($v),
+            'marks' => is_array($v) && array_is_list($v) && count($v) >= ($s['min_items'] ?? 1) && count($v) <= ($s['max_items'] ?? 6)
+                && count(array_unique($v)) === count($v) && array_filter($v, fn ($x) => ! LevelRegistry::validMark($x, $this->market)) === [],
             'ref' => $this->ref($v, $s['needs'] ?? []),
             'level' => $v === 'signal_candle' || $this->ref($v, []),
             default => false,
@@ -297,6 +302,7 @@ final class IrValidator
                 'enum' => 'must be one of '.implode(', ', $s['values']),
                 'enums' => 'must be a list of different choices from '.implode(', ', $s['values']),
                 'time' => 'must be HH:MM',
+                'marks' => 'must tick 1–'.($s['max_items'] ?? 6).' different sessions or levels of this market',
                 default => 'must name an earlier step'.(($s['needs'] ?? []) !== [] ? ' with '.implode(' and ', $s['needs']) : '').", e.g. 'step' or 'step.output'",
             });
         }

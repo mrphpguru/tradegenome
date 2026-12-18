@@ -39,6 +39,8 @@ metadata:
 - 18 Dec: SB-4 strategy factory plan (docs/strategy-builder/SB-4_STRATEGY_FACTORY_PLAN.md, Claude Doc "Strategy factory
   plan"). DECISION (owner asked me to decide as product owner): Passed strategies go to PAPER automatically (max 5 at
   once, daily note with Stop, grade card + drift alert); Promising waits; one-click / auto (money) ALWAYS the owner's yes.
+- 18 Dec: owner: "it must mark Globex and Tokyo IB … I want this properly" → `marks` block (SB-4 §7a.2). Lesson: a level
+  the video names must show on the chart WITH ITS NAME, and P1 is checked on real days (winter + summer) before saying live.
 - Open: paper → live gate (30 paper trades within the backtest range?).
 
 **Why:** one general builder scales to many strategies and users; per-video blocks dead-ended.

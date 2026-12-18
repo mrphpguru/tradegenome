@@ -283,6 +283,30 @@ class StrategyBuilderTest extends TestCase
             ->set('ir.market', 'nifty')->assertSee('NSE initial balance');
     }
 
+    public function test_mark_levels_ticks_globex_and_tokyo_ib_and_a_sweep_watches_any_of_them(): void
+    {
+        // owner 18 Dec 2026: "it must mark Globex and Tokyo IB" (SB-4)
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        Livewire::actingAs($owner)->test(StrategyBuilder::class)
+            ->set('ir.name', 'Asia session')->set('ir.market', 'xau')->set('ir.tf', '1m')->set('ir.tz', 'America/New_York')
+            ->call('addStep', 'marks')->assertSet('ir.setup.0.params.items', ['lvl:prev_day'])
+            ->assertSee("Today's sessions (ready once the session has ended)")->assertSee('previous trading day')->assertDontSee('NSE initial balance')
+            ->call('toggleChoice', 'ir.setup.0.params.items', 'lvl:prev_day')
+            ->call('toggleChoice', 'ir.setup.0.params.items', 'session:pre_tokyo')
+            ->call('toggleChoice', 'ir.setup.0.params.items', 'session:tokyo_ib')
+            ->assertSet('ir.setup.0.params.items', ['session:pre_tokyo', 'session:tokyo_ib'])
+            ->call('addStep', 'sweep')->call('timing', 1, 'session')->set('ir.setup.1.window.session', 'asia')
+            ->set('ir.setup.1.params.level', 'a')->set('ir.setup.1.params.tf', '1m')
+            ->assertSee('Step 1 · Mark levels · any marked level')
+            ->set('ir.direction_from', 'b')
+            ->set('ir.entry.params.type', 'close')->set('ir.stop.params.at', 'signal_candle')
+            ->set('ir.target.params.kind', 'level')->set('ir.target.params.level', 'a.far')
+            ->assertSee("Mark levels: today's Pre-Tokyo range (Globex range) (now 18:00")
+            ->assertSee('trades past any level marked in step 1')
+            ->assertSee('1 Pre-Tokyo range (Globex range)')
+            ->assertSee('Ready to test');
+    }
+
     public function test_an_ai_draft_becomes_a_reading_set_from_its_vague_points(): void
     {
         $ir = RuleBlocksTest::asiaSweep();

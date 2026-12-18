@@ -74,6 +74,11 @@ from a PREVIOUS day, week or session (previous day high/low, previous week, prev
 Asian range ...) is NOT a step: any level setting (break / sweep "level", stop / target / entry "level") may name it
 directly as "lvl:prev_day", "lvl:prev_week" or "lvl:prev:<session id>", with ".high" / ".low" / ".mid" for one side
 (the global level registry; e.g. "lvl:prev:ny_cash.high").
+When the video marks SEVERAL levels and trades a sweep or break of any of them (e.g. the Globex / pre-Tokyo range AND
+the Tokyo initial balance, or the previous day's high / low AND the Asian range), use ONE "marks" step, no window:
+{{"id": "m", "block": "marks", "params": {{"items": ["session:pre_tokyo", "session:tokyo_ib", "lvl:prev_day"]}}}} (today's
+sessions as "session:<id>", earlier levels as "lvl:..." without an output), then the sweep / break "level": "m"; its
+stop / target / entry may use "m.far", "m.near", "m.high", "m.low" (the marked level that sweep or break used).
 Never force a rule into a block that only looks similar: if a block would change what the video says (for example a box
 over the whole day for a two-candle pattern, or a stop the video does not use), keep the closest honest ir AND write the
 video's own rule in not_fitting. Every exit the video names (time, target, stop) belongs in ir.

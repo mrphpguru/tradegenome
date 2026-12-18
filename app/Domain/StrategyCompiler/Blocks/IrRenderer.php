@@ -31,7 +31,7 @@ final class IrRenderer
         $this->steps = [];
         foreach ($ir['setup'] as $i => $step) {
             $def = $this->vocabulary->block($step['block']);
-            $this->steps[$step['id']] = ['label' => $def['label'], 'n' => $i + 1];
+            $this->steps[$step['id']] = ['label' => $def['label'], 'n' => $i + 1, 'block' => $step['block']];
         }
         $out = [[
             'part' => 'market',
@@ -163,6 +163,7 @@ final class IrRenderer
             'enums' => implode(' or ', array_map(fn ($x) => $s['words'][$x] ?? str_replace('_', ' ', $x), $v)),
             'ref' => $this->refName($v),
             'level' => $v === 'signal_candle' ? 'the signal candle\'s high (buy) or low (sell)' : $this->refName($v),
+            'marks' => $this->marks($v),
             'time' => $v.' '.$this->zone.\App\Domain\MarketData\Sessions\SessionCatalog::inIst((string) $v, null, $this->tzName),
             default => is_float($v) ? rtrim(rtrim(number_format($v, 4, '.', ''), '0'), '.') : (string) $v,
         };
@@ -189,9 +190,29 @@ final class IrRenderer
             return LevelRegistry::words($ref);
         }
         [$id, $out] = array_pad(explode('.', $ref, 2), 2, null);
+        if (($this->steps[$id]['block'] ?? '') === 'marks') {  // SB-4: any marked level, then the one that was used
+            $n = $this->steps[$id]['n'];
+
+            return $out === null ? "any level marked in step {$n}"
+                : 'the '.match ($out) {
+                    'far' => 'far side',
+                    'near' => 'near side',
+                    default => str_replace('_', ' ', $out),
+                }." of the marked level that step used (step {$n})";
+        }
         $name = $this->stepName($id);
 
         return $out === null ? $name : $name."'s ".str_replace('_', ' ', $out);
+    }
+
+    /** "the Pre-Tokyo range (Globex range) (now 18:00–19:00 New York = 04:30–05:30 IST) and the previous trading day" */
+    private function marks(array $items): string
+    {
+        $words = array_map(fn ($x) => str_starts_with($x, 'session:')
+            ? 'today\'s '.\App\Domain\MarketData\Sessions\SessionCatalog::words(['session' => substr($x, 8)], $this->tzName)
+            : LevelRegistry::words($x), $items);
+
+        return count($words) > 1 ? implode(', ', array_slice($words, 0, -1)).' and '.end($words) : ($words[0] ?? '');
     }
 
     private function stepName(string $id): string

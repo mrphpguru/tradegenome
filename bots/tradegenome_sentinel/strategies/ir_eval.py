@@ -219,6 +219,37 @@ def b_box(D: Day, s: dict) -> bool:
     return True
 
 
+def b_marks(D: Day, s: dict) -> bool:
+    """Mark levels (SB-4, owner 18 Dec 2026 "it must mark Globex and Tokyo IB"): today's named sessions (session:<id>,
+    config/sessions.json; ready once that session has ended) and earlier levels (lvl:..., config/levels.json; ready
+    when this step starts). A later sweep / break of this step watches every ready level."""
+    from bots.tradegenome_sentinel import session_catalog
+    from bots.tradegenome_sentinel.strategies import levels
+    start = D.level_at or D.t or D.at("00:00")
+    got = []
+    for it in (s.get("params") or {}).get("items") or []:
+        if it.startswith("session:"):
+            k = ("mark", it, D.d, D.ir["tz"])
+            if k not in D.cache:
+                r = session_catalog.resolve(it[8:], D.d, D.ir["tz"])
+                x = levels._extremes(D.f, *r) if r else None
+                ok = x and x[2] >= levels.registry()["min_share"] * (r[1] - r[0]) / MIN
+                D.cache[k] = {"item": it, "name": _session_name(it[8:]), "high": x[0], "low": x[1], "range": x[0] - x[1],
+                              "mid": (x[0] + x[1]) / 2, "start_ms": r[0], "from_ms": r[1]} if ok else None
+            m = D.cache[k]
+        else:
+            v = D.level(it)
+            m = {"item": it, "name": levels.words(it).removeprefix("the "), **v, "start_ms": None, "from_ms": start} if v else None
+        if m:
+            got.append(m)
+    if not got:
+        return False
+    D.out[s["id"]] = {"marks": got}
+    first = min(m["from_ms"] for m in got)
+    D.t = first if D.t is None else max(D.t, first)
+    return True
+
+
 def b_trend(D: Day, s: dict) -> bool:
     p = s.get("params") or {}
     tf = _tf(s)
@@ -321,25 +352,42 @@ def _events(D: Day, s: dict, tf: int):
             yield t, c
 
 
-def _hl_ref(D: Day, name: str) -> list[tuple[int, float]]:
-    """(direction it gives, level) pairs: a step id = both its high (up = long) and low (down = short)."""
+def _hl_ref(D: Day, name: str, t: int | None = None) -> list[tuple[int, float, dict | None]]:
+    """(direction it gives, level, the marked level or None) triples: a step id = both its high (up = long) and low
+    (down = short). A "Mark levels" step gives every marked level that is ready by candle t (SB-4, owner 18 Dec 2026)."""
     sid, _, field = name.partition(".")
     o = (D.level(sid) if sid.startswith("lvl:") else D.out.get(sid)) or {}
-    if field == "high":
-        return [(1, o["high"])] if "high" in o else []
-    if field == "low":
-        return [(-1, o["low"])] if "low" in o else []
-    return [(1, o["high"]), (-1, o["low"])] if "high" in o else []
+    each = [m for m in o["marks"] if t is None or m["from_ms"] <= t] if "marks" in o else [dict(o, _plain=True)]
+    out = []
+    for m in each:
+        if "high" not in m:
+            continue
+        mk = None if m.get("_plain") else m
+        if field == "high":
+            out.append((1, m["high"], mk))
+        elif field == "low":
+            out.append((-1, m["low"], mk))
+        else:
+            out += [(1, m["high"], mk), (-1, m["low"], mk)]
+    return out
+
+
+def _used(D: Day, name: str, m: dict | None) -> None:
+    """The marked level an event step used: the marks step's .high/.low/.far/.near/.range/.mid now mean that level."""
+    if m is not None:
+        sid = name.partition(".")[0]
+        D.out[sid].update(high=m["high"], low=m["low"], range=m["range"], mid=m["mid"], used=m["name"])
 
 
 def b_break(D: Day, s: dict) -> bool:
     p = s.get("params") or {}
     tf = _tf(s)
     for t, c in _events(D, s, tf):
-        for sg, lvl in _hl_ref(D, p["level"]):
+        for sg, lvl, m in _hl_ref(D, p["level"], t):
             past = (c[3] if p.get("by", "close") == "close" else (c[1] if sg == 1 else c[2]))
             if (past - lvl) * sg > 0 and D.set_dir(s, sg):
-                D.out[s["id"]] = {"direction": sg, "candle": c}
+                D.out[s["id"]] = {"direction": sg, "candle": c, **({"level_name": m["name"]} if m else {})}
+                _used(D, p["level"], m)
                 D.signal, D.signal_tf, D.t = c, tf, t + tf * MIN
                 return True
     return False
@@ -349,13 +397,16 @@ def b_sweep(D: Day, s: dict) -> bool:
     p = s.get("params") or {}
     tf = _tf(s)
     for t, c in _events(D, s, tf):
-        for side, lvl in _hl_ref(D, p["level"]):
+        for side, lvl, m in _hl_ref(D, p["level"], t):
             if side == 1 and c[1] > lvl and c[3] < lvl and D.set_dir(s, -1):
                 D.out[s["id"]] = {"direction": -1, "candle": c, "extreme": c[1]}
             elif side == -1 and c[2] < lvl and c[3] > lvl and D.set_dir(s, 1):
                 D.out[s["id"]] = {"direction": 1, "candle": c, "extreme": c[2]}
             else:
                 continue
+            if m:
+                D.out[s["id"]]["level_name"] = m["name"]
+            _used(D, p["level"], m)
             D.signal, D.signal_tf, D.t = c, tf, t + tf * MIN
             return True
     return False
@@ -559,7 +610,7 @@ def b_ema(D: Day, s: dict) -> bool:
     return False
 
 
-SETUP = {"candle_pair": b_candle_pair, "box": b_box, "trend": b_trend, "pullback": b_pullback, "candle": b_candle, "break": b_break, "sweep": b_sweep,
+SETUP = {"candle_pair": b_candle_pair, "box": b_box, "marks": b_marks, "trend": b_trend, "pullback": b_pullback, "candle": b_candle, "break": b_break, "sweep": b_sweep,
          "structure_shift": b_structure_shift, "fvg": b_fvg, "ema": b_ema}
 MANAGE = {"breakeven", "half_off", "trail_atr", "trail_swing"}
 
@@ -892,6 +943,9 @@ def _session_name(sid: str) -> str:
         return sid
 
 
+IST = ZoneInfo("Asia/Kolkata")
+
+
 def _hm(ms: int, tz: ZoneInfo) -> str:
     return datetime.fromtimestamp(ms / 1000, tz).strftime("%H:%M")
 
@@ -941,7 +995,7 @@ def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str
         return None
     tfm = D.signal_tf
     sd = D.dir
-    first = min(at for _, at in done) - 2 * 3600_000
+    first = min([at for _, at in done] + [m["start_ms"] for s_, _ in done for m in (D.out.get(s_["id"]) or {}).get("marks") or [] if m.get("start_ms") is not None]) - 2 * 3600_000
     end = x.get("exit_ms") or max(f)
     out = {"strategy": kind, "name": ir["name"], "side": "long" if sd == 1 else "short", "tf": f"{tfm}M", "tf_ms": tfm * MIN,
            "key": key, "head": f"{'BUY' if sd == 1 else 'SELL'} · {ir['name']}", "frame": {"from_ms": first, "to_ms": end},
@@ -952,13 +1006,23 @@ def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str
         w = s.get("window") or {}
         if w:
             lo_ms, hi_ms = D.window(s, tfm)
-            text = (f"{_session_name(w['session'])} " if w.get("session") else "") + f"{_hm(lo_ms, tz)}–{_hm(hi_ms, tz)} {ir['tz'].split('/')[-1]}"
+            text = (f"{_session_name(w['session'])} " if w.get("session") else "") + f"{_hm(lo_ms, tz)}–{_hm(hi_ms, tz)} {ir['tz'].split('/')[-1].replace('_', ' ')} ({_hm(lo_ms, IST)}–{_hm(hi_ms, IST)} IST)"
         else:
             text = ""
         if "high" in o and w:
-            out["lines"] += [{"kind": "box", "points": [[lo_ms, o["high"]], [hi_ms, o["high"]]], "label": f"{_label(s['block'])} high {o['high']:g}"},
-                             {"kind": "box", "points": [[lo_ms, o["low"]], [hi_ms, o["low"]]], "label": f"{_label(s['block'])} low {o['low']:g}"}]
+            nm_ = _session_name(w["session"]) if w.get("session") else _label(s["block"])
+            out["lines"] += [{"kind": "box", "points": [[lo_ms, o["high"]], [hi_ms, o["high"]]], "label": f"{nm_} high {o['high']:g}"},
+                             {"kind": "box", "points": [[lo_ms, o["low"]], [hi_ms, o["low"]]], "label": f"{nm_} low {o['low']:g}"}]
             text += f": high {o['high']:g}, low {o['low']:g}"
+        city = ir["tz"].split("/")[-1].replace("_", " ")
+        for m in o.get("marks") or []:  # each marked level drawn with its own name (owner 18 Dec 2026)
+            a = m["start_ms"] if m.get("start_ms") is not None else first
+            out["lines"] += [{"kind": "box", "points": [[a, m["high"]], [conf_ms, m["high"]]], "label": f"{m['name']} high {m['high']:g}"},
+                             {"kind": "box", "points": [[a, m["low"]], [conf_ms, m["low"]]], "label": f"{m['name']} low {m['low']:g}"}]
+            when = f" {_hm(m['start_ms'], tz)}–{_hm(m['from_ms'], tz)} {city} ({_hm(m['start_ms'], IST)}–{_hm(m['from_ms'], IST)} IST)" if m.get("start_ms") is not None else ""
+            text += ("; " if text else "") + f"{m['name']}{when}: high {m['high']:g}, low {m['low']:g}"
+        if o.get("level_name"):
+            text += ("; " if text else "") + f"at the {o['level_name']}"
         if o.get("direction"):
             text += f" → {'up' if o['direction'] == 1 else 'down'}"
         out["steps"].append({"ms": at, "tf": f"{tfm}M", "step": _label(s["block"]), "text": text.strip()})
@@ -979,7 +1043,7 @@ def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str
         if x.get(k):
             out["levels"].append({"kind": kind_, "price": float(x[k]), "from_ms": lv_from, "to_ms": end, "label": f"{name} {x[k]}"})
     if x.get("entry_ms"):
-        out["steps"].append({"ms": x["entry_ms"], "tf": f"{tfm}M", "step": "In the trade", "text": f"entry {x['entry']} at {_hm(x['entry_ms'], tz)}"})
+        out["steps"].append({"ms": x["entry_ms"], "tf": f"{tfm}M", "step": "In the trade", "text": f"entry {x['entry']} at {_hm(x['entry_ms'], tz)} {ir['tz'].split('/')[-1].replace('_', ' ')} ({_hm(x['entry_ms'], IST)} IST)"})
     if x.get("exit_ms"):
         out["steps"].append({"ms": x["exit_ms"] - MIN, "tf": f"{tfm}M", "step": "Result",
                              "text": f"{x['exit_kind']} at {x['exit']} ({x['status']}, before fees)"})

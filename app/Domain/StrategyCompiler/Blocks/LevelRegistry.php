@@ -97,4 +97,53 @@ class LevelRegistry
 
         return $out;
     }
+
+    /**
+     * A "Mark levels" item (SB-4, owner 18 Dec 2026): today's named session ("session:<id>", usable once it has ended)
+     * or an earlier level without an output ("lvl:prev_day", "lvl:prev:ny_cash"), usable for this market.
+     */
+    public static function validMark(mixed $item, ?string $market): bool
+    {
+        if (! is_string($item)) {
+            return false;
+        }
+        if (str_starts_with($item, 'session:')) {
+            $w = SessionCatalog::namedWindow(substr($item, 8));
+
+            return $w !== null && in_array(SessionCatalog::setOf($market), $w['sets'], true);
+        }
+        $p = self::parse($item);
+
+        return $p !== null && $p[2] === null && self::valid($item, $market, ['high', 'low']);
+    }
+
+    /** A mark item's name: "Pre-Tokyo range (Globex range)", "previous trading day". */
+    public static function markName(string $item): string
+    {
+        if (str_starts_with($item, 'session:')) {
+            return SessionCatalog::namedWindow(substr($item, 8))['name'] ?? substr($item, 8);
+        }
+
+        return preg_replace('/^the /', '', self::words($item));
+    }
+
+    /**
+     * The builder's tick list for a market: today's sessions first, then earlier levels.
+     *
+     * @return array<string, array<string, string>> group => [item => label]
+     */
+    public static function markOptions(?string $market): array
+    {
+        $today = $earlier = [];
+        foreach (SessionCatalog::namedWindows($market) as $w) {
+            $today['session:'.$w['id']] = $w['name'];
+        }
+        $earlier['lvl:prev_day'] = 'previous trading day';
+        $earlier['lvl:prev_week'] = 'previous week';
+        foreach (SessionCatalog::namedWindows($market) as $w) {
+            $earlier['lvl:prev:'.$w['id']] = 'previous '.$w['name'];
+        }
+
+        return ["Today's sessions (ready once the session has ended)" => $today, 'Earlier levels' => $earlier];
+    }
 }
