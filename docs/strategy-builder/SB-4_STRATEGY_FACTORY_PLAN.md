@@ -179,6 +179,10 @@ test), HFT anything.
   level that step used"), RulePicture (a box per session at its own time with its name, a dashed band per earlier
   level), builder tick list (today's sessions open, earlier levels folded), ref options "Step 1 · Mark levels · any
   marked level". Gemini prompt: several marked levels → ONE marks step.
+- **On the chart while the market moves** (owner 18 Dec 2026 "in chart we can see those marks when market moves"):
+  every marked session (and every session-window box) is a named box that appears only once the session has ENDED
+  (`boxes[].show_ms`, story.js; Play never shows a range before it is known), then its high and low are named dashed
+  lines from there through the trade and an hour after it, growing with each candle in Play (`ir_eval._mark`).
 - **P1 checked on real data:** gold 10 Feb (winter), 14 Jul (summer), 15 Dec 2026: the Globex range (18:00 NY =
   04:30 IST winter / 03:30 IST summer, to Tokyo 09:00 = 05:30 IST) and the Tokyo IB (05:30–06:30 IST) equal the raw
   1-minute highs / lows of the same UTC spans on all three days.

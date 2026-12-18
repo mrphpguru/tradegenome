@@ -946,6 +946,19 @@ def _session_name(sid: str) -> str:
 IST = ZoneInfo("Asia/Kolkata")
 
 
+def _mark(out: dict, name: str, a: int | None, b: int, hi: float, lo: float, until: int) -> None:
+    """A marked level on the Story chart (owner 18 Dec 2026: "in chart we can see those marks when market moves"): the
+    session as a named box that appears once the session has ended (show_ms, so Play never shows a range before it is
+    known), then its high and low as named lines from there on while the market moves (to `until`)."""
+    if a is not None:
+        out["boxes"].append({"from_ms": a, "to_ms": b, "show_ms": b, "high": hi, "low": lo, "label": name,
+                             "tip": f"{name}: high {hi:g}, low {lo:g}"})
+    out["lines"] += [{"kind": "level", "points": [[b, hi], [until, hi]], "label": f"{name} high {hi:g}", "dash": True,
+                      "tip": f"{name} high {hi:g}"},
+                     {"kind": "level", "points": [[b, lo], [until, lo]], "label": f"{name} low {lo:g}", "dash": True,
+                      "tip": f"{name} low {lo:g}"}]
+
+
 def _hm(ms: int, tz: ZoneInfo) -> str:
     return datetime.fromtimestamp(ms / 1000, tz).strftime("%H:%M")
 
@@ -997,10 +1010,11 @@ def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str
     sd = D.dir
     first = min([at for _, at in done] + [m["start_ms"] for s_, _ in done for m in (D.out.get(s_["id"]) or {}).get("marks") or [] if m.get("start_ms") is not None]) - 2 * 3600_000
     end = x.get("exit_ms") or max(f)
+    until = end + 3600_000  # marked levels stay on the chart while the market moves, through the trade and after it
     out = {"strategy": kind, "name": ir["name"], "side": "long" if sd == 1 else "short", "tf": f"{tfm}M", "tf_ms": tfm * MIN,
            "key": key, "head": f"{'BUY' if sd == 1 else 'SELL'} · {ir['name']}", "frame": {"from_ms": first, "to_ms": end},
            "lines": [], "touches": [], "candles": [], "series": [], "levels": [], "path": [], "checks": [], "facts": [], "now": None,
-           "steps": []}
+           "steps": [], "boxes": []}
     for s, at in done:
         o = D.out.get(s["id"]) or {}
         w = s.get("window") or {}
@@ -1010,15 +1024,11 @@ def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str
         else:
             text = ""
         if "high" in o and w:
-            nm_ = _session_name(w["session"]) if w.get("session") else _label(s["block"])
-            out["lines"] += [{"kind": "box", "points": [[lo_ms, o["high"]], [hi_ms, o["high"]]], "label": f"{nm_} high {o['high']:g}"},
-                             {"kind": "box", "points": [[lo_ms, o["low"]], [hi_ms, o["low"]]], "label": f"{nm_} low {o['low']:g}"}]
+            _mark(out, _session_name(w["session"]) if w.get("session") else _label(s["block"]), lo_ms, hi_ms, o["high"], o["low"], until)
             text += f": high {o['high']:g}, low {o['low']:g}"
         city = ir["tz"].split("/")[-1].replace("_", " ")
         for m in o.get("marks") or []:  # each marked level drawn with its own name (owner 18 Dec 2026)
-            a = m["start_ms"] if m.get("start_ms") is not None else first
-            out["lines"] += [{"kind": "box", "points": [[a, m["high"]], [conf_ms, m["high"]]], "label": f"{m['name']} high {m['high']:g}"},
-                             {"kind": "box", "points": [[a, m["low"]], [conf_ms, m["low"]]], "label": f"{m['name']} low {m['low']:g}"}]
+            _mark(out, m["name"], m.get("start_ms"), m["from_ms"] if m.get("start_ms") is not None else first, m["high"], m["low"], until)
             when = f" {_hm(m['start_ms'], tz)}–{_hm(m['from_ms'], tz)} {city} ({_hm(m['start_ms'], IST)}–{_hm(m['from_ms'], IST)} IST)" if m.get("start_ms") is not None else ""
             text += ("; " if text else "") + f"{m['name']}{when}: high {m['high']:g}, low {m['low']:g}"
         if o.get("level_name"):
@@ -1033,8 +1043,7 @@ def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str
         lv = D.level(base)
         if lv:
             nm = _levels.words(base).removeprefix("the ")
-            out["lines"] += [{"kind": "box", "points": [[first, lv["high"]], [conf_ms, lv["high"]]], "label": f"{nm} high {lv['high']:g}"},
-                             {"kind": "box", "points": [[first, lv["low"]], [conf_ms, lv["low"]]], "label": f"{nm} low {lv['low']:g}"}]
+            _mark(out, nm, None, first, lv["high"], lv["low"], until)
     out["steps"].append({"ms": conf_ms, "tf": f"{tfm}M", "step": "Order placed",
                          "text": f"{x.get('order', ir['entry']['params']['type'])} at {x['entry']}" + (f", SL {x['stop']}" if x.get("stop") else "")
                          + (f", TP {x['target']}" if x.get("target") else "")})

@@ -371,8 +371,8 @@ const Story = (() => {
         else label(wick ? "wick, no close" : t.label, x - 12, y, wick || under ? PAL.k("ink-2") : PAL.k("hold"), t.pos !== "below");
         tip(x - 9, y - 9, 18, 18, t.tip);
       }
-      for (const b of s.boxes || []) {  // a zone the setup trades from (FVG after CHoCH: the 3M fair value gap)
-        if (!seen(b.from_ms)) continue;
+      for (const b of s.boxes || []) {  // a zone the setup trades from (FVG after CHoCH: the 3M fair value gap; a marked session)
+        if (!seen(b.show_ms || b.from_ms)) continue;  // a session's range shows once it has ended (never before it is known)
         const x1 = xs(b.from_ms), x2 = xs(clip(b.to_ms)), yt = Y(b.high), yb = Y(b.low);
         if (x1 === null || yt === null || yb === null || !span(x1, x2)) continue;
         const w = Math.max((x2 === null ? paneW : x2) - x1, 8), y = Math.min(yt, yb), h = Math.max(Math.abs(yb - yt), 3);

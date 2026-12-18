@@ -932,6 +932,12 @@ def test_mark_levels_globex_range_and_tokyo_ib_either_one_is_swept():
     st = ir_eval.story(ir, f, rows[0]["conf_ms"])
     labels = [ln["label"] for ln in st["lines"]]
     assert "Pre-Tokyo range (Globex range) high 104" in labels and "Tokyo initial balance low 101" in labels
+    # owner 18 Dec 2026 "see those marks when market moves": each session a named box shown once it has ended, then
+    # its high / low as named lines from there through the trade and after it
+    ib = next(b for b in st["boxes"] if b["label"] == "Tokyo initial balance")
+    assert (ib["from_ms"], ib["to_ms"], ib["show_ms"], ib["high"], ib["low"]) == (d.at("19:00"), d.at("20:00"), d.at("20:00"), 106.0, 101.0)
+    hi = next(ln for ln in st["lines"] if ln["label"] == "Tokyo initial balance high 106")
+    assert hi["kind"] == "level" and hi["points"][0][0] == d.at("20:00") and hi["points"][1][0] > rows[0]["exit_ms"]
     text = " ".join(x["text"] for x in st["steps"])
     assert "18:00–19:00 New York (04:30–05:30 IST)" in text and "at the Tokyo initial balance" in text
     # before the Tokyo IB has ended only the Globex range counts: a poke above 104 at 19:30 is no sweep of the IB yet
