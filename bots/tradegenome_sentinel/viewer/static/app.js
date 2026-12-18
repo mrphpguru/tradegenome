@@ -32,7 +32,7 @@ S.view = TVOK ? TV.view(new URLSearchParams(location.search).get("view")) : "ana
 S.tick = { st: null, on: false, connected: false, seq: 0, busy: false, timer: null, poll: null, dirty: false, lastInfo: 0, wasLive: false };
 // Phone layout (index.html max-width 760px): level labels show the price only, and only the levels nearest price
 const PHONE = () => matchMedia("(max-width: 760px)").matches;
-const PHONE_LABELS = 3;  // per side of price
+const PHONE_LABELS = 2;  // per side of price (owner 18 Dec 2026: 3 a side crowded the price axis on a phone)
 // Price decimals of the market shown (instrument profile via /api/meta; gold 2). Set once at start-up, before any render.
 let DP = 2;
 const fmt = (sec) => new Date((sec + IST) * 1000).toISOString().slice(0, 16).replace("T", " ") + " IST";
@@ -1976,7 +1976,9 @@ function tvBox(ctx, X, right, paneW, o) {
     }
   }
   ctx.fillStyle = `rgba(${o.rgb},1)`;
-  if (w > ctx.measureText(o.label).width + 6) ctx.fillText(o.label, x + 3, h >= 11 ? y + 2 : y - 11);
+  // the name starts where the box is on screen (owner 18 Dec: a box that began off the left edge had its name cut)
+  const lx = Math.max(x, 0), vw = Math.min(x + w, paneW) - lx;
+  if (vw > ctx.measureText(o.label).width + 6) ctx.fillText(o.label, lx + 3, h >= 11 ? y + 2 : y - 11);
   S.hoverBoxes.push({ x, y, w, h, tip: o.tip, zone: o.zone || null });
 }
 
@@ -4288,8 +4290,12 @@ function drawSessions() {
   }
   if (o.asia) {
     fg.font = "600 10px Inter, Segoe UI, sans-serif"; fg.textBaseline = "alphabetic";
-    for (const r of Sessions.asianRanges(S.day.bars["15M"] || [], from, clock)) {
-      if (r.high === null) continue;
+    // owner 18 Dec 2026 ("things are getting collected at both sides"): every older day's Asia range carried its name to
+    // the left edge, so eight labels piled up there. Now a range is named at its own start when that is on screen; only
+    // the newest range keeps its name at the left edge; a name that would sit on another one is left out (newest first).
+    const ranges = Sessions.asianRanges(S.day.bars["15M"] || [], from, clock).filter((r) => r.high !== null);
+    const newest = ranges.reduce((m, r) => (m && m.start > r.start ? m : r), null), names = [];
+    for (const r of ranges) {
       for (const [px, name, below] of [[r.high, "Asia H", false], [r.low, "Asia L", true]]) {
         const y = candles.priceToCoordinate(+px); if (y === null) continue;
         const a = X(r.start), e = X(r.state === "complete" ? r.end : clock), z = r.extendUntil ? X(r.extendUntil) : null;
@@ -4299,11 +4305,18 @@ function drawSessions() {
         fg.beginPath(); fg.moveTo(a, y); fg.lineTo(e, y); fg.stroke();
         if (z !== null && z > e) { fg.setLineDash([2, 3]); fg.lineWidth = 1; fg.beginPath(); fg.moveTo(e, y); fg.lineTo(z, y); fg.stroke(); }
         fg.setLineDash([]);
+        if (a < 0 && r !== newest) continue;  // an older range scrolled off to the left: its line stays, unnamed
         const label = `${name} ${(+px).toFixed(DP)}${r.state === "complete" ? "" : " · forming"}`, lw = fg.measureText(label).width;
         const lx = Math.min(Math.max(a + 4, 2), paneW - lw - 4);  // at the session start: clear of the fact labels on the right
-        fg.fillStyle = PAL.a("s1", 0.75); fg.fillRect(lx - 2, below ? y + 2 : y - 13, lw + 4, 12);
-        fg.fillStyle = PAL.k("chart-violet"); fg.fillText(label, lx, below ? y + 12 : y - 3);  // a theme token: the pale lavender was unreadable in light mode (owner 16 Dec)
+        names.push({ start: r.start, label, x: lx, y: below ? y + 2 : y - 13, w: lw + 4 });
       }
+    }
+    const put = [];
+    for (const l of names.sort((p, q) => q.start - p.start)) {
+      if (put.some((q) => l.x < q.x + q.w && l.x + l.w > q.x && l.y < q.y + 13 && l.y + 13 > q.y)) continue;
+      put.push(l);
+      fg.fillStyle = PAL.a("s1", 0.85); fg.fillRect(l.x - 2, l.y, l.w, 12);
+      fg.fillStyle = PAL.k("chart-violet"); fg.fillText(l.label, l.x, l.y + 10);  // a theme token (owner 16 Dec: light mode)
     }
   }
   bg.restore(); fg.restore();
