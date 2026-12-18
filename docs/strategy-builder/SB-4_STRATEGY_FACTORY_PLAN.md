@@ -78,7 +78,7 @@ Signals + sessions). The AI may only use names from these catalogs; anything els
 | 7 Dedupe | Genome lookup (§6): "92 % the same as Asia sweep FVG, already tested" → reuse the result | – |
 | 8 Research | Bench (doc 113) on every reading: fees, sealed months, random control, second market, walk-forward; multiple-testing control across the readings | – |
 | 9 Verdict card | Failed / Promising / Passed, best reading, fidelity, the picture, 3 example trades with Play | **reads it** |
-| 10 Paper | Passed → paper automatically (grade card + daily drift alert per the 10 Dec rule) | can stop it |
+| 10 Paper | Passed → paper automatically (grade card + daily drift alert per the 10 Dec rule); DECIDED 18 Dec (owner: "you are product owner, take call"): only Passed, at most 5 on auto-paper at once (queue), one daily Telegram note with a one-tap Stop; Promising waits for the owner | can stop it |
 | 11 Live | Paper gate met (e.g. 30 trades within the backtest range) → asks | **yes / no** (money) |
 
 Human touch: two looks (verdict, live) instead of today's ~20 dropdown edits per video.

@@ -36,6 +36,9 @@ metadata:
 - 17 Dec: owner approved mockup 118 → BUILT (SB-3 §4g): rule picture, checks that jump + fix, AI drafts self-mend.
   Lesson: the owner judges the builder by whether a layman can finish a video draft; plain words + one-tap fixes first.
 - 17 Dec: sessions come only from the global catalog (thumb rule); builder steps pick 'A session' (SB-3 §4h).
+- 18 Dec: SB-4 strategy factory plan (docs/strategy-builder/SB-4_STRATEGY_FACTORY_PLAN.md, Claude Doc "Strategy factory
+  plan"). DECISION (owner asked me to decide as product owner): Passed strategies go to PAPER automatically (max 5 at
+  once, daily note with Stop, grade card + drift alert); Promising waits; one-click / auto (money) ALWAYS the owner's yes.
 - Open: paper → live gate (30 paper trades within the backtest range?).
 
 **Why:** one general builder scales to many strategies and users; per-video blocks dead-ended.
