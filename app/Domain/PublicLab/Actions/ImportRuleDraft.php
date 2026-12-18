@@ -14,7 +14,8 @@ use InvalidArgumentException;
  */
 final class ImportRuleDraft
 {
-    public function __construct(private readonly IrValidator $validator, private readonly IrDoctor $doctor)
+    public function __construct(private readonly IrValidator $validator, private readonly IrDoctor $doctor,
+        private readonly BuildReadingSet $readings)
     {
     }
 
@@ -81,6 +82,10 @@ final class ImportRuleDraft
             'file_hash' => $hash,
             'summary' => is_string($d['summary'] ?? null) ? $d['summary'] : null,
             'ir' => $ir,
+            'family' => is_string($d['family'] ?? null) ? mb_substr($d['family'], 0, 40) : null,
+            // built from the AI's own ir: its choices' paths point into it; each reading is mended afterwards
+            'readings' => ($this->readings)($d['ir'], array_values(array_filter((array) ($d['choices'] ?? []), 'is_array')),
+                array_values(array_filter((array) ($d['alternatives'] ?? []), 'is_array'))),
             'choices' => [...$mended, ...array_values(array_filter((array) ($d['choices'] ?? []), fn ($c) => is_array($c) && isset($c['at'], $c['question'], $c['options'])))],
             'marks' => is_array($d['marks'] ?? null) ? $d['marks'] : [],
             'not_fitting' => $notFitting,

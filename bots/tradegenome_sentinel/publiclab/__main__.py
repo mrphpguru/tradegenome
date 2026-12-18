@@ -101,6 +101,10 @@ def main(argv: list[str]) -> int:
     if argv[:1] == ["bench"]:
         from bots.tradegenome_sentinel.strategies import bench
         return bench.main(argv[1:])
+    if argv[:1] == ["factory"] and len(argv) > 1:  # SB-4 P3: test a draft's reading set, verdict to the draft + owner
+        from bots.tradegenome_sentinel.publiclab import factory
+        print(json.dumps(factory.run(int(argv[1])), ensure_ascii=False, default=str)[:4000])
+        return 0
     if argv[:1] == ["draft"] and len(argv) > 1:  # the owner's own video, now: draft + import + Telegram card
         from bots.tradegenome_sentinel.publiclab import draft
         print(json.dumps(draft.own(argv[1]), ensure_ascii=False, indent=1, default=str))

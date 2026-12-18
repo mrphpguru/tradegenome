@@ -44,6 +44,10 @@ building blocks and nothing else (JSON, "blocks" = name -> role, kind, params wi
 Answer one JSON object:
   "title": the video title; "creator": the channel name;
   "summary": one or two plain sentences: what the video says the strategy is;
+  "family": one of level_reaction, breakout, trend_pullback, mean_reversion, smart_money, indicator, pattern, event,
+     volume, options (what the strategy is built on: levels and a reaction, a range breaking, a trend and its pullback,
+     a stretch back to a mean, sweep / structure shift / FVG / order block, an indicator signal, a candle or chart
+     pattern, a clock or news time, volume, options legs);
   "ir": the strategy as IR v1, in exactly this shape (an example of the FORMAT, a different strategy):
 {sample}
      ir_version 1, vocabulary_version 1, key = a short lowercase id with dashes, market one of {markets},
@@ -54,6 +58,10 @@ Answer one JSON object:
      "question": what the video leaves open, "options": 2-4 values (the one you put in ir first), "mark": "m:ss"}};
   "marks": {{ir part path (e.g. "setup[0]", "entry") -> video time "m:ss" where it is said or shown}};
   "not_fitting": rules from the video that no block can say, in plain words (empty when everything fits).
+  "alternatives": up to 4 OTHER honest readings of the video where it is unclear (another level it might mean, both
+     sides instead of one, a confirmation it mentions in passing), each {{"label": a few plain words, "changes":
+     {{ir path: new value}}}} applied to ir (same paths as choices); empty when the video is clear. Never a change the
+     video does not support.
   "transcript": EVERY rule sentence the video says or shows, in order, each {{"at": "m:ss", "text": "..."}}, in plain
      words close to the video's own (this is what a person checks the blocks against; include the rules that fit no
      block too).
@@ -146,6 +154,8 @@ def to_draft(ans: dict, rid: int, url: str, model: str, now_ms: int) -> dict:
     return {"draft_version": 1, "request_id": rid, "url": url, "model": model,
             "made_ist": datetime.fromtimestamp(now_ms / 1000, IST).isoformat(), "summary": str(ans.get("summary") or "")[:600],
             "ir": ir, "choices": choices[:20], "marks": marks, "not_fitting": _strings(ans.get("not_fitting"))[:20],
+            **({"family": str(ans["family"])[:40]} if ans.get("family") else {}),
+            "alternatives": [a for a in ans.get("alternatives") or [] if isinstance(a, dict) and isinstance(a.get("changes"), dict)][:4],
             "transcript": [{"at": str(t.get("at") or ""), "text": str(t.get("text") or "").strip()}
                            for t in ans.get("transcript") or [] if isinstance(t, dict) and str(t.get("text") or "").strip()][:80]}
 
@@ -216,8 +226,61 @@ def run(rows: list[dict], out: Path | None = None, now_ms: int | None = None, ca
     return {"made": made, "failed": failed}
 
 
+REPAIR = """Our rule checker found errors in this rule (IR v1, the same building blocks and session list as before):
+{errors}
+The rule:
+{ir}
+Return ONLY the corrected rule as one JSON object (the whole ir), changing as little as possible. Fix only what the
+errors name; never add a rule the video did not give; a level or session must come from the lists you were given."""
+
+
+def ask_text(api_key: str, text: str, model: str = MODEL, timeout: float = 120) -> dict:
+    """A short text-only call (no video): the repair of a rule the checker refused (SB-4 P3)."""
+    body = {"contents": [{"parts": [{"text": prompt()}, {"text": text}]}],
+            "generationConfig": {"responseMimeType": "application/json", "temperature": 0}}
+    req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                                 data=json.dumps(body).encode(), method="POST",
+                                 headers={"Content-Type": "application/json", "x-goog-api-key": api_key})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            d = json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"Gemini HTTP {e.code}") from None
+    except (urllib.error.URLError, TimeoutError) as e:
+        raise RuntimeError(f"Gemini unreachable: {type(e).__name__}") from None
+    text = "".join(p.get("text", "") for c in d.get("candidates") or [] for p in (c.get("content") or {}).get("parts") or [])
+    try:
+        ans = json.loads(text)
+    except ValueError:
+        raise RuntimeError("Gemini answer was not JSON") from None
+    return ans.get("ir", ans) if isinstance(ans, dict) else {}
+
+
+def repair(ir: dict, out: Path, api_key: str, model: str, checker=None, fixer=None, rounds: int = 2) -> tuple[dict, int]:
+    """The self-repair loop (SB-4 P3): Laravel mends what a program can (lab:factory check), then at most `rounds` short
+    text calls ask the AI to fix what is left. (ir, rounds used). An ir that is still wrong is kept: the owner sees why."""
+    def check(x):
+        f = out / ".check.json"
+        f.write_text(json.dumps(x, ensure_ascii=False), encoding="utf-8")
+        return (checker or (lambda p: artisan("lab:factory", "check", "0", str(p))))(f)[0]
+    got = check(ir)
+    ir = got.get("ir") or ir
+    used = 0
+    while got.get("errors") and used < rounds:
+        used += 1
+        try:
+            fixed = (fixer or (lambda t: ask_text(api_key, t, model)))(REPAIR.format(errors="\n".join(got["errors"]), ir=json.dumps(ir, ensure_ascii=False)))
+        except RuntimeError:
+            break
+        if not isinstance(fixed, dict) or not fixed.get("setup"):
+            break
+        got = check(fixed)
+        ir = got.get("ir") or fixed
+    return ir, used
+
+
 def make(name: int | str, url: str, request_id: int | None, out: Path, now_ms: int, call=ask, api_key: str | None = None,
-         importer=None) -> dict:
+         importer=None, checker=None, fixer=None) -> dict:
     """One video: Gemini (falling back when busy) -> rule draft v1 file -> lab:draft-import. {ok, draft_id, status} or {ok: False, why}."""
     k = api_key or key()
     if not k:
@@ -237,12 +300,17 @@ def make(name: int | str, url: str, request_id: int | None, out: Path, now_ms: i
     body = to_draft(d, request_id, url, used, now_ms)
     body["raw"] = raw if raw is not None else json.dumps(d, ensure_ascii=False, indent=1)  # rule_draft v1 "raw": Gemini's reply as returned
     out.mkdir(parents=True, exist_ok=True)
+    if importer is None or checker is not None:  # the real road (tests that only import skip it): mend, then repair
+        body["ir"], body["repairs"] = repair(body["ir"], out, k, used, checker, fixer)
     path = path_of(name, out)
     path.write_text(json.dumps(body, indent=1, ensure_ascii=False), encoding="utf-8")
     res = (importer or (lambda f: artisan("lab:draft-import", str(f))))(path)[0]
     book = imported(out)
     book[str(name)] = {x: res.get(x) for x in ("draft_id", "status", "errors", "not_fitting", "error")}
     imported_path(out).write_text(json.dumps(book, indent=1, ensure_ascii=False), encoding="utf-8")
+    if res.get("draft_id") and importer is None:  # SB-4 P3: every new draft is tested by the factory at once, in its own process
+        from bots.tradegenome_sentinel.publiclab import factory
+        factory.start(int(res["draft_id"]))
     return {"ok": True, "file": str(path), **book[str(name)]}
 
 

@@ -177,6 +177,25 @@ test), HFT anything.
   (then its per-minute cost matters). A global EMA series (faster still) would change the EMA's warm-up seed and so
   borderline trades: not taken.
 
+## 7c · P3 built (18 Dec 2026, owner "go P3"): reading sets, self-repair, verdict
+
+- **One Gemini call per video** (owner asked about quota): the answer now also carries `family` and up to 4
+  `alternatives` ({label, changes {ir path: value}}) beside the existing `choices`. Laravel `BuildReadingSet` makes the
+  reading set by code: A = the AI's reading, then one reading per other option of each choice and per alternative, max 8,
+  identical rules merged, each mended (IrDoctor add / move) and checked; stored on `lab_rule_drafts.readings` with
+  `family` (migration 2026_12_18_160000). The market may vary when the AI itself is unsure (draft 11: NIFTY or gold).
+- **Self-repair before import:** `draft.repair()` — Laravel mends (`lab:factory check`), then at most 2 short text-only
+  Gemini calls fix what is left; `repairs` count kept on the draft file.
+- **Factory** `publiclab/factory.py` (started by `draft.make` after every import, own nice-19 process; CLI
+  `publiclab factory <draft id>`): screens every valid reading per market in one pass (`past_irs`) on the development
+  months with fees + 300 random runs; the best goes through the full bench once (sealed months, 1,000 random runs,
+  second market) with `bench.bench(engine_obj=…)`; verdict passed / promising / failed with the random bar raised to
+  100 × (1 − 0.05 / tries) %; stored via `lab:factory verdict` (`lab_rule_drafts.verdict`), file
+  `storage/bot-sentinel/factory/draft-<id>.json`, one Telegram note.
+- **First run (draft 11, real data, 21 s):** A (AI: NIFTY) no trades; B (gold) 523 trades −388.9 R, ahead of 87.8 % of
+  random, sealed −4.6 R, silver −214 R → **Failed**. C (range from 19:00 to 19:00) refused by the checker, reported.
+- **Not yet:** verdict card on the page (mockup 119 screen 1), auto-paper for Passed (owner's rule: max 5), fidelity (P4).
+
 ## 8 · Measures
 
 Share of videos reaching a verdict with no human edit · minutes from link to verdict · fidelity score · paper vs

@@ -281,4 +281,32 @@ class StrategyBuilderTest extends TestCase
             ->assertSee('Tokyo initial balance (30 min) (now ')
             ->set('ir.market', 'nifty')->assertSee('NSE initial balance');
     }
+
+    public function test_an_ai_draft_becomes_a_reading_set_from_its_vague_points(): void
+    {
+        $ir = RuleBlocksTest::asiaSweep();
+        $json = json_encode(['draft_version' => 1, 'url' => 'https://www.youtube.com/watch?v=slXmukKAOEg', 'model' => 'gemini-flash-latest',
+            'summary' => 'Asia session', 'family' => 'level_reaction', 'ir' => $ir, 'not_fitting' => [], 'marks' => [],
+            'choices' => [['at' => 'setup[0].window.from', 'question' => 'When does the range start?', 'options' => ['18:00', '17:00']],
+                ['at' => 'market', 'question' => 'Which market?', 'options' => ['xau', 'nifty']],
+                ['at' => 'max_trades_per_day', 'question' => 'How many trades?', 'options' => ['5', '1']]],
+            'alternatives' => [['label' => 'Sweep of the previous NY session instead', 'changes' => ['setup[0].params.level' => 'lvl:prev:ny_cash']]]]);
+        $d = app(ImportRuleDraft::class)($json);
+
+        $this->assertSame('level_reaction', $d->family);
+        $labels = array_column($d->readings, 'label');
+        $this->assertSame('The AI\'s reading of the video', $labels[0]);
+        $this->assertContains('Sweep of the previous NY session instead', $labels);
+        $this->assertContains('How many trades? → 1', $labels);
+        $this->assertContains('Which market? → nifty', $labels);  // unsure which market: each is a reading, tested on its own data
+        $this->assertSame(1, $d->readings[array_search('How many trades? → 1', $labels)]['ir']['max_trades_per_day']);
+        $this->assertSame([], $d->readings[array_search('Sweep of the previous NY session instead', $labels)]['errors']);
+        $this->assertLessThanOrEqual(8, count($d->readings));
+
+        $this->artisan('lab:factory', ['action' => 'readings', 'id' => $d->id])->expectsOutputToContain('"key":"A"')->assertSuccessful();
+        $f = tempnam(sys_get_temp_dir(), 'v');
+        file_put_contents($f, json_encode(['result' => 'failed', 'best' => 'B']));
+        $this->artisan('lab:factory', ['action' => 'verdict', 'id' => $d->id, 'file' => $f])->assertSuccessful();
+        $this->assertSame('failed', $d->fresh()->verdict['result']);
+    }
 }

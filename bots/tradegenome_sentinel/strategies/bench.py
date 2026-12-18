@@ -214,7 +214,7 @@ def bench(st: dict, market: str, second: str | None = None, now_ms: int | None =
     """Everything the bench measures; nothing written."""
     from bots.tradegenome_sentinel import markets
     now_ms = now_ms or int(time.time() * 1000)
-    eng = engine(st["engine"])
+    eng = st.get("engine_obj") or engine(st["engine"])  # the factory hands an unapproved reading in as an object (SB-4 P3)
     start = tracker.ist_midnight_ms(DATA_FROM)
     cut = now_ms - LAG_MS
     sealed_from = cut - SEALED_DAYS * DAY_MS
@@ -280,7 +280,7 @@ def explore(st: dict, market: str, from_ms: int, to_ms: int, minutes_of=load_min
     lo, hi = max(int(from_ms), w["start"]), min(int(to_ms), w["sealed_from"])
     if hi <= lo:
         raise SystemExit("the window is empty once the sealed months are kept out")
-    eng = engine(st["engine"])
+    eng = st.get("engine_obj") or engine(st["engine"])  # the factory hands an unapproved reading in as an object (SB-4 P3)
     mins = minutes_of(market, lo - 2 * DAY_MS, hi)
     kw = {"since_ms": lo}
     if "market" in eng.past.__code__.co_varnames:

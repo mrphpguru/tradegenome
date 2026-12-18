@@ -910,3 +910,36 @@ def test_many_rules_in_one_pass_give_the_same_trades_as_one_by_one():
     assert [m["setups"] for m in many[:2]] == one and len(one[0]) == 1
     assert many[2]["setups"] == [] and "volume_profile" in many[2]["error"]
     assert ir_eval._STORE is None  # the store is only bound while it is evaluated
+
+
+def test_the_factory_tests_every_reading_and_counts_the_tries(tmp_path):
+    """SB-4 P3 (owner 18 Dec 2026 "go P3"): one video -> its reading set tested in one pass -> best reading through the
+    full bench -> a verdict that raises the bar for every reading tried. No AI call here."""
+    from bots.tradegenome_sentinel.publiclab import factory
+    ir_eval, t0, mins, ir = _ema_touch_day()  # one EMA touch trade on Mon 5 Jan 2026 (UTC)
+    loose = json.loads(json.dumps(ir))
+    del loose["setup"][0]["params"]["cross_bars"], loose["setup"][0]["params"]["max_crosses"]
+    far = json.loads(json.dumps(ir))
+    far["setup"][0]["params"]["min_away_atr"] = 50  # never trades
+    readings = [{"key": "A", "label": "AI reading", "ir": ir, "errors": []},
+                {"key": "B", "label": "no zigzag filter", "ir": loose, "errors": []},
+                {"key": "C", "label": "run 50 ATR first", "ir": far, "errors": []},
+                {"key": "D", "label": "broken", "ir": ir, "errors": ["setup[0].params.level: must name an earlier step"]}]
+    calls, sent = [], []
+
+    def art(*a):
+        calls.append(a)
+        return [{"draft_id": 9, "family": "trend_pullback", "source_url": "https://youtu.be/x", "readings": readings}] if a[1] == "readings" else [{"stored": True}]
+
+    shifted = {t + 2 * 86_400_000: v for t, v in mins.items()}  # Wed 7 Jan: inside the bench's development window
+    for r in readings:
+        r["ir"]["days"] = ["wed"]
+    now = int(ir_eval.datetime(2026, 12, 1, tzinfo=ir_eval.ZoneInfo("UTC")).timestamp() * 1000)
+    v = factory.run(9, now_ms=now, artisan=art, minutes_of=lambda mk, lo, hi: shifted, send=sent.append, out=tmp_path)
+    assert v["tries"] == 3 and [s["key"] for s in v["skipped"]] == ["D"]
+    assert [r["trades"] for r in v["readings"]] == [1, 1, 0]
+    assert v["result"] in ("failed", "promising") and "readings" in sent[0] and "draft #9" in sent[0]
+    assert calls[-1][:3] == ("lab:factory", "verdict", "9") and (tmp_path / "draft-9.json").is_file()
+    ok, why = factory.decide({"verdict": "held_up", "full": {"trades": 40, "net_r": 12.0}, "test": {"random_beaten_pct": 98.0, "sealed": {"net_r": 2.0}}}, 8)
+    assert ok == "promising" and "99.4 % needed for 8 tries" in why  # one try would have passed at 95 %
+    assert factory.decide({"verdict": "held_up", "full": {"trades": 40, "net_r": 12.0}, "test": {"random_beaten_pct": 98.0, "sealed": {"net_r": 2.0}}}, 1)[0] == "passed"

@@ -103,6 +103,33 @@
           }
         }
       }
+    },
+    "family": {
+      "type": "string",
+      "maxLength": 40,
+      "description": "SB-4 P3: the strategy family the AI names (level_reaction, breakout, trend_pullback, mean_reversion, smart_money, indicator, pattern, event, volume, options)."
+    },
+    "alternatives": {
+      "type": "array",
+      "maxItems": 4,
+      "description": "SB-4 P3: other readings of the video the AI proposes, each a label + changes {ir path: value} applied to ir (Laravel builds the reading set from these and the choices).",
+      "items": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "changes": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "repairs": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2,
+      "description": "SB-4 P3: how many short text calls the self-repair loop used on this draft's ir (0 = the AI's ir passed the checker after the program's own fixes)."
     }
   }
 }
