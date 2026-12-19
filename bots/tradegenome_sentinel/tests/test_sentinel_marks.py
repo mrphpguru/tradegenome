@@ -55,7 +55,7 @@ def test_open_lines_of_the_cme_day_week_and_month():
 
 def _sweep_rule(items, target="m.far"):
     return {"ir_version": 1, "vocabulary_version": 1, "key": "marks", "name": "Mark library sweep", "market": "xau", "tf": "1m",
-            "tz": NY, "days": ["tue"], "max_trades_per_day": 1, "side": "both", "direction_from": "s",
+            "tz": NY, "days": ["wed"], "max_trades_per_day": 1, "side": "both", "direction_from": "s",
             "setup": [{"id": "m", "block": "marks", "params": {"items": items}},
                       {"id": "s", "block": "sweep", "window": {"session": "asia"}, "params": {"tf": "1m", "level": "m"}}],
             "entry": {"block": "order", "params": {"type": "close"}}, "stop": {"block": "stop", "params": {"at": "signal_candle"}},
@@ -76,7 +76,7 @@ def test_a_sweep_of_a_round_number_targets_the_next_one():
 
 
 def test_a_sweep_of_todays_open_line():
-    f, open_t = {}, ms(2026, 1, 12, 18)
+    f, open_t = {}, ms(2026, 1, 13, 18)  # the CME day of Wed 14 Jan opens Tue 18:00 New York
     f[open_t] = (3720.0, 3721.0, 3719.0, 3720.0)
     t0 = ms(2026, 1, 13, 19)
     for k in range(240):
@@ -121,3 +121,21 @@ def test_fidelity_places_a_video_example_and_scores_each_reading():
                    "no date readable on the chart"]
     assert fidelity.question(examples, b) == "At 6:24 the video sells at 3756 on 2026-01-13; our reading took no trade there. What is different?"
     assert fidelity.question(examples, a) is None
+
+
+def test_asian_range_then_london_uses_the_next_london_session():
+    """Owner 19 Dec 2026 (5 videos): mark the Asian range (19:00–04:00 New York in winter), then trade a sweep of it in
+    London. London of the same calendar date (03:00–12:00 New York) comes BEFORE that evening's Asia; the step after
+    must use the next London, the one that opens while Asia ends."""
+    f, a0 = {}, ms(2026, 1, 13, 19)
+    for k in range(17 * 60):  # Tue 19:00 → Wed 12:00 New York
+        f[a0 + k * MIN] = (100.0, 100.5, 99.5, 100.0)
+    f[a0 + 60 * MIN] = (100.0, 102.0, 99.5, 100.0)  # Asia high 102
+    sweep_t = ms(2026, 1, 14, 5)
+    f[sweep_t] = (101.0, 102.5, 100.8, 101.0)  # London: pokes 102, closes back
+    rule = _sweep_rule(["session:asia"])
+    rule["setup"] = [{"id": "b", "block": "box", "params": {"tf": "1m"}, "window": {"session": "asia"}},
+                     {"id": "s", "block": "sweep", "params": {"tf": "1m", "level": "b"}, "window": {"session": "london"}}]
+    rule["target"] = {"block": "target", "params": {"kind": "r", "r": 1}}
+    rows = ir_eval.past_ir(rule, f, since_ms=a0 - 3_600_000)["setups"]
+    assert [r["conf_ms"] for r in rows] == [sweep_t + MIN] and rows[0]["side"] == "short"

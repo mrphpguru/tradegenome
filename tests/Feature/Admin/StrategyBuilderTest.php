@@ -348,6 +348,13 @@ class StrategyBuilderTest extends TestCase
         $this->assertArrayHasKey('Target 2 R instead of the level', $by);
         $this->assertArrayHasKey('Stop 1 ATR from the entry instead of one candle', $by);
         $this->assertSame('The saved rule', $readings[0]['label']);
+
+        $near = RuleBlocksTest::asiaSweep();  // draft 13: the AI aimed at the side the trade starts from
+        $near['setup'] = [['id' => 'b', 'block' => 'box', 'window' => ['from' => '18:00', 'to' => '19:00'], 'params' => ['tf' => '1m']],
+            ['id' => 's', 'block' => 'sweep', 'window' => ['from' => '19:00', 'to' => '23:00'], 'params' => ['tf' => '1m', 'level' => 'b']]];
+        $near['target'] = ['block' => 'target', 'params' => ['kind' => 'level', 'level' => 'b.near']];
+        $by = array_column(app(\App\Domain\PublicLab\Actions\BuildReadingSet::class)($near, [], [], 'The saved rule'), null, 'label');
+        $this->assertSame('b.far', $by['Target the far side of the range instead of the near side']['ir']['target']['params']['level'] ?? null);
     }
 
     public function test_the_factory_verdict_shows_in_the_builder_and_a_reading_opens(): void

@@ -100,6 +100,12 @@ final class BuildReadingSet
         if (in_array($ir['side'] ?? 'both', ['long', 'short'], true) && ($ir['direction_from'] ?? null) !== null) {
             $out[] = ['Both directions (the rule had '.($ir['side'] === 'long' ? 'buys' : 'sells').' only)', ['side' => 'both']];
         }
+        $tl = (string) ($ir['target']['params']['level'] ?? '');
+        if (($ir['target']['params']['kind'] ?? '') === 'level' && str_ends_with($tl, '.near')) {
+            // 19 Dec 2026 (draft 13): "near" is the side the trade starts from, so a target there is never reached;
+            // the video almost always means the other side of the range
+            $out[] = ['Target the far side of the range instead of the near side', ['target.params.level' => substr($tl, 0, -5).'.far']];
+        }
         if (($ir['target']['params']['kind'] ?? '') === 'level') {
             $out[] = ['Target 2 R instead of the level', ['target.params' => ['kind' => 'r', 'r' => 2]]];
         }

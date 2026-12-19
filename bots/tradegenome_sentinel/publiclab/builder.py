@@ -86,7 +86,7 @@ def furthest(ir: dict, minutes: dict, since_ms: int) -> dict:
     if not f:
         return {"stuck_at": 0, "days": 0}
     d = datetime.fromtimestamp(max(min(f), since_ms) / 1000, tz).date()
-    last = datetime.fromtimestamp(max(f) / 1000, tz).date()
+    last = datetime.fromtimestamp(max(f) / 1000, tz).date() + timedelta(days=1)  # the trading day that began this evening
     best, n = -1, 0
     while d <= last:
         if d.weekday() in days:

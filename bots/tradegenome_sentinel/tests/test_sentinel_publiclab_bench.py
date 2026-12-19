@@ -820,13 +820,16 @@ def test_a_named_session_window_follows_its_city_clock():
     assert [ir_eval._hm(x, summer.tz) for x in summer.window(s, 1)] == ["18:00", "20:00"]
     ib = {"id": "i", "block": "box", "window": {"session": "tokyo_ib", "minutes": 30}}
     assert [ir_eval._hm(x, winter.tz) for x in winter.window(ib, 1)] == ["19:00", "19:30"]
-    friday = ir_eval.Day({}, ir_eval.date(2026, 12, 18), ir)
-    lo, hi = friday.window(s, 1)
-    assert lo == hi  # no Globex open on a Friday evening: no window
+    # 19 Dec 2026: a rule day is the market's trading day (the CME day opens 18:00 New York the evening before)
+    assert ir_eval._hm(winter.window(s, 1)[0], winter.tz) == "18:00" and winter.window(s, 1)[0] < winter.at("00:00")
+    saturday = ir_eval.Day({}, ir_eval.date(2026, 12, 19), ir)
+    lo, hi = saturday.window(s, 1)
+    assert lo == hi  # no trading day on a Saturday: no window
 
 
 def test_a_trade_after_midnight_in_a_session_window_has_its_story():
-    """17 Dec 2026: the Asia session runs past midnight New York; the trade belongs to the day the window started."""
+    """17 Dec 2026: the Asia session runs past midnight New York; since 19 Dec the trade belongs to the trading day
+    (Monday evening = Tuesday's CME day)."""
     from bots.tradegenome_sentinel.strategies import ir_eval
     t0 = ir_eval.Day({}, ir_eval.date(2026, 1, 5), {"tz": "America/New_York"}).at("18:00")  # Monday: Globex open
     mins = {t0 + k * 60_000: (100.5, 101.0, 100.0, 100.5) for k in range(60)}  # pre-Tokyo box 100–101
@@ -838,7 +841,7 @@ def test_a_trade_after_midnight_in_a_session_window_has_its_story():
     for k in range(393, 600):
         mins[t0 + k * 60_000] = (100.2, 100.3, 100.1, 100.2)
     ir = {"ir_version": 1, "vocabulary_version": 1, "key": "asia", "name": "Asia sweep", "market": "xau", "tf": "1m",
-          "tz": "America/New_York", "days": ["mon"], "max_trades_per_day": 1, "side": "both", "direction_from": "s",
+          "tz": "America/New_York", "days": ["tue"], "max_trades_per_day": 1, "side": "both", "direction_from": "s",
           "setup": [{"id": "box", "block": "box", "window": {"session": "pre_tokyo"}, "params": {"tf": "1m"}},
                     {"id": "s", "block": "sweep", "window": {"session": "asia"}, "params": {"tf": "1m", "level": "box.high"}}],
           "entry": {"block": "order", "params": {"type": "close"}}, "stop": {"block": "stop", "params": {"at": "signal_candle"}},
@@ -887,7 +890,7 @@ def test_a_rule_sweeps_the_previous_ny_session_high():
             o, h, lo, c = (108.0, 111.0, 107.5, 108.0)
         f[t19 + k * 60_000] = (o, h, lo, c)
     ir = {"ir_version": 1, "vocabulary_version": 1, "key": "prev-ny", "name": "Previous NY sweep", "market": "xau", "tf": "1m",
-          "tz": ny, "days": ["wed"], "max_trades_per_day": 1, "side": "both", "direction_from": "s",
+          "tz": ny, "days": ["thu"], "max_trades_per_day": 1, "side": "both", "direction_from": "s",
           "setup": [{"id": "s", "block": "sweep", "window": {"session": "asia"}, "params": {"tf": "1m", "level": "lvl:prev:ny_cash.high"}}],
           "entry": {"block": "order", "params": {"type": "close"}}, "stop": {"block": "stop", "params": {"at": "signal_candle"}},
           "target": {"block": "target", "params": {"kind": "level", "level": "lvl:prev:ny_cash.low"}}}
@@ -920,7 +923,7 @@ def test_mark_levels_globex_range_and_tokyo_ib_either_one_is_swept():
             o, h, lo, c = 105.8, 106.8, 105.2, 105.5
         f[t18 + k * 60_000] = (o, h, lo, c)
     ir = {"ir_version": 1, "vocabulary_version": 1, "key": "marks", "name": "Asia sweep", "market": "xau", "tf": "1m",
-          "tz": ny, "days": ["tue"], "max_trades_per_day": 1, "side": "both", "direction_from": "s",
+          "tz": ny, "days": ["wed"], "max_trades_per_day": 1, "side": "both", "direction_from": "s",
           "setup": [{"id": "m", "block": "marks", "params": {"items": ["session:pre_tokyo", "session:tokyo_ib"]}},
                     {"id": "s", "block": "sweep", "window": {"session": "asia"}, "params": {"tf": "1m", "level": "m"}}],
           "entry": {"block": "order", "params": {"type": "close"}}, "stop": {"block": "stop", "params": {"at": "signal_candle"}},

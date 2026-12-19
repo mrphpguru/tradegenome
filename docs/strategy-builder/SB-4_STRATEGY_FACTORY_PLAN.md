@@ -278,6 +278,17 @@ and widening the stop shrinks it. Her example days carry no dates in the video: 
   Nasdaq market and no outside history; such examples stay "not placed" and fidelity counts only examples on our data.
   LIVE 19 Dec 14:03 IST.
 
+## 7f · First 5 videos through the builder (19 Dec 2026) and two engine fixes
+
+Owner's 5 links (Hr2KGPNZ3iU, Wgem22q9fwg, 0CQMF-PBeks, iKYwbQRo_NI, H6jGnLEELTU) → drafts 12–16, all gold, all FAILED
+after the fixes below (table in TODO 19 Dec). What the factory taught us:
+- **Rule day = the market's trading day** (`Day.trading_day`, `Day.session`): a session step's instance is the first
+  that starts inside the CME / NSE / MCX day ending on the rule day; a step after an earlier one takes the next instance
+  still open then. Marks "today's session" follow the same day. Clock windows ({from, to}) are unchanged.
+- **Readings the AI gets wrong mechanically** become standard variants (near-side target → far side).
+- **Missing marks the videos used:** order blocks as points of interest, opening gaps (NDOG / NWOG), range-size and
+  "Asia was sideways" filters, SMA / RSI filters → the Mark Library's next pieces, by video demand.
+
 ## 7d · The Mark Library + P1 pending list (19 Dec 2026, owner "as we have universal session, we must have a library of indicators, structure etc … make project thumb rule")
 
 P1 ("Signal + Level registry") is NOT finished: only sessions (doc 75), previous day / week / session levels

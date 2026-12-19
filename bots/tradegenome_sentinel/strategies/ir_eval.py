@@ -45,7 +45,8 @@ def load(version_id: int | str, folder: Path | None = None) -> dict:
 
 
 def market_of(ir: dict) -> str:
-    return MARKET.get(ir["market"], ir["market"])
+    m = ir.get("market", "xau")
+    return MARKET.get(m, m)
 
 
 def coverage(ir: dict) -> list[str]:
@@ -153,22 +154,62 @@ class Day:
     def level(self, base: str) -> dict | None:
         """A global level (config/levels.json, lvl:...) as seen by the step now running: {high, low, mid, range}."""
         from bots.tradegenome_sentinel.strategies import levels
-        at = self.level_at or self.t or self.at("00:00")
+        at = self.level_at or self.t or self.day_start()
         k = ("lvl", base, self.ir["tz"], at)
         if k not in self.cache:
             self.cache[k] = levels.value(base, self.f, market_of(self.ir), self.ir["tz"], at)
         return self.cache[k]
+
+    def trading_day(self) -> tuple[int, int] | None:
+        """The market's trading day that ENDS on rule day d (CME day 18:00 New York the evening before → 17:00; NSE /
+        MCX day), from config/levels.json day_window + the session catalog."""
+        k = ("tday", self.d, self.ir["tz"], market_of(self.ir))
+        if k not in self.cache:
+            from bots.tradegenome_sentinel import session_catalog
+            from bots.tradegenome_sentinel.marks import clock
+            wid, z = clock.day_window(market_of(self.ir)), ZoneInfo(self.ir["tz"])
+            self.cache[k] = next((r for dd in (-1, 0) if (r := session_catalog.resolve(wid, self.d + timedelta(days=dd), self.ir["tz"]))
+                                  and datetime.fromtimestamp((r[1] - 1) / 1000, z).date() == self.d), None)
+        return self.cache[k]
+
+    def day_start(self) -> int:
+        """When this rule day begins: its trading day's start (the evening before for the CME day), else 00:00."""
+        td = self.trading_day()
+        return td[0] if td else self.at("00:00")
+
+    def session(self, sid: str, minutes: int | None = None, first: bool = True) -> tuple[int, int] | None:
+        """(start, end) ms of named session sid for this rule day (owner 19 Dec 2026, 5 videos):
+        - the first step: the first instance that STARTS inside the market's trading day ending on d (so Monday's Asian
+          session is Sunday 19:00 New York, inside the CME day of Monday; a Friday evening has none);
+        - a step after an earlier one: the next instance still open when that step was decided ("Asian range, then
+          London" = the London that opens as Asia ends, not the morning before)."""
+        from bots.tradegenome_sentinel import session_catalog
+        tz = self.ir["tz"]
+        after = None if first else self.t
+        td = self.trading_day() if after is None else None
+        if after is None and td is None:
+            return None  # not a trading day of this market (a weekend)
+        lo = td[0] if td else self.at("00:00")
+        for k in (-1, 0, 1, 2, 3):
+            r = session_catalog.resolve(sid, self.d + timedelta(days=k), tz, minutes)
+            if r is None:
+                continue
+            if after is not None:
+                if r[1] > after:
+                    return r
+            elif r[0] >= lo and (td is None or r[0] < td[1]):
+                return r
+        return None
 
     def at(self, hhmm: str) -> int:
         h, m = (int(x) for x in hhmm.split(":"))
         return int(datetime(self.d.year, self.d.month, self.d.day, h, m, tzinfo=self.tz).timestamp() * 1000)
 
     def window(self, s: dict, tf: int) -> tuple[int, int]:
-        if s.get("window", {}).get("session"):  # a named session of the catalog (SC-1 R17), on this day, DST right
-            from bots.tradegenome_sentinel import session_catalog
+        if s.get("window", {}).get("session"):  # a named session of the catalog (SC-1 R17), DST right
             w = s["window"]
-            r = session_catalog.resolve(w["session"], self.d, self.ir["tz"], w.get("minutes"))
-            return r if r is not None else (self.at("00:00"), self.at("00:00"))  # no such session today: an empty window
+            r = self.session(w["session"], w.get("minutes"), first=s.get("id") == (self.ir.get("setup") or [{}])[0].get("id"))
+            return r if r is not None else (self.at("00:00"), self.at("00:00"))  # no such session: an empty window
         if s.get("window"):
             return self.at(s["window"]["from"]), self.at(s["window"]["to"])
         if s.get("within_bars") and self.t is not None:
@@ -225,13 +266,13 @@ def b_marks(D: Day, s: dict) -> bool:
     when this step starts). A later sweep / break of this step watches every ready level."""
     from bots.tradegenome_sentinel import session_catalog
     from bots.tradegenome_sentinel.strategies import levels
-    start = D.level_at or D.t or D.at("00:00")
+    start = D.level_at or D.t or D.day_start()
     got = []
     for it in (s.get("params") or {}).get("items") or []:
         if it.startswith("session:"):
             k = ("mark", it, D.d, D.ir["tz"])
             if k not in D.cache:
-                r = session_catalog.resolve(it[8:], D.d, D.ir["tz"])
+                r = D.session(it[8:], first=True)  # "today's" session = of the rule's trading day
                 x = levels._extremes(D.f, *r) if r else None
                 ok = x and x[2] >= levels.registry()["min_share"] * (r[1] - r[0]) / MIN
                 D.cache[k] = {"item": it, "name": _session_name(it[8:]), "high": x[0], "low": x[1], "range": x[0] - x[1],
@@ -851,7 +892,7 @@ def past_ir(ir: dict, minutes: dict, since_ms: int | None = None, s: dict | None
     days = {DAYS[x] for x in r["days"]}
     f = st.f
     d = datetime.fromtimestamp(max(st.first, since_ms or 0) / 1000, tz).date()
-    last = datetime.fromtimestamp(st.last / 1000, tz).date()
+    last = datetime.fromtimestamp(st.last / 1000, tz).date() + timedelta(days=1)  # the trading day that began this evening
     out = []
     prev, _STORE = _STORE, st
     try:
@@ -1012,7 +1053,8 @@ def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str
         return None
     f = {int(t): tuple(float(x) for x in v) for t, v in minutes.items()}
     tz = ZoneInfo(ir["tz"])
-    for d in (datetime.fromtimestamp(conf_ms / 1000, tz).date(), datetime.fromtimestamp(conf_ms / 1000, tz).date() - timedelta(days=1)):
+    c_day = datetime.fromtimestamp(conf_ms / 1000, tz).date()
+    for d in (c_day, c_day - timedelta(days=1), c_day + timedelta(days=1)):  # sessions cross midnight; a trading day starts the evening before
         found = _story_day(ir, f, d, conf_ms)  # a session window may run past midnight: the trade can belong to the day before
         if found is not None:
             break
