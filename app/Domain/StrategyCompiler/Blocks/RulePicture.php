@@ -66,7 +66,7 @@ class RulePicture
             }
             foreach ($s['params']['items'] ?? [] as $it) {
                 $c = str_starts_with((string) $it, 'session:') ? SessionCatalog::clock(['session' => substr((string) $it, 8)], (string) ($ir['tz'] ?? 'UTC')) : null;
-                $this->marks[$k][] = ['item' => (string) $it, 'name' => LevelRegistry::markName((string) $it), 'clock' => $c];
+                $this->marks[$k][] = ['item' => (string) $it, 'name' => MarkCatalog::name((string) $it), 'clock' => $c];
             }
             $clocks = array_values(array_filter(array_column($this->marks[$k] ?? [], 'clock')));
             if ($clocks !== []) {
@@ -226,6 +226,14 @@ class RulePicture
             }
             $y1 = $hi - 10 - 8 * $k;
             $y2 = $lo + 10 + 8 * $k;
+            if (! str_starts_with($m['item'], 'lvl:')) {  // a one-price mark (open line, round numbers): one named line
+                $y = $hi - 20 - 15 * count($sess) - 16 * $k;  // above the session names
+                $this->shapes[] = ['t' => 'line', 'x1' => self::X0, 'y1' => $y, 'x2' => self::X1, 'y2' => $y, 'tone' => 'accent', 'dash' => '2 3'];
+                $this->shapes[] = ['t' => 'text', 'x' => self::X0, 'y' => $y - 4, 's' => ucfirst($m['name']), 'tone' => 'accent'];
+                $k++;
+
+                continue;
+            }
             $this->shapes[] = ['t' => 'line', 'x1' => self::X0, 'y1' => $y1, 'x2' => self::X1, 'y2' => $y1, 'tone' => 'accent', 'dash' => '6 3'];
             $this->shapes[] = ['t' => 'line', 'x1' => self::X0, 'y1' => $y2, 'x2' => self::X1, 'y2' => $y2, 'tone' => 'accent', 'dash' => '6 3'];
             $this->shapes[] = ['t' => 'text', 'x' => self::X0, 'y' => $y2 + 14, 's' => ucfirst($m['name']).' high / low', 'tone' => 'accent'];

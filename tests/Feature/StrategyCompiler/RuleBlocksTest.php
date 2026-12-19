@@ -242,6 +242,36 @@ class RuleBlocksTest extends TestCase
         $this->assertContains('setup[0]: marks its sessions at their own times; it takes no window', $errors);
     }
 
+    public function test_the_mark_library_names_marks_like_sentinel(): void
+    {
+        // THUMB RULE SC-1 R18 (owner 19 Dec 2026): one catalog, the same answers as bots/tradegenome_sentinel/marks
+        // (tests/test_sentinel_marks.py checks the same items)
+        $M = \App\Domain\StrategyCompiler\Blocks\MarkCatalog::class;
+        foreach (['open:day' => true, 'open:week' => true, 'open:month' => true, 'open:year' => false, 'round:50' => true,
+            'round:0.25' => true, 'round:-5' => false, 'round:x' => false, 'session:tokyo_ib' => true, 'session:nse_ib' => false,
+            'lvl:prev_day' => true, 'vwap:session' => false, 'nope:1' => false] as $item => $ok) {
+            $this->assertSame($ok, $M::valid($item, 'xau'), $item);
+        }
+        $this->assertTrue($M::valid('session:nse_ib', 'nifty'));
+        $this->assertSame("this week's open", $M::name('open:week'));
+        $this->assertSame('round numbers (every 50)', $M::name('round:50'));
+        $this->assertSame('Pre-Tokyo range (Globex range)', $M::name('session:pre_tokyo'));
+        $ids = array_column($M::catalog()['marks'], 'id');
+        $this->assertSame(count($ids), count(array_unique($ids)));
+        $this->assertSame(['every 50', 'every 100', 'every 500'], array_values($M::options('nifty')['Round numbers']));
+
+        $v = new IrValidator(new Vocabulary);
+        $ir = self::asiaSweep();
+        $ir['setup'] = [['id' => 'm', 'block' => 'marks', 'params' => ['items' => ['open:day', 'round:50']]],
+            ['id' => 's', 'block' => 'sweep', 'window' => ['session' => 'asia'], 'params' => ['tf' => '1m', 'level' => 'm']]];
+        $ir['target'] = ['block' => 'target', 'params' => ['kind' => 'r', 'r' => 2]];
+        $this->assertSame([], $v->validate($ir));
+        $this->assertStringContainsString("Mark levels: today's open and round numbers (every 50)", (new IrRenderer(new Vocabulary))->text($ir));
+        $texts = array_column(array_filter((new RulePicture(new Vocabulary))->picture($ir)['shapes'], fn ($s) => $s['t'] === 'text'), 's');
+        $this->assertContains("Today's open", $texts);
+        $this->assertContains('Round numbers (every 50)', $texts);
+    }
+
     public function test_unknown_blocks_and_missing_direction_are_refused(): void
     {
         $ir = self::londonPullback();

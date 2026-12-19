@@ -36,7 +36,7 @@
             {{-- Mark levels (SB-4, owner 18 Dec 2026): tick sessions and levels from the global lists (doc 75, config/levels.json) --}}
             @php $picked = (array) data_get(['ir' => $ir], $path, []); @endphp
             <div id="{{ $id }}" class="flex w-full flex-col gap-2" role="group" aria-label="levels to mark">
-                @foreach (\App\Domain\StrategyCompiler\Blocks\LevelRegistry::markOptions($ir['market'] ?? null) as $group => $items)
+                @foreach (\App\Domain\StrategyCompiler\Blocks\MarkCatalog::options($ir['market'] ?? null) as $group => $items)
                     {{-- the long "earlier levels" list stays folded until one of them is used --}}
                     <details class="group" @if ($loop->first || array_intersect(array_keys($items), $picked) !== []) open @endif>
                         <summary class="cursor-pointer py-1 text-xs text-slate-500">{{ $group }}</summary>
@@ -49,13 +49,13 @@
                         </div>
                     </details>
                 @endforeach
-                @foreach (array_diff($picked, array_merge(...array_values(array_map('array_keys', \App\Domain\StrategyCompiler\Blocks\LevelRegistry::markOptions($ir['market'] ?? null))))) as $bad)
+                @foreach (array_diff($picked, array_merge(...array_values(array_map('array_keys', \App\Domain\StrategyCompiler\Blocks\MarkCatalog::options($ir['market'] ?? null))))) as $bad)
                     <label class="inline-flex min-h-9 w-fit items-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-2.5 text-sm text-rose-700">
                         <input type="checkbox" checked wire:click="toggleChoice('{{ $path }}', '{{ $bad }}')" class="tg-check">{{ $bad }} (not in this market's lists)
                     </label>
                 @endforeach
                 @if ($picked !== [])
-                    <p class="text-xs text-slate-500">Marked: {{ implode(' · ', array_map(fn ($x) => str_starts_with($x, 'session:') && \App\Domain\MarketData\Sessions\SessionCatalog::namedWindow(substr($x, 8)) ? \App\Domain\MarketData\Sessions\SessionCatalog::words(['session' => substr($x, 8)], $ir['tz'] ?? 'UTC') : \App\Domain\StrategyCompiler\Blocks\LevelRegistry::markName($x), $picked)) }}</p>
+                    <p class="text-xs text-slate-500">Marked: {{ implode(' · ', array_map(fn ($x) => \App\Domain\StrategyCompiler\Blocks\MarkCatalog::words($x, $ir['tz'] ?? 'UTC'), $picked)) }}</p>
                 @endif
             </div>
             @break

@@ -1,0 +1,126 @@
+<?php
+
+namespace App\Domain\StrategyCompiler\Blocks;
+
+use App\Domain\MarketData\Sessions\SessionCatalog;
+
+/**
+ * THE Mark Library catalog for Laravel (config/marks.json, SB-4 §7d, THUMB RULE SC-1 R18, owner 19 Dec 2026): which
+ * marks a rule may name, their names and plain words, and the builder's tick lists. Laravel never calculates a mark:
+ * Sentinel's bots/tradegenome_sentinel/marks/ does (one calculator per mark). Sessions and earlier levels keep their
+ * own readers (SessionCatalog, LevelRegistry); a rule names every mark the same way: session:<id>,
+ * lvl:<kind>[:<session>], open:<period>, round:<step>. Python's marks.valid / marks.name give the same answers.
+ */
+class MarkCatalog
+{
+    private static ?array $catalog = null;
+
+    public static function catalog(): array
+    {
+        return self::$catalog ??= json_decode((string) file_get_contents(base_path('config/marks.json')), true, 512, JSON_THROW_ON_ERROR);
+    }
+
+    public static function entry(string $id): ?array
+    {
+        foreach (self::catalog()['marks'] as $m) {
+            if ($m['id'] === $id) {
+                return $m;
+            }
+        }
+
+        return null;
+    }
+
+    /** @return array{0: string, 1: string}|null [id, parameter] of a built mark item */
+    public static function parse(mixed $item): ?array
+    {
+        if (! is_string($item) || ! str_contains($item, ':')) {
+            return null;
+        }
+        [$id, $arg] = explode(':', $item, 2);
+        $e = self::entry($id);
+
+        return $e !== null && ($e['status'] ?? '') === 'built' ? [$id, $arg] : null;
+    }
+
+    /** An item a "Mark levels" step may tick for this market. */
+    public static function valid(mixed $item, ?string $market): bool
+    {
+        $p = self::parse($item);
+        if ($p === null) {
+            return false;
+        }
+        [$id, $arg] = $p;
+
+        return match ($id) {
+            'session' => ($w = SessionCatalog::namedWindow($arg)) !== null && in_array(SessionCatalog::setOf($market), $w['sets'], true),
+            'lvl' => ($l = LevelRegistry::parse((string) $item)) !== null && $l[2] === null && LevelRegistry::valid((string) $item, $market, ['high', 'low']),
+            'open' => in_array($arg, self::entry('open')['param']['values'], true),
+            'round' => is_numeric($arg) && (float) $arg > 0,
+            default => false,
+        };
+    }
+
+    /** "Pre-Tokyo range (Globex range)", "previous trading day", "today's open", "round numbers (every 50)". */
+    public static function name(string $item): string
+    {
+        $p = self::parse($item);
+        if ($p === null) {
+            return $item;
+        }
+        [$id, $arg] = $p;
+
+        return match ($id) {
+            'session' => SessionCatalog::namedWindow($arg)['name'] ?? $arg,
+            'lvl' => preg_replace('/^the /', '', LevelRegistry::words($item)),
+            'open' => self::entry('open')['param']['words'][$arg] ?? $item,
+            'round' => 'round numbers (every '.self::num($arg).')',
+            default => $item,
+        };
+    }
+
+    /** Plain words in a rule sheet: a session with today's times in the rule's zone and IST. */
+    public static function words(string $item, string $tz): string
+    {
+        if (str_starts_with($item, 'session:') && SessionCatalog::namedWindow(substr($item, 8)) !== null) {
+            return "today's ".SessionCatalog::words(['session' => substr($item, 8)], $tz);
+        }
+        $n = self::name($item);
+
+        return str_starts_with($item, 'lvl:') ? 'the '.$n : $n;
+    }
+
+    /**
+     * The builder's tick lists for a market, group => [item => label]: today's sessions, earlier levels, open lines,
+     * round numbers (steps suggested per market by the catalog).
+     *
+     * @return array<string, array<string, string>>
+     */
+    public static function options(?string $market): array
+    {
+        $today = $earlier = $open = $round = [];
+        foreach (SessionCatalog::namedWindows($market) as $w) {
+            $today['session:'.$w['id']] = $w['name'];
+        }
+        $earlier['lvl:prev_day'] = 'previous trading day';
+        $earlier['lvl:prev_week'] = 'previous week';
+        foreach (SessionCatalog::namedWindows($market) as $w) {
+            $earlier['lvl:prev:'.$w['id']] = 'previous '.$w['name'];
+        }
+        foreach (self::entry('open')['param']['values'] as $v) {
+            $open['open:'.$v] = self::entry('open')['param']['words'][$v];
+        }
+        $suggest = self::entry('round')['param']['suggest'];
+        foreach ($suggest[strtolower((string) $market)] ?? $suggest['default'] as $s) {
+            $round['round:'.self::num((string) $s)] = 'every '.self::num((string) $s);
+        }
+
+        return ["Today's sessions (ready once the session has ended)" => $today, 'Earlier levels' => $earlier,
+            'Open lines' => $open, 'Round numbers' => $round];
+    }
+
+    private static function num(string $v): string
+    {
+        return rtrim(rtrim(number_format((float) $v, 4, '.', ''), '0'), '.');
+    }
+}

@@ -302,6 +302,15 @@ same drift the session catalog ended for sessions.
 | outside | ◐ max-OI strikes / PCR / max pain (options pages), news times (news engine) · ✗ expiry-day levels |
 | liquidity | later: session levels as liquidity, lq-0.6 (TODO 18 Dec 2026) |
 
+**Built 19 Dec 2026 (owner "go complete it"):** the skeleton — `config/marks.json` (mark-1: 35 marks, 8 built: session,
+lvl, open, round, ema, atr, fvg, structure_shift; 27 planned), Python `marks/` (`__init__` catalog / parse / valid / name
+/ value / grid_marks, `clock.py` open lines, `structure.py` round numbers), Laravel `MarkCatalog.php` (valid, name, words,
+builder tick lists; LevelRegistry keeps only lvl refs), the Mark levels step takes `open:day|week|month` and
+`round:<step>` (a sweep / break of a round number checks the grid around each candle's open; far / near = the next
+round number). Tests `test_sentinel_marks.py` + RuleBlocksTest (same items, same answers). Real gold: day / week /
+month opens = the raw first-minute opens of the CME day (18:00 New York; a holiday's empty day is skipped).
+EMA / ATR / FVG / structure shift are catalogued as built but still live in `ir_eval` (move with parity).
+
 **Build order (owner 19 Dec 2026, "ok"):** first the library skeleton with its first two marks, open lines and round
 numbers (small, very common); then EMA and ATR moved in as library marks for NEW code (builder / factory) with parity
 against `ir_eval`; every other mark only when a real video needs it ("Ask for this piece") or P4 fidelity shows it

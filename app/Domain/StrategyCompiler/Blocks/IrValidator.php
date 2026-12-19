@@ -288,7 +288,7 @@ final class IrValidator
                 && count(array_unique($v)) === count($v),
             'time' => $this->isTime($v),
             'marks' => is_array($v) && array_is_list($v) && count($v) >= ($s['min_items'] ?? 1) && count($v) <= ($s['max_items'] ?? 6)
-                && count(array_unique($v)) === count($v) && array_filter($v, fn ($x) => ! LevelRegistry::validMark($x, $this->market)) === [],
+                && count(array_unique($v)) === count($v) && array_filter($v, fn ($x) => ! MarkCatalog::valid($x, $this->market)) === [],
             'ref' => $this->ref($v, $s['needs'] ?? []),
             'level' => $v === 'signal_candle' || $this->ref($v, []),
             default => false,

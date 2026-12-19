@@ -208,9 +208,7 @@ final class IrRenderer
     /** "the Pre-Tokyo range (Globex range) (now 18:00–19:00 New York = 04:30–05:30 IST) and the previous trading day" */
     private function marks(array $items): string
     {
-        $words = array_map(fn ($x) => str_starts_with($x, 'session:')
-            ? 'today\'s '.\App\Domain\MarketData\Sessions\SessionCatalog::words(['session' => substr($x, 8)], $this->tzName)
-            : LevelRegistry::words($x), $items);
+        $words = array_map(fn ($x) => MarkCatalog::words((string) $x, $this->tzName), $items);
 
         return count($words) > 1 ? implode(', ', array_slice($words, 0, -1)).' and '.end($words) : ($words[0] ?? '');
     }

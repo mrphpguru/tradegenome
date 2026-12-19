@@ -237,9 +237,15 @@ def b_marks(D: Day, s: dict) -> bool:
                 D.cache[k] = {"item": it, "name": _session_name(it[8:]), "high": x[0], "low": x[1], "range": x[0] - x[1],
                               "mid": (x[0] + x[1]) / 2, "start_ms": r[0], "from_ms": r[1]} if ok else None
             m = D.cache[k]
-        else:
+        elif it.startswith("lvl:"):
             v = D.level(it)
             m = {"item": it, "name": levels.words(it).removeprefix("the "), **v, "start_ms": None, "from_ms": start} if v else None
+        else:  # every other mark comes from the Mark Library (THUMB RULE SC-1 R18): open:<period>, round:<step>, ...
+            from bots.tradegenome_sentinel import marks
+            k = ("mark", it, D.ir["tz"], start)
+            if k not in D.cache:
+                D.cache[k] = marks.value(it, D.f, market_of(D.ir), D.ir["tz"], start)
+            m = {"item": it, **D.cache[k]} if D.cache[k] else None
         if m:
             got.append(m)
     if not got:
@@ -352,7 +358,7 @@ def _events(D: Day, s: dict, tf: int):
             yield t, c
 
 
-def _hl_ref(D: Day, name: str, t: int | None = None) -> list[tuple[int, float, dict | None]]:
+def _hl_ref(D: Day, name: str, t: int | None = None, c=None) -> list[tuple[int, float, dict | None]]:
     """(direction it gives, level, the marked level or None) triples: a step id = both its high (up = long) and low
     (down = short). A "Mark levels" step gives every marked level that is ready by candle t (SB-4, owner 18 Dec 2026)."""
     sid, _, field = name.partition(".")
@@ -360,6 +366,12 @@ def _hl_ref(D: Day, name: str, t: int | None = None) -> list[tuple[int, float, d
     each = [m for m in o["marks"] if t is None or m["from_ms"] <= t] if "marks" in o else [dict(o, _plain=True)]
     out = []
     for m in each:
+        if "grid" in m:  # round numbers: the grid levels around this candle's open (Mark Library)
+            if c is not None:
+                from bots.tradegenome_sentinel import marks
+                out += [(sg, g["high"] if sg == 1 else g["low"], g) for sg, g in marks.grid_marks(m, c[0])
+                        if field in ("", "far", "near", "mid", "range") or (field == "high") == (sg == 1)]
+            continue
         if "high" not in m:
             continue
         mk = None if m.get("_plain") else m
@@ -383,7 +395,7 @@ def b_break(D: Day, s: dict) -> bool:
     p = s.get("params") or {}
     tf = _tf(s)
     for t, c in _events(D, s, tf):
-        for sg, lvl, m in _hl_ref(D, p["level"], t):
+        for sg, lvl, m in _hl_ref(D, p["level"], t, c):
             past = (c[3] if p.get("by", "close") == "close" else (c[1] if sg == 1 else c[2]))
             if (past - lvl) * sg > 0 and D.set_dir(s, sg):
                 D.out[s["id"]] = {"direction": sg, "candle": c, **({"level_name": m["name"]} if m else {})}
@@ -397,7 +409,7 @@ def b_sweep(D: Day, s: dict) -> bool:
     p = s.get("params") or {}
     tf = _tf(s)
     for t, c in _events(D, s, tf):
-        for side, lvl, m in _hl_ref(D, p["level"], t):
+        for side, lvl, m in _hl_ref(D, p["level"], t, c):
             if side == 1 and c[1] > lvl and c[3] < lvl and D.set_dir(s, -1):
                 D.out[s["id"]] = {"direction": -1, "candle": c, "extreme": c[1]}
             elif side == -1 and c[2] < lvl and c[3] > lvl and D.set_dir(s, 1):
@@ -953,6 +965,9 @@ def _mark(out: dict, name: str, a: int | None, b: int, hi: float, lo: float, unt
     if a is not None:
         out["boxes"].append({"from_ms": a, "to_ms": b, "show_ms": b, "high": hi, "low": lo, "label": name,
                              "tip": f"{name}: high {hi:g}, low {lo:g}"})
+    if hi == lo:  # a one-price mark (an open line, a round number): one named line
+        out["lines"].append({"kind": "level", "points": [[b, hi], [until, hi]], "label": f"{name} {hi:g}", "dash": True, "tip": f"{name} {hi:g}"})
+        return
     out["lines"] += [{"kind": "level", "points": [[b, hi], [until, hi]], "label": f"{name} high {hi:g}", "dash": True,
                       "tip": f"{name} high {hi:g}"},
                      {"kind": "level", "points": [[b, lo], [until, lo]], "label": f"{name} low {lo:g}", "dash": True,
@@ -1028,11 +1043,18 @@ def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str
             text += f": high {o['high']:g}, low {o['low']:g}"
         city = ir["tz"].split("/")[-1].replace("_", " ")
         for m in o.get("marks") or []:  # each marked level drawn with its own name (owner 18 Dec 2026)
+            if "grid" in m:  # round numbers: only the one a later step used is drawn
+                if o.get("used", "").startswith("round number"):
+                    lv = float(o["used"].split()[-1])
+                    _mark(out, "round number", None, first, lv, lv, until)
+                continue
             _mark(out, m["name"], m.get("start_ms"), m["from_ms"] if m.get("start_ms") is not None else first, m["high"], m["low"], until)
-            when = f" {_hm(m['start_ms'], tz)}–{_hm(m['from_ms'], tz)} {city} ({_hm(m['start_ms'], IST)}–{_hm(m['from_ms'], IST)} IST)" if m.get("start_ms") is not None else ""
-            text += ("; " if text else "") + f"{m['name']}{when}: high {m['high']:g}, low {m['low']:g}"
+            when = "" if m.get("start_ms") is None else f" {_hm(m['start_ms'], tz)}–{_hm(m['from_ms'], tz)} {city} ({_hm(m['start_ms'], IST)}–{_hm(m['from_ms'], IST)} IST)" if m.get("start_ms") is not None else ""
+            if "grid" in m:
+                continue
+            text += ("; " if text else "") + (f"{m['name']} {m['high']:g}" if m["high"] == m["low"] else f"{m['name']}{when}: high {m['high']:g}, low {m['low']:g}")
         if o.get("level_name"):
-            text += ("; " if text else "") + f"at the {o['level_name']}"
+            text += ("; " if text else "") + f"at {'' if o['level_name'].startswith(("today's", 'this ')) else 'the '}{o['level_name']}"
         if o.get("direction"):
             text += f" → {'up' if o['direction'] == 1 else 'down'}"
         out["steps"].append({"ms": at, "tf": f"{tfm}M", "step": _label(s["block"]), "text": text.strip()})

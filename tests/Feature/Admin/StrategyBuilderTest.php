@@ -291,6 +291,7 @@ class StrategyBuilderTest extends TestCase
             ->set('ir.name', 'Asia session')->set('ir.market', 'xau')->set('ir.tf', '1m')->set('ir.tz', 'America/New_York')
             ->call('addStep', 'marks')->assertSet('ir.setup.0.params.items', ['lvl:prev_day'])
             ->assertSee("Today's sessions (ready once the session has ended)")->assertSee('previous trading day')->assertDontSee('NSE initial balance')
+            ->assertSee('Open lines')->assertSee("today's open")->assertSee('Round numbers')->assertSee('every 25')
             ->call('toggleChoice', 'ir.setup.0.params.items', 'lvl:prev_day')
             ->call('toggleChoice', 'ir.setup.0.params.items', 'session:pre_tokyo')
             ->call('toggleChoice', 'ir.setup.0.params.items', 'session:tokyo_ib')
