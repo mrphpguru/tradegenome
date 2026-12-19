@@ -238,6 +238,24 @@ test), HFT anything.
   and the final now carry `factory.costs()`: buys, sells, gross_r, stop_pts, cost_pts, cost_share.
 - **Not yet:** auto-paper for Passed; the inspector's 5 blocks (mockup screen 2) (mockup 119 screen 1), auto-paper for Passed (owner's rule: max 5), fidelity (P4).
 
+### 7c.2 · Draft 11 verified one by one (19 Dec 2026, owner "a strategy shared publicly can't be such a big failure")
+
+Gold development months, sweep of any marked level in the Asian session, target the far side unless said:
+
+| Reading | Trades | Before costs | After costs | Random beaten | Median stop |
+|---|---|---|---|---|---|
+| Her gold reading (Globex + Tokyo IB + previous day), stop at the sweep candle, up to 5 a day | 700 | +118 R | −322 R | 91 % | 2.4 pts |
+| stop 1 ATR from entry | 709 | +212 R | −133 R | 100 % | 2.2 pts |
+| stop 2 pts beyond the wick | 652 | +77 R | −72 R | 98 % | 4.5 pts |
+| stop 5 pts beyond the wick | 563 | +44 R | −29 R | 93 % | 7.5 pts |
+| her engulfing within 3, stop beyond the wick | 28 | −7 R | −16 R | 9 % | 4.1 pts |
+| one trade a day | 159 | −29 R | −143 R | 2 % | 2.3 pts |
+| **one trade a day, stop 5 pts beyond the wick** | 160 | +30 R | **+8.2 R** | 98 % | 7.3 pts |
+
+Best through the full bench: 196 trades −3.9 R, sealed months −12.2 R (36 trades), silver −3.2 R, random 94.2 % (19 tries
+need 99.7 %) → **Failed**. The edge before costs is real but small; it lives in many tiny-stop trades that costs eat,
+and widening the stop shrinks it. Her example days carry no dates in the video: left to P4 (fidelity on her frames).
+
 ## 7d · The Mark Library + P1 pending list (19 Dec 2026, owner "as we have universal session, we must have a library of indicators, structure etc … make project thumb rule")
 
 P1 ("Signal + Level registry") is NOT finished: only sessions (doc 75), previous day / week / session levels
