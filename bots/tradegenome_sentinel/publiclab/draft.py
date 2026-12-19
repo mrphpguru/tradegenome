@@ -65,6 +65,14 @@ Answer one JSON object:
   "transcript": EVERY rule sentence the video says or shows, in order, each {{"at": "m:ss", "text": "..."}}, in plain
      words close to the video's own (this is what a person checks the blocks against; include the rules that fit no
      block too).
+  "examples": EVERY example trade the video shows on a chart (SB-4 P4: we replay our reading on the same day), in order,
+     each {{"at": "m:ss", "symbol": the instrument as shown (e.g. "XAUUSD", "GC", "NQ", "NIFTY"), "tf": the chart's
+     timeframe, "date": "YYYY-MM-DD" ONLY when a date is readable on the chart, the screen or said aloud (else null),
+     "time": "HH:MM" of the entry candle when readable (else null), "tz": the zone of that time when known (else null),
+     "side": "long" or "short", "levels": the lines she marks for this trade, each {{"name": as she calls it (e.g.
+     "Globex high", "Tokyo IB low"), "price": the number read from the chart axis or label}}, "entry", "stop",
+     "target": prices read from the chart (null when not readable), "result": "win", "loss" or null, "note": one short
+     line}}. Read numbers only from what is visible or said; null rather than a guess. Empty when no example is shown.
 A step has EITHER "window" OR "within_bars": n beside "block" (never inside window). When the video names a session or a
 range of one (Asia / Tokyo, London, New York, Globex or pre-Tokyo range, initial balance, kill zone, NSE / MCX day...),
 the window MUST be that named session: {{"session": id}} (an initial balance may add "minutes"), from this list (id:
@@ -147,6 +155,32 @@ def _strings(v) -> list[str]:
     return [str(x).strip() for x in v if str(x).strip()]
 
 
+def _price(v) -> float | None:
+    try:
+        x = float(str(v).replace(",", ""))
+    except (TypeError, ValueError):
+        return None
+    return x if x > 0 else None
+
+
+def examples(v) -> list[dict]:
+    """The video's example trades as the AI read them (SB-4 P4), cleaned: numbers or null, at most 12."""
+    out = []
+    for e in v if isinstance(v, list) else []:
+        if not isinstance(e, dict) or e.get("side") not in ("long", "short"):
+            continue
+        d = str(e.get("date") or "")
+        out.append({"at": str(e.get("at") or ""), "symbol": str(e.get("symbol") or "")[:20], "tf": str(e.get("tf") or "")[:8],
+                    "date": d if re.fullmatch(r"\d{4}-\d{2}-\d{2}", d) else None,
+                    "time": str(e["time"]) if re.fullmatch(r"\d{1,2}:\d{2}", str(e.get("time") or "")) else None,
+                    "tz": str(e.get("tz") or "")[:40] or None, "side": e["side"],
+                    "levels": [{"name": str(x.get("name") or "")[:60], "price": p} for x in e.get("levels") or []
+                               if isinstance(x, dict) and (p := _price(x.get("price"))) is not None][:8],
+                    **{k: _price(e.get(k)) for k in ("entry", "stop", "target")},
+                    "result": e.get("result") if e.get("result") in ("win", "loss") else None, "note": str(e.get("note") or "")[:160]})
+    return out[:12]
+
+
 def to_draft(ans: dict, rid: int, url: str, model: str, now_ms: int) -> dict:
     """The rule draft v1 (contracts/rule_draft.schema.json). Laravel validates the ir; nothing here judges it."""
     ir = ans.get("ir") if isinstance(ans.get("ir"), dict) else {}
@@ -163,6 +197,7 @@ def to_draft(ans: dict, rid: int, url: str, model: str, now_ms: int) -> dict:
             "ir": ir, "choices": choices[:20], "marks": marks, "not_fitting": _strings(ans.get("not_fitting"))[:20],
             **({"family": str(ans["family"])[:40]} if ans.get("family") else {}),
             "alternatives": [a for a in ans.get("alternatives") or [] if isinstance(a, dict) and isinstance(a.get("changes"), dict)][:4],
+            "examples": examples(ans.get("examples")),
             "transcript": [{"at": str(t.get("at") or ""), "text": str(t.get("text") or "").strip()}
                            for t in ans.get("transcript") or [] if isinstance(t, dict) and str(t.get("text") or "").strip()][:80]}
 

@@ -195,4 +195,14 @@ class LabRuleDraftsTest extends TestCase
         $this->actingAs($owner)->get('/admin/system/lab-requests?draft='.$d->id)->assertOk()
             ->assertSee('What the video says')->assertSee('https://youtu.be/ci24AdpcRaA?t=426s', false);
     }
+
+    public function test_the_videos_example_trades_are_kept_for_the_fidelity_check(): void
+    {
+        // SB-4 P4: the examples go to the factory through lab:factory readings
+        $ex = [['at' => '6:24', 'symbol' => 'GC', 'date' => '2026-01-13', 'time' => '19:31', 'side' => 'short', 'entry' => 3756.0], ['at' => '7:00', 'side' => 'sideways']];
+        $this->artisan('lab:draft-import', ['files' => [$this->draftFile(['examples' => $ex])]])->assertSuccessful();
+        $d = LabRuleDraft::first();
+        $this->assertEquals([$ex[0]], $d->examples);
+        $this->artisan('lab:factory', ['action' => 'readings', 'id' => $d->id])->expectsOutputToContain('"examples":[{"at":"6:24","symbol":"GC"')->assertSuccessful();
+    }
 }

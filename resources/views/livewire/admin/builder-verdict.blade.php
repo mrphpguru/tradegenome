@@ -28,7 +28,7 @@
                 <div class="overflow-x-auto rounded-xl border border-slate-200">
                     <table class="w-full min-w-[40rem] text-sm">
                         <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
-                            <tr><th class="px-3 py-2">Reading</th><th class="px-3 py-2 text-right">Buys / sells</th><th class="px-3 py-2 text-right">Before costs</th><th class="px-3 py-2 text-right">After costs</th><th class="px-3 py-2 text-right">Beats random</th><th class="px-3 py-2 text-right">Cost / stop</th><th class="px-3 py-2"></th></tr>
+                            <tr><th class="px-3 py-2">Reading</th><th class="px-3 py-2 text-right">Buys / sells</th><th class="px-3 py-2 text-right">Before costs</th><th class="px-3 py-2 text-right">After costs</th><th class="px-3 py-2 text-right">Beats random</th><th class="px-3 py-2 text-right">Cost / stop</th><th class="px-3 py-2 text-right">Fidelity</th><th class="px-3 py-2"></th></tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
                             @foreach ($v['readings'] ?? [] as $row)
@@ -39,12 +39,41 @@
                                     <td class="px-3 py-2 text-right font-mono tabular-nums">{{ $r($row['net_r']) }}</td>
                                     <td class="px-3 py-2 text-right font-mono tabular-nums">{{ $row['random_beaten_pct'] === null ? '–' : $row['random_beaten_pct'].' %' }}</td>
                                     <td class="px-3 py-2 text-right font-mono tabular-nums">{{ isset($row['cost_share']) ? number_format((float) $row['cost_share'], 2).' R' : '–' }}</td>
+                                    <td class="px-3 py-2 text-right font-mono tabular-nums">{{ ($row['fidelity'] ?? null) === null ? '–' : $row['fidelity'].'/100' }}</td>
                                     <td class="px-3 py-2 text-right"><button type="button" wire:click="open('{{ $row['key'] }}')" class="rounded-lg border border-slate-200 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">Open</button></td>
                                 </tr>
                             @endforeach
                         </tbody>
                     </table>
                 </div>
+                @if (! empty($v['fidelity']['examples']))
+                    @php $fd = $v['fidelity']; @endphp
+                    {{-- SB-4 P4: does the best reading trade like the video's own examples? --}}
+                    <div class="space-y-2 rounded-xl border border-slate-200 px-3 py-2">
+                        <p class="text-sm text-slate-700"><b>Fidelity</b> ·
+                            @if ($fd['best'] === null)
+                                unknown: none of the video's {{ $fd['examples'] }} example trades is on data we have.
+                            @else
+                                {{ $fd['best'] }}/100 on {{ $fd['placed'] }} of the video's {{ $fd['examples'] }} example trades (60 or more = trades like the video).
+                            @endif
+                        </p>
+                        <ul class="space-y-1 text-xs text-slate-600">
+                            @foreach ($fd['rows'] ?? [] as $e)
+                                <li>
+                                    @php $sec = (function ($at) { $p = array_map('intval', explode(':', (string) $at)); return count($p) === 2 ? $p[0] * 60 + $p[1] : null; })($e['at'] ?? ''); @endphp
+                                    @if ($sec !== null && $sourceUrl)<a href="{{ $sourceUrl }}&t={{ $sec }}s" target="_blank" rel="noopener" class="font-medium text-primary-700 hover:underline">{{ $e['at'] }}</a>@else<span class="font-medium">{{ $e['at'] }}</span>@endif
+                                    · {{ $e['symbol'] }} {{ $e['side'] === 'long' ? 'buy' : 'sell' }}{{ $e['date'] ? ' on '.$e['date'] : '' }} ·
+                                    @if (($e['status'] ?? '') === 'placed')
+                                        <b>{{ $e['score'] }}/100</b>@if (! empty($e['our'])) · ours: {{ $e['our']['side'] === 'long' ? 'buy' : 'sell' }} at {{ rtrim(rtrim((string) $e['our']['entry'], '0'), '.') }} ({{ $e['our']['status'] }})@else · {{ $e['why'] ?? '' }}@endif
+                                    @else
+                                        not placed: {{ $e['why'] ?? '' }}
+                                    @endif
+                                </li>
+                            @endforeach
+                        </ul>
+                        @if (! empty($fd['question']))<p class="rounded-lg bg-amber-50 px-2 py-1.5 text-sm text-amber-800">{{ $fd['question'] }}</p>@endif
+                    </div>
+                @endif
                 <p class="text-xs text-slate-500">Readings on the development months (the sealed last 2 months are kept for the best one). "Open" loads that reading into the builder below; saving makes it this draft's rule.</p>
                 @foreach ($v['skipped'] ?? [] as $s)
                     <p class="text-xs text-slate-500">Not tested: {{ $s['key'] }} · {{ $s['label'] }} ({{ implode('; ', $s['errors']) }})</p>

@@ -362,9 +362,15 @@ class StrategyBuilderTest extends TestCase
                     'sealed' => ['net_r' => -4.6], 'second_market' => ['market_name' => 'Silver', 'net_r' => -214.0]],
                 'readings' => [['key' => 'A', 'label' => 'The saved rule', 'market' => 'xau', 'trades' => 439, 'net_r' => -384.3, 'gross_r' => 100.1, 'buys' => 0, 'sells' => 439, 'random_beaten_pct' => 66.0, 'cost_share' => 0.51],
                     ['key' => 'B', 'label' => 'Both sides: step 2 watches the high and the low, so buys and sells', 'market' => 'xau', 'trades' => 664, 'net_r' => -526.4, 'gross_r' => 180.0, 'buys' => 320, 'sells' => 344, 'random_beaten_pct' => 96.7, 'cost_share' => 0.5]],
-                'skipped' => []]]);
+                'skipped' => [],
+                // SB-4 P4: the video's example trades replayed on our data
+                'fidelity' => ['examples' => 2, 'placed' => 1, 'best' => 30, 'question' => 'At 6:24 the video sells at 3756 on 2026-01-13; our reading took no trade there. What is different?',
+                    'rows' => [['at' => '6:24', 'symbol' => 'GC', 'side' => 'short', 'date' => '2026-01-13', 'status' => 'placed', 'score' => 30, 'why' => 'our reading took no trade that day'],
+                        ['at' => '9:41', 'symbol' => 'NQ', 'side' => 'long', 'date' => '2024-10-23', 'status' => 'skipped', 'why' => 'NQ is not a market we have data for']]]]]);
 
         Livewire::actingAs($owner)->test(BuilderVerdict::class, ['draftId' => $d->id])
+            ->assertSee('30/100 on 1 of the video')->assertSee('not placed: NQ is not a market we have data for')
+            ->assertSee('What is different?')->assertSeeHtml('watch?v=slXmukKAOEg&t=384s')
             ->assertSee('Failed')->assertSee('+122.3 R')->assertSee('Costs decide this one')->assertSee('320 / 344')
             ->call('open', 'B')->assertDispatched('builder-open-reading')
             ->call('testAgain')->assertSee('Testing');

@@ -130,6 +130,94 @@
       "minimum": 0,
       "maximum": 2,
       "description": "SB-4 P3: how many short text calls the self-repair loop used on this draft's ir (0 = the AI's ir passed the checker after the program's own fixes)."
+    },
+    "examples": {
+      "type": "array",
+      "maxItems": 12,
+      "description": "the video's example trades as the AI read them (SB-4 P4 fidelity; publiclab/draft.examples): numbers or null, never guessed",
+      "items": {
+        "type": "object",
+        "required": [
+          "side"
+        ],
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": "string"
+          },
+          "tf": {
+            "type": "string"
+          },
+          "date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "time": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tz": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "side": {
+            "enum": [
+              "long",
+              "short"
+            ]
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "price": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "entry": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "stop": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "target": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "result": {
+            "enum": [
+              "win",
+              "loss",
+              null
+            ]
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
     }
   }
 }

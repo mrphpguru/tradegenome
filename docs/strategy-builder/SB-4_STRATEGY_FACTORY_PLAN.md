@@ -256,6 +256,27 @@ Best through the full bench: 196 trades −3.9 R, sealed months −12.2 R (36 tr
 need 99.7 %) → **Failed**. The edge before costs is real but small; it lives in many tiny-stop trades that costs eat,
 and widening the stop shrinks it. Her example days carry no dates in the video: left to P4 (fidelity on her frames).
 
+## 7e · P4 fidelity built (19 Dec 2026, owner "go P4")
+
+- **Examples in the same Gemini call:** the draft prompt asks for every example trade the video shows (`examples`: video
+  time, symbol, chart timeframe, date / time only when readable, side, the levels' prices, entry / stop / target,
+  result); `draft.examples` cleans them (numbers or null, max 12); `rule_draft.schema.json` + column
+  `lab_rule_drafts.examples` (migration 2026_12_19_120000); `lab:factory readings` hands them to the factory.
+- **Placing:** `config/markets.json` `aliases` (XAUUSD / GC / MGC → xau, NIFTY 50 → nifty …; futures may differ by a
+  basis, so a fixed offset up to 1.5 % is allowed); the day = the date read on the chart. An example on a market or
+  a day we have no candles for, or with no readable date, is "not placed" with the reason — never guessed.
+- **Scoring** `publiclab/fidelity.py`: each reading replayed on that day (ir_eval), its closest trade scored: side 40 ·
+  time 20 (±30 min) · entry 20 (error vs the example's risk) · risk size 10 · result 10. Reading fidelity = mean of its
+  placed examples; PASS = 60.
+- **Verdict:** the best reading is the best FAITHFUL one when examples could be placed; a reading that makes money but
+  trades unlike the video's examples cannot be Passed (at most Promising); the card shows fidelity per reading, each
+  example with its video-time link and why it was or was not placed, and one question when the best reading is below
+  60; the Telegram note adds the fidelity line.
+- **First real runs (19 Dec):** draft 11's 7 examples are all **NQ / MNQ (Nasdaq futures) Oct–Nov 2024**; the TLM
+  video's 6 are **XAUUSD Sep 2023**. Our data: CoinDCX gold / silver / crude / natgas from Jan–Mar 2026, NIFTY — so
+  **no example of either video can be placed: fidelity unknown.** Placing them needs a reference history (older gold,
+  Nasdaq) — an owner decision (no-vendor-mixing rule: backtests stay on the canonical series).
+
 ## 7d · The Mark Library + P1 pending list (19 Dec 2026, owner "as we have universal session, we must have a library of indicators, structure etc … make project thumb rule")
 
 P1 ("Signal + Level registry") is NOT finished: only sessions (doc 75), previous day / week / session levels

@@ -91,3 +91,33 @@ def test_a_sweep_of_todays_open_line():
     st = ir_eval.story(rule, f, rows[0]["conf_ms"])
     assert any(ln["label"] == "today's open 3720" for ln in st["lines"])
     assert any("at today's open" in x["text"] for x in st["steps"])
+
+
+def test_fidelity_places_a_video_example_and_scores_each_reading():
+    """SB-4 P4 (owner 19 Dec 2026 "go P4"): the video's example (XAUUSD, a date and time on its chart, a sell with its
+    prices) is placed on our gold data and every reading is replayed there; an example on a market or day we have no
+    data for is skipped with the reason, never guessed."""
+    from bots.tradegenome_sentinel.publiclab import fidelity
+    f, t0 = {}, ms(2026, 1, 13, 19)
+    for k in range(240):
+        f[t0 + k * MIN] = (3712.0, 3713.0, 3711.0, 3712.0)
+    f[t0 + 30 * MIN] = (3745.0, 3751.0, 3744.0, 3746.0)  # 19:30 NY: pokes 3750, closes under
+    f[t0 + 31 * MIN] = (3746.0, 3747.0, 3745.0, 3746.0)  # the fill: the next minute opens at the close
+    f[t0 + 120 * MIN] = (3701.0, 3702.0, 3690.0, 3695.0)
+    good = _sweep_rule(["round:50"])
+    wrong = _sweep_rule(["round:100"])  # its grid (3700 / 3800) never swept that evening
+    readings = [{"key": "A", "ir": good}, {"key": "B", "ir": wrong}]
+    examples = [{"at": "6:24", "symbol": "GC", "date": "2026-01-13", "time": "19:31", "tz": NY, "side": "short",
+                 "entry": 3756.0, "stop": 3761.0, "target": 3710.0, "result": "win"},  # futures: +10 basis
+                {"at": "9:41", "symbol": "NQ", "date": "2026-01-13", "time": "20:06", "tz": NY, "side": "long"},
+                {"at": "11:00", "symbol": "XAUUSD", "date": "2023-09-28", "time": "20:01", "tz": NY, "side": "short"},
+                {"at": "12:00", "symbol": "XAUUSD", "date": None, "side": "short"}]
+    got = fidelity.check(readings, examples, minutes_of=lambda mk, lo, hi: {t: v for t, v in f.items() if lo <= t <= hi})
+    a, b = got["A"], got["B"]
+    assert a["placed"] == 1 and a["fidelity"] >= 90 and a["examples"][0]["parts"]["offset"] == 10.0
+    assert b["placed"] == 1 and b["fidelity"] == 0 and b["examples"][0]["why"] == "our reading took no trade that day"
+    why = [e.get("why") for e in a["examples"][1:]]
+    assert why == ["NQ is not a market we have data for", "no xau candles on 2023-09-28 (before our data or a closed day)",
+                   "no date readable on the chart"]
+    assert fidelity.question(examples, b) == "At 6:24 the video sells at 3756 on 2026-01-13; our reading took no trade there. What is different?"
+    assert fidelity.question(examples, a) is None

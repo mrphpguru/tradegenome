@@ -120,15 +120,27 @@ def run(draft_id: int, now_ms: int | None = None, artisan=None, minutes_of=None,
             mins = minutes_of(mk, w["start"] - 7 * bench.DAY_MS, w["sealed_from"])
             v["readings"] += [{**row, "market": mk} for row in screen(group, mk, mins, w["start"], w["sealed_from"])]
         ok = [x for x in v["readings"] if x["trades"]]
+        # SB-4 P4: does each reading trade the way the video's own examples show? (None = no example could be placed)
+        from bots.tradegenome_sentinel.publiclab import fidelity
+        fid = fidelity.check(readings, got.get("examples") or [], minutes_of=minutes_of) if got.get("examples") else {}
+        for x in v["readings"]:
+            x["fidelity"] = (fid.get(x["key"]) or {}).get("fidelity")
+        faithful = [x for x in ok if x["fidelity"] is not None and x["fidelity"] >= fidelity.PASS]
+        placed = any(x["fidelity"] is not None for x in v["readings"])
         if not ok:
             v.update(result="failed", reason="no reading made a trade on the development months")
         else:
-            best = max(ok, key=lambda x: x["net_r"])
+            best = max(faithful or ok, key=lambda x: x["net_r"])  # the best FAITHFUL reading when the examples could be placed
             ir = next(r["ir"] for r in readings if r["key"] == best["key"])
             mk = best["market"]
             st = {"id": ir.get("key", "factory"), "engine": "factory", "engine_obj": _engine(ir), "markets": {mk: {}}}
             final = bench.bench(st, mk, second=SECOND.get(mk) if mk not in bench.PRIVATE else None, now_ms=now_ms, minutes_of=minutes_of)
             res, why = decide(final, len(readings))
+            if placed and not faithful and res == "passed":  # money without matching the video's own trades is not a pass
+                res, why = "promising", why + "; but no reading trades like the video's own examples"
+            v["fidelity"] = {"examples": len(got.get("examples") or []), "placed": (fid.get(best["key"]) or {}).get("placed", 0),
+                             "best": (fid.get(best["key"]) or {}).get("fidelity"), "rows": (fid.get(best["key"]) or {}).get("examples", []),
+                             "question": fidelity.question(got.get("examples") or [], fid[best["key"]]) if best["key"] in fid else None}
             v.update(result=res, reason=why, best={"key": best["key"], "label": best["label"]},
                      final={**{k: final["full"][k] for k in ("trades", "net_r", "win_pct")}, **costs(final["trades"], mk),
                             "random_beaten_pct": final["test"]["random_beaten_pct"],
@@ -155,6 +167,10 @@ def note(v: dict, url: str | None) -> str:
         f = v["final"]
         lines.append(f"Best of {v['tries']} readings: {v['best']['label']} · {f['trades']} trades, {f['net_r']:+.1f} R after costs"
                      + (f" ({f['gross_r']:+.1f} R before)" if f.get("gross_r") is not None else ""))
+    f = v.get("fidelity") or {}
+    if f.get("examples"):
+        lines.append(f"Fidelity {f['best']}/100 on {f['placed']} of the video's {f['examples']} examples" if f.get("best") is not None
+                     else f"Fidelity unknown: none of the video's {f['examples']} examples is on data we have")
     if url:
         lines.append(url)
     return "\n".join(x for x in lines if x)

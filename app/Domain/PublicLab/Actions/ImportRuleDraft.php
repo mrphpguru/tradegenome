@@ -62,13 +62,15 @@ final class ImportRuleDraft
         $raw = is_string($d['raw'] ?? null) ? $d['raw'] : null;
         $transcript = array_values(array_filter((array) ($d['transcript'] ?? []), fn ($t) => is_array($t) && is_string($t['text'] ?? null)
             && (! isset($t['at']) || is_string($t['at']))));
+        // the video's example trades (SB-4 P4): kept as Sentinel cleaned them, for the fidelity check
+        $examples = array_values(array_filter((array) ($d['examples'] ?? []), fn ($e) => is_array($e) && in_array($e['side'] ?? null, ['long', 'short'], true)));
 
         // The same reading of the same video again (e.g. re-sent with its raw reply): update the undecided draft.
         $same = $url === null ? null : LabRuleDraft::where('source_url', $url)
             ->whereIn('status', [LabDraftStatus::Pending, LabDraftStatus::NeedsPerson])->latest('id')->get()
             ->first(fn ($x) => $x->ir == $ir);
         if ($same) {
-            $same->update(['file_hash' => $hash, 'raw' => $raw ?? $same->raw, 'transcript' => $transcript ?: $same->transcript, 'summary' => is_string($d['summary'] ?? null) ? $d['summary'] : $same->summary]);
+            $same->update(['file_hash' => $hash, 'raw' => $raw ?? $same->raw, 'transcript' => $transcript ?: $same->transcript, 'examples' => $examples ?: $same->examples, 'summary' => is_string($d['summary'] ?? null) ? $d['summary'] : $same->summary]);
 
             return $same;
         }
@@ -78,6 +80,7 @@ final class ImportRuleDraft
             'source_url' => $url,
             'raw' => $raw,
             'transcript' => $transcript,
+            'examples' => $examples,
             'model' => is_string($d['model'] ?? null) ? mb_substr($d['model'], 0, 80) : null,
             'file_hash' => $hash,
             'summary' => is_string($d['summary'] ?? null) ? $d['summary'] : null,

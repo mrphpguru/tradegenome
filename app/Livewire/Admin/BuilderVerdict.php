@@ -37,11 +37,15 @@ class BuilderVerdict extends Component
 
     public function render()
     {
-        $v = LabRuleDraft::find($this->draftId)?->verdict;
+        $d = LabRuleDraft::find($this->draftId);
+        $v = $d?->verdict;
         if ($this->asked !== null && ($v['made_ms'] ?? 0) >= $this->asked) {
             $this->asked = null;
         }
 
-        return view('livewire.admin.builder-verdict', ['v' => $v, 'waiting' => $this->asked !== null]);
+        $url = $d?->source_url;  // the video's own times link to the moment (YouTube t=)
+
+        return view('livewire.admin.builder-verdict', ['v' => $v, 'waiting' => $this->asked !== null,
+            'sourceUrl' => is_string($url) && str_starts_with($url, 'https://') ? $url.(str_contains($url, '?') ? '' : '?') : null]);
     }
 }
