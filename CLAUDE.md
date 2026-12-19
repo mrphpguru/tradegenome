@@ -96,6 +96,9 @@ These rules are enforced by tests. Breaking them fails CI.
 **Sessions (THUMB RULE, owner 17 Dec 2026)**:
 - **Every session, market hours, range or time window comes from `config/sessions.json` (doc 75)** — strategies, engines, pages, charts, the strategy builder, AI drafts. A missing one is added to the catalog first (own city time zone, cross-language test). Never a clock time in code. SC-1 R17.
 
+**Mark Library (THUMB RULE, owner 19 Dec 2026)**:
+- **Every indicator, structure level or zone (EMA, ATR, VWAP, swings, round numbers, fib, FVG, order blocks, volume profile …) comes from the Mark Library** (`config/marks.json` + one Python calculator in `bots/tradegenome_sentinel/marks/`, SB-4 §7d). A missing one is added there first; never a private copy. SC-1 R18.
+
 **General**:
 - **Every UI change follows `docs/DESIGN_SYSTEM.md`** — tokens only (no raw colours/sizes in a page), shared components, layout by space never by device, visual tests at the four widths, owner-approved mockup first.
 - **All repository queries scope by `user_id`** — single-tenant invariant.

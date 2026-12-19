@@ -1,0 +1,20 @@
+---
+name: feedback-mark-library-everywhere
+description: THUMB RULE 19 Dec 2026 (owner): every indicator / structure level / zone comes from the one Mark Library (config/marks.json + marks/ calculators); add missing ones there first
+metadata:
+  type: feedback
+---
+Owner 19 Dec 2026: "As we have universal session, similarly we must have a library of indicators, structure etc so that
+when required we will add and everywhere use the library … make project thumb rule, update memory and START_HERE so
+every agent follows it." Every line a strategy marks (indicators, structure levels, zones, volume profile, measured
+levels such as fib / pivots, options / event levels) used by a strategy, engine, chart, alert, the strategy builder or
+an AI draft comes from the Mark Library (SB-4 §7d): catalog `config/marks.json`, ONE Python calculator per mark in
+`bots/tradegenome_sentinel/marks/` (closed candles only), JS copy only where the chart computes live (cross-language
+test), Laravel `MarkCatalog.php` reads only. Sessions stay in config/sessions.json, earlier levels in config/levels.json.
+A missing mark is added to the library first. Live engines' private copies move only with trade-for-trade parity + the
+owner's yes. Each mark is versioned.
+
+**Why:** on 19 Dec EMA was computed in ~25 files, ATR ~12, swings 3; the sessions catalog showed one owner stops drift.
+**How to apply:** SC-1 R18 + Definition of done; START_HERE thumb rules + map row; SB-4 §7d (structure + P1 pending
+list, build order: open lines + round numbers first, the rest when a video needs it or P4 fidelity shows it matters).
+Related: [[feedback-global-sessions-everywhere]], [[feedback-builder-reuse-catalogs]], [[feedback-check-existing-first]].

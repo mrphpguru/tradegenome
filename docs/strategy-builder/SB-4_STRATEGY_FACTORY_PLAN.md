@@ -238,6 +238,58 @@ test), HFT anything.
   and the final now carry `factory.costs()`: buys, sells, gross_r, stop_pts, cost_pts, cost_share.
 - **Not yet:** auto-paper for Passed; the inspector's 5 blocks (mockup screen 2) (mockup 119 screen 1), auto-paper for Passed (owner's rule: max 5), fidelity (P4).
 
+## 7d · The Mark Library + P1 pending list (19 Dec 2026, owner "as we have universal session, we must have a library of indicators, structure etc … make project thumb rule")
+
+P1 ("Signal + Level registry") is NOT finished: only sessions (doc 75), previous day / week / session levels
+(`config/levels.json`) and the Mark levels step are built. Step 1 of almost every strategy is "mark some lines"; this
+section is the structure every mark is built in, and the list still to build. THUMB RULE SC-1 R18, memory
+`feedback-mark-library-everywhere`.
+
+**Why one library:** on 19 Dec 2026 EMA was computed in ~25 files, ATR ~12, swings 3 (each strategy its own copy) — the
+same drift the session catalog ended for sessions.
+
+### Structure (no code yet; each piece built when its first mark is)
+
+1. **Catalog `config/marks.json`** (one entry per mark): `id`, `family` (time · structure · zone · indicator · volume ·
+   measured · outside), `name` + plain-words template, `params` (types, defaults, ranges, like the block vocabulary),
+   `gives` (value | high_low | zone), `known_at` (the causal rule: candle closed / session ended / swing confirmed),
+   `version`, `status` (built / planned). Sessions (`sessions.json`) and earlier levels (`levels.json`) are referenced,
+   never copied.
+2. **Python calculators `bots/tradegenome_sentinel/marks/`** — one file per family (`indicators.py`, `structure.py`,
+   `zones.py`, `volume.py`, `measured.py`, `outside.py`), one pure function per mark over 1-minute candles (or a
+   timeframe's closed candles), returning values only from closed data. Cached per day through the P2 feature store
+   (`strategies/features.py`). Every consumer calls them: `ir_eval` (builder, paper, factory), charts, alerts.
+3. **JS only where the chart computes in the browser** (`viewer/static/marks.js`, like `sessions.js`): a port with a
+   cross-language test against Python; otherwise Sentinel sends the values.
+4. **Laravel `MarkCatalog.php`** — reads the catalog: builder options per market, IrValidator checks, IrRenderer words,
+   RulePicture shapes. Replaces and widens `LevelRegistry.php`. Never calculates.
+5. **One reference grammar in rules:** `<mark>[:<params>][@<tf>][.<output>]` — `ema:200@15m`, `swing:high@1h`,
+   `round:50`, `fib:0.618`, `vwap:session`, `open:day`, plus today's `session:<id>` and `lvl:<kind>[:<session>]`.
+   The Mark levels step (`marks`) accepts any of them; break / sweep / touch / stop / target / entry read any of them.
+6. **Versions:** each mark carries its own version (`ema-1`); an approved rule stores the versions it used, so a
+   calculator change never silently alters a live or approved strategy.
+7. **Moving old copies:** live engines (EMA5, EMA buy, trend200, RSI 52/32, asia box, news bracket, liquidity facts)
+   keep their own code until a trade-for-trade parity test passes and the owner says yes; new code never adds a copy.
+
+### P1 pending list (✓ built · ◐ in Sentinel, not yet a library mark / builder piece · ✗ missing)
+
+| Family | Marks |
+|---|---|
+| time | ✓ sessions, initial balances / opening range, previous day / week / session H / L / mid · ✗ daily / weekly / monthly open line, midnight open, 08:30 open · ◐ session / anchored VWAP |
+| structure | ◐ swing highs / lows, 1H / 4H levels, equal highs / lows (liquidity facts) · ✓ structure shift · ◐ trendline (trend200 engine) · ✗ horizontal S / R zones (3+ touches), round numbers, channels / ranges from swings |
+| zone | ✓ FVG · ◐ order blocks (lq-0.5 zone facts) · ✗ supply / demand, breaker / mitigation blocks, overnight gap |
+| indicator | ✓ EMA, ATR · ◐ RSI (RSI 52/32), regime / bias · ✗ SMA, VWAP + bands, Bollinger, Keltner, Supertrend, MACD, Ichimoku, pivots / CPR |
+| volume | ✗ volume profile (fixed range / session: VAH / VAL / POC; draft 11's video), relative volume / spike · ◐ delta / order book (gold news recorder) |
+| measured | ✗ fib retracement / extension (0.5, 0.618, 0.705 OTE, 1.272, 1.618), measured move · ✓ R multiples |
+| outside | ◐ max-OI strikes / PCR / max pain (options pages), news times (news engine) · ✗ expiry-day levels |
+| liquidity | later: session levels as liquidity, lq-0.6 (TODO 18 Dec 2026) |
+
+**Build order (owner 19 Dec 2026, "ok"):** first the library skeleton with its first two marks, open lines and round
+numbers (small, very common); then EMA and ATR moved in as library marks for NEW code (builder / factory) with parity
+against `ir_eval`; every other mark only when a real video needs it ("Ask for this piece") or P4 fidelity shows it
+matters. Guessed next by frequency (not yet counted): VWAP, fib from the last swing, pivots / CPR (NIFTY), volume profile,
+S / R and supply / demand zones.
+
 ## 8 · Measures
 
 Share of videos reaching a verdict with no human edit · minutes from link to verdict · fidelity score · paper vs

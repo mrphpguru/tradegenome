@@ -210,9 +210,28 @@ another job's process.
 - Why: the strategy builder shipped with its own clock times although the catalog existed (owner: "builder missed means
   we are not following doc and rule; reusability is very important"). Memory `feedback-global-sessions-everywhere`.
 
+### R18 · One Mark Library for every indicator, structure level and zone (THUMB RULE, owner 19 Dec 2026)
+
+- Every line a strategy, engine, chart, alert, the strategy builder or an AI draft marks (indicators: EMA, SMA, ATR,
+  RSI, VWAP …; structure: swings, equal highs / lows, round numbers, trendlines …; zones: FVG, order blocks, supply /
+  demand …; volume profile; measured levels: fib, pivots / CPR …; options / events levels) comes from the ONE Mark
+  Library (SB-4 §7d): catalog `config/marks.json`, ONE Python calculator per mark in `bots/tradegenome_sentinel/marks/`
+  (pure, causal: closed candles only), a JS copy only where the chart must compute in the browser (cross-language test),
+  Laravel `MarkCatalog.php` reads the catalog (builder choices, checks, plain words) and never calculates.
+- Sessions stay in `config/sessions.json` (R17) and previous-session / day / week levels in `config/levels.json`; the
+  library points at them, never copies them.
+- A mark that is not there yet is ADDED to the library first (catalog entry + calculator + test), then used. Never a
+  private EMA / ATR / swing copy in a strategy, engine or page (19 Dec 2026: EMA was computed in ~25 files, ATR ~12).
+- One way for a rule to name a mark (`ema:200@15m`, `swing:high@1h`, `fib:0.618`, `round:50`, `vwap:session`,
+  `session:<id>`, `lvl:<kind>`); each mark carries a version so a change never silently alters a live strategy.
+- Live engines' own copies move to the library only after trade-for-trade parity and the owner's yes.
+- Why: owner 19 Dec 2026 "as we have universal session, similarly we must have a library of indicators, structure etc
+  so that when required we add and everywhere use the library … make project thumb rule". Memory
+  `feedback-mark-library-everywhere`.
+
 ## 2 · Definition of done (every change)
 
-1. **R1 search done:** no second owner created; **R17:** every session / window / market hours from the global session catalog.
+1. **R1 search done:** no second owner created; **R17:** every session / window / market hours from the global session catalog; **R18:** every indicator / structure level / zone from the Mark Library.
 2. **Right language and place (R2), right process (R16):** contracts respected (R3).
 3. **Proven identical (R4)**, or a new version beside the old one (R5).
 4. **Nothing hard-coded (R6):** migrations for schema (R7).
