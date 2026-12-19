@@ -9,6 +9,7 @@ without the owner's yes.
 Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_trader_os_preview.md`.
 
 ## Active now
+- **19 Dec: Mark Library (THUMB RULE SC-1 R18, SB-4 §7d) skeleton + open lines + round numbers LIVE 13:49 IST** (owner "Deploy"); draft 11 verified → Failed (SB-4 §7c.2). Next: P4 fidelity; new marks only when a video needs them; later lq-0.6 session liquidity, volume profile.
 - **18 Dec (owner "it must mark Globex and Tokyo IB"): "Mark levels" step BUILT** (SB-4 §7a.2): tick sessions / levels from the global lists, each drawn with its name, sweep or break of any of them; draft 11 rebuilt (Globex range + Tokyo IB, both sides). LIVE 18 Dec 23:43 IST (owner "Yes deploy") with the verdict card, the Story marks and the Sentinel chart's ⚙ Session ranges (doc 75).
 - **18 Dec: factory verdict card in the builder + costs in every verdict BUILT** (SB-4 §7c; owner "when I can see it in the builder"); draft 11 verification step 1 done (engulfing within 10 + stop beyond the wick: gold +60 R before costs, −54 R after). LIVE 18 Dec 23:43 IST. Next: step 2 (stop vs costs), 3 (one trade a day), 4 (her example days).
 - **18 Dec (owner "go P3"): SB-4 P2 + P3 LIVE 18 Dec 21:18 IST: reading sets + self-repair + factory verdict** (owner "Yes"; SB-4 §7b–7c; migration applied on the T40; live factory run on draft 11 → Failed, Telegram note sent). Next: verdict card on the page, auto-paper for Passed, P4 fidelity.
