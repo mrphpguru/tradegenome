@@ -41,6 +41,8 @@ metadata:
   once, daily note with Stop, grade card + drift alert); Promising waits; one-click / auto (money) ALWAYS the owner's yes.
 - 18 Dec: owner: "it must mark Globex and Tokyo IB … I want this properly" → `marks` block (SB-4 §7a.2). Lesson: a level
   the video names must show on the chart WITH ITS NAME, and P1 is checked on real days (winter + summer) before saying live.
+- 19 Dec: owner: "We will not have NQ; we will test strategy on our data gold silver etc" — no Nasdaq market, no outside
+  reference history; P4 fidelity counts only video examples that fall on our markets and dates (SB-4 §7e).
 - Open: paper → live gate (30 paper trades within the backtest range?).
 
 **Why:** one general builder scales to many strategies and users; per-video blocks dead-ended.

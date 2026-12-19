@@ -274,8 +274,9 @@ and widening the stop shrinks it. Her example days carry no dates in the video: 
   60; the Telegram note adds the fidelity line.
 - **First real runs (19 Dec):** draft 11's 7 examples are all **NQ / MNQ (Nasdaq futures) Oct–Nov 2024**; the TLM
   video's 6 are **XAUUSD Sep 2023**. Our data: CoinDCX gold / silver / crude / natgas from Jan–Mar 2026, NIFTY — so
-  **no example of either video can be placed: fidelity unknown.** Placing them needs a reference history (older gold,
-  Nasdaq) — an owner decision (no-vendor-mixing rule: backtests stay on the canonical series).
+  **no example of either video can be placed: fidelity unknown.** Owner decision 19 Dec 2026: "We will not have NQ; we will test strategies on our data, gold, silver etc" — no
+  Nasdaq market and no outside history; such examples stay "not placed" and fidelity counts only examples on our data.
+  LIVE 19 Dec 14:03 IST.
 
 ## 7d · The Mark Library + P1 pending list (19 Dec 2026, owner "as we have universal session, we must have a library of indicators, structure etc … make project thumb rule")
 
