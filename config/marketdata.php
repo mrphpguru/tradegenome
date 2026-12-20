@@ -406,12 +406,11 @@ return [
     |--------------------------------------------------------------------------
     | IV + greeks are NOT stored; they are recomputed from captured option LTPs + the
     | front-future reference, so a re-tuned rate/model re-derives historical captures
-    | cleanly. risk_free_rate is the India T-bill ballpark (tune as needed). expiry_close
+    | cleanly. The rate and the maths are the option library's (config/option_rules.json › pricing, Black76). expiry_close
     | resolves an expiry DATE to the session-close instant per exchange segment (IST), which
     | sets the time-to-expiry; commodities settle late, indices at 15:30.
     */
     'greeks' => [
-        'risk_free_rate' => (float) env('MARKETDATA_RISK_FREE_RATE', 0.065),
         'min_year_fraction' => 1e-5,
         'expiry_close' => [
             'nse_fo' => '15:30',

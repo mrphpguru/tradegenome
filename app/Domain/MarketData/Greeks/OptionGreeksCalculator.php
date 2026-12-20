@@ -13,11 +13,11 @@ use Illuminate\Support\Collection;
  * Derives IV + greeks for a captured option chain on read (MSC / strategy-lab greek layer).
  * Uses the capture's front-future LTP as the Black-76 underlying and its instant as "now", so
  * historical captures re-derive identically — the basis for greek-based strategy backtests.
- * Rate, dividend and per-exchange expiry close times come from config('marketdata.greeks').
+ * The maths and the rate are THE option library's (Black76, config/option_rules.json › pricing); per-exchange expiry
+ * close times come from config('marketdata.greeks').
  */
 final class OptionGreeksCalculator
 {
-    public function __construct(private readonly ImpliedVolatilitySolver $solver) {}
 
     /**
      * One leg → its greeks, or null if the inputs can't yield a real IV.
@@ -32,10 +32,10 @@ final class OptionGreeksCalculator
         CarbonImmutable $capturedAt,
         CarbonImmutable $expiry,
     ): ?OptionGreeks {
-        $r = (float) config('marketdata.greeks.risk_free_rate', 0.065);
+        $r = Black76::rate();  // THE library rate (config/option_rules.json › pricing), as Sentinel
         $t = $this->yearsTo($capturedAt, $expiry);
 
-        $iv = $this->solver->solve($type, $marketPrice, $future, $strike, $t, $r);
+        $iv = Black76::impliedVol($marketPrice, $future, $strike, $t, $type === 'CE', $r);
         if ($iv === null) {
             return null;
         }

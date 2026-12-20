@@ -5,7 +5,7 @@ namespace App\Domain\MarketData\Services;
 use App\Domain\MarketData\DTOs\ChainGridRow;
 use App\Domain\MarketData\DTOs\ChainGridView;
 use App\Domain\MarketData\Models\OptionChainCapture;
-use App\Domain\MarketData\Support\Black76;
+use App\Domain\MarketData\Greeks\Black76;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 

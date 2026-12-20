@@ -32,10 +32,11 @@
   {"id": "intraday", "name": "Intraday captures", "words": "", "about": "The live chain captures (Kotak, then SmartAPI), NIFTY's nearest weeklies from 12 Jun 2026, bid / ask from 7 Aug 2026, monthly / quarterly from 8 Dec 2026; a leg's price at most 10 minutes old (options/history.py)."},
   {"id": "daily_close", "name": "NSE daily closes", "words": "Priced at NSE's daily closing prices.", "about": "NSE bhavcopy, every expiry from Aug 2021; only at the 15:30 close, for rules that act once a day at the close."}
  ],
+ "pricing": {"model": "black76", "rate": 0.065, "iv_low": 0.0001, "iv_high": 5.0, "iv_steps": 60,
+  "about": "THE option maths settings for every engine and page (owner 20 Dec 2026: 'greek calculator must be universal'): Black-76 on the future / forward, discounted at `rate`; implied volatility by bisection between iv_low and iv_high (5.0 covers expiry-day commodity spikes) in iv_steps halvings; theta per calendar day, vega per 1 volatility point. One calculator per language, proved equal by tests: Sentinel options/pricing.py, Laravel App\\Domain\\MarketData\\Greeks\\Black76, pages resources/js/option-payoff.js. Greeks are estimates from stored prices, never broker truth."},
  "fills": {
   "about": "Backtest / replay fills (never a made-up premium): buy at the ask, sell at the bid where a stored quote has them (from 7 Aug 2026); otherwise the last price moved against us by slip_points. Paper fills cross the live bid / ask the same way. The verdict says which one it used.",
   "with_bid_ask": "cross",
-  "slip_points": {"nifty": {"sell": 2.0, "buy": 0.5}, "default": {"sell": 1.0, "buy": 0.5}},
-  "rate": 0.065
+  "slip_points": {"nifty": {"sell": 2.0, "buy": 0.5}, "default": {"sell": 1.0, "buy": 0.5}}
  }
 }

@@ -205,3 +205,42 @@ def test_js_payoff_matches_python():
         assert math.isclose(px, pricing.b76(24500, 24600, 0.02, 0.15, True), rel_tol=1e-12)
         g2 = pricing.greeks(24500, 24400, 0.05, 0.2, False)
         assert all(math.isclose(g1[k], g2[k], rel_tol=1e-9, abs_tol=1e-12) for k in g2)
+
+
+GRID = [(f, k, t, v, c) for f in (24500.0, 4200.0) for k in (0.9, 1.0, 1.07) for t in (0.002, 0.05, 0.6)
+        for v in (0.08, 0.2, 0.9) for c in (True, False)]
+
+
+@pytest.mark.skipif(shutil.which("php") is None or not (REPO / "vendor" / "autoload.php").exists(), reason="php / vendor missing")
+def test_one_greek_calculator_php_equals_python():
+    """Owner 20 Dec 2026: "greek calculator must be universal". Laravel's Black76 (chain pages, structure read model)
+    gives Sentinel's numbers: price, implied volatility, delta, display Greeks, with the library's rate."""
+    xs = [[f, f * k, t, v, c] for f, k, t, v, c in GRID]
+    code = (BOOT + "use App\\Domain\\MarketData\\Greeks\\Black76 as B; $xs = json_decode(stream_get_contents(STDIN), true);"
+            "echo json_encode(['rate' => B::rate(), 'rows' => array_map(function ($x) { [$f, $k, $t, $v, $c] = $x; $p = B::price($f, $k, $t, $v, $c);"
+            " return [$p, B::impliedVol($p, $f, $k, $t, $c), B::delta($f, $k, $t, $v, $c), B::greeks($f, $k, $t, $v, $c)]; }, $xs)]);")
+    got = json.loads(subprocess.run(["php", "-r", code], input=json.dumps(xs), capture_output=True, text=True, check=True, cwd=REPO).stdout)
+    assert got["rate"] == pricing.R
+    for (f, k, t, v, c), (p, iv, d, g) in zip(xs, got["rows"]):
+        want = pricing.b76(f, k, t, v, c)
+        assert math.isclose(p, want, rel_tol=1e-11, abs_tol=1e-9)
+        wiv = pricing.implied(f, k, t, want, c)
+        assert (iv is None) == (wiv is None) and (iv is None or math.isclose(iv, wiv, rel_tol=1e-9, abs_tol=1e-9)), (f, k, t, v, c)
+        assert math.isclose(d, pricing.delta(f, k, t, v, c), rel_tol=1e-11, abs_tol=1e-12)
+        wg = pricing.greeks(f, k, t, v, c)
+        assert all(math.isclose(g[x], wg[x], rel_tol=1e-9, abs_tol=1e-9) for x in wg)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node missing")
+def test_one_greek_calculator_js_equals_python_and_uses_the_library_rate():
+    xs = [[f, f * k, t, v, c] for f, k, t, v, c in GRID]
+    js = ("import * as P from './resources/js/option-payoff.js'; const fs = await import('node:fs');"
+          "const xs = JSON.parse(fs.readFileSync(0, 'utf8'));"
+          "console.log(JSON.stringify({rate: P.R, rows: xs.map(([f, k, t, v, c]) => [P.b76(f, k, t, v, c), P.greeks(f, k, t, v, c)])}));")
+    got = json.loads(subprocess.run(["node", "--input-type=module", "-e", js], input=json.dumps(xs), capture_output=True, text=True,
+                                    check=True, cwd=REPO).stdout)
+    assert got["rate"] == pricing.R
+    for (f, k, t, v, c), (p, g) in zip(xs, got["rows"]):
+        assert math.isclose(p, pricing.b76(f, k, t, v, c), rel_tol=1e-11, abs_tol=1e-9)
+        wg = pricing.greeks(f, k, t, v, c)
+        assert all(math.isclose(g[x], wg[x], rel_tol=1e-9, abs_tol=1e-9) for x in wg)

@@ -61,6 +61,8 @@ Several bots and Claude accounts work in this repo, on several machines. Nobody 
 at 100% (`php artisan market:health-json` in the T40 live checkout, read-only) and fix what is short first.
 **End:** add a dated line to `docs/TODO.md`, update `docs/task.md` (and `docs/PROGRESS.md` if the big picture
 changed), commit and push to `main`. Unpushed work does not exist for the other sessions.
+**Every piece of work (owner, 20 Dec 2026):** update the shared memory (`docs/memory/`) in the same commit, for every
+agent: memory `feedback-update-memory-every-work`.
 
 **Always ask first:** strategy-rule / alert-threshold changes, real-money or broker-order actions, deleting data
 not proven intact elsewhere, anything outside the agreed plan (standing go-ahead of 23 Nov covers the plan).
@@ -101,6 +103,7 @@ These rules are enforced by tests. Breaking them fails CI.
 
 **Library first (THUMB RULE, owner 20 Dec 2026)**:
 - **One builder, one engine; every reusable piece (sessions, marks, option strike / expiry rules, position templates, pricing, charges, rule blocks) is built in its library first, then used** — catalog + one calculator + a Laravel reader. SC-1 R19, plan + mockup 119.
+- **One Greeks calculator (owner 20 Dec 2026):** option price / IV / delta / Greeks only from `options/pricing.py` (Sentinel), `MarketData\Greeks\Black76` (Laravel) and `resources/js/option-payoff.js` (pages), settings in `config/option_rules.json › pricing`, kept equal by a cross-language test.
 
 **General**:
 - **Every UI change follows `docs/DESIGN_SYSTEM.md`** — tokens only (no raw colours/sizes in a page), shared components, layout by space never by device, visual tests at the four widths, owner-approved mockup first.

@@ -24,7 +24,7 @@ function erf(x) {
     for (let i = 1; i < 200; i++) {
         const k = i / 2;
         d = a + k * d;
-        d = d === 0 ? 1e-300 : 1 / d;
+        d = 1 / (d === 0 ? 1e-300 : d);
         c = a + k / c;
         if (c === 0) c = 1e-300;
         const delta = c * d;

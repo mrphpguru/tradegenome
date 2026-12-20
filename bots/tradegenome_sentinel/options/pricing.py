@@ -14,7 +14,9 @@ from functools import lru_cache
 from pathlib import Path
 
 RULES = Path(__file__).resolve().parents[3] / "config" / "option_rules.json"
-R = 0.065
+_P = json.loads(RULES.read_text(encoding="utf-8"))["pricing"]  # THE settings (rate, volatility bounds), shared with PHP / JS
+R = float(_P["rate"])
+IV_LOW, IV_HIGH, IV_STEPS = float(_P["iv_low"]), float(_P["iv_high"]), int(_P["iv_steps"])
 
 
 def _n(x: float) -> float:
@@ -35,10 +37,12 @@ def b76(f: float, k: float, t: float, v: float, call: bool) -> float:
 
 
 def implied(f: float, k: float, t: float, px: float, call: bool) -> float | None:
-    lo, hi = 1e-4, 3.0
+    if px <= 0 or f <= 0 or k <= 0 or t <= 0:
+        return None
+    lo, hi = IV_LOW, IV_HIGH
     if px <= b76(f, k, t, lo, call) or px >= b76(f, k, t, hi, call):
         return None
-    for _ in range(60):
+    for _ in range(IV_STEPS):
         m = (lo + hi) / 2
         if b76(f, k, t, m, call) < px:
             lo = m
