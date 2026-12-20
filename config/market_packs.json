@@ -1,47 +1,222 @@
 {
   "version": "packs-1",
   "about": "THE market packs library (SC-1 R19 library first; owner 20 Dec 2026: one builder, a different view per market). The builder's first screen: one card per pack, then that pack's assets, what can be traded on each and its timeframes. A pack holds no strategy code: market ids are the rule vocabulary's (contracts/strategy_vocabulary.json), hours come from config/sessions.json (session_venue), charges from config/option_charges.json, options from config/option_underlyings.json. Read by App\\Domain\\StrategyCompiler\\Blocks\\MarketPacks (MarketPacksTest checks every built asset against those owners). A missing asset is added HERE first. status: built | planned.",
-  "timeframes": ["5m", "15m", "1h", "1d"],
+  "timeframes": [
+    "5m",
+    "15m",
+    "1h",
+    "1d"
+  ],
   "default_tf": "15m",
   "trades": {
-    "options": {"name": "Options", "words": "Option legs: calls, puts, spreads, straddles", "needs_underlying": true},
-    "futures": {"name": "Futures", "words": "The chart's own trade, with the market's futures costs"},
-    "perpetual": {"name": "Perpetual futures", "words": "USDT perpetual on CoinDCX, the chart's own trade"}
+    "options": {
+      "name": "Options",
+      "words": "Option legs: calls, puts, spreads, straddles",
+      "needs_underlying": true
+    },
+    "futures": {
+      "name": "Futures",
+      "words": "The chart's own trade, with the market's futures costs"
+    },
+    "perpetual": {
+      "name": "Perpetual futures",
+      "words": "USDT perpetual on CoinDCX, the chart's own trade"
+    },
+    "hybrid": {
+      "name": "Hybrid",
+      "words": "A future with option hedges: buy or sell the future, protect it with options (protective put, covered call, collar)",
+      "needs_underlying": true
+    }
   },
   "packs": [
     {
-      "id": "nse", "name": "NSE", "tag": "India", "words": "NIFTY, BANKNIFTY and stocks: options and futures",
-      "tz": "Asia/Kolkata", "days": ["mon", "tue", "wed", "thu", "fri"], "session_venue": "nse",
-      "private": true, "status": "built",
+      "id": "nse",
+      "name": "NSE",
+      "tag": "India",
+      "words": "NIFTY, BANKNIFTY and stocks: options and futures",
+      "tz": "Asia/Kolkata",
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri"
+      ],
+      "session_venue": "nse",
+      "private": true,
+      "status": "built",
       "assets": [
-        {"id": "nifty", "market": "nifty", "name": "NIFTY 50", "trades": ["options", "futures"], "status": "built"},
-        {"id": "banknifty", "market": null, "name": "BANKNIFTY", "trades": ["options", "futures"], "status": "planned"},
-        {"id": "stocks", "market": null, "name": "Stocks", "trades": ["options", "futures"], "status": "planned"}
+        {
+          "id": "nifty",
+          "market": "nifty",
+          "name": "NIFTY 50",
+          "trades": [
+            "options",
+            "futures",
+            "hybrid"
+          ],
+          "status": "built"
+        },
+        {
+          "id": "banknifty",
+          "market": null,
+          "name": "BANKNIFTY",
+          "trades": [
+            "options",
+            "futures",
+            "hybrid"
+          ],
+          "status": "planned"
+        },
+        {
+          "id": "stocks",
+          "market": null,
+          "name": "Stocks",
+          "trades": [
+            "options",
+            "futures",
+            "hybrid"
+          ],
+          "status": "planned"
+        }
       ]
     },
     {
-      "id": "mcx", "name": "MCX", "tag": "Commodity", "words": "Gold, silver, crude oil and natural gas",
-      "tz": "Asia/Kolkata", "days": ["mon", "tue", "wed", "thu", "fri"], "session_venue": "mcx",
-      "private": true, "status": "planned",
+      "id": "mcx",
+      "name": "MCX",
+      "tag": "Commodity",
+      "words": "Gold, silver, crude oil and natural gas",
+      "tz": "Asia/Kolkata",
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri"
+      ],
+      "session_venue": "mcx",
+      "private": true,
+      "status": "planned",
       "planned_why": "Prices and charges are collected; the test engine does not read MCX yet.",
       "assets": [
-        {"id": "mcx_gold", "market": null, "name": "Gold", "trades": ["futures", "options"], "status": "planned"},
-        {"id": "mcx_silver", "market": null, "name": "Silver", "trades": ["futures", "options"], "status": "planned"},
-        {"id": "mcx_crude", "market": null, "name": "Crude oil", "trades": ["futures", "options"], "status": "planned"},
-        {"id": "mcx_natgas", "market": null, "name": "Natural gas", "trades": ["futures", "options"], "status": "planned"}
+        {
+          "id": "mcx_gold",
+          "market": null,
+          "name": "Gold",
+          "trades": [
+            "options",
+            "futures",
+            "hybrid"
+          ],
+          "status": "planned"
+        },
+        {
+          "id": "mcx_silver",
+          "market": null,
+          "name": "Silver",
+          "trades": [
+            "options",
+            "futures",
+            "hybrid"
+          ],
+          "status": "planned"
+        },
+        {
+          "id": "mcx_crude",
+          "market": null,
+          "name": "Crude oil",
+          "trades": [
+            "options",
+            "futures",
+            "hybrid"
+          ],
+          "status": "planned"
+        },
+        {
+          "id": "mcx_natgas",
+          "market": null,
+          "name": "Natural gas",
+          "trades": [
+            "options",
+            "futures",
+            "hybrid"
+          ],
+          "status": "planned"
+        }
       ]
     },
     {
-      "id": "crypto", "name": "Crypto", "tag": "CoinDCX", "words": "Gold, silver, crude, natural gas, BTC and ETH perpetuals",
-      "tz": "Europe/London", "days": ["mon", "tue", "wed", "thu", "fri"], "session_venue": "cme", "hours_words": "Trades around the clock; tests skip weekends and the daily break unless you add them",
-      "private": false, "status": "built",
+      "id": "crypto",
+      "name": "Crypto",
+      "tag": "CoinDCX",
+      "words": "Gold, silver, crude, natural gas, BTC and ETH perpetuals",
+      "tz": "Europe/London",
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri"
+      ],
+      "session_venue": "cme",
+      "hours_words": "Trades around the clock; tests skip weekends and the daily break unless you add them",
+      "private": false,
+      "status": "built",
       "assets": [
-        {"id": "xau", "market": "xau", "name": "Gold (XAU)", "trades": ["perpetual"], "status": "built"},
-        {"id": "xag", "market": "xag", "name": "Silver (XAG)", "trades": ["perpetual"], "status": "built"},
-        {"id": "cl", "market": "cl", "name": "Crude oil", "trades": ["perpetual"], "status": "built"},
-        {"id": "ng", "market": "ng", "name": "Natural gas", "trades": ["perpetual"], "status": "built"},
-        {"id": "btc", "market": "btc", "name": "BTC", "trades": ["perpetual"], "status": "planned"},
-        {"id": "eth", "market": "eth", "name": "ETH", "trades": ["perpetual"], "status": "planned"}
+        {
+          "id": "xau",
+          "market": "xau",
+          "name": "Gold (XAU)",
+          "trades": [
+            "perpetual"
+          ],
+          "status": "built"
+        },
+        {
+          "id": "xag",
+          "market": "xag",
+          "name": "Silver (XAG)",
+          "trades": [
+            "perpetual"
+          ],
+          "status": "built"
+        },
+        {
+          "id": "cl",
+          "market": "cl",
+          "name": "Crude oil",
+          "trades": [
+            "perpetual"
+          ],
+          "status": "built"
+        },
+        {
+          "id": "ng",
+          "market": "ng",
+          "name": "Natural gas",
+          "trades": [
+            "perpetual"
+          ],
+          "status": "built"
+        },
+        {
+          "id": "btc",
+          "market": "btc",
+          "name": "BTC",
+          "trades": [
+            "perpetual"
+          ],
+          "status": "planned"
+        },
+        {
+          "id": "eth",
+          "market": "eth",
+          "name": "ETH",
+          "trades": [
+            "perpetual"
+          ],
+          "status": "planned"
+        }
       ]
     }
   ]

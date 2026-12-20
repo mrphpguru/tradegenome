@@ -25,11 +25,15 @@
         <div class="space-y-4 px-5 py-4">
             <div class="space-y-1.5">
                 <p class="{{ $lbl }}">Start from a template <span class="{{ $tag }}">from the library</span></p>
-                <div class="flex flex-wrap gap-1.5" role="group" aria-label="Templates">
-                    @foreach ($optionTemplates as $t)
-                        <button type="button" class="tg-bpick" aria-pressed="{{ ($pos['template'] ?? null) === $t['id'] ? 'true' : 'false' }}" wire:click="useTemplate('{{ $t['id'] }}')">{{ $t['name'] }}</button>
-                    @endforeach
-                </div>
+                @foreach (['options' => 'Options', 'hybrid' => 'Hybrid: a future with option hedges'] as $grp => $grpName)
+                    <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="{{ $grpName }} templates">
+                        <span class="w-full text-xs text-slate-500">{{ $grpName }}</span>
+                        @foreach ($optionTemplates as $t)
+                            @continue(($t['group'] ?? 'options') !== $grp)
+                            <button type="button" class="tg-bpick" aria-pressed="{{ ($pos['template'] ?? null) === $t['id'] ? 'true' : 'false' }}" wire:click="useTemplate('{{ $t['id'] }}')">{{ $t['name'] }}</button>
+                        @endforeach
+                    </div>
+                @endforeach
             </div>
 
             <div class="space-y-2" role="list" aria-label="Legs">

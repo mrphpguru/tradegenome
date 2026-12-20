@@ -43,7 +43,7 @@
         <span class="text-slate-500">Market</span>
         <span class="font-semibold text-slate-900">{{ $here ? $here['pack']['name'].' · '.$here['asset']['name'] : strtoupper($ir['market'] ?? '') }}</span>
         <span class="text-slate-400" aria-hidden="true">·</span>
-        <span class="text-slate-700">{{ ($ir['position']['instrument'] ?? null) === 'options' ? 'Options' : ($here && in_array('perpetual', $here['asset']['trades'], true) ? 'Perpetual futures' : 'Futures') }}</span>
+        <span class="text-slate-700">{{ ['options' => 'Options', 'hybrid' => 'Hybrid (future + options)'][\App\Livewire\Admin\StrategyBuilder::tradeOf($ir)] ?? ($here && in_array('perpetual', $here['asset']['trades'], true) ? 'Perpetual futures' : 'Futures') }}</span>
         <span class="text-slate-400" aria-hidden="true">·</span>
         <span class="font-mono text-slate-700">{{ strtoupper($ir['tf'] ?? '') }}</span>
         <button type="button" class="{{ $btn }} ml-auto" wire:click="changeMarket"

@@ -145,15 +145,26 @@ class StrategyBuilder extends Component
         if ($name !== '' || ($this->ir['name'] ?? '') === '') {
             $this->ir['name'] = $name !== '' ? $name : $this->autoName();
         }
-        if ($this->pickTrade === 'options') {
-            if (! $same || ($this->ir['position']['instrument'] ?? null) !== 'options') {
-                $this->useTemplate('buy_one');
+        if (in_array($this->pickTrade, ['options', 'hybrid'], true)) {
+            if (! $same || $this->tradeOf($this->ir) !== $this->pickTrade) {
+                $this->useTemplate($this->pickTrade === 'hybrid' ? 'future_protective_put' : 'buy_one');
             }
         } else {
             $this->tradeChart();
         }
         $this->normalize();
         $this->stage = 'build';
+    }
+
+    /** 'options' (option legs only), 'hybrid' (a future with option legs) or null (the chart's own trade). */
+    public static function tradeOf(array $ir): ?string
+    {
+        if (($ir['position']['instrument'] ?? null) !== 'options') {
+            return null;
+        }
+        $kinds = array_column($ir['position']['legs'] ?? [], 'kind');
+
+        return in_array('FUT', $kinds, true) && count(array_diff($kinds, ['FUT'])) > 0 ? 'hybrid' : 'options';
     }
 
     /** Back to the market screen, on the rule's own pack and asset. */
@@ -164,7 +175,8 @@ class StrategyBuilder extends Component
             $this->pickPack = $of['pack']['id'];
             $this->pickAsset = $of['asset']['id'];
             $chart = array_values(array_diff($of['asset']['trades'], ['options']));
-            $this->pickTrade = ($this->ir['position']['instrument'] ?? null) === 'options' ? 'options' : ($chart[0] ?? $of['asset']['trades'][0]);
+            $this->pickTrade = $this->tradeOf($this->ir) ?? ($chart[0] ?? $of['asset']['trades'][0]);
+            $this->pickTrade = in_array($this->pickTrade, $of['asset']['trades'], true) ? $this->pickTrade : $of['asset']['trades'][0];
             $this->pickTf = in_array($this->ir['tf'] ?? '', MarketPacks::timeframes(), true) ? $this->ir['tf'] : MarketPacks::defaultTf();
         }
         $this->pickName = (string) ($this->ir['name'] ?? '');

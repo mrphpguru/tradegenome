@@ -1,31 +1,380 @@
 {
- "version": "pos-1",
- "about": "THE position templates library (SC-1 R19, owner 20 Dec 2026; mockup 119 chips). A template is legs written only with rule ids from config/option_rules.json, so every template is testable on any day. 'follow': 'signal' legs take the call on an up signal and the put on a down signal; 'fixed' legs keep their type. Read by options/catalog.py and OptionCatalog.php. A missing template is added HERE first.",
- "templates": [
-  {"id": "buy_one", "name": "Buy one option", "legs": [
-   {"side": "buy", "kind": "signal", "strike": {"rule": "atm", "n": 0}, "expiry": {"rule": "week", "n": 0}, "lots": 1}]},
-  {"id": "short_straddle", "name": "Short straddle", "legs": [
-   {"side": "sell", "kind": "CE", "strike": {"rule": "atm", "n": 0}, "expiry": {"rule": "week", "n": 0}, "lots": 1},
-   {"side": "sell", "kind": "PE", "strike": {"rule": "atm", "n": 0}, "expiry": {"rule": "week", "n": 0}, "lots": 1}]},
-  {"id": "short_strangle", "name": "Short strangle", "legs": [
-   {"side": "sell", "kind": "CE", "strike": {"rule": "atm", "n": 4}, "expiry": {"rule": "week", "n": 0}, "lots": 1},
-   {"side": "sell", "kind": "PE", "strike": {"rule": "atm", "n": -4}, "expiry": {"rule": "week", "n": 0}, "lots": 1}]},
-  {"id": "bull_call_spread", "name": "Bull call spread", "legs": [
-   {"side": "buy", "kind": "CE", "strike": {"rule": "atm", "n": 0}, "expiry": {"rule": "week", "n": 0}, "lots": 1},
-   {"side": "sell", "kind": "CE", "strike": {"rule": "atm", "n": 4}, "expiry": {"rule": "week", "n": 0}, "lots": 1}]},
-  {"id": "bear_put_spread", "name": "Bear put spread", "legs": [
-   {"side": "buy", "kind": "PE", "strike": {"rule": "atm", "n": 0}, "expiry": {"rule": "week", "n": 0}, "lots": 1},
-   {"side": "sell", "kind": "PE", "strike": {"rule": "atm", "n": -4}, "expiry": {"rule": "week", "n": 0}, "lots": 1}]},
-  {"id": "iron_condor", "name": "Iron condor", "legs": [
-   {"side": "buy", "kind": "PE", "strike": {"rule": "atm", "n": -8}, "expiry": {"rule": "week", "n": 0}, "lots": 1},
-   {"side": "sell", "kind": "PE", "strike": {"rule": "atm", "n": -4}, "expiry": {"rule": "week", "n": 0}, "lots": 1},
-   {"side": "sell", "kind": "CE", "strike": {"rule": "atm", "n": 4}, "expiry": {"rule": "week", "n": 0}, "lots": 1},
-   {"side": "buy", "kind": "CE", "strike": {"rule": "atm", "n": 8}, "expiry": {"rule": "week", "n": 0}, "lots": 1}]},
-  {"id": "sell_with_hedge", "name": "Sell with hedge", "legs": [
-   {"side": "sell", "kind": "signal_opposite", "strike": {"rule": "delta", "delta": 0.3}, "expiry": {"rule": "month", "n": 0}, "lots": 1},
-   {"side": "buy", "kind": "signal_opposite", "strike": {"rule": "from_leg", "leg": 1, "points": 500}, "expiry": {"rule": "month", "n": 0}, "lots": 1}]},
-  {"id": "covered_call", "name": "Future with a covered call", "legs": [
-   {"side": "buy", "kind": "FUT", "expiry": {"rule": "month", "n": 0}, "lots": 1},
-   {"side": "sell", "kind": "CE", "strike": {"rule": "atm", "n": 4}, "expiry": {"rule": "month", "n": 0}, "lots": 1}]}
- ]
+  "version": "pos-1",
+  "about": "THE position templates library (SC-1 R19, owner 20 Dec 2026; mockup 119 chips). A template is legs written only with rule ids from config/option_rules.json, so every template is testable on any day. 'follow': 'signal' legs take the call on an up signal and the put on a down signal; 'fixed' legs keep their type. Read by options/catalog.py and OptionCatalog.php. 'group': options (option legs only) or hybrid (a future with option hedges, owner 20 Dec 2026); the builder shows the group the chosen trade needs. A missing template is added HERE first.",
+  "templates": [
+    {
+      "id": "buy_one",
+      "name": "Buy one option",
+      "legs": [
+        {
+          "side": "buy",
+          "kind": "signal",
+          "strike": {
+            "rule": "atm",
+            "n": 0
+          },
+          "expiry": {
+            "rule": "week",
+            "n": 0
+          },
+          "lots": 1
+        }
+      ],
+      "group": "options"
+    },
+    {
+      "id": "short_straddle",
+      "name": "Short straddle",
+      "legs": [
+        {
+          "side": "sell",
+          "kind": "CE",
+          "strike": {
+            "rule": "atm",
+            "n": 0
+          },
+          "expiry": {
+            "rule": "week",
+            "n": 0
+          },
+          "lots": 1
+        },
+        {
+          "side": "sell",
+          "kind": "PE",
+          "strike": {
+            "rule": "atm",
+            "n": 0
+          },
+          "expiry": {
+            "rule": "week",
+            "n": 0
+          },
+          "lots": 1
+        }
+      ],
+      "group": "options"
+    },
+    {
+      "id": "short_strangle",
+      "name": "Short strangle",
+      "legs": [
+        {
+          "side": "sell",
+          "kind": "CE",
+          "strike": {
+            "rule": "atm",
+            "n": 4
+          },
+          "expiry": {
+            "rule": "week",
+            "n": 0
+          },
+          "lots": 1
+        },
+        {
+          "side": "sell",
+          "kind": "PE",
+          "strike": {
+            "rule": "atm",
+            "n": -4
+          },
+          "expiry": {
+            "rule": "week",
+            "n": 0
+          },
+          "lots": 1
+        }
+      ],
+      "group": "options"
+    },
+    {
+      "id": "bull_call_spread",
+      "name": "Bull call spread",
+      "legs": [
+        {
+          "side": "buy",
+          "kind": "CE",
+          "strike": {
+            "rule": "atm",
+            "n": 0
+          },
+          "expiry": {
+            "rule": "week",
+            "n": 0
+          },
+          "lots": 1
+        },
+        {
+          "side": "sell",
+          "kind": "CE",
+          "strike": {
+            "rule": "atm",
+            "n": 4
+          },
+          "expiry": {
+            "rule": "week",
+            "n": 0
+          },
+          "lots": 1
+        }
+      ],
+      "group": "options"
+    },
+    {
+      "id": "bear_put_spread",
+      "name": "Bear put spread",
+      "legs": [
+        {
+          "side": "buy",
+          "kind": "PE",
+          "strike": {
+            "rule": "atm",
+            "n": 0
+          },
+          "expiry": {
+            "rule": "week",
+            "n": 0
+          },
+          "lots": 1
+        },
+        {
+          "side": "sell",
+          "kind": "PE",
+          "strike": {
+            "rule": "atm",
+            "n": -4
+          },
+          "expiry": {
+            "rule": "week",
+            "n": 0
+          },
+          "lots": 1
+        }
+      ],
+      "group": "options"
+    },
+    {
+      "id": "iron_condor",
+      "name": "Iron condor",
+      "legs": [
+        {
+          "side": "buy",
+          "kind": "PE",
+          "strike": {
+            "rule": "atm",
+            "n": -8
+          },
+          "expiry": {
+            "rule": "week",
+            "n": 0
+          },
+          "lots": 1
+        },
+        {
+          "side": "sell",
+          "kind": "PE",
+          "strike": {
+            "rule": "atm",
+            "n": -4
+          },
+          "expiry": {
+            "rule": "week",
+            "n": 0
+          },
+          "lots": 1
+        },
+        {
+          "side": "sell",
+          "kind": "CE",
+          "strike": {
+            "rule": "atm",
+            "n": 4
+          },
+          "expiry": {
+            "rule": "week",
+            "n": 0
+          },
+          "lots": 1
+        },
+        {
+          "side": "buy",
+          "kind": "CE",
+          "strike": {
+            "rule": "atm",
+            "n": 8
+          },
+          "expiry": {
+            "rule": "week",
+            "n": 0
+          },
+          "lots": 1
+        }
+      ],
+      "group": "options"
+    },
+    {
+      "id": "sell_with_hedge",
+      "name": "Sell with hedge",
+      "legs": [
+        {
+          "side": "sell",
+          "kind": "signal_opposite",
+          "strike": {
+            "rule": "delta",
+            "delta": 0.3
+          },
+          "expiry": {
+            "rule": "month",
+            "n": 0
+          },
+          "lots": 1
+        },
+        {
+          "side": "buy",
+          "kind": "signal_opposite",
+          "strike": {
+            "rule": "from_leg",
+            "leg": 1,
+            "points": 500
+          },
+          "expiry": {
+            "rule": "month",
+            "n": 0
+          },
+          "lots": 1
+        }
+      ],
+      "group": "options"
+    },
+    {
+      "id": "future_protective_put",
+      "name": "Buy future + put hedge",
+      "group": "hybrid",
+      "legs": [
+        {
+          "side": "buy",
+          "kind": "FUT",
+          "expiry": {
+            "rule": "month",
+            "n": 0
+          },
+          "lots": 1
+        },
+        {
+          "side": "buy",
+          "kind": "PE",
+          "strike": {
+            "rule": "atm",
+            "n": -2
+          },
+          "expiry": {
+            "rule": "month",
+            "n": 0
+          },
+          "lots": 1
+        }
+      ]
+    },
+    {
+      "id": "future_protective_call",
+      "name": "Sell future + call hedge",
+      "group": "hybrid",
+      "legs": [
+        {
+          "side": "sell",
+          "kind": "FUT",
+          "expiry": {
+            "rule": "month",
+            "n": 0
+          },
+          "lots": 1
+        },
+        {
+          "side": "buy",
+          "kind": "CE",
+          "strike": {
+            "rule": "atm",
+            "n": 2
+          },
+          "expiry": {
+            "rule": "month",
+            "n": 0
+          },
+          "lots": 1
+        }
+      ]
+    },
+    {
+      "id": "covered_call",
+      "name": "Future with a covered call",
+      "legs": [
+        {
+          "side": "buy",
+          "kind": "FUT",
+          "expiry": {
+            "rule": "month",
+            "n": 0
+          },
+          "lots": 1
+        },
+        {
+          "side": "sell",
+          "kind": "CE",
+          "strike": {
+            "rule": "atm",
+            "n": 4
+          },
+          "expiry": {
+            "rule": "month",
+            "n": 0
+          },
+          "lots": 1
+        }
+      ],
+      "group": "hybrid"
+    },
+    {
+      "id": "collar",
+      "name": "Collar (future, put and call)",
+      "group": "hybrid",
+      "legs": [
+        {
+          "side": "buy",
+          "kind": "FUT",
+          "expiry": {
+            "rule": "month",
+            "n": 0
+          },
+          "lots": 1
+        },
+        {
+          "side": "buy",
+          "kind": "PE",
+          "strike": {
+            "rule": "atm",
+            "n": -2
+          },
+          "expiry": {
+            "rule": "month",
+            "n": 0
+          },
+          "lots": 1
+        },
+        {
+          "side": "sell",
+          "kind": "CE",
+          "strike": {
+            "rule": "atm",
+            "n": 4
+          },
+          "expiry": {
+            "rule": "month",
+            "n": 0
+          },
+          "lots": 1
+        }
+      ]
+    }
+  ]
 }

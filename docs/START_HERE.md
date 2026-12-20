@@ -55,7 +55,9 @@ Builder FIRST SCREEN (owner 20 Dec "build it first screen", no mockup, his photo
 asset, what you trade, timeframe, optional name → the builder for that market. Library `config/market_packs.json` (packs,
 assets built / planned, trades, timeframes; hours from sessions.json) read by `StrategyCompiler\Blocks\MarketPacks`; partial
 `livewire/admin/partials/builder-market`; "Change market" goes back (steps stay, legs restart). A missing asset goes into
-market_packs.json first. MCX shows as Coming until the engine reads MCX.
+market_packs.json first. MCX shows as Coming until the engine reads MCX. Trades per asset: options, futures, hybrid
+(owner 20 Dec: a future hedged with options; templates with group 'hybrid' in config/positions.json: future + put / call
+hedge, covered call, collar), NSE and MCX alike.
 Builder page: owner 20 Dec "very complicated and totally differ from mockup"; side-by-side list in
 /mnt/project-files/multi-leg/compare/; rebuild to mockup 119 waits for his yes.
 Use these, never a copy (SC-1 R19):
