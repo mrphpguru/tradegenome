@@ -1,0 +1,94 @@
+{
+ "ir_version": 2,
+ "vocabulary_version": 1,
+ "key": "straddle920",
+ "name": "09:20 straddle",
+ "market": "nifty",
+ "tf": "5m",
+ "tz": "Asia/Kolkata",
+ "days": [
+  "mon",
+  "tue",
+  "wed",
+  "thu",
+  "fri"
+ ],
+ "max_trades_per_day": 1,
+ "side": "both",
+ "setup": [
+  {
+   "id": "t",
+   "block": "at_time",
+   "window": {
+    "session": "nse_day"
+   },
+   "params": {
+    "after_min": 5,
+    "tf": "5m"
+   }
+  }
+ ],
+ "entry": {
+  "block": "order",
+  "params": {
+   "type": "close"
+  }
+ },
+ "stop": {
+  "block": "stop",
+  "params": {
+   "at": "none"
+  }
+ },
+ "target": {
+  "block": "target",
+  "params": {
+   "kind": "none"
+  }
+ },
+ "exit": [
+  {
+   "block": "time_exit",
+   "params": {
+    "at": "15:15"
+   }
+  }
+ ],
+ "position": {
+  "instrument": "options",
+  "underlying": "nifty",
+  "template": "short_straddle",
+  "legs": [
+   {
+    "side": "sell",
+    "kind": "CE",
+    "strike": {
+     "rule": "atm",
+     "n": 0
+    },
+    "expiry": {
+     "rule": "week",
+     "n": 0
+    },
+    "lots": 1
+   },
+   {
+    "side": "sell",
+    "kind": "PE",
+    "strike": {
+     "rule": "atm",
+     "n": 0
+    },
+    "expiry": {
+     "rule": "week",
+     "n": 0
+    },
+    "lots": 1
+   }
+  ]
+ },
+ "source": {
+  "url": "",
+  "creator": "owner (multi-leg plan, 20 Dec 2026)"
+ }
+}

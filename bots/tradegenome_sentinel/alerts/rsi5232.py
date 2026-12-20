@@ -34,7 +34,8 @@ DEFAULTS = {"on": True}
 RSI_LEN, UPPER, LOWER = 14, 52.0, 32.0
 TARGET_DELTA, STRIKE_STEP, HEDGE_GAP = 0.30, 500, 500
 ROLL_DAY, ROLL_HM = 18, (15, 15)
-LOT, R = 65, 0.065
+LOT = 65
+from bots.tradegenome_sentinel.options.pricing import R  # noqa: E402
 WARM_DAYS = 400  # calendar days of minutes read: every signal after the first ~3 weeks is the true cross (parity 172/173 vs research)
 SEARCH = 0.20  # strikes looked at: within ±20 % of the price
 HOUR_MS = 3_600_000
@@ -120,22 +121,7 @@ def side_now(bars: list[dict]) -> tuple[str | None, float | None]:
 
 # ---- expiries and the roll -----------------------------------------------------------------------------------------
 
-def monthly(expiries: list[date], y: int, m: int) -> date | None:
-    es = [e for e in expiries if e.year == y and e.month == m]
-    return max(es) if es else None
-
-
-def quarterly_after(expiries: list[date], d: date, skip: int = 0) -> date | None:
-    y, m, found = d.year, d.month, []
-    for _ in range(15):
-        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
-        if m in (3, 6, 9, 12):
-            e = monthly(expiries, y, m)
-            if e:
-                found.append(e)
-                if len(found) > skip:
-                    return found[skip]
-    return None
+from bots.tradegenome_sentinel.options.expiries import monthly, quarterly_after  # noqa: E402,F401  (SC-1 R19)
 
 
 def hedge_expiry(expiries: list[date], d: date, after_roll: bool) -> date | None:
@@ -176,35 +162,8 @@ def ist_date(ms: int) -> date:
 
 # ---- Black-76 and the strike ----------------------------------------------------------------------------------------
 
-def _n(x: float) -> float:
-    return 0.5 * (1 + math.erf(x / math.sqrt(2)))
-
-
-def b76(f: float, k: float, t: float, v: float, call: bool) -> float:
-    if v <= 0 or t <= 0:
-        return max(0.0, (f - k) if call else (k - f)) * math.exp(-R * t)
-    d1 = (math.log(f / k) + 0.5 * v * v * t) / (v * math.sqrt(t))
-    d2 = d1 - v * math.sqrt(t)
-    df = math.exp(-R * t)
-    return df * (f * _n(d1) - k * _n(d2)) if call else df * (k * _n(-d2) - f * _n(-d1))
-
-
-def implied(f: float, k: float, t: float, px: float, call: bool) -> float | None:
-    lo, hi = 1e-4, 3.0
-    if px <= b76(f, k, t, lo, call) or px >= b76(f, k, t, hi, call):
-        return None
-    for _ in range(60):
-        mid = (lo + hi) / 2
-        if b76(f, k, t, mid, call) < px:
-            lo = mid
-        else:
-            hi = mid
-    return (lo + hi) / 2
-
-
-def delta(f: float, k: float, t: float, v: float, call: bool) -> float:
-    d1 = (math.log(f / k) + 0.5 * v * v * t) / (v * math.sqrt(t))
-    return math.exp(-R * t) * (_n(d1) if call else _n(d1) - 1)
+# one owner of this maths (SC-1 R19): options/pricing.py
+from bots.tradegenome_sentinel.options.pricing import _n, b76, delta, implied  # noqa: E402,F401
 
 
 def years(now_ms: int, expiry: date) -> float:
@@ -213,28 +172,7 @@ def years(now_ms: int, expiry: date) -> float:
     return max((end.timestamp() * 1000 - now_ms) / 86_400_000, 0.5) / 365
 
 
-def mid(q: dict | None) -> float | None:
-    """A quote's fair price: the middle of bid and ask when both exist, else the last price."""
-    if not q:
-        return None
-    b, a = q.get("bid") or 0, q.get("ask") or 0
-    if b > 0 and a > 0:
-        return (b + a) / 2
-    return q.get("ltp") or None
-
-
-def forward(chain: dict[float, dict], t: float) -> float | None:
-    """The forward from put-call parity at the strike where call and put prices are closest. `chain`: strike →
-    {"CE": quote, "PE": quote}."""
-    best = None
-    for k, q in chain.items():
-        c, p = mid(q.get("CE")), mid(q.get("PE"))
-        if c and p and (best is None or abs(c - p) < best[0]):
-            best = (abs(c - p), k, c, p)
-    if best is None:
-        return None
-    _, k, c, p = best
-    return k + (c - p) * math.exp(R * t)
+from bots.tradegenome_sentinel.options.pricing import forward, mid  # noqa: E402,F401
 
 
 def choose(chain: dict[float, dict], spot: float, typ: str, t: float) -> dict | None:

@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "required": ["ir_version", "vocabulary_version", "key", "name", "market", "tf", "tz", "days", "setup", "entry", "stop", "target", "exit"],
   "properties": {
-    "ir_version": {"const": 1},
+    "ir_version": {"enum": [1, 2], "description": "1 = the rule trades its own chart; 2 = it may carry a position (option legs): multi-leg plan, SC-1 R19, owner 20 Dec 2026"},
     "vocabulary_version": {"const": 1},
     "key": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,48}$", "description": "lab strategy id, e.g. london-pullback"},
     "name": {"type": "string", "minLength": 3, "maxLength": 80},
@@ -29,7 +29,27 @@
     "stop": {"$ref": "#/$defs/block"},
     "target": {"$ref": "#/$defs/block"},
     "manage": {"type": "array", "maxItems": 4, "items": {"$ref": "#/$defs/block"}},
-    "exit": {"type": "array", "maxItems": 2, "items": {"$ref": "#/$defs/block"}}
+    "exit": {"type": "array", "maxItems": 2, "items": {"$ref": "#/$defs/block"}},
+    "position": {
+      "type": "object",
+      "description": "What the rule trades (rule format v2, owner 20 Dec 2026; mockup 119). Absent or instrument 'chart' = the chart itself (every v1 rule). instrument 'options': legs from THE option libraries (config/option_underlyings.json, config/option_rules.json, config/positions.json), checked by options/catalog.py and OptionCatalog.php with the same answers. The position opens at the signal trade's entry on the chart and closes at its exit (stop, target, time exit) or earlier by its own exits. Strikes and expiries are RULES resolved from the chain at the opening moment; no price = no trade, never a made-up premium.",
+      "additionalProperties": false,
+      "required": ["instrument"],
+      "properties": {
+        "instrument": {"enum": ["chart", "options"]},
+        "underlying": {"type": "string", "description": "an id of config/option_underlyings.json"},
+        "template": {"type": "string", "description": "the config/positions.json template it started from (information only)"},
+        "roll": {"type": "object", "required": ["rule"], "properties": {"rule": {"type": "string"}}},
+        "exits": {"type": "array", "maxItems": 4, "items": {"type": "object", "required": ["kind", "value"], "properties": {
+          "kind": {"enum": ["loss_inr", "profit_inr", "loss_pct_of_premium", "profit_pct_of_premium"]}, "value": {"type": "number", "exclusiveMinimum": 0}}}},
+        "legs": {"type": "array", "minItems": 1, "maxItems": 8, "items": {"type": "object", "additionalProperties": false, "required": ["side", "kind", "lots", "expiry"], "properties": {
+          "side": {"enum": ["buy", "sell"]},
+          "kind": {"enum": ["CE", "PE", "FUT", "signal", "signal_opposite"]},
+          "lots": {"type": "integer", "minimum": 1, "maximum": 100},
+          "strike": {"type": "object", "required": ["rule"], "description": "a rule of config/option_rules.json strikes, with its param"},
+          "expiry": {"type": "object", "required": ["rule"], "description": "a rule of config/option_rules.json expiries, with its param"}}}}
+      }
+    }
   },
   "$defs": {
     "time": {"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"},

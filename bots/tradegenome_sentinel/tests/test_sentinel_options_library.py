@@ -1,0 +1,175 @@
+"""The option libraries (SC-1 R19 library first, owner 20 Dec 2026; multi-leg plan, mockup 119): catalogs, pricing,
+strike and expiry rules, payoff, and Laravel's OptionCatalog giving the same answers as Python."""
+from __future__ import annotations
+
+import json
+import math
+import shutil
+import subprocess
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from bots.tradegenome_sentinel.options import catalog, expiries, pricing, strikes
+
+REPO = Path(__file__).resolve().parents[3]
+BOOT = ("require 'vendor/autoload.php'; $app = require 'bootstrap/app.php';"
+        "$app->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap();")
+
+
+def _chain(f: float = 24500.0, days: float = 4, iv: float = 0.14) -> dict:
+    t = days / 365
+    return {float(k): {"CE": {"ltp": pricing.b76(f, k, t, iv, True)}, "PE": {"ltp": pricing.b76(f, k, t, iv, False)}}
+            for k in range(23500, 25550, 50)}
+
+
+def test_put_call_parity_and_implied_round_trip():
+    f, k, t, v = 24500.0, 24700.0, 10 / 365, 0.15
+    c, p = pricing.b76(f, k, t, v, True), pricing.b76(f, k, t, v, False)
+    assert math.isclose(c - p, (f - k) * math.exp(-pricing.R * t), abs_tol=1e-6)
+    assert math.isclose(pricing.implied(f, k, t, c, True), v, abs_tol=1e-6)
+
+
+def test_greeks_match_finite_differences():
+    f, k, t, v = 24500.0, 24600.0, 20 / 365, 0.16
+    g = pricing.greeks(f, k, t, v, True)
+    h = 0.5
+    up, dn = pricing.b76(f + h, k, t, v, True), pricing.b76(f - h, k, t, v, True)
+    assert math.isclose(g["delta"], (up - dn) / (2 * h), abs_tol=1e-4)
+    assert math.isclose(g["vega"], (pricing.b76(f, k, t, v + 0.0005, True) - pricing.b76(f, k, t, v - 0.0005, True)) / 0.1, rel_tol=1e-3)
+    assert g["theta"] < 0
+
+
+def test_rsi5232_uses_the_one_copy():
+    from bots.tradegenome_sentinel.alerts import rsi5232
+    assert rsi5232.b76 is pricing.b76 and rsi5232.forward is pricing.forward and rsi5232.R == pricing.R
+    assert rsi5232.quarterly_after is expiries.quarterly_after
+
+
+def test_test_fill_crosses_the_spread_else_last_plus_slip():
+    assert pricing.test_fill({"bid": 99.0, "ask": 101.0, "ltp": 100.0}, sell=True) == (99.0, "bid")
+    assert pricing.test_fill({"bid": 99.0, "ask": 101.0, "ltp": 100.0}, sell=False) == (101.0, "ask")
+    assert pricing.test_fill({"ltp": 100.0}, sell=True, underlying="nifty") == (98.0, "last+slip")
+    assert pricing.test_fill({"ltp": 100.0}, sell=False, underlying="nifty") == (100.5, "last+slip")
+    assert pricing.test_fill(None, sell=True) == (None, "none")
+
+
+def _legs_iron_condor():
+    return [dict(side="buy", kind="PE", strike=24100, entry=28.0, qty=65, iv=0.15),
+            dict(side="sell", kind="PE", strike=24300, entry=64.0, qty=65, iv=0.145),
+            dict(side="sell", kind="CE", strike=24700, entry=75.0, qty=65, iv=0.145),
+            dict(side="buy", kind="CE", strike=24900, entry=35.0, qty=65, iv=0.15)]
+
+
+def test_iron_condor_payoff_limits_and_breakevens():
+    r = pricing.payoff(_legs_iron_condor(), 24500, 4)
+    credit = (64 + 75 - 28 - 35) * 65
+    assert r["max_profit"] == credit
+    assert r["max_loss"] == credit - 200 * 65
+    assert r["breakevens"] == [24224.0, 24776.0]
+
+
+def test_unlimited_sides():
+    sell_call = [dict(side="sell", kind="CE", strike=24500, entry=200, qty=65, iv=0.14)]
+    assert pricing.limits(sell_call, 24500) == {"max_profit": 13000.0, "max_loss": None}
+    buy_call = [dict(side="buy", kind="CE", strike=24500, entry=200, qty=65, iv=0.14)]
+    assert pricing.limits(buy_call, 24500) == {"max_profit": None, "max_loss": -13000.0}
+    short_fut = [dict(side="sell", kind="FUT", strike=0, entry=24500, qty=65)]
+    assert pricing.limits(short_fut, 24500)["max_loss"] is None
+
+
+def test_expiry_rules():
+    xs = [date(2026, 12, 22), date(2026, 12, 29), date(2027, 1, 5), date(2027, 1, 12), date(2027, 1, 27),
+          date(2027, 2, 24), date(2027, 3, 30), date(2027, 6, 29)]
+    d = date(2026, 12, 20)
+    got = [expiries.resolve({"rule": r, "n": n}, xs, d) for r, n in
+           (("week", 0), ("week", 1), ("month", 0), ("month", 1), ("quarter", 0), ("quarter", 1))]
+    assert got == [date(2026, 12, 22), date(2026, 12, 29), date(2026, 12, 29), date(2027, 1, 27), date(2027, 3, 30),
+                   date(2027, 6, 29)]
+    assert expiries.resolve({"rule": "month", "n": 0}, xs, date(2026, 12, 30)) == date(2027, 1, 27)
+
+
+def test_strike_rules():
+    ch, t = _chain(), 4 / 365
+    assert strikes.resolve({"rule": "atm", "n": 4}, ch, 24510, 50, t, "CE") == 24700.0
+    assert strikes.resolve({"rule": "atm", "n": 4}, ch, 24510, 50, t, "PE", follow=True) == 24300.0
+    assert strikes.resolve({"rule": "pct", "pct": -2}, ch, 24500, 50, t, "PE") == 24000.0
+    k = strikes.resolve({"rule": "premium", "inr": 50}, ch, 24500, 50, t, "PE")
+    assert all(abs(pricing.mid(ch[k]["PE"]) - 50) <= abs(pricing.mid(ch[x]["PE"]) - 50) for x in ch)
+    kd = strikes.resolve({"rule": "delta", "delta": 0.3}, ch, 24500, 50, t, "CE")
+    assert kd > 24500 and kd % 50 == 0
+    assert strikes.resolve({"rule": "delta", "delta": 0.3, "multiple": 500}, ch, 24500, 50, t, "CE") == 25000.0
+    assert strikes.resolve({"rule": "from_leg", "leg": 1, "points": 200}, ch, 24500, 50, t, "PE",
+                           done=[24300.0], kinds=["PE"]) == 24100.0
+    assert strikes.resolve({"rule": "atm", "n": 40}, ch, 24500, 50, t, "CE") is None  # no price, no strike
+
+
+def test_every_template_is_valid_and_built_from_library_rules():
+    for tpl in catalog.positions()["templates"]:
+        pos = {"instrument": "options", "underlying": "nifty", "legs": tpl["legs"]}
+        assert catalog.errors(pos, "nifty") == [], tpl["id"]
+        assert catalog.words(pos).startswith("Trade NIFTY 50 options (")
+
+
+def test_chart_rules_need_no_position():
+    assert catalog.errors(None) == [] and catalog.errors({"instrument": "chart"}) == [] and catalog.words(None) == ""
+
+
+POSITIONS = [
+    {"instrument": "options", "underlying": "nifty", "legs": catalog.template("iron_condor")["legs"]},
+    {"instrument": "options", "underlying": "nifty", "legs": catalog.template("sell_with_hedge")["legs"]},
+    {"instrument": "options", "underlying": "nifty", "legs": catalog.template("covered_call")["legs"]},
+    {"instrument": "options", "underlying": "nifty", "legs": [{"side": "sell", "kind": "CE", "lots": 2, "strike": {"rule": "pct", "pct": -1.5}, "expiry": {"rule": "week", "n": 1}},
+                                                              {"side": "buy", "kind": "PE", "lots": 1, "strike": {"rule": "premium", "inr": 12.5}, "expiry": {"rule": "quarter", "n": 0}}]},
+    {"instrument": "options", "underlying": "banknifty", "legs": [{"side": "sell", "kind": "CE", "lots": 1, "strike": {"rule": "atm", "n": 0}, "expiry": {"rule": "week", "n": 0}}]},
+    {"instrument": "options", "underlying": "nifty", "legs": [{"side": "hold", "kind": "XX", "lots": 0, "strike": {"rule": "atm", "n": 99}, "expiry": {"rule": "year", "n": 0}}]},
+    {"instrument": "options", "underlying": "nifty", "legs": [{"side": "buy", "kind": "CE", "lots": 1, "strike": {"rule": "from_leg", "leg": 1, "points": 100}, "expiry": {"rule": "week", "n": 0}}]},
+    {"instrument": "options", "underlying": "nifty", "roll": {"rule": "on_day", "day": 18}, "legs": catalog.template("buy_one")["legs"]},
+    {"instrument": "options", "underlying": "nifty", "legs": catalog.template("short_strangle")["legs"],
+     "exits": [{"kind": "loss_inr", "value": 3000}, {"kind": "profit_pct_of_premium", "value": 50.5}]},
+    {"instrument": "options", "underlying": "nifty", "legs": catalog.template("buy_one")["legs"],
+     "exits": [{"kind": "loss_dollars", "value": 5}, {"kind": "profit_inr", "value": 0}]},
+    {"instrument": "options", "underlying": "nifty", "legs": []},
+    {"instrument": "futures"},
+    {"instrument": "chart"},
+]
+
+
+@pytest.mark.skipif(shutil.which("php") is None or not (REPO / "vendor" / "autoload.php").exists(), reason="php / vendor missing")
+def test_php_option_catalog_matches_python():
+    code = (BOOT + "$xs = json_decode(stream_get_contents(STDIN), true); use App\\Domain\\StrategyCompiler\\Blocks\\OptionCatalog as O;"
+            "echo json_encode(array_map(fn($p) => [O::errors($p, 'nifty'), O::words($p), O::exitWords($p), O::fixedLegs($p)], $xs), JSON_UNESCAPED_UNICODE);")
+    got = json.loads(subprocess.run(["php", "-r", code], input=json.dumps(POSITIONS), capture_output=True, text=True,
+                                    check=True, cwd=REPO).stdout)
+    assert got == [[catalog.errors(p, "nifty"), catalog.words(p), catalog.exit_words(p), catalog.fixed_legs(p)] for p in POSITIONS]
+
+
+def _straddle_at_920() -> dict:
+    """The first v2 sample (contracts/samples, shared with Laravel's RuleBlocksTest)."""
+    return json.loads((REPO / "contracts" / "samples" / "strategy_ir_v2_straddle_920.json").read_text(encoding="utf-8"))
+
+
+def test_at_a_time_opens_a_fixed_leg_position_with_no_chart_stop():
+    """Mon 14 Dec 2026, NSE: the 09:15–09:20 candle closes at 09:20 IST, the straddle opens then and the time exit closes
+    the chart trade at 15:15; no direction is needed because neither leg follows the signal."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    MIN = 60_000
+    z = ZoneInfo("Asia/Kolkata")
+    t0 = int(datetime(2026, 12, 14, 9, 15, tzinfo=z).timestamp() * 1000)
+    f = {t0 + k * MIN: (26000.0 + k, 26001.0 + k, 25999.0 + k, 26000.5 + k) for k in range(375)}
+    ir = _straddle_at_920()
+    assert ir_eval.fixed_legs(ir)
+    assert any("position" in x for x in ir_eval.coverage(ir))  # priced by options/position.py (M3), not yet here
+    rows = ir_eval.run_day(f, date(2026, 12, 14), ir)
+    assert len(rows) == 1
+    x = rows[0]
+    assert x["conf_ms"] == t0 + 5 * MIN and x["entry_ms"] == t0 + 5 * MIN and x["stop"] is None and x["target"] is None
+    assert x["exit_kind"] == "time" and x["exit_ms"] == int(datetime(2026, 12, 14, 15, 16, tzinfo=z).timestamp() * 1000)
+    assert ir_eval.net_r_after_fees(x, ir) == 0.0
+    sig = dict(ir, position={**ir["position"], "legs": catalog.template("buy_one")["legs"]})
+    assert not ir_eval.fixed_legs(sig) and ir_eval.run_day(f, date(2026, 12, 14), sig) == []  # a signal leg needs a direction
+    chart = {k: v for k, v in ir.items() if k != "position"}
+    assert "stop 'none' without option legs" in ir_eval.coverage(chart)

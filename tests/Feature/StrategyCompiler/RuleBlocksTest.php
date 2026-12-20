@@ -6,6 +6,7 @@ use App\Domain\StrategyCompiler\Blocks\IrDoctor;
 use App\Domain\StrategyCompiler\Blocks\IrHasher;
 use App\Domain\StrategyCompiler\Blocks\IrRenderer;
 use App\Domain\StrategyCompiler\Blocks\IrValidator;
+use App\Domain\StrategyCompiler\Blocks\OptionCatalog;
 use App\Domain\StrategyCompiler\Blocks\RulePicture;
 use App\Domain\StrategyCompiler\Blocks\Vocabulary;
 use Tests\TestCase;
@@ -281,6 +282,50 @@ class RuleBlocksTest extends TestCase
 
         $this->assertContains("setup[2].block: 'volume_profile' is not a known block", $errors);
         $this->assertContains("direction_from: is required when side is 'both'", $errors);
+    }
+
+    public function test_a_v2_rule_trades_option_legs_from_the_libraries(): void
+    {
+        $v = new IrValidator(new Vocabulary);
+        $ir = self::asiaSweep();
+        $ir['setup'] = [
+            ['id' => 'box', 'block' => 'box', 'window' => ['session' => 'nse_ib'], 'params' => ['tf' => '1m']],
+            ['id' => 's', 'block' => 'sweep', 'window' => ['session' => 'nse_day'], 'params' => ['tf' => '1m', 'level' => 'box.high']],
+        ];
+        $ir['market'] = 'nifty';
+        $ir['ir_version'] = 2;
+        $ir['position'] = ['instrument' => 'options', 'underlying' => 'nifty', 'template' => 'iron_condor',
+            'legs' => OptionCatalog::template('iron_condor')['legs'], 'exits' => [['kind' => 'loss_inr', 'value' => 3000]]];
+        $this->assertSame([], $v->validate($ir));
+
+        $lines = (new IrRenderer(new Vocabulary))->lines($ir);
+        $parts = array_column($lines, 'part');
+        $at = array_search('position', $parts, true);
+        $this->assertNotFalse($at);
+        $this->assertSame('entry', $parts[$at + 1]);
+        $text = (new IrRenderer(new Vocabulary))->text($ir);
+        $this->assertStringContainsString('What you trade:', $text);
+        $this->assertStringContainsString('Out when the whole position loses ₹3000', $text);
+
+        $old = $ir;
+        $old['ir_version'] = 1;
+        $this->assertContains('ir_version: must be 2 for a rule that trades option legs', $v->validate($old));
+
+        $bad = $ir;
+        $bad['position']['legs'][0]['strike'] = ['rule' => 'atm', 'n' => 99];
+        $bad['position']['exits'] = [['kind' => 'loss_dollars', 'value' => 5]];
+        $this->assertNotSame([], $v->validate($bad));
+
+        $straddle = json_decode((string) file_get_contents(base_path('contracts/samples/strategy_ir_v2_straddle_920.json')), true);
+        $this->assertSame([], $v->validate($straddle));
+        $words = (new IrRenderer(new Vocabulary))->text($straddle);
+        $this->assertStringContainsString('no direction needed: each leg keeps its own type', $words);
+        $this->assertStringContainsString("Entry: At the signal candle's close\n", $words);
+        $this->assertStringContainsString('At a time: 5 minutes after NSE trading day', $words);
+
+        $chart = self::asiaSweep();
+        $chart['stop']['params']['at'] = 'none';
+        $this->assertContains("stop.params.at: 'none' needs an option position: a chart trade needs a stop", $v->validate($chart));
     }
 
     public function test_the_rule_sheet_reads_in_plain_words(): void

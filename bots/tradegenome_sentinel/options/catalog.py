@@ -1,0 +1,196 @@
+"""THE option libraries' catalog reader (SC-1 R19 library first, owner 20 Dec 2026): underlyings
+(config/option_underlyings.json), strike / expiry / roll rules and fills (config/option_rules.json) and position
+templates (config/positions.json). Answers which rules exist, whether a rule-format position is valid, and its plain
+words. Laravel's OptionCatalog.php gives the same answers (cross-language test); neither calculates a price here.
+"""
+from __future__ import annotations
+
+import json
+from functools import lru_cache
+from pathlib import Path
+
+CONFIG = Path(__file__).resolve().parents[3] / "config"
+KINDS = ("CE", "PE", "FUT", "signal", "signal_opposite")
+SIDES = ("buy", "sell")
+MAX_LEGS = 8
+EXITS = ("loss_inr", "profit_inr", "loss_pct_of_premium", "profit_pct_of_premium")
+
+
+@lru_cache(maxsize=1)
+def underlyings() -> dict:
+    return json.loads((CONFIG / "option_underlyings.json").read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=1)
+def rules() -> dict:
+    return json.loads((CONFIG / "option_rules.json").read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=1)
+def positions() -> dict:
+    return json.loads((CONFIG / "positions.json").read_text(encoding="utf-8"))
+
+
+def underlying(uid: str) -> dict | None:
+    return next((u for u in underlyings()["underlyings"] if u["id"] == uid), None)
+
+
+def underlying_of_market(market: str) -> dict | None:
+    return next((u for u in underlyings()["underlyings"] if u.get("market") == market and u["status"] == "built"), None)
+
+
+def _rule(group: str, rid: str) -> dict | None:
+    return next((r for r in rules()[group] if r["id"] == rid), None)
+
+
+def template(tid: str) -> dict | None:
+    return next((t for t in positions()["templates"] if t["id"] == tid), None)
+
+
+def _num_ok(spec: dict, v) -> bool:
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return False
+    if spec["type"] == "int" and int(v) != v:
+        return False
+    return spec["min"] <= v <= spec["max"]
+
+
+def errors(position: dict | None, market: str | None = None) -> list[str]:
+    """What is wrong with a rule's `position` (empty list = valid). None / instrument 'chart' = trades the chart
+    itself, as every rule before 20 Dec 2026 (rule format v1)."""
+    if not position or position.get("instrument", "chart") == "chart":
+        return []
+    out = []
+    if position.get("instrument") != "options":
+        return [f"instrument {position.get('instrument')!r} is not chart or options"]
+    u = underlying(position.get("underlying", ""))
+    if u is None or u["status"] != "built":
+        out.append(f"underlying {position.get('underlying')!r} is not a built underlying")
+    elif market is not None and u["market"] != market:
+        out.append(f"underlying {u['id']} does not belong to market {market}")
+    legs = position.get("legs") or []
+    if not 1 <= len(legs) <= MAX_LEGS:
+        out.append(f"a position needs 1 to {MAX_LEGS} legs")
+    for i, lg in enumerate(legs, 1):
+        if lg.get("side") not in SIDES:
+            out.append(f"leg {i}: side must be buy or sell")
+        if lg.get("kind") not in KINDS:
+            out.append(f"leg {i}: kind must be one of {', '.join(KINDS)}")
+        lots = lg.get("lots")
+        if not isinstance(lots, int) or isinstance(lots, bool) or not 1 <= lots <= 100:
+            out.append(f"leg {i}: lots must be 1 to 100")
+        ex = lg.get("expiry") or {}
+        er = _rule("expiries", ex.get("rule", ""))
+        if er is None or er["status"] != "built":
+            out.append(f"leg {i}: expiry rule {ex.get('rule')!r} is not in the library")
+        elif not _num_ok(er["param"], ex.get(er["param"]["key"], er["param"]["default"])):
+            out.append(f"leg {i}: expiry {er['param']['key']} out of range")
+        elif u is not None and er["id"] not in u["expiry_kinds"]:
+            out.append(f"leg {i}: {u['name']} has no {er['name'].lower()}")
+        if lg.get("kind") == "FUT":
+            continue
+        st = lg.get("strike") or {}
+        sr = _rule("strikes", st.get("rule", ""))
+        if sr is None or sr["status"] != "built":
+            out.append(f"leg {i}: strike rule {st.get('rule')!r} is not in the library")
+            continue
+        for spec in (sr["param"], sr.get("extra")):
+            if spec and not _num_ok(spec, st.get(spec["key"], spec["default"])):
+                out.append(f"leg {i}: strike {spec['key']} out of range")
+        if sr["id"] == "from_leg":
+            ref = st.get("leg", 1)
+            if not isinstance(ref, int) or not 1 <= ref < i or (legs[ref - 1].get("kind") == "FUT"):
+                out.append(f"leg {i}: 'points from leg' must name an earlier option leg")
+    for j, x in enumerate(position.get("exits") or [], 1):
+        v = x.get("value")
+        if x.get("kind") not in EXITS or isinstance(v, bool) or not isinstance(v, (int, float)) or v <= 0:
+            out.append(f"exit {j}: kind must be one of {', '.join(EXITS)} with a value above 0")
+    if len(position.get("exits") or []) > 4:
+        out.append("at most 4 position exits")
+    rl = position.get("roll") or {"rule": "none"}
+    r = _rule("rolls", rl.get("rule", ""))
+    if r is None or r["status"] != "built":
+        out.append(f"roll rule {rl.get('rule')!r} is not built yet")
+    return out
+
+
+def _num(v) -> str:
+    return str(int(v)) if float(v) == int(v) else f"{v:g}"
+
+
+def strike_words(st: dict, kind: str) -> str:
+    sr = _rule("strikes", st.get("rule", ""))
+    if sr is None:
+        return "an unknown strike"
+    rid = sr["id"]
+    if rid == "atm":
+        n = int(st.get("n", 0))
+        if n == 0:
+            return "the at-the-money strike"
+        side = "out of the money" if kind in ("signal", "signal_opposite") and n > 0 else ("above" if n > 0 else "below")
+        side = "in the money" if kind in ("signal", "signal_opposite") and n < 0 else side
+        return f"{abs(n)} strike{'s' if abs(n) != 1 else ''} {side} the at-the-money strike"
+    if rid == "pct":
+        p = float(st.get("pct", 2))
+        return f"the strike {_num(abs(p))}% {'above' if p >= 0 else 'below'} the price"
+    if rid == "premium":
+        return f"the strike whose premium is closest to ₹{_num(st.get('inr', 50))}"
+    if rid == "delta":
+        m = int(st.get("multiple", 0))
+        return (f"the out-of-the-money strike nearest delta {_num(st.get('delta', 0.3))} (estimated)"
+                + (f", a multiple of {m}" if m else ""))
+    if rid == "from_leg":
+        pts = float(st.get("points", 500))
+        return f"{_num(abs(pts))} points {'further out of the money than' if pts >= 0 else 'nearer the money than'} leg {st.get('leg', 1)}'s strike"
+    return rid
+
+
+def expiry_words(ex: dict) -> str:
+    er = _rule("expiries", ex.get("rule", ""))
+    if er is None:
+        return "an unknown expiry"
+    n = int(ex.get("n", 0))
+    return er["words"][min(n, len(er["words"]) - 1)]
+
+
+def kind_words(kind: str) -> str:
+    return {"CE": "call", "PE": "put", "FUT": "future", "signal": "call on an up signal, put on a down signal",
+            "signal_opposite": "put on an up signal, call on a down signal"}.get(kind, kind)
+
+
+def leg_words(lg: dict) -> str:
+    """'sell 1 lot of this week's call at 4 strikes above the at-the-money strike'."""
+    lots = int(lg.get("lots", 1))
+    n = f"{'buy' if lg['side'] == 'buy' else 'sell'} {lots} lot{'s' if lots != 1 else ''} of"
+    when = expiry_words(lg.get("expiry") or {}).replace(" expiry", "")
+    if lg["kind"] == "FUT":
+        return f"{n} {when} future"
+    if lg["kind"] in ("signal", "signal_opposite"):
+        return f"{n} {when} option ({kind_words(lg['kind'])}) at {strike_words(lg.get('strike') or {}, lg['kind'])}"
+    return f"{n} {when} {kind_words(lg['kind'])} at {strike_words(lg.get('strike') or {}, lg['kind'])}"
+
+
+def words(position: dict | None) -> str:
+    """'Trade NIFTY 50 options: sell 1 lot …; buy 1 lot …' — or '' for a rule that trades its own chart."""
+    if not position or position.get("instrument", "chart") == "chart":
+        return ""
+    u = underlying(position.get("underlying", ""))
+    legs = "; ".join(f"leg {i}: {leg_words(lg)}" for i, lg in enumerate(position.get("legs") or [], 1))
+    return f"Trade {u['name'] if u else (position.get('underlying') or '')} options ({legs})."
+
+
+def exit_words(position: dict | None) -> list[str]:
+    if not position or position.get("instrument", "chart") == "chart":
+        return []
+    w = {"loss_inr": "Out when the whole position loses ₹{v}", "profit_inr": "Out when the whole position makes ₹{v}",
+         "loss_pct_of_premium": "Out when the loss reaches {v}% of the premium",
+         "profit_pct_of_premium": "Out when the profit reaches {v}% of the premium"}
+    return [w[x["kind"]].format(v=_num(x["value"])) if x.get("kind") in w else str(x.get("kind", "")) for x in position.get("exits") or []]
+
+
+def fixed_legs(position: dict | None) -> bool:
+    """Option legs that keep their own type (CE / PE / FUT): the rule needs no direction from its steps (a straddle at a
+    time); its chart trade is a nominal long that only times the position. OptionCatalog::fixedLegs is the same."""
+    pos = position or {}
+    legs = pos.get("legs") or []
+    return pos.get("instrument") == "options" and bool(legs) and all(lg.get("kind") in ("CE", "PE", "FUT") for lg in legs)

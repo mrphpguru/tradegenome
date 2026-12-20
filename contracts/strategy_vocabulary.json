@@ -419,6 +419,19 @@
       ],
       "note": "fires on the first two consecutive closed candles of opposite colours inside the window; 'candle' is the second; far/near follow the trade direction from a later step (e.g. a break of this pair)"
     },
+    "at_time": {
+      "role": "setup",
+      "kind": "event",
+      "label": "At a time",
+      "needs_window": true,
+      "words": "At a time: {after_min} minutes after {window} begins (the {tf} candle then closing)",
+      "params": {
+        "after_min": {"type": "int", "min": 0, "max": 600, "default": 0, "unit": "minutes"},
+        "tf": {"type": "timeframe", "default": "5m"}
+      },
+      "outputs": ["high", "low"],
+      "note": "opens a trade at a clock moment each rule day (multi-leg plan, owner 20 Dec 2026: the 09:20 short straddle); the window comes from the session catalog (SC-1 R17); gives no direction: the rule's side, or legs that do not follow the signal"
+    },
     "marks": {
       "role": "setup",
       "kind": "window",
@@ -497,7 +510,8 @@
             "swing",
             "points",
             "atr",
-            "level"
+            "level",
+            "none"
           ],
           "required": true,
           "words": {
@@ -505,7 +519,8 @@
             "swing": "the last swing",
             "points": "{points} pts from entry",
             "atr": "{atr_mult} ATR from entry",
-            "level": "{level}"
+            "level": "{level}",
+            "none": "none on the chart: the position's own exits or the time exit close it"
           }
         },
         "level": {

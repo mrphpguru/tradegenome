@@ -70,7 +70,15 @@ def coverage(ir: dict) -> list[str]:
             tf = (s.get("params") or {}).get(k)
             if tf and tf not in TF_MIN:
                 bad.append(f"timeframe {tf!r}")
+    pos = ir.get("position") or {}
+    if pos.get("instrument", "chart") != "chart" and not _POSITIONS_RUN:
+        bad.append(f"position {pos.get('instrument')!r}")
+    if (ir.get("stop") or {}).get("params", {}).get("at") == "none" and pos.get("instrument") != "options":
+        bad.append("stop 'none' without option legs")
     return bad
+
+
+_POSITIONS_RUN = False  # options/position.py prices the legs over chart trades (M3); until then such rules wait
 
 
 # ---- candles -----------------------------------------------------------------------------------------------------------
@@ -266,7 +274,7 @@ def b_marks(D: Day, s: dict) -> bool:
     when this step starts). A later sweep / break of this step watches every ready level."""
     from bots.tradegenome_sentinel import session_catalog
     from bots.tradegenome_sentinel.strategies import levels
-    start = D.level_at or D.t or D.day_start()
+    start = D.level_at or D.t or _next_window_start(D, s) or D.day_start()
     got = []
     for it in (s.get("params") or {}).get("items") or []:
         if it.startswith("session:"):
@@ -295,6 +303,19 @@ def b_marks(D: Day, s: dict) -> bool:
     first = min(m["from_ms"] for m in got)
     D.t = first if D.t is None else max(D.t, first)
     return True
+
+
+def _next_window_start(D: Day, s: dict) -> int | None:
+    """A marks step with no window of its own is read when the next step starts watching (today's open is not known at
+    the very start of the trading day, 19 Dec rule-day change)."""
+    steps = D.ir.get("setup") or []
+    nxt = next((steps[i + 1] for i, x in enumerate(steps[:-1]) if x is s), None)
+    if not nxt or not nxt.get("window"):
+        return None
+    try:
+        return D.window(nxt, 1)[0]
+    except NeedsPerson:
+        return None
 
 
 def b_trend(D: Day, s: dict) -> bool:
@@ -663,7 +684,29 @@ def b_ema(D: Day, s: dict) -> bool:
     return False
 
 
-SETUP = {"candle_pair": b_candle_pair, "box": b_box, "marks": b_marks, "trend": b_trend, "pullback": b_pullback, "candle": b_candle, "break": b_break, "sweep": b_sweep,
+def b_at_time(D: Day, s: dict) -> bool:
+    """A clock moment each rule day (multi-leg plan, owner 20 Dec 2026: "sell the straddle at 09:20"): after_min minutes
+    into the step's window (a catalog session, SC-1 R17). The tf candle closing then is the signal candle. No direction:
+    the rule's side, or a position whose legs do not follow the signal."""
+    tf = _tf(s, "5m")
+    lo, hi = D.window(s, tf)
+    t = lo + int((s.get("params") or {}).get("after_min", 0)) * MIN
+    if not lo <= t < hi or (D.t is not None and t < D.t):
+        return False
+    c = candle(D.f, t - tf * MIN, tf)
+    if c is None:
+        return False
+    D.out[s["id"]] = {"high": c[1], "low": c[2], "range": c[1] - c[2]}
+    D.signal, D.signal_tf, D.t = c, tf, t
+    return True
+
+
+def fixed_legs(ir: dict) -> bool:
+    from bots.tradegenome_sentinel.options import catalog
+    return catalog.fixed_legs(ir.get("position"))
+
+
+SETUP = {"at_time": b_at_time, "candle_pair": b_candle_pair, "box": b_box, "marks": b_marks, "trend": b_trend, "pullback": b_pullback, "candle": b_candle, "break": b_break, "sweep": b_sweep,
          "structure_shift": b_structure_shift, "fvg": b_fvg, "ema": b_ema}
 MANAGE = {"breakeven", "half_off", "trail_atr", "trail_swing"}
 
@@ -725,16 +768,19 @@ def trade(D: Day) -> dict | None:
     elif at_ == "atr":
         a = atr(f, t_sig, tf, D.tz)
         stop = None if a is None else px - sg * float(st_["atr_mult"]) * a
+    elif at_ == "none":  # option legs: the position's own exits or the time exit close it (validator allows it only then)
+        stop = None
     else:
         stop = D.ref(st_["level"], sg) if st_.get("level") else None
-    if stop is None:
+    if stop is None and at_ != "none":
         return None
-    stop -= sg * float(st_.get("offset_pts", 0))
-    risk = (px - stop) * sg
-    if risk <= 0:
+    if stop is not None:
+        stop -= sg * float(st_.get("offset_pts", 0))
+    risk = None if stop is None else (px - stop) * sg
+    if risk is not None and risk <= 0:
         return None
     kind = tg["kind"]
-    target = px + sg * risk * float(tg["r"]) if kind == "r" else D.ref(tg["level"]) if kind == "level" else None
+    target = (px + sg * risk * float(tg["r"]) if risk else None) if kind == "r" else D.ref(tg["level"]) if kind == "level" else None
     if kind == "level" and (target is None or (target - px) * sg <= 0):
         return None
     mg = {b["params"]["kind"]: b["params"] for b in ir.get("manage") or []}
@@ -742,7 +788,7 @@ def trade(D: Day) -> dict | None:
     while t < t_exit:
         b = f.get(t)
         if b:
-            if (b[2] <= cur) if sg == 1 else (b[1] >= cur):
+            if cur is not None and ((b[2] <= cur) if sg == 1 else (b[1] >= cur)):
                 gap = b[0] if t != t_in and (b[0] - cur) * sg < 0 else cur
                 out = (t, gap, "stop" if cur == stop else "managed stop")
                 break
@@ -750,6 +796,9 @@ def trade(D: Day) -> dict | None:
                 out = (t, target, "target")
                 break
             best = (b[1] - px) if sg == 1 else (px - b[2])
+            if risk is None:
+                t += MIN
+                continue
             if "breakeven" in mg and best >= float(mg["breakeven"]["at_r"]) * risk and (cur - px) * sg < 0:
                 cur = px
             if "half_off" in mg and half_px is None and best >= float(mg["half_off"]["at_r"]) * risk:
@@ -769,8 +818,9 @@ def trade(D: Day) -> dict | None:
         t += MIN
     if out is None and D.live_last is not None and t_exit > D.live_last:  # paper: still open
         return {"side": "long" if sg == 1 else "short", "entry_ms": t_in, "exit_ms": None, "conf_ms": t_sig,
-                "entry": f"{px:.4f}", "stop": f"{stop:.4f}", "target": None if target is None else f"{target:.4f}",
-                "exit": None, "exit_kind": None, "status": "open", "net_pts": None, "skipped": False, "stop_now": f"{cur:.4f}"}
+                "entry": f"{px:.4f}", "stop": None if stop is None else f"{stop:.4f}", "target": None if target is None else f"{target:.4f}",
+                "exit": None, "exit_kind": None, "status": "open", "net_pts": None, "skipped": False,
+                "stop_now": None if cur is None else f"{cur:.4f}"}
     if out is None:
         last = max((x for x in range(t_in, t_exit, MIN) if x in f), default=t_in)
         out = (t_exit if t_exit in f else last, f[t_exit][0] if t_exit in f else f[last][3], "time")
@@ -779,7 +829,7 @@ def trade(D: Day) -> dict | None:
         xp = (xp + half_px) / 2
     gross = (xp - px) * sg
     return {"side": "long" if sg == 1 else "short", "entry_ms": t_in, "exit_ms": t_out + MIN, "conf_ms": t_sig,
-            "entry": f"{px:.4f}", "stop": f"{stop:.4f}", "target": None if target is None else f"{target:.4f}",
+            "entry": f"{px:.4f}", "stop": None if stop is None else f"{stop:.4f}", "target": None if target is None else f"{target:.4f}",
             "exit": f"{xp:.4f}", "exit_kind": why, "status": "win" if gross > 0 else "loss", "net_pts": f"{gross:.4f}",
             "skipped": False}
 
@@ -805,6 +855,8 @@ def on_tf(ir: dict, tf: str) -> dict:
 def net_r_after_fees(x: dict, ir: dict) -> float:
     """A closed trade's R after the bench's fees (strategies/bench.py), the schema's measure of a loss."""
     from bots.tradegenome_sentinel.strategies import bench
+    if x.get("stop") is None:  # option legs without a chart stop: R comes from the position (options/position.py)
+        return 0.0
     e, s_, xp = float(x["entry"]), float(x["stop"]), float(x["exit"])
     risk = abs(e - s_)
     if risk <= 0:
@@ -835,6 +887,8 @@ def run_day(f: dict, d: date, ir: dict, live_last: int | None = None, day_cache:
             if not SETUP[s["block"]](D, s):
                 ok = False
                 break
+        if ok and D.dir is None and fixed_legs(cur):
+            D.dir = 1
         if not ok or D.dir is None:
             break
         if after is not None and D.t is not None and D.t <= after:

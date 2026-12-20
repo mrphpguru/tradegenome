@@ -1,0 +1,37 @@
+{
+ "version": "opt-1",
+ "about": "THE option rules library (SC-1 R19, owner 20 Dec 2026): how a leg names its strike and expiry as a RULE (never a fixed number, so the same legs work in replay, test and paper on any day) and how a leg is filled in a test. One Python calculator each in bots/tradegenome_sentinel/options/ (strikes.py, expiries.py, pricing.py); Laravel OptionCatalog reads this file for the builder's choices, checks and plain words and never calculates. A missing rule is added HERE first (entry + calculator + test), then used. status: built | planned.",
+ "strikes": [
+  {"id": "atm", "name": "Strikes from ATM", "param": {"key": "n", "type": "int", "min": -40, "max": 40, "default": 0},
+   "words": "{n_words}", "status": "built"},
+  {"id": "pct", "name": "% from the price", "param": {"key": "pct", "type": "number", "min": -20, "max": 20, "default": 2},
+   "words": "{pct}% {dir} the price", "status": "built"},
+  {"id": "premium", "name": "Closest to a premium", "param": {"key": "inr", "type": "number", "min": 0.5, "max": 5000, "default": 50},
+   "words": "the strike whose premium is closest to ₹{inr}", "status": "built"},
+  {"id": "delta", "name": "Closest to a delta", "param": {"key": "delta", "type": "number", "min": 0.02, "max": 0.98, "default": 0.3},
+   "extra": {"key": "multiple", "type": "int", "min": 0, "max": 5000, "default": 0},
+   "words": "the out-of-the-money strike nearest delta {delta}{multiple_words} (estimated)", "status": "built"},
+  {"id": "from_leg", "name": "Points from another leg", "param": {"key": "points", "type": "number", "min": -5000, "max": 5000, "default": 500},
+   "extra": {"key": "leg", "type": "int", "min": 1, "max": 8, "default": 1},
+   "words": "{points_abs} points {away} leg {leg}'s strike", "status": "built"}
+ ],
+ "expiries": [
+  {"id": "week", "name": "Weekly expiry", "param": {"key": "n", "type": "int", "min": 0, "max": 3, "default": 0},
+   "words": ["this week's expiry", "next week's expiry", "the expiry in 2 weeks", "the expiry in 3 weeks"], "status": "built"},
+  {"id": "month", "name": "Monthly expiry", "param": {"key": "n", "type": "int", "min": 0, "max": 3, "default": 0},
+   "words": ["this month's expiry", "next month's expiry", "the expiry in 2 months", "the expiry in 3 months"], "status": "built"},
+  {"id": "quarter", "name": "Quarterly expiry (Mar, Jun, Sep, Dec)", "param": {"key": "n", "type": "int", "min": 0, "max": 2, "default": 0},
+   "words": ["the next quarterly expiry after this month", "the quarterly after that", "the third quarterly"], "status": "built"}
+ ],
+ "rolls": [
+  {"id": "none", "name": "Hold to expiry or exit", "status": "built"},
+  {"id": "days_before", "name": "Roll N trading days before expiry", "param": {"key": "days", "type": "int", "min": 0, "max": 20, "default": 1}, "status": "planned"},
+  {"id": "on_day", "name": "Roll on day N of the month", "param": {"key": "day", "type": "int", "min": 1, "max": 28, "default": 18}, "status": "planned"}
+ ],
+ "fills": {
+  "about": "Backtest / replay fills (never a made-up premium): buy at the ask, sell at the bid where a stored quote has them (from 7 Aug 2026); otherwise the last price moved against us by slip_points. Paper fills cross the live bid / ask the same way. The verdict says which one it used.",
+  "with_bid_ask": "cross",
+  "slip_points": {"nifty": {"sell": 2.0, "buy": 0.5}, "default": {"sell": 1.0, "buy": 0.5}},
+  "rate": 0.065
+ }
+}

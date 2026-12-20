@@ -11,7 +11,7 @@ use DateTimeZone;
 final class IrValidator
 {
     private const TOP = ['ir_version', 'vocabulary_version', 'key', 'name', 'source', 'market', 'tf', 'tz', 'days',
-        'max_trades_per_day', 'day_limits', 'side', 'direction_from', 'setup', 'entry', 'stop', 'target', 'manage', 'exit'];
+        'max_trades_per_day', 'day_limits', 'side', 'direction_from', 'setup', 'entry', 'stop', 'target', 'manage', 'exit', 'position'];
 
     private const REQUIRED = ['ir_version', 'vocabulary_version', 'key', 'name', 'market', 'tf', 'tz', 'days', 'setup',
         'entry', 'stop', 'target', 'exit'];
@@ -67,14 +67,15 @@ final class IrValidator
             }
         }
         $this->direction($ir);
+        $this->position($ir);
 
         return $this->errors;
     }
 
     private function top(array $ir): void
     {
-        if ($ir['ir_version'] !== 1) {
-            $this->err('ir_version', 'must be 1');
+        if (! in_array($ir['ir_version'], [1, 2], true)) {
+            $this->err('ir_version', 'must be 1 or 2');
         }
         if ($ir['vocabulary_version'] !== $this->vocabulary->version()) {
             $this->err('vocabulary_version', 'must be '.$this->vocabulary->version());
@@ -110,6 +111,30 @@ final class IrValidator
         }
         if (! in_array($ir['side'] ?? 'both', ['long', 'short', 'both'], true)) {
             $this->err('side', 'must be long, short or both');
+        }
+    }
+
+    /**
+     * What the rule trades (rule format v2, SC-1 R19, owner 20 Dec 2026): legs from the option libraries, checked by
+     * OptionCatalog (the same answers as Sentinel's options/catalog.py). No position = the chart itself.
+     */
+    private function position(array $ir): void
+    {
+        $pos = $ir['position'] ?? null;
+        if ($pos !== null && ! is_array($pos)) {
+            $this->err('position', 'must be an object');
+
+            return;
+        }
+        $options = ! OptionCatalog::tradesChart($pos);
+        if ($options && $ir['ir_version'] !== 2) {
+            $this->err('ir_version', 'must be 2 for a rule that trades option legs');
+        }
+        foreach (OptionCatalog::errors($pos, is_string($ir['market'] ?? null) ? $ir['market'] : null) as $e) {
+            $this->err('position', $e);
+        }
+        if (! $options && (($ir['stop']['params']['at'] ?? null) === 'none')) {
+            $this->err('stop.params.at', "'none' needs an option position: a chart trade needs a stop");
         }
     }
 
@@ -345,7 +370,7 @@ final class IrValidator
         if ($from !== null && ! in_array('direction', $this->steps[$from]['outputs'] ?? [], true)) {
             $this->err('direction_from', 'must name a setup step that gives a direction');
         }
-        if (($ir['side'] ?? 'both') === 'both' && $from === null) {
+        if (($ir['side'] ?? 'both') === 'both' && $from === null && ! OptionCatalog::fixedLegs($ir['position'] ?? null)) {
             $this->err('direction_from', "is required when side is 'both'");
         }
     }

@@ -42,7 +42,9 @@ final class IrRenderer
                 match ($ir['side'] ?? 'both') {
                     'long' => 'buys only',
                     'short' => 'sells only',
-                    default => 'direction from '.$this->stepName((string) ($ir['direction_from'] ?? '')),
+                    default => ($ir['direction_from'] ?? null) === null && OptionCatalog::fixedLegs($ir['position'] ?? null)
+                        ? 'no direction needed: each leg keeps its own type'
+                        : 'direction from '.$this->stepName((string) ($ir['direction_from'] ?? '')),
                 }),
         ]];
         if (($day = $this->dayLimits($ir['day_limits'] ?? [])) !== '') {
@@ -52,11 +54,21 @@ final class IrRenderer
             $out[] = ['part' => 'setup', 'label' => 'Step '.($i + 1), 'text' => $this->block($step, $step)];
         }
         foreach (['entry', 'stop', 'target'] as $part) {
-            $out[] = ['part' => $part, 'label' => ucfirst($part), 'text' => $this->unlabelled(ucfirst($part), $this->block($ir[$part]))];
+            $text = $part === 'entry' && ($ir['entry']['params']['type'] ?? null) === 'close'
+                ? "At the signal candle's close"
+                : $this->unlabelled(ucfirst($part), $this->block($ir[$part]));
+            $out[] = ['part' => $part, 'label' => ucfirst($part), 'text' => $text];
         }
         foreach (['manage', 'exit'] as $part) {
             foreach ($ir[$part] ?? [] as $b) {
                 $out[] = ['part' => $part, 'label' => ucfirst($part), 'text' => $this->unlabelled(ucfirst($part), $this->block($b))];
+            }
+        }
+        if (($trade = OptionCatalog::words($ir['position'] ?? null)) !== '') {
+            array_splice($out, 1 + (int) (($out[1]['part'] ?? '') === 'day') + count($ir['setup']), 0,
+                [['part' => 'position', 'label' => 'What you trade', 'text' => $trade]]);
+            foreach (OptionCatalog::exitWords($ir['position']) as $w) {
+                $out[] = ['part' => 'exit', 'label' => 'Exit', 'text' => $w];
             }
         }
 
