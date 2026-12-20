@@ -173,6 +173,19 @@ button:disabled,
 .tg-pay-stats dt { font-size: .6875rem; color: var(--tg-ink-3); }
 .tg-pay-stats dd { margin: 0; font-family: var(--tg-num, inherit); font-variant-numeric: tabular-nums; font-size: .875rem; font-weight: 600; color: var(--tg-ink); }
 .tg-pay-stats dd.up { color: var(--tg-up); } .tg-pay-stats dd.dn { color: var(--tg-dn); }
+/* builder step 2, the market views (owner 20 Dec 2026): price strip, compact legs */
+.tg-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .5rem; }
+.tg-strip div { border: 1px solid var(--tg-rule); border-radius: var(--tg-r-md); padding: .375rem .625rem; background: var(--tg-s1); }
+.tg-strip dt { font-size: .6875rem; color: var(--tg-ink-3); }
+.tg-strip dd { margin: 0; font-variant-numeric: tabular-nums; font-size: .9375rem; font-weight: 600; color: var(--tg-ink); }
+.tg-tleg { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; border: 1px solid var(--tg-rule); border-radius: var(--tg-r-md); padding: .5rem; background: var(--tg-s1); }
+.tg-bs { width: 2.25rem; min-height: 2.25rem; border-radius: var(--tg-r-md); border: 1px solid var(--tg-up); color: var(--tg-up); background: transparent; font-weight: 700; cursor: pointer; }
+.tg-bs.is-sell { border-color: var(--tg-dn); color: var(--tg-dn); }
+.tg-lots { display: inline-flex; align-items: center; border: 1px solid var(--tg-rule-2); border-radius: var(--tg-r-md); }
+.tg-lots button { width: 2rem; min-height: 2.25rem; border: 0; background: transparent; color: var(--tg-ink-2); cursor: pointer; }
+.tg-lots span { min-width: 1.5rem; text-align: center; font-size: .875rem; color: var(--tg-ink); }
+.tg-legpx { font-size: .8125rem; color: var(--tg-ink-2); white-space: nowrap; }
+.tg-chain tr.fut td { border-bottom: 1px solid var(--tg-rule-2); font-weight: 600; }
 .tg-pay-chart { height: clamp(12rem, 34dvh, 20rem); border: 1px solid var(--tg-rule); border-radius: var(--tg-r-lg); background: var(--tg-s1); overflow: hidden; }
 .tg-pay-chart svg { display: block; width: 100%; height: 100%; }
 .tg-pay-chart .zero { stroke: var(--tg-rule-2); } .tg-pay-chart .spot { stroke: var(--tg-ink-3); stroke-dasharray: 3 3; }
@@ -190,7 +203,7 @@ button:disabled,
 .tg-pay-legs th, .tg-pay-legs td { padding: .375rem .5rem; border-bottom: 1px solid var(--tg-rule); text-align: right; white-space: nowrap; color: var(--tg-ink); }
 .tg-pay-legs th { font-size: .6875rem; font-weight: 600; color: var(--tg-ink-3); }
 .tg-pay-legs th:first-child, .tg-pay-legs td:first-child { text-align: left; }
-.tg-chain { width: min(40rem, calc(100vw - 1.5rem)); max-height: min(40rem, calc(100dvh - 2rem)); padding: 0; border: 1px solid var(--tg-rule-2); border-radius: var(--tg-r-lg); background: var(--tg-s1); color: var(--tg-ink); }
+.tg-chain { margin: auto; width: min(40rem, calc(100vw - 1.5rem)); max-height: min(40rem, calc(100dvh - 2rem)); padding: 0; border: 1px solid var(--tg-rule-2); border-radius: var(--tg-r-lg); background: var(--tg-s1); color: var(--tg-ink); }
 .tg-chain::backdrop { background: var(--tg-scrim); }
 .tg-chain[open] { display: flex; flex-direction: column; }
 .tg-chain-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .625rem .75rem; border-bottom: 1px solid var(--tg-rule); }

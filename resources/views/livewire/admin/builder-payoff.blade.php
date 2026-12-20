@@ -15,7 +15,7 @@
                         <button type="button" data-side="up" aria-pressed="true">Up signal</button><button type="button" data-side="down" aria-pressed="false">Down signal</button>
                     </span>
                     <span class="tg-bseg" role="group" aria-label="Show">
-                        <button type="button" data-tab="payoff" aria-pressed="true">Payoff</button><button type="button" data-tab="greeks" aria-pressed="false">Greeks</button><button type="button" data-tab="legs" aria-pressed="false">Legs &amp; costs</button>
+                        <button type="button" data-tab="payoff" aria-pressed="true">Payoff</button><button type="button" data-tab="greeks" aria-pressed="false">Greeks</button><button type="button" data-tab="legs" aria-pressed="false">Costs</button><button type="button" data-tab="adjust" aria-pressed="false">Adjust</button><button type="button" data-tab="replay" aria-pressed="false">Replay</button>
                     </span>
                 </div>
                 <dl class="tg-pay-stats" data-pay-stats></dl>
@@ -25,6 +25,8 @@
                 </div>
                 <div data-pane="greeks" hidden><dl class="tg-pay-stats" data-pay-greeks></dl><p class="text-xs text-slate-500">Estimated from the stored prices (Black-76), for the whole position in rupees. Money in tests always uses real prices.</p></div>
                 <div data-pane="legs" hidden class="overflow-x-auto"><table class="tg-pay-legs" data-pay-legs></table></div>
+                <div data-pane="adjust" hidden class="space-y-2 text-sm text-slate-600"><p><b>IF / THEN adjustments</b> (for example: NIFTY touches a sold strike → close that side) are next to build. Until then, close the whole position on a ₹ or % of premium limit on the next step.</p></div>
+                <div data-pane="replay" hidden class="space-y-2 text-sm text-slate-600"><p><b>Replay a day</b> (step through a past session ±15 min, 1 hour, 1 day with these legs) is next to build. Test now already runs these legs over all our stored days.</p></div>
                 <div class="tg-pay-sliders">
                     <label>Price move <output data-out="move">0%</output><input type="range" min="-5" max="5" step="0.1" value="0" data-slide="move"></label>
                     <label>Days to go <output data-out="days"></output><input type="range" min="0" max="1" step="0.25" value="1" data-slide="days"></label>

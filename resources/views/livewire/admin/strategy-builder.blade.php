@@ -23,10 +23,13 @@
 
     @if ($stage === 'market')
         @include('livewire.admin.partials.builder-market')
+    @elseif ($stage === 'trade')
+        {{-- one view per market (owner 20 Dec 2026): partials/markets/<pack>.blade.php, same engine and libraries --}}
+        @include('livewire.admin.partials.markets.'.(($here['pack']['id'] ?? 'nse') === 'mcx' ? 'mcx' : 'nse'))
     @else
     <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
-            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary-600">{{ $draft ? 'Strategies' : 'Step 2 of 2 · The rule' }}</p>
+            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary-600">{{ $draft ? 'Strategies' : (\App\Livewire\Admin\StrategyBuilder::tradeOf($ir) ? 'Step 3 of 3 · When to open and close it' : 'Step 2 of 2 · The rule') }}</p>
             <h1 class="mt-1 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">{{ $draft ? 'Change a rule' : 'Build a strategy' }}</h1>
         </div>
         @if ($draft)
@@ -37,6 +40,10 @@
             </span>
         @endif
     </div>
+
+    @if (($here['pack']['id'] ?? null) === 'crypto' && ! $draft)
+        @include('livewire.admin.partials.markets.crypto')
+    @endif
 
     {{-- the market this rule is built for (the first screen); changing it goes back there --}}
     <div class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm shadow-sm">
@@ -345,7 +352,7 @@
             {{-- The legs priced on the newest stored chain: payoff, what-if sliders, Greeks, costs (multi-leg plan M2) --}}
             @if (($ir['position']['instrument'] ?? null) === 'options')
                 <div :class="tab === 'rules' && 'max-lg:hidden'">
-                    <livewire:admin.builder-payoff :ir="$ir" />
+                    <livewire:admin.builder-payoff :ir="$ir" :key="'payoff-rule'" />
                 </div>
             @endif
 

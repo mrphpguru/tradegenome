@@ -207,6 +207,11 @@ def legs(ir: dict, now_ms: int | None = None, chain=None) -> dict:
     spot = snap.future or pricing.forward(snap.chain, max(first["days"], 0.01) / 365)
     atm = round(spot / und["strike_step"]) * und["strike_step"]
     ks = sorted(k for k in snap.chain if abs(k - atm) <= 12 * und["strike_step"])
+    t_atm = max(first["days"], 0.01) / 365
+    q_atm = (snap.chain.get(atm) or {}).get("CE")
+    m_atm = pricing.mid(q_atm) if q_atm else None
+    out["future"] = snap.future  # the market views' price strip (owner 20 Dec 2026)
+    out["atm_iv"] = pricing.implied(spot, atm, t_atm, m_atm, True) if m_atm else None
     out.update({"spot": spot, "atm": atm, "chain_expiry": first["expiry"], "chain_expiry_rule": (pos["legs"][0].get("expiry") or {}),
                 "chain": [{"k": k, "n": int(round((k - atm) / und["strike_step"])), "CE": snap.chain[k].get("CE"), "PE": snap.chain[k].get("PE")} for k in ks]})
     return out

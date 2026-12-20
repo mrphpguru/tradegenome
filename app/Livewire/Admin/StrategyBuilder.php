@@ -56,7 +56,9 @@ class StrategyBuilder extends Component
     /**
      * The first screen (owner 20 Dec 2026: "one builder but different view for different market"): 'market' = pick the
      * pack (NSE, MCX, Crypto), the asset, what to trade and the timeframe from config/market_packs.json; 'build' = the
-     * builder for that market. A saved draft opens straight on 'build'.
+     * builder for that market. A saved draft opens straight on 'build'. 'trade' (owner 20 Dec 2026, Opstra-style tester):
+     * for options / hybrid on NSE and MCX, step 2 is what you trade (templates, legs, payoff, the chain as a pop-up);
+     * crypto goes straight to the steps.
      */
     public string $stage = 'market';
 
@@ -153,7 +155,49 @@ class StrategyBuilder extends Component
             $this->tradeChart();
         }
         $this->normalize();
+        $this->stage = in_array($this->pickTrade, ['options', 'hybrid'], true) ? 'trade' : 'build';
+    }
+
+    /** Step 2 (what you trade) → step 3 (when to open and close it), and back. */
+    public function toRule(): void
+    {
+        $this->normalize();
         $this->stage = 'build';
+    }
+
+    public function toTrade(): void
+    {
+        if (self::tradeOf($this->ir) !== null) {
+            $this->stage = 'trade';
+        }
+    }
+
+    public function flipLeg(int $i): void
+    {
+        if (isset($this->ir['position']['legs'][$i])) {
+            $this->ir['position']['legs'][$i]['side'] = $this->ir['position']['legs'][$i]['side'] === 'buy' ? 'sell' : 'buy';
+            unset($this->ir['position']['template']);
+            $this->normalize();
+        }
+    }
+
+    public function legLots(int $i, int $by): void
+    {
+        if (isset($this->ir['position']['legs'][$i])) {
+            $this->ir['position']['legs'][$i]['lots'] = max(1, min(100, (int) $this->ir['position']['legs'][$i]['lots'] + $by));
+            $this->normalize();
+        }
+    }
+
+    /** One select for an expiry: "week:0" = this week's, "month:1" = next month's (option_rules.json expiries). */
+    public function legExpiry(int $i, string $value): void
+    {
+        [$rule, $n] = array_pad(explode(':', $value, 2), 2, '0');
+        if (isset($this->ir['position']['legs'][$i]) && OptionCatalog::rule('expiries', $rule) !== null) {
+            $this->ir['position']['legs'][$i]['expiry'] = ['rule' => $rule, 'n' => (int) $n];
+            unset($this->ir['position']['template']);
+            $this->normalize();
+        }
     }
 
     /** 'options' (option legs only), 'hybrid' (a future with option legs) or null (the chart's own trade). */
@@ -399,9 +443,10 @@ class StrategyBuilder extends Component
             return;
         }
         $this->ir['position'] ??= ['instrument' => 'options', 'underlying' => $und['id'], 'legs' => [], 'exits' => []];
-        $this->ir['position']['legs'][] = ['side' => in_array($side, ['buy', 'sell'], true) ? $side : 'buy',
-            'kind' => in_array($kind, OptionCatalog::KINDS, true) ? $kind : 'CE', 'lots' => 1,
-            'strike' => ['rule' => 'atm', 'n' => max(-40, min(40, $n))], 'expiry' => ['rule' => $expiry, 'n' => max(0, $en)]];
+        $kind = in_array($kind, OptionCatalog::KINDS, true) ? $kind : 'CE';
+        $this->ir['position']['legs'][] = ['side' => in_array($side, ['buy', 'sell'], true) ? $side : 'buy', 'kind' => $kind, 'lots' => 1,
+            'strike' => ['rule' => 'atm', 'n' => max(-40, min(40, $n))],
+            'expiry' => $kind === 'FUT' ? ['rule' => 'month', 'n' => 0] : ['rule' => $expiry, 'n' => max(0, $en)]];
         unset($this->ir['position']['template']);
         $this->normalize();
     }

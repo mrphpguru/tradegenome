@@ -58,6 +58,11 @@ assets built / planned, trades, timeframes; hours from sessions.json) read by `S
 market_packs.json first. MCX shows as Coming until the engine reads MCX. Trades per asset: options, futures, hybrid
 (owner 20 Dec: a future hedged with options; templates with group 'hybrid' in config/positions.json: future + put / call
 hedge, covered call, collar), NSE and MCX alike.
+Builder STEP 2 = one view per market (owner 20 Dec: "different view for nse mcx and crypto", same engine + libraries):
+`partials/markets/{nse,mcx}.blade.php` (Opstra-style: price strip, templates of the trade's group, compact legs
+`markets/legs-card`, payoff with tabs Payoff · Greeks · Costs · Adjust · Replay, chain pop-up with a B / S future row);
+`markets/crypto` = a header on the steps page (crypto has no step 2). Stages in StrategyBuilder: market → trade → build;
+on the build page option legs show only as a summary + "Change the legs". Adjust (IF / THEN) and Replay tabs say "next".
 Builder page: owner 20 Dec "very complicated and totally differ from mockup"; side-by-side list in
 /mnt/project-files/multi-leg/compare/; rebuild to mockup 119 waits for his yes.
 Use these, never a copy (SC-1 R19):

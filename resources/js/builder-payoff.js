@@ -119,9 +119,28 @@ function render() {
     t.appendChild(tb);
     const when = new Date(d.at_ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
     h.querySelector('[data-pay-asof]').textContent = `${d.underlying} ${num(d.spot, 1)} · prices stored ${when} IST · lot ${d.lot}. A look at today's prices, not a test.`;
+    strip(d, legs);
     const side = h.querySelector('[data-pay-side]');
     side.hidden = !d.down;
     side.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.side === state.side)));
+}
+
+// the market views' price strip and each leg's live price (step 2, owner 20 Dec 2026): outside the payoff box
+function strip(d, legs) {
+    const set = (k, v) => { const e = document.querySelector(`[data-pay-strip] [data-strip="${k}"]`); if (e) e.textContent = v; };
+    if (!d) { ['future', 'atm', 'expiry', 'iv', 'lot', 'asof'].forEach((k) => set(k, '—')); }
+    else {
+        set('future', d.future ? num(d.future, 2) : num(d.spot, 2));
+        set('atm', num(d.atm));
+        set('expiry', d.chain_expiry ? new Date(`${d.chain_expiry}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '—');
+        set('iv', d.atm_iv ? `${num(d.atm_iv * 100, 1)}%` : '—');
+        set('lot', num(d.lot));
+        set('asof', new Date(d.at_ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) + ' IST');
+    }
+    document.querySelectorAll('[data-leg-px]').forEach((e) => {
+        const lg = legs?.[Number(e.dataset.legPx)];
+        e.textContent = lg ? `${lg.kind === 'FUT' ? 'FUT' : num(lg.strike)} · ₹${num(lg.entry, 2)}` : '…';
+    });
 }
 
 function chain() {
@@ -135,6 +154,10 @@ function chain() {
     } else {
         t.innerHTML = '<thead><tr><th colspan="2">Call</th><th>Bid / Ask</th><th>Strike</th><th>Bid / Ask</th><th colspan="2">Put</th></tr></thead>';
         const tb = document.createElement('tbody');
+        const fr = document.createElement('tr');
+        fr.className = 'fut';
+        fr.innerHTML = `<td colspan="2"><button type="button" class="b" data-leg="buy|FUT|0" aria-label="Buy the future">B</button> <button type="button" class="s" data-leg="sell|FUT|0" aria-label="Sell the future">S</button></td><td colspan="3" class="k">Future ${d.future ? num(d.future, 2) : ''}</td><td colspan="2"></td>`;
+        tb.appendChild(fr);
         const px = (q) => (q && (q.bid || q.ask) ? `${q.bid ? num(q.bid, 2) : '—'}<br>${q.ask ? num(q.ask, 2) : '—'}` : q && q.ltp ? num(q.ltp, 2) : '—');
         for (const r of d.chain) {
             const tr = document.createElement('tr');
@@ -182,6 +205,7 @@ window.addEventListener('builder-legs', (e) => {
     state.data = e.detail?.legs || null;
     if (state.data && !state.data.down) state.side = 'up';
     render();
+    if (!state.data) strip(null, null);
 });
 window.addEventListener('builder-chain-open', () => { wire(); chain(); });
 document.addEventListener('livewire:navigated', wire);
