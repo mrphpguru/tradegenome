@@ -18,3 +18,5 @@ owner's yes. Each mark is versioned.
 **How to apply:** SC-1 R18 + Definition of done; START_HERE thumb rules + map row; SB-4 §7d (structure + P1 pending
 list, build order: open lines + round numbers first, the rest when a video needs it or P4 fidelity shows it matters).
 Related: [[feedback-global-sessions-everywhere]], [[feedback-builder-reuse-catalogs]], [[feedback-check-existing-first]].
+
+20 Dec 2026: RSI is built in the library (`marks/indicators.rsi`, Wilder, marks.json rsi-1); RSI 52/32 now uses it (no private copy). Next: an RSI step in the builder for the RSI 52/32 v2 parity rule.

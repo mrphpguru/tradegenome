@@ -41,7 +41,7 @@
   {"id": "breaker", "family": "zone", "name": "Breaker / mitigation block", "status": "planned"},
   {"id": "gap", "family": "zone", "name": "Overnight gap", "status": "planned"},
   {"id": "sma", "family": "indicator", "name": "SMA", "status": "planned"},
-  {"id": "rsi", "family": "indicator", "name": "RSI", "status": "planned", "owner": "alerts/rsi5232.rsi"},
+  {"id": "rsi", "family": "indicator", "name": "RSI", "status": "built", "version": "rsi-1", "item": "rsi step (block, next)", "gives": "value", "known_at": "its candle has closed", "owner": "marks/indicators.rsi (Wilder; RSI 52/32 uses it)"},
   {"id": "bands", "family": "indicator", "name": "Bollinger / Keltner bands", "status": "planned"},
   {"id": "supertrend", "family": "indicator", "name": "Supertrend", "status": "planned"},
   {"id": "macd", "family": "indicator", "name": "MACD", "status": "planned"},

@@ -86,16 +86,9 @@ def final(bars: list[dict], now_ms: int, wait_ms: int = 10 * 60_000) -> list[dic
 
 
 def rsi(closes: list[float], n: int = RSI_LEN) -> list[float | None]:
-    """Wilder RSI (alpha 1/n, seeded by the first change), as pandas ewm(adjust=False) in the research."""
-    out: list[float | None] = [None]
-    up = dn = None
-    for i in range(1, len(closes)):
-        d = closes[i] - closes[i - 1]
-        u, w = max(d, 0.0), max(-d, 0.0)
-        up = u if up is None else up + (u - up) / n
-        dn = w if dn is None else dn + (w - dn) / n
-        out.append(100.0 if dn == 0 else 100 - 100 / (1 + up / dn))
-    return out
+    """Wilder RSI from THE Mark Library (marks/indicators.rsi, SC-1 R18/R19)."""
+    from bots.tradegenome_sentinel.marks.indicators import rsi as library_rsi
+    return library_rsi(closes, n)
 
 
 def signals(bars: list[dict], warm: int = 100) -> list[dict]:
