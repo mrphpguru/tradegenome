@@ -44,6 +44,7 @@ metadata:
 - 19 Dec: owner: "We will not have NQ; we will test strategy on our data gold silver etc" — no Nasdaq market, no outside
   reference history; P4 fidelity counts only video examples that fall on our markets and dates (SB-4 §7e).
 - Open: paper → live gate (30 paper trades within the backtest range?).
+- 20 Dec (owner, on the deployed multi-leg page d4537f3d): "very complicated and totally differ from mockup". The options part was bolted into the long single-leg form (video, market and time, steps, tall leg cards, entry/stop/target) instead of mockup 119's cockpit (market strip, Build/Replay/Test/Paper, 1 When · 2 What you trade · 3 Close, payoff beside). Live page 3,839 px vs mockup 1,426 px at 1366. Rule: compare the built page with its approved mockup side by side BEFORE shipping; same order, same density. Comparison: /mnt/project-files/multi-leg/compare/.
 
 **Why:** one general builder scales to many strategies and users; per-video blocks dead-ended.
 **How to apply:** extend `StrategyBuilder` / SB-3 blocks / `ir_eval`; a missing piece is asked for ("Ask for this
