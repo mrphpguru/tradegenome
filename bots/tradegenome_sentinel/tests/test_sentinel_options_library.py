@@ -131,6 +131,8 @@ POSITIONS = [
     {"instrument": "options", "underlying": "nifty", "legs": catalog.template("buy_one")["legs"],
      "exits": [{"kind": "loss_dollars", "value": 5}, {"kind": "profit_inr", "value": 0}]},
     {"instrument": "options", "underlying": "nifty", "legs": []},
+    {"instrument": "options", "underlying": "nifty", "prices": "daily_close", "legs": catalog.template("buy_one")["legs"]},
+    {"instrument": "options", "underlying": "nifty", "prices": "eod", "legs": catalog.template("buy_one")["legs"]},
     {"instrument": "futures"},
     {"instrument": "chart"},
 ]

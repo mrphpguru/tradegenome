@@ -112,10 +112,38 @@ def pick(trades: list[dict]) -> list[dict]:
     return sorted(out, key=lambda t: t["entry_ms"], reverse=True)
 
 
-def preview(ir: dict, now_ms: int | None = None, minutes_of=None) -> dict:
+def preview_legs(ir: dict, rows: list[dict], minutes: dict, mk: str, chain=None) -> dict:
+    """A rule with option legs (multi-leg plan M3): the chart's moments priced on the stored chain, money in rupees after
+    charges; examples carry their legs beside the chart story."""
+    from bots.tradegenome_sentinel.options import position
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    priced = position.price_rows(ir, rows, chain or position.chain_for(ir))
+    s = position.summary(priced)
+    out = {"ok": True, "market": mk, "days": DAYS, "setups": len(priced), "wins": s["wins"], "net_r": None, "money": s,
+           "examples": []}
+    if not priced:
+        return out
+    done = [x for x in priced if x["position"].get("status") in ("win", "loss")]
+    keys = sorted(minutes)
+    for x in pick([{**x, "status": x["position"]["status"]} for x in done]) if done else priced[-1:]:
+        st = ir_eval.story(ir, minutes, int(x["conf_ms"]), kind="builder", key=ir.get("key", ""))
+        if st is None:
+            continue
+        frm = int(st["frame"]["from_ms"]) - LEAD_MS
+        to = min(int(st["frame"]["to_ms"]) + TAIL_MS, frm + MAX_SPAN_MS)
+        p = x["position"]
+        out["examples"].append({"label": {"win": "Winner", "loss": "Loser"}.get(p.get("status"), "Example"), "side": x["side"],
+                                "net_inr": p.get("net_inr"), "legs": p.get("legs"), "why": p.get("why") or None,
+                                "entry_ms": x["entry_ms"], "exit_kind": p.get("exit_kind"), "tf_ms": st.get("tf_ms"), "story": st,
+                                "bars": [[t, *(float(v) for v in minutes[t])] for t in keys if frm <= t <= to]})
+    return out
+
+
+def preview(ir: dict, now_ms: int | None = None, minutes_of=None, chain=None) -> dict:
     from bots.tradegenome_sentinel.strategies import bench, ir_eval
     now_ms = now_ms or int(time.time() * 1000)
-    bad = ir_eval.coverage(ir)
+    opts = (ir.get("position") or {}).get("instrument") == "options"
+    bad = ir_eval.coverage(ir, positions=opts)
     if bad:
         return {"ok": False, "why": "This rule uses a piece the chart can't run yet: " + "; ".join(bad)}
     mk = ir_eval.market_of(ir)
@@ -123,7 +151,9 @@ def preview(ir: dict, now_ms: int | None = None, minutes_of=None) -> dict:
     minutes = (minutes_of or bench.load_minutes)(mk, since - WARM_DAYS * DAY_MS, now_ms)
     if not minutes:
         return {"ok": False, "why": f"No {mk} candles in the last {DAYS} days."}
-    rows = ir_eval.past_ir(ir, minutes, since_ms=since)["setups"]
+    rows = ir_eval.past_ir(ir, minutes, since_ms=since, positions=opts)["setups"]
+    if opts:
+        return preview_legs(ir, rows, minutes, mk, chain)
     trades = bench.priced(rows, mk)
     out = {"ok": True, "market": mk, "days": DAYS, "setups": len(trades), "wins": sum(t["status"] == "win" for t in trades),
            "net_r": round(sum(t["r"] for t in trades), 2), "examples": []}

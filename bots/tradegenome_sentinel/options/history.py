@@ -1,0 +1,141 @@
+"""THE stored option chain, read for tests, replay and paper (SC-1 R19 library first; multi-leg plan M3, owner 20 Dec
+2026). Read-only: Laravel's `option_chain_captures` ⨝ `option_chain_strikes` (written by the chain capture jobs and
+`market:backfill-bhavcopy`; doc 18), never a copy.
+
+Two kinds of price, never mixed in one test (doc 18 R2, memory no-vendor-mixing):
+  · intraday: the live captures (sources kotak, then smartapi), NIFTY's nearest ~3 weeklies from 12 Jun 2026, bid / ask
+    from 7 Aug 2026, monthly / quarterly from 8 Dec 2026. A leg opens or closes at the newest capture at most
+    STALE_MS old; none → no price → no trade (never a made-up premium).
+  · daily_close: NSE's bhavcopy closes, every expiry from Aug 2021: for rules that act once a day at the close (RSI 52/32's
+    research). A minute that is not the day's close has no price in this mode.
+
+A source gives `expiries(day)`, `snapshot(ms, expiry)` → Snap and `times(expiry, lo, hi)` (the capture moments, where
+the position's own exits are checked). Tests pass a fake with the same three methods.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime, time, timedelta, timezone
+
+IST = timezone(timedelta(hours=5, minutes=30))
+INTRADAY = ("kotak", "smartapi")  # Kotak first (primary), SmartAPI only where Kotak has no capture (doc 18)
+STALE_MS = 10 * 60_000
+CLOSE = time(15, 30)
+
+
+@dataclass
+class Snap:
+    ms: int  # when it was captured
+    chain: dict[float, dict] = field(default_factory=dict)  # strike → {"CE": quote, "PE": quote}
+    future: float | None = None  # the front future's price at that moment (future_ref)
+    source: str = ""
+
+
+def expiry_ms(expiry: date) -> int:
+    """An NSE option's last moment: 15:30 IST on its expiry day."""
+    return int(datetime.combine(expiry, CLOSE, IST).timestamp() * 1000)
+
+
+def ist_day(ms: int) -> date:
+    return datetime.fromtimestamp(ms / 1000, IST).date()
+
+
+def _utc(ms: int) -> str:
+    return datetime.fromtimestamp(ms / 1000, UTC).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _ms(v) -> int:
+    d = v if isinstance(v, datetime) else datetime.fromisoformat(str(v))
+    return int(d.replace(tzinfo=UTC).timestamp() * 1000)
+
+
+def _f(v) -> float | None:
+    return None if v is None else float(v)
+
+
+class Chain:
+    """The stored chain of one underlying (its `chain` name in config/option_underlyings.json)."""
+
+    def __init__(self, conn, underlying: str, mode: str = "intraday"):
+        if mode not in ("intraday", "daily_close"):
+            raise ValueError(f"unknown price mode {mode!r}")
+        self.conn, self.u, self.mode = conn, underlying, mode
+        self._exp: dict[date, list[date]] = {}
+        self._snap: dict[int, Snap] = {}
+        self._times: dict[tuple, list[tuple[int, int]]] = {}
+
+    def _sources(self) -> tuple[str, ...]:
+        return INTRADAY if self.mode == "intraday" else ("bhavcopy",)
+
+    def expiries(self, day: date) -> list[date]:
+        """The expiries listed on `day` (any capture of the day names them; the bhavcopy names every one)."""
+        if day not in self._exp:
+            lo = datetime.combine(day, time(0), IST).astimezone(UTC).strftime("%Y-%m-%d %H:%M:%S")
+            hi = datetime.combine(day + timedelta(days=1), time(0), IST).astimezone(UTC).strftime("%Y-%m-%d %H:%M:%S")
+            with self.conn.cursor() as c:
+                c.execute("SELECT DISTINCT expiry_date FROM option_chain_captures WHERE underlying=%s AND captured_at >= %s "
+                          "AND captured_at < %s AND expiry_date >= %s ORDER BY expiry_date", (self.u, lo, hi, day))
+                self._exp[day] = [r[0] if isinstance(r[0], date) else date.fromisoformat(str(r[0])[:10]) for r in c.fetchall()]
+        return self._exp[day]
+
+    def _captures(self, expiry: date, lo_ms: int, hi_ms: int) -> list[tuple[int, int]]:
+        """(capture id, ms) of the mode's sources in [lo, hi], one per minute (the first source that has it)."""
+        k = (expiry, lo_ms, hi_ms)
+        if k not in self._times:
+            src = self._sources()
+            with self.conn.cursor() as c:
+                c.execute("SELECT id, captured_at, source FROM option_chain_captures WHERE underlying=%s AND expiry_date=%s "
+                          "AND source IN %s AND captured_at >= %s AND captured_at <= %s ORDER BY captured_at",
+                          (self.u, expiry, src, _utc(lo_ms), _utc(hi_ms)))
+                by_min: dict[int, tuple[int, int, int]] = {}
+                for cid, at, s in c.fetchall():
+                    ms = _ms(at)
+                    rank = src.index(s) if s in src else len(src)
+                    m = ms - ms % 60_000
+                    if m not in by_min or rank < by_min[m][2]:
+                        by_min[m] = (cid, ms, rank)
+            self._times[k] = [(cid, ms) for cid, ms, _ in sorted(by_min.values(), key=lambda x: x[1])]
+        return self._times[k]
+
+    def _load(self, cid: int, ms: int, source: str) -> Snap:
+        if cid not in self._snap:
+            snap = Snap(ms=ms, source=source)
+            with self.conn.cursor() as c:
+                c.execute("SELECT future_ref FROM option_chain_captures WHERE id=%s", (cid,))
+                row = c.fetchone()
+                snap.future = _f(row[0]) if row else None
+                c.execute("SELECT strike, ce_ltp, ce_bid, ce_ask, pe_ltp, pe_bid, pe_ask FROM option_chain_strikes "
+                          "WHERE capture_id=%s", (cid,))
+                for k, cl, cb, ca, pl, pb, pa in c.fetchall():
+                    snap.chain[float(k)] = {"CE": {"ltp": _f(cl), "bid": _f(cb), "ask": _f(ca)},
+                                            "PE": {"ltp": _f(pl), "bid": _f(pb), "ask": _f(pa)}}
+            self._snap[cid] = snap
+        return self._snap[cid]
+
+    def snapshot(self, ms: int, expiry: date) -> Snap | None:
+        """The chain of `expiry` as known at `ms`: intraday = the newest capture at most STALE_MS old; daily_close = the
+        day's bhavcopy, only at or after the day's 15:30 close."""
+        if self.mode == "daily_close":
+            d = ist_day(ms)
+            close = int(datetime.combine(d, CLOSE, IST).timestamp() * 1000)
+            if ms < close:
+                return None
+            got = self._captures(expiry, close - 12 * 3600_000, close + 12 * 3600_000)
+            return self._load(got[-1][0], close, "bhavcopy") if got else None
+        got = [x for x in self._captures(expiry, ms - STALE_MS, ms) if x[1] <= ms]
+        return self._load(got[-1][0], got[-1][1], "intraday") if got else None
+
+    def times(self, expiry: date, lo_ms: int, hi_ms: int) -> list[int]:
+        if self.mode == "daily_close":
+            out, d = [], ist_day(lo_ms)
+            while (c := int(datetime.combine(d, CLOSE, IST).timestamp() * 1000)) <= hi_ms:
+                if c >= lo_ms:
+                    out.append(c)
+                d += timedelta(days=1)
+            return out
+        return [ms for _, ms in self._captures(expiry, lo_ms, hi_ms)]
+
+
+def connect():
+    from bots.tradegenome_sentinel.store import db
+    return db.connect()

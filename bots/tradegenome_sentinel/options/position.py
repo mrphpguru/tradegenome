@@ -1,0 +1,251 @@
+"""THE position evaluator (SC-1 R19 library first; multi-leg plan M3, owner 20 Dec 2026: one builder, one engine).
+
+A rule with `position` (rule format v2) still runs on its chart (strategies/ir_eval.py finds the moments). Over each
+chart trade this prices the legs on the stored chain (options/history.py):
+
+  · open at the chart trade's entry: each leg's kind (CE / PE, or the signal's side), expiry rule and strike rule are
+    resolved on that moment's chain (options/expiries.py, options/strikes.py); fills per config/option_rules.json ›
+    fills (options/pricing.test_fill). Any leg without a price → the whole position is not opened (reason kept).
+  · close at the chart trade's exit, or earlier at the first capture where a position exit hits (loss / profit in ₹ or
+    % of the premium), or a leg's expiry (settled at its last price that day).
+  · money in rupees: gross from the fills, charges per order from options/charges.py (standard rates, brokerage by
+    broker), net = gross − charges. Greeks / IV are estimates for display only.
+
+Pure: the chain source is passed in, so tests and replay give the same answers.
+"""
+from __future__ import annotations
+
+from datetime import date
+
+from bots.tradegenome_sentinel.options import catalog, charges, expiries, history, pricing, strikes
+
+YEAR_MS = 365 * 86_400_000
+
+
+def _kind(leg: dict, sg: int) -> str:
+    k = leg["kind"]
+    if k == "signal":
+        return "CE" if sg == 1 else "PE"
+    if k == "signal_opposite":
+        return "PE" if sg == 1 else "CE"
+    return k
+
+
+def _years(ms: int, expiry: date) -> float:
+    return max(history.expiry_ms(expiry) - ms, 60_000) / YEAR_MS
+
+
+def _atm_price(und: dict, snap: history.Snap, t: float) -> float | None:
+    if und.get("atm_from") == "future" and snap.future:
+        return snap.future
+    return pricing.forward(snap.chain, t) or snap.future
+
+
+def open_legs(position: dict, t_ms: int, sg: int, src, lot: int | None = None) -> tuple[list[dict] | None, str]:
+    """The position's legs opened at t_ms for a signal of side sg (1 up / -1 down), or (None, why)."""
+    und = catalog.underlying(position.get("underlying") or "")
+    if und is None:
+        return None, f"unknown underlying {position.get('underlying')!r}"
+    lot = lot or int(und["lot_default"])
+    day = history.ist_day(t_ms)
+    listed = src.expiries(day)
+    legs, done, kinds = [], [], []
+    for i, lg in enumerate(position.get("legs") or []):
+        kind = _kind(lg, sg)
+        exp = expiries.resolve(lg.get("expiry") or {}, listed, day)
+        if exp is None:
+            return None, f"leg {i + 1}: no {catalog.expiry_words(lg.get('expiry') or {})} listed on {day}"
+        snap = src.snapshot(t_ms, exp)
+        if snap is None or not snap.chain:
+            return None, f"leg {i + 1}: no stored chain for the {exp} expiry at that moment"
+        t = _years(t_ms, exp)
+        sell = lg["side"] == "sell"
+        qty = int(lg.get("lots", 1)) * lot
+        if kind == "FUT":
+            if not snap.future:
+                return None, f"leg {i + 1}: no future price at that moment"
+            px, how, k, iv = snap.future, "future", None, None
+        else:
+            atm_px = _atm_price(und, snap, t)
+            if atm_px is None:
+                return None, f"leg {i + 1}: no underlying price at that moment"
+            k = strikes.resolve(lg.get("strike") or {}, snap.chain, atm_px, int(und["strike_step"]), t, kind,
+                                follow=lg["kind"] in ("signal", "signal_opposite"), done=done, kinds=kinds)
+            if k is None:
+                return None, f"leg {i + 1}: no priced strike for {catalog.strike_words(lg.get('strike') or {}, kind)}"
+            q = snap.chain[k][kind]
+            px, how = pricing.test_fill(q, sell, und["id"])
+            if px is None:
+                return None, f"leg {i + 1}: no price for {k:.0f} {kind}"
+            f = pricing.forward(snap.chain, t) or atm_px
+            m = pricing.mid(q)
+            iv = pricing.implied(f, k, t, m, kind == "CE") if m else None
+        done.append(k)
+        kinds.append(kind)
+        legs.append({"n": i + 1, "side": lg["side"], "kind": kind, "strike": k, "expiry": exp.isoformat(), "lots": int(lg.get("lots", 1)),
+                     "qty": qty, "entry": round(px, 2), "entry_fill": how, "entry_ms": snap.ms, "iv": iv})
+    if not legs:
+        return None, "no legs"
+    return legs, ""
+
+
+def _quote_close(lg: dict, ms: int, src, und: str) -> tuple[float | None, str, int | None]:
+    """The price a leg closes at, at ms: its own fill rule (a buy leg sells at the bid)."""
+    exp = date.fromisoformat(lg["expiry"])
+    snap = src.snapshot(ms, exp)
+    if snap is None:
+        return None, "none", None
+    if lg["kind"] == "FUT":
+        return snap.future, "future", snap.ms
+    q = (snap.chain.get(lg["strike"]) or {}).get(lg["kind"])
+    px, how = pricing.test_fill(q, lg["side"] == "buy", und)
+    return px, how, snap.ms
+
+
+def _pnl(lg: dict, px: float) -> float:
+    return (px - lg["entry"]) * lg["qty"] * (1 if lg["side"] == "buy" else -1)
+
+
+def premium(legs: list[dict]) -> float:
+    """The money paid (debit) or taken (credit) for the option legs at the open, as a positive amount."""
+    return abs(sum(lg["entry"] * lg["qty"] * (1 if lg["side"] == "buy" else -1) for lg in legs if lg["kind"] != "FUT"))
+
+
+def _exit_hit(exits: list[dict], pnl: float, prem: float) -> str | None:
+    for x in exits:
+        v = float(x["value"])
+        k = x["kind"]
+        if (k == "loss_inr" and pnl <= -v) or (k == "profit_inr" and pnl >= v) or \
+           (k == "loss_pct_of_premium" and prem and pnl <= -prem * v / 100) or \
+           (k == "profit_pct_of_premium" and prem and pnl >= prem * v / 100):
+            return k
+    return None
+
+
+def _charges(lg: dict, und: dict, broker: str | None) -> float:
+    seg = und.get("futures_charges_segment") if lg["kind"] == "FUT" else und.get("charges_segment")
+    if not seg:
+        return 0.0
+    day = history.ist_day(lg["entry_ms"]).isoformat()
+    buy_open = lg["side"] == "buy"
+    total = charges.segment_order_inr(seg, lg["entry"], lg["qty"], not buy_open, broker, day)["total"]
+    if lg.get("exit") is not None:
+        total += charges.segment_order_inr(seg, lg["exit"], lg["qty"], buy_open, broker, day)["total"]
+    return total
+
+
+def run(position: dict, trade: dict, src, broker: str | None = None, lot: int | None = None) -> dict:
+    """One chart trade priced as the position: {"opened": bool, "why", "legs", "gross_inr", "charges_inr", "net_inr",
+    "premium_inr", "max_profit_inr", "max_loss_inr", "exit_kind", "exit_ms", "status"}. An open paper trade (no exit
+    yet) is valued at its newest capture and marked "open"."""
+    und = catalog.underlying(position.get("underlying") or "") or {}
+    sg = 1 if trade.get("side") == "long" else -1
+    t_in = int(trade["entry_ms"])
+    legs, why = open_legs(position, t_in, sg, src, lot)
+    if legs is None:
+        return {"opened": False, "why": why}
+    prem = premium(legs)
+    spot = next((lg["entry"] for lg in legs if lg["kind"] == "FUT"), None) or max((lg["strike"] for lg in legs if lg["strike"]), default=1.0)
+    lim = pricing.limits([{**lg, "strike": lg["strike"] or 0.0} for lg in legs], spot)
+    t_end = trade.get("exit_ms")
+    open_now = t_end is None
+    exps = sorted({date.fromisoformat(lg["expiry"]) for lg in legs})
+    last_ms = min([history.expiry_ms(e) for e in exps] + ([int(t_end)] if t_end else []))
+    moments = sorted({m for e in exps for m in src.times(e, t_in + 1, last_ms)})
+    exit_kind, exit_at = None, None
+    for m in moments:
+        vals = [_quote_close(lg, m, src, und.get("id", "default")) for lg in legs]
+        if any(v[0] is None for v in vals):
+            continue
+        if hit := _exit_hit(position.get("exits") or [], sum(_pnl(lg, v[0]) for lg, v in zip(legs, vals)), prem):
+            exit_kind, exit_at = hit, m
+            break
+    if exit_kind is None:
+        if open_now:
+            exit_at = moments[-1] if moments else t_in
+        else:
+            exit_at = last_ms
+            exit_kind = "expiry" if last_ms < int(t_end) else (trade.get("exit_kind") or "chart")
+    open_now = exit_kind is None
+    gross, missing = 0.0, []
+    for lg in legs:
+        px, how, at = _quote_close(lg, exit_at, src, und.get("id", "default"))
+        if px is None:  # no capture at the exit minute: the leg's last price before it (kept visible)
+            back = [m for m in moments if m <= exit_at]
+            for m in reversed(back):
+                px, how, at = _quote_close(lg, m, src, und.get("id", "default"))
+                if px is not None:
+                    break
+        if px is None:
+            missing.append(lg["n"])
+            continue
+        lg.update({"exit": round(px, 2), "exit_fill": how, "exit_ms": at})
+        gross += _pnl(lg, lg["exit"])
+    if missing:
+        return {"opened": True, "why": f"no closing price for leg(s) {', '.join(map(str, missing))}", "legs": legs,
+                "status": "no_price"}
+    cost = sum(_charges(lg, und, broker) for lg in legs)
+    net = gross - cost
+    return {"opened": True, "why": "", "legs": legs, "gross_inr": round(gross, 2), "charges_inr": round(cost, 2),
+            "net_inr": round(net, 2), "premium_inr": round(prem, 2), "max_profit_inr": lim["max_profit"],
+            "max_loss_inr": lim["max_loss"], "exit_kind": exit_kind if not open_now else None, "exit_ms": None if open_now else exit_at,
+            "status": "open" if open_now else ("win" if net > 0 else "loss")}
+
+
+def price_rows(ir: dict, rows: list[dict], src, broker: str | None = None) -> list[dict]:
+    """Every chart trade of a v2 rule priced as its position (pending orders are left as they are)."""
+    pos = ir.get("position") or {}
+    out = []
+    for x in rows:
+        if x.get("status") == "pending" or not x.get("entry_ms"):
+            continue
+        out.append({**x, "position": run(pos, x, src, broker)})
+    return out
+
+
+def summary(priced: list[dict]) -> dict:
+    """Money totals of priced trades (closed, opened only): count, wins, net ₹, charges ₹, worst run (₹ drawdown)."""
+    done = [x["position"] for x in priced if x["position"].get("opened") and x["position"].get("status") in ("win", "loss")]
+    eq, peak, dd = 0.0, 0.0, 0.0
+    for p in done:
+        eq += p["net_inr"]
+        peak = max(peak, eq)
+        dd = min(dd, eq - peak)
+    return {"trades": len(done), "wins": sum(p["status"] == "win" for p in done), "net_inr": round(sum(p["net_inr"] for p in done), 2),
+            "charges_inr": round(sum(p["charges_inr"] for p in done), 2), "worst_drawdown_inr": round(dd, 2),
+            "not_opened": sum(not x["position"].get("opened") for x in priced),
+            "no_price": sum(x["position"].get("status") == "no_price" for x in priced)}
+
+
+def chain_for(ir: dict, conn=None):
+    """The stored chain a v2 rule's legs are priced on (its underlying's chain, its price mode)."""
+    pos = ir.get("position") or {}
+    und = catalog.underlying(pos.get("underlying") or "")
+    if und is None:
+        raise ValueError(f"unknown underlying {pos.get('underlying')!r}")
+    return history.Chain(conn or history.connect(), und["chain"], pos.get("prices") or "intraday")
+
+
+TRADE_KEYS = ("entry_ms", "exit_ms", "conf_ms", "side", "entry", "exit", "exit_kind", "status")
+
+
+def explore(ir: dict, lo: int, hi: int, minutes_of=None, chain=None, broker: str | None = None) -> dict:
+    """Test now for a rule with option legs (multi-leg plan M3): the chart finds the moments over [lo, hi), the legs are
+    priced on the stored chain, money in rupees after charges. No verdict: the R bench's random control and sealed
+    months do not apply to rupee results yet (the owner decides a verdict rule for option legs)."""
+    from bots.tradegenome_sentinel.strategies import bench, ir_eval
+    mk = ir_eval.market_of(ir)
+    mins = (minutes_of or bench.load_minutes)(mk, lo - 6 * 86_400_000, hi)
+    rows = [x for x in ir_eval.past_ir(ir, mins, since_ms=lo, positions=True)["setups"] if (x.get("exit_ms") or hi) <= hi]
+    priced = price_rows(ir, rows, chain or chain_for(ir), broker)
+    s = summary(priced)
+    done = [x for x in priced if x["position"].get("status") in ("win", "loss")]
+    return {"trades": s["trades"], "net_r": None, "win_pct": round(100 * s["wins"] / s["trades"], 1) if s["trades"] else None,
+            "random_beaten_pct": None, "sealed": None, "second_market": None, "verdict": None,
+            "verdict_basis": "Option legs: money result in rupees after charges; no verdict yet", "from_ms": lo, "to_ms": hi,
+            "money": s, "prices": (ir.get("position") or {}).get("prices") or "intraday",
+            "trade_list": [{**{k: x.get(k) for k in TRADE_KEYS}, "status": x["position"].get("status"),
+                            "net_inr": x["position"].get("net_inr"), "charges_inr": x["position"].get("charges_inr"),
+                            "position_exit": x["position"].get("exit_kind"), "legs": x["position"].get("legs"),
+                            "why": x["position"].get("why") or None} for x in priced],
+            "priced_trades": len(done)}

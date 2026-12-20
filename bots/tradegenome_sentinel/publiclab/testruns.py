@@ -48,7 +48,7 @@ def _ms(day: str | None) -> int | None:
     return int(datetime(y, m, d, tzinfo=IST).timestamp() * 1000)
 
 
-def result_of(run: dict, minutes_of=None, now_ms: int | None = None, bench_dir: Path | None = None) -> dict:
+def result_of(run: dict, minutes_of=None, now_ms: int | None = None, bench_dir: Path | None = None, chain=None) -> dict:
     """The result JSON (SB-3 §4c) for one queued run."""
     from bots.tradegenome_sentinel.strategies import bench, ir_eval, tracker
     exp = json.loads(Path(run["ir_file"]).read_text(encoding="utf-8"))
@@ -57,6 +57,14 @@ def result_of(run: dict, minutes_of=None, now_ms: int | None = None, bench_dir: 
     second = ir_eval.MARKET.get(run.get("second_market") or "", run.get("second_market")) or None
     st["markets"] = {mk: {**(next(iter(st["markets"].values()))), "bench": {"second": second}}}
     kw = {"minutes_of": minutes_of} if minutes_of else {}
+    if ((exp["ir"].get("position") or {}).get("instrument")) == "options":  # option legs: rupees on the stored chain (M3)
+        from bots.tradegenome_sentinel.options import position
+        w = bench.windows(now_ms)
+        if run.get("period") in PERIOD_DAYS:
+            lo, hi = w["sealed_from"] - PERIOD_DAYS[run["period"]] * DAY_MS, w["sealed_from"]
+        else:
+            lo, hi = _ms(run.get("from")) or w["start"], (_ms(run.get("to")) or w["sealed_from"]) + DAY_MS
+        return position.explore({**exp["ir"], "market": run["market"]}, lo, hi, minutes_of=minutes_of, chain=chain)
     if run.get("kind") != "official":
         w = bench.windows(now_ms)
         if run.get("period") in PERIOD_DAYS:

@@ -174,6 +174,9 @@ class OptionCatalog
         if (count((array) ($position['exits'] ?? [])) > 4) {
             $out[] = 'at most 4 position exits';
         }
+        if (! in_array($position['prices'] ?? 'intraday', array_column(self::file('option_rules')['prices'], 'id'), true)) {
+            $out[] = "prices '".($position['prices'] ?? '')."' is not intraday or daily_close";
+        }
         $roll = self::rule('rolls', (string) (($position['roll'] ?? ['rule' => 'none'])['rule'] ?? ''));
         if ($roll === null || $roll['status'] !== 'built') {
             $out[] = "roll rule '".(($position['roll'] ?? [])['rule'] ?? '')."' is not built yet";
@@ -262,7 +265,12 @@ class OptionCatalog
             $legs[] = 'leg '.($j + 1).': '.self::legWords((array) $lg);
         }
 
-        return 'Trade '.($u['name'] ?? ($position['underlying'] ?? '')).' options ('.implode('; ', $legs).').';
+        $px = '';
+        foreach (self::file('option_rules')['prices'] as $p) {
+            $px = $p['id'] === ($position['prices'] ?? null) ? $p['words'] : $px;
+        }
+
+        return 'Trade '.($u['name'] ?? ($position['underlying'] ?? '')).' options ('.implode('; ', $legs).').'.($px !== '' ? ' '.$px : '');
     }
 
     /** @return list<string> "Out when the whole position loses ₹3,000." */

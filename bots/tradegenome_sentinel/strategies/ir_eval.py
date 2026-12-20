@@ -49,8 +49,10 @@ def market_of(ir: dict) -> str:
     return MARKET.get(m, m)
 
 
-def coverage(ir: dict) -> list[str]:
-    """Blocks / options this evaluator cannot run (empty = it runs). Anything listed makes the rule needs_person."""
+def coverage(ir: dict, positions: bool = False) -> list[str]:
+    """Blocks / options this evaluator cannot run (empty = it runs). Anything listed makes the rule needs_person.
+    positions: the caller prices option legs over the chart trades (options/position.py); others (the R bench, R paper)
+    cannot, so for them a rule with option legs waits."""
     bad = []
     for s in ir.get("setup") or []:
         if s["block"] not in SETUP:
@@ -71,14 +73,12 @@ def coverage(ir: dict) -> list[str]:
             if tf and tf not in TF_MIN:
                 bad.append(f"timeframe {tf!r}")
     pos = ir.get("position") or {}
-    if pos.get("instrument", "chart") != "chart" and not _POSITIONS_RUN:
-        bad.append(f"position {pos.get('instrument')!r}")
+    if pos.get("instrument", "chart") != "chart" and not (positions and pos.get("instrument") == "options"):
+        bad.append(f"position {pos.get('instrument')!r} (priced in rupees by the option tests, not by this one)")
     if (ir.get("stop") or {}).get("params", {}).get("at") == "none" and pos.get("instrument") != "options":
         bad.append("stop 'none' without option legs")
     return bad
 
-
-_POSITIONS_RUN = False  # options/position.py prices the legs over chart trades (M3); until then such rules wait
 
 
 # ---- candles -----------------------------------------------------------------------------------------------------------
@@ -701,6 +701,12 @@ def b_at_time(D: Day, s: dict) -> bool:
     return True
 
 
+def nominal(D: Day) -> None:
+    """Fixed option legs need no direction: the chart trade is a nominal long that only times the position."""
+    if D.dir is None and fixed_legs(D.ir):
+        D.dir = 1
+
+
 def fixed_legs(ir: dict) -> bool:
     from bots.tradegenome_sentinel.options import catalog
     return catalog.fixed_legs(ir.get("position"))
@@ -887,8 +893,8 @@ def run_day(f: dict, d: date, ir: dict, live_last: int | None = None, day_cache:
             if not SETUP[s["block"]](D, s):
                 ok = False
                 break
-        if ok and D.dir is None and fixed_legs(cur):
-            D.dir = 1
+        if ok:
+            nominal(D)
         if not ok or D.dir is None:
             break
         if after is not None and D.t is not None and D.t <= after:
@@ -928,13 +934,13 @@ def with_settings(ir: dict, s: dict | None) -> dict:
 
 
 def past_ir(ir: dict, minutes: dict, since_ms: int | None = None, s: dict | None = None, live: bool = False,
-            store=None) -> dict:
+            store=None, positions: bool = False) -> dict:
     """Every day's trades on the given minutes, in the engines' past() shape. live: the minutes end now (paper), so an
     order still in time is "pending" and a trade before its exit is "open" (never closed at the last minute).
     store: a features.Store of these minutes shared with other rules (past_irs); none = this rule's own."""
     global _STORE
-    if coverage(ir):
-        raise NeedsPerson("; ".join(coverage(ir)))
+    if coverage(ir, positions):
+        raise NeedsPerson("; ".join(coverage(ir, positions)))
     if not minutes and store is None:
         return {"setups": []}
     from bots.tradegenome_sentinel.strategies import features
@@ -1087,6 +1093,7 @@ def _story_day(ir: dict, f: dict, d, conf_ms: int):
             if not SETUP[s["block"]](D, s):
                 return None
             done.append((s, D.t))
+        nominal(D)
         if D.t != conf_ms:
             x = trade(D)
             if x is None or x.get("exit_ms") is None:

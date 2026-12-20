@@ -107,6 +107,8 @@ def errors(position: dict | None, market: str | None = None) -> list[str]:
             out.append(f"exit {j}: kind must be one of {', '.join(EXITS)} with a value above 0")
     if len(position.get("exits") or []) > 4:
         out.append("at most 4 position exits")
+    if position.get("prices", "intraday") not in [p["id"] for p in rules()["prices"]]:
+        out.append(f"prices {position.get('prices')!r} is not intraday or daily_close")
     rl = position.get("roll") or {"rule": "none"}
     r = _rule("rolls", rl.get("rule", ""))
     if r is None or r["status"] != "built":
@@ -176,7 +178,8 @@ def words(position: dict | None) -> str:
         return ""
     u = underlying(position.get("underlying", ""))
     legs = "; ".join(f"leg {i}: {leg_words(lg)}" for i, lg in enumerate(position.get("legs") or [], 1))
-    return f"Trade {u['name'] if u else (position.get('underlying') or '')} options ({legs})."
+    px = next((p["words"] for p in rules()["prices"] if p["id"] == position.get("prices")), "")
+    return f"Trade {u['name'] if u else (position.get('underlying') or '')} options ({legs})." + (f" {px}" if px else "")
 
 
 def exit_words(position: dict | None) -> list[str]:

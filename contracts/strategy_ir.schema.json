@@ -39,6 +39,7 @@
         "instrument": {"enum": ["chart", "options"]},
         "underlying": {"type": "string", "description": "an id of config/option_underlyings.json"},
         "template": {"type": "string", "description": "the config/positions.json template it started from (information only)"},
+        "prices": {"enum": ["intraday", "daily_close"], "description": "config/option_rules.json › prices: which stored option prices the tests use (default intraday)"},
         "roll": {"type": "object", "required": ["rule"], "properties": {"rule": {"type": "string"}}},
         "exits": {"type": "array", "maxItems": 4, "items": {"type": "object", "required": ["kind", "value"], "properties": {
           "kind": {"enum": ["loss_inr", "profit_inr", "loss_pct_of_premium", "profit_pct_of_premium"]}, "value": {"type": "number", "exclusiveMinimum": 0}}}},
