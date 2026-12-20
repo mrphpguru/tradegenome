@@ -47,7 +47,23 @@ indicator, structure level or zone from the Mark Library (SC-1 R18, SB-4 §7d). 
 - **Lesson:** after any restart read the job's log, not only "active" (public-lab crash-looped 29 h, 14–15 Dec).
 - Detail: `docs/task.md` "Active now", SB-3 §4c–4e, memory `strategy-builder-direction`.
 
-## Multi-leg builder (20 Dec 2026, plan only, no code)
+## Multi-leg builder (20 Dec 2026: owner "build it end to end"; M1–M3 built, on main, not yet on the T40)
+Use these, never a copy (SC-1 R19):
+- Libraries: `config/option_underlyings.json`, `config/option_rules.json` (strikes, expiries, rolls, prices, fills),
+  `config/positions.json` (templates) → Python `bots/tradegenome_sentinel/options/{catalog,pricing,strikes,expiries}.py`,
+  Laravel `App\Domain\StrategyCompiler\Blocks\OptionCatalog`, page maths `resources/js/option-payoff.js` (cross-language tests
+  in `test_sentinel_options_library.py`). RSI 52/32 uses the same pricing.
+- Rule format v2: `position` {instrument options, underlying, legs[], exits[], prices}; sample
+  `contracts/samples/strategy_ir_v2_straddle_920.json`. New step "At a time" (`at_time`), stop `none` (option legs only).
+- Stored chain: `options/history.py` (intraday captures, at most 10 min old, or NSE daily closes; no price = no trade).
+  Legs over chart trades: `options/position.py` (fills, position exits, expiry, charges in ₹). Builder preview and
+  Test now price option rules in rupees (no verdict for legs yet: the R bench / R paper skip them via coverage()).
+- Builder: "What you trade" (partial `builder-position`), cockpit `BuilderPayoff` + `resources/js/builder-payoff.js`
+  (payoff, sliders, Greeks est., costs, chain pop-up), Sentinel builder job kind `legs`.
+- Still to build: RSI 52/32 parity as a v2 rule (needs an RSI mark + roll rules), replay a day, paper with legs, Story legs,
+  roll / adjust, AI drafts writing legs.
+
+### Earlier: plan (20 Dec 2026)
 Owner paused the single-leg items and asked for a multi-leg plan: ONE builder with a "What you trade" part (legs), the
 Opstra-style cockpit (chain pop-up B / S, templates, payoff + sliders, Greeks est., replay a day), every picker from a
 library (SC-1 R19). Plan: Claude Doc "Multi-leg strategy builder plan" (https://claude.ai/artifact/5eATVibDt6GNAVDdPV7EDw);
