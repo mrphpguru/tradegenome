@@ -229,6 +229,23 @@ another job's process.
   so that when required we add and everywhere use the library … make project thumb rule". Memory
   `feedback-mark-library-everywhere`.
 
+### R19 · Library first, one builder, one engine (THUMB RULE, owner 20 Dec 2026)
+
+- One strategy builder and one engine (`strategies/ir_eval.py`) for every strategy: single-leg, multi-leg, options,
+  futures. Nothing is built for one engine, one strategy or one page only.
+- Every reusable piece lives in a LIBRARY before any strategy uses it. A library = one catalog in `config/` (or
+  `contracts/` for rule blocks) + ONE Python calculator per item in Sentinel + a Laravel reader that never calculates
+  + a JS port only where a page computes in the browser (cross-language test). Sessions (R17) and the Mark Library
+  (R18) are the first two; the option libraries (underlyings, strike rules, expiry rules, position templates, pricing
+  / Greeks / payoff, charges) follow the same shape (multi-leg plan, mockup 119).
+- A strategy, video or page that needs a missing piece ADDS it to its library first (entry + calculator + test), then
+  uses it. "Ask for this piece" requests land in a library, never in a strategy.
+- Hand-coded engines (e.g. RSI 52/32's strike-by-delta and rolls) move into the libraries after trade-for-trade parity
+  and the owner's yes; no second copy is kept.
+- Why: owner 20 Dec 2026 "one builder and one engine but code must be library based … anything made can be universal
+  like session, indicator; if anything is required for a strategy then first build in library and then use, not like
+  previously. Follow our thumb rule and doc." Memory `feedback-library-first`.
+
 ## 2 · Definition of done (every change)
 
 1. **R1 search done:** no second owner created; **R17:** every session / window / market hours from the global session catalog; **R18:** every indicator / structure level / zone from the Mark Library.

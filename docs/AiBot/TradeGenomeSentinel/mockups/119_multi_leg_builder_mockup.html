@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mockup 119 · Multi-leg strategy builder</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+<style>
+/* Mockup 119 (owner 20 Dec 2026): the multi-leg builder. "One builder and one engine, but code must be library based:
+   anything made is universal like session, indicator; if a strategy needs something, first build it in the library
+   and then use it. Follow our thumb rule and doc" + the Opstra-style tester he shared ("this type of user friendliness").
+   The page is the existing strategy builder with a new "What you trade" part; every picker reads a library
+   (sessions, marks, option underlyings, strike / expiry rules, positions, charges). Plan: Claude Doc "Multi-leg
+   strategy builder plan". Tokens: TradeGenome DS-1 values (design/tokens.json), copied for the mockup only.
+   Prices on this page are sample numbers for the mockup; the built page shows only real stored or live prices. */
+:root {
+  --bg: #f6f6f3; --s1: #ffffff; --s2: #f3f3ef; --rule: #e6e5df; --rule-2: #d6d5ce;
+  --ink: #15171c; --ink-2: #505663; --ink-3: #616670;
+  --accent: #4f5fe8; --accent-bg: rgba(79,95,232,.09); --on-accent: #ffffff;
+  --go: #13804b; --go-bg: rgba(19,128,75,.10); --stop: #c8323a; --stop-bg: rgba(200,50,58,.09);
+  --hold: #a35d00; --hold-bg: rgba(163,93,0,.10);
+  --font: Geist, system-ui, -apple-system, "Segoe UI", sans-serif; --mono: "Geist Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0c0f15; --s1: #11151d; --s2: #171c26; --rule: #1d2330; --rule-2: #2a3141;
+  --ink: #e7eaf0; --ink-2: #a1a9b8; --ink-3: #868e9e;
+  --accent: #8b9cff; --accent-bg: rgba(139,156,255,.12); --on-accent: #0c0f15;
+  --go: #3ecf8e; --go-bg: rgba(62,207,142,.12); --stop: #ff6b6b; --stop-bg: rgba(255,107,107,.12);
+  --hold: #f0b44c; --hold-bg: rgba(240,180,76,.12); color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0c0f15; --s1: #11151d; --s2: #171c26; --rule: #1d2330; --rule-2: #2a3141;
+  --ink: #e7eaf0; --ink-2: #a1a9b8; --ink-3: #868e9e;
+  --accent: #8b9cff; --accent-bg: rgba(139,156,255,.12); --on-accent: #0c0f15;
+  --go: #3ecf8e; --go-bg: rgba(62,207,142,.12); --stop: #ff6b6b; --stop-bg: rgba(255,107,107,.12);
+  --hold: #f0b44c; --hold-bg: rgba(240,180,76,.12); color-scheme: dark; }
+[hidden] { display: none !important; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 0.9375rem/1.5 var(--font); }
+.wrap { max-width: 88rem; margin: 0 auto; padding-block: 1rem 3rem;
+  padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px));
+  display: grid; gap: .875rem; }
+.eyebrow { font-size: .75rem; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--accent); }
+h1 { margin: .125rem 0 0; font-size: 1.375rem; letter-spacing: -.01em; }
+.lead { margin: .25rem 0 0; color: var(--ink-2); max-width: 46rem; font-size: .875rem; }
+.top { display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-end; justify-content: space-between; }
+.card { background: var(--s1); border: 1px solid var(--rule); border-radius: 14px; min-width: 0; }
+.ch { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: space-between; padding: .75rem 1rem; border-bottom: 1px solid var(--rule); }
+.ch b { font-size: .9375rem; }
+.ch .n { display: inline-grid; place-items: center; width: 1.375rem; height: 1.375rem; border-radius: 50%; margin-right: .375rem; font: 600 .75rem var(--mono); background: var(--accent-bg); color: var(--accent); }
+.cb { padding: .875rem 1rem; display: grid; gap: .75rem; }
+.m3 { color: var(--ink-3); font-size: .8125rem; }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+button { font: inherit; color: inherit; }
+button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn { border: 1px solid var(--rule-2); background: var(--s1); border-radius: 10px; min-height: 2.25rem; padding: 0 .75rem; font-size: .8125rem; font-weight: 500; cursor: pointer; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.btn.go { background: var(--go); border-color: var(--go); color: var(--on-accent); font-weight: 600; }
+.btn.ghost { border-color: transparent; color: var(--accent); background: transparent; }
+.seg { display: inline-flex; border: 1px solid var(--rule-2); border-radius: 10px; overflow: hidden; max-width: 100%; overflow-x: auto; }
+.seg button { border: 0; border-left: 1px solid var(--rule-2); background: var(--s1); color: var(--ink-2); font-size: .8125rem; font-weight: 500; min-height: 2.25rem; padding: 0 .75rem; cursor: pointer; white-space: nowrap; }
+.seg button:first-child { border-left: 0; }
+.seg button[aria-pressed="true"] { background: var(--accent-bg); color: var(--accent); font-weight: 600; }
+.lib { display: inline-flex; align-items: center; gap: .25rem; font: 500 .6875rem var(--mono); color: var(--ink-3); border: 1px dashed var(--rule-2); border-radius: 6px; padding: 0 .375rem; white-space: nowrap; }
+.lib::before { content: ""; width: .4375rem; height: .4375rem; border-radius: 2px; background: var(--accent); opacity: .7; }
+
+/* market strip */
+.strip { display: flex; flex-wrap: wrap; gap: .5rem; align-items: stretch; }
+.tile { background: var(--s1); border: 1px solid var(--rule); border-radius: 12px; padding: .375rem .75rem; display: grid; gap: .0625rem; min-width: 6.5rem; }
+.tile .k { font-size: .6875rem; color: var(--ink-3); text-transform: uppercase; letter-spacing: .06em; display: flex; gap: .375rem; align-items: center; }
+.tile .v { font: 600 .9375rem var(--mono); }
+.tile select { border: 0; background: transparent; font: 600 .9375rem var(--font); color: var(--ink); padding: 0; }
+.up { color: var(--go); } .dn { color: var(--stop); } .hold { color: var(--hold); }
+
+/* layout by space */
+.grid { display: grid; gap: .875rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr)); align-items: start; }
+.col { display: grid; gap: .875rem; min-width: 0; }
+
+.chips { display: flex; flex-wrap: wrap; gap: .375rem; }
+.chip { border: 1px solid var(--rule-2); background: var(--s1); border-radius: 999px; min-height: 2rem; padding: 0 .75rem; font-size: .8125rem; cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+
+/* legs */
+.legs { display: grid; gap: .5rem; }
+.leg { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr) minmax(0, 1fr) auto auto auto; gap: .5rem; align-items: center; border: 1px solid var(--rule); border-radius: 12px; padding: .5rem .625rem; container-type: inline-size; }
+.leg.off { opacity: .5; }
+.bs { width: 1.875rem; height: 1.875rem; border-radius: 8px; font: 700 .75rem var(--mono); border: 0; cursor: pointer; }
+.bs.b { background: var(--go-bg); color: var(--go); } .bs.s { background: var(--stop-bg); color: var(--stop); }
+.typ { font: 600 .8125rem var(--mono); padding: .125rem .375rem; border-radius: 6px; background: var(--s2); }
+.rule { display: grid; gap: .0625rem; min-width: 0; }
+.rule .val { font: 600 .875rem var(--mono); }
+.rule select { width: 100%; min-width: 0; border: 1px solid var(--rule-2); border-radius: 8px; background: var(--s1); color: var(--ink-2); font-size: .75rem; padding: .125rem .25rem; }
+.lots { display: inline-flex; align-items: center; border: 1px solid var(--rule-2); border-radius: 8px; overflow: hidden; }
+.lots button { border: 0; background: var(--s2); width: 1.75rem; min-height: 1.875rem; cursor: pointer; }
+.lots span { min-width: 1.75rem; text-align: center; font: 600 .8125rem var(--mono); }
+.px { text-align: right; font: 500 .8125rem var(--mono); }
+.px small { display: block; color: var(--ink-3); font-size: .6875rem; }
+.x { border: 0; background: transparent; color: var(--ink-3); cursor: pointer; min-width: 1.75rem; min-height: 1.75rem; }
+.legfoot { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: space-between; font-size: .8125rem; }
+.legs { container-type: inline-size; }
+@container (max-width: 34rem) {
+  .leg { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .leg .px { margin-left: auto; }
+  .leg .rule.strike { order: 6; flex: 1 1 34%; min-width: 0; } .leg .rule.exp { order: 7; flex: 1 1 22%; min-width: 0; } .leg .lots { order: 8; align-self: end; }
+  .rule .val { white-space: nowrap; }
+}
+.px small { white-space: nowrap; }
+#modes { justify-self: start; }
+@media (min-width: 62rem) { #panel-build { position: sticky; top: .75rem; } }
+@media (max-width: 61.99rem) {
+  .grid { display: flex; flex-direction: column; } .col { display: contents; }
+  #c-when { order: 1; } #c-trade { order: 2; } #panel-build, #panel-replay, #panel-test, #panel-paper { order: 3; } #c-close { order: 4; } #c-words { order: 5; }
+}
+.rows { display: grid; gap: .5rem; }
+.row { display: flex; flex-wrap: wrap; gap: .375rem .5rem; align-items: center; border: 1px solid var(--rule); border-radius: 10px; padding: .5rem .625rem; font-size: .8125rem; }
+.row .tag { font: 600 .6875rem var(--mono); padding: .125rem .375rem; border-radius: 6px; }
+.tag.if { background: var(--hold-bg); color: var(--hold); } .tag.then { background: var(--go-bg); color: var(--go); }
+.tag.out { background: var(--stop-bg); color: var(--stop); } .tag.when { background: var(--accent-bg); color: var(--accent); }
+.row select { border: 1px solid var(--rule-2); border-radius: 8px; background: var(--s1); color: var(--ink); font-size: .8125rem; padding: .25rem .375rem; max-width: 100%; }
+
+/* payoff */
+.pay svg { display: block; width: 100%; height: auto; }
+.pay text { font-family: var(--mono); font-size: 11px; fill: var(--ink-3); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: .5rem; }
+.stat { background: var(--s2); border-radius: 10px; padding: .5rem .625rem; }
+.stat .k { font-size: .6875rem; color: var(--ink-3); } .stat .v { font: 600 .9375rem var(--mono); }
+.sliders { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .5rem; }
+.sl { border: 1px solid var(--rule); border-radius: 10px; padding: .5rem .625rem; display: grid; gap: .25rem; font-size: .75rem; }
+.sl div { display: flex; justify-content: space-between; } .sl b { font-family: var(--mono); color: var(--accent); }
+.sl input { width: 100%; accent-color: var(--accent); }
+table.t { width: 100%; border-collapse: collapse; font-size: .8125rem; }
+table.t th, table.t td { padding: .375rem .5rem; border-bottom: 1px solid var(--rule); text-align: right; font-family: var(--mono); }
+table.t th { color: var(--ink-3); font: 600 .6875rem var(--font); text-transform: uppercase; letter-spacing: .05em; }
+table.t td:first-child, table.t th:first-child { text-align: left; }
+.words { background: var(--s2); border-radius: 10px; padding: .625rem .75rem; font-size: .875rem; }
+.gate { list-style: none; margin: 0; padding: 0; display: grid; gap: .25rem; font-size: .8125rem; }
+.gate li::before { content: "✓ "; color: var(--go); font-weight: 700; } .gate li.no::before { content: "◐ "; color: var(--hold); }
+.replay { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: space-between; }
+.note { border-left: 3px solid var(--accent); background: var(--accent-bg); padding: .5rem .75rem; border-radius: 0 10px 10px 0; font-size: .8125rem; }
+
+/* chain dialog */
+dialog { border: 1px solid var(--rule-2); border-radius: 14px; background: var(--s1); color: var(--ink); padding: 0; width: min(60rem, calc(100vw - 16px)); max-height: calc(100dvh - 32px); }
+dialog::backdrop { background: rgba(0,0,0,.45); }
+.dh { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: space-between; align-items: center; padding: .75rem 1rem; border-bottom: 1px solid var(--rule); position: sticky; top: 0; background: var(--s1); }
+.chain { overflow: auto; max-height: 70dvh; }
+.chain table { width: 100%; border-collapse: collapse; font: .8125rem var(--mono); }
+.chain th, .chain td { padding: .3125rem .5rem; border-bottom: 1px solid var(--rule); text-align: center; white-space: nowrap; }
+.chain th { position: sticky; top: 0; background: var(--s2); font: 600 .6875rem var(--font); color: var(--ink-3); }
+.chain td.k { font-weight: 700; background: var(--s2); }
+.chain tr.atm td { background: var(--accent-bg); }
+.chain .bsb { display: inline-flex; gap: .25rem; }
+.chain .bsb button { width: 1.75rem; height: 1.625rem; border-radius: 6px; border: 0; font: 700 .6875rem var(--mono); cursor: pointer; }
+.chain .bsb .b { background: var(--go-bg); color: var(--go); } .chain .bsb .s { background: var(--stop-bg); color: var(--stop); }
+@media (max-width: 40rem) { .chain .hide-s { display: none; } .chain th, .chain td { padding: .25rem .1875rem; font-size: .75rem; } .chain .bsb { gap: .125rem; } .chain .bsb button { width: 1.5rem; } .chain td.k small { display: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <div class="eyebrow">Mockup 119 · Strategy builder · what you trade</div>
+      <h1>Build a strategy</h1>
+      <p class="lead">One builder, one engine. The steps you know decide <b>when</b>; the new part decides <b>what you trade</b>: one or more legs. Every picker reads a shared library (the small dashed tags), so a new piece is added to its library first and then every strategy can use it.</p>
+    </div>
+    <div class="seg" role="group" aria-label="Theme"><button type="button" data-theme-set="light">Light</button><button type="button" data-theme-set="dark">Dark</button></div>
+  </div>
+
+  <!-- market strip (Opstra top strip) -->
+  <div class="strip" aria-label="Market">
+    <div class="tile"><span class="k">Market <span class="lib">markets</span></span>
+      <select aria-label="Market"><option>NIFTY 50</option><option>BANK NIFTY</option><option>SENSEX</option><option>MCX Gold</option><option>MCX Crude</option></select></div>
+    <div class="tile"><span class="k">Spot</span><span class="v">24,500.00 <span class="up" style="font-size:.75rem">+0.48 %</span></span></div>
+    <div class="tile"><span class="k">Future</span><span class="v">24,565.40</span></div>
+    <div class="tile"><span class="k">Expiry <span class="lib">expiries</span></span>
+      <select aria-label="Expiry"><option>This week · 24 Dec (4 d)</option><option>Next week · 31 Dec (11 d)</option><option>This month · 30 Dec (10 d)</option><option>Next quarterly · 25 Mar (95 d)</option></select></div>
+    <div class="tile"><span class="k">ATM IV <span class="lib">marks</span></span><span class="v">13.8 % <span class="m3">est.</span></span></div>
+    <div class="tile"><span class="k">IV percentile <span class="lib">marks</span></span><span class="v hold">42 % <span class="m3">6 mo</span></span></div>
+    <div class="tile"><span class="k">PCR <span class="lib">marks</span></span><span class="v">1.14</span></div>
+    <div class="tile"><span class="k">India VIX</span><span class="v">14.25</span></div>
+  </div>
+
+  <div class="seg" role="tablist" aria-label="Mode" id="modes">
+    <button type="button" aria-pressed="true" data-mode="build">Build</button>
+    <button type="button" data-mode="replay">Replay a day</button>
+    <button type="button" data-mode="test">Test</button>
+    <button type="button" data-mode="paper">Paper</button>
+  </div>
+
+  <div class="grid">
+    <div class="col">
+      <!-- 1 WHEN -->
+      <section class="card" id="c-when">
+        <div class="ch"><b><span class="n">1</span>When to open it</b>
+          <div class="seg" role="group" aria-label="Open on"><button type="button" aria-pressed="true" data-when="time">At a time</button><button type="button" data-when="signal">When the chart signals</button></div></div>
+        <div class="cb">
+          <div class="rows" id="when-time">
+            <div class="row"><span class="tag when">WHEN</span> Every
+              <select aria-label="Days"><option>trading day</option><option>expiry day</option><option>day before expiry</option></select>
+              at <select aria-label="Time"><option>NSE day open + 5 min (09:20)</option><option>NSE day open + 15 min (09:30)</option></select> <span class="lib">sessions</span></div>
+          </div>
+          <div class="rows" id="when-signal" hidden>
+            <div class="row"><span class="tag when">1</span> NIFTY 50 · 1H · RSI(14) crosses above 52 <span class="lib">marks · rsi</span></div>
+            <div class="row"><span class="tag when">2</span> Direction from step 1: up → calls side, down → puts side</div>
+            <p class="m3" style="margin:0">These are the builder steps you already use (picture, chart, checks). Nothing new to learn.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2 WHAT YOU TRADE -->
+      <section class="card" id="c-trade">
+        <div class="ch"><b><span class="n">2</span>What you trade</b>
+          <div class="seg" role="group" aria-label="Instrument"><button type="button">This chart</button><button type="button">Future</button><button type="button" aria-pressed="true">Options</button></div></div>
+        <div class="cb">
+          <div style="display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;justify-content:space-between">
+            <span class="m3">Start from a template <span class="lib">positions</span></span>
+            <span class="m3 mono">1 lot = 65 <span class="lib">instruments</span></span>
+          </div>
+          <div class="chips" id="templates">
+            <button type="button" class="chip" data-t="buy">Buy one option</button>
+            <button type="button" class="chip" data-t="straddle">Short straddle</button>
+            <button type="button" class="chip" data-t="strangle">Short strangle</button>
+            <button type="button" class="chip" data-t="bull">Bull call spread</button>
+            <button type="button" class="chip" aria-pressed="true" data-t="ic">Iron condor</button>
+            <button type="button" class="chip" data-t="hedge">Sell with hedge</button>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:.5rem">
+            <button type="button" class="btn primary" id="open-chain">Pick from the option chain</button>
+            <button type="button" class="btn" data-fut="B">+ Buy future</button>
+            <button type="button" class="btn" data-fut="S">− Sell future</button>
+          </div>
+          <div class="legs" id="legs"></div>
+          <div class="legfoot">
+            <span>Net premium <b class="mono" id="net">—</b> · costs <b class="mono" id="cost">—</b> <span class="lib">charges</span></span>
+            <button type="button" class="btn ghost">+ Ask for a new strike rule</button>
+          </div>
+          <p class="m3" style="margin:0">Each strike is stored as a <b>rule</b> (ATM ± strikes, % of spot, premium, delta), not a fixed number, so the same legs work in Replay, Test and Paper on any day.</p>
+        </div>
+      </section>
+
+      <!-- 3 CLOSE / ADJUST -->
+      <section class="card" id="c-close">
+        <div class="ch"><b><span class="n">3</span>When to close or adjust</b><span class="lib">steps · exits</span></div>
+        <div class="cb">
+          <div class="rows">
+            <div class="row"><span class="tag out">OUT</span> Whole position: loss reaches <select aria-label="Loss"><option>₹ 3,000</option><option>1.5 × the premium taken</option></select></div>
+            <div class="row"><span class="tag out">OUT</span> Whole position: profit reaches <select aria-label="Profit"><option>50 % of the premium taken</option><option>₹ 2,000</option></select></div>
+            <div class="row"><span class="tag out">OUT</span> At <select aria-label="Exit time"><option>NSE day close − 15 min (15:15)</option></select> <span class="lib">sessions</span></div>
+            <div class="row"><span class="tag if">IF</span> <select aria-label="If"><option>NIFTY touches a sold strike</option><option>a sold leg's premium doubles</option></select>
+              <span class="tag then">THEN</span> <select aria-label="Then"><option>close that side</option><option>roll that side 2 strikes away</option><option>close all legs</option></select></div>
+          </div>
+          <button type="button" class="btn ghost" style="justify-self:start">+ Add a close or adjust rule</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="col">
+      <!-- PAYOFF -->
+      <section class="card pay" id="panel-build">
+        <div class="ch"><div class="seg" role="tablist" aria-label="View" id="views">
+            <button type="button" aria-pressed="true" data-v="chart">Payoff</button><button type="button" data-v="table">Table</button><button type="button" data-v="greeks">Greeks (est.)</button></div>
+          <span class="m3"><span style="color:var(--accent)">━</span> at expiry &nbsp;<span style="color:var(--hold)">┅</span> today</span></div>
+        <div class="cb">
+          <div id="v-chart"><svg id="payoff" viewBox="0 0 640 300" role="img" aria-label="Payoff chart"></svg></div>
+          <div id="v-table" hidden><table class="t" id="ptable"></table></div>
+          <div id="v-greeks" hidden><table class="t" id="gtable"></table><p class="m3" style="margin:.5rem 0 0">Estimated from the stored price (our own maths), used to pick strikes and to show; money always uses real prices.</p></div>
+          <div class="stats" id="stats"></div>
+          <div class="sliders">
+            <label class="sl"><div>Days left <b id="dl">4.0</b></div><input type="range" id="days" min="0" max="4" step="0.25" value="4"></label>
+            <label class="sl"><div>IV change <b id="ivl">0 %</b></div><input type="range" id="iv" min="-30" max="30" step="1" value="0"></label>
+            <label class="sl"><div>NIFTY at <b id="spl">24,500</b></div><input type="range" id="spot" min="-4" max="4" step="0.1" value="0"></label>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="panel-replay" hidden>
+        <div class="ch"><b>Replay a day</b><span class="m3">real stored chain, every 5 min</span></div>
+        <div class="cb">
+          <div class="replay">
+            <span class="mono"><b>Tue 17 Dec 2026 · 10:35</b> <span class="m3">NIFTY 24,431</span></span>
+            <div class="chips"><button class="chip">−1 day</button><button class="chip">−15 min</button><button class="chip">+15 min</button><button class="chip">+1 hour</button><button class="chip">+1 day</button></div>
+          </div>
+          <div class="stats"><div class="stat"><div class="k">Open since 09:20</div><div class="v up">+ ₹ 1,140</div></div><div class="stat"><div class="k">Booked</div><div class="v">₹ 0</div></div><div class="stat"><div class="k">Costs so far</div><div class="v dn">− ₹ 212</div></div></div>
+          <div class="note">Days before 12 Jun 2026 replay in end-of-day steps (bhavcopy). A missing price is shown as missing, never filled in.</div>
+        </div>
+      </section>
+
+      <section class="card" id="panel-test" hidden>
+        <div class="ch"><b>Test</b><span class="m3">same bench as every strategy</span></div>
+        <div class="cb">
+          <ul class="gate">
+            <li>NIFTY 50 1-minute history (the signal): Aug 2021 → today</li>
+            <li class="no">Intraday option prices, weekly expiries: from 12 Jun 2026 (about 6 months)</li>
+            <li class="no">Bid and ask for fills: from 7 Aug 2026; before that last price + slippage</li>
+            <li>Charges: Zerodha standard, Kotak brokerage ₹ 10</li>
+          </ul>
+          <div class="note">This rule trades weekly options intraday, so its verdict will read <b>short history</b>. Costs, the same-risk random control and the sealed last 2 months apply as for every strategy.</div>
+          <div style="display:flex;gap:.5rem;flex-wrap:wrap"><button class="btn primary">Test now · all our data</button><button class="btn">Explore 3 months</button></div>
+        </div>
+      </section>
+
+      <section class="card" id="panel-paper" hidden>
+        <div class="ch"><b>Paper</b><span class="m3">live Kotak quotes · one Telegram card per position</span></div>
+        <div class="cb">
+          <table class="t"><tr><th>Opened</th><th>Legs</th><th>Now</th><th>Result</th></tr>
+            <tr><td>Fri 18 Dec 09:20</td><td>4</td><td>closed 15:15</td><td class="up">+ ₹ 1,560</td></tr>
+            <tr><td>Thu 17 Dec 09:20</td><td>4</td><td>closed · sold call touched</td><td class="dn">− ₹ 2,310</td></tr></table>
+          <p class="m3" style="margin:0">One-click and auto stay off for options until Kotak order placement exists and you say yes for this strategy.</p>
+        </div>
+      </section>
+
+      <section class="card" id="c-words">
+        <div class="ch"><b>In plain words</b></div>
+        <div class="cb"><div class="words" id="words"></div></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<dialog id="chain" aria-label="Option chain">
+  <div class="dh"><b>Option chain · NIFTY 50 · This week 24 Dec</b>
+    <div style="display:flex;gap:.5rem;align-items:center"><span class="m3 mono">Spot 24,500</span><button type="button" class="btn" id="close-chain">Done</button></div></div>
+  <div class="chain"><table id="chaint"></table></div>
+  <div class="dh" style="position:static;border:0;border-top:1px solid var(--rule)"><span class="m3">Tap B (buy) or S (sell) beside a price to add a leg. The leg is saved as a rule (for example ATM + 4 strikes).</span></div>
+</dialog>
+
+<script>
+(() => {
+  const root = document.documentElement;
+  document.querySelectorAll('[data-theme-set]').forEach(b => b.onclick = () => root.dataset.theme = b.dataset.themeSet);
+  const S = 24500, STEP = 50, LOT = 65, IV0 = 0.138, R = 0.065, T0 = 4;
+  const N = x => { const t = 1 / (1 + 0.2316419 * Math.abs(x)); const d = 0.3989423 * Math.exp(-x * x / 2);
+    const p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return x > 0 ? 1 - p : p; };
+  const bs = (s, k, d, iv, cp) => { const t = Math.max(d, 0.0001) / 365; if (d <= 0) return Math.max(0, cp === 'CE' ? s - k : k - s);
+    const d1 = (Math.log(s / k) + (R + iv * iv / 2) * t) / (iv * Math.sqrt(t)), d2 = d1 - iv * Math.sqrt(t);
+    return cp === 'CE' ? s * N(d1) - k * Math.exp(-R * t) * N(d2) : k * Math.exp(-R * t) * N(-d2) - s * N(-d1); };
+  const delta = (s, k, d, iv, cp) => { const t = Math.max(d, 0.0001) / 365; const d1 = (Math.log(s / k) + (R + iv * iv / 2) * t) / (iv * Math.sqrt(t)); return cp === 'CE' ? N(d1) : N(d1) - 1; };
+  const skewIv = k => IV0 + Math.abs(k - S) / S * 0.9;
+  const price = (k, cp) => bs(S, k, T0, skewIv(k), cp);
+  const ruleOf = (k, cp) => { const n = (k - S) / STEP; return n === 0 ? 'ATM' : `ATM ${n > 0 ? '+' : '−'} ${Math.abs(n)} strikes`; };
+  const T = {
+    buy: [['B', 'CE', 0]], straddle: [['S', 'CE', 0], ['S', 'PE', 0]], strangle: [['S', 'CE', 4], ['S', 'PE', -4]],
+    bull: [['B', 'CE', 0], ['S', 'CE', 4]], ic: [['B', 'PE', -8], ['S', 'PE', -4], ['S', 'CE', 4], ['B', 'CE', 8]],
+    hedge: [['S', 'PE', -4], ['B', 'PE', -10]] };
+  const NAMES = { buy: 'buy this week\u2019s ATM call', straddle: 'sell this week\u2019s ATM call and put', strangle: 'sell the call 4 strikes above and the put 4 strikes below ATM',
+    bull: 'buy the ATM call and sell the call 4 strikes above', ic: 'sell the call and put 4 strikes away from ATM and buy the ones 8 strikes away as cover',
+    hedge: 'sell the put 4 strikes below ATM and buy the put 10 strikes below as a hedge' };
+  let legs = [], tpl = 'ic';
+  const load = t => { tpl = t; legs = T[t].map(([bs_, cp, n]) => ({ bs: bs_, cp, k: S + n * STEP, lots: 1, on: true, exp: 'This week' })); draw(); };
+  const fmt = v => (v < 0 ? '− ' : '') + '₹ ' + Math.abs(Math.round(v)).toLocaleString('en-IN');
+  const val = (s, d, ivd) => legs.filter(l => l.on).reduce((a, l) => { const q = l.lots * LOT * (l.bs === 'B' ? 1 : -1);
+    if (l.cp === 'FUT') return a + q * (s - 24565.4); const iv = skewIv(l.k) * (1 + ivd / 100);
+    return a + q * (bs(s, l.k, d, iv, l.cp) - price(l.k, l.cp)); }, 0);
+  const legsEl = document.getElementById('legs');
+  function drawLegs() {
+    legsEl.innerHTML = '';
+    legs.forEach((l, i) => {
+      const el = document.createElement('div'); el.className = 'leg' + (l.on ? '' : ' off');
+      const fut = l.cp === 'FUT'; const p = fut ? 24565.4 : price(l.k, l.cp);
+      el.innerHTML = `<input type="checkbox" ${l.on ? 'checked' : ''} aria-label="Leg on">
+        <button type="button" class="bs ${l.bs === 'B' ? 'b' : 's'}" aria-label="Buy or sell">${l.bs}</button>
+        <span class="typ">${l.cp}</span>
+        <span class="rule strike">${fut ? '<span class="val">future</span>' : `<span class="val">${l.k}</span><select aria-label="Strike rule"><option>${ruleOf(l.k)}</option><option>% of spot</option><option>premium near ₹ ${Math.round(p)}</option><option>delta ${Math.abs(delta(S, l.k, T0, skewIv(l.k), l.cp)).toFixed(2)}</option></select>`}</span>
+        <span class="rule exp"><span class="val">${fut ? 'Dec future' : '24 Dec'}</span><select aria-label="Expiry rule"><option>this week</option><option>next week</option><option>this month</option><option>next quarterly</option></select></span>
+        <span class="lots"><button type="button" aria-label="Fewer lots">−</button><span>${l.lots}</span><button type="button" aria-label="More lots">+</button></span>
+        <span class="px">${p.toFixed(2)}<small>${fut ? 'last' : 'bid ' + (p * 0.99).toFixed(1) + ' · ask ' + (p * 1.01).toFixed(1)}</small></span>
+        <button type="button" class="x" aria-label="Remove leg">✕</button>`;
+      el.querySelector('input').onchange = e => { l.on = e.target.checked; draw(); };
+      el.querySelector('.bs').onclick = () => { l.bs = l.bs === 'B' ? 'S' : 'B'; draw(); };
+      const lb = el.querySelectorAll('.lots button'); lb[0].onclick = () => { l.lots = Math.max(1, l.lots - 1); draw(); }; lb[1].onclick = () => { l.lots++; draw(); };
+      el.querySelector('.x').onclick = () => { legs.splice(i, 1); draw(); };
+      legsEl.appendChild(el);
+    });
+    if (!legs.length) legsEl.innerHTML = '<p class="m3" style="margin:0">No legs yet. Pick a template or tap a price in the option chain.</p>';
+  }
+  const svg = document.getElementById('payoff');
+  function drawPay() {
+    const d = +days.value, ivd = +iv.value, sp = S * (1 + +spot.value / 100);
+    const W = Math.max(300, Math.round(svg.clientWidth || 640)), H = W < 520 ? 230 : 300; svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const lo = S * 0.955, hi = S * 1.045, L = 56, Rr = 10, Tt = 14, B = 30, xs = [];
+    for (let i = 0; i <= 120; i++) xs.push(lo + (hi - lo) * i / 120);
+    const ex = xs.map(x => val(x, 0, 0)), td = xs.map(x => val(x, d, ivd));
+    let mn = Math.min(...ex, ...td, 0), mx = Math.max(...ex, ...td, 0); const pad = (mx - mn) * 0.1 || 1000; mn -= pad; mx += pad;
+    const X = x => L + (x - lo) / (hi - lo) * (W - L - Rr), Y = y => Tt + (mx - y) / (mx - mn) * (H - Tt - B);
+    const path = a => a.map((y, i) => (i ? 'L' : 'M') + X(xs[i]).toFixed(1) + ' ' + Y(y).toFixed(1)).join('');
+    let g = '';
+    for (let i = 0; i <= 4; i++) { const v = mn + (mx - mn) * i / 4; g += `<line x1="${L}" x2="${W - Rr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rule)"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${(v / 1000).toFixed(1)}k</text>`; }
+    const nx = W < 520 ? 4 : 6; for (let i = 0; i <= nx; i++) { const x = lo + (hi - lo) * i / nx; g += `<text x="${X(x)}" y="${H - 10}" text-anchor="${i === 0 ? 'start' : i === nx ? 'end' : 'middle'}">${Math.round(x / 50) * 50}</text>`; }
+    const area = path(ex) + `L${X(hi)} ${Y(0)}L${X(lo)} ${Y(0)}Z`;
+    g += `<clipPath id="cp"><rect x="${L}" y="${Tt}" width="${W - L - Rr}" height="${Y(0) - Tt}"/></clipPath><clipPath id="cn"><rect x="${L}" y="${Y(0)}" width="${W - L - Rr}" height="${H - B - Y(0)}"/></clipPath>
+      <path d="${area}" fill="var(--go-bg)" clip-path="url(#cp)"/><path d="${area}" fill="var(--stop-bg)" clip-path="url(#cn)"/>
+      <line x1="${L}" x2="${W - Rr}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--ink-3)" stroke-width=".75"/>
+      <path d="${path(td)}" fill="none" stroke="var(--hold)" stroke-width="1.75" stroke-dasharray="5 4"/>
+      <path d="${path(ex)}" fill="none" stroke="var(--accent)" stroke-width="2.25"/>
+      <line x1="${X(sp)}" x2="${X(sp)}" y1="${Tt}" y2="${H - B}" stroke="var(--ink-2)" stroke-dasharray="2 3"/>
+      <text x="${X(sp) + 4}" y="${Tt + 10}" style="fill:var(--ink-2)">NIFTY ${Math.round(sp).toLocaleString('en-IN')}</text>`;
+    const be = []; for (let i = 1; i < ex.length; i++) if ((ex[i - 1] < 0) !== (ex[i] < 0)) be.push(xs[i]);
+    be.forEach(b => g += `<circle cx="${X(b)}" cy="${Y(0)}" r="3.5" fill="var(--ink)"/><text x="${X(b)}" y="${Y(0) - 8}" text-anchor="middle" style="fill:var(--ink)">${Math.round(b)}</text>`);
+    svg.innerHTML = g;
+    const fine = []; for (let x = S * 0.85; x <= S * 1.15; x += 10) fine.push(val(x, 0, 0));
+    const maxP = Math.max(...fine), maxL = Math.min(...fine), now = val(sp, d, ivd);
+    document.getElementById('stats').innerHTML = [['Max profit', maxP > 2e6 ? 'no limit' : fmt(maxP), 'up'], ['Max loss', maxL < -2e6 ? 'no limit' : fmt(maxL), 'dn'],
+      ['Breakevens', be.map(b => Math.round(b)).join(' · ') || '—', ''], ['At these sliders', fmt(now), now >= 0 ? 'up' : 'dn']]
+      .map(([k, v, c]) => `<div class="stat"><div class="k">${k}</div><div class="v ${c}">${v}</div></div>`).join('');
+    dl.textContent = d.toFixed(2).replace(/0$/, ''); ivl.textContent = (ivd > 0 ? '+' : '') + ivd + ' %'; spl.textContent = Math.round(sp).toLocaleString('en-IN');
+    document.getElementById('ptable').innerHTML = '<tr><th>NIFTY at</th><th>Today</th><th>At expiry</th></tr>' +
+      [-3, -2, -1, 0, 1, 2, 3].map(p => { const x = S * (1 + p / 100); const a = val(x, d, ivd), b = val(x, 0, 0);
+        return `<tr><td>${Math.round(x).toLocaleString('en-IN')} (${p > 0 ? '+' : ''}${p} %)</td><td class="${a >= 0 ? 'up' : 'dn'}">${fmt(a)}</td><td class="${b >= 0 ? 'up' : 'dn'}">${fmt(b)}</td></tr>`; }).join('');
+    let gd = 0; const rows = legs.filter(l => l.on && l.cp !== 'FUT').map(l => { const q = l.lots * (l.bs === 'B' ? 1 : -1); const de = delta(S, l.k, T0, skewIv(l.k), l.cp) * q; gd += de;
+      return `<tr><td>${l.bs} ${l.k} ${l.cp}</td><td>${(skewIv(l.k) * 100).toFixed(1)} %</td><td>${de.toFixed(2)}</td></tr>`; }).join('');
+    document.getElementById('gtable').innerHTML = '<tr><th>Leg</th><th>IV (est.)</th><th>Delta × lots</th></tr>' + rows + `<tr><td><b>Position</b></td><td></td><td><b>${gd.toFixed(2)}</b></td></tr>`;
+  }
+  function drawSums() {
+    const net = legs.filter(l => l.on && l.cp !== 'FUT').reduce((a, l) => a + (l.bs === 'S' ? 1 : -1) * price(l.k, l.cp) * l.lots * LOT, 0);
+    document.getElementById('net').textContent = (net >= 0 ? 'take in ' : 'pay ') + fmt(Math.abs(net));
+    document.getElementById('cost').textContent = '≈ ' + fmt(legs.filter(l => l.on).length * 2 * 55);
+    const w = legs.length ? (NAMES[tpl] || legs.map(l => `${l.bs === 'B' ? 'buy' : 'sell'} ${l.cp} ${ruleOf(l.k)}`).join(', ')) : '…';
+    const when = document.getElementById('when-time').hidden ? 'When NIFTY 50\u2019s 1-hour RSI crosses above 52' : 'Every trading day at 09:20 (NSE day open + 5 minutes)';
+    document.getElementById('words').innerHTML = `${when}, ${w}, ${legs[0] ? legs[0].lots : 1} lot each (65 a lot). Close everything at a ₹ 3,000 loss, at 50 % of the premium taken, or at 15:15. If NIFTY touches a sold strike, close that side.`;
+  }
+  function draw() { drawLegs(); drawPay(); drawSums(); }
+  document.querySelectorAll('#templates .chip').forEach(c => c.onclick = () => { document.querySelectorAll('#templates .chip').forEach(x => x.setAttribute('aria-pressed', x === c)); load(c.dataset.t); });
+  document.querySelectorAll('[data-fut]').forEach(b => b.onclick = () => { legs.push({ bs: b.dataset.fut, cp: 'FUT', k: 0, lots: 1, on: true }); tpl = 'custom'; draw(); });
+  ['days', 'iv', 'spot'].forEach(id => document.getElementById(id).oninput = drawPay);
+  const pick = (grp, attr, fn) => document.querySelectorAll(grp + ' button').forEach(b => b.onclick = () => { document.querySelectorAll(grp + ' button').forEach(x => x.setAttribute('aria-pressed', x === b)); fn(b.dataset[attr]); });
+  pick('#views', 'v', v => ['chart', 'table', 'greeks'].forEach(k => document.getElementById('v-' + k).hidden = k !== v));
+  pick('#modes', 'mode', m => ['build', 'replay', 'test', 'paper'].forEach(k => document.getElementById('panel-' + k).hidden = k !== m));
+  document.querySelectorAll('[data-when]').forEach(b => b.onclick = () => { document.querySelectorAll('[data-when]').forEach(x => x.setAttribute('aria-pressed', x === b));
+    document.getElementById('when-time').hidden = b.dataset.when !== 'time'; document.getElementById('when-signal').hidden = b.dataset.when !== 'signal'; drawSums(); });
+  const dlg = document.getElementById('chain'), ct = document.getElementById('chaint');
+  let h = '<tr><th class="hide-s">OI</th><th class="hide-s">IV</th><th>Call</th><th></th><th>Strike</th><th></th><th>Put</th><th class="hide-s">IV</th><th class="hide-s">OI</th></tr>';
+  for (let n = -10; n <= 10; n++) { const k = S + n * STEP;
+    h += `<tr class="${n === 0 ? 'atm' : ''}"><td class="hide-s">${(12 + Math.max(0, n) * 3.5).toFixed(1)}L</td><td class="hide-s">${(skewIv(k) * 100).toFixed(1)}</td><td>${price(k, 'CE').toFixed(2)}</td>
+      <td><span class="bsb"><button class="b" data-k="${k}" data-cp="CE" data-bs="B">B</button><button class="s" data-k="${k}" data-cp="CE" data-bs="S">S</button></span></td>
+      <td class="k">${k}${n === 0 ? ' <small>ATM</small>' : ''}</td>
+      <td><span class="bsb"><button class="b" data-k="${k}" data-cp="PE" data-bs="B">B</button><button class="s" data-k="${k}" data-cp="PE" data-bs="S">S</button></span></td>
+      <td>${price(k, 'PE').toFixed(2)}</td><td class="hide-s">${(skewIv(k) * 100).toFixed(1)}</td><td class="hide-s">${(12 + Math.max(0, -n) * 3.5).toFixed(1)}L</td></tr>`; }
+  ct.innerHTML = h;
+  ct.querySelectorAll('button').forEach(b => b.onclick = () => { legs.push({ bs: b.dataset.bs, cp: b.dataset.cp, k: +b.dataset.k, lots: 1, on: true }); tpl = 'custom';
+    document.querySelectorAll('#templates .chip').forEach(x => x.setAttribute('aria-pressed', false)); draw(); });
+  document.getElementById('open-chain').onclick = () => { dlg.showModal(); const a = ct.querySelector('tr.atm'); a && a.scrollIntoView({ block: 'center' }); };
+  document.getElementById('close-chain').onclick = () => dlg.close();
+  load('ic');
+  addEventListener('resize', drawPay);
+})();
+</script>
+</body>
+</html>

@@ -15,6 +15,8 @@ turn. Before building, also walk `docs/SYSTEM_CODING.md` §2 "Definition of done
 live page, before reporting done; colours only from theme tokens** (SYSTEM_CODING §2 item 6). Memory `feedback-follow-start-here`.
 **THUMB RULES for reuse (owner, 17 + 19 Dec 2026): every session / window from the session catalog (SC-1 R17); every
 indicator, structure level or zone from the Mark Library (SC-1 R18, SB-4 §7d). Missing = add it there first, then use.**
+**THUMB RULE library first (owner, 20 Dec 2026): one builder, one engine; every piece a strategy needs (options legs, strike
+/ expiry rules, templates, pricing too) is built in its library first, then used (SC-1 R19, memory `feedback-library-first`).**
 1. Work in `~/work/tradegenome` (edit + test). The live copy `~/sentinel/tradegenome` only gets `git pull` + restarts.
    Experiments: `~/sentinel/tg-<name>`. Memory `repo-layout-work-live-exp`.
 2. `git pull`, then read `docs/task.md` ("Active now", "Next, in order") and the newest dated lines of `docs/TODO.md`.
@@ -44,6 +46,14 @@ indicator, structure level or zone from the Mark Library (SC-1 R18, SB-4 §7d). 
   code; Telegram `/restart` LIVE since the `sentinel@decisions` restart 16 Dec 16:28 IST (owner "Ye").
 - **Lesson:** after any restart read the job's log, not only "active" (public-lab crash-looped 29 h, 14–15 Dec).
 - Detail: `docs/task.md` "Active now", SB-3 §4c–4e, memory `strategy-builder-direction`.
+
+## Multi-leg builder (20 Dec 2026, plan only, no code)
+Owner paused the single-leg items and asked for a multi-leg plan: ONE builder with a "What you trade" part (legs), the
+Opstra-style cockpit (chain pop-up B / S, templates, payoff + sliders, Greeks est., replay a day), every picker from a
+library (SC-1 R19). Plan: Claude Doc "Multi-leg strategy builder plan" (https://claude.ai/artifact/5eATVibDt6GNAVDdPV7EDw);
+mockup `docs/AiBot/TradeGenomeSentinel/mockups/119_multi_leg_builder_mockup.html`. Waiting: owner review of mockup 119.
+Owner ticked: one builder (not a separate option page), NIFTY first. Paused single-leg items: deploy of f48f9cbd engine
+fixes, Mark Library pieces from drafts 12–16, 3 failing test_sentinel_viewer_mtf tests.
 
 ## The one rule
 **Search, then extend. Never build a parallel copy.** If something here nearly fits, extend it. If you're not

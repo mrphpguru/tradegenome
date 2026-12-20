@@ -124,3 +124,4 @@ File format: frontmatter `name` (kebab slug) / `description` (one line) / `metad
 - [Global sessions everywhere](feedback-global-sessions-everywhere.md) — THUMB RULE 17 Dec: every session / market hours / window from config/sessions.json (doc 75); add a missing one there first; SC-1 R17
 - [Mark Library everywhere](feedback-mark-library-everywhere.md) — THUMB RULE 19 Dec: every indicator / structure level / zone from config/marks.json + marks/ calculators (SB-4 §7d, SC-1 R18); add missing ones there first, never a private copy
 - [IST beside every time](feedback-ist-beside-every-time.md) — owner 17 Dec: any time in another zone also shows IST in brackets (SessionCatalog::inIst / describe)
+- [Library first](feedback-library-first.md) — THUMB RULE 20 Dec: one builder, one engine; every piece (options legs, strike / expiry rules, templates, pricing) built in its library first, then used (SC-1 R19, mockup 119)

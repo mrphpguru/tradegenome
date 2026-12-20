@@ -99,6 +99,9 @@ These rules are enforced by tests. Breaking them fails CI.
 **Mark Library (THUMB RULE, owner 19 Dec 2026)**:
 - **Every indicator, structure level or zone (EMA, ATR, VWAP, swings, round numbers, fib, FVG, order blocks, volume profile …) comes from the Mark Library** (`config/marks.json` + one Python calculator in `bots/tradegenome_sentinel/marks/`, SB-4 §7d). A missing one is added there first; never a private copy. SC-1 R18.
 
+**Library first (THUMB RULE, owner 20 Dec 2026)**:
+- **One builder, one engine; every reusable piece (sessions, marks, option strike / expiry rules, position templates, pricing, charges, rule blocks) is built in its library first, then used** — catalog + one calculator + a Laravel reader. SC-1 R19, plan + mockup 119.
+
 **General**:
 - **Every UI change follows `docs/DESIGN_SYSTEM.md`** — tokens only (no raw colours/sizes in a page), shared components, layout by space never by device, visual tests at the four widths, owner-approved mockup first.
 - **All repository queries scope by `user_id`** — single-tenant invariant.
