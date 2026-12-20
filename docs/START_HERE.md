@@ -48,6 +48,11 @@ indicator, structure level or zone from the Mark Library (SC-1 R18, SB-4 §7d). 
 - Detail: `docs/task.md` "Active now", SB-3 §4c–4e, memory `strategy-builder-direction`.
 
 ## Multi-leg builder (20 Dec 2026: owner "build it end to end"; M1–M3 built, LIVE on the T40 since 20 Dec 16:03 IST, d4537f3d)
+**Architecture in one place (20 Dec 2026, owner asked "we are lost"):** Claude Doc "TradeGenome universal builder and engine:
+architecture" https://claude.ai/artifact/Nc1wvdsevpMcAKKSPvySQH: shared core (rule format, ir_eval), libraries, market packs
+(crypto / NSE / MCX), legs, exits, risk layers, each marked live / built / planned. Keep it in step with this page.
+Builder page: owner 20 Dec "very complicated and totally differ from mockup"; side-by-side list in
+/mnt/project-files/multi-leg/compare/; rebuild to mockup 119 waits for his yes.
 Use these, never a copy (SC-1 R19):
 - Libraries: `config/option_underlyings.json`, `config/option_rules.json` (strikes, expiries, rolls, prices, fills),
   `config/positions.json` (templates) → Python `bots/tradegenome_sentinel/options/{catalog,pricing,strikes,expiries}.py`,
