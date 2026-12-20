@@ -47,7 +47,7 @@ indicator, structure level or zone from the Mark Library (SC-1 R18, SB-4 §7d). 
 - **Lesson:** after any restart read the job's log, not only "active" (public-lab crash-looped 29 h, 14–15 Dec).
 - Detail: `docs/task.md` "Active now", SB-3 §4c–4e, memory `strategy-builder-direction`.
 
-## Multi-leg builder (20 Dec 2026: owner "build it end to end"; M1–M3 built, on main, not yet on the T40)
+## Multi-leg builder (20 Dec 2026: owner "build it end to end"; M1–M3 built, LIVE on the T40 since 20 Dec 16:03 IST, d4537f3d)
 Use these, never a copy (SC-1 R19):
 - Libraries: `config/option_underlyings.json`, `config/option_rules.json` (strikes, expiries, rolls, prices, fills),
   `config/positions.json` (templates) → Python `bots/tradegenome_sentinel/options/{catalog,pricing,strikes,expiries}.py`,
@@ -60,6 +60,8 @@ Use these, never a copy (SC-1 R19):
   Test now price option rules in rupees (no verdict for legs yet: the R bench / R paper skip them via coverage()).
 - Builder: "What you trade" (partial `builder-position`), cockpit `BuilderPayoff` + `resources/js/builder-payoff.js`
   (payoff, sliders, Greeks est., costs, chain pop-up), Sentinel builder job kind `legs`.
+- On the T40 (owner "deploy", 20 Dec): only sentinel@builder + sentinel@public-lab restarted. sentinel@alerts, decisions and
+  the chart viewers still run the pre-deploy code; their next restart loads the new option library + engine fix f48f9cbd.
 - Still to build: RSI 52/32 parity as a v2 rule (needs an RSI mark + roll rules), replay a day, paper with legs, Story legs,
   roll / adjust, AI drafts writing legs.
 
