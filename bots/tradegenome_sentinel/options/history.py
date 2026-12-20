@@ -110,11 +110,13 @@ class Chain:
                               (self.u, _utc(ms - STALE_MS), _utc(ms)))
                     row = c.fetchone()
                     snap.future = _f(row[0]) if row else None
-                c.execute("SELECT strike, ce_ltp, ce_bid, ce_ask, pe_ltp, pe_bid, pe_ask FROM option_chain_strikes "
+                c.execute("SELECT strike, ce_ltp, ce_bid, ce_ask, pe_ltp, pe_bid, pe_ask, ce_oi, pe_oi FROM option_chain_strikes "
                           "WHERE capture_id=%s", (cid,))
-                for k, cl, cb, ca, pl, pb, pa in c.fetchall():
-                    snap.chain[float(k)] = {"CE": {"ltp": _f(cl), "bid": _f(cb), "ask": _f(ca)},
-                                            "PE": {"ltp": _f(pl), "bid": _f(pb), "ask": _f(pa)}}
+                for row in c.fetchall():
+                    k, cl, cb, ca, pl, pb, pa = row[:7]
+                    co, po = (row[7], row[8]) if len(row) > 8 else (None, None)  # open interest: the chain's OI bars
+                    snap.chain[float(k)] = {"CE": {"ltp": _f(cl), "bid": _f(cb), "ask": _f(ca), "oi": int(co) if co else None},
+                                            "PE": {"ltp": _f(pl), "bid": _f(pb), "ask": _f(pa), "oi": int(po) if po else None}}
             self._snap[cid] = snap
         return self._snap[cid]
 

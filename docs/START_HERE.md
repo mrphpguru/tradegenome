@@ -65,6 +65,8 @@ Builder STEP 2 = one view per market (owner 20 Dec: "different view for nse mcx 
 on the build page option legs show only as a summary + "Change the legs". Adjust (IF / THEN) and Replay tabs say "next".
 Chain pop-up (owner 20 Dec): pick several B / S at once then "Add N legs" (Livewire `builder-add-legs` → addLegs); each price
 shows IV and delta from Sentinel's builder job (`publiclab/builder._est`, the one calculator options/pricing.py).
+OI bars (owner 20 Dec): `options/history.py` snapshots carry each quote's open interest (ce_oi / pe_oi); the chain draws
+call OI and put OI as bars scaled to the largest OI shown.
 Builder page: owner 20 Dec "very complicated and totally differ from mockup"; side-by-side list in
 /mnt/project-files/multi-leg/compare/; rebuild to mockup 119 waits for his yes.
 Use these, never a copy (SC-1 R19):

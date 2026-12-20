@@ -144,7 +144,8 @@ function strip(d, legs) {
 }
 
 // the chain pop-up (owner 20 Dec 2026): tap B / S on several prices, then "Add" once; each price shows its estimated
-// volatility and delta (Sentinel's one calculator, options/pricing.py, in the builder job's answer)
+// volatility and delta (Sentinel's one calculator, options/pricing.py, in the builder job's answer) and its open
+// interest as a bar scaled to the largest OI shown (owner 20 Dec 2026: "in option chain we need OI bar")
 const picked = new Map();
 
 function pickLabel(dlg) {
@@ -166,11 +167,18 @@ function chain() {
     if (!d) {
         t.innerHTML = '<tbody><tr><td>No stored chain yet: add a leg first.</td></tr></tbody>';
     } else {
-        t.innerHTML = '<thead><tr><th colspan="2">Call</th><th>IV</th><th>Δ</th><th>Bid / Ask</th><th>Strike</th><th>Bid / Ask</th><th>Δ</th><th>IV</th><th colspan="2">Put</th></tr></thead>';
+        t.innerHTML = '<thead><tr><th>Call OI</th><th colspan="2">Call</th><th>IV</th><th>Δ</th><th>Bid / Ask</th><th>Strike</th><th>Bid / Ask</th><th>Δ</th><th>IV</th><th colspan="2">Put</th><th>Put OI</th></tr></thead>';
+        const maxOi = Math.max(1, ...d.chain.flatMap((r) => [r.CE?.oi || 0, r.PE?.oi || 0]));
+        const lakh = (v) => (v >= 1e5 ? `${num(v / 1e5, 1)} L` : num(v));
+        const oiBar = (q, side) => {
+            const v = q?.oi || 0;
+            const w = Math.round((v / maxOi) * 100);
+            return `<td class="oi oi-${side}" title="${v ? num(v) : 'no OI stored'}"><span class="bar" style="width:${w}%"></span><span class="v">${v ? lakh(v) : '—'}</span></td>`;
+        };
         const tb = document.createElement('tbody');
         const fr = document.createElement('tr');
         fr.className = 'fut';
-        fr.innerHTML = `<td colspan="2"><button type="button" class="b" data-leg="buy|FUT|0" data-label="Buy future" aria-label="Buy the future">B</button> <button type="button" class="s" data-leg="sell|FUT|0" data-label="Sell future" aria-label="Sell the future">S</button></td><td colspan="7" class="k">Future ${d.future ? num(d.future, 2) : ''}</td><td colspan="2"></td>`;
+        fr.innerHTML = `<td></td><td colspan="2"><button type="button" class="b" data-leg="buy|FUT|0" data-label="Buy future" aria-label="Buy the future">B</button> <button type="button" class="s" data-leg="sell|FUT|0" data-label="Sell future" aria-label="Sell the future">S</button></td><td></td><td colspan="7" class="k">Future ${d.future ? num(d.future, 2) : ''}</td><td colspan="2"></td><td></td>`;
         tb.appendChild(fr);
         const px = (q) => (q && (q.bid || q.ask) ? `${q.bid ? num(q.bid, 2) : '—'}<br>${q.ask ? num(q.ask, 2) : '—'}` : q && q.ltp ? num(q.ltp, 2) : '—');
         const iv = (q) => (q && q.iv ? num(q.iv * 100, 1) : '—');
@@ -182,14 +190,14 @@ function chain() {
                 const word = `${side === 'buy' ? 'Buy' : 'Sell'} ${num(r.k)} ${kind}`;
                 return `<button type="button" class="${side === 'buy' ? 'b' : 's'}" data-leg="${side}|${kind}|${r.n}" data-label="${word}" aria-pressed="false" aria-label="${word}">${side === 'buy' ? 'B' : 'S'}</button>`;
             };
-            tr.innerHTML = `<td>${btn('buy', 'CE')}</td><td>${btn('sell', 'CE')}</td><td class="g">${iv(r.CE)}</td><td class="g">${dl(r.CE)}</td><td>${px(r.CE)}</td><td class="k">${num(r.k)}</td><td>${px(r.PE)}</td><td class="g">${dl(r.PE)}</td><td class="g">${iv(r.PE)}</td><td>${btn('buy', 'PE')}</td><td>${btn('sell', 'PE')}</td>`;
+            tr.innerHTML = `${oiBar(r.CE, 'ce')}<td>${btn('buy', 'CE')}</td><td>${btn('sell', 'CE')}</td><td class="g">${iv(r.CE)}</td><td class="g">${dl(r.CE)}</td><td>${px(r.CE)}</td><td class="k">${num(r.k)}</td><td>${px(r.PE)}</td><td class="g">${dl(r.PE)}</td><td class="g">${iv(r.PE)}</td><td>${btn('buy', 'PE')}</td><td>${btn('sell', 'PE')}</td>${oiBar(r.PE, 'pe')}`;
             tb.appendChild(tr);
         }
         t.appendChild(tb);
     }
     pickLabel(dlg);
     dlg.showModal();
-    dlg.querySelector('tr.atm')?.scrollIntoView({ block: 'center' });
+    dlg.querySelector('tr.atm td.k')?.scrollIntoView({ block: 'center', inline: 'center' });
 }
 
 function wire() {

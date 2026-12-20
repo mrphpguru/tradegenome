@@ -139,7 +139,7 @@ class _Cur:
         elif sql.startswith("SELECT future_ref"):
             self.rows = [(26005.0,)]
         else:
-            self.rows = [(26000.0, 101.0, 100.5, 101.5, 99.0, None, None)]
+            self.rows = [(26000.0, 101.0, 100.5, 101.5, 99.0, None, None, 125_000, 98_000)]
 
     def fetchall(self):
         return self.rows
@@ -161,8 +161,8 @@ def test_the_stored_chain_prefers_kotak_takes_fresh_captures_only_and_daily_clos
     caps = [(1, utc(3, 50), "smartapi"), (2, utc(3, 50), "kotak"), (3, utc(10, 0), "bhavcopy")]
     ch = history.Chain(_Conn(caps), "NIFTY")
     s = ch.snapshot(ms(9, 22), date(2026, 12, 15))
-    assert s.ms == ms(9, 20) and s.future == 26005.0 and s.chain[26000.0]["CE"] == {"ltp": 101.0, "bid": 100.5, "ask": 101.5}
-    assert s.chain[26000.0]["PE"] == {"ltp": 99.0, "bid": None, "ask": None}
+    assert s.ms == ms(9, 20) and s.future == 26005.0 and s.chain[26000.0]["CE"] == {"ltp": 101.0, "bid": 100.5, "ask": 101.5, "oi": 125_000}
+    assert s.chain[26000.0]["PE"] == {"ltp": 99.0, "bid": None, "ask": None, "oi": 98_000}
     assert ch._captures(date(2026, 12, 15), ms(9, 12), ms(9, 22)) == [(2, ms(9, 20))]  # Kotak's capture of the minute
     assert ch.snapshot(ms(9, 35), date(2026, 12, 15)) is None  # 15 minutes old: no price
     eod = history.Chain(_Conn(caps), "NIFTY", "daily_close")
@@ -226,4 +226,5 @@ def test_a_capture_without_a_future_takes_the_newest_stored_future_of_the_underl
     src = history.Chain(Conn([]), "NIFTY")
     snap = src._load(7, ms(10, 0), "kotak")
     assert snap.future == 26010.5
+    assert snap.chain[26000.0]["CE"]["oi"] == 125_000 and snap.chain[26000.0]["PE"]["oi"] == 98_000  # the chain's OI bars
     assert any("future_ref IS NOT NULL" in q for q in src.conn.sql)
