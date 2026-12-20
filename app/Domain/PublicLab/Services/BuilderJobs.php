@@ -23,6 +23,12 @@ class BuilderJobs
         return $this->push(['kind' => 'preview', 'user' => $user, 'ir' => $ir]);
     }
 
+    /** The rule's option legs on the newest stored chain (multi-leg plan M2): strikes, premiums, the chain around ATM. */
+    public function legs(array $ir, int $user): ?string
+    {
+        return $this->push(['kind' => 'legs', 'user' => $user, 'ir' => $ir]);
+    }
+
     /** Test a draft's reading set again (the factory, SB-4 P3); the verdict lands on the draft. */
     public function factory(int $draftId, int $user): ?string
     {

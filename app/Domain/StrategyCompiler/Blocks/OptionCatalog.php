@@ -274,6 +274,12 @@ class OptionCatalog
     }
 
     /** @return list<string> "Out when the whole position loses ₹3,000." */
+    /** @return list<array{id: string, name: string, words: string, about: string}> */
+    public static function priceModes(): array
+    {
+        return self::file('option_rules')['prices'];
+    }
+
     /** Option legs that keep their own type (CE / PE / FUT): the rule needs no direction from its steps (a straddle at a time). */
     public static function fixedLegs(?array $position): bool
     {

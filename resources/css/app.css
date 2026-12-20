@@ -166,3 +166,42 @@ button:disabled,
 .tg-bpick[aria-pressed=true] { background: var(--tg-accent-bg); color: var(--tg-accent); border-color: var(--tg-accent); font-weight: 600; }
 .tg-bpick:focus-visible { outline: 2px solid var(--tg-accent); outline-offset: 2px; }
 .tg-flash { outline: 3px solid var(--tg-accent); outline-offset: 3px; border-radius: 10px; transition: outline-color .3s; }
+
+/* The builder's option cockpit (multi-leg plan M2, mockup 119): payoff, sliders, Greeks, legs, chain pop-up. Tokens only. */
+.tg-pay-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: .5rem; margin: 0; }
+.tg-pay-stats div { border: 1px solid var(--tg-rule); border-radius: var(--tg-r-md); padding: .375rem .5rem; background: var(--tg-s1); }
+.tg-pay-stats dt { font-size: .6875rem; color: var(--tg-ink-3); }
+.tg-pay-stats dd { margin: 0; font-family: var(--tg-num, inherit); font-variant-numeric: tabular-nums; font-size: .875rem; font-weight: 600; color: var(--tg-ink); }
+.tg-pay-stats dd.up { color: var(--tg-up); } .tg-pay-stats dd.dn { color: var(--tg-dn); }
+.tg-pay-chart { height: clamp(12rem, 34dvh, 20rem); border: 1px solid var(--tg-rule); border-radius: var(--tg-r-lg); background: var(--tg-s1); overflow: hidden; }
+.tg-pay-chart svg { display: block; width: 100%; height: 100%; }
+.tg-pay-chart .zero { stroke: var(--tg-rule-2); } .tg-pay-chart .spot { stroke: var(--tg-ink-3); stroke-dasharray: 3 3; }
+.tg-pay-chart .exp { fill: none; stroke: var(--tg-accent); stroke-width: 2; } .tg-pay-chart .now { fill: none; stroke: var(--tg-ink-2); stroke-width: 1.5; stroke-dasharray: 5 3; }
+.tg-pay-chart .gain { fill: var(--tg-up); fill-opacity: .14; } .tg-pay-chart .loss { fill: var(--tg-dn); fill-opacity: .14; }
+.tg-pay-chart text { fill: var(--tg-ink-3); font-size: 10px; }
+.tg-pay-key { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; margin: .375rem 0 0; font-size: .75rem; color: var(--tg-ink-3); }
+.tg-k-exp, .tg-k-now { display: inline-block; width: 1.25rem; height: 0; border-top: 2px solid var(--tg-accent); }
+.tg-k-now { border-top: 2px dashed var(--tg-ink-2); margin-left: .5rem; }
+.tg-pay-sliders { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .5rem .75rem; }
+.tg-pay-sliders label { display: grid; grid-template-columns: 1fr auto; gap: .125rem; font-size: .75rem; color: var(--tg-ink-2); }
+.tg-pay-sliders input { grid-column: 1 / -1; width: 100%; accent-color: var(--tg-accent); min-height: 1.75rem; }
+.tg-pay-sliders output { font-variant-numeric: tabular-nums; color: var(--tg-ink); font-weight: 600; }
+.tg-pay-legs { width: 100%; border-collapse: collapse; font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.tg-pay-legs th, .tg-pay-legs td { padding: .375rem .5rem; border-bottom: 1px solid var(--tg-rule); text-align: right; white-space: nowrap; color: var(--tg-ink); }
+.tg-pay-legs th { font-size: .6875rem; font-weight: 600; color: var(--tg-ink-3); }
+.tg-pay-legs th:first-child, .tg-pay-legs td:first-child { text-align: left; }
+.tg-chain { width: min(40rem, calc(100vw - 1.5rem)); max-height: min(40rem, calc(100dvh - 2rem)); padding: 0; border: 1px solid var(--tg-rule-2); border-radius: var(--tg-r-lg); background: var(--tg-s1); color: var(--tg-ink); }
+.tg-chain::backdrop { background: var(--tg-scrim); }
+.tg-chain[open] { display: flex; flex-direction: column; }
+.tg-chain-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .625rem .75rem; border-bottom: 1px solid var(--tg-rule); }
+.tg-chain-head h3 { margin: 0; font-size: .9375rem; font-weight: 600; }
+.tg-chain-note { margin: 0; padding: .5rem .75rem; font-size: .75rem; color: var(--tg-ink-3); }
+.tg-chain-scroll { overflow: auto; min-height: 0; flex: 1; }
+.tg-chain table { width: 100%; border-collapse: collapse; font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.tg-chain th { position: sticky; top: 0; background: var(--tg-s2); font-size: .6875rem; color: var(--tg-ink-3); padding: .375rem .25rem; }
+.tg-chain td { padding: .25rem .125rem; font-size: .75rem; line-height: 1.15; border-bottom: 1px solid var(--tg-rule); text-align: center; white-space: nowrap; }
+.tg-chain td.k { font-weight: 600; background: var(--tg-s2); }
+.tg-chain tr.atm td.k { color: var(--tg-accent); }
+.tg-chain button { min-width: 1.75rem; min-height: 1.75rem; border-radius: var(--tg-r-sm); border: 1px solid var(--tg-rule-2); background: var(--tg-s1); color: var(--tg-ink-2); font-size: .75rem; font-weight: 600; cursor: pointer; }
+.tg-chain button.b { color: var(--tg-up); } .tg-chain button.s { color: var(--tg-dn); }
+.tg-chain button:focus-visible { outline: 2px solid var(--tg-accent); outline-offset: 1px; }

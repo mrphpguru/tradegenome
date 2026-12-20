@@ -125,6 +125,13 @@ class Chain:
         got = [x for x in self._captures(expiry, ms - STALE_MS, ms) if x[1] <= ms]
         return self._load(got[-1][0], got[-1][1], "intraday") if got else None
 
+    def latest_ms(self, before_ms: int) -> int | None:
+        with self.conn.cursor() as c:
+            c.execute("SELECT MAX(captured_at) FROM option_chain_captures WHERE underlying=%s AND source IN %s AND captured_at <= %s",
+                      (self.u, self._sources(), _utc(before_ms)))
+            row = c.fetchone()
+        return _ms(row[0]) if row and row[0] is not None else None
+
     def times(self, expiry: date, lo_ms: int, hi_ms: int) -> list[int]:
         if self.mode == "daily_close":
             out, d = [], ist_day(lo_ms)
@@ -139,3 +146,4 @@ class Chain:
 def connect():
     from bots.tradegenome_sentinel.store import db
     return db.connect()
+

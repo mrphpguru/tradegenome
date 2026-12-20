@@ -9,6 +9,7 @@ use App\Domain\PublicLab\Models\LabRuleDraft;
 use App\Domain\PublicLab\Models\RulePieceRequest;
 use App\Domain\PublicLab\Services\BuilderJobs;
 use App\Livewire\Admin\BuilderChart;
+use App\Livewire\Admin\BuilderPayoff;
 use App\Livewire\Admin\BuilderVerdict;
 use App\Livewire\Admin\BuilderVideo;
 use App\Livewire\Admin\StrategyBuilder;
@@ -173,6 +174,59 @@ class StrategyBuilderTest extends TestCase
         $this->app->instance(BuilderJobs::class, $fake);
 
         return $fake;
+    }
+
+    public function test_a_nifty_rule_trades_option_legs_from_the_libraries_and_saves_as_rule_format_v2(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+
+        $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)
+            ->assertDontSee('What you trade')  // gold has no options in the library: the page stays as it was
+            ->set('ir.name', '0920 straddle')->set('ir.market', 'nifty')->set('ir.tf', '5m')->set('ir.tz', 'Asia/Kolkata')
+            ->assertSee('What you trade')->assertSee('NIFTY chart')
+            ->call('addStep', 'at_time')->set('ir.setup.0.window', ['session' => 'nse_day'])->set('ir.setup.0.params.after_min', '5')
+            ->call('useTemplate', 'short_straddle')
+            ->assertSee('Short straddle')->assertSee('Leg 2')->assertSee('Pick from the chain')
+            ->set('ir.entry.params', ['type' => 'close'])->set('ir.stop.params', ['at' => 'none'])->set('ir.target.params', ['kind' => 'none'])
+            ->call('addPart', 'exit')->set('ir.exit.0.params.at', '15:15')
+            ->call('addPositionExit', 'loss_inr')->set('ir.position.exits.0.value', '4000')
+            ->assertSee('no direction needed: each leg keeps its own type')
+            ->assertSee('What you trade')->assertSee('Out when the whole position loses ₹4000')
+            ->assertSee('Ready to test');
+        $this->assertSame(2, $b->get('ir.ir_version'));
+
+        $b->dispatch('builder-add-leg', side: 'buy', kind: 'CE', n: 6, expiry: 'week', en: 0)
+            ->set('ir.position.legs.2.strike.rule', 'delta')->set('ir.position.legs.2.strike.delta', '0.15');
+        $leg = $b->get('ir.position.legs.2');
+        $this->assertSame(['side' => 'buy', 'kind' => 'CE', 'lots' => 1, 'strike' => ['rule' => 'delta', 'delta' => 0.15, 'multiple' => 0], 'expiry' => ['rule' => 'week', 'n' => 0]], $leg);
+        $this->assertArrayNotHasKey('template', $b->get('ir.position'));
+        $b->call('removeLeg', 2)->call('save');
+
+        $d = LabRuleDraft::sole();
+        $this->assertSame([], $d->errors);
+        $this->assertSame(2, $d->ir['ir_version']);
+        $this->assertSame(['instrument' => 'options', 'underlying' => 'nifty', 'legs' => \App\Domain\StrategyCompiler\Blocks\OptionCatalog::template('short_straddle')['legs'],
+            'exits' => [['kind' => 'loss_inr', 'value' => 4000]]], $d->ir['position']);
+
+        Livewire::actingAs($owner)->test(StrategyBuilder::class, ['draftId' => $d->id])->call('tradeChart')
+            ->assertSet('ir.ir_version', 1)->assertSet('ir.stop.params.at', 'signal_candle');
+    }
+
+    public function test_the_payoff_asks_sentinel_for_the_legs_on_the_newest_chain_and_hands_them_to_the_page(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $jobs = $this->fakeJobs();
+        $ir = json_decode((string) file_get_contents(base_path('contracts/samples/strategy_ir_v2_straddle_920.json')), true);
+        $pay = Livewire::actingAs($owner)->test(BuilderPayoff::class, ['ir' => $ir])->set('due', 1.0)->call('tick');
+        $this->assertSame(['kind' => 'legs', 'user' => $owner->id, 'ir' => ['market' => 'nifty', 'position' => $ir['position']], 'id' => 'j0'], $jobs->pushed[0]);
+        $answer = ['ok' => true, 'at_ms' => 1765800000000, 'spot' => 26010.0, 'up' => [['n' => 1, 'kind' => 'CE', 'strike' => 26000.0]], 'chain' => []];
+        $jobs->answers['j0'] = $answer;
+        $pay->call('tick')->assertDispatched('builder-legs', fn ($name, $params) => ($params['legs']['up'][0]['kind'] ?? null) === 'CE' && $params['legs']['at_ms'] === 1765800000000)->assertSee('Payoff');
+
+        $bad = $ir;
+        $bad['position']['legs'][0]['lots'] = 0;
+        $pay->dispatch('builder-rule', ir: $bad)->set('due', 1.0)->call('tick')->assertSee('Fix the legs first: leg 1: lots must be 1 to 100.');
+        $this->assertCount(1, $jobs->pushed);
     }
 
     public function test_a_video_link_is_read_by_sentinel_and_its_draft_opens_in_the_builder(): void

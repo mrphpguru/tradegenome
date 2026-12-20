@@ -57,6 +57,9 @@
         </div>
     </div>
 
+    {{-- the option cockpit's drawing: loaded with the page, as BuilderPayoff appears only once legs exist --}}
+    @vite('resources/js/builder-payoff.js')
+
     {{-- Market and time --}}
     <section class="{{ $card }}" aria-labelledby="mk-h" :class="tab === 'chart' && 'max-lg:hidden'">
         <div class="{{ $head }}"><h2 id="mk-h" class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Market and time</h2></div>
@@ -239,6 +242,11 @@
                 @endif
             </section>
 
+            {{-- What you trade: the chart or option legs (multi-leg plan M2, mockup 119) --}}
+            @if ($optionsUnderlying)
+                @include('livewire.admin.partials.builder-position')
+            @endif
+
             {{-- Trade --}}
             <section class="{{ $card }}" aria-labelledby="trade-h">
                 <div class="{{ $head }}"><h2 id="trade-h" class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Trade</h2></div>
@@ -332,6 +340,13 @@
                     @endif
                 </div>
             </section>
+
+            {{-- The legs priced on the newest stored chain: payoff, what-if sliders, Greeks, costs (multi-leg plan M2) --}}
+            @if (($ir['position']['instrument'] ?? null) === 'options')
+                <div :class="tab === 'rules' && 'max-lg:hidden'">
+                    <livewire:admin.builder-payoff :ir="$ir" />
+                </div>
+            @endif
 
             {{-- The rule on the chart (SB-3 §4f): its own component, so its waiting never redraws this form --}}
             <div :class="tab === 'rules' && 'max-lg:hidden'">

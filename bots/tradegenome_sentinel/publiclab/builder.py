@@ -175,6 +175,43 @@ def preview(ir: dict, now_ms: int | None = None, minutes_of=None, chain=None) ->
     return out
 
 
+def legs(ir: dict, now_ms: int | None = None, chain=None) -> dict:
+    """The rule's option legs on the newest stored chain (multi-leg plan M2, mockup 119 cockpit): each leg's strike,
+    expiry, premium and estimated volatility as the libraries pick them now (for an up signal, and a down one when a
+    leg follows the signal), the chain around ATM for the pick-a-price pop-up, and the open + close charges. The page
+    draws the payoff and the what-if sliders from this with resources/js/option-payoff.js (no maths in Laravel)."""
+    from datetime import date
+    from bots.tradegenome_sentinel.options import catalog, history, pricing, position
+    now_ms = now_ms or int(time.time() * 1000)
+    pos = ir.get("position") or {}
+    bad = catalog.errors(pos, ir.get("market"))
+    if bad:
+        return {"ok": False, "why": "; ".join(bad)}
+    und = catalog.underlying(pos["underlying"])
+    src = chain or position.chain_for({**ir, "position": {**pos, "prices": "intraday"}})
+    at = src.latest_ms(now_ms)
+    if at is None:
+        return {"ok": False, "why": f"No stored {und['name']} chain yet."}
+    out = {"ok": True, "at_ms": at, "underlying": und["name"], "step": und["strike_step"], "lot": und["lot_default"]}
+    follows = any(lg.get("kind") in ("signal", "signal_opposite") for lg in pos.get("legs") or [])
+    for name, sg in (("up", 1), ("down", -1)) if follows else (("up", 1),):
+        got, why = position.open_legs(pos, at, sg, src)
+        if got is None:
+            return {"ok": False, "why": why}
+        for lg in got:
+            lg["days"] = round(max(history.expiry_ms(date.fromisoformat(lg["expiry"])) - at, 0) / 86_400_000, 3)
+            lg["charges_inr"] = round(position._charges({**lg, "exit": lg["entry"]}, und, None), 2)
+        out[name] = got
+    first = out["up"][0]
+    snap = src.snapshot(at, date.fromisoformat(first["expiry"]))
+    spot = snap.future or pricing.forward(snap.chain, max(first["days"], 0.01) / 365)
+    atm = round(spot / und["strike_step"]) * und["strike_step"]
+    ks = sorted(k for k in snap.chain if abs(k - atm) <= 12 * und["strike_step"])
+    out.update({"spot": spot, "atm": atm, "chain_expiry": first["expiry"], "chain_expiry_rule": (pos["legs"][0].get("expiry") or {}),
+                "chain": [{"k": k, "n": int(round((k - atm) / und["strike_step"])), "CE": snap.chain[k].get("CE"), "PE": snap.chain[k].get("PE")} for k in ks]})
+    return out
+
+
 # ---- the loop ----------------------------------------------------------------------------------------------------------
 
 def answer(r, pfx: str, job_id: str, body: dict) -> None:
@@ -191,11 +228,11 @@ def take(r, pfx: str, first: dict) -> list[dict]:
             continue
     newest: dict = {}
     for j in jobs:
-        if j.get("kind") == "preview":
-            newest[j.get("user")] = j
+        if j.get("kind") in ("preview", "legs"):
+            newest[(j.get("kind"), j.get("user"))] = j
     keep = []
     for j in jobs:
-        if j.get("kind") == "preview" and newest.get(j.get("user")) is not j:
+        if j.get("kind") in ("preview", "legs") and newest.get((j.get("kind"), j.get("user"))) is not j:
             answer(r, pfx, str(j.get("id")), {"ok": False, "superseded": True})
         else:
             keep.append(j)
@@ -236,7 +273,7 @@ def handle(r, pfx: str, j: dict) -> None:
         return
     t0 = time.time()
     try:
-        body = preview(j["ir"])
+        body = legs(j["ir"]) if j.get("kind") == "legs" else preview(j["ir"])
     except Exception as e:  # noqa: BLE001 - the page says why, the job goes on
         body = {"ok": False, "why": f"{type(e).__name__}: {e}"[:300]}
     body["ms"] = int((time.time() - t0) * 1000)

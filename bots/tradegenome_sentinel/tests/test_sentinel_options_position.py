@@ -23,6 +23,10 @@ class Fake:
     def __init__(self, spot, iv=0.14, gap=None):
         self.spot, self.iv, self.gap = spot, iv, gap or set()
 
+    def latest_ms(self, before):
+        t = min(before, ms(15, 30))
+        return t - t % (5 * MIN) if t >= ms(9, 15) else None
+
     def expiries(self, day):
         return [e for e in EXP if e >= day]
 
@@ -188,3 +192,15 @@ def test_the_builder_preview_and_test_now_price_the_straddle_in_rupees(tmp_path)
     res = testruns.result_of({"ir_file": str(f), "market": "nifty", "kind": "explore", "from": "2026-12-14", "to": "2026-12-14"},
                              minutes_of=lambda mk, lo, hi: _minutes(lo, hi), now_ms=ms(16, 0, 20), chain=src)
     assert res["verdict"] is None and res["money"]["trades"] == 1 and res["trade_list"][0]["legs"][0]["side"] == "sell"
+
+
+def test_the_builder_shows_the_legs_on_the_newest_chain_for_both_signal_sides():
+    from bots.tradegenome_sentinel.publiclab import builder
+    ir = {"market": "nifty", "position": {"instrument": "options", "underlying": "nifty", "legs": catalog.template("sell_with_hedge")["legs"]}}
+    out = builder.legs(ir, now_ms=ms(18, 0), chain=Fake(lambda t: 26012.0))
+    assert out["ok"] and out["at_ms"] == ms(15, 30) and out["atm"] == 26000 and out["step"] == 50
+    assert [lg["kind"] for lg in out["up"]] == ["PE", "PE"] and [lg["kind"] for lg in out["down"]] == ["CE", "CE"]
+    assert all(lg["charges_inr"] > 0 and lg["days"] > 0 and lg["iv"] for lg in out["up"])
+    row = next(r for r in out["chain"] if r["n"] == 0)
+    assert row["k"] == 26000 and row["CE"]["bid"] < row["CE"]["ask"] and len(out["chain"]) == 25
+    assert builder.legs({"market": "nifty", "position": {"instrument": "options", "underlying": "nifty", "legs": []}})["ok"] is False

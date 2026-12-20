@@ -1,0 +1,189 @@
+// The builder's option cockpit (multi-leg plan M2, mockup 119; owner 20 Dec 2026: Opstra-style). Sentinel's builder job
+// prices the legs on the newest stored chain (BuilderPayoff → 'builder-legs'); this draws the payoff at expiry and today,
+// the what-if sliders, the estimated Greeks, the legs with their costs, and the chain to pick a leg from. All maths from
+// the one JS port of Sentinel's options/pricing.py (option-payoff.js, cross-language test).
+import { payoff, positionGreeks, positionPnl } from './option-payoff.js';
+
+const NS = 'http://www.w3.org/2000/svg';
+const inr = (v) => (v == null ? 'No limit' : `${v < 0 ? '−' : v > 0 ? '+' : ''}₹${Math.abs(Math.round(v)).toLocaleString('en-IN')}`);
+const num = (v, d = 0) => Number(v).toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d });
+const KIND = { CE: 'Call', PE: 'Put', FUT: 'Future' };
+
+function host() {
+    return document.querySelector('[data-builder-payoff]');
+}
+
+const state = { data: null, side: 'up', tab: 'payoff' };
+
+function legsNow() {
+    const d = state.data;
+    if (!d) return [];
+    return (d[state.side] || d.up).map((lg) => ({ ...lg, strike: lg.strike ?? 0, iv: lg.iv || 0, on: true }));
+}
+
+function svgEl(tag, attrs, parent) {
+    const e = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    if (parent) parent.appendChild(e);
+    return e;
+}
+
+function draw(h, legs, spot, days, iv, move) {
+    const box = h.querySelector('[data-pay-chart]');
+    const W = Math.max(box.clientWidth, 240), H = Math.max(box.clientHeight, 160);
+    const p = payoff(legs, spot, days, iv);
+    const xs = p.xs, ys = [...p.at_expiry, ...p.today];
+    let lo = Math.min(0, ...ys), hi = Math.max(0, ...ys);
+    if (hi - lo < 1) { hi += 1; lo -= 1; }
+    const pad = { l: 8, r: 8, t: 10, b: 18 };
+    const X = (x) => pad.l + (x - xs[0]) / (xs[xs.length - 1] - xs[0]) * (W - pad.l - pad.r);
+    const Y = (y) => pad.t + (hi - y) / (hi - lo) * (H - pad.t - pad.b);
+    box.replaceChildren();
+    const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none' }, box);
+    const area = (cls, keep) => {
+        let d = `M${X(xs[0])},${Y(0)}`;
+        xs.forEach((x, i) => { d += ` L${X(x)},${Y(keep(p.at_expiry[i]) ? p.at_expiry[i] : 0)}`; });
+        svgEl('path', { d: `${d} L${X(xs[xs.length - 1])},${Y(0)} Z`, class: cls }, svg);
+    };
+    area('gain', (v) => v > 0);
+    area('loss', (v) => v < 0);
+    svgEl('line', { x1: pad.l, x2: W - pad.r, y1: Y(0), y2: Y(0), class: 'zero' }, svg);
+    const at = spot * (1 + move / 100);
+    svgEl('line', { x1: X(at), x2: X(at), y1: pad.t, y2: H - pad.b, class: 'spot' }, svg);
+    const line = (vals, cls) => svgEl('path', { d: vals.map((v, i) => `${i ? 'L' : 'M'}${X(xs[i])},${Y(v)}`).join(' '), class: cls }, svg);
+    line(p.at_expiry, 'exp');
+    line(p.today, 'now');
+    for (const x of [xs[0], spot, xs[xs.length - 1]]) {
+        const t = svgEl('text', { x: X(x), y: H - 5, 'text-anchor': x === xs[0] ? 'start' : x === spot ? 'middle' : 'end' }, svg);
+        t.textContent = num(x);
+    }
+    return p;
+}
+
+function stats(dl, rows) {
+    dl.replaceChildren(...rows.map(([k, v, cls]) => {
+        const d = document.createElement('div');
+        const dt = document.createElement('dt'); dt.textContent = k;
+        const dd = document.createElement('dd'); dd.textContent = v; if (cls) dd.className = cls;
+        d.append(dt, dd);
+        return d;
+    }));
+}
+
+function render() {
+    const h = host();
+    if (!h) return;
+    const d = state.data;
+    h.querySelector('[data-pay-empty]').hidden = !!d;
+    h.querySelector('[data-pay-body]').hidden = !d;
+    if (!d) return;
+    const legs = legsNow();
+    const maxDays = Math.max(...legs.map((lg) => lg.days || 0), 0.25);
+    const ds = h.querySelector('[data-slide="days"]');
+    if (Number(ds.max) !== Math.ceil(maxDays * 4) / 4) { ds.max = Math.ceil(maxDays * 4) / 4; ds.value = ds.max; }
+    const move = Number(h.querySelector('[data-slide="move"]').value);
+    const days = Math.min(Number(ds.value), maxDays);
+    const iv = Number(h.querySelector('[data-slide="iv"]').value);
+    h.querySelector('[data-out="move"]').textContent = `${move > 0 ? '+' : ''}${move}%`;
+    h.querySelector('[data-out="days"]').textContent = `${num(days, 2)} d`;
+    h.querySelector('[data-out="iv"]').textContent = `${iv > 0 ? '+' : ''}${iv}%`;
+    const p = draw(h, legs, d.spot, days, iv, move);
+    const prem = legs.filter((lg) => lg.kind !== 'FUT').reduce((s, lg) => s + (lg.side === 'buy' ? -1 : 1) * lg.entry * lg.qty, 0);
+    const costs = legs.reduce((s, lg) => s + (lg.charges_inr || 0), 0);
+    const what = positionPnl(legs, d.spot * (1 + move / 100), days, iv);
+    stats(h.querySelector('[data-pay-stats]'), [
+        [prem >= 0 ? 'Premium taken' : 'Premium paid', inr(Math.abs(prem)).replace(/^[+−]/, '')],
+        ['Max profit', inr(p.max_profit), p.max_profit == null || p.max_profit > 0 ? 'up' : 'dn'],
+        ['Max loss', inr(p.max_loss), 'dn'],
+        ['Breakevens', p.breakevens.length ? p.breakevens.map((b) => num(b)).join(' · ') : '—'],
+        ['If price moves ' + `${move > 0 ? '+' : ''}${move}%`, inr(what), what >= 0 ? 'up' : 'dn'],
+        ['Charges (open + close)', `₹${num(costs)}`],
+    ]);
+    const g = positionGreeks(legs, d.spot * (1 + move / 100), days);
+    stats(h.querySelector('[data-pay-greeks]'), [
+        ['Delta (₹ per point)', num(g.delta, 1)], ['Gamma', num(g.gamma, 3)],
+        ['Theta (₹ a day)', inr(g.theta), g.theta >= 0 ? 'up' : 'dn'], ['Vega (₹ per vol point)', inr(g.vega)],
+    ]);
+    const t = h.querySelector('[data-pay-legs]');
+    t.innerHTML = '<thead><tr><th>Leg</th><th>Strike</th><th>Expiry</th><th>Qty</th><th>Price</th><th>Fill</th><th>Vol (est.)</th><th>Charges</th></tr></thead>';
+    const tb = document.createElement('tbody');
+    for (const lg of legs) {
+        const tr = document.createElement('tr');
+        for (const c of [`${lg.n} · ${lg.side === 'buy' ? 'Buy' : 'Sell'} ${KIND[lg.kind] || lg.kind}`, lg.strike ? num(lg.strike) : '—', lg.expiry,
+            num(lg.qty), num(lg.entry, 2), { bid: 'at the bid', ask: 'at the ask', 'last+slip': 'last ± slip', future: 'future' }[lg.entry_fill] || lg.entry_fill,
+            lg.iv ? `${num(lg.iv * 100, 1)}%` : '—', `₹${num(lg.charges_inr || 0)}`]) {
+            const td = document.createElement('td'); td.textContent = c; tr.appendChild(td);
+        }
+        tb.appendChild(tr);
+    }
+    t.appendChild(tb);
+    const when = new Date(d.at_ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
+    h.querySelector('[data-pay-asof]').textContent = `${d.underlying} ${num(d.spot, 1)} · prices stored ${when} IST · lot ${d.lot}. A look at today's prices, not a test.`;
+    const side = h.querySelector('[data-pay-side]');
+    side.hidden = !d.down;
+    side.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.side === state.side)));
+}
+
+function chain() {
+    const h = host();
+    const d = state.data;
+    const dlg = h?.querySelector('[data-pay-chain]');
+    if (!dlg) return;
+    const t = dlg.querySelector('[data-chain-table]');
+    if (!d) {
+        t.innerHTML = '<tbody><tr><td>No stored chain yet: add a leg first.</td></tr></tbody>';
+    } else {
+        t.innerHTML = '<thead><tr><th colspan="2">Call</th><th>Bid / Ask</th><th>Strike</th><th>Bid / Ask</th><th colspan="2">Put</th></tr></thead>';
+        const tb = document.createElement('tbody');
+        const px = (q) => (q && (q.bid || q.ask) ? `${q.bid ? num(q.bid, 2) : '—'}<br>${q.ask ? num(q.ask, 2) : '—'}` : q && q.ltp ? num(q.ltp, 2) : '—');
+        for (const r of d.chain) {
+            const tr = document.createElement('tr');
+            if (r.n === 0) tr.className = 'atm';
+            const btn = (side, kind) => `<button type="button" class="${side === 'buy' ? 'b' : 's'}" data-leg="${side}|${kind}|${r.n}" aria-label="${side === 'buy' ? 'Buy' : 'Sell'} ${num(r.k)} ${KIND[kind]}">${side === 'buy' ? 'B' : 'S'}</button>`;
+            tr.innerHTML = `<td>${btn('buy', 'CE')}</td><td>${btn('sell', 'CE')}</td><td>${px(r.CE)}</td><td class="k">${num(r.k)}</td><td>${px(r.PE)}</td><td>${btn('buy', 'PE')}</td><td>${btn('sell', 'PE')}</td>`;
+            tb.appendChild(tr);
+        }
+        t.appendChild(tb);
+    }
+    dlg.showModal();
+    dlg.querySelector('tr.atm')?.scrollIntoView({ block: 'center' });
+}
+
+function wire() {
+    const h = host();
+    if (!h || h.dataset.wired) return;
+    h.dataset.wired = '1';
+    h.querySelectorAll('[data-slide]').forEach((s) => s.addEventListener('input', render));
+    h.querySelector('[data-pay-side]').addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-side]');
+        if (b) { state.side = b.dataset.side; render(); }
+    });
+    h.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => {
+        state.tab = b.dataset.tab;
+        h.querySelectorAll('[data-tab]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        h.querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== state.tab; });
+        render();
+    }));
+    const dlg = h.querySelector('[data-pay-chain]');
+    dlg.addEventListener('click', (e) => {
+        if (e.target === dlg || e.target.closest('[data-close]')) { dlg.close(); return; }
+        const b = e.target.closest('button[data-leg]');
+        if (!b) return;
+        const [side, kind, n] = b.dataset.leg.split('|');
+        const ex = state.data?.chain_expiry_rule || { rule: 'week', n: 0 };
+        window.Livewire?.dispatch('builder-add-leg', { side, kind, n: Number(n), expiry: ex.rule, en: Number(ex.n || 0) });
+        dlg.close();
+    });
+    new ResizeObserver(() => render()).observe(h.querySelector('[data-pay-chart]'));
+}
+
+window.addEventListener('builder-legs', (e) => {
+    wire();
+    state.data = e.detail?.legs || null;
+    if (state.data && !state.data.down) state.side = 'up';
+    render();
+});
+window.addEventListener('builder-chain-open', () => { wire(); chain(); });
+document.addEventListener('livewire:navigated', wire);
+document.addEventListener('DOMContentLoaded', wire);
+wire();

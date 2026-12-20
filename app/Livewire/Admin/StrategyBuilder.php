@@ -11,6 +11,7 @@ use App\Domain\StrategyCompiler\Blocks\IrDoctor;
 use App\Domain\StrategyCompiler\Blocks\IrRenderer;
 use App\Domain\StrategyCompiler\Blocks\IrValidator;
 use App\Domain\StrategyCompiler\Blocks\LevelRegistry;
+use App\Domain\StrategyCompiler\Blocks\OptionCatalog;
 use App\Domain\StrategyCompiler\Blocks\RulePicture;
 use App\Domain\StrategyCompiler\Blocks\Vocabulary;
 use Illuminate\Support\Str;
@@ -241,6 +242,72 @@ class StrategyBuilder extends Component
         }
     }
 
+    /**
+     * What the rule trades (multi-leg plan M2, mockup 119 "What you trade"): the chart itself, or option legs from the
+     * option libraries (SC-1 R19). Every choice comes from config/option_rules.json / positions.json via OptionCatalog.
+     */
+    public function tradeChart(): void
+    {
+        unset($this->ir['position']);
+        if (($this->ir['stop']['params']['at'] ?? null) === 'none') {
+            $this->ir['stop']['params'] = ['at' => 'signal_candle', 'offset_pts' => 0];
+        }
+        $this->normalize();
+    }
+
+    public function useTemplate(string $id): void
+    {
+        $und = OptionCatalog::underlyingOfMarket($this->ir['market'] ?? null);
+        $t = OptionCatalog::template($id);
+        if ($und === null || $t === null) {
+            return;
+        }
+        $this->ir['position'] = ['instrument' => 'options', 'underlying' => $und['id'], 'template' => $t['id'], 'legs' => $t['legs'],
+            'exits' => $this->ir['position']['exits'] ?? []];
+        $this->normalize();
+    }
+
+    /** A leg from the chain pop-up (B / S on a price) or "+ Add a leg": strikes always as a rule, never a fixed number. */
+    #[On('builder-add-leg')]
+    public function addLeg(string $side = 'buy', string $kind = 'CE', int $n = 0, string $expiry = 'week', int $en = 0): void
+    {
+        $und = OptionCatalog::underlyingOfMarket($this->ir['market'] ?? null);
+        if ($und === null || count($this->ir['position']['legs'] ?? []) >= OptionCatalog::MAX_LEGS) {
+            return;
+        }
+        $this->ir['position'] ??= ['instrument' => 'options', 'underlying' => $und['id'], 'legs' => [], 'exits' => []];
+        $this->ir['position']['legs'][] = ['side' => in_array($side, ['buy', 'sell'], true) ? $side : 'buy',
+            'kind' => in_array($kind, OptionCatalog::KINDS, true) ? $kind : 'CE', 'lots' => 1,
+            'strike' => ['rule' => 'atm', 'n' => max(-40, min(40, $n))], 'expiry' => ['rule' => $expiry, 'n' => max(0, $en)]];
+        unset($this->ir['position']['template']);
+        $this->normalize();
+    }
+
+    public function removeLeg(int $i): void
+    {
+        if (isset($this->ir['position']['legs'][$i])) {
+            array_splice($this->ir['position']['legs'], $i, 1);
+            unset($this->ir['position']['template']);
+            if ($this->ir['position']['legs'] === []) {
+                $this->tradeChart();
+            }
+        }
+    }
+
+    public function addPositionExit(string $kind): void
+    {
+        if (in_array($kind, OptionCatalog::EXITS, true) && count($this->ir['position']['exits'] ?? []) < 4) {
+            $this->ir['position']['exits'][] = ['kind' => $kind, 'value' => str_contains($kind, 'pct') ? 50 : 3000];
+        }
+    }
+
+    public function removePositionExit(int $i): void
+    {
+        if (isset($this->ir['position']['exits'][$i])) {
+            array_splice($this->ir['position']['exits'], $i, 1);
+        }
+    }
+
     /** "Ask for this piece" on a line of the draft: 'n' = a rule the AI said doesn't fit, 't' = a transcript line. */
     public function askLine(string $kind, int $i): void
     {
@@ -285,6 +352,7 @@ class StrategyBuilder extends Component
         if (($hash = md5((string) json_encode($this->ir))) !== $this->sentHash) {
             $this->sentHash = $hash;
             $this->dispatch('builder-rule', ir: $this->ir)->to(BuilderChart::class);
+            $this->dispatch('builder-rule', ir: $this->ir)->to(BuilderPayoff::class);
         }
         $errors = $validator->validate($this->ir);
         try {
@@ -310,6 +378,11 @@ class StrategyBuilder extends Component
             'drafts' => LabRuleDraft::query()->whereNotNull('ir')->latest('id')->limit(20)->get(['id', 'summary', 'status', 'ir']),
             'asked' => RulePieceRequest::query()->latest('id')->limit(30)->get(),
             'refs' => fn (int $before, array $needs = [], bool $whole = true) => $this->refOptions($blocks, $before, $needs, $whole),
+            'optionsUnderlying' => OptionCatalog::underlyingOfMarket($this->ir['market'] ?? null),
+            'optionTemplates' => OptionCatalog::templates(),
+            'strikeRules' => OptionCatalog::rules('strikes'),
+            'expiryRules' => OptionCatalog::rules('expiries'),
+            'priceModes' => OptionCatalog::priceModes(),
         ]);
     }
 
@@ -465,6 +538,55 @@ class StrategyBuilder extends Component
                 $b['params'] = $this->cast($vocabulary->block($b['block']) ?? ['params' => []], $b['params'] ?? [], $b['block']);
             }
             unset($b);
+        }
+        $this->normalizePosition();
+    }
+
+    /** Legs as the option libraries expect them: numbers as numbers, each rule's own setting only (SC-1 R19). */
+    private function normalizePosition(): void
+    {
+        $ir = &$this->ir;
+        if (($ir['position']['instrument'] ?? null) !== 'options') {
+            unset($ir['position']);
+            $ir['ir_version'] = 1;
+
+            return;
+        }
+        $und = OptionCatalog::underlyingOfMarket($ir['market'] ?? null);
+        if ($und === null) {  // the market changed to one without options: back to trading the chart
+            $this->tradeChart();
+
+            return;
+        }
+        $ir['ir_version'] = 2;
+        $ir['position']['underlying'] = $und['id'];
+        $num = fn ($v) => is_numeric($v) ? $v + 0 : $v;
+        foreach ($ir['position']['legs'] as &$lg) {
+            $lg['lots'] = is_numeric($lg['lots'] ?? null) ? (int) $lg['lots'] : ($lg['lots'] ?? 1);
+            foreach (['strike' => 'strikes', 'expiry' => 'expiries'] as $k => $group) {
+                $r = OptionCatalog::rule($group, (string) ($lg[$k]['rule'] ?? ''));
+                if ($r === null) {
+                    continue;
+                }
+                $keep = ['rule' => $r['id']];
+                foreach (array_filter([$r['param'] ?? null, $r['extra'] ?? null]) as $spec) {
+                    $v = $lg[$k][$spec['key']] ?? $spec['default'];
+                    $keep[$spec['key']] = $v === '' ? $spec['default'] : ($spec['type'] === 'int' && is_numeric($v) ? (int) $v : $num($v));
+                }
+                $lg[$k] = $keep;
+            }
+            if (($lg['kind'] ?? null) === 'FUT') {
+                unset($lg['strike']);
+            } elseif (! isset($lg['strike'])) {
+                $lg['strike'] = ['rule' => 'atm', 'n' => 0];
+            }
+        }
+        unset($lg);
+        foreach ($ir['position']['exits'] ?? [] as $j => $x) {
+            $ir['position']['exits'][$j]['value'] = $num($x['value'] ?? 0);
+        }
+        if (($ir['position']['prices'] ?? 'intraday') === 'intraday') {
+            unset($ir['position']['prices']);
         }
     }
 
