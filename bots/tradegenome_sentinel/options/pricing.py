@@ -155,3 +155,18 @@ def limits(legs: list[dict], spot: float) -> dict:
     mx, mn = max(vals + [position_pnl(on, top + spot, 0)]), min(vals + [position_pnl(on, top + spot, 0)])
     return {"max_profit": None if slope_up > 1e-9 else round(mx, 2),
             "max_loss": None if slope_up < -1e-9 else round(mn, 2)}
+
+
+def position_greeks(legs: list[dict], spot: float, days: float) -> dict:
+    """The whole position's estimated Greeks in money (per 1 point, per day, per volatility point), labelled
+    "estimated" wherever shown. A future counts delta 1."""
+    out = {"delta": 0.0, "gamma": 0.0, "theta": 0.0, "vega": 0.0}
+    for lg in legs:
+        if not lg.get("on", True):
+            continue
+        sign = (1 if lg["side"] == "buy" else -1) * lg["qty"]
+        g = ({"delta": 1.0, "gamma": 0.0, "theta": 0.0, "vega": 0.0} if lg["kind"] == "FUT"
+             else greeks(spot, lg["strike"], days / 365, lg.get("iv") or 0.0, lg["kind"] == "CE"))
+        for k in out:
+            out[k] += sign * g[k]
+    return out

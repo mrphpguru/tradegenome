@@ -173,3 +173,33 @@ def test_at_a_time_opens_a_fixed_leg_position_with_no_chart_stop():
     assert not ir_eval.fixed_legs(sig) and ir_eval.run_day(f, date(2026, 12, 14), sig) == []  # a signal leg needs a direction
     chart = {k: v for k, v in ir.items() if k != "position"}
     assert "stop 'none' without option legs" in ir_eval.coverage(chart)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node missing")
+def test_js_payoff_matches_python():
+    """The builder page's what-if sliders (resources/js/option-payoff.js) give Sentinel's numbers."""
+    legs = [{"side": "buy", "kind": "PE", "strike": 24000, "entry": 21.5, "qty": 65, "iv": 0.16},
+            {"side": "sell", "kind": "PE", "strike": 24200, "entry": 48.0, "qty": 65, "iv": 0.145},
+            {"side": "sell", "kind": "CE", "strike": 24800, "entry": 52.0, "qty": 65, "iv": 0.13},
+            {"side": "buy", "kind": "CE", "strike": 25000, "entry": 19.0, "qty": 65, "iv": 0.125, "on": True},
+            {"side": "buy", "kind": "FUT", "strike": 0, "entry": 24520.0, "qty": 65, "on": False}]
+    cases = [(legs, 24500.0, 3.5, 0.0), (legs, 24500.0, 0.4, 25.0), (legs[:3], 24500.0, 6.0, -20.0),
+             ([dict(legs[4], on=True), legs[2]], 24500.0, 10.0, 0.0)]
+    js = ("import * as P from './resources/js/option-payoff.js';"
+          "const xs = JSON.parse(require('fs').readFileSync(0, 'utf8'));"
+          "console.log(JSON.stringify(xs.map(([l, s, d, iv]) => [P.payoff(l, s, d, iv), P.positionGreeks(l, s, d),"
+          " P.b76(24500, 24600, 0.02, 0.15, true), P.greeks(24500, 24400, 0.05, 0.2, false)])));")
+    js = js.replace("require('fs')", "(await import('node:fs'))")
+    got = json.loads(subprocess.run(["node", "--input-type=module", "-e", js], input=json.dumps(cases), capture_output=True,
+                                    text=True, check=True, cwd=REPO).stdout)
+    for (l, s, d, iv), (pay, gk, px, g1) in zip(cases, got):
+        want = pricing.payoff(l, s, d, iv)
+        for key in ("xs", "at_expiry", "today"):
+            assert all(math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-6) for a, b in zip(pay[key], want[key])), key
+        assert pay["breakevens"] == want["breakevens"]
+        assert pay["max_profit"] == want["max_profit"] and pay["max_loss"] == want["max_loss"]
+        wg = pricing.position_greeks(l, s, d)
+        assert all(math.isclose(gk[k], wg[k], rel_tol=1e-9, abs_tol=1e-9) for k in wg)
+        assert math.isclose(px, pricing.b76(24500, 24600, 0.02, 0.15, True), rel_tol=1e-12)
+        g2 = pricing.greeks(24500, 24400, 0.05, 0.2, False)
+        assert all(math.isclose(g1[k], g2[k], rel_tol=1e-9, abs_tol=1e-12) for k in g2)
