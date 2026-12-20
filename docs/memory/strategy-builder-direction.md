@@ -49,3 +49,4 @@ metadata:
 **Why:** one general builder scales to many strategies and users; per-video blocks dead-ended.
 **How to apply:** extend `StrategyBuilder` / SB-3 blocks / `ir_eval`; a missing piece is asked for ("Ask for this
 piece") and built as a general block, never a one-off; check START_HERE "Where we are" first.
+- 20 Dec (owner, photo of a "Start building a strategy" screen): ONE builder, a different view per market. Built the first screen with no mockup at his word ("No mockup build it first screen"): market cards NSE / MCX / Crypto from config/market_packs.json (MarketPacks), then asset, trade (options / futures / perpetual), timeframe chips (15M preselected), optional auto name, Change market (steps stay, legs restart). Only step 1 changed; step 2 (the builder) still waits for his yes to match mockup 119.

@@ -30,11 +30,59 @@ class StrategyBuilderTest extends TestCase
             ->assertOk()->assertSee('Build a strategy');
     }
 
+    public function test_the_first_screen_picks_the_market_and_the_builder_shows_only_what_it_trades(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+
+        $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)
+            ->assertSet('stage', 'market')->assertSee('Start building a strategy')->assertSee('NSE')->assertSee('MCX')->assertSee('Crypto')
+            ->assertDontSee('Start building →')  // nothing else until a market is picked
+            ->call('choosePack', 'mcx')->assertSee('Prices and charges are collected')->assertDontSee('What you trade')->call('startBuilding')->assertSet('stage', 'market')
+            ->call('choosePack', 'nse')->assertSet('pickAsset', 'nifty')->assertSet('pickTrade', 'options')->assertSet('pickTf', '15m')
+            ->assertSee('09:15 to 15:30 IST')->assertSee('Results stay private')
+            ->call('chooseAsset', 'banknifty')->call('startBuilding')->assertSet('stage', 'market')  // planned: not yet
+            ->call('chooseAsset', 'nifty')->call('chooseTf', '5m')->call('startBuilding')
+            ->assertSet('stage', 'build')->assertSet('ir.market', 'nifty')->assertSet('ir.tf', '5m')->assertSet('ir.tz', 'Asia/Kolkata')
+            ->assertSet('ir.name', 'NIFTY 50 options 5M')->assertSet('ir.position.instrument', 'options')->assertSet('ir.position.template', 'buy_one')
+            ->assertSee('NSE · NIFTY 50')->assertSee('Change market')
+            ->call('addStep', 'candle')
+            ->call('changeMarket')->assertSet('stage', 'market')->assertSet('pickPack', 'nse')->assertSet('pickTrade', 'options')
+            ->call('choosePack', 'crypto')->assertSet('pickAsset', 'xau')->assertSet('pickTrade', 'perpetual')->set('pickName', 'Gold candles')
+            ->call('startBuilding')
+            ->assertSet('ir.market', 'xau')->assertSet('ir.tz', 'Europe/London')->assertSet('ir.name', 'Gold candles')
+            ->assertSet('ir.setup.0.block', 'candle');  // the steps stay; the legs start again
+        $this->assertArrayNotHasKey('position', $b->get('ir'));
+    }
+
+    public function test_every_market_pack_asset_is_known_to_its_owners(): void
+    {
+        $markets = json_decode((string) file_get_contents(base_path('contracts/strategy_vocabulary.json')), true)['markets'];
+        foreach (\App\Domain\StrategyCompiler\Blocks\MarketPacks::packs() as $p) {
+            $this->assertNotSame('', \App\Domain\StrategyCompiler\Blocks\MarketPacks::hoursWords($p));
+            foreach ($p['assets'] as $a) {
+                foreach ($a['trades'] as $t) {
+                    $this->assertArrayHasKey($t, \App\Domain\StrategyCompiler\Blocks\MarketPacks::trades(), $a['id']);
+                }
+                if ($a['status'] !== 'built') {
+                    continue;
+                }
+                $this->assertContains($a['market'], $markets, $a['id']);
+                $this->assertArrayHasKey($a['market'], \App\Domain\Strategy\Actions\QueueTestRun::MARKETS, $a['id'].' has test data');
+                if (in_array('options', $a['trades'], true)) {
+                    $this->assertNotNull(\App\Domain\StrategyCompiler\Blocks\OptionCatalog::underlyingOfMarket($a['market']), $a['id'].' options');
+                }
+            }
+        }
+        foreach (\App\Domain\StrategyCompiler\Blocks\MarketPacks::timeframes() as $tf) {
+            $this->assertContains($tf, app(\App\Domain\StrategyCompiler\Blocks\Vocabulary::class)->timeframes());
+        }
+    }
+
     public function test_a_rule_built_from_blank_reads_in_plain_words_and_saves_as_a_draft_ready_to_approve(): void
     {
         $owner = User::factory()->create(['is_super_admin' => true]);
 
-        Livewire::actingAs($owner)->test(StrategyBuilder::class)
+        Livewire::actingAs($owner)->test(StrategyBuilder::class)->set('stage', 'build')
             ->set('ir.name', 'Asia box break')
             ->call('addStep', 'box')
             ->set('ir.setup.0.window.from', '00:00')->set('ir.setup.0.window.to', '06:00')
@@ -78,7 +126,7 @@ class StrategyBuilderTest extends TestCase
     {
         $owner = User::factory()->create(['is_super_admin' => true]);
 
-        Livewire::actingAs($owner)->test(StrategyBuilder::class)
+        Livewire::actingAs($owner)->test(StrategyBuilder::class)->assertSee('Start building a strategy')->call('choosePack', 'nse')->call('chooseTrade', 'futures')->call('startBuilding')->assertSee('NSE · NIFTY 50')
             ->set('ir.name', 'Traffic light')->set('ir.market', 'nifty')->set('ir.tf', '1m')->set('ir.tz', 'Asia/Kolkata')
             ->call('addStep', 'candle_pair')
             ->set('ir.setup.0.window.from', '09:15')->set('ir.setup.0.window.to', '15:00')
@@ -101,7 +149,7 @@ class StrategyBuilderTest extends TestCase
     {
         $owner = User::factory()->create(['is_super_admin' => true]);
 
-        Livewire::actingAs($owner)->test(StrategyBuilder::class)
+        Livewire::actingAs($owner)->test(StrategyBuilder::class)->set('stage', 'build')
             ->set('ir.name', 'TLM Strategy Pro')->set('ir.market', 'xau')->set('ir.tf', '1m')
             ->call('addStep', 'ema')
             ->set('ir.setup.0.window.from', '00:00')->set('ir.setup.0.window.to', '23:59')
@@ -180,7 +228,7 @@ class StrategyBuilderTest extends TestCase
     {
         $owner = User::factory()->create(['is_super_admin' => true]);
 
-        $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)
+        $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)->set('stage', 'build')
             ->assertDontSee('What you trade')  // gold has no options in the library: the page stays as it was
             ->set('ir.name', '0920 straddle')->set('ir.market', 'nifty')->set('ir.tf', '5m')->set('ir.tz', 'Asia/Kolkata')
             ->assertSee('What you trade')->assertSee('NIFTY chart')
@@ -246,7 +294,7 @@ class StrategyBuilderTest extends TestCase
         $jobs->answers['j0'] = ['ok' => true, 'draft_id' => 42];
         $box->call('tick')->assertRedirect(route('system.strategy-builder', ['draft' => 42]));
         $this->assertSame('CuIcWFIrtRM', BuilderVideo::youtubeId('https://www.youtube.com/watch?feature=x&v=CuIcWFIrtRM'));
-        $this->actingAs($owner)->get('/admin/system/strategy-builder')->assertSee('Start from a video')->assertSee('On the chart');
+        $this->actingAs($owner)->get('/admin/system/strategy-builder')->assertSee('Start building a strategy')->assertSee('Start from a video')->assertDontSee('On the chart');
     }
 
     public function test_the_chart_is_asked_after_a_change_and_shows_the_examples_or_the_step_no_day_passed(): void
@@ -326,7 +374,7 @@ class StrategyBuilderTest extends TestCase
     public function test_a_step_picks_a_session_from_the_global_list_of_its_market(): void
     {
         $owner = User::factory()->create(['is_super_admin' => true]);
-        Livewire::actingAs($owner)->test(StrategyBuilder::class)
+        Livewire::actingAs($owner)->test(StrategyBuilder::class)->set('stage', 'build')
             ->set('ir.name', 'Asia session')->set('ir.market', 'xau')->set('ir.tf', '1m')->set('ir.tz', 'America/New_York')
             ->call('addStep', 'box')
             ->call('timing', 0, 'session')->assertSet('ir.setup.0.window', ['session' => 'pre_tokyo'])
@@ -341,7 +389,7 @@ class StrategyBuilderTest extends TestCase
     {
         // owner 18 Dec 2026: "it must mark Globex and Tokyo IB" (SB-4)
         $owner = User::factory()->create(['is_super_admin' => true]);
-        Livewire::actingAs($owner)->test(StrategyBuilder::class)
+        Livewire::actingAs($owner)->test(StrategyBuilder::class)->set('stage', 'build')
             ->set('ir.name', 'Asia session')->set('ir.market', 'xau')->set('ir.tf', '1m')->set('ir.tz', 'America/New_York')
             ->call('addStep', 'marks')->assertSet('ir.setup.0.params.items', ['lvl:prev_day'])
             ->assertSee("Today's sessions (ready once the session has ended)")->assertSee('previous trading day')->assertDontSee('NSE initial balance')

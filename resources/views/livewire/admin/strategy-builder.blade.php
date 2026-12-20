@@ -18,22 +18,17 @@
 @endphp
 
 <div class="space-y-6" x-data="{ tab: '{{ $checks !== [] && $draft ? 'chart' : 'rules' }}' }">
-    <div>
-        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary-600">Strategies</p>
-        <h1 class="mt-1 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">{{ $draft ? 'Change a rule' : 'Build a strategy' }}</h1>
-        <p class="mt-1 max-w-2xl text-sm text-slate-500">Pick the steps from the dropdowns and fill the numbers. The plain words and the checks update as you go. Saving makes a rule draft; then Approve, Test now and Paper work as for any draft.</p>
-    </div>
+    {{-- the option cockpit's drawing: loaded with the page (both screens), as BuilderPayoff appears only once legs exist --}}
+    @vite('resources/js/builder-payoff.js')
 
-    <div class="flex flex-wrap items-center gap-2">
-        <label for="start" class="text-sm text-slate-600">Start from</label>
-        <select id="start" wire:model.live="start" class="{{ $input }} min-w-0 max-w-full pr-8">
-            <option value="">Choose…</option>
-            <option value="blank">Blank</option>
-            <option value="sample">Example: London pullback</option>
-            @foreach ($drafts as $d)
-                <option value="draft:{{ $d->id }}">Draft #{{ $d->id }} · {{ \Illuminate\Support\Str::limit($d->summary ?: ($d->ir['name'] ?? 'rule'), 48) }}</option>
-            @endforeach
-        </select>
+    @if ($stage === 'market')
+        @include('livewire.admin.partials.builder-market')
+    @else
+    <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary-600">{{ $draft ? 'Strategies' : 'Step 2 of 2 · The rule' }}</p>
+            <h1 class="mt-1 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">{{ $draft ? 'Change a rule' : 'Build a strategy' }}</h1>
+        </div>
         @if ($draft)
             <span class="inline-flex items-center gap-1.5 text-xs text-slate-500">
                 Draft #{{ $draft->id }}
@@ -43,7 +38,17 @@
         @endif
     </div>
 
-    <div :class="tab === 'chart' && 'max-lg:hidden'"><livewire:admin.builder-video /></div>
+    {{-- the market this rule is built for (the first screen); changing it goes back there --}}
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm shadow-sm">
+        <span class="text-slate-500">Market</span>
+        <span class="font-semibold text-slate-900">{{ $here ? $here['pack']['name'].' · '.$here['asset']['name'] : strtoupper($ir['market'] ?? '') }}</span>
+        <span class="text-slate-400" aria-hidden="true">·</span>
+        <span class="text-slate-700">{{ ($ir['position']['instrument'] ?? null) === 'options' ? 'Options' : ($here && in_array('perpetual', $here['asset']['trades'], true) ? 'Perpetual futures' : 'Futures') }}</span>
+        <span class="text-slate-400" aria-hidden="true">·</span>
+        <span class="font-mono text-slate-700">{{ strtoupper($ir['tf'] ?? '') }}</span>
+        <button type="button" class="{{ $btn }} ml-auto" wire:click="changeMarket"
+            @if (($ir['position']['instrument'] ?? null) === 'options') wire:confirm="If you pick another market, the option legs start again. Your steps stay." @endif>Change market</button>
+    </div>
 
     @if ($draft)
         <livewire:admin.builder-verdict :draft-id="$draft->id" :key="'verdict-'.$draft->id" />
@@ -57,8 +62,6 @@
         </div>
     </div>
 
-    {{-- the option cockpit's drawing: loaded with the page, as BuilderPayoff appears only once legs exist --}}
-    @vite('resources/js/builder-payoff.js')
 
     {{-- Market and time --}}
     <section class="{{ $card }}" aria-labelledby="mk-h" :class="tab === 'chart' && 'max-lg:hidden'">
@@ -69,10 +72,8 @@
                 <input id="f-name" type="text" wire:model.live.blur="ir.name" maxlength="80" placeholder="e.g. Traffic light breakout" class="{{ $input }} w-full sm:w-72">
             </div>
             <div class="flex flex-col gap-1">
-                <label for="f-market" class="{{ $lbl }}">Market</label>
-                <select id="f-market" wire:model.live="ir.market" class="{{ $input }} pr-8">
-                    @foreach ($markets as $k => $m)<option value="{{ $k }}">{{ $m }}{{ $k === 'nifty' ? '' : ' (CoinDCX)' }}</option>@endforeach
-                </select>
+                <span class="{{ $lbl }}">Market</span>
+                <button type="button" class="{{ $btn }}" wire:click="changeMarket">{{ $here['asset']['name'] ?? strtoupper($ir['market'] ?? '') }} · change</button>
             </div>
             <div class="flex flex-col gap-1">
                 <label for="f-tf" class="{{ $lbl }}">Chart</label>
@@ -411,4 +412,5 @@
             </div>
         </aside>
     </div>
+    @endif
 </div>

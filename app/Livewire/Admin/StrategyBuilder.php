@@ -11,6 +11,7 @@ use App\Domain\StrategyCompiler\Blocks\IrDoctor;
 use App\Domain\StrategyCompiler\Blocks\IrRenderer;
 use App\Domain\StrategyCompiler\Blocks\IrValidator;
 use App\Domain\StrategyCompiler\Blocks\LevelRegistry;
+use App\Domain\StrategyCompiler\Blocks\MarketPacks;
 use App\Domain\StrategyCompiler\Blocks\OptionCatalog;
 use App\Domain\StrategyCompiler\Blocks\RulePicture;
 use App\Domain\StrategyCompiler\Blocks\Vocabulary;
@@ -52,6 +53,23 @@ class StrategyBuilder extends Component
     /** The rule the chart beside the form was last told about (BuilderChart, SB-3 §4f). */
     public ?string $sentHash = null;
 
+    /**
+     * The first screen (owner 20 Dec 2026: "one builder but different view for different market"): 'market' = pick the
+     * pack (NSE, MCX, Crypto), the asset, what to trade and the timeframe from config/market_packs.json; 'build' = the
+     * builder for that market. A saved draft opens straight on 'build'.
+     */
+    public string $stage = 'market';
+
+    public string $pickPack = '';
+
+    public string $pickAsset = '';
+
+    public string $pickTrade = '';
+
+    public string $pickTf = '';
+
+    public string $pickName = '';
+
     public function mount(): void
     {
         abort_unless(auth()->user()?->isSuperAdmin() === true, 403);
@@ -59,6 +77,98 @@ class StrategyBuilder extends Component
         $this->draftId = $draft?->id;
         $this->ir = is_array($draft?->ir) ? array_replace($this->blank(), $draft->ir) : $this->blank();
         $this->autoKey = ! is_array($draft?->ir);
+        $this->stage = $draft ? 'build' : 'market';
+    }
+
+    public function choosePack(string $id): void
+    {
+        $pack = MarketPacks::pack($id);
+        if ($pack === null) {
+            return;
+        }
+        $this->pickPack = $id;
+        $this->pickTrade = '';
+        $asset = MarketPacks::firstBuilt($pack) ?? $pack['assets'][0];
+        $this->chooseAsset($asset['id']);
+        $this->pickTf = in_array($this->pickTf, MarketPacks::timeframes(), true) ? $this->pickTf : MarketPacks::defaultTf();
+    }
+
+    public function chooseAsset(string $id): void
+    {
+        $asset = MarketPacks::asset($this->pickPack, $id);
+        if ($asset === null) {
+            return;
+        }
+        $this->pickAsset = $id;
+        $this->pickTrade = in_array($this->pickTrade, $asset['trades'], true) ? $this->pickTrade : $asset['trades'][0];
+    }
+
+    public function chooseTrade(string $id): void
+    {
+        if (in_array($id, MarketPacks::asset($this->pickPack, $this->pickAsset)['trades'] ?? [], true)) {
+            $this->pickTrade = $id;
+        }
+    }
+
+    public function chooseTf(string $tf): void
+    {
+        if (in_array($tf, MarketPacks::timeframes(), true)) {
+            $this->pickTf = $tf;
+        }
+    }
+
+    /** The name a rule gets when none is typed, e.g. "NIFTY 50 options 15M"; it can be renamed later. */
+    public function autoName(): string
+    {
+        $asset = MarketPacks::asset($this->pickPack, $this->pickAsset);
+        $trade = MarketPacks::trades()[$this->pickTrade]['name'] ?? '';
+
+        return $asset === null ? '' : trim($asset['name'].' '.mb_strtolower($trade).' '.strtoupper($this->pickTf));
+    }
+
+    /** Market screen → builder. Steps already made stay; option legs start again, as the market may have changed. */
+    public function startBuilding(): void
+    {
+        $pack = MarketPacks::pack($this->pickPack);
+        $asset = MarketPacks::asset($this->pickPack, $this->pickAsset);
+        if ($pack === null || $asset === null || $asset['status'] !== 'built' || $asset['market'] === null
+            || ! in_array($this->pickTrade, $asset['trades'], true) || ! in_array($this->pickTf, MarketPacks::timeframes(), true)) {
+            return;
+        }
+        $same = ($this->ir['market'] ?? null) === $asset['market'];
+        $this->ir = ($this->ir['setup'] ?? []) !== [] ? $this->ir : $this->blank();
+        $this->ir['market'] = $asset['market'];
+        $this->ir['tf'] = $this->pickTf;
+        $this->ir['tz'] = $pack['tz'];
+        $this->ir['days'] = $pack['days'];
+        $name = trim($this->pickName);
+        if ($name !== '' || ($this->ir['name'] ?? '') === '') {
+            $this->ir['name'] = $name !== '' ? $name : $this->autoName();
+        }
+        if ($this->pickTrade === 'options') {
+            if (! $same || ($this->ir['position']['instrument'] ?? null) !== 'options') {
+                $this->useTemplate('buy_one');
+            }
+        } else {
+            $this->tradeChart();
+        }
+        $this->normalize();
+        $this->stage = 'build';
+    }
+
+    /** Back to the market screen, on the rule's own pack and asset. */
+    public function changeMarket(): void
+    {
+        $of = MarketPacks::ofMarket($this->ir['market'] ?? null);
+        if ($of !== null) {
+            $this->pickPack = $of['pack']['id'];
+            $this->pickAsset = $of['asset']['id'];
+            $chart = array_values(array_diff($of['asset']['trades'], ['options']));
+            $this->pickTrade = ($this->ir['position']['instrument'] ?? null) === 'options' ? 'options' : ($chart[0] ?? $of['asset']['trades'][0]);
+            $this->pickTf = in_array($this->ir['tf'] ?? '', MarketPacks::timeframes(), true) ? $this->ir['tf'] : MarketPacks::defaultTf();
+        }
+        $this->pickName = (string) ($this->ir['name'] ?? '');
+        $this->stage = 'market';
     }
 
     public function updatedStart(string $value): void
@@ -77,6 +187,7 @@ class StrategyBuilder extends Component
             $this->autoKey = false;
         }
         $this->start = '';
+        $this->stage = 'build';
     }
 
     public function updated(string $property): void
@@ -383,6 +494,10 @@ class StrategyBuilder extends Component
             'strikeRules' => OptionCatalog::rules('strikes'),
             'expiryRules' => OptionCatalog::rules('expiries'),
             'priceModes' => OptionCatalog::priceModes(),
+            'packs' => MarketPacks::packs(),
+            'packTrades' => MarketPacks::trades(),
+            'packTfs' => MarketPacks::timeframes(),
+            'here' => MarketPacks::ofMarket($this->ir['market'] ?? null),
         ]);
     }
 
