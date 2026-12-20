@@ -47,7 +47,7 @@ indicator, structure level or zone from the Mark Library (SC-1 R18, SB-4 §7d). 
 - **Lesson:** after any restart read the job's log, not only "active" (public-lab crash-looped 29 h, 14–15 Dec).
 - Detail: `docs/task.md` "Active now", SB-3 §4c–4e, memory `strategy-builder-direction`.
 
-## Multi-leg builder (20 Dec 2026: owner "build it end to end"; M1–M3 built, LIVE on the T40 since 20 Dec 16:03 IST, d4537f3d; first screen + Hybrid live 22:10 IST, 2dc5e9bf; per-market views live 22:45 IST, 581ee0df)
+## Multi-leg builder (20 Dec 2026: owner "build it end to end"; M1–M3 built, LIVE on the T40 since 20 Dec 16:03 IST, d4537f3d; first screen + Hybrid live 22:10 IST, 2dc5e9bf; per-market views live 22:45 IST, 581ee0df; step 2 fixes live 23:03 IST, e89be1f8)
 **Architecture in one place (20 Dec 2026, owner asked "we are lost"):** Claude Doc "TradeGenome universal builder and engine:
 architecture" https://claude.ai/artifact/Nc1wvdsevpMcAKKSPvySQH: shared core (rule format, ir_eval), libraries, market packs
 (crypto / NSE / MCX), legs, exits, risk layers, each marked live / built / planned. Keep it in step with this page.
