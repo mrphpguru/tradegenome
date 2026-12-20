@@ -36,8 +36,13 @@
             </div>
             <dialog class="tg-chain" data-pay-chain aria-labelledby="chain-h">
                 <div class="tg-chain-head"><h3 id="chain-h">Pick from the chain</h3><button type="button" class="tg-bpick" data-close aria-label="Close">✕</button></div>
-                <p class="tg-chain-note">Buy (B) or sell (S) a price. The leg is saved as a rule (strikes from the at-the-money strike), so it works on any day.</p>
+                <p class="tg-chain-note">Tap Buy (B) or Sell (S) on as many prices as you like, then add them together. Each leg is saved as a rule (strikes from the at-the-money strike), so it works on any day. IV and delta (Δ) are estimates from the stored prices.</p>
                 <div class="tg-chain-scroll"><table data-chain-table></table></div>
+                <div class="tg-chain-foot">
+                    <span data-chain-count class="tg-chain-count" aria-live="polite"></span>
+                    <button type="button" class="tg-bpick" data-chain-clear>Clear</button>
+                    <button type="button" class="tg-chain-add" data-chain-add disabled>Add the leg</button>
+                </div>
             </dialog>
         </div>
     </section>

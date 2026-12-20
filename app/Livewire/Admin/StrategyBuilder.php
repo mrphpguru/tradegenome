@@ -451,6 +451,18 @@ class StrategyBuilder extends Component
         $this->normalize();
     }
 
+    /** Several legs picked in the chain pop-up at once (owner 20 Dec 2026: "allow multiple selection"). */
+    #[On('builder-add-legs')]
+    public function addLegs(array $legs = []): void
+    {
+        foreach (array_slice($legs, 0, OptionCatalog::MAX_LEGS) as $lg) {
+            if (is_array($lg)) {
+                $this->addLeg((string) ($lg['side'] ?? 'buy'), (string) ($lg['kind'] ?? 'CE'), (int) ($lg['n'] ?? 0),
+                    (string) ($lg['expiry'] ?? 'week'), (int) ($lg['en'] ?? 0));
+            }
+        }
+    }
+
     public function removeLeg(int $i): void
     {
         if (isset($this->ir['position']['legs'][$i])) {

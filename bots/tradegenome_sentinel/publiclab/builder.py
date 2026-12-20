@@ -175,6 +175,17 @@ def preview(ir: dict, now_ms: int | None = None, minutes_of=None, chain=None) ->
     return out
 
 
+def _est(q: dict | None, f: float, k: float, t: float, call: bool) -> dict | None:
+    """A chain quote with its estimated volatility and delta (owner 20 Dec 2026: "show delta iv" in the chain pop-up),
+    from THE one calculator (options/pricing.py); None when the quote has no price."""
+    from bots.tradegenome_sentinel.options import pricing
+    if not q:
+        return q
+    m = pricing.mid(q)
+    iv = pricing.implied(f, k, t, m, call) if m else None
+    return {**q, "iv": round(iv, 4) if iv else None, "delta": round(pricing.delta(f, k, t, iv, call), 3) if iv else None}
+
+
 def legs(ir: dict, now_ms: int | None = None, chain=None) -> dict:
     """The rule's option legs on the newest stored chain (multi-leg plan M2, mockup 119 cockpit): each leg's strike,
     expiry, premium and estimated volatility as the libraries pick them now (for an up signal, and a down one when a
@@ -213,7 +224,8 @@ def legs(ir: dict, now_ms: int | None = None, chain=None) -> dict:
     out["future"] = snap.future  # the market views' price strip (owner 20 Dec 2026)
     out["atm_iv"] = pricing.implied(spot, atm, t_atm, m_atm, True) if m_atm else None
     out.update({"spot": spot, "atm": atm, "chain_expiry": first["expiry"], "chain_expiry_rule": (pos["legs"][0].get("expiry") or {}),
-                "chain": [{"k": k, "n": int(round((k - atm) / und["strike_step"])), "CE": snap.chain[k].get("CE"), "PE": snap.chain[k].get("PE")} for k in ks]})
+                "chain": [{"k": k, "n": int(round((k - atm) / und["strike_step"])), "CE": _est(snap.chain[k].get("CE"), spot, k, t_atm, True),
+                           "PE": _est(snap.chain[k].get("PE"), spot, k, t_atm, False)} for k in ks]})
     return out
 
 

@@ -203,6 +203,10 @@ def test_the_builder_shows_the_legs_on_the_newest_chain_for_both_signal_sides():
     assert all(lg["charges_inr"] > 0 and lg["days"] > 0 and lg["iv"] for lg in out["up"])
     row = next(r for r in out["chain"] if r["n"] == 0)
     assert row["k"] == 26000 and row["CE"]["bid"] < row["CE"]["ask"] and len(out["chain"]) == 25
+    # the chain pop-up shows each price's estimated volatility and delta (owner 20 Dec 2026), from the one calculator
+    assert abs(row["CE"]["iv"] - 0.14) < 0.01 and 0.45 < row["CE"]["delta"] < 0.6 and -0.55 < row["PE"]["delta"] < -0.4
+    far = max(out["chain"], key=lambda r: r["n"])
+    assert far["CE"]["delta"] < row["CE"]["delta"]
     assert builder.legs({"market": "nifty", "position": {"instrument": "options", "underlying": "nifty", "legs": []}})["ok"] is False
 
 

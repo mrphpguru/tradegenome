@@ -63,6 +63,8 @@ Builder STEP 2 = one view per market (owner 20 Dec: "different view for nse mcx 
 `markets/legs-card`, payoff with tabs Payoff · Greeks · Costs · Adjust · Replay, chain pop-up with a B / S future row);
 `markets/crypto` = a header on the steps page (crypto has no step 2). Stages in StrategyBuilder: market → trade → build;
 on the build page option legs show only as a summary + "Change the legs". Adjust (IF / THEN) and Replay tabs say "next".
+Chain pop-up (owner 20 Dec): pick several B / S at once then "Add N legs" (Livewire `builder-add-legs` → addLegs); each price
+shows IV and delta from Sentinel's builder job (`publiclab/builder._est`, the one calculator options/pricing.py).
 Builder page: owner 20 Dec "very complicated and totally differ from mockup"; side-by-side list in
 /mnt/project-files/multi-leg/compare/; rebuild to mockup 119 waits for his yes.
 Use these, never a copy (SC-1 R19):
