@@ -104,6 +104,12 @@ class Chain:
                 c.execute("SELECT future_ref FROM option_chain_captures WHERE id=%s", (cid,))
                 row = c.fetchone()
                 snap.future = _f(row[0]) if row else None
+                if snap.future is None:  # a weekly capture may carry no future: the newest one stored for the underlying, ≤ STALE_MS old
+                    c.execute("SELECT future_ref FROM option_chain_captures WHERE underlying=%s AND future_ref IS NOT NULL "
+                              "AND captured_at >= %s AND captured_at <= %s ORDER BY captured_at DESC LIMIT 1",
+                              (self.u, _utc(ms - STALE_MS), _utc(ms)))
+                    row = c.fetchone()
+                    snap.future = _f(row[0]) if row else None
                 c.execute("SELECT strike, ce_ltp, ce_bid, ce_ask, pe_ltp, pe_bid, pe_ask FROM option_chain_strikes "
                           "WHERE capture_id=%s", (cid,))
                 for k, cl, cb, ca, pl, pb, pa in c.fetchall():

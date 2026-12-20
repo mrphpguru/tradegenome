@@ -45,7 +45,7 @@
                         <li class="tg-tleg" wire:key="tleg-{{ $i }}-{{ count($legs) }}">
                             <button type="button" wire:click="flipLeg({{ $i }})" @class(['tg-bs', 'is-sell' => $lg['side'] === 'sell']) aria-label="Leg {{ $i + 1 }}: {{ $lg['side'] === 'buy' ? 'buy' : 'sell' }}, tap to switch">{{ $lg['side'] === 'buy' ? 'B' : 'S' }}</button>
                             <label class="sr-only" for="tk-{{ $i }}">Leg {{ $i + 1 }} type</label>
-                            <select id="tk-{{ $i }}" wire:model.live="{{ $base }}.kind" class="{{ $field }} w-20 pr-7">
+                            <select id="tk-{{ $i }}" wire:model.live="{{ $base }}.kind" class="{{ $field }} w-auto min-w-20 pr-7">
                                 @foreach ($kinds as $k => $name)<option value="{{ $k }}">{{ $name }}</option>@endforeach
                             </select>
                             @if ($isFut)

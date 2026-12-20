@@ -204,3 +204,22 @@ def test_the_builder_shows_the_legs_on_the_newest_chain_for_both_signal_sides():
     row = next(r for r in out["chain"] if r["n"] == 0)
     assert row["k"] == 26000 and row["CE"]["bid"] < row["CE"]["ask"] and len(out["chain"]) == 25
     assert builder.legs({"market": "nifty", "position": {"instrument": "options", "underlying": "nifty", "legs": []}})["ok"] is False
+
+
+def test_a_capture_without_a_future_takes_the_newest_stored_future_of_the_underlying():
+    class Cur(_Cur):
+        def execute(self, sql, args):
+            super().execute(sql, args)
+            if sql.startswith("SELECT future_ref FROM option_chain_captures WHERE id"):
+                self.rows = [(None,)]
+            elif sql.startswith("SELECT future_ref FROM option_chain_captures WHERE underlying"):
+                self.rows = [(26010.5,)] if args[0] == "NIFTY" else []
+
+    class Conn(_Conn):
+        def cursor(self):
+            return Cur(self)
+
+    src = history.Chain(Conn([]), "NIFTY")
+    snap = src._load(7, ms(10, 0), "kotak")
+    assert snap.future == 26010.5
+    assert any("future_ref IS NOT NULL" in q for q in src.conn.sql)

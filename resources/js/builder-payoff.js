@@ -130,7 +130,7 @@ function strip(d, legs) {
     const set = (k, v) => { const e = document.querySelector(`[data-pay-strip] [data-strip="${k}"]`); if (e) e.textContent = v; };
     if (!d) { ['future', 'atm', 'expiry', 'iv', 'lot', 'asof'].forEach((k) => set(k, '—')); }
     else {
-        set('future', d.future ? num(d.future, 2) : num(d.spot, 2));
+        set('future', d.future ? num(d.future, 2) : 'not stored');
         set('atm', num(d.atm));
         set('expiry', d.chain_expiry ? new Date(`${d.chain_expiry}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '—');
         set('iv', d.atm_iv ? `${num(d.atm_iv * 100, 1)}%` : '—');
