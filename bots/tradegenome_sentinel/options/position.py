@@ -15,7 +15,7 @@ Pure: the chain source is passed in, so tests and replay give the same answers.
 """
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 from bots.tradegenome_sentinel.options import catalog, charges, expiries, history, pricing, strikes
 
@@ -102,8 +102,8 @@ def _quote_close(lg: dict, ms: int, src, und: str) -> tuple[float | None, str, i
     return px, how, snap.ms
 
 
-def _pnl(lg: dict, px: float) -> float:
-    return (px - lg["entry"]) * lg["qty"] * (1 if lg["side"] == "buy" else -1)
+def _pnl(lg: dict, px: float, qty: int | None = None) -> float:
+    return (px - lg["entry"]) * (lg["qty"] if qty is None else qty) * (1 if lg["side"] == "buy" else -1)
 
 
 def premium(legs: list[dict]) -> float:
@@ -111,34 +111,76 @@ def premium(legs: list[dict]) -> float:
     return abs(sum(lg["entry"] * lg["qty"] * (1 if lg["side"] == "buy" else -1) for lg in legs if lg["kind"] != "FUT"))
 
 
-def _exit_hit(exits: list[dict], pnl: float, prem: float) -> str | None:
-    for x in exits:
-        v = float(x["value"])
+def _measure(kind: str, pnl: float, prem: float) -> float | None:
+    """The position's result in the exit's own unit: rupees, or % of the premium."""
+    if kind.endswith("_inr"):
+        return pnl
+    return pnl / prem * 100 if prem else None
+
+
+def _exit_hit(exits: list[dict], pnl: float, prem: float, armed: set | None = None) -> str | None:
+    """The first position exit that closes everything at this result. lock_*: once the result reached value, it closes
+    when the result falls back to keep (owner 21 Dec 2026: "once ₹1,500 is reached, never fall below ₹500")."""
+    armed = set() if armed is None else armed
+    for j, x in enumerate(exits):
         k = x["kind"]
-        if (k == "loss_inr" and pnl <= -v) or (k == "profit_inr" and pnl >= v) or \
-           (k == "loss_pct_of_premium" and prem and pnl <= -prem * v / 100) or \
-           (k == "profit_pct_of_premium" and prem and pnl >= prem * v / 100):
+        if k not in catalog.MONEY_EXITS:
+            continue
+        v, got = float(x["value"]), _measure(k, pnl, prem)
+        if got is None:
+            continue
+        if (k.startswith("loss_") and got <= -v) or (k.startswith("profit_") and got >= v):
             return k
+        if k.startswith("lock_"):
+            if got >= v:
+                armed.add(j)
+            elif j in armed and got <= float(x.get("keep", 0)):
+                return k
     return None
 
 
 def _charges(lg: dict, und: dict, broker: str | None) -> float:
+    """Charges per order: the open, and each closing order (a leg closed in parts pays for each part)."""
     seg = und.get("futures_charges_segment") if lg["kind"] == "FUT" else und.get("charges_segment")
     if not seg:
         return 0.0
     day = history.ist_day(lg["entry_ms"]).isoformat()
     buy_open = lg["side"] == "buy"
     total = charges.segment_order_inr(seg, lg["entry"], lg["qty"], not buy_open, broker, day)["total"]
-    if lg.get("exit") is not None:
-        total += charges.segment_order_inr(seg, lg["exit"], lg["qty"], buy_open, broker, day)["total"]
+    parts = lg.get("parts") or ([{"px": lg["exit"], "qty": lg["qty"]}] if lg.get("exit") is not None else [])
+    for p in parts:
+        total += charges.segment_order_inr(seg, p["px"], p["qty"], buy_open, broker, day)["total"]
     return total
+
+
+def _close(lg: dict, qty: int, v: tuple, why: str) -> None:
+    lg["parts"].append({"qty": qty, "px": round(v[0], 2), "fill": v[1], "ms": v[2], "why": why})
+    lg["open_qty"] -= qty
+
+
+def _leg_stop_hit(lg: dict, px: float, pct: float) -> str | None:
+    """A leg's own stop (owner 21 Dec 2026): pct against its fill (a sold leg's price up, a bought leg's down), or back
+    at its fill once moved to cost."""
+    buy = lg["side"] == "buy"
+    if pct and ((px <= lg["entry"] * (1 - pct / 100)) if buy else (px >= lg["entry"] * (1 + pct / 100))):
+        return "leg_stop"
+    if lg.get("to_cost") and ((px <= lg["entry"]) if buy else (px >= lg["entry"])):
+        return "at_cost"
+    return None
 
 
 def run(position: dict, trade: dict, src, broker: str | None = None, lot: int | None = None) -> dict:
     """One chart trade priced as the position: {"opened": bool, "why", "legs", "gross_inr", "charges_inr", "net_inr",
     "premium_inr", "max_profit_inr", "max_loss_inr", "exit_kind", "exit_ms", "status"}. An open paper trade (no exit
-    yet) is valued at its newest capture and marked "open"."""
+    yet) is valued at its newest capture and marked "open".
+
+    When to exit (Step 4, owner 21 Dec 2026), checked at each capture, in this order: each leg's own stop (leg_stop.pct;
+    others_to_cost moves the legs still open to their fill once one leg stops; every leg stopped closes the trade), then
+    the whole-trade exits: profit / loss / lock in ₹ or % of the premium, half_* (half the lots of every leg, once),
+    before_expiry_days (closes on the first capture of the day N days before the nearest leg's expiry). The chart trade's
+    own exits (stop, target, time, open N minutes, signal flip) close the rest."""
     und = catalog.underlying(position.get("underlying") or "") or {}
+    uid = und.get("id", "default")
     sg = 1 if trade.get("side") == "long" else -1
     t_in = int(trade["entry_ms"])
     legs, why = open_legs(position, t_in, sg, src, lot)
@@ -152,12 +194,50 @@ def run(position: dict, trade: dict, src, broker: str | None = None, lot: int | 
     exps = sorted({date.fromisoformat(lg["expiry"]) for lg in legs})
     last_ms = min([history.expiry_ms(e) for e in exps] + ([int(t_end)] if t_end else []))
     moments = sorted({m for e in exps for m in src.times(e, t_in + 1, last_ms)})
-    exit_kind, exit_at = None, None
+    exits = position.get("exits") or []
+    ls = position.get("leg_stop") or {}
+    pct = float(ls.get("pct") or 0)
+    days_before = next((int(x["value"]) for x in exits if x["kind"] == "before_expiry_days"), None)
+    close_day = exps[0] - timedelta(days=days_before) if days_before else None
+    half = next((x for x in exits if x["kind"] in catalog.HALF_EXITS), None)
+    for lg in legs:
+        lg["open_qty"], lg["parts"] = lg["qty"], []
+    exit_kind, exit_at, armed, done_gross = None, None, set(), 0.0
     for m in moments:
-        vals = [_quote_close(lg, m, src, und.get("id", "default")) for lg in legs]
-        if any(v[0] is None for v in vals):
+        vals = [_quote_close(lg, m, src, uid) for lg in legs]
+        live = [i for i, lg in enumerate(legs) if lg["open_qty"]]
+        if any(vals[i][0] is None for i in live):
             continue
-        if hit := _exit_hit(position.get("exits") or [], sum(_pnl(lg, v[0]) for lg, v in zip(legs, vals)), prem):
+        if close_day and history.ist_day(m) >= close_day:
+            exit_kind, exit_at = "before_expiry_days", m
+            break
+        if pct or any(legs[i].get("to_cost") for i in live):
+            stopped = False
+            for i in live:
+                lg = legs[i]
+                if lg["kind"] != "FUT" and (hit := _leg_stop_hit(lg, vals[i][0], pct)):
+                    done_gross += _pnl(lg, round(vals[i][0], 2), lg["open_qty"])
+                    _close(lg, lg["open_qty"], vals[i], hit)
+                    stopped = True
+            if stopped and ls.get("others_to_cost"):
+                for lg in legs:
+                    if lg["open_qty"] and lg["kind"] != "FUT":
+                        lg["to_cost"] = True
+            live = [i for i, lg in enumerate(legs) if lg["open_qty"]]
+            if not live:
+                exit_kind, exit_at = "leg_stops", m
+                break
+        pnl = done_gross + sum(_pnl(legs[i], vals[i][0], legs[i]["open_qty"]) for i in live)
+        if half and not any(p["why"] == "half" for lg in legs for p in lg["parts"]):
+            got = _measure(half["kind"], pnl, prem)
+            if got is not None and got >= float(half["value"]):
+                for i in live:
+                    lg = legs[i]
+                    q = (lg["lots"] // 2) * (lg["qty"] // lg["lots"]) if lg["open_qty"] == lg["qty"] else 0
+                    if q:
+                        done_gross += _pnl(lg, round(vals[i][0], 2), q)
+                        _close(lg, q, vals[i], "half")
+        if hit := _exit_hit(exits, pnl, prem, armed):
             exit_kind, exit_at = hit, m
             break
     if exit_kind is None:
@@ -167,23 +247,36 @@ def run(position: dict, trade: dict, src, broker: str | None = None, lot: int | 
             exit_at = last_ms
             exit_kind = "expiry" if last_ms < int(t_end) else (trade.get("exit_kind") or "chart")
     open_now = exit_kind is None
-    gross, missing = 0.0, []
+    missing = []
     for lg in legs:
-        px, how, at = _quote_close(lg, exit_at, src, und.get("id", "default"))
+        if not lg["open_qty"]:
+            continue
+        px, how, at = _quote_close(lg, exit_at, src, uid)
         if px is None:  # no capture at the exit minute: the leg's last price before it (kept visible)
             back = [m for m in moments if m <= exit_at]
             for m in reversed(back):
-                px, how, at = _quote_close(lg, m, src, und.get("id", "default"))
+                px, how, at = _quote_close(lg, m, src, uid)
                 if px is not None:
                     break
         if px is None:
             missing.append(lg["n"])
             continue
-        lg.update({"exit": round(px, 2), "exit_fill": how, "exit_ms": at})
-        gross += _pnl(lg, lg["exit"])
+        _close(lg, lg["open_qty"], (px, how, at), "exit")
     if missing:
         return {"opened": True, "why": f"no closing price for leg(s) {', '.join(map(str, missing))}", "legs": legs,
                 "status": "no_price"}
+    gross = 0.0
+    for lg in legs:
+        ps = lg["parts"]
+        lg["exit"] = round(sum(p["px"] * p["qty"] for p in ps) / lg["qty"], 2)
+        lg["exit_fill"], lg["exit_ms"] = ps[-1]["fill"], ps[-1]["ms"]
+        gross += sum(_pnl(lg, p["px"], p["qty"]) for p in ps)
+        lg.pop("open_qty", None)
+        lg.pop("to_cost", None)
+        if len(ps) == 1 and ps[0]["why"] == "exit":
+            lg.pop("parts")
+        else:
+            lg["stopped"] = next((p["why"] for p in ps if p["why"] in ("leg_stop", "at_cost")), None)
     cost = sum(_charges(lg, und, broker) for lg in legs)
     net = gross - cost
     return {"opened": True, "why": "", "legs": legs, "gross_inr": round(gross, 2), "charges_inr": round(cost, 2),

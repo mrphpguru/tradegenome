@@ -15,7 +15,14 @@ class OptionCatalog
 
     public const MAX_LEGS = 8;
 
-    public const EXITS = ['loss_inr', 'profit_inr', 'loss_pct_of_premium', 'profit_pct_of_premium'];
+    public const MONEY_EXITS = ['loss_inr', 'profit_inr', 'loss_pct_of_premium', 'profit_pct_of_premium', 'lock_inr', 'lock_pct_of_premium'];
+
+    public const HALF_EXITS = ['half_inr', 'half_pct_of_premium'];
+
+    /** Step 4 "When to exit" (owner 21 Dec 2026); Sentinel options/catalog.py EXITS is the same list. */
+    public const EXITS = [...self::MONEY_EXITS, ...self::HALF_EXITS, 'before_expiry_days'];
+
+    public const MAX_EXITS = 8;
 
     private static array $files = [];
 
@@ -166,13 +173,44 @@ class OptionCatalog
                 }
             }
         }
-        foreach (array_values((array) ($position['exits'] ?? [])) as $j => $x) {
-            if (! in_array($x['kind'] ?? null, self::EXITS, true) || ! is_numeric($x['value'] ?? null) || (float) $x['value'] <= 0) {
+        $exits = array_values((array) ($position['exits'] ?? []));
+        foreach ($exits as $j => $x) {
+            $v = $x['value'] ?? null;
+            $k = $x['kind'] ?? null;
+            if (! in_array($k, self::EXITS, true) || ! (is_int($v) || is_float($v)) || (float) $v <= 0) {
                 $out[] = 'exit '.($j + 1).': kind must be one of '.implode(', ', self::EXITS).' with a value above 0';
+
+                continue;
+            }
+            if (str_starts_with($k, 'lock_')) {
+                $keep = $x['keep'] ?? null;
+                if (! (is_int($keep) || is_float($keep)) || $keep < 0 || $keep >= $v) {
+                    $out[] = 'exit '.($j + 1).": lock in profit needs a 'never below' from 0 to under ".self::num($v);
+                }
+            }
+            if ($k === 'before_expiry_days' && (! is_int($v) || $v > 30)) {
+                $out[] = 'exit '.($j + 1).': days before expiry must be a whole number 1 to 30';
+            }
+            if (in_array($k, self::HALF_EXITS, true) && array_filter($legs, fn ($lg) => is_int($lg['lots'] ?? null) && $lg['lots'] < 2) !== []) {
+                $out[] = 'exit '.($j + 1).': take half off needs 2 or more lots on every leg';
             }
         }
-        if (count((array) ($position['exits'] ?? [])) > 4) {
-            $out[] = 'at most 4 position exits';
+        $kinds = array_map(fn ($x) => $x['kind'] ?? null, $exits);
+        if (count($kinds) !== count(array_unique($kinds))) {
+            $out[] = 'each position exit kind at most once';
+        }
+        if (count($exits) > self::MAX_EXITS) {
+            $out[] = 'at most '.self::MAX_EXITS.' position exits';
+        }
+        if (array_key_exists('leg_stop', $position)) {
+            $ls = $position['leg_stop'];
+            $p = is_array($ls) ? ($ls['pct'] ?? null) : null;
+            if (! (is_int($p) || is_float($p)) || $p <= 0 || $p > 500 || ! is_bool($ls['others_to_cost'] ?? false)
+                || array_diff(array_keys($ls), ['pct', 'others_to_cost']) !== []) {
+                $out[] = 'leg_stop: pct must be above 0 and at most 500 (others_to_cost true or false)';
+            } elseif (array_filter($legs, fn ($lg) => ($lg['kind'] ?? null) !== 'FUT') === []) {
+                $out[] = 'leg_stop: a stop on each leg needs an option leg';
+            }
         }
         if (! in_array($position['prices'] ?? 'intraday', array_column(self::file('option_rules')['prices'], 'id'), true)) {
             $out[] = "prices '".($position['prices'] ?? '')."' is not intraday or daily_close";
@@ -295,12 +333,24 @@ class OptionCatalog
             return [];
         }
 
-        return array_map(fn ($x) => match ($x['kind'] ?? '') {
+        $out = array_map(fn ($x) => match ($x['kind'] ?? '') {
             'loss_inr' => 'Out when the whole position loses ₹'.self::num($x['value']),
             'profit_inr' => 'Out when the whole position makes ₹'.self::num($x['value']),
             'loss_pct_of_premium' => 'Out when the loss reaches '.self::num($x['value']).'% of the premium',
             'profit_pct_of_premium' => 'Out when the profit reaches '.self::num($x['value']).'% of the premium',
+            'lock_inr' => 'Once the profit reaches ₹'.self::num($x['value']).', out if it falls back to ₹'.self::num($x['keep'] ?? 0),
+            'lock_pct_of_premium' => 'Once the profit reaches '.self::num($x['value']).'% of the premium, out if it falls back to '.self::num($x['keep'] ?? 0).'%',
+            'half_inr' => 'Take half the lots of every leg off at ₹'.self::num($x['value']).' profit',
+            'half_pct_of_premium' => 'Take half the lots of every leg off at '.self::num($x['value']).'% of the premium',
+            'before_expiry_days' => 'Out '.self::num($x['value']).' day(s) before the nearest expiry (first price that day)',
             default => (string) ($x['kind'] ?? ''),
         }, array_values((array) ($position['exits'] ?? [])));
+        $ls = (array) ($position['leg_stop'] ?? []);
+        if (($ls['pct'] ?? 0) > 0) {
+            $out[] = 'Each option leg out when its price moves '.self::num($ls['pct']).'% against it'
+                .(($ls['others_to_cost'] ?? false) ? '; then the legs still open are out back at their own price' : '');
+        }
+
+        return $out;
     }
 }

@@ -165,3 +165,38 @@ def test_buy_if_and_sell_if_boxes_pick_the_direction_or_skip_the_start():
     assert ir_eval.run_day(up, DAY, rule2)[0]["side"] == "long"
     from bots.tradegenome_sentinel.strategies.ir_eval import coverage
     assert coverage(rule) == []
+
+
+def _chart_rule(**extra) -> dict:
+    rule = {**_straddle(), "ir_version": 1, "side": "both"}
+    rule.pop("position")
+    rule["stop"] = {"block": "stop", "params": {"at": "points", "points": 500}}
+    rule["target"] = {"block": "target", "params": {"kind": "none"}}
+    rule["exit"] = [{"block": "time_exit", "params": {"at": "15:15"}}]
+    return {**rule, **extra}
+
+
+def test_when_to_exit_open_for_n_minutes_and_a_target_in_points():
+    """Step 4 (owner 21 Dec 2026): 'it has been open for N minutes' and 'NIFTY moves N points your way'."""
+    flat = _minutes(lambda k: 26000.0)
+    up = _minutes(lambda k: 26000.0 + k)
+    held = _chart_rule(side="long", exit=[{"block": "time_exit", "params": {"at": "15:15"}}, {"block": "time_in_trade", "params": {"minutes": 45}}])
+    x = ir_eval.run_day(flat, DAY, held)[0]
+    assert x["exit_kind"] == "open_min" and x["exit_ms"] - x["entry_ms"] == 46 * MIN
+    tp = _chart_rule(side="long", target={"block": "target", "params": {"kind": "points", "points": 30}})
+    x = ir_eval.run_day(up, DAY, tp)[0]
+    assert x["exit_kind"] == "target" and float(x["exit"]) == float(x["entry"]) + 30
+    assert ir_eval.coverage(held) == [] and ir_eval.coverage(tp) == []
+
+
+def test_when_to_exit_the_signal_flips_when_the_other_sides_box_turns_true():
+    """Up in the morning (a buy at 09:20), down from 11:00: the Sell-if box turns true and the buy is closed."""
+    turn = 5 * 375 + 105  # 11:00 on the 14th
+    f = _minutes(lambda k: 26000.0 + k if k < turn else 26000.0 + turn - (k - turn))
+    colour = lambda c: {"block": "candle_colour", "params": {"tf": "15m", "colour": c}}  # noqa: E731
+    rule = _chart_rule(ways=[{"side": "long", "all": [colour("green")]}, {"side": "short", "all": [colour("red")]}])
+    keep = ir_eval.run_day(f, DAY, rule)[0]
+    assert keep["side"] == "long" and keep["exit_kind"] == "time"
+    rule["exit"] = rule["exit"] + [{"block": "signal_flip", "params": {}}]
+    x = ir_eval.run_day(f, DAY, rule)[0]
+    assert x["exit_kind"] == "flip" and _ms(DAY, 11, 0) < x["exit_ms"] <= _ms(DAY, 11, 20)

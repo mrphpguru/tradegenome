@@ -75,7 +75,7 @@ def coverage(ir: dict, positions: bool = False) -> list[str]:
         if b.get("block") != "manage" or (b.get("params") or {}).get("kind") not in MANAGE:
             bad.append(f"manage {(b.get('params') or {}).get('kind')!r}")
     for b in ir.get("exit") or []:
-        if b.get("block") != "time_exit":
+        if b.get("block") not in EXITS:
             bad.append(f"exit block {b.get('block')!r}")
     for s in ir.get("setup") or []:
         for k in ("tf",):
@@ -923,6 +923,20 @@ def fixed_legs(ir: dict) -> bool:
 SETUP = {"at_time": b_at_time, "candle_pair": b_candle_pair, "box": b_box, "marks": b_marks, "trend": b_trend, "pullback": b_pullback, "candle": b_candle, "break": b_break, "sweep": b_sweep,
          "structure_shift": b_structure_shift, "fvg": b_fvg, "ema": b_ema, "rsi": b_rsi}
 MANAGE = {"breakeven", "half_off", "trail_atr", "trail_swing"}
+EXITS = {"time_exit", "time_in_trade", "signal_flip"}  # Step 4 "When to exit" (owner 21 Dec 2026)
+
+
+def flipped(D: Day, at: int) -> bool:
+    """The signal flipped (owner 21 Dec 2026): at `at`, a Which-way box of the other side has every line true."""
+    other = -(D.dir or 1)
+    side = "long" if other == 1 else "short"
+    keep = D.t, D.dir
+    D.t, D.dir = at, other
+    try:
+        return any(w.get("side") == side and w.get("all") and all(ONLY_IF[b["block"]](D, b.get("params") or {}) for b in w["all"])
+                   for w in D.ir.get("ways") or [])
+    finally:
+        D.t, D.dir = keep
 
 
 # ---- the trade (semantics 6-9) -----------------------------------------------------------------------------------------
@@ -994,7 +1008,15 @@ def trade(D: Day) -> dict | None:
     if risk is not None and risk <= 0:
         return None
     kind = tg["kind"]
-    target = (px + sg * risk * float(tg["r"]) if risk else None) if kind == "r" else D.ref(tg["level"]) if kind == "level" else None
+    target = (px + sg * risk * float(tg["r"]) if risk else None) if kind == "r" else D.ref(tg["level"]) if kind == "level" else \
+        px + sg * float(tg["points"]) if kind == "points" else None
+    held = [int(b["params"]["minutes"]) for b in ir.get("exit") or [] if b.get("block") == "time_in_trade"]
+    t_held = t_in + min(held) * MIN if held else None
+    if t_held is not None and t_held < t_exit:
+        t_exit, exit_why = t_held, "open_min"
+    else:
+        exit_why = "time"
+    flip = any(b.get("block") == "signal_flip" for b in ir.get("exit") or [])
     if kind == "level" and (target is None or (target - px) * sg <= 0):
         return None
     mg = {b["params"]["kind"]: b["params"] for b in ir.get("manage") or []}
@@ -1008,6 +1030,9 @@ def trade(D: Day) -> dict | None:
                 break
             if target is not None and ((b[1] >= target) if sg == 1 else (b[2] <= target)):
                 out = (t, target, "target")
+                break
+            if flip and t + MIN < t_exit and (t + MIN) in f and flipped(D, t + MIN):  # out at the next minute's open
+                out = (t + MIN, f[t + MIN][0], "flip")
                 break
             best = (b[1] - px) if sg == 1 else (px - b[2])
             if risk is None:
@@ -1037,7 +1062,7 @@ def trade(D: Day) -> dict | None:
                 "stop_now": None if cur is None else f"{cur:.4f}"}
     if out is None:
         last = max((x for x in range(t_in, t_exit, MIN) if x in f), default=t_in)
-        out = (t_exit if t_exit in f else last, f[t_exit][0] if t_exit in f else f[last][3], "time")
+        out = (t_exit if t_exit in f else last, f[t_exit][0] if t_exit in f else f[last][3], exit_why)
     t_out, xp, why = out
     if half_px is not None:
         xp = (xp + half_px) / 2

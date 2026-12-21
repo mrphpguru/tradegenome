@@ -25,13 +25,15 @@
         @include('livewire.admin.partials.builder-market')
     @elseif ($stage === 'start')
         @include('livewire.admin.partials.builder-start')
+    @elseif ($stage === 'exit')
+        @include('livewire.admin.partials.builder-exit')
     @elseif ($stage === 'trade')
         {{-- one view per market (owner 20 Dec 2026): partials/markets/<pack>.blade.php, same engine and libraries --}}
         @include('livewire.admin.partials.markets.'.(($here['pack']['id'] ?? 'nse') === 'mcx' ? 'mcx' : 'nse'))
     @else
     <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
-            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary-600">{{ $draft ? 'Strategies' : (\App\Livewire\Admin\StrategyBuilder::tradeOf($ir) ? 'Step 4 of 4 · When to exit' : 'Step 3 of 3 · When to exit') }}</p>
+            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary-600">{{ $draft ? 'Strategies' : 'Last step · Check and test' }}</p>
             <h1 class="mt-1 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">{{ $draft ? 'Change a rule' : 'Build a strategy' }}</h1>
         </div>
         @if ($draft)
@@ -157,6 +159,7 @@
                 <div class="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm shadow-sm">
                     <span class="min-w-0 grow text-slate-700"><b>Start</b> {{ \Illuminate\Support\Str::after($trigger['start'] ?? '', 'Start ') }} @if (($trigger['only_if'] ?? '') !== '') <b>Only if</b> {{ \Illuminate\Support\Str::after($trigger['only_if'], 'Only if ') }}@endif</span>
                     <button type="button" class="{{ $btn }}" wire:click="toStart">Change the start</button>
+                    <button type="button" class="{{ $btn }}" wire:click="toExits">Change the exits</button>
                 </div>
             @endunless
             {{-- Steps --}}

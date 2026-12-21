@@ -150,6 +150,122 @@ final class IrRenderer
         ];
     }
 
+    /**
+     * "When to exit?" as the end of the trade's story (Step 4, owner 21 Dec 2026): what closes the whole trade (first one
+     * wins), what happens while it is open, and near expiry. Plain sentences; ₹ in Indian grouping.
+     *
+     * @return array{close: string, open: list<string>, expiry: string}
+     */
+    public function ending(array $ir): array
+    {
+        $this->lines($ir);
+        $pos = $ir['position'] ?? null;
+        $options = ! OptionCatalog::tradesChart($pos);
+        $fixed = OptionCatalog::fixedLegs($pos);
+        $name = strtoupper((string) ($ir['market'] ?? ''));
+        $amount = fn (array $x, string $what) => str_ends_with($x['kind'], '_inr') ? '₹'.self::inr($x['value']).($what === '' ? '' : ' '.$what)
+            : self::num($x['value']).'% of the premium';
+        $close = $open = [];
+        $exits = [];
+        foreach ((array) ($pos['exits'] ?? []) as $x) {
+            $exits[$x['kind']] = $x;
+        }
+        foreach (['profit_inr', 'profit_pct_of_premium'] as $k) {
+            if (isset($exits[$k])) {
+                $close[] = 'profit reaches '.$amount($exits[$k], '');
+            }
+        }
+        foreach (['loss_inr', 'loss_pct_of_premium'] as $k) {
+            if (isset($exits[$k])) {
+                $close[] = 'loss reaches '.$amount($exits[$k], '');
+            }
+        }
+        $st = $ir['stop']['params'] ?? [];
+        $tg = $ir['target']['params'] ?? [];
+        if ($options) {
+            if (($st['at'] ?? null) === 'points' && $fixed && ($tg['kind'] ?? null) === 'points') {
+                $close[] = $name.' moves '.self::num($st['points']).' points either way';
+            } else {
+                if (($tg['kind'] ?? null) === 'points') {
+                    $close[] = $name.' moves '.self::num($tg['points']).' points your way';
+                }
+                if (($st['at'] ?? null) === 'points') {
+                    $close[] = $name.' moves '.self::num($st['points']).' points against you';
+                } elseif (($st['at'] ?? 'none') !== 'none') {
+                    $close[] = 'the chart stop is hit ('.$this->lower($this->unlabelled('Stop', $this->block($ir['stop']))).')';
+                }
+            }
+        } else {
+            $close[] = 'the stop is hit ('.$this->lower($this->unlabelled('Stop', $this->block($ir['stop']))).')';
+            if (($tg['kind'] ?? 'none') !== 'none') {
+                $close[] = 'the target is reached ('.$this->lower($this->unlabelled('Target', $this->block($ir['target']))).')';
+            }
+        }
+        foreach ($ir['exit'] ?? [] as $b) {
+            $close[] = match ($b['block']) {
+                'time_exit' => 'at '.($this->zone === 'Kolkata' ? ($b['params']['at'] ?? '').' IST'
+                    : $this->value($this->vocabulary->block('time_exit'), 'at', $b['params'] ?? [], null)),
+                'time_in_trade' => 'it has been open for '.(int) ($b['params']['minutes'] ?? 0).' minutes',
+                'signal_flip' => 'the signal flips',
+                default => $this->lower($this->unlabelled('Exit', $this->block($b))),
+            };
+        }
+        $whole = $options ? 'Close the whole trade when ' : 'Close the trade when ';
+        $closeText = match (count($close)) {
+            0 => '',
+            1 => $whole.$close[0].'.',
+            default => $whole.implode(', ', array_slice($close, 0, -1)).', or '.end($close).', whichever comes first.',
+        };
+        foreach (['lock_inr', 'lock_pct_of_premium'] as $k) {
+            if (isset($exits[$k])) {
+                $x = $exits[$k];
+                $pct = $k === 'lock_pct_of_premium';
+                $open[] = 'Once profit passes '.($pct ? self::num($x['value']).'% of the premium' : '₹'.self::inr($x['value']))
+                    .', never let it fall below '.($pct ? self::num($x['keep'] ?? 0).'%' : '₹'.self::inr($x['keep'] ?? 0)).'.';
+            }
+        }
+        $ls = (array) ($pos['leg_stop'] ?? []);
+        if (($ls['pct'] ?? 0) > 0) {
+            $open[] = 'Stop each leg if its price moves '.self::num($ls['pct']).'% against it'
+                .(($ls['others_to_cost'] ?? false) ? '; then move the other legs to cost.' : '.');
+        }
+        foreach (['half_inr', 'half_pct_of_premium'] as $k) {
+            if (isset($exits[$k])) {
+                $open[] = 'Take half off at '.($k === 'half_inr' ? '₹'.self::inr($exits[$k]['value']).' profit' : self::num($exits[$k]['value']).'% of the premium').'.';
+            }
+        }
+        foreach ($ir['manage'] ?? [] as $b) {
+            $open[] = $this->sentence(ucfirst($this->unlabelled('Manage', $this->block($b))));
+        }
+        $expiry = '';
+        if ($options) {
+            $expiry = isset($exits['before_expiry_days'])
+                ? 'Close '.self::num($exits['before_expiry_days']['value']).' '.((int) $exits['before_expiry_days']['value'] === 1 ? 'day' : 'days').' before expiry.'
+                : (array_filter($ir['exit'] ?? [], fn ($b) => $b['block'] === 'time_exit') === [] ? 'Otherwise hold to expiry.' : '');
+        }
+
+        return ['close' => $closeText, 'open' => $open, 'expiry' => $expiry];
+    }
+
+    /** ₹ amounts in Indian grouping: 150000 → 1,50,000. */
+    public static function inr(mixed $v): string
+    {
+        $f = (float) $v;
+        $int = (string) (int) floor(abs($f));
+        $dec = $f == floor($f) ? '' : '.'.str_pad((string) round((abs($f) - floor(abs($f))) * 100), 2, '0', STR_PAD_LEFT);
+        $head = strlen($int) > 3 ? substr($int, 0, -3) : '';
+        $grouped = ($head !== '' ? preg_replace('/\B(?=(\d{2})+(?!\d))/', ',', $head).',' : '').substr($int, -3);
+
+        return ($f < 0 ? '−' : '').$grouped.$dec;
+    }
+
+    private static function num(mixed $v): string
+    {
+        $f = (float) $v;
+
+        return $f == (int) $f ? (string) (int) $f : rtrim(rtrim(sprintf('%.4F', $f), '0'), '.');
+    }
+
     /** One block's words in the rule's zone (the builder's examples and sentences). */
     public function words(array $b, array $ir): string
     {

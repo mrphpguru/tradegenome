@@ -646,12 +646,14 @@
           "values": [
             "r",
             "level",
+            "points",
             "none"
           ],
           "required": true,
           "words": {
             "r": "{r} R",
             "level": "{level}",
+            "points": "{points} pts from entry",
             "none": "none: the stop or the time exit closes it"
           }
         },
@@ -660,6 +662,12 @@
           "min": 0.1,
           "max": 50,
           "unit": "R"
+        },
+        "points": {
+          "type": "number",
+          "min": 0,
+          "max": 100000,
+          "unit": "price points"
         },
         "level": {
           "type": "ref",
@@ -720,6 +728,33 @@
           "required": true
         }
       },
+      "outputs": []
+    },
+    "time_in_trade": {
+      "role": "exit",
+      "label": "Open for a while",
+      "needs_window": false,
+      "words": "Exit: out after {minutes} minutes in the trade (that minute's open) if still open",
+      "short": "it has been open for {minutes} minutes",
+      "params": {
+        "minutes": {
+          "type": "int",
+          "min": 1,
+          "max": 4320,
+          "default": 60,
+          "required": true,
+          "unit": "minutes"
+        }
+      },
+      "outputs": []
+    },
+    "signal_flip": {
+      "role": "exit",
+      "label": "The signal flips",
+      "needs_window": false,
+      "words": "Exit: out when a box of the other side (Which way?) has every line true, at the next minute's open",
+      "short": "the signal flips (a box of the other side turns true)",
+      "params": {},
       "outputs": []
     },
     "price_vs_ema": {

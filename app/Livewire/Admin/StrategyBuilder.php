@@ -72,6 +72,9 @@ class StrategyBuilder extends Component
 
     public string $pickName = '';
 
+    /** Step 4 "Count money on" (owner 21 Dec 2026): inr (whole trade in ₹, the default), pct (% of premium), pts (chart points). */
+    public string $money = 'inr';
+
     public function mount(): void
     {
         abort_unless(auth()->user()?->isSuperAdmin() === true, 403);
@@ -170,11 +173,222 @@ class StrategyBuilder extends Component
         $this->stage = 'start';
     }
 
-    /** When should the trade start → when to exit (the rule page). */
+    /**
+     * When should the trade start → When to exit? (Step 4, owner 21 Dec 2026). The first visit of an options rule with no
+     * exits yet gets the agreed defaults: profit ₹3,000, loss ₹2,000, out 15 minutes before the session ends.
+     */
     public function toExits(): void
     {
         $this->normalize();
+        if (self::tradeOf($this->ir) !== null && ($this->ir['position']['exits'] ?? []) === [] && ($this->ir['exit'] ?? []) === []
+            && ! isset($this->ir['position']['leg_stop'])) {
+            $this->ir['position']['exits'] = [['kind' => 'profit_inr', 'value' => 3000], ['kind' => 'loss_inr', 'value' => 2000]];
+            if (($at = $this->closeTime()) !== null) {
+                $this->ir['exit'] = [['block' => 'time_exit', 'params' => ['at' => $at]]];
+            }
+            if (($this->ir['stop']['params']['at'] ?? null) !== 'points') {
+                $this->ir['stop']['params'] = ['at' => 'none', 'offset_pts' => 0];
+            }
+            if (($this->ir['target']['params']['kind'] ?? null) !== 'points') {
+                $this->ir['target']['params'] = ['kind' => 'none'];
+            }
+            $this->normalize();
+        }
+        $this->money = self::moneyOf($this->ir);
+        $this->stage = 'exit';
+    }
+
+    /** When to exit → the whole rule page (check, chart, save and test). */
+    public function toCheck(): void
+    {
+        $this->normalize();
         $this->stage = 'build';
+    }
+
+    /** 15 minutes before the market's day session ends, in the rule's clock (config/sessions.json, SC-1 R17). */
+    private function closeTime(): ?string
+    {
+        $w = SessionCatalog::namedWindows($this->ir['market'] ?? null)[0] ?? null;
+        $tz = (string) ($this->ir['tz'] ?? 'UTC');
+        for ($k = 1; $w !== null && $k <= 7; $k++) {
+            $day = (new \DateTimeImmutable('now', new \DateTimeZone($tz)))->modify("-{$k} day");
+            if ((int) $day->format('N') <= 5 && ($r = SessionCatalog::resolve($w['id'], $day->format('Y-m-d'), $tz)) !== null) {
+                return (new \DateTimeImmutable('@'.intdiv($r[1], 1000)))->setTimezone(new \DateTimeZone($tz))->modify('-15 minutes')->format('H:i');
+            }
+        }
+
+        return null;
+    }
+
+    /** The money unit an options rule's exits use now. */
+    public static function moneyOf(array $ir): string
+    {
+        foreach ((array) ($ir['position']['exits'] ?? []) as $x) {
+            if (preg_match('/^(profit|loss)_(inr|pct_of_premium)$/', (string) ($x['kind'] ?? ''), $m)) {
+                return $m[2] === 'inr' ? 'inr' : 'pct';
+            }
+        }
+        if (($ir['target']['params']['kind'] ?? null) === 'points' && ! OptionCatalog::fixedLegs($ir['position'] ?? null)) {
+            return 'pts';
+        }
+        foreach ((array) ($ir['position']['exits'] ?? []) as $x) {
+            if (str_ends_with((string) ($x['kind'] ?? ''), '_pct_of_premium')) {
+                return 'pct';
+            }
+        }
+
+        return 'inr';
+    }
+
+    /** The index of a position exit of this kind (any unit when $kind ends in '_'), or null. */
+    private function exitAt(string $kind): ?int
+    {
+        foreach ((array) ($this->ir['position']['exits'] ?? []) as $j => $x) {
+            $k = (string) ($x['kind'] ?? '');
+            if (str_ends_with($kind, '_') ? preg_match('/^'.$kind.'(inr|pct_of_premium)$/', $k) : $k === $kind) {
+                return $j;
+            }
+        }
+
+        return null;
+    }
+
+    private function dropExit(string $kind): void
+    {
+        if (($j = $this->exitAt($kind)) !== null) {
+            array_splice($this->ir['position']['exits'], $j, 1);
+        }
+    }
+
+    /** "Count money on": profit and loss move to the new unit with its usual numbers; lock and half follow (₹ for points). */
+    public function setMoney(string $unit): void
+    {
+        if (! in_array($unit, ['inr', 'pct', 'pts'], true) || self::tradeOf($this->ir) === null || $unit === $this->money) {
+            return;
+        }
+        $fixed = OptionCatalog::fixedLegs($this->ir['position'] ?? null);
+        $was = $this->money;
+        $profit = $was === 'pts' ? ($this->ir['target']['params']['kind'] ?? null) === 'points' && ! $fixed : $this->exitAt('profit_') !== null;
+        $loss = $was === 'pts' ? ($this->ir['stop']['params']['at'] ?? null) === 'points' && ! $fixed : $this->exitAt('loss_') !== null;
+        $slot = ['profit_' => $this->exitAt('profit_'), 'loss_' => $this->exitAt('loss_')];  // keep each row in its place
+        $put = function (string $prefix, ?array $x) use (&$slot) {
+            if ($slot[$prefix] !== null) {
+                if ($x === null) {
+                    array_splice($this->ir['position']['exits'], $slot[$prefix], 1);
+                    $slot = ['profit_' => $this->exitAt('profit_'), 'loss_' => $this->exitAt('loss_')];
+                } else {
+                    $this->ir['position']['exits'][$slot[$prefix]] = $x;
+                }
+            } elseif ($x !== null) {
+                $this->ir['position']['exits'][] = $x;
+            }
+        };
+        if ($unit === 'pts') {
+            $put('profit_', null);
+            $put('loss_', null);
+        }
+        if ($was === 'pts' && ! $fixed) {
+            $this->ir['target']['params'] = ['kind' => 'none'];
+            $this->ir['stop']['params'] = ['at' => 'none', 'offset_pts' => 0];
+        }
+        $this->money = $unit;
+        if ($unit === 'pts') {
+            if (! $fixed) {
+                if ($profit) {
+                    $this->ir['target']['params'] = ['kind' => 'points', 'points' => 100];
+                }
+                if ($loss || ($this->ir['stop']['params']['at'] ?? null) === 'points') {
+                    $this->ir['stop']['params'] = ['at' => 'points', 'points' => (float) ($this->ir['stop']['params']['points'] ?? 50) ?: 50, 'offset_pts' => 0];
+                }
+            }
+        } else {
+            $u = $unit === 'inr' ? 'inr' : 'pct_of_premium';
+            $put('profit_', $profit ? ['kind' => 'profit_'.$u, 'value' => $unit === 'inr' ? 3000 : 50] : null);
+            $put('loss_', $loss ? ['kind' => 'loss_'.$u, 'value' => $unit === 'inr' ? 2000 : 25] : null);
+        }
+        $u2 = $unit === 'pct' ? 'pct_of_premium' : 'inr';
+        foreach (['lock_' => [1500, 500, 40, 10], 'half_' => [1500, null, 30, null]] as $k => [$iv, $ik, $pv, $pk]) {
+            if (($j = $this->exitAt($k)) !== null && $this->ir['position']['exits'][$j]['kind'] !== $k.$u2) {
+                $this->ir['position']['exits'][$j] = array_filter(['kind' => $k.$u2, 'value' => $u2 === 'inr' ? $iv : $pv,
+                    'keep' => $u2 === 'inr' ? $ik : $pk], fn ($v) => $v !== null);
+            }
+        }
+        $this->normalize();
+    }
+
+    /** One switch of the When-to-exit screen: on with its usual number, or off. */
+    public function toggleExit(string $row): void
+    {
+        $options = self::tradeOf($this->ir) !== null;
+        $fixed = OptionCatalog::fixedLegs($this->ir['position'] ?? null);
+        $u = $this->money === 'pct' ? 'pct_of_premium' : 'inr';
+        $pct = $this->money === 'pct';
+        $flipExit = function (string $block, array $params) {
+            $k = array_search($block, array_column($this->ir['exit'] ?? [], 'block'), true);
+            if ($k !== false) {
+                array_splice($this->ir['exit'], $k, 1);
+            } elseif (count($this->ir['exit'] ?? []) < 3) {
+                $this->ir['exit'][] = ['block' => $block, 'params' => $params];
+            }
+        };
+        $flipPos = function (string $prefix, array $x) {
+            if ($this->exitAt($prefix) !== null) {
+                $this->dropExit($prefix);
+            } elseif (count($this->ir['position']['exits'] ?? []) < OptionCatalog::MAX_EXITS) {
+                $this->ir['position']['exits'][] = $x;
+            }
+        };
+        $stopPts = ($this->ir['stop']['params']['at'] ?? null) === 'points';
+        match (true) {
+            $row === 'time' => $flipExit('time_exit', ['at' => $this->closeTime() ?? '15:15']),
+            $row === 'held' => $flipExit('time_in_trade', ['minutes' => 60]),
+            $row === 'flip' && ! in_array('signal_flip', array_column($this->ir['exit'] ?? [], 'block'), true)
+                && array_diff(['long', 'short'], array_column($this->ir['ways'] ?? [], 'side')) !== [] => null,  // nothing to flip to
+            $row === 'flip' => $flipExit('signal_flip', []),
+            ! $options && $row === 'target' => $this->ir['target']['params'] = ($this->ir['target']['params']['kind'] ?? 'none') === 'none'
+                ? ['kind' => 'r', 'r' => 2] : ['kind' => 'none'],
+            ! $options && in_array($row, ['breakeven', 'half_off', 'trail_atr', 'trail_swing'], true) => $this->toggleManage($row),
+            ! $options => null,
+            $row === 'profit' && $this->money === 'pts' => $this->ir['target']['params'] = ($this->ir['target']['params']['kind'] ?? null) === 'points'
+                ? ['kind' => 'none'] : ['kind' => 'points', 'points' => 100],
+            in_array($row, ['loss', 'against'], true) && ($this->money === 'pts' || $row === 'against') => $this->ir['stop']['params'] = $stopPts
+                ? ['at' => 'none', 'offset_pts' => 0] : ['at' => 'points', 'points' => $fixed ? 100 : 50, 'offset_pts' => 0],
+            $row === 'profit' => $flipPos('profit_', ['kind' => 'profit_'.$u, 'value' => $pct ? 50 : 3000]),
+            $row === 'loss' => $flipPos('loss_', ['kind' => 'loss_'.$u, 'value' => $pct ? 25 : 2000]),
+            $row === 'lock' => $flipPos('lock_', ['kind' => 'lock_'.$u, 'value' => $pct ? 40 : 1500, 'keep' => $pct ? 10 : 500]),
+            $row === 'half' && $this->exitAt('half_') === null && array_filter($this->ir['position']['legs'] ?? [], fn ($lg) => ($lg['lots'] ?? 1) < 2) !== [] => null,
+            $row === 'half' => $flipPos('half_', ['kind' => 'half_'.$u, 'value' => $pct ? 30 : 1500]),
+            $row === 'expiry' => $flipPos('before_expiry_days', ['kind' => 'before_expiry_days', 'value' => 1]),
+            $row === 'legstop' => isset($this->ir['position']['leg_stop'])
+                ? $this->unsetLegStop() : $this->ir['position']['leg_stop'] = ['pct' => 30],
+            $row === 'tocost' && isset($this->ir['position']['leg_stop']) => $this->ir['position']['leg_stop']['others_to_cost']
+                = ! ($this->ir['position']['leg_stop']['others_to_cost'] ?? false),
+            default => null,
+        };
+        if ($fixed && $row === 'against') {
+            $this->ir['target']['params'] = ($this->ir['stop']['params']['at'] ?? null) === 'points'
+                ? ['kind' => 'points', 'points' => $this->ir['stop']['params']['points']] : ['kind' => 'none'];
+        }
+        $this->normalize();
+    }
+
+    private function unsetLegStop(): void
+    {
+        unset($this->ir['position']['leg_stop']);
+    }
+
+    private function toggleManage(string $kind): void
+    {
+        $k = array_search($kind, array_map(fn ($b) => $b['params']['kind'] ?? null, $this->ir['manage'] ?? []), true);
+        if ($k !== false) {
+            array_splice($this->ir['manage'], $k, 1);
+        } elseif (count($this->ir['manage'] ?? []) < 4) {
+            $this->ir['manage'][] = ['block' => 'manage', 'params' => ['kind' => $kind] + match ($kind) {
+                'breakeven', 'half_off' => ['at_r' => 1],
+                'trail_atr' => ['atr_mult' => 2],
+                default => ['tf' => $this->ir['tf'] ?? '15m'],
+            }];
+        }
     }
 
     /**
@@ -206,6 +420,7 @@ class StrategyBuilder extends Component
             $this->ir['setup'] = [['id' => 't', 'block' => 'at_time', 'window' => ['from' => $nse ? '09:20' : '08:00', 'to' => '23:59'],
                 'params' => ['after_min' => 0, 'tf' => in_array($tf, ['1m', '3m', '5m', '15m'], true) ? $tf : '5m']]];
             $this->ir['direction_from'] = null;
+            $this->ir['entry'] = ['block' => 'order', 'params' => ['type' => 'close']];  // a clock start has no signal candle to break
         } elseif ($kind === 'indicator' || in_array($kind, ['ema', 'rsi'], true)) {
             $block = $kind === 'rsi' ? 'rsi' : 'ema';
             $params = $this->defaults($vocabulary->block($block));
@@ -681,9 +896,10 @@ class StrategyBuilder extends Component
         try {
             $lines = $renderer->lines($this->ir);
             $trigger = $renderer->trigger($this->ir);
+            $ending = $this->stage === 'exit' ? $renderer->ending($this->ir) : null;
         } catch (Throwable) {
             $lines = [];
-            $trigger = null;
+            $trigger = $ending = null;
         }
         $blocks = $vocabulary->all()['blocks'];
 
@@ -691,6 +907,8 @@ class StrategyBuilder extends Component
             'blocks' => $blocks,
             'setupBlocks' => array_filter($blocks, fn ($b) => $b['role'] === 'setup'),
             'trigger' => $trigger,
+            'ending' => $ending,
+            'fullJson' => $this->stage === 'exit' ? json_encode($this->ir, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) : '',
             'levelOptions' => LevelRegistry::options($this->ir['market'] ?? null, false, []),
             'ruleJson' => json_encode(array_intersect_key($this->ir, array_flip(['market', 'tf', 'tz', 'days', 'max_trades_per_day', 'day_limits', 'side',
                 'direction_from', 'setup', 'ways'])), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
@@ -943,6 +1161,19 @@ class StrategyBuilder extends Component
         unset($lg);
         foreach ($ir['position']['exits'] ?? [] as $j => $x) {
             $ir['position']['exits'][$j]['value'] = $num($x['value'] ?? 0);
+            if (array_key_exists('keep', $x)) {
+                $ir['position']['exits'][$j]['keep'] = $num($x['keep'] === '' || $x['keep'] === null ? 0 : $x['keep']);
+            }
+        }
+        if (isset($ir['position']['exits']) && $ir['position']['exits'] === []) {
+            unset($ir['position']['exits']);
+        }
+        if (isset($ir['position']['leg_stop'])) {
+            $ls = (array) $ir['position']['leg_stop'];
+            $ir['position']['leg_stop'] = ['pct' => $num($ls['pct'] ?? 30)] + (($ls['others_to_cost'] ?? false) ? ['others_to_cost' => true] : []);
+        }
+        if (OptionCatalog::fixedLegs($ir['position']) && ($ir['stop']['params']['at'] ?? null) === 'points' && ($ir['target']['params']['kind'] ?? null) === 'points') {
+            $ir['target']['params']['points'] = $ir['stop']['params']['points'] ?? null;  // either way: one number
         }
         if (($ir['position']['prices'] ?? 'intraday') === 'intraday') {
             unset($ir['position']['prices']);

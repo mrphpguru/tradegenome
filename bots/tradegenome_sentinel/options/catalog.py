@@ -13,7 +13,10 @@ CONFIG = Path(__file__).resolve().parents[3] / "config"
 KINDS = ("CE", "PE", "FUT", "signal", "signal_opposite")
 SIDES = ("buy", "sell")
 MAX_LEGS = 8
-EXITS = ("loss_inr", "profit_inr", "loss_pct_of_premium", "profit_pct_of_premium")
+MONEY_EXITS = ("loss_inr", "profit_inr", "loss_pct_of_premium", "profit_pct_of_premium", "lock_inr", "lock_pct_of_premium")
+HALF_EXITS = ("half_inr", "half_pct_of_premium")
+EXITS = MONEY_EXITS + HALF_EXITS + ("before_expiry_days",)  # Step 4 "When to exit" (owner 21 Dec 2026)
+MAX_EXITS = 8
 
 
 @lru_cache(maxsize=1)
@@ -101,12 +104,33 @@ def errors(position: dict | None, market: str | None = None) -> list[str]:
             ref = st.get("leg", 1)
             if not isinstance(ref, int) or not 1 <= ref < i or (legs[ref - 1].get("kind") == "FUT"):
                 out.append(f"leg {i}: 'points from leg' must name an earlier option leg")
-    for j, x in enumerate(position.get("exits") or [], 1):
-        v = x.get("value")
-        if x.get("kind") not in EXITS or isinstance(v, bool) or not isinstance(v, (int, float)) or v <= 0:
+    ex_ = position.get("exits") or []
+    for j, x in enumerate(ex_, 1):
+        v, k = x.get("value"), x.get("kind")
+        if k not in EXITS or isinstance(v, bool) or not isinstance(v, (int, float)) or v <= 0:
             out.append(f"exit {j}: kind must be one of {', '.join(EXITS)} with a value above 0")
-    if len(position.get("exits") or []) > 4:
-        out.append("at most 4 position exits")
+            continue
+        if str(k).startswith("lock_"):
+            keep = x.get("keep")
+            if isinstance(keep, bool) or not isinstance(keep, (int, float)) or not 0 <= keep < v:
+                out.append(f"exit {j}: lock in profit needs a 'never below' from 0 to under {_num(v)}")
+        if k == "before_expiry_days" and (not isinstance(v, int) or v > 30):
+            out.append(f"exit {j}: days before expiry must be a whole number 1 to 30")
+        if k in HALF_EXITS and any(isinstance(lg.get("lots"), int) and lg["lots"] < 2 for lg in legs):
+            out.append(f"exit {j}: take half off needs 2 or more lots on every leg")
+    kinds_ = [x.get("kind") for x in ex_]
+    if len(kinds_) != len(set(kinds_)):
+        out.append("each position exit kind at most once")
+    if len(ex_) > MAX_EXITS:
+        out.append(f"at most {MAX_EXITS} position exits")
+    ls = position.get("leg_stop")
+    if ls is not None:
+        p_ = ls.get("pct") if isinstance(ls, dict) else None
+        if isinstance(p_, bool) or not isinstance(p_, (int, float)) or not 0 < p_ <= 500 or \
+                not isinstance(ls.get("others_to_cost", False), bool) or set(ls) - {"pct", "others_to_cost"}:
+            out.append("leg_stop: pct must be above 0 and at most 500 (others_to_cost true or false)")
+        elif all(lg.get("kind") == "FUT" for lg in legs):
+            out.append("leg_stop: a stop on each leg needs an option leg")
     if position.get("prices", "intraday") not in [p["id"] for p in rules()["prices"]]:
         out.append(f"prices {position.get('prices')!r} is not intraday or daily_close")
     rl = position.get("roll") or {"rule": "none"}
@@ -187,8 +211,19 @@ def exit_words(position: dict | None) -> list[str]:
         return []
     w = {"loss_inr": "Out when the whole position loses ₹{v}", "profit_inr": "Out when the whole position makes ₹{v}",
          "loss_pct_of_premium": "Out when the loss reaches {v}% of the premium",
-         "profit_pct_of_premium": "Out when the profit reaches {v}% of the premium"}
-    return [w[x["kind"]].format(v=_num(x["value"])) if x.get("kind") in w else str(x.get("kind", "")) for x in position.get("exits") or []]
+         "profit_pct_of_premium": "Out when the profit reaches {v}% of the premium",
+         "lock_inr": "Once the profit reaches ₹{v}, out if it falls back to ₹{k}",
+         "lock_pct_of_premium": "Once the profit reaches {v}% of the premium, out if it falls back to {k}%",
+         "half_inr": "Take half the lots of every leg off at ₹{v} profit",
+         "half_pct_of_premium": "Take half the lots of every leg off at {v}% of the premium",
+         "before_expiry_days": "Out {v} day(s) before the nearest expiry (first price that day)"}
+    out = [w[x["kind"]].format(v=_num(x["value"]), k=_num(x.get("keep", 0))) if x.get("kind") in w else str(x.get("kind", ""))
+           for x in position.get("exits") or []]
+    ls = position.get("leg_stop") or {}
+    if ls.get("pct"):
+        out.append(f"Each option leg out when its price moves {_num(ls['pct'])}% against it"
+                   + ("; then the legs still open are out back at their own price" if ls.get("others_to_cost") else ""))
+    return out
 
 
 def fixed_legs(position: dict | None) -> bool:

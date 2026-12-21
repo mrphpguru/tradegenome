@@ -55,7 +55,7 @@ final class IrValidator
         $this->roleBlock('entry', $ir['entry'], 'entry');
         $this->roleBlock('stop', $ir['stop'], 'stop');
         $this->roleBlock('target', $ir['target'], 'target');
-        foreach (['manage' => 4, 'exit' => 2] as $part => $max) {
+        foreach (['manage' => 4, 'exit' => 3] as $part => $max) {
             $list = $ir[$part] ?? [];
             if (! is_array($list) || ! array_is_list($list) || count($list) > $max) {
                 $this->err($part, "must be a list of at most {$max} blocks");
@@ -67,6 +67,7 @@ final class IrValidator
             }
         }
         $this->ways($ir['ways'] ?? []);
+        $this->exits($ir);
         $this->direction($ir);
         $this->position($ir);
 
@@ -400,7 +401,7 @@ final class IrValidator
      */
     public const CONDITIONAL = [
         'stop' => ['at', ['level' => 'level', 'points' => 'points', 'atr' => 'atr_mult']],
-        'target' => ['kind', ['r' => 'r', 'level' => 'level']],
+        'target' => ['kind', ['r' => 'r', 'level' => 'level', 'points' => 'points']],
         'manage' => ['kind', ['breakeven' => 'at_r', 'half_off' => 'at_r', 'trail_atr' => 'atr_mult', 'trail_swing' => 'tf']],
     ];
 
@@ -410,6 +411,21 @@ final class IrValidator
         [$by, $map] = self::CONDITIONAL[$block] ?? [null, []];
 
         return $by === null ? null : ($map[$params[$by] ?? ''] ?? null);
+    }
+
+    /** When to exit (owner 21 Dec 2026): each exit once; a signal flip needs a Which-way box to flip to. */
+    private function exits(array $ir): void
+    {
+        $names = array_map(fn ($b) => $b['block'] ?? null, is_array($ir['exit'] ?? null) ? $ir['exit'] : []);
+        if (count($names) !== count(array_unique($names))) {
+            $this->err('exit', 'each exit at most once');
+        }
+        if (in_array('signal_flip', $names, true)) {
+            $sides = array_unique(array_map(fn ($w) => $w['side'] ?? null, is_array($ir['ways'] ?? null) ? $ir['ways'] : []));
+            if (! in_array('long', $sides, true) || ! in_array('short', $sides, true)) {
+                $this->err('exit', 'the signal flip needs a Buy if box and a Sell if box (Which way?)');
+            }
+        }
     }
 
     private function direction(array $ir): void

@@ -32,7 +32,7 @@
     "stop": {"$ref": "#/$defs/block"},
     "target": {"$ref": "#/$defs/block"},
     "manage": {"type": "array", "maxItems": 4, "items": {"$ref": "#/$defs/block"}},
-    "exit": {"type": "array", "maxItems": 2, "items": {"$ref": "#/$defs/block"}},
+    "exit": {"type": "array", "maxItems": 3, "items": {"$ref": "#/$defs/block"}},
     "position": {
       "type": "object",
       "description": "What the rule trades (rule format v2, owner 20 Dec 2026; mockup 119). Absent or instrument 'chart' = the chart itself (every v1 rule). instrument 'options': legs from THE option libraries (config/option_underlyings.json, config/option_rules.json, config/positions.json), checked by options/catalog.py and OptionCatalog.php with the same answers. The position opens at the signal trade's entry on the chart and closes at its exit (stop, target, time exit) or earlier by its own exits. Strikes and expiries are RULES resolved from the chain at the opening moment; no price = no trade, never a made-up premium.",
@@ -44,8 +44,9 @@
         "template": {"type": "string", "description": "the config/positions.json template it started from (information only)"},
         "prices": {"enum": ["intraday", "daily_close"], "description": "config/option_rules.json › prices: which stored option prices the tests use (default intraday)"},
         "roll": {"type": "object", "required": ["rule"], "properties": {"rule": {"type": "string"}}},
-        "exits": {"type": "array", "maxItems": 4, "items": {"type": "object", "required": ["kind", "value"], "properties": {
-          "kind": {"enum": ["loss_inr", "profit_inr", "loss_pct_of_premium", "profit_pct_of_premium"]}, "value": {"type": "number", "exclusiveMinimum": 0}}}},
+        "exits": {"type": "array", "maxItems": 8, "items": {"type": "object", "required": ["kind", "value"], "properties": {
+          "kind": {"enum": ["loss_inr", "profit_inr", "loss_pct_of_premium", "profit_pct_of_premium", "lock_inr", "lock_pct_of_premium", "half_inr", "half_pct_of_premium", "before_expiry_days"]}, "value": {"type": "number", "exclusiveMinimum": 0}, "keep": {"type": "number", "minimum": 0, "description": "lock_*: once the result reached value, out when it falls back to keep (owner 21 Dec 2026)"}}}},
+        "leg_stop": {"type": "object", "additionalProperties": false, "required": ["pct"], "description": "When to exit (owner 21 Dec 2026): each option leg out when its price moves pct against its fill; others_to_cost = then the legs still open are out back at their own fill", "properties": {"pct": {"type": "number", "exclusiveMinimum": 0, "maximum": 500}, "others_to_cost": {"type": "boolean"}}},
         "legs": {"type": "array", "minItems": 1, "maxItems": 8, "items": {"type": "object", "additionalProperties": false, "required": ["side", "kind", "lots", "expiry"], "properties": {
           "side": {"enum": ["buy", "sell"]},
           "kind": {"enum": ["CE", "PE", "FUT", "signal", "signal_opposite"]},

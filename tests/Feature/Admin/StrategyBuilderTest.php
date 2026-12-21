@@ -50,7 +50,7 @@ class StrategyBuilderTest extends TestCase
             ->call('addLegs', [['side' => 'sell', 'kind' => 'CE', 'n' => 4, 'expiry' => 'week', 'en' => 0], ['side' => 'buy', 'kind' => 'CE', 'n' => 8, 'expiry' => 'week', 'en' => 0]])
             ->assertCount('ir.position.legs', 3)->assertSet('ir.position.legs.2.strike', ['rule' => 'atm', 'n' => 8])
             ->call('removeLeg', 2)->call('removeLeg', 1)
-            ->call('toRule')->assertSet('stage', 'start')->call('toExits')
+            ->call('toRule')->assertSet('stage', 'start')->call('toExits')->assertSet('stage', 'exit')->call('toCheck')
             ->assertSet('stage', 'build')->assertSet('ir.market', 'nifty')->assertSet('ir.tf', '5m')->assertSet('ir.tz', 'Asia/Kolkata')
             ->assertSet('ir.name', 'NIFTY 50 options 5M')->assertSet('ir.position.instrument', 'options')
             ->assertSee('NSE · NIFTY 50')->assertSee('Change market')
@@ -58,7 +58,7 @@ class StrategyBuilderTest extends TestCase
             ->call('changeMarket')->call('chooseTrade', 'hybrid')->call('startBuilding')
             ->assertSet('stage', 'trade')->assertSet('ir.position.template', 'future_protective_put')->assertSee('Collar (future, put and call)')->assertSee('+ Buy future')->assertDontSee('Iron condor')
             ->call('addLeg', 'sell', 'FUT')->assertSet('ir.position.legs.2.expiry', ['rule' => 'month', 'n' => 0])
-            ->call('toRule')->call('toExits')->assertSee('Hybrid (future + options)')->assertSee('Step 4 of 4')
+            ->call('toRule')->call('toExits')->assertSee('Step 4 of 4')->call('toCheck')->assertSee('Hybrid (future + options)')
             ->call('changeMarket')->assertSet('pickTrade', 'hybrid')->call('chooseTrade', 'options')->call('startBuilding')->assertSet('ir.position.template', 'buy_one')
             ->call('changeMarket')->assertSet('stage', 'market')->assertSet('pickPack', 'nse')->assertSet('pickTrade', 'options')
             ->call('choosePack', 'crypto')->assertSet('pickAsset', 'xau')->assertSet('pickTrade', 'perpetual')->set('pickName', 'Gold candles')
@@ -101,7 +101,7 @@ class StrategyBuilderTest extends TestCase
         $this->assertContains('ways[3].all: needs 1–6 lines: add a line or remove the box', app(IrValidator::class)->validate($b->get('ir')));
         $b->call('removeWay', 3)->call('removeLine', 0, 1)->assertCount('ir.ways.0.all', 1)->call('removeWay', 2)->call('removeWay', 1)->call('removeWay', 0)
             ->call('toggleGuard', 'skip_expiry')
-            ->call('toExits')->assertSet('stage', 'build')->assertSee('Change the start')->call('toStart')->assertSet('stage', 'start');
+            ->call('toExits')->assertSet('stage', 'exit')->call('toCheck')->assertSet('stage', 'build')->assertSee('Change the start')->call('toStart')->assertSet('stage', 'start');
         $this->assertArrayNotHasKey('ways', $b->get('ir'));
 
         $gold = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'crypto')->call('startBuilding')
@@ -109,6 +109,54 @@ class StrategyBuilderTest extends TestCase
             ->call('addWay', 'long')->call('addLine', 0, 'expiry_day');
         $this->assertArrayNotHasKey('day_limits', $gold->get('ir'));
         $this->assertContains('ways[0].all[0].block: this market has no options, so it has no expiry day', app(IrValidator::class)->validate($gold->get('ir')));
+    }
+
+    public function test_when_to_exit_is_the_end_of_the_story_with_money_in_rupees_by_default(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $v = app(IrValidator::class);
+
+        $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)
+            ->call('choosePack', 'nse')->call('chooseTrade', 'options')->call('startBuilding')->call('useTemplate', 'short_straddle')
+            ->call('toRule')->call('startKind', 'time')->call('toExits')->assertSet('stage', 'exit')->assertSet('money', 'inr')
+            ->assertSee('When to exit?')->assertSee('Step 4 of 4')->assertSee('Count money on')
+            ->assertSet('ir.position.exits', [['kind' => 'profit_inr', 'value' => 3000], ['kind' => 'loss_inr', 'value' => 2000]])
+            ->assertSet('ir.exit.0.params.at', '15:15')->assertSet('ir.stop.params.at', 'none')
+            ->assertSee('Close</b> the whole trade when profit reaches ₹3,000, loss reaches ₹2,000, or at 15:15 IST, whichever comes first.', false)
+            ->call('toggleExit', 'lock')->assertSee('Once profit passes ₹1,500, never let it fall below ₹500.')
+            ->call('toggleExit', 'legstop')->call('toggleExit', 'tocost')->assertSet('ir.position.leg_stop', ['pct' => 30, 'others_to_cost' => true])
+            ->assertSee('Stop each leg if its price moves 30% against it; then move the other legs to cost.')
+            ->call('toggleExit', 'expiry')->assertSee('Close 1 day before expiry.')
+            ->call('toggleExit', 'held')->call('toggleExit', 'against')->assertSet('ir.stop.params', ['at' => 'points', 'points' => 100, 'offset_pts' => 0])
+            ->assertSet('ir.target.params.kind', 'points')->assertSee('NIFTY moves 100 points either way')
+            ->assertSee('"leg_stop"');
+        $this->assertSame([], $v->validate($b->get('ir')));
+        $b->call('toggleExit', 'half')->assertSee('needs 2 or more lots on every leg');  // one lot a leg: stays off
+        $this->assertNotContains('half_inr', array_column($b->get('ir')['position']['exits'], 'kind'));
+        $b->set('ir.position.legs.0.lots', 2)->set('ir.position.legs.1.lots', 2)->call('toggleExit', 'half')->assertSee('Take half off at ₹1,500 profit.');
+        $this->assertSame([], $v->validate($b->get('ir')));
+
+        $b->call('setMoney', 'pct')->assertSet('money', 'pct')->assertSee('profit reaches 50% of the premium')
+            ->assertSee('Once profit passes 40% of the premium, never let it fall below 10%.');
+        $this->assertContains('lock_pct_of_premium', array_column($b->get('ir')['position']['exits'], 'kind'));
+        $b->call('setMoney', 'inr')->call('toCheck')->assertSet('stage', 'build')->call('toExits')->assertSet('stage', 'exit')
+            ->assertSet('money', 'inr');  // exits kept: no defaults on a second visit
+
+        $sided = Livewire::actingAs($owner)->test(StrategyBuilder::class)
+            ->call('choosePack', 'nse')->call('chooseTrade', 'options')->call('startBuilding')->call('useTemplate', 'buy_one')
+            ->call('toRule')->call('startKind', 'time')->call('addWay', 'long')->call('addLine', 0, 'rsi_level')
+            ->call('addWay', 'short')->call('addLine', 1, 'rsi_level')->set('ir.ways.1.all.0.params.side', 'below')
+            ->call('toExits')->call('setMoney', 'pts')->assertSet('ir.target.params.kind', 'points')->assertSet('ir.stop.params.at', 'points')
+            ->assertSee('NIFTY moves 100 points your way')->assertSee('50 points against you')
+            ->call('toggleExit', 'flip')->assertSee('or the signal flips, whichever comes first.');
+        $this->assertSame([], $v->validate($sided->get('ir')));
+        $this->assertSame('pts', StrategyBuilder::moneyOf($sided->get('ir')));
+
+        $gold = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'crypto')->call('startBuilding')
+            ->call('toExits')->assertSet('stage', 'exit')->assertSee('Step 3 of 3')->assertDontSee('Count money on')->assertDontSee('Near expiry')
+            ->call('toggleExit', 'breakeven')->call('toggleExit', 'trail_atr')->assertCount('ir.manage', 2)
+            ->call('toggleExit', 'flip')->assertCount('ir.exit', 0)  // no Buy-if and Sell-if boxes: nothing to flip to
+            ->call('toggleExit', 'target')->assertSet('ir.target.params.kind', 'none')->call('toggleExit', 'target')->assertSet('ir.target.params.r', 2);
     }
 
     public function test_every_market_pack_asset_is_known_to_its_owners(): void
@@ -183,7 +231,7 @@ class StrategyBuilderTest extends TestCase
     {
         $owner = User::factory()->create(['is_super_admin' => true]);
 
-        Livewire::actingAs($owner)->test(StrategyBuilder::class)->assertSee('Start building a strategy')->call('choosePack', 'nse')->call('chooseTrade', 'futures')->call('startBuilding')->assertSet('stage', 'start')->call('toExits')->assertSee('NSE · NIFTY 50')
+        Livewire::actingAs($owner)->test(StrategyBuilder::class)->assertSee('Start building a strategy')->call('choosePack', 'nse')->call('chooseTrade', 'futures')->call('startBuilding')->assertSet('stage', 'start')->call('toExits')->call('toCheck')->assertSee('NSE · NIFTY 50')
             ->set('ir.name', 'Traffic light')->set('ir.market', 'nifty')->set('ir.tf', '1m')->set('ir.tz', 'Asia/Kolkata')
             ->call('addStep', 'candle_pair')->assertSet('ir.setup.0.window', ['session' => 'nse_day'])->call('timing', 0, 'window')
             ->set('ir.setup.0.window.from', '09:15')->set('ir.setup.0.window.to', '15:00')
@@ -291,7 +339,7 @@ class StrategyBuilderTest extends TestCase
             ->assertSee('What you trade')->assertSee('NIFTY chart')
             ->call('addStep', 'at_time')->set('ir.setup.0.window', ['session' => 'nse_day'])->set('ir.setup.0.params.after_min', '5')
             ->call('useTemplate', 'short_straddle')
-            ->assertSee('Change the legs')->call('toTrade')->assertSet('stage', 'trade')->assertSee('Short straddle')->assertSee('Open the option chain')->call('toRule')->call('toExits')
+            ->assertSee('Change the legs')->call('toTrade')->assertSet('stage', 'trade')->assertSee('Short straddle')->assertSee('Open the option chain')->call('toRule')->call('toExits')->call('toCheck')->set('ir.position.exits', [])->set('ir.exit', [])
             ->set('ir.entry.params', ['type' => 'close'])->set('ir.stop.params', ['at' => 'none'])->set('ir.target.params', ['kind' => 'none'])
             ->call('addPart', 'exit')->set('ir.exit.0.params.at', '15:15')
             ->call('addPositionExit', 'loss_inr')->set('ir.position.exits.0.value', '4000')

@@ -270,6 +270,8 @@ input.tg-st-pill[type=time] { width: 7.5rem; }
 .tg-st-sw[aria-checked=true] { background: var(--tg-go); }
 .tg-st-sw[aria-checked=true]::after { left: 1.1875rem; }
 .tg-st-sw:disabled { opacity: .5; cursor: default; }
+.tg-st-row.sub-row { padding-left: 2.25rem; }
+.tg-st-money { border: 1px solid var(--tg-rule); border-radius: .875rem; background: var(--tg-s1); }
 .tg-st-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; border-top: 1px solid var(--tg-rule); background: var(--tg-s1); }
 .tg-st-bar > div { max-width: 46rem; margin: 0 auto; display: flex; gap: .5rem; padding: .625rem .875rem; }
 .tg-st-btn { min-height: 2.75rem; padding: 0 1rem; border: 1px solid var(--tg-rule-2); border-radius: var(--tg-r-md); background: var(--tg-s1); color: var(--tg-ink); font-weight: 600; cursor: pointer; }
