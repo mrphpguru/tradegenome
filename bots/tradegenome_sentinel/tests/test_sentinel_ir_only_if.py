@@ -98,3 +98,43 @@ def test_a_check_that_says_no_waits_for_a_later_start_the_same_day():
     late = ir_eval.run_day(f, DAY, _straddle(setup=[above], only_if=[
         {"block": "price_vs_ema", "params": {"tf": "15m", "side": "above", "period": 50}}]))
     assert len(late) == 1 and late[0]["conf_ms"] > first
+
+
+def test_any_join_time_atr_and_level_checks():
+    f = _minutes(lambda k: 26000.0 + k)
+    no = {"block": "price_vs_ema", "params": {"tf": "15m", "side": "below", "period": 20}}
+    yes = {"block": "time_between", "params": {"from": "09:15", "to": "09:30"}}
+    assert ir_eval.run_day(f, DAY, _straddle(only_if=[no, yes])) == []
+    assert len(ir_eval.run_day(f, DAY, _straddle(only_if=[no, yes], only_if_join="any"))) == 1
+    late = {"block": "time_between", "params": {"from": "10:00", "to": "11:00"}}
+    assert ir_eval.run_day(f, DAY, _straddle(only_if=[late])) == []
+    busy = lambda side, pts: _straddle(only_if=[{"block": "atr_level", "params": {"tf": "5m", "period": 14, "side": side, "points": pts}}])  # noqa: E731
+    assert len(ir_eval.run_day(f, DAY, busy("above", 5))) == 1 and ir_eval.run_day(f, DAY, busy("below", 5)) == []
+    lvl = lambda side: _straddle(only_if=[{"block": "price_vs_level", "params": {"tf": "5m", "side": side, "level": "lvl:prev_day.high"}}])  # noqa: E731
+    assert len(ir_eval.run_day(f, DAY, lvl("above"))) == 1 and ir_eval.run_day(f, DAY, lvl("below")) == []
+
+
+def test_skip_expiry_day_and_the_cool_down_after_a_stop():
+    f = _minutes(lambda k: 26000.0)
+    lo = _ms(DAY, 0, 0)
+    ir = _straddle(day_limits={"skip_expiry": "week"})
+    assert any("expiry" in x for x in ir_eval.coverage(ir))
+    run = lambda x: ir_eval.past_ir(ir, f, since_ms=lo, positions=True, expiries=x)["setups"]  # noqa: E731
+    assert run(lambda d: [date(2026, 12, 14)]) == [] and len(run(lambda d: [date(2026, 12, 15)])) == 1
+
+
+def test_a_cool_down_after_a_stop_out_delays_the_next_start():
+    # every 20 minutes: 10 up, then a 30-point drop; a 5-point stop is hit on each drop
+    f = _minutes(lambda k: 26000.0 + (k % 20 if k % 20 < 10 else -30))
+    chart = {**_straddle(), "ir_version": 1, "side": "long", "max_trades_per_day": 6}
+    chart.pop("position")
+    chart["setup"] = [{"id": "r", "block": "rsi", "window": {"from": "09:30", "to": "15:00"},
+                       "params": {"tf": "5m", "period": 3, "condition": "above", "level": 50}}]
+    chart["stop"] = {"block": "stop", "params": {"at": "points", "points": 5}}
+    chart["target"] = {"block": "target", "params": {"kind": "r", "r": 50}}
+    plain = ir_eval.run_day(f, DAY, chart)
+    cool = ir_eval.run_day(f, DAY, {**chart, "day_limits": {"wait_after_stop_min": 60}})
+    stops = [x for x in plain if x["exit_kind"] == "stop"]
+    assert len(stops) >= 2
+    gaps = [b["conf_ms"] - a["exit_ms"] for a, b in zip(cool, cool[1:]) if a["exit_kind"] == "stop"]
+    assert gaps and min(gaps) >= 60 * MIN and len(cool) < len(plain)

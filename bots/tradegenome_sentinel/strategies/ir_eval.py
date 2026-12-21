@@ -65,6 +65,8 @@ def coverage(ir: dict, positions: bool = False) -> list[str]:
         tf = (b.get("params") or {}).get("tf")
         if tf and tf not in TF_MIN:
             bad.append(f"timeframe {tf!r}")
+    if (ir.get("day_limits") or {}).get("skip_expiry") and not positions:
+        bad.append("skip expiry day (needs the option chain's expiry list: the option tests run it)")
     for part, ok in (("entry", {"order"}), ("stop", {"stop"}), ("target", {"target"})):
         b = ir.get(part) or {}
         if b.get("block") not in ok:
@@ -829,12 +831,55 @@ def c_expiry_day(D: Day, p: dict) -> bool:
     return exp is not None and exp > day and all((day + timedelta(days=k)).weekday() >= 5 for k in range(1, (exp - day).days))
 
 
-ONLY_IF = {"price_vs_ema": c_price_vs_ema, "ema_pair": c_ema_pair, "rsi_level": c_rsi_level, "expiry_day": c_expiry_day}
+def c_atr_level(D: Day, p: dict) -> bool:
+    """A busy or a quiet market: ATR(n) of the closed tf candles before the start, in points."""
+    tf, n = TF_MIN[p.get("tf", "15m")], int(p.get("period", 14))
+    from bots.tradegenome_sentinel.coach import inputs
+    lo = D.t - max(3 * DAY_MS, 4 * (n + 2) * tf * MIN)
+    bars = [(t, c) for t in grid(lo, D.t, tf, D.tz) if (c := candle(D.f, t, tf))]
+    tr = inputs._trs(bars)
+    if len(tr) < n:
+        return False
+    a = sum(tr[-n:]) / n
+    return a > float(p["points"]) if p["side"] == "above" else a < float(p["points"])
+
+
+def c_time_between(D: Day, p: dict) -> bool:
+    return D.at(p["from"]) <= D.t <= D.at(p["to"])
+
+
+def c_price_vs_level(D: Day, p: dict) -> bool:
+    """The last closed tf close above / below a global level (config/levels.json): previous day, opening range …"""
+    tf = TF_MIN[p.get("tf", "15m")]
+    rows, idx = _ema_day(D, tf, 2)  # the day's tf candles (cached); the EMA itself is not used
+    j = _closed_row(rows, idx, D.t, tf)
+    c = rows[j][1] if j is not None else None
+    D.level_at = D.t
+    v = D.ref(p["level"])
+    if c is None or v is None:
+        return False
+    return c[3] > v if p["side"] == "above" else c[3] < v
+
+
+ONLY_IF = {"price_vs_ema": c_price_vs_ema, "ema_pair": c_ema_pair, "rsi_level": c_rsi_level, "expiry_day": c_expiry_day,
+           "atr_level": c_atr_level, "time_between": c_time_between, "price_vs_level": c_price_vs_level}
 
 
 def only_if(D: Day) -> bool:
-    """Every only-if check holds when the start fired (D.t)."""
-    return all(ONLY_IF[b["block"]](D, b.get("params") or {}) for b in D.ir.get("only_if") or [])
+    """The only-if checks when the start fired (D.t): all of them, or any one (only_if_join "any")."""
+    checks = D.ir.get("only_if") or []
+    if not checks:
+        return True
+    hits = (ONLY_IF[b["block"]](D, b.get("params") or {}) for b in checks)
+    return any(hits) if D.ir.get("only_if_join") == "any" else all(hits)
+
+
+def expiry_today(D: Day, kind: str) -> bool:
+    """Today is the weekly / monthly expiry (the option chain's expiry list; False without one)."""
+    from bots.tradegenome_sentinel.options import expiries
+    if _EXPIRIES is None:
+        return False
+    return expiries.resolve({"rule": kind, "n": 0}, _EXPIRIES(D.d), D.d) == D.d
 
 
 def nominal(D: Day) -> None:
@@ -1018,6 +1063,8 @@ def run_day(f: dict, d: date, ir: dict, live_last: int | None = None, day_cache:
     out, after, losses, in_row, cur, cache = [], None, 0, 0, ir, {}
     switch = lim.get("after_losses") or {}
     waits = 0
+    if lim.get("skip_expiry") and expiry_today(Day(f, d, ir), lim["skip_expiry"]):
+        return out
     while len(out) < int(ir.get("max_trades_per_day", 1)):
         D = Day(f, d, cur)
         # the day's EMA rows, true ranges and levels are the same for every rule and chart: shared through the store
@@ -1049,6 +1096,8 @@ def run_day(f: dict, d: date, ir: dict, live_last: int | None = None, day_cache:
         if x["status"] in ("pending", "open"):
             break
         after = x["exit_ms"]
+        if lim.get("wait_after_stop_min") and x.get("exit_kind") == "stop":  # owner 21 Dec 2026: cool down after a stop-out
+            after += int(lim["wait_after_stop_min"]) * MIN
         if net_r_after_fees(x, cur) < 0:
             losses, in_row = losses + 1, in_row + 1
         else:  # a win or a flat trade resets the count in a row

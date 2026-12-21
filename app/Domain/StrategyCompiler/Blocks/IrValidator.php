@@ -11,7 +11,7 @@ use DateTimeZone;
 final class IrValidator
 {
     private const TOP = ['ir_version', 'vocabulary_version', 'key', 'name', 'source', 'market', 'tf', 'tz', 'days',
-        'max_trades_per_day', 'day_limits', 'side', 'direction_from', 'setup', 'only_if', 'entry', 'stop', 'target', 'manage', 'exit', 'position'];
+        'max_trades_per_day', 'day_limits', 'side', 'direction_from', 'setup', 'only_if', 'only_if_join', 'entry', 'stop', 'target', 'manage', 'exit', 'position'];
 
     private const REQUIRED = ['ir_version', 'vocabulary_version', 'key', 'name', 'market', 'tf', 'tz', 'days', 'setup',
         'entry', 'stop', 'target', 'exit'];
@@ -23,6 +23,8 @@ final class IrValidator
 
     /** @var array<string, array> step id => its block definition */
     private array $steps = [];
+
+    private mixed $join = 'all';
 
     /** The rule's market: which session set its named windows come from. */
     private ?string $market = null;
@@ -66,6 +68,7 @@ final class IrValidator
                 $this->roleBlock("{$part}[{$i}]", $b, $part);
             }
         }
+        $this->join = $ir['only_if_join'] ?? 'all';
         $this->onlyIf($ir['only_if'] ?? []);
         $this->direction($ir);
         $this->position($ir);
@@ -145,6 +148,9 @@ final class IrValidator
      */
     private function onlyIf(mixed $list): void
     {
+        if (! in_array($this->join ?? 'all', ['all', 'any'], true)) {
+            $this->err('only_if_join', 'must be all or any');
+        }
         if (! is_array($list) || ! array_is_list($list) || count($list) > 6) {
             $this->err('only_if', 'must be a list of at most 6 checks');
 
@@ -165,14 +171,24 @@ final class IrValidator
     private function dayLimits(mixed $d): void
     {
         $count = fn ($v) => is_int($v) && $v >= 1 && $v <= 20;
-        if (! is_array($d) || $d === [] || array_is_list($d) || array_diff(array_keys($d), ['max_losses', 'max_consecutive_losses', 'after_losses']) !== []) {
-            $this->err('day_limits', 'may hold max_losses, max_consecutive_losses and after_losses (at least one)');
+        if (! is_array($d) || $d === [] || array_is_list($d) || array_diff(array_keys($d), ['max_losses', 'max_consecutive_losses', 'after_losses', 'wait_after_stop_min', 'skip_expiry']) !== []) {
+            $this->err('day_limits', 'may hold max_losses, max_consecutive_losses, after_losses, wait_after_stop_min and skip_expiry (at least one)');
 
             return;
         }
         foreach (['max_losses', 'max_consecutive_losses'] as $k) {
             if (array_key_exists($k, $d) && ! $count($d[$k])) {
                 $this->err("day_limits.{$k}", 'must be a whole number 1–20');
+            }
+        }
+        if (array_key_exists('wait_after_stop_min', $d) && ! (is_int($d['wait_after_stop_min']) && $d['wait_after_stop_min'] >= 1 && $d['wait_after_stop_min'] <= 600)) {
+            $this->err('day_limits.wait_after_stop_min', 'must be a whole number of minutes 1–600');
+        }
+        if (array_key_exists('skip_expiry', $d)) {
+            if (! in_array($d['skip_expiry'], ['week', 'month'], true)) {
+                $this->err('day_limits.skip_expiry', 'must be week or month');
+            } elseif (OptionCatalog::underlyingOfMarket($this->market) === null) {
+                $this->err('day_limits.skip_expiry', 'this market has no options, so it has no expiry day');
             }
         }
         if (array_key_exists('after_losses', $d)) {

@@ -54,7 +54,7 @@ final class IrRenderer
             $out[] = ['part' => 'setup', 'label' => 'Step '.($i + 1), 'text' => $this->block($step, $step)];
         }
         foreach ($ir['only_if'] ?? [] as $b) {
-            $out[] = ['part' => 'only_if', 'label' => 'Only if', 'text' => ucfirst($this->block($b))];
+            $out[] = ['part' => 'only_if', 'label' => ($ir['only_if_join'] ?? 'all') === 'any' ? 'Only if (any one)' : 'Only if', 'text' => ucfirst($this->block($b))];
         }
         foreach (['entry', 'stop', 'target'] as $part) {
             $text = $part === 'entry' && ($ir['entry']['params']['type'] ?? null) === 'close'
@@ -132,6 +132,8 @@ final class IrRenderer
     {
         $this->lines($ir);  // sets the zone and the step names
         $steps = array_map(fn ($st) => $this->lower($this->unlabelled($this->vocabulary->block($st['block'])['label'], $this->block($st, $st))), $ir['setup']);
+        $one = $ir['setup'][0] ?? null;
+        $atClock = count($ir['setup']) === 1 && $one['block'] === 'at_time' && isset($one['window']['from']) && (int) ($one['params']['after_min'] ?? 0) === 0;
         $checks = array_map(fn ($b) => $this->block($b), $ir['only_if'] ?? []);
         $max = $ir['max_trades_per_day'] ?? 1;
         $guard = [$this->days($ir['days'] ?? []), 'at most '.$max.' '.($max === 1 ? 'trade' : 'trades').' a day'];
@@ -140,10 +142,21 @@ final class IrRenderer
         }
 
         return [
-            'start' => $steps === [] ? '' : $this->sentence('Start when '.implode(', then ', $steps)),
-            'only_if' => $checks === [] ? '' : $this->sentence('Only if '.implode(', and ', $checks)),
+            'start' => $steps === [] ? '' : $this->sentence($atClock
+                ? 'Start at '.$one['window']['from'].' '.($this->zone === 'Kolkata' ? 'IST' : $this->zone).\App\Domain\MarketData\Sessions\SessionCatalog::inIst($one['window']['from'], null, $this->tzName)
+                : 'Start when '.implode(', then ', $steps)),
+            'only_if' => $checks === [] ? '' : $this->sentence('Only if '.implode(($ir['only_if_join'] ?? 'all') === 'any' ? ', or ' : ', and ', $checks)),
             'guard' => $this->sentence('On '.implode(', ', $guard)),
         ];
+    }
+
+    /** One block's words in the rule's zone (the builder's examples and sentences). */
+    public function words(array $b, array $ir): string
+    {
+        $this->zone = str_replace('_', ' ', substr((string) strrchr('/'.($ir['tz'] ?? 'UTC'), '/'), 1));
+        $this->tzName = (string) ($ir['tz'] ?? 'UTC');
+
+        return $this->block($b);
     }
 
     private function lower(string $t): string
@@ -283,6 +296,12 @@ final class IrRenderer
         }
         if (isset($d['max_losses'])) {
             $parts[] = 'no new trade after '.$d['max_losses'].' losing '.($d['max_losses'] === 1 ? 'trade' : 'trades').' that day';
+        }
+        if (isset($d['wait_after_stop_min'])) {
+            $parts[] = 'no new start within '.$d['wait_after_stop_min'].' minutes of a stop-out';
+        }
+        if (isset($d['skip_expiry'])) {
+            $parts[] = 'no trade on the '.($d['skip_expiry'] === 'month' ? 'monthly' : 'weekly').' expiry day';
         }
 
         return ucfirst(implode('; ', $parts));

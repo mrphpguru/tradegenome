@@ -280,6 +280,15 @@
             "cross_down": "crosses down through",
             "cross_with_direction": "crosses, in the trade direction, through",
             "touch_with_direction": "stays on one side after its candle touches (that side is the trade direction)"
+          },
+          "labels": {
+            "above": "closes above",
+            "below": "closes below",
+            "with_direction": "closes on the trade's side of",
+            "cross_up": "crosses up through",
+            "cross_down": "crosses down through",
+            "cross_with_direction": "crosses (trade's way)",
+            "touch_with_direction": "touches and holds"
           }
         },
         "patterns": {
@@ -328,7 +337,8 @@
       "outputs": [
         "direction",
         "candle"
-      ]
+      ],
+      "short": "{tf} close {condition} EMA {period}"
     },
     "rsi": {
       "role": "setup",
@@ -368,6 +378,14 @@
             "cross_down": "crosses down through",
             "with_direction": "closes on the trade's side of (buys above it, sells below 100 minus it)",
             "cross_with_direction": "crosses, in the trade direction, through (sells: 100 minus it)"
+          },
+          "labels": {
+            "above": "closes above",
+            "below": "closes below",
+            "cross_up": "crosses up through",
+            "cross_down": "crosses down through",
+            "with_direction": "closes on the trade's side of",
+            "cross_with_direction": "crosses (trade's way)"
           }
         },
         "level": {
@@ -382,7 +400,8 @@
         "direction",
         "candle"
       ],
-      "note": "Wilder RSI from the Mark Library (marks/indicators.rsi). Checked on closed candles of its own timeframe."
+      "note": "Wilder RSI from the Mark Library (marks/indicators.rsi). Checked on closed candles of its own timeframe.",
+      "short": "{tf} RSI {period} {condition} {level}"
     },
     "candle": {
       "role": "setup",
@@ -727,6 +746,11 @@
             "above": "above",
             "below": "below",
             "with_direction": "on the trade's side of"
+          },
+          "labels": {
+            "above": "above",
+            "below": "below",
+            "with_direction": "on the trade's side"
           }
         },
         "period": {
@@ -739,7 +763,8 @@
         }
       },
       "outputs": [],
-      "note": "Only if: checked when the start fires, on the last closed candle of its own timeframe."
+      "note": "Only if: checked when the start fires, on the last closed candle of its own timeframe.",
+      "short": "{tf} close is {side} EMA {period}"
     },
     "ema_pair": {
       "role": "only_if",
@@ -773,6 +798,11 @@
             "above": "above",
             "below": "below",
             "with_direction": "on the trade's side of"
+          },
+          "labels": {
+            "above": "above",
+            "below": "below",
+            "with_direction": "on the trade's side"
           }
         },
         "slow": {
@@ -785,7 +815,8 @@
         }
       },
       "outputs": [],
-      "note": "Only if: fast and slow EMA of the last closed candle of its own timeframe."
+      "note": "Only if: fast and slow EMA of the last closed candle of its own timeframe.",
+      "short": "{tf} EMA {fast} is {side} EMA {slow}"
     },
     "rsi_level": {
       "role": "only_if",
@@ -819,6 +850,11 @@
             "above": "above",
             "below": "below",
             "with_direction": "on the trade's side of (sells: below 100 minus)"
+          },
+          "labels": {
+            "above": "above",
+            "below": "below",
+            "with_direction": "on the trade's side"
           }
         },
         "level": {
@@ -830,7 +866,8 @@
         }
       },
       "outputs": [],
-      "note": "Only if: Wilder RSI (Mark Library) of the last closed candle of its own timeframe."
+      "note": "Only if: Wilder RSI (Mark Library) of the last closed candle of its own timeframe.",
+      "short": "{tf} RSI {period} is {side} {level}"
     },
     "expiry_day": {
       "role": "only_if",
@@ -869,10 +906,113 @@
         }
       },
       "outputs": [],
-      "note": "Only if: expiry dates from the option libraries (config/option_rules.json, options/expiries.py). Markets with options only."
+      "note": "Only if: expiry dates from the option libraries (config/option_rules.json, options/expiries.py). Markets with options only.",
+      "short": "today {when} ({expiry})"
+    },
+    "atr_level": {
+      "role": "only_if",
+      "kind": "filter",
+      "label": "ATR",
+      "needs_window": false,
+      "words": "the {tf} ATR({period}) is {side} {points} points",
+      "params": {
+        "tf": {
+          "type": "timeframe",
+          "default": "15m"
+        },
+        "period": {
+          "type": "int",
+          "min": 2,
+          "max": 100,
+          "default": 14,
+          "required": true,
+          "unit": "candles"
+        },
+        "side": {
+          "type": "enum",
+          "values": [
+            "above",
+            "below"
+          ],
+          "default": "above",
+          "required": true,
+          "words": {
+            "above": "above",
+            "below": "below"
+          }
+        },
+        "points": {
+          "type": "number",
+          "min": 0.01,
+          "max": 100000,
+          "default": 20,
+          "required": true,
+          "unit": "points"
+        }
+      },
+      "outputs": [],
+      "note": "Only if: a busy (above) or quiet (below) market; ATR of the closed candles before the start.",
+      "short": "{tf} ATR {period} is {side} {points} points"
+    },
+    "time_between": {
+      "role": "only_if",
+      "kind": "filter",
+      "label": "Between two times",
+      "needs_window": false,
+      "words": "the time is between {from} and {to}",
+      "params": {
+        "from": {
+          "type": "time",
+          "default": "09:20",
+          "required": true
+        },
+        "to": {
+          "type": "time",
+          "default": "14:00",
+          "required": true
+        }
+      },
+      "outputs": [],
+      "note": "Only if: the start happens between these clock times (the rule's time zone).",
+      "short": "time is between {from} and {to}"
+    },
+    "price_vs_level": {
+      "role": "only_if",
+      "kind": "filter",
+      "label": "Price vs a level",
+      "needs_window": false,
+      "words": "the last closed {tf} candle is {side} {level}",
+      "params": {
+        "tf": {
+          "type": "timeframe",
+          "default": "15m"
+        },
+        "side": {
+          "type": "enum",
+          "values": [
+            "above",
+            "below"
+          ],
+          "default": "above",
+          "required": true,
+          "words": {
+            "above": "above",
+            "below": "below"
+          }
+        },
+        "level": {
+          "type": "ref",
+          "needs": [],
+          "default": "lvl:prev_day.high",
+          "required": true
+        }
+      },
+      "outputs": [],
+      "note": "Only if: a global level (config/levels.json): previous day / week high, low, middle, or a session that has ended, e.g. the opening range.",
+      "short": "{tf} close is {side} {level}"
     }
   },
   "kinds_note": "window: reads its whole window and is decided when the window ends. event: fires on the first candle inside its window (or within_bars) that meets it; that candle is its 'candle' output.",
-  "template_note": "words: {param} = its value in plain words; {param? text} = text only when param is set and not false/0; {window} = the step's window or 'within N candles'; an enum param's 'words' map gives each value's phrase (which may use other params).",
+  "template_note": "words: {param} = its value in plain words; {param? text} = text only when param is set and not false/0; {window} = the step's window or 'within N candles'; an enum param's 'words' map gives each value's phrase (which may use other params). short (optional): the same as a short line of settings, for the builder's sentence screen (mockup 120). labels (optional, on an enum): short names for its values on the sentence screen.",
   "only_if_note": "only_if: a list of at most 6 'only if' checks (role only_if). The start (the steps) fires the trade only when every check is true at that moment; otherwise it waits for the next start that day."
 }

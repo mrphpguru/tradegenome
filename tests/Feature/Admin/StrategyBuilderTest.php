@@ -43,14 +43,14 @@ class StrategyBuilderTest extends TestCase
             ->assertSee('09:15 to 15:30 IST')->assertSee('Results stay private')
             ->call('chooseAsset', 'banknifty')->call('startBuilding')->assertSet('stage', 'market')  // planned: not yet
             ->call('chooseAsset', 'nifty')->call('chooseTf', '5m')->call('startBuilding')
-            ->assertSet('stage', 'trade')->assertSee('Step 2 of 3 · What you trade')->assertSee('Open the option chain')->assertSee('Future, this month')
+            ->assertSet('stage', 'trade')->assertSee('Step 2 of 4 · What you trade')->assertSee('Open the option chain')->assertSee('Future, this month')
             ->assertSee('Buy one option')->assertDontSee('Collar (future, put and call)')
             ->call('flipLeg', 0)->assertSet('ir.position.legs.0.side', 'sell')->call('legLots', 0, 2)->assertSet('ir.position.legs.0.lots', 3)
             ->call('legExpiry', 0, 'month:1')->assertSet('ir.position.legs.0.expiry', ['rule' => 'month', 'n' => 1])
             ->call('addLegs', [['side' => 'sell', 'kind' => 'CE', 'n' => 4, 'expiry' => 'week', 'en' => 0], ['side' => 'buy', 'kind' => 'CE', 'n' => 8, 'expiry' => 'week', 'en' => 0]])
             ->assertCount('ir.position.legs', 3)->assertSet('ir.position.legs.2.strike', ['rule' => 'atm', 'n' => 8])
             ->call('removeLeg', 2)->call('removeLeg', 1)
-            ->call('toRule')
+            ->call('toRule')->assertSet('stage', 'start')->call('toExits')
             ->assertSet('stage', 'build')->assertSet('ir.market', 'nifty')->assertSet('ir.tf', '5m')->assertSet('ir.tz', 'Asia/Kolkata')
             ->assertSet('ir.name', 'NIFTY 50 options 5M')->assertSet('ir.position.instrument', 'options')
             ->assertSee('NSE · NIFTY 50')->assertSee('Change market')
@@ -58,7 +58,7 @@ class StrategyBuilderTest extends TestCase
             ->call('changeMarket')->call('chooseTrade', 'hybrid')->call('startBuilding')
             ->assertSet('stage', 'trade')->assertSet('ir.position.template', 'future_protective_put')->assertSee('Collar (future, put and call)')->assertSee('+ Buy future')->assertDontSee('Iron condor')
             ->call('addLeg', 'sell', 'FUT')->assertSet('ir.position.legs.2.expiry', ['rule' => 'month', 'n' => 0])
-            ->call('toRule')->assertSee('Hybrid (future + options)')->assertSee('Step 3 of 3')
+            ->call('toRule')->call('toExits')->assertSee('Hybrid (future + options)')->assertSee('Step 4 of 4')
             ->call('changeMarket')->assertSet('pickTrade', 'hybrid')->call('chooseTrade', 'options')->call('startBuilding')->assertSet('ir.position.template', 'buy_one')
             ->call('changeMarket')->assertSet('stage', 'market')->assertSet('pickPack', 'nse')->assertSet('pickTrade', 'options')
             ->call('choosePack', 'crypto')->assertSet('pickAsset', 'xau')->assertSet('pickTrade', 'perpetual')->set('pickName', 'Gold candles')
@@ -68,28 +68,41 @@ class StrategyBuilderTest extends TestCase
         $this->assertArrayNotHasKey('position', $b->get('ir'));
     }
 
-    public function test_when_the_trade_starts_reads_as_a_story_with_only_if_checks(): void
+    public function test_when_the_trade_starts_is_one_sentence_screen_with_a_story_and_its_json(): void
     {
         $owner = User::factory()->create(['is_super_admin' => true]);
 
         $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)
+            ->call('choosePack', 'nse')->call('startBuilding')->call('toRule')->assertSet('stage', 'start')
+            ->assertSee('When should the trade start?')->assertSee('Step 3 of 4')->assertSee('+ Add a condition')
+            ->assertSee('Coming soon (6): India VIX')->assertSee('Between two times')->assertSee('Expiry day');
+        $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)
             ->call('choosePack', 'nse')->call('startBuilding')->call('toRule')
-            ->assertSee('When should the trade start?')->assertSee('1 · Start: what fires the trade')->assertSee('2 · Only if (optional)')
-            ->assertSee('India VIX · coming')->assertSee('Expiry day')
-            ->call('addStep', 'rsi')->assertSet('ir.setup.0.params', ['tf' => '1h', 'period' => 14, 'condition' => 'cross_up', 'level' => 50])
-            ->call('addCheck', 'price_vs_ema')->call('addCheck', 'rsi_level')->call('addCheck', 'expiry_day')->call('addCheck', 'nope')
-            ->assertCount('ir.only_if', 3)
+            ->call('startKind', 'time')->assertSet('ir.setup.0.window.from', '09:20')->assertSee('Start</b> at 09:20 IST', false)
+            ->call('setDays', 'tue')->assertSet('ir.days', ['tue'])->call('setDays', 'weekdays')
+            ->call('startKind', 'rsi')->assertSet('ir.setup.0.block', 'rsi')->assertSet('ir.setup.0.params.condition', 'cross_with_direction')->assertSet('ir.direction_from', 's')
+            ->call('startKind', 'time')
+            ->call('addCheck', 'price_vs_ema')->call('addCheck', 'rsi_level')->call('addCheck', 'expiry_day')->call('addCheck', 'price_vs_level')->call('addCheck', 'nope')
+            ->assertCount('ir.only_if', 4)
             ->set('ir.only_if.1.params.level', '55')->assertSet('ir.only_if.1.params.level', 55)
             ->assertSee('the last closed 15M candle is above EMA(20)')
-            ->assertSee('the last closed 1H RSI(14) is above 55')
-            ->assertSee('today is the expiry day (weekly options)');
-        $this->assertSame([], array_values(array_filter(app(IrValidator::class)->validate($b->get('ir')), fn ($e) => str_starts_with($e, 'only_if'))));
+            ->assertSee('1H RSI(14) is above 55')
+            ->call('setJoin', 'any')->assertSet('ir.only_if_join', 'any')->assertSee(', or ')
+            ->call('toggleGuard', 'max_losses')->call('toggleGuard', 'wait_after_stop_min')->call('toggleGuard', 'skip_expiry')
+            ->assertSet('ir.day_limits', ['max_losses' => 2, 'wait_after_stop_min' => 15, 'skip_expiry' => 'week'])
+            ->assertSee('no new start within 15 minutes of a stop-out')
+            ->assertSee('"only_if_join": "any"');
+        $this->assertSame([], app(IrValidator::class)->validate(array_replace($b->get('ir'), [
+            'entry' => ['block' => 'order', 'params' => ['type' => 'close']], 'stop' => ['block' => 'stop', 'params' => ['at' => 'none']],
+            'target' => ['block' => 'target', 'params' => ['kind' => 'none']], 'exit' => [['block' => 'time_exit', 'params' => ['at' => '15:15']]], 'side' => 'long'])));
         $this->assertContains('Only if', array_column(app(\App\Domain\StrategyCompiler\Blocks\IrRenderer::class)->sheet($b->get('ir'))['rules'], 'title'));
-        $b->call('removeCheck', 2)->call('removeCheck', 1)->call('removeCheck', 0);
+        $b->call('removeCheck', 3)->call('removeCheck', 2)->call('removeCheck', 1)->call('removeCheck', 0)->call('toggleGuard', 'skip_expiry')
+            ->call('toExits')->assertSet('stage', 'build')->assertSee('Change the start')->call('toStart')->assertSet('stage', 'start');
         $this->assertArrayNotHasKey('only_if', $b->get('ir'));
 
         $gold = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'crypto')->call('startBuilding')
-            ->assertDontSee('India VIX · coming')->call('addCheck', 'expiry_day');
+            ->assertSet('stage', 'start')->assertSee('Step 2 of 3')->assertDontSee('It is the')->call('toggleGuard', 'skip_expiry')->call('addCheck', 'expiry_day');
+        $this->assertArrayNotHasKey('day_limits', $gold->get('ir'));
         $this->assertContains('only_if[0].block: this market has no options, so it has no expiry day', app(IrValidator::class)->validate($gold->get('ir')));
     }
 
@@ -165,7 +178,7 @@ class StrategyBuilderTest extends TestCase
     {
         $owner = User::factory()->create(['is_super_admin' => true]);
 
-        Livewire::actingAs($owner)->test(StrategyBuilder::class)->assertSee('Start building a strategy')->call('choosePack', 'nse')->call('chooseTrade', 'futures')->call('startBuilding')->assertSee('NSE · NIFTY 50')
+        Livewire::actingAs($owner)->test(StrategyBuilder::class)->assertSee('Start building a strategy')->call('choosePack', 'nse')->call('chooseTrade', 'futures')->call('startBuilding')->assertSet('stage', 'start')->call('toExits')->assertSee('NSE · NIFTY 50')
             ->set('ir.name', 'Traffic light')->set('ir.market', 'nifty')->set('ir.tf', '1m')->set('ir.tz', 'Asia/Kolkata')
             ->call('addStep', 'candle_pair')->assertSet('ir.setup.0.window', ['session' => 'nse_day'])->call('timing', 0, 'window')
             ->set('ir.setup.0.window.from', '09:15')->set('ir.setup.0.window.to', '15:00')
@@ -273,7 +286,7 @@ class StrategyBuilderTest extends TestCase
             ->assertSee('What you trade')->assertSee('NIFTY chart')
             ->call('addStep', 'at_time')->set('ir.setup.0.window', ['session' => 'nse_day'])->set('ir.setup.0.params.after_min', '5')
             ->call('useTemplate', 'short_straddle')
-            ->assertSee('Change the legs')->call('toTrade')->assertSet('stage', 'trade')->assertSee('Short straddle')->assertSee('Open the option chain')->call('toRule')
+            ->assertSee('Change the legs')->call('toTrade')->assertSet('stage', 'trade')->assertSee('Short straddle')->assertSee('Open the option chain')->call('toRule')->call('toExits')
             ->set('ir.entry.params', ['type' => 'close'])->set('ir.stop.params', ['at' => 'none'])->set('ir.target.params', ['kind' => 'none'])
             ->call('addPart', 'exit')->set('ir.exit.0.params.at', '15:15')
             ->call('addPositionExit', 'loss_inr')->set('ir.position.exits.0.value', '4000')

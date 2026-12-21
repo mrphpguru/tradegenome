@@ -23,13 +23,15 @@
 
     @if ($stage === 'market')
         @include('livewire.admin.partials.builder-market')
+    @elseif ($stage === 'start')
+        @include('livewire.admin.partials.builder-start')
     @elseif ($stage === 'trade')
         {{-- one view per market (owner 20 Dec 2026): partials/markets/<pack>.blade.php, same engine and libraries --}}
         @include('livewire.admin.partials.markets.'.(($here['pack']['id'] ?? 'nse') === 'mcx' ? 'mcx' : 'nse'))
     @else
     <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
-            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary-600">{{ $draft ? 'Strategies' : (\App\Livewire\Admin\StrategyBuilder::tradeOf($ir) ? 'Step 3 of 3 · When to open and close it' : 'Step 2 of 2 · The rule') }}</p>
+            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary-600">{{ $draft ? 'Strategies' : (\App\Livewire\Admin\StrategyBuilder::tradeOf($ir) ? 'Step 4 of 4 · When to exit' : 'Step 3 of 3 · When to exit') }}</p>
             <h1 class="mt-1 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">{{ $draft ? 'Change a rule' : 'Build a strategy' }}</h1>
         </div>
         @if ($draft)
@@ -151,24 +153,17 @@
 
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         <div class="min-w-0 space-y-6" :class="tab === 'chart' && 'max-lg:hidden'">
+            @unless ($draft)
+                <div class="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm shadow-sm">
+                    <span class="min-w-0 grow text-slate-700"><b>Start</b> {{ \Illuminate\Support\Str::after($trigger['start'] ?? '', 'Start ') }} @if (($trigger['only_if'] ?? '') !== '') <b>Only if</b> {{ \Illuminate\Support\Str::after($trigger['only_if'], 'Only if ') }}@endif</span>
+                    <button type="button" class="{{ $btn }}" wire:click="toStart">Change the start</button>
+                </div>
+            @endunless
             {{-- Steps --}}
             <section class="{{ $card }}" aria-labelledby="steps-h">
                 <div class="{{ $head }}">
-                    <h2 id="steps-h" class="text-sm font-semibold text-slate-900">When should the trade start?</h2>
-                </div>
-                {{-- the trigger as a short story (Step 3 plan, owner 21 Dec 2026: "every trade is a story") --}}
-                @if ($trigger)
-                    <dl class="mx-5 mt-4 space-y-1.5 rounded-xl bg-slate-50 p-3 text-sm" aria-label="The start in plain words">
-                        <div class="flex gap-2"><dt class="w-16 shrink-0 font-semibold text-slate-900">Start</dt><dd class="min-w-0 text-slate-700">{{ $trigger['start'] !== '' ? \Illuminate\Support\Str::after($trigger['start'], 'Start when ') : 'Add what fires the trade below.' }}</dd></div>
-                        @if ($trigger['only_if'] !== '')
-                            <div class="flex gap-2"><dt class="w-16 shrink-0 font-semibold text-slate-900">Only if</dt><dd class="min-w-0 text-slate-700">{{ \Illuminate\Support\Str::after($trigger['only_if'], 'Only if ') }}</dd></div>
-                        @endif
-                        <div class="flex gap-2"><dt class="w-16 shrink-0 font-semibold text-slate-900">On</dt><dd class="min-w-0 text-slate-700">{{ \Illuminate\Support\Str::after($trigger['guard'], 'On ') }}</dd></div>
-                    </dl>
-                @endif
-                <div class="flex flex-wrap items-baseline justify-between gap-2 px-5 pt-4">
-                    <h3 class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">1 · Start: what fires the trade</h3>
-                    <span class="text-xs text-slate-500">steps in order; each waits for the one before</span>
+                    <h2 id="steps-h" class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Steps</h2>
+                    <span class="text-xs text-slate-500">in order: each step waits for the one before</span>
                 </div>
                 <ol class="divide-y divide-slate-100">
                     @forelse ($setup as $i => $st)
@@ -261,44 +256,6 @@
                         @endforeach
                     </div>
                 @endif
-
-                {{-- 2 · Only if: checks that must all be true when the start fires (each on its own chart) --}}
-                @php $checksIr = $ir['only_if'] ?? []; @endphp
-                <div class="border-t border-slate-100 px-5 pt-4">
-                    <div class="flex flex-wrap items-baseline justify-between gap-2">
-                        <h3 class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">2 · Only if (optional)</h3>
-                        <span class="text-xs text-slate-500">all must be true at the start; if not, it waits for the next start</span>
-                    </div>
-                    <ul class="mt-2 divide-y divide-slate-100">
-                        @foreach ($checksIr as $k => $b)
-                            @php $def = $blocks[$b['block']] ?? null; @endphp
-                            <li class="flex flex-wrap items-end gap-3 py-3" wire:key="check-{{ $k }}-{{ $b['block'] }}">
-                                <p class="w-full text-sm font-semibold text-slate-900">Only if · {{ $def['label'] ?? $b['block'] }}</p>
-                                @foreach ($def['params'] ?? [] as $p => $s)
-                                    @include('livewire.admin.partials.builder-param', ['path' => "ir.only_if.$k.params.$p", 'opts' => []])
-                                @endforeach
-                                <button type="button" class="{{ $iconBtn }}" wire:click="removeCheck({{ $k }})" aria-label="Remove this check">✕</button>
-                            </li>
-                        @endforeach
-                    </ul>
-                    @if (count($checksIr) < 6)
-                        <div class="flex flex-wrap items-center gap-2 py-3">
-                            <span class="text-sm text-slate-600">+ Only if:</span>
-                            @foreach ($checkBlocks as $name => $b)
-                                <button type="button" class="{{ $btn }}" wire:click="addCheck('{{ $name }}')">{{ $b['label'] }}</button>
-                            @endforeach
-                            @if ($optionsUnderlying)
-                                <span class="inline-flex min-h-9 items-center rounded-xl border border-dashed border-slate-200 px-3 text-sm text-slate-400" title="India VIX is not collected yet; it comes once the feed stores it">India VIX · coming</span>
-                            @endif
-                        </div>
-                    @endif
-                </div>
-
-                {{-- 3 · Guard rails: the days, trades a day and loss limits (set under Market and time) --}}
-                <div class="border-t border-slate-100 px-5 py-4">
-                    <h3 class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">3 · Guard rails</h3>
-                    <p class="mt-1 text-sm text-slate-600">Days, trades a day and the loss limits are set under <a href="#mk-h" class="underline decoration-dotted underline-offset-4">Market and time</a>.</p>
-                </div>
             </section>
 
             {{-- What you trade: the chart or option legs (multi-leg plan M2, mockup 119) --}}

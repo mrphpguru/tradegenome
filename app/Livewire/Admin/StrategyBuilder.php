@@ -155,14 +155,122 @@ class StrategyBuilder extends Component
             $this->tradeChart();
         }
         $this->normalize();
-        $this->stage = in_array($this->pickTrade, ['options', 'hybrid'], true) ? 'trade' : 'build';
+        $this->stage = in_array($this->pickTrade, ['options', 'hybrid'], true) ? 'trade' : 'start';
     }
 
-    /** Step 2 (what you trade) → step 3 (when to open and close it), and back. */
+    /** What you trade → when should the trade start (mockup 120, owner 21 Dec 2026). */
     public function toRule(): void
     {
         $this->normalize();
+        $this->stage = 'start';
+    }
+
+    public function toStart(): void
+    {
+        $this->stage = 'start';
+    }
+
+    /** When should the trade start → when to exit (the rule page). */
+    public function toExits(): void
+    {
+        $this->normalize();
         $this->stage = 'build';
+    }
+
+    /**
+     * The Start of mockup 120: 'time' (at a clock time), 'indicator' (an EMA or RSI cross), else 'custom' (steps made on
+     * the rule page or read from a video, shown as words and kept).
+     */
+    public static function startOf(array $ir): string
+    {
+        $setup = $ir['setup'] ?? [];
+        if (count($setup) !== 1) {
+            return $setup === [] ? 'none' : 'custom';
+        }
+        $s = $setup[0];
+
+        return match (true) {
+            $s['block'] === 'at_time' && isset($s['window']['from']) && (int) ($s['params']['after_min'] ?? 0) === 0 => 'time',
+            in_array($s['block'], ['ema', 'rsi'], true) && empty($s['params']['patterns']) && empty($s['params']['min_away_atr']) && empty($s['params']['cross_bars']) => 'indicator',
+            default => 'custom',
+        };
+    }
+
+    /** One tap on a Start tile: the start becomes that one simple step (the earlier steps are replaced). */
+    public function startKind(string $kind): void
+    {
+        $vocabulary = app(Vocabulary::class);
+        $tf = $this->ir['tf'] ?? '15m';
+        $nse = ($this->ir['tz'] ?? '') === 'Asia/Kolkata';
+        if ($kind === 'time') {
+            $this->ir['setup'] = [['id' => 't', 'block' => 'at_time', 'window' => ['from' => $nse ? '09:20' : '08:00', 'to' => '23:59'],
+                'params' => ['after_min' => 0, 'tf' => in_array($tf, ['1m', '3m', '5m', '15m'], true) ? $tf : '5m']]];
+            $this->ir['direction_from'] = null;
+        } elseif ($kind === 'indicator' || in_array($kind, ['ema', 'rsi'], true)) {
+            $block = $kind === 'rsi' ? 'rsi' : 'ema';
+            $params = $this->defaults($vocabulary->block($block));
+            $params['tf'] = $tf;
+            $params += ['period' => 20];
+            $params['condition'] = 'cross_with_direction';
+            $day = SessionCatalog::namedWindows($this->ir['market'] ?? null)[0]['id'] ?? null;
+            $this->ir['setup'] = [['id' => 's', 'block' => $block, 'window' => $nse && $day ? ['session' => $day] : ['from' => '00:00', 'to' => '23:59'], 'params' => $params]];
+            $this->ir['direction_from'] = 's';
+        } else {
+            return;
+        }
+        $this->normalize();
+    }
+
+    /** The days pill: a preset (Mon–Fri, every day) or one weekday. */
+    public function setDays(string $preset): void
+    {
+        $this->ir['days'] = match ($preset) {
+            'weekdays' => ['mon', 'tue', 'wed', 'thu', 'fri'],
+            'all' => self::DAYS,
+            default => in_array($preset, self::DAYS, true) ? [$preset] : ($this->ir['days'] ?? ['mon', 'tue', 'wed', 'thu', 'fri']),
+        };
+    }
+
+    public function setJoin(string $join): void
+    {
+        if ($join === 'any') {
+            $this->ir['only_if_join'] = 'any';
+        } else {
+            unset($this->ir['only_if_join']);
+        }
+    }
+
+    /** A "Don't trade when" switch: on with its usual number, or off. */
+    public function toggleGuard(string $key): void
+    {
+        $on = ['max_losses' => 2, 'wait_after_stop_min' => 15, 'skip_expiry' => 'week'];
+        if (! array_key_exists($key, $on)) {
+            return;
+        }
+        if (isset($this->ir['day_limits'][$key])) {
+            unset($this->ir['day_limits'][$key]);
+        } elseif ($key !== 'skip_expiry' || OptionCatalog::underlyingOfMarket($this->ir['market'] ?? null) !== null) {
+            $this->ir['day_limits'][$key] = $on[$key];
+        }
+        $this->normalize();
+    }
+
+    /**
+     * A block's words as a sentence of text and settings (mockup 120: "[15m] close is [above] [EMA 20]"): the
+     * template's optional parts and its "Label: " are left out; each {setting} becomes a pill.
+     *
+     * @return list<array{text?: string, param?: string}>
+     */
+    public static function sentence(array $def): array
+    {
+        $tpl = preg_replace('/\{\w+\?[^{}]*(?:\{\w+\}[^{}]*)*\}/', '', (string) ($def['short'] ?? $def['words']));
+        $tpl = preg_replace('/^'.preg_quote((string) $def['label'], '/').':\s*/', '', $tpl);
+        $out = [];
+        foreach (preg_split('/(\{\w+\})/', $tpl, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY) as $part) {
+            $out[] = preg_match('/^\{(\w+)\}$/', $part, $m) && isset($def['params'][$m[1]]) ? ['param' => $m[1]] : ['text' => $part];
+        }
+
+        return $out;
     }
 
     public function toTrade(): void
@@ -575,6 +683,10 @@ class StrategyBuilder extends Component
             'checkBlocks' => array_filter($blocks, fn ($b, $k) => $b['role'] === 'only_if'
                 && ($k !== 'expiry_day' || OptionCatalog::underlyingOfMarket($this->ir['market'] ?? null) !== null), ARRAY_FILTER_USE_BOTH),
             'trigger' => $trigger,
+            'levelOptions' => LevelRegistry::options($this->ir['market'] ?? null, false, []),
+            'ruleJson' => json_encode(array_intersect_key($this->ir, array_flip(['market', 'tf', 'tz', 'days', 'max_trades_per_day', 'day_limits', 'side',
+                'direction_from', 'setup', 'only_if_join', 'only_if'])), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+            'checkExamples' => $this->examples($blocks, $renderer),
             'markets' => array_map(fn ($m) => $m[0], QueueTestRun::MARKETS),
             'timeframes' => $vocabulary->timeframes(),
             'days' => self::DAYS,
@@ -598,6 +710,23 @@ class StrategyBuilder extends Component
             'packTfs' => MarketPacks::timeframes(),
             'here' => MarketPacks::ofMarket($this->ir['market'] ?? null),
         ]);
+    }
+
+    /** "1H RSI(14) is above 45": each check's words with its usual settings (the picker's second tap). */
+    private function examples(array $blocks, IrRenderer $renderer): array
+    {
+        $out = [];
+        foreach ($blocks as $k => $def) {
+            if ($def['role'] === 'only_if') {
+                try {
+                    $out[$k] = $renderer->words(['block' => $k, 'params' => $this->defaults($def)], $this->ir);
+                } catch (Throwable) {
+                    $out[$k] = '';
+                }
+            }
+        }
+
+        return $out;
     }
 
     /**
@@ -708,7 +837,7 @@ class StrategyBuilder extends Component
         $ir['max_trades_per_day'] = is_numeric($ir['max_trades_per_day'] ?? null) ? (int) $ir['max_trades_per_day'] : 1;
         $ir['days'] = array_values(array_intersect(self::DAYS, (array) ($ir['days'] ?? [])));
         $day = [];
-        foreach (['max_losses', 'max_consecutive_losses'] as $k) {
+        foreach (['max_losses', 'max_consecutive_losses', 'wait_after_stop_min'] as $k) {
             $v = $ir['day_limits'][$k] ?? null;
             if ($v !== null && $v !== '') {
                 $day[$k] = is_numeric($v) ? (int) $v : $v;
@@ -717,6 +846,9 @@ class StrategyBuilder extends Component
         $after = array_filter((array) ($ir['day_limits']['after_losses'] ?? []), fn ($v) => $v !== null && $v !== '');
         if ($after !== []) {
             $day['after_losses'] = array_map(fn ($v) => is_numeric($v) ? (int) $v : $v, $after);
+        }
+        if (in_array($ir['day_limits']['skip_expiry'] ?? null, ['week', 'month'], true)) {
+            $day['skip_expiry'] = $ir['day_limits']['skip_expiry'];
         }
         if ($day === []) {
             unset($ir['day_limits']);
