@@ -157,45 +157,79 @@ function pickLabel(dlg) {
     dlg.querySelectorAll('button[data-leg]').forEach((b) => b.setAttribute('aria-pressed', String(picked.has(b.dataset.leg))));
 }
 
+let chainTab = 0;
+
+function chainTabs() {
+    const d = state.data;
+    if (d?.chains?.length) return d.chains;
+    return d ? [{ rule: d.chain_expiry_rule || { rule: 'week', n: 0 }, words: '', expiry: d.chain_expiry, future: d.future, rows: d.chain }] : [];
+}
+
+function tabBar(dlg) {
+    const tabs = chainTabs();
+    const bar = dlg.querySelector('[data-chain-tabs]');
+    bar.replaceChildren(...tabs.map((x, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.dataset.chainTab = String(i);
+        b.setAttribute('aria-pressed', String(i === chainTab));
+        const n = [...picked.values()].filter((p) => p.ex === `${x.rule.rule}|${x.rule.n || 0}`).length;
+        b.textContent = new Date(`${x.expiry}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) + (n ? ` · ${n}` : '');
+        b.title = x.words;
+        return b;
+    }));
+    bar.hidden = tabs.length < 2;
+}
+
+function chainTable(dlg) {
+    const d = state.data;
+    const t = dlg.querySelector('[data-chain-table]');
+    const tabs = chainTabs();
+    const c = tabs[Math.min(chainTab, tabs.length - 1)];
+    tabBar(dlg);
+    if (!c) {
+        t.innerHTML = '<tbody><tr><td>No stored chain yet: add a leg first.</td></tr></tbody>';
+        return;
+    }
+    const ex = `${c.rule.rule}|${c.rule.n || 0}`;
+    t.innerHTML = '<thead><tr><th>Call OI</th><th colspan="2">Call</th><th>IV</th><th>Δ</th><th>Bid / Ask</th><th>Strike</th><th>Bid / Ask</th><th>Δ</th><th>IV</th><th colspan="2">Put</th><th>Put OI</th></tr></thead>';
+    const maxOi = Math.max(1, ...c.rows.flatMap((r) => [r.CE?.oi || 0, r.PE?.oi || 0]));
+    const lakh = (v) => (v >= 1e5 ? `${num(v / 1e5, 1)} L` : num(v));
+    const oiBar = (q, side) => {
+        const v = q?.oi || 0;
+        const w = Math.round((v / maxOi) * 100);
+        return `<td class="oi oi-${side}" title="${v ? num(v) : 'no OI stored'}"><span class="bar" style="width:${w}%"></span><span class="v">${v ? lakh(v) : '—'}</span></td>`;
+    };
+    const day = new Date(`${c.expiry}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+    const tb = document.createElement('tbody');
+    const fr = document.createElement('tr');
+    fr.className = 'fut';
+    fr.innerHTML = `<td></td><td colspan="2"><button type="button" class="b" data-leg="buy|FUT|0|month|0" data-label="Buy future" aria-label="Buy the future">B</button> <button type="button" class="s" data-leg="sell|FUT|0|month|0" data-label="Sell future" aria-label="Sell the future">S</button></td><td colspan="7" class="k">Future ${c.future || d.future ? num(c.future || d.future, 2) : ''}</td><td colspan="2"></td><td></td>`;
+    tb.appendChild(fr);
+    const px = (q) => (q && (q.bid || q.ask) ? `${q.bid ? num(q.bid, 2) : '—'}<br>${q.ask ? num(q.ask, 2) : '—'}` : q && q.ltp ? num(q.ltp, 2) : '—');
+    const iv = (q) => (q && q.iv ? num(q.iv * 100, 1) : '—');
+    const dl = (q) => (q && q.delta != null ? num(q.delta, 2) : '—');
+    for (const r of c.rows) {
+        const tr = document.createElement('tr');
+        if (r.n === 0) tr.className = 'atm';
+        const btn = (side, kind) => {
+            const word = `${side === 'buy' ? 'Buy' : 'Sell'} ${num(r.k)} ${kind} ${day}`;
+            return `<button type="button" class="${side === 'buy' ? 'b' : 's'}" data-leg="${side}|${kind}|${r.n}|${ex}" data-label="${word}" aria-pressed="false" aria-label="${word}">${side === 'buy' ? 'B' : 'S'}</button>`;
+        };
+        tr.innerHTML = `${oiBar(r.CE, 'ce')}<td>${btn('buy', 'CE')}</td><td>${btn('sell', 'CE')}</td><td class="g">${iv(r.CE)}</td><td class="g">${dl(r.CE)}</td><td>${px(r.CE)}</td><td class="k">${num(r.k)}</td><td>${px(r.PE)}</td><td class="g">${dl(r.PE)}</td><td class="g">${iv(r.PE)}</td><td>${btn('buy', 'PE')}</td><td>${btn('sell', 'PE')}</td>${oiBar(r.PE, 'pe')}`;
+        tb.appendChild(tr);
+    }
+    t.appendChild(tb);
+    pickLabel(dlg);
+}
+
 function chain() {
     const h = host();
-    const d = state.data;
     const dlg = h?.querySelector('[data-pay-chain]');
     if (!dlg) return;
     picked.clear();
-    const t = dlg.querySelector('[data-chain-table]');
-    if (!d) {
-        t.innerHTML = '<tbody><tr><td>No stored chain yet: add a leg first.</td></tr></tbody>';
-    } else {
-        t.innerHTML = '<thead><tr><th>Call OI</th><th colspan="2">Call</th><th>IV</th><th>Δ</th><th>Bid / Ask</th><th>Strike</th><th>Bid / Ask</th><th>Δ</th><th>IV</th><th colspan="2">Put</th><th>Put OI</th></tr></thead>';
-        const maxOi = Math.max(1, ...d.chain.flatMap((r) => [r.CE?.oi || 0, r.PE?.oi || 0]));
-        const lakh = (v) => (v >= 1e5 ? `${num(v / 1e5, 1)} L` : num(v));
-        const oiBar = (q, side) => {
-            const v = q?.oi || 0;
-            const w = Math.round((v / maxOi) * 100);
-            return `<td class="oi oi-${side}" title="${v ? num(v) : 'no OI stored'}"><span class="bar" style="width:${w}%"></span><span class="v">${v ? lakh(v) : '—'}</span></td>`;
-        };
-        const tb = document.createElement('tbody');
-        const fr = document.createElement('tr');
-        fr.className = 'fut';
-        fr.innerHTML = `<td></td><td colspan="2"><button type="button" class="b" data-leg="buy|FUT|0" data-label="Buy future" aria-label="Buy the future">B</button> <button type="button" class="s" data-leg="sell|FUT|0" data-label="Sell future" aria-label="Sell the future">S</button></td><td></td><td colspan="7" class="k">Future ${d.future ? num(d.future, 2) : ''}</td><td colspan="2"></td><td></td>`;
-        tb.appendChild(fr);
-        const px = (q) => (q && (q.bid || q.ask) ? `${q.bid ? num(q.bid, 2) : '—'}<br>${q.ask ? num(q.ask, 2) : '—'}` : q && q.ltp ? num(q.ltp, 2) : '—');
-        const iv = (q) => (q && q.iv ? num(q.iv * 100, 1) : '—');
-        const dl = (q) => (q && q.delta != null ? num(q.delta, 2) : '—');
-        for (const r of d.chain) {
-            const tr = document.createElement('tr');
-            if (r.n === 0) tr.className = 'atm';
-            const btn = (side, kind) => {
-                const word = `${side === 'buy' ? 'Buy' : 'Sell'} ${num(r.k)} ${kind}`;
-                return `<button type="button" class="${side === 'buy' ? 'b' : 's'}" data-leg="${side}|${kind}|${r.n}" data-label="${word}" aria-pressed="false" aria-label="${word}">${side === 'buy' ? 'B' : 'S'}</button>`;
-            };
-            tr.innerHTML = `${oiBar(r.CE, 'ce')}<td>${btn('buy', 'CE')}</td><td>${btn('sell', 'CE')}</td><td class="g">${iv(r.CE)}</td><td class="g">${dl(r.CE)}</td><td>${px(r.CE)}</td><td class="k">${num(r.k)}</td><td>${px(r.PE)}</td><td class="g">${dl(r.PE)}</td><td class="g">${iv(r.PE)}</td><td>${btn('buy', 'PE')}</td><td>${btn('sell', 'PE')}</td>${oiBar(r.PE, 'pe')}`;
-            tb.appendChild(tr);
-        }
-        t.appendChild(tb);
-    }
-    pickLabel(dlg);
+    chainTab = 0;
+    chainTable(dlg);
     dlg.showModal();
     dlg.querySelector('tr.atm td.k')?.scrollIntoView({ block: 'center', inline: 'center' });
 }
@@ -218,12 +252,13 @@ function wire() {
     const dlg = h.querySelector('[data-pay-chain]');
     dlg.addEventListener('click', (e) => {
         if (e.target === dlg || e.target.closest('[data-close]')) { dlg.close(); return; }
-        if (e.target.closest('[data-chain-clear]')) { picked.clear(); pickLabel(dlg); return; }
+        if (e.target.closest('[data-chain-clear]')) { picked.clear(); tabBar(dlg); pickLabel(dlg); return; }
+        const tab = e.target.closest('button[data-chain-tab]');
+        if (tab) { chainTab = Number(tab.dataset.chainTab); chainTable(dlg); dlg.querySelector('tr.atm td.k')?.scrollIntoView({ block: 'center', inline: 'center' }); return; }
         if (e.target.closest('[data-chain-add]')) {
-            const ex = state.data?.chain_expiry_rule || { rule: 'week', n: 0 };
             const legs = [...picked.keys()].map((key) => {
-                const [side, kind, n] = key.split('|');
-                return { side, kind, n: Number(n), expiry: ex.rule, en: Number(ex.n || 0) };
+                const [side, kind, n, rule, en] = key.split('|');
+                return { side, kind, n: Number(n), expiry: rule || 'week', en: Number(en || 0) };
             });
             if (legs.length) window.Livewire?.dispatch('builder-add-legs', { legs });
             picked.clear();
@@ -233,10 +268,11 @@ function wire() {
         const b = e.target.closest('button[data-leg]');
         if (!b) return;
         const key = b.dataset.leg;
-        const [side, kind, n] = key.split('|');
-        const other = `${side === 'buy' ? 'sell' : 'buy'}|${kind}|${n}`;
+        const [side, ...rest] = key.split('|');
+        const other = [side === 'buy' ? 'sell' : 'buy', ...rest].join('|');
         if (picked.has(key)) picked.delete(key);
-        else { picked.delete(other); picked.set(key, { label: b.dataset.label }); }
+        else { picked.delete(other); picked.set(key, { label: b.dataset.label, ex: rest.slice(2).join('|') }); }
+        tabBar(dlg);
         pickLabel(dlg);
     });
     new ResizeObserver(() => render()).observe(h.querySelector('[data-pay-chart]'));

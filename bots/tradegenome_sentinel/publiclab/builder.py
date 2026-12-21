@@ -226,7 +226,42 @@ def legs(ir: dict, now_ms: int | None = None, chain=None) -> dict:
     out.update({"spot": spot, "atm": atm, "chain_expiry": first["expiry"], "chain_expiry_rule": (pos["legs"][0].get("expiry") or {}),
                 "chain": [{"k": k, "n": int(round((k - atm) / und["strike_step"])), "CE": _est(snap.chain[k].get("CE"), spot, k, t_atm, True),
                            "PE": _est(snap.chain[k].get("PE"), spot, k, t_atm, False)} for k in ks]})
+    out["chains"] = _chains(und, src, at)
     return out
+
+
+def _chains(und: dict, src, at: int) -> list[dict]:
+    """The chain of every expiry a leg's rule can pick today (owner 21 Dec 2026: "bring expiry selection on option chain,
+    buy / sell from multiple expiry"): one tab each, labelled by its rule (this week, next month …), rows around that
+    expiry's own ATM with IV, delta and OI. Each B / S becomes a leg with that expiry RULE, so it works on any day."""
+    from datetime import date
+    from bots.tradegenome_sentinel.options import catalog, expiries, history, position
+    day = history.ist_day(at)
+    listed = src.expiries(day)
+    seen, out = set(), []
+    for er in catalog.rules()["expiries"]:
+        if er.get("status") != "built" or er["id"] not in und.get("expiry_kinds", []):
+            continue
+        for n in range(len(er.get("words") or [])):
+            exp = expiries.resolve({"rule": er["id"], "n": n}, listed, day)
+            if exp is None or exp in seen:
+                continue
+            snap = src.snapshot(at, exp)
+            if snap is None or not snap.chain:
+                continue
+            seen.add(exp)
+            t = max(history.expiry_ms(exp) - at, 60_000) / (365 * 86_400_000)
+            f = position._atm_price(und, snap, t)
+            if not f:
+                continue
+            step = und["strike_step"]
+            atm = round(f / step) * step
+            ks = sorted(k for k in snap.chain if abs(k - atm) <= 12 * step)
+            out.append({"rule": {"rule": er["id"], "n": n}, "words": catalog.expiry_words({"rule": er["id"], "n": n}), "expiry": exp.isoformat(),
+                        "days": round(t * 365, 3), "future": snap.future, "atm": atm,
+                        "rows": [{"k": k, "n": int(round((k - atm) / step)), "CE": _est(snap.chain[k].get("CE"), f, k, t, True),
+                                  "PE": _est(snap.chain[k].get("PE"), f, k, t, False)} for k in ks]})
+    return sorted(out, key=lambda c: c["expiry"])[:8]
 
 
 # ---- the loop ----------------------------------------------------------------------------------------------------------

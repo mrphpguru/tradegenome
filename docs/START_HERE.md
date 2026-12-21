@@ -85,6 +85,7 @@ Use these, never a copy (SC-1 R19):
   the chart viewers still run the pre-deploy code; their next restart loads the new option library + engine fix f48f9cbd.
 - Still to build: RSI 52/32 parity as a v2 rule (needs an RSI mark + roll rules), replay a day, paper with legs, Story legs,
   roll / adjust, AI drafts writing legs.
+Expiry tabs (owner 21 Dec): `publiclab/builder.legs` also returns `chains` (one per built expiry rule of the underlying, deduped by date, max 8); the chain pop-up shows them as tabs and picks can span expiries (each leg keeps its own expiry rule, e.g. week:0 + week:1 + month:0 = calendar spreads).
 
 ### Earlier: plan (20 Dec 2026)
 Owner paused the single-leg items and asked for a multi-leg plan: ONE builder with a "What you trade" part (legs), the
