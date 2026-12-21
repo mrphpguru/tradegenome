@@ -151,7 +151,10 @@ def preview(ir: dict, now_ms: int | None = None, minutes_of=None, chain=None) ->
     minutes = (minutes_of or bench.load_minutes)(mk, since - WARM_DAYS * DAY_MS, now_ms)
     if not minutes:
         return {"ok": False, "why": f"No {mk} candles in the last {DAYS} days."}
-    rows = ir_eval.past_ir(ir, minutes, since_ms=since, positions=opts)["setups"]
+    if opts:
+        from bots.tradegenome_sentinel.options import position
+        chain = chain or position.chain_for(ir)
+    rows = ir_eval.past_ir(ir, minutes, since_ms=since, positions=opts, expiries=getattr(chain, "expiries", None) if opts else None)["setups"]
     if opts:
         return preview_legs(ir, rows, minutes, mk, chain)
     trades = bench.priced(rows, mk)

@@ -86,6 +86,7 @@ Use these, never a copy (SC-1 R19):
 - Still to build: RSI 52/32 parity as a v2 rule (needs an RSI mark + roll rules), replay a day, paper with legs, Story legs,
   roll / adjust, AI drafts writing legs.
 Expiry tabs (owner 21 Dec): `publiclab/builder.legs` also returns `chains` (one per built expiry rule of the underlying, deduped by date, max 8); the chain pop-up shows them as tabs and picks can span expiries (each leg keeps its own expiry rule, e.g. week:0 + week:1 + month:0 = calendar spreads).
+When should the trade start? (Step 3 plan, owner 21 Dec, "every trade is a story"): Start (the steps, now incl. an `rsi` step, Wilder RSI from marks/indicators) + Only if (`ir.only_if[]`, role `only_if` blocks in contracts/strategy_vocabulary.json: `price_vs_ema`, `ema_pair`, `rsi_level`, `expiry_day`; each on the last closed candle of its own timeframe; a failed check waits for the next start that day, `ir_eval.run_day`) + Guard rails (days / trades a day / loss limits). `IrRenderer::trigger` writes the Start / Only if / On story at the top of the card. `expiry_day` needs the chain's expiry list, so only the option tests run it. India VIX shows as "coming" (not collected). NSE first steps default to the NSE trading day session. Not built yet: more checks from the catalogue (VWAP, Supertrend, MACD, opening range, gap, PCR / OI, news days).
 
 ### Earlier: plan (20 Dec 2026)
 Owner paused the single-leg items and asked for a multi-leg plan: ONE builder with a "What you trade" part (legs), the

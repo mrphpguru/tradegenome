@@ -321,7 +321,7 @@ class RuleBlocksTest extends TestCase
         $words = (new IrRenderer(new Vocabulary))->text($straddle);
         $this->assertStringContainsString('no direction needed: each leg keeps its own type', $words);
         $this->assertStringContainsString("Entry: At the signal candle's close\n", $words);
-        $this->assertStringContainsString('At a time: 5 minutes after NSE trading day', $words);
+        $this->assertStringContainsString('At a time: 5 minutes after the start of NSE trading day', $words);
 
         $chart = self::asiaSweep();
         $chart['stop']['params']['at'] = 'none';

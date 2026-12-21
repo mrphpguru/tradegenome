@@ -337,10 +337,14 @@ class StrategyBuilder extends Component
             return;
         }
         $step = ['id' => $this->nextId(), 'block' => $block, 'params' => $this->defaults($def)];
+        // a first step looks for its candle between times: the market's own trading day where it has one (NSE), else 08:00–09:00
+        $first = (MarketPacks::ofMarket($this->ir['market'] ?? null)['pack']['id'] ?? null) === 'nse'
+            && ($day = SessionCatalog::namedWindows($this->ir['market'] ?? null)[0]['id'] ?? null) !== null
+            ? ['session' => $day] : ['from' => '08:00', 'to' => '09:00'];
         if ($def['needs_window'] ?? false) {
-            $step += ($def['kind'] === 'event' && $this->ir['setup'] !== []) ? ['within_bars' => 3] : ['window' => ['from' => '08:00', 'to' => '09:00']];
+            $step += ($def['kind'] === 'event' && $this->ir['setup'] !== []) ? ['within_bars' => 3] : ['window' => $first];
         } elseif ($def['kind'] === 'event' && $this->ir['setup'] === []) {
-            $step['window'] = ['from' => '08:00', 'to' => '09:00'];  // a first step looks for its candle between times
+            $step['window'] = $first;
         }
         $this->ir['setup'][] = $step;
         if (($this->ir['direction_from'] ?? null) === null && in_array('direction', $def['outputs'], true)) {
@@ -389,6 +393,27 @@ class StrategyBuilder extends Component
             'session' => $step['window'] = ['session' => SessionCatalog::namedWindows($this->ir['market'] ?? null)[0]['id'] ?? 'asia'],
             default => null,  // 'before': checked on the candle that finished the step before (EMA)
         };
+    }
+
+    /** One "Only if" check (Step 3 plan, owner 21 Dec 2026), true when the start fires, else the rule waits. */
+    public function addCheck(string $block, Vocabulary $vocabulary): void
+    {
+        $def = $vocabulary->block($block);
+        if ($def === null || $def['role'] !== 'only_if' || count($this->ir['only_if'] ?? []) >= 6) {
+            return;
+        }
+        $this->ir['only_if'][] = ['block' => $block, 'params' => $this->defaults($def)];
+        $this->normalize();
+    }
+
+    public function removeCheck(int $i): void
+    {
+        if (isset($this->ir['only_if'][$i])) {
+            array_splice($this->ir['only_if'], $i, 1);
+            if ($this->ir['only_if'] === []) {
+                unset($this->ir['only_if']);
+            }
+        }
     }
 
     public function addPart(string $part, Vocabulary $vocabulary): void
@@ -537,14 +562,19 @@ class StrategyBuilder extends Component
         $errors = $validator->validate($this->ir);
         try {
             $lines = $renderer->lines($this->ir);
+            $trigger = $renderer->trigger($this->ir);
         } catch (Throwable) {
             $lines = [];
+            $trigger = null;
         }
         $blocks = $vocabulary->all()['blocks'];
 
         return view('livewire.admin.strategy-builder', [
             'blocks' => $blocks,
             'setupBlocks' => array_filter($blocks, fn ($b) => $b['role'] === 'setup'),
+            'checkBlocks' => array_filter($blocks, fn ($b, $k) => $b['role'] === 'only_if'
+                && ($k !== 'expiry_day' || OptionCatalog::underlyingOfMarket($this->ir['market'] ?? null) !== null), ARRAY_FILTER_USE_BOTH),
+            'trigger' => $trigger,
             'markets' => array_map(fn ($m) => $m[0], QueueTestRun::MARKETS),
             'timeframes' => $vocabulary->timeframes(),
             'days' => self::DAYS,
@@ -714,6 +744,9 @@ class StrategyBuilder extends Component
             $step['params'] = $this->cast($vocabulary->block($step['block']) ?? ['params' => []], $step['params'] ?? [], $step['block']);
         }
         unset($step);
+        foreach ($ir['only_if'] ?? [] as $k => $b) {
+            $ir['only_if'][$k]['params'] = $this->cast($vocabulary->block($b['block']) ?? ['params' => []], $b['params'] ?? [], $b['block']);
+        }
         foreach (['entry', 'stop', 'target'] as $part) {
             $ir[$part]['params'] = $this->cast($vocabulary->block($ir[$part]['block']) ?? ['params' => []], $ir[$part]['params'] ?? [], $ir[$part]['block']);
         }

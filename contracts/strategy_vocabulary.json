@@ -330,6 +330,60 @@
         "candle"
       ]
     },
+    "rsi": {
+      "role": "setup",
+      "kind": "event",
+      "label": "RSI",
+      "needs_window": false,
+      "words": "RSI: the {tf} RSI({period}) {condition} {level}",
+      "params": {
+        "tf": {
+          "type": "timeframe",
+          "default": "1h"
+        },
+        "period": {
+          "type": "int",
+          "min": 2,
+          "max": 100,
+          "default": 14,
+          "required": true,
+          "unit": "candles"
+        },
+        "condition": {
+          "type": "enum",
+          "values": [
+            "above",
+            "below",
+            "cross_up",
+            "cross_down",
+            "with_direction",
+            "cross_with_direction"
+          ],
+          "default": "cross_up",
+          "required": true,
+          "words": {
+            "above": "closes above",
+            "below": "closes below",
+            "cross_up": "crosses up through",
+            "cross_down": "crosses down through",
+            "with_direction": "closes on the trade's side of (buys above it, sells below 100 minus it)",
+            "cross_with_direction": "crosses, in the trade direction, through (sells: 100 minus it)"
+          }
+        },
+        "level": {
+          "type": "number",
+          "min": 1,
+          "max": 99,
+          "default": 50,
+          "required": true
+        }
+      },
+      "outputs": [
+        "direction",
+        "candle"
+      ],
+      "note": "Wilder RSI from the Mark Library (marks/indicators.rsi). Checked on closed candles of its own timeframe."
+    },
     "candle": {
       "role": "setup",
       "kind": "event",
@@ -424,12 +478,24 @@
       "kind": "event",
       "label": "At a time",
       "needs_window": true,
-      "words": "At a time: {after_min} minutes after {window} begins (the {tf} candle then closing)",
+      "words": "At a time: {after_min?{after_min} minutes after }the start of {window} (when the {tf} candle closes)",
       "params": {
-        "after_min": {"type": "int", "min": 0, "max": 600, "default": 0, "unit": "minutes"},
-        "tf": {"type": "timeframe", "default": "5m"}
+        "after_min": {
+          "type": "int",
+          "min": 0,
+          "max": 600,
+          "default": 0,
+          "unit": "minutes"
+        },
+        "tf": {
+          "type": "timeframe",
+          "default": "5m"
+        }
       },
-      "outputs": ["high", "low"],
+      "outputs": [
+        "high",
+        "low"
+      ],
       "note": "opens a trade at a clock moment each rule day (multi-leg plan, owner 20 Dec 2026: the 09:20 short straddle); the window comes from the session catalog (SC-1 R17); gives no direction: the rule's side, or legs that do not follow the signal"
     },
     "marks": {
@@ -636,8 +702,177 @@
         }
       },
       "outputs": []
+    },
+    "price_vs_ema": {
+      "role": "only_if",
+      "kind": "filter",
+      "label": "Price and an EMA",
+      "needs_window": false,
+      "words": "the last closed {tf} candle is {side} EMA({period})",
+      "params": {
+        "tf": {
+          "type": "timeframe",
+          "default": "15m"
+        },
+        "side": {
+          "type": "enum",
+          "values": [
+            "above",
+            "below",
+            "with_direction"
+          ],
+          "default": "above",
+          "required": true,
+          "words": {
+            "above": "above",
+            "below": "below",
+            "with_direction": "on the trade's side of"
+          }
+        },
+        "period": {
+          "type": "int",
+          "min": 2,
+          "max": 500,
+          "default": 20,
+          "required": true,
+          "unit": "candles"
+        }
+      },
+      "outputs": [],
+      "note": "Only if: checked when the start fires, on the last closed candle of its own timeframe."
+    },
+    "ema_pair": {
+      "role": "only_if",
+      "kind": "filter",
+      "label": "Fast EMA and slow EMA",
+      "needs_window": false,
+      "words": "on {tf} candles EMA({fast}) is {side} EMA({slow})",
+      "params": {
+        "tf": {
+          "type": "timeframe",
+          "default": "15m"
+        },
+        "fast": {
+          "type": "int",
+          "min": 2,
+          "max": 500,
+          "default": 9,
+          "required": true,
+          "unit": "candles"
+        },
+        "side": {
+          "type": "enum",
+          "values": [
+            "above",
+            "below",
+            "with_direction"
+          ],
+          "default": "above",
+          "required": true,
+          "words": {
+            "above": "above",
+            "below": "below",
+            "with_direction": "on the trade's side of"
+          }
+        },
+        "slow": {
+          "type": "int",
+          "min": 3,
+          "max": 500,
+          "default": 21,
+          "required": true,
+          "unit": "candles"
+        }
+      },
+      "outputs": [],
+      "note": "Only if: fast and slow EMA of the last closed candle of its own timeframe."
+    },
+    "rsi_level": {
+      "role": "only_if",
+      "kind": "filter",
+      "label": "RSI level",
+      "needs_window": false,
+      "words": "the last closed {tf} RSI({period}) is {side} {level}",
+      "params": {
+        "tf": {
+          "type": "timeframe",
+          "default": "1h"
+        },
+        "period": {
+          "type": "int",
+          "min": 2,
+          "max": 100,
+          "default": 14,
+          "required": true,
+          "unit": "candles"
+        },
+        "side": {
+          "type": "enum",
+          "values": [
+            "above",
+            "below",
+            "with_direction"
+          ],
+          "default": "above",
+          "required": true,
+          "words": {
+            "above": "above",
+            "below": "below",
+            "with_direction": "on the trade's side of (sells: below 100 minus)"
+          }
+        },
+        "level": {
+          "type": "number",
+          "min": 1,
+          "max": 99,
+          "default": 45,
+          "required": true
+        }
+      },
+      "outputs": [],
+      "note": "Only if: Wilder RSI (Mark Library) of the last closed candle of its own timeframe."
+    },
+    "expiry_day": {
+      "role": "only_if",
+      "kind": "filter",
+      "label": "Expiry day",
+      "needs_window": false,
+      "words": "today {when} ({expiry} options)",
+      "params": {
+        "when": {
+          "type": "enum",
+          "values": [
+            "is_expiry",
+            "day_before",
+            "not_expiry"
+          ],
+          "default": "is_expiry",
+          "required": true,
+          "words": {
+            "is_expiry": "is the expiry day",
+            "day_before": "is the trading day before the expiry",
+            "not_expiry": "is not the expiry day"
+          }
+        },
+        "expiry": {
+          "type": "enum",
+          "values": [
+            "week",
+            "month"
+          ],
+          "default": "week",
+          "required": true,
+          "words": {
+            "week": "weekly",
+            "month": "monthly"
+          }
+        }
+      },
+      "outputs": [],
+      "note": "Only if: expiry dates from the option libraries (config/option_rules.json, options/expiries.py). Markets with options only."
     }
   },
   "kinds_note": "window: reads its whole window and is decided when the window ends. event: fires on the first candle inside its window (or within_bars) that meets it; that candle is its 'candle' output.",
-  "template_note": "words: {param} = its value in plain words; {param? text} = text only when param is set and not false/0; {window} = the step's window or 'within N candles'; an enum param's 'words' map gives each value's phrase (which may use other params)."
+  "template_note": "words: {param} = its value in plain words; {param? text} = text only when param is set and not false/0; {window} = the step's window or 'within N candles'; an enum param's 'words' map gives each value's phrase (which may use other params).",
+  "only_if_note": "only_if: a list of at most 6 'only if' checks (role only_if). The start (the steps) fires the trade only when every check is true at that moment; otherwise it waits for the next start that day."
 }

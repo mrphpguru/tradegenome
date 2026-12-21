@@ -57,6 +57,14 @@ def coverage(ir: dict, positions: bool = False) -> list[str]:
     for s in ir.get("setup") or []:
         if s["block"] not in SETUP:
             bad.append(f"setup block {s['block']!r}")
+    for b in ir.get("only_if") or []:
+        if b.get("block") not in ONLY_IF:
+            bad.append(f"only-if block {b.get('block')!r}")
+        elif b["block"] == "expiry_day" and not positions:
+            bad.append("only-if 'expiry_day' (needs the option chain's expiry list: the option tests run it)")
+        tf = (b.get("params") or {}).get("tf")
+        if tf and tf not in TF_MIN:
+            bad.append(f"timeframe {tf!r}")
     for part, ok in (("entry", {"order"}), ("stop", {"stop"}), ("target", {"target"})):
         b = ir.get(part) or {}
         if b.get("block") not in ok:
@@ -701,6 +709,134 @@ def b_at_time(D: Day, s: dict) -> bool:
     return True
 
 
+def _rsi_day(D: Day, tf: int, period: int) -> tuple[list, dict]:
+    """The day's tf candles with their Wilder RSI (Mark Library marks/indicators.rsi), 20 days of warm-up, once per day."""
+    k = ("rsi", tf, period)
+    if k not in D.cache:
+        from bots.tradegenome_sentinel.marks import indicators
+        day0 = D.at("00:00")
+        bars = [(t, c) for t in grid(day0 - 20 * DAY_MS, day0 + 2 * DAY_MS, tf, D.tz) if (c := candle(D.f, t, tf))]
+        rs = indicators.rsi([c[3] for _, c in bars], period) if bars else []
+        rows = [(t, c, r) for (t, c), r in zip(bars, rs)]
+        D.cache[k] = (rows, {t: i for i, (t, _, _) in enumerate(rows)})
+    return D.cache[k]
+
+
+def b_rsi(D: Day, s: dict) -> bool:
+    """RSI step (Step 3 plan, owner 21 Dec 2026): the tf close's Wilder RSI above / below / crossing a level; with the
+    direction, buys use the level and sells 100 minus it."""
+    p = s.get("params") or {}
+    tf, period, cond, lvl = _tf(s, "1h"), int(p.get("period", 14)), p["condition"], float(p["level"])
+    rows, idx = _rsi_day(D, tf, period)
+    if s.get("window") or s.get("within_bars"):
+        lo, hi = D.window(s, tf)
+        if D.t is not None:  # a sequence: never before the step before (or the last exit / failed check)
+            lo = max(lo, D.t) if s.get("window") else D.t
+        starts = grid(lo, hi, tf, D.tz)
+    else:
+        starts = [D.t - tf * MIN] if D.t else []
+    for t in starts:
+        j = idx.get(t)
+        if j is None or j < 1 or rows[j][2] is None or rows[j - 1][2] is None:
+            continue
+        r0, r1 = rows[j - 1][2], rows[j][2]
+        hits = []
+        if cond in ("above", "cross_up"):
+            hits = [1] if (r1 > lvl and (cond == "above" or r0 <= lvl)) else []
+        elif cond in ("below", "cross_down"):
+            hits = [-1] if (r1 < lvl and (cond == "below" or r0 >= lvl)) else []
+        else:
+            cross = cond == "cross_with_direction"
+            up, dn = lvl, 100 - lvl
+            if r1 > up and (not cross or r0 <= up):
+                hits.append(1)
+            if r1 < dn and (not cross or r0 >= dn):
+                hits.append(-1)
+            if D.dir is not None and D.ir.get("direction_from") != s["id"]:
+                hits = [h for h in hits if h == D.dir]
+        for rel in hits:
+            if not D.set_dir(s, rel) and cond not in ("above", "below"):
+                continue
+            c = rows[j][1]
+            D.out[s["id"]] = {"direction": rel, "candle": c}
+            if s.get("window") or s.get("within_bars"):  # its own candle (else: checked on the step before's)
+                D.signal, D.signal_tf, D.t = c, tf, t + tf * MIN
+            return True
+    return False
+
+
+# ---- only if (Step 3 plan, owner 21 Dec 2026) ----------------------------------------------------------------------------
+# Each check reads the last candle of its own timeframe that closed by the moment the start fired (D.t). All must hold;
+# otherwise run_day waits for the next start that day.
+
+_EXPIRIES = None  # day -> listed expiry dates (the option chain), set by the option tests (options/position.explore)
+
+
+def _closed_row(rows: list, idx: dict, at: int, tf: int) -> int | None:
+    """The newest row (rows sorted by candle start) whose candle closed by `at`."""
+    import bisect
+    j = bisect.bisect_right(rows, at - tf * MIN, key=lambda r: r[0]) - 1
+    return j if j >= 0 else None
+
+
+def _want(side: str, sg: int | None) -> int:
+    return {"above": 1, "below": -1}.get(side, sg or 1)
+
+
+def c_price_vs_ema(D: Day, p: dict) -> bool:
+    tf, period = TF_MIN[p.get("tf", "15m")], int(p["period"])
+    rows, idx = _ema_day(D, tf, period)
+    j = _closed_row(rows, idx, D.t, tf)
+    return j is not None and j >= period and _side(rows[j][1], rows[j][2]) == _want(p["side"], D.dir)
+
+
+def c_ema_pair(D: Day, p: dict) -> bool:
+    tf = TF_MIN[p.get("tf", "15m")]
+    (fr, fi), (sr, si) = _ema_day(D, tf, int(p["fast"])), _ema_day(D, tf, int(p["slow"]))
+    j = _closed_row(fr, fi, D.t, tf)
+    if j is None or j < int(p["slow"]) or fr[j][0] not in si:
+        return False
+    diff = fr[j][2] - sr[si[fr[j][0]]][2]
+    return ((diff > 0) - (diff < 0)) == _want(p["side"], D.dir)
+
+
+def c_rsi_level(D: Day, p: dict) -> bool:
+    tf, lvl = TF_MIN[p.get("tf", "1h")], float(p["level"])
+    rows, idx = _rsi_day(D, tf, int(p.get("period", 14)))
+    j = _closed_row(rows, idx, D.t, tf)
+    if j is None or rows[j][2] is None:
+        return False
+    r = rows[j][2]
+    w = _want(p["side"], D.dir)
+    if p["side"] == "with_direction" and w == -1:
+        return r < 100 - lvl
+    return r > lvl if w == 1 else r < lvl
+
+
+def c_expiry_day(D: Day, p: dict) -> bool:
+    from bots.tradegenome_sentinel.options import expiries
+    if _EXPIRIES is None:
+        return False
+    day = datetime.fromtimestamp(D.t / 1000, ZoneInfo("Asia/Kolkata")).date()
+    listed = _EXPIRIES(day)
+    exp = expiries.resolve({"rule": p.get("expiry", "week"), "n": 0}, listed, day)
+    when = p["when"]
+    if when == "not_expiry":
+        return exp != day
+    if when == "is_expiry":
+        return exp == day
+    # day_before: the expiry is the next weekday after today (weekends in between only)
+    return exp is not None and exp > day and all((day + timedelta(days=k)).weekday() >= 5 for k in range(1, (exp - day).days))
+
+
+ONLY_IF = {"price_vs_ema": c_price_vs_ema, "ema_pair": c_ema_pair, "rsi_level": c_rsi_level, "expiry_day": c_expiry_day}
+
+
+def only_if(D: Day) -> bool:
+    """Every only-if check holds when the start fired (D.t)."""
+    return all(ONLY_IF[b["block"]](D, b.get("params") or {}) for b in D.ir.get("only_if") or [])
+
+
 def nominal(D: Day) -> None:
     """Fixed option legs need no direction: the chart trade is a nominal long that only times the position."""
     if D.dir is None and fixed_legs(D.ir):
@@ -713,7 +849,7 @@ def fixed_legs(ir: dict) -> bool:
 
 
 SETUP = {"at_time": b_at_time, "candle_pair": b_candle_pair, "box": b_box, "marks": b_marks, "trend": b_trend, "pullback": b_pullback, "candle": b_candle, "break": b_break, "sweep": b_sweep,
-         "structure_shift": b_structure_shift, "fvg": b_fvg, "ema": b_ema}
+         "structure_shift": b_structure_shift, "fvg": b_fvg, "ema": b_ema, "rsi": b_rsi}
 MANAGE = {"breakeven", "half_off", "trail_atr", "trail_swing"}
 
 
@@ -840,7 +976,7 @@ def trade(D: Day) -> dict | None:
             "skipped": False}
 
 
-EVENT_BLOCKS = ("candle", "break", "sweep", "structure_shift", "fvg", "ema", "candle_pair")
+EVENT_BLOCKS = ("candle", "break", "sweep", "structure_shift", "fvg", "ema", "candle_pair", "rsi")
 
 
 def on_tf(ir: dict, tf: str) -> dict:
@@ -881,7 +1017,8 @@ def run_day(f: dict, d: date, ir: dict, live_last: int | None = None, day_cache:
     lim = ir.get("day_limits") or {}
     out, after, losses, in_row, cur, cache = [], None, 0, 0, ir, {}
     switch = lim.get("after_losses") or {}
-    for _ in range(int(ir.get("max_trades_per_day", 1))):
+    waits = 0
+    while len(out) < int(ir.get("max_trades_per_day", 1)):
         D = Day(f, d, cur)
         # the day's EMA rows, true ranges and levels are the same for every rule and chart: shared through the store
         D.live_last, D.cache = live_last, (day_cache if day_cache is not None else cache.setdefault(id(cur), {}))
@@ -899,6 +1036,12 @@ def run_day(f: dict, d: date, ir: dict, live_last: int | None = None, day_cache:
             break
         if after is not None and D.t is not None and D.t <= after:
             break
+        if not only_if(D):  # a check said no: wait for the next start that day (never the same one again)
+            waits += 1
+            if waits > 48 or D.t is None:
+                break
+            after = D.t
+            continue
         x = trade(D)
         if x is None:
             break
@@ -934,11 +1077,12 @@ def with_settings(ir: dict, s: dict | None) -> dict:
 
 
 def past_ir(ir: dict, minutes: dict, since_ms: int | None = None, s: dict | None = None, live: bool = False,
-            store=None, positions: bool = False) -> dict:
+            store=None, positions: bool = False, expiries=None) -> dict:
     """Every day's trades on the given minutes, in the engines' past() shape. live: the minutes end now (paper), so an
     order still in time is "pending" and a trade before its exit is "open" (never closed at the last minute).
-    store: a features.Store of these minutes shared with other rules (past_irs); none = this rule's own."""
-    global _STORE
+    store: a features.Store of these minutes shared with other rules (past_irs); none = this rule's own.
+    expiries: day -> the option chain's listed expiries, for the only-if 'expiry_day' check (the option tests pass it)."""
+    global _STORE, _EXPIRIES
     if coverage(ir, positions):
         raise NeedsPerson("; ".join(coverage(ir, positions)))
     if not minutes and store is None:
@@ -955,13 +1099,14 @@ def past_ir(ir: dict, minutes: dict, since_ms: int | None = None, s: dict | None
     last = datetime.fromtimestamp(st.last / 1000, tz).date() + timedelta(days=1)  # the trading day that began this evening
     out = []
     prev, _STORE = _STORE, st
+    prev_x, _EXPIRIES = _EXPIRIES, expiries
     try:
         while d <= last:
             if d.weekday() in days:
                 out += run_day(f, d, r, st.last if live else None, day_cache=st.day((d, r["tz"])))
             d += timedelta(days=1)
     finally:
-        _STORE = prev
+        _STORE, _EXPIRIES = prev, prev_x
     return {"setups": out}
 
 

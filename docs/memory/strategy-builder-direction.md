@@ -55,3 +55,4 @@ piece") and built as a general block, never a one-off; check START_HERE "Where w
 - 20 Dec 23:15 IST (owner): chain pop-up allows multiple selection and shows delta / IV; IV and delta come from Sentinel (builder._est), never a JS copy of the IV solver.
 - 20 Dec 23:30 IST (owner): OI bars in the chain pop-up (calls and puts, scaled to the largest OI shown); OI read by options/history.py.
 - 21 Dec (owner "Bring expiry selection on option chain … buy sell from multiple expiry"): expiry tabs in the chain pop-up; picks span expiries; each leg keeps its expiry rule. Sentinel builder.legs `chains`.
+- 21 Dec (owner "Yes Build ui ux very easy to understand for non tech people / Simplicity is the key of trade because every trade is a story"): Step 3 = Start (steps) + Only if (ir.only_if, own timeframe each, waits for the next start) + Guard rails, shown as a Start / Only if / On story. RSI step + only-if blocks in the vocabulary; India VIX not collected yet.

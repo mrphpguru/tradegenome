@@ -53,6 +53,9 @@ final class IrRenderer
         foreach ($ir['setup'] as $i => $step) {
             $out[] = ['part' => 'setup', 'label' => 'Step '.($i + 1), 'text' => $this->block($step, $step)];
         }
+        foreach ($ir['only_if'] ?? [] as $b) {
+            $out[] = ['part' => 'only_if', 'label' => 'Only if', 'text' => ucfirst($this->block($b))];
+        }
         foreach (['entry', 'stop', 'target'] as $part) {
             $text = $part === 'entry' && ($ir['entry']['params']['type'] ?? null) === 'close'
                 ? "At the signal candle's close"
@@ -65,7 +68,7 @@ final class IrRenderer
             }
         }
         if (($trade = OptionCatalog::words($ir['position'] ?? null)) !== '') {
-            array_splice($out, 1 + (int) (($out[1]['part'] ?? '') === 'day') + count($ir['setup']), 0,
+            array_splice($out, 1 + (int) (($out[1]['part'] ?? '') === 'day') + count($ir['setup']) + count($ir['only_if'] ?? []), 0,
                 [['part' => 'position', 'label' => 'What you trade', 'text' => $trade]]);
             foreach (OptionCatalog::exitWords($ir['position']) as $w) {
                 $out[] = ['part' => 'exit', 'label' => 'Exit', 'text' => $w];
@@ -97,6 +100,8 @@ final class IrRenderer
                 'day' => $rules[] = ['part' => 'day_limits', 'title' => 'Day limits', 'text' => $this->sentence($l['text']), 'at' => $at],
                 'setup' => $rules[] = ['part' => 'setup', 'title' => 'Setup '.$n['setup'].': '.$this->vocabulary->block($ir['setup'][$n['setup'] - 1]['block'])['label'],
                     'text' => $this->sentence($l['text']), 'at' => $at],
+                'position' => $rules[] = ['part' => 'position', 'title' => 'What you trade', 'text' => $this->sentence($l['text']), 'at' => $at],
+                'only_if' => $rules[] = ['part' => 'only_if', 'title' => 'Only if', 'text' => $this->sentence($l['text']).' Checked when the setup completes; if not, the rule waits for the next setup that day.', 'at' => $at],
                 'entry' => $rules[] = ['part' => 'entry', 'title' => 'Entry', 'text' => $this->sentence($l['text']).' Not filled in time: no trade. The fill is the level itself, or the 1-minute open when it opened beyond it.', 'at' => $at],
                 'stop' => $rules[] = ['part' => 'stop', 'title' => 'Stop loss', 'text' => $this->sentence($l['text']), 'at' => $at],
                 'target' => $rules[] = ['part' => 'target', 'title' => 'Target', 'text' => $this->sentence($l['text']), 'at' => $at],
@@ -115,6 +120,35 @@ final class IrRenderer
             'text' => 'A fee of {fee_pct} % on the entry and on the exit, plus slippage of {slip_pct} % of the entry price, on every trade.', 'at' => null];
 
         return ['idea' => $rules[0]['text'], 'rules' => $rules];
+    }
+
+    /**
+     * "When should the trade start?" as one short story (Step 3 plan, owner 21 Dec 2026: every trade is a story):
+     * the start, the only-if checks and the guard rails, each a plain sentence.
+     *
+     * @return array{start: string, only_if: string, guard: string}
+     */
+    public function trigger(array $ir): array
+    {
+        $this->lines($ir);  // sets the zone and the step names
+        $steps = array_map(fn ($st) => $this->lower($this->unlabelled($this->vocabulary->block($st['block'])['label'], $this->block($st, $st))), $ir['setup']);
+        $checks = array_map(fn ($b) => $this->block($b), $ir['only_if'] ?? []);
+        $max = $ir['max_trades_per_day'] ?? 1;
+        $guard = [$this->days($ir['days'] ?? []), 'at most '.$max.' '.($max === 1 ? 'trade' : 'trades').' a day'];
+        if (($day = $this->dayLimits($ir['day_limits'] ?? [])) !== '') {
+            $guard[] = $this->lower($day);
+        }
+
+        return [
+            'start' => $steps === [] ? '' : $this->sentence('Start when '.implode(', then ', $steps)),
+            'only_if' => $checks === [] ? '' : $this->sentence('Only if '.implode(', and ', $checks)),
+            'guard' => $this->sentence('On '.implode(', ', $guard)),
+        ];
+    }
+
+    private function lower(string $t): string
+    {
+        return preg_match('/^[A-Z][a-z]/', $t) ? lcfirst($t) : $t;
     }
 
     private function sentence(string $t): string

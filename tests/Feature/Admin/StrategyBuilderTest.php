@@ -12,6 +12,7 @@ use App\Livewire\Admin\BuilderChart;
 use App\Livewire\Admin\BuilderPayoff;
 use App\Livewire\Admin\BuilderVerdict;
 use App\Livewire\Admin\BuilderVideo;
+use App\Domain\StrategyCompiler\Blocks\IrValidator;
 use App\Livewire\Admin\StrategyBuilder;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -65,6 +66,31 @@ class StrategyBuilderTest extends TestCase
             ->assertSet('ir.market', 'xau')->assertSet('ir.tz', 'Europe/London')->assertSet('ir.name', 'Gold candles')
             ->assertSet('ir.setup.0.block', 'candle');  // the steps stay; the legs start again
         $this->assertArrayNotHasKey('position', $b->get('ir'));
+    }
+
+    public function test_when_the_trade_starts_reads_as_a_story_with_only_if_checks(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+
+        $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)
+            ->call('choosePack', 'nse')->call('startBuilding')->call('toRule')
+            ->assertSee('When should the trade start?')->assertSee('1 · Start: what fires the trade')->assertSee('2 · Only if (optional)')
+            ->assertSee('India VIX · coming')->assertSee('Expiry day')
+            ->call('addStep', 'rsi')->assertSet('ir.setup.0.params', ['tf' => '1h', 'period' => 14, 'condition' => 'cross_up', 'level' => 50])
+            ->call('addCheck', 'price_vs_ema')->call('addCheck', 'rsi_level')->call('addCheck', 'expiry_day')->call('addCheck', 'nope')
+            ->assertCount('ir.only_if', 3)
+            ->set('ir.only_if.1.params.level', '55')->assertSet('ir.only_if.1.params.level', 55)
+            ->assertSee('the last closed 15M candle is above EMA(20)')
+            ->assertSee('the last closed 1H RSI(14) is above 55')
+            ->assertSee('today is the expiry day (weekly options)');
+        $this->assertSame([], array_values(array_filter(app(IrValidator::class)->validate($b->get('ir')), fn ($e) => str_starts_with($e, 'only_if'))));
+        $this->assertContains('Only if', array_column(app(\App\Domain\StrategyCompiler\Blocks\IrRenderer::class)->sheet($b->get('ir'))['rules'], 'title'));
+        $b->call('removeCheck', 2)->call('removeCheck', 1)->call('removeCheck', 0);
+        $this->assertArrayNotHasKey('only_if', $b->get('ir'));
+
+        $gold = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'crypto')->call('startBuilding')
+            ->assertDontSee('India VIX · coming')->call('addCheck', 'expiry_day');
+        $this->assertContains('only_if[0].block: this market has no options, so it has no expiry day', app(IrValidator::class)->validate($gold->get('ir')));
     }
 
     public function test_every_market_pack_asset_is_known_to_its_owners(): void
@@ -141,7 +167,7 @@ class StrategyBuilderTest extends TestCase
 
         Livewire::actingAs($owner)->test(StrategyBuilder::class)->assertSee('Start building a strategy')->call('choosePack', 'nse')->call('chooseTrade', 'futures')->call('startBuilding')->assertSee('NSE · NIFTY 50')
             ->set('ir.name', 'Traffic light')->set('ir.market', 'nifty')->set('ir.tf', '1m')->set('ir.tz', 'Asia/Kolkata')
-            ->call('addStep', 'candle_pair')
+            ->call('addStep', 'candle_pair')->assertSet('ir.setup.0.window', ['session' => 'nse_day'])->call('timing', 0, 'window')
             ->set('ir.setup.0.window.from', '09:15')->set('ir.setup.0.window.to', '15:00')
             ->call('addStep', 'break')->set('ir.setup.1.params.level', 'a')->set('ir.setup.1.params.tf', '1m')
             ->set('ir.stop.params.at', 'level')->set('ir.stop.params.level', 'a.near')

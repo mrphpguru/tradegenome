@@ -236,8 +236,10 @@ def explore(ir: dict, lo: int, hi: int, minutes_of=None, chain=None, broker: str
     from bots.tradegenome_sentinel.strategies import bench, ir_eval
     mk = ir_eval.market_of(ir)
     mins = (minutes_of or bench.load_minutes)(mk, lo - 6 * 86_400_000, hi)
-    rows = [x for x in ir_eval.past_ir(ir, mins, since_ms=lo, positions=True)["setups"] if (x.get("exit_ms") or hi) <= hi]
-    priced = price_rows(ir, rows, chain or chain_for(ir), broker)
+    ch = chain or chain_for(ir)
+    rows = [x for x in ir_eval.past_ir(ir, mins, since_ms=lo, positions=True, expiries=getattr(ch, "expiries", None))["setups"]
+            if (x.get("exit_ms") or hi) <= hi]
+    priced = price_rows(ir, rows, ch, broker)
     s = summary(priced)
     done = [x for x in priced if x["position"].get("status") in ("win", "loss")]
     return {"trades": s["trades"], "net_r": None, "win_pct": round(100 * s["wins"] / s["trades"], 1) if s["trades"] else None,

@@ -11,7 +11,7 @@ use DateTimeZone;
 final class IrValidator
 {
     private const TOP = ['ir_version', 'vocabulary_version', 'key', 'name', 'source', 'market', 'tf', 'tz', 'days',
-        'max_trades_per_day', 'day_limits', 'side', 'direction_from', 'setup', 'entry', 'stop', 'target', 'manage', 'exit', 'position'];
+        'max_trades_per_day', 'day_limits', 'side', 'direction_from', 'setup', 'only_if', 'entry', 'stop', 'target', 'manage', 'exit', 'position'];
 
     private const REQUIRED = ['ir_version', 'vocabulary_version', 'key', 'name', 'market', 'tf', 'tz', 'days', 'setup',
         'entry', 'stop', 'target', 'exit'];
@@ -66,6 +66,7 @@ final class IrValidator
                 $this->roleBlock("{$part}[{$i}]", $b, $part);
             }
         }
+        $this->onlyIf($ir['only_if'] ?? []);
         $this->direction($ir);
         $this->position($ir);
 
@@ -135,6 +136,29 @@ final class IrValidator
         }
         if (! $options && (($ir['stop']['params']['at'] ?? null) === 'none')) {
             $this->err('stop.params.at', "'none' needs an option position: a chart trade needs a stop");
+        }
+    }
+
+    /**
+     * The "Only if" checks (Step 3 plan, owner 21 Dec 2026): each one must be true when the start fires, on the last
+     * closed candle of its own timeframe; otherwise the rule waits for the next start that day.
+     */
+    private function onlyIf(mixed $list): void
+    {
+        if (! is_array($list) || ! array_is_list($list) || count($list) > 6) {
+            $this->err('only_if', 'must be a list of at most 6 checks');
+
+            return;
+        }
+        foreach ($list as $i => $b) {
+            $this->roleBlock("only_if[{$i}]", $b, 'only_if');
+            $p = is_array($b) ? (array) ($b['params'] ?? []) : [];
+            if (($b['block'] ?? null) === 'ema_pair' && is_int($p['fast'] ?? null) && is_int($p['slow'] ?? null) && $p['fast'] >= $p['slow']) {
+                $this->err("only_if[{$i}].params.fast", 'must be shorter than the slow EMA');
+            }
+            if (($b['block'] ?? null) === 'expiry_day' && OptionCatalog::underlyingOfMarket($this->market) === null) {
+                $this->err("only_if[{$i}].block", 'this market has no options, so it has no expiry day');
+            }
         }
     }
 
