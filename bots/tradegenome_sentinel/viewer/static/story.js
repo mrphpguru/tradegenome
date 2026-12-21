@@ -85,8 +85,7 @@ const Story = (() => {
     const ended = story.steps.some((x) => x.phase === "ended");
     if (ended && S.mode === "replay" && S.day && typeof setAsOfSec === "function" && story.frame.to_ms / 1000 + 1800 < S.asOf) setAsOfSec(story.frame.to_ms / 1000 + 1800);
     render(); frame(); panel();
-    // a timeframe switch re-zooms a frame later (selectTf's bigCandles): frame the trade again once it has
-    requestAnimationFrame(() => setTimeout(() => { if (st && st.id === id && st.sel === null) frame(); }, 120));
+    holdOnTrade(id);
     sheetUp();
     cover(null);
     // a Telegram step's link (?step_at=<ms>, owner 1 Dec): land on the step that message was about
@@ -105,13 +104,38 @@ const Story = (() => {
     return true;
   }
 
+  // owner 21 Dec 2026 (a story link opened on the day's last candles): other parts of the page move the chart for a few
+  // seconds after a story opens (a timeframe switch's late re-zoom, the replay clock, data arriving); until the trader
+  // touches the chart, bring the story back as the "‹ Story" signpost does whenever it is off screen
+  function holdOnTrade(id) {
+    const wrap = document.getElementById("chartwrap");
+    let stop = false;
+    const quit = () => { stop = true; };
+    ["pointerdown", "wheel", "keydown"].forEach((e) => wrap && wrap.addEventListener(e, quit, { once: true, passive: true }));
+    let n = 0, ours = null;  // the step start() selects; another selection (a step link, a tap) ends the hold
+    const tick = () => {
+      if (stop || !st || st.id !== id || (st.sel !== null && st.sel !== ours) || ++n > 48) return;  // about 12 s
+      const steps = st.story.steps.filter((x) => x.n && seen(x.at || x.ms));
+      let vr = null;
+      try { vr = chart.timeScale().getVisibleRange(); } catch { /* none */ }
+      if (steps.length && vr) {
+        const t0 = (steps[0].at || steps[0].ms) / 1000 + IST, t1 = (steps[steps.length - 1].at || steps[steps.length - 1].ms) / 1000 + IST;
+        if (t0 < vr.from || t1 > vr.to) { start(); ours = st.sel; }
+      }
+      setTimeout(tick, 250);
+    };
+    requestAnimationFrame(() => setTimeout(tick, 60));
+  }
+
   // a phone (owner 21 Dec 2026): the story and its money panel live in the sheet below the chart; opening a story raises
   // it to half height, scrolled to the story, so it is never hidden in the closed sheet
   function sheetUp() {
     if (typeof Sheet === "undefined" || !document.body.classList.contains("has-sheet")) return;
     Sheet.open("half");
-    requestAnimationFrame(() => { const sp = document.getElementById("storypanel"), sb = document.querySelector("#sheet .sbody");
-      if (sp && sb) sb.scrollTop = sp.getBoundingClientRect().top - sb.getBoundingClientRect().top + sb.scrollTop; });
+    // to "Your money" when the story has it (option legs), else the story's top; again once the sheet has its height
+    const go = () => { const sp = document.getElementById("stmoney") || document.getElementById("storypanel"), sb = document.querySelector("#sheet .sbody");
+      if (sp && sb) sb.scrollTop = sp.getBoundingClientRect().top - sb.getBoundingClientRect().top + sb.scrollTop; };
+    requestAnimationFrame(go); setTimeout(go, 400);
   }
 
   async function refresh() {
@@ -627,7 +651,7 @@ const Story = (() => {
     const T_ = c.table;
     const table = T_ && T_.rows.length ? `<details class="stpath"><summary>Every stored price (${T_.rows.length})</summary><div class="stpathwrap"><table><thead><tr>${T_.cols.map((x) => `<th>${esc(x)}</th>`).join("")}</tr></thead><tbody>` +
       T_.rows.map((r) => `<tr>${r.map((x, i) => `<td class="${i === 1 ? (x.startsWith("−") ? "dn" : x.startsWith("+") ? "up" : "") : ""}">${esc(x)}</td>`).join("")}</tr>`).join("") + "</tbody></table></div></details>" : "";
-    return `<div class="stsec">${esc(c.title)}</div><svg class="stchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(c.title)}">${body}</svg><div class="stleg2">${legend}</div>` +
+    return `<div class="stsec" id="stmoney">${esc(c.title)}</div><svg class="stchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(c.title)}">${body}</svg><div class="stleg2">${legend}</div>` +
       (c.note ? `<p class="stcross" role="note">${esc(c.note)}</p>` : "") + (c.foot ? `<p class="stfoot">${esc(c.foot)}</p>` : "") + table;
   }
   // a small line chart in the panel: money by day (with / without the insurance) or the RSI with its 52 / 32 lines
