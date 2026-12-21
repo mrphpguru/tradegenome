@@ -80,10 +80,10 @@
         @error('review')<p class="tg-rv-err" role="alert">{{ $message }}</p>@enderror
 
         @if (! ($rv['saved'] ?? false) || ! $run)
-            <button type="button" class="tg-st-btn main tg-rv-main" wire:click="saveAndTest" @disabled(! $ready)>Save and backtest</button>
+            <button type="button" class="tg-st-btn main tg-rv-main" wire:click="saveAndTest" wire:loading.attr="disabled" wire:target="saveAndTest" @disabled(! $ready)><span wire:loading.remove wire:target="saveAndTest">Save and backtest</span><span wire:loading wire:target="saveAndTest">Saving…</span></button>
             <p class="tg-st-help">{{ $ready ? 'Saves this rule, then tests it once on all our data (the official test). The T40 starts it within a minute or two.' : 'Fix the red points first; the button stays grey until then.' }}</p>
         @elseif ($busy)
-            <p class="tg-rv-wait" role="status">Backtest {{ $run->status === \App\Domain\Strategy\Enums\TestRunStatus::Queued ? 'waiting for the T40' : 'running' }}… on all our {{ $here['asset']['name'] ?? $name }} data. This page updates by itself.</p>
+            <p class="tg-rv-wait" role="status"><b>Saved ✓</b> · testing on all our {{ $here['asset']['name'] ?? $name }} data… (about a minute{{ $run->status === \App\Domain\Strategy\Enums\TestRunStatus::Queued ? ', waiting for the T40 to start it' : '' }}). This page updates by itself.</p>
         @elseif ($run->status === \App\Domain\Strategy\Enums\TestRunStatus::Failed)
             <p class="tg-rv-err" role="alert">The backtest failed: {{ \Illuminate\Support\Str::limit((string) $run->error, 200) }}</p>
         @endif

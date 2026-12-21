@@ -224,11 +224,20 @@ class StrategyBuilder extends Component
     {
         $this->normalize();
         $this->resetErrorBag('review');
-        if (app(IrValidator::class)->validate($this->ir) !== [] || trim((string) ($this->ir['name'] ?? '')) === '') {
+        $errors = app(IrValidator::class)->validate($this->ir);
+        if (trim((string) ($this->ir['name'] ?? '')) === '') {
+            array_unshift($errors, 'Give it a name.');
+        }
+        if ($errors !== []) {
+            $this->addError('review', 'Not saved yet: '.implode(' ', array_map(fn ($m) => rtrim((string) $m, '.').'.', array_slice($errors, 0, 3))));
+
             return;
         }
         try {
-            $draft = $save($this->ir, $this->draftId ? LabRuleDraft::find($this->draftId) : null);
+            $draft = $this->savedDraft();  // the same rule saved before: that draft and version, never a copy
+            if ($draft === null) {
+                $draft = $save($this->ir, $this->draftId ? LabRuleDraft::find($this->draftId) : null);
+            }
             $this->draftId = $draft->id;
             $version = $draft->status === \App\Domain\PublicLab\Enums\LabDraftStatus::Approved ? $draft->version : $decide->approve($draft, auth()->user());
             $market = (string) $this->ir['market'];
@@ -240,6 +249,23 @@ class StrategyBuilder extends Component
         } catch (\InvalidArgumentException $e) {
             $this->addError('review', $e->getMessage());
         }
+    }
+
+    /**
+     * The approved draft of exactly this rule, if it was saved before: compared by content hash (the database's JSON
+     * column reorders keys, so a plain JSON compare never matched on MySQL and every click saved a new copy).
+     */
+    private function savedDraft(): ?LabRuleDraft
+    {
+        $hash = app(\App\Domain\StrategyCompiler\Blocks\IrHasher::class)->hash($this->ir);
+        $mine = $this->draftId ? LabRuleDraft::find($this->draftId) : null;
+        if ($mine && $mine->status === \App\Domain\PublicLab\Enums\LabDraftStatus::Approved && $mine->version?->ir_hash === $hash) {
+            return $mine;
+        }
+        $version = \App\Domain\Strategy\Models\StrategyVersion::where('ir_hash', $hash)
+            ->whereHas('strategy', fn ($q) => $q->where('user_id', auth()->id()))->latest('id')->first();
+
+        return $version ? LabRuleDraft::where('strategy_version_id', $version->id)->where('status', \App\Domain\PublicLab\Enums\LabDraftStatus::Approved)->oldest('id')->first() : null;
     }
 
     /** ③ Paper (Step 5): the existing block-rule paper runner and its Telegram cards; pause the same way. */
@@ -263,8 +289,12 @@ class StrategyBuilder extends Component
      */
     private function review(): array
     {
+        $hasher = app(\App\Domain\StrategyCompiler\Blocks\IrHasher::class);
         $draft = $this->draftId ? LabRuleDraft::find($this->draftId) : null;
-        $saved = $draft !== null && json_encode($draft->ir) === json_encode($this->ir);
+        $saved = $draft !== null && $hasher->hash($draft->ir ?? []) === $hasher->hash($this->ir);
+        if (! $saved && ($found = $this->savedDraft()) !== null) {  // saved before (another visit): show that one
+            [$draft, $saved] = [$found, true];
+        }
         $version = $saved && $draft->status === \App\Domain\PublicLab\Enums\LabDraftStatus::Approved ? $draft->version : null;
         $market = (string) ($this->ir['market'] ?? '');
         $run = $version ? \App\Domain\Strategy\Models\StrategyTestRun::where('strategy_version_id', $version->id)->where('market', $market)

@@ -184,7 +184,7 @@ class StrategyBuilderTest extends TestCase
             ->assertSee('Your trade, start to end')->assertSee('Step 5 of 5')->assertSee('Trade numbers')
             ->assertSee('Red = missing. Tap it to go to that step.')->assertSee('→ Step 3')->assertSee('Save and backtest')
             ->assertSee('Live unlocks when')->assertSee('30 trades on paper');
-        $b->call('saveAndTest')->assertSet('draftId', null);  // red points: nothing saved
+        $b->call('saveAndTest')->assertSet('draftId', null)->assertSee('Not saved yet:');  // red points: nothing saved, and it says why
         $b->call('goStep', 'start')->assertSet('stage', 'start')->call('startKind', 'time')->call('toReview')
             ->assertSee('Every part is ready.')->assertSee('Close the whole trade when profit reaches ₹3,000');
         $b->set('ir.name', '')->assertSee('Give it a name.')->set('ir.name', 'NIFTY 09:20 straddle');
@@ -193,9 +193,13 @@ class StrategyBuilderTest extends TestCase
         $this->assertSame(\App\Domain\PublicLab\Enums\LabDraftStatus::Approved, $draft->status);
         $run = \App\Domain\Strategy\Models\StrategyTestRun::where('strategy_version_id', $draft->strategy_version_id)->sole();
         $this->assertSame(['nifty', 'official'], [$run->market, $run->kind]);
-        $b->assertSee('on all our NIFTY 50 data');
-        $b->call('saveAndTest');  // the same rule again: same version, the official test is not queued twice
+        $b->assertSee('Saved ✓')->assertSee('testing on all our NIFTY 50 data… (about a minute');
+        $b->call('saveAndTest');  // the same rule again: same draft, same version, the official test is not queued twice
         $this->assertSame(1, \App\Domain\Strategy\Models\StrategyTestRun::count());
+        $this->assertSame(1, LabRuleDraft::count());
+        $draft->update(['ir' => json_decode(json_encode(self::reorder($draft->ir)), true)]);  // MySQL's JSON column reorders keys
+        $b->set('draftId', null)->call('saveAndTest')->assertSet('draftId', $draft->id)->assertSee('Saved ✓');  // found again by content
+        $this->assertSame(1, LabRuleDraft::count());
 
         $run->update(['status' => 'done', 'result' => ['trades' => 2, 'money' => ['trades' => 2, 'wins' => 1, 'net_inr' => 720.5, 'worst_drawdown_inr' => -1120],
             'trade_list' => [['entry_ms' => 1765770000000, 'conf_ms' => 1765770000000, 'side' => 'long', 'net_inr' => 1840.5, 'position_exit' => 'profit_inr'],
@@ -209,6 +213,18 @@ class StrategyBuilderTest extends TestCase
         file_put_contents($file, json_encode(['unit' => 'inr', 'summary' => ['trades' => 3, 'win_pct' => 66.7, 'net_inr' => 2410.4], 'trades' => []]));
         $b->call('$refresh')->assertSee('On paper: 3 trades so far')->assertSee('+₹2,410 after charges')->assertSee('Pause paper trading');
         $this->assertFileExists($this->tmp.'/storage/bot-sentinel/strategy-ir/nifty-0920-straddle.v'.$draft->strategy_version_id.'.json');
+    }
+
+    private static function reorder(mixed $v): mixed
+    {
+        if (! is_array($v)) {
+            return $v;
+        }
+        if (! array_is_list($v)) {
+            krsort($v, SORT_STRING);
+        }
+
+        return array_map(fn ($x) => self::reorder($x), $v);
     }
 
     public function test_every_market_pack_asset_is_known_to_its_owners(): void
