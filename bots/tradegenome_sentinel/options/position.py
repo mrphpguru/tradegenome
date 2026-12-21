@@ -83,7 +83,8 @@ def open_legs(position: dict, t_ms: int, sg: int, src, lot: int | None = None) -
         done.append(k)
         kinds.append(kind)
         legs.append({"n": i + 1, "side": lg["side"], "kind": kind, "strike": k, "expiry": exp.isoformat(), "lots": int(lg.get("lots", 1)),
-                     "qty": qty, "entry": round(px, 2), "entry_fill": how, "entry_ms": snap.ms, "iv": iv})
+                     "qty": qty, "entry": round(px, 2), "entry_fill": how, "entry_ms": snap.ms, "iv": iv,
+                     **({"atm_ref": round(atm_px, 2), "atm_from": "future" if und.get("atm_from") == "future" and snap.future else "forward"} if kind != "FUT" else {})})
     if not legs:
         return None, "no legs"
     return legs, ""
@@ -169,7 +170,7 @@ def _leg_stop_hit(lg: dict, px: float, pct: float) -> str | None:
     return None
 
 
-def run(position: dict, trade: dict, src, broker: str | None = None, lot: int | None = None) -> dict:
+def run(position: dict, trade: dict, src, broker: str | None = None, lot: int | None = None, path: bool = False) -> dict:
     """One chart trade priced as the position: {"opened": bool, "why", "legs", "gross_inr", "charges_inr", "net_inr",
     "premium_inr", "max_profit_inr", "max_loss_inr", "exit_kind", "exit_ms", "status"}. An open paper trade (no exit
     yet) is valued at its newest capture and marked "open".
@@ -178,7 +179,10 @@ def run(position: dict, trade: dict, src, broker: str | None = None, lot: int | 
     others_to_cost moves the legs still open to their fill once one leg stops; every leg stopped closes the trade), then
     the whole-trade exits: profit / loss / lock in ₹ or % of the premium, half_* (half the lots of every leg, once),
     before_expiry_days (closes on the first capture of the day N days before the nearest leg's expiry). The chart trade's
-    own exits (stop, target, time, open N minutes, signal flip) close the rest."""
+    own exits (stop, target, time, open N minutes, signal flip) close the rest.
+
+    path: also return "path", one row per stored price checked: {ms, gross_inr, net_inr (as if every open leg closed
+    then, after charges), px {leg n: close price}} (the Story's money line, owner 21 Dec 2026)."""
     und = catalog.underlying(position.get("underlying") or "") or {}
     uid = und.get("id", "default")
     sg = 1 if trade.get("side") == "long" else -1
@@ -202,7 +206,13 @@ def run(position: dict, trade: dict, src, broker: str | None = None, lot: int | 
     half = next((x for x in exits if x["kind"] in catalog.HALF_EXITS), None)
     for lg in legs:
         lg["open_qty"], lg["parts"] = lg["qty"], []
-    exit_kind, exit_at, armed, done_gross, gap, seen = None, None, set(), 0.0, None, t_in
+    exit_kind, exit_at, armed, done_gross, gap, seen, trail = None, None, set(), 0.0, None, t_in, []
+    if path:  # the start: what closing everything at once would give (the spread and the charges)
+        v0 = [_quote_close(lg, t_in, src, uid) for lg in legs]
+        if all(v[0] is not None for v in v0):
+            g0 = sum(_pnl(lg, v[0]) for lg, v in zip(legs, v0))
+            trail.append({"ms": t_in, "gross_inr": round(g0, 2), "px": {lg["n"]: round(v[0], 2) for lg, v in zip(legs, v0)},
+                          "net_inr": round(g0 - sum(_charges({**lg, "exit": v[0], "parts": None}, und, broker) for lg, v in zip(legs, v0)), 2)})
     for m in moments:
         vals = [_quote_close(lg, m, src, uid) for lg in legs]
         live = [i for i, lg in enumerate(legs) if lg["open_qty"]]
@@ -228,6 +238,10 @@ def run(position: dict, trade: dict, src, broker: str | None = None, lot: int | 
                 exit_kind, exit_at = "leg_stops", m
                 break
         pnl = done_gross + sum(_pnl(legs[i], vals[i][0], legs[i]["open_qty"]) for i in live)
+        if path:
+            trail.append({"ms": m, "gross_inr": round(pnl, 2), "px": {legs[i]["n"]: round(vals[i][0], 2) for i in live},
+                          "net_inr": round(pnl - sum(_charges({**legs[i], "parts": legs[i]["parts"] + ([{"px": vals[i][0], "qty": legs[i]["open_qty"]}] if legs[i]["open_qty"] else [])}, und, broker)
+                                                     for i in range(len(legs))), 2)})
         seen, m_prev = m, seen
         if half and not any(p["why"] == "half" for lg in legs for p in lg["parts"]):
             got = _measure(half["kind"], pnl, prem)
@@ -284,7 +298,7 @@ def run(position: dict, trade: dict, src, broker: str | None = None, lot: int | 
     return {"opened": True, "why": "", "legs": legs, "gross_inr": round(gross, 2), "charges_inr": round(cost, 2),
             "net_inr": round(net, 2), "premium_inr": round(prem, 2), "max_profit_inr": lim["max_profit"],
             "max_loss_inr": lim["max_loss"], "exit_kind": exit_kind if not open_now else None, "exit_ms": None if open_now else exit_at,
-            "check_gap_min": gap,
+            "check_gap_min": gap, **({"path": trail} if path else {}),
             "status": "open" if open_now else ("win" if net > 0 else "loss")}
 
 

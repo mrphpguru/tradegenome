@@ -96,3 +96,12 @@
 .storypanel .stnoteinput { width: 100%; box-sizing: border-box; background: var(--s2); color: var(--ink); border: 1px solid var(--rule); border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 14px; resize: vertical; }
 .storypanel .stsaved { color: var(--ink-2); font-size: 12.5px; align-self: center; }
 .storypanel .stnas { font-size: 13px; border: 1px solid var(--rule); border-radius: 8px; padding: 8px 10px; color: var(--ink-2); }
+/* "Your money, minute by minute" (option legs, owner 21 Dec 2026): where a limit was crossed, and every stored price */
+.storypanel .stcross { margin: 6px 0 0; padding: 6px 8px; border-left: 3px solid var(--stop); background: var(--s2); color: var(--ink); font-size: 12.5px; border-radius: 4px; }
+.storypanel .stpath { margin-top: 6px; font-size: 12.5px; } .storypanel .stpath summary { cursor: pointer; color: var(--ink-2); padding: 4px 0; }
+.storypanel .stpathwrap { max-height: 260px; overflow: auto; border: 1px solid var(--rule); border-radius: 4px; }
+.storypanel .stpath table { border-collapse: collapse; width: 100%; font: 11.5px "Geist Mono", ui-monospace, monospace; }
+.storypanel .stpath th, .storypanel .stpath td { padding: 3px 6px; text-align: right; white-space: nowrap; border-top: 1px solid var(--rule); }
+.storypanel .stpath th { position: sticky; top: 0; background: var(--s1); color: var(--ink-2); font-weight: 600; border-top: 0; }
+.storypanel .stpath th:first-child, .storypanel .stpath td:first-child { text-align: left; }
+.storypanel .stpath td.up { color: var(--go); } .storypanel .stpath td.dn { color: var(--stop); }

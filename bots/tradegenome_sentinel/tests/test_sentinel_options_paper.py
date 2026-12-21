@@ -142,7 +142,70 @@ def test_the_story_of_a_straddle_trade_tells_the_legs_and_the_rupees():
     assert st["head"] == "Short straddle · NIFTY 09:20 straddle"
     steps = {s["step"]: s["text"] for s in st["steps"]}
     assert list(steps) == ["At a time", "In the trade", "Result"] and "Order placed" not in steps
-    assert "sold 1 lot 2026-12-15 26000 CE at" in steps["In the trade"] and "26000 PE" in steps["In the trade"] and "09:20 IST" in steps["In the trade"]
-    assert steps["Result"].startswith("loss reached at 10:30 IST: −₹") and "after ₹" in steps["Result"] and "5 min apart" in steps["Result"]
+    assert "sold the 26000 call at ₹" in steps["In the trade"] and "26000 put" in steps["In the trade"] and "09:20 IST" in steps["In the trade"]
+    assert steps["Result"].startswith("loss reached at 10:30 IST: −₹") and "charges (loss). Why: NIFTY hardly moved in 70 min; the 26000 call went ₹84.7 → ₹" in steps["Result"]
     chart = ir_eval.story(ir, minutes(ms(15, 29)), ms(9, 20), key="v1|x")  # no pricing: the chart story as before
     assert any(s["step"] == "Order placed" for s in chart["steps"])
+
+
+class Oct12:
+    """The owner's 12 Oct 2026 short straddle (T40 smartapi captures every 2 min, 22700, expiry 13 Oct)."""
+    EXP = date(2026, 10, 13)
+    ROWS = {(9, 19): (22677.0, 57.5, 57.65, 131.1, 131.35), (9, 21): (22660.0, 56.35, 56.55, 137.8, 138.1),
+            (9, 23): (22633.0, 50.2, 50.3, 159.85, 160.15), (9, 25): (22605.0, 39.55, 39.65, 197.45, 197.9)}
+
+    @staticmethod
+    def at(h, m):
+        return int(datetime(2026, 10, 12, h, m, tzinfo=IST).timestamp() * 1000)
+
+    def caps(self):
+        return {self.at(h, m): v for (h, m), v in self.ROWS.items()}
+
+    def expiries(self, day):
+        return [self.EXP, date(2026, 10, 20)]
+
+    def times(self, expiry, lo, hi):
+        return [t for t in self.caps() if lo <= t <= hi] if expiry == self.EXP else []
+
+    def snapshot(self, at, expiry):
+        from bots.tradegenome_sentinel.options import history
+        got = [t for t in self.caps() if t <= at and at - t <= 10 * MIN]
+        if expiry != self.EXP or not got:
+            return None
+        t = max(got)
+        fut, cb, ca, pb, pa = self.caps()[t]
+        chain = {float(k): {"CE": {"ltp": None, "bid": None, "ask": None}, "PE": {"ltp": None, "bid": None, "ask": None}} for k in range(22500, 22950, 50)}
+        chain[22700.0] = {"CE": {"ltp": (cb + ca) / 2, "bid": cb, "ask": ca}, "PE": {"ltp": (pb + pa) / 2, "bid": pb, "ask": pa}}
+        return history.Snap(ms=t, chain=chain, future=fut, source="smartapi")
+
+
+def test_the_money_line_shows_where_a_loss_crossed_its_limit_between_two_stored_prices():
+    """Owner 21 Dec 2026 ("ui ux must be easy to understand so that analysis why fails"): the 12 Oct straddle."""
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    ir = json.loads(SAMPLE.read_text(encoding="utf-8"))["ir"]
+    ir["position"]["exits"] = [{"kind": "loss_inr", "value": 700}, {"kind": "profit_inr", "value": 3000}]
+    src, at = Oct12(), Oct12.at
+    spot = {(9, 19): 22601.3, (9, 21): 22584.3, (9, 23): 22557.5, (9, 25): 22528.7}
+    t0 = at(9, 15)
+    mins, px = {}, 22610.0
+    for k in range(0, 375):
+        t = t0 + k * MIN
+        hm = (9 + (15 + k) // 60, (15 + k) % 60)
+        px = spot.get(hm, px)
+        mins[t] = (px, px + 1, px - 1, px)
+    st = ir_eval.story(ir, mins, at(9, 20), key="v30|x", price=lambda x: position.run(ir["position"], x, src, path=True))
+    steps = {s["step"]: s["text"] for s in st["steps"]}
+    assert "sold the 22700 call at ₹57.5 and sold the 22700 put at ₹131.1" in steps["In the trade"]
+    assert "expires tomorrow" in steps["In the trade"]
+    assert "picked from the NIFTY future (22,677 → 22,700) while the NIFTY index was at 22,601.3" in steps["In the trade"]
+    assert steps["Result"].startswith("loss reached at 09:23 IST: −₹")
+    assert "Why: NIFTY fell" in steps["Result"] and "the 22700 put went ₹131.1 → ₹160.15" in steps["Result"]
+    (c,) = st["charts"]
+    assert c["kind"] == "pnl_path" and c["title"] == "Your money, minute by minute" and len(c["points"]) == 3  # the start, 09:21, 09:23
+    assert {g["label"] for g in c["guides"]} == {"Loss limit −₹700", "Profit target +₹3,000"}
+    assert c["note"].startswith("Crossed −₹700 between 09:21 (−₹") and "09:23 (−₹" in c["note"] and "every 2 min" in c["note"]
+    assert c["table"]["cols"] == ["Time", "Money", "NIFTY", "22700 CE", "22700 PE", "To close all"]
+    assert c["table"]["rows"][0][0] == "09:20 start" and c["table"]["rows"][2][0] == "09:23" and c["table"]["rows"][2][2:5] == ["22,557.5", "50.3", "160.15"]
+    assert c["table"]["rows"][2][5].startswith("pay ₹") and c["table"]["rows"][2][1] == c["note"].split("09:23 (")[1].split(")")[0]
+    assert c["points"][2][1] < c["points"][1][1] < c["points"][0][1] < 0 and c["close"]["v"] == pytest.approx(c["points"][2][1], abs=1)
+    assert st["result"][0]["value"].startswith("−₹")

@@ -578,10 +578,47 @@ const Story = (() => {
     if (!s.words || !s.words.length) return "";
     return `<div class="stsec">Words used here</div><dl class="stwords">${s.words.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`;
   }
+  // "Your money, minute by minute" (option legs, owner 21 Dec 2026: "ui ux must be easy to understand so that analysis
+  // why fails"): the money after charges at each stored option price (x = time), the limits as lines, the close point,
+  // where a limit was crossed between two stored prices, and one row per stored price
+  function pnlPathHtml(c) {
+    const P = c.points || [];
+    if (!P.length) return "";
+    const W = 320, H = 150, L = 6, R = 64, T = 12, B = 18, w = W - L - R, h = H - T - B, v = (k) => `var(--${k})`;
+    const t0 = P[0][0], t1 = Math.max(P[P.length - 1][0], c.close ? c.close.ms : 0);
+    const vals = P.map((p) => p[1]).concat((c.guides || []).map((g) => g.v), [0], c.close ? [c.close.v] : []);
+    let lo = Math.min(...vals), hi = Math.max(...vals);
+    if (hi === lo) { hi += 1; lo -= 1; }
+    const pad = (hi - lo) * 0.1; lo -= pad; hi += pad;
+    const X = (t) => L + (t1 === t0 ? w / 2 : ((t - t0) / (t1 - t0)) * w), Y = (y) => T + ((hi - y) / (hi - lo)) * h;
+    const hm = (t) => new Date(t + 19800000).toISOString().slice(11, 16);
+    const lab = (x, y, t, col, a = "start") => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${a}" style="fill:${col}">${esc(t)}</text>`;
+    let body = `<line x1="${L}" x2="${L + w}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" style="stroke:${v("rule")}"/>` + lab(L + w + 4, Y(0) + 4, "₹0", v("ink-3"));
+    (c.guides || []).forEach((g) => {
+      body += `<line x1="${L}" x2="${L + w}" y1="${Y(g.v).toFixed(1)}" y2="${Y(g.v).toFixed(1)}" style="stroke:${v(g.tone)};stroke-width:1.5${g.dash ? ";stroke-dasharray:4 4" : ""}"/>` +
+        lab(L + w + 4, Y(g.v) + 4, inr(g.v), v(g.tone));
+    });
+    body += `<polyline fill="none" points="${P.map((p) => `${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(" ")}" style="stroke:${v("ink")};stroke-width:2"/>`;
+    P.forEach((p) => { body += `<circle cx="${X(p[0]).toFixed(1)}" cy="${Y(p[1]).toFixed(1)}" r="${P.length > 40 ? 1.8 : 3.2}" style="fill:${p[1] < 0 ? v("stop") : p[1] > 0 ? v("go") : v("ink")}"><title>${esc(hm(p[0]))} · ${esc(inr(p[1]))}</title></circle>`; });
+    if (c.close) {
+      const cx = X(c.close.ms), cy = Y(c.close.v), col = c.close.v < 0 ? v("stop") : v("go");
+      body += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="6" style="fill:none;stroke:${col};stroke-width:2"/>` +
+        lab(cx > L + w / 2 ? cx - 10 : cx + 10, cy + 4, c.close.label, col, cx > L + w / 2 ? "end" : "start");
+    }
+    body += lab(L, H - 4, hm(t0), v("ink-3")) + (t1 > t0 ? lab(L + w, H - 4, hm(t1), v("ink-3"), "end") : "");
+    const legend = [`<span><i style="border-top:2px solid ${v("ink")}"></i>Your money</span>`]
+      .concat((c.guides || []).map((g) => `<span><i style="border-top:2px ${g.dash ? "dashed" : "solid"} ${v(g.tone)}"></i>${esc(g.label)}</span>`)).join("");
+    const T_ = c.table;
+    const table = T_ && T_.rows.length ? `<details class="stpath"><summary>Every stored price (${T_.rows.length})</summary><div class="stpathwrap"><table><thead><tr>${T_.cols.map((x) => `<th>${esc(x)}</th>`).join("")}</tr></thead><tbody>` +
+      T_.rows.map((r) => `<tr>${r.map((x, i) => `<td class="${i === 1 ? (x.startsWith("−") ? "dn" : x.startsWith("+") ? "up" : "") : ""}">${esc(x)}</td>`).join("")}</tr>`).join("") + "</tbody></table></div></details>" : "";
+    return `<div class="stsec">${esc(c.title)}</div><svg class="stchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(c.title)}">${body}</svg><div class="stleg2">${legend}</div>` +
+      (c.note ? `<p class="stcross" role="note">${esc(c.note)}</p>` : "") + (c.foot ? `<p class="stfoot">${esc(c.foot)}</p>` : "") + table;
+  }
   // a small line chart in the panel: money by day (with / without the insurance) or the RSI with its 52 / 32 lines
   function chartHtml(c) {
     const W = 320, H = c.kind === "rsi" ? 110 : 130, L = 6, R = 44, T = 14, B = 18, w = W - L - R, h = H - T - B;
     const v = (k) => `var(--${k})`;
+    if (c.kind === "pnl_path") return pnlPathHtml(c);
     if (c.kind === "prices") {  // each option over time (x = time): its fills, NSE closes and live captures
       const pts = c.series.flatMap((x) => x.points);
       if (!pts.length) return "";

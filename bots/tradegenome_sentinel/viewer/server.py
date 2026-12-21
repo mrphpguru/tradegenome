@@ -687,7 +687,7 @@ class Handler(BaseHTTPRequestHandler):
             def price(x, ir=ir):
                 ch = position.chain_for(ir)
                 try:
-                    return position.run(ir.get("position") or {}, x, ch)
+                    return position.run(ir.get("position") or {}, x, ch, path=True)
                 finally:
                     ch.conn.close()
         m1 = irpaper.market_minutes(market, datetime.now(timezone.utc))  # the paper runner's own minutes (last 3 days)

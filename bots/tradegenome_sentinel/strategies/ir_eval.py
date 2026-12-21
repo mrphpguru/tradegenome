@@ -1423,7 +1423,7 @@ def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str
             nm = _levels.words(base).removeprefix("the ")
             _mark(out, nm, None, first, lv["high"], lv["low"], until)
     if price is not None and (ir.get("position") or {}).get("instrument") == "options":
-        _legs_story(out, ir, x, price(x), tfm, tz)
+        _legs_story(out, ir, x, price(x), tfm, tz, f)
         from bots.tradegenome_sentinel.alerts import story_phases
         return story_phases.apply(out)
     out["steps"].append({"ms": conf_ms, "tf": f"{tfm}M", "step": "Order placed",
@@ -1444,40 +1444,123 @@ def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str
     return story_phases.apply(out)
 
 
-def _legs_story(out: dict, ir: dict, x: dict, p: dict, tfm: int, tz) -> None:
-    """The option-leg part of a story (owner 21 Dec 2026: "historical story view"): legs opened with their fills, a
-    leg's own stop, and the result in rupees after charges. The chart shows the underlying; the legs are the trade."""
+def _legs_story(out: dict, ir: dict, x: dict, p: dict, tfm: int, tz, f: dict) -> None:
+    """The option-leg part of a story (owner 21 Dec 2026: "historical story view", "ui ux must be easy to understand so
+    that analysis why fails"): the legs with their expiry and how the strike was picked, any leg stop, the result in
+    rupees after charges with one plain line on why, and "Your money, minute by minute": the money at each stored option
+    price with the limits, where a limit was crossed between two stored prices, and a row per price."""
     from bots.tradegenome_sentinel.options import catalog
     pos = ir.get("position") or {}
-    t = catalog.template(pos.get("template") or "") or {}
-    name = t.get("name") or "Options"
+    name = (catalog.template(pos.get("template") or "") or {}).get("name") or "Options"
+    und = (catalog.underlying(pos.get("underlying") or "") or {}).get("name") or ir.get("market", "").upper()
+    idx = und.split()[0]
     city = ir["tz"].split("/")[-1].replace("_", " ")
     out["head"] = f"{name} · {ir['name']}"
-    when = lambda ms: f"{_hm(ms, IST)} IST" if ir["tz"] == "Asia/Kolkata" else f"{_hm(ms, tz)} {city} ({_hm(ms, IST)} IST)"
-    leg = lambda lg, px: f"{'sold' if lg['side'] == 'sell' else 'bought'} {lg.get('lots', 1)} lot {lg['expiry']} " + ("future" if lg["kind"] == "FUT" else f"{lg['strike']:g} {lg['kind']}") + f" at {px}"
+
+    def when(ms: int) -> str:
+        return f"{_hm(ms, IST)} IST" if ir["tz"] == "Asia/Kolkata" else f"{_hm(ms, tz)} {city} ({_hm(ms, IST)} IST)"
+
+    def rs(v: float, sign: bool = True) -> str:
+        return (("−" if v < 0 else "+") if sign and round(v) else "") + f"₹{abs(v):,.0f}"
+
+    def opt(lg: dict) -> str:
+        return "future" if lg["kind"] == "FUT" else f"{lg['strike']:g} {'call' if lg['kind'] == 'CE' else 'put'}"
+
+    def spot(ms: int) -> float | None:
+        t = ms - ms % MIN
+        for k in range(0, 10):
+            c = f.get(t - k * MIN)
+            if c:
+                return float(c[3])
+        return None
+
     if not p.get("opened"):
         out["steps"].append({"ms": x.get("entry_ms") or x["conf_ms"], "tf": f"{tfm}M", "step": "No trade", "text": p.get("why") or "the legs could not open"})
         return
-    t_in = x["entry_ms"]
-    out["steps"].append({"ms": t_in, "tf": f"{tfm}M", "step": "In the trade",
-                         "text": f"at {when(t_in)}: " + "; ".join(leg(lg, lg["entry"]) for lg in p["legs"])})
-    spot = float(x["entry"]) if x.get("entry") else None
-    if spot:
-        out["levels"].append({"kind": "entry", "price": spot, "from_ms": t_in, "to_ms": p.get("exit_ms") or out["frame"]["to_ms"],
-                              "label": f"{ir.get('market', '').upper()} at the start {spot:g}"})
-    for lg in p["legs"]:
+    legs, t_in = p["legs"], x["entry_ms"]
+    d_in = datetime.fromtimestamp(t_in / 1000, IST).date()
+
+    def expires(lg: dict) -> str:
+        n = (date.fromisoformat(lg["expiry"]) - d_in).days
+        return "expires today" if n == 0 else "expires tomorrow" if n == 1 else f"expires in {n} days ({date.fromisoformat(lg['expiry']):%a %d %b})"
+
+    sold = " and ".join(f"{'sold' if lg['side'] == 'sell' else 'bought'} the {opt(lg)} at ₹{lg['entry']:g}" for lg in legs)
+    exp = sorted({expires(lg) for lg in legs})
+    text = f"at {when(t_in)}: {sold}; {' / '.join(exp)}."
+    ref = next((lg for lg in legs if lg.get("atm_ref")), None)
+    s_in = spot(t_in)
+    if ref:
+        src_w = f"{idx} future" if ref.get("atm_from") == "future" else "the options' own forward price"
+        text += f" At-the-money was picked from the {src_w} ({ref['atm_ref']:,.0f} → {ref['strike']:,.0f})" + (f" while the {idx} index was at {s_in:,.1f}." if s_in else ".")
+    out["steps"].append({"ms": t_in, "tf": f"{tfm}M", "step": "In the trade", "text": text})
+    if s_in:
+        out["levels"].append({"kind": "entry", "price": s_in, "from_ms": t_in, "to_ms": p.get("exit_ms") or out["frame"]["to_ms"],
+                              "label": f"{idx} at the start {s_in:,.1f}"})
+    for lg in legs:
         for part in lg.get("parts") or []:
             if part["why"] in ("leg_stop", "at_cost", "half"):
                 what = {"leg_stop": "Leg stop", "at_cost": "Leg back to its price", "half": "Half off"}[part["why"]]
-                what_leg = "future" if lg["kind"] == "FUT" else f"{lg['strike']:g} {lg['kind']}"
                 out["steps"].append({"ms": part["ms"], "tf": f"{tfm}M", "step": what,
-                                     "text": f"leg {lg['n']} ({what_leg}) closed at {part['px']} for {part['qty']} qty, at {when(part['ms'])}"})
-    if p.get("exit_ms"):
-        ends = {"profit_inr": "profit reached", "loss_inr": "loss reached", "profit_pct_of_premium": "profit reached", "loss_pct_of_premium": "loss reached",
-                "lock_inr": "profit lock", "lock_pct_of_premium": "profit lock", "leg_stops": "every leg stopped", "before_expiry_days": "before expiry",
-                "expiry": "expiry", "time": "time exit"}
-        net = p["net_inr"]
-        gap = f"; checked on stored prices {p['check_gap_min']} min apart" if p.get("check_gap_min") and p["exit_kind"].startswith(("loss", "profit", "lock")) else ""
-        out["steps"].append({"ms": p["exit_ms"], "tf": f"{tfm}M", "step": "Result",
-                             "text": f"{ends.get(p['exit_kind'], p['exit_kind'])} at {when(p['exit_ms'])}: "
-                                     + f"{'+' if net >= 0 else '−'}₹{abs(net):,.0f} after ₹{p['charges_inr']:,.0f} charges ({p['status']}){gap}"})
+                                     "text": f"the {opt(lg)} closed at ₹{part['px']:g} ({part['qty']} qty) at {when(part['ms'])}"})
+    path = p.get("path") or []
+    if not p.get("exit_ms"):
+        return
+    ends = {"profit_inr": "profit reached", "loss_inr": "loss reached", "profit_pct_of_premium": "profit reached", "loss_pct_of_premium": "loss reached",
+            "lock_inr": "profit lock", "lock_pct_of_premium": "profit lock", "leg_stops": "every leg stopped", "before_expiry_days": "before expiry",
+            "expiry": "expiry", "time": "time exit"}
+    net, t_out = p["net_inr"], p["exit_ms"]
+    s_out = spot(t_out)
+    why = ""
+    if s_in and s_out:
+        mins = max(round((t_out - t_in) / MIN), 1)
+        mv = s_out - s_in
+        worst = max(legs, key=lambda lg: (lg["exit"] - lg["entry"]) * lg["qty"] * (1 if lg["side"] == "sell" else -1))  # the leg that cost most
+        moved = f"{idx} hardly moved in {mins} min" if abs(mv) < 1 else f"{idx} {'rose' if mv > 0 else 'fell'} {abs(mv):,.0f} pts in {mins} min"
+        why = (f"{moved}; the {opt(worst)} went ₹{worst['entry']:g} → ₹{worst['exit']:g}"
+               + (" (a sold option rising costs money)" if worst["side"] == "sell" and worst["exit"] > worst["entry"] else ""))
+    out["steps"].append({"ms": t_out, "tf": f"{tfm}M", "step": "Result",
+                         "text": f"{ends.get(p['exit_kind'], p['exit_kind'])} at {when(t_out)}: {rs(net)} after {rs(p['charges_inr'], False)} charges ({p['status']})."
+                         + (f" Why: {why}." if why else "")})
+    out["result"] = [{"label": "Result", "value": rs(net), "sub": f"after {rs(p['charges_inr'], False)} charges", "tone": 1 if net > 0 else -1 if net < 0 else 0},
+                     {"label": "Ended by", "value": ends.get(p["exit_kind"], p["exit_kind"]), "sub": when(t_out), "tone": 0}]
+    if not path:
+        return
+    exits = pos.get("exits") or []
+    prem = sum(lg["entry"] * lg["qty"] * (-1 if lg["side"] == "buy" else 1) for lg in legs if lg["kind"] != "FUT")
+
+    def inr_of(e: dict, v: float) -> float:
+        return v if e["kind"].endswith("_inr") else abs(prem) * v / 100
+
+    guides = []
+    for e in exits:
+        k = e["kind"]
+        if k.startswith("loss_"):
+            guides.append({"v": -inr_of(e, float(e["value"])), "tone": "stop", "label": f"Loss limit {rs(-inr_of(e, float(e['value'])))}"})
+        elif k.startswith("profit_"):
+            guides.append({"v": inr_of(e, float(e["value"])), "tone": "go", "label": f"Profit target {rs(inr_of(e, float(e['value'])))}"})
+        elif k.startswith("lock_"):
+            guides.append({"v": inr_of(e, float(e["value"])), "tone": "go", "label": f"Lock starts {rs(inr_of(e, float(e['value'])))}", "dash": True})
+    note = ""
+    loss = next((g["v"] for g in guides if g["tone"] == "stop"), None)
+    if loss is not None and p["exit_kind"].startswith("loss_"):
+        j = next((i for i, r in enumerate(path) if r["gross_inr"] <= loss and r["ms"] > t_in), None)
+        if j:
+            a, b = path[j - 1], path[j]
+            note = (f"Crossed {rs(loss)} between {_hm(a['ms'], IST)} ({rs(a['net_inr'])}) and {_hm(b['ms'], IST)} ({rs(b['net_inr'])}): "
+                    f"prices stored every {round((b['ms'] - a['ms']) / MIN)} min, so the test closed at the next stored price. A live stop would fill near the cross.")
+    elif p["exit_kind"].startswith(("profit_", "lock_")) and p.get("check_gap_min"):
+        note = f"Prices stored every {p['check_gap_min']} min here: the test closed at the first stored price past the level."
+    cols = ["Time", "Money", idx] + [f"{lg['strike']:g} {lg['kind']}" if lg["kind"] != "FUT" else "Future" for lg in legs] + ["To close all"]
+    rows = []
+    for r in path:
+        sp = spot(r["ms"])
+        close_all = sum(r["px"].get(lg["n"], 0) * lg["qty"] * (1 if lg["side"] == "sell" else -1) for lg in legs if lg["n"] in r["px"])
+        rows.append([_hm(r["ms"], IST) + (" start" if r["ms"] == t_in else ""), rs(r["net_inr"]), f"{sp:,.1f}" if sp else "—"]
+                    + [f"{r['px'][lg['n']]:g}" if lg["n"] in r["px"] else "closed" for lg in legs]
+                    + [f"pay {rs(close_all, False)}" if close_all >= 0 else f"get {rs(-close_all, False)}"])
+    out["charts"] = [{"kind": "pnl_path", "title": "Your money, minute by minute",
+                      "points": [[r["ms"], r["net_inr"]] for r in path], "guides": guides,
+                      "close": {"ms": t_out, "v": net, "label": f"Closed {rs(net)}"},
+                      "note": note, "foot": f"A dot = a stored option price ({len(path)} here): your money after charges if you closed everything then, at the price "
+                                            "you would get (bid / ask). The first dot is the start: the spread and charges alone. Limits are checked before charges.",
+                      "table": {"cols": cols, "rows": rows}}]
