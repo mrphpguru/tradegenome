@@ -24,6 +24,22 @@ class StrategyBuilderTest extends TestCase
 {
     use RefreshDatabase;
 
+    private string $tmp;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->tmp = sys_get_temp_dir().'/tg-builder-'.uniqid();  // approving exports the rule and paper writes records: never into the tracked storage folder
+        \Illuminate\Support\Facades\File::ensureDirectoryExists($this->tmp.'/storage');
+        $this->app->useStoragePath($this->tmp.'/storage');
+    }
+
+    protected function tearDown(): void
+    {
+        \Illuminate\Support\Facades\File::deleteDirectory($this->tmp);
+        parent::tearDown();
+    }
+
     public function test_only_the_owner_can_open_the_builder(): void
     {
         $this->actingAs(User::factory()->create())->get('/admin/system/strategy-builder')->assertForbidden();
@@ -189,13 +205,10 @@ class StrategyBuilderTest extends TestCase
         $b->call('paperStage', true)->assertHasNoErrors();  // option legs go on paper too (owner 21 Dec 2026)
         $this->assertSame(\App\Domain\Strategy\Enums\StrategyStage::Paper, \App\Domain\Strategy\Models\StrategyStageChange::current($draft->strategy_version_id, 'nifty')->stage);
         $file = \App\Domain\Strategy\Support\PaperRecord::dir().'/v'.$draft->strategy_version_id.'__nifty.json';
-        @mkdir(dirname($file), 0777, true);
+        \Illuminate\Support\Facades\File::ensureDirectoryExists(dirname($file));
         file_put_contents($file, json_encode(['unit' => 'inr', 'summary' => ['trades' => 3, 'win_pct' => 66.7, 'net_inr' => 2410.4], 'trades' => []]));
-        try {
-            $b->call('$refresh')->assertSee('On paper: 3 trades so far')->assertSee('+₹2,410 after charges')->assertSee('Pause paper trading');
-        } finally {
-            @unlink($file);
-        }
+        $b->call('$refresh')->assertSee('On paper: 3 trades so far')->assertSee('+₹2,410 after charges')->assertSee('Pause paper trading');
+        $this->assertFileExists($this->tmp.'/storage/bot-sentinel/strategy-ir/nifty-0920-straddle.v'.$draft->strategy_version_id.'.json');
     }
 
     public function test_every_market_pack_asset_is_known_to_its_owners(): void
