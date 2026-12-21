@@ -1,0 +1,65 @@
+// Step 5 in a browser (tests/e2e/save_and_backtest.sh starts the app on MySQL): build the NIFTY 09:20 straddle, press
+// Save and backtest twice, open the page again, then play the T40 runner (strategy:test-runs start / finish) and see
+// the result. Draft and run counts come from the app itself (artisan tinker on the same database).
+import { chromium } from "playwright-core";
+import { existsSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
+
+const base = process.env.TG_E2E_BASE, tmp = process.env.TG_E2E_TMP;
+const php = (code) => execFileSync("php", ["artisan", "tinker", "--execute", code], { encoding: "utf8" }).trim();
+const count = () => php("echo App\\Domain\\PublicLab\\Models\\LabRuleDraft::count().','.App\\Domain\\Strategy\\Models\\StrategyTestRun::count();");
+const fails = [];
+const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (!ok) fails.push(what); };
+
+const chrome = [process.env.DESIGN_CHROME, "/opt/pw-browsers/chromium", "/usr/bin/google-chrome", "/usr/bin/chromium"].find((p) => p && existsSync(p));
+const browser = await chromium.launch({ executablePath: chrome, args: ["--no-sandbox"] });
+const page = await browser.newPage({ viewport: { width: 1366, height: 900 } });
+const errs = [];
+page.on("pageerror", (e) => errs.push(e.message));
+await page.goto(`${base}/login`);
+await page.fill("input[type=email]", "e2e@x.test");
+await page.fill("input[type=password]", "password");
+await Promise.all([page.waitForNavigation(), page.click("button[type=submit]")]);
+
+async function build() {
+  await page.goto(`${base}/admin/system/strategy-builder`);
+  for (const sel of ['button:has-text("NSE")', 'button.tg-bpick:has-text("Options")', 'button:has-text("Start building")',
+    'button.tg-bpick:has-text("Short straddle")', 'button:has-text("Next: when to open it")', '.tg-st-tile:has-text("At a time")',
+    'button:has-text("Next: when to exit")', 'button:has-text("Next: your trade")']) {
+    await page.click(sel);
+    await page.waitForLoadState("networkidle");
+  }
+  await page.fill("#rv-name", "NIFTY 09:20 straddle");
+  await page.locator("#rv-name").blur();
+  await page.waitForLoadState("networkidle");
+}
+
+// waits (up to 12 s; case-blind, headings are upper-cased by CSS) until every phrase is on the page: Livewire answers after the network call, so a plain read races it
+const sees = async (...words) => page.waitForFunction((w) => w.every((x) => (document.querySelector("main")?.innerText || "").toLowerCase().includes(x.toLowerCase())), words, { timeout: 12000 }).then(() => true, () => false);
+await build();
+check(await sees("Every part is ready."), "the rule is ready on Step 5");
+await page.click('button:has-text("Save and backtest")');
+await page.waitForLoadState("networkidle");
+check(await sees("Saved ✓", "testing on all our NIFTY 50 data"), "after the click: Saved ✓ and testing");
+check(count() === "1,1", `one draft and one test run after the first click (${count()})`);
+await build();  // the page opened again: the same rule must be found, never saved twice
+check(await sees("Saved ✓"), "opened again: the page knows it is saved");
+const again = page.locator('button:has-text("Save and backtest")');
+if (await again.count()) { await again.click(); await page.waitForLoadState("networkidle"); }
+check(count() === "1,1", `still one draft and one run after the second visit (${count()})`);
+
+const id = php("echo App\\Domain\\Strategy\\Models\\StrategyTestRun::value('id');");
+execFileSync("php", ["artisan", "strategy:test-runs", "start", id]);
+writeFileSync(`${tmp}/result.json`, JSON.stringify({ trades: 2, net_r: null, win_pct: 50, verdict: null, from_ms: 1765770000000, to_ms: 1765943000000,
+  money: { trades: 2, wins: 1, net_inr: 720.5, charges_inr: 236, worst_drawdown_inr: -1120 },
+  trade_list: [{ entry_ms: 1765770000000, conf_ms: 1765770000000, side: "long", status: "win", net_inr: 1840.5, position_exit: "profit_inr" },
+    { entry_ms: 1765856400000, conf_ms: 1765856400000, side: "long", status: "loss", net_inr: -1120, position_exit: "loss_inr" }] }));
+execFileSync("php", ["artisan", "strategy:test-runs", "finish", id, `${tmp}/result.json`]);
+check(await sees("After the backtest", "+₹721"), "the result shows by itself (the page polls every 5 s)");
+await page.click('button:has-text("Send to paper trading")');
+check(await sees("On paper"), "sent to paper");
+check(errs.length === 0, `no page errors ${errs.join(" | ")}`);
+await browser.close();
+if (fails.length) { console.log(`${fails.length} check(s) failed`); process.exit(1); }
+console.log("all checks passed");

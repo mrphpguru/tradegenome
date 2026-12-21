@@ -253,6 +253,13 @@ another job's process.
 3. **Proven identical (R4)**, or a new version beside the old one (R5).
 4. **Nothing hard-coded (R6):** migrations for schema (R7).
 5. **The touched module's tests pass;** a new test for every fix (R8).
+   **THUMB RULE (owner, 21 Dec 2026: "These are the basic testing why not these things are taken care"): a button the
+   owner presses is tested the way he presses it, on the database the T40 runs (MySQL), before it is reported done.**
+   PHP tests run on SQLite only (the safety guard in `tests/TestCase.php`, never loosened), and SQLite hides MySQL
+   behaviour (the JSON column reorders keys: Step 5 "Save and backtest" saved a new copy on every click and never showed
+   its result, 21 Dec). So a user flow also gets a browser run on a throw-away MySQL database `tg_test`, e.g.
+   `TG_E2E_DB=tg_test DB_USERNAME=… DB_PASSWORD=… tests/e2e/save_and_backtest.sh` (press twice, reopen, result, paper;
+   temp storage, refuses any other database, the live checkout and a cached config). New flows add a script beside it.
 6. **Screens:** `DESIGN_SYSTEM.md` definition of done; words per R9. A page change runs `design/check.py --page <page>` (no page errors) **before** it is deployed (lesson, 21 Nov).
    **THUMB RULE (owner, 16 Dec 2026): every screen or chart change is checked in BOTH light and dark mode, on phone AND
    laptop, on the live page, before it is reported done** (screenshots of all four; theme cookie `tg_theme=light|dark`).

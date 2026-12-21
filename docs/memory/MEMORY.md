@@ -127,3 +127,4 @@ File format: frontmatter `name` (kebab slug) / `description` (one line) / `metad
 - [IST beside every time](feedback-ist-beside-every-time.md) — owner 17 Dec: any time in another zone also shows IST in brackets (SessionCatalog::inIst / describe)
 - [Update memory on every work](feedback-update-memory-every-work.md) — RULE 20 Dec: every agent updates docs/memory (and the chat project memory) after EVERY piece of work, in the same commit
 - [Library first](feedback-library-first.md) — THUMB RULE 20 Dec: one builder, one engine; every piece (options legs, strike / expiry rules, templates, pricing) built in its library first, then used (SC-1 R19, mockup 119)
+- [Test like the owner](feedback-test-like-the-owner.md) — RULE 21 Dec: a button is tested the way he presses it (twice, reopen, result) in a browser on MySQL tg_test (tests/e2e/save_and_backtest.sh), not only SQLite

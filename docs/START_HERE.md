@@ -13,6 +13,10 @@ changes its line here in the same commit; a fact a later session would have to a
 turn. Before building, also walk `docs/SYSTEM_CODING.md` §2 "Definition of done".
 **THUMB RULE (owner, 16 Dec 2026): check every screen / chart change in light AND dark mode, on phone AND laptop, on the
 live page, before reporting done; colours only from theme tokens** (SYSTEM_CODING §2 item 6). Memory `feedback-follow-start-here`.
+**THUMB RULE test like the owner (owner, 21 Dec 2026): a button he presses is tested the way he presses it (twice, page
+reopened, result shown) in a real browser on MySQL, not only in SQLite PHP tests: `tests/e2e/save_and_backtest.sh` on a
+throw-away `tg_test` database (SYSTEM_CODING §2 item 5). One-time setup on a machine: a MySQL database + user `tg_test`, and
+as MySQL admin `SET PERSIST log_bin_trust_function_creators = 1` (the append-only triggers).**
 **THUMB RULES for reuse (owner, 17 + 19 Dec 2026): every session / window from the session catalog (SC-1 R17); every
 indicator, structure level or zone from the Mark Library (SC-1 R18, SB-4 §7d). Missing = add it there first, then use.**
 **THUMB RULE library first (owner, 20 Dec 2026): one builder, one engine; every piece a strategy needs (options legs, strike
