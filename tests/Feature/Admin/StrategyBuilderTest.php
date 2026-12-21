@@ -185,7 +185,17 @@ class StrategyBuilderTest extends TestCase
             'trade_list' => [['entry_ms' => 1765770000000, 'conf_ms' => 1765770000000, 'side' => 'long', 'net_inr' => 1840.5, 'position_exit' => 'profit_inr'],
                 ['entry_ms' => 1765856400000, 'conf_ms' => 1765856400000, 'side' => 'long', 'net_inr' => -1120, 'position_exit' => 'leg_stops']]]]);
         $b->call('$refresh')->assertSee('After the backtest')->assertSee('+₹721')->assertSee('−₹1,120')->assertSee('Leg stops')->assertSee('story ›')
-            ->assertSee('Coming soon: paper trading for option legs');
+            ->assertSee('Sentinel opens the legs on the live option chain');
+        $b->call('paperStage', true)->assertHasNoErrors();  // option legs go on paper too (owner 21 Dec 2026)
+        $this->assertSame(\App\Domain\Strategy\Enums\StrategyStage::Paper, \App\Domain\Strategy\Models\StrategyStageChange::current($draft->strategy_version_id, 'nifty')->stage);
+        $file = \App\Domain\Strategy\Support\PaperRecord::dir().'/v'.$draft->strategy_version_id.'__nifty.json';
+        @mkdir(dirname($file), 0777, true);
+        file_put_contents($file, json_encode(['unit' => 'inr', 'summary' => ['trades' => 3, 'win_pct' => 66.7, 'net_inr' => 2410.4], 'trades' => []]));
+        try {
+            $b->call('$refresh')->assertSee('On paper: 3 trades so far')->assertSee('+₹2,410 after charges')->assertSee('Pause paper trading');
+        } finally {
+            @unlink($file);
+        }
     }
 
     public function test_every_market_pack_asset_is_known_to_its_owners(): void

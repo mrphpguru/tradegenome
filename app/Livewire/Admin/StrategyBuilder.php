@@ -247,8 +247,8 @@ class StrategyBuilder extends Component
     {
         $this->resetErrorBag('review');
         $version = ($this->review()['version'] ?? null) ?? null;
-        if ($version === null || ($start && self::tradeOf($this->ir) !== null)) {
-            return;  // option legs on paper: coming soon
+        if ($version === null) {
+            return;
         }
         try {
             $change($version, (string) $this->ir['market'], $start ? \App\Domain\Strategy\Enums\StrategyStage::Paper : \App\Domain\Strategy\Enums\StrategyStage::Paused, auth()->user());

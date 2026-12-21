@@ -101,6 +101,10 @@ def _ir_detail(st: dict, market: str, out: dict) -> dict:
         rec = None
     if rec is None:
         out["paper"] = None
+    elif rec.get("unit") == "inr":  # option legs: a rupee record (alerts/irpaper.py), no R measures
+        since = int(datetime.fromisoformat(rec["since"]).timestamp() * 1000) if rec.get("since") else None
+        out["paper"] = {"first_ms": since, "after_ms": since, "since_ms": since, "stats": None, "since_live": None, "money": rec.get("summary"),
+                        "by_month": {}, "by_session": {}, "setups": [], "open": 0, "void": 0, "atr_skipped": 0, "skipped": 0}
     else:
         fwd = taken([{**t, "skipped": False} for t in rec.get("trades") or []])
         since = int(datetime.fromisoformat(rec["since"]).timestamp() * 1000) if rec.get("since") else None
@@ -113,7 +117,7 @@ def _ir_detail(st: dict, market: str, out: dict) -> dict:
     out["settings"] = {"ok": True, "diffs": [], "live": None}
     out["real"] = None
     out["sessions"] = {"note": "block rule: backtest and paper by session are in the tables above"}
-    out["health"] = health(base["stats"], out["paper"]["stats"], taken([{**t, "skipped": False} for t in (rec or {}).get("trades") or []]), True, None) if base and out["paper"] else None
+    out["health"] = health(base["stats"], out["paper"]["stats"], taken([{**t, "skipped": False} for t in (rec or {}).get("trades") or []]), True, None) if base and out["paper"] and out["paper"]["stats"] else None
     return out
 
 

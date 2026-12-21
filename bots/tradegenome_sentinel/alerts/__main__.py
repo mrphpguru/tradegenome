@@ -1375,7 +1375,9 @@ def pass_irpaper(m: store.Market, state: dict, s: dict, now: datetime, root: Pat
             at = x.get("exit_ms") if step == "result" else (x.get("entry_ms") if step == "entered" else x["conf_ms"])
             levels = [float(v) for v in (x.get("entry"), x.get("stop"), x.get("target")) if v is not None]
             names = [n for n, v in zip(("Entry", "SL", "TP"), (x.get("entry"), x.get("stop"), x.get("target"))) if v is not None]
-            side = "BUY" if x["side"] == "long" else "SELL"
+            side = "options" if irpaper.has_legs(ir) else ("BUY" if x["side"] == "long" else "SELL")
+            if irpaper.has_legs(ir):  # option legs: the chart shows the moment, the card lists the legs
+                levels, names = [], []
             fire(m, "irpaper", f"TradeGenome · {m.label} {side} · {ir['name']} (paper) {step}", irpaper.text(step, x, e, m.label), None, root,
                  push=int(now.timestamp() * 1000) - int(at or 0) <= 15 * 60_000, settings=s, now=now,
                  where=mark(m, int(at or x["conf_ms"]), None, levels, names), irpaper_key=f"v{vid}|{x['conf_ms']}", event=step,

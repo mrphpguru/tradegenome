@@ -696,7 +696,8 @@ def b_ema(D: Day, s: dict) -> bool:
 
 def b_at_time(D: Day, s: dict) -> bool:
     """A clock moment each rule day (multi-leg plan, owner 20 Dec 2026: "sell the straddle at 09:20"): after_min minutes
-    into the step's window (a catalog session, SC-1 R17). The tf candle closing then is the signal candle. No direction:
+    into the step's window (a catalog session, SC-1 R17). The tf candle closing then is the signal candle (a time off the tf
+    grid, such as 09:20 on 15M candles, takes the 1M candle closing then: the trade still starts at 09:20). No direction:
     the rule's side, or a position whose legs do not follow the signal."""
     tf = _tf(s, "5m")
     lo, hi = D.window(s, tf)
@@ -704,6 +705,8 @@ def b_at_time(D: Day, s: dict) -> bool:
     if not lo <= t < hi or (D.t is not None and t < D.t):
         return False
     c = candle(D.f, t - tf * MIN, tf)
+    if c is None:  # a clock time off the tf grid (09:20 on 15M candles starts at 09:15): the minute closing then
+        c, tf = candle(D.f, t - MIN, 1), 1
     if c is None:
         return False
     D.out[s["id"]] = {"high": c[1], "low": c[2], "range": c[1] - c[2]}
