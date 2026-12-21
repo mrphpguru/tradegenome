@@ -279,6 +279,7 @@ function render() { calls.push(["render", S.tf, S.asOf]); }
 function saveTfs() { calls.push(["save"]); }
 function bigCandles(to) { calls.push(["big", to]); }  // the default candle size (owner 19 Nov), applied after the range
 function recentView() { calls.push(["recent"]); }
+function autoPrice() { calls.push(["autoPrice"]); }  // db9a1bd8: a new timeframe puts the price axis back on auto
 const requestAnimationFrame = (f) => f();
 """
     return node(body, stubs + "\n".join(parts))

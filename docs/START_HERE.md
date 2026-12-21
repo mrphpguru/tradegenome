@@ -103,7 +103,7 @@ Opstra-style cockpit (chain pop-up B / S, templates, payoff + sliders, Greeks es
 library (SC-1 R19). Plan: Claude Doc "Multi-leg strategy builder plan" (https://claude.ai/artifact/5eATVibDt6GNAVDdPV7EDw);
 mockup `docs/AiBot/TradeGenomeSentinel/mockups/119_multi_leg_builder_mockup.html`. Waiting: owner review of mockup 119.
 Owner ticked: one builder (not a separate option page), NIFTY first. Paused single-leg items: deploy of f48f9cbd engine
-fixes, Mark Library pieces from drafts 12–16, 3 failing test_sentinel_viewer_mtf tests.
+fixes, Mark Library pieces from drafts 12–16. (The 3 failing test_sentinel_viewer_mtf tests were fixed 21 Dec: the harness lacked the autoPrice stub added by db9a1bd8.)
 
 ## The one rule
 **Search, then extend. Never build a parallel copy.** If something here nearly fits, extend it. If you're not
