@@ -200,11 +200,13 @@ def test_js_payoff_matches_python():
     js = ("import * as P from './resources/js/option-payoff.js';"
           "const xs = JSON.parse(require('fs').readFileSync(0, 'utf8'));"
           "console.log(JSON.stringify(xs.map(([l, s, d, iv]) => [P.payoff(l, s, d, iv), P.positionGreeks(l, s, d),"
-          " P.b76(24500, 24600, 0.02, 0.15, true), P.greeks(24500, 24400, 0.05, 0.2, false)])));")
+          " P.b76(24500, 24600, 0.02, 0.15, true), P.greeks(24500, 24400, 0.05, 0.2, false), P.probProfit(l, s, d, 0.14)])));")
     js = js.replace("require('fs')", "(await import('node:fs'))")
     got = json.loads(subprocess.run(["node", "--input-type=module", "-e", js], input=json.dumps(cases), capture_output=True,
                                     text=True, check=True, cwd=REPO).stdout)
-    for (l, s, d, iv), (pay, gk, px, g1) in zip(cases, got):
+    for (l, s, d, iv), (pay, gk, px, g1, pop) in zip(cases, got):
+        want_pop = pricing.prob_profit(l, s, d, 0.14)
+        assert pop == pytest.approx(want_pop, abs=2e-6) and 0 < want_pop < 1
         want = pricing.payoff(l, s, d, iv)
         for key in ("xs", "at_expiry", "today"):
             assert all(math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-6) for a, b in zip(pay[key], want[key])), key

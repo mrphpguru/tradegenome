@@ -198,6 +198,131 @@ class StrategyBuilder extends Component
         $this->stage = 'exit';
     }
 
+    /** When to exit → Step 5 "Your trade, start to end" (owner 21 Dec 2026). */
+    public function toReview(): void
+    {
+        $this->normalize();
+        $this->stage = 'review';
+    }
+
+    /** A red point on Step 5: back to the step that owns it. */
+    public function goStep(string $step): void
+    {
+        match ($step) {
+            'trade' => $this->toTrade(),
+            'start' => $this->toStart(),
+            'exit' => $this->toExits(),
+            default => null,
+        };
+    }
+
+    /**
+     * ① Save ② Backtest in one tap (Step 5): the rule is saved as a draft, approved as a version (the same rule twice =
+     * the same version) and its official test is queued on its own market. Nothing runs while any check is red.
+     */
+    public function saveAndTest(SaveBuiltRule $save, \App\Domain\PublicLab\Actions\DecideRuleDraft $decide, QueueTestRun $queue): void
+    {
+        $this->normalize();
+        $this->resetErrorBag('review');
+        if (app(IrValidator::class)->validate($this->ir) !== [] || trim((string) ($this->ir['name'] ?? '')) === '') {
+            return;
+        }
+        try {
+            $draft = $save($this->ir, $this->draftId ? LabRuleDraft::find($this->draftId) : null);
+            $this->draftId = $draft->id;
+            $version = $draft->status === \App\Domain\PublicLab\Enums\LabDraftStatus::Approved ? $draft->version : $decide->approve($draft, auth()->user());
+            $market = (string) $this->ir['market'];
+            $has = \App\Domain\Strategy\Models\StrategyTestRun::where('strategy_version_id', $version->id)->where('market', $market)
+                ->where('kind', \App\Domain\Strategy\Models\StrategyTestRun::OFFICIAL)->where('status', '!=', 'failed')->exists();
+            if (! $has) {
+                $queue($version, $market, 'all', auth()->user());
+            }
+        } catch (\InvalidArgumentException $e) {
+            $this->addError('review', $e->getMessage());
+        }
+    }
+
+    /** ③ Paper (Step 5): the existing block-rule paper runner and its Telegram cards; pause the same way. */
+    public function paperStage(bool $start, \App\Domain\Strategy\Actions\ChangeStrategyStage $change): void
+    {
+        $this->resetErrorBag('review');
+        $version = ($this->review()['version'] ?? null) ?? null;
+        if ($version === null || ($start && self::tradeOf($this->ir) !== null)) {
+            return;  // option legs on paper: coming soon
+        }
+        try {
+            $change($version, (string) $this->ir['market'], $start ? \App\Domain\Strategy\Enums\StrategyStage::Paper : \App\Domain\Strategy\Enums\StrategyStage::Paused, auth()->user());
+        } catch (\InvalidArgumentException $e) {
+            $this->addError('review', $e->getMessage());
+        }
+    }
+
+    /**
+     * Step 5's state: the saved draft and version of exactly this rule, its official test, paper stage and record, the
+     * trades with their Story links, and the headline numbers as Sentinel wrote them.
+     */
+    private function review(): array
+    {
+        $draft = $this->draftId ? LabRuleDraft::find($this->draftId) : null;
+        $saved = $draft !== null && json_encode($draft->ir) === json_encode($this->ir);
+        $version = $saved && $draft->status === \App\Domain\PublicLab\Enums\LabDraftStatus::Approved ? $draft->version : null;
+        $market = (string) ($this->ir['market'] ?? '');
+        $run = $version ? \App\Domain\Strategy\Models\StrategyTestRun::where('strategy_version_id', $version->id)->where('market', $market)
+            ->where('kind', \App\Domain\Strategy\Models\StrategyTestRun::OFFICIAL)->latest('id')->first() : null;
+        $done = $run?->status === \App\Domain\Strategy\Enums\TestRunStatus::Done;
+        $trades = $done ? \App\Domain\Strategy\Support\TestRunTrades::rows($run) : [];
+        $res = $done ? ($run->result ?? []) : [];
+        $kpi = null;
+        if ($done) {
+            if (isset($res['money'])) {
+                $m = $res['money'];
+                $kpi = ['trades' => (int) ($m['trades'] ?? 0), 'won' => ($m['trades'] ?? 0) ? round(100 * ($m['wins'] ?? 0) / $m['trades']) : null,
+                    'money' => (float) ($m['net_inr'] ?? 0), 'dip' => (float) ($m['worst_drawdown_inr'] ?? 0), 'unit' => 'inr'];
+            } else {
+                $eq = $peak = $dip = 0.0;
+                foreach ($trades as $t) {
+                    $eq += (float) $t['r'];
+                    $peak = max($peak, $eq);
+                    $dip = min($dip, $eq - $peak);
+                }
+                $kpi = ['trades' => (int) ($res['trades'] ?? count($trades)), 'won' => isset($res['win_pct']) ? round((float) $res['win_pct']) : null,
+                    'money' => (float) ($res['net_r'] ?? 0), 'dip' => round($dip, 2), 'unit' => 'r'];
+            }
+        }
+        $stage = $version ? \App\Domain\Strategy\Models\StrategyStageChange::current($version->id, $market)?->stage : null;
+
+        return ['draft' => $draft, 'saved' => $saved, 'version' => $version, 'run' => $run, 'done' => $done, 'kpi' => $kpi,
+            'trades' => $trades, 'stage' => $stage, 'paper' => $version ? \App\Domain\Strategy\Support\PaperRecord::read($version->id, $market) : null];
+    }
+
+    /**
+     * Every red point of the rule with the step that owns it (Step 5: tap it to go there): the validator's errors in the
+     * doctor's plain words.
+     *
+     * @return list<array{step: string, text: string}>
+     */
+    private function missing(array $errors): array
+    {
+        $checks = app(IrDoctor::class)->diagnose($this->ir, $errors);
+        $legs = self::tradeOf($this->ir) !== null;
+        $out = [];
+        foreach ($errors as $k => $e) {
+            $at = explode(': ', $e, 2)[0];
+            $step = match (true) {
+                (bool) preg_match('/^(position|ir_version)/', $at) => $legs ? 'trade' : 'start',
+                (bool) preg_match('/^(name|key)\b/', $at) => 'name',
+                (bool) preg_match('/^(stop|target|exit|manage)\b/', $at) => 'exit',
+                default => 'start',
+            };
+            $out[] = ['step' => $step, 'text' => $at === 'setup' ? 'No start yet: pick when the trade starts.' : ($checks[$k]['text'] ?? $e)];
+        }
+        if (trim((string) ($this->ir['name'] ?? '')) === '') {
+            $out[] = ['step' => 'name', 'text' => 'Give it a name.'];
+        }
+
+        return $out;
+    }
+
     /** When to exit → the whole rule page (check, chart, save and test). */
     public function toCheck(): void
     {
@@ -896,7 +1021,7 @@ class StrategyBuilder extends Component
         try {
             $lines = $renderer->lines($this->ir);
             $trigger = $renderer->trigger($this->ir);
-            $ending = $this->stage === 'exit' ? $renderer->ending($this->ir) : null;
+            $ending = in_array($this->stage, ['exit', 'review'], true) ? $renderer->ending($this->ir) : null;
         } catch (Throwable) {
             $lines = [];
             $trigger = $ending = null;
@@ -908,6 +1033,8 @@ class StrategyBuilder extends Component
             'setupBlocks' => array_filter($blocks, fn ($b) => $b['role'] === 'setup'),
             'trigger' => $trigger,
             'ending' => $ending,
+            'review' => $this->stage === 'review' ? $this->review() : null,
+            'redPoints' => $this->stage === 'review' ? $this->missing($errors) : [],
             'fullJson' => $this->stage === 'exit' ? json_encode($this->ir, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) : '',
             'levelOptions' => LevelRegistry::options($this->ir['market'] ?? null, false, []),
             'ruleJson' => json_encode(array_intersect_key($this->ir, array_flip(['market', 'tf', 'tz', 'days', 'max_trades_per_day', 'day_limits', 'side',

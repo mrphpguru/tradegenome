@@ -1,0 +1,184 @@
+{
+    "contract": "strategy_ir v1 export (SB-3); Laravel writes, Sentinel reads; never edit by hand",
+    "version_id": 1,
+    "version_number": 1,
+    "ir_hash": "f5761297ed64de58faaee6ffe4f94c5342b51019dc4c37f82174c2f8eb5d6ebb",
+    "request_id": null,
+    "draft_id": 2,
+    "approved_at": "2026-12-21T09:08:32+00:00",
+    "sheet": {
+        "idea": "NIFTY 09:20 straddle.",
+        "rules": [
+            {
+                "part": "idea",
+                "title": "The idea",
+                "text": "NIFTY 09:20 straddle.",
+                "at": null
+            },
+            {
+                "part": "market_time",
+                "title": "Market and time",
+                "text": "NIFTY on 15M candles, Mon–Fri, times in Kolkata, at most 1 trade a day, no direction needed: each leg keeps its own type.",
+                "at": null
+            },
+            {
+                "part": "setup",
+                "title": "Setup 1: At a time",
+                "text": "At a time: the start of 09:20–23:59 Kolkata (when the 15M candle closes).",
+                "at": null
+            },
+            {
+                "part": "position",
+                "title": "What you trade",
+                "text": "Trade NIFTY 50 options (leg 1: sell 1 lot of this week's call at the at-the-money strike; leg 2: sell 1 lot of this week's put at the at-the-money strike).",
+                "at": null
+            },
+            {
+                "part": "entry",
+                "title": "Entry",
+                "text": "At the signal candle's close. Not filled in time: no trade. The fill is the level itself, or the 1-minute open when it opened beyond it.",
+                "at": null
+            },
+            {
+                "part": "stop",
+                "title": "Stop loss",
+                "text": "None on the chart: the position's own exits or the time exit close it.",
+                "at": null
+            },
+            {
+                "part": "target",
+                "title": "Target",
+                "text": "None: the stop or the time exit closes it.",
+                "at": null
+            },
+            {
+                "part": "management",
+                "title": "While the trade is open",
+                "text": "Nothing is changed: no trailing stop, no break-even move, no partial exit.",
+                "at": null
+            },
+            {
+                "part": "exit",
+                "title": "How a trade ends",
+                "text": "The stop or the target, whichever is touched first (both in the same 1-minute candle count as the stop). Out at 15:15 Kolkata (that minute's open) if still open. Out when the whole position makes ₹3000. Out when the whole position loses ₹2000.",
+                "at": null
+            },
+            {
+                "part": "risk",
+                "title": "Risk",
+                "text": "1 R = the distance from the entry to the stop, so a stop-out loses about 1 R plus costs. At most 1 trade a day. Results are counted in R after costs.",
+                "at": null
+            },
+            {
+                "part": "costs",
+                "title": "Costs counted",
+                "text": "A fee of {fee_pct} % on the entry and on the exit, plus slippage of {slip_pct} % of the entry price, on every trade.",
+                "at": null
+            }
+        ]
+    },
+    "ir": {
+        "ir_version": 2,
+        "vocabulary_version": 1,
+        "key": "nifty-0920-straddle",
+        "name": "NIFTY 09:20 straddle",
+        "market": "nifty",
+        "tf": "15m",
+        "tz": "Asia/Kolkata",
+        "days": [
+            "mon",
+            "tue",
+            "wed",
+            "thu",
+            "fri"
+        ],
+        "max_trades_per_day": 1,
+        "side": "both",
+        "direction_from": null,
+        "setup": [
+            {
+                "id": "t",
+                "block": "at_time",
+                "window": {
+                    "from": "09:20",
+                    "to": "23:59"
+                },
+                "params": {
+                    "after_min": 0,
+                    "tf": "15m"
+                }
+            }
+        ],
+        "entry": {
+            "block": "order",
+            "params": {
+                "type": "close"
+            }
+        },
+        "stop": {
+            "block": "stop",
+            "params": {
+                "at": "none",
+                "offset_pts": 0
+            }
+        },
+        "target": {
+            "block": "target",
+            "params": {
+                "kind": "none"
+            }
+        },
+        "manage": [],
+        "exit": [
+            {
+                "block": "time_exit",
+                "params": {
+                    "at": "15:15"
+                }
+            }
+        ],
+        "position": {
+            "instrument": "options",
+            "underlying": "nifty",
+            "template": "short_straddle",
+            "legs": [
+                {
+                    "side": "sell",
+                    "kind": "CE",
+                    "strike": {
+                        "rule": "atm",
+                        "n": 0
+                    },
+                    "expiry": {
+                        "rule": "week",
+                        "n": 0
+                    },
+                    "lots": 1
+                },
+                {
+                    "side": "sell",
+                    "kind": "PE",
+                    "strike": {
+                        "rule": "atm",
+                        "n": 0
+                    },
+                    "expiry": {
+                        "rule": "week",
+                        "n": 0
+                    },
+                    "lots": 1
+                }
+            ],
+            "exits": [
+                {
+                    "kind": "profit_inr",
+                    "value": 3000
+                },
+                {
+                    "kind": "loss_inr",
+                    "value": 2000
+                }
+            ]
+        }
+    }
+}

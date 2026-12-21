@@ -182,7 +182,7 @@ class LabRequests extends Component
             'official' => $official,
             'stage' => ! $draft ? 0 : ($version ? ($onPaper ? 4 : ($official ? 3 : 2)) : 1),
             'paper' => $paper,
-            'tradeLists' => $runs->mapWithKeys(fn ($r) => [$r->id => $this->tradeList($r)])->all(),
+            'tradeLists' => $runs->mapWithKeys(fn ($r) => [$r->id => \App\Domain\Strategy\Support\TestRunTrades::rows($r)])->all(),
             'history' => $draft ? $this->history($draft, $runs, $stages) : [],
             'markets' => QueueTestRun::MARKETS,
             'periods' => QueueTestRun::PERIODS,
@@ -215,30 +215,5 @@ class LabRequests extends Component
         usort($out, fn ($a, $b) => $b['at'] <=> $a['at']);
 
         return $out;
-    }
-
-    /** A run's trades (result trade_list, else Sentinel's full result file run-<id>.json) for the "each trade" drawer, with each trade's Story link (SB-3 §4c). */
-    private function tradeList(StrategyTestRun $run): array
-    {
-        $ends = ['target' => 'Target', 'stop' => 'Stop', 'time' => 'Time exit', 'session_end' => 'Time exit', 'eod' => 'Day end'];
-
-        $list = $run->result['trade_list'] ?? null;
-        if (! is_array($list) && $run->status === TestRunStatus::Done) {
-            $file = storage_path('bot-sentinel/strategy-test-runs/run-'.$run->id.'.json');
-            $list = is_file($file) ? (json_decode((string) file_get_contents($file), true)['trade_list'] ?? null) : null;
-        }
-
-        return collect(is_array($list) ? $list : [])->filter(fn ($t) => is_array($t) && isset($t['entry_ms'], $t['r']))
-            ->sortBy('entry_ms')->values()->map(fn ($t) => [
-                'when' => \Carbon\CarbonImmutable::createFromTimestampMs((int) $t['entry_ms'])->timezone('Asia/Kolkata')->format('j M, g:i A'),
-                'side' => ucfirst((string) ($t['side'] ?? '')),
-                'entry' => $t['entry'] ?? '—',
-                'stop' => $t['stop'] ?? '—',
-                'exit' => $t['exit'] ?? '—',
-                'ended' => $ends[$t['exit_kind'] ?? ''] ?? ucfirst(str_replace('_', ' ', (string) ($t['exit_kind'] ?? ''))),
-                'r' => (float) $t['r'],
-                'story' => isset($t['conf_ms']) ? ViewerLink::for($run->market, http_build_query(['mode' => 'replay',
-                    'date' => gmdate('Y-m-d', intdiv((int) $t['entry_ms'], 1000)), 'story' => 'irpaper|v'.$run->strategy_version_id.'|'.(int) $t['conf_ms']])) : null,
-            ])->all();
     }
 }

@@ -31,7 +31,7 @@
 @endphp
 <div class="tg-st" x-data="{ view: 'story', copied: false }">
     <div>
-        <p class="tg-st-step">Step {{ $legs ? '4 of 4' : '3 of 3' }} · {{ $here ? $here['asset']['name'] : $name }}{{ $legs ? ' options' : '' }}</p>
+        <p class="tg-st-step">Step {{ $legs ? '4 of 5' : '3 of 4' }} · {{ $here ? $here['asset']['name'] : $name }}{{ $legs ? ' options' : '' }}</p>
         <h1>When to exit?</h1>
     </div>
 
@@ -201,7 +201,7 @@
     <div class="tg-st-bar">
         <div>
             <button type="button" class="tg-st-btn" wire:click="toStart">← Start</button>
-            <button type="button" class="tg-st-btn main" wire:click="toCheck">Next: check and test →</button>
+            <button type="button" class="tg-st-btn main" wire:click="toReview">Next: your trade, start to end →</button>
         </div>
     </div>
 </div>

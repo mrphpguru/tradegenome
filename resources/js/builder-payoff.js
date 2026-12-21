@@ -2,7 +2,7 @@
 // prices the legs on the newest stored chain (BuilderPayoff → 'builder-legs'); this draws the payoff at expiry and today,
 // the what-if sliders, the estimated Greeks, the legs with their costs, and the chain to pick a leg from. All maths from
 // the one JS port of Sentinel's options/pricing.py (option-payoff.js, cross-language test).
-import { payoff, positionGreeks, positionPnl } from './option-payoff.js';
+import { payoff, positionGreeks, positionPnl, probProfit } from './option-payoff.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const inr = (v) => (v == null ? 'No limit' : `${v < 0 ? '−' : v > 0 ? '+' : ''}₹${Math.abs(Math.round(v)).toLocaleString('en-IN')}`);
@@ -61,11 +61,12 @@ function draw(h, legs, spot, days, iv, move) {
 }
 
 function stats(dl, rows) {
-    dl.replaceChildren(...rows.map(([k, v, cls]) => {
+    dl.replaceChildren(...rows.map(([k, v, cls, sub]) => {
         const d = document.createElement('div');
         const dt = document.createElement('dt'); dt.textContent = k;
         const dd = document.createElement('dd'); dd.textContent = v; if (cls) dd.className = cls;
         d.append(dt, dd);
+        if (sub) { const s = document.createElement('dd'); s.className = 'sub'; s.textContent = sub; d.append(s); }
         return d;
     }));
 }
@@ -91,11 +92,20 @@ function render() {
     const prem = legs.filter((lg) => lg.kind !== 'FUT').reduce((s, lg) => s + (lg.side === 'buy' ? -1 : 1) * lg.entry * lg.qty, 0);
     const costs = legs.reduce((s, lg) => s + (lg.charges_inr || 0), 0);
     const what = positionPnl(legs, d.spot * (1 + move / 100), days, iv);
+    // Trade numbers (owner 21 Dec 2026, Opstra-style): estimates from the newest stored prices; margin is not collected
+    // yet, so it says "Coming soon" (never a guessed number)
+    const near = Math.max(Math.min(...legs.map((lg) => lg.days || 0)), 0);
+    const pop = probProfit(legs, d.spot, near, d.atm_iv);
+    const rr = p.max_profit != null && p.max_loss != null && p.max_loss < 0 && p.max_profit > 0 ? `1 : ${num(p.max_profit / -p.max_loss, 2)}` : '—';
     stats(h.querySelector('[data-pay-stats]'), [
-        [prem >= 0 ? 'Premium taken' : 'Premium paid', inr(Math.abs(prem)).replace(/^[+−]/, '')],
+        ['Prob. of profit', pop == null ? 'Not enough prices' : `${num(pop * 100, 1)}%`],
         ['Max profit', inr(p.max_profit), p.max_profit == null || p.max_profit > 0 ? 'up' : 'dn'],
         ['Max loss', inr(p.max_loss), 'dn'],
-        ['Breakevens', p.breakevens.length ? p.breakevens.map((b) => num(b)).join(' · ') : '—'],
+        ['Max RR', rr],
+        ['Breakevens', p.breakevens.length ? p.breakevens.map((b) => num(b)).join(' – ') : '—'],
+        ['Total P&L', '₹0', '', 'real in the backtest and on paper'],
+        [prem >= 0 ? 'Net credit' : 'Net debit', inr(prem), prem >= 0 ? 'up' : 'dn'],
+        ['Estimated margin', 'Coming soon', 'soon', 'not collected yet'],
         ['If price moves ' + `${move > 0 ? '+' : ''}${move}%`, inr(what), what >= 0 ? 'up' : 'dn'],
         ['Charges (open + close)', `₹${num(costs)}`],
     ]);

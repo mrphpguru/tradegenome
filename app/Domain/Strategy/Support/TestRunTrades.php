@@ -1,0 +1,49 @@
+<?php
+
+namespace App\Domain\Strategy\Support;
+
+use App\Domain\Strategy\Enums\TestRunStatus;
+use App\Domain\Strategy\Models\StrategyTestRun;
+use Carbon\CarbonImmutable;
+
+/**
+ * A test run's trades as Sentinel wrote them (result trade_list, else its full result file run-<id>.json), each with
+ * its chart Story link (SB-3 §4c). R for chart rules; ₹ after charges for option legs (net_inr). Read only: the
+ * drafts control panel and the builder's Step 5 show the same rows.
+ */
+final class TestRunTrades
+{
+    private const ENDS = ['target' => 'Target', 'stop' => 'Stop', 'time' => 'Time exit', 'session_end' => 'Time exit', 'eod' => 'Day end',
+        'open_min' => 'Open long enough', 'flip' => 'Signal flipped', 'profit_inr' => 'Profit reached', 'loss_inr' => 'Loss reached',
+        'profit_pct_of_premium' => 'Profit reached', 'loss_pct_of_premium' => 'Loss reached', 'lock_inr' => 'Profit lock', 'lock_pct_of_premium' => 'Profit lock',
+        'leg_stops' => 'Leg stops', 'before_expiry_days' => 'Before expiry', 'expiry' => 'Expiry'];
+
+    /** @return list<array{when: string, side: string, entry: mixed, stop: mixed, exit: mixed, ended: string, r: ?float, inr: ?float, story: ?string}> */
+    public static function rows(StrategyTestRun $run): array
+    {
+        $list = $run->result['trade_list'] ?? null;
+        if (! is_array($list) && $run->status === TestRunStatus::Done) {
+            $file = storage_path('bot-sentinel/strategy-test-runs/run-'.$run->id.'.json');
+            $list = is_file($file) ? (json_decode((string) file_get_contents($file), true)['trade_list'] ?? null) : null;
+        }
+
+        return collect(is_array($list) ? $list : [])
+            ->filter(fn ($t) => is_array($t) && isset($t['entry_ms']) && (isset($t['r']) || isset($t['net_inr'])))
+            ->sortBy('entry_ms')->values()->map(function ($t) use ($run) {
+                $kind = (string) ($t['position_exit'] ?? $t['exit_kind'] ?? '');
+
+                return [
+                    'when' => CarbonImmutable::createFromTimestampMs((int) $t['entry_ms'])->timezone('Asia/Kolkata')->format('j M, g:i A'),
+                    'side' => ucfirst((string) ($t['side'] ?? '')),
+                    'entry' => $t['entry'] ?? '—',
+                    'stop' => $t['stop'] ?? '—',
+                    'exit' => $t['exit'] ?? '—',
+                    'ended' => self::ENDS[$kind] ?? ucfirst(str_replace('_', ' ', $kind)),
+                    'r' => isset($t['r']) ? (float) $t['r'] : null,
+                    'inr' => isset($t['net_inr']) ? (float) $t['net_inr'] : null,
+                    'story' => isset($t['conf_ms']) ? ViewerLink::for($run->market, http_build_query(['mode' => 'replay',
+                        'date' => gmdate('Y-m-d', intdiv((int) $t['entry_ms'], 1000)), 'story' => 'irpaper|v'.$run->strategy_version_id.'|'.(int) $t['conf_ms']])) : null,
+                ];
+            })->all();
+    }
+}

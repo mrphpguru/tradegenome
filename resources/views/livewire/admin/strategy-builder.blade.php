@@ -27,6 +27,8 @@
         @include('livewire.admin.partials.builder-start')
     @elseif ($stage === 'exit')
         @include('livewire.admin.partials.builder-exit')
+    @elseif ($stage === 'review')
+        @include('livewire.admin.partials.builder-review')
     @elseif ($stage === 'trade')
         {{-- one view per market (owner 20 Dec 2026): partials/markets/<pack>.blade.php, same engine and libraries --}}
         @include('livewire.admin.partials.markets.'.(($here['pack']['id'] ?? 'nse') === 'mcx' ? 'mcx' : 'nse'))

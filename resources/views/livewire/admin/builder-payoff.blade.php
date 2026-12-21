@@ -3,14 +3,14 @@
 <div @if ($due > 0 || $job) wire:poll.750ms="tick" @endif>
     <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" aria-labelledby="pay-h">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/50 px-5 py-3">
-            <h2 id="pay-h" class="text-sm font-semibold text-slate-900">Payoff</h2>
+            <h2 id="pay-h" class="text-sm font-semibold text-slate-900">{{ $compact ? 'Trade numbers' : 'Payoff' }}</h2>
             <span class="text-xs text-slate-500" role="status">{{ $due > 0 || $job ? 'Pricing the legs…' : 'Newest stored prices' }}</span>
         </div>
         @if ($note !== '')<p class="px-5 pt-3 text-sm text-slate-600">{{ $note }}</p>@endif
         <div wire:ignore data-builder-payoff class="tg-pay space-y-3 px-4 py-3">
             <p class="tg-pay-empty text-sm text-slate-500" data-pay-empty>Add a leg and its payoff shows here.</p>
             <div data-pay-body hidden class="space-y-3">
-                <div class="flex flex-wrap items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2" @if ($compact) hidden @endif>
                     <span class="tg-bseg" data-pay-side role="group" aria-label="Signal" hidden>
                         <button type="button" data-side="up" aria-pressed="true">Up signal</button><button type="button" data-side="down" aria-pressed="false">Down signal</button>
                     </span>
@@ -18,16 +18,20 @@
                         <button type="button" data-tab="payoff" aria-pressed="true">Payoff</button><button type="button" data-tab="greeks" aria-pressed="false">Greeks</button><button type="button" data-tab="legs" aria-pressed="false">Costs</button><button type="button" data-tab="adjust" aria-pressed="false">Adjust</button><button type="button" data-tab="replay" aria-pressed="false">Replay</button>
                     </span>
                 </div>
-                <dl class="tg-pay-stats" data-pay-stats></dl>
-                <div data-pane="payoff">
+                <div data-pane="payoff" @if ($compact) hidden @endif>
                     <div class="tg-pay-chart" data-pay-chart role="img" aria-label="Profit or loss by price"></div>
                     <p class="tg-pay-key"><span class="tg-k-exp"></span>At expiry <span class="tg-k-now"></span>Today (with the sliders)</p>
+                </div>
+                {{-- Trade numbers (owner 21 Dec 2026): under the payoff; on Step 5 the box itself --}}
+                <div class="space-y-2" @if ($compact) data-pane-keep @endif>
+                    @unless ($compact)<h3 class="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">Trade numbers</h3>@endunless
+                    <dl class="tg-pay-stats" data-pay-stats></dl>
                 </div>
                 <div data-pane="greeks" hidden><dl class="tg-pay-stats" data-pay-greeks></dl><p class="text-xs text-slate-500">Estimated from the stored prices (Black-76), for the whole position in rupees. Money in tests always uses real prices.</p></div>
                 <div data-pane="legs" hidden class="overflow-x-auto"><table class="tg-pay-legs" data-pay-legs></table></div>
                 <div data-pane="adjust" hidden class="space-y-2 text-sm text-slate-600"><p><b>IF / THEN adjustments</b> (for example: NIFTY touches a sold strike → close that side) are next to build. Until then, close the whole position on a ₹ or % of premium limit on the next step.</p></div>
                 <div data-pane="replay" hidden class="space-y-2 text-sm text-slate-600"><p><b>Replay a day</b> (step through a past session ±15 min, 1 hour, 1 day with these legs) is next to build. Test now already runs these legs over all our stored days.</p></div>
-                <div class="tg-pay-sliders">
+                <div class="tg-pay-sliders" @if ($compact) hidden @endif>
                     <label>Price move <output data-out="move">0%</output><input type="range" min="-5" max="5" step="0.1" value="0" data-slide="move"></label>
                     <label>Days to go <output data-out="days"></output><input type="range" min="0" max="1" step="0.25" value="1" data-slide="days"></label>
                     <label>Volatility <output data-out="iv">+0%</output><input type="range" min="-50" max="50" step="5" value="0" data-slide="iv"></label>

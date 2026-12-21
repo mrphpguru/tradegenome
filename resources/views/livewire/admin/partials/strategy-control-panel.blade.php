@@ -206,7 +206,8 @@
                                 <td class="px-3 py-2 font-mono tabular-nums text-slate-500">{{ $i + 1 }}</td>
                                 <td class="whitespace-nowrap px-3 py-2 text-slate-700">@if ($t['story'])<a href="{{ $t['story']['path'] }}" data-port="{{ $t['story']['port'] }}" target="_blank" rel="noopener" class="tg-viewer-link font-medium text-primary-600 hover:text-primary-700" title="Open this trade's Story on the chart">{{ $t['when'] }} ↗</a>@else{{ $t['when'] }}@endif</td>
                                 <td class="px-3 py-2 text-slate-700">{{ $t['side'] }}</td>
-                                <td class="px-3 py-2 text-right font-mono tabular-nums {{ $t['r'] < 0 ? 'text-rose-600' : ($t['r'] > 0 ? 'text-emerald-600' : '') }}">{{ $r1($t['r']) }}</td>
+                                @php $v = $t['r'] ?? $t['inr'] ?? 0; @endphp
+                                <td class="px-3 py-2 text-right font-mono tabular-nums {{ $v < 0 ? 'text-rose-600' : ($v > 0 ? 'text-emerald-600' : '') }}">{{ $t['r'] !== null ? $r1($t['r']) : ($v < 0 ? '−' : '+').'₹'.\App\Domain\StrategyCompiler\Blocks\IrRenderer::inr(abs(round($v))) }}</td>
                                 <td class="whitespace-nowrap px-3 py-2 text-slate-700">{{ $t['ended'] }}</td>
                                 <td class="px-3 py-2 text-right font-mono tabular-nums">{{ $t['entry'] }}</td>
                                 <td class="px-3 py-2 text-right font-mono tabular-nums">{{ $t['stop'] }}</td>

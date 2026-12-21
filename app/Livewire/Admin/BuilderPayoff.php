@@ -34,8 +34,12 @@ class BuilderPayoff extends Component
 
     public string $note = '';
 
-    public function mount(array $ir): void
+    /** Step 5 (owner 21 Dec 2026): only the Trade numbers, no chart, tabs or sliders. */
+    public bool $compact = false;
+
+    public function mount(array $ir, bool $compact = false): void
     {
+        $this->compact = $compact;
         abort_unless(auth()->user()?->isSuperAdmin() === true, 403);
         $this->rule($ir);
     }

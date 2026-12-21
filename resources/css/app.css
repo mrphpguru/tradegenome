@@ -173,6 +173,9 @@ button:disabled,
 .tg-pay-stats dt { font-size: .6875rem; color: var(--tg-ink-3); }
 .tg-pay-stats dd { margin: 0; font-family: var(--tg-num, inherit); font-variant-numeric: tabular-nums; font-size: .875rem; font-weight: 600; color: var(--tg-ink); }
 .tg-pay-stats dd.up { color: var(--tg-up); } .tg-pay-stats dd.dn { color: var(--tg-dn); }
+.tg-pay-stats dd.soon { color: var(--tg-ink-3); font-weight: 500; font-style: italic; }
+.tg-pay-stats dd.sub { font-family: inherit; font-size: .6875rem; font-weight: 400; color: var(--tg-ink-3); }
+.tg-pay-stats dd.soon { font-family: inherit; }
 /* builder step 2, the market views (owner 20 Dec 2026): price strip, compact legs */
 .tg-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .5rem; }
 .tg-strip div { border: 1px solid var(--tg-rule); border-radius: var(--tg-r-md); padding: .375rem .625rem; background: var(--tg-s1); }
@@ -271,6 +274,35 @@ input.tg-st-pill[type=time] { width: 7.5rem; }
 .tg-st-sw[aria-checked=true]::after { left: 1.1875rem; }
 .tg-st-sw:disabled { opacity: .5; cursor: default; }
 .tg-st-row.sub-row { padding-left: 2.25rem; }
+/* Step 5 · Your trade, start to end (owner 21 Dec 2026) */
+.tg-rv-story h2, .tg-rv-lock h2 { font-size: 1rem; font-weight: 650; padding: .75rem .875rem 0; margin: 0; }
+.tg-rv-part { padding: .625rem .875rem; border-top: 1px solid var(--tg-rule); }
+.tg-rv-part h3 { display: flex; align-items: center; gap: .5rem; margin: 0 0 .25rem; font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--tg-ink-3); }
+.tg-rv-part p { margin: 0; font-size: .9375rem; line-height: 1.55; color: var(--tg-ink); }
+.tg-rv-part .ok { color: var(--tg-go); font-weight: 700; margin-left: .25rem; }
+.tg-rv-edit { margin-left: auto; border: 0; background: none; color: var(--tg-accent); font-size: .75rem; font-weight: 600; letter-spacing: 0; text-transform: none; cursor: pointer; }
+.tg-rv-miss { display: block; width: 100%; margin-top: .375rem; padding: .375rem .5rem; text-align: left; border: 0; border-left: 3px solid var(--tg-dn); border-radius: .375rem; background: color-mix(in srgb, var(--tg-dn) 10%, transparent); color: var(--tg-dn); font-size: .875rem; font-weight: 600; cursor: pointer; }
+.tg-rv-miss span { font-weight: 400; color: var(--tg-ink-3); }
+.tg-rv-name { padding: 0; border: 0; }
+.tg-rv-name input { min-width: min(100%, 18rem); text-align: left; }
+.tg-rv-stages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .375rem; margin: 0; padding: .75rem .875rem 0; list-style: none; }
+.tg-rv-stages li { border: 1px solid var(--tg-rule); border-radius: .625rem; padding: .5rem .25rem; text-align: center; font-size: .75rem; color: var(--tg-ink-3); }
+.tg-rv-stages li b { display: block; font-size: .875rem; color: var(--tg-ink); }
+.tg-rv-stages li.cur { border: 2px solid var(--tg-accent); }
+.tg-rv-stages li.done b { color: var(--tg-go); }
+.tg-rv-stages li.lock { opacity: .55; }
+.tg-rv-main { display: block; width: calc(100% - 1.75rem); margin: .75rem .875rem 0; }
+.tg-rv-main:disabled { opacity: .45; cursor: not-allowed; }
+.tg-rv-err { margin: .625rem .875rem 0; color: var(--tg-dn); font-size: .875rem; }
+.tg-rv-wait { margin: .75rem .875rem 0; font-size: .875rem; color: var(--tg-ink-2); }
+.tg-rv-sub { margin: .875rem .875rem .375rem; font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--tg-accent); }
+.tg-st-card > .tg-pay-stats { padding: 0 .875rem; }
+.tg-rv-trades { margin: .5rem 0 0; padding: 0 .875rem; list-style: none; }
+.tg-rv-trades li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .75rem; padding: .375rem 0; border-top: 1px solid var(--tg-rule); font-size: .8125rem; color: var(--tg-ink-2); }
+.tg-rv-trades .up { color: var(--tg-up); } .tg-rv-trades .dn { color: var(--tg-dn); }
+.tg-rv-trades a { font-weight: 600; text-decoration: none; }
+.tg-rv-lock ul { list-style: disc; margin: .5rem 0 0; padding: 0 .875rem 0 2rem; font-size: .9375rem; color: var(--tg-ink); }
+.tg-rv-lock .tg-st-help, .tg-rv-card > .tg-st-help { padding: 0 .875rem .75rem; }
 .tg-st-money { border: 1px solid var(--tg-rule); border-radius: .875rem; background: var(--tg-s1); }
 .tg-st-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; border-top: 1px solid var(--tg-rule); background: var(--tg-s1); }
 .tg-st-bar > div { max-width: 46rem; margin: 0 auto; display: flex; gap: .5rem; padding: .625rem .875rem; }

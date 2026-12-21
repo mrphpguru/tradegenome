@@ -1,0 +1,146 @@
+{{-- Your trade, start to end (Step 5, owner 21 Dec 2026: "complete story of trade, highlight the missing point, on click take
+     the user to that step; save and backtest, historical story view, paper, live as in Sentinel"). The story in 4 parts with
+     red missing points, then ① Save ② Backtest ③ Paper ④ Live (locked behind its gate). Trade numbers on top for option legs. --}}
+@php
+    $SB = \App\Livewire\Admin\StrategyBuilder::class;
+    $legs = $SB::tradeOf($ir) !== null;
+    $name = strtoupper($ir['market'] ?? '');
+    $R = \App\Domain\StrategyCompiler\Blocks\IrRenderer::class;
+    $miss = collect($redPoints)->groupBy('step');
+    $story = $ending ?? ['close' => '', 'open' => [], 'expiry' => ''];
+    $trade = $legs ? \App\Domain\StrategyCompiler\Blocks\OptionCatalog::words($ir['position'] ?? null)
+        : 'The '.$name.' chart itself, '.strtoupper($ir['tf'] ?? '').' candles.';
+    $rv = $review ?? [];
+    $run = $rv['run'] ?? null;
+    $kpi = $rv['kpi'] ?? null;
+    $onPaper = ($rv['stage'] ?? null) === \App\Domain\Strategy\Enums\StrategyStage::Paper;
+    $now = match (true) { $onPaper => 3, (bool) ($rv['done'] ?? false) => 2, $run !== null => 2, default => 1 };
+    $ready = $redPoints === [];
+    $money = fn ($v, $unit) => $unit === 'inr' ? ($v < 0 ? '−' : '+').'₹'.$R::inr(abs(round($v))) : ($v < 0 ? '−' : '+').number_format(abs($v), 1).' R';
+    $goto = ['trade' => 'Step 2', 'start' => 'Step '.($legs ? 3 : 2), 'exit' => 'Step '.($legs ? 4 : 3), 'name' => 'the name below'];
+    $part = function (string $step) use ($miss, $goto) {
+        return $miss->get($step, collect())->map(fn ($m) => $m['text'])->all();
+    };
+    $busy = $run && in_array($run->status, [\App\Domain\Strategy\Enums\TestRunStatus::Queued, \App\Domain\Strategy\Enums\TestRunStatus::Running], true);
+@endphp
+<div class="tg-st" @if ($busy) wire:poll.5s @endif>
+    <div>
+        <p class="tg-st-step">Step {{ $legs ? '5 of 5' : '4 of 4' }} · {{ $here ? $here['asset']['name'] : $name }}{{ $legs ? ' options' : '' }}</p>
+        <h1>Your trade, start to end</h1>
+    </div>
+
+    @if ($legs)
+        <livewire:admin.builder-payoff :ir="$ir" :compact="true" :key="'payoff-review'" />
+    @endif
+
+    {{-- the story in 4 parts; red = missing, tap it to go to that step --}}
+    <section class="tg-st-card tg-rv-story" aria-labelledby="rv-h">
+        <h2 id="rv-h">The story</h2>
+        <p class="tg-st-help">{{ $ready ? 'Every part is ready.' : 'Red = missing. Tap it to go to that step.' }}</p>
+        @foreach (array_filter(['trade' => $legs ? 'What you trade' : null, 'start' => 'When it starts', 'exit' => 'When it ends']) as $step => $title)
+            <div class="tg-rv-part">
+                <h3><span class="tg-st-n">{{ $loop->iteration }}</span>{{ $title }}
+                    <button type="button" class="tg-rv-edit" wire:click="goStep('{{ $step }}')">Change</button></h3>
+                <p>
+                    @if ($step === 'trade'){{ $trade }}
+                    @elseif ($step === 'start')
+                        {{ $trigger['start'] ?? '' }}
+                        @foreach ($trigger['ways'] ?? [] as $w) {{ $w }}@endforeach
+                        {{ $trigger['neither'] ?? '' }} {{ $trigger['guard'] ?? '' }}
+                    @else
+                        {{ $story['close'] }} @foreach ($story['open'] as $o) {{ $o }}@endforeach {{ $story['expiry'] }}
+                    @endif
+                    @if ($part($step) === [])<span class="ok" aria-label="ready">✓</span>@endif
+                </p>
+                @foreach ($part($step) as $m)
+                    <button type="button" class="tg-rv-miss" wire:click="goStep('{{ $step }}')">{{ $m }} <span>→ {{ $goto[$step] }}</span></button>
+                @endforeach
+            </div>
+        @endforeach
+        <div class="tg-rv-part" x-data>
+            <h3><span class="tg-st-n">{{ $legs ? 4 : 3 }}</span>Name</h3>
+            <div class="tg-st-line tg-rv-name">
+                <label class="sr-only" for="rv-name">Name</label>
+                <input id="rv-name" x-ref="name" type="text" maxlength="80" class="tg-st-pill" wire:model.live.blur="ir.name" placeholder="e.g. NIFTY 09:20 straddle">
+            </div>
+            @foreach ($part('name') as $m)
+                <button type="button" class="tg-rv-miss" x-on:click="$refs.name.focus()">{{ $m }}</button>
+            @endforeach
+        </div>
+    </section>
+
+    {{-- ① Save ② Backtest ③ Paper ④ Live --}}
+    <section class="tg-st-card tg-rv-card" aria-labelledby="rv-s">
+        <h2 id="rv-s" class="sr-only">Stages</h2>
+        <ol class="tg-rv-stages">
+            @foreach ([1 => ['① Save', 'a draft'], 2 => ['② Backtest', 'on our data'], 3 => ['③ Paper', 'live prices, no money'], 4 => ['④ Live', '🔒 locked']] as $n => [$t, $sub])
+                <li class="{{ $n === $now ? 'cur' : '' }} {{ $n < $now ? 'done' : '' }} {{ $n === 4 ? 'lock' : '' }}" @if ($n === $now) aria-current="step" @endif><b>{{ $t }}</b>{{ $sub }}</li>
+            @endforeach
+        </ol>
+        @error('review')<p class="tg-rv-err" role="alert">{{ $message }}</p>@enderror
+
+        @if (! ($rv['saved'] ?? false) || ! $run)
+            <button type="button" class="tg-st-btn main tg-rv-main" wire:click="saveAndTest" @disabled(! $ready)>Save and backtest</button>
+            <p class="tg-st-help">{{ $ready ? 'Saves this rule, then tests it once on all our data (the official test). The T40 starts it within a minute or two.' : 'Fix the red points first; the button stays grey until then.' }}</p>
+        @elseif ($busy)
+            <p class="tg-rv-wait" role="status">Backtest {{ $run->status === \App\Domain\Strategy\Enums\TestRunStatus::Queued ? 'waiting for the T40' : 'running' }}… on all our {{ $here['asset']['name'] ?? $name }} data. This page updates by itself.</p>
+        @elseif ($run->status === \App\Domain\Strategy\Enums\TestRunStatus::Failed)
+            <p class="tg-rv-err" role="alert">The backtest failed: {{ \Illuminate\Support\Str::limit((string) $run->error, 200) }}</p>
+        @endif
+
+        @if ($kpi)
+            <h3 class="tg-rv-sub">After the backtest</h3>
+            <dl class="tg-pay-stats">
+                <div><dt>Trades</dt><dd>{{ $kpi['trades'] }}</dd></div>
+                <div><dt>Won</dt><dd>{{ $kpi['won'] === null ? '—' : $kpi['won'].'%' }}</dd></div>
+                <div><dt>{{ $kpi['unit'] === 'inr' ? 'After charges' : 'Net, after costs' }}</dt><dd class="{{ $kpi['money'] >= 0 ? 'up' : 'dn' }}">{{ $money($kpi['money'], $kpi['unit']) }}</dd></div>
+                <div><dt>Worst dip</dt><dd class="dn">{{ $kpi['dip'] == 0 ? '0' : $money($kpi['dip'], $kpi['unit']) }}</dd></div>
+            </dl>
+            @if ($rv['trades'] !== [])
+                <ul class="tg-rv-trades">
+                    @foreach (array_slice(array_reverse($rv['trades']), 0, 30) as $i => $t)
+                        @php $v = $t['r'] ?? $t['inr'] ?? 0; @endphp
+                        <li wire:key="rvt-{{ $i }}">
+                            <span>{{ $t['when'] }} · {{ $t['side'] }} · {{ $t['ended'] }}</span>
+                            @if ($t['story'])
+                                <a href="{{ $t['story']['path'] }}" data-port="{{ $t['story']['port'] }}" target="_blank" rel="noopener" class="tg-viewer-link {{ $v >= 0 ? 'up' : 'dn' }}">{{ $t['r'] !== null ? $money($t['r'], 'r') : $money($v, 'inr') }} · story ›</a>
+                            @else
+                                <span class="{{ $v >= 0 ? 'up' : 'dn' }}">{{ $t['r'] !== null ? $money($t['r'], 'r') : $money($v, 'inr') }}</span>
+                            @endif
+                        </li>
+                    @endforeach
+                </ul>
+                <p class="tg-st-help">Newest first{{ count($rv['trades']) > 30 ? ', 30 of '.count($rv['trades']) : '' }}. Each trade opens its Story on the chart.</p>
+            @endif
+            @if ($onPaper)
+                @php $pp = $rv['paper']['summary'] ?? null; @endphp
+                <p class="tg-rv-wait" role="status">On paper{{ $pp ? ': '.($pp['trades'] ?? 0).' trades so far' : ' from the next candle' }}. Telegram sends a card for every setup.</p>
+                <button type="button" class="tg-st-btn" wire:click="paperStage(false)">Pause paper trading</button>
+            @elseif ($legs)
+                <button type="button" class="tg-st-btn main tg-rv-main" disabled>Send to paper trading</button>
+                <p class="tg-st-help">Coming soon: paper trading for option legs (live chain prices). Chart rules go on paper today.</p>
+            @else
+                <button type="button" class="tg-st-btn main tg-rv-main" wire:click="paperStage(true)">Send to paper trading</button>
+                <p class="tg-st-help">Sentinel takes every setup on paper with live prices and sends the Telegram cards, like the strategies running today.</p>
+            @endif
+        @endif
+    </section>
+
+    {{-- ④ Live: locked behind its gate (defaults until the owner sets them) --}}
+    <section class="tg-st-card tg-rv-lock" aria-labelledby="rv-l">
+        <h2 id="rv-l">🔒 Live unlocks when</h2>
+        <ul>
+            <li>30 trades on paper</li>
+            <li>the paper result is close to the backtest</li>
+            <li>grade A or B</li>
+        </ul>
+        <p class="tg-st-help">Then One-click (you tap ▶ Place and give your PIN), Auto later. These are the starting rules; you can change them.</p>
+    </section>
+
+    <div class="tg-st-bar">
+        <div>
+            <button type="button" class="tg-st-btn" wire:click="toExits">← When to exit</button>
+            <button type="button" class="tg-st-btn" wire:click="toCheck">The full rule page</button>
+        </div>
+    </div>
+</div>

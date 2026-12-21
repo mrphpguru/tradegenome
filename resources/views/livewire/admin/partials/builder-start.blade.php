@@ -28,7 +28,7 @@
 @endphp
 <div class="tg-st" x-data="{ view: 'story', box: 0, kind: null, item: null, side: false, copied: false }">
     <div>
-        <p class="tg-st-step">Step {{ $legs ? '3 of 4' : '2 of 3' }} · {{ $here ? $here['asset']['name'] : strtoupper($ir['market'] ?? '') }}{{ $legs ? ' options' : '' }}</p>
+        <p class="tg-st-step">Step {{ $legs ? '3 of 5' : '2 of 4' }} · {{ $here ? $here['asset']['name'] : strtoupper($ir['market'] ?? '') }}{{ $legs ? ' options' : '' }}</p>
         <h1>When should the trade start?</h1>
     </div>
 

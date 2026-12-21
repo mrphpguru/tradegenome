@@ -9,7 +9,7 @@
 <div class="space-y-4">
     <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
-            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary-600">Step 2 of 4 · What you trade</p>
+            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary-600">Step 2 of 5 · What you trade</p>
             <h1 class="mt-1 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">{{ $here['asset']['name'] ?? '' }} {{ $trade === 'hybrid' ? 'hybrid: future + options' : 'options' }}</h1>
         </div>
         <button type="button" class="{{ $btn }}" wire:click="changeMarket" wire:confirm="If you pick another market, the option legs start again.">Change market</button>

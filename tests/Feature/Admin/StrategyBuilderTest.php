@@ -43,7 +43,7 @@ class StrategyBuilderTest extends TestCase
             ->assertSee('09:15 to 15:30 IST')->assertSee('Results stay private')
             ->call('chooseAsset', 'banknifty')->call('startBuilding')->assertSet('stage', 'market')  // planned: not yet
             ->call('chooseAsset', 'nifty')->call('chooseTf', '5m')->call('startBuilding')
-            ->assertSet('stage', 'trade')->assertSee('Step 2 of 4 · What you trade')->assertSee('Open the option chain')->assertSee('Future, this month')
+            ->assertSet('stage', 'trade')->assertSee('Step 2 of 5 · What you trade')->assertSee('Open the option chain')->assertSee('Future, this month')
             ->assertSee('Buy one option')->assertDontSee('Collar (future, put and call)')
             ->call('flipLeg', 0)->assertSet('ir.position.legs.0.side', 'sell')->call('legLots', 0, 2)->assertSet('ir.position.legs.0.lots', 3)
             ->call('legExpiry', 0, 'month:1')->assertSet('ir.position.legs.0.expiry', ['rule' => 'month', 'n' => 1])
@@ -58,7 +58,7 @@ class StrategyBuilderTest extends TestCase
             ->call('changeMarket')->call('chooseTrade', 'hybrid')->call('startBuilding')
             ->assertSet('stage', 'trade')->assertSet('ir.position.template', 'future_protective_put')->assertSee('Collar (future, put and call)')->assertSee('+ Buy future')->assertDontSee('Iron condor')
             ->call('addLeg', 'sell', 'FUT')->assertSet('ir.position.legs.2.expiry', ['rule' => 'month', 'n' => 0])
-            ->call('toRule')->call('toExits')->assertSee('Step 4 of 4')->call('toCheck')->assertSee('Hybrid (future + options)')
+            ->call('toRule')->call('toExits')->assertSee('Step 4 of 5')->call('toCheck')->assertSee('Hybrid (future + options)')
             ->call('changeMarket')->assertSet('pickTrade', 'hybrid')->call('chooseTrade', 'options')->call('startBuilding')->assertSet('ir.position.template', 'buy_one')
             ->call('changeMarket')->assertSet('stage', 'market')->assertSet('pickPack', 'nse')->assertSet('pickTrade', 'options')
             ->call('choosePack', 'crypto')->assertSet('pickAsset', 'xau')->assertSet('pickTrade', 'perpetual')->set('pickName', 'Gold candles')
@@ -74,7 +74,7 @@ class StrategyBuilderTest extends TestCase
 
         $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)
             ->call('choosePack', 'nse')->call('startBuilding')->call('toRule')->assertSet('stage', 'start')
-            ->assertSee('When should the trade start?')->assertSee('Step 3 of 4')->assertSee('Which way?')
+            ->assertSee('When should the trade start?')->assertSee('Step 3 of 5')->assertSee('Which way?')
             ->assertSee('Coming soon: India VIX')->assertSee('Between two times')->assertSee('Expiry day');
         $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)
             ->call('choosePack', 'nse')->call('startBuilding')->call('toRule')
@@ -105,7 +105,7 @@ class StrategyBuilderTest extends TestCase
         $this->assertArrayNotHasKey('ways', $b->get('ir'));
 
         $gold = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'crypto')->call('startBuilding')
-            ->assertSet('stage', 'start')->assertSee('Step 2 of 3')->assertDontSee('It is the')->call('toggleGuard', 'skip_expiry')
+            ->assertSet('stage', 'start')->assertSee('Step 2 of 4')->assertDontSee('It is the')->call('toggleGuard', 'skip_expiry')
             ->call('addWay', 'long')->call('addLine', 0, 'expiry_day');
         $this->assertArrayNotHasKey('day_limits', $gold->get('ir'));
         $this->assertContains('ways[0].all[0].block: this market has no options, so it has no expiry day', app(IrValidator::class)->validate($gold->get('ir')));
@@ -119,7 +119,7 @@ class StrategyBuilderTest extends TestCase
         $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)
             ->call('choosePack', 'nse')->call('chooseTrade', 'options')->call('startBuilding')->call('useTemplate', 'short_straddle')
             ->call('toRule')->call('startKind', 'time')->call('toExits')->assertSet('stage', 'exit')->assertSet('money', 'inr')
-            ->assertSee('When to exit?')->assertSee('Step 4 of 4')->assertSee('Count money on')
+            ->assertSee('When to exit?')->assertSee('Step 4 of 5')->assertSee('Count money on')
             ->assertSet('ir.position.exits', [['kind' => 'profit_inr', 'value' => 3000], ['kind' => 'loss_inr', 'value' => 2000]])
             ->assertSet('ir.exit.0.params.at', '15:15')->assertSet('ir.stop.params.at', 'none')
             ->assertSee('Close</b> the whole trade when profit reaches ₹3,000, loss reaches ₹2,000, or at 15:15 IST, whichever comes first.', false)
@@ -153,10 +153,39 @@ class StrategyBuilderTest extends TestCase
         $this->assertSame('pts', StrategyBuilder::moneyOf($sided->get('ir')));
 
         $gold = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'crypto')->call('startBuilding')
-            ->call('toExits')->assertSet('stage', 'exit')->assertSee('Step 3 of 3')->assertDontSee('Count money on')->assertDontSee('Near expiry')
+            ->call('toExits')->assertSet('stage', 'exit')->assertSee('Step 3 of 4')->assertDontSee('Count money on')->assertDontSee('Near expiry')
             ->call('toggleExit', 'breakeven')->call('toggleExit', 'trail_atr')->assertCount('ir.manage', 2)
             ->call('toggleExit', 'flip')->assertCount('ir.exit', 0)  // no Buy-if and Sell-if boxes: nothing to flip to
             ->call('toggleExit', 'target')->assertSet('ir.target.params.kind', 'none')->call('toggleExit', 'target')->assertSet('ir.target.params.r', 2);
+    }
+
+    public function test_your_trade_start_to_end_shows_the_story_red_points_and_saves_and_backtests(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)
+            ->call('choosePack', 'nse')->call('chooseTrade', 'options')->call('startBuilding')->call('useTemplate', 'short_straddle')
+            ->call('toRule')->call('toExits')->call('toReview')->assertSet('stage', 'review')
+            ->assertSee('Your trade, start to end')->assertSee('Step 5 of 5')->assertSee('Trade numbers')
+            ->assertSee('Red = missing. Tap it to go to that step.')->assertSee('→ Step 3')->assertSee('Save and backtest')
+            ->assertSee('Live unlocks when')->assertSee('30 trades on paper');
+        $b->call('saveAndTest')->assertSet('draftId', null);  // red points: nothing saved
+        $b->call('goStep', 'start')->assertSet('stage', 'start')->call('startKind', 'time')->call('toReview')
+            ->assertSee('Every part is ready.')->assertSee('Close the whole trade when profit reaches ₹3,000');
+        $b->set('ir.name', '')->assertSee('Give it a name.')->set('ir.name', 'NIFTY 09:20 straddle');
+        $b->call('saveAndTest')->assertHasNoErrors();
+        $draft = \App\Domain\PublicLab\Models\LabRuleDraft::findOrFail($b->get('draftId'));
+        $this->assertSame(\App\Domain\PublicLab\Enums\LabDraftStatus::Approved, $draft->status);
+        $run = \App\Domain\Strategy\Models\StrategyTestRun::where('strategy_version_id', $draft->strategy_version_id)->sole();
+        $this->assertSame(['nifty', 'official'], [$run->market, $run->kind]);
+        $b->assertSee('on all our NIFTY 50 data');
+        $b->call('saveAndTest');  // the same rule again: same version, the official test is not queued twice
+        $this->assertSame(1, \App\Domain\Strategy\Models\StrategyTestRun::count());
+
+        $run->update(['status' => 'done', 'result' => ['trades' => 2, 'money' => ['trades' => 2, 'wins' => 1, 'net_inr' => 720.5, 'worst_drawdown_inr' => -1120],
+            'trade_list' => [['entry_ms' => 1765770000000, 'conf_ms' => 1765770000000, 'side' => 'long', 'net_inr' => 1840.5, 'position_exit' => 'profit_inr'],
+                ['entry_ms' => 1765856400000, 'conf_ms' => 1765856400000, 'side' => 'long', 'net_inr' => -1120, 'position_exit' => 'leg_stops']]]]);
+        $b->call('$refresh')->assertSee('After the backtest')->assertSee('+₹721')->assertSee('−₹1,120')->assertSee('Leg stops')->assertSee('story ›')
+            ->assertSee('Coming soon: paper trading for option legs');
     }
 
     public function test_every_market_pack_asset_is_known_to_its_owners(): void

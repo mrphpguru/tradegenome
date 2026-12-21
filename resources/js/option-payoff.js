@@ -81,6 +81,20 @@ export function positionPnl(legs, price, days, ivShiftPct = 0) {
 
 const round2 = (x) => Math.round(x * 100) / 100;
 
+// The chance the position ends in profit at expiry (owner 21 Dec 2026, Trade numbers): lognormal price at expiry around
+// spot with the ATM volatility; same cells as Sentinel's pricing.prob_profit (cross-language test). An estimate.
+export function probProfit(legs, spot, days, iv, n = 400) {
+    if (!iv || iv <= 0 || days <= 0 || spot <= 0) return null;
+    const sd = iv * Math.sqrt(days / 365);
+    const mu = Math.log(spot) - sd * sd / 2;
+    let p = 0;
+    for (let i = 0; i < n; i++) {
+        const a = -6 + 12 * i / n, b = -6 + 12 * (i + 1) / n;
+        if (positionPnl(legs, Math.exp(mu + sd * (a + b) / 2), 0) > 0) p += N(b) - N(a);
+    }
+    return Math.round(p * 1e6) / 1e6;
+}
+
 export function limits(legs, spot) {
     const on = legs.filter((lg) => lg.on !== false);
     const kinks = [...new Set([0, ...on.filter((lg) => lg.kind !== 'FUT').map((lg) => Number(lg.strike))])].sort((a, b) => a - b);

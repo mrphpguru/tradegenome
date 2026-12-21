@@ -149,6 +149,23 @@ def payoff(legs: list[dict], spot: float, days: float, iv_shift_pct: float = 0.0
     return {"xs": xs, "at_expiry": at_exp, "today": today, "breakevens": be, **limits(legs, spot)}
 
 
+def prob_profit(legs: list[dict], spot: float, days: float, iv: float, n: int = 400) -> float | None:
+    """The chance the position ends in profit at expiry (owner 21 Dec 2026, Trade numbers): the price at expiry
+    lognormal around `spot` with volatility `iv` (the ATM estimate) over `days`; the price range ±6 sigma is cut into n
+    cells and a cell counts when the money at expiry at its middle is above 0. An estimate; None without a volatility."""
+    if not iv or iv <= 0 or days <= 0 or spot <= 0:
+        return None
+    sd = iv * math.sqrt(days / 365)
+    mu = math.log(spot) - sd * sd / 2
+    zs = [-6 + 12 * i / n for i in range(n + 1)]
+    p = 0.0
+    for a, b in zip(zs, zs[1:]):
+        mid_px = math.exp(mu + sd * (a + b) / 2)
+        if position_pnl(legs, mid_px, 0) > 0:
+            p += _n(b) - _n(a)
+    return round(p, 6)
+
+
 def limits(legs: list[dict], spot: float) -> dict:
     """Max profit / loss at expiry over every price; None where the position has no limit (a slope at the edges)."""
     on = [lg for lg in legs if lg.get("on", True)]
