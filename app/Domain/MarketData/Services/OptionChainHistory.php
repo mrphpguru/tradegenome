@@ -24,21 +24,30 @@ final class OptionChainHistory
         int $bandSpan = 5,
         string $source = 'bhavcopy',
     ): Collection {
-        $points = OptionChainCapture::with('strikes')
+        // One point per day: the nearest expiry (the backfill may keep every expiry of a day, e.g. NIFTY,
+        // marketdata.backfill.all_expiries); the series stays the auto-rolled nearest chain it always was. The day's
+        // pick is made on the light capture rows first and only those captures' strikes are loaded: loading every
+        // expiry's strikes for 90 days ran PHP out of memory (128 MB, 21 Dec 2026).
+        $ids = OptionChainCapture::query()
+            ->select(['id', 'captured_at', 'expiry_date'])
             ->where('underlying', $underlying)
             ->where('source', $source)
             ->whereDate('captured_at', '>=', $from->toDateString())
             ->whereDate('captured_at', '<=', $to->toDateString())
             ->orderBy('captured_at')
             ->get()
-            // One point per day: the nearest expiry (the backfill may keep every expiry of a day, e.g. NIFTY,
-            // marketdata.backfill.all_expiries); the series stays the auto-rolled nearest chain it always was.
             ->groupBy(fn (OptionChainCapture $c) => $c->captured_at->timezone('Asia/Kolkata')->toDateString())
-            ->map(fn ($day) => $day->sortBy(fn (OptionChainCapture $c) => $c->expiry_date->toDateString())->first())
-            ->values()
-            ->map(fn (OptionChainCapture $c) => $this->toPoint($c, $bandSpan))
+            ->map(fn ($day) => $day->sortBy(fn (OptionChainCapture $c) => $c->expiry_date->toDateString())->first()->id)
             ->values()
             ->all();
+        $points = [];
+        foreach (array_chunk($ids, 50) as $chunk) {
+            $captures = OptionChainCapture::with(['strikes' => fn ($q) => $q->select(['id', 'capture_id', 'strike', 'ce_oi', 'pe_oi'])])
+                ->whereIn('id', $chunk)->orderBy('captured_at')->get();
+            foreach ($captures as $c) {
+                $points[] = $this->toPoint($c, $bandSpan);
+            }
+        }
 
         // Second pass: realized return from each day to the next trading day's price.
         $out = [];

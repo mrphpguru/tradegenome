@@ -1358,9 +1358,11 @@ def _story_day(ir: dict, f: dict, d, conf_ms: int):
     return D, x, done
 
 
-def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str = "") -> dict | None:
+def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str = "", price=None) -> dict | None:
     """The story of the trade whose signal candle closed at conf_ms: each setup step where it was decided, the order,
-    the trade and the result, on the IR's signal timeframe (shape of the engines' story(), alerts/story_phases)."""
+    the trade and the result, on the IR's signal timeframe (shape of the engines' story(), alerts/story_phases).
+    price: for a rule with option legs, x -> its priced position (options/position.run on the stored chain); the story
+    then tells the legs opened, any leg stopped, and the result in rupees after charges, not the chart's order."""
     if not minutes:
         return None
     f = {int(t): tuple(float(x) for x in v) for t, v in minutes.items()}
@@ -1420,6 +1422,10 @@ def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str
         if lv:
             nm = _levels.words(base).removeprefix("the ")
             _mark(out, nm, None, first, lv["high"], lv["low"], until)
+    if price is not None and (ir.get("position") or {}).get("instrument") == "options":
+        _legs_story(out, ir, x, price(x), tfm, tz)
+        from bots.tradegenome_sentinel.alerts import story_phases
+        return story_phases.apply(out)
     out["steps"].append({"ms": conf_ms, "tf": f"{tfm}M", "step": "Order placed",
                          "text": f"{x.get('order', ir['entry']['params']['type'])} at {x['entry']}" + (f", SL {x['stop']}" if x.get("stop") else "")
                          + (f", TP {x['target']}" if x.get("target") else "")})
@@ -1436,3 +1442,42 @@ def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str
                               "label": f"Exit {x['exit']}"})
     from bots.tradegenome_sentinel.alerts import story_phases
     return story_phases.apply(out)
+
+
+def _legs_story(out: dict, ir: dict, x: dict, p: dict, tfm: int, tz) -> None:
+    """The option-leg part of a story (owner 21 Dec 2026: "historical story view"): legs opened with their fills, a
+    leg's own stop, and the result in rupees after charges. The chart shows the underlying; the legs are the trade."""
+    from bots.tradegenome_sentinel.options import catalog
+    pos = ir.get("position") or {}
+    t = catalog.template(pos.get("template") or "") or {}
+    name = t.get("name") or "Options"
+    city = ir["tz"].split("/")[-1].replace("_", " ")
+    out["head"] = f"{name} · {ir['name']}"
+    when = lambda ms: f"{_hm(ms, IST)} IST" if ir["tz"] == "Asia/Kolkata" else f"{_hm(ms, tz)} {city} ({_hm(ms, IST)} IST)"
+    leg = lambda lg, px: f"{'sold' if lg['side'] == 'sell' else 'bought'} {lg.get('lots', 1)} lot {lg['expiry']} " + ("future" if lg["kind"] == "FUT" else f"{lg['strike']:g} {lg['kind']}") + f" at {px}"
+    if not p.get("opened"):
+        out["steps"].append({"ms": x.get("entry_ms") or x["conf_ms"], "tf": f"{tfm}M", "step": "No trade", "text": p.get("why") or "the legs could not open"})
+        return
+    t_in = x["entry_ms"]
+    out["steps"].append({"ms": t_in, "tf": f"{tfm}M", "step": "In the trade",
+                         "text": f"at {when(t_in)}: " + "; ".join(leg(lg, lg["entry"]) for lg in p["legs"])})
+    spot = float(x["entry"]) if x.get("entry") else None
+    if spot:
+        out["levels"].append({"kind": "entry", "price": spot, "from_ms": t_in, "to_ms": p.get("exit_ms") or out["frame"]["to_ms"],
+                              "label": f"{ir.get('market', '').upper()} at the start {spot:g}"})
+    for lg in p["legs"]:
+        for part in lg.get("parts") or []:
+            if part["why"] in ("leg_stop", "at_cost", "half"):
+                what = {"leg_stop": "Leg stop", "at_cost": "Leg back to its price", "half": "Half off"}[part["why"]]
+                what_leg = "future" if lg["kind"] == "FUT" else f"{lg['strike']:g} {lg['kind']}"
+                out["steps"].append({"ms": part["ms"], "tf": f"{tfm}M", "step": what,
+                                     "text": f"leg {lg['n']} ({what_leg}) closed at {part['px']} for {part['qty']} qty, at {when(part['ms'])}"})
+    if p.get("exit_ms"):
+        ends = {"profit_inr": "profit reached", "loss_inr": "loss reached", "profit_pct_of_premium": "profit reached", "loss_pct_of_premium": "loss reached",
+                "lock_inr": "profit lock", "lock_pct_of_premium": "profit lock", "leg_stops": "every leg stopped", "before_expiry_days": "before expiry",
+                "expiry": "expiry", "time": "time exit"}
+        net = p["net_inr"]
+        gap = f"; checked on stored prices {p['check_gap_min']} min apart" if p.get("check_gap_min") and p["exit_kind"].startswith(("loss", "profit", "lock")) else ""
+        out["steps"].append({"ms": p["exit_ms"], "tf": f"{tfm}M", "step": "Result",
+                             "text": f"{ends.get(p['exit_kind'], p['exit_kind'])} at {when(p['exit_ms'])}: "
+                                     + f"{'+' if net >= 0 else '−'}₹{abs(net):,.0f} after ₹{p['charges_inr']:,.0f} charges ({p['status']}){gap}"})

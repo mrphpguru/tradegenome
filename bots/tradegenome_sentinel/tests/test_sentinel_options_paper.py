@@ -130,3 +130,19 @@ def test_the_live_chain_is_kept_but_reads_new_captures_each_minute(monkeypatch):
     b = irpaper.chain_of(ir)
     assert a is b and len(made) == 1 and Conn.n == 2 and b._times == {} and b._exp == {} and b._snap == {1: 1}
     irpaper.drop_chains()
+
+
+def test_the_story_of_a_straddle_trade_tells_the_legs_and_the_rupees():
+    """Owner 21 Dec 2026 ("historical story view"): a backtest trade's story ›: the 09:20 start, the legs sold with their
+    fills, and the result in rupees after charges (not the chart's BUY order)."""
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    ir = json.loads(SAMPLE.read_text(encoding="utf-8"))["ir"]
+    src = Fake(lambda t: 26000.0 if t < ms(10, 30) else 26400.0)
+    st = ir_eval.story(ir, minutes(ms(15, 29)), ms(9, 20), key="v1|x", price=lambda x: position.run(ir["position"], x, src))
+    assert st["head"] == "Short straddle · NIFTY 09:20 straddle"
+    steps = {s["step"]: s["text"] for s in st["steps"]}
+    assert list(steps) == ["At a time", "In the trade", "Result"] and "Order placed" not in steps
+    assert "sold 1 lot 2026-12-15 26000 CE at" in steps["In the trade"] and "26000 PE" in steps["In the trade"] and "09:20 IST" in steps["In the trade"]
+    assert steps["Result"].startswith("loss reached at 10:30 IST: −₹") and "after ₹" in steps["Result"] and "5 min apart" in steps["Result"]
+    chart = ir_eval.story(ir, minutes(ms(15, 29)), ms(9, 20), key="v1|x")  # no pricing: the chart story as before
+    assert any(s["step"] == "Order placed" for s in chart["steps"])

@@ -680,6 +680,16 @@ class Handler(BaseHTTPRequestHandler):
         market = ir_eval.market_of(ir)
         if self.state.profile.key != market:
             return None, f"this rule runs on {market}", 404
+        price = None
+        if irpaper.has_legs(ir):  # option legs: the story tells the legs and the rupees, priced on the stored chain
+            from bots.tradegenome_sentinel.options import position
+
+            def price(x, ir=ir):
+                ch = position.chain_for(ir)
+                try:
+                    return position.run(ir.get("position") or {}, x, ch)
+                finally:
+                    ch.conn.close()
         m1 = irpaper.market_minutes(market, datetime.now(timezone.utc))  # the paper runner's own minutes (last 3 days)
         c = int(conf)
         if not m1 or c < min(m1) + 86_400_000:  # an older trade (a backtest / test run): the stored minutes of its days
@@ -697,14 +707,14 @@ class Handler(BaseHTTPRequestHandler):
             finally:
                 conn.close()
             m1 = {int(t): (Decimal(str(o)), Decimal(str(h)), Decimal(str(lo)), Decimal(str(x))) for t, o, h, lo, x in rows}
-            st = ir_eval.story(ir, m1, c, key=key)
+            st = ir_eval.story(ir, m1, c, key=key, price=price)
             v = (st, None, 200) if st else (None, "no trade of this rule has its signal candle there", 404)
             with STORY_LOCK:
                 for k in [k for k in STORY_CACHE if isinstance(k, tuple) and k and k[0] == "ir-story"][:-20]:
                     del STORY_CACHE[k]
                 STORY_CACHE[rk] = {"at": time.time(), "v": v}
             return v
-        st = ir_eval.story(ir, m1, c, key=key)
+        st = ir_eval.story(ir, m1, c, key=key, price=price)
         return (st, None, 200) if st else (None, "no trade of this rule has its signal candle there", 404)
 
     def _story_asiabo(self, sid: str):

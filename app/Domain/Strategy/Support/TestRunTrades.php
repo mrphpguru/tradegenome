@@ -27,23 +27,39 @@ final class TestRunTrades
             $list = is_file($file) ? (json_decode((string) file_get_contents($file), true)['trade_list'] ?? null) : null;
         }
 
+        $what = self::positionName($run);
+
         return collect(is_array($list) ? $list : [])
             ->filter(fn ($t) => is_array($t) && isset($t['entry_ms']) && (isset($t['r']) || isset($t['net_inr'])))
-            ->sortBy('entry_ms')->values()->map(function ($t) use ($run) {
+            ->sortBy('entry_ms')->values()->map(function ($t) use ($run, $what) {
                 $kind = (string) ($t['position_exit'] ?? $t['exit_kind'] ?? '');
 
                 return [
                     'when' => CarbonImmutable::createFromTimestampMs((int) $t['entry_ms'])->timezone('Asia/Kolkata')->format('j M, g:i A'),
-                    'side' => ucfirst((string) ($t['side'] ?? '')),
+                    'side' => $what ?? ucfirst((string) ($t['side'] ?? '')),  // option legs: what was traded, not the chart's direction
                     'entry' => $t['entry'] ?? '—',
                     'stop' => $t['stop'] ?? '—',
                     'exit' => $t['exit'] ?? '—',
                     'ended' => self::ENDS[$kind] ?? ucfirst(str_replace('_', ' ', $kind)),
                     'r' => isset($t['r']) ? (float) $t['r'] : null,
                     'inr' => isset($t['net_inr']) ? (float) $t['net_inr'] : null,
+                    'gap' => isset($t['check_gap_min']) ? (int) $t['check_gap_min'] : null,
                     'story' => isset($t['conf_ms']) ? ViewerLink::for($run->market, http_build_query(['mode' => 'replay',
                         'date' => gmdate('Y-m-d', intdiv((int) $t['entry_ms'], 1000)), 'story' => 'irpaper|v'.$run->strategy_version_id.'|'.(int) $t['conf_ms']])) : null,
                 ];
             })->all();
+    }
+
+    /** A rule with option legs: its position's name (the template, e.g. "Short straddle"), else "Options (2 legs)"; null for chart rules. */
+    private static function positionName(StrategyTestRun $run): ?string
+    {
+        $pos = $run->version?->ir['position'] ?? null;
+        if (! is_array($pos) || ($pos['instrument'] ?? 'chart') === 'chart') {
+            return null;
+        }
+        $t = isset($pos['template']) ? \App\Domain\StrategyCompiler\Blocks\OptionCatalog::template((string) $pos['template']) : null;
+        $n = count($pos['legs'] ?? []);
+
+        return $t['name'] ?? 'Options ('.$n.' leg'.($n === 1 ? '' : 's').')';
     }
 }

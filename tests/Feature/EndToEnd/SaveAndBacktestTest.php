@@ -63,10 +63,12 @@ class SaveAndBacktestTest extends TestCase
         File::put($file, json_encode(['trades' => 2, 'net_r' => null, 'win_pct' => 50.0, 'verdict' => null, 'from_ms' => 1765770000000, 'to_ms' => 1765943000000,
             'money' => ['trades' => 2, 'wins' => 1, 'net_inr' => 720.5, 'charges_inr' => 236.0, 'worst_drawdown_inr' => -1120],
             'trade_list' => [['entry_ms' => 1765770000000, 'conf_ms' => 1765770000000, 'side' => 'long', 'status' => 'win', 'net_inr' => 1840.5, 'position_exit' => 'profit_inr'],
-                ['entry_ms' => 1765856400000, 'conf_ms' => 1765856400000, 'side' => 'long', 'status' => 'loss', 'net_inr' => -1120, 'position_exit' => 'loss_inr']]]));
+                ['entry_ms' => 1765856400000, 'conf_ms' => 1765856400000, 'side' => 'long', 'status' => 'loss', 'net_inr' => -2141, 'position_exit' => 'loss_inr', 'check_gap_min' => 5]]]));
         $this->artisan('strategy:test-runs', ['action' => 'finish', 'id' => $run->id, 'arg' => $file])->assertSuccessful();
 
-        $b->call('$refresh')->assertSee('After the backtest')->assertSee('+₹721')->assertDontSee('testing on all our');
+        $b->call('$refresh')->assertSee('After the backtest')->assertSee('+₹721')->assertDontSee('testing on all our')
+            ->assertSee('Short straddle · Loss reached')->assertDontSee('Long ·')  // what was traded, not the chart's direction
+            ->assertSee('(about every 5 min here)')->assertSee('Amounts are after charges.');
         $b->call('paperStage', true)->assertHasNoErrors()->assertSee('On paper');
     }
 }

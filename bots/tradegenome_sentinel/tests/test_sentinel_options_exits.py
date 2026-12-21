@@ -78,3 +78,14 @@ def test_exit_words_and_errors_for_the_new_exits():
     assert catalog.exit_words(p) == ["Once the profit reaches ₹1500, out if it falls back to ₹500",
                                      "Each option leg out when its price moves 30% against it; then the legs still open are out back at their own price"]
     assert "take half off needs 2 or more lots on every leg" in "; ".join(catalog.errors(straddle(exits=[{"kind": "half_inr", "value": 9}]), "nifty"))
+
+
+def test_a_money_exit_says_how_far_apart_the_stored_prices_were():
+    """Owner's first live backtest (21 Dec 2026): losses closed past ₹2,000. The limit is checked on each stored chain
+    price, so a move between two of them closes past it; the trade carries that step for the page to say so."""
+    src = Fake(path([(9, 0, 26000.0), (10, 30, 26400.0)]), gap={ms(10, 25)})  # one capture missing before the jump
+    r = position.run(straddle(exits=[{"kind": "loss_inr", "value": 2000}]), chart_trade(ms(9, 20), ms(15, 15)), src)
+    assert r["exit_kind"] == "loss_inr" and r["exit_ms"] == ms(10, 30) and r["check_gap_min"] == 10
+    assert r["net_inr"] < -2000  # past the limit: the jump came between two stored prices, plus charges
+    plain = position.run(straddle(), chart_trade(ms(9, 20), ms(15, 15)), Fake(lambda t: 26000.0))
+    assert plain["check_gap_min"] is None

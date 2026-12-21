@@ -111,6 +111,13 @@
                     @endforeach
                 </ul>
                 <p class="tg-st-help">Newest first{{ count($rv['trades']) > 30 ? ', 30 of '.count($rv['trades']) : '' }}. Each trade opens its Story on the chart.</p>
+                @php
+                    $gaps = collect($rv['trades'])->pluck('gap')->filter()->sort()->values();
+                    $step = $gaps->isEmpty() ? null : $gaps[intdiv($gaps->count(), 2)];
+                @endphp
+                @if ($legs)
+                    <p class="tg-st-help">Amounts are after charges. Profit and loss limits are checked on the stored option prices{{ $step ? ' (about every '.$step.' min here)' : '' }}; the trade closes at the next stored price, so a fast move can end it past its limit.</p>
+                @endif
             @endif
             @if ($onPaper)
                 @php $pp = $rv['paper']['summary'] ?? null; @endphp

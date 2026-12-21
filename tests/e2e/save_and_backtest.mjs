@@ -54,11 +54,14 @@ execFileSync("php", ["artisan", "strategy:test-runs", "start", id]);
 writeFileSync(`${tmp}/result.json`, JSON.stringify({ trades: 2, net_r: null, win_pct: 50, verdict: null, from_ms: 1765770000000, to_ms: 1765943000000,
   money: { trades: 2, wins: 1, net_inr: 720.5, charges_inr: 236, worst_drawdown_inr: -1120 },
   trade_list: [{ entry_ms: 1765770000000, conf_ms: 1765770000000, side: "long", status: "win", net_inr: 1840.5, position_exit: "profit_inr" },
-    { entry_ms: 1765856400000, conf_ms: 1765856400000, side: "long", status: "loss", net_inr: -1120, position_exit: "loss_inr" }] }));
+    { entry_ms: 1765856400000, conf_ms: 1765856400000, side: "long", status: "loss", net_inr: -2141, position_exit: "loss_inr", check_gap_min: 5 }] }));
 execFileSync("php", ["artisan", "strategy:test-runs", "finish", id, `${tmp}/result.json`]);
 check(await sees("After the backtest", "+₹721"), "the result shows by itself (the page polls every 5 s)");
+check(await sees("Short straddle · Loss reached", "about every 5 min here"), "trades say what was traded and why a loss passed its limit");
 await page.click('button:has-text("Send to paper trading")');
 check(await sees("On paper"), "sent to paper");
+const oh = await page.goto(`${base}/admin/option-history`);
+check(oh.status() === 200, `option history page opens (${oh.status()})`);
 check(errs.length === 0, `no page errors ${errs.join(" | ")}`);
 await browser.close();
 if (fails.length) { console.log(`${fails.length} check(s) failed`); process.exit(1); }

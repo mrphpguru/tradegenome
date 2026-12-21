@@ -202,7 +202,7 @@ def run(position: dict, trade: dict, src, broker: str | None = None, lot: int | 
     half = next((x for x in exits if x["kind"] in catalog.HALF_EXITS), None)
     for lg in legs:
         lg["open_qty"], lg["parts"] = lg["qty"], []
-    exit_kind, exit_at, armed, done_gross = None, None, set(), 0.0
+    exit_kind, exit_at, armed, done_gross, gap, seen = None, None, set(), 0.0, None, t_in
     for m in moments:
         vals = [_quote_close(lg, m, src, uid) for lg in legs]
         live = [i for i, lg in enumerate(legs) if lg["open_qty"]]
@@ -228,6 +228,7 @@ def run(position: dict, trade: dict, src, broker: str | None = None, lot: int | 
                 exit_kind, exit_at = "leg_stops", m
                 break
         pnl = done_gross + sum(_pnl(legs[i], vals[i][0], legs[i]["open_qty"]) for i in live)
+        seen, m_prev = m, seen
         if half and not any(p["why"] == "half" for lg in legs for p in lg["parts"]):
             got = _measure(half["kind"], pnl, prem)
             if got is not None and got >= float(half["value"]):
@@ -239,7 +240,8 @@ def run(position: dict, trade: dict, src, broker: str | None = None, lot: int | 
                         _close(lg, q, vals[i], "half")
         if hit := _exit_hit(exits, pnl, prem, armed):
             exit_kind, exit_at = hit, m
-            break
+            gap = round((m - m_prev) / 60_000) if m_prev else None  # minutes since the last priced check: a fast move between two
+            break                                                # stored prices closes past the limit
     if exit_kind is None:
         if open_now:
             exit_at = moments[-1] if moments else t_in
@@ -282,6 +284,7 @@ def run(position: dict, trade: dict, src, broker: str | None = None, lot: int | 
     return {"opened": True, "why": "", "legs": legs, "gross_inr": round(gross, 2), "charges_inr": round(cost, 2),
             "net_inr": round(net, 2), "premium_inr": round(prem, 2), "max_profit_inr": lim["max_profit"],
             "max_loss_inr": lim["max_loss"], "exit_kind": exit_kind if not open_now else None, "exit_ms": None if open_now else exit_at,
+            "check_gap_min": gap,
             "status": "open" if open_now else ("win" if net > 0 else "loss")}
 
 
@@ -342,5 +345,6 @@ def explore(ir: dict, lo: int, hi: int, minutes_of=None, chain=None, broker: str
             "trade_list": [{**{k: x.get(k) for k in TRADE_KEYS}, "status": x["position"].get("status"),
                             "net_inr": x["position"].get("net_inr"), "charges_inr": x["position"].get("charges_inr"),
                             "position_exit": x["position"].get("exit_kind"), "legs": x["position"].get("legs"),
+                            "check_gap_min": x["position"].get("check_gap_min"),
                             "why": x["position"].get("why") or None} for x in priced],
             "priced_trades": len(done)}
