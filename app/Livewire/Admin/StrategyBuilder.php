@@ -82,7 +82,42 @@ class StrategyBuilder extends Component
         $this->draftId = $draft?->id;
         $this->ir = is_array($draft?->ir) ? array_replace($this->blank(), $draft->ir) : $this->blank();
         $this->autoKey = ! is_array($draft?->ir);
-        $this->stage = $draft ? 'build' : 'market';
+        if ($draft === null) {
+            $this->stage = 'market';
+        } else {
+            $this->openSaved($draft);
+        }
+    }
+
+    /**
+     * A rule saved from the builder (?draft=N, "Edit", or "Or start from") opens on Step 5 "Your trade, start to end": its story with a
+     * Change link per step, in the step-by-step builder, never the old all-in-one page (owner 21 Dec 2026: "it is old").
+     */
+    private function openSaved(?LabRuleDraft $draft = null): void
+    {
+        if ($draft !== null && ($draft->source_url || $draft->model !== 'builder')) {
+            $this->stage = 'build';  // an AI / video draft keeps the full page: its video words and our-choice marks live there
+
+            return;
+        }
+        $this->restorePicks();
+        $this->money = self::moneyOf($this->ir);
+        $this->stage = 'review';
+    }
+
+    /** The market screen's picks (pack, asset, trade, timeframe, name) read back from the rule itself. */
+    private function restorePicks(): void
+    {
+        $of = MarketPacks::ofMarket($this->ir['market'] ?? null);
+        if ($of !== null) {
+            $this->pickPack = $of['pack']['id'];
+            $this->pickAsset = $of['asset']['id'];
+            $chart = array_values(array_diff($of['asset']['trades'], ['options']));
+            $this->pickTrade = $this->tradeOf($this->ir) ?? ($chart[0] ?? $of['asset']['trades'][0]);
+            $this->pickTrade = in_array($this->pickTrade, $of['asset']['trades'], true) ? $this->pickTrade : $of['asset']['trades'][0];
+            $this->pickTf = in_array($this->ir['tf'] ?? '', MarketPacks::timeframes(), true) ? $this->ir['tf'] : MarketPacks::defaultTf();
+        }
+        $this->pickName = (string) ($this->ir['name'] ?? '');
     }
 
     public function choosePack(string $id): void
@@ -683,16 +718,7 @@ class StrategyBuilder extends Component
     /** Back to the market screen, on the rule's own pack and asset. */
     public function changeMarket(): void
     {
-        $of = MarketPacks::ofMarket($this->ir['market'] ?? null);
-        if ($of !== null) {
-            $this->pickPack = $of['pack']['id'];
-            $this->pickAsset = $of['asset']['id'];
-            $chart = array_values(array_diff($of['asset']['trades'], ['options']));
-            $this->pickTrade = $this->tradeOf($this->ir) ?? ($chart[0] ?? $of['asset']['trades'][0]);
-            $this->pickTrade = in_array($this->pickTrade, $of['asset']['trades'], true) ? $this->pickTrade : $of['asset']['trades'][0];
-            $this->pickTf = in_array($this->ir['tf'] ?? '', MarketPacks::timeframes(), true) ? $this->ir['tf'] : MarketPacks::defaultTf();
-        }
-        $this->pickName = (string) ($this->ir['name'] ?? '');
+        $this->restorePicks();
         $this->stage = 'market';
     }
 
@@ -712,7 +738,11 @@ class StrategyBuilder extends Component
             $this->autoKey = false;
         }
         $this->start = '';
-        $this->stage = 'build';
+        if ($value === 'blank') {
+            $this->stage = 'market';
+        } else {
+            $this->openSaved($this->draftId ? LabRuleDraft::find($this->draftId) : null);
+        }
     }
 
     public function updated(string $property): void

@@ -276,6 +276,19 @@ class StrategyBuilderTest extends TestCase
         $this->assertSame(1.5, $d->ir['target']['params']['r']);
     }
 
+    public function test_a_rule_saved_from_the_builder_opens_on_its_story_not_the_old_page(): void
+    {
+        // owner 21 Dec 2026, ?draft=30 "it is old, fix it": a builder rule opens on Step 5 with a Change link per step
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $ir = json_decode((string) file_get_contents(base_path('contracts/samples/strategy_ir_v2_straddle_920.json')), true);
+        $d = LabRuleDraft::create(['model' => 'builder', 'file_hash' => str_repeat('c', 64), 'ir' => $ir, 'status' => LabDraftStatus::Approved, 'errors' => [], 'not_fitting' => []]);
+
+        Livewire::actingAs($owner)->test(StrategyBuilder::class, ['draftId' => $d->id])
+            ->assertSet('stage', 'review')->assertSee('Your trade, start to end')->assertSet('pickPack', 'nse')
+            ->call('goStep', 'exit')->assertSet('stage', 'exit');
+        Livewire::actingAs($owner)->test(StrategyBuilder::class)->set('start', 'draft:'.$d->id)->assertSet('stage', 'review');
+    }
+
     public function test_an_approved_draft_is_never_changed_the_builder_saves_a_new_draft_with_the_same_key(): void
     {
         $owner = User::factory()->create(['is_super_admin' => true]);
