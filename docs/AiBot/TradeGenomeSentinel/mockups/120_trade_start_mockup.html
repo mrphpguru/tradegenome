@@ -55,6 +55,19 @@ h1{margin:.25rem 0 .75rem;font-size:1.5rem;font-weight:650;letter-spacing:-.01em
 .opt{min-height:2.25rem;padding:0 .75rem;border:1px solid var(--tg-rule-2);border-radius:999px;background:var(--tg-s1);color:var(--tg-ink);font:inherit;font-size:.875rem}
 .opt.soon{border-style:dashed;color:var(--tg-ink-3)}
 .opt.soon::after{content:" · soon";font-size:.75rem}
+.sbox{border:1px solid var(--tg-rule-2);border-radius:14px;background:var(--tg-s2);overflow:hidden}
+.shead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem;padding:.5rem .625rem;border-bottom:1px solid var(--tg-rule)}
+.shead .hint{color:var(--tg-ink-3);font-size:.75rem}
+.sbox .story{border:0;border-radius:0;background:transparent;margin:0}
+.json{margin:0;padding:.75rem .875rem;overflow:auto;font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--tg-ink-2)}
+.btn.sm{min-height:2.25rem;padding:0 .75rem;font-size:.875rem}
+.crumb{color:var(--tg-ink-3);font-weight:500}
+.back{border:0;background:transparent;color:var(--tg-accent);font:inherit;font-size:1rem;margin-right:.25rem}
+.li{display:block;width:100%;text-align:left;padding:.625rem .875rem;border:0;border-top:1px solid var(--tg-rule);background:transparent;color:var(--tg-ink);font:inherit}
+.li b{display:block;font-weight:600}
+.li span{color:var(--tg-ink-3);font-size:.8125rem}
+.soon summary{padding:.625rem .875rem;border-top:1px solid var(--tg-rule);color:var(--tg-ink-3);font-size:.8125rem;cursor:pointer}
+.sheet .tiles{padding-top:.75rem}
 .label{margin:1.5rem 0 .25rem;color:var(--tg-ink-3);font-size:.8125rem}
 </style>
 </head>
@@ -63,7 +76,10 @@ h1{margin:.25rem 0 .75rem;font-size:1.5rem;font-weight:650;letter-spacing:-.01em
   <div class="step">Step 3 of 4 · NIFTY 50 options</div>
   <h1>When should the trade start?</h1>
 
-  <p class="story" aria-label="The start in plain words"><b class="k">Start</b> at 09:20, Mon–Fri, <b class="k">only if</b> NIFTY's 15m close is above EMA 20 <b>and</b> the 1h RSI(14) is above 45. <b class="k">Not</b> on RBI, Budget or CPI days. At most 1 trade a day.</p>
+  <section class="sbox" aria-label="The rule so far">
+    <div class="shead"><div class="seg" role="group" aria-label="Show as"><button aria-pressed="true">Story</button><button aria-pressed="false">JSON</button></div><span class="hint">Everyone reads the story; JSON is the same rule for tech people</span></div>
+    <p class="story"><b class="k">Start</b> at 09:20, Mon–Fri, <b class="k">only if</b> NIFTY's 15m close is above EMA 20 <b>and</b> the 1h RSI(14) is above 45. <b class="k">Not</b> on RBI, Budget or CPI days. At most 1 trade a day.</p>
+  </section>
 
   <section class="card" aria-labelledby="s1">
     <h2 id="s1"><span class="n">1</span>Start</h2>
@@ -94,19 +110,43 @@ h1{margin:.25rem 0 .75rem;font-size:1.5rem;font-weight:650;letter-spacing:-.01em
     <div class="row"><span class="sw"></span><span class="t">It is <button class="pill">expiry day</button></span></div>
   </section>
 
-  <p class="label">Tapping “+ Add a condition” opens this (everything we have is one tap; what we don't have yet says “soon”):</p>
-  <section class="sheet" aria-labelledby="pick">
-    <h3 id="pick">Add a condition</h3>
-    <div class="grp">Time</div>
-    <div class="opts"><button class="opt">Between two times</button><button class="opt">Expiry day</button><button class="opt">Day before expiry</button><button class="opt">N days to expiry</button><button class="opt soon">First day of the month</button></div>
-    <div class="grp">Indicators</div>
-    <div class="opts"><button class="opt">Price vs EMA</button><button class="opt">Fast EMA vs slow EMA</button><button class="opt">RSI level</button><button class="opt soon">SMA</button><button class="opt soon">VWAP</button><button class="opt soon">Supertrend</button><button class="opt soon">MACD</button><button class="opt soon">Bollinger</button><button class="opt">ATR above / below</button></div>
-    <div class="grp">Price action</div>
-    <div class="opts"><button class="opt">Above / below opening range</button><button class="opt">Above / below previous day high, low, close</button><button class="opt soon">Gap up / down %</button><button class="opt soon">Pivots / CPR</button><button class="opt">Candle pattern</button></div>
-    <div class="grp">Options &amp; volatility</div>
-    <div class="opts"><button class="opt">India VIX above / below</button><button class="opt">ATM IV above / below</button><button class="opt soon">IV percentile</button><button class="opt">PCR above / below</button><button class="opt soon">Highest-OI strike moved</button><button class="opt">ATM straddle above / below ₹</button></div>
-    <div class="grp">Hold it</div>
-    <div class="opts"><button class="opt">…held for N candles</button></div>
+  <p class="label">The same box, switched to JSON (read-only, Copy; it changes as you pick):</p>
+  <section class="sbox" aria-label="The rule as JSON">
+    <div class="shead"><div class="seg" role="group" aria-label="Show as"><button aria-pressed="false">Story</button><button aria-pressed="true">JSON</button></div><button class="btn sm">Copy</button></div>
+<pre class="json">{
+  "setup": [{"id": "t", "block": "at_time",
+             "window": {"session": "nse_day"},
+             "params": {"after_min": 5, "tf": "5m"}}],
+  "only_if": {"join": "all", "checks": [
+    {"block": "price_vs_ema",
+     "params": {"tf": "15m", "side": "above", "period": 20}},
+    {"block": "rsi_level",
+     "params": {"tf": "1h", "period": 14, "side": "above", "level": 45}}
+  ]},
+  "skip": {"news": ["rbi", "budget", "cpi"]},
+  "max_trades_per_day": 1
+}</pre>
+  </section>
+
+  <p class="label">Tapping “+ Add a condition” opens a short two-tap picker. Tap 1: the same four kinds as Start.</p>
+  <section class="sheet" aria-labelledby="pick1">
+    <h3 id="pick1">Add a condition <span class="crumb">· what kind?</span></h3>
+    <div class="tiles" role="group" aria-label="Kind">
+      <button class="tile"><b>Time and day</b>Between times, expiry day</button>
+      <button class="tile" aria-pressed="true"><b>Indicator</b>EMA, RSI, ATR</button>
+      <button class="tile"><b>Price action</b>Opening range, prev day</button>
+      <button class="tile"><b>Options &amp; VIX</b>VIX, IV, PCR, straddle</button>
+    </div>
+  </section>
+
+  <p class="label">Tap 2: a short list, each with an example in words. One tap adds it already filled in; you change the values in the line.</p>
+  <section class="sheet" aria-labelledby="pick2">
+    <h3 id="pick2"><button class="back" aria-label="Back">←</button> Indicator</h3>
+    <button class="li"><b>Price vs EMA</b><span>e.g. 15m close is above EMA 20</span></button>
+    <button class="li"><b>Fast EMA vs slow EMA</b><span>e.g. 15m EMA 9 is above EMA 21</span></button>
+    <button class="li"><b>RSI level</b><span>e.g. 1h RSI 14 is above 45</span></button>
+    <button class="li"><b>ATR</b><span>e.g. 1d ATR 14 is above 200 points (a busy day)</span></button>
+    <details class="soon"><summary>Coming soon (5): SMA, VWAP, Supertrend, MACD, Bollinger</summary></details>
   </section>
 </div>
 <div class="bar"><div class="in"><button class="btn">← Legs</button><button class="btn main">Next: when to exit →</button></div></div>
