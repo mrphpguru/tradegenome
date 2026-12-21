@@ -1509,6 +1509,7 @@ def _legs_story(out: dict, ir: dict, x: dict, p: dict, tfm: int, tz, f: dict) ->
             "lock_inr": "profit lock", "lock_pct_of_premium": "profit lock", "leg_stops": "every leg stopped", "before_expiry_days": "before expiry",
             "expiry": "expiry", "time": "time exit"}
     net, t_out = p["net_inr"], p["exit_ms"]
+    out["frame"]["to_ms"] = t_out  # the position's own end (a loss limit), not the chart trade's later time exit
     s_out = spot(t_out)
     why = ""
     if s_in and s_out:

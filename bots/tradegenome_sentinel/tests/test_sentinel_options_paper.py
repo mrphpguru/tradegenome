@@ -209,3 +209,4 @@ def test_the_money_line_shows_where_a_loss_crossed_its_limit_between_two_stored_
     assert c["table"]["rows"][2][5].startswith("pay ₹") and c["table"]["rows"][2][1] == c["note"].split("09:23 (")[1].split(")")[0]
     assert c["points"][2][1] < c["points"][1][1] < c["points"][0][1] < 0 and c["close"]["v"] == pytest.approx(c["points"][2][1], abs=1)
     assert st["result"][0]["value"].startswith("−₹")
+    assert st["frame"]["to_ms"] == at(9, 23)  # the story (and the replay clock) ends with the position, not at 15:15

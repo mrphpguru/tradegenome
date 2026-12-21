@@ -80,7 +80,14 @@ const Story = (() => {
     document.body.classList.add("story");
     if (typeof fitMark === "function") fitMark();  // the price axis keeps the story's entry on screen
     if (S.tf !== story.tf && typeof selectTfFromPanel === "function") selectTfFromPanel(story.tf);
+    // a story link with a date (a backtest trade, owner 21 Dec 2026): the replay clock stands just after the trade, not at
+    // the day's end, so the chart, its price and clock tell the trade
+    const ended = story.steps.some((x) => x.phase === "ended");
+    if (ended && S.mode === "replay" && S.day && typeof setAsOfSec === "function" && story.frame.to_ms / 1000 + 1800 < S.asOf) setAsOfSec(story.frame.to_ms / 1000 + 1800);
     render(); frame(); panel();
+    // a timeframe switch re-zooms a frame later (selectTf's bigCandles): frame the trade again once it has
+    requestAnimationFrame(() => setTimeout(() => { if (st && st.id === id && st.sel === null) frame(); }, 120));
+    sheetUp();
     cover(null);
     // a Telegram step's link (?step_at=<ms>, owner 1 Dec): land on the step that message was about
     const at = +new URLSearchParams(location.search).get("step_at");
@@ -96,6 +103,15 @@ const Story = (() => {
     // ended follows the live engine — a forming / pending setup refreshes until it ends, an open trade keeps its SL and R
     if (!story.steps.some((x) => x.phase === "ended")) st.timer = setInterval(refresh, story.now ? 30000 : 10000);
     return true;
+  }
+
+  // a phone (owner 21 Dec 2026): the story and its money panel live in the sheet below the chart; opening a story raises
+  // it to half height, scrolled to the story, so it is never hidden in the closed sheet
+  function sheetUp() {
+    if (typeof Sheet === "undefined" || !document.body.classList.contains("has-sheet")) return;
+    Sheet.open("half");
+    requestAnimationFrame(() => { const sp = document.getElementById("storypanel"), sb = document.querySelector("#sheet .sbody");
+      if (sp && sb) sb.scrollTop = sp.getBoundingClientRect().top - sb.getBoundingClientRect().top + sb.scrollTop; });
   }
 
   async function refresh() {
