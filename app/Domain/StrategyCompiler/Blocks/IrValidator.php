@@ -11,7 +11,7 @@ use DateTimeZone;
 final class IrValidator
 {
     private const TOP = ['ir_version', 'vocabulary_version', 'key', 'name', 'source', 'market', 'tf', 'tz', 'days',
-        'max_trades_per_day', 'day_limits', 'side', 'direction_from', 'setup', 'only_if', 'only_if_join', 'entry', 'stop', 'target', 'manage', 'exit', 'position'];
+        'max_trades_per_day', 'day_limits', 'side', 'direction_from', 'setup', 'ways', 'entry', 'stop', 'target', 'manage', 'exit', 'position'];
 
     private const REQUIRED = ['ir_version', 'vocabulary_version', 'key', 'name', 'market', 'tf', 'tz', 'days', 'setup',
         'entry', 'stop', 'target', 'exit'];
@@ -23,8 +23,6 @@ final class IrValidator
 
     /** @var array<string, array> step id => its block definition */
     private array $steps = [];
-
-    private mixed $join = 'all';
 
     /** The rule's market: which session set its named windows come from. */
     private ?string $market = null;
@@ -68,8 +66,7 @@ final class IrValidator
                 $this->roleBlock("{$part}[{$i}]", $b, $part);
             }
         }
-        $this->join = $ir['only_if_join'] ?? 'all';
-        $this->onlyIf($ir['only_if'] ?? []);
+        $this->ways($ir['ways'] ?? []);
         $this->direction($ir);
         $this->position($ir);
 
@@ -143,27 +140,38 @@ final class IrValidator
     }
 
     /**
-     * The "Only if" checks (Step 3 plan, owner 21 Dec 2026): each one must be true when the start fires, on the last
-     * closed candle of its own timeframe; otherwise the rule waits for the next start that day.
+     * Which way? (owner 21 Dec 2026): Buy-if / Sell-if boxes. Every line of a box must hold when the start fires; boxes on
+     * one side are OR; one side wins = the direction.
      */
-    private function onlyIf(mixed $list): void
+    private function ways(mixed $ways): void
     {
-        if (! in_array($this->join ?? 'all', ['all', 'any'], true)) {
-            $this->err('only_if_join', 'must be all or any');
-        }
-        if (! is_array($list) || ! array_is_list($list) || count($list) > 6) {
-            $this->err('only_if', 'must be a list of at most 6 checks');
+        if (! is_array($ways) || ! array_is_list($ways) || count($ways) > 6) {
+            $this->err('ways', 'must be a list of at most 6 boxes');
 
             return;
         }
-        foreach ($list as $i => $b) {
-            $this->roleBlock("only_if[{$i}]", $b, 'only_if');
-            $p = is_array($b) ? (array) ($b['params'] ?? []) : [];
-            if (($b['block'] ?? null) === 'ema_pair' && is_int($p['fast'] ?? null) && is_int($p['slow'] ?? null) && $p['fast'] >= $p['slow']) {
-                $this->err("only_if[{$i}].params.fast", 'must be shorter than the slow EMA');
+        foreach ($ways as $w => $way) {
+            $at = "ways[{$w}]";
+            if (! is_array($way) || array_diff(array_keys($way), ['side', 'all']) !== [] || ! in_array($way['side'] ?? null, ['long', 'short', 'any'], true)) {
+                $this->err($at, 'must be {side: long, short or any, all: [lines]}');
+
+                continue;
             }
-            if (($b['block'] ?? null) === 'expiry_day' && OptionCatalog::underlyingOfMarket($this->market) === null) {
-                $this->err("only_if[{$i}].block", 'this market has no options, so it has no expiry day');
+            $lines = $way['all'] ?? null;
+            if (! is_array($lines) || ! array_is_list($lines) || $lines === [] || count($lines) > 6) {
+                $this->err("{$at}.all", 'needs 1–6 lines: add a line or remove the box');
+
+                continue;
+            }
+            foreach ($lines as $i => $b) {
+                $this->roleBlock("{$at}.all[{$i}]", $b, 'only_if');
+                $p = is_array($b) ? (array) ($b['params'] ?? []) : [];
+                if (($b['block'] ?? null) === 'ema_pair' && is_int($p['fast'] ?? null) && is_int($p['slow'] ?? null) && $p['fast'] >= $p['slow']) {
+                    $this->err("{$at}.all[{$i}].params.fast", 'must be shorter than the slow EMA');
+                }
+                if (($b['block'] ?? null) === 'expiry_day' && OptionCatalog::underlyingOfMarket($this->market) === null) {
+                    $this->err("{$at}.all[{$i}].block", 'this market has no options, so it has no expiry day');
+                }
             }
         }
     }
@@ -410,7 +418,8 @@ final class IrValidator
         if ($from !== null && ! in_array('direction', $this->steps[$from]['outputs'] ?? [], true)) {
             $this->err('direction_from', 'must name a setup step that gives a direction');
         }
-        if (($ir['side'] ?? 'both') === 'both' && $from === null && ! OptionCatalog::fixedLegs($ir['position'] ?? null)) {
+        $sided = array_filter($ir['ways'] ?? [], fn ($w) => in_array($w['side'] ?? null, ['long', 'short'], true)) !== [];
+        if (($ir['side'] ?? 'both') === 'both' && $from === null && ! $sided && ! OptionCatalog::fixedLegs($ir['position'] ?? null)) {
             $this->err('direction_from', "is required when side is 'both'");
         }
     }

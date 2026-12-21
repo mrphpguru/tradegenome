@@ -53,8 +53,8 @@ final class IrRenderer
         foreach ($ir['setup'] as $i => $step) {
             $out[] = ['part' => 'setup', 'label' => 'Step '.($i + 1), 'text' => $this->block($step, $step)];
         }
-        foreach ($ir['only_if'] ?? [] as $b) {
-            $out[] = ['part' => 'only_if', 'label' => ($ir['only_if_join'] ?? 'all') === 'any' ? 'Only if (any one)' : 'Only if', 'text' => ucfirst($this->block($b))];
+        foreach ($this->wayWords($ir) as $w) {
+            $out[] = ['part' => 'way', 'label' => $w['label'], 'text' => $w['text']];
         }
         foreach (['entry', 'stop', 'target'] as $part) {
             $text = $part === 'entry' && ($ir['entry']['params']['type'] ?? null) === 'close'
@@ -68,7 +68,7 @@ final class IrRenderer
             }
         }
         if (($trade = OptionCatalog::words($ir['position'] ?? null)) !== '') {
-            array_splice($out, 1 + (int) (($out[1]['part'] ?? '') === 'day') + count($ir['setup']) + count($ir['only_if'] ?? []), 0,
+            array_splice($out, 1 + (int) (($out[1]['part'] ?? '') === 'day') + count($ir['setup']) + count($this->wayWords($ir)), 0,
                 [['part' => 'position', 'label' => 'What you trade', 'text' => $trade]]);
             foreach (OptionCatalog::exitWords($ir['position']) as $w) {
                 $out[] = ['part' => 'exit', 'label' => 'Exit', 'text' => $w];
@@ -101,7 +101,7 @@ final class IrRenderer
                 'setup' => $rules[] = ['part' => 'setup', 'title' => 'Setup '.$n['setup'].': '.$this->vocabulary->block($ir['setup'][$n['setup'] - 1]['block'])['label'],
                     'text' => $this->sentence($l['text']), 'at' => $at],
                 'position' => $rules[] = ['part' => 'position', 'title' => 'What you trade', 'text' => $this->sentence($l['text']), 'at' => $at],
-                'only_if' => $rules[] = ['part' => 'only_if', 'title' => 'Only if', 'text' => $this->sentence($l['text']).' Checked when the setup completes; if not, the rule waits for the next setup that day.', 'at' => $at],
+                'way' => $rules[] = ['part' => 'way', 'title' => $l['label'], 'text' => $this->sentence($l['text']).' Checked when the setup completes. Neither side true: the rule waits for the next setup that day.', 'at' => $at],
                 'entry' => $rules[] = ['part' => 'entry', 'title' => 'Entry', 'text' => $this->sentence($l['text']).' Not filled in time: no trade. The fill is the level itself, or the 1-minute open when it opened beyond it.', 'at' => $at],
                 'stop' => $rules[] = ['part' => 'stop', 'title' => 'Stop loss', 'text' => $this->sentence($l['text']), 'at' => $at],
                 'target' => $rules[] = ['part' => 'target', 'title' => 'Target', 'text' => $this->sentence($l['text']), 'at' => $at],
@@ -126,7 +126,7 @@ final class IrRenderer
      * "When should the trade start?" as one short story (Step 3 plan, owner 21 Dec 2026: every trade is a story):
      * the start, the only-if checks and the guard rails, each a plain sentence.
      *
-     * @return array{start: string, only_if: string, guard: string}
+     * @return array{start: string, ways: list<string>, neither: string, guard: string}
      */
     public function trigger(array $ir): array
     {
@@ -134,7 +134,6 @@ final class IrRenderer
         $steps = array_map(fn ($st) => $this->lower($this->unlabelled($this->vocabulary->block($st['block'])['label'], $this->block($st, $st))), $ir['setup']);
         $one = $ir['setup'][0] ?? null;
         $atClock = count($ir['setup']) === 1 && $one['block'] === 'at_time' && isset($one['window']['from']) && (int) ($one['params']['after_min'] ?? 0) === 0;
-        $checks = array_map(fn ($b) => $this->block($b), $ir['only_if'] ?? []);
         $max = $ir['max_trades_per_day'] ?? 1;
         $guard = [$this->days($ir['days'] ?? []), 'at most '.$max.' '.($max === 1 ? 'trade' : 'trades').' a day'];
         if (($day = $this->dayLimits($ir['day_limits'] ?? [])) !== '') {
@@ -145,7 +144,8 @@ final class IrRenderer
             'start' => $steps === [] ? '' : $this->sentence($atClock
                 ? 'Start at '.$one['window']['from'].' '.($this->zone === 'Kolkata' ? 'IST' : $this->zone).\App\Domain\MarketData\Sessions\SessionCatalog::inIst($one['window']['from'], null, $this->tzName)
                 : 'Start when '.implode(', then ', $steps)),
-            'only_if' => $checks === [] ? '' : $this->sentence('Only if '.implode(($ir['only_if_join'] ?? 'all') === 'any' ? ', or ' : ', and ', $checks)),
+            'ways' => array_map(fn ($w) => $this->sentence($w['text']), $this->wayWords($ir, true)),
+            'neither' => ($ir['ways'] ?? []) === [] ? '' : 'Neither? No trade at that start.',
             'guard' => $this->sentence('On '.implode(', ', $guard)),
         ];
     }
@@ -157,6 +157,30 @@ final class IrRenderer
         $this->tzName = (string) ($ir['tz'] ?? 'UTC');
 
         return $this->block($b);
+    }
+
+    /**
+     * The Which-way boxes in words, one per side: "Buy if A and B, or if C" (short: for the story).
+     *
+     * @return list<array{label: string, text: string, side: string}>
+     */
+    public function wayWords(array $ir, bool $story = false): array
+    {
+        $by = [];
+        foreach ($ir['ways'] ?? [] as $w) {
+            $lines = array_map(fn ($b) => $this->block($b), $w['all'] ?? []);
+            if ($lines !== []) {
+                $by[$w['side']][] = implode(' and ', $lines);
+            }
+        }
+        $out = [];
+        foreach (['long' => 'Buy if', 'short' => 'Sell if', 'any' => 'Trade if'] as $side => $label) {
+            if (isset($by[$side])) {
+                $out[] = ['label' => $label, 'side' => $side, 'text' => ($story ? $label.' ' : '').implode(', or if ', $by[$side])];
+            }
+        }
+
+        return $out;
     }
 
     private function lower(string $t): string

@@ -1010,9 +1010,42 @@
       "outputs": [],
       "note": "Only if: a global level (config/levels.json): previous day / week high, low, middle, or a session that has ended, e.g. the opening range.",
       "short": "{tf} close is {side} {level}"
+    },
+    "candle_colour": {
+      "role": "only_if",
+      "kind": "filter",
+      "label": "Candle colour",
+      "needs_window": false,
+      "words": "the last closed {tf} candle is {colour}",
+      "short": "last {tf} candle is {colour}",
+      "params": {
+        "tf": {
+          "type": "timeframe",
+          "default": "15m"
+        },
+        "colour": {
+          "type": "enum",
+          "values": [
+            "green",
+            "red"
+          ],
+          "default": "green",
+          "required": true,
+          "words": {
+            "green": "green (closed above its open)",
+            "red": "red (closed below its open)"
+          },
+          "labels": {
+            "green": "green",
+            "red": "red"
+          }
+        }
+      },
+      "outputs": [],
+      "note": "A line of a Buy-if / Sell-if box."
     }
   },
   "kinds_note": "window: reads its whole window and is decided when the window ends. event: fires on the first candle inside its window (or within_bars) that meets it; that candle is its 'candle' output.",
   "template_note": "words: {param} = its value in plain words; {param? text} = text only when param is set and not false/0; {window} = the step's window or 'within N candles'; an enum param's 'words' map gives each value's phrase (which may use other params). short (optional): the same as a short line of settings, for the builder's sentence screen (mockup 120). labels (optional, on an enum): short names for its values on the sentence screen.",
-  "only_if_note": "only_if: a list of at most 6 'only if' checks (role only_if). The start (the steps) fires the trade only when every check is true at that moment; otherwise it waits for the next start that day."
+  "only_if_note": "ways: 'Which way?' boxes (owner 21 Dec 2026). Each way = {side: long | short | any, all: [blocks with role only_if]}; every line of a box must be true when the start fires; boxes on one side are OR; one side wins = the direction; neither (or both) = not this start, the rule waits for the next start that day."
 }

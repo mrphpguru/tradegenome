@@ -288,3 +288,25 @@ input.tg-st-pill[type=time] { width: 7.5rem; }
 .tg-st-back { border: 0; background: transparent; color: var(--tg-accent); font-size: 1rem; cursor: pointer; }
 select.tg-st-pill { width: auto; }
 input.tg-st-pill[type=time] { width: 8.75rem; }
+/* Which way? boxes (owner 21 Dec 2026) */
+.tg-st-story b.up { color: var(--tg-up); }
+.tg-st-story b.dn { color: var(--tg-dn); }
+.tg-st-way { margin: .25rem .875rem .625rem; border: 1.5px solid var(--tg-rule-2); border-radius: var(--tg-r-lg); overflow: hidden; }
+.tg-st-way.buy { border-color: var(--tg-up); }
+.tg-st-way.sell { border-color: var(--tg-dn); }
+.tg-st-wayhead { display: flex; align-items: center; justify-content: space-between; padding: .375rem .375rem .375rem .75rem; }
+.tg-st-wayhead .tag { font-weight: 700; font-size: .9375rem; color: var(--tg-ink); }
+.tg-st-way.buy .tag { color: var(--tg-up); }
+.tg-st-way.sell .tag { color: var(--tg-dn); }
+.tg-st-way .tg-st-line { padding: .5rem .75rem; }
+.tg-st-way .tg-st-add { width: calc(100% - 1.5rem); margin: .375rem .75rem .75rem; }
+.tg-st-line b.and { color: var(--tg-ink); font-weight: 650; }
+.tg-st-or { margin: 0; text-align: center; font-size: .8125rem; font-weight: 700; letter-spacing: .1em; color: var(--tg-accent); }
+.tg-st-sides { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .25rem .875rem .875rem; color: var(--tg-ink-2); }
+.tg-st-btn.buy { border-color: var(--tg-up); color: var(--tg-up); }
+.tg-st-btn.sell { border-color: var(--tg-dn); color: var(--tg-dn); }
+.tg-st-li[aria-checked=true] { background: var(--tg-accent-bg); }
+.tg-st-li[aria-checked=true] b { color: var(--tg-accent); }
+.tg-st-pickfoot { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .625rem .875rem; border-top: 1px solid var(--tg-rule); }
+.tg-st-pickfoot .hint { flex: 1 1 10rem; color: var(--tg-ink-3); font-size: .8125rem; }
+.tg-st-pickfoot .tg-st-btn.main { flex: none; }

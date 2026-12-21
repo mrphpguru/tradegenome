@@ -231,15 +231,6 @@ class StrategyBuilder extends Component
         };
     }
 
-    public function setJoin(string $join): void
-    {
-        if ($join === 'any') {
-            $this->ir['only_if_join'] = 'any';
-        } else {
-            unset($this->ir['only_if_join']);
-        }
-    }
-
     /** A "Don't trade when" switch: on with its usual number, or off. */
     public function toggleGuard(string $key): void
     {
@@ -503,24 +494,43 @@ class StrategyBuilder extends Component
         };
     }
 
-    /** One "Only if" check (Step 3 plan, owner 21 Dec 2026), true when the start fires, else the rule waits. */
-    public function addCheck(string $block, Vocabulary $vocabulary): void
+    /** "+ Add another way in" (owner 21 Dec 2026): a new empty Buy-if, Sell-if or Trade-if box. */
+    public function addWay(string $side): void
     {
-        $def = $vocabulary->block($block);
-        if ($def === null || $def['role'] !== 'only_if' || count($this->ir['only_if'] ?? []) >= 6) {
+        if (! in_array($side, ['long', 'short', 'any'], true) || count($this->ir['ways'] ?? []) >= 6) {
             return;
         }
-        $this->ir['only_if'][] = ['block' => $block, 'params' => $this->defaults($def)];
+        $this->ir['ways'][] = ['side' => $side, 'all' => []];
+        if ($side !== 'any') {
+            $this->ir['side'] = 'both';  // the boxes decide buy or sell
+        }
+    }
+
+    public function removeWay(int $w): void
+    {
+        if (isset($this->ir['ways'][$w])) {
+            array_splice($this->ir['ways'], $w, 1);
+            if ($this->ir['ways'] === []) {
+                unset($this->ir['ways']);
+            }
+        }
+    }
+
+    /** "+ and also…": one more line in a box (every line of a box must be true). */
+    public function addLine(int $w, string $block, Vocabulary $vocabulary): void
+    {
+        $def = $vocabulary->block($block);
+        if ($def === null || $def['role'] !== 'only_if' || ! isset($this->ir['ways'][$w]) || count($this->ir['ways'][$w]['all']) >= 6) {
+            return;
+        }
+        $this->ir['ways'][$w]['all'][] = ['block' => $block, 'params' => $this->defaults($def)];
         $this->normalize();
     }
 
-    public function removeCheck(int $i): void
+    public function removeLine(int $w, int $i): void
     {
-        if (isset($this->ir['only_if'][$i])) {
-            array_splice($this->ir['only_if'], $i, 1);
-            if ($this->ir['only_if'] === []) {
-                unset($this->ir['only_if']);
-            }
+        if (isset($this->ir['ways'][$w]['all'][$i])) {
+            array_splice($this->ir['ways'][$w]['all'], $i, 1);
         }
     }
 
@@ -680,12 +690,10 @@ class StrategyBuilder extends Component
         return view('livewire.admin.strategy-builder', [
             'blocks' => $blocks,
             'setupBlocks' => array_filter($blocks, fn ($b) => $b['role'] === 'setup'),
-            'checkBlocks' => array_filter($blocks, fn ($b, $k) => $b['role'] === 'only_if'
-                && ($k !== 'expiry_day' || OptionCatalog::underlyingOfMarket($this->ir['market'] ?? null) !== null), ARRAY_FILTER_USE_BOTH),
             'trigger' => $trigger,
             'levelOptions' => LevelRegistry::options($this->ir['market'] ?? null, false, []),
             'ruleJson' => json_encode(array_intersect_key($this->ir, array_flip(['market', 'tf', 'tz', 'days', 'max_trades_per_day', 'day_limits', 'side',
-                'direction_from', 'setup', 'only_if_join', 'only_if'])), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+                'direction_from', 'setup', 'ways'])), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
             'checkExamples' => $this->examples($blocks, $renderer),
             'markets' => array_map(fn ($m) => $m[0], QueueTestRun::MARKETS),
             'timeframes' => $vocabulary->timeframes(),
@@ -876,8 +884,10 @@ class StrategyBuilder extends Component
             $step['params'] = $this->cast($vocabulary->block($step['block']) ?? ['params' => []], $step['params'] ?? [], $step['block']);
         }
         unset($step);
-        foreach ($ir['only_if'] ?? [] as $k => $b) {
-            $ir['only_if'][$k]['params'] = $this->cast($vocabulary->block($b['block']) ?? ['params' => []], $b['params'] ?? [], $b['block']);
+        foreach ($ir['ways'] ?? [] as $w => $way) {
+            foreach ($way['all'] ?? [] as $k => $b) {
+                $ir['ways'][$w]['all'][$k]['params'] = $this->cast($vocabulary->block($b['block']) ?? ['params' => []], $b['params'] ?? [], $b['block']);
+            }
         }
         foreach (['entry', 'stop', 'target'] as $part) {
             $ir[$part]['params'] = $this->cast($vocabulary->block($ir[$part]['block']) ?? ['params' => []], $ir[$part]['params'] ?? [], $ir[$part]['block']);

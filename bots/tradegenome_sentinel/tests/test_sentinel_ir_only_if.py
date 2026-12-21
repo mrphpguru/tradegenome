@@ -32,8 +32,11 @@ def _minutes(price) -> dict:
     return f
 
 
-def _straddle(**extra) -> dict:
+def _straddle(only_if=None, only_if_join=None, **extra) -> dict:
+    """The 09:20 straddle (fixed legs); only_if = one Trade-if box (all lines), only_if_join "any" = one box per line."""
     ir = json.loads((REPO / "contracts" / "samples" / "strategy_ir_v2_straddle_920.json").read_text(encoding="utf-8"))
+    if only_if:
+        extra["ways"] = [{"side": "any", "all": [c]} for c in only_if] if only_if_join == "any" else [{"side": "any", "all": only_if}]
     return {**ir, **extra}
 
 
@@ -41,6 +44,7 @@ def test_the_vocabulary_has_the_rsi_step_and_every_only_if_check_the_evaluator_r
     v = json.loads((REPO / "contracts" / "strategy_vocabulary.json").read_text(encoding="utf-8"))["blocks"]
     assert v["rsi"]["role"] == "setup" and "rsi" in ir_eval.SETUP
     assert {k for k, b in v.items() if b["role"] == "only_if"} == set(ir_eval.ONLY_IF)
+    assert "candle_colour" in ir_eval.ONLY_IF
 
 
 def test_a_price_and_ema_check_lets_the_09_20_start_through_only_on_the_right_side():
@@ -138,3 +142,26 @@ def test_a_cool_down_after_a_stop_out_delays_the_next_start():
     assert len(stops) >= 2
     gaps = [b["conf_ms"] - a["exit_ms"] for a, b in zip(cool, cool[1:]) if a["exit_kind"] == "stop"]
     assert gaps and min(gaps) >= 60 * MIN and len(cool) < len(plain)
+
+
+
+def test_buy_if_and_sell_if_boxes_pick_the_direction_or_skip_the_start():
+    """Owner 21 Dec 2026: "At 09:20, buy if RSI above 52, sell if RSI below 32. Neither? No trade." A chart trade (no legs)."""
+    up = _minutes(lambda k: 26000.0 + k)
+    flat = _minutes(lambda k: 26000.0 + (k % 2))
+    rule = {**_straddle(), "ir_version": 1, "side": "both"}
+    rule.pop("position")
+    rule["stop"] = {"block": "stop", "params": {"at": "points", "points": 50}}
+    rule["target"] = {"block": "target", "params": {"kind": "r", "r": 2}}
+    rsi = lambda side, lvl: {"block": "rsi_level", "params": {"tf": "15m", "period": 14, "side": side, "level": lvl}}  # noqa: E731
+    rule["ways"] = [{"side": "long", "all": [rsi("above", 52)]}, {"side": "short", "all": [rsi("below", 32)]}]
+    rows = ir_eval.run_day(up, DAY, rule)
+    assert len(rows) == 1 and rows[0]["side"] == "long"
+    down = _minutes(lambda k: 26000.0 - k)
+    assert ir_eval.run_day(down, DAY, rule)[0]["side"] == "short"
+    assert ir_eval.run_day(flat, DAY, rule) == []  # neither: no trade
+    # OR inside a side: a second Buy-if box that holds is enough
+    rule2 = {**rule, "ways": [{"side": "long", "all": [rsi("below", 10)]}, {"side": "long", "all": [{"block": "candle_colour", "params": {"tf": "5m", "colour": "green"}}]}]}
+    assert ir_eval.run_day(up, DAY, rule2)[0]["side"] == "long"
+    from bots.tradegenome_sentinel.strategies.ir_eval import coverage
+    assert coverage(rule) == []

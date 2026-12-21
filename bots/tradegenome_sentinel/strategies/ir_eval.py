@@ -57,7 +57,7 @@ def coverage(ir: dict, positions: bool = False) -> list[str]:
     for s in ir.get("setup") or []:
         if s["block"] not in SETUP:
             bad.append(f"setup block {s['block']!r}")
-    for b in ir.get("only_if") or []:
+    for b in [c for w in ir.get("ways") or [] for c in w.get("all") or []]:
         if b.get("block") not in ONLY_IF:
             bad.append(f"only-if block {b.get('block')!r}")
         elif b["block"] == "expiry_day" and not positions:
@@ -865,13 +865,40 @@ ONLY_IF = {"price_vs_ema": c_price_vs_ema, "ema_pair": c_ema_pair, "rsi_level": 
            "atr_level": c_atr_level, "time_between": c_time_between, "price_vs_level": c_price_vs_level}
 
 
-def only_if(D: Day) -> bool:
-    """The only-if checks when the start fired (D.t): all of them, or any one (only_if_join "any")."""
-    checks = D.ir.get("only_if") or []
-    if not checks:
+def candle_colour(D: Day, p: dict) -> bool:
+    tf = TF_MIN[p.get("tf", "15m")]
+    rows, idx = _ema_day(D, tf, 2)
+    j = _closed_row(rows, idx, D.t, tf)
+    if j is None:
+        return False
+    o, c = rows[j][1][0], rows[j][1][3]
+    return c > o if p["colour"] == "green" else c < o
+
+
+ONLY_IF["candle_colour"] = candle_colour
+
+
+def way(D: Day) -> bool:
+    """Which way? (owner 21 Dec 2026): at the start, each Buy-if / Sell-if box (every line true) votes for its side; boxes
+    on one side are OR. One side wins: that is the trade's direction. Neither, or both: not this start (wait for the next).
+    A 'any' box (fixed legs: no up or down) only decides whether to trade. A start that already set the direction keeps it:
+    boxes for the other side do not count."""
+    ways = D.ir.get("ways") or []
+    if not ways:
         return True
-    hits = (ONLY_IF[b["block"]](D, b.get("params") or {}) for b in checks)
-    return any(hits) if D.ir.get("only_if_join") == "any" else all(hits)
+    keep, hits = D.dir, set()
+    for w in ways:
+        sg = {"long": 1, "short": -1}.get(w.get("side"), keep)
+        if sg is None or (keep is not None and sg != keep):
+            continue
+        D.dir = sg
+        if all(ONLY_IF[b["block"]](D, b.get("params") or {}) for b in w.get("all") or []):
+            hits.add(sg)
+    D.dir = keep
+    if len(hits) != 1:
+        return False
+    D.dir = hits.pop()
+    return True
 
 
 def expiry_today(D: Day, kind: str) -> bool:
@@ -1079,16 +1106,18 @@ def run_day(f: dict, d: date, ir: dict, live_last: int | None = None, day_cache:
                 break
         if ok:
             nominal(D)
+        if ok and D.t is not None and not way(D):  # no box said yes: wait for the next start that day (never the same one)
+            if after is not None and D.t <= after:
+                break
+            waits += 1
+            if waits > 48:
+                break
+            after = D.t
+            continue
         if not ok or D.dir is None:
             break
         if after is not None and D.t is not None and D.t <= after:
             break
-        if not only_if(D):  # a check said no: wait for the next start that day (never the same one again)
-            waits += 1
-            if waits > 48 or D.t is None:
-                break
-            after = D.t
-            continue
         x = trade(D)
         if x is None:
             break

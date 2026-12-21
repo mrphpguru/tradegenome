@@ -5,8 +5,9 @@
     $startIs = $SB::startOf($ir);
     $legs = $SB::tradeOf($ir) !== null;
     $hasOptions = (bool) $optionsUnderlying;
-    $checksIr = $ir['only_if'] ?? [];
-    $join = $ir['only_if_join'] ?? 'all';
+    $ways = $ir['ways'] ?? [];
+    $fixed = \App\Domain\StrategyCompiler\Blocks\OptionCatalog::fixedLegs($ir['position'] ?? null);
+    $sided = array_filter($ways, fn ($w) => $w['side'] !== 'any') !== [];
     $limits = $ir['day_limits'] ?? [];
     $dayPreset = match (true) {
         ($ir['days'] ?? []) === ['mon', 'tue', 'wed', 'thu', 'fri'] => 'weekdays',
@@ -15,14 +16,17 @@
         default => 'custom',
     };
     $groups = [
-        'time' => ['Time and day', 'Between times, expiry day', array_values(array_filter(['time_between', $hasOptions ? 'expiry_day' : null])), ['N days to expiry', 'First day of the month']],
-        'indicator' => ['Indicator', 'EMA, RSI, ATR', ['price_vs_ema', 'ema_pair', 'rsi_level', 'atr_level'], ['SMA', 'VWAP', 'Supertrend', 'MACD', 'Bollinger']],
-        'price' => ['Price action', 'Previous day, opening range', ['price_vs_level'], ['Gap up / down %', 'Pivots / CPR', 'Candle pattern']],
-        'options' => ['Options & VIX', 'VIX, IV, PCR, straddle', [], ['India VIX', 'ATM IV', 'IV percentile', 'PCR', 'Highest-OI strike moved', 'ATM straddle premium']],
+        'indicator' => ['Indicator', 'RSI, EMA, ATR', ['rsi_level', 'price_vs_ema', 'atr_level'], ['VWAP', 'Supertrend', 'MACD', 'Bollinger']],
+        'price' => ['Price', 'Above / below a level: previous day high, low', ['price_vs_level'], ['Round numbers', "Today's open"]],
+        'candle' => ['Candle', 'Green / red', ['candle_colour'], ['Big body', 'Inside bar']],
+        'options' => ['Options & VIX', 'India VIX, ATM IV, PCR, OI', [], ['India VIX', 'ATM IV', 'PCR', 'OI']],
+        'day' => ['Day', 'Between times'.($hasOptions ? ', expiry day' : ''), array_values(array_filter(['time_between', $hasOptions ? 'expiry_day' : null])), ['Monday only', 'Gap up / down']],
+        'trend' => ['Trend', 'Fast EMA over slow EMA', ['ema_pair'], ['Higher highs', '1D bias up / down']],
     ];
-    $story = $trigger ?? ['start' => '', 'only_if' => '', 'guard' => ''];
+    $sideTag = ['long' => '▲ Buy if', 'short' => '▼ Sell if', 'any' => 'Trade if'];
+    $story = $trigger ?? ['start' => '', 'ways' => [], 'neither' => '', 'guard' => ''];
 @endphp
-<div class="tg-st" x-data="{ view: 'story', kind: null, copied: false }">
+<div class="tg-st" x-data="{ view: 'story', box: 0, kind: null, item: null, side: false, copied: false }">
     <div>
         <p class="tg-st-step">Step {{ $legs ? '3 of 4' : '2 of 3' }} · {{ $here ? $here['asset']['name'] : strtoupper($ir['market'] ?? '') }}{{ $legs ? ' options' : '' }}</p>
         <h1>When should the trade start?</h1>
@@ -40,7 +44,10 @@
         </div>
         <p class="tg-st-story" x-show="view === 'story'" data-story>
             @if ($story['start'] !== '')<b>Start</b> {{ \Illuminate\Support\Str::after($story['start'], 'Start ') }}@endif
-            @if ($story['only_if'] !== '') <b>Only if</b> {{ \Illuminate\Support\Str::after($story['only_if'], 'Only if ') }}@endif
+            @foreach ($story['ways'] as $wline)
+                <b class="{{ str_starts_with($wline, 'Buy') ? 'up' : (str_starts_with($wline, 'Sell') ? 'dn' : '') }}">{{ \Illuminate\Support\Str::before($wline, ' if ') }} if</b> {{ \Illuminate\Support\Str::after($wline, ' if ') }}
+            @endforeach
+            @if ($story['neither'] !== '') {{ $story['neither'] }}@endif
             <b>On</b> {{ \Illuminate\Support\Str::after($story['guard'], 'On ') }}
         </p>
         <pre class="tg-st-json" x-show="view === 'json'" x-cloak x-ref="json" data-json>{{ $ruleJson }}</pre>
@@ -49,7 +56,7 @@
     {{-- 1 · Start: the one thing that fires the trade --}}
     <section class="tg-st-card" aria-labelledby="st1">
         <h2 id="st1"><span class="tg-st-n">1</span>Start</h2>
-        <p class="tg-st-help">The one thing that fires the trade.</p>
+        <p class="tg-st-help">The moment we look.</p>
         <div class="tg-st-tiles" role="group" aria-label="Start with">
             <button type="button" class="tg-st-tile" aria-pressed="{{ $startIs === 'time' ? 'true' : 'false' }}" wire:click="startKind('time')"
                 @if ($startIs === 'custom') wire:confirm="Your steps are replaced by one start at a time. Go on?" @endif><b>At a time</b>09:20, every chosen day</button>
@@ -72,7 +79,7 @@
                     @if ($dayPreset === 'custom')<option value="custom" selected>{{ implode(', ', array_map('ucfirst', $ir['days'])) }}</option>@endif
                 </select>
             </div>
-            @if (! \App\Domain\StrategyCompiler\Blocks\OptionCatalog::fixedLegs($ir['position'] ?? null))
+            @if (! $fixed && ! $sided)
                 {{-- a clock time has no up or down: the trade's side is chosen here --}}
                 <div class="tg-st-line">
                     <span>and</span>
@@ -82,7 +89,7 @@
                         <option value="long">buy</option>
                         <option value="short">sell</option>
                     </select>
-                    <span>{{ $legs ? '(the legs that follow the signal)' : '' }}</span>
+                    <span>or let Buy if / Sell if below decide</span>
                 </div>
             @endif
         @elseif ($startIs === 'indicator')
@@ -108,37 +115,51 @@
         @endif
     </section>
 
-    {{-- 2 · Only if: all (or any) must be true when the start fires; each on its own chart --}}
+    {{-- 2 · Which way? Buy-if / Sell-if boxes (owner 21 Dec 2026): every line in a box must be true; boxes on one side are OR --}}
     <section class="tg-st-card" aria-labelledby="st2">
-        <h2 id="st2"><span class="tg-st-n">2</span>Only if</h2>
-        @if ($checksIr !== [])
-            <div class="tg-st-join">
-                <div class="tg-bseg" role="group" aria-label="Join">
-                    <button type="button" wire:click="setJoin('all')" aria-pressed="{{ $join === 'all' ? 'true' : 'false' }}">All</button>
-                    <button type="button" wire:click="setJoin('any')" aria-pressed="{{ $join === 'any' ? 'true' : 'false' }}">Any</button>
+        <h2 id="st2"><span class="tg-st-n">2</span>Which way?</h2>
+        <p class="tg-st-help">At that moment, check these. All lines in a box must be true.{{ $ways !== [] ? ' Neither? No trade at that start.' : '' }}</p>
+        @foreach ($ways as $w => $way)
+            @php $n = count(array_filter(array_slice($ways, 0, $w), fn ($x) => $x['side'] === $way['side'])) + 1; @endphp
+            @if ($n > 1)<p class="tg-st-or">— or —</p>@endif
+            <div class="tg-st-way {{ ['long' => 'buy', 'short' => 'sell', 'any' => ''][$way['side']] }}" wire:key="way-{{ $w }}-{{ $way['side'] }}">
+                <div class="tg-st-wayhead">
+                    <span class="tag">{{ $sideTag[$way['side']] }}{{ $n > 1 ? ' · way '.$n : '' }}</span>
+                    <button type="button" class="tg-st-x" wire:click="removeWay({{ $w }})" aria-label="Remove this box">✕</button>
                 </div>
-                <span>of these are true when it starts</span>
+                @foreach ($way['all'] as $k => $b)
+                    @php $def = $blocks[$b['block']] ?? null; @endphp
+                    @if ($def)
+                        <div class="tg-st-line" wire:key="line-{{ $w }}-{{ $k }}-{{ $b['block'] }}">
+                            @if ($k > 0)<b class="and">and</b>@endif
+                            @foreach ($SB::sentence($def) as $part)
+                                @if (isset($part['param']))
+                                    @include('livewire.admin.partials.builder-pill', ['path' => "ir.ways.$w.all.$k.params.".$part['param'], 'spec' => $def['params'][$part['param']], 'only' => null])
+                                @else
+                                    <span>{{ $part['text'] }}</span>
+                                @endif
+                            @endforeach
+                            <button type="button" class="tg-st-x" wire:click="removeLine({{ $w }}, {{ $k }})" aria-label="Remove this line">✕</button>
+                        </div>
+                    @endif
+                @endforeach
+                @if (count($way['all']) < 6)
+                    <button type="button" class="tg-st-add" x-on:click="box = {{ $w }}; kind = null; item = null; $refs.pick.showModal()">{{ $way['all'] === [] ? '+ Add the first line' : '+ and also…' }}</button>
+                @endif
             </div>
-        @else
-            <p class="tg-st-help">Optional. Extra conditions that must be true when the start happens. If not, it waits for the next start that day.</p>
-        @endif
-        @foreach ($checksIr as $k => $b)
-            @php $def = $blocks[$b['block']] ?? null; @endphp
-            @if ($def)
-                <div class="tg-st-line" wire:key="chk-{{ $k }}-{{ $b['block'] }}">
-                    @foreach ($SB::sentence($def) as $part)
-                        @if (isset($part['param']))
-                            @include('livewire.admin.partials.builder-pill', ['path' => "ir.only_if.$k.params.".$part['param'], 'spec' => $def['params'][$part['param']], 'only' => null])
-                        @else
-                            <span>{{ $part['text'] }}</span>
-                        @endif
-                    @endforeach
-                    <button type="button" class="tg-st-x" wire:click="removeCheck({{ $k }})" aria-label="Remove this condition">✕</button>
+        @endforeach
+        @if (count($ways) < 6)
+            @if ($fixed)
+                <button type="button" class="tg-st-add" wire:click="addWay('any')">+ {{ $ways === [] ? 'Add a Trade if box' : 'Add another way in (or)' }}</button>
+            @else
+                <button type="button" class="tg-st-add" x-show="! side" x-on:click="side = true">+ {{ $ways === [] ? 'Add a Buy if or Sell if box' : 'Add another way in (or)' }}</button>
+                <div class="tg-st-sides" x-show="side" x-cloak>
+                    <span>Buy or sell?</span>
+                    <button type="button" class="tg-st-btn buy" wire:click="addWay('long')" x-on:click="side = false">▲ Buy</button>
+                    <button type="button" class="tg-st-btn sell" wire:click="addWay('short')" x-on:click="side = false">▼ Sell</button>
+                    <button type="button" class="tg-st-x" x-on:click="side = false" aria-label="Cancel">✕</button>
                 </div>
             @endif
-        @endforeach
-        @if (count($checksIr) < 6)
-            <button type="button" class="tg-st-add" x-on:click="kind = null; $refs.pick.showModal()">+ Add a condition</button>
         @endif
     </section>
 
@@ -187,28 +208,36 @@
         @endif
     </section>
 
-    {{-- "+ Add a condition": two taps, the kind then a short list with an example each --}}
+    {{-- "+ and also…": tap 1 what to check, tap 2 pick it and see its sentence, then add it to the box --}}
+    @php $boxTag = array_map(fn ($w) => $sideTag[$w['side']], $ways); @endphp
     <dialog class="tg-st-pick" x-ref="pick" aria-labelledby="pick-h" x-on:click.self="$el.close()">
         <h3 id="pick-h">
-            <button type="button" class="tg-st-back" x-show="kind" x-cloak x-on:click="kind = null" aria-label="Back">←</button>
-            <span x-text="kind ? @js(array_map(fn ($g) => $g[0], $groups))[kind] : 'Add a condition'">Add a condition</span>
-            <span class="crumb" x-show="! kind">· what kind?</span>
+            <button type="button" class="tg-st-back" x-show="kind" x-cloak x-on:click="kind = null; item = null" aria-label="Back">←</button>
+            <span x-text="kind ? @js(array_map(fn ($g) => $g[0], $groups))[kind] : 'What to check?'">What to check?</span>
             <button type="button" class="tg-bpick close" x-on:click="$refs.pick.close()" aria-label="Close">✕</button>
         </h3>
-        <div class="tg-st-tiles" x-show="! kind" role="group" aria-label="Kind">
+        <div class="tg-st-tiles" x-show="! kind" role="group" aria-label="What to check">
             @foreach ($groups as $g => [$title, $hint])
-                <button type="button" class="tg-st-tile" x-on:click="kind = '{{ $g }}'"><b>{{ $title }}</b>{{ $hint }}</button>
+                <button type="button" class="tg-st-tile" x-on:click="kind = '{{ $g }}'; item = @js($groups[$g][2][0] ?? null)"><b>{{ $title }}</b>{{ $hint }}</button>
             @endforeach
         </div>
         @foreach ($groups as $g => [$title, $hint, $items, $soon])
             <div x-show="kind === '{{ $g }}'" x-cloak>
-                @foreach ($items as $name)
-                    <button type="button" class="tg-st-li" wire:click="addCheck('{{ $name }}')" x-on:click="$refs.pick.close()">
-                        <b>{{ $blocks[$name]['label'] }}</b><span>e.g. {{ $checkExamples[$name] ?? '' }}</span>
-                    </button>
-                @endforeach
+                @if ($items !== [])
+                    <div class="tg-st-choose" role="radiogroup" aria-label="Pick the check">
+                        @foreach ($items as $name)
+                            <button type="button" class="tg-st-li" role="radio" x-on:click="item = '{{ $name }}'" :aria-checked="item === '{{ $name }}'">
+                                <b>{{ $blocks[$name]['label'] }}</b><span>{{ $checkExamples[$name] ?? '' }}</span>
+                            </button>
+                        @endforeach
+                    </div>
+                    <div class="tg-st-pickfoot">
+                        <span class="hint">You change the numbers in the box afterwards.</span>
+                        <button type="button" class="tg-st-btn main" x-on:click="$wire.addLine(box, item); $refs.pick.close()" x-text="'Add to ' + (@js($boxTag)[box] || 'the box')">Add</button>
+                    </div>
+                @endif
                 @if ($soon !== [])
-                    <p class="tg-st-soon">Coming soon ({{ count($soon) }}): {{ implode(', ', $soon) }}</p>
+                    <p class="tg-st-soon">Coming soon: {{ implode(', ', $soon) }}</p>
                 @endif
             </div>
         @endforeach

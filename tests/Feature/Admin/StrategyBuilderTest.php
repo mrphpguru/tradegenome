@@ -74,36 +74,41 @@ class StrategyBuilderTest extends TestCase
 
         $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)
             ->call('choosePack', 'nse')->call('startBuilding')->call('toRule')->assertSet('stage', 'start')
-            ->assertSee('When should the trade start?')->assertSee('Step 3 of 4')->assertSee('+ Add a condition')
-            ->assertSee('Coming soon (6): India VIX')->assertSee('Between two times')->assertSee('Expiry day');
+            ->assertSee('When should the trade start?')->assertSee('Step 3 of 4')->assertSee('Which way?')
+            ->assertSee('Coming soon: India VIX')->assertSee('Between two times')->assertSee('Expiry day');
         $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)
             ->call('choosePack', 'nse')->call('startBuilding')->call('toRule')
             ->call('startKind', 'time')->assertSet('ir.setup.0.window.from', '09:20')->assertSee('Start</b> at 09:20 IST', false)
             ->call('setDays', 'tue')->assertSet('ir.days', ['tue'])->call('setDays', 'weekdays')
             ->call('startKind', 'rsi')->assertSet('ir.setup.0.block', 'rsi')->assertSet('ir.setup.0.params.condition', 'cross_with_direction')->assertSet('ir.direction_from', 's')
-            ->call('startKind', 'time')
-            ->call('addCheck', 'price_vs_ema')->call('addCheck', 'rsi_level')->call('addCheck', 'expiry_day')->call('addCheck', 'price_vs_level')->call('addCheck', 'nope')
-            ->assertCount('ir.only_if', 4)
-            ->set('ir.only_if.1.params.level', '55')->assertSet('ir.only_if.1.params.level', 55)
-            ->assertSee('the last closed 15M candle is above EMA(20)')
-            ->assertSee('1H RSI(14) is above 55')
-            ->call('setJoin', 'any')->assertSet('ir.only_if_join', 'any')->assertSee(', or ')
+            ->call('startKind', 'time')->assertSee('or let Buy if / Sell if below decide')
+            ->call('addWay', 'long')->assertSet('ir.side', 'both')->call('addLine', 0, 'rsi_level')->set('ir.ways.0.all.0.params.level', '52')
+            ->call('addLine', 0, 'price_vs_ema')->call('addLine', 0, 'nope')
+            ->call('addWay', 'short')->call('addLine', 1, 'rsi_level')->set('ir.ways.1.all.0.params.side', 'below')->set('ir.ways.1.all.0.params.level', '32')
+            ->call('addWay', 'long')->call('addLine', 2, 'price_vs_level')->call('addLine', 2, 'expiry_day')
+            ->assertCount('ir.ways', 3)->assertCount('ir.ways.0.all', 2)->assertSee('▲ Buy if · way 2')->assertSee('— or —')
+            ->assertSee('Buy if</b> the last closed 1H RSI(14) is above 52 and the last closed 15M candle is above EMA(20), or if', false)
+            ->assertSee('Neither? No trade at that start.')
             ->call('toggleGuard', 'max_losses')->call('toggleGuard', 'wait_after_stop_min')->call('toggleGuard', 'skip_expiry')
             ->assertSet('ir.day_limits', ['max_losses' => 2, 'wait_after_stop_min' => 15, 'skip_expiry' => 'week'])
             ->assertSee('no new start within 15 minutes of a stop-out')
-            ->assertSee('"only_if_join": "any"');
+            ->assertSee('"side": "short"');
         $this->assertSame([], app(IrValidator::class)->validate(array_replace($b->get('ir'), [
             'entry' => ['block' => 'order', 'params' => ['type' => 'close']], 'stop' => ['block' => 'stop', 'params' => ['at' => 'none']],
-            'target' => ['block' => 'target', 'params' => ['kind' => 'none']], 'exit' => [['block' => 'time_exit', 'params' => ['at' => '15:15']]], 'side' => 'long'])));
-        $this->assertContains('Only if', array_column(app(\App\Domain\StrategyCompiler\Blocks\IrRenderer::class)->sheet($b->get('ir'))['rules'], 'title'));
-        $b->call('removeCheck', 3)->call('removeCheck', 2)->call('removeCheck', 1)->call('removeCheck', 0)->call('toggleGuard', 'skip_expiry')
+            'target' => ['block' => 'target', 'params' => ['kind' => 'none']], 'exit' => [['block' => 'time_exit', 'params' => ['at' => '15:15']]]])));
+        $this->assertContains('Sell if', array_column(app(\App\Domain\StrategyCompiler\Blocks\IrRenderer::class)->sheet($b->get('ir'))['rules'], 'title'));
+        $b->call('addWay', 'short');
+        $this->assertContains('ways[3].all: needs 1–6 lines: add a line or remove the box', app(IrValidator::class)->validate($b->get('ir')));
+        $b->call('removeWay', 3)->call('removeLine', 0, 1)->assertCount('ir.ways.0.all', 1)->call('removeWay', 2)->call('removeWay', 1)->call('removeWay', 0)
+            ->call('toggleGuard', 'skip_expiry')
             ->call('toExits')->assertSet('stage', 'build')->assertSee('Change the start')->call('toStart')->assertSet('stage', 'start');
-        $this->assertArrayNotHasKey('only_if', $b->get('ir'));
+        $this->assertArrayNotHasKey('ways', $b->get('ir'));
 
         $gold = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'crypto')->call('startBuilding')
-            ->assertSet('stage', 'start')->assertSee('Step 2 of 3')->assertDontSee('It is the')->call('toggleGuard', 'skip_expiry')->call('addCheck', 'expiry_day');
+            ->assertSet('stage', 'start')->assertSee('Step 2 of 3')->assertDontSee('It is the')->call('toggleGuard', 'skip_expiry')
+            ->call('addWay', 'long')->call('addLine', 0, 'expiry_day');
         $this->assertArrayNotHasKey('day_limits', $gold->get('ir'));
-        $this->assertContains('only_if[0].block: this market has no options, so it has no expiry day', app(IrValidator::class)->validate($gold->get('ir')));
+        $this->assertContains('ways[0].all[0].block: this market has no options, so it has no expiry day', app(IrValidator::class)->validate($gold->get('ir')));
     }
 
     public function test_every_market_pack_asset_is_known_to_its_owners(): void
