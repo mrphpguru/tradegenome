@@ -63,3 +63,6 @@ piece") and built as a general block, never a one-off; check START_HERE "Where w
 - 21 Dec (owner "Ok to go save and backtest and paper test"): option legs go on paper like chart rules (alerts/irpaper + options/position.run on the live chain, ₹ record `unit "inr"`). A clock start off the candle grid (09:20 on 15M) uses the 1M candle closing then. Paper for legs runs in the alerts job: deploy needs an alerts restart, which needs the owner's yes.
 - 21 Dec: option-rule trade stories tell the legs and the ₹ result; trade rows name the position ("Short straddle"); a loss can close past its ₹ limit because the stored chain prices come every few minutes (shown on Step 5). A Python change to ir_eval reaches the chart's story only after the owner restarts that viewer.
 - 21 Dec (owner: "ui ux must be easy to understand so that analysis why fails"): every option-leg trade story shows why: "Your money, minute by minute" (money at each stored price, limits, where a limit was crossed between two prices), the expiry, how the strike was picked, and one plain line on why it lost.
+
+22 Dec 2026 (owner): NSE full cycle done; MCX full cycle next, own MCX view on the same engine. Plan (no code yet):
+https://claude.ai/artifact/XXujjVVWcbtstdLRqcLdws — phases X0–X6, crude first. Waiting on his answers to 5 decisions.
