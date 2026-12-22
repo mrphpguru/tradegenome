@@ -73,6 +73,18 @@ class StrategyBuilderTest extends TestCase
         $c->call('toRule')->call('startKind', 'time')->assertSet('ir.setup.0.window.from', '09:05')->assertSee('09:05, every chosen day');
     }
 
+    public function test_mcx_backtests_are_refused_with_a_clear_note_while_paused(): void
+    {
+        $this->assertFalse(\App\Domain\Strategy\Actions\QueueTestRun::mcxTestsOpen());
+        $v = \App\Domain\Strategy\Models\StrategyVersion::make(['ir' => ['market' => 'mcx_crude'], 'ir_hash' => 'x']);
+        try {
+            app(\App\Domain\Strategy\Actions\QueueTestRun::class)($v, 'mcx_crude', 'all');
+            $this->fail('an MCX test was queued');
+        } catch (\InvalidArgumentException $e) {
+            $this->assertStringContainsString('MCX backtests are paused', $e->getMessage());
+        }
+    }
+
     public function test_the_first_screen_picks_the_market_and_the_builder_shows_only_what_it_trades(): void
     {
         $owner = User::factory()->create(['is_super_admin' => true]);

@@ -39,6 +39,12 @@ final class QueueTestRun
         'custom' => 'Custom dates (explore)',
     ];
 
+    /** MCX tests stay shut until the chain loader is day-by-day and every run has a memory cap (22 Dec: run 15 grew to 6.6 GB). */
+    public static function mcxTestsOpen(): bool
+    {
+        return false;
+    }
+
     public function __invoke(StrategyVersion $version, string $market, string $period, ?User $by = null,
         ?string $from = null, ?string $to = null): StrategyTestRun
     {
@@ -47,6 +53,9 @@ final class QueueTestRun
         }
         if (! isset(self::MARKETS[$market])) {
             throw new InvalidArgumentException('We have no test data for that market yet.');
+        }
+        if (str_starts_with($market, 'mcx_') && ! self::mcxTestsOpen()) {
+            throw new InvalidArgumentException('MCX backtests are paused for a short fix: one test used too much memory on the T40. Your rule is saved; test it once this note is gone.');
         }
         if (! isset(self::PERIODS[$period])) {
             throw new InvalidArgumentException('Pick a test period.');
