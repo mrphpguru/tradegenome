@@ -13,12 +13,39 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import socket
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 
 BASE = "https://api.coindcx.com"
+
+
+def ipv4_only(host: str) -> None:
+    """Signed calls to `host` leave over IPv4 only. The CoinDCX keys are bound to the T40's IPv4; a call that went out
+    over its rotating IPv6 got HTTP 401 "Invalid credentials" (22 Dec 2026: IPv4 6/6 ok, IPv6 6/6 refused; the owner's
+    gold Place was stopped by it). Other hosts resolve as before; no IPv4 answer = the normal lookup. Idempotent."""
+    hosts = getattr(socket.getaddrinfo, "_ipv4_hosts", None)
+    if hosts is not None:
+        hosts.add(host)
+        return
+    real = socket.getaddrinfo
+
+    def getaddrinfo(h, *args, **kw):
+        found = real(h, *args, **kw)
+        if h in wrapped._ipv4_hosts:
+            v4 = [a for a in found if a[0] == socket.AF_INET]
+            return v4 or found
+        return found
+
+    wrapped = getaddrinfo
+    wrapped._ipv4_hosts = {host}
+    socket.getaddrinfo = wrapped
+
+
+ipv4_only(urllib.parse.urlsplit(BASE).hostname)
 READ_ONLY = frozenset({
     "/exchange/v1/derivatives/futures/positions",
     "/exchange/v1/derivatives/futures/orders",
