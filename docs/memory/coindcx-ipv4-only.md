@@ -14,6 +14,7 @@ has an AAAA record (Cloudflare) and the T40 has rotating global IPv6 "temporary"
 IPv4, so IPv6 is used only when an IPv4 connect fails or is slow, which makes the 401s come and go.
 
 **How to apply:** CoinDCX keys are IP-bound to the IPv4 only; never whitelist the rotating IPv6. Every signed CoinDCX
-call must go out over IPv4 (fix proposed 22 Dec: force AF_INET for api.coindcx.com in one place used by account,
-protect/orders, auto, feedguard/keys). A 401 "Invalid credentials" while keys_health says ok = suspect IPv6 first.
+call goes out over IPv4: FIXED 22 Dec 11:34 IST (7075a12d, owner "Fix coinDcx"): `account.client.ipv4_only()` wraps
+socket.getaddrinfo so the host of `client.BASE` resolves to IPv4 only (every signed caller imports account.client;
+protect/orders uses client.BASE). Test test_sentinel_account_ipv4.py. A 401 "Invalid credentials" while keys_health says ok = suspect IPv6 first.
 Related: [[two-wallets]], [[place-sl-pin]], [[late-entry]].
