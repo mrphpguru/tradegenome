@@ -66,3 +66,6 @@ piece") and built as a general block, never a one-off; check START_HERE "Where w
 
 22 Dec 2026 (owner): NSE full cycle done; MCX full cycle next, own MCX view on the same engine. Plan (no code yet):
 https://claude.ai/artifact/XXujjVVWcbtstdLRqcLdws — phases X0–X6, crude first. Waiting on his answers to 5 decisions.
+22 Dec 23:02 IST (owner): MCX = collect main contracts only (GOLD, SILVER, CRUDEOIL, NATURALGAS); minis are priced from
+the main contract, scaled by their own lot and price unit. The builder lists only instruments we collect; MCX close and
+expiry time come from trading_calendar per date (23:30 / 23:55); "close options N days before expiry" is a setting.
