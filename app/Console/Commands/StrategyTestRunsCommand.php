@@ -15,10 +15,11 @@ use InvalidArgumentException;
  *   start  <id>         mark a run as testing
  *   finish <id> <file>  store the bench summary (JSON file) and mark it done
  *   fail   <id> <why>   mark it failed with the reason
+ *   stale  <minutes>    mark runs 'running' for longer than that failed (the test process died or was stopped)
  */
 class StrategyTestRunsCommand extends Command
 {
-    protected $signature = 'strategy:test-runs {action : due|start|finish|fail} {id? : run id} {arg? : result file or reason}';
+    protected $signature = 'strategy:test-runs {action : due|start|finish|fail|stale} {id? : run id (stale: minutes)} {arg? : result file or reason}';
 
     protected $description = 'Owner-queued strategy test runs for Sentinel\'s bench (mockup 115).';
 
@@ -39,6 +40,11 @@ class StrategyTestRunsCommand extends Command
                     'from' => $r->from_date?->toDateString(),
                     'to' => $r->to_date?->toDateString(),
                 ])->all(), JSON_UNESCAPED_SLASHES));
+
+            return self::SUCCESS;
+        }
+        if ($this->argument('action') === 'stale') {
+            $this->line(json_encode(['failed' => $record->failStale(max(1, (int) $this->argument('id')))]));
 
             return self::SUCCESS;
         }

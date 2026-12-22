@@ -66,7 +66,9 @@ priced from the main contract's chart + chain, scaled by its own `per_point` (â‚
 (catalog.step); expiry / day end = MCX close from sessions.json (23:30 / 23:55 with New York's clock, never 15:30);
 chart = rolled front-month future (`options/series.py`, roll_days_before_expiry); MCX futures = a position with one
 `signal_future` leg (template future_signal) so results are â‚¹ with size; MCX paper = rule-only markets in the alerts loop
-(no viewer). Story chart for MCX not built yet (no viewer). Trades per asset: options, futures, hybrid
+(no viewer). Story chart for MCX not built yet (no viewer). Memory caps (22 Dec incident, an MCX test reached 6.6 GB):
+`options/history.Chain` keeps only KEEP_DAYS capture days + KEEP_SNAPS chains; every Test-now child is capped at 2,500 MB and
+30 min (`publiclab/testruns`), and `strategy:test-runs stale 45` fails runs left 'running'. Never cache a whole test window. Trades per asset: options, futures, hybrid
 (owner 20 Dec: a future hedged with options; templates with group 'hybrid' in config/positions.json: future + put / call
 hedge, covered call, collar), NSE and MCX alike.
 Builder STEP 2 = one view per market (owner 20 Dec: "different view for nse mcx and crypto", same engine + libraries):

@@ -100,6 +100,22 @@ class StrategyTestRunsTest extends TestCase
             ->assertSee('/s/gold/?mode=replay&amp;date=2026-02-12&amp;story=irpaper%7Cv'.$d->version->id.'%7C1770885000000', false)->assertSee('Approved version');
     }
 
+    public function test_a_run_left_running_with_no_process_is_failed_and_never_run_again(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $d = $this->approved($owner);
+        Livewire::actingAs($owner)->test(LabRequests::class, ['draftId' => $d->id])->call('testNow');
+        $run = StrategyTestRun::first();
+        $this->artisan('strategy:test-runs', ['action' => 'start', 'id' => $run->id])->assertSuccessful();
+        $this->artisan('strategy:test-runs', ['action' => 'stale', 'id' => 45])->assertSuccessful()->expectsOutput('{"failed":[]}');
+        $run->update(['started_at' => now()->subMinutes(50)]);  // 22 Dec: run 15 killed for memory, still 'running'
+        $this->artisan('strategy:test-runs', ['action' => 'stale', 'id' => 45])->assertSuccessful()->expectsOutput('{"failed":['.$run->id.']}');
+        $run->refresh();
+        $this->assertSame(TestRunStatus::Failed, $run->status);
+        $this->assertStringContainsString('Stopped: no result after 45 minutes', $run->error);
+        $this->artisan('strategy:test-runs', ['action' => 'due'])->assertSuccessful()->expectsOutput('[]');
+    }
+
     public function test_a_failed_official_run_can_be_queued_again(): void
     {
         $owner = User::factory()->create(['is_super_admin' => true]);

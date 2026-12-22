@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -206,3 +206,65 @@ def test_the_alerts_loop_knows_the_mcx_rule_markets():
     ms_ = alerts.rule_markets()
     assert set(ms_) == {"mcx_crude", "mcx_natgas", "mcx_gold", "mcx_silver"}
     assert ms_["mcx_gold"].label == "MCX Gold" and ms_["mcx_gold"].port == 0
+
+
+class _BigDb:
+    """A chain at T40 size, made up on the fly: a capture every minute 09:00–23:30 IST of every day, 150 strikes each
+    (22 Dec 2026: an MCX crude test that kept all of these in memory reached 6.6 GB on the T40)."""
+    EXP = date(2027, 1, 15)
+
+    def __init__(self):
+        self.queries = 0
+
+    def cursor(self):
+        db = self
+
+        class Cur:
+            rows: list = []
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def execute(self, sql, args):
+                db.queries += 1
+                if sql.startswith("SELECT DISTINCT expiry_date"):
+                    self.rows = [(db.EXP,)]
+                elif sql.startswith("SELECT id, captured_at, source"):
+                    lo = datetime.strptime(args[3], "%Y-%m-%d %H:%M:%S").replace(tzinfo=history.UTC)
+                    day = (lo + (history.IST.utcoffset(None))).date()
+                    start = datetime(day.year, day.month, day.day, 3, 30)  # 09:00 IST in UTC
+                    base = day.toordinal() * 10_000
+                    self.rows = [(base + i, start + timedelta(minutes=i), "smartapi")
+                                 for i in range(14 * 60 + 30)]
+                elif sql.startswith("SELECT future_ref"):
+                    self.rows = [(6020.0,)]
+                else:
+                    self.rows = [(5300.0 + 10 * k, 50.0, 49.5, 50.5, 48.0, 47.5, 48.5, 1000, 900) for k in range(150)]
+
+            def fetchall(self):
+                return self.rows
+
+            def fetchone(self):
+                return self.rows[0] if self.rows else None
+
+        return Cur()
+
+
+def test_a_month_long_mcx_trade_stays_small_in_memory():
+    import tracemalloc
+    pos = {"instrument": "options", "underlying": "mcx_crude", "size": "CRUDEOILM",
+           "legs": [{**lg, "expiry": {"rule": "month", "n": 0}} for lg in catalog.template("short_straddle")["legs"]]}
+    ist = lambda d, h, m: int(datetime(2026, 12, d, h, m, tzinfo=history.IST).timestamp() * 1000)  # noqa: E731
+    src = history.Chain(_BigDb(), "CRUDEOIL")
+    tracemalloc.start()
+    held = position.run(pos, {"side": "long", "entry_ms": ist(1, 9, 5), "exit_ms": ist(9, 23, 0), "exit_kind": "time"}, src)
+    for d in range(1, 5):  # and a day trade every day after it, on the same chain reader (a backtest)
+        position.run(pos, {"side": "long", "entry_ms": ist(d, 9, 5), "exit_ms": ist(d, 23, 15), "exit_kind": "time"}, src)
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    assert held["opened"] and held["exit_kind"] == "time"
+    assert len(src._days) <= history.KEEP_DAYS and len(src._snap) <= history.KEEP_SNAPS
+    assert peak < 60 * 2**20, f"peak {peak / 2**20:.0f} MB"  # before the cap: every one of ~35,000 chains stayed (GBs)

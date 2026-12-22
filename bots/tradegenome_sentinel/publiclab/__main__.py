@@ -116,7 +116,7 @@ def main(argv: list[str]) -> int:
         return 0
     if argv[:1] == ["testrun"] and len(argv) > 1:  # one owner-queued test (the job starts this process)
         from bots.tradegenome_sentinel.publiclab import testruns
-        print(json.dumps(testruns.child(json.loads(argv[1])), ensure_ascii=False, default=str))
+        print(json.dumps(testruns.child(json.loads(argv[1]), cap=testruns.cap_memory), ensure_ascii=False, default=str))
         return 0
     if argv[:1] == ["queue"]:
         from bots.tradegenome_sentinel.publiclab import queue

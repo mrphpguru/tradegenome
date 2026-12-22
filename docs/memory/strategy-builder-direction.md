@@ -71,3 +71,4 @@ the main contract, scaled by their own lot and price unit. The builder lists onl
 expiry time come from trading_calendar per date (23:30 / 23:55); "close options N days before expiry" is a setting.
 
 - 22 Dec 23:25 IST: MCX full cycle LIVE on the T40 23:43 IST at 5c7598fb: size row on step 1, minis/petal/guinea priced from the main contract via `sizes[].per_point`, MCX close from sessions.json, rolled front future, signal_future leg for MCX futures, paper via rule-only markets. Story chart for MCX not built (no viewer). NIFTY paper candle bug fixed at the same time.
+- 23 Dec 00:50 IST: after an MCX test reached 6.6 GB on the T40, the chain reader keeps only a few days and every test process is capped (2,500 MB, 30 min); stale 'running' runs are failed. Rule: never cache a whole test window in memory.

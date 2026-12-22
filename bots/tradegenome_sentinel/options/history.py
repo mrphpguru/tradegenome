@@ -14,12 +14,18 @@ the position's own exits are checked). Tests pass a fake with the same three met
 """
 from __future__ import annotations
 
+from bisect import bisect_left, bisect_right
+from collections import OrderedDict
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta, timezone
 
 IST = timezone(timedelta(hours=5, minutes=30))
 INTRADAY = ("kotak", "smartapi")  # Kotak first (primary), SmartAPI only where Kotak has no capture (doc 18)
 STALE_MS = 10 * 60_000
+# Memory caps (22 Dec 2026: an MCX test kept every chain minute of 5 months and reached 6.6 GB on the T40). A test walks
+# forward in time, so a few days of capture lists and the last chains are all it ever re-reads.
+KEEP_DAYS = 8
+KEEP_SNAPS = 64
 CLOSE = time(15, 30)
 
 
@@ -70,9 +76,9 @@ class Chain:
         if mode not in ("intraday", "daily_close"):
             raise ValueError(f"unknown price mode {mode!r}")
         self.conn, self.u, self.mode = conn, underlying, mode
-        self._exp: dict[date, list[date]] = {}
-        self._snap: dict[int, Snap] = {}
-        self._times: dict[tuple, list[tuple[int, int]]] = {}
+        self._exp: OrderedDict[date, list[date]] = OrderedDict()
+        self._snap: OrderedDict[int, Snap] = OrderedDict()
+        self._days: OrderedDict[tuple, tuple[list[int], list[int]]] = OrderedDict()
 
     def _sources(self) -> tuple[str, ...]:
         return INTRADAY if self.mode == "intraday" else ("bhavcopy",)
@@ -86,29 +92,51 @@ class Chain:
                 c.execute("SELECT DISTINCT expiry_date FROM option_chain_captures WHERE underlying=%s AND captured_at >= %s "
                           "AND captured_at < %s AND expiry_date >= %s ORDER BY expiry_date", (self.u, lo, hi, day))
                 self._exp[day] = [r[0] if isinstance(r[0], date) else date.fromisoformat(str(r[0])[:10]) for r in c.fetchall()]
+            while len(self._exp) > 64:
+                self._exp.popitem(last=False)
         return self._exp[day]
 
+    def _day(self, expiry: date, day: date) -> tuple[list[int], list[int]]:
+        """(ms list, capture id list) of one IST day of one expiry, one per minute (the first source that has it);
+        only the last KEEP_DAYS stay in memory."""
+        k = (expiry, day)
+        if k in self._days:
+            self._days.move_to_end(k)
+            return self._days[k]
+        src = self._sources()
+        lo = int(datetime.combine(day, time(0), IST).timestamp() * 1000)
+        with self.conn.cursor() as c:
+            c.execute("SELECT id, captured_at, source FROM option_chain_captures WHERE underlying=%s AND expiry_date=%s "
+                      "AND source IN %s AND captured_at >= %s AND captured_at < %s ORDER BY captured_at",
+                      (self.u, expiry, src, _utc(lo), _utc(lo + 86_400_000)))
+            by_min: dict[int, tuple[int, int, int]] = {}
+            for cid, at, s in c.fetchall():
+                ms = _ms(at)
+                rank = src.index(s) if s in src else len(src)
+                m = ms - ms % 60_000
+                if m not in by_min or rank < by_min[m][2]:
+                    by_min[m] = (cid, ms, rank)
+        rows = sorted(by_min.values(), key=lambda x: x[1])
+        self._days[k] = ([ms for _, ms, _ in rows], [cid for cid, _, _ in rows])
+        while len(self._days) > KEEP_DAYS:
+            self._days.popitem(last=False)
+        return self._days[k]
+
     def _captures(self, expiry: date, lo_ms: int, hi_ms: int) -> list[tuple[int, int]]:
-        """(capture id, ms) of the mode's sources in [lo, hi], one per minute (the first source that has it)."""
-        k = (expiry, lo_ms, hi_ms)
-        if k not in self._times:
-            src = self._sources()
-            with self.conn.cursor() as c:
-                c.execute("SELECT id, captured_at, source FROM option_chain_captures WHERE underlying=%s AND expiry_date=%s "
-                          "AND source IN %s AND captured_at >= %s AND captured_at <= %s ORDER BY captured_at",
-                          (self.u, expiry, src, _utc(lo_ms), _utc(hi_ms)))
-                by_min: dict[int, tuple[int, int, int]] = {}
-                for cid, at, s in c.fetchall():
-                    ms = _ms(at)
-                    rank = src.index(s) if s in src else len(src)
-                    m = ms - ms % 60_000
-                    if m not in by_min or rank < by_min[m][2]:
-                        by_min[m] = (cid, ms, rank)
-            self._times[k] = [(cid, ms) for cid, ms, _ in sorted(by_min.values(), key=lambda x: x[1])]
-        return self._times[k]
+        """(capture id, ms) of the mode's sources in [lo, hi], one per minute, read a day at a time."""
+        out: list[tuple[int, int]] = []
+        d, last = ist_day(lo_ms), ist_day(hi_ms)
+        while d <= last:
+            mss, ids = self._day(expiry, d)
+            a, b = bisect_left(mss, lo_ms), bisect_right(mss, hi_ms)
+            out.extend(zip(ids[a:b], mss[a:b]))
+            d += timedelta(days=1)
+        return out
 
     def _load(self, cid: int, ms: int, source: str) -> Snap:
-        if cid not in self._snap:
+        if cid in self._snap:
+            self._snap.move_to_end(cid)
+        else:
             snap = Snap(ms=ms, source=source)
             with self.conn.cursor() as c:
                 c.execute("SELECT future_ref FROM option_chain_captures WHERE id=%s", (cid,))
@@ -128,6 +156,8 @@ class Chain:
                     snap.chain[float(k)] = {"CE": {"ltp": _f(cl), "bid": _f(cb), "ask": _f(ca), "oi": int(co) if co else None},
                                             "PE": {"ltp": _f(pl), "bid": _f(pb), "ask": _f(pa), "oi": int(po) if po else None}}
             self._snap[cid] = snap
+            while len(self._snap) > KEEP_SNAPS:
+                self._snap.popitem(last=False)
         return self._snap[cid]
 
     def snapshot(self, ms: int, expiry: date) -> Snap | None:

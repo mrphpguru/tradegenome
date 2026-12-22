@@ -37,6 +37,24 @@ final class RecordTestRun
         $run->update(['status' => TestRunStatus::Failed, 'error' => mb_substr($error, 0, 2000), 'finished_at' => now()]);
     }
 
+    /**
+     * Runs left 'running' longer than $minutes are failed with a plain reason (22 Dec 2026: run 15 was killed for memory
+     * and stayed 'running'). Sentinel's job stops a child at 30 minutes, so a longer run has no process behind it.
+     *
+     * @return list<int> the failed run ids
+     */
+    public function failStale(int $minutes): array
+    {
+        $ids = [];
+        StrategyTestRun::where('status', TestRunStatus::Running->value)->where('started_at', '<', now()->subMinutes($minutes))
+            ->get()->each(function (StrategyTestRun $run) use ($minutes, &$ids) {
+                $this->fail($run, "Stopped: no result after {$minutes} minutes (the test process ended or was stopped). Press the test again to retry.");
+                $ids[] = $run->id;
+            });
+
+        return $ids;
+    }
+
     /** @param list<TestRunStatus> $from */
     private function expect(StrategyTestRun $run, array $from): void
     {

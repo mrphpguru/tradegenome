@@ -27,6 +27,13 @@ DAY_MS = 86_400_000
 PERIOD_DAYS = {"3m": 91, "6m": 182}
 CHILDREN: list[subprocess.Popen] = []
 MAX_CHILDREN = 1
+# Hard caps on one test (22 Dec 2026: an MCX test reached 6.6 GB and the T40 swapped until the charts nearly stopped).
+# Memory: the child's own address-space limit, so Python raises MemoryError and the run fails with a plain reason.
+# Time: the job stops a child after MAX_MINUTES; a run 'running' for STALE_MINUTES with no child here (job restarted,
+# process killed by hand) is marked failed, so no run hangs as 'running' and none is ever picked up twice.
+MAX_MEMORY_MB = 2500
+MAX_MINUTES = 30
+STALE_MINUTES = 45
 
 
 def artisan(*args: str) -> list[dict]:
@@ -147,19 +154,42 @@ def save(run_id: int, res: dict, folder: Path | None = None) -> Path:
     return p
 
 
-def child(run: dict, runner=artisan, **kw) -> dict:
-    """One run, in its own process: the result, then finish (or fail with the reason)."""
+def cap_memory(mb: int = MAX_MEMORY_MB) -> None:
+    import resource
+    resource.setrlimit(resource.RLIMIT_AS, (mb * 2**20, mb * 2**20))
+
+
+def child(run: dict, runner=artisan, cap=None, **kw) -> dict:
+    """One run, in its own process (memory capped): the result, then finish (or fail with the reason)."""
     try:
+        if cap:
+            cap()
         res = result_of(run, **kw)
+    except MemoryError:
+        return runner("fail", str(run["id"]), f"Stopped: this test needed more than {MAX_MEMORY_MB:,} MB of memory. "
+                      "Nothing else was affected.")[0]
     except (SystemExit, Exception) as e:  # noqa: BLE001 - the owner sees why on the page
         return runner("fail", str(run["id"]), str(e)[:300] or type(e).__name__)[0]
     path = save(run["id"], res)
     return runner("finish", str(run["id"]), str(path))[0]
 
 
-def tick(runner=artisan, spawn=None) -> list[int]:
-    """Every minute from the public-lab loop: start what is queued, at most MAX_CHILDREN at once, never waiting."""
-    CHILDREN[:] = [c for c in CHILDREN if c.poll() is None]
+def tick(runner=artisan, spawn=None, now=time.monotonic) -> list[int]:
+    """Every minute from the public-lab loop: stop a child past MAX_MINUTES, fail a run whose child died without a word,
+    fail runs left 'running' with no child, then start what is queued, at most MAX_CHILDREN at once, never waiting."""
+    alive = []
+    for c in CHILDREN:
+        rid = getattr(c, "run_id", None)
+        if c.poll() is None and now() - getattr(c, "started", now()) > MAX_MINUTES * 60:
+            c.kill()
+            c.wait()
+            runner("fail", str(rid), f"Stopped: this test ran longer than {MAX_MINUTES} minutes.")
+        elif c.poll() is None:
+            alive.append(c)
+        elif c.returncode != 0 and rid is not None:  # killed (memory, by hand): the run never reported
+            runner("fail", str(rid), f"Stopped: the test process ended without a result (code {c.returncode}).")
+    CHILDREN[:] = alive
+    runner("stale", str(STALE_MINUTES))
     started = []
     for run in due(runner):
         if len(CHILDREN) >= MAX_CHILDREN:
@@ -168,6 +198,11 @@ def tick(runner=artisan, spawn=None) -> list[int]:
             continue
         spawn = spawn or (lambda r: subprocess.Popen(["nice", "-n", "19", sys.executable, "-m", "bots.tradegenome_sentinel.publiclab",
                                                       "testrun", json.dumps(r)], cwd=str(publish.REPO)))
-        CHILDREN.append(spawn(run))
+        c = spawn(run)
+        try:
+            c.run_id, c.started = run["id"], now()
+        except AttributeError:
+            pass
+        CHILDREN.append(c)
         started.append(run["id"])
     return started

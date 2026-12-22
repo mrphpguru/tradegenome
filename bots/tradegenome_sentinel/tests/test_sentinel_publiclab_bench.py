@@ -439,6 +439,54 @@ def test_test_now_tick_starts_each_run_in_its_own_process_and_reports_back(tmp_p
     assert calls[-1][0] == "fail" and calls[-1][1] == "9" and out["run_id"] == 9
 
 
+def test_a_test_run_is_capped_in_memory_and_time_and_never_left_running():
+    from bots.tradegenome_sentinel.publiclab import testruns
+    calls = []
+
+    def runner(*a):
+        calls.append(a)
+        return [[]] if a[0] == "due" else [{"run_id": int(a[1]) if a[1].isdigit() else 0, "status": "failed"}]
+
+    def big(*a, **k):
+        raise MemoryError
+    import bots.tradegenome_sentinel.publiclab.testruns as tr
+    orig = tr.result_of
+    tr.result_of = big
+    try:
+        testruns.child({"id": 15}, runner, cap=lambda: calls.append(("cap",)))
+    finally:
+        tr.result_of = orig
+    assert calls[0] == ("cap",) and calls[1][:2] == ("fail", "15") and "more than 2,500 MB" in calls[1][2]
+
+    class Slow:  # still running after MAX_MINUTES: stopped and failed
+        returncode = None
+        run_id, started = 16, 0.0
+        killed = False
+
+        def poll(self):
+            return -9 if self.killed else None
+
+        def kill(self):
+            self.killed = True
+
+        def wait(self):
+            return -9
+
+    class Died:  # ended without a word (killed by hand or by the kernel): failed
+        returncode, run_id, started = -9, 17, 0.0
+
+        def poll(self):
+            return -9
+    calls.clear()
+    slow = Slow()
+    testruns.CHILDREN[:] = [slow, Died()]
+    testruns.tick(runner, now=lambda: testruns.MAX_MINUTES * 60 + 1.0)
+    assert slow.killed and testruns.CHILDREN == []
+    assert ("fail", "16", f"Stopped: this test ran longer than {testruns.MAX_MINUTES} minutes.") in calls
+    assert any(c[:2] == ("fail", "17") for c in calls)
+    assert ("stale", str(testruns.STALE_MINUTES)) in calls  # a 'running' row with no child (row 15 on 22 Dec) is failed
+
+
 def test_an_approved_ir_with_the_hand_coded_rule_reports_the_hand_coded_result(tmp_path, monkeypatch):
     from bots.tradegenome_sentinel.publiclab import testruns
     from bots.tradegenome_sentinel.strategies import ir_eval

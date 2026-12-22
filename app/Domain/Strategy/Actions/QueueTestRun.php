@@ -39,10 +39,13 @@ final class QueueTestRun
         'custom' => 'Custom dates (explore)',
     ];
 
-    /** MCX tests stay shut until the chain loader is day-by-day and every run has a memory cap (22 Dec: run 15 grew to 6.6 GB). */
+    /**
+     * The switch that paused MCX tests on 22 Dec (run 15 grew to 6.6 GB). Open again since the chain reader keeps only a
+     * few days in memory and every test process is capped (Sentinel publiclab/testruns: 2,500 MB, 30 minutes).
+     */
     public static function mcxTestsOpen(): bool
     {
-        return false;
+        return true;
     }
 
     public function __invoke(StrategyVersion $version, string $market, string $period, ?User $by = null,
