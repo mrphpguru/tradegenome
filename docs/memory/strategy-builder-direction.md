@@ -70,4 +70,4 @@ https://claude.ai/artifact/XXujjVVWcbtstdLRqcLdws — phases X0–X6, crude firs
 the main contract, scaled by their own lot and price unit. The builder lists only instruments we collect; MCX close and
 expiry time come from trading_calendar per date (23:30 / 23:55); "close options N days before expiry" is a setting.
 
-- 22 Dec 23:25 IST: MCX full cycle BUILT (not yet on the T40): size row on step 1, minis/petal/guinea priced from the main contract via `sizes[].per_point`, MCX close from sessions.json, rolled front future, signal_future leg for MCX futures, paper via rule-only markets. Story chart for MCX not built (no viewer). NIFTY paper candle bug fixed at the same time.
+- 22 Dec 23:25 IST: MCX full cycle LIVE on the T40 23:43 IST at 5c7598fb: size row on step 1, minis/petal/guinea priced from the main contract via `sizes[].per_point`, MCX close from sessions.json, rolled front future, signal_future leg for MCX futures, paper via rule-only markets. Story chart for MCX not built (no viewer). NIFTY paper candle bug fixed at the same time.
