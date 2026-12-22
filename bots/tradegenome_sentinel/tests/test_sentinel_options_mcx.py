@@ -1,0 +1,208 @@
+"""MCX in the one builder and engine (owner 22 Dec 2026: "implement the full cycle of MCX", "price is same for mini and
+main, only lot size differs", "gold has many, consider all", "MCX will follow the MCX time"): contract sizes, the MCX
+close as expiry moment, the strike step read from the chain, the future that follows the signal, the front-month roll
+and the same answers from Laravel's OptionCatalog."""
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+from datetime import date, datetime
+from decimal import Decimal
+
+import pytest
+
+from bots.tradegenome_sentinel.options import catalog, history, position, pricing, series
+from bots.tradegenome_sentinel.tests.test_sentinel_options_library import BOOT, REPO
+
+MIN = 60_000
+IST = history.IST
+EXP = [date(2027, 1, 15), date(2027, 2, 16)]  # crude options: one monthly expiry each
+
+
+def ms(h, m, d=22, mo=12, y=2026):
+    return int(datetime(y, mo, d, h, m, tzinfo=IST).timestamp() * 1000)
+
+
+class Crude:
+    """A crude chain on a spot path: strikes every 50, bid / ask 1 either side, captures every minute 09:00–23:55."""
+
+    def __init__(self, spot, iv=0.35):
+        self.spot, self.iv = spot, iv
+
+    def latest_ms(self, before):
+        return before - before % MIN
+
+    def expiries(self, day):
+        return [e for e in EXP if e >= day]
+
+    def times(self, expiry, lo, hi):
+        t = lo - lo % MIN + (MIN if lo % MIN else 0)
+        out = []
+        while t <= hi:
+            if ms(9, 0) <= t <= ms(23, 55):
+                out.append(t)
+            t += MIN
+        return out
+
+    def snapshot(self, at, expiry):
+        t = at - at % MIN
+        s = self.spot(t)
+        yrs = max(history.expiry_ms(expiry, "mcx") - t, MIN) / (365 * 86_400_000)
+        chain = {}
+        for k in range(5000, 7050, 50):
+            q = {}
+            for kind in ("CE", "PE"):
+                px = pricing.b76(s, k, yrs, self.iv, kind == "CE")
+                q[kind] = {"ltp": px, "bid": max(0.1, px - 1), "ask": px + 1}
+            chain[float(k)] = q
+        return history.Snap(ms=t, chain=chain, future=s, source="fake")
+
+
+def test_every_mcx_underlying_is_built_with_its_sizes_and_quote_units():
+    us = {u["id"]: u for u in catalog.underlyings()["underlyings"] if u["exchange"] == "MCX"}
+    assert set(us) == {"mcx_crude", "mcx_natgas", "mcx_gold", "mcx_silver"}
+    for u in us.values():
+        assert u["status"] == "built" and u["venue"] == "mcx" and u["market"] == u["id"] and u["expiry_kinds"] == ["month"]
+        assert u["future_prefix"] == f"MCX:{u['chain']}:FUT:" and u["charges_segment"] == "mcx_option"
+        assert u["lot_default"] == u["sizes"][0]["per_point"] and u["sizes"][0]["options"]
+    gold = us["mcx_gold"]
+    assert [(z["id"], z["per_point"], z["options"]) for z in gold["sizes"]] == [
+        ("GOLD", 100, True), ("GOLDM", 10, True), ("GOLDTEN", 1, False), ("GOLDGUINEA", 0.8, False), ("GOLDPETAL", 0.1, False)]
+    assert catalog.per_point(gold) == 100 and catalog.per_point(gold, "GOLDPETAL") == 0.1
+    assert catalog.per_point(us["mcx_natgas"], "NATGASMINI") == 250  # the owner's screenshot: ₹250 a ₹1 move
+    assert catalog.size(us["mcx_crude"], None)["id"] == "CRUDEOIL"
+
+
+def test_the_mcx_close_follows_new_york_and_is_the_expiry_moment():
+    assert history.day_close(date(2027, 1, 15), "mcx").strftime("%H:%M") == "23:55"  # New York on standard time
+    assert history.day_close(date(2026, 7, 16), "mcx").strftime("%H:%M") == "23:30"  # daylight saving
+    assert history.expiry_ms(date(2027, 1, 15), "mcx") == ms(23, 55, 15, 1, 2027)
+    assert history.expiry_ms(date(2027, 1, 15)) == ms(15, 30, 15, 1, 2027)  # NSE unchanged
+
+
+def test_the_strike_step_comes_from_the_chain_when_the_library_has_none():
+    chain = {float(k): {"CE": {"ltp": 1}} for k in range(5000, 7050, 50)}
+    assert catalog.step(catalog.underlying("mcx_crude"), chain, 6012) == 50
+    assert catalog.step(catalog.underlying("nifty"), chain, 6012) == 50
+    gas = {float(k): {"CE": {"ltp": 1}} for k in range(250, 360, 5)}
+    assert catalog.step(catalog.underlying("mcx_natgas"), gas, 301.4) == 5
+
+
+def test_a_mini_straddle_is_priced_on_the_main_chain_with_its_own_lot_and_mcx_charges():
+    pos = {"instrument": "options", "underlying": "mcx_crude", "size": "CRUDEOILM",
+           "legs": [{**lg, "expiry": {"rule": "month", "n": 0}} for lg in catalog.template("short_straddle")["legs"]]}
+    assert catalog.errors(pos, "mcx_crude") == []
+    trade = {"side": "long", "entry_ms": ms(19, 0), "exit_ms": ms(23, 0), "exit_kind": "time", "status": "win"}
+    mini = position.run(pos, trade, Crude(lambda t: 6020.0))
+    main = position.run({**pos, "size": "CRUDEOIL"}, trade, Crude(lambda t: 6020.0))
+    assert mini["opened"] and main["opened"]
+    assert [lg["strike"] for lg in mini["legs"]] == [6000.0, 6000.0] and mini["legs"][0]["expiry"] == "2027-01-15"
+    assert mini["legs"][0]["qty"] == 10 and main["legs"][0]["qty"] == 100
+    assert main["gross_inr"] == pytest.approx(mini["gross_inr"] * 10, abs=0.05)  # same prices, ten times the lot
+    assert 0 < mini["charges_inr"] < main["charges_inr"]
+
+
+def test_a_future_follows_the_signal_and_a_futures_only_size_takes_no_option_leg():
+    fut = {"instrument": "options", "underlying": "mcx_gold", "size": "GOLDPETAL",
+           "legs": [{"side": "buy", "kind": "signal_future", "lots": 3, "expiry": {"rule": "month", "n": 0}}]}
+    assert catalog.errors(fut, "mcx_gold") == []
+    assert "Gold petal" in catalog.words(fut) and "bought on an up signal and sold on a down signal" in catalog.words(fut)
+    src = Crude(lambda t: 6000.0 - (t - ms(19, 0)) / MIN)  # falling 1 a minute
+    down = position.run({**fut, "underlying": "mcx_crude", "size": "CRUDEOILM"},
+                        {"side": "short", "entry_ms": ms(19, 0), "exit_ms": ms(19, 30), "exit_kind": "time", "status": "win"}, src)
+    leg = down["legs"][0]
+    assert leg["kind"] == "FUT" and leg["side"] == "sell" and leg["qty"] == 30
+    assert down["gross_inr"] == pytest.approx(30 * 30, abs=0.01)  # 30 points down × 3 lots × 10 barrels
+    bad = {**fut, "legs": [{"side": "sell", "kind": "CE", "lots": 1, "strike": {"rule": "atm", "n": 0}, "expiry": {"rule": "month", "n": 0}}]}
+    assert catalog.errors(bad, "mcx_gold") == ["Gold petal has no options on the exchange: futures legs only"]
+    assert catalog.errors({**fut, "size": "GOLDX"}, "mcx_gold") == ["size 'GOLDX' is not a contract size of Gold"]
+
+
+def test_the_front_month_rolls_before_expiry_without_mixing_contracts():
+    cons = [(11, date(2027, 1, 19)), (12, date(2027, 2, 17)), (13, date(2027, 3, 19))]
+    w = series.windows(cons, 3)
+    assert [(i, e) for i, _, _, e in w] == [(11, date(2027, 1, 19)), (12, date(2027, 2, 17)), (13, date(2027, 3, 19))]
+    assert w[0][2] == w[1][1] == ms(0, 0, 16, 1, 2027)  # Jan rolls to Feb at 00:00 IST on 16 Jan
+
+    class Conn:
+        def __init__(self):
+            self.asked = []
+
+        def cursor(self):
+            conn = self
+
+            class C:
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *a):
+                    return False
+
+                def execute(self, sql, args):
+                    conn.asked.append(args)
+                    self.sql, self.args = sql, args
+
+                def fetchall(self):
+                    if "FROM instruments" in self.sql:
+                        return [(12, "MCX:CRUDEOIL:FUT:20270217"), (11, "MCX:CRUDEOIL:FUT:20270119"), (99, "MCX:CRUDEOIL:FUT:CONT")]
+                    iid = self.args[0]
+                    t = ms(10, 0, 15, 1, 2027) if iid == 11 else ms(10, 0, 18, 1, 2027)
+                    return [(t, 6000 + iid, 6005 + iid, 5995 + iid, 6001 + iid)]
+            return C()
+
+    got = series.front_minutes(Conn(), catalog.underlying("mcx_crude"), ms(0, 0, 14, 1, 2027), ms(0, 0, 20, 1, 2027))
+    assert got == {ms(10, 0, 15, 1, 2027): tuple(Decimal(v) for v in (6011, 6016, 6006, 6012)),
+                   ms(10, 0, 18, 1, 2027): tuple(Decimal(v) for v in (6012, 6017, 6007, 6013))}
+
+
+def test_bench_reads_an_mcx_market_from_its_front_future():
+    from bots.tradegenome_sentinel.strategies import bench
+    assert bench.front_future("mcx_crude")["chain"] == "CRUDEOIL" and bench.front_future("nifty") is None
+    assert "mcx_gold" in bench.PRIVATE
+    pts = bench.cost_pts("mcx_crude", 6000.0, 6010.0)
+    assert 0 < pts < 2  # one lot of crude futures (100 barrels) through Zerodha's rates + slippage, in points
+
+
+MCX_POSITIONS = [
+    {"instrument": "options", "underlying": "mcx_crude", "size": "CRUDEOILM",
+     "legs": [{**lg, "expiry": {"rule": "month", "n": 0}} for lg in catalog.template("iron_condor")["legs"]]},
+    {"instrument": "options", "underlying": "mcx_gold", "size": "GOLDPETAL",
+     "legs": [{"side": "buy", "kind": "signal_future", "lots": 2, "expiry": {"rule": "month", "n": 0}}]},
+    {"instrument": "options", "underlying": "mcx_gold", "size": "GOLDGUINEA",
+     "legs": [{"side": "buy", "kind": "CE", "lots": 1, "strike": {"rule": "atm", "n": 0}, "expiry": {"rule": "month", "n": 0}}]},
+    {"instrument": "options", "underlying": "mcx_silver", "size": "SILVERX", "legs": catalog.template("buy_one")["legs"]},
+    {"instrument": "options", "underlying": "mcx_natgas", "legs": [{"side": "sell", "kind": "signal_future", "lots": 1,
+                                                                     "expiry": {"rule": "month", "n": 0}}], "leg_stop": {"pct": 20}},
+]
+
+
+@pytest.mark.skipif(shutil.which("php") is None or not (REPO / "vendor" / "autoload.php").exists(), reason="php / vendor missing")
+def test_php_option_catalog_matches_python_on_mcx():
+    code = (BOOT + "$xs = json_decode(stream_get_contents(STDIN), true); use App\\Domain\\StrategyCompiler\\Blocks\\OptionCatalog as O;"
+            "echo json_encode(array_map(fn($p) => [O::errors($p, null), O::words($p), O::fixedLegs($p)], $xs), JSON_UNESCAPED_UNICODE);")
+    got = json.loads(subprocess.run(["php", "-r", code], input=json.dumps(MCX_POSITIONS), capture_output=True, text=True,
+                                    check=True, cwd=REPO).stdout)
+    assert got == [[catalog.errors(p, None), catalog.words(p), catalog.fixed_legs(p)] for p in MCX_POSITIONS]
+
+
+def test_paper_reads_stored_bars_where_there_is_no_recorder(monkeypatch):
+    """NIFTY and MCX have no CoinDCX recorder: paper rules read the platform's 1-minute bars (the minute still forming
+    is left out), the same series the backtest reads."""
+    from bots.tradegenome_sentinel.alerts import irpaper
+    from bots.tradegenome_sentinel.strategies import bench
+    now = datetime(2026, 12, 22, 19, 30, 30, tzinfo=IST)
+    asked = []
+    monkeypatch.setattr(bench, "load_minutes", lambda k, lo, hi: asked.append((k, lo, hi)) or
+                        {ms(19, 28): (1, 2, 0, 1), ms(19, 29): (1, 2, 0, 1), ms(19, 30): (1, 2, 0, 1)})
+    irpaper._minutes.clear()
+    got = irpaper.market_minutes("mcx_crude", now)
+    assert sorted(got) == [ms(19, 28), ms(19, 29)] and asked[0][0] == "mcx_crude"
+    assert asked[0][2] - asked[0][1] == irpaper.WINDOW_DAYS * 86_400_000
+
+
+def test_the_alerts_loop_knows_the_mcx_rule_markets():
+    from bots.tradegenome_sentinel.alerts import __main__ as alerts
+    ms_ = alerts.rule_markets()
+    assert set(ms_) == {"mcx_crude", "mcx_natgas", "mcx_gold", "mcx_silver"}
+    assert ms_["mcx_gold"].label == "MCX Gold" and ms_["mcx_gold"].port == 0

@@ -45,7 +45,7 @@ FEE = {"xau": 0.0001, "nifty": 0.0001}
 FEE_OTHER = 0.000118
 # Markets the owner may test for himself only (owner 15 Dec 2026: "Nifty data … only the free ones go public"): read from
 # the T40's own store, never published (publiclab skips them). Their costs are an ESTIMATE until India charges are modelled.
-PRIVATE = {"nifty"}
+PRIVATE = {"nifty", "mcx_crude", "mcx_natgas", "mcx_gold", "mcx_silver"}  # MCX (owner 22 Dec 2026): private like NIFTY
 SLIP = 0.00002
 SEALED_DAYS = 61
 RUNS = 1000
@@ -67,9 +67,26 @@ def engine(name: str):
         raise SystemExit(f"no engine '{name}': add strategies/lab/{name}.py") from None
 
 
+def front_future(market: str) -> dict | None:
+    """The option underlying whose chart is its own front-month future (MCX: no index, no Sentinel viewer), else None."""
+    from bots.tradegenome_sentinel.options import catalog
+    u = catalog.underlying_of_market(market)
+    return u if u and u.get("future_prefix") else None
+
+
 def load_minutes(market: str, lo: int, hi: int, conn=None) -> dict:
     from bots.tradegenome_sentinel import markets
     from bots.tradegenome_sentinel.store import db, instrument_bars
+    und = front_future(market)
+    if und is not None:  # MCX: the main contract's front-month future (options/series.py)
+        from bots.tradegenome_sentinel.options import series
+        own = conn is None
+        conn = conn or db.connect()
+        try:
+            return series.front_minutes(conn, und, lo, hi)
+        finally:
+            if own:
+                conn.close()
     m = markets.get(market)
     if m.venue != "coindcx" and market not in PRIVATE:
         raise SystemExit(f"{market} is on {m.venue}: the bench uses CoinDCX data, and {', '.join(sorted(PRIVATE))} privately")
@@ -93,10 +110,11 @@ SEGMENT = {"nifty": "nse_index_future"}  # a private India market's costs: one l
 def cost_pts(market: str, entry: float, exit_: float, side: int = 1) -> float:
     """A trade's costs in price points: CoinDCX fee on both sides plus slippage; an India market the full charges of one
     lot of its future (options/charges.py, config/option_charges.json) plus slippage."""
-    seg = SEGMENT.get(market)
+    und = front_future(market)
+    seg = SEGMENT.get(market) or (und or {}).get("futures_charges_segment")
     if seg:
-        from bots.tradegenome_sentinel.options import charges
-        lot = (charges.segment(seg, None, charges._cfg().get("default_broker")).get("lots") or {}).get(market, 1)
+        from bots.tradegenome_sentinel.options import catalog, charges
+        lot = catalog.per_point(und) if und else (charges.segment(seg, None, charges._cfg().get("default_broker")).get("lots") or {}).get(market, 1)
         return charges.round_trip_pts(seg, entry, exit_, side, lot) + SLIP * entry
     return fee_rate(market) * (entry + exit_) + SLIP * entry
 

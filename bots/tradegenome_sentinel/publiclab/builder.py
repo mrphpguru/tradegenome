@@ -206,28 +206,33 @@ def legs(ir: dict, now_ms: int | None = None, chain=None) -> dict:
     at = src.latest_ms(now_ms)
     if at is None:
         return {"ok": False, "why": f"No stored {und['name']} chain yet."}
-    out = {"ok": True, "at_ms": at, "underlying": und["name"], "step": und["strike_step"], "lot": und["lot_default"]}
+    venue = und.get("venue", "nse")
+    z = catalog.size(und, pos.get("size"))
+    out = {"ok": True, "at_ms": at, "underlying": und["name"], "step": und["strike_step"], "lot": catalog.per_point(und, pos.get("size")),
+           "size": z["id"], "size_name": z["name"], "lot_words": z.get("lot_words") or "", "price_unit": und.get("price_unit")}
     follows = any(lg.get("kind") in ("signal", "signal_opposite") for lg in pos.get("legs") or [])
     for name, sg in (("up", 1), ("down", -1)) if follows else (("up", 1),):
         got, why = position.open_legs(pos, at, sg, src)
         if got is None:
             return {"ok": False, "why": why}
         for lg in got:
-            lg["days"] = round(max(history.expiry_ms(date.fromisoformat(lg["expiry"])) - at, 0) / 86_400_000, 3)
+            lg["days"] = round(max(history.expiry_ms(date.fromisoformat(lg["expiry"]), venue) - at, 0) / 86_400_000, 3)
             lg["charges_inr"] = round(position._charges({**lg, "exit": lg["entry"]}, und, None), 2)
         out[name] = got
     first = out["up"][0]
     snap = src.snapshot(at, date.fromisoformat(first["expiry"]))
     spot = snap.future or pricing.forward(snap.chain, max(first["days"], 0.01) / 365)
-    atm = round(spot / und["strike_step"]) * und["strike_step"]
-    ks = sorted(k for k in snap.chain if abs(k - atm) <= 12 * und["strike_step"])
+    step = catalog.step(und, snap.chain, spot)
+    out["step"] = step
+    atm = round(spot / step) * step
+    ks = sorted(k for k in snap.chain if abs(k - atm) <= 12 * step)
     t_atm = max(first["days"], 0.01) / 365
     q_atm = (snap.chain.get(atm) or {}).get("CE")
     m_atm = pricing.mid(q_atm) if q_atm else None
     out["future"] = snap.future  # the market views' price strip (owner 20 Dec 2026)
     out["atm_iv"] = pricing.implied(spot, atm, t_atm, m_atm, True) if m_atm else None
     out.update({"spot": spot, "atm": atm, "chain_expiry": first["expiry"], "chain_expiry_rule": (pos["legs"][0].get("expiry") or {}),
-                "chain": [{"k": k, "n": int(round((k - atm) / und["strike_step"])), "CE": _est(snap.chain[k].get("CE"), spot, k, t_atm, True),
+                "chain": [{"k": k, "n": int(round((k - atm) / step)), "CE": _est(snap.chain[k].get("CE"), spot, k, t_atm, True),
                            "PE": _est(snap.chain[k].get("PE"), spot, k, t_atm, False)} for k in ks]})
     out["chains"] = _chains(und, src, at)
     return out
@@ -253,11 +258,11 @@ def _chains(und: dict, src, at: int) -> list[dict]:
             if snap is None or not snap.chain:
                 continue
             seen.add(exp)
-            t = max(history.expiry_ms(exp) - at, 60_000) / (365 * 86_400_000)
+            t = max(history.expiry_ms(exp, und.get("venue", "nse")) - at, 60_000) / (365 * 86_400_000)
             f = position._atm_price(und, snap, t)
             if not f:
                 continue
-            step = und["strike_step"]
+            step = catalog.step(und, snap.chain, f)
             atm = round(f / step) * step
             ks = sorted(k for k in snap.chain if abs(k - atm) <= 12 * step)
             out.append({"rule": {"rule": er["id"], "n": n}, "words": catalog.expiry_words({"rule": er["id"], "n": n}), "expiry": exp.isoformat(),

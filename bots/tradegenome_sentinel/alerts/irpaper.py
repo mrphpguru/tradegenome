@@ -103,7 +103,11 @@ def market_minutes(key: str, now: datetime) -> dict:
         return hit[1]
     root = store._live_dir(key)
     now_ms = int(now.timestamp() * 1000)
-    mins = {t: v for t, v in ema5.recent_minutes(now, days=WINDOW_DAYS, root=root).items() if t < now_ms} if root else {}
+    if root:
+        mins = {t: v for t, v in ema5.recent_minutes(now, days=WINDOW_DAYS, root=root).items() if t < now_ms}
+    else:  # no CoinDCX recorder (NIFTY, MCX): the platform's stored 1-minute bars, as the backtest reads them
+        from bots.tradegenome_sentinel.strategies import bench
+        mins = {t: v for t, v in bench.load_minutes(key, now_ms - WINDOW_DAYS * 86_400_000, now_ms).items() if t + 60_000 <= now_ms}
     _minutes[key] = (minute, mins)
     return mins
 
@@ -228,7 +232,7 @@ def _inr(v: float, sign: bool = True) -> str:
 
 def leg_words(lg: dict, exit_: bool = False) -> str:
     side = "SELL" if lg.get("side") == "sell" else "BUY"
-    what = "future" if lg.get("kind") == "FUT" else f"{lg.get('strike'):g} {lg.get('kind')}"
+    what = "future" if lg.get("kind") == "FUT" else f"{lg.get('strike'):g} {lg.get('kind')}"  # priced legs carry the kind they traded
     px = lg.get("exit") if exit_ else lg.get("entry")
     return f"{side} {lg.get('lots', 1)} lot {lg.get('expiry', '')} {what} at {px}"
 

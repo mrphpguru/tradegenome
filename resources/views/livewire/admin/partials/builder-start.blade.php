@@ -59,7 +59,7 @@
         <p class="tg-st-help">The moment we look.</p>
         <div class="tg-st-tiles" role="group" aria-label="Start with">
             <button type="button" class="tg-st-tile" aria-pressed="{{ $startIs === 'time' ? 'true' : 'false' }}" wire:click="startKind('time')"
-                @if ($startIs === 'custom') wire:confirm="Your steps are replaced by one start at a time. Go on?" @endif><b>At a time</b>09:20, every chosen day</button>
+                @if ($startIs === 'custom') wire:confirm="Your steps are replaced by one start at a time. Go on?" @endif><b>At a time</b>{{ ($ir['tz'] ?? '') === 'Asia/Kolkata' ? \App\Livewire\Admin\StrategyBuilder::firstClock($ir['market'] ?? null) : '08:00' }}, every chosen day</button>
             <button type="button" class="tg-st-tile" aria-pressed="{{ $startIs === 'indicator' ? 'true' : 'false' }}" wire:click="startKind('indicator')"
                 @if ($startIs === 'custom') wire:confirm="Your steps are replaced by one indicator start. Go on?" @endif><b>Indicator</b>EMA cross, RSI cross</button>
             <button type="button" class="tg-st-tile" disabled><b>Price action</b>Opening range, previous day · soon</button>

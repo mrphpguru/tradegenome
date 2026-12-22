@@ -47,6 +47,32 @@ class StrategyBuilderTest extends TestCase
             ->assertOk()->assertSee('Build a strategy');
     }
 
+    public function test_mcx_picks_a_commodity_and_any_contract_size_priced_from_the_main_contract(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+
+        $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)
+            ->call('choosePack', 'mcx')->call('chooseAsset', 'mcx_gold')->call('chooseTrade', 'options')
+            ->assertSet('pickSize', 'GOLD')->assertSee('Gold mini')->assertDontSee('Gold petal')  // options: listed sizes only
+            ->call('chooseTrade', 'futures')->assertSee('Gold petal')->assertSee('1 g, price per 1 g')
+            ->call('chooseSize', 'GOLDPETAL')->call('chooseTf', '15m')->call('startBuilding')
+            ->assertSet('stage', 'start')->assertSet('ir.market', 'mcx_gold')->assertSet('ir.tz', 'Asia/Kolkata')
+            ->assertSet('ir.position.size', 'GOLDPETAL')->assertSet('ir.position.legs.0.kind', 'signal_future')
+            ->assertSet('ir.position.legs.0.expiry', ['rule' => 'month', 'n' => 0]);
+        $this->assertSame('futures', StrategyBuilder::tradeOf($b->get('ir')));
+        $this->assertSame([], \App\Domain\StrategyCompiler\Blocks\OptionCatalog::errors($b->get('ir')['position'], 'mcx_gold'));
+        $this->assertStringContainsString('Gold petal (1 g, price per 1 g a lot)', \App\Domain\StrategyCompiler\Blocks\OptionCatalog::words($b->get('ir')['position']));
+
+        $c = Livewire::actingAs($owner)->test(StrategyBuilder::class)
+            ->call('choosePack', 'mcx')->call('chooseAsset', 'mcx_crude')->call('chooseTrade', 'options')->call('chooseSize', 'CRUDEOILM')
+            ->call('startBuilding')->assertSet('stage', 'trade')->assertSet('ir.position.size', 'CRUDEOILM')
+            ->assertSee('Crude oil mini options')->assertSee('One lot = 10 barrels')
+            ->call('useTemplate', 'short_straddle')->assertSet('ir.position.size', 'CRUDEOILM');  // NIFTY's weekly template: MCX lists monthly only
+        $this->assertSame([['rule' => 'month', 'n' => 0], ['rule' => 'month', 'n' => 0]], array_column($c->get('ir')['position']['legs'], 'expiry'));
+        $this->assertSame([], \App\Domain\StrategyCompiler\Blocks\OptionCatalog::errors($c->get('ir')['position'], 'mcx_crude'));
+        $c->call('toRule')->call('startKind', 'time')->assertSet('ir.setup.0.window.from', '09:05')->assertSee('09:05, every chosen day');
+    }
+
     public function test_the_first_screen_picks_the_market_and_the_builder_shows_only_what_it_trades(): void
     {
         $owner = User::factory()->create(['is_super_admin' => true]);
@@ -54,7 +80,7 @@ class StrategyBuilderTest extends TestCase
         $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)
             ->assertSet('stage', 'market')->assertSee('Start building a strategy')->assertSee('NSE')->assertSee('MCX')->assertSee('Crypto')
             ->assertDontSee('Start building →')  // nothing else until a market is picked
-            ->call('choosePack', 'mcx')->assertSee('Prices and charges are collected')->assertDontSee('What you trade')->call('startBuilding')->assertSet('stage', 'market')
+            ->call('choosePack', 'mcx')->assertSet('pickAsset', 'mcx_gold')->assertSee('What you trade')->assertSee('Contract size')
             ->call('choosePack', 'nse')->assertSet('pickAsset', 'nifty')->assertSet('pickTrade', 'options')->assertSet('pickTf', '15m')
             ->assertSee('09:15 to 15:30 IST')->assertSee('Results stay private')
             ->call('chooseAsset', 'banknifty')->call('startBuilding')->assertSet('stage', 'market')  // planned: not yet

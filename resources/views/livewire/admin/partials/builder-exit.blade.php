@@ -5,7 +5,8 @@
     $SB = \App\Livewire\Admin\StrategyBuilder::class;
     $legs = $SB::tradeOf($ir) !== null;
     $fixed = \App\Domain\StrategyCompiler\Blocks\OptionCatalog::fixedLegs($ir['position'] ?? null);
-    $name = strtoupper($ir['market'] ?? '');
+    $name = ($u_ = \App\Domain\StrategyCompiler\Blocks\OptionCatalog::underlyingOfMarket($ir['market'] ?? null)) && isset($u_['future_prefix'])
+        ? $u_['name'].' future' : strtoupper($ir['market'] ?? '');  // MCX: points of the front-month future
     $exitsList = $ir['position']['exits'] ?? [];
     $at = function (string $prefix) use ($exitsList) {
         foreach ($exitsList as $j => $x) {

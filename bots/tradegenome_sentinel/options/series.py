@@ -1,0 +1,73 @@
+"""THE front-month future series of an underlying whose chart is its future (SC-1 R19 library first; MCX builder, owner
+22 Dec 2026: "builder means any instrument will work", "we will collect main only").
+
+MCX has no index: a rule's chart is the main contract's front-month future, read from Laravel's per-contract 1-minute
+bars (`instrument_bars`, the canonical series: SmartAPI first, Fyers a labelled fallback, doc 18) and joined by one
+written roll rule from config/option_underlyings.json: on IST day D the chart is the contract with the nearest expiry
+whose expiry minus `roll_days_before_expiry` is still after D. Prices are never adjusted across a roll (an option leg is
+priced on the real future, so the chart shows the real one too). Contracts are Laravel's `instruments` rows found by
+canonical key (`future_prefix` + YYYYMMDD), never by database id.
+
+Read-only. A mini contract (GOLDM, CRUDEOILM …) is priced from the main contract (owner 22 Dec 2026), so there is one
+series per underlying.
+"""
+from __future__ import annotations
+
+from datetime import date, datetime, time, timedelta, timezone
+from decimal import Decimal
+
+IST = timezone(timedelta(hours=5, minutes=30))
+
+
+def contracts(conn, prefix: str) -> list[tuple[int, date]]:
+    """(instrument id, expiry) of every stored contract under the prefix, nearest expiry first."""
+    with conn.cursor() as c:
+        c.execute("SELECT id, canonical_key FROM instruments WHERE canonical_key LIKE %s", (prefix + "%",))
+        rows = c.fetchall()
+    out = []
+    for iid, key in rows:
+        tail = str(key)[len(prefix):]
+        if len(tail) == 8 and tail.isdigit():
+            out.append((int(iid), date(int(tail[:4]), int(tail[4:6]), int(tail[6:]))))
+    return sorted(out, key=lambda x: x[1])
+
+
+def _day_ms(d: date) -> int:
+    return int(datetime.combine(d, time(0), IST).timestamp() * 1000)
+
+
+def windows(cons: list[tuple[int, date]], roll_days: int) -> list[tuple[int, int, int, date]]:
+    """(instrument id, from_ms, to_ms, expiry): when each contract is the chart. A contract stops being the front at
+    00:00 IST of (its expiry − roll_days); the next one starts there."""
+    out, start = [], 0
+    for iid, exp in cons:
+        end = _day_ms(exp - timedelta(days=roll_days))
+        if end > start:
+            out.append((iid, start, end, exp))
+            start = end
+    return out
+
+
+def front_minutes(conn, und: dict, lo: int, hi: int) -> dict:
+    """{open_ms: (open, high, low, close)} of the front-month future in [lo, hi), as bench.load_minutes gives a market."""
+    from bots.tradegenome_sentinel.store import instrument_bars
+    out: dict[int, tuple] = {}
+    for iid, a, b, _ in windows(contracts(conn, und["future_prefix"]), int(und.get("roll_days_before_expiry") or 0)):
+        s, e = max(a, lo), min(b, hi)
+        if s >= e:
+            continue
+        with conn.cursor() as c:
+            c.execute("SELECT TIMESTAMPDIFF(SECOND, '1970-01-01 00:00:00', ts_utc) * 1000, open, high, low, close FROM instrument_bars "
+                      "WHERE instrument_id=%s AND granularity='m1' AND ts_utc >= %s AND ts_utc < %s ORDER BY ts_utc",
+                      (iid, instrument_bars._dt(s), instrument_bars._dt(e)))
+            for t, o, h, lw, cl in c.fetchall():
+                out[int(t)] = tuple(Decimal(str(v)) for v in (o, h, lw, cl))
+    return out
+
+
+def front_at(conn, und: dict, ms: int) -> tuple[int, date] | None:
+    """(instrument id, expiry) of the chart's contract at ms (the Story names it)."""
+    for iid, a, b, exp in windows(contracts(conn, und["future_prefix"]), int(und.get("roll_days_before_expiry") or 0)):
+        if a <= ms < b:
+            return iid, exp
+    return None

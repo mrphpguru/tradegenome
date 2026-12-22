@@ -128,7 +128,7 @@ function render() {
     }
     t.appendChild(tb);
     const when = new Date(d.at_ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
-    h.querySelector('[data-pay-asof]').textContent = `${d.underlying} ${num(d.spot, 1)} · prices stored ${when} IST · lot ${d.lot}. A look at today's prices, not a test.`;
+    h.querySelector('[data-pay-asof]').textContent = `${d.underlying} ${num(d.spot, 1)} · prices stored ${when} IST · lot ${d.lot_words ? `${d.size_name} (${d.lot_words})` : d.lot}. A look at today's prices, not a test.`;
     strip(d, legs);
     const side = h.querySelector('[data-pay-side]');
     side.hidden = !d.down;
@@ -144,7 +144,7 @@ function strip(d, legs) {
         set('atm', num(d.atm));
         set('expiry', d.chain_expiry ? new Date(`${d.chain_expiry}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '—');
         set('iv', d.atm_iv ? `${num(d.atm_iv * 100, 1)}%` : '—');
-        set('lot', num(d.lot));
+        set('lot', d.lot_words ? `${d.size_name}: ${d.lot_words}` : num(d.lot));
         set('asof', new Date(d.at_ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) + ' IST');
     }
     document.querySelectorAll('[data-leg-px]').forEach((e) => {

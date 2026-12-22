@@ -28,11 +28,20 @@ def _kind(leg: dict, sg: int) -> str:
         return "CE" if sg == 1 else "PE"
     if k == "signal_opposite":
         return "PE" if sg == 1 else "CE"
+    if k == "signal_future":
+        return "FUT"
     return k
 
 
-def _years(ms: int, expiry: date) -> float:
-    return max(history.expiry_ms(expiry) - ms, 60_000) / YEAR_MS
+def _side(leg: dict, sg: int) -> str:
+    """A signal_future leg trades with the signal: its side as written on an up signal, the other side on a down one."""
+    if leg["kind"] == "signal_future" and sg == -1:
+        return "sell" if leg["side"] == "buy" else "buy"
+    return leg["side"]
+
+
+def _years(ms: int, expiry: date, venue: str = "nse") -> float:
+    return max(history.expiry_ms(expiry, venue) - ms, 60_000) / YEAR_MS
 
 
 def _atm_price(und: dict, snap: history.Snap, t: float) -> float | None:
@@ -46,7 +55,8 @@ def open_legs(position: dict, t_ms: int, sg: int, src, lot: int | None = None) -
     und = catalog.underlying(position.get("underlying") or "")
     if und is None:
         return None, f"unknown underlying {position.get('underlying')!r}"
-    lot = lot or int(und["lot_default"])
+    lot = lot or catalog.per_point(und, position.get("size"))
+    venue = und.get("venue", "nse")
     day = history.ist_day(t_ms)
     listed = src.expiries(day)
     legs, done, kinds = [], [], []
@@ -58,8 +68,9 @@ def open_legs(position: dict, t_ms: int, sg: int, src, lot: int | None = None) -
         snap = src.snapshot(t_ms, exp)
         if snap is None or not snap.chain:
             return None, f"leg {i + 1}: no stored chain for the {exp} expiry at that moment"
-        t = _years(t_ms, exp)
-        sell = lg["side"] == "sell"
+        t = _years(t_ms, exp, venue)
+        side = _side(lg, sg)
+        sell = side == "sell"
         qty = int(lg.get("lots", 1)) * lot
         if kind == "FUT":
             if not snap.future:
@@ -69,7 +80,7 @@ def open_legs(position: dict, t_ms: int, sg: int, src, lot: int | None = None) -
             atm_px = _atm_price(und, snap, t)
             if atm_px is None:
                 return None, f"leg {i + 1}: no underlying price at that moment"
-            k = strikes.resolve(lg.get("strike") or {}, snap.chain, atm_px, int(und["strike_step"]), t, kind,
+            k = strikes.resolve(lg.get("strike") or {}, snap.chain, atm_px, catalog.step(und, snap.chain, atm_px), t, kind,
                                 follow=lg["kind"] in ("signal", "signal_opposite"), done=done, kinds=kinds)
             if k is None:
                 return None, f"leg {i + 1}: no priced strike for {catalog.strike_words(lg.get('strike') or {}, kind)}"
@@ -82,7 +93,7 @@ def open_legs(position: dict, t_ms: int, sg: int, src, lot: int | None = None) -
             iv = pricing.implied(f, k, t, m, kind == "CE") if m else None
         done.append(k)
         kinds.append(kind)
-        legs.append({"n": i + 1, "side": lg["side"], "kind": kind, "strike": k, "expiry": exp.isoformat(), "lots": int(lg.get("lots", 1)),
+        legs.append({"n": i + 1, "side": side, "kind": kind, "strike": k, "expiry": exp.isoformat(), "lots": int(lg.get("lots", 1)),
                      "qty": qty, "entry": round(px, 2), "entry_fill": how, "entry_ms": snap.ms, "iv": iv,
                      **({"atm_ref": round(atm_px, 2), "atm_from": "future" if und.get("atm_from") == "future" and snap.future else "forward"} if kind != "FUT" else {})})
     if not legs:
@@ -196,7 +207,7 @@ def run(position: dict, trade: dict, src, broker: str | None = None, lot: int | 
     t_end = trade.get("exit_ms")
     open_now = t_end is None
     exps = sorted({date.fromisoformat(lg["expiry"]) for lg in legs})
-    last_ms = min([history.expiry_ms(e) for e in exps] + ([int(t_end)] if t_end else []))
+    last_ms = min([history.expiry_ms(e, und.get("venue", "nse")) for e in exps] + ([int(t_end)] if t_end else []))
     moments = sorted({m for e in exps for m in src.times(e, t_in + 1, last_ms)})
     exits = position.get("exits") or []
     ls = position.get("leg_stop") or {}

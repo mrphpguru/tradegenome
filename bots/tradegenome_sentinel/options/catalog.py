@@ -10,7 +10,8 @@ from functools import lru_cache
 from pathlib import Path
 
 CONFIG = Path(__file__).resolve().parents[3] / "config"
-KINDS = ("CE", "PE", "FUT", "signal", "signal_opposite")
+KINDS = ("CE", "PE", "FUT", "signal", "signal_opposite", "signal_future")
+FUTURES = ("FUT", "signal_future")  # signal_future: a future bought on an up signal, sold on a down one (MCX futures, owner 22 Dec 2026)
 SIDES = ("buy", "sell")
 MAX_LEGS = 8
 MONEY_EXITS = ("loss_inr", "profit_inr", "loss_pct_of_premium", "profit_pct_of_premium", "lock_inr", "lock_pct_of_premium")
@@ -42,6 +43,37 @@ def underlying_of_market(market: str) -> dict | None:
     return next((u for u in underlyings()["underlyings"] if u.get("market") == market and u["status"] == "built"), None)
 
 
+def size(und: dict, sid: str | None) -> dict:
+    """A contract size of the underlying (owner 22 Dec 2026, MCX: "price is same for mini and main, only lot size
+    differs"): {id, name, lot_words, per_point}; none named = the main contract. per_point = rupees per 1.00 price move
+    of one lot."""
+    sizes = und.get("sizes") or [{"id": und["id"], "name": und["name"], "lot_words": "", "per_point": und["lot_default"]}]
+    return next((z for z in sizes if z["id"] == sid), sizes[0]) if sid else sizes[0]
+
+
+def per_point(und: dict, sid: str | None = None) -> float:
+    """Rupees per 1.00 move of the main contract's price, for one lot of the position's size (the qty a lot stands for)."""
+    v = float(size(und, sid)["per_point"])
+    return int(v) if v.is_integer() else v
+
+
+def step(und: dict, chain: dict, near: float) -> int:
+    """The strike step: the library's, else the most common gap between listed strikes near `near` (strike_step null:
+    MCX steps follow the price level, so the stored chain says it)."""
+    if und.get("strike_step"):
+        return int(und["strike_step"])
+    ks = sorted(k for k, q in chain.items() if q)
+    if len(ks) < 2:
+        return 1
+    ks = sorted(ks, key=lambda k: abs(k - near))[:12]
+    ks.sort()
+    gaps = [round(b - a, 6) for a, b in zip(ks, ks[1:]) if b > a]
+    if not gaps:
+        return 1
+    best = max(set(gaps), key=lambda g: (gaps.count(g), -g))
+    return int(best) if float(best).is_integer() else best
+
+
 def _rule(group: str, rid: str) -> dict | None:
     return next((r for r in rules()[group] if r["id"] == rid), None)
 
@@ -71,6 +103,12 @@ def errors(position: dict | None, market: str | None = None) -> list[str]:
         out.append(f"underlying {position.get('underlying')!r} is not a built underlying")
     elif market is not None and u["market"] != market:
         out.append(f"underlying {u['id']} does not belong to market {market}")
+    sid = position.get("size")
+    if sid is not None and u is not None and sid not in [z["id"] for z in (u.get("sizes") or [])]:
+        out.append(f"size {sid!r} is not a contract size of {u['name']}")
+    elif sid is not None and u is not None and not size(u, sid).get("options", True) and \
+            any(lg.get("kind") not in FUTURES for lg in position.get("legs") or []):
+        out.append(f"{size(u, sid)['name']} has no options on the exchange: futures legs only")
     legs = position.get("legs") or []
     if not 1 <= len(legs) <= MAX_LEGS:
         out.append(f"a position needs 1 to {MAX_LEGS} legs")
@@ -90,7 +128,7 @@ def errors(position: dict | None, market: str | None = None) -> list[str]:
             out.append(f"leg {i}: expiry {er['param']['key']} out of range")
         elif u is not None and er["id"] not in u["expiry_kinds"]:
             out.append(f"leg {i}: {u['name']} has no {er['name'].lower()}")
-        if lg.get("kind") == "FUT":
+        if lg.get("kind") in FUTURES:
             continue
         st = lg.get("strike") or {}
         sr = _rule("strikes", st.get("rule", ""))
@@ -102,7 +140,7 @@ def errors(position: dict | None, market: str | None = None) -> list[str]:
                 out.append(f"leg {i}: strike {spec['key']} out of range")
         if sr["id"] == "from_leg":
             ref = st.get("leg", 1)
-            if not isinstance(ref, int) or not 1 <= ref < i or (legs[ref - 1].get("kind") == "FUT"):
+            if not isinstance(ref, int) or not 1 <= ref < i or (legs[ref - 1].get("kind") in FUTURES):
                 out.append(f"leg {i}: 'points from leg' must name an earlier option leg")
     ex_ = position.get("exits") or []
     for j, x in enumerate(ex_, 1):
@@ -129,7 +167,7 @@ def errors(position: dict | None, market: str | None = None) -> list[str]:
         if isinstance(p_, bool) or not isinstance(p_, (int, float)) or not 0 < p_ <= 500 or \
                 not isinstance(ls.get("others_to_cost", False), bool) or set(ls) - {"pct", "others_to_cost"}:
             out.append("leg_stop: pct must be above 0 and at most 500 (others_to_cost true or false)")
-        elif all(lg.get("kind") == "FUT" for lg in legs):
+        elif all(lg.get("kind") in FUTURES for lg in legs):
             out.append("leg_stop: a stop on each leg needs an option leg")
     if position.get("prices", "intraday") not in [p["id"] for p in rules()["prices"]]:
         out.append(f"prices {position.get('prices')!r} is not intraday or daily_close")
@@ -181,7 +219,8 @@ def expiry_words(ex: dict) -> str:
 
 def kind_words(kind: str) -> str:
     return {"CE": "call", "PE": "put", "FUT": "future", "signal": "call on an up signal, put on a down signal",
-            "signal_opposite": "put on an up signal, call on a down signal"}.get(kind, kind)
+            "signal_opposite": "put on an up signal, call on a down signal",
+            "signal_future": "future, bought on an up signal and sold on a down signal"}.get(kind, kind)
 
 
 def leg_words(lg: dict) -> str:
@@ -191,6 +230,8 @@ def leg_words(lg: dict) -> str:
     when = expiry_words(lg.get("expiry") or {}).replace(" expiry", "")
     if lg["kind"] == "FUT":
         return f"{n} {when} future"
+    if lg["kind"] == "signal_future":
+        return f"{lots} lot{'s' if lots != 1 else ''} of {when} future, bought on an up signal and sold on a down signal"
     if lg["kind"] in ("signal", "signal_opposite"):
         return f"{n} {when} option ({kind_words(lg['kind'])}) at {strike_words(lg.get('strike') or {}, lg['kind'])}"
     return f"{n} {when} {kind_words(lg['kind'])} at {strike_words(lg.get('strike') or {}, lg['kind'])}"
@@ -203,7 +244,9 @@ def words(position: dict | None) -> str:
     u = underlying(position.get("underlying", ""))
     legs = "; ".join(f"leg {i}: {leg_words(lg)}" for i, lg in enumerate(position.get("legs") or [], 1))
     px = next((p["words"] for p in rules()["prices"] if p["id"] == position.get("prices")), "")
-    return f"Trade {u['name'] if u else (position.get('underlying') or '')} options ({legs})." + (f" {px}" if px else "")
+    z = size(u, position.get("size")) if u and u.get("sizes") else None
+    what = (z["name"] + (f" ({z['lot_words']} a lot)" if z.get("lot_words") else "")) if z else (u['name'] if u else (position.get('underlying') or ''))
+    return f"Trade {what} options ({legs})." + (f" {px}" if px else "")
 
 
 def exit_words(position: dict | None) -> list[str]:

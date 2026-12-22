@@ -1380,7 +1380,8 @@ def pass_irpaper(m: store.Market, state: dict, s: dict, now: datetime, root: Pat
                 levels, names = [], []
             fire(m, "irpaper", f"TradeGenome · {m.label} {side} · {ir['name']} (paper) {step}", irpaper.text(step, x, e, m.label), None, root,
                  push=int(now.timestamp() * 1000) - int(at or 0) <= 15 * 60_000, settings=s, now=now,
-                 where=mark(m, int(at or x["conf_ms"]), None, levels, names), irpaper_key=f"v{vid}|{x['conf_ms']}", event=step,
+                 where=mark(m, int(at or x["conf_ms"]), None, levels, names) if m.port else None,  # MCX: no chart viewer
+                 irpaper_key=f"v{vid}|{x['conf_ms']}", event=step,
                  card={"id": f"irpaper|v{vid}|{x['conf_ms']}", "head": f"🧩 {m.label} · {ir['name']} · paper",
                        "step": {"ready": "Order placed (paper)", "entered": "IN THE TRADE (paper)", "result": "Result"}[step],
                        "ready": step == "ready", "after": step in ("entered", "result"), "end": "done" if step == "result" else None})
@@ -1388,9 +1389,45 @@ def pass_irpaper(m: store.Market, state: dict, s: dict, now: datetime, root: Pat
     return out
 
 
+def rule_markets() -> dict[str, store.Market]:
+    """Markets only builder rules trade, with no Sentinel chart (MCX, owner 22 Dec 2026): the option underlyings whose
+    chart is their own front-month future. The loop runs their paper rules only (no price alerts, trades or engines)."""
+    from bots.tradegenome_sentinel.options import catalog
+    return {u["market"]: store.Market(u["market"], f"MCX {u['name']}", u["future_prefix"], 0, 2)
+            for u in catalog.underlyings()["underlyings"] if u.get("future_prefix") and u["status"] == "built" and u.get("market")}
+
+
+def pass_rule_market(m: store.Market, state: dict, now: datetime, root: Path = store.ROOT) -> dict:
+    """One rule-only market: its block rules on paper (irpaper), nothing else."""
+    if not any(ir_eval_market(r) == m.key for r in irpaper_rows()):
+        return state
+    s = store.load(m, root)["settings"]
+    try:
+        pass_irpaper(m, state, s, now, root)
+        state.setdefault("irpaper", {})["error"] = None
+    except Exception as e:  # paper only: its problem never stops the other alerts
+        err = f"Block-rule paper pass failed: {type(e).__name__}: {e}"[:200]
+        if (state.get("irpaper") or {}).get("error") != err:
+            log(err, m.key, traceback.format_exc(limit=3))
+        state.setdefault("irpaper", {})["error"] = err
+    return state
+
+
+def irpaper_rows() -> list[dict]:
+    from bots.tradegenome_sentinel.alerts import irpaper
+    return irpaper.stages()
+
+
+def ir_eval_market(row: dict) -> str:
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    return ir_eval.MARKET.get(row["market"], row["market"])
+
+
 def loop() -> None:
     from bots.tradegenome_sentinel.live.feed import http_get
     states = {k: store.load_state(m) or initial_state(m) for k, m in store.MARKETS.items()}
+    rules = rule_markets()
+    rstates = {k: store.load_state(m) or {} for k, m in rules.items()}
     for k, m in store.MARKETS.items():
         store.save_state(m, states[k])
     log(f"alerts up: {', '.join(m.label for m in store.MARKETS.values())}; telegram "
@@ -1401,6 +1438,12 @@ def loop() -> None:
                 states[k] = pass_market(m, states[k], datetime.now(UTC), http_get)
                 store.save_state(m, states[k])
             except Exception:  # one market's problem never stops the other or the loop
+                log("pass failed", k, traceback.format_exc(limit=3))
+        for k, m in rules.items():
+            try:
+                rstates[k] = pass_rule_market(m, rstates[k], datetime.now(UTC))
+                store.save_state(m, rstates[k])
+            except Exception:  # noqa: BLE001
                 log("pass failed", k, traceback.format_exc(limit=3))
         time.sleep(POLL_SECONDS)
 

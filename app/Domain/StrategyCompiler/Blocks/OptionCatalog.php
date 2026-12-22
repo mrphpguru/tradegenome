@@ -11,7 +11,10 @@ namespace App\Domain\StrategyCompiler\Blocks;
  */
 class OptionCatalog
 {
-    public const KINDS = ['CE', 'PE', 'FUT', 'signal', 'signal_opposite'];
+    public const KINDS = ['CE', 'PE', 'FUT', 'signal', 'signal_opposite', 'signal_future'];
+
+    /** signal_future: a future bought on an up signal, sold on a down one (MCX futures, owner 22 Dec 2026). */
+    public const FUTURES = ['FUT', 'signal_future'];
 
     public const MAX_LEGS = 8;
 
@@ -46,6 +49,28 @@ class OptionCatalog
         }
 
         return null;
+    }
+
+    /**
+     * A contract size of the underlying (owner 22 Dec 2026, MCX: "price is same for mini and main, only lot size differs"):
+     * {id, name, lot_words, per_point}; none named = the main contract. Python options/catalog.size is the same.
+     */
+    public static function size(array $u, ?string $sid): array
+    {
+        $sizes = $u['sizes'] ?? [['id' => $u['id'], 'name' => $u['name'], 'lot_words' => '', 'per_point' => $u['lot_default']]];
+        foreach ($sid !== null ? $sizes : [] as $z) {
+            if ($z['id'] === $sid) {
+                return $z;
+            }
+        }
+
+        return $sizes[0];
+    }
+
+    /** An expiry rule the underlying lists, else its first kind (MCX lists monthly only: a template's "this week" becomes "this month"). */
+    public static function fitExpiry(array $u, array $ex): array
+    {
+        return in_array($ex['rule'] ?? null, $u['expiry_kinds'], true) ? $ex : ['rule' => $u['expiry_kinds'][0], 'n' => 0];
     }
 
     public static function underlyingOfMarket(?string $market): ?array
@@ -126,6 +151,13 @@ class OptionCatalog
         } elseif ($market !== null && $u['market'] !== $market) {
             $out[] = "underlying {$u['id']} does not belong to market {$market}";
         }
+        $sid = $position['size'] ?? null;
+        if ($sid !== null && $u !== null && ! in_array($sid, array_column($u['sizes'] ?? [], 'id'), true)) {
+            $out[] = "size '{$sid}' is not a contract size of {$u['name']}";
+        } elseif ($sid !== null && $u !== null && ! (self::size($u, $sid)['options'] ?? true)
+            && array_filter((array) ($position['legs'] ?? []), fn ($lg) => ! in_array($lg['kind'] ?? null, self::FUTURES, true)) !== []) {
+            $out[] = self::size($u, $sid)['name'].' has no options on the exchange: futures legs only';
+        }
         $legs = array_values((array) ($position['legs'] ?? []));
         if (count($legs) < 1 || count($legs) > self::MAX_LEGS) {
             $out[] = 'a position needs 1 to '.self::MAX_LEGS.' legs';
@@ -151,7 +183,7 @@ class OptionCatalog
             } elseif ($u !== null && ! in_array($er['id'], $u['expiry_kinds'], true)) {
                 $out[] = "leg {$i}: {$u['name']} has no ".strtolower($er['name']);
             }
-            if (($lg['kind'] ?? null) === 'FUT') {
+            if (in_array($lg['kind'] ?? null, self::FUTURES, true)) {
                 continue;
             }
             $st = (array) ($lg['strike'] ?? []);
@@ -168,7 +200,7 @@ class OptionCatalog
             }
             if ($sr['id'] === 'from_leg') {
                 $ref = $st['leg'] ?? 1;
-                if (! is_int($ref) || $ref < 1 || $ref >= $i || (($legs[$ref - 1]['kind'] ?? null) === 'FUT')) {
+                if (! is_int($ref) || $ref < 1 || $ref >= $i || in_array($legs[$ref - 1]['kind'] ?? null, self::FUTURES, true)) {
                     $out[] = "leg {$i}: 'points from leg' must name an earlier option leg";
                 }
             }
@@ -208,7 +240,7 @@ class OptionCatalog
             if (! (is_int($p) || is_float($p)) || $p <= 0 || $p > 500 || ! is_bool($ls['others_to_cost'] ?? false)
                 || array_diff(array_keys($ls), ['pct', 'others_to_cost']) !== []) {
                 $out[] = 'leg_stop: pct must be above 0 and at most 500 (others_to_cost true or false)';
-            } elseif (array_filter($legs, fn ($lg) => ($lg['kind'] ?? null) !== 'FUT') === []) {
+            } elseif (array_filter($legs, fn ($lg) => ! in_array($lg['kind'] ?? null, self::FUTURES, true)) === []) {
                 $out[] = 'leg_stop: a stop on each leg needs an option leg';
             }
         }
@@ -272,7 +304,8 @@ class OptionCatalog
     public static function kindWords(string $kind): string
     {
         return ['CE' => 'call', 'PE' => 'put', 'FUT' => 'future', 'signal' => 'call on an up signal, put on a down signal',
-            'signal_opposite' => 'put on an up signal, call on a down signal'][$kind] ?? $kind;
+            'signal_opposite' => 'put on an up signal, call on a down signal',
+            'signal_future' => 'future, bought on an up signal and sold on a down signal'][$kind] ?? $kind;
     }
 
     public static function legWords(array $lg): string
@@ -283,6 +316,9 @@ class OptionCatalog
         $kind = (string) ($lg['kind'] ?? '');
         if ($kind === 'FUT') {
             return "{$n} {$when} future";
+        }
+        if ($kind === 'signal_future') {
+            return "{$lots} lot".($lots !== 1 ? 's' : '')." of {$when} future, bought on an up signal and sold on a down signal";
         }
         $at = self::strikeWords((array) ($lg['strike'] ?? []), $kind);
         if (in_array($kind, ['signal', 'signal_opposite'], true)) {
@@ -308,7 +344,10 @@ class OptionCatalog
             $px = $p['id'] === ($position['prices'] ?? null) ? $p['words'] : $px;
         }
 
-        return 'Trade '.($u['name'] ?? ($position['underlying'] ?? '')).' options ('.implode('; ', $legs).').'.($px !== '' ? ' '.$px : '');
+        $z = $u !== null && ($u['sizes'] ?? []) !== [] ? self::size($u, $position['size'] ?? null) : null;
+        $what = $z !== null ? $z['name'].(($z['lot_words'] ?? '') !== '' ? ' ('.$z['lot_words'].' a lot)' : '') : ($u['name'] ?? ($position['underlying'] ?? ''));
+
+        return 'Trade '.$what.' options ('.implode('; ', $legs).').'.($px !== '' ? ' '.$px : '');
     }
 
     /** @return list<string> "Out when the whole position loses ₹3,000." */

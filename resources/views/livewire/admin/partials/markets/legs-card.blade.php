@@ -4,7 +4,7 @@
     $trade = \App\Livewire\Admin\StrategyBuilder::tradeOf($ir) ?? 'options';
     $legs = $ir['position']['legs'] ?? [];
     $field = 'min-h-9 rounded-lg border border-slate-200 bg-white px-2 py-1 text-sm text-slate-900 focus:border-primary-500 focus:ring-primary-500';
-    $kinds = ['CE' => 'CE', 'PE' => 'PE', 'FUT' => 'FUT', 'signal' => 'With signal', 'signal_opposite' => 'Against signal'];
+    $kinds = ['CE' => 'CE', 'PE' => 'PE', 'FUT' => 'FUT', 'signal' => 'With signal', 'signal_opposite' => 'Against signal', 'signal_future' => 'FUT with signal'];
     $expiries = [];
     foreach ($expiryRules as $r) {
         if (in_array($r['id'], $optionsUnderlying['expiry_kinds'] ?? [], true)) {
@@ -40,7 +40,7 @@
                             $base = "ir.position.legs.$i";
                             $sr = collect($strikeRules)->firstWhere('id', $lg['strike']['rule'] ?? null);
                             $spec = $sr['param'] ?? null;
-                            $isFut = ($lg['kind'] ?? '') === 'FUT';
+                            $isFut = in_array($lg['kind'] ?? '', \App\Domain\StrategyCompiler\Blocks\OptionCatalog::FUTURES, true);
                         @endphp
                         <li class="tg-tleg" wire:key="tleg-{{ $i }}-{{ count($legs) }}">
                             <button type="button" wire:click="flipLeg({{ $i }})" @class(['tg-bs', 'is-sell' => $lg['side'] === 'sell']) aria-label="Leg {{ $i + 1 }}: {{ $lg['side'] === 'buy' ? 'buy' : 'sell' }}, tap to switch">{{ $lg['side'] === 'buy' ? 'B' : 'S' }}</button>

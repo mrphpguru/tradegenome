@@ -59,8 +59,23 @@
                     @if ($pickTrade !== '')<p class="text-xs text-slate-500">{{ $packTrades[$pickTrade]['words'] }}</p>@endif
                 </div>
 
+                @php $sizes = $this->sizes(); @endphp
+                @if ($sizes !== [])
+                    <div class="space-y-2">
+                        <p class="{{ $step }}" id="mk-size">4 · Contract size</p>
+                        <div class="flex flex-wrap gap-2" role="group" aria-labelledby="mk-size">
+                            @foreach ($sizes as $z)
+                                <button type="button" class="tg-bpick" wire:click="chooseSize('{{ $z['id'] }}')" aria-pressed="{{ $pickSize === $z['id'] ? 'true' : 'false' }}">
+                                    {{ $z['name'] }} <span class="ml-1 text-xs font-normal text-slate-500">{{ $z['lot_words'] }}</span>
+                                </button>
+                            @endforeach
+                        </div>
+                        <p class="text-xs text-slate-500">Every size is priced from the main contract's chart and option chain; only the lot changes the rupees.@if ($pickTrade !== 'futures') Sizes with no options on MCX show under Futures.@endif</p>
+                    </div>
+                @endif
+
                 <div class="space-y-2">
-                    <p class="{{ $step }}" id="mk-tf">4 · Chart timeframe</p>
+                    <p class="{{ $step }}" id="mk-tf">{{ $sizes !== [] ? 5 : 4 }} · Chart timeframe</p>
                     <div class="tg-bseg" role="group" aria-labelledby="mk-tf">
                         @foreach ($packTfs as $tf)
                             <button type="button" wire:click="chooseTf('{{ $tf }}')" aria-pressed="{{ $pickTf === $tf ? 'true' : 'false' }}" class="font-mono">{{ strtoupper($tf) }}</button>

@@ -4,4 +4,5 @@
 // rule rewrote the tracked storage/bot-sentinel/strategy-ir exports.
 $_ENV['LARAVEL_STORAGE_PATH'] = getenv('LARAVEL_STORAGE_PATH') ?: exit("LARAVEL_STORAGE_PATH missing\n");
 $_SERVER['LARAVEL_STORAGE_PATH'] = $_ENV['LARAVEL_STORAGE_PATH'];
-require __DIR__.'/../../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php';
+// `return`: the framework router answers false for a file in public/ (CSS, JS), and only the router's own return makes php -S serve it
+return require __DIR__.'/../../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php';

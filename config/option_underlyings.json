@@ -1,16 +1,246 @@
 {
- "version": "opt-1",
- "about": "THE option underlyings library (SC-1 R19 library first, owner 20 Dec 2026; multi-leg plan, mockup 119). One entry per underlying a rule's legs may trade: which chain holds its options, the strike step, which expiry kinds it lists and the price used as ATM. Lot sizes and expiry dates are NOT here: they stay with their owners (Laravel instruments + trading_calendar, Sentinel options/kotak_chain.expiries); lot_default is only the fallback when no instrument row answers. Read by bots/tradegenome_sentinel/options/catalog.py and App\\Domain\\StrategyCompiler\\Blocks\\OptionCatalog (same answers, cross-language test). A missing underlying is added HERE first, then used. status: built | planned.",
+ "version": "opt-2",
+ "about": "THE option underlyings library (SC-1 R19 library first, owner 20 Dec 2026; multi-leg plan, mockup 119). One entry per underlying a rule's legs may trade: which chain holds its options, the strike step, which expiry kinds it lists and the price used as ATM. Expiry dates are NOT here: they come from the stored chain. lot_default = rupees per 1.00 price move of ONE lot of the main contract (NIFTY 65 units; MCX Gold 100 because its price is per 10 g and its lot is 1 kg). sizes (MCX, owner 22 Dec 2026: 'price is same for mini and main, only lot size differs'): every contract size priced from the main contract's chain, each with its own rupees per 1.00 move of the MAIN contract's price (per_point: Gold petal 1 g quoted per 1 g = 0.1, Gold guinea 8 g per 8 g = 0.8; owner 22 Dec 2026 'gold has many, consider all') and lot words; options false = the exchange lists futures only for that size (it can trade futures and hybrid future legs, never option legs); a rule's position.size picks one (none = the main). strike_step null = the step is read from the stored chain (the most common gap near the money). venue picks the session calendar (expiry moment, day end); future_prefix + roll_days_before_expiry give the chart's front-month future (options/series.py). Read by bots/tradegenome_sentinel/options/catalog.py and App\\Domain\\StrategyCompiler\\Blocks\\OptionCatalog (same answers, cross-language test). A missing underlying is added HERE first, then used. status: built | planned.",
  "underlyings": [
-  {"id": "nifty", "market": "nifty", "name": "NIFTY 50", "exchange": "NSE", "charges_segment": "nse_index_option", "futures_charges_segment": "nse_index_future", "chain": "NIFTY",
-   "strike_step": 50, "atm_from": "future", "expiry_kinds": ["week", "month", "quarter"], "lot_default": 65, "status": "built"},
-  {"id": "banknifty", "market": null, "name": "BANK NIFTY", "exchange": "NSE", "charges_segment": "nse_index_option", "futures_charges_segment": "nse_index_future", "chain": "BANKNIFTY",
-   "strike_step": 100, "atm_from": "future", "expiry_kinds": ["month", "quarter"], "lot_default": 30, "status": "planned"},
-  {"id": "sensex", "market": null, "name": "SENSEX", "exchange": "BSE", "charges_segment": "bse_index_option", "chain": "SENSEX",
-   "strike_step": 100, "atm_from": "future", "expiry_kinds": ["week", "month"], "lot_default": 20, "status": "planned"},
-  {"id": "mcx_gold", "market": null, "name": "MCX Gold", "exchange": "MCX", "charges_segment": "mcx_options", "chain": "GOLD",
-   "strike_step": 100, "atm_from": "future", "expiry_kinds": ["month"], "lot_default": 1, "status": "planned"},
-  {"id": "mcx_crude", "market": null, "name": "MCX Crude oil", "exchange": "MCX", "charges_segment": "mcx_options", "chain": "CRUDEOIL",
-   "strike_step": 50, "atm_from": "future", "expiry_kinds": ["month"], "lot_default": 100, "status": "planned"}
+  {
+   "id": "nifty",
+   "market": "nifty",
+   "name": "NIFTY 50",
+   "exchange": "NSE",
+   "charges_segment": "nse_index_option",
+   "futures_charges_segment": "nse_index_future",
+   "chain": "NIFTY",
+   "strike_step": 50,
+   "atm_from": "future",
+   "expiry_kinds": [
+    "week",
+    "month",
+    "quarter"
+   ],
+   "lot_default": 65,
+   "status": "built",
+   "venue": "nse"
+  },
+  {
+   "id": "banknifty",
+   "market": null,
+   "name": "BANK NIFTY",
+   "exchange": "NSE",
+   "charges_segment": "nse_index_option",
+   "futures_charges_segment": "nse_index_future",
+   "chain": "BANKNIFTY",
+   "strike_step": 100,
+   "atm_from": "future",
+   "expiry_kinds": [
+    "month",
+    "quarter"
+   ],
+   "lot_default": 30,
+   "status": "planned",
+   "venue": "nse"
+  },
+  {
+   "id": "sensex",
+   "market": null,
+   "name": "SENSEX",
+   "exchange": "BSE",
+   "charges_segment": "bse_index_option",
+   "chain": "SENSEX",
+   "strike_step": 100,
+   "atm_from": "future",
+   "expiry_kinds": [
+    "week",
+    "month"
+   ],
+   "lot_default": 20,
+   "status": "planned",
+   "venue": "bse"
+  },
+  {
+   "id": "mcx_crude",
+   "market": "mcx_crude",
+   "name": "Crude oil",
+   "exchange": "MCX",
+   "venue": "mcx",
+   "charges_segment": "mcx_option",
+   "futures_charges_segment": "mcx_future",
+   "chain": "CRUDEOIL",
+   "strike_step": null,
+   "atm_from": "future",
+   "expiry_kinds": [
+    "month"
+   ],
+   "lot_default": 100,
+   "price_unit": "barrel",
+   "future_prefix": "MCX:CRUDEOIL:FUT:",
+   "roll_days_before_expiry": 3,
+   "sizes": [
+    {
+     "id": "CRUDEOIL",
+     "name": "Crude oil",
+     "lot_words": "100 barrels",
+     "per_point": 100,
+     "options": true
+    },
+    {
+     "id": "CRUDEOILM",
+     "name": "Crude oil mini",
+     "lot_words": "10 barrels",
+     "per_point": 10,
+     "options": true
+    }
+   ],
+   "status": "built"
+  },
+  {
+   "id": "mcx_natgas",
+   "market": "mcx_natgas",
+   "name": "Natural gas",
+   "exchange": "MCX",
+   "venue": "mcx",
+   "charges_segment": "mcx_option",
+   "futures_charges_segment": "mcx_future",
+   "chain": "NATURALGAS",
+   "strike_step": null,
+   "atm_from": "future",
+   "expiry_kinds": [
+    "month"
+   ],
+   "lot_default": 1250,
+   "price_unit": "MMBtu",
+   "future_prefix": "MCX:NATURALGAS:FUT:",
+   "roll_days_before_expiry": 3,
+   "sizes": [
+    {
+     "id": "NATURALGAS",
+     "name": "Natural gas",
+     "lot_words": "1,250 MMBtu",
+     "per_point": 1250,
+     "options": true
+    },
+    {
+     "id": "NATGASMINI",
+     "name": "Natural gas mini",
+     "lot_words": "250 MMBtu",
+     "per_point": 250,
+     "options": true
+    },
+    {
+     "id": "NATGASLITE",
+     "name": "Natural gas lite",
+     "lot_words": "500 MMBtu",
+     "per_point": 500,
+     "options": false
+    }
+   ],
+   "status": "built"
+  },
+  {
+   "id": "mcx_gold",
+   "market": "mcx_gold",
+   "name": "Gold",
+   "exchange": "MCX",
+   "venue": "mcx",
+   "charges_segment": "mcx_option",
+   "futures_charges_segment": "mcx_future",
+   "chain": "GOLD",
+   "strike_step": null,
+   "atm_from": "future",
+   "expiry_kinds": [
+    "month"
+   ],
+   "lot_default": 100,
+   "price_unit": "10 g",
+   "future_prefix": "MCX:GOLD:FUT:",
+   "roll_days_before_expiry": 10,
+   "sizes": [
+    {
+     "id": "GOLD",
+     "name": "Gold",
+     "lot_words": "1 kg, price per 10 g",
+     "per_point": 100,
+     "options": true
+    },
+    {
+     "id": "GOLDM",
+     "name": "Gold mini",
+     "lot_words": "100 g, price per 10 g",
+     "per_point": 10,
+     "options": true
+    },
+    {
+     "id": "GOLDTEN",
+     "name": "Gold ten",
+     "lot_words": "10 g, price per 10 g",
+     "per_point": 1,
+     "options": false
+    },
+    {
+     "id": "GOLDGUINEA",
+     "name": "Gold guinea",
+     "lot_words": "8 g, price per 8 g",
+     "per_point": 0.8,
+     "options": false
+    },
+    {
+     "id": "GOLDPETAL",
+     "name": "Gold petal",
+     "lot_words": "1 g, price per 1 g",
+     "per_point": 0.1,
+     "options": false
+    }
+   ],
+   "status": "built"
+  },
+  {
+   "id": "mcx_silver",
+   "market": "mcx_silver",
+   "name": "Silver",
+   "exchange": "MCX",
+   "venue": "mcx",
+   "charges_segment": "mcx_option",
+   "futures_charges_segment": "mcx_future",
+   "chain": "SILVER",
+   "strike_step": null,
+   "atm_from": "future",
+   "expiry_kinds": [
+    "month"
+   ],
+   "lot_default": 30,
+   "price_unit": "kg",
+   "future_prefix": "MCX:SILVER:FUT:",
+   "roll_days_before_expiry": 10,
+   "sizes": [
+    {
+     "id": "SILVER",
+     "name": "Silver",
+     "lot_words": "30 kg",
+     "per_point": 30,
+     "options": true
+    },
+    {
+     "id": "SILVERM",
+     "name": "Silver mini",
+     "lot_words": "5 kg",
+     "per_point": 5,
+     "options": true
+    },
+    {
+     "id": "SILVERMIC",
+     "name": "Silver micro",
+     "lot_words": "1 kg",
+     "per_point": 1,
+     "options": false
+    },
+    {
+     "id": "SILVER100",
+     "name": "Silver 100",
+     "lot_words": "100 g, price per kg",
+     "per_point": 0.1,
+     "options": false
+    }
+   ],
+   "status": "built"
+  }
  ]
 }

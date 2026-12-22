@@ -5,12 +5,14 @@
     $trade = \App\Livewire\Admin\StrategyBuilder::tradeOf($ir) ?? 'options';
     $legs = $ir['position']['legs'] ?? [];
     $pack = $here['pack']['id'] ?? 'nse';
+    $size = $optionsUnderlying ? \App\Domain\StrategyCompiler\Blocks\OptionCatalog::size($optionsUnderlying, $ir['position']['size'] ?? null) : null;
 @endphp
 <div class="space-y-4">
     <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
             <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary-600">Step 2 of 5 · What you trade</p>
-            <h1 class="mt-1 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">{{ $here['asset']['name'] ?? '' }} {{ $trade === 'hybrid' ? 'hybrid: future + options' : 'options' }}</h1>
+            <h1 class="mt-1 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">{{ $size['name'] ?? ($here['asset']['name'] ?? '') }} {{ $trade === 'hybrid' ? 'hybrid: future + options' : 'options' }}</h1>
+            @if ($size && ($size['lot_words'] ?? '') !== '')<p class="mt-1 text-sm text-slate-500">One lot = {{ $size['lot_words'] }}. Priced from the main contract's option chain.</p>@endif
         </div>
         <button type="button" class="{{ $btn }}" wire:click="changeMarket" wire:confirm="If you pick another market, the option legs start again.">Change market</button>
     </div>

@@ -18,7 +18,11 @@
     "ng",
     "btc",
     "eth",
-    "nifty"
+    "nifty",
+    "mcx_crude",
+    "mcx_natgas",
+    "mcx_gold",
+    "mcx_silver"
   ],
   "outputs_note": "A setup step's outputs are referenced by later blocks as '<step id>.<output>', e.g. 't.high'. 'far' is the window extreme in the trade direction, 'near' the other one. 'candle' is the candle that completed the step (the signal candle when it is the last candle-making step).",
   "blocks": {

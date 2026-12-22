@@ -7,7 +7,7 @@
     $legs = $pos['legs'] ?? [];
     $isOptions = ($pos['instrument'] ?? null) === 'options';
     $field = 'min-h-9 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus:border-primary-500 focus:ring-primary-500';
-    $kinds = ['CE' => 'Call', 'PE' => 'Put', 'FUT' => 'Future', 'signal' => 'With the signal', 'signal_opposite' => 'Against the signal'];
+    $kinds = ['CE' => 'Call', 'PE' => 'Put', 'FUT' => 'Future', 'signal' => 'With the signal', 'signal_opposite' => 'Against the signal', 'signal_future' => 'Future with the signal'];
     $exitNames = ['loss_inr' => 'Loss reaches ₹', 'profit_inr' => 'Profit reaches ₹', 'loss_pct_of_premium' => 'Loss reaches % of premium', 'profit_pct_of_premium' => 'Profit reaches % of premium'];
     $tag = 'inline-flex items-center rounded-md border border-dashed border-slate-300 px-1.5 py-0.5 text-[11px] text-slate-500';
 @endphp

@@ -25,6 +25,11 @@ final class QueueTestRun
         'ng' => ['Natural gas', 'cl'],
         // owner 15 Dec 2026: NIFTY on our own data, private (never on the public lab until he decides at launch)
         'nifty' => ['NIFTY 50 (private)', null],
+        // owner 22 Dec 2026: MCX on our own data (the main contract's front-month future + its option chain), private
+        'mcx_crude' => ['MCX Crude oil (private)', null],
+        'mcx_natgas' => ['MCX Natural gas (private)', null],
+        'mcx_gold' => ['MCX Gold (private)', null],
+        'mcx_silver' => ['MCX Silver (private)', null],
     ];
 
     public const PERIODS = [

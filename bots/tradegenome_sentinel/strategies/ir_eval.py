@@ -1452,8 +1452,11 @@ def _legs_story(out: dict, ir: dict, x: dict, p: dict, tfm: int, tz, f: dict) ->
     from bots.tradegenome_sentinel.options import catalog
     pos = ir.get("position") or {}
     name = (catalog.template(pos.get("template") or "") or {}).get("name") or "Options"
-    und = (catalog.underlying(pos.get("underlying") or "") or {}).get("name") or ir.get("market", "").upper()
-    idx = und.split()[0]
+    u_ = catalog.underlying(pos.get("underlying") or "") or {}
+    und = u_.get("name") or ir.get("market", "").upper()
+    fut_chart = bool(u_.get("future_prefix"))  # MCX: the chart is the front-month future itself, there is no index
+    idx = und if fut_chart else und.split()[0]
+    chart_w = f"{idx} future (chart)" if fut_chart else f"{idx} index"
     city = ir["tz"].split("/")[-1].replace("_", " ")
     out["head"] = f"{name} · {ir['name']}"
 
@@ -1491,7 +1494,7 @@ def _legs_story(out: dict, ir: dict, x: dict, p: dict, tfm: int, tz, f: dict) ->
     s_in = spot(t_in)
     if ref:
         src_w = f"{idx} future" if ref.get("atm_from") == "future" else "the options' own forward price"
-        text += f" At-the-money was picked from the {src_w} ({ref['atm_ref']:,.0f} → {ref['strike']:,.0f})" + (f" while the {idx} index was at {s_in:,.1f}." if s_in else ".")
+        text += f" At-the-money was picked from the {src_w} ({ref['atm_ref']:,.0f} → {ref['strike']:,.0f})" + (f" while the {chart_w} was at {s_in:,.1f}." if s_in else ".")
     out["steps"].append({"ms": t_in, "tf": f"{tfm}M", "step": "In the trade", "text": text})
     if s_in:
         out["levels"].append({"kind": "entry", "price": s_in, "from_ms": t_in, "to_ms": p.get("exit_ms") or out["frame"]["to_ms"],

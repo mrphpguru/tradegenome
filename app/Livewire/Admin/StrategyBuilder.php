@@ -72,6 +72,9 @@ class StrategyBuilder extends Component
 
     public string $pickName = '';
 
+    /** MCX contract size (owner 22 Dec 2026: "gold has many, consider all"): GOLD, GOLDM, GOLDPETAL …; '' = no sizes. */
+    public string $pickSize = '';
+
     /** Step 4 "Count money on" (owner 21 Dec 2026): inr (whole trade in ₹, the default), pct (% of premium), pts (chart points). */
     public string $money = 'inr';
 
@@ -116,6 +119,8 @@ class StrategyBuilder extends Component
             $this->pickTrade = $this->tradeOf($this->ir) ?? ($chart[0] ?? $of['asset']['trades'][0]);
             $this->pickTrade = in_array($this->pickTrade, $of['asset']['trades'], true) ? $this->pickTrade : $of['asset']['trades'][0];
             $this->pickTf = in_array($this->ir['tf'] ?? '', MarketPacks::timeframes(), true) ? $this->ir['tf'] : MarketPacks::defaultTf();
+            $this->pickSize = (string) ($this->ir['position']['size'] ?? '');
+            $this->fitSize();
         }
         $this->pickName = (string) ($this->ir['name'] ?? '');
     }
@@ -141,13 +146,43 @@ class StrategyBuilder extends Component
         }
         $this->pickAsset = $id;
         $this->pickTrade = in_array($this->pickTrade, $asset['trades'], true) ? $this->pickTrade : $asset['trades'][0];
+        $this->pickSize = '';
+        $this->fitSize();
     }
 
     public function chooseTrade(string $id): void
     {
         if (in_array($id, MarketPacks::asset($this->pickPack, $this->pickAsset)['trades'] ?? [], true)) {
             $this->pickTrade = $id;
+            $this->fitSize();
         }
+    }
+
+    public function chooseSize(string $id): void
+    {
+        if (in_array($id, array_column($this->sizes(), 'id'), true)) {
+            $this->pickSize = $id;
+        }
+    }
+
+    /**
+     * The contract sizes the picked asset can trade for the picked trade (MCX, owner 22 Dec 2026: "price is same for mini and
+     * main, only lot size differs"): every size for futures, only sizes with listed options for options and hybrid.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function sizes(): array
+    {
+        $asset = MarketPacks::asset($this->pickPack, $this->pickAsset);
+        $und = $asset ? OptionCatalog::underlyingOfMarket($asset['market'] ?? null) : null;
+
+        return array_values(array_filter($und['sizes'] ?? [], fn ($z) => $this->pickTrade === 'futures' || ($z['options'] ?? true)));
+    }
+
+    private function fitSize(): void
+    {
+        $ids = array_column($this->sizes(), 'id');
+        $this->pickSize = $ids === [] ? '' : (in_array($this->pickSize, $ids, true) ? $this->pickSize : $ids[0]);
     }
 
     public function chooseTf(string $tf): void
@@ -163,7 +198,9 @@ class StrategyBuilder extends Component
         $asset = MarketPacks::asset($this->pickPack, $this->pickAsset);
         $trade = MarketPacks::trades()[$this->pickTrade]['name'] ?? '';
 
-        return $asset === null ? '' : trim($asset['name'].' '.mb_strtolower($trade).' '.strtoupper($this->pickTf));
+        $size = collect($this->sizes())->firstWhere('id', $this->pickSize)['name'] ?? $asset['name'] ?? '';
+
+        return $asset === null ? '' : trim($size.' '.mb_strtolower($trade).' '.strtoupper($this->pickTf));
     }
 
     /** Market screen → builder. Steps already made stay; option legs start again, as the market may have changed. */
@@ -185,9 +222,14 @@ class StrategyBuilder extends Component
         if ($name !== '' || ($this->ir['name'] ?? '') === '') {
             $this->ir['name'] = $name !== '' ? $name : $this->autoName();
         }
-        if (in_array($this->pickTrade, ['options', 'hybrid'], true)) {
+        $this->fitSize();
+        $futLegs = $this->pickTrade === 'futures' && $this->pickSize !== '';  // MCX futures: one future with the signal, in its size
+        if (in_array($this->pickTrade, ['options', 'hybrid'], true) || $futLegs) {
             if (! $same || $this->tradeOf($this->ir) !== $this->pickTrade) {
-                $this->useTemplate($this->pickTrade === 'hybrid' ? 'future_protective_put' : 'buy_one');
+                $this->useTemplate(['hybrid' => 'future_protective_put', 'futures' => 'future_signal'][$this->pickTrade] ?? 'buy_one');
+            }
+            if ($this->pickSize !== '' && isset($this->ir['position'])) {
+                $this->ir['position']['size'] = $this->pickSize;
             }
         } else {
             $this->tradeChart();
@@ -600,6 +642,22 @@ class StrategyBuilder extends Component
         };
     }
 
+    /**
+     * The default "At a time" start: 5 minutes after the market's open, from THE session catalog (SC-1 R17): NSE 09:15 →
+     * 09:20, MCX 09:00 → 09:05; 08:00 where the pack has no venue hours.
+     */
+    public static function firstClock(?string $market): string
+    {
+        $venue = MarketPacks::ofMarket($market)['pack']['session_venue'] ?? null;
+        $open = $venue ? (SessionCatalog::marketHours($venue)['open'] ?? null) : null;
+        if ($open === null) {
+            return '08:00';
+        }
+        $m = self::seconds($open) + 5;  // "HH:MM" → minutes
+
+        return sprintf('%02d:%02d', intdiv((int) $m, 60), (int) $m % 60);
+    }
+
     /** One tap on a Start tile: the start becomes that one simple step (the earlier steps are replaced). */
     public function startKind(string $kind): void
     {
@@ -607,7 +665,7 @@ class StrategyBuilder extends Component
         $tf = $this->ir['tf'] ?? '15m';
         $nse = ($this->ir['tz'] ?? '') === 'Asia/Kolkata';
         if ($kind === 'time') {
-            $this->ir['setup'] = [['id' => 't', 'block' => 'at_time', 'window' => ['from' => $nse ? '09:20' : '08:00', 'to' => '23:59'],
+            $this->ir['setup'] = [['id' => 't', 'block' => 'at_time', 'window' => ['from' => $nse ? self::firstClock($this->ir['market'] ?? null) : '08:00', 'to' => '23:59'],
                 'params' => ['after_min' => 0, 'tf' => in_array($tf, ['1m', '3m', '5m', '15m'], true) ? $tf : '5m']]];
             $this->ir['direction_from'] = null;
             $this->ir['entry'] = ['block' => 'order', 'params' => ['type' => 'close']];  // a clock start has no signal candle to break
@@ -711,6 +769,9 @@ class StrategyBuilder extends Component
             return null;
         }
         $kinds = array_column($ir['position']['legs'] ?? [], 'kind');
+        if ($kinds !== [] && array_diff($kinds, OptionCatalog::FUTURES) === []) {
+            return 'futures';  // MCX futures: futures legs only (future_signal)
+        }
 
         return in_array('FUT', $kinds, true) && count(array_diff($kinds, ['FUT'])) > 0 ? 'hybrid' : 'options';
     }
@@ -837,7 +898,7 @@ class StrategyBuilder extends Component
         }
         $step = ['id' => $this->nextId(), 'block' => $block, 'params' => $this->defaults($def)];
         // a first step looks for its candle between times: the market's own trading day where it has one (NSE), else 08:00–09:00
-        $first = (MarketPacks::ofMarket($this->ir['market'] ?? null)['pack']['id'] ?? null) === 'nse'
+        $first = in_array(MarketPacks::ofMarket($this->ir['market'] ?? null)['pack']['id'] ?? null, ['nse', 'mcx'], true)
             && ($day = SessionCatalog::namedWindows($this->ir['market'] ?? null)[0]['id'] ?? null) !== null
             ? ['session' => $day] : ['from' => '08:00', 'to' => '09:00'];
         if ($def['needs_window'] ?? false) {
@@ -973,7 +1034,7 @@ class StrategyBuilder extends Component
             return;
         }
         $this->ir['position'] = ['instrument' => 'options', 'underlying' => $und['id'], 'template' => $t['id'], 'legs' => $t['legs'],
-            'exits' => $this->ir['position']['exits'] ?? []];
+            'exits' => $this->ir['position']['exits'] ?? []] + array_filter(['size' => $this->ir['position']['size'] ?? null]);  // a template keeps the chosen contract size
         $this->normalize();
     }
 
@@ -1325,8 +1386,14 @@ class StrategyBuilder extends Component
         $ir['ir_version'] = 2;
         $ir['position']['underlying'] = $und['id'];
         $num = fn ($v) => is_numeric($v) ? $v + 0 : $v;
+        if (($und['sizes'] ?? []) === []) {
+            unset($ir['position']['size']);
+        } else {
+            $ir['position']['size'] = OptionCatalog::size($und, $ir['position']['size'] ?? null)['id'];
+        }
         foreach ($ir['position']['legs'] as &$lg) {
             $lg['lots'] = is_numeric($lg['lots'] ?? null) ? (int) $lg['lots'] : ($lg['lots'] ?? 1);
+            $lg['expiry'] = OptionCatalog::fitExpiry($und, (array) ($lg['expiry'] ?? []));
             foreach (['strike' => 'strikes', 'expiry' => 'expiries'] as $k => $group) {
                 $r = OptionCatalog::rule($group, (string) ($lg[$k]['rule'] ?? ''));
                 if ($r === null) {
@@ -1339,7 +1406,7 @@ class StrategyBuilder extends Component
                 }
                 $lg[$k] = $keep;
             }
-            if (($lg['kind'] ?? null) === 'FUT') {
+            if (in_array($lg['kind'] ?? null, OptionCatalog::FUTURES, true)) {
                 unset($lg['strike']);
             } elseif (! isset($lg['strike'])) {
                 $lg['strike'] = ['rule' => 'atm', 'n' => 0];

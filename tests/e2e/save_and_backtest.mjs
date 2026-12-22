@@ -60,6 +60,43 @@ check(await sees("After the backtest", "+₹721"), "the result shows by itself (
 check(await sees("Short straddle · Loss reached", "about every 5 min here"), "trades say what was traded and why a loss passed its limit");
 await page.click('button:has-text("Send to paper trading")');
 check(await sees("On paper"), "sent to paper");
+
+// MCX (22 Dec): pick the commodity and a mini size, same Save → Backtest → Paper journey; the mini is priced on the main chain
+async function buildMcx() {
+  await page.goto(`${base}/admin/system/strategy-builder`);
+  for (const sel of ['button:has-text("MCX")', 'button.tg-bpick:has-text("Crude oil")', 'button.tg-bpick:has-text("Options")',
+    'button.tg-bpick:has-text("Crude oil mini")', 'button:has-text("Start building")', 'button.tg-bpick:has-text("Short straddle")',
+    'button:has-text("Next: when to open it")', '.tg-st-tile:has-text("At a time")', 'button:has-text("Next: when to exit")',
+    'button:has-text("Next: your trade")']) {
+    await page.click(sel);
+    await page.waitForLoadState("networkidle");
+  }
+  await page.fill("#rv-name", "Crude mini 09:05 straddle");
+  await page.locator("#rv-name").blur();
+  await page.waitForLoadState("networkidle");
+}
+await buildMcx();
+check(await sees("Every part is ready."), "MCX: the crude mini rule is ready on Step 5");
+check(await sees("Crude oil mini"), "MCX: Step 5 names the mini size");
+check(await sees("09:05"), "MCX: the clock start is 09:05 (MCX opens 09:00)");
+if (fails.length) writeFileSync(`/tmp/mcx-step5.txt`, await page.locator("main").innerText());
+await page.click('button:has-text("Save and backtest")');
+await page.waitForLoadState("networkidle");
+check(await sees("Saved ✓", "testing on all our Crude oil data"), "MCX: Saved ✓ and testing on the crude data");
+check(count() === "2,2", `MCX: one more draft and one more run (${count()})`);
+await buildMcx();
+check(await sees("Saved ✓"), "MCX opened again: the page knows it is saved");
+const againM = page.locator('button:has-text("Save and backtest")');
+if (await againM.count()) { await againM.click(); await page.waitForLoadState("networkidle"); }
+check(count() === "2,2", `MCX: still two drafts and two runs (${count()})`);
+const mid = php("echo App\\Domain\\Strategy\\Models\\StrategyTestRun::orderByDesc('id')->value('id');");
+check(php(`echo App\\Domain\\Strategy\\Models\\StrategyTestRun::find(${mid})->market;`) === "mcx_crude", "MCX: the run is for mcx_crude");
+execFileSync("php", ["artisan", "strategy:test-runs", "start", mid]);
+execFileSync("php", ["artisan", "strategy:test-runs", "finish", mid, `${tmp}/result.json`]);
+check(await sees("After the backtest", "+₹721"), "MCX: the result shows by itself");
+await page.click('button:has-text("Send to paper trading")');
+check(await sees("On paper"), "MCX: sent to paper");
+
 const oh = await page.goto(`${base}/admin/option-history`);
 check(oh.status() === 200, `option history page opens (${oh.status()})`);
 check(errs.length === 0, `no page errors ${errs.join(" | ")}`);

@@ -95,6 +95,11 @@ class MarketPacks
             return $pack['hours_words'];
         }
         $h = SessionCatalog::marketHours($pack['session_venue']);
+        if (strtolower($pack['session_venue']) === 'mcx') {  // the close moves with New York's clock: say today's and why
+            $today = SessionCatalog::mcxClose(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
+
+            return $h['open'].' to '.$today.' IST (23:30 while New York is on summer time, 23:55 otherwise), Monday to Friday';
+        }
 
         $ist = $h['tz'] === 'Asia/Kolkata' ? ' IST' : SessionCatalog::inIst($h['open'], $h['close'], $h['tz']);
 

@@ -59,7 +59,14 @@ Builder FIRST SCREEN (owner 20 Dec "build it first screen", no mockup, his photo
 asset, what you trade, timeframe, optional name → the builder for that market. Library `config/market_packs.json` (packs,
 assets built / planned, trades, timeframes; hours from sessions.json) read by `StrategyCompiler\Blocks\MarketPacks`; partial
 `livewire/admin/partials/builder-market`; "Change market" goes back (steps stay, legs restart). A missing asset goes into
-market_packs.json first. MCX shows as Coming until the engine reads MCX. Trades per asset: options, futures, hybrid
+market_packs.json first. MCX BUILT 22 Dec (owner "full cycle of mcx"): commodity → trade → CONTRACT SIZE → timeframe. Only the
+main contracts are collected (GOLD, SILVER, CRUDEOIL, NATURALGAS); every size (mini, ten, guinea, petal, micro, lite…) is
+priced from the main contract's chart + chain, scaled by its own `per_point` (₹ per 1.00 move of the main price) in
+`config/option_underlyings.json › sizes` (options:false = futures only); strike step inferred from the chain
+(catalog.step); expiry / day end = MCX close from sessions.json (23:30 / 23:55 with New York's clock, never 15:30);
+chart = rolled front-month future (`options/series.py`, roll_days_before_expiry); MCX futures = a position with one
+`signal_future` leg (template future_signal) so results are ₹ with size; MCX paper = rule-only markets in the alerts loop
+(no viewer). Story chart for MCX not built yet (no viewer). Trades per asset: options, futures, hybrid
 (owner 20 Dec: a future hedged with options; templates with group 'hybrid' in config/positions.json: future + put / call
 hedge, covered call, collar), NSE and MCX alike.
 Builder STEP 2 = one view per market (owner 20 Dec: "different view for nse mcx and crypto", same engine + libraries):

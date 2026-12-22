@@ -31,9 +31,19 @@ class Snap:
     source: str = ""
 
 
-def expiry_ms(expiry: date) -> int:
-    """An NSE option's last moment: 15:30 IST on its expiry day."""
-    return int(datetime.combine(expiry, CLOSE, IST).timestamp() * 1000)
+def day_close(day: date, venue: str = "nse") -> time:
+    """The venue's close on `day` (IST), from the one session catalog (config/sessions.json, SC-1 R17): NSE / BSE 15:30;
+    MCX 23:30 while New York is on daylight saving time, else 23:55 (owner 22 Dec 2026: "MCX will follow the MCX time")."""
+    if venue == "mcx":
+        from bots.tradegenome_sentinel import session_catalog
+        h, m = session_catalog.mcx_close(datetime.combine(day, time(12), IST)).split(":")
+        return time(int(h), int(m))
+    return CLOSE
+
+
+def expiry_ms(expiry: date, venue: str = "nse") -> int:
+    """An option's last moment: the venue's close on its expiry day (NSE 15:30 IST; MCX 23:30 / 23:55 IST)."""
+    return int(datetime.combine(expiry, day_close(expiry, venue), IST).timestamp() * 1000)
 
 
 def ist_day(ms: int) -> date:

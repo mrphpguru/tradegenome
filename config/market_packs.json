@@ -1,6 +1,6 @@
 {
   "version": "packs-1",
-  "about": "THE market packs library (SC-1 R19 library first; owner 20 Dec 2026: one builder, a different view per market). The builder's first screen: one card per pack, then that pack's assets, what can be traded on each and its timeframes. A pack holds no strategy code: market ids are the rule vocabulary's (contracts/strategy_vocabulary.json), hours come from config/sessions.json (session_venue), charges from config/option_charges.json, options from config/option_underlyings.json. Read by App\\Domain\\StrategyCompiler\\Blocks\\MarketPacks (MarketPacksTest checks every built asset against those owners). A missing asset is added HERE first. status: built | planned.",
+  "about": "THE market packs library (SC-1 R19 library first; owner 20 Dec 2026: one builder, a different view per market). The builder's first screen: one card per pack, then that pack's assets, what can be traded on each and its timeframes. A pack holds no strategy code: market ids are the rule vocabulary's (contracts/strategy_vocabulary.json), hours come from config/sessions.json (session_venue), charges from config/option_charges.json, options from config/option_underlyings.json. Read by App\\Domain\\StrategyCompiler\\Blocks\\MarketPacks (MarketPacksTest checks every built asset against those owners). A missing asset is added HERE first. MCX assets (owner 22 Dec 2026) trade every contract size of their commodity: sizes come from the asset's option underlying (config/option_underlyings.json › sizes), main contract first. status: built | planned.",
   "timeframes": [
     "5m",
     "15m",
@@ -16,7 +16,7 @@
     },
     "futures": {
       "name": "Futures",
-      "words": "The chart's own trade, with the market's futures costs"
+      "words": "The chart's own trade, with the market's futures costs (MCX: the front-month future, bought on an up signal and sold on a down one, in the contract size you pick)"
     },
     "perpetual": {
       "name": "Perpetual futures",
@@ -85,7 +85,7 @@
       "id": "mcx",
       "name": "MCX",
       "tag": "Commodity",
-      "words": "Gold, silver, crude oil and natural gas",
+      "words": "Gold, silver, crude oil and natural gas: options and futures, every contract size",
       "tz": "Asia/Kolkata",
       "days": [
         "mon",
@@ -96,52 +96,51 @@
       ],
       "session_venue": "mcx",
       "private": true,
-      "status": "planned",
-      "planned_why": "Prices and charges are collected; the test engine does not read MCX yet.",
+      "status": "built",
       "assets": [
         {
           "id": "mcx_gold",
-          "market": null,
+          "market": "mcx_gold",
           "name": "Gold",
           "trades": [
             "options",
             "futures",
             "hybrid"
           ],
-          "status": "planned"
+          "status": "built"
         },
         {
           "id": "mcx_silver",
-          "market": null,
+          "market": "mcx_silver",
           "name": "Silver",
           "trades": [
             "options",
             "futures",
             "hybrid"
           ],
-          "status": "planned"
+          "status": "built"
         },
         {
           "id": "mcx_crude",
-          "market": null,
+          "market": "mcx_crude",
           "name": "Crude oil",
           "trades": [
             "options",
             "futures",
             "hybrid"
           ],
-          "status": "planned"
+          "status": "built"
         },
         {
           "id": "mcx_natgas",
-          "market": null,
+          "market": "mcx_natgas",
           "name": "Natural gas",
           "trades": [
             "options",
             "futures",
             "hybrid"
           ],
-          "status": "planned"
+          "status": "built"
         }
       ]
     },
