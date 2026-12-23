@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup 121 · An MCX trade, told as a story</title>
+<style>
+/* Mockup 121 (23 Dec 2026, for the owner's yes): the Story view of one MCX trade, opened from the builder's Step 5 trade list.
+   MCX has no Sentinel chart viewer, so this page is drawn by Laravel from a story the builder job prepares (speed rule).
+   Same rules as every Story (doc 102, owner 10 Dec): only the strategy's numbered steps, the chart stays clear, plain words.
+   Tokens = resources/css/tokens.css */
+:root{--tg-bg:#0c0f15;--tg-s1:#11151d;--tg-s2:#171c26;--tg-s3:#1e2431;--tg-rule:#1d2330;--tg-rule-2:#2a3141;--tg-ink:#e7eaf0;--tg-ink-2:#a1a9b8;--tg-ink-3:#868e9e;--tg-accent:#8b9cff;--tg-accent-bg:rgba(139,156,255,.12);--tg-go:#3ccf91;--tg-go-bg:rgba(60,207,145,.12);--tg-stop:#f26d6d;--tg-stop-bg:rgba(242,109,109,.12);--tg-hold:#f2b84b;--tg-hold-bg:rgba(242,184,75,.13);--tg-on-accent:#0c0f15}
+html.light{--tg-bg:#f6f6f3;--tg-s1:#fff;--tg-s2:#f3f3ef;--tg-s3:#ebebe6;--tg-rule:#e6e5df;--tg-rule-2:#d6d5ce;--tg-ink:#15171c;--tg-ink-2:#505663;--tg-ink-3:#6b7180;--tg-accent:#4f5bd5;--tg-accent-bg:rgba(79,91,213,.1);--tg-go:#16a34a;--tg-go-bg:rgba(22,163,74,.1);--tg-stop:#dc2626;--tg-stop-bg:rgba(220,38,38,.08);--tg-hold:#b7791f;--tg-hold-bg:rgba(183,121,31,.12);--tg-on-accent:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--tg-bg);color:var(--tg-ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.note{max-width:72rem;margin:0 auto;padding:.5rem .875rem;font-size:.8125rem;color:var(--tg-ink-3);display:flex;gap:.75rem;align-items:center;flex-wrap:wrap}
+.note button{font:inherit;border:1px solid var(--tg-rule-2);background:var(--tg-s2);color:var(--tg-ink);border-radius:8px;padding:.25rem .625rem}
+.wrap{max-width:72rem;margin:0 auto;padding:.25rem .875rem 4rem;container-type:inline-size}
+.top{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.back{color:var(--tg-accent);text-decoration:none;font-size:.875rem}
+.step{font-size:.75rem;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--tg-accent);margin-top:.5rem}
+h1{margin:.125rem 0 .25rem;font-size:1.375rem;font-weight:650;letter-spacing:-.01em}
+.sub{color:var(--tg-ink-2);font-size:.875rem;margin:0}
+.res{display:inline-flex;align-items:center;gap:.375rem;padding:.125rem .625rem;border-radius:999px;font-weight:650;font-size:.875rem}
+.res.loss{background:var(--tg-stop-bg);color:var(--tg-stop)}
+.nav{margin-left:auto;display:flex;gap:.375rem}
+.nav button{min-height:2.25rem;padding:0 .75rem;border:1px solid var(--tg-rule-2);border-radius:10px;background:var(--tg-s1);color:var(--tg-ink);font:inherit;font-size:.875rem}
+.grid{display:grid;gap:.875rem;margin-top:.75rem}
+@container (min-width: 900px){.grid{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}}
+.card{border:1px solid var(--tg-rule);border-radius:16px;background:var(--tg-s1);overflow:hidden}
+.card h2{margin:0;padding:.625rem .875rem;font-size:.9375rem;font-weight:650;border-bottom:1px solid var(--tg-rule);display:flex;align-items:center;gap:.5rem}
+.card h2 .chip{margin-left:auto;font-weight:500;font-size:.75rem;color:var(--tg-ink-3);border:1px solid var(--tg-rule-2);border-radius:999px;padding:.0625rem .5rem}
+.chartnote{display:flex;align-items:center;gap:.375rem;padding:.375rem .875rem;font-size:.8125rem;color:var(--tg-ink-2);border-bottom:1px solid var(--tg-rule);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chartnote b{color:var(--tg-ink)}
+svg{display:block;width:100%;height:auto}
+.scroll{overflow-x:auto}
+@container (max-width: 700px){.scroll svg{width:960px;max-width:none}}  /* phone: ~16 px a candle, scrolls sideways (big-candles rule) */
+.axis{fill:var(--tg-ink-3);font-size:10px}
+.gridl{stroke:var(--tg-rule);stroke-width:1}
+.up{fill:var(--tg-go);stroke:var(--tg-go)}
+.dn{fill:var(--tg-stop);stroke:var(--tg-stop)}
+.mk circle{fill:var(--tg-accent)}
+.mk text{fill:var(--tg-on-accent);font-size:11px;font-weight:700;text-anchor:middle;dominant-baseline:central}
+.lvl{stroke:var(--tg-ink-3);stroke-dasharray:3 3}
+.lvlt{fill:var(--tg-ink-3);font-size:10px}
+.money .line{fill:none;stroke:var(--tg-accent);stroke-width:2}
+.money .lim{stroke-dasharray:4 3;stroke-width:1}
+.money .lim.l{stroke:var(--tg-stop)} .money .lim.p{stroke:var(--tg-go)}
+.money .zero{stroke:var(--tg-rule-2)}
+.cap{padding:.5rem .875rem .75rem;font-size:.8125rem;color:var(--tg-ink-2)}
+.parts{list-style:none;margin:0;padding:.25rem 0}
+.parts li{display:grid;grid-template-columns:1.75rem 1fr;gap:.5rem;padding:.625rem .875rem;border-top:1px solid var(--tg-rule)}
+.parts li:first-child{border-top:0}
+.parts .n{display:inline-grid;place-items:center;width:1.5rem;height:1.5rem;border-radius:999px;background:var(--tg-accent);color:var(--tg-on-accent);font-size:.75rem;font-weight:700}
+.parts .h{font-weight:650}
+.parts p{margin:.125rem 0 0;color:var(--tg-ink-2);font-size:.875rem}
+.parts .now{color:var(--tg-ink)}
+.why{margin:.25rem .875rem .875rem;padding:.625rem .75rem;border-radius:12px;background:var(--tg-s2);font-size:.875rem;color:var(--tg-ink-2)}
+.why b{color:var(--tg-ink)}
+table{width:100%;border-collapse:collapse;font-size:.8125rem}
+th,td{padding:.375rem .875rem;text-align:right;border-top:1px solid var(--tg-rule)}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--tg-ink-3);font-weight:550}
+.neg{color:var(--tg-stop)} .pos{color:var(--tg-go)}
+details summary{cursor:pointer;padding:.625rem .875rem;font-weight:600;font-size:.875rem}
+.how{max-width:72rem;margin:1.5rem auto 0;padding:0 .875rem;font-size:.8125rem;color:var(--tg-ink-3)}
+.how h3{font-size:.875rem;color:var(--tg-ink-2);margin:.75rem 0 .25rem}
+.how ul{margin:.25rem 0;padding-left:1.125rem}
+.q{border:1px dashed var(--tg-hold);background:var(--tg-hold-bg);color:var(--tg-ink);border-radius:12px;padding:.625rem .75rem;margin-top:.75rem}
+</style>
+</head>
+<body>
+<div class="note">Mockup 121 · not the live page · <button type="button" onclick="document.documentElement.classList.toggle('light')">Light / dark</button></div>
+<main class="wrap">
+  <div class="top">
+    <a class="back" href="#">‹ Back to the backtest</a>
+    <div class="nav"><button type="button">‹ Trade 11</button><button type="button">Trade 13 ›</button></div>
+  </div>
+  <p class="step">Trade 12 of 55 · Backtest</p>
+  <h1>Crude oil mini · Short straddle</h1>
+  <p class="sub">Thu 1 Oct 2026 · 09:05 to 23:15 IST · <span class="res loss">−₹412 after charges</span></p>
+
+  <div class="grid">
+    <section class="card" aria-labelledby="c1">
+      <h2 id="c1">The day on the chart <span class="chip">CRUDEOIL Oct future · 15M</span></h2>
+      <div class="chartnote">▾ <b>Closed 23:15</b> · 15 min before the MCX close (23:30) · loss ₹412</div>
+      <div class="scroll" id="sc1"><svg id="chart" viewBox="0 0 640 300" role="img" aria-label="Crude oil October future, 15 minute candles, 1 October 2026"></svg></div>
+      <h2 style="border-top:1px solid var(--tg-rule)">Your money, minute by minute <span class="chip">after charges</span></h2>
+      <div class="scroll" id="sc2"><svg id="money" class="money" viewBox="0 0 640 140" role="img" aria-label="Money of the trade during the day"></svg></div>
+      <p class="cap">Lowest −₹1,180 at 18:42 (the US open). The loss limit −₹2,000 was never reached; the trade closed at the set time.</p>
+    </section>
+
+    <section class="card" aria-labelledby="c2">
+      <h2 id="c2">What happened</h2>
+      <ol class="parts">
+        <li><span class="n">1</span><div><div class="h">09:05 · The start</div><p>Your rule starts at 09:05 IST every trading day. The crude October future was at <b>₹5,962</b>, so the at-the-money strike was <b>₹5,950</b> (strikes are ₹50 apart today).</p></div></li>
+        <li><span class="n">2</span><div><div class="h">09:05 · Legs opened</div><p>Sold 1 lot of the 5,950 call at ₹118.4 and 1 lot of the 5,950 put at ₹106.2, October expiry (16 Oct, 15 days left). One lot of Crude oil mini = 10 barrels, so you took in <b>₹2,246</b>. Priced on the main CRUDEOIL chain.</p></div></li>
+        <li><span class="n">3</span><div><div class="h">23:15 · Closed</div><p class="now">Out 15 minutes before the MCX close, as your rule says. Bought back the call at ₹131.0 and the put at ₹108.9: −₹153 on the legs, ₹259 in charges, <b>−₹412</b> in all.</p></div></li>
+      </ol>
+      <div class="why"><b>Why it lost:</b> crude rose ₹47 from 18:30 to 20:00 (the US session), and the call gained more than the put lost. Against that, 14 hours of time value is small with 15 days left.</div>
+      <details>
+        <summary>Every leg, every price (8 rows)</summary>
+        <table>
+          <thead><tr><th>Leg</th><th>Open</th><th>Close</th><th>₹</th></tr></thead>
+          <tbody>
+            <tr><td>Sell 5,950 CE ×10</td><td>118.4</td><td>131.0</td><td class="neg">−126</td></tr>
+            <tr><td>Sell 5,950 PE ×10</td><td>106.2</td><td>108.9</td><td class="neg">−27</td></tr>
+            <tr><td>Charges (4 orders)</td><td></td><td></td><td class="neg">−259</td></tr>
+            <tr><th>In all</th><th></th><th></th><th class="neg">−412</th></tr>
+          </tbody>
+        </table>
+      </details>
+    </section>
+  </div>
+
+  <div class="q"><b>For your yes:</b> (a) this page opens from every MCX trade's "story ›" on Step 5 and from paper trades; (b) only steps ①②③ on the chart, nothing else; (c) the chart shows the contract the trade used, and a trade that runs past a roll day says "Chart moves to the Nov future on 13 Oct" in the story text, never as a mark on the chart.</div>
+</main>
+
+<div class="how">
+  <h3>How it works (no chart viewer for MCX)</h3>
+  <ul>
+    <li>The builder job prepares the story once per trade (candles of the front-month future from instrument_bars, the leg prices from the stored chain, position.run path) and keeps it beside the run result; the page only draws it (speed rule: nothing heavy in a page).</li>
+    <li>Same story text as the NSE option Story (ir_eval story + _legs_story), same money line (story.js pnlPath), same tokens; one Story for every market without a viewer, not an MCX-only copy.</li>
+    <li>Phone: chart, money, then the steps under it; wide screens: chart and steps side by side.</li>
+  </ul>
+</div>
+
+<script>
+// made-up candles for the picture only
+const W=640,H=300,L=8,R=52,T=10,B=24;
+const n=58, c=[]; let p=5962, s=7;
+const rnd=()=>{s=(s*9301+49297)%233280;return s/233280;};
+for(let i=0;i<n;i++){const drift=(i>36&&i<42)?7:(i>42?-1.2:0.2);const o=p;p=o+drift+(rnd()-.5)*9;const hi=Math.max(o,p)+rnd()*5,lo=Math.min(o,p)-rnd()*5;c.push([o,hi,lo,p]);}
+const mx=Math.max(...c.map(x=>x[1]))+6,mn=Math.min(...c.map(x=>x[2]))-6;
+const y=v=>T+(mx-v)/(mx-mn)*(H-T-B), bw=(W-L-R)/n, x=i=>L+bw*i+bw/2;
+let g='';
+for(let k=0;k<5;k++){const v=mn+(mx-mn)*k/4;g+=`<line class="gridl" x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}"/><text class="axis" x="${W-R+4}" y="${y(v)+3}">${v.toFixed(0)}</text>`;}
+['09:00','12:00','15:00','18:00','21:00','23:15'].forEach((t,k)=>{const i=[0,12,24,36,48,57][k];g+=`<text class="axis" x="${x(i)}" y="${H-6}" text-anchor="middle">${t}</text>`;});
+c.forEach((d,i)=>{const cl=d[3]>=d[0]?'up':'dn';g+=`<line class="${cl}" x1="${x(i)}" x2="${x(i)}" y1="${y(d[1])}" y2="${y(d[2])}"/><rect class="${cl}" x="${x(i)-bw*.32}" width="${bw*.64}" y="${y(Math.max(d[0],d[3]))}" height="${Math.max(1,Math.abs(y(d[0])-y(d[3])))}"/>`;});
+g+=`<line class="lvl" x1="${L}" x2="${W-R}" y1="${y(5950)}" y2="${y(5950)}"/><text class="lvlt" x="${x(8)}" y="${y(5950)+12}">5,950 strike</text>`;
+const mk=(i,v,label,dy)=>`<g class="mk"><circle cx="${x(i)}" cy="${y(v)+dy}" r="9"/><text x="${x(i)}" y="${y(v)+dy}">${label}</text></g>`;
+g+=mk(0,c[0][2],'1',16)+mk(1,c[1][2],'2',16)+mk(57,c[57][1],'3',-16);
+document.getElementById('chart').innerHTML=g;
+// money line
+const MH=140,mt=10,mb=18,lo=-2200,hi=3200,my=v=>mt+(hi-v)/(hi-lo)*(MH-mt-mb);
+let m='',pts=[],v=-6;
+const key=[[0,-60],[12,180],[24,320],[36,140],[39,-1180],[44,-820],[57,-412]];
+for(let i=0;i<n;i++){const k=key.findIndex(q=>q[0]>=i);const [a,va]=key[Math.max(0,k-1)],[b2,vb]=key[k];v=b2===a?vb:va+(vb-va)*(i-a)/(b2-a)+(i%3-1)*25; if(i===0||i===n-1)v=i?-412:-60; pts.push(`${x(i)},${my(v)}`);}
+m+=`<g class="mk"><circle cx="${x(39)}" cy="${my(-1180)}" r="3.5"/></g><text class="axis" x="${x(39)+6}" y="${my(-1180)+12}">−₹1,180 at 18:42</text>`;
+m+=`<line class="zero" x1="${L}" x2="${W-R}" y1="${my(0)}" y2="${my(0)}"/><text class="axis" x="${W-R+4}" y="${my(0)+3}">₹0</text>`;
+m+=`<line class="lim l" x1="${L}" x2="${W-R}" y1="${my(-2000)}" y2="${my(-2000)}"/><text class="axis" x="${W-R+4}" y="${my(-2000)+3}">−₹2,000</text>`;
+m+=`<line class="lim p" x1="${L}" x2="${W-R}" y1="${my(3000)}" y2="${my(3000)}"/><text class="axis" x="${W-R+4}" y="${my(3000)+3}">+₹3,000</text>`;
+m+=`<polyline class="line" points="${pts.join(' ')}"/>`;
+document.getElementById('money').innerHTML=m;
+for(const id of ['sc1','sc2']){const e=document.getElementById(id);e.scrollLeft=e.scrollWidth;}  // phone: opens on the close, step 3
+</script>
+</body>
+</html>
