@@ -23,7 +23,7 @@
    "item": "round:<step>", "param": {"name": "step", "type": "number", "suggest": {"xau": [10, 25, 50, 100], "xag": [0.25, 0.5, 1], "cl": [0.5, 1], "natgas": [0.05, 0.1], "btc": [500, 1000, 5000], "eth": [50, 100], "nifty": [50, 100, 500], "default": [1, 10, 100]}},
    "gives": "grid", "known_at": "always (a price grid)",
    "about": "Every multiple of step. On each candle the levels are the multiple at or above its open (high) and at or below it (low), so a sweep or break of 'a round number' checks the nearest one; far / near = the next round number on the other side."},
-  {"id": "ema", "family": "indicator", "name": "EMA", "status": "built", "version": "ema-2", "item": "ema step (block), price_vs_ema / ema_pair checks, chart Fixed timeframe EMA", "gives": "value",
+  {"id": "ema", "family": "indicator", "name": "EMA", "status": "built", "version": "ema-2", "item": "ema + ema_cross steps (blocks), price_vs_ema / ema_pair / price_between_emas checks, chart Fixed timeframe EMA", "gives": "value",
    "known_at": "its candle has closed", "owner": "marks/indicators.ema (one calculator: builder, backtest, paper, chart overlay; owner 23 Dec 2026)",
    "settings": {"period_min": 2, "period_max": 1000, "sources": ["close", "open", "high", "low", "hl2", "hlc3", "ohlc4"], "default_source": "close",
      "seed": "sma", "warmup_periods": 5, "min_lookback_days": 5, "max_lookback_days": 1100, "trading_minutes_per_day": {"india": 375, "crypto": 1380},

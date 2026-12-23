@@ -154,14 +154,14 @@ def ema_rows(f: dict, keep_from: int, until: int, tf: int, period: int, tz: Zone
 
 
 def ema_uses(ir: dict) -> list[tuple[int, int]]:
-    """(tf minutes, period) of every library EMA the rule reads: EMA steps, price_vs_ema and ema_pair checks."""
+    """(tf minutes, period) of every library EMA the rule reads: EMA / EMA-cross steps and the EMA checks."""
     out = []
     for b in list(ir.get("setup") or []) + list(ir.get("only_if") or []) + [x for w in ir.get("ways") or [] for x in w.get("all") or []]:
         p = b.get("params") or {}
         tf = TF_MIN.get(p.get("tf") or ir.get("tf") or "15m", 15)
         if b.get("block") in ("ema", "price_vs_ema") and p.get("period"):
             out.append((tf, int(p["period"])))
-        elif b.get("block") == "ema_pair":
+        elif b.get("block") in ("ema_pair", "ema_cross", "price_between_emas"):
             out += [(tf, int(p["fast"])), (tf, int(p["slow"]))]
     return out
 
@@ -736,6 +736,42 @@ def b_ema(D: Day, s: dict) -> bool:
     return False
 
 
+def b_ema_cross(D: Day, s: dict) -> bool:
+    """EMA crosses EMA (owner 23 Dec 2026, several EMAs): on the step's candles the fast library EMA crosses the slow one;
+    the side it ends on is the direction (up = buy). Checked like the EMA step: each candle close of its window, or the
+    close the step before ended on."""
+    p = s.get("params") or {}
+    tf, cond = _tf(s), p["condition"]
+    if s.get("window") or s.get("within_bars"):
+        lo, hi = D.window(s, tf)
+        if D.t is not None and not s.get("window"):
+            lo = D.t
+        checks = [t + tf * MIN for t in grid(lo, hi, tf, D.tz)]
+    else:
+        checks = [D.t] if D.t else []
+    (fr, fi), (sr, si) = _ema_day(D, tf, int(p["fast"])), _ema_day(D, tf, int(p["slow"]))
+    for at_ in checks:
+        j = _closed_row(fr, fi, at_, tf)
+        if j is None or j < 1 or fr[j - 1][0] not in si or fr[j][0] not in si:
+            continue
+        f0, f1, s0, s1 = fr[j - 1][2], fr[j][2], sr[si[fr[j - 1][0]]][2], sr[si[fr[j][0]]][2]
+        if None in (f0, f1, s0, s1) or (f0 - s0) * (f1 - s1) >= 0:
+            continue
+        rel = 1 if f1 > s1 else -1
+        want = {"cross_up": 1, "cross_down": -1}.get(cond, D.dir)
+        if want is None and D.ir.get("direction_from") == s["id"]:
+            want = rel
+        if want is None or rel != want or not D.set_dir(s, rel):
+            continue
+        t1 = fr[j][0]
+        c = candle(D.f, t1, tf)
+        D.out[s["id"]] = {"direction": rel, "candle": c}
+        if checks != [D.t]:
+            D.signal, D.signal_tf, D.t = c, tf, at_
+        return True
+    return False
+
+
 def b_at_time(D: Day, s: dict) -> bool:
     """A clock moment each rule day (multi-leg plan, owner 20 Dec 2026: "sell the straddle at 09:20"): after_min minutes
     into the step's window (a catalog session, SC-1 R17). The tf candle closing then is the signal candle (a time off the tf
@@ -847,6 +883,17 @@ def c_ema_pair(D: Day, p: dict) -> bool:
     return ((diff > 0) - (diff < 0)) == _want(p["side"], D.dir)
 
 
+def c_price_between_emas(D: Day, p: dict) -> bool:
+    """The last closed tf candle closed between two library EMAs (a pullback zone), either one on top."""
+    tf = TF_MIN[p.get("tf", "15m")]
+    (fr, fi), (sr, si) = _ema_day(D, tf, int(p["fast"])), _ema_day(D, tf, int(p["slow"]))
+    j = _closed_row(fr, fi, D.t, tf)
+    if j is None or fr[j][2] is None or fr[j][0] not in si or sr[si[fr[j][0]]][2] is None:
+        return False
+    a, b, c = fr[j][2], sr[si[fr[j][0]]][2], fr[j][1][3]
+    return min(a, b) <= c <= max(a, b)
+
+
 def c_rsi_level(D: Day, p: dict) -> bool:
     tf, lvl = TF_MIN[p.get("tf", "1h")], float(p["level"])
     rows, idx = _rsi_day(D, tf, int(p.get("period", 14)))
@@ -906,7 +953,7 @@ def c_price_vs_level(D: Day, p: dict) -> bool:
     return c[3] > v if p["side"] == "above" else c[3] < v
 
 
-ONLY_IF = {"price_vs_ema": c_price_vs_ema, "ema_pair": c_ema_pair, "rsi_level": c_rsi_level, "expiry_day": c_expiry_day,
+ONLY_IF = {"price_vs_ema": c_price_vs_ema, "ema_pair": c_ema_pair, "price_between_emas": c_price_between_emas, "rsi_level": c_rsi_level, "expiry_day": c_expiry_day,
            "atr_level": c_atr_level, "time_between": c_time_between, "price_vs_level": c_price_vs_level}
 
 
@@ -926,23 +973,30 @@ ONLY_IF["candle_colour"] = candle_colour
 def way(D: Day) -> bool:
     """Which way? (owner 21 Dec 2026): at the start, each Buy-if / Sell-if box (every line true) votes for its side; boxes
     on one side are OR. One side wins: that is the trade's direction. Neither, or both: not this start (wait for the next).
-    A 'any' box (fixed legs: no up or down) only decides whether to trade. A start that already set the direction keeps it:
-    boxes for the other side do not count."""
+    A start that already set the direction keeps it: boxes for the other side do not count. 'any' boxes (fixed legs, or
+    crypto's Only if, owner 23 Dec 2026) do not vote: once the direction is known, at least one of them must hold."""
     ways = D.ir.get("ways") or []
     if not ways:
         return True
-    keep, hits = D.dir, set()
-    for w in ways:
-        sg = {"long": 1, "short": -1}.get(w.get("side"), keep)
-        if sg is None or (keep is not None and sg != keep):
-            continue
-        D.dir = sg
-        if all(ONLY_IF[b["block"]](D, b.get("params") or {}) for b in w.get("all") or []):
-            hits.add(sg)
-    D.dir = keep
-    if len(hits) != 1:
+    keep = D.dir
+    sided = [w for w in ways if w.get("side") in ("long", "short")]
+    gates = [w for w in ways if w.get("side") not in ("long", "short")]
+    if sided:
+        hits = set()
+        for w in sided:
+            sg = {"long": 1, "short": -1}[w["side"]]
+            if keep is not None and sg != keep:
+                continue
+            D.dir = sg
+            if all(ONLY_IF[b["block"]](D, b.get("params") or {}) for b in w.get("all") or []):
+                hits.add(sg)
+        D.dir = keep
+        if len(hits) != 1:
+            return False
+        D.dir = hits.pop()
+    if gates and (D.dir is None or not any(all(ONLY_IF[b["block"]](D, b.get("params") or {}) for b in w.get("all") or []) for w in gates)):
+        D.dir = keep
         return False
-    D.dir = hits.pop()
     return True
 
 
@@ -965,7 +1019,7 @@ def fixed_legs(ir: dict) -> bool:
     return catalog.fixed_legs(ir.get("position"))
 
 
-SETUP = {"at_time": b_at_time, "candle_pair": b_candle_pair, "box": b_box, "marks": b_marks, "trend": b_trend, "pullback": b_pullback, "candle": b_candle, "break": b_break, "sweep": b_sweep,
+SETUP = {"ema_cross": b_ema_cross, "at_time": b_at_time, "candle_pair": b_candle_pair, "box": b_box, "marks": b_marks, "trend": b_trend, "pullback": b_pullback, "candle": b_candle, "break": b_break, "sweep": b_sweep,
          "structure_shift": b_structure_shift, "fvg": b_fvg, "ema": b_ema, "rsi": b_rsi}
 MANAGE = {"breakeven", "half_off", "trail_atr", "trail_swing"}
 EXITS = {"time_exit", "time_in_trade", "signal_flip"}  # Step 4 "When to exit" (owner 21 Dec 2026)

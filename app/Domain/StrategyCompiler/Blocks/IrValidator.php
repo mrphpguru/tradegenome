@@ -172,7 +172,7 @@ final class IrValidator
             foreach ($lines as $i => $b) {
                 $this->roleBlock("{$at}.all[{$i}]", $b, 'only_if');
                 $p = is_array($b) ? (array) ($b['params'] ?? []) : [];
-                if (($b['block'] ?? null) === 'ema_pair' && is_int($p['fast'] ?? null) && is_int($p['slow'] ?? null) && $p['fast'] >= $p['slow']) {
+                if (in_array($b['block'] ?? null, ['ema_pair', 'price_between_emas'], true) && is_int($p['fast'] ?? null) && is_int($p['slow'] ?? null) && $p['fast'] >= $p['slow']) {
                     $this->err("{$at}.all[{$i}].params.fast", 'must be shorter than the slow EMA');
                 }
                 if (($b['block'] ?? null) === 'expiry_day' && OptionCatalog::underlyingOfMarket($this->market) === null) {
@@ -247,6 +247,10 @@ final class IrValidator
             $def = $this->blockOf($at, $step, 'setup');
             if ($def === null) {
                 continue;
+            }
+            $sp = (array) ($step['params'] ?? []);
+            if (($step['block'] ?? null) === 'ema_cross' && is_int($sp['fast'] ?? null) && is_int($sp['slow'] ?? null) && $sp['fast'] >= $sp['slow']) {
+                $this->err("{$at}.params.fast", 'must be shorter than the slow EMA');
             }
             $this->timing($at, $step, $def, $i);
             $this->params($at, $def, $step['params'] ?? []);

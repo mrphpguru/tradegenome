@@ -338,7 +338,7 @@ class StrategyBuilder extends Component
         $setup = $ir['setup'] ?? [];
 
         return match (true) {
-            ($ir['ways'] ?? []) !== [] => 'own',
+            array_filter($ir['ways'] ?? [], fn ($w) => ($w['side'] ?? null) !== 'any') !== [] => 'own',
             in_array($ir['side'] ?? 'both', ['long', 'short'], true) => $ir['side'],
             ($ir['direction_from'] ?? null) !== null && in_array($ir['direction_from'], array_column($setup, 'id'), true) => 'signal',
             default => 'none',
@@ -359,12 +359,16 @@ class StrategyBuilder extends Component
             'own' => $this->ir['side'] = 'both',
             default => null,
         };
+        $gates = array_values(array_filter($this->ir['ways'] ?? [], fn ($w) => ($w['side'] ?? null) === 'any'));  // crypto's Only if stays
         if ($mode === 'own') {
-            if (($this->ir['ways'] ?? []) === []) {
-                $this->ir['ways'] = [['side' => 'long', 'all' => []], ['side' => 'short', 'all' => []]];
+            if (count($this->ir['ways'] ?? []) === count($gates)) {
+                $this->ir['ways'] = array_merge([['side' => 'long', 'all' => []], ['side' => 'short', 'all' => []]], $gates);
             }
         } elseif (in_array($mode, ['signal', 'long', 'short'], true)) {
-            unset($this->ir['ways']);
+            $this->ir['ways'] = $gates;
+            if ($gates === []) {
+                unset($this->ir['ways']);
+            }
         }
         $this->normalize();
     }
@@ -542,6 +546,7 @@ class StrategyBuilder extends Component
             $at = explode(': ', $e, 2)[0];
             $step = match (true) {
                 $crypto && str_starts_with($at, 'money') => 'size',
+                $crypto && preg_match('/^ways\[(\d+)\]/', $at, $wm) && ($this->ir['ways'][(int) $wm[1]]['side'] ?? null) === 'any' => 'start',  // the Only-if box
                 $crypto && (bool) preg_match('/^(side|direction_from|ways)\b/', $at) => 'way',
                 (bool) preg_match('/^(position|ir_version)/', $at) => $legs ? 'trade' : 'start',
                 (bool) preg_match('/^(name|key)\b/', $at) => 'name',
@@ -765,6 +770,7 @@ class StrategyBuilder extends Component
 
         return match (true) {
             $s['block'] === 'at_time' && isset($s['window']['from']) && (int) ($s['params']['after_min'] ?? 0) === 0 => 'time',
+            $s['block'] === 'ema_cross' => 'indicator',
             in_array($s['block'], ['ema', 'rsi'], true) && empty($s['params']['patterns']) && empty($s['params']['min_away_atr']) && empty($s['params']['cross_bars']) => 'indicator',
             default => 'custom',
         };
@@ -797,11 +803,13 @@ class StrategyBuilder extends Component
                 'params' => ['after_min' => 0, 'tf' => in_array($tf, ['1m', '3m', '5m', '15m'], true) ? $tf : '5m']]];
             $this->ir['direction_from'] = null;
             $this->ir['entry'] = ['block' => 'order', 'params' => ['type' => 'close']];  // a clock start has no signal candle to break
-        } elseif ($kind === 'indicator' || in_array($kind, ['ema', 'rsi'], true)) {
-            $block = $kind === 'rsi' ? 'rsi' : 'ema';
+        } elseif ($kind === 'indicator' || in_array($kind, ['ema', 'rsi', 'ema_cross'], true)) {
+            $block = in_array($kind, ['rsi', 'ema_cross'], true) ? $kind : 'ema';
             $params = $this->defaults($vocabulary->block($block));
             $params['tf'] = $tf;
-            $params += ['period' => 20];
+            if ($block !== 'ema_cross') {
+                $params += ['period' => 20];
+            }
             $params['condition'] = 'cross_with_direction';
             $day = SessionCatalog::namedWindows($this->ir['market'] ?? null)[0]['id'] ?? null;
             $this->ir['setup'] = [['id' => 's', 'block' => $block, 'window' => $nse && $day ? ['session' => $day] : ['from' => '00:00', 'to' => '23:59'], 'params' => $params]];
@@ -843,9 +851,9 @@ class StrategyBuilder extends Component
      *
      * @return list<array{text?: string, param?: string}>
      */
-    public static function sentence(array $def): array
+    public static function sentence(array $def, bool $plain = false): array
     {
-        $tpl = preg_replace('/\{\w+\?[^{}]*(?:\{\w+\}[^{}]*)*\}/', '', (string) ($def['short'] ?? $def['words']));
+        $tpl = preg_replace('/\{\w+\?[^{}]*(?:\{\w+\}[^{}]*)*\}/', '', (string) (($plain ? $def['plain_words'] ?? null : null) ?? $def['short'] ?? $def['words']));
         $tpl = preg_replace('/^'.preg_quote((string) $def['label'], '/').':\s*/', '', $tpl);
         $out = [];
         foreach (preg_split('/(\{\w+\})/', $tpl, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY) as $part) {
@@ -1103,6 +1111,49 @@ class StrategyBuilder extends Component
                 unset($this->ir['ways']);
             }
         }
+    }
+
+    /**
+     * Crypto Start "Only if" (owner 23 Dec 2026, several EMAs): checks that must all hold at the start, whatever the way.
+     * Stored as the rule's one 'any' box (ir_eval.way: it gates the start once the direction is known).
+     */
+    public function addOnlyIf(string $block, Vocabulary $vocabulary): void
+    {
+        $w = self::onlyIfBox($this->ir);
+        if ($w === null) {
+            if (count($this->ir['ways'] ?? []) >= 6) {
+                return;
+            }
+            $this->ir['ways'][] = ['side' => 'any', 'all' => []];
+            $w = count($this->ir['ways']) - 1;
+        }
+        $this->addLine($w, $block, $vocabulary);
+        if ($this->ir['ways'][$w]['all'] === []) {
+            $this->removeWay($w);
+        }
+    }
+
+    public function removeOnlyIf(int $i): void
+    {
+        $w = self::onlyIfBox($this->ir);
+        if ($w !== null) {
+            $this->removeLine($w, $i);
+            if ($this->ir['ways'][$w]['all'] === []) {
+                $this->removeWay($w);
+            }
+        }
+    }
+
+    /** The index of the crypto Only-if box (the rule's 'any' box), if there is one. */
+    public static function onlyIfBox(array $ir): ?int
+    {
+        foreach ($ir['ways'] ?? [] as $w => $way) {
+            if (($way['side'] ?? null) === 'any') {
+                return $w;
+            }
+        }
+
+        return null;
     }
 
     /** "+ and also…": one more line in a box (every line of a box must be true). */

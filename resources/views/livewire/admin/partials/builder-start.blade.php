@@ -29,6 +29,7 @@
     $onWay = $crypto && $stage === 'way';
     if ($crypto) {
         unset($groups['options']);  // India VIX, option IV / PCR / OI: an NSE and MCX idea, not crypto's
+        $groups['indicator'][2][] = 'price_between_emas';  // several EMAs (owner 23 Dec 2026)
     }
     $wayIs = $SB::wayOf($ir);
     $canSignal = collect($ir['setup'] ?? [])->contains(fn ($st) => in_array('direction', $blocks[$st['block']]['outputs'] ?? [], true));
@@ -110,33 +111,29 @@
             @endif
         @elseif ($startIs === 'indicator' && $plainStart !== null)
             {{-- crypto (owner 23 Dec 2026: "Start the trade when a 15-minute candle closes above the 20-period average line
-                 (EMA 20)" — builder English like this): one sentence of pills, the rule read back in full, what each choice means --}}
+                 (EMA 20)" — builder English like this): one sentence of pills, the rule read back in full, what each choice
+                 means. The line box also offers "EMA crosses EMA" (Mark Library EMA, several EMAs). --}}
             @php
-                $cs = $blocks['ema']['params']['condition']['plain']; $tfw = $vocabularyAll['timeframe_words'];
+                $blk = $ir['setup'][0]['block']; $pair = $blk === 'ema_cross';
+                $cs = $blocks[$blk]['params']['condition']['plain']; $tfw = $vocabularyAll['timeframe_words'];
                 $cond = $ir['setup'][0]['params']['condition'] ?? 'cross_with_direction';
             @endphp
+            @php
+                $lineBox = '<label class="sr-only" for="st-ind">Line</label><select id="st-ind" class="tg-st-pill" x-on:change="$wire.startKind($event.target.value)">'
+                    .'<option value="ema"'.($pair ? '' : ' selected').'>EMA</option><option value="ema_cross"'.($pair ? ' selected' : '').'>EMA crosses EMA</option><option value="rsi">RSI</option></select>';
+                $tfBox = '<label class="sr-only" for="p-ir-setup-0-params-tf">Candles</label><select id="p-ir-setup-0-params-tf" class="tg-st-pill" wire:model.live="ir.setup.0.params.tf">'
+                    .collect($tfw)->map(fn ($w, $tf) => '<option value="'.e($tf).'">'.e($w).'</option>')->implode('').'</select>';
+                $condBox = '<label class="sr-only" for="p-ir-setup-0-params-condition">What it does</label><select id="p-ir-setup-0-params-condition" class="tg-st-pill" wire:model.live="ir.setup.0.params.condition">'
+                    .collect($cs)->map(fn ($c, $v) => '<option value="'.e($v).'">'.e($c['label']).'</option>')->implode('')
+                    .(isset($cs[$cond]) ? '' : '<option value="'.e($cond).'">'.e($blocks[$blk]['params']['condition']['labels'][$cond] ?? $cond).'</option>').'</select>';
+                $num = fn (string $k, string $label, int $min) => '<label class="sr-only" for="p-ir-setup-0-params-'.$k.'">'.$label.'</label><input id="p-ir-setup-0-params-'.$k.'" type="number" min="'.$min.'" max="1000" class="tg-st-pill tg-st-num" wire:model.live.blur="ir.setup.0.params.'.$k.'">';
+            @endphp
             <div class="tg-st-line">
-                <span>When a</span>
-                <label class="sr-only" for="p-ir-setup-0-params-tf">Candle</label>
-                <select id="p-ir-setup-0-params-tf" class="tg-st-pill" wire:model.live="ir.setup.0.params.tf">
-                    @foreach ($tfw as $tf => $w)<option value="{{ $tf }}">{{ $w }}</option>@endforeach
-                </select>
-                <span>candle</span>
-                <label class="sr-only" for="p-ir-setup-0-params-condition">What it does</label>
-                <select id="p-ir-setup-0-params-condition" class="tg-st-pill" wire:model.live="ir.setup.0.params.condition">
-                    @foreach ($cs as $v => $c)<option value="{{ $v }}">{{ $c['label'] }}</option>@endforeach
-                    @unless (isset($cs[$cond]))<option value="{{ $cond }}">{{ $blocks['ema']['params']['condition']['labels'][$cond] ?? $cond }}</option>@endunless
-                </select>
-                <span>the</span>
-                <label class="sr-only" for="st-ind">Line</label>
-                <select id="st-ind" class="tg-st-pill" x-on:change="$wire.startKind($event.target.value)">
-                    <option value="ema" selected>EMA</option>
-                    <option value="rsi">RSI</option>
-                </select>
-                <span>of the last</span>
-                <label class="sr-only" for="p-ir-setup-0-params-period">Candles</label>
-                <input id="p-ir-setup-0-params-period" type="number" min="2" max="1000" class="tg-st-pill" style="width:4.5rem" wire:model.live.blur="ir.setup.0.params.period">
-                <span>candles</span>
+                @if ($pair)
+                    {!! $lineBox !!}<span>: when the EMA</span>{!! $num('fast', 'Fast EMA', 2) !!}{!! $condBox !!}<span>the EMA</span>{!! $num('slow', 'Slow EMA', 3) !!}<span>on</span>{!! $tfBox !!}<span>candles</span>
+                @else
+                    <span>When a</span>{!! $tfBox !!}<span>candle</span>{!! $condBox !!}<span>the</span>{!! $lineBox !!}<span>of the last</span>{!! $num('period', 'Candles', 2) !!}<span>candles</span>
+                @endif
             </div>
             <p class="tg-st-story tg-st-said" data-said><b>Start the trade</b> when {{ $plainStart }}.{{ in_array($cond, ['above', 'below'], true) && (int) ($ir['max_trades_per_day'] ?? 1) === 1 ? ' With 1 trade a day, that is the first such close each day.' : '' }}</p>
             <ul class="tg-st-means">
@@ -165,6 +162,35 @@
         @endif
     </section>
 
+    {{-- crypto 2 · Only if (owner 23 Dec 2026, several EMAs): checks that must all be true at the start, each on its own
+         candles (e.g. the fixed 15-minute EMA 200); kept as the rule's one 'any' box --}}
+    @if ($crypto)
+        @php $oi = $SB::onlyIfBox($ir); $oiLines = $oi === null ? [] : $ways[$oi]['all']; @endphp
+        <section class="tg-st-card" aria-labelledby="st-oi">
+            <h2 id="st-oi"><span class="tg-st-n">2</span>Only if <small class="tg-st-opt">optional · all must be true at the start</small></h2>
+            <p class="tg-st-help">Check other lines, each on its own candles. Your fixed 15-minute EMA fits here.</p>
+            @foreach ($oiLines as $k => $b)
+                @php $def = $blocks[$b['block']] ?? null; @endphp
+                @if ($def)
+                    <div class="tg-st-line" wire:key="oi-{{ $k }}-{{ $b['block'] }}">
+                        @if ($k > 0)<b class="and">and</b>@endif
+                        @foreach ($SB::sentence($def, true) as $part)
+                            @if (isset($part['param']))
+                                @include('livewire.admin.partials.builder-pill', ['path' => "ir.ways.$oi.all.$k.params.".$part['param'], 'spec' => $def['params'][$part['param']], 'only' => null, 'tfWords' => $vocabularyAll['timeframe_words']])
+                            @else
+                                <span>{{ $part['text'] }}</span>
+                            @endif
+                        @endforeach
+                        <button type="button" class="tg-st-x" wire:click="removeOnlyIf({{ $k }})" aria-label="Remove this check">✕</button>
+                    </div>
+                @endif
+            @endforeach
+            @if (count($oiLines) < 6)
+                <button type="button" class="tg-st-add" x-on:click="box = -1; kind = null; item = null; $refs.pick.showModal()">{{ $oiLines === [] ? '+ Add a check' : '+ and also…' }}</button>
+            @endif
+        </section>
+    @endif
+
     @endunless
 
     @if ($onWay)
@@ -187,6 +213,7 @@
         <h2 id="st2"><span class="tg-st-n">2</span>Which way?</h2>
         <p class="tg-st-help">At that moment, check these. All lines in a box must be true.{{ $ways !== [] ? ' Neither? No trade at that start.' : '' }}</p>
         @foreach ($ways as $w => $way)
+            @continue($crypto && $way['side'] === 'any')
             @php $n = count(array_filter(array_slice($ways, 0, $w), fn ($x) => $x['side'] === $way['side'])) + 1; @endphp
             @if ($n > 1)<p class="tg-st-or">— or —</p>@endif
             <div class="tg-st-way {{ ['long' => 'buy', 'short' => 'sell', 'any' => ''][$way['side']] }}" wire:key="way-{{ $w }}-{{ $way['side'] }}">
@@ -262,7 +289,7 @@
                     </div>
                     <div class="tg-st-pickfoot">
                         <span class="hint">You change the numbers in the box afterwards.</span>
-                        <button type="button" class="tg-st-btn main" x-on:click="$wire.addLine(box, item); $refs.pick.close()" x-text="'Add to ' + (@js($boxTag)[box] || 'the box')">Add</button>
+                        <button type="button" class="tg-st-btn main" x-on:click="box === -1 ? $wire.addOnlyIf(item) : $wire.addLine(box, item); $refs.pick.close()" x-text="box === -1 ? 'Add to Only if' : 'Add to ' + (@js($boxTag)[box] || 'the box')">Add</button>
                     </div>
                 @endif
                 @if ($soon !== [])

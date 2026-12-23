@@ -102,3 +102,33 @@ def test_engine_diff_lists_what_moves(tmp_path):
     rows = engine_diff.compare("HEAD", minutes_of=lambda mk, lo, hi: f, folder=tmp_path, now_ms=max(f))
     assert [r["key"] for r in rows] == ["k1", "k2"] and all(r["errors"] == [] for r in rows)
     assert rows[0]["emas"] == [(15, 200)]
+
+
+def _rule(setup, ways=None):
+    r = {"ir_version": 1, "vocabulary_version": 1, "key": "x", "name": "X", "market": "xau", "tf": "15m", "tz": "UTC",
+         "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "max_trades_per_day": 3, "side": "both", "direction_from": "s",
+         "setup": setup, "entry": {"block": "order", "params": {"type": "close"}},
+         "stop": {"block": "stop", "params": {"at": "atr", "atr_mult": 1.5}}, "target": {"block": "target", "params": {"kind": "r", "r": 2}}}
+    if ways:
+        r["ways"] = ways
+    return r
+
+
+def test_ema_crosses_ema_starts_both_ways_and_an_only_if_box_gates_it():
+    """Owner 23 Dec 2026 (several EMAs): "EMA 9 crosses EMA 21" as a start; an Only-if box ('any') must hold too."""
+    f = _crypto_minutes(20)
+    cross = [{"id": "s", "block": "ema_cross", "window": {"from": "00:00", "to": "23:59"},
+              "params": {"tf": "15m", "fast": 9, "condition": "cross_with_direction", "slow": 21}}]
+    ir = _rule(cross)
+    assert ir_eval.coverage(ir) == []
+    rows = ir_eval.past_ir(ir, f)["setups"]
+    assert {x["side"] for x in rows} == {"long", "short"}
+    up = _rule([{**cross[0], "params": {**cross[0]["params"], "condition": "cross_up"}}])
+    assert {x["side"] for x in ir_eval.past_ir(up, f)["setups"]} == {"long"}
+    gate = lambda side: _rule(cross, [{"side": "any", "all": [{"block": "price_vs_ema", "params": {"tf": "1h", "side": side, "period": 20}}]}])  # noqa: E731
+    above, below = ir_eval.past_ir(gate("above"), f)["setups"], ir_eval.past_ir(gate("below"), f)["setups"]
+    assert above and below and len(above) < len(rows) and len(below) < len(rows)
+    assert not {x["conf_ms"] for x in above} & {x["conf_ms"] for x in below}
+    zone = _rule(cross, [{"side": "any", "all": [{"block": "price_between_emas", "params": {"tf": "15m", "fast": 50, "slow": 200}}]}])
+    assert len(ir_eval.past_ir(zone, f)["setups"]) < len(rows)
+    assert (15, 9) in ir_eval.ema_uses(ir) and (15, 200) in ir_eval.ema_uses(zone)

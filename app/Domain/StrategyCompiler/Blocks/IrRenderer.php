@@ -145,8 +145,12 @@ final class IrRenderer
             'start' => $steps === [] ? '' : $this->sentence($atClock
                 ? 'Start at '.$one['window']['from'].' '.($this->zone === 'Kolkata' ? 'IST' : $this->zone).\App\Domain\MarketData\Sessions\SessionCatalog::inIst($one['window']['from'], null, $this->tzName)
                 : 'Start when '.implode(', then ', $steps)),
-            'ways' => array_map(fn ($w) => $this->sentence($w['text']), $this->wayWords($ir, true)),
-            'neither' => ($ir['ways'] ?? []) === [] ? '' : 'Neither? No trade at that start.',
+            'ways' => array_map(fn ($w) => $this->sentence($plain && $w['side'] === 'any' ? 'Only if '.\Illuminate\Support\Str::after($w['text'], 'Trade if ') : $w['text']), $this->wayWords($ir, true, $plain)),
+            'neither' => match (true) {
+                ($ir['ways'] ?? []) === [] => '',
+                $plain && collect($ir['ways'])->every(fn ($w) => ($w['side'] ?? null) === 'any') => 'Not all true? No trade at that start.',
+                default => 'Neither? No trade at that start.',
+            },
             'guard' => $this->sentence('On '.implode(', ', $guard)),
         ];
     }
@@ -157,10 +161,18 @@ final class IrRenderer
      */
     public function plainStart(array $st): ?string
     {
+        $all = $this->vocabulary->all();
+        if (($st['block'] ?? null) === 'ema_cross') {
+            $p = $st['params'] ?? [];
+            $c = $p['condition'] ?? 'cross_with_direction';
+            $plain = $all['blocks']['ema_cross']['params']['condition']['plain'][$c]['sentence'] ?? $c;
+
+            return 'the EMA '.(int) ($p['fast'] ?? 9).' '.$plain.' the EMA '.(int) ($p['slow'] ?? 21).' on '
+                .($all['timeframe_words'][$p['tf'] ?? '15m'] ?? ($p['tf'] ?? '15m')).' candles'.($c === 'cross_with_direction' ? ': up to buy, down to sell' : '');
+        }
         if (($st['block'] ?? null) !== 'ema') {
             return null;
         }
-        $all = $this->vocabulary->all();
         $cond = $all['blocks']['ema']['params']['condition'];
         $p = $st['params'] ?? [];
         $c = $p['condition'] ?? 'cross_with_direction';
@@ -301,11 +313,11 @@ final class IrRenderer
      *
      * @return list<array{label: string, text: string, side: string}>
      */
-    public function wayWords(array $ir, bool $story = false): array
+    public function wayWords(array $ir, bool $story = false, bool $plain = false): array
     {
         $by = [];
         foreach ($ir['ways'] ?? [] as $w) {
-            $lines = array_map(fn ($b) => $this->block($b), $w['all'] ?? []);
+            $lines = array_map(fn ($b) => $this->block($b, null, $plain), $w['all'] ?? []);
             if ($lines !== []) {
                 $by[$w['side']][] = implode(' and ', $lines);
             }
@@ -337,7 +349,7 @@ final class IrRenderer
         return implode("\n", array_map(fn ($l) => $l['label'].': '.$l['text'], $this->lines($ir)));
     }
 
-    private function block(array $b, ?array $step = null): string
+    private function block(array $b, ?array $step = null, bool $plain = false): string
     {
         $def = $this->vocabulary->block($b['block']);
         $params = $b['params'] ?? [];
@@ -345,6 +357,11 @@ final class IrRenderer
             if (! array_key_exists($p, $params) && array_key_exists('default', $s)) {
                 $params[$p] = $s['default'];
             }
+        }
+        if ($plain && isset($def['plain_words'])) {  // builder English (crypto, owner 23 Dec 2026): "15-minute", "the EMA 200"
+            $tf = (string) ($params['tf'] ?? '');
+
+            return $this->fill(str_replace('{tf}', $this->vocabulary->all()['timeframe_words'][$tf] ?? $tf, $def['plain_words']), $def, $params, $step);
         }
 
         return $this->fill($def['words'], $def, $params, $step);

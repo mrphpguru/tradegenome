@@ -352,6 +352,78 @@
       ],
       "short": "{tf} close {condition} EMA {period}"
     },
+    "ema_cross": {
+      "role": "setup",
+      "kind": "event",
+      "label": "EMA crosses EMA",
+      "needs_window": false,
+      "words": "EMA cross: on {tf} candles EMA({fast}) {condition} EMA({slow})",
+      "params": {
+        "tf": {
+          "type": "timeframe",
+          "default": "15m"
+        },
+        "fast": {
+          "type": "int",
+          "min": 2,
+          "max": 1000,
+          "default": 9,
+          "required": true,
+          "unit": "candles"
+        },
+        "condition": {
+          "type": "enum",
+          "values": [
+            "cross_up",
+            "cross_down",
+            "cross_with_direction"
+          ],
+          "default": "cross_with_direction",
+          "required": true,
+          "words": {
+            "cross_up": "crosses up through",
+            "cross_down": "crosses down through",
+            "cross_with_direction": "crosses, in the trade direction, through"
+          },
+          "labels": {
+            "cross_up": "crosses up",
+            "cross_down": "crosses down",
+            "cross_with_direction": "crosses either way"
+          },
+          "plain": {
+            "cross_up": {
+              "label": "crosses up",
+              "sentence": "crosses up through",
+              "means": "only the candle where the fast line goes above the slow one"
+            },
+            "cross_down": {
+              "label": "crosses down",
+              "sentence": "crosses down through",
+              "means": "only the candle where the fast line goes below the slow one"
+            },
+            "cross_with_direction": {
+              "label": "crosses either way",
+              "sentence": "crosses",
+              "means": "up = buy, down = sell (pick “With the signal” next)"
+            }
+          }
+        },
+        "slow": {
+          "type": "int",
+          "min": 3,
+          "max": 1000,
+          "default": 21,
+          "required": true,
+          "unit": "candles"
+        }
+      },
+      "outputs": [
+        "direction",
+        "candle"
+      ],
+      "note": "Start: the fast library EMA (Mark Library ema) crosses the slow one on the step's own candles; the side it ends on is the direction.",
+      "short": "{tf} EMA {fast} {condition} EMA {slow}"
+    },
     "rsi": {
       "role": "setup",
       "kind": "event",
@@ -775,6 +847,7 @@
       "kind": "filter",
       "label": "Price and an EMA",
       "needs_window": false,
+      "plain_words": "the last closed {tf} candle closed {side} the EMA {period}",
       "words": "the last closed {tf} candle is {side} EMA({period})",
       "params": {
         "tf": {
@@ -819,6 +892,7 @@
       "kind": "filter",
       "label": "Fast EMA and slow EMA",
       "needs_window": false,
+      "plain_words": "on {tf} candles the EMA {fast} is {side} the EMA {slow}",
       "words": "on {tf} candles EMA({fast}) is {side} EMA({slow})",
       "params": {
         "tf": {
@@ -865,6 +939,39 @@
       "outputs": [],
       "note": "Only if: fast and slow EMA of the last closed candle of its own timeframe.",
       "short": "{tf} EMA {fast} is {side} EMA {slow}"
+    },
+    "price_between_emas": {
+      "role": "only_if",
+      "kind": "filter",
+      "label": "Price between two EMAs",
+      "needs_window": false,
+      "plain_words": "the last closed {tf} candle closed between the EMA {fast} and the EMA {slow}",
+      "words": "the last closed {tf} candle closed between EMA({fast}) and EMA({slow})",
+      "params": {
+        "tf": {
+          "type": "timeframe",
+          "default": "15m"
+        },
+        "fast": {
+          "type": "int",
+          "min": 2,
+          "max": 1000,
+          "default": 50,
+          "required": true,
+          "unit": "candles"
+        },
+        "slow": {
+          "type": "int",
+          "min": 3,
+          "max": 1000,
+          "default": 200,
+          "required": true,
+          "unit": "candles"
+        }
+      },
+      "outputs": [],
+      "note": "Only if: the last closed candle of its own timeframe closed between the two library EMAs (a pullback zone), either one on top.",
+      "short": "{tf} close between EMA {fast} and EMA {slow}"
     },
     "rsi_level": {
       "role": "only_if",

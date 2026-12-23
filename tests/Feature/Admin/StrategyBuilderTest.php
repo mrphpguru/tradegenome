@@ -813,4 +813,28 @@ class StrategyBuilderTest extends TestCase
             ->assertSeeHtml('id="p-ir-stop-params-at"');
         $b->call('goStep', 'exit', 'javascript:alert(1)')->assertNotDispatched('builder-focus', id: 'javascript:alert(1)');
     }
+
+    public function test_crypto_start_takes_several_emas_an_ema_cross_and_only_if_checks(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'crypto')->set('pickName', 'Gold EMAs')->call('startBuilding')
+            ->call('startKind', 'ema_cross')->assertSet('ir.setup.0.block', 'ema_cross')->assertSet('ir.setup.0.params.fast', 9)->assertSet('ir.setup.0.params.slow', 21)
+            ->assertSee('when the EMA 9 crosses the EMA 21 on 15-minute candles: up to buy, down to sell.')
+            ->assertSee('Only if')->assertSee('+ Add a check')
+            ->call('addOnlyIf', 'price_vs_ema')->set('ir.ways.0.all.0.params.period', 200)
+            ->call('addOnlyIf', 'price_between_emas')->call('addOnlyIf', 'start')  // a start block is not a check
+            ->assertCount('ir.ways', 1)->assertCount('ir.ways.0.all', 2)->assertSet('ir.ways.0.side', 'any')
+            ->assertSee('the last closed 15-minute candle closed above the EMA 200 and the last closed 15-minute candle closed between the EMA 50 and the EMA 200.')->assertSee('Not all true? No trade at that start.');
+        $this->assertSame('signal', StrategyBuilder::wayOf($b->get('ir')));  // the Only-if box is not "My own checks"
+        $this->assertSame([], app(IrValidator::class)->validate($b->get('ir')));
+
+        $b->call('toWay')->call('setWay', 'long')->assertCount('ir.ways', 1)  // one side only: the Only-if checks stay
+            ->call('setWay', 'own')->assertCount('ir.ways', 3)->assertSet('ir.ways.2.side', 'any')
+            ->call('setWay', 'signal')->assertCount('ir.ways', 1)
+            ->call('goStep', 'start')->call('removeOnlyIf', 0)->call('removeOnlyIf', 0);
+        $this->assertArrayNotHasKey('ways', $b->get('ir'));
+
+        $bad = array_replace_recursive($b->get('ir'), ['setup' => [['params' => ['fast' => 30, 'slow' => 21]]]]);
+        $this->assertContains('setup[0].params.fast: must be shorter than the slow EMA', app(IrValidator::class)->validate($bad));
+    }
 }
