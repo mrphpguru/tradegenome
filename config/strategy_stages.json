@@ -1,0 +1,10 @@
+{
+ "version": "stages-1",
+ "about": "THE gate between a strategy's stages, for every market and every strategy (owner 23 Dec 2026: \"why not keep it in config so that on change do changes in all place\"). Read by Laravel App\\Domain\\Strategy\\Support\\LiveGate (builder Step 5, drafts panel) and by Sentinel when it opens One-click / Auto. Change a number here, never in a page or a job.",
+ "live_gate": {
+  "min_paper_trades": 30,
+  "paper_close_to_backtest": true,
+  "grades": ["A", "B"],
+  "then": "One-click first (you tap Place and give your PIN), Auto later, each only with the owner's yes per strategy and market"
+ }
+}

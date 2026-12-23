@@ -131,15 +131,15 @@
         @endif
     </section>
 
-    {{-- ④ Live: locked behind its gate (defaults until the owner sets them) --}}
+    {{-- ④ Live: locked behind THE gate, config/strategy_stages.json (owner 23 Dec: one place for every market) --}}
     <section class="tg-st-card tg-rv-lock" aria-labelledby="rv-l">
         <h2 id="rv-l">🔒 Live unlocks when</h2>
         <ul>
-            <li>30 trades on paper</li>
-            <li>the paper result is close to the backtest</li>
-            <li>grade A or B</li>
+            @foreach (\App\Domain\Strategy\Support\LiveGate::lines() as $line)
+                <li>{{ $line }}</li>
+            @endforeach
         </ul>
-        <p class="tg-st-help">Then One-click (you tap ▶ Place and give your PIN), Auto later. These are the starting rules; you can change them.</p>
+        <p class="tg-st-help">Then One-click (you tap ▶ Place and give your PIN), Auto later. The same rule for every market and strategy.</p>
     </section>
 
     <div class="tg-st-bar">

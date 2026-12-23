@@ -73,6 +73,13 @@ class StrategyBuilderTest extends TestCase
         $c->call('toRule')->call('startKind', 'time')->assertSet('ir.setup.0.window.from', '09:05')->assertSee('09:05, every chosen day');
     }
 
+    public function test_the_live_gate_comes_from_one_config_for_every_market(): void
+    {
+        $this->assertSame(['30 trades on paper', 'the paper result is close to the backtest', 'grade A or B'],
+            \App\Domain\Strategy\Support\LiveGate::lines());
+        $this->assertDoesNotMatchRegularExpression('/<li>\d+ trades on paper/', (string) file_get_contents(resource_path('views/livewire/admin/partials/builder-review.blade.php')));
+    }
+
     public function test_the_first_screen_picks_the_market_and_the_builder_shows_only_what_it_trades(): void
     {
         $owner = User::factory()->create(['is_super_admin' => true]);
