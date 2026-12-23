@@ -2,6 +2,7 @@
 says which saved, paper or tested rules move before it goes live).
 
     python -m bots.tradegenome_sentinel.strategies.engine_diff <old git rev> [--only-ema] [--days N] [--out file.json]
+    python -m bots.tradegenome_sentinel.strategies.engine_diff hours <version_id> [--days N]   (EMA candle mode: why trades moved)
 
 Loads the old strategies/ir_eval.py from git beside this one, runs both over the official window (DATA_FROM to now, with
 this engine's warm-up read before it) on each market's stored 1-minute bars, and lists per rule version: trades old /
@@ -89,7 +90,88 @@ def compare(rev: str, only_ema: bool = False, minutes_of=bench.load_minutes, fol
     return rows
 
 
+def hours_compare(version_id: int, minutes_of=bench.load_minutes, folder: Path | None = None, now_ms: int | None = None,
+                  days: int | None = None, base: str = "all") -> dict:
+    """One rule run twice on the same minutes: its EMAs fed every candle (`base`, what engine 3 did) and fed the chart's
+    candle mode (engine 4). Every trade that is not in both is listed with what explains it:
+    'signal candle dropped' (it formed in the weekend / daily break, which the chart does not draw), 'moved by a candle'
+    (the other run trades the same side one candle away), 'first candle after the daily break / weekend',
+    'already in a trade' / 'day's limit used' in the other run, 'EMA gap' (the largest gap between the two runs' EMAs at that
+    candle, in % of price) for the rest. Read-only."""
+    from bots.tradegenome_sentinel.marks import indicators
+    e = ir_eval.load(version_id, folder)
+    ir = e["ir"]
+    mk = ir_eval.market_of(ir)
+    now_ms = now_ms or int(time.time() * 1000)
+    start = tracker.ist_midnight_ms(bench.DATA_FROM)
+    if days:
+        start = max(start, now_ms - int(days) * DAY_MS)
+    mins = minutes_of(mk, start - ir_eval.warm_days(ir) * DAY_MS, now_ms)
+    mode = ir_eval.hours_of(ir)
+
+    def run(hours: str) -> list[dict]:
+        keep = ir_eval.hours_of
+        ir_eval.hours_of = lambda _ir: hours
+        try:
+            return bench.priced(ir_eval.past_ir(ir, mins, since_ms=start)["setups"], mk)
+        finally:
+            ir_eval.hours_of = keep
+
+    a, b = run(base), run(mode)
+    key = lambda x: (x["conf_ms"], x["side"])  # noqa: E731
+    ka, kb = {key(x): x for x in a}, {key(x): x for x in b}
+    tf = ir_eval.TF_MIN[(ir["setup"][0].get("params") or {}).get("tf", ir.get("tf", "15m"))]
+    tz = ir_eval.ZoneInfo(ir["tz"])
+    f = {int(t): tuple(float(v) for v in x) for t, x in mins.items()}
+
+    def why(x: dict, other: dict) -> str:
+        sig = int(x["conf_ms"]) - tf * ir_eval.MIN
+        if not indicators.candle_kept(sig, tf, mode):
+            return "signal candle dropped (weekend / daily break)"
+        if any(k[1] == x["side"] and abs(k[0] - x["conf_ms"]) <= tf * ir_eval.MIN for k in other):
+            return "moved by a candle"
+        if not indicators.candle_kept(sig - tf * ir_eval.MIN, tf, mode):
+            return "first candle after the daily break / weekend (the cross is measured across the closed hours)"
+        day_of = lambda ms: ir_eval.datetime.fromtimestamp(ms / 1000, tz).date()  # noqa: E731
+        if any(o["conf_ms"] <= x["conf_ms"] < (o.get("exit_ms") or 0) for o in other.values()):
+            return "the other run was already in a trade then"
+        if sum(day_of(o["conf_ms"]) == day_of(x["conf_ms"]) and o["conf_ms"] < x["conf_ms"] for o in other.values()) >= int(ir.get("max_trades_per_day", 1)):
+            return "the other run had used the day's trade limit on an earlier signal"
+        gaps = []
+        for etf, n in ir_eval.ema_uses(ir):
+            ra = {t: e_ for t, _, e_ in ir_eval.ema_rows(f, sig - etf * ir_eval.MIN, sig + etf * ir_eval.MIN, etf, n, tz, base) if e_}
+            rb = {t: e_ for t, _, e_ in ir_eval.ema_rows(f, sig - etf * ir_eval.MIN, sig + etf * ir_eval.MIN, etf, n, tz, mode) if e_}
+            both = [(ra[t], rb[t]) for t in ra if t in rb]
+            if both:
+                gaps.append(f"EMA {n}: {max(abs(p - q) / p for p, q in both) * 100:.3f} %")
+        return "EMA gap " + ", ".join(gaps) if gaps else "no EMA value in one run"
+
+    def row(x: dict, other: dict) -> dict:
+        return {"conf_ms": x["conf_ms"], "side": x["side"], "r": round(float(x["r"]), 2), "why": why(x, other)}
+
+    same = [k for k in ka if k in kb]
+    return {"version_id": version_id, "market": mk, "mode": mode, "base": base,
+            "base_trades": len(a), "base_net_r": round(sum(float(x["r"]) for x in a), 2),
+            "mode_trades": len(b), "mode_net_r": round(sum(float(x["r"]) for x in b), 2),
+            "same_signal": len(same), "same_signal_same_r": sum(round(float(ka[k]["r"]), 4) == round(float(kb[k]["r"]), 4) for k in same),
+            "only_base": [row(ka[k], kb) for k in ka if k not in kb], "only_mode": [row(kb[k], ka) for k in kb if k not in ka]}
+
+
 def main(argv: list[str] | None = None) -> None:
+    if argv and argv[0] == "hours":  # engine_diff hours <version_id> [--days N]: why one rule's trades moved (engine 3 → 4)
+        hp = argparse.ArgumentParser()
+        hp.add_argument("cmd")
+        hp.add_argument("version_id", type=int)
+        hp.add_argument("--days", type=int)
+        h = hp.parse_args(argv)
+        r = hours_compare(h.version_id, days=h.days)
+        print(json.dumps({k: v for k, v in r.items() if not k.startswith("only_")}, default=str), flush=True)
+        for side in ("only_base", "only_mode"):
+            from collections import Counter
+            print(side, dict(Counter(x["why"].split(":")[0] if x["why"].startswith("EMA gap") else x["why"] for x in r[side])), flush=True)
+            for x in r[side]:
+                print(f"  {time.strftime('%Y-%m-%d %H:%M', time.gmtime(x['conf_ms'] / 1000))} UTC {x['side']:5} {x['r']:+.2f}R  {x['why']}", flush=True)
+        return
     ap = argparse.ArgumentParser()
     ap.add_argument("rev")
     ap.add_argument("--only-ema", action="store_true")

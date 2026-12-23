@@ -143,3 +143,18 @@ def test_ema_crosses_ema_starts_both_ways_and_an_only_if_box_gates_it():
     zone = _rule(cross, [{"side": "any", "all": [{"block": "price_between_emas", "params": {"tf": "15m", "fast": 50, "slow": 200}}]}])
     assert len(ir_eval.past_ir(zone, f)["setups"]) < len(rows)
     assert (15, 9) in ir_eval.ema_uses(ir) and (15, 200) in ir_eval.ema_uses(zone)
+
+
+def test_hours_compare_explains_each_moved_trade(tmp_path):
+    import json as _j
+    from bots.tradegenome_sentinel.strategies import engine_diff
+    f = _crypto_minutes(40)
+    cross = [{"id": "s", "block": "ema_cross", "window": {"from": "00:00", "to": "23:59"},
+              "params": {"tf": "15m", "fast": 9, "condition": "cross_with_direction", "slow": 21}}]
+    ir = _rule(cross, [{"side": "any", "all": [{"block": "price_vs_ema", "params": {"tf": "15m", "side": "above", "period": 200}}]}])
+    ir["days"] = ["mon", "tue", "wed", "thu", "fri"]
+    (tmp_path / "x.v41.json").write_text(_j.dumps({"version_id": 41, "ir": ir}))
+    r = engine_diff.hours_compare(41, minutes_of=lambda mk, lo, hi: f, folder=tmp_path, now_ms=max(f))
+    assert r["mode"] == "market" and r["base"] == "all"
+    assert r["same_signal"] + len(r["only_base"]) == r["base_trades"] and r["same_signal"] + len(r["only_mode"]) == r["mode_trades"]
+    assert all(x["why"] for x in r["only_base"] + r["only_mode"])
