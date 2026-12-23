@@ -107,6 +107,13 @@ return [
     // marketdata:import-coindcx-history). Off by default: a machine without the feed worker has nothing to ingest.
     'coindcx_ingest' => (bool) env('MARKETDATA_COINDCX_INGEST', false),
 
+    // Crypto plan C2 (owner 23 Dec 2026 "start collecting funding rates now"): every CoinDCX perpetual's funding rate,
+    // recorded by `market:funding-rates` every 15 minutes, so tests can charge funding from the day collection began.
+    'funding' => [
+        'enabled' => (bool) env('MARKETDATA_FUNDING_ENABLED', true),
+        'url' => env('MARKETDATA_COINDCX_PRICES_URL', 'https://public.coindcx.com/market_data/v3/current_prices/futures/rt'),
+    ],
+
     'futures_acquisition' => [
         'enabled' => (bool) env('MARKETDATA_FUTURES_ACQUISITION_ENABLED', false),
         // doc 17 Z3: the option-chain runs use SmartAPI hardest in seconds :00–:19 of every minute (up to its 10 a second,

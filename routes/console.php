@@ -371,3 +371,10 @@ Schedule::command('market:strikes-partition-roll')
 Schedule::command('auto-trade:apply-due')
     ->everyMinute()
     ->withoutOverlapping(5);
+
+// Crypto plan C2 (owner 23 Dec 2026): CoinDCX funding rates every 15 minutes, around the clock (perpetuals never close).
+Schedule::command('market:funding-rates')
+    ->everyFifteenMinutes()
+    ->withoutOverlapping(10)
+    ->runInBackground()
+    ->when(fn () => (bool) config('marketdata.funding.enabled'));

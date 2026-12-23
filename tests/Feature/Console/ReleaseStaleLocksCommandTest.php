@@ -74,7 +74,7 @@ class ReleaseStaleLocksCommandTest extends TestCase
         Artisan::call('market:health-json');
         $out = json_decode(trim(Artisan::output()), true);
 
-        $this->assertSame(['candles', 'scheduler', 'feeds', 'futures_quotes'], array_keys($out));
+        $this->assertSame(['candles', 'scheduler', 'feeds', 'futures_quotes', 'contracts'], array_keys($out));
         $this->assertTrue($out['feeds']['ok']);
         $this->assertTrue($out['futures_quotes']['ok']);
         $this->assertSame([], $out['futures_quotes']['missing']);
