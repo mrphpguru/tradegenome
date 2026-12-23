@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup 122 · The builder guides you, one question at a time</title>
+<meta name="claude:search" content="A click-through mockup of a strategy builder that asks one question per screen, with a progress bar, a recommended answer and a story that grows at the top. Shows the crypto path end to end and the question lists for NSE and MCX. Like a setup wizard.">
+<style>
+/* Mockup 122 (23 Dec 2026, owner: "builder must guide step by step"): one question per screen for every market.
+   Tokens = resources/css/tokens.css */
+:root{--tg-bg:#0c0f15;--tg-s1:#11151d;--tg-s2:#171c26;--tg-rule:#1d2330;--tg-rule-2:#2a3141;--tg-ink:#e7eaf0;--tg-ink-2:#a1a9b8;--tg-ink-3:#868e9e;--tg-accent:#8b9cff;--tg-accent-bg:rgba(139,156,255,.12);--tg-go:#3ccf91;--tg-go-bg:rgba(60,207,145,.12);--tg-stop:#f26d6d;--tg-stop-bg:rgba(242,109,109,.12);--tg-hold:#f2b84b;--tg-hold-bg:rgba(242,184,75,.13);--tg-on-accent:#0c0f15}
+html.light,:root[data-theme=light]{--tg-bg:#f6f6f3;--tg-s1:#fff;--tg-s2:#f3f3ef;--tg-rule:#e6e5df;--tg-rule-2:#d6d5ce;--tg-ink:#15171c;--tg-ink-2:#505663;--tg-ink-3:#6b7180;--tg-accent:#4f5bd5;--tg-accent-bg:rgba(79,91,213,.1);--tg-go:#16a34a;--tg-go-bg:rgba(22,163,74,.1);--tg-stop:#dc2626;--tg-stop-bg:rgba(220,38,38,.08);--tg-hold:#b7791f;--tg-hold-bg:rgba(183,121,31,.12);--tg-on-accent:#fff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--tg-bg);color:var(--tg-ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.note{max-width:40rem;margin:0 auto;padding:.5rem 1rem;font-size:.8125rem;color:var(--tg-ink-3);display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+.note button{font:inherit;border:1px solid var(--tg-rule-2);background:var(--tg-s2);color:var(--tg-ink);border-radius:8px;padding:.25rem .625rem;min-height:2rem}
+main{max-width:40rem;margin:0 auto;padding:0 1rem 7rem}
+.bar{display:flex;gap:3px;margin:.5rem 0 .25rem}
+.bar i{flex:1;height:6px;border-radius:3px;background:var(--tg-rule-2)}
+.bar i.done{background:var(--tg-accent)} .bar i.now{background:var(--tg-accent);opacity:.5}
+.where{font-size:.8125rem;color:var(--tg-ink-3);display:flex;justify-content:space-between}
+.story{margin:.75rem 0;border:1px solid var(--tg-rule-2);border-radius:14px;background:var(--tg-s2);padding:.625rem .875rem;font-size:.9375rem;color:var(--tg-ink-2)}
+.story b{color:var(--tg-ink)}
+.story .next{color:var(--tg-accent);font-weight:600}
+h1{font-size:1.625rem;line-height:1.2;margin:.75rem 0 .25rem;font-weight:700;letter-spacing:-.01em}
+.help{margin:0 0 1rem;color:var(--tg-ink-2)}
+.opts{display:grid;gap:.5rem}
+.opt{display:grid;grid-template-columns:1fr auto;gap:.125rem .75rem;text-align:left;width:100%;border:1.5px solid var(--tg-rule-2);border-radius:14px;background:var(--tg-s1);color:var(--tg-ink);padding:.75rem .875rem;font:inherit;min-height:44px;cursor:pointer}
+.opt b{font-size:1.0625rem}
+.opt span{grid-column:1;color:var(--tg-ink-2);font-size:.875rem}
+.opt em{grid-row:1;grid-column:2;font-style:normal;font-size:.75rem;font-weight:600;color:var(--tg-go);background:var(--tg-go-bg);border-radius:999px;padding:.0625rem .5rem;align-self:start}
+.opt[aria-pressed=true]{border-color:var(--tg-accent);background:var(--tg-accent-bg)}
+.opt:disabled{opacity:.5;cursor:not-allowed}
+.num{display:flex;align-items:center;gap:.75rem;border:1.5px solid var(--tg-accent);border-radius:14px;background:var(--tg-s1);padding:.75rem .875rem}
+.num input[type=range]{flex:1;accent-color:var(--tg-accent);min-height:44px}
+.num output{font-size:1.5rem;font-weight:700;min-width:4ch;text-align:right}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.5rem;margin-top:.75rem}
+.fact{border:1px solid var(--tg-rule);border-radius:12px;background:var(--tg-s1);padding:.5rem .75rem}
+.fact small{display:block;color:var(--tg-ink-3);font-size:.8125rem}
+.fact b{font-size:1.0625rem}
+.fact.bad{border-color:var(--tg-stop);background:var(--tg-stop-bg)}
+.why{margin-top:1rem;font-size:.875rem;color:var(--tg-ink-3);border-left:3px solid var(--tg-rule-2);padding-left:.75rem}
+.foot{position:fixed;left:0;right:0;bottom:0;background:var(--tg-bg);border-top:1px solid var(--tg-rule);padding:.625rem 1rem}
+.foot div{max-width:40rem;margin:0 auto;display:flex;gap:.5rem}
+.foot button{min-height:48px;border-radius:12px;font:inherit;font-weight:650;padding:0 1.125rem;border:1px solid var(--tg-rule-2);background:var(--tg-s1);color:var(--tg-ink)}
+.foot .go{flex:1;background:var(--tg-accent);border-color:var(--tg-accent);color:var(--tg-on-accent)}
+.foot .go:disabled{opacity:.45}
+.review li{margin:.375rem 0}
+.review a{color:var(--tg-accent)}
+.lists{max-width:72rem;margin:2rem auto 0;padding:0 1rem 2rem;display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));font-size:.875rem}
+.lists section{border:1px solid var(--tg-rule);border-radius:14px;background:var(--tg-s1);padding:.75rem 1rem}
+.lists h2{font-size:1rem;margin:0 0 .25rem}
+.lists ol{margin:.25rem 0;padding-left:1.25rem;color:var(--tg-ink-2)}
+.q{max-width:40rem;margin:1rem auto 0;border:1px dashed var(--tg-hold);background:var(--tg-hold-bg);border-radius:12px;padding:.625rem .75rem;font-size:.875rem}
+:focus-visible{outline:2px solid var(--tg-accent);outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="note">Mockup 122 · click through the crypto path · <button type="button" id="theme">Light / dark</button> <button type="button" id="restart">Start again</button></div>
+<main>
+  <div class="bar" id="bar"></div>
+  <div class="where"><span id="where"></span><span id="left"></span></div>
+  <div class="story" id="story"></div>
+  <h1 id="q"></h1>
+  <p class="help" id="help"></p>
+  <div id="body"></div>
+  <p class="why" id="why"></p>
+</main>
+<div class="foot"><div><button type="button" id="back">‹ Back</button><button type="button" class="go" id="next">Next ›</button></div></div>
+
+<div class="q"><b>For your yes:</b> every market (NSE, MCX, crypto) asks one question per screen like this; the recommended answer is marked and picked when you tap Next without choosing; the story at the top starts empty and grows with each answer; a market sees only choices that fit it (crypto never shows VIX, RBI / Budget days or expiry days); every clock time names its city and shows IST beside it; Back never loses an answer; the full Story / JSON page and the chart preview stay one tap away for people who want them ("Show me everything"). The questions for NSE and MCX are listed below.</div>
+
+<div class="lists">
+  <section><h2>Crypto (this click-through)</h2><ol><li>Market</li><li>Coin</li><li>Wallet</li><li>Chart candle</li><li>When does it start?</li><li>Buy or sell?</li><li>How much to risk?</li><li>Leverage</li><li>Stop loss</li><li>Take profit</li><li>Check and test</li></ol></section>
+  <section><h2>NSE</h2><ol><li>Market</li><li>Index (NIFTY)</li><li>Options, futures or both</li><li>Pick a ready trade (straddle, spread…) or your own legs</li><li>Which expiry</li><li>Which strike</li><li>How many lots</li><li>When does it start?</li><li>Buy or sell? (options with a signal)</li><li>Exit on money</li><li>Exit on time / near expiry</li><li>Check and test</li></ol></section>
+  <section><h2>MCX</h2><ol><li>Market</li><li>Commodity</li><li>Options, futures or both</li><li>Contract size (main, mini, petal…)</li><li>Pick a ready trade or your own legs</li><li>Which expiry, which strike</li><li>How many lots</li><li>When does it start? (09:05 default)</li><li>Exit on money</li><li>Close N days before expiry</li><li>Check and test</li></ol></section>
+</div>
+
+<script>
+{
+const S = {};
+const steps = [
+  { id:"market", q:"Which market do you want to trade?", help:"Pick where the trade happens. You can change it later.", opts:[
+      ["nse","NSE","NIFTY options and futures (private)"],["mcx","MCX","Gold, silver, crude, natural gas"],["crypto","Crypto","CoinDCX perpetuals, around the clock",1]],
+    why:"In this mockup only the crypto path is drawn.", say:v=>`You trade on <b>${{nse:"NSE",mcx:"MCX",crypto:"CoinDCX crypto"}[v]}</b>` },
+  { id:"coin", q:"Which coin?", help:"We only list coins whose prices we collect.", opts:[
+      ["xau","Gold (XAU)","Data from 9 Jan 2026",1],["xag","Silver (XAG)","Data from 19 Jan 2026"],["cl","Crude oil",""],["ng","Natural gas",""],["btc","BTC","Coming: chart paused",0,1],["eth","ETH","Coming: chart paused",0,1]],
+    say:v=>` · <b>${{xau:"Gold",xag:"Silver",cl:"Crude oil",ng:"Natural gas"}[v]}</b>` },
+  { id:"wallet", q:"Which wallet pays for it?", help:"CoinDCX keeps an INR wallet and a USDT wallet. Results show in this money.", opts:[
+      ["usdt","USDT wallet","Prices and profit in USDT, ₹ shown beside",1],["inr","INR wallet","Profit in ₹ after the live rate"]],
+    say:v=>`, paid from the <b>${v.toUpperCase()}</b> wallet` },
+  { id:"tf", q:"Which candle should the rule read?", help:"Your rule looks at the chart when each candle closes.", opts:[
+      ["5m","5 minutes","Many small trades"],["15m","15 minutes","A good start",1],["1h","1 hour","Fewer, slower trades"]],
+    say:v=>`, on <b>${v.toUpperCase()}</b> candles.` },
+  { id:"start", q:"When should the trade start?", help:"The one moment the rule looks for an entry.", opts:[
+      ["time","At a time","London open 08:00 (13:30 IST), every day"],["ema","Price crosses an average","EMA 20 cross on your candle",1],["rsi","RSI crosses a level","RSI 14 above 55 or below 45"],["pa","Price action","Opening range, previous day · coming",0,1]],
+    say:v=>` It starts when <b>${{time:"the London open comes",ema:"price crosses the 20 EMA",rsi:"RSI crosses its level"}[v]}</b>` },
+  { id:"way", q:"Buy, sell, or both?", help:"Which way the trade goes once it starts.", opts:[
+      ["both","With the signal","Buy when it crosses up, sell when it crosses down",1],["long","Buy only","Ignore the down crosses"],["short","Sell only","Ignore the up crosses"]],
+    say:v=>`, and it <b>${{both:"buys up crosses and sells down crosses",long:"only buys",short:"only sells"}[v]}</b>.` },
+  { id:"risk", kind:"risk", q:"How much may one trade lose?", help:"If the stop is hit, this is the most you lose, fees included. We work out the size for you.",
+    say:v=>` Each trade risks <b>${v} USDT</b>` },
+  { id:"lev", kind:"lev", q:"How much leverage?", help:"Leverage only changes the money held as margin, not your risk. Lower is safer: the liquidation price stays far away.",
+    say:v=>` at <b>${v}×</b> leverage.` },
+  { id:"stop", q:"Where is the stop loss?", help:"The price that proves the trade wrong.", opts:[
+      ["atr","1.5 × ATR from entry","Adapts to how much the coin is moving",1],["swing","Behind the last swing","The low before a buy, the high before a sell"],["pts","Fixed points","For example 8 points on gold"]],
+    say:v=>` The stop sits <b>${{atr:"1.5 ATR",swing:"behind the last swing",pts:"a fixed distance"}[v]}</b> away` },
+  { id:"target", q:"When do you take the profit?", help:"Pick one. You can add a trail or a time exit on the full page.", opts:[
+      ["2r","At 2 × the risk","Win 2 for every 1 you risk",1],["trail","Trail the stop","Follow the price, no fixed target"],["half","Half at 1R, trail the rest","Book some, let the rest run"]],
+    say:v=>` and the profit comes <b>${{"2r":"at 2× the risk",trail:"by a trailing stop",half:"half at 1R, the rest trailed"}[v]}</b>.` },
+  { id:"review", kind:"review", q:"Your rule is ready", help:"Read it once. Tap any line to change that answer." }
+];
+let i = 0;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+const pick = st => S[st.id] ?? (st.opts ? (st.opts.find(o => o[3]) || [])[0] : st.kind === "risk" ? 10 : st.kind === "lev" ? 5 : null);
+function story() {
+  const done = steps.slice(0, i).filter(s => s.say && S[s.id] !== undefined).map(s => s.say(S[s.id])).join("");
+  return (done || "Your rule will be told here, answer by answer.") + (i < steps.length - 1 ? ` <span class="next">…</span>` : "");
+}
+function money() {
+  const r = S.risk ?? 10, lev = S.lev ?? 5, price = 2650, stop = 6, qty = r / (stop + 0.6);
+  const margin = qty * price / lev, liq = price * (1 - 1 / lev * 0.9), far = (price - liq) / stop;
+  return `<div class="facts">
+    <div class="fact"><small>Size (gold)</small><b>${qty.toFixed(2)} oz</b></div>
+    <div class="fact"><small>Margin used</small><b>${margin.toFixed(0)} USDT</b></div>
+    <div class="fact ${far < 3 ? "bad" : ""}"><small>Liquidation</small><b>${liq.toFixed(0)}</b> · ${far.toFixed(0)}× the stop away</div>
+    <div class="fact"><small>Fees open + close</small><b>${(qty * price * 0.000236).toFixed(2)} USDT</b></div></div>`;
+}
+function draw() {
+  const st = steps[i];
+  $("bar").innerHTML = steps.map((_, k) => `<i class="${k < i ? "done" : k === i ? "now" : ""}"></i>`).join("");
+  $("where").textContent = `Question ${i + 1} of ${steps.length}`;
+  $("left").textContent = i < steps.length - 1 ? `about ${Math.max(1, steps.length - 1 - i) * 10} seconds left` : "";
+  $("story").innerHTML = story();
+  $("q").textContent = st.q;
+  $("help").textContent = st.help;
+  $("why").textContent = st.why || "";
+  const v = pick(st);
+  if (st.opts) {
+    $("body").innerHTML = `<div class="opts" role="radiogroup" aria-label="${esc(st.q)}">` + st.opts.map(o =>
+      `<button type="button" class="opt" role="radio" aria-pressed="${o[0] === v}" aria-checked="${o[0] === v}" data-v="${o[0]}" ${o[4] ? "disabled" : ""}><b>${esc(o[1])}</b>${o[3] ? "<em>Recommended</em>" : ""}<span>${esc(o[2])}</span></button>`).join("") + `</div>`;
+  } else if (st.kind === "risk") {
+    $("body").innerHTML = `<div class="num"><input type="range" id="rng" min="2" max="50" step="1" value="${v}" aria-label="Risk per trade in USDT"><output id="out">${v}</output> USDT</div>
+      <div class="opts" style="margin-top:.5rem"><button type="button" class="opt" disabled><b>Or a % of the wallet</b><span>1% of your USDT wallet each trade</span></button></div>`;
+  } else if (st.kind === "lev") {
+    $("body").innerHTML = `<div class="num"><input type="range" id="rng" min="1" max="20" step="1" value="${v}" aria-label="Leverage"><output id="out">${v}×</output></div><div id="mny">${money()}</div>`;
+  } else {
+    $("body").innerHTML = `<ol class="review">` + steps.slice(0, -1).map((s, k) => `<li><a href="#" data-go="${k}">${esc(s.q)}</a>: ${esc(label(s))}</li>`).join("") +
+      `</ol><div class="opts" style="margin-top:1rem"><button type="button" class="opt" aria-pressed="true"><b>Save and backtest</b><span>Tested on all our gold data, in USDT after fees and funding</span></button><button type="button" class="opt"><b>Show me everything</b><span>The full Story / JSON page and the chart preview</span></button></div>`;
+  }
+  $("back").disabled = i === 0;
+  $("next").textContent = i === steps.length - 1 ? "Save and backtest" : "Next ›";
+}
+function label(s) {
+  const v = pick(s);
+  if (s.opts) return (s.opts.find(o => o[0] === v) || [, ""])[1];
+  return s.kind === "risk" ? `${v} USDT` : `${v}×`;
+}
+document.addEventListener("click", e => {
+  const o = e.target.closest(".opt[data-v]");
+  if (o && !o.disabled) { S[steps[i].id] = o.dataset.v; draw(); return; }
+  const g = e.target.closest("[data-go]");
+  if (g) { e.preventDefault(); i = +g.dataset.go; draw(); }
+});
+document.addEventListener("input", e => {
+  if (e.target.id !== "rng") return;
+  const st = steps[i]; S[st.id] = +e.target.value;
+  $("out").textContent = st.kind === "lev" ? `${S[st.id]}×` : S[st.id];
+  if (st.kind === "lev") $("mny").innerHTML = money();
+});
+$("next").addEventListener("click", () => { const st = steps[i]; if (S[st.id] === undefined) S[st.id] = pick(st); if (i < steps.length - 1) { i++; draw(); } });
+$("back").addEventListener("click", () => { if (i > 0) { i--; draw(); } });
+$("restart").addEventListener("click", () => { for (const k in S) delete S[k]; i = 0; draw(); });
+$("theme").addEventListener("click", () => document.documentElement.classList.toggle("light"));
+addEventListener("keydown", e => { if (e.key === "ArrowRight") $("next").click(); if (e.key === "ArrowLeft") $("back").click(); });
+draw();
+}
+</script>
+</body>
+</html>
