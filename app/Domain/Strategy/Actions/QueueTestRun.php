@@ -65,7 +65,8 @@ final class QueueTestRun
         }
         $official = $period === 'all';
         if ($official && StrategyTestRun::where('strategy_version_id', $version->id)->where('market', $market)
-            ->where('kind', StrategyTestRun::OFFICIAL)->where('status', '!=', TestRunStatus::Failed->value)->exists()) {
+            ->where('kind', StrategyTestRun::OFFICIAL)->where('status', '!=', TestRunStatus::Failed->value)->get()
+            ->contains(fn ($r) => \App\Domain\Strategy\Support\RuleEngine::counts($r))) {  // an older engine's test may run once more
             throw new InvalidArgumentException('The official test of this version on '.self::MARKETS[$market][0]
                 .' has already run. It runs once, so the sealed months stay unseen; change the rule as a new version to test again.');
         }

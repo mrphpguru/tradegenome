@@ -405,7 +405,7 @@ def test_test_now_official_reports_the_stored_result_and_never_looks_at_the_seal
     st = ir_eval.entry_of(json.loads(p.read_text()))
     bdir = tmp_path / "bench"
     bdir.mkdir()
-    (bdir / "ldn-ir__xau.json").write_text(json.dumps({"version": "ir21", "ir_hash": "h21", "baseline": {"stats": {"trades": 24, "net_r": -7.68, "win_pct": 37.5}},
+    (bdir / "ldn-ir__xau.json").write_text(json.dumps({"version": "ir21", "ir_hash": "h21", "engine": ir_eval.ENGINE_VERSION, "baseline": {"stats": {"trades": 24, "net_r": -7.68, "win_pct": 37.5}},
         "public": {"verdict": "did_not_hold_up", "verdict_basis": "b", "random_beaten_pct": 8.7,
                    "test": {"from_ms": 1, "to_ms": 2, "sealed": {"trades": 4, "net_r": -4.0}, "second_market": {"market": "xag", "market_name": "Silver", "trades": 25, "net_r": -0.52}}}}))
     monkeypatch.setattr(bench, "bench", lambda *a, **k: (_ for _ in ()).throw(AssertionError("benched again")))
@@ -413,8 +413,12 @@ def test_test_now_official_reports_the_stored_result_and_never_looks_at_the_seal
     r = testruns.result_of(run, bench_dir=bdir)
     assert r == {"trades": 24, "net_r": -7.68, "win_pct": 37.5, "random_beaten_pct": 8.7, "sealed": {"trades": 4, "net_r": -4.0},
                  "second_market": {"market": "xag", "trades": 25, "net_r": -0.52}, "verdict": "did_not_hold_up",
-                 "verdict_basis": "b", "from_ms": 1, "to_ms": 2, "trade_list": []}
+                 "verdict_basis": "b", "from_ms": 1, "to_ms": 2, "trade_list": [], "engine": ir_eval.ENGINE_VERSION}
     assert st["version"] == "ir21"
+    old = json.loads((bdir / "ldn-ir__xau.json").read_text())
+    old.pop("engine")  # made by engine 1: the fixed engine tests it once more
+    (bdir / "ldn-ir__xau.json").write_text(json.dumps(old))
+    assert not bench.done(st, "xau", bdir)
 
 
 def test_test_now_tick_starts_each_run_in_its_own_process_and_reports_back(tmp_path):

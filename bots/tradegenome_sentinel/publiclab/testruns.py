@@ -56,7 +56,13 @@ def _ms(day: str | None) -> int | None:
 
 
 def result_of(run: dict, minutes_of=None, now_ms: int | None = None, bench_dir: Path | None = None, chain=None) -> dict:
-    """The result JSON (SB-3 §4c) for one queued run."""
+    """The result JSON (SB-3 §4c) for one queued run, stamped with the rule engine's version (an older engine's official
+    test can be run once more, config/strategy_stages.json › rule_engine)."""
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    return {**_result_of(run, minutes_of, now_ms, bench_dir, chain), "engine": ir_eval.ENGINE_VERSION}
+
+
+def _result_of(run: dict, minutes_of=None, now_ms: int | None = None, bench_dir: Path | None = None, chain=None) -> dict:
     from bots.tradegenome_sentinel.strategies import bench, ir_eval, tracker
     exp = json.loads(Path(run["ir_file"]).read_text(encoding="utf-8"))
     st = ir_eval.entry_of(exp)

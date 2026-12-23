@@ -25,6 +25,9 @@ MIN = 60_000
 DAY_MS = 86_400_000
 FOLDER = tracker.REPO / "storage" / "bot-sentinel" / "strategy-ir"
 VOCAB = tracker.REPO / "contracts" / "strategy_vocabulary.json"
+# The rule engine's version (config/strategy_stages.json › rule_engine): raised when a fix changes what it finds, so an
+# official test made by an older engine can run once more (Laravel RuleEngine.php reads the same number).
+ENGINE_VERSION = int(json.loads((tracker.REPO / "config" / "strategy_stages.json").read_text(encoding="utf-8"))["rule_engine"]["version"])
 DAYS = {"mon": 0, "tue": 1, "wed": 2, "thu": 3, "fri": 4, "sat": 5, "sun": 6}
 TF_MIN = {"1m": 1, "3m": 3, "5m": 5, "15m": 15, "30m": 30, "1h": 60, "4h": 240, "1d": 1440}
 MARKET = {"ng": "natgas"}  # vocabulary market key -> Sentinel market key

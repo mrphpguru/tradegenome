@@ -342,9 +342,15 @@ def done(st: dict, market: str, out=None) -> bool:
     """Benched already for this rule version: the sealed months are used (a changed rule is a new version, doc 81)."""
     try:
         b = json.loads(path_of(st["id"], market, out).read_text(encoding="utf-8"))
-        return b.get("version") == str(st["version"]) and b.get("ir_hash") == ir_hash(st)
+        same = b.get("version") == str(st["version"]) and b.get("ir_hash") == ir_hash(st)
+        return same and (ir_hash(st) is None or b.get("engine", 1) == _engine())
     except (OSError, ValueError):
         return False
+
+
+def _engine() -> int:
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    return ir_eval.ENGINE_VERSION
 
 
 def ir_hash(st: dict) -> str | None:
@@ -364,7 +370,7 @@ def write(st: dict, market: str, res: dict, out=None):
     for a registry market with status testing/tested and no paper (publish.build)."""
     p = path_of(st["id"], market, out)
     p.parent.mkdir(parents=True, exist_ok=True)
-    body = {"version": str(st["version"]), "ir_hash": ir_hash(st), "built_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    body = {"version": str(st["version"]), "ir_hash": ir_hash(st), **({"engine": _engine()} if ir_hash(st) else {}), "built_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "baseline": baseline(st, market, res),
             "public": {"verdict": res["verdict"], "verdict_basis": res["verdict_basis"],
                        "random_beaten_pct": res["test"]["random_beaten_pct"], "test": res["test"],

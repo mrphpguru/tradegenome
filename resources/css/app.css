@@ -293,6 +293,7 @@ input.tg-st-pill[type=time] { width: 7.5rem; }
 .tg-rv-stages li.lock { opacity: .55; }
 
 /* crypto view (owner 23 Dec 2026, mockup 122 v2): six steps, the money step and the after-test numbers */
+.tg-st-focus { outline: 2px solid var(--tg-hold); outline-offset: -2px; background: var(--tg-hold-bg); border-radius: .5rem; transition: background .3s; }
 .tg-st-steps { grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 0; }
 .tg-st-steps li button { all: unset; display: block; width: 100%; cursor: pointer; }
 .tg-st-steps li button:focus-visible { outline: 2px solid var(--tg-accent); border-radius: .5rem; }

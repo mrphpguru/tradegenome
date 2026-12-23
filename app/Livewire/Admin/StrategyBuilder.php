@@ -394,8 +394,11 @@ class StrategyBuilder extends Component
     }
 
     /** A red point on Step 5: back to the step that owns it. */
-    public function goStep(string $step): void
+    public function goStep(string $step, ?string $focus = null): void
     {
+        if ($focus !== null && preg_match('/^p-ir-[a-z0-9-]+$/', $focus)) {
+            $this->dispatch('builder-focus', id: $focus);  // the page scrolls to that setting and lights it up
+        }
         match ($step) {
             'market' => $this->changeMarket(),
             'trade' => $this->toTrade(),
@@ -434,7 +437,8 @@ class StrategyBuilder extends Component
             $version = $draft->status === \App\Domain\PublicLab\Enums\LabDraftStatus::Approved ? $draft->version : $decide->approve($draft, auth()->user());
             $market = (string) $this->ir['market'];
             $has = \App\Domain\Strategy\Models\StrategyTestRun::where('strategy_version_id', $version->id)->where('market', $market)
-                ->where('kind', \App\Domain\Strategy\Models\StrategyTestRun::OFFICIAL)->where('status', '!=', 'failed')->exists();
+                ->where('kind', \App\Domain\Strategy\Models\StrategyTestRun::OFFICIAL)->where('status', '!=', 'failed')->get()
+                ->contains(fn ($r) => \App\Domain\Strategy\Support\RuleEngine::counts($r));
             if (! $has) {
                 $queue($version, $market, 'all', auth()->user());
             }
@@ -517,6 +521,7 @@ class StrategyBuilder extends Component
             ? \App\Domain\Strategy\Support\BacktestNumbers::of($trades, $res, $this->ir['money'], $market, (string) ($this->ir['tz'] ?? 'UTC')) : null;
 
         return ['draft' => $draft, 'saved' => $saved, 'version' => $version, 'run' => $run, 'done' => $done, 'kpi' => $kpi, 'numbers' => $numbers,
+            'outdated' => \App\Domain\Strategy\Support\RuleEngine::outdated($run),
             'trades' => $trades, 'stage' => $stage, 'paper' => $version ? \App\Domain\Strategy\Support\PaperRecord::read($version->id, $market) : null];
     }
 
@@ -542,7 +547,8 @@ class StrategyBuilder extends Component
                 (bool) preg_match('/^(stop|target|exit|manage)\b/', $at) => 'exit',
                 default => 'start',
             };
-            $out[] = ['step' => $step, 'text' => $at === 'setup' ? 'No start yet: pick when the trade starts.' : ($checks[$k]['text'] ?? $e)];
+            $out[] = ['step' => $step, 'text' => $at === 'setup' ? 'No start yet: pick when the trade starts.' : ($checks[$k]['text'] ?? $e),
+                'focus' => 'p-ir-'.str_replace(['.', '_', '[', ']'], ['-', '-', '-', ''], $at)];  // the setting's own pill on that step
         }
         if (trim((string) ($this->ir['name'] ?? '')) === '') {
             $out[] = ['step' => 'name', 'text' => 'Give it a name.'];

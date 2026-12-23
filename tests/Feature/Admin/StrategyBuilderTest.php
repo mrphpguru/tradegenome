@@ -786,4 +786,24 @@ class StrategyBuilderTest extends TestCase
         $this->assertSame(1, $lev['liquidated']);  // a 50 % stop at 2× sits past the 45 % liquidation estimate
         $this->assertNull(\App\Domain\Strategy\Support\BacktestNumbers::of([], [], $money, 'xau', 'UTC'));
     }
+
+    public function test_a_test_made_by_an_older_engine_can_run_once_more_and_a_red_point_lights_its_setting(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'crypto')->set('pickName', 'Gold EMA')->call('startBuilding')
+            ->call('startKind', 'ema')->call('setWay', 'signal')->call('toReview')->call('saveAndTest');
+        $runs = fn () => \App\Domain\Strategy\Models\StrategyTestRun::orderBy('id')->get();
+        $this->assertCount(1, $runs());
+        $runs()[0]->update(['status' => \App\Domain\Strategy\Enums\TestRunStatus::Done, 'result' => ['trades' => 0, 'net_r' => 0]]);  // engine 1
+        $b->call('toExits')->call('toReview')->assertSee('Test again on the fixed engine')->call('saveAndTest');
+        $this->assertCount(2, $runs());
+        $runs()[1]->update(['status' => \App\Domain\Strategy\Enums\TestRunStatus::Done,
+            'result' => ['trades' => 0, 'net_r' => 0, 'engine' => \App\Domain\Strategy\Support\RuleEngine::version()]]);
+        $b->call('toExits')->call('toReview')->assertDontSee('Test again on the fixed engine')->call('saveAndTest');
+        $this->assertCount(2, $runs());  // today's engine has tested it: once only, the sealed months stay unseen
+
+        $b->call('goStep', 'exit', 'p-ir-stop-params-at')->assertSet('stage', 'exit')->assertDispatched('builder-focus', id: 'p-ir-stop-params-at')
+            ->assertSeeHtml('id="p-ir-stop-params-at"');
+        $b->call('goStep', 'exit', 'javascript:alert(1)')->assertNotDispatched('builder-focus', id: 'javascript:alert(1)');
+    }
 }

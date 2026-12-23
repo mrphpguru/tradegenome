@@ -19,7 +19,7 @@
     $money = fn ($v, $unit) => $unit === 'inr' ? ($v < 0 ? '−' : '+').'₹'.$R::inr(abs(round($v))) : ($v < 0 ? '−' : '+').number_format(abs($v), 1).' R';
     $goto = ['trade' => 'Step 2', 'start' => 'Step '.($legs ? 3 : 2), 'exit' => 'Step '.($legs ? 4 : 3), 'name' => 'the name below'];
     $part = function (string $step) use ($miss, $goto) {
-        return $miss->get($step, collect())->map(fn ($m) => $m['text'])->all();
+        return $miss->get($step, collect())->all();
     };
     $crypto = $SB::isCrypto($ir);  // crypto: Step 6 "Check" (owner 23 Dec 2026, mockup 122 v2), its money numbers and the ladder
     $numbers = $rv['numbers'] ?? null;
@@ -76,7 +76,7 @@
                     @if ($part($step) === [])<span class="ok" aria-label="ready">✓</span>@endif
                 </p>
                 @foreach ($part($step) as $m)
-                    <button type="button" class="tg-rv-miss" wire:click="goStep('{{ $step }}')">{{ $m }} <span>→ {{ $goto[$step] }}</span></button>
+                    <button type="button" class="tg-rv-miss" wire:click="goStep('{{ $step }}', '{{ $m['focus'] ?? '' }}')">{{ $m['text'] }} <span>→ {{ $goto[$step] }}</span></button>
                 @endforeach
             </div>
         @endforeach
@@ -87,7 +87,7 @@
                 <input id="rv-name" x-ref="name" type="text" maxlength="80" class="tg-st-pill" wire:model.live.blur="ir.name" placeholder="e.g. NIFTY 09:20 straddle">
             </div>
             @foreach ($part('name') as $m)
-                <button type="button" class="tg-rv-miss" x-on:click="$refs.name.focus()">{{ $m }}</button>
+                <button type="button" class="tg-rv-miss" x-on:click="$refs.name.focus()">{{ $m['text'] }}</button>
             @endforeach
         </div>
     </section>
@@ -114,6 +114,11 @@
         @elseif ($run->status === \App\Domain\Strategy\Enums\TestRunStatus::Failed)
             <p class="tg-rv-err" role="alert">The backtest failed: {{ \Illuminate\Support\Str::limit((string) $run->error, 200) }}</p>
             <button type="button" class="tg-st-btn main tg-rv-main" wire:click="saveAndTest" wire:loading.attr="disabled" wire:target="saveAndTest"><span wire:loading.remove wire:target="saveAndTest">Test again</span><span wire:loading wire:target="saveAndTest">Queuing…</span></button>
+        @endif
+
+        @if ($rv['outdated'] ?? false)
+            <p class="tg-rv-wait" role="status">The test engine was fixed after this test. The rule is the same, so it can be tested once more on the fixed engine.</p>
+            <button type="button" class="tg-st-btn main tg-rv-main" wire:click="saveAndTest" wire:loading.attr="disabled" wire:target="saveAndTest"><span wire:loading.remove wire:target="saveAndTest">Test again on the fixed engine</span><span wire:loading wire:target="saveAndTest">Queuing…</span></button>
         @endif
 
         @if ($kpi)
