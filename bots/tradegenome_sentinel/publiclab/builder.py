@@ -27,7 +27,6 @@ JOBS = "builder:jobs"
 RESULT = "builder:result:"
 KEEP_S = 900
 DAYS = 30
-WARM_DAYS = 6  # the EMA's warm-up (ir_eval.ema_series looks 5 days back)
 DAY_MS = 86_400_000
 LEAD_MS = 2 * 3600_000  # candles before a story starts, as the lab's replay files (publiclab LEAD_MS)
 TAIL_MS = 3600_000  # and after its end
@@ -148,7 +147,7 @@ def preview(ir: dict, now_ms: int | None = None, minutes_of=None, chain=None) ->
         return {"ok": False, "why": "This rule uses a piece the chart can't run yet: " + "; ".join(bad)}
     mk = ir_eval.market_of(ir)
     since = now_ms - DAYS * DAY_MS
-    minutes = (minutes_of or bench.load_minutes)(mk, since - WARM_DAYS * DAY_MS, now_ms)
+    minutes = (minutes_of or bench.load_minutes)(mk, since - (ir_eval.warm_days(ir) + 1) * DAY_MS, now_ms)
     if not minutes:
         return {"ok": False, "why": f"No {mk} candles in the last {DAYS} days."}
     if opts:

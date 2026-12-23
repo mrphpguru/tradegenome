@@ -1,0 +1,104 @@
+"""Mark Library EMA (config/marks.json › ema, marks/indicators.py; owner 23 Dec 2026: "Everything must be in library for
+all and everywhere"): one calculator for the chart's Fixed timeframe EMA, the builder, backtests and paper."""
+import math
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+
+from bots.tradegenome_sentinel.marks import indicators
+from bots.tradegenome_sentinel.strategies import features, ir_eval
+from bots.tradegenome_sentinel.viewer import fixed_ema
+
+MIN = 60_000
+
+
+def _old_fixed(rows, n, src):  # fema-0.1 as it stood before the library: the chart line must not move
+    vals = [fixed_ema.SOURCES[src](o, h, l, c) for _t, _ct, o, h, l, c in rows]
+    if len(vals) < n:
+        return []
+    a, v = 2 / (n + 1), sum(vals[:n]) / n
+    out = [(rows[n - 1][1], v)]
+    for i in range(n, len(vals)):
+        v = a * vals[i] + (1 - a) * v
+        out.append((rows[i][1], v))
+    return out
+
+
+def _price(k: int) -> float:
+    return 4300 + 30 * math.sin(k / 400) + 4 * math.sin(k / 37) + (k % 7) * 0.3
+
+
+def test_the_chart_line_is_unchanged_by_the_move_into_the_library():
+    rows = [(t * 60, t * 60 + 60, _price(t), _price(t) + 1, _price(t) - 1, _price(t + 1)) for t in range(3000)]
+    for n, src in ((2, "close"), (20, "hl2"), (200, "ohlc4")):
+        assert fixed_ema.ema(rows, n, src) == _old_fixed(rows, n, src)
+    assert fixed_ema.merge(rows, 900) == indicators.buckets(rows, 900)
+
+
+def test_settings_come_from_the_catalog():
+    st = indicators.ema_settings()
+    assert (fixed_ema.MIN_LEN, fixed_ema.MAX_LEN) == (st["period_min"], st["period_max"])
+    assert indicators.ema_warm(200) == st["warmup_periods"] * 200
+    # a 15-minute EMA 200 on the shortest trading day (NSE 375 min) reads back enough calendar days for its warm-up
+    days = indicators.ema_lookback_days(15, 200)
+    assert days * 5 / 7 * (st["trading_minutes_per_day"]["india"] // 15) >= indicators.ema_warm(200)
+    assert indicators.ema_lookback_days(15, 200, "crypto") < days  # crypto trades ~23 h a day: fewer days to read
+    assert indicators.ema_lookback_days(1, 2) == st["min_lookback_days"]
+    assert indicators.ema_lookback_days(1440, 1000) == st["max_lookback_days"]
+
+
+def _crypto_minutes(days: int) -> dict:
+    t0 = int(datetime(2026, 11, 2, tzinfo=timezone.utc).timestamp() * 1000)
+    return {t0 + k * MIN: (_price(k), _price(k) + 1, _price(k) - 1, _price(k + 1)) for k in range(days * 1440)}
+
+
+def test_the_builder_draws_the_same_line_as_the_chart_once_warm():
+    """15M EMA 200 (the owner's fixed EMA): 5 days of history was never enough before (it needs 1,000 candles)."""
+    f = _crypto_minutes(20)
+    tz = ZoneInfo("UTC")
+    st = features.Store(f)
+    until = max(f) + MIN
+    prev, ir_eval._STORE = ir_eval._STORE, st
+    try:
+        rows = ir_eval.ema_rows(st.f, until - 2 * 86_400_000, until, 15, 200, tz)
+    finally:
+        ir_eval._STORE = prev
+    full = [(t // 1000, t // 1000 + 900, *c) for t in ir_eval.grid(min(f), until, 15, tz) if (c := ir_eval.candle(f, t, 15))]
+    chart = dict(indicators.ema_points(full, 200))
+    warm = [(t, e) for t, _, e in rows if e is not None]
+    assert len(warm) == len(rows) > 100
+    for t, e in warm:
+        assert abs(e - chart[t // 1000 + 900]) / e < 1e-6  # same line as the chart's Fixed timeframe EMA
+
+
+def test_too_little_history_gives_no_value_and_is_recorded():
+    f = _crypto_minutes(8)  # 768 15M candles: an EMA 200 needs 1,000
+    ir = {"ir_version": 1, "vocabulary_version": 1, "key": "e", "name": "E", "market": "xau", "tf": "15m", "tz": "UTC",
+          "days": ["mon", "tue", "wed", "thu", "fri"], "max_trades_per_day": 1, "side": "both", "direction_from": "s",
+          "setup": [{"id": "s", "block": "ema", "params": {"tf": "15m", "period": 200, "condition": "cross_with_direction"}}],
+          "entry": {"block": "order", "params": {"type": "close"}}, "stop": {"block": "stop", "params": {"at": "signal_candle"}},
+          "target": {"block": "target", "params": {"kind": "r", "r": 2}}}
+    st = features.Store(f)
+    assert ir_eval.past_ir(ir, f, store=st)["setups"] == []
+    assert st.short_ema[(15, 200)] >= 6  # every weekday of the 8
+    ok = features.Store(f)
+    ir["setup"][0]["params"]["period"] = 20
+    ir_eval.past_ir(ir, f, store=ok)
+    assert ok.short_ema.get((15, 20), 0) <= 2  # 100 candles = the first day and a bit
+
+
+def test_engine_diff_lists_what_moves(tmp_path):
+    """The old-vs-new check the owner sees before a rule-engine change goes live (strategies/engine_diff.py)."""
+    import json as _j
+    from bots.tradegenome_sentinel.strategies import engine_diff
+    f = _crypto_minutes(20)
+    base = {"ir_version": 1, "vocabulary_version": 1, "market": "xau", "tf": "15m", "tz": "UTC",
+            "days": ["mon", "tue", "wed", "thu", "fri"], "max_trades_per_day": 1, "side": "both", "direction_from": "s",
+            "entry": {"block": "order", "params": {"type": "close"}}, "stop": {"block": "stop", "params": {"at": "signal_candle"}},
+            "target": {"block": "target", "params": {"kind": "r", "r": 2}}}
+    for vid, period in ((1, 200), (2, 20)):
+        ir = {**base, "key": f"k{vid}", "name": f"EMA {period}",
+              "setup": [{"id": "s", "block": "ema", "params": {"tf": "15m", "period": period, "condition": "cross_with_direction"}}]}
+        (tmp_path / f"k{vid}.v{vid}.json").write_text(_j.dumps({"version_id": vid, "ir": ir}))
+    rows = engine_diff.compare("HEAD", minutes_of=lambda mk, lo, hi: f, folder=tmp_path, now_ms=max(f))
+    assert [r["key"] for r in rows] == ["k1", "k2"] and all(r["errors"] == [] for r in rows)
+    assert rows[0]["emas"] == [(15, 200)]

@@ -121,6 +121,10 @@
             <button type="button" class="tg-st-btn main tg-rv-main" wire:click="saveAndTest" wire:loading.attr="disabled" wire:target="saveAndTest"><span wire:loading.remove wire:target="saveAndTest">Test again on the fixed engine</span><span wire:loading wire:target="saveAndTest">Queuing…</span></button>
         @endif
 
+        @foreach ($rv['short'] ?? [] as $line)
+            <p class="tg-rv-wait" role="status"><b>Not enough history:</b> {{ $line }}</p>
+        @endforeach
+
         @if ($kpi)
             <h3 class="tg-rv-sub">After the backtest</h3>
             @if ($numbers)

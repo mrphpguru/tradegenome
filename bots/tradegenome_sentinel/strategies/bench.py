@@ -240,10 +240,12 @@ def bench(st: dict, market: str, second: str | None = None, now_ms: int | None =
     sealed_from = cut - SEALED_DAYS * DAY_MS
 
     cache: dict = {}
+    short: dict = {}
+    warm = max(2, int(getattr(eng, "warm_days", 2)))  # a builder rule's EMAs read back their warm-up (Mark Library ema)
 
     def run_on(mk: str, sets: dict | None = None) -> tuple[list[dict], dict]:
         if mk not in cache:
-            cache[mk] = minutes_of(mk, start - 2 * DAY_MS, cut)
+            cache[mk] = minutes_of(mk, start - warm * DAY_MS, cut)
         mins = cache[mk]
         kw = {"since_ms": start}
         if "market" in eng.past.__code__.co_varnames:
@@ -251,6 +253,7 @@ def bench(st: dict, market: str, second: str | None = None, now_ms: int | None =
         if sets is not None:
             kw["s"] = sets
         out = eng.past(mins, **kw)
+        short.setdefault(mk, out.get("short_ema") or [])
         ts = [t for t in priced(tracker.setups(out, start), mk) if t["exit_ms"] < cut]
         return ts, mins
 
@@ -279,6 +282,7 @@ def bench(st: dict, market: str, second: str | None = None, now_ms: int | None =
                      if market in PRIVATE else
                      f"CoinDCX 1-minute candles from {DATA_FROM}; fees {100 * fee_rate(market):g} % a side plus {100 * SLIP:g} % slippage"),
             "random_runs": runs, "random_beaten_pct": random_pct, "sealed": sealed, "second_market": sec,
+            "short_history": short.get(market) or [],
             "by_session": grouped(ts, tracker.session, "label"), "by_month": grouped(ts, tracker.month, "month"),
             "request": ({"id": int(rid)} if (rid := (st["markets"].get(market) or {}).get("request_id") or st.get("request_id")) else None)}
     return {"trades": ts, "full": full, "test": test, "rule_variants": rule_variants, "verdict": code, "verdict_basis": basis, "stamp": stamp,
@@ -301,16 +305,18 @@ def explore(st: dict, market: str, from_ms: int, to_ms: int, minutes_of=load_min
     if hi <= lo:
         raise SystemExit("the window is empty once the sealed months are kept out")
     eng = st.get("engine_obj") or engine(st["engine"])  # the factory hands an unapproved reading in as an object (SB-4 P3)
-    mins = minutes_of(market, lo - 2 * DAY_MS, hi)
+    mins = minutes_of(market, lo - max(2, int(getattr(eng, "warm_days", 2))) * DAY_MS, hi)
     kw = {"since_ms": lo}
     if "market" in eng.past.__code__.co_varnames:
         kw["market"] = market
-    ts = [t for t in priced(tracker.setups(eng.past(mins, **kw), lo), market) if t["exit_ms"] < hi]
+    out = eng.past(mins, **kw)
+    ts = [t for t in priced(tracker.setups(out, lo), market) if t["exit_ms"] < hi]
     full = agg(ts)
     rr = random_runs(ts, {t: v for t, v in mins.items() if lo <= t < hi}, market, runs) if ts else []
     return {"trades": full["trades"], "net_r": full["net_r"], "win_pct": full["win_pct"],
             "random_beaten_pct": round(100 * sum(x < full["net_r"] for x in rr) / len(rr), 1) if rr else None,
             "sealed": None, "second_market": None, "verdict": None, "verdict_basis": None, "from_ms": lo, "to_ms": hi,
+            "short_history": out.get("short_ema") or [],
             "trade_list": [{k: t.get(k) for k in ("entry_ms", "exit_ms", "conf_ms", "side", "entry", "stop", "target", "exit", "exit_kind",
                                               "status", "r", "ses", "net_pts")} for t in ts]}
 

@@ -802,8 +802,11 @@ class StrategyBuilderTest extends TestCase
         $b->call('toExits')->call('toReview')->assertSee('Test again on the fixed engine')->call('saveAndTest');
         $this->assertCount(2, $runs());
         $runs()[1]->update(['status' => \App\Domain\Strategy\Enums\TestRunStatus::Done,
-            'result' => ['trades' => 0, 'net_r' => 0, 'engine' => \App\Domain\Strategy\Support\RuleEngine::version()]]);
-        $b->call('toExits')->call('toReview')->assertDontSee('Test again on the fixed engine')->call('saveAndTest');
+            'result' => ['trades' => 0, 'net_r' => 0, 'engine' => \App\Domain\Strategy\Support\RuleEngine::version(),
+                'short_history' => [['tf' => '15m', 'period' => 200, 'days' => 12]]]]);
+        $b->call('toExits')->call('toReview')->assertDontSee('Test again on the fixed engine')
+            ->assertSee('EMA 200 on 15-minute candles is used once it has seen 1,000 candles. On 12 days of this test our data did not go back that far, so no trade could start then.')
+            ->call('saveAndTest');
         $this->assertCount(2, $runs());  // today's engine has tested it: once only, the sealed months stay unseen
 
         $b->call('goStep', 'exit', 'p-ir-stop-params-at')->assertSet('stage', 'exit')->assertDispatched('builder-focus', id: 'p-ir-stop-params-at')

@@ -7,7 +7,7 @@ live engines' past() shape, so strategies/bench.py tests it unchanged (registry 
 
 The binding semantics are the schema's description (1)-(12); the trade is followed exactly like the hand-coded
 engines (strategies/lab/londonpb.py is the acceptance reference: the same rule as IR must give the same trades).
-EMA comes from alerts/ema5.ema and true ranges from coach/inputs._trs (no second copy of that math). A block with no
+EMA comes from the Mark Library (marks/indicators.ema) and true ranges from coach/inputs._trs (no second copy of that math). A block with no
 implementation here is "needs_person" (coverage()), never skipped.
 """
 from __future__ import annotations
@@ -139,15 +139,50 @@ def swing_points(bars: list, swing_bars: int) -> tuple[list[int], list[int]]:
     return sh, sl
 
 
+def ema_rows(f: dict, keep_from: int, until: int, tf: int, period: int, tz: ZoneInfo) -> list[tuple[int, tuple, float | None]]:
+    """[(candle start, candle, EMA or None)] for tf candles starting in [keep_from, until): the Mark Library EMA
+    (marks/indicators, config/marks.json › ema, owner 23 Dec 2026: one EMA for all and everywhere), read back far enough
+    for its warm-up (warmup_periods × period candles); None while it has not had that much history."""
+    from bots.tradegenome_sentinel.marks import indicators
+    lo = keep_from - indicators.ema_lookback_days(tf, period) * DAY_MS  # the longest (India) day count: data decides the rest
+    st = _STORE
+    if st is not None and f is st.f and st.first is not None:
+        lo = max(lo, st.first - DAY_MS)  # nothing older is held: no empty slots to walk
+    bars = [(t, c) for t in grid(lo, until, tf, tz) if (c := candle(f, t, tf))]
+    em = indicators.ema_warmed([c[3] for _, c in bars], period)
+    return [(t, c, e) for (t, c), e in zip(bars, em) if t >= keep_from]
+
+
+def ema_uses(ir: dict) -> list[tuple[int, int]]:
+    """(tf minutes, period) of every library EMA the rule reads: EMA steps, price_vs_ema and ema_pair checks."""
+    out = []
+    for b in list(ir.get("setup") or []) + list(ir.get("only_if") or []) + [x for w in ir.get("ways") or [] for x in w.get("all") or []]:
+        p = b.get("params") or {}
+        tf = TF_MIN.get(p.get("tf") or ir.get("tf") or "15m", 15)
+        if b.get("block") in ("ema", "price_vs_ema") and p.get("period"):
+            out.append((tf, int(p["period"])))
+        elif b.get("block") == "ema_pair":
+            out += [(tf, int(p["fast"])), (tf, int(p["slow"]))]
+    return out
+
+
+def warm_days(ir: dict) -> int:
+    """Calendar days of history to load before a test window so the rule's EMAs are warm from its first day."""
+    from bots.tradegenome_sentinel.marks import indicators
+    from bots.tradegenome_sentinel.strategies import bench
+    kind = "india" if market_of(ir) in bench.PRIVATE else "crypto"
+    return max([indicators.ema_settings()["min_lookback_days"]] + [indicators.ema_lookback_days(tf, n, kind) for tf, n in ema_uses(ir)])
+
+
+def short_history(st) -> list[dict]:
+    """[{tf, period, days}]: library EMAs that had too little history on some days (the test says so in words)."""
+    label = {v: k for k, v in TF_MIN.items()}
+    return [{"tf": label.get(tf, f"{tf}m"), "period": n, "days": d} for (tf, n), d in sorted(getattr(st, "short_ema", {}).items())]
+
+
 def ema_series(f: dict, until: int, tf: int, period: int, tz: ZoneInfo) -> list[tuple[int, float, float]]:
-    """[(candle start, close, EMA)] up to `until` (5 days of warm-up), from alerts/ema5.ema."""
-    from bots.tradegenome_sentinel.alerts import ema5
-    starts = grid(until - 5 * DAY_MS, until, tf, tz)
-    bars = [(t, c) for t in starts if (c := candle(f, t, tf))]
-    if len(bars) < period * 3:
-        return []
-    em = ema5.ema([(t, c) for t, c in bars], 2.0 / (period + 1))
-    return [(t, c[3], float(e)) for (t, c), e in zip(bars, em)]
+    """[(candle start, close, EMA)] of the last 5 days up to `until`, warm values only (the builder's chart line)."""
+    return [(t, c[3], e) for t, c, e in ema_rows(f, until - 5 * DAY_MS, until, tf, period, tz) if e is not None]
 
 
 def atr(f: dict, until: int, tf: int, tz: ZoneInfo, n: int = 14) -> float | None:
@@ -576,16 +611,16 @@ def b_candle_pair(D: Day, s: dict) -> bool:
 
 
 def _ema_day(D: Day, tf: int, period: int) -> tuple[list, dict]:
-    """The day's tf candles with their EMA (5 days of warm-up, seeded like ema_series), made once per day and rule."""
+    """The tf candles from 5 days before the day to 2 days after, with the library EMA (None until warm; ema_rows), made
+    once per day and shared by the day's rules."""
     k = (tf, period)
     if k not in D.cache:
-        from bots.tradegenome_sentinel.alerts import ema5
         day0 = D.at("00:00")
-        bars = [(t, c) for t in grid(day0 - 5 * DAY_MS, day0 + 2 * DAY_MS, tf, D.tz) if (c := candle(D.f, t, tf))]
-        em = ema5.ema(bars, 2.0 / (period + 1)) if bars else []
-        rows = [(t, c, float(e)) for (t, c), e in zip(bars, em)]
+        rows = ema_rows(D.f, day0 - 5 * DAY_MS, day0 + 2 * DAY_MS, tf, period, D.tz)
         D.cache[k] = (rows, {t: i for i, (t, _, _) in enumerate(rows)})
-        D.cache[k + ("tr",)] = [0.0] + [max(c[1] - c[2], abs(c[1] - p[3]), abs(c[2] - p[3])) for (_, p), (_, c) in zip(bars, bars[1:])]
+        D.cache[k + ("tr",)] = [0.0] + [max(c[1] - c[2], abs(c[1] - p[3]), abs(c[2] - p[3])) for (_, p, _), (_, c, _) in zip(rows, rows[1:])]
+        if rows and _STORE is not None and any(e is None for t, _, e in rows if day0 <= t < day0 + DAY_MS):
+            _STORE.short_ema[(tf, period)] = _STORE.short_ema.get((tf, period), 0) + 1  # days with too little history
     return D.cache[k]
 
 
@@ -595,8 +630,8 @@ def _ema_atr(D: Day, tf: int, period: int, j: int, n: int = 14) -> float | None:
     return sum(tr) / n if len(tr) == n else None
 
 
-def _side(c, e: float) -> int:
-    return (c[3] > e) - (c[3] < e)
+def _side(c, e: float | None) -> int:
+    return 0 if e is None else (c[3] > e) - (c[3] < e)
 
 
 def _ema_filters(D: Day, p: dict, tf: int, period: int, t1: int, sg: int) -> bool:
@@ -642,7 +677,7 @@ def _ema_touch(D: Day, s: dict, p: dict, tf: int, period: int) -> bool:
         starts = [D.t - tf * MIN] if D.t else []
     for t in starts:
         j = idx.get(t)
-        if j is None or j < period * 3:
+        if j is None or rows[j][2] is None:
             continue
         c, e = rows[j][1], rows[j][2]
         rel = _side(c, e)
@@ -670,11 +705,13 @@ def b_ema(D: Day, s: dict) -> bool:
         checks = [t + tf * MIN for t in grid(lo, hi, tf, D.tz)]
     else:
         checks = [D.t] if D.t else []
+    rows, idx = _ema_day(D, tf, period)
     for at_ in checks:
-        ser = ema_series(D.f, at_, tf, period, D.tz)
-        if len(ser) < 2:
+        j = _closed_row(rows, idx, at_, tf)
+        if j is None or j < 1 or rows[j - 1][2] is None:
             continue
-        (_, c0, e0), (t1, c1, e1) = ser[-2], ser[-1]
+        (_, b0, e0), (t1, b1, e1) = rows[j - 1], rows[j]
+        c0, c1 = b0[3], b1[3]
         rel, crossed = (1 if c1 > e1 else -1), ((c0 - e0) * (c1 - e1) < 0)
         want = {"above": 1, "below": -1, "cross_up": 1, "cross_down": -1}.get(cond, D.dir)
         if cond.startswith("cross") and not crossed:
@@ -797,14 +834,14 @@ def c_price_vs_ema(D: Day, p: dict) -> bool:
     tf, period = TF_MIN[p.get("tf", "15m")], int(p["period"])
     rows, idx = _ema_day(D, tf, period)
     j = _closed_row(rows, idx, D.t, tf)
-    return j is not None and j >= period and _side(rows[j][1], rows[j][2]) == _want(p["side"], D.dir)
+    return j is not None and rows[j][2] is not None and _side(rows[j][1], rows[j][2]) == _want(p["side"], D.dir)
 
 
 def c_ema_pair(D: Day, p: dict) -> bool:
     tf = TF_MIN[p.get("tf", "15m")]
     (fr, fi), (sr, si) = _ema_day(D, tf, int(p["fast"])), _ema_day(D, tf, int(p["slow"]))
     j = _closed_row(fr, fi, D.t, tf)
-    if j is None or j < int(p["slow"]) or fr[j][0] not in si:
+    if j is None or fr[j][2] is None or fr[j][0] not in si or sr[si[fr[j][0]]][2] is None:
         return False
     diff = fr[j][2] - sr[si[fr[j][0]]][2]
     return ((diff > 0) - (diff < 0)) == _want(p["side"], D.dir)
@@ -1218,7 +1255,7 @@ def past_ir(ir: dict, minutes: dict, since_ms: int | None = None, s: dict | None
             d += timedelta(days=1)
     finally:
         _STORE, _EXPIRIES = prev, prev_x
-    return {"setups": out}
+    return {"setups": out, "short_ema": short_history(st)}
 
 
 def past_irs(irs: list[dict], minutes: dict, since_ms: int | None = None, live: bool = False) -> list[dict]:
@@ -1281,7 +1318,7 @@ def engine(version_id: int | str, folder: Path | None = None):
     exp = load(version_id, folder)
     ir = exp["ir"]
     return types.SimpleNamespace(past=lambda minutes, since_ms=None, market=None, s=None: past_ir(ir, minutes, since_ms, s),
-                                 export=exp, ir=ir)
+                                 export=exp, ir=ir, warm_days=warm_days(ir))
 
 
 # ---- the Story view (doc 89 / doc 102: only the strategy's numbered steps) --------------------------------------------

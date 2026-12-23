@@ -29,6 +29,28 @@ final class RuleEngine
         return $run !== null && $run->status === TestRunStatus::Done && self::of($run) < self::version();
     }
 
+    /**
+     * The test's EMAs that had too little history on some days (Sentinel result short_history, Mark Library ema; owner 23
+     * Dec 2026: say it in plain words instead of finding 0 trades). One sentence each.
+     *
+     * @return list<string>
+     */
+    public static function shortHistory(array $result): array
+    {
+        $words = app(\App\Domain\StrategyCompiler\Blocks\Vocabulary::class)->all()['timeframe_words'] ?? [];
+        $warm = (int) (\App\Domain\StrategyCompiler\Blocks\MarkCatalog::entry('ema')['settings']['warmup_periods'] ?? 5);
+        $out = [];
+        foreach ($result['short_history'] ?? [] as $s) {
+            $n = (int) $s['period'];
+            $days = (int) $s['days'];
+            $out[] = 'EMA '.$n.' on '.($words[$s['tf']] ?? $s['tf']).' candles is used once it has seen '.number_format($warm * $n).' candles. '
+                .'On '.$days.' '.($days === 1 ? 'day' : 'days').' of this test our data did not go back that far, so no trade could start then'
+                .'.';
+        }
+
+        return $out;
+    }
+
     /** An official run that still counts: waiting, running, or done by today's engine. */
     public static function counts(StrategyTestRun $run): bool
     {

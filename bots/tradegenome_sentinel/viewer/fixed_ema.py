@@ -9,21 +9,21 @@ replay time), so a lower-timeframe chart shows a staircase and nothing is ever s
 EMA as indicators.js ind-0.1: alpha = 2 / (n + 1), the first value is the mean of the first n sources (at the n-th
 candle). A timeframe the server does not build (e.g. 30M, 2H) merges the largest native timeframe that divides it into
 epoch-aligned buckets, as the page's own derived timeframes; a bucket counts only once its whole span has closed.
-Never a fact, a signal or an input to any Sentinel rule.
+The maths is the Mark Library EMA (config/marks.json › ema, marks/indicators.py), the same line the builder, backtests
+and paper use (owner 23 Dec 2026). This overlay itself is never a fact, a signal or an input to any Sentinel rule.
 """
 from __future__ import annotations
 
 import re
 
 from bots.tradegenome_sentinel.data.bars import Timeframe
+from bots.tradegenome_sentinel.marks import indicators
 
-VERSION = "fema-0.1"
+VERSION = "fema-0.1"  # same line; the maths now comes from the Mark Library EMA
 NATIVE = {60: Timeframe.M1, 180: Timeframe.M3, 300: Timeframe.M5, 900: Timeframe.M15, 3600: Timeframe.H1,
           14400: Timeframe.H4}
-SOURCES = {"close": lambda o, h, l, c: c, "open": lambda o, h, l, c: o, "high": lambda o, h, l, c: h,
-           "low": lambda o, h, l, c: l, "hl2": lambda o, h, l, c: (h + l) / 2, "hlc3": lambda o, h, l, c: (h + l + c) / 3,
-           "ohlc4": lambda o, h, l, c: (o + h + l + c) / 4}
-MIN_LEN, MAX_LEN = 2, 1000
+SOURCES = indicators.SOURCES
+MIN_LEN, MAX_LEN = indicators.ema_settings()["period_min"], indicators.ema_settings()["period_max"]
 MAX_STEP = 86400
 
 
@@ -41,37 +41,12 @@ def source_step(step: int) -> int:
 
 
 def merge(rows: list[tuple], step: int) -> list[tuple]:
-    """Native rows (t, ct, o, h, l, c), oldest first, into epoch-aligned `step` buckets. A bucket is kept only when the
-    source has a candle closing at or after its end (the bucket's whole span is over)."""
-    if not rows:
-        return []
-    last_ct = rows[-1][1]
-    out, cur = [], None
-    for t, _ct, o, h, l, c in rows:
-        k = t - t % step
-        if cur is None or cur[0] != k:
-            if cur is not None:
-                out.append(tuple(cur))
-            cur = [k, k + step, o, h, l, c]
-        else:
-            cur[3], cur[4], cur[5] = max(cur[3], h), min(cur[4], l), c
-    if cur is not None:
-        out.append(tuple(cur))
-    return [r for r in out if r[1] <= last_ct]
+    return indicators.buckets(rows, step)
 
 
 def ema(rows: list[tuple], n: int, src: str) -> list[tuple[int, float]]:
-    """(close time, EMA value) for every candle from the n-th on."""
-    f = SOURCES[src]
-    vals = [f(o, h, l, c) for _t, _ct, o, h, l, c in rows]
-    if len(vals) < n:
-        return []
-    a, v = 2 / (n + 1), sum(vals[:n]) / n
-    out = [(rows[n - 1][1], v)]
-    for i in range(n, len(vals)):
-        v = a * vals[i] + (1 - a) * v
-        out.append((rows[i][1], v))
-    return out
+    """(close time, EMA value) for every candle from the n-th on: the Mark Library EMA (marks/indicators)."""
+    return indicators.ema_points(rows, n, src)
 
 
 def window(points: list[tuple[int, float]], frm: int, to: int) -> list[tuple[int, float]]:

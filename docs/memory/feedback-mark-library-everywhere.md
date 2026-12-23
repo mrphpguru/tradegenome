@@ -20,3 +20,5 @@ list, build order: open lines + round numbers first, the rest when a video needs
 Related: [[feedback-global-sessions-everywhere]], [[feedback-builder-reuse-catalogs]], [[feedback-check-existing-first]].
 
 20 Dec 2026: RSI is built in the library (`marks/indicators.rsi`, Wilder, marks.json rsi-1); RSI 52/32 now uses it (no private copy). Next: an RSI step in the builder for the RSI 52/32 v2 parity rule.
+
+- 23 Dec 2026 (owner, on the EMA warm-up bug: "put in library as our thumb rule, not build temp to fix this only — everything must be in library for all and everywhere"): EMA is now ONE library calculator (config/marks.json › ema + marks/indicators.py) read by the chart, builder, backtests and paper. A fix to any shared piece goes into its library, never a one-off patch in one engine. Live strategies move onto a library piece only after a trade-for-trade check and his yes.

@@ -413,7 +413,7 @@ def test_test_now_official_reports_the_stored_result_and_never_looks_at_the_seal
     r = testruns.result_of(run, bench_dir=bdir)
     assert r == {"trades": 24, "net_r": -7.68, "win_pct": 37.5, "random_beaten_pct": 8.7, "sealed": {"trades": 4, "net_r": -4.0},
                  "second_market": {"market": "xag", "trades": 25, "net_r": -0.52}, "verdict": "did_not_hold_up",
-                 "verdict_basis": "b", "from_ms": 1, "to_ms": 2, "trade_list": [], "engine": ir_eval.ENGINE_VERSION}
+                 "verdict_basis": "b", "from_ms": 1, "to_ms": 2, "trade_list": [], "short_history": [], "engine": ir_eval.ENGINE_VERSION}
     assert st["version"] == "ir21"
     old = json.loads((bdir / "ldn-ir__xau.json").read_text())
     old.pop("engine")  # made by engine 1: the fixed engine tests it once more
@@ -749,7 +749,8 @@ def _ema_touch_day(zigzag: bool = False):
     bars = quiet + [(99.9, 100.8, 99.9, 100.7), (100.7, 101.6, 100.6, 101.5), (101.5, 102.4, 101.4, 102.3),
                     (102.3, 102.4, 101.6, 101.7), (101.7, 101.8, 99.5, 101.6)]  # up in one go, pullback, the doji touch
     bars += [(101.6, 101.7, 101.5, 101.6)] * 30
-    mins = {t0 + k * 60_000: tuple(Decimal(str(v)) for v in b) for k, b in enumerate(bars)}
+    bars = [quiet[0]] * 40 + bars  # history before 08:00: the library EMA 16 is used after 5 × 16 candles
+    mins = {t0 + (k - 40) * 60_000: tuple(Decimal(str(v)) for v in b) for k, b in enumerate(bars)}
     ir = {"ir_version": 1, "vocabulary_version": 1, "key": "tlm", "name": "TLM", "market": "xau", "tf": "1m", "tz": "UTC",
           "days": ["mon"], "max_trades_per_day": 1, "side": "both", "direction_from": "e",
           "setup": [{"id": "e", "block": "ema", "window": {"from": "08:00", "to": "20:00"},

@@ -522,6 +522,7 @@ class StrategyBuilder extends Component
 
         return ['draft' => $draft, 'saved' => $saved, 'version' => $version, 'run' => $run, 'done' => $done, 'kpi' => $kpi, 'numbers' => $numbers,
             'outdated' => \App\Domain\Strategy\Support\RuleEngine::outdated($run),
+            'short' => $done ? \App\Domain\Strategy\Support\RuleEngine::shortHistory($res) : [],
             'trades' => $trades, 'stage' => $stage, 'paper' => $version ? \App\Domain\Strategy\Support\PaperRecord::read($version->id, $market) : null];
     }
 

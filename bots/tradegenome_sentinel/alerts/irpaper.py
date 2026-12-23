@@ -112,6 +112,29 @@ def market_minutes(key: str, now: datetime) -> dict:
     return mins
 
 
+_history: dict = {}  # (market key, days) -> (UTC date, stored minutes older than WINDOW_DAYS), loaded once a day
+
+
+def warm_minutes(key: str, ir: dict, now: datetime, minutes: dict) -> dict:
+    """The recorder's minutes plus, when the rule's EMAs need more than WINDOW_DAYS of warm-up (Mark Library ema), the
+    stored 1-minute bars before them, read once a day (paper uses the same warm line as the backtest)."""
+    days = ir_eval.warm_days(ir)
+    if days <= WINDOW_DAYS or not minutes or now is None:
+        return minutes
+    hit = _history.get((key, days))
+    if not hit or hit[0] != now.date():
+        from bots.tradegenome_sentinel.strategies import bench
+        hi = int(now.timestamp() * 1000) - WINDOW_DAYS * 86_400_000
+        try:
+            hit = (now.date(), bench.load_minutes(key, hi - (days - WINDOW_DAYS + 1) * 86_400_000, hi))
+        except Exception as e:  # the store is unreachable: run on the recorder's days; the EMA waits for its warm-up
+            print(f"irpaper: no stored minutes for {key} warm-up: {e}", flush=True)
+            return minutes
+        _history[(key, days)] = hit
+    lo = min(minutes)
+    return {**{t: v for t, v in hit[1].items() if t < lo}, **minutes}
+
+
 def since_ms(row: dict) -> int:
     try:
         return int(datetime.fromisoformat(str(row["since"]).replace("Z", "+00:00")).timestamp() * 1000)
@@ -155,7 +178,9 @@ def step(state: dict, row: dict, minutes: dict, now: datetime, send, folder: Pat
             drop_chains()
             raise
     else:
-        rows = ir_eval.past_ir(e["ir"], minutes, since_ms=max(since, min(minutes)), live=True)["setups"]
+        lo = max(since, min(minutes))
+        full = warm_minutes(ir_eval.MARKET.get(row["market"], row["market"]), e["ir"], now, minutes)
+        rows = ir_eval.past_ir(e["ir"], full, since_ms=lo, live=True)["setups"]
     sent, done = set(st["sent"]), []
     for x in rows:
         if x.get("conf_ms") is None or x["conf_ms"] < since:

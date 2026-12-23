@@ -13,6 +13,7 @@ class Store:
         self.last = max(self.f) if self.f else None
         self.days: dict = {}  # rule-independent per-day values, keyed by the day's date (EMA rows, true ranges, levels)
         self.candles: dict = {}  # (start ms, minutes) -> candle or None
+        self.short_ema: dict = {}  # (tf, period) -> days on which the library EMA had too little history (ir_eval)
 
     def day(self, d) -> dict:
         return self.days.setdefault(d, {})

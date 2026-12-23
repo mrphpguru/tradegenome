@@ -1,7 +1,7 @@
 """Step 3 plan (owner 21 Dec 2026): "When should the trade start?" = a start, "only if" checks, guard rails.
 The RSI step and the only-if checks of strategies/ir_eval.py, on made-up NSE minutes."""
 import json
-from datetime import date, datetime
+from datetime import date, timedelta, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -17,13 +17,14 @@ def _ms(d: date, h: int, m: int) -> int:
     return int(datetime(d.year, d.month, d.day, h, m, tzinfo=Z).timestamp() * 1000)
 
 
-def _minutes(price) -> dict:
-    """NSE hours 09:15-15:30 of 7 Dec .. 14 Dec 2026 (weekdays); price(k) = the close of the k-th minute overall."""
-    f, k = {}, 0
-    for n in range(7, 15):
-        d = date(2026, 12, n)
-        if d.weekday() >= 5:
-            continue
+def _minutes(price, lead_weekdays: int = 0) -> dict:
+    """NSE hours 09:15-15:30 of 7 Dec .. 14 Dec 2026 (weekdays); price(k) = the close of the k-th minute overall.
+    lead_weekdays: that many earlier weekdays too (k negative there), for a slow EMA's warm-up (Mark Library ema)."""
+    days = [date(2026, 12, 7) + timedelta(days=n) for n in range(-3 * lead_weekdays - 3, 8)]
+    days = [d for d in days if d.weekday() < 5]
+    early = [d for d in days if d < date(2026, 12, 7)][-lead_weekdays:] if lead_weekdays else []
+    f, k = {}, -375 * len(early)
+    for d in early + [d for d in days if d >= date(2026, 12, 7)]:
         t = _ms(d, 9, 15)
         for _ in range(375):
             c = price(k)
@@ -95,7 +96,7 @@ def test_the_rsi_step_starts_the_trade_on_the_cross_and_a_failed_check_waits_for
 
 def test_a_check_that_says_no_waits_for_a_later_start_the_same_day():
     turn = 5 * 375 + 105
-    f = _minutes(lambda k: 26000.0 - k if k < turn else 26000.0 - turn + 2 * (k - turn))
+    f = _minutes(lambda k: 26000.0 - k if k < turn else 26000.0 - turn + 2 * (k - turn), lead_weekdays=10)
     above = {"id": "r", "block": "rsi", "window": {"from": "09:30", "to": "15:00"},
              "params": {"tf": "15m", "period": 14, "condition": "above", "level": 50}}
     first = ir_eval.run_day(f, DAY, _straddle(setup=[above]))[0]["conf_ms"]

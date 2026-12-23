@@ -143,7 +143,8 @@ def _official(pub: dict, full: dict, trades: list[dict] | None = None) -> dict:
             "sealed": {"trades": (t.get("sealed") or {}).get("trades"), "net_r": (t.get("sealed") or {}).get("net_r")},
             "second_market": {"market": sec["market"], "trades": sec["trades"], "net_r": sec["net_r"]} if sec else None,
             "verdict": pub.get("verdict"), "verdict_basis": pub.get("verdict_basis"),
-            "from_ms": t.get("from_ms"), "to_ms": t.get("to_ms"), "trade_list": trades_of(trades)}
+            "from_ms": t.get("from_ms"), "to_ms": t.get("to_ms"), "trade_list": trades_of(trades),
+            "short_history": t.get("short_history") or []}
 
 
 RESULTS = publish.REPO / "storage" / "bot-sentinel" / "strategy-test-runs"
