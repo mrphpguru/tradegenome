@@ -27,7 +27,7 @@ ul{padding-left:1.25rem}
 <main>
 <p>Mockup 122 v2 · CRYPTO ONLY (CoinDCX). NSE and MCX keep their own views as they are today. Same engine for all three.</p>
 <h1>Crypto view: one step at a time</h1>
-<p>This changes only what you see after picking <b>Crypto</b> on the first screen. Same page, cards and buttons as today. A row of steps shows where you are, each screen asks one thing, and only choices that fit crypto are shown.</p>
+<p>This changes only what you see after picking <b>Crypto</b> on the first screen. Six steps: Market · Start · Which way · How much · Exit · Check. Same page, cards and buttons as today. A row of steps shows where you are, each screen asks one thing, and only choices that fit crypto are shown.</p>
 
 <h2>Crypto today: everything on one screen</h2>
 <div class="row">
@@ -53,13 +53,37 @@ ul{padding-left:1.25rem}
 <figure><img src="guided-size-1366-light.png" alt="Guided Step 4 on a laptop"><figcaption>Laptop, light.</figcaption></figure>
 </div>
 
-<div class="ask">
-<b>For your yes</b>
+<h2>Crypto · Step 5: when does the trade end? (new)</h2>
+<div class="row">
+<figure><img src="guided-exit-400-dark.png" alt="Crypto Step 5 on a phone"><figcaption>Stop, target and trail in one line; close before funding; a day stop that auto trading needs.</figcaption></figure>
+<figure><img src="guided-exit-1366-light.png" alt="Crypto Step 5 on a laptop"><figcaption>Laptop, light.</figcaption></figure>
+</div>
+
+<h2>Crypto · Step 6: check it before you trust it (new)</h2>
+<div class="row">
+<figure><img src="guided-check-400-dark.png" alt="Crypto Step 6 on a phone"><figcaption>Numbers are made up for the picture.</figcaption></figure>
+<figure><img src="guided-check-1366-light.png" alt="Crypto Step 6 on a laptop"><figcaption>Laptop, light.</figcaption></figure>
+</div>
+
+<h2>What a trader checks before automating, and where it sits</h2>
 <ul>
-<li>Crypto only: six steps, Market · Start · Which way · How much · Exit · Check.</li>
-<li>NSE and MCX screens stay exactly as they are.</li>
-<li>"Don't trade when" moves to the crypto Exit step, so Step 2 holds only the start.</li>
+<li><b>Money, not only R:</b> profit after fees and funding, trades a week, win rate with average win and loss, and the money line trade by trade (Step 6).</li>
+<li><b>The bad days:</b> worst fall from a high, longest losing run, worst day, and whether the leverage would ever have been liquidated. This is what decides whether you can leave it running (Step 6).</li>
+<li><b>Real or luck:</b> beats random trades with the same risk, the last two months kept apart, results by session (Asia, London, New York) and the same rule on another coin (Step 6). These checks already exist in the backtest bench.</li>
+<li><b>A brake before auto:</b> stop after N losses or ₹ lost in a day, one trade at a time (Step 5). Auto trading needs at least one.</li>
+<li><b>Funding:</b> counted in costs, and an option to close before a funding charge (Step 5).</li>
+<li><b>The ladder:</b> Paper → Manual (▶ Place + PIN) → Dry run → One-click → Auto, with paper and real trades beside the backtest (Step 6).</li>
 </ul>
+
+<div class="ask">
+<b>Marked "being built" (needs engine or data work first)</b>
+<ul>
+<li>Funding in the backtest: rates are collected from 23 Dec 2026, so older trades show no funding.</li>
+<li>Money results (₹ after fees and funding) for crypto chart rules; today the backtest gives R.</li>
+<li>Manual, dry run and One-click for builder rules; today they exist only for the hand-coded strategies.</li>
+<li>Close before funding, and the day's ₹ loss stop: new exit pieces.</li>
+</ul>
+<b>For your yes:</b> crypto only, six steps as shown. NSE and MCX stay exactly as they are.
 </div>
 </main>
 </body>
