@@ -39,16 +39,59 @@ final class RuleEngine
     {
         $words = app(\App\Domain\StrategyCompiler\Blocks\Vocabulary::class)->all()['timeframe_words'] ?? [];
         $warm = (int) (\App\Domain\StrategyCompiler\Blocks\MarkCatalog::entry('ema')['settings']['warmup_periods'] ?? 5);
+        $day = fn (string $d) => \Carbon\CarbonImmutable::parse($d)->format('j M Y');
         $out = [];
         foreach ($result['short_history'] ?? [] as $s) {
             $n = (int) $s['period'];
             $days = (int) $s['days'];
-            $out[] = 'EMA '.$n.' on '.($words[$s['tf']] ?? $s['tf']).' candles is used once it has seen '.number_format($warm * $n).' candles. '
-                .'On '.$days.' '.($days === 1 ? 'day' : 'days').' of this test our data did not go back that far, so no trade could start then'
-                .'.';
+            $ema = 'EMA '.$n.' on '.($words[$s['tf']] ?? $s['tf']).' candles';
+            $count = $days.' '.($days === 1 ? 'day' : 'days');
+            if (($s['from_start'] ?? false) && isset($s['first'], $s['last'])) {  // only the warm-up at the start of the market's data
+                $out[] = ['calm' => true, 'text' => 'Our data for this market starts on '.$day($s['first']).'. The first '.$count.' warmed up '.$ema
+                    .' ('.number_format($warm * $n).' candles), so trades could start from '.$day(\Carbon\CarbonImmutable::parse($s['last'])->addDay()->toDateString())
+                    .'. The rest of the test ran in full.'];
+
+                continue;
+            }
+            $out[] = ['calm' => false, 'text' => $ema.' is used once it has seen '.number_format($warm * $n).' candles. '
+                .'On '.$count.' of this test'.(isset($s['first'], $s['last']) ? ' (between '.$day($s['first']).' and '.$day($s['last']).')' : '')
+                .' our data did not go back that far, so no trade could start then.'];
         }
 
         return $out;
+    }
+
+    /**
+     * Why a finished test has no trades, in one sentence naming the step that never came true (owner 23 Dec 2026), from
+     * Sentinel's funnel (ir_eval.funnel: days, starts, passed, trades, lines "box.line" => starts it was true at). Null
+     * when there are trades or the test predates the funnel.
+     */
+    public static function noTrades(array $result, array $ir): ?string
+    {
+        $f = $result['funnel'] ?? null;
+        if (! is_array($f) || (int) ($result['trades'] ?? 0) > 0 || (int) ($f['trades'] ?? 0) > 0) {
+            return null;
+        }
+        $r = app(\App\Domain\StrategyCompiler\Blocks\IrRenderer::class);
+        $days = (int) ($f['days'] ?? 0);
+        $starts = (int) ($f['starts'] ?? 0);
+        if ($starts === 0) {
+            return 'No trades: the start never happened on the '.number_format($days).' days tested.';
+        }
+        $times = number_format($starts).' '.($starts === 1 ? 'time' : 'times');
+        if ((int) ($f['passed'] ?? 0) === 0) {
+            foreach ($f['lines'] ?? [] as $k => $n) {
+                [$w, $l] = array_map('intval', explode('.', (string) $k));
+                $line = $ir['ways'][$w]['all'][$l] ?? null;
+                if ((int) $n === 0 && $line !== null) {
+                    return 'No trades: the start happened '.$times.', but “'.$r->words($line, $ir, true).'” was never true at a start.';
+                }
+            }
+
+            return 'No trades: the start happened '.$times.', but the Which way lines were never all true at the same start.';
+        }
+
+        return 'No trades: '.number_format((int) $f['passed']).' starts passed every check, but no order was filled.';
     }
 
     /** An official run that still counts: waiting, running, or done by today's engine. */

@@ -241,6 +241,7 @@ def bench(st: dict, market: str, second: str | None = None, now_ms: int | None =
 
     cache: dict = {}
     short: dict = {}
+    fun: dict = {}
     warm = max(2, int(getattr(eng, "warm_days", 2)))  # a builder rule's EMAs read back their warm-up (Mark Library ema)
 
     def run_on(mk: str, sets: dict | None = None) -> tuple[list[dict], dict]:
@@ -254,6 +255,7 @@ def bench(st: dict, market: str, second: str | None = None, now_ms: int | None =
             kw["s"] = sets
         out = eng.past(mins, **kw)
         short.setdefault(mk, out.get("short_ema") or [])
+        fun.setdefault(mk, out.get("funnel"))
         ts = [t for t in priced(tracker.setups(out, start), mk) if t["exit_ms"] < cut]
         return ts, mins
 
@@ -275,18 +277,25 @@ def bench(st: dict, market: str, second: str | None = None, now_ms: int | None =
                               "win_pct": a_["win_pct"], "random_beaten_pct": None})
     code, basis = verdict(full, sealed, random_pct, sec)
     stamp = hashlib.sha256(json.dumps([[k, *map(str, v)] for k, v in sorted(mins.items())]).encode()).hexdigest()[:16]
-    test = {"from_ms": start, "to_ms": cut, "sealed_from_ms": sealed_from,
+    first = min((t for t in mins if t >= start), default=start)  # the market's real first day of data (gold: 9 Jan 2026), not DATA_FROM
+    test = {"from_ms": max(start, tracker.ist_midnight_ms(_day_of(first))), "to_ms": cut, "sealed_from_ms": sealed_from,
             "data": (f"{market.upper()} 1-minute candles from the T40's own store (private, never published) from {DATA_FROM}; "
                      f"costs = the full charges of one {market.upper()} future lot at Zerodha's published rates (the default broker, config/option_charges.json) plus "
                      f"{100 * SLIP:g} % slippage"
                      if market in PRIVATE else
                      f"CoinDCX 1-minute candles from {DATA_FROM}; fees {100 * fee_rate(market):g} % a side plus {100 * SLIP:g} % slippage"),
             "random_runs": runs, "random_beaten_pct": random_pct, "sealed": sealed, "second_market": sec,
-            "short_history": short.get(market) or [],
+            "short_history": short.get(market) or [], "funnel": fun.get(market),
             "by_session": grouped(ts, tracker.session, "label"), "by_month": grouped(ts, tracker.month, "month"),
             "request": ({"id": int(rid)} if (rid := (st["markets"].get(market) or {}).get("request_id") or st.get("request_id")) else None)}
     return {"trades": ts, "full": full, "test": test, "rule_variants": rule_variants, "verdict": code, "verdict_basis": basis, "stamp": stamp,
             "start": start, "cut": cut}
+
+
+def _day_of(ms: int) -> str:
+    """The IST calendar day (YYYY-MM-DD) of an instant, the day tracker.ist_midnight_ms counts from."""
+    from datetime import UTC, datetime
+    return (datetime.fromtimestamp(ms / 1000, UTC) + tracker.IST).strftime("%Y-%m-%d")
 
 
 def windows(now_ms: int | None = None) -> dict:
@@ -306,6 +315,8 @@ def explore(st: dict, market: str, from_ms: int, to_ms: int, minutes_of=load_min
         raise SystemExit("the window is empty once the sealed months are kept out")
     eng = st.get("engine_obj") or engine(st["engine"])  # the factory hands an unapproved reading in as an object (SB-4 P3)
     mins = minutes_of(market, lo - max(2, int(getattr(eng, "warm_days", 2))) * DAY_MS, hi)
+    first = min((t for t in mins if t >= lo), default=lo)
+    lo = max(lo, tracker.ist_midnight_ms(_day_of(first)))  # the test period starts where the market's data does
     kw = {"since_ms": lo}
     if "market" in eng.past.__code__.co_varnames:
         kw["market"] = market
@@ -316,7 +327,7 @@ def explore(st: dict, market: str, from_ms: int, to_ms: int, minutes_of=load_min
     return {"trades": full["trades"], "net_r": full["net_r"], "win_pct": full["win_pct"],
             "random_beaten_pct": round(100 * sum(x < full["net_r"] for x in rr) / len(rr), 1) if rr else None,
             "sealed": None, "second_market": None, "verdict": None, "verdict_basis": None, "from_ms": lo, "to_ms": hi,
-            "short_history": out.get("short_ema") or [],
+            "short_history": out.get("short_ema") or [], "funnel": out.get("funnel"),
             "trade_list": [{k: t.get(k) for k in ("entry_ms", "exit_ms", "conf_ms", "side", "entry", "stop", "target", "exit", "exit_kind",
                                               "status", "r", "ses", "net_pts")} for t in ts]}
 

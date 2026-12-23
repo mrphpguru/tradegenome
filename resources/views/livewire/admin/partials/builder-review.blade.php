@@ -121,8 +121,15 @@
             <button type="button" class="tg-st-btn main tg-rv-main" wire:click="saveAndTest" wire:loading.attr="disabled" wire:target="saveAndTest"><span wire:loading.remove wire:target="saveAndTest">Test again on the fixed engine</span><span wire:loading wire:target="saveAndTest">Queuing…</span></button>
         @endif
 
+        @if ($rv['why_none'] ?? null)
+            <p class="tg-rv-wait" role="status"><b>Why no trades:</b> {{ $rv['why_none'] }}</p>
+        @endif
         @foreach ($rv['short'] ?? [] as $line)
-            <p class="tg-rv-wait" role="status"><b>Not enough history:</b> {{ $line }}</p>
+            @if ($line['calm'])
+                <p class="tg-st-help">{{ $line['text'] }}</p>
+            @else
+                <p class="tg-rv-wait" role="status"><b>Not enough history:</b> {{ $line['text'] }}</p>
+            @endif
         @endforeach
 
         @if ($kpi)

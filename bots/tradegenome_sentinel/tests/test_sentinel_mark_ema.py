@@ -90,11 +90,11 @@ def test_too_little_history_gives_no_value_and_is_recorded():
           "target": {"block": "target", "params": {"kind": "r", "r": 2}}}
     st = features.Store(f)
     assert ir_eval.past_ir(ir, f, store=st)["setups"] == []
-    assert st.short_ema[(15, 200)] >= 6  # every weekday of the 8
+    assert len(st.short_ema[(15, 200)]) >= 6  # every weekday of the 8
     ok = features.Store(f)
     ir["setup"][0]["params"]["period"] = 20
     ir_eval.past_ir(ir, f, store=ok)
-    assert ok.short_ema.get((15, 20), 0) <= 2  # 100 candles = the first day and a bit
+    assert len(ok.short_ema.get((15, 20), ())) <= 2  # 100 candles = the first day and a bit
 
 
 def test_engine_diff_lists_what_moves(tmp_path):
@@ -158,3 +158,43 @@ def test_hours_compare_explains_each_moved_trade(tmp_path):
     assert r["mode"] == "market" and r["base"] == "all"
     assert r["same_signal"] + len(r["only_base"]) == r["base_trades"] and r["same_signal"] + len(r["only_mode"]) == r["mode_trades"]
     assert all(x["why"] for x in r["only_base"] + r["only_mode"])
+
+
+def test_short_history_says_when_the_short_days_are_only_the_warm_up_at_the_start():
+    f = _crypto_minutes(8)
+    ir = {"ir_version": 1, "vocabulary_version": 1, "key": "e", "name": "E", "market": "xau", "tf": "15m", "tz": "UTC",
+          "days": ["mon", "tue", "wed", "thu", "fri"], "max_trades_per_day": 1, "side": "both", "direction_from": "s",
+          "setup": [{"id": "s", "block": "ema", "params": {"tf": "15m", "period": 20, "condition": "cross_with_direction"}}],
+          "entry": {"block": "order", "params": {"type": "close"}}, "stop": {"block": "stop", "params": {"at": "signal_candle"}},
+          "target": {"block": "target", "params": {"kind": "r", "r": 2}}}
+    out = ir_eval.past_ir(ir, f)["short_ema"]
+    assert len(out) == 1 and out[0]["from_start"] and out[0]["first"] <= out[0]["last"] and out[0]["days"] >= 1
+    st = features.Store(f)
+    st.short_ema[(15, 20)] = {"2026-01-09", "2026-03-02"}
+    st.first_day = "2026-01-09"
+    assert not ir_eval.short_history(st)[0]["from_start"]  # a short day in the middle is not the warm-up
+
+
+def test_bench_test_period_starts_on_the_markets_first_day_of_data():
+    from bots.tradegenome_sentinel.strategies import bench, tracker
+    f = _crypto_minutes(8)
+    first = min(f)
+    w = bench.windows(now_ms=max(f) + 3 * 86_400_000)
+    assert w["start"] < first  # DATA_FROM is before this market's data
+    assert tracker.ist_midnight_ms(bench._day_of(first)) <= first < tracker.ist_midnight_ms(bench._day_of(first)) + 86_400_000
+
+
+def test_funnel_names_the_line_that_was_never_true():
+    f = _crypto_minutes(20)
+    start = [{"id": "s", "block": "ema_cross", "window": {"from": "00:00", "to": "23:59"},
+              "params": {"tf": "15m", "fast": 9, "condition": "cross_with_direction", "slow": 21}}]
+    box = {"side": "any", "all": [{"block": "rsi_level", "params": {"tf": "15m", "period": 14, "side": "above", "level": 52}},
+                                  {"block": "rsi_level", "params": {"tf": "15m", "period": 14, "side": "below", "level": 32}}]}
+    ir = _rule(start, [box])
+    ir["days"] = ["mon", "tue", "wed", "thu", "fri"]
+    out = ir_eval.past_ir(ir, f)
+    fu = out["funnel"]
+    assert out["setups"] == [] and fu["trades"] == 0 and fu["passed"] == 0
+    assert fu["days"] > 0 and fu["starts"] > 0
+    assert set(fu["lines"]) == {"0.0", "0.1"} and min(fu["lines"].values()) >= 0
+    assert fu["lines"]["0.0"] + fu["lines"]["0.1"] <= fu["starts"] * 2

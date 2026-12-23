@@ -186,6 +186,9 @@
                     </div>
                 @endif
             @endforeach
+            @if ($oi !== null)
+                @include('livewire.admin.partials.builder-clash', ['w' => $oi])
+            @endif
             @if (count($oiLines) < 6)
                 <button type="button" class="tg-st-add" x-on:click="box = -1; kind = null; item = null; $refs.pick.showModal()">{{ $oiLines === [] ? '+ Add a check' : '+ and also…' }}</button>
             @endif
@@ -241,6 +244,7 @@
                 @if (count($way['all']) < 6)
                     <button type="button" class="tg-st-add" x-on:click="box = {{ $w }}; kind = null; item = null; $refs.pick.showModal()">{{ $way['all'] === [] ? '+ Add the first line' : '+ and also…' }}</button>
                 @endif
+                @include('livewire.admin.partials.builder-clash', ['w' => $w])
             </div>
         @endforeach
         @if (count($ways) < 6)

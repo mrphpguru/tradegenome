@@ -185,9 +185,17 @@ def warm_days(ir: dict) -> int:
 
 
 def short_history(st) -> list[dict]:
-    """[{tf, period, days}]: library EMAs that had too little history on some days (the test says so in words)."""
+    """[{tf, period, days, first, last, from_start}]: library EMAs that had too little history on some days (the test says
+    so in words). from_start: those days are one run of days at the very start of the data (the warm-up), nothing later."""
     label = {v: k for k, v in TF_MIN.items()}
-    return [{"tf": label.get(tf, f"{tf}m"), "period": n, "days": d} for (tf, n), d in sorted(getattr(st, "short_ema", {}).items())]
+    out = []
+    for (tf, n), ds in sorted(getattr(st, "short_ema", {}).items()):
+        ds = sorted(ds)
+        run = [date.fromisoformat(d) for d in ds]
+        together = all((b - a).days <= 3 for a, b in zip(run, run[1:]))  # a weekend inside the warm-up still counts as one run
+        out.append({"tf": label.get(tf, f"{tf}m"), "period": n, "days": len(ds), "first": ds[0], "last": ds[-1],
+                    "from_start": together and ds[0] <= (getattr(st, "first_day", None) or ds[0])})
+    return out
 
 
 def ema_series(f: dict, until: int, tf: int, period: int, tz: ZoneInfo, hours: str = "all") -> list[tuple[int, float, float]]:
@@ -631,7 +639,7 @@ def _ema_day(D: Day, tf: int, period: int) -> tuple[list, dict]:
         D.cache[k] = (rows, {t: i for i, (t, _, _) in enumerate(rows)})
         D.cache[k + ("tr",)] = [0.0] + [max(c[1] - c[2], abs(c[1] - p[3]), abs(c[2] - p[3])) for (_, p, _), (_, c, _) in zip(rows, rows[1:])]
         if rows and _STORE is not None and any(e is None for t, _, e in rows if day0 <= t < day0 + DAY_MS):
-            _STORE.short_ema[(tf, period)] = _STORE.short_ema.get((tf, period), 0) + 1  # days with too little history
+            _STORE.short_ema.setdefault((tf, period), set()).add(D.d.isoformat())  # the days with too little history
     return D.cache[k]
 
 
@@ -981,6 +989,33 @@ def candle_colour(D: Day, p: dict) -> bool:
 ONLY_IF["candle_colour"] = candle_colour
 
 
+def _box(D: Day, wi: int, w: dict) -> bool:
+    """One Buy-if / Sell-if / Only-if box: every line true. In a test (a Store) each line is checked and counted, so a test
+    with no trades can name the line that was never true (funnel)."""
+    lines = w.get("all") or []
+    if _STORE is None:
+        return all(ONLY_IF[b["block"]](D, b.get("params") or {}) for b in lines)
+    got = [bool(ONLY_IF[b["block"]](D, b.get("params") or {})) for b in lines]
+    seen = _STORE.funnel.setdefault("lines", {})
+    for li, g in enumerate(got):
+        k = f"{wi}.{li}"
+        seen[k] = seen.get(k, 0) + g
+    return all(got)
+
+
+def _count(step: str) -> None:
+    if _STORE is not None:
+        _STORE.funnel[step] = _STORE.funnel.get(step, 0) + 1
+
+
+def funnel(st) -> dict:
+    """How far a test's starts got: days tested, starts, starts that passed Which way / Only if, trades; per box line,
+    how many starts it was true at ("way.line"). Says why a test has no trades."""
+    fu = getattr(st, "funnel", {})
+    return {"days": fu.get("days", 0), "starts": fu.get("starts", 0), "passed": fu.get("passed", 0), "trades": fu.get("trades", 0),
+            "lines": dict(sorted((fu.get("lines") or {}).items()))}
+
+
 def way(D: Day) -> bool:
     """Which way? (owner 21 Dec 2026): at the start, each Buy-if / Sell-if box (every line true) votes for its side; boxes
     on one side are OR. One side wins: that is the trade's direction. Neither, or both: not this start (wait for the next).
@@ -999,13 +1034,13 @@ def way(D: Day) -> bool:
             if keep is not None and sg != keep:
                 continue
             D.dir = sg
-            if all(ONLY_IF[b["block"]](D, b.get("params") or {}) for b in w.get("all") or []):
+            if _box(D, ways.index(w), w):
                 hits.add(sg)
         D.dir = keep
         if len(hits) != 1:
             return False
         D.dir = hits.pop()
-    if gates and (D.dir is None or not any(all(ONLY_IF[b["block"]](D, b.get("params") or {}) for b in w.get("all") or []) for w in gates)):
+    if gates and (D.dir is None or not any([_box(D, ways.index(w), w) for w in gates])):
         D.dir = keep
         return False
     return True
@@ -1241,6 +1276,7 @@ def run_day(f: dict, d: date, ir: dict, live_last: int | None = None, day_cache:
                 break
         if ok:
             nominal(D)
+            _count("starts")
         if ok and D.t is not None and not way(D):  # no box said yes: wait for the next start that day (never the same one)
             if after is not None and D.t <= after:
                 break
@@ -1253,9 +1289,11 @@ def run_day(f: dict, d: date, ir: dict, live_last: int | None = None, day_cache:
             break
         if after is not None and D.t is not None and D.t <= after:
             break
+        _count("passed")
         x = trade(D)
         if x is None:
             break
+        _count("trades")
         out.append(x)
         if x["status"] in ("pending", "open"):
             break
@@ -1310,17 +1348,20 @@ def past_ir(ir: dict, minutes: dict, since_ms: int | None = None, s: dict | None
     f = st.f
     d = datetime.fromtimestamp(max(st.first, since_ms or 0) / 1000, tz).date()
     last = datetime.fromtimestamp(st.last / 1000, tz).date() + timedelta(days=1)  # the trading day that began this evening
+    st.funnel = {}  # this rule's own count, also when rules share the store (past_irs)
+    st.first_day = d.isoformat()  # the first day tested: short EMA history from here on is the warm-up (short_history)
     out = []
     prev, _STORE = _STORE, st
     prev_x, _EXPIRIES = _EXPIRIES, expiries
     try:
         while d <= last:
             if d.weekday() in days:
+                _count("days")
                 out += run_day(f, d, r, st.last if live else None, day_cache=st.day((d, r["tz"])))
             d += timedelta(days=1)
     finally:
         _STORE, _EXPIRIES = prev, prev_x
-    return {"setups": out, "short_ema": short_history(st)}
+    return {"setups": out, "short_ema": short_history(st), "funnel": funnel(st)}
 
 
 def past_irs(irs: list[dict], minutes: dict, since_ms: int | None = None, live: bool = False) -> list[dict]:

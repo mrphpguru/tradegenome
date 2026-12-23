@@ -300,12 +300,12 @@ final class IrRenderer
     }
 
     /** One block's words in the rule's zone (the builder's examples and sentences). */
-    public function words(array $b, array $ir): string
+    public function words(array $b, array $ir, bool $plain = false): string
     {
         $this->zone = str_replace('_', ' ', substr((string) strrchr('/'.($ir['tz'] ?? 'UTC'), '/'), 1));
         $this->tzName = (string) ($ir['tz'] ?? 'UTC');
 
-        return $this->block($b);
+        return $this->block($b, null, $plain);
     }
 
     /**

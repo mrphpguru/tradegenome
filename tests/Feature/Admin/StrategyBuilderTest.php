@@ -803,15 +803,45 @@ class StrategyBuilderTest extends TestCase
         $this->assertCount(2, $runs());
         $runs()[1]->update(['status' => \App\Domain\Strategy\Enums\TestRunStatus::Done,
             'result' => ['trades' => 0, 'net_r' => 0, 'engine' => \App\Domain\Strategy\Support\RuleEngine::version(),
-                'short_history' => [['tf' => '15m', 'period' => 200, 'days' => 12]]]]);
+                'short_history' => [['tf' => '15m', 'period' => 200, 'days' => 12], ['tf' => '15m', 'period' => 20, 'days' => 2,
+                    'first' => '2026-01-09', 'last' => '2026-01-10', 'from_start' => true]]]]);
         $b->call('toExits')->call('toReview')->assertDontSee('Test again on the fixed engine')
             ->assertSee('EMA 200 on 15-minute candles is used once it has seen 1,000 candles. On 12 days of this test our data did not go back that far, so no trade could start then.')
+            ->assertSee('Our data for this market starts on 9 Jan 2026. The first 2 days warmed up EMA 20 on 15-minute candles (100 candles), so trades could start from 11 Jan 2026. The rest of the test ran in full.')
             ->call('saveAndTest');
         $this->assertCount(2, $runs());  // today's engine has tested it: once only, the sealed months stay unseen
 
         $b->call('goStep', 'exit', 'p-ir-stop-params-at')->assertSet('stage', 'exit')->assertDispatched('builder-focus', id: 'p-ir-stop-params-at')
             ->assertSeeHtml('id="p-ir-stop-params-at"');
         $b->call('goStep', 'exit', 'javascript:alert(1)')->assertNotDispatched('builder-focus', id: 'javascript:alert(1)');
+    }
+
+    public function test_crypto_box_with_lines_that_cannot_both_be_true_is_said_fixed_in_one_tap_and_not_saved(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'crypto')->set('pickName', 'Gold RSI')->call('startBuilding')
+            ->call('startKind', 'ema')->call('toWay')->call('setWay', 'own')->assertSet('ir.ways.1.side', 'short')
+            ->call('addLine', 0, 'rsi_level', ['level' => 52])->set('ir.ways.0.all.0.params.tf', '1h')->set('ir.ways.0.all.0.params.level', 52)
+            ->call('addLine', 0, 'rsi_level')->set('ir.ways.0.all.1.params.tf', '1h')->set('ir.ways.0.all.1.params.side', 'below')->set('ir.ways.0.all.1.params.level', 32)
+            ->assertSee('can\'t both be true at the same moment, so this box never trades.')->assertSee('Make it: Buy if');
+        $this->assertCount(1, app(\App\Domain\StrategyCompiler\Blocks\IrClashes::class)->of($b->get('ir')));
+        $b->call('toReview')->assertSee('so this box never trades.')->call('saveAndTest')->assertHasErrors('review');
+        $this->assertSame(0, \App\Domain\Strategy\Models\StrategyTestRun::count());
+
+        $b->call('fixClash', 0)->assertSet('ir.ways.0.side', 'long')->assertSet('ir.ways.0.all.0.params.side', 'above')->assertCount('ir.ways.0.all', 1)
+            ->assertSet('ir.ways.1.side', 'short')->assertSet('ir.ways.1.all.0.params.side', 'below')->assertSet('ir.ways.1.all.0.params.level', 32);
+        $this->assertSame([], app(\App\Domain\StrategyCompiler\Blocks\IrClashes::class)->of($b->get('ir')));
+
+        $ok = ['block' => 'rsi_level', 'params' => ['tf' => '1h', 'period' => 14, 'side' => 'above', 'level' => 52]];
+        $ir = ['tz' => 'UTC', 'ways' => [['side' => 'long', 'all' => [$ok, ['block' => 'rsi_level', 'params' => ['tf' => '1h', 'period' => 14, 'side' => 'below', 'level' => 60]]]],
+            ['side' => 'any', 'all' => [$ok, ['block' => 'rsi_level', 'params' => ['tf' => '15m', 'period' => 14, 'side' => 'below', 'level' => 32]]]]]];
+        $this->assertSame([], app(\App\Domain\StrategyCompiler\Blocks\IrClashes::class)->of($ir));  // 52–60 can hold; another timeframe can too
+
+        $res = ['trades' => 0, 'funnel' => ['days' => 250, 'starts' => 900, 'passed' => 0, 'trades' => 0, 'lines' => ['0.0' => 310, '0.1' => 0]]];
+        $this->assertStringContainsString('the start happened 900 times, but “', \App\Domain\Strategy\Support\RuleEngine::noTrades($res, $ir));
+        $this->assertSame('No trades: the start never happened on the 250 days tested.',
+            \App\Domain\Strategy\Support\RuleEngine::noTrades(['trades' => 0, 'funnel' => ['days' => 250, 'starts' => 0]], $ir));
+        $this->assertNull(\App\Domain\Strategy\Support\RuleEngine::noTrades(['trades' => 3, 'funnel' => ['starts' => 9]], $ir));
     }
 
     public function test_crypto_start_takes_several_emas_an_ema_cross_and_only_if_checks(): void

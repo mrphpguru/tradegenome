@@ -427,6 +427,11 @@ class StrategyBuilder extends Component
         if (trim((string) ($this->ir['name'] ?? '')) === '') {
             array_unshift($errors, 'Give it a name.');
         }
+        if (self::isCrypto($this->ir)) {
+            foreach (app(\App\Domain\StrategyCompiler\Blocks\IrClashes::class)->of($this->ir) as $c) {
+                $errors[] = $c['text'];
+            }
+        }
         if ($errors !== []) {
             $this->addError('review', 'Not saved yet: '.implode(' ', array_map(fn ($m) => rtrim((string) $m, '.').'.', array_slice($errors, 0, 3))));
 
@@ -527,6 +532,7 @@ class StrategyBuilder extends Component
         return ['draft' => $draft, 'saved' => $saved, 'version' => $version, 'run' => $run, 'done' => $done, 'kpi' => $kpi, 'numbers' => $numbers,
             'outdated' => \App\Domain\Strategy\Support\RuleEngine::outdated($run),
             'short' => $done ? \App\Domain\Strategy\Support\RuleEngine::shortHistory($res) : [],
+            'why_none' => $done ? \App\Domain\Strategy\Support\RuleEngine::noTrades($res, $version?->ir ?? $this->ir) : null,
             'trades' => $trades, 'stage' => $stage, 'paper' => $version ? \App\Domain\Strategy\Support\PaperRecord::read($version->id, $market) : null];
     }
 
@@ -559,8 +565,27 @@ class StrategyBuilder extends Component
         if (trim((string) ($this->ir['name'] ?? '')) === '') {
             $out[] = ['step' => 'name', 'text' => 'Give it a name.'];
         }
+        foreach ($crypto ? app(\App\Domain\StrategyCompiler\Blocks\IrClashes::class)->of($this->ir) : [] as $ck => $c) {
+            $out[] = ['step' => ($this->ir['ways'][$c['way']]['side'] ?? 'any') === 'any' ? 'start' : 'way', 'text' => $c['text'], 'focus' => 'p-ir-clash-'.$ck];
+        }
 
         return $out;
+    }
+
+    /**
+     * The one-tap fix of a box whose lines can't both be true (IrClashes, owner 23 Dec 2026): "Buy above 52, Sell below
+     * 32" in two boxes. The page shows the new sentence on the button before it is tapped. Crypto only for now.
+     */
+    public function fixClash(int $k): void
+    {
+        if (! self::isCrypto($this->ir)) {
+            return;
+        }
+        $fix = app(\App\Domain\StrategyCompiler\Blocks\IrClashes::class)->of($this->ir)[$k]['fix'] ?? null;
+        if (is_array($fix)) {
+            $this->ir = $fix;
+            $this->normalize();
+        }
     }
 
     /** When to exit → the whole rule page (check, chart, save and test). */
@@ -1375,6 +1400,7 @@ class StrategyBuilder extends Component
             'ending' => $ending,
             'review' => $this->stage === 'review' ? $this->review() : null,
             'redPoints' => $this->stage === 'review' ? $this->missing($errors) : [],
+            'clashes' => self::isCrypto($this->ir) ? app(\App\Domain\StrategyCompiler\Blocks\IrClashes::class)->of($this->ir) : [],
             'fullJson' => $this->stage === 'exit' ? json_encode($this->ir, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) : '',
             'levelOptions' => LevelRegistry::options($this->ir['market'] ?? null, false, []),
             'ruleJson' => json_encode(array_intersect_key($this->ir, array_flip(['market', 'tf', 'tz', 'days', 'max_trades_per_day', 'day_limits', 'side',
