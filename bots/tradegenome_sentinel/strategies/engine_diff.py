@@ -58,19 +58,22 @@ def _run(mod, ir: dict, mins: dict, since: int) -> list[dict]:
 
 
 def compare(rev: str, only_ema: bool = False, minutes_of=bench.load_minutes, folder: Path | None = None,
-            now_ms: int | None = None) -> list[dict]:
+            now_ms: int | None = None, on_row=None) -> list[dict]:
     old = old_engine(rev)
     start = tracker.ist_midnight_ms(bench.DATA_FROM)
     now_ms = now_ms or int(time.time() * 1000)
     rows, cache = [], {}
-    for e in exports(folder):
+    todo = [e for e in exports(folder) if not only_ema or ir_eval.ema_uses(e["ir"])]
+    warm = {}
+    for e in todo:  # one load per market, far enough back for its slowest EMA
+        mk = ir_eval.market_of(e["ir"])
+        warm[mk] = max(warm.get(mk, 0), ir_eval.warm_days(e["ir"]))
+    for e in sorted(todo, key=lambda x: ir_eval.market_of(x["ir"])):
         ir = e["ir"]
-        if only_ema and not ir_eval.ema_uses(ir):
-            continue
         mk = ir_eval.market_of(ir)
         if mk not in cache:
-            cache.clear()  # one market's minutes in memory at a time (exports are sorted by key, not market: may reload)
-            cache[mk] = minutes_of(mk, start - ir_eval.warm_days(ir) * DAY_MS, now_ms)
+            cache.clear()  # one market's minutes in memory at a time
+            cache[mk] = minutes_of(mk, start - warm[mk] * DAY_MS, now_ms)
         mins = cache[mk]
         a, b = _run(old, ir, mins, start), _run(ir_eval, ir, mins, start)
         ka, kb = [_key(x) for x in a], [_key(x) for x in b]
@@ -79,6 +82,8 @@ def compare(rev: str, only_ema: bool = False, minutes_of=bench.load_minutes, fol
                      "emas": ir_eval.ema_uses(ir), "old": len(a), "new": len(b), "same": same,
                      "only_old": sorted(set(ka) - set(kb))[:5], "only_new": sorted(set(kb) - set(ka))[:5],
                      "errors": [x["error"] for x in a + b if "error" in x][:2]})
+        if on_row:
+            on_row(rows[-1])
     return rows
 
 
@@ -88,11 +93,12 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--only-ema", action="store_true")
     ap.add_argument("--out")
     a = ap.parse_args(argv)
-    rows = compare(a.rev, a.only_ema)
-    for r in rows:
+    def show(r: dict) -> None:  # each rule as soon as it is done (a slow machine shows progress)
         flag = "same" if r["old"] == r["new"] == r["same"] else "CHANGED"
         print(f"{flag:8} v{r['version_id']} {r['key']} ({r['market']}) EMAs {r['emas']}: old {r['old']} new {r['new']} same {r['same']}"
-              + (f" errors {r['errors']}" if r["errors"] else ""))
+              + (f" errors {r['errors']}" if r["errors"] else ""), flush=True)
+
+    rows = compare(a.rev, a.only_ema, on_row=show)
     if a.out:
         Path(a.out).write_text(json.dumps(rows, indent=1, default=str), encoding="utf-8")
 
