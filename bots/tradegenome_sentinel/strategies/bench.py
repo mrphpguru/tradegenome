@@ -220,7 +220,8 @@ def random_runs(trades: list[dict], minutes: dict, market: str, runs: int = RUNS
 def verdict(full: dict, sealed: dict, random_pct: float | None, second: dict | None) -> tuple[str, str]:
     """The public verdict code (publish.VERDICT_WORDS) and its basis, from past facts only."""
     basis = (f"net after fees {full['net_r']:+g}R, sealed last 2 months {sealed['net_r']:+g}R, "
-             f"ahead of {random_pct:g} % of random runs" + (f", {second['market_name']} {second['net_r']:+g}R" if second else ""))
+             + (f"ahead of {random_pct:g} % of random runs" if random_pct is not None else "no random comparison (too few trades)")
+             + (f", {second['market_name']} {second['net_r']:+g}R" if second and second.get("net_r") is not None else ""))
     if full["trades"] == 0 or full["net_r"] <= 0 or (random_pct or 0) < 80:
         return "did_not_hold_up", basis
     if (random_pct or 0) >= 95 and sealed["net_r"] > 0:

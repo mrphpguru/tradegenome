@@ -1045,3 +1045,11 @@ def test_the_factory_tests_every_reading_and_counts_the_tries(tmp_path):
     ok, why = factory.decide({"verdict": "held_up", "full": {"trades": 40, "net_r": 12.0}, "test": {"random_beaten_pct": 98.0, "sealed": {"net_r": 2.0}}}, 8)
     assert ok == "promising" and "99.4 % needed for 8 tries" in why  # one try would have passed at 95 %
     assert factory.decide({"verdict": "held_up", "full": {"trades": 40, "net_r": 12.0}, "test": {"random_beaten_pct": 98.0, "sealed": {"net_r": 2.0}}}, 1)[0] == "passed"
+
+
+def test_a_verdict_without_a_random_comparison_still_reads():
+    # live 23 Dec 2026: a crypto gold rule's official test failed with "unsupported format string passed to
+    # NoneType.__format__" because the random control had nothing to compare (random_pct None)
+    from bots.tradegenome_sentinel.strategies import bench
+    code, basis = bench.verdict({"trades": 3, "net_r": 1.5}, {"net_r": 0.5}, None, None)
+    assert code == "did_not_hold_up" and "no random comparison" in basis
