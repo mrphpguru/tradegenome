@@ -39,10 +39,11 @@ from datetime import datetime, timezone
 UTC = timezone.utc
 from decimal import Decimal
 
+from bots.tradegenome_sentinel import perp_rules
 from bots.tradegenome_sentinel.strategies import tracker
 
-FEE = {"xau": 0.0001, "nifty": 0.0001}
-FEE_OTHER = 0.000118
+FEE = {**perp_rules.fee_by_market(), "nifty": 0.0001}  # crypto fees: config/perp_rules.json (owner 23 Dec 2026)
+FEE_OTHER = perp_rules.fee_other()
 # Markets the owner may test for himself only (owner 15 Dec 2026: "Nifty data … only the free ones go public"): read from
 # the T40's own store, never published (publiclab skips them). Their costs are an ESTIMATE until India charges are modelled.
 PRIVATE = {"nifty", "mcx_crude", "mcx_natgas", "mcx_gold", "mcx_silver"}  # MCX (owner 22 Dec 2026): private like NIFTY

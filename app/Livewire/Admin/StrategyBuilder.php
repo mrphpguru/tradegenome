@@ -13,6 +13,7 @@ use App\Domain\StrategyCompiler\Blocks\IrValidator;
 use App\Domain\StrategyCompiler\Blocks\LevelRegistry;
 use App\Domain\StrategyCompiler\Blocks\MarketPacks;
 use App\Domain\StrategyCompiler\Blocks\OptionCatalog;
+use App\Domain\StrategyCompiler\Blocks\PerpRules;
 use App\Domain\StrategyCompiler\Blocks\RulePicture;
 use App\Domain\StrategyCompiler\Blocks\Vocabulary;
 use Illuminate\Support\Str;
@@ -234,6 +235,11 @@ class StrategyBuilder extends Component
         } else {
             $this->tradeChart();
         }
+        if ($pack['id'] === 'crypto') {  // the crypto How much step (owner 23 Dec 2026): sized from config/perp_rules.json
+            $this->ir['money'] = is_array($this->ir['money'] ?? null) && PerpRules::errors($this->ir['money']) === [] ? $this->ir['money'] : PerpRules::defaults();
+        } else {
+            unset($this->ir['money']);
+        }
         $this->normalize();
         $this->stage = in_array($this->pickTrade, ['options', 'hybrid'], true) ? 'trade' : 'start';
     }
@@ -282,13 +288,108 @@ class StrategyBuilder extends Component
         $this->stage = 'review';
     }
 
+    /** A crypto rule (owner 23 Dec 2026): its own six steps, Market · Start · Which way · How much · Exit · Check. NSE and MCX keep theirs. */
+    public static function isCrypto(array $ir): bool
+    {
+        return (MarketPacks::ofMarket($ir['market'] ?? null)['pack']['id'] ?? null) === 'crypto';
+    }
+
+    /** Crypto Step 3 "Buy, sell, or both?". */
+    public function toWay(): void
+    {
+        if (self::isCrypto($this->ir)) {
+            $this->normalize();
+            $this->stage = 'way';
+        }
+    }
+
+    /** Crypto Step 4 "How much goes into one trade?": the money settings from config/perp_rules.json. */
+    public function toSize(): void
+    {
+        if (self::isCrypto($this->ir)) {
+            $this->normalize();
+            if (! is_array($this->ir['money'] ?? null)) {
+                $this->ir['money'] = PerpRules::defaults();
+            }
+            $this->stage = 'size';
+        }
+    }
+
+    /**
+     * Which way the trade goes (crypto Step 3): 'signal' = the start's own direction (an EMA or RSI cross up buys, down
+     * sells), 'long' / 'short' = one side only, 'own' = Buy if / Sell if boxes; 'none' = not chosen yet.
+     */
+    public static function wayOf(array $ir): string
+    {
+        $setup = $ir['setup'] ?? [];
+
+        return match (true) {
+            ($ir['ways'] ?? []) !== [] => 'own',
+            in_array($ir['side'] ?? 'both', ['long', 'short'], true) => $ir['side'],
+            ($ir['direction_from'] ?? null) !== null && in_array($ir['direction_from'], array_column($setup, 'id'), true) => 'signal',
+            default => 'none',
+        };
+    }
+
+    public function setWay(string $mode): void
+    {
+        $setup = $this->ir['setup'] ?? [];
+        $blocks = app(Vocabulary::class)->all()['blocks'];
+        $signal = collect($setup)->first(fn ($st) => in_array('direction', $blocks[$st['block']]['outputs'] ?? [], true));
+        if ($mode === 'signal' && $signal === null) {
+            return;  // a clock start has no up or down
+        }
+        match ($mode) {
+            'signal' => [$this->ir['side'], $this->ir['direction_from']] = ['both', $signal['id']],
+            'long', 'short' => $this->ir['side'] = $mode,
+            'own' => $this->ir['side'] = 'both',
+            default => null,
+        };
+        if ($mode === 'own') {
+            if (($this->ir['ways'] ?? []) === []) {
+                $this->ir['ways'] = [['side' => 'long', 'all' => []], ['side' => 'short', 'all' => []]];
+            }
+        } elseif (in_array($mode, ['signal', 'long', 'short'], true)) {
+            unset($this->ir['ways']);
+        }
+        $this->normalize();
+    }
+
+    public function setSizeMode(string $mode): void
+    {
+        if (isset(PerpRules::all()['size_modes'][$mode]) && is_array($this->ir['money'] ?? null)) {
+            $this->ir['money']['size'] = ['mode' => $mode, 'value' => PerpRules::sizeDefault($mode, $this->ir['money']['wallet'])];
+        }
+    }
+
+    public function setWallet(string $wallet): void
+    {
+        if (PerpRules::wallet($wallet) !== null && is_array($this->ir['money'] ?? null)) {
+            $mode = $this->ir['money']['size']['mode'] ?? 'fixed';
+            $this->ir['money'] = ['wallet' => $wallet, 'size' => ['mode' => $mode, 'value' => PerpRules::sizeDefault($mode, $wallet)],
+                'leverage' => $this->ir['money']['leverage'] ?? PerpRules::all()['leverage']['default'],
+                'test_wallet' => PerpRules::wallet($wallet)['test_wallet_default']];
+        }
+    }
+
+    public function setLeverage(int $x): void
+    {
+        if (in_array($x, PerpRules::all()['leverage']['choices'], true) && is_array($this->ir['money'] ?? null)) {
+            $this->ir['money']['leverage'] = $x;
+        }
+    }
+
     /** A red point on Step 5: back to the step that owns it. */
     public function goStep(string $step): void
     {
         match ($step) {
+            'market' => $this->changeMarket(),
             'trade' => $this->toTrade(),
             'start' => $this->toStart(),
+            'way' => $this->toWay(),
+            'size' => $this->toSize(),
             'exit' => $this->toExits(),
+            'review' => $this->toReview(),
             default => null,
         };
     }
@@ -398,7 +499,10 @@ class StrategyBuilder extends Component
         }
         $stage = $version ? \App\Domain\Strategy\Models\StrategyStageChange::current($version->id, $market)?->stage : null;
 
-        return ['draft' => $draft, 'saved' => $saved, 'version' => $version, 'run' => $run, 'done' => $done, 'kpi' => $kpi,
+        $numbers = $done && ! isset($res['money']) && self::isCrypto($this->ir) && is_array($this->ir['money'] ?? null)
+            ? \App\Domain\Strategy\Support\BacktestNumbers::of($trades, $res, $this->ir['money'], $market, (string) ($this->ir['tz'] ?? 'UTC')) : null;
+
+        return ['draft' => $draft, 'saved' => $saved, 'version' => $version, 'run' => $run, 'done' => $done, 'kpi' => $kpi, 'numbers' => $numbers,
             'trades' => $trades, 'stage' => $stage, 'paper' => $version ? \App\Domain\Strategy\Support\PaperRecord::read($version->id, $market) : null];
     }
 
@@ -412,10 +516,13 @@ class StrategyBuilder extends Component
     {
         $checks = app(IrDoctor::class)->diagnose($this->ir, $errors);
         $legs = self::tradeOf($this->ir) !== null;
+        $crypto = self::isCrypto($this->ir);
         $out = [];
         foreach ($errors as $k => $e) {
             $at = explode(': ', $e, 2)[0];
             $step = match (true) {
+                $crypto && str_starts_with($at, 'money') => 'size',
+                $crypto && (bool) preg_match('/^(side|direction_from|ways)\b/', $at) => 'way',
                 (bool) preg_match('/^(position|ir_version)/', $at) => $legs ? 'trade' : 'start',
                 (bool) preg_match('/^(name|key)\b/', $at) => 'name',
                 (bool) preg_match('/^(stop|target|exit|manage)\b/', $at) => 'exit',
@@ -1363,6 +1470,12 @@ class StrategyBuilder extends Component
                 $b['params'] = $this->cast($vocabulary->block($b['block']) ?? ['params' => []], $b['params'] ?? [], $b['block']);
             }
             unset($b);
+        }
+        if (is_array($ir['money'] ?? null)) {  // typed numbers arrive as text
+            $num = fn ($v) => is_numeric($v) ? (floor((float) $v) == (float) $v ? (int) $v : round((float) $v, 2)) : $v;
+            $ir['money']['size']['value'] = $num($ir['money']['size']['value'] ?? null);
+            $ir['money']['test_wallet'] = $num($ir['money']['test_wallet'] ?? null);
+            $ir['money']['leverage'] = $num($ir['money']['leverage'] ?? null);
         }
         $this->normalizePosition();
     }

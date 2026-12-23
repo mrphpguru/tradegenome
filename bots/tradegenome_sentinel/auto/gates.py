@@ -17,6 +17,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from decimal import ROUND_CEILING, ROUND_DOWN, ROUND_FLOOR, Decimal
 
+from bots.tradegenome_sentinel import perp_rules
 from bots.tradegenome_sentinel.coach import rules as coach_rules
 from bots.tradegenome_sentinel.coach import size as coach_size
 
@@ -24,7 +25,7 @@ FRESH_MS = 120_000
 SPIKE_ATR = Decimal(4)        # a 1M candle wider than 4 × ATR(1M), in the last 3 min: a bad tick or a news spike (doc 98 §3.3)
 SPIKE_RECENT_MS = 3 * 60_000
 COOL_OFF_MS = 15 * 60_000     # 2 losses in a row → 15 min without entries (doc 98 §3.5)
-LIQ_MM = Decimal("0.9")       # liquidation estimated at 90 % of 1/leverage away (maintenance margin eats the rest)
+LIQ_MM = perp_rules.liquidation_share()  # liquidation estimate, config/perp_rules.json (one owner, owner 23 Dec 2026)
 VOTE = {"long": "bull", "short": "bear"}
 # Owner 30 Nov 2026: an automated strategy trades AS TESTED. These panel filters were not part of any strategy's test,
 # so they never filter an automated trade (shown as n/a); the strategy's own tested window decides instead. Safety checks

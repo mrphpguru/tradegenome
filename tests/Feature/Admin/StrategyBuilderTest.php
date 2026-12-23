@@ -154,7 +154,7 @@ class StrategyBuilderTest extends TestCase
         $this->assertArrayNotHasKey('ways', $b->get('ir'));
 
         $gold = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'crypto')->call('startBuilding')
-            ->assertSet('stage', 'start')->assertSee('Step 2 of 4')->assertDontSee('It is the')->call('toggleGuard', 'skip_expiry')
+            ->assertSet('stage', 'start')->assertSee('Step 2 of 6')->assertDontSee('It is the')->call('toggleGuard', 'skip_expiry')
             ->call('addWay', 'long')->call('addLine', 0, 'expiry_day');
         $this->assertArrayNotHasKey('day_limits', $gold->get('ir'));
         $this->assertContains('ways[0].all[0].block: this market has no options, so it has no expiry day', app(IrValidator::class)->validate($gold->get('ir')));
@@ -202,7 +202,7 @@ class StrategyBuilderTest extends TestCase
         $this->assertSame('pts', StrategyBuilder::moneyOf($sided->get('ir')));
 
         $gold = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'crypto')->call('startBuilding')
-            ->call('toExits')->assertSet('stage', 'exit')->assertSee('Step 3 of 4')->assertDontSee('Count money on')->assertDontSee('Near expiry')
+            ->call('toExits')->assertSet('stage', 'exit')->assertSee('Step 5 of 6')->assertDontSee('Count money on')->assertDontSee('Near expiry')
             ->call('toggleExit', 'breakeven')->call('toggleExit', 'trail_atr')->assertCount('ir.manage', 2)
             ->call('toggleExit', 'flip')->assertCount('ir.exit', 0)  // no Buy-if and Sell-if boxes: nothing to flip to
             ->call('toggleExit', 'target')->assertSet('ir.target.params.kind', 'none')->call('toggleExit', 'target')->assertSet('ir.target.params.r', 2);
@@ -712,5 +712,69 @@ class StrategyBuilderTest extends TestCase
 
         Livewire::actingAs($owner)->test(StrategyBuilder::class, ['draftId' => $d->id])
             ->call('openReading', 'B')->assertSet('ir.setup.1.params.level', 'box')->assertSet('ir.target.params.level', 'box.far');
+    }
+
+    public function test_crypto_has_six_steps_sized_from_the_perp_library(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $cfg = \App\Domain\StrategyCompiler\Blocks\PerpRules::all();
+        $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'crypto')->set('pickName', 'Gold EMA')->call('startBuilding')
+            ->assertSet('stage', 'start')->assertSee('Step 2 of 6')->assertSee('How much')->assertDontSee('Which way?')->assertDontSee("Don't trade when")
+            ->assertSet('ir.money', ['wallet' => $cfg['default_wallet'], 'size' => ['mode' => 'fixed', 'value' => $cfg['wallets']['inr']['size_default']],
+                'leverage' => $cfg['leverage']['default'], 'test_wallet' => $cfg['wallets']['inr']['test_wallet_default']])
+            ->call('startKind', 'time')->call('toWay')->assertSet('stage', 'way')->assertSee('Buy, sell, or both?')->assertSee('A clock time has no up or down')
+            ->call('setWay', 'signal')->assertSet('ir.side', 'both')  // a clock start has no signal: nothing changes
+            ->call('startKind', 'ema')->call('setWay', 'long')->assertSet('ir.side', 'long')
+            ->call('setWay', 'own')->assertCount('ir.ways', 2)->assertSee('▲ Buy if')
+            ->call('setWay', 'signal')->assertSet('ir.side', 'both')->assertSet('ir.direction_from', 's');
+        $this->assertArrayNotHasKey('ways', $b->get('ir'));
+        $this->assertSame('signal', StrategyBuilder::wayOf($b->get('ir')));
+
+        $b->call('toSize')->assertSet('stage', 'size')->assertSee('How much goes into one trade?')->assertSee('INR wallet')->assertSee('move to liquidation')
+            ->call('setSizeMode', 'pct')->assertSet('ir.money.size', ['mode' => 'pct', 'value' => $cfg['size_modes']['pct']['default']])
+            ->call('setWallet', 'usdt')->assertSet('ir.money.test_wallet', $cfg['wallets']['usdt']['test_wallet_default'])->assertSet('ir.money.size.mode', 'pct')
+            ->call('setLeverage', 10)->assertSet('ir.money.leverage', 10)->call('setLeverage', 7)->assertSet('ir.money.leverage', 10)
+            ->set('ir.money.size.value', '2.5')->assertSet('ir.money.size.value', 2.5)
+            ->call('toExits')->assertSee('Step 5 of 6')->assertSee('Stop for the day when')->assertSee('Close before funding is charged')->assertSee('being built')
+            ->call('toggleGuard', 'max_losses')->assertSet('ir.day_limits.max_losses', 2)
+            ->call('toReview')->assertSee('Step 6 of 6')->assertSee('Check it, then test it')->assertSee('From paper to automatic')
+            ->assertSee('USDT wallet, 2.5% of the wallet at risk a trade, 10× leverage')
+            ->call('goStep', 'size')->assertSet('stage', 'size')->call('goStep', 'way')->assertSet('stage', 'way');
+        $this->assertSame([], app(IrValidator::class)->validate($b->get('ir')));
+        $this->assertContains('money: leverage must be one of '.implode(', ', $cfg['leverage']['choices']),
+            app(IrValidator::class)->validate(array_replace_recursive($b->get('ir'), ['money' => ['leverage' => 7]])));
+
+        // NSE keeps its own steps: no money, guard rails on Start
+        $nse = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'nse')->call('startBuilding')->call('toRule')
+            ->assertSee("Don't trade when")->assertDontSee('of 6')->call('toWay')->assertSet('stage', 'start')->call('toSize')->assertSet('stage', 'start');
+        $this->assertArrayNotHasKey('money', $nse->get('ir'));
+    }
+
+    public function test_backtest_numbers_turn_r_into_the_wallets_money(): void
+    {
+        $t = fn ($ms, $r, $e = 100.0, $st = 99.0) => ['ms' => $ms, 'r' => $r, 'entry' => $e, 'stop' => $st, 'exit' => $e + $r, 'dir' => 'long', 'net_pts' => $r - 0.01, 'ses' => 'London'];
+        $day = 86_400_000;
+        $trades = [$t(0, 2.0), $t($day, -1.0), $t($day + 1000, -1.0), $t(3 * $day, 2.0)];
+        $money = ['wallet' => 'inr', 'size' => ['mode' => 'fixed', 'value' => 500], 'leverage' => 1, 'test_wallet' => 50000];
+        $n = \App\Domain\Strategy\Support\BacktestNumbers::of($trades, ['from_ms' => 0, 'to_ms' => 365 * $day, 'random_beaten_pct' => 93,
+            'sealed' => ['trades' => 3, 'net_r' => 1.5]], $money, 'xau', 'UTC');
+        $this->assertSame(51000.0, $n['final']);
+        $this->assertSame(1000.0, $n['net']);
+        $this->assertSame(-1000.0, $n['fall']);
+        $this->assertEqualsWithDelta(-100 * 1000 / 51000, $n['fall_pct'], 1e-9);
+        $this->assertSame(2.0, $n['profit_factor']);
+        $this->assertSame(2, $n['losing_run']);
+        $this->assertSame(-1000.0, $n['worst_day']);  // two losses on day 2
+        $this->assertSame(750.0, $n['sealed']['money']);
+        $this->assertSame(0, $n['liquidated']);
+        $this->assertEqualsWithDelta(4 * 0.01 * 500, $n['costs'], 1e-9);  // 0.01 points of costs on a 1-point stop, 4 trades
+        $this->assertSame(['London' => 1000.0], $n['sessions']);
+
+        $pct = \App\Domain\Strategy\Support\BacktestNumbers::of([$t(0, 1.0), $t($day, 1.0)], [], ['size' => ['mode' => 'pct', 'value' => 1]] + $money, 'xau', 'UTC');
+        $this->assertEqualsWithDelta(50000 * 1.01 * 1.01, $pct['final'], 1e-6);  // risk grows with the wallet
+
+        $lev = \App\Domain\Strategy\Support\BacktestNumbers::of([$t(0, -1.0, 100.0, 50.0)], [], ['leverage' => 2] + $money, 'xau', 'UTC');
+        $this->assertSame(1, $lev['liquidated']);  // a 50 % stop at 2× sits past the 45 % liquidation estimate
+        $this->assertNull(\App\Domain\Strategy\Support\BacktestNumbers::of([], [], $money, 'xau', 'UTC'));
     }
 }

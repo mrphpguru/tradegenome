@@ -97,6 +97,48 @@ check(await sees("After the backtest", "+₹721"), "MCX: the result shows by its
 await page.click('button:has-text("Send to paper trading")');
 check(await sees("On paper"), "MCX: sent to paper");
 
+// Crypto (23 Dec, mockup 122 v2): six steps Market · Start · Which way · How much · Exit · Check, money from config/perp_rules.json
+async function buildCrypto() {
+  await page.goto(`${base}/admin/system/strategy-builder`);
+  for (const sel of ['button:has-text("Crypto")', 'button:has-text("Start building")', '.tg-st-tile:has-text("Indicator")',
+    'button:has-text("Next: which way")', '.tg-st-tile:has-text("With the signal")', 'button:has-text("Next: how much")',
+    'button:has-text("Next: when to exit")', 'button:has-text("Next: check it")']) {
+    await page.click(sel);
+    await page.waitForLoadState("networkidle");
+  }
+  await page.fill("#rv-name", "Gold EMA cross 15M");
+  await page.locator("#rv-name").blur();
+  await page.waitForLoadState("networkidle");
+}
+await buildCrypto();
+check(await sees("Step 6 of 6", "Check it, then test it", "Every part is ready."), "Crypto: Step 6 is ready before the test, no numbers");
+check(await sees("INR wallet, ₹500 at risk a trade, 1× leverage"), "Crypto: the story says the money settings");
+check(!(await page.locator("text=All the numbers").count()), "Crypto: no result numbers before the test");
+if (fails.length) writeFileSync(`/tmp/crypto-step6.txt`, await page.locator("main").innerText());
+await page.click('button:has-text("Save and backtest")');
+await page.waitForLoadState("networkidle");
+check(await sees("Testing your rule", "Saved ✓"), "Crypto: Saved ✓ and testing");
+check(count() === "3,3", `Crypto: one more draft and one more run (${count()})`);
+await buildCrypto();
+check(await sees("Saved ✓"), "Crypto opened again: the page knows it is saved");
+const againC = page.locator('button:has-text("Save and backtest")');
+if (await againC.count()) { await againC.click(); await page.waitForLoadState("networkidle"); }
+check(count() === "3,3", `Crypto: still three drafts and three runs (${count()})`);
+const cid = php("echo App\\Domain\\Strategy\\Models\\StrategyTestRun::orderByDesc('id')->value('id');");
+check(php(`echo App\\Domain\\Strategy\\Models\\StrategyTestRun::find(${cid})->market;`) === "xau", "Crypto: the run is for xau");
+execFileSync("php", ["artisan", "strategy:test-runs", "start", cid]);
+const tr = (d, side, r, ses) => ({ entry_ms: 1765770000000 + d * 86400000, conf_ms: 1765770000000 + d * 86400000, exit_ms: 1765770000000 + d * 86400000 + 3600000,
+  side, entry: 4300, stop: side === "long" ? 4290 : 4310, exit: side === "long" ? 4300 + 10 * r : 4300 - 10 * r, r, net_pts: 10 * r, status: r > 0 ? "win" : "loss", exit_kind: r > 0 ? "target" : "stop", ses });
+writeFileSync(`${tmp}/result-r.json`, JSON.stringify({ trades: 3, net_r: 1.0, win_pct: 33.3, random_beaten_pct: 93, verdict: null,
+  sealed: { trades: 1, net_r: 2.0 }, from_ms: 1765770000000, to_ms: 1765770000000 + 30 * 86400000,
+  trade_list: [tr(0, "long", -1.0, "London"), tr(1, "short", -1.0, "New York"), tr(2, "long", 3.0, "London")] }));
+execFileSync("php", ["artisan", "strategy:test-runs", "finish", cid, `${tmp}/result-r.json`]);
+check(await sees("Your backtest result", "Would it have made money?", "+₹500", "All the numbers", "₹50,000 → ₹50,500"), "Crypto: the result shows in rupees by itself");
+if (fails.length) writeFileSync(`/tmp/crypto-result.txt`, await page.locator("main").innerText().catch(() => "") + "\n" + errs.join("\n"));
+for (const w of ["Can you live with the bad days?", "Is it real or luck?", "of 1,000 random trades with the same risk", "From paper to automatic"]) check(await sees(w), `Crypto: shows "${w}"`);
+await page.click('button:has-text("Send to paper trading")');
+check(await sees("On paper"), "Crypto: sent to paper");
+
 const oh = await page.goto(`${base}/admin/option-history`);
 check(oh.status() === 200, `option history page opens (${oh.status()})`);
 check(errs.length === 0, `no page errors ${errs.join(" | ")}`);

@@ -27,14 +27,23 @@
     $pct = $money === 'pct';
     $unit = fn () => $pct ? '%' : '₹';
     $story = $ending ?? ['close' => '', 'open' => [], 'expiry' => ''];
+    $crypto = $SB::isCrypto($ir);
     $sw = fn (bool $on, string $row, string $label, bool $disabled = false) => '<button type="button" class="tg-st-sw" role="switch" aria-checked="'.($on ? 'true' : 'false').'"'
         .($disabled ? ' disabled' : ' wire:click="toggleExit(\''.$row.'\')"').' aria-label="'.e($label).'"></button>';
 @endphp
-<div class="tg-st" x-data="{ view: 'story', copied: false }">
+<div class="tg-st" wire:key="stage-exit" x-data="{ view: 'story', copied: false }">
     <div>
-        <p class="tg-st-step">Step {{ $legs ? '4 of 5' : '3 of 4' }} · {{ $here ? $here['asset']['name'] : $name }}{{ $legs ? ' options' : '' }}</p>
-        <h1>When to exit?</h1>
+        @if ($crypto)
+            <p class="tg-st-step">Step 5 of 6 · Crypto · {{ $here['asset']['name'] ?? '' }}</p>
+            <h1>When does the trade end?</h1>
+        @else
+            <p class="tg-st-step">Step {{ $legs ? '4 of 5' : '3 of 4' }} · {{ $here ? $here['asset']['name'] : $name }}{{ $legs ? ' options' : '' }}</p>
+            <h1>When to exit?</h1>
+        @endif
     </div>
+    @if ($crypto)
+        @include('livewire.admin.partials.builder-steps')
+    @endif
 
     {{-- the whole trade as a story for everyone, the same rule as JSON for tech people --}}
     <section class="tg-st-box" aria-label="The trade's story">
@@ -199,10 +208,28 @@
         </section>
     @endif
 
+    @if ($crypto)
+        {{-- crypto (owner 23 Dec 2026, mockup 122 v2): funding, and the day's brakes moved here from Start --}}
+        <section class="tg-st-card" aria-labelledby="ex4">
+            <h2 id="ex4">Funding</h2>
+            <p class="tg-st-help">CoinDCX charges or pays funding on an open perpetual a few times a day. Rates are collected from 23 Dec 2026.</p>
+            <div class="tg-st-row">
+                <button type="button" class="tg-st-sw" role="switch" aria-checked="false" disabled aria-label="Close before funding is charged (being built)"></button>
+                <span class="t">Close before funding is charged<span class="tg-st-soonchip">being built</span><span class="sub">Out a few minutes before each funding time, only when you would pay it</span></span>
+            </div>
+        </section>
+        @include('livewire.admin.partials.builder-guard', ['title' => 'Stop for the day when', 'numbered' => false])
+    @endif
+
     <div class="tg-st-bar">
         <div>
-            <button type="button" class="tg-st-btn" wire:click="toStart">← Start</button>
-            <button type="button" class="tg-st-btn main" wire:click="toReview">Next: your trade, start to end →</button>
+            @if ($crypto)
+                <button type="button" class="tg-st-btn" wire:click="toSize">← How much</button>
+                <button type="button" class="tg-st-btn main" wire:click="toReview">Next: check it →</button>
+            @else
+                <button type="button" class="tg-st-btn" wire:click="toStart">← Start</button>
+                <button type="button" class="tg-st-btn main" wire:click="toReview">Next: your trade, start to end →</button>
+            @endif
         </div>
     </div>
 </div>

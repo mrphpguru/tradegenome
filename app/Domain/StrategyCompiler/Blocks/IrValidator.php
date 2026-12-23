@@ -11,7 +11,7 @@ use DateTimeZone;
 final class IrValidator
 {
     private const TOP = ['ir_version', 'vocabulary_version', 'key', 'name', 'source', 'market', 'tf', 'tz', 'days',
-        'max_trades_per_day', 'day_limits', 'side', 'direction_from', 'setup', 'ways', 'entry', 'stop', 'target', 'manage', 'exit', 'position'];
+        'max_trades_per_day', 'day_limits', 'side', 'direction_from', 'setup', 'ways', 'entry', 'stop', 'target', 'manage', 'exit', 'position', 'money'];
 
     private const REQUIRED = ['ir_version', 'vocabulary_version', 'key', 'name', 'market', 'tf', 'tz', 'days', 'setup',
         'entry', 'stop', 'target', 'exit'];
@@ -70,6 +70,11 @@ final class IrValidator
         $this->exits($ir);
         $this->direction($ir);
         $this->position($ir);
+        if (array_key_exists('money', $ir)) {
+            foreach (PerpRules::errors($ir['money']) as $e) {
+                $this->err('money', $e);
+            }
+        }
 
         return $this->errors;
     }

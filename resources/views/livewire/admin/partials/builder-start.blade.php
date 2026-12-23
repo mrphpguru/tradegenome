@@ -25,12 +25,24 @@
     ];
     $sideTag = ['long' => '▲ Buy if', 'short' => '▼ Sell if', 'any' => 'Trade if'];
     $story = $trigger ?? ['start' => '', 'ways' => [], 'neither' => '', 'guard' => ''];
+    $crypto = $SB::isCrypto($ir);  // crypto: Start and Which way are two steps (owner 23 Dec 2026, mockup 122 v2)
+    $onWay = $crypto && $stage === 'way';
+    $wayIs = $SB::wayOf($ir);
+    $canSignal = collect($ir['setup'] ?? [])->contains(fn ($st) => in_array('direction', $blocks[$st['block']]['outputs'] ?? [], true));
 @endphp
-<div class="tg-st" x-data="{ view: 'story', box: 0, kind: null, item: null, side: false, copied: false }">
+<div class="tg-st" wire:key="stage-{{ $stage }}" x-data="{ view: 'story', box: 0, kind: null, item: null, side: false, copied: false }">
     <div>
-        <p class="tg-st-step">Step {{ $legs ? '3 of 5' : '2 of 4' }} · {{ $here ? $here['asset']['name'] : strtoupper($ir['market'] ?? '') }}{{ $legs ? ' options' : '' }}</p>
-        <h1>When should the trade start?</h1>
+        @if ($crypto)
+            <p class="tg-st-step">Step {{ $onWay ? 3 : 2 }} of 6 · Crypto · {{ $here['asset']['name'] ?? '' }}</p>
+            <h1>{{ $onWay ? 'Buy, sell, or both?' : 'When should the trade start?' }}</h1>
+        @else
+            <p class="tg-st-step">Step {{ $legs ? '3 of 5' : '2 of 4' }} · {{ $here ? $here['asset']['name'] : strtoupper($ir['market'] ?? '') }}{{ $legs ? ' options' : '' }}</p>
+            <h1>When should the trade start?</h1>
+        @endif
     </div>
+    @if ($crypto)
+        @include('livewire.admin.partials.builder-steps')
+    @endif
 
     {{-- the rule so far: a story for everyone, the same rule as JSON for tech people --}}
     <section class="tg-st-box" aria-label="The rule so far">
@@ -54,6 +66,7 @@
     </section>
 
     {{-- 1 · Start: the one thing that fires the trade --}}
+    @unless ($onWay)
     <section class="tg-st-card" aria-labelledby="st1">
         <h2 id="st1"><span class="tg-st-n">1</span>Start</h2>
         <p class="tg-st-help">The moment we look.</p>
@@ -79,8 +92,8 @@
                     @if ($dayPreset === 'custom')<option value="custom" selected>{{ implode(', ', array_map('ucfirst', $ir['days'])) }}</option>@endif
                 </select>
             </div>
-            @if (! $fixed && ! $sided)
-                {{-- a clock time has no up or down: the trade's side is chosen here --}}
+            @if (! $fixed && ! $sided && ! $crypto)
+                {{-- a clock time has no up or down: the trade's side is chosen here (crypto: on its own step) --}}
                 <div class="tg-st-line">
                     <span>and</span>
                     <label class="sr-only" for="st-side">Buy or sell</label>
@@ -115,7 +128,24 @@
         @endif
     </section>
 
+    @endunless
+
+    @if ($onWay)
+        {{-- crypto Step 3: which way the trade goes, in one tap; "My own checks" opens the Buy if / Sell if boxes --}}
+        <section class="tg-st-card" aria-labelledby="wy1">
+            <h2 id="wy1">Which way?</h2>
+            <p class="tg-st-help">At the start, which way does the trade go?</p>
+            <div class="tg-st-tiles" role="group" aria-label="Which way">
+                <button type="button" class="tg-st-tile" aria-pressed="{{ $wayIs === 'signal' ? 'true' : 'false' }}" wire:click="setWay('signal')" @disabled(! $canSignal)><b>With the signal</b>{{ $canSignal ? 'Buy when it crosses up, sell when it crosses down' : 'A clock time has no up or down: pick one below' }}</button>
+                <button type="button" class="tg-st-tile" aria-pressed="{{ $wayIs === 'long' ? 'true' : 'false' }}" wire:click="setWay('long')"><b>Buy only</b>{{ $canSignal ? 'Up signals only' : 'Buy at every start' }}</button>
+                <button type="button" class="tg-st-tile" aria-pressed="{{ $wayIs === 'short' ? 'true' : 'false' }}" wire:click="setWay('short')"><b>Sell only</b>{{ $canSignal ? 'Down signals only' : 'Sell at every start' }}</button>
+                <button type="button" class="tg-st-tile" aria-pressed="{{ $wayIs === 'own' ? 'true' : 'false' }}" wire:click="setWay('own')"><b>My own checks</b>Buy if / Sell if boxes, AND and OR</button>
+            </div>
+        </section>
+    @endif
+
     {{-- 2 · Which way? Buy-if / Sell-if boxes (owner 21 Dec 2026): every line in a box must be true; boxes on one side are OR --}}
+    @if (! $crypto || ($onWay && $wayIs === 'own'))
     <section class="tg-st-card" aria-labelledby="st2">
         <h2 id="st2"><span class="tg-st-n">2</span>Which way?</h2>
         <p class="tg-st-help">At that moment, check these. All lines in a box must be true.{{ $ways !== [] ? ' Neither? No trade at that start.' : '' }}</p>
@@ -163,50 +193,12 @@
         @endif
     </section>
 
-    {{-- 3 · Don't trade when --}}
-    <section class="tg-st-card" aria-labelledby="st3">
-        <h2 id="st3"><span class="tg-st-n">3</span>Don't trade when</h2>
-        <div class="tg-st-row">
-            <button type="button" class="tg-st-sw" role="switch" aria-checked="false" disabled aria-label="News days (soon)"></button>
-            <span class="t">RBI, Budget or CPI day<span class="sub">soon: from our news calendar</span></span>
-        </div>
-        <div class="tg-st-row">
-            <button type="button" class="tg-st-sw" role="switch" aria-checked="true" disabled aria-label="Trades a day (always on)"></button>
-            <span class="t">Already
-                <label class="sr-only" for="st-max">Trades a day</label>
-                <input id="st-max" type="number" min="1" max="20" class="tg-st-pill" wire:model.live.blur="ir.max_trades_per_day">
-                {{ ($ir['max_trades_per_day'] ?? 1) === 1 ? 'trade' : 'trades' }} today</span>
-        </div>
-        <div class="tg-st-row">
-            <button type="button" class="tg-st-sw" role="switch" aria-checked="{{ isset($limits['max_losses']) ? 'true' : 'false' }}" wire:click="toggleGuard('max_losses')" aria-label="Stop after losses"></button>
-            <span class="t">After
-                @if (isset($limits['max_losses']))
-                    <label class="sr-only" for="st-loss">Losses</label>
-                    <input id="st-loss" type="number" min="1" max="20" class="tg-st-pill" wire:model.live.blur="ir.day_limits.max_losses">
-                @else 2 @endif
-                losses today</span>
-        </div>
-        <div class="tg-st-row">
-            <button type="button" class="tg-st-sw" role="switch" aria-checked="{{ isset($limits['wait_after_stop_min']) ? 'true' : 'false' }}" wire:click="toggleGuard('wait_after_stop_min')" aria-label="Wait after a stop-out"></button>
-            <span class="t">Within
-                @if (isset($limits['wait_after_stop_min']))
-                    <label class="sr-only" for="st-wait">Minutes</label>
-                    <input id="st-wait" type="number" min="1" max="600" class="tg-st-pill" wire:model.live.blur="ir.day_limits.wait_after_stop_min">
-                @else 15 @endif
-                min of a stop-out</span>
-        </div>
-        @if ($hasOptions)
-            <div class="tg-st-row">
-                <button type="button" class="tg-st-sw" role="switch" aria-checked="{{ isset($limits['skip_expiry']) ? 'true' : 'false' }}" wire:click="toggleGuard('skip_expiry')" aria-label="Skip expiry day"></button>
-                <span class="t">It is the
-                    @if (isset($limits['skip_expiry']))
-                        <label class="sr-only" for="st-exp">Which expiry</label>
-                        <select id="st-exp" class="tg-st-pill" wire:model.live="ir.day_limits.skip_expiry"><option value="week">weekly</option><option value="month">monthly</option></select>
-                    @else weekly @endif
-                    expiry day</span>
-            </div>
-        @endif
-    </section>
+    @endif
+
+    {{-- 3 · Don't trade when (crypto: Protect the day, on the Exit step) --}}
+    @unless ($crypto)
+        @include('livewire.admin.partials.builder-guard', ['title' => "Don't trade when", 'numbered' => true])
+    @endunless
 
     {{-- "+ and also…": tap 1 what to check, tap 2 pick it and see its sentence, then add it to the box --}}
     @php $boxTag = array_map(fn ($w) => $sideTag[$w['side']], $ways); @endphp
@@ -245,12 +237,19 @@
 
     <div class="tg-st-bar">
         <div>
-            @if ($legs)
+            @if ($onWay)
+                <button type="button" class="tg-st-btn" wire:click="toStart">← Start</button>
+                <button type="button" class="tg-st-btn main" wire:click="toSize">Next: how much →</button>
+            @elseif ($crypto)
+                <button type="button" class="tg-st-btn" wire:click="changeMarket">← Market</button>
+                <button type="button" class="tg-st-btn main" wire:click="toWay">Next: which way →</button>
+            @elseif ($legs)
                 <button type="button" class="tg-st-btn" wire:click="toTrade">← Legs</button>
+                <button type="button" class="tg-st-btn main" wire:click="toExits">Next: when to exit →</button>
             @else
                 <button type="button" class="tg-st-btn" wire:click="changeMarket">← Market</button>
+                <button type="button" class="tg-st-btn main" wire:click="toExits">Next: when to exit →</button>
             @endif
-            <button type="button" class="tg-st-btn main" wire:click="toExits">Next: when to exit →</button>
         </div>
     </div>
 </div>

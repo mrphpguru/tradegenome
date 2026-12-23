@@ -1,0 +1,27 @@
+{
+  "version": "perp-1",
+  "about": "THE crypto perpetual library (SC-1 R19 library first; owner 23 Dec 2026: 'use library, config, no hard coding; if not available add first then use so that others can reuse it'). How a crypto rule is sized and what it costs: wallets, size modes (a fixed amount or a % of the wallet), the test wallet, leverage choices, the liquidation estimate and CoinDCX fees. Readers: Laravel App\\Domain\\StrategyCompiler\\Blocks\\PerpRules (the builder's How much step, the rule check, the backtest money numbers) and Sentinel bots/tradegenome_sentinel/perp_rules.py (strategies/bench.py fees, auto/gates.py liquidation). A test on each side keeps them equal. The rule stores its choice in ir.money (contracts/strategy_ir.schema.json).",
+  "wallets": {
+    "inr": {"name": "INR wallet", "symbol": "₹", "currency": "INR", "size_default": 500, "test_wallet_default": 50000},
+    "usdt": {"name": "USDT wallet", "symbol": "$", "currency": "USDT", "size_default": 5, "test_wallet_default": 500}
+  },
+  "default_wallet": "inr",
+  "size_modes": {
+    "fixed": {"name": "A fixed amount", "words": "The same amount at risk every trade", "min": 1, "max": 10000000},
+    "pct": {"name": "A % of the wallet", "words": "Grows and shrinks with the wallet", "default": 1, "min": 0.1, "max": 10}
+  },
+  "default_size_mode": "fixed",
+  "test_wallet": {"min": 100, "max": 1000000000},
+  "leverage": {
+    "choices": [1, 2, 3, 5, 10, 20],
+    "default": 1,
+    "note": "Builder choices. CoinDCX's own maximum per pair is read at order time (auto/gates.py)."
+  },
+  "liquidation_share": "0.9",
+  "liquidation_note": "Liquidation is estimated at 90 % of 1 ÷ leverage away from entry (maintenance margin takes the rest).",
+  "fees": {
+    "per_fill": {"xau": "0.0001"},
+    "per_fill_other": "0.000118",
+    "note": "Fee per fill as a share of the trade value: gold 0.01 % confirmed by the trader; other pairs the listed 0.0118 % with GST."
+  }
+}

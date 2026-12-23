@@ -23,8 +23,10 @@
 
     @if ($stage === 'market')
         @include('livewire.admin.partials.builder-market')
-    @elseif ($stage === 'start')
+    @elseif ($stage === 'start' || $stage === 'way')
         @include('livewire.admin.partials.builder-start')
+    @elseif ($stage === 'size')
+        @include('livewire.admin.partials.builder-size')
     @elseif ($stage === 'exit')
         @include('livewire.admin.partials.builder-exit')
     @elseif ($stage === 'review')

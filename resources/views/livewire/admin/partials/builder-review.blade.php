@@ -21,13 +21,26 @@
     $part = function (string $step) use ($miss, $goto) {
         return $miss->get($step, collect())->map(fn ($m) => $m['text'])->all();
     };
+    $crypto = $SB::isCrypto($ir);  // crypto: Step 6 "Check" (owner 23 Dec 2026, mockup 122 v2), its money numbers and the ladder
+    $numbers = $rv['numbers'] ?? null;
+    if ($crypto) {
+        $goto = ['start' => 'Step 2', 'way' => 'Step 3', 'size' => 'Step 4', 'exit' => 'Step 5', 'name' => 'the name below'];
+    }
     $busy = $run && in_array($run->status, [\App\Domain\Strategy\Enums\TestRunStatus::Queued, \App\Domain\Strategy\Enums\TestRunStatus::Running], true);
 @endphp
-<div class="tg-st" @if ($busy) wire:poll.5s @endif>
+<div class="tg-st" wire:key="stage-review" x-data="{ view: 'story', copied: false }" @if ($busy) wire:poll.5s @endif>
     <div>
-        <p class="tg-st-step">Step {{ $legs ? '5 of 5' : '4 of 4' }} · {{ $here ? $here['asset']['name'] : $name }}{{ $legs ? ' options' : '' }}</p>
-        <h1>Your trade, start to end</h1>
+        @if ($crypto)
+            <p class="tg-st-step">Step 6 of 6 · Crypto · {{ $here['asset']['name'] ?? '' }}</p>
+            <h1>{{ $kpi ? 'Your backtest result' : ($busy ? 'Testing your rule' : 'Check it, then test it') }}</h1>
+        @else
+            <p class="tg-st-step">Step {{ $legs ? '5 of 5' : '4 of 4' }} · {{ $here ? $here['asset']['name'] : $name }}{{ $legs ? ' options' : '' }}</p>
+            <h1>Your trade, start to end</h1>
+        @endif
     </div>
+    @if ($crypto)
+        @include('livewire.admin.partials.builder-steps')
+    @endif
 
     @if ($legs)
         <livewire:admin.builder-payoff :ir="$ir" :compact="true" :key="'payoff-review'" />
@@ -37,12 +50,22 @@
     <section class="tg-st-card tg-rv-story" aria-labelledby="rv-h">
         <h2 id="rv-h">The story</h2>
         <p class="tg-st-help">{{ $ready ? 'Every part is ready.' : 'Red = missing. Tap it to go to that step.' }}</p>
-        @foreach (array_filter(['trade' => $legs ? 'What you trade' : null, 'start' => 'When it starts', 'exit' => 'When it ends']) as $step => $title)
+        @foreach (array_filter(['trade' => $legs ? 'What you trade' : null, 'start' => 'When it starts', 'way' => $crypto ? 'Which way' : null, 'size' => $crypto ? 'How much' : null, 'exit' => 'When it ends']) as $step => $title)
             <div class="tg-rv-part">
                 <h3><span class="tg-st-n">{{ $loop->iteration }}</span>{{ $title }}
                     <button type="button" class="tg-rv-edit" wire:click="goStep('{{ $step }}')">Change</button></h3>
                 <p>
                     @if ($step === 'trade'){{ $trade }}
+                    @elseif ($step === 'size')
+                        @php $mw = \App\Domain\StrategyCompiler\Blocks\PerpRules::wallet($ir['money']['wallet'] ?? null); @endphp
+                        @if ($mw){{ $mw['name'] }}, {{ ($ir['money']['size']['mode'] ?? '') === 'pct' ? $ir['money']['size']['value'].'% of the wallet' : $mw['symbol'].number_format((float) $ir['money']['size']['value']) }} at risk a trade, {{ $ir['money']['leverage'] }}× leverage, the test starts with {{ $mw['symbol'].number_format((float) $ir['money']['test_wallet']) }}.@endif
+                    @elseif ($step === 'start' && $crypto)
+                        {{ $trigger['start'] ?? '' }} {{ $trigger['guard'] ?? '' }}
+                    @elseif ($step === 'way')
+                        @php $wi = $SB::wayOf($ir); @endphp
+                        {{ ['signal' => 'With the signal: buy on an up signal, sell on a down one.', 'long' => 'Buy only.', 'short' => 'Sell only.', 'own' => '', 'none' => ''][$wi] }}
+                        @foreach ($trigger['ways'] ?? [] as $w) {{ $w }}@endforeach
+                        {{ $trigger['neither'] ?? '' }}
                     @elseif ($step === 'start')
                         {{ $trigger['start'] ?? '' }}
                         @foreach ($trigger['ways'] ?? [] as $w) {{ $w }}@endforeach
@@ -58,7 +81,7 @@
             </div>
         @endforeach
         <div class="tg-rv-part" x-data>
-            <h3><span class="tg-st-n">{{ $legs ? 4 : 3 }}</span>Name</h3>
+            <h3><span class="tg-st-n">{{ $crypto ? 5 : ($legs ? 4 : 3) }}</span>Name</h3>
             <div class="tg-st-line tg-rv-name">
                 <label class="sr-only" for="rv-name">Name</label>
                 <input id="rv-name" x-ref="name" type="text" maxlength="80" class="tg-st-pill" wire:model.live.blur="ir.name" placeholder="e.g. NIFTY 09:20 straddle">
@@ -68,6 +91,10 @@
             @endforeach
         </div>
     </section>
+
+    @if ($crypto && $numbers)
+        @include('livewire.admin.partials.builder-numbers')
+    @endif
 
     {{-- ① Save ② Backtest ③ Paper ④ Live --}}
     <section class="tg-st-card tg-rv-card" aria-labelledby="rv-s">
@@ -91,12 +118,16 @@
 
         @if ($kpi)
             <h3 class="tg-rv-sub">After the backtest</h3>
+            @if ($numbers)
+                <p class="tg-st-help">The full result is below: money, every number, the bad days and real-or-luck checks.</p>
+            @else
             <dl class="tg-pay-stats">
                 <div><dt>Trades</dt><dd>{{ $kpi['trades'] }}</dd></div>
                 <div><dt>Won</dt><dd>{{ $kpi['won'] === null ? '—' : $kpi['won'].'%' }}</dd></div>
                 <div><dt>{{ $kpi['unit'] === 'inr' ? 'After charges' : 'Net, after costs' }}</dt><dd class="{{ $kpi['money'] >= 0 ? 'up' : 'dn' }}">{{ $money($kpi['money'], $kpi['unit']) }}</dd></div>
                 <div><dt>Worst dip</dt><dd class="dn">{{ $kpi['dip'] == 0 ? '0' : $money($kpi['dip'], $kpi['unit']) }}</dd></div>
             </dl>
+            @endif
             @if ($rv['trades'] !== [])
                 <ul class="tg-rv-trades">
                     @foreach (array_slice(array_reverse($rv['trades']), 0, 30) as $i => $t)
@@ -132,6 +163,21 @@
     </section>
 
     {{-- ④ Live: locked behind THE gate, config/strategy_stages.json (owner 23 Dec: one place for every market) --}}
+    @if ($crypto)
+        {{-- crypto: the ladder (doc 101) Paper → Manual → Dry run → One-click → Auto, each after the one before --}}
+        <section class="tg-st-card tg-rv-lock" aria-labelledby="rv-l">
+            <h2 id="rv-l">From paper to automatic</h2>
+            <p class="tg-st-help">{{ $kpi ? 'Paper opens after the backtest. ' : 'Locked until the backtest is done. ' }}Each next step unlocks after the one before.</p>
+            <ul class="tg-st-grid">
+                <li class="{{ $onPaper ? 'done' : '' }}"><b>① Paper</b>{{ $onPaper ? 'running' : ($kpi ? 'open now' : '🔒') }}</li>
+                <li><b>② Manual</b>🔒 ▶ Place + PIN</li>
+                <li><b>③ Dry run</b>🔒 decides, sends nothing</li>
+                <li><b>④ One-click</b>🔒 after the gate</li>
+                <li><b>⑤ Auto</b>🔒 your yes</li>
+            </ul>
+            <p class="tg-st-help">Gate: {{ implode(', ', \App\Domain\Strategy\Support\LiveGate::lines()) }}. Manual, dry run and One-click for builder rules<span class="tg-st-soonchip">being built</span></p>
+        </section>
+    @else
     <section class="tg-st-card tg-rv-lock" aria-labelledby="rv-l">
         <h2 id="rv-l">🔒 Live unlocks when</h2>
         <ul>
@@ -141,10 +187,11 @@
         </ul>
         <p class="tg-st-help">Then One-click (you tap ▶ Place and give your PIN), Auto later. The same rule for every market and strategy.</p>
     </section>
+    @endif
 
     <div class="tg-st-bar">
         <div>
-            <button type="button" class="tg-st-btn" wire:click="toExits">← When to exit</button>
+            <button type="button" class="tg-st-btn" wire:click="toExits">← {{ $crypto ? 'Exit' : 'When to exit' }}</button>
             <button type="button" class="tg-st-btn" wire:click="toCheck">The full rule page</button>
         </div>
     </div>

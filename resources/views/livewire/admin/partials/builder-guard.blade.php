@@ -1,0 +1,61 @@
+{{-- "Don't trade when" (mockup 120) / "Protect the day" (crypto, owner 23 Dec 2026): the day's brakes, from ir.day_limits and
+     max_trades_per_day. NSE and MCX show it on Start; crypto on Exit. --}}
+@php
+    $limits = $ir['day_limits'] ?? [];
+    $hasOptions = (bool) $optionsUnderlying;
+    $crypto = \App\Livewire\Admin\StrategyBuilder::isCrypto($ir);
+@endphp
+<section class="tg-st-card" aria-labelledby="st3">
+    <h2 id="st3">@if ($numbered)<span class="tg-st-n">3</span>@endif{{ $title }}</h2>
+    @if ($crypto)
+        <p class="tg-st-help">These stop the rule for the rest of the day. Auto trading will need at least one.</p>
+    @else
+        <div class="tg-st-row">
+            <button type="button" class="tg-st-sw" role="switch" aria-checked="false" disabled aria-label="News days (soon)"></button>
+            <span class="t">RBI, Budget or CPI day<span class="sub">soon: from our news calendar</span></span>
+        </div>
+    @endif
+    <div class="tg-st-row">
+        <button type="button" class="tg-st-sw" role="switch" aria-checked="true" disabled aria-label="Trades a day (always on)"></button>
+        <span class="t">Already
+            <label class="sr-only" for="st-max">Trades a day</label>
+            <input id="st-max" type="number" min="1" max="20" class="tg-st-pill" wire:model.live.blur="ir.max_trades_per_day">
+            {{ ($ir['max_trades_per_day'] ?? 1) === 1 ? 'trade' : 'trades' }} today</span>
+    </div>
+    <div class="tg-st-row">
+        <button type="button" class="tg-st-sw" role="switch" aria-checked="{{ isset($limits['max_losses']) ? 'true' : 'false' }}" wire:click="toggleGuard('max_losses')" aria-label="Stop after losses"></button>
+        <span class="t">After
+            @if (isset($limits['max_losses']))
+                <label class="sr-only" for="st-loss">Losses</label>
+                <input id="st-loss" type="number" min="1" max="20" class="tg-st-pill" wire:model.live.blur="ir.day_limits.max_losses">
+            @else 2 @endif
+            losses today</span>
+    </div>
+    <div class="tg-st-row">
+        <button type="button" class="tg-st-sw" role="switch" aria-checked="{{ isset($limits['wait_after_stop_min']) ? 'true' : 'false' }}" wire:click="toggleGuard('wait_after_stop_min')" aria-label="Wait after a stop-out"></button>
+        <span class="t">Within
+            @if (isset($limits['wait_after_stop_min']))
+                <label class="sr-only" for="st-wait">Minutes</label>
+                <input id="st-wait" type="number" min="1" max="600" class="tg-st-pill" wire:model.live.blur="ir.day_limits.wait_after_stop_min">
+            @else 15 @endif
+            min of a stop-out</span>
+    </div>
+    @if ($crypto)
+        <div class="tg-st-row">
+            <button type="button" class="tg-st-sw" role="switch" aria-checked="false" disabled aria-label="Stop after a money loss in a day (being built)"></button>
+            <span class="t">Lost {{ \App\Domain\StrategyCompiler\Blocks\PerpRules::wallet($ir['money']['wallet'] ?? null)['symbol'] ?? '₹' }} 3 × your risk today<span class="tg-st-soonchip">being built</span></span>
+        </div>
+    @endif
+    @if ($hasOptions)
+        <div class="tg-st-row">
+            <button type="button" class="tg-st-sw" role="switch" aria-checked="{{ isset($limits['skip_expiry']) ? 'true' : 'false' }}" wire:click="toggleGuard('skip_expiry')" aria-label="Skip expiry day"></button>
+            <span class="t">It is the
+                @if (isset($limits['skip_expiry']))
+                    <label class="sr-only" for="st-exp">Which expiry</label>
+                    <select id="st-exp" class="tg-st-pill" wire:model.live="ir.day_limits.skip_expiry"><option value="week">weekly</option><option value="month">monthly</option></select>
+                @else weekly @endif
+                expiry day</span>
+        </div>
+    @endif
+</section>
+
