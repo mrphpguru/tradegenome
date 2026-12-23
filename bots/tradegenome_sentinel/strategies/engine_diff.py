@@ -1,7 +1,7 @@
 """Old rule engine vs this one on every approved builder rule (owner 23 Dec 2026: a fix that changes what the engine finds
 says which saved, paper or tested rules move before it goes live).
 
-    python -m bots.tradegenome_sentinel.strategies.engine_diff <old git rev> [--only-ema] [--out file.json]
+    python -m bots.tradegenome_sentinel.strategies.engine_diff <old git rev> [--only-ema] [--days N] [--out file.json]
 
 Loads the old strategies/ir_eval.py from git beside this one, runs both over the official window (DATA_FROM to now, with
 this engine's warm-up read before it) on each market's stored 1-minute bars, and lists per rule version: trades old /
@@ -58,10 +58,12 @@ def _run(mod, ir: dict, mins: dict, since: int) -> list[dict]:
 
 
 def compare(rev: str, only_ema: bool = False, minutes_of=bench.load_minutes, folder: Path | None = None,
-            now_ms: int | None = None, on_row=None) -> list[dict]:
+            now_ms: int | None = None, on_row=None, days: int | None = None) -> list[dict]:
     old = old_engine(rev)
-    start = tracker.ist_midnight_ms(bench.DATA_FROM)
     now_ms = now_ms or int(time.time() * 1000)
+    start = tracker.ist_midnight_ms(bench.DATA_FROM)
+    if days:  # a lighter look: only the last `days` days (plus each market's warm-up)
+        start = max(start, now_ms - int(days) * DAY_MS)
     rows, cache = [], {}
     todo = [e for e in exports(folder) if not only_ema or ir_eval.ema_uses(e["ir"])]
     warm = {}
@@ -92,13 +94,14 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("rev")
     ap.add_argument("--only-ema", action="store_true")
     ap.add_argument("--out")
+    ap.add_argument("--days", type=int, help="only the last N days (lighter on a busy machine); default the whole official window")
     a = ap.parse_args(argv)
     def show(r: dict) -> None:  # each rule as soon as it is done (a slow machine shows progress)
         flag = "same" if r["old"] == r["new"] == r["same"] else "CHANGED"
         print(f"{flag:8} v{r['version_id']} {r['key']} ({r['market']}) EMAs {r['emas']}: old {r['old']} new {r['new']} same {r['same']}"
               + (f" errors {r['errors']}" if r["errors"] else ""), flush=True)
 
-    rows = compare(a.rev, a.only_ema, on_row=show)
+    rows = compare(a.rev, a.only_ema, on_row=show, days=a.days)
     if a.out:
         Path(a.out).write_text(json.dumps(rows, indent=1, default=str), encoding="utf-8")
 
