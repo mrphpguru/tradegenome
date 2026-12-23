@@ -627,7 +627,8 @@
           "type": "number",
           "min": 0.1,
           "max": 20,
-          "unit": "ATR"
+          "unit": "ATR",
+          "default": 1.5
         },
         "offset_pts": {
           "type": "number",

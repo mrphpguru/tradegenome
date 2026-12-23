@@ -294,6 +294,20 @@ class StrategyBuilder extends Component
         return (MarketPacks::ofMarket($ir['market'] ?? null)['pack']['id'] ?? null) === 'crypto';
     }
 
+    /** Whether a step of the rule makes a signal candle (its block's outputs, contracts/strategy_vocabulary.json). */
+    public static function makesCandle(array $ir): bool
+    {
+        $blocks = app(Vocabulary::class)->all()['blocks'];
+
+        return collect($ir['setup'] ?? [])->contains(fn ($st) => in_array('candle', $blocks[$st['block']]['outputs'] ?? [], true));
+    }
+
+    /** The stop for a start with no signal candle: ATR from entry, its usual multiple from the vocabulary. */
+    public static function atrStop(): array
+    {
+        return ['at' => 'atr', 'atr_mult' => app(Vocabulary::class)->block('stop')['params']['atr_mult']['default'], 'offset_pts' => 0];
+    }
+
     /** Crypto Step 3 "Buy, sell, or both?". */
     public function toWay(): void
     {
@@ -1470,6 +1484,9 @@ class StrategyBuilder extends Component
                 $b['params'] = $this->cast($vocabulary->block($b['block']) ?? ['params' => []], $b['params'] ?? [], $b['block']);
             }
             unset($b);
+        }
+        if (! isset($ir['position']) && ($ir['stop']['params']['at'] ?? null) === 'signal_candle' && ! self::makesCandle($ir)) {
+            $ir['stop']['params'] = self::atrStop();  // an At-a-time start has no signal candle: the stop sits an ATR away instead
         }
         if (is_array($ir['money'] ?? null)) {  // typed numbers arrive as text
             $num = fn ($v) => is_numeric($v) ? (floor((float) $v) == (float) $v ? (int) $v : round((float) $v, 2)) : $v;

@@ -24,7 +24,7 @@
     $crypto = $SB::isCrypto($ir);  // crypto: Step 6 "Check" (owner 23 Dec 2026, mockup 122 v2), its money numbers and the ladder
     $numbers = $rv['numbers'] ?? null;
     if ($crypto) {
-        $goto = ['start' => 'Step 2', 'way' => 'Step 3', 'size' => 'Step 4', 'exit' => 'Step 5', 'name' => 'the name below'];
+        $goto = ['start' => 'Step 2 · Start', 'way' => 'Step 3 · Which way', 'size' => 'Step 4 · How much', 'exit' => 'Step 5 · Exit', 'name' => 'the name below'];
     }
     $busy = $run && in_array($run->status, [\App\Domain\Strategy\Enums\TestRunStatus::Queued, \App\Domain\Strategy\Enums\TestRunStatus::Running], true);
 @endphp

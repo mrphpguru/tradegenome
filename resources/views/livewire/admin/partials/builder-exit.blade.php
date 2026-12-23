@@ -121,7 +121,7 @@
             @php $stopDef = $blocks['stop']; $need = \App\Domain\StrategyCompiler\Blocks\IrValidator::needed('stop', $ir['stop']['params'] ?? []); @endphp
             <div class="tg-st-row">{!! $sw(true, 'stop', 'Stop (always on)', true) !!}
                 <span class="t">The stop is hit:
-                    @include('livewire.admin.partials.builder-pill', ['path' => 'ir.stop.params.at', 'spec' => $stopDef['params']['at'], 'only' => ['signal_candle', 'swing', 'points', 'atr', 'level']])
+                    @include('livewire.admin.partials.builder-pill', ['path' => 'ir.stop.params.at', 'spec' => $stopDef['params']['at'], 'only' => array_values(array_filter(['signal_candle', 'swing', 'points', 'atr', 'level'], fn ($o) => $o !== 'signal_candle' || $SB::makesCandle($ir)))])
                     @if ($need && $need !== 'level')@include('livewire.admin.partials.builder-pill', ['path' => 'ir.stop.params.'.$need, 'spec' => $stopDef['params'][$need], 'only' => null])@endif
                     @if ($need === 'level')@include('livewire.admin.partials.builder-pill', ['path' => 'ir.stop.params.level', 'spec' => $stopDef['params']['level'], 'only' => null])@endif
                 </span></div>

@@ -78,7 +78,11 @@ class IrDoctor
             return ['text' => "{$where}: fill in “".str_replace('_', ' ', $m[1]).'”.', 'field' => $field, 'fix' => null];
         }
         if (str_ends_with($at, '.params.at') && str_contains($msg, 'makes a candle')) {
-            return ['text' => "{$where} uses “the signal candle”, but no step makes one. Add a step such as Break, Sweep or Candle, or pick a level instead.", 'field' => $field, 'fix' => null];
+            $atr = $this->vocabulary->block('stop')['params']['atr_mult']['default'] ?? null;
+
+            return ['text' => "{$where} is set to “the other end of the signal candle”, but this start has no signal candle (a start at a time has none). Pick another stop, such as ATR from entry.",
+                'field' => $field, 'fix' => $atr === null || ! str_starts_with($at, 'stop') ? null : ['label' => "Use a stop {$atr} ATR from entry",
+                    'ops' => [['op' => 'set', 'path' => 'stop.params', 'value' => ['at' => 'atr', 'atr_mult' => $atr, 'offset_pts' => 0]]]]];
         }
 
         return ['text' => "{$where}: {$msg}.", 'field' => $field, 'fix' => null];

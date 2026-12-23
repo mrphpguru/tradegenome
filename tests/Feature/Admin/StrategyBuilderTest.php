@@ -482,7 +482,7 @@ class StrategyBuilderTest extends TestCase
             'exits' => [['kind' => 'loss_inr', 'value' => 4000]]], $d->ir['position']);
 
         Livewire::actingAs($owner)->test(StrategyBuilder::class, ['draftId' => $d->id])->call('tradeChart')
-            ->assertSet('ir.ir_version', 1)->assertSet('ir.stop.params.at', 'signal_candle');
+            ->assertSet('ir.ir_version', 1)->assertSet('ir.stop.params.at', StrategyBuilder::makesCandle($d->ir) ? 'signal_candle' : 'atr');
     }
 
     public function test_the_payoff_asks_sentinel_for_the_legs_on_the_newest_chain_and_hands_them_to_the_page(): void
@@ -722,7 +722,8 @@ class StrategyBuilderTest extends TestCase
             ->assertSet('stage', 'start')->assertSee('Step 2 of 6')->assertSee('How much')->assertDontSee('Which way?')->assertDontSee('Options &amp; VIX', false)->assertDontSee("Don't trade when")
             ->assertSet('ir.money', ['wallet' => $cfg['default_wallet'], 'size' => ['mode' => 'fixed', 'value' => $cfg['wallets']['inr']['size_default']],
                 'leverage' => $cfg['leverage']['default'], 'test_wallet' => $cfg['wallets']['inr']['test_wallet_default']])
-            ->call('startKind', 'time')->call('toWay')->assertSet('stage', 'way')->assertSee('Buy, sell, or both?')->assertSee('A clock time has no up or down')
+            ->call('startKind', 'time')->assertSet('ir.stop.params', StrategyBuilder::atrStop())  // a clock start has no signal candle
+            ->call('toWay')->assertSet('stage', 'way')->assertSee('Buy, sell, or both?')->assertSee('A clock time has no up or down')
             ->call('setWay', 'signal')->assertSet('ir.side', 'both')  // a clock start has no signal: nothing changes
             ->call('startKind', 'ema')->call('setWay', 'long')->assertSet('ir.side', 'long')
             ->call('setWay', 'own')->assertCount('ir.ways', 2)->assertSee('▲ Buy if')->assertDontSee('India VIX')
@@ -743,6 +744,14 @@ class StrategyBuilderTest extends TestCase
         $this->assertSame([], app(IrValidator::class)->validate($b->get('ir')));
         $this->assertContains('money: leverage must be one of '.implode(', ', $cfg['leverage']['choices']),
             app(IrValidator::class)->validate(array_replace_recursive($b->get('ir'), ['money' => ['leverage' => 7]])));
+
+        $timed = array_replace($b->get('ir'), ['setup' => [['id' => 't', 'block' => 'at_time', 'window' => ['from' => '08:00', 'to' => '23:59'],
+            'params' => ['after_min' => 0, 'tf' => '15m']]], 'direction_from' => null, 'side' => 'long', 'entry' => ['block' => 'order', 'params' => ['type' => 'close']],
+            'stop' => ['block' => 'stop', 'params' => ['at' => 'signal_candle', 'offset_pts' => 0]]]);
+        $errors = app(IrValidator::class)->validate($timed);
+        $said = collect(app(\App\Domain\StrategyCompiler\Blocks\IrDoctor::class)->diagnose($timed, $errors))->first(fn ($c) => str_contains((string) ($c['text'] ?? ''), 'this start has no signal candle'));
+        $this->assertNotNull($said);
+        $this->assertSame('Use a stop 1.5 ATR from entry', $said['fix']['label']);
 
         // NSE keeps its own steps: no money, guard rails on Start
         $nse = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'nse')->call('startBuilding')->call('toRule')
