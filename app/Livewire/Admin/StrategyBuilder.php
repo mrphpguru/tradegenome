@@ -1117,8 +1117,9 @@ class StrategyBuilder extends Component
      * Crypto Start "Only if" (owner 23 Dec 2026, several EMAs): checks that must all hold at the start, whatever the way.
      * Stored as the rule's one 'any' box (ir_eval.way: it gates the start once the direction is known).
      */
-    public function addOnlyIf(string $block, Vocabulary $vocabulary): void
+    public function addOnlyIf(string $block, array $params = []): void
     {
+        $vocabulary = app(Vocabulary::class);
         $w = self::onlyIfBox($this->ir);
         if ($w === null) {
             if (count($this->ir['ways'] ?? []) >= 6) {
@@ -1127,7 +1128,7 @@ class StrategyBuilder extends Component
             $this->ir['ways'][] = ['side' => 'any', 'all' => []];
             $w = count($this->ir['ways']) - 1;
         }
-        $this->addLine($w, $block, $vocabulary);
+        $this->addLine($w, $block, $params);
         if ($this->ir['ways'][$w]['all'] === []) {
             $this->removeWay($w);
         }
@@ -1144,6 +1145,43 @@ class StrategyBuilder extends Component
         }
     }
 
+    /**
+     * The numbers a check's picker lets people set while adding it (owner 23 Dec 2026: pick the EMA period in the picker,
+     * not afterwards): every int / number setting with its default and limits, from the vocabulary.
+     *
+     * @return array<string, array{label: string, default: int|float|null, min: int|float|null, max: int|float|null}>
+     */
+    public static function pickNumbers(array $def): array
+    {
+        $out = [];
+        foreach ($def['params'] as $k => $spec) {
+            if (in_array($spec['type'] ?? null, ['int', 'number'], true)) {
+                $out[$k] = ['label' => match ($k) { 'period' => str_contains((string) $def['label'], 'EMA') ? 'EMA period' : 'Period', 'fast' => 'Fast EMA', 'slow' => 'Slow EMA', default => ucfirst(str_replace('_', ' ', $k)) },
+                    'default' => $spec['default'] ?? null, 'min' => $spec['min'] ?? null, 'max' => $spec['max'] ?? null];
+            }
+        }
+
+        return $out;
+    }
+
+    /** The picked numbers that are settings of this check and inside its limits. */
+    private static function pickedNumbers(array $def, array $params): array
+    {
+        $ok = [];
+        foreach (self::pickNumbers($def) as $k => $n) {
+            $v = $params[$k] ?? null;
+            if (! is_numeric($v)) {
+                continue;
+            }
+            $v = ($def['params'][$k]['type'] === 'int') ? (int) $v : (float) $v;
+            if (($n['min'] === null || $v >= $n['min']) && ($n['max'] === null || $v <= $n['max'])) {
+                $ok[$k] = $v;
+            }
+        }
+
+        return $ok;
+    }
+
     /** The index of the crypto Only-if box (the rule's 'any' box), if there is one. */
     public static function onlyIfBox(array $ir): ?int
     {
@@ -1157,13 +1195,13 @@ class StrategyBuilder extends Component
     }
 
     /** "+ and also…": one more line in a box (every line of a box must be true). */
-    public function addLine(int $w, string $block, Vocabulary $vocabulary): void
+    public function addLine(int $w, string $block, array $params = []): void
     {
-        $def = $vocabulary->block($block);
+        $def = app(Vocabulary::class)->block($block);
         if ($def === null || $def['role'] !== 'only_if' || ! isset($this->ir['ways'][$w]) || count($this->ir['ways'][$w]['all']) >= 6) {
             return;
         }
-        $this->ir['ways'][$w]['all'][] = ['block' => $block, 'params' => $this->defaults($def)];
+        $this->ir['ways'][$w]['all'][] = ['block' => $block, 'params' => array_replace($this->defaults($def), self::pickedNumbers($def, $params))];
         $this->normalize();
     }
 

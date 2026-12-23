@@ -821,8 +821,10 @@ class StrategyBuilderTest extends TestCase
             ->call('startKind', 'ema_cross')->assertSet('ir.setup.0.block', 'ema_cross')->assertSet('ir.setup.0.params.fast', 9)->assertSet('ir.setup.0.params.slow', 21)
             ->assertSee('when the EMA 9 crosses the EMA 21 on 15-minute candles: up to buy, down to sell.')
             ->assertSee('Only if')->assertSee('+ Add a check')
-            ->call('addOnlyIf', 'price_vs_ema')->set('ir.ways.0.all.0.params.period', 200)
-            ->call('addOnlyIf', 'price_between_emas')->call('addOnlyIf', 'start')  // a start block is not a check
+            ->call('addOnlyIf', 'price_vs_ema', ['period' => 200, 'side' => 'evil'])->assertSet('ir.ways.0.all.0.params.period', 200)  // picked while adding
+            ->assertSet('ir.ways.0.all.0.params.side', 'above')
+            ->call('addOnlyIf', 'price_between_emas', ['fast' => 1, 'slow' => 150])->assertSet('ir.ways.0.all.1.params.fast', 50)->assertSet('ir.ways.0.all.1.params.slow', 150)
+            ->set('ir.ways.0.all.1.params.slow', 200)->call('addOnlyIf', 'start')  // a start block is not a check
             ->assertCount('ir.ways', 1)->assertCount('ir.ways.0.all', 2)->assertSet('ir.ways.0.side', 'any')
             ->assertSee('the last closed 15-minute candle closed above the EMA 200 and the last closed 15-minute candle closed between the EMA 50 and the EMA 200.')->assertSee('Not all true? No trade at that start.');
         $this->assertSame('signal', StrategyBuilder::wayOf($b->get('ir')));  // the Only-if box is not "My own checks"

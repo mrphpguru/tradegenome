@@ -33,8 +33,9 @@
     }
     $wayIs = $SB::wayOf($ir);
     $canSignal = collect($ir['setup'] ?? [])->contains(fn ($st) => in_array('direction', $blocks[$st['block']]['outputs'] ?? [], true));
+    $pickNums = collect($groups)->flatMap(fn ($g) => $g[2])->unique()->mapWithKeys(fn ($b) => [$b => $SB::pickNumbers($blocks[$b])])->all();
 @endphp
-<div class="tg-st" wire:key="stage-{{ $stage }}" x-data="{ view: 'story', box: 0, kind: null, item: null, side: false, copied: false }">
+<div class="tg-st" wire:key="stage-{{ $stage }}" x-data="{ view: 'story', box: 0, kind: null, item: null, side: false, copied: false, nums: @js($pickNums), vals: {} }">
     <div>
         @if ($crypto)
             <p class="tg-st-step">Step {{ $onWay ? 3 : 2 }} of 6 · Crypto · {{ $here['asset']['name'] ?? '' }}</p>
@@ -265,8 +266,11 @@
     @endunless
 
     {{-- "+ and also…": tap 1 what to check, tap 2 pick it and see its sentence, then add it to the box --}}
-    @php $boxTag = array_map(fn ($w) => $sideTag[$w['side']], $ways); @endphp
-    <dialog class="tg-st-pick" x-ref="pick" aria-labelledby="pick-h" x-on:click.self="$el.close()">
+    @php
+        $boxTag = array_map(fn ($w) => $sideTag[$w['side']], $ways);
+    @endphp
+    <dialog class="tg-st-pick" x-ref="pick" aria-labelledby="pick-h" x-on:click.self="$el.close()"
+        x-effect="vals = Object.fromEntries(Object.entries(nums[item] || {}).map(([k, n]) => [k, n.default]))">
         <h3 id="pick-h">
             <button type="button" class="tg-st-back" x-show="kind" x-cloak x-on:click="kind = null; item = null" aria-label="Back">←</button>
             <span x-text="kind ? @js(array_map(fn ($g) => $g[0], $groups))[kind] : 'What to check?'">What to check?</span>
@@ -288,8 +292,13 @@
                         @endforeach
                     </div>
                     <div class="tg-st-pickfoot">
-                        <span class="hint">You change the numbers in the box afterwards.</span>
-                        <button type="button" class="tg-st-btn main" x-on:click="box === -1 ? $wire.addOnlyIf(item) : $wire.addLine(box, item); $refs.pick.close()" x-text="box === -1 ? 'Add to Only if' : 'Add to ' + (@js($boxTag)[box] || 'the box')">Add</button>
+                        <template x-for="[k, n] in Object.entries(nums[item] || {})" :key="item + k">
+                            <label class="tg-st-picknum"><span x-text="n.label"></span>
+                                <input type="number" class="tg-st-pill tg-st-num" :min="n.min" :max="n.max" x-model.number="vals[k]">
+                            </label>
+                        </template>
+                        <span class="hint" x-show="! Object.keys(nums[item] || {}).length">You change the settings in the box afterwards.</span>
+                        <button type="button" class="tg-st-btn main" x-on:click="box === -1 ? $wire.addOnlyIf(item, vals) : $wire.addLine(box, item, vals); $refs.pick.close()" x-text="box === -1 ? 'Add to Only if' : 'Add to ' + (@js($boxTag)[box] || 'the box')">Add</button>
                     </div>
                 @endif
                 @if ($soon !== [])

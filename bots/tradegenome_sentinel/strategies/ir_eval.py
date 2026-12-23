@@ -139,16 +139,26 @@ def swing_points(bars: list, swing_bars: int) -> tuple[list[int], list[int]]:
     return sh, sl
 
 
-def ema_rows(f: dict, keep_from: int, until: int, tf: int, period: int, tz: ZoneInfo) -> list[tuple[int, tuple, float | None]]:
+def hours_of(ir: dict) -> str:
+    """The candle mode the rule's EMAs read (config/marks.json › ema.hours, as the chart): crypto = market hours, plus
+    the weekend when the rule trades Sat / Sun; India markets hold session candles only ('all')."""
+    from bots.tradegenome_sentinel.marks import indicators
+    from bots.tradegenome_sentinel.strategies import bench
+    return "all" if market_of(ir) in bench.PRIVATE else indicators.ema_hours(ir.get("days"))
+
+
+def ema_rows(f: dict, keep_from: int, until: int, tf: int, period: int, tz: ZoneInfo,
+             hours: str = "all") -> list[tuple[int, tuple, float | None]]:
     """[(candle start, candle, EMA or None)] for tf candles starting in [keep_from, until): the Mark Library EMA
     (marks/indicators, config/marks.json › ema, owner 23 Dec 2026: one EMA for all and everywhere), read back far enough
-    for its warm-up (warmup_periods × period candles); None while it has not had that much history."""
+    for its warm-up (warmup_periods × period candles); None while it has not had that much history. hours: which
+    candles count (hours_of: the same candle mode as the chart, so the line is the chart's line)."""
     from bots.tradegenome_sentinel.marks import indicators
     lo = keep_from - indicators.ema_lookback_days(tf, period) * DAY_MS  # the longest (India) day count: data decides the rest
     st = _STORE
     if st is not None and f is st.f and st.first is not None:
         lo = max(lo, st.first - DAY_MS)  # nothing older is held: no empty slots to walk
-    bars = [(t, c) for t in grid(lo, until, tf, tz) if (c := candle(f, t, tf))]
+    bars = [(t, c) for t in grid(lo, until, tf, tz) if (c := candle(f, t, tf)) and indicators.candle_kept(t, tf, hours)]
     em = indicators.ema_warmed([c[3] for _, c in bars], period)
     return [(t, c, e) for (t, c), e in zip(bars, em) if t >= keep_from]
 
@@ -180,9 +190,9 @@ def short_history(st) -> list[dict]:
     return [{"tf": label.get(tf, f"{tf}m"), "period": n, "days": d} for (tf, n), d in sorted(getattr(st, "short_ema", {}).items())]
 
 
-def ema_series(f: dict, until: int, tf: int, period: int, tz: ZoneInfo) -> list[tuple[int, float, float]]:
+def ema_series(f: dict, until: int, tf: int, period: int, tz: ZoneInfo, hours: str = "all") -> list[tuple[int, float, float]]:
     """[(candle start, close, EMA)] of the last 5 days up to `until`, warm values only (the builder's chart line)."""
-    return [(t, c[3], e) for t, c, e in ema_rows(f, until - 5 * DAY_MS, until, tf, period, tz) if e is not None]
+    return [(t, c[3], e) for t, c, e in ema_rows(f, until - 5 * DAY_MS, until, tf, period, tz, hours) if e is not None]
 
 
 def atr(f: dict, until: int, tf: int, tz: ZoneInfo, n: int = 14) -> float | None:
@@ -613,10 +623,11 @@ def b_candle_pair(D: Day, s: dict) -> bool:
 def _ema_day(D: Day, tf: int, period: int) -> tuple[list, dict]:
     """The tf candles from 5 days before the day to 2 days after, with the library EMA (None until warm; ema_rows), made
     once per day and shared by the day's rules."""
-    k = (tf, period)
+    hours = hours_of(D.ir)
+    k = (tf, period, hours)
     if k not in D.cache:
         day0 = D.at("00:00")
-        rows = ema_rows(D.f, day0 - 5 * DAY_MS, day0 + 2 * DAY_MS, tf, period, D.tz)
+        rows = ema_rows(D.f, day0 - 5 * DAY_MS, day0 + 2 * DAY_MS, tf, period, D.tz, hours)
         D.cache[k] = (rows, {t: i for i, (t, _, _) in enumerate(rows)})
         D.cache[k + ("tr",)] = [0.0] + [max(c[1] - c[2], abs(c[1] - p[3]), abs(c[2] - p[3])) for (_, p, _), (_, c, _) in zip(rows, rows[1:])]
         if rows and _STORE is not None and any(e is None for t, _, e in rows if day0 <= t < day0 + DAY_MS):
@@ -626,7 +637,7 @@ def _ema_day(D: Day, tf: int, period: int) -> tuple[list, dict]:
 
 def _ema_atr(D: Day, tf: int, period: int, j: int, n: int = 14) -> float | None:
     """ATR(14) of the closed candles before row j: the mean true range, as atr() (coach/inputs._trs), from the day's cache."""
-    tr = D.cache[(tf, period, "tr")][max(1, j - n):j]
+    tr = D.cache[(tf, period, hours_of(D.ir), "tr")][max(1, j - n):j]
     return sum(tr) / n if len(tr) == n else None
 
 

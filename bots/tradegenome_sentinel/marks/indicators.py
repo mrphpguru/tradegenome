@@ -55,6 +55,27 @@ def ema_warmed(values: list[float], n: int) -> list[float | None]:
     return [None if i < w - 1 else v for i, v in enumerate(ema(values, n))]
 
 
+def ema_hours(days: list[str] | None) -> str:
+    """The candle mode an EMA reads for a rule (settings hours): market hours, or market + weekend when the rule trades
+    Sat / Sun (the chart's "Include Sat & Sun")."""
+    h = ema_settings()["hours"]
+    return h["with_weekend_days"] if {"sat", "sun"} & set(days or []) else h["default"]
+
+
+def candle_kept(open_ms: int, tf_min: int, hours: str) -> bool:
+    """Whether a tf-minute candle opening at open_ms is one the chart draws in that candle mode (CME session clock of
+    data/sessions.py, as the CoinDCX viewers): 'market' = not wholly in a closed window, 'weekend' = also weekend ones."""
+    if hours == "all":
+        return True
+    from datetime import UTC, datetime, timedelta
+
+    from bots.tradegenome_sentinel.data import sessions
+    t = datetime.fromtimestamp(open_ms / 1000, UTC)
+    first, last = sessions._closed(t), sessions._closed(t + timedelta(minutes=tf_min - 1))
+    shut = first if first is not None and last is not None else None
+    return shut is None or (hours == "weekend" and shut == sessions.WEEKEND)
+
+
 def ema_lookback_days(tf_min: int, n: int, kind: str = "india") -> int:
     """Calendar days of 1M history to read back for a warm EMA(n) on tf-minute candles, for the shortest trading day of
     that kind of market (config trading_minutes_per_day: india / crypto)."""

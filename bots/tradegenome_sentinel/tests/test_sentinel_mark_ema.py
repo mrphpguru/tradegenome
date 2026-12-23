@@ -52,22 +52,33 @@ def _crypto_minutes(days: int) -> dict:
 
 
 def test_the_builder_draws_the_same_line_as_the_chart_once_warm():
-    """15M EMA 200 (the owner's fixed EMA): 5 days of history was never enough before (it needs 1,000 candles)."""
-    f = _crypto_minutes(20)
+    """15M EMA 200 (the owner's fixed EMA): 5 days of history was never enough before (it needs 1,000 candles). The
+    builder reads the chart's candle mode (T40 23 Dec 2026: gold 15M EMA 200 was 1.78 points off the chart because the
+    builder also counted weekend and daily-break candles): market hours, or market + weekend for a Sat / Sun rule."""
+    from bots.tradegenome_sentinel.data import sessions
+    from bots.tradegenome_sentinel.data.bars import Timeframe
+    from bots.tradegenome_sentinel.live import source
+    f = _crypto_minutes(40)  # CoinDCX trades through weekends and the daily break
     tz = ZoneInfo("UTC")
-    st = features.Store(f)
     until = max(f) + MIN
-    prev, ir_eval._STORE = ir_eval._STORE, st
-    try:
-        rows = ir_eval.ema_rows(st.f, until - 2 * 86_400_000, until, 15, 200, tz)
-    finally:
-        ir_eval._STORE = prev
-    full = [(t // 1000, t // 1000 + 900, *c) for t in ir_eval.grid(min(f), until, 15, tz) if (c := ir_eval.candle(f, t, 15))]
-    chart = dict(indicators.ema_points(full, 200))
-    warm = [(t, e) for t, _, e in rows if e is not None]
-    assert len(warm) == len(rows) > 100
-    for t, e in warm:
-        assert abs(e - chart[t // 1000 + 900]) / e < 1e-6  # same line as the chart's Fixed timeframe EMA
+    chart_keep = {"market": lambda o: sessions.bar_closed(o, Timeframe.M15) is None,  # the viewer's own tests
+                  "weekend": lambda o: source.weekend_shown(o, Timeframe.M15), "all": lambda o: True}
+    for hours, days in (("market", ["mon", "fri"]), ("weekend", ["mon", "sat"]), ("all", None)):
+        if days is not None:
+            assert indicators.ema_hours(days) == hours
+        st = features.Store(f)
+        prev, ir_eval._STORE = ir_eval._STORE, st
+        try:
+            rows = ir_eval.ema_rows(st.f, until - 2 * 86_400_000, until, 15, 200, tz, hours)
+        finally:
+            ir_eval._STORE = prev
+        full = [(t // 1000, t // 1000 + 900, *c) for t in ir_eval.grid(min(f), until, 15, tz) if (c := ir_eval.candle(f, t, 15))
+                and chart_keep[hours](datetime.fromtimestamp(t / 1000, timezone.utc))]
+        chart = dict(indicators.ema_points(full, 200))
+        warm = [(t, e) for t, _, e in rows if e is not None]
+        assert len(warm) == len(rows) > 50
+        for t, e in warm:
+            assert abs(e - chart[t // 1000 + 900]) / e < 1e-6, hours  # same line as the chart's Fixed timeframe EMA
 
 
 def test_too_little_history_gives_no_value_and_is_recorded():

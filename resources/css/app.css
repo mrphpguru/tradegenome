@@ -366,5 +366,6 @@ input.tg-st-pill[type=time] { width: 8.75rem; }
 .tg-st-li[aria-checked=true] { background: var(--tg-accent-bg); }
 .tg-st-li[aria-checked=true] b { color: var(--tg-accent); }
 .tg-st-pickfoot { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .625rem .875rem; border-top: 1px solid var(--tg-rule); }
+.tg-st-picknum { display: inline-flex; align-items: center; gap: .375rem; font-size: .8125rem; color: var(--tg-ink-3); }
 .tg-st-pickfoot .hint { flex: 1 1 10rem; color: var(--tg-ink-3); font-size: .8125rem; }
 .tg-st-pickfoot .tg-st-btn.main { flex: none; }

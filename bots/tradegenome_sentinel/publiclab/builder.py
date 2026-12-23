@@ -67,7 +67,7 @@ def _ema_series(ir: dict, minutes: dict, frm: int, to: int) -> list[dict]:
             continue
         p = s.get("params") or {}
         tf = ir_eval.TF_MIN[p.get("tf", "15m")]
-        ser = ir_eval.ema_series(f, to + tf * ir_eval.MIN, tf, int(p["period"]), tz)
+        ser = ir_eval.ema_series(f, to + tf * ir_eval.MIN, tf, int(p["period"]), tz, ir_eval.hours_of(ir))
         pts = [[t + tf * ir_eval.MIN, round(e, 6)] for t, _, e in ser if frm <= t <= to]
         if pts:
             out.append({"name": f"EMA {p['period']} ({p.get('tf', '15m').upper()})", "points": pts,
