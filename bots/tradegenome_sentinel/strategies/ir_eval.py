@@ -1419,11 +1419,20 @@ def entry_of(e: dict) -> dict:
             "evidence": []}
 
 
+def on_market(ir: dict, market: str | None) -> dict:
+    """The rule as tested on `market` (a Sentinel or vocabulary key): its own market otherwise."""
+    if not market or market_of(ir) == MARKET.get(market, market):
+        return ir
+    back = {v: k for k, v in MARKET.items()}
+    return {**ir, "market": back.get(market, market)}
+
+
 def engine(version_id: int | str, folder: Path | None = None):
     """The bench engine for registry engine "ir:<version_id>"."""
     exp = load(version_id, folder)
     ir = exp["ir"]
-    return types.SimpleNamespace(past=lambda minutes, since_ms=None, market=None, s=None: past_ir(ir, minutes, since_ms, s),
+    # a test on another market (owner 23 Dec 2026, "same rule on another market") reads that market's own levels
+    return types.SimpleNamespace(past=lambda minutes, since_ms=None, market=None, s=None: past_ir(on_market(ir, market), minutes, since_ms, s),
                                  export=exp, ir=ir, warm_days=warm_days(ir))
 
 

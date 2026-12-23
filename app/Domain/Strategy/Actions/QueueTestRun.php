@@ -23,6 +23,9 @@ final class QueueTestRun
         'xag' => ['Silver', 'xau'],
         'cl' => ['Crude oil', 'ng'],
         'ng' => ['Natural gas', 'cl'],
+        // owner 23 Dec 2026 ("same rule on another market"): CoinDCX 1-minute history held from 2021 (BTC) / 2022 (ETH)
+        'btc' => ['Bitcoin', 'eth'],
+        'eth' => ['Ether', 'btc'],
         // owner 15 Dec 2026: NIFTY on our own data, private (never on the public lab until he decides at launch)
         'nifty' => ['NIFTY 50 (private)', null],
         // owner 22 Dec 2026: MCX on our own data (the main contract's front-month future + its option chain), private
@@ -49,7 +52,7 @@ final class QueueTestRun
     }
 
     public function __invoke(StrategyVersion $version, string $market, string $period, ?User $by = null,
-        ?string $from = null, ?string $to = null): StrategyTestRun
+        ?string $from = null, ?string $to = null, bool $withSecond = true): StrategyTestRun
     {
         if (! is_array($version->ir) || ! $version->ir_hash) {
             throw new InvalidArgumentException('This version has no rule blocks to test.');
@@ -90,7 +93,7 @@ final class QueueTestRun
         return StrategyTestRun::create([
             'strategy_version_id' => $version->id,
             'market' => $market,
-            'second_market' => $official ? self::MARKETS[$market][1] : null,
+            'second_market' => $official && $withSecond ? self::MARKETS[$market][1] : null,  // "same rule on…" rows are their own runs
             'period' => $period,
             'kind' => $official ? StrategyTestRun::OFFICIAL : StrategyTestRun::EXPLORE,
             'from_date' => $fromDate,

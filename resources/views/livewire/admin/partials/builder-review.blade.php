@@ -94,6 +94,9 @@
 
     @if ($crypto && $numbers)
         @include('livewire.admin.partials.builder-numbers')
+        @if ($rv['same'] ?? null)
+            @include('livewire.admin.partials.builder-same', ['same' => $rv['same']])
+        @endif
     @endif
 
     {{-- ① Save ② Backtest ③ Paper ④ Live --}}

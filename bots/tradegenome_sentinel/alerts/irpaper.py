@@ -103,9 +103,8 @@ def market_minutes(key: str, now: datetime) -> dict:
         return hit[1]
     root = store._live_dir(key)
     now_ms = int(now.timestamp() * 1000)
-    if root:
-        mins = {t: v for t, v in ema5.recent_minutes(now, days=WINDOW_DAYS, root=root).items() if t < now_ms}
-    else:  # no CoinDCX recorder (NIFTY, MCX): the platform's stored 1-minute bars, as the backtest reads them
+    mins = {t: v for t, v in ema5.recent_minutes(now, days=WINDOW_DAYS, root=root).items() if t < now_ms} if root else {}
+    if not mins:  # no live recorder (NIFTY, MCX, a paused CoinDCX viewer like BTC / ETH): the stored 1-minute bars, as the backtest reads them
         from bots.tradegenome_sentinel.strategies import bench
         mins = {t: v for t, v in bench.load_minutes(key, now_ms - WINDOW_DAYS * 86_400_000, now_ms).items() if t + 60_000 <= now_ms}
     _minutes[key] = (minute, mins)

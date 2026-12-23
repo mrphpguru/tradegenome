@@ -198,3 +198,10 @@ def test_funnel_names_the_line_that_was_never_true():
     assert fu["days"] > 0 and fu["starts"] > 0
     assert set(fu["lines"]) == {"0.0", "0.1"} and min(fu["lines"].values()) >= 0
     assert fu["lines"]["0.0"] + fu["lines"]["0.1"] <= fu["starts"] * 2
+
+
+def test_a_rule_tested_on_another_market_reads_that_markets_own_settings():
+    ir = _rule([{"id": "s", "block": "ema", "params": {"tf": "15m", "period": 20, "condition": "cross_with_direction"}}])
+    assert ir_eval.on_market(ir, None) is ir and ir_eval.on_market(ir, "xau") is ir
+    assert ir_eval.market_of(ir_eval.on_market(ir, "natgas")) == "natgas" and ir_eval.on_market(ir, "natgas")["market"] == "ng"
+    assert ir_eval.market_of(ir_eval.on_market(ir, "btc")) == "btc" and ir["market"] == "xau"

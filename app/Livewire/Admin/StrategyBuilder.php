@@ -533,7 +533,86 @@ class StrategyBuilder extends Component
             'outdated' => \App\Domain\Strategy\Support\RuleEngine::outdated($run),
             'short' => $done ? \App\Domain\Strategy\Support\RuleEngine::shortHistory($res) : [],
             'why_none' => $done ? \App\Domain\Strategy\Support\RuleEngine::noTrades($res, $version?->ir ?? $this->ir) : null,
-            'trades' => $trades, 'stage' => $stage, 'paper' => $version ? \App\Domain\Strategy\Support\PaperRecord::read($version->id, $market) : null];
+            'trades' => $trades, 'stage' => $stage, 'paper' => $version ? \App\Domain\Strategy\Support\PaperRecord::read($version->id, $market) : null,
+            'same' => $done && $version && self::isCrypto($this->ir) ? $this->sameRule($version, $numbers) : null];
+    }
+
+    /**
+     * "Try the same rule on another market" (owner 23 Dec 2026, "Yah like it"): this rule's own result and one row for
+     * every other built crypto market, each its own official test of the SAME version on that market (no copy, nothing
+     * in the rule changes), losing ones kept. A rule with settings in price points can't move as it is: its rows offer a
+     * copy for that market that asks for those numbers again.
+     *
+     * @return array{rows: list<array<string, mixed>>, points: list<array<string, mixed>>}
+     */
+    private function sameRule(\App\Domain\Strategy\Models\StrategyVersion $version, ?array $own): array
+    {
+        $tz = (string) ($this->ir['tz'] ?? 'UTC');
+        $row = fn (string $name, ?array $n, string $state, ?string $market = null, ?string $asset = null) => ['name' => $name, 'market' => $market, 'asset' => $asset,
+            'state' => $state, 'trades' => $n['trades'] ?? 0, 'win_pct' => $n['win_pct'] ?? null, 'net' => $n['net'] ?? null, 'fall' => $n['fall'] ?? null,
+            'symbol' => $n['symbol'] ?? (PerpRules::wallet($this->ir['money']['wallet'] ?? null)['symbol'] ?? ''), 'from_ms' => $n['from_ms'] ?? null];
+        $here = MarketPacks::ofMarket($this->ir['market'] ?? null);
+        $rows = [$row(($here['asset']['name'] ?? strtoupper((string) $this->ir['market'])).' · this rule', $own, 'done')];
+        foreach (MarketPacks::pack('crypto')['assets'] ?? [] as $a) {
+            if ($a['status'] !== 'built' || $a['market'] === null || $a['market'] === ($this->ir['market'] ?? null)) {
+                continue;
+            }
+            $run = \App\Domain\Strategy\Models\StrategyTestRun::where('strategy_version_id', $version->id)->where('market', $a['market'])
+                ->where('kind', \App\Domain\Strategy\Models\StrategyTestRun::OFFICIAL)->latest('id')->first();
+            $state = match (true) {
+                $run === null || ! \App\Domain\Strategy\Support\RuleEngine::counts($run) => $run?->status === \App\Domain\Strategy\Enums\TestRunStatus::Failed ? 'failed' : 'none',
+                $run->status === \App\Domain\Strategy\Enums\TestRunStatus::Done => 'done',
+                default => 'busy',
+            };
+            $n = $state === 'done' ? \App\Domain\Strategy\Support\BacktestNumbers::of(\App\Domain\Strategy\Support\TestRunTrades::rows($run), $run->result ?? [],
+                $this->ir['money'], $a['market'], $tz) : null;
+            $rows[] = $row($a['name'], $n, $state, $a['market'], $a['id']);
+        }
+
+        return ['rows' => $rows, 'points' => app(Vocabulary::class)->pricePoints($this->ir)];
+    }
+
+    /** One tap on a "same rule on…" row: the official test of this saved version on that crypto market, one at a time. */
+    public function testOn(string $market, QueueTestRun $queue): void
+    {
+        $this->resetErrorBag('same');
+        $rv = $this->review();
+        $asset = collect(MarketPacks::pack('crypto')['assets'] ?? [])->first(fn ($a) => $a['market'] === $market && $a['status'] === 'built');
+        if (! self::isCrypto($this->ir) || ! ($rv['done'] ?? false) || $rv['version'] === null || $asset === null || $market === ($this->ir['market'] ?? null)) {
+            return;
+        }
+        if (app(Vocabulary::class)->pricePoints($this->ir) !== []) {
+            $this->addError('same', 'This rule has settings in price points, which mean a different size on '.$asset['name'].'. Make a copy for it and set them again.');
+
+            return;
+        }
+        try {
+            $queue($rv['version'], $market, 'all', auth()->user(), withSecond: false);
+        } catch (\InvalidArgumentException $e) {
+            $this->addError('same', $e->getMessage());
+        }
+    }
+
+    /**
+     * A rule with price-point settings moves as a copy (owner 23 Dec 2026): the same steps on that market, named after it
+     * ("Gold EMA cross · Silver"), opened on the exit step at the first price-point setting so it is set again.
+     */
+    public function copyFor(string $assetId): void
+    {
+        $asset = MarketPacks::asset('crypto', $assetId);
+        if (! self::isCrypto($this->ir) || $asset === null || $asset['status'] !== 'built' || $asset['market'] === null) {
+            return;
+        }
+        $points = app(Vocabulary::class)->pricePoints($this->ir);
+        $base = preg_replace('/ · [^·]+$/u', '', (string) ($this->ir['name'] ?? ''));
+        $this->restorePicks();
+        $this->pickAsset = $asset['id'];
+        $this->pickTrade = $asset['trades'][0];
+        $this->pickName = trim($base).' · '.$asset['name'];
+        $this->draftId = null;
+        $this->startBuilding();
+        $at = $points[0]['path'] ?? 'stop.params.points';
+        $this->goStep(str_starts_with($at, 'ways') ? 'way' : (str_starts_with($at, 'setup') ? 'start' : 'exit'), 'p-ir-'.str_replace(['.', '_'], '-', $at));
     }
 
     /**

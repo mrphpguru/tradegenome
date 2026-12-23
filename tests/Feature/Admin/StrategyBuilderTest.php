@@ -816,6 +816,38 @@ class StrategyBuilderTest extends TestCase
         $b->call('goStep', 'exit', 'javascript:alert(1)')->assertNotDispatched('builder-focus', id: 'javascript:alert(1)');
     }
 
+    public function test_crypto_result_tests_the_same_rule_on_other_markets_and_copies_a_price_point_rule(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'crypto')->set('pickName', 'Gold EMA')->call('startBuilding')
+            ->call('startKind', 'ema')->call('setWay', 'signal')->call('toReview')->call('saveAndTest');
+        $runs = fn () => \App\Domain\Strategy\Models\StrategyTestRun::orderBy('id')->get();
+        $first = $runs()[0];
+        $trade = fn ($d, $r) => ['entry_ms' => 1765770000000 + $d * 86400000, 'conf_ms' => 1765770000000 + $d * 86400000, 'exit_ms' => 1765770000000 + $d * 86400000 + 3600000,
+            'side' => 'long', 'entry' => 4300, 'stop' => 4290, 'exit' => 4300 + 10 * $r, 'r' => $r, 'net_pts' => 10 * $r - 0.9, 'status' => $r > 0 ? 'win' : 'loss'];
+        $done = fn ($run, $list) => $run->update(['status' => \App\Domain\Strategy\Enums\TestRunStatus::Done,
+            'result' => ['trades' => count($list), 'net_r' => 1, 'engine' => \App\Domain\Strategy\Support\RuleEngine::version(), 'trade_list' => $list]]);
+        $done($first, [$trade(1, 2), $trade(3, -1)]);
+        $b->call('toExits')->call('toReview')->assertSee('Would it have made money?')->assertSee('Try the same rule on another market')->assertSee('Gold (XAU) · this rule')
+            ->assertSee('Test on Silver (XAG)')->assertSee('Test on BTC')->assertSee('Test on ETH')->assertSee('the losing ones too');
+
+        $b->call('testOn', 'xag');
+        $this->assertSame(['xau', 'xag'], $runs()->pluck('market')->all());
+        $this->assertNull($runs()[1]->second_market);  // a row is its own test
+        $this->assertSame($first->strategy_version_id, $runs()[1]->strategy_version_id);  // the same version: nothing copied
+        $b->call('toExits')->call('toReview')->assertSee('Testing… a few minutes');
+        $done($runs()[1], [$trade(2, -1), $trade(4, -1)]);
+        $b->call('toExits')->call('toReview')->assertSee('−₹1,000');
+        $b->call('testOn', 'xau')->call('testOn', 'nifty')->call('testOn', 'evil');
+        $this->assertCount(2, $runs());  // its own market, other packs and unknown keys are refused
+
+        $b->set('ir.stop.params.at', 'points')->set('ir.stop.params.points', 5)->call('toReview')->call('saveAndTest');
+        $done($runs()->last(), [$trade(1, 2)]);
+        $b->call('toExits')->call('toReview')->assertSee('Make a copy for Silver (XAG)')->call('testOn', 'cl')->assertHasErrors('same');
+        $b->call('copyFor', 'xag')->assertSet('ir.market', 'xag')->assertSet('ir.name', 'Gold EMA · Silver (XAG)')->assertSet('stage', 'exit')
+            ->assertSet('draftId', null)->assertSet('ir.stop.params.points', 5)->assertDispatched('builder-focus', id: 'p-ir-stop-params-points');
+    }
+
     public function test_crypto_box_with_lines_that_cannot_both_be_true_is_said_fixed_in_one_tap_and_not_saved(): void
     {
         $owner = User::factory()->create(['is_super_admin' => true]);
