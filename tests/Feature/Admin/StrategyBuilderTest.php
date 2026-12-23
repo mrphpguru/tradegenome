@@ -227,6 +227,12 @@ class StrategyBuilderTest extends TestCase
         $b->set('draftId', null)->call('saveAndTest')->assertSet('draftId', $draft->id)->assertSee('Saved ✓');  // found again by content
         $this->assertSame(1, LabRuleDraft::count());
 
+        // a failed test (e.g. stopped after 45 min) offers "Test again", which queues one new official run (live 23 Dec 2026)
+        $run->update(['status' => 'failed', 'error' => 'Stopped: no result after 45 minutes']);
+        $b->call('toReview')->assertSee('The backtest failed')->assertSee('Test again')->call('saveAndTest');
+        $this->assertSame(2, \App\Domain\Strategy\Models\StrategyTestRun::count());
+        \App\Domain\Strategy\Models\StrategyTestRun::where('id', '!=', $run->id)->delete();
+
         $run->update(['status' => 'done', 'result' => ['trades' => 2, 'money' => ['trades' => 2, 'wins' => 1, 'net_inr' => 720.5, 'worst_drawdown_inr' => -1120],
             'trade_list' => [['entry_ms' => 1765770000000, 'conf_ms' => 1765770000000, 'side' => 'long', 'net_inr' => 1840.5, 'position_exit' => 'profit_inr'],
                 ['entry_ms' => 1765856400000, 'conf_ms' => 1765856400000, 'side' => 'long', 'net_inr' => -1120, 'position_exit' => 'leg_stops']]]]);

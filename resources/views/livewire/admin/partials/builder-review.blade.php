@@ -86,6 +86,7 @@
             <p class="tg-rv-wait" role="status"><b>Saved ✓</b> · testing on all our {{ $here['asset']['name'] ?? $name }} data… (about a minute{{ $run->status === \App\Domain\Strategy\Enums\TestRunStatus::Queued ? ', waiting for the T40 to start it' : '' }}). This page updates by itself.</p>
         @elseif ($run->status === \App\Domain\Strategy\Enums\TestRunStatus::Failed)
             <p class="tg-rv-err" role="alert">The backtest failed: {{ \Illuminate\Support\Str::limit((string) $run->error, 200) }}</p>
+            <button type="button" class="tg-st-btn main tg-rv-main" wire:click="saveAndTest" wire:loading.attr="disabled" wire:target="saveAndTest"><span wire:loading.remove wire:target="saveAndTest">Test again</span><span wire:loading wire:target="saveAndTest">Queuing…</span></button>
         @endif
 
         @if ($kpi)
