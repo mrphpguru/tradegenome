@@ -676,6 +676,8 @@ def b_ema(D: Day, s: dict) -> bool:
         want = {"above": 1, "below": -1, "cross_up": 1, "cross_down": -1}.get(cond, D.dir)
         if cond.startswith("cross") and not crossed:
             continue
+        if want is None and D.ir.get("direction_from") == s["id"]:
+            want = rel  # nothing decided yet and this step is the rule's direction: its own cross (or side) decides, as rsi
         if want is None:
             if cond in ("with_direction", "cross_with_direction"):
                 continue
