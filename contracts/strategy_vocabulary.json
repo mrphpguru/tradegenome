@@ -1,6 +1,7 @@
 {
   "vocabulary_version": 1,
   "owner": "Laravel (app/Domain/StrategyCompiler/Blocks); doc SB-3. Sentinel reads it for the Gemini prompt and its coverage check.",
+  "timeframe_words": {"1m": "1-minute", "3m": "3-minute", "5m": "5-minute", "15m": "15-minute", "30m": "30-minute", "1h": "1-hour", "4h": "4-hour", "1d": "daily"},
   "timeframes": [
     "1m",
     "3m",
@@ -293,6 +294,13 @@
             "cross_down": "crosses down through",
             "cross_with_direction": "crosses (trade's way)",
             "touch_with_direction": "touches and holds"
+          },
+          "plain": {
+            "above": {"label": "closes above", "sentence": "closes above", "means": "every candle above the line counts"},
+            "below": {"label": "closes below", "sentence": "closes below", "means": "every candle below the line counts"},
+            "cross_up": {"label": "crosses up", "sentence": "crosses up through", "means": "only the candle that crosses it upward"},
+            "cross_down": {"label": "crosses down", "sentence": "crosses down through", "means": "only the candle that crosses it downward"},
+            "cross_with_direction": {"label": "crosses either way", "sentence": "crosses", "means": "up = buy, down = sell (pick \u201cWith the signal\u201d next)"}
           }
         },
         "patterns": {

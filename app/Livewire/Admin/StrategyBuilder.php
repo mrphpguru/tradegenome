@@ -1268,7 +1268,7 @@ class StrategyBuilder extends Component
         $errors = $validator->validate($this->ir);
         try {
             $lines = $renderer->lines($this->ir);
-            $trigger = $renderer->trigger($this->ir);
+            $trigger = $renderer->trigger($this->ir, self::isCrypto($this->ir));
             $ending = in_array($this->stage, ['exit', 'review'], true) ? $renderer->ending($this->ir) : null;
         } catch (Throwable) {
             $lines = [];
@@ -1279,6 +1279,8 @@ class StrategyBuilder extends Component
         return view('livewire.admin.strategy-builder', [
             'blocks' => $blocks,
             'setupBlocks' => array_filter($blocks, fn ($b) => $b['role'] === 'setup'),
+            'vocabularyAll' => $vocabulary->all(),
+            'plainStart' => self::isCrypto($this->ir) && isset($this->ir['setup'][0]) ? $renderer->plainStart($this->ir['setup'][0]) : null,
             'trigger' => $trigger,
             'ending' => $ending,
             'review' => $this->stage === 'review' ? $this->review() : null,

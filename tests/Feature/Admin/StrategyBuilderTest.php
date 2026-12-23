@@ -722,6 +722,10 @@ class StrategyBuilderTest extends TestCase
             ->assertSet('stage', 'start')->assertSee('Step 2 of 6')->assertSee('How much')->assertDontSee('Which way?')->assertDontSee('Options &amp; VIX', false)->assertDontSee("Don't trade when")
             ->assertSet('ir.money', ['wallet' => $cfg['default_wallet'], 'size' => ['mode' => 'fixed', 'value' => $cfg['wallets']['inr']['size_default']],
                 'leverage' => $cfg['leverage']['default'], 'test_wallet' => $cfg['wallets']['inr']['test_wallet_default']])
+            ->call('startKind', 'ema')->assertSee('What makes the trade start? Pick one.')->assertSee('08:00 London (', false)
+            ->assertSee('when a 15-minute candle crosses the 20-period average line (EMA 20): up to buy, down to sell.')
+            ->set('ir.setup.0.params.condition', 'above')->assertSee('when a 15-minute candle closes above the 20-period average line (EMA 20). With 1 trade a day, that is the first such close each day.')
+            ->assertSee('only the candle that crosses it upward')->set('ir.setup.0.params.condition', 'cross_with_direction')
             ->call('startKind', 'time')->assertSet('ir.stop.params', StrategyBuilder::atrStop())  // a clock start has no signal candle
             ->call('toWay')->assertSet('stage', 'way')->assertSee('Buy, sell, or both?')->assertSee('A clock time has no up or down')
             ->call('setWay', 'signal')->assertSet('ir.side', 'both')  // a clock start has no signal: nothing changes
@@ -755,7 +759,7 @@ class StrategyBuilderTest extends TestCase
 
         // NSE keeps its own steps: no money, guard rails on Start
         $nse = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'nse')->call('startBuilding')->call('toRule')
-            ->assertSee("Don't trade when")->assertDontSee('of 6')->call('toWay')->assertSet('stage', 'start')->call('toSize')->assertSet('stage', 'start');
+            ->assertSee("Don't trade when")->assertDontSee('of 6')->call('startKind', 'ema')->assertDontSee('-period average line')->call('toWay')->assertSet('stage', 'start')->call('toSize')->assertSet('stage', 'start');
         $this->assertArrayNotHasKey('money', $nse->get('ir'));
     }
 

@@ -128,10 +128,11 @@ final class IrRenderer
      *
      * @return array{start: string, ways: list<string>, neither: string, guard: string}
      */
-    public function trigger(array $ir): array
+    public function trigger(array $ir, bool $plain = false): array
     {
         $this->lines($ir);  // sets the zone and the step names
-        $steps = array_map(fn ($st) => $this->lower($this->unlabelled($this->vocabulary->block($st['block'])['label'], $this->block($st, $st))), $ir['setup']);
+        $steps = array_map(fn ($st) => ($plain ? $this->plainStart($st) : null)
+            ?? $this->lower($this->unlabelled($this->vocabulary->block($st['block'])['label'], $this->block($st, $st))), $ir['setup']);
         $one = $ir['setup'][0] ?? null;
         $atClock = count($ir['setup']) === 1 && $one['block'] === 'at_time' && isset($one['window']['from']) && (int) ($one['params']['after_min'] ?? 0) === 0;
         $max = $ir['max_trades_per_day'] ?? 1;
@@ -148,6 +149,26 @@ final class IrRenderer
             'neither' => ($ir['ways'] ?? []) === [] ? '' : 'Neither? No trade at that start.',
             'guard' => $this->sentence('On '.implode(', ', $guard)),
         ];
+    }
+
+    /**
+     * An EMA start in builder English (owner 23 Dec 2026, crypto: "a 15-minute candle closes above the 20-period average
+     * line (EMA 20)"), from the vocabulary's timeframe_words and the condition's plain sentence; null for other starts.
+     */
+    public function plainStart(array $st): ?string
+    {
+        if (($st['block'] ?? null) !== 'ema') {
+            return null;
+        }
+        $all = $this->vocabulary->all();
+        $cond = $all['blocks']['ema']['params']['condition'];
+        $p = $st['params'] ?? [];
+        $c = $p['condition'] ?? 'cross_with_direction';
+        $n = (int) ($p['period'] ?? 20);
+        $tf = $p['tf'] ?? '15m';
+
+        return 'a '.($all['timeframe_words'][$tf] ?? $tf).' candle '.($cond['plain'][$c]['sentence'] ?? $cond['words'][$c] ?? $c)
+            .' the '.$n.'-period average line (EMA '.$n.')'.($c === 'cross_with_direction' ? ': up to buy, down to sell' : '');
     }
 
     /**

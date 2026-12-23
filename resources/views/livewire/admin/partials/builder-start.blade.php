@@ -72,12 +72,12 @@
     @unless ($onWay)
     <section class="tg-st-card" aria-labelledby="st1">
         <h2 id="st1"><span class="tg-st-n">1</span>Start</h2>
-        <p class="tg-st-help">The moment we look.</p>
+        <p class="tg-st-help">{{ $crypto ? 'What makes the trade start? Pick one.' : 'The moment we look.' }}</p>
         <div class="tg-st-tiles" role="group" aria-label="Start with">
             <button type="button" class="tg-st-tile" aria-pressed="{{ $startIs === 'time' ? 'true' : 'false' }}" wire:click="startKind('time')"
-                @if ($startIs === 'custom') wire:confirm="Your steps are replaced by one start at a time. Go on?" @endif><b>At a time</b>{{ ($ir['tz'] ?? '') === 'Asia/Kolkata' ? \App\Livewire\Admin\StrategyBuilder::firstClock($ir['market'] ?? null) : '08:00' }}, every chosen day</button>
+                @if ($startIs === 'custom') wire:confirm="Your steps are replaced by one start at a time. Go on?" @endif><b>At a time</b>@if ($crypto){{ '08:00 '.str_replace('_', ' ', substr((string) strrchr('/'.($ir['tz'] ?? 'UTC'), '/'), 1)).\App\Domain\MarketData\Sessions\SessionCatalog::inIst('08:00', null, $ir['tz'] ?? 'UTC') }}, every chosen day @else{{ ($ir['tz'] ?? '') === 'Asia/Kolkata' ? \App\Livewire\Admin\StrategyBuilder::firstClock($ir['market'] ?? null) : '08:00' }}, every chosen day @endif</button>
             <button type="button" class="tg-st-tile" aria-pressed="{{ $startIs === 'indicator' ? 'true' : 'false' }}" wire:click="startKind('indicator')"
-                @if ($startIs === 'custom') wire:confirm="Your steps are replaced by one indicator start. Go on?" @endif><b>Indicator</b>EMA cross, RSI cross</button>
+                @if ($startIs === 'custom') wire:confirm="Your steps are replaced by one indicator start. Go on?" @endif><b>Indicator</b>{{ $crypto ? 'Price meets a line: the average price (EMA) or RSI' : 'EMA cross, RSI cross' }}</button>
             <button type="button" class="tg-st-tile" disabled><b>Price action</b>Opening range, previous day · soon</button>
             @unless ($crypto)<button type="button" class="tg-st-tile" disabled><b>Options &amp; VIX</b>VIX, IV, PCR, OI · soon</button>@endunless
         </div>
@@ -108,6 +108,40 @@
                     <span>or let Buy if / Sell if below decide</span>
                 </div>
             @endif
+        @elseif ($startIs === 'indicator' && $plainStart !== null)
+            {{-- crypto (owner 23 Dec 2026: "Start the trade when a 15-minute candle closes above the 20-period average line
+                 (EMA 20)" — builder English like this): one sentence of pills, the rule read back in full, what each choice means --}}
+            @php
+                $cs = $blocks['ema']['params']['condition']['plain']; $tfw = $vocabularyAll['timeframe_words'];
+                $cond = $ir['setup'][0]['params']['condition'] ?? 'cross_with_direction';
+            @endphp
+            <div class="tg-st-line">
+                <span>When a</span>
+                <label class="sr-only" for="p-ir-setup-0-params-tf">Candle</label>
+                <select id="p-ir-setup-0-params-tf" class="tg-st-pill" wire:model.live="ir.setup.0.params.tf">
+                    @foreach ($tfw as $tf => $w)<option value="{{ $tf }}">{{ $w }}</option>@endforeach
+                </select>
+                <span>candle</span>
+                <label class="sr-only" for="p-ir-setup-0-params-condition">What it does</label>
+                <select id="p-ir-setup-0-params-condition" class="tg-st-pill" wire:model.live="ir.setup.0.params.condition">
+                    @foreach ($cs as $v => $c)<option value="{{ $v }}">{{ $c['label'] }}</option>@endforeach
+                    @unless (isset($cs[$cond]))<option value="{{ $cond }}">{{ $blocks['ema']['params']['condition']['labels'][$cond] ?? $cond }}</option>@endunless
+                </select>
+                <span>the</span>
+                <label class="sr-only" for="st-ind">Line</label>
+                <select id="st-ind" class="tg-st-pill" x-on:change="$wire.startKind($event.target.value)">
+                    <option value="ema" selected>EMA</option>
+                    <option value="rsi">RSI</option>
+                </select>
+                <span>of the last</span>
+                <label class="sr-only" for="p-ir-setup-0-params-period">Candles</label>
+                <input id="p-ir-setup-0-params-period" type="number" min="2" max="1000" class="tg-st-pill" style="width:4.5rem" wire:model.live.blur="ir.setup.0.params.period">
+                <span>candles</span>
+            </div>
+            <p class="tg-st-story tg-st-said" data-said><b>Start the trade</b> when {{ $plainStart }}.{{ in_array($cond, ['above', 'below'], true) && (int) ($ir['max_trades_per_day'] ?? 1) === 1 ? ' With 1 trade a day, that is the first such close each day.' : '' }}</p>
+            <ul class="tg-st-means">
+                @foreach ($cs as $v => $c)<li @if ($v === $cond) class="on" @endif><b>{{ $c['label'] }}</b>: {{ $c['means'] }}</li>@endforeach
+            </ul>
         @elseif ($startIs === 'indicator')
             @php $st = $ir['setup'][0]; $def = $blocks[$st['block']]; @endphp
             <div class="tg-st-line">
