@@ -27,6 +27,9 @@
     $story = $trigger ?? ['start' => '', 'ways' => [], 'neither' => '', 'guard' => ''];
     $crypto = $SB::isCrypto($ir);  // crypto: Start and Which way are two steps (owner 23 Dec 2026, mockup 122 v2)
     $onWay = $crypto && $stage === 'way';
+    if ($crypto) {
+        unset($groups['options']);  // India VIX, option IV / PCR / OI: an NSE and MCX idea, not crypto's
+    }
     $wayIs = $SB::wayOf($ir);
     $canSignal = collect($ir['setup'] ?? [])->contains(fn ($st) => in_array('direction', $blocks[$st['block']]['outputs'] ?? [], true));
 @endphp
@@ -76,7 +79,7 @@
             <button type="button" class="tg-st-tile" aria-pressed="{{ $startIs === 'indicator' ? 'true' : 'false' }}" wire:click="startKind('indicator')"
                 @if ($startIs === 'custom') wire:confirm="Your steps are replaced by one indicator start. Go on?" @endif><b>Indicator</b>EMA cross, RSI cross</button>
             <button type="button" class="tg-st-tile" disabled><b>Price action</b>Opening range, previous day · soon</button>
-            <button type="button" class="tg-st-tile" disabled><b>Options &amp; VIX</b>VIX, IV, PCR, OI · soon</button>
+            @unless ($crypto)<button type="button" class="tg-st-tile" disabled><b>Options &amp; VIX</b>VIX, IV, PCR, OI · soon</button>@endunless
         </div>
         @if ($startIs === 'time')
             <div class="tg-st-line">

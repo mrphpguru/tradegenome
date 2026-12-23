@@ -719,13 +719,13 @@ class StrategyBuilderTest extends TestCase
         $owner = User::factory()->create(['is_super_admin' => true]);
         $cfg = \App\Domain\StrategyCompiler\Blocks\PerpRules::all();
         $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'crypto')->set('pickName', 'Gold EMA')->call('startBuilding')
-            ->assertSet('stage', 'start')->assertSee('Step 2 of 6')->assertSee('How much')->assertDontSee('Which way?')->assertDontSee("Don't trade when")
+            ->assertSet('stage', 'start')->assertSee('Step 2 of 6')->assertSee('How much')->assertDontSee('Which way?')->assertDontSee('Options &amp; VIX', false)->assertDontSee("Don't trade when")
             ->assertSet('ir.money', ['wallet' => $cfg['default_wallet'], 'size' => ['mode' => 'fixed', 'value' => $cfg['wallets']['inr']['size_default']],
                 'leverage' => $cfg['leverage']['default'], 'test_wallet' => $cfg['wallets']['inr']['test_wallet_default']])
             ->call('startKind', 'time')->call('toWay')->assertSet('stage', 'way')->assertSee('Buy, sell, or both?')->assertSee('A clock time has no up or down')
             ->call('setWay', 'signal')->assertSet('ir.side', 'both')  // a clock start has no signal: nothing changes
             ->call('startKind', 'ema')->call('setWay', 'long')->assertSet('ir.side', 'long')
-            ->call('setWay', 'own')->assertCount('ir.ways', 2)->assertSee('▲ Buy if')
+            ->call('setWay', 'own')->assertCount('ir.ways', 2)->assertSee('▲ Buy if')->assertDontSee('India VIX')
             ->call('setWay', 'signal')->assertSet('ir.side', 'both')->assertSet('ir.direction_from', 's');
         $this->assertArrayNotHasKey('ways', $b->get('ir'));
         $this->assertSame('signal', StrategyBuilder::wayOf($b->get('ir')));
