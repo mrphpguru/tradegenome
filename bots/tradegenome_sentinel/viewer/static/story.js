@@ -6,11 +6,19 @@ const Story = (() => {
   // read at use (PAL.live), so a dark / light switch recolours the story without a reload (owner 16 Dec 2026)
   const C = PAL.live({ line: "@chart-yellow", touch: "@chart-yellow", brk: "@chart-pink", ema: "@chart-violet", entry: "@ink", sl: "@dn", r: "@up",
     now: "@chart-sky", exit: "@chart-sky", sel: "@accent" });
-  // a rule's own levels outside the candles' prices: the nearest above and below (two each on a wide chart) get an edge chip (the price axis
-  // is never widened for a far level: the candles stay big)
+  // a rule's own levels outside the candles' prices: the nearest above and below (two each on a wide chart) get an edge chip
+  // that also counts the ones not shown (the price axis is never widened for a far level: the candles stay big)
   const farLevels = (lines, Y, h, n) => {
     const at = lines.map((l) => ({ kind: "level", price: l.points[0][1], label: l.label, color: l.color, y: Y(l.points[0][1]) })).filter((l) => l.y !== null);
-    return [...at.filter((l) => l.y < 0).sort((a, b) => b.y - a.y).slice(0, n), ...at.filter((l) => l.y > h).sort((a, b) => a.y - b.y).slice(0, n)];
+    const side = (all) => all.slice(0, n).map((l, i) => (i === n - 1 && all.length > n ? { ...l, more: all.length - n } : l));
+    return [...side(at.filter((l) => l.y < 0).sort((a, b) => b.y - a.y)), ...side(at.filter((l) => l.y > h).sort((a, b) => a.y - b.y))];
+  };
+  const shortName = (name) => name.replace(/^Previous trading day's/, "Prev day").replace(/^Previous (.*)'s (high|low)/, "Prev $1 $2").replace(/^Today's (?!open)/, "");
+  // "↑ Prev day high 3752.46 · 1 more" on a phone, "Previous trading day's high 3752.46 ↑ above the chart · 1 more" on a wide chart
+  const farText = (l, above, narrow) => {
+    const name = l.label.split(" · ")[0], more = l.more ? ` · ${l.more} more` : "";
+    return narrow ? `${above ? "↑" : "↓"} ${shortName(name)}${more}`
+      : `${name} ${above ? "↑ above" : "↓ below"} the chart${more}`;
   };
   const LAYERS = [["setup", "Setup"], ["ema", "EMA"], ["trade", "Entry & SL"], ["r", "Targets"], ["steps", "Steps"]];
   const layerName = (k) => {  // the layer's name in the story's own terms (a trendline's line and break, EMA5's gaps…)
@@ -354,6 +362,7 @@ const Story = (() => {
       let yy = Math.max(10, Math.min(above ? y - 13 : y + 13, (paneH || 9999) - 10));  // never cut at the top or bottom
       for (const dy of [0, 18, -18, 36, -36, 54, -54, 72]) {
         const t = yy + dy;
+        if (t < 8 || t > (paneH || 9999) - 8) continue;  // never pushed off the chart
         if (!placed.some((r) => xx < r.x + r.w && xx + w > r.x && t - 8 < r.y + r.h && t + 8 > r.y)) { yy = t; break; }
       }
       placed.push({ x: xx, y: yy - 8, w, h: 16 });
@@ -404,7 +413,7 @@ const Story = (() => {
         ctx.beginPath(); ctx.moveTo(x1, y1);
         if (many) for (const [ms, v] of got) { const x = xs(ms), y = Y(v); if (x !== null && y !== null) ctx.lineTo(x, y); }
         ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
-        if (lvl) { label(ln.label, x2 + 4, y1 + 13, lc, true); tip(Math.min(x1, x2), y1 - 5, Math.abs(x2 - x1) + 4, 10, ln.tip); continue; }
+        if (lvl) { label(ln.color && paneW < 500 ? shortName(ln.label) : ln.label, x2 + 4, y1 + 13, lc, true); tip(Math.min(x1, x2), y1 - 5, Math.abs(x2 - x1) + 4, 10, ln.tip); continue; }
         // its name on the open side (under a sell's support line, over a buy's resistance), where no candle is yet
         const lx = s.strategy === "trend200" ? x1 : (x1 + x2) / 2 - 40;  // a trendline names itself at point 1; a structure level in its middle
         label(ln.label, lx, s.side === "short" ? Math.max(y1, y2) + 6 : Math.min(y1, y2) - 6, C.line, s.side !== "short");
@@ -505,18 +514,23 @@ const Story = (() => {
       }
     }
     if (st.layers.has("trade") || st.layers.has("r")) {  // a level beyond the candles: a chip at the edge says where it is
-      const now = [...s.path].reverse().find((p) => seen(p.from_ms));
+      const narrow = paneW < 500, now = [...s.path].reverse().find((p) => seen(p.from_ms));
       // only what matters off-screen: the SL in force and a fixed target (not every R step), never over the volume bars
       const live = (l) => span(xs(l.from_ms), xs(clip(l.to_ms)));  // a level only speaks while its own time is on screen
       const far = [...s.levels.filter((l) => seen(l.from_ms) && live(l) && ((st.layers.has("r") && l.kind === "target") || (st.layers.has("trade") && l.kind === "sl" && !s.path.length))),
         ...(now && st.layers.has("trade") ? [{ kind: "sl", price: now.price, label: now.label }] : []),
-        ...(st.layers.has("setup") ? farLevels(s.lines.filter((l) => l.kind === "level" && l.color && seen(l.show_ms || l.points[0][0])), Y, paneH, paneW < 500 ? 1 : 2) : [])];
-      let up = 0, down = 0;
-      for (const l of far) {
-        const y = Y(l.price);
-        if (y === null || (y >= 0 && y <= paneH)) continue;
-        const above = y < 0, c = l.color ? PAL.k(l.color) : l.kind === "sl" ? C.sl : C.r, text = `${l.label.split(" · ")[0]} ${above ? "↑ above" : "↓ below"} the chart`;
-        label(text, paneW - 8, above ? 14 + 18 * up++ : paneH * 0.72 - 18 * down++, c, false, true);
+        ...(st.layers.has("setup") ? farLevels(s.lines.filter((l) => l.kind === "level" && l.color && seen(l.show_ms || l.points[0][0])), Y, paneH, narrow ? 1 : 2) : [])];
+      const off = far.filter((l) => { const y = Y(l.price); return y !== null && (y < 0 || y > paneH); });
+      const bars = off.length && candles.data ? candles.data().map((b) => ({ x: X(b.time - IST), y: Y(b.high), b: Y(b.low) }))
+        .filter((r) => r.x !== null && r.x > -12 && r.x < paneW + 12) : [];
+      const kept = [...placed, { x: 0, y: 0, w: 230, h: (s.position ? 56 : 36) + floatH() }];  // the "Now · step" line is drawn last, top left
+      const hits = (x, y, w) => 100 * kept.filter((r) => x < r.x + r.w && x + w > r.x && y - 8 < r.y + r.h && y + 8 > r.y).length
+        + bars.filter((r) => x < r.x + 8 && x + w > r.x && y - 10 < r.b && y + 10 > r.y).length;
+      for (const l of off) {  // the first spot near that edge, right then left, clear of the candles and the other labels; else the clearest
+        const above = Y(l.price) < 0, text = farText(l, above, narrow), w = ctx.measureText(text).width + 10;
+        const rows = above ? [14, 32, 50, 68, 86, 104] : [0, 18, 36, 54, 72].map((d) => paneH * 0.72 + d).filter((y) => y < paneH - 10);
+        const [x, y] = rows.flatMap((r) => [[paneW - w - 8, r], [8, r]]).map(([a, r]) => [Math.max(4, a), r, hits(Math.max(4, a), r, w)]).reduce((a, b) => (b[2] < a[2] ? b : a));
+        label(text, x, above ? y + 13 : y - 13, l.color ? PAL.k(l.color) : l.kind === "sl" ? C.sl : C.r, above);
       }
     }
     if (s.numbered) {  // doc 102: every step a numbered mark on its candle; Simple labels only the current phase's
