@@ -1016,3 +1016,15 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
     - The run took 14 s (40 s from the click); the test child peaked at 726 MB RSS.
   - Stories (21, 16, 15 Dec; laptop + phone, 0.7–1.7 s): 4 level lines each in its own colour (orange, sky, pink, teal). Each runs in full from its start to the trade's end. The Asian lines start at 14:30 IST, when the Asian / Tokyo session ends, before every signal (15:00–19:00 IST).
   - NSE and MCX straddle: the Level card opens ("closes above a level, to buy; or closes below a level, to sell") and reaches Step 5 "Every part is ready".
+- 2026-12-24 (T40 deploy thread) Level ways, development runs: worktree ~/work/tg-level-ways on exp/level-ways (from 1912774f), results at 2dfc0459.
+  - How it ran: read-only through the live-env wrapper, with the script unchanged.
+  - Cost: xau 34 s / 577 MB, xag 32 s / 561 MB, cl 21 s / 400 MB, natgas 22 s / 400 MB.
+  - Result: NO candidate on any market or way (break, retest, sweep, bounce), so no sealed run was made.
+  - Closest base rows: xag break +7.31 R (random 93.9, flip 90.7; failed net_and_double_cost, both_halves, controls) and natgas retest +4.37 R (random 85.0).
+  - Gold base break −27.35, retest −19.53, sweep −54.94, bounce −21.64.
+- 2026-12-24 (T40 deploy thread) d6ad342c (edge labels for levels outside the view) deployed: npm build + view:clear, no restarts; story tests pass.
+  - Laptop: 15 Dec run 51 story names all three off-view levels at the right edge (prev day high ↑ above, prev day low ↓ below, Asian low ↓ below), clear of the candles.
+  - OPEN on the phone (Pixel 7 width):
+    - (a) The labels are cut off at the price axis ("…above the cl", "…below the cha").
+    - (b) The previous trading day's low label is missing; only 2 of the 3 show, probably hidden behind the Asian low label.
+    - (c) The Asian low label lies across the candles at about 3685, and the previous day high label sits right under the "Now" line.
