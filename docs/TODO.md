@@ -1076,3 +1076,6 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Stories (23, 21, 17 Dec): the broken last low/high is drawn from its swing to the signal; every swing is named with "known at …, 5 candles later", before the signal.
   - Question for the builder thread: the 23 Dec "down trend" short follows higher low, higher low, lower high, higher low. Is that the intended trend reading?
   - NSE + MCX: the Structure card reaches "Every part is ready".
+- 24 Dec 2026 (T40 check of the first structure test, draft 59): a short in a "down trend" whose last swings were higher lows looked wrong. **Not a fault:** the last break sets the trend (the charts' BOS / CHoCH rule); it stays down until a candle closes above the last confirmed swing high.
+  - The trade story now says so: it names the break that set the trend, with its time and price (`structure_events` gives `prev`, trade story version 3). No trade changes, so ST-5's runs stay valid.
+  - Deploy = pull, config:cache, restart `sentinel@builder`.

@@ -2364,6 +2364,12 @@ def _structure_story(out: dict, D: Day, done: list, px) -> None:
         told = f"the {was} trend turns" if e["kind"].startswith("turn") else {"turn": f"the second close after the turn: the {way} trend is confirmed",
                                                                            "failed_turn": f"the turn before it did not hold: the {way} trend goes on"}.get(e["after"], f"the {way} trend goes on")
         step["text"] += f"; {told}"
+        if (p := e.get("prev")):  # the last break sets the trend, not the look of the swings: say which one it was
+            when = datetime.fromtimestamp(times[p["i"]] / 1000 + tf * 60, IST).strftime("%a %d %b %H:%M IST")
+            closed = f"closed {'above the high' if p['side'] == 1 else 'below the low'} at {px(p['price'])}"
+            step["text"] += (f". The turn before it, {when}, {closed}" if e["after"] != "trend" else
+                             f". The trend was {'up' if p['side'] == 1 else 'down'}: the last break before this one, {when}, {closed}" +
+                             ("" if e["kind"].startswith("turn") else f", and no candle has closed {'below the last low' if buy else 'above the last high'} since"))
         label = f"Last {what} {px(e['price'])}"
         out["lines"].append({"kind": "level", "points": [[times[ref], e["price"]], [times[i] + tf * MIN, e["price"]]], "show_ms": times[min(ref + of["swing"], i)] + tf * MIN,
                              "label": label, "tip": label, "color": LEVEL_COLORS[0], "dash": False})

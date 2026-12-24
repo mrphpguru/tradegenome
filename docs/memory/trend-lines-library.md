@@ -43,3 +43,5 @@ trend line anywhere else; charts read results, they do not calculate (speed rule
 
 **Market structure (24 Dec 2026):** `marks/structure.structure_events` = turn (CHoCH), continue (BOS / MSS), each also with a comeback; same rules as the charts' labels (`state/structure.py` + `label_break`; parity test at swing 2), builder default swing 5. Owner "Yes, build it" 24 Dec 21:20 IST: in the builder on every market (Start → Price action → Structure, blocks `structure` / `structure_side`, stop at the broken high or low, story). Next ST-5: the four ways side by side, pre-registered.
 **Test data must look like the database (24 Dec 2026):** `bench.load_minutes` gives Decimal prices; float test data hid a JSON error that only showed on the T40. Use Decimal minutes in tests of anything that stores or serves library values.
+
+**What "trend" means in market structure (24 Dec 2026):** the last break sets it, not the look of the swings, so a down trend can hold several higher lows until a candle closes above the last confirmed swing high. The story names that break; say it the same way in any new text.
