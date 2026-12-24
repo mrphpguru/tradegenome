@@ -66,6 +66,17 @@ def _draw(side: int, piv: list[int], v: list[float], closes: list[float], now: i
     return best
 
 
+def _held(w: dict, i: int, reach: float, near: float, with_trade: bool) -> bool:
+    """Price had left the line or level, touched it on this candle or the one before, and this candle closes the trade's
+    way. w = {left, touched}, kept from candle to candle; reach = how far the candle's near end is off it."""
+    if w["left"] and reach <= near:
+        w["touched"] = i
+    if w["touched"] is not None and i - w["touched"] <= 1 and with_trade:
+        return True
+    w["left"] = w["left"] or reach > near
+    return False
+
+
 def trend_lines(rows: list[tuple], join: str = "wick", swing: int = 5, touches: int = 2, slope: str = "both",
                 confirm: int = 1, near_atr: float = 0.25, max_age: int = 192, retest_bars: int = 48) -> dict:
     """{'lines': [...], 'events': [...], 'direction': [one per candle]}.
@@ -108,13 +119,7 @@ def trend_lines(rows: list[tuple], join: str = "wick", swing: int = 5, touches: 
                        "swing": min(lo[since:i + 1]) if side == 1 else max(hi[since:i + 1])})
 
     def held(w: dict, i: int, reach: float, near: float, side: int) -> bool:
-        """Price had left the line, touched it on this candle or the one before, and this candle closes the trade's way."""
-        if w["left"] and reach <= near:
-            w["touched"] = i
-        if w["touched"] is not None and i - w["touched"] <= 1 and (cl[i] - op[i]) * side > 0:
-            return True
-        w["left"] = w["left"] or reach > near
-        return False
+        return _held(w, i, reach, near, (cl[i] - op[i]) * side > 0)
 
     for i in range(len(rows)):
         for w in list(waits):
@@ -168,3 +173,67 @@ def trend_lines(rows: list[tuple], join: str = "wick", swing: int = 5, touches: 
         dn = cur[RESISTANCE] is not None and len(cur[RESISTANCE]["touches"]) >= touches
         direction.append(int(up) - int(dn))
     return {"lines": lines, "events": events, "direction": direction}
+
+
+# ---- levels (owner 24 Dec 2026, to-do 11: the next price action piece after the trend line) --------------------------
+
+def level_events(rows: list[tuple], levels: list[dict], confirm: int = 1, near_atr: float = 0.25, retest_bars: int = 48) -> list[dict]:
+    """What price does at fixed levels, oldest first. rows = closed candles (t, open, high, low, close); levels =
+    [{price, side: RESISTANCE (a high) | SUPPORT (a low), from: the first candle (index) that may use it}]; a single price
+    (an open, a round number) is given once for each side. Events, each at the close of candle i, with the side to trade:
+      break   price was on the inside of the level and the first (confirm = 1) or second candle in a row (2) closes past it;
+      retest  within retest_bars of a break price has left the level, comes back to it, and that candle or the next closes
+              the trade's way on the broken side; a close back through the level first ends the wait;
+      sweep   a false break: the candle goes past the level and closes back inside (with confirm = 2 also the candle after a
+              single close past it);
+      bounce  price left the level, came back to it (near_atr × ATR(14), measured once when the level starts), did not go
+              past it, and that candle or the next closes away.
+    A level price is already past when it starts gives nothing until a candle closes back inside. `since` = the candle of
+    the touch or the break, `swing` = the far end of the move since then, for a stop. Known only from closed candles: the
+    events of rows[:k] are the first events of rows."""
+    from bots.tradegenome_sentinel.marks import indicators
+    op, hi, lo, cl = ([float(r[k]) for r in rows] for k in (1, 2, 3, 4))
+    atr = indicators.atr(hi, lo, cl, 14)
+    events: list[dict] = []
+    for n, lv in enumerate(levels):
+        side, y, near = lv["side"], float(lv["price"]), None
+        inside, beyond, first = False, 0, None  # first = the candle that began the closes past it
+        touch: dict = {"left": False, "touched": None}
+        wait: dict | None = None
+
+        def event(kind: str, trade: int, i: int, since: int, n=n, y=y) -> None:
+            events.append({"kind": kind, "side": trade, "i": i, "level": n, "price": y, "since": since,
+                           "swing": min(lo[since:i + 1]) if trade == 1 else max(hi[since:i + 1])})
+
+        for i in range(max(0, int(lv.get("from", 0))), len(rows)):
+            if near is None:
+                if atr[i] is None:
+                    continue
+                near = near_atr * atr[i]
+            past = (cl[i] - y) * side
+            if wait is not None:
+                if past <= 0 or i - wait["i"] > retest_bars:
+                    wait = None
+                elif _held(wait, i, lo[i] - y if side == RESISTANCE else y - hi[i], near, (cl[i] - op[i]) * side > 0):
+                    event("retest", side, i, wait["i"])
+                    wait = None
+            if past > 0:
+                touch = {"left": False, "touched": None}
+                if inside:
+                    first = i if beyond == 0 else first
+                    beyond += 1
+                    if beyond >= confirm:
+                        event("break", side, i, first)
+                        inside, beyond, wait = False, 0, {"i": i, "left": False, "touched": None}
+                continue
+            reach = y - hi[i] if side == RESISTANCE else lo[i] - y
+            if inside and past < 0:
+                if reach < 0:
+                    event("sweep", -side, i, i)
+                    touch = {"left": False, "touched": None}
+                elif _held(touch, i, reach, near, (op[i] - cl[i]) * side > 0):
+                    event("bounce", -side, i, touch["touched"])
+                    touch = {"left": False, "touched": None}
+            inside, beyond = inside or past < 0, 0
+    events.sort(key=lambda e: (e["i"], e["level"]))
+    return events
