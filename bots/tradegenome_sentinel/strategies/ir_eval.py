@@ -1761,6 +1761,17 @@ def price_words(ir: dict):
     return lambda v: f"{float(v):.{dp}f}"
 
 
+def _days(out: dict) -> None:
+    """A trade over more than one IST day names the day of every step ("Fri 18 Dec · 08:59", the Story view's x.when),
+    so a Monday exit never reads as if it came before Friday's entry."""
+    ms = [int(x["ms"]) for x in out["steps"] if x.get("ms") is not None]
+    if not ms or len({datetime.fromtimestamp(m / 1000, IST).date() for m in ms}) < 2:
+        return
+    for x in out["steps"]:
+        if x.get("ms") is not None:
+            x["when"] = datetime.fromtimestamp(int(x["ms"]) / 1000, IST).strftime("%a %d %b · %H:%M")
+
+
 def _tf_name(tfm: int) -> str:
     """A story's timeframe as the chart names it (1M … 15M, 1H, 4H), so it opens on the rule's own timeframe."""
     return f"{tfm // 60}H" if tfm >= 60 and tfm % 60 == 0 else f"{tfm}M"
@@ -1842,6 +1853,7 @@ def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str
             _mark(out, nm, None, first, lv["high"], lv["low"], until)
     if price is not None and (ir.get("position") or {}).get("instrument") == "options":
         _legs_story(out, ir, x, price(x), tfm, tz, f)
+        _days(out)
         from bots.tradegenome_sentinel.alerts import story_phases
         return story_phases.apply(out)
     out["steps"].append({"ms": conf_ms, "tf": _tf_name(tfm), "step": "Order placed",
@@ -1858,6 +1870,7 @@ def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str
                              "text": f"{x['exit_kind']} at {px(x['exit'])} ({x['status']}, before fees)"})
         out["levels"].append({"kind": "exit", "price": float(x["exit"]), "from_ms": x["exit_ms"] - MIN, "to_ms": x["exit_ms"] + 6 * tfm * MIN,
                               "label": f"Exit {px(x['exit'])}"})
+    _days(out)
     from bots.tradegenome_sentinel.alerts import story_phases
     return story_phases.apply(out)
 

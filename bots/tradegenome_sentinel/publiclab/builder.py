@@ -34,7 +34,7 @@ DAYS = 30
 DAY_MS = 86_400_000
 LEAD_MS = 2 * 3600_000  # candles before a story starts, as the lab's replay files (publiclab LEAD_MS)
 TAIL_MS = 3600_000  # and after its end
-MAX_SPAN_MS = 2 * DAY_MS  # a story's candles at most (a long trade is cut at its end side)
+MAX_SPAN_MS = 10 * DAY_MS  # a preview story's candles at most (a longer trade is cut at its end side)
 VIDEOS: dict[str, subprocess.Popen] = {}
 
 
@@ -162,6 +162,7 @@ def preview(ir: dict, now_ms: int | None = None, minutes_of=None, chain=None) ->
 
 STORY = "builder:story:"
 STORY_KEEP_S = 86_400
+STORY_MAX_DAYS = 45  # a story reads at most this far past its signal (an options trade held to a far expiry)
 
 
 def story(version: int, conf_ms: int, market: str | None = None, now_ms: int | None = None, minutes_of=None, load=None,
@@ -177,7 +178,7 @@ def story(version: int, conf_ms: int, market: str | None = None, now_ms: int | N
         ir = {**ir, "market": market}
     mk = ir_eval.market_of(ir)
     lo = conf_ms - (ir_eval.warm_days(ir) + 2) * DAY_MS
-    minutes = (minutes_of or bench.load_minutes)(mk, lo, min(conf_ms + 4 * DAY_MS, now_ms))
+    minutes = (minutes_of or bench.load_minutes)(mk, lo, min(conf_ms + 4 * DAY_MS, now_ms))  # most trades end inside this
     if not minutes:
         return {"ok": False, "why": f"No {mk} candles stored around that trade."}
     price = None
@@ -190,11 +191,18 @@ def story(version: int, conf_ms: int, market: str | None = None, now_ms: int | N
                 return position.run(ir.get("position") or {}, x, ch, path=True)
             finally:
                 ch.conn.close()
-    st = ir_eval.story(ir, minutes, int(conf_ms), kind="builder", key=f"v{version}|{conf_ms}", price=price, words=words)
-    if st is None:
-        return {"ok": False, "why": "No trade of this rule has its signal candle there."}
+    hi = min(conf_ms + 4 * DAY_MS, now_ms)
+    while True:  # a trade held past the read (over a weekend, days on end): read on to its exit
+        st = ir_eval.story(ir, minutes, int(conf_ms), kind="builder", key=f"v{version}|{conf_ms}", price=price, words=words)
+        if st is None:
+            return {"ok": False, "why": "No trade of this rule has its signal candle there."}
+        ended = any(x.get("step") == "Result" for x in st["steps"])
+        if ended and int(st["frame"]["to_ms"]) + TAIL_MS <= max(minutes) or hi >= now_ms or hi - conf_ms >= STORY_MAX_DAYS * DAY_MS:
+            break
+        hi = min(max(hi, int(st["frame"]["to_ms"]) + TAIL_MS) + 7 * DAY_MS, now_ms, conf_ms + STORY_MAX_DAYS * DAY_MS)
+        minutes = (minutes_of or bench.load_minutes)(mk, lo, hi)
     frm = int(st["frame"]["from_ms"]) - LEAD_MS
-    to = min(int(st["frame"]["to_ms"]) + TAIL_MS, frm + MAX_SPAN_MS)
+    to = int(st["frame"]["to_ms"]) + TAIL_MS  # the whole trade to a little after its exit, weekends included
     return {"ok": True, "market": mk, "tf_ms": st.get("tf_ms"), "story": st, "engine": ir_eval.ENGINE_VERSION,
             "bars": [[t, *(float(v) for v in minutes[t])] for t in sorted(minutes) if frm <= t <= to]}
 

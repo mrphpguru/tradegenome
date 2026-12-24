@@ -309,3 +309,28 @@ def test_a_story_opens_on_its_own_timeframe_in_the_builders_words_and_the_market
     dp = markets.get("nifty").dp
     order = next(s["text"] for s in st["steps"] if s["step"] == "Order placed")
     assert all(len(w.split(".")[1].rstrip(",")) == dp for w in order.replace(",", " ").split() if w.replace(".", "").isdigit())
+
+
+def test_a_trade_held_over_a_weekend_has_its_candles_to_the_exit_and_names_each_steps_day():
+    """T40 check 24 Dec 2026 (gold story 52): a short from Friday with a time exit on Monday stopped on Sunday's
+    candles and read "08:30 Result" under "08:59 In the trade". The story reads candles to a little after the real
+    exit, weekends included, and a story over several days names each step's day."""
+    from bots.tradegenome_sentinel.publiclab import builder
+    f = _minutes(lambda k: 26000.0 + 0.01 * k, lead_weekdays=3)
+    ir = {"ir_version": 1, "vocabulary_version": 1, "key": "t", "name": "T", "market": "nifty", "tf": "15m", "tz": "Asia/Kolkata",
+          "days": ["mon", "tue", "wed", "thu", "fri"], "max_trades_per_day": 1, "side": "long",
+          "setup": [{"id": "s", "block": "at_time", "window": {"from": "09:30", "to": "15:00"}, "params": {"tf": "15m", "after_min": 0}}],
+          "entry": {"block": "order", "params": {"type": "close"}}, "stop": {"block": "stop", "params": {"at": "points", "points": 5}},
+          "target": {"block": "target", "params": {"kind": "r", "r": 1}}}
+    x = ir_eval.run_day(f, date(2026, 12, 11), ir)[0]  # Friday in, out on Monday
+    assert datetime.fromtimestamp(x["exit_ms"] / 1000, ir_eval.IST).weekday() == 0
+    reads = []
+
+    def minutes_of(mk, lo, hi):
+        reads.append(hi)
+        return {t: v for t, v in f.items() if lo <= t < min(hi, x["conf_ms"] + 2 * 86_400_000)} if len(reads) == 1 else \
+            {t: v for t, v in f.items() if lo <= t < hi}  # the first read ends on Sunday, as the T40's did
+    res = builder.story(5, x["conf_ms"], now_ms=x["exit_ms"] + 3 * 86_400_000, minutes_of=minutes_of, load=lambda v: {"ir": ir})
+    assert res["ok"] and res["bars"][-1][0] >= x["exit_ms"] and len(reads) <= 2
+    days = [s["when"] for s in res["story"]["steps"]]
+    assert days[0].startswith("Fri 11 Dec") and days[-1].startswith("Mon 14 Dec")
