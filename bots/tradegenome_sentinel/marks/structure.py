@@ -177,7 +177,8 @@ def trend_lines(rows: list[tuple], join: str = "wick", swing: int = 5, touches: 
 
 # ---- levels (owner 24 Dec 2026, to-do 11: the next price action piece after the trend line) --------------------------
 
-def level_events(rows: list[tuple], levels: list[dict], confirm: int = 1, near_atr: float = 0.25, retest_bars: int = 48) -> list[dict]:
+def level_events(rows: list[tuple], levels: list[dict], confirm: int = 1, near_atr: float = 0.25, retest_bars: int = 48,
+                 atr: list | None = None) -> list[dict]:
     """What price does at fixed levels, oldest first. rows = closed candles (t, open, high, low, close); levels =
     [{price, side: RESISTANCE (a high) | SUPPORT (a low), from: the first candle (index) that may use it}]; a single price
     (an open, a round number) is given once for each side. Events, each at the close of candle i, with the side to trade:
@@ -190,10 +191,11 @@ def level_events(rows: list[tuple], levels: list[dict], confirm: int = 1, near_a
               past it, and that candle or the next closes away.
     A level price is already past when it starts gives nothing until a candle closes back inside. `since` = the candle of
     the touch or the break, `swing` = the far end of the move since then, for a stop. Known only from closed candles: the
-    events of rows[:k] are the first events of rows."""
+    events of rows[:k] are the first events of rows. atr: the library ATR(14) at each row when rows is only a part of the
+    history (a level waits while it is None); worked out from rows when left out."""
     from bots.tradegenome_sentinel.marks import indicators
     op, hi, lo, cl = ([float(r[k]) for r in rows] for k in (1, 2, 3, 4))
-    atr = indicators.atr(hi, lo, cl, 14)
+    atr = indicators.atr(hi, lo, cl, 14) if atr is None else atr
     events: list[dict] = []
     for n, lv in enumerate(levels):
         side, y, near = lv["side"], float(lv["price"]), None

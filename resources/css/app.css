@@ -307,6 +307,7 @@ input.tg-st-pill[type=time] { width: 7.5rem; }
 .tg-st-chips .tg-st-pill { font-size: .875rem; cursor: pointer; }
 .tg-st-chips .tg-st-pill[aria-pressed=true] { border-color: var(--tg-accent); background: var(--tg-accent-bg); color: var(--tg-accent); }
 .tg-st-chips .tg-st-pill:disabled { border-style: dashed; background: transparent; color: var(--tg-ink-3); cursor: default; }
+.tg-st-levels { padding-bottom: .625rem; } .tg-st-levels > span:first-child { flex-basis: 100%; }
 .tg-tl-pic { display: block; width: 100%; max-width: 32rem; margin: 0 auto; padding: 0 .875rem .5rem; }
 .tg-tl-pic .up { fill: var(--tg-up); stroke: var(--tg-up); } .tg-tl-pic .dn { fill: var(--tg-dn); stroke: var(--tg-dn); }
 .tg-tl-pic .line, .tg-tl-pic .hit { fill: none; stroke: var(--tg-hold); stroke-width: 2; }

@@ -26,7 +26,9 @@ break below a rising line, under the EMA 200) is only an example, not a rule: ev
 - Live EMA200 trendline F1 (PA-9, 24 Dec): on the library's lines it does clearly worse on repo gold (own +33.2R in 88 trades;
   flat swing 2 +17.0R; builder settings +1.0R) and no better on the T40's last 120 days (+444 / +410 / +108 pts), so it keeps its own line unless the owner says otherwise in words.
 - Levels, the next piece (24 Dec): `marks/structure.level_events` = one calculator for closes past / comes back / false break / bounce at the
-  marks that already exist (session, lvl, open, round). Builder card waits for the owner's yes (TODO LV-1 … LV-6).
+  marks that already exist (session, lvl, open, round). Built on it 24 Dec (owner "Yes, build it"): block `level`, engine `ir_eval.b_level`,
+  card `builder-price-level`, stop `at: line` = the level (min_atr 1), story with one colour a level. The tap list is the same marks list as everywhere (owner 24 Dec 20:18 IST:
+  "session we already have, avoid doing same work, reusability everywhere"): a missing session or level goes into its catalog, never into the card. Left: LV-5 test, LV-6 charts.
 - AI drafts (PA-10): `publiclab/draft.py` PROMPT tells the AI when to use `trend_line` / `trend_line_side`; checks go in `ways`.
 - Sentinel charts (PA-8, owner's yes 24 Dec 19:53 IST): `marks/lines_job.py` = job `sentinel@chart-lines` writes `storage/bot-sentinel/chart-lines/<market>-<tf>.json`
   at each candle close; the chart only reads it (`/api/trendlines`, `viewer/static/trendlines.js`; ⚙ Chart menu, off by default). Owner's rule 24 Dec: with more than one trend line on a chart, each has a different colour. Timeframes: `config/marks.json › trendline › chart`.

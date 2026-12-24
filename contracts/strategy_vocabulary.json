@@ -1463,6 +1463,96 @@
       "note": "Start: the Mark Library trend line (config/marks.json › trendline): a line over falling or level swing highs, or under rising or level swing lows, drawn only from confirmed swings and never redrawn. what: break = a candle closes across it, retest = it comes back to the broken line and holds, bounce = it touches the line and holds. direction = the side to trade; line = the line's price at the start (stop at line); swing = the far end of the move (stop at swing).",
       "short": "{tf} price {what} a {slope} trend line, {join}, {touches}+ touches"
     },
+    "level": {
+      "role": "setup",
+      "kind": "event",
+      "label": "Level",
+      "needs_window": false,
+      "words": "Level: on {tf} candles price {what} one of these levels: {items}{confirm}",
+      "params": {
+        "tf": {
+          "type": "timeframe",
+          "default": "15m"
+        },
+        "what": {
+          "type": "enum",
+          "values": [
+            "break",
+            "retest",
+            "sweep",
+            "bounce"
+          ],
+          "default": "break",
+          "required": true,
+          "words": {
+            "break": "closes past",
+            "retest": "closes past, then comes back to",
+            "sweep": "goes past, then closes back inside",
+            "bounce": "touches, then turns away from"
+          },
+          "labels": {
+            "break": "closes past",
+            "retest": "closes past, then comes back to",
+            "sweep": "goes past, then closes back inside",
+            "bounce": "touches, then turns away from"
+          },
+          "plain": {
+            "break": {
+              "label": "closes past",
+              "sentence": "a {tf} candle closes above a level, to buy; or closes below a level, to sell",
+              "means": "a candle closes on the other side of the level"
+            },
+            "retest": {
+              "label": "closes past, then comes back to",
+              "sentence": "price breaks a level, comes back to it and a {tf} candle closes away again: after breaking up to buy, after breaking down to sell",
+              "means": "it breaks the level, returns to it and holds"
+            },
+            "sweep": {
+              "label": "goes past, then closes back inside",
+              "sentence": "price goes above a level and a {tf} candle closes back below it, to sell; or goes below a level and closes back above it, to buy",
+              "means": "a false break: the candle goes past the level but closes back"
+            },
+            "bounce": {
+              "label": "touches, then turns away from",
+              "sentence": "price touches a level from below and a {tf} candle closes away from it, to sell; or touches it from above and closes away, to buy",
+              "means": "it reaches the level and turns, without going past it"
+            }
+          }
+        },
+        "items": {
+          "type": "marks",
+          "required": true,
+          "min_items": 1,
+          "max_items": 6,
+          "note": "marks from THE Mark Library, named as in the \"marks\" block: session:<id>, lvl:<kind>[:<session>], open:<period>, round:<step>. Any one of them can start the trade"
+        },
+        "confirm": {
+          "type": "enum",
+          "values": [
+            "first",
+            "second"
+          ],
+          "default": "first",
+          "required": true,
+          "words": {
+            "first": "",
+            "second": "; the second close in a row past it counts"
+          },
+          "labels": {
+            "first": "the first close",
+            "second": "the second close in a row"
+          }
+        }
+      },
+      "outputs": [
+        "direction",
+        "candle",
+        "line",
+        "swing"
+      ],
+      "note": "Start: what price does at a Mark Library level (marks/structure.level_events; config/marks.json › level_events). what: break = a candle closes past it, retest = it comes back to the broken level and holds, sweep = a false break (goes past, closes back inside), bounce = it touches the level and turns. A session or an earlier day / week gives its high and its low; an open or a round number counts from both sides. Each trading day starts fresh. direction = the side to trade; line = the level's price (stop at line); swing = the far end of the move (stop at swing). The older break and sweep steps, after a \"marks\" step, keep their own answers.",
+      "short": "{tf} price {what} {items}"
+    },
     "macd_level": {
       "role": "only_if",
       "one_side": {

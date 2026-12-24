@@ -131,7 +131,7 @@ final class IrRenderer
     public function trigger(array $ir, bool $plain = false): array
     {
         $this->lines($ir);  // sets the zone and the step names
-        $steps = array_map(fn ($st) => ($plain || $st['block'] === 'trend_line' ? $this->plainStart($st) : null)
+        $steps = array_map(fn ($st) => ($plain || in_array($st['block'], ['trend_line', 'level'], true) ? $this->plainStart($st) : null)
             ?? $this->lower($this->unlabelled($this->vocabulary->block($st['block'])['label'], $this->block($st, $st))), $ir['setup']);
         $one = $ir['setup'][0] ?? null;
         $atClock = count($ir['setup']) === 1 && $one['block'] === 'at_time' && isset($one['window']['from']) && (int) ($one['params']['after_min'] ?? 0) === 0;
@@ -207,6 +207,14 @@ final class IrRenderer
                 $p['confirm'] === 'second' && $p['what'] !== 'bounce' ? 'and two closes in a row across it' : '']);
 
             return $said.' ('.implode(', ', $line).')';
+        }
+        if (($st['block'] ?? null) === 'level') {  // price action (owner 24 Dec 2026)
+            $p = ($st['params'] ?? []) + array_map(fn ($s) => $s['default'] ?? null, $all['blocks']['level']['params']);
+            $said = str_replace('{tf}', $all['timeframe_words'][$p['tf']] ?? $p['tf'], $all['blocks']['level']['params']['what']['plain'][$p['what']]['sentence'] ?? $p['what']);
+            $levels = array_map(fn ($x) => MarkCatalog::levelWords((string) $x), $p['items'] ?? []);
+
+            return $said.($p['confirm'] === 'second' && $p['what'] !== 'bounce' ? ' (two closes in a row past it make a break)' : '')
+                .($levels === [] ? '' : '. Levels: '.(count($levels) > 1 ? implode(', ', array_slice($levels, 0, -1)).' and '.end($levels) : $levels[0]));
         }
         if (in_array($st['block'] ?? null, ['macd_cross', 'supertrend_flip', 'bands_break'], true)) {  // library starts (24 Dec 2026)
             $b = $all['blocks'][$st['block']];
@@ -444,6 +452,10 @@ final class IrRenderer
         $v = $params[$p] ?? null;
         if ($v === null) {
             return '';
+        }
+
+        if ($p === 'at' && $v === 'line' && in_array('level', array_column($this->steps, 'block'), true)) {
+            return 'the level';  // the stop at a "Level" start's own price
         }
 
         return match ($s['type']) {

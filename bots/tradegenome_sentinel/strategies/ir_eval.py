@@ -293,6 +293,8 @@ def atr_uses(ir: dict) -> list[tuple[int, int]]:
         p = b.get("params") or {}
         if b.get("block") == "atr_level":
             out.append((TF_MIN.get(p.get("tf") or "15m", 15), int(p.get("period", 14))))
+        elif b.get("block") == "level":  # how near counts as a touch
+            out.append((TF_MIN.get(p.get("tf") or "15m", 15), 14))
     if "atr" in json.dumps({k: v for k, v in ir.items() if k != "meta"}).replace("atr_level", ""):
         tfs = {TF_MIN.get(ir.get("tf") or "15m", 15)} | {tf for tf, _ in ema_uses(ir) + rsi_uses(ir)}
         tfs |= {TF_MIN[(b.get("params") or {})["tf"]] for b in blocks if (b.get("params") or {}).get("tf") in TF_MIN}
@@ -1100,6 +1102,110 @@ def b_lib_start(D: Day, s: dict) -> bool:
 _EXPIRIES = None  # day -> listed expiry dates (the option chain), set by the option tests (options/position.explore)
 
 
+
+def _day_levels(D: Day, s: dict) -> list[dict]:
+    """The levels a "level" start watches on this rule day: [{item, name, price, side, from_ms}] from its Mark Library items.
+    A range (a session, an earlier day / week) gives its high as resistance and its low as support; one price (an open)
+    counts for both sides. Each is watched from when it is known, at the earliest from the start of the trading day, so
+    a move that began before the window still counts in it."""
+    from bots.tradegenome_sentinel import marks
+    from bots.tradegenome_sentinel.marks import structure
+    from bots.tradegenome_sentinel.strategies import levels
+    p = s.get("params") or {}
+    day0, begin = D.day_start(), D.window(s, _tf(s))[0] if s.get("window") else D.day_start()
+    out = []
+
+    def add(item: str, name: str, price: float, side: int, since: int) -> None:
+        out.append({"item": item, "name": name, "price": float(price), "side": side, "from_ms": max(since, day0)})
+
+    for it in p.get("items") or []:
+        if it.startswith("session:"):
+            r = D.session(it[8:], first=True)
+            x = levels._extremes(D.f, *r) if r else None
+            if x and x[2] >= levels.registry()["min_share"] * (r[1] - r[0]) / MIN:
+                add(it, f"today's {_session_name(it[8:])} high", x[0], structure.RESISTANCE, r[1])
+                add(it, f"today's {_session_name(it[8:])} low", x[1], structure.SUPPORT, r[1])
+        elif it.startswith("lvl:"):
+            at0, at1 = (levels.value(it, D.f, market_of(D.ir), D.ir["tz"], at) for at in (day0, max(begin, day0)))
+            if at1:
+                since = day0 if at0 == at1 else begin
+                add(it, levels.words(f"{it}.high").removeprefix("the "), at1["high"], structure.RESISTANCE, since)
+                add(it, levels.words(f"{it}.low").removeprefix("the "), at1["low"], structure.SUPPORT, since)
+        else:
+            at = max(begin, day0)
+            m = marks.value(it, D.f, market_of(D.ir), D.ir["tz"], at)
+            if m is None and it.startswith("open:"):  # a window that starts with the day: its open is known a minute later
+                m = marks.value(it, D.f, market_of(D.ir), D.ir["tz"], at + 16 * MIN)
+            if m and "grid" in m:
+                out.append({"item": it, "grid": m["grid"], "from_ms": day0})
+            elif m:
+                for side in (structure.RESISTANCE, structure.SUPPORT):
+                    add(it, m["name"], m["high"], side, m["from_ms"])
+    return out
+
+
+def _level_day(D: Day, s: dict, tf: int) -> tuple[list, list, dict]:
+    """(rows, levels, {candle start: [events]}) of a "level" start for the rule day, once per day: the Mark Library's
+    level events (marks/structure.level_events) on the library's candles and ATR."""
+    import bisect
+    from bots.tradegenome_sentinel.marks import indicators, structure
+    p = s.get("params") or {}
+    k = ("level", tf, json.dumps([p, s.get("window")], sort_keys=True), hours_of(D.ir))
+    if k in D.cache:
+        return D.cache[k]
+    st = indicators.settings("level_events")
+    rows = atr_rows(D.f, D.day_start(), D.at("00:00") + 2 * DAY_MS, tf, 14, D.tz, hours_of(D.ir))
+    starts, found = [t for t, _, _ in rows], []
+    for lv in _day_levels(D, s):
+        since = bisect.bisect_left(starts, lv["from_ms"])
+        if "grid" not in lv:
+            found.append({**lv, "from": since})
+        elif rows:  # every round number the day's candles reach
+            g = lv["grid"]
+            lo, hi = min(c[2] for _, c, _ in rows), max(c[1] for _, c, _ in rows)
+            for n in range(int(lo // g), int(hi // g) + 2):
+                y = round(n * g, 10)
+                found += [{"item": lv["item"], "name": f"round number {y:g}", "price": y, "side": side, "from_ms": lv["from_ms"], "from": since}
+                          for side in (structure.RESISTANCE, structure.SUPPORT)]
+    events: dict[int, list] = {}
+    for e in structure.level_events([(t, *c) for t, c, _ in rows], found, confirm={"first": 1, "second": 2}.get(p.get("confirm"), st["confirm"]),
+                                    near_atr=st["near_atr"], retest_bars=st["retest_bars"], atr=[a for _, _, a in rows]):
+        events.setdefault(starts[e["i"]], []).append(e)
+    if rows and rows[0][2] is None and _STORE is not None:
+        _STORE.short_ema.setdefault((tf, 14, "atr"), set()).add(D.d.isoformat())
+    D.cache[k] = rows, found, events
+    return D.cache[k]
+
+
+def b_level(D: Day, s: dict) -> bool:
+    """Price at a level (owner 24 Dec 2026, LV-2): a candle closes past one of the chosen levels (break), comes back to it
+    and holds (retest), goes past it and closes back inside (sweep, a false break) or touches it and turns (bounce). The
+    first of them in the window starts the trade its way; `line` = the level's price, `swing` = the far end of the move."""
+    p, tf = s.get("params") or {}, _tf(s)
+    if s.get("window") or s.get("within_bars"):
+        lo, hi = D.window(s, tf)
+        if D.t is not None:  # as the other library starts: never before the step before or the last exit
+            lo = max(lo, D.t) if s.get("window") else D.t
+        checks = grid(lo, hi, tf, D.tz)
+    else:
+        checks = [D.t - tf * MIN] if D.t else []
+    rows, found, events = _level_day(D, s, tf)
+    if not events:
+        return False
+    for t in checks:
+        for e in events.get(t, ()):
+            if e["kind"] != p.get("what", "break") or (D.dir is not None and D.ir.get("direction_from") != s["id"] and e["side"] != D.dir):
+                continue
+            if not D.set_dir(s, e["side"]):
+                continue
+            c = rows[e["i"]][1]
+            D.out[s["id"]] = {"direction": e["side"], "candle": c, "line": e["price"], "swing": e["swing"],
+                              "level_name": found[e["level"]]["name"], "level_event": e}
+            D.signal, D.signal_tf, D.t = c, tf, t + tf * MIN
+            return True
+    return False
+
+
 def _lib_day(D: Day, block: str, p: dict, tf: int) -> list:
     """The tf candles from 5 days before the day to 2 days after with a library indicator (lib_rows), once per day."""
     hours = hours_of(D.ir)
@@ -1349,7 +1455,7 @@ def fixed_legs(ir: dict) -> bool:
 
 SETUP = {"ema_cross": b_ema_cross, "at_time": b_at_time, "candle_pair": b_candle_pair, "box": b_box, "marks": b_marks, "trend": b_trend, "pullback": b_pullback, "candle": b_candle, "break": b_break, "sweep": b_sweep,
          "structure_shift": b_structure_shift, "fvg": b_fvg, "ema": b_ema, "rsi": b_rsi,
-         "macd_cross": b_lib_start, "supertrend_flip": b_lib_start, "bands_break": b_lib_start, "trend_line": b_lib_start}
+         "macd_cross": b_lib_start, "supertrend_flip": b_lib_start, "bands_break": b_lib_start, "trend_line": b_lib_start, "level": b_level}
 MANAGE = {"breakeven", "half_off", "trail_atr", "trail_swing"}
 EXITS = {"time_exit", "time_in_trade", "signal_flip"}  # Step 4 "When to exit" (owner 21 Dec 2026)
 
@@ -1417,7 +1523,7 @@ def trade(D: Day) -> dict | None:
     at_ = st_["at"]
     if at_ == "signal_candle":
         stop = None if sig is None else (sig[2] if sg == 1 else sig[1])
-    elif at_ in ("swing", "line"):  # line: the trend line's price at the start
+    elif at_ in ("swing", "line"):  # line: the trend line's or the level's price at the start
         stop = next((o[at_] for o in reversed(list(D.out.values())) if o.get(at_) is not None), None)
     elif at_ == "points":
         stop = px - sg * float(st_["points"])
@@ -1507,7 +1613,7 @@ def trade(D: Day) -> dict | None:
             "skipped": False}
 
 
-EVENT_BLOCKS = ("candle", "break", "sweep", "structure_shift", "fvg", "ema", "candle_pair", "rsi", "trend_line")
+EVENT_BLOCKS = ("candle", "break", "sweep", "structure_shift", "fvg", "ema", "candle_pair", "rsi", "trend_line", "level")
 
 
 def on_tf(ir: dict, tf: str) -> dict:
@@ -1893,7 +1999,7 @@ def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str
                 continue
             text += ("; " if text else "") + (f"{m['name']} {m['high']:g}" if m["high"] == m["low"] else f"{m['name']}{when}: high {m['high']:g}, low {m['low']:g}")
         if o.get("level_name"):
-            text += ("; " if text else "") + f"at {'' if o['level_name'].startswith(("today's", 'this ')) else 'the '}{o['level_name']}"
+            text += ("; " if text else "") + f"at {_the(o['level_name'])}"
         if o.get("direction"):
             text += f" → {'up' if o['direction'] == 1 else 'down'}"
         said = (words or {}).get(s["id"])
@@ -1903,6 +2009,7 @@ def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str
         out["steps"].append({"ms": at, "tf": _tf_name(tfm), "step": _label(s["block"]), "text": text.strip()})
     _indicator_story(out, D, done, first, until)
     _trend_line_story(out, D, done, px)
+    _level_story(out, D, done, until, px)
     from bots.tradegenome_sentinel.strategies import levels as _levels
     named = {v.partition(".")[0] for b in [*ir["setup"], ir["entry"], ir["stop"], ir["target"]]
              for v in (b.get("params") or {}).values() if isinstance(v, str) and v.startswith("lvl:")}
@@ -1987,6 +2094,9 @@ def _ind_words(D: Day, b: dict, at: int) -> str | None:
     if blk == "atr_level":
         a = atr(D.f, at, tf, D.tz, int(p.get("period", 14)), hours_of(D.ir))
         return None if a is None else f"ATR {p.get('period', 14)} {_n(a)}"
+    if blk == "level":
+        o = D.out.get(b.get("id")) or {}
+        return None if "level_event" not in o else f"close {_n(o['candle'][3])} {_rel(o['candle'][3], o['line'])} the level {_n(o['line'])}"
     if blk in LIB_CHECKS:
         r = _at(D, _lib_day(D, blk, p, tf), at, tf)
         if not r or r[2] is None:
@@ -2092,6 +2202,58 @@ def _indicator_story(out: dict, D: Day, done: list, first: int, until: int) -> N
     out.setdefault("charts", []).extend(c for c in panels.values() if all(x["points"] for x in c["series"]))
 
 
+def _the(level: str) -> str:
+    """A level's name in a sentence: "the previous trading day's high", "today's open"."""
+    return level if level.startswith(("today's", "this ")) else f"the {level}"
+
+
+def _start_candle(out: dict, step: dict, c: tuple, ms: int, tf: int, buy: bool, kind: str, word: str, at: str, px) -> None:
+    """The candle a price action start was decided on: its step sits on it and it is outlined with what it did."""
+    step.update(at=ms, price=float(c[3]), pos="below" if buy else "above", phase="setup")
+    out["candles"].append({"ms": ms, "tf_ms": tf * MIN, "kind": kind, "high": c[1], "low": c[2], "label": f"{'Buy' if buy else 'Sell'}: {word}",
+                           "tip": f"closed {px(c[3])}, {at}"})
+
+
+# owner 24 Dec 2026: several lines on one chart each have their own colour (the design tokens of trendlines.js)
+LEVEL_COLORS = ("chart-orange", "chart-sky", "chart-pink", "chart-teal", "chart-violet", "up", "dn", "ink")
+
+
+def _level_story(out: dict, D: Day, done: list, until: int, px) -> None:
+    """The levels a "level" start watched: each ticked one that was known by the start as a named line of its own colour,
+    from when it was known; the one that started the trade is solid. Then the touch or the break before the start as a
+    numbered step, and the start candle outlined."""
+    for (s, at), step in zip(done, list(out["steps"])):
+        e = (D.out.get(s["id"]) or {}).get("level_event")
+        if s["block"] != "level" or not e:
+            continue
+        tf = _tf_of(D, s)
+        rows, found, _ = _level_day(D, s, tf)
+        i, since, y, name, buy = e["i"], e["since"], e["price"], found[e["level"]]["name"], e["side"] == 1
+        used = found[e["level"]]
+        show, seen = [used], {(used["name"], used["price"])}
+        for lv in found:
+            if lv["from_ms"] < at and not lv["item"].startswith("round:") and (lv["name"], lv["price"]) not in seen:
+                show.append(lv)
+                seen.add((lv["name"], lv["price"]))
+        for n, lv in enumerate(show):
+            label = f"{lv['name'][0].upper()}{lv['name'][1:]}" + ("" if lv["item"].startswith("round:") else f" {px(lv['price'])}")
+            out["lines"].append({"kind": "level", "points": [[lv["from_ms"], lv["price"]], [until, lv["price"]]], "show_ms": lv["from_ms"], "label": label,
+                                 "tip": label, "color": LEVEL_COLORS[n % len(LEVEL_COLORS)], "dash": lv is not used})
+        if since < i and e["kind"] != "sweep":
+            t0, over = rows[since][0], used["side"] == 1
+            if e["kind"] == "bounce":
+                out["steps"].append({"ms": t0 + tf * MIN - MIN, "at": t0, "tf": out["tf"], "step": "Level touched", "phase": "setup", "price": y, "pos": "above" if over else "below",
+                                     "text": f"price reached {_the(name)} at {px(y)}", "now": "Setup. Price is at the level. Waiting for a candle to close away from it."})
+            else:
+                out["steps"].append({"ms": t0 + tf * MIN - MIN, "at": t0, "tf": out["tf"], "step": "Level broken", "phase": "setup", "price": y, "pos": "above" if over else "below",
+                                     "text": f"a candle closed {'above' if over else 'below'} {_the(name)} at {px(y)}",
+                                     "now": "Setup. The level is broken. Waiting for " + ("price to come back to it and hold." if e["kind"] == "retest" else "a second close past it.")})
+        out["frame"]["from_ms"] = min(out["frame"]["from_ms"], rows[since][0] - 2 * 3600_000)
+        kind, word = {"break": ("break", f"closed {'above' if buy else 'below'}"), "retest": ("return", "came back, held"),
+                      "sweep": ("confirm", f"closed back {'above' if buy else 'below'}"), "bounce": ("confirm", "turned away")}[e["kind"]]
+        _start_candle(out, step, rows[i][1], rows[i][0], tf, buy, kind, word, f"the level at {px(y)}", px)
+
+
 LINE_DAYS = 8  # a story shows at most this much of a trend line's past (its candles are sent minute by minute)
 
 
@@ -2130,11 +2292,8 @@ def _trend_line_story(out: dict, D: Day, done: list, px) -> None:
         path = [[times[k], round(structure.line_at(ln, k), 4)] for k in range(old, i + 1)]
         out["lines"].append({"kind": "trend", "points": [path[0], path[-1]], "path": path, "show_ms": times[ln["known"]] + tf * MIN,
                              "label": f"{name.capitalize()} trend line", "tip": f"{name} trend line over {len(touches)} swing {where}, {px(e['price'])} at the start"})
-        c = D.out[s["id"]]["candle"]
-        step.update(at=times[i], price=float(c[3]), pos="below" if buy else "above", phase="setup")
-        kind, word = {"break": ("break", "closed across"), "retest": ("return", "came back, held"), "bounce": ("confirm", "touched, held")}[e["kind"]]
-        out["candles"].append({"ms": times[i], "tf_ms": tf * MIN, "kind": kind, "high": c[1], "low": c[2], "label": f"{'Buy' if buy else 'Sell'}: {word}",
-                               "tip": f"closed {px(c[3])}, the line at {px(e['price'])}"})
+        _start_candle(out, step, D.out[s["id"]]["candle"], times[i], tf, buy, *{"break": ("break", "closed across"),
+                      "retest": ("return", "came back, held"), "bounce": ("confirm", "touched, held")}[e["kind"]], f"the line at {px(e['price'])}", px)
         out["frame"]["from_ms"] = min(out["frame"]["from_ms"], times[old])
 
 

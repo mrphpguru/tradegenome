@@ -188,6 +188,45 @@ execFileSync("php", ["artisan", "strategy:test-runs", "finish", lid, `${tmp}/res
 check(await sees("Your backtest result"), "Trend line: the result shows by itself");
 await step('button:has-text("Send to paper trading")');
 check(await sees("On paper"), "Trend line: sent to paper");
+// Level start (24 Dec, TODO LV-2, LV-3): the four ways, tapping levels, + More, the stop at the level, save, open again
+async function buildLevel() {
+  await page.goto(`${base}/admin/system/strategy-builder`);
+  for (const sel of ['button:has-text("Crypto")', 'button:has-text("Start building")', '.tg-st-tile:has-text("Price action")', 'button.tg-st-pill:text-is("Level")']) await step(sel);
+  check(await sees("closes above a level, to buy; or closes below a level, to sell"), "Level: the start reads as a sentence");
+  for (const [v, w] of [["retest", "Buy: came back, held"], ["bounce", "Sell: turned away"], ["sweep", "Sell: closed back below"]]) {
+    await pick("#p-ir-setup-0-params-what", v);
+    check(await sees(w), `Level: ${v} has its own picture`);
+  }
+  await step('.tg-st-levels button:has-text("Asian / Tokyo"):visible');
+  check(await sees("today's Asian / Tokyo high and low"), "Level: a tapped session joins the sentence");
+  const more = page.locator('.tg-st-levels', { hasText: "Earlier high and low" });
+  await more.locator('button:has-text("+ More")').click();
+  await more.locator('button:has-text("Previous New York"):visible').first().click();
+  await page.waitForLoadState("networkidle");
+  check(await sees("the previous New York's high and low"), "Level: one behind + More can be tapped");
+  await more.locator('button:has-text("✓ Previous New York")').first().click();
+  await page.waitForLoadState("networkidle");
+  await page.waitForFunction(() => !document.body.innerText.includes("the previous New York's high and low"));
+  await shot("level-start");
+  for (const sel of ['button:has-text("Next: which way")', '.tg-st-tile:has-text("With the signal")', 'button:has-text("Next: how much")',
+    'button:has-text("Next: when to exit")']) await step(sel);
+  await pick("#p-ir-stop-params-at", "line");
+  check(await sees("the level, at least 1 ATR from entry"), "Level: the stop can sit at the level, at least 1 ATR away");
+  await shot("level-exit");
+  await step('button:has-text("Next: check it")');
+  await page.fill("#rv-name", "Gold false break of a level");
+  await page.locator("#rv-name").blur();
+  await page.waitForLoadState("networkidle");
+}
+await buildLevel();
+check(await sees("Every part is ready."), "Level: Step 6 is ready");
+await shot("level-check");
+await step('button:has-text("Save and backtest")');
+check(await sees("Saved ✓"), "Level: Saved ✓ and testing");
+check(count() === "5,5", `Level: one more draft and run (${count()})`);
+await buildLevel();
+check(await sees("Saved ✓"), "Level opened again: the page knows it is saved");
+check(count() === "5,5", `Level: still five drafts and runs (${count()})`);
 for (const m of ["NSE", "MCX"]) {  // the same card on the India builders
   await page.goto(`${base}/admin/system/strategy-builder`);
   for (const sel of m === "NSE" ? ['button:has-text("NSE")', 'button.tg-bpick:has-text("Options")', 'button:has-text("Start building")', 'button.tg-bpick:has-text("Short straddle")']
@@ -195,9 +234,11 @@ for (const m of ["NSE", "MCX"]) {  // the same card on the India builders
   await step('button:has-text("Next: when to open it")');
   await step('.tg-st-tile:has-text("Price action")');
   check(await sees("closes across a trend line"), `${m}: the trend line start works here too`);
+  await step('button.tg-st-pill:text-is("Level")');
+  check(await sees("Which levels count?", "closes above a level, to buy"), `${m}: the level start works here too`);
   await shot(m.toLowerCase());
   for (const sel of ['button:has-text("Next: when to exit")', 'button:has-text("Next: your trade")']) await step(sel);
-  check(await sees("Every part is ready."), `${m}: a trend line rule is ready to test`);
+  check(await sees("Every part is ready."), `${m}: a level rule is ready to test`);
 }
 
 const oh = await page.goto(`${base}/admin/option-history`);
