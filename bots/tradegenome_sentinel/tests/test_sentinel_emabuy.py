@@ -168,3 +168,19 @@ def test_registry_and_baseline_agree():
     b = tracker.baseline(st, "xau")
     assert b["version"] == st["version"] == emabuy.VERSION and b["stats"]["trades"] == len(b["trades"])
     assert all(t["side"] == "long" for t in b["trades"])
+
+
+def test_the_library_comparison_runs_own_and_library_maths_and_leaves_the_live_module_as_it_was():
+    """Plan step 4 (owner 24 Dec 2026): EMA buy moves onto the library only after a trade-for-trade comparison and the
+    owner's yes. The read-only harness runs the strategy as it is, with the library EMA, and with library EMA + ATR."""
+    from bots.tradegenome_sentinel.strategies import live_diff
+    m = minutes_of(setup_rows() + [("101.5", "103", "101", "102.8"), ("102.8", "106.5", "102.5", "106.2"), ("106.2", "108", "105.5", "107.8"),
+                                    ("107.8", "109", "107", "108.5"), ("108.5", "108.6", "104", "104.5"), ("104.5", "104.6", "103", "103.2")])
+    own_ema, own_scan = emabuy.ema, emabuy.scan
+    runs = {n: live_diff._run(emabuy, p, m, emabuy.DEFAULTS, 5) for n, p in live_diff._variants(emabuy, emabuy.LENGTH, emabuy.ATR_N)}
+    assert emabuy.ema is own_ema and emabuy.scan is own_scan  # patched only inside each run
+    own = [x for x in emabuy.past(m, emabuy.DEFAULTS, 5)["setups"] if not x["skipped"] and x["status"] in ("win", "loss")]
+    assert runs["own"] == own and len(own) == 1
+    c = live_diff.compare(runs["own"], runs["own"])
+    assert c["same"] == len(own) and c["only_own"] == [] and c["only_this"] == []
+    assert set(runs) == {"own", "lib_ema", "lib_all"}
