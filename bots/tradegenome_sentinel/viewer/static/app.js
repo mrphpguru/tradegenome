@@ -352,7 +352,7 @@ function render() {
   acctLines();
   alertMarkLines();
   storyLines();
-  S.coachSegs = null; if (trading && !S.clear) coachLines();
+  S.coachSegs = null; if (trading) coachLines();
   if (storyOn) {
     for (const l of S.lines) candles.removePriceLine(l);
     S.lines = []; S.lineTips = [];
@@ -392,7 +392,7 @@ function render() {
   }
   if (locBar) marks.push({ time: locBar.t + IST, position: "aboveBar", color: PAL.k("accent"), shape: "square",
     text: { source: "SOURCE", containing: "CONTAINS 1M SOURCE", event: "EVENT", inferred: "INFERRED" }[loc.kind] });
-  if (!trading && !S.clear) marks.push(...execMarkers(barAt));
+  if (!trading) marks.push(...execMarkers(barAt));
   marks.push(...ezMarkers(barAt, trading));
   if (!trading) marks.push(...zoneMarkers(barAt));
   marks.push(...jnMarkers(barAt));
@@ -788,16 +788,17 @@ function renderCoach() {
 function coachLines() {
   S.coachSegs = null;
   if (!coachOn() || !S.coach) return;
+  const coach = S.clear ? { cards: (S.coach.cards || []).filter((c) => c.setup.stage === "open") } : S.coach;  // cleared: a running trade only
   const shown = S.al.mark && !S.al.mark.pending ? (S.al.mark.levels || []).map(Number) : [];  // an alert's own named line wins
   // owner 1 Dec (doc 102): the coach's levels start at the setup's candle (its entry candle once in the trade) and are named
   // on the line with the strategy; only the axis label stays on the price scale. No candle known: the old full-width line.
-  const top = COACH.top(S.coach), su = top && top.setup, from = su && su.at_ms ? Math.floor(su.at_ms / 1000) : null;
-  const lines = COACH.lines(S.coach).filter((x) => !shown.includes(x.price));
+  const top = COACH.top(coach), su = top && top.setup, from = su && su.at_ms ? Math.floor(su.at_ms / 1000) : null;
+  const lines = COACH.lines(coach).filter((x) => !shown.includes(x.price));
   if (from != null && lines.length) S.coachSegs = { from, lines, name: su.name, side: su.side, open: su.stage === "open" };
   for (const l of lines) {
-    S.lines.push(candles.createPriceLine({ price: l.price, color: TH.c(l.color), lineWidth: 1, lineStyle: l.style, axisLabelVisible: true,
+    S.lines.push(candles.createPriceLine({ price: l.price, color: l.color, lineWidth: 1, lineStyle: l.style, axisLabelVisible: true,
       lineVisible: from == null, title: from == null ? l.title : "" }));
-    S.lineTips.push({ price: l.price, tip: `${l.title} ${l.price.toFixed(DP)} (decision coach, ${COACH.top(S.coach).setup.name})` });
+    S.lineTips.push({ price: l.price, tip: `${l.title} ${l.price.toFixed(DP)} (decision coach, ${su.name})` });
   }
 }
 
@@ -1404,7 +1405,7 @@ function regverText() {
 
 // Chart markers for the selected entry / exit timeframes' breaks and failed breaks (only on that timeframe's chart).
 function execMarkers(barAt) {
-  if (!EX || !S.exec || !S.day.mtf || S.day.mtf.status !== "ready" || ![S.exec.entry, S.exec.exit].includes(S.tf)) return [];
+  if (S.clear || !EX || !S.exec || !S.day.mtf || S.day.mtf.status !== "ready" || ![S.exec.entry, S.exec.exit].includes(S.tf)) return [];
   const sel = { ...S.exec, context: false };
   const out = [];
   for (const e of ExecSel.events(S.day.mtf, S.tf, S.asOf, sel).concat(
@@ -3169,7 +3170,7 @@ function alertMarkLines() {
     if (own.includes(+p)) return;
     const name = (m.names || [])[i] || "";
     // owner 1 Dec: a level that belongs to a setup starts at that setup's candle (drawMarkSegments); only its axis label here
-    S.lines.push(candles.createPriceLine({ price: +p, color: TH.c(MARK_COLOR[name] || PAL.k("chart-yellow")), lineWidth: 2, lineStyle: name === "Entry" ? 0 : 2,
+    S.lines.push(candles.createPriceLine({ price: +p, color: MARK_COLOR[name] || PAL.k("chart-yellow"), lineWidth: 2, lineStyle: name === "Entry" ? 0 : 2,
       axisLabelVisible: true, lineVisible: m.from == null, title: m.from == null ? (name || "🔔 alert") : "" }));
   });
 }
@@ -3185,14 +3186,14 @@ function drawCoachSegments(ctx, X, right) {
   for (const l of c.lines) {
     const y = candles.priceToCoordinate(l.price);
     if (y === null) continue;
-    ctx.strokeStyle = TH.c(l.color); ctx.lineWidth = l.title === "coach entry" ? 2 : 1.5; ctx.setLineDash(l.title === "coach entry" ? [] : [5, 4]);
+    ctx.strokeStyle = l.color; ctx.lineWidth = l.title === "coach entry" ? 2 : 1.5; ctx.setLineDash(l.title === "coach entry" ? [] : [5, 4]);
     ctx.beginPath(); ctx.moveTo(a, y); ctx.lineTo(z, y); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = TH.c(l.color);
+    ctx.fillStyle = l.color;
     const off = a0 === null || a0 < 0, lx = Math.max(a, 0) + 3;  // its candle is off the left edge: say where it starts
     ctx.fillText(`${l.title === "coach entry" ? `${c.name} ${c.side === "short" ? "SELL" : "BUY"} · ` : ""}${word[l.title] || l.title} ${l.price.toFixed(DP)}` +
       (off && l.title === "coach entry" ? ` · ← from ${fmt(c.from).slice(11, 16)}` : ""), lx, y - 12);
   }
-  if (a0 !== null) { ctx.strokeStyle = TH.c(c.lines[0].color); ctx.lineWidth = 1; ctx.setLineDash([2, 3]);  // the candle it starts from
+  if (a0 !== null) { ctx.strokeStyle = c.lines[0].color; ctx.lineWidth = 1; ctx.setLineDash([2, 3]);  // the candle it starts from
     const ys = c.lines.map((l) => candles.priceToCoordinate(l.price)).filter((y) => y !== null);
     if (ys.length > 1) { ctx.beginPath(); ctx.moveTo(a, Math.min(...ys)); ctx.lineTo(a, Math.max(...ys)); ctx.stroke(); }
     ctx.setLineDash([]); }
@@ -3208,9 +3209,9 @@ function drawMarkSegments(ctx, X, right) {
     const name = (m.names || [])[i] || "", y = candles.priceToCoordinate(+p);
     if (y === null) return;
     const a = a0 === null ? 0 : a0, pend = name === "Pending limit";
-    ctx.strokeStyle = TH.c(MARK_COLOR[name] || PAL.k("chart-yellow")); ctx.lineWidth = 2; ctx.setLineDash(name === "Entry" ? [] : pend ? [8, 5] : [5, 4]);
+    ctx.strokeStyle = MARK_COLOR[name] || PAL.k("chart-yellow"); ctx.lineWidth = 2; ctx.setLineDash(name === "Entry" ? [] : pend ? [8, 5] : [5, 4]);
     ctx.beginPath(); ctx.moveTo(a, y); ctx.lineTo(z0 !== null ? z0 : right === null ? a + 2000 : right, y); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = TH.c(MARK_COLOR[name] || PAL.k("chart-yellow"));
+    ctx.fillStyle = MARK_COLOR[name] || PAL.k("chart-yellow");
     ctx.fillText(pend ? `PENDING LIMIT ${p}` : name === "Entry" ? `ENTERED ${p}` : `${name} ${p}`, a + 3, y - 12);
   });
 }
@@ -3542,8 +3543,14 @@ const e5Shown = () => (S.e5p.data ? S.e5p.data.setups : []);
 // Trading view shows only what can still happen: a setup still forming, or a signal trade still waiting / open. Failed
 // and finished setups stay in Analysis view. A picked setup (its 🔔 alert shown from Telegram or the alerts list, or
 // clicked in a strategy list) is always drawn, so every message still lands on its marks.
+// A strategy's trade that is running at the clock, paper or live: a cleared chart keeps its entry, stop and target.
+function strategyTradeOpen(x) {
+  return x.entry != null && !x.skipped && !["waiting", "skip", "void"].includes(x.status) && x.entry_ms / 1000 <= S.asOf
+    && !(x.exit_ms && x.exit_ms / 1000 <= S.asOf);
+}
+
 function setupOnChart(x, selMs) {
-  if (S.clear) return selMs != null && x.entry_ms === selMs;
+  if (S.clear) return (selMs != null && x.entry_ms === selMs) || strategyTradeOpen(x);
   if (!(TVOK && S.view === "trading")) return true;
   if (selMs != null && x.entry_ms === selMs) return true;
   const m = S.al.mark;
@@ -3616,9 +3623,11 @@ function e5Marks(barAt) {
     };
     const story = e5Story(x), tip = (label) => (story.find((s) => s[1] === label) || [])[2] || "";
     const side = sh ? "aboveBar" : "belowBar", far = sh ? "belowBar" : "aboveBar";
-    add(x.gap.ms, side, PAL.k("hold"), "circle", "G", tip("Gap"));
-    add(x.ret.ms, far, PAL.k("chart-violet"), "circle", `R ${x.share}%`, tip("Return"));
-    add(x.conf.ms, far, PAL.k("chart-sky"), "circle", "C", tip("Confirm"));
+    if (sel || !S.clear) {
+      add(x.gap.ms, side, PAL.k("hold"), "circle", "G", tip("Gap"));
+      add(x.ret.ms, far, PAL.k("chart-violet"), "circle", `R ${x.share}%`, tip("Return"));
+      add(x.conf.ms, far, PAL.k("chart-sky"), "circle", "C", tip("Confirm"));
+    }
     if (x.entry != null) add(x.entry_ms, side, sh ? PAL.k("dn") : PAL.k("up"), sh ? "arrowDown" : "arrowUp",
       `${x.skipped ? "skip " : ""}${e5Side(x)} ${(+x.entry).toFixed(DP)}`, tip(e5Side(x)));
     if (x.exit_ms && x.status !== "void") add(x.exit_ms, x.status === "win" ? far : side, x.status === "win" ? PAL.k("up") : PAL.k("dn"), "square",
@@ -3650,7 +3659,7 @@ function drawE5Boxes(ctx, X, right, paneW, paneH) {
   for (const x of e5Shown().filter((r) => setupOnChart(r, S.e5p.sel))) {
     const sel = S.e5p.sel === x.entry_ms, gy = candles.priceToCoordinate(+x.gap_level);
     const ga = X(x.gap.ms / 1000), gb = X(x.ret.ms / 1000);
-    if (gy !== null && ga !== null && gb !== null && x.gap.ms / 1000 <= S.asOf) {
+    if ((sel || !S.clear) && gy !== null && ga !== null && gb !== null && x.gap.ms / 1000 <= S.asOf) {
       ctx.strokeStyle = PAL.a("hold", sel ? 0.9 : 0.45); ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
       ctx.beginPath(); ctx.moveTo(ga, gy + 0.5); ctx.lineTo(Math.max(gb, ga + 4), gy + 0.5); ctx.stroke(); ctx.setLineDash([]);
     }
@@ -3865,7 +3874,7 @@ function ebMarks(barAt) {
       if (b) out.push({ time: b.t + IST, position, color: dim ? PAL.k("ink-3") : color, shape, text, tip: `EMA buy ${e5Day(x.entry_ms)}: ${tip}` });
     };
     const story = ebStory(x), tip = (label) => (story.find((s) => s[1] === label) || [])[2] || "";
-    if (sel || x.status !== "skip") {
+    if (sel || (x.status !== "skip" && !S.clear)) {
       add(x.gap.ms, "belowBar", PAL.k("hold"), "circle", "G", tip("Gap"));
       add(x.ret.ms, "aboveBar", PAL.k("chart-violet"), "circle", `R ${x.share}%`, tip("Return"));
       add(x.conf.ms, "aboveBar", PAL.k("chart-sky"), "circle", "C", tip("Confirm"));
@@ -4059,7 +4068,7 @@ function saveChartImage() {
   const shot = chart.takeScreenshot(), out = document.createElement("canvas");
   out.width = shot.width; out.height = shot.height;
   const g = out.getContext("2d");
-  g.fillStyle = TH.c(PAL.k("s1")); g.fillRect(0, 0, out.width, out.height);
+  g.fillStyle = PAL.k("s1"); g.fillRect(0, 0, out.width, out.height);
   for (const id of ["sessbg", "zonebg"]) { const c = $(id); if (c && c.width) g.drawImage(c, 0, 0, out.width, out.height * c.height / shot.height); }
   g.drawImage(shot, 0, 0);
   for (const id of ["sessfg", "drawfg"]) { const c = $(id); if (c && c.width) g.drawImage(c, 0, 0, out.width, out.height * c.height / shot.height); }
@@ -4775,8 +4784,8 @@ function sessionStatus(clock) {
 }
 
 // ---- "Clear all" (owner 24 Dec 2026: "under gear icon I also want clear all, it will give me clear chart"): one tap takes
-// every drawing off this market's chart. Candles, the price scale, the trader's own drawings and an open position with
-// its orders, SL and TP stay. Something ticked or picked afterwards is drawn as usual. Kept until Undo.
+// every drawing off this market's chart. Candles, the price scale, the trader's own drawings, an open position with its
+// orders, SL and TP, and a strategy's running trade (entry, stop, target) stay. Something ticked or picked afterwards is drawn as usual. Kept until Undo.
 function clearChart() {
   const st = S.style, off = (xs) => xs.map((c) => ({ ...c, on: false }));
   const lv = st && st.lv ? Object.fromEntries(Object.entries(st.lv).map(([k, v]) => [k, v === true ? false : v])) : null;

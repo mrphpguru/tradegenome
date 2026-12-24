@@ -1062,3 +1062,7 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Hides every line, box, marker, indicator, session and the volume of this market's chart; it deletes nothing. Candles, the price scale, own drawings and an open position with its orders, SL and TP stay. Story view is not touched.
   - It is kept per market over a reload. Ticking something shows just that; **↩ Undo clear** brings back the settings from before.
   - Checked at 360 / 400 px and 1366 px, light and dark. Goes live with `git pull` + page reload (no restart).
+- 24 Dec 2026 (T40 check of "Clear all"): a cleared chart now keeps a strategy's running trade too, paper or live: its entry mark, stop and target (Analysis and Trading view). Finished trades, skipped and waiting setups and the G / R / C marks stay cleared.
+  - Checked in a browser: a line drawn with the pen survives clear, reload and undo unchanged.
+  - Fixed on the way: in light mode the entry line and label of a running trade (and of a shown alert) were near white, and a saved chart picture had a dark background, because the theme colour was flipped twice.
+  - Static files only: `git pull` + page reload.
