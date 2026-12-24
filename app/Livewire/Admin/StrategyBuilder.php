@@ -944,8 +944,8 @@ class StrategyBuilder extends Component
 
     public const INDICATOR_STARTS = ['ema', 'rsi', 'ema_cross', 'macd_cross', 'supertrend_flip', 'bands_break'];
 
-    /** Price action starts (owner 24 Dec 2026): the Mark Library's trend lines and levels; structure, zones, candles follow. */
-    public const PRICE_STARTS = ['trend_line', 'level'];
+    /** Price action starts (owner 24 Dec 2026): the Mark Library's trend lines, levels and market structure; zones, candles follow. */
+    public const PRICE_STARTS = ['trend_line', 'level', 'structure'];
 
     /** Stops at a price the market made, so they can sit very close to the entry: they get a smallest distance (min_atr). */
     public const PRICE_STOPS = ['line', 'swing'];
@@ -1786,7 +1786,7 @@ class StrategyBuilder extends Component
             $ir['stop']['params'] = self::atrStop();  // an At-a-time start has no signal candle: the stop sits an ATR away instead
         }
         if (($ir['stop']['params']['at'] ?? null) === 'line' && ! self::makes($ir, 'line')) {
-            $ir['stop']['params'] = self::atrStop();  // the trend line or level start was changed for another one
+            $ir['stop']['params'] = self::atrStop();  // the price action start was changed for another one
         }
         if (! in_array($ir['stop']['params']['at'] ?? null, self::PRICE_STOPS, true)) {
             unset($ir['stop']['params']['min_atr']);

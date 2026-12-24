@@ -21,7 +21,7 @@
         'candle' => ['Candle', 'Green / red', ['candle_colour'], ['Big body', 'Inside bar']],
         'options' => ['Options & VIX', 'India VIX, ATM IV, PCR, OI', [], ['India VIX', 'ATM IV', 'PCR', 'OI']],
         'day' => ['Day', 'Between times'.($hasOptions ? ', expiry day' : ''), array_values(array_filter(['time_between', $hasOptions ? 'expiry_day' : null])), ['Monday only', 'Gap up / down']],
-        'trend' => ['Trend', 'Trend line direction, fast EMA over slow EMA', ['trend_line_side', 'ema_pair'], ['Higher highs', '1D bias up / down']],
+        'trend' => ['Trend', 'Up or down by highs and lows, trend line direction, fast EMA over slow EMA', ['structure_side', 'trend_line_side', 'ema_pair'], ['1D bias up / down']],
     ];
     $sideTag = ['long' => '▲ Buy if', 'short' => '▼ Sell if', 'any' => 'Trade if'];
     $story = $trigger ?? ['start' => '', 'ways' => [], 'neither' => '', 'guard' => ''];
@@ -81,7 +81,7 @@
             <button type="button" class="tg-st-tile" aria-pressed="{{ $startIs === 'indicator' ? 'true' : 'false' }}" wire:click="startKind('indicator')"
                 @if ($startIs === 'custom') wire:confirm="Your steps are replaced by one indicator start. Go on?" @endif><b>Indicator</b>{{ $crypto ? 'Price meets a line (EMA, RSI), or MACD, Supertrend, Bollinger bands' : 'EMA, RSI, MACD, Supertrend, Bollinger' }}</button>
             <button type="button" class="tg-st-tile" aria-pressed="{{ $startIs === 'price' ? 'true' : 'false' }}" wire:click="startKind('price')"
-                @if ($startIs === 'custom') wire:confirm="Your steps are replaced by one price action start. Go on?" @endif><b>Price action</b>Trend lines and levels: break, comes back, false break, bounce</button>
+                @if ($startIs === 'custom') wire:confirm="Your steps are replaced by one price action start. Go on?" @endif><b>Price action</b>Trend lines, levels and market structure</button>
             @unless ($crypto)<button type="button" class="tg-st-tile" disabled><b>Options &amp; VIX</b>VIX, IV, PCR, OI · soon</button>@endunless
         </div>
         @if ($startIs === 'time')
@@ -221,7 +221,7 @@
             <h2 id="wy1">Which way?</h2>
             <p class="tg-st-help">At the start, which way does the trade go?</p>
             <div class="tg-st-tiles" role="group" aria-label="Which way">
-                <button type="button" class="tg-st-tile" aria-pressed="{{ $wayIs === 'signal' ? 'true' : 'false' }}" wire:click="setWay('signal')" @disabled(! $canSignal)><b>With the signal</b>{{ $canSignal ? ($startIs === 'price' ? 'Buy or sell as the trend line says' : 'Buy when it crosses up, sell when it crosses down') : 'A clock time has no up or down: pick one below' }}</button>
+                <button type="button" class="tg-st-tile" aria-pressed="{{ $wayIs === 'signal' ? 'true' : 'false' }}" wire:click="setWay('signal')" @disabled(! $canSignal)><b>With the signal</b>{{ $canSignal ? ($startIs === 'price' ? 'Buy or sell as the '.lcfirst($blocks[$ir['setup'][0]['block']]['label']).' says' : 'Buy when it crosses up, sell when it crosses down') : 'A clock time has no up or down: pick one below' }}</button>
                 <button type="button" class="tg-st-tile" aria-pressed="{{ $wayIs === 'long' ? 'true' : 'false' }}" wire:click="setWay('long')"><b>Buy only</b>{{ $canSignal ? 'Up signals only' : 'Buy at every start' }}</button>
                 <button type="button" class="tg-st-tile" aria-pressed="{{ $wayIs === 'short' ? 'true' : 'false' }}" wire:click="setWay('short')"><b>Sell only</b>{{ $canSignal ? 'Down signals only' : 'Sell at every start' }}</button>
                 <button type="button" class="tg-st-tile" aria-pressed="{{ $wayIs === 'own' ? 'true' : 'false' }}" wire:click="setWay('own')"><b>My own checks</b>Buy if / Sell if boxes, AND and OR</button>

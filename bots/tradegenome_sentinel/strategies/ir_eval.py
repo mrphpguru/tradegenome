@@ -240,13 +240,33 @@ def _lib(block: str, p: dict) -> tuple[str, int, object]:
                 out[e["i"]]["events"].append(e)
             return out
         return "trendline", int(st["max_age"]), lines
+    if block in STRUCTURE:
+        from bots.tradegenome_sentinel.marks import structure
+        st = I.settings("market_structure")
+        size = int(p.get("swing", st["swing"]))
+
+        def shape(h, lo, c, b):
+            """As the trend lines: {"dir": the trend, "events": the structure events at the candle's close, "of": what the
+            story draws from}; a candle without an event shares one of three values."""
+            got = structure.structure_events([(t, *x) for t, x in b], size, near_atr=st["near_atr"], retest_bars=st["retest_bars"])
+            of = {"times": [t for t, _ in b], "swings": got["swings"], "swing": size, "high": h, "low": lo}
+            quiet = {d: {"dir": d, "events": [], "of": None} for d in (-1, 0, 1)}
+            out = [quiet[d] for d in got["direction"]]
+            for e in got["events"]:
+                if out[e["i"]]["of"] is None:
+                    out[e["i"]] = {"dir": got["direction"][e["i"]], "events": [], "of": of}
+                out[e["i"]]["events"].append(e)
+            return out
+        return "market_structure", int(st["warm_swings"]) * size, shape
     raise KeyError(block)
 
 
 TREND_LINE = ("trend_line", "trend_line_side")
+STRUCTURE = ("structure", "structure_side")
+FIRST_WAY = {"trend_line": "break", "structure": "continue"}  # a price action start's way when the rule names none
 LIB_CHECKS = ("macd_level", "supertrend_side", "adx_level", "bands_side", "price_vs_sma", "macd_cross", "supertrend_flip", "bands_break",
-              *TREND_LINE)
-LIB_TF = {"macd_level": "1h", "adx_level": "1h", "macd_cross": "1h", "trend_line_side": "1h"}
+              *TREND_LINE, *STRUCTURE)
+LIB_TF = {"macd_level": "1h", "adx_level": "1h", "macd_cross": "1h", "trend_line_side": "1h", "structure_side": "1h"}
 
 
 def lib_uses(ir: dict) -> list[tuple[int, int, str]]:
@@ -1044,7 +1064,8 @@ def b_lib_start(D: Day, s: dict) -> bool:
     Bollinger band. The side the line moves to is the direction (bands with fade: the other way). cross_up / cross_down:
     one side only; above / below: the first close on that side (no move needed). Checked like the EMA steps.
     trend_line (owner 24 Dec 2026): the chosen trend line event (break, retest, bounce) at that candle's close; its side is
-    the direction, `line` = the line's price there, `swing` = the far end of the move, both for a stop."""
+    the direction, `line` = the line's price there, `swing` = the far end of the move, both for a stop.
+    structure (owner 24 Dec 2026, ST-2): the same with the market structure events; `line` = the broken high or low."""
     p = s.get("params") or {}
     blk, cond = s["block"], p.get("condition", "cross_with_direction")
     tf = TF_MIN[p.get("tf") or LIB_TF.get(blk, "15m")]
@@ -1060,11 +1081,11 @@ def b_lib_start(D: Day, s: dict) -> bool:
         j = _closed_row(rows, None, at_, tf)
         if j is None or j < 1 or rows[j][2] is None or rows[j - 1][2] is None:
             continue
-        if blk == "trend_line":
+        if blk in FIRST_WAY:
             if checks != [D.t] and rows[j][0] != at_ - tf * MIN:
                 continue  # that candle is missing: the event of an older one is not told twice
             for e in rows[j][2]["events"]:
-                if e["kind"] != p.get("what", "break") or (D.dir is not None and D.ir.get("direction_from") != s["id"] and e["side"] != D.dir):
+                if e["kind"] != p.get("what", FIRST_WAY[blk]) or (D.dir is not None and D.ir.get("direction_from") != s["id"] and e["side"] != D.dir):
                     continue
                 if not D.set_dir(s, e["side"]):
                     continue
@@ -1264,6 +1285,12 @@ def c_trend_line_side(D: Day, p: dict) -> bool:
     return v is not None and v[1]["dir"] == _want(p["side"], D.dir)
 
 
+def c_structure_side(D: Day, p: dict) -> bool:
+    """The market is in an up trend (closes past its swing highs) or a down trend; neither right after a turn."""
+    v = _lib_value(D, "structure_side", p)
+    return v is not None and v[1]["dir"] == _want(p["side"], D.dir)
+
+
 def _closed_row(rows: list, idx: dict, at: int, tf: int) -> int | None:
     """The newest row (rows sorted by candle start) whose candle closed by `at`."""
     import bisect
@@ -1361,7 +1388,7 @@ def c_price_vs_level(D: Day, p: dict) -> bool:
 ONLY_IF = {"price_vs_ema": c_price_vs_ema, "ema_pair": c_ema_pair, "price_between_emas": c_price_between_emas, "rsi_level": c_rsi_level, "expiry_day": c_expiry_day,
            "atr_level": c_atr_level, "time_between": c_time_between, "price_vs_level": c_price_vs_level,
            "macd_level": c_macd_level, "supertrend_side": c_supertrend_side, "adx_level": c_adx_level, "bands_side": c_bands_side,
-           "price_vs_sma": c_price_vs_sma, "trend_line_side": c_trend_line_side}
+           "price_vs_sma": c_price_vs_sma, "trend_line_side": c_trend_line_side, "structure_side": c_structure_side}
 
 
 def candle_colour(D: Day, p: dict) -> bool:
@@ -1455,7 +1482,7 @@ def fixed_legs(ir: dict) -> bool:
 
 SETUP = {"ema_cross": b_ema_cross, "at_time": b_at_time, "candle_pair": b_candle_pair, "box": b_box, "marks": b_marks, "trend": b_trend, "pullback": b_pullback, "candle": b_candle, "break": b_break, "sweep": b_sweep,
          "structure_shift": b_structure_shift, "fvg": b_fvg, "ema": b_ema, "rsi": b_rsi,
-         "macd_cross": b_lib_start, "supertrend_flip": b_lib_start, "bands_break": b_lib_start, "trend_line": b_lib_start, "level": b_level}
+         "macd_cross": b_lib_start, "supertrend_flip": b_lib_start, "bands_break": b_lib_start, "trend_line": b_lib_start, "structure": b_lib_start, "level": b_level}
 MANAGE = {"breakeven", "half_off", "trail_atr", "trail_swing"}
 EXITS = {"time_exit", "time_in_trade", "signal_flip"}  # Step 4 "When to exit" (owner 21 Dec 2026)
 
@@ -1613,7 +1640,7 @@ def trade(D: Day) -> dict | None:
             "skipped": False}
 
 
-EVENT_BLOCKS = ("candle", "break", "sweep", "structure_shift", "fvg", "ema", "candle_pair", "rsi", "trend_line", "level")
+EVENT_BLOCKS = ("candle", "break", "sweep", "structure_shift", "fvg", "ema", "candle_pair", "rsi", "trend_line", "structure", "level")
 
 
 def on_tf(ir: dict, tf: str) -> dict:
@@ -2009,6 +2036,7 @@ def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str
         out["steps"].append({"ms": at, "tf": _tf_name(tfm), "step": _label(s["block"]), "text": text.strip()})
     _indicator_story(out, D, done, first, until)
     _trend_line_story(out, D, done, px)
+    _structure_story(out, D, done, px)
     _level_story(out, D, done, until, px)
     from bots.tradegenome_sentinel.strategies import levels as _levels
     named = {v.partition(".")[0] for b in [*ir["setup"], ir["entry"], ir["stop"], ir["target"]]
@@ -2111,6 +2139,11 @@ def _ind_words(D: Day, b: dict, at: int) -> str | None:
         if blk == "trend_line":
             e = next((x for x in v["events"] if x["kind"] == p.get("what", "break")), None)
             return None if e is None else f"close {_n(c)} {_rel(c, e['price'])} the trend line {_n(e['price'])} ({e['touches']} touches)"
+        if blk == "structure_side":
+            return {1: "the trend is up", -1: "the trend is down"}.get(v["dir"], "no clear trend") + f" on {_tf_words(tf)} candles"
+        if blk == "structure":
+            e = next((x for x in v["events"] if x["kind"] == p.get("what", FIRST_WAY[blk])), None)
+            return None if e is None else f"close {_n(c)} {_rel(c, e['price'])} the last {'high' if e['side'] == 1 else 'low'} {_n(e['price'])}"
         if blk == "adx_level":
             return f"ADX {v[2]:.1f}"
         if blk in ("bands_side", "bands_break"):
@@ -2295,6 +2328,48 @@ def _trend_line_story(out: dict, D: Day, done: list, px) -> None:
         _start_candle(out, step, D.out[s["id"]]["candle"], times[i], tf, buy, *{"break": ("break", "closed across"),
                       "retest": ("return", "came back, held"), "bounce": ("confirm", "touched, held")}[e["kind"]], f"the line at {px(e['price'])}", px)
         out["frame"]["from_ms"] = min(out["frame"]["from_ms"], times[old])
+
+
+def _structure_story(out: dict, D: Day, done: list, px) -> None:
+    """The market structure a trade started from (owner 24 Dec 2026, ST-4): the last highs and lows as numbered steps in
+    words (higher high, higher low ...), the high or low price closed past as a line from its own candle, the break a
+    comeback returned to, and the start candle outlined. A swing's step comes when its last candle has closed, so Play
+    never tells it early."""
+    for (s, at), step in zip(done, list(out["steps"])):
+        got = (D.out.get(s["id"]) or {}).get("event")
+        if s["block"] != "structure" or not got:
+            continue
+        e, of = got
+        times, tf, i, ref, side = of["times"], _tf_of(D, s), e["i"], e["ref"], e["side"]
+        back, buy, what = e["kind"].endswith("_back"), side == 1, "high" if side == 1 else "low"
+        broke = e["since"] if back else i
+        swings = sorted((k, q) for q in (1, -1) for k in of["swings"][q] if k + of["swing"] < broke and k <= ref)
+        said, last = [], {1: None, -1: None}
+        for k, q in swings[-12:]:
+            v = of["high" if q == 1 else "low"][k]
+            word = "high" if q == 1 else "low"
+            said.append((k, q, v, word.capitalize() if last[q] is None or v == last[q] else f"{'Higher' if v > last[q] else 'Lower'} {word}"))
+            last[q] = v
+        shown = [x for x in said if x[0] >= ref - 60][-4:]
+        for n, (k, q, v, name) in enumerate(shown):
+            known = times[min(k + of["swing"], i)] + tf * MIN
+            out["steps"].append({"ms": times[k], "at": times[k], "tf": out["tf"], "step": name, "phase": "forming" if n < len(shown) - 1 else "setup", "price": round(v, 4),
+                                 "pos": "above" if q == 1 else "below", "text": f"{px(v)}; known at {_hm(known, IST)} IST, {of['swing']} candles later",
+                                 "now": f"Setup. The last {what} is {px(v)}. Waiting for a candle to close past it." if n == len(shown) - 1 else f"Watching. {name} at {px(v)}."})
+        if back:
+            out["steps"].append({"ms": times[broke] + tf * MIN - MIN, "at": times[broke], "tf": out["tf"], "step": f"Last {what} broken", "phase": "setup", "price": round(e["price"], 4),
+                                 "pos": "above" if buy else "below", "text": f"a candle closed {'above' if buy else 'below'} the last {what} at {px(e['price'])}",
+                                 "now": f"Setup. The last {what} is broken. Waiting for price to come back to it and hold."})
+        way, was = ("up", "down") if buy else ("down", "up")
+        told = f"the {was} trend turns" if e["kind"].startswith("turn") else {"turn": f"the second close after the turn: the {way} trend is confirmed",
+                                                                           "failed_turn": f"the turn before it did not hold: the {way} trend goes on"}.get(e["after"], f"the {way} trend goes on")
+        step["text"] += f"; {told}"
+        label = f"Last {what} {px(e['price'])}"
+        out["lines"].append({"kind": "level", "points": [[times[ref], e["price"]], [times[i] + tf * MIN, e["price"]]], "show_ms": times[min(ref + of["swing"], i)] + tf * MIN,
+                             "label": label, "tip": label, "color": LEVEL_COLORS[0], "dash": False})
+        _start_candle(out, step, D.out[s["id"]]["candle"], times[i], tf, buy, "return" if back else "break",
+                      "came back, held" if back else f"closed {'above' if buy else 'below'} the last {what}", f"the last {what} at {px(e['price'])}", px)
+        out["frame"]["from_ms"] = min([out["frame"]["from_ms"], times[ref] - 2 * tf * MIN] + [times[x[0]] for x in shown])
 
 
 def _legs_story(out: dict, ir: dict, x: dict, p: dict, tfm: int, tz, f: dict) -> None:
