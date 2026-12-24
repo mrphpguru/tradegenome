@@ -1,0 +1,31 @@
+{
+ "market": "cl",
+ "from_ms": 1792780200000,
+ "to_ms": 1798050600000,
+ "candles": 107999,
+ "code": "4d5e3cc03bb5cdc93deedcc58918baf0dbef220d",
+ "engine": 7,
+ "costs": "fees and slippage in, funding not counted",
+ "way": "supply_demand.break",
+ "result": {
+  "trades": 14,
+  "win_pct": 28.6,
+  "net_r": -2.89,
+  "per_trade_r": -0.207,
+  "gross_r": -2.0,
+  "cost_r": 0.89,
+  "cost_per_trade_r": 0.064,
+  "net_double_cost_r": -3.78,
+  "profit_factor": 0.73,
+  "worst_fall_r": 4.85,
+  "half_1_r": -3.32,
+  "half_2_r": 0.43,
+  "without_best_3_r": -8.75,
+  "long_r": -4.3,
+  "short_r": 1.41,
+  "beats_flip_pct": 48.4,
+  "beats_random_pct": 27.8,
+  "short_history": []
+ },
+ "passed": false
+}

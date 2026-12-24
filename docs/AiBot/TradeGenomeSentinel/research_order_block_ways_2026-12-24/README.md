@@ -36,3 +36,10 @@ a pass is a lead, not an edge. A start with under 60 trades is "too few", neithe
   drawing; they showed two wins and two losses. No total was printed and no setting was changed after it.
 - Earlier order block research (memory `smc-ob-ote-research`, 5 Dec) failed on NIFTY and four markets with another entry.
 - Every price action piece so far failed with the same exits, so the starting guess is "no edge".
+
+## Result (24 Dec 2026, T40, script unchanged, code 4d5e3cc0): no start holds up
+
+Of 32 base runs one passed every development check: crude, `supply_demand.break` (60 trades, +22.29 R net). Its one sealed run
+(24 Oct to 23 Dec) FAILED: 14 trades (15 needed), 28.6 % won, -2.89 R net, ahead of 48.4 % of flip (80 needed). All others failed in
+development. Crude's sealed months are now used for `supply_demand.break`. Full table: `results/report_dev.md`. Nothing is tuned on
+these months.
