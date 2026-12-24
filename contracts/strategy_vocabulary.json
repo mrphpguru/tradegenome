@@ -1540,6 +1540,140 @@
       "note": "Start: Mark Library market structure (marks/structure.structure_events; config/marks.json › market_structure). The last high / low = the newest confirmed swing. what: continue = a candle closes past it with the trend (BOS), turn = the first close past it against the trend (CHoCH), continue_back / turn_back = price then comes back to that high or low and holds. direction = the side to trade; line = the broken high or low (stop at line); swing = the far end of the move (stop at swing). The older structure_shift step, inside a window, keeps its own answers.",
       "short": "{tf} market {what}"
     },
+    "zone": {
+      "role": "setup",
+      "kind": "event",
+      "label": "Zone",
+      "needs_window": false,
+      "words": "Zone: on {tf} candles price {what} {zone} (swings of {swing} candles)",
+      "params": {
+        "tf": {
+          "type": "timeframe",
+          "default": "15m"
+        },
+        "what": {
+          "type": "enum",
+          "values": [
+            "bounce",
+            "retest",
+            "sweep",
+            "break"
+          ],
+          "default": "bounce",
+          "required": true,
+          "words": {
+            "bounce": "touches, then turns away from",
+            "retest": "closes past, then comes back to",
+            "sweep": "goes past, then closes back inside",
+            "break": "closes past"
+          },
+          "labels": {
+            "bounce": "touches, then turns away from",
+            "retest": "closes past, then comes back to",
+            "sweep": "goes past, then closes back inside",
+            "break": "closes past"
+          },
+          "plain": {
+            "bounce": {
+              "label": "touches, then turns away from",
+              "sentence": "price touches {under} and a {tf} candle closes back above, to buy; or touches {over} and closes back below, to sell",
+              "means": "it reaches the zone and turns, without going past it"
+            },
+            "retest": {
+              "label": "closes past, then comes back to",
+              "sentence": "price closes past {under} or {over}, comes back to it and a {tf} candle closes away again: after breaking up to buy, after breaking down to sell",
+              "means": "it breaks the zone, returns to it and holds"
+            },
+            "sweep": {
+              "label": "goes past, then closes back inside",
+              "sentence": "price goes below {under} and a {tf} candle closes back above, to buy; or goes above {over} and closes back below, to sell",
+              "means": "a false break: it goes past the zone and closes back"
+            },
+            "break": {
+              "label": "closes past",
+              "sentence": "a {tf} candle closes above {over}, to buy; or closes below {under}, to sell",
+              "means": "a candle closes on the other side of the zone"
+            }
+          }
+        },
+        "zone": {
+          "type": "enum",
+          "values": [
+            "sr_zone",
+            "equal_hl",
+            "channel"
+          ],
+          "default": "sr_zone",
+          "required": true,
+          "words": {
+            "sr_zone": "a support or resistance zone",
+            "equal_hl": "equal highs or lows",
+            "channel": "a channel edge"
+          },
+          "labels": {
+            "sr_zone": "support or resistance zone",
+            "equal_hl": "equal highs or lows",
+            "channel": "channel edge"
+          },
+          "plain": {
+            "sr_zone": {
+              "label": "support or resistance zone",
+              "under": "a support zone",
+              "over": "a resistance zone",
+              "means": "three or more swing highs or lows at nearly the same price"
+            },
+            "equal_hl": {
+              "label": "equal highs or lows",
+              "under": "equal lows",
+              "over": "equal highs",
+              "means": "two or more highs (or lows) at almost one price"
+            },
+            "channel": {
+              "label": "channel edge",
+              "under": "the lower line of a channel",
+              "over": "the upper line of a channel",
+              "means": "two parallel lines, one over the highs, one under the lows"
+            }
+          }
+        },
+        "touches": {
+          "ask": "type how many touches make a zone, 2 to 6",
+          "type": "int",
+          "min": 2,
+          "max": 6,
+          "default": 3,
+          "required": true,
+          "unit": "touches",
+          "note": "only for zone = sr_zone"
+        },
+        "height_atr": {
+          "ask": "type how tall a zone may be, 0.1 to 3 ATR",
+          "type": "number",
+          "min": 0.1,
+          "max": 3,
+          "default": 0.5,
+          "unit": "ATR",
+          "note": "only for zone = sr_zone: the most its touches may lie apart"
+        },
+        "swing": {
+          "ask": "type how many candles on each side make a swing, 2 to 20",
+          "type": "int",
+          "min": 2,
+          "max": 20,
+          "default": 5,
+          "required": true,
+          "unit": "candles each side of a swing"
+        }
+      },
+      "outputs": [
+        "direction",
+        "candle",
+        "line",
+        "swing"
+      ],
+      "note": "Start: a Mark Library zone made by price's own confirmed swings (marks/zones.zone_events; config/marks.json › sr_zone, equal_hl, channel), never redrawn. what: bounce = price touches it and turns away, retest = it closes past, comes back and holds, sweep = a false break, break = a close past it. direction = the side to trade; line = the zone's far edge (stop at line); swing = the far end of the move (stop at swing). Fixed prices such as the previous day's high are the \"level\" step, one line over highs or under lows is \"trend_line\".",
+      "short": "{tf} price {what} {zone}"
+    },
     "candle_shape": {
       "role": "setup",
       "kind": "event",
@@ -2265,6 +2399,75 @@
       "outputs": [],
       "note": "Only if: a global level (config/levels.json): previous day / week high, low, middle, or a session that has ended, e.g. the opening range.",
       "short": "{tf} close is {side} {level}"
+    },
+    "zone_side": {
+      "role": "only_if",
+      "one_side": {
+        "side": "side"
+      },
+      "kind": "filter",
+      "label": "Price is at a zone",
+      "needs_window": false,
+      "plain_words": "on {tf} candles price is at {zone} {side}",
+      "words": "the last closed {tf} candle is at {zone} {side} (swings of {swing} candles)",
+      "params": {
+        "tf": {
+          "type": "timeframe",
+          "default": "15m"
+        },
+        "zone": {
+          "type": "enum",
+          "values": [
+            "sr_zone",
+            "equal_hl",
+            "channel"
+          ],
+          "default": "sr_zone",
+          "required": true,
+          "words": {
+            "sr_zone": "a support or resistance zone",
+            "equal_hl": "equal highs or lows",
+            "channel": "a channel edge"
+          },
+          "labels": {
+            "sr_zone": "a support or resistance zone",
+            "equal_hl": "equal highs or lows",
+            "channel": "a channel edge"
+          }
+        },
+        "side": {
+          "type": "enum",
+          "values": [
+            "above",
+            "below",
+            "with_direction"
+          ],
+          "default": "with_direction",
+          "required": true,
+          "words": {
+            "above": "under the price (support)",
+            "below": "over the price (resistance)",
+            "with_direction": "on the trade's side"
+          },
+          "labels": {
+            "above": "under the price (support)",
+            "below": "over the price (resistance)",
+            "with_direction": "on the trade's side"
+          }
+        },
+        "swing": {
+          "ask": "type how many candles on each side make a swing, 2 to 20",
+          "type": "int",
+          "min": 2,
+          "max": 20,
+          "default": 5,
+          "required": true,
+          "unit": "candles each side of a swing"
+        }
+      },
+      "outputs": [],
+      "note": "Only if: the last closed candle touches a Mark Library zone. above = a zone under the market, for a buy; below = one over it, for a sell; at both or none it is neither.",
+      "short": "{tf} price at {zone} {side}"
     },
     "candle_side": {
       "role": "only_if",

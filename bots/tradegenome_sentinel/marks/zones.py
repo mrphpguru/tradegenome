@@ -1,0 +1,193 @@
+"""Mark Library: zones that price itself makes from its swings (owner 24 Dec 2026, the fifth price action piece), one calculator.
+
+  sr_zone    a support or resistance zone: `touches` or more swing highs or lows inside a narrow band;
+  equal_hl   equal highs or equal lows: two or more swings of one kind at almost one price, no close past them since;
+  channel    two parallel lines, one over swing highs and one under swing lows, two or more touches each, no close outside.
+
+rows = closed candles (t, open, high, low, close), oldest first. As the trend lines (marks/structure.py): a swing counts once the
+candles after it have closed, a zone keeps the edges it was made with, and the answers for rows[:k] are the first answers for
+rows. A broken zone waits for one comeback and is then used up."""
+from __future__ import annotations
+
+from bots.tradegenome_sentinel.marks.structure import RESISTANCE, SUPPORT, swing_points
+
+KINDS = ("sr_zone", "equal_hl", "channel")
+EVENTS = ("bounce", "retest", "sweep", "break")
+
+
+def edge_at(edge: dict, i: int) -> tuple[float, float]:
+    """(low, high) of a zone's band, or of one channel line (both the same), on candle i."""
+    move = edge["slope"] * (i - edge["p"])
+    return edge["low"] + move, edge["high"] + move
+
+
+def zone_events(rows: list[tuple], kind: str, swing: int = 5, touches: int = 2, height_atr: float = 0.5, near_atr: float = 0.1,
+                max_age: int = 192, retest_bars: int = 48, min_span: int = 0, min_width_atr: float = 2.0, atr: list | None = None) -> dict:
+    """{'zones': [...], 'events': [...], 'at': [one per candle]}.
+
+    A zone: kind, edges [{side: SUPPORT (price is above it) | RESISTANCE, low, high, slope, p}], touches [(candle, price, 1 a high |
+    -1 a low)], near, known (the candle whose close made it usable; it acts from the next one), end, ended ('broken' | 'old' | None).
+    Events, each at the close of candle i, with the side to trade, the index of the zone and of its edge:
+      break    a candle closes past the far side of the zone;
+      retest   within retest_bars of that break price has left the zone, comes back to it and closes the trade's way; a close
+               back through the zone first ends the wait;
+      bounce   price had left the zone, comes back to it and closes away from it, without having gone past it;
+      sweep    a false break: as a bounce, but a candle of that visit went past the zone's far side and no candle closed there.
+    `price` = the zone's far edge seen from the trade (a buy: its low), for a stop; `since` = the first candle of the touch, or the
+    break; `swing` = the far end of the move since then; `touches` = how many the zone had by then.
+    at: 1 = the candle is at a zone or line under the market, -1 = at one over it, 0 = neither or both."""
+    from bots.tradegenome_sentinel.marks import indicators
+    if kind not in KINDS:
+        raise ValueError(f"zone kind {kind!r}")
+    op, hi, lo, cl = ([float(r[k]) for r in rows] for k in (1, 2, 3, 4))
+    atr = indicators.atr(hi, lo, cl, 14) if atr is None else atr
+    sh, sl = swing_points(hi, lo, swing, last=True)
+    found, value = {1: set(sh), -1: set(sl)}, {1: hi, -1: lo}
+    points: list[tuple] = []  # the confirmed swings of the last max_age candles
+    zones, on, events, at = [], [], [], []
+
+    def close(z: dict, i: int, why: str) -> None:
+        z["end"], z["ended"] = i, why
+        on.remove(z)
+
+    def event(what: str, side: int, i: int, z: dict, k: int, since: int) -> None:
+        low, high = edge_at(z["edges"][k], i)
+        events.append({"kind": what, "side": side, "i": i, "zone": z["id"], "edge": k, "price": low if side == 1 else high, "touches": len(z["touches"]),
+                       "since": since, "swing": min(lo[since:i + 1]) if side == 1 else max(hi[since:i + 1])})
+
+    def visit(z: dict, k: int, i: int, what: str | None, side: int) -> bool:
+        """One candle at the edge that `side` trades away from; True when it closed the trade's way after a touch."""
+        w, (low, high) = z["visits"][k], edge_at(z["edges"][k], i)
+        near_edge, far = (high, low) if side == 1 else (low, high)
+        end = lo[i] if side == 1 else hi[i]
+        if (end - near_edge) * side <= z["near"]:
+            if w["left"]:
+                w["since"] = i if w["since"] is None else w["since"]
+                w["last"], w["past"] = i, w["past"] or (end - far) * side < 0
+        elif w["since"] is None or i - w["last"] >= 1 and (cl[i] - op[i]) * side <= 0:
+            w.update(left=True, since=None, past=False)
+        if w["since"] is None or i - w["last"] > 1 or (cl[i] - near_edge) * side <= 0 or (cl[i] - op[i]) * side <= 0:
+            return False
+        event(what or ("sweep" if w["past"] else "bounce"), side, i, z, k, w["since"] if what is None else z["broken"])
+        w.update(left=(end - near_edge) * side > z["near"], since=None, past=False)
+        return True
+
+    for i in range(len(rows)):
+        here = set()
+        for z in list(on):
+            if z["broken"] is not None:  # waits for the comeback to the broken edge, from its new side
+                k, side = z["broken_edge"], z["broken_side"]
+                low, high = edge_at(z["edges"][k], i)
+                if (cl[i] - (low if side == 1 else high)) * side <= 0 or i - z["broken"] > retest_bars or visit(z, k, i, "retest", side):
+                    close(z, i, "broken")
+                continue
+            if i - z["touches"][-1][0] > max_age:
+                close(z, i, "old")
+                continue
+            for k, e in enumerate(z["edges"]):
+                side, (low, high) = -e["side"], edge_at(e, i)  # a support is traded up from, a resistance down
+                if (cl[i] - (low if side == 1 else high)) * side < 0:
+                    z.update(broken=i, broken_edge=k, broken_side=-side)
+                    z["visits"][k] = {"left": False, "since": None, "past": False, "last": None}
+                    event("break", -side, i, z, k, i)
+                    break
+                if ((lo[i] - high) if side == 1 else (low - hi[i])) <= z["near"]:
+                    here.add(side)
+                visit(z, k, i, None, side)
+        at.append(here.pop() if len(here) == 1 else 0)
+        p = i - swing
+        points = [q for q in points if q[0] >= p - max_age]
+        for sg in (1, -1):
+            if p not in found[sg]:
+                continue
+            points.append((p, value[sg][p], sg))
+            if atr[i] is None:
+                continue
+            joined = False
+            for z in on:
+                for e in z["edges"] if z["broken"] is None else ():
+                    low, high = edge_at(e, p)
+                    if low - z["near"] <= points[-1][1] <= high + z["near"] and (kind == "sr_zone" or sg == e["side"]):
+                        z["touches"].append(points[-1])
+                        joined = True
+            if joined or (kind == "channel" and on):
+                continue
+            made = {"sr_zone": _band, "equal_hl": _equal, "channel": _channel}[kind](
+                points, cl, i, atr[i], touches, {"height": height_atr, "near": near_atr, "span": min_span, "width": min_width_atr})
+            if made is None or any(z["broken"] is None and any(_meet(a, b, i) for a in z["edges"] for b in made["edges"]) for z in on):
+                continue
+            z = {"id": len(zones), "kind": kind, "near": near_atr * atr[i], "known": i, "end": None, "ended": None, "broken": None, **made,
+                 "visits": [{"left": False, "since": None, "past": False, "last": None} for _ in made["edges"]]}
+            zones.append(z)
+            on.append(z)
+    return {"zones": zones, "events": events, "at": at}
+
+
+def _meet(a: dict, b: dict, i: int) -> bool:
+    (l1, h1), (l2, h2) = edge_at(a, i), edge_at(b, i)
+    return l1 <= h2 and l2 <= h1
+
+
+def _edge(side: int, low: float, high: float, slope: float = 0.0, p: int = 0) -> dict:
+    return {"side": side, "low": low, "high": high, "slope": slope, "p": p}
+
+
+def _band(points: list, cl: list, i: int, atr: float, touches: int, st: dict) -> dict | None:
+    """The band of at most height x ATR around the newest swing that holds the most swings (then the narrowest), the market outside it."""
+    tall, new = st["height"] * atr, points[-1]
+    near, best = sorted((q for q in points if abs(q[1] - new[1]) <= tall), key=lambda q: q[1]), None
+    for base in near:
+        got = [q for q in near if base[1] <= q[1] <= base[1] + tall]
+        if new not in got or len(got) < touches or max(q[0] for q in got) - min(q[0] for q in got) < st["span"]:
+            continue
+        score = (len(got), base[1] - got[-1][1])
+        if best is None or score > best[0]:
+            best = score, got
+    if best is None:
+        return None
+    low, high = best[1][0][1], best[1][-1][1]
+    if low <= cl[i] <= high:
+        return None
+    return {"edges": [_edge(SUPPORT if cl[i] > high else RESISTANCE, low, high)], "touches": sorted(best[1])}
+
+
+def _equal(points: list, cl: list, i: int, atr: float, touches: int, st: dict) -> dict | None:
+    """The newest swing and earlier ones of its kind within near x ATR of it, with no close past them since the first."""
+    new, sg = points[-1], points[-1][2]
+    got = [new]
+    for q in reversed(points[:-1]):
+        prices = [x[1] for x in got] + [q[1]]
+        if q[2] == sg and max(prices) - min(prices) <= st["near"] * atr:
+            if any((cl[x] - (max(prices) if sg == 1 else min(prices))) * sg > 0 for x in range(q[0] + 1, i + 1)):
+                break
+            got.append(q)
+    if len(got) < touches:
+        return None
+    return {"edges": [_edge(sg, min(q[1] for q in got), max(q[1] for q in got))], "touches": sorted(got)}
+
+
+def _channel(points: list, cl: list, i: int, atr: float, touches: int, st: dict) -> dict | None:
+    """The line through the newest swing and an earlier one of its kind, and its parallel on the outermost swings of the other
+    kind: `touches` or more on each, at least width x ATR apart, no close outside; the one with the most touches, then the longest."""
+    new, sg, unit, best = points[-1], points[-1][2], st["near"] * atr, None
+    same, other = [q for q in points if q[2] == sg], [q for q in points if q[2] == -sg]
+    for first in reversed(same[:-1]):
+        if new[0] - first[0] < max(3, st["span"]):
+            continue
+        slope = (new[1] - first[1]) / (new[0] - first[0])
+        off = {q: q[1] - (first[1] + slope * (q[0] - first[0])) for q in other if q[0] >= first[0] - (new[0] - first[0]) // 2}
+        if len(off) < touches:
+            continue
+        wide = max(off.values(), key=lambda v: -v * sg)
+        across = [q for q, v in off.items() if abs(v - wide) <= unit]
+        along = [q for q in same if q[0] >= first[0] and abs(q[1] - (first[1] + slope * (q[0] - first[0]))) <= unit]
+        start = min(q[0] for q in along + across)
+        if -wide * sg < st["width"] * atr or len(across) < touches or len(along) < touches:
+            continue
+        if any((cl[x] - first[1] - slope * (x - first[0])) * sg > 0 or (cl[x] - first[1] - slope * (x - first[0]) - wide) * sg < 0 for x in range(start, i + 1)):
+            continue
+        score = (len(across) + len(along), -start)
+        if best is None or score > best[0]:
+            best = score, {"edges": sorted((_edge(sg, first[1], first[1], slope, first[0]), _edge(-sg, first[1] + wide, first[1] + wide, slope, first[0])), key=lambda e: e["side"]),
+                           "touches": sorted(along + across)}
+    return best and best[1]

@@ -1,0 +1,110 @@
+"""Mark Library zones (TODO ZN-1, owner 24 Dec 2026): support / resistance zones, equal highs / lows and channels, what price does at
+them, and that later candles never change an answer."""
+from __future__ import annotations
+
+import math
+import random
+
+import pytest
+
+from bots.tradegenome_sentinel import marks
+from bots.tradegenome_sentinel.marks import structure, zones
+
+
+def path(*closes, start=None):
+    """Candles through these closes: each opens where the last one closed, wicks 0.2."""
+    rows, o = [], closes[0] if start is None else start
+    for n, c in enumerate(closes):
+        rows.append((n, o, max(o, c) + 0.2, min(o, c) - 0.2, c))
+        o = c
+    return rows
+
+
+def legs(*turns, step=1.0):
+    out = [turns[0]]
+    for a, b in zip(turns, turns[1:]):
+        n = round(abs(b - a) / step)
+        out += [a + (b - a) * k / n for k in range(1, n + 1)]
+    return out
+
+
+def flip(rows):
+    return [(t, -o, -lo, -h, -c) for t, o, h, lo, c in rows]
+
+
+def walk(seed, n=900):
+    rnd, p, out = random.Random(seed), 100.0, []
+    for k in range(n):
+        o = p
+        p += rnd.gauss(0, 1) + math.sin(k / 25) * 0.3
+        out.append((k, o, max(o, p) + abs(rnd.gauss(0, 0.4)), min(o, p) - abs(rnd.gauss(0, 0.4)), p))
+    return out
+
+
+def lib(kind):
+    st = marks.entry(kind)["settings"]
+    return {k: st[k] for k in ("swing", "touches", "height_atr", "near_atr", "max_age", "retest_bars", "min_span", "min_width_atr") if k in st}
+
+
+def seen(rows, kind, **kw):
+    return zones.zone_events(rows, kind, **{"swing": 3, "touches": 2, "near_atr": 0.1, **kw})
+
+
+TOPS = legs(100, 110, 102, 110, 102)  # two highs at 110.2: equal highs, a resistance
+
+
+@pytest.mark.parametrize("end,what,side", [
+    (legs(102, 110, 104), "bounce", -1), (legs(102, 109) + [111, 109.5, 107], "break", 1), (legs(102, 114, 111) + [110.4, 111.5, 113], "retest", 1)])
+@pytest.mark.parametrize("kind", ["equal_hl", "sr_zone"])
+def test_each_event_on_a_hand_made_path_and_its_mirror(kind, end, what, side):
+    rows = path(*TOPS, *end[1:])
+    for r, sg in ((rows, 1), (flip(rows), -1)):
+        got = seen(r, kind)
+        assert got["zones"][0]["edges"][0]["side"] == (structure.RESISTANCE if sg == 1 else structure.SUPPORT)
+        hit = [e for e in got["events"] if e["kind"] == what and e["zone"] == 0]
+        assert hit and hit[0]["side"] == side * sg
+        low, high = zones.edge_at(got["zones"][0]["edges"][0], hit[0]["i"])
+        assert hit[0]["price"] == (low if hit[0]["side"] == 1 else high) and hit[0]["i"] > got["zones"][0]["known"]
+
+
+def test_a_wick_past_the_zone_that_closes_back_is_a_sweep_not_a_break():
+    rows = path(*TOPS, *legs(102, 109)[1:], 108, 107)
+    n = len(TOPS) + 7
+    t, o, _, lo, c = rows[n]
+    rows[n] = (t, o, 112.0, lo, c)
+    got = [e for e in seen(rows, "equal_hl")["events"] if e["zone"] == 0]
+    assert [(e["kind"], e["side"], e["swing"]) for e in got] == [("sweep", -1, 112.0)]
+
+
+def test_a_channel_has_two_parallel_lines_and_trades_inwards():
+    rows = path(*[100 + 0.2 * k + 6 * (2 / math.pi) * math.asin(math.sin(k * math.pi / 10)) for k in range(120)])
+    got = seen(rows, "channel", min_span=12, near_atr=0.25)
+    z = got["zones"][0]
+    assert [e["side"] for e in z["edges"]] == sorted((structure.SUPPORT, structure.RESISTANCE)) and z["edges"][0]["slope"] == z["edges"][1]["slope"] == pytest.approx(0.2, abs=0.02)
+    turns = {(e["kind"], e["side"]) for e in got["events"]}
+    assert turns & {("bounce", 1), ("sweep", 1)} and turns & {("bounce", -1), ("sweep", -1)}
+
+
+@pytest.mark.parametrize("kind", zones.KINDS)
+def test_with_the_library_s_settings_nothing_is_redrawn_and_the_mirror_market_gives_the_mirror(kind):
+    kw, some = lib(kind), set()
+    for seed in range(8):
+        rows = walk(seed)
+        full = zones.zone_events(rows, kind, **kw)
+        some |= {e["kind"] for e in full["events"]}
+        for k in (300, 555, 780):
+            cut = zones.zone_events(rows[:k], kind, **kw)
+            assert cut["events"] == [e for e in full["events"] if e["i"] < k] and cut["at"] == full["at"][:k]
+            assert [(z["edges"], z["known"]) for z in cut["zones"]] == [(z["edges"], z["known"]) for z in full["zones"] if z["known"] < k]
+        back = zones.zone_events(flip(rows), kind, **kw)
+        assert back["at"] == [-a for a in full["at"]]
+        assert sorted((e["kind"], -e["side"], e["i"], round(-e["price"], 6)) for e in back["events"]) == sorted((e["kind"], e["side"], e["i"], round(e["price"], 6)) for e in full["events"])
+        for z in full["zones"]:
+            assert len([t for t in z["touches"] if t[0] <= z["known"] - kw["swing"]]) >= kw["touches"]
+            assert sum(e["kind"] == "break" for e in full["events"] if e["zone"] == z["id"]) <= 1
+    assert some == set(zones.EVENTS)
+
+
+def test_an_unknown_kind_is_refused():
+    with pytest.raises(ValueError):
+        zones.zone_events(walk(1, 40), "cloud")

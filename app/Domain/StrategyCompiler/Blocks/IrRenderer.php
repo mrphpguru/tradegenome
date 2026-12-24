@@ -131,7 +131,7 @@ final class IrRenderer
     public function trigger(array $ir, bool $plain = false): array
     {
         $this->lines($ir);  // sets the zone and the step names
-        $steps = array_map(fn ($st) => ($plain || in_array($st['block'], ['trend_line', 'structure', 'level', 'candle_shape'], true) ? $this->plainStart($st) : null)
+        $steps = array_map(fn ($st) => ($plain || in_array($st['block'], ['trend_line', 'structure', 'level', 'candle_shape', 'zone'], true) ? $this->plainStart($st) : null)
             ?? $this->lower($this->unlabelled($this->vocabulary->block($st['block'])['label'], $this->block($st, $st))), $ir['setup']);
         $one = $ir['setup'][0] ?? null;
         $atClock = count($ir['setup']) === 1 && $one['block'] === 'at_time' && isset($one['window']['from']) && (int) ($one['params']['after_min'] ?? 0) === 0;
@@ -219,6 +219,18 @@ final class IrRenderer
             $said = str_replace('{tf}', $all['timeframe_words'][$p['tf']] ?? $p['tf'], $all['blocks']['level']['params']['what']['plain'][$p['what']]['sentence'] ?? $p['what']);
 
             return $said.($p['confirm'] === 'second' && $p['what'] !== 'bounce' ? ' (two closes in a row past it make a break)' : '').$this->levelList($p['items'] ?? []);
+        }
+        if (($st['block'] ?? null) === 'zone') {  // price action (owner 24 Dec 2026)
+            $def = $all['blocks']['zone']['params'];
+            $p = ($st['params'] ?? []) + array_map(fn ($s) => $s['default'], $def);
+            $z = $def['zone']['plain'][$p['zone']];
+            $own = fn (string $k) => (float) $p[$k] !== (float) $def[$k]['default'];  // only what differs from the library's own settings
+            $more = array_filter([$p['zone'] === 'sr_zone' && $own('touches') ? (int) $p['touches'].' or more touches' : '',
+                $p['zone'] === 'sr_zone' && $own('height_atr') ? 'touches at most '.(float) $p['height_atr'].' ATR apart' : '',
+                $own('swing') ? 'swings of '.(int) $p['swing'].' candles' : '']);
+
+            return strtr($def['what']['plain'][$p['what']]['sentence'], ['{tf}' => $all['timeframe_words'][$p['tf']] ?? $p['tf'], '{under}' => $z['under'], '{over}' => $z['over']])
+                .($more === [] ? '' : ' ('.implode(', ', $more).')');
         }
         if (($st['block'] ?? null) === 'candle_shape') {  // price action (owner 24 Dec 2026)
             $def = $all['blocks']['candle_shape']['params'];
@@ -482,6 +494,9 @@ final class IrRenderer
             return 'the broken high or low';
         }
 
+        if ($p === 'at' && $v === 'line' && in_array('zone', array_column($this->steps, 'block'), true)) {
+            return 'the far edge of the zone';
+        }
         if ($p === 'at' && $v === 'swing' && in_array('candle_shape', array_column($this->steps, 'block'), true)) {
             return 'the far end of the candle shape';
         }

@@ -302,6 +302,45 @@ check(count() === "7,7", `Candle: one more draft and run (${count()})`);
 await buildCandle();
 check(await sees("Saved ✓"), "Candle opened again: the page knows it is saved");
 check(count() === "7,7", `Candle: still seven drafts and runs (${count()})`);
+// Zone start (24 Dec, TODO ZN-2, ZN-3): the three kinds of zone, the four ways, the check, the stop past the zone's far edge
+async function buildZone() {
+  await page.goto(`${base}/admin/system/strategy-builder`);
+  for (const sel of ['button:has-text("Crypto")', 'button:has-text("Start building")', '.tg-st-tile:has-text("Price action")', 'button.tg-st-pill:text-is("Zone")']) await step(sel);
+  check(await sees("price touches a support zone and a 15-minute candle closes back above", "Buy: turned away"), "Zone: the start reads as a sentence");
+  for (const [v, w] of [["retest", "Buy: came back, held"], ["sweep", "Sell: closed back below"], ["break", "Buy: closed above"]]) {
+    await pick("#p-ir-setup-0-params-what", v);
+    check(await sees(w), `Zone: ${v} has its own picture`);
+  }
+  await pick("#p-ir-setup-0-params-what", "bounce");
+  await pick("#p-ir-setup-0-params-zone", "equal_hl");
+  check(await sees("touches equal highs and closes back below"), "Zone: equal highs or lows");
+  await pick("#p-ir-setup-0-params-zone", "channel");
+  check(await sees("price touches the lower line of a channel"), "Zone: a channel");
+  await pick("#p-ir-setup-0-params-zone", "sr_zone");
+  await step('button:has-text("+ Add a check")');
+  await step('dialog .tg-st-tile:has(b:text-is("Price"))');
+  await step('dialog button:visible:has-text("Price is at a zone")');
+  await step('dialog button:visible:has-text("Add to Only if")');
+  check(await sees("price is at a support or resistance zone on the trade's side"), "Zone: the check reads as a sentence");
+  await shot("zone-start");
+  for (const sel of ['button:has-text("Next: which way")', '.tg-st-tile:has-text("With the signal")', 'button:has-text("Next: how much")',
+    'button:has-text("Next: when to exit")']) await step(sel);
+  await pick("#p-ir-stop-params-at", "line");
+  check(await sees("the far edge of the zone, at least 1 ATR from entry"), "Zone: the stop sits past the zone, at least 1 ATR away");
+  await step('button:has-text("Next: check it")');
+  await page.fill("#rv-name", "Gold support zone bounce");
+  await page.locator("#rv-name").blur();
+  await page.waitForLoadState("networkidle");
+}
+await buildZone();
+check(await sees("Every part is ready."), "Zone: Step 6 is ready");
+await shot("zone-check");
+await step('button:has-text("Save and backtest")');
+check(await sees("Saved ✓"), "Zone: Saved ✓ and testing");
+check(count() === "8,8", `Zone: one more draft and run (${count()})`);
+await buildZone();
+check(await sees("Saved ✓"), "Zone opened again: the page knows it is saved");
+check(count() === "8,8", `Zone: still eight drafts and runs (${count()})`);
 for (const m of ["NSE", "MCX"]) {  // the same card on the India builders
   await page.goto(`${base}/admin/system/strategy-builder`);
   for (const sel of m === "NSE" ? ['button:has-text("NSE")', 'button.tg-bpick:has-text("Options")', 'button:has-text("Start building")', 'button.tg-bpick:has-text("Short straddle")']
@@ -313,6 +352,8 @@ for (const m of ["NSE", "MCX"]) {  // the same card on the India builders
   check(await sees("When the market", "closes above the last high, to buy"), `${m}: the market structure start works here too`);
   await step('button.tg-st-pill:text-is("Candle")');
   check(await sees("engulfing candle closes: green to buy"), `${m}: the candle start works here too`);
+  await step('button.tg-st-pill:text-is("Zone")');
+  check(await sees("When price", "touches a resistance zone and closes back below, to sell"), `${m}: the zone start works here too`);
   await step('button.tg-st-pill:text-is("Level")');
   check(await sees("Which levels count?", "closes above a level, to buy"), `${m}: the level start works here too`);
   await shot(m.toLowerCase());
