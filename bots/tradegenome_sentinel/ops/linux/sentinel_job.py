@@ -30,6 +30,7 @@ MODULES = {
     "feed-coindcx": ["live.feed_worker"],  # api-work 14 P2: the venue feed, out of the viewers
     "lens": ["lens"],  # TradeGenome Lens (doc 97): its own Telegram bot, answers when asked, read-only
     "strategy-stats": ["strategies.stats_job"],  # doc 110 §4: the Strategies numbers, only when a trade changes
+    "chart-lines": ["marks.lines_job"],  # the charts' trend lines (Mark Library), worked out on candle close, nice 10
     "public-lab": ["publiclab", "run"],  # doc 111: the public site's files (education only, SEBI lag), never served by the T40
     "builder": ["publiclab.builder"],  # SB-3 §4f: the builder's chart examples + video drafts (Redis builder:jobs), nice 10
     "auto": ["auto"],  # auto trade (doc 99): build step 1 DRY only, logs the order it would send, sends nothing

@@ -31,6 +31,7 @@ from bots.tradegenome_sentinel.live import build_watch
 from bots.tradegenome_sentinel.live.feed import LiveCache, LiveFeed, http_get
 from bots.tradegenome_sentinel.live.source import HOURS_MARKET, LiveSource, archive_m1, extra_rows, fact_dict, regime_dict
 from bots.tradegenome_sentinel.live.ticks import TickStream
+from bots.tradegenome_sentinel.marks import lines_job
 from bots.tradegenome_sentinel.store.db import connect
 from bots.tradegenome_sentinel.viewer import db_source
 from bots.tradegenome_sentinel.viewer import entry_overlay as eo
@@ -268,7 +269,7 @@ class State:
         p = self.profile
         label = (f"{p.spec.venue.upper()} · {sentinel_markets.get(p.key).name}" if p.spec.venue != "coindcx"
                  else f"CoinDCX · {p.feed_pair.removeprefix('B-').replace('_', '-')}")
-        out = {"instrument": {**p.to_json(), "label": label, "venue": p.spec.venue},
+        out = {"instrument": {**p.to_json(), "label": label, "venue": p.spec.venue}, "trendline_tfs": lines_job.tfs(p.key),
                 "identity": s["identity"], "definition": s["definition"], "regime_version": s["regime_version"],
                 "facts_sha256": s["facts_sha256"], "snapshot": Path(s["snapshot_file"]).name if s["snapshot_file"] else None,
                 "periods": s["periods"],

@@ -200,7 +200,7 @@ def test_controls_are_on_the_chart_and_served():
 def test_page_wiring_is_display_only():
     app = APP_JS.read_text(encoding="utf-8")
     block = app[app.index("// ---- Chart type and indicators (indicators.js)"):app.index("// ---- chart navigation (chartnav.js)")]
-    assert block.count("fetch(") == 1 and "fetch(`/api/fema?" in block  # fema-0.1: one read-only GET (11 Nov 2026)
+    assert block.count("fetch(") == 2 and "fetch(`/api/fema?" in block and "fetch(`/api/trendlines?" in block  # two read-only GETs
     for forbidden in ("setAsOf", "S.asOf =", "S.day =", "S.tf =", "S.sel ="):
         assert forbidden not in block
     assert ".setData(" not in block.replace("lineSeries.setData(", "").replace("indSeries[i].setData(", "").replace(

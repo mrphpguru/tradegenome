@@ -16,7 +16,7 @@ app_paths() { (cd "$REPO" && bots/.venv/bin/python -m bots.tradegenome_sentinel.
 read -r -a VIEWERS <<< "$(cd "$REPO" && bots/.venv/bin/python -m bots.tradegenome_sentinel.markets viewers)"  # config/markets.json
 # doc 96 §7 step 2: a market switched to its compute worker (live/compute_markets.json "worker") also runs compute-<market>
 read -r -a COMPUTE <<< "$(cd "$REPO" && bots/.venv/bin/python -m bots.tradegenome_sentinel.live.compute_worker units)"
-RECORD=(feed-coindcx "${COMPUTE[@]}" "${VIEWERS[@]}" home library news news-book strategy-stats)
+RECORD=(feed-coindcx "${COMPUTE[@]}" "${VIEWERS[@]}" home library news news-book strategy-stats chart-lines)
 LIVE=(alerts decisions account trail lens auto)
 read -r -a PORTS <<< "$(cd "$(dirname "$0")/../../../.." && bots/.venv/bin/python -m bots.tradegenome_sentinel.appmap ports)"  # config/app_map.json
 
