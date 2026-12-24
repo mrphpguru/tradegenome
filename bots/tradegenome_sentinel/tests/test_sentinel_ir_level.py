@@ -1,0 +1,109 @@
+"""The level start in builder rules (TODO LV-2, LV-3, LV-4, owner 24 Dec 2026): the "level" step, the stop at the level and
+the story's levels, on made-up gold minutes; what price does at a level is the Mark Library's (marks/structure.level_events)."""
+from __future__ import annotations
+
+import json
+from datetime import UTC, date, datetime
+
+import pytest
+
+from bots.tradegenome_sentinel import marks
+from bots.tradegenome_sentinel.marks import structure
+from bots.tradegenome_sentinel.strategies import ir_eval
+from bots.tradegenome_sentinel.tests.test_sentinel_ir_only_if import REPO
+from bots.tradegenome_sentinel.tests.test_sentinel_ir_trend_line import MIN, gold, trades  # noqa: F401  the same candles
+from bots.tradegenome_sentinel.tests.test_sentinel_ir_trend_line import rule as line_rule
+
+DAY = "lvl:prev_day"
+WAYS = ["break", "retest", "sweep", "bounce"]
+
+
+def rule(what="break", items=(DAY, "round:10"), tf="15m", **extra):
+    step = {"id": "s", "block": "level", "window": {"from": "00:00", "to": "23:59"}, "params": {"tf": tf, "what": what, "items": list(items), "confirm": "first"}}
+    return line_rule(**{"setup": [step], "key": "lv", "name": "Level", **extra})
+
+
+def session_id() -> str:
+    from bots.tradegenome_sentinel import session_catalog
+    return next(w["id"] for w in session_catalog.named()["windows"] if "tokyo" in w["id"].lower() or "asia" in w["id"].lower())
+
+
+def test_the_starting_settings_are_the_library_s():
+    st = marks.entry("level_events")["settings"]
+    b = json.loads((REPO / "contracts" / "strategy_vocabulary.json").read_text(encoding="utf-8"))["blocks"]["level"]["params"]
+    assert {"first": 1, "second": 2}[b["confirm"]["default"]] == st["confirm"] and b["what"]["values"] == WAYS
+    assert ir_eval.coverage(rule()) == [] and (15, 14) in ir_eval.atr_uses(rule())
+
+
+@pytest.mark.parametrize("what", WAYS)
+def test_each_way_trades_what_its_candle_did_at_a_level(gold, what):  # noqa: F811
+    got = trades(gold, rule(what))
+    assert len(got) >= 5 and {x["side"] for x in got} == {"long", "short"}
+    for x in got:
+        t = x["conf_ms"] - 15 * MIN
+        o, h, lo, c = ir_eval.candle(gold, t, 15)[:4]
+        ir = rule(what)
+        D, _, _ = ir_eval._story_day(ir, gold, date.fromisoformat(datetime.fromtimestamp(t / 1000, UTC).date().isoformat()), x["conf_ms"])
+        y, buy = D.out["s"]["line"], x["side"] == "long"
+        assert (c > y) == buy  # every way closes on the trade's side of the level
+        if what == "sweep":
+            assert (lo < y) if buy else (h > y)
+
+
+def test_a_previous_day_gives_its_high_and_its_low(gold):  # noqa: F811
+    D = ir_eval.Day(gold, date(2026, 12, 2), rule(items=[DAY]))
+    lv = ir_eval._day_levels(D, D.ir["setup"][0])
+    v = ir_eval.Day(gold, date(2026, 12, 2), rule()).level(DAY)
+    assert [(x["side"], x["price"]) for x in lv] == [(structure.RESISTANCE, v["high"]), (structure.SUPPORT, v["low"])]
+    assert lv[0]["name"].endswith("high") and lv[1]["name"].endswith("low")
+
+
+def test_a_session_counts_only_once_it_has_ended_and_an_open_from_both_sides(gold):  # noqa: F811
+    sid = session_id()
+    D = ir_eval.Day(gold, date(2026, 12, 2), rule(items=[f"session:{sid}", "open:day"]))
+    lv = ir_eval._day_levels(D, D.ir["setup"][0])
+    a, b = D.session(sid)
+    ses = [x for x in lv if x["item"].startswith("session:")]
+    assert {x["from_ms"] for x in ses} == {b}
+    assert ses[0]["price"] == max(gold[t][1] for t in range(a, b, MIN) if t in gold)
+    opens = [x for x in lv if x["item"] == "open:day"]
+    assert len(opens) == 2 and opens[0]["price"] == opens[1]["price"] and {x["side"] for x in opens} == {1, -1}
+    assert all(x["conf_ms"] > ir_eval.Day(gold, datetime.fromtimestamp(x["conf_ms"] / 1000, UTC).date(), D.ir).session(sid)[1]
+               for x in trades(gold, rule(items=[f"session:{sid}"])))
+
+
+def test_later_candles_never_change_a_start(gold):  # noqa: F811
+    for x in trades(gold, rule("bounce"))[:4]:
+        cut = {t: c for t, c in gold.items() if t < x["conf_ms"] + 5 * MIN}
+        d = datetime.fromtimestamp((x["conf_ms"] - 15 * MIN) / 1000, UTC).date()
+        assert x["conf_ms"] in {y["conf_ms"] for y in ir_eval.run_day(cut, d, rule("bounce"), live_last=max(cut))}
+
+
+@pytest.mark.parametrize("at", ["line", "swing"])
+def test_the_stop_sits_just_beyond_the_level_with_a_smallest_distance(gold, at):  # noqa: F811
+    ir = rule(stop={"block": "stop", "params": {"at": at, "offset_pts": 0.5, "min_atr": 1}})
+    got = trades(gold, ir)
+    assert got
+    for x in got:
+        d = datetime.fromtimestamp((x["conf_ms"] - 15 * MIN) / 1000, UTC).date()
+        D, _, _ = ir_eval._story_day(ir, gold, d, x["conf_ms"])
+        sg, e = 1 if x["side"] == "long" else -1, float(x["entry"])
+        far = (e - (D.out["s"][at] - sg * 0.5)) * sg
+        a = ir_eval.atr(gold, x["conf_ms"], 15, UTC, 14, "market")
+        assert (e - float(x["stop"])) * sg == pytest.approx(max(far, a), abs=1e-3)
+
+
+@pytest.mark.parametrize("what", WAYS)
+def test_the_story_draws_each_level_in_its_own_colour_and_the_start(gold, what):  # noqa: F811
+    ir = rule(what, items=(DAY, "lvl:prev_week", "round:10"))
+    for x in trades(gold, ir)[:4]:
+        st = ir_eval.story(ir, gold, x["conf_ms"])
+        lines = [ln for ln in st["lines"] if ln["kind"] == "level" and "color" in ln]
+        assert len({ln["color"] for ln in lines}) == len(lines) >= 2
+        assert [ln["dash"] for ln in lines] == [False] + [True] * (len(lines) - 1)
+        assert all(ln["show_ms"] < x["conf_ms"] for ln in lines)
+        names = [s["step"] for s in st["steps"]]
+        assert "Level" in names and ("Level broken" in names) == (what == "retest")
+        assert next(s for s in st["steps"] if s["step"] == "Level")["text"].count("level") <= 3
+        assert st["candles"][0]["ms"] == x["conf_ms"] - 15 * MIN
+        json.dumps(st)

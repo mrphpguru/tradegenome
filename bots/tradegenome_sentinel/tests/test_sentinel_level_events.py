@@ -80,6 +80,6 @@ def test_only_closed_candles_count_and_every_way_happens():
 
 def test_the_starting_values_are_the_catalogs():
     st = indicators.settings("level_events")
-    code = {k: p.default for k, p in inspect.signature(structure.level_events).parameters.items() if p.default is not inspect.Parameter.empty}
+    code = {k: p.default for k, p in inspect.signature(structure.level_events).parameters.items() if p.default not in (inspect.Parameter.empty, None)}  # atr: a series, not a setting
     assert code == {k: st[k] for k in code}
     assert json.loads((lines_job.REPO / "config/marks.json").read_text(encoding="utf-8"))

@@ -13,6 +13,8 @@ use App\Livewire\Admin\BuilderPayoff;
 use App\Livewire\Admin\BuilderVerdict;
 use App\Livewire\Admin\BuilderVideo;
 use App\Domain\StrategyCompiler\Blocks\IrValidator;
+use App\Domain\StrategyCompiler\Blocks\MarkCatalog;
+use App\Domain\StrategyCompiler\Blocks\Vocabulary;
 use App\Livewire\Admin\StrategyBuilder;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -200,6 +202,50 @@ class StrategyBuilderTest extends TestCase
 
         Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'nse')->call('startBuilding')->call('toRule')
             ->call('startKind', 'price')->assertSet('ir.setup.0.block', 'trend_line')->assertSee('closes across a trend line');
+    }
+
+    public function test_price_action_can_start_at_a_level_on_every_market(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'crypto')->call('startBuilding')
+            ->call('startKind', 'level')->assertSet('ir.setup.0.block', 'level')->assertSet('ir.direction_from', 's')
+            ->assertSet('ir.setup.0.params.items', ['lvl:prev_day'])->assertSee('Which levels count?')->assertSee('✓ Previous day')
+            ->assertSee("a 15-minute candle closes above a level, to buy; or closes below a level, to sell. Levels: the previous trading day's high and low")
+            ->call('toggleChoice', 'ir.setup.0.params.items', 'session:asia')->call('toggleChoice', 'ir.setup.0.params.items', 'round:50')
+            ->assertSee("Levels: the previous trading day's high and low, today's Asian / Tokyo high and low and round numbers (every 50)")
+            ->set('ir.setup.0.params.what', 'retest')->assertSee('Buy: came back, held')
+            ->set('ir.setup.0.params.what', 'sweep')->assertSee('Sell: closed back below')->assertSee('a false break')
+            ->set('ir.setup.0.params.what', 'bounce')->assertSee('Sell: turned away')
+            ->call('toWay')->call('setWay', 'signal')->call('toExits')
+            ->set('ir.stop.params.at', 'line')->assertSet('ir.stop.params.min_atr', 1)->assertSee('the level, at least 1 ATR from entry')
+            ->assertDontSee('the trend line, at least');
+        $this->assertSame([], app(IrValidator::class)->validate($b->get('ir')));
+        $b->call('toStart');
+        foreach ($b->get('ir.setup.0.params.items') as $it) {
+            $b->call('toggleChoice', 'ir.setup.0.params.items', $it);
+        }
+        $b->assertSee('Tap at least one level');
+        $this->assertNotSame([], app(IrValidator::class)->validate($b->get('ir')));
+
+        foreach (['nse', 'mcx'] as $pack) {
+            $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', $pack)->call('startBuilding')->call('toRule')
+                ->call('startKind', 'level')->assertSee('Which levels count?')->assertSee('Previous day');
+            $this->assertStringNotContainsString('trading day', implode(' ', MarkCatalog::levelGroups($b->get('ir.market'))[1]['main']));  // it ends with the day
+            foreach (MarkCatalog::levelGroups($b->get('ir.market')) as $g) {
+                foreach (array_keys($g['main'] + $g['more']) as $it) {
+                    $this->assertTrue(MarkCatalog::valid($it, $b->get('ir.market')), $it);
+                }
+            }
+        }
+    }
+
+    public function test_round_numbers_follow_the_market_when_a_rule_is_copied(): void
+    {
+        $this->assertSame('round:50', MarkCatalog::onMarket('round:50', 'xau', 'xau'));
+        $this->assertNotSame('round:50', MarkCatalog::onMarket('round:50', 'xau', 'ng'));
+        $this->assertSame('lvl:prev_day', MarkCatalog::onMarket('lvl:prev_day', 'xau', 'ng'));
+        $ir = ['setup' => [['block' => 'level', 'params' => ['items' => ['lvl:prev_day', 'round:50']]]]];
+        $this->assertSame([['path' => 'setup.0.params.items', 'block' => 'level', 'param' => 'items', 'value' => 50.0]], app(Vocabulary::class)->pricePoints($ir));
     }
 
     public function test_the_library_indicator_checks_are_in_the_picker_and_read_in_the_story(): void

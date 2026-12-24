@@ -15,6 +15,7 @@ use App\Domain\StrategyCompiler\Blocks\MarketPacks;
 use App\Domain\StrategyCompiler\Blocks\OptionCatalog;
 use App\Domain\StrategyCompiler\Blocks\PerpRules;
 use App\Domain\StrategyCompiler\Blocks\RulePicture;
+use App\Domain\StrategyCompiler\Blocks\MarkCatalog;
 use App\Domain\StrategyCompiler\Blocks\Vocabulary;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
@@ -303,7 +304,7 @@ class StrategyBuilder extends Component
     }
 
     /**
-     * The stops a chart rule can use: the signal candle, the swing and the trend line only when a step gives them (a
+     * The stops a chart rule can use: the signal candle, the swing and the trend line or level only when a step gives them (a
      * rule whose stop has no price never trades). The one already chosen always stays in the list.
      *
      * @return list<string>
@@ -674,6 +675,11 @@ class StrategyBuilder extends Component
         $this->pickTrade = in_array($this->pickTrade, $asset['trades'], true) ? $this->pickTrade : $asset['trades'][0];
         $this->pickSize = '';
         $this->fitSize();
+        foreach ($this->ir['setup'] ?? [] as $i => $st) {  // round numbers: the other market's own step of the same rank
+            foreach ((array) ($st['params']['items'] ?? []) as $n => $it) {
+                $this->ir['setup'][$i]['params']['items'][$n] = MarkCatalog::onMarket((string) $it, $this->ir['market'] ?? null, $asset['market']);
+            }
+        }
         $this->ir['market'] = $asset['market'];
         $this->ir['name'] = $base.' · '.$asset['name'];
         if (isset($this->ir['position']['size'])) {
@@ -938,8 +944,8 @@ class StrategyBuilder extends Component
 
     public const INDICATOR_STARTS = ['ema', 'rsi', 'ema_cross', 'macd_cross', 'supertrend_flip', 'bands_break'];
 
-    /** Price action starts (owner 24 Dec 2026): the Mark Library trend line first; levels, structure, zones, candles follow. */
-    public const PRICE_STARTS = ['trend_line'];
+    /** Price action starts (owner 24 Dec 2026): the Mark Library's trend lines and levels; structure, zones, candles follow. */
+    public const PRICE_STARTS = ['trend_line', 'level'];
 
     /** Stops at a price the market made, so they can sit very close to the entry: they get a smallest distance (min_atr). */
     public const PRICE_STOPS = ['line', 'swing'];
@@ -1780,7 +1786,7 @@ class StrategyBuilder extends Component
             $ir['stop']['params'] = self::atrStop();  // an At-a-time start has no signal candle: the stop sits an ATR away instead
         }
         if (($ir['stop']['params']['at'] ?? null) === 'line' && ! self::makes($ir, 'line')) {
-            $ir['stop']['params'] = self::atrStop();  // the trend line start was changed for another one
+            $ir['stop']['params'] = self::atrStop();  // the trend line or level start was changed for another one
         }
         if (! in_array($ir['stop']['params']['at'] ?? null, self::PRICE_STOPS, true)) {
             unset($ir['stop']['params']['min_atr']);

@@ -62,6 +62,13 @@ final class Vocabulary
                         $chosen = $chosen && isset($named[$b['params'][$ek] ?? $es['default'] ?? null]);
                     }
                 }
+                if (($spec['type'] ?? null) === 'marks') {  // round numbers: the step fits one market's prices only
+                    foreach (preg_grep('/^round:/', (array) $v) as $r) {
+                        $out[] = ['path' => $path.'.params.'.$k, 'block' => (string) $b['block'], 'param' => $k, 'value' => (float) substr($r, 6)];
+                    }
+
+                    continue;
+                }
                 if ($chosen && in_array($spec['unit'] ?? null, ['price points', 'points'], true) && is_numeric($v) && (float) $v != 0.0) {
                     $out[] = ['path' => $path.'.params.'.$k, 'block' => (string) $b['block'], 'param' => $k, 'value' => (float) $v];
                 }

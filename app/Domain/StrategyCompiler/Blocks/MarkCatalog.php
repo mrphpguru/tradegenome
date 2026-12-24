@@ -119,6 +119,54 @@ class MarkCatalog
             'Open lines' => $open, 'Round numbers' => $round];
     }
 
+    /**
+     * The same marks as a "Level" start's tap list (owner 24 Dec 2026, mockup trend-lines/levels): three plain groups, the
+     * usual ones in front (config/marks.json › level_events.picker) and the rest behind "+ More".
+     *
+     * @return list<array{title: string, main: array<string, string>, more: array<string, string>}>
+     */
+    public static function levelGroups(?string $market): array
+    {
+        [$today, $earlier, $open, $round] = array_values(self::options($market));
+        $picker = self::entry('level_events')['picker'];
+        $usual = $picker['main'];
+        $today = array_diff_key($today, array_flip($picker['hide']));  // a whole day ends with the day
+        $keys = array_keys($round);
+        $usual[] = $keys[max(0, count($keys) - 2)] ?? '';
+        $out = [];
+        foreach (['Earlier high and low' => $earlier, "Today's session high and low, once it has ended" => $today,
+            'One price' => $open + array_map(fn ($l) => 'round numbers, '.$l, $round)] as $title => $items) {
+            $items = array_map(fn ($l) => ucfirst($l === 'previous trading day' ? 'previous day' : $l), $items);
+            $main = array_intersect_key($items, array_flip($usual));
+            $out[] = ['title' => $title, 'main' => count($main) > 1 ? $main : $items, 'more' => count($main) > 1 ? array_diff_key($items, $main) : []];
+        }
+
+        return $out;
+    }
+
+    /** "the previous trading day's high and low", "today's London high and low", "today's open", "round numbers (every 50)". */
+    public static function levelWords(string $item): string
+    {
+        $n = self::name($item);
+
+        return match (true) {
+            str_starts_with($item, 'lvl:') => "the {$n}'s high and low",
+            str_starts_with($item, 'session:') => "today's {$n} high and low",
+            default => $n,
+        };
+    }
+
+    /** The same mark on another market: a round-number step becomes that market's own step of the same rank. */
+    public static function onMarket(string $item, ?string $from, ?string $to): string
+    {
+        if (! str_starts_with($item, 'round:')) {
+            return $item;
+        }
+        [$mine, $theirs] = array_map(fn ($m) => array_keys(array_values(self::options($m))[3]), [$from, $to]);
+
+        return $theirs[min((int) array_search($item, $mine, true), count($theirs) - 1)];
+    }
+
     private static function num(string $v): string
     {
         return rtrim(rtrim(number_format((float) $v, 4, '.', ''), '0'), '.');

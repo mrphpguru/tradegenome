@@ -81,7 +81,7 @@
             <button type="button" class="tg-st-tile" aria-pressed="{{ $startIs === 'indicator' ? 'true' : 'false' }}" wire:click="startKind('indicator')"
                 @if ($startIs === 'custom') wire:confirm="Your steps are replaced by one indicator start. Go on?" @endif><b>Indicator</b>{{ $crypto ? 'Price meets a line (EMA, RSI), or MACD, Supertrend, Bollinger bands' : 'EMA, RSI, MACD, Supertrend, Bollinger' }}</button>
             <button type="button" class="tg-st-tile" aria-pressed="{{ $startIs === 'price' ? 'true' : 'false' }}" wire:click="startKind('price')"
-                @if ($startIs === 'custom') wire:confirm="Your steps are replaced by one price action start. Go on?" @endif><b>Price action</b>Trend line: break, comes back, bounce</button>
+                @if ($startIs === 'custom') wire:confirm="Your steps are replaced by one price action start. Go on?" @endif><b>Price action</b>Trend lines and levels: break, comes back, false break, bounce</button>
             @unless ($crypto)<button type="button" class="tg-st-tile" disabled><b>Options &amp; VIX</b>VIX, IV, PCR, OI · soon</button>@endunless
         </div>
         @if ($startIs === 'time')

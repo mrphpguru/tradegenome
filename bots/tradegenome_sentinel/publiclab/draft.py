@@ -92,7 +92,12 @@ stop / target / entry may use "m.far", "m.near", "m.high", "m.low" (the marked l
 When the video draws a trend line (over falling or level highs, under rising or level lows) and trades it, the start is ONE
 "trend_line" step: "what" = "break" (a close through the line), "retest" (breaks, comes back, holds) or "bounce" (touches
 and turns away). The line itself is found on the data, so its touches need no steps of their own; direction_from is
-that step's id; a stop at the line is stop "at": "line", beyond the last swing "at": "swing". A trend line that
+that step's id; a stop at the line is stop "at": "line", beyond the last swing "at": "swing".
+When the video trades what a candle does at a fixed level (previous day / week or an ended session's high and low, the day's
+open, round numbers), the start is ONE "level" step: "items" = those levels, named as in "marks" above; "what" = "break" (closes
+past it), "retest" (closes past, comes back, holds), "sweep" (a false break: goes past, closes back inside) or "bounce"
+(touches and turns away); a stop at the level is "at": "line". Use "marks" + "sweep" / "break" only when the rule needs the
+level's range, its far side or its middle. A trend line that
 only says which side to trade is the check "trend_line_side". Every check (role only_if: averages, RSI, ATR, a trend line's
 side ...) goes in "ways": [{{"side": "long" | "short" | "any", "all": [{{"block": name, "params": {{...}}}}]}}], never in
 setup. Write EVERY param marked required, with its default when the video does not state it, and list those (touches, wicks or
