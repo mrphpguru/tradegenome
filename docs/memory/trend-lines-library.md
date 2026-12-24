@@ -24,7 +24,7 @@ break below a rising line, under the EMA 200) is only an example, not a rule: ev
   bounce on gold, silver, crude, natgas; NONE passes on its own. Gold break +42.5R in development, −5.54R sealed. Smaller swings (3) and
   the stop at the line did worse on gold than swing 5 with the stop at the last swing. 24 Oct – 23 Dec 2026 is used up for gold break.
 - Live EMA200 trendline F1 (PA-9, 24 Dec): on the library's lines it does clearly worse on repo gold (own +33.2R in 88 trades;
-  flat swing 2 +17.0R; builder settings +1.0R), so it keeps its own line unless the owner says otherwise in words.
+  flat swing 2 +17.0R; builder settings +1.0R) and no better on the T40's last 120 days (+444 / +410 / +108 pts), so it keeps its own line unless the owner says otherwise in words.
 - AI drafts (PA-10): `publiclab/draft.py` PROMPT tells the AI when to use `trend_line` / `trend_line_side`; checks go in `ways`.
 - Sentinel chart overlay (PA-8) is on the branch, not on main, until the owner's yes on the pictures.
 
