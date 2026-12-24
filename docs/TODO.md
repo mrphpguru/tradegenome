@@ -1040,7 +1040,7 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - ST-3 [x] check "Market structure side" on any timeframe (block `structure_side`, trend on the trade's side, up or down).
   - ST-4 [x] the trade story names the last swings, the broken high or low and its line from that candle.
   - Checked: Python + Laravel tests of the touched parts, full browser run on MySQL (save, test, reopen, all three markets), phone 360 px light and dark. New blocks only, no saved rule changes, so no engine bump. Deploy = pull, `npm run build`, view:clear, config:cache, restart `sentinel@builder`, `sentinel@public-lab`, `sentinel@alerts` (paper).
-  - ST-5 [ ] four ways side by side (pre-registered). The charts already draw structure, so no chart work. The older `structure_shift` step stays for saved rules.
+  - ST-5 [x] four ways side by side: no way passes on gold, silver, crude or natural gas; sealed months not opened (branch claude/project-thread-m5vk0h, research_structure_ways_2026-12-24). Near misses silver `turn` and natural gas `continue_back` stay fails; only new data plus the owner's yes may look at them again. The charts already draw structure, so no chart work. The older `structure_shift` step stays for saved rules.
   - Story labels: on a crowded phone chart a label now tries the other side of its point, then the least covered spot, so the stop label no longer sits under a step number. Measured on three repo gold stories at 360 px: labels over step numbers 2 → 0 on the 1H view; the reported 16 Dec story needs a look on the T40. Deploy = pull, `npm run build`, view:clear.
 - 2026-12-24 (T40 deploy thread) efa3a7d0 (chart levels: previous week, opens, round numbers) pulled into the live copy; sentinel@chart-lines restarted. 195 tests pass in the work copy.
   - Memory is fine: peak RSS 61 MB, resting 51 MB.
@@ -1062,3 +1062,40 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Hides every line, box, marker, indicator, session and the volume of this market's chart; it deletes nothing. Candles, the price scale, own drawings and an open position with its orders, SL and TP stay. Story view is not touched.
   - It is kept per market over a reload. Ticking something shows just that; **↩ Undo clear** brings back the settings from before.
   - Checked at 360 / 400 px and 1366 px, light and dark. Goes live with `git pull` + page reload (no restart).
+- 24 Dec 2026 (T40 check of "Clear all"): a cleared chart now keeps a strategy's running trade too, paper or live: its entry mark, stop and target (Analysis and Trading view). Finished trades, skipped and waiting setups and the G / R / C marks stay cleared.
+  - Checked in a browser: a line drawn with the pen survives clear, reload and undo unchanged.
+  - Fixed on the way: in light mode the entry line and label of a running trade (and of a shown alert) were near white, and a saved chart picture had a dark background, because the theme colour was flipped twice.
+  - Static files only: `git pull` + page reload.
+- 2026-12-24 (T40 deploy thread) Clear all (34b14d26) and its fix (5ec9d668, which keeps a running strategy trade) are pulled live; static only, no restart.
+  - Checked on gold 15M, laptop + phone, in a fresh browser: Clear all leaves clean candles, Undo restores every key exactly, the choice survives a reload, and a story opens while cleared.
+  - The fix could not be checked on a live trade: the EMA5 gold short had closed (win) and no strategy trade was open.
+- 2026-12-24 (T40 deploy thread) 80471417 (market structure) deployed.
+  - Before: tests pass (361 Python, 20 Laravel); engine_diff vs bddcdb94 shows all 39 saved rules unchanged.
+  - Deploy: builder and public-lab restarted; alerts restarted after the EMA5 short closed, with no news. Live state and the RSI position are unchanged.
+  - Live gold structure "continues its trend" 15M rule, draft 59, v58, run 52: 184 trades, 30 % won, −₹16,897 after costs, ₹7,397 of fees; the run took 22 s and the child peaked at 743 MB.
+  - Stories (23, 21, 17 Dec): the broken last low/high is drawn from its swing to the signal; every swing is named with "known at …, 5 candles later", before the signal.
+  - Question for the builder thread: the 23 Dec "down trend" short follows higher low, higher low, lower high, higher low. Is that the intended trend reading?
+  - NSE + MCX: the Structure card reaches "Every part is ready".
+- 24 Dec 2026 (T40 check of the first structure test, draft 59): a short in a "down trend" whose last swings were higher lows looked wrong. **Not a fault:** the last break sets the trend (the charts' BOS / CHoCH rule); it stays down until a candle closes above the last confirmed swing high.
+  - The trade story now says so: it names the break that set the trend, with its time and price (`structure_events` gives `prev`, trade story version 3). No trade changes, so ST-5's runs stay valid.
+  - Deploy = pull, config:cache, restart `sentinel@builder`.
+- **24 Dec 2026 (cloud): candles, the fourth price action piece: pictures sent, waits for the owner's yes.** Pictures: project folder `trend-lines/candles/`.
+  - Exists already: the engine's candle shapes (`ir_eval._pattern`: engulfing, pin, hammer, strong, inside, doji), used by the older `candle` step, the EMA step's shapes and saved rules. No Candle card, no shape check, not in the Mark Library.
+  - CD-1 [ ] `marks/candles.py`: the same definitions moved there (saved rules must not change by a single trade) + inside candle then a break; catalog entry.
+  - CD-2 [ ] card Start → Price action → Candle on crypto, NSE, MCX: engulfing, rejection, strong, inside then a break; anywhere, at a level (the Level card's own list) or at the last high / low (library swings); smallest candle size; stop at the candle's far end, at least 1 ATR away.
+  - CD-3 [ ] check "Last candle" for any other start · CD-4 [ ] trade story · CD-5 [ ] side by side after costs, pre-registered.
+  - Why the place matters: on repo gold 15M (196 days) an engulfing candle comes about 15 times a day, at the last high / low about 2; a rejection candle 31 against 3.
+- 2026-12-24 (T40 deploy thread) Structure ways, development runs: worktree ~/work/tg-structure-ways on exp/structure-ways (ee244551), results at 5ad85e9b.
+  - Cost: xau 65 s / 590 MB, xag 60 / 571, cl 42 / 417, natgas 44 / 414.
+  - Result: NO candidate, so no sealed run.
+  - Closest: xag turn +21.15 R (failed only the controls: random 97.3, flip 93.2) and natgas continue_back +16.23 (59 trades against the 60 needed; flip 93.9).
+- 2026-12-24 (T40 deploy thread) 8517547e (story names the trend-setting break) deployed: config:cache + builder restart; 183 tests pass; engine_diff vs 80471417 shows all 40 rules unchanged.
+  - The 23 Dec 10:00 IST short (v58, run 52) now reads: "… → down; close 3596.49 below the last low 3599.81; the turn before it did not hold: the down trend goes on. The turn before it, Tue 22 Dec 20:15 IST, closed above the high at 3601.27".
+  - Checked against the 15M candles: the 20:00 candle closed 3611.19 at 20:15, which is indeed the first close above 3601.27. The later 22:45 candle closed 3592.77 at 23:00, below the 21:45 swing low of 3599.00. That close below a low is what should be named as the break that set the down trend, and the sentence doesn't name it.
+- 24 Dec 2026 (T40: the 23 Dec 10:00 IST short names an UP break, so is it really "continues"?): **the sorting is right, the story text was not.** One up break in a down trend is a first turn (CHoCH); price then closed below the last low before a second up break, so the down trend goes on. The charts call that candle BOS too (failed CHoCH).
+  - Proven: the charts' own `classify`, given swings of 2, 5 and 10 candles, finds the same candles, sides and reasons as `structure_events` (test). No trade changes way; ST-5 stands.
+  - Story version 4 names both: the old trend's own last break, then the one break against it.
+- 2026-12-24 (T40 deploy thread) abbad680 (structure story text, version 4) deployed: config:cache + builder restart; 185 tests pass; engine_diff vs 8517547e shows all saved rules unchanged.
+  - The 23 Dec 10:00 IST story now reads: "… the down trend goes on. The down trend's last break, Tue 22 Dec 18:30 IST, closed below the low at 3588.87. One break against it followed, Tue 22 Dec 20:15 IST, closed above the high at 3601.27; that is only a first turn, and price closed below the last low again before a second one could confirm it".
+  - Checked with my own swing finder (5 a side, usable at the close 5 candles later) on the 15M candles. Breaks: 22 Dec 12:30 down, 15:30 down, 18:30 down (close 3578.62 below the 15:45 swing low of 3588.87), 20:15 up (3611.19 above the 16:45 swing high of 3601.27), 23 Dec 10:00 down (the signal).
+  - So there was no up break between 18:30 and 20:15, and no break at 22:45: the 21:45 low never became a swing.

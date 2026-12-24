@@ -6,10 +6,13 @@ import random
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
+import pytest
+
 from bots.tradegenome_sentinel.data.bars import Bar, Timeframe
 from bots.tradegenome_sentinel.data.session_series import Entry, SessionSeries
-from bots.tradegenome_sentinel.marks.structure import structure_events
+from bots.tradegenome_sentinel.marks.structure import structure_events, swing_points
 from bots.tradegenome_sentinel.state import structure_events as chart
+from bots.tradegenome_sentinel.state.swings import HIGH, LOW, Swing
 
 T0 = datetime(2026, 11, 2, tzinfo=UTC)
 
@@ -22,15 +25,24 @@ def walk(seed: int, n: int = 1500) -> list[tuple]:
     return out
 
 
-def test_the_breaks_are_the_charts_labels():
+@pytest.mark.parametrize("swing", [2, 5, 10])
+def test_the_breaks_are_the_charts_labels(swing):
+    """The charts' own code (classify), given this swing size, names the same candles, with the same reason (failed CHoCH too)."""
+    reasons = {"failed_choch": "failed_turn", "transition_confirmed": "turn"}
     names = {"CHoCH": "turn", "BOS": "continue", "MSS": "continue"}
     for seed in range(4):
         rows = walk(seed)
         entries = [Entry(Timeframe.M15, (t := T0 + timedelta(minutes=15 * r[0])), Bar(Timeframe.M15, t, *(Decimal(str(x)) for x in r[1:]), Decimal(1))) for r in rows]
-        labels = [(names[e.label], 1 if e.direction == "up" else -1, (e.formed_at - T0) // timedelta(minutes=15), (e.ref_opened_at - T0) // timedelta(minutes=15))
-                  for e in chart.classify(SessionSeries(Timeframe.M15, entries)) if e.label in names and e.qualifier != "initial"]
-        ours = [(e["kind"], e["side"], e["i"], e["ref"]) for e in structure_events(rows, 2)["events"] if not e["kind"].endswith("_back")]
-        assert len(ours) > 100 and ours == labels
+        series = SessionSeries(Timeframe.M15, entries)
+        own = {kind: swing_points([r[2] for r in rows], [r[3] for r in rows], swing, last=True)[k] for k, kind in enumerate((HIGH, LOW))}
+        given = [Swing(kind, entries[p].opened_at, Decimal(str(rows[p][2 if kind == HIGH else 3])), entries[p + swing].closes_at)
+                 for kind, at in own.items() for p in at if p + swing < len(rows)]
+        labels = [(names[e.label], 1 if e.direction == "up" else -1, (e.formed_at - T0) // timedelta(minutes=15), (e.ref_opened_at - T0) // timedelta(minutes=15),
+                   reasons.get(e.qualifier, "trend"))
+                  for e in chart.classify(series, None if swing == 2 else given) if e.label in names and e.qualifier != "initial"]
+        ours = [(e["kind"], e["side"], e["i"], e["ref"], e["after"]) for e in structure_events(rows, swing)["events"] if not e["kind"].endswith("_back")]
+        assert len(ours) > 30 and ours == labels
+        assert "failed_turn" in {x[4] for x in ours}
 
 
 def test_only_closed_candles_are_used_and_buys_mirror_sells():

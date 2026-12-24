@@ -106,5 +106,13 @@ def test_the_story_tells_the_swings_the_broken_price_and_the_start(gold, library
         assert ("Last high broken" in [s["step"] for s in steps] or "Last low broken" in [s["step"] for s in steps]) == what.endswith("_back")
         assert [s["n"] for s in steps] == list(range(1, len(steps) + 1)) and st["candles"][0]["ms"] == x["conf_ms"] - 15 * MIN
         told = next(s for s in steps if s["step"] == "Market structure")["text"]
-        assert told.endswith({"trend": "trend turns" if what.startswith("turn") else "trend goes on", "turn": "trend is confirmed", "failed_turn": "trend goes on"}[e["after"]])
+        assert {"trend": "trend turns" if what.startswith("turn") else "trend goes on", "turn": "trend is confirmed", "failed_turn": "trend goes on"}[e["after"]] in told
+        prev = e["prev"]  # the break that set the trend is named with its price: the trend is not the look of the swings
+        same = e["after"] == "turn" or e["after"] == "trend" and what.startswith("continue")
+        assert prev["side"] == (sg if same else -sg) and f"{prev['price']:.2f}" in told
+        if e["after"] == "failed_turn":  # the old trend's own last break, then the one break against it
+            own = prev["prev"]
+            assert own is None or own["side"] == sg and f"{own['price']:.2f}" in told
+            assert "only a first turn" in told
+        assert ("no candle has closed" in told) == (e["after"] == "trend" and what.startswith("continue"))
         json.dumps(st)
