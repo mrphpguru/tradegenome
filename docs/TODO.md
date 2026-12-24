@@ -1066,3 +1066,13 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Checked in a browser: a line drawn with the pen survives clear, reload and undo unchanged.
   - Fixed on the way: in light mode the entry line and label of a running trade (and of a shown alert) were near white, and a saved chart picture had a dark background, because the theme colour was flipped twice.
   - Static files only: `git pull` + page reload.
+- 2026-12-24 (T40 deploy thread) Clear all (34b14d26) and its fix (5ec9d668, which keeps a running strategy trade) are pulled live; static only, no restart.
+  - Checked on gold 15M, laptop + phone, in a fresh browser: Clear all leaves clean candles, Undo restores every key exactly, the choice survives a reload, and a story opens while cleared.
+  - The fix could not be checked on a live trade: the EMA5 gold short had closed (win) and no strategy trade was open.
+- 2026-12-24 (T40 deploy thread) 80471417 (market structure) deployed.
+  - Before: tests pass (361 Python, 20 Laravel); engine_diff vs bddcdb94 shows all 39 saved rules unchanged.
+  - Deploy: builder and public-lab restarted; alerts restarted after the EMA5 short closed, with no news. Live state and the RSI position are unchanged.
+  - Live gold structure "continues its trend" 15M rule, draft 59, v58, run 52: 184 trades, 30 % won, −₹16,897 after costs, ₹7,397 of fees; the run took 22 s and the child peaked at 743 MB.
+  - Stories (23, 21, 17 Dec): the broken last low/high is drawn from its swing to the signal; every swing is named with "known at …, 5 candles later", before the signal.
+  - Question for the builder thread: the 23 Dec "down trend" short follows higher low, higher low, lower high, higher low. Is that the intended trend reading?
+  - NSE + MCX: the Structure card reaches "Every part is ready".
