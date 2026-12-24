@@ -74,6 +74,9 @@ class IrDoctor
                 'fix' => ['label' => "Look between 08:00 and 09:00 (change the times after)",
                     'ops' => [['op' => 'set', 'path' => "setup.{$i}.window", 'value' => ['from' => '08:00', 'to' => '09:00']]]]];
         }
+        if (($ask = $this->ask($ir, $at)) !== null) {
+            return ['text' => "{$where}: {$ask}.", 'field' => $field, 'fix' => null];
+        }
         if (preg_match('/\.params\.(\w+)$/', $at, $m) && str_starts_with($msg, 'is required')) {
             return ['text' => "{$where}: fill in “".str_replace('_', ' ', $m[1]).'”.', 'field' => $field, 'fix' => null];
         }
@@ -185,8 +188,24 @@ class IrDoctor
         return $pick;
     }
 
+    /** What to do about a setting, in the vocabulary's own words ("ask"), whatever is wrong with it; null when it has none. */
+    private function ask(array $ir, string $at): ?string
+    {
+        if (! preg_match('/^((?:setup|ways)\[.+\]|entry|stop|target)\.params\.(\w+)$/', $at, $m)) {
+            return null;
+        }
+        $block = (string) data_get($ir, str_replace(['[', ']'], ['.', ''], $m[1]).'.block');
+
+        return $this->vocabulary->block($block)['params'][$m[2]]['ask'] ?? null;
+    }
+
     private function where(array $ir, string $at): string
     {
+        if (preg_match('/^ways\[(\d+)\]\.all\[(\d+)\]/', $at, $m)) {
+            $b = data_get($ir, "ways.{$m[1]}.all.{$m[2]}.block");
+
+            return 'A check'.(is_string($b) ? ' ('.$this->label($b).')' : '');
+        }
         if (preg_match('/^setup\[(\d+)\]/', $at, $m)) {
             $s = $ir['setup'][(int) $m[1]] ?? null;
 
