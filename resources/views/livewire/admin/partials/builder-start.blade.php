@@ -16,7 +16,7 @@
         default => 'custom',
     };
     $groups = [
-        'indicator' => ['Indicator', 'RSI, EMA, ATR', ['rsi_level', 'price_vs_ema', 'atr_level'], ['VWAP', 'Supertrend', 'MACD', 'Bollinger']],
+        'indicator' => ['Indicator', 'RSI, EMA, ATR, MACD, Supertrend, ADX, Bollinger, SMA', ['rsi_level', 'price_vs_ema', 'atr_level', 'macd_level', 'supertrend_side', 'adx_level', 'bands_side', 'price_vs_sma'], ['VWAP', 'Ichimoku', 'Pivots / CPR']],
         'price' => ['Price', 'Above / below a level: previous day high, low', ['price_vs_level'], ['Round numbers', "Today's open"]],
         'candle' => ['Candle', 'Green / red', ['candle_colour'], ['Big body', 'Inside bar']],
         'options' => ['Options & VIX', 'India VIX, ATM IV, PCR, OI', [], ['India VIX', 'ATM IV', 'PCR', 'OI']],

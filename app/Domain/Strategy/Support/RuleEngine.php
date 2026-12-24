@@ -44,7 +44,8 @@ final class RuleEngine
         foreach ($result['short_history'] ?? [] as $s) {
             $n = (int) $s['period'];
             $days = (int) $s['days'];
-            $ema = (($s['mark'] ?? 'ema') === 'rsi' ? 'RSI ' : 'EMA ').$n.' on '.($words[$s['tf']] ?? $s['tf']).' candles';
+            $short = ['ema' => 'EMA', 'rsi' => 'RSI', 'macd' => 'MACD', 'supertrend' => 'Supertrend', 'adx' => 'ADX', 'bands' => 'Bollinger bands', 'sma' => 'SMA'];
+            $ema = ($short[$s['mark'] ?? 'ema'] ?? (string) (\App\Domain\StrategyCompiler\Blocks\MarkCatalog::entry((string) $s['mark'])['name'] ?? $s['mark'])).' '.$n.' on '.($words[$s['tf']] ?? $s['tf']).' candles';
             $warm = (int) (\App\Domain\StrategyCompiler\Blocks\MarkCatalog::entry((string) ($s['mark'] ?? 'ema'))['settings']['warmup_periods'] ?? 5);
             $count = $days.' '.($days === 1 ? 'day' : 'days');
             if (($s['from_start'] ?? false) && isset($s['first'], $s['last'])) {  // only the warm-up at the start of the market's data

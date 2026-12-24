@@ -160,6 +160,27 @@ class StrategyBuilderTest extends TestCase
         $this->assertContains('ways[0].all[0].block: this market has no options, so it has no expiry day', app(IrValidator::class)->validate($gold->get('ir')));
     }
 
+    public function test_the_library_indicator_checks_are_in_the_picker_and_read_in_the_story(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'crypto')->call('startBuilding')
+            ->call('startKind', 'ema')->call('toWay')->call('setWay', 'own')
+            ->assertSee('MACD')->assertSee('Supertrend')->assertSee('ADX (trend strength)')->assertSee('Bollinger bands')->assertSee('Price and an SMA')
+            ->assertSee('Coming soon: VWAP')->assertSee('the last closed 1H MACD(12, 26, 9) line is above its signal line')
+            ->call('addLine', 0, 'macd_level', ['fast' => 8, 'slow' => 21, 'signal' => 5])->call('addLine', 0, 'adx_level')
+            ->call('addLine', 1, 'supertrend_side')->set('ir.ways.1.all.0.params.side', 'below')->call('addLine', 1, 'bands_side')->call('addLine', 1, 'price_vs_sma')
+            ->assertSet('ir.ways.0.all.0.params.fast', 8)
+            ->assertSee('on 1-hour candles the MACD line (8, 21, 5) is above its signal line and on 1-hour candles ADX (14) is above 25', false)
+            ->assertSee('Supertrend (10, 3) points down', false);
+        $this->assertSame([], app(IrValidator::class)->validate(array_replace($b->get('ir'), [
+            'entry' => ['block' => 'order', 'params' => ['type' => 'close']], 'stop' => ['block' => 'stop', 'params' => ['at' => 'points', 'points' => 5]],
+            'target' => ['block' => 'target', 'params' => ['kind' => 'r', 'r' => 2]]])));
+        $b->call('addLine', 0, 'macd_level')->set('ir.ways.0.all.2.params.side', 'below');
+        $this->assertSame([], app(\App\Domain\StrategyCompiler\Blocks\IrClashes::class)->of($b->get('ir')));  // other numbers: another line
+        $b->call('addLine', 1, 'supertrend_side');
+        $this->assertCount(1, app(\App\Domain\StrategyCompiler\Blocks\IrClashes::class)->of($b->get('ir')));  // up and down at once never trades
+    }
+
     public function test_when_to_exit_is_the_end_of_the_story_with_money_in_rupees_by_default(): void
     {
         $owner = User::factory()->create(['is_super_admin' => true]);

@@ -1318,7 +1318,7 @@ class StrategyBuilder extends Component
         $out = [];
         foreach ($def['params'] as $k => $spec) {
             if (in_array($spec['type'] ?? null, ['int', 'number'], true)) {
-                $out[$k] = ['label' => match ($k) { 'period' => str_contains((string) $def['label'], 'EMA') ? 'EMA period' : 'Period', 'fast' => 'Fast EMA', 'slow' => 'Slow EMA', default => ucfirst(str_replace('_', ' ', $k)) },
+                $out[$k] = ['label' => match ($k) { 'period' => str_contains((string) $def['label'], 'EMA') ? 'EMA period' : (str_contains((string) $def['label'], 'SMA') ? 'SMA period' : 'Period'), 'fast' => 'Fast EMA', 'slow' => 'Slow EMA', 'mult' => 'ATR ×', 'std' => 'Std dev', default => ucfirst(str_replace('_', ' ', $k)) },
                     'default' => $spec['default'] ?? null, 'min' => $spec['min'] ?? null, 'max' => $spec['max'] ?? null];
             }
         }

@@ -1067,6 +1067,277 @@
       "note": "Only if: expiry dates from the option libraries (config/option_rules.json, options/expiries.py). Markets with options only.",
       "short": "today {when} ({expiry})"
     },
+    "macd_level": {
+      "role": "only_if",
+      "one_side": {
+        "side": "side"
+      },
+      "kind": "filter",
+      "label": "MACD",
+      "needs_window": false,
+      "plain_words": "on {tf} candles the MACD line ({fast}, {slow}, {signal}) is {side} its signal line",
+      "words": "the last closed {tf} MACD({fast}, {slow}, {signal}) line is {side} its signal line",
+      "params": {
+        "tf": {
+          "type": "timeframe",
+          "default": "1h"
+        },
+        "fast": {
+          "type": "int",
+          "min": 2,
+          "max": 200,
+          "default": 12,
+          "required": true,
+          "unit": "candles"
+        },
+        "slow": {
+          "type": "int",
+          "min": 3,
+          "max": 200,
+          "default": 26,
+          "required": true,
+          "unit": "candles"
+        },
+        "signal": {
+          "type": "int",
+          "min": 2,
+          "max": 100,
+          "default": 9,
+          "required": true,
+          "unit": "candles"
+        },
+        "side": {
+          "type": "enum",
+          "values": [
+            "above",
+            "below",
+            "with_direction"
+          ],
+          "default": "above",
+          "required": true,
+          "words": {
+            "above": "above",
+            "below": "below",
+            "with_direction": "on the trade's side of"
+          },
+          "labels": {
+            "above": "above",
+            "below": "below",
+            "with_direction": "on the trade's side"
+          }
+        }
+      },
+      "outputs": [],
+      "note": "Only if: Mark Library MACD (config/marks.json › macd) of the last closed candle of its own timeframe.",
+      "short": "{tf} MACD {fast}/{slow}/{signal} is {side} its signal"
+    },
+    "supertrend_side": {
+      "role": "only_if",
+      "one_side": {
+        "side": "side"
+      },
+      "kind": "filter",
+      "label": "Supertrend",
+      "needs_window": false,
+      "plain_words": "on {tf} candles Supertrend ({period}, {mult}) points {side}",
+      "words": "the last closed {tf} Supertrend({period}, {mult}) points {side}",
+      "params": {
+        "tf": {
+          "type": "timeframe",
+          "default": "15m"
+        },
+        "period": {
+          "type": "int",
+          "min": 2,
+          "max": 100,
+          "default": 10,
+          "required": true,
+          "unit": "candles"
+        },
+        "mult": {
+          "type": "number",
+          "min": 0.5,
+          "max": 10,
+          "default": 3,
+          "required": true
+        },
+        "side": {
+          "type": "enum",
+          "values": [
+            "above",
+            "below",
+            "with_direction"
+          ],
+          "default": "above",
+          "required": true,
+          "words": {
+            "above": "up",
+            "below": "down",
+            "with_direction": "the trade's way"
+          },
+          "labels": {
+            "above": "up",
+            "below": "down",
+            "with_direction": "the trade's way"
+          }
+        }
+      },
+      "outputs": [],
+      "note": "Only if: Mark Library Supertrend (on the Wilder ATR) of the last closed candle of its own timeframe.",
+      "short": "{tf} Supertrend {period}/{mult} points {side}"
+    },
+    "adx_level": {
+      "role": "only_if",
+      "one_side": {
+        "side": "side",
+        "level": "level"
+      },
+      "kind": "filter",
+      "label": "ADX (trend strength)",
+      "needs_window": false,
+      "plain_words": "on {tf} candles ADX ({period}) is {side} {level}",
+      "words": "the last closed {tf} ADX({period}) is {side} {level}",
+      "params": {
+        "tf": {
+          "type": "timeframe",
+          "default": "1h"
+        },
+        "period": {
+          "type": "int",
+          "min": 2,
+          "max": 100,
+          "default": 14,
+          "required": true,
+          "unit": "candles"
+        },
+        "side": {
+          "type": "enum",
+          "values": [
+            "above",
+            "below"
+          ],
+          "default": "above",
+          "required": true,
+          "words": {
+            "above": "above",
+            "below": "below"
+          }
+        },
+        "level": {
+          "type": "number",
+          "min": 1,
+          "max": 99,
+          "default": 25,
+          "required": true
+        }
+      },
+      "outputs": [],
+      "note": "Only if: Mark Library ADX (Wilder) of the last closed candle: above about 25 = a trending market, below about 20 = a quiet one. It has no direction.",
+      "short": "{tf} ADX {period} is {side} {level}"
+    },
+    "bands_side": {
+      "role": "only_if",
+      "one_side": {
+        "side": "side"
+      },
+      "kind": "filter",
+      "label": "Bollinger bands",
+      "needs_window": false,
+      "plain_words": "the last {tf} candle closed {side} the Bollinger bands ({period}, {std})",
+      "words": "the last closed {tf} candle closed {side} the Bollinger bands({period}, {std})",
+      "params": {
+        "tf": {
+          "type": "timeframe",
+          "default": "15m"
+        },
+        "period": {
+          "type": "int",
+          "min": 2,
+          "max": 500,
+          "default": 20,
+          "required": true,
+          "unit": "candles"
+        },
+        "std": {
+          "type": "number",
+          "min": 0.5,
+          "max": 5,
+          "default": 2,
+          "required": true
+        },
+        "side": {
+          "type": "enum",
+          "values": [
+            "above",
+            "below",
+            "with_direction"
+          ],
+          "default": "above",
+          "required": true,
+          "words": {
+            "above": "above the upper band of",
+            "below": "below the lower band of",
+            "with_direction": "beyond the band on the trade's side of"
+          },
+          "labels": {
+            "above": "above the upper band",
+            "below": "below the lower band",
+            "with_direction": "beyond the band on the trade's side"
+          }
+        }
+      },
+      "outputs": [],
+      "note": "Only if: Mark Library Bollinger bands (SMA ± std population standard deviations) of the last closed candle.",
+      "short": "{tf} close is {side} Bollinger {period}/{std}"
+    },
+    "price_vs_sma": {
+      "role": "only_if",
+      "one_side": {
+        "side": "side"
+      },
+      "kind": "filter",
+      "label": "Price and an SMA",
+      "needs_window": false,
+      "plain_words": "the last closed {tf} candle closed {side} the SMA {period}",
+      "words": "the last closed {tf} candle is {side} SMA({period})",
+      "params": {
+        "tf": {
+          "type": "timeframe",
+          "default": "15m"
+        },
+        "side": {
+          "type": "enum",
+          "values": [
+            "above",
+            "below",
+            "with_direction"
+          ],
+          "default": "above",
+          "required": true,
+          "words": {
+            "above": "above",
+            "below": "below",
+            "with_direction": "on the trade's side of"
+          },
+          "labels": {
+            "above": "above",
+            "below": "below",
+            "with_direction": "on the trade's side"
+          }
+        },
+        "period": {
+          "type": "int",
+          "min": 2,
+          "max": 1000,
+          "default": 50,
+          "required": true,
+          "unit": "candles"
+        }
+      },
+      "outputs": [],
+      "note": "Only if: Mark Library SMA (simple mean of the closes) of the last closed candle of its own timeframe.",
+      "short": "{tf} close is {side} SMA {period}"
+    },
     "atr_level": {
       "role": "only_if",
       "one_side": {"side": "side", "level": "points"},

@@ -201,3 +201,21 @@ def test_when_to_exit_the_signal_flips_when_the_other_sides_box_turns_true():
     rule["exit"] = rule["exit"] + [{"block": "signal_flip", "params": {}}]
     x = ir_eval.run_day(f, DAY, rule)[0]
     assert x["exit_kind"] == "flip" and _ms(DAY, 11, 0) < x["exit_ms"] <= _ms(DAY, 11, 20)
+
+
+def test_library_indicator_checks_macd_supertrend_adx_bands_and_sma():
+    """Owner 24 Dec 2026 ("Great" to the picker picture): MACD, Supertrend, ADX, Bollinger bands and SMA checks, each the
+    Mark Library calculator on its own timeframe after its warm-up."""
+    f = _minutes(lambda k: 26000.0 + 0.0001 * (k + 10000) ** 2, lead_weekdays=25)  # rising faster and faster
+    trades = lambda block, **p: len(ir_eval.run_day(f, DAY, _straddle(only_if=[{"block": block, "params": p}])))  # noqa: E731
+    assert trades("macd_level", tf="1h", fast=12, slow=26, signal=9, side="above") == 1
+    assert trades("macd_level", tf="1h", fast=12, slow=26, signal=9, side="below") == 0
+    assert trades("supertrend_side", tf="15m", period=10, mult=3, side="above") == 1
+    assert trades("supertrend_side", tf="15m", period=10, mult=3, side="below") == 0
+    assert trades("adx_level", tf="1h", period=14, side="above", level=25) == 1
+    assert trades("adx_level", tf="1h", period=14, side="below", level=25) == 0
+    assert trades("bands_side", tf="15m", period=20, std=2, side="above") == 0  # a steady rise stays inside 2 deviations
+    assert trades("bands_side", tf="15m", period=20, std=0.5, side="above") == 1
+    assert trades("price_vs_sma", tf="15m", period=50, side="above") == 1
+    assert trades("price_vs_sma", tf="15m", period=50, side="below") == 0
+    assert ir_eval.warm_days(_straddle(only_if=[{"block": "adx_level", "params": {"tf": "1h", "period": 14, "side": "above", "level": 25}}])) >= 20

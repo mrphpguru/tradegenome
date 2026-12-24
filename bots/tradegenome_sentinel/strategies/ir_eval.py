@@ -177,6 +177,57 @@ def rsi_rows(f: dict, keep_from: int, until: int, tf: int, period: int, tz: Zone
     return [(t, c, r) for (t, c), r in zip(bars, rs) if t >= keep_from]
 
 
+def lib_rows(f: dict, keep_from: int, until: int, tf: int, tz: ZoneInfo, hours: str, mark: str, n: int,
+             calc) -> list[tuple[int, tuple, object]]:
+    """[(candle start, candle, value or None)] of any Mark Library indicator (calc(highs, lows, closes) -> one value per
+    candle) on the library EMA's candles (hours), read back for warm(mark, n) candles; None until warm."""
+    from bots.tradegenome_sentinel.marks import indicators
+    lo = keep_from - indicators.ema_lookback_days(tf, n, mark=mark) * DAY_MS
+    st = _STORE
+    if st is not None and f is st.f and st.first is not None:
+        lo = max(lo, st.first - DAY_MS)
+    bars = [(t, c) for t in grid(lo, until, tf, tz) if (c := candle(f, t, tf)) and indicators.candle_kept(t, tf, hours)]
+    hs, ls, cs = [float(c[1]) for _, c in bars], [float(c[2]) for _, c in bars], [float(c[3]) for _, c in bars]
+    vs = indicators.warmed(calc(hs, ls, cs), mark, n)
+    return [(t, c, v) for (t, c), v in zip(bars, vs) if t >= keep_from]
+
+
+def _lib(block: str, p: dict) -> tuple[str, int, object]:
+    """(mark, warm-up period, calc) of a library-indicator check: the one calculator in marks/indicators."""
+    from bots.tradegenome_sentinel.marks import indicators as I
+    if block == "macd_level":
+        f, s_, g = int(p.get("fast", 12)), int(p.get("slow", 26)), int(p.get("signal", 9))
+        return "macd", max(f, s_), lambda h, lo, c: I.macd(c, f, s_, g)
+    if block == "supertrend_side":
+        n, m = int(p.get("period", 10)), float(p.get("mult", 3))
+        return "supertrend", n, lambda h, lo, c: I.supertrend(h, lo, c, n, m)
+    if block == "adx_level":
+        n = int(p.get("period", 14))
+        return "adx", n, lambda h, lo, c: I.adx(h, lo, c, n)
+    if block == "bands_side":
+        n, k = int(p.get("period", 20)), float(p.get("std", 2))
+        return "bands", n, lambda h, lo, c: I.bollinger(c, n, k)
+    if block == "price_vs_sma":
+        n = int(p.get("period", 50))
+        return "sma", n, lambda h, lo, c: I.sma(c, n)
+    raise KeyError(block)
+
+
+LIB_CHECKS = ("macd_level", "supertrend_side", "adx_level", "bands_side", "price_vs_sma")
+LIB_TF = {"macd_level": "1h", "adx_level": "1h"}
+
+
+def lib_uses(ir: dict) -> list[tuple[int, int, str]]:
+    """(tf minutes, warm-up period, mark) of every library-indicator check the rule reads (MACD, Supertrend, ADX, bands, SMA)."""
+    out = []
+    for b in list(ir.get("setup") or []) + list(ir.get("only_if") or []) + [x for w in ir.get("ways") or [] for x in w.get("all") or []]:
+        if b.get("block") in LIB_CHECKS:
+            p = b.get("params") or {}
+            mark, n, _ = _lib(b["block"], p)
+            out.append((TF_MIN.get(p.get("tf") or LIB_TF.get(b["block"], "15m"), 15), n, mark))
+    return out
+
+
 def rsi_uses(ir: dict) -> list[tuple[int, int]]:
     """(tf minutes, period) of every library RSI the rule reads: RSI steps and RSI-level checks."""
     out = []
@@ -224,7 +275,8 @@ def warm_days(ir: dict) -> int:
     kind = "india" if market_of(ir) in bench.PRIVATE else "crypto"
     return max([indicators.ema_settings()["min_lookback_days"]] + [indicators.ema_lookback_days(tf, n, kind) for tf, n in ema_uses(ir)]
                + [indicators.ema_lookback_days(tf, n, kind, mark="rsi") for tf, n in rsi_uses(ir)]
-               + [indicators.ema_lookback_days(tf, n, kind, mark="atr") for tf, n in atr_uses(ir)])
+               + [indicators.ema_lookback_days(tf, n, kind, mark="atr") for tf, n in atr_uses(ir)]
+               + [indicators.ema_lookback_days(tf, n, kind, mark=m) for tf, n, m in lib_uses(ir)])
 
 
 def short_history(st) -> list[dict]:
@@ -947,6 +999,58 @@ def b_rsi(D: Day, s: dict) -> bool:
 _EXPIRIES = None  # day -> listed expiry dates (the option chain), set by the option tests (options/position.explore)
 
 
+def _lib_day(D: Day, block: str, p: dict, tf: int) -> list:
+    """The tf candles from 5 days before the day to 2 days after with a library indicator (lib_rows), once per day."""
+    hours = hours_of(D.ir)
+    mark, n, calc = _lib(block, p)
+    k = ("lib", block, tf, tuple(sorted((x, str(v)) for x, v in p.items() if x not in ("side", "level"))), hours)
+    if k not in D.cache:
+        day0 = D.at("00:00")
+        rows = lib_rows(D.f, day0 - 5 * DAY_MS, day0 + 2 * DAY_MS, tf, D.tz, hours, mark, n, calc)
+        D.cache[k] = rows
+        if rows and _STORE is not None and any(v is None for t, _, v in rows if day0 <= t < day0 + DAY_MS):
+            _STORE.short_ema.setdefault((tf, n, mark), set()).add(D.d.isoformat())  # the days with too little history
+    return D.cache[k]
+
+
+def _lib_value(D: Day, block: str, p: dict):
+    """(candle, value) of the last candle of the check's timeframe closed by the start, or None."""
+    tf = TF_MIN[p.get("tf") or LIB_TF.get(block, "15m")]
+    rows = _lib_day(D, block, p, tf)
+    j = _closed_row(rows, None, D.t, tf)
+    return None if j is None or rows[j][2] is None else (rows[j][1], rows[j][2])
+
+
+def c_macd_level(D: Day, p: dict) -> bool:
+    v = _lib_value(D, "macd_level", p)
+    return v is not None and (v[1][0] > v[1][1]) - (v[1][0] < v[1][1]) == _want(p["side"], D.dir)
+
+
+def c_supertrend_side(D: Day, p: dict) -> bool:
+    v = _lib_value(D, "supertrend_side", p)
+    return v is not None and v[1][1] == _want(p["side"], D.dir)
+
+
+def c_adx_level(D: Day, p: dict) -> bool:
+    v = _lib_value(D, "adx_level", p)
+    if v is None:
+        return False
+    return v[1][2] > float(p["level"]) if p["side"] == "above" else v[1][2] < float(p["level"])
+
+
+def c_bands_side(D: Day, p: dict) -> bool:
+    v = _lib_value(D, "bands_side", p)
+    if v is None:
+        return False
+    c, (lo, _, hi) = float(v[0][3]), v[1]
+    return c > hi if _want(p["side"], D.dir) == 1 else c < lo
+
+
+def c_price_vs_sma(D: Day, p: dict) -> bool:
+    v = _lib_value(D, "price_vs_sma", p)
+    return v is not None and _side(v[0], v[1]) == _want(p["side"], D.dir)
+
+
 def _closed_row(rows: list, idx: dict, at: int, tf: int) -> int | None:
     """The newest row (rows sorted by candle start) whose candle closed by `at`."""
     import bisect
@@ -1042,7 +1146,9 @@ def c_price_vs_level(D: Day, p: dict) -> bool:
 
 
 ONLY_IF = {"price_vs_ema": c_price_vs_ema, "ema_pair": c_ema_pair, "price_between_emas": c_price_between_emas, "rsi_level": c_rsi_level, "expiry_day": c_expiry_day,
-           "atr_level": c_atr_level, "time_between": c_time_between, "price_vs_level": c_price_vs_level}
+           "atr_level": c_atr_level, "time_between": c_time_between, "price_vs_level": c_price_vs_level,
+           "macd_level": c_macd_level, "supertrend_side": c_supertrend_side, "adx_level": c_adx_level, "bands_side": c_bands_side,
+           "price_vs_sma": c_price_vs_sma}
 
 
 def candle_colour(D: Day, p: dict) -> bool:
