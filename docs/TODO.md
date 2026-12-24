@@ -1144,3 +1144,7 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Deploy: npm build, caches, and builder, public-lab and alerts restarted (no trade open, no news). Live state and the RSI position are unchanged.
   - Live (laptop + phone): the zone kinds now include "order block" ("touches an order block under it … closes back above, to buy") and "supply or demand zone" ("touches a demand zone … closes back above, to buy").
   - NSE + MCX reach "Every part is ready" with both kinds. Nothing was saved yet; that waits for OB-3.
+- 2026-12-24 (T40 deploy thread) Live gold zone rule (sr_zone bounce 15M, defaults; draft 61, v60, run 54), run after ZN-5 had closed.
+  - Result, full period 9 Jan – 23 Dec INCLUDING the sealed months, so not an unseen check: 99 trades, 27 % won, −₹12,852 after costs, ₹3,852 of fees. The run took 19 s; the child peaked at 742 MB.
+  - Stories (23, 17, 16 Dec, laptop + phone, 0.4–2.3 s): the zone box is drawn from the first touch to the trade's end, and the touches are numbered with "known at …, 5 candles later". All were known before the signal.
+  - The 17 Dec short stopped one minute after entry, a real spike (the 06:31 IST minute high was 3675.81).
