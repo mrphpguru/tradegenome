@@ -358,13 +358,19 @@ const Story = (() => {
     const placed = [];  // labels already drawn: a new one moves up / down until it overlaps none
     const label = (text, x, y, color, above = true, left = false) => {
       if (y < -4 || y > (paneH || 9999) + 4) return;  // its point is off the chart: the edge chip speaks for it
-      const w = ctx.measureText(text).width + 10, xx = Math.max(4, Math.min(left ? x - w - 4 : x, paneW - w - 4));  // always inside the chart
+      const w = ctx.measureText(text).width + 10, at = (l) => Math.max(4, Math.min(l ? x - w - 4 : x, paneW - w - 4));  // always inside the chart
+      let xx = at(left);
       let yy = Math.max(10, Math.min(above ? y - 13 : y + 13, (paneH || 9999) - 10));  // never cut at the top or bottom
-      for (const dy of [0, 18, -18, 36, -36, 54, -54, 72]) {
+      const near = [0, 18, -18, 36, -36, 54, -54, 72], on = (a, t) => placed.filter((r) => a < r.x + r.w && a + w > r.x && t - 8 < r.y + r.h && t + 8 > r.y).length;
+      let best = null;  // the first free spot on its side of the point, then on the other side, then further off; on a full chart the least covered
+      for (const [a, dy] of [...near.map((d) => [xx, d]), ...near.map((d) => [at(!left), d]), ...[-72, 90, -90, 108, -108].map((d) => [xx, d])]) {
         const t = yy + dy;
         if (t < 8 || t > (paneH || 9999) - 8) continue;  // never pushed off the chart
-        if (!placed.some((r) => xx < r.x + r.w && xx + w > r.x && t - 8 < r.y + r.h && t + 8 > r.y)) { yy = t; break; }
+        const n = on(a, t);
+        if (!best || n < best[2]) best = [a, t, n];
+        if (!n) break;
       }
+      if (best) [xx, yy] = best;
       placed.push({ x: xx, y: yy - 8, w, h: 16 });
       // the chip is the chart's own panel colour in both themes, so the token text reads on it (owner 16 Dec: in light
       // mode the chips were near-black with dark text, unreadable)

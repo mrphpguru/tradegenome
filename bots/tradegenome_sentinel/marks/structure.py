@@ -21,15 +21,17 @@ def round_around(step: float, price: float) -> tuple[float, float]:
 RESISTANCE, SUPPORT = 1, -1  # a line over swing highs / under swing lows; also the side a break of it trades
 
 
-def swing_points(highs: list[float], lows: list[float], n: int = 2, equal: bool = False) -> tuple[list[int], list[int]]:
+def swing_points(highs: list[float], lows: list[float], n: int = 2, equal: bool = False, last: bool = False) -> tuple[list[int], list[int]]:
     """Swing highs and lows: a candle higher (lower) than the n candles on each side; known n candles later. A tie is no
     swing, or with equal=True the first of the equal candles is one (trend lines: a candle opens where the last one
-    closed, so two candle bodies often end on the same price)."""
+    closed, so two candle bodies often end on the same price), or with last=True the last of them (state/swings.py, the
+    swings under the charts' structure labels)."""
     size = len(highs)
 
     def points(v: list[float], sg: int) -> list[int]:
         return [i for i in range(n, size - n) if all(
-            (v[i] - v[i - k]) * sg > 0 and ((v[i] - v[i + k]) * sg > 0 or (equal and v[i] == v[i + k])) for k in range(1, n + 1))]
+            ((v[i] - v[i - k]) * sg > 0 or (last and v[i] == v[i - k])) and ((v[i] - v[i + k]) * sg > 0 or (equal and v[i] == v[i + k]))
+            for k in range(1, n + 1))]
 
     return points(highs, 1), points(lows, -1)
 
@@ -239,3 +241,59 @@ def level_events(rows: list[tuple], levels: list[dict], confirm: int = 1, near_a
             inside, beyond = inside or past < 0, 0
     events.sort(key=lambda e: (e["i"], e["level"]))
     return events
+
+
+# ---- market structure (to-do PA, after levels) ------------------------------------------------------------------------
+
+def structure_events(rows: list[tuple], swing: int = 2, near_atr: float = 0.25, retest_bars: int = 48,
+                     atr: list | None = None) -> dict:
+    """{'events': [...], 'direction': [one per candle]}: market structure on closed candles (t, open, high, low, close).
+    The rules are the ones behind the charts' BOS / CHoCH / MSS labels (state/structure.py and label_break, read, not
+    copied); with swing = 2 the breaks are the same candles. A break = a close past the newest confirmed swing high or low,
+    which is then used up. Events, each at the close of candle i, with the side to trade:
+      turn       the first close against the trend (CHoCH): below the last swing low of an up trend, to sell;
+      continue   a close with the trend (BOS), the second break after a turn (MSS), or a turn that failed;
+      ..._back   within retest_bars of one of those price has left the broken swing, comes back to it (near_atr x ATR(14)), and
+                 that candle or the next closes the trade's way; a close back through it first ends the wait.
+    direction: 1 = up trend, -1 = down trend, 0 = not known yet, or a turn that no second break has confirmed.
+    `ref` = the candle of the broken swing, `price` its price, `swing` = the far end of the move since then, for a stop."""
+    from bots.tradegenome_sentinel.marks import indicators
+    from bots.tradegenome_sentinel.state import structure as st
+    from bots.tradegenome_sentinel.state.structure_events import BOS, CHOCH, INITIAL, label_break
+    op, hi, lo, cl = ([float(r[k]) for r in rows] for k in (1, 2, 3, 4))
+    atr = indicators.atr(hi, lo, cl, 14) if atr is None else atr
+    sh, sl = swing_points(hi, lo, swing, last=True)
+    found = {1: set(sh), -1: set(sl)}
+    values, ref = {1: hi, -1: lo}, {1: None, -1: None}
+    states, events, direction, waits = st.ALL, [], [], []
+
+    def event(kind: str, side: int, i: int, p: int, since: int) -> None:
+        events.append({"kind": kind, "side": side, "i": i, "ref": p, "price": values[side][p], "since": since,
+                       "swing": min(lo[since:i + 1]) if side == 1 else max(hi[since:i + 1])})
+
+    for i in range(len(rows)):
+        for w in list(waits):
+            side, y = w["side"], values[w["side"]][w["ref"]]
+            if (cl[i] - y) * side <= 0 or i - w["i"] > retest_bars:
+                waits.remove(w)
+            elif _held(w, i, lo[i] - y if side == 1 else y - hi[i], w["near"], (cl[i] - op[i]) * side > 0):
+                event(w["kind"] + "_back", side, i, w["ref"], w["i"])
+                waits.remove(w)
+        broken = [side for side in (1, -1) if ref[side] is not None and (cl[i] - values[side][ref[side]]) * side > 0]
+        if len(broken) == 2:  # past both: the trend is not known any more
+            states, ref = st.ALL, {1: None, -1: None}
+        elif broken:
+            side, p = broken[0], ref[broken[0]]
+            label, qualifier = label_break(states, st.UP if side == 1 else st.DOWN)
+            states, ref[side] = frozenset((st.UP_BREAK if side == 1 else st.DOWN_BREAK)[x] for x in states), None
+            if not (label == BOS and qualifier == INITIAL):
+                kind = "turn" if label == CHOCH else "continue"
+                event(kind, side, i, p, p)
+                waits = [w for w in waits if w["side"] == side]
+                if atr[i] is not None:
+                    waits.append({"kind": kind, "side": side, "i": i, "ref": p, "near": near_atr * atr[i], "left": False, "touched": None})
+        for side in (1, -1):
+            if i - swing in found[side]:
+                ref[side] = i - swing
+        direction.append(1 if states == {st.BULLISH} else -1 if states == {st.BEARISH} else 0)
+    return {"events": events, "direction": direction}
