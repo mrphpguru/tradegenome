@@ -422,7 +422,7 @@ const Story = (() => {
         if (lvl) { label(ln.color && paneW < 500 ? shortName(ln.label) : ln.label, x2 + 4, y1 + 13, lc, true); tip(Math.min(x1, x2), y1 - 5, Math.abs(x2 - x1) + 4, 10, ln.tip); continue; }
         // its name on the open side (under a sell's support line, over a buy's resistance), where no candle is yet
         const lx = s.strategy === "trend200" ? x1 : (x1 + x2) / 2 - 40;  // a trendline names itself at point 1; a structure level in its middle
-        label(ln.label, lx, s.side === "short" ? Math.max(y1, y2) + 6 : Math.min(y1, y2) - 6, C.line, s.side !== "short");
+        label(ln.label, lx, s.side === "short" ? Math.max(y1, y2) + 6 : Math.min(y1, y2) - 6, ln.color ? lc : C.line, s.side !== "short");
         tip(Math.min(x1, x2), Math.min(y1, y2) - 4, Math.abs(x2 - x1), Math.abs(y2 - y1) + 8, ln.tip);
       }
       for (const t of s.numbered ? [] : s.touches) {  // ●1 ●2: the swings that made the line; "wick": through it without a close beyond

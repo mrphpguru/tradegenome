@@ -404,7 +404,7 @@ final class IrValidator
             $this->err("{$at}.params.at", 'needs a setup step that makes a candle');
         }
         if ($name === 'stop' && ($p['at'] ?? '') === 'line' && ! $this->hasStepOutput('line')) {
-            $this->err("{$at}.params.at", 'needs a trend line, level or market structure step');
+            $this->err("{$at}.params.at", 'needs a trend line, level, market structure or zone step');
         }
     }
 

@@ -104,11 +104,13 @@ Use "structure_shift" only inside a named window after another step. When the vi
 hammer or long tail = "rejection"; a strong / momentum candle = "strong"; inside bar or mother candle, then a close past it =
 "inside_break"), the start is ONE "candle_shape" step: "what" = the shape, "where" = "anywhere", "level" (with "items", as for a
 level start) or "swing" (at the last high or low); a stop beyond the shape is "at": "swing". A shape that only confirms another
-start is the check "candle_side". A trend line or a trend by highs and lows that
+start is the check "candle_side". When the video trades a support or resistance ZONE from several touches, equal highs / equal lows
+(double top, liquidity above highs) or a channel, the start is ONE "zone" step: "zone" = "sr_zone", "equal_hl" or "channel"; "what" =
+"bounce", "retest", "sweep" (a false break) or "break"; a stop beyond the zone is "at": "line". Being at one only confirms: "zone_side". A trend line or a trend by highs and lows that
 only says which side to trade is the check "trend_line_side" or "structure_side". Every check (role only_if: averages, RSI, ATR, a trend line's
 side ...) goes in "ways": [{{"side": "long" | "short" | "any", "all": [{{"block": name, "params": {{...}}}}]}}], never in
 setup. Write EVERY param marked required, with its default when the video does not state it, and list those (touches, wicks or
-bodies, swing size, timeframe) in choices. A channel, a wedge, a
+bodies, swing size, timeframe) in choices. A wedge, a
 triangle or a line picked by eye on one chart only is not a trend line rule: not_fitting.
 Never force a rule into a block that only looks similar: if a block would change what the video says (for example a box
 over the whole day for a two-candle pattern, or a stop the video does not use), keep the closest honest ir AND write the

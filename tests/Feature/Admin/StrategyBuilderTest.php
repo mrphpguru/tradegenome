@@ -295,6 +295,34 @@ class StrategyBuilderTest extends TestCase
         }
     }
 
+    public function test_price_action_can_start_from_a_zone_on_every_market(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'crypto')->call('startBuilding')
+            ->call('startKind', 'zone')->assertSet('ir.setup.0.params.what', 'bounce')->assertSet('ir.setup.0.params.zone', 'sr_zone')->assertSet('ir.direction_from', 's')
+            ->assertSee('price touches a support zone and a 15-minute candle closes back above, to buy; or touches a resistance zone and closes back below, to sell.')
+            ->assertSee('Buy: turned away')->assertSee('A zone needs at least')->assertDontSee('coming soon')
+            ->set('ir.setup.0.params.touches', 4)->set('ir.setup.0.params.height_atr', 1)->assertSee('(4 or more touches, touches at most 1 ATR apart)')
+            ->set('ir.setup.0.params.what', 'sweep')->assertSee('Sell: closed back below')
+            ->set('ir.setup.0.params.what', 'break')->assertSee('closes above a resistance zone, to buy; or closes below a support zone, to sell')
+            ->set('ir.setup.0.params.zone', 'equal_hl')->assertSee('closes above equal highs, to buy')->assertDontSee('A zone needs at least')->assertDontSee('4 or more touches')
+            ->set('ir.setup.0.params.what', 'retest')->assertSee('Buy: came back, held')
+            ->set('ir.setup.0.params.zone', 'channel')->assertSee('price closes past the lower line of a channel or the upper line of a channel, comes back to it')
+            ->set('ir.setup.0.params.what', 'bounce')->assertSee('two parallel lines, one over the highs, one under the lows');
+        $b->set('ir.setup.0.params.swing', '');
+        $said = array_column(app(IrDoctor::class)->diagnose($b->get('ir'), app(IrValidator::class)->validate($b->get('ir'))), 'text');
+        $this->assertContains('Step 1 (Zone): type how many candles on each side make a swing, 2 to 20.', $said);
+        $b->set('ir.setup.0.params.swing', 5)->call('addOnlyIf', 'zone_side')
+            ->call('toWay')->call('setWay', 'signal')->assertSee('Buy or sell as the zone says')->call('toExits')
+            ->set('ir.stop.params.at', 'line')->assertSet('ir.stop.params.min_atr', 1)->assertSee('the far edge of the zone, at least 1 ATR from entry');
+        $this->assertSame([], app(IrValidator::class)->validate($b->get('ir')));
+
+        foreach (['nse', 'mcx'] as $pack) {
+            Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', $pack)->call('startBuilding')->call('toRule')
+                ->call('startKind', 'zone')->assertSee('When price')->assertSee('touches a resistance zone and closes back below, to sell');
+        }
+    }
+
     public function test_round_numbers_follow_the_market_when_a_rule_is_copied(): void
     {
         $this->assertSame('round:50', MarkCatalog::onMarket('round:50', 'xau', 'xau'));

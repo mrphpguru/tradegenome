@@ -17,7 +17,7 @@
     };
     $groups = [
         'indicator' => ['Indicator', 'RSI, EMA, ATR, MACD, Supertrend, ADX, Bollinger, SMA', ['rsi_level', 'price_vs_ema', 'atr_level', 'macd_level', 'supertrend_side', 'adx_level', 'bands_side', 'price_vs_sma'], ['VWAP', 'Ichimoku', 'Pivots / CPR']],
-        'price' => ['Price', 'Above / below a level: previous day high, low', ['price_vs_level'], ['Round numbers', "Today's open"]],
+        'price' => ['Price', 'Above / below a level such as the previous day high; at a zone or channel line', ['price_vs_level', 'zone_side'], ['Round numbers', "Today's open"]],
         'candle' => ['Candle', 'Engulfing, rejection, strong, inside then a break; green / red', ['candle_side', 'candle_colour'], []],
         'options' => ['Options & VIX', 'India VIX, ATM IV, PCR, OI', [], ['India VIX', 'ATM IV', 'PCR', 'OI']],
         'day' => ['Day', 'Between times'.($hasOptions ? ', expiry day' : ''), array_values(array_filter(['time_between', $hasOptions ? 'expiry_day' : null])), ['Monday only', 'Gap up / down']],
@@ -81,7 +81,7 @@
             <button type="button" class="tg-st-tile" aria-pressed="{{ $startIs === 'indicator' ? 'true' : 'false' }}" wire:click="startKind('indicator')"
                 @if ($startIs === 'custom') wire:confirm="Your steps are replaced by one indicator start. Go on?" @endif><b>Indicator</b>{{ $crypto ? 'Price meets a line (EMA, RSI), or MACD, Supertrend, Bollinger bands' : 'EMA, RSI, MACD, Supertrend, Bollinger' }}</button>
             <button type="button" class="tg-st-tile" aria-pressed="{{ $startIs === 'price' ? 'true' : 'false' }}" wire:click="startKind('price')"
-                @if ($startIs === 'custom') wire:confirm="Your steps are replaced by one price action start. Go on?" @endif><b>Price action</b>Trend lines, levels, structure and candles</button>
+                @if ($startIs === 'custom') wire:confirm="Your steps are replaced by one price action start. Go on?" @endif><b>Price action</b>Trend lines, levels, structure, candles and zones</button>
             @unless ($crypto)<button type="button" class="tg-st-tile" disabled><b>Options &amp; VIX</b>VIX, IV, PCR, OI · soon</button>@endunless
         </div>
         @if ($startIs === 'time')
