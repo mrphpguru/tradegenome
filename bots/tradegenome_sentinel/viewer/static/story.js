@@ -197,7 +197,8 @@ const Story = (() => {
     const anchor = whole || !starts.length ? f.from_ms : Math.min(...starts) - 3 * st.story.tf_ms;
     const drawn = S.drawn || [], found = drawn.findIndex((d) => d.t >= Math.max(anchor, f.from_ms) / 1000);
     const i0 = found >= 0 ? found : drawn.length;  // Replay at the start: the frame's first candle is the next one to come
-    const n = Math.ceil((f.to_ms - f.from_ms) / 1000 / sec);
+    // hours the chart leaves out (a weekend, the daily break) take no width: once the end is drawn, count its candles
+    const n = drawn.length && (drawn[drawn.length - 1].t + sec) * 1000 >= f.to_ms ? drawn.filter((d) => d.t * 1000 <= f.to_ms).length - i0 : Math.ceil((f.to_ms - f.from_ms) / 1000 / sec);
     // the chart's default candle size (owner 19 Nov: big candles, never squeezed): as many candles as fit at ~18 px;
     // "Whole trade" fits the whole trade instead
     const big = Math.max(ChartNav.MIN_BARS, Math.round(chart.timeScale().width() / ChartNav.PX_PER_BAR));
@@ -387,13 +388,16 @@ const Story = (() => {
         if (onX(x) && y !== null) placed.push({ x: x - 9, y: y - 9, w: 18, h: 18 });
       }
       for (const ln of s.lines) {  // the trendline: a segment from its first point to the break, through the candles that made it
-        const [[a, pa], [b, pb]] = ln.points;
-        if (!seen(a)) continue;
+        const [a, pa] = ln.points[0], many = ln.points.length > 2;
+        if (!seen(ln.show_ms || a)) continue;  // a line drawn from confirmed swings shows once it is known
+        const got = many ? ln.points.filter(([ms]) => seen(ms)) : ln.points, [b, pb] = got[got.length - 1];  // many: a sloping line, one point a candle
         const x1 = xs(a), x2 = xs(clip(b)), y1 = Y(pa), y2 = Y(pb);
         if (x1 === null || x2 === null || y1 === null || y2 === null || !span(Math.min(x1, x2), Math.max(x1, x2))) continue;
         const lvl = ln.kind === "level", lc = ln.color ? PAL.k(ln.color) : lvl ? (/^Cancel/.test(ln.label) ? PAL.k("chart-orange") : PAL.k("chart-violet")) : C.line;
         ctx.strokeStyle = lc; ctx.lineWidth = lvl ? 1.5 : 2.5; ctx.setLineDash(ln.dash ? [5, 4] : []);
-        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
+        ctx.beginPath(); ctx.moveTo(x1, y1);
+        if (many) for (const [ms, v] of got) { const x = xs(ms), y = Y(v); if (x !== null && y !== null) ctx.lineTo(x, y); }
+        ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
         if (lvl) { label(ln.label, x2 + 4, y1 + 13, lc, true); tip(Math.min(x1, x2), y1 - 5, Math.abs(x2 - x1) + 4, 10, ln.tip); continue; }
         // its name on the open side (under a sell's support line, over a buy's resistance), where no candle is yet
         const lx = s.strategy === "trend200" ? x1 : (x1 + x2) / 2 - 40;  // a trendline names itself at point 1; a structure level in its middle

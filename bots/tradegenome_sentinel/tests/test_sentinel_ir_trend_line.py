@@ -113,8 +113,32 @@ def test_too_little_history_makes_no_line_and_loads_enough(gold):
     assert ir_eval.coverage(rule()) == []
 
 
-def test_the_story_tells_the_line(gold):
-    ir = rule({"swing": 2})
-    x = trades(gold, ir)[0]
-    st = ir_eval.story(ir, gold, x["conf_ms"])
-    assert "the trend line" in json.dumps(st["steps"]) and "touches" in json.dumps(st["steps"])
+@pytest.mark.parametrize("what", ["break", "retest", "bounce"])
+def test_the_story_draws_the_line_its_touches_and_the_start(gold, what):
+    events, _ = library(gold, swing=2)
+    ir = rule({"what": what, "swing": 2})
+    for x in trades(gold, ir)[:4]:
+        sg = 1 if x["side"] == "long" else -1
+        e = next(e for e in events[x["conf_ms"]] if (e["kind"], e["side"]) == (what, sg))
+        st = ir_eval.story(ir, gold, x["conf_ms"])
+        line = next(ln for ln in st["lines"] if ln["kind"] == "trend")
+        assert line["points"][-1] == [x["conf_ms"] - 15 * MIN, pytest.approx(e["price"], abs=0.001)]
+        assert line["points"][0][0] < line["show_ms"] <= x["conf_ms"] and st["frame"]["from_ms"] <= line["points"][0][0]
+        names = [s["step"] for s in st["steps"]]
+        assert [n for n in names if n.startswith("Touch")] == [f"Touch {k}" for k in range(1, e["touches"] + 1)]
+        assert ("Line broken" in names) == (what == "retest")
+        assert names.index("Touch 1") < names.index("Trend line") < names.index("Order placed")
+        assert [s["n"] for s in st["steps"]] == list(range(1, len(names) + 1))
+        assert st["candles"][0]["ms"] == x["conf_ms"] - 15 * MIN
+        json.dumps(st)
+
+
+def test_a_story_hides_the_closed_hours_before_the_start_but_never_after_it(gold):
+    from bots.tradegenome_sentinel.publiclab import builder
+    sat, mon = (int(datetime(2026, 12, d, 12, tzinfo=UTC).timestamp() * 1000) for d in (5, 7))
+    keys = sorted(gold)
+    before = [b[0] for b in builder.story_bars(rule(), gold, keys, sat - 60 * MIN, mon + 60 * MIN, mon)]
+    held = [b[0] for b in builder.story_bars(rule(), gold, keys, sat - 60 * MIN, mon + 60 * MIN, sat)]
+    assert sat not in before and sat in held and {mon - MIN, mon, mon + MIN} <= set(before)
+    weekend = rule(days=["mon", "tue", "wed", "thu", "fri", "sat", "sun"])
+    assert sat in [b[0] for b in builder.story_bars(weekend, gold, keys, sat - 60 * MIN, mon + 60 * MIN, mon)]

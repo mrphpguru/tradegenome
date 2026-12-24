@@ -14,6 +14,7 @@ break below a rising line, under the EMA 200) is only an example, not a rule: ev
   over candle bodies never forms. The builder's older swing steps stay strict (same answers as before).
 - Builder (24 Dec, all markets): start `trend_line` (what: break | retest | bounce), check `trend_line_side`, stop `at: line` or
   `swing`. One card `builder-price.blade.php`, words in the vocabulary. Starting swing size 5 = owner's pick ("Go with B").
+- Story (PA-5): `ir_eval._trend_line_story` draws the library's line, one point a candle, touches as numbered steps; the viewer computes nothing.
 - Rules read `warmup_periods` (2) × `max_age` (192) candles back: on real gold no event differs from a run over all history.
 - Live EMA200 trendline F1 keeps its own code until a trade-for-trade check and the owner's yes in words (PA-9).
 

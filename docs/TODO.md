@@ -928,7 +928,7 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - [x] PA-2 (24 Dec) Trend line calculator: `marks/structure.trend_lines` (break, retest, bounce, direction; wicks or bodies; 2, 3+ touches; sloping / flat; first or second close). Causal: a swing counts only once confirmed, a line is never redrawn.
   - [x] PA-3 (24 Dec, owner: "Go with B") Swing size 5 is the starting value everywhere (`config/marks.json › trendline`).
   - [x] PA-4 (24 Dec) Builder: Start tile "Price action" → Trend line (breaks / breaks, then comes back / bounces, every setting a choice), Only-if check "Trend line side", stop at the trend line or the swing (+ points beyond). Blocks `trend_line`, `trend_line_side`; ir_eval reads the library; no engine bump (no saved rule uses them). Save → Backtest → Paper clicked through on MySQL.
-  - [ ] PA-5 Trade story: the line, its touch points and the start candle drawn on every trade.
+  - [x] PA-5 (24 Dec) Trade story: the line (shown only once known, also in Play), each touch as a numbered step, the break for "comes back", the start candle outlined (`ir_eval._trend_line_story`). Builder stories now leave out closed hours before the start (owner rule: market hours; `builder.story_bars`), so a line sits as in the test.
   - [ ] PA-6 Side-by-side test of the ways on gold, silver, crude, natgas (costs, random control; memory `strategy-research-lessons`).
   - [x] PA-7 (24 Dec, moved up; owner: "this will go to every builder right after crypto") The same card on the NSE and MCX builders.
   - [ ] PA-8 Sentinel charts: "Trend lines" overlay read from the library (computed on candle close, never in the viewer; speed rule).

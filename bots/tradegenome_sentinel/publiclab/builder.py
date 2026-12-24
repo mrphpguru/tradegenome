@@ -95,6 +95,16 @@ def pick(trades: list[dict]) -> list[dict]:
     return sorted(out, key=lambda t: t["entry_ms"], reverse=True)
 
 
+def story_bars(ir: dict, minutes: dict, keys: list[int], frm: int, to: int, conf_ms: int) -> list[list]:
+    """The 1M candles a story is drawn on: before the start only the hours the rule reads (owner rule: market hours, no
+    weekend or daily break, unless the rule trades them), so its lines and candles sit as in the test. From the start on
+    every candle stays: a stop can be hit on a weekend."""
+    from bots.tradegenome_sentinel.marks import indicators
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    hours = ir_eval.hours_of(ir)
+    return [[t, *(float(v) for v in minutes[t])] for t in keys if frm <= t <= to and (t >= conf_ms or indicators.candle_kept(t, 1, hours))]
+
+
 def preview_legs(ir: dict, rows: list[dict], minutes: dict, mk: str, chain=None) -> dict:
     """A rule with option legs (multi-leg plan M3): the chart's moments priced on the stored chain, money in rupees after
     charges; examples carry their legs beside the chart story."""
@@ -118,7 +128,7 @@ def preview_legs(ir: dict, rows: list[dict], minutes: dict, mk: str, chain=None)
         out["examples"].append({"label": {"win": "Winner", "loss": "Loser"}.get(p.get("status"), "Example"), "side": x["side"],
                                 "net_inr": p.get("net_inr"), "legs": p.get("legs"), "why": p.get("why") or None,
                                 "entry_ms": x["entry_ms"], "exit_kind": p.get("exit_kind"), "tf_ms": st.get("tf_ms"), "story": st,
-                                "bars": [[t, *(float(v) for v in minutes[t])] for t in keys if frm <= t <= to]})
+                                "bars": story_bars(ir, minutes, keys, frm, to, int(x["conf_ms"]))})
     return out
 
 
@@ -153,7 +163,7 @@ def preview(ir: dict, now_ms: int | None = None, minutes_of=None, chain=None) ->
             continue
         frm = int(st["frame"]["from_ms"]) - LEAD_MS
         to = min(int(st["frame"]["to_ms"]) + TAIL_MS, frm + MAX_SPAN_MS)
-        bars = [[t, *(float(v) for v in minutes[t])] for t in keys if frm <= t <= to]
+        bars = story_bars(ir, minutes, keys, frm, to, int(x["conf_ms"]))
         out["examples"].append({"label": "Winner" if x["status"] == "win" else "Loser", "side": x["side"], "r": x["r"],
                                 "entry_ms": x["entry_ms"], "exit_kind": x.get("exit_kind"), "tf_ms": st.get("tf_ms"),
                                 "story": st, "bars": bars})
@@ -211,7 +221,7 @@ def story(version: int, conf_ms: int, market: str | None = None, now_ms: int | N
     frm = int(st["frame"]["from_ms"]) - LEAD_MS
     to = int(st["frame"]["to_ms"]) + TAIL_MS  # the whole trade to a little after its exit, weekends included
     out = {"ok": True, "market": mk, "tf_ms": st.get("tf_ms"), "story": st, "engine": ir_eval.ENGINE_VERSION,
-           "bars": [[t, *(float(v) for v in minutes[t])] for t in sorted(minutes) if frm <= t <= to]}
+           "bars": story_bars(ir, minutes, sorted(minutes), frm, to, int(conf_ms))}
     if price is not None:  # a legs trade is a day's story (mockup 121): the chart opens on the rule's own timeframe, not the 1M start candle
         own = ir_eval.TF_MIN.get(str(ir.get("tf") or "").lower())
         if own:

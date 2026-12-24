@@ -175,7 +175,7 @@ def rsi_rows(f: dict, keep_from: int, until: int, tf: int, period: int, tz: Zone
 
 def lib_rows(f: dict, keep_from: int, until: int, tf: int, tz: ZoneInfo, hours: str, mark: str, n: int,
              calc) -> list[tuple[int, tuple, object]]:
-    """[(candle start, candle, value or None)] of any Mark Library indicator (calc(highs, lows, closes, opens) -> one value per
+    """[(candle start, candle, value or None)] of any Mark Library indicator (calc(highs, lows, closes, bars) -> one value per
     candle) on the library EMA's candles (hours), read back for warm(mark, n) candles; None until warm."""
     from bots.tradegenome_sentinel.marks import indicators
     lo = keep_from - indicators.ema_lookback_days(tf, n, mark=mark) * DAY_MS
@@ -184,7 +184,7 @@ def lib_rows(f: dict, keep_from: int, until: int, tf: int, tz: ZoneInfo, hours: 
         lo = max(lo, st.first - DAY_MS)
     bars = [(t, c) for t in grid(lo, until, tf, tz) if (c := candle(f, t, tf)) and indicators.candle_kept(t, tf, hours)]
     hs, ls, cs = [float(c[1]) for _, c in bars], [float(c[2]) for _, c in bars], [float(c[3]) for _, c in bars]
-    vs = indicators.warmed(calc(hs, ls, cs, [float(c[0]) for _, c in bars]), mark, n)
+    vs = indicators.warmed(calc(hs, ls, cs, bars), mark, n)
     return [(t, c, v) for (t, c), v in zip(bars, vs) if t >= keep_from]
 
 
@@ -193,30 +193,32 @@ def _lib(block: str, p: dict) -> tuple[str, int, object]:
     from bots.tradegenome_sentinel.marks import indicators as I
     if block in ("macd_level", "macd_cross"):
         f, s_, g = int(p.get("fast", 12)), int(p.get("slow", 26)), int(p.get("signal", 9))
-        return "macd", max(f, s_), lambda h, lo, c, o: I.macd(c, f, s_, g)
+        return "macd", max(f, s_), lambda h, lo, c, b: I.macd(c, f, s_, g)
     if block in ("supertrend_side", "supertrend_flip"):
         n, m = int(p.get("period", 10)), float(p.get("mult", 3))
-        return "supertrend", n, lambda h, lo, c, o: I.supertrend(h, lo, c, n, m)
+        return "supertrend", n, lambda h, lo, c, b: I.supertrend(h, lo, c, n, m)
     if block == "adx_level":
         n = int(p.get("period", 14))
-        return "adx", n, lambda h, lo, c, o: I.adx(h, lo, c, n)
+        return "adx", n, lambda h, lo, c, b: I.adx(h, lo, c, n)
     if block in ("bands_side", "bands_break"):
         n, k = int(p.get("period", 20)), float(p.get("std", 2))
-        return "bands", n, lambda h, lo, c, o: I.bollinger(c, n, k)
+        return "bands", n, lambda h, lo, c, b: I.bollinger(c, n, k)
     if block == "price_vs_sma":
         n = int(p.get("period", 50))
-        return "sma", n, lambda h, lo, c, o: I.sma(c, n)
+        return "sma", n, lambda h, lo, c, b: I.sma(c, n)
     if block in TREND_LINE:
         from bots.tradegenome_sentinel.marks import structure
         st = I.settings("trendline")
         kw = {"join": p.get("join", "wick"), "swing": int(p.get("swing", st["swing"])), "touches": int(p.get("touches", st["touches"])),
               "slope": p.get("slope", "both"), "confirm": {"first": 1, "second": 2}.get(p.get("confirm"), int(st["confirm"]))}
 
-        def lines(h, lo, c, o):
-            """Per candle: {"dir": the lines' direction, "events": the trend line events at its close}."""
-            got = structure.trend_lines(list(zip(range(len(c)), o, h, lo, c)), near_atr=st["near_atr"], max_age=st["max_age"],
+        def lines(h, lo, c, b):
+            """Per candle: {"dir": the lines' direction, "events": the trend line events at its close, "i" and "of": where
+            it is in the lines and candle times it came from (for the story's drawing)}."""
+            got = structure.trend_lines([(t, *x) for t, x in b], near_atr=st["near_atr"], max_age=st["max_age"],
                                         retest_bars=st["retest_bars"], **kw)
-            out = [{"dir": d, "events": []} for d in got["direction"]]
+            of = {"lines": got["lines"], "times": [t for t, _ in b], "swing": kw["swing"]}
+            out = [{"dir": d, "events": [], "i": i, "of": of} for i, d in enumerate(got["direction"])]
             for e in got["events"]:
                 out[e["i"]]["events"].append(e)
             return out
@@ -1047,7 +1049,7 @@ def b_lib_start(D: Day, s: dict) -> bool:
                     continue
                 if not D.set_dir(s, e["side"]):
                     continue
-                D.out[s["id"]] = {"direction": e["side"], "candle": rows[j][1], "line": e["price"], "swing": e["swing"]}
+                D.out[s["id"]] = {"direction": e["side"], "candle": rows[j][1], "line": e["price"], "swing": e["swing"], "event": (e, rows[j][2]["of"])}
                 if checks != [D.t]:
                     D.signal, D.signal_tf, D.t = rows[j][1], tf, at_
                 return True
@@ -1877,6 +1879,7 @@ def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str
             text = said + ("" if not rest else f" {rest}" if rest.startswith("→") else f"; {rest}")
         out["steps"].append({"ms": at, "tf": _tf_name(tfm), "step": _label(s["block"]), "text": text.strip()})
     _indicator_story(out, D, done, first, until)
+    _trend_line_story(out, D, done, px)
     from bots.tradegenome_sentinel.strategies import levels as _levels
     named = {v.partition(".")[0] for b in [*ir["setup"], ir["entry"], ir["stop"], ir["target"]]
              for v in (b.get("params") or {}).values() if isinstance(v, str) and v.startswith("lvl:")}
@@ -2064,6 +2067,51 @@ def _indicator_story(out: dict, D: Day, done: list, first: int, until: int) -> N
     for i, ln in enumerate(v for v in lines.values() if v["points"]):
         out["series"].append({**ln, "tone": _PRICE_TONES[i % len(_PRICE_TONES)]})
     out.setdefault("charts", []).extend(c for c in panels.values() if all(x["points"] for x in c["series"]))
+
+
+LINE_DAYS = 8  # a story shows at most this much of a trend line's past (its candles are sent minute by minute)
+
+
+def _trend_line_story(out: dict, D: Day, done: list, px) -> None:
+    """The trend line a trade started from (owner 24 Dec 2026, PA-5): the line from its first touch to the start candle,
+    each touch as a numbered step on its candle, the break it came back from, and the start candle outlined. The line
+    appears when it became known (show_ms), so Play never shows it early."""
+    from bots.tradegenome_sentinel.marks import structure
+    for (s, at), step in zip(done, list(out["steps"])):
+        got = (D.out.get(s["id"]) or {}).get("event")
+        if s["block"] != "trend_line" or not got:
+            continue
+        e, of = got
+        ln, times, tf = of["lines"][e["line"]], of["times"], _tf_of(D, s)
+        i, side = e["i"], ln["side"]
+        old = next((k for k in range(ln["p1"], i + 1) if times[k] >= at - LINE_DAYS * DAY_MS), i)
+        name = "falling" if ln["slope"] < 0 else "rising" if ln["slope"] > 0 else "flat"
+        where, pos = ("highs", "above") if side == structure.RESISTANCE else ("lows", "below")
+        buy = e["side"] == 1
+        touches = ln["touches"][:e["touches"]]
+        for n, k in enumerate(touches, 1):
+            if k < old:
+                continue
+            y, known = structure.line_at(ln, k), times[min(k + of["swing"], i)] + tf * MIN
+            text = f"touch {n} of the {name} line over the highs" if side == structure.RESISTANCE else f"touch {n} of the {name} line under the lows"
+            out["steps"].append({"ms": times[k], "at": times[k], "tf": out["tf"], "step": f"Touch {n}", "phase": "forming" if n == 1 else "setup",
+                                 "price": round(y, 4), "pos": pos, "text": f"{text}, at {px(y)}; known at {_hm(known, IST)} IST, {of['swing']} candles later",
+                                 "now": f"Watching. Price touched {px(y)}." if n == 1 else f"Setup. Touch {n}: the {name} trend line is there. Waiting for price to act on it."})
+        if e["kind"] == "retest":
+            k = e["since"]
+            y = structure.line_at(ln, k)
+            out["steps"].append({"ms": times[k] + tf * MIN - MIN, "at": times[k], "tf": out["tf"], "step": "Line broken", "phase": "setup", "price": round(y, 4),
+                                 "pos": "above" if buy else "below", "text": f"a candle closed {'above' if buy else 'below'} the line at {px(y)}",
+                                 "now": "Setup. The line is broken. Waiting for price to come back to it and hold."})
+        # one point a candle of the rule: hours the rule does not read (a weekend on the chart) leave the line level, as in the test
+        out["lines"].append({"kind": "trend", "points": [[times[k], round(structure.line_at(ln, k), 4)] for k in range(old, i + 1)], "show_ms": times[ln["known"]] + tf * MIN,
+                             "label": f"{name.capitalize()} trend line", "tip": f"{name} trend line over {len(touches)} swing {where}, {px(e['price'])} at the start"})
+        c = D.out[s["id"]]["candle"]
+        step.update(at=times[i], price=float(c[3]), pos="below" if buy else "above", phase="setup")
+        kind, word = {"break": ("break", "closed across"), "retest": ("return", "came back, held"), "bounce": ("confirm", "touched, held")}[e["kind"]]
+        out["candles"].append({"ms": times[i], "tf_ms": tf * MIN, "kind": kind, "high": c[1], "low": c[2], "label": f"{'Buy' if buy else 'Sell'}: {word}",
+                               "tip": f"closed {px(c[3])}, the line at {px(e['price'])}"})
+        out["frame"]["from_ms"] = min(out["frame"]["from_ms"], times[old])
 
 
 def _legs_story(out: dict, ir: dict, x: dict, p: dict, tfm: int, tz, f: dict) -> None:
