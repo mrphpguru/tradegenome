@@ -427,10 +427,8 @@ class StrategyBuilder extends Component
         if (trim((string) ($this->ir['name'] ?? '')) === '') {
             array_unshift($errors, 'Give it a name.');
         }
-        if (self::isCrypto($this->ir)) {
-            foreach (app(\App\Domain\StrategyCompiler\Blocks\IrClashes::class)->of($this->ir) as $c) {
-                $errors[] = $c['text'];
-            }
+        foreach (app(\App\Domain\StrategyCompiler\Blocks\IrClashes::class)->of($this->ir) as $c) {
+            $errors[] = $c['text'];
         }
         if ($errors !== []) {
             $this->addError('review', 'Not saved yet: '.implode(' ', array_map(fn ($m) => rtrim((string) $m, '.').'.', array_slice($errors, 0, 3))));
@@ -534,27 +532,47 @@ class StrategyBuilder extends Component
             'short' => $done ? \App\Domain\Strategy\Support\RuleEngine::shortHistory($res) : [],
             'why_none' => $done ? \App\Domain\Strategy\Support\RuleEngine::noTrades($res, $version?->ir ?? $this->ir) : null,
             'trades' => $trades, 'stage' => $stage, 'paper' => $version ? \App\Domain\Strategy\Support\PaperRecord::read($version->id, $market) : null,
-            'same' => $done && $version && self::isCrypto($this->ir) ? $this->sameRule($version, $numbers) : null];
+            'same' => $done && $version ? $this->sameRule($version, $numbers, $kpi) : null];
     }
 
     /**
-     * "Try the same rule on another market" (owner 23 Dec 2026, "Yah like it"): this rule's own result and one row for
-     * every other built crypto market, each its own official test of the SAME version on that market (no copy, nothing
-     * in the rule changes), losing ones kept. A rule with settings in price points can't move as it is: its rows offer a
-     * copy for that market that asks for those numbers again.
+     * "Try the same rule on another market" (owner 23 Dec 2026, "Yah like it"; 24 Dec "yes add it [to NSE and MCX], in
+     * future we will add instruments"): this rule's own result and one row for every other instrument of its market pack
+     * (config/market_packs.json, so the list grows as instruments are built; planned ones show as coming). Each row is its
+     * own official test of the SAME version (no copy, nothing in the rule changes), losing ones kept. A rule that can't
+     * move as it is (settings in price points, or a contract size of its own instrument) gets a copy for that instrument.
      *
-     * @return array{rows: list<array<string, mixed>>, points: list<array<string, mixed>>}
+     * @return array{rows: list<array<string, mixed>>, points: list<array<string, mixed>>, copy: ?string, pack: string}
      */
-    private function sameRule(\App\Domain\Strategy\Models\StrategyVersion $version, ?array $own): array
+    private function sameRule(\App\Domain\Strategy\Models\StrategyVersion $version, ?array $own, ?array $kpi = null): array
     {
         $tz = (string) ($this->ir['tz'] ?? 'UTC');
-        $row = fn (string $name, ?array $n, string $state, ?string $market = null, ?string $asset = null) => ['name' => $name, 'market' => $market, 'asset' => $asset,
+        $of = MarketPacks::ofMarket($this->ir['market'] ?? null);
+        $crypto = self::isCrypto($this->ir);
+        $symbol = $crypto ? (PerpRules::wallet($this->ir['money']['wallet'] ?? null)['symbol'] ?? '') : '₹';
+        $numbersOf = function (?\App\Domain\Strategy\Models\StrategyTestRun $run, string $market) use ($crypto, $tz, $symbol) {
+            $res = $run?->result ?? [];
+            if ($crypto && ! isset($res['money'])) {
+                $n = \App\Domain\Strategy\Support\BacktestNumbers::of(\App\Domain\Strategy\Support\TestRunTrades::rows($run), $res, $this->ir['money'], $market, $tz);
+
+                return ['trades' => $n['trades'] ?? 0, 'win_pct' => $n['win_pct'] ?? null, 'net' => $n['net'] ?? null, 'fall' => $n['fall'] ?? null, 'symbol' => $n['symbol'] ?? $symbol];
+            }
+
+            return self::kpiOf($res, \App\Domain\Strategy\Support\TestRunTrades::rows($run));
+        };
+        $row = fn (string $name, ?array $n, string $state, ?array $a = null) => ['name' => $name, 'market' => $a['market'] ?? null, 'asset' => $a['id'] ?? null,
             'state' => $state, 'trades' => $n['trades'] ?? 0, 'win_pct' => $n['win_pct'] ?? null, 'net' => $n['net'] ?? null, 'fall' => $n['fall'] ?? null,
-            'symbol' => $n['symbol'] ?? (PerpRules::wallet($this->ir['money']['wallet'] ?? null)['symbol'] ?? ''), 'from_ms' => $n['from_ms'] ?? null];
-        $here = MarketPacks::ofMarket($this->ir['market'] ?? null);
-        $rows = [$row(($here['asset']['name'] ?? strtoupper((string) $this->ir['market'])).' · this rule', $own, 'done')];
-        foreach (MarketPacks::pack('crypto')['assets'] ?? [] as $a) {
-            if ($a['status'] !== 'built' || $a['market'] === null || $a['market'] === ($this->ir['market'] ?? null)) {
+            'symbol' => $n['symbol'] ?? $symbol];
+        $mine = $crypto ? ['trades' => $own['trades'] ?? 0, 'win_pct' => $own['win_pct'] ?? null, 'net' => $own['net'] ?? null, 'fall' => $own['fall'] ?? null, 'symbol' => $own['symbol'] ?? $symbol]
+            : ($kpi === null ? null : ['trades' => $kpi['trades'], 'win_pct' => $kpi['won'], 'net' => $kpi['money'], 'fall' => $kpi['dip'], 'symbol' => $kpi['unit'] === 'inr' ? '₹' : 'R']);
+        $rows = [$row(($of['asset']['name'] ?? strtoupper((string) $this->ir['market'])).' · this rule', $mine, 'done')];
+        foreach ($of['pack']['assets'] ?? [] as $a) {
+            if ($a['market'] !== null && $a['market'] === ($this->ir['market'] ?? null)) {
+                continue;
+            }
+            if ($a['status'] !== 'built' || $a['market'] === null || ! isset(QueueTestRun::MARKETS[$a['market']])) {
+                $rows[] = $row($a['name'], null, 'coming', $a);
+
                 continue;
             }
             $run = \App\Domain\Strategy\Models\StrategyTestRun::where('strategy_version_id', $version->id)->where('market', $a['market'])
@@ -564,25 +582,52 @@ class StrategyBuilder extends Component
                 $run->status === \App\Domain\Strategy\Enums\TestRunStatus::Done => 'done',
                 default => 'busy',
             };
-            $n = $state === 'done' ? \App\Domain\Strategy\Support\BacktestNumbers::of(\App\Domain\Strategy\Support\TestRunTrades::rows($run), $run->result ?? [],
-                $this->ir['money'], $a['market'], $tz) : null;
-            $rows[] = $row($a['name'], $n, $state, $a['market'], $a['id']);
+            $rows[] = $row($a['name'], $state === 'done' ? $numbersOf($run, $a['market']) : null, $state, $a);
         }
+        $points = app(Vocabulary::class)->pricePoints($this->ir);
 
-        return ['rows' => $rows, 'points' => app(Vocabulary::class)->pricePoints($this->ir)];
+        return ['rows' => $rows, 'points' => $points, 'pack' => (string) ($of['pack']['id'] ?? ''),
+            'copy' => match (true) {
+                $points !== [] => 'points',
+                ($this->ir['position']['size'] ?? '') !== '' => 'size',  // an MCX contract size is its own commodity's
+                default => null,
+            }];
     }
 
-    /** One tap on a "same rule on…" row: the official test of this saved version on that crypto market, one at a time. */
+    /** The headline numbers of a finished test (₹ for option legs and MCX, R for chart rules), as Step 5 shows them. */
+    private static function kpiOf(array $res, array $trades): array
+    {
+        if (isset($res['money'])) {
+            $m = $res['money'];
+
+            return ['trades' => (int) ($m['trades'] ?? 0), 'win_pct' => ($m['trades'] ?? 0) ? (int) round(100 * ($m['wins'] ?? 0) / $m['trades']) : null,
+                'net' => (float) ($m['net_inr'] ?? 0), 'fall' => (float) ($m['worst_drawdown_inr'] ?? 0), 'symbol' => '₹'];
+        }
+        $eq = $peak = $dip = 0.0;
+        foreach ($trades as $t) {
+            $eq += (float) ($t['r'] ?? 0);
+            $peak = max($peak, $eq);
+            $dip = min($dip, $eq - $peak);
+        }
+
+        return ['trades' => (int) ($res['trades'] ?? count($trades)), 'win_pct' => isset($res['win_pct']) ? (int) round((float) $res['win_pct']) : null,
+            'net' => (float) ($res['net_r'] ?? 0), 'fall' => round($dip, 2), 'symbol' => 'R'];
+    }
+
+    /** One tap on a "same rule on…" row: the official test of this saved version on that instrument, one at a time. */
     public function testOn(string $market, QueueTestRun $queue): void
     {
         $this->resetErrorBag('same');
         $rv = $this->review();
-        $asset = collect(MarketPacks::pack('crypto')['assets'] ?? [])->first(fn ($a) => $a['market'] === $market && $a['status'] === 'built');
-        if (! self::isCrypto($this->ir) || ! ($rv['done'] ?? false) || $rv['version'] === null || $asset === null || $market === ($this->ir['market'] ?? null)) {
+        $asset = collect(MarketPacks::ofMarket($this->ir['market'] ?? null)['pack']['assets'] ?? [])
+            ->first(fn ($a) => $a['market'] === $market && $a['status'] === 'built');
+        if (! ($rv['done'] ?? false) || $rv['version'] === null || $asset === null || $market === ($this->ir['market'] ?? null)) {
             return;
         }
-        if (app(Vocabulary::class)->pricePoints($this->ir) !== []) {
-            $this->addError('same', 'This rule has settings in price points, which mean a different size on '.$asset['name'].'. Make a copy for it and set them again.');
+        if (($rv['same']['copy'] ?? null) !== null) {
+            $this->addError('same', $rv['same']['copy'] === 'points'
+                ? 'This rule has settings in price points, which mean a different size on '.$asset['name'].'. Make a copy for it and set them again.'
+                : 'This rule trades a contract size of its own instrument. Make a copy for '.$asset['name'].' and pick its size.');
 
             return;
         }
@@ -594,23 +639,37 @@ class StrategyBuilder extends Component
     }
 
     /**
-     * A rule with price-point settings moves as a copy (owner 23 Dec 2026): the same steps on that market, named after it
-     * ("Gold EMA cross · Silver"), opened on the exit step at the first price-point setting so it is set again.
+     * A rule that can't move as it is goes as a copy (owner 23 Dec 2026): the same steps on that instrument, named after it
+     * ("Gold EMA cross · Silver (XAG)"), opened where the setting is set again: the first price-point setting, or the
+     * trade step for the instrument's contract size (its main contract picked to start).
      */
     public function copyFor(string $assetId): void
     {
-        $asset = MarketPacks::asset('crypto', $assetId);
-        if (! self::isCrypto($this->ir) || $asset === null || $asset['status'] !== 'built' || $asset['market'] === null) {
+        $of = MarketPacks::ofMarket($this->ir['market'] ?? null);
+        $asset = $of ? MarketPacks::asset($of['pack']['id'], $assetId) : null;
+        if ($asset === null || $asset['status'] !== 'built' || $asset['market'] === null || $asset['market'] === ($this->ir['market'] ?? null)) {
             return;
         }
         $points = app(Vocabulary::class)->pricePoints($this->ir);
-        $base = preg_replace('/ · [^·]+$/u', '', (string) ($this->ir['name'] ?? ''));
+        $base = trim((string) preg_replace('/ · [^·]+$/u', '', (string) ($this->ir['name'] ?? '')));
         $this->restorePicks();
         $this->pickAsset = $asset['id'];
-        $this->pickTrade = $asset['trades'][0];
-        $this->pickName = trim($base).' · '.$asset['name'];
+        $this->pickTrade = in_array($this->pickTrade, $asset['trades'], true) ? $this->pickTrade : $asset['trades'][0];
+        $this->pickSize = '';
+        $this->fitSize();
+        $this->ir['market'] = $asset['market'];
+        $this->ir['name'] = $base.' · '.$asset['name'];
+        if (isset($this->ir['position']['size'])) {
+            $this->ir['position']['size'] = $this->pickSize;
+        }
+        $this->pickName = $this->ir['name'];
         $this->draftId = null;
-        $this->startBuilding();
+        $this->normalize();
+        if ($points === [] && isset($this->ir['position'])) {
+            $this->goStep('market');  // Step 1 with that instrument picked: its contract size, then Start building keeps the steps
+
+            return;
+        }
         $at = $points[0]['path'] ?? 'stop.params.points';
         $this->goStep(str_starts_with($at, 'ways') ? 'way' : (str_starts_with($at, 'setup') ? 'start' : 'exit'), 'p-ir-'.str_replace(['.', '_'], '-', $at));
     }
@@ -644,8 +703,8 @@ class StrategyBuilder extends Component
         if (trim((string) ($this->ir['name'] ?? '')) === '') {
             $out[] = ['step' => 'name', 'text' => 'Give it a name.'];
         }
-        foreach ($crypto ? app(\App\Domain\StrategyCompiler\Blocks\IrClashes::class)->of($this->ir) : [] as $ck => $c) {
-            $out[] = ['step' => ($this->ir['ways'][$c['way']]['side'] ?? 'any') === 'any' ? 'start' : 'way', 'text' => $c['text'], 'focus' => 'p-ir-clash-'.$ck];
+        foreach (app(\App\Domain\StrategyCompiler\Blocks\IrClashes::class)->of($this->ir) as $ck => $c) {  // every market (owner 24 Dec 2026)
+            $out[] = ['step' => ! $crypto || ($this->ir['ways'][$c['way']]['side'] ?? 'any') === 'any' ? 'start' : 'way', 'text' => $c['text'], 'focus' => 'p-ir-clash-'.$ck];
         }
 
         return $out;
@@ -653,13 +712,10 @@ class StrategyBuilder extends Component
 
     /**
      * The one-tap fix of a box whose lines can't both be true (IrClashes, owner 23 Dec 2026): "Buy above 52, Sell below
-     * 32" in two boxes. The page shows the new sentence on the button before it is tapped. Crypto only for now.
+     * 32" in two boxes. The page shows the new sentence on the button before it is tapped. Every market (owner 24 Dec 2026).
      */
     public function fixClash(int $k): void
     {
-        if (! self::isCrypto($this->ir)) {
-            return;
-        }
         $fix = app(\App\Domain\StrategyCompiler\Blocks\IrClashes::class)->of($this->ir)[$k]['fix'] ?? null;
         if (is_array($fix)) {
             $this->ir = $fix;
@@ -1479,7 +1535,7 @@ class StrategyBuilder extends Component
             'ending' => $ending,
             'review' => $this->stage === 'review' ? $this->review() : null,
             'redPoints' => $this->stage === 'review' ? $this->missing($errors) : [],
-            'clashes' => self::isCrypto($this->ir) ? app(\App\Domain\StrategyCompiler\Blocks\IrClashes::class)->of($this->ir) : [],
+            'clashes' => app(\App\Domain\StrategyCompiler\Blocks\IrClashes::class)->of($this->ir),
             'fullJson' => $this->stage === 'exit' ? json_encode($this->ir, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) : '',
             'levelOptions' => LevelRegistry::options($this->ir['market'] ?? null, false, []),
             'ruleJson' => json_encode(array_intersect_key($this->ir, array_flip(['market', 'tf', 'tz', 'days', 'max_trades_per_day', 'day_limits', 'side',

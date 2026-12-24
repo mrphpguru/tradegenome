@@ -181,6 +181,10 @@
         @endif
     </section>
 
+    @if (! $crypto && ($rv['same'] ?? null))
+        @include('livewire.admin.partials.builder-same', ['same' => $rv['same']])
+    @endif
+
     {{-- ④ Live: locked behind THE gate, config/strategy_stages.json (owner 23 Dec: one place for every market) --}}
     @if ($crypto)
         {{-- crypto: the ladder (doc 101) Paper → Manual → Dry run → One-click → Auto, each after the one before --}}

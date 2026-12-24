@@ -318,6 +318,7 @@ input.tg-st-pill[type=time] { width: 7.5rem; }
 .tg-st-table td { padding: .4rem .875rem; text-align: right; font-weight: 600; color: var(--tg-ink); font-variant-numeric: tabular-nums; }
 .tg-st-table td.up { color: var(--tg-up); } .tg-st-table td.dn { color: var(--tg-dn); }
 .tg-nowrap { white-space: nowrap; }
+.tg-st-table-tight :is(th, td) { padding-inline: .5rem; }
 .tg-rv-main { display: block; width: calc(100% - 1.75rem); margin: .75rem .875rem 0; }
 .tg-rv-main:disabled { opacity: .45; cursor: not-allowed; }
 .tg-rv-err { margin: .625rem .875rem 0; color: var(--tg-dn); font-size: .875rem; }

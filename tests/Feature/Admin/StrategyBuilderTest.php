@@ -848,6 +848,45 @@ class StrategyBuilderTest extends TestCase
             ->assertSet('draftId', null)->assertSet('ir.stop.params.points', 5)->assertDispatched('builder-focus', id: 'p-ir-stop-params-points');
     }
 
+    public function test_nse_and_mcx_results_offer_the_same_rule_on_their_other_instruments(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)
+            ->call('choosePack', 'mcx')->call('chooseAsset', 'mcx_crude')->call('chooseTrade', 'futures')->call('chooseTf', '15m')->set('pickName', 'Crude EMA')
+            ->call('startBuilding')->call('startKind', 'ema')->call('toExits')->call('toReview')->call('saveAndTest');
+        $runs = fn () => \App\Domain\Strategy\Models\StrategyTestRun::orderBy('id')->get();
+        $this->assertCount(1, $runs(), json_encode(app(IrValidator::class)->validate($b->get('ir'))));
+        $runs()[0]->update(['status' => \App\Domain\Strategy\Enums\TestRunStatus::Done, 'result' => ['trades' => 2, 'engine' => \App\Domain\Strategy\Support\RuleEngine::version(),
+            'money' => ['trades' => 2, 'wins' => 1, 'net_inr' => 1200, 'worst_drawdown_inr' => -800], 'trade_list' => []]]);
+        $b->call('toExits')->call('toReview')->assertSee('Try the same rule on another instrument')->assertSee('+₹1,200')
+            ->assertSee('Make a copy for Gold')->assertSee('Make a copy for Natural gas')->assertSee('choose its size');
+        $b->call('testOn', 'mcx_gold')->assertHasErrors('same');
+        $this->assertCount(1, $runs());  // an MCX contract size is its own commodity's: a copy, never a silent move
+        $b->call('copyFor', 'mcx_gold')->assertSet('ir.market', 'mcx_gold')->assertSet('ir.name', 'Crude EMA · Gold')->assertSet('stage', 'market')
+            ->assertSet('pickAsset', 'mcx_gold')->assertSet('ir.position.size', 'GOLD')->assertSet('draftId', null)->assertSet('ir.setup.0.block', 'ema');
+
+        $n = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'nse')->call('chooseTrade', 'futures')->set('pickName', 'NIFTY EMA')
+            ->call('startBuilding')->call('startKind', 'ema')->call('toExits')->call('toReview')->call('saveAndTest');
+        $runs()->last()->update(['status' => \App\Domain\Strategy\Enums\TestRunStatus::Done, 'result' => ['trades' => 0, 'net_r' => 0, 'engine' => \App\Domain\Strategy\Support\RuleEngine::version()]]);
+        $n->call('toExits')->call('toReview')->assertSee('Try the same rule on another instrument')->assertSee('Coming soon')
+            ->assertSee('New ones show here by themselves as we add them.');
+    }
+
+    public function test_nse_shows_the_never_true_warning_and_one_sided_checks_say_they_hold_for_both_sides(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'nse')->call('startBuilding')->call('toRule')
+            ->call('startKind', 'time')->call('addWay', 'long')->call('addLine', 0, 'rsi_level')->set('ir.ways.0.all.0.params.level', '52')
+            ->call('addLine', 0, 'rsi_level')->set('ir.ways.0.all.1.params.side', 'below')->set('ir.ways.0.all.1.params.level', '32')
+            ->assertSee('so this box never trades.')->assertSee('Make it: Buy if')
+            ->call('fixClash', 0)->assertCount('ir.ways', 2)->assertSet('ir.ways.1.side', 'short')->assertDontSee('so this box never trades.');
+
+        Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'crypto')->set('pickName', 'Gold EMAs')->call('startBuilding')
+            ->call('startKind', 'ema_cross')->call('addOnlyIf', 'price_vs_ema', ['period' => 200])
+            ->assertSee('closed above the EMA 200, for buys and for sells alike. (To need below for sells, pick “on the trade\'s side”.)')
+            ->set('ir.ways.0.all.0.params.side', 'with_direction')->assertDontSee('for buys and for sells alike');
+    }
+
     public function test_crypto_box_with_lines_that_cannot_both_be_true_is_said_fixed_in_one_tap_and_not_saved(): void
     {
         $owner = User::factory()->create(['is_super_admin' => true]);
@@ -888,7 +927,7 @@ class StrategyBuilderTest extends TestCase
             ->call('addOnlyIf', 'price_between_emas', ['fast' => 1, 'slow' => 150])->assertSet('ir.ways.0.all.1.params.fast', 50)->assertSet('ir.ways.0.all.1.params.slow', 150)
             ->set('ir.ways.0.all.1.params.slow', 200)->call('addOnlyIf', 'start')  // a start block is not a check
             ->assertCount('ir.ways', 1)->assertCount('ir.ways.0.all', 2)->assertSet('ir.ways.0.side', 'any')
-            ->assertSee('the last closed 15-minute candle closed above the EMA 200 and the last closed 15-minute candle closed between the EMA 50 and the EMA 200.')->assertSee('Not all true? No trade at that start.');
+            ->assertSee('the last closed 15-minute candle closed above the EMA 200 and the last closed 15-minute candle closed between the EMA 50 and the EMA 200, for buys and for sells alike.')->assertSee('Not all true? No trade at that start.');
         $this->assertSame('signal', StrategyBuilder::wayOf($b->get('ir')));  // the Only-if box is not "My own checks"
         $this->assertSame([], app(IrValidator::class)->validate($b->get('ir')));
 

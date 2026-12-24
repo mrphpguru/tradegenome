@@ -145,7 +145,8 @@ final class IrRenderer
             'start' => $steps === [] ? '' : $this->sentence($atClock
                 ? 'Start at '.$one['window']['from'].' '.($this->zone === 'Kolkata' ? 'IST' : $this->zone).\App\Domain\MarketData\Sessions\SessionCatalog::inIst($one['window']['from'], null, $this->tzName)
                 : 'Start when '.implode(', then ', $steps)),
-            'ways' => array_map(fn ($w) => $this->sentence($plain && $w['side'] === 'any' ? 'Only if '.\Illuminate\Support\Str::after($w['text'], 'Trade if ') : $w['text']), $this->wayWords($ir, true, $plain)),
+            'ways' => array_map(fn ($w) => $this->sentence(($plain && $w['side'] === 'any' ? 'Only if '.\Illuminate\Support\Str::after($w['text'], 'Trade if ') : $w['text'])
+                .($w['side'] === 'any' ? $this->alike($ir) : '')), $this->wayWords($ir, true, $plain)),
             'neither' => match (true) {
                 ($ir['ways'] ?? []) === [] => '',
                 $plain && collect($ir['ways'])->every(fn ($w) => ($w['side'] ?? null) === 'any') => 'Not all true? No trade at that start.',
@@ -153,6 +154,34 @@ final class IrRenderer
             },
             'guard' => $this->sentence('On '.implode(', ', $guard)),
         ];
+    }
+
+    /**
+     * Owner 24 Dec 2026 ("Yes" to the story saying it): a check of one fixed side (above / below) in a box that gates
+     * both buys and sells holds for both, which a trader may not expect ("sells also need price above the EMA 200").
+     */
+    private function alike(array $ir): string
+    {
+        if (in_array($ir['side'] ?? 'both', ['long', 'short'], true)) {
+            return '';
+        }
+        $sides = [];
+        foreach ($ir['ways'] ?? [] as $w) {
+            foreach (($w['side'] ?? 'any') === 'any' ? $w['all'] ?? [] : [] as $b) {
+                $one = $this->vocabulary->block((string) ($b['block'] ?? ''))['one_side'] ?? null;
+                $v = $one ? ($b['params'][$one['side']] ?? null) : null;
+                if (in_array($v, ['above', 'below'], true)) {
+                    $sides[$v] = true;
+                }
+            }
+        }
+        if ($sides === []) {
+            return '';
+        }
+        $hint = count($sides) === 2 ? 'To flip a check for sells, pick “on the trade\'s side”.'
+            : (isset($sides['above']) ? 'To need below for sells, pick “on the trade\'s side”.' : 'To need above for buys, pick “on the trade\'s side”.');
+
+        return ', for buys and for sells alike. ('.$hint.')';
     }
 
     /**
@@ -341,7 +370,7 @@ final class IrRenderer
     {
         $t = trim($t);
 
-        return $t === '' || str_ends_with($t, '.') ? $t : $t.'.';
+        return $t === '' || str_ends_with($t, '.') || str_ends_with($t, '.)') ? $t : $t.'.';
     }
 
     public function text(array $ir): string
