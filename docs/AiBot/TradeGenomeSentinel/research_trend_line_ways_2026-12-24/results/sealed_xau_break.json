@@ -1,0 +1,31 @@
+{
+ "market": "xau",
+ "from_ms": 1792780200000,
+ "to_ms": 1798050600000,
+ "candles": 125280,
+ "code": "dcf8bb9b067e3316ef8430d5a3deed07cc51a4c7",
+ "engine": 7,
+ "costs": "fees and slippage in, funding not counted",
+ "way": "break",
+ "result": {
+  "trades": 83,
+  "win_pct": 33.7,
+  "net_r": -5.54,
+  "per_trade_r": -0.067,
+  "gross_r": -1.66,
+  "cost_r": 3.88,
+  "cost_per_trade_r": 0.047,
+  "net_double_cost_r": -9.43,
+  "profit_factor": 0.9,
+  "worst_fall_r": 13.0,
+  "half_1_r": -9.53,
+  "half_2_r": 3.99,
+  "without_best_3_r": -11.5,
+  "long_r": -5.38,
+  "short_r": -0.16,
+  "beats_flip_pct": 21.4,
+  "beats_random_pct": 34.8,
+  "short_history": []
+ },
+ "passed": false
+}
