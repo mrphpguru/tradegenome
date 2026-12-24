@@ -1040,7 +1040,7 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - ST-3 [x] check "Market structure side" on any timeframe (block `structure_side`, trend on the trade's side, up or down).
   - ST-4 [x] the trade story names the last swings, the broken high or low and its line from that candle.
   - Checked: Python + Laravel tests of the touched parts, full browser run on MySQL (save, test, reopen, all three markets), phone 360 px light and dark. New blocks only, no saved rule changes, so no engine bump. Deploy = pull, `npm run build`, view:clear, config:cache, restart `sentinel@builder`, `sentinel@public-lab`, `sentinel@alerts` (paper).
-  - ST-5 [ ] four ways side by side (pre-registered). The charts already draw structure, so no chart work. The older `structure_shift` step stays for saved rules.
+  - ST-5 [x] four ways side by side: no way passes on gold, silver, crude or natural gas; sealed months not opened (branch claude/project-thread-m5vk0h, research_structure_ways_2026-12-24). Near misses silver `turn` and natural gas `continue_back` stay fails; only new data plus the owner's yes may look at them again. The charts already draw structure, so no chart work. The older `structure_shift` step stays for saved rules.
   - Story labels: on a crowded phone chart a label now tries the other side of its point, then the least covered spot, so the stop label no longer sits under a step number. Measured on three repo gold stories at 360 px: labels over step numbers 2 → 0 on the 1H view; the reported 16 Dec story needs a look on the T40. Deploy = pull, `npm run build`, view:clear.
 - 2026-12-24 (T40 deploy thread) efa3a7d0 (chart levels: previous week, opens, round numbers) pulled into the live copy; sentinel@chart-lines restarted. 195 tests pass in the work copy.
   - Memory is fine: peak RSS 61 MB, resting 51 MB.
@@ -1079,3 +1079,9 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
 - 24 Dec 2026 (T40 check of the first structure test, draft 59): a short in a "down trend" whose last swings were higher lows looked wrong. **Not a fault:** the last break sets the trend (the charts' BOS / CHoCH rule); it stays down until a candle closes above the last confirmed swing high.
   - The trade story now says so: it names the break that set the trend, with its time and price (`structure_events` gives `prev`, trade story version 3). No trade changes, so ST-5's runs stay valid.
   - Deploy = pull, config:cache, restart `sentinel@builder`.
+- **24 Dec 2026 (cloud): candles, the fourth price action piece: pictures sent, waits for the owner's yes.** Pictures: project folder `trend-lines/candles/`.
+  - Exists already: the engine's candle shapes (`ir_eval._pattern`: engulfing, pin, hammer, strong, inside, doji), used by the older `candle` step, the EMA step's shapes and saved rules. No Candle card, no shape check, not in the Mark Library.
+  - CD-1 [ ] `marks/candles.py`: the same definitions moved there (saved rules must not change by a single trade) + inside candle then a break; catalog entry.
+  - CD-2 [ ] card Start → Price action → Candle on crypto, NSE, MCX: engulfing, rejection, strong, inside then a break; anywhere, at a level (the Level card's own list) or at the last high / low (library swings); smallest candle size; stop at the candle's far end, at least 1 ATR away.
+  - CD-3 [ ] check "Last candle" for any other start · CD-4 [ ] trade story · CD-5 [ ] side by side after costs, pre-registered.
+  - Why the place matters: on repo gold 15M (196 days) an engulfing candle comes about 15 times a day, at the last high / low about 2; a rejection candle 31 against 3.
