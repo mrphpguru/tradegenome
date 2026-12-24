@@ -268,3 +268,39 @@ def test_a_month_long_mcx_trade_stays_small_in_memory():
     assert held["opened"] and held["exit_kind"] == "time"
     assert len(src._days) <= history.KEEP_DAYS and len(src._snap) <= history.KEEP_SNAPS
     assert peak < 60 * 2**20, f"peak {peak / 2**20:.0f} MB"  # before the cap: every one of ~35,000 chains stayed (GBs)
+
+
+def test_an_mcx_trade_story_tells_the_contract_the_lot_every_leg_and_the_money_line():
+    """Mockup 121 (owner 24 Dec 2026 "Do the mcx work my ans is yes"): a Crude oil mini straddle's story names the size and
+    the day, the lot in barrels, the premium taken in and the main chain it is priced on; the result splits legs and
+    charges; every leg is one row with its own rupees; the money line says its lowest point; the chart names its
+    contract and a roll inside the trade is said in words."""
+    from bots.tradegenome_sentinel.publiclab import builder
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    pos = {"instrument": "options", "underlying": "mcx_crude", "size": "CRUDEOILM", "template": "short_straddle",
+           "legs": [{**lg, "expiry": {"rule": "month", "n": 0}} for lg in catalog.template("short_straddle")["legs"]],
+           "exits": [{"kind": "loss_inr", "value": 2000}]}
+    ir = {"ir_version": 2, "vocabulary_version": 1, "key": "crude-0905", "name": "Crude 09:05 straddle", "market": "mcx_crude", "tf": "15m",
+          "tz": "Asia/Kolkata", "days": ["mon", "tue", "wed", "thu", "fri"], "max_trades_per_day": 1, "side": "both", "direction_from": None,
+          "setup": [{"id": "t", "block": "at_time", "window": {"from": "09:05", "to": "23:59"}, "params": {"after_min": 0, "tf": "15m"}}],
+          "entry": {"block": "order", "params": {"type": "close"}}, "stop": {"block": "stop", "params": {"at": "none", "offset_pts": 0}},
+          "target": {"block": "target", "params": {"kind": "none"}}, "manage": [], "exit": [{"block": "time_exit", "params": {"at": "23:15"}}],
+          "position": pos}
+    spot = lambda t: 6020.0 + (30.0 if t >= ms(18, 30) else 0.0)  # noqa: E731
+    m = {t: (spot(t), spot(t) + 1, spot(t) - 1, spot(t)) for t in range(ms(9, 0), ms(23, 30), MIN)}
+    st = ir_eval.story(ir, m, ms(9, 5), key="v1|x", price=lambda x: position.run(pos, x, Crude(spot), path=True))
+    assert st["head"].startswith("Crude oil mini · Short straddle · Tue 22 Dec 2026 · 09:05 to 23:1") and st["head"].endswith(" after charges")
+    steps = {s["step"]: s["text"] for s in st["steps"]}
+    assert "One lot of Crude oil mini = 10 barrels, so you took in ₹" in steps["In the trade"]
+    assert "Priced on the main CRUDEOIL chain." in steps["In the trade"]
+    assert " on the legs, ₹" in steps["Result"] and " in charges, −₹" in steps["Result"] and " in all (loss)" in steps["Result"]
+    L = st["legs"]
+    assert L["title"] == "Every leg, every price" and [r["name"] for r in L["rows"]] == ["6000 call ×10", "6000 put ×10"]
+    assert [r["tag"] for r in L["rows"]] == ["Sell", "Sell"] and L["total"]["inr"] == st["result"][0]["value"]
+    money = next(c for c in st["charts"] if c["kind"] == "pnl_path")
+    assert money["note"].startswith("Lowest −₹") and "The loss limit −₹2,000 was never reached" in money["note"]
+    und = catalog.underlying("mcx_crude")
+    fronts = {True: (11, date(2027, 1, 19)), False: (12, date(2027, 2, 17))}
+    assert builder.contract_of(und, ms(9, 5), ms(23, 15), lambda t: fronts[True]) == {"contract": "CRUDEOIL Jan future", "roll": None}
+    assert builder.contract_of(und, ms(9, 5), ms(9, 5, 17, 1, 2027), lambda t: fronts[t < ms(0, 0, 16, 1, 2027)]) == {
+        "contract": "CRUDEOIL Jan future", "roll": "Chart moves to the Feb future on 16 Jan"}

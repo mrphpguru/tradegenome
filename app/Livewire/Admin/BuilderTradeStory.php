@@ -3,7 +3,9 @@
 namespace App\Livewire\Admin;
 
 use App\Domain\PublicLab\Services\BuilderJobs;
+use App\Domain\Strategy\Models\StrategyTestRun;
 use App\Domain\Strategy\Models\StrategyVersion;
+use App\Domain\Strategy\Support\TestRunTrades;
 use App\Domain\StrategyCompiler\Blocks\IrRenderer;
 use Illuminate\Support\Carbon;
 use Livewire\Attributes\Layout;
@@ -24,6 +26,13 @@ class BuilderTradeStory extends Component
 
     #[Url]
     public string $market = '';
+
+    /** The test run the story was opened from: "Trade 12 of 55" with the previous / next trade (mockup 121). */
+    #[Url]
+    public int $run = 0;
+
+    /** The chart's contract (MCX: "CRUDEOIL Oct future"), from the builder job. */
+    public string $contract = '';
 
     public ?string $job = null;
 
@@ -90,6 +99,7 @@ class BuilderTradeStory extends Component
     {
         $this->state = 'shown';
         $this->job = null;
+        $this->contract = (string) ($r['contract'] ?? '');
         $this->dispatch('builder-preview', examples: [['story' => $r['story'], 'bars' => $r['bars'], 'tf_ms' => $r['tf_ms'] ?? null]], reason: '');
     }
 
@@ -101,11 +111,32 @@ class BuilderTradeStory extends Component
         $this->dispatch('builder-preview', examples: [], reason: $why);
     }
 
+    /** @return array{i: int, n: int, prev: ?string, next: ?string, what: string}|null */
+    private function nav(): ?array
+    {
+        if ($this->run <= 0) {
+            return null;
+        }
+        $run = StrategyTestRun::query()->with('version')->whereKey($this->run)->where('strategy_version_id', $this->version)->first();
+        if ($run === null) {
+            return null;
+        }
+        $paths = collect(TestRunTrades::rows($run))->pluck('story.path')->values()->all();
+        $i = collect($paths)->search(fn ($p) => is_string($p) && str_contains($p, '/'.$this->conf.'?'));
+        if ($i === false) {
+            return null;
+        }
+
+        return ['i' => $i + 1, 'n' => count($paths), 'prev' => $paths[$i - 1] ?? null, 'next' => $paths[$i + 1] ?? null,
+            'what' => 'Backtest'];
+    }
+
     public function render()
     {
         $v = StrategyVersion::query()->with('strategy')->find($this->version);
 
         return view('livewire.admin.builder-trade-story', [
+            'nav' => $this->nav(),
             'name' => (string) ($v?->ir['name'] ?? $v?->strategy?->name ?? 'Rule'),
             'when' => Carbon::createFromTimestampMs($this->conf)->setTimezone('Asia/Kolkata')->format('j M Y, H:i').' IST',
         ])->title('Trade story · '.($v?->ir['name'] ?? 'Rule'));

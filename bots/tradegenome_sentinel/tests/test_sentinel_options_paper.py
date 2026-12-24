@@ -143,7 +143,7 @@ def test_the_story_of_a_straddle_trade_tells_the_legs_and_the_rupees():
     steps = {s["step"]: s["text"] for s in st["steps"]}
     assert list(steps) == ["At a time", "In the trade", "Result"] and "Order placed" not in steps
     assert "sold the 26000 call at ₹" in steps["In the trade"] and "26000 put" in steps["In the trade"] and "09:20 IST" in steps["In the trade"]
-    assert steps["Result"].startswith("loss reached at 10:30 IST: −₹") and "charges (loss). Why: NIFTY hardly moved in 70 min; the 26000 call went ₹84.7 → ₹" in steps["Result"]
+    assert steps["Result"].startswith("loss reached at 10:30 IST: −₹") and "in all (loss). Why: NIFTY hardly moved in 70 min; the 26000 call went ₹84.7 → ₹" in steps["Result"]
     chart = ir_eval.story(ir, minutes(ms(15, 29)), ms(9, 20), key="v1|x")  # no pricing: the chart story as before
     assert any(s["step"] == "Order placed" for s in chart["steps"])
 

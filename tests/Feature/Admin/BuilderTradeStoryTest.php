@@ -3,7 +3,9 @@
 namespace Tests\Feature\Admin;
 
 use App\Domain\PublicLab\Services\BuilderJobs;
+use App\Domain\Strategy\Enums\TestRunStatus;
 use App\Domain\Strategy\Models\Strategy;
+use App\Domain\Strategy\Models\StrategyTestRun;
 use App\Domain\Strategy\Models\StrategyVersion;
 use App\Livewire\Admin\BuilderTradeStory;
 use App\Models\User;
@@ -69,5 +71,26 @@ class BuilderTradeStoryTest extends TestCase
         Livewire::actingAs($u)->test(BuilderTradeStory::class, ['version' => $v->id, 'conf' => 1])->call('tick')->assertSet('state', 'shown');
         Livewire::actingAs($u)->test(BuilderTradeStory::class, ['version' => $v->id, 'conf' => 2])->call('tick')
             ->assertSet('state', 'failed')->assertSee('Sentinel can')->assertSee('reach', false);
+    }
+
+    public function test_an_mcx_story_names_its_contract_and_its_place_among_the_tests_trades(): void
+    {
+        $u = User::factory()->create(['is_super_admin' => true]);
+        $v = $this->version($u);
+        $t = fn (int $i) => ['entry_ms' => 1770886800000 + $i * 86400000, 'conf_ms' => 1770885000000 + $i * 86400000, 'side' => 'sell', 'net_inr' => -412.0];
+        $run = StrategyTestRun::create(['strategy_version_id' => $v->id, 'market' => 'mcx_crude', 'period' => 'all', 'kind' => 'official',
+            'status' => TestRunStatus::Done, 'result' => ['trade_list' => [$t(0), $t(1), $t(2)]], 'requested_by' => $u->id]);
+        $this->app->instance(BuilderJobs::class, new class extends BuilderJobs
+        {
+            public function story(int $version, int $confMs, ?string $market, int $user, array $words = []): ?array
+            {
+                return ['story' => ['ok' => true, 'story' => ['steps' => []], 'bars' => [], 'tf_ms' => 900000, 'contract' => 'CRUDEOIL Oct future']];
+            }
+        });
+        Livewire::actingAs($u)->withQueryParams(['market' => 'mcx_crude', 'run' => $run->id])
+            ->test(BuilderTradeStory::class, ['version' => $v->id, 'conf' => 1770885000000 + 86400000])->call('tick')
+            ->assertSee('Trade 2 of 3 · Backtest')->assertSee('‹ Trade 1')->assertSee('Trade 3 ›')->assertSee('‹ Back to the backtest')
+            ->assertSee('The day on the chart: CRUDEOIL Oct future.')
+            ->assertSee('/system/strategy-builder/story/'.$v->id.'/'.(1770885000000 + 2 * 86400000).'?market=mcx_crude&amp;run='.$run->id, false);
     }
 }

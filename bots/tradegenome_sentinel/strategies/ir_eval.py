@@ -2041,7 +2041,9 @@ def _legs_story(out: dict, ir: dict, x: dict, p: dict, tfm: int, tz, f: dict) ->
     idx = und if fut_chart else und.split()[0]
     chart_w = f"{idx} future (chart)" if fut_chart else f"{idx} index"
     city = ir["tz"].split("/")[-1].replace("_", " ")
-    out["head"] = f"{name} · {ir['name']}"
+    z = catalog.size(u_, pos.get("size")) if u_ else {}
+    main = (u_.get("sizes") or [{}])[0] if u_ else {}
+    out["head"] = f"{z.get('name') or und} · {name}" if fut_chart else f"{name} · {ir['name']}"
 
     def when(ms: int) -> str:
         return f"{_hm(ms, IST)} IST" if ir["tz"] == "Asia/Kolkata" else f"{_hm(ms, tz)} {city} ({_hm(ms, IST)} IST)"
@@ -2078,6 +2080,15 @@ def _legs_story(out: dict, ir: dict, x: dict, p: dict, tfm: int, tz, f: dict) ->
     if ref:
         src_w = f"{idx} future" if ref.get("atm_from") == "future" else "the options' own forward price"
         text += f" At-the-money was picked from the {src_w} ({ref['atm_ref']:,.0f} → {ref['strike']:,.0f})" + (f" while the {chart_w} was at {s_in:,.1f}." if s_in else ".")
+    if fut_chart:  # mockup 121 (owner "Do the mcx work my ans is yes", 24 Dec 2026): the lot, the money in or out, the chain
+        if ref and len(legs) and u_.get("strike_step"):
+            text += f" Strikes are ₹{int(u_['strike_step']):,} apart."
+        prem = sum(lg["entry"] * lg["qty"] * (1 if lg["side"] == "sell" else -1) for lg in legs if lg["kind"] != "FUT")
+        if z.get("lot_words"):
+            text += f" One lot of {z.get('name')} = {z['lot_words']}"
+            text += (f", so you took in ₹{prem:,.0f}." if prem > 0 else f", so you paid ₹{-prem:,.0f}." if prem < 0 else ".")
+        if z.get("id") and main.get("id") and z["id"] != main["id"]:
+            text += f" Priced on the main {u_.get('chain') or main['id']} chain."
     out["steps"].append({"ms": t_in, "tf": _tf_name(tfm), "step": "In the trade", "text": text})
     if s_in:
         out["levels"].append({"kind": "entry", "price": s_in, "from_ms": t_in, "to_ms": p.get("exit_ms") or out["frame"]["to_ms"],
@@ -2106,10 +2117,30 @@ def _legs_story(out: dict, ir: dict, x: dict, p: dict, tfm: int, tz, f: dict) ->
         why = (f"{moved}; the {opt(worst)} went ₹{worst['entry']:g} → ₹{worst['exit']:g}"
                + (" (a sold option rising costs money)" if worst["side"] == "sell" and worst["exit"] > worst["entry"] else ""))
     out["steps"].append({"ms": t_out, "tf": _tf_name(tfm), "step": "Result",
-                         "text": f"{ends.get(p['exit_kind'], p['exit_kind'])} at {when(t_out)}: {rs(net)} after {rs(p['charges_inr'], False)} charges ({p['status']})."
+                         "text": f"{ends.get(p['exit_kind'], p['exit_kind'])} at {when(t_out)}: {rs(p['gross_inr'])} on the legs, {rs(p['charges_inr'], False)} in charges, {rs(net)} in all ({p['status']})."
                          + (f" Why: {why}." if why else "")})
+    if fut_chart:
+        out["head"] += f" · {datetime.fromtimestamp(t_in / 1000, IST):%a %-d %b %Y} · {_hm(t_in, IST)} to {_hm(t_out, IST)} IST · {rs(net)} after charges"
     out["result"] = [{"label": "Result", "value": rs(net), "sub": f"after {rs(p['charges_inr'], False)} charges", "tone": 1 if net > 0 else -1 if net < 0 else 0},
                      {"label": "Ended by", "value": ends.get(p["exit_kind"], p["exit_kind"]), "sub": when(t_out), "tone": 0}]
+    from bots.tradegenome_sentinel.options import position as _pos
+    rows_l = []
+    for lg in legs:
+        sg = 1 if lg["side"] == "sell" else -1
+        ex = lg.get("exit")
+        pts = None if ex is None else (lg["entry"] - ex) * sg
+        try:
+            cost = _pos._charges(lg, u_, pos.get("broker"))
+        except Exception:  # noqa: BLE001 - a leg without a charges segment: its money stays, charges shown as 0
+            cost = 0.0
+        inr = None if pts is None else pts * lg["qty"]
+        rows_l.append({"tag": "Sell" if sg == 1 else "Buy", "tone": "dn" if sg == 1 else "up", "name": f"{opt(lg)} ×{lg['qty']:g}",
+                       "open": f"{lg['entry']:g}", "close": "—" if ex is None else f"{ex:g}", "pts": "—" if pts is None else f"{pts:+.2f}",
+                       "cost": rs(cost, False), "inr": "—" if inr is None else rs(inr), "tone_v": 0 if not inr else (1 if inr > 0 else -1)})
+    out["legs"] = {"title": "Every leg, every price", "rows": rows_l,
+                   "total": {"net": f"{len(legs)} legs", "pts": f"{sum(float(r['pts']) for r in rows_l if r['pts'] != '—'):+.2f}",
+                             "cost": rs(p["charges_inr"], False), "inr": rs(net), "tone_v": 1 if net > 0 else -1 if net < 0 else 0},
+                   "note": f"₹ per leg = points × quantity; charges for {sum(1 + len(lg.get('parts') or []) if lg.get('parts') else 2 for lg in legs)} orders."}
     if not path:
         return
     exits = pos.get("exits") or []
@@ -2137,6 +2168,11 @@ def _legs_story(out: dict, ir: dict, x: dict, p: dict, tfm: int, tz, f: dict) ->
                     f"prices stored every {round((b['ms'] - a['ms']) / MIN)} min, so the test closed at the next stored price. A live stop would fill near the cross.")
     elif p["exit_kind"].startswith(("profit_", "lock_")) and p.get("check_gap_min"):
         note = f"Prices stored every {p['check_gap_min']} min here: the test closed at the first stored price past the level."
+    if not note and path:
+        low = min(path, key=lambda r: r["net_inr"])
+        note = f"Lowest {rs(low['net_inr'])} at {_hm(low['ms'], IST)} IST."
+        if loss is not None:
+            note += f" The loss limit {rs(loss)} was never reached; the trade ended by {ends.get(p['exit_kind'], p['exit_kind'])}."
     cols = ["Time", "Money", idx] + [f"{lg['strike']:g} {lg['kind']}" if lg["kind"] != "FUT" else "Future" for lg in legs] + ["To close all"]
     rows = []
     for r in path:

@@ -166,7 +166,7 @@ STORY_MAX_DAYS = 45  # a story reads at most this far past its signal (an option
 
 
 def story(version: int, conf_ms: int, market: str | None = None, now_ms: int | None = None, minutes_of=None, load=None,
-          words: dict | None = None) -> dict:
+          words: dict | None = None, front=None) -> dict:
     """One trade of a saved rule version, told as the Story view tells it, with its candles (the lab trade page's shape)."""
     from bots.tradegenome_sentinel.strategies import bench, ir_eval
     now_ms = now_ms or int(time.time() * 1000)
@@ -203,8 +203,45 @@ def story(version: int, conf_ms: int, market: str | None = None, now_ms: int | N
         minutes = (minutes_of or bench.load_minutes)(mk, lo, hi)
     frm = int(st["frame"]["from_ms"]) - LEAD_MS
     to = int(st["frame"]["to_ms"]) + TAIL_MS  # the whole trade to a little after its exit, weekends included
-    return {"ok": True, "market": mk, "tf_ms": st.get("tf_ms"), "story": st, "engine": ir_eval.ENGINE_VERSION,
-            "bars": [[t, *(float(v) for v in minutes[t])] for t in sorted(minutes) if frm <= t <= to]}
+    out = {"ok": True, "market": mk, "tf_ms": st.get("tf_ms"), "story": st, "engine": ir_eval.ENGINE_VERSION,
+           "bars": [[t, *(float(v) for v in minutes[t])] for t in sorted(minutes) if frm <= t <= to]}
+    if price is not None:  # a legs trade is a day's story (mockup 121): the chart opens on the rule's own timeframe, not the 1M start candle
+        own = ir_eval.TF_MIN.get(str(ir.get("tf") or "").lower())
+        if own:
+            st["tf_ms"] = out["tf_ms"] = own * 60_000
+            st["tf"] = ir_eval._tf_name(own)
+            for x in st.get("steps") or []:
+                x["tf"] = st["tf"]
+    und = bench.front_future(mk)
+    if und is not None:  # mockup 121: the chart is a contract; a roll inside the trade is said in words, never drawn
+        out.update(contract_of(und, int(st["frame"]["from_ms"]), int(st["frame"]["to_ms"]), front))
+        if out.get("roll"):
+            st["note"] = (st.get("note") + " " if st.get("note") else "") + out["roll"] + "."
+    return out
+
+
+def contract_of(und: dict, a_ms: int, b_ms: int, front=None) -> dict:
+    """{"contract": "CRUDEOIL Oct future", "roll": "Chart moves to the Nov future on 13 Oct" or None} for an MCX story:
+    the front-month future the chart shows at the trade's start, and the roll if a later contract takes over before its
+    end (options/series.windows: 00:00 IST of expiry − roll_days)."""
+    from datetime import timedelta
+
+    from bots.tradegenome_sentinel.options import series
+    if front is None:
+        from bots.tradegenome_sentinel.store import db
+        conn = db.connect()
+        try:
+            return contract_of(und, a_ms, b_ms, lambda ms: series.front_at(conn, und, ms))
+        finally:
+            conn.close()
+    x, y = front(a_ms), front(b_ms)
+    if x is None:
+        return {"contract": f"{und['chain']} front future", "roll": None}
+    out = {"contract": f"{und['chain']} {x[1]:%b} future", "roll": None}
+    if y is not None and y[0] != x[0]:
+        day = x[1] - timedelta(days=int(und.get("roll_days_before_expiry") or 0))
+        out["roll"] = f"Chart moves to the {y[1]:%b} future on {day:%-d %b}"
+    return out
 
 
 def story_key(version, conf_ms, market) -> str:
