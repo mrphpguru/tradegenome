@@ -5,7 +5,7 @@ strategies move onto the library one by one, each only after this comparison and
 
 Runs the strategy's own past() three times over the same stored 1-minute bars (strategies/bench.load_minutes, the
 canonical series), each with the strategy's own candles and rule:
-  own      as it runs live (EMA seeded by the first close, ATR = mean high − low of 14 candles);
+  own      as it runs live (EMA buy: the library EMA since 24 Dec 2026, ATR = mean high − low of 14 candles);
   lib_ema  the Mark Library EMA (config/marks.json › ema: seeded by the mean of its first candles, used after warm-up);
   lib_all  the library EMA and the library ATR (Wilder, true range: the one ATR).
 and lists, per variant, the taken trades, net points, and which trades are the same (return candle, entry, exit) or

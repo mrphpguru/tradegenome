@@ -76,7 +76,14 @@ def candles(minutes: dict) -> list[tuple[int, tuple[Decimal, ...]]]:
 
 
 def ema(bars) -> list[Decimal]:
-    return ema5.ema(bars, ALPHA)
+    """EMA 34 of the 15M closes from the Mark Library (config/marks.json › ema; owner 24 Dec 2026 "EMA only": the
+    trade-for-trade check, strategies/live_diff.py, found all 45 trades of 120 days the same). Until the library line
+    is warm (5 × 34 candles, before any setup the loop still reports) the first-close line fills in, so the scan always
+    has a value. The ATR stays the strategy's own (mean high − low): the owner kept it."""
+    from bots.tradegenome_sentinel.marks import indicators
+    head = ema5.ema(bars, ALPHA)
+    lib = indicators.ema_warmed([float(b[1][3]) for b in bars], LENGTH)
+    return [h if v is None else Decimal(str(round(v, 6))) for v, h in zip(lib, head)]
 
 
 def trail_lows(bars) -> dict[int, Decimal]:
