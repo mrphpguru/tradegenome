@@ -200,13 +200,31 @@ def ema_uses(ir: dict) -> list[tuple[int, int]]:
     return out
 
 
+def atr_uses(ir: dict) -> list[tuple[int, int]]:
+    """(tf minutes, period) of every library ATR the rule may read: the ATR check, and ATR(14) on each of the rule's
+    timeframes when anything (stop, trail, FVG size, EMA move size) is measured in ATR."""
+    import json
+    out = []
+    blocks = list(ir.get("setup") or []) + list(ir.get("only_if") or []) + [x for w in ir.get("ways") or [] for x in w.get("all") or []]
+    for b in blocks:
+        p = b.get("params") or {}
+        if b.get("block") == "atr_level":
+            out.append((TF_MIN.get(p.get("tf") or "15m", 15), int(p.get("period", 14))))
+    if "atr" in json.dumps({k: v for k, v in ir.items() if k != "meta"}).replace("atr_level", ""):
+        tfs = {TF_MIN.get(ir.get("tf") or "15m", 15)} | {tf for tf, _ in ema_uses(ir) + rsi_uses(ir)}
+        tfs |= {TF_MIN[(b.get("params") or {})["tf"]] for b in blocks if (b.get("params") or {}).get("tf") in TF_MIN}
+        out += [(tf, 14) for tf in sorted(tfs)]
+    return out
+
+
 def warm_days(ir: dict) -> int:
-    """Calendar days of history to load before a test window so the rule's EMAs are warm from its first day."""
+    """Calendar days of history to load before a test window so the rule's library marks are warm from its first day."""
     from bots.tradegenome_sentinel.marks import indicators
     from bots.tradegenome_sentinel.strategies import bench
     kind = "india" if market_of(ir) in bench.PRIVATE else "crypto"
     return max([indicators.ema_settings()["min_lookback_days"]] + [indicators.ema_lookback_days(tf, n, kind) for tf, n in ema_uses(ir)]
-               + [indicators.ema_lookback_days(tf, n, kind, mark="rsi") for tf, n in rsi_uses(ir)])
+               + [indicators.ema_lookback_days(tf, n, kind, mark="rsi") for tf, n in rsi_uses(ir)]
+               + [indicators.ema_lookback_days(tf, n, kind, mark="atr") for tf, n in atr_uses(ir)])
 
 
 def short_history(st) -> list[dict]:
@@ -230,11 +248,39 @@ def ema_series(f: dict, until: int, tf: int, period: int, tz: ZoneInfo, hours: s
     return [(t, c[3], e) for t, c, e in ema_rows(f, until - 5 * DAY_MS, until, tf, period, tz, hours) if e is not None]
 
 
-def atr(f: dict, until: int, tf: int, tz: ZoneInfo, n: int = 14) -> float | None:
-    from bots.tradegenome_sentinel.coach import inputs
-    bars = [(t, c) for t in grid(until - 3 * DAY_MS, until, tf, tz) if (c := candle(f, t, tf))]
-    tr = inputs._trs(bars)
-    return float(sum(tr[-n:]) / n) if len(tr) >= n else None
+def atr_rows(f: dict, keep_from: int, until: int, tf: int, period: int, tz: ZoneInfo,
+             hours: str = "all") -> list[tuple[int, tuple, float | None]]:
+    """[(candle start, candle, ATR through that candle or None)]: the Mark Library Wilder ATR (marks/indicators.atr,
+    config/marks.json › atr, owner 24 Dec 2026: Wilder is the one ATR) on the same candles as the library EMA (hours),
+    read back for its warm-up; None until warm."""
+    from bots.tradegenome_sentinel.marks import indicators
+    lo = keep_from - indicators.ema_lookback_days(tf, period, mark="atr") * DAY_MS
+    st = _STORE
+    if st is not None and f is st.f and st.first is not None:
+        lo = max(lo, st.first - DAY_MS)
+    bars = [(t, c) for t in grid(lo, until, tf, tz) if (c := candle(f, t, tf)) and indicators.candle_kept(t, tf, hours)]
+    a = indicators.warmed(indicators.atr([c[1] for _, c in bars], [c[2] for _, c in bars], [c[3] for _, c in bars], period),
+                          "atr", period)
+    return [(t, c, v) for (t, c), v in zip(bars, a) if t >= keep_from]
+
+
+_ATR_DAYS: dict = {}
+
+
+def atr(f: dict, until: int, tf: int, tz: ZoneInfo, n: int = 14, hours: str = "all") -> float | None:
+    """The library ATR(n) of the tf candles closed by `until` (atr_rows), worked out once per day and reused."""
+    import bisect
+    b = until // DAY_MS
+    k = (id(f), tf, n, str(tz), hours, b)
+    hit = _ATR_DAYS.get(k)
+    if hit is None or hit[0] is not f:
+        rows = atr_rows(f, (b - 1) * DAY_MS, (b + 1) * DAY_MS + tf * MIN, tf, n, tz, hours)
+        hit = (f, [t + tf * MIN for t, _, _ in rows], [v for _, _, v in rows])
+        if len(_ATR_DAYS) > 32:
+            _ATR_DAYS.clear()
+        _ATR_DAYS[k] = hit
+    i = bisect.bisect_right(hit[1], until) - 1
+    return hit[2][i] if i >= 0 else None
 
 
 # ---- the day's state ---------------------------------------------------------------------------------------------------
@@ -617,7 +663,7 @@ def b_fvg(D: Day, s: dict) -> bool:
         if top <= bot:
             continue
         if float(p.get("min_atr", 0)) > 0:
-            a = atr(D.f, t3, tf, D.tz, int(p.get("atr_period", 14)))
+            a = atr(D.f, t3, tf, D.tz, int(p.get("atr_period", 14)), hours_of(D.ir))
             if a is None or top - bot < float(p["min_atr"]) * a:
                 continue
         D.out[s["id"]] = {"direction": sg, "candle": c3, "top": top, "bottom": bot, "mid": (top + bot) / 2}
@@ -664,16 +710,15 @@ def _ema_day(D: Day, tf: int, period: int) -> tuple[list, dict]:
         day0 = D.at("00:00")
         rows = ema_rows(D.f, day0 - 5 * DAY_MS, day0 + 2 * DAY_MS, tf, period, D.tz, hours)
         D.cache[k] = (rows, {t: i for i, (t, _, _) in enumerate(rows)})
-        D.cache[k + ("tr",)] = [0.0] + [max(c[1] - c[2], abs(c[1] - p[3]), abs(c[2] - p[3])) for (_, p, _), (_, c, _) in zip(rows, rows[1:])]
         if rows and _STORE is not None and any(e is None for t, _, e in rows if day0 <= t < day0 + DAY_MS):
             _STORE.short_ema.setdefault((tf, period), set()).add(D.d.isoformat())  # the days with too little history
     return D.cache[k]
 
 
 def _ema_atr(D: Day, tf: int, period: int, j: int, n: int = 14) -> float | None:
-    """ATR(14) of the closed candles before row j: the mean true range, as atr() (coach/inputs._trs), from the day's cache."""
-    tr = D.cache[(tf, period, hours_of(D.ir), "tr")][max(1, j - n):j]
-    return sum(tr) / n if len(tr) == n else None
+    """The library ATR(n) of the closed candles before row j (atr(), on the rule's candle hours)."""
+    rows = D.cache[(tf, period, hours_of(D.ir))][0]
+    return atr(D.f, rows[j][0], tf, D.tz, n, hours_of(D.ir))
 
 
 def _side(c, e: float | None) -> int:
@@ -973,13 +1018,9 @@ def c_expiry_day(D: Day, p: dict) -> bool:
 def c_atr_level(D: Day, p: dict) -> bool:
     """A busy or a quiet market: ATR(n) of the closed tf candles before the start, in points."""
     tf, n = TF_MIN[p.get("tf", "15m")], int(p.get("period", 14))
-    from bots.tradegenome_sentinel.coach import inputs
-    lo = D.t - max(3 * DAY_MS, 4 * (n + 2) * tf * MIN)
-    bars = [(t, c) for t in grid(lo, D.t, tf, D.tz) if (c := candle(D.f, t, tf))]
-    tr = inputs._trs(bars)
-    if len(tr) < n:
+    a = atr(D.f, D.t, tf, D.tz, n, hours_of(D.ir))
+    if a is None:
         return False
-    a = sum(tr[-n:]) / n
     return a > float(p["points"]) if p["side"] == "above" else a < float(p["points"])
 
 
@@ -1167,7 +1208,7 @@ def trade(D: Day) -> dict | None:
     elif at_ == "points":
         stop = px - sg * float(st_["points"])
     elif at_ == "atr":
-        a = atr(f, t_sig, tf, D.tz)
+        a = atr(f, t_sig, tf, D.tz, 14, hours_of(D.ir))
         stop = None if a is None else px - sg * float(st_["atr_mult"]) * a
     elif at_ == "none":  # option legs: the position's own exits or the time exit close it (validator allows it only then)
         stop = None
@@ -1217,7 +1258,7 @@ def trade(D: Day) -> dict | None:
                 half_px = px + sg * float(mg["half_off"]["at_r"]) * risk
             if ("trail_atr" in mg or "trail_swing" in mg) and (t + MIN - t_in) % (tf * MIN) == 0:
                 if "trail_atr" in mg:
-                    a = atr(f, t + MIN, tf, D.tz)
+                    a = atr(f, t + MIN, tf, D.tz, 14, hours_of(D.ir))
                     lvl = None if a is None else ((b[3] - float(mg["trail_atr"]["atr_mult"]) * a) if sg == 1 else
                                                   (b[3] + float(mg["trail_atr"]["atr_mult"]) * a))
                 else:

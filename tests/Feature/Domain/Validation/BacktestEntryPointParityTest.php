@@ -35,7 +35,7 @@ class BacktestEntryPointParityTest extends TestCase
 
     public function test_legacy_ruleset_strategy_matches_service_through_the_cli(): void
     {
-        $this->seedClosesM1([10, 10, 15, 30, 31, 20, 19]);
+        $this->seedClosesM1([10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 15, 30, 31, 20, 19]); // ema2 warm from idx9 (library)
         $strategy = $this->emaStrategy();
 
         $service = app(LabBacktestService::class)->run(

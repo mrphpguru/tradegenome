@@ -20,6 +20,134 @@ def rsi(closes: list[float], n: int = 14) -> list[float | None]:
     return out
 
 
+# ---- the rest of the library indicators (owner 24 Dec 2026: "add most imp indicator to our library to use everywhere") --
+# Each gives one value (or tuple) per candle, None until it can be computed; readers apply warm('<mark>', n) on top.
+# Laravel App\Domain\StrategyCompiler\Blocks\MarkMath is the same maths (tests/test_sentinel_mark_math.py keeps them equal).
+
+
+def sma(values: list[float], n: int) -> list[float | None]:
+    out: list[float | None] = [None] * len(values)
+    run = 0.0
+    for i, v in enumerate(values):
+        run += v
+        if i >= n:
+            run -= values[i - n]
+        if i >= n - 1:
+            out[i] = run / n
+    return out
+
+
+def _rma(values: list[float | None], n: int) -> list[float | None]:
+    """Wilder's moving average (alpha 1/n) seeded by the simple mean of the first n values (as every chart's RMA)."""
+    out: list[float | None] = [None] * len(values)
+    idx = [i for i, v in enumerate(values) if v is not None]
+    if len(idx) < n:
+        return out
+    first = idx[0]
+    v = sum(values[first:first + n]) / n  # type: ignore[arg-type]
+    out[first + n - 1] = v
+    for i in range(first + n, len(values)):
+        v = v + (values[i] - v) / n  # type: ignore[operator]
+        out[i] = v
+    return out
+
+
+def true_range(highs: list[float], lows: list[float], closes: list[float]) -> list[float]:
+    """High − low for the first candle, then the largest of high − low and the gaps to the previous close."""
+    return [highs[0] - lows[0]] + [max(highs[i] - lows[i], abs(highs[i] - closes[i - 1]), abs(lows[i] - closes[i - 1]))
+                                   for i in range(1, len(closes))] if closes else []
+
+
+def atr(highs: list[float], lows: list[float], closes: list[float], n: int = 14) -> list[float | None]:
+    """Wilder ATR (owner 24 Dec 2026: the one ATR): RMA of the true range."""
+    return _rma(true_range(highs, lows, closes), n)
+
+
+def vwap(highs: list[float], lows: list[float], closes: list[float], volumes: list[float], sessions: list) -> list[float | None]:
+    """Session VWAP of the typical price (h + l + c) / 3, restarting when the session key changes (the caller's session
+    from config/sessions.json); the typical price itself while the session has no volume yet."""
+    out: list[float | None] = []
+    pv = vol = 0.0
+    cur = object()
+    for h, l, c, v, k in zip(highs, lows, closes, volumes, sessions):
+        if k != cur:
+            pv = vol = 0.0
+            cur = k
+        tp = (h + l + c) / 3
+        pv += tp * v
+        vol += v
+        out.append(pv / vol if vol > 0 else tp)
+    return out
+
+
+def macd(closes: list[float], fast: int = 12, slow: int = 26, signal: int = 9) -> list[tuple | None]:
+    """(MACD line = EMA fast − EMA slow, signal = EMA of the line, histogram = line − signal); the library EMA."""
+    f, s_ = ema(closes, fast), ema(closes, slow)
+    line = [a - b if a is not None and b is not None else None for a, b in zip(f, s_)]
+    start = next((i for i, v in enumerate(line) if v is not None), len(line))
+    sig = [None] * start + ema([v for v in line[start:]], signal)  # type: ignore[list-item]
+    return [(m, g, m - g) if m is not None and g is not None else None for m, g in zip(line, sig)]
+
+
+def bollinger(closes: list[float], n: int = 20, k: float = 2.0) -> list[tuple | None]:
+    """(lower, middle = SMA n, upper) with k population standard deviations, as every chart."""
+    mid = sma(closes, n)
+    out: list[tuple | None] = []
+    for i, m in enumerate(mid):
+        if m is None:
+            out.append(None)
+            continue
+        w = closes[i - n + 1:i + 1]
+        sd = math.sqrt(sum((x - m) ** 2 for x in w) / n)
+        out.append((m - k * sd, m, m + k * sd))
+    return out
+
+
+def supertrend(highs: list[float], lows: list[float], closes: list[float], n: int = 10, mult: float = 3.0) -> list[tuple | None]:
+    """(line, direction +1 up / −1 down) on the Wilder ATR around (h + l) / 2, the common chart definition: each band
+    only tightens while the previous close stays on its side; the trend flips when a close crosses the previous band."""
+    a = atr(highs, lows, closes, n)
+    out: list[tuple | None] = []
+    up1 = dn1 = None
+    d = 1
+    for i in range(len(closes)):
+        if a[i] is None:
+            out.append(None)
+            continue
+        mid = (highs[i] + lows[i]) / 2
+        up, dn = mid - mult * a[i], mid + mult * a[i]  # type: ignore[operator]
+        if up1 is not None:
+            up = max(up, up1) if closes[i - 1] > up1 else up
+            dn = min(dn, dn1) if closes[i - 1] < dn1 else dn
+            d = 1 if d == -1 and closes[i] > dn1 else (-1 if d == 1 and closes[i] < up1 else d)
+        out.append((up if d == 1 else dn, d))
+        up1, dn1 = up, dn
+    return out
+
+
+def adx(highs: list[float], lows: list[float], closes: list[float], n: int = 14) -> list[tuple | None]:
+    """(+DI, −DI, ADX), Wilder: directional moves and true range smoothed by RMA, ADX = RMA of DX."""
+    m = len(closes)
+    if m < 2:
+        return [None] * m
+    pdm = [None] + [max(highs[i] - highs[i - 1], 0.0) if highs[i] - highs[i - 1] > lows[i - 1] - lows[i] else 0.0 for i in range(1, m)]
+    ndm = [None] + [max(lows[i - 1] - lows[i], 0.0) if lows[i - 1] - lows[i] > highs[i] - highs[i - 1] else 0.0 for i in range(1, m)]
+    tr = [None] + true_range(highs, lows, closes)[1:]
+    sp, sn, st = _rma(pdm, n), _rma(ndm, n), _rma(tr, n)
+    pdi = [100 * p / t if p is not None and t else None for p, t in zip(sp, st)]
+    ndi = [100 * q / t if q is not None and t else None for q, t in zip(sn, st)]
+    dx = [100 * abs(p - q) / (p + q) if p is not None and q is not None and (p + q) else (0.0 if p is not None and q is not None else None)
+          for p, q in zip(pdi, ndi)]
+    ax = _rma(dx, n)
+    return [(p, q, x) if x is not None else None for p, q, x in zip(pdi, ndi, ax)]
+
+
+def warmed(values: list, mark: str, n: int) -> list:
+    """Any library series with None until warm(mark, n) candles have been seen."""
+    w = warm(mark, n)
+    return [None if i < w - 1 else v for i, v in enumerate(values)]
+
+
 # ---- EMA (config/marks.json › ema, owner 23 Dec 2026: one EMA for all and everywhere) ---------------------------------
 
 SOURCES = {"close": lambda o, h, l, c: c, "open": lambda o, h, l, c: o, "high": lambda o, h, l, c: h,

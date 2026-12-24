@@ -75,7 +75,7 @@ class ProcessCompilerTest extends TestCase
 
     public function test_compiled_ruleset_backtests_identically_to_a_hand_written_one(): void
     {
-        $bars = $this->bars([10, 10, 15, 30, 31, 20, 19]);
+        $bars = $this->bars([10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 15, 30, 31, 20, 19]); // ema2 used from idx9 (library warm-up)
 
         // Hand-written exactly as a developer would author it today.
         $handWritten = [

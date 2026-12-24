@@ -46,7 +46,7 @@ class LabBacktestServiceTest extends TestCase
 
     public function test_summary_metrics_are_consistent_with_engine_outputs(): void
     {
-        $this->seedCloses([10, 10, 15, 30, 31, 20, 19]); // produces ≥1 completed trade
+        $this->seedCloses([10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 15, 30, 31, 20, 19]); // ≥1 completed trade once ema2 is warm (library: idx9)
         $service = app(LabBacktestService::class);
 
         $result = $service->run(

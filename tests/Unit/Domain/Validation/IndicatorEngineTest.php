@@ -3,6 +3,7 @@
 namespace Tests\Unit\Domain\Validation;
 
 use App\Domain\Dataset\DTOs\Bar;
+use App\Domain\StrategyCompiler\Blocks\MarkMath;
 use App\Domain\Validation\Indicators\IndicatorEngine;
 use App\Domain\Validation\Strategy\IndicatorSpec;
 use Carbon\CarbonImmutable;
@@ -43,28 +44,35 @@ class IndicatorEngineTest extends TestCase
 
     public function test_ema_seed_and_recursion(): void
     {
-        // period 2 on [1,2,3]: seed SMA(1,2)=1.5 at idx1; idx2 = 3*0.6667 + 1.5*0.3333 = 2.5
-        $out = $this->engine()->compute(new IndicatorSpec('ema2', 'ema', 'close', 2), $this->closeBars([1, 2, 3]));
-        $this->assertNull($out[0]);
-        $this->assertEqualsWithDelta(1.5, $out[1], 0.0001);
-        $this->assertEqualsWithDelta(2.5, $out[2], 0.0001);
+        // the library EMA: period 2 on [1,2,3] seeds SMA(1,2)=1.5 at idx1; idx2 = 3*0.6667 + 1.5*0.3333 = 2.5
+        $raw = MarkMath::ema([1, 2, 3], 2);
+        $this->assertNull($raw[0]);
+        $this->assertEqualsWithDelta(1.5, $raw[1], 0.0001);
+        $this->assertEqualsWithDelta(2.5, $raw[2], 0.0001);
+        // the workspace uses it after the library warm-up (5 × period candles)
+        $closes = range(1, 12);
+        $out = $this->engine()->compute(new IndicatorSpec('ema2', 'ema', 'close', 2), $this->closeBars($closes));
+        $this->assertNull($out[8]);
+        $this->assertEqualsWithDelta(MarkMath::ema($closes, 2)[9], $out[9], 0.0001);
     }
 
     public function test_rsi_extremes(): void
     {
-        $up = $this->engine()->compute(new IndicatorSpec('rsi3', 'rsi', 'close', 3), $this->closeBars([1, 2, 3, 4, 5, 6]));
-        $down = $this->engine()->compute(new IndicatorSpec('rsi3', 'rsi', 'close', 3), $this->closeBars([6, 5, 4, 3, 2, 1]));
-        $this->assertSame(100.0, $up[3]);   // only gains → RSI 100
-        $this->assertSame(0.0, $down[3]);   // only losses → RSI 0
+        // library warm-up: 10 × period candles
+        $up = $this->engine()->compute(new IndicatorSpec('rsi3', 'rsi', 'close', 3), $this->closeBars(range(1, 40)));
+        $down = $this->engine()->compute(new IndicatorSpec('rsi3', 'rsi', 'close', 3), $this->closeBars(range(40, 1)));
+        $this->assertNull($up[28]);
+        $this->assertSame(100.0, $up[29]);   // only gains → RSI 100
+        $this->assertSame(0.0, $down[29]);   // only losses → RSI 0
     }
 
     public function test_atr_constant_range(): void
     {
-        // every bar high=2 low=0 close=1 → TR=2 throughout → ATR=2 after warmup
-        $bars = $this->bars([[1, 2, 0, 1, 1], [1, 2, 0, 1, 1], [1, 2, 0, 1, 1], [1, 2, 0, 1, 1]]);
+        // every bar high=2 low=0 close=1 → TR=2 throughout → Wilder ATR=2 after the library warm-up (10 × period)
+        $bars = $this->bars(array_fill(0, 25, [1, 2, 0, 1, 1]));
         $out = $this->engine()->compute(new IndicatorSpec('atr2', 'atr', 'close', 2), $bars);
-        $this->assertNull($out[1]);
-        $this->assertEqualsWithDelta(2.0, $out[2], 0.0001);
+        $this->assertNull($out[18]);
+        $this->assertEqualsWithDelta(2.0, $out[19], 0.0001);
     }
 
     public function test_vwap_accumulates_and_resets_each_session(): void

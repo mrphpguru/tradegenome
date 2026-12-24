@@ -47,7 +47,7 @@ class SignalExplorerTest extends TestCase
 
     public function test_indicator_warmup_is_respected(): void
     {
-        $bars = $this->closeBars([10, 11, 12, 13, 14]); // ema3 warms up at idx2
+        $bars = $this->closeBars(range(10, 29)); // ema3 is used after the library warm-up (5 × 3 candles): idx14
         $ruleset = [
             'indicators' => ['ema3' => ['fn' => 'ema', 'input' => 'close', 'period' => 3]],
             'entry' => ['all' => [['left' => 'close', 'op' => 'gt', 'right' => 'ema3']]],
@@ -55,17 +55,17 @@ class SignalExplorerTest extends TestCase
 
         $report = $this->explorer()->explore(
             'Close>EMA3', 'NIFTY', $ruleset, $bars,
-            $bars[0]->ts, $bars[4]->ts, 'm1',
+            $bars[0]->ts, $bars[19]->ts, 'm1',
         );
 
         $this->assertGreaterThanOrEqual(1, $report->signalCount);
-        $this->assertEquals($bars[2]->ts, $report->firstSignal); // first possible bar after warmup
+        $this->assertEquals($bars[14]->ts, $report->firstSignal); // first possible bar after warmup
     }
 
     public function test_multi_condition_all_must_hold(): void
     {
         // close must exceed BOTH a literal floor and ema2.
-        $bars = $this->closeBars([100, 101, 105, 104, 110]);
+        $bars = $this->closeBars([100, 100, 100, 100, 100, 100, 100, 100, 100, 101, 105, 104, 110]); // ema2 used from idx9
         $ruleset = [
             'indicators' => ['ema2' => ['fn' => 'ema', 'input' => 'close', 'period' => 2]],
             'entry' => ['all' => [
@@ -74,9 +74,9 @@ class SignalExplorerTest extends TestCase
             ]],
         ];
 
-        $report = $this->explorer()->explore('Both', 'NIFTY', $ruleset, $bars, $bars[0]->ts, $bars[4]->ts, 'm1');
+        $report = $this->explorer()->explore('Both', 'NIFTY', $ruleset, $bars, $bars[0]->ts, $bars[12]->ts, 'm1');
 
-        // First bar clearing both 103 and ema2 is idx2 (105).
-        $this->assertEquals($bars[2]->ts, $report->firstSignal);
+        // First bar clearing both 103 and ema2 is idx10 (105).
+        $this->assertEquals($bars[10]->ts, $report->firstSignal);
     }
 }

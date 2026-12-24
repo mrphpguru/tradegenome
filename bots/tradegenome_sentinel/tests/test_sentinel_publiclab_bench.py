@@ -749,8 +749,8 @@ def _ema_touch_day(zigzag: bool = False):
     bars = quiet + [(99.9, 100.8, 99.9, 100.7), (100.7, 101.6, 100.6, 101.5), (101.5, 102.4, 101.4, 102.3),
                     (102.3, 102.4, 101.6, 101.7), (101.7, 101.8, 99.5, 101.6)]  # up in one go, pullback, the doji touch
     bars += [(101.6, 101.7, 101.5, 101.6)] * 30
-    bars = [quiet[0]] * 40 + bars  # history before 08:00: the library EMA 16 is used after 5 × 16 candles
-    mins = {t0 + (k - 40) * 60_000: tuple(Decimal(str(v)) for v in b) for k, b in enumerate(bars)}
+    bars = [quiet[0]] * 100 + bars  # history before 08:00: EMA 16 is used after 5 × 16 candles, ATR 14 after 10 × 14
+    mins = {t0 + (k - 100) * 60_000: tuple(Decimal(str(v)) for v in b) for k, b in enumerate(bars)}
     ir = {"ir_version": 1, "vocabulary_version": 1, "key": "tlm", "name": "TLM", "market": "xau", "tf": "1m", "tz": "UTC",
           "days": ["mon"], "max_trades_per_day": 1, "side": "both", "direction_from": "e",
           "setup": [{"id": "e", "block": "ema", "window": {"from": "08:00", "to": "20:00"},
