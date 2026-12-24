@@ -7,6 +7,7 @@ import random
 import shutil
 import subprocess
 from datetime import UTC, datetime
+from decimal import Decimal
 
 import pytest
 
@@ -24,7 +25,7 @@ def minutes() -> dict:
     rnd, out, px = random.Random(5), {}, 4000.0
     for t in range(START, START + 37 * DAY, MIN):
         o, px = px, px + rnd.gauss(0, 0.6)
-        out[t] = (o, max(o, px) + 0.2, min(o, px) - 0.2, px)
+        out[t] = tuple(Decimal(f"{x:.2f}") for x in (o, max(o, px) + 0.2, min(o, px) - 0.2, px))  # as MySQL gives them
     return out
 
 
@@ -51,10 +52,10 @@ def test_the_rows_are_the_librarys_levels(job, minutes):
     for r in body["days"][-8:]:
         noon = r["from_ms"] + 14 * 60 * MIN
         v = levels.value("lvl:prev_week", minutes, "xau", "Europe/London", noon)
-        assert r["week"] == [v["high"], v["low"]]
+        assert r["week"] == [float(v["high"]), float(v["low"])]
         for p in ("day", "week", "month"):
             o = marks.value(f"open:{p}", minutes, "xau", "Europe/London", noon)
-            assert r[f"open_{p}"] == [o["high"], o["from_ms"]] and o["from_ms"] <= noon
+            assert r[f"open_{p}"] == [float(o["high"]), o["from_ms"]] and o["from_ms"] <= noon
     assert max(hi - lo for lo, hi in job.asked) <= DAY  # never more than a day read at once
 
 
@@ -74,6 +75,20 @@ def test_a_day_without_its_first_minute_waits_and_a_missing_file_is_said(job, mi
     done, first = {}, START + 60 * DAY  # no candles there at all
     assert job(first, done) == 1 and job(first + MIN, done) == 0  # looked at again in five minutes, not every round
     assert chart_levels.read("xau")["days"][-1]["to_ms"] < START + 40 * DAY
+
+
+def test_a_market_that_fails_never_holds_up_the_others(minutes, monkeypatch, tmp_path):
+    monkeypatch.setattr(lines_job, "OUT", tmp_path)
+    monkeypatch.setattr(markets, "keys", lambda: ("xau", "xag"))
+
+    def load(m, lo, hi):
+        if m == "xau":
+            raise RuntimeError("database restart")
+        return {t: v for t in range(lo, hi, MIN) if (v := minutes.get(t))}
+    done, said, now = {}, [], START + 33 * DAY + 12 * 60 * MIN
+    assert [chart_levels.run_due(now + i * 10_000, done, load, said.append) for i in range(3)] == [1, 1, 0]  # one market a round
+    assert "xau levels failed: RuntimeError" in said[0] and "error" in chart_levels.read("xau") and chart_levels.read("xag")["days"]
+    assert chart_levels.run_due(now + chart_levels.RETRY_MS, done, load, said.append) == 1  # five minutes later, again
 
 
 def test_every_chart_market_has_a_zone_and_a_step():

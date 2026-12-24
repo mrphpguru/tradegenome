@@ -1046,3 +1046,4 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
 - 2026-12-24 (T40 deploy thread) a8b05219 (story labels clear of step numbers, plus the structure calculator, unused) deployed: npm build + view:clear; 199 tests pass.
   - The 16 Dec phone story: "SL 3656.71" now sits clear of marker ④.
   - A live gold chart EMA5 story opens cleanly, with no page errors. Its page asks for /chartlevels.js and gets 404 until the charts restart, because the viewer's static allow-list is in the running server.py.
+- **24 Dec 2026 (cloud, LV-6 fix):** on the T40 no levels file was written: the database's minutes are Decimals and the test data were floats. Rows now hold plain numbers, the test uses Decimal minutes, one market is worked out a round, and a market that fails is tried again after 5 minutes while the others and the trend lines go on.
