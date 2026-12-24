@@ -972,3 +972,15 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
     - (a) The line itself is drawn only as a short dash at touch 1 ("Flat trend line" label), not from touch 1 through the break. story.lines[0] has from_ms/to_ms/p1/p2 = None.
     - (b) The stop-at-line tiny-risk point from the earlier line still stands.
     - (c) NSE/MCX straddle + trend line start is blocked by "needs a Buy if and a Sell if box"; still open.
+- 2026-12-24 (T40 deploy thread) 72e90d7b (+ ae35ff0b) deployed.
+  - Before: tests pass; engine_diff vs ce74168e shows all 38 saved rules unchanged; no news and no open trade.
+  - Deploy: npm build, view:clear, config:cache, and builder, public-lab and alerts restarted. Live state and the RSI position are unchanged.
+  - Trend line now DRAWN in the story, from touch 1 through the touches to the start candle (laptop + phone):
+    - v55 16 Dec (flat 3655.20, 3 touches)
+    - 18 Dec (rising, 3 touches)
+    - 15 Dec (falling, 2 touches)
+    - Stories made before the change are rebuilt (trade_story.version 2).
+  - Picking "the trend line" stop on a new rule adds "at least 1 ATR from the entry". Draft 56 keeps its old stop.
+  - Draft 56 now shows "Costs are large for this rule… ₹38 of every ₹100 put at risk".
+  - NSE short straddle with the trend line start reaches Step 5 "Every part is ready". "The signal flips" is now marked optional.
+  - The v55 rule rerun in the work copy on live data: the same 122 trades (33.6 % won, −42.76 R, beats random 64.6), 19.1 s and 690 MB max RSS (was 45 s and ~1.1 GB sampled).
