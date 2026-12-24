@@ -89,6 +89,15 @@ sessions as "session:<id>", earlier levels as "lvl:..." without an output, the d
 "open:week" / "open:month", round numbers as "round:<step>" e.g. "round:50"; marks the list cannot say go in
 not_fitting), then the sweep / break "level": "m"; its
 stop / target / entry may use "m.far", "m.near", "m.high", "m.low" (the marked level that sweep or break used).
+When the video draws a trend line (over falling or level highs, under rising or level lows) and trades it, the start is ONE
+"trend_line" step: "what" = "break" (a close through the line), "retest" (breaks, comes back, holds) or "bounce" (touches
+and turns away). The line itself is found on the data, so its touches need no steps of their own; direction_from is
+that step's id; a stop at the line is stop "at": "line", beyond the last swing "at": "swing". A trend line that
+only says which side to trade is the check "trend_line_side". Every check (role only_if: averages, RSI, ATR, a trend line's
+side ...) goes in "ways": [{{"side": "long" | "short" | "any", "all": [{{"block": name, "params": {{...}}}}]}}], never in
+setup. Write EVERY param marked required, with its default when the video does not state it, and list those (touches, wicks or
+bodies, swing size, timeframe) in choices. A channel, a wedge, a
+triangle or a line picked by eye on one chart only is not a trend line rule: not_fitting.
 Never force a rule into a block that only looks similar: if a block would change what the video says (for example a box
 over the whole day for a two-candle pattern, or a stop the video does not use), keep the closest honest ir AND write the
 video's own rule in not_fitting. Every exit the video names (time, target, stop) belongs in ir.

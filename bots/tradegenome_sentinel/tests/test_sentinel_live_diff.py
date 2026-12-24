@@ -77,3 +77,21 @@ def test_rsi_52_32_comparison_uses_the_library_warm_up():
     late = [x for x in R.signals(bars, warm=100) if x["ms"] >= bars[w]["close_ms"]]
     assert w == 140 and [x for x in R.signals(bars) if x["ms"] >= bars[w]["close_ms"]] == late
     assert R.signals(bars) == R.signals(bars, warm=w)  # live = the library warm-up (owner's yes 24 Dec)
+
+
+def test_trend_line_comparison_swaps_only_where_the_line_comes_from():
+    """PA-9: F1 as it runs live, and the same rule on the Mark Library's lines; every library signal is a break event."""
+    from bots.tradegenome_sentinel.alerts import trend200
+    from bots.tradegenome_sentinel.marks import structure
+    m, own = wave(30), trend200.signals
+    _, _, variants, _, past = live_diff.STRATEGIES["trend200"]
+    v = dict(variants(trend200))
+    P = trend200.prep(m)
+    rows = list(zip(P["t15"], P["O15"], P["H15"], P["L15"], P["C15"]))
+    got = structure.trend_lines(rows, swing=indicators.settings("trendline")["swing"])
+    sig = v["lib_line"]["signals"](P)
+    assert sig and {(s["t"], s["side"]) for s in sig} == {(e["i"], e["side"]) for e in got["events"] if e["kind"] == "break"}
+    for s in sig:
+        assert s["line"]["p1"] < s["line"]["anchor"] < s["t"] and (P["C15"][s["t"]] - s["line"]["a"]) * s["side"] > 0
+    runs = {n: live_diff._run(trend200, p, m, trend200.settings_of(None), 40, "xau", past) for n, p in variants(trend200)}
+    assert trend200.signals is own and runs["own"] == taken(trend200.past(m, trend200.settings_of(None), 40)["setups"])

@@ -20,7 +20,13 @@ break below a rising line, under the EMA 200) is only an example, not a rule: ev
 - A stop at the line can sit a tick away right after a break, so costs eat the risk (first gold test: 122 trades, ₹23,378 of
   the ₹21,378 loss were costs). Stops at the line / swing therefore start with a smallest distance, `min_atr` 1 (24 Dec).
 - Rules read `warmup_periods` (2) × `max_age` (192) candles back: on real gold no event differs from a run over all history.
-- Live EMA200 trendline F1 keeps its own code until a trade-for-trade check and the owner's yes in words (PA-9).
+- Side-by-side test (PA-6, 24 Dec, pre-registered, branch `claude/project-thread-m5vk0h` + `exp/trend-line-ways`): break, retest and
+  bounce on gold, silver, crude, natgas; NONE passes on its own. Gold break +42.5R in development, −5.54R sealed. Smaller swings (3) and
+  the stop at the line did worse on gold than swing 5 with the stop at the last swing. 24 Oct – 23 Dec 2026 is used up for gold break.
+- Live EMA200 trendline F1 (PA-9, 24 Dec): on the library's lines it does clearly worse on repo gold (own +33.2R in 88 trades;
+  flat swing 2 +17.0R; builder settings +1.0R), so it keeps its own line unless the owner says otherwise in words.
+- AI drafts (PA-10): `publiclab/draft.py` PROMPT tells the AI when to use `trend_line` / `trend_line_side`; checks go in `ways`.
+- Sentinel chart overlay (PA-8) is on the branch, not on main, until the owner's yes on the pictures.
 
 **Why:** one calculator, so tests, paper, stories and charts show the same line. **How to apply:** never draw or compute a
 trend line anywhere else; charts read results, they do not calculate (speed rule). Related: [[gold-trendline-research]],
