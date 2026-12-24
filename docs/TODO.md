@@ -1148,3 +1148,12 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Result, full period 9 Jan – 23 Dec INCLUDING the sealed months, so not an unseen check: 99 trades, 27 % won, −₹12,852 after costs, ₹3,852 of fees. The run took 19 s; the child peaked at 742 MB.
   - Stories (23, 17, 16 Dec, laptop + phone, 0.4–2.3 s): the zone box is drawn from the first touch to the trade's end, and the touches are numbered with "known at …, 5 candles later". All were known before the signal.
   - The 17 Dec short stopped one minute after entry, a real spike (the 06:31 IST minute high was 3675.81).
+- 2026-12-24 (T40 deploy thread) Order block ways study (OB-3): worktree ~/work/tg-order-block-ways on exp/order-block-ways at f4b70bed, on code with 1e716dfe; results at ae160a36.
+  - Cost: xau 197 s / 592 MB, xag 193 / 575, cl 136 / 413, natgas 148 / 413.
+  - One CANDIDATE, cl supply_demand.break: 60 trades, +22.29 R, random 99.9, flip 98.7.
+  - Its one sealed run FAILED: 14 trades (under 15), −2.89 R, PF 0.73, flip 48.4, random 27.8.
+  - Every other start failed in dev.
+- 2026-12-24 (T40 deploy thread) Live gold order block rule (bounce 15M, defaults; draft 63, v62, run 56), full period 9 Jan – 24 Dec including the sealed months: 97 trades, 31 % won, −₹7,259 after costs, ₹3,759 of fees. The run took 20 s; the child peaked at 740 MB.
+  - Stories (23, 22, 18 Dec): the "Order block" box ("the last red candle before the rise … known once the strong move closed") and a "Strong move" step ("closed above the last high at 3601.27").
+  - A dashed "Last high / Last low" line runs from its swing to the strong move. All of it was known before the entry.
+  - NOTE: draft 62 (v61, "TEST E2E gold order block bounce 15m") is a mislabelled duplicate of the sr_zone rule (my script's order-block pick didn't apply). It is a test rule; delete it with the other TEST rules if wanted.
