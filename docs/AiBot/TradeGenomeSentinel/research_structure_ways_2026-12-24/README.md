@@ -12,8 +12,8 @@ Pre-registration, written and committed **before any result was read** (24 Dec 2
 | `turn` | in an up trend a candle closes below the last swing low, sell; mirrored (CHoCH) |
 | `turn_back` | after the turn price comes back to the broken low and a candle closes away again |
 
-**Base version, the only one that can pass** (same for all four): swing 5 (the owner's pick for trend lines); 15M, first
-close; Monday to Friday, all hours, at most 3 trades a day one after another; in at the close; stop at the far end of the
+**Base version, the only one that can pass** (same for all four): swing 5 (the owner's pick for trend lines); 15M; the first
+close past it counts; Monday to Friday, all hours, at most 3 trades a day one after another; in at the close; stop at the far end of the
 move, at least 1 ATR(14) away; target 2 R; no other exit (the engine closes after 3 days).
 
 **Neighbours**, one change each, never picked as the winner: `swing_2` (the charts' BOS / CHoCH labels), `swing_10`,

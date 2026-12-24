@@ -28,7 +28,7 @@ def rule(market: str, way: str, tf: str = "15m", swing: int = 5, r: float = 2, s
     return {"ir_version": 1, "vocabulary_version": 1, "key": f"st-{way}", "name": f"Structure {way}", "market": market, "tf": tf,
             "tz": "Europe/London", "days": ["mon", "tue", "wed", "thu", "fri"], "max_trades_per_day": 3, "side": "both", "direction_from": "s",
             "setup": [{"id": "s", "block": "structure", "window": {"from": "00:00", "to": "23:59"},
-                       "params": {"tf": tf, "what": way, "swing": swing, "confirm": "first"}}],
+                       "params": {"tf": tf, "what": way, "swing": swing}}],
             "entry": {"block": "order", "params": {"type": "close"}},
             "stop": {"block": "stop", "params": {"at": stop, "offset_pts": 0, "min_atr": 1}},
             "target": {"block": "target", "params": {"kind": "r", "r": r}}, "manage": [], "exit": []}
