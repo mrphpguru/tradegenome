@@ -213,6 +213,8 @@ def test_gemini_drafts_are_rule_draft_v1_imported_once_within_the_daily_cap(tmp_
     assert draft.youtube_id("https://www.youtube.com/watch?v=ci24AdpcRaA&t=3") == "ci24AdpcRaA"
     assert draft.youtube_id("https://example.com/x") is None
     assert "structure_shift" in draft.prompt() and '"key": "london-pullback"' in draft.prompt()
+    said = draft.prompt()  # trend lines and checks (PA-10): the blocks, how to use them, and the braces of the format intact
+    assert '"trend_line":' in said and '"trend_line_side":' in said and '"ways": [{"side": "long" | "short" | "any", "all": [{"block"' in said
     asked, imported = [], []
 
     def call(k, url, model=None):

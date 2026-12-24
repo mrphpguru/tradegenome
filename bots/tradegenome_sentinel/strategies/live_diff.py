@@ -12,10 +12,13 @@ on every market it runs on, each time with the strategy's own candles and rule:
   lib_all  the library EMA and the library ATR (Wilder, true range: the one ATR, used after 10 × 14 candles); only for
            strategies with an ATR (Asia box: its own Wilder ATR seeded at the first candle read + EMA 200 from the first
            close; news bracket: Wilder ATR over only the last 120 fifteen-minute slots before the release, no EMA).
+  lib_line_flat, lib_line  only trend200 (PA-9): its flat line replaced by the Mark Library's trend line, everything
+           else as live: once as close to F1's own line as the library goes (flat only, swing size 2), once with the
+           settings the charts and the builder use (config/marks.json › trendline: swing size 5, flat and sloping).
 rsi5232 compares signals, not option trades (the trades follow the signals): its own 100-candle warm-up vs the
 library's (config/marks.json › rsi: 10 × 14), on the 400 days of 1-hour candles the live job reads.
-and lists, per market and variant, the taken trades, net points, and which trades are the same (return candle or
-second swing, entry, exit) or differ. Read-only: nothing is written but --out; the live module is patched only inside this process. Run under nice
+and lists, per market and variant, the taken trades, net points, and which trades are the same (entry minute, entry,
+exit minute) or differ. Read-only: nothing is written but --out; the live module is patched only inside this process. Run under nice
 in the work copy, never the live one.
 """
 from __future__ import annotations
@@ -87,7 +90,24 @@ def _trend200_variants(mod):
                 swap(P, "A15", indicators.atr(P["H15"], P["L15"], c, mod.ATR_N))
             return P
         return prep
-    return [("own", {}), ("lib_ema", {"prep": with_lib(False)}), ("lib_all", {"prep": with_lib(True)})]
+    return [("own", {}), ("lib_ema", {"prep": with_lib(False)}), ("lib_all", {"prep": with_lib(True)}),
+            ("lib_line_flat", {"signals": _library_lines(slope="flat", swing=mod.PIVOT_N)}), ("lib_line", {"signals": _library_lines()})]
+
+
+def _library_lines(**change):
+    """F1's signals() from the Mark Library's trend lines on F1's own 15M candles; its trend, strong-break, stop and
+    step rules then read the line's first point, its last touch and its price on the break candle as before."""
+    from bots.tradegenome_sentinel.marks import indicators, structure
+    st = indicators.settings("trendline")
+    kw = {k: st[k] for k in ("swing", "touches", "confirm", "near_atr", "max_age", "retest_bars")} | change
+
+    def signals(P):
+        got = structure.trend_lines(list(zip(P["t15"], P["O15"], P["H15"], P["L15"], P["C15"])), **kw)
+        out = [{"ei": P["en15"][e["i"]], "side": e["side"], "t": e["i"],
+                "line": {"a": e["price"], "anchor": e["since"], "p1": got["lines"][e["line"]]["p1"]}}
+               for e in got["events"] if e["kind"] == "break"]
+        return sorted(out, key=lambda x: (x["ei"], x["side"], x["t"]))
+    return signals
 
 
 def _gated(v: list, w: int) -> list:
@@ -202,12 +222,12 @@ def _run(mod, patches: dict, minutes: dict, settings: dict, days: int, market: s
 
 
 def compare(own: list[dict], other: list[dict]) -> dict:
-    key = lambda x: (x["ret_ms"], x["entry"], x["exit_ms"])  # noqa: E731
+    key = lambda x: (x["entry_ms"], x["entry"], x["exit_ms"])  # noqa: E731
     a, b = {key(x): x for x in own}, {key(x): x for x in other}
     pts = lambda xs: str(round(sum((Decimal(str(x["net_pts"])) for x in xs), Decimal(0)), 2))  # noqa: E731
     gone, new = [a[k] for k in a if k not in b], [b[k] for k in b if k not in a]
     row = lambda x: {"ret_ms": x["ret_ms"], "entry_ms": x["entry_ms"], "entry": x["entry"], "exit": x["exit"], "net_pts": x["net_pts"]}  # noqa: E731
-    return {"trades": len(other), "net_pts": pts(other), "same": len(set(a) & set(b)), "only_own": [row(x) for x in gone],
+    return {"trades": len(other), "net_pts": pts(other), "wins": sum(x["status"] == "win" for x in other), "same": len(set(a) & set(b)), "only_own": [row(x) for x in gone],
             "only_this": [row(x) for x in new]}
 
 

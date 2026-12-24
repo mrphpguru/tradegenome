@@ -64,6 +64,25 @@ class LabRuleDraftsTest extends TestCase
         $this->assertSame([], $d->errors);
     }
 
+    /** PA-10 (24 Dec 2026): a video's trend line, its check and its stop at the line, written as the AI prompt says, fit. */
+    public function test_a_trend_line_draft_fits_the_blocks(): void
+    {
+        $ir = array_replace(RuleBlocksTest::londonPullback(), [
+            'key' => 'trend-line-break', 'tf' => '15m', 'direction_from' => 'line',
+            'setup' => [['id' => 'line', 'block' => 'trend_line', 'window' => ['from' => '08:00', 'to' => '16:00'], 'params' => ['tf' => '15m', 'what' => 'break', 'join' => 'wick', 'touches' => 3, 'slope' => 'both', 'swing' => 5, 'confirm' => 'first']]],
+            'ways' => [['side' => 'long', 'all' => [['block' => 'trend_line_side', 'params' => ['tf' => '1h', 'side' => 'above', 'join' => 'wick', 'touches' => 2, 'slope' => 'both', 'swing' => 5]]]],
+                ['side' => 'short', 'all' => [['block' => 'price_vs_ema', 'params' => ['tf' => '15m', 'period' => 200, 'side' => 'below']]]]],
+            'entry' => ['block' => 'order', 'params' => ['type' => 'close', 'at' => 'signal_candle']],
+            'stop' => ['block' => 'stop', 'params' => ['at' => 'line', 'offset_pts' => 1, 'min_atr' => 1]],
+            'target' => ['block' => 'target', 'params' => ['kind' => 'r', 'r' => 2]], 'manage' => [],
+        ]);
+        $this->artisan('lab:draft-import', ['files' => [$this->draftFile(['ir' => $ir, 'choices' => [], 'marks' => []])]])->assertSuccessful();
+
+        $d = LabRuleDraft::first();
+        $this->assertSame([], $d->errors);
+        $this->assertSame(LabDraftStatus::Pending, $d->status);
+    }
+
     public function test_a_draft_that_does_not_fit_needs_a_person(): void
     {
         $ir = RuleBlocksTest::londonPullback();
