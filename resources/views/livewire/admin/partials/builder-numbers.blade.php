@@ -8,6 +8,7 @@
     $s = fn ($v, $dp = 0) => ($v < 0 ? '−' : '+').$c.number_format(abs((float) $v), $dp);
     $p = fn ($v, $dp = 1) => ($v < 0 ? '−' : '+').number_format(abs((float) $v), $dp).'%';
     $r = fn ($v) => ($v < 0 ? '−' : '+').number_format(abs((float) $v), 2).'R';
+    $big = $n['cost_pct'] !== null && $n['cost_pct'] >= $n['cost_warn_pct'];
     $d = fn ($ms, $end = false) => \App\Domain\Strategy\Support\BacktestNumbers::testDay($ms, $end);
 @endphp
 <section class="tg-st-card" aria-labelledby="nm1">
@@ -17,8 +18,11 @@
         <li><b class="{{ $n['net'] >= 0 ? 'up' : 'dn' }}">{{ $s($n['net']) }}</b>after costs</li>
         <li><b>{{ $n['trades'] }}</b>trades · {{ $n['per_week'] }} a week</li>
         <li><b>{{ $n['win_pct'] }}%</b>won @if ($n['avg_win_r'] !== null && $n['avg_loss_r'] !== null) · avg {{ $r($n['avg_win_r']) }} / {{ $r($n['avg_loss_r']) }}@endif</li>
-        <li><b>{{ $f($n['costs']) }}</b>fees + slippage</li>
+        <li class="{{ $big ? 'warn' : '' }}"><b>{{ $f($n['costs']) }}</b>fees + slippage</li>
     </ul>
+    @if ($big)
+        <p class="tg-st-help" role="note"><b>Costs are large for this rule.</b> Fees and slippage took {{ $c }}{{ number_format($n['cost_pct']) }} of every {{ $c }}100 put at risk. The closer the stop, the bigger the position for the same risk, and the more it costs. A stop further from the entry makes this smaller.</p>
+    @endif
     <svg class="tg-st-curve" viewBox="0 0 600 120" role="img" aria-label="Money in the wallet, trade by trade">
         <polyline points="{{ \App\Domain\Strategy\Support\BacktestNumbers::points($n['curve']) }}" />
     </svg>

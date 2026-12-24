@@ -39,7 +39,7 @@ final class BacktestNumbers
         $start = (float) $money['test_wallet'];
         $eq = $peak = $start;
         $fall = $fallPct = 0.0;
-        $won = $lost = $costs = 0.0;
+        $won = $lost = $costs = $risked = 0.0;
         $wins = $losses = $run = $longest = 0;
         $curve = [$start];
         $days = $sessions = [];
@@ -78,6 +78,7 @@ final class BacktestNumbers
             }
             if ($span > 0 && is_numeric($t['exit'] ?? null) && is_numeric($t['net_pts'] ?? null)) {
                 $gross = ((float) $t['exit'] - $entry) * (($t['dir'] ?? 'long') === 'short' ? -1 : 1);
+                $risked += $risk;
                 $costs += max(0.0, ($gross - (float) $t['net_pts']) / $span * $risk);
             }
         }
@@ -101,7 +102,7 @@ final class BacktestNumbers
             'avg_loss_r' => $losses ? array_sum(array_filter(array_column($rows, 'r'), fn ($r) => $r < 0)) / $losses : null,
             'per_trade' => ($eq - $start) / $n, 'per_trade_r' => array_sum(array_column($rows, 'r')) / $n,
             'profit_factor' => $lost > 0 ? $won / $lost : null,
-            'costs' => $costs, 'fall' => -$fall, 'fall_pct' => -$fallPct,
+            'costs' => $costs, 'cost_pct' => $risked > 0 ? 100 * $costs / $risked : null, 'cost_warn_pct' => PerpRules::costWarnPct(), 'fall' => -$fall, 'fall_pct' => -$fallPct,
             'return_to_fall' => $fallPct > 0 ? $yearly / $fallPct : null,
             'losing_run' => $longest, 'worst_day' => $days === [] ? 0.0 : min(0.0, min($days)),
             'liquidated' => $liq, 'leverage' => $money['leverage'], 'liquidation_pct' => 100 * $reach,

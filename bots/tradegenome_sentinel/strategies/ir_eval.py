@@ -110,6 +110,18 @@ def candle(f: dict, lo: int, minutes_: int):
     return _candle(f, lo, minutes_)
 
 
+def candle_kept(f: dict, t: int, tf: int, hours: str) -> bool:
+    """indicators.candle_kept, worked out once per candle: every day of a test reads back over the same candles."""
+    from bots.tradegenome_sentinel.marks import indicators
+    st = _STORE
+    if st is None or f is not st.f:
+        return indicators.candle_kept(t, tf, hours)
+    k = (t, tf, hours)
+    if k not in st.kept:
+        st.kept[k] = indicators.candle_kept(t, tf, hours)
+    return st.kept[k]
+
+
 def _candle(f: dict, lo: int, minutes_: int):
     rows = [f[t] for t in range(lo, lo + minutes_ * MIN, MIN) if t in f]
     if len(rows) < NEED * minutes_:
@@ -154,7 +166,7 @@ def ema_rows(f: dict, keep_from: int, until: int, tf: int, period: int, tz: Zone
     st = _STORE
     if st is not None and f is st.f and st.first is not None:
         lo = max(lo, st.first - DAY_MS)  # nothing older is held: no empty slots to walk
-    bars = [(t, c) for t in grid(lo, until, tf, tz) if (c := candle(f, t, tf)) and indicators.candle_kept(t, tf, hours)]
+    bars = [(t, c) for t in grid(lo, until, tf, tz) if (c := candle(f, t, tf)) and candle_kept(f, t, tf, hours)]
     em = indicators.ema_warmed([c[3] for _, c in bars], period)
     return [(t, c, e) for (t, c), e in zip(bars, em) if t >= keep_from]
 
@@ -168,7 +180,7 @@ def rsi_rows(f: dict, keep_from: int, until: int, tf: int, period: int, tz: Zone
     st = _STORE
     if st is not None and f is st.f and st.first is not None:
         lo = max(lo, st.first - DAY_MS)
-    bars = [(t, c) for t in grid(lo, until, tf, tz) if (c := candle(f, t, tf)) and indicators.candle_kept(t, tf, hours)]
+    bars = [(t, c) for t in grid(lo, until, tf, tz) if (c := candle(f, t, tf)) and candle_kept(f, t, tf, hours)]
     rs = indicators.rsi_warmed([c[3] for _, c in bars], period)
     return [(t, c, r) for (t, c), r in zip(bars, rs) if t >= keep_from]
 
@@ -182,7 +194,7 @@ def lib_rows(f: dict, keep_from: int, until: int, tf: int, tz: ZoneInfo, hours: 
     st = _STORE
     if st is not None and f is st.f and st.first is not None:
         lo = max(lo, st.first - DAY_MS)
-    bars = [(t, c) for t in grid(lo, until, tf, tz) if (c := candle(f, t, tf)) and indicators.candle_kept(t, tf, hours)]
+    bars = [(t, c) for t in grid(lo, until, tf, tz) if (c := candle(f, t, tf)) and candle_kept(f, t, tf, hours)]
     hs, ls, cs = [float(c[1]) for _, c in bars], [float(c[2]) for _, c in bars], [float(c[3]) for _, c in bars]
     vs = indicators.warmed(calc(hs, ls, cs, bars), mark, n)
     return [(t, c, v) for (t, c), v in zip(bars, vs) if t >= keep_from]
@@ -213,13 +225,17 @@ def _lib(block: str, p: dict) -> tuple[str, int, object]:
               "slope": p.get("slope", "both"), "confirm": {"first": 1, "second": 2}.get(p.get("confirm"), int(st["confirm"]))}
 
         def lines(h, lo, c, b):
-            """Per candle: {"dir": the lines' direction, "events": the trend line events at its close, "i" and "of": where
-            it is in the lines and candle times it came from (for the story's drawing)}."""
+            """Per candle: {"dir": the lines' direction, "events": the trend line events at its close, "of": the lines and
+            candle times they came from (for the story's drawing)}. Candles without an event share one of three values: a
+            test keeps every day's candles, so a value of its own for each cost more memory than the candles."""
             got = structure.trend_lines([(t, *x) for t, x in b], near_atr=st["near_atr"], max_age=st["max_age"],
                                         retest_bars=st["retest_bars"], **kw)
             of = {"lines": got["lines"], "times": [t for t, _ in b], "swing": kw["swing"]}
-            out = [{"dir": d, "events": [], "i": i, "of": of} for i, d in enumerate(got["direction"])]
+            quiet = {d: {"dir": d, "events": [], "of": None} for d in (-1, 0, 1)}
+            out = [quiet[d] for d in got["direction"]]
             for e in got["events"]:
+                if out[e["i"]]["of"] is None:
+                    out[e["i"]] = {"dir": got["direction"][e["i"]], "events": [], "of": of}
                 out[e["i"]]["events"].append(e)
             return out
         return "trendline", int(st["max_age"]), lines
@@ -325,7 +341,7 @@ def atr_rows(f: dict, keep_from: int, until: int, tf: int, period: int, tz: Zone
     st = _STORE
     if st is not None and f is st.f and st.first is not None:
         lo = max(lo, st.first - DAY_MS)
-    bars = [(t, c) for t in grid(lo, until, tf, tz) if (c := candle(f, t, tf)) and indicators.candle_kept(t, tf, hours)]
+    bars = [(t, c) for t in grid(lo, until, tf, tz) if (c := candle(f, t, tf)) and candle_kept(f, t, tf, hours)]
     a = indicators.warmed(indicators.atr([c[1] for _, c in bars], [c[2] for _, c in bars], [c[3] for _, c in bars], period),
                           "atr", period)
     return [(t, c, v) for (t, c), v in zip(bars, a) if t >= keep_from]
@@ -1415,6 +1431,12 @@ def trade(D: Day) -> dict | None:
         return None
     if stop is not None:
         stop -= sg * float(st_.get("offset_pts", 0))
+        if st_.get("min_atr"):  # the smallest stop (owner's list 24 Dec 2026): a line can be a tick away right after its break
+            a = atr(f, t_sig, tf, D.tz, 14, hours_of(D.ir))
+            if a is None:
+                return None
+            if (px - stop) * sg > 0:
+                stop = px - sg * max((px - stop) * sg, float(st_["min_atr"]) * a)
     risk = None if stop is None else (px - stop) * sg
     if risk is not None and risk <= 0:
         return None
@@ -2104,7 +2126,8 @@ def _trend_line_story(out: dict, D: Day, done: list, px) -> None:
                                  "pos": "above" if buy else "below", "text": f"a candle closed {'above' if buy else 'below'} the line at {px(y)}",
                                  "now": "Setup. The line is broken. Waiting for price to come back to it and hold."})
         # one point a candle of the rule: hours the rule does not read (a weekend on the chart) leave the line level, as in the test
-        out["lines"].append({"kind": "trend", "points": [[times[k], round(structure.line_at(ln, k), 4)] for k in range(old, i + 1)], "show_ms": times[ln["known"]] + tf * MIN,
+        path = [[times[k], round(structure.line_at(ln, k), 4)] for k in range(old, i + 1)]
+        out["lines"].append({"kind": "trend", "points": [path[0], path[-1]], "path": path, "show_ms": times[ln["known"]] + tf * MIN,
                              "label": f"{name.capitalize()} trend line", "tip": f"{name} trend line over {len(touches)} swing {where}, {px(e['price'])} at the start"})
         c = D.out[s["id"]]["candle"]
         step.update(at=times[i], price=float(c[3]), pos="below" if buy else "above", phase="setup")

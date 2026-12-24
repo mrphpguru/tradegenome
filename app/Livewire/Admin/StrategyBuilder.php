@@ -941,6 +941,9 @@ class StrategyBuilder extends Component
     /** Price action starts (owner 24 Dec 2026): the Mark Library trend line first; levels, structure, zones, candles follow. */
     public const PRICE_STARTS = ['trend_line'];
 
+    /** Stops at a price the market made, so they can sit very close to the entry: they get a smallest distance (min_atr). */
+    public const PRICE_STOPS = ['line', 'swing'];
+
     /**
      * The Start of mockup 120: 'time' (at a clock time), 'indicator' (an EMA or RSI cross), 'price' (price action), else 'custom' (steps made on
      * the rule page or read from a video, shown as words and kept).
@@ -1130,6 +1133,9 @@ class StrategyBuilder extends Component
 
     public function updated(string $property): void
     {
+        if ($property === 'ir.stop.params.at' && in_array($this->ir['stop']['params']['at'] ?? null, self::PRICE_STOPS, true)) {
+            $this->ir['stop']['params'] += ['min_atr' => app(Vocabulary::class)->block('stop')['params']['min_atr']['suggest']];
+        }
         if (str_starts_with($property, 'ir')) {
             $this->normalize();
         }
@@ -1775,6 +1781,9 @@ class StrategyBuilder extends Component
         }
         if (($ir['stop']['params']['at'] ?? null) === 'line' && ! self::makes($ir, 'line')) {
             $ir['stop']['params'] = self::atrStop();  // the trend line start was changed for another one
+        }
+        if (! in_array($ir['stop']['params']['at'] ?? null, self::PRICE_STOPS, true)) {
+            unset($ir['stop']['params']['min_atr']);
         }
         if (is_array($ir['money'] ?? null)) {  // typed numbers arrive as text
             $num = fn ($v) => is_numeric($v) ? (floor((float) $v) == (float) $v ? (int) $v : round((float) $v, 2)) : $v;

@@ -19,6 +19,8 @@
   },
   "liquidation_share": "0.9",
   "liquidation_note": "Liquidation is estimated at 90 % of 1 ÷ leverage away from entry (maintenance margin takes the rest).",
+  "cost_warn_pct": 20,
+  "cost_warn_note": "A backtest says so in words when fees and slippage take this much (%) of the money put at risk, or more.",
   "fees": {
     "per_fill": {"xau": "0.0001"},
     "per_fill_other": "0.000118",

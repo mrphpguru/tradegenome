@@ -13,6 +13,7 @@ class Store:
         self.last = max(self.f) if self.f else None
         self.days: dict = {}  # rule-independent per-day values, keyed by the day's date (EMA rows, true ranges, levels)
         self.candles: dict = {}  # (start ms, minutes) -> candle or None
+        self.kept: dict = {}  # (start ms, minutes, hours) -> is it a candle the chart draws in that candle mode
         self.short_ema: dict = {}  # (tf, period) -> set of days on which the library EMA had too little history (ir_eval)
         self.funnel: dict = {}  # how far the starts got (ir_eval.funnel): days, starts, passed, trades, lines
         self.first_day: str | None = None  # the first day a rule was tested from (ir_eval.past_ir)

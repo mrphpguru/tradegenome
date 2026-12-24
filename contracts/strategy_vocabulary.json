@@ -670,7 +670,7 @@
       "role": "stop",
       "label": "Stop",
       "needs_window": false,
-      "words": "Stop: {at}{offset_pts? {offset_pts} pts beyond}",
+      "words": "Stop: {at}{offset_pts? {offset_pts} pts beyond}{min_atr?, at least {min_atr} ATR from entry}",
       "params": {
         "at": {
           "type": "enum",
@@ -718,6 +718,14 @@
           "max": 100000,
           "default": 0,
           "unit": "price points"
+        },
+        "min_atr": {
+          "type": "number",
+          "min": 0,
+          "max": 10,
+          "unit": "ATR",
+          "suggest": 1,
+          "note": "with at = line or swing: the smallest stop distance; a stop closer than this is moved out to it. Left out = no smallest distance"
         }
       },
       "outputs": []

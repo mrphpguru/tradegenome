@@ -188,7 +188,11 @@ class StrategyBuilderTest extends TestCase
             ->set('ir.setup.0.params.what', 'bounce')->assertSee('Buy: held')
             ->call('addOnlyIf', 'trend_line_side')
             ->call('toWay')->call('setWay', 'signal')->assertSee('Buy or sell as the trend line says')->call('toExits')
-            ->set('ir.stop.params.at', 'line')->assertSee('points beyond it');
+            ->set('ir.stop.params.at', 'line')->assertSee('points beyond it, at least')
+            ->assertSet('ir.stop.params.min_atr', 1)->assertSee('the trend line, at least 1 ATR from entry');
+        $b->set('ir.stop.params.at', 'atr');
+        $this->assertArrayNotHasKey('min_atr', $b->get('ir.stop.params'));
+        $b->set('ir.stop.params.at', 'line')->set('ir.stop.params.min_atr', '')->assertSee('no smallest distance set');
         $this->assertSame([], app(IrValidator::class)->validate($b->get('ir')));
         $this->assertContains('line', StrategyBuilder::stopChoices($b->get('ir')));
         $b->call('toStart')->call('startKind', 'ema')->assertSet('ir.stop.params.at', 'atr');  // no trend line left: never a stop without a price
@@ -840,6 +844,12 @@ class StrategyBuilderTest extends TestCase
         $this->assertSame(750.0, $n['sealed']['money']);
         $this->assertSame(0, $n['liquidated']);
         $this->assertEqualsWithDelta(4 * 0.01 * 500, $n['costs'], 1e-9);  // 0.01 points of costs on a 1-point stop, 4 trades
+        $this->assertEqualsWithDelta(1.0, $n['cost_pct'], 1e-9);
+        $big = \App\Domain\Strategy\Support\BacktestNumbers::of([$t(0, 2.0, 100.0, 99.98)], [], $money, 'xau', 'UTC');
+        $this->assertGreaterThanOrEqual($big['cost_warn_pct'], $big['cost_pct']);  // a 0.02-point stop: half of the risk is costs
+        $page = fn ($numbers) => view('livewire.admin.partials.builder-numbers', ['numbers' => $numbers])->render();
+        $this->assertStringContainsString('took ₹50 of every ₹100 put at risk', $page($big));
+        $this->assertStringNotContainsString('Costs are large', $page($n));
         $this->assertSame(['London' => 1000.0], $n['sessions']);
 
         $pct = \App\Domain\Strategy\Support\BacktestNumbers::of([$t(0, 1.0), $t($day, 1.0)], [], ['size' => ['mode' => 'pct', 'value' => 1]] + $money, 'xau', 'UTC');

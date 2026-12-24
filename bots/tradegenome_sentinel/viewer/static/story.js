@@ -388,9 +388,9 @@ const Story = (() => {
         if (onX(x) && y !== null) placed.push({ x: x - 9, y: y - 9, w: 18, h: 18 });
       }
       for (const ln of s.lines) {  // the trendline: a segment from its first point to the break, through the candles that made it
-        const [a, pa] = ln.points[0], many = ln.points.length > 2;
+        const [a, pa] = ln.points[0], many = !!ln.path;
         if (!seen(ln.show_ms || a)) continue;  // a line drawn from confirmed swings shows once it is known
-        const got = many ? ln.points.filter(([ms]) => seen(ms)) : ln.points, [b, pb] = got[got.length - 1];  // many: a sloping line, one point a candle
+        const got = many ? ln.path.filter(([ms]) => seen(ms)) : ln.points, [b, pb] = got[got.length - 1];  // path: a sloping line, one point a candle (points = its two ends)
         const x1 = xs(a), x2 = xs(clip(b)), y1 = Y(pa), y2 = Y(pb);
         if (x1 === null || x2 === null || y1 === null || y2 === null || !span(Math.min(x1, x2), Math.max(x1, x2))) continue;
         const lvl = ln.kind === "level", lc = ln.color ? PAL.k(ln.color) : lvl ? (/^Cancel/.test(ln.label) ? PAL.k("chart-orange") : PAL.k("chart-violet")) : C.line;

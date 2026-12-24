@@ -53,6 +53,12 @@ final class PerpRules
         return (float) ($f['per_fill'][$market ?? ''] ?? $f['per_fill_other']);
     }
 
+    /** From this share (%) of the money at risk, the backtest says that costs are large. */
+    public static function costWarnPct(): float
+    {
+        return (float) self::all()['cost_warn_pct'];
+    }
+
     /** The money a trade risks, in the wallet's currency, before compounding (a % is of the test wallet). */
     public static function riskOf(array $money): float
     {

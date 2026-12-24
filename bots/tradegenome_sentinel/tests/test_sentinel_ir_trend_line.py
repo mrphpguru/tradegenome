@@ -123,6 +123,7 @@ def test_the_story_draws_the_line_its_touches_and_the_start(gold, what):
         st = ir_eval.story(ir, gold, x["conf_ms"])
         line = next(ln for ln in st["lines"] if ln["kind"] == "trend")
         assert line["points"][-1] == [x["conf_ms"] - 15 * MIN, pytest.approx(e["price"], abs=0.001)]
+        assert len(line["points"]) == 2 and [line["path"][0], line["path"][-1]] == line["points"]
         assert line["points"][0][0] < line["show_ms"] <= x["conf_ms"] and st["frame"]["from_ms"] <= line["points"][0][0]
         names = [s["step"] for s in st["steps"]]
         assert [n for n in names if n.startswith("Touch")] == [f"Touch {k}" for k in range(1, e["touches"] + 1)]
@@ -142,3 +143,20 @@ def test_a_story_hides_the_closed_hours_before_the_start_but_never_after_it(gold
     assert sat not in before and sat in held and {mon - MIN, mon, mon + MIN} <= set(before)
     weekend = rule(days=["mon", "tue", "wed", "thu", "fri", "sat", "sun"])
     assert sat in [b[0] for b in builder.story_bars(weekend, gold, keys, sat - 60 * MIN, mon + 60 * MIN, mon)]
+
+
+def test_the_smallest_stop_moves_only_stops_that_are_closer(gold):
+    def stops(**p):
+        ir = rule({"swing": 2})
+        ir["stop"]["params"] = {"at": "line", **p}
+        return {x["conf_ms"]: (x["side"], float(x["entry"]), float(x["stop"])) for x in trades(gold, ir)}
+    plain, zero, wide = stops(), stops(min_atr=0), stops(min_atr=1)
+    assert plain == zero and plain
+    moved = 0
+    for t, (side, e, s) in wide.items():
+        a = ir_eval.atr(gold, t, 15, UTC, 14, "market")
+        assert abs(e - s) >= a - 1e-3 and (s < e) == (side == "long")
+        if t in plain and plain[t][1] == e:
+            moved += abs(plain[t][2] - s) > 1e-3
+            assert abs(e - s) == pytest.approx(max(abs(plain[t][1] - plain[t][2]), a), abs=1e-3)
+    assert moved

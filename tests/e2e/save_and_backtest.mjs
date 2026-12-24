@@ -164,7 +164,9 @@ async function buildLine() {
   for (const sel of ['button:has-text("Next: which way")', '.tg-st-tile:has-text("With the signal")', 'button:has-text("Next: how much")',
     'button:has-text("Next: when to exit")']) await step(sel);
   await pick("#p-ir-stop-params-at", "line");
-  check(await sees("points beyond it"), "Trend line: the stop can sit at the line");
+  check(await sees("points beyond it", "at least 1 ATR from entry"), "Trend line: the stop can sit at the line, at least 1 ATR away");
+  check(await page.locator("#p-ir-stop-params-min_atr").count() + await page.locator("#p-ir-stop-params-min-atr").count() === 1, "Trend line: the smallest stop is a box to change");
+  if (process.env.TG_E2E_SHOTS) await page.screenshot({ path: `${process.env.TG_E2E_SHOTS}/exit-min-stop.png`, fullPage: true });
   await shot("exit");
   await step('button:has-text("Next: check it")');
   await page.fill("#rv-name", "Gold trend line break");

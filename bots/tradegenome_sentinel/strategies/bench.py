@@ -98,7 +98,7 @@ def load_minutes(market: str, lo: int, hi: int, conn=None) -> dict:
     finally:
         if own:
             conn.close()
-    return {int(r[0]): tuple(Decimal(str(v)) for v in r[1:5]) for r in rows}
+    return {int(r[0]): tuple(v if isinstance(v, Decimal) else Decimal(str(v)) for v in r[1:5]) for r in rows}
 
 
 def fee_rate(market: str) -> float:
@@ -266,18 +266,20 @@ def bench(st: dict, market: str, second: str | None = None, now_ms: int | None =
     rr = random_runs(ts, mins, market, runs) if ts else []
     random_pct = round(100 * sum(x < full["net_r"] for x in rr) / len(rr), 1) if rr else None
     sealed = agg([t for t in ts if t["entry_ms"] >= sealed_from])
-    sec = None
-    if second:
-        ts2, _ = run_on(second)
-        sec = {"market": second, "market_name": markets.get(second).name, **{k: agg(ts2)[k] for k in ("trades", "net_r")}}
     rule_variants = []
     for v in (st["markets"].get(market, {}).get("bench") or {}).get("variants") or []:  # 'still fails if' rule changes
         a_ = agg(run_on(market, v["settings"])[0])
         rule_variants.append({"change": v["label"], "trades": a_["trades"], "net_r": round(a_["net_r"], 1) if a_["trades"] else None,
                               "win_pct": a_["win_pct"], "random_beaten_pct": None})
-    code, basis = verdict(full, sealed, random_pct, sec)
-    stamp = hashlib.sha256(json.dumps([[k, *map(str, v)] for k, v in sorted(mins.items())]).encode()).hexdigest()[:16]
+    stamp = _stamp(mins)
     first = min((t for t in mins if t >= start), default=start)  # the market's real first day of data (gold: 9 Jan 2026), not DATA_FROM
+    sec = None
+    if second:  # last, with the first market's candles let go: two markets' minutes at once doubled the memory
+        cache.clear()
+        mins = None
+        ts2, _ = run_on(second)
+        sec = {"market": second, "market_name": markets.get(second).name, **{k: agg(ts2)[k] for k in ("trades", "net_r")}}
+    code, basis = verdict(full, sealed, random_pct, sec)
     test = {"from_ms": max(start, tracker.ist_midnight_ms(_day_of(first))), "to_ms": cut, "sealed_from_ms": sealed_from,
             "data": (f"{market.upper()} 1-minute candles from the T40's own store (private, never published) from {DATA_FROM}; "
                      f"costs = the full charges of one {market.upper()} future lot at Zerodha's published rates (the default broker, config/option_charges.json) plus "
@@ -290,6 +292,16 @@ def bench(st: dict, market: str, second: str | None = None, now_ms: int | None =
             "request": ({"id": int(rid)} if (rid := (st["markets"].get(market) or {}).get("request_id") or st.get("request_id")) else None)}
     return {"trades": ts, "full": full, "test": test, "rule_variants": rule_variants, "verdict": code, "verdict_basis": basis, "stamp": stamp,
             "start": start, "cut": cut}
+
+
+def _stamp(mins: dict) -> str:
+    """The data's fingerprint: the hash of json.dumps([[ms, "o", "h", "l", "c"], …]), fed candle by candle (the whole
+    text at once took about as much memory as the candles)."""
+    h = hashlib.sha256(b"[")
+    for i, k in enumerate(sorted(mins)):
+        h.update((", " if i else "").encode() + json.dumps([k, *map(str, mins[k])]).encode())
+    h.update(b"]")
+    return h.hexdigest()[:16]
 
 
 def _day_of(ms: int) -> str:

@@ -124,8 +124,10 @@
                     @include('livewire.admin.partials.builder-pill', ['path' => 'ir.stop.params.at', 'spec' => $stopDef['params']['at'], 'only' => $SB::stopChoices($ir)])
                     @if ($need && $need !== 'level')@include('livewire.admin.partials.builder-pill', ['path' => 'ir.stop.params.'.$need, 'spec' => $stopDef['params'][$need], 'only' => null])@endif
                     @if ($need === 'level')@include('livewire.admin.partials.builder-pill', ['path' => 'ir.stop.params.level', 'spec' => $stopDef['params']['level'], 'only' => null])@endif
-                    @if (in_array($ir['stop']['params']['at'] ?? null, ['line', 'swing'], true))
-                        and @include('livewire.admin.partials.builder-pill', ['path' => 'ir.stop.params.offset_pts', 'spec' => $stopDef['params']['offset_pts'], 'only' => null]) points beyond it
+                    @if (in_array($ir['stop']['params']['at'] ?? null, $SB::PRICE_STOPS, true))
+                        and @include('livewire.admin.partials.builder-pill', ['path' => 'ir.stop.params.offset_pts', 'spec' => $stopDef['params']['offset_pts'], 'only' => null]) points beyond it, at least
+                        @include('livewire.admin.partials.builder-pill', ['path' => 'ir.stop.params.min_atr', 'spec' => ['unit' => 'Smallest stop distance in ATR'] + $stopDef['params']['min_atr'], 'only' => null]) ATR from the entry
+                        <span class="sub">{{ empty($ir['stop']['params']['min_atr']) ? 'no smallest distance set: right after a break the stop can be so close that costs take most of the risk' : 'ATR = the usual size of one candle. A stop closer than this is moved out to it' }}</span>
                     @endif
                 </span></div>
             @php $tOn = ($ir['target']['params']['kind'] ?? 'none') !== 'none'; $tDef = $blocks['target']; $tNeed = \App\Domain\StrategyCompiler\Blocks\IrValidator::needed('target', $ir['target']['params'] ?? []); @endphp
@@ -150,7 +152,7 @@
                 minutes</span></div>
         @php $k = $blockAt('signal_flip'); @endphp
         <div class="tg-st-row">{!! $sw($k !== null, 'flip', 'The signal flips', ! $canFlip && $k === null) !!}
-            <span class="t">The signal flips<span class="sub">{{ $canFlip ? 'a box of the other side (Which way?) turns true' : 'needs a Buy if and a Sell if box in step '.($legs ? '3' : '2') }}</span></span></div>
+            <span class="t">The signal flips<span class="sub">{{ $canFlip ? 'a box of the other side (Which way?) turns true' : 'optional: you can leave this off. It needs a Buy if and a Sell if box in step '.($legs ? '3' : '2') }}</span></span></div>
     </section>
 
     {{-- 2 · While it's open --}}
