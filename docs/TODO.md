@@ -1028,3 +1028,8 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
     - (a) The labels are cut off at the price axis ("…above the cl", "…below the cha").
     - (b) The previous trading day's low label is missing; only 2 of the 3 show, probably hidden behind the Asian low label.
     - (c) The Asian low label lies across the candles at about 3685, and the previous day high label sits right under the "Now" line.
+- 2026-12-24 (T40 deploy thread) 023d74ec (phone edge labels) deployed: npm build + view:clear, no restarts; 232 story/level/viewer tests pass.
+  - Phone: the 15 Dec run 51 story now shows short names that fit ("↑ Prev day high 3752.46", "↓ Asian / Tokyo low 3661.53 · 1 more"). The 16 Dec crowded story shows all 4 levels.
+  - Laptop: unchanged and right. The "Now · step" line is clear.
+  - Small OPEN: on the 16 Dec phone story, step marker 4 sits on the "SL 3656.71" label.
+  - Charts were restarted by the owner 20:05–20:10 IST. On gold 15M (laptop + phone), ⚙ Chart › Show trend lines draws the 15M line ("15M line · 2 touches", dashed past its end), with no errors. With 1H and "also broken" added, a rising 1H line is drawn green beside the red 15M line, so the colours differ.
