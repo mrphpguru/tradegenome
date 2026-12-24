@@ -6,6 +6,12 @@ const Story = (() => {
   // read at use (PAL.live), so a dark / light switch recolours the story without a reload (owner 16 Dec 2026)
   const C = PAL.live({ line: "@chart-yellow", touch: "@chart-yellow", brk: "@chart-pink", ema: "@chart-violet", entry: "@ink", sl: "@dn", r: "@up",
     now: "@chart-sky", exit: "@chart-sky", sel: "@accent" });
+  // a rule's own levels outside the candles' prices: the nearest above and below (two each on a wide chart) get an edge chip (the price axis
+  // is never widened for a far level: the candles stay big)
+  const farLevels = (lines, Y, h, n) => {
+    const at = lines.map((l) => ({ kind: "level", price: l.points[0][1], label: l.label, color: l.color, y: Y(l.points[0][1]) })).filter((l) => l.y !== null);
+    return [...at.filter((l) => l.y < 0).sort((a, b) => b.y - a.y).slice(0, n), ...at.filter((l) => l.y > h).sort((a, b) => a.y - b.y).slice(0, n)];
+  };
   const LAYERS = [["setup", "Setup"], ["ema", "EMA"], ["trade", "Entry & SL"], ["r", "Targets"], ["steps", "Steps"]];
   const layerName = (k) => {  // the layer's name in the story's own terms (a trendline's line and break, EMA5's gaps…)
     const s = st && st.story;
@@ -503,12 +509,13 @@ const Story = (() => {
       // only what matters off-screen: the SL in force and a fixed target (not every R step), never over the volume bars
       const live = (l) => span(xs(l.from_ms), xs(clip(l.to_ms)));  // a level only speaks while its own time is on screen
       const far = [...s.levels.filter((l) => seen(l.from_ms) && live(l) && ((st.layers.has("r") && l.kind === "target") || (st.layers.has("trade") && l.kind === "sl" && !s.path.length))),
-        ...(now && st.layers.has("trade") ? [{ kind: "sl", price: now.price, label: now.label }] : [])];
+        ...(now && st.layers.has("trade") ? [{ kind: "sl", price: now.price, label: now.label }] : []),
+        ...(st.layers.has("setup") ? farLevels(s.lines.filter((l) => l.kind === "level" && l.color && seen(l.show_ms || l.points[0][0])), Y, paneH, paneW < 500 ? 1 : 2) : [])];
       let up = 0, down = 0;
       for (const l of far) {
         const y = Y(l.price);
         if (y === null || (y >= 0 && y <= paneH)) continue;
-        const above = y < 0, c = l.kind === "sl" ? C.sl : C.r, text = `${l.label.split(" · ")[0]} ${above ? "↑ above" : "↓ below"} the chart`;
+        const above = y < 0, c = l.color ? PAL.k(l.color) : l.kind === "sl" ? C.sl : C.r, text = `${l.label.split(" · ")[0]} ${above ? "↑ above" : "↓ below"} the chart`;
         label(text, paneW - 8, above ? 14 + 18 * up++ : paneH * 0.72 - 18 * down++, c, false, true);
       }
     }
