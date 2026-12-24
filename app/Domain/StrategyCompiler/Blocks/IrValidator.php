@@ -253,7 +253,7 @@ final class IrValidator
                 $this->err("{$at}.params.fast", 'must be shorter than the slow EMA');
             }
             $this->timing($at, $step, $def, $i);
-            $this->params($at, $def, $step['params'] ?? []);
+            $this->params($at, $def, $step['params'] ?? [], (string) ($step['block'] ?? ''));
             $this->steps[$id] = $def;
         }
     }
@@ -413,6 +413,7 @@ final class IrValidator
      */
     public const CONDITIONAL = [
         'stop' => ['at', ['level' => 'level', 'points' => 'points', 'atr' => 'atr_mult']],
+        'candle_shape' => ['where', ['level' => 'items']],
         'target' => ['kind', ['r' => 'r', 'level' => 'level', 'points' => 'points']],
         'manage' => ['kind', ['breakeven' => 'at_r', 'half_off' => 'at_r', 'trail_atr' => 'atr_mult', 'trail_swing' => 'tf']],
     ];

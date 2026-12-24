@@ -100,7 +100,11 @@ past it), "retest" (closes past, comes back, holds), "sweep" (a false break: goe
 level's range, its far side or its middle. When the video trades market structure (higher highs and higher lows, break of structure /
 BOS, change of character / CHoCH), the start is ONE "structure" step: "what" = "continue" (BOS), "turn" (CHoCH),
 "continue_back" or "turn_back" (price then comes back to the broken high or low); a stop at that high or low is "at": "line".
-Use "structure_shift" only inside a named window after another step. A trend line or a trend by highs and lows that
+Use "structure_shift" only inside a named window after another step. When the video starts from a candle shape (engulfing; pin bar,
+hammer or long tail = "rejection"; a strong / momentum candle = "strong"; inside bar or mother candle, then a close past it =
+"inside_break"), the start is ONE "candle_shape" step: "what" = the shape, "where" = "anywhere", "level" (with "items", as for a
+level start) or "swing" (at the last high or low); a stop beyond the shape is "at": "swing". A shape that only confirms another
+start is the check "candle_side". A trend line or a trend by highs and lows that
 only says which side to trade is the check "trend_line_side" or "structure_side". Every check (role only_if: averages, RSI, ATR, a trend line's
 side ...) goes in "ways": [{{"side": "long" | "short" | "any", "all": [{{"block": name, "params": {{...}}}}]}}], never in
 setup. Write EVERY param marked required, with its default when the video does not state it, and list those (touches, wicks or

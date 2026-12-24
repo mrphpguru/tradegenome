@@ -110,6 +110,20 @@ class LabRuleDraftsTest extends TestCase
         $this->assertSame([], LabRuleDraft::first()->errors);
     }
 
+    public function test_a_candle_shape_draft_fits_the_blocks(): void
+    {
+        $ir = array_replace(RuleBlocksTest::londonPullback(), [
+            'key' => 'pin-at-prev-day', 'tf' => '15m', 'direction_from' => 'cs',
+            'setup' => [['id' => 'cs', 'block' => 'candle_shape', 'window' => ['from' => '08:00', 'to' => '16:00'], 'params' => ['tf' => '15m', 'what' => 'rejection', 'where' => 'level', 'items' => ['lvl:prev_day'], 'swing' => 5]]],
+            'ways' => [['side' => 'any', 'all' => [['block' => 'candle_side', 'params' => ['tf' => '1h', 'what' => 'strong', 'side' => 'with_direction']]]]],
+            'entry' => ['block' => 'order', 'params' => ['type' => 'close', 'at' => 'signal_candle']],
+            'stop' => ['block' => 'stop', 'params' => ['at' => 'swing', 'offset_pts' => 1, 'min_atr' => 1]],
+            'target' => ['block' => 'target', 'params' => ['kind' => 'r', 'r' => 2]], 'manage' => [],
+        ]);
+        $this->artisan('lab:draft-import', ['files' => [$this->draftFile(['ir' => $ir, 'choices' => [], 'marks' => []])]])->assertSuccessful();
+        $this->assertSame([], LabRuleDraft::first()->errors);
+    }
+
     public function test_a_draft_that_does_not_fit_needs_a_person(): void
     {
         $ir = RuleBlocksTest::londonPullback();

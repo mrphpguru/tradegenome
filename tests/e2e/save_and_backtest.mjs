@@ -263,6 +263,45 @@ check(count() === "6,6", `Structure: one more draft and run (${count()})`);
 await buildStructure();
 check(await sees("Saved ✓"), "Structure opened again: the page knows it is saved");
 check(count() === "6,6", `Structure: still six drafts and runs (${count()})`);
+// Candle start (24 Dec, TODO CD-2, CD-3): the four shapes, the three places, the levels list, the check, the stop beyond the shape
+async function buildCandle() {
+  await page.goto(`${base}/admin/system/strategy-builder`);
+  for (const sel of ['button:has-text("Crypto")', 'button:has-text("Start building")', '.tg-st-tile:has-text("Price action")', 'button.tg-st-pill:text-is("Candle")']) await step(sel);
+  check(await sees("engulfing candle closes: green to buy", "Buy: green covers red"), "Candle: the start reads as a sentence");
+  for (const [v, w] of [["strong", "Buy: strong green candle"], ["inside_break", "Buy: closed past the big candle"], ["rejection", "Buy: long tail down"]]) {
+    await pick("#p-ir-setup-0-params-what", v);
+    check(await sees(w), `Candle: ${v} has its own picture`);
+  }
+  await pick("#p-ir-setup-0-params-where", "swing");
+  check(await sees("at the last high or low (buy at the low", "Last low"), "Candle: at the last high or low");
+  await pick("#p-ir-setup-0-params-where", "level");
+  check(await sees("Which levels count?", "Tap at least one level"), "Candle: at a level asks which levels");
+  await step('.tg-st-levels button:visible:has-text("Previous day")');
+  check(await sees("at one of your levels (buy at a low"), "Candle: the level is in the sentence");
+  await step('button:has-text("+ Add a check")');
+  await step('dialog .tg-st-tile:has(b:text-is("Candle"))');
+  check(await sees("Last candle's shape"), "Candle: the check is in the picker");
+  await step('dialog button:visible:has-text("Add to Only if")');
+  await shot("candle-start");
+  for (const sel of ['button:has-text("Next: which way")', '.tg-st-tile:has-text("With the signal")', 'button:has-text("Next: how much")',
+    'button:has-text("Next: when to exit")']) await step(sel);
+  await pick("#p-ir-stop-params-at", "swing");
+  check(await sees("the far end of the candle shape, at least 1 ATR from entry"), "Candle: the stop can sit beyond the shape, at least 1 ATR away");
+  await shot("candle-exit");
+  await step('button:has-text("Next: check it")');
+  await page.fill("#rv-name", "Gold rejection at a level");
+  await page.locator("#rv-name").blur();
+  await page.waitForLoadState("networkidle");
+}
+await buildCandle();
+check(await sees("Every part is ready."), "Candle: Step 6 is ready");
+await shot("candle-check");
+await step('button:has-text("Save and backtest")');
+check(await sees("Saved ✓"), "Candle: Saved ✓ and testing");
+check(count() === "7,7", `Candle: one more draft and run (${count()})`);
+await buildCandle();
+check(await sees("Saved ✓"), "Candle opened again: the page knows it is saved");
+check(count() === "7,7", `Candle: still seven drafts and runs (${count()})`);
 for (const m of ["NSE", "MCX"]) {  // the same card on the India builders
   await page.goto(`${base}/admin/system/strategy-builder`);
   for (const sel of m === "NSE" ? ['button:has-text("NSE")', 'button.tg-bpick:has-text("Options")', 'button:has-text("Start building")', 'button.tg-bpick:has-text("Short straddle")']
@@ -272,6 +311,8 @@ for (const m of ["NSE", "MCX"]) {  // the same card on the India builders
   check(await sees("closes across a trend line"), `${m}: the trend line start works here too`);
   await step('button.tg-st-pill:text-is("Structure")');
   check(await sees("When the market", "closes above the last high, to buy"), `${m}: the market structure start works here too`);
+  await step('button.tg-st-pill:text-is("Candle")');
+  check(await sees("engulfing candle closes: green to buy"), `${m}: the candle start works here too`);
   await step('button.tg-st-pill:text-is("Level")');
   check(await sees("Which levels count?", "closes above a level, to buy"), `${m}: the level start works here too`);
   await shot(m.toLowerCase());
