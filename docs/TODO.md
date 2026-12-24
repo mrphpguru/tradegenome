@@ -1083,7 +1083,7 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Exists already: the engine's candle shapes (`ir_eval._pattern`: engulfing, pin, hammer, strong, inside, doji), used by the older `candle` step, the EMA step's shapes and saved rules. No Candle card, no shape check, not in the Mark Library.
   - CD-1 [x] `marks/candles.py`: the same definitions moved there (saved rules must not change by a single trade) + inside candle then a break; catalog entry.
   - CD-2 [x] card Start → Price action → Candle on crypto, NSE, MCX: engulfing, rejection, strong, inside then a break; anywhere, at a level (the Level card's own list) or at the last high / low (library swings); smallest candle size; stop at the candle's far end, at least 1 ATR away.
-  - CD-3 [x] check "Last candle" for any other start · CD-4 [x] trade story · CD-5 [ ] side by side after costs, pre-registered.
+  - CD-3 [x] check "Last candle" for any other start · CD-4 [x] trade story · CD-5 [x] side by side after costs, pre-registered.
   - Why the place matters: on repo gold 15M (196 days) an engulfing candle comes about 15 times a day, at the last high / low about 2; a rejection candle 31 against 3.
 - 2026-12-24 (T40 deploy thread) Structure ways, development runs: worktree ~/work/tg-structure-ways on exp/structure-ways (ee244551), results at 5ad85e9b.
   - Cost: xau 65 s / 590 MB, xag 60 / 571, cl 42 / 417, natgas 44 / 414.
@@ -1120,3 +1120,9 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Result: NO candidate, so no sealed run.
   - Closest: xag strong +9.49 R (random 95.2), cl inside_break +8.61 (failed both_halves, controls), natgas rejection +5.21 (random 96.0). Gold engulfing −26.42; its at_level neighbour (prev day + Asia) −44.33.
 - 2026-12-24 (T40 deploy thread) b4e07234 (plain words for Price action errors) deployed: pull + config:cache only. Live Check now says "Step 1 (Candle shape): tap at least one level".
+- 24 Dec 2026: **CD-5, candle shapes side by side: no candidate** on gold, silver, crude or natural gas (branch claude/project-thread-m5vk0h, research_candle_ways_2026-12-24). Gold lost on all four shapes. Sealed months not opened, nothing tuned on them.
+- 24 Dec 2026: **zones, the fifth price action piece (S/R zones, equal highs / lows, channels in ONE card).** Pictures: /mnt/project-files/trend-lines/zones/. Waits for the owner's yes.
+  - ZN-1 [ ] library, `marks/structure.py`: `sr_zone` = 3+ confirmed swings (highs and lows) within 0.5 ATR, last 192 candles; `equal_hl` = 2+ swings of one kind within 0.1 ATR, no close past them between; `channel` = a line on two swings and its parallel on 2+ swings of the other side. Same four events as levels (`level_events`), with a zone's near and far edge; never redrawn, known only from closed candles.
+  - ZN-2 [ ] card Start → Price action → Zone on every market: what price does × which zone; settings: touches, zone height, swing; stop past the zone's far edge, at least 1 ATR away.
+  - ZN-3 [ ] check "Price is at a zone" for any other start · ZN-4 [ ] story: zone as a band, its touches as numbered steps · ZN-5 [ ] side by side after costs, pre-registered.
+  - Order block and supply / demand join the same card later as more kinds of zone.
