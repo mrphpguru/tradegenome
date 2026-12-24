@@ -51,7 +51,7 @@ final class RuleEngine
             $n = (int) $s['period'];
             $days = (int) $s['days'];
             $short = ['ema' => 'EMA', 'rsi' => 'RSI', 'macd' => 'MACD', 'supertrend' => 'Supertrend', 'adx' => 'ADX', 'bands' => 'Bollinger bands', 'sma' => 'SMA'];
-            $ema = ($short[$s['mark'] ?? 'ema'] ?? (string) (\App\Domain\StrategyCompiler\Blocks\MarkCatalog::entry((string) $s['mark'])['name'] ?? $s['mark'])).match ($s['mark'] ?? '') { 'trendline' => 's', 'market_structure', 'sr_zone', 'equal_hl', 'channel' => '', default => ' '.$n }.' on '.($words[$s['tf']] ?? $s['tf']).' candles';
+            $ema = ($short[$s['mark'] ?? 'ema'] ?? (string) (\App\Domain\StrategyCompiler\Blocks\MarkCatalog::entry((string) $s['mark'])['name'] ?? $s['mark'])).match ($s['mark'] ?? '') { 'trendline' => 's', 'market_structure', 'sr_zone', 'equal_hl', 'channel', 'order_block', 'supply_demand' => '', default => ' '.$n }.' on '.($words[$s['tf']] ?? $s['tf']).' candles';
             $warm = (int) (\App\Domain\StrategyCompiler\Blocks\MarkCatalog::entry((string) ($s['mark'] ?? 'ema'))['settings']['warmup_periods'] ?? 5);
             $count = $days.' '.($days === 1 ? 'day' : 'days');
             if (($s['from_start'] ?? false) && isset($s['first'], $s['last'])) {  // only the warm-up at the start of the market's data

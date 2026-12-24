@@ -316,6 +316,10 @@ async function buildZone() {
   check(await sees("touches equal highs and closes back below"), "Zone: equal highs or lows");
   await pick("#p-ir-setup-0-params-zone", "channel");
   check(await sees("price touches the lower line of a channel"), "Zone: a channel");
+  await pick("#p-ir-setup-0-params-zone", "supply_demand");
+  check(await sees("price touches a demand zone and a 15-minute candle"), "Zone: supply or demand");
+  await pick("#p-ir-setup-0-params-zone", "order_block");
+  check(await sees("price touches an order block under it"), "Zone: an order block");
   await pick("#p-ir-setup-0-params-zone", "sr_zone");
   await step('button:has-text("+ Add a check")');
   await step('dialog .tg-st-tile:has(b:text-is("Price"))');

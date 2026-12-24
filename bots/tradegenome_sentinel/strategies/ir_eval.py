@@ -263,13 +263,14 @@ def _lib(block: str, p: dict) -> tuple[str, int, object]:
         kind = p.get("zone", "sr_zone")
         st = I.settings(kind)
         size = int(p.get("swing", st["swing"]))
-        kw = {"touches": int(p.get("touches", st["touches"])), "height_atr": float(p.get("height_atr", st["height_atr"]))} if kind == "sr_zone" else {"touches": st["touches"]}
+        kw = {"touches": int(p.get("touches", st["touches"])), "height_atr": float(p.get("height_atr", st["height_atr"]))} if kind == "sr_zone" else {k: st[k] for k in ("touches", "min_width_atr", "height_atr") if k in st}
+        kw |= {"move_atr": float(p.get("move_atr", st["move_atr"]))} if kind == "supply_demand" else {}
 
         def made(h, lo, c, b):
             """As the trend lines: {"dir": at a zone under (1) or over (-1) the market, "events", "of"}."""
             got = zones.zone_events([(t, *x) for t, x in b], kind, size, near_atr=st["near_atr"], max_age=st["max_age"], retest_bars=st["retest_bars"],
-                                    min_span=st["min_span"], min_width_atr=st.get("min_width_atr", 0), **kw)
-            of = {"zones": got["zones"], "times": [t for t, _ in b], "swing": size}
+                                    min_span=st.get("min_span", 0), **kw)
+            of = {"zones": got["zones"], "times": [t for t, _ in b], "closes": c, "swing": size}
             quiet = {d: {"dir": d, "events": [], "of": None} for d in (-1, 0, 1)}
             out = [quiet[d] for d in got["at"]]
             for e in got["events"]:
@@ -2473,12 +2474,34 @@ def _trend_line_story(out: dict, D: Day, done: list, px) -> None:
 
 
 ZONE_WORDS = {"sr_zone": ("a support zone", "a resistance zone"), "equal_hl": ("equal lows", "equal highs"),
-              "channel": ("the lower line of a channel", "the upper line of a channel")}
+              "channel": ("the lower line of a channel", "the upper line of a channel"),
+              "order_block": ("an order block under the market", "an order block over the market"), "supply_demand": ("a demand zone", "a supply zone")}
+
+
+def _move_zone_steps(out: dict, z: dict, up: bool, of: dict, tf: int, name: str, px) -> None:
+    """The two steps that made an order block or a supply / demand zone: its candles, then the strong move; for an order block
+    also the high or low that move closed past, as a dashed line."""
+    times, a, b, i, edge = of["times"], z["from"], z["to"], z["known"], z["edges"][0]
+    span, block, colour = f"{px(edge['low'])} to {px(edge['high'])}", z["kind"] == "order_block", "red" if up else "green"
+    out["steps"].append({"ms": times[b], "at": times[b], "tf": out["tf"], "step": "Order block" if block else "Small candles", "phase": "forming",
+                         "price": round(edge["low" if up else "high"], 4), "pos": "below" if up else "above",
+                         "text": f"the last {colour} candle before the {'rise' if up else 'fall'}, {span}; known once the strong move closed" if block else f"{b - a + 1} small candles, {span}; a zone only once the strong move closed",
+                         "now": f"Watching. A {colour} candle, {span}." if block else f"Watching. {b - a + 1} small candles, {span}."})
+    what = f"last {'high' if up else 'low'}"
+    past = f"closed {'above' if up else 'below'} the {what} at {px(z['ref_price'])}" if block else f"closed far {'above' if up else 'below'} them, within {i - b} candle{'s' if i - b > 1 else ''}"
+    out["steps"].append({"ms": times[i] + tf * MIN - MIN, "at": times[i], "tf": out["tf"], "step": "Strong move", "phase": "setup", "price": round(of["closes"][i], 4),
+                         "pos": "above" if up else "below", "text": past, "now": f"Setup. The price {past}: {name} is there. Waiting for price to come back to it."})
+    if block:
+        label = f"{what.capitalize()} {px(z['ref_price'])}"
+        out["lines"].append({"kind": "level", "points": [[times[z["ref"]], z["ref_price"]], [times[i] + tf * MIN, z["ref_price"]]], "show_ms": times[min(z["ref"] + of["swing"], i)] + tf * MIN,
+                             "label": label, "tip": label, "color": LEVEL_COLORS[1], "dash": True})
+        out["frame"]["from_ms"] = min(out["frame"]["from_ms"], times[z["ref"]])
 
 
 def _zone_story(out: dict, D: Day, done: list, until: int, px) -> None:
     """The zone a trade started from (owner 24 Dec 2026, ZN-4): a band (or a channel's two lines) from its first touch, shown
-    once it was known, its touches as numbered steps, the break a comeback returned to, and the start candle outlined."""
+    once it was known, its touches as numbered steps (an order block or supply / demand zone: the candles that made it and the
+    strong move), the break a comeback returned to, and the start candle outlined."""
     from bots.tradegenome_sentinel.marks import structure, zones
     for (s, at), step in zip(done, list(out["steps"])):
         got = (D.out.get(s["id"]) or {}).get("event")
@@ -2487,7 +2510,7 @@ def _zone_story(out: dict, D: Day, done: list, until: int, px) -> None:
         e, of = got
         z, times, tf, i, buy = of["zones"][e["zone"]], of["times"], _tf_of(D, s), e["i"], e["side"] == 1
         kind, edge = z["kind"], z["edges"][e["edge"]]
-        first, known = z["touches"][0][0], times[z["known"]] + tf * MIN
+        first, known = z["touches"][0][0] if z["touches"] else z["from"], times[z["known"]] + tf * MIN
         old = next((k for k in range(first, i + 1) if times[k] >= at - LINE_DAYS * DAY_MS), i)
         name = ZONE_WORDS[kind][edge["side"] == structure.RESISTANCE]
         shown = [(n, *t) for n, t in enumerate(z["touches"][:e["touches"]], 1) if t[0] >= old][-6:]
@@ -2497,11 +2520,13 @@ def _zone_story(out: dict, D: Day, done: list, until: int, px) -> None:
                                  "price": round(y, 4), "pos": "above" if top == 1 else "below", "text": f"swing {'high' if top == 1 else 'low'} at {px(y)}; known at {_hm(seen, IST)} IST, {of['swing']} candles later",
                                  "now": f"Watching. A swing at {px(y)}." if seen < known else f"Setup. Touch {n}: {name} {'are' if kind == 'equal_hl' else 'is'} there. Waiting for price to act on it."})
         low, high = zones.edge_at(edge, i)
+        if kind in zones.MOVE_KINDS:
+            _move_zone_steps(out, z, edge["side"] == structure.SUPPORT, of, tf, name, px)
         where = f"{name}, {px(low)}" + ("" if px(low) == px(high) else f" to {px(high)}")
         if e["kind"] == "retest":
             k = e["since"]
             y = zones.edge_at(edge, k)[0 if buy else 1]
-            out["steps"].append({"ms": times[k] + tf * MIN - MIN, "at": times[k], "tf": out["tf"], "step": "Zone broken" if kind == "sr_zone" else "Line broken" if kind == "channel" else "Broken",
+            out["steps"].append({"ms": times[k] + tf * MIN - MIN, "at": times[k], "tf": out["tf"], "step": {"channel": "Line broken", "equal_hl": "Broken", "order_block": "Block broken"}.get(kind, "Zone broken"),
                                  "phase": "setup", "price": round(y, 4), "pos": "above" if buy else "below", "text": f"a candle closed {'above' if buy else 'below'} {name}",
                                  "now": "Setup. It is broken. Waiting for price to come back to it and hold."})
         if kind == "channel":
@@ -2512,11 +2537,12 @@ def _zone_story(out: dict, D: Day, done: list, until: int, px) -> None:
                                      "tip": f"{label}, {px(path[-1][1])} at the start"})
         else:
             label = {"sr_zone": "Support zone" if edge["side"] == structure.SUPPORT else "Resistance zone",
-                     "equal_hl": "Equal lows" if edge["side"] == structure.SUPPORT else "Equal highs"}[kind]
-            out["boxes"].append({"from_ms": times[old], "to_ms": until, "show_ms": known, "high": high, "low": low, "label": label, "tip": f"{label} {px(low)} to {px(high)}, {e['touches']} touches"})
+                     "equal_hl": "Equal lows" if edge["side"] == structure.SUPPORT else "Equal highs", "order_block": "Order block",
+                     "supply_demand": "Demand zone" if edge["side"] == structure.SUPPORT else "Supply zone"}[kind]
+            out["boxes"].append({"from_ms": times[old], "to_ms": until, "show_ms": known, "high": high, "low": low, "label": label, "tip": f"{label} {px(low)} to {px(high)}" + (f", {e['touches']} touches" if e["touches"] else "")})
         side = "above" if buy else "below"
         said, mark, word = {"bounce": (f"touched {where}, and turned away", "confirm", "touched, turned"), "sweep": (f"went past {where}, and closed back {side}", "confirm", f"closed back {side}"),
-                            "retest": (f"came back to the broken {where.split(' ', 1)[1] if kind != 'equal_hl' else where}, and held", "return", "came back, held"), "break": (f"closed {side} {where}", "break", f"closed {side}")}[e["kind"]]
+                            "retest": (f"came back to the broken {(where.split(' ', 1)[1] if kind != 'equal_hl' else where).replace(' under the market', '').replace(' over the market', '')}, and held", "return", "came back, held"), "break": (f"closed {side} {where}", "break", f"closed {side}")}[e["kind"]]
         step["text"] = f"{step['text']}; {said}" if step["text"] else said
         _start_candle(out, step, D.out[s["id"]]["candle"], times[i], tf, buy, mark, word, where, px)
         out["frame"]["from_ms"] = min(out["frame"]["from_ms"], times[old])
