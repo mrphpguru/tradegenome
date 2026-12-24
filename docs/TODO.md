@@ -996,3 +996,8 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - lib_line_flat: 39 trades, +410.47, 19 wins, 29 the same; 8 only own (+15.63), 10 only lib (−18.18).
   - lib_line: 20 trades, +107.71, 5 wins, 2 the same; 35 only own (+371.33), 18 only lib (+34.76).
   - The live EMA200 trendline strategy is unchanged.
+- 2026-12-24 (T40 deploy thread) 77bb9508 (PA-8, trend lines on the charts) was pulled into the live copy and config cached. The tests pass: chart lines, chart tools, fixed EMA and trend200 (31), plus viewer, trend, marks and live_diff (169).
+  - The new sentinel@chart-lines first fill went over the 600 MB stop line. The cgroup MemoryCurrent read 726 MB, after writing only xau: 5m, 15m, 1h and 4h, 7.6 s, 489,594 minutes loaded.
+  - So it is STOPPED and DISABLED; no files exist for xag, cl, natgas, btc, eth or nifty yet.
+  - It loads up to 489k minutes per market in one go (look-back × 2 + 120 keep days). That is likely what to cut, along with a per-market memory release.
+  - Charts and alerts were unaffected (status 0.5–186 ms). public-lab was restarted for the video-draft prompt. No chart restart.
