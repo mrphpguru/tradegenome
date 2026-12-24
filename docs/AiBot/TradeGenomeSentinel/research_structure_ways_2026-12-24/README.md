@@ -37,3 +37,24 @@ With 16 base runs, about one could pass a 95 % check by luck alone, so a pass is
 - During the build, single gold trades were looked at to check the story drawing (repo data to October), and events were
   counted for the warm-up check. No R result was printed.
 - Trend lines (PA-6) and levels (LV-5) failed on every market with the same exits, so the starting guess is "no edge".
+
+## Result (24 Dec 2026, T40, script unchanged): no candidate, sealed months not opened
+
+Base version, net R after fees and slippage (trades). Full table: `results/report_dev.md`.
+
+| Way | Gold | Silver | Crude | Natural gas |
+|---|---|---|---|---|
+| `continue` | -1.29 (364) | -31.87 (359) | -12.23 (281) | -43.89 (281) |
+| `continue_back` | -27.77 (108) | +12.85 (117) | -11.48 (67) | +16.23 (59) |
+| `turn` | -4.61 (249) | +21.15 (227) | -13.87 (180) | -27.80 (189) |
+| `turn_back` | -10.12 (43) | +10.03 (53) | -0.70 (41) | -3.20 (38) |
+
+Two near misses, and they stay fails under the line fixed beforehand:
+
+- Silver `turn`: both halves positive (+10.17, +10.98); beats 97.3 % of random (needs 99) and 93.2 % of flip (needs 95).
+- Natural gas `continue_back`: beats 99.5 % of random; 59 trades (needs 60) and 93.9 % of flip (needs 95).
+
+Three studies (trend lines, levels, structure) with 16 base runs each make 48 tries on the same months, so a few near
+misses are expected by chance. The neighbour versions that look good (gold `turn` at swing 10, silver `turn` at 3 R) were
+never allowed to win. Nothing here is tuned further on these months. Either near miss may only be looked at again on data
+none of the studies has seen, such as paper trades from now on, and only with the owner's yes.
