@@ -1401,6 +1401,7 @@
           }
         },
         "touches": {
+          "ask": "type how many touches the line needs, 2 to 6",
           "type": "int",
           "min": 2,
           "max": 6,
@@ -1429,6 +1430,7 @@
           }
         },
         "swing": {
+          "ask": "type how many candles on each side make a swing, 2 to 20",
           "type": "int",
           "min": 2,
           "max": 20,
@@ -1520,6 +1522,7 @@
           }
         },
         "swing": {
+          "ask": "type how many candles on each side make a swing, 2 to 20",
           "type": "int",
           "min": 2,
           "max": 20,
@@ -1619,6 +1622,7 @@
           }
         },
         "items": {
+          "ask": "tap at least one level",
           "type": "marks",
           "required": false,
           "min_items": 1,
@@ -1626,6 +1630,7 @@
           "note": "with where = level: marks from THE Mark Library, named as in the \"marks\" block; any one of them counts"
         },
         "swing": {
+          "ask": "type how many candles on each side make a swing, 2 to 20",
           "type": "int",
           "min": 2,
           "max": 20,
@@ -1634,6 +1639,7 @@
           "unit": "candles each side of a swing"
         },
         "min_atr": {
+          "ask": "type the smallest height as a number, 0 to 10 (0 = any size)",
           "type": "number",
           "min": 0,
           "max": 10,
@@ -1707,6 +1713,7 @@
           }
         },
         "items": {
+          "ask": "tap at least one level",
           "type": "marks",
           "required": true,
           "min_items": 1,
@@ -2064,6 +2071,7 @@
           }
         },
         "touches": {
+          "ask": "type how many touches the line needs, 2 to 6",
           "type": "int",
           "min": 2,
           "max": 6,
@@ -2092,6 +2100,7 @@
           }
         },
         "swing": {
+          "ask": "type how many candles on each side make a swing, 2 to 20",
           "type": "int",
           "min": 2,
           "max": 20,
@@ -2140,6 +2149,7 @@
           }
         },
         "swing": {
+          "ask": "type how many candles on each side make a swing, 2 to 20",
           "type": "int",
           "min": 2,
           "max": 20,

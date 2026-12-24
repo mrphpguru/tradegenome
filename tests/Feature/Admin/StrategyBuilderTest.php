@@ -12,6 +12,7 @@ use App\Livewire\Admin\BuilderChart;
 use App\Livewire\Admin\BuilderPayoff;
 use App\Livewire\Admin\BuilderVerdict;
 use App\Livewire\Admin\BuilderVideo;
+use App\Domain\StrategyCompiler\Blocks\IrDoctor;
 use App\Domain\StrategyCompiler\Blocks\IrValidator;
 use App\Domain\StrategyCompiler\Blocks\MarkCatalog;
 use App\Domain\StrategyCompiler\Blocks\Vocabulary;
@@ -274,7 +275,12 @@ class StrategyBuilderTest extends TestCase
             ->set('ir.setup.0.params.what', 'inside_break')->assertSee('Buy: closed past the big candle')
             ->set('ir.setup.0.params.what', 'strong')->assertSee('Buy: strong green candle')
             ->set('ir.setup.0.params.where', 'level')->assertSee('Which levels count?')->assertSee('Tap at least one level');
-        $this->assertStringContainsString('items', implode(' ', array_map('json_encode', app(IrValidator::class)->validate($b->get('ir')))));
+        $b->set('ir.setup.0.params.swing', '')->call('addOnlyIf', 'structure_side')->set('ir.ways.0.all.0.params.swing', 99);
+        $said = array_column(app(IrDoctor::class)->diagnose($b->get('ir'), app(IrValidator::class)->validate($b->get('ir'))), 'text');
+        $this->assertContains('Step 1 (Candle shape): tap at least one level.', $said);  // plain words, never a setting's raw name
+        $this->assertContains('Step 1 (Candle shape): type how many candles on each side make a swing, 2 to 20.', $said);
+        $this->assertContains('A check (Market structure (trend)): type how many candles on each side make a swing, 2 to 20.', $said);
+        $b->set('ir.setup.0.params.swing', 5)->set('ir.ways.0.all.0.params.swing', 5);
         $b->call('toggleChoice', 'ir.setup.0.params.items', 'lvl:prev_day')->assertSee('at one of your levels (buy at a low, sell at a high)')
             ->call('addOnlyIf', 'candle_side')
             ->call('toWay')->call('setWay', 'signal')->assertSee('Buy or sell as the candle shape says')->call('toExits')

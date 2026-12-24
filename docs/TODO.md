@@ -1114,3 +1114,4 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - NSE + MCX: the Candle card reaches "Every part is ready".
   - OPEN: choosing "at a level" without tapping a level leaves Check red with 'Step 1 (Candle shape): fill in "items"'. That is a raw field name; it should say "tap at least one level".
   - The charts have not been restarted since 20:10 IST, so ⚙ Chart › Levels is not checked yet.
+- 24 Dec 2026 (from the T40's candle check): Price action settings left empty or out of range are now asked for in plain words ("tap at least one level"), not by their raw names. The words live in the vocabulary (`ask` on a setting, read by `IrDoctor`); a check in a box is called "A check (…)". Laravel only, no restart.
