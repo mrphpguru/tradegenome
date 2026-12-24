@@ -1106,3 +1106,11 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Story: the level or last low as a line, "Big candle" as a step, what made the shape in numbers, the start candle outlined.
   - Fixed on the way: the check picker closed by itself when the page was still saving the tap before it (`wire:ignore.self`).
   - Left: CD-5, the four shapes side by side after costs, pre-registered. Then zones (picture first).
+- 2026-12-24 (T40 deploy thread) 5f76def0 (candles in the builder) deployed.
+  - Before: tests pass (465 Python, 20 Laravel); engine_diff vs abbad680 shows all 40 saved rules unchanged; no open trade and no news.
+  - Deploy: npm build, caches, and builder, public-lab and alerts restarted. Live state and the RSI position are unchanged.
+  - Live gold rule: engulfing 15M at the previous day's high/low, the default stop of 1.5 ATR and target 2R. Draft 60, v59, run 53, 9 Jan – 23 Dec: 86 trades, 43 % won, +₹9,469 after costs, ₹3,031 of fees. The run took 34 s (100 s from the click); the child peaked at 734 MB.
+  - Stories (22, 18 and 18 Dec): the engulfing candle is boxed ("Buy: green covers red") and the step gives both bodies. The entry is at that candle's close; the previous day lines are drawn and an off-view one is named at the edge.
+  - NSE + MCX: the Candle card reaches "Every part is ready".
+  - OPEN: choosing "at a level" without tapping a level leaves Check red with 'Step 1 (Candle shape): fill in "items"'. That is a raw field name; it should say "tap at least one level".
+  - The charts have not been restarted since 20:10 IST, so ⚙ Chart › Levels is not checked yet.
