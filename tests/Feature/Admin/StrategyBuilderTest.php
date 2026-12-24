@@ -827,7 +827,7 @@ class StrategyBuilderTest extends TestCase
             'side' => 'long', 'entry' => 4300, 'stop' => 4290, 'exit' => 4300 + 10 * $r, 'r' => $r, 'net_pts' => 10 * $r - 0.9, 'status' => $r > 0 ? 'win' : 'loss'];
         $done = fn ($run, $list) => $run->update(['status' => \App\Domain\Strategy\Enums\TestRunStatus::Done,
             'result' => ['trades' => count($list), 'net_r' => 1, 'engine' => \App\Domain\Strategy\Support\RuleEngine::version(), 'trade_list' => $list,
-                'from_ms' => 1767916800000, 'to_ms' => 1797638400000]]);
+                'from_ms' => 1767897000000, 'to_ms' => 1797638400000]]);
         $done($first, [$trade(1, 2), $trade(3, -1)]);
         $b->call('toExits')->call('toReview')->assertSee('Would it have made money?')->assertSee('Try the same rule on another market')->assertSee('Gold (XAU) · this rule')
             ->assertSee('9 Jan 2026 – ')->assertSee('the dates really tested')->assertSee('Test on Silver (XAG)')->assertSee('Test on BTC')->assertSee('Test on ETH')->assertSee('the losing ones too');
