@@ -18,3 +18,5 @@ Release 1 = Lab only, no login; release 2 = sign-in + limited journal on the sam
 Sentinel, brokers and admin stay on the T40. Root access from the T40: `~/.ssh/tg_hetzner_root_ed25519`. Globetrader
 and marketplace share the server: never touch them. Details: doc 111 §10, `deploy/public-site/README.md`.
 Related: [[truth-lab]], [[t40-main-server-decision]], [[deploy-procedure]].
+
+**Owner, 24 Dec 2026:** "No, as right now we are doing testing and developing we will not make public." So the public server's code is NOT updated. It stays on its pre-v9 code, so thetradegenome.com/lab shows no strategies; that is expected. The T40 keeps pushing lab files. Do not ask again until the owner brings it up.
