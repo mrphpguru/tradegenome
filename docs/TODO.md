@@ -1085,3 +1085,10 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - CD-2 [ ] card Start → Price action → Candle on crypto, NSE, MCX: engulfing, rejection, strong, inside then a break; anywhere, at a level (the Level card's own list) or at the last high / low (library swings); smallest candle size; stop at the candle's far end, at least 1 ATR away.
   - CD-3 [ ] check "Last candle" for any other start · CD-4 [ ] trade story · CD-5 [ ] side by side after costs, pre-registered.
   - Why the place matters: on repo gold 15M (196 days) an engulfing candle comes about 15 times a day, at the last high / low about 2; a rejection candle 31 against 3.
+- 2026-12-24 (T40 deploy thread) Structure ways, development runs: worktree ~/work/tg-structure-ways on exp/structure-ways (ee244551), results at 5ad85e9b.
+  - Cost: xau 65 s / 590 MB, xag 60 / 571, cl 42 / 417, natgas 44 / 414.
+  - Result: NO candidate, so no sealed run.
+  - Closest: xag turn +21.15 R (failed only the controls: random 97.3, flip 93.2) and natgas continue_back +16.23 (59 trades against the 60 needed; flip 93.9).
+- 2026-12-24 (T40 deploy thread) 8517547e (story names the trend-setting break) deployed: config:cache + builder restart; 183 tests pass; engine_diff vs 80471417 shows all 40 rules unchanged.
+  - The 23 Dec 10:00 IST short (v58, run 52) now reads: "… → down; close 3596.49 below the last low 3599.81; the turn before it did not hold: the down trend goes on. The turn before it, Tue 22 Dec 20:15 IST, closed above the high at 3601.27".
+  - Checked against the 15M candles: the 20:00 candle closed 3611.19 at 20:15, which is indeed the first close above 3601.27. The later 22:45 candle closed 3592.77 at 23:00, below the 21:45 swing low of 3599.00. That close below a low is what should be named as the break that set the down trend, and the sentence doesn't name it.
