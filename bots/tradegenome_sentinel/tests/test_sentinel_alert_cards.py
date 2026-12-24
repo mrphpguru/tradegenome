@@ -153,3 +153,14 @@ def test_story_link_lands_on_the_message_step():
     u = cards.story_url("ngfvg|1796091300000", "http://127.0.0.1:8774/?mode=live&view=trading&show=x", 1796095200000)
     assert u == "http://127.0.0.1:8774/?mode=live&story=ngfvg%7C1796091300000&step_at=1796095200000"
     assert cards.story_url("ngfvg|1", "http://h/?a=1") == "http://h/?mode=live&story=ngfvg%7C1"  # no step: the story as before
+
+
+def test_a_builder_rules_paper_card_links_its_story_page_in_the_builder():
+    """Owner 24 Dec 2026: one rule, one story everywhere, made by sentinel@builder (never a chart viewer). Only the link
+    changes: the card's text is untouched."""
+    from bots.tradegenome_sentinel import appmap
+    u = cards.story_url("irpaper|v41|1795134240000", "http://127.0.0.1:8766/?mode=live&show=x", 1795134300000)
+    assert u == appmap.local_url(appmap.port_of("journal"), "admin/system/strategy-builder/story/41/1795134240000")
+    assert cards.has_story("irpaper|v41|1") and not cards.has_story("price|x")
+    assert cards.rule_story_url("irpaper|bad|1") is None and cards.story_url("irpaper|bad|1", "http://h/?a=1") == "http://h/?a=1"
+    assert cards.story_url("irpaper|v41|1", None) is None  # MCX rules have no chart moment: no button, as before

@@ -667,55 +667,11 @@ class Handler(BaseHTTPRequestHandler):
         return trend200.story(P, x), None, 200
 
     def _story_irpaper(self, key: str):
-        """A block rule's paper trade (alerts/irpaper.py card id irpaper|v<version>|<signal ms>): the rule's own steps."""
-        from bots.tradegenome_sentinel.strategies import ir_eval
-        vid, _, conf = key.partition("|")
-        if not vid.startswith("v") or not conf.isdigit():
-            return None, "unknown block-rule trade", 404
-        try:
-            ir = ir_eval.load(vid[1:])["ir"]
-        except SystemExit:
-            return None, "that rule version is not on this machine", 404
-        from bots.tradegenome_sentinel.alerts import irpaper
-        market = ir_eval.market_of(ir)
-        if self.state.profile.key != market:
-            return None, f"this rule runs on {market}", 404
-        price = None
-        if irpaper.has_legs(ir):  # option legs: the story tells the legs and the rupees, priced on the stored chain
-            from bots.tradegenome_sentinel.options import position
-
-            def price(x, ir=ir):
-                ch = position.chain_for(ir)
-                try:
-                    return position.run(ir.get("position") or {}, x, ch, path=True)
-                finally:
-                    ch.conn.close()
-        m1 = irpaper.market_minutes(market, datetime.now(timezone.utc))  # the paper runner's own minutes (last 3 days)
-        c = int(conf)
-        if not m1 or c < min(m1) + 86_400_000:  # an older trade (a backtest / test run): the stored minutes of its days
-            rk = ("ir-story", market, key)
-            with STORY_LOCK:
-                hit = STORY_CACHE.get(rk)
-            if hit:
-                return hit["v"]
-            from decimal import Decimal
-            from bots.tradegenome_sentinel.store import db as store_db, instrument_bars
-            day = 86_400_000
-            conn = store_db.connect()
-            try:
-                rows = instrument_bars.minutes(conn, alerts_store.MARKETS[market].pair, c - 2 * day, min(c + 4 * day, int(time.time() * 1000)))
-            finally:
-                conn.close()
-            m1 = {int(t): (Decimal(str(o)), Decimal(str(h)), Decimal(str(lo)), Decimal(str(x))) for t, o, h, lo, x in rows}
-            st = ir_eval.story(ir, m1, c, key=key, price=price)
-            v = (st, None, 200) if st else (None, "no trade of this rule has its signal candle there", 404)
-            with STORY_LOCK:
-                for k in [k for k in STORY_CACHE if isinstance(k, tuple) and k and k[0] == "ir-story"][:-20]:
-                    del STORY_CACHE[k]
-                STORY_CACHE[rk] = {"at": time.time(), "v": v}
-            return v
-        st = ir_eval.story(ir, m1, c, key=key, price=price)
-        return (st, None, 200) if st else (None, "no trade of this rule has its signal candle there", 404)
+        """A builder rule's trade: its story is made by sentinel@builder and opens in the builder (owner 24 Dec 2026;
+        speed rule: no strategy maths in a chart viewer). This old address only says where it went."""
+        from bots.tradegenome_sentinel.alerts import cards as alert_cards
+        url = alert_cards.rule_story_url(f"irpaper|{key}")
+        return None, f"This trade's story opens in the builder: {url}" if url else "unknown block-rule trade", 404
 
     def _story_asiabo(self, sid: str):
         """An Asia box breakout day's story (gold): the engine's own day over the alert loop's minutes."""

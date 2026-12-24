@@ -284,6 +284,10 @@ function chartUrl(market, rest) {
 // A trade's story: a recent one from the live engine (its card id); an older or backtest one from the database minutes
 // around it (<engine>|entry|<entry ms>, viewer/server.py _story_entry), opened in Replay on its day.
 function storyOf(engine, x, market) {
+  if (String(engine).startsWith("ir:")) {  // a builder rule: its Story page in the builder, made by sentinel@builder (24 Dec 2026)
+    const sv = (typeof APP_MAP !== "undefined" && APP_MAP.services || []).find((v) => v.id === "journal");
+    return x && x.conf_ms && sv ? AppLinks.at(sv.port, `/admin/system/strategy-builder/story/${engine.slice(3)}/${x.conf_ms}?market=${encodeURIComponent(market)}`) : null;
+  }
   if (engine === "rsi5232") {
     if (x.story) return chartUrl(market, `/?mode=replay&date=${day(x.exit_ms)}&story=${encodeURIComponent(x.story)}`);
     return x.key ? chartUrl(market, `/?mode=live&story=${encodeURIComponent(`rsi5232|${x.key}`)}`) : null;

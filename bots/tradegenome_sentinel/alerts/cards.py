@@ -32,9 +32,27 @@ AUTO_DIR = native.STORAGE / "auto" / "cards"  # the auto job's block per card (a
 STORY_KINDS = ("trend200", "ema5", "ema5_near", "emabuy", "ngfvg", "rsi5232", "asiabo", "newsbr", "asiafvg")  # strategies whose engine tells its trade's story (89_TRADE_STORY.md)
 
 
+def rule_story_url(card_id: str) -> str | None:
+    """A builder rule's trade (card id irpaper|v<version>|<signal ms>): its Story page in the builder, made by
+    sentinel@builder (owner 24 Dec 2026: one rule, one story everywhere; speed rule: never in a chart viewer)."""
+    from bots.tradegenome_sentinel import appmap
+    kind, _, rest = card_id.partition("|")
+    vid, _, conf = rest.partition("|")
+    if kind != "irpaper" or not vid.startswith("v") or not vid[1:].isdigit() or not conf.isdigit():
+        return None
+    return appmap.local_url(appmap.port_of("journal"), f"admin/system/strategy-builder/story/{vid[1:]}/{conf}")
+
+
+def has_story(card_id: str) -> bool:
+    return card_id.split("|", 1)[0] in STORY_KINDS + ("irpaper",)
+
+
 def story_url(card_id: str, url: str | None, at_ms: int | None = None) -> str | None:
     """The chart link of a strategy step: its trade's Story view (89_TRADE_STORY.md), on the same chart as the step.
-    `at_ms` (owner 1 Dec 2026): the step this message is about — the story opens on that step's candle."""
+    `at_ms` (owner 1 Dec 2026): the step this message is about — the story opens on that step's candle. A builder
+    rule's step opens its Story page in the builder (rule_story_url)."""
+    if url and card_id.startswith("irpaper|"):
+        return rule_story_url(card_id) or url
     if not url or card_id.split("|", 1)[0] not in STORY_KINDS:
         return url
     return url.split("?", 1)[0] + "?mode=live&story=" + urllib.parse.quote(card_id, safe="") + (f"&step_at={int(at_ms)}" if at_ms else "")
