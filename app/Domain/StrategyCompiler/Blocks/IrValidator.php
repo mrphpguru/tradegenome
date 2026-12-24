@@ -403,6 +403,9 @@ final class IrValidator
         if ($name === 'stop' && ($p['at'] ?? '') === 'signal_candle' && ! $this->hasStepOutput('candle')) {
             $this->err("{$at}.params.at", 'needs a setup step that makes a candle');
         }
+        if ($name === 'stop' && ($p['at'] ?? '') === 'line' && ! $this->hasStepOutput('line')) {
+            $this->err("{$at}.params.at", 'needs a trend line step');
+        }
     }
 
     /**

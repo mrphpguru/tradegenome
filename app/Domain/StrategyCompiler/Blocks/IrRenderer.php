@@ -131,7 +131,7 @@ final class IrRenderer
     public function trigger(array $ir, bool $plain = false): array
     {
         $this->lines($ir);  // sets the zone and the step names
-        $steps = array_map(fn ($st) => ($plain ? $this->plainStart($st) : null)
+        $steps = array_map(fn ($st) => ($plain || $st['block'] === 'trend_line' ? $this->plainStart($st) : null)
             ?? $this->lower($this->unlabelled($this->vocabulary->block($st['block'])['label'], $this->block($st, $st))), $ir['setup']);
         $one = $ir['setup'][0] ?? null;
         $atClock = count($ir['setup']) === 1 && $one['block'] === 'at_time' && isset($one['window']['from']) && (int) ($one['params']['after_min'] ?? 0) === 0;
@@ -198,6 +198,15 @@ final class IrRenderer
 
             return 'the EMA '.(int) ($p['fast'] ?? 9).' '.$plain.' the EMA '.(int) ($p['slow'] ?? 21).' on '
                 .($all['timeframe_words'][$p['tf'] ?? '15m'] ?? ($p['tf'] ?? '15m')).' candles'.($c === 'cross_with_direction' ? ': up to buy, down to sell' : '');
+        }
+        if (($st['block'] ?? null) === 'trend_line') {  // price action (owner 24 Dec 2026)
+            $p = ($st['params'] ?? []) + array_map(fn ($s) => $s['default'], $all['blocks']['trend_line']['params']);
+            $said = str_replace('{tf}', $all['timeframe_words'][$p['tf']] ?? $p['tf'], $all['blocks']['trend_line']['params']['what']['plain'][$p['what']]['sentence']);
+            $line = array_filter([$p['slope'] === 'both' ? '' : ($p['slope'] === 'flat' ? 'flat lines only' : 'sloping lines only'),
+                'joining '.($p['join'] === 'body' ? 'candle bodies' : 'wicks'), 'with '.(int) $p['touches'].' or more touches',
+                $p['confirm'] === 'second' && $p['what'] !== 'bounce' ? 'and two closes in a row across it' : '']);
+
+            return $said.' ('.implode(', ', $line).')';
         }
         if (in_array($st['block'] ?? null, ['macd_cross', 'supertrend_flip', 'bands_break'], true)) {  // library starts (24 Dec 2026)
             $b = $all['blocks'][$st['block']];

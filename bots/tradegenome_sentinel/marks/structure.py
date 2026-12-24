@@ -66,7 +66,7 @@ def _draw(side: int, piv: list[int], v: list[float], closes: list[float], now: i
     return best
 
 
-def trend_lines(rows: list[tuple], join: str = "wick", swing: int = 2, touches: int = 2, slope: str = "both",
+def trend_lines(rows: list[tuple], join: str = "wick", swing: int = 5, touches: int = 2, slope: str = "both",
                 confirm: int = 1, near_atr: float = 0.25, max_age: int = 192, retest_bars: int = 48) -> dict:
     """{'lines': [...], 'events': [...], 'direction': [one per candle]}.
 
@@ -79,7 +79,8 @@ def trend_lines(rows: list[tuple], join: str = "wick", swing: int = 2, touches: 
               closes the trade's way on the broken side; a close back through the line first ends the wait;
       bounce  the same on a line that still holds: price left it, came back, and closed away from it.
     direction: 1 = above a rising or flat line under the lows, −1 = below a falling or flat line over the highs, 0 = no
-    line or both. `near_atr` = how close counts as touching, in ATR(14) when the line was drawn; join = 'wick' | 'body'."""
+    line or both. Each event also has `swing`, the far end of the move for a stop: the lowest low (sell: highest high)
+    since the line's last touch (break), since the break (retest), or of the touch (bounce). `near_atr` = how close counts as touching, in ATR(14) when the line was drawn; join = 'wick' | 'body'. Swing size 5 is the owner's pick (24 Dec 2026, sheet B)."""
     from bots.tradegenome_sentinel.marks import indicators
     op, hi, lo, cl = ([float(r[k]) for r in rows] for k in (1, 2, 3, 4))
     if join == "body":
@@ -101,9 +102,9 @@ def trend_lines(rows: list[tuple], join: str = "wick", swing: int = 2, touches: 
         ln["end"], ln["ended"] = i, why
         cur[ln["side"]] = None
 
-    def event(kind: str, side: int, i: int, ln: dict) -> None:
+    def event(kind: str, side: int, i: int, ln: dict, since: int) -> None:
         events.append({"kind": kind, "side": side, "i": i, "line": ln["id"], "price": line_at(ln, i),
-                       "touches": len(ln["touches"])})
+                       "touches": len(ln["touches"]), "swing": min(lo[since:i + 1]) if side == 1 else max(hi[since:i + 1])})
 
     def held(w: dict, i: int, reach: float, near: float, side: int) -> bool:
         """Price had left the line, touched it on this candle or the one before, and this candle closes the trade's way."""
@@ -122,7 +123,7 @@ def trend_lines(rows: list[tuple], join: str = "wick", swing: int = 2, touches: 
             if (cl[i] - y) * side <= 0 or i - w["i"] > retest_bars:
                 waits.remove(w)
             elif held(w, i, reach, ln["near"], side):
-                event("retest", side, i, ln)
+                event("retest", side, i, ln, w["i"])
                 waits.remove(w)
         for side in (RESISTANCE, SUPPORT):
             ln = cur[side]
@@ -135,15 +136,15 @@ def trend_lines(rows: list[tuple], join: str = "wick", swing: int = 2, touches: 
                     if ln["beyond"] >= confirm:
                         end(ln, i, "broken")
                         if enough:
-                            event("break", side, i, ln)
+                            event("break", side, i, ln, ln["touches"][-1])
                             waits.append({"line": ln, "i": i, "left": False, "touched": None})
                 else:
                     ln["beyond"] = 0
                     reach = y - hi[i] if side == RESISTANCE else lo[i] - y
                     if held(ln, i, reach, ln["near"], -side):
-                        ln["left"], ln["touched"] = False, None
                         if enough:
-                            event("bounce", -side, i, ln)
+                            event("bounce", -side, i, ln, ln["touched"])
+                        ln["left"], ln["touched"] = False, None
             p = i - swing
             if p not in found[side]:
                 continue

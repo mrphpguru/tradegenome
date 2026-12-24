@@ -121,9 +121,12 @@
             @php $stopDef = $blocks['stop']; $need = \App\Domain\StrategyCompiler\Blocks\IrValidator::needed('stop', $ir['stop']['params'] ?? []); @endphp
             <div class="tg-st-row">{!! $sw(true, 'stop', 'Stop (always on)', true) !!}
                 <span class="t">The stop is hit:
-                    @include('livewire.admin.partials.builder-pill', ['path' => 'ir.stop.params.at', 'spec' => $stopDef['params']['at'], 'only' => array_values(array_filter(['signal_candle', 'swing', 'points', 'atr', 'level'], fn ($o) => $o !== 'signal_candle' || $SB::makesCandle($ir)))])
+                    @include('livewire.admin.partials.builder-pill', ['path' => 'ir.stop.params.at', 'spec' => $stopDef['params']['at'], 'only' => $SB::stopChoices($ir)])
                     @if ($need && $need !== 'level')@include('livewire.admin.partials.builder-pill', ['path' => 'ir.stop.params.'.$need, 'spec' => $stopDef['params'][$need], 'only' => null])@endif
                     @if ($need === 'level')@include('livewire.admin.partials.builder-pill', ['path' => 'ir.stop.params.level', 'spec' => $stopDef['params']['level'], 'only' => null])@endif
+                    @if (in_array($ir['stop']['params']['at'] ?? null, ['line', 'swing'], true))
+                        and @include('livewire.admin.partials.builder-pill', ['path' => 'ir.stop.params.offset_pts', 'spec' => $stopDef['params']['offset_pts'], 'only' => null]) points beyond it
+                    @endif
                 </span></div>
             @php $tOn = ($ir['target']['params']['kind'] ?? 'none') !== 'none'; $tDef = $blocks['target']; $tNeed = \App\Domain\StrategyCompiler\Blocks\IrValidator::needed('target', $ir['target']['params'] ?? []); @endphp
             <div class="tg-st-row">{!! $sw($tOn, 'target', 'Target') !!}

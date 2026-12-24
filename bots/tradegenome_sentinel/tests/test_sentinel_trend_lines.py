@@ -23,6 +23,11 @@ def path(points: list[tuple[int, float]]) -> list[tuple]:
     return out
 
 
+def lines2(rows, **kw):
+    """The hand-made patterns are small: swings of 2 candles (the library default is 5)."""
+    return structure.trend_lines(rows, **{"swing": 2, **kw})
+
+
 def flip(rows):
     return [(t, 200 - o, 200 - l, 200 - h, 200 - c) for t, o, h, l, c in rows]
 
@@ -45,13 +50,13 @@ def test_the_builder_reads_the_same_swings():
 
 def test_a_rising_line_breaks_down_and_the_mirror_breaks_up():
     rows = path(RISING + [(70, 95)])
-    out = structure.trend_lines(rows)
+    out = lines2(rows)
     ln = next(x for x in out["lines"] if x["side"] == UP and x["ended"] == "broken")
     assert (ln["p1"], ln["p2"], ln["known"]) == (20, 40, 42) and ln["slope"] == pytest.approx(0.1)
     b = next(e for e in out["events"] if e["kind"] == "break")
     assert b["side"] == -1 and rows[b["i"]][4] < structure.line_at(ln, b["i"]) and rows[b["i"] - 1][4] >= structure.line_at(ln, b["i"] - 1)
     assert out["direction"][45] == 1 and out["direction"][b["i"]] != 1
-    other = structure.trend_lines(flip(rows))
+    other = lines2(flip(rows))
     assert [(e["kind"], -e["side"], e["i"]) for e in other["events"]] == [(e["kind"], e["side"], e["i"]) for e in out["events"]]
 
 
@@ -59,38 +64,38 @@ def test_a_wick_through_the_line_is_not_a_break():
     rows = path(RISING)
     t, o, h, _, c = rows[45]
     rows[45] = (t, o, h, 100.0, c)
-    assert ("break", -1) not in kinds(structure.trend_lines(rows))
+    assert ("break", -1) not in kinds(lines2(rows))
 
 
 def test_a_second_close_confirms_one_candle_later():
     rows = path(RISING + [(70, 95)])
-    one, two = (next(e["i"] for e in structure.trend_lines(rows, confirm=c)["events"] if e["kind"] == "break") for c in (1, 2))
+    one, two = (next(e["i"] for e in lines2(rows, confirm=c)["events"] if e["kind"] == "break") for c in (1, 2))
     assert two == one + 1
 
 
 def test_a_bounce_buys_off_the_rising_line_and_three_touches_wait_for_the_third():
     rows = path(RISING + [(60, 106), (70, 114)])
-    assert ("bounce", 1) in kinds(structure.trend_lines(rows))
-    assert ("bounce", 1) not in kinds(structure.trend_lines(rows, touches=3))
-    ln = next(x for x in structure.trend_lines(rows)["lines"] if x["p1"] == 20 and x["side"] == UP)
+    assert ("bounce", 1) in kinds(lines2(rows))
+    assert ("bounce", 1) not in kinds(lines2(rows, touches=3))
+    ln = next(x for x in lines2(rows)["lines"] if x["p1"] == 20 and x["side"] == UP)
     assert ln["touches"] == [20, 40, 60]
 
 
 def test_a_retest_sells_when_price_comes_back_under_the_broken_line():
     rows = path(RISING + [(62, 100), (68, 106.2), (80, 96)])
-    out = structure.trend_lines(rows)
+    out = lines2(rows)
     seq = [e for e in out["events"] if e["kind"] in ("break", "retest")]
     assert [(e["kind"], e["side"]) for e in seq[:2]] == [("break", -1), ("retest", -1)] and seq[0]["line"] == seq[1]["line"]
-    back = structure.trend_lines(path(RISING + [(62, 100), (68, 112), (80, 96)]))  # it closed back above first
+    back = lines2(path(RISING + [(62, 100), (68, 112), (80, 96)]))  # it closed back above first
     first = next(e["line"] for e in back["events"] if e["kind"] == "break")
     assert not any(e["kind"] == "retest" and e["line"] == first for e in back["events"])
 
 
 def test_flat_and_sloping_choices():
     flat = path([(0, 108), (20, 102), (30, 110), (40, 102.05), (50, 112), (70, 95)])
-    assert any(x["slope"] == 0 for x in structure.trend_lines(flat, slope="flat")["lines"])
-    assert not any(x["slope"] == 0 for x in structure.trend_lines(flat, slope="sloping")["lines"])
-    assert not any(x["p1"] == 20 and x["side"] == UP for x in structure.trend_lines(path(RISING), slope="flat")["lines"])
+    assert any(x["slope"] == 0 for x in lines2(flat, slope="flat")["lines"])
+    assert not any(x["slope"] == 0 for x in lines2(flat, slope="sloping")["lines"])
+    assert not any(x["p1"] == 20 and x["side"] == UP for x in lines2(path(RISING), slope="flat")["lines"])
 
 
 @pytest.mark.parametrize("settings", [{}, {"join": "body", "swing": 3}, {"touches": 3, "confirm": 2}])
@@ -100,9 +105,9 @@ def test_nothing_is_redrawn_when_later_candles_arrive(settings):
         c = p + rnd.gauss(0, 1)
         rows.append((i, p, max(p, c) + rnd.random() / 2, min(p, c) - rnd.random() / 2, c))
         p = c
-    full = structure.trend_lines(rows, **settings)
+    full = lines2(rows, **settings)
     assert len(full["events"]) > 3
     for k in range(60, 500, 37):
-        part = structure.trend_lines(rows[:k], **settings)
+        part = lines2(rows[:k], **settings)
         assert [(e["kind"], e["i"], e["price"]) for e in part["events"]] == [(e["kind"], e["i"], e["price"]) for e in full["events"] if e["i"] < k]
         assert part["direction"] == full["direction"][:k]

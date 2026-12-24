@@ -926,14 +926,15 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
 - 24 Dec 2026 (trend line thread) **TO-DO: trend lines + price action, ONE library piece used everywhere** (owner 24 Dec 17:40 IST: "Ok with order, create a proper to do … follow one by one … trend line must be used everywhere in the project"). Four ways: break · break then retest · bounce · direction only. Plan https://claude.ai/artifact/QVzndh2VYUQtJh59aMUVG1. One item at a time, own commit each, tick here:
   - [x] PA-1 (24 Dec) Swing highs / lows: `marks/structure.swing_points`; ir_eval reads it (same answers).
   - [x] PA-2 (24 Dec) Trend line calculator: `marks/structure.trend_lines` (break, retest, bounce, direction; wicks or bodies; 2, 3+ touches; sloping / flat; first or second close). Causal: a swing counts only once confirmed, a line is never redrawn.
-  - [ ] PA-3 Owner looks at about 20 lines on real gold candles: would he draw them the same way? Settings adjusted from his answer. SENT 24 Dec: sheet A (swing size 2) and B (size 5), 10 random lines each, repo gold 15M; waiting for his choice.
-  - [ ] PA-4 Builder, crypto: Start tile "Price action" → Trend line (three starts), the "Only if" direction check, stop beyond the line / swing, plain sentence; vocabulary + ir_eval blocks; Save → Backtest → Paper clicked through.
+  - [x] PA-3 (24 Dec, owner: "Go with B") Swing size 5 is the starting value everywhere (`config/marks.json › trendline`).
+  - [x] PA-4 (24 Dec) Builder: Start tile "Price action" → Trend line (breaks / breaks, then comes back / bounces, every setting a choice), Only-if check "Trend line side", stop at the trend line or the swing (+ points beyond). Blocks `trend_line`, `trend_line_side`; ir_eval reads the library; no engine bump (no saved rule uses them). Save → Backtest → Paper clicked through on MySQL.
   - [ ] PA-5 Trade story: the line, its touch points and the start candle drawn on every trade.
   - [ ] PA-6 Side-by-side test of the ways on gold, silver, crude, natgas (costs, random control; memory `strategy-research-lessons`).
-  - [ ] PA-7 NSE and MCX builder views (same blocks).
+  - [x] PA-7 (24 Dec, moved up; owner: "this will go to every builder right after crypto") The same card on the NSE and MCX builders.
   - [ ] PA-8 Sentinel charts: "Trend lines" overlay read from the library (computed on candle close, never in the viewer; speed rule).
   - [ ] PA-9 Live EMA200 trendline F1 reads the library ONLY after a trade-for-trade comparison AND the owner's yes in words. Its rule does not change.
   - [ ] PA-10 AI drafts from videos may name the trend line blocks.
+  - [ ] FOUND 24 Dec: the day limit \"after N losses move to another chart\" (`ir_eval.on_tf`, EVENT_BLOCKS) does not move the MACD / Supertrend / Bollinger / EMA-crosses-EMA starts to the new timeframe (trend_line does). Fixing it can change results of rules that use both: engine bump + engine_diff first.
   - [ ] Then the next price action pieces, same way: levels → structure → candles → S / R zones + channels + equal highs / lows → order block, supply / demand → Fibonacci.
   - Public site: nothing now (owner 24 Dec); it shows results only and never calculates.
 - 24 Dec 2026 (builder thread, T40 cold story 3–11 s, all story_s): position.run reads a closed trade's captures for the legs' strikes only, a few queries at once (history.Chain.focus / unfocus, dropped before and after each trade); charges._cfg read again only when its files change (it parsed JSON 10k times a story). Test: same path / legs / result as the whole-chain read, 855 → 9 queries; month-long trade memory test still under 60 MB.

@@ -294,12 +294,27 @@ class StrategyBuilder extends Component
         return (MarketPacks::ofMarket($ir['market'] ?? null)['pack']['id'] ?? null) === 'crypto';
     }
 
-    /** Whether a step of the rule makes a signal candle (its block's outputs, contracts/strategy_vocabulary.json). */
-    public static function makesCandle(array $ir): bool
+    /** Whether a step of the rule gives this output (its block's outputs, contracts/strategy_vocabulary.json). */
+    public static function makes(array $ir, string $output): bool
     {
         $blocks = app(Vocabulary::class)->all()['blocks'];
 
-        return collect($ir['setup'] ?? [])->contains(fn ($st) => in_array('candle', $blocks[$st['block']]['outputs'] ?? [], true));
+        return collect($ir['setup'] ?? [])->contains(fn ($st) => in_array($output, $blocks[$st['block']]['outputs'] ?? [], true));
+    }
+
+    /**
+     * The stops a chart rule can use: the signal candle, the swing and the trend line only when a step gives them (a
+     * rule whose stop has no price never trades). The one already chosen always stays in the list.
+     *
+     * @return list<string>
+     */
+    public static function stopChoices(array $ir): array
+    {
+        $needs = ['signal_candle' => 'candle', 'line' => 'line', 'swing' => 'swing'];
+        $now = $ir['stop']['params']['at'] ?? null;
+
+        return array_values(array_filter(['signal_candle', 'line', 'swing', 'points', 'atr', 'level'],
+            fn ($at) => $at === $now || ! isset($needs[$at]) || self::makes($ir, $needs[$at])));
     }
 
     /** The stop for a start with no signal candle: ATR from entry, its usual multiple from the vocabulary. */
@@ -923,8 +938,11 @@ class StrategyBuilder extends Component
 
     public const INDICATOR_STARTS = ['ema', 'rsi', 'ema_cross', 'macd_cross', 'supertrend_flip', 'bands_break'];
 
+    /** Price action starts (owner 24 Dec 2026): the Mark Library trend line first; levels, structure, zones, candles follow. */
+    public const PRICE_STARTS = ['trend_line'];
+
     /**
-     * The Start of mockup 120: 'time' (at a clock time), 'indicator' (an EMA or RSI cross), else 'custom' (steps made on
+     * The Start of mockup 120: 'time' (at a clock time), 'indicator' (an EMA or RSI cross), 'price' (price action), else 'custom' (steps made on
      * the rule page or read from a video, shown as words and kept).
      */
     public static function startOf(array $ir): string
@@ -937,6 +955,7 @@ class StrategyBuilder extends Component
 
         return match (true) {
             $s['block'] === 'at_time' && isset($s['window']['from']) && (int) ($s['params']['after_min'] ?? 0) === 0 => 'time',
+            in_array($s['block'], self::PRICE_STARTS, true) => 'price',
             in_array($s['block'], ['ema_cross', ...self::LIBRARY_STARTS], true) => 'indicator',
             in_array($s['block'], ['ema', 'rsi'], true) && empty($s['params']['patterns']) && empty($s['params']['min_away_atr']) && empty($s['params']['cross_bars']) => 'indicator',
             default => 'custom',
@@ -970,8 +989,8 @@ class StrategyBuilder extends Component
                 'params' => ['after_min' => 0, 'tf' => in_array($tf, ['1m', '3m', '5m', '15m'], true) ? $tf : '5m']]];
             $this->ir['direction_from'] = null;
             $this->ir['entry'] = ['block' => 'order', 'params' => ['type' => 'close']];  // a clock start has no signal candle to break
-        } elseif ($kind === 'indicator' || in_array($kind, self::INDICATOR_STARTS, true)) {
-            $block = in_array($kind, self::INDICATOR_STARTS, true) ? $kind : 'ema';
+        } elseif (in_array($kind, ['indicator', 'price', ...self::INDICATOR_STARTS, ...self::PRICE_STARTS], true)) {
+            $block = ['indicator' => 'ema', 'price' => self::PRICE_STARTS[0]][$kind] ?? $kind;
             $params = $this->defaults($vocabulary->block($block));
             $params['tf'] = in_array($block, self::LIBRARY_STARTS, true) ? ($params['tf'] ?? $tf) : $tf;
             if (in_array($block, ['ema', 'rsi'], true)) {
@@ -1323,7 +1342,7 @@ class StrategyBuilder extends Component
         $out = [];
         foreach ($def['params'] as $k => $spec) {
             if (in_array($spec['type'] ?? null, ['int', 'number'], true)) {
-                $out[$k] = ['label' => match ($k) { 'period' => str_contains((string) $def['label'], 'EMA') ? 'EMA period' : (str_contains((string) $def['label'], 'SMA') ? 'SMA period' : 'Period'), 'fast' => 'Fast EMA', 'slow' => 'Slow EMA', 'mult' => 'ATR ×', 'std' => 'Std dev', default => ucfirst(str_replace('_', ' ', $k)) },
+                $out[$k] = ['label' => match ($k) { 'period' => str_contains((string) $def['label'], 'EMA') ? 'EMA period' : (str_contains((string) $def['label'], 'SMA') ? 'SMA period' : 'Period'), 'fast' => 'Fast EMA', 'slow' => 'Slow EMA', 'mult' => 'ATR ×', 'std' => 'Std dev', 'swing' => 'Swing size', default => ucfirst(str_replace('_', ' ', $k)) },
                     'default' => $spec['default'] ?? null, 'min' => $spec['min'] ?? null, 'max' => $spec['max'] ?? null];
             }
         }
@@ -1537,7 +1556,7 @@ class StrategyBuilder extends Component
             'blocks' => $blocks,
             'setupBlocks' => array_filter($blocks, fn ($b) => $b['role'] === 'setup'),
             'vocabularyAll' => $vocabulary->all(),
-            'plainStart' => self::isCrypto($this->ir) && isset($this->ir['setup'][0]) ? $renderer->plainStart($this->ir['setup'][0]) : null,
+            'plainStart' => (self::isCrypto($this->ir) || self::startOf($this->ir) === 'price') && isset($this->ir['setup'][0]) ? $renderer->plainStart($this->ir['setup'][0]) : null,
             'trigger' => $trigger,
             'ending' => $ending,
             'review' => $this->stage === 'review' ? $this->review() : null,
@@ -1751,8 +1770,11 @@ class StrategyBuilder extends Component
             }
             unset($b);
         }
-        if (! isset($ir['position']) && ($ir['stop']['params']['at'] ?? null) === 'signal_candle' && ! self::makesCandle($ir)) {
+        if (! isset($ir['position']) && ($ir['stop']['params']['at'] ?? null) === 'signal_candle' && ! self::makes($ir, 'candle')) {
             $ir['stop']['params'] = self::atrStop();  // an At-a-time start has no signal candle: the stop sits an ATR away instead
+        }
+        if (($ir['stop']['params']['at'] ?? null) === 'line' && ! self::makes($ir, 'line')) {
+            $ir['stop']['params'] = self::atrStop();  // the trend line start was changed for another one
         }
         if (is_array($ir['money'] ?? null)) {  // typed numbers arrive as text
             $num = fn ($v) => is_numeric($v) ? (floor((float) $v) == (float) $v ? (int) $v : round((float) $v, 2)) : $v;

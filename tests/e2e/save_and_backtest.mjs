@@ -15,6 +15,7 @@ const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (
 const chrome = [process.env.DESIGN_CHROME, "/opt/pw-browsers/chromium", "/usr/bin/google-chrome", "/usr/bin/chromium"].find((p) => p && existsSync(p));
 const browser = await chromium.launch({ executablePath: chrome, args: ["--no-sandbox"] });
 const page = await browser.newPage({ viewport: { width: 1366, height: 900 } });
+page.setDefaultTimeout(12000);
 const errs = [];
 page.on("pageerror", (e) => errs.push(e.message));
 await page.goto(`${base}/login`);
@@ -138,6 +139,64 @@ if (fails.length) writeFileSync(`/tmp/crypto-result.txt`, await page.locator("ma
 for (const w of ["Can you live with the bad days?", "Is it real or luck?", "of 1,000 random trades with the same risk", "From paper to automatic"]) check(await sees(w), `Crypto: shows "${w}"`);
 await page.click('button:has-text("Send to paper trading")');
 check(await sees("On paper"), "Crypto: sent to paper");
+
+// Trend line start (24 Dec, TODO PA-4): crypto, the three ways, more settings, an Only if check, the stop at the line
+const step = async (sel) => { await page.click(sel); await page.waitForLoadState("networkidle"); };
+const pick = async (id, v) => { await page.selectOption(id, v); await page.waitForLoadState("networkidle"); };
+const shot = async (name) => { if (process.env.TG_E2E_SHOTS) await page.screenshot({ path: `${process.env.TG_E2E_SHOTS}/${name}.png`, fullPage: true }); };
+async function buildLine() {
+  await page.goto(`${base}/admin/system/strategy-builder`);
+  for (const sel of ['button:has-text("Crypto")', 'button:has-text("Start building")', '.tg-st-tile:has-text("Price action")']) await step(sel);
+  check(await sees("closes across a trend line: above a falling line to buy"), "Trend line: the start reads as a sentence");
+  await pick("#p-ir-setup-0-params-what", "bounce");
+  check(await sees("closes away from it: up from a rising line to buy", "Buy: held"), "Trend line: bounce has its own sentence and picture");
+  await step('button:has-text("+ More settings")');
+  check(await page.locator("#p-ir-setup-0-params-swing").inputValue() === "5", "Trend line: swing size starts at 5");
+  await pick("#p-ir-setup-0-params-slope", "sloping");
+  check(await page.locator("#p-ir-setup-0-params-slope").isVisible(), "Trend line: More settings stays open after a change");
+  await pick("#p-ir-setup-0-params-what", "break");
+  await sees("sloping lines only", "closes across a trend line");  // the answer is on the page before the pop-up opens
+  await step('button:has-text("+ Add a check")');
+  await step('dialog .tg-st-tile:has(b:text-is("Trend"))');
+  check(await sees("Trend line side"), "Trend line: the direction check is in the picker");
+  await step('dialog button:visible:has-text("Add to Only if")');
+  await shot("start");
+  for (const sel of ['button:has-text("Next: which way")', '.tg-st-tile:has-text("With the signal")', 'button:has-text("Next: how much")',
+    'button:has-text("Next: when to exit")']) await step(sel);
+  await pick("#p-ir-stop-params-at", "line");
+  check(await sees("points beyond it"), "Trend line: the stop can sit at the line");
+  await shot("exit");
+  await step('button:has-text("Next: check it")');
+  await page.fill("#rv-name", "Gold trend line break");
+  await page.locator("#rv-name").blur();
+  await page.waitForLoadState("networkidle");
+}
+await buildLine();
+check(await sees("Every part is ready."), "Trend line: Step 6 is ready");
+await shot("check");
+await step('button:has-text("Save and backtest")');
+check(await sees("Saved ✓"), "Trend line: Saved ✓ and testing");
+check(count() === "4,4", `Trend line: one more draft and run (${count()})`);
+await buildLine();
+check(await sees("Saved ✓"), "Trend line opened again: the page knows it is saved");
+check(count() === "4,4", `Trend line: still four drafts and runs (${count()})`);
+const lid = php("echo App\\Domain\\Strategy\\Models\\StrategyTestRun::orderByDesc('id')->value('id');");
+execFileSync("php", ["artisan", "strategy:test-runs", "start", lid]);
+execFileSync("php", ["artisan", "strategy:test-runs", "finish", lid, `${tmp}/result-r.json`]);
+check(await sees("Your backtest result"), "Trend line: the result shows by itself");
+await step('button:has-text("Send to paper trading")');
+check(await sees("On paper"), "Trend line: sent to paper");
+for (const m of ["NSE", "MCX"]) {  // the same card on the India builders
+  await page.goto(`${base}/admin/system/strategy-builder`);
+  for (const sel of m === "NSE" ? ['button:has-text("NSE")', 'button.tg-bpick:has-text("Options")', 'button:has-text("Start building")', 'button.tg-bpick:has-text("Short straddle")']
+    : ['button:has-text("MCX")', 'button.tg-bpick:has-text("Crude oil")', 'button.tg-bpick:has-text("Options")', 'button.tg-bpick:has-text("Crude oil mini")', 'button:has-text("Start building")', 'button.tg-bpick:has-text("Short straddle")']) await step(sel);
+  await step('button:has-text("Next: when to open it")');
+  await step('.tg-st-tile:has-text("Price action")');
+  check(await sees("closes across a trend line"), `${m}: the trend line start works here too`);
+  await shot(m.toLowerCase());
+  for (const sel of ['button:has-text("Next: when to exit")', 'button:has-text("Next: your trade")']) await step(sel);
+  check(await sees("Every part is ready."), `${m}: a trend line rule is ready to test`);
+}
 
 const oh = await page.goto(`${base}/admin/option-history`);
 check(oh.status() === 200, `option history page opens (${oh.status()})`);

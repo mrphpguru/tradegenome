@@ -178,6 +178,26 @@ class StrategyBuilderTest extends TestCase
             ->call('startKind', 'supertrend_flip')->assertSet('ir.setup.0.block', 'supertrend_flip')->assertSee('Supertrend flips');
     }
 
+    public function test_price_action_starts_with_a_trend_line_on_every_market(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'crypto')->call('startBuilding')
+            ->call('startKind', 'price')->assertSet('ir.setup.0.block', 'trend_line')->assertSet('ir.setup.0.params.swing', 5)->assertSet('ir.direction_from', 's')
+            ->assertSee('a 15-minute candle closes across a trend line: above a falling line to buy, below a rising line to sell (joining wicks, with 2 or more touches)')
+            ->set('ir.setup.0.params.what', 'retest')->assertSee('comes back to it and a 15-minute candle closes away again')
+            ->set('ir.setup.0.params.what', 'bounce')->assertSee('Buy: held')
+            ->call('addOnlyIf', 'trend_line_side')
+            ->call('toWay')->call('setWay', 'signal')->assertSee('Buy or sell as the trend line says')->call('toExits')
+            ->set('ir.stop.params.at', 'line')->assertSee('points beyond it');
+        $this->assertSame([], app(IrValidator::class)->validate($b->get('ir')));
+        $this->assertContains('line', StrategyBuilder::stopChoices($b->get('ir')));
+        $b->call('toStart')->call('startKind', 'ema')->assertSet('ir.stop.params.at', 'atr');  // no trend line left: never a stop without a price
+        $this->assertSame(['signal_candle', 'points', 'atr', 'level'], StrategyBuilder::stopChoices($b->get('ir')));
+
+        Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'nse')->call('startBuilding')->call('toRule')
+            ->call('startKind', 'price')->assertSet('ir.setup.0.block', 'trend_line')->assertSee('closes across a trend line');
+    }
+
     public function test_the_library_indicator_checks_are_in_the_picker_and_read_in_the_story(): void
     {
         $owner = User::factory()->create(['is_super_admin' => true]);
@@ -521,7 +541,7 @@ class StrategyBuilderTest extends TestCase
             'exits' => [['kind' => 'loss_inr', 'value' => 4000]]], $d->ir['position']);
 
         Livewire::actingAs($owner)->test(StrategyBuilder::class, ['draftId' => $d->id])->call('tradeChart')
-            ->assertSet('ir.ir_version', 1)->assertSet('ir.stop.params.at', StrategyBuilder::makesCandle($d->ir) ? 'signal_candle' : 'atr');
+            ->assertSet('ir.ir_version', 1)->assertSet('ir.stop.params.at', StrategyBuilder::makes($d->ir, 'candle') ? 'signal_candle' : 'atr');
     }
 
     public function test_the_payoff_asks_sentinel_for_the_legs_on_the_newest_chain_and_hands_them_to_the_page(): void

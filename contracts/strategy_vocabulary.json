@@ -677,6 +677,7 @@
           "values": [
             "signal_candle",
             "swing",
+            "line",
             "points",
             "atr",
             "level",
@@ -686,6 +687,7 @@
           "words": {
             "signal_candle": "the other end of the signal candle",
             "swing": "the last swing",
+            "line": "the trend line",
             "points": "{points} pts from entry",
             "atr": "{atr_mult} ATR from entry",
             "level": "{level}",
@@ -1325,6 +1327,134 @@
       "note": "Start: the Mark Library Bollinger bands on the step's own candles; the first close outside a band. fade: trade back the other way.",
       "short": "{tf} candle {condition} the bands {period}/{std}"
     },
+    "trend_line": {
+      "role": "setup",
+      "kind": "event",
+      "label": "Trend line",
+      "needs_window": false,
+      "words": "Trend line: on {tf} candles price {what} a {slope} trend line joining {join} with at least {touches} touches (swings of {swing} candles{confirm})",
+      "params": {
+        "tf": {
+          "type": "timeframe",
+          "default": "15m"
+        },
+        "what": {
+          "type": "enum",
+          "values": [
+            "break",
+            "retest",
+            "bounce"
+          ],
+          "default": "break",
+          "required": true,
+          "words": {
+            "break": "breaks",
+            "retest": "breaks, then comes back to",
+            "bounce": "bounces off"
+          },
+          "labels": {
+            "break": "breaks",
+            "retest": "breaks, then comes back to",
+            "bounce": "bounces off"
+          },
+          "plain": {
+            "break": {
+              "label": "breaks",
+              "sentence": "a {tf} candle closes across a trend line: above a falling line to buy, below a rising line to sell",
+              "means": "a candle closes across the line"
+            },
+            "retest": {
+              "label": "breaks, then comes back to",
+              "sentence": "price breaks a trend line, comes back to it and a {tf} candle closes away again: after breaking up to buy, after breaking down to sell",
+              "means": "it returns to the broken line and holds"
+            },
+            "bounce": {
+              "label": "bounces off",
+              "sentence": "price touches a trend line and a {tf} candle closes away from it: up from a rising line to buy, down from a falling line to sell",
+              "means": "it touches the line and holds"
+            }
+          }
+        },
+        "join": {
+          "type": "enum",
+          "values": [
+            "wick",
+            "body"
+          ],
+          "default": "wick",
+          "required": true,
+          "words": {
+            "wick": "wicks",
+            "body": "candle bodies"
+          },
+          "labels": {
+            "wick": "wicks",
+            "body": "candle bodies"
+          }
+        },
+        "touches": {
+          "type": "int",
+          "min": 2,
+          "max": 6,
+          "default": 2,
+          "required": true,
+          "unit": "touches"
+        },
+        "slope": {
+          "type": "enum",
+          "values": [
+            "both",
+            "sloping",
+            "flat"
+          ],
+          "default": "both",
+          "required": true,
+          "words": {
+            "both": "sloping or flat",
+            "sloping": "sloping",
+            "flat": "flat"
+          },
+          "labels": {
+            "both": "sloping or flat",
+            "sloping": "sloping only",
+            "flat": "flat only"
+          }
+        },
+        "swing": {
+          "type": "int",
+          "min": 2,
+          "max": 20,
+          "default": 5,
+          "required": true,
+          "unit": "candles each side of a swing"
+        },
+        "confirm": {
+          "type": "enum",
+          "values": [
+            "first",
+            "second"
+          ],
+          "default": "first",
+          "required": true,
+          "words": {
+            "first": "",
+            "second": "; the second close in a row beyond it counts"
+          },
+          "labels": {
+            "first": "the first close",
+            "second": "the second close in a row"
+          }
+        }
+      },
+      "outputs": [
+        "direction",
+        "candle",
+        "line",
+        "swing"
+      ],
+      "note": "Start: the Mark Library trend line (config/marks.json › trendline): a line over falling or level swing highs, or under rising or level swing lows, drawn only from confirmed swings and never redrawn. what: break = a candle closes across it, retest = it comes back to the broken line and holds, bounce = it touches the line and holds. direction = the side to trade; line = the line's price at the start (stop at line); swing = the far end of the move (stop at swing).",
+      "short": "{tf} price {what} a {slope} trend line, {join}, {touches}+ touches"
+    },
     "macd_level": {
       "role": "only_if",
       "one_side": {
@@ -1595,6 +1725,99 @@
       "outputs": [],
       "note": "Only if: Mark Library SMA (simple mean of the closes) of the last closed candle of its own timeframe.",
       "short": "{tf} close is {side} SMA {period}"
+    },
+    "trend_line_side": {
+      "role": "only_if",
+      "one_side": {
+        "side": "side"
+      },
+      "kind": "filter",
+      "label": "Trend line side",
+      "needs_window": false,
+      "plain_words": "on {tf} candles price is {side} a trend line joining {join} with at least {touches} touches",
+      "words": "the last closed {tf} candle is {side} a {slope} trend line joining {join} with at least {touches} touches (swings of {swing} candles)",
+      "params": {
+        "tf": {
+          "type": "timeframe",
+          "default": "1h"
+        },
+        "side": {
+          "type": "enum",
+          "values": [
+            "above",
+            "below",
+            "with_direction"
+          ],
+          "default": "with_direction",
+          "required": true,
+          "words": {
+            "above": "above",
+            "below": "below",
+            "with_direction": "on the trade's side of"
+          },
+          "labels": {
+            "above": "above",
+            "below": "below",
+            "with_direction": "on the trade's side of"
+          }
+        },
+        "join": {
+          "type": "enum",
+          "values": [
+            "wick",
+            "body"
+          ],
+          "default": "wick",
+          "required": true,
+          "words": {
+            "wick": "wicks",
+            "body": "candle bodies"
+          },
+          "labels": {
+            "wick": "wicks",
+            "body": "candle bodies"
+          }
+        },
+        "touches": {
+          "type": "int",
+          "min": 2,
+          "max": 6,
+          "default": 2,
+          "required": true,
+          "unit": "touches"
+        },
+        "slope": {
+          "type": "enum",
+          "values": [
+            "both",
+            "sloping",
+            "flat"
+          ],
+          "default": "both",
+          "required": true,
+          "words": {
+            "both": "sloping or flat",
+            "sloping": "sloping",
+            "flat": "flat"
+          },
+          "labels": {
+            "both": "sloping or flat",
+            "sloping": "sloping only",
+            "flat": "flat only"
+          }
+        },
+        "swing": {
+          "type": "int",
+          "min": 2,
+          "max": 20,
+          "default": 5,
+          "required": true,
+          "unit": "candles each side of a swing"
+        }
+      },
+      "outputs": [],
+      "note": "Only if: Mark Library trend line. above = a rising or flat line under the lows holds, below = a falling or flat line over the highs holds; with lines on both sides or none it is neither.",
+      "short": "{tf} price {side} a trend line, {join}, {touches}+ touches"
     },
     "atr_level": {
       "role": "only_if",

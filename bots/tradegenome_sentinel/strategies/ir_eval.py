@@ -175,7 +175,7 @@ def rsi_rows(f: dict, keep_from: int, until: int, tf: int, period: int, tz: Zone
 
 def lib_rows(f: dict, keep_from: int, until: int, tf: int, tz: ZoneInfo, hours: str, mark: str, n: int,
              calc) -> list[tuple[int, tuple, object]]:
-    """[(candle start, candle, value or None)] of any Mark Library indicator (calc(highs, lows, closes) -> one value per
+    """[(candle start, candle, value or None)] of any Mark Library indicator (calc(highs, lows, closes, opens) -> one value per
     candle) on the library EMA's candles (hours), read back for warm(mark, n) candles; None until warm."""
     from bots.tradegenome_sentinel.marks import indicators
     lo = keep_from - indicators.ema_lookback_days(tf, n, mark=mark) * DAY_MS
@@ -184,7 +184,7 @@ def lib_rows(f: dict, keep_from: int, until: int, tf: int, tz: ZoneInfo, hours: 
         lo = max(lo, st.first - DAY_MS)
     bars = [(t, c) for t in grid(lo, until, tf, tz) if (c := candle(f, t, tf)) and indicators.candle_kept(t, tf, hours)]
     hs, ls, cs = [float(c[1]) for _, c in bars], [float(c[2]) for _, c in bars], [float(c[3]) for _, c in bars]
-    vs = indicators.warmed(calc(hs, ls, cs), mark, n)
+    vs = indicators.warmed(calc(hs, ls, cs, [float(c[0]) for _, c in bars]), mark, n)
     return [(t, c, v) for (t, c), v in zip(bars, vs) if t >= keep_from]
 
 
@@ -193,24 +193,41 @@ def _lib(block: str, p: dict) -> tuple[str, int, object]:
     from bots.tradegenome_sentinel.marks import indicators as I
     if block in ("macd_level", "macd_cross"):
         f, s_, g = int(p.get("fast", 12)), int(p.get("slow", 26)), int(p.get("signal", 9))
-        return "macd", max(f, s_), lambda h, lo, c: I.macd(c, f, s_, g)
+        return "macd", max(f, s_), lambda h, lo, c, o: I.macd(c, f, s_, g)
     if block in ("supertrend_side", "supertrend_flip"):
         n, m = int(p.get("period", 10)), float(p.get("mult", 3))
-        return "supertrend", n, lambda h, lo, c: I.supertrend(h, lo, c, n, m)
+        return "supertrend", n, lambda h, lo, c, o: I.supertrend(h, lo, c, n, m)
     if block == "adx_level":
         n = int(p.get("period", 14))
-        return "adx", n, lambda h, lo, c: I.adx(h, lo, c, n)
+        return "adx", n, lambda h, lo, c, o: I.adx(h, lo, c, n)
     if block in ("bands_side", "bands_break"):
         n, k = int(p.get("period", 20)), float(p.get("std", 2))
-        return "bands", n, lambda h, lo, c: I.bollinger(c, n, k)
+        return "bands", n, lambda h, lo, c, o: I.bollinger(c, n, k)
     if block == "price_vs_sma":
         n = int(p.get("period", 50))
-        return "sma", n, lambda h, lo, c: I.sma(c, n)
+        return "sma", n, lambda h, lo, c, o: I.sma(c, n)
+    if block in TREND_LINE:
+        from bots.tradegenome_sentinel.marks import structure
+        st = I.settings("trendline")
+        kw = {"join": p.get("join", "wick"), "swing": int(p.get("swing", st["swing"])), "touches": int(p.get("touches", st["touches"])),
+              "slope": p.get("slope", "both"), "confirm": {"first": 1, "second": 2}.get(p.get("confirm"), int(st["confirm"]))}
+
+        def lines(h, lo, c, o):
+            """Per candle: {"dir": the lines' direction, "events": the trend line events at its close}."""
+            got = structure.trend_lines(list(zip(range(len(c)), o, h, lo, c)), near_atr=st["near_atr"], max_age=st["max_age"],
+                                        retest_bars=st["retest_bars"], **kw)
+            out = [{"dir": d, "events": []} for d in got["direction"]]
+            for e in got["events"]:
+                out[e["i"]]["events"].append(e)
+            return out
+        return "trendline", int(st["max_age"]), lines
     raise KeyError(block)
 
 
-LIB_CHECKS = ("macd_level", "supertrend_side", "adx_level", "bands_side", "price_vs_sma", "macd_cross", "supertrend_flip", "bands_break")
-LIB_TF = {"macd_level": "1h", "adx_level": "1h", "macd_cross": "1h"}
+TREND_LINE = ("trend_line", "trend_line_side")
+LIB_CHECKS = ("macd_level", "supertrend_side", "adx_level", "bands_side", "price_vs_sma", "macd_cross", "supertrend_flip", "bands_break",
+              *TREND_LINE)
+LIB_TF = {"macd_level": "1h", "adx_level": "1h", "macd_cross": "1h", "trend_line_side": "1h"}
 
 
 def lib_uses(ir: dict) -> list[tuple[int, int, str]]:
@@ -1004,7 +1021,9 @@ def _lib_state(block: str, c, v) -> int:
 def b_lib_start(D: Day, s: dict) -> bool:
     """Library starts (owner 24 Dec 2026): the MACD line crosses its signal, Supertrend flips, a candle closes outside a
     Bollinger band. The side the line moves to is the direction (bands with fade: the other way). cross_up / cross_down:
-    one side only; above / below: the first close on that side (no move needed). Checked like the EMA steps."""
+    one side only; above / below: the first close on that side (no move needed). Checked like the EMA steps.
+    trend_line (owner 24 Dec 2026): the chosen trend line event (break, retest, bounce) at that candle's close; its side is
+    the direction, `line` = the line's price there, `swing` = the far end of the move, both for a stop."""
     p = s.get("params") or {}
     blk, cond = s["block"], p.get("condition", "cross_with_direction")
     tf = TF_MIN[p.get("tf") or LIB_TF.get(blk, "15m")]
@@ -1019,6 +1038,19 @@ def b_lib_start(D: Day, s: dict) -> bool:
     for at_ in checks:
         j = _closed_row(rows, None, at_, tf)
         if j is None or j < 1 or rows[j][2] is None or rows[j - 1][2] is None:
+            continue
+        if blk == "trend_line":
+            if checks != [D.t] and rows[j][0] != at_ - tf * MIN:
+                continue  # that candle is missing: the event of an older one is not told twice
+            for e in rows[j][2]["events"]:
+                if e["kind"] != p.get("what", "break") or (D.dir is not None and D.ir.get("direction_from") != s["id"] and e["side"] != D.dir):
+                    continue
+                if not D.set_dir(s, e["side"]):
+                    continue
+                D.out[s["id"]] = {"direction": e["side"], "candle": rows[j][1], "line": e["price"], "swing": e["swing"]}
+                if checks != [D.t]:
+                    D.signal, D.signal_tf, D.t = rows[j][1], tf, at_
+                return True
             continue
         s0, s1 = _lib_state(blk, rows[j - 1][1], rows[j - 1][2]), _lib_state(blk, rows[j][1], rows[j][2])
         moved = s1 != 0 and s1 != s0
@@ -1053,7 +1085,7 @@ def _lib_day(D: Day, block: str, p: dict, tf: int) -> list:
     """The tf candles from 5 days before the day to 2 days after with a library indicator (lib_rows), once per day."""
     hours = hours_of(D.ir)
     mark, n, calc = _lib(block, p)
-    k = ("lib", block, tf, tuple(sorted((x, str(v)) for x, v in p.items() if x not in ("side", "level"))), hours)
+    k = ("lib", block, tf, tuple(sorted((x, str(v)) for x, v in p.items() if x not in ("side", "level", "what"))), hours)
     if k not in D.cache:
         day0 = D.at("00:00")
         rows = lib_rows(D.f, day0 - 5 * DAY_MS, day0 + 2 * DAY_MS, tf, D.tz, hours, mark, n, calc)
@@ -1099,6 +1131,12 @@ def c_bands_side(D: Day, p: dict) -> bool:
 def c_price_vs_sma(D: Day, p: dict) -> bool:
     v = _lib_value(D, "price_vs_sma", p)
     return v is not None and _side(v[0], v[1]) == _want(p["side"], D.dir)
+
+
+def c_trend_line_side(D: Day, p: dict) -> bool:
+    """Price is above a rising (or flat) trend line under the lows, or below a falling one over the highs."""
+    v = _lib_value(D, "trend_line_side", p)
+    return v is not None and v[1]["dir"] == _want(p["side"], D.dir)
 
 
 def _closed_row(rows: list, idx: dict, at: int, tf: int) -> int | None:
@@ -1198,7 +1236,7 @@ def c_price_vs_level(D: Day, p: dict) -> bool:
 ONLY_IF = {"price_vs_ema": c_price_vs_ema, "ema_pair": c_ema_pair, "price_between_emas": c_price_between_emas, "rsi_level": c_rsi_level, "expiry_day": c_expiry_day,
            "atr_level": c_atr_level, "time_between": c_time_between, "price_vs_level": c_price_vs_level,
            "macd_level": c_macd_level, "supertrend_side": c_supertrend_side, "adx_level": c_adx_level, "bands_side": c_bands_side,
-           "price_vs_sma": c_price_vs_sma}
+           "price_vs_sma": c_price_vs_sma, "trend_line_side": c_trend_line_side}
 
 
 def candle_colour(D: Day, p: dict) -> bool:
@@ -1292,7 +1330,7 @@ def fixed_legs(ir: dict) -> bool:
 
 SETUP = {"ema_cross": b_ema_cross, "at_time": b_at_time, "candle_pair": b_candle_pair, "box": b_box, "marks": b_marks, "trend": b_trend, "pullback": b_pullback, "candle": b_candle, "break": b_break, "sweep": b_sweep,
          "structure_shift": b_structure_shift, "fvg": b_fvg, "ema": b_ema, "rsi": b_rsi,
-         "macd_cross": b_lib_start, "supertrend_flip": b_lib_start, "bands_break": b_lib_start}
+         "macd_cross": b_lib_start, "supertrend_flip": b_lib_start, "bands_break": b_lib_start, "trend_line": b_lib_start}
 MANAGE = {"breakeven", "half_off", "trail_atr", "trail_swing"}
 EXITS = {"time_exit", "time_in_trade", "signal_flip"}  # Step 4 "When to exit" (owner 21 Dec 2026)
 
@@ -1360,8 +1398,8 @@ def trade(D: Day) -> dict | None:
     at_ = st_["at"]
     if at_ == "signal_candle":
         stop = None if sig is None else (sig[2] if sg == 1 else sig[1])
-    elif at_ == "swing":
-        stop = next((o["swing"] for o in reversed(list(D.out.values())) if o.get("swing") is not None), None)
+    elif at_ in ("swing", "line"):  # line: the trend line's price at the start
+        stop = next((o[at_] for o in reversed(list(D.out.values())) if o.get(at_) is not None), None)
     elif at_ == "points":
         stop = px - sg * float(st_["points"])
     elif at_ == "atr":
@@ -1444,7 +1482,7 @@ def trade(D: Day) -> dict | None:
             "skipped": False}
 
 
-EVENT_BLOCKS = ("candle", "break", "sweep", "structure_shift", "fvg", "ema", "candle_pair", "rsi")
+EVENT_BLOCKS = ("candle", "break", "sweep", "structure_shift", "fvg", "ema", "candle_pair", "rsi", "trend_line")
 
 
 def on_tf(ir: dict, tf: str) -> dict:
@@ -1932,6 +1970,11 @@ def _ind_words(D: Day, b: dict, at: int) -> str | None:
             return f"MACD {v[0]:,.2f} {_rel(v[0], v[1])} its signal {v[1]:,.2f}"
         if blk in ("supertrend_side", "supertrend_flip"):
             return f"Supertrend {'up' if v[1] == 1 else 'down'}, its line at {_n(v[0])}"
+        if blk == "trend_line_side":
+            return f"close {_n(c)}, " + {1: "above a trend line under the lows", -1: "below a trend line over the highs"}.get(v["dir"], "no trend line to one side")
+        if blk == "trend_line":
+            e = next((x for x in v["events"] if x["kind"] == p.get("what", "break")), None)
+            return None if e is None else f"close {_n(c)} {_rel(c, e['price'])} the trend line {_n(e['price'])} ({e['touches']} touches)"
         if blk == "adx_level":
             return f"ADX {v[2]:.1f}"
         if blk in ("bands_side", "bands_break"):
