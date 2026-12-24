@@ -1067,6 +1067,264 @@
       "note": "Only if: expiry dates from the option libraries (config/option_rules.json, options/expiries.py). Markets with options only.",
       "short": "today {when} ({expiry})"
     },
+    "macd_cross": {
+      "role": "setup",
+      "kind": "event",
+      "label": "MACD crosses its signal",
+      "needs_window": false,
+      "words": "MACD: on {tf} candles the MACD line ({fast}, {slow}, {signal}) {condition} its signal line",
+      "params": {
+        "tf": {
+          "type": "timeframe",
+          "default": "1h"
+        },
+        "fast": {
+          "type": "int",
+          "min": 2,
+          "max": 200,
+          "default": 12,
+          "required": true,
+          "unit": "candles"
+        },
+        "slow": {
+          "type": "int",
+          "min": 3,
+          "max": 200,
+          "default": 26,
+          "required": true,
+          "unit": "candles"
+        },
+        "signal": {
+          "type": "int",
+          "min": 2,
+          "max": 100,
+          "default": 9,
+          "required": true,
+          "unit": "candles"
+        },
+        "condition": {
+          "type": "enum",
+          "values": [
+            "cross_with_direction",
+            "cross_up",
+            "cross_down",
+            "above",
+            "below"
+          ],
+          "default": "cross_with_direction",
+          "required": true,
+          "words": {
+            "cross_with_direction": "crosses, in the trade direction,",
+            "cross_up": "crosses up through",
+            "cross_down": "crosses down through",
+            "above": "is above",
+            "below": "is below"
+          },
+          "labels": {
+            "cross_with_direction": "crosses either way",
+            "cross_up": "crosses up",
+            "cross_down": "crosses down",
+            "above": "is above",
+            "below": "is below"
+          },
+          "plain": {
+            "cross_with_direction": {
+              "label": "crosses either way",
+              "sentence": "crosses",
+              "means": "up through the signal line = buy, down through it = sell"
+            },
+            "cross_up": {
+              "label": "crosses up",
+              "sentence": "crosses up through",
+              "means": "buy only, on the candle where the MACD line goes above its signal line"
+            },
+            "cross_down": {
+              "label": "crosses down",
+              "sentence": "crosses down through",
+              "means": "sell only, on the candle where the MACD line goes below its signal line"
+            },
+            "above": {
+              "label": "is above",
+              "sentence": "is above",
+              "means": "the first close of the day with the MACD line above its signal line (buy)"
+            },
+            "below": {
+              "label": "is below",
+              "sentence": "is below",
+              "means": "the first close of the day with the MACD line below its signal line (sell)"
+            }
+          }
+        }
+      },
+      "outputs": [
+        "direction",
+        "candle"
+      ],
+      "note": "Start: the Mark Library MACD (config/marks.json › macd) on the step's own candles; the side the line moves to is the direction.",
+      "short": "{tf} MACD {fast}/{slow}/{signal} {condition} signal"
+    },
+    "supertrend_flip": {
+      "role": "setup",
+      "kind": "event",
+      "label": "Supertrend flips",
+      "needs_window": false,
+      "words": "Supertrend: on {tf} candles Supertrend ({period}, {mult}) {condition}",
+      "params": {
+        "tf": {
+          "type": "timeframe",
+          "default": "15m"
+        },
+        "period": {
+          "type": "int",
+          "min": 2,
+          "max": 100,
+          "default": 10,
+          "required": true,
+          "unit": "candles"
+        },
+        "mult": {
+          "type": "number",
+          "min": 0.5,
+          "max": 10,
+          "default": 3,
+          "required": true
+        },
+        "condition": {
+          "type": "enum",
+          "values": [
+            "cross_with_direction",
+            "cross_up",
+            "cross_down",
+            "above",
+            "below"
+          ],
+          "default": "cross_with_direction",
+          "required": true,
+          "words": {
+            "cross_with_direction": "flips, in the trade direction",
+            "cross_up": "flips up",
+            "cross_down": "flips down",
+            "above": "points up",
+            "below": "points down"
+          },
+          "labels": {
+            "cross_with_direction": "flips either way",
+            "cross_up": "flips up",
+            "cross_down": "flips down",
+            "above": "points up",
+            "below": "points down"
+          },
+          "plain": {
+            "cross_with_direction": {
+              "label": "flips either way",
+              "sentence": "flips",
+              "means": "flips up = buy, flips down = sell"
+            },
+            "cross_up": {
+              "label": "flips up",
+              "sentence": "flips up",
+              "means": "buy only, on the candle where it turns up"
+            },
+            "cross_down": {
+              "label": "flips down",
+              "sentence": "flips down",
+              "means": "sell only, on the candle where it turns down"
+            },
+            "above": {
+              "label": "points up",
+              "sentence": "points up",
+              "means": "the first close of the day while it points up (buy)"
+            },
+            "below": {
+              "label": "points down",
+              "sentence": "points down",
+              "means": "the first close of the day while it points down (sell)"
+            }
+          }
+        }
+      },
+      "outputs": [
+        "direction",
+        "candle"
+      ],
+      "note": "Start: the Mark Library Supertrend (on the Wilder ATR) on the step's own candles; up = buy, down = sell.",
+      "short": "{tf} Supertrend {period}/{mult} {condition}"
+    },
+    "bands_break": {
+      "role": "setup",
+      "kind": "event",
+      "label": "Close outside a Bollinger band",
+      "needs_window": false,
+      "words": "Bollinger: a {tf} candle {condition} the Bollinger bands ({period}, {std}){fade?, against the move (fade it)}",
+      "params": {
+        "tf": {
+          "type": "timeframe",
+          "default": "15m"
+        },
+        "period": {
+          "type": "int",
+          "min": 2,
+          "max": 500,
+          "default": 20,
+          "required": true,
+          "unit": "candles"
+        },
+        "std": {
+          "type": "number",
+          "min": 0.5,
+          "max": 5,
+          "default": 2,
+          "required": true
+        },
+        "condition": {
+          "type": "enum",
+          "values": [
+            "cross_with_direction",
+            "cross_up",
+            "cross_down"
+          ],
+          "default": "cross_with_direction",
+          "required": true,
+          "words": {
+            "cross_with_direction": "closes outside, in the trade direction,",
+            "cross_up": "closes above the upper band of",
+            "cross_down": "closes below the lower band of"
+          },
+          "labels": {
+            "cross_with_direction": "closes outside",
+            "cross_up": "closes above the upper",
+            "cross_down": "closes below the lower"
+          },
+          "plain": {
+            "cross_with_direction": {
+              "label": "closes outside",
+              "sentence": "closes outside",
+              "means": "above the upper band = buy, below the lower band = sell"
+            },
+            "cross_up": {
+              "label": "closes above the upper",
+              "sentence": "closes above the upper band of",
+              "means": "only the first close above the upper band"
+            },
+            "cross_down": {
+              "label": "closes below the lower",
+              "sentence": "closes below the lower band of",
+              "means": "only the first close below the lower band"
+            }
+          }
+        },
+        "fade": {
+          "type": "bool",
+          "default": false
+        }
+      },
+      "outputs": [
+        "direction",
+        "candle"
+      ],
+      "note": "Start: the Mark Library Bollinger bands on the step's own candles; the first close outside a band. fade: trade back the other way.",
+      "short": "{tf} candle {condition} the bands {period}/{std}"
+    },
     "macd_level": {
       "role": "only_if",
       "one_side": {

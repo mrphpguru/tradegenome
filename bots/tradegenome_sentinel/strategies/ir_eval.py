@@ -195,16 +195,16 @@ def lib_rows(f: dict, keep_from: int, until: int, tf: int, tz: ZoneInfo, hours: 
 def _lib(block: str, p: dict) -> tuple[str, int, object]:
     """(mark, warm-up period, calc) of a library-indicator check: the one calculator in marks/indicators."""
     from bots.tradegenome_sentinel.marks import indicators as I
-    if block == "macd_level":
+    if block in ("macd_level", "macd_cross"):
         f, s_, g = int(p.get("fast", 12)), int(p.get("slow", 26)), int(p.get("signal", 9))
         return "macd", max(f, s_), lambda h, lo, c: I.macd(c, f, s_, g)
-    if block == "supertrend_side":
+    if block in ("supertrend_side", "supertrend_flip"):
         n, m = int(p.get("period", 10)), float(p.get("mult", 3))
         return "supertrend", n, lambda h, lo, c: I.supertrend(h, lo, c, n, m)
     if block == "adx_level":
         n = int(p.get("period", 14))
         return "adx", n, lambda h, lo, c: I.adx(h, lo, c, n)
-    if block == "bands_side":
+    if block in ("bands_side", "bands_break"):
         n, k = int(p.get("period", 20)), float(p.get("std", 2))
         return "bands", n, lambda h, lo, c: I.bollinger(c, n, k)
     if block == "price_vs_sma":
@@ -213,8 +213,8 @@ def _lib(block: str, p: dict) -> tuple[str, int, object]:
     raise KeyError(block)
 
 
-LIB_CHECKS = ("macd_level", "supertrend_side", "adx_level", "bands_side", "price_vs_sma")
-LIB_TF = {"macd_level": "1h", "adx_level": "1h"}
+LIB_CHECKS = ("macd_level", "supertrend_side", "adx_level", "bands_side", "price_vs_sma", "macd_cross", "supertrend_flip", "bands_break")
+LIB_TF = {"macd_level": "1h", "adx_level": "1h", "macd_cross": "1h"}
 
 
 def lib_uses(ir: dict) -> list[tuple[int, int, str]]:
@@ -992,6 +992,60 @@ def b_rsi(D: Day, s: dict) -> bool:
     return False
 
 
+def _lib_state(block: str, c, v) -> int:
+    """+1 / -1 / 0: which side a library start's line is on at one candle (MACD over its signal, Supertrend up, a close
+    above the upper / below the lower band)."""
+    if v is None:
+        return 0
+    if block == "macd_cross":
+        return (v[0] > v[1]) - (v[0] < v[1])
+    if block == "supertrend_flip":
+        return int(v[1])
+    x = float(c[3])
+    return 1 if x > v[2] else (-1 if x < v[0] else 0)
+
+
+def b_lib_start(D: Day, s: dict) -> bool:
+    """Library starts (owner 24 Dec 2026): the MACD line crosses its signal, Supertrend flips, a candle closes outside a
+    Bollinger band. The side the line moves to is the direction (bands with fade: the other way). cross_up / cross_down:
+    one side only; above / below: the first close on that side (no move needed). Checked like the EMA steps."""
+    p = s.get("params") or {}
+    blk, cond = s["block"], p.get("condition", "cross_with_direction")
+    tf = TF_MIN[p.get("tf") or LIB_TF.get(blk, "15m")]
+    if s.get("window") or s.get("within_bars"):
+        lo, hi = D.window(s, tf)
+        if D.t is not None and not s.get("window"):
+            lo = D.t
+        checks = [t + tf * MIN for t in grid(lo, hi, tf, D.tz)]
+    else:
+        checks = [D.t] if D.t else []
+    rows = _lib_day(D, blk, p, tf)
+    for at_ in checks:
+        j = _closed_row(rows, None, at_, tf)
+        if j is None or j < 1 or rows[j][2] is None or rows[j - 1][2] is None:
+            continue
+        s0, s1 = _lib_state(blk, rows[j - 1][1], rows[j - 1][2]), _lib_state(blk, rows[j][1], rows[j][2])
+        moved = s1 != 0 and s1 != s0
+        if cond in ("above", "below"):
+            ok, rel = s1 == (1 if cond == "above" else -1), s1
+        else:
+            ok, rel = moved and ({"cross_up": 1, "cross_down": -1}.get(cond, s1) == s1), s1
+        if not ok:
+            continue
+        if p.get("fade"):
+            rel = -rel
+        if D.dir is not None and D.ir.get("direction_from") != s["id"] and rel != D.dir:
+            continue
+        if not D.set_dir(s, rel) and cond not in ("above", "below"):
+            continue
+        c = rows[j][1]
+        D.out[s["id"]] = {"direction": rel, "candle": c}
+        if checks != [D.t]:
+            D.signal, D.signal_tf, D.t = c, tf, at_
+        return True
+    return False
+
+
 # ---- only if (Step 3 plan, owner 21 Dec 2026) ----------------------------------------------------------------------------
 # Each check reads the last candle of its own timeframe that closed by the moment the start fired (D.t). All must hold;
 # otherwise run_day waits for the next start that day.
@@ -1241,7 +1295,8 @@ def fixed_legs(ir: dict) -> bool:
 
 
 SETUP = {"ema_cross": b_ema_cross, "at_time": b_at_time, "candle_pair": b_candle_pair, "box": b_box, "marks": b_marks, "trend": b_trend, "pullback": b_pullback, "candle": b_candle, "break": b_break, "sweep": b_sweep,
-         "structure_shift": b_structure_shift, "fvg": b_fvg, "ema": b_ema, "rsi": b_rsi}
+         "structure_shift": b_structure_shift, "fvg": b_fvg, "ema": b_ema, "rsi": b_rsi,
+         "macd_cross": b_lib_start, "supertrend_flip": b_lib_start, "bands_break": b_lib_start}
 MANAGE = {"breakeven", "half_off", "trail_atr", "trail_swing"}
 EXITS = {"time_exit", "time_in_trade", "signal_flip"}  # Step 4 "When to exit" (owner 21 Dec 2026)
 

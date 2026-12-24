@@ -85,3 +85,4 @@ expiry time come from trading_calendar per date (23:30 / 23:55); "close options 
 - 24 Dec (owner "Yes"): same-rule card on NSE + MCX too (list from market_packs, grows by itself; MCX = copy for the contract size); never-true (IrClashes) warning on every market; story says one-sided Only-if checks hold for buys and sells alike.
 - 24 Dec: Mark Library indicators ATR (Wilder), SMA, VWAP, MACD, Bollinger, Supertrend, ADX built (Python + Laravel MarkMath, cross-language test); builder ATR = library Wilder ATR, rule engine 6; old Lab IndicatorEngine delegates. Builder blocks for the new indicators next.
 - 24 Dec: builder checks MACD / Supertrend / ADX / Bollinger / SMA built (vocabulary + ir_eval.lib_rows, all library maths). VWAP check waits for volume in the test minutes.
+- 24 Dec: library starts macd_cross / supertrend_flip / bands_break (fade) built (ir_eval.b_lib_start, StrategyBuilder::LIBRARY_STARTS, IrRenderer::plainStart).

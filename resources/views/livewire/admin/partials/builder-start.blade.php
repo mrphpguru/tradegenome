@@ -79,7 +79,7 @@
             <button type="button" class="tg-st-tile" aria-pressed="{{ $startIs === 'time' ? 'true' : 'false' }}" wire:click="startKind('time')"
                 @if ($startIs === 'custom') wire:confirm="Your steps are replaced by one start at a time. Go on?" @endif><b>At a time</b>@if ($crypto){{ '08:00 '.str_replace('_', ' ', substr((string) strrchr('/'.($ir['tz'] ?? 'UTC'), '/'), 1)).\App\Domain\MarketData\Sessions\SessionCatalog::inIst('08:00', null, $ir['tz'] ?? 'UTC') }}, every chosen day @else{{ ($ir['tz'] ?? '') === 'Asia/Kolkata' ? \App\Livewire\Admin\StrategyBuilder::firstClock($ir['market'] ?? null) : '08:00' }}, every chosen day @endif</button>
             <button type="button" class="tg-st-tile" aria-pressed="{{ $startIs === 'indicator' ? 'true' : 'false' }}" wire:click="startKind('indicator')"
-                @if ($startIs === 'custom') wire:confirm="Your steps are replaced by one indicator start. Go on?" @endif><b>Indicator</b>{{ $crypto ? 'Price meets a line: the average price (EMA) or RSI' : 'EMA cross, RSI cross' }}</button>
+                @if ($startIs === 'custom') wire:confirm="Your steps are replaced by one indicator start. Go on?" @endif><b>Indicator</b>{{ $crypto ? 'Price meets a line (EMA, RSI), or MACD, Supertrend, Bollinger bands' : 'EMA, RSI, MACD, Supertrend, Bollinger' }}</button>
             <button type="button" class="tg-st-tile" disabled><b>Price action</b>Opening range, previous day · soon</button>
             @unless ($crypto)<button type="button" class="tg-st-tile" disabled><b>Options &amp; VIX</b>VIX, IV, PCR, OI · soon</button>@endunless
         </div>
@@ -121,7 +121,8 @@
             @endphp
             @php
                 $lineBox = '<label class="sr-only" for="st-ind">Line</label><select id="st-ind" class="tg-st-pill" x-on:change="$wire.startKind($event.target.value)">'
-                    .'<option value="ema"'.($pair ? '' : ' selected').'>EMA</option><option value="ema_cross"'.($pair ? ' selected' : '').'>EMA crosses EMA</option><option value="rsi">RSI</option></select>';
+                    .'<option value="ema"'.($blk === 'ema' ? ' selected' : '').'>EMA</option><option value="ema_cross"'.($pair ? ' selected' : '').'>EMA crosses EMA</option><option value="rsi">RSI</option>'
+                    .collect($SB::LIBRARY_STARTS)->map(fn ($b) => '<option value="'.$b.'"'.($blk === $b ? ' selected' : '').'>'.e($blocks[$b]['label']).'</option>')->implode('').'</select>';
                 $tfBox = '<label class="sr-only" for="p-ir-setup-0-params-tf">Candles</label><select id="p-ir-setup-0-params-tf" class="tg-st-pill" wire:model.live="ir.setup.0.params.tf">'
                     .collect($tfw)->map(fn ($w, $tf) => '<option value="'.e($tf).'">'.e($w).'</option>')->implode('').'</select>';
                 $condBox = '<label class="sr-only" for="p-ir-setup-0-params-condition">What it does</label><select id="p-ir-setup-0-params-condition" class="tg-st-pill" wire:model.live="ir.setup.0.params.condition">'
@@ -130,7 +131,20 @@
                 $num = fn (string $k, string $label, int $min) => '<label class="sr-only" for="p-ir-setup-0-params-'.$k.'">'.$label.'</label><input id="p-ir-setup-0-params-'.$k.'" type="number" min="'.$min.'" max="1000" class="tg-st-pill tg-st-num" wire:model.live.blur="ir.setup.0.params.'.$k.'">';
             @endphp
             <div class="tg-st-line">
-                @if ($pair)
+                @if (in_array($blk, $SB::LIBRARY_STARTS, true))
+                    {{-- library starts (owner 24 Dec 2026): MACD cross, Supertrend flip, close outside a Bollinger band --}}
+                    {!! $lineBox !!}<span>:</span>
+                    @foreach ($SB::sentence($blocks[$blk]) as $part)
+                        @if (isset($part['param']))
+                            @include('livewire.admin.partials.builder-pill', ['path' => 'ir.setup.0.params.'.$part['param'], 'spec' => $blocks[$blk]['params'][$part['param']], 'only' => null])
+                        @else
+                            <span>{{ $part['text'] }}</span>
+                        @endif
+                    @endforeach
+                    @if ($blk === 'bands_break')
+                        <label class="tg-st-pill"><input type="checkbox" wire:model.live="ir.setup.0.params.fade" class="tg-check"> trade against the move (fade it)</label>
+                    @endif
+                @elseif ($pair)
                     {!! $lineBox !!}<span>: when the EMA</span>{!! $num('fast', 'Fast EMA', 2) !!}{!! $condBox !!}<span>the EMA</span>{!! $num('slow', 'Slow EMA', 3) !!}<span>on</span>{!! $tfBox !!}<span>candles</span>
                 @else
                     <span>When a</span>{!! $tfBox !!}<span>candle</span>{!! $condBox !!}<span>the</span>{!! $lineBox !!}<span>of the last</span>{!! $num('period', 'Candles', 2) !!}<span>candles</span>
@@ -147,6 +161,7 @@
                 <select id="st-ind" class="tg-st-pill" x-on:change="$wire.startKind($event.target.value)">
                     <option value="ema" @selected($st['block'] === 'ema')>EMA</option>
                     <option value="rsi" @selected($st['block'] === 'rsi')>RSI</option>
+                    @foreach ($SB::LIBRARY_STARTS as $lb)<option value="{{ $lb }}" @selected($st['block'] === $lb)>{{ $blocks[$lb]['label'] }}</option>@endforeach
                 </select>
                 @foreach ($SB::sentence($def) as $k => $part)
                     @if (isset($part['param']))

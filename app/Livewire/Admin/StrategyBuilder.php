@@ -918,6 +918,11 @@ class StrategyBuilder extends Component
         }
     }
 
+    /** Library starts with their own sentence (owner 24 Dec 2026: MACD cross, Supertrend flip, close outside a band). */
+    public const LIBRARY_STARTS = ['macd_cross', 'supertrend_flip', 'bands_break'];
+
+    public const INDICATOR_STARTS = ['ema', 'rsi', 'ema_cross', 'macd_cross', 'supertrend_flip', 'bands_break'];
+
     /**
      * The Start of mockup 120: 'time' (at a clock time), 'indicator' (an EMA or RSI cross), else 'custom' (steps made on
      * the rule page or read from a video, shown as words and kept).
@@ -932,7 +937,7 @@ class StrategyBuilder extends Component
 
         return match (true) {
             $s['block'] === 'at_time' && isset($s['window']['from']) && (int) ($s['params']['after_min'] ?? 0) === 0 => 'time',
-            $s['block'] === 'ema_cross' => 'indicator',
+            in_array($s['block'], ['ema_cross', ...self::LIBRARY_STARTS], true) => 'indicator',
             in_array($s['block'], ['ema', 'rsi'], true) && empty($s['params']['patterns']) && empty($s['params']['min_away_atr']) && empty($s['params']['cross_bars']) => 'indicator',
             default => 'custom',
         };
@@ -965,11 +970,11 @@ class StrategyBuilder extends Component
                 'params' => ['after_min' => 0, 'tf' => in_array($tf, ['1m', '3m', '5m', '15m'], true) ? $tf : '5m']]];
             $this->ir['direction_from'] = null;
             $this->ir['entry'] = ['block' => 'order', 'params' => ['type' => 'close']];  // a clock start has no signal candle to break
-        } elseif ($kind === 'indicator' || in_array($kind, ['ema', 'rsi', 'ema_cross'], true)) {
-            $block = in_array($kind, ['rsi', 'ema_cross'], true) ? $kind : 'ema';
+        } elseif ($kind === 'indicator' || in_array($kind, self::INDICATOR_STARTS, true)) {
+            $block = in_array($kind, self::INDICATOR_STARTS, true) ? $kind : 'ema';
             $params = $this->defaults($vocabulary->block($block));
-            $params['tf'] = $tf;
-            if ($block !== 'ema_cross') {
+            $params['tf'] = in_array($block, self::LIBRARY_STARTS, true) ? ($params['tf'] ?? $tf) : $tf;
+            if (in_array($block, ['ema', 'rsi'], true)) {
                 $params += ['period' => 20];
             }
             $params['condition'] = 'cross_with_direction';

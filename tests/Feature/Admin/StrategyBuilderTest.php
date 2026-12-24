@@ -160,6 +160,24 @@ class StrategyBuilderTest extends TestCase
         $this->assertContains('ways[0].all[0].block: this market has no options, so it has no expiry day', app(IrValidator::class)->validate($gold->get('ir')));
     }
 
+    public function test_the_library_starts_macd_cross_supertrend_flip_and_bollinger_close(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'crypto')->call('startBuilding')
+            ->call('startKind', 'macd_cross')->assertSet('ir.setup.0.block', 'macd_cross')->assertSet('ir.setup.0.params.tf', '1h')->assertSet('ir.direction_from', 's')
+            ->assertSee('Start the trade</b> when on 1-hour candles the MACD line (12, 26, 9) crosses its signal line: up to buy, down to sell.', false)
+            ->assertSee('up through the signal line = buy, down through it = sell')
+            ->call('startKind', 'supertrend_flip')->assertSee('on 15-minute candles Supertrend (10, 3) flips: up to buy, down to sell', false)
+            ->call('startKind', 'bands_break')->assertSee('a 15-minute candle closes outside the Bollinger bands (20, 2): up to buy, down to sell', false)
+            ->set('ir.setup.0.params.fade', true)->assertSee('up to sell, down to buy (against the move)', false);
+        $this->assertSame('indicator', StrategyBuilder::startOf($b->get('ir')));
+        $this->assertSame([], app(IrValidator::class)->validate(array_replace($b->get('ir'), [
+            'entry' => ['block' => 'order', 'params' => ['type' => 'close']], 'stop' => ['block' => 'stop', 'params' => ['at' => 'points', 'points' => 5]],
+            'target' => ['block' => 'target', 'params' => ['kind' => 'r', 'r' => 2]]])));
+        Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'nse')->call('startBuilding')->call('toRule')
+            ->call('startKind', 'supertrend_flip')->assertSet('ir.setup.0.block', 'supertrend_flip')->assertSee('Supertrend flips');
+    }
+
     public function test_the_library_indicator_checks_are_in_the_picker_and_read_in_the_story(): void
     {
         $owner = User::factory()->create(['is_super_admin' => true]);

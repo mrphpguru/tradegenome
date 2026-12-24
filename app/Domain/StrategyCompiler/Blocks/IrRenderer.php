@@ -199,6 +199,22 @@ final class IrRenderer
             return 'the EMA '.(int) ($p['fast'] ?? 9).' '.$plain.' the EMA '.(int) ($p['slow'] ?? 21).' on '
                 .($all['timeframe_words'][$p['tf'] ?? '15m'] ?? ($p['tf'] ?? '15m')).' candles'.($c === 'cross_with_direction' ? ': up to buy, down to sell' : '');
         }
+        if (in_array($st['block'] ?? null, ['macd_cross', 'supertrend_flip', 'bands_break'], true)) {  // library starts (24 Dec 2026)
+            $b = $all['blocks'][$st['block']];
+            $p = $st['params'] ?? [];
+            $c = $p['condition'] ?? 'cross_with_direction';
+            $said = $b['params']['condition']['plain'][$c]['sentence'] ?? $c;
+            $tfw = $all['timeframe_words'][$p['tf'] ?? $b['params']['tf']['default']] ?? ($p['tf'] ?? '');
+            $num = fn (string $k) => rtrim(rtrim(number_format((float) ($p[$k] ?? $b['params'][$k]['default']), 2, '.', ''), '0'), '.');
+            $way = $c === 'cross_with_direction' ? (! empty($p['fade']) ? ': up to sell, down to buy (against the move)' : ': up to buy, down to sell')
+                : (! empty($p['fade']) ? ', trading against the move' : '');
+
+            return match ($st['block']) {
+                'macd_cross' => 'on '.$tfw.' candles the MACD line ('.$num('fast').', '.$num('slow').', '.$num('signal').') '.$said.' its signal line',
+                'supertrend_flip' => 'on '.$tfw.' candles Supertrend ('.$num('period').', '.$num('mult').') '.$said,
+                default => 'a '.$tfw.' candle '.$said.' the Bollinger bands ('.$num('period').', '.$num('std').')',
+            }.$way;
+        }
         if (($st['block'] ?? null) !== 'ema') {
             return null;
         }

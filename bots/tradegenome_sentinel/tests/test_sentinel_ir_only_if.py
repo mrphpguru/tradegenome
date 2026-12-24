@@ -219,3 +219,29 @@ def test_library_indicator_checks_macd_supertrend_adx_bands_and_sma():
     assert trades("price_vs_sma", tf="15m", period=50, side="above") == 1
     assert trades("price_vs_sma", tf="15m", period=50, side="below") == 0
     assert ir_eval.warm_days(_straddle(only_if=[{"block": "adx_level", "params": {"tf": "1h", "period": 14, "side": "above", "level": 25}}])) >= 20
+
+
+def test_library_starts_macd_cross_supertrend_flip_and_a_close_outside_the_bands():
+    """Owner 24 Dec 2026 (next plan step 2): MACD crosses its signal, Supertrend flips, a close outside a Bollinger band;
+    the side the line moves to is the direction (bands with fade: the other way)."""
+    import math
+    f = _minutes(lambda k: 26000.0 + 40 * math.sin(k / 30.0), lead_weekdays=25)  # waves: lines cross back and forth
+    def first(block, **p):
+        ir = {"ir_version": 1, "vocabulary_version": 1, "key": "t", "name": "T", "market": "nifty", "tf": "15m", "tz": "Asia/Kolkata",
+              "days": ["mon", "tue", "wed", "thu", "fri"], "max_trades_per_day": 1, "side": "both", "direction_from": "s",
+              "setup": [{"id": "s", "block": block, "window": {"from": "09:30", "to": "15:00"}, "params": p}],
+              "entry": {"block": "order", "params": {"type": "close"}}, "stop": {"block": "stop", "params": {"at": "points", "points": 20}},
+              "target": {"block": "target", "params": {"kind": "r", "r": 1}}}
+        assert ir_eval.coverage(ir) == []
+        return ir_eval.run_day(f, DAY, ir)
+    for block, p in (("macd_cross", {"tf": "15m", "fast": 12, "slow": 26, "signal": 9}), ("supertrend_flip", {"tf": "15m", "period": 10, "mult": 1}),
+                     ("bands_break", {"tf": "15m", "period": 20, "std": 1})):
+        got = first(block, condition="cross_with_direction", **p)
+        assert len(got) == 1, block
+        up = first(block, condition="cross_up", **p)
+        assert up and all(t["side"] == "long" for t in up), block
+        dn = first(block, condition="cross_down", **p)
+        assert dn and all(t["side"] == "short" for t in dn), block
+    a = first("bands_break", condition="cross_up", tf="15m", period=20, std=1)
+    b = first("bands_break", condition="cross_up", tf="15m", period=20, std=1, fade=True)
+    assert a and b and a[0]["side"] == "long" and b[0]["side"] == "short"  # fade: the other way
