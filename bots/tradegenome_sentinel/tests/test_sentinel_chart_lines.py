@@ -68,6 +68,23 @@ def test_the_stored_lines_are_the_librarys_and_carry_when_they_were_known(minute
         assert all(k - ms >= (st["swing"] + 1) * 15 * MIN for ms, _, k in a["touches"])  # a swing counts only once confirmed
 
 
+def test_minutes_read_in_pieces_give_the_candles_of_the_whole_span(minutes, monkeypatch):
+    """The first fill reads most of a year: a few days in memory at a time, and not one candle or line differs."""
+    holes = {t: v for t, v in minutes.items() if not START + 9 * DAY < t < START + 12 * DAY and t % 7_200_000 > 3 * MIN}  # days and minutes missing
+    spans = {5: (START + 3 * DAY + 7 * MIN, START + 31 * DAY + 5 * MIN), 60: (START - DAY, START + 30 * DAY + 60 * MIN), 240: (START + DAY + 90 * MIN, START + 40 * DAY)}
+    asked = []
+
+    def load(market, lo, hi):
+        asked.append((lo, hi))
+        return {t: v for t, v in holes.items() if lo <= t < hi}
+    monkeypatch.setattr(lines_job, "CHUNK_DAYS", 4)
+    got = lines_job.candles_of(load, "xau", spans)
+    for tf_min, (lo, hi) in spans.items():
+        assert got[tf_min] == lines_job.candles({t: v for t, v in holes.items() if lo <= t < hi}, tf_min) and len(got[tf_min]) > 100
+    assert max(hi - lo for lo, hi in asked) == 4 * DAY and all(a[1] == b[0] for a, b in zip(asked, asked[1:]))
+    assert lines_job.candles_of(lambda *a: {}, "xau", spans) == {5: [], 60: [], 240: []}
+
+
 def test_a_chart_only_reads_the_file(job):
     assert "error" in lines_job.read("xau", "15m", 0, 1)
     job(START + 32 * DAY + 30_000, {})
