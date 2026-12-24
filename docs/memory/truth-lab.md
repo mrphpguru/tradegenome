@@ -29,3 +29,4 @@ paper and replay (doc 111, mockup 111). "I do not want to go any legal issue so 
 signal needs the owner's explicit decision.
 - 11 Dec 2026 (owner): Indian lag = 30 days, and every public Indian item shows a tag "shown 30 days late (SEBI rule)" + newest bar date.
 - Laravel public section BUILT 11 Dec (doc 111 §9): `/lab`, `app/Domain/PublicLab` (NOT `app/Livewire/Lab`, which is the old admin Strategy Lab), route names `publiclab.*`. Owner wants short pages: drawers / pop-ups, minimum scroll. Contract v2 (verdict, random %, grids, versions) still to add on the publisher side.
+- 24 Dec 2026: builder rules are private by default on the lab. publish.build publishes an ir rule only if its export has a request_id (a visitor's request) or "public": true, and withdraw() deletes earlier files of private ones (rsync --delete-after then removes them from the server).

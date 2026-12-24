@@ -1058,3 +1058,30 @@ def test_a_verdict_without_a_random_comparison_still_reads():
     from bots.tradegenome_sentinel.strategies import bench
     code, basis = bench.verdict({"trades": 3, "net_r": 1.5}, {"net_r": 0.5}, None, None)
     assert code == "did_not_hold_up" and "no random comparison" in basis
+
+
+def test_builder_rules_stay_off_the_public_site_until_the_owner_marks_them_public(eng, tmp_path, monkeypatch):
+    """Owner 11 Dec 2026: nothing goes public without his "publish". A rule version exported from the builder (no visitor
+    request) is his own: the publisher leaves it out and removes any file it wrote before, so the next push
+    (rsync --delete-after) takes it off the server. A rule from a visitor's request, or one he marked public, stays."""
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    for sid in ("asked", "mine", "marked"):
+        _sheet(tmp_path, monkeypatch, sid)
+    exports = tmp_path / "exports"
+    exports.mkdir()
+    for vid, key, extra in ((11, "asked", {"request_id": 8}), (12, "mine", {}), (13, "marked", {"public": True})):
+        ir = {"key": key, "name": key.title(), "market": "xau", "tf": "15m"}
+        (exports / f"{key}.v{vid}.json").write_text(json.dumps({"version_id": vid, "ir": ir, **extra}))
+    entries = ir_eval.registry_entries(folder=exports)
+    assert {e["id"]: e["public"] for e in entries} == {"asked": True, "marked": True, "mine": False}
+    out = tmp_path / "pub"
+    for old in ("strategy/mine__xau.json", "replay/mine__xau__1.json", "sessions/mine__xau__2026-12-01.json", "gallery/mine__xau/gallery.json",
+                "strategy/mine-too__xau.json"):
+        (out / old).parent.mkdir(parents=True, exist_ok=True)
+        (out / old).write_text("{}")
+    res = publish.build(now_ms=START + 121 * DAY, out=out, cfg=CFG, conn=object(), answers=lambda *a: None,
+                        get_story=story, get_bars=bars, registry={"strategies": entries}, get_bias=lambda *a: {})
+    assert res["written"] == [] and sorted(x["id"] for x in res["refused"]) == ["asked", "marked"]  # reached the sheet check (none in this fixture)
+    assert not any(p.name.startswith("mine__") for p in out.rglob("*"))
+    assert (out / "strategy/mine-too__xau.json").exists()  # another strategy whose id only starts the same is untouched
+    assert all(s["id"] != "mine" for s in json.loads((out / "index.json").read_text())["strategies"])

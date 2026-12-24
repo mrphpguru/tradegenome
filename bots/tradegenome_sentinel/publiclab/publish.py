@@ -448,6 +448,9 @@ def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, c
     if registry is None:
         from bots.tradegenome_sentinel.strategies import bench as _bench
         registry = _bench.with_ir(tracker.registry())  # + the Laravel-approved rule versions (SB-3)
+    private = {st["id"] for st in registry["strategies"] if str(st.get("engine", "")).startswith("ir:") and not st.get("public")}
+    registry = {**registry, "strategies": [st for st in registry["strategies"] if st["id"] not in private]}
+    withdraw(out, private)
     answers = answers or _answer
     if conn is None:
         from bots.tradegenome_sentinel.store import db
@@ -600,6 +603,20 @@ def build(now_ms: int | None = None, out: Path = OUT, cfg: dict | None = None, c
         lessons = []
     _write(out, "index.json", {"kind": "index", "v": V, "published_ms": now_ms, "strategies": index, "concepts": lessons})
     return {"written": written, "refused": refused}
+
+
+def withdraw(out: Path, ids: set[str]) -> list[str]:
+    """Removes every public file of these strategies (their pages, replays, sessions, gallery, cover) from the folder the
+    server copy mirrors (deploy/public-site/push.sh: rsync --delete-after), so they leave the server at the next push."""
+    import shutil
+    gone = []
+    if not ids or not out.is_dir():
+        return gone
+    for p in sorted(out.rglob("*"), key=lambda q: -len(q.parts)):
+        if p.name.partition("__")[0] in ids and "__" in p.name and p.exists():
+            shutil.rmtree(p) if p.is_dir() else p.unlink()
+            gone.append(str(p.relative_to(out)))
+    return gone
 
 
 def index_row(st: dict, mk: str, m, doc: dict) -> dict:

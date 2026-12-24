@@ -1643,6 +1643,9 @@ def entry_of(e: dict) -> dict:
             "engine": f"ir:{e['version_id']}", "idea": (e.get("sheet") or {}).get("idea") or "",
             "source": {"title": src.get("title") or ir["name"], "by": src.get("creator"), "url": src.get("url")} if src.get("url") else None,
             "sheet": e.get("sheet"), "request_id": e.get("request_id"), "ir_hash": e.get("ir_hash"),
+            # public only when a visitor's request asked for it (the Truth Lab queue) or the owner marked it public; a
+            # builder rule is the owner's own and stays private (owner 11 Dec 2026: nothing public without his "publish")
+            "public": bool(e["public"]) if "public" in e else e.get("request_id") is not None,
             "history": [{"version": f"ir{e['version_id']}", "date": str(e.get("approved_at", ""))[:10],
                          "change": "Rules approved from the request's draft", "credit": f"Request #{e['request_id']}" if e.get("request_id") else None}],
             "markets": {mk: {"status": "testing", "request_id": e.get("request_id"), "bench": {"second": SECOND.get(mk)}}},
