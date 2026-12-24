@@ -163,6 +163,30 @@ def ema_rows(f: dict, keep_from: int, until: int, tf: int, period: int, tz: Zone
     return [(t, c, e) for (t, c), e in zip(bars, em) if t >= keep_from]
 
 
+def rsi_rows(f: dict, keep_from: int, until: int, tf: int, period: int, tz: ZoneInfo,
+             hours: str = "all") -> list[tuple[int, tuple, float | None]]:
+    """[(candle start, candle, RSI or None)]: the Mark Library RSI (marks/indicators.rsi, config/marks.json › rsi, owner
+    24 Dec 2026) on the same candles as the library EMA (hours), read back for its warm-up; None until warm."""
+    from bots.tradegenome_sentinel.marks import indicators
+    lo = keep_from - indicators.ema_lookback_days(tf, period, mark="rsi") * DAY_MS
+    st = _STORE
+    if st is not None and f is st.f and st.first is not None:
+        lo = max(lo, st.first - DAY_MS)
+    bars = [(t, c) for t in grid(lo, until, tf, tz) if (c := candle(f, t, tf)) and indicators.candle_kept(t, tf, hours)]
+    rs = indicators.rsi_warmed([c[3] for _, c in bars], period)
+    return [(t, c, r) for (t, c), r in zip(bars, rs) if t >= keep_from]
+
+
+def rsi_uses(ir: dict) -> list[tuple[int, int]]:
+    """(tf minutes, period) of every library RSI the rule reads: RSI steps and RSI-level checks."""
+    out = []
+    for b in list(ir.get("setup") or []) + list(ir.get("only_if") or []) + [x for w in ir.get("ways") or [] for x in w.get("all") or []]:
+        if b.get("block") in ("rsi", "rsi_level"):
+            p = b.get("params") or {}
+            out.append((TF_MIN.get(p.get("tf") or "1h", 60), int(p.get("period", 14))))
+    return out
+
+
 def ema_uses(ir: dict) -> list[tuple[int, int]]:
     """(tf minutes, period) of every library EMA the rule reads: EMA / EMA-cross steps and the EMA checks."""
     out = []
@@ -181,7 +205,8 @@ def warm_days(ir: dict) -> int:
     from bots.tradegenome_sentinel.marks import indicators
     from bots.tradegenome_sentinel.strategies import bench
     kind = "india" if market_of(ir) in bench.PRIVATE else "crypto"
-    return max([indicators.ema_settings()["min_lookback_days"]] + [indicators.ema_lookback_days(tf, n, kind) for tf, n in ema_uses(ir)])
+    return max([indicators.ema_settings()["min_lookback_days"]] + [indicators.ema_lookback_days(tf, n, kind) for tf, n in ema_uses(ir)]
+               + [indicators.ema_lookback_days(tf, n, kind, mark="rsi") for tf, n in rsi_uses(ir)])
 
 
 def short_history(st) -> list[dict]:
@@ -189,11 +214,13 @@ def short_history(st) -> list[dict]:
     so in words). from_start: those days are one run of days at the very start of the data (the warm-up), nothing later."""
     label = {v: k for k, v in TF_MIN.items()}
     out = []
-    for (tf, n), ds in sorted(getattr(st, "short_ema", {}).items()):
+    for k, ds in sorted(getattr(st, "short_ema", {}).items(), key=lambda kv: (len(kv[0]), kv[0])):
+        tf, n = k[0], k[1]
+        mark = k[2] if len(k) > 2 else "ema"  # ("rsi" keys carry the mark)
         ds = sorted(ds)
         run = [date.fromisoformat(d) for d in ds]
         together = all((b - a).days <= 3 for a, b in zip(run, run[1:]))  # a weekend inside the warm-up still counts as one run
-        out.append({"tf": label.get(tf, f"{tf}m"), "period": n, "days": len(ds), "first": ds[0], "last": ds[-1],
+        out.append({"mark": mark, "tf": label.get(tf, f"{tf}m"), "period": n, "days": len(ds), "first": ds[0], "last": ds[-1],
                     "from_start": together and ds[0] <= (getattr(st, "first_day", None) or ds[0])})
     return out
 
@@ -812,15 +839,16 @@ def b_at_time(D: Day, s: dict) -> bool:
 
 
 def _rsi_day(D: Day, tf: int, period: int) -> tuple[list, dict]:
-    """The day's tf candles with their Wilder RSI (Mark Library marks/indicators.rsi), 20 days of warm-up, once per day."""
-    k = ("rsi", tf, period)
+    """The tf candles from 5 days before the day to 2 days after with the library RSI (rsi_rows: warm-up and candle hours
+    from config/marks.json › rsi), made once per day and shared by the day's rules."""
+    hours = hours_of(D.ir)
+    k = ("rsi", tf, period, hours)
     if k not in D.cache:
-        from bots.tradegenome_sentinel.marks import indicators
         day0 = D.at("00:00")
-        bars = [(t, c) for t in grid(day0 - 20 * DAY_MS, day0 + 2 * DAY_MS, tf, D.tz) if (c := candle(D.f, t, tf))]
-        rs = indicators.rsi([c[3] for _, c in bars], period) if bars else []
-        rows = [(t, c, r) for (t, c), r in zip(bars, rs)]
+        rows = rsi_rows(D.f, day0 - 5 * DAY_MS, day0 + 2 * DAY_MS, tf, period, D.tz, hours)
         D.cache[k] = (rows, {t: i for i, (t, _, _) in enumerate(rows)})
+        if rows and _STORE is not None and any(r is None for t, _, r in rows if day0 <= t < day0 + DAY_MS):
+            _STORE.short_ema.setdefault((tf, period, "rsi"), set()).add(D.d.isoformat())  # the days with too little history
     return D.cache[k]
 
 

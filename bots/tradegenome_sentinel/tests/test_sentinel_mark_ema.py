@@ -205,3 +205,20 @@ def test_a_rule_tested_on_another_market_reads_that_markets_own_settings():
     assert ir_eval.on_market(ir, None) is ir and ir_eval.on_market(ir, "xau") is ir
     assert ir_eval.market_of(ir_eval.on_market(ir, "natgas")) == "natgas" and ir_eval.on_market(ir, "natgas")["market"] == "ng"
     assert ir_eval.market_of(ir_eval.on_market(ir, "btc")) == "btc" and ir["market"] == "xau"
+
+
+def test_rsi_is_the_library_rsi_end_to_end_warm_up_and_candles_like_the_ema():
+    from zoneinfo import ZoneInfo
+    from bots.tradegenome_sentinel.alerts import rsi5232
+    f = _crypto_minutes(20)
+    tz = ZoneInfo("UTC")
+    until = max(f) + 60_000
+    rows = ir_eval.rsi_rows(f, min(f), until, 15, 14, tz, "market")
+    warm = indicators.warm("rsi", 14)
+    assert warm == 140 and all(r is None for _, _, r in rows[:warm - 1]) and rows[warm - 1][2] is not None
+    assert all(indicators.candle_kept(t, 15, "market") for t, _, _ in rows)  # the chart's candles, as the EMA
+    every = ir_eval.rsi_rows(f, min(f), until, 15, 14, tz, "all")
+    assert len(every) > len(rows)  # weekend / daily-break candles are left out in market hours
+    assert rsi5232.rsi([1.0, 2.0, 1.5, 3.0]) == indicators.rsi([1.0, 2.0, 1.5, 3.0])  # RSI 52/32 = the same calculator
+    rule = _rule([{"id": "s", "block": "rsi", "params": {"tf": "1h", "period": 14, "condition": "cross_with_direction", "level": 52}}])
+    assert ir_eval.warm_days(rule) >= indicators.ema_lookback_days(60, 14, "crypto", mark="rsi")

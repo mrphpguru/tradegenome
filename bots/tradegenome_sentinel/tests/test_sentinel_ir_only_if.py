@@ -57,7 +57,7 @@ def test_a_price_and_ema_check_lets_the_09_20_start_through_only_on_the_right_si
 
 
 def test_rsi_level_and_fast_slow_ema_checks_read_their_own_timeframe():
-    f = _minutes(lambda k: 26000.0 + k)
+    f = _minutes(lambda k: 26000.0 + k, lead_weekdays=25)
     rsi_ok = _straddle(only_if=[{"block": "rsi_level", "params": {"tf": "1h", "period": 14, "side": "above", "level": 45}}])
     rsi_no = _straddle(only_if=[{"block": "rsi_level", "params": {"tf": "1h", "period": 14, "side": "below", "level": 45}}])
     pair = _straddle(only_if=[{"block": "ema_pair", "params": {"tf": "15m", "fast": 9, "side": "above", "slow": 21}}])
@@ -69,7 +69,7 @@ def test_the_expiry_day_check_needs_the_chains_expiry_list():
     ir = _straddle(only_if=[{"block": "expiry_day", "params": {"when": "day_before", "expiry": "week"}}])
     assert any("expiry_day" in x for x in ir_eval.coverage(ir, positions=False))
     assert ir_eval.coverage(ir, positions=True) == []
-    f = _minutes(lambda k: 26000.0)
+    f = _minutes(lambda k: 26000.0, lead_weekdays=10)
     lo = _ms(DAY, 0, 0)
     tue = lambda d: [date(2026, 12, 15), date(2026, 12, 22)]  # noqa: E731
     mon = lambda d: [date(2026, 12, 14), date(2026, 12, 21)]  # noqa: E731
@@ -82,7 +82,7 @@ def test_the_expiry_day_check_needs_the_chains_expiry_list():
 def test_the_rsi_step_starts_the_trade_on_the_cross_and_a_failed_check_waits_for_the_next_start():
     # falling until Monday 11:00, then rising: the 15M RSI crosses up through 50 once on Monday
     turn = 5 * 375 + 105
-    f = _minutes(lambda k: 26000.0 - k if k < turn else 26000.0 - turn + 2 * (k - turn))
+    f = _minutes(lambda k: 26000.0 - k if k < turn else 26000.0 - turn + 2 * (k - turn), lead_weekdays=10)
     rsi = {"id": "r", "block": "rsi", "window": {"from": "09:30", "to": "15:00"},
            "params": {"tf": "15m", "period": 14, "condition": "cross_up", "level": 50}}
     ir = _straddle(setup=[rsi])
@@ -148,8 +148,8 @@ def test_a_cool_down_after_a_stop_out_delays_the_next_start():
 
 def test_buy_if_and_sell_if_boxes_pick_the_direction_or_skip_the_start():
     """Owner 21 Dec 2026: "At 09:20, buy if RSI above 52, sell if RSI below 32. Neither? No trade." A chart trade (no legs)."""
-    up = _minutes(lambda k: 26000.0 + k)
-    flat = _minutes(lambda k: 26000.0 + (k % 2))
+    up = _minutes(lambda k: 26000.0 + k, lead_weekdays=10)
+    flat = _minutes(lambda k: 26000.0 + (k % 2), lead_weekdays=10)
     rule = {**_straddle(), "ir_version": 1, "side": "both"}
     rule.pop("position")
     rule["stop"] = {"block": "stop", "params": {"at": "points", "points": 50}}
@@ -158,7 +158,7 @@ def test_buy_if_and_sell_if_boxes_pick_the_direction_or_skip_the_start():
     rule["ways"] = [{"side": "long", "all": [rsi("above", 52)]}, {"side": "short", "all": [rsi("below", 32)]}]
     rows = ir_eval.run_day(up, DAY, rule)
     assert len(rows) == 1 and rows[0]["side"] == "long"
-    down = _minutes(lambda k: 26000.0 - k)
+    down = _minutes(lambda k: 26000.0 - k, lead_weekdays=10)
     assert ir_eval.run_day(down, DAY, rule)[0]["side"] == "short"
     assert ir_eval.run_day(flat, DAY, rule) == []  # neither: no trade
     # OR inside a side: a second Buy-if box that holds is enough

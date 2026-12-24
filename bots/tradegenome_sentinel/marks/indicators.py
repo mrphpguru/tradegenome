@@ -32,6 +32,25 @@ def ema_settings() -> dict:
     return marks.entry("ema")["settings"]
 
 
+def settings(mark: str) -> dict:
+    """A library indicator's settings (config/marks.json); a mark with feed 'ema' reads the EMA's candle settings (hours,
+    trading minutes, lookback limits) for anything it does not set itself."""
+    from bots.tradegenome_sentinel import marks
+    own = marks.entry(mark)["settings"]
+    return {**ema_settings(), **own} if own.get("feed") == "ema" else own
+
+
+def warm(mark: str, n: int) -> int:
+    """Candles of history before a value of this mark (period n) is used: warmup_periods × n."""
+    return int(settings(mark)["warmup_periods"]) * int(n)
+
+
+def rsi_warmed(closes: list[float], n: int) -> list[float | None]:
+    """rsi() with None until warm('rsi', n) candles have been seen: the value every rule uses."""
+    w = warm("rsi", n)
+    return [None if i < w - 1 else v for i, v in enumerate(rsi(closes, n))]
+
+
 def ema(values: list[float], n: int) -> list[float | None]:
     """One value per input: None before the n-th, then the EMA (alpha 2 / (n + 1)) seeded by the mean of the first n."""
     if len(values) < n:
@@ -76,12 +95,12 @@ def candle_kept(open_ms: int, tf_min: int, hours: str) -> bool:
     return shut is None or (hours == "weekend" and shut == sessions.WEEKEND)
 
 
-def ema_lookback_days(tf_min: int, n: int, kind: str = "india") -> int:
-    """Calendar days of 1M history to read back for a warm EMA(n) on tf-minute candles, for the shortest trading day of
-    that kind of market (config trading_minutes_per_day: india / crypto)."""
-    st = ema_settings()
+def ema_lookback_days(tf_min: int, n: int, kind: str = "india", mark: str = "ema") -> int:
+    """Calendar days of 1M history to read back for a warm EMA(n) (or another mark's, e.g. 'rsi') on tf-minute candles,
+    for the shortest trading day of that kind of market (config trading_minutes_per_day: india / crypto)."""
+    st = settings(mark)
     per_day = max(1, int(st["trading_minutes_per_day"][kind]) // max(1, tf_min))
-    days = math.ceil(ema_warm(n) / per_day * 7 / 5) + 2  # weekends
+    days = math.ceil(warm(mark, n) / per_day * 7 / 5) + 2  # weekends
     return max(int(st["min_lookback_days"]), min(int(st["max_lookback_days"]), days))
 
 
