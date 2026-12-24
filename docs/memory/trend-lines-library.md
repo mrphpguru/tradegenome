@@ -28,7 +28,7 @@ break below a rising line, under the EMA 200) is only an example, not a rule: ev
 - Levels, the next piece (24 Dec): `marks/structure.level_events` = one calculator for closes past / comes back / false break / bounce at the
   marks that already exist (session, lvl, open, round). Built on it 24 Dec (owner "Yes, build it"): block `level`, engine `ir_eval.b_level`,
   card `builder-price-level`, stop `at: line` = the level (min_atr 1), story with one colour a level and an edge chip in words for a level outside the visible prices (never a wider price axis). The tap list is the same marks list as everywhere (owner 24 Dec 20:18 IST:
-  "session we already have, avoid doing same work, reusability everywhere"): a missing session or level goes into its catalog, never into the card. Left: LV-5 test, LV-6 charts.
+  "session we already have, avoid doing same work, reusability everywhere"): a missing session or level goes into its catalog, never into the card. Left: LV-6 charts.
 - AI drafts (PA-10): `publiclab/draft.py` PROMPT tells the AI when to use `trend_line` / `trend_line_side`; checks go in `ways`.
 - Sentinel charts (PA-8, owner's yes 24 Dec 19:53 IST): `marks/lines_job.py` = job `sentinel@chart-lines` writes `storage/bot-sentinel/chart-lines/<market>-<tf>.json`
   at each candle close; the chart only reads it (`/api/trendlines`, `viewer/static/trendlines.js`; ⚙ Chart menu, off by default). Owner's rule 24 Dec: with more than one trend line on a chart, each has a different colour. Timeframes: `config/marks.json › trendline › chart`.
@@ -38,3 +38,5 @@ trend line anywhere else; charts read results, they do not calculate (speed rule
 [[feedback-mark-library-everywhere]].
 
 **Trend line ways study (24 Dec 2026, exp/trend-line-ways, research_trend_line_ways_2026-12-24):** break, retest and bounce were tested on gold, silver, crude and natural gas, dev period Jan – 23 Oct. Only gold break passed the dev checks (450 trades, +42.5 R). Its one sealed run (24 Oct – 23 Dec) FAILED: 83 trades, −5.54 R, beats flip 21.4 %. So no trend line way has proven an edge yet; the sealed months of gold break are now used.
+
+**Level ways study (LV-5, 24 Dec 2026, `exp/level-ways`):** close past, comeback, false break and bounce at the previous day's and today's Asian high / low, 15M, on gold, silver, crude and natural gas, Jan – 23 Oct: none passed on any market; the false break, the one videos like most, was the worst or near it everywhere (−31 to −55 R). A level alone is no edge. Sealed months (24 Oct – 23 Dec) were not opened for levels.
