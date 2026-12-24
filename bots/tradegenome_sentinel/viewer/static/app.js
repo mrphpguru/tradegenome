@@ -23,6 +23,7 @@ const CN = typeof ChartNav !== "undefined";  // likewise chartnav.js for the −
 const BI = typeof Bias !== "undefined";  // likewise bias.js for the bias panel
 const LQ = typeof Liq !== "undefined";  // likewise liquidity.js for the Liquidity taken panel
 const DR = typeof Draw !== "undefined";  // likewise drawings.js for the drawing tools
+const TL = typeof TrendLines !== "undefined";  // likewise trendlines.js
 const IN = typeof Ind !== "undefined";  // likewise indicators.js for the chart type and indicators
 const TVOK = typeof TV !== "undefined";  // likewise tradeview.js for the Trading / Analysis views (doc 32)
 const JNOK = typeof JN !== "undefined";  // likewise journal.js for the trader's journal trades (doc 33)
@@ -1421,9 +1422,9 @@ const STYLE_KEY = "sentinel.chartStyle";
 function loadStyle() {
   try {
     const raw = JSON.parse(localStorage.getItem(STYLE_KEY));
-    if (raw && (raw.type === "candles" || raw.type === "line")) return { type: raw.type, inds: Ind.load(raw.inds), fema: Ind.femaLoad(raw.fema) };
+    if (raw && (raw.type === "candles" || raw.type === "line")) return { type: raw.type, inds: Ind.load(raw.inds), fema: Ind.femaLoad(raw.fema), tl: TL ? TrendLines.load(raw.tl) : null };
   } catch { /* default */ }
-  return { type: "candles", inds: Ind.load(null), fema: [] };
+  return { type: "candles", inds: Ind.load(null), fema: [], tl: TL ? TrendLines.load(null) : null };
 }
 
 // Fixed-timeframe EMA (indicators.js FEMA, /api/fema): values over the full history from the server, cached per
@@ -1480,6 +1481,73 @@ function renderStyle(data, shown) {
   renderFema(data);
 }
 
+// Trend lines (trendlines.js, /api/trendlines): lines the chart-lines job stored at each candle close, fetched per
+// timeframe when the shown span grows or, live, once a minute at most.
+const tlCache = new Map();
+function tlTfs() { return (S.meta && S.meta.trendline_tfs) || []; }  // the timeframes this market's lines are stored for (config/marks.json)
+
+function trendLines(tf, from, to) {
+  const e = tlCache.get(tf), now = Date.now(), live = S.mode === "live";
+  const covered = e && e.from <= from && (live ? now - e.at < 60000 : e.to >= to);
+  if (!covered && !(e && (e.busy || now - e.at < 5000))) {
+    const next = { from: Math.min(from, e ? e.from : from), to: Math.max(to, e ? e.to : to), at: now, busy: true, lines: e ? e.lines : [], err: null };
+    tlCache.set(tf, next);
+    fetch(`/api/trendlines?tf=${tf}&from=${Math.floor(next.from)}&to=${Math.ceil(next.to)}`)
+      .then((r) => r.json())
+      .then((d) => { if (d.error) throw new Error(d.error); next.lines = d.lines; })
+      .catch((err) => { next.err = String(err.message || err); })
+      .finally(() => { next.busy = false; if (next.err) indMenu(); scheduleDraw(); });
+  }
+  return e ? e.lines : [];
+}
+
+function drawTrendLines() {
+  const cv = $("tlfg"), el = $("chart");
+  if (!TL || !cv) return;
+  const ctx = sizeCanvas(cv, el.clientWidth, el.clientHeight), cfg = S.style && S.style.tl;
+  const M = cfg && cfg.on && !(typeof Story !== "undefined" && Story.on()) ? drawMap() : null;
+  if (!M) return;
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, M.W, M.H); ctx.clip();
+  ctx.font = "600 11px Inter, Segoe UI, sans-serif"; ctx.textBaseline = "middle"; ctx.lineCap = "round";
+  const from = M.bars[0].t, to = Math.max(S.asOf, S.day.end || 0), taken = [];
+  for (const tf of tlTfs().filter((t) => cfg.tfs.includes(t))) for (const raw of trendLines(tf, from, to)) {
+    const ln = TrendLines.at(raw, S.asOf * 1000, cfg.broken);
+    if (!ln) continue;
+    const pts = ln.path.map(([ms, p]) => [M.X(ms / 1000 + M.tfSec / 2), M.Y(p)]).filter(([x, y]) => x !== null && y !== null);
+    if (pts.length < 2 || pts[pts.length - 1][0] < 0) continue;
+    const col = PAL.k(ln.side === 1 ? "dn" : "up"), [ax, ay] = pts[pts.length - 2], [bx, by] = pts[pts.length - 1];
+    ctx.strokeStyle = ctx.fillStyle = col; ctx.globalAlpha = ln.on ? 1 : 0.45; ctx.lineWidth = 2; ctx.setLineDash([]);
+    ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
+    if (ln.on && bx > ax) {  // where the line goes from here
+      ctx.setLineDash([5, 5]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(M.W, by + (by - ay) / (bx - ax) * (M.W - bx)); ctx.stroke(); ctx.setLineDash([]);
+    }
+    for (const [ms, p] of ln.touches) {
+      const x = M.X(ms / 1000 + M.tfSec / 2), y = M.Y(p);
+      if (x !== null && y !== null) { ctx.beginPath(); ctx.arc(x, y, 3.5, 0, 2 * Math.PI); ctx.fill(); }
+    }
+    if (!ln.on) { ctx.globalAlpha = 1; continue; }  // a broken line stays faded and without words, so the candles stay clear
+    const s = TrendLines.label(tf, ln), w = ctx.measureText(s).width, x = Math.max(4, Math.min(bx, M.W > 600 ? M.W - 90 : M.W) - w - 12);  // a wide chart names its levels at the right edge
+    const near = [x - 4, x + w + 4].map((q) => TrendLines.yAt(pts, q));  // on the open side of the line, clear of it over its whole width
+    let y = Math.max(12, Math.min(M.H - 12, ln.side === 1 ? Math.min(...near) - 13 : Math.max(...near) + 13));
+    while (taken.some((t) => Math.abs(t[1] - y) < 17 && x < t[0] + t[2] && t[0] < x + w + 8)) y += ln.side === 1 ? -17 : 17;
+    taken.push([x, y, w + 8]);
+    ctx.fillStyle = PAL.k("s1"); ctx.fillRect(x - 4, y - 8, w + 8, 16); ctx.fillStyle = col; ctx.fillText(s, x, y);
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+}
+
+function tlMenu() {
+  if (!TL || !S.style.tl) return "";
+  const c = S.style.tl, err = c.on ? tlTfs().filter((t) => c.tfs.includes(t)).map((t) => (tlCache.get(t) || {}).err).find(Boolean) : null;
+  return `<div class="mtfgroup">Trend lines</div><label><input type="checkbox" data-tl="on" ${c.on ? "checked" : ""}> Show trend lines</label>` +
+    `<span class="seg" role="group" aria-label="Trend line timeframes">${tlTfs().map((t) => `<button type="button" data-tl-tf="${t}" class="${c.tfs.includes(t) ? "on" : ""}" aria-pressed="${c.tfs.includes(t)}">${t.toUpperCase()}</button>`).join("")}</span>` +
+    `<label><input type="checkbox" data-tl="broken" ${c.broken ? "checked" : ""}> Also lines broken in the last ${TrendLines.BROKEN_DAYS} days</label>` +
+    (err ? `<small class="mute">${esc(err)}</small>` : "") +
+    '<div class="note">Red over the swing highs, green under the swing lows: the same lines the strategy builder tests. A line shows once its ' +
+    'second touch is confirmed and is never redrawn. Dashed = where it goes from here. Display only.</div>';
+}
+
 function femaMenu() {
   const F = Ind.FEMA, opt = (xs, v, f = (x) => x) => xs.map((x) => `<option value="${x}"${x === v ? " selected" : ""}>${f(x)}</option>`).join("");
   const rows = S.style.fema.map((c, i) => {
@@ -1506,7 +1574,7 @@ function indMenu() {
   $("indpop").innerHTML = `<div class="mtfgroup">Indicators · ${Ind.VERSION}</div>${rows || '<small class="mute">none</small>'}` +
     (S.style.inds.length < Ind.PALETTE.length ? '<div class="indrow"><button type="button" id="indadd">+ Add EMA</button></div>' : "") +
     '<div class="note">EMA of the closed candles of the shown timeframe (first value = mean of the first n closes). Display only.</div>' +
-    femaMenu();
+    femaMenu() + tlMenu();
 }
 
 function initStyle() {
@@ -1521,6 +1589,11 @@ function initStyle() {
     if (e.target.id === "indadd") { S.style.inds.push({ kind: "ema", period: [9, 20, 50, 100, 200][S.style.inds.length % 5], on: true }); }
     else if (e.target.closest("[data-ind-del]")) { S.style.inds.splice(+e.target.closest("[data-ind]").dataset.ind, 1); }
     else if (e.target.id === "femaadd") { S.style.fema.push({ ...Ind.FEMA.DEFAULT }); }
+    else if (e.target.closest("[data-tl-tf]")) {
+      const t = e.target.closest("[data-tl-tf]").dataset.tlTf, c = S.style.tl, has = c.tfs.includes(t);
+      if (has && c.tfs.length === 1) return;  // at least one stays
+      c.tfs = TrendLines.TFS.filter((x) => (x === t ? !has : c.tfs.includes(x))); c.on = true;
+    }
     else if (e.target.closest("[data-fema-del]")) { S.style.fema.splice(+e.target.closest("[data-fema]").dataset.fema, 1); }
     else return;
     saveStyle(); indMenu(); render();
@@ -1531,6 +1604,7 @@ function initStyle() {
     S.style.fema[+fr.dataset.fema].color = e.target.value; saveStyle(); render();
   };
   $("indpop").onchange = (e) => {
+    if (e.target.dataset.tl) { S.style.tl[e.target.dataset.tl] = e.target.checked; saveStyle(); indMenu(); scheduleDraw(); return; }
     const fr = e.target.closest("[data-fema]");
     if (fr) {
       const c = S.style.fema[+fr.dataset.fema], f = e.target.dataset.f, F = Ind.FEMA;
@@ -1562,7 +1636,7 @@ function initStyle() {
 // keeps its own pan / zoom / click unless a tool is active or the pointer grabs a drawing.
 const DRAW_KEY = "sentinel.drawings";
 let drawRaf = 0;
-function scheduleDraw() { if (!drawRaf) drawRaf = requestAnimationFrame(() => { drawRaf = 0; drawDrawings(); }); }
+function scheduleDraw() { if (!drawRaf) drawRaf = requestAnimationFrame(() => { drawRaf = 0; drawTrendLines(); drawDrawings(); }); }
 
 function drawMap() {
   if (!S.drawn || !S.drawn.length) return null;
@@ -4196,7 +4270,7 @@ const SESS_RGB = { asia: "109,124,240", london: "45,212,191", newyork: "245,179,
 const ASIA_RGB = "165,180,252";
 S.sess = (() => { try { return { ...SESS_DEFAULT, ...JSON.parse(localStorage.getItem(SESS_KEY) || "{}") }; } catch { return { ...SESS_DEFAULT }; } })();
 let sessRaf = 0;
-function scheduleSessions() { if (!sessRaf) sessRaf = requestAnimationFrame(() => { sessRaf = 0; drawSessions(); drawZones(); drawDrawings(); }); }
+function scheduleSessions() { if (!sessRaf) sessRaf = requestAnimationFrame(() => { sessRaf = 0; drawSessions(); drawZones(); drawTrendLines(); drawDrawings(); }); }
 // Live follows the wall clock (sessions are a function of time, not of the feed); Replay follows the replay time.
 const sessClock = () => (S.mode === "live" ? Math.floor(Date.now() / 1000) : S.asOf);
 const hm = (sec) => fmt(sec).slice(11, 16);
@@ -5508,6 +5582,7 @@ async function init() {
   initDrawings();
   S.meta = await (await fetch("/api/meta")).json();
   applyInstrument(S.meta.instrument);
+  if (S.style) indMenu();
   const m = S.meta;
   $("regver").textContent = m.regime_version;
   if (m.mtf && MT) {

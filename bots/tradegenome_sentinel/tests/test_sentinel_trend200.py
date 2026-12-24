@@ -178,5 +178,5 @@ def test_the_library_comparison_swaps_only_the_ema_and_atr_arrays_and_leaves_the
     lib = indicators.ema_warmed(a["C15"], trend200.EMA_N)
     assert all(x == y for x, y in zip(a["E15"], lib) if y is not None) and lib[trend200.EMA_N * 5 - 1] is not None
     runs = {n: live_diff._run(trend200, p, m, {}, 30, "xau", past) for n, p in variants(trend200)}
-    assert trend200.prep is own_prep and set(runs) == {"own", "lib_ema", "lib_all"}
+    assert trend200.prep is own_prep and set(runs) == {"own", "lib_ema", "lib_all", "lib_line_flat", "lib_line"}
     assert runs["own"] == [x for x in trend200.past(m, {}, 30)["setups"] if not x["skipped"] and x["status"] in ("win", "loss")]

@@ -99,5 +99,5 @@ def _token_sets(node):
 def test_menu_sits_under_the_ema_rows_and_the_server_serves_it():
     app = (STATIC / "app.js").read_text(encoding="utf-8")
     srv = (Path(__file__).resolve().parents[1] / "viewer/server.py").read_text(encoding="utf-8")
-    assert "Display only.</div>' +\n    femaMenu();" in app
+    assert "Display only.</div>' +\n    femaMenu() + tlMenu();" in app
     assert '"/api/fema"' in srv and "fixed_ema.parse(" in srv

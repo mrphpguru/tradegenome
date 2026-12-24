@@ -293,7 +293,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, (STATIC / "sentinel-logo.svg").read_bytes(), "image/svg+xml")
         if url.path in ("/app.js", "/replay.js", "/sessions.js", "/nearby.js", "/mtf.js", "/execsel.js",
                         "/zones01.js", "/entryzones.js", "/chartnav.js", "/sheet.js", "/palette.js", "/bias.js", "/liquidity.js", "/drawings.js", "/indicators.js",
-                        "/tradeview.js", "/journal.js", "/livetick.js", "/livedelta.js", "/coach.js", "/story.js"):
+                        "/tradeview.js", "/journal.js", "/livetick.js", "/livedelta.js", "/coach.js", "/story.js", "/trendlines.js"):
             return self._send(200, (STATIC / url.path[1:]).read_bytes(), "text/javascript; charset=utf-8")
         if self._forwarded("GET", url.path):
             return self._forward("GET")
@@ -313,6 +313,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"error": q if isinstance(q, str) else f"hours must be one of {', '.join(HOURS)}"}, 400)
             r = self.state.fixed_ema(*q, hours=hours)
             return self._json(r, 503 if "error" in r else 200)
+        if url.path == "/api/trendlines":  # stored by sentinel@chart-lines; never worked out here
+            return self._trendlines(parse_qs(url.query))
         if url.path == "/api/entryzones":
             d = (parse_qs(url.query).get("date") or [""])[0]
             if not DATE_RE.match(d):
@@ -588,6 +590,16 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"error": f"unknown strategy or market: {e}"}, 404)
         except tracker.NotReady as e:
             return self._json({"pending": str(e)}, 503)
+
+    def _trendlines(self, q: dict) -> None:
+        from bots.tradegenome_sentinel.marks import lines_job
+        tf, span = (q.get("tf") or [""])[0], [(q.get(k) or [""])[0] for k in ("from", "to")]
+        p = getattr(self.state, "profile", None)
+        market = p.key if p else ip.DEFAULT
+        if tf not in lines_job.tfs(market) or not all(x.isdigit() and len(x) <= 11 for x in span):
+            return self._json({"error": "tf, from and to (seconds) are needed"}, 400)
+        r = lines_job.read(market, tf, int(span[0]) * 1000, int(span[1]) * 1000)
+        return self._json(r, 503 if "error" in r else 200)
 
     def _alert_market(self) -> alerts_store.Market:
         p = getattr(self.state, "profile", None)

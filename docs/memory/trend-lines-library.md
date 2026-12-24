@@ -26,7 +26,8 @@ break below a rising line, under the EMA 200) is only an example, not a rule: ev
 - Live EMA200 trendline F1 (PA-9, 24 Dec): on the library's lines it does clearly worse on repo gold (own +33.2R in 88 trades;
   flat swing 2 +17.0R; builder settings +1.0R) and no better on the T40's last 120 days (+444 / +410 / +108 pts), so it keeps its own line unless the owner says otherwise in words.
 - AI drafts (PA-10): `publiclab/draft.py` PROMPT tells the AI when to use `trend_line` / `trend_line_side`; checks go in `ways`.
-- Sentinel chart overlay (PA-8) is on the branch, not on main, until the owner's yes on the pictures.
+- Sentinel charts (PA-8, owner's yes 24 Dec 19:53 IST): `marks/lines_job.py` = job `sentinel@chart-lines` writes `storage/bot-sentinel/chart-lines/<market>-<tf>.json`
+  at each candle close; the chart only reads it (`/api/trendlines`, `viewer/static/trendlines.js`; ⚙ Chart menu, off by default). Timeframes: `config/marks.json › trendline › chart`.
 
 **Why:** one calculator, so tests, paper, stories and charts show the same line. **How to apply:** never draw or compute a
 trend line anywhere else; charts read results, they do not calculate (speed rule). Related: [[gold-trendline-research]],
