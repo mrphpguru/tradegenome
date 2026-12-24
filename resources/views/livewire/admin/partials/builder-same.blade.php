@@ -11,12 +11,12 @@
 @endphp
 <section class="tg-st-card" aria-labelledby="sr1" @if ($busy) wire:poll.10s @endif>
     <h2 id="sr1">Try the same rule on another {{ $same['pack'] === 'crypto' ? 'market' : 'instrument' }}</h2>
-    <p class="tg-st-help">One tap tests this exact rule on another {{ $packName }} {{ $same['pack'] === 'crypto' ? 'market' : 'instrument' }} over all our data for it. Nothing in your rule changes. Each test is kept as its own result.</p>
+    <p class="tg-st-help">One tap tests this exact rule on another {{ $packName }} {{ $same['pack'] === 'crypto' ? 'market' : 'instrument' }} over the same test window. Nothing in your rule changes. Each test is kept as its own result.</p>
     <table class="tg-st-table tg-st-table-tight">
         <tr><th scope="col">{{ $same['pack'] === 'crypto' ? 'Market' : 'Instrument' }}</th><th scope="col">Trades</th><th scope="col">Won</th><th scope="col">After<br>costs</th><th scope="col">Worst<br>fall</th></tr>
         @foreach ($same['rows'] as $r)
             <tr wire:key="same-{{ $r['asset'] ?? 'own' }}">
-                <th scope="row">{{ $r['name'] }}</th>
+                <th scope="row">{{ $r['name'] }}@if ($r['from'])<small class="tg-st-from">{{ $r['from'] }} – {{ $r['to'] }}</small>@endif</th>
                 @if ($r['state'] === 'done')
                     <td>{{ $r['trades'] }}</td>
                     <td>{{ $r['win_pct'] === null ? '—' : $r['win_pct'].'%' }}</td>
@@ -45,5 +45,5 @@
         <div class="tg-st-row"><span class="t">What carries over: every setting of this rule fits any {{ $same['pack'] === 'crypto' ? 'market' : 'instrument' }} as it is (no price points). Costs are each one's own.</span></div>
     @endif
     <div class="tg-st-row"><span class="t">Trying many and keeping the best can be luck. Every result stays in this table, the losing ones too.</span></div>
-    <p class="tg-st-help">Tests run one at a time on the T40. Each one is tested over all the data we hold for it.</p>
+    <p class="tg-st-help">Tests run one at a time on the T40. Every one uses the same test window; one whose data starts later is tested from its first day. Under each name: the dates really tested.</p>
 </section>

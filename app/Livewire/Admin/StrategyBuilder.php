@@ -532,7 +532,7 @@ class StrategyBuilder extends Component
             'short' => $done ? \App\Domain\Strategy\Support\RuleEngine::shortHistory($res) : [],
             'why_none' => $done ? \App\Domain\Strategy\Support\RuleEngine::noTrades($res, $version?->ir ?? $this->ir) : null,
             'trades' => $trades, 'stage' => $stage, 'paper' => $version ? \App\Domain\Strategy\Support\PaperRecord::read($version->id, $market) : null,
-            'same' => $done && $version ? $this->sameRule($version, $numbers, $kpi) : null];
+            'same' => $done && $version ? $this->sameRule($version, $numbers, $kpi, $res) : null];
     }
 
     /**
@@ -544,7 +544,7 @@ class StrategyBuilder extends Component
      *
      * @return array{rows: list<array<string, mixed>>, points: list<array<string, mixed>>, copy: ?string, pack: string}
      */
-    private function sameRule(\App\Domain\Strategy\Models\StrategyVersion $version, ?array $own, ?array $kpi = null): array
+    private function sameRule(\App\Domain\Strategy\Models\StrategyVersion $version, ?array $own, ?array $kpi = null, array $res = []): array
     {
         $tz = (string) ($this->ir['tz'] ?? 'UTC');
         $of = MarketPacks::ofMarket($this->ir['market'] ?? null);
@@ -560,12 +560,13 @@ class StrategyBuilder extends Component
 
             return self::kpiOf($res, \App\Domain\Strategy\Support\TestRunTrades::rows($run));
         };
-        $row = fn (string $name, ?array $n, string $state, ?array $a = null) => ['name' => $name, 'market' => $a['market'] ?? null, 'asset' => $a['id'] ?? null,
+        $day = fn ($ms) => is_numeric($ms) ? \Carbon\CarbonImmutable::createFromTimestampMs((int) $ms)->timezone($tz)->format('j M Y') : null;
+        $row = fn (string $name, ?array $n, string $state, ?array $a = null, ?array $r = null) => ['name' => $name, 'market' => $a['market'] ?? null, 'asset' => $a['id'] ?? null,
             'state' => $state, 'trades' => $n['trades'] ?? 0, 'win_pct' => $n['win_pct'] ?? null, 'net' => $n['net'] ?? null, 'fall' => $n['fall'] ?? null,
-            'symbol' => $n['symbol'] ?? $symbol];
+            'symbol' => $n['symbol'] ?? $symbol, 'from' => $day($r['from_ms'] ?? null), 'to' => $day($r['to_ms'] ?? null)];  // the period really tested
         $mine = $crypto ? ['trades' => $own['trades'] ?? 0, 'win_pct' => $own['win_pct'] ?? null, 'net' => $own['net'] ?? null, 'fall' => $own['fall'] ?? null, 'symbol' => $own['symbol'] ?? $symbol]
             : ($kpi === null ? null : ['trades' => $kpi['trades'], 'win_pct' => $kpi['won'], 'net' => $kpi['money'], 'fall' => $kpi['dip'], 'symbol' => $kpi['unit'] === 'inr' ? '₹' : 'R']);
-        $rows = [$row(($of['asset']['name'] ?? strtoupper((string) $this->ir['market'])).' · this rule', $mine, 'done')];
+        $rows = [$row(($of['asset']['name'] ?? strtoupper((string) $this->ir['market'])).' · this rule', $mine, 'done', null, $res)];
         foreach ($of['pack']['assets'] ?? [] as $a) {
             if ($a['market'] !== null && $a['market'] === ($this->ir['market'] ?? null)) {
                 continue;
@@ -582,7 +583,7 @@ class StrategyBuilder extends Component
                 $run->status === \App\Domain\Strategy\Enums\TestRunStatus::Done => 'done',
                 default => 'busy',
             };
-            $rows[] = $row($a['name'], $state === 'done' ? $numbersOf($run, $a['market']) : null, $state, $a);
+            $rows[] = $row($a['name'], $state === 'done' ? $numbersOf($run, $a['market']) : null, $state, $a, $state === 'done' ? ($run->result ?? []) : null);
         }
         $points = app(Vocabulary::class)->pricePoints($this->ir);
 

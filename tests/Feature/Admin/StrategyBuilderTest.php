@@ -826,10 +826,11 @@ class StrategyBuilderTest extends TestCase
         $trade = fn ($d, $r) => ['entry_ms' => 1765770000000 + $d * 86400000, 'conf_ms' => 1765770000000 + $d * 86400000, 'exit_ms' => 1765770000000 + $d * 86400000 + 3600000,
             'side' => 'long', 'entry' => 4300, 'stop' => 4290, 'exit' => 4300 + 10 * $r, 'r' => $r, 'net_pts' => 10 * $r - 0.9, 'status' => $r > 0 ? 'win' : 'loss'];
         $done = fn ($run, $list) => $run->update(['status' => \App\Domain\Strategy\Enums\TestRunStatus::Done,
-            'result' => ['trades' => count($list), 'net_r' => 1, 'engine' => \App\Domain\Strategy\Support\RuleEngine::version(), 'trade_list' => $list]]);
+            'result' => ['trades' => count($list), 'net_r' => 1, 'engine' => \App\Domain\Strategy\Support\RuleEngine::version(), 'trade_list' => $list,
+                'from_ms' => 1767916800000, 'to_ms' => 1797638400000]]);
         $done($first, [$trade(1, 2), $trade(3, -1)]);
         $b->call('toExits')->call('toReview')->assertSee('Would it have made money?')->assertSee('Try the same rule on another market')->assertSee('Gold (XAU) · this rule')
-            ->assertSee('Test on Silver (XAG)')->assertSee('Test on BTC')->assertSee('Test on ETH')->assertSee('the losing ones too');
+            ->assertSee('9 Jan 2026 – ')->assertSee('the dates really tested')->assertSee('Test on Silver (XAG)')->assertSee('Test on BTC')->assertSee('Test on ETH')->assertSee('the losing ones too');
 
         $b->call('testOn', 'xag');
         $this->assertSame(['xau', 'xag'], $runs()->pluck('market')->all());
@@ -880,6 +881,21 @@ class StrategyBuilderTest extends TestCase
             ->call('addLine', 0, 'rsi_level')->set('ir.ways.0.all.1.params.side', 'below')->set('ir.ways.0.all.1.params.level', '32')
             ->assertSee('so this box never trades.')->assertSee('Make it: Buy if')
             ->call('fixClash', 0)->assertCount('ir.ways', 2)->assertSet('ir.ways.1.side', 'short')->assertDontSee('so this box never trades.');
+
+        // draft 47 (owner 24 Dec 2026): both lines in one Trade-if / Only-if box; the fix makes a Buy-if and a Sell-if box
+        foreach (['nse', 'crypto'] as $pack) {
+            $c = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', $pack)->set('pickName', 'RSI 52 32')->call('startBuilding');
+            $pack === 'nse' ? $c->call('toRule')->call('startKind', 'time') : $c->call('startKind', 'ema');
+            $pack === 'nse' ? $c->call('addWay', 'any')->call('addLine', 0, 'rsi_level', ['level' => 52])->call('addLine', 0, 'rsi_level', ['level' => 32])
+                : $c->call('addOnlyIf', 'rsi_level', ['level' => 52])->call('addOnlyIf', 'rsi_level', ['level' => 32]);
+            $c->set('ir.ways.0.all.0.params.tf', '1h')->set('ir.ways.0.all.1.params.tf', '1h')->set('ir.ways.0.all.1.params.side', 'below')
+                ->assertSee('so this box never trades.')->assertSee('Make it: Buy if')
+                ->call('fixClash', 0)->assertDontSee('so this box never trades.')->assertSet('ir.side', 'both');
+            $ways = collect($c->get('ir')['ways']);
+            $this->assertSame([], $ways->where('side', 'any')->all(), $pack);
+            $this->assertSame([['above', 52]], $ways->where('side', 'long')->flatMap(fn ($w) => array_map(fn ($b) => [$b['params']['side'], (int) $b['params']['level']], $w['all']))->values()->all());
+            $this->assertSame([['below', 32]], $ways->where('side', 'short')->flatMap(fn ($w) => array_map(fn ($b) => [$b['params']['side'], (int) $b['params']['level']], $w['all']))->values()->all());
+        }
 
         Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'crypto')->set('pickName', 'Gold EMAs')->call('startBuilding')
             ->call('startKind', 'ema_cross')->call('addOnlyIf', 'price_vs_ema', ['period' => 200])

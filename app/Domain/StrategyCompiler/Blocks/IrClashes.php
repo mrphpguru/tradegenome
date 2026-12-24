@@ -102,31 +102,39 @@ final class IrClashes
     /**
      * The likely meaning of a Buy-if or Sell-if box holding "above X" and "below Y": buy when above, sell when below. The
      * box keeps its own side's line; a new box for the other side gets the other line, both with the box's other lines.
-     * Only for Buy-if / Sell-if boxes (a 'Trade if' box has no side to split by).
+     * A Trade-if / Only-if box becomes one Buy-if and one Sell-if box.
      */
     private function split(array $ir, int $w, int $above, int $below): ?array
     {
         $way = $ir['ways'][$w];
-        if (! in_array($way['side'] ?? null, ['long', 'short'], true)) {
-            return null;
-        }
+        $side = $way['side'] ?? 'any';
         $others = array_values(array_diff_key($way['all'], [$above => true, $below => true]));
-        $keep = $way['side'] === 'long' ? $above : $below;
-        $move = $way['side'] === 'long' ? $below : $above;
-        $ir['ways'][$w]['all'] = array_merge($others, [$way['all'][$keep]]);
-        $line = $way['all'][$move];
-        $sk = $this->vocabulary->block((string) $line['block'])['one_side']['side'];
-        $line['params'][$sk] = $way['side'] === 'long' ? 'below' : 'above';  // "with the trade" would flip its meaning in the other box
-        $other = $way['side'] === 'long' ? 'short' : 'long';
-        $box = ['side' => $other, 'all' => array_merge($others, [$line])];
-        foreach ($ir['ways'] as $k => $x) {
-            if (($x['side'] ?? null) === $other && ($x['all'] ?? []) === []) {  // the page's empty Sell-if / Buy-if box takes it
-                $ir['ways'][$k] = $box;
-
-                return $ir;
+        $sk = fn (array $line) => $this->vocabulary->block((string) $line['block'])['one_side']['side'];
+        $up = $way['all'][$above];
+        $down = $way['all'][$below];
+        $up['params'][$sk($up)] = 'above';  // "with the trade" would flip its meaning in another box
+        $down['params'][$sk($down)] = 'below';
+        $boxes = ['long' => ['side' => 'long', 'all' => array_merge($others, [$up])], 'short' => ['side' => 'short', 'all' => array_merge($others, [$down])]];
+        if ($side === 'any') {  // a Trade-if / Only-if box (owner 24 Dec 2026, draft 47): it becomes a Buy-if and a Sell-if box
+            unset($ir['ways'][$w]);
+            $ir['ways'] = array_values($ir['ways']);
+            $ir['side'] = 'both';
+        } else {
+            $ir['ways'][$w] = $boxes[$side];
+        }
+        foreach ($side === 'any' ? ['long', 'short'] : [$side === 'long' ? 'short' : 'long'] as $other) {
+            $put = false;
+            foreach ($ir['ways'] as $k => $x) {
+                if (($x['side'] ?? null) === $other && ($x['all'] ?? []) === []) {  // the page's empty box takes it
+                    $ir['ways'][$k] = $boxes[$other];
+                    $put = true;
+                    break;
+                }
+            }
+            if (! $put) {
+                $ir['ways'][] = $boxes[$other];
             }
         }
-        $ir['ways'][] = $box;
 
         return $ir;
     }
