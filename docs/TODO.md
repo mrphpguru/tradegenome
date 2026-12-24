@@ -944,3 +944,17 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - engine_diff e2127881 over 60 days: all 36 builder rule versions give the same trades.
   - No release was due in the next 24 h.
   After the restart, every live strategy's state is the same (ema5, emabuy, trend200, asiabo, newsbr, asiafvg, rsi5232 + v0.2), and the RSI v0.1 position is unchanged. The four v33 stories, rebuilt after deleting only their builder:story keys, now take 499–621 ms (story_s 0.45–0.52 s; they took 3.0–11.4 s before) and open in about 1.2 s. The builder job uses 44 MB.
+- 2026-12-24 (T40 deploy thread) 9c76b532 (trend line in the builder) deployed.
+  - Tests and deploy:
+    - 310 Python and 205 Laravel tests pass.
+    - engine_diff vs 7d993b5e (60 days): all 36 saved rules give the same trades.
+    - Builder, public-lab and alerts were restarted after checking: no news within 24 h and no open trade. Live state and the RSI position are unchanged.
+  - Live crypto trend line rule, built through the Price action tile (break, swing 5, Only if trend line side, stop at the line), draft 56, v55, run 49 on gold, 9 Jan – 23 Dec:
+    - 122 trades, 34 % won, −₹21,378 after costs, ₹23,378 of fees + slippage, PF 0.62, beats random 65/100.
+    - The run took 45 s; the child process peaked at about 1.1 GB.
+  - No look-ahead: on 3 trades (18, 16, 15 Dec), the line at the signal is identical when every candle after the signal is cut off. Every touch is at least 2 candles before the signal, and the line is known before it.
+  - OPEN:
+    - (a) The story doesn't draw the trend line: story.lines and touches are empty; only the entry/SL/TP levels are drawn.
+    - (b) A stop at the line right after a break leaves a tiny risk (18 Dec: entry 3678.14, stop 3679.82, 1.68 pts). With ₹500 at risk, the size is large and fees eat the trade (−1.5 R on a stop; fees ≈ the whole loss of the test).
+    - (c) NSE and MCX short straddle with the trend line start: Step 4 says "needs a Buy if and a Sell if box in step 3", so the rule can't be finished there. The tile itself opens on both.
+    - (d) The start card shows only a drawn picture; I found no real-chart preview of the trend line on any market.
