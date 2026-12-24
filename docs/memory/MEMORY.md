@@ -130,3 +130,4 @@ File format: frontmatter `name` (kebab slug) / `description` (one line) / `metad
 - [Update memory on every work](feedback-update-memory-every-work.md) — RULE 20 Dec: every agent updates docs/memory (and the chat project memory) after EVERY piece of work, in the same commit
 - [Library first](feedback-library-first.md) — THUMB RULE 20 Dec: one builder, one engine; every piece (options legs, strike / expiry rules, templates, pricing) built in its library first, then used (SC-1 R19, mockup 119)
 - [Test like the owner](feedback-test-like-the-owner.md) — RULE 21 Dec: a button is tested the way he presses it (twice, reopen, result) in a browser on MySQL tg_test (tests/e2e/save_and_backtest.sh), not only SQLite
+- [Trend lines library](trend-lines-library.md) — 24 Dec: one trend line calculator for the whole project (break, retest, bounce, direction); PA-1…PA-10 in TODO; F1 moves only after parity + owner's yes

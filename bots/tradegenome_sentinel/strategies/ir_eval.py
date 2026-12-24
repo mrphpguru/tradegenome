@@ -130,13 +130,9 @@ def grid(lo: int, hi: int, tf: int, tz: ZoneInfo) -> list[int]:
 
 
 def swing_points(bars: list, swing_bars: int) -> tuple[list[int], list[int]]:
-    """Swing highs / lows: a candle higher (lower) than the (swing_bars - 1) / 2 candles on each side, strictly."""
-    n = max(1, (int(swing_bars) - 1) // 2)
-    sh = [i for i in range(n, len(bars) - n)
-          if all(bars[i][1] > bars[i - k][1] and bars[i][1] > bars[i + k][1] for k in range(1, n + 1))]
-    sl = [i for i in range(n, len(bars) - n)
-          if all(bars[i][2] < bars[i - k][2] and bars[i][2] < bars[i + k][2] for k in range(1, n + 1))]
-    return sh, sl
+    """The Mark Library's swings (marks/structure.swing_points); swing_bars = the whole pattern, 3 = one candle a side."""
+    from bots.tradegenome_sentinel.marks import structure
+    return structure.swing_points([b[1] for b in bars], [b[2] for b in bars], max(1, (int(swing_bars) - 1) // 2))
 
 
 def hours_of(ir: dict) -> str:

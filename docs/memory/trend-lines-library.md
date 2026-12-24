@@ -1,0 +1,19 @@
+---
+name: trend-lines-library
+description: "24 Dec 2026: trend lines = ONE Mark Library piece used everywhere (four ways: break, retest, bounce, direction); to-do PA-1 to PA-10 in TODO"
+metadata:
+  type: project
+---
+Owner 24 Dec 2026: trend lines first, then the rest of price action; "these trend line must be used by every where in the
+project"; done one item at a time from the TODO list PA-1 … PA-10 (docs/TODO.md, 24 Dec). His own chart example (sell a
+break below a rising line, under the EMA 200) is only an example, not a rule: every setting is the user's choice.
+
+- Calculator: `marks/structure.swing_points` and `trend_lines` (settings in `config/marks.json › trendline`). Causal: a
+  swing counts once confirmed, a line is never redrawn (prefix test in `test_sentinel_trend_lines.py`).
+- Trend line swings accept equal neighbours (`equal=True`): candles open at the last close, so with strict swings a line
+  over candle bodies never forms. The builder's older swing steps stay strict (same answers as before).
+- Live EMA200 trendline F1 keeps its own code until a trade-for-trade check and the owner's yes in words (PA-9).
+
+**Why:** one calculator, so tests, paper, stories and charts show the same line. **How to apply:** never draw or compute a
+trend line anywhere else; charts read results, they do not calculate (speed rule). Related: [[gold-trendline-research]],
+[[feedback-mark-library-everywhere]].

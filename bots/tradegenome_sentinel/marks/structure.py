@@ -11,3 +11,158 @@ def round_around(step: float, price: float) -> tuple[float, float]:
     hi = round(math.ceil(round(price / step, 9)) * step, dec)
     lo = round(math.floor(round(price / step, 9)) * step, dec)
     return hi, lo
+
+
+# ---- swings and trend lines (owner 24 Dec 2026: "trend line must be used everywhere in the project") ----------------
+# rows = closed candles (t, open, high, low, close), oldest first. Everything is known only from closed candles: a swing
+# counts once the n candles after it have closed, a line keeps the two points it was drawn with, and the answers for
+# rows[:k] are the first answers for rows (tests/test_sentinel_trend_lines.py).
+
+RESISTANCE, SUPPORT = 1, -1  # a line over swing highs / under swing lows; also the side a break of it trades
+
+
+def swing_points(highs: list[float], lows: list[float], n: int = 2, equal: bool = False) -> tuple[list[int], list[int]]:
+    """Swing highs and lows: a candle higher (lower) than the n candles on each side; known n candles later. A tie is no
+    swing, or with equal=True the first of the equal candles is one (trend lines: a candle opens where the last one
+    closed, so two candle bodies often end on the same price)."""
+    size = len(highs)
+
+    def points(v: list[float], sg: int) -> list[int]:
+        return [i for i in range(n, size - n) if all(
+            (v[i] - v[i - k]) * sg > 0 and ((v[i] - v[i + k]) * sg > 0 or (equal and v[i] == v[i + k])) for k in range(1, n + 1))]
+
+    return points(highs, 1), points(lows, -1)
+
+
+def line_at(line: dict, i: int) -> float:
+    """The line's price on candle i (index in the rows it was drawn from; closed hours take no width, as on the chart)."""
+    return line["v1"] + line["slope"] * (i - line["p1"])
+
+
+def _draw(side: int, piv: list[int], v: list[float], closes: list[float], now: int, unit: float, slope: str,
+          max_age: int) -> dict | None:
+    """The line through the newest swing piv[-1] and the earlier swing that gives the most touches, then the longest
+    line; no candle from the first point to `now` closes beyond it."""
+    p2, best = piv[-1], None
+    for p1 in reversed(piv[:-1]):
+        if p2 - p1 > max_age:
+            break
+        if p2 - p1 < 3:
+            continue
+        if abs(v[p1] - v[p2]) <= unit:  # flat: the outer of the two prices
+            if slope == "sloping":
+                continue
+            line = {"v1": max(v[p1], v[p2]) if side == RESISTANCE else min(v[p1], v[p2]), "slope": 0.0}
+        elif slope != "flat" and (v[p1] - v[p2]) * side > 0:  # falling over highs, rising under lows
+            line = {"v1": v[p1], "slope": (v[p2] - v[p1]) / (p2 - p1)}
+        else:
+            continue
+        line |= {"side": side, "p1": p1, "p2": p2}
+        if any((closes[x] - line_at(line, x)) * side > 0 for x in range(p1 + 1, now + 1)):
+            continue
+        on = [p for p in piv if p in (p1, p2) or (p1 < p < p2 and abs(v[p] - line_at(line, p)) <= unit)]
+        if best is None or len(on) >= len(best["touches"]):
+            best = line | {"touches": on}
+    return best
+
+
+def trend_lines(rows: list[tuple], join: str = "wick", swing: int = 2, touches: int = 2, slope: str = "both",
+                confirm: int = 1, near_atr: float = 0.25, max_age: int = 192, retest_bars: int = 48) -> dict:
+    """{'lines': [...], 'events': [...], 'direction': [one per candle]}.
+
+    One line a side at a time: the newest swing joins the current line when it touches it, else starts a new line if one
+    can be drawn. A line: side, p1, p2 (candles), v1, slope (price a candle), touches (candles), known (the candle whose
+    close made it usable; it acts from the next one), end, ended ('broken' | 'replaced' | 'old' | None = still on).
+    Events, each at the close of candle i, with the side to trade and the index of its line:
+      break   the first (confirm = 1) or second candle in a row (2) to close beyond a line of at least `touches` touches;
+      retest  within retest_bars of that break price has left the line, comes back to it, and that candle or the next
+              closes the trade's way on the broken side; a close back through the line first ends the wait;
+      bounce  the same on a line that still holds: price left it, came back, and closed away from it.
+    direction: 1 = above a rising or flat line under the lows, −1 = below a falling or flat line over the highs, 0 = no
+    line or both. `near_atr` = how close counts as touching, in ATR(14) when the line was drawn; join = 'wick' | 'body'."""
+    from bots.tradegenome_sentinel.marks import indicators
+    op, hi, lo, cl = ([float(r[k]) for r in rows] for k in (1, 2, 3, 4))
+    if join == "body":
+        top, bot = [max(a, b) for a, b in zip(op, cl)], [min(a, b) for a, b in zip(op, cl)]
+    else:
+        top, bot = hi, lo
+    atr = indicators.atr(hi, lo, cl, 14)
+    sh, sl = swing_points(top, bot, swing, equal=True)
+    found = {RESISTANCE: set(sh), SUPPORT: set(sl)}
+    values = {RESISTANCE: top, SUPPORT: bot}
+    piv: dict[int, list[int]] = {RESISTANCE: [], SUPPORT: []}
+    cur: dict[int, dict | None] = {RESISTANCE: None, SUPPORT: None}
+    waits: list[dict] = []
+    lines: list[dict] = []
+    events: list[dict] = []
+    direction: list[int] = []
+
+    def end(ln: dict, i: int, why: str) -> None:
+        ln["end"], ln["ended"] = i, why
+        cur[ln["side"]] = None
+
+    def event(kind: str, side: int, i: int, ln: dict) -> None:
+        events.append({"kind": kind, "side": side, "i": i, "line": ln["id"], "price": line_at(ln, i),
+                       "touches": len(ln["touches"])})
+
+    def held(w: dict, i: int, reach: float, near: float, side: int) -> bool:
+        """Price had left the line, touched it on this candle or the one before, and this candle closes the trade's way."""
+        if w["left"] and reach <= near:
+            w["touched"] = i
+        if w["touched"] is not None and i - w["touched"] <= 1 and (cl[i] - op[i]) * side > 0:
+            return True
+        w["left"] = w["left"] or reach > near
+        return False
+
+    for i in range(len(rows)):
+        for w in list(waits):
+            ln, side = w["line"], w["line"]["side"]
+            y = line_at(ln, i)
+            reach = lo[i] - y if side == RESISTANCE else y - hi[i]  # > 0: the candle's near end is off the line
+            if (cl[i] - y) * side <= 0 or i - w["i"] > retest_bars:
+                waits.remove(w)
+            elif held(w, i, reach, ln["near"], side):
+                event("retest", side, i, ln)
+                waits.remove(w)
+        for side in (RESISTANCE, SUPPORT):
+            ln = cur[side]
+            if ln is not None:
+                y, enough = line_at(ln, i), len(ln["touches"]) >= touches
+                if i - ln["touches"][-1] > max_age:
+                    end(ln, i, "old")
+                elif (cl[i] - y) * side > 0:
+                    ln["beyond"] += 1
+                    if ln["beyond"] >= confirm:
+                        end(ln, i, "broken")
+                        if enough:
+                            event("break", side, i, ln)
+                            waits.append({"line": ln, "i": i, "left": False, "touched": None})
+                else:
+                    ln["beyond"] = 0
+                    reach = y - hi[i] if side == RESISTANCE else lo[i] - y
+                    if held(ln, i, reach, ln["near"], -side):
+                        ln["left"], ln["touched"] = False, None
+                        if enough:
+                            event("bounce", -side, i, ln)
+            p = i - swing
+            if p not in found[side]:
+                continue
+            piv[side].append(p)
+            v, ln = values[side], cur[side]
+            if ln is not None and abs(v[p] - line_at(ln, p)) <= ln["near"]:
+                ln["touches"].append(p)
+            elif atr[i] is not None and (ln is None or ln["beyond"] == 0):
+                near = near_atr * atr[i]
+                new = _draw(side, piv[side], v, cl, i, near, slope, max_age)
+                if new is not None:
+                    if ln is not None:
+                        end(ln, i, "replaced")
+                    y = line_at(new, i)
+                    new |= {"id": len(lines), "near": near, "known": i, "end": None, "ended": None, "beyond": 0, "touched": None,
+                            "left": (y - hi[i] if side == RESISTANCE else lo[i] - y) > near}
+                    lines.append(new)
+                    cur[side] = new
+        up = cur[SUPPORT] is not None and len(cur[SUPPORT]["touches"]) >= touches
+        dn = cur[RESISTANCE] is not None and len(cur[RESISTANCE]["touches"]) >= touches
+        direction.append(int(up) - int(dn))
+    return {"lines": lines, "events": events, "direction": direction}
