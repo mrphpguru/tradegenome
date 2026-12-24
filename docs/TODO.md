@@ -1134,3 +1134,13 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
 - 24 Dec 2026: **Fibonacci, the last price action piece.** Pictures: /mnt/project-files/trend-lines/fibonacci/. Waits for the owner's yes.
   - FB-1 [ ] library, `marks/zones.py` kind `fib`: the last move = from the far end of a leg that closed past the last swing to the next confirmed swing, at least 3 ATR long; zone = 38.2 to 50 %, 50 to 61.8 % (default) or 61.8 to 78.6 % of it given back; percentages as the charts' drawing tool; first comeback only.
   - FB-2 [ ] one more value of the `zone` setting + "The pullback gives back"; targets at the move's end, 127.2 % and 161.8 % of the move on the Exit step · FB-3 [ ] story draws the move, the zone and the target · FB-4 [ ] side by side after costs, pre-registered.
+- 2026-12-24 (T40 deploy thread) Zone ways study (ZN-5): worktree ~/work/tg-zone-ways on exp/zone-ways at f8d75015, with the work copy kept at 9ffa425b; results at ee2cf78c.
+  - Cost: xau 274 s / 597 MB, xag 245 / 581, cl 171 / 418, natgas 174 / 420.
+  - One CANDIDATE, xag equal_hl.break: 115 trades, +22.42 R, random 99.9, flip 99.3.
+  - Its one sealed run (24 Oct – 23 Dec) FAILED: 25 trades, 24 % won, −8.49 R, PF 0.58, flip 5.6, random 3.6.
+  - Every other start failed in dev.
+- 2026-12-24 (T40 deploy thread) 1e716dfe (order block + supply/demand in the Zone card) deployed.
+  - Before: tests pass (597 Python, 20 Laravel); engine_diff --days 60 vs 9ffa425b shows all 41 saved rules unchanged; no zone rule was saved since 9ffa425b (highest version 59).
+  - Deploy: npm build, caches, and builder, public-lab and alerts restarted (no trade open, no news). Live state and the RSI position are unchanged.
+  - Live (laptop + phone): the zone kinds now include "order block" ("touches an order block under it … closes back above, to buy") and "supply or demand zone" ("touches a demand zone … closes back above, to buy").
+  - NSE + MCX reach "Every part is ready" with both kinds. Nothing was saved yet; that waits for OB-3.
