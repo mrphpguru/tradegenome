@@ -44,7 +44,7 @@ def test_hourly_candles_follow_the_nse_buckets_and_take_the_last_minute_present(
 
 
 def test_stop_and_reverse_signals():
-    closes = [100 + i for i in range(120)] + [220 - 3 * i for i in range(60)] + [40 + 2 * i for i in range(60)]
+    closes = [60 + i for i in range(160)] + [220 - 3 * i for i in range(60)] + [40 + 2 * i for i in range(60)]
     bars = [{"close_ms": i * R.HOUR_MS, "close": float(c)} for i, c in enumerate(closes)]
     sig = R.signals(bars)
     assert [s["side"] for s in sig] == ["PE", "CE", "PE"]

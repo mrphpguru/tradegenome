@@ -96,6 +96,26 @@ def events(root: Path = NEWS) -> list[tuple[int, str]]:
 # ---- research engine port ---------------------------------------------------------------------------------------------
 
 def atr15(b: dict, t0: int, n: int = ATR_N) -> float | None:
+    """The Mark Library Wilder ATR(14) of every 15M candle (built from 1M) read that closed before t0, after the
+    library's warm-up (owner's yes 24 Dec 2026 after strategies/live_diff.py newsbr: every trade of 120 days the same);
+    the research's 120-slot ATR (own_atr15) only while fewer candles are read."""
+    from bots.tradegenome_sentinel.marks import indicators
+    end = (t0 // M15) * M15
+    agg: dict[int, list[float]] = {}
+    for t in sorted(t for t in b if t < end):
+        o, h, lo, c = b[t][:4]
+        k = t - t % M15
+        r = agg.get(k)
+        agg[k] = [o, h, lo, c] if r is None else [r[0], max(r[1], h), min(r[2], lo), c]
+    bars = [agg[k] for k in sorted(agg)]
+    if len(bars) >= indicators.warm("atr", n):
+        v = indicators.atr([x[1] for x in bars], [x[2] for x in bars], [x[3] for x in bars], n)[-1]
+        if v is not None:
+            return v
+    return own_atr15(b, t0, n)
+
+
+def own_atr15(b: dict, t0: int, n: int = ATR_N) -> float | None:
     """Wilder ATR(14) of 15M bars (built from 1M) that closed before t0 (research engine.atr15)."""
     start = (t0 // M15) * M15 - ATR_SLOTS * M15
     bars15 = []

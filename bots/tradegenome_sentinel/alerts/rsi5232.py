@@ -91,9 +91,13 @@ def rsi(closes: list[float], n: int = RSI_LEN) -> list[float | None]:
     return library_rsi(closes, n)
 
 
-def signals(bars: list[dict], warm: int = 100) -> list[dict]:
+def signals(bars: list[dict], warm: int | None = None) -> list[dict]:
     """Stop-and-reverse sides: {ms (candle close), side 'PE' | 'CE' (the side to SELL), rsi, price}. The first `warm`
-    candles only settle the RSI."""
+    candles only settle the RSI: the Mark Library's warm-up (config/marks.json › rsi, 10 × 14; owner's yes 24 Dec 2026
+    after strategies/live_diff.py rsi5232: all 9 signals of 120 days the same; it was 100)."""
+    if warm is None:
+        from bots.tradegenome_sentinel.marks.indicators import warm as library_warm
+        warm = library_warm("rsi", RSI_LEN)
     r = rsi([b["close"] for b in bars])
     pos, out = None, []
     for i, b in enumerate(bars):

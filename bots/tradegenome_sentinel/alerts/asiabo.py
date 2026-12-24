@@ -111,6 +111,15 @@ def prep(minutes: dict) -> dict:
         close_t.append(k + M15)
         atrs.append(atr)
         emas.append(ema if n >= EMA_N else None)
+    # Mark Library EMA 200 and Wilder ATR (owner's yes 24 Dec 2026 after strategies/live_diff.py asiabo: all 54 trades
+    # of 120 days the same); the rule's own values fill in only before the library's warm-up.
+    from bots.tradegenome_sentinel.marks import indicators
+    bars = [agg[k] for k in sorted(agg)]
+    cl = [b[3] for b in bars]
+    w = indicators.warm("atr", ATR_N)
+    lib_atr = indicators.atr([b[1] for b in bars], [b[2] for b in bars], cl, ATR_N)
+    atrs = [o if v is None or i < w - 1 else v for i, (v, o) in enumerate(zip(lib_atr, atrs))]
+    emas = [o if v is None else v for v, o in zip(indicators.ema_warmed(cl, EMA_N), emas)]
     return {"t1": t1, "O": O, "H": H, "L": L, "C": C, "c15": close_t, "atr15": atrs, "ema15": emas}
 
 
