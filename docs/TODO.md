@@ -958,3 +958,15 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
     - (b) A stop at the line right after a break leaves a tiny risk (18 Dec: entry 3678.14, stop 3679.82, 1.68 pts). With ₹500 at risk, the size is large and fees eat the trade (−1.5 R on a stop; fees ≈ the whole loss of the test).
     - (c) NSE and MCX short straddle with the trend line start: Step 4 says "needs a Buy if and a Sell if box in step 3", so the rule can't be finished there. The tile itself opens on both.
     - (d) The start card shows only a drawn picture; I found no real-chart preview of the trend line on any market.
+- 2026-12-24 (T40 deploy thread) ce74168e (trend line drawn in the story) deployed.
+  - Tests pass. engine_diff vs 9c76b532: all 37 saved rules give the same trades.
+  - Builder, public-lab and alerts restarted with no trade open; live state and the RSI position unchanged.
+  - Trend line story (draft 56, 16 Dec, rebuilt after deleting its cache key), on laptop + phone:
+    - Touches 1–3 are numbered, each with "known at …, 5 candles later".
+    - The start candle is boxed with "Sell: closed across".
+    - Steps carry their day, and it opens in 0.7–1.2 s.
+  - Live gold chart (8766) EMA5 story with the new static story.js: opens cleanly, no errors, no chart restart.
+  - OPEN:
+    - (a) The line itself is drawn only as a short dash at touch 1 ("Flat trend line" label), not from touch 1 through the break. story.lines[0] has from_ms/to_ms/p1/p2 = None.
+    - (b) The stop-at-line tiny-risk point from the earlier line still stands.
+    - (c) NSE/MCX straddle + trend line start is blocked by "needs a Buy if and a Sell if box"; still open.
