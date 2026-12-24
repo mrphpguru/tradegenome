@@ -258,7 +258,8 @@ def structure_events(rows: list[tuple], swing: int = 5, near_atr: float = 0.25, 
     direction: 1 = up trend, -1 = down trend, 0 = not known yet, or a turn that no second break has confirmed.
     `ref` = the candle of the broken swing, `price` its price, `swing` = the far end of the move since then, for a stop.
     `after` = what came before it: 'trend', 'turn' (the second break that confirms one) or 'failed_turn';
-    `prev` = the break before this one {i, side, price}, the one that set the trend, or None."""
+    `prev` = the break before this one {i, side, price, prev}, or None. One break against a trend is only a turn; a second one the
+    same way confirms the new trend. A break back the old way first = 'failed_turn': the old trend goes on, last set by prev.prev."""
     from bots.tradegenome_sentinel.marks import indicators
     from bots.tradegenome_sentinel.state import structure as st
     from bots.tradegenome_sentinel.state.structure_events import BOS, CHOCH, CONFIRMED_TRANSITION, FAILED_CHOCH, INITIAL, label_break
@@ -295,7 +296,7 @@ def structure_events(rows: list[tuple], swing: int = 5, near_atr: float = 0.25, 
                 waits = [w for w in waits if w["side"] == side]
                 if atr[i] is not None:
                     waits.append({"kind": kind, "after": after, "prev": prev, "side": side, "i": i, "ref": p, "near": near_atr * atr[i], "left": False, "touched": None})
-            prev = {"i": i, "side": side, "price": values[side][p]}
+            prev = {"i": i, "side": side, "price": values[side][p], "prev": prev and {**prev, "prev": None}}
         for side in (1, -1):
             if i - swing in found[side]:
                 ref[side] = i - swing

@@ -110,5 +110,9 @@ def test_the_story_tells_the_swings_the_broken_price_and_the_start(gold, library
         prev = e["prev"]  # the break that set the trend is named with its price: the trend is not the look of the swings
         same = e["after"] == "turn" or e["after"] == "trend" and what.startswith("continue")
         assert prev["side"] == (sg if same else -sg) and f"{prev['price']:.2f}" in told
+        if e["after"] == "failed_turn":  # the old trend's own last break, then the one break against it
+            own = prev["prev"]
+            assert own is None or own["side"] == sg and f"{own['price']:.2f}" in told
+            assert "only a first turn" in told
         assert ("no candle has closed" in told) == (e["after"] == "trend" and what.startswith("continue"))
         json.dumps(st)

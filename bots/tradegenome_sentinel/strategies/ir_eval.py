@@ -2362,14 +2362,21 @@ def _structure_story(out: dict, D: Day, done: list, px) -> None:
                                  "now": f"Setup. The last {what} is broken. Waiting for price to come back to it and hold."})
         way, was = ("up", "down") if buy else ("down", "up")
         told = f"the {was} trend turns" if e["kind"].startswith("turn") else {"turn": f"the second close after the turn: the {way} trend is confirmed",
-                                                                           "failed_turn": f"the turn before it did not hold: the {way} trend goes on"}.get(e["after"], f"the {way} trend goes on")
+                                                                           "failed_turn": f"the {way} trend goes on"}.get(e["after"], f"the {way} trend goes on")
         step["text"] += f"; {told}"
-        if (p := e.get("prev")):  # the last break sets the trend, not the look of the swings: say which one it was
-            when = datetime.fromtimestamp(times[p["i"]] / 1000 + tf * 60, IST).strftime("%a %d %b %H:%M IST")
-            closed = f"closed {'above the high' if p['side'] == 1 else 'below the low'} at {px(p['price'])}"
-            step["text"] += (f". The turn before it, {when}, {closed}" if e["after"] != "trend" else
-                             f". The trend was {'up' if p['side'] == 1 else 'down'}: the last break before this one, {when}, {closed}" +
-                             ("" if e["kind"].startswith("turn") else f", and no candle has closed {'below the last low' if buy else 'above the last high'} since"))
+        if (p := e.get("prev")):  # breaks set the trend, not the look of the swings: say which ones did
+            def broke_at(q):
+                when = datetime.fromtimestamp(times[q["i"]] / 1000 + tf * 60, IST).strftime("%a %d %b %H:%M IST")
+                return f"{when}, closed {'above the high' if q['side'] == 1 else 'below the low'} at {px(q['price'])}"
+            if e["after"] == "failed_turn":
+                own = f" The {way} trend's last break, {broke_at(p['prev'])}." if p.get("prev") else ""
+                step["text"] += (f".{own} One break against it followed, {broke_at(p)}; that is only a first turn, and price closed "
+                                 f"{'above the last high' if buy else 'below the last low'} again before a second one could confirm it")
+            elif e["after"] == "turn":
+                step["text"] += f". The turn before it, {broke_at(p)}"
+            else:
+                step["text"] += (f". The trend was {'up' if p['side'] == 1 else 'down'}: the last break before this one, {broke_at(p)}" +
+                                 ("" if e["kind"].startswith("turn") else f", and no candle has closed {'below the last low' if buy else 'above the last high'} since"))
         label = f"Last {what} {px(e['price'])}"
         out["lines"].append({"kind": "level", "points": [[times[ref], e["price"]], [times[i] + tf * MIN, e["price"]]], "show_ms": times[min(ref + of["swing"], i)] + tf * MIN,
                              "label": label, "tip": label, "color": LEVEL_COLORS[0], "dash": False})
