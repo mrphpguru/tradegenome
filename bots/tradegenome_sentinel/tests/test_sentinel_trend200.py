@@ -152,3 +152,28 @@ def test_past_is_in_the_tracker_shape(minutes):
     tk = tracker.taken(rows)
     assert len(tk) >= len(RESEARCH) and all(x["risk_pts"] and x["net_usd"] for x in tk)
     assert {x["why"] for x in rows if x["status"] == "skip"} <= {"weak", "stop"}
+
+
+def test_the_library_comparison_swaps_only_the_ema_and_atr_arrays_and_leaves_the_module_as_it_was():
+    """Plan step 4 (24 Dec 2026): the EMA200 trendline moves onto the library only after strategies/live_diff.py and the
+    owner's yes. The library runs change E15 / X20 (and A15), nothing else; own = the live past()."""
+    import math
+
+    from bots.tradegenome_sentinel.strategies import live_diff
+    t0 = int(datetime(2026, 11, 2, tzinfo=UTC).timestamp() * 1000)
+    m = {}
+    for i in range(20 * 1440):
+        x = 4000 + 30 * math.sin(i / 700) + 8 * math.sin(i / 97)
+        m[t0 + i * MIN] = (x, x + 1.5 + (i % 7) / 4, x - 1.5 - (i % 5) / 4, x + 0.3)
+    _, markets, variants, _, past = live_diff.STRATEGIES["trend200"]
+    assert markets == ["xau"]
+    own_prep = trend200.prep
+    v = dict(variants(trend200))
+    a, b, c = own_prep(m), v["lib_ema"]["prep"](m), v["lib_all"]["prep"](m)
+    assert trend200.prep is own_prep
+    same = lambda x, y: all(p == q or (p != p and q != q) for p, q in zip(x, y)) and len(x) == len(y)  # noqa: E731  NaN = NaN
+    assert [k for k in a if k not in ("E15", "X20", "A15") and a[k] != b[k]] == [] and same(a["A15"], b["A15"])
+    assert not same(a["E15"], b["E15"]) and not same(a["X20"], b["X20"]) and not same(a["A15"], c["A15"])
+    runs = {n: live_diff._run(trend200, p, m, {}, 30, "xau", past) for n, p in variants(trend200)}
+    assert trend200.prep is own_prep and set(runs) == {"own", "lib_ema", "lib_all"}
+    assert runs["own"] == [x for x in trend200.past(m, {}, 30)["setups"] if not x["skipped"] and x["status"] in ("win", "loss")]

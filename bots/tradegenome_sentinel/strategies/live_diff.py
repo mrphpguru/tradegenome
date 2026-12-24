@@ -1,15 +1,17 @@
 """A live strategy's own indicator maths vs the Mark Library, trade for trade (plan step 4, owner 24 Dec 2026: live
 strategies move onto the library one by one, each only after this comparison and the owner's yes).
 
-    python -m bots.tradegenome_sentinel.strategies.live_diff emabuy [--days 120] [--out file.json]
+    python -m bots.tradegenome_sentinel.strategies.live_diff emabuy|ema5|trend200 [--days 120] [--out file.json]
 
-Runs the strategy's own past() three times over the same stored 1-minute bars (strategies/bench.load_minutes, the
-canonical series), each with the strategy's own candles and rule:
-  own      as it runs live (EMA buy: the library EMA since 24 Dec 2026, ATR = mean high − low of 14 candles);
+Runs the strategy's own past() over the same stored 1-minute bars (strategies/bench.load_minutes, the canonical series)
+on every market it runs on, each time with the strategy's own candles and rule:
+  own      as it runs live (EMA buy: the library EMA since 24 Dec 2026, its ATR = mean high − low of 14 candles;
+           EMA5: EMA 5 of 3M seeded by the first close; EMA200 trendline: EMA 200 / EMA 20 of 15M seeded by the first
+           close, ATR 14 = plain mean of the true range);
   lib_ema  the Mark Library EMA (config/marks.json › ema: seeded by the mean of its first candles, used after warm-up);
-  lib_all  the library EMA and the library ATR (Wilder, true range: the one ATR).
-and lists, per variant, the taken trades, net points, and which trades are the same (return candle, entry, exit) or
-differ. Read-only: nothing is written but --out; the live module is patched only inside this process. Run under nice
+  lib_all  the library EMA and the library ATR (Wilder, true range: the one ATR); only for strategies with an ATR.
+and lists, per market and variant, the taken trades, net points, and which trades are the same (return candle or
+second swing, entry, exit) or differ. Read-only: nothing is written but --out; the live module is patched only inside this process. Run under nice
 in the work copy, never the live one.
 """
 from __future__ import annotations
@@ -52,12 +54,62 @@ def _variants(mod, length: int, atr_n: int):
     return [("own", {}), ("lib_ema", {"ema": lib_ema}), ("lib_all", {"ema": lib_ema, "scan": lib_scan})]
 
 
-def _run(mod, patches: dict, minutes: dict, settings: dict, days: int) -> list[dict]:
+def _ema5_variants(mod):
+    own_ema = mod.ema
+
+    def lib_ema(m3, alpha=None):
+        own = own_ema(m3, alpha)
+        n = int(round(2 / float(alpha or mod.ALPHA) - 1))
+        return own if n != 5 else _library_ema(m3, n, own)
+    return [("own", {}), ("lib_ema", {"ema": lib_ema})]
+
+
+def _trend200_variants(mod):
+    """prep() builds every array the rule reads; the library runs replace its EMA 200 / EMA 20 (and ATR) arrays on the
+    same 15M candles, the own value where the library one is not warm yet (before the compared window)."""
+    from bots.tradegenome_sentinel.marks import indicators
+    own_prep = mod.prep
+
+    def swap(P, key, lib):
+        P[key] = [o if v is None else v for v, o in zip(lib, P[key])]
+
+    def with_lib(atr: bool):
+        def prep(minutes):
+            P = own_prep(minutes)
+            c = P["C15"]
+            swap(P, "E15", indicators.ema_warmed(c, mod.EMA_N))
+            swap(P, "X20", indicators.ema_warmed(c, mod.FAST_N))
+            if atr:
+                swap(P, "A15", indicators.atr(P["H15"], P["L15"], c, mod.ATR_N))
+            return P
+        return prep
+    return [("own", {}), ("lib_ema", {"prep": with_lib(False)}), ("lib_all", {"prep": with_lib(True)})]
+
+
+# strategy → (module, markets, variants, warm-up days read before the window, past(mod, minutes, settings, days, market))
+STRATEGIES = {
+    "emabuy": ("emabuy", ["xau"], lambda mod: _variants(mod, mod.LENGTH, mod.ATR_N), 10,
+               lambda mod, m, s, d, k: mod.past(m, s, d)),
+    "ema5": ("ema5", ["xau", "xag", "cl"], _ema5_variants, 3,
+             lambda mod, m, s, d, k: mod.past(m, s, d, k)),
+    "trend200": ("trend200", ["xau"], _trend200_variants, 21,  # its WINDOW_DAYS: 5 × 200 fifteen-minute candles and more
+                 lambda mod, m, s, d, k: mod.past(m, s, d)),
+}
+
+
+def _settings(mod, market: str) -> dict:
+    try:
+        return mod.settings_of(None, market)
+    except TypeError:
+        return mod.settings_of(None)
+
+
+def _run(mod, patches: dict, minutes: dict, settings: dict, days: int, market: str | None = None, past=None) -> list[dict]:
     keep = {k: getattr(mod, k) for k in patches}
     try:
         for k, v in patches.items():
             setattr(mod, k, v)
-        rows = mod.past(minutes, settings, days)["setups"]
+        rows = (past(mod, minutes, settings, days, market) if past else mod.past(minutes, settings, days))["setups"]
     finally:
         for k, v in keep.items():
             setattr(mod, k, v)
@@ -76,20 +128,25 @@ def compare(own: list[dict], other: list[dict]) -> dict:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="live_diff")
-    ap.add_argument("strategy", choices=["emabuy"])
+    ap.add_argument("strategy", choices=sorted(STRATEGIES))
     ap.add_argument("--days", type=int, default=120)
+    ap.add_argument("--market", help="one market only (default: every market the strategy runs on)")
     ap.add_argument("--out")
     a = ap.parse_args(argv)
-    from bots.tradegenome_sentinel.alerts import emabuy as mod
+    import importlib
+
     from bots.tradegenome_sentinel.strategies import bench
+    name, markets, variants, warm_days, past = STRATEGIES[a.strategy]
+    mod = importlib.import_module(f"bots.tradegenome_sentinel.alerts.{name}")
     now = int(time.time() * 1000)
-    warm_days = 10  # 5 × 34 fifteen-minute candles with weekends and breaks, read before the window
-    minutes = bench.load_minutes("xau", now - (a.days + warm_days) * DAY_MS, now)
-    settings = mod.settings_of(None)
-    runs = {name: _run(mod, p, minutes, settings, a.days) for name, p in _variants(mod, mod.LENGTH, mod.ATR_N)}
-    out = {"strategy": a.strategy, "market": "xau", "days": a.days, "settings": settings,
-           "own": {"trades": len(runs["own"]), "net_pts": compare(runs["own"], runs["own"])["net_pts"]},
-           "lib_ema": compare(runs["own"], runs["lib_ema"]), "lib_all": compare(runs["own"], runs["lib_all"])}
+    out = {"strategy": a.strategy, "days": a.days, "markets": {}}
+    for market in [a.market] if a.market else markets:
+        minutes = bench.load_minutes(market, now - (a.days + warm_days) * DAY_MS, now)
+        settings = _settings(mod, market)
+        runs = {n: _run(mod, p, minutes, settings, a.days, market, past) for n, p in variants(mod)}
+        out["markets"][market] = {"settings": settings,
+                                  "own": {"trades": len(runs["own"]), "net_pts": compare(runs["own"], runs["own"])["net_pts"]},
+                                  **{n: compare(runs["own"], r) for n, r in runs.items() if n != "own"}}
     text = json.dumps(out, indent=1, default=str)
     if a.out:
         with open(a.out, "w", encoding="utf-8") as fh:

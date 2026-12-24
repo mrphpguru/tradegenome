@@ -416,3 +416,22 @@ def test_phone_links():
     assert notify.with_show(None, None) is None
     kb = {"inline_keyboard": [[{"text": "Left", "callback_data": "left|1"}]]}
     assert notify.with_show(kb, "https://u")["inline_keyboard"] == [kb["inline_keyboard"][0], [{"text": "📈 Show on chart", "web_app": {"url": "https://u"}}, {"text": "↗ Open in TradeGenome", "url": "https://u"}]]
+
+
+def test_the_library_comparison_runs_ema5_on_its_own_and_the_library_ema_and_leaves_the_module_as_it_was():
+    """Plan step 4 (24 Dec 2026): EMA5 moves onto the library EMA only after strategies/live_diff.py and the owner's yes."""
+    from bots.tradegenome_sentinel.strategies import live_diff
+    flat = [("100", "100.2", "99.8", "100")] * 12
+    sell = [("100.6", "101.5", "100.6", "101"), ("101", "101", "98.7", "98.8"), ("98.8", "98.9", "98.2", "98.3")]
+    m = minutes_of(flat + sell + [("98.3", "98.4", "93", "93.5"), ("93.5", "93.6", "88", "88.4")])
+    _, markets, variants, _, past = live_diff.STRATEGIES["ema5"]
+    assert markets == ["xau", "xag", "cl"]
+    own_ema = ema5.ema
+    runs = {n: live_diff._run(ema5, p, m, ema5.DEFAULTS, 2, "xau", past) for n, p in variants(ema5)}
+    assert ema5.ema is own_ema and set(runs) == {"own", "lib_ema"}
+    assert runs["own"] == [x for x in ema5.past(m, ema5.DEFAULTS, 2)["setups"] if not x["skipped"] and x["status"] in ("win", "loss")]
+    assert len(runs["own"]) == 1 and live_diff.compare(runs["own"], runs["own"])["same"] == 1
+    from bots.tradegenome_sentinel.alerts import emabuy  # the EMA 34 of EMA buy reads ema5.ema too: never swapped here
+    p = dict(variants(ema5))["lib_ema"]["ema"]
+    bars = ema5.m3_candles(m)
+    assert p(bars, emabuy.ALPHA) == own_ema(bars, emabuy.ALPHA)
