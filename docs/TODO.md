@@ -1047,3 +1047,10 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - The 16 Dec phone story: "SL 3656.71" now sits clear of marker ④.
   - A live gold chart EMA5 story opens cleanly, with no page errors. Its page asks for /chartlevels.js and gets 404 until the charts restart, because the viewer's static allow-list is in the running server.py.
 - **24 Dec 2026 (cloud, LV-6 fix):** on the T40 no levels file was written: the database's minutes are Decimals and the test data were floats. Rows now hold plain numbers, the test uses Decimal minutes, one market is worked out a round, and a market that fails is tried again after 5 minutes while the others and the trend lines go on.
+- 2026-12-24 (T40 deploy thread) 5ab79c31 (chart levels Decimal fix, one market per round) live; only chart-lines was restarted; 86 tests pass.
+  - Memory: peak RSS 60 MB, resting 53 MB. All 7 <market>-levels.json are written (86 days each, 12 s apart), with no "levels failed" or "run failed" after the restart.
+  - Trend line files are back on schedule, written 20 s after each 5-minute close.
+  - Gold checked separately from the stored minutes (trading day 23:00–22:00 UTC):
+    - prev week (Sun 13 – Fri 18 Dec) high 3752.46 / low 3619.60 = the file;
+    - today's open 3628.32, week open 3660.99 and yesterday's open 3610.74 = the file.
+  - Ready for the owner's chart restart. EMA5 gold short short|1798125840000 still open.
