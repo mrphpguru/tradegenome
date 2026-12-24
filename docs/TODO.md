@@ -1008,3 +1008,11 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - All 26 files are there: 4 timeframes for each of 6 crypto markets, plus nifty 5m and 15m.
   - Gold's finished lines are kept identical: 5m 1967, 15m 650, 1h 187, 4h 47. There is no "run failed" in the log.
   - The one-click chart restart exists at /admin/market-data (Sentinel charts card: Restart per market and "↻ Restart all charts"). I did not press it.
+- 2026-12-24 (T40 deploy thread) bddcdb94 (Price action › Level) deployed.
+  - Before: tests pass (321 Python, 20 Laravel); engine_diff vs 72e90d7b shows all 38 saved rules the same; no news and no open trade.
+  - Deploy: npm build, caches, and builder, public-lab and alerts restarted. Live state and the RSI position are unchanged.
+  - Live crypto Level rule: false break ("goes past, then closes back inside") at the previous day's high/low + today's Asian / Tokyo high/low, stop at the level (≥1 ATR). Draft 58, v57, run 51 on gold, 9 Jan – 23 Dec:
+    - 116 trades, 32 % won, −₹8,257 after costs, ₹5,757 of fees + slippage, no cost warning.
+    - The run took 14 s (40 s from the click); the test child peaked at 726 MB RSS.
+  - Stories (21, 16, 15 Dec; laptop + phone, 0.7–1.7 s): 4 level lines each in its own colour (orange, sky, pink, teal). Each runs in full from its start to the trade's end. The Asian lines start at 14:30 IST, when the Asian / Tokyo session ends, before every signal (15:00–19:00 IST).
+  - NSE and MCX straddle: the Level card opens ("closes above a level, to buy; or closes below a level, to sell") and reaches Step 5 "Every part is ready".
