@@ -309,6 +309,14 @@ class StrategyBuilderTest extends TestCase
             ->set('ir.setup.0.params.what', 'retest')->assertSee('Buy: came back, held')
             ->set('ir.setup.0.params.zone', 'channel')->assertSee('price closes past the lower line of a channel or the upper line of a channel, comes back to it')
             ->set('ir.setup.0.params.what', 'bounce')->assertSee('two parallel lines, one over the highs, one under the lows');
+        $b->set('ir.setup.0.params.zone', 'order_block')->assertSee('price touches an order block under it and a 15-minute candle closes back above, to buy')
+            ->assertSee('the last opposite candle before a strong move')->assertSee('A swing is the high or low of')->assertDontSee('The strong move must close at least')
+            ->set('ir.setup.0.params.zone', 'supply_demand')->assertSee('price touches a demand zone and a 15-minute candle closes back above, to buy; or touches a supply zone')
+            ->assertSee('The strong move must close at least')->assertDontSee('A swing is the high or low of')
+            ->set('ir.setup.0.params.move_atr', 3)->assertSee('(the strong move closes at least 3 ATR away)');
+        foreach (['bounce' => 'Buy: turned away', 'retest' => 'Buy: came back, held', 'sweep' => 'Buy: closed back above', 'break' => 'Buy: closed above'] as $way => $picture) {
+            $b->set('ir.setup.0.params.what', $way)->assertSee($picture);
+        }
         $b->set('ir.setup.0.params.swing', '');
         $said = array_column(app(IrDoctor::class)->diagnose($b->get('ir'), app(IrValidator::class)->validate($b->get('ir'))), 'text');
         $this->assertContains('Step 1 (Zone): type how many candles on each side make a swing, 2 to 20.', $said);

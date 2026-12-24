@@ -4,11 +4,19 @@ from __future__ import annotations
 
 import math
 import random
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+from types import SimpleNamespace
 
 import pytest
 
 from bots.tradegenome_sentinel import marks
-from bots.tradegenome_sentinel.marks import structure, zones
+from bots.tradegenome_sentinel.data.bars import Bar, Timeframe
+from bots.tradegenome_sentinel.data.session_series import Entry, SessionSeries
+from bots.tradegenome_sentinel.facts import zones as chart
+from bots.tradegenome_sentinel.marks import indicators, structure, zones
+
+T0 = datetime(2026, 11, 2, tzinfo=UTC)
 
 
 def path(*closes, start=None):
@@ -41,9 +49,19 @@ def walk(seed, n=900):
     return out
 
 
+def strong_walk(seed, n=1200):
+    """Whole ticks with bursts, so gaps and strong moves happen."""
+    rnd, p, out = random.Random(seed), 40000, []
+    for k in range(n):
+        o, push = p, rnd.choice((-40, 40)) if rnd.random() < 0.06 else 0
+        p += rnd.randint(-10, 10) + push
+        out.append((k, o / 10, (max(o, p) + rnd.randint(0, 4)) / 10, (min(o, p) - rnd.randint(0, 4)) / 10, p / 10))
+    return out
+
+
 def lib(kind):
     st = marks.entry(kind)["settings"]
-    return {k: st[k] for k in ("swing", "touches", "height_atr", "near_atr", "max_age", "retest_bars", "min_span", "min_width_atr") if k in st}
+    return {k: st[k] for k in ("swing", "touches", "height_atr", "near_atr", "max_age", "retest_bars", "min_span", "min_width_atr", "move_atr") if k in st}
 
 
 def seen(rows, kind, **kw):
@@ -89,7 +107,7 @@ def test_a_channel_has_two_parallel_lines_and_trades_inwards():
 def test_with_the_library_s_settings_nothing_is_redrawn_and_the_mirror_market_gives_the_mirror(kind):
     kw, some = lib(kind), set()
     for seed in range(8):
-        rows = walk(seed)
+        rows = (strong_walk if kind in zones.MOVE_KINDS else walk)(seed)
         full = zones.zone_events(rows, kind, **kw)
         some |= {e["kind"] for e in full["events"]}
         for k in (300, 555, 780):
@@ -100,9 +118,42 @@ def test_with_the_library_s_settings_nothing_is_redrawn_and_the_mirror_market_gi
         assert back["at"] == [-a for a in full["at"]]
         assert sorted((e["kind"], -e["side"], e["i"], round(-e["price"], 6)) for e in back["events"]) == sorted((e["kind"], e["side"], e["i"], round(e["price"], 6)) for e in full["events"])
         for z in full["zones"]:
+            if kind in zones.MOVE_KINDS:  # made by its candles, used up by price's first comeback
+                assert not z["touches"] and z["from"] <= z["to"] < z["known"]
+                assert sum(e["kind"] in ("bounce", "sweep") for e in full["events"] if e["zone"] == z["id"]) <= 1
+                continue
             assert len([t for t in z["touches"] if t[0] <= z["known"] - kw["swing"]]) >= kw["touches"]
             assert sum(e["kind"] == "break" for e in full["events"] if e["zone"] == z["id"]) <= 1
     assert some == set(zones.EVENTS)
+
+
+@pytest.mark.parametrize("swing", [2, 5])
+def test_the_order_blocks_are_the_charts_order_blocks(swing, monkeypatch):
+    """facts/zones.py (the charts, lq-0.5) and the library name the same candles, breaks and prices, given one swing size."""
+    entries_of = lambda rows: [Entry(Timeframe.M15, (t := T0 + timedelta(minutes=15 * r[0])), Bar(Timeframe.M15, t, *(Decimal(str(x)) for x in r[1:]), Decimal(1))) for r in rows]  # noqa: E731
+    some = 0
+    for seed in range(4):
+        rows = strong_walk(seed)
+        series = SessionSeries(Timeframe.M15, entries_of(rows))
+        breaks = [e for e in structure.structure_events(rows, swing)["events"] if not e["kind"].endswith("_back")]
+        at = lambda k: series.entries[k].opened_at  # noqa: E731
+        monkeypatch.setattr(chart, "structure", lambda s: SimpleNamespace(events=[
+            SimpleNamespace(kind=chart.UP if e["side"] == 1 else chart.DOWN, ref=at(e["ref"]), at=series.entries[e["i"]].closes_at) for e in breaks]))
+        theirs = {(f.formed_at, 1 if f.side == chart.BULL else -1, f.confirmed_at, float(f.attributes["bottom"]), float(f.attributes["top"])) for f in chart._order_blocks(series, chart._fvgs(series))}
+        hi, lo, cl = ([r[k] for r in rows] for k in (2, 3, 4))
+        got = zones._order_blocks(rows, [r[1] for r in rows], hi, lo, cl, indicators.atr(hi, lo, cl, 14), swing)
+        ours = {(at(z["from"]), 1 if (e := z["edges"][0])["side"] == structure.SUPPORT else -1, series.entries[i].closes_at, e["low"], e["high"]) for i, zs in got.items() for z in zs}
+        assert ours == theirs
+        some += len(ours)
+    assert some > 20
+
+
+def test_a_demand_zone_is_the_pause_before_the_strong_move_and_trades_once():
+    rows = path(*[110 - k * 0.8 + (0.9 if k % 2 else 0) for k in range(20)], 95, 95.2, 95, 95.2, 97.5, 100, 103, 106, 104, 102, 100, 98, 96, 95.3, 97, 99, 101, 99, 97, 95.4, 97, 99)
+    got = seen(rows, "supply_demand", height_atr=1, near_atr=0)
+    z = got["zones"][0]
+    assert z["edges"][0]["side"] == structure.SUPPORT and rows[z["to"]][4] in (95, 95.2) and z["known"] > z["to"]
+    assert [e["kind"] for e in got["events"] if e["zone"] == 0] in (["bounce"], ["sweep"])
 
 
 def test_an_unknown_kind_is_refused():

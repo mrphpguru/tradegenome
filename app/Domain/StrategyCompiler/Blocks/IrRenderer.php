@@ -227,7 +227,8 @@ final class IrRenderer
             $own = fn (string $k) => (float) $p[$k] !== (float) $def[$k]['default'];  // only what differs from the library's own settings
             $more = array_filter([$p['zone'] === 'sr_zone' && $own('touches') ? (int) $p['touches'].' or more touches' : '',
                 $p['zone'] === 'sr_zone' && $own('height_atr') ? 'touches at most '.(float) $p['height_atr'].' ATR apart' : '',
-                $own('swing') ? 'swings of '.(int) $p['swing'].' candles' : '']);
+                $p['zone'] === 'supply_demand' && $own('move_atr') ? 'the strong move closes at least '.(float) $p['move_atr'].' ATR away' : '',
+                $p['zone'] !== 'supply_demand' && $own('swing') ? 'swings of '.(int) $p['swing'].' candles' : '']);
 
             return strtr($def['what']['plain'][$p['what']]['sentence'], ['{tf}' => $all['timeframe_words'][$p['tf']] ?? $p['tf'], '{under}' => $z['under'], '{over}' => $z['over']])
                 .($more === [] ? '' : ' ('.implode(', ', $more).')');

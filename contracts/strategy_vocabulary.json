@@ -1601,19 +1601,25 @@
           "values": [
             "sr_zone",
             "equal_hl",
-            "channel"
+            "channel",
+            "order_block",
+            "supply_demand"
           ],
           "default": "sr_zone",
           "required": true,
           "words": {
             "sr_zone": "a support or resistance zone",
             "equal_hl": "equal highs or lows",
-            "channel": "a channel edge"
+            "channel": "a channel edge",
+            "order_block": "an order block",
+            "supply_demand": "a supply or demand zone"
           },
           "labels": {
             "sr_zone": "support or resistance zone",
             "equal_hl": "equal highs or lows",
-            "channel": "channel edge"
+            "channel": "channel edge",
+            "order_block": "order block",
+            "supply_demand": "supply or demand zone"
           },
           "plain": {
             "sr_zone": {
@@ -1633,6 +1639,18 @@
               "under": "the lower line of a channel",
               "over": "the upper line of a channel",
               "means": "two parallel lines, one over the highs, one under the lows"
+            },
+            "order_block": {
+              "label": "order block",
+              "under": "an order block under it",
+              "over": "an order block over it",
+              "means": "the last opposite candle before a strong move that closes past the last high or low; only price's first comeback counts"
+            },
+            "supply_demand": {
+              "label": "supply or demand zone",
+              "under": "a demand zone",
+              "over": "a supply zone",
+              "means": "a short pause of small candles, then a strong move away from it; only price's first comeback counts"
             }
           }
         },
@@ -1655,6 +1673,15 @@
           "unit": "ATR",
           "note": "only for zone = sr_zone: the most its touches may lie apart"
         },
+        "move_atr": {
+          "ask": "type how far the strong move must go, 1 to 6 ATR",
+          "type": "number",
+          "min": 1,
+          "max": 6,
+          "default": 2,
+          "unit": "ATR",
+          "note": "only for zone = supply_demand: how far it must close from the pause, within 3 candles"
+        },
         "swing": {
           "ask": "type how many candles on each side make a swing, 2 to 20",
           "type": "int",
@@ -1671,7 +1698,7 @@
         "line",
         "swing"
       ],
-      "note": "Start: a Mark Library zone made by price's own confirmed swings (marks/zones.zone_events; config/marks.json › sr_zone, equal_hl, channel), never redrawn. what: bounce = price touches it and turns away, retest = it closes past, comes back and holds, sweep = a false break, break = a close past it. direction = the side to trade; line = the zone's far edge (stop at line); swing = the far end of the move (stop at swing). Fixed prices such as the previous day's high are the \"level\" step, one line over highs or under lows is \"trend_line\".",
+      "note": "Start: a Mark Library zone made by price's own confirmed swings (marks/zones.zone_events; config/marks.json › sr_zone, equal_hl, channel, order_block, supply_demand), never redrawn. what: bounce = price touches it and turns away, retest = it closes past, comes back and holds, sweep = a false break, break = a close past it. direction = the side to trade; line = the zone's far edge (stop at line); swing = the far end of the move (stop at swing). Fixed prices such as the previous day's high are the \"level\" step, one line over highs or under lows is \"trend_line\".",
       "short": "{tf} price {what} {zone}"
     },
     "candle_shape": {
@@ -2420,19 +2447,25 @@
           "values": [
             "sr_zone",
             "equal_hl",
-            "channel"
+            "channel",
+            "order_block",
+            "supply_demand"
           ],
           "default": "sr_zone",
           "required": true,
           "words": {
             "sr_zone": "a support or resistance zone",
             "equal_hl": "equal highs or lows",
-            "channel": "a channel edge"
+            "channel": "a channel edge",
+            "order_block": "an order block",
+            "supply_demand": "a supply or demand zone"
           },
           "labels": {
             "sr_zone": "a support or resistance zone",
             "equal_hl": "equal highs or lows",
-            "channel": "a channel edge"
+            "channel": "a channel edge",
+            "order_block": "an order block",
+            "supply_demand": "a supply or demand zone"
           }
         },
         "side": {
