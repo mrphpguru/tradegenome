@@ -1126,3 +1126,7 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - ZN-2 [x] card Start → Price action → Zone on every market: what price does × which zone; settings: touches, zone height, swing; stop past the zone's far edge, at least 1 ATR away.
   - ZN-3 [x] check "Price is at a zone" for any other start · ZN-4 [x] story: zone as a band, its touches as numbered steps · ZN-5 [ ] side by side after costs, pre-registered.
   - Order block and supply / demand join the same card later as more kinds of zone.
+- 24 Dec 2026: **order block and supply / demand, two more kinds in the Zone card.** Pictures: /mnt/project-files/trend-lines/order-blocks/. Waits for the owner's yes.
+  - OB-1 [ ] library, `marks/zones.py`: `order_block` = the charts' own rule (lq-0.5, `facts/zones.py`): the last opposite candle within 3 bars of the start of a leg that closes past the last swing and holds a qualified gap; zone = that candle's full range. `supply_demand` = 2 to 6 small candles in under 1 ATR, then a close 2 ATR away within 3 candles; zone = their range. Same four events. A parity check against the charts' order blocks.
+  - OB-2 [ ] two more values of the `zone` setting in the card, the check, the stop and the story, on every market · OB-3 [ ] side by side after costs, pre-registered.
+  - First count on gold 15M (196 days): 1.6 order blocks a day, 0.5 supply / demand zones a day.
