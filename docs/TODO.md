@@ -1001,3 +1001,9 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - So it is STOPPED and DISABLED; no files exist for xag, cl, natgas, btc, eth or nifty yet.
   - It loads up to 489k minutes per market in one go (look-back × 2 + 120 keep days). That is likely what to cut, along with a per-market memory release.
   - Charts and alerts were unaffected (status 0.5–186 ms). public-lab was restarted for the video-draft prompt. No chart restart.
+- 2026-12-24 (T40 deploy thread) 1d72bb6f (lighter chart-lines job) live; 162 tests pass. sentinel@chart-lines is enabled again.
+  - Memory, guarded by the process's own VmRSS (stop line 400 MB) and the cgroup figure: peak RSS 69 MB, VmHWM 70 MB, cgroup peak 55 MB; resting about 67 MB.
+  - First fill took 27 s in all: natgas 3.8 s, xag 4.5, cl 3.8, btc 4.6, eth 6.1, nifty 1.5. Gold was filled earlier and only refreshed.
+  - All 26 files are there: 4 timeframes for each of 6 crypto markets, plus nifty 5m and 15m.
+  - Gold's finished lines are kept identical: 5m 1967, 15m 650, 1h 187, 4h 47. There is no "run failed" in the log.
+  - The one-click chart restart exists at /admin/market-data (Sentinel charts card: Restart per market and "↻ Restart all charts"). I did not press it.

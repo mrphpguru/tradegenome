@@ -19,3 +19,5 @@ restarted as before. A direct restart is still caught (the guard shows it as "re
 a fault at once), but it is not the way. See [[feedback-feed-100-every-session]].
 
 Full deploy checklist (pull, this restart, which other units, checks): [[deploy-procedure]].
+
+**One-click button (checked 24 Dec 2026):** the owner's chart restart is the Sentinel charts card on /admin/market-data. It has Restart per market and "↻ Restart all charts", and it asks the Feed Guard through viewer_restart_request.json. Mobile https://t40.taila10275.ts.net/admin/market-data · T40 http://127.0.0.1/admin/market-data.
