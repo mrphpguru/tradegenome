@@ -35,3 +35,20 @@ This is the fourth study on the same months (64 base runs in all), so a pass is 
   run 53) ran engulfing at the previous day's high or low on gold 15M up to 23 December (stop 1.5 ATR, target 2 R): 86 trades, 43 %
   won, +₹9,469 after ₹3,031 of costs. So gold's sealed months are partly seen for engulfing at a level. That is a neighbour
   (`at_level`), which can never win; a sealed pass of gold `engulfing` would still be weaker evidence. Rules and pass line unchanged.
+
+## Result (24 Dec 2026, T40, script unchanged): no candidate, sealed months not opened
+
+Base version, net R after fees and slippage (trades). Full table: `results/report_dev.md`.
+
+| Shape | Gold | Silver | Crude | Natural gas |
+|---|---|---|---|---|
+| `engulfing` | -26.42 (359) | -56.70 (356) | -21.11 (257) | -28.69 (247) |
+| `rejection` | -52.94 (392) | -16.28 (359) | -43.51 (278) | +5.21 (219) |
+| `strong` | -30.32 (323) | +9.49 (300) | -2.14 (239) | -48.20 (239) |
+| `inside_break` | -22.23 (188) | -0.78 (194) | +8.61 (126) | -6.67 (163) |
+
+The three base rows above zero each fail several checks. Good-looking neighbours (silver inside then a break anywhere +47.22,
+natural gas rejection at a level +24.55) were never allowed to win, and nothing is tuned on these months.
+
+Builder run 53 (gold, engulfing at the previous day's high or low, 1.5 ATR stop, whole year, +₹9,469 over 86 trades) is another
+rule on overlapping months; the nearest version here (`at_level`) lost 44.33 R. It is not an edge.
