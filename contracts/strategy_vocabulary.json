@@ -1537,6 +1537,119 @@
       "note": "Start: Mark Library market structure (marks/structure.structure_events; config/marks.json › market_structure). The last high / low = the newest confirmed swing. what: continue = a candle closes past it with the trend (BOS), turn = the first close past it against the trend (CHoCH), continue_back / turn_back = price then comes back to that high or low and holds. direction = the side to trade; line = the broken high or low (stop at line); swing = the far end of the move (stop at swing). The older structure_shift step, inside a window, keeps its own answers.",
       "short": "{tf} market {what}"
     },
+    "candle_shape": {
+      "role": "setup",
+      "kind": "event",
+      "label": "Candle shape",
+      "needs_window": false,
+      "words": "Candle shape: {what} closes on {tf} candles {where}{min_atr?, at least {min_atr} ATR tall}",
+      "params": {
+        "tf": {
+          "type": "timeframe",
+          "default": "15m"
+        },
+        "what": {
+          "type": "enum",
+          "values": [
+            "engulfing",
+            "rejection",
+            "strong",
+            "inside_break"
+          ],
+          "default": "engulfing",
+          "required": true,
+          "words": {
+            "engulfing": "an engulfing candle",
+            "rejection": "a rejection candle",
+            "strong": "a strong candle",
+            "inside_break": "an inside candle, then a break"
+          },
+          "labels": {
+            "engulfing": "engulfing candle",
+            "rejection": "rejection candle",
+            "strong": "strong candle",
+            "inside_break": "inside candle, then a break"
+          },
+          "plain": {
+            "engulfing": {
+              "label": "engulfing candle",
+              "sentence": "a {tf} engulfing candle closes{at}: green to buy, red to sell",
+              "means": "its body covers the whole body of the candle before it, which had the other colour"
+            },
+            "rejection": {
+              "label": "rejection candle",
+              "sentence": "a {tf} candle with a long tail closes{at}: tail down to buy, tail up to sell",
+              "means": "a long tail, at least twice the body, shows price was pushed back (pin bar, hammer)"
+            },
+            "strong": {
+              "label": "strong candle",
+              "sentence": "a strong {tf} candle closes{at}: green to buy, red to sell",
+              "means": "its body is at least 60% of the candle and 1.5 times the body before it"
+            },
+            "inside_break": {
+              "label": "inside candle, then a break",
+              "sentence": "a {tf} candle closes past the high of a big candle that held the ones after it, to buy; or past its low, to sell{at}",
+              "means": "one or more candles stay inside the big one before them, then a candle closes past the big one"
+            }
+          }
+        },
+        "where": {
+          "type": "enum",
+          "values": [
+            "anywhere",
+            "level",
+            "swing"
+          ],
+          "default": "anywhere",
+          "required": true,
+          "words": {
+            "anywhere": "anywhere",
+            "level": "at one of these levels: {items}",
+            "swing": "at the last high or low (swings of {swing} candles)"
+          },
+          "labels": {
+            "anywhere": "anywhere",
+            "level": "at a level",
+            "swing": "at the last high or low"
+          },
+          "plain": {
+            "anywhere": "",
+            "level": " at one of your levels (buy at a low, sell at a high)",
+            "swing": " at the last high or low (buy at the low, sell at the high)"
+          }
+        },
+        "items": {
+          "type": "marks",
+          "required": false,
+          "min_items": 1,
+          "max_items": 6,
+          "note": "with where = level: marks from THE Mark Library, named as in the \"marks\" block; any one of them counts"
+        },
+        "swing": {
+          "type": "int",
+          "min": 2,
+          "max": 20,
+          "default": 5,
+          "required": true,
+          "unit": "candles each side of a swing"
+        },
+        "min_atr": {
+          "type": "number",
+          "min": 0,
+          "max": 10,
+          "default": 0,
+          "unit": "ATR",
+          "note": "the smallest height of the shape, high to low; 0 = any size"
+        }
+      },
+      "outputs": [
+        "direction",
+        "candle",
+        "swing"
+      ],
+      "note": "Start: a Mark Library candle shape (marks/candles.candle_events; config/marks.json › candle_shape). where: anywhere; level = the shape's end reaches one of the chosen levels and it closes back on the trade's side (a buy at a low, a sell at a high; opens and round numbers count for both); swing = the same at the last confirmed swing low or high. direction = the side to trade; swing = the far end of the shape (stop at swing). The older candle step, after another step, keeps its own answers.",
+      "short": "{tf} {what} {where}"
+    },
     "level": {
       "role": "setup",
       "kind": "event",
@@ -2142,6 +2255,69 @@
       "outputs": [],
       "note": "Only if: a global level (config/levels.json): previous day / week high, low, middle, or a session that has ended, e.g. the opening range.",
       "short": "{tf} close is {side} {level}"
+    },
+    "candle_side": {
+      "role": "only_if",
+      "one_side": {
+        "side": "side"
+      },
+      "kind": "filter",
+      "label": "Last candle's shape",
+      "needs_window": false,
+      "plain_words": "the last closed {tf} candle is {what} {side}",
+      "words": "the last closed {tf} candle is {what} {side}",
+      "params": {
+        "tf": {
+          "type": "timeframe",
+          "default": "15m"
+        },
+        "what": {
+          "type": "enum",
+          "values": [
+            "engulfing",
+            "rejection",
+            "strong",
+            "inside_break"
+          ],
+          "default": "engulfing",
+          "required": true,
+          "words": {
+            "engulfing": "an engulfing candle",
+            "rejection": "a rejection candle",
+            "strong": "a strong candle",
+            "inside_break": "a close past a big candle that held the ones after it"
+          },
+          "labels": {
+            "engulfing": "an engulfing candle",
+            "rejection": "a rejection candle",
+            "strong": "a strong candle",
+            "inside_break": "an inside candle's break"
+          }
+        },
+        "side": {
+          "type": "enum",
+          "values": [
+            "above",
+            "below",
+            "with_direction"
+          ],
+          "default": "with_direction",
+          "required": true,
+          "words": {
+            "above": "pointing up",
+            "below": "pointing down",
+            "with_direction": "on the trade's side"
+          },
+          "labels": {
+            "above": "pointing up",
+            "below": "pointing down",
+            "with_direction": "on the trade's side"
+          }
+        }
+      },
+      "outputs": [],
+      "note": "Only if: a Mark Library candle shape on the last closed candle. above = the shape for a buy, below = for a sell.",
+      "short": "last {tf} candle is {what} {side}"
     },
     "candle_colour": {
       "role": "only_if",

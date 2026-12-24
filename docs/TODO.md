@@ -1081,9 +1081,9 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Deploy = pull, config:cache, restart `sentinel@builder`.
 - **24 Dec 2026 (cloud): candles, the fourth price action piece: pictures sent, waits for the owner's yes.** Pictures: project folder `trend-lines/candles/`.
   - Exists already: the engine's candle shapes (`ir_eval._pattern`: engulfing, pin, hammer, strong, inside, doji), used by the older `candle` step, the EMA step's shapes and saved rules. No Candle card, no shape check, not in the Mark Library.
-  - CD-1 [ ] `marks/candles.py`: the same definitions moved there (saved rules must not change by a single trade) + inside candle then a break; catalog entry.
-  - CD-2 [ ] card Start → Price action → Candle on crypto, NSE, MCX: engulfing, rejection, strong, inside then a break; anywhere, at a level (the Level card's own list) or at the last high / low (library swings); smallest candle size; stop at the candle's far end, at least 1 ATR away.
-  - CD-3 [ ] check "Last candle" for any other start · CD-4 [ ] trade story · CD-5 [ ] side by side after costs, pre-registered.
+  - CD-1 [x] `marks/candles.py`: the same definitions moved there (saved rules must not change by a single trade) + inside candle then a break; catalog entry.
+  - CD-2 [x] card Start → Price action → Candle on crypto, NSE, MCX: engulfing, rejection, strong, inside then a break; anywhere, at a level (the Level card's own list) or at the last high / low (library swings); smallest candle size; stop at the candle's far end, at least 1 ATR away.
+  - CD-3 [x] check "Last candle" for any other start · CD-4 [x] trade story · CD-5 [ ] side by side after costs, pre-registered.
   - Why the place matters: on repo gold 15M (196 days) an engulfing candle comes about 15 times a day, at the last high / low about 2; a rejection candle 31 against 3.
 - 2026-12-24 (T40 deploy thread) Structure ways, development runs: worktree ~/work/tg-structure-ways on exp/structure-ways (ee244551), results at 5ad85e9b.
   - Cost: xau 65 s / 590 MB, xag 60 / 571, cl 42 / 417, natgas 44 / 414.
@@ -1099,3 +1099,10 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - The 23 Dec 10:00 IST story now reads: "… the down trend goes on. The down trend's last break, Tue 22 Dec 18:30 IST, closed below the low at 3588.87. One break against it followed, Tue 22 Dec 20:15 IST, closed above the high at 3601.27; that is only a first turn, and price closed below the last low again before a second one could confirm it".
   - Checked with my own swing finder (5 a side, usable at the close 5 candles later) on the 15M candles. Breaks: 22 Dec 12:30 down, 15:30 down, 18:30 down (close 3578.62 below the 15:45 swing low of 3588.87), 20:15 up (3611.19 above the 16:45 swing high of 3601.27), 23 Dec 10:00 down (the signal).
   - So there was no up break between 18:30 and 20:15, and no break at 22:45: the 21:45 low never became a swing.
+- 24 Dec 2026 (owner 21:52 IST: "Yes, build it" on the candle pictures): **candles in the builder (CD-1 to CD-4).** Start → Price action → Candle on crypto, NSE and MCX.
+  - Engulfing, rejection, strong, inside then a break; anywhere, at a level (the Level card's own list, now one partial `builder-levels`) or at the last high / low (swing 5). A buy turns at a low, a sell at a high. More settings: smallest height in ATR (0 = any size), swing size.
+  - Check "Last candle's shape" for any other start. The stop can sit at the far end of the shape, at least 1 ATR away. AI drafts know both blocks.
+  - Library: `marks/candles.py` (`candle_shape` in marks.json). The old shape definitions moved there unchanged, so no saved rule moves and the engine version stays.
+  - Story: the level or last low as a line, "Big candle" as a step, what made the shape in numbers, the start candle outlined.
+  - Fixed on the way: the check picker closed by itself when the page was still saving the tap before it (`wire:ignore.self`).
+  - Left: CD-5, the four shapes side by side after costs, pre-registered. Then zones (picture first).

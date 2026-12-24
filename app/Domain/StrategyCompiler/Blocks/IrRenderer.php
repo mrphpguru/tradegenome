@@ -131,7 +131,7 @@ final class IrRenderer
     public function trigger(array $ir, bool $plain = false): array
     {
         $this->lines($ir);  // sets the zone and the step names
-        $steps = array_map(fn ($st) => ($plain || in_array($st['block'], ['trend_line', 'structure', 'level'], true) ? $this->plainStart($st) : null)
+        $steps = array_map(fn ($st) => ($plain || in_array($st['block'], ['trend_line', 'structure', 'level', 'candle_shape'], true) ? $this->plainStart($st) : null)
             ?? $this->lower($this->unlabelled($this->vocabulary->block($st['block'])['label'], $this->block($st, $st))), $ir['setup']);
         $one = $ir['setup'][0] ?? null;
         $atClock = count($ir['setup']) === 1 && $one['block'] === 'at_time' && isset($one['window']['from']) && (int) ($one['params']['after_min'] ?? 0) === 0;
@@ -217,10 +217,17 @@ final class IrRenderer
         if (($st['block'] ?? null) === 'level') {  // price action (owner 24 Dec 2026)
             $p = ($st['params'] ?? []) + array_map(fn ($s) => $s['default'] ?? null, $all['blocks']['level']['params']);
             $said = str_replace('{tf}', $all['timeframe_words'][$p['tf']] ?? $p['tf'], $all['blocks']['level']['params']['what']['plain'][$p['what']]['sentence'] ?? $p['what']);
-            $levels = array_map(fn ($x) => MarkCatalog::levelWords((string) $x), $p['items'] ?? []);
 
-            return $said.($p['confirm'] === 'second' && $p['what'] !== 'bounce' ? ' (two closes in a row past it make a break)' : '')
-                .($levels === [] ? '' : '. Levels: '.(count($levels) > 1 ? implode(', ', array_slice($levels, 0, -1)).' and '.end($levels) : $levels[0]));
+            return $said.($p['confirm'] === 'second' && $p['what'] !== 'bounce' ? ' (two closes in a row past it make a break)' : '').$this->levelList($p['items'] ?? []);
+        }
+        if (($st['block'] ?? null) === 'candle_shape') {  // price action (owner 24 Dec 2026)
+            $def = $all['blocks']['candle_shape']['params'];
+            $p = ($st['params'] ?? []) + array_map(fn ($s) => $s['default'] ?? null, $def);
+            $more = array_filter([(float) $p['min_atr'] > 0 ? 'at least '.(float) $p['min_atr'].' ATR tall' : '',
+                $p['where'] === 'swing' && (int) $p['swing'] !== $def['swing']['default'] ? 'swings of '.(int) $p['swing'].' candles' : '']);
+
+            return strtr($def['what']['plain'][$p['what']]['sentence'], ['{tf}' => $all['timeframe_words'][$p['tf']] ?? $p['tf'], '{at}' => $def['where']['plain'][$p['where']]])
+                .($more === [] ? '' : ' ('.implode(', ', $more).')').($p['where'] === 'level' ? $this->levelList($p['items'] ?? []) : '');
         }
         if (in_array($st['block'] ?? null, ['macd_cross', 'supertrend_flip', 'bands_break'], true)) {  // library starts (24 Dec 2026)
             $b = $all['blocks'][$st['block']];
@@ -452,6 +459,14 @@ final class IrRenderer
         }, $tpl);
     }
 
+    /** @param  list<string>  $items */
+    private function levelList(array $items): string
+    {
+        $levels = array_map(fn ($x) => MarkCatalog::levelWords((string) $x), $items);
+
+        return $levels === [] ? '' : '. Levels: '.(count($levels) > 1 ? implode(', ', array_slice($levels, 0, -1)).' and '.end($levels) : $levels[0]);
+    }
+
     private function value(array $def, string $p, array $params, ?array $step): string
     {
         $s = $def['params'][$p] ?? ['type' => 'text'];
@@ -465,6 +480,10 @@ final class IrRenderer
         }
         if ($p === 'at' && $v === 'line' && in_array('structure', array_column($this->steps, 'block'), true)) {
             return 'the broken high or low';
+        }
+
+        if ($p === 'at' && $v === 'swing' && in_array('candle_shape', array_column($this->steps, 'block'), true)) {
+            return 'the far end of the candle shape';
         }
 
         return match ($s['type']) {

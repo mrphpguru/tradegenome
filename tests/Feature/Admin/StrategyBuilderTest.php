@@ -262,6 +262,33 @@ class StrategyBuilderTest extends TestCase
         }
     }
 
+    public function test_price_action_can_start_from_a_candle_shape_on_every_market(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'crypto')->call('startBuilding')
+            ->call('startKind', 'candle_shape')->assertSet('ir.setup.0.params.what', 'engulfing')->assertSet('ir.setup.0.params.where', 'anywhere')->assertSet('ir.direction_from', 's')
+            ->assertSee('a 15-minute engulfing candle closes: green to buy, red to sell.')->assertSee('Buy: green covers red')->assertDontSee('Which levels count?')
+            ->set('ir.setup.0.params.what', 'rejection')->assertSee('Buy: long tail down')
+            ->set('ir.setup.0.params.where', 'swing')->assertSee('closes at the last high or low (buy at the low, sell at the high): tail down to buy, tail up to sell')
+            ->set('ir.setup.0.params.min_atr', 0.5)->assertSee('(at least 0.5 ATR tall)')
+            ->set('ir.setup.0.params.what', 'inside_break')->assertSee('Buy: closed past the big candle')
+            ->set('ir.setup.0.params.what', 'strong')->assertSee('Buy: strong green candle')
+            ->set('ir.setup.0.params.where', 'level')->assertSee('Which levels count?')->assertSee('Tap at least one level');
+        $this->assertStringContainsString('items', implode(' ', array_map('json_encode', app(IrValidator::class)->validate($b->get('ir')))));
+        $b->call('toggleChoice', 'ir.setup.0.params.items', 'lvl:prev_day')->assertSee('at one of your levels (buy at a low, sell at a high)')
+            ->call('addOnlyIf', 'candle_side')
+            ->call('toWay')->call('setWay', 'signal')->assertSee('Buy or sell as the candle shape says')->call('toExits')
+            ->set('ir.stop.params.at', 'swing')->assertSet('ir.stop.params.min_atr', 1)->assertSee('the far end of the candle shape, at least 1 ATR from entry');
+        $this->assertSame([], app(IrValidator::class)->validate($b->get('ir')));
+        $b->call('toStart')->set('ir.setup.0.params.where', 'anywhere')->call('toExits');
+        $this->assertArrayNotHasKey('items', $b->get('ir.setup.0.params'));
+
+        foreach (['nse', 'mcx'] as $pack) {
+            Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', $pack)->call('startBuilding')->call('toRule')
+                ->call('startKind', 'candle_shape')->assertSee('engulfing candle closes: green to buy, red to sell');
+        }
+    }
+
     public function test_round_numbers_follow_the_market_when_a_rule_is_copied(): void
     {
         $this->assertSame('round:50', MarkCatalog::onMarket('round:50', 'xau', 'xau'));

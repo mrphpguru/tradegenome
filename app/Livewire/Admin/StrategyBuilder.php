@@ -944,8 +944,8 @@ class StrategyBuilder extends Component
 
     public const INDICATOR_STARTS = ['ema', 'rsi', 'ema_cross', 'macd_cross', 'supertrend_flip', 'bands_break'];
 
-    /** Price action starts (owner 24 Dec 2026): the Mark Library's trend lines, levels and market structure; zones, candles follow. */
-    public const PRICE_STARTS = ['trend_line', 'level', 'structure'];
+    /** Price action starts (owner 24 Dec 2026): the Mark Library's trend lines, levels, market structure and candle shapes; zones follow. */
+    public const PRICE_STARTS = ['trend_line', 'level', 'structure', 'candle_shape'];
 
     /** Stops at a price the market made, so they can sit very close to the entry: they get a smallest distance (min_atr). */
     public const PRICE_STOPS = ['line', 'swing'];
