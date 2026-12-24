@@ -96,6 +96,20 @@ class LabRuleDraftsTest extends TestCase
         $this->assertSame([], LabRuleDraft::first()->errors);
     }
 
+    public function test_a_market_structure_draft_fits_the_blocks(): void
+    {
+        $ir = array_replace(RuleBlocksTest::londonPullback(), [
+            'key' => 'choch-comeback', 'tf' => '15m', 'direction_from' => 'ms',
+            'setup' => [['id' => 'ms', 'block' => 'structure', 'window' => ['from' => '08:00', 'to' => '16:00'], 'params' => ['tf' => '15m', 'what' => 'turn_back', 'swing' => 5]]],
+            'ways' => [['side' => 'any', 'all' => [['block' => 'structure_side', 'params' => ['tf' => '1h', 'side' => 'with_direction', 'swing' => 5]]]]],
+            'entry' => ['block' => 'order', 'params' => ['type' => 'close', 'at' => 'signal_candle']],
+            'stop' => ['block' => 'stop', 'params' => ['at' => 'line', 'offset_pts' => 1, 'min_atr' => 1]],
+            'target' => ['block' => 'target', 'params' => ['kind' => 'r', 'r' => 2]], 'manage' => [],
+        ]);
+        $this->artisan('lab:draft-import', ['files' => [$this->draftFile(['ir' => $ir, 'choices' => [], 'marks' => []])]])->assertSuccessful();
+        $this->assertSame([], LabRuleDraft::first()->errors);
+    }
+
     public function test_a_draft_that_does_not_fit_needs_a_person(): void
     {
         $ir = RuleBlocksTest::londonPullback();

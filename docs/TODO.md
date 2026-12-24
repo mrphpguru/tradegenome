@@ -1034,9 +1034,13 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Small OPEN: on the 16 Dec phone story, step marker 4 sits on the "SL 3656.71" label.
   - Charts were restarted by the owner 20:05–20:10 IST. On gold 15M (laptop + phone), ⚙ Chart › Show trend lines draws the 15M line ("15M line · 2 touches", dashed past its end), with no errors. With 1H and "also broken" added, a rising 1H line is drawn green beside the red 15M line, so the colours differ.
 - **24 Dec 2026 (cloud, LV-6, owner 20:58 IST "Yes, add them"): levels on the Sentinel charts BUILT, not deployed yet.** ⚙ Chart › Levels (off until ticked): previous week high / low, day / week / month open, round numbers with the market's own steps. `marks/chart_levels.py`, run by `sentinel@chart-lines`, stores one row a trading day (`<market>-levels.json`) with the library's own answers; `/api/chartlevels` only reads the file; `chartlevels.js` draws, at a replay time only what was known then. Each level has its own colour. Checked: rows = library values, day by day = one first fill, silver on phone (light) and laptop (dark), live edge and two replay days. Deploy = pull, restart `sentinel@chart-lines`, then the owner restarts the charts once.
-- **24 Dec 2026 (cloud): market structure, the third price action piece: calculator BUILT, builder card waits for the owner's yes on the pictures.**
+- **24 Dec 2026 (cloud): market structure, the third price action piece: calculator, builder card, trend check and trade story BUILT (owner "Yes, build it" 21:20 IST).**
   - ST-1 [x] `marks/structure.structure_events`: turn (CHoCH), continue (BOS / MSS), and each one followed by a comeback to the broken swing; trend direction. It reads the break rules behind the charts' labels (`state/structure.py`, `label_break`), so with swing 2 it finds the same candles (test); builder default swing 5 (the owner's trend line pick).
-  - ST-2 [ ] card Start → Price action → Structure on crypto, NSE, MCX · ST-3 [ ] check "Market structure side" on any timeframe · ST-4 [ ] trade story · ST-5 [ ] four ways side by side (pre-registered). The charts already draw structure, so no chart work. The older `structure_shift` step stays for saved rules.
+  - ST-2 [x] Start → Price action → Structure on crypto, NSE and MCX: continues its trend / continues, then comes back / turns / turns, then comes back; stop at the broken high or low, at least 1 ATR away (block `structure`, `ir_eval.b_lib_start`, card `builder-price-structure`).
+  - ST-3 [x] check "Market structure side" on any timeframe (block `structure_side`, trend on the trade's side, up or down).
+  - ST-4 [x] the trade story names the last swings, the broken high or low and its line from that candle.
+  - Checked: Python + Laravel tests of the touched parts, full browser run on MySQL (save, test, reopen, all three markets), phone 360 px light and dark. New blocks only, no saved rule changes, so no engine bump. Deploy = pull, `npm run build`, view:clear, config:cache, restart `sentinel@builder`, `sentinel@public-lab`, `sentinel@alerts` (paper).
+  - ST-5 [ ] four ways side by side (pre-registered). The charts already draw structure, so no chart work. The older `structure_shift` step stays for saved rules.
   - Story labels: on a crowded phone chart a label now tries the other side of its point, then the least covered spot, so the stop label no longer sits under a step number. Measured on three repo gold stories at 360 px: labels over step numbers 2 → 0 on the 1H view; the reported 16 Dec story needs a look on the T40. Deploy = pull, `npm run build`, view:clear.
 - 2026-12-24 (T40 deploy thread) efa3a7d0 (chart levels: previous week, opens, round numbers) pulled into the live copy; sentinel@chart-lines restarted. 195 tests pass in the work copy.
   - Memory is fine: peak RSS 61 MB, resting 51 MB.
@@ -1047,3 +1051,14 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - The 16 Dec phone story: "SL 3656.71" now sits clear of marker ④.
   - A live gold chart EMA5 story opens cleanly, with no page errors. Its page asks for /chartlevels.js and gets 404 until the charts restart, because the viewer's static allow-list is in the running server.py.
 - **24 Dec 2026 (cloud, LV-6 fix):** on the T40 no levels file was written: the database's minutes are Decimals and the test data were floats. Rows now hold plain numbers, the test uses Decimal minutes, one market is worked out a round, and a market that fails is tried again after 5 minutes while the others and the trend lines go on.
+- 2026-12-24 (T40 deploy thread) 5ab79c31 (chart levels Decimal fix, one market per round) live; only chart-lines was restarted; 86 tests pass.
+  - Memory: peak RSS 60 MB, resting 53 MB. All 7 <market>-levels.json are written (86 days each, 12 s apart), with no "levels failed" or "run failed" after the restart.
+  - Trend line files are back on schedule, written 20 s after each 5-minute close.
+  - Gold checked separately from the stored minutes (trading day 23:00–22:00 UTC):
+    - prev week (Sun 13 – Fri 18 Dec) high 3752.46 / low 3619.60 = the file;
+    - today's open 3628.32, week open 3660.99 and yesterday's open 3610.74 = the file.
+  - Ready for the owner's chart restart. EMA5 gold short short|1798125840000 still open.
+- 24 Dec 2026 (owner: "under gear icon I also want clear all, it will give me clear chart") — DONE: ⚙ Chart › **✕ Clear all** (viewer `app.js` + `index.html`, test `test_sentinel_clear_chart.py`).
+  - Hides every line, box, marker, indicator, session and the volume of this market's chart; it deletes nothing. Candles, the price scale, own drawings and an open position with its orders, SL and TP stay. Story view is not touched.
+  - It is kept per market over a reload. Ticking something shows just that; **↩ Undo clear** brings back the settings from before.
+  - Checked at 360 / 400 px and 1366 px, light and dark. Goes live with `git pull` + page reload (no restart).

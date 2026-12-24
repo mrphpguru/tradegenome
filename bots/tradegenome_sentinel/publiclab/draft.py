@@ -97,8 +97,11 @@ When the video trades what a candle does at a fixed level (previous day / week o
 open, round numbers), the start is ONE "level" step: "items" = those levels, named as in "marks" above; "what" = "break" (closes
 past it), "retest" (closes past, comes back, holds), "sweep" (a false break: goes past, closes back inside) or "bounce"
 (touches and turns away); a stop at the level is "at": "line". Use "marks" + "sweep" / "break" only when the rule needs the
-level's range, its far side or its middle. A trend line that
-only says which side to trade is the check "trend_line_side". Every check (role only_if: averages, RSI, ATR, a trend line's
+level's range, its far side or its middle. When the video trades market structure (higher highs and higher lows, break of structure /
+BOS, change of character / CHoCH), the start is ONE "structure" step: "what" = "continue" (BOS), "turn" (CHoCH),
+"continue_back" or "turn_back" (price then comes back to the broken high or low); a stop at that high or low is "at": "line".
+Use "structure_shift" only inside a named window after another step. A trend line or a trend by highs and lows that
+only says which side to trade is the check "trend_line_side" or "structure_side". Every check (role only_if: averages, RSI, ATR, a trend line's
 side ...) goes in "ways": [{{"side": "long" | "short" | "any", "all": [{{"block": name, "params": {{...}}}}]}}], never in
 setup. Write EVERY param marked required, with its default when the video does not state it, and list those (touches, wicks or
 bodies, swing size, timeframe) in choices. A channel, a wedge, a

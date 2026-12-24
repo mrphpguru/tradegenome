@@ -239,6 +239,29 @@ class StrategyBuilderTest extends TestCase
         }
     }
 
+    public function test_price_action_can_start_from_market_structure_on_every_market(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'crypto')->call('startBuilding')
+            ->call('startKind', 'structure')->assertSet('ir.setup.0.block', 'structure')->assertSet('ir.setup.0.params.swing', 5)->assertSet('ir.direction_from', 's')
+            ->assertSee('in an up trend a 15-minute candle closes above the last high, to buy; or in a down trend it closes below the last low, to sell')
+            ->assertSee('Buy: closed above the last high')
+            ->set('ir.setup.0.params.what', 'continue_back')->assertSee('Buy: came back, held')
+            ->set('ir.setup.0.params.what', 'turn')->assertSee('Sell: closed below the last low')->assertSee('closes above the last high, to buy.')
+            ->set('ir.setup.0.params.what', 'turn_back')->assertSee('Sell: came back, turned away')
+            ->set('ir.setup.0.params.swing', 3)->assertSee('(swings of 3 candles)')
+            ->call('addOnlyIf', 'structure_side')
+            ->call('toWay')->call('setWay', 'signal')->assertSee('Buy or sell as the market structure says')->call('toExits')
+            ->set('ir.stop.params.at', 'line')->assertSet('ir.stop.params.min_atr', 1)->assertSee('the broken high or low, at least 1 ATR from entry');
+        $this->assertSame([], app(IrValidator::class)->validate($b->get('ir')));
+        $b->call('toStart')->call('startKind', 'ema')->assertSet('ir.stop.params.at', 'atr');
+
+        foreach (['nse', 'mcx'] as $pack) {
+            Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', $pack)->call('startBuilding')->call('toRule')
+                ->call('startKind', 'structure')->assertSee('When the market')->assertSee('closes above the last high, to buy');
+        }
+    }
+
     public function test_round_numbers_follow_the_market_when_a_rule_is_copied(): void
     {
         $this->assertSame('round:50', MarkCatalog::onMarket('round:50', 'xau', 'xau'));

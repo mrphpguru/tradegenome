@@ -95,6 +95,15 @@ const rsiSeries = chart.addLineSeries({ priceScaleId: "rsi", color: PAL.k("chart
 const rsiLines = [52, 32].map((v) => rsiSeries.createPriceLine({ price: v, color: PAL.a("ink-2", 0.6), lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: String(v) }));
 const RSI_KEY = "sentinel.rsi5232";
 const VOL_KEY = "sentinel.volume";
+// "Clear all" (⚙ Chart): S.clear = this market's own copy of the drawing switches while its chart is cleared, all off to
+// start with. The usual settings stay untouched under their own keys, so Undo is reading them again.
+S.clear = null;
+const clearKey = () => `sentinel.clear.${CMD.key}`;
+const keepGet = (k) => (S.clear && k in S.clear ? S.clear[k] : localStorage.getItem(k));
+function keepSet(k, v) {
+  if (!S.clear) { localStorage.setItem(k, v); return; }
+  S.clear[k] = v; localStorage.setItem(clearKey(), JSON.stringify(S.clear));
+}
 S.vol = (() => { try { return localStorage.getItem(VOL_KEY) !== "off"; } catch { return true; } })();
 // owner 6 Dec 2026 ("vol bar is not proper"): a market that reports no volume (NIFTY is an index: no traded volume) gets
 // no empty strip — the pane hides and the switch says why. Volume comes back by itself where the candles carry it.
@@ -321,7 +330,7 @@ function render() {
   const drawn = selF && selSt !== "pending" && !near.some(({ f }) => f.id === S.sel) ? [...near, { f: selF, st: selSt }] : near;
   // Trading view: the nearest active liquidity above and below, active levels near price and the levels taken / swept
   // inside the Liquidity taken window (tradeview.js liquidity); no zones are drawn there.
-  const shownFacts = storyOn ? [] : trading ? TV.liquidity(S.day.facts.filter((f) => !isZone(f) && ts(f.confirmed_at) <= S.asOf).map((f) => {
+  const shownFacts = storyOn ? [] : S.clear ? drawn.filter(({ f }) => f.id === S.sel) : trading ? TV.liquidity(S.day.facts.filter((f) => !isZone(f) && ts(f.confirmed_at) <= S.asOf).map((f) => {
     const tk = f.events.filter((e) => ["taken", "sweep"].includes(e.kind) && ts(e.at) <= S.asOf);
     return { f, st: stateAt(f, S.asOf), price: +f.price, taken_at: tk.length ? ts(tk[tk.length - 1].at) : null };
   }), S.ref, S.atr15, S.asOf, (S.liq ? S.liq.window_min : 240) * 60) : drawn;
@@ -343,7 +352,7 @@ function render() {
   acctLines();
   alertMarkLines();
   storyLines();
-  S.coachSegs = null; if (trading) coachLines();
+  S.coachSegs = null; if (trading && !S.clear) coachLines();
   if (storyOn) {
     for (const l of S.lines) candles.removePriceLine(l);
     S.lines = []; S.lineTips = [];
@@ -383,7 +392,7 @@ function render() {
   }
   if (locBar) marks.push({ time: locBar.t + IST, position: "aboveBar", color: PAL.k("accent"), shape: "square",
     text: { source: "SOURCE", containing: "CONTAINS 1M SOURCE", event: "EVENT", inferred: "INFERRED" }[loc.kind] });
-  if (!trading) marks.push(...execMarkers(barAt));
+  if (!trading && !S.clear) marks.push(...execMarkers(barAt));
   marks.push(...ezMarkers(barAt, trading));
   if (!trading) marks.push(...zoneMarkers(barAt));
   marks.push(...jnMarkers(barAt));
@@ -1422,7 +1431,7 @@ function execMarkers(barAt) {
 const STYLE_KEY = "sentinel.chartStyle";
 function loadStyle() {
   try {
-    const raw = JSON.parse(localStorage.getItem(STYLE_KEY));
+    const raw = JSON.parse(keepGet(STYLE_KEY));
     if (raw && (raw.type === "candles" || raw.type === "line")) return { type: raw.type, inds: Ind.load(raw.inds), fema: Ind.femaLoad(raw.fema), tl: TL ? TrendLines.load(raw.tl) : null, lv: LV ? ChartLevels.load(raw.lv) : null };
   } catch { /* default */ }
   return { type: "candles", inds: Ind.load(null), fema: [], tl: TL ? TrendLines.load(null) : null, lv: LV ? ChartLevels.load(null) : null };
@@ -1463,7 +1472,7 @@ function renderFema(data) {
   });
   for (let i = list.length; i < femaSeries.length; i++) { femaSeries[i].applyOptions({ visible: false }); femaSeries[i].setData([]); }
 }
-function saveStyle() { try { localStorage.setItem(STYLE_KEY, JSON.stringify(S.style)); } catch { /* per-viewer only */ } }
+function saveStyle() { try { keepSet(STYLE_KEY, JSON.stringify(S.style)); } catch { /* per-viewer only */ } }
 
 // `data`: the drawn candles (closed + any forming Live candle); `shown`: the closed ones only (the indicators' input)
 function renderStyle(data, shown) {
@@ -2048,7 +2057,7 @@ function ezMarkers(barAt, trading = false) {
   const out = [], n2 = (v) => (+v).toFixed(DP);
   for (const it of ezItems(S.tf)) {
     const sel = it.z.key === S.ezSel, up = it.z.side === "bull";
-    if (it.type === "touch" || !(sel || it.move)) continue;
+    if (it.type === "touch" || !(sel || it.move && !S.clear)) continue;
     const b = barAt(it.at_ms / 1000);
     if (!b) continue;
     if (it.type === "zone") {
@@ -2126,7 +2135,7 @@ function drawTvBoxes(ctx, X, right, paneW) {
   const t = ezClock();
   for (const z of (p.zones[S.tf] || []).filter((r) => EZ.visible(r, t) && (S.exec.zones || []).includes(r.kind.toUpperCase()))) {
     const st = EZ.state(z, t);
-    if ((EZ.ENDED.includes(st) || st === "FULLY_MITIGATED") && z.key !== S.ezSel) continue;
+    if ((S.clear || EZ.ENDED.includes(st) || st === "FULLY_MITIGATED") && z.key !== S.ezSel) continue;
     if (!TV.near(+z.bottom, +z.top, S.ref, S.atr15) && z.key !== S.ezSel) continue;
     const lf = TV.life(z, EZ.events(z, t), tfSeconds(z.tf)), n = EZ.entries(z, t).length;
     tvBox(ctx, X, right, paneW, { start: lf.start, end: lf.end, top: z.top, bottom: z.bottom, rgb: TV.RGB[z.side], alpha: 0.07,
@@ -2280,7 +2289,7 @@ function initTradeMarks() {
   for (const el of groups) el.onclick = (e) => {
     const b = e.target.closest("[data-tmode]"); if (!b) return;
     S.tmode = b.dataset.tmode; sync();
-    try { localStorage.setItem(TMODE_KEY, S.tmode); } catch { /* per-viewer convenience only */ }
+    try { keepSet(TMODE_KEY, S.tmode); } catch { /* per-viewer convenience only */ }
     if (S.day) render();
   };
 }
@@ -3534,6 +3543,7 @@ const e5Shown = () => (S.e5p.data ? S.e5p.data.setups : []);
 // and finished setups stay in Analysis view. A picked setup (its 🔔 alert shown from Telegram or the alerts list, or
 // clicked in a strategy list) is always drawn, so every message still lands on its marks.
 function setupOnChart(x, selMs) {
+  if (S.clear) return selMs != null && x.entry_ms === selMs;
   if (!(TVOK && S.view === "trading")) return true;
   if (selMs != null && x.entry_ms === selMs) return true;
   const m = S.al.mark;
@@ -4138,8 +4148,8 @@ function drawZones() {
   drawStoryBoxes(ctx, X, right, paneW);
   drawMarkSegments(ctx, X, right);
   drawCoachSegments(ctx, X, right);
-  drawWatchLevels(ctx, (S.e5p.data && S.e5p.data.watch) || [], "EMA5", X, right, paneW);
-  drawWatchLevels(ctx, (S.ebp.data && S.ebp.data.watch) || [], "EMA buy", X, right, paneW);
+  if (!S.clear) drawWatchLevels(ctx, (S.e5p.data && S.e5p.data.watch) || [], "EMA5", X, right, paneW);
+  if (!S.clear) drawWatchLevels(ctx, (S.ebp.data && S.ebp.data.watch) || [], "EMA buy", X, right, paneW);
   if (!ZO || !S.z01.on) { ctx.restore(); return; }
   for (const r of zoneRows()) {
     const z = r.z, yTop = candles.priceToCoordinate(+z.top), yBot = candles.priceToCoordinate(+z.bottom);
@@ -4279,7 +4289,7 @@ function zoneSetupLines() {
 }
 
 function initZones(meta) {
-  const save = () => { try { localStorage.setItem(Z01_KEY, JSON.stringify(S.z01)); } catch { /* per-viewer convenience only */ } };
+  const save = () => { try { keepSet(Z01_KEY, JSON.stringify(S.z01)); } catch { /* per-viewer convenience only */ } };
   const m = (meta || {}).zones01;
   $("z01ver").textContent = m ? `${m.layer} · ${m.tfs.join(" / ")}` : "zone-0.1 · not served";
   $("z01-on").checked = S.z01.on; $("z01-ended").checked = S.z01.ended; $("z01-rej").checked = S.z01.rejected;
@@ -4320,7 +4330,12 @@ const EXCH_RGB = { nse_pre: "148,163,184", nse_open: "45,212,191", nse_mid: "109
 const SESS_RGB = { asia: "109,124,240", london: "45,212,191", newyork: "245,179,1", london_kz: "45,212,191", ny_kz: "245,179,1",
   ldn_ny: "192,132,252" };
 const ASIA_RGB = "165,180,252";
-S.sess = (() => { try { return { ...SESS_DEFAULT, ...JSON.parse(localStorage.getItem(SESS_KEY) || "{}") }; } catch { return { ...SESS_DEFAULT }; } })();
+const sessKey = () => (S.exch ? `${SESS_KEY}.${CMD.key}` : SESS_KEY);
+function loadSess() {
+  const base = S.exch ? EXCH_SESS_DEFAULT : SESS_DEFAULT;
+  try { return { ...base, ...JSON.parse(keepGet(sessKey()) || "{}") }; } catch { return { ...base }; }
+}
+S.sess = loadSess();
 let sessRaf = 0;
 function scheduleSessions() { if (!sessRaf) sessRaf = requestAnimationFrame(() => { sessRaf = 0; drawSessions(); drawZones(); drawTrendLines(); drawDrawings(); }); }
 // Live follows the wall clock (sessions are a function of time, not of the feed); Replay follows the replay time.
@@ -4729,9 +4744,9 @@ function initCountdown() {
   }
   $("cdpill").onclick = (e) => { e.stopPropagation(); cdPopToggle($("cdpill")); };
   document.addEventListener("click", (e) => { if (!$("cdpop").hidden && !e.target.closest("#cdpop, #cdpill, #chipcd")) $("cdpop").hidden = true; });
-  try { S.rsiOn = localStorage.getItem(RSI_KEY) !== "off"; } catch { S.rsiOn = true; }
+  try { S.rsiOn = keepGet(RSI_KEY) !== "off"; } catch { S.rsiOn = true; }
   $("rsi-on").checked = S.rsiOn;
-  $("rsi-on").onchange = (e) => { S.rsiOn = e.target.checked; try { localStorage.setItem(RSI_KEY, S.rsiOn ? "on" : "off"); } catch { /* per device */ } layoutVolume(); render(); };
+  $("rsi-on").onchange = (e) => { S.rsiOn = e.target.checked; try { keepSet(RSI_KEY, S.rsiOn ? "on" : "off"); } catch { /* per device */ } layoutVolume(); render(); };
   if (S.exch) { loadPaper(); clearInterval(S.paperTimer); S.paperTimer = setInterval(loadPaper, 20000); }
   clearInterval(S.cdTimer);
   S.cdTimer = setInterval(countdownTick, 500);
@@ -4759,24 +4774,83 @@ function sessionStatus(clock) {
     '<tr><td colspan="3">No session windows (weekend).</td></tr>'}</table><div class="note">${asia}</div>`;
 }
 
-function initSessions() {
-  // an exchange market (NSE) has its own settings, kept per market (owner 7 Dec 2026: "in NIFTY session settings not working")
-  const key = S.exch ? `${SESS_KEY}.${CMD.key}` : SESS_KEY;
-  if (S.exch) { try { S.sess = { ...EXCH_SESS_DEFAULT, ...JSON.parse(localStorage.getItem(key) || "{}") }; } catch { S.sess = { ...EXCH_SESS_DEFAULT }; } }
-  document.querySelectorAll("#sesssec .fxonly").forEach((x) => (x.hidden = !!S.exch));
-  document.querySelectorAll("#sesssec .exonly").forEach((x) => (x.hidden = !S.exch));
-  const save = () => { try { localStorage.setItem(key, JSON.stringify(S.sess)); } catch { /* per-viewer convenience only */ } };
+// ---- "Clear all" (owner 24 Dec 2026: "under gear icon I also want clear all, it will give me clear chart"): one tap takes
+// every drawing off this market's chart. Candles, the price scale, the trader's own drawings and an open position with
+// its orders, SL and TP stay. Something ticked or picked afterwards is drawn as usual. Kept until Undo.
+function clearChart() {
+  const st = S.style, off = (xs) => xs.map((c) => ({ ...c, on: false }));
+  const lv = st && st.lv ? Object.fromEntries(Object.entries(st.lv).map(([k, v]) => [k, v === true ? false : v])) : null;
+  S.clear = {
+    ...(st ? { [STYLE_KEY]: JSON.stringify({ ...st, inds: off(st.inds), fema: off(st.fema), tl: st.tl && { ...st.tl, on: false }, lv }) } : {}),
+    [sessKey()]: JSON.stringify({ ...S.sess, on: false }), [Z01_KEY]: JSON.stringify({ ...S.z01, on: false }),
+    [VOL_KEY]: "off", [RSI_KEY]: "off", [TMODE_KEY]: "off",
+  };
+  try { localStorage.setItem(clearKey(), JSON.stringify(S.clear)); } catch { /* per-viewer convenience only */ }
+  S.sel = S.zSel = S.ezSel = S.jn.sel = S.pick = S.al.mark = S.al.sig = null; S.e5p.sel = S.ebp.sel = null;
+  applyKept();
+}
+
+function undoClear() {
+  const type = S.style && S.style.type;
+  S.clear = null;
+  try { localStorage.removeItem(clearKey()); } catch { /* per-viewer convenience only */ }
+  if (S.style) { S.style = { ...loadStyle(), type }; saveStyle(); }
+  applyKept();
+}
+
+function readKept() {
+  if (S.style) S.style = loadStyle();
+  S.vol = keepGet(VOL_KEY) !== "off"; S.rsiOn = keepGet(RSI_KEY) !== "off";
+  const t = keepGet(TMODE_KEY); S.tmode = TMODES.includes(t) ? t : "today";
+  S.sess = loadSess();
+  try { S.z01 = { ...Z01_DEFAULT, ...JSON.parse(keepGet(Z01_KEY) || "{}") }; } catch { S.z01 = { ...Z01_DEFAULT }; }
+}
+
+// The switches read again and every control of the menu shown as it now is.
+function applyKept() {
+  readKept();
+  initTradeMarks(); initSessBoxes();
+  $("rsi-on").checked = S.rsiOn; $("z01-on").checked = S.z01.on;
+  if (S.style) indMenu();
+  syncClear(); layoutVolume(); render(); renderAlerts(); scheduleSessions();
+}
+
+function syncClear() {
+  const b = $("clearbtn");
+  b.textContent = S.clear ? "↩ Undo clear" : "✕ Clear all";
+  b.title = S.clear ? "Bring back everything that was on this chart" : "Take every line, box and marker off this chart";
+  $("clearnote").textContent = S.clear ? "The chart is clear. Tick anything below to add just that, or undo to bring everything back."
+    : "Leaves only the candles, your own drawings and an open trade.";
+}
+
+function initClear() {
+  try { S.clear = JSON.parse(localStorage.getItem(clearKey())); } catch { S.clear = null; }
+  if (S.clear) { readKept(); initTradeMarks(); }
+  $("clearbtn").onclick = () => (S.clear ? undoClear() : clearChart());
+  syncClear();
+}
+
+function initSessBoxes() {
+  const save = () => { try { keepSet(sessKey(), JSON.stringify(S.sess)); } catch { /* per-viewer convenience only */ } };
   $("sess-on").checked = S.sess.on;
   document.querySelectorAll("[data-sess]").forEach((c) => (c.checked = !!S.sess[c.dataset.sess]));
   $("sess-on").onchange = (e) => { S.sess.on = e.target.checked; save(); layoutVolume(); drawSessions(); };
   document.querySelectorAll("[data-sess]").forEach((c) => (c.onchange = () => { S.sess[c.dataset.sess] = c.checked; save(); layoutVolume(); drawSessions(); }));
   namedOpts(save);
+}
+
+function initSessions() {
+  // an exchange market (NSE) has its own settings, kept per market (owner 7 Dec 2026: "in NIFTY session settings not working")
+  S.sess = loadSess();
+  document.querySelectorAll("#sesssec .fxonly").forEach((x) => (x.hidden = !!S.exch));
+  document.querySelectorAll("#sesssec .exonly").forEach((x) => (x.hidden = !S.exch));
+  initSessBoxes();
   hoursBoxes();
   $("hours-wk").onchange = (e) => setHours(e.target.checked ? "weekend" : "market");
   $("hours-all").onchange = (e) => setHours(e.target.checked ? "all" : $("hours-wk").checked ? "weekend" : "market");
   $("vol-on").onchange = (e) => {
     S.vol = e.target.checked;
-    try { localStorage.setItem(VOL_KEY, S.vol ? "on" : "off"); } catch { /* per-viewer convenience only */ }
+    try { keepSet(VOL_KEY, S.vol ? "on" : "off"); } catch { /* per-viewer convenience only */ }
     layoutVolume(); scheduleSessions();
   };
   layoutVolume();
@@ -5634,6 +5708,7 @@ async function init() {
   initDrawings();
   S.meta = await (await fetch("/api/meta")).json();
   applyInstrument(S.meta.instrument);
+  initClear();
   if (S.style) indMenu();
   const m = S.meta;
   $("regver").textContent = m.regime_version;

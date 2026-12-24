@@ -121,7 +121,7 @@
             @php $stopDef = $blocks['stop']; $need = \App\Domain\StrategyCompiler\Blocks\IrValidator::needed('stop', $ir['stop']['params'] ?? []); @endphp
             <div class="tg-st-row">{!! $sw(true, 'stop', 'Stop (always on)', true) !!}
                 <span class="t">The stop is hit:
-                    @include('livewire.admin.partials.builder-pill', ['path' => 'ir.stop.params.at', 'spec' => $stopDef['params']['at'] + (($ir['setup'][0]['block'] ?? '') === 'level' ? ['labels' => ['line' => 'the level']] : []), 'only' => $SB::stopChoices($ir)])
+                    @include('livewire.admin.partials.builder-pill', ['path' => 'ir.stop.params.at', 'spec' => $stopDef['params']['at'] + (['level' => ['labels' => ['line' => 'the level']], 'structure' => ['labels' => ['line' => 'the broken high or low']]][$ir['setup'][0]['block'] ?? ''] ?? []), 'only' => $SB::stopChoices($ir)])
                     @if ($need && $need !== 'level')@include('livewire.admin.partials.builder-pill', ['path' => 'ir.stop.params.'.$need, 'spec' => $stopDef['params'][$need], 'only' => null])@endif
                     @if ($need === 'level')@include('livewire.admin.partials.builder-pill', ['path' => 'ir.stop.params.level', 'spec' => $stopDef['params']['level'], 'only' => null])@endif
                     @if (in_array($ir['stop']['params']['at'] ?? null, $SB::PRICE_STOPS, true))

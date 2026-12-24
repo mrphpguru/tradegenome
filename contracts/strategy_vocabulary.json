@@ -1463,6 +1463,80 @@
       "note": "Start: the Mark Library trend line (config/marks.json › trendline): a line over falling or level swing highs, or under rising or level swing lows, drawn only from confirmed swings and never redrawn. what: break = a candle closes across it, retest = it comes back to the broken line and holds, bounce = it touches the line and holds. direction = the side to trade; line = the line's price at the start (stop at line); swing = the far end of the move (stop at swing).",
       "short": "{tf} price {what} a {slope} trend line, {join}, {touches}+ touches"
     },
+    "structure": {
+      "role": "setup",
+      "kind": "event",
+      "label": "Market structure",
+      "needs_window": false,
+      "words": "Market structure: on {tf} candles the market {what} (swings of {swing} candles)",
+      "params": {
+        "tf": {
+          "type": "timeframe",
+          "default": "15m"
+        },
+        "what": {
+          "type": "enum",
+          "values": [
+            "continue",
+            "continue_back",
+            "turn",
+            "turn_back"
+          ],
+          "default": "continue",
+          "required": true,
+          "words": {
+            "continue": "continues its trend",
+            "continue_back": "continues, then comes back",
+            "turn": "turns",
+            "turn_back": "turns, then comes back"
+          },
+          "labels": {
+            "continue": "continues its trend",
+            "continue_back": "continues, then comes back",
+            "turn": "turns",
+            "turn_back": "turns, then comes back"
+          },
+          "plain": {
+            "continue": {
+              "label": "continues its trend",
+              "sentence": "in an up trend a {tf} candle closes above the last high, to buy; or in a down trend it closes below the last low, to sell",
+              "means": "in an up trend a candle closes above the last high; in a down trend, below the last low (BOS)"
+            },
+            "continue_back": {
+              "label": "continues, then comes back",
+              "sentence": "in an up trend a {tf} candle closes above the last high, price comes back to that high and holds, to buy; or the same downwards, to sell",
+              "means": "it closes past the last high or low, returns to that price and holds"
+            },
+            "turn": {
+              "label": "turns",
+              "sentence": "in an up trend a {tf} candle closes below the last low, to sell; or in a down trend it closes above the last high, to buy",
+              "means": "in an up trend a candle closes below the last low; in a down trend, above the last high (CHoCH)"
+            },
+            "turn_back": {
+              "label": "turns, then comes back",
+              "sentence": "in an up trend a {tf} candle closes below the last low, price comes back to that low and turns away, to sell; or the same upwards, to buy",
+              "means": "after the turn price returns to the broken low or high and holds"
+            }
+          }
+        },
+        "swing": {
+          "type": "int",
+          "min": 2,
+          "max": 20,
+          "default": 5,
+          "required": true,
+          "unit": "candles each side of a swing"
+        }
+      },
+      "outputs": [
+        "direction",
+        "candle",
+        "line",
+        "swing"
+      ],
+      "note": "Start: Mark Library market structure (marks/structure.structure_events; config/marks.json › market_structure). The last high / low = the newest confirmed swing. what: continue = a candle closes past it with the trend (BOS), turn = the first close past it against the trend (CHoCH), continue_back / turn_back = price then comes back to that high or low and holds. direction = the side to trade; line = the broken high or low (stop at line); swing = the far end of the move (stop at swing). The older structure_shift step, inside a window, keeps its own answers.",
+      "short": "{tf} market {what}"
+    },
     "level": {
       "role": "setup",
       "kind": "event",
@@ -1916,6 +1990,54 @@
       "outputs": [],
       "note": "Only if: Mark Library trend line. above = a rising or flat line under the lows holds, below = a falling or flat line over the highs holds; with lines on both sides or none it is neither.",
       "short": "{tf} price {side} a trend line, {join}, {touches}+ touches"
+    },
+    "structure_side": {
+      "role": "only_if",
+      "one_side": {
+        "side": "side"
+      },
+      "kind": "filter",
+      "label": "Market structure (trend)",
+      "needs_window": false,
+      "plain_words": "on {tf} candles the market is in {side}",
+      "words": "by the last closed {tf} candle the market is in {side} (its highs and lows; swings of {swing} candles)",
+      "params": {
+        "tf": {
+          "type": "timeframe",
+          "default": "1h"
+        },
+        "side": {
+          "type": "enum",
+          "values": [
+            "above",
+            "below",
+            "with_direction"
+          ],
+          "default": "with_direction",
+          "required": true,
+          "words": {
+            "above": "an up trend",
+            "below": "a down trend",
+            "with_direction": "a trend on the trade's side"
+          },
+          "labels": {
+            "above": "an up trend",
+            "below": "a down trend",
+            "with_direction": "a trend on the trade's side"
+          }
+        },
+        "swing": {
+          "type": "int",
+          "min": 2,
+          "max": 20,
+          "default": 5,
+          "required": true,
+          "unit": "candles each side of a swing"
+        }
+      },
+      "outputs": [],
+      "note": "Only if: Mark Library market structure. above = an up trend (price keeps closing past its highs), below = a down trend; right after a turn, until a second close confirms it, it is neither.",
+      "short": "{tf} market in {side}"
     },
     "atr_level": {
       "role": "only_if",

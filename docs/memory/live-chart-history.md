@@ -29,3 +29,5 @@ weekend candles; Sentinel and OANDA don't. On 16 Nov the 15M EMA200 was 3910.58 
   from a scratch npm install.
 
 Related: [[ema5-status]] [[ema-buy-reverse-status]] [[four-markets-same]]
+
+**Clear all (24 Dec 2026, owner):** ⚙ Chart › "✕ Clear all" hides every drawing on that market's chart, "↩ Undo clear" brings it back. While cleared, the switches live in a per-market copy (`sentinel.clear.<market>`, `keepGet` / `keepSet` in app.js); the usual settings are never touched. A new drawing switch must read and save through `keepGet` / `keepSet`, and a new automatic drawing must check `S.clear`; an open trade's lines never do.

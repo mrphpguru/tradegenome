@@ -131,7 +131,7 @@ final class IrRenderer
     public function trigger(array $ir, bool $plain = false): array
     {
         $this->lines($ir);  // sets the zone and the step names
-        $steps = array_map(fn ($st) => ($plain || in_array($st['block'], ['trend_line', 'level'], true) ? $this->plainStart($st) : null)
+        $steps = array_map(fn ($st) => ($plain || in_array($st['block'], ['trend_line', 'structure', 'level'], true) ? $this->plainStart($st) : null)
             ?? $this->lower($this->unlabelled($this->vocabulary->block($st['block'])['label'], $this->block($st, $st))), $ir['setup']);
         $one = $ir['setup'][0] ?? null;
         $atClock = count($ir['setup']) === 1 && $one['block'] === 'at_time' && isset($one['window']['from']) && (int) ($one['params']['after_min'] ?? 0) === 0;
@@ -207,6 +207,12 @@ final class IrRenderer
                 $p['confirm'] === 'second' && $p['what'] !== 'bounce' ? 'and two closes in a row across it' : '']);
 
             return $said.' ('.implode(', ', $line).')';
+        }
+        if (($st['block'] ?? null) === 'structure') {  // price action (owner 24 Dec 2026)
+            $p = ($st['params'] ?? []) + array_map(fn ($s) => $s['default'], $all['blocks']['structure']['params']);
+
+            return str_replace('{tf}', $all['timeframe_words'][$p['tf']] ?? $p['tf'], $all['blocks']['structure']['params']['what']['plain'][$p['what']]['sentence'])
+                .((int) $p['swing'] === $all['blocks']['structure']['params']['swing']['default'] ? '' : ' (swings of '.(int) $p['swing'].' candles)');
         }
         if (($st['block'] ?? null) === 'level') {  // price action (owner 24 Dec 2026)
             $p = ($st['params'] ?? []) + array_map(fn ($s) => $s['default'] ?? null, $all['blocks']['level']['params']);
@@ -456,6 +462,9 @@ final class IrRenderer
 
         if ($p === 'at' && $v === 'line' && in_array('level', array_column($this->steps, 'block'), true)) {
             return 'the level';  // the stop at a "Level" start's own price
+        }
+        if ($p === 'at' && $v === 'line' && in_array('structure', array_column($this->steps, 'block'), true)) {
+            return 'the broken high or low';
         }
 
         return match ($s['type']) {
