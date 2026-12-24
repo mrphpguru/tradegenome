@@ -78,6 +78,7 @@ File format: frontmatter `name` (kebab slug) / `description` (one line) / `metad
 - [Design for space, not device](feedback-design-for-space-not-device.md) — RULE doc 90: no per-screen designs; chart page = grid of panes (multi-chart), container queries, never scrolls, text-size setting
 - [Design system rule](feedback-design-system.md) — RULE: docs/DESIGN_SYSTEM.md governs every screen; ONE template on every page and market (7 Dec: check all 5 markets live+replay at 360/400/laptop, e2e J8)
 - [Builder: e2e journey after deploy](feedback-builder-e2e-after-deploy.md) — owner 21 Dec: click Save → Backtest → Paper on the live T40 after every builder deploy; rendering is not testing
+- [Standing deploy approval](standing-deploy-approval.md) — owner 24 Dec: tested T40 deploys + alerts restarts need no per-deploy yes; still ask for charts, strategy-trade changes, real orders, deletes, public
 - [Removed 21 Nov](removed-2026-11-21.md) — old EMA coach, P4/P6 panels + Phase-1 research, 4 exp branches, SQL dump: gone, history purged 21 Nov
 - [T40 data never deleted](feedback-t40-data-never-deleted.md) — RULE: no T40 delete without owner's yes; BUT no garbage: once proven intact elsewhere, old copies/tables are deleted (Laravel migration, dump kept)
 - [T40 main server](t40-main-server-decision.md) — 22 Nov: everything runs on the T40 (all 3 brokers work without static IP); MySQL on the SSD (1 GB cache); parallel collection day Mon 23 Nov, then the server stops collecting
