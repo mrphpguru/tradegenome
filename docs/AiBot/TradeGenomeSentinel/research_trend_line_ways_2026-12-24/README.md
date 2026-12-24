@@ -82,3 +82,12 @@ Judged by the pass line above, **before** the sealed run. Full table: `scripts/r
 
 The one sealed run is gold `break`, base version. Its pass: 15 trades or more, net above 0 after costs, ahead of 80 % of `flip`. These
 months are not fresh for gold break (run 49, see above).
+
+# Sealed run (24 Dec 2026): gold break FAILED
+
+24 Oct to 23 Dec 2026, once: 83 trades, 33.7 % won, **−5.54 R after costs** (−1.66 R before them), profit factor 0.90, halves −9.53 and
++3.99, ahead of 21.4 % of `flip` (80 needed) and 34.8 % of `random`.
+
+**Result: no trend line way passes as a strategy on its own.** These two months are used up: gold break is not tuned on them.
+The 1H trend line side check was only a neighbour here and lifted no way to a pass, so its use as a filter beside other rules is
+open, not shown. Any new version (3 R, for example) needs its own pre-registration and new months.
