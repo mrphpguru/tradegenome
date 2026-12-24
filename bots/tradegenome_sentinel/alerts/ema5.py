@@ -168,6 +168,18 @@ def m3_candles(minutes: dict[int, tuple[Decimal, ...]], step: int | None = None)
 
 
 def ema(m3, alpha: Decimal | None = None) -> list[Decimal]:
+    """EMA 5 of the 3M closes from the Mark Library (config/marks.json › ema; owner's yes 24 Dec 2026 after
+    strategies/live_diff.py ema5: every trade of 120 days the same on gold, silver and crude). The first-close line fills
+    in only until the library line is warm (5 × 5 candles). Another alpha is the first-close line itself."""
+    own = first_close_ema(m3, alpha)
+    if alpha is not None and alpha != ALPHA:
+        return own
+    from bots.tradegenome_sentinel.marks import indicators
+    lib = indicators.ema_warmed([float(b[1][3]) for b in m3], 5)
+    return [o if v is None else Decimal(str(round(v, 6))) for v, o in zip(lib, own)]
+
+
+def first_close_ema(m3, alpha: Decimal | None = None) -> list[Decimal]:
     a = alpha or ALPHA
     out, e = [], None
     for _, (_, _, _, c) in m3:

@@ -81,7 +81,7 @@ def ema(bars) -> list[Decimal]:
     is warm (5 × 34 candles, before any setup the loop still reports) the first-close line fills in, so the scan always
     has a value. The ATR stays the strategy's own (mean high − low): the owner kept it."""
     from bots.tradegenome_sentinel.marks import indicators
-    head = ema5.ema(bars, ALPHA)
+    head = ema5.first_close_ema(bars, ALPHA)
     lib = indicators.ema_warmed([float(b[1][3]) for b in bars], LENGTH)
     return [h if v is None else Decimal(str(round(v, 6))) for v, h in zip(lib, head)]
 

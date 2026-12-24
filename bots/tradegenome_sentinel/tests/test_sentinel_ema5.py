@@ -435,3 +435,8 @@ def test_the_library_comparison_runs_ema5_on_its_own_and_the_library_ema_and_lea
     p = dict(variants(ema5))["lib_ema"]["ema"]
     bars = ema5.m3_candles(m)
     assert p(bars, emabuy.ALPHA) == own_ema(bars, emabuy.ALPHA)
+    from bots.tradegenome_sentinel.marks import indicators  # live = the library EMA 5 once warm (owner's yes 24 Dec)
+    bars = [(MS + i * ema5.STEP, (D(100 + i % 7), D(101 + i % 7), D(99 + i % 7), D(100 + i % 5))) for i in range(40)]
+    lib = indicators.ema_warmed([float(b[1][3]) for b in bars], 5)
+    assert lib[24] is not None and all(abs(float(x) - y) < 1e-6 for x, y in zip(ema5.ema(bars), lib) if y is not None)
+    assert ema5.ema(bars)[:24] == ema5.first_close_ema(bars)[:24]

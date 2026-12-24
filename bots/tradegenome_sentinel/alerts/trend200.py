@@ -92,6 +92,14 @@ def _ema(v: list[float], n: int) -> list[float]:
     return out
 
 
+def _library(closes: list[float], n: int, own: list[float]) -> list[float]:
+    """EMA n from the Mark Library (owner's yes 24 Dec 2026 after strategies/live_diff.py trend200: all 37 trades of 120
+    days the same); the first-close line only until the library line is warm (5 × n candles). The ATR stays this rule's
+    own plain mean: the library Wilder ATR moved 11 of 44 trades and did worse."""
+    from bots.tradegenome_sentinel.marks import indicators
+    return [o if v is None else v for v, o in zip(indicators.ema_warmed(closes, n), own)]
+
+
 def prep(minutes: dict) -> dict:
     """minutes (open ms → (o, h, l, c)) → the arrays the rule reads. Times in ms."""
     t1 = sorted(minutes)
@@ -124,8 +132,8 @@ def prep(minutes: dict) -> dict:
         if i >= 15:
             run -= tr[i - 14]
         atr.append(run / ATR_N if i >= 14 else math.nan)
-    e200 = [x if i >= EMA_N - 1 else math.nan for i, x in enumerate(_ema(bc, EMA_N))]
-    e20 = [x if i >= 3 * FAST_N else math.nan for i, x in enumerate(_ema(bc, FAST_N))]
+    e200 = _library(bc, EMA_N, [x if i >= EMA_N - 1 else math.nan for i, x in enumerate(_ema(bc, EMA_N))])
+    e20 = _library(bc, FAST_N, [x if i >= 3 * FAST_N else math.nan for i, x in enumerate(_ema(bc, FAST_N))])
     st15 = [bisect_left(t1, k) for k in bt]
     en15 = [bisect_left(t1, k + M15) for k in bt]
     bar_of = [bisect_right(bt, t) - 1 for t in t1]

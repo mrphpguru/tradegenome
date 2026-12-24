@@ -173,7 +173,10 @@ def test_the_library_comparison_swaps_only_the_ema_and_atr_arrays_and_leaves_the
     assert trend200.prep is own_prep
     same = lambda x, y: all(p == q or (p != p and q != q) for p, q in zip(x, y)) and len(x) == len(y)  # noqa: E731  NaN = NaN
     assert [k for k in a if k not in ("E15", "X20", "A15") and a[k] != b[k]] == [] and same(a["A15"], b["A15"])
-    assert not same(a["E15"], b["E15"]) and not same(a["X20"], b["X20"]) and not same(a["A15"], c["A15"])
+    assert same(a["E15"], b["E15"]) and same(a["X20"], b["X20"]) and not same(a["A15"], c["A15"])  # live = library EMA (24 Dec)
+    from bots.tradegenome_sentinel.marks import indicators
+    lib = indicators.ema_warmed(a["C15"], trend200.EMA_N)
+    assert all(x == y for x, y in zip(a["E15"], lib) if y is not None) and lib[trend200.EMA_N * 5 - 1] is not None
     runs = {n: live_diff._run(trend200, p, m, {}, 30, "xau", past) for n, p in variants(trend200)}
     assert trend200.prep is own_prep and set(runs) == {"own", "lib_ema", "lib_all"}
     assert runs["own"] == [x for x in trend200.past(m, {}, 30)["setups"] if not x["skipped"] and x["status"] in ("win", "loss")]
