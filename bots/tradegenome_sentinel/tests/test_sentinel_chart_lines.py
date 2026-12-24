@@ -77,6 +77,16 @@ def test_a_chart_only_reads_the_file(job):
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_every_line_shown_has_its_own_colour():
+    code = f"""const T = new Function(require("fs").readFileSync({json.dumps(str(JS))}, "utf8") + "; return TrendLines;")();
+    const on = T.TFS.flatMap((tf) => [1, -1].map((side) => ({{ tf, side, on: true }}))), gone = {{ tf: "15m", side: 1, on: false }};
+    console.log(JSON.stringify([T.colors(on), T.colors([gone, gone, on[2], gone, on[3], gone]), T.colors(Array(12).fill(gone))]))"""
+    every, mixed, many = json.loads(subprocess.run(["node", "-e", code], check=True, capture_output=True, text=True).stdout)
+    assert len(set(every)) == 8 and len(set(mixed)) == 6 and mixed[2:5:2] == ["dn", "up"]  # a line in force keeps its colour
+    assert len(many) == 12 and len(set(many)) == 8
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
 def test_replay_draws_only_what_was_known_then():
     ln = {"side": -1, "known_ms": 600, "end_ms": 1000, "ended": "broken", "touches": [[100, 10, 200], [500, 14, 600], [700, 16, 800]],
           "path": [[100, 10], [500, 14], [700, 16], [900, 18]]}

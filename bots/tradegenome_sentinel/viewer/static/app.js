@@ -1510,13 +1510,17 @@ function drawTrendLines() {
   ctx.save(); ctx.beginPath(); ctx.rect(0, 0, M.W, M.H); ctx.clip();
   ctx.font = "600 11px Inter, Segoe UI, sans-serif"; ctx.textBaseline = "middle"; ctx.lineCap = "round";
   const from = M.bars[0].t, to = Math.max(S.asOf, S.day.end || 0), taken = [];
+  const shown = [];
   for (const tf of tlTfs().filter((t) => cfg.tfs.includes(t))) for (const raw of trendLines(tf, from, to)) {
     const ln = TrendLines.at(raw, S.asOf * 1000, cfg.broken);
     if (!ln) continue;
     const pts = ln.path.map(([ms, p]) => [M.X(ms / 1000 + M.tfSec / 2), M.Y(p)]).filter(([x, y]) => x !== null && y !== null);
-    if (pts.length < 2 || pts[pts.length - 1][0] < 0) continue;
-    const col = PAL.k(ln.side === 1 ? "dn" : "up"), [ax, ay] = pts[pts.length - 2], [bx, by] = pts[pts.length - 1];
-    ctx.strokeStyle = ctx.fillStyle = col; ctx.globalAlpha = ln.on ? 1 : 0.45; ctx.lineWidth = 2; ctx.setLineDash([]);
+    if (pts.length > 1 && pts[pts.length - 1][0] >= 0) shown.push({ ...ln, tf, pts });
+  }
+  const tokens = TrendLines.colors(shown);
+  for (const [n, ln] of shown.entries()) {
+    const { tf, pts } = ln, col = PAL.k(tokens[n]), [ax, ay] = pts[pts.length - 2], [bx, by] = pts[pts.length - 1];
+    ctx.strokeStyle = ctx.fillStyle = col; ctx.globalAlpha = ln.on ? 1 : 0.6; ctx.lineWidth = 2; ctx.setLineDash([]);
     ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
     if (ln.on && bx > ax) {  // where the line goes from here
       ctx.setLineDash([5, 5]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(M.W, by + (by - ay) / (bx - ax) * (M.W - bx)); ctx.stroke(); ctx.setLineDash([]);
@@ -1525,9 +1529,10 @@ function drawTrendLines() {
       const x = M.X(ms / 1000 + M.tfSec / 2), y = M.Y(p);
       if (x !== null && y !== null) { ctx.beginPath(); ctx.arc(x, y, 3.5, 0, 2 * Math.PI); ctx.fill(); }
     }
-    if (!ln.on) { ctx.globalAlpha = 1; continue; }  // a broken line stays faded and without words, so the candles stay clear
+    const seen = [Math.max(0, pts[0][0]), Math.min(bx, M.W)].map((q) => TrendLines.yAt(pts, q));  // its height where it enters and leaves the chart
+    if (!ln.on || Math.max(...seen) < 0 || Math.min(...seen) > M.H) { ctx.globalAlpha = 1; continue; }  // no words for a line out of sight; a broken line stays faded and without words, so the candles stay clear
     const s = TrendLines.label(tf, ln), w = ctx.measureText(s).width, x = Math.max(4, Math.min(bx, M.W > 600 ? M.W - 90 : M.W) - w - 12);  // a wide chart names its levels at the right edge
-    const near = [x - 4, x + w + 4].map((q) => TrendLines.yAt(pts, q));  // on the open side of the line, clear of it over its whole width
+    const near = [Math.max(x - 4, pts[0][0]), x + w + 4].map((q) => TrendLines.yAt(pts, q));  // on the open side of the line, clear of it over its whole width
     let y = Math.max(12, Math.min(M.H - 12, ln.side === 1 ? Math.min(...near) - 13 : Math.max(...near) + 13));
     while (taken.some((t) => Math.abs(t[1] - y) < 17 && x < t[0] + t[2] && t[0] < x + w + 8)) y += ln.side === 1 ? -17 : 17;
     taken.push([x, y, w + 8]);
@@ -1544,7 +1549,7 @@ function tlMenu() {
     `<span class="seg" role="group" aria-label="Trend line timeframes">${tlTfs().map((t) => `<button type="button" data-tl-tf="${t}" class="${c.tfs.includes(t) ? "on" : ""}" aria-pressed="${c.tfs.includes(t)}">${t.toUpperCase()}</button>`).join("")}</span>` +
     `<label><input type="checkbox" data-tl="broken" ${c.broken ? "checked" : ""}> Also lines broken in the last ${TrendLines.BROKEN_DAYS} days</label>` +
     (err ? `<small class="mute">${esc(err)}</small>` : "") +
-    '<div class="note">Red over the swing highs, green under the swing lows: the same lines the strategy builder tests. A line shows once its ' +
+    '<div class="note">Lines over the swing highs and under the swing lows, each in its own colour: the same lines the strategy builder tests. A line shows once its ' +
     'second touch is confirmed and is never redrawn. Dashed = where it goes from here. Display only.</div>';
 }
 
