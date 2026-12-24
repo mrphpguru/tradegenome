@@ -1038,3 +1038,12 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - ST-1 [x] `marks/structure.structure_events`: turn (CHoCH), continue (BOS / MSS), and each one followed by a comeback to the broken swing; trend direction. It reads the break rules behind the charts' labels (`state/structure.py`, `label_break`), so with swing 2 it finds the same candles (test); builder default swing 5 (the owner's trend line pick).
   - ST-2 [ ] card Start → Price action → Structure on crypto, NSE, MCX · ST-3 [ ] check "Market structure side" on any timeframe · ST-4 [ ] trade story · ST-5 [ ] four ways side by side (pre-registered). The charts already draw structure, so no chart work. The older `structure_shift` step stays for saved rules.
   - Story labels: on a crowded phone chart a label now tries the other side of its point, then the least covered spot, so the stop label no longer sits under a step number. Measured on three repo gold stories at 360 px: labels over step numbers 2 → 0 on the 1H view; the reported 16 Dec story needs a look on the T40. Deploy = pull, `npm run build`, view:clear.
+- 2026-12-24 (T40 deploy thread) efa3a7d0 (chart levels: previous week, opens, round numbers) pulled into the live copy; sentinel@chart-lines restarted. 195 tests pass in the work copy.
+  - Memory is fine: peak RSS 61 MB, resting 51 MB.
+  - BUT no <market>-levels.json is written. Every round logs "run failed: TypeError: Object of type Decimal is not JSON serializable": a level value from strategies/levels.value or marks.value is a Decimal, and lines_job.write json.dumps it.
+  - The trend line files still update, about 30 s late after each failed round.
+  - Open trade at that time: EMA5 gold short (key short|1798125840000).
+- 2026-12-24 (T40 deploy thread) a8b05219 (story labels clear of step numbers, plus the structure calculator, unused) deployed: npm build + view:clear; 199 tests pass.
+  - The 16 Dec phone story: "SL 3656.71" now sits clear of marker ④.
+  - A live gold chart EMA5 story opens cleanly, with no page errors. Its page asks for /chartlevels.js and gets 404 until the charts restart, because the viewer's static allow-list is in the running server.py.
+- **24 Dec 2026 (cloud, LV-6 fix):** on the T40 no levels file was written: the database's minutes are Decimals and the test data were floats. Rows now hold plain numbers, the test uses Decimal minutes, one market is worked out a round, and a market that fails is tried again after 5 minutes while the others and the trend lines go on.

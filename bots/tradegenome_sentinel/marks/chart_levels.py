@@ -47,17 +47,18 @@ def path_of(market: str):
 
 def day_row(f: Minutes, market: str, tz: str, a: int, b: int, last: dict | None) -> dict:
     """One trading day's levels. Read as at its end, so its week and month are its own (a Monday that opens on Sunday evening
-    is the new week); each is known earlier: the previous week from the start, an open once its first minute has closed."""
+    is the new week); each is known earlier: the previous week from the start, an open once its first minute has closed.
+    The database's minutes are Decimals; a stored row holds plain numbers."""
     from bots.tradegenome_sentinel.strategies import levels
     end = b - 1
     row = {"from_ms": a, "to_ms": b, "week": None}
     for p in ("day", "week", "month"):
         v = marks.value(f"open:{p}", f, market, tz, end)
-        row[f"open_{p}"] = [v["high"], v["from_ms"]] if v else None
+        row[f"open_{p}"] = [float(v["high"]), v["from_ms"]] if v else None
     if last and last["open_week"] and last["open_week"] == row["open_week"] and last["week"]:
         row["week"] = last["week"]  # the same week: not read again
     elif v := levels.value("lvl:prev_week", f, market, tz, end):
-        row["week"] = [v["high"], v["low"]]
+        row["week"] = [float(v["high"]), float(v["low"])]
     return row
 
 
@@ -66,33 +67,38 @@ def read(market: str) -> dict:
 
 
 def run_due(now_ms: int, done: dict, minutes_of=None, log=print) -> int:
-    """Each market's file when a trading day has begun (and its open is known); a first fill goes back keep_days."""
-    n, keep = 0, indicators.settings("trendline")["chart"]["keep_days"]
+    """The next market whose trading day has begun, one a call, so a first fill (keep_days back) never holds up the trend
+    lines. A market that fails is said and tried again in RETRY_MS; the others and the trend lines go on."""
+    keep = indicators.settings("trendline")["chart"]["keep_days"]
     for market in markets.keys():
-        tz = zone(market)
-        days = [d for d in clock._days(clock.day_window(market), tz, now_ms - lines_job.SETTLE_MS - MIN, keep) if d[0] >= now_ms - keep * DAY_MS]
-        k = (market, "levels")
-        if not days or done.get(k) == days[0][0] or now_ms < done.get((market, "levels", "again"), 0):
+        days = [d for d in clock._days(clock.day_window(market), zone(market), now_ms - lines_job.SETTLE_MS - MIN, keep) if d[0] >= now_ms - keep * DAY_MS]
+        if not days or done.get((market, "levels")) == days[0][0] or now_ms < done.get((market, "levels", "again"), 0):
             continue
+        done[(market, "levels", "again")] = now_ms + RETRY_MS
         try:
-            body = json.loads(path_of(market).read_text(encoding="utf-8"))
-            old = {r["from_ms"]: r for r in body["days"]} if body["version"] == VERSION else {}
-        except (OSError, ValueError, KeyError):
-            old = {}
-        rows = []
-        with nullcontext(minutes_of) if minutes_of else lines_job.stored_minutes() as load:
-            f = Minutes(load, market, now_ms - now_ms % MIN)
-            for a, b in reversed(days):
-                kept = old.get(a)
-                rows.append(kept if kept and kept["open_day"] else day_row(f, market, tz, a, b, rows[-1] if rows else None))
-        suggest = marks.entry("round")["param"]["suggest"]
-        lines_job.write(path_of(market), {"version": VERSION, "market": market, "rounds": suggest.get(market, suggest["default"]),
-                                          "days": [r for r in rows if r["open_day"]]})
-        if rows[-1]["open_day"]:
-            done[k] = days[0][0]
-        else:
-            done[(market, "levels", "again")] = now_ms + RETRY_MS
-        n += 1
-        if len(old) < 2:
-            log(f"{market} levels: {len(rows)} days, memory {lines_job.memory_mb()[0]} MB")
-    return n
+            if refresh(market, days, now_ms, minutes_of, log):
+                done[(market, "levels")] = days[0][0]
+        except Exception as e:  # noqa: BLE001 - a missing minute or a database restart
+            log(f"{market} levels failed: {type(e).__name__}: {e}")
+        return 1
+    return 0
+
+
+def refresh(market: str, days: list, now_ms: int, minutes_of, log) -> bool:
+    """Work out the days the file does not hold yet and write it; True once the newest day's open is known."""
+    try:
+        body = json.loads(path_of(market).read_text(encoding="utf-8"))
+        old = {r["from_ms"]: r for r in body["days"]} if body["version"] == VERSION else {}
+    except (OSError, ValueError, KeyError):
+        old = {}
+    rows, tz = [], zone(market)
+    with nullcontext(minutes_of) if minutes_of else lines_job.stored_minutes() as load:
+        f = Minutes(load, market, now_ms - now_ms % MIN)
+        for a, b in reversed(days):
+            rows.append(old.get(a) or day_row(f, market, tz, a, b, rows[-1] if rows else None))
+    suggest = marks.entry("round")["param"]["suggest"]
+    lines_job.write(path_of(market), {"version": VERSION, "market": market, "rounds": suggest.get(market, suggest["default"]),
+                                      "days": [r for r in rows if r["open_day"]]})
+    if len(old) < 2:
+        log(f"{market} levels: {len(rows)} days, memory {lines_job.memory_mb()[0]} MB")
+    return bool(rows[-1]["open_day"])
