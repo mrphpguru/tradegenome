@@ -826,6 +826,13 @@ class StrategyBuilderTest extends TestCase
         $this->assertArrayNotHasKey('money', $nse->get('ir'));
     }
 
+    public function test_a_kept_story_is_asked_for_by_the_same_key_sentinel_writes(): void
+    {
+        $c = json_decode(file_get_contents(base_path('config/strategy_stages.json')), true);
+        $this->assertSame("builder:story:55:1797426900000:xau:{$c['rule_engine']['version']}.{$c['trade_story']['version']}",
+            \App\Domain\PublicLab\Services\BuilderJobs::storyKey(55, 1797426900000, 'xau'));
+    }
+
     public function test_backtest_numbers_turn_r_into_the_wallets_money(): void
     {
         $t = fn ($ms, $r, $e = 100.0, $st = 99.0) => ['ms' => $ms, 'r' => $r, 'entry' => $e, 'stop' => $st, 'exit' => $e + $r, 'dir' => 'long', 'net_pts' => $r - 0.01, 'ses' => 'London'];

@@ -11,7 +11,7 @@ key prefix) and reads the answer from `builder:result:<id>` (kept 15 minutes). T
 * story {id, user, version, conf_ms, market, words}: one tested or paper trade's Story with its candles (owner 24 Dec 2026: the
   rule's own indicators in each trade story; speed rule: no strategy maths in the chart viewers). The minutes are read
   from the store over the rule's warm-up, so every library line is warm. Answered first, before previews, and kept a
-  day under `builder:story:<version>:<conf>:<engine>` so it opens at once the next time.
+  day under `builder:story:<version>:<conf>:<market>:<engine>.<story version>` so it opens at once the next time.
 * video {id, user, url}: publiclab.draft.own(url) (Gemini, timed transcript, lab:draft-import, the daily cap, the
   Telegram card) in its own process, so previews never wait for a video; the answer carries the new draft id.
 
@@ -266,7 +266,7 @@ def contract_of(und: dict, a_ms: int, b_ms: int, front=None) -> dict:
 
 def story_key(version, conf_ms, market) -> str:
     from bots.tradegenome_sentinel.strategies import ir_eval
-    return f"{STORY}{int(version)}:{int(conf_ms)}:{market or ''}:{ir_eval.ENGINE_VERSION}"
+    return f"{STORY}{int(version)}:{int(conf_ms)}:{market or ''}:{ir_eval.ENGINE_VERSION}.{ir_eval.STORY_VERSION}"
 
 
 def _est(q: dict | None, f: float, k: float, t: float, call: bool) -> dict | None:

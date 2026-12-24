@@ -16,6 +16,7 @@ break below a rising line, under the EMA 200) is only an example, not a rule: ev
   `swing`. One card `builder-price.blade.php`, words in the vocabulary. Starting swing size 5 = owner's pick ("Go with B").
 - Story (PA-5): `ir_eval._trend_line_story` draws the library's line, one point a candle, touches as numbered steps; the viewer computes nothing.
   `story.js` is bundled into the builder's story page: `npm run build` after every pull that changes it.
+  Stories are kept a day: raise `config/strategy_stages.json › trade_story.version` whenever a story is drawn or told differently.
 - A stop at the line can sit a tick away right after a break, so costs eat the risk (first gold test: 122 trades, ₹23,378 of
   the ₹21,378 loss were costs). Stops at the line / swing therefore start with a smallest distance, `min_atr` 1 (24 Dec).
 - Rules read `warmup_periods` (2) × `max_age` (192) candles back: on real gold no event differs from a run over all history.

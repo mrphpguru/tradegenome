@@ -18,6 +18,12 @@ final class RuleEngine
         return (int) json_decode((string) file_get_contents(base_path('config/strategy_stages.json')), true, 512, JSON_THROW_ON_ERROR)['rule_engine']['version'];
     }
 
+    /** How a trade's Story is drawn (config/strategy_stages.json › trade_story): stories kept from an older one are made again. */
+    public static function storyVersion(): int
+    {
+        return (int) json_decode((string) file_get_contents(base_path('config/strategy_stages.json')), true, 512, JSON_THROW_ON_ERROR)['trade_story']['version'];
+    }
+
     public static function of(StrategyTestRun $run): int
     {
         return (int) ($run->result['engine'] ?? 1);

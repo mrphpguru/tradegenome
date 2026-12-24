@@ -160,3 +160,10 @@ def test_the_smallest_stop_moves_only_stops_that_are_closer(gold):
             moved += abs(plain[t][2] - s) > 1e-3
             assert abs(e - s) == pytest.approx(max(abs(plain[t][1] - plain[t][2]), a), abs=1e-3)
     assert moved
+
+
+def test_a_kept_story_is_made_again_when_stories_are_drawn_differently():
+    from bots.tradegenome_sentinel.publiclab import builder
+    st = json.loads((REPO / "config" / "strategy_stages.json").read_text(encoding="utf-8"))
+    end = f"{st['rule_engine']['version']}.{st['trade_story']['version']}"
+    assert builder.story_key(55, 1797426900000, "xau") == f"builder:story:55:1797426900000:xau:{end}"

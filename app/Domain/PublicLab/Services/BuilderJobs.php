@@ -18,7 +18,7 @@ class BuilderJobs
 
     public const RESULT = 'builder:result:';
 
-    /** Stories kept a day by the builder job (publiclab/builder.py STORY), per version, signal, market and rule engine. */
+    /** Stories kept a day by the builder job (publiclab/builder.py STORY), per version, signal, market, rule engine and story version. */
     public const STORY = 'builder:story:';
 
     /** @return string|null the job id, or null when Redis can't be reached */
@@ -55,7 +55,7 @@ class BuilderJobs
     public function story(int $version, int $confMs, ?string $market, int $user, array $words = []): ?array
     {
         try {
-            $raw = Redis::get(self::STORY.$version.':'.$confMs.':'.($market ?? '').':'.RuleEngine::version());
+            $raw = Redis::get(self::storyKey($version, $confMs, $market));
         } catch (Throwable) {
             return null;
         }
@@ -65,6 +65,11 @@ class BuilderJobs
         $id = $this->push(['kind' => 'story', 'user' => $user, 'version' => $version, 'conf_ms' => $confMs, 'market' => $market, 'words' => $words]);
 
         return $id === null ? null : ['job' => $id];
+    }
+
+    public static function storyKey(int $version, int $confMs, ?string $market): string
+    {
+        return self::STORY.$version.':'.$confMs.':'.($market ?? '').':'.RuleEngine::version().'.'.RuleEngine::storyVersion();
     }
 
     /** The answer, or null while Sentinel is still working on it. */
