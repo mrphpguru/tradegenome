@@ -11,7 +11,7 @@ const Story = (() => {
     const s = st && st.story;
     if (!s) return k;
     if (k === "setup") return s.strategy === "trend200" ? "Line & break" : s.strategy === "ngfvg" ? "CHoCH & FVG" : s.strategy === "rsi5232" ? "Strikes & signals" : "Gaps, return, confirm";
-    if (k === "ema") return (s.series[0] && s.series[0].name) || "EMA";
+    if (k === "ema") return s.series.length > 1 ? "Indicator lines" : (s.series[0] && s.series[0].name) || "EMA";
     if (k === "r") return s.levels.some((l) => l.kind === "target") ? "Target" : "1R 2R 3R";
     return LAYERS.find(([x]) => x === k)[1];
   };
@@ -367,18 +367,20 @@ const Story = (() => {
       return onX(cx) ? [cx, x.pos === "above" ? py - 16 : py + 16] : null;
     };
     if (s.numbered) for (const x of seenSteps()) { const d = dotAt(x); if (d) placed.push({ x: d[0] - 11, y: d[1] - 11, w: 22, h: 22 }); }
-    if (st.layers.has("ema") && s.series[0]) {  // EMA200: the trend the rule needs every close to be on the right side of
-      const pts = s.series[0].points.filter(([ms]) => seen(ms)).map(([ms, v]) => [xs(ms - s.tf_ms), Y(v)]).filter(([x, y]) => x !== null && y !== null);
+    if (st.layers.has("ema")) s.series.forEach((ln, i) => {  // the rule's own lines (EMA200, the builder's EMA / SMA / Supertrend / bands)
+      const col = ln.tone ? PAL.k(ln.tone) : C.ema;
+      const shown = ln.points.filter(([ms]) => seen(ms));
+      const pts = shown.map(([ms, v]) => [xs(ms - s.tf_ms), Y(v)]).filter(([x, y]) => x !== null && y !== null);
       if (pts.length > 1) {
-        ctx.strokeStyle = C.ema; ctx.lineWidth = 1.5; ctx.setLineDash([]); ctx.beginPath();
-        pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
+        ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.setLineDash([]); ctx.beginPath();
+        pts.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
         const [lx, ly] = pts[pts.length - 1];
-        const v = s.series[0].points.filter(([ms]) => seen(ms)).slice(-1)[0][1], nm = s.series[0].name;
-        if (ly < 8) label(`${nm} ${v.toFixed(2)} ↑ above the chart`, paneW - 8, 14, C.ema, false, true);  // far from price: say where it is
-        else if (ly > paneH - 8) label(`${nm} ${v.toFixed(2)} ↓ below the chart`, paneW - 8, paneH - 30, C.ema, false, true);
-        else label(nm, Math.min(lx + 4, paneW - 70), ly, C.ema, false);
+        const v = shown.slice(-1)[0][1], nm = ln.name;
+        if (ly < 8) label(`${nm} ${v.toFixed(2)} ↑ above the chart`, paneW - 8, 14 + i * 16, col, false, true);  // far from price: say where it is
+        else if (ly > paneH - 8) label(`${nm} ${v.toFixed(2)} ↓ below the chart`, paneW - 8, paneH - 30 - i * 16, col, false, true);
+        else label(nm, Math.min(lx + 4, paneW - 70), ly, col, false);
       }
-    }
+    });
     if (st.layers.has("setup")) {
       for (const t of s.touches) {  // the line's dots are taken space: labels go around them
         const x = seen(t.ms) ? xs(t.ms + s.tf_ms / 2) : null, y = Y(t.price);
@@ -663,18 +665,20 @@ const Story = (() => {
       const pts = c.series.flatMap((x) => x.points);
       if (!pts.length) return "";
       const t0 = Math.min(...pts.map((p) => p[0])), t1 = Math.max(...pts.map((p) => p[0])) || t0 + 1;
-      let plo = Math.min(...pts.map((p) => p[1])), phi = Math.max(...pts.map((p) => p[1]));
+      let plo = Math.min(...pts.map((p) => p[1]).concat((c.guides || []).map((g) => g.v))), phi = Math.max(...pts.map((p) => p[1]).concat((c.guides || []).map((g) => g.v)));
       const pd = (phi - plo) * 0.1 || 1; plo -= pd; phi += pd;
       const X = (t) => L + ((t - t0) / (t1 - t0 || 1)) * w, Y = (y) => T + ((phi - y) / (phi - plo)) * h;
       const lab = (x, y, t, col, a = "start") => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${a}" style="fill:${col}">${esc(t)}</text>`;
       let body = "";
+      const dp = phi - plo < 5 ? 2 : phi - plo < 50 ? 1 : 0;  // an indicator's small numbers keep their decimals
+      (c.guides || []).forEach((g) => { body += `<line x1="${L}" x2="${L + w}" y1="${Y(g.v).toFixed(1)}" y2="${Y(g.v).toFixed(1)}" style="stroke:${v("ink-3")};stroke-dasharray:2 3"/>` + lab(L + 2, Y(g.v) - 3, g.label, v("ink-3")); });
       c.series.forEach((x) => {
         const col = v(x.tone);
         body += `<polyline fill="none" points="${x.points.map((p) => `${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(" ")}" style="stroke:${col};stroke-width:1.8${x.dash ? ";stroke-dasharray:4 3" : ""}"/>`;
         const lp = x.points[x.points.length - 1];
-        if (lp) body += lab(Math.min(X(lp[0]) + 4, L + w + 4), Y(lp[1]) + 4, lp[1].toFixed(0), col);
+        if (lp) body += lab(Math.min(X(lp[0]) + 4, L + w + 4), Y(lp[1]) + 4, lp[1].toFixed(dp), col);
       });
-      const dd = (t) => new Date(t + 19800000).toUTCString().slice(5, 11);
+      const oneDay = t1 - t0 < 86400000, dd = (t) => (oneDay ? hm(t) + " IST" : new Date(t + 19800000).toUTCString().slice(5, 11));
       body += lab(L, H - 4, dd(t0), v("ink-3")) + lab(L + w, H - 4, dd(t1), v("ink-3"), "end");
       const legend = c.series.map((x) => `<span><i style="border-top:2px ${x.dash ? "dashed" : "solid"} ${v(x.tone)}"></i>${esc(x.name)}</span>`).join("");
       return `<div class="stsec">${esc(c.title)}</div><svg class="stchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(c.title)}">${body}</svg><div class="stleg2">${legend}</div>${c.note ? `<p class="stfoot">${esc(c.note)}</p>` : ""}`;

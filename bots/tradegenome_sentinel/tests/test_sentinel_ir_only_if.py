@@ -262,3 +262,27 @@ def test_a_library_start_moves_on_after_a_check_says_no_or_a_trade_ends():
     assert len(got) >= 2 and len({t["entry_ms"] for t in got}) == len(got)
     only_buys = {**ir, "ways": [{"side": "long", "all": [{"block": "price_vs_sma", "params": {"tf": "15m", "period": 5, "side": "with_direction"}}]}]}
     assert all(t["side"] == "long" for t in ir_eval.run_day(f, DAY, only_buys))
+
+
+def test_the_story_draws_the_rules_own_indicators_and_says_their_values():
+    """Owner 24 Dec 2026: a trade's story shows why it was taken with the rule's own library numbers: the start step and a
+    Which way step say the values, price-axis lines for Supertrend / EMA, one panel per oscillator (MACD), nothing else."""
+    import math
+    f = _minutes(lambda k: 26000.0 + 40 * math.sin(k / 30.0) + 15 * math.sin(k / 7.0), lead_weekdays=25)
+    ir = {"ir_version": 1, "vocabulary_version": 1, "key": "t", "name": "T", "market": "nifty", "tf": "15m", "tz": "Asia/Kolkata",
+          "days": ["mon", "tue", "wed", "thu", "fri"], "max_trades_per_day": 3, "side": "both", "direction_from": "s",
+          "setup": [{"id": "s", "block": "supertrend_flip", "window": {"from": "09:30", "to": "15:00"},
+                     "params": {"tf": "15m", "period": 10, "mult": 1, "condition": "cross_with_direction"}}],
+          "ways": [{"side": "any", "all": [{"block": "macd_level", "params": {"tf": "15m", "side": "above"}},
+                                            {"block": "price_vs_ema", "params": {"tf": "15m", "period": 9, "side": "with_direction"}}]}],
+          "entry": {"block": "order", "params": {"type": "close"}}, "stop": {"block": "stop", "params": {"at": "points", "points": 20}},
+          "target": {"block": "target", "params": {"kind": "r", "r": 1}}}
+    got = ir_eval.run_day(f, DAY, ir)
+    assert got
+    st = ir_eval.story(ir, {t: v for t, v in f.items()}, got[-1]["conf_ms"], kind="builder")
+    steps = {s["step"]: s["text"] for s in st["steps"]}
+    assert "Supertrend" in steps["Supertrend flips"] and "its line at" in steps["Supertrend flips"]
+    assert "its signal" in steps["Which way"] and "EMA 9" in steps["Which way"] and steps["Which way"].count("✓") == 2
+    assert [s["name"] for s in st["series"]] == ["Supertrend (10, 1)", "EMA 9 (15-minute)"]
+    assert all(p[0] % (15 * 60_000) == 0 for s in st["series"] for p in s["points"])
+    assert [c["title"] for c in st["charts"]] == ["MACD (12, 26, 9) on 15-minute candles"]

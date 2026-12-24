@@ -1719,10 +1719,10 @@ def _hm(ms: int, tz: ZoneInfo) -> str:
 
 def _story_day(ir: dict, f: dict, d, conf_ms: int):
     """(Day, trade, steps done) of the day-d trade whose signal closed at conf_ms, or None."""
-    after = None
-    for _ in range(int(ir.get("max_trades_per_day", 1))):
+    after, cache = None, {}
+    for _ in range(int(ir.get("max_trades_per_day", 1)) + 48):  # starts a box said no to do not use up the day's trades
         D = Day(f, d, ir)
-        D.live_last = max(f)
+        D.live_last, D.cache = max(f), cache
         done = []
         for s in ir["setup"]:
             if after is not None:  # as run_day: never before the last exit (a window step resets the clock otherwise)
@@ -1732,6 +1732,11 @@ def _story_day(ir: dict, f: dict, d, conf_ms: int):
                 return None
             done.append((s, D.t))
         nominal(D)
+        if D.t is not None and not way(D):  # as run_day: no box said yes, so the day waits for its next start
+            if after is not None and D.t <= after:
+                return None
+            after = D.t
+            continue
         if D.t != conf_ms:
             x = trade(D)
             if x is None or x.get("exit_ms") is None:
@@ -1801,6 +1806,7 @@ def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str
         if o.get("direction"):
             text += f" → {'up' if o['direction'] == 1 else 'down'}"
         out["steps"].append({"ms": at, "tf": f"{tfm}M", "step": _label(s["block"]), "text": text.strip()})
+    _indicator_story(out, D, done, first, until)
     from bots.tradegenome_sentinel.strategies import levels as _levels
     named = {v.partition(".")[0] for b in [*ir["setup"], ir["entry"], ir["stop"], ir["target"]]
              for v in (b.get("params") or {}).values() if isinstance(v, str) and v.startswith("lvl:")}
@@ -1829,6 +1835,161 @@ def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str
                               "label": f"Exit {x['exit']}"})
     from bots.tradegenome_sentinel.alerts import story_phases
     return story_phases.apply(out)
+
+
+# ---- the rule's own indicators in its story (owner 24 Dec 2026, "Yes, build it" on the picture) ------------------------
+# Lines on the price axis (EMA, SMA, Supertrend, bands), one small panel each for MACD / RSI / ADX, and the values that
+# decided each step written in it. Read from the day's cached rows (the same library numbers as the test): no new maths.
+
+_PRICE_TONES = ("chart-violet", "chart-sky", "chart-pink", "hold")
+
+
+def _tf_of(D: Day, b: dict) -> int:
+    p = b.get("params") or {}
+    blk = b["block"]
+    if blk in ("rsi", "rsi_level"):
+        return TF_MIN[p.get("tf") or "1h"]
+    if blk in LIB_CHECKS:
+        return TF_MIN[p.get("tf") or LIB_TF.get(blk, "15m")]
+    if blk in ("ema", "ema_cross"):
+        return TF_MIN[p.get("tf") or D.ir.get("tf") or "15m"]
+    return TF_MIN[p.get("tf") or "15m"]
+
+
+def _tf_words(tf: int) -> str:
+    return f"{tf // 60}-hour" if tf % 60 == 0 else f"{tf}-minute"
+
+
+def _at(D: Day, rows: list, at: int, tf: int):
+    j = _closed_row(rows, None, at, tf)
+    return None if j is None else rows[j]
+
+
+def _n(v: float) -> str:
+    return f"{v:,.2f}"
+
+
+def _rel(a: float, b: float) -> str:
+    return "above" if a > b else "below" if a < b else "at"
+
+
+def _ind_words(D: Day, b: dict, at: int) -> str | None:
+    """The values a block read at `at` (the closed candle of its own timeframe), in words, or None when it reads none."""
+    p, blk, tf = b.get("params") or {}, b["block"], _tf_of(D, b)
+    if blk in ("ema", "price_vs_ema") and p.get("period"):
+        r = _at(D, _ema_day(D, tf, int(p["period"]))[0], at, tf)
+        return None if not r or r[2] is None else f"close {_n(r[1][3])} {_rel(r[1][3], r[2])} EMA {p['period']} {_n(r[2])}"
+    if blk in ("ema_cross", "ema_pair", "price_between_emas"):
+        a, c = _at(D, _ema_day(D, tf, int(p["fast"]))[0], at, tf), _at(D, _ema_day(D, tf, int(p["slow"]))[0], at, tf)
+        if not a or not c or a[2] is None or c[2] is None:
+            return None
+        if blk == "price_between_emas":
+            return f"close {_n(a[1][3])} between EMA {p['fast']} {_n(a[2])} and EMA {p['slow']} {_n(c[2])}"
+        return f"EMA {p['fast']} {_n(a[2])} {_rel(a[2], c[2])} EMA {p['slow']} {_n(c[2])}"
+    if blk in ("rsi", "rsi_level"):
+        r = _at(D, _rsi_day(D, tf, int(p.get("period", 14)))[0], at, tf)
+        return None if not r or r[2] is None else f"RSI {p.get('period', 14)} {r[2]:.1f}"
+    if blk == "atr_level":
+        a = atr(D.f, at, tf, D.tz, int(p.get("period", 14)), hours_of(D.ir))
+        return None if a is None else f"ATR {p.get('period', 14)} {_n(a)}"
+    if blk in LIB_CHECKS:
+        r = _at(D, _lib_day(D, blk, p, tf), at, tf)
+        if not r or r[2] is None:
+            return None
+        v, c = r[2], float(r[1][3])
+        if blk in ("macd_level", "macd_cross"):
+            return f"MACD {v[0]:,.2f} {_rel(v[0], v[1])} its signal {v[1]:,.2f}"
+        if blk in ("supertrend_side", "supertrend_flip"):
+            return f"Supertrend {'up' if v[1] == 1 else 'down'}, its line at {_n(v[0])}"
+        if blk == "adx_level":
+            return f"ADX {v[2]:.1f}"
+        if blk in ("bands_side", "bands_break"):
+            return f"close {_n(c)}, " + (f"above the upper band {_n(v[2])}" if c > v[2] else f"below the lower band {_n(v[0])}" if c < v[0] else f"inside the bands {_n(v[0])} – {_n(v[2])}")
+        return f"close {_n(c)} {_rel(c, v)} SMA {p.get('period', 50)} {_n(v)}"
+    return None
+
+
+def _ind_draw(D: Day, b: dict, lo: int, hi: int, lines: dict, panels: dict) -> None:
+    """Adds the block's price lines and panel (deduplicated by what they show) for candles closing in [lo, hi]."""
+    p, blk, tf = b.get("params") or {}, b["block"], _tf_of(D, b)
+    tw = _tf_words(tf)
+
+    def pts(rows, val):
+        return [[t + tf * MIN, round(float(y), 4)] for t, _, v in rows if v is not None and lo <= t + tf * MIN <= hi and (y := val(v)) is not None]
+
+    def line(k, name, rows, val=lambda v: v):
+        if k not in lines:
+            lines[k] = {"name": name, "points": pts(rows, val)}
+
+    if blk in ("ema", "price_vs_ema") and p.get("period"):
+        line(("ema", tf, int(p["period"])), f"EMA {p['period']} ({tw})", _ema_day(D, tf, int(p["period"]))[0])
+    elif blk in ("ema_cross", "ema_pair", "price_between_emas"):
+        for n in (int(p["fast"]), int(p["slow"])):
+            line(("ema", tf, n), f"EMA {n} ({tw})", _ema_day(D, tf, n)[0])
+    elif blk in ("supertrend_side", "supertrend_flip"):
+        line(("st", tf, p.get("period", 10), p.get("mult", 3)), f"Supertrend ({p.get('period', 10)}, {p.get('mult', 3)})", _lib_day(D, blk, p, tf), lambda v: v[0])
+    elif blk in ("bands_side", "bands_break"):
+        rows = _lib_day(D, blk, p, tf)
+        nm = f"Bollinger ({p.get('period', 20)}, {p.get('std', 2)})"
+        line(("bb+", tf, p.get("period", 20), p.get("std", 2)), f"{nm} upper", rows, lambda v: v[2])
+        line(("bb-", tf, p.get("period", 20), p.get("std", 2)), f"{nm} lower", rows, lambda v: v[0])
+    elif blk == "price_vs_sma":
+        line(("sma", tf, p.get("period", 50)), f"SMA {p.get('period', 50)} ({tw})", _lib_day(D, blk, p, tf))
+    elif blk in ("macd_level", "macd_cross"):
+        k = ("macd", tf, p.get("fast", 12), p.get("slow", 26), p.get("signal", 9))
+        if k not in panels:
+            rows = _lib_day(D, blk, p, tf)
+            panels[k] = {"kind": "prices", "title": f"MACD ({p.get('fast', 12)}, {p.get('slow', 26)}, {p.get('signal', 9)}) on {tw} candles",
+                         "series": [{"name": "MACD line", "tone": "accent", "points": pts(rows, lambda v: v[0])},
+                                    {"name": "Signal line", "tone": "ink-3", "dash": True, "points": pts(rows, lambda v: v[1])}]}
+    elif blk in ("rsi", "rsi_level"):
+        n = int(p.get("period", 14))
+        k = ("rsi", tf, n)
+        if k not in panels:
+            panels[k] = {"kind": "prices", "title": f"RSI {n} on {tw} candles", "guides": [],
+                         "series": [{"name": f"RSI {n}", "tone": "chart-violet", "points": pts(_rsi_day(D, tf, n)[0], lambda v: v)}]}
+        lv = p.get("level") or p.get("above") or p.get("below")
+        if lv is not None and all(g["v"] != float(lv) for g in panels[k]["guides"]):
+            panels[k]["guides"].append({"v": float(lv), "label": f"{float(lv):g}"})
+    elif blk == "adx_level":
+        k = ("adx", tf, p.get("period", 14))
+        if k not in panels:
+            panels[k] = {"kind": "prices", "title": f"ADX {p.get('period', 14)} on {tw} candles", "guides": [],
+                         "series": [{"name": f"ADX {p.get('period', 14)}", "tone": "chart-violet", "points": pts(_lib_day(D, blk, p, tf), lambda v: v[2])}]}
+        if p.get("level") is not None and all(g["v"] != float(p["level"]) for g in panels[k]["guides"]):
+            panels[k]["guides"].append({"v": float(p["level"]), "label": f"{float(p['level']):g}"})
+
+
+def _indicator_story(out: dict, D: Day, done: list, first: int, until: int) -> None:
+    """The rule's own indicators in its story: values in the start steps, a "Which way" line with every check's values,
+    price lines on the chart and a panel per oscillator (owner 24 Dec 2026)."""
+    keep_t, lines, panels = D.t, {}, {}
+    try:
+        for (s, at), step in zip(done, out["steps"]):
+            w = _ind_words(D, s, at)
+            if w:
+                step["text"] = (step["text"] + "; " if step["text"] else "") + w
+            _ind_draw(D, s, first, until, lines, panels)
+        sd = D.dir
+        boxes = [w for w in D.ir.get("ways") or [] if w.get("side") == {1: "long", -1: "short"}.get(sd)] + \
+                [w for w in D.ir.get("ways") or [] if w.get("side") not in ("long", "short")]
+        said = []
+        for w in boxes:
+            D.t = keep_t
+            if not all(ONLY_IF[b["block"]](D, b.get("params") or {}) for b in w.get("all") or []):
+                continue  # only the box that said yes is told
+            for b in w.get("all") or []:
+                v = _ind_words(D, b, keep_t)
+                said.append(f"{v} ✓" if v else f"{_label(b['block'])} ✓")
+                _ind_draw(D, b, first, until, lines, panels)
+            break
+        if said:
+            out["steps"].append({"ms": keep_t, "tf": out["tf"], "step": "Which way", "text": f"{'buy' if sd == 1 else 'sell'}: " + "; ".join(said)})
+    finally:
+        D.t = keep_t
+    for i, ln in enumerate(v for v in lines.values() if v["points"]):
+        out["series"].append({**ln, "tone": _PRICE_TONES[i % len(_PRICE_TONES)]})
+    out.setdefault("charts", []).extend(c for c in panels.values() if all(x["points"] for x in c["series"]))
 
 
 def _legs_story(out: dict, ir: dict, x: dict, p: dict, tfm: int, tz, f: dict) -> None:
@@ -1954,4 +2115,4 @@ def _legs_story(out: dict, ir: dict, x: dict, p: dict, tfm: int, tz, f: dict) ->
                       "close": {"ms": t_out, "v": net, "label": f"Closed {rs(net)}"},
                       "note": note, "foot": f"A dot = a stored option price ({len(path)} here): your money after charges if you closed everything then, at the price "
                                             "you would get (bid / ask). The first dot is the start: the spread and charges alone. Limits are checked before charges.",
-                      "table": {"cols": cols, "rows": rows}}]
+                      "table": {"cols": cols, "rows": rows}}] + out.get("charts", [])
