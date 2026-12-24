@@ -1,6 +1,6 @@
 """Trend lines for the charts (TODO PA-8): the Mark Library's lines, worked out when a candle closes and stored.
 
-One low-priority process (systemd sentinel@chart-lines). For every market and chart timeframe of config/marks.json ›
+One low-priority process (systemd sentinel@chart-lines); it also stores the charts' levels (chart_levels.py). For every market and chart timeframe of config/marks.json ›
 trendline › chart it recomputes only the last stretch of candles at that timeframe's close (marks/structure.trend_lines on
 the candles every rule reads), keeps the older finished lines, and writes storage/bot-sentinel/chart-lines/
 <market>-<tf>.json. A chart only reads that file (speed rule, doc 110 §7): nothing is worked out in a viewer or a request.
@@ -100,11 +100,15 @@ def refresh(market: str, tf: str, tf_min: int, now_ms: int, rows: list[tuple], f
     lines = [x for x in merged(old, lines_of(rows, tf_min), 0 if first else exact) if (x["end_ms"] or now_ms) >= now_ms - ch["keep_days"] * DAY_MS]
     body = {"version": VERSION, "market": market, "tf": tf, "tf_ms": tf_min * MIN, "last_ms": rows[-1][0] + tf_min * MIN if rows else None,
             "swing": indicators.settings("trendline")["swing"], "lines": lines}
-    OUT.mkdir(parents=True, exist_ok=True)
-    tmp = path_of(market, tf).with_suffix(".tmp")
-    tmp.write_text(json.dumps(body, separators=(",", ":")), encoding="utf-8")
-    os.replace(tmp, path_of(market, tf))
+    write(path_of(market, tf), body)
     return body
+
+
+def write(p: Path, body: dict) -> None:
+    OUT.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(json.dumps(body, separators=(",", ":")), encoding="utf-8")
+    os.replace(tmp, p)
 
 
 def look_back_days(tf_min: int, market: str) -> int:
@@ -167,17 +171,23 @@ def run_due(now_ms: int, done: dict, minutes_of=None, log=print) -> int:
 _READ: dict = {}
 
 
-def read(market: str, tf: str, frm: int, to: int) -> dict:
-    """The stored lines that touch [frm, to] (ms): a file read, kept until the job writes it again. For the chart's request."""
-    p = path_of(market, tf)
+def file_of(p: Path) -> dict | None:
+    """A stored file, kept until the job writes it again; None when there is none."""
     try:
         stamp = p.stat().st_mtime_ns
     except FileNotFoundError:
-        return {"error": "no trend lines stored for this market and timeframe yet"}
+        return None
     hit = _READ.get(p)
     if hit is None or hit[0] != stamp:
         hit = _READ[p] = (stamp, json.loads(p.read_text(encoding="utf-8")))
-    body = hit[1]
+    return hit[1]
+
+
+def read(market: str, tf: str, frm: int, to: int) -> dict:
+    """The stored lines that touch [frm, to] (ms): a file read. For the chart's request."""
+    body = file_of(path_of(market, tf))
+    if body is None:
+        return {"error": "no trend lines stored for this market and timeframe yet"}
     return {**body, "lines": [x for x in body["lines"] if x["path"][0][0] <= to and (x["end_ms"] is None or x["end_ms"] >= frm)]}
 
 
@@ -186,10 +196,13 @@ def main() -> None:
         os.nice(10)
     except OSError:
         pass
+    from bots.tradegenome_sentinel.marks import chart_levels
     done: dict = {}
+    say = lambda m: print(f"{datetime.now(UTC):%H:%M:%S} {m}", flush=True)  # noqa: E731
     while True:
         try:
-            run_due(int(time.time() * 1000), done, log=lambda m: print(f"{datetime.now(UTC):%H:%M:%S} {m}", flush=True))
+            run_due(int(time.time() * 1000), done, log=say)
+            chart_levels.run_due(int(time.time() * 1000), done, log=say)
         except Exception as e:  # noqa: BLE001 - a missing minute or a database restart: the next round tries again
             print(f"run failed: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
             time.sleep(30)

@@ -24,6 +24,7 @@ const BI = typeof Bias !== "undefined";  // likewise bias.js for the bias panel
 const LQ = typeof Liq !== "undefined";  // likewise liquidity.js for the Liquidity taken panel
 const DR = typeof Draw !== "undefined";  // likewise drawings.js for the drawing tools
 const TL = typeof TrendLines !== "undefined";  // likewise trendlines.js
+const LV = typeof ChartLevels !== "undefined";  // likewise chartlevels.js
 const IN = typeof Ind !== "undefined";  // likewise indicators.js for the chart type and indicators
 const TVOK = typeof TV !== "undefined";  // likewise tradeview.js for the Trading / Analysis views (doc 32)
 const JNOK = typeof JN !== "undefined";  // likewise journal.js for the trader's journal trades (doc 33)
@@ -1422,9 +1423,9 @@ const STYLE_KEY = "sentinel.chartStyle";
 function loadStyle() {
   try {
     const raw = JSON.parse(localStorage.getItem(STYLE_KEY));
-    if (raw && (raw.type === "candles" || raw.type === "line")) return { type: raw.type, inds: Ind.load(raw.inds), fema: Ind.femaLoad(raw.fema), tl: TL ? TrendLines.load(raw.tl) : null };
+    if (raw && (raw.type === "candles" || raw.type === "line")) return { type: raw.type, inds: Ind.load(raw.inds), fema: Ind.femaLoad(raw.fema), tl: TL ? TrendLines.load(raw.tl) : null, lv: LV ? ChartLevels.load(raw.lv) : null };
   } catch { /* default */ }
-  return { type: "candles", inds: Ind.load(null), fema: [], tl: TL ? TrendLines.load(null) : null };
+  return { type: "candles", inds: Ind.load(null), fema: [], tl: TL ? TrendLines.load(null) : null, lv: LV ? ChartLevels.load(null) : null };
 }
 
 // Fixed-timeframe EMA (indicators.js FEMA, /api/fema): values over the full history from the server, cached per
@@ -1505,6 +1506,7 @@ function drawTrendLines() {
   const cv = $("tlfg"), el = $("chart");
   if (!TL || !cv) return;
   const ctx = sizeCanvas(cv, el.clientWidth, el.clientHeight), cfg = S.style && S.style.tl;
+  if (LV) drawLevels(ctx);
   const M = cfg && cfg.on && !(typeof Story !== "undefined" && Story.on()) ? drawMap() : null;
   if (!M) return;
   ctx.save(); ctx.beginPath(); ctx.rect(0, 0, M.W, M.H); ctx.clip();
@@ -1540,6 +1542,49 @@ function drawTrendLines() {
     ctx.globalAlpha = 1;
   }
   ctx.restore();
+}
+
+// Levels (chartlevels.js, /api/chartlevels): the previous week, the opens and round numbers, stored once a trading day by the
+// same job. Their price lines are made again only when a level changes; round numbers are faint lines on the trend line canvas.
+const lvData = { at: 0, busy: false, days: [], rounds: [], err: null };
+let lvLines = [], lvKey = "";
+function levelData() {
+  const wait = lvData.err ? 5000 : S.mode === "live" ? 60000 : 600000;
+  if (!lvData.busy && Date.now() - lvData.at > wait) {
+    lvData.busy = true;
+    fetch("/api/chartlevels").then((r) => r.json())
+      .then((d) => { if (d.error) throw new Error(d.error); Object.assign(lvData, { days: d.days, rounds: d.rounds, err: null }); })
+      .catch((e) => { lvData.err = String(e.message || e); })
+      .finally(() => { const first = !lvData.at; lvData.at = Date.now(); lvData.busy = false; if (first || lvData.err) indMenu(); scheduleDraw(); });
+  }
+  return lvData;
+}
+
+function drawLevels(ctx) {
+  const c = LV && S.style && S.style.lv, on = ChartLevels.any(c) && !(typeof Story !== "undefined" && Story.on());
+  const d = on ? levelData() : null, now = on ? ChartLevels.at(d.days, S.asOf * 1000, c) : [];
+  const key = now.map((x) => `${x.name}${x.price}${PAL.k(x.token)}`).join("|");
+  if (key !== lvKey) {
+    lvLines.forEach((l) => candles.removePriceLine(l));
+    lvLines = now.map((x) => candles.createPriceLine({ price: x.price, color: PAL.k(x.token), lineWidth: 1, lineStyle: x.style, axisLabelVisible: true, title: x.name }));
+    lvKey = key;
+  }
+  const M = on && c.round ? drawMap() : null;
+  if (!M) return;
+  ctx.save(); ctx.strokeStyle = PAL.a("ink-2", 0.6); ctx.lineWidth = 1; ctx.setLineDash([1, 3]); ctx.beginPath();
+  for (const p of ChartLevels.rounds(ChartLevels.step(c, d.rounds), M.P(M.H), M.P(0))) { const y = Math.round(M.Y(p)) + 0.5; ctx.moveTo(0, y); ctx.lineTo(M.W, y); }
+  ctx.stroke(); ctx.restore();
+}
+
+function lvMenu() {
+  if (!LV || !S.style.lv) return "";
+  const c = S.style.lv, step = ChartLevels.step(c, lvData.rounds);
+  return '<div class="mtfgroup">Levels</div>' +
+    Object.entries(ChartLevels.KINDS).map(([k, K]) => `<label><input type="checkbox" data-lv="${k}" ${c[k] ? "checked" : ""}> ${K.menu}</label>`).join("") +
+    `<label><input type="checkbox" data-lv="round" ${c.round ? "checked" : ""}> Round numbers</label>` +
+    (c.round && lvData.rounds.length ? `<span class="seg" role="group" aria-label="Round numbers, every">${lvData.rounds.map((s) => `<button type="button" data-lv-step="${s}" class="${s === step ? "on" : ""}" aria-pressed="${s === step}">${s}</button>`).join("")}</span>` : "") +
+    (ChartLevels.any(c) && lvData.err ? `<small class="mute">${esc(lvData.err)}</small>` : "") +
+    '<div class="note">The same levels the strategy builder uses, each in its own colour. Previous day and session highs / lows are under Sessions. Display only.</div>';
 }
 
 function tlMenu() {
@@ -1579,7 +1624,7 @@ function indMenu() {
   $("indpop").innerHTML = `<div class="mtfgroup">Indicators · ${Ind.VERSION}</div>${rows || '<small class="mute">none</small>'}` +
     (S.style.inds.length < Ind.PALETTE.length ? '<div class="indrow"><button type="button" id="indadd">+ Add EMA</button></div>' : "") +
     '<div class="note">EMA of the closed candles of the shown timeframe (first value = mean of the first n closes). Display only.</div>' +
-    femaMenu() + tlMenu();
+    femaMenu() + lvMenu() + tlMenu();
 }
 
 function initStyle() {
@@ -1599,6 +1644,7 @@ function initStyle() {
       if (has && c.tfs.length === 1) return;  // at least one stays
       c.tfs = TrendLines.TFS.filter((x) => (x === t ? !has : c.tfs.includes(x))); c.on = true;
     }
+    else if (e.target.closest("[data-lv-step]")) { S.style.lv.step = +e.target.closest("[data-lv-step]").dataset.lvStep; }
     else if (e.target.closest("[data-fema-del]")) { S.style.fema.splice(+e.target.closest("[data-fema]").dataset.fema, 1); }
     else return;
     saveStyle(); indMenu(); render();
@@ -1609,6 +1655,7 @@ function initStyle() {
     S.style.fema[+fr.dataset.fema].color = e.target.value; saveStyle(); render();
   };
   $("indpop").onchange = (e) => {
+    if (e.target.dataset.lv) { S.style.lv[e.target.dataset.lv] = e.target.checked; saveStyle(); indMenu(); scheduleDraw(); return; }
     if (e.target.dataset.tl) { S.style.tl[e.target.dataset.tl] = e.target.checked; saveStyle(); indMenu(); scheduleDraw(); return; }
     const fr = e.target.closest("[data-fema]");
     if (fr) {

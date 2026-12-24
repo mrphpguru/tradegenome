@@ -293,7 +293,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, (STATIC / "sentinel-logo.svg").read_bytes(), "image/svg+xml")
         if url.path in ("/app.js", "/replay.js", "/sessions.js", "/nearby.js", "/mtf.js", "/execsel.js",
                         "/zones01.js", "/entryzones.js", "/chartnav.js", "/sheet.js", "/palette.js", "/bias.js", "/liquidity.js", "/drawings.js", "/indicators.js",
-                        "/tradeview.js", "/journal.js", "/livetick.js", "/livedelta.js", "/coach.js", "/story.js", "/trendlines.js"):
+                        "/tradeview.js", "/journal.js", "/livetick.js", "/livedelta.js", "/coach.js", "/story.js", "/trendlines.js", "/chartlevels.js"):
             return self._send(200, (STATIC / url.path[1:]).read_bytes(), "text/javascript; charset=utf-8")
         if self._forwarded("GET", url.path):
             return self._forward("GET")
@@ -315,6 +315,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(r, 503 if "error" in r else 200)
         if url.path == "/api/trendlines":  # stored by sentinel@chart-lines; never worked out here
             return self._trendlines(parse_qs(url.query))
+        if url.path == "/api/chartlevels":  # stored by the same job
+            from bots.tradegenome_sentinel.marks import chart_levels
+            p = getattr(self.state, "profile", None)
+            r = chart_levels.read(p.key if p else ip.DEFAULT)
+            return self._json(r, 503 if "error" in r else 200)
         if url.path == "/api/entryzones":
             d = (parse_qs(url.query).get("date") or [""])[0]
             if not DATE_RE.match(d):
