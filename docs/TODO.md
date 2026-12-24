@@ -991,3 +991,8 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Silver break failed only on the controls (98.2 / 96.5). Every retest and bounce failed on all four markets.
   - The sealed command was NOT run (24 Oct – 23 Dec stays unseen).
 - 2026-12-24 (T40 deploy thread) Trend line ways: the gold "break" candidate got its ONE sealed run (base version, 24 Oct – 23 Dec), with the script unchanged and the same read-only wrapper; 3.8 s, 194 MB. FAILED: 83 trades, 33.7 % won, −5.54 R net (−1.66 gross, 3.88 costs), PF 0.90, halves −9.53 / +3.99, beats flip 21.4, beats random 34.8. The pass line (≥15 trades, > 0 net, flip ≥ 80) was fixed beforehand. The result is committed on exp/trend-line-ways. No other sealed run was made.
+- 2026-12-24 (T40 deploy thread) PA-9: live_diff trend200 120 d at c7cc0c35, read-only, via the live-env wrapper; 3.3 s, 250 MB.
+  - own: 37 trades, +444.28 pts, 17 wins (taken from lib_ema, the identical run).
+  - lib_line_flat: 39 trades, +410.47, 19 wins, 29 the same; 8 only own (+15.63), 10 only lib (−18.18).
+  - lib_line: 20 trades, +107.71, 5 wins, 2 the same; 35 only own (+371.33), 18 only lib (+34.76).
+  - The live EMA200 trendline strategy is unchanged.
