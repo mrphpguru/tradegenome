@@ -89,7 +89,7 @@ class BuilderTradeStoryTest extends TestCase
         });
         Livewire::actingAs($u)->withQueryParams(['market' => 'mcx_crude', 'run' => $run->id])
             ->test(BuilderTradeStory::class, ['version' => $v->id, 'conf' => 1770885000000 + 86400000])->call('tick')
-            ->assertSee('Trade 2 of 3 · Backtest')->assertSee('‹ Trade 1')->assertSee('Trade 3 ›')->assertSee('‹ Back to the backtest')
+            ->assertSee('Trade 2 of 3 · Backtest')->assertSee('‹ Trade 1')->assertSee('Trade 3 ›')->assertSee('‹ Back to the backtest')->assertSee('/admin/system/strategy-builder', false)->assertDontSee('href="'.url()->previous().'"', false)
             ->assertSee('The day on the chart: CRUDEOIL Oct future.')
             ->assertSee('/system/strategy-builder/story/'.$v->id.'/'.(1770885000000 + 2 * 86400000).'?market=mcx_crude&amp;run='.$run->id, false);
     }

@@ -645,7 +645,8 @@ const Story = (() => {
     if (c.close) {
       const cx = X(c.close.ms), cy = Y(c.close.v), col = c.close.v < 0 ? v("stop") : v("go");
       body += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="6" style="fill:none;stroke:${col};stroke-width:2"/>` +
-        lab(cx > L + w / 2 ? cx - 10 : cx + 10, cy + 4, c.close.label, col, cx > L + w / 2 ? "end" : "start");
+        // above or below the point, never on the money line (T40 24 Dec 2026: it sat on the line on a phone)
+        lab(cx > L + w / 2 ? cx - 4 : cx + 4, cy - 10 > T + 8 && cy > T + h / 2 ? cy - 10 : Math.min(cy + 18, T + h - 2), c.close.label, col, cx > L + w / 2 ? "end" : "start");
     }
     body += lab(L, H - 4, hm(t0), v("ink-3")) + (t1 > t0 ? lab(L + w, H - 4, hm(t1), v("ink-3"), "end") : "");
     const legend = [`<span><i style="border-top:2px solid ${v("ink")}"></i>Your money</span>`]

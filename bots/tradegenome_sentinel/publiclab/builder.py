@@ -178,7 +178,10 @@ def story(version: int, conf_ms: int, market: str | None = None, now_ms: int | N
         ir = {**ir, "market": market}
     mk = ir_eval.market_of(ir)
     lo = conf_ms - (ir_eval.warm_days(ir) + 2) * DAY_MS
+    clock = time.perf_counter()
+    took = {"minutes_s": 0.0, "story_s": 0.0, "contract_s": 0.0}  # speed rule: measure before changing (T40 cold open 12.8 s)
     minutes = (minutes_of or bench.load_minutes)(mk, lo, min(conf_ms + 4 * DAY_MS, now_ms))  # most trades end inside this
+    took["minutes_s"] += time.perf_counter() - clock
     if not minutes:
         return {"ok": False, "why": f"No {mk} candles stored around that trade."}
     price = None
@@ -193,14 +196,18 @@ def story(version: int, conf_ms: int, market: str | None = None, now_ms: int | N
                 ch.conn.close()
     hi = min(conf_ms + 4 * DAY_MS, now_ms)
     while True:  # a trade held past the read (over a weekend, days on end): read on to its exit
+        clock = time.perf_counter()
         st = ir_eval.story(ir, minutes, int(conf_ms), kind="builder", key=f"v{version}|{conf_ms}", price=price, words=words)
+        took["story_s"] += time.perf_counter() - clock
         if st is None:
             return {"ok": False, "why": "No trade of this rule has its signal candle there."}
         ended = any(x.get("step") == "Result" for x in st["steps"])
         if ended and int(st["frame"]["to_ms"]) + TAIL_MS <= max(minutes) or hi >= now_ms or hi - conf_ms >= STORY_MAX_DAYS * DAY_MS:
             break
         hi = min(max(hi, int(st["frame"]["to_ms"]) + TAIL_MS) + 7 * DAY_MS, now_ms, conf_ms + STORY_MAX_DAYS * DAY_MS)
+        clock = time.perf_counter()
         minutes = (minutes_of or bench.load_minutes)(mk, lo, hi)
+        took["minutes_s"] += time.perf_counter() - clock
     frm = int(st["frame"]["from_ms"]) - LEAD_MS
     to = int(st["frame"]["to_ms"]) + TAIL_MS  # the whole trade to a little after its exit, weekends included
     out = {"ok": True, "market": mk, "tf_ms": st.get("tf_ms"), "story": st, "engine": ir_eval.ENGINE_VERSION,
@@ -214,9 +221,12 @@ def story(version: int, conf_ms: int, market: str | None = None, now_ms: int | N
                 x["tf"] = st["tf"]
     und = bench.front_future(mk)
     if und is not None:  # mockup 121: the chart is a contract; a roll inside the trade is said in words, never drawn
+        clock = time.perf_counter()
         out.update(contract_of(und, int(st["frame"]["from_ms"]), int(st["frame"]["to_ms"]), front))
+        took["contract_s"] += time.perf_counter() - clock
         if out.get("roll"):
             st["note"] = (st.get("note") + " " if st.get("note") else "") + out["roll"] + "."
+    out["took"] = {k: round(v, 2) for k, v in took.items()}
     return out
 
 
@@ -412,7 +422,7 @@ def handle(r, pfx: str, j: dict) -> None:
             r.set(pfx + story_key(j["version"], j["conf_ms"], j.get("market")), json.dumps(body, separators=(",", ":"), default=str), ex=STORY_KEEP_S)
         body["ms"] = int((time.time() - t0) * 1000)
         answer(r, pfx, jid, body)
-        print(time.strftime("%H:%M:%S"), f"story v{j.get('version')} {j.get('conf_ms')}: {'ok' if body.get('ok') else body.get('why')} in {body['ms']} ms", flush=True)
+        print(time.strftime("%H:%M:%S"), f"story v{j.get('version')} {j.get('conf_ms')}: {'ok' if body.get('ok') else body.get('why')} in {body['ms']} ms {body.get('took') or ''}", flush=True)
         return
     try:
         body = legs(j["ir"]) if j.get("kind") == "legs" else preview(j["ir"])

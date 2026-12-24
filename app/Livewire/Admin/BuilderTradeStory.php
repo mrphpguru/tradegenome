@@ -135,8 +135,12 @@ class BuilderTradeStory extends Component
     {
         $v = StrategyVersion::query()->with('strategy')->find($this->version);
 
+        $draft = \App\Domain\PublicLab\Models\LabRuleDraft::query()->where('strategy_version_id', $this->version)->latest('id')->value('id');
+
         return view('livewire.admin.builder-trade-story', [
             'nav' => $this->nav(),
+            // the rule's own builder page, never url()->previous() (a story opened in a new tab or by ‹ › pointed at itself)
+            'back' => $draft !== null ? route('system.strategy-builder', ['draft' => $draft]) : route('system.strategy-builder'),
             'name' => (string) ($v?->ir['name'] ?? $v?->strategy?->name ?? 'Rule'),
             'when' => Carbon::createFromTimestampMs($this->conf)->setTimezone('Asia/Kolkata')->format('j M Y, H:i').' IST',
         ])->title('Trade story · '.($v?->ir['name'] ?? 'Rule'));

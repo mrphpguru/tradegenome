@@ -12,6 +12,11 @@ PHASES = ["forming", "setup", "pending", "entered", "ended"]
 _NUM = re.compile(r"(-?\d+(?:\.\d+)?)")
 
 
+
+def _dot(text: str) -> str:
+    """The step's text as one sentence: a full stop unless it ends with one already (no "money).." on the NOW line)."""
+    return text if text.rstrip().endswith((".", "!", "?")) else f"{text}."
+
 def _hm(ms: int) -> str:
     m = (ms // 60_000 + 330) % 1440
     return f"{m // 60:02d}:{m % 60:02d}"
@@ -86,15 +91,15 @@ def apply(st: dict) -> dict:
         elif name in ("In the trade", "Would be in the trade"):
             e, sl = lv.get("entry"), lv.get("sl")
             x.update(phase="entered", ring=False, price=e and e.get("price"), pos=pos_on,
-                     now=(f"Recorded only: {text}." if near else f"In the trade at {_fmt(e and e.get('price'))}. SL {_fmt(sl and sl.get('price'))}: {text}."))
+                     now=(f"Recorded only: {_dot(text)}" if near else f"In the trade at {_fmt(e and e.get('price'))}. SL {_fmt(sl and sl.get('price'))}: {_dot(text)}"))
         elif re.search(r"R reached|Trail|SL to|locked|Book", name):
-            x.update(phase="entered", ring=not near, price=_first_price(text), pos=pos_on, now=f"{name}: {text}.")
+            x.update(phase="entered", ring=not near, price=_first_price(text), pos=pos_on, now=f"{name}: {_dot(text)}")
         elif re.match(r"Not confirmed|Ended|No trade", name):  # ended with no order: nothing to do, so silent
-            x.update(phase="ended", ring=False, pos=pos_on, now=f"Story over, no trade: {name.lower()} · {text}.")
+            x.update(phase="ended", ring=False, pos=pos_on, now=f"Story over, no trade: {name.lower()} · {_dot(text)}")
         elif re.search(r"reached|Result|Closed|Exit|exit|Cancel|cancel", name):
             ex = lv.get("exit")
             x.update(phase="ended", ring=not near, price=x.get("price") or (ex and ex.get("price")) or _first_price(text), pos=pos_on,
-                     now=f"Story over: {name.lower()} · {text}.")
+                     now=f"Story over: {name.lower()} · {_dot(text)}")
         else:
             x.setdefault("phase", "entered")
             x.setdefault("now", f"{name}: {text}")

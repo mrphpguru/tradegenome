@@ -1815,7 +1815,7 @@ def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str
         if w:
             lo_ms, hi_ms = D.window(s, tfm)
         if w and not all_day:
-            text = (f"{_session_name(w['session'])} " if w.get("session") else "") + f"{_hm(lo_ms, tz)}–{_hm(hi_ms, tz)} {ir['tz'].split('/')[-1].replace('_', ' ')} ({_hm(lo_ms, IST)}–{_hm(hi_ms, IST)} IST)"
+            text = (f"{_session_name(w['session'])} " if w.get("session") else "") + (f"{_hm(lo_ms, IST)}–{_hm(hi_ms, IST)} IST" if ir["tz"] == "Asia/Kolkata" else f"{_hm(lo_ms, tz)}–{_hm(hi_ms, tz)} {ir['tz'].split('/')[-1].replace('_', ' ')} ({_hm(lo_ms, IST)}–{_hm(hi_ms, IST)} IST)")
         else:
             text = ""
         if "high" in o and w:
