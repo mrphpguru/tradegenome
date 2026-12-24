@@ -14,6 +14,16 @@ use Carbon\CarbonImmutable;
 final class BacktestNumbers
 {
     /**
+     * The day a test period starts or ends, as people read it: test days are IST calendar days (bench: from = IST
+     * midnight of the first data day, to = the cut, exclusive), so both are shown in IST and the end as its last day.
+     * The one formatter for every page that prints a test's dates (owner check 24 Dec 2026: gold showed 8 Jan for 9 Jan).
+     */
+    public static function testDay(mixed $ms, bool $end = false, string $format = 'j M Y'): ?string
+    {
+        return is_numeric($ms) ? \Carbon\CarbonImmutable::createFromTimestampMs((int) $ms - ($end ? 1 : 0))->timezone('Asia/Kolkata')->format($format) : null;
+    }
+
+    /**
      * @param  list<array<string, mixed>>  $trades  TestRunTrades::rows (r, ms, dir, entry, stop, exit, net_pts, ses)
      * @param  array<string, mixed>  $result  the run's result (from_ms, to_ms, random_beaten_pct, sealed, second_market)
      * @param  array<string, mixed>  $money  ir.money

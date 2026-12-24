@@ -8,12 +8,11 @@
     $s = fn ($v, $dp = 0) => ($v < 0 ? '−' : '+').$c.number_format(abs((float) $v), $dp);
     $p = fn ($v, $dp = 1) => ($v < 0 ? '−' : '+').number_format(abs((float) $v), $dp).'%';
     $r = fn ($v) => ($v < 0 ? '−' : '+').number_format(abs((float) $v), 2).'R';
-    $tz = $ir['tz'] ?? 'UTC';
-    $d = fn ($ms) => \Carbon\CarbonImmutable::createFromTimestampMs((int) $ms)->timezone($tz)->format('j M Y');
+    $d = fn ($ms, $end = false) => \App\Domain\Strategy\Support\BacktestNumbers::testDay($ms, $end);
 @endphp
 <section class="tg-st-card" aria-labelledby="nm1">
     <h2 id="nm1">Would it have made money?</h2>
-    <p class="tg-st-help">{{ $d($n['from_ms']) }} – {{ $d($n['to_ms']) }}, in {{ $n['wallet'] }} money after fees and slippage{{ $n['compounds'] ? ', risk as a % of a wallet that grows and shrinks' : '' }}.</p>
+    <p class="tg-st-help">{{ $d($n['from_ms']) }} – {{ $d($n['to_ms'], true) }}, in {{ $n['wallet'] }} money after fees and slippage{{ $n['compounds'] ? ', risk as a % of a wallet that grows and shrinks' : '' }}.</p>
     <ul class="tg-st-grid">
         <li><b class="{{ $n['net'] >= 0 ? 'up' : 'dn' }}">{{ $s($n['net']) }}</b>after costs</li>
         <li><b>{{ $n['trades'] }}</b>trades · {{ $n['per_week'] }} a week</li>
@@ -30,7 +29,7 @@
     <h2 id="nm2">All the numbers</h2>
     <p class="tg-st-help">One table to compare rules.</p>
     <table class="tg-st-table">
-        <tr><th scope="row">Test period</th><td>{{ $d($n['from_ms']) }} – {{ $d($n['to_ms']) }} ({{ $n['months'] }} {{ $n['months'] == 1 ? 'month' : 'months' }})</td></tr>
+        <tr><th scope="row">Test period</th><td>{{ $d($n['from_ms']) }} – {{ $d($n['to_ms'], true) }} ({{ $n['months'] }} {{ $n['months'] == 1 ? 'month' : 'months' }})</td></tr>
         <tr><th scope="row">Costs</th><td>fees + slippage in; funding not yet</td></tr>
         <tr><th scope="row">Starting → final money</th><td>{{ $f($n['start']) }} → {{ $f($n['final']) }}</td></tr>
         <tr><th scope="row">Return</th><td class="{{ $n['return_pct'] >= 0 ? 'up' : 'dn' }}">{{ $p($n['return_pct']) }} (about {{ $p($n['yearly_pct']) }} a year)</td></tr>

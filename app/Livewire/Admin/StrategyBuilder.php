@@ -560,11 +560,10 @@ class StrategyBuilder extends Component
 
             return self::kpiOf($res, \App\Domain\Strategy\Support\TestRunTrades::rows($run));
         };
-        // test days are IST calendar days (bench: from = IST midnight of the first data day, to = the cut, exclusive)
-        $day = fn ($ms) => is_numeric($ms) ? \Carbon\CarbonImmutable::createFromTimestampMs((int) $ms)->timezone('Asia/Kolkata')->format('j M Y') : null;
+        $day = fn ($ms, $end = false) => \App\Domain\Strategy\Support\BacktestNumbers::testDay($ms, $end);
         $row = fn (string $name, ?array $n, string $state, ?array $a = null, ?array $r = null) => ['name' => $name, 'market' => $a['market'] ?? null, 'asset' => $a['id'] ?? null,
             'state' => $state, 'trades' => $n['trades'] ?? 0, 'win_pct' => $n['win_pct'] ?? null, 'net' => $n['net'] ?? null, 'fall' => $n['fall'] ?? null,
-            'symbol' => $n['symbol'] ?? $symbol, 'from' => $day($r['from_ms'] ?? null), 'to' => $day(isset($r['to_ms']) ? $r['to_ms'] - 1 : null)];  // the period really tested
+            'symbol' => $n['symbol'] ?? $symbol, 'from' => $day($r['from_ms'] ?? null), 'to' => $day($r['to_ms'] ?? null, true)];  // the period really tested
         $mine = $crypto ? ['trades' => $own['trades'] ?? 0, 'win_pct' => $own['win_pct'] ?? null, 'net' => $own['net'] ?? null, 'fall' => $own['fall'] ?? null, 'symbol' => $own['symbol'] ?? $symbol]
             : ($kpi === null ? null : ['trades' => $kpi['trades'], 'win_pct' => $kpi['won'], 'net' => $kpi['money'], 'fall' => $kpi['dip'], 'symbol' => $kpi['unit'] === 'inr' ? '₹' : 'R']);
         $rows = [$row(($of['asset']['name'] ?? strtoupper((string) $this->ir['market'])).' · this rule', $mine, 'done', null, $res)];
