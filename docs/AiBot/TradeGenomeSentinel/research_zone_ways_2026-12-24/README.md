@@ -33,3 +33,10 @@ a pass is a lead, not an edge. A start with under 60 trades is "too few", neithe
 - During the build, zones and events per day were counted on repo gold (to October) and four trade stories were opened to check the
   drawing; they showed one win and three losses. No total was printed and no setting was changed after it.
 - Trend lines, levels, structure and candles all failed with the same exits, so the starting guess is "no edge".
+
+## Result (24 Dec 2026, T40, script unchanged, code 9ffa425b): no zone start holds up
+
+Of 48 base runs one passed every development check: silver, `equal_hl.break` (115 trades, +22.42 R net, beats 99.9 % of random and
+99.3 % of flip). Its one sealed run (24 Oct to 23 Dec) FAILED: 25 trades, 24 % won, -8.49 R net, ahead of 5.6 % of flip (80 needed).
+About one lucky pass in 48 was expected before the test, so this is what luck looks like. All others failed in development.
+Silver's sealed months are now used for `equal_hl.break`. Full table: `results/report_dev.md`. Nothing is tuned on these months.

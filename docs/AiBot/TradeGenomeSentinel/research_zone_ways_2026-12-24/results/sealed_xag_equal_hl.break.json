@@ -1,0 +1,31 @@
+{
+ "market": "xag",
+ "from_ms": 1792780200000,
+ "to_ms": 1798050600000,
+ "candles": 108000,
+ "code": "9ffa425bac4525664631ee0f98a2fc5a44190aa1",
+ "engine": 7,
+ "costs": "fees and slippage in, funding not counted",
+ "way": "equal_hl.break",
+ "result": {
+  "trades": 25,
+  "win_pct": 24.0,
+  "net_r": -8.49,
+  "per_trade_r": -0.339,
+  "gross_r": -7.0,
+  "cost_r": 1.49,
+  "cost_per_trade_r": 0.059,
+  "net_double_cost_r": -9.97,
+  "profit_factor": 0.58,
+  "worst_fall_r": 8.49,
+  "half_1_r": -7.94,
+  "half_2_r": -0.55,
+  "without_best_3_r": -14.36,
+  "long_r": -3.54,
+  "short_r": -4.95,
+  "beats_flip_pct": 5.6,
+  "beats_random_pct": 3.6,
+  "short_history": []
+ },
+ "passed": false
+}
