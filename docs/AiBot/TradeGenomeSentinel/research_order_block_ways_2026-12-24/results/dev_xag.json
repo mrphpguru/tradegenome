@@ -1,0 +1,1517 @@
+{
+ "market": "xag",
+ "from_ms": 1768832520000,
+ "to_ms": 1792780200000,
+ "candles": 399108,
+ "code": "4d5e3cc03bb5cdc93deedcc58918baf0dbef220d",
+ "engine": 7,
+ "costs": "fees and slippage in, funding not counted",
+ "ways": {
+  "order_block.bounce": {
+   "versions": {
+    "base": {
+     "trades": 94,
+     "win_pct": 22.3,
+     "net_r": -34.59,
+     "per_trade_r": -0.368,
+     "gross_r": -31.61,
+     "cost_r": 2.98,
+     "cost_per_trade_r": 0.032,
+     "net_double_cost_r": -37.56,
+     "profit_factor": 0.54,
+     "worst_fall_r": 40.51,
+     "half_1_r": -16.37,
+     "half_2_r": -18.22,
+     "without_best_3_r": -40.56,
+     "long_r": -24.29,
+     "short_r": -10.3,
+     "beats_flip_pct": 0.9,
+     "beats_random_pct": 0.0,
+     "short_history": [
+      {
+       "mark": "order_block",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    },
+    "size_smaller": {
+     "trades": 102,
+     "win_pct": 29.4,
+     "net_r": -14.42,
+     "per_trade_r": -0.141,
+     "gross_r": -11.07,
+     "cost_r": 3.35,
+     "cost_per_trade_r": 0.033,
+     "net_double_cost_r": -17.77,
+     "profit_factor": 0.8,
+     "worst_fall_r": 21.17,
+     "half_1_r": -4.17,
+     "half_2_r": -10.25,
+     "without_best_3_r": -20.4,
+     "long_r": -13.95,
+     "short_r": -0.47,
+     "beats_flip_pct": 8.0,
+     "short_history": [
+      {
+       "mark": "order_block",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    },
+    "size_bigger": {
+     "trades": 93,
+     "win_pct": 28.0,
+     "net_r": -18.45,
+     "per_trade_r": -0.198,
+     "gross_r": -15.61,
+     "cost_r": 2.83,
+     "cost_per_trade_r": 0.03,
+     "net_double_cost_r": -21.28,
+     "profit_factor": 0.73,
+     "worst_fall_r": 24.39,
+     "half_1_r": -1.24,
+     "half_2_r": -17.21,
+     "without_best_3_r": -24.43,
+     "long_r": -14.27,
+     "short_r": -4.18,
+     "beats_flip_pct": 4.0,
+     "short_history": [
+      {
+       "mark": "order_block",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    },
+    "stop_1_5atr": {
+     "trades": 92,
+     "win_pct": 21.7,
+     "net_r": -35.3,
+     "per_trade_r": -0.384,
+     "gross_r": -32.61,
+     "cost_r": 2.69,
+     "cost_per_trade_r": 0.029,
+     "net_double_cost_r": -37.99,
+     "profit_factor": 0.52,
+     "worst_fall_r": 41.23,
+     "half_1_r": -14.22,
+     "half_2_r": -21.08,
+     "without_best_3_r": -41.28,
+     "long_r": -26.11,
+     "short_r": -9.19,
+     "beats_flip_pct": 0.3,
+     "short_history": [
+      {
+       "mark": "order_block",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    },
+    "tf_30m": {
+     "trades": 43,
+     "win_pct": 46.5,
+     "net_r": 14.31,
+     "per_trade_r": 0.333,
+     "gross_r": 15.26,
+     "cost_r": 0.95,
+     "cost_per_trade_r": 0.022,
+     "net_double_cost_r": 13.36,
+     "profit_factor": 1.61,
+     "worst_fall_r": 6.3,
+     "half_1_r": 11.93,
+     "half_2_r": 2.38,
+     "without_best_3_r": 8.34,
+     "long_r": 4.8,
+     "short_r": 9.5,
+     "beats_flip_pct": 77.9,
+     "short_history": [
+      {
+       "mark": "order_block",
+       "tf": "30m",
+       "period": 192,
+       "days": 9,
+       "first": "2026-01-19",
+       "last": "2026-01-29",
+       "from_start": true
+      }
+     ]
+    },
+    "target_3r": {
+     "trades": 91,
+     "win_pct": 12.1,
+     "net_r": -53.41,
+     "per_trade_r": -0.587,
+     "gross_r": -50.51,
+     "cost_r": 2.9,
+     "cost_per_trade_r": 0.032,
+     "net_double_cost_r": -56.31,
+     "profit_factor": 0.35,
+     "worst_fall_r": 56.36,
+     "half_1_r": -18.32,
+     "half_2_r": -35.09,
+     "without_best_3_r": -62.35,
+     "long_r": -40.22,
+     "short_r": -13.19,
+     "beats_flip_pct": 0.1,
+     "short_history": [
+      {
+       "mark": "order_block",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    }
+   },
+   "checks": {
+    "trades_60": true,
+    "net_and_double_cost": false,
+    "both_halves": false,
+    "without_best_3": false,
+    "controls": false,
+    "neighbours_3_of_5": false
+   },
+   "candidate": false
+  },
+  "order_block.retest": {
+   "versions": {
+    "base": {
+     "trades": 65,
+     "win_pct": 36.9,
+     "net_r": 3.64,
+     "per_trade_r": 0.056,
+     "gross_r": 6.06,
+     "cost_r": 2.42,
+     "cost_per_trade_r": 0.037,
+     "net_double_cost_r": 1.22,
+     "profit_factor": 1.09,
+     "worst_fall_r": 5.41,
+     "half_1_r": 1.87,
+     "half_2_r": 1.77,
+     "without_best_3_r": -2.32,
+     "long_r": 1.62,
+     "short_r": 2.02,
+     "beats_flip_pct": 76.0,
+     "beats_random_pct": 81.0,
+     "short_history": [
+      {
+       "mark": "order_block",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    },
+    "size_smaller": {
+     "trades": 59,
+     "win_pct": 35.6,
+     "net_r": 0.09,
+     "per_trade_r": 0.002,
+     "gross_r": 2.25,
+     "cost_r": 2.15,
+     "cost_per_trade_r": 0.037,
+     "net_double_cost_r": -2.06,
+     "profit_factor": 1.0,
+     "worst_fall_r": 8.41,
+     "half_1_r": -3.78,
+     "half_2_r": 3.87,
+     "without_best_3_r": -5.86,
+     "long_r": 3.93,
+     "short_r": -3.84,
+     "beats_flip_pct": 45.2,
+     "short_history": [
+      {
+       "mark": "order_block",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    },
+    "size_bigger": {
+     "trades": 59,
+     "win_pct": 40.7,
+     "net_r": 9.85,
+     "per_trade_r": 0.167,
+     "gross_r": 12.06,
+     "cost_r": 2.21,
+     "cost_per_trade_r": 0.037,
+     "net_double_cost_r": 7.64,
+     "profit_factor": 1.28,
+     "worst_fall_r": 6.63,
+     "half_1_r": 2.01,
+     "half_2_r": 7.84,
+     "without_best_3_r": 3.88,
+     "long_r": -2.39,
+     "short_r": 12.24,
+     "beats_flip_pct": 93.9,
+     "short_history": [
+      {
+       "mark": "order_block",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    },
+    "stop_1_5atr": {
+     "trades": 65,
+     "win_pct": 35.4,
+     "net_r": 0.81,
+     "per_trade_r": 0.012,
+     "gross_r": 3.0,
+     "cost_r": 2.19,
+     "cost_per_trade_r": 0.034,
+     "net_double_cost_r": -1.38,
+     "profit_factor": 1.02,
+     "worst_fall_r": 7.75,
+     "half_1_r": 1.97,
+     "half_2_r": -1.16,
+     "without_best_3_r": -5.15,
+     "long_r": -1.27,
+     "short_r": 2.08,
+     "beats_flip_pct": 70.8,
+     "short_history": [
+      {
+       "mark": "order_block",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    },
+    "tf_30m": {
+     "trades": 23,
+     "win_pct": 47.8,
+     "net_r": 9.35,
+     "per_trade_r": 0.406,
+     "gross_r": 10.0,
+     "cost_r": 0.65,
+     "cost_per_trade_r": 0.028,
+     "net_double_cost_r": 8.7,
+     "profit_factor": 1.76,
+     "worst_fall_r": 3.28,
+     "half_1_r": 7.78,
+     "half_2_r": 1.57,
+     "without_best_3_r": 3.4,
+     "long_r": -1.24,
+     "short_r": 10.59,
+     "beats_flip_pct": 88.3,
+     "short_history": [
+      {
+       "mark": "order_block",
+       "tf": "30m",
+       "period": 192,
+       "days": 9,
+       "first": "2026-01-19",
+       "last": "2026-01-29",
+       "from_start": true
+      }
+     ]
+    },
+    "target_3r": {
+     "trades": 65,
+     "win_pct": 26.2,
+     "net_r": -1.36,
+     "per_trade_r": -0.021,
+     "gross_r": 1.06,
+     "cost_r": 2.42,
+     "cost_per_trade_r": 0.037,
+     "net_double_cost_r": -3.78,
+     "profit_factor": 0.97,
+     "worst_fall_r": 8.17,
+     "half_1_r": -3.13,
+     "half_2_r": 1.77,
+     "without_best_3_r": -10.32,
+     "long_r": -7.38,
+     "short_r": 6.02,
+     "beats_flip_pct": 64.1,
+     "short_history": [
+      {
+       "mark": "order_block",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    }
+   },
+   "checks": {
+    "trades_60": true,
+    "net_and_double_cost": true,
+    "both_halves": true,
+    "without_best_3": false,
+    "controls": false,
+    "neighbours_3_of_5": true
+   },
+   "candidate": false
+  },
+  "order_block.sweep": {
+   "versions": {
+    "base": {
+     "trades": 11,
+     "win_pct": 18.2,
+     "net_r": -6.96,
+     "per_trade_r": -0.632,
+     "gross_r": -6.53,
+     "cost_r": 0.43,
+     "cost_per_trade_r": 0.039,
+     "net_double_cost_r": -7.39,
+     "profit_factor": 0.26,
+     "worst_fall_r": 7.42,
+     "half_1_r": -2.62,
+     "half_2_r": -4.34,
+     "without_best_3_r": -8.38,
+     "long_r": -5.83,
+     "short_r": -1.13,
+     "beats_flip_pct": 46.6,
+     "beats_random_pct": 0.2,
+     "short_history": [
+      {
+       "mark": "order_block",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    },
+    "size_smaller": {
+     "trades": 8,
+     "win_pct": 37.5,
+     "net_r": -0.9,
+     "per_trade_r": -0.112,
+     "gross_r": -0.53,
+     "cost_r": 0.37,
+     "cost_per_trade_r": 0.047,
+     "net_double_cost_r": -1.27,
+     "profit_factor": 0.83,
+     "worst_fall_r": 3.17,
+     "half_1_r": 1.36,
+     "half_2_r": -2.26,
+     "without_best_3_r": -5.27,
+     "long_r": -3.75,
+     "short_r": 2.85,
+     "beats_flip_pct": 67.0,
+     "short_history": [
+      {
+       "mark": "order_block",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    },
+    "size_bigger": {
+     "trades": 17,
+     "win_pct": 29.4,
+     "net_r": -2.66,
+     "per_trade_r": -0.156,
+     "gross_r": -2.0,
+     "cost_r": 0.66,
+     "cost_per_trade_r": 0.039,
+     "net_double_cost_r": -3.32,
+     "profit_factor": 0.79,
+     "worst_fall_r": 12.49,
+     "half_1_r": -3.14,
+     "half_2_r": 0.48,
+     "without_best_3_r": -8.59,
+     "long_r": -1.53,
+     "short_r": -1.13,
+     "beats_flip_pct": 25.4,
+     "short_history": [
+      {
+       "mark": "order_block",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    },
+    "stop_1_5atr": {
+     "trades": 11,
+     "win_pct": 18.2,
+     "net_r": -6.91,
+     "per_trade_r": -0.628,
+     "gross_r": -6.53,
+     "cost_r": 0.39,
+     "cost_per_trade_r": 0.035,
+     "net_double_cost_r": -7.3,
+     "profit_factor": 0.26,
+     "worst_fall_r": 7.38,
+     "half_1_r": -2.61,
+     "half_2_r": -4.3,
+     "without_best_3_r": -8.34,
+     "long_r": -5.79,
+     "short_r": -1.12,
+     "beats_flip_pct": 47.1,
+     "short_history": [
+      {
+       "mark": "order_block",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    },
+    "tf_30m": {
+     "trades": 7,
+     "win_pct": 28.6,
+     "net_r": -1.25,
+     "per_trade_r": -0.179,
+     "gross_r": -1.0,
+     "cost_r": 0.25,
+     "cost_per_trade_r": 0.036,
+     "net_double_cost_r": -1.51,
+     "profit_factor": 0.76,
+     "worst_fall_r": 4.12,
+     "half_1_r": 1.97,
+     "half_2_r": -3.22,
+     "without_best_3_r": -4.18,
+     "long_r": -2.15,
+     "short_r": 0.9,
+     "beats_flip_pct": 65.7,
+     "short_history": [
+      {
+       "mark": "order_block",
+       "tf": "30m",
+       "period": 192,
+       "days": 9,
+       "first": "2026-01-19",
+       "last": "2026-01-29",
+       "from_start": true
+      }
+     ]
+    },
+    "target_3r": {
+     "trades": 11,
+     "win_pct": 9.1,
+     "net_r": -9.96,
+     "per_trade_r": -0.905,
+     "gross_r": -9.53,
+     "cost_r": 0.43,
+     "cost_per_trade_r": 0.039,
+     "net_double_cost_r": -10.39,
+     "profit_factor": 0.04,
+     "worst_fall_r": 10.42,
+     "half_1_r": -2.62,
+     "half_2_r": -7.34,
+     "without_best_3_r": -8.38,
+     "long_r": -5.83,
+     "short_r": -4.13,
+     "beats_flip_pct": 23.3,
+     "short_history": [
+      {
+       "mark": "order_block",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    }
+   },
+   "checks": {
+    "trades_60": false,
+    "net_and_double_cost": false,
+    "both_halves": false,
+    "without_best_3": false,
+    "controls": false,
+    "neighbours_3_of_5": false
+   },
+   "candidate": false
+  },
+  "order_block.break": {
+   "versions": {
+    "base": {
+     "trades": 138,
+     "win_pct": 36.2,
+     "net_r": 6.95,
+     "per_trade_r": 0.05,
+     "gross_r": 12.44,
+     "cost_r": 5.49,
+     "cost_per_trade_r": 0.04,
+     "net_double_cost_r": 1.46,
+     "profit_factor": 1.08,
+     "worst_fall_r": 8.51,
+     "half_1_r": 4.84,
+     "half_2_r": 2.11,
+     "without_best_3_r": 0.98,
+     "long_r": -5.07,
+     "short_r": 12.02,
+     "beats_flip_pct": 75.9,
+     "beats_random_pct": 89.6,
+     "short_history": [
+      {
+       "mark": "order_block",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    },
+    "size_smaller": {
+     "trades": 131,
+     "win_pct": 35.9,
+     "net_r": 6.05,
+     "per_trade_r": 0.046,
+     "gross_r": 11.22,
+     "cost_r": 5.16,
+     "cost_per_trade_r": 0.039,
+     "net_double_cost_r": 0.89,
+     "profit_factor": 1.07,
+     "worst_fall_r": 10.29,
+     "half_1_r": 9.06,
+     "half_2_r": -3.01,
+     "without_best_3_r": 0.09,
+     "long_r": 2.18,
+     "short_r": 3.88,
+     "beats_flip_pct": 69.9,
+     "short_history": [
+      {
+       "mark": "order_block",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    },
+    "size_bigger": {
+     "trades": 126,
+     "win_pct": 36.5,
+     "net_r": 8.04,
+     "per_trade_r": 0.064,
+     "gross_r": 12.96,
+     "cost_r": 4.92,
+     "cost_per_trade_r": 0.039,
+     "net_double_cost_r": 3.12,
+     "profit_factor": 1.1,
+     "worst_fall_r": 8.77,
+     "half_1_r": 3.3,
+     "half_2_r": 4.74,
+     "without_best_3_r": 2.07,
+     "long_r": -13.26,
+     "short_r": 21.3,
+     "beats_flip_pct": 94.0,
+     "short_history": [
+      {
+       "mark": "order_block",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    },
+    "stop_1_5atr": {
+     "trades": 136,
+     "win_pct": 37.5,
+     "net_r": 12.87,
+     "per_trade_r": 0.095,
+     "gross_r": 17.43,
+     "cost_r": 4.56,
+     "cost_per_trade_r": 0.034,
+     "net_double_cost_r": 8.31,
+     "profit_factor": 1.15,
+     "worst_fall_r": 8.55,
+     "half_1_r": 2.21,
+     "half_2_r": 10.66,
+     "without_best_3_r": 6.9,
+     "long_r": 2.34,
+     "short_r": 10.53,
+     "beats_flip_pct": 84.8,
+     "short_history": [
+      {
+       "mark": "order_block",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    },
+    "tf_30m": {
+     "trades": 57,
+     "win_pct": 26.3,
+     "net_r": -15.83,
+     "per_trade_r": -0.278,
+     "gross_r": -14.43,
+     "cost_r": 1.4,
+     "cost_per_trade_r": 0.025,
+     "net_double_cost_r": -17.23,
+     "profit_factor": 0.63,
+     "worst_fall_r": 16.76,
+     "half_1_r": -7.24,
+     "half_2_r": -8.59,
+     "without_best_3_r": -21.78,
+     "long_r": -13.29,
+     "short_r": -2.54,
+     "beats_flip_pct": 15.1,
+     "short_history": [
+      {
+       "mark": "order_block",
+       "tf": "30m",
+       "period": 192,
+       "days": 9,
+       "first": "2026-01-19",
+       "last": "2026-01-29",
+       "from_start": true
+      }
+     ]
+    },
+    "target_3r": {
+     "trades": 136,
+     "win_pct": 30.9,
+     "net_r": 21.72,
+     "per_trade_r": 0.16,
+     "gross_r": 27.13,
+     "cost_r": 5.41,
+     "cost_per_trade_r": 0.04,
+     "net_double_cost_r": 16.31,
+     "profit_factor": 1.22,
+     "worst_fall_r": 9.06,
+     "half_1_r": 10.24,
+     "half_2_r": 11.48,
+     "without_best_3_r": 12.76,
+     "long_r": 10.93,
+     "short_r": 10.8,
+     "beats_flip_pct": 76.0,
+     "short_history": [
+      {
+       "mark": "order_block",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    }
+   },
+   "checks": {
+    "trades_60": true,
+    "net_and_double_cost": true,
+    "both_halves": true,
+    "without_best_3": true,
+    "controls": false,
+    "neighbours_3_of_5": true
+   },
+   "candidate": false
+  },
+  "supply_demand.bounce": {
+   "versions": {
+    "base": {
+     "trades": 34,
+     "win_pct": 32.4,
+     "net_r": -2.42,
+     "per_trade_r": -0.071,
+     "gross_r": -1.0,
+     "cost_r": 1.42,
+     "cost_per_trade_r": 0.042,
+     "net_double_cost_r": -3.84,
+     "profit_factor": 0.9,
+     "worst_fall_r": 7.44,
+     "half_1_r": -3.79,
+     "half_2_r": 1.37,
+     "without_best_3_r": -8.34,
+     "long_r": -4.88,
+     "short_r": 2.46,
+     "beats_flip_pct": 46.9,
+     "beats_random_pct": 45.0,
+     "short_history": [
+      {
+       "mark": "supply_demand",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    },
+    "size_smaller": {
+     "trades": 67,
+     "win_pct": 26.9,
+     "net_r": -15.86,
+     "per_trade_r": -0.237,
+     "gross_r": -13.0,
+     "cost_r": 2.86,
+     "cost_per_trade_r": 0.043,
+     "net_double_cost_r": -18.73,
+     "profit_factor": 0.69,
+     "worst_fall_r": 23.91,
+     "half_1_r": -4.18,
+     "half_2_r": -11.68,
+     "without_best_3_r": -21.81,
+     "long_r": -13.82,
+     "short_r": -2.04,
+     "beats_flip_pct": 19.0,
+     "short_history": [
+      {
+       "mark": "supply_demand",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    },
+    "size_bigger": {
+     "trades": 8,
+     "win_pct": 37.5,
+     "net_r": 0.63,
+     "per_trade_r": 0.078,
+     "gross_r": 1.0,
+     "cost_r": 0.37,
+     "cost_per_trade_r": 0.047,
+     "net_double_cost_r": 0.25,
+     "profit_factor": 1.12,
+     "worst_fall_r": 3.18,
+     "half_1_r": 2.74,
+     "half_2_r": -2.11,
+     "without_best_3_r": -5.24,
+     "long_r": 0.81,
+     "short_r": -0.18,
+     "beats_flip_pct": 35.7,
+     "short_history": [
+      {
+       "mark": "supply_demand",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    },
+    "stop_1_5atr": {
+     "trades": 34,
+     "win_pct": 29.4,
+     "net_r": -5.24,
+     "per_trade_r": -0.154,
+     "gross_r": -4.0,
+     "cost_r": 1.24,
+     "cost_per_trade_r": 0.036,
+     "net_double_cost_r": -6.48,
+     "profit_factor": 0.79,
+     "worst_fall_r": 8.84,
+     "half_1_r": -6.67,
+     "half_2_r": 1.44,
+     "without_best_3_r": -11.17,
+     "long_r": -4.81,
+     "short_r": -0.43,
+     "beats_flip_pct": 28.3,
+     "short_history": [
+      {
+       "mark": "supply_demand",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    },
+    "tf_30m": {
+     "trades": 30,
+     "win_pct": 60.0,
+     "net_r": 20.3,
+     "per_trade_r": 0.677,
+     "gross_r": 21.11,
+     "cost_r": 0.81,
+     "cost_per_trade_r": 0.027,
+     "net_double_cost_r": 19.49,
+     "profit_factor": 2.65,
+     "worst_fall_r": 2.16,
+     "half_1_r": 14.01,
+     "half_2_r": 6.29,
+     "without_best_3_r": 14.34,
+     "long_r": 4.09,
+     "short_r": 16.2,
+     "beats_flip_pct": 98.0,
+     "short_history": [
+      {
+       "mark": "supply_demand",
+       "tf": "30m",
+       "period": 192,
+       "days": 9,
+       "first": "2026-01-19",
+       "last": "2026-01-29",
+       "from_start": true
+      }
+     ]
+    },
+    "target_3r": {
+     "trades": 33,
+     "win_pct": 21.2,
+     "net_r": -6.37,
+     "per_trade_r": -0.193,
+     "gross_r": -5.0,
+     "cost_r": 1.37,
+     "cost_per_trade_r": 0.042,
+     "net_double_cost_r": -7.74,
+     "profit_factor": 0.76,
+     "worst_fall_r": 10.97,
+     "half_1_r": -8.74,
+     "half_2_r": 2.37,
+     "without_best_3_r": -15.27,
+     "long_r": -5.83,
+     "short_r": -0.54,
+     "beats_flip_pct": 24.6,
+     "short_history": [
+      {
+       "mark": "supply_demand",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    }
+   },
+   "checks": {
+    "trades_60": false,
+    "net_and_double_cost": false,
+    "both_halves": false,
+    "without_best_3": false,
+    "controls": false,
+    "neighbours_3_of_5": false
+   },
+   "candidate": false
+  },
+  "supply_demand.retest": {
+   "versions": {
+    "base": {
+     "trades": 26,
+     "win_pct": 42.3,
+     "net_r": 4.78,
+     "per_trade_r": 0.184,
+     "gross_r": 5.96,
+     "cost_r": 1.19,
+     "cost_per_trade_r": 0.046,
+     "net_double_cost_r": 3.59,
+     "profit_factor": 1.3,
+     "worst_fall_r": 5.54,
+     "half_1_r": 2.53,
+     "half_2_r": 2.24,
+     "without_best_3_r": -1.14,
+     "long_r": -3.63,
+     "short_r": 8.41,
+     "beats_flip_pct": 81.0,
+     "beats_random_pct": 92.1,
+     "short_history": [
+      {
+       "mark": "supply_demand",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    },
+    "size_smaller": {
+     "trades": 44,
+     "win_pct": 34.1,
+     "net_r": -2.0,
+     "per_trade_r": -0.045,
+     "gross_r": -0.04,
+     "cost_r": 1.97,
+     "cost_per_trade_r": 0.045,
+     "net_double_cost_r": -3.97,
+     "profit_factor": 0.93,
+     "worst_fall_r": 9.63,
+     "half_1_r": -3.82,
+     "half_2_r": 1.81,
+     "without_best_3_r": -7.92,
+     "long_r": -5.86,
+     "short_r": 3.85,
+     "beats_flip_pct": 28.0,
+     "short_history": [
+      {
+       "mark": "supply_demand",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    },
+    "size_bigger": {
+     "trades": 11,
+     "win_pct": 54.5,
+     "net_r": 5.4,
+     "per_trade_r": 0.491,
+     "gross_r": 5.96,
+     "cost_r": 0.56,
+     "cost_per_trade_r": 0.051,
+     "net_double_cost_r": 4.84,
+     "profit_factor": 2.03,
+     "worst_fall_r": 2.12,
+     "half_1_r": 1.67,
+     "half_2_r": 3.73,
+     "without_best_3_r": -0.47,
+     "long_r": -2.39,
+     "short_r": 7.79,
+     "beats_flip_pct": 92.5,
+     "short_history": [
+      {
+       "mark": "supply_demand",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    },
+    "stop_1_5atr": {
+     "trades": 26,
+     "win_pct": 42.3,
+     "net_r": 4.71,
+     "per_trade_r": 0.181,
+     "gross_r": 5.64,
+     "cost_r": 0.93,
+     "cost_per_trade_r": 0.036,
+     "net_double_cost_r": 3.79,
+     "profit_factor": 1.3,
+     "worst_fall_r": 4.16,
+     "half_1_r": 2.31,
+     "half_2_r": 2.4,
+     "without_best_3_r": -1.22,
+     "long_r": -3.82,
+     "short_r": 8.54,
+     "beats_flip_pct": 76.2,
+     "short_history": [
+      {
+       "mark": "supply_demand",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    },
+    "tf_30m": {
+     "trades": 20,
+     "win_pct": 45.0,
+     "net_r": 6.3,
+     "per_trade_r": 0.315,
+     "gross_r": 7.0,
+     "cost_r": 0.7,
+     "cost_per_trade_r": 0.035,
+     "net_double_cost_r": 5.6,
+     "profit_factor": 1.55,
+     "worst_fall_r": 4.17,
+     "half_1_r": 4.72,
+     "half_2_r": 1.58,
+     "without_best_3_r": 0.36,
+     "long_r": 1.59,
+     "short_r": 4.71,
+     "beats_flip_pct": 89.3,
+     "short_history": [
+      {
+       "mark": "supply_demand",
+       "tf": "30m",
+       "period": 192,
+       "days": 9,
+       "first": "2026-01-19",
+       "last": "2026-01-29",
+       "from_start": true
+      }
+     ]
+    },
+    "target_3r": {
+     "trades": 26,
+     "win_pct": 30.8,
+     "net_r": 2.78,
+     "per_trade_r": 0.107,
+     "gross_r": 3.96,
+     "cost_r": 1.19,
+     "cost_per_trade_r": 0.046,
+     "net_double_cost_r": 1.59,
+     "profit_factor": 1.15,
+     "worst_fall_r": 5.45,
+     "half_1_r": 2.54,
+     "half_2_r": 0.24,
+     "without_best_3_r": -6.11,
+     "long_r": -8.63,
+     "short_r": 11.41,
+     "beats_flip_pct": 80.2,
+     "short_history": [
+      {
+       "mark": "supply_demand",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    }
+   },
+   "checks": {
+    "trades_60": false,
+    "net_and_double_cost": true,
+    "both_halves": true,
+    "without_best_3": false,
+    "controls": false,
+    "neighbours_3_of_5": true
+   },
+   "candidate": false
+  },
+  "supply_demand.sweep": {
+   "versions": {
+    "base": {
+     "trades": 15,
+     "win_pct": 33.3,
+     "net_r": -0.6,
+     "per_trade_r": -0.04,
+     "gross_r": -0.0,
+     "cost_r": 0.6,
+     "cost_per_trade_r": 0.04,
+     "net_double_cost_r": -1.19,
+     "profit_factor": 0.94,
+     "worst_fall_r": 6.19,
+     "half_1_r": -3.3,
+     "half_2_r": 2.71,
+     "without_best_3_r": -6.51,
+     "long_r": -0.43,
+     "short_r": -0.17,
+     "beats_flip_pct": 38.9,
+     "beats_random_pct": 50.2,
+     "short_history": [
+      {
+       "mark": "supply_demand",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    },
+    "size_smaller": {
+     "trades": 28,
+     "win_pct": 35.7,
+     "net_r": 0.76,
+     "per_trade_r": 0.027,
+     "gross_r": 2.0,
+     "cost_r": 1.24,
+     "cost_per_trade_r": 0.044,
+     "net_double_cost_r": -0.48,
+     "profit_factor": 1.04,
+     "worst_fall_r": 7.27,
+     "half_1_r": 1.45,
+     "half_2_r": -0.69,
+     "without_best_3_r": -5.17,
+     "long_r": -0.78,
+     "short_r": 1.54,
+     "beats_flip_pct": 52.6,
+     "short_history": [
+      {
+       "mark": "supply_demand",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    },
+    "size_bigger": {
+     "trades": 7,
+     "win_pct": 28.6,
+     "net_r": -1.28,
+     "per_trade_r": -0.182,
+     "gross_r": -1.0,
+     "cost_r": 0.28,
+     "cost_per_trade_r": 0.039,
+     "net_double_cost_r": -1.55,
+     "profit_factor": 0.76,
+     "worst_fall_r": 3.16,
+     "half_1_r": 0.84,
+     "half_2_r": -2.11,
+     "without_best_3_r": -4.19,
+     "long_r": -2.22,
+     "short_r": 0.94,
+     "beats_flip_pct": 23.4,
+     "short_history": [
+      {
+       "mark": "supply_demand",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    },
+    "stop_1_5atr": {
+     "trades": 15,
+     "win_pct": 40.0,
+     "net_r": 2.5,
+     "per_trade_r": 0.166,
+     "gross_r": 3.0,
+     "cost_r": 0.5,
+     "cost_per_trade_r": 0.034,
+     "net_double_cost_r": 1.99,
+     "profit_factor": 1.27,
+     "worst_fall_r": 4.12,
+     "half_1_r": -0.26,
+     "half_2_r": 2.75,
+     "without_best_3_r": -3.43,
+     "long_r": -0.35,
+     "short_r": 2.85,
+     "beats_flip_pct": 78.0,
+     "short_history": [
+      {
+       "mark": "supply_demand",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    },
+    "tf_30m": {
+     "trades": 8,
+     "win_pct": 12.5,
+     "net_r": -5.25,
+     "per_trade_r": -0.656,
+     "gross_r": -5.0,
+     "cost_r": 0.25,
+     "cost_per_trade_r": 0.031,
+     "net_double_cost_r": -5.5,
+     "profit_factor": 0.27,
+     "worst_fall_r": 6.18,
+     "half_1_r": -1.14,
+     "half_2_r": -4.11,
+     "without_best_3_r": -5.19,
+     "long_r": -4.14,
+     "short_r": -1.11,
+     "beats_flip_pct": 9.2,
+     "short_history": [
+      {
+       "mark": "supply_demand",
+       "tf": "30m",
+       "period": 192,
+       "days": 9,
+       "first": "2026-01-19",
+       "last": "2026-01-29",
+       "from_start": true
+      }
+     ]
+    },
+    "target_3r": {
+     "trades": 15,
+     "win_pct": 26.7,
+     "net_r": 0.4,
+     "per_trade_r": 0.027,
+     "gross_r": 1.0,
+     "cost_r": 0.6,
+     "cost_per_trade_r": 0.04,
+     "net_double_cost_r": -0.19,
+     "profit_factor": 1.04,
+     "worst_fall_r": 7.22,
+     "half_1_r": -5.3,
+     "half_2_r": 5.71,
+     "without_best_3_r": -8.48,
+     "long_r": 2.57,
+     "short_r": -2.17,
+     "beats_flip_pct": 50.1,
+     "short_history": [
+      {
+       "mark": "supply_demand",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    }
+   },
+   "checks": {
+    "trades_60": false,
+    "net_and_double_cost": false,
+    "both_halves": false,
+    "without_best_3": false,
+    "controls": false,
+    "neighbours_3_of_5": true
+   },
+   "candidate": false
+  },
+  "supply_demand.break": {
+   "versions": {
+    "base": {
+     "trades": 68,
+     "win_pct": 32.4,
+     "net_r": -5.14,
+     "per_trade_r": -0.076,
+     "gross_r": -2.02,
+     "cost_r": 3.12,
+     "cost_per_trade_r": 0.046,
+     "net_double_cost_r": -8.25,
+     "profit_factor": 0.89,
+     "worst_fall_r": 19.99,
+     "half_1_r": -10.76,
+     "half_2_r": 5.62,
+     "without_best_3_r": -11.08,
+     "long_r": -11.22,
+     "short_r": 6.09,
+     "beats_flip_pct": 48.4,
+     "beats_random_pct": 41.7,
+     "short_history": [
+      {
+       "mark": "supply_demand",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    },
+    "size_smaller": {
+     "trades": 125,
+     "win_pct": 32.0,
+     "net_r": -11.92,
+     "per_trade_r": -0.095,
+     "gross_r": -6.11,
+     "cost_r": 5.8,
+     "cost_per_trade_r": 0.046,
+     "net_double_cost_r": -17.72,
+     "profit_factor": 0.87,
+     "worst_fall_r": 22.66,
+     "half_1_r": -14.69,
+     "half_2_r": 2.77,
+     "without_best_3_r": -17.87,
+     "long_r": -9.4,
+     "short_r": -2.52,
+     "beats_flip_pct": 35.1,
+     "short_history": [
+      {
+       "mark": "supply_demand",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    },
+    "size_bigger": {
+     "trades": 25,
+     "win_pct": 40.0,
+     "net_r": 3.92,
+     "per_trade_r": 0.157,
+     "gross_r": 5.0,
+     "cost_r": 1.08,
+     "cost_per_trade_r": 0.043,
+     "net_double_cost_r": 2.84,
+     "profit_factor": 1.25,
+     "worst_fall_r": 10.33,
+     "half_1_r": -3.59,
+     "half_2_r": 7.51,
+     "without_best_3_r": -1.97,
+     "long_r": -2.55,
+     "short_r": 6.47,
+     "beats_flip_pct": 75.8,
+     "short_history": [
+      {
+       "mark": "supply_demand",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    },
+    "stop_1_5atr": {
+     "trades": 66,
+     "win_pct": 31.8,
+     "net_r": -5.44,
+     "per_trade_r": -0.082,
+     "gross_r": -3.0,
+     "cost_r": 2.44,
+     "cost_per_trade_r": 0.037,
+     "net_double_cost_r": -7.87,
+     "profit_factor": 0.88,
+     "worst_fall_r": 16.45,
+     "half_1_r": -12.34,
+     "half_2_r": 6.9,
+     "without_best_3_r": -11.39,
+     "long_r": -14.93,
+     "short_r": 9.49,
+     "beats_flip_pct": 55.9,
+     "short_history": [
+      {
+       "mark": "supply_demand",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    },
+    "tf_30m": {
+     "trades": 43,
+     "win_pct": 44.2,
+     "net_r": 12.35,
+     "per_trade_r": 0.287,
+     "gross_r": 14.0,
+     "cost_r": 1.65,
+     "cost_per_trade_r": 0.038,
+     "net_double_cost_r": 10.7,
+     "profit_factor": 1.5,
+     "worst_fall_r": 7.44,
+     "half_1_r": 11.38,
+     "half_2_r": 0.97,
+     "without_best_3_r": 6.4,
+     "long_r": 5.12,
+     "short_r": 7.23,
+     "beats_flip_pct": 89.3,
+     "short_history": [
+      {
+       "mark": "supply_demand",
+       "tf": "30m",
+       "period": 192,
+       "days": 9,
+       "first": "2026-01-19",
+       "last": "2026-01-29",
+       "from_start": true
+      }
+     ]
+    },
+    "target_3r": {
+     "trades": 67,
+     "win_pct": 22.4,
+     "net_r": -11.13,
+     "per_trade_r": -0.166,
+     "gross_r": -8.05,
+     "cost_r": 3.08,
+     "cost_per_trade_r": 0.046,
+     "net_double_cost_r": -14.21,
+     "profit_factor": 0.8,
+     "worst_fall_r": 22.07,
+     "half_1_r": -15.72,
+     "half_2_r": 4.59,
+     "without_best_3_r": -20.04,
+     "long_r": -11.19,
+     "short_r": 0.06,
+     "beats_flip_pct": 56.3,
+     "short_history": [
+      {
+       "mark": "supply_demand",
+       "tf": "15m",
+       "period": 192,
+       "days": 5,
+       "first": "2026-01-19",
+       "last": "2026-01-23",
+       "from_start": true
+      }
+     ]
+    }
+   },
+   "checks": {
+    "trades_60": true,
+    "net_and_double_cost": false,
+    "both_halves": false,
+    "without_best_3": false,
+    "controls": false,
+    "neighbours_3_of_5": false
+   },
+   "candidate": false
+  }
+ },
+ "seconds": 193,
+ "peak_mb": 561
+}
