@@ -984,3 +984,9 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Draft 56 now shows "Costs are large for this rule… ₹38 of every ₹100 put at risk".
   - NSE short straddle with the trend line start reaches Step 5 "Every part is ready". "The signal flips" is now marked optional.
   - The v55 rule rerun in the work copy on live data: the same 122 trades (33.6 % won, −42.76 R, beats random 64.6), 19.1 s and 690 MB max RSS (was 45 s and ~1.1 GB sampled).
+- 2026-12-24 (T40 deploy thread) Trend line ways side by side, development runs. Worktree ~/work/tg-trend-line-ways on exp/trend-line-ways (from eb99af18), results committed at 80fd7f5a.
+  - How it ran: read-only, through a wrapper that points db at the live env files, because the work copy has no DB login; the script itself is unchanged. One market at a time with nice 19.
+  - Cost: xau 119 s / 619 MB, xag 111 s / 601 MB, cl 77 s / 430 MB, natgas 75 s / 427 MB. Load stayed about 2.5 and the charts answered.
+  - Result: only gold "break" is a CANDIDATE: 450 trades, +42.52 R net (+67.14 gross, −24.62 costs), halves +8.5 / +34.02, without the best 3 +36.54, beats random 99.9, beats flip 97.2. Neighbours: target 3R +78.15, side_1h +17.42, tf_30m +12.54, swing_3 −42.24, stop_line −48.94.
+  - Silver break failed only on the controls (98.2 / 96.5). Every retest and bounce failed on all four markets.
+  - The sealed command was NOT run (24 Oct – 23 Dec stays unseen).
