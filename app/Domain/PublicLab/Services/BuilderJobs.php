@@ -2,6 +2,7 @@
 
 namespace App\Domain\PublicLab\Services;
 
+use App\Domain\Strategy\Support\RuleEngine;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Str;
 use Throwable;
@@ -16,6 +17,9 @@ class BuilderJobs
     public const JOBS = 'builder:jobs';
 
     public const RESULT = 'builder:result:';
+
+    /** Stories kept a day by the builder job (publiclab/builder.py STORY), per version, signal, market and rule engine. */
+    public const STORY = 'builder:story:';
 
     /** @return string|null the job id, or null when Redis can't be reached */
     public function preview(array $ir, int $user): ?string
@@ -38,6 +42,28 @@ class BuilderJobs
     public function video(string $url, int $user): ?string
     {
         return $this->push(['kind' => 'video', 'user' => $user, 'url' => $url]);
+    }
+
+    /**
+     * One tested or paper trade's Story (owner 24 Dec 2026: the rule's own indicators in each trade story, made by
+     * Sentinel's builder job, never in a chart viewer). A story made before comes back at once: ['story' => answer];
+     * otherwise ['job' => id] to poll with result(), or null when Redis can't be reached.
+     *
+     * @return array{story?: array, job?: string}|null
+     */
+    public function story(int $version, int $confMs, ?string $market, int $user): ?array
+    {
+        try {
+            $raw = Redis::get(self::STORY.$version.':'.$confMs.':'.($market ?? '').':'.RuleEngine::version());
+        } catch (Throwable) {
+            return null;
+        }
+        if (is_string($raw) && is_array($hit = json_decode($raw, true))) {
+            return ['story' => $hit];
+        }
+        $id = $this->push(['kind' => 'story', 'user' => $user, 'version' => $version, 'conf_ms' => $confMs, 'market' => $market]);
+
+        return $id === null ? null : ['job' => $id];
     }
 
     /** The answer, or null while Sentinel is still working on it. */

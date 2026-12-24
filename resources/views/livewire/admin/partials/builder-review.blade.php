@@ -154,7 +154,7 @@
                         <li wire:key="rvt-{{ $i }}">
                             <span>{{ $t['when'] }} · {{ $t['side'] }} · {{ $t['ended'] }}</span>
                             @if ($t['story'])
-                                <a href="{{ $t['story']['path'] }}" data-port="{{ $t['story']['port'] }}" target="_blank" rel="noopener" class="tg-viewer-link {{ $v >= 0 ? 'up' : 'dn' }}">{{ $t['r'] !== null ? $money($t['r'], 'r') : $money($v, 'inr') }} · story ›</a>
+                                <a href="{{ $t['story']['path'] }}" @if ($t['story']['port']) data-port="{{ $t['story']['port'] }}" @endif target="_blank" rel="noopener" class="{{ $t['story']['port'] ? 'tg-viewer-link' : '' }} {{ $v >= 0 ? 'up' : 'dn' }}">{{ $t['r'] !== null ? $money($t['r'], 'r') : $money($v, 'inr') }} · story ›</a>
                             @else
                                 <span class="{{ $v >= 0 ? 'up' : 'dn' }}">{{ $t['r'] !== null ? $money($t['r'], 'r') : $money($v, 'inr') }}</span>
                             @endif

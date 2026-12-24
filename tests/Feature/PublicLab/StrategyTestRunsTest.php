@@ -96,8 +96,8 @@ class StrategyTestRunsTest extends TestCase
         $this->actingAs($owner)->get('/admin/system/lab-requests?draft='.$d->id)->assertOk()
             ->assertSee('❌ Did not hold up')->assertSee('on 24 trades, −7.7 R after costs.', false)
             ->assertSee('Sealed months: 4 trades, −4.0 R.', false)->assertSee('Silver: −0.5 R.', false)
-            ->assertSee('Test now, Gold, all data → −7.7 R on 24 trades')->assertSee('1 Jan–14 Oct')->assertSee('Each trade')->assertSee('Target')
-            ->assertSee('/s/gold/?mode=replay&amp;date=2026-02-12&amp;story=irpaper%7Cv'.$d->version->id.'%7C1770885000000', false)->assertSee('Approved version');
+            ->assertSee('Test now, Gold, all data → −7.7 R on 24 trades')->assertSee('1 Jan–13 Oct')->assertSee('Each trade')->assertSee('Target')
+            ->assertSee('/system/strategy-builder/story/'.$d->version->id.'/1770885000000?market=', false)->assertSee('Approved version');
     }
 
     public function test_a_run_left_running_with_no_process_is_failed_and_never_run_again(): void

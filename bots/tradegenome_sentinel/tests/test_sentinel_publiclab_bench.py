@@ -1085,3 +1085,17 @@ def test_builder_rules_stay_off_the_public_site_until_the_owner_marks_them_publi
     assert not any(p.name.startswith("mine__") for p in out.rglob("*"))
     assert (out / "strategy/mine-too__xau.json").exists()  # another strategy whose id only starts the same is untouched
     assert all(s["id"] != "mine" for s in json.loads((out / "index.json").read_text())["strategies"])
+def test_a_tested_trades_story_is_made_by_the_builder_job_and_jumps_the_queue():
+    """Owner 24 Dec 2026 (speed rule: no strategy maths in the viewers): a test run's Story link asks the builder job for
+    that one trade (warm library lines, its candles), before any preview waiting in the queue, and keeps it a day."""
+    from bots.tradegenome_sentinel.publiclab import builder
+    ir_eval, t0, mins, ir = _ema_touch_day()
+    x = ir_eval.past_ir(ir, mins)["setups"][0]
+    res = builder.story(7, int(x["conf_ms"]), now_ms=t0 + 2 * 3600_000, minutes_of=lambda mk, lo, hi: mins, load=lambda v: {"ir": ir})
+    assert res["ok"] and res["story"]["steps"][0]["step"] == "EMA" and res["bars"] and res["engine"] == ir_eval.ENGINE_VERSION
+    assert res["story"]["series"][0]["name"].startswith("EMA 16")
+    assert builder.story(7, 1, minutes_of=lambda mk, lo, hi: mins, load=lambda v: {"ir": ir})["ok"] is False
+    gone = builder.story(8, 1, load=lambda v: (_ for _ in ()).throw(SystemExit("no export")))
+    assert gone == {"ok": False, "why": "That rule version is not on this machine yet."}
+    r = _FakeRedis([{"id": "s", "kind": "story", "user": 1, "version": 7, "conf_ms": 1}])
+    assert [j["id"] for j in builder.take(r, "p-", {"id": "a", "kind": "preview", "user": 1})] == ["s", "a"]

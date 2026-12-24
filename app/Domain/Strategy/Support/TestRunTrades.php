@@ -48,8 +48,9 @@ final class TestRunTrades
                     'ses' => $t['ses'] ?? null,
                     'inr' => isset($t['net_inr']) ? (float) $t['net_inr'] : null,
                     'gap' => isset($t['check_gap_min']) ? (int) $t['check_gap_min'] : null,
-                    'story' => isset($t['conf_ms']) ? ViewerLink::for($run->market, http_build_query(['mode' => 'replay',
-                        'date' => gmdate('Y-m-d', intdiv((int) $t['entry_ms'], 1000)), 'story' => 'irpaper|v'.$run->strategy_version_id.'|'.(int) $t['conf_ms']])) : null,
+                    // made by Sentinel's builder job, not a chart viewer (speed rule; owner 24 Dec 2026)
+                    'story' => isset($t['conf_ms']) ? ['path' => route('system.builder-story', ['version' => $run->strategy_version_id,
+                        'conf' => (int) $t['conf_ms'], 'market' => $run->market], false), 'port' => null] : null,
                 ];
             })->all();
     }

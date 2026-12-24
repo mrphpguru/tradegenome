@@ -87,3 +87,4 @@ expiry time come from trading_calendar per date (23:30 / 23:55); "close options 
 - 24 Dec: builder checks MACD / Supertrend / ADX / Bollinger / SMA built (vocabulary + ir_eval.lib_rows, all library maths). VWAP check waits for volume in the test minutes.
 - 24 Dec: library starts macd_cross / supertrend_flip / bands_break (fade) built (ir_eval.b_lib_start, StrategyBuilder::LIBRARY_STARTS, IrRenderer::plainStart).
 - 24 Dec: the trade Story shows the rule's own indicators (owner "Yes, build it"): values in the start step + a Which way step, price lines (EMA/SMA/Supertrend/bands) in story.series, MACD/RSI/ADX panels in story.charts (ir_eval._indicator_story). No other marks.
+- 24 Dec: a tested trade's Story is made by sentinel@builder (job 'story', ahead of previews, cached a day), page /admin/system/strategy-builder/story/{version}/{conf}; never in a chart viewer (speed rule; viewers read only 2 days so indicators were blank there).

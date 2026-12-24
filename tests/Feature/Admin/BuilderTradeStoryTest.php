@@ -1,0 +1,73 @@
+<?php
+
+namespace Tests\Feature\Admin;
+
+use App\Domain\PublicLab\Services\BuilderJobs;
+use App\Domain\Strategy\Models\Strategy;
+use App\Domain\Strategy\Models\StrategyVersion;
+use App\Livewire\Admin\BuilderTradeStory;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+/** Owner 24 Dec 2026: a tested trade's Story is made by Sentinel's builder job (never a chart viewer) and says so meanwhile. */
+class BuilderTradeStoryTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function version(User $u): StrategyVersion
+    {
+        $s = Strategy::create(['user_id' => $u->id, 'name' => 'MACD flip']);
+
+        return StrategyVersion::create(['strategy_id' => $s->id, 'version_number' => 1, 'is_active' => true, 'effective_from' => now(),
+            'ir' => ['name' => 'MACD flip', 'key' => 'k']]);
+    }
+
+    public function test_it_asks_the_builder_job_says_it_is_making_the_story_then_draws_it(): void
+    {
+        $u = User::factory()->create(['is_super_admin' => true]);
+        $v = $this->version($u);
+        $jobs = new class extends BuilderJobs
+        {
+            public array $asked = [];
+
+            public bool $done = false;
+
+            public function story(int $version, int $confMs, ?string $market, int $user): ?array
+            {
+                $this->asked[] = [$version, $confMs, $market];
+
+                return ['job' => 'j1'];
+            }
+
+            public function result(string $id): ?array
+            {
+                return $this->done ? ['ok' => true, 'story' => ['steps' => []], 'bars' => [[1, 1, 1, 1, 1]], 'tf_ms' => 900000] : null;
+            }
+        };
+        $this->app->instance(BuilderJobs::class, $jobs);
+        $c = Livewire::actingAs($u)->test(BuilderTradeStory::class, ['version' => $v->id, 'conf' => 1770885000000])
+            ->set('market', 'xau')->call('tick')
+            ->assertSee('MACD flip')->assertSee("Making this trade's story from our candles", false);
+        $this->assertSame([[$v->id, 1770885000000, 'xau']], $jobs->asked);
+        $jobs->done = true;
+        $c->call('tick')->assertSet('state', 'shown')->assertDispatched('builder-preview')->assertSee('The trade as the rule saw it');
+    }
+
+    public function test_a_story_made_before_opens_at_once_and_a_failure_is_said_in_words(): void
+    {
+        $u = User::factory()->create(['is_super_admin' => true]);
+        $v = $this->version($u);
+        $this->app->instance(BuilderJobs::class, new class extends BuilderJobs
+        {
+            public function story(int $version, int $confMs, ?string $market, int $user): ?array
+            {
+                return $confMs === 1 ? ['story' => ['ok' => true, 'story' => ['steps' => []], 'bars' => [], 'tf_ms' => 1]] : null;
+            }
+        });
+        Livewire::actingAs($u)->test(BuilderTradeStory::class, ['version' => $v->id, 'conf' => 1])->call('tick')->assertSet('state', 'shown');
+        Livewire::actingAs($u)->test(BuilderTradeStory::class, ['version' => $v->id, 'conf' => 2])->call('tick')
+            ->assertSet('state', 'failed')->assertSee('Sentinel can')->assertSee('reach', false);
+    }
+}

@@ -8,6 +8,10 @@ key prefix) and reads the answer from `builder:result:<id>` (kept 15 minutes). T
   to three examples (newest win, newest loss, newest trade), each Sentinel's own Story with its candles, as the lab's
   trade page draws it (resources/js/lab-story.js); "N setups in 30 days"; with no setup, the step no day got past.
   Only each person's newest preview is run (the others answer "superseded").
+* story {id, user, version, conf_ms, market}: one tested or paper trade's Story with its candles (owner 24 Dec 2026: the
+  rule's own indicators in each trade story; speed rule: no strategy maths in the chart viewers). The minutes are read
+  from the store over the rule's warm-up, so every library line is warm. Answered first, before previews, and kept a
+  day under `builder:story:<version>:<conf>:<engine>` so it opens at once the next time.
 * video {id, user, url}: publiclab.draft.own(url) (Gemini, timed transcript, lab:draft-import, the daily cap, the
   Telegram card) in its own process, so previews never wait for a video; the answer carries the new draft id.
 
@@ -55,26 +59,6 @@ def connect():
 
 
 # ---- preview -----------------------------------------------------------------------------------------------------------
-
-def _ema_series(ir: dict, minutes: dict, frm: int, to: int) -> list[dict]:
-    """The EMA line of each EMA step over the story's candles (the Story view's EMA layer)."""
-    from bots.tradegenome_sentinel.strategies import ir_eval
-    out = []
-    tz = ZoneInfo(ir["tz"])
-    f = {int(t): tuple(float(x) for x in v) for t, v in minutes.items()}
-    for s in ir.get("setup") or []:
-        if s.get("block") != "ema":
-            continue
-        p = s.get("params") or {}
-        tf = ir_eval.TF_MIN[p.get("tf", "15m")]
-        ser = ir_eval.ema_series(f, to + tf * ir_eval.MIN, tf, int(p["period"]), tz, ir_eval.hours_of(ir))
-        pts = [[t + tf * ir_eval.MIN, round(e, 6)] for t, _, e in ser if frm <= t <= to]
-        if pts:
-            out.append({"name": f"EMA {p['period']} ({p.get('tf', '15m').upper()})", "points": pts,
-                        "tip": f"The {p.get('tf', '15m').upper()} EMA {p['period']} of step {s['id']}"})
-            break  # the Story view draws one EMA line
-    return out
-
 
 def furthest(ir: dict, minutes: dict, since_ms: int) -> dict:
     """With no setup: how far each day got. {"stuck_at": step index (0 = step 1), "days": n}."""
@@ -169,12 +153,54 @@ def preview(ir: dict, now_ms: int | None = None, minutes_of=None, chain=None) ->
             continue
         frm = int(st["frame"]["from_ms"]) - LEAD_MS
         to = min(int(st["frame"]["to_ms"]) + TAIL_MS, frm + MAX_SPAN_MS)
-        st["series"] = _ema_series(ir, minutes, frm, to) or st.get("series", [])
         bars = [[t, *(float(v) for v in minutes[t])] for t in keys if frm <= t <= to]
         out["examples"].append({"label": "Winner" if x["status"] == "win" else "Loser", "side": x["side"], "r": x["r"],
                                 "entry_ms": x["entry_ms"], "exit_kind": x.get("exit_kind"), "tf_ms": st.get("tf_ms"),
                                 "story": st, "bars": bars})
     return out
+
+
+STORY = "builder:story:"
+STORY_KEEP_S = 86_400
+
+
+def story(version: int, conf_ms: int, market: str | None = None, now_ms: int | None = None, minutes_of=None, load=None) -> dict:
+    """One trade of a saved rule version, told as the Story view tells it, with its candles (the lab trade page's shape)."""
+    from bots.tradegenome_sentinel.strategies import bench, ir_eval
+    now_ms = now_ms or int(time.time() * 1000)
+    try:
+        ir = (load or ir_eval.load)(version)["ir"]
+    except SystemExit:
+        return {"ok": False, "why": "That rule version is not on this machine yet."}
+    if market:
+        ir = {**ir, "market": market}
+    mk = ir_eval.market_of(ir)
+    lo = conf_ms - (ir_eval.warm_days(ir) + 2) * DAY_MS
+    minutes = (minutes_of or bench.load_minutes)(mk, lo, min(conf_ms + 4 * DAY_MS, now_ms))
+    if not minutes:
+        return {"ok": False, "why": f"No {mk} candles stored around that trade."}
+    price = None
+    if (ir.get("position") or {}).get("instrument") == "options":
+        from bots.tradegenome_sentinel.options import position
+
+        def price(x, ir=ir):
+            ch = position.chain_for(ir)
+            try:
+                return position.run(ir.get("position") or {}, x, ch, path=True)
+            finally:
+                ch.conn.close()
+    st = ir_eval.story(ir, minutes, int(conf_ms), kind="builder", key=f"v{version}|{conf_ms}", price=price)
+    if st is None:
+        return {"ok": False, "why": "No trade of this rule has its signal candle there."}
+    frm = int(st["frame"]["from_ms"]) - LEAD_MS
+    to = min(int(st["frame"]["to_ms"]) + TAIL_MS, frm + MAX_SPAN_MS)
+    return {"ok": True, "market": mk, "tf_ms": st.get("tf_ms"), "story": st, "engine": ir_eval.ENGINE_VERSION,
+            "bars": [[t, *(float(v) for v in minutes[t])] for t in sorted(minutes) if frm <= t <= to]}
+
+
+def story_key(version, conf_ms, market) -> str:
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    return f"{STORY}{int(version)}:{int(conf_ms)}:{market or ''}:{ir_eval.ENGINE_VERSION}"
 
 
 def _est(q: dict | None, f: float, k: float, t: float, call: bool) -> dict | None:
@@ -295,7 +321,7 @@ def take(r, pfx: str, first: dict) -> list[dict]:
             answer(r, pfx, str(j.get("id")), {"ok": False, "superseded": True})
         else:
             keep.append(j)
-    return keep
+    return sorted(keep, key=lambda j: j.get("kind") != "story")  # a trade story is one trade: it never waits behind a preview
 
 
 def video_start(r, pfx: str, j: dict) -> None:
@@ -331,6 +357,17 @@ def handle(r, pfx: str, j: dict) -> None:
         answer(r, pfx, jid, {"ok": True, "status": "testing"})
         return
     t0 = time.time()
+    if j.get("kind") == "story":
+        try:
+            body = story(int(j["version"]), int(j["conf_ms"]), j.get("market") or None)
+        except Exception as e:  # noqa: BLE001 - the page says why, the job goes on
+            body = {"ok": False, "why": f"{type(e).__name__}: {e}"[:300]}
+        if body.get("ok"):
+            r.set(pfx + story_key(j["version"], j["conf_ms"], j.get("market")), json.dumps(body, separators=(",", ":"), default=str), ex=STORY_KEEP_S)
+        body["ms"] = int((time.time() - t0) * 1000)
+        answer(r, pfx, jid, body)
+        print(time.strftime("%H:%M:%S"), f"story v{j.get('version')} {j.get('conf_ms')}: {'ok' if body.get('ok') else body.get('why')} in {body['ms']} ms", flush=True)
+        return
     try:
         body = legs(j["ir"]) if j.get("kind") == "legs" else preview(j["ir"])
     except Exception as e:  # noqa: BLE001 - the page says why, the job goes on
