@@ -923,3 +923,16 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - A fresh story (7 Oct) has one full stop, "09:05–23:59 IST" once, and "Closed +₹380" sits above the line. It says "CRUDEOIL Oct future" (before the Oct expiry), and the legs add up: 1050 − 567 − 103 = +380.
   - Stories cached before the deploy keep the old wording for a day.
   - First-open timing (logs/builder.service.log): minutes_s 0.04–0.11 s, contract_s ≤ 0.01 s, story_s 3.0–11.4 s, so the slow part is the story build itself.
+- 24 Dec 2026 (trend line thread) **TO-DO: trend lines + price action, ONE library piece used everywhere** (owner 24 Dec 17:40 IST: "Ok with order, create a proper to do … follow one by one … trend line must be used everywhere in the project"). Four ways: break · break then retest · bounce · direction only. Plan https://claude.ai/artifact/QVzndh2VYUQtJh59aMUVG1. One item at a time, own commit each, tick here:
+  - [ ] PA-1 Swing highs / lows: `marks/structure.swing_points`; ir_eval reads it (same answers).
+  - [ ] PA-2 Trend line calculator: `marks/structure.trend_lines` (break, retest, bounce, direction; wicks or bodies; 2, 3+ touches; sloping / flat; first or second close). Causal: a swing counts only once confirmed, a line is never redrawn.
+  - [ ] PA-3 Owner looks at about 20 lines on real gold candles: would he draw them the same way? Settings adjusted from his answer.
+  - [ ] PA-4 Builder, crypto: Start tile "Price action" → Trend line (three starts), the "Only if" direction check, stop beyond the line / swing, plain sentence; vocabulary + ir_eval blocks; Save → Backtest → Paper clicked through.
+  - [ ] PA-5 Trade story: the line, its touch points and the start candle drawn on every trade.
+  - [ ] PA-6 Side-by-side test of the ways on gold, silver, crude, natgas (costs, random control; memory `strategy-research-lessons`).
+  - [ ] PA-7 NSE and MCX builder views (same blocks).
+  - [ ] PA-8 Sentinel charts: "Trend lines" overlay read from the library (computed on candle close, never in the viewer; speed rule).
+  - [ ] PA-9 Live EMA200 trendline F1 reads the library ONLY after a trade-for-trade comparison AND the owner's yes in words. Its rule does not change.
+  - [ ] PA-10 AI drafts from videos may name the trend line blocks.
+  - [ ] Then the next price action pieces, same way: levels → structure → candles → S / R zones + channels + equal highs / lows → order block, supply / demand → Fibonacci.
+  - Public site: nothing now (owner 24 Dec); it shows results only and never calculates.
