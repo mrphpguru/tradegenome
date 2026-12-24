@@ -286,3 +286,26 @@ def test_the_story_draws_the_rules_own_indicators_and_says_their_values():
     assert [s["name"] for s in st["series"]] == ["Supertrend (10, 1)", "EMA 9 (15-minute)"]
     assert all(p[0] % (15 * 60_000) == 0 for s in st["series"] for p in s["points"])
     assert [c["title"] for c in st["charts"]] == ["MACD (12, 26, 9) on 15-minute candles"]
+
+
+def test_a_story_opens_on_its_own_timeframe_in_the_builders_words_and_the_markets_price_format():
+    """T40 check 24 Dec 2026: a 1-hour rule's story is named 1H (the chart's name, so it opens there), step 1 is the
+    builder's own sentence with no window when the rule runs all day, prices use the market's display decimals."""
+    import math
+    f = _minutes(lambda k: 26000.0 + 40 * math.sin(k / 90.0), lead_weekdays=40)
+    ir = {"ir_version": 1, "vocabulary_version": 1, "key": "t", "name": "T", "market": "nifty", "tf": "1h", "tz": "Asia/Kolkata",
+          "days": ["mon", "tue", "wed", "thu", "fri"], "max_trades_per_day": 2, "side": "both", "direction_from": "s",
+          "setup": [{"id": "s", "block": "supertrend_flip", "window": {"from": "00:00", "to": "23:59"},
+                     "params": {"tf": "1h", "period": 10, "mult": 1, "condition": "cross_with_direction"}}],
+          "entry": {"block": "order", "params": {"type": "close"}}, "stop": {"block": "stop", "params": {"at": "points", "points": 20}},
+          "target": {"block": "target", "params": {"kind": "r", "r": 1}}}
+    got = [x for d in range(5) for x in ir_eval.run_day(f, DAY + timedelta(days=d), ir)]
+    assert got
+    st = ir_eval.story(ir, f, got[0]["conf_ms"], kind="builder", words={"s": "Start the trade when Supertrend flips"})
+    assert st["tf"] == "1H" and st["tf_ms"] == 3_600_000 and {s["tf"] for s in st["steps"]} == {"1H"}
+    one = st["steps"][0]["text"]
+    assert one.startswith("Start the trade when Supertrend flips") and "London" not in one and "IST" not in one and "00:00" not in one
+    from bots.tradegenome_sentinel import markets
+    dp = markets.get("nifty").dp
+    order = next(s["text"] for s in st["steps"] if s["step"] == "Order placed")
+    assert all(len(w.split(".")[1].rstrip(",")) == dp for w in order.replace(",", " ").split() if w.replace(".", "").isdigit())

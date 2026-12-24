@@ -34,7 +34,7 @@ class BuilderTradeStoryTest extends TestCase
 
             public bool $done = false;
 
-            public function story(int $version, int $confMs, ?string $market, int $user): ?array
+            public function story(int $version, int $confMs, ?string $market, int $user, array $words = []): ?array
             {
                 $this->asked[] = [$version, $confMs, $market];
 
@@ -61,7 +61,7 @@ class BuilderTradeStoryTest extends TestCase
         $v = $this->version($u);
         $this->app->instance(BuilderJobs::class, new class extends BuilderJobs
         {
-            public function story(int $version, int $confMs, ?string $market, int $user): ?array
+            public function story(int $version, int $confMs, ?string $market, int $user, array $words = []): ?array
             {
                 return $confMs === 1 ? ['story' => ['ok' => true, 'story' => ['steps' => []], 'bars' => [], 'tf_ms' => 1]] : null;
             }

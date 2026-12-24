@@ -47,11 +47,12 @@ class BuilderJobs
     /**
      * One tested or paper trade's Story (owner 24 Dec 2026: the rule's own indicators in each trade story, made by
      * Sentinel's builder job, never in a chart viewer). A story made before comes back at once: ['story' => answer];
-     * otherwise ['job' => id] to poll with result(), or null when Redis can't be reached.
+     * otherwise ['job' => id] to poll with result(), or null when Redis can't be reached. $words: setup step id => the
+     * builder's own start sentence (IrRenderer::plainStart), told in that step of the story.
      *
      * @return array{story?: array, job?: string}|null
      */
-    public function story(int $version, int $confMs, ?string $market, int $user): ?array
+    public function story(int $version, int $confMs, ?string $market, int $user, array $words = []): ?array
     {
         try {
             $raw = Redis::get(self::STORY.$version.':'.$confMs.':'.($market ?? '').':'.RuleEngine::version());
@@ -61,7 +62,7 @@ class BuilderJobs
         if (is_string($raw) && is_array($hit = json_decode($raw, true))) {
             return ['story' => $hit];
         }
-        $id = $this->push(['kind' => 'story', 'user' => $user, 'version' => $version, 'conf_ms' => $confMs, 'market' => $market]);
+        $id = $this->push(['kind' => 'story', 'user' => $user, 'version' => $version, 'conf_ms' => $confMs, 'market' => $market, 'words' => $words]);
 
         return $id === null ? null : ['job' => $id];
     }

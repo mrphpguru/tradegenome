@@ -8,7 +8,7 @@ key prefix) and reads the answer from `builder:result:<id>` (kept 15 minutes). T
   to three examples (newest win, newest loss, newest trade), each Sentinel's own Story with its candles, as the lab's
   trade page draws it (resources/js/lab-story.js); "N setups in 30 days"; with no setup, the step no day got past.
   Only each person's newest preview is run (the others answer "superseded").
-* story {id, user, version, conf_ms, market}: one tested or paper trade's Story with its candles (owner 24 Dec 2026: the
+* story {id, user, version, conf_ms, market, words}: one tested or paper trade's Story with its candles (owner 24 Dec 2026: the
   rule's own indicators in each trade story; speed rule: no strategy maths in the chart viewers). The minutes are read
   from the store over the rule's warm-up, so every library line is warm. Answered first, before previews, and kept a
   day under `builder:story:<version>:<conf>:<engine>` so it opens at once the next time.
@@ -164,7 +164,8 @@ STORY = "builder:story:"
 STORY_KEEP_S = 86_400
 
 
-def story(version: int, conf_ms: int, market: str | None = None, now_ms: int | None = None, minutes_of=None, load=None) -> dict:
+def story(version: int, conf_ms: int, market: str | None = None, now_ms: int | None = None, minutes_of=None, load=None,
+          words: dict | None = None) -> dict:
     """One trade of a saved rule version, told as the Story view tells it, with its candles (the lab trade page's shape)."""
     from bots.tradegenome_sentinel.strategies import bench, ir_eval
     now_ms = now_ms or int(time.time() * 1000)
@@ -189,7 +190,7 @@ def story(version: int, conf_ms: int, market: str | None = None, now_ms: int | N
                 return position.run(ir.get("position") or {}, x, ch, path=True)
             finally:
                 ch.conn.close()
-    st = ir_eval.story(ir, minutes, int(conf_ms), kind="builder", key=f"v{version}|{conf_ms}", price=price)
+    st = ir_eval.story(ir, minutes, int(conf_ms), kind="builder", key=f"v{version}|{conf_ms}", price=price, words=words)
     if st is None:
         return {"ok": False, "why": "No trade of this rule has its signal candle there."}
     frm = int(st["frame"]["from_ms"]) - LEAD_MS
@@ -359,7 +360,7 @@ def handle(r, pfx: str, j: dict) -> None:
     t0 = time.time()
     if j.get("kind") == "story":
         try:
-            body = story(int(j["version"]), int(j["conf_ms"]), j.get("market") or None)
+            body = story(int(j["version"]), int(j["conf_ms"]), j.get("market") or None, words=j.get("words") or None)
         except Exception as e:  # noqa: BLE001 - the page says why, the job goes on
             body = {"ok": False, "why": f"{type(e).__name__}: {e}"[:300]}
         if body.get("ok"):

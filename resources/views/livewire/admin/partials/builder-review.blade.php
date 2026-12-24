@@ -148,19 +148,7 @@
             </dl>
             @endif
             @if ($rv['trades'] !== [])
-                <ul class="tg-rv-trades">
-                    @foreach (array_slice(array_reverse($rv['trades']), 0, 30) as $i => $t)
-                        @php $v = $t['r'] ?? $t['inr'] ?? 0; @endphp
-                        <li wire:key="rvt-{{ $i }}">
-                            <span>{{ $t['when'] }} · {{ $t['side'] }} · {{ $t['ended'] }}</span>
-                            @if ($t['story'])
-                                <a href="{{ $t['story']['path'] }}" @if ($t['story']['port']) data-port="{{ $t['story']['port'] }}" @endif target="_blank" rel="noopener" class="{{ $t['story']['port'] ? 'tg-viewer-link' : '' }} {{ $v >= 0 ? 'up' : 'dn' }}">{{ $t['r'] !== null ? $money($t['r'], 'r') : $money($v, 'inr') }} · story ›</a>
-                            @else
-                                <span class="{{ $v >= 0 ? 'up' : 'dn' }}">{{ $t['r'] !== null ? $money($t['r'], 'r') : $money($v, 'inr') }}</span>
-                            @endif
-                        </li>
-                    @endforeach
-                </ul>
+                @include('livewire.admin.partials.builder-trades', ['trades' => $rv['trades'], 'money' => $money, 'keyp' => 'rvt'])
                 <p class="tg-st-help">Newest first{{ count($rv['trades']) > 30 ? ', 30 of '.count($rv['trades']) : '' }}. Each trade opens its Story on the chart.</p>
                 @php
                     $gaps = collect($rv['trades'])->pluck('gap')->filter()->sort()->values();

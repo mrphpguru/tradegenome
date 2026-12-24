@@ -1753,11 +1753,26 @@ def _story_day(ir: dict, f: dict, d, conf_ms: int):
     return D, x, done
 
 
-def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str = "", price=None) -> dict | None:
+def price_words(ir: dict):
+    """A price in the market's own format (config/markets.json › display_decimals, the chart's), 2 decimals if unknown."""
+    from bots.tradegenome_sentinel import markets
+    mk = market_of(ir)
+    dp = markets.get(mk).dp if mk in markets.keys() else 2
+    return lambda v: f"{float(v):.{dp}f}"
+
+
+def _tf_name(tfm: int) -> str:
+    """A story's timeframe as the chart names it (1M … 15M, 1H, 4H), so it opens on the rule's own timeframe."""
+    return f"{tfm // 60}H" if tfm >= 60 and tfm % 60 == 0 else f"{tfm}M"
+
+
+def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str = "", price=None, words: dict | None = None) -> dict | None:
     """The story of the trade whose signal candle closed at conf_ms: each setup step where it was decided, the order,
     the trade and the result, on the IR's signal timeframe (shape of the engines' story(), alerts/story_phases).
     price: for a rule with option legs, x -> its priced position (options/position.run on the stored chain); the story
-    then tells the legs opened, any leg stopped, and the result in rupees after charges, not the chart's order."""
+    then tells the legs opened, any leg stopped, and the result in rupees after charges, not the chart's order.
+    words: step id -> the builder's own plain sentence for that start (Laravel IrRenderer::plainStart, the one writer),
+    told in its step instead of the block's label."""
     if not minutes:
         return None
     f = {int(t): tuple(float(x) for x in v) for t, v in minutes.items()}
@@ -1774,18 +1789,21 @@ def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str
         return None
     tfm = D.signal_tf
     sd = D.dir
+    px = price_words(ir)
     first = min([at for _, at in done] + [m["start_ms"] for s_, _ in done for m in (D.out.get(s_["id"]) or {}).get("marks") or [] if m.get("start_ms") is not None]) - 2 * 3600_000
     end = x.get("exit_ms") or max(f)
     until = end + 3600_000  # marked levels stay on the chart while the market moves, through the trade and after it
-    out = {"strategy": kind, "name": ir["name"], "side": "long" if sd == 1 else "short", "tf": f"{tfm}M", "tf_ms": tfm * MIN,
+    out = {"strategy": kind, "name": ir["name"], "side": "long" if sd == 1 else "short", "tf": _tf_name(tfm), "tf_ms": tfm * MIN,
            "key": key, "head": f"{'BUY' if sd == 1 else 'SELL'} · {ir['name']}", "frame": {"from_ms": first, "to_ms": end},
            "lines": [], "touches": [], "candles": [], "series": [], "levels": [], "path": [], "checks": [], "facts": [], "now": None,
            "steps": [], "boxes": []}
     for s, at in done:
         o = D.out.get(s["id"]) or {}
         w = s.get("window") or {}
+        all_day = w.get("from") == "00:00" and w.get("to") in ("23:59", "24:00") and not w.get("session")
         if w:
             lo_ms, hi_ms = D.window(s, tfm)
+        if w and not all_day:
             text = (f"{_session_name(w['session'])} " if w.get("session") else "") + f"{_hm(lo_ms, tz)}–{_hm(hi_ms, tz)} {ir['tz'].split('/')[-1].replace('_', ' ')} ({_hm(lo_ms, IST)}–{_hm(hi_ms, IST)} IST)"
         else:
             text = ""
@@ -1808,7 +1826,11 @@ def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str
             text += ("; " if text else "") + f"at {'' if o['level_name'].startswith(("today's", 'this ')) else 'the '}{o['level_name']}"
         if o.get("direction"):
             text += f" → {'up' if o['direction'] == 1 else 'down'}"
-        out["steps"].append({"ms": at, "tf": f"{tfm}M", "step": _label(s["block"]), "text": text.strip()})
+        said = (words or {}).get(s["id"])
+        if said:  # the builder's own sentence, then the window and what it found
+            rest = text.strip()
+            text = said + ("" if not rest else f" {rest}" if rest.startswith("→") else f"; {rest}")
+        out["steps"].append({"ms": at, "tf": _tf_name(tfm), "step": _label(s["block"]), "text": text.strip()})
     _indicator_story(out, D, done, first, until)
     from bots.tradegenome_sentinel.strategies import levels as _levels
     named = {v.partition(".")[0] for b in [*ir["setup"], ir["entry"], ir["stop"], ir["target"]]
@@ -1822,20 +1844,20 @@ def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str
         _legs_story(out, ir, x, price(x), tfm, tz, f)
         from bots.tradegenome_sentinel.alerts import story_phases
         return story_phases.apply(out)
-    out["steps"].append({"ms": conf_ms, "tf": f"{tfm}M", "step": "Order placed",
-                         "text": f"{x.get('order', ir['entry']['params']['type'])} at {x['entry']}" + (f", SL {x['stop']}" if x.get("stop") else "")
-                         + (f", TP {x['target']}" if x.get("target") else "")})
+    out["steps"].append({"ms": conf_ms, "tf": _tf_name(tfm), "step": "Order placed",
+                         "text": f"{x.get('order', ir['entry']['params']['type'])} at {px(x['entry'])}" + (f", SL {px(x['stop'])}" if x.get("stop") else "")
+                         + (f", TP {px(x['target'])}" if x.get("target") else "")})
     lv_from = x.get("entry_ms") or conf_ms
     for kind_, k, name in (("entry", "entry", "Entry"), ("sl", "stop", "SL"), ("tp", "target", "TP")):
         if x.get(k):
-            out["levels"].append({"kind": kind_, "price": float(x[k]), "from_ms": lv_from, "to_ms": end, "label": f"{name} {x[k]}"})
+            out["levels"].append({"kind": kind_, "price": float(x[k]), "from_ms": lv_from, "to_ms": end, "label": f"{name} {px(x[k])}"})
     if x.get("entry_ms"):
-        out["steps"].append({"ms": x["entry_ms"], "tf": f"{tfm}M", "step": "In the trade", "text": f"entry {x['entry']} at {_hm(x['entry_ms'], tz)} {ir['tz'].split('/')[-1].replace('_', ' ')} ({_hm(x['entry_ms'], IST)} IST)"})
+        out["steps"].append({"ms": x["entry_ms"], "tf": _tf_name(tfm), "step": "In the trade", "text": f"entry {px(x['entry'])} at {_hm(x['entry_ms'], tz)} {ir['tz'].split('/')[-1].replace('_', ' ')} ({_hm(x['entry_ms'], IST)} IST)"})
     if x.get("exit_ms"):
-        out["steps"].append({"ms": x["exit_ms"] - MIN, "tf": f"{tfm}M", "step": "Result",
-                             "text": f"{x['exit_kind']} at {x['exit']} ({x['status']}, before fees)"})
+        out["steps"].append({"ms": x["exit_ms"] - MIN, "tf": _tf_name(tfm), "step": "Result",
+                             "text": f"{x['exit_kind']} at {px(x['exit'])} ({x['status']}, before fees)"})
         out["levels"].append({"kind": "exit", "price": float(x["exit"]), "from_ms": x["exit_ms"] - MIN, "to_ms": x["exit_ms"] + 6 * tfm * MIN,
-                              "label": f"Exit {x['exit']}"})
+                              "label": f"Exit {px(x['exit'])}"})
     from bots.tradegenome_sentinel.alerts import story_phases
     return story_phases.apply(out)
 
@@ -1868,10 +1890,6 @@ def _at(D: Day, rows: list, at: int, tf: int):
     return None if j is None else rows[j]
 
 
-def _n(v: float) -> str:
-    return f"{v:,.2f}"
-
-
 def _rel(a: float, b: float) -> str:
     return "above" if a > b else "below" if a < b else "at"
 
@@ -1879,6 +1897,7 @@ def _rel(a: float, b: float) -> str:
 def _ind_words(D: Day, b: dict, at: int) -> str | None:
     """The values a block read at `at` (the closed candle of its own timeframe), in words, or None when it reads none."""
     p, blk, tf = b.get("params") or {}, b["block"], _tf_of(D, b)
+    _n = price_words(D.ir)
     if blk in ("ema", "price_vs_ema") and p.get("period"):
         r = _at(D, _ema_day(D, tf, int(p["period"]))[0], at, tf)
         return None if not r or r[2] is None else f"close {_n(r[1][3])} {_rel(r[1][3], r[2])} EMA {p['period']} {_n(r[2])}"
@@ -2029,7 +2048,7 @@ def _legs_story(out: dict, ir: dict, x: dict, p: dict, tfm: int, tz, f: dict) ->
         return None
 
     if not p.get("opened"):
-        out["steps"].append({"ms": x.get("entry_ms") or x["conf_ms"], "tf": f"{tfm}M", "step": "No trade", "text": p.get("why") or "the legs could not open"})
+        out["steps"].append({"ms": x.get("entry_ms") or x["conf_ms"], "tf": _tf_name(tfm), "step": "No trade", "text": p.get("why") or "the legs could not open"})
         return
     legs, t_in = p["legs"], x["entry_ms"]
     d_in = datetime.fromtimestamp(t_in / 1000, IST).date()
@@ -2046,7 +2065,7 @@ def _legs_story(out: dict, ir: dict, x: dict, p: dict, tfm: int, tz, f: dict) ->
     if ref:
         src_w = f"{idx} future" if ref.get("atm_from") == "future" else "the options' own forward price"
         text += f" At-the-money was picked from the {src_w} ({ref['atm_ref']:,.0f} → {ref['strike']:,.0f})" + (f" while the {chart_w} was at {s_in:,.1f}." if s_in else ".")
-    out["steps"].append({"ms": t_in, "tf": f"{tfm}M", "step": "In the trade", "text": text})
+    out["steps"].append({"ms": t_in, "tf": _tf_name(tfm), "step": "In the trade", "text": text})
     if s_in:
         out["levels"].append({"kind": "entry", "price": s_in, "from_ms": t_in, "to_ms": p.get("exit_ms") or out["frame"]["to_ms"],
                               "label": f"{idx} at the start {s_in:,.1f}"})
@@ -2054,7 +2073,7 @@ def _legs_story(out: dict, ir: dict, x: dict, p: dict, tfm: int, tz, f: dict) ->
         for part in lg.get("parts") or []:
             if part["why"] in ("leg_stop", "at_cost", "half"):
                 what = {"leg_stop": "Leg stop", "at_cost": "Leg back to its price", "half": "Half off"}[part["why"]]
-                out["steps"].append({"ms": part["ms"], "tf": f"{tfm}M", "step": what,
+                out["steps"].append({"ms": part["ms"], "tf": _tf_name(tfm), "step": what,
                                      "text": f"the {opt(lg)} closed at ₹{part['px']:g} ({part['qty']} qty) at {when(part['ms'])}"})
     path = p.get("path") or []
     if not p.get("exit_ms"):
@@ -2073,7 +2092,7 @@ def _legs_story(out: dict, ir: dict, x: dict, p: dict, tfm: int, tz, f: dict) ->
         moved = f"{idx} hardly moved in {mins} min" if abs(mv) < 1 else f"{idx} {'rose' if mv > 0 else 'fell'} {abs(mv):,.0f} pts in {mins} min"
         why = (f"{moved}; the {opt(worst)} went ₹{worst['entry']:g} → ₹{worst['exit']:g}"
                + (" (a sold option rising costs money)" if worst["side"] == "sell" and worst["exit"] > worst["entry"] else ""))
-    out["steps"].append({"ms": t_out, "tf": f"{tfm}M", "step": "Result",
+    out["steps"].append({"ms": t_out, "tf": _tf_name(tfm), "step": "Result",
                          "text": f"{ends.get(p['exit_kind'], p['exit_kind'])} at {when(t_out)}: {rs(net)} after {rs(p['charges_inr'], False)} charges ({p['status']})."
                          + (f" Why: {why}." if why else "")})
     out["result"] = [{"label": "Result", "value": rs(net), "sub": f"after {rs(p['charges_inr'], False)} charges", "tone": 1 if net > 0 else -1 if net < 0 else 0},

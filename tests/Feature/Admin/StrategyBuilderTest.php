@@ -877,7 +877,8 @@ class StrategyBuilderTest extends TestCase
         $this->assertSame($first->strategy_version_id, $runs()[1]->strategy_version_id);  // the same version: nothing copied
         $b->call('toExits')->call('toReview')->assertSee('Testing… a few minutes');
         $done($runs()[1], [$trade(2, -1), $trade(4, -1)]);
-        $b->call('toExits')->call('toReview')->assertSee('−₹1,000');
+        $b->call('toExits')->call('toReview')->assertSee('−₹1,000')->assertSee('Silver (XAG): its 2 trades ›')  // its trades, each with its Story
+            ->assertSee('/system/strategy-builder/story/'.$first->strategy_version_id.'/'.(1765770000000 + 4 * 86400000).'?market=xag', false);
         $b->call('testOn', 'xau')->call('testOn', 'nifty')->call('testOn', 'evil');
         $this->assertCount(2, $runs());  // its own market, other packs and unknown keys are refused
 

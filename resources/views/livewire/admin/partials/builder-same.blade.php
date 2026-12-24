@@ -7,6 +7,7 @@
     $fall = fn ($v, $c) => ($v === null || (float) $v == 0.0) ? '0' : ($c === 'R' ? '−'.number_format(abs((float) $v), 2).'R' : '−'.$c.number_format(abs((float) $v)));
     $busy = collect($same['rows'])->contains(fn ($r) => $r['state'] === 'busy');
     $others = collect($same['rows'])->skip(1)->filter(fn ($r) => $r['state'] !== 'coming')->count();
+    $money = fn ($v, $unit) => $unit === 'inr' ? ($v < 0 ? '−' : '+').'₹'.\App\Domain\StrategyCompiler\Blocks\IrRenderer::inr(abs(round($v))) : ($v < 0 ? '−' : '+').number_format(abs($v), 1).' R';
     $packName = ['nse' => 'NSE', 'mcx' => 'MCX', 'crypto' => 'crypto'][$same['pack']] ?? '';
 @endphp
 <section class="tg-st-card" aria-labelledby="sr1" @if ($busy) wire:poll.10s @endif>
@@ -32,6 +33,13 @@
                     <td colspan="4"><button type="button" class="tg-st-add" wire:click="testOn('{{ $r['market'] }}')" wire:loading.attr="disabled" wire:target="testOn">{{ $r['state'] === 'failed' ? 'Test again on' : 'Test on' }} {{ $r['name'] }}</button></td>
                 @endif
             </tr>
+            @if (($r['list'] ?? []) !== [])
+                <tr wire:key="same-list-{{ $r['asset'] }}"><td colspan="5">
+                    <details class="tg-st-more"><summary>{{ $r['name'] }}: its {{ count($r['list']) }} {{ count($r['list']) === 1 ? 'trade' : 'trades' }} ›</summary>
+                        @include('livewire.admin.partials.builder-trades', ['trades' => $r['list'], 'money' => $money, 'keyp' => 'same-'.$r['asset']])
+                    </details>
+                </td></tr>
+            @endif
         @endforeach
     </table>
     @error('same')<p class="tg-rv-err" role="alert">{{ $message }}</p>@enderror

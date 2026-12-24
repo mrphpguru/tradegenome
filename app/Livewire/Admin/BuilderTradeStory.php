@@ -4,6 +4,7 @@ namespace App\Livewire\Admin;
 
 use App\Domain\PublicLab\Services\BuilderJobs;
 use App\Domain\Strategy\Models\StrategyVersion;
+use App\Domain\StrategyCompiler\Blocks\IrRenderer;
 use Illuminate\Support\Carbon;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
@@ -46,7 +47,7 @@ class BuilderTradeStory extends Component
             return;
         }
         if ($this->job === null) {
-            $got = $jobs->story($this->version, $this->conf, $this->market !== '' ? $this->market : null, (int) auth()->id());
+            $got = $jobs->story($this->version, $this->conf, $this->market !== '' ? $this->market : null, (int) auth()->id(), $this->words());
             if ($got === null) {
                 $this->fail('Sentinel can\'t be reached right now. Try again in a minute.');
             } elseif (isset($got['story'])) {
@@ -68,6 +69,21 @@ class BuilderTradeStory extends Component
             return;
         }
         ($r['ok'] ?? false) ? $this->show($r) : $this->fail((string) ($r['why'] ?? 'No answer.'));
+    }
+
+    /** @return array<string, string> setup step id => "Start the trade when …", the builder's own sentence for each start */
+    private function words(): array
+    {
+        $ir = StrategyVersion::query()->find($this->version)?->ir ?? [];
+        $r = app(IrRenderer::class);
+        $out = [];
+        foreach ($ir['setup'] ?? [] as $st) {
+            if (isset($st['id']) && ($plain = $r->plainStart($st)) !== null) {
+                $out[(string) $st['id']] = 'Start the trade when '.$plain;
+            }
+        }
+
+        return $out;
     }
 
     private function show(array $r): void

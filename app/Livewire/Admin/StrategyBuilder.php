@@ -583,7 +583,8 @@ class StrategyBuilder extends Component
                 $run->status === \App\Domain\Strategy\Enums\TestRunStatus::Done => 'done',
                 default => 'busy',
             };
-            $rows[] = $row($a['name'], $state === 'done' ? $numbersOf($run, $a['market']) : null, $state, $a, $state === 'done' ? ($run->result ?? []) : null);
+            $rows[] = [...$row($a['name'], $state === 'done' ? $numbersOf($run, $a['market']) : null, $state, $a, $state === 'done' ? ($run->result ?? []) : null),
+                'list' => $state === 'done' ? \App\Domain\Strategy\Support\TestRunTrades::rows($run) : []];  // its trades, each opening its Story
         }
         $points = app(Vocabulary::class)->pricePoints($this->ir);
 
