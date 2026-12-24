@@ -25,3 +25,5 @@ break below a rising line, under the EMA 200) is only an example, not a rule: ev
 **Why:** one calculator, so tests, paper, stories and charts show the same line. **How to apply:** never draw or compute a
 trend line anywhere else; charts read results, they do not calculate (speed rule). Related: [[gold-trendline-research]],
 [[feedback-mark-library-everywhere]].
+
+**Trend line ways study (24 Dec 2026, exp/trend-line-ways, research_trend_line_ways_2026-12-24):** break, retest and bounce were tested on gold, silver, crude and natural gas, dev period Jan – 23 Oct. Only gold break passed the dev checks (450 trades, +42.5 R). Its one sealed run (24 Oct – 23 Dec) FAILED: 83 trades, −5.54 R, beats flip 21.4 %. So no trend line way has proven an edge yet; the sealed months of gold break are now used.
