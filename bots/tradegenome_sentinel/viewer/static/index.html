@@ -312,6 +312,7 @@
   .cfgpop { left: auto; right: 0; width: 340px; max-height: calc(100vh - 140px); overflow-y: auto; font-size: 13px; }
   .cfgpop label { display: block; margin: 3px 0; cursor: pointer; }
   .cfgpop .mtfgroup { margin-top: 10px; }
+  .cfgpop .clearrow { display: flex; align-items: center; gap: 10px; } .cfgpop .clearrow .hbtn { flex: none; min-height: 32px; }
   .cfgpop .mtfgroup:first-child { margin-top: 0; }
   .sessmaster { font-weight: 700; border-bottom: 1px solid var(--rule); padding-bottom: 6px; margin-bottom: 6px !important; }
   #sessopts.disabled { opacity: .4; pointer-events: none; }
@@ -981,6 +982,7 @@
       <span class="seg" id="tmodeq" role="group" aria-label="Your trades on the chart"><button type="button" data-tmode="open" title="Only the trade you are in now: its fills, line, chip and TP / SL; closed trades hidden">Active only</button><button type="button" data-tmode="today" title="Every trade of today (closed ones too) and the open position">Full day</button></span>
       <span class="calwrap" id="cfgwrap"><button type="button" id="cfgbtn" class="hbtn" title="Chart type, volume, indicators, your trades and the session overlay (display only)">⚙<span class="lbl"> Chart ▾</span></button>
         <div class="calpop cfgpop" id="cfgpop" role="dialog" aria-label="Chart settings">
+          <div class="clearrow"><button type="button" class="hbtn" id="clearbtn">✕ Clear all</button><small class="mute" id="clearnote"></small></div>
           <div class="mtfgroup">Chart</div>
           <span class="seg" id="ctype" role="group" aria-label="Chart type" hidden><button type="button" data-ctype="candles" title="Candlesticks">🕯 Candles</button><button type="button" data-ctype="line" title="Line of closes">〰 Line</button></span>
           <label title="Volume as reported by CoinDCX (summed from 1M candles); display only"><input type="checkbox" id="vol-on"> ▮ Volume</label>

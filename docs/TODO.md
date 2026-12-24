@@ -1054,3 +1054,7 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
     - prev week (Sun 13 – Fri 18 Dec) high 3752.46 / low 3619.60 = the file;
     - today's open 3628.32, week open 3660.99 and yesterday's open 3610.74 = the file.
   - Ready for the owner's chart restart. EMA5 gold short short|1798125840000 still open.
+- 24 Dec 2026 (owner: "under gear icon I also want clear all, it will give me clear chart") — DONE: ⚙ Chart › **✕ Clear all** (viewer `app.js` + `index.html`, test `test_sentinel_clear_chart.py`).
+  - Hides every line, box, marker, indicator, session and the volume of this market's chart; it deletes nothing. Candles, the price scale, own drawings and an open position with its orders, SL and TP stay. Story view is not touched.
+  - It is kept per market over a reload. Ticking something shows just that; **↩ Undo clear** brings back the settings from before.
+  - Checked at 360 / 400 px and 1366 px, light and dark. Goes live with `git pull` + page reload (no restart).
