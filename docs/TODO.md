@@ -936,3 +936,4 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - [ ] PA-10 AI drafts from videos may name the trend line blocks.
   - [ ] Then the next price action pieces, same way: levels → structure → candles → S / R zones + channels + equal highs / lows → order block, supply / demand → Fibonacci.
   - Public site: nothing now (owner 24 Dec); it shows results only and never calculates.
+- 24 Dec 2026 (builder thread, T40 cold story 3–11 s, all story_s): position.run reads a closed trade's captures for the legs' strikes only, a few queries at once (history.Chain.focus / unfocus, dropped before and after each trade); charges._cfg read again only when its files change (it parsed JSON 10k times a story). Test: same path / legs / result as the whole-chain read, 855 → 9 queries; month-long trade memory test still under 60 MB.

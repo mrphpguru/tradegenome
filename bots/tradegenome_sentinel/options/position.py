@@ -182,6 +182,19 @@ def _leg_stop_hit(lg: dict, px: float, pct: float) -> str | None:
 
 
 def run(position: dict, trade: dict, src, broker: str | None = None, lot: int | None = None, path: bool = False) -> dict:
+    """See _run. A chain's focus (only the legs' strikes, history.Chain.focus) lives for this one trade: it is dropped
+    before (the next trade picks its strikes on the whole chain) and after."""
+    drop = getattr(src, "unfocus", None)
+    if drop:
+        drop()
+    try:
+        return _run(position, trade, src, broker, lot, path)
+    finally:
+        if drop:
+            drop()
+
+
+def _run(position: dict, trade: dict, src, broker: str | None = None, lot: int | None = None, path: bool = False) -> dict:
     """One chart trade priced as the position: {"opened": bool, "why", "legs", "gross_inr", "charges_inr", "net_inr",
     "premium_inr", "max_profit_inr", "max_loss_inr", "exit_kind", "exit_ms", "status"}. An open paper trade (no exit
     yet) is valued at its newest capture and marked "open".
@@ -209,6 +222,9 @@ def run(position: dict, trade: dict, src, broker: str | None = None, lot: int | 
     exps = sorted({date.fromisoformat(lg["expiry"]) for lg in legs})
     last_ms = min([history.expiry_ms(e, und.get("venue", "nse")) for e in exps] + ([int(t_end)] if t_end else []))
     moments = sorted({m for e in exps for m in src.times(e, t_in + 1, last_ms)})
+    if hasattr(src, "focus") and not open_now:  # a closed trade: read only the legs' strikes, a few queries per expiry
+        for i, e in enumerate(exps):
+            src.focus(e, [lg["strike"] for lg in legs if lg["kind"] != "FUT" and lg["expiry"] == e.isoformat()], t_in, last_ms, add=i > 0)
     exits = position.get("exits") or []
     ls = position.get("leg_stop") or {}
     pct = float(ls.get("pct") or 0)

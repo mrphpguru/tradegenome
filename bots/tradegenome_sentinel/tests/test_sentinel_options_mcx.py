@@ -5,6 +5,7 @@ and the same answers from Laravel's OptionCatalog."""
 from __future__ import annotations
 
 import json
+import math
 import shutil
 import subprocess
 from datetime import date, datetime, timedelta
@@ -241,6 +242,11 @@ class _BigDb:
                                  for i in range(14 * 60 + 30)]
                 elif sql.startswith("SELECT future_ref"):
                     self.rows = [(6020.0,)]
+                elif sql.startswith("SELECT id, future_ref"):  # Chain.focus: a trade's captures at once
+                    self.rows = [(c, 6020.0) for c in args[0]]
+                elif sql.startswith("SELECT capture_id, strike"):
+                    self.rows = [(c, 5300.0 + 10 * k, 50.0, 49.5, 50.5, 48.0, 47.5, 48.5, 1000, 900) for c in args[0] for k in range(150)
+                                 if 5300.0 + 10 * k in args[1]]
                 else:
                     self.rows = [(5300.0 + 10 * k, 50.0, 49.5, 50.5, 48.0, 47.5, 48.5, 1000, 900) for k in range(150)]
 
@@ -306,3 +312,86 @@ def test_an_mcx_trade_story_tells_the_contract_the_lot_every_leg_and_the_money_l
     assert builder.contract_of(und, ms(9, 5), ms(23, 15), lambda t: fronts[True]) == {"contract": "CRUDEOIL Jan future", "roll": None}
     assert builder.contract_of(und, ms(9, 5), ms(9, 5, 17, 1, 2027), lambda t: fronts[t < ms(0, 0, 16, 1, 2027)]) == {
         "contract": "CRUDEOIL Jan future", "roll": "Chart moves to the Feb future on 16 Jan"}
+
+
+class ChainDb:
+    """A stand-in MySQL for history.Chain: crude captures every 2 min 09:00–23:30 (one with no future_ref), strikes
+    every 50, prices moving with the spot; answers the queries Chain sends and counts them."""
+
+    def __init__(self, spot):
+        self.n, self.caps, self.rows = 0, [], {}
+        t, cid = ms(9, 0), 1
+        while t <= ms(23, 30):
+            s = spot(t)
+            yrs = max(history.expiry_ms(EXP[0], "mcx") - t, MIN) / (365 * 86_400_000)
+            self.caps.append((cid, EXP[0], t, "kotak", None if cid == 40 else s))
+            self.rows[cid] = [(float(k), *[round(v, 2) for v in (pricing.b76(s, k, yrs, 0.35, True), pricing.b76(s, k, yrs, 0.35, True) - 1,
+                                                                    pricing.b76(s, k, yrs, 0.35, True) + 1, pricing.b76(s, k, yrs, 0.35, False),
+                                                                    pricing.b76(s, k, yrs, 0.35, False) - 1, pricing.b76(s, k, yrs, 0.35, False) + 1)], 10, 20)
+                              for k in range(5000, 7050, 50)]
+            t, cid = t + 2 * MIN, cid + 1
+
+    def cursor(self):
+        db = self
+
+        class C:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def execute(self, sql, args):
+                db.n += 1
+                utc = lambda v: int(datetime.strptime(v, "%Y-%m-%d %H:%M:%S").replace(tzinfo=history.UTC).timestamp() * 1000)  # noqa: E731
+                dt = lambda t: datetime.fromtimestamp(t / 1000, history.UTC).replace(tzinfo=None)  # noqa: E731
+                if sql.startswith("SELECT DISTINCT expiry_date"):
+                    self.out = [(EXP[0],)]
+                elif sql.startswith("SELECT id, captured_at, source"):
+                    lo, hi = utc(args[3]), utc(args[4])
+                    self.out = [(c, dt(t), s) for c, e, t, s, _ in db.caps if e == args[1] and lo <= t < hi]
+                elif sql.startswith("SELECT future_ref FROM option_chain_captures WHERE id="):
+                    self.out = [(f,) for c, _, _, _, f in db.caps if c == args[0]]
+                elif sql.startswith("SELECT future_ref FROM option_chain_captures WHERE underlying"):
+                    lo, hi = utc(args[1]), utc(args[2])
+                    self.out = [(f,) for c, _, t, _, f in sorted(db.caps, key=lambda x: -x[2]) if f is not None and lo <= t <= hi][:1]
+                elif sql.startswith("SELECT strike") and "capture_id=%s" in sql:
+                    self.out = db.rows[args[0]]
+                elif sql.startswith("SELECT id, future_ref"):
+                    self.out = [(c, f) for c, _, _, _, f in db.caps if c in args[0]]
+                elif sql.startswith("SELECT capture_id, strike"):
+                    self.out = [(c, *r) for c in args[0] for r in db.rows[c] if r[0] in args[1]]
+                else:
+                    raise AssertionError(sql)
+
+            def fetchall(self):
+                return self.out
+
+            def fetchone(self):
+                return self.out[0] if self.out else None
+        return C()
+
+
+def test_a_trade_followed_on_its_legs_strikes_alone_gives_the_same_prices_legs_and_result_in_far_fewer_reads():
+    """T40 24 Dec 2026: an MCX story read the whole chain of every stored minute one query at a time (3–11 s). The
+    chain now reads only the legs' strikes of the trade's captures, a few queries at once; the money line, the legs and
+    the result must stay exactly as before."""
+    spot = lambda t: 6020.0 + 40 * math.sin((t - ms(9, 0)) / 3.6e6)  # noqa: E731
+    pos = {"instrument": "options", "underlying": "mcx_crude", "size": "CRUDEOILM",
+           "legs": [{**lg, "expiry": {"rule": "month", "n": 0}} for lg in catalog.template("short_straddle")["legs"]],
+           "exits": [{"kind": "loss_inr", "value": 2000}]}
+    trade = {"side": "long", "entry_ms": ms(9, 5), "exit_ms": ms(23, 15), "exit_kind": "time", "status": "loss"}
+
+    class Whole(history.Chain):
+        def focus(self, *a, **k):  # as before this change: every capture read whole, one by one
+            return None
+    old_db, new_db = ChainDb(spot), ChainDb(spot)
+    old = position.run(pos, trade, Whole(old_db, "CRUDEOIL"), path=True)
+    ch = history.Chain(new_db, "CRUDEOIL")
+    new = position.run(pos, trade, ch, path=True)
+    assert old["opened"] and new == old and len(new["path"]) > 400
+    assert new_db.n < old_db.n / 20, (new_db.n, old_db.n)
+    print("reads", old_db.n, "→", new_db.n)
+    assert ch._focus == {}  # the focus lives for the one trade: the next trade picks its strikes on the whole chain
+    again = position.run(pos, {**trade, "entry_ms": ms(12, 5)}, ch, path=True)
+    assert again == position.run(pos, {**trade, "entry_ms": ms(12, 5)}, Whole(ChainDb(spot), "CRUDEOIL"), path=True)

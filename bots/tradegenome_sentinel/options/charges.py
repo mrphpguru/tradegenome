@@ -47,7 +47,28 @@ def order_pts(price: float, qty: int, sell: bool, v: dict | None = None) -> floa
 
 # ---- every India segment and broker (owner 15 Dec 2026: "add NSE BSE charges and MCX charges, brokerage 20 / 10") --------
 
+_CFG: dict = {}
+
+
+def _stamp(p) -> tuple:
+    try:
+        st = p.stat()
+        return (str(p), st.st_mtime_ns, st.st_size)
+    except OSError:
+        return (str(p), None, None)
+
+
 def _cfg() -> dict:
+    """The charges catalog (+ the monthly auto-check's versions), read again only when a file changes: a trade story
+    prices each stored minute's close, so this is called thousands of times (T40 24 Dec 2026: 10k JSON parses a story).
+    Read only: callers never change it."""
+    key = (_stamp(CONFIG), _stamp(AUTO))
+    if _CFG.get("key") != key:
+        _CFG.update(key=key, cfg=_read_cfg())
+    return _CFG["cfg"]
+
+
+def _read_cfg() -> dict:
     cfg = json.loads(CONFIG.read_text(encoding="utf-8"))
     try:
         auto = json.loads(AUTO.read_text(encoding="utf-8")).get("segments") or {}

@@ -79,6 +79,7 @@ class Chain:
         self._exp: OrderedDict[date, list[date]] = OrderedDict()
         self._snap: OrderedDict[int, Snap] = OrderedDict()
         self._days: OrderedDict[tuple, tuple[list[int], list[int]]] = OrderedDict()
+        self._focus: dict[int, Snap] = {}
 
     def _sources(self) -> tuple[str, ...]:
         return INTRADAY if self.mode == "intraday" else ("bhavcopy",)
@@ -133,7 +134,44 @@ class Chain:
             d += timedelta(days=1)
         return out
 
+    def unfocus(self) -> None:
+        self._focus = {}
+
+    def focus(self, expiry: date, strikes, lo_ms: int, hi_ms: int, add: bool = False) -> None:
+        """Read the given strikes of every capture of `expiry` in [lo − STALE_MS, hi] in a few queries, for one trade
+        followed minute by minute (T40 24 Dec 2026: an MCX story read the whole chain of 852 captures one by one, 3–11 s).
+        snapshot() then answers those captures from this set with only these strikes (and the future): a leg reads
+        nothing else. Captures with no future_ref keep the full read (its fallback query). Replaces the previous focus
+        unless `add` (a second expiry of the same trade)."""
+        if self.mode != "intraday":
+            return
+        caps = self._captures(expiry, lo_ms - STALE_MS, hi_ms)
+        ks = sorted({float(k) for k in strikes if k is not None})
+        got: dict[int, Snap] = {}
+        for i in range(0, len(caps), 500):
+            part = caps[i:i + 500]
+            ids = tuple(cid for cid, _ in part)
+            at = dict(part)
+            with self.conn.cursor() as c:
+                c.execute("SELECT id, future_ref FROM option_chain_captures WHERE id IN %s", (ids,))
+                for cid, fut in c.fetchall():
+                    if _f(fut) is not None:
+                        got[int(cid)] = Snap(ms=at[int(cid)], source="intraday", future=_f(fut))
+                if ks:
+                    c.execute("SELECT capture_id, strike, ce_ltp, ce_bid, ce_ask, pe_ltp, pe_bid, pe_ask, ce_oi, pe_oi FROM option_chain_strikes "
+                              "WHERE capture_id IN %s AND strike IN %s", (ids, tuple(ks)))
+                    for row in c.fetchall():
+                        snap = got.get(int(row[0]))
+                        if snap is None:
+                            continue
+                        k, cl, cb, ca, pl, pb, pa, co, po = row[1:10]
+                        snap.chain[float(k)] = {"CE": {"ltp": _f(cl), "bid": _f(cb), "ask": _f(ca), "oi": int(co) if co else None},
+                                                "PE": {"ltp": _f(pl), "bid": _f(pb), "ask": _f(pa), "oi": int(po) if po else None}}
+        self._focus = {**self._focus, **got} if add else got
+
     def _load(self, cid: int, ms: int, source: str) -> Snap:
+        if source == "intraday" and cid in self._focus:
+            return self._focus[cid]
         if cid in self._snap:
             self._snap.move_to_end(cid)
         else:
