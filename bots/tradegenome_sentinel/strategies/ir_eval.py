@@ -1014,8 +1014,8 @@ def b_lib_start(D: Day, s: dict) -> bool:
     tf = TF_MIN[p.get("tf") or LIB_TF.get(blk, "15m")]
     if s.get("window") or s.get("within_bars"):
         lo, hi = D.window(s, tf)
-        if D.t is not None and not s.get("window"):
-            lo = D.t
+        if D.t is not None:  # as the RSI step: never before the step before, the last exit or a start a check said no to
+            lo = max(lo, D.t) if s.get("window") else D.t
         checks = [t + tf * MIN for t in grid(lo, hi, tf, D.tz)]
     else:
         checks = [D.t] if D.t else []

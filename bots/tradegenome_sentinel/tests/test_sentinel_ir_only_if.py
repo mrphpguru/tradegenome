@@ -245,3 +245,20 @@ def test_library_starts_macd_cross_supertrend_flip_and_a_close_outside_the_bands
     a = first("bands_break", condition="cross_up", tf="15m", period=20, std=1)
     b = first("bands_break", condition="cross_up", tf="15m", period=20, std=1, fade=True)
     assert a and b and a[0]["side"] == "long" and b[0]["side"] == "short"  # fade: the other way
+
+
+def test_a_library_start_moves_on_after_a_check_says_no_or_a_trade_ends():
+    """A library start inside a window looks after the last start a check refused and after the last exit (as the RSI
+    step), so a day can have its later starts."""
+    import math
+    f = _minutes(lambda k: 26000.0 + 40 * math.sin(k / 30.0), lead_weekdays=25)
+    ir = {"ir_version": 1, "vocabulary_version": 1, "key": "t", "name": "T", "market": "nifty", "tf": "15m", "tz": "Asia/Kolkata",
+          "days": ["mon", "tue", "wed", "thu", "fri"], "max_trades_per_day": 3, "side": "both", "direction_from": "s",
+          "setup": [{"id": "s", "block": "supertrend_flip", "window": {"from": "09:30", "to": "15:00"},
+                     "params": {"tf": "15m", "period": 10, "mult": 1, "condition": "cross_with_direction"}}],
+          "entry": {"block": "order", "params": {"type": "close"}}, "stop": {"block": "stop", "params": {"at": "points", "points": 20}},
+          "target": {"block": "target", "params": {"kind": "r", "r": 1}}}
+    got = ir_eval.run_day(f, DAY, ir)
+    assert len(got) >= 2 and len({t["entry_ms"] for t in got}) == len(got)
+    only_buys = {**ir, "ways": [{"side": "long", "all": [{"block": "price_vs_sma", "params": {"tf": "15m", "period": 5, "side": "with_direction"}}]}]}
+    assert all(t["side"] == "long" for t in ir_eval.run_day(f, DAY, only_buys))
