@@ -59,3 +59,26 @@ Passing all six = **candidate**. A candidate gets ONE sealed run: 15 trades or m
 `scripts/run.py dev <market>` writes `results/dev_<market>.json`; `scripts/run.py report` prints the table;
 `scripts/run.py sealed <market> <way>` refuses anything that is not a candidate, and refuses a second run.
 Every run is reported, losers included.
+
+---
+
+# Development results (24 Dec 2026, T40; the text above is unchanged)
+
+Judged by the pass line above, **before** the sealed run. Full table: `scripts/run.py report`.
+
+| Base, net R after costs | gold | silver | crude | natural gas |
+|---|---|---|---|---|
+| break | **+42.5** (450 trades) | +24.9 (450) | +5.7 (339) | −24.1 (351) |
+| retest | −43.3 (202) | −16.8 (198) | −16.8 (130) | +8.0 (132) |
+| bounce | −37.5 (448) | −49.0 (407) | −20.7 (288) | −8.4 (275) |
+
+- **Gold break is the only candidate.** It meets line 6 at the minimum: `side_1h` +17.4, `tf_30m` +12.5 and `target_3r` +78.2 are above 0;
+  `swing_3` −42.2 and `stop_line` −48.9 are two failed neighbours, and the line allows two. So `swing_3` is a neighbour failure, not a
+  failure of the version. It is a real warning: the result depends on the swing size the owner picked from gold pictures.
+- **Silver break failed** (98.2 against 99 on `random`). The line is not moved, so its sealed months stay closed.
+- Retest and bounce failed on every market.
+- `target_3r` is higher than the base on gold and silver, but a neighbour can't be picked. It would need a new pre-registration on new data.
+- Of gold's +42.5 R, sells made 34.9 and buys 7.6. Per trade: +0.09 R. Worst fall: 19.7 R. Funding is not counted.
+
+The one sealed run is gold `break`, base version. Its pass: 15 trades or more, net above 0 after costs, ahead of 80 % of `flip`. These
+months are not fresh for gold break (run 49, see above).
