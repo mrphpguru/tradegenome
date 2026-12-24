@@ -937,3 +937,9 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - [ ] Then the next price action pieces, same way: levels → structure → candles → S / R zones + channels + equal highs / lows → order block, supply / demand → Fibonacci.
   - Public site: nothing now (owner 24 Dec); it shows results only and never calculates.
 - 24 Dec 2026 (builder thread, T40 cold story 3–11 s, all story_s): position.run reads a closed trade's captures for the legs' strikes only, a few queries at once (history.Chain.focus / unfocus, dropped before and after each trade); charges._cfg read again only when its files change (it parsed JSON 10k times a story). Test: same path / legs / result as the whole-chain read, 855 → 9 queries; month-long trade memory test still under 60 MB.
+- 2026-12-24 (T40 deploy thread) 7d993b5e (faster stories) + 9d94cbc2 (trend lines in the Mark Library) deployed; builder, public-lab and alerts restarted, no chart restart. Checks before deploying:
+  - 375 Python tests passed.
+  - Old (e2127881) vs new code on real data: the whole result is identical for MCX crude run 17 (57 trades) and NIFTY options run 27 (198 trades). The run 17 test took 149 s before and 29 s after.
+  - engine_diff e2127881 over 60 days: all 36 builder rule versions give the same trades.
+  - No release was due in the next 24 h.
+  After the restart, every live strategy's state is the same (ema5, emabuy, trend200, asiabo, newsbr, asiafvg, rsi5232 + v0.2), and the RSI v0.1 position is unchanged. The four v33 stories, rebuilt after deleting only their builder:story keys, now take 499–621 ms (story_s 0.45–0.52 s; they took 3.0–11.4 s before) and open in about 1.2 s. The builder job uses 44 MB.
