@@ -1115,3 +1115,8 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - OPEN: choosing "at a level" without tapping a level leaves Check red with 'Step 1 (Candle shape): fill in "items"'. That is a raw field name; it should say "tap at least one level".
   - The charts have not been restarted since 20:10 IST, so ⚙ Chart › Levels is not checked yet.
 - 24 Dec 2026 (from the T40's candle check): Price action settings left empty or out of range are now asked for in plain words ("tap at least one level"), not by their raw names. The words live in the vocabulary (`ask` on a setting, read by `IrDoctor`); a check in a box is called "A check (…)". Laravel only, no restart.
+- 2026-12-24 (T40 deploy thread) Candle ways, development runs: worktree ~/work/tg-candle-ways on exp/candle-ways at bf037b10 (the branch tip; script and README unchanged), results at d6f5cf30.
+  - Cost: xau 45 s / 585 MB, xag 37 / 569, cl 25 / 406, natgas 23 / 406.
+  - Result: NO candidate, so no sealed run.
+  - Closest: xag strong +9.49 R (random 95.2), cl inside_break +8.61 (failed both_halves, controls), natgas rejection +5.21 (random 96.0). Gold engulfing −26.42; its at_level neighbour (prev day + Asia) −44.33.
+- 2026-12-24 (T40 deploy thread) b4e07234 (plain words for Price action errors) deployed: pull + config:cache only. Live Check now says "Step 1 (Candle shape): tap at least one level".
