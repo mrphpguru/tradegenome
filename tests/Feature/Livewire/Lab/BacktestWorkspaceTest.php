@@ -22,6 +22,9 @@ class BacktestWorkspaceTest extends TestCase
         $this->seedCanonicalInstrument('NIFTY');
     }
 
+    /** One completed EMA 2 trade once the library EMA is warm (5 × 2 candles: used from the 10th close). */
+    private const CLOSES = [10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 15, 30, 31, 20, 19];
+
     private function seedCloses(array $closes): void
     {
         $ts = CarbonImmutable::parse('2026-05-14 09:15:00');
@@ -85,7 +88,7 @@ class BacktestWorkspaceTest extends TestCase
     public function test_run_shows_the_six_headline_metrics(): void
     {
         $this->actingAs(User::factory()->create());
-        $this->seedCloses([10, 10, 15, 30, 31, 20, 19]);
+        $this->seedCloses(self::CLOSES);
 
         Livewire::test(BacktestWorkspace::class, ['strategy' => $this->strategy()])
             ->assertSee('Run Backtest')
@@ -103,7 +106,7 @@ class BacktestWorkspaceTest extends TestCase
     public function test_claim_vs_actual_banner(): void
     {
         $this->actingAs(User::factory()->create());
-        $this->seedCloses([10, 10, 15, 30, 31, 20, 19]);
+        $this->seedCloses(self::CLOSES);
 
         Livewire::test(BacktestWorkspace::class, ['strategy' => $this->strategy(['claim' => ['min' => 80, 'max' => 90, 'metric' => 'win_rate']])])
             ->call('run')
@@ -125,7 +128,7 @@ class BacktestWorkspaceTest extends TestCase
     public function test_clicking_a_trade_opens_the_inspector_modal(): void
     {
         $this->actingAs(User::factory()->create());
-        $this->seedCloses([10, 10, 15, 30, 31, 20, 19]);
+        $this->seedCloses(self::CLOSES);
 
         Livewire::test(BacktestWorkspace::class, ['strategy' => $this->strategy()])
             ->call('run')
@@ -142,7 +145,7 @@ class BacktestWorkspaceTest extends TestCase
     public function test_prev_next_move_the_cursor_without_leaving_inspection(): void
     {
         $this->actingAs(User::factory()->create());
-        $this->seedCloses([10, 10, 15, 30, 31, 20, 19]);
+        $this->seedCloses(self::CLOSES);
 
         Livewire::test(BacktestWorkspace::class, ['strategy' => $this->strategy()])
             ->call('run')
@@ -158,7 +161,7 @@ class BacktestWorkspaceTest extends TestCase
     public function test_filters_narrow_the_trade_list(): void
     {
         $this->actingAs(User::factory()->create());
-        $this->seedCloses([10, 10, 15, 30, 31, 20, 19]);
+        $this->seedCloses(self::CLOSES);
 
         Livewire::test(BacktestWorkspace::class, ['strategy' => $this->strategy()])
             ->call('run')
@@ -171,7 +174,7 @@ class BacktestWorkspaceTest extends TestCase
     public function test_a_run_is_saved_and_shown_on_revisit_without_re_running(): void
     {
         $this->actingAs(User::factory()->create());
-        $this->seedCloses([10, 10, 15, 30, 31, 20, 19]);
+        $this->seedCloses(self::CLOSES);
         $strategy = $this->strategy();
 
         Livewire::test(BacktestWorkspace::class, ['strategy' => $strategy])
@@ -191,7 +194,7 @@ class BacktestWorkspaceTest extends TestCase
     public function test_changing_a_criterion_flags_the_saved_run_as_stale(): void
     {
         $this->actingAs(User::factory()->create());
-        $this->seedCloses([10, 10, 15, 30, 31, 20, 19]);
+        $this->seedCloses(self::CLOSES);
         $strategy = $this->strategy();
 
         Livewire::test(BacktestWorkspace::class, ['strategy' => $strategy])
@@ -204,7 +207,7 @@ class BacktestWorkspaceTest extends TestCase
     public function test_adjust_rules_clones_the_strategy_and_jumps_to_the_wizard(): void
     {
         $this->actingAs(User::factory()->create());
-        $this->seedCloses([10, 10, 15, 30, 31, 20, 19]);
+        $this->seedCloses(self::CLOSES);
 
         Livewire::test(BacktestWorkspace::class, ['strategy' => $this->strategy()])
             ->call('run')

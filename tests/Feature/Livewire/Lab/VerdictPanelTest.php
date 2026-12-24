@@ -38,7 +38,7 @@ class VerdictPanelTest extends TestCase
 
     public function test_renders_the_graded_verdict_when_thesis_and_evidence_exist(): void
     {
-        $this->seedCloses([10, 10, 15, 30, 31, 20, 19]); // ≥1 completed trade
+        $this->seedCloses([10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 15, 30, 31, 20, 19]); // ≥1 completed trade
         $strategy = $this->strategy();
         $this->thesis($strategy);
 
@@ -51,7 +51,7 @@ class VerdictPanelTest extends TestCase
 
     public function test_shows_empty_state_without_a_thesis(): void
     {
-        $this->seedCloses([10, 10, 15, 30, 31, 20, 19]);
+        $this->seedCloses([10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 15, 30, 31, 20, 19]);
         $strategy = $this->strategy(); // no thesis recorded
 
         Livewire::test(VerdictPanel::class, ['strategy' => $strategy])
@@ -70,7 +70,7 @@ class VerdictPanelTest extends TestCase
 
     public function test_records_the_verdict_to_the_learning_ledger(): void
     {
-        $this->seedCloses([10, 10, 15, 30, 31, 20, 19]);
+        $this->seedCloses([10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 15, 30, 31, 20, 19]);
         $strategy = $this->strategy();
         $this->thesis($strategy);
 
