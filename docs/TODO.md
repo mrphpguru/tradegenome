@@ -1282,3 +1282,13 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Phone: At a time or session › Session › Tokyo › "when the first hour is over" reads "at 10:00 Tokyo (06:30 IST)". The break reads "… between 10:00–18:00 Tokyo (06:30–14:30 IST)".
   - Read-only gold run, Tokyo IB break, 15M, 60 days: 45 trades; first starts 26 Oct 08:30 IST and 27 Oct 07:15 IST. The earliest time of day is 06:45, so none is before 06:45.
   - Alerts still wait for the EMA5 crude short.
+- 2026-12-25 (T40 deploy thread) 074d099a (NSE/MCX session starts, page code only) deployed: pull, npm build, view:clear, config:cache. No Sentinel restart. The diff touches no engine file or engine version (one Sentinel test added).
+  - Phone checks:
+    - NSE straddle › Session › after the first hour: "… at 10:15 IST".
+    - MCX crude futures › Session › break: "… from 10:00 IST until the market closes".
+    - The "Which way?" card still offers an optional "+ Add a Buy if or Sell if box".
+    - The MCX futures page header still reads "CRUDE OIL OPTIONS", but the rule has no legs.
+  - Read-only 60 days, IB break 15M, 1 a day, 1.5 ATR stop, 2R target:
+    - NIFTY: 39 trades, 10:30–15:00 IST.
+    - MCX crude: 42 trades, 10:15–21:30 IST.
+    - None is early. No trade on the evening-only MCX days (10 Nov, 24 Nov).
