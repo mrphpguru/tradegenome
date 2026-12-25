@@ -1184,3 +1184,11 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
     Tests: `test_sentinel_ir_at_time.py`, `StrategyBuilderTest::test_a_start_at_a_time_…`, e2e. Before deploy: `engine_diff` (rules with an ATR stop near the open may move).
   - SA-1b [ ] T40, read-only: when is the first option chain capture of a day (NSE, MCX)? A leg needs one at most 10 minutes old at the start, so legs at 09:15 may have no price; say so in the card if true.
   - SA-2 [ ] Indicator · SA-3 [ ] Price action, tested the same way.
+- 2026-12-25 (T40 deploy thread) b40a12bd ("At a time" fixes, engine 8) deployed; builder and public-lab restarted. Alerts still wait for the open EMA5 crude short; that one restart brings in 2d9dd253 + b40a12bd.
+  - Saved rules: engine_diff --days 60 vs 2d9dd253 shows all 45 unchanged. A fuller compare also matched stop, target, exit time and price, exit kind, net points and status, so no saved rule moves, including those on paper.
+  - Stored-data check (60 days, 1.5 ATR stop, 15M, long, 2R, time exit):
+    - NIFTY 09:15: old 0 trades, new 42 on 43 trading days.
+    - NIFTY 09:20: 42 trades on both. The median stop goes from 43.6 to 93.9 pts, the same as 09:15.
+    - MCX crude 09:00: old 0, new 42 on 45 days.
+    - Mondays are kept (9 each).
+  - First chain capture (option_chain_captures.captured_at is UTC) on each of the last 20 trading days, 27 Nov – 24 Dec: NIFTY 09:15:00 IST, then several more in the first minute. CRUDEOIL, NATURALGAS, GOLD and SILVER 09:00:00 IST, then about one a minute. So 09:15 and 09:20 NIFTY legs and 09:00 MCX legs always have a capture under 10 minutes old.
