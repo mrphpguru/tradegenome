@@ -1239,3 +1239,11 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - EMA 20 start, points stop, last 60 days, old → new:
     - NIFTY: 30M 14 → 17, 1H 12 → 15, 1D 0 → 0.
     - MCX crude: 30M 28 → 31, 1H 18 → 22, 1D 0 → 0.
+- 2026-12-25 (T40 deploy thread) Read-only checks on b76849ce (still not deployed):
+  - NIFTY 1H, 7–24 Dec: chart (/api/day 1H bars, the same snap bars fixed_ema uses) and engine (ema_rows via _ema_day) have the same 98 candle starts. ONLY the 15:15 candle's close differs, on all 14 days.
+    - The chart closes it at the 15:29 minute.
+    - The engine also takes the stored 15:30–15:39 closing-auction minutes; e.g. 7 Dec the last stored minute is 25921.20 against 25845.65 at 15:29.
+    - That explains the EMA gap. The daily close has the same issue (18 Dec engine 25728.55 against 15:29 close 25808.10).
+  - Daily EMA 20 start, 400 days:
+    - NIFTY (272 stored trading days from 20 Nov 2025): 12 trades, all at 09:15 IST. Each follows a daily close across EMA 20 the day before; first 28 Apr 2026 long, 12 May short, 26 May long.
+    - MCX crude: only 105 stored trading days (from 31 Jul 2026), so the EMA is warm for only about 5 candles and there are 0 trades.
