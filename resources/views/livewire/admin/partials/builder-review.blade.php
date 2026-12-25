@@ -34,7 +34,7 @@
             <p class="tg-st-step">Step 6 of 6 · Crypto · {{ $here['asset']['name'] ?? '' }}</p>
             <h1>{{ $kpi ? 'Your backtest result' : ($busy ? 'Testing your rule' : 'Check it, then test it') }}</h1>
         @else
-            <p class="tg-st-step">Step {{ $legs ? '5 of 5' : '4 of 4' }} · {{ $here ? $here['asset']['name'] : $name }}{{ $legs ? ' options' : '' }}</p>
+            <p class="tg-st-step">Step {{ $legs ? '5 of 5' : '4 of 4' }} · {{ $here ? $here['asset']['name'] : $name }}{{ $legs ? ' '.\App\Livewire\Admin\StrategyBuilder::tradeWords($ir) : '' }}</p>
             <h1>Your trade, start to end</h1>
         @endif
     </div>

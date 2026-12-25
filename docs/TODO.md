@@ -1274,7 +1274,7 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - FOUND + FIXED: a session's high or low was not "unbroken" when the first candle after it opened a tick outside, so the break was lost (gold 12 Jun and 17 Jul). It counts now, also for the Level start's session levels.
   - Checked: a separate count from each city's own clock equals the engine on made data over both clock changes and on repo gold (Tokyo, London, New York; 5M, 15M, 30M). Browser test on phone and laptop size.
   - SS-1 and SS-2 live on the T40 25 Dec (00f941d9; 45 of 45 saved rules unchanged). Gold breaks the Tokyo IB early: 126 of 141 before 08:00 IST, the latest at 14:30.
-  - SS-3 [x] NSE and MCX have the same card with their opening hour (09:15–10:15, 09:00–10:00 IST), all candles up to 1 hour. A clock start on MCX futures no longer keeps a stop at a signal candle it does not have. Page only, no engine change; T40 deploy asked.
+  - SS-3 [x] NSE and MCX have the same card with their opening hour (09:15–10:15, 09:00–10:00 IST), all candles up to 1 hour. A clock start on MCX futures no longer keeps a stop at a signal candle it does not have. Page only, no engine change; live 25 Dec (074d099a). Step headers of an MCX futures rule said "options": fixed on Start, Exit and Review.
   - Why by name: a fixed 01:00 London is Tokyo's IB end only in UK winter; in summer it is Tokyo's open. Tokyo IB end = 06:30 IST all year.
 - 2026-12-25 (T40 deploy thread) 00f941d9 (session starts, engine 11) deployed.
   - Before: the full compare vs 25b043f8 (60 days, all fields) shows all 45 saved rules unchanged; no rule on paper; 459 tests pass.

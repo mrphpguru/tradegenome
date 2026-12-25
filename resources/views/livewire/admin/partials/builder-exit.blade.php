@@ -37,7 +37,7 @@
             <p class="tg-st-step">Step 5 of 6 · Crypto · {{ $here['asset']['name'] ?? '' }}</p>
             <h1>When does the trade end?</h1>
         @else
-            <p class="tg-st-step">Step {{ $legs ? '4 of 5' : '3 of 4' }} · {{ $here ? $here['asset']['name'] : $name }}{{ $legs ? ' options' : '' }}</p>
+            <p class="tg-st-step">Step {{ $legs ? '4 of 5' : '3 of 4' }} · {{ $here ? $here['asset']['name'] : $name }}{{ $legs ? ' '.\App\Livewire\Admin\StrategyBuilder::tradeWords($ir) : '' }}</p>
             <h1>When to exit?</h1>
         @endif
     </div>

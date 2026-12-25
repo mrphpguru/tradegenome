@@ -1173,6 +1173,12 @@ class StrategyBuilder extends Component
         return in_array('FUT', $kinds, true) && count(array_diff($kinds, ['FUT'])) > 0 ? 'hybrid' : 'options';
     }
 
+    /** What the rule trades, for the step headers: "Crude oil futures", "NIFTY options", "NIFTY future + options". */
+    public static function tradeWords(array $ir): string
+    {
+        return ['futures' => 'futures', 'hybrid' => 'future + options'][self::tradeOf($ir)] ?? 'options';
+    }
+
     /** Back to the market screen, on the rule's own pack and asset. */
     public function changeMarket(): void
     {
