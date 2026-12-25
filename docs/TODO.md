@@ -1124,9 +1124,37 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
 - 24 Dec 2026: **zones, the fifth price action piece (S/R zones, equal highs / lows, channels in ONE card).** Pictures: /mnt/project-files/trend-lines/zones/. Owner "Yes, build it" 24 Dec 23:02 IST.
   - ZN-1 [x] library, `marks/zones.py` (`zone_events`): `sr_zone` = 3+ confirmed swings (highs and lows) within 0.5 ATR, last 192 candles; `equal_hl` = 2+ swings of one kind within 0.1 ATR, no close past them between; `channel` = a line on two swings and its parallel on 2+ swings of the other side. Same four events as levels (`level_events`), with a zone's near and far edge; never redrawn, known only from closed candles.
   - ZN-2 [x] card Start → Price action → Zone on every market: what price does × which zone; settings: touches, zone height, swing; stop past the zone's far edge, at least 1 ATR away.
-  - ZN-3 [x] check "Price is at a zone" for any other start · ZN-4 [x] story: zone as a band, its touches as numbered steps · ZN-5 [ ] side by side after costs, pre-registered.
+  - ZN-3 [x] check "Price is at a zone" for any other start · ZN-4 [x] story: zone as a band, its touches as numbered steps · ZN-5 [x] side by side after costs, pre-registered.
   - Order block and supply / demand join the same card later as more kinds of zone.
 - 24 Dec 2026: **order block and supply / demand, two more kinds in the Zone card.** Pictures: /mnt/project-files/trend-lines/order-blocks/. Owner "Yes, build it" 24 Dec 23:30 IST.
   - OB-1 [x] library, `marks/zones.py`: `order_block` = the charts' own rule (lq-0.5, `facts/zones.py`): the last opposite candle within 3 bars of the start of a leg that closes past the last swing and holds a qualified gap; zone = that candle's full range. `supply_demand` = 2 to 6 small candles in under 1 ATR, then a close 2 ATR away within 3 candles; zone = their range. Same four events. Equal to the charts' order blocks by test (`test_sentinel_zones.py`). A bounce or sweep counts on price's first comeback only.
-  - OB-2 [x] two more values of the `zone` setting in the card, the check, the stop and the story, on every market · OB-3 [ ] side by side after costs, pre-registered.
+  - OB-2 [x] two more values of the `zone` setting in the card, the check, the stop and the story, on every market · OB-3 [x] side by side after costs, pre-registered.
   - First count on gold 15M (196 days): 1.6 order blocks a day, 0.5 supply / demand zones a day.
+- 24 Dec 2026: **ZN-5, zones side by side: no start holds up** on gold, silver, crude or natural gas (branch claude/project-thread-m5vk0h, research_zone_ways_2026-12-24). Silver, equal highs or lows, closes past was the one candidate (+22.42 R, 115 trades) and FAILED its sealed run (25 trades, -8.49 R). Silver's sealed months are now used for it; nothing tuned.
+- 24 Dec 2026: **Fibonacci, the last price action piece.** Pictures: /mnt/project-files/trend-lines/fibonacci/. Waits for the owner's yes.
+  - FB-1 [ ] library, `marks/zones.py` kind `fib`: the last move = from the far end of a leg that closed past the last swing to the next confirmed swing, at least 3 ATR long; zone = 38.2 to 50 %, 50 to 61.8 % (default) or 61.8 to 78.6 % of it given back; percentages as the charts' drawing tool; first comeback only.
+  - FB-2 [ ] one more value of the `zone` setting + "The pullback gives back"; targets at the move's end, 127.2 % and 161.8 % of the move on the Exit step · FB-3 [ ] story draws the move, the zone and the target · FB-4 [ ] side by side after costs, pre-registered.
+- 2026-12-24 (T40 deploy thread) Zone ways study (ZN-5): worktree ~/work/tg-zone-ways on exp/zone-ways at f8d75015, with the work copy kept at 9ffa425b; results at ee2cf78c.
+  - Cost: xau 274 s / 597 MB, xag 245 / 581, cl 171 / 418, natgas 174 / 420.
+  - One CANDIDATE, xag equal_hl.break: 115 trades, +22.42 R, random 99.9, flip 99.3.
+  - Its one sealed run (24 Oct – 23 Dec) FAILED: 25 trades, 24 % won, −8.49 R, PF 0.58, flip 5.6, random 3.6.
+  - Every other start failed in dev.
+- 2026-12-24 (T40 deploy thread) 1e716dfe (order block + supply/demand in the Zone card) deployed.
+  - Before: tests pass (597 Python, 20 Laravel); engine_diff --days 60 vs 9ffa425b shows all 41 saved rules unchanged; no zone rule was saved since 9ffa425b (highest version 59).
+  - Deploy: npm build, caches, and builder, public-lab and alerts restarted (no trade open, no news). Live state and the RSI position are unchanged.
+  - Live (laptop + phone): the zone kinds now include "order block" ("touches an order block under it … closes back above, to buy") and "supply or demand zone" ("touches a demand zone … closes back above, to buy").
+  - NSE + MCX reach "Every part is ready" with both kinds. Nothing was saved yet; that waits for OB-3.
+- 2026-12-24 (T40 deploy thread) Live gold zone rule (sr_zone bounce 15M, defaults; draft 61, v60, run 54), run after ZN-5 had closed.
+  - Result, full period 9 Jan – 23 Dec INCLUDING the sealed months, so not an unseen check: 99 trades, 27 % won, −₹12,852 after costs, ₹3,852 of fees. The run took 19 s; the child peaked at 742 MB.
+  - Stories (23, 17, 16 Dec, laptop + phone, 0.4–2.3 s): the zone box is drawn from the first touch to the trade's end, and the touches are numbered with "known at …, 5 candles later". All were known before the signal.
+  - The 17 Dec short stopped one minute after entry, a real spike (the 06:31 IST minute high was 3675.81).
+- 2026-12-24 (T40 deploy thread) Order block ways study (OB-3): worktree ~/work/tg-order-block-ways on exp/order-block-ways at f4b70bed, on code with 1e716dfe; results at ae160a36.
+  - Cost: xau 197 s / 592 MB, xag 193 / 575, cl 136 / 413, natgas 148 / 413.
+  - One CANDIDATE, cl supply_demand.break: 60 trades, +22.29 R, random 99.9, flip 98.7.
+  - Its one sealed run FAILED: 14 trades (under 15), −2.89 R, PF 0.73, flip 48.4, random 27.8.
+  - Every other start failed in dev.
+- 2026-12-24 (T40 deploy thread) Live gold order block rule (bounce 15M, defaults; draft 63, v62, run 56), full period 9 Jan – 24 Dec including the sealed months: 97 trades, 31 % won, −₹7,259 after costs, ₹3,759 of fees. The run took 20 s; the child peaked at 740 MB.
+  - Stories (23, 22, 18 Dec): the "Order block" box ("the last red candle before the rise … known once the strong move closed") and a "Strong move" step ("closed above the last high at 3601.27").
+  - A dashed "Last high / Last low" line runs from its swing to the strong move. All of it was known before the entry.
+  - NOTE: draft 62 (v61, "TEST E2E gold order block bounce 15m") is a mislabelled duplicate of the sr_zone rule (my script's order-block pick didn't apply). It is a test rule; delete it with the other TEST rules if wanted.
+- 24 Dec 2026: **OB-3, order blocks and supply / demand side by side: no start holds up** (branch claude/project-thread-m5vk0h, research_order_block_ways_2026-12-24). Crude, supply / demand, closes past was the one candidate (+22.29 R, 60 trades) and FAILED its sealed run (14 trades, -2.89 R). Crude's sealed months are now used for it; nothing tuned.
