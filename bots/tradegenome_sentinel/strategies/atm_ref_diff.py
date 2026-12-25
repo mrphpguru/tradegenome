@@ -59,7 +59,7 @@ def rules(minutes_of=bench.load_minutes, folder: Path | None = None, chain_of=po
         for x in setups:
             if not x.get("entry_ms") or x.get("status") == "pending" or not x.get("exit_ms"):
                 continue
-            a = position.run(ir["position"], x, chain)
+            a = position.run(ir["position"], x, chain, ref="future")
             b = position.run(ir["position"], x, chain, ref="expiry_future")
             row["trades"] += 1
             row["opened_now"] += bool(a.get("opened"))
@@ -93,7 +93,7 @@ def paper(folder: Path | None = None, exports_folder: Path | None = None, chain_
         chain = chain_of(ir)
         for t in body.get("trades") or []:
             sg = 1 if t.get("side") == "long" else -1
-            a, _ = position.open_legs(ir["position"], int(t["entry_ms"]), sg, chain)
+            a, _ = position.open_legs(ir["position"], int(t["entry_ms"]), sg, chain, ref="future")
             b, _ = position.open_legs(ir["position"], int(t["entry_ms"]), sg, chain, ref="expiry_future")
             sa, sb = [lg["strike"] for lg in a or []], [lg["strike"] for lg in b or []]
             out.append({"file": p.name, "entry_ms": t["entry_ms"], "side": t.get("side"), "net_inr": t.get("net_inr"),

@@ -87,10 +87,11 @@ def front_on(cons: list[tuple[int, date]], day: date) -> tuple[int, date] | None
 
 
 def price_at(conn, iid: int, ms: int, stale_ms: int = 10 * 60_000) -> float | None:
-    """The contract's last 1-minute close at or before ms, at most stale_ms old (instrument_bars, the canonical series)."""
+    """The close of the contract's last 1-minute bar FINISHED by ms (a bar opened at ts closes at ts + 1 minute, so a
+    test never reads a price from after its moment), at most stale_ms old (instrument_bars, the canonical series)."""
     from bots.tradegenome_sentinel.store import instrument_bars
     with conn.cursor() as c:
         c.execute("SELECT close FROM instrument_bars WHERE instrument_id=%s AND granularity='m1' AND ts_utc <= %s AND ts_utc >= %s "
-                  "ORDER BY ts_utc DESC LIMIT 1", (iid, instrument_bars._dt(ms), instrument_bars._dt(ms - stale_ms)))
+                  "ORDER BY ts_utc DESC LIMIT 1", (iid, instrument_bars._dt(ms - 60_000), instrument_bars._dt(ms - stale_ms)))
         row = c.fetchone()
     return float(row[0]) if row and row[0] is not None else None

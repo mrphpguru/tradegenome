@@ -2824,7 +2824,9 @@ def _legs_story(out: dict, ir: dict, x: dict, p: dict, tfm: int, tz, f: dict) ->
     ref = next((lg for lg in legs if lg.get("atm_ref")), None)
     s_in = spot(t_in)
     if ref:
-        src_w = f"{idx} future" if ref.get("atm_from") == "future" else "the options' own forward price"
+        how = str(ref.get("atm_from") or "")
+        src_w = (f"{idx} future" if how == "future" else f"{idx} {how}, the one these options settle on" if how.endswith(" future")
+                 else "the options' own forward price")
         text += f" At-the-money was picked from the {src_w} ({ref['atm_ref']:,.0f} → {ref['strike']:,.0f})" + (f" while the {chart_w} was at {s_in:,.1f}." if s_in else ".")
     if fut_chart:  # mockup 121 (owner "Do the mcx work my ans is yes", 24 Dec 2026): the lot, the money in or out, the chain
         if ref and len(legs) and u_.get("strike_step"):

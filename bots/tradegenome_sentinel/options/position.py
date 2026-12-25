@@ -79,8 +79,8 @@ def expiry_price(und: dict, snap: history.Snap, expiry: date, t: float, src=None
 
 def _atm_price(und: dict, snap: history.Snap, t: float, expiry: date | None = None, src=None, ref: str | None = None) -> float | None:
     """The ATM reference of a leg. ref (else the underlying's atm_from in config/option_underlyings.json): "future" =
-    the capture's front future (backtests and paper today), "expiry_future" = the price of the future this expiry
-    settles on (expiry_price; the builder page from 25 Dec 2026), anything else = the parity forward."""
+    the capture's front future (NSE), "expiry_future" = the price of the future this expiry settles on (expiry_price;
+    MCX from 25 Dec 2026), anything else = the parity forward."""
     how = ref or und.get("atm_from")
     if how == "expiry_future" and expiry is not None:
         px, _ = expiry_price(und, snap, expiry, t, src)
@@ -119,7 +119,10 @@ def open_legs(position: dict, t_ms: int, sg: int, src, lot: int | None = None, r
                 return None, f"leg {i + 1}: no future price at that moment"
             px, how, k, iv = snap.future, "future", None, None
         else:
-            atm_px = _atm_price(und, snap, t, exp, src, ref)
+            if (ref or und.get("atm_from")) == "expiry_future":
+                atm_px, atm_from = expiry_price(und, snap, exp, t, src)
+            else:
+                atm_px, atm_from = _atm_price(und, snap, t, exp, src, ref), _ref_name(und, snap, ref)
             if atm_px is None:
                 return None, f"leg {i + 1}: no underlying price at that moment"
             k = strikes.resolve(lg.get("strike") or {}, snap.chain, atm_px, catalog.step(und, snap.chain, atm_px), t, kind,
@@ -137,7 +140,7 @@ def open_legs(position: dict, t_ms: int, sg: int, src, lot: int | None = None, r
         kinds.append(kind)
         legs.append({"n": i + 1, "side": side, "kind": kind, "strike": k, "expiry": exp.isoformat(), "lots": int(lg.get("lots", 1)),
                      "qty": qty, "entry": round(px, 2), "entry_fill": how, "entry_ms": snap.ms, "iv": iv,
-                     **({"atm_ref": round(atm_px, 2), "atm_from": _ref_name(und, snap, ref)} if kind != "FUT" else {})})
+                     **({"atm_ref": round(atm_px, 2), "atm_from": atm_from} if kind != "FUT" else {})})
     if not legs:
         return None, "no legs"
     return legs, ""
@@ -145,8 +148,6 @@ def open_legs(position: dict, t_ms: int, sg: int, src, lot: int | None = None, r
 
 def _ref_name(und: dict, snap: history.Snap, ref: str | None) -> str:
     how = ref or und.get("atm_from")
-    if how == "expiry_future":
-        return "expiry_future"
     return "future" if how == "future" and snap.future else "forward"
 
 

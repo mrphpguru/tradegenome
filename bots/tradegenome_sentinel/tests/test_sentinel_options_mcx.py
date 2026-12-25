@@ -416,6 +416,7 @@ class _Contracts:
 
             def execute(self, sql, args=()):
                 db.sql.append(sql)
+                db.args = args
                 self.rows = ([(71, "MCX:NATURALGAS:FUT:20261228"), (72, "MCX:NATURALGAS:FUT:20270127")] if "FROM instruments" in sql
                              else [(db.jan_close,)] if "FROM instrument_bars" in sql and args[0] == 72 and db.jan_close else [])
 
@@ -468,7 +469,7 @@ def test_the_natgas_page_is_drawn_on_the_future_its_options_settle_on():
         for side in ("up", "down"):
             L = out[side]
             assert [lg["strike"] for lg in L] == [290.0, 350.0, 230.0]
-            assert all(lg["atm_from"] == "expiry_future" and lg["iv"] and 0.3 < lg["iv"] < 1.5 for lg in L)
+            assert all(lg["atm_from"] == words and lg["iv"] and 0.3 < lg["iv"] < 1.5 for lg in L)
             days = max(lg["days"] for lg in L)
             p = pricing.payoff(L, out["spot"], days)
             assert p["xs"][0] <= 230 * 0.98 and p["xs"][-1] >= 350 * 1.02
@@ -477,16 +478,24 @@ def test_the_natgas_page_is_drawn_on_the_future_its_options_settle_on():
         assert all(abs(c["atm"] - 290.0) < 1 for c in out["chains"])
 
 
-def test_backtests_and_paper_keep_the_front_future_until_the_owner_says_yes():
-    """The same chain through options/position (backtests, paper): ATM stays on the stored front future (320) until
-    config/option_underlyings.json › atm_from moves to expiry_future (owner's decision, 25 Dec 2026)."""
-    from bots.tradegenome_sentinel.options import position
+def test_mcx_backtests_and_paper_pick_atm_on_the_future_the_options_settle_on():
+    """options/position (backtests, paper) with config/option_underlyings.json › atm_from "expiry_future" on MCX (25 Dec
+    2026): ATM is 290 on the January future, not 320 on the stored December one; ref="future" still gives the old pick
+    (the read-only comparison, strategies/atm_ref_diff). A January bar that is still forming is never read."""
+    from bots.tradegenome_sentinel.options import catalog, position, series
+    assert catalog.underlying("mcx_natgas")["atm_from"] == "expiry_future" and catalog.underlying("nifty")["atm_from"] == "future"
     pos = {"instrument": "options", "underlying": "mcx_natgas",
            "legs": [{"side": "buy", "kind": "CE", "strike": {"rule": "atm", "n": 0}, "expiry": {"rule": "month", "n": 0}, "lots": 1}]}
     got, _ = position.open_legs(pos, ms(18, 0), 1, Gas())
+    assert got[0]["strike"] == 290.0 and got[0]["atm_from"] == "forward"
+    got, _ = position.open_legs(pos, ms(18, 0), 1, Gas(jan_close=292.4))
+    assert got[0]["strike"] == 290.0 and got[0]["atm_from"] == "Jan future" and got[0]["atm_ref"] == 292.4
+    got, _ = position.open_legs(pos, ms(18, 0), 1, Gas(), ref="future")
     assert got[0]["strike"] == 320.0 and got[0]["atm_from"] == "future"
-    got, _ = position.open_legs(pos, ms(18, 0), 1, Gas(), ref="expiry_future")
-    assert got[0]["strike"] == 290.0
+    from bots.tradegenome_sentinel.store import instrument_bars
+    db = _Contracts(292.4)
+    series.price_at(db, 72, ms(18, 0))
+    assert "ts_utc <= %s" in db.sql[-1] and db.args[1] == instrument_bars._dt(ms(17, 59))  # the 18:00 bar is still forming
 
 
 def test_atm_ref_diff_lists_the_rules_and_paper_trades_that_would_open_other_strikes(tmp_path, monkeypatch):
