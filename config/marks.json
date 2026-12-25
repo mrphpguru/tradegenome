@@ -60,7 +60,7 @@
   {"id": "volume_profile", "family": "volume", "name": "Volume profile (VAH / VAL / POC)", "status": "planned"},
   {"id": "rel_volume", "family": "volume", "name": "Relative volume / volume spike", "status": "planned"},
   {"id": "delta", "family": "volume", "name": "Delta / order book", "status": "planned", "owner": "gold news recorder"},
-  {"id": "fib", "family": "measured", "name": "Fibonacci retracement / extension", "status": "planned"},
+  {"id": "fib", "family": "measured", "name": "Fibonacci pullback", "status": "built", "version": "fib-1", "item": "the part of the last move given back (38.2-50, 50-61.8 or 61.8-78.6 %); events as the zones, first comeback only; targets at the move's end, 127.2 % and 161.8 %", "gives": "event", "known_at": "the swing that ends the move is confirmed; an event at its candle's close; never redrawn", "owner": "marks/zones.zone_events (one calculator; owner 25 Dec 2026; builder blocks zone + zone_side, target kinds move_*)", "settings": {"swing": 5, "near_atr": 0, "max_age": 192, "retest_bars": 48, "feed": "ema", "warmup_periods": 2, "move_atr": 3, "part": "50_62", "about": "move_atr = the least a move must run; part = which pullback; percentages as the charts' drawing tool"}},
   {"id": "measured_move", "family": "measured", "name": "Measured move", "status": "planned"},
   {"id": "options_levels", "family": "outside", "name": "Max-OI strikes / PCR / max pain", "status": "planned", "owner": "options pages"},
   {"id": "news_times", "family": "outside", "name": "News times", "status": "planned", "owner": "news engine"},

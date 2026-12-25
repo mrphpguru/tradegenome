@@ -7,13 +7,17 @@
     $zone = $p['zone'] ?? $def['zone']['default'];
     $words = $vocabularyAll['timeframe_words'];
     $pill = fn (string $k) => ['path' => 'ir.setup.0.params.'.$k, 'spec' => $def[$k], 'only' => null, 'tfWords' => $words];
-    $move = in_array($zone, ['order_block', 'supply_demand'], true);  // zones a strong move left behind: the box marks the candles that made them
+    $move = in_array($zone, ['order_block', 'supply_demand', 'fib'], true);  // zones a strong move left behind: the box marks the candles that made them
     // the picture: closes of a made-up move that made the zone, then what price does at it; the zone lies over the market, except for
     // a bounce, a retest and a channel's bounce, drawn at a low
     $low = $move ? $what !== 'break' && $what !== 'retest' : $what === 'bounce' && $zone !== 'equal_hl';
     if ($move) {  // drawn as a demand zone under the market; turned over for the two ways that go up through a supply zone
-        [$from, $to, $band] = $zone === 'order_block' ? [5, 5, [42, 52]] : [4, 7, [43, 55]];
-        $made = $zone === 'order_block' ? [74, 68, 62, 56, 50, 44, 60, 76, 88, 84, 94, 102, 96, 88, 80, 72] : [84, 76, 66, 56, 48, 51, 47, 50, 66, 84, 98, 94, 102, 92, 82, 72];
+        [$from, $to, $band] = ['order_block' => [5, 5, [42, 52]], 'supply_demand' => [4, 7, [43, 55]], 'fib' => [12, 12, [44, 53]]][$zone];
+        $made = match ($zone) {
+            'order_block' => [74, 68, 62, 56, 50, 44, 60, 76, 88, 84, 94, 102, 96, 88, 80, 72],
+            'supply_demand' => [84, 76, 66, 56, 48, 51, 47, 50, 66, 84, 98, 94, 102, 92, 82, 72],
+            default => [30, 22, 14, 24, 36, 32, 46, 58, 54, 66, 78, 74, 90, 84, 78, 71],
+        };
         $end = match ($what) {
             'bounce' => [64, 57, 66, 78, 90],
             'retest' => [62, 50, 34, 24, 32, 40, 28, 18],
@@ -66,6 +70,9 @@
 <div class="tg-st-line">
     <span>When price</span>@include('livewire.admin.partials.builder-pill', $pill('what'))@if ($zone !== 'equal_hl')<span>{{ $zone === 'order_block' ? 'an' : 'a' }}</span>@endif@include('livewire.admin.partials.builder-pill', $pill('zone'))<span>on</span>@include('livewire.admin.partials.builder-pill', $pill('tf'))<span>candles</span>
 </div>
+@if ($zone === 'fib')
+    <div class="tg-st-line"><span>The pullback gives back</span>@include('livewire.admin.partials.builder-pill', $pill('part'))<span>of the last move</span></div>
+@endif
 <div x-data="{ more: false }">
     <button type="button" class="tg-st-add" x-on:click="more = ! more" :aria-expanded="more" x-text="more ? '− Fewer settings' : '+ More settings'">+ More settings</button>
     @if ($zone === 'sr_zone')<div class="tg-st-line" x-show="more" x-cloak><span>A zone needs at least</span>@include('livewire.admin.partials.builder-pill', $pill('touches'))<span>touches, no more than</span>@include('livewire.admin.partials.builder-pill', $pill('height_atr'))<span>ATR apart (1 ATR = a usual candle's range)</span></div>@endif
@@ -108,7 +115,13 @@
     @foreach ($touch as [$k, $top])<circle class="touch" cx="{{ $x($k) }}" cy="{{ $y($zone === 'channel' ? $at($k, $top) : ($top ? 80 : 50)) }}" r="4"/>@endforeach
     @if ($move)
         @if ($zone === 'order_block')<path class="line" stroke-dasharray="4 3" d="M{{ $x(0) }} {{ $y($broken) }}H{{ $x(8.5) }}"/>@endif
+        @if ($zone === 'fib')
+            @php $move = $low ? [12, 92] : [118, 38]; $edge = explode(' to ', $def['part']['words'][$p['part'] ?? $def['part']['default']]); @endphp
+            <path class="made" d="M{{ $x(2) }} {{ $y($move[0]) }}L{{ $x(12) }} {{ $y($move[1]) }}"/><circle class="made" cx="{{ $x(2) }}" cy="{{ $y($move[0]) }}" r="4"/><circle class="made" cx="{{ $x(12) }}" cy="{{ $y($move[1]) }}" r="4"/>
+            <text class="swing" x="{{ $x(11.3) }}" y="{{ $y($band[$low ? 1 : 0]) + 3 }}" text-anchor="end">{{ $edge[0] }}%</text><text class="swing" x="{{ $x(11.3) }}" y="{{ $y($band[$low ? 0 : 1]) + 3 }}" text-anchor="end">{{ $edge[1] }}</text>
+        @else
         <rect class="made" x="{{ $x($from - 0.5) }}" y="{{ $y($band[1]) - 2 }}" width="{{ round($x($to + 0.5) - $x($from - 0.5), 1) }}" height="{{ round($y($band[0]) - $y($band[1]) + 4, 1) }}"/>
+        @endif
     @endif
     <circle class="now" cx="{{ $x($mark) }}" cy="{{ $y($closes[$mark]) }}" r="9"/>
     <text class="said" x="350" y="168" text-anchor="end">{{ $said }}</text>

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import random
+from pathlib import Path
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
@@ -17,6 +18,7 @@ from bots.tradegenome_sentinel.facts import zones as chart
 from bots.tradegenome_sentinel.marks import indicators, structure, zones
 
 T0 = datetime(2026, 11, 2, tzinfo=UTC)
+REPO = Path(__file__).resolve().parents[3]
 
 
 def path(*closes, start=None):
@@ -61,7 +63,7 @@ def strong_walk(seed, n=1200):
 
 def lib(kind):
     st = marks.entry(kind)["settings"]
-    return {k: st[k] for k in ("swing", "touches", "height_atr", "near_atr", "max_age", "retest_bars", "min_span", "min_width_atr", "move_atr") if k in st}
+    return {k: st[k] for k in ("swing", "touches", "height_atr", "near_atr", "max_age", "retest_bars", "min_span", "min_width_atr", "move_atr", "part") if k in st}
 
 
 def seen(rows, kind, **kw):
@@ -154,6 +156,32 @@ def test_a_demand_zone_is_the_pause_before_the_strong_move_and_trades_once():
     z = got["zones"][0]
     assert z["edges"][0]["side"] == structure.SUPPORT and rows[z["to"]][4] in (95, 95.2) and z["known"] > z["to"]
     assert [e["kind"] for e in got["events"] if e["zone"] == 0] in (["bounce"], ["sweep"])
+
+
+@pytest.mark.parametrize("part,back,hit", [("38_50", 112, True), ("50_62", 112, False), ("50_62", 109.5, True), ("62_79", 109.5, False), ("62_79", 107, True)])
+def test_a_pullback_is_the_chosen_part_of_the_last_move(part, back, hit):
+    rows = path(*legs(90, 100, 95, 110, 100, 120, back, 118, step=1.5))
+    for r, sg in ((rows, 1), (flip(rows), -1)):
+        got = seen(r, "fib", near_atr=0, move_atr=3, part=part)
+        z = got["zones"][0]
+        a, b = z["move"]
+        shallow, deep = zones.PULLBACKS[part]
+        assert (a, b) == (pytest.approx(sg * 99.8), pytest.approx(sg * 120.2))
+        assert sorted((b - shallow * (b - a), b - deep * (b - a))) == pytest.approx([z["edges"][0]["low"], z["edges"][0]["high"]])
+        assert [(e["kind"], e["side"]) for e in got["events"] if e["zone"] == 0] == ([("bounce", sg)] if hit else [])
+
+
+@pytest.mark.parametrize("fall,hit", [([117, 113, 109.6, 109.5, 112], True), ([117, 109.5, 112, 113, 109.5, 112], False), ([115, 106, 105, 109, 112], False)])
+def test_a_comeback_before_the_move_is_known_counts_only_while_it_goes_on(fall, hit):
+    rows = path(*legs(90, 100, 95, 110, 100, 120, step=1.5), *fall)
+    for r, sg in ((rows, 1), (flip(rows), -1)):
+        assert [(e["kind"], e["side"]) for e in seen(r, "fib", near_atr=0, move_atr=3)["events"]] == ([("bounce", sg)] if hit else [])
+
+
+def test_the_pullback_uses_the_percentages_of_the_charts_drawing_tool():
+    js = (REPO / "bots" / "tradegenome_sentinel" / "viewer" / "static" / "drawings.js").read_text(encoding="utf-8")
+    drawn = {float(x) for x in js.split("FIB: [")[1].split("]")[0].split(",")}
+    assert {x for p in zones.PULLBACKS.values() for x in p} <= drawn
 
 
 def test_an_unknown_kind_is_refused():

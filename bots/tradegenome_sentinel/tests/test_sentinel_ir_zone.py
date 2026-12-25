@@ -26,7 +26,7 @@ def rule(zone="sr_zone", what="bounce", **extra):
 def library(gold):  # noqa: F811
     rows = [(t, *c[:4]) for t in ir_eval.grid(min(gold), max(gold), 15, ir_eval.ZoneInfo("Europe/London"))
             if (c := ir_eval.candle(gold, t, 15)) and indicators.candle_kept(t, 15, "market")]
-    keys = ("swing", "touches", "height_atr", "near_atr", "max_age", "retest_bars", "min_span", "min_width_atr", "move_atr")
+    keys = ("swing", "touches", "height_atr", "near_atr", "max_age", "retest_bars", "min_span", "min_width_atr", "move_atr", "part")
     return rows, {k: zones.zone_events(rows, k, **{n: v for n, v in marks.entry(k)["settings"].items() if n in keys}) for k in zones.KINDS}
 
 
@@ -50,6 +50,8 @@ def test_the_starting_settings_are_the_library_s():
     assert p["zone"]["values"] == b["zone_side"]["params"]["zone"]["values"] == list(zones.KINDS) and set(p["what"]["values"]) == set(zones.EVENTS)
     assert p["what"]["default"] == ir_eval.FIRST_WAY["zone"] and all(marks.entry(k)["settings"]["swing"] == p["swing"]["default"] for k in zones.KINDS)
     assert p["move_atr"]["default"] == marks.entry("supply_demand")["settings"]["move_atr"]
+    assert p["part"]["default"] == marks.entry("fib")["settings"]["part"] and p["part"]["values"] == list(zones.PULLBACKS)
+    assert {k for k in b["target"]["params"]["kind"]["values"] if k.startswith("move_")} == set(zones.MOVE_TARGETS)
     assert ir_eval.coverage(rule()) == []
 
 
@@ -58,6 +60,18 @@ def test_every_trade_starts_on_the_library_s_event_with_its_stop_past_the_zone(g
     for x in trades(gold, rule(zone, what, stop={"block": "stop", "params": {"at": "line", "offset_pts": 0.5}})):
         e = event_of(library, zone, what, x)
         assert float(x["stop"]) == pytest.approx(e["price"] - side(x) * 0.5, abs=0.001)
+
+
+@pytest.mark.parametrize("kind,past", [("move_end", 0), ("move_127", 0.272), ("move_162", 0.618)])
+def test_a_pullback_s_target_is_measured_from_its_move(gold, library, kind, past):  # noqa: F811
+    some = 0
+    for what in ("bounce", "sweep"):
+        for x in trades(gold, rule("fib", what, target={"block": "target", "params": {"kind": kind}})):
+            a, b = library[1]["fib"]["zones"][event_of(library, "fib", what, x)["zone"]]["move"]
+            assert float(x["target"]) == pytest.approx(b + past * (b - a), abs=0.001) and (float(x["target"]) - float(x["entry"])) * side(x) > 0
+            some += 1
+    assert some
+    assert not trades(gold, rule("order_block", "bounce", target={"block": "target", "params": {"kind": kind}}))  # no move, no price, no trade
 
 
 def test_the_candles_hold_trades_of_every_kind_of_zone(gold):  # noqa: F811
@@ -98,8 +112,9 @@ def test_the_story_draws_the_zone_and_counts_its_touches(gold, library, zone, wh
         moved = zone in zones.MOVE_KINDS
         known = rows[z["known"]][0] + 15 * MIN
         names = [s["step"] for s in st["steps"]]
-        assert sum(n.startswith("Touch ") for n in names) == min(6, e["touches"]) and ("Strong move" in names) == moved == (not e["touches"])
-        drawn = [ln for ln in st["lines"] if ln["label"].startswith("Channel")] if zone == "channel" else [b for b in st["boxes"] if b["label"].split()[0] in ("Support", "Resistance", "Equal", "Order", "Demand", "Supply")]
+        assert sum(n.startswith("Touch ") for n in names) == min(6, e["touches"]) and moved == (not e["touches"])
+        assert ("Strong move" in names) == (moved and zone != "fib") and ("Move ends" in names) == (zone == "fib") == any(ln["label"].startswith("Last move") for ln in st["lines"])
+        drawn = [ln for ln in st["lines"] if ln["label"].startswith("Channel")] if zone == "channel" else [b for b in st["boxes"] if b["label"].split()[0] in ("Support", "Resistance", "Equal", "Order", "Demand", "Supply", "50")]
         assert len(drawn) == (2 if zone == "channel" else 1) and all(d["show_ms"] == known <= x["conf_ms"] for d in drawn)
         assert ("broken" in " ".join(names).lower()) == (what == "retest")
         assert st["candles"][0]["ms"] == x["conf_ms"] - 15 * MIN and st["candles"][0]["label"].startswith("Buy: " if side(x) == 1 else "Sell: ")

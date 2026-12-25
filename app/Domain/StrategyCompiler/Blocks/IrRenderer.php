@@ -230,7 +230,9 @@ final class IrRenderer
                 $p['zone'] === 'supply_demand' && $own('move_atr') ? 'the strong move closes at least '.(float) $p['move_atr'].' ATR away' : '',
                 $p['zone'] !== 'supply_demand' && $own('swing') ? 'swings of '.(int) $p['swing'].' candles' : '']);
 
-            return strtr($def['what']['plain'][$p['what']]['sentence'], ['{tf}' => $all['timeframe_words'][$p['tf']] ?? $p['tf'], '{under}' => $z['under'], '{over}' => $z['over']])
+            $said = strtr($z['sentences'][$p['what']] ?? $def['what']['plain'][$p['what']]['sentence'], ['{under}' => $z['under'], '{over}' => $z['over']]);
+
+            return strtr($said, ['{tf}' => $all['timeframe_words'][$p['tf']] ?? $p['tf'], '{part}' => $def['part']['words'][$p['part']] ?? $p['part']])
                 .($more === [] ? '' : ' ('.implode(', ', $more).')');
         }
         if (($st['block'] ?? null) === 'candle_shape') {  // price action (owner 24 Dec 2026)

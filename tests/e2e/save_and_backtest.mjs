@@ -320,6 +320,8 @@ async function buildZone() {
   check(await sees("price touches a demand zone and a 15-minute candle"), "Zone: supply or demand");
   await pick("#p-ir-setup-0-params-zone", "order_block");
   check(await sees("price touches an order block under it"), "Zone: an order block");
+  await pick("#p-ir-setup-0-params-zone", "fib");
+  check(await sees("price gives back 50 to 61.8% of the last move up", "The pullback gives back"), "Zone: a Fibonacci pullback");
   await pick("#p-ir-setup-0-params-zone", "sr_zone");
   await step('button:has-text("+ Add a check")');
   await step('dialog .tg-st-tile:has(b:text-is("Price"))');
@@ -345,6 +347,33 @@ check(count() === "8,8", `Zone: one more draft and run (${count()})`);
 await buildZone();
 check(await sees("Saved ✓"), "Zone opened again: the page knows it is saved");
 check(count() === "8,8", `Zone: still eight drafts and runs (${count()})`);
+// Fibonacci pullback (25 Dec, TODO FB-1 to FB-3): its zone, a target measured from its move, and a target that lost its move
+async function buildPullback() {
+  await page.goto(`${base}/admin/system/strategy-builder`);
+  for (const sel of ['button:has-text("Crypto")', 'button:has-text("Start building")', '.tg-st-tile:has-text("Price action")', 'button.tg-st-pill:text-is("Zone")']) await step(sel);
+  await pick("#p-ir-setup-0-params-zone", "fib");
+  await pick("#p-ir-setup-0-params-part", "62_79");
+  check(await sees("price gives back 61.8 to 78.6% of the last move up"), "Pullback: how much of the move is a setting");
+  await shot("pullback-start");
+  for (const sel of ['button:has-text("Next: which way")', '.tg-st-tile:has-text("With the signal")', 'button:has-text("Next: how much")',
+    'button:has-text("Next: when to exit")']) await step(sel);
+  await pick("#p-ir-target-params-kind", "move_127");
+  check(await sees("the target is reached (127.2% of the last move)"), "Pullback: the target is 127.2% of the move");
+  await shot("pullback-exit");
+  await step('button:has-text("Next: check it")');
+  await page.fill("#rv-name", "Gold pullback of the last move");
+  await page.locator("#rv-name").blur();
+  await page.waitForLoadState("networkidle");
+}
+await buildPullback();
+check(await sees("Every part is ready."), "Pullback: Step 6 is ready");
+await shot("pullback-check");
+await step('button:has-text("Save and backtest")');
+check(await sees("Saved ✓"), "Pullback: Saved ✓ and testing");
+check(count() === "9,9", `Pullback: one more draft and run (${count()})`);
+await buildPullback();
+check(await sees("Saved ✓"), "Pullback opened again: the page knows it is saved");
+check(count() === "9,9", `Pullback: still nine drafts and runs (${count()})`);
 for (const m of ["NSE", "MCX"]) {  // the same card on the India builders
   await page.goto(`${base}/admin/system/strategy-builder`);
   for (const sel of m === "NSE" ? ['button:has-text("NSE")', 'button.tg-bpick:has-text("Options")', 'button:has-text("Start building")', 'button.tg-bpick:has-text("Short straddle")']
