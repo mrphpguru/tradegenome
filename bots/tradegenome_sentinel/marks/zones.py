@@ -5,7 +5,8 @@
   channel    two parallel lines, one over swing highs and one under swing lows, two or more touches each, no close outside;
   order_block    the last opposite candle before a strong move that closes past the last swing high or low (the charts' lq-0.5
              rule, facts/zones.py): at most OB_SEARCH_BARS before the leg's far end, the leg holding a qualified gap;
-  supply_demand  a pause of 2 to 6 small candles, then a close move_atr x ATR away from it within 3 candles.
+  supply_demand  a pause of 2 to 6 small candles, then a close move_atr x ATR away from it within 3 candles;
+  fib        the pullback of the last move (Fibonacci): the part of it between two percentages given back, 0 % = its end.
 
 rows = closed candles (t, open, high, low, close), oldest first. As the trend lines (marks/structure.py): a swing counts once the
 candles after it have closed, a zone keeps the edges it was made with, and the answers for rows[:k] are the first answers for
@@ -14,8 +15,10 @@ from __future__ import annotations
 
 from bots.tradegenome_sentinel.marks.structure import RESISTANCE, SUPPORT, structure_events, swing_points
 
-MOVE_KINDS = ("order_block", "supply_demand")  # zones left behind by a strong move, not by swings: only the first comeback counts
+MOVE_KINDS = ("order_block", "supply_demand", "fib")  # zones left behind by a strong move, not by swings: only the first comeback counts
 KINDS = ("sr_zone", "equal_hl", "channel", *MOVE_KINDS)
+PULLBACKS = {"38_50": (0.382, 0.5), "50_62": (0.5, 0.618), "62_79": (0.618, 0.786)}  # the percentages of the charts' drawing tool
+MOVE_TARGETS = {"move_end": 0.0, "move_127": 0.272, "move_162": 0.618}  # how far past the move's end, as a part of the move
 EVENTS = ("bounce", "retest", "sweep", "break")
 
 
@@ -26,7 +29,7 @@ def edge_at(edge: dict, i: int) -> tuple[float, float]:
 
 
 def zone_events(rows: list[tuple], kind: str, swing: int = 5, touches: int = 2, height_atr: float = 0.5, near_atr: float = 0.1,
-                max_age: int = 192, retest_bars: int = 48, min_span: int = 0, min_width_atr: float = 2.0, move_atr: float = 2.0, atr: list | None = None) -> dict:
+                max_age: int = 192, retest_bars: int = 48, min_span: int = 0, min_width_atr: float = 2.0, move_atr: float = 2.0, part: str = "50_62", atr: list | None = None) -> dict:
     """{'zones': [...], 'events': [...], 'at': [one per candle]}.
 
     A zone: kind, edges [{side: SUPPORT (price is above it) | RESISTANCE, low, high, slope, p}], touches [(candle, price, 1 a high |
@@ -41,7 +44,8 @@ def zone_events(rows: list[tuple], kind: str, swing: int = 5, touches: int = 2, 
     break; `swing` = the far end of the move since then; `touches` = how many the zone had by then.
     at: 1 = the candle is at a zone or line under the market, -1 = at one over it, 0 = neither or both.
     An order block or supply / demand zone has no touches; it carries `from` and `to`, the candles that made it, and an order
-    block `ref` and `ref_price`, the swing its move closed past. It gives a bounce or a sweep, and counts for `at`, on price's
+    block `ref` and `ref_price`, the swing its move closed past, a pullback `move` (its start and end price). Only the last move
+    has a pullback: a newer one, or a price past the move's end, ends it. It gives a bounce or a sweep, and counts for `at`, on price's
     first comeback only; a close past it and the comeback to that still count."""
     from bots.tradegenome_sentinel.marks import indicators
     if kind not in KINDS:
@@ -50,7 +54,7 @@ def zone_events(rows: list[tuple], kind: str, swing: int = 5, touches: int = 2, 
     atr = indicators.atr(hi, lo, cl, 14) if atr is None else atr
     sh, sl = swing_points(hi, lo, swing, last=True)
     found, value = {1: set(sh), -1: set(sl)}, {1: hi, -1: lo}
-    born = _order_blocks(rows, op, hi, lo, cl, atr, swing) if kind == "order_block" else _pauses(op, hi, lo, cl, atr, height_atr, move_atr) if kind == "supply_demand" else {}
+    born = _order_blocks(rows, op, hi, lo, cl, atr, swing) if kind == "order_block" else _pauses(op, hi, lo, cl, atr, height_atr, move_atr) if kind == "supply_demand" else _moves(rows, op, hi, lo, cl, atr, swing, move_atr, part, near_atr) if kind == "fib" else {}
     points: list[tuple] = []  # the confirmed swings of the last max_age candles
     zones, on, events, at = [], [], [], []
 
@@ -96,6 +100,9 @@ def zone_events(rows: list[tuple], kind: str, swing: int = 5, touches: int = 2, 
             if i - (z["touches"][-1][0] if z["touches"] else z["known"]) > max_age:
                 close(z, i, "old")
                 continue
+            if kind == "fib" and ((hi[i] - z["move"][1]) if z["edges"][0]["side"] == SUPPORT else (z["move"][1] - lo[i])) > 0:
+                close(z, i, "old")
+                continue
             for k, e in enumerate(z["edges"]):
                 side, (low, high) = -e["side"], edge_at(e, i)  # a support is traded up from, a resistance down
                 if (cl[i] - (low if side == 1 else high)) * side < 0:
@@ -109,13 +116,15 @@ def zone_events(rows: list[tuple], kind: str, swing: int = 5, touches: int = 2, 
         at.append(here.pop() if len(here) == 1 else 0)
 
         def keep(made: dict) -> None:
-            z = {"id": len(zones), "kind": kind, "near": near_atr * atr[i], "known": i, "end": None, "ended": None, "broken": None, "used": False, **made,
-                 "visits": [{"left": False, "since": None, "past": False, "last": None} for _ in made["edges"]]}
+            z = {"id": len(zones), "kind": kind, "near": near_atr * atr[i], "known": i, "end": None, "ended": None, "broken": None, "used": False,
+                 "visits": [{"left": False, "since": None, "past": False, "last": None} for _ in made["edges"]], **made}
             zones.append(z)
             on.append(z)
 
         for made in born.get(i, ()):
             new = made["edges"][0]
+            for z in [z for z in on if kind == "fib" and z["broken"] is None]:
+                close(z, i, "old")
             if not any(z["broken"] is None and not z["used"] and z["edges"][0]["side"] == new["side"] and _meet(z["edges"][0], new, i) for z in on):
                 keep(made)
         if kind in MOVE_KINDS:
@@ -199,6 +208,38 @@ def _pauses(op: list, hi: list, lo: list, cl: list, atr: list, height: float, mo
                     break
             if i in out:
                 break
+    return out
+
+
+def _moves(rows: list, op: list, hi: list, lo: list, cl: list, atr: list, swing: int, least: float, part: str, near_atr: float) -> dict[int, list]:
+    """{the candle that confirms the end of a move: [its pullback zone]}. A move closed past the last swing; it runs from the far
+    end before that close to the first confirmed swing from it on, at least `least` x ATR, with no close back past its start.
+    Price can be back in the zone before that swing is confirmed: a comeback still going on counts, one already over does not."""
+    shallow, deep = PULLBACKS[part]
+    sh, sl = swing_points(hi, lo, swing, last=True)
+    out = {}
+    for e in structure_events(rows, swing, atr=atr)["events"]:
+        i, sg = e["i"], e["side"]
+        if e["kind"] not in ("turn", "continue") or atr[i] is None:
+            continue
+        start = min(range(e["ref"], i + 1), key=lambda k: ((lo[k] if sg == 1 else -hi[k]), -k))
+        end = next((k for k in (sh if sg == 1 else sl) if k >= i), None)
+        if end is None or end + swing >= len(cl):
+            continue
+        a, b = (lo[start], hi[end]) if sg == 1 else (hi[start], lo[end])
+        if (b - a) * sg < least * atr[i] or any((cl[k] - a) * sg < 0 for k in range(start + 1, end + swing + 1)):
+            continue
+        low, high = sorted((b - shallow * (b - a), b - deep * (b - a)))
+        near, far, close_by = (high, low, near_atr * atr[end + swing]) if sg == 1 else (low, high, near_atr * atr[end + swing])
+        visit, over = {"left": True, "since": None, "past": False, "last": None}, False
+        for k in range(end + 1, end + swing + 1):
+            tip = lo[k] if sg == 1 else hi[k]
+            if (tip - near) * sg <= close_by:
+                visit.update(since=k if visit["since"] is None else visit["since"], last=k, past=visit["past"] or (tip - far) * sg < 0)
+            turned = visit["since"] is not None and (cl[k] - near) * sg > 0 and (visit["last"] < k or (cl[k] - op[k]) * sg > 0)
+            over |= turned or (cl[k] - far) * sg < 0
+        if not over:
+            out[end + swing] = [{"edges": [_edge(SUPPORT if sg == 1 else RESISTANCE, low, high)], "touches": [], "from": start, "to": end, "move": (a, b), "visits": [visit]}]
     return out
 
 

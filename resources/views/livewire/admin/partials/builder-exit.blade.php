@@ -134,7 +134,7 @@
             <div class="tg-st-row">{!! $sw($tOn, 'target', 'Target') !!}
                 <span class="t">The target is reached
                     @if ($tOn)
-                        @include('livewire.admin.partials.builder-pill', ['path' => 'ir.target.params.kind', 'spec' => $tDef['params']['kind'], 'only' => ['r', 'points', 'level']])
+                        @include('livewire.admin.partials.builder-pill', ['path' => 'ir.target.params.kind', 'spec' => $tDef['params']['kind'], 'only' => $SB::targetChoices($ir)])
                         @if ($tNeed && $tNeed !== 'level')@include('livewire.admin.partials.builder-pill', ['path' => 'ir.target.params.'.$tNeed, 'spec' => $tDef['params'][$tNeed], 'only' => null])@endif
                         @if ($tNeed === 'level')@include('livewire.admin.partials.builder-pill', ['path' => 'ir.target.params.level', 'spec' => $tDef['params']['level'], 'only' => null])@endif
                     @else <span>: 2 R</span> @endif

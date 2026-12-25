@@ -317,6 +317,18 @@ class StrategyBuilderTest extends TestCase
         foreach (['bounce' => 'Buy: turned away', 'retest' => 'Buy: came back, held', 'sweep' => 'Buy: closed back above', 'break' => 'Buy: closed above'] as $way => $picture) {
             $b->set('ir.setup.0.params.what', $way)->assertSee($picture);
         }
+        $b->set('ir.setup.0.params.zone', 'fib')->set('ir.setup.0.params.what', 'bounce')->assertSee('The pullback gives back')->assertSee('Buy: turned away')
+            ->assertSee('price gives back 50 to 61.8% of the last move up and a 15-minute candle closes back above that zone, to buy')
+            ->set('ir.setup.0.params.part', '62_79')->assertSee('gives back 61.8 to 78.6% of the last move down and closes back below it, to sell');
+        $moves = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'crypto')->call('startBuilding')->call('startKind', 'zone')
+            ->set('ir.setup.0.params.zone', 'fib')->call('toWay')->call('setWay', 'signal')->call('toExits')->assertSee('127.2% of the last move')
+            ->set('ir.target.params.kind', 'move_127');
+        $this->assertSame([], app(IrValidator::class)->validate($moves->get('ir')));
+        $moves->call('toCheck')->assertSee('127.2% of the last move');
+        $moves->call('toStart')->set('ir.setup.0.params.what', 'break');  // now the trade goes against the move: said, never changed silently
+        $said = array_column(app(IrDoctor::class)->diagnose($moves->get('ir'), app(IrValidator::class)->validate($moves->get('ir'))), 'text');
+        $this->assertStringContainsString('Fibonacci pullback', implode(' ', $said));
+        $moves->set('ir.target.params.kind', 'r')->call('toExits')->assertDontSee('127.2% of the last move');
         $b->set('ir.setup.0.params.swing', '');
         $said = array_column(app(IrDoctor::class)->diagnose($b->get('ir'), app(IrValidator::class)->validate($b->get('ir'))), 'text');
         $this->assertContains('Step 1 (Zone): type how many candles on each side make a swing, 2 to 20.', $said);

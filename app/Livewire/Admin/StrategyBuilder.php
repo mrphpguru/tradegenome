@@ -318,6 +318,15 @@ class StrategyBuilder extends Component
             fn ($at) => $at === $now || ! isset($needs[$at]) || self::makes($ir, $needs[$at])));
     }
 
+    /** The targets a chart rule can use: parts of the last move only after a Fibonacci pullback. The one chosen always stays. */
+    public static function targetChoices(array $ir): array
+    {
+        $now = $ir['target']['params']['kind'] ?? null;
+
+        return array_values(array_filter(['r', 'move_end', 'move_127', 'move_162', 'points', 'level'],
+            fn ($k) => $k === $now || ! str_starts_with($k, 'move_') || IrValidator::hasMove($ir['setup'] ?? [])));
+    }
+
     /** The stop for a start with no signal candle: ATR from entry, its usual multiple from the vocabulary. */
     public static function atrStop(): array
     {

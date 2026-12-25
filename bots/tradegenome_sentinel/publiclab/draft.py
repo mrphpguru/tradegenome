@@ -105,8 +105,9 @@ hammer or long tail = "rejection"; a strong / momentum candle = "strong"; inside
 "inside_break"), the start is ONE "candle_shape" step: "what" = the shape, "where" = "anywhere", "level" (with "items", as for a
 level start) or "swing" (at the last high or low); a stop beyond the shape is "at": "swing". A shape that only confirms another
 start is the check "candle_side". When the video trades a support or resistance ZONE from several touches, equal highs / equal lows
-(double top, liquidity above highs), a channel, an order block or a supply / demand zone, the start is ONE "zone" step: "zone" =
-"sr_zone", "equal_hl", "channel", "order_block" or "supply_demand"; "what" =
+(double top, liquidity above highs), a channel, an order block, a supply / demand zone or a Fibonacci pullback, the start is ONE "zone" step: "zone" =
+"sr_zone", "equal_hl", "channel", "order_block", "supply_demand" or "fib" (a Fibonacci pullback; "part" = "38_50", "50_62" or "62_79" of the last move, and the
+target "kind" may then be "move_end", "move_127" or "move_162"); "what" =
 "bounce", "retest", "sweep" (a false break) or "break"; a stop beyond the zone is "at": "line". Being at one only confirms: "zone_side". A trend line or a trend by highs and lows that
 only says which side to trade is the check "trend_line_side" or "structure_side". Every check (role only_if: averages, RSI, ATR, a trend line's
 side ...) goes in "ways": [{{"side": "long" | "short" | "any", "all": [{{"block": name, "params": {{...}}}}]}}], never in

@@ -24,6 +24,9 @@ final class IrValidator
     /** @var array<string, array> step id => its block definition */
     private array $steps = [];
 
+    /** @var list<array<string,mixed>> the rule's setup, for a target measured from its start */
+    private array $starts = [];
+
     /** The rule's market: which session set its named windows come from. */
     private ?string $market = null;
 
@@ -51,6 +54,7 @@ final class IrValidator
         }
 
         $this->top($ir);
+        $this->starts = is_array($ir['setup']) ? $ir['setup'] : [];
         $this->setup($ir['setup']);
         $this->roleBlock('entry', $ir['entry'], 'entry');
         $this->roleBlock('stop', $ir['stop'], 'stop');
@@ -406,6 +410,16 @@ final class IrValidator
         if ($name === 'stop' && ($p['at'] ?? '') === 'line' && ! $this->hasStepOutput('line')) {
             $this->err("{$at}.params.at", 'needs a trend line, level, market structure or zone step');
         }
+        if ($name === 'target' && str_starts_with((string) ($p['kind'] ?? ''), 'move_') && ! self::hasMove($this->starts)) {
+            $this->err("{$at}.params.kind", 'needs a start on a Fibonacci pullback that price touches or goes past, then turns away from');
+        }
+    }
+
+    /** Whether a start gives the last move a target can measure from: a Fibonacci pullback, traded the move's way. */
+    public static function hasMove(array $setup): bool
+    {
+        return collect($setup)->contains(fn ($st) => ($st['block'] ?? null) === 'zone' && ($st['params']['zone'] ?? null) === 'fib'
+            && in_array($st['params']['what'] ?? 'bounce', ['bounce', 'sweep'], true));
     }
 
     /**

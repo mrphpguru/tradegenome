@@ -264,7 +264,7 @@ def _lib(block: str, p: dict) -> tuple[str, int, object]:
         st = I.settings(kind)
         size = int(p.get("swing", st["swing"]))
         kw = {"touches": int(p.get("touches", st["touches"])), "height_atr": float(p.get("height_atr", st["height_atr"]))} if kind == "sr_zone" else {k: st[k] for k in ("touches", "min_width_atr", "height_atr") if k in st}
-        kw |= {"move_atr": float(p.get("move_atr", st["move_atr"]))} if kind == "supply_demand" else {}
+        kw |= {"move_atr": float(p.get("move_atr", st["move_atr"]))} if kind == "supply_demand" else {"move_atr": st["move_atr"], "part": p.get("part", st["part"])} if kind == "fib" else {}
 
         def made(h, lo, c, b):
             """As the trend lines: {"dir": at a zone under (1) or over (-1) the market, "events", "of"}."""
@@ -1096,6 +1096,8 @@ def b_lib_start(D: Day, s: dict) -> bool:
                 if not D.set_dir(s, e["side"]):
                     continue
                 D.out[s["id"]] = {"direction": e["side"], "candle": rows[j][1], "line": e["price"], "swing": e["swing"], "event": (e, rows[j][2]["of"])}
+                if blk == "zone" and (move := rows[j][2]["of"]["zones"][e["zone"]].get("move")):
+                    D.out[s["id"]]["move"] = move
                 if checks != [D.t]:
                     D.signal, D.signal_tf, D.t = rows[j][1], tf, at_
                 return True
@@ -1584,6 +1586,13 @@ def flipped(D: Day, at: int) -> bool:
 
 # ---- the trade (semantics 6-9) -----------------------------------------------------------------------------------------
 
+def _move_target(D: Day, kind: str) -> float | None:
+    """The price of a move target (owner 25 Dec 2026): the end of the move a Fibonacci pullback started from, or past it."""
+    from bots.tradegenome_sentinel.marks.zones import MOVE_TARGETS
+    move = next((o["move"] for o in reversed(list(D.out.values())) if o.get("move")), None)
+    return None if kind not in MOVE_TARGETS or move is None else move[1] + MOVE_TARGETS[kind] * (move[1] - move[0])
+
+
 def trade(D: Day) -> dict | None:
     ir, f, sg = D.ir, D.f, D.dir
     en, st_, tg = ir["entry"].get("params") or {}, ir["stop"].get("params") or {}, ir["target"].get("params") or {}
@@ -1623,7 +1632,7 @@ def trade(D: Day) -> dict | None:
             if stop0 is not None:
                 stop0 -= sg * float(st_.get("offset_pts", 0))
             r0 = None if stop0 is None else (level - stop0) * sg
-            tgt0 = level + sg * r0 * float(tg["r"]) if (tg.get("kind") == "r" and r0) else (D.ref(tg["level"]) if tg.get("kind") == "level" else None)
+            tgt0 = level + sg * r0 * float(tg["r"]) if (tg.get("kind") == "r" and r0) else (D.ref(tg["level"]) if tg.get("kind") == "level" else _move_target(D, tg["kind"]))
             return {"side": "long" if sg == 1 else "short", "status": "pending", "conf_ms": t_sig, "entry_ms": None,
                     "valid_to": t_sig + valid, "entry": f"{level:.4f}", "stop": None if stop0 is None else f"{stop0:.4f}",
                     "target": None if tgt0 is None else f"{tgt0:.4f}", "order": typ, "skipped": False}
@@ -1658,7 +1667,7 @@ def trade(D: Day) -> dict | None:
         return None
     kind = tg["kind"]
     target = (px + sg * risk * float(tg["r"]) if risk else None) if kind == "r" else D.ref(tg["level"]) if kind == "level" else \
-        px + sg * float(tg["points"]) if kind == "points" else None
+        px + sg * float(tg["points"]) if kind == "points" else _move_target(D, kind)
     held = [int(b["params"]["minutes"]) for b in ir.get("exit") or [] if b.get("block") == "time_in_trade"]
     t_held = t_in + min(held) * MIN if held else None
     if t_held is not None and t_held < t_exit:
@@ -1666,7 +1675,7 @@ def trade(D: Day) -> dict | None:
     else:
         exit_why = "time"
     flip = any(b.get("block") == "signal_flip" for b in ir.get("exit") or [])
-    if kind == "level" and (target is None or (target - px) * sg <= 0):
+    if (kind == "level" or kind.startswith("move_")) and (target is None or (target - px) * sg <= 0):
         return None
     mg = {b["params"]["kind"]: b["params"] for b in ir.get("manage") or []}
     t, out, half_px, cur = t_in, None, None, stop
@@ -2475,12 +2484,35 @@ def _trend_line_story(out: dict, D: Day, done: list, px) -> None:
 
 ZONE_WORDS = {"sr_zone": ("a support zone", "a resistance zone"), "equal_hl": ("equal lows", "equal highs"),
               "channel": ("the lower line of a channel", "the upper line of a channel"),
-              "order_block": ("an order block under the market", "an order block over the market"), "supply_demand": ("a demand zone", "a supply zone")}
+              "order_block": ("an order block under the market", "an order block over the market"), "supply_demand": ("a demand zone", "a supply zone"), "fib": ("the pullback of the last move up", "the pullback of the last move down")}
+
+
+def _given_back(z: dict) -> str:
+    """Which part of the move a pullback zone is: "50 to 61.8%"."""
+    (a, b), edge = z["move"], z["edges"][0]
+    part = sorted(round(abs(b - y) / abs(b - a) * 100, 1) for y in (edge["low"], edge["high"]))
+    return f"{part[0]:g} to {part[1]:g}%"
+
+
+def _pullback_steps(out: dict, z: dict, up: bool, of: dict, tf: int, px) -> None:
+    """A Fibonacci pullback's two steps, where the last move started and where it ended, and the move as a line."""
+    times, a, b, (start, end) = of["times"], z["from"], z["to"], z["move"]
+    way, known = "up" if up else "down", times[z["known"]] + tf * MIN
+    out["steps"].append({"ms": times[a], "at": times[a], "tf": out["tf"], "step": "Move starts", "phase": "forming", "price": round(start, 4), "pos": "below" if up else "above",
+                         "text": f"the last move {way} starts at {px(start)} (100%)", "now": f"Watching. A {'low' if up else 'high'} at {px(start)}."})
+    out["steps"].append({"ms": times[b], "at": times[b], "tf": out["tf"], "step": "Move ends", "phase": "setup", "price": round(end, 4), "pos": "above" if up else "below",
+                         "text": f"it ends at {px(end)} (0%); known at {_hm(known, IST)} IST, {of['swing']} candles later",
+                         "now": f"Setup. The move {way} ended at {px(end)}. Waiting for price to give back {_given_back(z)} of it."})
+    label = f"Last move {way}"
+    out["lines"].append({"kind": "trend", "points": [[times[a], round(start, 4)], [times[b], round(end, 4)]], "show_ms": known, "label": label, "color": LEVEL_COLORS[1],
+                         "tip": f"{label}, {px(start)} to {px(end)}"})
 
 
 def _move_zone_steps(out: dict, z: dict, up: bool, of: dict, tf: int, name: str, px) -> None:
     """The two steps that made an order block or a supply / demand zone: its candles, then the strong move; for an order block
     also the high or low that move closed past, as a dashed line."""
+    if z["kind"] == "fib":
+        return _pullback_steps(out, z, up, of, tf, px)
     times, a, b, i, edge = of["times"], z["from"], z["to"], z["known"], z["edges"][0]
     span, block, colour = f"{px(edge['low'])} to {px(edge['high'])}", z["kind"] == "order_block", "red" if up else "green"
     out["steps"].append({"ms": times[b], "at": times[b], "tf": out["tf"], "step": "Order block" if block else "Small candles", "phase": "forming",
@@ -2526,7 +2558,7 @@ def _zone_story(out: dict, D: Day, done: list, until: int, px) -> None:
         if e["kind"] == "retest":
             k = e["since"]
             y = zones.edge_at(edge, k)[0 if buy else 1]
-            out["steps"].append({"ms": times[k] + tf * MIN - MIN, "at": times[k], "tf": out["tf"], "step": {"channel": "Line broken", "equal_hl": "Broken", "order_block": "Block broken"}.get(kind, "Zone broken"),
+            out["steps"].append({"ms": times[k] + tf * MIN - MIN, "at": times[k], "tf": out["tf"], "step": {"channel": "Line broken", "equal_hl": "Broken", "order_block": "Block broken", "fib": "Pullback broken"}.get(kind, "Zone broken"),
                                  "phase": "setup", "price": round(y, 4), "pos": "above" if buy else "below", "text": f"a candle closed {'above' if buy else 'below'} {name}",
                                  "now": "Setup. It is broken. Waiting for price to come back to it and hold."})
         if kind == "channel":
@@ -2538,7 +2570,7 @@ def _zone_story(out: dict, D: Day, done: list, until: int, px) -> None:
         else:
             label = {"sr_zone": "Support zone" if edge["side"] == structure.SUPPORT else "Resistance zone",
                      "equal_hl": "Equal lows" if edge["side"] == structure.SUPPORT else "Equal highs", "order_block": "Order block",
-                     "supply_demand": "Demand zone" if edge["side"] == structure.SUPPORT else "Supply zone"}[kind]
+                     "supply_demand": "Demand zone" if edge["side"] == structure.SUPPORT else "Supply zone", "fib": z.get("move") and f"{_given_back(z)} pullback"}[kind]
             out["boxes"].append({"from_ms": times[old], "to_ms": until, "show_ms": known, "high": high, "low": low, "label": label, "tip": f"{label} {px(low)} to {px(high)}" + (f", {e['touches']} touches" if e["touches"] else "")})
         side = "above" if buy else "below"
         said, mark, word = {"bounce": (f"touched {where}, and turned away", "confirm", "touched, turned"), "sweep": (f"went past {where}, and closed back {side}", "confirm", f"closed back {side}"),

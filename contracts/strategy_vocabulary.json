@@ -740,6 +740,9 @@
           "type": "enum",
           "values": [
             "r",
+            "move_end",
+            "move_127",
+            "move_162",
             "level",
             "points",
             "none"
@@ -749,8 +752,12 @@
             "r": "{r} R",
             "level": "{level}",
             "points": "{points} pts from entry",
-            "none": "none: the stop or the time exit closes it"
-          }
+            "none": "none: the stop or the time exit closes it",
+            "move_end": "the end of the last move (0%)",
+            "move_127": "127.2% of the last move",
+            "move_162": "161.8% of the last move"
+          },
+          "note": "move_* = only after a \"zone\" start with zone = fib and what = bounce or sweep: the end of that move, or past it"
         },
         "r": {
           "type": "number",
@@ -1603,7 +1610,8 @@
             "equal_hl",
             "channel",
             "order_block",
-            "supply_demand"
+            "supply_demand",
+            "fib"
           ],
           "default": "sr_zone",
           "required": true,
@@ -1612,14 +1620,16 @@
             "equal_hl": "equal highs or lows",
             "channel": "a channel edge",
             "order_block": "an order block",
-            "supply_demand": "a supply or demand zone"
+            "supply_demand": "a supply or demand zone",
+            "fib": "a Fibonacci pullback"
           },
           "labels": {
             "sr_zone": "support or resistance zone",
             "equal_hl": "equal highs or lows",
             "channel": "channel edge",
             "order_block": "order block",
-            "supply_demand": "supply or demand zone"
+            "supply_demand": "supply or demand zone",
+            "fib": "Fibonacci pullback"
           },
           "plain": {
             "sr_zone": {
@@ -1651,8 +1661,37 @@
               "under": "a demand zone",
               "over": "a supply zone",
               "means": "a short pause of small candles, then a strong move away from it; only price's first comeback counts"
+            },
+            "fib": {
+              "label": "Fibonacci pullback",
+              "under": "the {part} pullback of the last move up",
+              "over": "the {part} pullback of the last move down",
+              "means": "part of the last move given back: 0% is where the move ended, 100% where it started; only price's first comeback counts",
+              "sentences": {
+                "bounce": "price gives back {part} of the last move up and a {tf} candle closes back above that zone, to buy; or gives back {part} of the last move down and closes back below it, to sell"
+              }
             }
           }
+        },
+        "part": {
+          "type": "enum",
+          "values": [
+            "38_50",
+            "50_62",
+            "62_79"
+          ],
+          "default": "50_62",
+          "words": {
+            "38_50": "38.2 to 50%",
+            "50_62": "50 to 61.8%",
+            "62_79": "61.8 to 78.6%"
+          },
+          "labels": {
+            "38_50": "38.2 to 50%",
+            "50_62": "50 to 61.8%",
+            "62_79": "61.8 to 78.6%"
+          },
+          "note": "only for zone = fib: how much of the last move price gives back"
         },
         "touches": {
           "ask": "type how many touches make a zone, 2 to 6",
@@ -1698,7 +1737,7 @@
         "line",
         "swing"
       ],
-      "note": "Start: a Mark Library zone made by price's own confirmed swings (marks/zones.zone_events; config/marks.json › sr_zone, equal_hl, channel, order_block, supply_demand), never redrawn. what: bounce = price touches it and turns away, retest = it closes past, comes back and holds, sweep = a false break, break = a close past it. direction = the side to trade; line = the zone's far edge (stop at line); swing = the far end of the move (stop at swing). Fixed prices such as the previous day's high are the \"level\" step, one line over highs or under lows is \"trend_line\".",
+      "note": "Start: a Mark Library zone made by price's own confirmed swings (marks/zones.zone_events; config/marks.json › sr_zone, equal_hl, channel, order_block, supply_demand, fib), never redrawn. what: bounce = price touches it and turns away, retest = it closes past, comes back and holds, sweep = a false break, break = a close past it. direction = the side to trade; line = the zone's far edge (stop at line); swing = the far end of the move (stop at swing). Fixed prices such as the previous day's high are the \"level\" step, one line over highs or under lows is \"trend_line\".",
       "short": "{tf} price {what} {zone}"
     },
     "candle_shape": {
@@ -2449,7 +2488,8 @@
             "equal_hl",
             "channel",
             "order_block",
-            "supply_demand"
+            "supply_demand",
+            "fib"
           ],
           "default": "sr_zone",
           "required": true,
@@ -2458,14 +2498,16 @@
             "equal_hl": "equal highs or lows",
             "channel": "a channel edge",
             "order_block": "an order block",
-            "supply_demand": "a supply or demand zone"
+            "supply_demand": "a supply or demand zone",
+            "fib": "a Fibonacci pullback (50 to 61.8%)"
           },
           "labels": {
             "sr_zone": "a support or resistance zone",
             "equal_hl": "equal highs or lows",
             "channel": "a channel edge",
             "order_block": "an order block",
-            "supply_demand": "a supply or demand zone"
+            "supply_demand": "a supply or demand zone",
+            "fib": "a Fibonacci pullback (50 to 61.8%)"
           }
         },
         "side": {
