@@ -131,7 +131,7 @@ final class IrRenderer
     public function trigger(array $ir, bool $plain = false): array
     {
         $this->lines($ir);  // sets the zone and the step names
-        $steps = array_map(fn ($st) => ($plain || in_array($st['block'], ['trend_line', 'structure', 'level', 'candle_shape', 'zone'], true) ? $this->plainStart($st) : null)
+        $steps = array_map(fn ($st) => ($plain || in_array($st['block'], ['trend_line', 'structure', 'level', 'candle_shape', 'zone'], true) ? $this->plainStart($st) : $this->sessionStart($st))
             ?? $this->lower($this->unlabelled($this->vocabulary->block($st['block'])['label'], $this->block($st, $st))), $ir['setup']);
         $one = $ir['setup'][0] ?? null;
         $atClock = count($ir['setup']) === 1 && $one['block'] === 'at_time' && isset($one['window']['from']) && (int) ($one['params']['after_min'] ?? 0) === 0;
@@ -267,8 +267,8 @@ final class IrRenderer
         return match ($is['when']) {
             'open' => "the {$s['name']} session opens, at ".$at($s['open']),
             'after' => "the first hour (IB) of the {$s['name']} session is over, at ".$at($s['ib_end']),
-            default => 'a '.($this->vocabulary->all()['timeframe_words'][$tf] ?? $tf)." candle closes above the high of {$s['name']}'s first hour (IB), to buy; or closes below its low, to sell, between "
-                .$at($s['ib_end'], $s['close']),
+            default => 'a '.($this->vocabulary->all()['timeframe_words'][$tf] ?? $tf)." candle closes above the high of {$s['name']}'s first hour (IB), to buy; or closes below its low, to sell, "
+                .($city === 'IST' ? "from {$s['ib_end']} IST until the market closes" : 'between '.$at($s['ib_end'], $s['close'])),
         };
     }
 

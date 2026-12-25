@@ -8,8 +8,8 @@
     $clock = fn (string $t) => $t.' '.$city.($city === 'IST' ? '' : ' ('.$C::istAllYear($t, $s['tz']).')');
     $choices = [
         'open' => ['when it opens', $clock($s['open'])],
-        'after' => ['when the first hour is over', $clock($s['ib_end']).', wherever price is. You pick buy or sell next'],
-        'break' => ['when price breaks the first hour', 'waits for a candle to close outside its high or low. The break picks buy or sell'],
+        'after' => ['when the first hour is over', $clock($s['ib_end']).', wherever price is'.($fixed ? '' : '. You pick buy or sell'.($crypto ? ' next' : ''))],
+        'break' => ['when price breaks the first hour', 'waits for a candle to close outside its high or low'.($fixed ? '' : '. The break picks buy or sell')],
     ];
     // the picture: open and close of each candle; the first four are the first hour, its high at 82 and low at 40
     $bars = $when === 'break' ? [[60, 66], [66, 78], [78, 46], [46, 62], [62, 70], [70, 64], [64, 76], [76, 95], [95, 102], [102, 98], [98, 108]]

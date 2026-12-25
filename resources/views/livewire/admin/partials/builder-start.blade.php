@@ -77,7 +77,7 @@
         <p class="tg-st-help">{{ $crypto ? 'What makes the trade start? Pick one.' : 'The moment we look.' }}</p>
         <div class="tg-st-tiles" role="group" aria-label="Start with">
             <button type="button" class="tg-st-tile" aria-pressed="{{ $startIs === 'time' ? 'true' : 'false' }}" wire:click="startKind('time')"
-                @if ($startIs === 'custom') wire:confirm="Your steps are replaced by one start at a time. Go on?" @endif><b>{{ $crypto ? 'At a time or session' : 'At a time' }}</b>@if ($crypto)A clock time, or Tokyo, London, New York by name @else{{ ($ir['tz'] ?? '') === 'Asia/Kolkata' ? \App\Livewire\Admin\StrategyBuilder::firstClock($ir['market'] ?? null) : '08:00' }}, every chosen day @endif</button>
+                @if ($startIs === 'custom') wire:confirm="Your steps are replaced by one start at a time. Go on?" @endif><b>At a time or session</b>@if ($crypto)A clock time, or Tokyo, London, New York by name @else{{ ($ir['tz'] ?? '') === 'Asia/Kolkata' ? \App\Livewire\Admin\StrategyBuilder::firstClock($ir['market'] ?? null) : '08:00' }}, every chosen day, or after the opening hour @endif</button>
             <button type="button" class="tg-st-tile" aria-pressed="{{ $startIs === 'indicator' ? 'true' : 'false' }}" wire:click="startKind('indicator')"
                 @if ($startIs === 'custom') wire:confirm="Your steps are replaced by one indicator start. Go on?" @endif><b>Indicator</b>{{ $crypto ? 'Price meets a line (EMA, RSI), or MACD, Supertrend, Bollinger bands' : 'EMA, RSI, MACD, Supertrend, Bollinger' }}</button>
             <button type="button" class="tg-st-tile" aria-pressed="{{ $startIs === 'price' ? 'true' : 'false' }}" wire:click="startKind('price')"
@@ -86,7 +86,7 @@
         </div>
         @if ($startIs === 'time')
             @php $bySession = $SB::sessionOf($ir); @endphp
-            @if ($crypto)
+            @if (\App\Domain\MarketData\Sessions\SessionCatalog::sessionStarts($ir['market'] ?? null) !== [])
                 <div class="tg-st-line">
                     <div class="tg-bseg" role="group" aria-label="Start by">
                         <button type="button" aria-pressed="{{ $bySession ? 'false' : 'true' }}" wire:click="startKind('time')">Clock time</button>
@@ -106,7 +106,7 @@
             </div>
             @endif
             @include('livewire.admin.partials.builder-clock', ['field' => 'st-time'])
-            @if (! $fixed && ! $sided && ! $crypto)
+            @if (! $fixed && ! $sided && ! $crypto && ($bySession['when'] ?? null) !== 'break')
                 {{-- a clock time has no up or down: the trade's side is chosen here (crypto: on its own step) --}}
                 <div class="tg-st-line">
                     <span>and</span>

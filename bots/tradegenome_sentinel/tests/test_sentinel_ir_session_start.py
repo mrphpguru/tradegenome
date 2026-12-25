@@ -84,3 +84,36 @@ def test_a_break_waits_for_a_close_outside_the_first_hour(session, first, tf):
     assert len(want) > 5 and [g for g in got if span[0] <= g[0] <= span[-1] + length * MIN] == want
     s = ir_eval.story(ir, f, got[-1][0])
     assert s is not None and any("initial balance" in str(m).lower() for m in s["steps"] + s["levels"])
+
+
+@pytest.mark.parametrize("market,ib,day,opens_at,length", [("nifty", "nse_ib", "nse_day", 555, 375), ("mcx_crude", "mcx_ib", "mcx_session", 540, 870)])
+def test_india_starts_after_its_opening_hour_or_on_its_break(market, ib, day, opens_at, length):
+    from bots.tradegenome_sentinel.tests.test_sentinel_ir_indicator_start import made
+    f, IST = made(market, 40), ZoneInfo("Asia/Kolkata")
+    days: dict = {}
+    for t in sorted(f):
+        days.setdefault(datetime.fromtimestamp(t / 1000, IST).date(), []).append(t)
+    first = [v[0] for v in days.values()]
+    assert session_catalog.named_window(ib)["of"] == day and first[0] % (1440 * MIN) == (opens_at - 330) * MIN
+
+    def of(when: str, tf: str = "15m") -> dict:
+        ir = rule("asia", when, "Asia/Kolkata", tf) | {"market": market}
+        ir["setup"][0]["window"] = {"session": day}
+        if when == "break":
+            ir["setup"][0]["params"]["items"] = [f"session:{ib}"]
+        return ir
+    for when, add in (("open", 0), ("after", 60)):
+        assert [x["conf_ms"] for x in ir_eval.past_ir(of(when), f)["setups"]] == [t + add * MIN for t in first]
+    for name, tf in (("5m", 5), ("15m", 15), ("30m", 30), ("1h", 60)):
+        got = [(x["conf_ms"], x["side"]) for x in ir_eval.past_ir(of("break", name), f)["setups"]]
+        want = []
+        for t0 in first:
+            hour = [f[t] for t in range(t0, t0 + 60 * MIN, MIN)]
+            hi, lo = max(r[1] for r in hour), min(r[2] for r in hour)
+            for t in range(t0 + 60 * MIN, t0 + length * MIN - tf * MIN + 1, tf * MIN):
+                c = f[t + (tf - 1) * MIN][3]
+                if c > hi or c < lo:
+                    want.append((t + tf * MIN, "long" if c > hi else "short"))
+                    break
+        since = got[1][0]  # the levels' ATR needs its candles first: it can get them in the middle of the first day
+        assert len(got) >= 4 and got[1:] == [w for w in want if w[0] >= since], name
