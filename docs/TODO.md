@@ -1232,3 +1232,10 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
     - v57: 14 Dec.
     - v58: 27 Oct, 4 Nov, 9 Nov and 16 Nov.
   - On those days the new engine has no trade at all. Sent to the coordinator.
+- 2026-12-25 (T40 deploy thread) b76849ce (engine 9) is STILL HELD.
+  - The 21 vanished trades are explained: wrapping ir_eval.trade shows one call at 00:00 London returning None on each of those days (an unfilled 00:00 order uses the day).
+  - NSE candles are fixed: NIFTY 1H now starts at 09:15, 10:15 … (old 09:00, 10:00 …).
+  - BUT the engine's NIFTY 1H EMA 20 is not the chart's: on 5 random closes it differs by −4.79 to +2.38 pts (chart /api/fema 1H n=20 vs ema_rows via _ema_day).
+  - EMA 20 start, points stop, last 60 days, old → new:
+    - NIFTY: 30M 14 → 17, 1H 12 → 15, 1D 0 → 0.
+    - MCX crude: 30M 28 → 31, 1H 18 → 22, 1D 0 → 0.
