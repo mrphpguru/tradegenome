@@ -57,7 +57,7 @@ def test_every_open_day_starts_at_that_minute_at_its_opening_price(f, market, at
 
 @pytest.mark.parametrize("at", ["09:15", "09:16", "09:20", "09:25"])
 def test_near_the_open_the_atr_stop_is_still_measured_on_the_rules_candles(at):
-    last = ir_eval.atr(NSE, ms(MONDAY, "00:00"), 15, IST)  # Friday's last 15M ATR, also on a Monday
+    last = ir_eval.atr(NSE, ms(MONDAY, "00:00"), 15, IST, 14, "nse")  # Friday's last 15M ATR, also on a Monday
     (x,) = ir_eval.run_day(NSE, MONDAY, rule(at))
     assert last and float(x["entry"]) - float(x["stop"]) == pytest.approx(1.5 * last, abs=0.001)
     assert last > 1.5 * ir_eval.atr(NSE, ms(MONDAY, "09:20"), 1, IST)

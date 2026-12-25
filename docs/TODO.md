@@ -1203,6 +1203,9 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
     6. India's ATR had too few candles for days after a closed day, so level starts there gave nothing: 3 more days are read.
     7. NSE's 15:15 and daily candles took in the closing auction (15:30–15:39), so the 1H EMA 20 was up to 4.8 points off the NIFTY chart (T40, 25 Dec). RSI 52/32 has its own candles and never did.
     8. Card: wrong price action numbers get a one-tap fix; a daily start that can never happen says so (today's levels; coming back to a level that lives one day), and a daily trend line, structure or zone start says how many past days it reads first (300 to 384, more than the T40 stores for most markets).
+    9. (after the T40 compare of f98e5b27) A day ended after 49 starts that were refused by a check or whose order never filled, with nothing said: gold 1M EMA 20, 3 trades a day, 231 → 398 trades on the repo's data. No limit now; 24 set-ups on 1M and 5M equal a separate count.
+    10. One order at a time: a start that comes while an entry order still waits is passed over (the 29 Oct and 9 Nov 00:15 London trades of v34 / v35 / v49 / v50). The Entry card says it.
+    11. NSE 15:15–15:20 from 3 Aug to 6 Dec 2026 (session_eras, no reliable index price) is left out of the engine's candles as on the chart. A candle still needs 60 % of its minutes, the chart needs all of them, so a day with one missing minute (1 Dec) can have a candle the chart leaves out.
   - SA-3b [ ] A stop or target on the NIFTY index can still be hit by a 15:30–15:39 auction minute (`ir_eval.trade`). Decide whether trades should stop looking at 15:30.
 - 2026-12-25 (T40 deploy thread) b40a12bd ("At a time" fixes, engine 8) deployed; builder and public-lab restarted. Alerts still wait for the open EMA5 crude short; that one restart brings in 2d9dd253 + b40a12bd.
   - Saved rules: engine_diff --days 60 vs 2d9dd253 shows all 45 unchanged. A fuller compare also matched stop, target, exit time and price, exit kind, net points and status, so no saved rule moves, including those on paper.
@@ -1256,3 +1259,8 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Daily EMA 20 start, 400 days:
     - NIFTY (272 stored trading days from 20 Nov 2025): 12 trades, all at 09:15 IST. Each follows a daily close across EMA 20 the day before; first 28 Apr 2026 long, 12 May short, 26 May long.
     - MCX crude: only 105 stored trading days (from 31 Jul 2026), so the EMA is warm for only about 5 candles and there are 0 trades.
+- 2026-12-25 (T40 deploy thread) f98e5b27 (engine 10, replaces b76849ce) is HELD.
+  - The full compare b40a12bd → f98e5b27 (60 days, all trade fields) moves 28 of 45 saved rules.
+  - 8 vanished trades fit none of the three checks (earlier trade, open trade, NSE): v34/35/49/50 on 29 Oct and 9 Nov, 00:15 London. Wrapping trade() shows the 00:00 London order unfilled, then the next start taken at 01:15 / 06:30 / 23:15. So the 00:15 start the old engine traded is skipped, probably while the 00:00 order was still waiting (reason b?).
+  - NIFTY 1H: the closes now match the chart on all 98 candles 7–24 Dec, the 15:15 candle included. The EMA 20 is within 0.01 only from 11 Dec 12:15 on; it reaches −0.22 at 4 Dec 15:15, decaying.
+  - Cause: on Tue 1 Dec the engine keeps a 15:15 1H candle that the chart drops (23 Nov – 6 Dec: 62 engine candles against 61 on the chart).

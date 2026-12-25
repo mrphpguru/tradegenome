@@ -123,6 +123,20 @@ def test_an_order_that_never_fills_does_not_use_up_the_day(valid, most):
     assert (late or most == 1) and all(ir_eval.story(ir, f, x["conf_ms"]) is not None for x in late[:3])
 
 
+@pytest.mark.parametrize("valid", [1, 2, 3])
+def test_a_start_is_passed_over_only_while_an_order_still_waits(valid, monkeypatch):
+    """One order at a time: every 15M candle here closes across the average, and no order can fill."""
+    lo = int(datetime(2026, 6, 1, tzinfo=ZoneInfo("UTC")).timestamp() * 1000)
+    f = {t: ((p := 4000 + 5 * (-1) ** (t // (15 * MIN))), p + 1, p - 1, p) for t in range(lo, lo + 4 * DAY, MIN)}
+    calls, real = [], ir_eval.trade
+    monkeypatch.setattr(ir_eval, "trade", lambda D: (calls.append(D.t), real(D))[1])
+    ir = rule("xau", "ema", {"tf": "15m", "period": 3, "condition": "cross_with_direction"}, {"type": "stop", "at": "signal_candle", "offset_pts": 1000, "valid_bars": valid})
+    assert ir_eval.past_ir(ir, f)["setups"] == []
+    day = [t for t in calls if date(2026, 6, 3) == datetime.fromtimestamp(t / 1000, ZoneInfo("Europe/London")).date()]
+    until = day[0] + 22 * 60 * MIN  # 00:00 to the 22:00 London break; nothing ends the day early (it stopped after 49 orders)
+    assert len(day) >= 22 * 4 // valid and {b - a for a, b in zip(day, day[1:]) if b <= until} == {valid * 15 * MIN}
+
+
 def test_the_closing_auction_is_no_part_of_nses_last_candle():
     f = made("nifty", 3)
     end = max(t for t in f if datetime.fromtimestamp(t / 1000, IST).date() == date(2026, 6, 1)) + MIN
@@ -139,3 +153,16 @@ def test_india_reads_far_enough_back_over_closed_days():
     st = features.Store({t: c for t, c in f.items() if datetime.fromtimestamp(t / 1000, IST).date() not in gone})
     ir_eval.past_ir(rule("nifty", "level", {"tf": "15m", "what": "break", "items": ["lvl:prev_day"], "confirm": "first"}), st.f, store=st)
     assert "2026-06-26" not in st.short_ema[(15, 14, "atr")]
+
+
+def test_the_2026_auction_break_is_no_part_of_an_nse_candle():
+    day = int(datetime(2026, 12, 1, tzinfo=IST).timestamp() * 1000)
+    at = day + (15 * 60 + 15) * MIN
+    f = {at + k * MIN: (100, 101, 99, 100 + k / 100) for k in range(15)}
+    f |= {at + k * MIN: (500, 501, 499, 500) for k in range(5)}
+    assert ir_eval.candle(f, at, 60, "nse") == (100, 101, 99, 100.14)
+    assert ir_eval.candle(f, at, 5, "nse") is None
+    gone = {t: c for t, c in f.items() if t not in (at + 13 * MIN, at + 14 * MIN)}
+    assert ir_eval.candle(gone, at, 60, "nse") is None  # 8 of the 9 minutes it needs
+    later = {t + 6 * 1440 * MIN: c for t, c in f.items()}
+    assert ir_eval.candle(later, at + 6 * 1440 * MIN, 60, "nse")[0] == 500

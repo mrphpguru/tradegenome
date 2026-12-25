@@ -102,7 +102,7 @@ final class IrRenderer
                     'text' => $this->sentence($l['text']), 'at' => $at],
                 'position' => $rules[] = ['part' => 'position', 'title' => 'What you trade', 'text' => $this->sentence($l['text']), 'at' => $at],
                 'way' => $rules[] = ['part' => 'way', 'title' => $l['label'], 'text' => $this->sentence($l['text']).' Checked when the setup completes. Neither side true: the rule waits for the next setup that day.', 'at' => $at],
-                'entry' => $rules[] = ['part' => 'entry', 'title' => 'Entry', 'text' => $this->sentence($l['text']).' Not filled in time: no trade, and the rule waits for the next start that day. The fill is the level itself, or the 1-minute open when it opened beyond it.', 'at' => $at],
+                'entry' => $rules[] = ['part' => 'entry', 'title' => 'Entry', 'text' => $this->sentence($l['text']).' Not filled in time: no trade, and the rule waits for the next start that day. A start that comes while the order is still waiting is passed over. The fill is the level itself, or the 1-minute open when it opened beyond it.', 'at' => $at],
                 'stop' => $rules[] = ['part' => 'stop', 'title' => 'Stop loss', 'text' => $this->sentence($l['text']), 'at' => $at],
                 'target' => $rules[] = ['part' => 'target', 'title' => 'Target', 'text' => $this->sentence($l['text']), 'at' => $at],
                 'manage' => $manage[] = $this->sentence($l['text']),
