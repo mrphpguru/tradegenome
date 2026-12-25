@@ -1273,5 +1273,12 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - SS-2 [x] Engine pieces reused: `at_time` with `window.session` + `after_min` 0 / 60 on the session itself (not on `tokyo_ib`: its own end is excluded, 0 trades), `level` on `session:<x>_ib` inside the session. New York = the stock market open, 09:30; its first hour ends at 10:30, so no 1-hour candles there.
   - FOUND + FIXED: a session's high or low was not "unbroken" when the first candle after it opened a tick outside, so the break was lost (gold 12 Jun and 17 Jul). It counts now, also for the Level start's session levels.
   - Checked: a separate count from each city's own clock equals the engine on made data over both clock changes and on repo gold (Tokyo, London, New York; 5M, 15M, 30M). Browser test on phone and laptop size.
-  - SS-3 [ ] Then NSE / MCX (`nse_ib`, `mcx_ib`): the catalog and the card are ready, only `StrategyBuilder::sessionOf` / `startSession` hold it to crypto.
+  - SS-1 and SS-2 live on the T40 25 Dec (00f941d9; 45 of 45 saved rules unchanged). Gold breaks the Tokyo IB early: 126 of 141 before 08:00 IST, the latest at 14:30.
+  - SS-3 [x] NSE and MCX have the same card with their opening hour (09:15–10:15, 09:00–10:00 IST), all candles up to 1 hour. A clock start on MCX futures no longer keeps a stop at a signal candle it does not have. Page only, no engine change; T40 deploy asked.
   - Why by name: a fixed 01:00 London is Tokyo's IB end only in UK winter; in summer it is Tokyo's open. Tokyo IB end = 06:30 IST all year.
+- 2026-12-25 (T40 deploy thread) 00f941d9 (session starts, engine 11) deployed.
+  - Before: the full compare vs 25b043f8 (60 days, all fields) shows all 45 saved rules unchanged; no rule on paper; 459 tests pass.
+  - Deploy: npm build, view:clear, config:cache, then builder and public-lab restarted. Health is all ok.
+  - Phone: At a time or session › Session › Tokyo › "when the first hour is over" reads "at 10:00 Tokyo (06:30 IST)". The break reads "… between 10:00–18:00 Tokyo (06:30–14:30 IST)".
+  - Read-only gold run, Tokyo IB break, 15M, 60 days: 45 trades; first starts 26 Oct 08:30 IST and 27 Oct 07:15 IST. The earliest time of day is 06:45, so none is before 06:45.
+  - Alerts still wait for the EMA5 crude short.

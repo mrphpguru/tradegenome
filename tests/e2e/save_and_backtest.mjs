@@ -421,6 +421,18 @@ for (const m of ["NSE", "MCX", "Crypto"]) {
   await step('.tg-bseg button:text-is("Clock time")');
   check((await page.inputValue("#st-time")) === "08:00", "Session: back to a clock time in one tap");
 }
+// Session starts on NSE and MCX: their opening hour, over or broken
+for (const [m, end] of [["NSE", "10:15"], ["MCX", "10:00"]]) {
+  await page.goto(`${base}/admin/system/strategy-builder`);
+  for (const sel of m === "NSE" ? ['button:has-text("NSE")', 'button.tg-bpick:has-text("Options")', 'button:has-text("Start building")', 'button.tg-bpick:has-text("Short straddle")', 'button:has-text("Next: when to open it")']
+    : ['button:has-text("MCX")', 'button.tg-bpick:has-text("Crude oil")', 'button.tg-bpick:has-text("Options")', 'button.tg-bpick:has-text("Crude oil mini")', 'button:has-text("Start building")', 'button.tg-bpick:has-text("Short straddle")', 'button:has-text("Next: when to open it")']) await step(sel);
+  await step('.tg-st-tile:has-text("At a time")');
+  await step('.tg-bseg button:text-is("Session")');
+  check(await sees(`the first hour (IB) of the ${m} session is over, at ${end} IST`), `${m} Session: after its opening hour`);
+  await page.selectOption("#st-session-when", "break"); await page.waitForLoadState("networkidle");
+  check(await sees(`from ${end} IST until the market closes`), `${m} Session: a break of its opening hour`);
+  await shot(`${m.toLowerCase()}-session-break`);
+}
 // Price action (owner 25 Dec): every kind's wrong number is said and fixed in one tap; a daily start that can never happen says so
 for (const m of ["NSE", "MCX", "Crypto"]) {
   await page.goto(`${base}/admin/system/strategy-builder`);

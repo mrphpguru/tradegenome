@@ -1324,4 +1324,22 @@ class StrategyBuilderTest extends TestCase
         $level = array_replace($b->get('ir'), ['setup' => [['id' => 's', 'block' => 'level', 'window' => ['from' => '00:00', 'to' => '23:59'], 'params' => ['tf' => '15m', 'what' => 'break', 'items' => ['session:tokyo_ib']]]]]);
         $this->assertSame('price', StrategyBuilder::startOf($level));  // the Level card's own rule stays a Level start
     }
+
+    public function test_nse_and_mcx_start_after_their_opening_hour_or_on_its_break(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        foreach ([['nse', 'nifty', 'nse_day', 'nse_ib', 'NSE', '10:15', '09:15'], ['mcx', 'mcx_crude', 'mcx_session', 'mcx_ib', 'MCX', '10:00', '09:00']] as [$pack, $market, $day, $ib, $name, $end, $open]) {
+            $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', $pack)->call('chooseAsset', $market)->call('chooseTrade', 'futures')
+                ->set('pickName', 'IB '.$name)->call('startBuilding')->call('startKind', 'time')->set('ir.side', 'long')
+                ->call('startSession')->assertSet('ir.setup.0.window', ['session' => $day])->assertSet('ir.setup.0.params.after_min', 60)->assertSet('ir.side', 'long')
+                ->assertSee("the first hour (IB) of the {$name} session is over, at {$end} IST")->assertSee('id="st-side"', false)->assertDontSee("s own clock");
+            $this->assertSame([], app(IrValidator::class)->validate($b->get('ir')), $name);
+            $b->call('startSession', $day, 'open')->assertSee("the {$name} session opens, at {$open} IST")
+                ->call('startSession', $day, 'break')->assertSet('ir.side', 'both')->assertSet('ir.setup.0.params.items', ['session:'.$ib])
+                ->assertSee("closes below its low, to sell, from {$end} IST until the market closes")->assertDontSee('id="st-side"', false)
+                ->set('ir.setup.0.params.tf', '1h')->call('startSession', $day, 'break')->assertSet('ir.setup.0.params.tf', '1h');
+            $this->assertSame([], app(IrValidator::class)->validate($b->get('ir')), $name);
+            $b->call('startSession', 'asia', 'after')->assertSet('ir.setup.0.window', ['session' => $day]);  // only its own market's sessions
+        }
+    }
 }

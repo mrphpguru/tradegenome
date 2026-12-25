@@ -983,24 +983,24 @@ class StrategyBuilder extends Component
     }
 
     /**
-     * The crypto "At a time" start by session name (owner 25 Dec 2026, "start a trade at Tokyo after IB"): {session, when}, or null.
+     * The "At a time" start by session name (owner 25 Dec 2026, "start a trade at Tokyo after IB"): {session, when}, or null.
      *
      * @return array{session: array<string, mixed>, when: string}|null
      */
     public static function sessionOf(array $ir): ?array
     {
-        return self::isCrypto($ir) && count($ir['setup'] ?? []) === 1 ? SessionCatalog::sessionStart($ir['setup'][0]) : null;
+        return count($ir['setup'] ?? []) === 1 ? SessionCatalog::sessionStart($ir['setup'][0]) : null;
     }
 
     /**
      * Candles a session's first hour can be broken on: up to an hour (a session is too short for bigger ones), and only those with a
-     * new candle where the first hour ends (New York's 10:30 falls inside a 1-hour candle).
+     * new candle where the first hour ends (New York's 10:30 falls inside a 1-hour candle; India's candles are counted from the open).
      *
      * @return list<string>
      */
     public static function sessionTfs(array $session): array
     {
-        $minute = (int) substr($session['ib_end'], 3);
+        $minute = $session['tz'] === 'Asia/Kolkata' ? $session['minutes'] : (int) substr($session['ib_end'], 3);
 
         return array_keys(array_filter(['1m' => 1, '3m' => 3, '5m' => 5, '15m' => 15, '30m' => 30, '1h' => 60], fn ($m) => $minute % $m === 0));
     }
@@ -1013,7 +1013,7 @@ class StrategyBuilder extends Component
     {
         $all = SessionCatalog::sessionStarts($this->ir['market'] ?? null);
         $s = collect($all)->firstWhere('id', $id) ?? $all[0] ?? null;
-        if ($s === null || ! self::isCrypto($this->ir) || ! in_array($when, ['open', 'after', 'break'], true)) {
+        if ($s === null || ! in_array($when, ['open', 'after', 'break'], true)) {
             return;
         }
         $was = self::sessionOf($this->ir);
@@ -1023,6 +1023,9 @@ class StrategyBuilder extends Component
             $this->ir['setup'][0]['params'] = ['what' => 'break', 'items' => ['session:'.$s['ib']], 'confirm' => 'first',
                 'tf' => in_array($tf, self::sessionTfs($s), true) ? $tf : '15m'] + $this->ir['setup'][0]['params'];
             $this->ir['setup'][0]['window'] = ['session' => $s['id']];
+            if (! self::isCrypto($this->ir) && ($was['when'] ?? null) !== 'break' && ($this->ir['ways'] ?? []) === []) {
+                $this->ir['side'] = 'both';  // buy or sell was picked for a moment without a direction; the break has its own
+            }
         } else {
             $this->startKind('time');
             $this->ir['setup'][0]['window'] = ['session' => $s['id']];
@@ -1642,7 +1645,7 @@ class StrategyBuilder extends Component
             'blocks' => $blocks,
             'setupBlocks' => array_filter($blocks, fn ($b) => $b['role'] === 'setup'),
             'vocabularyAll' => $vocabulary->all(),
-            'plainStart' => (self::isCrypto($this->ir) || self::startOf($this->ir) === 'price') && isset($this->ir['setup'][0]) ? $renderer->plainStart($this->ir['setup'][0]) : null,
+            'plainStart' => (self::isCrypto($this->ir) || self::startOf($this->ir) === 'price' || self::sessionOf($this->ir) !== null) && isset($this->ir['setup'][0]) ? $renderer->plainStart($this->ir['setup'][0]) : null,
             'trigger' => $trigger,
             'ending' => $ending,
             'review' => $this->stage === 'review' ? $this->review() : null,
@@ -1857,7 +1860,7 @@ class StrategyBuilder extends Component
             }
             unset($b);
         }
-        if (! isset($ir['position']) && ($ir['stop']['params']['at'] ?? null) === 'signal_candle' && ! self::makes($ir, 'candle')) {
+        if ((! isset($ir['position']) || self::tradeOf($ir) === 'futures') && ($ir['stop']['params']['at'] ?? null) === 'signal_candle' && ! self::makes($ir, 'candle')) {
             $ir['stop']['params'] = self::atrStop();  // an At-a-time start has no signal candle: the stop sits an ATR away instead
         }
         if (($ir['stop']['params']['at'] ?? null) === 'line' && ! self::makes($ir, 'line')) {
