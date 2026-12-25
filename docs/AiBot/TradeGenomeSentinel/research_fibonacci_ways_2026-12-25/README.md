@@ -37,3 +37,10 @@ under 60 trades is "too few", neither good nor bad; on repo gold a comeback that
   drawing: three stops (two of them the same entry with another target) and one target. No total was printed and no setting was changed
   after it. The rule "a comeback already over when the move is known does not count" was fixed from a hand-made path, before the stories.
 - Every price action piece so far failed with the same exits, so the starting guess is "no edge".
+
+## Result (25 Dec 2026, T40, script unchanged, code 2d9dd253): no start holds up
+
+Of 40 base runs none passed every development check, so no sealed run was made. Nearest miss: crude `retest.2r` (38 trades, 47.4 % won,
++14.18 R net, random 99.7, flip 96.8), which failed only the 60 trades: "too few", neither good nor bad. Its sealed months were already
+used once (`supply_demand.break`), so only new data can judge it. Gold `sweep` was above 0 with all four targets (best +8.1 R, 38 trades)
+but failed. Bounce lost on gold, silver and crude. Full table: `results/report_dev.md`. Nothing is tuned on these months.
