@@ -109,8 +109,12 @@ export function limits(legs, spot) {
     };
 }
 
+// the prices run ±widthPct around spot and always take in every leg's strike with a little room past it (owner 25 Dec
+// 2026: sold strikes off the picture hid the cap and the big loss); same as pricing.payoff
 export function payoff(legs, spot, days, ivShiftPct = 0, widthPct = 4.5, n = 120) {
-    const lo = spot * (1 - widthPct / 100), hi = spot * (1 + widthPct / 100);
+    const ks = legs.filter((lg) => lg.on !== false && lg.kind !== 'FUT' && lg.strike).map((lg) => Number(lg.strike));
+    let lo = spot * (1 - widthPct / 100), hi = spot * (1 + widthPct / 100);
+    if (ks.length) { lo = Math.min(lo, Math.min(...ks) * (1 - widthPct / 200)); hi = Math.max(hi, Math.max(...ks) * (1 + widthPct / 200)); }
     const xs = Array.from({ length: n + 1 }, (_, i) => lo + (hi - lo) * i / n);
     const atExp = xs.map((x) => positionPnl(legs, x, 0));
     const today = xs.map((x) => positionPnl(legs, x, days, ivShiftPct));

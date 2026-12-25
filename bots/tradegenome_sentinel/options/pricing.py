@@ -139,8 +139,13 @@ def position_pnl(legs: list[dict], price: float, days: float, iv_shift_pct: floa
 
 
 def payoff(legs: list[dict], spot: float, days: float, iv_shift_pct: float = 0.0, width_pct: float = 4.5, n: int = 120) -> dict:
-    """The payoff picture: prices, money at expiry and today, breakevens, max profit / loss (None = no limit)."""
+    """The payoff picture: prices, money at expiry and today, breakevens, max profit / loss (None = no limit). The
+    prices run ±width_pct around spot and always take in every strike of the legs with a little room past them (owner
+    25 Dec 2026, MCX natgas: sold 260 / 380 strikes fell off a 305–334 picture, hiding the cap and the big loss)."""
+    ks = [float(lg["strike"]) for lg in legs if lg.get("on", True) is not False and lg["kind"] != "FUT" and lg.get("strike")]
     lo, hi = spot * (1 - width_pct / 100), spot * (1 + width_pct / 100)
+    if ks:
+        lo, hi = min(lo, min(ks) * (1 - width_pct / 200)), max(hi, max(ks) * (1 + width_pct / 200))
     xs = [lo + (hi - lo) * i / n for i in range(n + 1)]
     at_exp = [position_pnl(legs, x, 0) for x in xs]
     today = [position_pnl(legs, x, days, iv_shift_pct) for x in xs]

@@ -322,6 +322,17 @@ def legs(ir: dict, now_ms: int | None = None, chain=None) -> dict:
     m_atm = pricing.mid(q_atm) if q_atm else None
     out["future"] = snap.future  # the market views' price strip (owner 20 Dec 2026)
     out["atm_iv"] = pricing.implied(spot, atm, t_atm, m_atm, True) if m_atm else None
+    # each option leg's volatility read at the price the page draws around (spot), from its own mid quote, so "Today"
+    # passes through about ₹0 at today's price (owner 25 Dec 2026, MCX natgas: legs read at the chain's parity forward
+    # drew Today at about +₹13,000 there); the ATM estimate where a quote gives none
+    for name in ("up", "down"):
+        for lg in out.get(name) or []:
+            if lg["kind"] == "FUT":
+                continue
+            sn = snap if lg["expiry"] == first["expiry"] else src.snapshot(at, date.fromisoformat(lg["expiry"]))
+            q = ((sn.chain if sn else {}).get(lg["strike"]) or {}).get(lg["kind"])
+            m = (pricing.mid(q) if q else None) or lg["entry"]
+            lg["iv"] = pricing.implied(spot, lg["strike"], max(lg["days"], 0.01) / 365, m, lg["kind"] == "CE") or out["atm_iv"] or lg.get("iv")
     out.update({"spot": spot, "atm": atm, "chain_expiry": first["expiry"], "chain_expiry_rule": (pos["legs"][0].get("expiry") or {}),
                 "chain": [{"k": k, "n": int(round((k - atm) / step)), "CE": _est(snap.chain[k].get("CE"), spot, k, t_atm, True),
                            "PE": _est(snap.chain[k].get("PE"), spot, k, t_atm, False)} for k in ks]})

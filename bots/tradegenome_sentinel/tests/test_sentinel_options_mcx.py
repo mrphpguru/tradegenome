@@ -395,3 +395,45 @@ def test_a_trade_followed_on_its_legs_strikes_alone_gives_the_same_prices_legs_a
     assert ch._focus == {}  # the focus lives for the one trade: the next trade picks its strikes on the whole chain
     again = position.run(pos, {**trade, "entry_ms": ms(12, 5)}, ch, path=True)
     assert again == position.run(pos, {**trade, "entry_ms": ms(12, 5)}, Whole(ChainDb(spot), "CRUDEOIL"), path=True)
+
+
+class Gas(Crude):
+    """A natural gas chain (strikes every 5) at a future of 320 with a smile, plus one stale far strike whose call and put
+    both show 0.05: put-call parity read there says the forward is ~200 (the T40 natgas picture of 25 Dec 2026)."""
+
+    def snapshot(self, at, expiry):
+        t = at - at % MIN
+        s = self.spot(t)
+        yrs = max(history.expiry_ms(expiry, "mcx") - t, MIN) / (365 * 86_400_000)
+        chain = {}
+        for k in range(230, 415, 5):
+            q = {}
+            for kind in ("CE", "PE"):
+                v = 0.55 + 1.2 * abs(math.log(k / s))
+                px = max(pricing.b76(s, k, yrs, v, kind == "CE"), 0.1)
+                q[kind] = {"ltp": px, "bid": max(0.05, px - 0.15), "ask": px + 0.15}
+            chain[float(k)] = q
+        chain[200.0] = {"CE": {"ltp": 0.05, "bid": 0.05, "ask": 0.05}, "PE": {"ltp": 0.05, "bid": 0.05, "ask": 0.05}}
+        return history.Snap(ms=t, chain=chain, future=s, source="fake")
+
+
+def test_the_natgas_payoff_shows_every_strike_and_today_starts_near_zero_on_both_signals():
+    """Owner 25 Dec 2026 ("How the payoff graph is coming totally wrong", MCX natural gas): buy the ATM option, sell the
+    call 12 strikes up and the put 12 strikes down. The picture must reach both sold strikes, and the Today line at
+    today's price must be about ₹0 (only the bid / ask spread), not +₹13,000."""
+    from bots.tradegenome_sentinel.publiclab import builder
+    legs = [{"side": "buy", "kind": "signal", "strike": {"rule": "atm", "n": 0}, "expiry": {"rule": "month", "n": 0}, "lots": 1},
+            {"side": "sell", "kind": "CE", "strike": {"rule": "atm", "n": 12}, "expiry": {"rule": "month", "n": 0}, "lots": 1},
+            {"side": "sell", "kind": "PE", "strike": {"rule": "atm", "n": -12}, "expiry": {"rule": "month", "n": 0}, "lots": 1}]
+    ir = {"market": "mcx_natgas", "position": {"instrument": "options", "underlying": "mcx_natgas", "legs": legs}}
+    out = builder.legs(ir, now_ms=ms(18, 0), chain=Gas(lambda t: 320.0))
+    assert out["ok"] and out["spot"] == 320.0 and out["step"] == 5
+    for side in ("up", "down"):
+        L = out[side]
+        assert sorted(lg["strike"] for lg in L if lg["side"] == "sell") == [260.0, 380.0]
+        assert all(lg["iv"] and 0.3 < lg["iv"] < 1.5 for lg in L)
+        days = max(lg["days"] for lg in L)
+        p = pricing.payoff(L, out["spot"], days)
+        assert p["xs"][0] <= 260 * 0.98 and p["xs"][-1] >= 380 * 1.02  # both sold strikes and room past them
+        spread = sum(0.15 * lg["qty"] for lg in L)
+        assert abs(pricing.position_pnl(L, out["spot"], days)) <= spread + 1, (side, pricing.position_pnl(L, out["spot"], days))

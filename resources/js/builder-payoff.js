@@ -102,7 +102,7 @@ function render() {
         ['Max profit', inr(p.max_profit), p.max_profit == null || p.max_profit > 0 ? 'up' : 'dn'],
         ['Max loss', inr(p.max_loss), 'dn'],
         ['Max RR', rr],
-        ['Breakevens', p.breakevens.length ? p.breakevens.map((b) => num(b)).join(' – ') : '—'],
+        ['Breakevens', p.breakevens.length ? p.breakevens.map((b) => num(b, b < 1000 ? 2 : 0)).join(' – ') : '—'],
         ['Total P&L', '₹0', '', 'real in the backtest and on paper'],
         [prem >= 0 ? 'Net credit' : 'Net debit', inr(prem), prem >= 0 ? 'up' : 'dn'],
         ['Estimated margin', 'Coming soon', 'soon', 'not collected yet'],
