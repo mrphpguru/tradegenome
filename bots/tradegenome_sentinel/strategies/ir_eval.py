@@ -16,6 +16,7 @@ import json
 import re
 import types
 from datetime import date, datetime, timedelta
+from functools import lru_cache
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -125,7 +126,7 @@ def candle_kept(f: dict, t: int, tf: int, hours: str) -> bool:
 
 
 def _candle(f: dict, lo: int, minutes_: int, hours: str = "all"):
-    can = minutes_
+    can, cuts = minutes_, ()
     if hours in INDIA:
         first, last = _india_day(hours)
         at = (lo + IST_MS) % DAY_MS
@@ -133,9 +134,10 @@ def _candle(f: dict, lo: int, minutes_: int, hours: str = "all"):
             can = max(1, min(minutes_, (last - at) // MIN)) if at < last else minutes_
             if hours == "nse":  # the closing auction's minutes (15:30 on) are no part of the day's last candle, as on the chart
                 minutes_ = can
+                cuts = [(lo - at + a, lo - at + b) for a, b in _nse_breaks((lo + IST_MS) // DAY_MS) if a < at + can * MIN and b > at]
     elif minutes_ == DAY_MIN and hours != "all":
         minutes_ = can = DAY_MIN - 60  # the trading day ends at 17:00 New York, an hour before the next one opens
-    rows = [f[t] for t in range(lo, lo + minutes_ * MIN, MIN) if t in f]
+    rows = [f[t] for t in range(lo, lo + minutes_ * MIN, MIN) if t in f and not (cuts and any(a <= t < b for a, b in cuts))]
     if len(rows) < NEED * can:
         return None
     return rows[0][0], max(r[1] for r in rows), min(r[2] for r in rows), rows[-1][3]
@@ -154,6 +156,19 @@ def _india_day(venue: str) -> tuple[int, int]:
         m = session_catalog.market(venue)
         _INDIA_DAY[venue] = tuple((int(m[k][:2]) * 60 + int(m[k][3:5])) * MIN for k in ("open", "close"))
     return _INDIA_DAY[venue]
+
+
+@lru_cache(maxsize=None)
+def _nse_breaks(day: int) -> tuple[tuple[int, int], ...]:
+    """Breaks inside a normal NSE day (days since 1970, IST) in ms after midnight, from the calendar the chart's candles use
+    (config/sessions.json session_eras: 15:15-15:20 had no reliable index price from 3 Aug to 6 Dec 2026)."""
+    return tuple(tuple((x.hour * 60 + x.minute) * MIN for x in b) for b in _nse_calendar().day(date(1970, 1, 1) + timedelta(days=day)).breaks)
+
+
+@lru_cache(maxsize=1)
+def _nse_calendar():
+    from bots.tradegenome_sentinel.data.nse_calendar import NseCalendar
+    return NseCalendar({})
 
 
 def grid(lo: int, hi: int, tf: int, tz: ZoneInfo, hours: str = "all") -> list[int]:
@@ -1881,7 +1896,6 @@ def run_day(f: dict, d: date, ir: dict, live_last: int | None = None, day_cache:
     lim = ir.get("day_limits") or {}
     out, after, losses, in_row, cur, cache = [], None, 0, 0, ir, {}
     switch = lim.get("after_losses") or {}
-    waits = 0
     if lim.get("skip_expiry") and expiry_today(Day(f, d, ir), lim["skip_expiry"]):
         return out
     while len(out) < int(ir.get("max_trades_per_day", 1)):
@@ -1903,9 +1917,6 @@ def run_day(f: dict, d: date, ir: dict, live_last: int | None = None, day_cache:
         if ok and D.t is not None and not way(D):  # no box said yes: wait for the next start that day (never the same one)
             if after is not None and D.t <= after:
                 break
-            waits += 1
-            if waits > 48:
-                break
             after = D.t
             continue
         if not ok or D.dir is None:
@@ -1916,8 +1927,7 @@ def run_day(f: dict, d: date, ir: dict, live_last: int | None = None, day_cache:
         D.expired = None
         x = trade(D)
         if x is None:  # no trade, so it does not count as one of the day's (owner 25 Dec 2026): wait for the next start
-            waits += 1
-            if D.t is None or waits > 48:
+            if D.t is None:
                 break
             after = _next_from(D, x, cur)
             continue
@@ -2119,7 +2129,7 @@ def _hm(ms: int, tz: ZoneInfo) -> str:
 def _story_day(ir: dict, f: dict, d, conf_ms: int):
     """(Day, trade, steps done) of the day-d trade whose signal closed at conf_ms, or None."""
     after, cache = None, {}
-    for _ in range(int(ir.get("max_trades_per_day", 1)) + 48):  # starts a box said no to do not use up the day's trades
+    while after is None or after < conf_ms:  # starts a box said no to do not use up the day's trades
         D = Day(f, d, ir)
         D.live_last, D.cache = max(f), cache
         done = []
