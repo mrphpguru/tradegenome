@@ -1,8 +1,8 @@
-{{-- A clock time that can never trade (market shut, or none picked), said in red right under the time with the doctor's one-tap
-     fix (owner's test 25 Dec 2026). $field = the time box's id (IrDoctor). --}}
+{{-- A setting that cannot be used (a time the market is shut, a number out of range), said in red right under it with the doctor's
+     one-tap fix (owner's test 25 Dec 2026). $field = the setting's id, or the start of it (IrDoctor). --}}
 @foreach ($checks ?? [] as $k => $c)
-    @if (($c['field'] ?? null) === $field)
-        <div class="tg-st-clash" role="alert" id="{{ $field }}-says">
+    @if (str_starts_with($c['field'] ?? '', $field))
+        <div class="tg-st-clash" role="alert" id="{{ $c['field'] }}-says">
             <p>{{ $c['text'] }}</p>
             @if ($c['fix'] ?? null)<button type="button" class="tg-st-add" wire:click="fix({{ $k }})">{{ $c['fix']['label'] }}</button>@endif
         </div>

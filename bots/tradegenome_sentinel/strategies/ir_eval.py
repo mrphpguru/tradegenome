@@ -100,15 +100,16 @@ def coverage(ir: dict, positions: bool = False) -> list[str]:
 _STORE = None  # the Store whose minutes are being evaluated: its candles are memoised (SB-4 P2 feature store)
 
 
-def candle(f: dict, lo: int, minutes_: int):
-    """(o, h, l, c) of the 1M candles in [lo, lo + minutes_), or None under 60 % of them (semantics 3)."""
+def candle(f: dict, lo: int, minutes_: int, hours: str = "all"):
+    """(o, h, l, c) of the 1M candles in [lo, lo + minutes_), or None under 60 % of them (semantics 3). hours (hours_of): a
+    candle the market's close cuts short (NSE 15:15 on 1H, a trading day) needs 60 % of the minutes it can have."""
     st = _STORE
     if st is not None and f is st.f:
-        k = (lo, minutes_)
+        k = (lo, minutes_, hours)
         if k not in st.candles:
-            st.candles[k] = _candle(f, lo, minutes_)
+            st.candles[k] = _candle(f, lo, minutes_, hours)
         return st.candles[k]
-    return _candle(f, lo, minutes_)
+    return _candle(f, lo, minutes_, hours)
 
 
 def candle_kept(f: dict, t: int, tf: int, hours: str) -> bool:
@@ -123,17 +124,60 @@ def candle_kept(f: dict, t: int, tf: int, hours: str) -> bool:
     return st.kept[k]
 
 
-def _candle(f: dict, lo: int, minutes_: int):
+def _candle(f: dict, lo: int, minutes_: int, hours: str = "all"):
+    can = minutes_
+    if hours in INDIA:
+        first, last = _india_day(hours)
+        at = (lo + IST_MS) % DAY_MS
+        if at >= first:
+            can = max(1, min(minutes_, (last - at) // MIN)) if at < last else minutes_
+    elif minutes_ == DAY_MIN and hours != "all":
+        minutes_ = can = DAY_MIN - 60  # the trading day ends at 17:00 New York, an hour before the next one opens
     rows = [f[t] for t in range(lo, lo + minutes_ * MIN, MIN) if t in f]
-    if len(rows) < NEED * minutes_:
+    if len(rows) < NEED * can:
         return None
     return rows[0][0], max(r[1] for r in rows), min(r[2] for r in rows), rows[-1][3]
 
 
-def grid(lo: int, hi: int, tf: int, tz: ZoneInfo) -> list[int]:
-    """Candle starts of a tf-minute grid inside [lo, hi), aligned to the zone's midnight."""
-    day0 = int(datetime.fromtimestamp(lo / 1000, tz).replace(hour=0, minute=0, second=0, microsecond=0).timestamp() * 1000)
+DAY_MIN = 1440
+IST_MS = 330 * MIN  # India keeps no daylight saving
+INDIA = ("nse", "mcx")
+_INDIA_DAY: dict = {}
+
+
+def _india_day(venue: str) -> tuple[int, int]:
+    """(open, close) of a normal NSE / MCX day in ms after midnight IST, from the session catalog (SC-1 R17)."""
+    if venue not in _INDIA_DAY:
+        from bots.tradegenome_sentinel import session_catalog
+        m = session_catalog.market(venue)
+        _INDIA_DAY[venue] = tuple((int(m[k][:2]) * 60 + int(m[k][3:5])) * MIN for k in ("open", "close"))
+    return _INDIA_DAY[venue]
+
+
+def grid(lo: int, hi: int, tf: int, tz: ZoneInfo, hours: str = "all") -> list[int]:
+    """Candle starts of a tf-minute grid inside [lo, hi), on the market's own chart grid (owner's test 25 Dec 2026; hours_of):
+    NSE / MCX candles are counted from the day's open (09:15, 10:15 ..., as Kite and the NIFTY chart, data/nse_calendar.py),
+    crypto ones from 00:00 UTC (as the exchange and the charts); a crypto day is the 18:00 New York trading day (data/daily.py).
+    hours 'all': the zone's midnight."""
     step = tf * MIN
+    if hours in INDIA:
+        first, out = _india_day(hours)[0], []
+        day0 = (lo + IST_MS) // DAY_MS * DAY_MS - IST_MS
+        while day0 < hi:
+            out += [t for t in range(day0 + first, day0 + DAY_MS, step) if t >= lo and t + step <= hi]
+            day0 += DAY_MS
+        return out
+    if hours != "all" and tf == DAY_MIN:
+        ny = ZoneInfo("America/New_York")
+        d, out = datetime.fromtimestamp(lo / 1000, ny).date(), []
+        while (t := int(datetime(d.year, d.month, d.day, 18, tzinfo=ny).timestamp() * 1000)) + step <= hi:
+            if t >= lo:
+                out.append(t)
+            d += timedelta(days=1)
+        return out
+    if hours != "all":
+        return list(range(lo + -lo % step, hi - step + 1, step))
+    day0 = int(datetime.fromtimestamp(lo / 1000, tz).replace(hour=0, minute=0, second=0, microsecond=0).timestamp() * 1000)
     t = lo + (-(lo - day0)) % step
     out = []
     while t + step <= hi:
@@ -150,10 +194,12 @@ def swing_points(bars: list, swing_bars: int) -> tuple[list[int], list[int]]:
 
 def hours_of(ir: dict) -> str:
     """The candle mode the rule's EMAs read (config/marks.json › ema.hours, as the chart): crypto = market hours, plus
-    the weekend when the rule trades Sat / Sun; India markets hold session candles only ('all')."""
+    the weekend when the rule trades Sat / Sun; India = its venue ('nse', 'mcx'): session candles, counted from the open."""
     from bots.tradegenome_sentinel.marks import indicators
     from bots.tradegenome_sentinel.strategies import bench
-    return "all" if market_of(ir) in bench.PRIVATE else indicators.ema_hours(ir.get("days"))
+    if market_of(ir) in bench.PRIVATE:
+        return "mcx" if market_of(ir).startswith("mcx") else "nse"
+    return indicators.ema_hours(ir.get("days"))
 
 
 def ema_rows(f: dict, keep_from: int, until: int, tf: int, period: int, tz: ZoneInfo,
@@ -167,7 +213,7 @@ def ema_rows(f: dict, keep_from: int, until: int, tf: int, period: int, tz: Zone
     st = _STORE
     if st is not None and f is st.f and st.first is not None:
         lo = max(lo, st.first - DAY_MS)  # nothing older is held: no empty slots to walk
-    bars = [(t, c) for t in grid(lo, until, tf, tz) if (c := candle(f, t, tf)) and candle_kept(f, t, tf, hours)]
+    bars = [(t, c) for t in grid(lo, until, tf, tz, hours) if (c := candle(f, t, tf, hours)) and candle_kept(f, t, tf, hours)]
     em = indicators.ema_warmed([c[3] for _, c in bars], period)
     return [(t, c, e) for (t, c), e in zip(bars, em) if t >= keep_from]
 
@@ -181,7 +227,7 @@ def rsi_rows(f: dict, keep_from: int, until: int, tf: int, period: int, tz: Zone
     st = _STORE
     if st is not None and f is st.f and st.first is not None:
         lo = max(lo, st.first - DAY_MS)
-    bars = [(t, c) for t in grid(lo, until, tf, tz) if (c := candle(f, t, tf)) and candle_kept(f, t, tf, hours)]
+    bars = [(t, c) for t in grid(lo, until, tf, tz, hours) if (c := candle(f, t, tf, hours)) and candle_kept(f, t, tf, hours)]
     rs = indicators.rsi_warmed([c[3] for _, c in bars], period)
     return [(t, c, r) for (t, c), r in zip(bars, rs) if t >= keep_from]
 
@@ -195,7 +241,7 @@ def lib_rows(f: dict, keep_from: int, until: int, tf: int, tz: ZoneInfo, hours: 
     st = _STORE
     if st is not None and f is st.f and st.first is not None:
         lo = max(lo, st.first - DAY_MS)
-    bars = [(t, c) for t in grid(lo, until, tf, tz) if (c := candle(f, t, tf)) and candle_kept(f, t, tf, hours)]
+    bars = [(t, c) for t in grid(lo, until, tf, tz, hours) if (c := candle(f, t, tf, hours)) and candle_kept(f, t, tf, hours)]
     hs, ls, cs = [float(c[1]) for _, c in bars], [float(c[2]) for _, c in bars], [float(c[3]) for _, c in bars]
     vs = indicators.warmed(calc(hs, ls, cs, bars), mark, n)
     return [(t, c, v) for (t, c), v in zip(bars, vs) if t >= keep_from]
@@ -386,7 +432,7 @@ def atr_rows(f: dict, keep_from: int, until: int, tf: int, period: int, tz: Zone
     st = _STORE
     if st is not None and f is st.f and st.first is not None:
         lo = max(lo, st.first - DAY_MS)
-    bars = [(t, c) for t in grid(lo, until, tf, tz) if (c := candle(f, t, tf)) and candle_kept(f, t, tf, hours)]
+    bars = [(t, c) for t in grid(lo, until, tf, tz, hours) if (c := candle(f, t, tf, hours)) and candle_kept(f, t, tf, hours)]
     a = indicators.warmed(indicators.atr([c[1] for _, c in bars], [c[2] for _, c in bars], [c[3] for _, c in bars], period),
                           "atr", period)
     rows = [(t, c, v) for (t, c), v in zip(bars, a)]
@@ -420,6 +466,8 @@ class Day:
     def __init__(self, f: dict, d: date, ir: dict):
         self.f, self.d, self.ir = f, d, ir
         self.tz = ZoneInfo(ir["tz"])
+        self.hours = hours_of(ir)
+        self.after: int | None = None  # the last exit (or the start a check refused): the next start is a later close
         self.out: dict[str, dict] = {}
         self.dir: int | None = {"long": 1, "short": -1}.get(ir.get("side", "both"))
         self.t: int | None = None  # when the last step was decided
@@ -541,7 +589,7 @@ def _tf(s: dict, default: str = "15m") -> int:
 def b_box(D: Day, s: dict) -> bool:
     tf = _tf(s)
     lo, hi = D.window(s, tf)
-    bars = [candle(D.f, t, tf) for t in grid(lo, hi, tf, D.tz)]
+    bars = [candle(D.f, t, tf, D.hours) for t in grid(lo, hi, tf, D.tz, D.hours)]
     if not bars or any(b is None for b in bars):
         return False
     h, l_ = max(b[1] for b in bars), min(b[2] for b in bars)
@@ -604,7 +652,7 @@ def b_trend(D: Day, s: dict) -> bool:
     p = s.get("params") or {}
     tf = _tf(s)
     lo, hi = D.window(s, tf)
-    bars = [candle(D.f, t, tf) for t in grid(lo, hi, tf, D.tz)]
+    bars = [candle(D.f, t, tf, D.hours) for t in grid(lo, hi, tf, D.tz, D.hours)]
     if len(bars) < 3 or any(b is None for b in bars):
         return False
     sh, sl = swing_points(bars, int(p.get("swing_bars", 3)))
@@ -661,7 +709,7 @@ def b_candle(D: Day, s: dict) -> bool:
     small, big = tfs[0], tfs[-1]
     lo, hi = D.window(s, big)
     lo = max(lo, D.t or 0) if not s.get("window") else lo
-    for t in grid(lo, hi, big, D.tz):
+    for t in grid(lo, hi, big, D.tz, D.hours):
         end = t + big * MIN
         cs = candle(D.f, end - small * MIN, small)
         prev = candle(D.f, end - 2 * small * MIN, small)
@@ -679,8 +727,8 @@ def _events(D: Day, s: dict, tf: int):
     lo, hi = D.window(s, tf)
     if D.t is not None:  # a SEQUENCE: never before the step before it was decided (semantics 2)
         lo = max(lo, D.t) if s.get("window") else D.t
-    for t in grid(lo, hi, tf, D.tz):
-        c = candle(D.f, t, tf)
+    for t in grid(lo, hi, tf, D.tz, D.hours):
+        c = candle(D.f, t, tf, D.hours)
         if c:
             yield t, c
 
@@ -756,7 +804,7 @@ def b_structure_shift(D: Day, s: dict) -> bool:
     tf, sb = _tf(s), int(p.get("swing_bars", 3))
     lo, hi = D.window(s, tf)
     start = D.t if (D.t is not None and not s.get("window")) else lo
-    hist = [(t, c) for t in grid(start - 30 * tf * MIN, hi, tf, D.tz) if (c := candle(D.f, t, tf))]
+    hist = [(t, c) for t in grid(start - 30 * tf * MIN, hi, tf, D.tz, D.hours) if (c := candle(D.f, t, tf, D.hours))]
     for j, (t, c) in enumerate(hist):
         if t < start:
             continue
@@ -780,7 +828,7 @@ def b_fvg(D: Day, s: dict) -> bool:
         return False
     lo, hi = D.window(s, tf)
     start = D.t if (D.t is not None and not s.get("window")) else lo
-    cs = [(t, c) for t in grid(start - 2 * tf * MIN, hi, tf, D.tz) if (c := candle(D.f, t, tf))]
+    cs = [(t, c) for t in grid(start - 2 * tf * MIN, hi, tf, D.tz, D.hours) if (c := candle(D.f, t, tf, D.hours))]
     for i in range(2, len(cs)):
         (t1, c1), (t3, c3) = cs[i - 2], cs[i]
         if t3 < start or t3 - t1 != 2 * tf * MIN:
@@ -789,7 +837,7 @@ def b_fvg(D: Day, s: dict) -> bool:
         if top <= bot:
             continue
         if float(p.get("min_atr", 0)) > 0:
-            a = atr(D.f, t3, tf, D.tz, int(p.get("atr_period", 14)), hours_of(D.ir))
+            a = atr(D.f, t3, tf, D.tz, int(p.get("atr_period", 14)), D.hours)
             if a is None or top - bot < float(p["min_atr"]) * a:
                 continue
         D.out[s["id"]] = {"direction": sg, "candle": c3, "top": top, "bottom": bot, "mid": (top + bot) / 2}
@@ -804,13 +852,13 @@ def b_candle_pair(D: Day, s: dict) -> bool:
     p = s.get("params") or {}
     tf = TF_MIN[p.get("tf", "1m")]
     lo, hi = D.window(s, tf)
-    starts = grid(lo, hi, tf, D.tz)[int(p.get("skip_first", 1)):] if s.get("window") else grid(lo, hi, tf, D.tz)
+    starts = grid(lo, hi, tf, D.tz, D.hours)[int(p.get("skip_first", 1)):] if s.get("window") else grid(lo, hi, tf, D.tz, D.hours)
     if D.t is not None:  # a SEQUENCE: both candles after the step before (or the last exit)
         starts = [t for t in starts if t >= D.t]
     want = p.get("colours", "either")
     prev = None
     for t in starts:
-        c = candle(D.f, t, tf)
+        c = candle(D.f, t, tf, D.hours)
         if c is None:
             prev = None
             continue
@@ -830,11 +878,11 @@ def b_candle_pair(D: Day, s: dict) -> bool:
 def _ema_day(D: Day, tf: int, period: int) -> tuple[list, dict]:
     """The tf candles from 5 days before the day to 2 days after, with the library EMA (None until warm; ema_rows), made
     once per day and shared by the day's rules."""
-    hours = hours_of(D.ir)
+    hours = D.hours
     k = (tf, period, hours)
     if k not in D.cache:
         day0 = D.at("00:00")
-        rows = ema_rows(D.f, day0 - 5 * DAY_MS, day0 + 2 * DAY_MS, tf, period, D.tz, hours)
+        rows = ema_rows(D.f, day0 - (5 if tf < 240 else 12) * DAY_MS, day0 + 2 * DAY_MS, tf, period, D.tz, hours)
         D.cache[k] = (rows, {t: i for i, (t, _, _) in enumerate(rows)})
         if rows and _STORE is not None and any(e is None for t, _, e in rows if day0 <= t < day0 + DAY_MS):
             _STORE.short_ema.setdefault((tf, period), set()).add(D.d.isoformat())  # the days with too little history
@@ -843,8 +891,8 @@ def _ema_day(D: Day, tf: int, period: int) -> tuple[list, dict]:
 
 def _ema_atr(D: Day, tf: int, period: int, j: int, n: int = 14) -> float | None:
     """The library ATR(n) of the closed candles before row j (atr(), on the rule's candle hours)."""
-    rows = D.cache[(tf, period, hours_of(D.ir))][0]
-    return atr(D.f, rows[j][0], tf, D.tz, n, hours_of(D.ir))
+    rows = D.cache[(tf, period, D.hours)][0]
+    return atr(D.f, rows[j][0], tf, D.tz, n, D.hours)
 
 
 def _side(c, e: float | None) -> int:
@@ -885,17 +933,12 @@ def _ema_touch(D: Day, s: dict, p: dict, tf: int, period: int) -> bool:
     """touch_with_direction (16 Dec 2026): the first candle in the window (or after the step before) whose range reaches
     the EMA and that closes on one side of it; that side is the direction."""
     rows, idx = _ema_day(D, tf, period)
-    if s.get("window") or s.get("within_bars"):
-        lo, hi = D.window(s, tf)
-        if D.t is not None and not s.get("window"):
-            lo = D.t
-        starts = grid(lo, hi, tf, D.tz)
-    else:  # no window: the candle that ended when the step before was decided, as the other conditions
-        starts = [D.t - tf * MIN] if D.t else []
-    for t in starts:
-        j = idx.get(t)
+    checks, own = _closes(D, s, tf)  # no window: the candle that ended when the step before was decided, as the other conditions
+    for at_ in checks:
+        j = _closing_row(D, rows, at_, tf, own) if own else idx.get(at_ - tf * MIN)
         if j is None or rows[j][2] is None:
             continue
+        t = rows[j][0]
         c, e = rows[j][1], rows[j][2]
         rel = _side(c, e)
         if not rel or not c[2] <= e <= c[1]:
@@ -905,9 +948,49 @@ def _ema_touch(D: Day, s: dict, p: dict, tf: int, period: int) -> bool:
         if not _ema_filters(D, p, tf, period, t, rel) or not D.set_dir(s, rel):
             continue
         D.out[s["id"]] = {"direction": rel, "candle": c}
-        D.signal, D.signal_tf, D.t = c, tf, t + tf * MIN
+        D.signal, D.signal_tf, D.t = c, tf, at_
         return True
     return False
+
+
+def _closes(D: Day, s: dict, tf: int) -> tuple[list[int], bool]:
+    """(the moments a library start looks at, whether each belongs to one candle): every candle close of the step's window,
+    or the moment the step before ended on. A rule's first step after an exit (or a start a check refused) looks at every
+    later close; a later step only at candles that began after the step before. Two closes fall outside the window's own
+    candles and are read all the same (owner's test 25 Dec 2026): one from the evening before that closes inside a
+    whole-day window (00:00), and, at the window's start, on daily candles and India's 4H, the last candle before the open: it closes when the market does, so the trade starts at the
+    next open."""
+    if not (s.get("window") or s.get("within_bars")):
+        return ([D.t] if D.t else []), False
+    lo, hi = D.window(s, tf)
+    begin = lo
+    if D.t is not None and D.t != D.after:
+        begin = max(lo, D.t) if s.get("window") else D.t
+    elif D.t is not None and not s.get("window"):
+        begin = D.t
+    whole = s.get("window") and begin == lo == D.at("00:00") and D.hours not in INDIA
+    out = [t + tf * MIN for t in grid(begin - (tf * MIN if whole else 0), hi, tf, D.tz, D.hours)] if tf < DAY_MIN else []
+    if s.get("window") and begin == lo:
+        first = max(lo, D.at("00:00") + _india_day(D.hours)[0]) if D.hours in INDIA else lo
+        if tf == DAY_MIN or (D.hours in INDIA and tf >= 240 and first == D.at("00:00") + _india_day(D.hours)[0]):
+            out = [first] + [t for t in out if t > first]
+    return [t for t in out if D.after is None or t > D.after], True
+
+
+def _closing_row(D: Day, rows: list, at: int, tf: int, own: bool) -> int | None:
+    """The row of the candle that closed at `at`; own False: the newest one closed by then. A missing candle is no candle: an
+    older one's event is not told twice. The daily (India: 4H) candle read at the open is the last trading day's, once."""
+    j = _closed_row(rows, None, at, tf)
+    if j is None or not own or rows[j][0] == at - tf * MIN:
+        return j
+    if tf < DAY_MIN and not (D.hours in INDIA and tf >= 240 and at == D.at("00:00") + _india_day(D.hours)[0]):
+        return None
+    days = {DAYS[x] for x in D.ir["days"]}
+    for k in range(1, 11):  # the last rule day with trading at this time: what it could read is not new today
+        t = at - k * DAY_MS
+        if datetime.fromtimestamp(t / 1000, D.tz).weekday() in days and any(x in D.f for x in range(t, t + 60 * MIN, MIN)):
+            return j if (_closed_row(rows, None, t, tf) or 0) < j else None
+    return j
 
 
 def b_ema(D: Day, s: dict) -> bool:
@@ -915,21 +998,17 @@ def b_ema(D: Day, s: dict) -> bool:
     tf, period, cond = _tf(s), int(p["period"]), p["condition"]
     if cond == "touch_with_direction":
         return _ema_touch(D, s, p, tf, period)
-    if s.get("window") or s.get("within_bars"):
-        lo, hi = D.window(s, tf)
-        if D.t is not None and not s.get("window"):
-            lo = D.t
-        checks = [t + tf * MIN for t in grid(lo, hi, tf, D.tz)]
-    else:
-        checks = [D.t] if D.t else []
+    checks, own = _closes(D, s, tf)
     rows, idx = _ema_day(D, tf, period)
     for at_ in checks:
-        j = _closed_row(rows, idx, at_, tf)
+        j = _closing_row(D, rows, at_, tf, own)
         if j is None or j < 1 or rows[j - 1][2] is None:
             continue
         (_, b0, e0), (t1, b1, e1) = rows[j - 1], rows[j]
-        c0, c1 = b0[3], b1[3]
-        rel, crossed = (1 if c1 > e1 else -1), ((c0 - e0) * (c1 - e1) < 0)
+        rel = _side(b1, e1)
+        crossed = rel != _side(b0, e0)
+        if not rel:
+            continue
         want = {"above": 1, "below": -1, "cross_up": 1, "cross_down": -1}.get(cond, D.dir)
         if cond.startswith("cross") and not crossed:
             continue
@@ -940,14 +1019,14 @@ def b_ema(D: Day, s: dict) -> bool:
                 continue
         if rel != want:
             continue
-        c = candle(D.f, t1, tf)
+        c = candle(D.f, t1, tf, D.hours)
         if not _ema_filters(D, p, tf, period, t1, rel):
             continue
         if cond.startswith("cross") or cond in ("above", "below"):
             if not D.set_dir(s, rel) and cond not in ("above", "below"):
                 continue
         D.out[s["id"]] = {"direction": rel, "candle": c}
-        if checks != [D.t]:
+        if own:
             D.signal, D.signal_tf, D.t = c, tf, at_
         return True
     return False
@@ -959,31 +1038,27 @@ def b_ema_cross(D: Day, s: dict) -> bool:
     close the step before ended on."""
     p = s.get("params") or {}
     tf, cond = _tf(s), p["condition"]
-    if s.get("window") or s.get("within_bars"):
-        lo, hi = D.window(s, tf)
-        if D.t is not None and not s.get("window"):
-            lo = D.t
-        checks = [t + tf * MIN for t in grid(lo, hi, tf, D.tz)]
-    else:
-        checks = [D.t] if D.t else []
+    checks, own = _closes(D, s, tf)
     (fr, fi), (sr, si) = _ema_day(D, tf, int(p["fast"])), _ema_day(D, tf, int(p["slow"]))
     for at_ in checks:
-        j = _closed_row(fr, fi, at_, tf)
+        j = _closing_row(D, fr, at_, tf, own)
         if j is None or j < 1 or fr[j - 1][0] not in si or fr[j][0] not in si:
             continue
         f0, f1, s0, s1 = fr[j - 1][2], fr[j][2], sr[si[fr[j - 1][0]]][2], sr[si[fr[j][0]]][2]
-        if None in (f0, f1, s0, s1) or (f0 - s0) * (f1 - s1) >= 0:
+        if None in (f0, f1, s0, s1):
             continue
-        rel = 1 if f1 > s1 else -1
+        rel = (f1 > s1) - (f1 < s1)
+        if not rel or rel == (f0 > s0) - (f0 < s0):
+            continue
         want = {"cross_up": 1, "cross_down": -1}.get(cond, D.dir)
         if want is None and D.ir.get("direction_from") == s["id"]:
             want = rel
         if want is None or rel != want or not D.set_dir(s, rel):
             continue
         t1 = fr[j][0]
-        c = candle(D.f, t1, tf)
+        c = candle(D.f, t1, tf, D.hours)
         D.out[s["id"]] = {"direction": rel, "candle": c}
-        if checks != [D.t]:
+        if own:
             D.signal, D.signal_tf, D.t = c, tf, at_
         return True
     return False
@@ -1011,11 +1086,11 @@ def b_at_time(D: Day, s: dict) -> bool:
 def _rsi_day(D: Day, tf: int, period: int) -> tuple[list, dict]:
     """The tf candles from 5 days before the day to 2 days after with the library RSI (rsi_rows: warm-up and candle hours
     from config/marks.json › rsi), made once per day and shared by the day's rules."""
-    hours = hours_of(D.ir)
+    hours = D.hours
     k = ("rsi", tf, period, hours)
     if k not in D.cache:
         day0 = D.at("00:00")
-        rows = rsi_rows(D.f, day0 - 5 * DAY_MS, day0 + 2 * DAY_MS, tf, period, D.tz, hours)
+        rows = rsi_rows(D.f, day0 - (5 if tf < 240 else 12) * DAY_MS, day0 + 2 * DAY_MS, tf, period, D.tz, hours)
         D.cache[k] = (rows, {t: i for i, (t, _, _) in enumerate(rows)})
         if rows and _STORE is not None and any(r is None for t, _, r in rows if day0 <= t < day0 + DAY_MS):
             _STORE.short_ema.setdefault((tf, period, "rsi"), set()).add(D.d.isoformat())  # the days with too little history
@@ -1028,15 +1103,9 @@ def b_rsi(D: Day, s: dict) -> bool:
     p = s.get("params") or {}
     tf, period, cond, lvl = _tf(s, "1h"), int(p.get("period", 14)), p["condition"], float(p["level"])
     rows, idx = _rsi_day(D, tf, period)
-    if s.get("window") or s.get("within_bars"):
-        lo, hi = D.window(s, tf)
-        if D.t is not None:  # a sequence: never before the step before (or the last exit / failed check)
-            lo = max(lo, D.t) if s.get("window") else D.t
-        starts = grid(lo, hi, tf, D.tz)
-    else:
-        starts = [D.t - tf * MIN] if D.t else []
-    for t in starts:
-        j = idx.get(t)
+    checks, own = _closes(D, s, tf)
+    for at_ in checks:
+        j = _closing_row(D, rows, at_, tf, own) if own else idx.get(at_ - tf * MIN)
         if j is None or j < 1 or rows[j][2] is None or rows[j - 1][2] is None:
             continue
         r0, r1 = rows[j - 1][2], rows[j][2]
@@ -1059,8 +1128,8 @@ def b_rsi(D: Day, s: dict) -> bool:
                 continue
             c = rows[j][1]
             D.out[s["id"]] = {"direction": rel, "candle": c}
-            if s.get("window") or s.get("within_bars"):  # its own candle (else: checked on the step before's)
-                D.signal, D.signal_tf, D.t = c, tf, t + tf * MIN
+            if own:  # its own candle (else: checked on the step before's)
+                D.signal, D.signal_tf, D.t = c, tf, at_
             return True
     return False
 
@@ -1089,21 +1158,13 @@ def b_lib_start(D: Day, s: dict) -> bool:
     p = s.get("params") or {}
     blk, cond = s["block"], p.get("condition", "cross_with_direction")
     tf = TF_MIN[p.get("tf") or LIB_TF.get(blk, "15m")]
-    if s.get("window") or s.get("within_bars"):
-        lo, hi = D.window(s, tf)
-        if D.t is not None:  # as the RSI step: never before the step before, the last exit or a start a check said no to
-            lo = max(lo, D.t) if s.get("window") else D.t
-        checks = [t + tf * MIN for t in grid(lo, hi, tf, D.tz)]
-    else:
-        checks = [D.t] if D.t else []
+    checks, own = _closes(D, s, tf)
     rows = _lib_day(D, blk, p, tf)
     for at_ in checks:
-        j = _closed_row(rows, None, at_, tf)
+        j = _closing_row(D, rows, at_, tf, own)
         if j is None or j < 1 or rows[j][2] is None or rows[j - 1][2] is None:
             continue
         if blk in FIRST_WAY:
-            if checks != [D.t] and rows[j][0] != at_ - tf * MIN:
-                continue  # that candle is missing: the event of an older one is not told twice
             for e in rows[j][2]["events"]:
                 if e["kind"] != p.get("what", FIRST_WAY[blk]) or (D.dir is not None and D.ir.get("direction_from") != s["id"] and e["side"] != D.dir):
                     continue
@@ -1112,7 +1173,7 @@ def b_lib_start(D: Day, s: dict) -> bool:
                 D.out[s["id"]] = {"direction": e["side"], "candle": rows[j][1], "line": e["price"], "swing": e["swing"], "event": (e, rows[j][2]["of"])}
                 if blk == "zone" and (move := rows[j][2]["of"]["zones"][e["zone"]].get("move")):
                     D.out[s["id"]]["move"] = move
-                if checks != [D.t]:
+                if own:
                     D.signal, D.signal_tf, D.t = rows[j][1], tf, at_
                 return True
             continue
@@ -1132,7 +1193,7 @@ def b_lib_start(D: Day, s: dict) -> bool:
             continue
         c = rows[j][1]
         D.out[s["id"]] = {"direction": rel, "candle": c}
-        if checks != [D.t]:
+        if own:
             D.signal, D.signal_tf, D.t = c, tf, at_
         return True
     return False
@@ -1192,11 +1253,11 @@ def _level_day(D: Day, s: dict, tf: int) -> tuple[list, list, dict]:
     level events (marks/structure.level_events) on the library's candles and ATR."""
     from bots.tradegenome_sentinel.marks import indicators, structure
     p = s.get("params") or {}
-    k = ("level", tf, json.dumps([p, s.get("window")], sort_keys=True), hours_of(D.ir))
+    k = ("level", tf, json.dumps([p, s.get("window")], sort_keys=True), D.hours)
     if k in D.cache:
         return D.cache[k]
     st = indicators.settings("level_events")
-    rows = atr_rows(D.f, D.day_start(), D.at("00:00") + 2 * DAY_MS, tf, 14, D.tz, hours_of(D.ir))
+    rows = atr_rows(D.f, D.day_start(), D.at("00:00") + 2 * DAY_MS, tf, 14, D.tz, D.hours)
     starts, found = [t for t, _, _ in rows], _found_levels(D, s, rows)
     events: dict[int, list] = {}
     for e in structure.level_events([(t, *c) for t, c, _ in rows], found, confirm={"first": 1, "second": 2}.get(p.get("confirm"), st["confirm"]),
@@ -1239,22 +1300,17 @@ def b_level(D: Day, s: dict) -> bool:
 
 def _event_start(D: Day, s: dict, tf: int, rows: list, events: dict, out) -> bool:
     """The first library event ({candle start: [events]}) of the step's window that fits the trade's side starts the trade."""
-    if s.get("window") or s.get("within_bars"):
-        lo, hi = D.window(s, tf)
-        if D.t is not None:  # as the other library starts: never before the step before or the last exit
-            lo = max(lo, D.t) if s.get("window") else D.t
-        checks = grid(lo, hi, tf, D.tz)
-    else:
-        checks = [D.t - tf * MIN] if D.t else []
-    for t in checks if events else ():
-        for e in events.get(t, ()):
+    checks, own = _closes(D, s, tf)
+    for at_ in checks if events else ():
+        j = _closing_row(D, rows, at_, tf, own) if own else None
+        for e in events.get(at_ - tf * MIN if not own else None if j is None else rows[j][0], ()):
             if D.dir is not None and D.ir.get("direction_from") != s["id"] and e["side"] != D.dir:
                 continue
             if not D.set_dir(s, e["side"]):
                 continue
             c = rows[e["i"]][1]
             D.out[s["id"]] = {"direction": e["side"], "candle": c, **out(e)}
-            D.signal, D.signal_tf, D.t = c, tf, t + tf * MIN
+            D.signal, D.signal_tf, D.t = c, tf, at_
             return True
     return False
 
@@ -1263,11 +1319,11 @@ def _shape_events(D: Day, tf: int, what: str, min_atr: float = 0) -> tuple[list,
     """(rows, {candle start: [events]}) of a candle shape (marks/candles.candle_events) on the library's candles, from 5 days
     before the rule day, once per day."""
     from bots.tradegenome_sentinel.marks import candles
-    k = ("shape", tf, what, min_atr, hours_of(D.ir))
+    k = ("shape", tf, what, min_atr, D.hours)
     if k not in D.cache:
-        kr = ("shape rows", tf, hours_of(D.ir))
+        kr = ("shape rows", tf, D.hours)
         if kr not in D.cache:
-            D.cache[kr] = atr_rows(D.f, D.day_start() - 5 * DAY_MS, D.at("00:00") + 2 * DAY_MS, tf, 14, D.tz, hours_of(D.ir))
+            D.cache[kr] = atr_rows(D.f, D.day_start() - (5 if tf < 240 else 12) * DAY_MS, D.at("00:00") + 2 * DAY_MS, tf, 14, D.tz, D.hours)
         rows, events = D.cache[kr], {}
         for e in candles.candle_events([(t, *c) for t, c, _ in rows], what, min_atr, [a for _, _, a in rows]):
             events.setdefault(rows[e["i"]][0], []).append(e)
@@ -1287,7 +1343,7 @@ def b_candle_shape(D: Day, s: dict) -> bool:
     if (where != "anywhere" or p.get("min_atr")) and _STORE is not None and any(a is None for t, _, a in rows if t >= day0):
         _STORE.short_ema.setdefault((tf, 14, "atr"), set()).add(D.d.isoformat())
     if where != "anywhere":
-        k = ("shape at", tf, json.dumps([p, s.get("window")], sort_keys=True), hours_of(D.ir))
+        k = ("shape at", tf, json.dumps([p, s.get("window")], sort_keys=True), D.hours)
         if k not in D.cache:
             found = _found_levels(D, s, rows) if where == "level" else []
             n = int(p.get("swing", st["swing"]))
@@ -1319,12 +1375,12 @@ def c_candle_side(D: Day, p: dict) -> bool:
 
 def _lib_day(D: Day, block: str, p: dict, tf: int) -> list:
     """The tf candles from 5 days before the day to 2 days after with a library indicator (lib_rows), once per day."""
-    hours = hours_of(D.ir)
+    hours = D.hours
     mark, n, calc = _lib(block, p)
     k = ("lib", block, tf, tuple(sorted((x, str(v)) for x, v in p.items() if x not in ("side", "level", "what"))), hours)
     if k not in D.cache:
         day0 = D.at("00:00")
-        rows = lib_rows(D.f, day0 - 5 * DAY_MS, day0 + 2 * DAY_MS, tf, D.tz, hours, mark, n, calc)
+        rows = lib_rows(D.f, day0 - (5 if tf < 240 else 12) * DAY_MS, day0 + 2 * DAY_MS, tf, D.tz, hours, mark, n, calc)
         D.cache[k] = rows
         if rows and _STORE is not None and any(v is None for t, _, v in rows if day0 <= t < day0 + DAY_MS):
             _STORE.short_ema.setdefault((tf, n, mark), set()).add(D.d.isoformat())  # the days with too little history
@@ -1458,7 +1514,7 @@ def c_expiry_day(D: Day, p: dict) -> bool:
 def c_atr_level(D: Day, p: dict) -> bool:
     """A busy or a quiet market: ATR(n) of the closed tf candles before the start, in points."""
     tf, n = TF_MIN[p.get("tf", "15m")], int(p.get("period", 14))
-    a = atr(D.f, D.t, tf, D.tz, n, hours_of(D.ir))
+    a = atr(D.f, D.t, tf, D.tz, n, D.hours)
     if a is None:
         return False
     return a > float(p["points"]) if p["side"] == "above" else a < float(p["points"])
@@ -1607,6 +1663,12 @@ def _move_target(D: Day, kind: str) -> float | None:
     return None if kind not in MOVE_TARGETS or move is None else move[1] + MOVE_TARGETS[kind] * (move[1] - move[0])
 
 
+def _short_atr(D: Day, tf: int) -> None:
+    """A start without a trade because its ATR stop has too little history: the test says so (short_history)."""
+    if _STORE is not None:
+        _STORE.short_ema.setdefault((tf, 14, "atr"), set()).add(D.d.isoformat())
+
+
 def trade(D: Day) -> dict | None:
     ir, f, sg = D.ir, D.f, D.dir
     en, st_, tg = ir["entry"].get("params") or {}, ir["stop"].get("params") or {}, ir["target"].get("params") or {}
@@ -1659,8 +1721,10 @@ def trade(D: Day) -> dict | None:
     elif at_ == "points":
         stop = px - sg * float(st_["points"])
     elif at_ == "atr":
-        a = atr(f, t_sig, tf, D.tz, 14, hours_of(D.ir))
+        a = atr(f, t_sig, tf, D.tz, 14, D.hours)
         stop = None if a is None else px - sg * float(st_["atr_mult"]) * a
+        if a is None:
+            _short_atr(D, tf)
     elif at_ == "none":  # option legs: the position's own exits or the time exit close it (validator allows it only then)
         stop = None
     else:
@@ -1670,8 +1734,9 @@ def trade(D: Day) -> dict | None:
     if stop is not None:
         stop -= sg * float(st_.get("offset_pts", 0))
         if st_.get("min_atr"):  # the smallest stop (owner's list 24 Dec 2026): a line can be a tick away right after its break
-            a = atr(f, t_sig, tf, D.tz, 14, hours_of(D.ir))
+            a = atr(f, t_sig, tf, D.tz, 14, D.hours)
             if a is None:
+                _short_atr(D, tf)
                 return None
             if (px - stop) * sg > 0:
                 stop = px - sg * max((px - stop) * sg, float(st_["min_atr"]) * a)
@@ -1715,12 +1780,12 @@ def trade(D: Day) -> dict | None:
                 half_px = px + sg * float(mg["half_off"]["at_r"]) * risk
             if ("trail_atr" in mg or "trail_swing" in mg) and (t + MIN - t_in) % (tf * MIN) == 0:
                 if "trail_atr" in mg:
-                    a = atr(f, t + MIN, tf, D.tz, 14, hours_of(D.ir))
+                    a = atr(f, t + MIN, tf, D.tz, 14, D.hours)
                     lvl = None if a is None else ((b[3] - float(mg["trail_atr"]["atr_mult"]) * a) if sg == 1 else
                                                   (b[3] + float(mg["trail_atr"]["atr_mult"]) * a))
                 else:
                     ttf = TF_MIN[mg["trail_swing"].get("tf") or ir.get("tf", "15m")]
-                    bars = [c for x in grid(t_in - 20 * ttf * MIN, t + MIN, ttf, D.tz) if (c := candle(f, x, ttf))]
+                    bars = [c for x in grid(t_in - 20 * ttf * MIN, t + MIN, ttf, D.tz, D.hours) if (c := candle(f, x, ttf, D.hours))]
                     sh, sl = swing_points(bars, 3)
                     lvl = (bars[sl[-1]][2] if sl else None) if sg == 1 else (bars[sh[-1]][1] if sh else None)
                 if lvl is not None and (lvl - cur) * sg > 0:
@@ -1744,7 +1809,7 @@ def trade(D: Day) -> dict | None:
             "skipped": False}
 
 
-EVENT_BLOCKS = ("candle", "break", "sweep", "structure_shift", "fvg", "ema", "candle_pair", "rsi", "trend_line", "structure", "level", "candle_shape", "zone")
+EVENT_BLOCKS = ("candle", "break", "sweep", "structure_shift", "fvg", "ema", "candle_pair", "rsi", "ema_cross", "macd_cross", "supertrend_flip", "bands_break", "trend_line", "structure", "level", "candle_shape", "zone")
 
 
 def on_tf(ir: dict, tf: str) -> dict:
@@ -1793,7 +1858,8 @@ def run_day(f: dict, d: date, ir: dict, live_last: int | None = None, day_cache:
         # the day's EMA rows, true ranges and levels are the same for every rule and chart: shared through the store
         D.live_last, D.cache = live_last, (day_cache if day_cache is not None else cache.setdefault(id(cur), {}))
         ok = True
-        for s in cur["setup"]:
+        for i, s in enumerate(cur["setup"]):
+            D.after = after if i == 0 else None
             if after is not None:
                 D.t = max(D.t or after, after)  # never before the last exit (a window step resets the clock otherwise)
             D.level_at = _step_start(D, s)
@@ -2023,7 +2089,8 @@ def _story_day(ir: dict, f: dict, d, conf_ms: int):
         D = Day(f, d, ir)
         D.live_last, D.cache = max(f), cache
         done = []
-        for s in ir["setup"]:
+        for i, s in enumerate(ir["setup"]):
+            D.after = after if i == 0 else None
             if after is not None:  # as run_day: never before the last exit (a window step resets the clock otherwise)
                 D.t = max(D.t or after, after)
             D.level_at = _step_start(D, s)
@@ -2068,8 +2135,20 @@ def _days(out: dict) -> None:
             x["when"] = datetime.fromtimestamp(int(x["ms"]) / 1000, IST).strftime("%a %d %b · %H:%M")
 
 
+def _grid_words(D: Day) -> dict:
+    """Where the chart's candles start, as ms after 00:00 UTC, so a story's chart draws the candles the rule read (grid):
+    grid_ms for intraday candles, day_ms for daily ones."""
+    if D.hours in INDIA:
+        at = (_india_day(D.hours)[0] - IST_MS) % DAY_MS
+        return {"grid_ms": at, "day_ms": at}
+    day0 = datetime(D.d.year, D.d.month, D.d.day, 18, tzinfo=ZoneInfo("America/New_York"))
+    return {"grid_ms": 0, "day_ms": int(day0.timestamp() * 1000) % DAY_MS}
+
+
 def _tf_name(tfm: int) -> str:
     """A story's timeframe as the chart names it (1M … 15M, 1H, 4H), so it opens on the rule's own timeframe."""
+    if tfm == DAY_MIN:
+        return "1D"
     return f"{tfm // 60}H" if tfm >= 60 and tfm % 60 == 0 else f"{tfm}M"
 
 
@@ -2097,10 +2176,10 @@ def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str
     tfm = D.signal_tf
     sd = D.dir
     px = price_words(ir)
-    first = min([at for _, at in done] + [m["start_ms"] for s_, _ in done for m in (D.out.get(s_["id"]) or {}).get("marks") or [] if m.get("start_ms") is not None]) - 2 * 3600_000
+    first = min([at for _, at in done] + [m["start_ms"] for s_, _ in done for m in (D.out.get(s_["id"]) or {}).get("marks") or [] if m.get("start_ms") is not None]) - (2 * 3600_000 if tfm < 240 else 4 * DAY_MS)  # 4H / 1D: some candles before it, over a weekend too
     end = x.get("exit_ms") or max(f)
     until = end + 3600_000  # marked levels stay on the chart while the market moves, through the trade and after it
-    out = {"strategy": kind, "name": ir["name"], "side": "long" if sd == 1 else "short", "tf": _tf_name(tfm), "tf_ms": tfm * MIN,
+    out = {"strategy": kind, "name": ir["name"], "side": "long" if sd == 1 else "short", "tf": _tf_name(tfm), "tf_ms": tfm * MIN, **_grid_words(D),
            "key": key, "head": f"{'BUY' if sd == 1 else 'SELL'} · {ir['name']}", "frame": {"from_ms": first, "to_ms": end},
            "lines": [], "touches": [], "candles": [], "series": [], "levels": [], "path": [], "checks": [], "facts": [], "now": None,
            "steps": [], "boxes": []}
@@ -2228,7 +2307,7 @@ def _ind_words(D: Day, b: dict, at: int) -> str | None:
         r = _at(D, _rsi_day(D, tf, int(p.get("period", 14)))[0], at, tf)
         return None if not r or r[2] is None else f"RSI {p.get('period', 14)} {r[2]:.1f}"
     if blk == "atr_level":
-        a = atr(D.f, at, tf, D.tz, int(p.get("period", 14)), hours_of(D.ir))
+        a = atr(D.f, at, tf, D.tz, int(p.get("period", 14)), D.hours)
         return None if a is None else f"ATR {p.get('period', 14)} {_n(a)}"
     if blk == "level":
         o = D.out.get(b.get("id")) or {}

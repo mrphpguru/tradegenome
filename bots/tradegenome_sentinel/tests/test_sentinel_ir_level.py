@@ -43,7 +43,7 @@ def test_each_way_trades_what_its_candle_did_at_a_level(gold, what):  # noqa: F8
         t = x["conf_ms"] - 15 * MIN
         o, h, lo, c = ir_eval.candle(gold, t, 15)[:4]
         ir = rule(what)
-        D, _, _ = ir_eval._story_day(ir, gold, date.fromisoformat(datetime.fromtimestamp(t / 1000, UTC).date().isoformat()), x["conf_ms"])
+        D, _, _ = ir_eval._story_day(ir, gold, date.fromisoformat(datetime.fromtimestamp(x["conf_ms"] / 1000, UTC).date().isoformat()), x["conf_ms"])
         y, buy = D.out["s"]["line"], x["side"] == "long"
         assert (c > y) == buy  # every way closes on the trade's side of the level
         if what == "sweep":
@@ -75,7 +75,7 @@ def test_a_session_counts_only_once_it_has_ended_and_an_open_from_both_sides(gol
 def test_later_candles_never_change_a_start(gold):  # noqa: F811
     for x in trades(gold, rule("bounce"))[:4]:
         cut = {t: c for t, c in gold.items() if t < x["conf_ms"] + 5 * MIN}
-        d = datetime.fromtimestamp((x["conf_ms"] - 15 * MIN) / 1000, UTC).date()
+        d = datetime.fromtimestamp(x["conf_ms"] / 1000, UTC).date()
         assert x["conf_ms"] in {y["conf_ms"] for y in ir_eval.run_day(cut, d, rule("bounce"), live_last=max(cut))}
 
 
@@ -85,7 +85,7 @@ def test_the_stop_sits_just_beyond_the_level_with_a_smallest_distance(gold, at):
     got = trades(gold, ir)
     assert got
     for x in got:
-        d = datetime.fromtimestamp((x["conf_ms"] - 15 * MIN) / 1000, UTC).date()
+        d = datetime.fromtimestamp(x["conf_ms"] / 1000, UTC).date()
         D, _, _ = ir_eval._story_day(ir, gold, d, x["conf_ms"])
         sg, e = 1 if x["side"] == "long" else -1, float(x["entry"])
         far = (e - (D.out["s"][at] - sg * 0.5)) * sg

@@ -706,6 +706,55 @@ class StrategyBuilderTest extends TestCase
         }
     }
 
+    public function test_an_indicator_starts_wrong_numbers_are_said_and_fixed_in_one_tap_on_every_market(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $bad = ['ema' => ['period' => ['', 1, 1001]], 'rsi' => ['period' => ['', 101], 'level' => ['', 0, 100]], 'ema_cross' => ['fast' => ['', 21, 1], 'slow' => ['', 5, 1001]],
+            'macd_cross' => ['fast' => ['', 26, 201], 'slow' => ['', 12], 'signal' => ['', 1]], 'supertrend_flip' => ['period' => ['', 101], 'mult' => ['', 0, 11]],
+            'bands_break' => ['period' => ['', 1], 'std' => ['', 0, 6]]];
+        foreach (['nse' => 'nifty', 'mcx' => 'mcx_crude', 'crypto' => null] as $pack => $asset) {
+            $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', $pack);
+            if ($asset !== null) {
+                $b->set('pickAsset', $asset)->set('pickTrade', 'options');
+            }
+            $b->set('pickTf', '15m')->call('startBuilding')->call('toStart');
+            $setup = fn () => array_values(array_filter(app(IrValidator::class)->validate($b->get('ir')), fn ($e) => str_starts_with($e, 'setup')));
+            foreach ($bad as $block => $fields) {
+                foreach ($fields as $field => $values) {
+                    foreach ($values as $v) {
+                        $b->call('startKind', $block)->assertDontSee('role="alert"', false);
+                        $this->assertSame([], $setup(), "{$pack} {$block}: the starting numbers work");
+                        $b->set("ir.setup.0.params.{$field}", $v)->assertSee('role="alert"', false)->assertDontSee('is required');
+                        $this->assertCount(1, $setup(), "{$pack} {$block} {$field} {$v}");
+                        $b->call('fix', array_search($setup()[0], app(IrValidator::class)->validate($b->get('ir')), true))->assertDontSee('role="alert"', false);
+                        $this->assertSame([], $setup(), "{$pack} {$block} {$field} {$v} after its fix");
+                    }
+                }
+            }
+            $b->call('startKind', 'ema_cross')->set('ir.setup.0.params.fast', 50)->assertSee('The fast EMA must be the smaller number: 50 is not under 21.')->assertSee('Use 21 and 50');
+            $b->call('startKind', 'ema')->set('ir.setup.0.params.period', 1000)->assertDontSee('role="alert"', false);
+            $b->call('startKind', 'rsi')->set('ir.setup.0.params.level', 70)->assertSee('Buy when the RSI crosses up through 70, sell when it crosses down through 30.');
+            $b->call('startKind', 'bands_break')->assertSee('trade against the move');
+        }
+    }
+
+    public function test_a_daily_start_says_when_its_trade_begins(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        foreach (['nse' => ['nifty', 'at the next open, 09:15 IST.', "The day's last 4-hour candle"], 'mcx' => ['mcx_crude', 'at the next open, 09:00 IST.', "The day's last 4-hour candle"],
+            'crypto' => [null, 'its trade starts at 00:00 London', null]] as $pack => [$asset, $said, $four]) {
+            $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', $pack);
+            if ($asset !== null) {
+                $b->set('pickAsset', $asset)->set('pickTrade', 'options');
+            }
+            $b->set('pickTf', '15m')->call('startBuilding')->call('toStart')->call('startKind', 'ema')->assertDontSee('data-note', false);
+            $b->set('ir.setup.0.params.tf', '1d')->assertSee($said)->assertSee('after 3 days is closed then');
+            $b->set('ir.setup.0.params.tf', '4h')->assertDontSee('daily candle');
+            $four === null ?: $b->assertSee($four);
+            $b->set('ir.setup.0.params.tf', '1h')->assertDontSee('data-note', false);
+        }
+    }
+
     public function test_a_nifty_rule_trades_option_legs_from_the_libraries_and_saves_as_rule_format_v2(): void
     {
         $owner = User::factory()->create(['is_super_admin' => true]);

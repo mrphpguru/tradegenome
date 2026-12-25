@@ -14,7 +14,7 @@ import catalog from '../../config/sessions.json';
 import tokens from '../../design/tokens.json';
 
 const IST = 19800; // display shift only, as on the Sentinel chart
-const TFS = [['1M', 60], ['3M', 180], ['5M', 300], ['15M', 900], ['1H', 3600], ['4H', 14400]];
+const TFS = [['1M', 60], ['3M', 180], ['5M', 300], ['15M', 900], ['30M', 1800], ['1H', 3600], ['4H', 14400], ['1D', 86400]];
 const SPEED = { 1: 800, 4: 350, 16: 120 }; // ms a story candle, as Sentinel's Play
 const LEAD = 2 * 3600; // seconds of candles the publisher puts before a story (publiclab LEAD_MS)
 const el = (id) => document.getElementById(id);
@@ -45,11 +45,14 @@ const Sessions = Function('return Sessions')();
 const PAL = window.PAL;
 
 // the candles of a timeframe up to the clock, built from the 1M bars (the last one may still be forming, as on Sentinel)
+// where the market's candles start, seconds after 00:00 UTC (NSE 09:15 IST; the story's grid_ms / day_ms)
+const from = { grid: 0, day: 0 };
+
 function bars(tf, upTo = Infinity) {
-    const s = sec(tf), out = [];
+    const s = sec(tf), at = tf === '1D' ? from.day : from.grid, out = [];
     for (const b of m1) {
         if (b.ct > upTo) break;
-        const t = Math.floor(b.t / s) * s, last = out[out.length - 1];
+        const t = Math.floor((b.t - at) / s) * s + at, last = out[out.length - 1];
         if (last && last.t === t) { last.h = Math.max(last.h, b.h); last.l = Math.min(last.l, b.l); last.c = b.c; last.ct = b.ct; }
         else out.push({ t, ct: b.ct, o: b.o, h: b.h, l: b.l, c: b.c });
     }
@@ -386,6 +389,7 @@ const builder = {
             cover.hidden = false; cover.textContent = this.reason || 'No example to draw for this rule yet.';
             return;
         }
+        from.grid = (data.story.grid_ms || 0) / 1000; from.day = (data.story.day_ms || 0) / 1000;
         setBars(data.bars);
         ownTf(data.story.tf_ms, true);
         priceFollows();
@@ -420,6 +424,7 @@ async function boot() {
     const res = await fetch(page.dataset.replay, { headers: { Accept: 'application/json' } });
     const data = res.ok ? await res.json() : null;
     if (!data || !data.story || !(data.bars || []).length) { el('lab-cover').textContent = 'This replay is not available.'; return; }
+    from.grid = (data.story.grid_ms || 0) / 1000; from.day = (data.story.day_ms || 0) / 1000;
     setBars(data.bars);
     makeChart();
     ownTf(data.tf_ms);

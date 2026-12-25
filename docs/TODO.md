@@ -936,7 +936,7 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - [x] PA-8 Sentinel charts: "Trend lines" overlay read from the library (computed on candle close, never in the viewer; speed rule). BUILT 24 Dec, owner's yes on the pictures 19:53 IST: `marks/lines_job.py` (new job `sentinel@chart-lines`, nice 10) stores the lines on candle close, `/api/trendlines` reads the file, `trendlines.js` draws; ⚙ Chart menu › Trend lines, off by default, 5M / 15M / 1H / 4H (NIFTY 5M / 15M). Deploy: enable the job, then the owner restarts the charts once. 24 Dec 19:55 IST (owner: "if more than one trend line … must be diff color"): every line has its own colour (`TrendLines.COLORS`, 8 design tokens; a repeat only beyond 8 lines). T40, first fill: 726 MB for the job's group (page cache included), stopped at the 600 MB limit; the minutes are now read 10 days at a time (`candles_of`): same files byte for byte on repo gold, process peak 360 → 67 MB, and the job logs its own memory.
   - [x] PA-9 Live EMA200 trendline F1 reads the library ONLY after a trade-for-trade comparison AND the owner's yes in words. Its rule does not change. COMPARED 24 Dec (`live_diff trend200`, `lib_line_flat` + `lib_line`; repo gold 30 Jan – 10 Oct 2026, 1 pt a trade): F1 as it runs 88 trades +546 pts / +33.2R; the closest library line (flat, swing 2) 95 / +316 / +17.0R, 71 trades the same; the chart and builder line (swing 5, sloping too) 47 / +120 / +1.0R, 8 the same. T40, last 120 days: own 37 trades +444 pts; flat library line 39 / +410 (29 the same); builder line 20 / +108 (2 the same). RESULT: F1 KEEPS its own line, nothing live changed; moving it later still needs the owner's yes in words.
   - [x] PA-10 (24 Dec) AI drafts from videos may name the trend line blocks: the prompt says when a drawn line is `trend_line` (break, retest, bounce) or `trend_line_side`, where checks go (`ways`), how to write the stop at the line, and what is no trend line rule. A draft written that way passes the checker (`LabRuleDraftsTest`). Not yet tried on a real video.
-  - [ ] FOUND 24 Dec: the day limit \"after N losses move to another chart\" (`ir_eval.on_tf`, EVENT_BLOCKS) does not move the MACD / Supertrend / Bollinger / EMA-crosses-EMA starts to the new timeframe (trend_line does). Fixing it can change results of rules that use both: engine bump + engine_diff first.
+  - [x] (fixed 25 Dec, SA-2) FOUND 24 Dec: the day limit \"after N losses move to another chart\" (`ir_eval.on_tf`, EVENT_BLOCKS) does not move the MACD / Supertrend / Bollinger / EMA-crosses-EMA starts to the new timeframe (trend_line does). Fixing it can change results of rules that use both: engine bump + engine_diff first.
   - [~] LV Levels (owner 24 Dec 20:07 IST "11 levels, how we will build": plan + pictures sent, waits for the owner's yes on the card). LV-1 [x] calculator `marks/structure.level_events` (closes past, comes back, false break, bounce; mirror + causal tests; nothing uses it yet) · LV-2 [x] builder card Price action → Level (crypto, NSE, MCX; several levels from the marks list) · LV-3 [x] stop just beyond the level (min_atr) · LV-4 [x] trade story, each level its own colour · LV-5 [x] side-by-side test, costs in · LV-6 [x] Sentinel charts: only what they don't draw yet. 24 Dec 20:16 IST owner "Yes, build it" → LV-2 to LV-4 BUILT: vocabulary block `level` (setup; what break / retest / sweep / bounce, items = Mark Library marks, confirm), engine `ir_eval.b_level` (no engine bump: no saved rule uses it), stop `at: line` = the level with `min_atr` 1, story (each level its own colour, the used one solid), card `builder-price-level`, tap list `MarkCatalog::levelGroups` (config `level_events.picker`), AI drafts may use it. Each trading day starts fresh; a break on one day and a comeback on the next is not one retest. Copying a rule to another market turns its round numbers into that market's own step. e2e covers it on crypto, NSE, MCX. LIVE on the T40 24 Dec ~20:30 IST (bddcdb94). Then: a level outside the visible prices gets an edge chip in words ("Previous trading day's low 4259.38 ↑ above the chart"), nearest first; the price axis is never widened. On a phone the chips use short names, stay clear of the candles where they can, and say how many more there are. LV-5 [x] side by side (pre-registered, dev to 23 Oct, fees + slippage in, funding not): NO way passes on any market, so the sealed months stay closed. Base net R: gold break −27.35, retest −19.53, false break −54.94, bounce −21.64; silver +7.31, −8.15, −53.31, −20.32; crude −30.15, −15.47, −53.78, −23.24; natgas −37.8, +4.37, −30.64, −21.42. The two small pluses failed 3 and 4 checks. Not to be tuned on. Results: branch `exp/level-ways` 2dfc0459.
   - [x] Then the next price action pieces, same way: structure → candles → S / R zones + channels + equal highs / lows → order block, supply / demand → Fibonacci (all built, 25 Dec).
   - Public site: nothing now (owner 24 Dec); it shows results only and never calculates.
@@ -1182,8 +1182,19 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
     (f) a time while the market is shut, or an emptied one: said under the time box with a one-tap fix (`SessionCatalog::clockHours`, `IrValidator::marketHours`, `builder-clock.blade.php`); Sat / Sun / Every day are not offered on NSE and MCX;
     (g) the trade story marked a false "At a time" range for the whole day; it now says the clock time.
     Tests: `test_sentinel_ir_at_time.py`, `StrategyBuilderTest::test_a_start_at_a_time_…`, e2e. Before deploy: `engine_diff` (rules with an ATR stop near the open may move).
-  - SA-1b [ ] T40, read-only: when is the first option chain capture of a day (NSE, MCX)? A leg needs one at most 10 minutes old at the start, so legs at 09:15 may have no price; say so in the card if true.
-  - SA-2 [ ] Indicator · SA-3 [ ] Price action, tested the same way.
+  - SA-1b [x] T40, 25 Dec: b40a12bd live; all 45 saved rules identical over 60 days. NIFTY 09:15 0 → 42 trades on 43 days, MCX crude 09:00 0 → 42 on 45 (the missing days are Muhurat and evening-only sessions). On real NIFTY the old 09:20 stop was about 2.2 times too tight (43.6 → 93.9 points), not three. First option chain capture: 09:15:00 / 09:00:00 every day.
+  - SA-1c [ ] FOUND 25 Dec: option quotes at the open are often not clean (last 20 days, nearest expiry, ATM call and put). NIFTY 09:15: both legs good on 5 days, 09:20 on 10; the rest are crossed (bid above ask, by paise). Crude 15 / 18, natgas 17 / 20. Gold and silver at 09:00: median spread 72 % / 42 % of the premium (09:05: 2.1 % / 1.4 %), and no ATM strike on 3–8 days. `pricing.test_fill` takes a crossed quote as it is (a sell gets the higher price) and a very wide one without a word. Proposed: crossed = the worse of the two for the trade, wide = said in the trade and on the card. The RSI 52/32 paper trades use the same fills, so the owner decides.
+  - SA-2 [x] **Indicator.** All 6 starts (EMA, EMA cross, RSI, MACD, Supertrend, Bollinger) × 6 candle sizes × gold, NSE and MCX hours × 1 or 20 trades a day, against a second, separate count over 230 days: 216 of 216 now agree. Found and fixed (rule engine 9):
+    1. NSE 30M, 1H and 4H candles were counted from midnight, not from 09:15, so every such rule read other candles than Kite and our NIFTY chart (30M even dropped 09:15–09:30). Now from the day's open; MCX 4H from 09:00; gold 4H from 00:00 UTC as its chart. Steps, checks, ATR stops and story charts all use the one grid (`ir_eval.grid`).
+    2. Daily candles: did not exist on NSE / MCX (a day has under 60 % of 24 hours), and a daily start never traded on any market. Now the market's own day, and the trade starts at the next open (gold: 00:00 London). India's last 4H candle the same.
+    3. EMA and EMA cross never found a second trade in a day; the others missed the first close after an exit.
+    4. Gold: the candle closing at 00:00 London was skipped every day.
+    5. A missing candle repeated the event of the one before. A cross from a close exactly on the line was lost.
+    6. After N losses, MACD, Supertrend, Bollinger and EMA cross starts stayed on the old chart.
+    7. An ATR stop without enough history dropped trades silently; the result page now says it.
+    8. Card: wrong numbers are said under the line with a one-tap fix, MACD fast ≥ slow is refused, EMA up to 1000 on every market, "EMA crosses EMA" and "against the move" on NSE / MCX too, RSI says both its levels, daily / 4H say when the trade starts.
+  - SA-2b [ ] FOUND 25 Dec: a trade without a time exit is closed after 3 days (`ir_eval.trade`); the Start card says so for 4H / daily starts only. Say it on the Exit step for every rule, or let the owner choose the days.
+  - SA-3 [ ] Price action, tested the same way.
 - 2026-12-25 (T40 deploy thread) b40a12bd ("At a time" fixes, engine 8) deployed; builder and public-lab restarted. Alerts still wait for the open EMA5 crude short; that one restart brings in 2d9dd253 + b40a12bd.
   - Saved rules: engine_diff --days 60 vs 2d9dd253 shows all 45 unchanged. A fuller compare also matched stop, target, exit time and price, exit kind, net points and status, so no saved rule moves, including those on paper.
   - Stored-data check (60 days, 1.5 ATR stop, 15M, long, 2R, time exit):
@@ -1192,3 +1203,47 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
     - MCX crude 09:00: old 0, new 42 on 45 days.
     - Mondays are kept (9 each).
   - First chain capture (option_chain_captures.captured_at is UTC) on each of the last 20 trading days, 27 Nov – 24 Dec: NIFTY 09:15:00 IST, then several more in the first minute. CRUDEOIL, NATURALGAS, GOLD and SILVER 09:00:00 IST, then about one a minute. So 09:15 and 09:20 NIFTY legs and 09:00 MCX legs always have a capture under 10 minutes old.
+- 2026-12-25 (T40 deploy thread) Opening option quotes, last 20 trading days. ATM CE + PE of the nearest expiry, in the first capture of that minute; "crossed" = bid above ask.
+  - Days with both legs good:
+    - NIFTY 09:15: 5/20 (11 days with one leg crossed, 6 with both crossed). 09:20: 10/20 (6 both crossed, 4 one crossed).
+    - CRUDEOIL 09:00: 15/20 (3 a leg with no bid/ask, 2 captures with no ATM strike). 09:05: 18/20 (2 no ATM).
+    - NATURALGAS 09:00: 17/20 (3 last price only). 09:05: 20/20.
+    - GOLD 09:00: 15/20 (3 no ATM). 09:05: 10/20 (8 no ATM).
+    - SILVER 09:00: 13/20 (7 no ATM). 09:05: 14/20 (6 no ATM).
+  - Median spread, % of premium, on the good quotes:
+    - NIFTY 0.28 at 09:15 against 0.23 at 09:20.
+    - CRUDEOIL 0.26 at 09:00 against 0.21 at 09:05.
+    - NATURALGAS 1.03 against 0.46.
+    - GOLD 71.8 against 2.1, and SILVER 42.1 against 1.4: the nearest expiry includes the expiry day itself.
+  - So opening legs are often without a clean price. The NIFTY crossed quotes are small (e.g. CE 137.05 / 136.70) and come mostly from kotak.
+- 2026-12-25 (T40 deploy thread) Missing clock-start days:
+  - NIFTY 09:15 and crude 09:00 both skip Sun 8 Nov: the Diwali Muhurat session, 14:20–15:30, has no 09:15 or 09:00 minute (config/sessions.json).
+  - Crude also skips Tue 10 Nov and Tue 24 Nov: the MCX data starts at 17:00, an evening-only exchange-holiday session, and NSE has no minutes on those days.
+  - None of the missing days is due to warm-up or a trade still open.
+- 2026-12-25 (T40 deploy thread) b76849ce (Indicator start, engine 9) is HELD and not deployed. The old-vs-new full compare against b40a12bd (60 days, entry/stop/exit/net) shows 24 of 45 saved rules move.
+  - No builder rule is on paper: the newest stage of every version is "paused".
+  - Some moves fall outside the listed reasons: EMA / EMA-cross starts with at most 1 trade a day on gold, natgas and silver (v42, 44, 45, 48, 34, 35, 37–41, 43, 49–51). Those were sent to the coordinator for a decision before deploying.
+- 2026-12-25 (T40 deploy thread) b76849ce (engine 9) is STILL HELD.
+  - Added trades all fit: in v37–45, v48 and v51 every new trade is on a London day where the old engine had none.
+  - But 21 vanished trades fit neither "an earlier new trade the same London day" nor "a new trade still open then":
+    - v34/35/49/50: 29 Oct, 9 Nov and 17 Nov, 00:15–00:30 London.
+    - v53: 16 Nov.
+    - v54: 27 Oct, 4 Nov and 9 Nov.
+    - v57: 14 Dec.
+    - v58: 27 Oct, 4 Nov, 9 Nov and 16 Nov.
+  - On those days the new engine has no trade at all. Sent to the coordinator.
+- 2026-12-25 (T40 deploy thread) b76849ce (engine 9) is STILL HELD.
+  - The 21 vanished trades are explained: wrapping ir_eval.trade shows one call at 00:00 London returning None on each of those days (an unfilled 00:00 order uses the day).
+  - NSE candles are fixed: NIFTY 1H now starts at 09:15, 10:15 … (old 09:00, 10:00 …).
+  - BUT the engine's NIFTY 1H EMA 20 is not the chart's: on 5 random closes it differs by −4.79 to +2.38 pts (chart /api/fema 1H n=20 vs ema_rows via _ema_day).
+  - EMA 20 start, points stop, last 60 days, old → new:
+    - NIFTY: 30M 14 → 17, 1H 12 → 15, 1D 0 → 0.
+    - MCX crude: 30M 28 → 31, 1H 18 → 22, 1D 0 → 0.
+- 2026-12-25 (T40 deploy thread) Read-only checks on b76849ce (still not deployed):
+  - NIFTY 1H, 7–24 Dec: chart (/api/day 1H bars, the same snap bars fixed_ema uses) and engine (ema_rows via _ema_day) have the same 98 candle starts. ONLY the 15:15 candle's close differs, on all 14 days.
+    - The chart closes it at the 15:29 minute.
+    - The engine also takes the stored 15:30–15:39 closing-auction minutes; e.g. 7 Dec the last stored minute is 25921.20 against 25845.65 at 15:29.
+    - That explains the EMA gap. The daily close has the same issue (18 Dec engine 25728.55 against 15:29 close 25808.10).
+  - Daily EMA 20 start, 400 days:
+    - NIFTY (272 stored trading days from 20 Nov 2025): 12 trades, all at 09:15 IST. Each follows a daily close across EMA 20 the day before; first 28 Apr 2026 long, 12 May short, 26 May long.
+    - MCX crude: only 105 stored trading days (from 31 Jul 2026), so the EMA is warm for only about 5 candles and there are 0 trades.

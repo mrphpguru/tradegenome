@@ -261,7 +261,7 @@
         "period": {
           "type": "int",
           "min": 2,
-          "max": 500,
+          "max": 1000,
           "required": true,
           "unit": "candles"
         },
@@ -895,7 +895,7 @@
         "period": {
           "type": "int",
           "min": 2,
-          "max": 500,
+          "max": 1000,
           "default": 20,
           "required": true,
           "unit": "candles"
@@ -921,7 +921,7 @@
         "fast": {
           "type": "int",
           "min": 2,
-          "max": 500,
+          "max": 1000,
           "default": 9,
           "required": true,
           "unit": "candles"
@@ -949,7 +949,7 @@
         "slow": {
           "type": "int",
           "min": 3,
-          "max": 500,
+          "max": 1000,
           "default": 21,
           "required": true,
           "unit": "candles"

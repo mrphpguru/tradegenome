@@ -212,7 +212,7 @@ def ema_hours(days: list[str] | None) -> str:
 def candle_kept(open_ms: int, tf_min: int, hours: str) -> bool:
     """Whether a tf-minute candle opening at open_ms is one the chart draws in that candle mode (CME session clock of
     data/sessions.py, as the CoinDCX viewers): 'market' = not wholly in a closed window, 'weekend' = also weekend ones."""
-    if hours == "all":
+    if hours in ("all", "nse", "mcx"):  # India's minutes are session minutes already
         return True
     from datetime import UTC, datetime, timedelta
 
