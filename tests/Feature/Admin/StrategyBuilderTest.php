@@ -1044,7 +1044,7 @@ class StrategyBuilderTest extends TestCase
             ->assertSet('stage', 'start')->assertSee('Step 2 of 6')->assertSee('How much')->assertDontSee('Which way?')->assertDontSee('Options &amp; VIX', false)->assertDontSee("Don't trade when")
             ->assertSet('ir.money', ['wallet' => $cfg['default_wallet'], 'size' => ['mode' => 'fixed', 'value' => $cfg['wallets']['inr']['size_default']],
                 'leverage' => $cfg['leverage']['default'], 'test_wallet' => $cfg['wallets']['inr']['test_wallet_default']])
-            ->call('startKind', 'ema')->assertSee('What makes the trade start? Pick one.')->assertSee('A clock time, or Tokyo, London, New York by name')
+            ->call('startKind', 'ema')->assertSee('What makes the trade start? Pick one.')->assertSee('A clock time, or a session by its name')
             ->assertSee('when a 15-minute candle crosses the 20-period average line (EMA 20): up to buy, down to sell.')
             ->set('ir.setup.0.params.condition', 'above')->assertSee('when a 15-minute candle closes above the 20-period average line (EMA 20). With 1 trade a day, that is the first such close each day.')
             ->assertSee('only the candle that crosses it upward')->set('ir.setup.0.params.condition', 'cross_with_direction')
