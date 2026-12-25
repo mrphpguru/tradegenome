@@ -565,6 +565,8 @@ class Day:
         if s.get("window", {}).get("session"):  # a named session of the catalog (SC-1 R17), DST right
             w = s["window"]
             r = self.session(w["session"], w.get("minutes"), first=s.get("id") == (self.ir.get("setup") or [{}])[0].get("id"))
+            if r is not None and w.get("part") == "after":  # from the session's end to the end of the trading day (owner 25 Dec 2026)
+                return r[1], max(r[1], self.trading_day()[1])
             return r if r is not None else (self.at("00:00"), self.at("00:00"))  # no such session: an empty window
         if s.get("window"):
             return self.at(s["window"]["from"]), self.at(s["window"]["to"])
@@ -2233,7 +2235,7 @@ def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str
         if w:
             lo_ms, hi_ms = D.window(s, tfm)
         if w and not all_day:
-            text = (f"{_session_name(w['session'])} " if w.get("session") else "") + (f"{_hm(lo_ms, IST)}–{_hm(hi_ms, IST)} IST" if ir["tz"] == "Asia/Kolkata" else f"{_hm(lo_ms, tz)}–{_hm(hi_ms, tz)} {ir['tz'].split('/')[-1].replace('_', ' ')} ({_hm(lo_ms, IST)}–{_hm(hi_ms, IST)} IST)")
+            text = (f"{'After: ' if w.get('part') == 'after' else ''}{_session_name(w['session'])} " if w.get("session") else "") + (f"{_hm(lo_ms, IST)}–{_hm(hi_ms, IST)} IST" if ir["tz"] == "Asia/Kolkata" else f"{_hm(lo_ms, tz)}–{_hm(hi_ms, tz)} {ir['tz'].split('/')[-1].replace('_', ' ')} ({_hm(lo_ms, IST)}–{_hm(hi_ms, IST)} IST)")
         else:
             text = ""
         if s["block"] == "at_time":  # a moment, not a range: its clock time, nothing marked on the chart

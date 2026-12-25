@@ -260,15 +260,18 @@ final class IrRenderer
             return null;
         }
         $s = $is['session'];
-        $city = $s['tz'] === 'Asia/Kolkata' ? 'IST' : str_replace('_', ' ', substr((string) strrchr('/'.$s['tz'], '/'), 1));
-        $at = fn (string $t, ?string $to = null) => $t.($to === null ? '' : '–'.$to).' '.$city.($city === 'IST' ? '' : ' ('.$catalog::istAllYear($t, $s['tz'], $to).')');
-        $tf = $st['params']['tf'] ?? '15m';
+        $the = $catalog::spoken($s['name']);
+        $at = fn (string $t, string $tz, ?string $to = null) => $t.($to === null ? '' : '–'.$to).' '.$catalog::city($tz).($tz === 'Asia/Kolkata' ? '' : ' ('.$catalog::istAllYear($t, $tz, $to).')');
+        $hour = $s['ib'] === null ? 'first hour' : 'first hour (IB)';
+        $candle = 'a '.($this->vocabulary->all()['timeframe_words'][$st['params']['tf'] ?? '15m'] ?? '15-minute').' candle closes above ';
 
         return match ($is['when']) {
-            'open' => "the {$s['name']} session opens, at ".$at($s['open']),
-            'after' => "the first hour (IB) of the {$s['name']} session is over, at ".$at($s['ib_end']),
-            default => 'a '.($this->vocabulary->all()['timeframe_words'][$tf] ?? $tf)." candle closes above the high of {$s['name']}'s first hour (IB), to buy; or closes below its low, to sell, "
-                .($city === 'IST' ? "from {$s['ib_end']} IST until the market closes" : 'between '.$at($s['ib_end'], $s['close'])),
+            'open' => $the.($s['ib'] === null ? ' starts' : ' opens').', at '.$at($s['open'], $s['tz']),
+            'after' => "the {$hour} of {$the} is over, at ".$at($s['ib_end'], $s['tz']),
+            'over' => $the.' is over, at '.$at($s['close'], $s['close_tz']),
+            'range' => "{$the} is over, at {$at($s['close'], $s['close_tz'])}, and {$candle}its high, to buy; or closes below its low, to sell, until the trading day ends",
+            default => "{$candle}the high of the {$hour} of {$the}, to buy; or closes below its low, to sell, "
+                .($s['tz'] === 'Asia/Kolkata' ? "from {$s['ib_end']} IST until the market closes" : 'between '.$at($s['ib_end'], $s['tz'], $s['close'])),
         };
     }
 

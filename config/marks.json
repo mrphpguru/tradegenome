@@ -11,7 +11,7 @@
   "outside": "options and events"
  },
  "marks": [
-  {"id": "session", "family": "time", "name": "Today's session range", "status": "built", "version": "sess-1.2",
+  {"id": "session", "family": "time", "name": "Today's session range", "status": "built", "version": "sess-1.3",
    "item": "session:<id>", "gives": "high_low", "known_at": "the session has ended", "owner": "config/sessions.json (doc 75)"},
   {"id": "lvl", "family": "time", "name": "Earlier day / week / session level", "status": "built", "version": "lvl-1",
    "item": "lvl:<kind>[:<session>]", "gives": "high_low", "known_at": "that day / week / session has ended", "owner": "config/levels.json"},

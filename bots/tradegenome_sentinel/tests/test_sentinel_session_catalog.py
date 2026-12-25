@@ -6,7 +6,7 @@ import json
 import random
 import shutil
 import subprocess
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -94,7 +94,6 @@ def test_indian_markets_use_their_fixed_sessions():
 def test_named_windows_follow_each_city_clock():
     """THUMB RULE (owner 17 Dec 2026): the builder's sessions come from the catalog. Pre-Tokyo (Globex range) and the
     Tokyo initial balance in New York time move an hour with US summer time; Tokyo has none."""
-    from datetime import date
     from zoneinfo import ZoneInfo
     ny = "America/New_York"
     hm = lambda r, tz=ny: tuple(datetime.fromtimestamp(x / 1000, ZoneInfo(tz)).strftime("%H:%M") for x in r)  # noqa: E731
@@ -110,9 +109,18 @@ def test_named_windows_follow_each_city_clock():
     assert "pre_tokyo" in [w["id"] for w in sc.named_windows("xau")]
 
 
+def test_the_overlap_is_one_window_everywhere():
+    """named ldn_ny = world.overlap, on every weekday, also in the weeks when only one city is on summer time."""
+    ov = sc.catalog()["world"]["overlap"]
+    assert sc.named_window(ov["id"])["name"] == ov["name"]
+    for k in range(365):
+        d = date(2026, 1, 1) + timedelta(days=k)
+        a, b = (sc.resolve(x, d, "America/New_York" if x == "newyork" else "Europe/London") for x in ov["of"])
+        assert sc.resolve(ov["id"], d, "America/New_York") == ((max(a[0], b[0]), min(a[1], b[1])) if a and b else None)
+
+
 @pytest.mark.skipif(shutil.which("php") is None, reason="php not installed")
 def test_php_named_windows_match_python():
-    from datetime import date
     days = [date(2026, 1, 1) + timedelta(days=k) for k in range(0, 365, 3)] + \
         [date(2026, m, d) for m, d in ((3, 7), (3, 8), (3, 9), (3, 28), (3, 29), (3, 30), (10, 24), (10, 25), (10, 31), (11, 1), (11, 2))]
     ids = [w["id"] for w in sc.named()["windows"]]

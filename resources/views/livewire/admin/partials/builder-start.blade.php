@@ -106,7 +106,7 @@
             </div>
             @endif
             @include('livewire.admin.partials.builder-clock', ['field' => 'st-time'])
-            @if (! $fixed && ! $sided && ! $crypto && ($bySession['when'] ?? null) !== 'break')
+            @if (! $fixed && ! $sided && ! $crypto && ! in_array($bySession['when'] ?? null, ['break', 'range'], true))
                 {{-- a clock time has no up or down: the trade's side is chosen here (crypto: on its own step) --}}
                 <div class="tg-st-line">
                     <span>and</span>

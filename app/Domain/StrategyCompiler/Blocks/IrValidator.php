@@ -303,10 +303,14 @@ final class IrValidator
         if (is_array($window) && array_key_exists('session', $window)) {
             $named = \App\Domain\MarketData\Sessions\SessionCatalog::namedWindow((string) $window['session']);
             $sets = \App\Domain\MarketData\Sessions\SessionCatalog::setOf($this->market);
-            if (array_diff(array_keys($window), ['session', 'minutes']) !== [] || $named === null) {
+            if (array_diff(array_keys($window), ['session', 'minutes', 'part']) !== [] || $named === null) {
                 $this->err("{$at}.window", 'must name a session from the session catalog');
             } elseif (! in_array($sets, $named['sets'], true)) {
                 $this->err("{$at}.window", "'{$window['session']}' is not a session of this market");
+            } elseif (array_key_exists('part', $window) && ($window['part'] !== 'after' || $i > 0 || isset($window['minutes']) || isset($named['minutes'])
+                || ! in_array('over', \App\Domain\MarketData\Sessions\SessionCatalog::sessionWhens(\App\Domain\MarketData\Sessions\SessionCatalog::sessionStart(
+                    ['block' => 'at_time', 'window' => ['session' => $window['session']]])['session']), true))) {
+                $this->err("{$at}.window.part", "can only be 'after', on the first step, for a session that ends before the market closes");
             } elseif (array_key_exists('minutes', $window) && (! isset($named['minutes']) || ! is_int($window['minutes']) || $window['minutes'] < 5 || $window['minutes'] > 600)) {
                 $this->err("{$at}.window.minutes", isset($named['minutes']) ? 'must be 5–600 minutes' : 'this session has no length to change');
             }

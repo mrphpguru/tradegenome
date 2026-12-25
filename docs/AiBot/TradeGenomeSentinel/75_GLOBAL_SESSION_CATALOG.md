@@ -133,3 +133,7 @@ their own frozen windows (Asia box 00:00–06:00 London, Asia sweep FVG, News br
 Liquidity version lq-0.6 beside lq-0.5: every chosen named session's high / low becomes a buy-side / sell-side
 liquidity fact once the session has ended, with the usual lifecycle; sessions only from this catalog. Plan and open
 question in `docs/TODO.md` (18 Dec 2026 LATER lines). Volume profile levels (VAH / VAL / POC) are a separate piece.
+
+## 25 Dec 2026 · sess-1.3
+
+Named windows gain `ldn_ny` (London–New York overlap, the same window as `world.overlap`, by test) and `newyork_ib` (first hour from 08:00 New York; `ny_ib` stays the stock market's, 09:30). `pick` is gone: the builder's Session card lists every window by its catalog name (`SessionCatalog::sessionStarts`). A rule window may say `{session, part: 'after'}`: from the session's end to the end of the trading day.

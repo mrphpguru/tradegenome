@@ -1300,7 +1300,7 @@ class StrategyBuilderTest extends TestCase
             ->call('startKind', 'time')->assertSee('Clock time')->assertDontSee('st-session-when', false)->call('setDays', 'all')
             ->call('startSession')->assertSet('ir.setup.0.window', ['session' => 'asia'])->assertSet('ir.setup.0.params.after_min', 60)
             ->assertSet('ir.days', ['mon', 'tue', 'wed', 'thu', 'fri'])->assertDontSee('Sat only')
-            ->assertSee('when the first hour (IB) of the Tokyo session is over, at 10:00 Tokyo (06:30 IST).')
+            ->assertSee('when the first hour (IB) of the Asian / Tokyo session is over, at 10:00 Tokyo (06:30 IST).')
             ->assertSee('which never changes: the same IST time all year')->assertDontSee('id="st-time"', false);
         $this->assertSame('time', StrategyBuilder::startOf($b->get('ir')));
         $b->call('toWay')->assertSee('A clock time has no up or down')->call('setWay', 'long')->call('goStep', 'start');
@@ -1308,10 +1308,10 @@ class StrategyBuilderTest extends TestCase
 
         $b->call('startSession', 'london', 'open')->assertSet('ir.setup.0.params.after_min', 0)
             ->assertSee('when the London session opens, at 08:00 London (13:30 IST in winter, 12:30 IST in summer).')
-            ->assertSee('so the IST time moves when London changes its clocks');
+            ->assertSee('so the IST time moves with its summer time');
         $b->call('startSession', 'ny_cash', 'break')->assertSet('ir.setup.0.block', 'level')->assertSet('ir.setup.0.params.items', ['session:ny_ib'])
             ->assertSet('ir.setup.0.window', ['session' => 'ny_cash'])->assertSet('ir.direction_from', 's')->set('ir.setup.0.params.tf', '5m')
-            ->assertSee("when a 5-minute candle closes above the high of New York's first hour (IB), to buy; or closes below its low, to sell, between 10:30–16:00 New York (21:00–02:30 IST in winter, 20:00–01:30 IST in summer).")
+            ->assertSee("when a 5-minute candle closes above the high of the first hour (IB) of the New York cash session (stocks), to buy; or closes below its low, to sell, between 10:30–16:00 New York (21:00–02:30 IST in winter, 20:00–01:30 IST in summer).")
             ->call('startSession', 'asia', 'break')->assertSet('ir.setup.0.params.tf', '5m')->set('ir.setup.0.params.tf', '1h')
             ->call('startSession', 'ny_cash', 'break')->assertSet('ir.setup.0.params.tf', '15m')  // New York's first hour ends at half past
             ->call('startSession', 'asia', 'break')->assertSet('ir.setup.0.params.items', ['session:tokyo_ib']);
@@ -1325,16 +1325,47 @@ class StrategyBuilderTest extends TestCase
         $this->assertSame('price', StrategyBuilder::startOf($level));  // the Level card's own rule stays a Level start
     }
 
+    public function test_the_session_card_offers_every_session_of_the_catalog(): void
+    {
+        $C = \App\Domain\MarketData\Sessions\SessionCatalog::class;
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'crypto')->set('pickName', 'All sessions')->call('startBuilding')->call('startSession');
+        $html = $b->html();
+        foreach (['crypto' => 'xau', 'nse' => 'nifty', 'mcx' => 'mcx_crude'] as $market) {
+            $want = array_values(array_map(fn ($w) => [$w['id'], $w['name']], array_filter($C::namedWindows($market), fn ($w) => ! isset($w['minutes']))));
+            $this->assertSame($want, array_map(fn ($s) => [$s['id'], $s['name']], $C::sessionStarts($market)));
+        }
+        foreach ($C::sessionStarts('xau') as $s) {
+            $this->assertStringContainsString('data-session="'.$s['id'].'"', $html);
+            $this->assertStringContainsString(e($s['name']), $html);
+            foreach ($C::sessionWhens($s) as $when) {  // each start is a valid rule that reads back as itself
+                $b->call('startSession', $s['id'], $when);
+                $this->assertSame([$s['id'], $when], [StrategyBuilder::sessionOf($b->get('ir'))['session']['id'] ?? null, StrategyBuilder::sessionOf($b->get('ir'))['when'] ?? null]);
+                $this->assertSame([], array_diff(app(IrValidator::class)->validate($b->get('ir')), ["direction_from: is required when side is 'both'"]), $s['id'].' '.$when);  // buy or sell comes on the next step
+            }
+        }
+        $b->call('startSession', 'asia', 'over')->assertSee('when the Asian / Tokyo session is over, at 18:00 Tokyo (14:30 IST).')
+            ->call('startSession', 'asia', 'range')->assertSet('ir.setup.0.window', ['session' => 'asia', 'part' => 'after'])->assertSet('ir.setup.0.params.items', ['session:asia'])
+            ->assertSee('is over, at 18:00 Tokyo (14:30 IST), and a 15-minute candle closes above its high, to buy; or closes below its low, to sell, until the trading day ends.')
+            ->call('startSession', 'newyork', 'range')->assertSet('ir.setup.0.params.items', ['session:newyork_ib'])->assertDontSee('when it is over and price')
+            ->call('startSession', 'pre_tokyo', 'break')->assertSet('ir.setup.0.params.items', ['session:pre_tokyo'])->assertSee('18:00 New York–09:00 Tokyo')
+            ->call('startSession', 'ldn_ny', 'over')->assertSee('when the London–New York overlap is over, at 17:00 London');
+        foreach (['newyork' => 'after', 'asia' => 'before', 'tokyo_ib' => 'after'] as $id => $part) {
+            $bad = array_replace($b->get('ir'), ['setup' => [['id' => 's', 'block' => 'at_time', 'window' => ['session' => $id, 'part' => $part], 'params' => ['after_min' => 0, 'tf' => '15m']]]]);
+            $this->assertStringContainsString('setup[0].window.part: can only be', implode(' ', app(IrValidator::class)->validate($bad)));
+        }
+    }
+
     public function test_nse_and_mcx_start_after_their_opening_hour_or_on_its_break(): void
     {
         $owner = User::factory()->create(['is_super_admin' => true]);
-        foreach ([['nse', 'nifty', 'nse_day', 'nse_ib', 'NSE', '10:15', '09:15'], ['mcx', 'mcx_crude', 'mcx_session', 'mcx_ib', 'MCX', '10:00', '09:00']] as [$pack, $market, $day, $ib, $name, $end, $open]) {
+        foreach ([['nse', 'nifty', 'nse_day', 'nse_ib', 'NSE trading day', '10:15', '09:15'], ['mcx', 'mcx_crude', 'mcx_session', 'mcx_ib', 'MCX trading day', '10:00', '09:00']] as [$pack, $market, $day, $ib, $name, $end, $open]) {
             $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', $pack)->call('chooseAsset', $market)->call('chooseTrade', 'futures')
                 ->set('pickName', 'IB '.$name)->call('startBuilding')->call('startKind', 'time')->set('ir.side', 'long')
                 ->call('startSession')->assertSet('ir.setup.0.window', ['session' => $day])->assertSet('ir.setup.0.params.after_min', 60)->assertSet('ir.side', 'long')
-                ->assertSee("the first hour (IB) of the {$name} session is over, at {$end} IST")->assertSee('id="st-side"', false)->assertDontSee("s own clock");
+                ->assertSee("the first hour (IB) of the {$name} is over, at {$end} IST")->assertSee('id="st-side"', false)->assertDontSee('summer time')->assertDontSee('Parts of the day')->assertDontSee('when it is over');
             $this->assertSame([], app(IrValidator::class)->validate($b->get('ir')), $name);
-            $b->call('startSession', $day, 'open')->assertSee("the {$name} session opens, at {$open} IST")
+            $b->call('startSession', $day, 'open')->assertSee("the {$name} opens, at {$open} IST")
                 ->call('startSession', $day, 'break')->assertSet('ir.side', 'both')->assertSet('ir.setup.0.params.items', ['session:'.$ib])
                 ->assertSee("closes below its low, to sell, from {$end} IST until the market closes")->assertDontSee('id="st-side"', false)
                 ->set('ir.setup.0.params.tf', '1h')->call('startSession', $day, 'break')->assertSet('ir.setup.0.params.tf', '1h');
@@ -1343,6 +1374,7 @@ class StrategyBuilderTest extends TestCase
                 $b->assertSee('Crude oil futures')->assertDontSee('Crude oil options')->call('toExits')->assertSee('Crude oil futures')
                     ->call('toReview')->assertSee('Crude oil futures')->assertDontSee('Crude oil options')->call('goStep', 'start');
             }
+            $b->call('startSession', $day, 'range')->assertSet('ir.setup.0.window', ['session' => $day])->assertSet('ir.setup.0.params.items', ['session:'.$ib]);  // the market is shut then
             $b->call('startSession', 'asia', 'after')->assertSet('ir.setup.0.window', ['session' => $day]);  // only its own market's sessions
         }
     }
