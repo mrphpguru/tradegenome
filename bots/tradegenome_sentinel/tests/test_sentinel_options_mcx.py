@@ -298,7 +298,7 @@ def test_an_mcx_trade_story_tells_the_contract_the_lot_every_leg_and_the_money_l
     assert st["head"].startswith("Crude oil mini · Short straddle · Tue 22 Dec 2026 · 09:05 to 23:1") and st["head"].endswith(" after charges")
     steps = {s["step"]: s["text"] for s in st["steps"]}
     assert "One lot of Crude oil mini = 10 barrels, so you took in ₹" in steps["In the trade"]
-    assert steps["At a time"].startswith("09:05–23:59 IST:") and "Kolkata" not in steps["At a time"]  # an Indian market: IST once
+    assert steps["At a time"] == "09:05 IST"  # an Indian market: IST once
     assert not any(".." in (x.get("now") or "") for x in st["steps"])  # one full stop on the NOW line
     assert "Priced on the main CRUDEOIL chain." in steps["In the trade"]
     assert " on the legs, ₹" in steps["Result"] and " in charges, −₹" in steps["Result"] and " in all (loss)" in steps["Result"]

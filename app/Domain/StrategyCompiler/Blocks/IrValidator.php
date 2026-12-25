@@ -56,6 +56,7 @@ final class IrValidator
         $this->top($ir);
         $this->starts = is_array($ir['setup']) ? $ir['setup'] : [];
         $this->setup($ir['setup']);
+        $this->marketHours($ir);
         $this->roleBlock('entry', $ir['entry'], 'entry');
         $this->roleBlock('stop', $ir['stop'], 'stop');
         $this->roleBlock('target', $ir['target'], 'target');
@@ -262,6 +263,27 @@ final class IrValidator
         }
     }
 
+    /** A clock start or exit while an Indian market is shut would never trade (owner's test 25 Dec 2026). */
+    private function marketHours(array $ir): void
+    {
+        $hours = \App\Domain\MarketData\Sessions\SessionCatalog::clockHours($this->market);
+        if ($hours === null || ($ir['tz'] ?? null) !== $hours['tz']) {
+            return;
+        }
+        foreach (is_array($ir['setup']) ? $ir['setup'] : [] as $i => $s) {
+            $t = $s['window']['from'] ?? null;
+            if (($s['block'] ?? null) === 'at_time' && $this->isTime($t) && ($t < $hours['open'] || $t >= $hours['close'])) {
+                $this->err("setup[{$i}].window", "the market is closed at {$t}");
+            }
+        }
+        foreach (is_array($ir['exit']) ? $ir['exit'] : [] as $i => $b) {
+            $t = $b['params']['at'] ?? null;
+            if (($b['block'] ?? null) === 'time_exit' && $this->isTime($t) && ($t <= $hours['open'] || $t > $hours['close'])) {
+                $this->err("exit[{$i}].params.at", "the market is closed at {$t}");
+            }
+        }
+    }
+
     private function timing(string $at, array $step, array $def, int $i): void
     {
         $window = $step['window'] ?? null;
@@ -287,7 +309,7 @@ final class IrValidator
             $to = $window['to'] ?? null;
             if (! is_array($window) || array_diff(array_keys($window), ['from', 'to']) !== [] || ! $this->isTime($from) || ! $this->isTime($to)) {
                 $this->err("{$at}.window", 'must be {from, to} as HH:MM');
-            } elseif ($from >= $to) {
+            } elseif ($from > $to || ($from === $to && ($step['block'] ?? null) !== 'at_time')) {
                 $this->err("{$at}.window", 'must end after it starts on the same day');
             }
         }

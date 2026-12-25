@@ -1172,3 +1172,15 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
 - 2026-12-25 (T40 deploy thread) Live gold Fibonacci pullback rule (bounce 50–61.8 %, 15M, defaults: stop 1.5 ATR, target 2R; draft 64, v63, run 57), run after FB-4 had closed.
   - Result, full period 9 Jan – 24 Dec INCLUDING the sealed months, so not an unseen check: 68 trades, 29 % won, −₹6,522 after costs, ₹2,522 of fees. The run took 28 s; the child peaked at 747 MB.
   - Stories (22 + 21 Dec, laptop + phone): the "50 to 61.8% pullback" box and the "Last move down" line are drawn. The steps read "Move starts … (100%)" and "Move ends … (0%); known at …, 5 candles later", both before the signal.
+- 25 Dec 2026 (owner: "Step 1 need to do proper testing, all points: At a time, Indicator, Price action; let's start with at a time"): **Start step audit, one kind at a time.**
+  - SA-1 [x] **At a time.** Checked against real candles for about 200 days (21 clock times on gold; NSE- and MCX-hours copies with 1 % of minutes missing). Gold was right at every time. Found and fixed (rule engine 8, story 5):
+    (a) a start at the open itself (NSE 09:15, MCX 09:00) never traded and said nothing;
+    (b) 09:20 / 09:05, the default times, measured the ATR stop on 1M candles instead of the rule's: about three times too tight (option legs without a chart stop were not affected);
+    (c) with an ATR stop, Mondays and days after a holiday were dropped until the first candle closed (any start kind);
+    (d) a 30M or 1H rule measured the stop on 5M candles;
+    (e) an exit time earlier than the start is the next day's: now said in the story, and an Indian Friday trade closes on Monday instead of at Friday's last price;
+    (f) a time while the market is shut, or an emptied one: said under the time box with a one-tap fix (`SessionCatalog::clockHours`, `IrValidator::marketHours`, `builder-clock.blade.php`); Sat / Sun / Every day are not offered on NSE and MCX;
+    (g) the trade story marked a false "At a time" range for the whole day; it now says the clock time.
+    Tests: `test_sentinel_ir_at_time.py`, `StrategyBuilderTest::test_a_start_at_a_time_…`, e2e. Before deploy: `engine_diff` (rules with an ATR stop near the open may move).
+  - SA-1b [ ] T40, read-only: when is the first option chain capture of a day (NSE, MCX)? A leg needs one at most 10 minutes old at the start, so legs at 09:15 may have no price; say so in the card if true.
+  - SA-2 [ ] Indicator · SA-3 [ ] Price action, tested the same way.

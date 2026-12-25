@@ -377,8 +377,8 @@ def ema_series(f: dict, until: int, tf: int, period: int, tz: ZoneInfo, hours: s
 
 
 def atr_rows(f: dict, keep_from: int, until: int, tf: int, period: int, tz: ZoneInfo,
-             hours: str = "all") -> list[tuple[int, tuple, float | None]]:
-    """[(candle start, candle, ATR through that candle or None)]: the Mark Library Wilder ATR (marks/indicators.atr,
+             hours: str = "all", last_before: bool = False) -> list[tuple[int, tuple, float | None]]:
+    """[(candle start, candle, ATR through that candle or None)], last_before: with the last candle before keep_from: the Mark Library Wilder ATR (marks/indicators.atr,
     config/marks.json › atr, owner 24 Dec 2026: Wilder is the one ATR) on the same candles as the library EMA (hours),
     read back for its warm-up; None until warm."""
     from bots.tradegenome_sentinel.marks import indicators
@@ -389,7 +389,9 @@ def atr_rows(f: dict, keep_from: int, until: int, tf: int, period: int, tz: Zone
     bars = [(t, c) for t in grid(lo, until, tf, tz) if (c := candle(f, t, tf)) and candle_kept(f, t, tf, hours)]
     a = indicators.warmed(indicators.atr([c[1] for _, c in bars], [c[2] for _, c in bars], [c[3] for _, c in bars], period),
                           "atr", period)
-    return [(t, c, v) for (t, c), v in zip(bars, a) if t >= keep_from]
+    rows = [(t, c, v) for (t, c), v in zip(bars, a)]
+    first = next((i for i, (t, _, _) in enumerate(rows) if t >= keep_from), len(rows))
+    return rows[max(0, first - 1) if last_before else first:]
 
 
 _ATR_DAYS: dict = {}
@@ -402,7 +404,8 @@ def atr(f: dict, until: int, tf: int, tz: ZoneInfo, n: int = 14, hours: str = "a
     k = (id(f), tf, n, str(tz), hours, b)
     hit = _ATR_DAYS.get(k)
     if hit is None or hit[0] is not f:
-        rows = atr_rows(f, (b - 1) * DAY_MS, (b + 1) * DAY_MS + tf * MIN, tf, n, tz, hours)
+        # last_before: a Monday's or a holiday's first minutes still read the last trading day's ATR
+        rows = atr_rows(f, (b - 1) * DAY_MS, (b + 1) * DAY_MS + tf * MIN, tf, n, tz, hours, last_before=True)
         hit = (f, [t + tf * MIN for t, _, _ in rows], [v for _, _, v in rows])
         if len(_ATR_DAYS) > 32:
             _ATR_DAYS.clear()
@@ -479,6 +482,18 @@ class Day:
     def at(self, hhmm: str) -> int:
         h, m = (int(x) for x in hhmm.split(":"))
         return int(datetime(self.d.year, self.d.month, self.d.day, h, m, tzinfo=self.tz).timestamp() * 1000)
+
+    def next_at(self, hhmm: str, after: int) -> int:
+        """That clock time on the rule's day, or when it is not after `after` on the next day (India: the next weekday, so
+        a Friday's trade closes on Monday, not at Friday's last price)."""
+        from bots.tradegenome_sentinel.strategies import bench
+        h, m = (int(x) for x in hhmm.split(":"))
+        d = self.d
+        t = self.at(hhmm)
+        while t <= after or (d != self.d and d.weekday() > 4 and market_of(self.ir) in bench.PRIVATE):
+            d += timedelta(days=1)
+            t = int(datetime(d.year, d.month, d.day, h, m, tzinfo=self.tz).timestamp() * 1000)
+        return t
 
     def window(self, s: dict, tf: int) -> tuple[int, int]:
         if s.get("window", {}).get("session"):  # a named session of the catalog (SC-1 R17), DST right
@@ -976,17 +991,16 @@ def b_ema_cross(D: Day, s: dict) -> bool:
 
 def b_at_time(D: Day, s: dict) -> bool:
     """A clock moment each rule day (multi-leg plan, owner 20 Dec 2026: "sell the straddle at 09:20"): after_min minutes
-    into the step's window (a catalog session, SC-1 R17). The tf candle closing then is the signal candle (a time off the tf
-    grid, such as 09:20 on 15M candles, takes the 1M candle closing then: the trade still starts at 09:20). No direction:
-    the rule's side, or a position whose legs do not follow the signal."""
+    into the step's window (a catalog session, SC-1 R17). The signal candle = the tf minutes up to then; too few of them (09:20
+    on 15M candles, five minutes after the open): the minute closing then; none (09:15, the open itself): the opening price
+    of the minute that starts then. The step keeps its own tf either way, so an ATR stop is on the rule's candles, never on
+    1M ones (owner's test 25 Dec 2026). No direction: the rule's side, or legs that do not follow the signal."""
     tf = _tf(s, "5m")
     lo, hi = D.window(s, tf)
     t = lo + int((s.get("params") or {}).get("after_min", 0)) * MIN
-    if not lo <= t < hi or (D.t is not None and t < D.t):
+    if not (t == lo or lo <= t < hi) or (D.t is not None and t < D.t):
         return False
-    c = candle(D.f, t - tf * MIN, tf)
-    if c is None:  # a clock time off the tf grid (09:20 on 15M candles starts at 09:15): the minute closing then
-        c, tf = candle(D.f, t - MIN, 1), 1
+    c = candle(D.f, t - tf * MIN, tf) or candle(D.f, t - MIN, 1) or ((D.f[t][0],) * 4 if t in D.f else None)
     if c is None:
         return False
     D.out[s["id"]] = {"high": c[1], "low": c[2], "range": c[1] - c[2]}
@@ -1597,8 +1611,7 @@ def trade(D: Day) -> dict | None:
     ir, f, sg = D.ir, D.f, D.dir
     en, st_, tg = ir["entry"].get("params") or {}, ir["stop"].get("params") or {}, ir["target"].get("params") or {}
     t_sig, sig, tf = D.t, D.signal, D.signal_tf
-    exits = [D.at(b["params"]["at"]) for b in ir.get("exit") or [] if b.get("block") == "time_exit"]
-    t_exit = min((x + DAY_MS if x <= t_sig else x) for x in exits) if exits else t_sig + 3 * DAY_MS
+    t_exit = min((D.next_at(b["params"]["at"], t_sig) for b in ir.get("exit") or [] if b.get("block") == "time_exit"), default=t_sig + 3 * DAY_MS)
     off_e = float(en.get("offset_pts", 0))
     typ = en["type"]
     if typ == "close":
@@ -2091,6 +2104,7 @@ def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str
            "key": key, "head": f"{'BUY' if sd == 1 else 'SELL'} · {ir['name']}", "frame": {"from_ms": first, "to_ms": end},
            "lines": [], "touches": [], "candles": [], "series": [], "levels": [], "path": [], "checks": [], "facts": [], "now": None,
            "steps": [], "boxes": []}
+    city = ir["tz"].split("/")[-1].replace("_", " ")
     for s, at in done:
         o = D.out.get(s["id"]) or {}
         w = s.get("window") or {}
@@ -2101,10 +2115,11 @@ def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str
             text = (f"{_session_name(w['session'])} " if w.get("session") else "") + (f"{_hm(lo_ms, IST)}–{_hm(hi_ms, IST)} IST" if ir["tz"] == "Asia/Kolkata" else f"{_hm(lo_ms, tz)}–{_hm(hi_ms, tz)} {ir['tz'].split('/')[-1].replace('_', ' ')} ({_hm(lo_ms, IST)}–{_hm(hi_ms, IST)} IST)")
         else:
             text = ""
-        if "high" in o and w:
+        if s["block"] == "at_time":  # a moment, not a range: its clock time, nothing marked on the chart
+            text = f"{_hm(at, tz)} {city} ({_hm(at, IST)} IST)" if ir["tz"] != "Asia/Kolkata" else f"{_hm(at, IST)} IST"
+        elif "high" in o and w:
             _mark(out, _session_name(w["session"]) if w.get("session") else _label(s["block"]), lo_ms, hi_ms, o["high"], o["low"], until)
             text += f": high {o['high']:g}, low {o['low']:g}"
-        city = ir["tz"].split("/")[-1].replace("_", " ")
         for m in o.get("marks") or []:  # each marked level drawn with its own name (owner 18 Dec 2026)
             if "grid" in m:  # round numbers: only the one a later step used is drawn
                 if o.get("used", "").startswith("round number"):

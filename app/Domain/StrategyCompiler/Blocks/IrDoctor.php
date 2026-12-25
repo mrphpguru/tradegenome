@@ -56,6 +56,19 @@ class IrDoctor
             && str_starts_with($msg, 'must name an earlier step')) {
             return $this->badRef($ir, $at, $m[2] !== '' ? (int) $m[2] : null, $where, $field, $msg);
         }
+        if (str_starts_with($msg, 'the market is closed at ') && ($h = \App\Domain\MarketData\Sessions\SessionCatalog::clockHours($ir['market'] ?? null)) !== null) {
+            $start = str_starts_with($at, 'setup');
+            $shift = fn (string $t, int $min) => sprintf('%02d:%02d', intdiv($this->minutes($t) + $min, 60), ($this->minutes($t) + $min) % 60);
+            $to = $start ? $shift($h['open'], 5) : $shift($h['close'], -15);
+
+            return ['text' => ucfirst($msg).' IST, so the trade would never '.($start ? 'start' : 'close then').". It trades from {$h['open']} to {$h['close']} IST.",
+                'field' => $start ? 'st-time' : 'ex-time', 'fix' => ['label' => ($start ? 'Start' : 'Close').' at '.$to,
+                    'ops' => [['op' => 'set', 'path' => str_replace(['[', ']'], ['.', ''], $at).($start ? '.from' : ''), 'value' => $to]]]];
+        }
+        $clock = preg_match('/^setup\[(\d+)\]\.window$/', $at, $m) && ($ir['setup'][(int) $m[1]]['block'] ?? null) === 'at_time' && ! isset($ir['setup'][(int) $m[1]]['window']['session']);
+        if ($clock || preg_match('/^exit\[\d+\]\.params\.at$/', $at)) {
+            return ['text' => $clock ? 'Pick the time the trade starts.' : 'Pick the time the trade closes.', 'field' => $clock ? 'st-time' : 'ex-time', 'fix' => null];
+        }
         if (preg_match('/^setup\[(\d+)\]\.window(\.minutes)?$/', $at, $m) && str_contains($msg, 'session')) {
             return ['text' => "{$where} names a session that is not in the session list for this market. Pick one from the list (add a missing one to the global list first).",
                 'field' => "f-ws-{$m[1]}", 'fix' => null];

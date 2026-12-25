@@ -13,6 +13,7 @@ use App\Livewire\Admin\BuilderPayoff;
 use App\Livewire\Admin\BuilderVerdict;
 use App\Livewire\Admin\BuilderVideo;
 use App\Domain\StrategyCompiler\Blocks\IrDoctor;
+use App\Domain\StrategyCompiler\Blocks\IrRenderer;
 use App\Domain\StrategyCompiler\Blocks\IrValidator;
 use App\Domain\StrategyCompiler\Blocks\MarkCatalog;
 use App\Domain\StrategyCompiler\Blocks\Vocabulary;
@@ -660,6 +661,49 @@ class StrategyBuilderTest extends TestCase
         $this->app->instance(BuilderJobs::class, $fake);
 
         return $fake;
+    }
+
+    /** Owner 25 Dec 2026, "proper testing" of the Start step: every clock time you can type is right, or said and fixed in one tap. */
+    public function test_a_start_at_a_time_says_when_the_market_is_shut_and_takes_the_rules_candles(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $errors = fn ($b, string $part) => array_values(array_filter(app(IrValidator::class)->validate($b->get('ir')), fn ($e) => str_starts_with($e, $part)));
+        foreach (['nse' => ['nifty', ['09:15', '09:20', '15:29'], ['', '09:14', '15:30', '23:59'], '09:20'],
+            'mcx' => ['mcx_crude', ['09:00', '09:05', '23:54'], ['', '08:59', '23:55'], '09:05'],
+            'crypto' => [null, ['00:00', '08:00', '23:59'], [''], null]] as $pack => [$asset, $good, $bad, $fixed]) {
+            $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', $pack);
+            if ($asset !== null) {
+                $b->set('pickAsset', $asset)->set('pickTrade', 'options');
+            }
+            $b->set('pickTf', '1h')->call('startBuilding')->call('toStart')->call('startKind', 'time');
+            $this->assertSame($fixed ?? '08:00', $b->get('ir.setup.0.window.from'), $pack);
+            $this->assertSame('1h', $b->get('ir.setup.0.params.tf'), 'the ATR stop is measured on the rule\'s own candles');
+            $b->set('ir.tf', '15m');
+            $this->assertSame('15m', $b->get('ir.setup.0.params.tf'));
+            foreach ($good as $at) {
+                $b->set('ir.setup.0.window.from', $at)->assertDontSee('would never start')->assertDontSee('Pick the time the trade starts');
+                $this->assertSame([], $errors($b, 'setup'), "{$pack} {$at}");
+            }
+            foreach ($bad as $at) {
+                $b->set('ir.setup.0.window.from', $at)->assertSee($at === '' ? 'Pick the time the trade starts.' : "The market is closed at {$at} IST, so the trade would never start.");
+                $this->assertCount(1, $errors($b, 'setup'), "{$pack} {$at}");
+            }
+            $b->assertDontSee('{from, to}');
+            if ($fixed === null) {
+                $b->set('ir.setup.0.window.from', '08:00')->assertSee('Sat only')->call('setDays', 'all');
+                $this->assertSame('Every day, at most 1 trade a day.', app(IrRenderer::class)->trigger($b->get('ir'), true)['guard']);
+            } else {
+                $b->assertSee("Start at {$fixed}")->assertDontSee('Sat only');
+                $k = array_search($errors($b, 'setup')[0], app(IrValidator::class)->validate($b->get('ir')), true);
+                $b->call('fix', $k)->assertDontSee('would never start');
+                $this->assertSame($fixed, $b->get('ir.setup.0.window.from'));
+                $b->call('toExits')->set('ir.exit', [['block' => 'time_exit', 'params' => ['at' => '08:00']]])->assertSee('so the trade would never close then');
+            }
+            $b->call('toExits')->set('ir.setup.0.window.from', '15:20')->set('ir.exit', [['block' => 'time_exit', 'params' => ['at' => '15:15']]]);
+            $this->assertStringContainsString('the next trading day', app(IrRenderer::class)->ending($b->get('ir'))['close']);
+            $b->set('ir.exit.0.params.at', '15:25');
+            $this->assertStringNotContainsString('next trading day', app(IrRenderer::class)->ending($b->get('ir'))['close']);
+        }
     }
 
     public function test_a_nifty_rule_trades_option_legs_from_the_libraries_and_saves_as_rule_format_v2(): void

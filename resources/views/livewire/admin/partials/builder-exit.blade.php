@@ -145,6 +145,7 @@
             <span class="t">At
                 @if ($k !== null)<label class="sr-only" for="ex-time">Time</label><input id="ex-time" type="time" class="tg-st-pill" wire:model.live.blur="ir.exit.{{ $k }}.params.at">@else 15:15 @endif
                 {{ ($ir['tz'] ?? '') === 'Asia/Kolkata' ? 'IST' : str_replace('_', ' ', \Illuminate\Support\Str::afterLast($ir['tz'] ?? '', '/')) }}</span></div>
+        @include('livewire.admin.partials.builder-clock', ['field' => 'ex-time'])
         @php $k = $blockAt('time_in_trade'); @endphp
         <div class="tg-st-row">{!! $sw($k !== null, 'held', 'Open for a while') !!}
             <span class="t">It has been open for

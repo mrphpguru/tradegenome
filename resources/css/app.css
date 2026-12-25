@@ -260,6 +260,7 @@ button:disabled,
 .tg-st-tile:disabled { border-style: dashed; cursor: default; opacity: .7; }
 .tg-st-line { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; padding: .625rem .875rem; border-top: 1px solid var(--tg-rule); font-size: .9375rem; color: var(--tg-ink-2); }
 .tg-st-pill { min-height: 2.25rem; max-width: 100%; padding: 0 .625rem; border: 1px solid var(--tg-rule-2); border-radius: 999px; background: var(--tg-s2); color: var(--tg-ink); font-size: .9375rem; font-weight: 550; }
+html[data-theme="dark"] .tg-st-pill { color-scheme: dark; }  /* the time box's clock icon was black on black */
 select.tg-st-pill { padding-right: 1.75rem; }
 input.tg-st-pill[type=number] { width: 4.5rem; text-align: center; font-variant-numeric: tabular-nums; }
 input.tg-st-pill[type=time] { width: 7.5rem; }

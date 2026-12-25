@@ -142,9 +142,9 @@ final class IrRenderer
         }
 
         return [
-            'start' => $steps === [] ? '' : $this->sentence($atClock
+            'start' => $steps === [] ? '' : $this->sentence($atClock && $one['window']['from'] === '' ? 'Start at a time you still have to pick' : ($atClock
                 ? 'Start at '.$one['window']['from'].' '.($this->zone === 'Kolkata' ? 'IST' : $this->zone).\App\Domain\MarketData\Sessions\SessionCatalog::inIst($one['window']['from'], null, $this->tzName)
-                : 'Start when '.implode(', then ', $steps)),
+                : 'Start when '.implode(', then ', $steps))),
             'ways' => array_map(fn ($w) => $this->sentence(($plain && $w['side'] === 'any' ? 'Only if '.\Illuminate\Support\Str::after($w['text'], 'Trade if ') : $w['text'])
                 .($w['side'] === 'any' ? $this->alike($ir) : '')), $this->wayWords($ir, true, $plain)),
             'neither' => match (true) {
@@ -152,8 +152,17 @@ final class IrRenderer
                 $plain && collect($ir['ways'])->every(fn ($w) => ($w['side'] ?? null) === 'any') => 'Not all true? No trade at that start.',
                 default => 'Neither? No trade at that start.',
             },
-            'guard' => $this->sentence('On '.implode(', ', $guard)),
+            'guard' => ucfirst($this->sentence(($guard[0] === 'every day' ? '' : 'On ').implode(', ', $guard))),
         ];
+    }
+
+    /** An exit time at or before the clock the trade starts at: the engine closes it the next day (ir_eval.Day.next_at). */
+    private function overnight(array $ir, array $exit): bool
+    {
+        $s = count($ir['setup'] ?? []) === 1 ? $ir['setup'][0] : [];
+        $from = $s['window']['from'] ?? '';
+
+        return ($s['block'] ?? null) === 'at_time' && $from !== '' && ($exit['params']['at'] ?? '') !== '' && $exit['params']['at'] <= $from;
     }
 
     /**
@@ -327,7 +336,7 @@ final class IrRenderer
         foreach ($ir['exit'] ?? [] as $b) {
             $close[] = match ($b['block']) {
                 'time_exit' => 'at '.($this->zone === 'Kolkata' ? ($b['params']['at'] ?? '').' IST'
-                    : $this->value($this->vocabulary->block('time_exit'), 'at', $b['params'] ?? [], null)),
+                    : $this->value($this->vocabulary->block('time_exit'), 'at', $b['params'] ?? [], null)).($this->overnight($ir, $b) ? ', the next trading day' : ''),
                 'time_in_trade' => 'it has been open for '.(int) ($b['params']['minutes'] ?? 0).' minutes',
                 'signal_flip' => 'the signal flips',
                 default => $this->lower($this->unlabelled('Exit', $this->block($b))),
@@ -602,6 +611,9 @@ final class IrRenderer
         $d = array_values(array_intersect(array_keys(self::DAYS), $days));
         if ($d === ['mon', 'tue', 'wed', 'thu', 'fri']) {
             return 'Mon–Fri';
+        }
+        if (count($d) === 7) {
+            return 'every day';
         }
 
         return implode(', ', array_map(fn ($x) => self::DAYS[$x], $d));

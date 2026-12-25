@@ -218,6 +218,7 @@ class StrategyBuilder extends Component
         $this->ir = ($this->ir['setup'] ?? []) !== [] ? $this->ir : $this->blank();
         $this->ir['market'] = $asset['market'];
         $this->ir['tf'] = $this->pickTf;
+        $this->clockCandles();
         $this->ir['tz'] = $pack['tz'];
         $this->ir['days'] = $pack['days'];
         $name = trim($this->pickName);
@@ -730,7 +731,7 @@ class StrategyBuilder extends Component
                 default => 'start',
             };
             $out[] = ['step' => $step, 'text' => $at === 'setup' ? 'No start yet: pick when the trade starts.' : ($checks[$k]['text'] ?? $e),
-                'focus' => 'p-ir-'.str_replace(['.', '_', '[', ']'], ['-', '-', '-', ''], $at)];  // the setting's own pill on that step
+                'focus' => in_array($checks[$k]['field'] ?? null, ['st-time', 'ex-time'], true) ? $checks[$k]['field'] : 'p-ir-'.str_replace(['.', '_', '[', ']'], ['-', '-', '-', ''], $at)];  // the setting's own pill on that step
         }
         if (trim((string) ($this->ir['name'] ?? '')) === '') {
             $out[] = ['step' => 'name', 'text' => 'Give it a name.'];
@@ -1004,7 +1005,7 @@ class StrategyBuilder extends Component
         $nse = ($this->ir['tz'] ?? '') === 'Asia/Kolkata';
         if ($kind === 'time') {
             $this->ir['setup'] = [['id' => 't', 'block' => 'at_time', 'window' => ['from' => $nse ? self::firstClock($this->ir['market'] ?? null) : '08:00', 'to' => '23:59'],
-                'params' => ['after_min' => 0, 'tf' => in_array($tf, ['1m', '3m', '5m', '15m'], true) ? $tf : '5m']]];
+                'params' => ['after_min' => 0, 'tf' => $tf]]];
             $this->ir['direction_from'] = null;
             $this->ir['entry'] = ['block' => 'order', 'params' => ['type' => 'close']];  // a clock start has no signal candle to break
         } elseif (in_array($kind, ['indicator', 'price', ...self::INDICATOR_STARTS, ...self::PRICE_STARTS], true)) {
@@ -1146,10 +1147,21 @@ class StrategyBuilder extends Component
         }
     }
 
+    /** A start at a time has no candles of its own: it always takes the rule's (its ATR stop is measured on them). */
+    private function clockCandles(): void
+    {
+        if (self::startOf($this->ir) === 'time') {
+            $this->ir['setup'][0]['params']['tf'] = $this->ir['tf'];
+        }
+    }
+
     public function updated(string $property): void
     {
         if ($property === 'ir.stop.params.at' && in_array($this->ir['stop']['params']['at'] ?? null, self::PRICE_STOPS, true)) {
             $this->ir['stop']['params'] += ['min_atr' => app(Vocabulary::class)->block('stop')['params']['min_atr']['suggest']];
+        }
+        if ($property === 'ir.tf') {
+            $this->clockCandles();
         }
         if (str_starts_with($property, 'ir')) {
             $this->normalize();

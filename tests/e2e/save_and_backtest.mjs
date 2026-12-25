@@ -347,6 +347,29 @@ check(count() === "8,8", `Zone: one more draft and run (${count()})`);
 await buildZone();
 check(await sees("Saved ✓"), "Zone opened again: the page knows it is saved");
 check(count() === "8,8", `Zone: still eight drafts and runs (${count()})`);
+// At a time (owner 25 Dec, "proper testing"): a time the market is shut says so and is fixed in one tap; the open itself is fine
+for (const m of ["NSE", "MCX"]) {
+  await page.goto(`${base}/admin/system/strategy-builder`);
+  for (const sel of m === "NSE" ? ['button:has-text("NSE")', 'button.tg-bpick:has-text("Options")', 'button:has-text("Start building")', 'button.tg-bpick:has-text("Short straddle")']
+    : ['button:has-text("MCX")', 'button.tg-bpick:has-text("Crude oil")', 'button.tg-bpick:has-text("Options")', 'button.tg-bpick:has-text("Crude oil mini")', 'button:has-text("Start building")', 'button.tg-bpick:has-text("Short straddle")']) await step(sel);
+  await step('button:has-text("Next: when to open it")');
+  await step('.tg-st-tile:has-text("At a time")');
+  const type = async (v) => { await page.fill("#st-time", v); await page.locator("#st-time").blur(); await page.waitForLoadState("networkidle"); await page.waitForTimeout(300); };
+  await type("08:30");
+  check(await sees("The market is closed at 08:30 IST"), `${m}: a time before the open is said on the spot`);
+  await shot(`${m.toLowerCase()}-shut`);
+  await step('#st-time-says button');
+  await page.locator("#st-time-says").waitFor({ state: "detached" }).catch(() => {});
+  check((await page.inputValue("#st-time")) === (m === "NSE" ? "09:20" : "09:05") && (await page.locator("#st-time-says").count()) === 0, `${m}: one tap puts it right`);
+  await type(m === "NSE" ? "09:15" : "09:00");
+  check((await page.locator("#st-time-says").count()) === 0, `${m}: the open itself is a good time`);
+  await type("");
+  check(await sees("Pick the time the trade starts."), `${m}: an emptied time asks for one`);
+  await type("15:20");
+  await step('button:has-text("Next: when to exit")');
+  await page.fill("#ex-time", "15:15"); await page.locator("#ex-time").blur(); await page.waitForLoadState("networkidle");
+  check(await sees("at 15:15 IST, the next trading day"), `${m}: an exit time before the start is tomorrow's, and the story says it`);
+}
 // Fibonacci pullback (25 Dec, TODO FB-1 to FB-3): its zone, a target measured from its move, and a target that lost its move
 async function buildPullback() {
   await page.goto(`${base}/admin/system/strategy-builder`);
