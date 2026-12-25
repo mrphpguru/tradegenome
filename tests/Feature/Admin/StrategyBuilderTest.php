@@ -1044,7 +1044,7 @@ class StrategyBuilderTest extends TestCase
             ->assertSet('stage', 'start')->assertSee('Step 2 of 6')->assertSee('How much')->assertDontSee('Which way?')->assertDontSee('Options &amp; VIX', false)->assertDontSee("Don't trade when")
             ->assertSet('ir.money', ['wallet' => $cfg['default_wallet'], 'size' => ['mode' => 'fixed', 'value' => $cfg['wallets']['inr']['size_default']],
                 'leverage' => $cfg['leverage']['default'], 'test_wallet' => $cfg['wallets']['inr']['test_wallet_default']])
-            ->call('startKind', 'ema')->assertSee('What makes the trade start? Pick one.')->assertSee('08:00 London (', false)
+            ->call('startKind', 'ema')->assertSee('What makes the trade start? Pick one.')->assertSee('A clock time, or Tokyo, London, New York by name')
             ->assertSee('when a 15-minute candle crosses the 20-period average line (EMA 20): up to buy, down to sell.')
             ->set('ir.setup.0.params.condition', 'above')->assertSee('when a 15-minute candle closes above the 20-period average line (EMA 20). With 1 trade a day, that is the first such close each day.')
             ->assertSee('only the candle that crosses it upward')->set('ir.setup.0.params.condition', 'cross_with_direction')
@@ -1291,5 +1291,37 @@ class StrategyBuilderTest extends TestCase
 
         $bad = array_replace_recursive($b->get('ir'), ['setup' => [['params' => ['fast' => 30, 'slow' => 21]]]]);
         $this->assertContains('setup[0].params.fast: must be shorter than the slow EMA', app(IrValidator::class)->validate($bad));
+    }
+
+    public function test_a_crypto_trade_starts_by_session_name(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'crypto')->set('pickName', 'Tokyo IB')->call('startBuilding')
+            ->call('startKind', 'time')->assertSee('Clock time')->assertDontSee('st-session-when', false)->call('setDays', 'all')
+            ->call('startSession')->assertSet('ir.setup.0.window', ['session' => 'asia'])->assertSet('ir.setup.0.params.after_min', 60)
+            ->assertSet('ir.days', ['mon', 'tue', 'wed', 'thu', 'fri'])->assertDontSee('Sat only')
+            ->assertSee('when the first hour (IB) of the Tokyo session is over, at 10:00 Tokyo (06:30 IST).')
+            ->assertSee('which never changes: the same IST time all year')->assertDontSee('id="st-time"', false);
+        $this->assertSame('time', StrategyBuilder::startOf($b->get('ir')));
+        $b->call('toWay')->assertSee('A clock time has no up or down')->call('setWay', 'long')->call('goStep', 'start');
+        $this->assertSame([], app(IrValidator::class)->validate($b->get('ir')));
+
+        $b->call('startSession', 'london', 'open')->assertSet('ir.setup.0.params.after_min', 0)
+            ->assertSee('when the London session opens, at 08:00 London (13:30 IST in winter, 12:30 IST in summer).')
+            ->assertSee('so the IST time moves when London changes its clocks');
+        $b->call('startSession', 'ny_cash', 'break')->assertSet('ir.setup.0.block', 'level')->assertSet('ir.setup.0.params.items', ['session:ny_ib'])
+            ->assertSet('ir.setup.0.window', ['session' => 'ny_cash'])->assertSet('ir.direction_from', 's')->set('ir.setup.0.params.tf', '5m')
+            ->assertSee("when a 5-minute candle closes above the high of New York's first hour (IB), to buy; or closes below its low, to sell, between 10:30–16:00 New York (21:00–02:30 IST in winter, 20:00–01:30 IST in summer).")
+            ->call('startSession', 'asia', 'break')->assertSet('ir.setup.0.params.tf', '5m')->set('ir.setup.0.params.tf', '1h')
+            ->call('startSession', 'ny_cash', 'break')->assertSet('ir.setup.0.params.tf', '15m')  // New York's first hour ends at half past
+            ->call('startSession', 'asia', 'break')->assertSet('ir.setup.0.params.items', ['session:tokyo_ib']);
+        $this->assertSame('time', StrategyBuilder::startOf($b->get('ir')));
+        $this->assertSame([], app(IrValidator::class)->validate($b->get('ir')));
+        $b->call('toWay')->assertDontSee('A clock time has no up or down')->call('goStep', 'start');
+
+        $b->call('startSession', 'nope', 'sometime')->assertSet('ir.setup.0.block', 'level')  // unknown words change nothing
+            ->call('startKind', 'time')->assertSet('ir.setup.0.window.from', '08:00')->assertSee('id="st-time"', false);
+        $level = array_replace($b->get('ir'), ['setup' => [['id' => 's', 'block' => 'level', 'window' => ['from' => '00:00', 'to' => '23:59'], 'params' => ['tf' => '15m', 'what' => 'break', 'items' => ['session:tokyo_ib']]]]]);
+        $this->assertSame('price', StrategyBuilder::startOf($level));  // the Level card's own rule stays a Level start
     }
 }

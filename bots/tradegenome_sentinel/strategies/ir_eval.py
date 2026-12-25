@@ -1237,16 +1237,16 @@ def _day_levels(D: Day, s: dict) -> list[dict]:
     day0, begin = D.day_start(), D.window(s, _tf(s))[0] if s.get("window") else D.day_start()
     out = []
 
-    def add(item: str, name: str, price: float, side: int, since: int) -> None:
-        out.append({"item": item, "name": name, "price": float(price), "side": side, "from_ms": max(since, day0)})
+    def add(item: str, name: str, price: float, side: int, since: int, **more) -> None:
+        out.append({"item": item, "name": name, "price": float(price), "side": side, "from_ms": max(since, day0), **more})
 
     for it in p.get("items") or []:
         if it.startswith("session:"):
             r = D.session(it[8:], first=True)
             x = levels._extremes(D.f, *r) if r else None
             if x and x[2] >= levels.registry()["min_share"] * (r[1] - r[0]) / MIN:
-                add(it, f"today's {_session_name(it[8:])} high", x[0], structure.RESISTANCE, r[1])
-                add(it, f"today's {_session_name(it[8:])} low", x[1], structure.SUPPORT, r[1])
+                add(it, f"today's {_session_name(it[8:])} high", x[0], structure.RESISTANCE, r[1], inside=True)
+                add(it, f"today's {_session_name(it[8:])} low", x[1], structure.SUPPORT, r[1], inside=True)
         elif it.startswith("lvl:"):
             at0, at1 = (levels.value(it, D.f, market_of(D.ir), D.ir["tz"], at) for at in (day0, max(begin, day0)))
             if at1:

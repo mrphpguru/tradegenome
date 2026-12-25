@@ -395,6 +395,32 @@ for (const m of ["NSE", "MCX", "Crypto"]) {
   check(await sees(m === "Crypto" ? "so its trade starts at 00:00 London" : `at the next open, ${m === "NSE" ? "09:15" : "09:00"} IST`), `${m}: a daily start says when its trade begins`);
   await shot(`${m.toLowerCase()}-indicator-daily`);
 }
+// Session starts (owner 25 Dec, "start a trade at Tokyo after IB"): by name, each way, and back to a clock time
+{
+  await page.goto(`${base}/admin/system/strategy-builder`);
+  for (const sel of ['button:has-text("Crypto")', 'button:has-text("Start building")', '.tg-st-tile:has-text("At a time")']) await step(sel);
+  const choose = async (sel, v) => { await page.selectOption(sel, v); await page.waitForLoadState("networkidle"); };
+  await step('.tg-bseg button:text-is("Session")');
+  check(await sees("at 10:00 Tokyo (06:30 IST)", "the same IST time all year"), "Session: Tokyo after its first hour, in Tokyo time and IST");
+  await shot("session-after");
+  await choose("#st-session", "london");
+  check(await sees("at 09:00 London (14:30 IST in winter, 13:30 IST in summer)"), "Session: London says both IST times");
+  await choose("#st-session-when", "open");
+  check(await sees("when the London session opens, at 08:00 London"), "Session: at the open");
+  await choose("#st-session", "asia");
+  await choose("#st-session-when", "break");
+  check(await sees("closes above the high of Tokyo's first hour (IB), to buy"), "Session: a break of the first hour");
+  await choose("#p-ir-setup-0-params-tf", "5m");
+  check(await sees("when a 5-minute candle closes above the high of Tokyo's first hour"), "Session: the candle can be changed");
+  await shot("session-break");
+  await step('button:has-text("Next: which way")');
+  check(!(await page.locator("main").innerText()).includes("A clock time has no up or down"), "Session: the break itself picks buy or sell");
+  await page.goto(`${base}/admin/system/strategy-builder`);
+  for (const sel of ['button:has-text("Crypto")', 'button:has-text("Start building")', '.tg-st-tile:has-text("At a time")']) await step(sel);
+  await step('.tg-bseg button:text-is("Session")');
+  await step('.tg-bseg button:text-is("Clock time")');
+  check((await page.inputValue("#st-time")) === "08:00", "Session: back to a clock time in one tap");
+}
 // Price action (owner 25 Dec): every kind's wrong number is said and fixed in one tap; a daily start that can never happen says so
 for (const m of ["NSE", "MCX", "Crypto"]) {
   await page.goto(`${base}/admin/system/strategy-builder`);

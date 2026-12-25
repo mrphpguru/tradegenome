@@ -1268,3 +1268,10 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Deploy: npm build, view:clear, config:cache, then builder and public-lab restarted. Health is all ok. No rule was on paper.
   - Alerts still wait for the EMA5 crude short; that restart brings in 2d9dd253, b40a12bd and 25b043f8.
   - Zone › More settings › touches 1 on Crypto, NSE and MCX: the "Use 2" fix line shows (class tg-st-clash), and tapping it sets touches to 2 and clears the line.
+- 2026-12-25 (Start step) OWNER, crypto At a time: "I want to start a trade at tokyo after IB … Plan first"; 25 Dec 15:03 IST card: "Yes, build both ways", crypto first. BUILT (rule engine 11), T40 deploy asked:
+  - SS-1 [x] At a time has "Clock time | Session": Tokyo / London / New York by name, at the open, when the first hour (IB) is over, or when price breaks its high or low. The list comes from `config/sessions.json` (an initial balance names its session in `of` and `pick`; `SessionCatalog::sessionStarts`).
+  - SS-2 [x] Engine pieces reused: `at_time` with `window.session` + `after_min` 0 / 60 on the session itself (not on `tokyo_ib`: its own end is excluded, 0 trades), `level` on `session:<x>_ib` inside the session. New York = the stock market open, 09:30; its first hour ends at 10:30, so no 1-hour candles there.
+  - FOUND + FIXED: a session's high or low was not "unbroken" when the first candle after it opened a tick outside, so the break was lost (gold 12 Jun and 17 Jul). It counts now, also for the Level start's session levels.
+  - Checked: a separate count from each city's own clock equals the engine on made data over both clock changes and on repo gold (Tokyo, London, New York; 5M, 15M, 30M). Browser test on phone and laptop size.
+  - SS-3 [ ] Then NSE / MCX (`nse_ib`, `mcx_ib`): the catalog and the card are ready, only `StrategyBuilder::sessionOf` / `startSession` hold it to crypto.
+  - Why by name: a fixed 01:00 London is Tokyo's IB end only in UK winter; in summer it is Tokyo's open. Tokyo IB end = 06:30 IST all year.
