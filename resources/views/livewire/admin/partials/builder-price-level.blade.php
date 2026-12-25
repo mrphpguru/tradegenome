@@ -27,6 +27,7 @@
         <div class="tg-st-line" x-show="more" x-cloak><span>A break counts at</span>@include('livewire.admin.partials.builder-pill', $pill('confirm'))<span>past the level</span></div>
     </div>
 @endif
+@include('livewire.admin.partials.builder-clock', ['field' => 'f-ir-setup-0-params-', 'skip' => 'f-ir-setup-0-params-items'])
 <svg class="tg-tl-pic" viewBox="0 14 360 156" role="img" aria-label="{{ $said }}: {{ $def['what']['plain'][$what]['means'] }}">
     @foreach ($closes as $i => $c)
         @php $o = $i ? $closes[$i - 1] : $c + 5; @endphp
@@ -40,3 +41,4 @@
 <ul class="tg-st-means">
     @foreach ($def['what']['plain'] as $v => $c)<li @if ($v === $what) class="on" @endif><b>{{ $c['label'] }}</b>: {{ $c['means'] }}</li>@endforeach
 </ul>
+@foreach ($startNotes as $note)<p class="tg-st-help" data-note>{{ $note }}</p>@endforeach

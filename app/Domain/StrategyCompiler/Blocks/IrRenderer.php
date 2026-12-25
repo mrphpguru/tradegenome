@@ -102,7 +102,7 @@ final class IrRenderer
                     'text' => $this->sentence($l['text']), 'at' => $at],
                 'position' => $rules[] = ['part' => 'position', 'title' => 'What you trade', 'text' => $this->sentence($l['text']), 'at' => $at],
                 'way' => $rules[] = ['part' => 'way', 'title' => $l['label'], 'text' => $this->sentence($l['text']).' Checked when the setup completes. Neither side true: the rule waits for the next setup that day.', 'at' => $at],
-                'entry' => $rules[] = ['part' => 'entry', 'title' => 'Entry', 'text' => $this->sentence($l['text']).' Not filled in time: no trade. The fill is the level itself, or the 1-minute open when it opened beyond it.', 'at' => $at],
+                'entry' => $rules[] = ['part' => 'entry', 'title' => 'Entry', 'text' => $this->sentence($l['text']).' Not filled in time: no trade, and the rule waits for the next start that day. The fill is the level itself, or the 1-minute open when it opened beyond it.', 'at' => $at],
                 'stop' => $rules[] = ['part' => 'stop', 'title' => 'Stop loss', 'text' => $this->sentence($l['text']), 'at' => $at],
                 'target' => $rules[] = ['part' => 'target', 'title' => 'Target', 'text' => $this->sentence($l['text']), 'at' => $at],
                 'manage' => $manage[] = $this->sentence($l['text']),
@@ -180,6 +180,25 @@ final class IrRenderer
             $zone = str_replace('_', ' ', substr((string) strrchr('/'.($ir['tz'] ?? 'UTC'), '/'), 1));
             $out[] = 'A daily candle ends at 17:00 New York'.$sessions::inIst('17:00', null, 'America/New_York').', so its trade starts at '
                 .$st['window']['from'].' '.$zone.$sessions::inIst($st['window']['from'], null, (string) ($ir['tz'] ?? 'UTC')).'.';
+        }
+        $items = array_map('strval', ($st['block'] ?? null) === 'level' || (($st['block'] ?? null) === 'candle_shape' && ($p['where'] ?? '') === 'level') ? (array) ($p['items'] ?? []) : []);
+        if ($tf === '1d' && $items !== []) {  // one daily candle a day: what it can never do at a level that lives one day
+            $today = array_filter($items, fn ($x) => str_starts_with($x, 'session:') || $x === 'open:day');
+            $once = in_array($p['what'] ?? '', ['retest', 'bounce'], true) && $st['block'] === 'level'
+                ? array_filter($items, fn ($x) => str_starts_with($x, 'lvl:prev') && $x !== 'lvl:prev_week') : [];
+            $never = count($today) + count($once) === count($items) ? 'This start can never happen: ' : '';
+            if ($today !== []) {
+                $out[] = ($never ?: 'Note: ')."today's levels are only known after the daily candle has begun, so a daily candle never starts a trade from them. Pick a smaller candle.";
+            }
+            if ($once !== []) {
+                $out[] = ($never ?: 'Note: ')."an earlier day's or session's high and low last for one daily candle, too short to come back to them. Pick a smaller candle, or last week's levels.";
+            }
+        }
+        $mark = ['trend_line' => 'trendline', 'structure' => 'market_structure', 'zone' => $p['zone'] ?? 'sr_zone'][$st['block'] ?? ''] ?? null;
+        if ($tf === '1d' && $mark !== null) {  // the engine's warm-up (marks/indicators.warm), longer than most markets' stored days
+            $set = MarkCatalog::entry($mark)['settings'];
+            $days = ($set['warmup_periods'] ?? 2) * ($set['max_age'] ?? ($set['warm_swings'] * (int) ($p['swing'] ?? $set['swing'])));
+            $out[] = "On daily candles this start first reads {$days} past trading days. Where fewer are stored it makes no trade; a 4-hour or smaller candle needs far less.";
         }
         if (in_array($tf, ['4h', '1d'], true) && ! collect($ir['exit'] ?? [])->contains(fn ($b) => in_array($b['block'] ?? null, ['time_exit', 'time_in_trade'], true))) {
             $out[] = 'A trade that has reached neither its stop nor its target after 3 days is closed then.';

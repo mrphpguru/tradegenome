@@ -395,6 +395,36 @@ for (const m of ["NSE", "MCX", "Crypto"]) {
   check(await sees(m === "Crypto" ? "so its trade starts at 00:00 London" : `at the next open, ${m === "NSE" ? "09:15" : "09:00"} IST`), `${m}: a daily start says when its trade begins`);
   await shot(`${m.toLowerCase()}-indicator-daily`);
 }
+// Price action (owner 25 Dec): every kind's wrong number is said and fixed in one tap; a daily start that can never happen says so
+for (const m of ["NSE", "MCX", "Crypto"]) {
+  await page.goto(`${base}/admin/system/strategy-builder`);
+  for (const sel of m === "NSE" ? ['button:has-text("NSE")', 'button.tg-bpick:has-text("Options")', 'button:has-text("Start building")', 'button.tg-bpick:has-text("Short straddle")', 'button:has-text("Next: when to open it")']
+    : m === "MCX" ? ['button:has-text("MCX")', 'button.tg-bpick:has-text("Crude oil")', 'button.tg-bpick:has-text("Options")', 'button.tg-bpick:has-text("Crude oil mini")', 'button:has-text("Start building")', 'button.tg-bpick:has-text("Short straddle")', 'button:has-text("Next: when to open it")']
+    : ['button:has-text("Crypto")', 'button:has-text("Start building")']) await step(sel);
+  await step('.tg-st-tile:has-text("Price action")');
+  const said = page.locator('.tg-st-card [role="alert"]');
+  for (const [kind, field, bad] of [["Trend line", "touches", "9"], ["Structure", "swing", "1"], ["Candle", "min_atr", "20"], ["Zone", "touches", "1"]]) {
+    await step(`button.tg-st-pill:text-is("${kind}")`);
+    const box = `#p-ir-setup-0-params-${field.replace("_", "-")}`;
+    await page.locator(`button[aria-pressed="true"]:text-is("${kind}")`).waitFor();  // the new kind's card is on the page
+    if (!(await page.locator(box).isVisible())) await step('button:has-text("+ More settings")');
+    check((await said.count()) === 0, `${m} ${kind}: the starting numbers are fine`);
+    await page.fill(box, bad); await page.locator(box).blur(); await page.waitForLoadState("networkidle");
+    await said.first().waitFor({ timeout: 8000 }).catch(() => {});
+    check((await said.count()) === 1, `${m} ${kind}: ${bad} is said on the spot`);
+    if (kind === "Zone") await shot(`${m.toLowerCase()}-price-wrong`);
+    await step('.tg-st-card [role="alert"] button');
+    await said.first().waitFor({ state: "detached" }).catch(() => {});
+    check((await said.count()) === 0, `${m} ${kind}: one tap puts it right`);
+  }
+  await step('button.tg-st-pill:text-is("Level")');
+  await page.locator('button[aria-pressed="true"]:text-is("Level")').waitFor();
+  await pick("#p-ir-setup-0-params-tf", "1d");
+  check(await sees(m === "Crypto" ? "so its trade starts at 00:00 London" : `at the next open, ${m === "NSE" ? "09:15" : "09:00"} IST`), `${m}: a daily level start says when its trade begins`);
+  await pick("#p-ir-setup-0-params-what", "bounce");
+  check(await sees("This start can never happen"), `${m}: a daily bounce at yesterday's level says it can never happen`);
+  await shot(`${m.toLowerCase()}-price-daily`);
+}
 // Fibonacci pullback (25 Dec, TODO FB-1 to FB-3): its zone, a target measured from its move, and a target that lost its move
 async function buildPullback() {
   await page.goto(`${base}/admin/system/strategy-builder`);

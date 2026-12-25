@@ -42,7 +42,7 @@ def test_settings_come_from_the_catalog():
     days = indicators.ema_lookback_days(15, 200)
     assert days * 5 / 7 * (st["trading_minutes_per_day"]["india"] // 15) >= indicators.ema_warm(200)
     assert indicators.ema_lookback_days(15, 200, "crypto") < days  # crypto trades ~23 h a day: fewer days to read
-    assert indicators.ema_lookback_days(1, 2) == st["min_lookback_days"]
+    assert indicators.ema_lookback_days(1, 2, "crypto") == st["min_lookback_days"] <= indicators.ema_lookback_days(1, 2)
     assert indicators.ema_lookback_days(1440, 1000) == st["max_lookback_days"]
 
 
