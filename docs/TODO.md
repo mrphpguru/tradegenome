@@ -1223,3 +1223,12 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
 - 2026-12-25 (T40 deploy thread) b76849ce (Indicator start, engine 9) is HELD and not deployed. The old-vs-new full compare against b40a12bd (60 days, entry/stop/exit/net) shows 24 of 45 saved rules move.
   - No builder rule is on paper: the newest stage of every version is "paused".
   - Some moves fall outside the listed reasons: EMA / EMA-cross starts with at most 1 trade a day on gold, natgas and silver (v42, 44, 45, 48, 34, 35, 37–41, 43, 49–51). Those were sent to the coordinator for a decision before deploying.
+- 2026-12-25 (T40 deploy thread) b76849ce (engine 9) is STILL HELD.
+  - Added trades all fit: in v37–45, v48 and v51 every new trade is on a London day where the old engine had none.
+  - But 21 vanished trades fit neither "an earlier new trade the same London day" nor "a new trade still open then":
+    - v34/35/49/50: 29 Oct, 9 Nov and 17 Nov, 00:15–00:30 London.
+    - v53: 16 Nov.
+    - v54: 27 Oct, 4 Nov and 9 Nov.
+    - v57: 14 Dec.
+    - v58: 27 Oct, 4 Nov, 9 Nov and 16 Nov.
+  - On those days the new engine has no trade at all. Sent to the coordinator.
