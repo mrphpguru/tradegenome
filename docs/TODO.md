@@ -1159,3 +1159,12 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - NOTE: draft 62 (v61, "TEST E2E gold order block bounce 15m") is a mislabelled duplicate of the sr_zone rule (my script's order-block pick didn't apply). It is a test rule; delete it with the other TEST rules if wanted.
 - 24 Dec 2026: **OB-3, order blocks and supply / demand side by side: no start holds up** (branch claude/project-thread-m5vk0h, research_order_block_ways_2026-12-24). Crude, supply / demand, closes past was the one candidate (+22.29 R, 60 trades) and FAILED its sealed run (14 trades, -2.89 R). Crude's sealed months are now used for it; nothing tuned.
 - 25 Dec 2026: **Fibonacci pullback and its targets BUILT on every market (FB-1 to FB-3); T40 deploy requested.** All price action pieces are in the library now. `marks/zones.py` kind `fib` + `part`; target kinds `move_end`, `move_127`, `move_162` (only after a pullback that price touches or goes past, else said in plain words). The move's end is known 5 candles later: a comeback already over by then does not count. Left: FB-4 side by side (pre-registered on the project branch, T40 runs requested).
+- 2026-12-25 (T40 deploy thread) 2d9dd253 (Fibonacci pullback in the Zone card, move targets) deployed.
+  - Before: tests pass (586 Python, 20 Laravel); engine_diff --days 60 vs 1e716dfe shows all 44 saved rules unchanged.
+  - Deploy: npm build, caches, and builder + public-lab restarted; health is all ok. Alerts are NOT restarted yet, because an EMA5 crude short (short|1798137360000, from 25 Dec 00:06 IST) is open over the Christmas close.
+  - Live: the Fibonacci pullback card reads "gives back 50 to 61.8% of the last move up and a 15-minute candle closes back above that zone, to buy …". The Exit target list now has the end of the last move, 127.2 % and 161.8 %.
+- 2026-12-25 (T40 deploy thread) FB-4 Fibonacci ways study: 83d8ef10 on claude/project-thread-m5vk0h, results pushed there at 5175bbcd.
+  - How it ran: read-only through the live-env wrapper, script unchanged. Cost: xau 214 s / 590 MB, xag 207 / 574, cl 156 / 415, natgas 143 / 415.
+  - Result: NO candidate, so no sealed run.
+  - Closest: cl retest.2r, +14.18 R with random 99.7 and flip 96.8, failed only trades_60 (38 trades, so "too few", per the README).
+  - Every bounce start lost on gold and silver.
