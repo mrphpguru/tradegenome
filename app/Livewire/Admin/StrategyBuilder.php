@@ -973,12 +973,65 @@ class StrategyBuilder extends Component
         $s = $setup[0];
 
         return match (true) {
+            self::sessionOf($ir) !== null => 'time',
             $s['block'] === 'at_time' && isset($s['window']['from']) && (int) ($s['params']['after_min'] ?? 0) === 0 => 'time',
             in_array($s['block'], self::PRICE_STARTS, true) => 'price',
             in_array($s['block'], ['ema_cross', ...self::LIBRARY_STARTS], true) => 'indicator',
             in_array($s['block'], ['ema', 'rsi'], true) && empty($s['params']['patterns']) && empty($s['params']['min_away_atr']) && empty($s['params']['cross_bars']) => 'indicator',
             default => 'custom',
         };
+    }
+
+    /**
+     * The crypto "At a time" start by session name (owner 25 Dec 2026, "start a trade at Tokyo after IB"): {session, when}, or null.
+     *
+     * @return array{session: array<string, mixed>, when: string}|null
+     */
+    public static function sessionOf(array $ir): ?array
+    {
+        return self::isCrypto($ir) && count($ir['setup'] ?? []) === 1 ? SessionCatalog::sessionStart($ir['setup'][0]) : null;
+    }
+
+    /**
+     * Candles a session's first hour can be broken on: up to an hour (a session is too short for bigger ones), and only those with a
+     * new candle where the first hour ends (New York's 10:30 falls inside a 1-hour candle).
+     *
+     * @return list<string>
+     */
+    public static function sessionTfs(array $session): array
+    {
+        $minute = (int) substr($session['ib_end'], 3);
+
+        return array_keys(array_filter(['1m' => 1, '3m' => 3, '5m' => 5, '15m' => 15, '30m' => 30, '1h' => 60], fn ($m) => $minute % $m === 0));
+    }
+
+    /**
+     * Start by session: at its open, when its first hour (IB) is over, or when price closes past that hour's high or low. The
+     * engine's own pieces: a moment of the session, or the Level start on the library's IB level inside the session.
+     */
+    public function startSession(string $id = '', string $when = 'after'): void
+    {
+        $all = SessionCatalog::sessionStarts($this->ir['market'] ?? null);
+        $s = collect($all)->firstWhere('id', $id) ?? $all[0] ?? null;
+        if ($s === null || ! self::isCrypto($this->ir) || ! in_array($when, ['open', 'after', 'break'], true)) {
+            return;
+        }
+        $was = self::sessionOf($this->ir);
+        if ($when === 'break') {
+            $tf = $was !== null && $was['when'] === 'break' ? $this->ir['setup'][0]['params']['tf'] : $this->ir['tf'] ?? '15m';
+            $this->startKind('level');
+            $this->ir['setup'][0]['params'] = ['what' => 'break', 'items' => ['session:'.$s['ib']], 'confirm' => 'first',
+                'tf' => in_array($tf, self::sessionTfs($s), true) ? $tf : '15m'] + $this->ir['setup'][0]['params'];
+            $this->ir['setup'][0]['window'] = ['session' => $s['id']];
+        } else {
+            $this->startKind('time');
+            $this->ir['setup'][0]['window'] = ['session' => $s['id']];
+            $this->ir['setup'][0]['params']['after_min'] = $when === 'after' ? $s['minutes'] : 0;
+        }
+        if (array_diff($this->ir['days'] ?? [], ['mon', 'tue', 'wed', 'thu', 'fri']) !== []) {  // no session opens on a weekend
+            $this->setDays('weekdays');
+        }
+        $this->normalize();
     }
 
     /**
@@ -1150,7 +1203,7 @@ class StrategyBuilder extends Component
     /** A start at a time has no candles of its own: it always takes the rule's (its ATR stop is measured on them). */
     private function clockCandles(): void
     {
-        if (self::startOf($this->ir) === 'time') {
+        if (self::startOf($this->ir) === 'time' && $this->ir['setup'][0]['block'] === 'at_time') {
             $this->ir['setup'][0]['params']['tf'] = $this->ir['tf'];
         }
     }

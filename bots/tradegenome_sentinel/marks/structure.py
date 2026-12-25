@@ -191,7 +191,8 @@ def level_events(rows: list[tuple], levels: list[dict], confirm: int = 1, near_a
               single close past it);
       bounce  price left the level, came back to it (near_atr × ATR(14), measured once when the level starts), did not go
               past it, and that candle or the next closes away.
-    The first candle of a level is on the inside when it opens there. A level price is already past when it starts gives nothing
+    The first candle of a level is on the inside when it opens there, or when the level says so (`inside`: a session's high or low
+    as the session ends, which its last price made or stayed within). A level price is already past when it starts gives nothing
     until a candle closes back inside. `since` = the candle of
     the touch or the break, `swing` = the far end of the move since then, for a stop. Known only from closed candles: the
     events of rows[:k] are the first events of rows. atr: the library ATR(14) at each row when rows is only a part of the
@@ -215,7 +216,7 @@ def level_events(rows: list[tuple], levels: list[dict], confirm: int = 1, near_a
                 if atr[i] is None:
                     continue
                 near = near_atr * atr[i]
-                inside = (op[i] - y) * side < 0
+                inside = bool(lv.get("inside")) or (op[i] - y) * side < 0
             past = (cl[i] - y) * side
             if wait is not None:
                 if past <= 0 or i - wait["i"] > retest_bars:

@@ -77,7 +77,7 @@
         <p class="tg-st-help">{{ $crypto ? 'What makes the trade start? Pick one.' : 'The moment we look.' }}</p>
         <div class="tg-st-tiles" role="group" aria-label="Start with">
             <button type="button" class="tg-st-tile" aria-pressed="{{ $startIs === 'time' ? 'true' : 'false' }}" wire:click="startKind('time')"
-                @if ($startIs === 'custom') wire:confirm="Your steps are replaced by one start at a time. Go on?" @endif><b>At a time</b>@if ($crypto){{ '08:00 '.str_replace('_', ' ', substr((string) strrchr('/'.($ir['tz'] ?? 'UTC'), '/'), 1)).\App\Domain\MarketData\Sessions\SessionCatalog::inIst('08:00', null, $ir['tz'] ?? 'UTC') }}, every chosen day @else{{ ($ir['tz'] ?? '') === 'Asia/Kolkata' ? \App\Livewire\Admin\StrategyBuilder::firstClock($ir['market'] ?? null) : '08:00' }}, every chosen day @endif</button>
+                @if ($startIs === 'custom') wire:confirm="Your steps are replaced by one start at a time. Go on?" @endif><b>{{ $crypto ? 'At a time or session' : 'At a time' }}</b>@if ($crypto)A clock time, or Tokyo, London, New York by name @else{{ ($ir['tz'] ?? '') === 'Asia/Kolkata' ? \App\Livewire\Admin\StrategyBuilder::firstClock($ir['market'] ?? null) : '08:00' }}, every chosen day @endif</button>
             <button type="button" class="tg-st-tile" aria-pressed="{{ $startIs === 'indicator' ? 'true' : 'false' }}" wire:click="startKind('indicator')"
                 @if ($startIs === 'custom') wire:confirm="Your steps are replaced by one indicator start. Go on?" @endif><b>Indicator</b>{{ $crypto ? 'Price meets a line (EMA, RSI), or MACD, Supertrend, Bollinger bands' : 'EMA, RSI, MACD, Supertrend, Bollinger' }}</button>
             <button type="button" class="tg-st-tile" aria-pressed="{{ $startIs === 'price' ? 'true' : 'false' }}" wire:click="startKind('price')"
@@ -85,20 +85,26 @@
             @unless ($crypto)<button type="button" class="tg-st-tile" disabled><b>Options &amp; VIX</b>VIX, IV, PCR, OI · soon</button>@endunless
         </div>
         @if ($startIs === 'time')
+            @php $bySession = $SB::sessionOf($ir); @endphp
+            @if ($crypto)
+                <div class="tg-st-line">
+                    <div class="tg-bseg" role="group" aria-label="Start by">
+                        <button type="button" aria-pressed="{{ $bySession ? 'false' : 'true' }}" wire:click="startKind('time')">Clock time</button>
+                        <button type="button" aria-pressed="{{ $bySession ? 'true' : 'false' }}" @unless ($bySession) wire:click="startSession" @endunless>Session</button>
+                    </div>
+                </div>
+            @endif
+            @if ($bySession)
+                @include('livewire.admin.partials.builder-session')
+            @else
             <div class="tg-st-line">
                 <span>At</span>
                 <label class="sr-only" for="st-time">Start time</label>
                 <input id="st-time" type="time" class="tg-st-pill" wire:model.live.blur="ir.setup.0.window.from">
                 <span>on</span>
-                <label class="sr-only" for="st-days">Days</label>
-                <select id="st-days" class="tg-st-pill" x-on:change="$wire.setDays($event.target.value)">
-                    <option value="weekdays" @selected($dayPreset === 'weekdays')>Mon–Fri</option>
-                    @php $shut = \App\Domain\MarketData\Sessions\SessionCatalog::clockHours($ir['market'] ?? null) !== null ? ['sat', 'sun'] : []; @endphp
-                    @if ($shut === [] || $dayPreset === 'all')<option value="all" @selected($dayPreset === 'all')>Every day</option>@endif
-                    @foreach (array_filter($days, fn ($dn) => ! in_array($dn, $shut, true) || $dayPreset === $dn) as $dn)<option value="{{ $dn }}" @selected($dayPreset === $dn)>{{ ucfirst($dn) }} only</option>@endforeach
-                    @if ($dayPreset === 'custom')<option value="custom" selected>{{ implode(', ', array_map('ucfirst', $ir['days'])) }}</option>@endif
-                </select>
+                @include('livewire.admin.partials.builder-days', ['shut' => \App\Domain\MarketData\Sessions\SessionCatalog::clockHours($ir['market'] ?? null) !== null ? ['sat', 'sun'] : []])
             </div>
+            @endif
             @include('livewire.admin.partials.builder-clock', ['field' => 'st-time'])
             @if (! $fixed && ! $sided && ! $crypto)
                 {{-- a clock time has no up or down: the trade's side is chosen here (crypto: on its own step) --}}

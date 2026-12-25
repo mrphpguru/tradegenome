@@ -395,7 +395,7 @@
   "mcx_silver": "mcx"
  },
  "named": {
-  "about": "Named windows for strategies, the strategy builder and AI drafts (SB-3 §4h; THUMB RULE owner 17 Dec 2026: every session or window comes from this file). An anchor is a wall time in its own city's zone on its listed ISO weekdays (daylight saving followed). A window runs from an anchor to the next instance of another anchor, or for 'minutes' (a default the rule may change). 'world' points at a world window above instead of repeating it. On a rule day D (a date in the rule's zone) a window is the instance that STARTS on D in that zone; none = no window that day. Readers: session_catalog.py named_window / resolve, SessionCatalog.php namedWindows / resolve; tests/test_sentinel_session_catalog.py keeps them identical.",
+  "about": "Named windows for strategies, the strategy builder and AI drafts (SB-3 §4h; THUMB RULE owner 17 Dec 2026: every session or window comes from this file). An anchor is a wall time in its own city's zone on its listed ISO weekdays (daylight saving followed). A window runs from an anchor to the next instance of another anchor, or for 'minutes' (a default the rule may change). An initial balance names the session it opens ('of') and its short name in the builder's Session start ('pick'). 'world' points at a world window above instead of repeating it. On a rule day D (a date in the rule's zone) a window is the instance that STARTS on D in that zone; none = no window that day. Readers: session_catalog.py named_window / resolve, SessionCatalog.php namedWindows / resolve; tests/test_sentinel_session_catalog.py keeps them identical.",
   "anchors": {
    "globex_open": {
     "name": "Globex open (the CME day starts)",
@@ -572,6 +572,8 @@
     "short": "Tokyo IB",
     "from": "tokyo_open",
     "minutes": 60,
+    "of": "asia",
+    "pick": "Tokyo",
     "sets": [
      "world"
     ],
@@ -590,6 +592,8 @@
     "short": "London IB",
     "from": "london_open",
     "minutes": 60,
+    "of": "london",
+    "pick": "London",
     "sets": [
      "world"
     ]
@@ -639,6 +643,8 @@
     "short": "NY IB",
     "from": "ny_cash_open",
     "minutes": 60,
+    "of": "ny_cash",
+    "pick": "New York",
     "sets": [
      "world"
     ]
@@ -669,6 +675,8 @@
     "short": "NSE IB",
     "from": "nse_open",
     "minutes": 60,
+    "of": "nse_day",
+    "pick": "NSE",
     "sets": [
      "nse"
     ]
@@ -689,6 +697,8 @@
     "short": "MCX IB",
     "from": "mcx_open",
     "minutes": 60,
+    "of": "mcx_session",
+    "pick": "MCX",
     "sets": [
      "mcx"
     ]

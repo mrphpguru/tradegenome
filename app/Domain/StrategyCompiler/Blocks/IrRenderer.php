@@ -212,6 +212,10 @@ final class IrRenderer
     {
         $s = count($ir['setup'] ?? []) === 1 ? $ir['setup'][0] : [];
         $from = $s['window']['from'] ?? '';
+        if (isset($s['window']['session'])) {
+            $clock = \App\Domain\MarketData\Sessions\SessionCatalog::clock($s['window'], (string) ($ir['tz'] ?? 'UTC'));
+            $from = $clock === null ? '' : date('H:i', strtotime('2000-01-01 '.$clock['from'].' UTC') + 60 * (int) ($s['params']['after_min'] ?? 0));
+        }
 
         return ($s['block'] ?? null) === 'at_time' && $from !== '' && ($exit['params']['at'] ?? '') !== '' && $exit['params']['at'] <= $from;
     }
@@ -245,12 +249,39 @@ final class IrRenderer
     }
 
     /**
+     * A start by session name (owner 25 Dec 2026), in the session's own clock with IST: "it is 10:00 Tokyo (06:30 IST) and the first
+     * hour (IB) of the Tokyo session is over". Null for any other start.
+     */
+    private function sessionStart(array $st): ?string
+    {
+        $catalog = \App\Domain\MarketData\Sessions\SessionCatalog::class;
+        $is = $catalog::sessionStart($st);
+        if ($is === null) {
+            return null;
+        }
+        $s = $is['session'];
+        $city = $s['tz'] === 'Asia/Kolkata' ? 'IST' : str_replace('_', ' ', substr((string) strrchr('/'.$s['tz'], '/'), 1));
+        $at = fn (string $t, ?string $to = null) => $t.($to === null ? '' : '–'.$to).' '.$city.($city === 'IST' ? '' : ' ('.$catalog::istAllYear($t, $s['tz'], $to).')');
+        $tf = $st['params']['tf'] ?? '15m';
+
+        return match ($is['when']) {
+            'open' => "the {$s['name']} session opens, at ".$at($s['open']),
+            'after' => "the first hour (IB) of the {$s['name']} session is over, at ".$at($s['ib_end']),
+            default => 'a '.($this->vocabulary->all()['timeframe_words'][$tf] ?? $tf)." candle closes above the high of {$s['name']}'s first hour (IB), to buy; or closes below its low, to sell, between "
+                .$at($s['ib_end'], $s['close']),
+        };
+    }
+
+    /**
      * An EMA start in builder English (owner 23 Dec 2026, crypto: "a 15-minute candle closes above the 20-period average
      * line (EMA 20)"), from the vocabulary's timeframe_words and the condition's plain sentence; null for other starts.
      */
     public function plainStart(array $st): ?string
     {
         $all = $this->vocabulary->all();
+        if (($on = $this->sessionStart($st)) !== null) {
+            return $on;
+        }
         if (($st['block'] ?? null) === 'ema_cross') {
             $p = $st['params'] ?? [];
             $c = $p['condition'] ?? 'cross_with_direction';

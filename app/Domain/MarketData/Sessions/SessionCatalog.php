@@ -203,6 +203,64 @@ final class SessionCatalog
         return $out;
     }
 
+    /**
+     * The sessions a trade can start by (owner 25 Dec 2026: "start a trade at Tokyo after IB"): every initial balance of the market's
+     * set, with the session it opens. Clock times are the session's own city's, so they never move.
+     *
+     * @return list<array{id: string, ib: string, name: string, tz: string, minutes: int, open: string, ib_end: string, close: string}>
+     */
+    public static function sessionStarts(?string $market = null): array
+    {
+        $out = [];
+        foreach (self::namedWindows($market) as $w) {
+            if (! isset($w['of'])) {
+                continue;
+            }
+            $tz = self::catalog()['named']['anchors'][$w['from']]['tz'];
+            $all = self::clock(['session' => $w['of']], $tz);
+            $ib = self::clock(['session' => $w['id']], $tz);
+            if ($all !== null && $ib !== null) {
+                $out[] = ['id' => $w['of'], 'ib' => $w['id'], 'name' => $w['pick'], 'tz' => $tz, 'minutes' => (int) $w['minutes'],
+                    'open' => $all['from'], 'ib_end' => $ib['to'], 'close' => $all['to']];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * What a one-step rule's start says as a session start: which session, and 'open', 'after' (its initial balance is over) or
+     * 'break' (a close past the initial balance's high or low). Null when it is another kind of start.
+     *
+     * @return array{session: array<string, mixed>, when: string}|null
+     */
+    public static function sessionStart(array $step): ?array
+    {
+        $w = $step['window'] ?? [];
+        $s = collect(self::sessionStarts())->firstWhere('id', $w['session'] ?? '');
+        if ($s === null) {
+            return null;
+        }
+        $p = $step['params'] ?? [];
+        $when = match (true) {
+            ($step['block'] ?? null) === 'at_time' => [0 => 'open', $s['minutes'] => 'after'][(int) ($p['after_min'] ?? 0)] ?? null,
+            ($step['block'] ?? null) === 'level' && ($p['what'] ?? 'break') === 'break' && ($p['items'] ?? []) === ['session:'.$s['ib']] => 'break',
+            default => null,
+        };
+
+        return $when === null ? null : ['session' => $s, 'when' => $when];
+    }
+
+    /** "06:30 IST", or "14:30 IST in winter, 13:30 IST in summer" for a city that changes its clocks; a range with $to. */
+    public static function istAllYear(string $from, string $tz, ?string $to = null): string
+    {
+        $f = fn (string $day) => implode('–', array_map(fn ($t) => (new DateTimeImmutable($day.' '.$t, new DateTimeZone($tz)))
+            ->setTimezone(new DateTimeZone('Asia/Kolkata'))->format('H:i'), array_filter([$from, $to])));
+        [$winter, $summer] = [$f('2026-01-15'), $f('2026-07-15')];
+
+        return $winter === $summer ? $winter.' IST' : $winter.' IST in winter, '.$summer.' IST in summer';
+    }
+
     /** An anchor's instant on its own local date (Y-m-d), or null when that is not one of its days. */
     private static function anchorAt(array $a, string $date): ?DateTimeImmutable
     {
