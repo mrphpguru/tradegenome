@@ -1294,3 +1294,8 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
     - MCX crude: 42 trades, 10:15–21:30 IST.
     - None is early. No trade on the evening-only MCX days (10 Nov, 24 Nov).
 - 2026-12-25 (T40 deploy thread) b0df6534 (step header label) deployed, page code only (no bots/config change): MCX crude futures now reads "Step 3 of 5 · Crude oil futures"; MCX and NSE option rules still say options.
+- 2026-12-25 (T40 deploy thread) 9ff6e09c (every session on the Session card) deployed.
+  - Before: the compare vs 074d099a shows all 45 saved rules identical; the engine version is unchanged (strategy_stages.json untouched); 462 tests pass.
+  - Deploy: npm build, caches, builder + public-lab restarted; health is ok. No viewer or alerts restart.
+  - Phone: the crypto Session card lists 9 sessions, including the London–New York overlap, plus "New York 18:30–03:30" and "New York cash session (stocks) 20:00–02:30".
+  - Asian / Tokyo, "when it is over and price breaks its high or low", gold 15M, 60 days read-only: 40 trades. All start 15 to 660 min after that rule day's Tokyo close (18:00 Tokyo / 14:30 IST): earliest 14:45 IST, latest 01:30 IST the next morning.
