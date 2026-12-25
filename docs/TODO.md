@@ -1275,3 +1275,9 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Checked: a separate count from each city's own clock equals the engine on made data over both clock changes and on repo gold (Tokyo, London, New York; 5M, 15M, 30M). Browser test on phone and laptop size.
   - SS-3 [ ] Then NSE / MCX (`nse_ib`, `mcx_ib`): the catalog and the card are ready, only `StrategyBuilder::sessionOf` / `startSession` hold it to crypto.
   - Why by name: a fixed 01:00 London is Tokyo's IB end only in UK winter; in summer it is Tokyo's open. Tokyo IB end = 06:30 IST all year.
+- 2026-12-25 (T40 deploy thread) 00f941d9 (session starts, engine 11) deployed.
+  - Before: the full compare vs 25b043f8 (60 days, all fields) shows all 45 saved rules unchanged; no rule on paper; 459 tests pass.
+  - Deploy: npm build, view:clear, config:cache, then builder and public-lab restarted. Health is all ok.
+  - Phone: At a time or session › Session › Tokyo › "when the first hour is over" reads "at 10:00 Tokyo (06:30 IST)". The break reads "… between 10:00–18:00 Tokyo (06:30–14:30 IST)".
+  - Read-only gold run, Tokyo IB break, 15M, 60 days: 45 trades; first starts 26 Oct 08:30 IST and 27 Oct 07:15 IST. The earliest time of day is 06:45, so none is before 06:45.
+  - Alerts still wait for the EMA5 crude short.
