@@ -1192,3 +1192,20 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
     - MCX crude 09:00: old 0, new 42 on 45 days.
     - Mondays are kept (9 each).
   - First chain capture (option_chain_captures.captured_at is UTC) on each of the last 20 trading days, 27 Nov – 24 Dec: NIFTY 09:15:00 IST, then several more in the first minute. CRUDEOIL, NATURALGAS, GOLD and SILVER 09:00:00 IST, then about one a minute. So 09:15 and 09:20 NIFTY legs and 09:00 MCX legs always have a capture under 10 minutes old.
+- 2026-12-25 (T40 deploy thread) Opening option quotes, last 20 trading days. ATM CE + PE of the nearest expiry, in the first capture of that minute; "crossed" = bid above ask.
+  - Days with both legs good:
+    - NIFTY 09:15: 5/20 (11 days with one leg crossed, 6 with both crossed). 09:20: 10/20 (6 both crossed, 4 one crossed).
+    - CRUDEOIL 09:00: 15/20 (3 a leg with no bid/ask, 2 captures with no ATM strike). 09:05: 18/20 (2 no ATM).
+    - NATURALGAS 09:00: 17/20 (3 last price only). 09:05: 20/20.
+    - GOLD 09:00: 15/20 (3 no ATM). 09:05: 10/20 (8 no ATM).
+    - SILVER 09:00: 13/20 (7 no ATM). 09:05: 14/20 (6 no ATM).
+  - Median spread, % of premium, on the good quotes:
+    - NIFTY 0.28 at 09:15 against 0.23 at 09:20.
+    - CRUDEOIL 0.26 at 09:00 against 0.21 at 09:05.
+    - NATURALGAS 1.03 against 0.46.
+    - GOLD 71.8 against 2.1, and SILVER 42.1 against 1.4: the nearest expiry includes the expiry day itself.
+  - So opening legs are often without a clean price. The NIFTY crossed quotes are small (e.g. CE 137.05 / 136.70) and come mostly from kotak.
+- 2026-12-25 (T40 deploy thread) Missing clock-start days:
+  - NIFTY 09:15 and crude 09:00 both skip Sun 8 Nov: the Diwali Muhurat session, 14:20–15:30, has no 09:15 or 09:00 minute (config/sessions.json).
+  - Crude also skips Tue 10 Nov and Tue 24 Nov: the MCX data starts at 17:00, an evening-only exchange-holiday session, and NSE has no minutes on those days.
+  - None of the missing days is due to warm-up or a trade still open.
