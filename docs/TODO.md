@@ -1293,3 +1293,4 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
     - NIFTY: 39 trades, 10:30–15:00 IST.
     - MCX crude: 42 trades, 10:15–21:30 IST.
     - None is early. No trade on the evening-only MCX days (10 Nov, 24 Nov).
+- 2026-12-25 (T40 deploy thread) b0df6534 (step header label) deployed, page code only (no bots/config change): MCX crude futures now reads "Step 3 of 5 · Crude oil futures"; MCX and NSE option rules still say options.
