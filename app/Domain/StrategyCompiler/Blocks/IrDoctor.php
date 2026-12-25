@@ -16,6 +16,13 @@ class IrDoctor
     private const GUESS = ['box' => 'box', 'range' => 'box', 'asia' => 'box', 'globex' => 'box', 'trend' => 'trend',
         'pullback' => 'pullback', 'fvg' => 'fvg', 'gap' => 'fvg', 'sweep' => 'sweep', 'break' => 'break', 'ema' => 'ema'];
 
+    /** What a start's numbers are called on the card. */
+    private const NUMBERS = ['ema' => ['period' => "The EMA's number of candles"], 'rsi' => ['period' => "The RSI's number of candles", 'level' => 'The RSI level'],
+        'ema_cross' => ['fast' => 'The fast EMA', 'slow' => 'The slow EMA'],
+        'macd_cross' => ['fast' => "MACD's first number (fast)", 'slow' => "MACD's second number (slow)", 'signal' => "MACD's third number (signal)"],
+        'supertrend_flip' => ['period' => "Supertrend's number of candles", 'mult' => "Supertrend's ATR ×"],
+        'bands_break' => ['period' => "The Bollinger bands' number of candles", 'std' => "The Bollinger bands' width"]];
+
     public function __construct(private readonly Vocabulary $vocabulary) {}
 
     /**
@@ -73,6 +80,9 @@ class IrDoctor
             return ['text' => "{$where} names a session that is not in the session list for this market. Pick one from the list (add a missing one to the global list first).",
                 'field' => "f-ws-{$m[1]}", 'fix' => null];
         }
+        if (preg_match('/^setup\[(\d+)\]\.params\.(\w+)$/', $at, $m) && ($number = $this->number($ir, (int) $m[1], $m[2], $field)) !== null) {
+            return $number;
+        }
         if ($at === 'direction_from') {
             $pick = $this->lastWithDirection($ir);
 
@@ -102,6 +112,32 @@ class IrDoctor
         }
 
         return ['text' => "{$where}: {$msg}.", 'field' => $field, 'fix' => null];
+    }
+
+    /** A number of a start that cannot be used, said with its limits and a one-tap number that works (owner's test 25 Dec 2026). */
+    private function number(array $ir, int $i, string $key, ?string $field): ?array
+    {
+        $step = $ir['setup'][$i] ?? [];
+        $spec = $this->vocabulary->block((string) ($step['block'] ?? ''))['params'][$key] ?? [];
+        if (! in_array($spec['type'] ?? null, ['int', 'number'], true) || ! isset($spec['min'], $spec['max']) || isset($spec['ask'])) {
+            return null;
+        }
+        $v = $step['params'][$key] ?? null;
+        $slow = $step['params']['slow'] ?? null;
+        $set = fn (string $k, int|float $to) => ['op' => 'set', 'path' => "setup.{$i}.params.{$k}", 'value' => $to];
+        $name = self::NUMBERS[$step['block']][$key] ?? $this->label($step['block']).' '.str_replace('_', ' ', $key);
+        if ($key === 'fast' && is_int($v) && is_int($slow) && $v >= $slow && $v >= $spec['min'] && $v <= $spec['max']) {
+            $all = $this->vocabulary->block($step['block'])['params'];
+            [$a, $b] = $v > $slow && $slow >= $spec['min'] ? [$slow, $v] : [$all['fast']['default'], $all['slow']['default']];
+
+            return ['text' => "{$name} must be the smaller number: {$v} is not under {$slow}.", 'field' => $field,
+                'fix' => ['label' => "Use {$a} and {$b}", 'ops' => [$set('fast', $a), $set('slow', $b)]]];
+        }
+        $int = $spec['type'] === 'int';
+        $to = is_numeric($v) && ! in_array($key, ['fast', 'slow'], true) ? max($spec['min'], min($spec['max'], $int ? (int) round((float) $v) : (float) $v)) : ($spec['default'] ?? 20);
+
+        return ['text' => "{$name} must be a ".($int ? 'whole ' : '')."number from {$spec['min']} to {$spec['max']}.", 'field' => $field,
+            'fix' => ['label' => "Use {$to}", 'ops' => [$set($key, $to)]]];
     }
 
     private function badRef(array $ir, string $at, ?int $i, string $where, ?string $field, string $msg): array

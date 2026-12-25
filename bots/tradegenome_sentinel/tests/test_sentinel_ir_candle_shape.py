@@ -36,7 +36,7 @@ def side(x):
 
 
 def day_of(x):
-    return date.fromisoformat(datetime.fromtimestamp((x["conf_ms"] - 15 * MIN) / 1000, UTC).date().isoformat())
+    return date.fromisoformat(datetime.fromtimestamp(x["conf_ms"] / 1000, UTC).date().isoformat())
 
 
 def test_the_starting_settings_are_the_library_s():

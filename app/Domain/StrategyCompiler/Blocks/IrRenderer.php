@@ -156,6 +156,38 @@ final class IrRenderer
         ];
     }
 
+    /**
+     * What a start's own words leave open, for the Start card (owner's test 25 Dec 2026): the two RSI levels of "either way", and
+     * when a candle that closes with the market starts the trade (ir_eval._closes).
+     *
+     * @return list<string>
+     */
+    public function startNotes(array $ir): array
+    {
+        $st = $ir['setup'][0] ?? [];
+        $p = $st['params'] ?? [];
+        $out = [];
+        if (($st['block'] ?? null) === 'rsi' && ($p['condition'] ?? '') === 'cross_with_direction' && is_numeric($p['level'] ?? null)) {
+            $out[] = 'Buy when the RSI crosses up through '.self::num((float) $p['level']).', sell when it crosses down through '.self::num(100 - (float) $p['level']).'.';
+        }
+        $tf = $p['tf'] ?? '';
+        $sessions = \App\Domain\MarketData\Sessions\SessionCatalog::class;
+        $india = $sessions::clockHours($ir['market'] ?? null);
+        if ($india !== null && in_array($tf, ['4h', '1d'], true)) {
+            $out[] = ($tf === '1d' ? 'A daily candle closes when the market does' : "The day's last 4-hour candle closes when the market does")
+                .", so its trade starts at the next open, {$india['open']} IST.";
+        } elseif ($tf === '1d' && isset($st['window']['from'])) {
+            $zone = str_replace('_', ' ', substr((string) strrchr('/'.($ir['tz'] ?? 'UTC'), '/'), 1));
+            $out[] = 'A daily candle ends at 17:00 New York'.$sessions::inIst('17:00', null, 'America/New_York').', so its trade starts at '
+                .$st['window']['from'].' '.$zone.$sessions::inIst($st['window']['from'], null, (string) ($ir['tz'] ?? 'UTC')).'.';
+        }
+        if (in_array($tf, ['4h', '1d'], true) && ! collect($ir['exit'] ?? [])->contains(fn ($b) => in_array($b['block'] ?? null, ['time_exit', 'time_in_trade'], true))) {
+            $out[] = 'A trade that has reached neither its stop nor its target after 3 days is closed then.';
+        }
+
+        return $out;
+    }
+
     /** An exit time at or before the clock the trade starts at: the engine closes it the next day (ir_eval.Day.next_at). */
     private function overnight(array $ir, array $exit): bool
     {

@@ -1606,6 +1606,7 @@ class StrategyBuilder extends Component
             'zones' => self::ZONES,
             'sessions' => SessionCatalog::namedWindows($this->ir['market'] ?? null),
             'checks' => app(IrDoctor::class)->diagnose($this->ir, $errors),
+            'startNotes' => app(IrRenderer::class)->startNotes($this->ir),
             'lines' => $lines,
             'pic' => $this->picture(),
             'draft' => $draft = ($this->draftId ? LabRuleDraft::find($this->draftId) : null),

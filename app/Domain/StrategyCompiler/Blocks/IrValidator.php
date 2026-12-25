@@ -180,6 +180,9 @@ final class IrValidator
                 if (in_array($b['block'] ?? null, ['ema_pair', 'price_between_emas'], true) && is_int($p['fast'] ?? null) && is_int($p['slow'] ?? null) && $p['fast'] >= $p['slow']) {
                     $this->err("{$at}.all[{$i}].params.fast", 'must be shorter than the slow EMA');
                 }
+                if (($b['block'] ?? null) === 'macd_level' && is_int($p['fast'] ?? null) && is_int($p['slow'] ?? null) && $p['fast'] >= $p['slow']) {
+                    $this->err("{$at}.all[{$i}].params.fast", 'must be shorter than the slow one');
+                }
                 if (($b['block'] ?? null) === 'expiry_day' && OptionCatalog::underlyingOfMarket($this->market) === null) {
                     $this->err("{$at}.all[{$i}].block", 'this market has no options, so it has no expiry day');
                 }
@@ -254,8 +257,11 @@ final class IrValidator
                 continue;
             }
             $sp = (array) ($step['params'] ?? []);
-            if (($step['block'] ?? null) === 'ema_cross' && is_int($sp['fast'] ?? null) && is_int($sp['slow'] ?? null) && $sp['fast'] >= $sp['slow']) {
+            if (($step['block'] ?? null) === 'ema_cross' && is_int($sp['fast'] ?? null) && is_int($sp['slow'] ?? null) && $sp['fast'] >= $sp['slow'] && $sp['fast'] <= $def['params']['fast']['max']) {
                 $this->err("{$at}.params.fast", 'must be shorter than the slow EMA');
+            }
+            if (($step['block'] ?? null) === 'macd_cross' && is_int($sp['fast'] ?? null) && is_int($sp['slow'] ?? null) && $sp['fast'] >= $sp['slow'] && $sp['fast'] <= $def['params']['fast']['max']) {
+                $this->err("{$at}.params.fast", 'must be shorter than the slow one');
             }
             $this->timing($at, $step, $def, $i);
             $this->params($at, $def, $step['params'] ?? [], (string) ($step['block'] ?? ''));

@@ -370,6 +370,31 @@ for (const m of ["NSE", "MCX"]) {
   await page.fill("#ex-time", "15:15"); await page.locator("#ex-time").blur(); await page.waitForLoadState("networkidle");
   check(await sees("at 15:15 IST, the next trading day"), `${m}: an exit time before the start is tomorrow's, and the story says it`);
 }
+// Indicator (owner 25 Dec): every indicator on every market; a wrong number is said under the line and fixed in one tap
+for (const m of ["NSE", "MCX", "Crypto"]) {
+  await page.goto(`${base}/admin/system/strategy-builder`);
+  for (const sel of m === "NSE" ? ['button:has-text("NSE")', 'button.tg-bpick:has-text("Options")', 'button:has-text("Start building")', 'button.tg-bpick:has-text("Short straddle")', 'button:has-text("Next: when to open it")']
+    : m === "MCX" ? ['button:has-text("MCX")', 'button.tg-bpick:has-text("Crude oil")', 'button.tg-bpick:has-text("Options")', 'button.tg-bpick:has-text("Crude oil mini")', 'button:has-text("Start building")', 'button.tg-bpick:has-text("Short straddle")', 'button:has-text("Next: when to open it")']
+    : ['button:has-text("Crypto")', 'button:has-text("Start building")']) await step(sel);
+  await step('.tg-st-tile:has-text("Indicator")');
+  const alerts = () => page.locator('.tg-st-card [role="alert"]').count();
+  const pick = async (sel, v) => { await page.selectOption(sel, v); await page.waitForLoadState("networkidle"); await page.waitForTimeout(400); };
+  for (const [kind, field, bad] of [["rsi", "level", "0"], ["ema_cross", "fast", "30"], ["macd_cross", "fast", "40"], ["supertrend_flip", "mult", "0"], ["bands_break", "std", "9"], ["ema", "period", "1"]]) {
+    await pick("#st-ind", kind);
+    const box = `#p-ir-setup-0-params-${field}`;
+    check((await alerts()) === 0, `${m} ${kind}: the starting numbers are fine`);
+    await page.fill(box, bad); await page.locator(box).blur(); await page.waitForLoadState("networkidle");
+    await page.locator('.tg-st-card [role="alert"]').first().waitFor({ timeout: 8000 }).catch(() => {});
+    check((await alerts()) === 1, `${m} ${kind}: ${bad} is said on the spot`);
+    if (kind === "macd_cross") await shot(`${m.toLowerCase()}-indicator-wrong`);
+    await step('.tg-st-card [role="alert"] button');
+    await page.locator('.tg-st-card [role="alert"]').first().waitFor({ state: "detached" }).catch(() => {});
+    check((await alerts()) === 0, `${m} ${kind}: one tap puts it right`);
+  }
+  await pick("#p-ir-setup-0-params-tf", "1d");
+  check(await sees(m === "Crypto" ? "so its trade starts at 00:00 London" : `at the next open, ${m === "NSE" ? "09:15" : "09:00"} IST`), `${m}: a daily start says when its trade begins`);
+  await shot(`${m.toLowerCase()}-indicator-daily`);
+}
 // Fibonacci pullback (25 Dec, TODO FB-1 to FB-3): its zone, a target measured from its move, and a target that lost its move
 async function buildPullback() {
   await page.goto(`${base}/admin/system/strategy-builder`);

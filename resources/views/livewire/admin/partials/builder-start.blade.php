@@ -155,16 +155,19 @@
                     <span>When a</span>{!! $tfBox !!}<span>candle</span>{!! $condBox !!}<span>the</span>{!! $lineBox !!}<span>of the last</span>{!! $num('period', 'Candles', 2) !!}<span>candles</span>
                 @endif
             </div>
+            @include('livewire.admin.partials.builder-clock', ['field' => 'f-ir-setup-0-params-'])
             <p class="tg-st-story tg-st-said" data-said><b>Start the trade</b> when {{ $plainStart }}.{{ in_array($cond, ['above', 'below'], true) && (int) ($ir['max_trades_per_day'] ?? 1) === 1 ? ' With 1 trade a day, that is the first such close each day.' : '' }}</p>
             <ul class="tg-st-means">
                 @foreach ($cs as $v => $c)<li @if ($v === $cond) class="on" @endif><b>{{ $c['label'] }}</b>: {{ $c['means'] }}</li>@endforeach
             </ul>
+            @foreach ($startNotes as $note)<p class="tg-st-help" data-note>{{ $note }}</p>@endforeach
         @elseif ($startIs === 'indicator')
             @php $st = $ir['setup'][0]; $def = $blocks[$st['block']]; @endphp
             <div class="tg-st-line">
                 <label class="sr-only" for="st-ind">Indicator</label>
                 <select id="st-ind" class="tg-st-pill" x-on:change="$wire.startKind($event.target.value)">
                     <option value="ema" @selected($st['block'] === 'ema')>EMA</option>
+                    <option value="ema_cross" @selected($st['block'] === 'ema_cross')>EMA crosses EMA</option>
                     <option value="rsi" @selected($st['block'] === 'rsi')>RSI</option>
                     @foreach ($SB::LIBRARY_STARTS as $lb)<option value="{{ $lb }}" @selected($st['block'] === $lb)>{{ $blocks[$lb]['label'] }}</option>@endforeach
                 </select>
@@ -175,7 +178,12 @@
                         <span>{{ $part['text'] }}</span>
                     @endif
                 @endforeach
+                @if ($st['block'] === 'bands_break')
+                    <label class="tg-st-pill"><input type="checkbox" wire:model.live="ir.setup.0.params.fade" class="tg-check"> trade against the move (fade it)</label>
+                @endif
             </div>
+            @include('livewire.admin.partials.builder-clock', ['field' => 'f-ir-setup-0-params-'])
+            @foreach ($startNotes as $note)<p class="tg-st-help" data-note>{{ $note }}</p>@endforeach
         @elseif ($startIs === 'custom')
             <div class="tg-st-line">
                 <span>Your {{ count($ir['setup']) }} steps: {{ \Illuminate\Support\Str::after($story['start'], 'Start when ') }} You can change them on the next page.</span>

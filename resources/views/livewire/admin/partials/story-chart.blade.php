@@ -3,7 +3,7 @@
 <div wire:ignore data-builder-chart class="space-y-2">
     <div class="flex flex-wrap items-center gap-2">
         <span class="tg-bseg" id="lab-tfs" role="group" aria-label="Timeframe">
-            @foreach (['1M', '3M', '5M', '15M', '1H', '4H'] as $tf)<button type="button" data-tf="{{ $tf }}">{{ $tf }}</button>@endforeach
+            @foreach (['1M', '3M', '5M', '15M', '30M', '1H', '4H', '1D'] as $tf)<button type="button" data-tf="{{ $tf }}">{{ $tf }}</button>@endforeach
         </span>
         <span class="tg-bseg"><button type="button" id="play" class="pri">▶ Play</button><button type="button" id="speed" value="4" aria-label="Play speed">1×</button></span>
     </div>

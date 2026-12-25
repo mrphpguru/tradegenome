@@ -1,6 +1,6 @@
 ---
 name: start-step-audit
-description: "25 Dec 2026: owner wants the builder's Start step properly tested, one kind at a time (At a time, Indicator, Price action); what At a time got wrong"
+description: "25 Dec 2026: owner wants the builder's Start step properly tested, one kind at a time (At a time, Indicator, Price action); what At a time and Indicator got wrong"
 metadata:
   type: project
 ---
@@ -8,4 +8,6 @@ Owner 25 Dec 2026: "Step 1 need to do proper testing, all points: At a time, Ind
 
 **Why:** the clock start passed its tests, which only used 24-hour gold candles, and was still wrong on NSE and MCX: no trade at the open, an ATR stop on 1M candles at 09:20 / 09:05, Mondays dropped.
 
-**How to apply:** test every start against an independent count on real candles, on session-hours candles too (09:15–15:30 and 09:00–23:30), on Mondays, with minutes missing, at the open and over a clock change; compare the stop size as well as the entry. A choice that can never trade is said on the card at once, with a one-tap fix. Linked: [[feedback-test-like-the-owner]].
+**Indicator (rule engine 9):** the same blind spot: NSE 30M / 1H / 4H candles were counted from midnight instead of 09:15, daily starts never traded, EMA starts found one trade a day. Candles come from one place, `ir_eval.grid(…, hours)`: India from the day's open, crypto from 00:00 UTC, a crypto day from 18:00 New York. Never build a candle grid anywhere else.
+
+**How to apply:** test every start against an independent count on real candles, on session-hours candles too (09:15–15:30 and 09:00–23:30), on Mondays, with minutes missing, at the open and over a clock change; compare the stop size as well as the entry. A choice that can never trade is said on the card at once, with a one-tap fix. Compare every timeframe, not only 15M, and rules with several trades a day. Linked: [[feedback-test-like-the-owner]].
