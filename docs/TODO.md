@@ -1220,3 +1220,6 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - NIFTY 09:15 and crude 09:00 both skip Sun 8 Nov: the Diwali Muhurat session, 14:20–15:30, has no 09:15 or 09:00 minute (config/sessions.json).
   - Crude also skips Tue 10 Nov and Tue 24 Nov: the MCX data starts at 17:00, an evening-only exchange-holiday session, and NSE has no minutes on those days.
   - None of the missing days is due to warm-up or a trade still open.
+- 2026-12-25 (T40 deploy thread) b76849ce (Indicator start, engine 9) is HELD and not deployed. The old-vs-new full compare against b40a12bd (60 days, entry/stop/exit/net) shows 24 of 45 saved rules move.
+  - No builder rule is on paper: the newest stage of every version is "paused".
+  - Some moves fall outside the listed reasons: EMA / EMA-cross starts with at most 1 trade a day on gold, natgas and silver (v42, 44, 45, 48, 34, 35, 37–41, 43, 49–51). Those were sent to the coordinator for a decision before deploying.
