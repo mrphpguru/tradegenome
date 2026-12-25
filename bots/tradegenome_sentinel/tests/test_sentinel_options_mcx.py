@@ -397,43 +397,114 @@ def test_a_trade_followed_on_its_legs_strikes_alone_gives_the_same_prices_legs_a
     assert again == position.run(pos, {**trade, "entry_ms": ms(12, 5)}, Whole(ChainDb(spot), "CRUDEOIL"), path=True)
 
 
+class _Contracts:
+    """A stand-in MySQL for options/series: the December and January natural gas futures, and (when given) the January
+    future's 1-minute close."""
+
+    def __init__(self, jan_close=None):
+        self.jan_close, self.sql = jan_close, []
+
+    def cursor(self):
+        db = self
+
+        class C:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def execute(self, sql, args=()):
+                db.sql.append(sql)
+                self.rows = ([(71, "MCX:NATURALGAS:FUT:20261228"), (72, "MCX:NATURALGAS:FUT:20270127")] if "FROM instruments" in sql
+                             else [(db.jan_close,)] if "FROM instrument_bars" in sql and args[0] == 72 and db.jan_close else [])
+
+            def fetchall(self):
+                return self.rows
+
+            def fetchone(self):
+                return self.rows[0] if self.rows else None
+        return C()
+
+
 class Gas(Crude):
-    """A natural gas chain (strikes every 5) at a future of 320 with a smile, plus one stale far strike whose call and put
-    both show 0.05: put-call parity read there says the forward is ~200 (the T40 natgas picture of 25 Dec 2026)."""
+    """The T40 natural gas picture of 25 Dec 2026: the stored future is the DECEMBER future (319.7), the January options
+    on the chain are priced on the January future (291.6, put-call parity), strikes every 5 with a smile."""
+
+    def __init__(self, front=319.7, jan=291.6, jan_close=None):
+        super().__init__(lambda t: jan)
+        self.front, self.conn = front, _Contracts(jan_close)
 
     def snapshot(self, at, expiry):
         t = at - at % MIN
         s = self.spot(t)
         yrs = max(history.expiry_ms(expiry, "mcx") - t, MIN) / (365 * 86_400_000)
         chain = {}
-        for k in range(230, 415, 5):
+        for k in range(200, 445, 5):
             q = {}
             for kind in ("CE", "PE"):
                 v = 0.55 + 1.2 * abs(math.log(k / s))
                 px = max(pricing.b76(s, k, yrs, v, kind == "CE"), 0.1)
                 q[kind] = {"ltp": px, "bid": max(0.05, px - 0.15), "ask": px + 0.15}
             chain[float(k)] = q
-        chain[200.0] = {"CE": {"ltp": 0.05, "bid": 0.05, "ask": 0.05}, "PE": {"ltp": 0.05, "bid": 0.05, "ask": 0.05}}
-        return history.Snap(ms=t, chain=chain, future=s, source="fake")
+        return history.Snap(ms=t, chain=chain, future=self.front, source="fake")
 
 
-def test_the_natgas_payoff_shows_every_strike_and_today_starts_near_zero_on_both_signals():
+def test_the_natgas_page_is_drawn_on_the_future_its_options_settle_on():
     """Owner 25 Dec 2026 ("How the payoff graph is coming totally wrong", MCX natural gas): buy the ATM option, sell the
-    call 12 strikes up and the put 12 strikes down. The picture must reach both sold strikes, and the Today line at
-    today's price must be about ₹0 (only the bid / ask spread), not +₹13,000."""
+    call 12 strikes up and the put 12 strikes down. The January options settle on the January future (291.6), not on
+    the December future the capture stores (319.7): ATM, the strikes, each leg's volatility and the picture's centre use
+    291.6 (the parity forward when no January bar is stored; the January bar when there is one), the picture reaches
+    both sold strikes, and the Today line at that price is about ₹0 (only the bid / ask spread)."""
     from bots.tradegenome_sentinel.publiclab import builder
     legs = [{"side": "buy", "kind": "signal", "strike": {"rule": "atm", "n": 0}, "expiry": {"rule": "month", "n": 0}, "lots": 1},
             {"side": "sell", "kind": "CE", "strike": {"rule": "atm", "n": 12}, "expiry": {"rule": "month", "n": 0}, "lots": 1},
             {"side": "sell", "kind": "PE", "strike": {"rule": "atm", "n": -12}, "expiry": {"rule": "month", "n": 0}, "lots": 1}]
     ir = {"market": "mcx_natgas", "position": {"instrument": "options", "underlying": "mcx_natgas", "legs": legs}}
-    out = builder.legs(ir, now_ms=ms(18, 0), chain=Gas(lambda t: 320.0))
-    assert out["ok"] and out["spot"] == 320.0 and out["step"] == 5
-    for side in ("up", "down"):
-        L = out[side]
-        assert sorted(lg["strike"] for lg in L if lg["side"] == "sell") == [260.0, 380.0]
-        assert all(lg["iv"] and 0.3 < lg["iv"] < 1.5 for lg in L)
-        days = max(lg["days"] for lg in L)
-        p = pricing.payoff(L, out["spot"], days)
-        assert p["xs"][0] <= 260 * 0.98 and p["xs"][-1] >= 380 * 1.02  # both sold strikes and room past them
-        spread = sum(0.15 * lg["qty"] for lg in L)
-        assert abs(pricing.position_pnl(L, out["spot"], days)) <= spread + 1, (side, pricing.position_pnl(L, out["spot"], days))
+    for src, want, words in ((Gas(), 291.6, "forward"), (Gas(jan_close=291.4), 291.4, "Jan future")):
+        out = builder.legs(ir, now_ms=ms(18, 0), chain=src)
+        assert out["ok"] and abs(out["spot"] - want) < 0.05 and out["spot_from"] == words and out["step"] == 5, out.get("spot")
+        assert out["atm"] == 290.0 and out["future"] == 319.7
+        for side in ("up", "down"):
+            L = out[side]
+            assert [lg["strike"] for lg in L] == [290.0, 350.0, 230.0]
+            assert all(lg["atm_from"] == "expiry_future" and lg["iv"] and 0.3 < lg["iv"] < 1.5 for lg in L)
+            days = max(lg["days"] for lg in L)
+            p = pricing.payoff(L, out["spot"], days)
+            assert p["xs"][0] <= 230 * 0.98 and p["xs"][-1] >= 350 * 1.02
+            spread = sum(0.15 * lg["qty"] for lg in L)
+            assert abs(pricing.position_pnl(L, out["spot"], days)) <= spread * 1.1, (side, pricing.position_pnl(L, out["spot"], days))
+        assert all(abs(c["atm"] - 290.0) < 1 for c in out["chains"])
+
+
+def test_backtests_and_paper_keep_the_front_future_until_the_owner_says_yes():
+    """The same chain through options/position (backtests, paper): ATM stays on the stored front future (320) until
+    config/option_underlyings.json › atm_from moves to expiry_future (owner's decision, 25 Dec 2026)."""
+    from bots.tradegenome_sentinel.options import position
+    pos = {"instrument": "options", "underlying": "mcx_natgas",
+           "legs": [{"side": "buy", "kind": "CE", "strike": {"rule": "atm", "n": 0}, "expiry": {"rule": "month", "n": 0}, "lots": 1}]}
+    got, _ = position.open_legs(pos, ms(18, 0), 1, Gas())
+    assert got[0]["strike"] == 320.0 and got[0]["atm_from"] == "future"
+    got, _ = position.open_legs(pos, ms(18, 0), 1, Gas(), ref="expiry_future")
+    assert got[0]["strike"] == 290.0
+
+
+def test_atm_ref_diff_lists_the_rules_and_paper_trades_that_would_open_other_strikes(tmp_path, monkeypatch):
+    """strategies/atm_ref_diff (read-only, for the owner's decision): a saved natgas rule whose trade opened on the
+    front future's ATM (320) would open 290 on the January future; its paper trade is listed the same way."""
+    import json as _json
+    from bots.tradegenome_sentinel.strategies import atm_ref_diff, ir_eval
+    pos = {"instrument": "options", "underlying": "mcx_natgas",
+           "legs": [{"side": "buy", "kind": "CE", "strike": {"rule": "atm", "n": 0}, "expiry": {"rule": "month", "n": 0}, "lots": 1}]}
+    ir = {"market": "mcx_natgas", "name": "Gas test", "position": pos}
+    (tmp_path / "gas.v9.json").write_text(_json.dumps({"version_id": 9, "ir": ir}), encoding="utf-8")
+    trade = {"entry_ms": ms(18, 0), "exit_ms": ms(18, 30), "side": "long", "status": "win", "entry": 320, "exit": 321}
+    monkeypatch.setattr(ir_eval, "past_ir", lambda *a, **k: {"setups": [trade]})
+    rows = atm_ref_diff.rules(minutes_of=lambda *a: {}, folder=tmp_path, chain_of=lambda ir: Gas(), now_ms=ms(23, 0), days=5)
+    assert rows[0]["trades"] == 1 and rows[0]["moved"] == 1 and rows[0]["examples"][0]["now"] == [320.0] and rows[0]["examples"][0]["expiry"] == [290.0]
+    paper = tmp_path / "paper"
+    paper.mkdir()
+    (paper / "v9__mcx_natgas.json").write_text(_json.dumps({"unit": "inr", "trades": [trade]}), encoding="utf-8")
+    got = atm_ref_diff.paper(folder=paper, exports_folder=tmp_path, chain_of=lambda ir: Gas())
+    assert got == [{"file": "v9__mcx_natgas.json", "entry_ms": trade["entry_ms"], "side": "long", "net_inr": None,
+                    "now": [320.0], "expiry": [290.0], "moved": True}]

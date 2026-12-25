@@ -44,14 +44,56 @@ def _years(ms: int, expiry: date, venue: str = "nse") -> float:
     return max(history.expiry_ms(expiry, venue) - ms, 60_000) / YEAR_MS
 
 
-def _atm_price(und: dict, snap: history.Snap, t: float) -> float | None:
-    if und.get("atm_from") == "future" and snap.future:
+def expiry_price(und: dict, snap: history.Snap, expiry: date, t: float, src=None) -> tuple[float | None, str]:
+    """The price an expiry's options are priced against (owner 25 Dec 2026, MCX natgas: the stored future_ref is the
+    FRONT future, but the January options settle on the January future): (price, "future" | "<Mon> future" |
+    "forward"). The capture's own future when it is the contract these options settle on (options/series.settles_on);
+    else that contract's own 1-minute close; else the chain's put-call parity forward. An underlying with no
+    future_prefix (NSE) keeps the capture's future."""
+    from bots.tradegenome_sentinel.options import series
+    conn = getattr(src, "conn", None)
+    prefix = und.get("future_prefix")
+    if not prefix:
+        return (snap.future, "future") if snap.future else (pricing.forward(snap.chain, t), "forward")
+    cons = None
+    if conn is not None:
+        cache = src.__dict__.setdefault("_contracts", {}) if hasattr(src, "__dict__") else {}
+        cons = cache.get(prefix)
+        if cons is None:
+            try:
+                cons = cache[prefix] = series.contracts(conn, prefix)
+            except Exception:  # noqa: BLE001 — a chain source with no instruments table: the parity forward
+                cons = cache[prefix] = []
+    want = series.settles_on(cons or [], expiry)
+    if want is not None:
+        if snap.future and series.front_on(cons, history.ist_day(snap.ms)) == want:
+            return snap.future, "future"
+        px = series.price_at(conn, want[0], snap.ms)
+        if px:
+            return px, f"{want[1]:%b} future"
+    fwd = pricing.forward(snap.chain, t)
+    if fwd:
+        return fwd, "forward"
+    return (snap.future, "future") if snap.future and not cons else (None, "")
+
+
+def _atm_price(und: dict, snap: history.Snap, t: float, expiry: date | None = None, src=None, ref: str | None = None) -> float | None:
+    """The ATM reference of a leg. ref (else the underlying's atm_from in config/option_underlyings.json): "future" =
+    the capture's front future (backtests and paper today), "expiry_future" = the price of the future this expiry
+    settles on (expiry_price; the builder page from 25 Dec 2026), anything else = the parity forward."""
+    how = ref or und.get("atm_from")
+    if how == "expiry_future" and expiry is not None:
+        px, _ = expiry_price(und, snap, expiry, t, src)
+        if px:
+            return px
+    if how == "future" and snap.future:
         return snap.future
     return pricing.forward(snap.chain, t) or snap.future
 
 
-def open_legs(position: dict, t_ms: int, sg: int, src, lot: int | None = None) -> tuple[list[dict] | None, str]:
-    """The position's legs opened at t_ms for a signal of side sg (1 up / -1 down), or (None, why)."""
+def open_legs(position: dict, t_ms: int, sg: int, src, lot: int | None = None, ref: str | None = None) -> tuple[list[dict] | None, str]:
+    """The position's legs opened at t_ms for a signal of side sg (1 up / -1 down), or (None, why). ref: the ATM
+    reference (_atm_price); None = the underlying's own atm_from."""
     und = catalog.underlying(position.get("underlying") or "")
     if und is None:
         return None, f"unknown underlying {position.get('underlying')!r}"
@@ -77,7 +119,7 @@ def open_legs(position: dict, t_ms: int, sg: int, src, lot: int | None = None) -
                 return None, f"leg {i + 1}: no future price at that moment"
             px, how, k, iv = snap.future, "future", None, None
         else:
-            atm_px = _atm_price(und, snap, t)
+            atm_px = _atm_price(und, snap, t, exp, src, ref)
             if atm_px is None:
                 return None, f"leg {i + 1}: no underlying price at that moment"
             k = strikes.resolve(lg.get("strike") or {}, snap.chain, atm_px, catalog.step(und, snap.chain, atm_px), t, kind,
@@ -95,10 +137,17 @@ def open_legs(position: dict, t_ms: int, sg: int, src, lot: int | None = None) -
         kinds.append(kind)
         legs.append({"n": i + 1, "side": side, "kind": kind, "strike": k, "expiry": exp.isoformat(), "lots": int(lg.get("lots", 1)),
                      "qty": qty, "entry": round(px, 2), "entry_fill": how, "entry_ms": snap.ms, "iv": iv,
-                     **({"atm_ref": round(atm_px, 2), "atm_from": "future" if und.get("atm_from") == "future" and snap.future else "forward"} if kind != "FUT" else {})})
+                     **({"atm_ref": round(atm_px, 2), "atm_from": _ref_name(und, snap, ref)} if kind != "FUT" else {})})
     if not legs:
         return None, "no legs"
     return legs, ""
+
+
+def _ref_name(und: dict, snap: history.Snap, ref: str | None) -> str:
+    how = ref or und.get("atm_from")
+    if how == "expiry_future":
+        return "expiry_future"
+    return "future" if how == "future" and snap.future else "forward"
 
 
 def _quote_close(lg: dict, ms: int, src, und: str) -> tuple[float | None, str, int | None]:
@@ -181,20 +230,22 @@ def _leg_stop_hit(lg: dict, px: float, pct: float) -> str | None:
     return None
 
 
-def run(position: dict, trade: dict, src, broker: str | None = None, lot: int | None = None, path: bool = False) -> dict:
+def run(position: dict, trade: dict, src, broker: str | None = None, lot: int | None = None, path: bool = False,
+        ref: str | None = None) -> dict:
     """See _run. A chain's focus (only the legs' strikes, history.Chain.focus) lives for this one trade: it is dropped
     before (the next trade picks its strikes on the whole chain) and after."""
     drop = getattr(src, "unfocus", None)
     if drop:
         drop()
     try:
-        return _run(position, trade, src, broker, lot, path)
+        return _run(position, trade, src, broker, lot, path, ref)
     finally:
         if drop:
             drop()
 
 
-def _run(position: dict, trade: dict, src, broker: str | None = None, lot: int | None = None, path: bool = False) -> dict:
+def _run(position: dict, trade: dict, src, broker: str | None = None, lot: int | None = None, path: bool = False,
+         ref: str | None = None) -> dict:
     """One chart trade priced as the position: {"opened": bool, "why", "legs", "gross_inr", "charges_inr", "net_inr",
     "premium_inr", "max_profit_inr", "max_loss_inr", "exit_kind", "exit_ms", "status"}. An open paper trade (no exit
     yet) is valued at its newest capture and marked "open".
@@ -211,7 +262,7 @@ def _run(position: dict, trade: dict, src, broker: str | None = None, lot: int |
     uid = und.get("id", "default")
     sg = 1 if trade.get("side") == "long" else -1
     t_in = int(trade["entry_ms"])
-    legs, why = open_legs(position, t_in, sg, src, lot)
+    legs, why = open_legs(position, t_in, sg, src, lot, ref)
     if legs is None:
         return {"opened": False, "why": why}
     prem = premium(legs)

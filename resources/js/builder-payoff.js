@@ -128,7 +128,8 @@ function render() {
     }
     t.appendChild(tb);
     const when = new Date(d.at_ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
-    h.querySelector('[data-pay-asof]').textContent = `${d.underlying} ${num(d.spot, 1)} · prices stored ${when} IST · lot ${d.lot_words ? `${d.size_name} (${d.lot_words})` : d.lot}. A look at today's prices, not a test.`;
+    const from = d.spot_from === 'forward' ? ' (from these options\' prices)' : d.spot_from && d.spot_from !== 'future' ? ` (${d.spot_from}, the one these options settle on)` : '';
+    h.querySelector('[data-pay-asof]').textContent = `${d.underlying} ${num(d.spot, 1)}${from} · prices stored ${when} IST · lot ${d.lot_words ? `${d.size_name} (${d.lot_words})` : d.lot}. A look at today's prices, not a test.`;
     strip(d, legs);
     const side = h.querySelector('[data-pay-side]');
     side.hidden = !d.down;

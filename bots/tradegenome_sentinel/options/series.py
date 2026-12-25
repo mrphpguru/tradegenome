@@ -71,3 +71,26 @@ def front_at(conn, und: dict, ms: int) -> tuple[int, date] | None:
         if a <= ms < b:
             return iid, exp
     return None
+
+
+def settles_on(cons: list[tuple[int, date]], expiry: date) -> tuple[int, date] | None:
+    """The future an option of `expiry` settles on: the first contract expiring on or after it (MCX options on futures
+    expire a few days before their own future, owner 25 Dec 2026: the January natural gas options were read against
+    the December future, 28 points away)."""
+    return next((c for c in cons if c[1] >= expiry), None)
+
+
+def front_on(cons: list[tuple[int, date]], day: date) -> tuple[int, date] | None:
+    """The contract a chain capture's future_ref is on that IST day: the nearest one not yet expired (Laravel
+    AbstractChainCaptureProvider::frontFuture, expiry_date >= today)."""
+    return next((c for c in cons if c[1] >= day), None)
+
+
+def price_at(conn, iid: int, ms: int, stale_ms: int = 10 * 60_000) -> float | None:
+    """The contract's last 1-minute close at or before ms, at most stale_ms old (instrument_bars, the canonical series)."""
+    from bots.tradegenome_sentinel.store import instrument_bars
+    with conn.cursor() as c:
+        c.execute("SELECT close FROM instrument_bars WHERE instrument_id=%s AND granularity='m1' AND ts_utc <= %s AND ts_utc >= %s "
+                  "ORDER BY ts_utc DESC LIMIT 1", (iid, instrument_bars._dt(ms), instrument_bars._dt(ms - stale_ms)))
+        row = c.fetchone()
+    return float(row[0]) if row and row[0] is not None else None
