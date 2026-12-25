@@ -993,42 +993,48 @@ class StrategyBuilder extends Component
     }
 
     /**
-     * Candles a session's first hour can be broken on: up to an hour (a session is too short for bigger ones), and only those with a
+     * Candles a session's first hour (or the whole session, 'range') can be broken on: up to an hour (a session is too short for bigger ones), and only those with a
      * new candle where the first hour ends (New York's 10:30 falls inside a 1-hour candle; India's candles are counted from the open).
      *
      * @return list<string>
      */
-    public static function sessionTfs(array $session): array
+    public static function sessionTfs(array $session, string $when = 'break'): array
     {
-        $minute = $session['tz'] === 'Asia/Kolkata' ? $session['minutes'] : (int) substr($session['ib_end'], 3);
+        $minute = $session['tz'] === 'Asia/Kolkata' ? $session['minutes'] : (int) substr($session[$when === 'range' ? 'close' : 'ib_end'], 3);
 
         return array_keys(array_filter(['1m' => 1, '3m' => 3, '5m' => 5, '15m' => 15, '30m' => 30, '1h' => 60], fn ($m) => $minute % $m === 0));
     }
 
     /**
-     * Start by session: at its open, when its first hour (IB) is over, or when price closes past that hour's high or low. The
-     * engine's own pieces: a moment of the session, or the Level start on the library's IB level inside the session.
+     * Start by session: at its open, when its first hour (IB) or the whole session is over, or when price closes past that hour's
+     * or the ended session's high or low (SessionCatalog::sessionWhens). The engine's own pieces: a moment of the session or its
+     * end, or the Level start on the library's level inside the session or after it.
      */
     public function startSession(string $id = '', string $when = 'after'): void
     {
         $all = SessionCatalog::sessionStarts($this->ir['market'] ?? null);
-        $s = collect($all)->firstWhere('id', $id) ?? $all[0] ?? null;
-        if ($s === null || ! in_array($when, ['open', 'after', 'break'], true)) {
+        $s = collect($all)->firstWhere('id', $id) ?? collect($all)->whereNotNull('ib')->first();
+        if ($s === null || ! in_array($when, ['open', 'after', 'break', 'over', 'range'], true)) {
             return;
         }
+        $can = SessionCatalog::sessionWhens($s);  // another session may not have this start: the nearest one it has
+        $when = collect([$when, ['range' => 'break', 'break' => 'range'][$when] ?? 'after', 'after', 'open'])->first(fn ($x) => in_array($x, $can, true));
+        $ended = in_array($when, ['over', 'range'], true);
+        $window = ['session' => $s['id']] + ($ended ? ['part' => 'after'] : []);
+        $breaks = ['break', 'range'];
         $was = self::sessionOf($this->ir);
-        if ($when === 'break') {
-            $tf = $was !== null && $was['when'] === 'break' ? $this->ir['setup'][0]['params']['tf'] : $this->ir['tf'] ?? '15m';
+        if (in_array($when, $breaks, true)) {
+            $tf = $was !== null && in_array($was['when'], $breaks, true) ? $this->ir['setup'][0]['params']['tf'] : $this->ir['tf'] ?? '15m';
             $this->startKind('level');
-            $this->ir['setup'][0]['params'] = ['what' => 'break', 'items' => ['session:'.$s['ib']], 'confirm' => 'first',
-                'tf' => in_array($tf, self::sessionTfs($s), true) ? $tf : '15m'] + $this->ir['setup'][0]['params'];
-            $this->ir['setup'][0]['window'] = ['session' => $s['id']];
-            if (! self::isCrypto($this->ir) && ($was['when'] ?? null) !== 'break' && ($this->ir['ways'] ?? []) === []) {
+            $this->ir['setup'][0]['params'] = ['what' => 'break', 'items' => ['session:'.($ended ? $s['id'] : $s['ib'])], 'confirm' => 'first',
+                'tf' => in_array($tf, self::sessionTfs($s, $when), true) ? $tf : '15m'] + $this->ir['setup'][0]['params'];
+            $this->ir['setup'][0]['window'] = $window;
+            if (! self::isCrypto($this->ir) && ! in_array($was['when'] ?? null, $breaks, true) && ($this->ir['ways'] ?? []) === []) {
                 $this->ir['side'] = 'both';  // buy or sell was picked for a moment without a direction; the break has its own
             }
         } else {
             $this->startKind('time');
-            $this->ir['setup'][0]['window'] = ['session' => $s['id']];
+            $this->ir['setup'][0]['window'] = $window;
             $this->ir['setup'][0]['params']['after_min'] = $when === 'after' ? $s['minutes'] : 0;
         }
         if (array_diff($this->ir['days'] ?? [], ['mon', 'tue', 'wed', 'thu', 'fri']) !== []) {  // no session opens on a weekend

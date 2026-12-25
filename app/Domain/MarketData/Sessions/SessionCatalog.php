@@ -204,51 +204,101 @@ final class SessionCatalog
     }
 
     /**
-     * The sessions a trade can start by (owner 25 Dec 2026: "start a trade at Tokyo after IB"): every initial balance of the market's
-     * set, with the session it opens. Clock times are the session's own city's, so they never move.
+     * The sessions a trade can start by (owner 25 Dec 2026: "are you using our global session"): every named window of the market's
+     * set, by itself, under its catalog name. ib = its initial balance's id (null for a part of the day), first = it is longer than
+     * its first hour, shut = the market closes when it ends. Clock times are the session's own city's, so they never move; a
+     * window that ends in another city has its own close_tz.
      *
-     * @return list<array{id: string, ib: string, name: string, tz: string, minutes: int, open: string, ib_end: string, close: string}>
+     * @return list<array{id: string, name: string, ib: string|null, tz: string, minutes: int, open: string, ib_end: string, close: string, close_tz: string, first: bool, shut: bool}>
      */
     public static function sessionStarts(?string $market = null): array
     {
+        $anchors = self::catalog()['named']['anchors'];
+        $all = self::namedWindows($market);
         $out = [];
-        foreach (self::namedWindows($market) as $w) {
-            if (! isset($w['of'])) {
-                continue;
+        foreach ($all as $w) {
+            if (isset($w['minutes'])) {
+                continue;  // an initial balance belongs to the session it opens
             }
-            $tz = self::catalog()['named']['anchors'][$w['from']]['tz'];
-            $all = self::clock(['session' => $w['of']], $tz);
-            $ib = self::clock(['session' => $w['id']], $tz);
-            if ($all !== null && $ib !== null) {
-                $out[] = ['id' => $w['of'], 'ib' => $w['id'], 'name' => $w['pick'], 'tz' => $tz, 'minutes' => (int) $w['minutes'],
-                    'open' => $all['from'], 'ib_end' => $ib['to'], 'close' => $all['to']];
+            [$from, $to] = isset($w['world'])
+                ? [['at' => $w['start'], 'tz' => $w['tz']], ['at' => $w['end'], 'tz' => $w['tz']]]
+                : [$anchors[$w['from']], $anchors[$w['to']]];
+            $dayEnd = $anchors[self::namedWindow(self::dayWindow($w['sets'][0]))['to']];
+            $r = self::resolve($w['id'], self::nextDayWith($w['id'], $from['tz']), $from['tz']);
+            $ib = null;
+            foreach ($all as $x) {
+                $ib ??= ($x['of'] ?? null) === $w['id'] ? $x : null;
             }
+            $minutes = (int) ($ib['minutes'] ?? 60);
+            $out[] = ['id' => $w['id'], 'name' => $w['name'], 'ib' => $ib['id'] ?? null, 'tz' => $from['tz'], 'minutes' => $minutes, 'open' => $from['at'],
+                'ib_end' => (new DateTimeImmutable('2026-01-15 '.$from['at'], new DateTimeZone('UTC')))->modify("+{$minutes} minutes")->format('H:i'),
+                'close' => $to['at'] === 'mcx_close' ? self::mcxClose(new DateTimeImmutable) : $to['at'], 'close_tz' => $to['tz'],
+                'first' => $r !== null && $r[1] - $r[0] > $minutes * 60000, 'shut' => $to['at'] === $dayEnd['at'] && $to['tz'] === $dayEnd['tz']];
         }
 
         return $out;
     }
 
+    /** The window that is a session set's trading day (config/levels.json day_window, the engine's own choice). */
+    private static function dayWindow(string $set): string
+    {
+        static $days = null;
+        $days ??= json_decode((string) file_get_contents(dirname(__DIR__, 4).'/config/levels.json'), true, 512, JSON_THROW_ON_ERROR)['kinds']['prev_day']['day_window'];
+
+        return $days[$set] ?? $days['world'];
+    }
+
     /**
-     * What a one-step rule's start says as a session start: which session, and 'open', 'after' (its initial balance is over) or
-     * 'break' (a close past the initial balance's high or low). Null when it is another kind of start.
+     * What a session offers as its start: 'open', 'after' (its first hour is over), 'break' (a close past its initial balance's high
+     * or low), 'over' (it ended) and 'range' (it ended, then a close past its own high or low until the trading day ends).
+     *
+     * @return list<string>
+     */
+    public static function sessionWhens(array $session): array
+    {
+        return array_keys(array_filter(['open' => true, 'after' => $session['first'], 'break' => $session['ib'] !== null,
+            'over' => ! $session['shut'], 'range' => ! $session['shut']]));
+    }
+
+    /**
+     * What a one-step rule's start says as a session start: which session, and one of sessionWhens(). Null when it is another kind
+     * of start.
      *
      * @return array{session: array<string, mixed>, when: string}|null
      */
     public static function sessionStart(array $step): ?array
     {
         $w = $step['window'] ?? [];
-        $s = collect(self::sessionStarts())->firstWhere('id', $w['session'] ?? '');
+        $s = null;
+        foreach (isset($w['session']) ? self::sessionStarts() : [] as $x) {
+            $s ??= $x['id'] === $w['session'] ? $x : null;
+        }
         if ($s === null) {
             return null;
         }
         $p = $step['params'] ?? [];
+        $ended = ($w['part'] ?? null) === 'after';
+        $break = ($step['block'] ?? null) === 'level' && ($p['what'] ?? 'break') === 'break';
         $when = match (true) {
-            ($step['block'] ?? null) === 'at_time' => [0 => 'open', $s['minutes'] => 'after'][(int) ($p['after_min'] ?? 0)] ?? null,
-            ($step['block'] ?? null) === 'level' && ($p['what'] ?? 'break') === 'break' && ($p['items'] ?? []) === ['session:'.$s['ib']] => 'break',
+            ($step['block'] ?? null) === 'at_time' => ($ended ? [0 => 'over'] : [0 => 'open', $s['minutes'] => 'after'])[(int) ($p['after_min'] ?? 0)] ?? null,
+            $break && $ended && ($p['items'] ?? []) === ['session:'.$s['id']] => 'range',
+            $break && ! $ended && $s['ib'] !== null && ($p['items'] ?? []) === ['session:'.$s['ib']] => 'break',
             default => null,
         };
 
         return $when === null ? null : ['session' => $s, 'when' => $when];
+    }
+
+    /** A session's name inside a sentence: "the London session", "the London Kill Zone", "the NSE trading day". */
+    public static function spoken(string $name): string
+    {
+        return 'the '.$name.(preg_match('/session|zone|range|day|overlap/i', $name) === 1 ? '' : ' session');
+    }
+
+    /** "Tokyo", "New York" or "IST" for a time zone. */
+    public static function city(string $tz): string
+    {
+        return $tz === 'Asia/Kolkata' ? 'IST' : str_replace('_', ' ', substr((string) strrchr('/'.$tz, '/'), 1));
     }
 
     /** "06:30 IST", or "14:30 IST in winter, 13:30 IST in summer" for a city that changes its clocks; a range with $to. */
@@ -360,6 +410,9 @@ final class SessionCatalog
             return null;
         }
         $f = fn (int $ms) => (new DateTimeImmutable('@'.intdiv($ms, 1000)))->setTimezone($z)->format('H:i');
+        if (($window['part'] ?? null) === 'after') {  // from its end to the end of the trading day
+            return ['from' => $f($r[1]), 'to' => self::clock(['session' => self::dayWindow(self::namedWindow((string) $window['session'])['sets'][0])], $tz)['to'] ?? $f($r[1])];
+        }
 
         return ['from' => $f($r[0]), 'to' => $f($r[1])];
     }
@@ -410,6 +463,9 @@ final class SessionCatalog
     public static function words(array $window, string $tz): string
     {
         $date = self::nextDayWith((string) $window['session'], $tz);
+        if (($window['part'] ?? null) === 'after' && ($c = self::clock($window, $tz)) !== null) {
+            return 'the rest of the day after '.self::spoken(self::namedWindow((string) $window['session'])['name'])." (now {$c['from']}–{$c['to']} ".self::city($tz).self::inIst($c['from'], $c['to'], $tz).')';
+        }
 
         return self::describe((string) $window['session'], $date, $tz, isset($window['minutes']) ? (int) $window['minutes'] : null);
     }
