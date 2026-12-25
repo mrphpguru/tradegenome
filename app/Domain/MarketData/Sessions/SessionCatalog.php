@@ -66,6 +66,23 @@ final class SessionCatalog
         return self::catalog()['market_sets'][strtolower((string) $market)] ?? 'world';
     }
 
+    /**
+     * The clock times an Indian market can trade between, for a time typed by hand: NSE 09:15–15:30, MCX 09:00–23:55 (its later,
+     * winter close). Null for a market that trades round the clock (CoinDCX).
+     *
+     * @return array{open: string, close: string, tz: string}|null
+     */
+    public static function clockHours(?string $market): ?array
+    {
+        $set = self::setOf($market);
+
+        return match ($set) {
+            'nse' => self::marketHours('nse'),
+            'mcx' => ['close' => self::catalog()['indian']['mcx']['close']['us_standard']] + self::marketHours('mcx'),
+            default => null,
+        };
+    }
+
     /** MCX non-agri close (HH:MM IST) on the instant's date: 23:30 while New York is on daylight saving, else 23:55. */
     public static function mcxClose(DateTimeImmutable $utc): string
     {

@@ -93,11 +93,13 @@
                 <label class="sr-only" for="st-days">Days</label>
                 <select id="st-days" class="tg-st-pill" x-on:change="$wire.setDays($event.target.value)">
                     <option value="weekdays" @selected($dayPreset === 'weekdays')>Mon–Fri</option>
-                    <option value="all" @selected($dayPreset === 'all')>Every day</option>
-                    @foreach ($days as $dn)<option value="{{ $dn }}" @selected($dayPreset === $dn)>{{ ucfirst($dn) }} only</option>@endforeach
+                    @php $shut = \App\Domain\MarketData\Sessions\SessionCatalog::clockHours($ir['market'] ?? null) !== null ? ['sat', 'sun'] : []; @endphp
+                    @if ($shut === [] || $dayPreset === 'all')<option value="all" @selected($dayPreset === 'all')>Every day</option>@endif
+                    @foreach (array_filter($days, fn ($dn) => ! in_array($dn, $shut, true) || $dayPreset === $dn) as $dn)<option value="{{ $dn }}" @selected($dayPreset === $dn)>{{ ucfirst($dn) }} only</option>@endforeach
                     @if ($dayPreset === 'custom')<option value="custom" selected>{{ implode(', ', array_map('ucfirst', $ir['days'])) }}</option>@endif
                 </select>
             </div>
+            @include('livewire.admin.partials.builder-clock', ['field' => 'st-time'])
             @if (! $fixed && ! $sided && ! $crypto)
                 {{-- a clock time has no up or down: the trade's side is chosen here (crypto: on its own step) --}}
                 <div class="tg-st-line">

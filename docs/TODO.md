@@ -1133,7 +1133,7 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
 - 24 Dec 2026: **ZN-5, zones side by side: no start holds up** on gold, silver, crude or natural gas (branch claude/project-thread-m5vk0h, research_zone_ways_2026-12-24). Silver, equal highs or lows, closes past was the one candidate (+22.42 R, 115 trades) and FAILED its sealed run (25 trades, -8.49 R). Silver's sealed months are now used for it; nothing tuned.
 - 24 Dec 2026: **Fibonacci, the last price action piece.** Pictures: /mnt/project-files/trend-lines/fibonacci/. Owner "Yes, build it" 25 Dec 11:22 IST.
   - FB-1 [x] library, `marks/zones.py` kind `fib`: the last move = from the far end of a leg that closed past the last swing to the next confirmed swing, at least 3 ATR long; zone = 38.2 to 50 %, 50 to 61.8 % (default) or 61.8 to 78.6 % of it given back; percentages as the charts' drawing tool; first comeback only.
-  - FB-2 [x] one more value of the `zone` setting + "The pullback gives back"; targets at the move's end, 127.2 % and 161.8 % of the move on the Exit step · FB-3 [x] story draws the move, the zone and the target · FB-4 [ ] side by side after costs, pre-registered.
+  - FB-2 [x] one more value of the `zone` setting + "The pullback gives back"; targets at the move's end, 127.2 % and 161.8 % of the move on the Exit step · FB-3 [x] story draws the move, the zone and the target · FB-4 [x] side by side after costs, pre-registered.
 - 2026-12-24 (T40 deploy thread) Zone ways study (ZN-5): worktree ~/work/tg-zone-ways on exp/zone-ways at f8d75015, with the work copy kept at 9ffa425b; results at ee2cf78c.
   - Cost: xau 274 s / 597 MB, xag 245 / 581, cl 171 / 418, natgas 174 / 420.
   - One CANDIDATE, xag equal_hl.break: 115 trades, +22.42 R, random 99.9, flip 99.3.
@@ -1159,3 +1159,28 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - NOTE: draft 62 (v61, "TEST E2E gold order block bounce 15m") is a mislabelled duplicate of the sr_zone rule (my script's order-block pick didn't apply). It is a test rule; delete it with the other TEST rules if wanted.
 - 24 Dec 2026: **OB-3, order blocks and supply / demand side by side: no start holds up** (branch claude/project-thread-m5vk0h, research_order_block_ways_2026-12-24). Crude, supply / demand, closes past was the one candidate (+22.29 R, 60 trades) and FAILED its sealed run (14 trades, -2.89 R). Crude's sealed months are now used for it; nothing tuned.
 - 25 Dec 2026: **Fibonacci pullback and its targets BUILT on every market (FB-1 to FB-3); T40 deploy requested.** All price action pieces are in the library now. `marks/zones.py` kind `fib` + `part`; target kinds `move_end`, `move_127`, `move_162` (only after a pullback that price touches or goes past, else said in plain words). The move's end is known 5 candles later: a comeback already over by then does not count. Left: FB-4 side by side (pre-registered on the project branch, T40 runs requested).
+- 2026-12-25 (T40 deploy thread) 2d9dd253 (Fibonacci pullback in the Zone card, move targets) deployed.
+  - Before: tests pass (586 Python, 20 Laravel); engine_diff --days 60 vs 1e716dfe shows all 44 saved rules unchanged.
+  - Deploy: npm build, caches, and builder + public-lab restarted; health is all ok. Alerts are NOT restarted yet, because an EMA5 crude short (short|1798137360000, from 25 Dec 00:06 IST) is open over the Christmas close.
+  - Live: the Fibonacci pullback card reads "gives back 50 to 61.8% of the last move up and a 15-minute candle closes back above that zone, to buy …". The Exit target list now has the end of the last move, 127.2 % and 161.8 %.
+- 2026-12-25 (T40 deploy thread) FB-4 Fibonacci ways study: 83d8ef10 on claude/project-thread-m5vk0h, results pushed there at 5175bbcd.
+  - How it ran: read-only through the live-env wrapper, script unchanged. Cost: xau 214 s / 590 MB, xag 207 / 574, cl 156 / 415, natgas 143 / 415.
+  - Result: NO candidate, so no sealed run.
+  - Closest: cl retest.2r, +14.18 R with random 99.7 and flip 96.8, failed only trades_60 (38 trades, so "too few", per the README).
+  - Every bounce start lost on gold and silver.
+- 25 Dec 2026: **FB-4, Fibonacci pullbacks side by side: no start holds up** on gold, silver, crude or natural gas, with any target (branch claude/project-thread-m5vk0h, research_fibonacci_ways_2026-12-25). No sealed run. Crude, comes back after a break (2 R): +14.18 R on 38 trades is too few to judge; only new data may look at it. 2d9dd253 is live on the T40 (builder, public-lab); alerts restarts once the EMA5 crude trade closes. The price action list (PA, LV, ST, CD, ZN, OB, FB) is complete; what comes next is the owner's choice.
+- 2026-12-25 (T40 deploy thread) Live gold Fibonacci pullback rule (bounce 50–61.8 %, 15M, defaults: stop 1.5 ATR, target 2R; draft 64, v63, run 57), run after FB-4 had closed.
+  - Result, full period 9 Jan – 24 Dec INCLUDING the sealed months, so not an unseen check: 68 trades, 29 % won, −₹6,522 after costs, ₹2,522 of fees. The run took 28 s; the child peaked at 747 MB.
+  - Stories (22 + 21 Dec, laptop + phone): the "50 to 61.8% pullback" box and the "Last move down" line are drawn. The steps read "Move starts … (100%)" and "Move ends … (0%); known at …, 5 candles later", both before the signal.
+- 25 Dec 2026 (owner: "Step 1 need to do proper testing, all points: At a time, Indicator, Price action; let's start with at a time"): **Start step audit, one kind at a time.**
+  - SA-1 [x] **At a time.** Checked against real candles for about 200 days (21 clock times on gold; NSE- and MCX-hours copies with 1 % of minutes missing). Gold was right at every time. Found and fixed (rule engine 8, story 5):
+    (a) a start at the open itself (NSE 09:15, MCX 09:00) never traded and said nothing;
+    (b) 09:20 / 09:05, the default times, measured the ATR stop on 1M candles instead of the rule's: about three times too tight (option legs without a chart stop were not affected);
+    (c) with an ATR stop, Mondays and days after a holiday were dropped until the first candle closed (any start kind);
+    (d) a 30M or 1H rule measured the stop on 5M candles;
+    (e) an exit time earlier than the start is the next day's: now said in the story, and an Indian Friday trade closes on Monday instead of at Friday's last price;
+    (f) a time while the market is shut, or an emptied one: said under the time box with a one-tap fix (`SessionCatalog::clockHours`, `IrValidator::marketHours`, `builder-clock.blade.php`); Sat / Sun / Every day are not offered on NSE and MCX;
+    (g) the trade story marked a false "At a time" range for the whole day; it now says the clock time.
+    Tests: `test_sentinel_ir_at_time.py`, `StrategyBuilderTest::test_a_start_at_a_time_…`, e2e. Before deploy: `engine_diff` (rules with an ATR stop near the open may move).
+  - SA-1b [ ] T40, read-only: when is the first option chain capture of a day (NSE, MCX)? A leg needs one at most 10 minutes old at the start, so legs at 09:15 may have no price; say so in the card if true.
+  - SA-2 [ ] Indicator · SA-3 [ ] Price action, tested the same way.
