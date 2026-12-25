@@ -711,7 +711,8 @@ class StrategyBuilderTest extends TestCase
         $owner = User::factory()->create(['is_super_admin' => true]);
         $bad = ['ema' => ['period' => ['', 1, 1001]], 'rsi' => ['period' => ['', 101], 'level' => ['', 0, 100]], 'ema_cross' => ['fast' => ['', 21, 1], 'slow' => ['', 5, 1001]],
             'macd_cross' => ['fast' => ['', 26, 201], 'slow' => ['', 12], 'signal' => ['', 1]], 'supertrend_flip' => ['period' => ['', 101], 'mult' => ['', 0, 11]],
-            'bands_break' => ['period' => ['', 1], 'std' => ['', 0, 6]]];
+            'bands_break' => ['period' => ['', 1], 'std' => ['', 0, 6]], 'trend_line' => ['touches' => ['', 1, 7], 'swing' => ['', 1, 21]], 'structure' => ['swing' => ['', 1, 21]],
+            'candle_shape' => ['min_atr' => [-1, 11]], 'zone' => ['touches' => ['', 1, 7], 'height_atr' => [0, 4], 'swing' => ['', 1, 21]]];
         foreach (['nse' => 'nifty', 'mcx' => 'mcx_crude', 'crypto' => null] as $pack => $asset) {
             $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', $pack);
             if ($asset !== null) {
@@ -724,7 +725,9 @@ class StrategyBuilderTest extends TestCase
                     foreach ($values as $v) {
                         $b->call('startKind', $block)->assertDontSee('role="alert"', false);
                         $this->assertSame([], $setup(), "{$pack} {$block}: the starting numbers work");
-                        $b->set("ir.setup.0.params.{$field}", $v)->assertSee('role="alert"', false)->assertDontSee('is required');
+                        $b->set("ir.setup.0.params.{$field}", $v);
+                        $this->assertTrue(str_contains($b->html(), 'role="alert"'), "{$pack} {$block} {$field} {$v}");
+                        $b->assertDontSee('is required');
                         $this->assertCount(1, $setup(), "{$pack} {$block} {$field} {$v}");
                         $b->call('fix', array_search($setup()[0], app(IrValidator::class)->validate($b->get('ir')), true))->assertDontSee('role="alert"', false);
                         $this->assertSame([], $setup(), "{$pack} {$block} {$field} {$v} after its fix");
@@ -736,6 +739,19 @@ class StrategyBuilderTest extends TestCase
             $b->call('startKind', 'rsi')->set('ir.setup.0.params.level', 70)->assertSee('Buy when the RSI crosses up through 70, sell when it crosses down through 30.');
             $b->call('startKind', 'bands_break')->assertSee('trade against the move');
         }
+    }
+
+    public function test_a_daily_level_start_that_can_never_happen_says_so(): void
+    {
+        $b = Livewire::actingAs(User::factory()->create(['is_super_admin' => true]))->test(StrategyBuilder::class)->call('choosePack', 'crypto')
+            ->set('pickTf', '1d')->call('startBuilding')->call('toStart')->call('startKind', 'level')->assertDontSee('never happen');
+        $b->set('ir.setup.0.params.items', ['open:day'])->assertSee('This start can never happen: today');
+        $b->set('ir.setup.0.params.items', ['open:day', 'lvl:prev_day'])->assertDontSee('never happen')->assertSee('a daily candle never starts a trade from them');
+        $b->set('ir.setup.0.params.items', ['lvl:prev_day'])->set('ir.setup.0.params.what', 'bounce')->assertSee('This start can never happen: an earlier day');
+        $b->set('ir.setup.0.params.items', ['lvl:prev_week'])->assertDontSee('never');
+        $b->set('ir.setup.0.params.items', ['open:day'])->set('ir.setup.0.params.tf', '15m')->assertDontSee('never happen');
+        $b->call('startKind', 'zone')->set('ir.setup.0.params.tf', '1d')->assertSee('first reads 384 past trading days');
+        $b->call('startKind', 'structure')->set('ir.setup.0.params.tf', '1d')->assertSee('first reads 300 past trading days');
     }
 
     public function test_a_daily_start_says_when_its_trade_begins(): void

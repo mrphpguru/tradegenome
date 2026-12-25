@@ -228,7 +228,7 @@ def ema_lookback_days(tf_min: int, n: int, kind: str = "india", mark: str = "ema
     for the shortest trading day of that kind of market (config trading_minutes_per_day: india / crypto)."""
     st = settings(mark)
     per_day = max(1, int(st["trading_minutes_per_day"][kind]) // max(1, tf_min))
-    days = math.ceil(warm(mark, n) / per_day * 7 / 5) + 2  # weekends
+    days = math.ceil(warm(mark, n) / per_day * 7 / 5) + 2 + (3 if kind == "india" else 0)  # weekends; India's closed days
     return max(int(st["min_lookback_days"]), min(int(st["max_lookback_days"]), days))
 
 

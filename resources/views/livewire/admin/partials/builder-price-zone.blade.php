@@ -82,6 +82,7 @@
     <div class="tg-st-line" x-show="more" x-cloak><span>A swing is the high or low of</span>@include('livewire.admin.partials.builder-pill', $pill('swing'))<span>candles on each side (smaller = more zones, bigger = fewer)</span></div>
     @endif
 </div>
+@include('livewire.admin.partials.builder-clock', ['field' => 'f-ir-setup-0-params-', 'skip' => 'f-ir-setup-0-params-items'])
 <svg class="tg-tl-pic" viewBox="0 8 360 164" role="img" aria-label="{{ $said }}: {{ $def['zone']['plain'][$zone]['means'] }}">
     @if ($zone === 'channel')
         <path class="line" d="M{{ $x(0) }} {{ $y($at(0, true)) }}L{{ $x($n - 1) }} {{ $y($at($n - 1, true)) }}M{{ $x(0) }} {{ $y($at(0, false)) }}L{{ $x($n - 1) }} {{ $y($at($n - 1, false)) }}"/>
@@ -131,3 +132,4 @@
     @foreach ($def['zone']['plain'] as $v => $c)<li @if ($v === $zone) class="on" @endif><b>{{ $c['label'] }}</b>: {{ $c['means'] }}</li>@endforeach
     <li class="on"><b>{{ $def['what']['plain'][$what]['label'] }}</b>: {{ $def['what']['plain'][$what]['means'] }}</li>
 </ul>
+@foreach ($startNotes as $note)<p class="tg-st-help" data-note>{{ $note }}</p>@endforeach

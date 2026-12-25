@@ -31,6 +31,7 @@
     <div class="tg-st-line" x-show="more" x-cloak><span>Smallest height of the shape, high to low</span>@include('livewire.admin.partials.builder-pill', $pill('min_atr'))<span>(0 = any size; 1 ATR = a usual candle's range)</span></div>
     @if ($where === 'swing')<div class="tg-st-line" x-show="more" x-cloak><span>The last high or low is a swing of</span>@include('livewire.admin.partials.builder-pill', $pill('swing'))<span>candles on each side</span></div>@endif
 </div>
+@include('livewire.admin.partials.builder-clock', ['field' => 'f-ir-setup-0-params-', 'skip' => 'f-ir-setup-0-params-items'])
 <svg class="tg-tl-pic" viewBox="0 14 360 156" role="img" aria-label="{{ $said }}: {{ $def['what']['plain'][$what]['means'] }}">
     <rect class="shape" x="{{ $x($from) - 10 }}" y="{{ $top }}" width="{{ round($x($mark) - $x($from) + 20, 1) }}" height="{{ round($bottom - $top, 1) }}" rx="4"/>
     @foreach ($candles as $i => [$o, $c, $h, $l])
@@ -45,3 +46,4 @@
 <ul class="tg-st-means">
     @foreach ($def['what']['plain'] as $v => $c)<li @if ($v === $what) class="on" @endif><b>{{ $c['label'] }}</b>: {{ $c['means'] }}</li>@endforeach
 </ul>
+@foreach ($startNotes as $note)<p class="tg-st-help" data-note>{{ $note }}</p>@endforeach

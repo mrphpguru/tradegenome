@@ -1194,7 +1194,16 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
     7. An ATR stop without enough history dropped trades silently; the result page now says it.
     8. Card: wrong numbers are said under the line with a one-tap fix, MACD fast ≥ slow is refused, EMA up to 1000 on every market, "EMA crosses EMA" and "against the move" on NSE / MCX too, RSI says both its levels, daily / 4H say when the trade starts.
   - SA-2b [ ] FOUND 25 Dec: a trade without a time exit is closed after 3 days (`ir_eval.trade`); the Start card says so for 4H / daily starts only. Say it on the Exit step for every rule, or let the owner choose the days.
-  - SA-3 [ ] Price action, tested the same way.
+  - SA-3 [x] **Price action.** Trend line, structure, candle (anywhere, at a level, at the last swing), level and all six zone kinds, on gold, NSE and MCX hours, 5M to daily, other settings too, against a separate count: all agree. Two gaps: daily trend line, structure and zone starts need more history than the repo's gold (over 200 daily candles), and a London-day rule keeps "previous day" from its own start through 23:00–24:00 London, when the next CME day has begun. 233 trade stories opened, none missing. Found and fixed (rule engine 10):
+    1. An entry order that never filled used up the day: with the default stop order and 1 trade a day a third to over half of the days with a start had no trade. Owner 25 Dec (card): "Yes, wait for the next start". Also a start that cannot be traded (stop on the wrong side). A separate count agrees on 12 of 12 set-ups.
+    2. Level starts on daily candles and on India's last 4H candle never traded: the candle that closes before the open is measured against its own day's levels now. Candle shapes at a level or swing the same.
+    3. A level's first candle never counted, even when it opened on the inside (NSE 1H: 09:15–10:15); a gap past the level still is no break.
+    4. Last week's high and low were unknown on Sunday evening (Monday's daily candle had none).
+    5. "Inside, then a break" forgot a big candle after 5 days (12 on 4H / daily); now 12 / 45.
+    6. India's ATR had too few candles for days after a closed day, so level starts there gave nothing: 3 more days are read.
+    7. NSE's 15:15 and daily candles took in the closing auction (15:30–15:39), so the 1H EMA 20 was up to 4.8 points off the NIFTY chart (T40, 25 Dec). RSI 52/32 has its own candles and never did.
+    8. Card: wrong price action numbers get a one-tap fix; a daily start that can never happen says so (today's levels; coming back to a level that lives one day), and a daily trend line, structure or zone start says how many past days it reads first (300 to 384, more than the T40 stores for most markets).
+  - SA-3b [ ] A stop or target on the NIFTY index can still be hit by a 15:30–15:39 auction minute (`ir_eval.trade`). Decide whether trades should stop looking at 15:30.
 - 2026-12-25 (T40 deploy thread) b40a12bd ("At a time" fixes, engine 8) deployed; builder and public-lab restarted. Alerts still wait for the open EMA5 crude short; that one restart brings in 2d9dd253 + b40a12bd.
   - Saved rules: engine_diff --days 60 vs 2d9dd253 shows all 45 unchanged. A fuller compare also matched stop, target, exit time and price, exit kind, net points and status, so no saved rule moves, including those on paper.
   - Stored-data check (60 days, 1.5 ATR stop, 15M, long, 2R, time exit):

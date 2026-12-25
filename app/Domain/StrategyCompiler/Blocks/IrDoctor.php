@@ -119,7 +119,7 @@ class IrDoctor
     {
         $step = $ir['setup'][$i] ?? [];
         $spec = $this->vocabulary->block((string) ($step['block'] ?? ''))['params'][$key] ?? [];
-        if (! in_array($spec['type'] ?? null, ['int', 'number'], true) || ! isset($spec['min'], $spec['max']) || isset($spec['ask'])) {
+        if (! in_array($spec['type'] ?? null, ['int', 'number'], true) || ! isset($spec['min'], $spec['max'])) {
             return null;
         }
         $v = $step['params'][$key] ?? null;
@@ -136,7 +136,8 @@ class IrDoctor
         $int = $spec['type'] === 'int';
         $to = is_numeric($v) && ! in_array($key, ['fast', 'slow'], true) ? max($spec['min'], min($spec['max'], $int ? (int) round((float) $v) : (float) $v)) : ($spec['default'] ?? 20);
 
-        return ['text' => "{$name} must be a ".($int ? 'whole ' : '')."number from {$spec['min']} to {$spec['max']}.", 'field' => $field,
+        return ['text' => isset($spec['ask']) ? 'Step '.($i + 1).' ('.$this->label($step['block'])."): {$spec['ask']}."
+            : "{$name} must be a ".($int ? 'whole ' : '')."number from {$spec['min']} to {$spec['max']}.", 'field' => $field,
             'fix' => ['label' => "Use {$to}", 'ops' => [$set($key, $to)]]];
     }
 

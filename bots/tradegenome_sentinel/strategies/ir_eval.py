@@ -131,6 +131,8 @@ def _candle(f: dict, lo: int, minutes_: int, hours: str = "all"):
         at = (lo + IST_MS) % DAY_MS
         if at >= first:
             can = max(1, min(minutes_, (last - at) // MIN)) if at < last else minutes_
+            if hours == "nse":  # the closing auction's minutes (15:30 on) are no part of the day's last candle, as on the chart
+                minutes_ = can
     elif minutes_ == DAY_MIN and hours != "all":
         minutes_ = can = DAY_MIN - 60  # the trading day ends at 17:00 New York, an hour before the next one opens
     rows = [f[t] for t in range(lo, lo + minutes_ * MIN, MIN) if t in f]
@@ -467,6 +469,7 @@ class Day:
         self.f, self.d, self.ir = f, d, ir
         self.tz = ZoneInfo(ir["tz"])
         self.hours = hours_of(ir)
+        self.expired: int | None = None  # the last minute of an order that never filled
         self.after: int | None = None  # the last exit (or the start a check refused): the next start is a later close
         self.out: dict[str, dict] = {}
         self.dir: int | None = {"long": 1, "short": -1}.get(ir.get("side", "both"))
@@ -1232,7 +1235,7 @@ def _day_levels(D: Day, s: dict) -> list[dict]:
         elif it.startswith("lvl:"):
             at0, at1 = (levels.value(it, D.f, market_of(D.ir), D.ir["tz"], at) for at in (day0, max(begin, day0)))
             if at1:
-                since = day0 if at0 == at1 else begin
+                since = day0 if at0 == at1 or it == "lvl:prev_week" else begin  # Sunday evening is Monday's trading day: last week is over
                 add(it, levels.words(f"{it}.high").removeprefix("the "), at1["high"], structure.RESISTANCE, since)
                 add(it, levels.words(f"{it}.low").removeprefix("the "), at1["low"], structure.SUPPORT, since)
         else:
@@ -1257,19 +1260,35 @@ def _level_day(D: Day, s: dict, tf: int) -> tuple[list, list, dict]:
     if k in D.cache:
         return D.cache[k]
     st = indicators.settings("level_events")
-    rows = atr_rows(D.f, D.day_start(), D.at("00:00") + 2 * DAY_MS, tf, 14, D.tz, D.hours)
-    starts, found = [t for t, _, _ in rows], _found_levels(D, s, rows)
+    day0 = D.day_start()
+    rows = atr_rows(D.f, day0 - (12 * DAY_MS if tf >= 240 else 0), D.at("00:00") + 2 * DAY_MS, tf, 14, D.tz, D.hours)
+    starts, found = [t for t, _, _ in rows], _found_levels(D, s, rows, tf)
     events: dict[int, list] = {}
     for e in structure.level_events([(t, *c) for t, c, _ in rows], found, confirm={"first": 1, "second": 2}.get(p.get("confirm"), st["confirm"]),
                                     near_atr=st["near_atr"], retest_bars=st["retest_bars"], atr=[a for _, _, a in rows]):
-        events.setdefault(starts[e["i"]], []).append(e)
-    if rows and rows[0][2] is None and _STORE is not None:
+        if e["i"] < found[e["level"]].get("to", len(rows)):
+            events.setdefault(starts[e["i"]], []).append(e)
+    if _STORE is not None and next((a is None for t, _, a in rows if t >= day0), False):
         _STORE.short_ema.setdefault((tf, 14, "atr"), set()).add(D.d.isoformat())
     D.cache[k] = rows, found, events
     return D.cache[k]
 
 
-def _found_levels(D: Day, s: dict, rows: list) -> list[dict]:
+def _found_levels(D: Day, s: dict, rows: list, tf: int) -> list[dict]:
+    """The levels a start watches on these rows. A 4H or daily candle can close as the day before ends and start a trade at this
+    day's open (_closes): it is measured against its own day's levels, which stop (`to`) where this day's candles begin."""
+    import bisect
+    found = _levels_on(D, s, rows)
+    for k in range(1, 11) if tf >= 240 and D.trading_day() is not None else ():
+        B = Day(D.f, D.d - timedelta(days=k), D.ir)
+        first, to = (bisect.bisect_left(rows, t, key=lambda x: x[0]) for t in B.trading_day() or (0, 0))
+        if first < to:  # the last trading day with candles; a candle that began after it (Sunday's 4H) is this day's
+            day0 = D.day_start()
+            return [{**lv, "to": to} for lv in _levels_on(B, s, rows) if lv["from"] < to] + [{**lv, "from": to} if lv["from_ms"] == day0 else lv for lv in found]
+    return found
+
+
+def _levels_on(D: Day, s: dict, rows: list) -> list[dict]:
     """_day_levels with `from` = the first of these rows that may use each level, and round numbers written out."""
     import bisect
     from bots.tradegenome_sentinel.marks import structure
@@ -1317,13 +1336,14 @@ def _event_start(D: Day, s: dict, tf: int, rows: list, events: dict, out) -> boo
 
 def _shape_events(D: Day, tf: int, what: str, min_atr: float = 0) -> tuple[list, dict]:
     """(rows, {candle start: [events]}) of a candle shape (marks/candles.candle_events) on the library's candles, from 5 days
-    before the rule day, once per day."""
+    before the rule day (12 and 45 for a break of a big candle, which can hold the market for days), once per day."""
     from bots.tradegenome_sentinel.marks import candles
     k = ("shape", tf, what, min_atr, D.hours)
     if k not in D.cache:
-        kr = ("shape rows", tf, D.hours)
+        back = (12, 45) if what == "inside_break" else (5, 12)
+        kr = ("shape rows", tf, back, D.hours)
         if kr not in D.cache:
-            D.cache[kr] = atr_rows(D.f, D.day_start() - (5 if tf < 240 else 12) * DAY_MS, D.at("00:00") + 2 * DAY_MS, tf, 14, D.tz, D.hours)
+            D.cache[kr] = atr_rows(D.f, D.day_start() - back[tf >= 240] * DAY_MS, D.at("00:00") + 2 * DAY_MS, tf, 14, D.tz, D.hours)
         rows, events = D.cache[kr], {}
         for e in candles.candle_events([(t, *c) for t, c, _ in rows], what, min_atr, [a for _, _, a in rows]):
             events.setdefault(rows[e["i"]][0], []).append(e)
@@ -1345,14 +1365,15 @@ def b_candle_shape(D: Day, s: dict) -> bool:
     if where != "anywhere":
         k = ("shape at", tf, json.dumps([p, s.get("window")], sort_keys=True), D.hours)
         if k not in D.cache:
-            found = _found_levels(D, s, rows) if where == "level" else []
+            found = _found_levels(D, s, rows, tf) if where == "level" else []
+            seen = day0 if tf < 240 else day0 - 12 * DAY_MS
             n = int(p.get("swing", st["swing"]))
             swings = structure.swing_points([c[1] for _, c, _ in rows], [c[2] for _, c, _ in rows], n) if where == "swing" else None
             kept: dict[int, list] = {}
             for t, es in events.items():
-                for e in es if t >= day0 and rows[es[0]["i"]][2] is not None else ():
+                for e in es if t >= seen and rows[es[0]["i"]][2] is not None else ():
                     if where == "level":
-                        cand = [lv for lv in found if lv["from"] <= e["i"]]
+                        cand = [lv for lv in found if lv["from"] <= e["i"] < lv.get("to", len(rows))]
                     else:
                         cand = [{"side": sg, "price": rows[q][1][1 if sg == 1 else 2], "name": f"last {'high' if sg == 1 else 'low'}", "from_ms": rows[q][0], "known": rows[q + n][0] + tf * MIN}
                                 for sg, pts in zip((1, -1), swings) if (q := candles.last_swing(pts, e, n)) is not None]
@@ -1711,6 +1732,7 @@ def trade(D: Day) -> dict | None:
             return {"side": "long" if sg == 1 else "short", "status": "pending", "conf_ms": t_sig, "entry_ms": None,
                     "valid_to": t_sig + valid, "entry": f"{level:.4f}", "stop": None if stop0 is None else f"{stop0:.4f}",
                     "target": None if tgt0 is None else f"{tgt0:.4f}", "order": typ, "skipped": False}
+        D.expired = min(t_sig + valid, t_exit) - MIN  # one order at a time: the next start is one that closes once it has lapsed
         return None
     t_in, px = filled
     at_ = st_["at"]
@@ -1841,12 +1863,21 @@ def net_r_after_fees(x: dict, ir: dict) -> float:
     return (sg * (xp - e) - bench.cost_pts(mk, e, xp, sg)) / risk
 
 
+def _next_from(D: Day, x: dict | None, ir: dict) -> int:
+    """The day's next start closes later than this: the last exit (plus the wait after a stop-out, owner 21 Dec 2026), or, with
+    no trade, the end of the order that never filled, or the start that could not be traded."""
+    if x is None:
+        return D.expired or D.t
+    wait = (ir.get("day_limits") or {}).get("wait_after_stop_min") if x.get("exit_kind") == "stop" else 0
+    return x["exit_ms"] + int(wait or 0) * MIN
+
+
 def run_day(f: dict, d: date, ir: dict, live_last: int | None = None, day_cache: dict | None = None) -> list[dict]:
     """The day's trades one after another (max_trades_per_day). day_limits (owner 15 Dec 2026, the 'after stop losses'
     piece): max_losses stops the day after that many losing trades, max_consecutive_losses after that many in a row (a
     win resets the count), after_losses {count, tf} moves the rest of the day to another chart. A loss = a trade that
     closed with net R < 0 after the bench's fees (a flat or winning trade resets the count in a row); a day stop wins
-    over a switch."""
+    over a switch. Only trades count: an order that never fills, or a start that cannot be traded, waits for the next start."""
     lim = ir.get("day_limits") or {}
     out, after, losses, in_row, cur, cache = [], None, 0, 0, ir, {}
     switch = lim.get("after_losses") or {}
@@ -1882,16 +1913,19 @@ def run_day(f: dict, d: date, ir: dict, live_last: int | None = None, day_cache:
         if after is not None and D.t is not None and D.t <= after:
             break
         _count("passed")
+        D.expired = None
         x = trade(D)
-        if x is None:
-            break
+        if x is None:  # no trade, so it does not count as one of the day's (owner 25 Dec 2026): wait for the next start
+            waits += 1
+            if D.t is None or waits > 48:
+                break
+            after = _next_from(D, x, cur)
+            continue
         _count("trades")
         out.append(x)
         if x["status"] in ("pending", "open"):
             break
-        after = x["exit_ms"]
-        if lim.get("wait_after_stop_min") and x.get("exit_kind") == "stop":  # owner 21 Dec 2026: cool down after a stop-out
-            after += int(lim["wait_after_stop_min"]) * MIN
+        after = _next_from(D, x, cur)
         if net_r_after_fees(x, cur) < 0:
             losses, in_row = losses + 1, in_row + 1
         else:  # a win or a flat trade resets the count in a row
@@ -2103,14 +2137,12 @@ def _story_day(ir: dict, f: dict, d, conf_ms: int):
                 return None
             after = D.t
             continue
-        if D.t != conf_ms:
-            x = trade(D)
-            if x is None or x.get("exit_ms") is None:
-                return None
-            after = x["exit_ms"]
-            continue
         x = trade(D)
-        break
+        if D.t == conf_ms:
+            break
+        if D.t is None or (x is not None and x.get("exit_ms") is None) or (after is not None and D.t <= after):
+            return None
+        after = _next_from(D, x, ir)
     else:
         return None
     return D, x, done
@@ -2453,7 +2485,7 @@ def _watched_levels(out: dict, found: list, used: dict, at: int, until: int, px)
     """Every ticked level known by the start as a named line of its own colour; the one that started the trade is solid."""
     show, seen = [used], {(used["name"], used["price"])}
     for lv in found:
-        if lv["from_ms"] < at and not lv["item"].startswith("round:") and (lv["name"], lv["price"]) not in seen:
+        if lv.get("to") == used.get("to") and lv["from_ms"] < at and not lv["item"].startswith("round:") and (lv["name"], lv["price"]) not in seen:
             show.append(lv)
             seen.add((lv["name"], lv["price"]))
     for n, lv in enumerate(show):
@@ -2493,7 +2525,7 @@ def _candle_story(out: dict, D: Day, done: list, until: int, px) -> None:
                                  "tip": f"Big candle's {'high' if buy else 'low'} {px(y)}", "color": "chart-violet", "dash": False})
         where, lv = "", e.get("at")
         if lv is not None and p.get("where") == "level":
-            _watched_levels(out, _found_levels(D, s, rows), lv, at, until, px)
+            _watched_levels(out, _found_levels(D, s, rows, tf), lv, at, until, px)
             where = f"at {_the(lv['name'])}, {px(lv['price'])}"
         elif lv is not None:
             label = f"Last {'low' if buy else 'high'} {px(lv['price'])}"
