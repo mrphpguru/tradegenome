@@ -1268,3 +1268,8 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Deploy: npm build, view:clear, config:cache, then builder and public-lab restarted. Health is all ok. No rule was on paper.
   - Alerts still wait for the EMA5 crude short; that restart brings in 2d9dd253, b40a12bd and 25b043f8.
   - Zone › More settings › touches 1 on Crypto, NSE and MCX: the "Use 2" fix line shows (class tg-st-clash), and tapping it sets touches to 2 and clears the line.
+- 2026-12-25 (Start step) OWNER, crypto At a time: "I want to start a trade at tokyo after IB … Plan first". PLAN sent with pictures, NOT built, waits for the owner's yes:
+  - SS-1 [ ] At a time gets "Clock time | Session": pick Tokyo / London / New York (named windows of `config/sessions.json`), then at the open, when the first hour (IB) is over, or when price breaks the first hour's high or low.
+  - SS-2 [ ] No new engine: the first two = `at_time` with `window.session` + `after_min` 0 / 60 on the session itself (not on `tokyo_ib`: its own end is excluded, 0 trades); the break = `level` with `session:<x>_ib` in the session's window. `StrategyBuilder::startOf` must read both back as this card.
+  - SS-3 [ ] Then NSE / MCX (`nse_ib`, `mcx_ib`), tests over both clock changes, story, e2e, T40.
+  - Why: a fixed 01:00 London is Tokyo's IB end only in UK winter; in summer it is Tokyo's open. Tokyo IB end = 06:30 IST all year.
