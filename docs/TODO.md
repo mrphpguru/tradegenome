@@ -1264,3 +1264,7 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - 8 vanished trades fit none of the three checks (earlier trade, open trade, NSE): v34/35/49/50 on 29 Oct and 9 Nov, 00:15 London. Wrapping trade() shows the 00:00 London order unfilled, then the next start taken at 01:15 / 06:30 / 23:15. So the 00:15 start the old engine traded is skipped, probably while the 00:00 order was still waiting (reason b?).
   - NIFTY 1H: the closes now match the chart on all 98 candles 7–24 Dec, the 15:15 candle included. The EMA 20 is within 0.01 only from 11 Dec 12:15 on; it reaches −0.22 at 4 Dec 15:15, decaying.
   - Cause: on Tue 1 Dec the engine keeps a 15:15 1H candle that the chart drops (23 Nov – 6 Dec: 62 engine candles against 61 on the chart).
+- 2026-12-25 (T40 deploy thread) Owner "Yes" (08:29 UTC): 25b043f8 (engine 10) is live.
+  - Deploy: npm build, view:clear, config:cache, then builder and public-lab restarted. Health is all ok. No rule was on paper.
+  - Alerts still wait for the EMA5 crude short; that restart brings in 2d9dd253, b40a12bd and 25b043f8.
+  - Zone › More settings › touches 1 on Crypto, NSE and MCX: the "Use 2" fix line shows (class tg-st-clash), and tapping it sets touches to 2 and clears the line.
