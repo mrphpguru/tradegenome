@@ -1133,7 +1133,7 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
 - 24 Dec 2026: **ZN-5, zones side by side: no start holds up** on gold, silver, crude or natural gas (branch claude/project-thread-m5vk0h, research_zone_ways_2026-12-24). Silver, equal highs or lows, closes past was the one candidate (+22.42 R, 115 trades) and FAILED its sealed run (25 trades, -8.49 R). Silver's sealed months are now used for it; nothing tuned.
 - 24 Dec 2026: **Fibonacci, the last price action piece.** Pictures: /mnt/project-files/trend-lines/fibonacci/. Owner "Yes, build it" 25 Dec 11:22 IST.
   - FB-1 [x] library, `marks/zones.py` kind `fib`: the last move = from the far end of a leg that closed past the last swing to the next confirmed swing, at least 3 ATR long; zone = 38.2 to 50 %, 50 to 61.8 % (default) or 61.8 to 78.6 % of it given back; percentages as the charts' drawing tool; first comeback only.
-  - FB-2 [x] one more value of the `zone` setting + "The pullback gives back"; targets at the move's end, 127.2 % and 161.8 % of the move on the Exit step · FB-3 [x] story draws the move, the zone and the target · FB-4 [ ] side by side after costs, pre-registered.
+  - FB-2 [x] one more value of the `zone` setting + "The pullback gives back"; targets at the move's end, 127.2 % and 161.8 % of the move on the Exit step · FB-3 [x] story draws the move, the zone and the target · FB-4 [x] side by side after costs, pre-registered.
 - 2026-12-24 (T40 deploy thread) Zone ways study (ZN-5): worktree ~/work/tg-zone-ways on exp/zone-ways at f8d75015, with the work copy kept at 9ffa425b; results at ee2cf78c.
   - Cost: xau 274 s / 597 MB, xag 245 / 581, cl 171 / 418, natgas 174 / 420.
   - One CANDIDATE, xag equal_hl.break: 115 trades, +22.42 R, random 99.9, flip 99.3.
@@ -1168,3 +1168,4 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Result: NO candidate, so no sealed run.
   - Closest: cl retest.2r, +14.18 R with random 99.7 and flip 96.8, failed only trades_60 (38 trades, so "too few", per the README).
   - Every bounce start lost on gold and silver.
+- 25 Dec 2026: **FB-4, Fibonacci pullbacks side by side: no start holds up** on gold, silver, crude or natural gas, with any target (branch claude/project-thread-m5vk0h, research_fibonacci_ways_2026-12-25). No sealed run. Crude, comes back after a break (2 R): +14.18 R on 38 trades is too few to judge; only new data may look at it. 2d9dd253 is live on the T40 (builder, public-lab); alerts restarts once the EMA5 crude trade closes. The price action list (PA, LV, ST, CD, ZN, OB, FB) is complete; what comes next is the owner's choice.
