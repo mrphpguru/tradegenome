@@ -1256,3 +1256,8 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Daily EMA 20 start, 400 days:
     - NIFTY (272 stored trading days from 20 Nov 2025): 12 trades, all at 09:15 IST. Each follows a daily close across EMA 20 the day before; first 28 Apr 2026 long, 12 May short, 26 May long.
     - MCX crude: only 105 stored trading days (from 31 Jul 2026), so the EMA is warm for only about 5 candles and there are 0 trades.
+- 2026-12-25 (T40 deploy thread) f98e5b27 (engine 10, replaces b76849ce) is HELD.
+  - The full compare b40a12bd → f98e5b27 (60 days, all trade fields) moves 28 of 45 saved rules.
+  - 8 vanished trades fit none of the three checks (earlier trade, open trade, NSE): v34/35/49/50 on 29 Oct and 9 Nov, 00:15 London. Wrapping trade() shows the 00:00 London order unfilled, then the next start taken at 01:15 / 06:30 / 23:15. So the 00:15 start the old engine traded is skipped, probably while the 00:00 order was still waiting (reason b?).
+  - NIFTY 1H: the closes now match the chart on all 98 candles 7–24 Dec, the 15:15 candle included. The EMA 20 is within 0.01 only from 11 Dec 12:15 on; it reaches −0.22 at 4 Dec 15:15, decaying.
+  - Cause: on Tue 1 Dec the engine keeps a 15:15 1H candle that the chart drops (23 Nov – 6 Dec: 62 engine candles against 61 on the chart).
