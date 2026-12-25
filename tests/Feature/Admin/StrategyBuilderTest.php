@@ -1339,6 +1339,10 @@ class StrategyBuilderTest extends TestCase
                 ->assertSee("closes below its low, to sell, from {$end} IST until the market closes")->assertDontSee('id="st-side"', false)
                 ->set('ir.setup.0.params.tf', '1h')->call('startSession', $day, 'break')->assertSet('ir.setup.0.params.tf', '1h');
             $this->assertSame([], app(IrValidator::class)->validate($b->get('ir')), $name);
+            if ($pack === 'mcx') {  // the step headers say what is traded
+                $b->assertSee('Crude oil futures')->assertDontSee('Crude oil options')->call('toExits')->assertSee('Crude oil futures')
+                    ->call('toReview')->assertSee('Crude oil futures')->assertDontSee('Crude oil options')->call('goStep', 'start');
+            }
             $b->call('startSession', 'asia', 'after')->assertSet('ir.setup.0.window', ['session' => $day]);  // only its own market's sessions
         }
     }

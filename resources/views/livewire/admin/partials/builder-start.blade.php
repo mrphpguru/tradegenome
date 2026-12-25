@@ -41,7 +41,7 @@
             <p class="tg-st-step">Step {{ $onWay ? 3 : 2 }} of 6 · Crypto · {{ $here['asset']['name'] ?? '' }}</p>
             <h1>{{ $onWay ? 'Buy, sell, or both?' : 'When should the trade start?' }}</h1>
         @else
-            <p class="tg-st-step">Step {{ $legs ? '3 of 5' : '2 of 4' }} · {{ $here ? $here['asset']['name'] : strtoupper($ir['market'] ?? '') }}{{ $legs ? ' options' : '' }}</p>
+            <p class="tg-st-step">Step {{ $legs ? '3 of 5' : '2 of 4' }} · {{ $here ? $here['asset']['name'] : strtoupper($ir['market'] ?? '') }}{{ $legs ? ' '.\App\Livewire\Admin\StrategyBuilder::tradeWords($ir) : '' }}</p>
             <h1>When should the trade start?</h1>
         @endif
     </div>
