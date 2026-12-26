@@ -4,6 +4,7 @@ namespace App\Livewire\Admin;
 
 use App\Domain\PublicLab\Actions\DecideRuleDraft;
 use App\Domain\PublicLab\Actions\RetireRuleDraft;
+use App\Domain\PublicLab\Actions\SaveBuiltRule;
 use App\Domain\PublicLab\Enums\LabDraftStatus;
 use App\Domain\PublicLab\Enums\LabRequestStatus;
 use App\Domain\PublicLab\Models\LabRuleDraft;
@@ -14,6 +15,7 @@ use App\Domain\Strategy\Actions\ChangeStrategyStage;
 use App\Domain\Strategy\Actions\QueueTestRun;
 use App\Domain\Strategy\Enums\StrategyStage;
 use App\Domain\Strategy\Models\StrategyStageChange;
+use App\Domain\Strategy\Support\LiveGate;
 use App\Domain\Strategy\Support\PaperRecord;
 use App\Domain\Strategy\Support\ViewerLink;
 use App\Domain\Strategy\Enums\TestRunStatus;
@@ -350,6 +352,8 @@ class LabRequests extends Component
             'draft' => $draft,
             'filters' => $this->filters(),
             'marketName' => RuleDraftList::marketName($market),
+            'runNumbers' => $numbers = $runs->filter(fn ($r) => $r->status === TestRunStatus::Done)->mapWithKeys(fn ($r) => [$r->id => RuleDraftList::result($r, $version->ir)])->all(),
+            'paperGoal' => LiveGate::get()['min_paper_trades'],
             'numbers' => $own ? RuleDraftList::result($own, $draft->ir) : null,
             'canBacktest' => $version && ! $own && ! $busy && isset(QueueTestRun::MARKETS[$market]),
             'canPaper' => $own && $stages->where('market', $market)->last()?->stage === null ? $market : null,
@@ -360,16 +364,17 @@ class LabRequests extends Component
             'stage' => $version ? ($onPaper ? 4 : ($official ? 3 : 2)) : 1,
             'paper' => $paper,
             'tradeLists' => $runs->mapWithKeys(fn ($r) => [$r->id => \App\Domain\Strategy\Support\TestRunTrades::rows($r)])->all(),
-            'history' => $this->history($draft, $runs, $stages),
+            'history' => $this->history($draft, $runs, $stages, $numbers),
             'markets' => QueueTestRun::MARKETS,
             'periods' => QueueTestRun::PERIODS,
         ];
     }
 
     /** Every decision on this strategy, newest first: who and when (mockup 115 "History"). */
-    private function history(LabRuleDraft $draft, $runs, $stages): array
+    private function history(LabRuleDraft $draft, $runs, $stages, array $numbers): array
     {
-        $out = [['at' => $draft->created_at, 'who' => 'AI', 'what' => 'Draft from '.($draft->source_url ? 'the video' : 'the request')]];
+        $out = [$draft->model === SaveBuiltRule::MODEL ? ['at' => $draft->created_at, 'who' => 'Owner', 'what' => 'Built in the builder']
+            : ['at' => $draft->created_at, 'who' => 'AI', 'what' => 'Draft from '.($draft->source_url ? 'the video' : 'the request')]];
         if ($draft->decided_at || $draft->status === LabDraftStatus::NeedsPerson) {
             $out[] = ['at' => $draft->decided_at ?? $draft->updated_at, 'who' => $draft->decided_by ? (\App\Models\User::find($draft->decided_by)?->name ?? 'Owner') : 'Telegram',
                 'what' => match ($draft->status) {
@@ -380,8 +385,8 @@ class LabRequests extends Component
         }
         foreach ($runs as $r) {
             $out[] = ['at' => $r->created_at, 'who' => $r->requester?->name ?? 'Owner',
-                'what' => 'Test now, '.(QueueTestRun::MARKETS[$r->market][0] ?? $r->market).', '.($r->isOfficial() ? 'all data' : ($r->period === 'custom' ? 'custom dates' : $r->period.' explore'))
-                    .match ($r->status) { TestRunStatus::Done => ' → '.str_replace('-', '−', number_format((float) ($r->result['net_r'] ?? 0), 1)).' R on '.($r->result['trades'] ?? 0).' trades', TestRunStatus::Failed => ' → failed', default => '' }];
+                'what' => 'Backtest, '.RuleDraftList::marketName($r->market).', '.($r->isOfficial() ? 'all our data' : ($r->period === 'custom' ? 'custom dates' : $r->period))
+                    .match ($r->status) { TestRunStatus::Done => ' → '.RuleDraftList::money($numbers[$r->id]['net'], $numbers[$r->id]['unit']).' on '.$numbers[$r->id]['trades'].' trades', TestRunStatus::Failed => ' → failed', default => '' }];
         }
         foreach ($stages as $c) {
             $out[] = ['at' => $c->created_at, 'who' => $c->decider?->name ?? 'Owner',
