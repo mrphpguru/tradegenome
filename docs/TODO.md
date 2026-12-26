@@ -1440,3 +1440,8 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - A Redis note wakes the public-lab loop; the 60 s check stays as the fallback. Measured here on MySQL + Redis with the real loop: 0.5 s from the press to the start, the next test 0.4 s after the one before ends. 7 old notes = one wake-up; Redis stopped for 8 s in the wait: heard the next note. Still one test at a time.
   - Waiting words: "in a few seconds" only for a new test with nothing ahead; "One test is ahead of it…" when one is; the old "within a minute or two" after 20 s without a start.
   - T40 update = pull, view:clear, config:cache, restart sentinel@public-lab. No npm build, migration, alerts or chart restart.
+- 2026-12-26 (T40 deploy thread) 42ecabb1 deployed (a queued test starts at once through the Redis note strategy-tests:wake; the minute check stays). No migration; no js or css changed, so no build. Pull, view:clear, config:cache; restarted public-lab only.
+  - Work copy: wake and bench tests 56 pass; StrategyTestRuns and SaveAndBacktest PHP pass.
+  - Live, on draft 67 (restored, then archived again): 6-month explore run 64 queued 19:20:19 IST and started the same second. It ran 4 s (17 Jun – 24 Oct, 77 trades, −₹1,989).
+  - The page went "Waiting" → "Taking each trade by your rule" at t+3.6 s, the count climbed 0 → 27 over 2.7 s, and the result opened at t+6.5 s. No progress file left behind.
+  - Idle, 5 minutes: before 0.60 % of one core, 120 MB, 1 thread. After 0.60 %, 102 MB, 1 thread, so no spinning. The publisher built at 19:20:06 and keeps its 5-minute check. No errors.
