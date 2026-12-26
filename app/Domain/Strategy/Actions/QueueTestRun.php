@@ -5,6 +5,7 @@ namespace App\Domain\Strategy\Actions;
 use App\Domain\Strategy\Enums\TestRunStatus;
 use App\Domain\Strategy\Models\StrategyTestRun;
 use App\Domain\Strategy\Models\StrategyVersion;
+use App\Domain\Strategy\Support\TestRunWake;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
@@ -90,7 +91,7 @@ final class QueueTestRun
             }
         }
 
-        return StrategyTestRun::create([
+        $run = StrategyTestRun::create([
             'strategy_version_id' => $version->id,
             'market' => $market,
             'second_market' => $official && $withSecond ? self::MARKETS[$market][1] : null,  // "same rule on…" rows are their own runs
@@ -101,5 +102,8 @@ final class QueueTestRun
             'status' => TestRunStatus::Queued,
             'requested_by' => $by?->id,
         ]);
+        TestRunWake::ring();
+
+        return $run;
     }
 }

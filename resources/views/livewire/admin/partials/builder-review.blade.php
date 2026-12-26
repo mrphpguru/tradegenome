@@ -111,7 +111,7 @@
 
         @if (! ($rv['saved'] ?? false) || ! $run)
             <button type="button" class="tg-st-btn main tg-rv-main" wire:click="saveAndTest" wire:loading.attr="disabled" wire:target="saveAndTest" @disabled(! $ready)><span wire:loading.remove wire:target="saveAndTest">Save and backtest</span><span wire:loading wire:target="saveAndTest">Saving…</span></button>
-            <p class="tg-st-help">{{ $ready ? 'Saves this rule, then tests it once on all our data (the official test). The T40 starts it within a minute or two.' : 'Fix the red points first; the button stays grey until then.' }}</p>
+            <p class="tg-st-help">{{ $ready ? 'Saves this rule, then tests it once on all our data (the official test). It starts as soon as the T40 is free.' : 'Fix the red points first; the button stays grey until then.' }}</p>
         @elseif ($busy || (($rv['waited'] ?? false) && $kpi && $kpi['trades'] > 0))
             <x-tg.test-wait :run="$run" :market="$here['asset']['name'] ?? $name" :name="$ir['name'] ?? ''" wire:key="wait-{{ $run->id }}" />
         @elseif ($run->status === \App\Domain\Strategy\Enums\TestRunStatus::Failed)

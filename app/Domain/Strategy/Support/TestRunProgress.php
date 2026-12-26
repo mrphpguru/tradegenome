@@ -36,6 +36,19 @@ final class TestRunProgress
         ];
     }
 
+    /** When a queued run starts. Seconds only when nothing is ahead and it was just queued (TestRunWake), else the minute check. */
+    public static function startsWhen(StrategyTestRun $run): string
+    {
+        $ahead = StrategyTestRun::where('id', '<', $run->id)->whereIn('status', [TestRunStatus::Queued->value, TestRunStatus::Running->value])->count();
+
+        return match (true) {
+            $ahead === 1 => 'One test is ahead of it. It starts when that one is done.',
+            $ahead > 1 => $ahead.' tests are ahead of it. It starts when they are done.',
+            $run->created_at?->gt(now()->subSeconds(20)) => 'It starts in a few seconds.',
+            default => 'It starts within a minute or two.',
+        };
+    }
+
     public static function file(int $runId): string
     {
         return dirname(TestRunTrades::file($runId)).'/progress-'.$runId.'.json';

@@ -6,7 +6,7 @@
     $p = \App\Domain\Strategy\Support\TestRunProgress::of($run);
     $done = $p['phase'] === 'done';
     [$title, $sub] = match ($p['phase']) {
-        'queued' => ['Saved ✓ Waiting for the T40', 'It starts within a minute or two.'],
+        'queued' => ['Saved ✓ Waiting for the T40', \App\Domain\Strategy\Support\TestRunProgress::startsWhen($run)],
         'reading' => ['Reading '.$market.' prices', $p['day'] ? 'Now at '.$p['day'].'.' : 'From our own data, minute by minute.'],
         'trades' => ['Taking each trade by your rule', $name],
         'checking' => ['Skill or luck?', 'The same trades at 1,000 random times'.($p['share'] ? ', '.$p['share'].'% done.' : '.')],

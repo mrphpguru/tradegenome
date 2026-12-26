@@ -47,7 +47,7 @@ class SaveAndBacktestTest extends TestCase
             ->call('toRule')->call('startKind', 'time')->call('toExits')->call('toReview')->set('ir.name', 'NIFTY 09:20 straddle');
 
         $b = $page()->assertSee('Every part is ready.')->assertSee('Save and backtest');
-        $b->call('saveAndTest')->assertHasNoErrors()->assertSee('Saved ✓ Waiting for the T40')->assertSee('It starts within a minute or two.');
+        $b->call('saveAndTest')->assertHasNoErrors()->assertSee('Saved ✓ Waiting for the T40')->assertSee('It starts in a few seconds.');
         $b->call('saveAndTest')->assertHasNoErrors()->assertSee('Saved ✓');  // a second press: nothing new
         $this->assertSame(1, LabRuleDraft::count());
         $this->assertSame(LabDraftStatus::Approved, LabRuleDraft::sole()->status);

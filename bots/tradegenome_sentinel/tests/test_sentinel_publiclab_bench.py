@@ -448,8 +448,10 @@ def test_test_now_tick_starts_each_run_in_its_own_process_and_reports_back(tmp_p
     class P:
         def poll(self):
             return None
+    watched = []
     testruns.CHILDREN.clear()
-    assert testruns.tick(runner, spawn=lambda r: P()) == [7]  # one at a time; the second waits for the next minute
+    assert testruns.tick(runner, spawn=lambda r: P(), watch=watched.append) == [7]  # one at a time; the second starts when it ends
+    assert len(watched) == 1
     assert ("start", "7") in calls and ("start", "8") not in calls
     testruns.CHILDREN.clear()
     out = testruns.child({"id": 9, "ir_file": str(tmp_path / "missing.json"), "market": "xau", "kind": "official"}, runner)

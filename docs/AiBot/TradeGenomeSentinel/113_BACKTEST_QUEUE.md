@@ -92,6 +92,10 @@ the result. Deploy = git pull + restart sentinel@public-lab.
 (phase, trades so far, last day), written at most once a second and removed when the test ends or its child is stopped. Laravel reads it through
 `Strategy\Support\TestRunProgress` for the waiting screen `<x-tg.test-wait>`. Display only: no result is ever read from it.
 
+**A queued test starts at once (26 Dec 2026).** Laravel (`Strategy\Support\TestRunWake`) puts one note on the Redis list `strategy-tests:wake`; the
+public-lab loop waits on it (`publiclab/wake.py`) instead of sleeping, and the end of a test rings it too, so the next one starts straight away. The
+note only means "look now": the database is the queue, one test runs at a time as before, and the 60 s check stays for a lost note or Redis away.
+
 ## 1e. Paper for block rules (control panel phase 2, SB-3 §4d; owner 14 Dec 2026)
 
 The alerts job (the one shared strategy runner) asks Laravel at most once a minute (`php artisan strategy:stages`; paused

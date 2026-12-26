@@ -2,6 +2,9 @@
 
 namespace Tests\Feature\PublicLab;
 
+use App\Domain\Strategy\Support\TestRunWake;
+use App\Domain\Strategy\Support\TestRunProgress;
+use App\Domain\Strategy\Actions\QueueTestRun;
 use App\Domain\PublicLab\Models\LabRuleDraft;
 use App\Domain\Strategy\Enums\TestRunStatus;
 use App\Domain\Strategy\Models\StrategyTestRun;
@@ -11,6 +14,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Livewire\Livewire;
 use Tests\Feature\StrategyCompiler\RuleBlocksTest;
+use Illuminate\Support\Facades\Redis;
 use Tests\TestCase;
 
 /** Strategy control panel phase 1 (mockup 115): the owner's Test now, Sentinel's write-back, the panel and history. */
@@ -154,5 +158,30 @@ class StrategyTestRunsTest extends TestCase
 
         $c->call('paper', 'xau', false)->assertSee('Paper trading paused on Gold.')->assertSee('Start again');
         $this->artisan('strategy:stages')->assertSuccessful()->expectsOutput('[]');
+    }
+
+    public function test_a_queued_test_wakes_sentinel_and_the_waiting_words_stay_true(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $v = $this->approved($owner)->version;
+        Redis::shouldReceive('rpush')->twice()->with(TestRunWake::NOTES, '1');
+        Redis::shouldReceive('ltrim')->twice()->with(TestRunWake::NOTES, -1, -1);
+        $queue = app(QueueTestRun::class);
+        $first = $queue($v, 'xau', '3m', $owner);
+        $second = $queue($v, 'xau', '6m', $owner);
+
+        $this->assertSame('It starts in a few seconds.', TestRunProgress::startsWhen($first));
+        $this->assertStringStartsWith('One test is ahead of it.', TestRunProgress::startsWhen($second));
+        $this->travel(30)->seconds();
+        $this->assertSame('It starts within a minute or two.', TestRunProgress::startsWhen($first));  // no wake-up came
+    }
+
+    public function test_a_test_is_queued_without_redis_too(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $v = $this->approved($owner)->version;
+        Redis::shouldReceive('rpush')->once()->andThrow(new \RuntimeException('redis down'));
+
+        $this->assertSame('queued', app(QueueTestRun::class)($v, 'xau', '3m', $owner)->status->value);
     }
 }

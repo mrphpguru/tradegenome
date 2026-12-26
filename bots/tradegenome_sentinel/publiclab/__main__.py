@@ -24,7 +24,7 @@ from bots.tradegenome_sentinel.publiclab import publish
 from bots.tradegenome_sentinel.strategies import tracker
 
 EVERY_S = 300
-TICK_S = 60  # test runs are looked for every minute; the publisher still rebuilds every EVERY_S at most
+TICK_S = 60  # test runs are looked for at once when a note comes (wake.py), and every minute anyway; the publisher still rebuilds every EVERY_S at most
 FULL_S = 3600
 
 
@@ -39,16 +39,18 @@ def fingerprint() -> tuple:
 
 
 def run() -> None:
+    from bots.tradegenome_sentinel.publiclab import wake
     last, last_full, last_check = None, 0.0, 0.0
+    bell = wake.Bell()
     while True:
-        try:  # Test now (mockup 115): every minute, never waiting for a run (each runs in its own process)
+        try:  # Test now (mockup 115): never waiting for a run (each runs in its own process)
             from bots.tradegenome_sentinel.publiclab import testruns
             for rid in testruns.tick():
                 print(time.strftime("%H:%M:%S"), f"test run {rid} started", flush=True)
         except Exception as e:  # noqa: BLE001 - the publisher goes on
             print(f"test runs: {type(e).__name__}: {e}"[:300], file=sys.stderr, flush=True)
         if time.time() - last_check < EVERY_S:
-            time.sleep(TICK_S)
+            bell.wait(TICK_S)
             continue
         last_check = time.time()
         fp = fingerprint()
@@ -59,7 +61,7 @@ def run() -> None:
                 last, last_full = fp, time.time()
             except Exception as e:  # noqa: BLE001 - keep the last files; try again next round
                 print(f"publish failed: {type(e).__name__}: {e}"[:300], file=sys.stderr, flush=True)
-        time.sleep(TICK_S)
+        bell.wait(TICK_S)
 
 
 def main(argv: list[str]) -> int:

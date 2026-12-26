@@ -93,7 +93,7 @@ class LabRequests extends Component
         $version = $this->current()?->version ?? abort(404);
         $market = $this->testMarket ?: ($version->ir['market'] ?? '');
         $this->run(fn () => $queue($version, $market, $this->testPeriod, auth()->user(), $this->testFrom ?: null, $this->testTo ?: null),
-            'Test queued: '.(QueueTestRun::MARKETS[$market][0] ?? $market).', '.lcfirst(QueueTestRun::PERIODS[$this->testPeriod] ?? '').'. The T40 picks it up within a minute or two.');
+            'Test queued: '.(QueueTestRun::MARKETS[$market][0] ?? $market).', '.lcfirst(QueueTestRun::PERIODS[$this->testPeriod] ?? '').'. It starts as soon as the T40 is free.');
     }
 
     public function updated(string $name): void
@@ -131,7 +131,7 @@ class LabRequests extends Component
         $draft = LabRuleDraft::with('version')->findOrFail($id);
         $version = $draft->version ?? abort(404);
         $market = (string) ($version->ir['market'] ?? '');
-        $queued = 'Backtest queued: '.($version->ir['name'] ?? 'Draft #'.$id).'. The T40 picks it up within a minute or two.';
+        $queued = 'Backtest queued: '.($version->ir['name'] ?? 'Draft #'.$id).'. It starts as soon as the T40 is free.';
         if (StrategyTestRun::where(['strategy_version_id' => $version->id, 'market' => $market, 'kind' => StrategyTestRun::OFFICIAL, 'status' => TestRunStatus::Queued->value])->exists()) {
             $this->done = $queued;  // pressed twice: the first press did it
 

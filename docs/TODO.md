@@ -1436,3 +1436,7 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - An archived draft refuses Test now ("Restore it first"). Draft 67 was restored, tested (3-month explore, run 63: queued 43 s, ran 4 s, 61 trades, −₹2,886), then archived again.
     - Eye drawn while queued. progress-63.json was removed.
     - The count climbing was not seen: the run took 4 s and my watcher crashed.
+- 26 Dec 2026 19:20 IST: **761f49dc (mockup 127) is live on the T40; a queued test now starts at once (BUILT, T40 update asked).** Live, a 3-month test had waited 43 s and run for 4 s.
+  - A Redis note wakes the public-lab loop; the 60 s check stays as the fallback. Measured here on MySQL + Redis with the real loop: 0.5 s from the press to the start, the next test 0.4 s after the one before ends. 7 old notes = one wake-up; Redis stopped for 8 s in the wait: heard the next note. Still one test at a time.
+  - Waiting words: "in a few seconds" only for a new test with nothing ahead; "One test is ahead of it…" when one is; the old "within a minute or two" after 20 s without a start.
+  - T40 update = pull, view:clear, config:cache, restart sentinel@public-lab. No npm build, migration, alerts or chart restart.

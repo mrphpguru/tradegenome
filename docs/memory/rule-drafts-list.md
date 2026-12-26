@@ -22,3 +22,5 @@ A test's dates always come from `TestRunTrades::tested()`, never `result.from_ms
 
 **Waiting screen and calmer list (26 Dec, mockup 127, owner "Great implement it"):** he wants waiting to be enjoyable, with OUR logo in it. `<x-tg.test-wait>` shows only real progress (`progress-<id>.json` from `publiclab/progress.py`), never a fake bar. Its script sits on the page: `@vite` inside a part added by a poll never runs.
 List rules: latest work first, one quiet line per strategy, at most one button in a row, the ⋯ menu only on wide screens, Select on a phone. An error keyed on something that is not a Livewire property disappears at the next poll, so say important things in `$done`.
+
+**Tests start at once (26 Dec):** Redis note `strategy-tests:wake` (`TestRunWake` → `publiclab/wake.py`), 60 s check as fallback. A new kind of queued work for that loop rings the same note; never shorten the tick.

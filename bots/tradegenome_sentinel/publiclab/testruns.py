@@ -20,7 +20,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from bots.tradegenome_sentinel.publiclab import publish
+from bots.tradegenome_sentinel.publiclab import publish, wake
 
 IST = timezone(timedelta(hours=5, minutes=30))
 DAY_MS = 86_400_000
@@ -199,8 +199,8 @@ def forget(run_id: int | None) -> None:
         path_of(run_id, RESULTS).unlink(missing_ok=True)
 
 
-def tick(runner=artisan, spawn=None, now=time.monotonic) -> list[int]:
-    """Every minute from the public-lab loop: stop a child past MAX_MINUTES, fail a run whose child died without a word,
+def tick(runner=artisan, spawn=None, now=time.monotonic, watch=wake.watch) -> list[int]:
+    """At every note (wake.py) and every minute from the public-lab loop: stop a child past MAX_MINUTES, fail a run whose child died without a word,
     fail runs left 'running' with no child, then start what is queued, at most MAX_CHILDREN at once, never waiting."""
     alive = []
     for c in CHILDREN:
@@ -231,5 +231,6 @@ def tick(runner=artisan, spawn=None, now=time.monotonic) -> list[int]:
         except AttributeError:
             pass
         CHILDREN.append(c)
+        watch(c)
         started.append(run["id"])
     return started
