@@ -1351,3 +1351,4 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
     - The ⋯ menu shows Archive and Delete…. Delete… opened only the question ("Gone for good · The rule … One line is kept"), and Cancel closed it.
     - Draft 50's page and the builder open at 390 and 1366 px, light and dark: status 200, no sideways scroll, no page errors, no new laravel.log ERROR.
     - Journal: 0 drafts have real trades. All 343 strategy_executions belong to other strategy versions.
+- 26 Dec 2026 12:41 IST: **archive / restore / delete LIVE on the T40 (fa3c1928)**, checked read-only: All 65, Archived 0, no strategy touched. None of the 65 drafts has real journal trades today (343 executions, all on other strategies).
