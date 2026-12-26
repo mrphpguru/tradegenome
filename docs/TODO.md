@@ -1378,3 +1378,9 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Live, read-only, draft 65 NIFTY straddle at 1366 and 390 px: "Margin needed ₹2,20,304 · our estimate, not a broker figure", at NIFTY 50 25,310.0 (prices stored 24 Dec 15:30 IST).
   - Fyers SPAN gave ₹2,12,465 for the 25300 straddle at 14:20 IST, so the estimate is 3.7 % higher.
   - No page errors, no builder journal errors, no new laravel.log ERROR.
+- 2026-12-26 (T40 deploy thread) 5aaf96a6 deployed (strategy details page, mockup 125): no migration, broker.enabled still false, no backtest running. Builder and public-lab restarted; alerts, charts and the Fyers sidecar were not.
+  - Work copy: 43 options tests and the PublicLab + StrategyNumbers PHP tests pass.
+  - Draft 65, read-only, no capital typed. Starting capital shows after 2.2 s: ₹2,78,869, the largest margin any one trade needed, not today's ₹2,20,304.
+    - Final ₹2,69,829, return −3.2 %, max drawdown −₹28,247 (−9.5 %), Calmar −0.42, PF 0.88, costs ₹9,754.
+  - At 390 px the rule is folded (open at 1366). 77 opens 77 trades, Won 43, Lost 34. Light and dark, no sideways scroll, no errors.
+  - Finding: "Tested 1 Jan – 26 Oct 2026, 1.8 trades a week" counts the 121 days with no stored chain; the trades only run 17 Jun – 23 Oct.
