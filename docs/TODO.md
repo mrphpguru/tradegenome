@@ -1385,3 +1385,9 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - At 390 px the rule is folded (open at 1366). 77 opens 77 trades, Won 43, Lost 34. Light and dark, no sideways scroll, no errors.
   - Finding: "Tested 1 Jan – 26 Oct 2026, 1.8 trades a week" counts the 121 days with no stored chain; the trades only run 17 Jun – 23 Oct.
 - 26 Dec 2026 14:55 IST: **"Tested" dates FIXED for every option rule** (T40 finding above): `TestRunTrades::tested()` gives a run's result with the period its stored option prices cover and how many days had none; the details page, its backtest list and the builder's Step 5 "same rule" table read it, so trades a week, yearly return and Calmar use the real span. Chart rules were right already (`bench.explore` starts where the candles do).
+- 2026-12-26 (T40 deploy thread) 8c778b0d deployed (option tests show the dates their prices cover): Laravel files only, no migration. Pull, npm build, view:clear, config:cache; no restarts.
+  - Work copy: PHP tests pass (1111 assertions).
+  - Draft 65: "Tested 17 Jun 2026 – 26 Oct 2026, 4.1 trades a week" and "121 of 198 days had no usable option prices, so they are left out". Calmar −0.92 (was −0.42).
+  - Draft 65 starting capital ₹2,78,869, return −3.2 % and max drawdown −₹28,247 are unchanged.
+  - Crypto draft 50 opens with 9 Jan – 23 Dec 2026, 1.9 a week, and no note.
+  - No page errors, no new laravel.log ERROR.
