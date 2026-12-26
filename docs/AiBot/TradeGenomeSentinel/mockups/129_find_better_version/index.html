@@ -1,113 +1,113 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mockup 129 find a better version</title>
-<meta name="claude:search" content="Working mockup of the TradeGenome screen that searches for a better version of a strategy: choose what may change, watch the search run, then read the report with the safe zone, the month check and the final exam, or the answer that nothing works.">
+<meta name="claude:search" content="Working mockup of the TradeGenome screen that searches for a better version of a strategy. Every test is a dot on a map of profit against worst fall; four checks remove the lucky ones until one winner is left, or none. Then it shows what to change and the final exam on unseen months.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
 <style>
 :root{color-scheme:light dark;--tg-go:var(--go);--tg-stop:var(--stop);--tg-off:var(--empty);--tg-accent:var(--acc);--tg-ink:var(--ink);--tg-ink-3:var(--ink3);--bg:light-dark(#f6f6f3,#0c0f15);--s1:light-dark(#fff,#11151d);--s2:light-dark(#f3f3ef,#171c26);--rule:light-dark(#e6e5df,#1d2330);--rule2:light-dark(#d6d5ce,#2a3141);--ink:light-dark(#15171c,#e7eaf0);--ink2:light-dark(#505663,#a1a9b8);--ink3:light-dark(#616670,#868e9e);--acc:light-dark(#4f5fe8,#8b9cff);--accbg:light-dark(#eef0fd,#1c2238);--on:light-dark(#fff,#0c0f15);--go:light-dark(#0f744b,#3ccf91);--stop:light-dark(#c02d2d,#f06a6a);--hold:light-dark(#8a5c14,#f2b84b);--empty:light-dark(#d2d3cc,#2e3546)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.5 Geist,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
-main{max-width:76rem;margin:auto;padding:1.5rem 1rem 4rem}
-h1{font-size:2rem;line-height:1.1;letter-spacing:-.02em;margin:0 0 .5rem}h2{font-size:1.375rem;line-height:1.2;margin:3rem 0 .375rem;letter-spacing:-.01em}
-main>p{margin:0 0 1rem;max-width:62ch;color:var(--ink2)}
-.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),24.5rem));gap:1.5rem;align-items:start}
-figure{margin:0}figcaption{font-size:.875rem;font-weight:600;color:var(--ink2);padding-bottom:.5rem}
-.scr{container-type:inline-size;border:1px solid var(--rule2);border-radius:1rem;background:var(--bg);overflow:hidden}
 button{font:inherit;color:inherit;cursor:pointer}:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.n{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;white-space:nowrap}
-.up{color:var(--go)}.dn{color:var(--stop)}
-.btn{min-height:2.75rem;border:1px solid var(--rule2);border-radius:.625rem;background:var(--s1);padding:0 .875rem;font-weight:500;font-size:.875rem}.btn.main{background:var(--acc);border-color:var(--acc);color:var(--on)}
-.p{padding:1rem}.p h3{margin:0;font-size:1.25rem;line-height:1.25;letter-spacing:-.01em}.sub{margin:.125rem 0 .875rem;font-size:.875rem;color:var(--ink2)}
-.say{margin:0 0 .875rem;font-size:1.0625rem;line-height:1.4;font-weight:500;text-wrap:pretty}
-.card{background:var(--s1);border:1px solid var(--rule);border-radius:.75rem;overflow:hidden}
-.ch{padding:.75rem .5rem .25rem .75rem}.ch svg{display:block;width:100%;height:11rem;overflow:visible}.ch text{font:500 11px "Geist Mono",monospace;fill:var(--ink3)}.ch text.on{fill:var(--ink)}
-.ch path{fill:none;stroke:var(--rule2);stroke-width:1.5;stroke-linejoin:round;vector-effect:non-scaling-stroke}.ch path.on{stroke:var(--acc);stroke-width:2.5}.ch line{stroke:var(--ink3);stroke-dasharray:2 3;opacity:.6}
-.ax{display:flex;justify-content:space-between;padding:0 .75rem .5rem;font-size:.75rem;color:var(--ink3)}
-.vs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--rule)}
-.vs button{border:0;border-top:.1875rem solid transparent;background:none;min-height:4.25rem;padding:.375rem .125rem;font-size:.8125rem;line-height:1.35;color:var(--ink2);text-align:center}.vs button+button{border-left:1px solid var(--rule)}
-.vs b{display:block;font-weight:600;color:var(--ink);font-size:.875rem}.vs i{display:block;font-style:normal;font-size:.75rem;color:var(--ink3)}.vs [aria-pressed=true]{background:var(--accbg);border-top-color:var(--acc)}.vs .n{font-size:.8125rem}
-.d{display:grid;gap:.75rem;margin-top:.75rem}.box{padding:.875rem}.box h4{margin:0 0 .5rem;font-size:.9375rem}
-.dl{margin:0;display:grid;gap:.5rem;font-size:.875rem}.dl>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.125rem .75rem;align-items:baseline}.dl dt{color:var(--ink2)}.dl dd{margin:0;text-align:right}.dl s{color:var(--ink3);text-decoration-thickness:1px}.dl .w dd,.dl .w dt{grid-column:1/-1;text-align:left;color:var(--ink)}
-.note{margin:.75rem 0 0;font-size:.875rem;color:var(--ink2);text-wrap:pretty}.box .dl+.note{margin-top:.75rem}
-.mo{display:grid;grid-template-columns:2.25rem minmax(0,1fr) auto;gap:.375rem .625rem;align-items:center;font-size:.8125rem}.mo .t{position:relative;height:1.25rem}.mo .t::before{content:"";position:absolute;left:var(--z);top:-.1875rem;bottom:-.1875rem;border-left:1px solid var(--rule2)}.mo .t u{position:absolute;height:.4375rem;border-radius:.125rem;top:.0625rem;background:var(--ink3);opacity:.45}.mo .t u+u{top:.6875rem;opacity:1;background:var(--acc)}.mo .n{text-align:right}
-.key{display:flex;gap:1rem;margin-bottom:.625rem;font-size:.8125rem;color:var(--ink2)}.key span::before{content:"";display:inline-block;width:.75rem;height:.4375rem;border-radius:.125rem;margin-right:.375rem;background:var(--acc)}.key span:first-child::before{background:var(--ink3);opacity:.45}
-.acts{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.875rem}.acts .btn{flex:1 1 10rem}
-details{margin-top:.75rem}summary{list-style:none;cursor:pointer;min-height:3rem;padding:.75rem .875rem;font-size:.9375rem;font-weight:600;display:flex;justify-content:space-between}summary::-webkit-details-marker{display:none}summary::after{content:"";width:.5rem;height:.5rem;margin:.375rem .25rem 0;border:solid var(--ink3);border-width:0 .125rem .125rem 0;transform:rotate(45deg)}
-.tb{overflow-x:auto;border-top:1px solid var(--rule)}table{border-collapse:collapse;table-layout:fixed;width:100%;font-size:.8125rem}th,td{padding:.5rem .375rem;text-align:right;border-top:1px solid var(--rule)}thead th{border-top:0}td,thead th{width:25%}tbody td{border-top:0;padding-top:0}.l th{text-align:left;font-weight:400;color:var(--ink2);padding-bottom:.125rem}td.b{font-weight:600;background:var(--accbg)}
-.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 .875rem;padding:.75rem .875rem;font-size:.8125rem;color:var(--ink2);line-height:1.4}.row+.row{border-top:1px solid var(--rule)}.row b{font-size:.9375rem;font-weight:600;color:var(--ink);line-height:1.35}.row .r{text-align:right}.row .r .n{font-size:.9375rem}
-td.n{font-size:.75rem;letter-spacing:-.02em}@container(min-width:50rem){td.n{font-size:.875rem}.p{padding:1.5rem}.p h3{font-size:1.5rem}.ch svg{height:15rem}.vs button{min-height:4.5rem;font-size:.875rem}.vs .n{font-size:1rem}.d{grid-template-columns:1fr 1fr;align-items:start}.acts .btn{flex:none}table{font-size:.875rem}th,td{padding:.5rem .875rem}}
-
-.tabs{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.25rem;background:var(--s2);border:1px solid var(--rule2);border-radius:.75rem;padding:.25rem;margin:0 0 1.5rem}
-.tabs button{border:0;border-radius:.5rem;background:none;min-height:2.75rem;font-size:.8125rem;line-height:1.2;color:var(--ink2);padding:0 .25rem}.tabs [aria-pressed=true]{background:var(--s1);color:var(--ink);font-weight:600;box-shadow:0 0 0 1px var(--rule2)}
-.back{font-size:.875rem;color:var(--acc);font-weight:500;margin:0 0 .5rem}.d>.card{align-self:start}.col{display:grid;gap:.75rem;align-content:start}
-.opt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 .75rem;align-items:center;width:100%;border:0;background:none;text-align:left;padding:.5rem .875rem;min-height:3.25rem;font-size:.8125rem;color:var(--ink2);line-height:1.4}.opt+.opt{border-top:1px solid var(--rule)}.opt b{display:block;font-size:.9375rem;font-weight:500;color:var(--ink)}
-.sw{width:2.5rem;height:1.5rem;border-radius:1rem;background:var(--rule2);position:relative}.sw::after{content:"";position:absolute;width:1.125rem;height:1.125rem;border-radius:50%;background:var(--s1);top:.1875rem;left:.1875rem}[aria-checked=true] .sw{background:var(--acc)}[aria-checked=true] .sw::after{left:1.1875rem}
-.hd{padding:.875rem .875rem .375rem;margin:0;font-size:.9375rem}.hs{margin:0;padding:0 .875rem .5rem;font-size:.8125rem;color:var(--ink2)}
-.big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;font-size:.75rem;color:var(--ink2);padding:.75rem .25rem}.big b{display:block;font-size:1.125rem;font-weight:600;color:var(--ink)}.big div+div{border-left:1px solid var(--rule)}
-.ck{list-style:none;margin:0;padding:0;display:grid;gap:.625rem;font-size:.875rem;color:var(--ink2)}.ck li{display:grid;grid-template-columns:1.375rem minmax(0,1fr) auto;gap:0 .625rem}.ck b{color:var(--ink);font-weight:500}.ck i{font-style:normal;width:1.25rem;height:1.25rem;border-radius:50%;border:.125rem solid var(--rule2);display:grid;place-items:center;font-size:.6875rem;line-height:1;margin-top:.0625rem}.ck .ok i{background:var(--go);border-color:var(--go);color:var(--bg)}.ck .no i{background:var(--stop);border-color:var(--stop);color:var(--bg)}.ck .now i{border-color:var(--acc);border-right-color:transparent;animation:sp 1.2s linear infinite}@keyframes sp{to{transform:rotate(1turn)}}@media(prefers-reduced-motion:reduce){.ck .now i{animation:none}}
-.pb{height:.5rem;border-radius:.25rem;background:var(--s2);overflow:hidden;margin:.75rem 0 .5rem}.pb u{display:block;height:100%;background:var(--acc)}
-.tag{display:inline-block;font:500 .6875rem/1 "Geist Mono",monospace;letter-spacing:.03em;border:1px dashed var(--ink3);border-radius:.25rem;padding:.25rem .375rem;color:var(--ink2);margin-bottom:.625rem}
-.im{display:grid;gap:.5rem;font-size:.875rem}.im div{display:grid;grid-template-columns:7.75rem minmax(0,1fr) 3.5rem;gap:.625rem;align-items:center}.im u{height:.5rem;border-radius:.25rem;background:var(--acc)}.im .lo u{background:var(--rule2)}.im span:last-child{text-align:right;color:var(--ink2);font-size:.8125rem}.im .lo{color:var(--ink2)}
-.hm{display:grid;grid-template-columns:2.75rem repeat(5,minmax(0,1fr));gap:.1875rem;font:500 .75rem/1 "Geist Mono",monospace;text-align:center}.hm span{min-height:2.25rem;display:grid;place-items:center;border-radius:.25rem}.hm .h{color:var(--ink3);min-height:1.5rem;font-weight:400}.hm .z{box-shadow:inset 0 0 0 .125rem var(--ink)}
-table.c td,table.c th{border-top:1px solid var(--rule);padding:.5rem .875rem;width:auto}table.c{table-layout:auto}table.c th:first-child{text-align:left;font-weight:400;color:var(--ink2)}table.c thead th{white-space:nowrap}table.c thead th:first-child{color:var(--ink3)}
-</style></head><body><main>
-<h1>Find a better version</h1>
-<p>Tap the four steps to see the screen before the search, while it runs, and with each of the two possible answers. The switches work. All results here are sample numbers.</p>
-<div class="tabs" role="group" aria-label="Step"></div>
-<div class="pair" style="grid-template-columns:minmax(0,24.5rem)"><figure><figcaption>On your phone</figcaption><div class="scr p" data-v></div></figure></div>
-<h2>The same screen on a laptop</h2>
-<div class="scr p" data-v></div>
-</main>
+.demo{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .75rem;padding:.375rem 1rem;background:var(--s2);border-bottom:1px solid var(--rule);font-size:.8125rem;color:var(--ink2)}
+.demo span{flex:1 1 9rem}.demo button{border:0;background:none;min-height:2.75rem;padding:0 .125rem;font-weight:500;color:var(--acc)}.demo [aria-pressed=true]{color:var(--ink);text-decoration:underline;text-underline-offset:.375rem;text-decoration-thickness:2px}
+main{max-width:76rem;margin:auto;padding:.875rem 1rem 4rem}
+.back{margin:0;font-size:.875rem;color:var(--acc);font-weight:500}
+h1{margin:.375rem 0 .25rem;font-size:1.75rem;line-height:1.12;letter-spacing:-.025em;font-weight:600;text-wrap:balance}
+.lead{margin:0 0 .875rem;color:var(--ink2);max-width:62ch;text-wrap:pretty}
+h2{margin:0 0 .25rem;font-size:1.25rem;line-height:1.2;letter-spacing:-.015em;font-weight:600}
+.n{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;white-space:nowrap}.up{color:var(--go)}.dn{color:var(--stop)}
+.top{display:grid;gap:1.25rem}
+.map{background:var(--s1);border:1px solid var(--rule);border-radius:.75rem;overflow:hidden;align-self:start}
+.map svg{display:block;width:100%;touch-action:manipulation}.map text{font:500 11px Geist,sans-serif;fill:var(--ink3)}.map text.v{fill:var(--ink);font-size:12px;font-weight:600}.map text.q{fill:var(--acc)}
+.map .zone{fill:var(--accbg)}.map .ax{stroke:var(--rule2);stroke-dasharray:2 3}
+.dot{fill:var(--ink3);opacity:0;transform-box:fill-box;transform-origin:center;transform:scale(.2);transition:opacity .3s,transform .3s,fill .3s}.dot.in{opacity:.55;transform:none}.dot.live{fill:var(--acc);opacity:1}.dot.out{opacity:.16}.dot.win{fill:var(--go);opacity:1;transform:scale(1.5)}
+.ver{fill:var(--bg);stroke:var(--ink);stroke-width:2}.pick{fill:none;stroke:var(--ink);stroke-width:2}
+.eye{fill:none;stroke:var(--go);stroke-width:2;stroke-linejoin:round;stroke-dasharray:130;animation:eye .7s ease-out both}@keyframes eye{from{stroke-dashoffset:130}to{stroke-dashoffset:0}}
+.cap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.125rem 1rem;margin:0;padding:.625rem .875rem;border-top:1px solid var(--rule);font-size:.8125rem;line-height:1.45;color:var(--ink2);min-height:3.75rem;align-content:center}.cap b{font-weight:500;color:var(--ink)}
+.side{display:grid;gap:1.25rem;align-content:start}
+.btn{min-height:3rem;border:1px solid var(--rule2);border-radius:.625rem;background:var(--s1);padding:0 1rem;font-weight:500;font-size:.9375rem;width:100%}.btn.main{background:var(--acc);border-color:var(--acc);color:var(--on)}.acts{display:grid;gap:.5rem}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--rule2);border-radius:.625rem;overflow:hidden}.seg button{border:0;background:none;min-height:2.75rem;font-size:.875rem;font-weight:500;color:var(--ink2)}.seg [aria-pressed=true]{background:var(--accbg);color:var(--ink)}
+.small{margin:.5rem 0 0;font-size:.875rem;color:var(--ink2);text-wrap:pretty}
+.sift{list-style:none;margin:.5rem 0 0;padding:0}.sift button{display:grid;grid-template-columns:3.25rem minmax(0,1fr);gap:.75rem;align-items:center;width:100%;border:0;background:none;text-align:left;padding:.5rem 0;min-height:3.5rem;line-height:1.35}.sift button:disabled{cursor:default}.sift li+li{border-top:1px solid var(--rule)}
+.sift .c{font-size:1.375rem;font-weight:500;text-align:right;color:var(--ink3)}.sift .c i{display:inline-grid;place-items:center;width:1.75rem;height:1.75rem;border:1px solid var(--rule2);border-radius:50%;font:500 .8125rem/1 Geist,sans-serif;color:var(--ink2)}.sift .has .c{color:var(--ink)}.sift li:last-child.has .c{color:var(--go)}.sift li.zero .c{color:var(--stop)!important}.sift b{display:block;font-size:.9375rem;font-weight:500}.sift small{display:block;font-size:.8125rem;color:var(--ink2)}.sift [aria-pressed=true] b{color:var(--acc)}.sift .todo b{color:var(--ink2)}
+.win{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:.25rem 1rem;font-size:.9375rem;align-items:baseline;margin:0 0 .25rem}.win .h{font-size:.8125rem;color:var(--ink2);text-align:right}.win>span:nth-child(3n+1){color:var(--ink2);font-size:.875rem}.win .n{text-align:right}.win .o{color:var(--ink3)}.win .x{font-size:1.25rem;font-weight:500}
+section{margin-top:2.5rem}
+.lanes{display:grid;gap:1.75rem;margin-top:1rem}.lane h3{margin:0;font-size:.9375rem;font-weight:500}.lane .chg{margin:0 0 .25rem;font-size:1.25rem;font-weight:600;letter-spacing:-.01em;line-height:1.3}.lane .chg s{font-weight:400;font-size:1rem;color:var(--ink3);text-decoration-thickness:1px}
+.lane .g{position:relative}.lane svg,.ex svg{display:block;width:100%;overflow:visible}.lane text,.ex text{font:500 11px Geist,sans-serif;fill:var(--ink3)}.lane input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}.lane input:focus-visible+svg{outline:2px solid var(--acc);outline-offset:4px;border-radius:.25rem}
+.band{fill:color-mix(in srgb,var(--go) 16%,transparent)}.crv{fill:none;stroke:var(--ink2);stroke-width:2;stroke-linejoin:round}.zero{stroke:var(--rule2)}
+.rd{display:flex;justify-content:space-between;gap:.75rem;margin:.375rem 0 0;font-size:.8125rem;color:var(--ink2)}
+.flat{margin:1.25rem 0 0;padding-top:.875rem;border-top:1px solid var(--rule);font-size:.875rem;color:var(--ink2)}
+.ex .a,.ex .b{fill:none;stroke-linejoin:round;stroke-width:1.75;stroke:var(--ink3)}.ex .b{stroke:var(--go);stroke-width:2.5}.ex .hid{fill:var(--accbg)}.ex text.l{font-size:12px;font-weight:600;fill:var(--ink)}
+.mths{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:.25rem 0 0;font-size:.75rem;text-align:center;line-height:1.5}.mths span{display:block;color:var(--ink3)}
+.tag{font-size:.8125rem;color:var(--ink3)}
+@media(min-width:56rem){main{padding-top:1.5rem}h1{font-size:2.5rem}.lead{font-size:1.0625rem}.top{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:2rem}.lanes{grid-template-columns:repeat(3,minmax(0,1fr));gap:2.5rem}section{margin-top:3.5rem}h2{font-size:1.5rem}.mths{font-size:.875rem}}
+@media(prefers-reduced-motion:reduce){.dot,.eye{transition:none;animation:none}}
+</style></head><body>
+<div class="demo"><span>Mockup. Show me the search that ends with:</span><button data-end="1">a winner</button><button data-end="0">nothing works</button></div>
+<main id="app"></main>
 <script>{
-let step=0;
-const NAMES=['Before','Running','A better one','Nothing works'];
-const S=[['Start time','09:20 to 11:00',9,1],['Close time','14:00 to 15:15',6,1],['Profit limit','₹1,000 to ₹5,000, or none',7,1],['Loss limit','₹1,000 to ₹5,000, or none',7,1],['Stop on each leg','20% to 60%, or none',8,1],['Enter again after a stop','no, once or twice',3,1]];
-const T=[['Strikes further away','the sold call and put 50 to 300 points out',4,0],['Buy a hedge','a cheaper option that caps the loss',3,0],['Skip some days','expiry day, or after a big move',4,0]];
-const plan=()=>{const on=[...S,...T].filter(r=>r[3]),one=on.reduce((a,r)=>a+r[2],0),mix=on.length>2?300:on.length===2?on[0][2]*on[1][2]:0;return{n:one+mix,one,mix,min:Math.max(1,Math.round((one+mix)*5/60))}};
-const tag='<span class="tag">SAMPLE NUMBERS</span>';
-const head=(t,s)=>`<p class="back">← NIFTY 50 straddel intraday</p><h3>${t}</h3><p class="sub">${s}</p>`;
-const opt=(r,g,i)=>`<button class="opt" role="switch" aria-checked="${!!r[3]}" data-g="${g}" data-i="${i}"><span><b>${r[0]}</b>${r[1]}</span><span class="sw"></span></button>`;
-const li=(c,m,b,t,r='')=>`<li class="${c}"><i>${m}</i><span><b>${b}</b><br>${t}</span><span class="n">${r}</span></li>`;
-function before(){const p=plan();return head('Find a better version','Starts from version 3, the one that loses least.')+
-`<p class="say">I test many small changes and tell you if one of them really helps, or if none does.</p>
-<div class="d"><div class="col"><div class="card"><h4 class="hd">What may it change?</h4>${S.map((r,i)=>opt(r,'s',i)).join('')}</div>
-<div class="card"><h4 class="hd">The trade itself</h4><p class="hs">Turn these on if the settings alone don’t help.</p>${T.map((r,i)=>opt(r,'t',i)).join('')}</div></div>
-<div class="col"><div class="card box"><h4>A better version must</h4><ul class="ck">${li('','1','Earn more for a smaller worst fall','Not just the highest profit.')}${li('','2','Sit in a safe zone','Its neighbours must earn too, so it is not one lucky number.')}${li('','3','Hold in most months','And on both calm days and big-move days.')}${li('','4','Pass the final exam','One run on two hidden months that no test has used.')}</ul></div>
-<div class="card"><div class="big"><div><b class="n">${p.n}</b>tests</div><div><b class="n">78</b>days to learn from</div><div><b class="n">${p.min} min</b>about</div></div></div>
-<div class="acts" style="margin-top:0"><button class="btn main" data-go="1" ${p.n?'':'disabled'}>${p.n?'Start the search':'Turn on something to change'}</button></div>
-<p class="note" style="margin-top:0">It runs in the background and gives way to live prices and alerts.</p></div></div>`}
-function running(){const p=plan(),done=p.one+Math.round(p.mix*.4),left=Math.max(1,Math.round((p.n-done)*5/60));return head('Searching for a better version','Started from version 3.')+
-`<div class="d"><div class="card box"><h4>${done} of ${p.n} tests done</h4><div class="pb"><u style="width:${Math.round(done/p.n*100)}%"></u></div><p class="note" style="margin-top:0">About ${left} minutes left. You can close this page. Telegram tells you when it is finished.</p></div>
-<div class="card box"><ul class="ck">${li('ok','✓','Each setting on its own','Finds the few that matter.',p.one)}${p.mix?li('now','','Mixing the ones that matter','The rest stay as in version 3.',(done-p.one)+' of '+p.mix):''}${li('','','Safe zone','Checks the neighbours of the best ones.')}${li('','','Months, calm and big-move days','Rejects a profit that came from one good month.')}${li('','','Final exam','The best one to three, once, on the hidden months.')}</ul></div></div>
-<p class="note">Results stay hidden until the end, so nobody picks a winner halfway.</p><div class="acts"><button class="btn">Stop the search</button></div>`}
-const IM=[['Start time',100,'matters'],['Stop on each leg',72,'matters'],['Loss limit',46,'matters'],['Close time',14,'little'],['Profit limit',9,'little'],['Enter again',5,'little']];
-const im=()=>`<div class="im">${IM.map(r=>`<div class="${r[1]<20?'lo':''}"><span>${r[0]}</span><u style="width:${r[1]}%"></u><span>${r[2]}</span></div>`).join('')}</div>`;
-const X=['09:20','09:30','09:40','09:50','10:00'],Y=['25%','30%','35%','40%','50%'];
-const G=[[-3.1,1.2,2.4,-1.8,-9.6],[0.6,6.8,8.1,1.9,-7.2],[1.4,8.9,11.4,3.2,-6.5],[-0.4,7.3,9.2,2.1,-8.8],[-2.9,2.2,3.6,-2.4,-12.1]],B=[[-4.2,-2.1,-5.6,-3.3,-9.6],[-2.8,-3.9,-1.7,-6.1,-7.2],[-5.1,9.8,-4.4,-2.6,-8.5],[-3.6,-2.2,-6.3,-4.9,-8.8],[-2.9,-5.7,-3.1,-7.4,-12.1]];
-const hm=(g,z)=>`<div class="hm" role="img" aria-label="Result in thousands of rupees for each start time and leg stop"><span class="h"></span>${X.map(x=>`<span class="h">${x}</span>`).join('')}${g.map((r,i)=>`<span class="h">${Y[i]}</span>`+r.map((v,j)=>`<span class="${z(i,j)?'z':''}" style="background:color-mix(in srgb,var(--${v>0?'go':'stop'}) ${Math.min(48,10+Math.abs(v)*3.4)}%,var(--s1))">${(v>0?'+':'−')+Math.abs(v).toFixed(1)}</span>`).join('')).join('')}</div>`;
-const cmp=(h,rows)=>`<table class="c"><thead><tr><th>After costs</th>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr><th>${r[0]}</th>${r.slice(1).map(v=>`<td class="n ${v[0]==='+'?'up':v[0]==='−'?'dn':''}">${v}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-function found(){const p=plan();return head('Search report',`${p.n} tests, started from version 3.`)+tag+
-`<p class="say">One better version passed every check. It starts at 09:40 with a 35% stop on each leg.</p>
-<div class="d"><div class="col"><div class="card">${cmp(['Version 3','New'],[['Learning days (78)','−₹2,973','+₹11,400'],['Hidden months, final exam','−₹1,850','+₹3,900'],['Worst fall','−₹11,681','−₹6,200'],['Months that earned','2 of 5','4 of 5'],['Calm days','−₹3,940','+₹8,100'],['Big-move days','+₹967','+₹3,300']])}</div>
-<div class="acts" style="margin-top:0"><button class="btn main">Save as version 5</button><button class="btn">See its trades</button></div>
-<div class="card box"><h4>What mattered</h4>${im()}<p class="note">Changing the last three hardly moves the result, so they stay as in version 3.</p></div></div>
-<div class="col"><div class="card box"><h4>The safe zone</h4>${hm(G,(i,j)=>i>0&&i<4&&j>0&&j<3)}<p class="note">Start time across, leg stop down, result in ₹ thousand. The outlined block earns everywhere, so a small change doesn’t break it.</p></div>
-<div class="card box"><h4>Looked good, but rejected</h4><ul class="ck">${li('no','✕','Start 09:20, no loss limit','All its profit came from August.')}${li('no','✕','Start 10:30, leg stop 45%','All its neighbours lose.')}${li('no','✕','Loss limit ₹4,000','Earned while learning, lost in the final exam.')}</ul></div></div></div>
-<p class="note">After ${p.n} tries, some good results are luck. Version 5 still has to prove itself on paper before real money.</p>`}
-function none(){const p=plan();return head('Search report',`${p.n} tests, started from version 3.`)+tag+
-`<p class="say">Nothing works. No change of settings makes this straddle earn, so stop tuning it.</p>
-<div class="d"><div class="col"><div class="card box"><h4>The best try, and why it failed</h4><p class="note" style="margin:0 0 .75rem">Start 09:30 with a 35% stop on each leg: <span class="n up">+₹9,800</span></p><ul class="ck">${li('ok','✓','Earned more for a smaller fall','Better than version 3 on the 78 days.')}${li('no','✕','No safe zone','Every neighbour loses. It was one lucky number.')}${li('no','✕','One good month','August made all of the profit.')}${li('','','Final exam not used','The hidden months stay unseen for a better idea.')}</ul></div>
-<div class="acts" style="margin-top:0"><button class="btn main" data-trade>Try changing the trade itself</button><button class="btn">Archive this strategy</button></div></div>
-<div class="col"><div class="card box"><h4>One lucky number</h4>${hm(B,(i,j)=>i===2&&j===1)}<p class="note">Start time across, leg stop down, result in ₹ thousand. One green box in a red field is luck.</p></div>
-<div class="card box"><h4>What mattered</h4>${im()}</div></div></div>`}
-const R=[before,running,found,none],boxes=document.querySelectorAll('[data-v]'),tabs=document.querySelector('.tabs');
-const go=n=>{step=n;tabs.innerHTML=NAMES.map((t,i)=>`<button data-t="${i}" aria-pressed="${i===step}">${t}</button>`).join('');boxes.forEach(b=>b.innerHTML=R[step]())};
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
- if(b.dataset.t){go(+b.dataset.t);tabs.children[step].focus({preventScroll:true})}
- else if(b.dataset.go){go(+b.dataset.go);tabs.scrollIntoView()}
- else if('trade' in b.dataset){T.forEach(r=>r[3]=1);go(0);tabs.scrollIntoView()}
- else if(b.dataset.g){const box=b.closest('[data-v]'),r=(b.dataset.g==='s'?S:T)[b.dataset.i];r[3]=r[3]?0:1;go(0);box.querySelector(`[data-g="${b.dataset.g}"][data-i="${b.dataset.i}"]`).focus({preventScroll:true})}});
-go(0);
+const V3=[1530,-2729,209,2988,233,-2181,985,1709,-2229,388,-2285,1741,-1524,255,-2546,-657,-66,-1811,-2267,-52,1755,2578,1287,1499,-351,757,1026,-764,1076,-359,592,-665,901,-2372,-2154,22,174,39,1622,3067,-2139,-2247,912,-175,2442,1222,361,-2300,2292,403,339,1563,-2245,-883,1400,-2262,292,-2475,-3286,2996,46,-2276,319,-3306,2955,-297,2938,180,-2170,2923,-2150,336],BIG="000001000000000001000000000000010010000000001100000010101101011110111101",MO=[6,6,6,7,7,7,7,7,7,7,7,7,7,7,7,7,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10];
+const VER=[[28.2,-13.3,'v1',10,4],[13.6,-3.5,'v2',-22,14],[11.7,-2.9,'v3',9,14],[32,-30.5,'v4',10,4]];
+const L={start:['09:20','09:30','09:40','09:50','10:00','10:10','10:20','10:30','11:00'],leg:['20%','25%','30%','35%','40%','45%','50%','none'],loss:['₹1,000','₹1,500','₹2,000','₹2,500','₹3,000','₹4,000','₹5,000']};
+const CURVE={1:{start:[1.4,8.9,11.4,7.2,1.3,-4.5,-9.1,-11.8,-13.5],leg:[-4.6,2.4,8.1,11.4,9.2,6,3.6,-7.9],loss:[-4.1,3.8,8.9,11.4,10.1,6.4,1.2]},0:{start:[-5.1,9.8,-4.4,-2.6,-8.5,-6.1,-9.9,-8.2,-12.6],leg:[-7.2,-3.8,-3.9,9.8,-2.2,-6.4,-5.7,-10.3],loss:[-9.4,-6.8,-3.2,9.8,-4.1,-7.7,-8.6]}};
+const SET={start:['Start time','09:20',0],leg:['Stop on each leg','34% and 50%',6],loss:['Loss limit','₹2,000',2]},NEW={1:{start:2,leg:3,loss:3},0:{start:1,leg:3,loss:3}},BAND={start:[1,3],leg:[2,5],loss:[1,5]};
+const CHECK=[['tests tried','Every setting alone, then the ones that matter together'],['beat version 3','More profit and a smaller worst fall'],['sit in a safe zone','Their neighbours earn too, so it is not one lucky number'],['earn in most months','And on both calm days and big-move days'],['pass the final exam','Two months that no test has ever seen']];
+const WHY=['','version 3 was better.','its neighbours lose money, so it was luck.','one good month made all its profit.','it lost money in the final exam.'];
+const inr=(v,s=1)=>(v>0&&s?'+':v<0?'−':'')+'₹'+Math.abs(Math.round(v)).toLocaleString('en-IN'),cls=v=>v>0?'up':'dn',sum=a=>a.reduce((p,v)=>p+v,0);
+const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const gs=r=>Math.sqrt(-2*Math.log(r()+1e-9))*Math.cos(6.283*r());
+const fall=a=>{let c=0,p=0,m=0;a.forEach(x=>{c+=x;p=Math.max(p,c);m=Math.min(m,c-p)});return -m};
+const months=a=>[6,7,8,9,10].map(m=>sum(a.filter((x,i)=>MO[i]===m)));
+let NEWD;for(let s=1;s<4000;s++){const r=rng(s),a=MO.map((m,i)=>gs(r)*1350),k=(11400-sum(a))/72,b=a.map(x=>x+k),mm=months(b),q=sum(b.filter((x,i)=>BIG[i]==='0'));if(fall(b)<6600&&mm.filter(x=>x>0).length===4&&Math.min(...mm)>-1500&&q>5000&&q<9500){NEWD=b;break}}
+const mk=(seed,n,tot,sd)=>{const r=rng(seed),a=[...Array(n)].map(()=>gs(r)*sd),k=(tot-sum(a))/n;return a.map(x=>x+k)};
+const EX={a:mk(5,40,-1850,1300),b:mk(11,40,3900,1100)},WF=fall(NEWD)/1000;
+function cloud(end){const r=rng(end?21:8),d=[],N=339;for(let i=0;i<N;i++){const f=5.5+30*Math.pow(r(),.8),p=Math.max(-33.5+r()*3,Math.min(10.5,(end?7:1)-1.02*f+gs(r)*(end?4.6:4.2)));d.push({f,p,k:1,c:[L.start[r()*9|0],L.leg[r()*8|0],L.loss[r()*7|0]]})}
+ const w=end?{f:WF,p:11.4,c:['09:40','35%','₹2,500'],k:9}:{f:8.1,p:9.8,c:['09:30','35%','₹2,500'],k:2};
+ const b=d.filter(q=>q.p>-2.87&&q.f<11.7).sort((a,z)=>z.p-z.f-(a.p-a.f));
+ b.forEach((q,i)=>q.k=end?(i<2?4:i<6?3:i%3===0&&i<22?3:2):(i%9===4?3:2));d.splice(170,0,w);if(end)d.forEach(q=>{if(q!==w&&q.p>10.9)q.p=9.5});return d}
+let end=1,phase='before',cnt=0,level=0,trade=0,pick=null,D=cloud(1),timer=0;
+const $=(q,e=document)=>e.querySelector(q),app=$('#app');
+const alive=l=>D.filter(q=>q.k>l).length;
+function map(){const box=$('.map .pic');if(!box)return;const W=box.clientWidth,H=W>560?Math.min(500,W*.66):W*.88,l=12,rr=14,t=26,b=26,x=f=>l+(1-f/36.5)*(W-l-rr),y=p=>t+(15-p)/51*(H-t-b),R=W>560?4.5:3.2;
+ const x3=x(11.7),y3=y(-2.87),w=D.find(q=>q.k===9);
+ box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Map of all tests: higher means more profit, further right means a smaller worst fall">
+ <rect class="zone" x="${x3}" y="0" width="${W-x3}" height="${y3}"/><text class="q" x="${W-10}" y="17" text-anchor="end">${W>560?'Better than version 3':'better than v3'}</text>
+ <line class="ax" x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}"/><text x="10" y="${y(0)-6}">₹0 profit</text><text x="10" y="17">↑ earns more</text><text x="${W-10}" y="${H-9}" text-anchor="end">falls less →</text>
+ ${D.map((q,i)=>`<circle class="dot" data-i="${i}" cx="${x(q.f).toFixed(1)}" cy="${y(q.p).toFixed(1)}" r="${R}"/>`).join('')}
+ ${VER.map(v=>`<circle class="ver" cx="${x(v[0])}" cy="${y(v[1])}" r="${R+1.5}"/><text class="v" x="${x(v[0])+v[3]}" y="${y(v[1])+v[4]}">${v[2]}</text>`).join('')}<g class="ov"></g></svg>`;
+ const svg=$('svg',box);svg.onclick=e=>{if(phase!=='done')return;const o=svg.getBoundingClientRect(),X=e.clientX-o.left,Y=e.clientY-o.top;let m=26,h=null;D.forEach((q,i)=>{const z=Math.hypot(x(q.f)-X,y(q.p)-Y)-(q.k>level?5:0);if(z<m){m=z;h=i}});pick=h;paint()};
+ box._xy=q=>[x(q.f),y(q.p),R];paint()}
+function paint(){const box=$('.map .pic');if(!box)return;box.querySelectorAll('.dot').forEach((c,i)=>{const q=D[i],on=phase!=='before'&&i<cnt,s=on&&level>0;c.setAttribute('class','dot'+(on?' in':'')+(s?(q.k>level?(level===4?' win':' live'):' out'):''))});
+ const ov=$('.ov',box),w=D.find(q=>q.k===9);let h='';if(phase==='done'&&level===4&&w){const[a,b]=box._xy(w);h+=`<path class="eye" transform="translate(${a} ${b})" d="M-25 0Q0 -24 25 0Q0 24 -25 0Z"/><text class="v" x="${a-31}" y="${b+4}" text-anchor="end">version 5</text>`}
+ if(phase==='done'&&!end&&pick==null){const[a,b]=box._xy(D[170]);h+=`<circle class="pick" cx="${a}" cy="${b}" r="9"/><text class="v" x="${a-15}" y="${b+4}" text-anchor="end">best try</text>`}
+ if(pick!=null){const[a,b,r]=box._xy(D[pick]);h+=`<circle class="pick" cx="${a}" cy="${b}" r="${r+5}"/>`}if(ov.dataset.h!==h){ov.dataset.h=h;ov.innerHTML=h}
+ const q=pick!=null&&D[pick],cap=$('.cap');cap.innerHTML=phase==='before'?'<span>Your four versions. Each new test becomes a dot, and the best place is the top right corner.</span>':phase==='run'?`<span>Trying now</span><b>Start ${D[Math.min(cnt,339)].c[0]}, leg stop ${D[Math.min(cnt,339)].c[1]}, loss limit ${D[Math.min(cnt,339)].c[2]}</b>`:phase==='sift'?'<span>Removing the ones that only look good.</span>':q?`<b>Start ${q.c[0]}, leg stop ${q.c[1]}, loss limit ${q.c[2]}</b><span><span class="n ${cls(q.p)}">${inr(q.p*1000)}</span>, worst fall <span class="n">${inr(q.f*1000,0)}</span></span><span style="flex-basis:100%">${q.k===9?'Passed all four checks.':'Out at check '+q.k+': '+WHY[q.k]}</span>`:'<span>Tap any dot to see what was tried and why it was removed.</span>'}
+const sift=()=>`<ol class="sift">${CHECK.map((c,i)=>{const n=phase==='run'?(i?null:cnt):phase==='before'?null:phase==='sift'&&i>level?null:alive(i),skip=!end&&i===4&&phase==='done';return `<li class="${n!=null&&!skip?'has':''} ${i&&n===0&&!skip?'zero':''} ${n==null?'todo':''}"><button data-lv="${i}" ${phase==='done'?`aria-pressed="${level===i}"`:'disabled'}><span class="c n">${skip?'–':n==null?(i?`<i>${i}</i>`:340+trade*11):n}</span><span><b>${phase==='before'&&i?['','Beat version 3','Sit in a safe zone','Earn in most months','Pass the final exam'][i]:c[0]}</b><small>${skip?'Not used, so it stays fresh for your next idea':c[1]}</small></span></button></li>`}).join('')}</ol>`;
+const lane=k=>{const s=SET[k],c=CURVE[end][k],nw=NEW[end][k];return `<div class="lane" data-k="${k}"><h3>${s[0]}</h3><p class="chg">${end?`<s>${s[1]}</s> → ${L[k][nw]}${k==='leg'?' both':''}`:`One lucky number: ${L[k][nw]}`}</p><div class="g"><input type="range" min="0" max="${c.length-1}" value="${nw}" aria-label="${s[0]}"><svg></svg></div><p class="rd"></p></div>`};
+function lanes(){app.querySelectorAll('.lane').forEach(e=>{const k=e.dataset.k,c=CURVE[end][k],i=+$('input',e).value,g=$('.g',e),W=g.clientWidth,H=104,x=j=>6+j/(c.length-1)*(W-12),y=v=>8+(12-v)/26*(H-26),b=BAND[k];
+ $('svg',e).outerHTML=`<svg viewBox="0 0 ${W} ${H}" height="${H}">${end?`<rect class="band" rx="4" x="${x(b[0])-6}" width="${x(b[1])-x(b[0])+12}" y="0" height="${H-18}"/>`:''}<line class="zero" x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}"/><path class="crv" d="${c.map((v,j)=>(j?'L':'M')+x(j)+' '+y(v)).join('')}"/><circle cx="${x(i)}" cy="${y(c[i])}" r="6" fill="var(--${c[i]>0?'go':'stop'})"/><text x="0" y="${H-2}">${L[k][0]}</text><text x="${W}" y="${H-2}" text-anchor="end">${L[k].at(-1)}</text>${end?`<text x="${(x(b[0])+x(b[1]))/2}" y="${H-2}" text-anchor="middle" style="fill:var(--go)">safe zone</text>`:''}</svg>`;
+ $('.rd',e).innerHTML=`<span>At ${L[k][i]}</span><span class="n ${cls(c[i])}">${inr(c[i]*1000)}</span>`})}
+function exam(){const s=$('.ex .pic');if(!s)return;const W=s.clientWidth,H=W>700?260:190,cu=a=>{let c=0;return[0,...a.map(x=>c+=x)]},A=cu([...V3,...EX.a]),B=cu([...NEWD,...EX.b]),lo=Math.min(...A,...B),hi=Math.max(...A,...B),x=i=>i/112*W,y=v=>24+(hi-v)/(hi-lo)*(H-34),p=a=>a.map((v,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)).join('');
+ s.innerHTML=`<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Running total of version 3 and version 5"><rect class="hid" x="${x(72)}" y="0" width="${W-x(72)}" height="${H}"/><text x="${x(72)+8}" y="16">final exam</text><text x="0" y="16">learning days</text><line class="zero" x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}"/><path class="a" d="${p(A)}"/><path class="b" d="${p(B)}"/><text class="l" x="${W-4}" y="${y(B[112])+34}" text-anchor="end">version 5</text><text class="l" x="${W-4}" y="${Math.min(H-6,y(A[112])+24)}" text-anchor="end">version 3</text></svg>`}
+function draw(){clearTimeout(timer);const wf=WF*1000,q=sum(NEWD.filter((x,i)=>BIG[i]==='0')),mm=[...months(NEWD),sum(EX.b.slice(0,20)),sum(EX.b.slice(20))],sample='<p class="tag">Sample numbers, to show the screen.</p>';
+ const H={before:['Let me find a better version','You did four by hand. I try about 340 and keep only what is not luck.'],run:[`<span class="n" style="font-family:inherit" data-c>${cnt} of 340</span> tests done`,'You can close this page. Telegram tells you when it is ready.'],sift:['Now the hard part: is it luck?','Good results are easy to find. I remove the ones that will not last.'],done:end?['1 of 340 survived','It starts at 09:40, with a 35% stop on each leg and a ₹2,500 loss limit.']:['Nothing survived','Changing the settings will not fix this straddle. Stop tuning it.']}[phase];
+ const side={before:`<div class="acts"><div class="seg" role="group" aria-label="What may change"><button data-tr="0" aria-pressed="${!trade}">Settings only</button><button data-tr="1" aria-pressed="${!!trade}">Also the trade</button></div><p class="small" style="margin:0 0 .25rem">${trade?'Times, limits and stops, and also strikes further away, a bought hedge and skipping some days.':'Other start and close times, profit and loss limits, leg stops and entering again.'}</p><button class="btn main" data-run>Start, about 30 minutes</button></div><div><h2>What a winner must do</h2>${sift()}</div>`,
+ run:`<div><h2>What happens next</h2>${sift()}</div><button class="btn" data-reset>Stop the search</button>`,sift:`<div><h2>Four checks against luck</h2>${sift()}</div>`,
+ done:end?`<div><div class="win"><span></span><span class="h">version 3</span><span class="h">version 5</span><span>Profit after costs</span><span class="n o">${inr(sum(V3))}</span><span class="n x up">+₹11,400</span><span>Worst fall</span><span class="n o">₹11,681</span><span class="n x">${inr(wf,0)}</span></div></div><div class="acts"><button class="btn main">Save as version 5</button><button class="btn">See its trades</button></div><div><h2>How the others went out</h2>${sift()}</div>`
+ :`<div class="acts"><p class="small" style="margin:0 0 .25rem">Times and limits were not the problem. A bought hedge or strikes further away change the risk itself.</p><button class="btn main" data-again>Search again, also the trade</button><button class="btn">Archive this strategy</button></div><div><h2>How they went out</h2>${sift()}</div>`}[phase];
+ const more=phase!=='done'?'':`<section><h2>${end?'What to change, and how far it is safe':'Why the best try is not real'}</h2><p class="small" style="margin-top:0">${end?'Slide along a line. Inside the green zone it still earns, so a small difference in live trading does not break it.':'Slide along a line. Move one step away from the best number and it loses money.'}</p><div class="lanes">${['start','leg','loss'].map(lane).join('')}</div><p class="flat">Close time, profit limit and entering again made almost no difference${end?', so they stay as in version 3.':'.'}</p></section>`+(end?`<section class="ex"><h2>It also earned over two months it had never seen</h2><p class="small" style="margin:0 0 .75rem">On the learning days it made ${inr(q)} on calm days and ${inr(11400-q)} on big-move days.</p><div class="pic"></div><div class="mths">${['Jun','Jul','Aug','Sep','Oct','Nov','Dec'].map((m,i)=>`<div><span>${m}</span><b class="n ${cls(mm[i])}" style="font-weight:500">${(mm[i]>0?'+':'−')+Math.abs(mm[i]/1000).toFixed(1)}</b></div>`).join('')}</div><p class="small">Version 5 by month, in ₹ thousand. Next it must prove itself on paper, before any real money.</p></section>`:'');
+ app.innerHTML=`<p class="back">← NIFTY 50 straddel intraday</p><h1>${H[0]}</h1><p class="lead">${H[1]}</p><div class="top"><div class="map"><div class="pic"></div><p class="cap"></p></div><div class="side">${side}${phase==='before'?'':sample}</div></div>${more}`;
+ document.querySelectorAll('[data-end]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.end===end));map();lanes();exam();if(phase==='run'||phase==='sift')tick()}
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function tick(){timer=setTimeout(()=>{if(phase==='run'){cnt=Math.min(340,cnt+(still?340:3));$('[data-c]').textContent=cnt+' of 340';$('.sift .c').textContent=cnt;paint();if(cnt<340)tick();else{phase='sift';level=0;draw()}}
+ else{const last=end?4:3;if(level<last){level++;draw()}else{phase='done';if(!end)level=3;draw()}}},phase==='run'?45:1300)}
+const reset=()=>{phase='before';cnt=0;level=0;pick=null;D=cloud(end);draw();scrollTo(0,0)};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.end){end=+d.end;trade=0;reset()}else if(d.tr){trade=+d.tr;draw();$(`[data-tr="${trade}"]`).focus({preventScroll:true})}
+ else if('run' in d){phase='run';cnt=0;draw();scrollTo(0,0)}else if('reset' in d)reset();else if('again' in d){trade=1;reset()}
+ else if(d.lv){level=+d.lv;pick=null;app.querySelectorAll('[data-lv]').forEach(z=>z.setAttribute('aria-pressed',+z.dataset.lv===level));paint()}});
+app.addEventListener('input',lanes);let ww=innerWidth;addEventListener('resize',()=>{if(innerWidth!==ww){ww=innerWidth;map();lanes();exam()}});
+window.__s=p=>{clearTimeout(timer);phase=p;cnt=340;level=p==='done'?(end?4:3):0;draw()};
+document.fonts?.ready.then(()=>{map()});draw();
 }</script></body></html>
