@@ -2811,7 +2811,8 @@ def _legs_story(out: dict, ir: dict, x: dict, p: dict, tfm: int, tz, f: dict) ->
     if not p.get("opened"):
         out["steps"].append({"ms": x.get("entry_ms") or x["conf_ms"], "tf": _tf_name(tfm), "step": "No trade", "text": p.get("why") or "the legs could not open"})
         return
-    legs, t_in = p["legs"], x["entry_ms"]
+    every, t_in = p["legs"], x["entry_ms"]
+    legs = [lg for lg in every if not lg.get("again")]  # as opened; a leg entered again is one more row with the same n
     d_in = datetime.fromtimestamp(t_in / 1000, IST).date()
 
     def expires(lg: dict) -> str:
@@ -2841,17 +2842,23 @@ def _legs_story(out: dict, ir: dict, x: dict, p: dict, tfm: int, tz, f: dict) ->
     if s_in:
         out["levels"].append({"kind": "entry", "price": s_in, "from_ms": t_in, "to_ms": p.get("exit_ms") or out["frame"]["to_ms"],
                               "label": f"{idx} at the start {s_in:,.1f}"})
-    for lg in legs:
+    steps_ = []
+    for lg in every:
+        if lg.get("again"):
+            steps_.append({"ms": lg["entry_ms"], "tf": _tf_name(tfm), "step": "Leg entered again",
+                           "text": f"{'sold' if lg['side'] == 'sell' else 'bought'} the {opt(lg)} at ₹{lg['entry']:g} at {when(lg['entry_ms'])}"})
         for part in lg.get("parts") or []:
-            if part["why"] in ("leg_stop", "at_cost", "half"):
-                what = {"leg_stop": "Leg stop", "at_cost": "Leg back to its price", "half": "Half off"}[part["why"]]
-                out["steps"].append({"ms": part["ms"], "tf": _tf_name(tfm), "step": what,
-                                     "text": f"the {opt(lg)} closed at ₹{part['px']:g} ({part['qty']} qty) at {when(part['ms'])}"})
+            what = {"leg_stop": "Leg stop", "at_cost": "Leg back to its price", "half": "Half off", "leg_trail": "Leg trailing stop", "leg_target": "Leg target",
+                    "leg_time": "Leg closing time", "leg_close": "Closed with the stopped leg"}.get(part["why"])
+            if what:
+                steps_.append({"ms": part["ms"], "tf": _tf_name(tfm), "step": what,
+                               "text": f"the {opt(lg)} closed at ₹{part['px']:g} ({part['qty']} qty) at {when(part['ms'])}"})
+    out["steps"] += sorted(steps_, key=lambda s: s["ms"])
     path = p.get("path") or []
     if not p.get("exit_ms"):
         return
     ends = {"profit_inr": "profit reached", "loss_inr": "loss reached", "profit_pct_of_premium": "profit reached", "loss_pct_of_premium": "loss reached",
-            "lock_inr": "profit lock", "lock_pct_of_premium": "profit lock", "leg_stops": "every leg stopped", "before_expiry_days": "before expiry",
+            "lock_inr": "profit lock", "lock_pct_of_premium": "profit lock", "leg_stops": "every leg stopped", "leg_close": "one leg's stop closed the others", "legs_done": "every leg closed by its own rule", "before_expiry_days": "before expiry",
             "expiry": "expiry", "time": "time exit"}
     net, t_out = p["net_inr"], p["exit_ms"]
     out["frame"]["to_ms"] = t_out  # the position's own end (a loss limit), not the chart trade's later time exit
@@ -2860,7 +2867,7 @@ def _legs_story(out: dict, ir: dict, x: dict, p: dict, tfm: int, tz, f: dict) ->
     if s_in and s_out:
         mins = max(round((t_out - t_in) / MIN), 1)
         mv = s_out - s_in
-        worst = max(legs, key=lambda lg: (lg["exit"] - lg["entry"]) * lg["qty"] * (1 if lg["side"] == "sell" else -1))  # the leg that cost most
+        worst = max(every, key=lambda lg: (lg["exit"] - lg["entry"]) * lg["qty"] * (1 if lg["side"] == "sell" else -1))  # the leg that cost most
         moved = f"{idx} hardly moved in {mins} min" if abs(mv) < 1 else f"{idx} {'rose' if mv > 0 else 'fell'} {abs(mv):,.0f} pts in {mins} min"
         why = (f"{moved}; the {opt(worst)} went ₹{worst['entry']:g} → ₹{worst['exit']:g}"
                + (" (a sold option rising costs money)" if worst["side"] == "sell" and worst["exit"] > worst["entry"] else ""))
@@ -2873,7 +2880,7 @@ def _legs_story(out: dict, ir: dict, x: dict, p: dict, tfm: int, tz, f: dict) ->
                      {"label": "Ended by", "value": ends.get(p["exit_kind"], p["exit_kind"]), "sub": when(t_out), "tone": 0}]
     from bots.tradegenome_sentinel.options import position as _pos
     rows_l = []
-    for lg in legs:
+    for lg in every:
         sg = 1 if lg["side"] == "sell" else -1
         ex = lg.get("exit")
         pts = None if ex is None else (lg["entry"] - ex) * sg
@@ -2882,13 +2889,13 @@ def _legs_story(out: dict, ir: dict, x: dict, p: dict, tfm: int, tz, f: dict) ->
         except Exception:  # noqa: BLE001 - a leg without a charges segment: its money stays, charges shown as 0
             cost = 0.0
         inr = None if pts is None else pts * lg["qty"]
-        rows_l.append({"tag": "Sell" if sg == 1 else "Buy", "tone": "dn" if sg == 1 else "up", "name": f"{opt(lg)} ×{lg['qty']:g}",
+        rows_l.append({"tag": "Sell" if sg == 1 else "Buy", "tone": "dn" if sg == 1 else "up", "name": f"{opt(lg)} ×{lg['qty']:g}" + (" again" if lg.get("again") else ""),
                        "open": f"{lg['entry']:g}", "close": "—" if ex is None else f"{ex:g}", "pts": "—" if pts is None else f"{pts:+.2f}",
                        "cost": rs(cost, False), "inr": "—" if inr is None else rs(inr), "tone_v": 0 if not inr else (1 if inr > 0 else -1)})
     out["legs"] = {"title": "Every leg, every price", "rows": rows_l,
-                   "total": {"net": f"{len(legs)} legs", "pts": f"{sum(float(r['pts']) for r in rows_l if r['pts'] != '—'):+.2f}",
+                   "total": {"net": f"{len(legs)} legs" + (f", {len(every) - len(legs)} entered again" if len(every) > len(legs) else ""), "pts": f"{sum(float(r['pts']) for r in rows_l if r['pts'] != '—'):+.2f}",
                              "cost": rs(p["charges_inr"], False), "inr": rs(net), "tone_v": 1 if net > 0 else -1 if net < 0 else 0},
-                   "note": f"₹ per leg = points × quantity; charges for {sum(1 + len(lg.get('parts') or []) if lg.get('parts') else 2 for lg in legs)} orders."}
+                   "note": f"₹ per leg = points × quantity; charges for {sum(1 + len(lg.get('parts') or []) if lg.get('parts') else 2 for lg in every)} orders."}
     if not path:
         return
     exits = pos.get("exits") or []
@@ -2921,7 +2928,8 @@ def _legs_story(out: dict, ir: dict, x: dict, p: dict, tfm: int, tz, f: dict) ->
         note = f"Lowest {rs(low['net_inr'])} at {_hm(low['ms'], IST)} IST."
         if loss is not None:
             note += f" The loss limit {rs(loss)} was never reached; the trade ended by {ends.get(p['exit_kind'], p['exit_kind'])}."
-    cols = ["Time", "Money", idx] + [f"{lg['strike']:g} {lg['kind']}" if lg["kind"] != "FUT" else "Future" for lg in legs] + ["To close all"]
+    held = {lg["n"]: list(dict.fromkeys(f"{x['strike']:g}" for x in every if x["n"] == lg["n"] and x["kind"] != "FUT")) for lg in legs}
+    cols = ["Time", "Money", idx] + [f"{' / '.join(held[lg['n']])} {lg['kind']}" if lg["kind"] != "FUT" else "Future" for lg in legs] + ["To close all"]
     rows = []
     for r in path:
         sp = spot(r["ms"])

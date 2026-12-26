@@ -114,6 +114,10 @@ mockup `docs/AiBot/TradeGenomeSentinel/mockups/119_multi_leg_builder_mockup.html
 Owner ticked: one builder (not a separate option page), NIFTY first. Paused single-leg items: deploy of f48f9cbd engine
 fixes, Mark Library pieces from drafts 12–16. (The 3 failing test_sentinel_viewer_mtf tests were fixed 21 Dec: the harness lacked the autoPrice stub added by db9a1bd8.)
 
+**Each leg on its own (26 Dec 2026, mockup 126, NSE + MCX):** stop, target, trail, closing time, what the others do, entering
+again after a stop. Settings `config/option_rules.json › leg_exits`, engine `options/position.py`, checks + words
+`options/catalog.py` = `OptionCatalog.php`, page `EditsLegRules` + `partials/builder-legs-exit`, journey `tests/e2e/leg_exits.mjs`.
+
 ## The one rule
 **Search, then extend. Never build a parallel copy.** If something here nearly fits, extend it. If you're not
 sure, ask the owner. Mistake that created this page: [[feedback-check-existing-first]].

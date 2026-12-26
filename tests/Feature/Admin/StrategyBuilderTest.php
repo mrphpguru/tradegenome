@@ -374,6 +374,61 @@ class StrategyBuilderTest extends TestCase
         $this->assertCount(1, app(\App\Domain\StrategyCompiler\Blocks\IrClashes::class)->of($b->get('ir')));  // up and down at once never trades
     }
 
+    private function exitStep(string $template, string $pack = 'nse')
+    {
+        return Livewire::actingAs(User::factory()->create(['is_super_admin' => true]))->test(StrategyBuilder::class)
+            ->call('choosePack', $pack)->call('chooseTrade', 'options')->call('startBuilding')->call('useTemplate', $template)
+            ->call('toRule')->call('startKind', 'time')->call('toExits')->assertSet('stage', 'exit');
+    }
+
+    /** Owner 26 Dec 2026 (mockup 126): "If any leg give lose by 50% book the lose and let the other leg continue". */
+    public function test_each_leg_of_a_straddle_gets_its_own_rule_and_may_enter_again(): void
+    {
+        $b = $this->exitStep('short_straddle')->assertSee('Each leg on its own')->call('setLegMode', 'own')
+            ->assertSet('ir.position.legs.0.exit', ['stop' => ['unit' => 'pct', 'value' => 50], 'then' => 'stay'])
+            ->assertSee('Leg 1 · Sell call')->assertSee('Put stays')->assertSee('Example: sold at 100, closes at 150')
+            ->assertSee('This can close every leg before leg 1 (sell call) reaches its 50% stop.')->assertSee('sold above ₹62.')  // ₹2,000 ÷ (65 × 50 %)
+            ->call('toggleLeg', '1', 'again')->assertSet('ir.position.legs.0.exit.again', ['how' => 'first_price', 'times' => 1, 'until' => '14:00'])
+            ->call('setLeg', '1', 'again.how', 'new_strike')->call('setLeg', '1', 'again.minutes', '10')
+            ->call('setLeg', '2', 'stop.value', '30')->call('toggleLeg', '2', 'at')->assertSet('ir.position.legs.1.exit.at', '14:30')
+            ->assertSee('Leg 1 (sell call): stop at 50% against it, then the others stay open; enter again after 10 minutes at a new strike by its own strike rule, at most 1 time a day, not after 14:00 IST.');
+        $v = app(IrValidator::class);
+        $this->assertSame([], $v->validate($b->get('ir')));
+        $b->call('setLeg', '1', 'then', 'close')->assertSet('ir.position.legs.0.exit.again', null)  // nothing left to enter beside
+            ->call('toggleExit', 'loss')->assertDontSee('This can close every leg before')
+            ->call('setLeg', '1', 'stop.value', '')->call('setLeg', 'zz', 'then', 'stay')->call('setLeg', '9', 'then', 'stay');
+        $this->assertNotSame([], $v->validate($b->get('ir')));  // an empty box is not a stop
+        $b->call('setLegMode', 'off');
+        $this->assertArrayNotHasKey('exit', $b->get('ir')['position']['legs'][0]);
+    }
+
+    public function test_from_three_legs_the_sold_and_the_bought_share_one_setting_each(): void
+    {
+        $b = $this->exitStep('iron_condor')->call('setLegMode', 'own')
+            ->assertSet('ir.position.leg_rules', ['sold' => ['stop' => ['unit' => 'pct', 'value' => 50], 'then' => 'stay'], 'bought' => ['then' => 'stay']])
+            ->assertSee('Sold legs · 2 of 2')->assertSee('Bought legs · 2 of 2')->assertDontSee('This leg protects a sold one')->assertDontSee('its own setting');
+        $legs = $b->get('ir')['position']['legs'];
+        $sold = (string) (array_search('sell', array_column($legs, 'side'), true) + 1);
+        $bought = (string) (array_search('buy', array_column($legs, 'side'), true) + 1);
+        $b->set('legOpen', $sold)->call('setLeg', $sold, 'stop.value', '30')->assertSee('Sold legs · 1 of 2')->assertSee('its own setting')
+            ->call('toggleLeg', $bought, 'stop')->assertSee('This leg protects a sold one')
+            ->call('resetLeg', $bought, true)->assertDontSee('This leg protects a sold one')
+            ->call('resetLeg', $sold)->assertSee('Sold legs · 2 of 2');
+        $this->assertSame([], app(IrValidator::class)->validate($b->get('ir')));
+    }
+
+    /** An old rule opens unchanged (its saved test stays valid); its first edit writes the new form. MCX works the same, in its own hours. */
+    public function test_an_older_leg_stop_shows_as_same_for_all_and_mcx_uses_its_own_hours(): void
+    {
+        $b = $this->exitStep('short_straddle')->set('ir.position.leg_stop', ['pct' => 30, 'others_to_cost' => true])->call('toExits')
+            ->assertSet('ir.position.leg_stop', ['pct' => 30, 'others_to_cost' => true])->assertSee('Every leg')
+            ->call('setLeg', 'all', 'stop.value', '40')->assertSet('ir.position.leg_rules.all', ['stop' => ['unit' => 'pct', 'value' => 40], 'then' => 'to_cost']);
+        $this->assertArrayNotHasKey('leg_stop', $b->get('ir')['position']);
+        $m = $this->exitStep('short_straddle', 'mcx')->call('setLegMode', 'own')->call('toggleLeg', '1', 'again');
+        $this->assertGreaterThan('20:00', $m->get('ir')['position']['legs'][0]['exit']['again']['until']);
+        $this->assertSame([], app(IrValidator::class)->validate($m->get('ir')));
+    }
+
     public function test_when_to_exit_is_the_end_of_the_story_with_money_in_rupees_by_default(): void
     {
         $owner = User::factory()->create(['is_super_admin' => true]);
@@ -387,12 +442,13 @@ class StrategyBuilderTest extends TestCase
             ->assertSet('ir.exit.0.params.at', '15:15')->assertSet('ir.stop.params.at', 'none')
             ->assertSee('Close</b> the whole trade when profit reaches ₹3,000, loss reaches ₹2,000, or at 15:15 IST, whichever comes first.', false)
             ->call('toggleExit', 'lock')->assertSee('Once profit passes ₹1,500, never let it fall below ₹500.')
-            ->call('toggleExit', 'legstop')->call('toggleExit', 'tocost')->assertSet('ir.position.leg_stop', ['pct' => 30, 'others_to_cost' => true])
-            ->assertSee('Stop each leg if its price moves 30% against it; then move the other legs to cost.')
+            ->call('setLegMode', 'all')->call('setLeg', 'all', 'stop.value', '30')->call('setLeg', 'all', 'then', 'to_cost')
+            ->assertSet('ir.position.leg_rules.all', ['stop' => ['unit' => 'pct', 'value' => 30], 'then' => 'to_cost'])
+            ->assertSee('Each leg: stop at 30% against it, then the others move to cost.')
             ->call('toggleExit', 'expiry')->assertSee('Close 1 day before expiry.')
             ->call('toggleExit', 'held')->call('toggleExit', 'against')->assertSet('ir.stop.params', ['at' => 'points', 'points' => 100, 'offset_pts' => 0])
             ->assertSet('ir.target.params.kind', 'points')->assertSee('NIFTY moves 100 points either way')
-            ->assertSee('"leg_stop"');
+            ->assertSee('"leg_rules"');
         $this->assertSame([], $v->validate($b->get('ir')));
         $b->call('toggleExit', 'half')->assertSee('needs 2 or more lots on every leg');  // one lot a leg: stays off
         $this->assertNotContains('half_inr', array_column($b->get('ir')['position']['exits'], 'kind'));

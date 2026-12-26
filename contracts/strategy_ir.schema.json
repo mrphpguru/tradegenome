@@ -48,9 +48,11 @@
         "exits": {"type": "array", "maxItems": 8, "items": {"type": "object", "required": ["kind", "value"], "properties": {
           "kind": {"enum": ["loss_inr", "profit_inr", "loss_pct_of_premium", "profit_pct_of_premium", "lock_inr", "lock_pct_of_premium", "half_inr", "half_pct_of_premium", "before_expiry_days"]}, "value": {"type": "number", "exclusiveMinimum": 0}, "keep": {"type": "number", "minimum": 0, "description": "lock_*: once the result reached value, out when it falls back to keep (owner 21 Dec 2026)"}}}},
         "leg_stop": {"type": "object", "additionalProperties": false, "required": ["pct"], "description": "When to exit (owner 21 Dec 2026): each option leg out when its price moves pct against its fill; others_to_cost = then the legs still open are out back at their own fill", "properties": {"pct": {"type": "number", "exclusiveMinimum": 0, "maximum": 500}, "others_to_cost": {"type": "boolean"}}},
+        "leg_rules": {"type": "object", "additionalProperties": false, "minProperties": 1, "description": "Each leg on its own (owner 26 Dec 2026, mockup 126; config/option_rules.json leg_exits): all = the same rule for every option leg, or sold / bought = one per group; a leg's own exit wins. Never together with leg_stop, its older form", "properties": {"all": {"$ref": "#/$defs/legRule"}, "sold": {"$ref": "#/$defs/legRule"}, "bought": {"$ref": "#/$defs/legRule"}}},
         "legs": {"type": "array", "minItems": 1, "maxItems": 8, "items": {"type": "object", "additionalProperties": false, "required": ["side", "kind", "lots", "expiry"], "properties": {
           "side": {"enum": ["buy", "sell"]},
-          "kind": {"enum": ["CE", "PE", "FUT", "signal", "signal_opposite"]},
+          "kind": {"enum": ["CE", "PE", "FUT", "signal", "signal_opposite", "signal_future"]},
+          "exit": {"$ref": "#/$defs/legRule"},
           "lots": {"type": "integer", "minimum": 1, "maximum": 100},
           "strike": {"type": "object", "required": ["rule"], "description": "a rule of config/option_rules.json strikes, with its param"},
           "expiry": {"type": "object", "required": ["rule"], "description": "a rule of config/option_rules.json expiries, with its param"}}}}
@@ -58,6 +60,11 @@
     }
   },
   "$defs": {
+    "legAmount": {"type": "object", "additionalProperties": false, "required": ["unit", "value"], "properties": {"unit": {"enum": ["pct", "pts", "inr"]}, "value": {"type": "number", "exclusiveMinimum": 0}}},
+    "legRule": {"type": "object", "additionalProperties": false, "required": ["then"], "description": "How one leg closes on its own, checked at every stored option price; then = what the other legs do when its stop or trail closes it", "properties": {
+      "stop": {"$ref": "#/$defs/legAmount"}, "target": {"$ref": "#/$defs/legAmount"}, "trail": {"$ref": "#/$defs/legAmount"}, "at": {"$ref": "#/$defs/time"},
+      "then": {"enum": ["stay", "to_cost", "close"]},
+      "again": {"type": "object", "additionalProperties": false, "required": ["how", "times", "until"], "properties": {"how": {"enum": ["first_price", "new_strike"]}, "minutes": {"type": "integer", "minimum": 1, "maximum": 240}, "times": {"type": "integer", "minimum": 1, "maximum": 5}, "until": {"$ref": "#/$defs/time"}}}}},
     "time": {"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"},
     "block": {
       "type": "object", "additionalProperties": false, "required": ["block"],

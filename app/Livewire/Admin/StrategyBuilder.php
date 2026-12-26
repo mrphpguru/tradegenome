@@ -33,6 +33,8 @@ use Throwable;
 #[Layout('components.app-layout')]
 class StrategyBuilder extends Component
 {
+    use Concerns\EditsLegRules;
+
     private const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 
     public const ZONES = ['Europe/London' => 'London', 'America/New_York' => 'New York', 'Asia/Kolkata' => 'India (IST)',
@@ -266,7 +268,7 @@ class StrategyBuilder extends Component
     {
         $this->normalize();
         if (self::tradeOf($this->ir) !== null && ($this->ir['position']['exits'] ?? []) === [] && ($this->ir['exit'] ?? []) === []
-            && ! isset($this->ir['position']['leg_stop'])) {
+            && self::legMode($this->ir) === 'off') {
             $this->ir['position']['exits'] = [['kind' => 'profit_inr', 'value' => 3000], ['kind' => 'loss_inr', 'value' => 2000]];
             if (($at = $this->closeTime()) !== null) {
                 $this->ir['exit'] = [['block' => 'time_exit', 'params' => ['at' => $at]]];
@@ -769,14 +771,14 @@ class StrategyBuilder extends Component
     }
 
     /** 15 minutes before the market's day session ends, in the rule's clock (config/sessions.json, SC-1 R17). */
-    private function closeTime(): ?string
+    private function closeTime(int $before = 15): ?string
     {
         $w = SessionCatalog::namedWindows($this->ir['market'] ?? null)[0] ?? null;
         $tz = (string) ($this->ir['tz'] ?? 'UTC');
         for ($k = 1; $w !== null && $k <= 7; $k++) {
             $day = (new \DateTimeImmutable('now', new \DateTimeZone($tz)))->modify("-{$k} day");
             if ((int) $day->format('N') <= 5 && ($r = SessionCatalog::resolve($w['id'], $day->format('Y-m-d'), $tz)) !== null) {
-                return (new \DateTimeImmutable('@'.intdiv($r[1], 1000)))->setTimezone(new \DateTimeZone($tz))->modify('-15 minutes')->format('H:i');
+                return (new \DateTimeImmutable('@'.intdiv($r[1], 1000)))->setTimezone(new \DateTimeZone($tz))->modify("-{$before} minutes")->format('H:i');
             }
         }
 
@@ -922,10 +924,6 @@ class StrategyBuilder extends Component
             $row === 'half' && $this->exitAt('half_') === null && array_filter($this->ir['position']['legs'] ?? [], fn ($lg) => ($lg['lots'] ?? 1) < 2) !== [] => null,
             $row === 'half' => $flipPos('half_', ['kind' => 'half_'.$u, 'value' => $pct ? 30 : 1500]),
             $row === 'expiry' => $flipPos('before_expiry_days', ['kind' => 'before_expiry_days', 'value' => 1]),
-            $row === 'legstop' => isset($this->ir['position']['leg_stop'])
-                ? $this->unsetLegStop() : $this->ir['position']['leg_stop'] = ['pct' => 30],
-            $row === 'tocost' && isset($this->ir['position']['leg_stop']) => $this->ir['position']['leg_stop']['others_to_cost']
-                = ! ($this->ir['position']['leg_stop']['others_to_cost'] ?? false),
             default => null,
         };
         if ($fixed && $row === 'against') {
@@ -933,11 +931,6 @@ class StrategyBuilder extends Component
                 ? ['kind' => 'points', 'points' => $this->ir['stop']['params']['points']] : ['kind' => 'none'];
         }
         $this->normalize();
-    }
-
-    private function unsetLegStop(): void
-    {
-        unset($this->ir['position']['leg_stop']);
     }
 
     private function toggleManage(string $kind): void
@@ -1665,6 +1658,7 @@ class StrategyBuilder extends Component
             'plainStart' => (self::isCrypto($this->ir) || self::startOf($this->ir) === 'price' || self::sessionOf($this->ir) !== null) && isset($this->ir['setup'][0]) ? $renderer->plainStart($this->ir['setup'][0]) : null,
             'trigger' => $trigger,
             'ending' => $ending,
+            'lx' => $this->stage === 'exit' && self::tradeOf($this->ir) !== null ? $this->legRulesView() : null,
             'review' => $this->stage === 'review' ? $this->review() : null,
             'redPoints' => $this->stage === 'review' ? $this->missing($errors) : [],
             'clashes' => app(\App\Domain\StrategyCompiler\Blocks\IrClashes::class)->of($this->ir),
@@ -1954,6 +1948,7 @@ class StrategyBuilder extends Component
             $ls = (array) $ir['position']['leg_stop'];
             $ir['position']['leg_stop'] = ['pct' => $num($ls['pct'] ?? 30)] + (($ls['others_to_cost'] ?? false) ? ['others_to_cost' => true] : []);
         }
+        $this->normalizeLegRules();
         if (OptionCatalog::fixedLegs($ir['position']) && ($ir['stop']['params']['at'] ?? null) === 'points' && ($ir['target']['params']['kind'] ?? null) === 'points') {
             $ir['target']['params']['points'] = $ir['stop']['params']['points'] ?? null;  // either way: one number
         }

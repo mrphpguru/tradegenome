@@ -55,7 +55,7 @@ class StrategyNumbers extends Component
             return;
         }
         $keys = array_flip(['side', 'kind', 'strike', 'expiry', 'lots', 'qty', 'entry', 'entry_ms', 'iv', 'atm_ref']);
-        $legs = array_map(fn ($t) => array_map(fn ($lg) => array_intersect_key($lg, $keys), $t['legs'] ?? []), $trades);
+        $legs = array_map(fn ($t) => array_map(fn ($lg) => array_intersect_key($lg, $keys), array_values(array_filter($t['legs'] ?? [], fn ($lg) => empty($lg['again'])))), $trades);
         $got = $jobs->margins($r->id, $legs, (string) ($r->version?->ir['position']['underlying'] ?? ''), (int) auth()->id());
         if (isset($got['margins'])) {
             $this->take($got['margins']);

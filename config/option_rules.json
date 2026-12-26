@@ -28,6 +28,28 @@
   {"id": "days_before", "name": "Roll N trading days before expiry", "param": {"key": "days", "type": "int", "min": 0, "max": 20, "default": 1}, "status": "planned"},
   {"id": "on_day", "name": "Roll on day N of the month", "param": {"key": "day", "type": "int", "min": 1, "max": 28, "default": 18}, "status": "planned"}
  ],
+ "leg_exits": {
+  "about": "Each leg on its own (owner 26 Dec 2026, mockup 126; NSE and MCX): one rule per leg, checked at every stored option price. position.leg_rules = {all} (same for every option leg) or {sold, bought} (one setting per group); position.legs[n].exit = that leg's own rule and wins. A rule = {stop, target, trail: {unit, value}, at: HH:MM IST, then, again: {how, minutes, times, until}}; `then` is always written, so an empty rule still says 'no stop'. trail starts once it would lock in a profit. again: only after the leg's stop or trail. Calculator: options/position.py; words and checks: options/catalog.py = OptionCatalog.php. The older position.leg_stop {pct, others_to_cost} still runs, as the same rule for every option leg.",
+  "units": [
+   {"id": "pct", "name": "%", "words": "{v}%", "max": 500},
+   {"id": "pts", "name": "pts", "words": "{v} points", "max": 100000},
+   {"id": "inr", "name": "₹", "words": "₹{v}", "max": 10000000}
+  ],
+  "then": [
+   {"id": "stay", "name": "Others stay open", "words": "the others stay open"},
+   {"id": "to_cost", "name": "Others to cost", "words": "the others move to cost"},
+   {"id": "close", "name": "Others close", "words": "the others close too"}
+  ],
+  "again": [
+   {"id": "first_price", "name": "it is back at its first price", "words": "enter again when its price is back at the first entry"},
+   {"id": "new_strike", "name": "some minutes pass, at a new strike", "words": "enter again after {m} minutes at a new strike by its own strike rule"}
+  ],
+  "minutes": {"min": 1, "max": 240, "default": 5},
+  "times": {"min": 1, "max": 5, "default": 1},
+  "defaults": {"stop": {"sell": {"unit": "pct", "value": 50}, "buy": {"unit": "pct", "value": 50}, "future": {"unit": "pts", "value": 50}},
+   "target": {"unit": "pct", "value": 60}, "trail": {"unit": "pct", "value": 20}, "future": {"unit": "pts", "value": 50},
+   "close_minutes_before_end": 60, "again_minutes_before_end": 90}
+ },
  "prices": [
   {"id": "intraday", "name": "Intraday captures", "words": "", "about": "The live chain captures (Kotak, then SmartAPI), NIFTY's nearest weeklies from 12 Jun 2026, bid / ask from 7 Aug 2026, monthly / quarterly from 8 Dec 2026; a leg's price at most 10 minutes old (options/history.py)."},
   {"id": "daily_close", "name": "NSE daily closes", "words": "Priced at NSE's daily closing prices.", "about": "NSE bhavcopy, every expiry from Aug 2021; only at the 15:30 close, for rules that act once a day at the close."}

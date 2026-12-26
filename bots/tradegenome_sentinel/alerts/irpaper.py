@@ -258,7 +258,7 @@ def leg_words(lg: dict, exit_: bool = False) -> str:
     side = "SELL" if lg.get("side") == "sell" else "BUY"
     what = "future" if lg.get("kind") == "FUT" else f"{lg.get('strike'):g} {lg.get('kind')}"  # priced legs carry the kind they traded
     px = lg.get("exit") if exit_ else lg.get("entry")
-    return f"{side} {lg.get('lots', 1)} lot {lg.get('expiry', '')} {what} at {px}"
+    return f"{side} {lg.get('lots', 1)} lot {lg.get('expiry', '')} {what} at {px}" + (" (entered again)" if lg.get("again") else "")
 
 
 def text_legs(step_name: str, x: dict, e: dict, label: str) -> str:

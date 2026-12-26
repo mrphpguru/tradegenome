@@ -6,6 +6,7 @@ words. Laravel's OptionCatalog.php gives the same answers (cross-language test);
 from __future__ import annotations
 
 import json
+import re
 from functools import lru_cache
 from pathlib import Path
 
@@ -18,6 +19,8 @@ MONEY_EXITS = ("loss_inr", "profit_inr", "loss_pct_of_premium", "profit_pct_of_p
 HALF_EXITS = ("half_inr", "half_pct_of_premium")
 EXITS = MONEY_EXITS + HALF_EXITS + ("before_expiry_days",)  # Step 4 "When to exit" (owner 21 Dec 2026)
 MAX_EXITS = 8
+LEG_RULE_KEYS = {"stop", "target", "trail", "at", "then", "again"}
+CLOCK = re.compile(r"^([01][0-9]|2[0-3]):[0-5][0-9]$")
 
 
 @lru_cache(maxsize=1)
@@ -169,6 +172,7 @@ def errors(position: dict | None, market: str | None = None) -> list[str]:
             out.append("leg_stop: pct must be above 0 and at most 500 (others_to_cost true or false)")
         elif all(lg.get("kind") in FUTURES for lg in legs):
             out.append("leg_stop: a stop on each leg needs an option leg")
+    out += _leg_rules_errors(position, legs)
     if position.get("prices", "intraday") not in [p["id"] for p in rules()["prices"]]:
         out.append(f"prices {position.get('prices')!r} is not intraday or daily_close")
     rl = position.get("roll") or {"rule": "none"}
@@ -176,6 +180,102 @@ def errors(position: dict | None, market: str | None = None) -> list[str]:
     if r is None or r["status"] != "built":
         out.append(f"roll rule {rl.get('rule')!r} is not built yet")
     return out
+
+
+def leg_rule(position: dict, lg: dict) -> dict | None:
+    """The rule a leg closes by on its own (config/option_rules.json › leg_exits): its own `exit`, else the one of its
+    group; futures legs only follow their own. leg_stop (21 Dec 2026) reads as the same rule for every option leg."""
+    if lg.get("exit"):
+        return lg["exit"]
+    if lg.get("kind") in FUTURES:
+        return None
+    lr = position.get("leg_rules") or {}
+    if lr:
+        return lr.get("all") or lr.get("bought" if lg.get("side") == "buy" else "sold")
+    ls = position.get("leg_stop") or {}
+    return {"stop": {"unit": "pct", "value": ls["pct"]}, "then": "to_cost" if ls.get("others_to_cost") else "stay"} if ls.get("pct") else None
+
+
+def _is_num(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def _leg_rule_errors(name: str, r, sold: bool, bought: bool) -> list[str]:
+    lib, out = rules()["leg_exits"], []
+    if not isinstance(r, dict) or set(r) - LEG_RULE_KEYS or r.get("then") not in [t["id"] for t in lib["then"]]:
+        return [f"{name}: a leg's own rule needs what the others do when it stops, and only known settings"]
+    units = {u["id"]: u["max"] for u in lib["units"]}
+    for k in ("stop", "target", "trail"):
+        if k not in r:
+            continue
+        x = r[k] if isinstance(r[k], dict) else {}
+        v = x.get("value")
+        if x.get("unit") not in units or not _is_num(v) or not 0 < v <= units[x["unit"]]:
+            out.append(f"{name}: {k} must be above 0 in %, points or ₹")
+        elif x["unit"] == "pct" and v >= 100 and (sold if k == "target" else bought and k == "stop"):
+            out.append(f"{name}: {k} must be under 100%, a price cannot fall further than that")
+    if "at" in r and not (isinstance(r["at"], str) and CLOCK.match(r["at"])):
+        out.append(f"{name}: the closing time must be a clock time")
+    if "again" in r:
+        a = r["again"] if isinstance(r["again"], dict) else {}
+        def ok(key, spec):
+            v = a.get(key)
+            return isinstance(v, int) and not isinstance(v, bool) and spec["min"] <= v <= spec["max"]
+        if a.get("how") not in [x["id"] for x in lib["again"]] or not ok("times", lib["times"]) or not isinstance(a.get("until"), str) \
+                or not CLOCK.match(a["until"]) or (a.get("how") == "new_strike" and not ok("minutes", lib["minutes"])):
+            out.append(f"{name}: entering again needs how, how many times a day and a last time")
+        elif "stop" not in r and "trail" not in r:
+            out.append(f"{name}: entering again needs a stop or a trailing stop")
+        elif r["then"] == "close":
+            out.append(f"{name}: it cannot enter again when its stop closes the others too")
+    return out
+
+
+def _leg_rules_errors(position: dict, legs: list[dict]) -> list[str]:
+    out, lr = [], position.get("leg_rules")
+    opts = [lg for lg in legs if lg.get("kind") not in FUTURES]
+    sold, bought = any(lg.get("side") == "sell" for lg in opts), any(lg.get("side") == "buy" for lg in opts)
+    if lr is not None:
+        if not isinstance(lr, dict) or not lr or not (set(lr) == {"all"} or set(lr) <= {"sold", "bought"}):
+            out.append("leg_rules: one rule for all, or one for the sold and one for the bought legs")
+        elif "leg_stop" in position:
+            out.append("leg_rules: leg_stop is the older form of the same setting, use one of them")
+        else:
+            for k in ("all", "sold", "bought"):
+                if k in lr:
+                    out += _leg_rule_errors({"all": "every leg", "sold": "sold legs", "bought": "bought legs"}[k], lr[k],
+                                            sold and k != "bought", k == "bought")
+    for i, lg in enumerate(legs, 1):
+        if "exit" in lg:
+            out += _leg_rule_errors(f"leg {i}", lg["exit"], lg.get("side") == "sell", lg.get("side") == "buy")
+    return out
+
+
+def _amount(x: dict) -> str:
+    return next((u["words"] for u in rules()["leg_exits"]["units"] if u["id"] == x.get("unit")), "{v}").replace("{v}", _num(x.get("value", 0)))
+
+
+def leg_rule_words(r: dict) -> str:
+    """'stop at 50% against it, then the others stay open; enter again when its price is back at the first entry, at
+    most 1 time a day, not after 14:00 IST'."""
+    lib, out = rules()["leg_exits"], []
+    if r.get("stop"):
+        out.append(f"stop at {_amount(r['stop'])} against it")
+    if r.get("trail"):
+        out.append(f"stop trails {_amount(r['trail'])} behind its best price once in profit")
+    if out:
+        out[-1] += ", then " + next((t["words"] for t in lib["then"] if t["id"] == r.get("then", "stay")), "?")
+    if r.get("target"):
+        out.append(f"target at {_amount(r['target'])} your way")
+    if r.get("at"):
+        out.append(f"out at {r['at']} IST")
+    if not out:
+        return "no stop, it stays until the whole trade closes"
+    a = r.get("again")
+    if a:
+        how = next((x["words"] for x in lib["again"] if x["id"] == a.get("how")), "?").replace("{m}", str(a.get("minutes", "")))
+        out.append(f"{how}, at most {a['times']} time{'s' if a['times'] != 1 else ''} a day, not after {a['until']} IST")
+    return "; ".join(out)
 
 
 def _num(v) -> str:
@@ -266,7 +366,9 @@ def exit_words(position: dict | None) -> list[str]:
     if ls.get("pct"):
         out.append(f"Each option leg out when its price moves {_num(ls['pct'])}% against it"
                    + ("; then the legs still open are out back at their own price" if ls.get("others_to_cost") else ""))
-    return out
+    lr = position.get("leg_rules") or {}
+    out += [f"{w}: {leg_rule_words(lr[k])}" for k, w in (("all", "Each option leg"), ("sold", "Sold option legs"), ("bought", "Bought option legs")) if lr.get(k)]
+    return out + [f"Leg {i} on its own: {leg_rule_words(lg['exit'])}" for i, lg in enumerate(position.get("legs") or [], 1) if lg.get("exit")]
 
 
 def fixed_legs(position: dict | None) -> bool:

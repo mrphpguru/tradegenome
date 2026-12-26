@@ -1,5 +1,5 @@
 {{-- When to exit? (Step 4, owner 21 Dec 2026: "I like it … build it"). The end of the trade's story, in the Step 3 style: the
-     story (or the whole rule as JSON) on top, then 1 Close the trade when… (first one wins), 2 While it's open, 3 Near
+     story (or the whole rule as JSON) on top, then 1 Close the trade when… (first one wins), 2 Each leg on its own (trades with legs), 3 While it's open, 4 Near
      expiry. Options rules count money on ₹ for the whole trade (default), % of premium or chart points. --}}
 @php
     $SB = \App\Livewire\Admin\StrategyBuilder::class;
@@ -105,11 +105,17 @@
                     <div class="tg-st-row">{!! $sw($j !== null, $row, $label) !!}
                         <span class="t">{{ $label }}
                             @if ($j !== null)
-                                @unless ($pct)<span>₹</span>@endunless<label class="sr-only" for="ex-{{ $row }}">{{ $label }}</label><input id="ex-{{ $row }}" type="number" min="1" class="tg-st-pill" wire:key="exv-{{ $j }}-{{ $exitsList[$j]['kind'] }}" wire:model.live.blur="ir.position.exits.{{ $j }}.value">@if ($pct)<span>% of the premium</span>@endif
+                                @unless ($pct)<span>₹</span>@endunless<label class="sr-only" for="ex-{{ $row }}">{{ $label }}</label><input id="ex-{{ $row }}" type="number" min="1" class="tg-st-pill wide" wire:key="exv-{{ $j }}-{{ $exitsList[$j]['kind'] }}" wire:model.live.blur="ir.position.exits.{{ $j }}.value">@if ($pct)<span>% of the premium</span>@endif
                             @else
                                 {{ $pct ? ($row === 'profit' ? '50' : '25').'% of the premium' : '₹'.($row === 'profit' ? '3,000' : '2,000') }}
                             @endif
                         </span></div>
+                    @if ($row === 'loss' && ($lim = $lx['limit']) !== null)
+                        <div class="tg-lg-warn" role="note"><p><b>This can close every leg before {{ $lim['leg'] }} reaches its {{ $lim['stop'] }} stop.</b>
+                            {{ $lim['above'] !== null ? 'That happens when the leg is '.($lim['side'] === 'buy' ? 'bought' : 'sold').' above ₹'.\App\Domain\StrategyCompiler\Blocks\IrRenderer::inr(ceil($lim['above'])).'.' : 'That stop alone loses more than this limit.' }}</p>
+                            <button type="button" class="tg-bpick" wire:click="toggleExit('loss')">Switch this limit off</button>
+                            <button type="button" class="tg-bpick" x-on:click="document.getElementById('ex-loss').select()">Raise it</button></div>
+                    @endif
                 @endforeach
                 <div class="tg-st-row">{!! $sw($stopPts, 'against', 'Moves against you') !!}
                     <span class="t">{{ $name }} moves
@@ -156,35 +162,30 @@
             <span class="t">The signal flips<span class="sub">{{ $canFlip ? 'a box of the other side (Which way?) turns true' : 'optional: you can leave this off. It needs a Buy if and a Sell if box in step '.($legs ? '3' : '2') }}</span></span></div>
     </section>
 
-    {{-- 2 · While it's open --}}
+    @if ($legs)
+        @include('livewire.admin.partials.builder-legs-exit')
+    @endif
+
+    {{-- 2 · While it's open (3 for a trade with legs) --}}
     <section class="tg-st-card" aria-labelledby="ex2">
-        <h2 id="ex2"><span class="tg-st-n">2</span>While it's open</h2>
+        <h2 id="ex2"><span class="tg-st-n">{{ $legs ? 3 : 2 }}</span>While {{ $legs ? 'the whole trade is' : "it's" }} open</h2>
         @if ($legs)
             @php $j = $at('lock_'); $lx = $j === null ? null : $exitsList[$j]; $lp = $lx && str_ends_with($lx['kind'], 'pct_of_premium'); @endphp
             <div class="tg-st-row">{!! $sw($j !== null, 'lock', 'Lock in profit') !!}
                 <span class="t">Lock in profit: once
                     @if ($j !== null)
-                        @unless ($lp)<span>₹</span>@endunless<label class="sr-only" for="ex-lock">Profit reached</label><input id="ex-lock" type="number" min="1" class="tg-st-pill" wire:key="exv-{{ $j }}-{{ $exitsList[$j]['kind'] }}" wire:model.live.blur="ir.position.exits.{{ $j }}.value">@if ($lp)<span>%</span>@endif
+                        @unless ($lp)<span>₹</span>@endunless<label class="sr-only" for="ex-lock">Profit reached</label><input id="ex-lock" type="number" min="1" class="tg-st-pill wide" wire:key="exv-{{ $j }}-{{ $exitsList[$j]['kind'] }}" wire:model.live.blur="ir.position.exits.{{ $j }}.value">@if ($lp)<span>%</span>@endif
                         is reached, never fall below
-                        @unless ($lp)<span>₹</span>@endunless<label class="sr-only" for="ex-keep">Never below</label><input id="ex-keep" type="number" min="0" class="tg-st-pill" wire:key="exk-{{ $j }}-{{ $exitsList[$j]['kind'] }}" wire:model.live.blur="ir.position.exits.{{ $j }}.keep">@if ($lp)<span>%</span>@endif
+                        @unless ($lp)<span>₹</span>@endunless<label class="sr-only" for="ex-keep">Never below</label><input id="ex-keep" type="number" min="0" class="tg-st-pill wide" wire:key="exk-{{ $j }}-{{ $exitsList[$j]['kind'] }}" wire:model.live.blur="ir.position.exits.{{ $j }}.keep">@if ($lp)<span>%</span>@endif
                     @else
                         {{ $pct ? '40% is reached, never fall below 10%' : '₹1,500 is reached, never fall below ₹500' }}
                     @endif
                 </span></div>
-            @php $ls = $ir['position']['leg_stop'] ?? null; @endphp
-            <div class="tg-st-row">{!! $sw($ls !== null, 'legstop', 'A stop on each leg') !!}
-                <span class="t">Stop each leg if its price moves
-                    @if ($ls !== null)<label class="sr-only" for="ex-leg">Percent</label><input id="ex-leg" type="number" min="1" max="500" class="tg-st-pill" wire:model.live.blur="ir.position.leg_stop.pct">@else 30 @endif
-                    % against it<span class="sub">common for straddles: a sold leg's price up, a bought leg's price down</span></span></div>
-            @if ($ls !== null)
-                <div class="tg-st-row sub-row">{!! $sw((bool) ($ls['others_to_cost'] ?? false), 'tocost', 'Move the other legs to cost') !!}
-                    <span class="t">When a leg stops, move the other legs to cost<span class="sub">they close if their price gets back to where they opened</span></span></div>
-            @endif
             @php $j = $at('half_'); $hp = $j !== null && str_ends_with($exitsList[$j]['kind'], 'pct_of_premium'); @endphp
             <div class="tg-st-row">{!! $sw($j !== null, 'half', 'Take half off', $oneLot && $j === null) !!}
                 <span class="t">Take half off at
                     @if ($j !== null)
-                        @unless ($hp)<span>₹</span>@endunless<label class="sr-only" for="ex-half">Profit</label><input id="ex-half" type="number" min="1" class="tg-st-pill" wire:key="exv-{{ $j }}-{{ $exitsList[$j]['kind'] }}" wire:model.live.blur="ir.position.exits.{{ $j }}.value">@if ($hp)<span>% of the premium</span>@endif
+                        @unless ($hp)<span>₹</span>@endunless<label class="sr-only" for="ex-half">Profit</label><input id="ex-half" type="number" min="1" class="tg-st-pill wide" wire:key="exv-{{ $j }}-{{ $exitsList[$j]['kind'] }}" wire:model.live.blur="ir.position.exits.{{ $j }}.value">@if ($hp)<span>% of the premium</span>@endif
                     @else {{ $pct ? '30% of the premium' : '₹1,500' }} @endif
                     {{ ($j !== null ? ! $hp : ! $pct) ? 'profit' : '' }}
                     @if ($oneLot)<span class="sub">needs 2 or more lots on every leg (step 2)</span>@endif</span></div>
@@ -205,7 +206,7 @@
     {{-- 3 · Near expiry (options only) --}}
     @if ($legs)
         <section class="tg-st-card" aria-labelledby="ex3">
-            <h2 id="ex3"><span class="tg-st-n">3</span>Near expiry</h2>
+            <h2 id="ex3"><span class="tg-st-n">4</span>Near expiry</h2>
             @php $j = $at('before_expiry_days'); @endphp
             <div class="tg-st-row">{!! $sw($j !== null, 'expiry', 'Close before expiry') !!}
                 <span class="t">Close

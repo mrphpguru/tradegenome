@@ -244,6 +244,7 @@ class OptionCatalog
                 $out[] = 'leg_stop: a stop on each leg needs an option leg';
             }
         }
+        array_push($out, ...self::legRulesErrors($position, $legs));
         if (! in_array($position['prices'] ?? 'intraday', array_column(self::file('option_rules')['prices'], 'id'), true)) {
             $out[] = "prices '".($position['prices'] ?? '')."' is not intraday or daily_close";
         }
@@ -253,6 +254,165 @@ class OptionCatalog
         }
 
         return $out;
+    }
+
+    /** @return array<string, mixed> config/option_rules.json › leg_exits: units, what the others do, ways to enter again, usual numbers */
+    public static function legExits(): array
+    {
+        return self::file('option_rules')['leg_exits'];
+    }
+
+    /**
+     * The rule a leg closes by on its own: its own `exit`, else the one of its group; futures legs only follow their own.
+     * leg_stop (21 Dec 2026) reads as the same rule for every option leg. Python catalog.leg_rule is the same.
+     */
+    public static function legRule(array $position, array $lg): ?array
+    {
+        if (! empty($lg['exit'])) {
+            return $lg['exit'];
+        }
+        if (in_array($lg['kind'] ?? null, self::FUTURES, true)) {
+            return null;
+        }
+        $lr = (array) ($position['leg_rules'] ?? []);
+        if ($lr !== []) {
+            return $lr['all'] ?? $lr[($lg['side'] ?? null) === 'buy' ? 'bought' : 'sold'] ?? null;
+        }
+        $ls = (array) ($position['leg_stop'] ?? []);
+
+        return ($ls['pct'] ?? 0) > 0 ? ['stop' => ['unit' => 'pct', 'value' => $ls['pct']], 'then' => ($ls['others_to_cost'] ?? false) ? 'to_cost' : 'stay'] : null;
+    }
+
+    /** @return list<string> */
+    private static function legRuleErrors(string $name, mixed $r, bool $sold, bool $bought): array
+    {
+        $lib = self::legExits();
+        if (! is_array($r) || array_diff(array_keys($r), ['stop', 'target', 'trail', 'at', 'then', 'again']) !== []
+            || ! in_array($r['then'] ?? null, array_column($lib['then'], 'id'), true)) {
+            return ["{$name}: a leg's own rule needs what the others do when it stops, and only known settings"];
+        }
+        $out = [];
+        $units = array_column($lib['units'], 'max', 'id');
+        $clock = fn ($v) => is_string($v) && preg_match('/^([01][0-9]|2[0-3]):[0-5][0-9]$/D', $v) === 1;
+        foreach (['stop', 'target', 'trail'] as $k) {
+            if (! array_key_exists($k, $r)) {
+                continue;
+            }
+            $x = is_array($r[$k]) ? $r[$k] : [];
+            $v = $x['value'] ?? null;
+            $u = $x['unit'] ?? null;
+            if (! is_string($u) || ! isset($units[$u]) || ! (is_int($v) || is_float($v)) || $v <= 0 || $v > $units[$u]) {
+                $out[] = "{$name}: {$k} must be above 0 in %, points or ₹";
+            } elseif ($u === 'pct' && $v >= 100 && ($k === 'target' ? $sold : ($bought && $k === 'stop'))) {
+                $out[] = "{$name}: {$k} must be under 100%, a price cannot fall further than that";
+            }
+        }
+        if (array_key_exists('at', $r) && ! $clock($r['at'])) {
+            $out[] = "{$name}: the closing time must be a clock time";
+        }
+        if (array_key_exists('again', $r)) {
+            $a = is_array($r['again']) ? $r['again'] : [];
+            $ok = fn (string $k) => is_int($a[$k] ?? null) && $a[$k] >= $lib[$k]['min'] && $a[$k] <= $lib[$k]['max'];
+            if (! in_array($a['how'] ?? null, array_column($lib['again'], 'id'), true) || ! $ok('times') || ! $clock($a['until'] ?? null)
+                || ($a['how'] === 'new_strike' && ! $ok('minutes'))) {
+                $out[] = "{$name}: entering again needs how, how many times a day and a last time";
+            } elseif (! isset($r['stop']) && ! isset($r['trail'])) {
+                $out[] = "{$name}: entering again needs a stop or a trailing stop";
+            } elseif ($r['then'] === 'close') {
+                $out[] = "{$name}: it cannot enter again when its stop closes the others too";
+            }
+        }
+
+        return $out;
+    }
+
+    /** @return list<string> */
+    private static function legRulesErrors(array $position, array $legs): array
+    {
+        $out = [];
+        $opts = array_filter($legs, fn ($lg) => ! in_array($lg['kind'] ?? null, self::FUTURES, true));
+        $sold = in_array('sell', array_column($opts, 'side'), true);
+        if (($lr = $position['leg_rules'] ?? null) !== null) {
+            $keys = is_array($lr) ? array_keys($lr) : [];
+            if ($keys === [] || ($keys !== ['all'] && array_diff($keys, ['sold', 'bought']) !== [])) {
+                $out[] = 'leg_rules: one rule for all, or one for the sold and one for the bought legs';
+            } elseif (array_key_exists('leg_stop', $position)) {
+                $out[] = 'leg_rules: leg_stop is the older form of the same setting, use one of them';
+            } else {
+                foreach (['all' => 'every leg', 'sold' => 'sold legs', 'bought' => 'bought legs'] as $k => $name) {
+                    if (array_key_exists($k, $lr)) {
+                        array_push($out, ...self::legRuleErrors($name, $lr[$k], $sold && $k !== 'bought', $k === 'bought'));
+                    }
+                }
+            }
+        }
+        foreach ($legs as $j => $lg) {
+            if (array_key_exists('exit', $lg)) {
+                array_push($out, ...self::legRuleErrors('leg '.($j + 1), $lg['exit'], ($lg['side'] ?? null) === 'sell', ($lg['side'] ?? null) === 'buy'));
+            }
+        }
+
+        return $out;
+    }
+
+    /** "stop at 50% against it, then the others stay open; enter again …": a leg's own rule in plain words. */
+    public static function legRuleWords(array $r): string
+    {
+        $lib = self::legExits();
+        $out = [];
+        if (! empty($r['stop'])) {
+            $out[] = 'stop at '.self::amountWords($r['stop']).' against it';
+        }
+        if (! empty($r['trail'])) {
+            $out[] = 'stop trails '.self::amountWords($r['trail']).' behind its best price once in profit';
+        }
+        if ($out !== []) {
+            $out[count($out) - 1] .= ', then '.array_column($lib['then'], 'words', 'id')[$r['then'] ?? 'stay'] ?? '?';
+        }
+        if (! empty($r['target'])) {
+            $out[] = 'target at '.self::amountWords($r['target']).' your way';
+        }
+        if (! empty($r['at'])) {
+            $out[] = "out at {$r['at']} IST";
+        }
+        if ($out === []) {
+            return 'no stop, it stays until the whole trade closes';
+        }
+        if ($a = $r['again'] ?? null) {
+            $out[] = str_replace('{m}', (string) ($a['minutes'] ?? ''), array_column($lib['again'], 'words', 'id')[$a['how'] ?? ''] ?? '?')
+                .", at most {$a['times']} time".($a['times'] !== 1 ? 's' : '')." a day, not after {$a['until']} IST";
+        }
+
+        return implode('; ', $out);
+    }
+
+    /** "50%", "22.5 points", "₹900". */
+    public static function amountWords(array $x): string
+    {
+        return str_replace('{v}', self::num($x['value'] ?? 0), array_column(self::legExits()['units'], 'words', 'id')[$x['unit'] ?? ''] ?? '{v}');
+    }
+
+    /** "ATM + 4": a strike rule in the space of a leg row; strikeWords has the full sentence. */
+    public static function strikeShort(array $st): string
+    {
+        $sign = fn ($v) => ($v < 0 ? ' − ' : ' + ').self::num(abs($v));
+
+        return match ($st['rule'] ?? '') {
+            'atm' => 'ATM'.(($n = (int) ($st['n'] ?? 0)) === 0 ? '' : $sign($n)),
+            'pct' => self::num(abs($st['pct'] ?? 2)).'% '.(($st['pct'] ?? 2) >= 0 ? 'above' : 'below'),
+            'premium' => 'near ₹'.self::num($st['inr'] ?? 50),
+            'delta' => 'delta '.self::num($st['delta'] ?? 0.3),
+            'from_leg' => 'leg '.($st['leg'] ?? 1).$sign($st['points'] ?? 500).' pts',
+            default => 'strike',
+        };
+    }
+
+    /** "sell call": a leg's short name on the When-to-exit screen. */
+    public static function legName(array $lg): string
+    {
+        $what = ['CE' => 'call', 'PE' => 'put', 'FUT' => 'future', 'signal' => 'option with the signal', 'signal_opposite' => 'option against the signal'];
+
+        return ($lg['kind'] ?? '') === 'signal_future' ? 'future with the signal' : (($lg['side'] ?? 'buy') === 'buy' ? 'buy ' : 'sell ').($what[$lg['kind'] ?? ''] ?? 'leg');
     }
 
     private static function num(mixed $v): string
@@ -388,6 +548,16 @@ class OptionCatalog
         if (($ls['pct'] ?? 0) > 0) {
             $out[] = 'Each option leg out when its price moves '.self::num($ls['pct']).'% against it'
                 .(($ls['others_to_cost'] ?? false) ? '; then the legs still open are out back at their own price' : '');
+        }
+        foreach (['all' => 'Each option leg', 'sold' => 'Sold option legs', 'bought' => 'Bought option legs'] as $k => $name) {
+            if (! empty($position['leg_rules'][$k])) {
+                $out[] = $name.': '.self::legRuleWords($position['leg_rules'][$k]);
+            }
+        }
+        foreach (array_values((array) ($position['legs'] ?? [])) as $j => $lg) {
+            if (! empty($lg['exit'])) {
+                $out[] = 'Leg '.($j + 1).' on its own: '.self::legRuleWords($lg['exit']);
+            }
         }
 
         return $out;

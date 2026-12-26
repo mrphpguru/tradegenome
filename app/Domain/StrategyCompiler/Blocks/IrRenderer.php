@@ -446,6 +446,16 @@ final class IrRenderer
             $open[] = 'Stop each leg if its price moves '.self::num($ls['pct']).'% against it'
                 .(($ls['others_to_cost'] ?? false) ? '; then move the other legs to cost.' : '.');
         }
+        foreach (['all' => 'Each leg', 'sold' => 'Sold legs', 'bought' => 'Bought legs'] as $k => $who) {
+            if (! empty($pos['leg_rules'][$k])) {
+                $open[] = $who.': '.OptionCatalog::legRuleWords($pos['leg_rules'][$k]).'.';
+            }
+        }
+        foreach (array_values((array) ($pos['legs'] ?? [])) as $j => $lg) {
+            if (! empty($lg['exit'])) {
+                $open[] = 'Leg '.($j + 1).' ('.OptionCatalog::legName($lg).'): '.OptionCatalog::legRuleWords($lg['exit']).'.';
+            }
+        }
         foreach (['half_inr', 'half_pct_of_premium'] as $k) {
             if (isset($exits[$k])) {
                 $open[] = 'Take half off at '.($k === 'half_inr' ? '₹'.self::inr($exits[$k]['value']).' profit' : self::num($exits[$k]['value']).'% of the premium').'.';

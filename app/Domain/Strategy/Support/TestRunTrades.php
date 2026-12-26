@@ -16,7 +16,7 @@ final class TestRunTrades
     private const ENDS = ['target' => 'Target', 'stop' => 'Stop', 'time' => 'Time exit', 'session_end' => 'Time exit', 'eod' => 'Day end',
         'open_min' => 'Open long enough', 'flip' => 'Signal flipped', 'profit_inr' => 'Profit reached', 'loss_inr' => 'Loss reached',
         'profit_pct_of_premium' => 'Profit reached', 'loss_pct_of_premium' => 'Loss reached', 'lock_inr' => 'Profit lock', 'lock_pct_of_premium' => 'Profit lock',
-        'leg_stops' => 'Leg stops', 'before_expiry_days' => 'Before expiry', 'expiry' => 'Expiry'];
+        'leg_stops' => 'Leg stops', 'leg_close' => 'Leg stop closed all', 'legs_done' => 'Every leg closed', 'before_expiry_days' => 'Before expiry', 'expiry' => 'Expiry'];
 
     /** A run's full result as Sentinel wrote it. */
     public static function file(int $runId): string
