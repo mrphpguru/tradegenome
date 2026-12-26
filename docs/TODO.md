@@ -1340,3 +1340,4 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
     - A row opens with ?draft=51&sort=best, and "All strategies" goes back to ?sort=best.
     - 390 and 1366 px, light and dark: no sideways scroll, no page errors, no new ERROR in laravel.log.
     - First load 1.04 s (idle 1.5 s); second load 0.13 s (idle 0.64 s).
+- 26 Dec 2026 12:13 IST: **Ideas and rule drafts list LIVE on the T40 (a1009860)**: 65 rows = 65 drafts, all reachable; first load 1.04 s, then 0.13 s; phone + laptop, light + dark, no errors. Small finding: the back link "← All strategies" has the same name as the sidebar page "All strategies"; rename it with the next change of this page.

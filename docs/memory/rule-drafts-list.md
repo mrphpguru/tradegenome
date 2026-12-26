@@ -1,6 +1,6 @@
 ---
 name: rule-drafts-list
-description: Ideas and rule drafts page as a list first (mockup 123), built 26 Dec 2026 on the owner's yes
+description: Ideas and rule drafts page as a list first (mockup 123), live on the T40 since 26 Dec 2026
 metadata:
   type: project
 ---
