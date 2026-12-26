@@ -1421,3 +1421,6 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - bench.done does not look at the window, so saved results are not rewritten and no new official test is offered.
   - Live: bench.windows gives cut 25 Dec 00:00 IST and sealed_from 25 Oct 00:00 IST. Runs 59 (−₹9,039, 77) and 61 (−₹4,267, 78) are unchanged. No errors.
   - Note: both old runs show "to 26 Oct" although run 59 stopped at 11:31 and left out that day's trade; only new runs end on a midnight.
+- 2026-12-26 (T40 deploy thread) Exported today's NIFTY tests, read-only, for the analysis: runs 59, 60, 62 (owner's drafts 65, 66, 68) and 61 (our draft 67).
+  - Result and IR JSON per run, plus NIFTY 1-minute and India VIX daily CSVs (17 Jun – 26 Oct), all in the project files; nothing went into git.
+  - Runs 60 and 61 include the 26 Oct trade; 59 and 62 do not.
