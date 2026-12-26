@@ -53,8 +53,8 @@ class LabRequests extends Component
     #[Url(except: '')]
     public string $market = '';
 
-    #[Url(except: 'need')]
-    public string $sort = 'need';
+    #[Url(except: 'date')]
+    public string $sort = 'date';
 
     public int $shown = self::PAGE;
 
@@ -71,6 +71,10 @@ class LabRequests extends Component
     /** The question on screen before a strategy on paper is archived or any is deleted: [draft id, 'archive' | 'delete']. */
     #[Locked]
     public ?array $asking = null;
+
+    /** The same question for several rows: ['ids', 'names', 'left' = how many need their own question]. */
+    #[Locked]
+    public ?array $askingMany = null;
 
     /** The line at the bottom after archive / restore / delete; `undo` = the draft it can restore. */
     #[Locked]
@@ -107,7 +111,7 @@ class LabRequests extends Component
 
     public function sortBy(string $by): void
     {
-        $this->sort = isset(RuleDraftList::SORTS[$by]) ? $by : 'need';
+        $this->sort = isset(RuleDraftList::SORTS[$by]) ? $by : 'date';
         $this->shown = self::PAGE;
     }
 
@@ -127,9 +131,14 @@ class LabRequests extends Component
         $draft = LabRuleDraft::with('version')->findOrFail($id);
         $version = $draft->version ?? abort(404);
         $market = (string) ($version->ir['market'] ?? '');
+        $queued = 'Backtest queued: '.($version->ir['name'] ?? 'Draft #'.$id).'. The T40 picks it up within a minute or two.';
+        if (StrategyTestRun::where(['strategy_version_id' => $version->id, 'market' => $market, 'kind' => StrategyTestRun::OFFICIAL, 'status' => TestRunStatus::Queued->value])->exists()) {
+            $this->done = $queued;  // pressed twice: the first press did it
+
+            return;
+        }
         $this->done = null;
-        $this->run(fn () => $queue($version, $market, 'all', auth()->user()),
-            'Backtest queued: '.($version->ir['name'] ?? 'Draft #'.$id).'. The T40 picks it up within a minute or two.', $draft);
+        $this->run(fn () => $queue($version, $market, 'all', auth()->user()), $queued, $draft);
     }
 
     /** One tap; a strategy on paper is asked about first, because its paper trading stops. */
@@ -170,9 +179,51 @@ class LabRequests extends Component
         }
     }
 
+    /** Several rows at once. One on paper is left for its own question, because its paper trading would stop. */
+    public function archiveMany(array $ids, RetireRuleDraft $retire): void
+    {
+        [$paper, $free] = $this->many($ids)->partition(fn ($d) => $retire->preview($d)['on_paper']);
+        $free->each(fn ($d) => $retire->archive($d, auth()->user()));
+        $this->retired('Archived '.$free->count().'.'.($paper->isEmpty() ? '' : ' '.$paper->count().' on paper left as '.($paper->count() === 1 ? 'it is' : 'they are').': archive '.($paper->count() === 1 ? 'it' : 'them').' one by one.'));
+    }
+
+    /** Delete is always asked about first; on paper or with real trades in the journal = its own question, not this one. */
+    public function askDeleteMany(array $ids, RetireRuleDraft $retire): void
+    {
+        [$own, $free] = $this->many($ids)->partition(function ($d) use ($retire) {
+            $p = $retire->preview($d);
+
+            return $p['on_paper'] || $p['real_trades'] > 0;
+        });
+        if ($free->isEmpty()) {
+            $this->retired($own->isEmpty() ? 'They are already deleted.' : 'Nothing deleted: on paper, or with real trades in your journal. Delete those one by one.');
+
+            return;
+        }
+        $this->askingMany = ['ids' => $free->pluck('id')->all(), 'left' => $own->count(),
+            'names' => $free->map(fn ($d) => trim((string) ($d->ir['name'] ?? '')) ?: 'Untitled')->all()];
+    }
+
+    public function deleteMany(RetireRuleDraft $retire): void
+    {
+        if ($this->askingMany === null) {  // pressed twice: the first press did it
+            return;
+        }
+        $gone = $this->many($this->askingMany['ids'])->each(fn ($d) => $retire->delete($d, auth()->user()))->count();
+        $this->retired('Deleted '.$gone.'.');
+    }
+
+    /** @return \Illuminate\Support\Collection<int, LabRuleDraft> */
+    private function many(array $ids): \Illuminate\Support\Collection
+    {
+        abort_if((bool) config('public_lab.site_only'), 404);
+
+        return LabRuleDraft::with('version')->whereIn('id', array_map('intval', array_slice($ids, 0, 200)))->get();
+    }
+
     public function cancelAsk(): void
     {
-        $this->asking = null;
+        $this->reset('asking', 'askingMany');
     }
 
     /** The draft, or null when it is already gone (pressed twice, or deleted in another tab). */
@@ -189,7 +240,8 @@ class LabRequests extends Component
 
     private function retired(string $text, ?int $undo = null): void
     {
-        $this->reset('asking', 'draftId', 'done');
+        $this->reset('asking', 'askingMany', 'draftId', 'done');
+        $this->dispatch('rows-retired');
         $this->toast = ['text' => $text, 'undo' => $undo, 'n' => ($this->toast['n'] ?? 0) + 1];
     }
 
@@ -303,7 +355,7 @@ class LabRequests extends Component
     /** The list's own filters, carried by every link so that "All strategies" comes back to the same list. */
     private function filters(): array
     {
-        return array_filter(['status' => $this->status, 'q' => $this->search, 'market' => $this->market, 'sort' => $this->sort === 'need' ? '' : $this->sort]);
+        return array_filter(['status' => $this->status, 'q' => $this->search, 'market' => $this->market, 'sort' => $this->sort === 'date' ? '' : $this->sort]);
     }
 
     private function listScreen(LabEngagementRepository $lab, LabSnapshotRepository $snapshots, RuleDraftList $list): array
@@ -313,7 +365,11 @@ class LabRequests extends Component
         $all = $public ? collect() : $list->rows();
         $found = RuleDraftList::filter($all, $this->search, $this->market);
         $inList = $found->where('group', '!=', 'arch');
-        $rows = RuleDraftList::sort($this->status === '' ? $inList : $found->where('group', $this->status), $this->sort);
+        // in its own order the list opens with the latest work; what waits for the owner is folded at the end, with its count
+        $folds = $this->status === '' && $this->sort === 'date';
+        $rows = RuleDraftList::sort(match (true) { $folds => $inList->where('group', '!=', 'need'), $this->status === '' => $inList, default => $found->where('group', $this->status) }, $this->sort);
+        $page = $rows->take($this->shown);
+        $needs = $folds ? RuleDraftList::sort($inList->where('group', 'need'), 'date') : collect();
         $requests = $lab->allRequests();
 
         return [
@@ -323,7 +379,10 @@ class LabRequests extends Component
             'total' => $all->where('group', '!=', 'arch')->count(),
             'none' => $all->isEmpty(),
             'counts' => ['' => $inList->count()] + collect(RuleDraftList::GROUPS)->map(fn ($l, $g) => $found->where('group', $g)->count())->all(),
-            'rows' => $rows->take($this->shown),
+            'rows' => $page,
+            'needs' => $needs,
+            'folds' => $folds,
+            'lines' => $page->filter(fn ($r) => $r['run_id'] !== null)->mapWithKeys(fn ($r) => [$r['id'] => RuleDraftList::line($r['run_id'])])->all(),
             'matching' => $rows->count(),
             'marketNames' => $all->where('market_id', '!=', '')->pluck('market', 'market_id')->sort()->all(),
             'filters' => $this->filters(),

@@ -9,10 +9,11 @@
 @endphp
 
 <div class="space-y-4">
+    @vite('resources/js/test-wait.js')
     @if (! $draft)
-        <div class="flex flex-wrap items-center justify-between gap-2">
-            <h1 class="text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">{{ $public ? 'Test requests' : 'Ideas and rule drafts' }}</h1>
-            @unless ($public)<a href="{{ route('system.strategy-builder') }}" wire:navigate class="{{ $btnMain }}">Build a strategy</a>@endunless
+        <div class="flex items-center justify-between gap-3">
+            <h1 class="min-w-0 text-xl leading-tight font-semibold tracking-tight text-slate-900 sm:text-2xl">{{ $public ? 'Test requests' : 'Ideas and rule drafts' }}</h1>
+            @unless ($public)<a href="{{ route('system.strategy-builder') }}" wire:navigate class="{{ $btnMain }} shrink-0">New strategy</a>@endunless
         </div>
     @endif
 

@@ -21,7 +21,7 @@
     x-on:builder-focus.window="setTimeout(() => { const el = document.getElementById($event.detail.id); if (! el) return; const row = el.closest('.tg-st-row, .tg-st-line') || el;
         row.scrollIntoView({ block: 'center', behavior: 'smooth' }); row.classList.add('tg-st-focus'); el.focus({ preventScroll: true }); setTimeout(() => row.classList.remove('tg-st-focus'), 4000) }, 250)">
     {{-- the option cockpit's drawing: loaded with the page (both screens), as BuilderPayoff appears only once legs exist --}}
-    @vite('resources/js/builder-payoff.js')
+    @vite(['resources/js/builder-payoff.js', 'resources/js/test-wait.js'])
 
     @if ($stage === 'market')
         @include('livewire.admin.partials.builder-market')

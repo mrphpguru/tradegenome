@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mockup 127 waiting and list</title>
-<meta name="claude:search" content="Working mockup of two TradeGenome screens. A backtest waiting screen where a turning double helix lights up trade by trade and then unrolls into the profit line, and a cleaner strategy list with filters, groups and profit lines, on a phone and a laptop.">
+<meta name="claude:search" content="Working mockup of two TradeGenome screens. A backtest waiting screen where the eye of the logo reads a DNA strand of trades one by one and then opens into the profit line, and a cleaner strategy list with filters, groups and profit lines, on a phone and a laptop.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f6f6f3,#0c0f15);--s1:light-dark(#fff,#11151d);--s2:light-dark(#f3f3ef,#171c26);--rule:light-dark(#e6e5df,#1d2330);--rule2:light-dark(#d6d5ce,#2a3141);--ink:light-dark(#15171c,#e7eaf0);--ink2:light-dark(#505663,#a1a9b8);--ink3:light-dark(#616670,#868e9e);--acc:light-dark(#4f5fe8,#8b9cff);--accbg:light-dark(#eef0fd,#1c2238);--on:light-dark(#fff,#0c0f15);--go:light-dark(#0f744b,#3ccf91);--stop:light-dark(#c02d2d,#f06a6a);--hold:light-dark(#8a5c14,#f2b84b);--empty:light-dark(#d2d3cc,#2e3546)}
+:root{color-scheme:light dark;--tg-go:var(--go);--tg-stop:var(--stop);--tg-off:var(--empty);--tg-accent:var(--acc);--tg-ink:var(--ink);--tg-ink-3:var(--ink3);--bg:light-dark(#f6f6f3,#0c0f15);--s1:light-dark(#fff,#11151d);--s2:light-dark(#f3f3ef,#171c26);--rule:light-dark(#e6e5df,#1d2330);--rule2:light-dark(#d6d5ce,#2a3141);--ink:light-dark(#15171c,#e7eaf0);--ink2:light-dark(#505663,#a1a9b8);--ink3:light-dark(#616670,#868e9e);--acc:light-dark(#4f5fe8,#8b9cff);--accbg:light-dark(#eef0fd,#1c2238);--on:light-dark(#fff,#0c0f15);--go:light-dark(#0f744b,#3ccf91);--stop:light-dark(#c02d2d,#f06a6a);--hold:light-dark(#8a5c14,#f2b84b);--empty:light-dark(#d2d3cc,#2e3546)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}html{scroll-padding-top:1rem}
 body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.5 Geist,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
@@ -26,9 +26,9 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer}
 .rail{display:flex;gap:.25rem;margin:0 1rem 1rem;padding:0;list-style:none;font-size:.8125rem;color:var(--ink3)}
 .rail li{flex:1;border-top:.1875rem solid var(--empty);padding-top:.375rem}.rail .d{border-color:var(--go);color:var(--ink2)}.rail .c{border-color:var(--acc);color:var(--ink);font-weight:600}
 .w h3{margin:0 1rem;font-size:1.125rem;line-height:1.3}.w .sub{margin:.125rem 1rem 0;font-size:.875rem;color:var(--ink2);min-height:2.625rem}
-canvas{display:block;width:100%;height:12.5rem;touch-action:pan-y;cursor:grab}
+canvas{display:block;width:100%;height:12.5rem;margin-top:.5rem;touch-action:pan-y;cursor:grab}
 .cnt{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;column-gap:.75rem;min-height:2.5rem;margin:0 1rem;font-size:.875rem;color:var(--ink2)}.cnt span{white-space:nowrap}.cnt b{font-size:1.625rem;font-weight:500;color:var(--ink);letter-spacing:-.02em}
-.tip{margin:1rem 1rem 0;padding:.75rem .875rem;border-radius:.625rem;background:var(--s2);font-size:.875rem;color:var(--ink2);min-height:5.25rem}.tip b{display:block;color:var(--ink)}
+.brand{margin:.125rem 0 .5rem;text-align:center;font-size:1.25rem;letter-spacing:-.02em}.brand b{font-weight:700}.cnt .rs{font-size:1.0625rem;font-weight:500}.rdy .ct{display:none}.tip{margin:1rem 1rem 0;padding:.75rem .875rem;border-radius:.625rem;background:var(--s2);font-size:.875rem;color:var(--ink2);min-height:5.25rem}.tip b{display:block;color:var(--ink)}
 .w .foot{margin:.75rem 1rem 0;font-size:.8125rem;color:var(--ink3)}.res{display:flex;gap:.5rem;margin:.875rem 1rem 0}.res .btn{flex:1}
 /* list */
 .l{padding:1rem}.top{display:flex;align-items:center;gap:.5rem;margin-bottom:.875rem}.top h3{flex:1;margin:0;font-size:1.25rem;line-height:1.2;letter-spacing:-.01em}
@@ -63,13 +63,14 @@ details{margin-top:.75rem;border:1px solid var(--rule);border-radius:.75rem;back
 <p>Both screens work here, so tap them. Your two photos are beside them. Every result in the new screens is an example.</p>
 
 <h2>While a backtest runs</h2>
-<p>Your strategy is a strand of DNA, and each step in it is one trade. A step turns green or red the moment the T40 has priced that trade. At the end the strand unrolls into your profit line. Drag it to spin it.</p>
+<p>The eye of our logo reads your strategy. Each trade comes in as a step of a DNA strand, passes through the eye as a candle, and turns green or red with its result. At the end the eye opens and the trades become your profit line. Drag the strand to spin it.</p>
 <div class="pair">
-<figure><figcaption>New</figcaption><div class="scr w"><div class="wc" id="wait">
+<figure><figcaption>New</figcaption><div class="scr w"><div class="wc" id="wait" data-test-wait="{}">
 <ol class="rail"><li>Save</li><li>Backtest</li><li>Paper</li><li>Live</li></ol>
 <h3 id="wt"></h3><p class="sub" id="ws" role="status"></p>
-<canvas id="dna" role="img" aria-label="A turning double helix. Each step is one trade, coloured when it has been tested."></canvas>
-<div class="cnt"><span><b class="n" id="wn"></b> <span id="wl"></span></span><span class="n" id="wd"></span></div>
+<canvas data-tw="canvas" role="img" aria-label="The TradeGenome eye reads your trades one by one and colours each by its result."></canvas>
+<p class="brand" id="wb">trade<b>Genome</b></p>
+<div class="cnt"><span class="ct"><b class="n" data-tw="count"></b><span data-tw="of"></span></span><span class="n ct" data-tw="day"></span><b class="n rs" id="wr"></b></div>
 <div class="tip" id="tip"></div>
 <p class="foot" id="wf">You can leave this page. The test goes on, and the result waits here.</p>
 <div class="res"><button class="btn" id="again">Play it again</button></div>
@@ -84,49 +85,30 @@ details{margin-top:.75rem;border:1px solid var(--rule);border-radius:.75rem;back
 <h2>The same list on a laptop</h2>
 <div class="scr l" data-list="w"></div>
 </main>
+<script type="module" src="test-wait.js"></script>
 <script>{
 const $=(s,r=document)=>r.querySelector(s),css=k=>{const e=document.createElement('i');e.style.color=`var(--${k})`;document.body.append(e);const c=getComputedStyle(e).color;e.remove();return c};
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const rnd=s=>()=>(s=(s*16807)%2147483647)/2147483647;
 const inr=v=>(v>0?'+':v<0?'−':'')+'₹'+Math.abs(Math.round(v)).toLocaleString('en-IN');
-/* ---- waiting ---- */
-const N=78,r=rnd(41),tr=Array.from({length:N},()=>r()<.56?500+r()*1500:-(700+r()*1450));
-const sum=[0];tr.forEach(v=>sum.push(sum.at(-1)+v));const lo=Math.min(...sum),hi=Math.max(...sum);
-const day=i=>{const d=new Date(2026,6,6);let k=Math.round(i*1.02);while(k>0){d.setDate(d.getDate()+1);if(d.getDay()%6)k--}return d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})};
-const tips=[['Why two months are kept aside','Your rule is tested on older days. If it also does well on days it has never seen, the result is more than luck.'],['One big loss can hide in a high win rate','A sold straddle often wins small and loses big. Look at the average loss beside the share of wins.'],['Costs are already counted','Brokerage, taxes and exchange charges are taken from every trade before you see the result.']];
-const cv=$('#dna'),cx=cv.getContext('2d');let C={},W=0,H=0,t0=performance.now(),spin=0,vel=.9,drag=null,last=t0;
-const paint=()=>{C={u:css('go'),d:css('stop'),e:css('empty'),a:css('acc'),k:css('ink3')}};
-const size=()=>{const q=Math.min(3,devicePixelRatio||1);W=cv.clientWidth;H=cv.clientHeight;cv.width=W*q;cv.height=H*q;cx.setTransform(q,0,0,q,0,0)};
-paint();const ro=new ResizeObserver(size);ro.observe(cv);const mo=new MutationObserver(paint);mo.observe(document.documentElement,{attributes:true});matchMedia('(prefers-color-scheme:dark)').addEventListener('change',paint);
-cv.onpointerdown=e=>{drag=e.clientX;cv.setPointerCapture(e.pointerId)};cv.onpointermove=e=>{if(drag!==null){vel=(e.clientX-drag)*.35;drag=e.clientX}};cv.onpointerup=cv.onpointercancel=()=>drag=null;
-const T={q:2.6,p:5.4,t:15.5,m:17.4};const ease=x=>x<0?0:x>1?1:x*x*(3-2*x);
-let said='';const set=(id,v)=>{const e=$('#'+id);if(e.textContent!==v)e.textContent=v};
-const words=(s,n)=>{
- const ph=s<T.q?0:s<T.p?1:s<T.t?2:3;
- document.querySelectorAll('.rail li').forEach((l,i)=>l.className=i===0||(ph===3&&i===1)?'d':(i===1||(ph===3&&i===2))?'c':'');
- set('wt',['Saved, waiting for the T40','Reading NIFTY option prices','Taking each trade by your rule','Your result is ready'][ph]);
- set('ws',['It starts within a minute.','One price a minute for each strike you use.','Sell a straddle at 09:20, each leg stops at 50%.','NIFTY 50 straddle intraday, example result'][ph]);
- set('wn',ph<2?'':ph===2?String(n):inr(sum.at(-1)));set('wl',ph<2?'':ph===2?`of ${N} trades`:'after costs');
- set('wd',ph===1?day(Math.round((s-T.q)/(T.p-T.q)*N)):ph===2?day(n):ph===3?`${N} trades · ${Math.round(100*tr.filter(v=>v>0).length/N)}% won`:'');
- set('wf',ph===3?'':'You can leave this page. The test goes on, and the result waits here.');
- const k=ph===3?'end':String(Math.floor(s/5)%tips.length);if(k!==said){said=k;const b=document.createElement('b'),x=ph===3?['What next','See each trade as a story, or send the rule to paper trading.']:tips[+k];b.textContent=x[0];$('#tip').replaceChildren(b,x[1])}
+/* ---- waiting: resources/js/test-wait.js draws it; this only plays the part of the test runner ---- */
+const N=78,r=rnd(41),tr=Array.from({length:N},()=>Math.round(r()<.56?500+r()*1500:-(700+r()*1450)));
+const day=i=>{const d=new Date(2026,6,6);let k=i;while(k>0){d.setDate(d.getDate()+1);if(d.getDay()%6)k--}return d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})};
+const all=tr.map((v,i)=>[day(i),v]),end=tr.reduce((p,v)=>p+v,0),box=$('#wait');
+const tips=[['Why some days are kept aside','A rule can fit old days by luck. Doing well on days it has never seen counts for more.'],['A high win rate can hide one big loss','A sold straddle often wins small and loses big. Look at the average loss beside the share of wins.'],['Costs are already counted','Brokerage, taxes and exchange charges are taken from every trade before you see the result.']];
+let clock=0,seen='';const T=[4,8,19,22.5];
+const set=(id,v)=>{$('#'+id).textContent=v};
+const step=()=>{const s=clock,ph=s<T[0]?0:s<T[1]?1:s<T[2]?2:3,n=ph<2?0:ph===3?N:Math.min(N,Math.ceil((s-T[1])/2)*15);
+ const done=s>=T[2]+1.5,st=done?'done':ph===2||ph===3?'trades':['queued','reading'][ph],key=st+n;
+ if(key!==seen){seen=key;box.dataset.testWait=JSON.stringify({phase:st,total:N,trades:all.slice(0,n)});
+  document.querySelectorAll('.rail li').forEach((l,i)=>l.className=i===0||(done&&i===1)?'d':(i===1||(done&&i===2))?'c':'');
+  set('wt',done?'Your result is ready':['Saved ✓ Waiting for the T40','Reading NIFTY option prices','Taking each trade by your rule','Taking each trade by your rule'][ph]);
+  set('ws',done?'NIFTY 50 straddle intraday, example result':['It starts within a minute.','One price a minute for each strike you use.','Sell a straddle at 09:20, each leg stops at 50%.','Sell a straddle at 09:20, each leg stops at 50%.'][ph]);
+  set('wr',done?`${inr(end)} after costs, ${Math.round(100*tr.filter(v=>v>0).length/N)}% won`:'');box.classList.toggle('rdy',done);
+  const x=done?['What next','See each trade as a story, or send the rule to paper trading.']:tips[ph%3],e=document.createElement('b');e.textContent=x[0];$('#tip').replaceChildren(e,x[1])}
 };
-const draw=now=>{
- const dt=Math.min(.05,(now-last)/1e3);last=now;let s=Math.max(0,(now-t0)/1e3);if(still)s=99;
- if(drag===null)vel+=(.9-vel)*dt*1.6;spin+=vel*dt;
- const n=s<T.p?0:Math.min(N,Math.floor((s-T.p)/(T.t-T.p)*N)),m=ease((s-T.t)/(T.m-T.t));words(s,n);
- cx.clearRect(0,0,W,H);const pad=16,dx=(W-2*pad)/(N-1),A=H*.33,mid=H/2,Y=v=>H-22-(v-lo)/(hi-lo)*(H-44);
- const P=i=>{const a=spin+i*.17,breathe=1+.04*Math.sin(s*2+i*.1);return{x:pad+i*dx,a:mid+Math.sin(a)*A*breathe,b:mid-Math.sin(a)*A*breathe,z:Math.cos(a)}};
- const mix=(p,q)=>p+(q-p)*m,scan=s<T.q?-9:s<T.p?((s-T.q)*N/1.4)%N:n;
- for(let i=0;i<N;i++){const p=P(i),y1=mix(p.a,Y(sum[i])),y2=mix(p.b,Y(sum[i+1])),don=i<n,glow=Math.max(0,1-Math.abs(i-scan)/5)*(1-m);
-  cx.strokeStyle=don?(tr[i]>0?C.u:C.d):glow>0?C.a:C.e;cx.lineCap='round';
-  const c=(y1+y2)/2,h=(y2-y1)/2;cx.globalAlpha=(don?.85:.55)+glow*.15;cx.lineWidth=1;cx.beginPath();cx.moveTo(p.x,y1);cx.lineTo(p.x,y2);cx.stroke();
-  cx.globalAlpha=1;cx.lineWidth=Math.min(dx*.62,4)+glow*1.5;const f=mix(.5,1);cx.beginPath();cx.moveTo(p.x,c-h*f);cx.lineTo(p.x,c+h*f);cx.stroke()}
- if(m<1)for(const side of[0,1])for(let i=0;i<N-1;i++){const p=P(i),q=P(i+1),z=side?-p.z:p.z;cx.globalAlpha=(1-m)*(.35+.65*(z+1)/2);cx.strokeStyle=i<n?C.a:C.k;cx.lineWidth=1.5+1.75*(z+1)/2;cx.beginPath();cx.moveTo(p.x,side?p.b:p.a);cx.lineTo(q.x,side?q.b:q.a);cx.stroke()}
- if(m>0){cx.globalAlpha=m*.7;cx.strokeStyle=C.k;cx.lineWidth=1;cx.setLineDash([3,4]);cx.beginPath();cx.moveTo(pad,Y(0));cx.lineTo(W-pad,Y(0));cx.stroke();cx.setLineDash([])}
- cx.globalAlpha=1;if(!still)requestAnimationFrame(draw)};
-$('#again').onclick=()=>{t0=performance.now();said=''};if(still)setTimeout(()=>{size();draw(performance.now())},50);else requestAnimationFrame(draw);
-window.__at=s=>t0=performance.now()-s*1e3;
+step();setInterval(()=>{clock+=.5;step()},500);
+$('#again').onclick=()=>{clock=0;box.twReplay?.();step()};window.__clock=s=>{clock=s;step()};
 /* ---- list ---- */
 const D=[
 ['Today','NIFTY 50 straddle intraday','Sell a straddle at 09:20, close at 15:15','done','15M',-9039,77,56,'26 Dec',3],

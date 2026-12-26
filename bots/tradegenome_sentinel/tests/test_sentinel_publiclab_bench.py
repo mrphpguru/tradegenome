@@ -1112,3 +1112,35 @@ def test_a_tested_trades_story_is_made_by_the_builder_job_and_jumps_the_queue():
     assert gone == {"ok": False, "why": "That rule version is not on this machine yet."}
     r = _FakeRedis([{"id": "s", "kind": "story", "user": 1, "version": 7, "conf_ms": 1}])
     assert [j["id"] for j in builder.take(r, "p-", {"id": "a", "kind": "preview", "user": 1})] == ["s", "a"]
+
+
+def test_a_running_test_tells_the_page_only_what_it_has_done(tmp_path, eng):
+    """The waiting screen (mockup 127): a file of the trades priced so far, gone when the run ends."""
+    from bots.tradegenome_sentinel.publiclab import progress, testruns
+    t = [0.0]
+    p = progress.Progress(9, tmp_path, clock=lambda: t[0])
+    p.start()
+    seen = lambda: json.loads((tmp_path / "progress-9.json").read_text())  # noqa: E731
+    assert seen() == {"phase": "reading", "day_ms": None, "share": None, "trades": []}
+    p.trade(START, 812.456)
+    assert seen()["trades"] == [], "at most one write a second"
+    t[0] = 1.5
+    p.trade(START + DAY, -300)
+    assert seen() == {"phase": "trades", "day_ms": None, "share": None, "trades": [[START, 812.46], [START + DAY, -300.0]]}
+    p.end()
+    p.end()
+    assert not list(tmp_path.iterdir())
+
+    told = []
+
+    class Tell(progress.Progress):
+        def _write(self, force=False):
+            told.append((self.now["phase"], len(self.now["trades"]), self.now["share"]))
+    r = bench.bench(st(), "xau", None, now_ms=START + 120 * DAY, minutes_of=lambda mk, lo, hi: minutes(lo, hi), runs=5, progress=Tell(1, tmp_path))
+    n = len(r["trades"])
+    assert told[0] == ("trades", n, None) and told[1] == ("checking", n, 0.0) and len(told) == n + 1
+    assert r["trades"] == bench.bench(st(), "xau", None, now_ms=START + 120 * DAY, minutes_of=lambda mk, lo, hi: minutes(lo, hi), runs=5)["trades"]
+
+    during = []
+    testruns.child({"id": 4, "ir_file": str(tmp_path / "gone.json"), "market": "xau"}, lambda *a: during.append((tmp_path / "progress-4.json").exists()) or [{}], folder=tmp_path)
+    assert during == [True] and not (tmp_path / "progress-4.json").exists()

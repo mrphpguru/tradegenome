@@ -496,7 +496,7 @@ class StrategyBuilderTest extends TestCase
         $this->assertSame(\App\Domain\PublicLab\Enums\LabDraftStatus::Approved, $draft->status);
         $run = \App\Domain\Strategy\Models\StrategyTestRun::where('strategy_version_id', $draft->strategy_version_id)->sole();
         $this->assertSame(['nifty', 'official'], [$run->market, $run->kind]);
-        $b->assertSee('Saved ✓')->assertSee('testing on all our NIFTY 50 data… (about a minute');
+        $b->assertSee('Saved ✓ Waiting for the T40')->assertSee('It starts within a minute or two.');
         $b->call('saveAndTest');  // the same rule again: same draft, same version, the official test is not queued twice
         $this->assertSame(1, \App\Domain\Strategy\Models\StrategyTestRun::count());
         $this->assertSame(1, LabRuleDraft::count());

@@ -97,4 +97,4 @@ expiry time come from trading_calendar per date (23:30 / 23:55); "close options 
 
 **Test windows are whole IST days (26 Dec 2026):** `bench.windows` is the one place that sets the end of a test and where the sealed months begin, rounded down to midnight IST. Results saved before that end at the clock time they were run, so compare them only over the same days.
 
-**26 Dec 2026, waiting screen and list (mockup 127, waits for his yes):** he wants people to "love to wait" during a backtest, and finds the rule drafts list unprofessional (his words). Progress shown must be real. **He wants test analysis that helps a trader**: say which days earn and lose, what the stop buys and costs, whether it can be known at entry, and how sure we are.
+**26 Dec 2026, waiting screen and list (mockup 127, BUILT the same day, details in [[rule-drafts-list]]):** he wants people to "love to wait" during a backtest, and finds the rule drafts list unprofessional (his words). Progress shown must be real. **He wants test analysis that helps a trader**: say which days earn and lose, what the stop buys and costs, whether it can be known at entry, and how sure we are.

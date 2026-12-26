@@ -7,12 +7,14 @@
     $canTest = isset($markets[$irMarket]);
     $crypto = in_array($irMarket, ['xau', 'xag', 'cl', 'ng', 'btc', 'eth'], true);
 @endphp
-<div class="space-y-3" @if ($pending) wire:poll.10s @endif>
+<div class="space-y-3" @if ($pending) wire:poll.3s @endif>
     <section class="{{ $card }}" aria-labelledby="runs-h">
         <div class="flex min-h-12 items-center justify-between gap-2 border-b border-slate-100 px-4">
             <h2 id="runs-h" class="text-sm font-semibold text-slate-900">Backtests</h2>
-            <span class="text-xs text-slate-500">{{ $pending ? 'Checking every 10 s' : '' }}</span>
-        </div>
+            </div>
+        @if ($waiting = $runs->last(fn ($r) => in_array($r->status->value, ['queued', 'running'], true)))
+            <x-tg.test-wait :run="$waiting" :market="RuleDraftList::marketName($waiting->market)" :name="$version->ir['name'] ?? ''" class="border-b border-slate-100" wire:key="wait-{{ $waiting->id }}" />
+        @endif
         @if ($runs->isEmpty())<p class="px-4 py-3 text-sm text-slate-500">None yet.</p>@endif
         <ul class="divide-y divide-slate-100">
             @foreach ($runs as $r)

@@ -29,7 +29,7 @@ final class RuleDraftList
 {
     public const GROUPS = ['need' => 'Needs you', 'todo' => 'To backtest', 'run' => 'Testing', 'done' => 'Tested', 'paper' => 'On paper', 'no' => 'Not testable', 'arch' => 'Archived'];
 
-    public const SORTS = ['need' => 'Needs you first', 'date' => 'Newest first', 'best' => 'Best result first', 'name' => 'Name A to Z'];
+    public const SORTS = ['date' => 'Last worked on first', 'need' => 'Needs you first', 'best' => 'Best result first', 'name' => 'Name A to Z'];
 
     private const ORDER = ['need', 'todo', 'run', 'paper', 'done', 'no', 'arch'];
 
@@ -114,6 +114,48 @@ final class RuleDraftList
         });
     }
 
+    /**
+     * The profit line of a finished run as an SVG path in a 72 × 30 box, and where zero lies in it: the running total of
+     * its trades in money after costs (R for a chart rule), in at most 36 points. Kept by run id like the headline.
+     *
+     * @return ?array{path: string, zero: float}
+     */
+    public static function line(int $runId): ?array
+    {
+        $line = Cache::remember('rule-draft-line:1:'.$runId, now()->addDays(30), function () use ($runId) {
+            $run = StrategyTestRun::find($runId);
+            $nets = $run ? array_map(fn ($t) => (float) ($t['net_inr'] ?? $t['r']), TestRunTrades::raw($run)) : [];
+            if (count($nets) < 2) {
+                return ['path' => ''];
+            }
+            $sum = [0.0];
+            foreach (array_chunk($nets, (int) ceil(count($nets) / 36)) as $part) {
+                $sum[] = end($sum) + array_sum($part);
+            }
+            [$lo, $hi] = [min($sum), max($sum)];
+            $y = fn (float $v) => round(28 - 26 * ($v - $lo) / max($hi - $lo, 1e-9), 1);
+            $dx = 72 / (count($sum) - 1);
+
+            return ['path' => implode('', array_map(fn ($v, $i) => ($i ? 'L' : 'M').round($i * $dx, 1).' '.$y($v), $sum, array_keys($sum))), 'zero' => $y(0.0)];
+        });
+
+        return $line['path'] === '' ? null : $line;
+    }
+
+    /** "Today", "This week" or "Earlier", in IST: the headings of the list in its own order. */
+    public static function when(?CarbonInterface $at): string
+    {
+        $day = $at?->copy()->timezone('Asia/Kolkata')->startOfDay();
+        $today = now('Asia/Kolkata')->startOfDay();
+
+        return match (true) {
+            $day === null => 'Earlier',
+            $day >= $today => 'Today',
+            $day >= $today->subDays(6) => 'This week',
+            default => 'Earlier',
+        };
+    }
+
     /** "+₹14,915", "−7.7 R"; the sign is a real minus. */
     public static function money(?float $v, string $unit, bool $signed = true): string
     {
@@ -152,6 +194,7 @@ final class RuleDraftList
             'id' => $d->id, 'name' => $name, 'rule' => $rule, 'market_id' => $market, 'market' => $marketName, 'tf' => strtoupper((string) ($ir['tf'] ?? '')),
             'group' => $group, 'stage' => $stage, 'step' => $step,
             'can_test' => $group === 'todo' && isset(QueueTestRun::MARKETS[$market]),
+            'run_id' => $done?->id,
             'result' => $done ? self::result($done, $ir) : null,
             'updated' => $this->newest([$d->updated_at, $runs->first()?->finished_at ?? $runs->first()?->created_at, $stages->last()?->created_at]),
             'find' => mb_strtolower($name.' '.$rule.' '.$marketName.' #'.$d->id),

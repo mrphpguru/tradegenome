@@ -9,6 +9,7 @@ without the owner's yes.
 Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_trader_os_preview.md`.
 
 ## Active now
+- **26 Dec: backtest waiting screen with our logo + calmer rule drafts list (mockup 127, owner "Great implement it"): BUILT, on main; T40 update asked (restart public-lab + builder only). Browser checks TG_E2E_JOURNEY=test_wait, rule_drafts_list, rule_drafts_retire.**
 - **26 Dec: Ideas and rule drafts is a proper list (owner "Build it as shown", mockup 123): LIVE on the T40 (a1009860), waits for his look.**
 - **26 Dec: archive / restore / delete any strategy from that list (mockup 124, owner "Build it as shown"): LIVE on the T40 (fa3c1928), waits for his look.**
 - **26 Dec: each leg on its own in step 4 (mockup 126, NSE + MCX; stop, target, trail, closing time, enter again): BUILT, on main (owner "Correct I love it"); LIVE on the T40 26 Dec 16:35 IST (0a78074e); waits for his look. Browser check TG_E2E_JOURNEY=leg_exits.**

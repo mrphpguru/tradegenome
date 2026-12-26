@@ -158,7 +158,7 @@ def grouped(ts: list[dict], key, name: str) -> list[dict]:
     return [{name: k, **agg(v)} for k, v in sorted(g.items())]
 
 
-def random_runs(trades: list[dict], minutes: dict, market: str, runs: int = RUNS, seed: int = 7) -> list[float]:
+def random_runs(trades: list[dict], minutes: dict, market: str, runs: int = RUNS, seed: int = 7, progress=None) -> list[float]:
     """Net R of each random run: per trade a random minute and side, the trade's own stop distance, target in R
     (else its holding time) and this bench's fees. Stop first when both are touched in one minute. Plain Python (no
     numpy in the Sentinel venv): each path stops at its first hit."""
@@ -178,7 +178,9 @@ def random_runs(trades: list[dict], minutes: dict, market: str, runs: int = RUNS
             return rate * (e + xp) + SLIP * e
     rng = random.Random(seed)
     total = [0.0] * runs
-    for t in trades:
+    for done, t in enumerate(trades):
+        if progress:
+            progress.share(done / len(trades))
         d = float(t["risk_pts"])
         tr = abs(float(t["target"]) - float(t["entry"])) / d if t.get("target") else None
         hold = int(min(max((t["exit_ms"] - t["entry_ms"]) // 60_000, 1), MAX_HOLD_MIN))
@@ -230,8 +232,8 @@ def verdict(full: dict, sealed: dict, random_pct: float | None, second: dict | N
 
 
 def bench(st: dict, market: str, second: str | None = None, now_ms: int | None = None, minutes_of=load_minutes,
-          runs: int = RUNS) -> dict:
-    """Everything the bench measures; nothing written."""
+          runs: int = RUNS, progress=None) -> dict:
+    """Everything the bench measures; nothing written. progress: told the trades and the random runs as they happen."""
     from bots.tradegenome_sentinel import markets
     now_ms = now_ms or int(time.time() * 1000)
     eng = st.get("engine_obj") or engine(st["engine"])  # the factory hands an unapproved reading in as an object (SB-4 P3)
@@ -262,7 +264,9 @@ def bench(st: dict, market: str, second: str | None = None, now_ms: int | None =
     if not mins:
         raise SystemExit(f"no candles for {market}")
     full = agg(ts)
-    rr = random_runs(ts, mins, market, runs) if ts else []
+    if progress:
+        progress.trades([(t["entry_ms"], t["r"]) for t in ts])
+    rr = random_runs(ts, mins, market, runs, progress=progress) if ts else []
     random_pct = round(100 * sum(x < full["net_r"] for x in rr) / len(rr), 1) if rr else None
     sealed = agg([t for t in ts if t["entry_ms"] >= sealed_from])
     rule_variants = []
@@ -318,7 +322,7 @@ def windows(now_ms: int | None = None) -> dict:
 
 
 def explore(st: dict, market: str, from_ms: int, to_ms: int, minutes_of=load_minutes, runs: int = RUNS,
-            now_ms: int | None = None) -> dict:
+            now_ms: int | None = None, progress=None) -> dict:
     """An owner's look at a shorter window (Test now, period 3m / 6m / custom): the same engine, fees and random
     control, but it always ends where the sealed months begin and never gives a verdict (the official test does)."""
     w = windows(now_ms)
@@ -335,7 +339,9 @@ def explore(st: dict, market: str, from_ms: int, to_ms: int, minutes_of=load_min
     out = eng.past(mins, **kw)
     ts = [t for t in priced(tracker.setups(out, lo), market) if t["exit_ms"] < hi]
     full = agg(ts)
-    rr = random_runs(ts, {t: v for t, v in mins.items() if lo <= t < hi}, market, runs) if ts else []
+    if progress:
+        progress.trades([(t["entry_ms"], t["r"]) for t in ts])
+    rr = random_runs(ts, {t: v for t, v in mins.items() if lo <= t < hi}, market, runs, progress=progress) if ts else []
     return {"trades": full["trades"], "net_r": full["net_r"], "win_pct": full["win_pct"],
             "random_beaten_pct": round(100 * sum(x < full["net_r"] for x in rr) / len(rr), 1) if rr else None,
             "sealed": None, "second_market": None, "verdict": None, "verdict_basis": None, "from_ms": lo, "to_ms": hi,

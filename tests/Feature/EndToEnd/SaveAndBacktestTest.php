@@ -47,7 +47,7 @@ class SaveAndBacktestTest extends TestCase
             ->call('toRule')->call('startKind', 'time')->call('toExits')->call('toReview')->set('ir.name', 'NIFTY 09:20 straddle');
 
         $b = $page()->assertSee('Every part is ready.')->assertSee('Save and backtest');
-        $b->call('saveAndTest')->assertHasNoErrors()->assertSee('Saved ✓')->assertSee('testing on all our NIFTY 50 data');
+        $b->call('saveAndTest')->assertHasNoErrors()->assertSee('Saved ✓ Waiting for the T40')->assertSee('It starts within a minute or two.');
         $b->call('saveAndTest')->assertHasNoErrors()->assertSee('Saved ✓');  // a second press: nothing new
         $this->assertSame(1, LabRuleDraft::count());
         $this->assertSame(LabDraftStatus::Approved, LabRuleDraft::sole()->status);
@@ -58,7 +58,7 @@ class SaveAndBacktestTest extends TestCase
 
         $this->artisan('strategy:test-runs', ['action' => 'due'])->assertSuccessful();
         $this->artisan('strategy:test-runs', ['action' => 'start', 'id' => $run->id])->assertSuccessful();
-        $b->call('$refresh')->assertSee('testing on all our NIFTY 50 data')->assertDontSee('waiting for the T40');
+        $b->call('$refresh')->assertSee('Reading NIFTY 50 prices')->assertDontSee('Waiting for the T40');
         $file = $this->tmp.'/result.json';
         File::put($file, json_encode(['trades' => 2, 'net_r' => null, 'win_pct' => 50.0, 'verdict' => null, 'from_ms' => 1765770000000, 'to_ms' => 1765943000000,
             'money' => ['trades' => 2, 'wins' => 1, 'net_inr' => 720.5, 'charges_inr' => 236.0, 'worst_drawdown_inr' => -1120],
@@ -66,7 +66,7 @@ class SaveAndBacktestTest extends TestCase
                 ['entry_ms' => 1765856400000, 'conf_ms' => 1765856400000, 'side' => 'long', 'status' => 'loss', 'net_inr' => -2141, 'position_exit' => 'loss_inr', 'check_gap_min' => 5]]]));
         $this->artisan('strategy:test-runs', ['action' => 'finish', 'id' => $run->id, 'arg' => $file])->assertSuccessful();
 
-        $b->call('$refresh')->assertSee('After the backtest')->assertSee('+₹721')->assertDontSee('testing on all our')
+        $b->call('$refresh')->assertSee('After the backtest')->assertSee('+₹721')->assertSee('Your result is ready')->assertDontSee('You can leave this page')
             ->assertSee('Short straddle · Loss reached')->assertDontSee('Long ·')  // what was traded, not the chart's direction
             ->assertSee('(about every 5 min here)')->assertSee('Amounts are after charges.');
         $b->call('paperStage', true)->assertHasNoErrors()->assertSee('On paper');

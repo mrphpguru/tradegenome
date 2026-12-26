@@ -55,14 +55,14 @@ def _ms(day: str | None) -> int | None:
     return int(datetime(y, m, d, tzinfo=IST).timestamp() * 1000)
 
 
-def result_of(run: dict, minutes_of=None, now_ms: int | None = None, bench_dir: Path | None = None, chain=None) -> dict:
+def result_of(run: dict, minutes_of=None, now_ms: int | None = None, bench_dir: Path | None = None, chain=None, progress=None) -> dict:
     """The result JSON (SB-3 §4c) for one queued run, stamped with the rule engine's version (an older engine's official
     test can be run once more, config/strategy_stages.json › rule_engine)."""
     from bots.tradegenome_sentinel.strategies import ir_eval
-    return {**_result_of(run, minutes_of, now_ms, bench_dir, chain), "engine": ir_eval.ENGINE_VERSION}
+    return {**_result_of(run, minutes_of, now_ms, bench_dir, chain, progress), "engine": ir_eval.ENGINE_VERSION}
 
 
-def _result_of(run: dict, minutes_of=None, now_ms: int | None = None, bench_dir: Path | None = None, chain=None) -> dict:
+def _result_of(run: dict, minutes_of=None, now_ms: int | None = None, bench_dir: Path | None = None, chain=None, progress=None) -> dict:
     from bots.tradegenome_sentinel.strategies import bench, ir_eval, tracker
     exp = json.loads(Path(run["ir_file"]).read_text(encoding="utf-8"))
     st = ir_eval.entry_of(exp)
@@ -77,21 +77,21 @@ def _result_of(run: dict, minutes_of=None, now_ms: int | None = None, bench_dir:
             lo, hi = w["sealed_from"] - PERIOD_DAYS[run["period"]] * DAY_MS, w["sealed_from"]
         else:
             lo, hi = _ms(run.get("from")) or w["start"], (_ms(run.get("to")) or w["sealed_from"]) + DAY_MS
-        return position.explore({**exp["ir"], "market": run["market"]}, lo, hi, minutes_of=minutes_of, chain=chain)
+        return position.explore({**exp["ir"], "market": run["market"]}, lo, hi, minutes_of=minutes_of, chain=chain, progress=progress)
     if run.get("kind") != "official":
         w = bench.windows(now_ms)
         if run.get("period") in PERIOD_DAYS:
             lo, hi = w["sealed_from"] - PERIOD_DAYS[run["period"]] * DAY_MS, w["sealed_from"]
         else:
             lo, hi = _ms(run.get("from")) or w["start"], (_ms(run.get("to")) or w["sealed_from"]) + DAY_MS
-        return bench.explore(st, mk, lo, hi, now_ms=now_ms, **kw)  # carries "trade_list"
+        return bench.explore(st, mk, lo, hi, now_ms=now_ms, progress=progress, **kw)  # carries "trade_list"
     if bench.done(st, mk, bench_dir):  # already tested at this version + hash: the same result, no second sealed look
         b = json.loads(bench.path_of(st["id"], mk, bench_dir).read_text(encoding="utf-8"))
         return _official(b["public"], (b["baseline"].get("stats") or {}), b["baseline"].get("trades"))
     same = equivalent_code_result(exp["ir"], mk, bench_dir)
     if same is not None:  # the same rule as a hand-coded strategy already benched: its result, no second sealed look
         return same
-    res = bench.bench(st, mk, second, now_ms, **kw)
+    res = bench.bench(st, mk, second, now_ms, progress=progress, **kw)
     if st["id"] not in {x["id"] for x in tracker.registry()["strategies"]}:  # a hand-coded entry keeps its own file
         bench.write(st, mk, res, bench_dir)
     return _official({"verdict": res["verdict"], "verdict_basis": res["verdict_basis"],
@@ -166,8 +166,19 @@ def cap_memory(mb: int = MAX_MEMORY_MB) -> None:
     resource.setrlimit(resource.RLIMIT_AS, (mb * 2**20, mb * 2**20))
 
 
-def child(run: dict, runner=artisan, cap=None, **kw) -> dict:
-    """One run, in its own process (memory capped): the result, then finish (or fail with the reason)."""
+def child(run: dict, runner=artisan, cap=None, folder: Path | None = None, **kw) -> dict:
+    """One run, in its own process (memory capped): the result, then finish (or fail with the reason). The waiting
+    screen reads its progress file until then."""
+    from bots.tradegenome_sentinel.publiclab.progress import Progress
+    told = Progress(run["id"], folder or RESULTS)
+    told.start()
+    try:
+        return _child(run, runner, cap, folder, progress=told, **kw)
+    finally:
+        told.end()
+
+
+def _child(run: dict, runner, cap, folder: Path | None, **kw) -> dict:
     try:
         if cap:
             cap()
@@ -177,8 +188,15 @@ def child(run: dict, runner=artisan, cap=None, **kw) -> dict:
                       "Nothing else was affected.")[0]
     except (SystemExit, Exception) as e:  # noqa: BLE001 - the owner sees why on the page
         return runner("fail", str(run["id"]), str(e)[:300] or type(e).__name__)[0]
-    path = save(run["id"], res)
+    path = save(run["id"], res, folder)
     return runner("finish", str(run["id"]), str(path))[0]
+
+
+def forget(run_id: int | None) -> None:
+    """The progress file of a child that was stopped before it could remove it."""
+    from bots.tradegenome_sentinel.publiclab.progress import path_of
+    if run_id is not None:
+        path_of(run_id, RESULTS).unlink(missing_ok=True)
 
 
 def tick(runner=artisan, spawn=None, now=time.monotonic) -> list[int]:
@@ -190,10 +208,12 @@ def tick(runner=artisan, spawn=None, now=time.monotonic) -> list[int]:
         if c.poll() is None and now() - getattr(c, "started", now()) > MAX_MINUTES * 60:
             c.kill()
             c.wait()
+            forget(rid)
             runner("fail", str(rid), f"Stopped: this test ran longer than {MAX_MINUTES} minutes.")
         elif c.poll() is None:
             alive.append(c)
         elif c.returncode != 0 and rid is not None:  # killed (memory, by hand): the run never reported
+            forget(rid)
             runner("fail", str(rid), f"Stopped: the test process ended without a result (code {c.returncode}).")
     CHILDREN[:] = alive
     runner("stale", str(STALE_MINUTES))

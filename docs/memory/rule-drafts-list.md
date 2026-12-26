@@ -19,3 +19,6 @@ compared: "Best result first" sorts each unit by itself, winners first. Browser 
 
 **Details page built (26 Dec, owner "Yes do"):** `partials/rule-draft` + `StrategyNumbers`. Numbers only from `BacktestNumbers` (`of` = crypto with a trade size, `ofResults` = option rules in Rs, or R with no % rows). Calmar = return a year / max drawdown.
 A test's dates always come from `TestRunTrades::tested()`, never `result.from_ms` directly: option tests ask for Jan on, but our chains start in June.
+
+**Waiting screen and calmer list (26 Dec, mockup 127, owner "Great implement it"):** he wants waiting to be enjoyable, with OUR logo in it. `<x-tg.test-wait>` shows only real progress (`progress-<id>.json` from `publiclab/progress.py`), never a fake bar. Its script sits on the page: `@vite` inside a part added by a poll never runs.
+List rules: latest work first, one quiet line per strategy, at most one button in a row, the ⋯ menu only on wide screens, Select on a phone. An error keyed on something that is not a Livewire property disappears at the next poll, so say important things in `$done`.

@@ -93,3 +93,5 @@ env.*
 /storage/bot-sentinel/replay/
 /storage/bot-sentinel/public/
 /storage/bot-sentinel/charges/
+# A running test's progress for the waiting screen; removed when it ends
+/storage/bot-sentinel/strategy-test-runs/progress-*

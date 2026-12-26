@@ -484,14 +484,20 @@ def _run(position: dict, trade: dict, src, broker: str | None = None, lot: int |
             "status": "open" if open_now else ("win" if net > 0 else "loss")}
 
 
-def price_rows(ir: dict, rows: list[dict], src, broker: str | None = None) -> list[dict]:
-    """Every chart trade of a v2 rule priced as its position (pending orders are left as they are)."""
+def price_rows(ir: dict, rows: list[dict], src, broker: str | None = None, progress=None) -> list[dict]:
+    """Every chart trade of a v2 rule priced as its position (pending orders are left as they are). progress: told each
+    day and each priced trade as it happens (publiclab/progress.py)."""
     pos = ir.get("position") or {}
     out = []
     for x in rows:
         if x.get("status") == "pending" or not x.get("entry_ms"):
             continue
+        if progress:
+            progress.day(x["entry_ms"])
         out.append({**x, "position": run(pos, x, src, broker)})
+        p = out[-1]["position"]
+        if progress and p.get("opened") and p.get("status") in ("win", "loss"):
+            progress.trade(x["entry_ms"], p["net_inr"])
     return out
 
 
@@ -521,7 +527,7 @@ def chain_for(ir: dict, conn=None):
 TRADE_KEYS = ("entry_ms", "exit_ms", "conf_ms", "side", "entry", "exit", "exit_kind", "status")
 
 
-def explore(ir: dict, lo: int, hi: int, minutes_of=None, chain=None, broker: str | None = None) -> dict:
+def explore(ir: dict, lo: int, hi: int, minutes_of=None, chain=None, broker: str | None = None, progress=None) -> dict:
     """Test now for a rule with option legs (multi-leg plan M3): the chart finds the moments over [lo, hi), the legs are
     priced on the stored chain, money in rupees after charges. No verdict: the R bench's random control and sealed
     months do not apply to rupee results yet (the owner decides a verdict rule for option legs)."""
@@ -532,7 +538,7 @@ def explore(ir: dict, lo: int, hi: int, minutes_of=None, chain=None, broker: str
     ch = chain or chain_for(ir)
     rows = [x for x in ir_eval.past_ir(ir, mins, since_ms=lo, positions=True, expiries=getattr(ch, "expiries", None))["setups"]
             if (x.get("exit_ms") or hi) <= hi]
-    priced = price_rows(ir, rows, ch, broker)
+    priced = price_rows(ir, rows, ch, broker, progress)
     s = summary(priced)
     done = [x for x in priced if x["position"].get("status") in ("win", "loss")]
     return {"trades": s["trades"], "net_r": None, "win_pct": round(100 * s["wins"] / s["trades"], 1) if s["trades"] else None,

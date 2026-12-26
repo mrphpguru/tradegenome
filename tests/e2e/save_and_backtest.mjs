@@ -42,7 +42,7 @@ await build();
 check(await sees("Every part is ready."), "the rule is ready on Step 5");
 await page.click('button:has-text("Save and backtest")');
 await page.waitForLoadState("networkidle");
-check(await sees("Saved ✓", "testing on all our NIFTY 50 data"), "after the click: Saved ✓ and testing");
+check(await sees("Saved ✓ Waiting for the T40", "It starts within a minute or two."), "after the click: saved, and the waiting screen");
 check(count() === "1,1", `one draft and one test run after the first click (${count()})`);
 await build();  // the page opened again: the same rule must be found, never saved twice
 check(await sees("Saved ✓"), "opened again: the page knows it is saved");
@@ -83,7 +83,7 @@ check(await sees("09:05"), "MCX: the clock start is 09:05 (MCX opens 09:00)");
 if (fails.length) writeFileSync(`/tmp/mcx-step5.txt`, await page.locator("main").innerText());
 await page.click('button:has-text("Save and backtest")');
 await page.waitForLoadState("networkidle");
-check(await sees("Saved ✓", "testing on all our Crude oil data"), "MCX: Saved ✓ and testing on the crude data");
+check(await sees("Saved ✓ Waiting for the T40", "It starts within a minute or two."), "MCX: saved, and the waiting screen");
 check(count() === "2,2", `MCX: one more draft and one more run (${count()})`);
 await buildMcx();
 check(await sees("Saved ✓"), "MCX opened again: the page knows it is saved");

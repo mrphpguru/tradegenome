@@ -1,92 +1,101 @@
-{{-- Every rule draft, one row each (mockup 123). The row changes with the space it has (container query), not the device. --}}
+{{-- Every rule draft, one row each (mockups 123, 127): the latest work first, what waits for the owner folded at the end.
+     A row opens its strategy; Select archives or deletes several. It changes with the space it has (container query). --}}
 @php
     use App\Domain\PublicLab\Support\RuleDraftList;
 
-    $next = ['need' => 'Review', 'done' => 'See result', 'paper' => 'See paper'];  // an archived row has Restore
-    $grid = 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 @4xl:grid-cols-[minmax(0,1fr)_7.5rem_8.5rem_9rem_4rem_9.75rem] @4xl:items-center @4xl:gap-4';
+    $main = ['' => 'All', 'done' => 'Tested', 'paper' => 'On paper', 'need' => 'Needs you'];
+    $more = array_diff_key(RuleDraftList::GROUPS, $main);
+    $chips = array_filter([
+        'market' => $market !== '' ? ($marketNames[$market] ?? $market) : null,
+        'status' => isset($more[$status]) ? $more[$status] : null,
+        'sort' => $sort !== 'date' ? RuleDraftList::SORTS[$sort] ?? null : null,
+    ]);
+    $groups = $folds ? $rows->groupBy(fn ($r) => RuleDraftList::when($r['updated'])) : collect(['' => $rows]);
 @endphp
-<div class="@container space-y-3" @if ($busy) wire:poll.15s @endif>
-    <div class="flex flex-wrap gap-2">
-        <input type="search" wire:model.live.debounce.300ms="search" placeholder="Search by name or rule" aria-label="Search by name or rule" class="{{ $input }} w-full sm:w-96">
-        <select wire:model.live="market" aria-label="Market" class="{{ $input }} min-w-0 flex-1 pr-8 sm:flex-none">
-            <option value="">All markets</option>
-            @foreach ($marketNames as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach
-        </select>
-        <select wire:model.live="sort" aria-label="Sort" class="{{ $input }} min-w-0 flex-1 pr-8 sm:flex-none">
-            @foreach (RuleDraftList::SORTS as $k => $label)<option value="{{ $k }}">{{ $label }}</option>@endforeach
-        </select>
+<div class="@container space-y-3" @if ($busy) wire:poll.15s @endif
+     x-data="{ filter: false, on: false, ids: [], flip(id) { this.ids = this.ids.includes(id) ? this.ids.filter(i => i !== id) : [...this.ids, id] }, stop() { this.on = false; this.ids = [] } }"
+     x-on:rows-retired.window="stop()">
+    <div class="space-y-3 @4xl:flex @4xl:items-end @4xl:gap-6 @4xl:space-y-0">
+        <div class="flex gap-2 @4xl:w-96">
+            <input type="search" wire:model.live.debounce.300ms="search" placeholder="Search" aria-label="Search by name or rule" class="{{ $input }} min-w-0 flex-1">
+            <button type="button" x-on:click="filter = ! filter" x-bind:aria-expanded="filter" aria-controls="draft-filter" aria-label="Filter and sort" class="{{ $btn }} w-11 shrink-0 !px-0 sm:min-h-10 sm:w-10"><svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg></button>
+        </div>
+        <div class="grid grid-cols-4 border-b border-slate-300 @4xl:w-104" role="group" aria-label="Status">
+            @foreach ($main as $g => $label)
+                @php $on = $status === $g; @endphp
+                <button type="button" wire:click="show('{{ $g }}')" wire:key="tab-{{ $g ?: 'all' }}" aria-pressed="{{ $on ? 'true' : 'false' }}"
+                        class="-mb-px min-h-12 border-b-2 pb-1 text-center text-xs leading-tight transition sm:text-sm {{ $on ? 'border-primary-600 font-semibold text-slate-900' : 'border-transparent text-slate-600 hover:text-slate-900' }}"><span class="block font-mono text-base font-medium tabular-nums text-slate-900">{{ $counts[$g] }}</span>{{ $label }}</button>
+            @endforeach
+        </div>
     </div>
 
-    <div class="flex gap-1.5 overflow-x-auto p-0.5 [scrollbar-width:none]" role="group" aria-label="Status">
-        @foreach (['' => 'All'] + RuleDraftList::GROUPS as $g => $label)
-            @php $on = $status === $g; @endphp
-            <button type="button" wire:click="show('{{ $g }}')" wire:key="tab-{{ $g ?: 'all' }}" aria-pressed="{{ $on ? 'true' : 'false' }}"
-                    class="min-h-11 shrink-0 rounded-full border px-3 text-sm font-medium transition sm:min-h-9 {{ $on ? 'border-tg-ink bg-tg-ink text-tg-bg' : 'border-slate-300 bg-white text-slate-600 hover:text-slate-900' }}">{{ $label }} <span class="ml-0.5 font-mono text-xs tabular-nums">{{ $counts[$g] }}</span></button>
-        @endforeach
+    <div id="draft-filter" x-show="filter" x-cloak class="{{ $card }} grid grid-cols-1 gap-3 p-4 @2xl:grid-cols-2">
+        <label class="grid gap-1 text-xs text-slate-600">Market
+            <select wire:model.live="market" class="{{ $input }} w-full pr-8">
+                <option value="">All markets</option>
+                @foreach ($marketNames as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach
+            </select>
+        </label>
+        <label class="grid gap-1 text-xs text-slate-600">Order
+            <select wire:model.live="sort" class="{{ $input }} w-full pr-8">
+                @foreach (RuleDraftList::SORTS as $k => $label)<option value="{{ $k }}">{{ $label }}</option>@endforeach
+            </select>
+        </label>
+        <div class="flex flex-wrap gap-2 @2xl:col-span-2">
+            @foreach ($more as $g => $label)
+                <button type="button" wire:click="show('{{ $status === $g ? '' : $g }}')" aria-pressed="{{ $status === $g ? 'true' : 'false' }}" class="{{ $btn }} {{ $status === $g ? '!border-primary-600 !text-primary-700' : '' }}">{{ $label }}, {{ $counts[$g] }}</button>
+            @endforeach
+        </div>
     </div>
 
-    <section class="{{ $card }}" aria-label="Strategies" wire:loading.class="opacity-60" wire:target="search,market,sort,show,sortBy">
+    <div class="flex min-h-11 items-center justify-between gap-2 text-xs text-slate-600">
+        <div class="flex min-w-0 flex-wrap items-center gap-2">
+            @forelse ($chips as $what => $label)
+                <button type="button" wire:click="{{ $what === 'status' ? "show('')" : ($what === 'sort' ? "sortBy('date')" : "\$set('market', '')") }}" wire:key="chip-{{ $what }}" aria-label="Remove: {{ $label }}" class="min-h-9 rounded-full bg-primary-50 px-3 font-medium text-primary-700">{{ $label }} <span aria-hidden="true">×</span></button>
+            @empty
+                <span>Last worked on first</span>
+            @endforelse
+        </div>
+        @unless ($none)<button type="button" x-on:click="on ? stop() : on = true" x-bind:aria-pressed="on" class="min-h-11 shrink-0 px-1 text-sm font-medium text-primary-600 hover:text-primary-700" x-text="on ? 'Done' : 'Select'">Select</button>@endunless
+    </div>
+
+    <section aria-label="Strategies" wire:loading.class="opacity-60" wire:target="search,market,sort,show,sortBy" class="space-y-3">
         @if ($none)
-            <x-empty-state title="No rule drafts yet" description="Build a strategy, or wait for a video request: the AI writes its rules the night after, and the draft appears here and on Telegram." />
-        @elseif ($rows->isEmpty())
-            <div class="px-4 py-10 text-center text-sm text-slate-600">
+            <div class="{{ $card }}"><x-empty-state title="No rule drafts yet" description="Build a strategy, or wait for a video request: the AI writes its rules the night after, and the draft appears here and on Telegram." /></div>
+        @elseif ($rows->isEmpty() && $needs->isEmpty())
+            <div class="{{ $card }} px-4 py-10 text-center text-sm text-slate-600">
                 <p>Nothing matches.</p>
                 <button type="button" wire:click="clearFilters" class="{{ $btn }} mt-3">Clear the search and filters</button>
             </div>
         @else
-            <div class="{{ $grid }} hidden border-b border-slate-200 bg-slate-50 px-4 py-2 text-xs font-medium text-slate-500 @4xl:grid">
-                <button type="button" wire:click="sortBy('name')" class="text-left hover:text-slate-900 {{ $sort === 'name' ? 'text-slate-900' : '' }}">Strategy{{ $sort === 'name' ? ' ↑' : '' }}</button>
-                <span>Market</span><span>Stage</span>
-                <button type="button" wire:click="sortBy('best')" class="text-right hover:text-slate-900 {{ $sort === 'best' ? 'text-slate-900' : '' }}">Backtest, after costs{{ $sort === 'best' ? ' ↓' : '' }}</button>
-                <button type="button" wire:click="sortBy('date')" class="text-left hover:text-slate-900 {{ $sort === 'date' ? 'text-slate-900' : '' }}">Updated{{ $sort === 'date' ? ' ↓' : '' }}</button>
-                <span class="sr-only">Next step</span>
-            </div>
-            <ul class="divide-y divide-slate-100">
-                @foreach ($rows as $r)
-                    @php
-                        $href = route('system.lab-requests', ['draft' => $r['id']] + $filters);
-                        $need = $r['group'] === 'need';
-                        $date = $r['updated']?->timezone('Asia/Kolkata')->format('j M');
-                    @endphp
-                    <li class="{{ $grid }} relative px-4 py-3 transition hover:bg-slate-50" wire:key="dr{{ $r['id'] }}">
-                        <div class="min-w-0">
-                            <a href="{{ $href }}" wire:navigate title="{{ $r['name'] }}" class="block truncate text-sm font-semibold text-slate-900 after:absolute after:inset-0">{{ $r['name'] }}</a>
-                            <p class="truncate text-xs text-slate-500 @4xl:hidden">{{ $r['market'] }}@if ($r['tf']) · {{ $r['tf'] }}@endif · {{ $date }}</p>
-                            <p class="hidden truncate text-xs text-slate-500 @4xl:block" title="{{ $r['rule'] }}">#{{ $r['id'] }}@if ($r['rule']) · {{ $r['rule'] }}@endif</p>
-                        </div>
-                        <div class="hidden text-sm text-slate-900 @4xl:block">{{ $r['market'] }}<p class="text-xs text-slate-500">{{ $r['tf'] }}</p></div>
-                        <div class="col-start-1 row-start-2 flex items-center gap-2.5 @4xl:col-start-auto @4xl:row-start-auto @4xl:block">
-                            <p class="whitespace-nowrap text-xs font-medium @4xl:whitespace-normal {{ $need ? 'text-amber-700' : 'text-slate-700' }}">{{ $r['stage'] }}</p>
-                            <span class="hidden w-12 shrink-0 gap-0.5 @md:flex @4xl:mt-1.5 @4xl:w-26" aria-hidden="true">
-                                @for ($i = 1; $i <= 4; $i++)<i class="h-1 flex-1 rounded-sm {{ $i <= $r['step'] ? ($need ? 'bg-amber-600' : 'bg-primary-600') : 'bg-slate-300' }}"></i>@endfor
-                            </span>
-                        </div>
-                        <div class="col-start-2 row-start-1 text-right @4xl:col-start-auto @4xl:row-start-auto">
-                            @if ($r['result'])
-                                <p class="font-mono text-sm font-medium tabular-nums {{ $tone($r['result']['net']) }}">{{ RuleDraftList::money($r['result']['net'], $r['result']['unit']) }}</p>
-                                <p class="whitespace-nowrap text-xs text-slate-500">{{ $r['result']['trades'] }} {{ \Illuminate\Support\Str::plural('trade', $r['result']['trades']) }}@if ($r['result']['won'] !== null) · {{ $r['result']['won'] }}% won @endif</p>
-                            @else
-                                <p class="text-xs text-slate-500">Not tested</p>
-                            @endif
-                        </div>
-                        <p class="hidden text-xs text-slate-500 @4xl:block">{{ $date }}</p>
-                        <div class="relative z-1 col-start-2 row-start-2 flex items-center gap-1 justify-self-end @4xl:col-start-auto @4xl:row-start-auto">
-                            @if ($r['group'] === 'arch')
-                                <button type="button" wire:click="restore({{ $r['id'] }})" wire:loading.attr="disabled" class="{{ $btn }} @4xl:w-29" aria-label="Restore: {{ $r['name'] }}">Restore</button>
-                            @elseif ($r['can_test'])
-                                <button type="button" wire:click="backtest({{ $r['id'] }})" wire:loading.attr="disabled" wire:target="backtest({{ $r['id'] }})" class="{{ $btn }} @4xl:w-29">Run backtest</button>
-                            @elseif (isset($next[$r['group']]))
-                                <a href="{{ $href }}" wire:navigate class="{{ $need ? $btnMain : $btn }} @4xl:w-29" aria-label="{{ $next[$r['group']] }}: {{ $r['name'] }}">{{ $next[$r['group']] }}</a>
-                            @endif
-                            <button type="button" x-data x-on:click.stop="$dispatch('retire-menu', { id: {{ $r['id'] }}, archived: {{ $r['group'] === 'arch' ? 'true' : 'false' }}, at: $el.getBoundingClientRect() })" aria-haspopup="menu" aria-label="Archive or delete {{ $r['name'] }}" class="inline-grid h-11 w-11 shrink-0 place-items-center rounded-lg text-slate-600 hover:bg-slate-100 sm:h-9 sm:w-9"><svg viewBox="0 0 24 24" fill="currentColor" class="h-4.5 w-4.5" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
-                        </div>
-                    </li>
-                @endforeach
-            </ul>
-            <div class="flex items-center justify-between gap-4 border-t border-slate-200 px-4 py-2.5 text-xs text-slate-500">
-                <span>Showing {{ $rows->count() }} of {{ $matching }}</span>
+            @foreach ($groups as $title => $group)
+                @continue($group->isEmpty())
+                <div wire:key="group-{{ $title ?: 'all' }}">
+                    @if ($title !== '')<h2 class="mb-1.5 text-sm font-semibold text-slate-600">{{ $title }}</h2>@endif
+                    <ul class="{{ $card }} divide-y divide-slate-100">
+                        @foreach ($group as $r)@include('livewire.admin.partials.rule-draft-row')@endforeach
+                    </ul>
+                </div>
+            @endforeach
+            @if ($needs->isNotEmpty())
+                <details class="{{ $card }} group" wire:key="needs" wire:ignore.self @if ($rows->isEmpty()) open @endif>
+                    <summary class="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 text-sm font-semibold text-slate-900 [&::-webkit-details-marker]:hidden">{{ $needs->count() }} {{ $needs->count() === 1 ? 'draft needs' : 'drafts need' }} you <span class="font-normal text-xs text-slate-500">to fix or approve</span>
+                        <svg viewBox="0 0 24 24" class="ml-auto h-4 w-4 text-slate-500 transition group-open:rotate-180" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+                    <ul class="divide-y divide-slate-100 border-t border-slate-100">
+                        @foreach ($needs as $r)@include('livewire.admin.partials.rule-draft-row')@endforeach
+                    </ul>
+                </details>
+            @endif
+            <div class="flex min-h-11 items-center justify-between gap-4 text-xs text-slate-500">
+                <span>Showing {{ $rows->count() + $needs->count() }} of {{ $matching + $needs->count() }}</span>
                 @if ($matching > $rows->count())<button type="button" wire:click="more" class="{{ $btn }}">Show more</button>@endif
             </div>
         @endif
     </section>
+
+    <div x-show="on" x-cloak class="sticky bottom-0 z-10 -mx-1 flex items-center gap-2 border-t border-slate-300 bg-white p-3">
+        <span class="mr-auto text-sm text-slate-600"><b class="font-mono text-slate-900" x-text="ids.length">0</b> selected</span>
+        <button type="button" x-bind:disabled="! ids.length" x-on:click="$wire.archiveMany(ids)" wire:loading.attr="disabled" class="{{ $btn }}">Archive</button>
+        <button type="button" x-bind:disabled="! ids.length" x-on:click="$wire.askDeleteMany(ids)" wire:loading.attr="disabled" class="{{ $btn }} !text-rose-600">Delete…</button>
+    </div>
 </div>

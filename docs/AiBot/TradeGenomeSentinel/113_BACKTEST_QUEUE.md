@@ -88,6 +88,10 @@ owned by a hand-coded registry.json entry is reported only, never written over i
 custom) = `bench.explore`: the window always ends where the sealed months begin, no verdict, actual from_ms/to_ms in
 the result. Deploy = git pull + restart sentinel@public-lab.
 
+**How far it is (mockup 127, 26 Dec 2026).** While a test runs, `publiclab/progress.py` keeps `storage/bot-sentinel/strategy-test-runs/progress-<run id>.json`
+(phase, trades so far, last day), written at most once a second and removed when the test ends or its child is stopped. Laravel reads it through
+`Strategy\Support\TestRunProgress` for the waiting screen `<x-tg.test-wait>`. Display only: no result is ever read from it.
+
 ## 1e. Paper for block rules (control panel phase 2, SB-3 §4d; owner 14 Dec 2026)
 
 The alerts job (the one shared strategy runner) asks Laravel at most once a minute (`php artisan strategy:stages`; paused

@@ -28,7 +28,7 @@
     }
     $busy = $run && in_array($run->status, [\App\Domain\Strategy\Enums\TestRunStatus::Queued, \App\Domain\Strategy\Enums\TestRunStatus::Running], true);
 @endphp
-<div class="tg-st" wire:key="stage-review" x-data="{ view: 'story', copied: false }" @if ($busy) wire:poll.5s @endif>
+<div class="tg-st" wire:key="stage-review" x-data="{ view: 'story', copied: false }" @if ($busy) wire:poll.3s @endif>
     <div>
         @if ($crypto)
             <p class="tg-st-step">Step 6 of 6 · Crypto · {{ $here['asset']['name'] ?? '' }}</p>
@@ -102,9 +102,9 @@
     {{-- ① Save ② Backtest ③ Paper ④ Live --}}
     <section class="tg-st-card tg-rv-card" aria-labelledby="rv-s">
         <h2 id="rv-s" class="sr-only">Stages</h2>
-        <ol class="tg-rv-stages">
-            @foreach ([1 => ['① Save', 'a draft'], 2 => ['② Backtest', 'on our data'], 3 => ['③ Paper', 'live prices, no money'], 4 => ['④ Live', '🔒 locked']] as $n => [$t, $sub])
-                <li class="{{ $n === $now ? 'cur' : '' }} {{ $n < $now ? 'done' : '' }} {{ $n === 4 ? 'lock' : '' }}" @if ($n === $now) aria-current="step" @endif><b>{{ $t }}</b>{{ $sub }}</li>
+        <ol class="tg-rail4">
+            @foreach ([1 => 'Save', 2 => 'Backtest', 3 => 'Paper', 4 => 'Live 🔒'] as $n => $t)
+                <li class="{{ $n === $now ? 'cur' : '' }} {{ $n < $now ? 'done' : '' }}" @if ($n === $now) aria-current="step" @endif>{{ $t }}</li>
             @endforeach
         </ol>
         @error('review')<p class="tg-rv-err" role="alert">{{ $message }}</p>@enderror
@@ -112,8 +112,8 @@
         @if (! ($rv['saved'] ?? false) || ! $run)
             <button type="button" class="tg-st-btn main tg-rv-main" wire:click="saveAndTest" wire:loading.attr="disabled" wire:target="saveAndTest" @disabled(! $ready)><span wire:loading.remove wire:target="saveAndTest">Save and backtest</span><span wire:loading wire:target="saveAndTest">Saving…</span></button>
             <p class="tg-st-help">{{ $ready ? 'Saves this rule, then tests it once on all our data (the official test). The T40 starts it within a minute or two.' : 'Fix the red points first; the button stays grey until then.' }}</p>
-        @elseif ($busy)
-            <p class="tg-rv-wait" role="status"><b>Saved ✓</b> · testing on all our {{ $here['asset']['name'] ?? $name }} data… (about a minute{{ $run->status === \App\Domain\Strategy\Enums\TestRunStatus::Queued ? ', waiting for the T40 to start it' : '' }}). This page updates by itself.</p>
+        @elseif ($busy || (($rv['waited'] ?? false) && $kpi && $kpi['trades'] > 0))
+            <x-tg.test-wait :run="$run" :market="$here['asset']['name'] ?? $name" :name="$ir['name'] ?? ''" wire:key="wait-{{ $run->id }}" />
         @elseif ($run->status === \App\Domain\Strategy\Enums\TestRunStatus::Failed)
             <p class="tg-rv-err" role="alert">The backtest failed: {{ \Illuminate\Support\Str::limit((string) $run->error, 200) }}</p>
             <button type="button" class="tg-st-btn main tg-rv-main" wire:click="saveAndTest" wire:loading.attr="disabled" wire:target="saveAndTest"><span wire:loading.remove wire:target="saveAndTest">Test again</span><span wire:loading wire:target="saveAndTest">Queuing…</span></button>

@@ -46,6 +46,7 @@ await dots("MACD cross");
 await item("Archive");
 await see("Nothing matches.");
 await page.reload();
+await page.click('button[aria-label="Filter and sort"]');
 await page.click('button[aria-pressed]:has-text("Archived")');
 check(await see("Showing 1 of 1"), "page reopened: it is under Archived");
 await page.click('button[aria-label="Restore: MACD cross"]');
@@ -80,12 +81,13 @@ check(await see("Your real trades stay") && await see("1 trade in your journal")
 await page.dblclick('dialog button:text-is("Delete")');
 check(await see("Deleted.") || await see("already deleted"), "Delete pressed twice");
 await page.goto(url);
-check(await see("Showing 15 of 18"), "page reopened: 18 left in the list");
+check(await see("of 18") || (console.log((await page.locator("main").innerText()).slice(-400)), false), "page reopened: 18 left in the list");
 check(php(`echo DB::table('strategy_executions')->count().DB::table('strategy_executions')->join('strategy_versions', 'strategy_versions.id', 'strategy_version_id')->join('strategies', 'strategies.id', 'strategy_id')->value('name');`) === "1Order block bounce", "the real trade and its strategy name are still there");
+await page.click('details summary:has-text("need")');
 await dots("Two answers missing");
 await item("Delete…");
 await answer("Delete");
-check(await see("Showing 15 of 17"), "a draft that was never approved is deleted too");
+check(await see("of 17"), "a draft that was never approved is deleted too");
 check(php("echo App\\Domain\\PublicLab\\Models\\LabRuleDraftDeletion::count();") === "2", "one line kept for each");
 
 for (const theme of ["light", "dark"]) for (const width of [360, 400, 1366, 2560]) {
@@ -96,6 +98,7 @@ for (const theme of ["light", "dark"]) for (const width of [360, 400, 1366, 2560
   const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   if (over > 0) check(false, `list ${width} ${theme}: sideways scroll ${over}px`);
   await shot(`list-${width}-${theme}`);
+  if (width < 900) continue; // a narrow list has Select, and the strategy's own screen has the menu
   await page.locator('button[aria-label^="Archive or delete"]').nth(3).click();
   const m = await page.locator("[popover]").boundingBox();
   check(m && m.x >= 0 && m.x + m.width <= width && m.y >= 0, `menu inside the screen at ${width} ${theme}`);

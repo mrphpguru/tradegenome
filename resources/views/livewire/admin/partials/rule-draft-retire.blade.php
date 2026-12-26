@@ -59,6 +59,20 @@
     </dialog>
 @endif
 
+@if ($askingMany)
+    <dialog wire:key="ask-many" wire:ignore.self x-data x-init="$el.showModal()" x-on:cancel.prevent="$wire.cancelAsk()" aria-labelledby="ask-many-h"
+            class="m-auto w-[min(29rem,calc(100vw-2rem))] rounded-xl border border-slate-300 bg-white p-5 text-slate-900 backdrop:bg-black/45">
+        @php $n = count($askingMany['ids']); @endphp
+        <h2 id="ask-many-h" class="text-lg font-semibold">Delete {{ $n }} {{ \Illuminate\Support\Str::plural('strategy', $n) }}?</h2>
+        <ul class="my-3 max-h-48 list-disc space-y-0.5 overflow-y-auto pl-5 text-sm text-slate-600 [overflow-wrap:anywhere]">@foreach ($askingMany['names'] as $name)<li>{{ $name }}</li>@endforeach</ul>
+        <p class="mb-4 text-sm text-slate-600">Their rules, backtests and paper trades go for good. This cannot be undone.@if ($askingMany['left']) {{ $askingMany['left'] }} more on paper or with real trades in your journal {{ $askingMany['left'] === 1 ? 'stays' : 'stay' }}; delete {{ $askingMany['left'] === 1 ? 'it' : 'them' }} one by one.@endif</p>
+        <div class="flex flex-wrap justify-end gap-2 [&>button]:flex-auto sm:[&>button]:flex-none">
+            <button type="button" autofocus wire:click="cancelAsk" class="{{ $btn }}">Cancel</button>
+            <button type="button" wire:click="deleteMany" wire:loading.attr="disabled" class="{{ $btnKill }}">Delete {{ $n }}</button>
+        </div>
+    </dialog>
+@endif
+
 @if ($toast)
     <div wire:key="toast-{{ $toast['n'] }}" x-data="{ on: true }" x-init="setTimeout(() => on = false, 8000)" x-show="on" role="status"
          class="fixed bottom-6 left-1/2 z-40 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-xl bg-tg-ink px-4 py-1 text-sm text-tg-bg shadow-lg">

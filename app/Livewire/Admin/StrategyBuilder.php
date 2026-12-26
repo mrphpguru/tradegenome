@@ -45,6 +45,10 @@ class StrategyBuilder extends Component
     #[Url(as: 'draft')]
     public ?int $draftId = null;
 
+    /** The backtest this page has shown running: when it ends, the waiting screen opens into its profit line. */
+    #[\Livewire\Attributes\Locked]
+    public ?int $watchedRun = null;
+
     public array $ir = [];
 
     public string $start = '';
@@ -536,6 +540,9 @@ class StrategyBuilder extends Component
         $run = $version ? \App\Domain\Strategy\Models\StrategyTestRun::where('strategy_version_id', $version->id)->where('market', $market)
             ->where('kind', \App\Domain\Strategy\Models\StrategyTestRun::OFFICIAL)->latest('id')->first() : null;
         $done = $run?->status === \App\Domain\Strategy\Enums\TestRunStatus::Done;
+        if (in_array($run?->status, [\App\Domain\Strategy\Enums\TestRunStatus::Queued, \App\Domain\Strategy\Enums\TestRunStatus::Running], true)) {
+            $this->watchedRun = $run->id;
+        }
         $trades = $done ? \App\Domain\Strategy\Support\TestRunTrades::rows($run) : [];
         $res = $done ? \App\Domain\Strategy\Support\TestRunTrades::tested($run) : [];
         $kpi = null;
@@ -561,6 +568,7 @@ class StrategyBuilder extends Component
             ? \App\Domain\Strategy\Support\BacktestNumbers::of($trades, $res, $this->ir['money'], $market, (string) ($this->ir['tz'] ?? 'UTC')) : null;
 
         return ['draft' => $draft, 'saved' => $saved, 'version' => $version, 'run' => $run, 'done' => $done, 'kpi' => $kpi, 'numbers' => $numbers,
+            'waited' => $run !== null && $run->id === $this->watchedRun,
             'outdated' => \App\Domain\Strategy\Support\RuleEngine::outdated($run),
             'short' => $done ? \App\Domain\Strategy\Support\RuleEngine::shortHistory($res) : [],
             'why_none' => $done ? \App\Domain\Strategy\Support\RuleEngine::noTrades($res, $version?->ir ?? $this->ir) : null,

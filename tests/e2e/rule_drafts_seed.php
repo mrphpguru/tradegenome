@@ -24,7 +24,8 @@ $run = function (LabRuleDraft $d, ?array $res) {
         app(RecordTestRun::class)->finish($r, $res);
     }
 };
-$inr = fn ($n, $net, $won, $cost) => ['trades' => $n, 'net_r' => null, 'win_pct' => $won, 'money' => ['trades' => $n, 'wins' => (int) round($n * $won / 100), 'net_inr' => $net, 'charges_inr' => $cost]];
+$inr = fn ($n, $net, $won, $cost) => ['trades' => $n, 'net_r' => null, 'win_pct' => $won, 'money' => ['trades' => $n, 'wins' => (int) round($n * $won / 100), 'net_inr' => $net, 'charges_inr' => $cost],
+    'trade_list' => array_map(fn ($i) => ['entry_ms' => 1770886800000 + $i * 86400000, 'exit_ms' => 1770890400000 + $i * 86400000, 'side' => 'long', 'net_inr' => round($net / $n + 900 * sin($i * 1.7) + 500 * cos($i / 6), 2)], range(0, $n - 1))];
 foreach ([['EMA 9 × 21 above EMA 200', 80, -4694, 33, 3694], ['EMA 20 cross with MACD', 94, 14915, 47, 4085], ['EMA 20 cross with MACD and ADX', 57, 9736, 47, 2264], ['MACD cross', 142, 8854, 39, 2429],
     ['Supertrend flip', 177, -2471, 35, 6971], ['Bollinger close', 187, -12743, 32, 7743], ['Trend line break', 122, -21378, 34, 23378], ['False break of a level', 116, -8257, 32, 5757],
     ['Structure continues its trend', 184, -16897, 30, 7397], ['Engulfing at the previous day high or low, both sides, all sessions', 86, 9469, 43, 3031], ['Support and resistance zone bounce', 99, -12852, 27, 3852],
