@@ -1468,7 +1468,7 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Errors: one laravel.log "Vite manifest not found" at 20:03:57 IST, while npm build was replacing public/build; none after.
   - Display oddity: the list of versions marks both v2 and v3 "loses least".
 
-- 2026-12-26 20:50 IST (rule drafts thread) PLAN "Find a better version" (owner: "create all possible test to optimize the strategy", agreed 20:17 IST), mockup 129, no code yet.
+- 2026-12-26 20:21 IST (rule drafts thread) PLAN "Find a better version" (owner: "create all possible test to optimize the strategy", agreed 20:17 IST), mockup 129, no code yet.
   - [ ] Best = most profit for the smallest worst fall. Settings first (times, limits, leg stop, enter again), then the trade itself (strikes, hedge, skip days).
   - [ ] Each setting alone, mix only those that matter (~340 tests), neighbours must earn too, most months + calm and big-move days, top 1 to 3 once on the sealed months, may answer "nothing works". Extend `publiclab/factory.py`, `ir_eval.past_irs` and `RuleChanges`; no second optimiser.
   - [ ] Option minute history: ours starts 12 Jun 2026; the straddle has 78 priced days (17 Jun to 26 Oct, 11 days without a usable 09:20 price). Fyers "Expired F&O Data" API: Prime (Rs 499 + GST a month, renews itself) NSE from 10 Oct 2018; Standard last 2 years, 10 intraday requests a day; up to 100 days a request; OI, no bid/ask; users reported missing NIFTY days (Fyers said fixed 21 Dec). Owner decides; if yes, keep it as its own labelled source (no vendor mixing) and compare it with our own days first.
