@@ -10,3 +10,5 @@ a tap opens the draft on its own screen with today's contents; video requests ar
 **Why:** today's page opens on one draft, the list is a narrow side box of names, and only the newest 30 drafts load.
 **How to apply:** rows come from `PublicLab\Support\RuleDraftList`; add a state or column there, never a second list. Money, dollars and R are never
 compared: "Best result first" sorts each unit by itself, winners first. Browser check: `TG_E2E_JOURNEY=rule_drafts_list`. See [[feedback-design-system]].
+
+**Archive / delete (26 Dec):** owner wants both for any strategy; mockup 124 waits for his yes. Never delete a `strategy_versions` row that has executions: it cascades to real journal trades.
