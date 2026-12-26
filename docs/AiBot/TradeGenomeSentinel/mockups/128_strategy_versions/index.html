@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup 128 strategy versions</title>
+<meta name="claude:search" content="Working mockup of one TradeGenome strategy with its versions side by side: what changed from one version to the next, the profit lines on the same days, month by month results and which version loses least. Drawn on a phone and a laptop from real NIFTY straddle tests.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+:root{color-scheme:light dark;--tg-go:var(--go);--tg-stop:var(--stop);--tg-off:var(--empty);--tg-accent:var(--acc);--tg-ink:var(--ink);--tg-ink-3:var(--ink3);--bg:light-dark(#f6f6f3,#0c0f15);--s1:light-dark(#fff,#11151d);--s2:light-dark(#f3f3ef,#171c26);--rule:light-dark(#e6e5df,#1d2330);--rule2:light-dark(#d6d5ce,#2a3141);--ink:light-dark(#15171c,#e7eaf0);--ink2:light-dark(#505663,#a1a9b8);--ink3:light-dark(#616670,#868e9e);--acc:light-dark(#4f5fe8,#8b9cff);--accbg:light-dark(#eef0fd,#1c2238);--on:light-dark(#fff,#0c0f15);--go:light-dark(#0f744b,#3ccf91);--stop:light-dark(#c02d2d,#f06a6a);--hold:light-dark(#8a5c14,#f2b84b);--empty:light-dark(#d2d3cc,#2e3546)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.5 Geist,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+main{max-width:76rem;margin:auto;padding:1.5rem 1rem 4rem}
+h1{font-size:2rem;line-height:1.1;letter-spacing:-.02em;margin:0 0 .5rem}h2{font-size:1.375rem;line-height:1.2;margin:3rem 0 .375rem;letter-spacing:-.01em}
+main>p{margin:0 0 1rem;max-width:62ch;color:var(--ink2)}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),24.5rem));gap:1.5rem;align-items:start}
+figure{margin:0}figcaption{font-size:.875rem;font-weight:600;color:var(--ink2);padding-bottom:.5rem}
+.scr{container-type:inline-size;border:1px solid var(--rule2);border-radius:1rem;background:var(--bg);overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.n{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;white-space:nowrap}
+.up{color:var(--go)}.dn{color:var(--stop)}
+.btn{min-height:2.75rem;border:1px solid var(--rule2);border-radius:.625rem;background:var(--s1);padding:0 .875rem;font-weight:500;font-size:.875rem}.btn.main{background:var(--acc);border-color:var(--acc);color:var(--on)}
+.p{padding:1rem}.p h3{margin:0;font-size:1.25rem;line-height:1.25;letter-spacing:-.01em}.sub{margin:.125rem 0 .875rem;font-size:.875rem;color:var(--ink2)}
+.say{margin:0 0 .875rem;font-size:1.0625rem;line-height:1.4;font-weight:500;text-wrap:pretty}
+.card{background:var(--s1);border:1px solid var(--rule);border-radius:.75rem;overflow:hidden}
+.ch{padding:.75rem .5rem .25rem .75rem}.ch svg{display:block;width:100%;height:11rem;overflow:visible}.ch text{font:500 11px "Geist Mono",monospace;fill:var(--ink3)}.ch text.on{fill:var(--ink)}
+.ch path{fill:none;stroke:var(--rule2);stroke-width:1.5;stroke-linejoin:round;vector-effect:non-scaling-stroke}.ch path.on{stroke:var(--acc);stroke-width:2.5}.ch line{stroke:var(--ink3);stroke-dasharray:2 3;opacity:.6}
+.ax{display:flex;justify-content:space-between;padding:0 .75rem .5rem;font-size:.75rem;color:var(--ink3)}
+.vs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--rule)}
+.vs button{border:0;border-top:.1875rem solid transparent;background:none;min-height:4.25rem;padding:.375rem .125rem;font-size:.8125rem;line-height:1.35;color:var(--ink2);text-align:center}.vs button+button{border-left:1px solid var(--rule)}
+.vs b{display:block;font-weight:600;color:var(--ink);font-size:.875rem}.vs i{display:block;font-style:normal;font-size:.75rem;color:var(--ink3)}.vs [aria-pressed=true]{background:var(--accbg);border-top-color:var(--acc)}.vs .n{font-size:.8125rem}
+.d{display:grid;gap:.75rem;margin-top:.75rem}.box{padding:.875rem}.box h4{margin:0 0 .5rem;font-size:.9375rem}
+.dl{margin:0;display:grid;gap:.5rem;font-size:.875rem}.dl>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.125rem .75rem;align-items:baseline}.dl dt{color:var(--ink2)}.dl dd{margin:0;text-align:right}.dl s{color:var(--ink3);text-decoration-thickness:1px}.dl .w dd,.dl .w dt{grid-column:1/-1;text-align:left;color:var(--ink)}
+.note{margin:.75rem 0 0;font-size:.875rem;color:var(--ink2);text-wrap:pretty}.box .dl+.note{margin-top:.75rem}
+.mo{display:grid;grid-template-columns:2.25rem minmax(0,1fr) auto;gap:.375rem .625rem;align-items:center;font-size:.8125rem}.mo .t{position:relative;height:1.25rem}.mo .t::before{content:"";position:absolute;left:var(--z);top:-.1875rem;bottom:-.1875rem;border-left:1px solid var(--rule2)}.mo .t u{position:absolute;height:.4375rem;border-radius:.125rem;top:.0625rem;background:var(--ink3);opacity:.45}.mo .t u+u{top:.6875rem;opacity:1;background:var(--acc)}.mo .n{text-align:right}
+.key{display:flex;gap:1rem;margin-bottom:.625rem;font-size:.8125rem;color:var(--ink2)}.key span::before{content:"";display:inline-block;width:.75rem;height:.4375rem;border-radius:.125rem;margin-right:.375rem;background:var(--acc)}.key span:first-child::before{background:var(--ink3);opacity:.45}
+.acts{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.875rem}.acts .btn{flex:1 1 10rem}
+details{margin-top:.75rem}summary{list-style:none;cursor:pointer;min-height:3rem;padding:.75rem .875rem;font-size:.9375rem;font-weight:600;display:flex;justify-content:space-between}summary::-webkit-details-marker{display:none}summary::after{content:"";width:.5rem;height:.5rem;margin:.375rem .25rem 0;border:solid var(--ink3);border-width:0 .125rem .125rem 0;transform:rotate(45deg)}
+.tb{overflow-x:auto;border-top:1px solid var(--rule)}table{border-collapse:collapse;table-layout:fixed;width:100%;font-size:.8125rem}th,td{padding:.5rem .375rem;text-align:right;border-top:1px solid var(--rule)}thead th{border-top:0}td,thead th{width:25%}tbody td{border-top:0;padding-top:0}.l th{text-align:left;font-weight:400;color:var(--ink2);padding-bottom:.125rem}td.b{font-weight:600;background:var(--accbg)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 .875rem;padding:.75rem .875rem;font-size:.8125rem;color:var(--ink2);line-height:1.4}.row+.row{border-top:1px solid var(--rule)}.row b{font-size:.9375rem;font-weight:600;color:var(--ink);line-height:1.35}.row .r{text-align:right}.row .r .n{font-size:.9375rem}
+td.n{font-size:.75rem;letter-spacing:-.02em}@container(min-width:50rem){td.n{font-size:.875rem}.p{padding:1.5rem}.p h3{font-size:1.5rem}.ch svg{height:15rem}.vs button{min-height:4.5rem;font-size:.875rem}.vs .n{font-size:1rem}.d{grid-template-columns:1fr 1fr;align-items:start}.acts .btn{flex:none}table{font-size:.875rem}th,td{padding:.5rem .875rem}}
+</style></head><body><main>
+<h1>One strategy, all its versions</h1>
+<p>This works, so tap a version. The numbers are from your four NIFTY tests today, after costs, on the 72 days that all four traded.</p>
+<div class="pair">
+<figure><figcaption>On your phone</figcaption><div class="scr p" data-v></div></figure>
+<figure><figcaption>In the list, today</figcaption><div class="scr p"><div class="card" id="old"></div></div>
+<figcaption style="padding-top:1.5rem">In the list, new: one row for the strategy</figcaption><div class="scr p"><div class="card" id="new"></div></div></figure>
+</div>
+<h2>The same screen on a laptop</h2>
+<div class="scr p" data-v></div>
+</main>
+<script>{
+const D={"days":["2026-06-18","2026-06-19","2026-06-22","2026-07-06","2026-07-07","2026-07-17","2026-07-20","2026-07-21","2026-07-22","2026-07-23","2026-07-24","2026-07-27","2026-07-28","2026-07-29","2026-07-30","2026-07-31","2026-08-03","2026-08-04","2026-08-05","2026-08-06","2026-08-07","2026-08-10","2026-08-11","2026-08-12","2026-08-13","2026-08-14","2026-08-17","2026-08-18","2026-08-19","2026-08-20","2026-08-21","2026-08-24","2026-08-25","2026-08-26","2026-08-27","2026-08-28","2026-08-31","2026-09-01","2026-09-02","2026-09-03","2026-09-07","2026-09-08","2026-09-09","2026-09-10","2026-09-11","2026-09-15","2026-09-16","2026-09-17","2026-09-18","2026-09-21","2026-09-22","2026-09-23","2026-09-24","2026-09-25","2026-09-28","2026-09-29","2026-09-30","2026-10-01","2026-10-05","2026-10-06","2026-10-07","2026-10-08","2026-10-09","2026-10-12","2026-10-13","2026-10-14","2026-10-15","2026-10-16","2026-10-19","2026-10-21","2026-10-22","2026-10-23"],"big":[0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,1,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,1,0,1,0,1,1,0,1,0,1,1,1,1,0,1,1,1,1,0,1],"v":[[1530.01,-2729.32,1980.97,2044.64,3054.25,-2379.77,2012.85,-2293.45,-2229.42,387.78,-2226.21,1246.73,273.15,254.94,965.3,913.89,584.61,-2230.2,-2266.74,-51.66,1755.24,2577.5,1286.53,1498.94,1333.65,1472.7,1107.08,-366.63,1076.27,356.28,591.69,-2573.83,913.55,-2372.22,-2153.61,1696.54,1324.58,2932.55,1621.5,2062.2,-2139.07,-2247.39,912.21,-175.28,-3413.49,-2224.11,361.38,2166.78,2291.76,874.51,-2151.44,1563.01,-2245.11,1676.12,-2208.66,-2237.58,-2254.78,-2475.39,-3285.86,2937.63,2305.27,-2275.86,-2145.78,-3306.2,2984.72,-2456.72,-2319.54,-2141.17,-2170.21,-2179.83,2116.32,-2383.6],[1530.01,-2729.32,1980.97,1475.65,-1426.14,-2181.45,2012.85,1708.99,-2229.42,387.78,-2284.73,791.54,464.99,254.94,-2546.17,913.89,-602.13,-1810.76,-2266.74,-51.66,1755.24,2577.5,1286.53,1498.94,1333.65,1472.7,905.49,-2122.37,1076.27,-1653.06,591.69,-665.28,-1902.12,-2372.22,-2153.61,-2078.28,791.35,2932.55,1621.5,-587.67,-2139.07,-2247.39,912.21,-175.28,1388.76,1222.33,361.38,2166.78,2291.76,-204.95,339.1,1563.01,-2245.11,-882.7,1400.35,-2848.84,-2254.78,-2475.39,-3285.86,2953.9,2305.27,-2275.86,2344.35,-3306.2,2971.7,-2456.72,2073.06,1347.52,-2170.21,2922.57,-2150.46,1402],[1530.01,-2729.32,208.98,2987.52,233.46,-2181.45,985.42,1708.99,-2229.42,387.78,-2284.73,1740.93,-1524.16,254.94,-2546.17,-656.52,-65.66,-1810.76,-2266.74,-51.66,1755.24,2577.5,1286.53,1498.94,-350.55,757.4,1025.8,-764.39,1076.27,-359.03,591.69,-665.28,901.11,-2372.22,-2153.61,22.1,173.6,38.83,1621.5,3066.86,-2139.07,-2247.39,912.21,-175.28,2442.21,1222.33,361.38,-2300.41,2291.76,403.06,339.1,1563.01,-2245.11,-882.7,1400.35,-2262.33,292.05,-2475.39,-3285.86,2996.17,45.57,-2275.86,318.73,-3306.2,2955.46,-296.81,2937.92,180.3,-2170.21,2922.57,-2150.46,335.55],[-1252.21,1256.76,1146.81,360.89,-921.16,-2158.53,-1272.28,446.31,-298.72,-124.52,-1134.97,-1254.79,-1175,66.25,-1258.42,-132.81,-1168.66,-1166.2,-1238.47,-1240.33,1.94,452.47,1472.61,-1159.02,-1223.85,-15.09,-1317.44,-1223.16,414.22,-1167.9,559.36,687.65,-1598.83,-1230.18,-1165.75,-1371.83,1677.15,1457.95,1422.28,-1211.27,-1219.84,2204.79,-478.75,843.52,-1149.68,1391.27,892.89,-1141.4,1385.34,176.27,1439.81,-1138.36,-1651.5,1405.49,427.12,-1310.66,-1189.07,-1249.34,-1263.5,-1480.93,-1585.51,-1146.9,1381.26,-1147.37,-1544.73,-1281,-1194.52,1386.94,-1286.54,-1231.05,-1458.29,-1230.74]]};
+const V=[
+ {id:65,ex:[4,30],chg:[['Start','a sold straddle at 09:20'],['Close when','+₹3,000, −₹2,000 or 15:15']],why:'It earned from June to August. September and October took it all back, and more.'},
+ {id:66,ex:[4,20],chg:[['Stop on each leg','none','50%'],['The other leg then','','moves to cost']],why:'The leg stop cut the loss in October, when NIFTY moved a lot. It cost money in July and August.'},
+ {id:68,ex:[6,19],chg:[['Call stop','50%','34%'],['Enter again after a stop','no','once, until 14:00'],['Profit lock','none','keeps ₹500 from ₹1,500']],why:'Three changes, almost the same result. Nothing here shows that they helped.'},
+ {id:69,ex:[11,41],chg:[['Start time','09:20','10:00'],['Close time','15:15','14:30'],['Profit limit','₹3,000','₹1,500'],['Loss limit','₹2,000','₹1,000'],['Put stop','50%','34%']],why:'Five changes at once. The ₹1,000 loss limit closed 41 of 72 days, half of them within an hour.'},
+];
+const SPLIT=[["Start at 10:00", -35578], ["Close at 14:30", -7819], ["Profit limit ₹1,500", 2912], ["Loss limit ₹1,000", -13415], ["Put stop 34%", -14929]];
+const sum=a=>a.reduce((p,v)=>p+v,0),inr=(v,s=1)=>(v>0&&s?'+':v<0?'−':'')+'₹'+Math.abs(Math.round(v)).toLocaleString('en-IN'),cls=v=>v>0?'up':v<0?'dn':'';
+const months=[...new Set(D.days.map(d=>d.slice(5,7)))],mn={'06':'Jun','07':'Jul','08':'Aug','09':'Sep','10':'Oct'};
+V.forEach((v,i)=>{const a=D.v[i];v.a=a;v.net=sum(a);const w=a.filter(x=>x>0),l=a.filter(x=>x<=0);v.won=Math.round(100*w.length/a.length);v.aw=sum(w)/w.length;v.al=sum(l)/l.length;
+ let c=0,p=0,m=0;v.cum=[0,...a.map(x=>{c+=x;p=Math.max(p,c);m=Math.min(m,c-p);return c})];v.dip=m;v.q=sum(a.filter((x,k)=>!D.big[k]));v.b=v.net-v.q;v.mo=months.map(k=>sum(a.filter((x,j)=>D.days[j].slice(5,7)===k)))});
+const lo=Math.min(...V.flatMap(v=>v.cum)),hi=Math.max(...V.flatMap(v=>v.cum)),mlo=Math.min(...V.flatMap(v=>v.mo)),mhi=Math.max(...V.flatMap(v=>v.mo));
+const least=V.indexOf([...V].sort((a,b)=>b.net-a.net)[0]);
+const e=s=>s.replace(/&/g,'&amp;');
+function draw(box,on){
+ const wide=box.clientWidth>800,W=Math.max(280,box.clientWidth-(wide?70:54)),H=wide?240:176,R=wide?40:26,n=D.days.length,x=i=>i/n*(W-R),y=v=>6+(hi-v)/(hi-lo)*(H-12),v=V[on],p=V[on-1];
+ const ends=V.map((q,i)=>({i,y:y(q.cum[n])})).sort((a,b)=>a.y-b.y);ends.forEach((q,i)=>{if(i&&q.y<ends[i-1].y+13)q.y=ends[i-1].y+13});const ov=Math.max(0,ends[3].y-H+2);if(ov)for(let i=3;i>=0;i--){const lim=i===3?H-2:ends[i+1].y-13;ends[i].y=Math.min(ends[i].y,lim)}
+ const path=(q,i)=>`<path class="${i===on?'on':''}" d="${q.cum.map((c,k)=>(k?'L':'M')+x(k).toFixed(1)+' '+y(c).toFixed(1)).join('')}"/>`;
+ const bar=(m)=>{const z=-mlo/(mhi-mlo)*100,b=q=>{const w=Math.abs(q)/(mhi-mlo)*100;return `<u style="left:${q<0?z-w:z}%;width:${w}%"></u>`};return `<div class="t" style="--z:${z}%">${p?b(p.mo[m]):'<u style="width:0"></u>'}${b(v.mo[m])}</div>`};
+ const diff=p&&v.net-p.net;
+ const T=[['Total after costs',q=>q.net,1],['Days won',q=>q.won,1,q=>q.won+'%'],['Average win',q=>q.aw,1],['Average loss',q=>q.al,1],['Worst dip',q=>q.dip,1],['Calm days ('+D.big.filter(z=>!z).length+')',q=>q.q,1],['Big-move days ('+D.big.filter(z=>z).length+')',q=>q.b,1]];
+ box.innerHTML=`<h3>NIFTY 50 straddel intraday</h3><p class="sub">NIFTY 50, weekly options. 4 versions, all tested on the same days.</p>
+ <p class="say">No version makes money yet. Versions 2 and 3 lose least, and version 4 loses most.</p>
+ <div class="card"><div class="ch"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Running total of each version, June to October">
+ <line x1="0" x2="${W-R}" y1="${y(0)}" y2="${y(0)}"/>${V.map((q,i)=>i===on?'':path(q,i)).join('')}${path(v,on)}${ends.map(q=>`<text x="${W-R+6}" y="${q.y+4}" class="${q.i===on?'on':''}">v${q.i+1}</text>`).join('')}</svg></div>
+ <div class="ax"><span>18 Jun</span><span>the dotted line is ₹0</span><span>23 Oct</span></div>
+ <div class="vs" role="group" aria-label="Versions">${V.map((q,i)=>`<button data-i="${i}" aria-pressed="${i===on}"><b>Version ${i+1}</b><span class="n ${cls(q.net)}">${inr(q.net)}</span><i>${i===least||i===1?'loses least':i===3?'newest':'first'}</i></button>`).join('')}</div></div>
+ <div class="d"><div class="card box"><h4>${p?`What you changed from version ${on}`:'What it does'}</h4><dl class="dl">${v.chg.map(c=>c.length===2?`<div><dt>${c[0]}</dt><dd>${c[1]}</dd></div>`:`<div><dt>${c[0]}</dt><dd>${c[1]?`<s>${c[1]}</s> `:''}<b>${c[2]}</b></dd></div>`).join('')}</dl><p class="note">${v.why}</p>
+ ${on===3&&SPLIT?`<h4 style="margin-top:1rem">What each change did on its own</h4><dl class="dl">${SPLIT.map(s=>`<div><dt>${s[0]}</dt><dd class="n ${cls(s[1])}">${inr(s[1])}</dd></div>`).join('')}</dl><p class="note">Each line is version 3 with only that one change, against version 3. They don’t add up to the total, because the changes affect each other.</p>`:''}</div>
+ <div class="card box"><h4>${p?`Against version ${on}: ${diff>0?'better':'worse'} by <span class="n">${inr(Math.abs(diff),0)}</span>`:'Month by month'}</h4>${p?`<div class="key"><span>version ${on}</span><span>version ${on+1}</span></div>`:''}<div class="mo">${months.map((m,i)=>`<span>${mn[m]}</span>${bar(i)}<span class="n ${cls(v.mo[i])}">${inr(v.mo[i])}</span>`).join('')}</div>
+ <dl class="dl" style="margin-top:.875rem"><div><dt>Days won</dt><dd class="n">${p?`<s>${p.won}%</s> `:''}${v.won}%</dd></div><div><dt>Average win</dt><dd class="n">${p?`<s>${inr(p.aw,0)}</s> `:''}${inr(v.aw,0)}</dd></div><div><dt>Average loss</dt><dd class="n">${p?`<s>${inr(-p.al,0)}</s> `:''}${inr(-v.al,0)}</dd></div><div><dt>Closed by the loss limit</dt><dd class="n">${p?`<s>${p.ex[1]}</s> `:''}${v.ex[1]} of 72</dd></div></dl></div></div>
+ <details class="card"><summary>All four side by side</summary><div class="tb"><table><thead><tr>${V.map((q,i)=>`<th>v${i+1}</th>`).join('')}</tr></thead><tbody>${T.map(([l,f,,g])=>{const b=Math.max(...V.map(f));return `<tr class="l"><th colspan="4">${l}</th></tr><tr>${V.map(q=>`<td class="n ${f(q)===b?'b':''}">${g?g(q):inr(f(q))}</td>`).join('')}</tr>`}).join('')}</tbody></table></div></details>
+ <p class="note">Four tries on the same four months. The more you try, the easier it is to find one that looks good by luck.</p>
+ <div class="acts"><button class="btn main">Change version ${on+1}</button><button class="btn">Send version ${on+1} to paper</button></div>`;
+ box.querySelectorAll('.vs button').forEach(b=>b.onclick=()=>{const k=+b.dataset.i;draw(box,k);box.querySelector(`.vs [data-i="${k}"]`).focus({preventScroll:true})});
+}
+const go=()=>document.querySelectorAll('[data-v]').forEach(b=>draw(b,+(b.querySelector('.vs [aria-pressed=true]')?.dataset.i??3)));go();
+let w=innerWidth;addEventListener('resize',()=>{if(innerWidth!==w){w=innerWidth;go()}});
+const own=[-9039,-1503,-2973,-30345],row=(a,b,c,n,t)=>`<div class="row"><div><b>${a}</b><br>${b}</div><div class="r"><span class="n ${cls(n)}">${inr(n)}</span><br>${t}</div></div>`;
+document.getElementById('old').innerHTML=[3,2,1,0].map(i=>row('NIFTY 50 straddel intraday','NIFTY 50, 15M. Tested','',own[i],[77,78,77,73][i]+' trades')).join('');
+document.getElementById('new').innerHTML=row('NIFTY 50 straddel intraday','NIFTY 50, 15M. 4 versions, newest tested today','',V[least].net,'version 3 loses least');
+}</script></body></html>
