@@ -21,7 +21,7 @@ without the owner's yes (doc 81).
 5. **Test bench** (`strategies/bench.py`; nightly `publiclab bench`, or by hand
    `python -m bots.tradegenome_sentinel.publiclab bench <id> <market> [--second <mk>] [--write]`), per the research
    lessons:
-   * data: the market's CoinDCX 1-minute candles (canonical series) from 1 Jan 2026 to one day ago; other venues refused
+   * data: the market's CoinDCX 1-minute candles (canonical series) from 1 Jan 2026 to the last IST midnight at least one day ago (26 Dec 2026: whole days, so tests run on one day compare); other venues refused
      (Dukascopy/Fyers licences forbid public use, owner 13 Dec: "We will stick what we have");
    * fees worked out by the bench from entry and exit prices (gold 0.01 % a side, other CoinDCX 0.0118 %) plus 0.002 %
      slippage, whatever the engine says;

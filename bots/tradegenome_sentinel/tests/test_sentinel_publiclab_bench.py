@@ -71,6 +71,17 @@ def test_bench_seals_the_last_two_months_and_splits_by_month_and_session(eng):
     assert test["random_runs"] == 50 and test["request"] == {"id": 7}
 
 
+def test_every_test_run_on_one_ist_day_covers_the_same_whole_days(eng):
+    ist = lambda text: tracker.ist_midnight_ms(text)  # noqa: E731
+    runs = [bench.windows(ist(f"2026-12-26 {c}")) for c in ("00:00", "11:31", "16:36", "23:59")]
+    assert all(w == runs[0] for w in runs)
+    assert runs[0]["cut"] == ist("2026-12-25") and runs[0]["sealed_from"] == ist("2026-10-25")
+    assert bench.windows(ist("2026-12-27"))["cut"] == ist("2026-12-26")
+    full = [bench.bench(st(), "xau", None, now_ms=START + 120 * DAY + h * 3_600_000, runs=5,
+                        minutes_of=lambda mk, lo, hi: minutes(lo, hi)) for h in (1, 9)]
+    assert full[0]["cut"] == full[1]["cut"] == bench.windows(START + 120 * DAY + 3_600_000)["cut"] and full[0]["trades"] == full[1]["trades"]
+
+
 def test_random_control_and_verdicts(eng):
     r = run_bench()
     assert r["test"]["random_beaten_pct"] == 100.0 and r["verdict"] == "held_up"

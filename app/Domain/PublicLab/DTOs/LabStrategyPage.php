@@ -109,7 +109,7 @@ final readonly class LabStrategyPage
         return $this->status === 'testing';
     }
 
-    /** Contract v9 test block dates in IST: the whole period, and where the sealed part starts. */
+    /** Contract v9 test block dates in IST: the whole period (its end as the last day tested), and where the sealed part starts. */
     public function testDates(): ?array
     {
         if ($this->test === null) {
@@ -117,7 +117,7 @@ final readonly class LabStrategyPage
         }
         $d = fn ($ms) => $ms === null ? null : CarbonImmutable::createFromTimestampMs((int) $ms, 'UTC')->timezone('Asia/Kolkata');
 
-        return ['from' => $d($this->test['from_ms']), 'to' => $d($this->test['to_ms']), 'sealed' => $d($this->test['sealed_from_ms'] ?? null)];
+        return ['from' => $d($this->test['from_ms']), 'to' => $d($this->test['to_ms'] === null ? null : $this->test['to_ms'] - 1), 'sealed' => $d($this->test['sealed_from_ms'] ?? null)];
     }
 
     /** The rule sheet's parts in reading order (contract v5), with their plain headings. */

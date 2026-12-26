@@ -235,9 +235,8 @@ def bench(st: dict, market: str, second: str | None = None, now_ms: int | None =
     from bots.tradegenome_sentinel import markets
     now_ms = now_ms or int(time.time() * 1000)
     eng = st.get("engine_obj") or engine(st["engine"])  # the factory hands an unapproved reading in as an object (SB-4 P3)
-    start = tracker.ist_midnight_ms(DATA_FROM)
-    cut = now_ms - LAG_MS
-    sealed_from = cut - SEALED_DAYS * DAY_MS
+    w = windows(now_ms)
+    start, cut, sealed_from = w["start"], w["cut"], w["sealed_from"]
 
     cache: dict = {}
     short: dict = {}
@@ -311,9 +310,10 @@ def _day_of(ms: int) -> str:
 
 
 def windows(now_ms: int | None = None) -> dict:
-    """The official window: data start, the cut (one day ago) and where the sealed months begin."""
+    """The official window: data start, the cut (the IST midnight at or before one day ago) and where the sealed months
+    begin. Whole IST days, so every test run on one day covers the same days; always rounded down, never into newer data."""
     now_ms = now_ms or int(time.time() * 1000)
-    cut = now_ms - LAG_MS
+    cut = tracker.ist_midnight_ms(_day_of(now_ms - LAG_MS))
     return {"start": tracker.ist_midnight_ms(DATA_FROM), "cut": cut, "sealed_from": cut - SEALED_DAYS * DAY_MS}
 
 

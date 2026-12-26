@@ -1415,3 +1415,4 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Cause: the official window ends at sealed_from = now − 1 day − 61 days, keeping the clock time. Run 59 started 11:31 IST and the 26 Oct trade closed 15:15, so it was left out.
   - Same days (to 27 Oct 00:00 IST): 65 −₹11,317 against 67 −₹4,267. To 26 Oct: −₹9,039 against −₹1,989.
   - Proposal, not built: round sealed_from down to an IST midnight so same-day tests cover the same days.
+- 26 Dec 2026 17:00 IST (coordinator fault report): **test windows end on an IST midnight** (`bench.windows`, always rounded down), so two tests run on one day cover the same days; before, draft 65 (11:31) missed a 26 Oct trade that draft 67 (16:36) had. Saved results stay as they are. Open: an option rule's "all" test still ends one day after the sealed months begin, and its own dates are not held back from them.
