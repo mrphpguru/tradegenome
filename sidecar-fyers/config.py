@@ -38,6 +38,7 @@ PORT = int(_clean(os.getenv("FYERS_SIDECAR_PORT")) or "8766")
 SECRET = _clean(os.getenv("FYERS_SIDECAR_SECRET"))     # shared-secret for internal callers
 
 API_BASE = "https://api-t1.fyers.in/api/v3"
+MARGIN_URL = "https://api.fyers.in/api/v2/span_margin"  # fyers.in/api-docs/v3/api/calculators/span-margin-calculator
 
 # Token + auth-code files live in the app's private storage, gitignored.
 STORAGE = Path(__file__).resolve().parent.parent / "storage" / "app" / "private" / "fyers"

@@ -36,6 +36,9 @@
         <tr><th scope="row">Test period</th><td>{{ $d($n['from_ms']) }} – {{ $d($n['to_ms'], true) }} ({{ $n['months'] }} {{ $n['months'] == 1 ? 'month' : 'months' }})</td></tr>
         <tr><th scope="row">Costs</th><td>fees + slippage in; funding not yet</td></tr>
         <tr><th scope="row">Starting → final money</th><td>{{ $f($n['start']) }} → {{ $f($n['final']) }}</td></tr>
+        @if ($n['margin_max'] !== null)
+            <tr><th scope="row">Margin a trade needs, at {{ $n['leverage'] }}×</th><td>{{ $f($n['margin_avg']) }} on average · {{ $f($n['margin_max']) }} at most</td></tr>
+        @endif
         <tr><th scope="row">Return</th><td class="{{ $n['return_pct'] >= 0 ? 'up' : 'dn' }}">{{ $p($n['return_pct']) }} (about {{ $p($n['yearly_pct']) }} a year)</td></tr>
         <tr><th scope="row">Worst fall from a high</th><td class="dn">{{ $f($n['fall']) }} · {{ $p($n['fall_pct']) }}</td></tr>
         <tr><th scope="row">Yearly return ÷ worst fall</th><td>{{ $n['return_to_fall'] === null ? '—' : number_format($n['return_to_fall'], 1) }}</td></tr>

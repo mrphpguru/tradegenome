@@ -286,7 +286,7 @@ def legs(ir: dict, now_ms: int | None = None, chain=None) -> dict:
     leg follows the signal), the chain around ATM for the pick-a-price pop-up, and the open + close charges. The page
     draws the payoff and the what-if sliders from this with resources/js/option-payoff.js (no maths in Laravel)."""
     from datetime import date
-    from bots.tradegenome_sentinel.options import catalog, history, pricing, position
+    from bots.tradegenome_sentinel.options import catalog, history, margin, pricing, position
     now_ms = now_ms or int(time.time() * 1000)
     pos = ir.get("position") or {}
     bad = catalog.errors(pos, ir.get("market"))
@@ -340,6 +340,8 @@ def legs(ir: dict, now_ms: int | None = None, chain=None) -> dict:
                 "chain": [{"k": k, "n": int(round((k - atm) / step)), "CE": _est(snap.chain[k].get("CE"), spot, k, t_atm, True),
                            "PE": _est(snap.chain[k].get("PE"), spot, k, t_atm, False)} for k in ks]})
     out["chains"] = _chains(und, src, at)
+    out["margin"] = {name: margin.of(out[name], spot, und["id"], pos.get("size"), getattr(src, "conn", None))
+                     for name in ("up", "down") if out.get(name)}
     return out
 
 

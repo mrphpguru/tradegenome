@@ -48,4 +48,5 @@ same pattern the Kotak sidecar uses.
     GET  /session/status                       is the Fyers session live
     GET  /quotes?symbols=NSE:NIFTY50-INDEX,...  LTP/OI per symbol
     GET  /optionchain?symbol=...&strikecount=25 whole chain, OI per strike
+    POST /margin {orders:[...]}                 margin of a basket of legs (calculation only, no order)
     GET  /history?symbol=...&resolution=5&range_from=&range_to=   candles

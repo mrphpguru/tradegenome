@@ -1109,6 +1109,8 @@ class StrategyBuilderTest extends TestCase
         $this->assertSame(-1000.0, $n['worst_day']);  // two losses on day 2
         $this->assertSame(750.0, $n['sealed']['money']);
         $this->assertSame(0, $n['liquidated']);
+        $this->assertGreaterThan(0, $n['margin_avg']);
+        $this->assertGreaterThanOrEqual($n['margin_avg'], $n['margin_max']);
         $this->assertEqualsWithDelta(4 * 0.01 * 500, $n['costs'], 1e-9);  // 0.01 points of costs on a 1-point stop, 4 trades
         $this->assertEqualsWithDelta(1.0, $n['cost_pct'], 1e-9);
         $big = \App\Domain\Strategy\Support\BacktestNumbers::of([$t(0, 2.0, 100.0, 99.98)], [], $money, 'xau', 'UTC');
@@ -1123,6 +1125,7 @@ class StrategyBuilderTest extends TestCase
 
         $lev = \App\Domain\Strategy\Support\BacktestNumbers::of([$t(0, -1.0, 100.0, 50.0)], [], ['leverage' => 2] + $money, 'xau', 'UTC');
         $this->assertSame(1, $lev['liquidated']);  // a 50 % stop at 2× sits past the 45 % liquidation estimate
+        $this->assertEqualsWithDelta(\App\Domain\StrategyCompiler\Blocks\PerpRules::marginOf($money['size']['value'] / 50 * 100, 2), $lev['margin_max'], 0.001);  // risk ÷ stop distance × price ÷ leverage
         $this->assertNull(\App\Domain\Strategy\Support\BacktestNumbers::of([], [], $money, 'xau', 'UTC'));
     }
 

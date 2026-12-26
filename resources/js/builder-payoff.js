@@ -71,6 +71,15 @@ function stats(dl, rows) {
     }));
 }
 
+// the money the legs need: margin plus any net premium paid
+function marginRow(d) {
+    const m = d.margin?.[state.side] || d.margin?.up;
+    if (!m) return ['Margin needed', '—', '', 'no rate for this market yet'];
+    if (!m.margin_inr) return ['Money needed', `₹${num(m.needed_inr)}`, '', 'the premium you pay'];
+    const from = m.kind === 'broker' ? `${m.source}, ${new Date(m.at_ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })} IST` : 'our estimate, not a broker figure';
+    return ['Margin needed', `₹${num(m.needed_inr)}`, '', m.premium_inr ? `${from}; ₹${num(m.premium_inr)} of it is premium` : from];
+}
+
 function render() {
     const h = host();
     if (!h) return;
@@ -92,8 +101,8 @@ function render() {
     const prem = legs.filter((lg) => lg.kind !== 'FUT').reduce((s, lg) => s + (lg.side === 'buy' ? -1 : 1) * lg.entry * lg.qty, 0);
     const costs = legs.reduce((s, lg) => s + (lg.charges_inr || 0), 0);
     const what = positionPnl(legs, d.spot * (1 + move / 100), days, iv);
-    // Trade numbers (owner 21 Dec 2026, Opstra-style): estimates from the newest stored prices; margin is not collected
-    // yet, so it says "Coming soon" (never a guessed number)
+    // Trade numbers (owner 21 Dec 2026, Opstra-style): estimates from the newest stored prices; the margin comes from
+    // Sentinel's one calculator (options/margin.py) and says whether the broker or our estimate gave it
     const near = Math.max(Math.min(...legs.map((lg) => lg.days || 0)), 0);
     const pop = probProfit(legs, d.spot, near, d.atm_iv);
     const rr = p.max_profit != null && p.max_loss != null && p.max_loss < 0 && p.max_profit > 0 ? `1 : ${num(p.max_profit / -p.max_loss, 2)}` : '—';
@@ -105,7 +114,7 @@ function render() {
         ['Breakevens', p.breakevens.length ? p.breakevens.map((b) => num(b, b < 1000 ? 2 : 0)).join(' – ') : '—'],
         ['Total P&L', '₹0', '', 'real in the backtest and on paper'],
         [prem >= 0 ? 'Net credit' : 'Net debit', inr(prem), prem >= 0 ? 'up' : 'dn'],
-        ['Estimated margin', 'Coming soon', 'soon', 'not collected yet'],
+        marginRow(d),
         ['If price moves ' + `${move > 0 ? '+' : ''}${move}%`, inr(what), what >= 0 ? 'up' : 'dn'],
         ['Charges (open + close)', `₹${num(costs)}`],
     ]);

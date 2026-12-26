@@ -208,6 +208,7 @@ def test_the_builder_shows_the_legs_on_the_newest_chain_for_both_signal_sides():
     far = max(out["chain"], key=lambda r: r["n"])
     assert far["CE"]["delta"] < row["CE"]["delta"]
     # one tab per expiry a rule can pick (owner 21 Dec 2026): sorted by date, each labelled by its rule, no date twice
+    assert out["margin"]["up"]["kind"] == "estimate" and out["margin"]["up"]["margin_inr"] > 0
     tabs = out["chains"]
     assert [c["expiry"] for c in tabs] == sorted({c["expiry"] for c in tabs}) and len(tabs) >= 2
     assert tabs[0]["rule"] == {"rule": "week", "n": 0} and tabs[0]["words"] == "this week's expiry"

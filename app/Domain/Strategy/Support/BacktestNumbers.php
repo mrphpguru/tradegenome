@@ -44,6 +44,7 @@ final class BacktestNumbers
         $curve = [$start];
         $days = $sessions = [];
         $liq = 0;
+        $margins = [];
         $reach = PerpRules::liquidationDistance((float) $money['leverage']);
         foreach ($rows as $t) {
             $risk = $pct ? $eq * (float) $money['size']['value'] / 100 : (float) $money['size']['value'];
@@ -76,6 +77,9 @@ final class BacktestNumbers
             if ($entry > 0 && $span / $entry >= $reach) {
                 $liq++;
             }
+            if ($entry > 0 && $span > 0) {
+                $margins[] = PerpRules::marginOf($risk / $span * $entry, (float) $money['leverage']);
+            }
             if ($span > 0 && is_numeric($t['exit'] ?? null) && is_numeric($t['net_pts'] ?? null)) {
                 $gross = ((float) $t['exit'] - $entry) * (($t['dir'] ?? 'long') === 'short' ? -1 : 1);
                 $risked += $risk;
@@ -105,6 +109,7 @@ final class BacktestNumbers
             'costs' => $costs, 'cost_pct' => $risked > 0 ? 100 * $costs / $risked : null, 'cost_warn_pct' => PerpRules::costWarnPct(), 'fall' => -$fall, 'fall_pct' => -$fallPct,
             'return_to_fall' => $fallPct > 0 ? $yearly / $fallPct : null,
             'losing_run' => $longest, 'worst_day' => $days === [] ? 0.0 : min(0.0, min($days)),
+            'margin_avg' => $margins === [] ? null : array_sum($margins) / count($margins), 'margin_max' => $margins === [] ? null : max($margins),
             'liquidated' => $liq, 'leverage' => $money['leverage'], 'liquidation_pct' => 100 * $reach,
             'sessions' => $sessions, 'curve' => $curve,
             'random_beaten_pct' => $result['random_beaten_pct'] ?? null,

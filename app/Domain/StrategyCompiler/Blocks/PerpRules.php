@@ -45,6 +45,12 @@ final class PerpRules
         return (float) self::all()['liquidation_share'] / max(1.0, $leverage);
     }
 
+    /** The wallet money a position of this value locks (Sentinel perp_rules.margin_of is the same). */
+    public static function marginOf(float $value, float $leverage): float
+    {
+        return $value / max(1.0, $leverage);
+    }
+
     /** CoinDCX fee per fill for a market, as a share of the trade value. */
     public static function feePerFill(?string $market): float
     {

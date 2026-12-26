@@ -23,5 +23,10 @@ def fee_other() -> float:
     return float(rules()["fees"]["per_fill_other"])
 
 
+def margin_of(value: float, leverage: float) -> float:
+    """The wallet money a position of this value locks (Laravel PerpRules::marginOf is the same)."""
+    return value / max(1.0, leverage)
+
+
 def liquidation_share() -> Decimal:
     return Decimal(rules()["liquidation_share"])

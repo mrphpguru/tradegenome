@@ -1,0 +1,35 @@
+{
+ "version": "margin-1",
+ "about": "THE margin library (SC-1 R19 library first; owner 26 Dec 2026: 'make a way to automate minimum margin for any strategy', 'make calculator in a way to reuse everywhere not only for this page'). How much money a position needs. One calculator: bots/tradegenome_sentinel/options/margin.py (option and future legs); crypto = perp_rules.margin_of (Laravel PerpRules::marginOf). Every page, test, paper trade and engine asks these, never its own formula. Two answers, always labelled: 'broker' = the broker's own calculator, all legs in one basket so a hedge counts, for today only; 'estimate' = our own scan of the legs with the rates below, for any day and whenever the broker is off or does not answer.",
+ "broker": {
+  "about": "Fyers span_margin through sidecar-fyers POST /margin. A calculation only: no order, and it ignores open positions, so the answer belongs to the strategy alone. enabled stays false until the owner says yes to regular use of the Fyers login for this (his yes of 26 Dec 2026 covered four checks).",
+  "enabled": false,
+  "name": "Fyers",
+  "timeout_s": 6,
+  "keep_s": 300,
+  "last_answer_s": 259200,
+  "retry_after_s": 60,
+  "max_legs": 20
+ },
+ "venues": {
+  "nse": {"exchange": "NFO", "qty": "units"},
+  "bse": {"exchange": "BFO", "qty": "units"},
+  "mcx": {"exchange": "MCX", "qty": "lots"}
+ },
+ "scan": {
+  "about": "Checked against Fyers on 26 Dec 2026 (NIFTY 25309.8, 29 Dec expiry): sold straddle Rs 2,12,465, with 500-point hedges Rs 94,854, one sold call Rs 1,78,465; this estimate is 4 to 5 % above each. The legs are revalued at each share of the scan range up and down, with volatility up and down by vol_points; the worst loss is the scan part (the shape of the exchange's SPAN scan). extreme = a move of that many ranges, counted at cover of its loss.",
+  "steps": [0, 0.3333, 0.6667, 1],
+  "vol_points": 4,
+  "extreme": {"ranges": 2, "cover": 0.35}
+ },
+ "rates": {
+  "about": "scan_pct = the price range scanned, % of the price; exposure_pct = extra on every sold option and every future, % of its value. Set so that one future gives Zerodha's overnight margin of its page dated 24 Dec 2026 (zerodha.com/margin-calculator/Futures and /Commodity): NIFTY 11.36 %, BANK NIFTY 11.35 %, crude 31.25 %, natural gas 17.48 % (Jan), gold 9.25 %, silver 18.19 %. Index: 2 % exposure is NSE's published extreme loss margin (nseindia.com, Equity derivatives margins). Crude's split (30 + 1.25) is Fyers' own answer of 26 Dec 2026; the other MCX splits are not known, so their whole rate sits in scan_pct. Rates move with the market: refresh them and as_of together.",
+  "as_of": "2026-12-24",
+  "nifty": {"scan_pct": 9.36, "exposure_pct": 2, "expiry_day_pct": 2},
+  "banknifty": {"scan_pct": 9.35, "exposure_pct": 2, "expiry_day_pct": 2},
+  "mcx_crude": {"scan_pct": 30, "exposure_pct": 1.25, "expiry_day_pct": 0},
+  "mcx_natgas": {"scan_pct": 17.48, "exposure_pct": 0, "expiry_day_pct": 0},
+  "mcx_gold": {"scan_pct": 9.25, "exposure_pct": 0, "expiry_day_pct": 0},
+  "mcx_silver": {"scan_pct": 18.19, "exposure_pct": 0, "expiry_day_pct": 0}
+ }
+}

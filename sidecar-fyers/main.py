@@ -9,8 +9,10 @@ Run: uvicorn main:app --host 127.0.0.1 --port 8766
 """
 import time
 
+import requests
 from fastapi import FastAPI, Header, HTTPException, Query
 from fyers_apiv3 import fyersModel
+from pydantic import BaseModel, Field
 
 import auto_login
 import config
@@ -105,6 +107,35 @@ def market_status(x_sidecar_key: str | None = Header(default=None)):
         return _client().market_status()
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"fyers market_status failed: {e}")
+
+
+class MarginOrder(BaseModel):
+    symbol: str
+    qty: int = Field(gt=0)
+    side: int
+    type: int = 2
+    productType: str = "MARGIN"
+    limitPrice: float = 0.0
+    stopLoss: float = 0.0
+
+
+class MarginBody(BaseModel):
+    orders: list[MarginOrder] = Field(min_length=1, max_length=20)
+
+
+@app.post("/margin")
+def margin(body: MarginBody, x_sidecar_key: str | None = Header(default=None)):
+    """The margin a basket of futures and options needs, hedge benefit included (Fyers span_margin). A calculation only:
+    it places no order and ignores open positions. The SDK has no call for it, so it is asked over HTTP."""
+    _auth(x_sidecar_key)
+    def ask(force: bool) -> dict:
+        return requests.post(config.MARGIN_URL, json={"data": [o.model_dump() for o in body.orders]}, timeout=5,
+                             headers={"Authorization": f"{config.CLIENT_ID}:{token_manager.access_token(force=force)}"}).json()
+    try:
+        d = ask(False)
+        return ask(True) if d.get("code") == -8 else d  # -8 = token expired (seen on a Saturday, 26 Dec 2026): one new login
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"fyers margin failed: {type(e).__name__}")
 
 
 @app.get("/health")
