@@ -436,7 +436,11 @@ class Search:
             lines.append({"id": k, "nets": nets, "zone": [a, b]})
         done = ex if ex and "tries" in ex else None
         n = tuple(self.ex_i(ex, i)) if done else ()
+        own = [x for x in self.all_days if self.base.get(x, 0.0) is not None]
+        whole = measure(self.base, own)
         return {"base": {"net": round(self.net0), "fall": round(self.fall0)},
+                "own": {"days": len(own), "net": round(whole[0]), "fall": round(whole[1]),  # the version on every day it has a price for: its own backtest
+                        "left": [[x, round(self.base.get(x) or 0)] for x in own if x not in set(d)]},
                 "days": {"from": d[0], "to": d[-1], "used": d, "without_price": len(self.all_days) - len(d)},
                 "tests": [{"c": [[k, v] for k, v in x["c"].items()], "r": x["r"], "n": round(x["net"]), "f": round(x["fall"]), "k": x["k"], "w": x["w"]} for x in self.tests],
                 "rounds": self.plan_n, "winner": winner, "best": i, "flat": [k for k in self.flat if k not in t["c"]],

@@ -132,7 +132,7 @@ def main(argv: list[str]) -> int:
         from bots.tradegenome_sentinel.publiclab import search, testruns
         testruns.cap_memory(search.MAX_MEMORY_MB)
         r = search.result_of({**json.loads(Path(argv[1]).read_text(encoding="utf-8")), "exam": None})
-        print(json.dumps({k: r[k] for k in ("base", "rounds", "winner", "mixed", "flat", "seconds")} | {"tests": len(r["tests"]), "days": len(r["days"]["used"]), "first": r["days"]["from"],
+        print(json.dumps({k: r[k] for k in ("base", "own", "rounds", "winner", "mixed", "flat", "seconds")} | {"tests": len(r["tests"]), "days": len(r["days"]["used"]), "first": r["days"]["from"],
               "last": r["days"]["to"], "best": r["tests"][r["best"]], "peak_mb": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024}, ensure_ascii=False))
         return 0
     if argv[:1] == ["queue"]:

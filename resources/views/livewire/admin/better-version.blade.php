@@ -61,7 +61,7 @@
         <div>
             <dt>{{ $phase === 'done' ? 'Tested on' : 'Tests run on' }}</dt>
             <dd>{{ $dates['learn'] }}</dd>
-            <dd class="s">@if ($dates['days'] !== null){{ $dates['days'] }} trading days with option prices{{ $dates['missed'] ? ', '.$dates['missed'].' more left out because prices were missing' : '' }}@else the same days for every test @endif</dd>
+            <dd class="s">@if ($dates['days'] !== null){{ $dates['days'] }} trading days {{ $phase === 'done' ? 'that every test has prices for' : 'with option prices' }}{{ $dates['missed'] ? ', '.$dates['missed'].' more left out because prices were missing' : '' }}@else the same days for every test @endif</dd>
         </div>
         <div class="x">
             <dt>Final exam</dt>
@@ -104,6 +104,7 @@
                 </div>
                 <div class="tg-find-acts">
                     <button type="button" class="{{ $btn }} main" wire:click="start" wire:loading.attr="disabled" @disabled($total === 0)>{{ $total ? 'Start up to '.$num($total).' tests, about '.$minutes.' '.Str::plural('minute', $minutes) : 'Choose something to try' }}</button>
+                    <p class="s">A day that one of the tests has no prices for is left out for all of them, so they are always compared on the same days.</p>
                     @if ($desk['used'] > 0)<p class="s">With these, up to {{ $num($desk['used'] + $total) }} tests will have used the same days. The more tries, the easier luck gets in, so a new version must beat version {{ $n }} clearly.</p>@endif
                     @if ($again)<button type="button" class="{{ $btn }}" wire:click="$set('again', false)">Back to the last result</button>@endif
                 </div>
@@ -138,6 +139,7 @@
                     <span>Profit after costs</span><span class="o">{{ $inr($r['base']['net']) }}</span><span class="x {{ $tone($best['n']) }}">{{ $inr($best['n']) }}</span>
                     <span>Worst fall</span><span class="o">{{ $inr($r['base']['fall'], false) }}</span><span class="x">{{ $inr($best['f'], false) }}</span>
                 </div>
+                @if (count($own['left'] ?? []) > 0)<p class="s">Both on the same {{ $dates['days'] }} days. On all its {{ $own['days'] }} days version {{ $n }} made <span class="n">{{ $inr($own['net']) }}</span>, as on its own page.</p>@endif
                 <div class="tg-find-acts">
                     @if ($saved)
                         <a class="{{ $btn }} main" href="{{ route('system.lab-requests', ['draft' => $saved]) }}" wire:navigate>Open version {{ $next }}</a>

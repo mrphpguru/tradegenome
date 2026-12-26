@@ -113,7 +113,7 @@ class BetterVersionTest extends TestCase
         $d = $this->tested($this->version());
         $this->page($d)->call('start');
         $this->finish($s = StrategySearch::sole(), true);
-        $page = $this->page($d)->assertSee('1 of 3 survived')->assertSee(self::LEARN)->assertSee(self::EXAM)->assertSee('42 days, used once')->assertSee('Save as version 2')
+        $page = $this->page($d)->assertSee('1 of 3 survived')->assertSee(self::LEARN)->assertSee(self::EXAM)->assertSee('42 days, used once')->assertSee('Save as version 2')->assertSee('92 trading days that every test has prices for')->assertSee('On all its 94 days version 1 made')
             ->assertSee('Sit in a safe zone')->assertSee('It also earned on days it had never seen');
         $page->call('save')->call('save')->assertHasNoErrors();
         $new = LabRuleDraft::latest('id')->first();
@@ -219,7 +219,7 @@ class BetterVersionTest extends TestCase
         $at = $k['at'] === 2 ? 3 : 2;
         $days = array_map(fn ($i) => CarbonImmutable::parse('2026-06-17')->addWeekdays($i)->toDateString(), range(0, 91));
         $try = fn ($i, $n, $f, $out, $w) => ['c' => [[$k['id'], $i]], 'r' => 1, 'n' => $n, 'f' => $f, 'k' => $out, 'w' => $w];
-        File::put($f = StrategySearch::folder().'/x.json', json_encode(['base' => ['net' => -9000, 'fall' => 14000], 'days' => ['from' => '2026-06-17', 'to' => '2026-10-23', 'used' => $days, 'without_price' => 3],
+        File::put($f = StrategySearch::folder().'/x.json', json_encode(['base' => ['net' => -9000, 'fall' => 14000], 'own' => ['days' => 94, 'net' => -7600, 'fall' => 14000, 'left' => [['2026-06-17', 900], ['2026-07-02', 500]]], 'days' => ['from' => '2026-06-17', 'to' => '2026-10-23', 'used' => $days, 'without_price' => 3],
             'tests' => [$try(0, -4000, 15000, 1, 'better'), $try(1, 2000, 9000, 2, 'near'), $try($at, 8200, 6100, $wins ? 9 : 2, $wins ? '' : 'near')], 'rounds' => [3, 0, 0], 'winner' => $wins ? 2 : null, 'best' => 2, 'flat' => [], 'mixed' => [],
             'lines' => [['id' => $k['id'], 'nets' => array_fill(0, count($k['values']), 100), 'zone' => [1, 3]]], 'months' => [['2026-06', 1200, 10], ['2026-07', -300, 23]], 'big' => 1500, 'calm' => 6700, 'learn' => [[-100, 200], [50, 60]],
             'exam' => $wins ? ['from' => '2026-10-26', 'to' => '2026-12-24', 'days' => 42, 'base' => -900, 'tries' => [[2, 2100, true]], 'series' => [[-10, 40]], 'months' => [['2026-11', 900, 20]]] : null, 'exam_short' => false, 'seconds' => 90]));

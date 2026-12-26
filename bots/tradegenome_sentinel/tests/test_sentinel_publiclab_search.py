@@ -142,6 +142,10 @@ def test_days_without_prices_are_left_out_for_all_or_the_test_is():
     few, many = {**base, DAYS[5]: None}, {d: (None if i > 9 else 1.0) for i, d in enumerate(DAYS[:20])}
     got, out = search.shared(base, [base, few, many], DAYS[:20], 0.85)
     assert out == {2} and DAYS[3] not in got and DAYS[5] not in got and len(got) == 18
+    r = search.Search(plan(THREE), pricer(hill, gaps=lambda v, i: i == 7 and v["a"] == 5), MOVES).go()
+    first = pricer(hill)([{"day_limits": {"a": 7, "b": 0, "c": 1}}], search._ms(DAYS[0]), search._ms(DAYS[90]))[0]
+    assert len(r["days"]["used"]) == 89 and r["own"]["days"] == 90 and r["own"]["left"] == [[DAYS[7], round(first[DAYS[7]])]]
+    assert r["own"]["net"] == round(search.measure(first, DAYS[:90])[0]) and abs(r["own"]["net"] - r["base"]["net"] - r["own"]["left"][0][1]) <= 1
     with pytest.raises(SystemExit, match="Only 12 days"):
         search.Search(plan(THREE, learn={"from": DAYS[0], "to": DAYS[11]}), pricer(hill), MOVES).go()
 

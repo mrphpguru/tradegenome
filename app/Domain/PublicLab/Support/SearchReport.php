@@ -50,7 +50,7 @@ final class SearchReport
         $tests = array_map(fn ($t) => ['f' => $t['f'], 'n' => $t['n'], 'k' => $t['k'], 'c' => $combo($t['c']), 'w' => self::why($t, $r, $base, $next)], $r['tests']);
 
         return ['r' => $r, 'end' => $end, 'next' => $next, 'best' => $best, 'changes' => $combo($best['c']), 'alive' => $alive, 'examined' => $examined,
-            'saved' => $s->savedVersion ? LabRuleDraft::where('strategy_version_id', $s->saved_version_id)->whereNull('archived_at')->value('id') : null,
+            'own' => $r['own'] ?? null, 'saved' => $s->savedVersion ? LabRuleDraft::where('strategy_version_id', $s->saved_version_id)->whereNull('archived_at')->value('id') : null,
             'levels' => $examined ? 4 : ($end ? 3 : 4), 'tried' => count($tests), 'flat' => $names($r['flat']),
             'lanes' => array_map(fn ($l) => $l + ['long' => $sets[$l['id']]['long'], 'now' => $sets[$l['id']]['now'], 'labels' => array_column($sets[$l['id']]['values'], 'label'),
                 'at' => array_column($best['c'], 1, 0)[$l['id']]], $r['lines']),
