@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup 126 · Control each leg on its own</title>
+<meta name="claude:search" content="Before and after pictures of the TradeGenome strategy builder's exit step. Each option leg gets its own stop, target, trailing stop, closing time and entry again after a stop. Phone, laptop and dark theme.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c0f15);--ink:light-dark(#15171c,#e7eaf0);--ink2:light-dark(#505663,#a1a9b8);--rule:light-dark(#d6d5ce,#2a3141);--acc:light-dark(#4f5fe8,#8b9cff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}body{margin:0 auto;max-width:76rem;padding:1.5rem 1rem 3rem;background:var(--bg);color:var(--ink);font:1rem/1.5 Geist,"Segoe UI",system-ui,sans-serif}
+h1{font-size:1.75rem;line-height:1.15;margin:0 0 .5rem}h2{font-size:1.25rem;margin:2.5rem 0 .75rem}p{margin:0 0 .5rem;max-width:65ch;color:var(--ink2)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;align-items:start}.phone{max-width:52rem}
+figure{margin:0}figcaption{font-weight:600;padding:.25rem 0}.new figcaption{color:var(--acc)}
+img{display:block;width:100%;height:auto;border:1px solid var(--rule);border-radius:.5rem}
+@media(max-width:700px){.lap{grid-template-columns:minmax(0,1fr)}}
+</style></head><body>
+<h1>Control each leg on its own</h1>
+<p>A new part in step 4, “When to exit?”, for NSE and MCX trades with legs. Each leg gets its own stop, target, trailing stop and closing time, and can be entered again after a stop.</p>
+<p>These are pictures of the real page with the new part drawn in. The buttons do not work yet, and every number is an example.</p>
+<h2>Your straddle on a phone</h2>
+<div class="two phone"><figure><figcaption>Today</figcaption><img src="today-phone.png" width="716" height="2792" alt="Exit step today: one stop for every leg"></figure><figure class="new"><figcaption>New: different for each leg</figcaption><img src="new-phone.png" width="716" height="4354" alt="Exit step with a card for the call and a card for the put"></figure></div>
+<h2>Same for all legs, and a protecting leg</h2>
+<div class="two phone"><figure class="new"><figcaption>Same for all legs</figcaption><img src="same.png" width="716" height="1564" alt="One card that sets every leg"></figure><figure class="new"><figcaption>A warning on a bought leg that protects a sold one</figcaption><img src="hedge.png" width="716" height="1348" alt="Warning that closing the bought call first raises risk and margin"></figure></div>
+<h2>Entering a leg again</h2>
+<p>You choose one of two ways. Either the same strike is sold again when its price is back at the first entry, or a new ATM strike is sold after some minutes. You also set how many times a day, and the last time for a new entry.</p>
+<h2>Laptop</h2>
+<div class="two lap"><figure class="new"><figcaption>Light</figcaption><img src="new-laptop.png" width="1472" height="3698" alt="Laptop: the two leg cards side by side"></figure><figure class="new"><figcaption>Dark</figcaption><img src="new-laptop-dark.png" width="1472" height="3698" alt="Laptop in the dark theme"></figure></div>
+<h2>Phone, dark</h2>
+<div class="two phone"><figure class="new"><figcaption>Dark</figcaption><img src="new-dark.png" width="716" height="4354" alt="New exit step on a phone in the dark theme"></figure></div>
+</body></html>
