@@ -1353,3 +1353,10 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
     - Journal: 0 drafts have real trades. All 343 strategy_executions belong to other strategy versions.
 - 26 Dec 2026 12:41 IST: **archive / restore / delete LIVE on the T40 (fa3c1928)**, checked read-only: All 65, Archived 0, no strategy touched. None of the 65 drafts has real journal trades today (343 executions, all on other strategies).
 - 26 Dec 2026 (owner, phone photo of draft 65: "See how badly space is managed"): **mockup 125 made, waits for his yes** (mockups/125_strategy_details, https://claude.ai/artifact/JsXvciz5g5R7kJc3PuGLdS): name, buttons, five-part stage line and result on the first phone screen; rule in one card; backtests, paper, history beside it on a laptop. It is the real page rendered: the code waits on branch claude/project-thread-uuzfp3, not on main. **Wrong words found on the live page, fixed there too:** option rules show "— R after costs" and "0.0 R" though the result is in ₹; a NIFTY rule says its data is CoinDCX; a rule built in the builder says "AI · Draft from the request"; two Start paper buttons.
+- 2026-12-26 (T40 deploy thread) Read-only review of draft 65 "NIFTY 50 straddel intraday" (v64, run 59). Short ATM straddle on this week's expiry, opened 09:20 IST, exits at +₹3,000 / −₹2,000 / 15:15.
+  - Coverage: 77 trades, 17 Jun – 23 Oct. 121 days had no stored weekly chain (Jan – mid-Jun).
+  - Money: gross +₹715, charges ₹9,754, net −₹9,039.
+  - The loss limit overshoots: 31 hits average −₹2,265 before charges, −₹8,180 beyond the limit in total. Checks run on about 1-minute stored prices.
+  - By fill: 51 bid/ask trades −₹13.9k; 26 last+slip trades +₹4.8k.
+  - 4 June trades used 09:14/09:15 captures with stale last prices (17 Jun CE−PE −66.7 against parity ≈ −8).
+  - Possible follow-up: NSE ATM is read from the front future, while weeklies settle on spot.
