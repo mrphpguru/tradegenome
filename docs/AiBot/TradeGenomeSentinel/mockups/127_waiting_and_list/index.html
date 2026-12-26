@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup 127 waiting and list</title>
+<meta name="claude:search" content="Working mockup of two TradeGenome screens. A backtest waiting screen where a turning double helix lights up trade by trade and then unrolls into the profit line, and a cleaner strategy list with filters, groups and profit lines, on a phone and a laptop.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f6f3,#0c0f15);--s1:light-dark(#fff,#11151d);--s2:light-dark(#f3f3ef,#171c26);--rule:light-dark(#e6e5df,#1d2330);--rule2:light-dark(#d6d5ce,#2a3141);--ink:light-dark(#15171c,#e7eaf0);--ink2:light-dark(#505663,#a1a9b8);--ink3:light-dark(#616670,#868e9e);--acc:light-dark(#4f5fe8,#8b9cff);--accbg:light-dark(#eef0fd,#1c2238);--on:light-dark(#fff,#0c0f15);--go:light-dark(#0f744b,#3ccf91);--stop:light-dark(#c02d2d,#f06a6a);--hold:light-dark(#8a5c14,#f2b84b);--empty:light-dark(#d2d3cc,#2e3546)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:1rem}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.5 Geist,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+main{max-width:76rem;margin:auto;padding:1.5rem 1rem 4rem}
+h1{font-size:2rem;line-height:1.1;letter-spacing:-.02em;margin:0 0 .5rem}h2{font-size:1.375rem;line-height:1.2;margin:3rem 0 .375rem;letter-spacing:-.01em}
+main>p{margin:0 0 1rem;max-width:62ch;color:var(--ink2)}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),24.5rem));gap:1.5rem;align-items:start}
+figure{margin:0}figcaption{font-size:.875rem;font-weight:600;color:var(--ink2);padding-bottom:.5rem}
+figure img{display:block;width:100%;height:auto;border:1px solid var(--rule2);border-radius:1rem}
+.scr{container-type:inline-size;border:1px solid var(--rule2);border-radius:1rem;background:var(--bg);overflow:hidden}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.n{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.up{color:var(--go)}.dn{color:var(--stop)}
+.btn{min-height:2.75rem;border:1px solid var(--rule2);border-radius:.625rem;background:var(--s1);padding:0 .875rem;font-weight:500;font-size:.875rem}
+.btn.main{background:var(--acc);border-color:var(--acc);color:var(--on)}
+/* waiting */
+.w{padding:1rem}.wc{background:var(--s1);border:1px solid var(--rule);border-radius:.875rem;padding:1rem 0 1.125rem;overflow:hidden}
+.rail{display:flex;gap:.25rem;margin:0 1rem 1rem;padding:0;list-style:none;font-size:.8125rem;color:var(--ink3)}
+.rail li{flex:1;border-top:.1875rem solid var(--empty);padding-top:.375rem}.rail .d{border-color:var(--go);color:var(--ink2)}.rail .c{border-color:var(--acc);color:var(--ink);font-weight:600}
+.w h3{margin:0 1rem;font-size:1.125rem;line-height:1.3}.w .sub{margin:.125rem 1rem 0;font-size:.875rem;color:var(--ink2);min-height:2.625rem}
+canvas{display:block;width:100%;height:12.5rem;touch-action:pan-y;cursor:grab}
+.cnt{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;column-gap:.75rem;min-height:2.5rem;margin:0 1rem;font-size:.875rem;color:var(--ink2)}.cnt span{white-space:nowrap}.cnt b{font-size:1.625rem;font-weight:500;color:var(--ink);letter-spacing:-.02em}
+.tip{margin:1rem 1rem 0;padding:.75rem .875rem;border-radius:.625rem;background:var(--s2);font-size:.875rem;color:var(--ink2);min-height:5.25rem}.tip b{display:block;color:var(--ink)}
+.w .foot{margin:.75rem 1rem 0;font-size:.8125rem;color:var(--ink3)}.res{display:flex;gap:.5rem;margin:.875rem 1rem 0}.res .btn{flex:1}
+/* list */
+.l{padding:1rem}.top{display:flex;align-items:center;gap:.5rem;margin-bottom:.875rem}.top h3{flex:1;margin:0;font-size:1.25rem;line-height:1.2;letter-spacing:-.01em}
+.find{display:flex;gap:.5rem}.find input{flex:1;min-height:2.75rem;border:1px solid var(--rule2);border-radius:.625rem;background:var(--s1);padding:0 .875rem;font-size:1rem}
+.find input::placeholder{color:var(--ink3)}.ic{width:2.75rem;padding:0;display:grid;place-items:center;flex:none}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:.75rem 0 .25rem;border-bottom:1px solid var(--rule2)}
+.seg button{border:0;background:none;min-height:3rem;padding:.25rem 0;font-size:.8125rem;line-height:1.25;color:var(--ink2);border-bottom:.125rem solid transparent;margin-bottom:-1px}
+.seg b{display:block;font-size:1.0625rem;font-weight:500;color:var(--ink)}.seg [aria-pressed=true]{color:var(--ink);font-weight:600;border-color:var(--acc)}
+.act{display:flex;align-items:center;justify-content:space-between;gap:.5rem;min-height:2.75rem;font-size:.8125rem;color:var(--ink2)}
+.act button{border:0;background:none;min-height:2.75rem;padding:0 .25rem;font-weight:500;color:var(--acc)}.act .f{color:var(--ink);background:var(--accbg);border-radius:2rem;min-height:2rem;padding:0 .75rem}
+.sheet{border:1px solid var(--rule2);border-radius:.75rem;background:var(--s1);padding:.875rem;margin-top:.5rem;display:grid;gap:.75rem;font-size:.875rem}.sheet[hidden]{display:none}
+.sheet label{display:grid;gap:.25rem;color:var(--ink2)}.sheet select{min-height:2.75rem;border:1px solid var(--rule2);border-radius:.5rem;background:var(--s1);color:var(--ink);padding:0 .625rem;font-size:1rem}
+.g{margin:.75rem 0 .375rem;font-size:.875rem;font-weight:600;color:var(--ink2)}
+.rows{list-style:none;margin:0;padding:0;background:var(--s1);border:1px solid var(--rule);border-radius:.75rem;overflow:hidden}
+.rows li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 .875rem;padding:.75rem .875rem;border-top:1px solid var(--rule);cursor:pointer}.rows li:first-child{border-top:0}.rows li:hover{background:var(--s2)}
+.rows .ru{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.rows .nm{font-weight:600;font-size:.9375rem;line-height:1.35}.rows .ru,.rows .st{font-size:.8125rem;color:var(--ink2);line-height:1.4}.rows .st{color:var(--ink3)}
+.rows .r{text-align:right;font-size:.8125rem;color:var(--ink2);display:flex;flex-direction:column;align-items:flex-end;gap:.125rem}.rows .r b{font-weight:500;font-size:.9375rem}
+.rows svg{width:4.5rem;height:1.625rem;overflow:visible}.rows .mk,.rows .dt,.rows .more,.hd{display:none}
+.rows .fix{color:var(--hold)}.rows li.sel{background:var(--accbg)}.ck{display:none}
+.on .rows li{grid-template-columns:1.5rem minmax(0,1fr) auto}.on .ck{display:block;width:1.25rem;height:1.25rem;border:.125rem solid var(--rule2);border-radius:.3125rem;margin-top:.0625rem}.on .sel .ck{background:var(--acc);border-color:var(--acc)}
+details{margin-top:.75rem;border:1px solid var(--rule);border-radius:.75rem;background:var(--s1);overflow:hidden}summary{list-style:none;cursor:pointer;padding:.75rem .875rem;display:flex;justify-content:space-between;gap:.5rem;font-size:.9375rem;font-weight:600}summary::-webkit-details-marker{display:none}summary span{flex:1;font-weight:400;padding-top:.125rem;font-size:.8125rem;color:var(--ink2)}summary::after{content:"";width:.5rem;height:.5rem;flex:none;margin:.375rem .25rem 0;border:solid var(--ink3);border-width:0 .125rem .125rem 0;transform:rotate(45deg)}details[open] summary::after{transform:rotate(225deg);margin-top:.625rem}details .rows{border:0;border-top:1px solid var(--rule);border-radius:0}
+.bulk{display:none;position:sticky;bottom:0;gap:.5rem;padding:.75rem;margin:.75rem -1rem -1rem;background:var(--s1);border-top:1px solid var(--rule2)}.on .bulk{display:flex}.bulk .btn{flex:1}
+.none{padding:2rem 1rem;text-align:center;color:var(--ink2)}
+@container(min-width:50rem){.l{padding:1.5rem}.top h3{font-size:1.5rem}.bar{display:grid;grid-template-columns:minmax(0,22rem) 1fr;gap:1.5rem;align-items:end}.seg{margin:0;max-width:26rem}
+.rows li,.hd,.on .rows li{grid-template-columns:minmax(0,1fr) 7rem 5.5rem 10.5rem 5rem 2.25rem;align-items:center;gap:1.25rem}.hd{display:grid;padding:.25rem .9375rem;font-size:.8125rem;color:var(--ink3)}.hd :nth-child(4){text-align:right}
+.on .rows li{grid-template-columns:1.5rem minmax(0,1fr) 7rem 5.5rem 10.5rem 5rem 2.25rem}
+.rows .mk,.rows .dt{display:block;font-size:.875rem;color:var(--ink2)}.rows .st{display:none}.rows .fx .st{display:block}.rows .r{display:contents}.rows .r svg{order:0}.rows .r .v{text-align:right;order:1}.rows .dt{order:2}.rows .more{display:grid;place-items:center;order:3;width:2.25rem;height:2.25rem;border:0;background:none;border-radius:.5rem;color:var(--ink3)}
+.rows svg{width:5.5rem;height:2rem}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body><main>
+<h1>The wait and the strategy list</h1>
+<p>Both screens work here, so tap them. Your two photos are beside them. Every result in the new screens is an example.</p>
+
+<h2>While a backtest runs</h2>
+<p>Your strategy is a strand of DNA, and each step in it is one trade. A step turns green or red the moment the T40 has priced that trade. At the end the strand unrolls into your profit line. Drag it to spin it.</p>
+<div class="pair">
+<figure><figcaption>New</figcaption><div class="scr w"><div class="wc" id="wait">
+<ol class="rail"><li>Save</li><li>Backtest</li><li>Paper</li><li>Live</li></ol>
+<h3 id="wt"></h3><p class="sub" id="ws" role="status"></p>
+<canvas id="dna" role="img" aria-label="A turning double helix. Each step is one trade, coloured when it has been tested."></canvas>
+<div class="cnt"><span><b class="n" id="wn"></b> <span id="wl"></span></span><span class="n" id="wd"></span></div>
+<div class="tip" id="tip"></div>
+<p class="foot" id="wf">You can leave this page. The test goes on, and the result waits here.</p>
+<div class="res"><button class="btn" id="again">Play it again</button></div>
+</div></div></figure>
+<figure><figcaption>Today</figcaption><img src="today-wait.jpg" width="720" height="1495" alt="Today: four boxes and a sentence while the backtest runs"></figure>
+</div>
+
+<h2>Ideas and rule drafts</h2>
+<p>What you worked on last comes first, and drafts that need a fix are folded at the bottom. The whole row opens the strategy, so the blue buttons are gone. Names are no longer cut, and a small line shows how the money moved. “Select” archives or deletes many at once.</p>
+<div class="pair"><figure><figcaption>New</figcaption><div class="scr l" data-list="p"></div></figure>
+<figure><figcaption>Today</figcaption><img src="today-list.jpg" width="720" height="1495" alt="Today: three rows fit on the screen, each with a large Review button"></figure></div>
+<h2>The same list on a laptop</h2>
+<div class="scr l" data-list="w"></div>
+</main>
+<script>{
+const $=(s,r=document)=>r.querySelector(s),css=k=>{const e=document.createElement('i');e.style.color=`var(--${k})`;document.body.append(e);const c=getComputedStyle(e).color;e.remove();return c};
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const rnd=s=>()=>(s=(s*16807)%2147483647)/2147483647;
+const inr=v=>(v>0?'+':v<0?'−':'')+'₹'+Math.abs(Math.round(v)).toLocaleString('en-IN');
+/* ---- waiting ---- */
+const N=78,r=rnd(41),tr=Array.from({length:N},()=>r()<.56?500+r()*1500:-(700+r()*1450));
+const sum=[0];tr.forEach(v=>sum.push(sum.at(-1)+v));const lo=Math.min(...sum),hi=Math.max(...sum);
+const day=i=>{const d=new Date(2026,6,6);let k=Math.round(i*1.02);while(k>0){d.setDate(d.getDate()+1);if(d.getDay()%6)k--}return d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})};
+const tips=[['Why two months are kept aside','Your rule is tested on older days. If it also does well on days it has never seen, the result is more than luck.'],['One big loss can hide in a high win rate','A sold straddle often wins small and loses big. Look at the average loss beside the share of wins.'],['Costs are already counted','Brokerage, taxes and exchange charges are taken from every trade before you see the result.']];
+const cv=$('#dna'),cx=cv.getContext('2d');let C={},W=0,H=0,t0=performance.now(),spin=0,vel=.9,drag=null,last=t0;
+const paint=()=>{C={u:css('go'),d:css('stop'),e:css('empty'),a:css('acc'),k:css('ink3')}};
+const size=()=>{const q=Math.min(3,devicePixelRatio||1);W=cv.clientWidth;H=cv.clientHeight;cv.width=W*q;cv.height=H*q;cx.setTransform(q,0,0,q,0,0)};
+paint();const ro=new ResizeObserver(size);ro.observe(cv);const mo=new MutationObserver(paint);mo.observe(document.documentElement,{attributes:true});matchMedia('(prefers-color-scheme:dark)').addEventListener('change',paint);
+cv.onpointerdown=e=>{drag=e.clientX;cv.setPointerCapture(e.pointerId)};cv.onpointermove=e=>{if(drag!==null){vel=(e.clientX-drag)*.35;drag=e.clientX}};cv.onpointerup=cv.onpointercancel=()=>drag=null;
+const T={q:2.6,p:5.4,t:15.5,m:17.4};const ease=x=>x<0?0:x>1?1:x*x*(3-2*x);
+let said='';const set=(id,v)=>{const e=$('#'+id);if(e.textContent!==v)e.textContent=v};
+const words=(s,n)=>{
+ const ph=s<T.q?0:s<T.p?1:s<T.t?2:3;
+ document.querySelectorAll('.rail li').forEach((l,i)=>l.className=i===0||(ph===3&&i===1)?'d':(i===1||(ph===3&&i===2))?'c':'');
+ set('wt',['Saved, waiting for the T40','Reading NIFTY option prices','Taking each trade by your rule','Your result is ready'][ph]);
+ set('ws',['It starts within a minute.','One price a minute for each strike you use.','Sell a straddle at 09:20, each leg stops at 50%.','NIFTY 50 straddle intraday, example result'][ph]);
+ set('wn',ph<2?'':ph===2?String(n):inr(sum.at(-1)));set('wl',ph<2?'':ph===2?`of ${N} trades`:'after costs');
+ set('wd',ph===1?day(Math.round((s-T.q)/(T.p-T.q)*N)):ph===2?day(n):ph===3?`${N} trades · ${Math.round(100*tr.filter(v=>v>0).length/N)}% won`:'');
+ set('wf',ph===3?'':'You can leave this page. The test goes on, and the result waits here.');
+ const k=ph===3?'end':String(Math.floor(s/5)%tips.length);if(k!==said){said=k;const b=document.createElement('b'),x=ph===3?['What next','See each trade as a story, or send the rule to paper trading.']:tips[+k];b.textContent=x[0];$('#tip').replaceChildren(b,x[1])}
+};
+const draw=now=>{
+ const dt=Math.min(.05,(now-last)/1e3);last=now;let s=Math.max(0,(now-t0)/1e3);if(still)s=99;
+ if(drag===null)vel+=(.9-vel)*dt*1.6;spin+=vel*dt;
+ const n=s<T.p?0:Math.min(N,Math.floor((s-T.p)/(T.t-T.p)*N)),m=ease((s-T.t)/(T.m-T.t));words(s,n);
+ cx.clearRect(0,0,W,H);const pad=16,dx=(W-2*pad)/(N-1),A=H*.33,mid=H/2,Y=v=>H-22-(v-lo)/(hi-lo)*(H-44);
+ const P=i=>{const a=spin+i*.17,breathe=1+.04*Math.sin(s*2+i*.1);return{x:pad+i*dx,a:mid+Math.sin(a)*A*breathe,b:mid-Math.sin(a)*A*breathe,z:Math.cos(a)}};
+ const mix=(p,q)=>p+(q-p)*m,scan=s<T.q?-9:s<T.p?((s-T.q)*N/1.4)%N:n;
+ for(let i=0;i<N;i++){const p=P(i),y1=mix(p.a,Y(sum[i])),y2=mix(p.b,Y(sum[i+1])),don=i<n,glow=Math.max(0,1-Math.abs(i-scan)/5)*(1-m);
+  cx.strokeStyle=don?(tr[i]>0?C.u:C.d):glow>0?C.a:C.e;cx.lineCap='round';
+  const c=(y1+y2)/2,h=(y2-y1)/2;cx.globalAlpha=(don?.85:.55)+glow*.15;cx.lineWidth=1;cx.beginPath();cx.moveTo(p.x,y1);cx.lineTo(p.x,y2);cx.stroke();
+  cx.globalAlpha=1;cx.lineWidth=Math.min(dx*.62,4)+glow*1.5;const f=mix(.5,1);cx.beginPath();cx.moveTo(p.x,c-h*f);cx.lineTo(p.x,c+h*f);cx.stroke()}
+ if(m<1)for(const side of[0,1])for(let i=0;i<N-1;i++){const p=P(i),q=P(i+1),z=side?-p.z:p.z;cx.globalAlpha=(1-m)*(.35+.65*(z+1)/2);cx.strokeStyle=i<n?C.a:C.k;cx.lineWidth=1.5+1.75*(z+1)/2;cx.beginPath();cx.moveTo(p.x,side?p.b:p.a);cx.lineTo(q.x,side?q.b:q.a);cx.stroke()}
+ if(m>0){cx.globalAlpha=m*.7;cx.strokeStyle=C.k;cx.lineWidth=1;cx.setLineDash([3,4]);cx.beginPath();cx.moveTo(pad,Y(0));cx.lineTo(W-pad,Y(0));cx.stroke();cx.setLineDash([])}
+ cx.globalAlpha=1;if(!still)requestAnimationFrame(draw)};
+$('#again').onclick=()=>{t0=performance.now();said=''};if(still)setTimeout(()=>{size();draw(performance.now())},50);else requestAnimationFrame(draw);
+window.__at=s=>t0=performance.now()-s*1e3;
+/* ---- list ---- */
+const D=[
+['Today','NIFTY 50 straddle intraday','Sell a straddle at 09:20, close at 15:15','done','15M',-9039,77,56,'26 Dec',3],
+['Today','NIFTY 50 straddle, 50% stop a leg','Sell a straddle at 09:20, each leg stops at 50%','done','15M',-1503,78,55,'26 Dec',8],
+['Today','Crude oil straddle, evening','Sell a straddle at 18:00, close at 23:00','todo','15M',null,0,0,'26 Dec',0,'Crude oil'],
+['This week','RSI 52/32 with hedge','1H RSI above 52 sells a put, below 32 a call','paper','1H',14915,31,58,'24 Dec',5],
+['This week','NIFTY opening range','Break of the first 15 minutes, stop at the other side','done','5M',6240,112,43,'23 Dec',12],
+['This week','Gold London pullback','Pullback to EMA 20 in London hours','done','5M',-1310,64,37,'22 Dec',17,'Gold'],
+['Needs a fix','Traffic Light Setup','3 things to fix: entry, stop, closing time','fix','1M',null,0,0,'15 Dec',0],
+['Needs a fix','Traffic Light Options Strategy','1 thing to fix: which option to buy','fix','1M',null,0,0,'15 Dec',0],
+['Needs a fix','Traffic Light Breakout with volume','1 thing to fix: volume is not in our data','fix','1M',null,0,0,'14 Dec',0]];
+const spark=(net,n,seed)=>{const q=rnd(seed*7919),p=[0];for(let i=0;i<24;i++)p.push(p.at(-1)+(q()-.5));const e=p.at(-1),s=Math.abs(net)/6000+.6;const v=p.map((x,i)=>x-e*i/24+Math.sign(net)*s*i/24),a=Math.min(...v),b=Math.max(...v),y=x=>(28-26*(x-a)/(b-a)).toFixed(1);
+ return`<svg viewBox="0 0 72 30" preserveAspectRatio="none" aria-hidden="true"><path d="M0 ${y(0)}H72" stroke="var(--rule2)" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/><path d="${v.map((x,i)=>(i?'L':'M')+i*3+' '+y(x)).join('')}" fill="none" stroke="var(--${net>0?'go':'stop'})" stroke-width="1.75" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`};
+const row=d=>{const[,nm,ru,st,tf,net,n,won,dt,sd,mk='NIFTY 50']=d,say={done:'Tested',todo:'Ready to backtest',paper:'On paper, 4 of 30 trades',fix:'Needs a fix'}[st];
+ return`<li tabindex="0" class="${st==='fix'?'fx':''}"><span class="ck"></span><div><div class="nm">${nm}</div><div class="ru ${st==='fix'?'fix':''}">${ru}</div><div class="st">${mk}, ${tf}. ${st==='fix'?dt:say}</div></div><span class="mk">${mk}, ${tf}</span><div class="r">${net===null?'<svg viewBox="0 0 72 30" aria-hidden="true"></svg>':spark(net,n,sd)}<div class="v">${net===null?(st==='todo'?'Not tested yet':''):`<b class="n ${net>0?'up':'dn'}">${inr(net)}</b><br>${n} trades, ${won}% won`}</div></div><span class="dt">${dt}</span><button class="more" aria-label="More for ${nm}"><svg viewBox="0 0 24 24" style="width:1.125rem;height:1.125rem" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button></li>`};
+document.querySelectorAll('[data-list]').forEach(box=>{const id=box.dataset.list;let tab='',q='',mk='';
+ box.innerHTML=`<div class="top"><h3>Ideas and rule drafts</h3><button class="btn main">New strategy</button></div><div class="bar"><div class="find"><input id="q${id}" type="search" placeholder="Search" aria-label="Search by name or rule"><button class="btn ic" aria-label="Filter and sort" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M4 7h16M7 12h10M10 17h4"/></svg></button></div><div class="seg" role="group" aria-label="Show"></div></div><div class="sheet" hidden><label>Market<select id="m${id}"><option value="">All markets</option><option>NIFTY 50</option><option>Crude oil</option><option>Gold</option></select></label><label>Order<select id="o${id}"><option>Last worked on first</option><option>Best result first</option><option>Name A to Z</option></select></label><button class="btn">Video requests, 0</button><button class="btn">Archived and not testable</button></div><div class="act"><span class="fl"></span><button class="pick">Select</button></div><div class="body"></div><div class="bulk"><button class="btn">Archive</button><button class="btn" style="color:var(--stop)">Delete</button></div>`;
+ const show=()=>{const hit=D.filter(d=>(!mk||(d[10]||'NIFTY 50')===mk)&&(d[1]+d[2]).toLowerCase().includes(q));const cnt=s=>hit.filter(d=>!s||d[3]===s).length;
+  $('.seg',box).innerHTML=[['','All'],['done','Tested'],['paper','On paper'],['fix','To fix']].map(([k,l])=>`<button data-k="${k}" aria-pressed="${k===tab}"><b class="n">${cnt(k)}</b>${l}</button>`).join('');
+  const v=hit.filter(d=>!tab||d[3]===tab),gs=[...new Set(v.map(d=>d[0]))];
+  $('.fl',box).innerHTML=mk?`<button class="f" aria-label="Remove filter ${mk}">${mk} ×</button>`:`${v.length} shown, last worked on first`;
+  $('.body',box).innerHTML=(v.length&&gs[0]!=='Needs a fix'?'<div class="hd"><span>Strategy</span><span>Market</span><span>Profit line</span><span>Backtest after costs</span><span>Updated</span><span></span></div>':'')+(gs.map(g=>{const x=v.filter(d=>d[0]===g),ul=`<ul class="rows">${x.map(row).join('')}</ul>`;return g==='Needs a fix'&&!tab?`<details><summary>${x.length} drafts need a fix <span>from videos</span></summary>${ul}</details>`:`<div class="g">${g}</div>${ul}`}).join('')||'<p class="none">Nothing matches. Try another word or market.</p>')};
+ box.onclick=e=>{const b=e.target.closest('button'),li=e.target.closest('.rows li');if(b?.dataset.k!==undefined){tab=b.dataset.k;show()}else if(b?.classList.contains('ic')){const s=$('.sheet',box);s.hidden=!s.hidden;b.ariaExpanded=String(!s.hidden)}else if(b?.classList.contains('pick')){box.classList.toggle('on');b.textContent=box.classList.contains('on')?'Done':'Select';show()}else if(b?.classList.contains('f')){mk='';$('#m'+id).value='';show()}else if(li&&!b&&box.classList.contains('on'))li.classList.toggle('sel')};
+ $('#q'+id).oninput=e=>{q=e.target.value.toLowerCase();show()};$('#m'+id).onchange=e=>{mk=e.target.value;show()};show()});
+}</script></body></html>
