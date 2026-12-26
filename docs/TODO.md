@@ -1456,3 +1456,14 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - The four live results give the same totals as the analysis: v1 −13,265, v2 −3,451, v3 −2,874, v4 −30,504 on 72 days. Page work 34 ms the first time, 7 ms after.
   - Checks: PHP 218 pass; Python 62 pass; journeys strategy_versions 25, retire 21, list 23, details 9, save_and_backtest 290, all pass; 360 / 390 / 1366 / 2560 light and dark.
   - T40 update = pull, migrate, npm build, view:clear, config:cache, restart public-lab + builder. No alerts or chart restart.
+- 2026-12-26 (T40 deploy thread) 6027890e deployed (one strategy, all its versions, mockup 128).
+  - Migration 2026_12_26_200000: parent links filled for 13 drafts (66←65, 68←66, 69←68 …).
+  - Pull, build, view:clear, config:cache; restarted public-lab and builder.
+  - The Sentinel changes only add day_moves and the "change" run kind; no trade moves. 75 Sentinel tests and 3410 PHP assertions pass.
+  - Live:
+    - The list shows NIFTY straddel as one row: "4 versions, newest tested today −₹2,874, version 3 loses least".
+    - ?draft=69 compares the versions on the same 72 days: v1 −13,265, v2 −3,451, v3 −2,874, v4 −30,504.
+    - "Measure each change" queued runs 66–70 (v4) and 71–73 (v3). Each ran in 3–15 s, and the numbers match the expected ones exactly.
+    - Calm and big-move days show. strategy-ir/changes is empty afterwards. No sideways scroll at 390 or 1366.
+  - Errors: one laravel.log "Vite manifest not found" at 20:03:57 IST, while npm build was replacing public/build; none after.
+  - Display oddity: the list of versions marks both v2 and v3 "loses least".
