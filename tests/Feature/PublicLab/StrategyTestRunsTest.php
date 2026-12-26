@@ -52,7 +52,7 @@ class StrategyTestRunsTest extends TestCase
         $d = $this->approved($owner);
 
         Livewire::actingAs($owner)->test(LabRequests::class, ['draftId' => $d->id])
-            ->assertSee('Test now')->assertSee('No official test yet')
+            ->assertSee('Test now')->assertSee('None yet.')
             ->call('testNow')->assertHasNoErrors()->assertSee('Test queued: Gold')
             ->call('testNow')->assertSee('has already run')
             ->set('testPeriod', '3m')->call('testNow')->assertSee('Test queued: Gold')
@@ -94,9 +94,9 @@ class StrategyTestRunsTest extends TestCase
         $this->assertNull($explore->fresh()->result['verdict'], 'an explore run never carries a verdict');
 
         $this->actingAs($owner)->get('/admin/system/lab-requests?draft='.$d->id)->assertOk()
-            ->assertSee('❌ Did not hold up')->assertSee('on 24 trades, −7.7 R after costs.', false)
-            ->assertSee('Sealed months: 4 trades, −4.0 R.', false)->assertSee('Silver: −0.5 R.', false)
-            ->assertSee('Test now, Gold, all data → −7.7 R on 24 trades')->assertSee('1 Jan–13 Oct')->assertSee('Each trade')->assertSee('Target')
+            ->assertSee('❌ Did not hold up')->assertSee('net after fees -7.7R')
+            ->assertSee('Last 2 months, kept unseen: 4 trades, −4.0 R.', false)->assertSee('Same rule on Silver: −0.5 R.', false)
+            ->assertSee('Backtest, Gold, all our data → −7.7 R on 24 trades')->assertSee('1 Jan–13 Oct')->assertSee('See all 24 trades')->assertSee('Target')
             ->assertSee('/system/strategy-builder/story/'.$d->version->id.'/1770885000000?market=', false)->assertSee('Approved version');
     }
 
@@ -130,7 +130,7 @@ class StrategyTestRunsTest extends TestCase
     {
         $owner = User::factory()->create(['is_super_admin' => true]);
         $d = $this->approved($owner);
-        $c = Livewire::actingAs($owner)->test(LabRequests::class, ['draftId' => $d->id])->assertSee('Run the official test (All our data) first.')
+        $c = Livewire::actingAs($owner)->test(LabRequests::class, ['draftId' => $d->id])->assertSee('Opens after the backtest on all our data.')
             ->call('paper', 'xau', true)->assertSee('Run the official test (All our data) on this market first.');
 
         $c->call('testNow');
@@ -140,7 +140,7 @@ class StrategyTestRunsTest extends TestCase
         $this->artisan('strategy:test-runs', ['action' => 'finish', 'id' => $run->id, 'arg' => $file])->assertSuccessful();
 
         $c->call('paper', 'xau', true)->assertHasNoErrors()->assertSee('Paper trading started on Gold.')
-            ->assertSee('Pause paper')->assertSee('Backtest vs paper');
+            ->assertSee('Pause')->assertSee('0 of 30 trades');
         $v = $d->version;
         \Illuminate\Support\Facades\Artisan::call('strategy:stages');
         $stages = json_decode(\Illuminate\Support\Facades\Artisan::output(), true);
@@ -150,9 +150,9 @@ class StrategyTestRunsTest extends TestCase
         File::put(\App\Domain\Strategy\Support\PaperRecord::dir().'/v'.$v->id.'__xau.json', json_encode(['since' => '2026-12-14T08:00:00Z',
             'summary' => ['trades' => 3, 'win_pct' => 66.7, 'net_r' => 1.5, 'avg_r' => 0.5]]));
         $this->actingAs($owner)->get('/admin/system/lab-requests?draft='.$d->id)->assertOk()
-            ->assertSee('Gold paper since 14 Dec')->assertSee('66.7 %')->assertSee('+1.5')->assertSee('Start paper trading, Gold');
+            ->assertSee('3 of 30 trades')->assertSee('67% won')->assertSee('+1.5 R')->assertSee('Start paper trading, Gold');
 
-        $c->call('paper', 'xau', false)->assertSee('Paper trading paused on Gold.')->assertSee('Restart paper trading');
+        $c->call('paper', 'xau', false)->assertSee('Paper trading paused on Gold.')->assertSee('Start again');
         $this->artisan('strategy:stages')->assertSuccessful()->expectsOutput('[]');
     }
 }

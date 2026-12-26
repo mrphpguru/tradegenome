@@ -1,0 +1,123 @@
+<?php
+
+namespace Tests\Feature\Admin;
+
+use App\Domain\PublicLab\Actions\DecideRuleDraft;
+use App\Domain\PublicLab\Models\LabRuleDraft;
+use App\Domain\PublicLab\Services\BuilderJobs;
+use App\Domain\Strategy\Actions\RecordTestRun;
+use App\Domain\Strategy\Models\StrategyTestRun;
+use App\Livewire\Admin\StrategyNumbers;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\File;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+/** The full numbers table on a strategy's screen (owner 26 Dec 2026), with the margin as the starting capital. */
+class StrategyNumbersTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const DAY = 86_400_000;
+
+    private User $owner;
+
+    private string $dir;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->dir = sys_get_temp_dir().'/tg-num-'.uniqid();
+        File::ensureDirectoryExists($this->dir);
+        $this->app->useStoragePath($this->dir);
+        $this->owner = User::factory()->create(['is_super_admin' => true]);
+    }
+
+    protected function tearDown(): void
+    {
+        File::deleteDirectory($this->dir);
+        parent::tearDown();
+    }
+
+    /** Four trades: +3,000, −1,000, −1,000, +500 after charges; the biggest margin 2,00,000. */
+    private function straddle(bool $margins = true): StrategyTestRun
+    {
+        $ir = json_decode(File::get(base_path('contracts/samples/strategy_ir_v2_straddle_920.json')), true);
+        $d = LabRuleDraft::create(['file_hash' => 'x', 'status' => 'pending', 'errors' => [], 'ir' => $ir]);
+        app(DecideRuleDraft::class)->approve($d, $this->owner);
+        $t0 = 1_766_000_000_000;
+        $list = [];
+        foreach ([[3000, 200000], [-1000, 190000], [-1000, 180000], [500, 150000]] as $i => [$net, $m]) {
+            $list[] = ['entry_ms' => $t0 + $i * self::DAY, 'conf_ms' => $t0 + $i * self::DAY, 'side' => 'long', 'status' => $net > 0 ? 'win' : 'loss', 'net_inr' => $net,
+                'charges_inr' => 100, 'legs' => [['side' => 'sell', 'kind' => 'CE', 'entry' => 100, 'n' => 1]]] + ($margins ? ['margin_inr' => $m] : []);
+        }
+        $run = StrategyTestRun::create(['strategy_version_id' => $d->fresh()->strategy_version_id, 'market' => 'nifty', 'period' => 'all', 'kind' => 'official', 'status' => 'queued']);
+        app(RecordTestRun::class)->finish($run, ['trades' => 4, 'net_r' => null, 'win_pct' => 50, 'from_ms' => $t0, 'to_ms' => $t0 + 365 * self::DAY, 'trade_list' => $list,
+            'money' => ['trades' => 4, 'wins' => 2, 'net_inr' => 1500, 'charges_inr' => 400]]);
+
+        return $run->fresh();
+    }
+
+    public function test_the_largest_margin_is_the_starting_capital_and_every_number_follows(): void
+    {
+        $run = $this->straddle();
+        Livewire::actingAs($this->owner)->test(StrategyNumbers::class, ['run' => $run->id])
+            ->assertViewHas('n', function (array $n) {
+                $this->assertSame([200000.0, 201500.0, 2, 2, 2], [$n['start'], $n['final'], $n['wins'], $n['losses'], $n['losing_run']]);
+                $this->assertEqualsWithDelta(0.75, $n['return_pct'], 1e-9);
+                $this->assertEqualsWithDelta(0.75, $n['yearly_pct'], 1e-9);
+                $this->assertEqualsWithDelta(-2000, $n['fall'], 1e-9);
+                $this->assertEqualsWithDelta(-100 * 2000 / 203000, $n['fall_pct'], 1e-9);
+                $this->assertEqualsWithDelta(0.75 / (100 * 2000 / 203000), $n['return_to_fall'], 1e-9);
+                $this->assertEqualsWithDelta(1.75, $n['profit_factor'], 1e-9);
+
+                return $n['per_trade'] === 375.0 && $n['avg_win'] === 1750.0 && $n['avg_loss'] === -1000.0 && $n['costs'] === 400.0;
+            })
+            ->assertSee('₹2,00,000')->assertSee('+0.8%')->assertSee('our estimate at today')
+            ->set('capital', '4,00,000')->assertViewHas('n', fn ($n) => $n['start'] === 400000.0)->assertDontSee('more than this amount')
+            ->set('capital', '1,00,000')->assertSee('One trade needed ₹2,00,000 of margin, more than this amount.')
+            ->call('useMargin')->assertViewHas('n', fn ($n) => $n['start'] === 200000.0);
+    }
+
+    public function test_an_older_test_asks_sentinel_for_the_margins_once_and_shows_rupees_meanwhile(): void
+    {
+        $jobs = new class extends BuilderJobs
+        {
+            public array $asked = [];
+
+            public ?array $answer = null;
+
+            public function margins(int $run, array $legs, string $underlying, int $user): ?array
+            {
+                $this->asked[] = [count($legs), $underlying, array_keys($legs[0][0])];
+
+                return ['job' => 'j1'];
+            }
+
+            public function result(string $id): ?array
+            {
+                return $this->answer;
+            }
+        };
+        $this->app->instance(BuilderJobs::class, $jobs);
+        $run = $this->straddle(false);
+        $c = Livewire::actingAs($this->owner)->test(StrategyNumbers::class, ['run' => $run->id])->assertSee('Working out the margin…')->assertSee('+₹1,750')->assertDontSee('Final capital')
+            ->call('tick')->assertSee('Working out the margin…');
+        $jobs->answer = ['ok' => true, 'margins' => [null, 220304.4, 210000]];
+        $c->call('tick')->assertSee('Final capital')->assertSee('₹2,20,304')->assertDontSee('Working out');
+        $this->assertSame([[4, 'nifty', ['side', 'kind', 'entry']]], $jobs->asked);
+        $jobs->answer = ['ok' => false, 'why' => 'x'];
+        Livewire::actingAs($this->owner)->test(StrategyNumbers::class, ['run' => $run->id])->call('tick')->assertSee('Type an amount to see the return');
+    }
+
+    public function test_the_strategy_screen_opens_the_trades_from_its_counts_and_folds_the_rule(): void
+    {
+        $run = $this->straddle();
+        $d = LabRuleDraft::first();
+        $this->actingAs($this->owner)->get('/admin/system/lab-requests?draft='.$d->id)->assertOk()
+            ->assertSee('See all 4 trades')->assertSee('See the 2 winning trades')->assertSee('See the 2 losing trades')
+            ->assertSee("only: 'loss'")->assertSee('$el.parentElement.clientWidth', false)->assertDontSee('CoinDCX');
+        $this->actingAs(User::factory()->create())->get('/admin/system/lab-requests?draft='.$d->id)->assertForbidden();
+    }
+}

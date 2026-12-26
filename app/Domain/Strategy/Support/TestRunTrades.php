@@ -24,8 +24,8 @@ final class TestRunTrades
         return storage_path('bot-sentinel/strategy-test-runs/run-'.$runId.'.json');
     }
 
-    /** @return list<array{when: string, side: string, entry: mixed, stop: mixed, exit: mixed, ended: string, r: ?float, inr: ?float, story: ?string}> */
-    public static function rows(StrategyTestRun $run): array
+    /** The trades as stored, oldest first. */
+    public static function raw(StrategyTestRun $run): array
     {
         $list = $run->result['trade_list'] ?? null;
         if (! is_array($list) && $run->status === TestRunStatus::Done) {
@@ -33,11 +33,17 @@ final class TestRunTrades
             $list = is_file($file) ? (json_decode((string) file_get_contents($file), true)['trade_list'] ?? null) : null;
         }
 
-        $what = self::positionName($run);
-
         return collect(is_array($list) ? $list : [])
             ->filter(fn ($t) => is_array($t) && isset($t['entry_ms']) && (isset($t['r']) || isset($t['net_inr'])))
-            ->sortBy('entry_ms')->values()->map(function ($t) use ($run, $what) {
+            ->sortBy('entry_ms')->values()->all();
+    }
+
+    /** @return list<array{when: string, side: string, entry: mixed, stop: mixed, exit: mixed, ended: string, r: ?float, inr: ?float, story: ?string}> */
+    public static function rows(StrategyTestRun $run): array
+    {
+        $what = self::positionName($run);
+
+        return collect(self::raw($run))->map(function ($t) use ($run, $what) {
                 $kind = (string) ($t['position_exit'] ?? $t['exit_kind'] ?? '');
 
                 return [
@@ -53,6 +59,8 @@ final class TestRunTrades
                     'net_pts' => $t['net_pts'] ?? null,
                     'ses' => $t['ses'] ?? null,
                     'inr' => isset($t['net_inr']) ? (float) $t['net_inr'] : null,
+                    'charges' => isset($t['charges_inr']) ? (float) $t['charges_inr'] : null,
+                    'margin' => isset($t['margin_inr']) ? (float) $t['margin_inr'] : null,
                     'gap' => isset($t['check_gap_min']) ? (int) $t['check_gap_min'] : null,
                     // made by Sentinel's builder job, not a chart viewer (speed rule; owner 24 Dec 2026)
                     'story' => isset($t['conf_ms']) ? ['path' => route('system.builder-story', ['version' => $run->strategy_version_id,

@@ -203,7 +203,7 @@ class LabRuleDraftsTest extends TestCase
         $d = LabRuleDraft::first();
 
         $this->actingAs($owner)->get('/admin/system/lab-requests?draft='.$d->id)->assertOk()
-            ->assertSee('Request #12')->assertSee('Waiting for your OK')
+            ->assertSee('request #12')->assertSee('Waiting for your OK')
             ->assertSee('Trade the London open in the Asia trend after a pullback.')
             ->assertSee('Pullback in 07:00–08:00 London')->assertSee("AI's choice", false)->assertSee('▶ 6:12')
             ->assertSee('✓ Approve');
@@ -242,7 +242,7 @@ class LabRuleDraftsTest extends TestCase
         $d = LabRuleDraft::first();
         $this->assertStringContainsString('"ir"', $d->raw);
         $this->actingAs($owner)->get('/admin/system/lab-requests?draft='.$d->id)->assertOk()
-            ->assertSee("Show the AI's reply as it came back", false)->assertSee('{"ir": "<x>"}');
+            ->assertSee("The AI's reply as it came back", false)->assertSee('{"ir": "<x>"}');
     }
 
     public function test_a_draft_marked_not_testable_can_be_reopened_and_approved(): void

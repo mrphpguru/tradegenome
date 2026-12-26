@@ -33,6 +33,29 @@ class BuilderJobs
         return $this->push(['kind' => 'legs', 'user' => $user, 'ir' => $ir]);
     }
 
+    /**
+     * The ₹ each trade of a finished option test needed at its entry (THE margin library, options/margin.py): ['margins' =>
+     * list] when kept, else ['job' => id] to poll with result(), or null when Redis can't be reached.
+     *
+     * @param  list<array>  $legs  one entry per trade: its legs as the test stored them
+     * @return array{margins?: list<?float>, job?: string}|null
+     */
+    public function margins(int $run, array $legs, string $underlying, int $user): ?array
+    {
+        $key = 'builder:margins:'.$run.':'.md5((string) json_encode([$legs, file_get_contents(base_path('config/margin_rules.json'))]));
+        try {
+            $hit = json_decode((string) Redis::get($key), true);
+        } catch (Throwable) {
+            return null;
+        }
+        if (is_array($hit['margins'] ?? null)) {
+            return ['margins' => $hit['margins']];
+        }
+        $id = $this->push(['kind' => 'margins', 'user' => $user, 'underlying' => $underlying, 'trades' => $legs, 'keep' => $key]);
+
+        return $id === null ? null : ['job' => $id];
+    }
+
     /** Test a draft's reading set again (the factory, SB-4 P3); the verdict lands on the draft. */
     public function factory(int $draftId, int $user): ?string
     {

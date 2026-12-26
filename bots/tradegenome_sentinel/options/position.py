@@ -422,6 +422,7 @@ def explore(ir: dict, lo: int, hi: int, minutes_of=None, chain=None, broker: str
     """Test now for a rule with option legs (multi-leg plan M3): the chart finds the moments over [lo, hi), the legs are
     priced on the stored chain, money in rupees after charges. No verdict: the R bench's random control and sealed
     months do not apply to rupee results yet (the owner decides a verdict rule for option legs)."""
+    from bots.tradegenome_sentinel.options import margin
     from bots.tradegenome_sentinel.strategies import bench, ir_eval
     mk = ir_eval.market_of(ir)
     mins = (minutes_of or bench.load_minutes)(mk, lo - 6 * 86_400_000, hi)
@@ -439,5 +440,6 @@ def explore(ir: dict, lo: int, hi: int, minutes_of=None, chain=None, broker: str
                             "net_inr": x["position"].get("net_inr"), "charges_inr": x["position"].get("charges_inr"),
                             "position_exit": x["position"].get("exit_kind"), "legs": x["position"].get("legs"),
                             "check_gap_min": x["position"].get("check_gap_min"),
+                            "margin_inr": margin.at_entry(x["position"].get("legs") or [], (ir.get("position") or {}).get("underlying") or ""),
                             "why": x["position"].get("why") or None} for x in priced],
             "priced_trades": len(done)}

@@ -92,6 +92,21 @@ def estimate(legs: list[dict], spot: float, underlying: str) -> dict | None:
                    rates_as_of=rules()["rates"]["as_of"])
 
 
+def at_entry(legs: list[dict], underlying: str) -> float | None:
+    """The money a tested trade's position needed at its entry, by today's rates (our estimate; a broker has no past).
+    legs as options/position.run leaves them: entry, entry_ms, iv, expiry, atm_ref."""
+    from bots.tradegenome_sentinel.options import history
+    und = catalog.underlying(underlying)
+    refs = [float(lg["entry"] if lg["kind"] == "FUT" else lg.get("atm_ref") or 0) for lg in legs or []]
+    spot = next((lg["entry"] for lg in legs or [] if lg["kind"] == "FUT"), None) or next((x for x in refs if x), None)
+    if und is None or not spot:
+        return None
+    dated = [{**lg, "strike": lg.get("strike") or 0.0, "iv": lg.get("iv") or 0.0, "days": max(
+        history.expiry_ms(date.fromisoformat(lg["expiry"]), und.get("venue", "nse")) - int(lg["entry_ms"]), 0) / 86_400_000} for lg in legs]
+    got = estimate(dated, float(spot), underlying)
+    return got and got["needed_inr"]
+
+
 # ---- the broker's calculator -------------------------------------------------------------------------------------------
 
 def orders(conn, legs: list[dict], und: dict) -> list[dict] | None:

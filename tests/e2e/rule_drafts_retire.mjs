@@ -73,7 +73,7 @@ check(php("Artisan::call('strategy:stages'); echo trim(Artisan::output());") ===
 
 await page.goto(`${url}?q=order+block`);
 await page.click('a:has-text("Order block bounce")');
-await see("Result after costs");
+await see("Backtest, after costs");
 await dots("this strategy");
 await item("Delete…");
 check(await see("Your real trades stay") && await see("1 trade in your journal"), "delete from its own screen says the real trade stays");

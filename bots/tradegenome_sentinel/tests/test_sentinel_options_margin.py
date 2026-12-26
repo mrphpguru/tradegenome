@@ -155,3 +155,20 @@ def test_php_crypto_margin_matches_python():
             "App\\Domain\\StrategyCompiler\\Blocks\\PerpRules::marginOf($c[0], $c[1]), json_decode($argv[1], true)));")
     got = json.loads(subprocess.run(["php", "-r", code, json.dumps(cases)], cwd=REPO, capture_output=True, text=True, check=True).stdout)
     assert got == pytest.approx([perp_rules.margin_of(*c) for c in cases])
+
+
+def test_a_tested_trade_carries_the_margin_it_needed_and_an_old_test_gets_the_same_from_the_builder_job():
+    from bots.tradegenome_sentinel.options import position
+    from bots.tradegenome_sentinel.publiclab import builder
+    from bots.tradegenome_sentinel.tests.test_sentinel_options_position import Fake, chart_trade, ms, straddle
+    p = position.run(straddle(), chart_trade(ms(9, 20), ms(15, 15)), Fake(lambda t: 25500.0))
+    need = margin.at_entry(p["legs"], "nifty")
+    assert 200_000 < need < 250_000
+    assert margin.at_entry([], "nifty") is None and margin.at_entry(p["legs"], "nope") is None
+
+    class R(dict):
+        def set(self, k, v, ex=None):
+            self[k] = json.loads(v)
+    r = R()
+    builder.handle(r, "p-", {"id": "a", "kind": "margins", "underlying": "nifty", "trades": [p["legs"], []], "keep": "builder:margins:1:x"})
+    assert r["p-builder:margins:1:x"] == r["p-builder:result:a"] == {"ok": True, "margins": [need, None]}

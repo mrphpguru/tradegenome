@@ -170,6 +170,7 @@ def preview(ir: dict, now_ms: int | None = None, minutes_of=None, chain=None) ->
     return out
 
 
+MARGINS_KEEP_S = 30 * 86_400
 STORY = "builder:story:"
 STORY_KEEP_S = 86_400
 STORY_MAX_DAYS = 45  # a story reads at most this far past its signal (an options trade held to a far expiry)
@@ -437,6 +438,16 @@ def handle(r, pfx: str, j: dict) -> None:
         from bots.tradegenome_sentinel.publiclab import factory
         factory.start(int(j.get("draft_id") or 0))
         answer(r, pfx, jid, {"ok": True, "status": "testing"})
+        return
+    if j.get("kind") == "margins":  # a test made before trades carried their margin: each trade's legs → ₹ needed (options/margin.py)
+        from bots.tradegenome_sentinel.options import margin
+        try:
+            body = {"ok": True, "margins": [margin.at_entry(x or [], str(j.get("underlying") or "")) for x in j.get("trades") or []]}
+            if j.get("keep"):
+                r.set(pfx + str(j["keep"]), json.dumps(body), ex=MARGINS_KEEP_S)
+        except Exception as e:  # noqa: BLE001 - the page says why, the job goes on
+            body = {"ok": False, "why": f"{type(e).__name__}: {e}"[:300]}
+        answer(r, pfx, jid, body)
         return
     t0 = time.time()
     if j.get("kind") == "story":

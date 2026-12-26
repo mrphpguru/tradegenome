@@ -43,4 +43,13 @@ $make('Opening range break', 'xau', false, ['source_url' => 'https://youtu.be/ci
     'choices' => [['at' => 'target.params.r', 'question' => 'Target: the video says "at least 1R"', 'options' => [1, 1.5, 2], 'mark' => '9:02']]]);
 $make('Traffic light, first reading', 'nifty', false, ['status' => 'rejected']);
 App\Domain\PublicLab\Models\LabTestRequest::unguarded(fn () => App\Domain\PublicLab\Models\LabTestRequest::create(['url' => 'https://youtu.be/ci24AdpcRaA', 'visitor' => str_repeat('a', 64), 'status' => 'queued', 'votes' => 3]));
+if (getenv('TG_E2E_STRADDLE')) {  // the strategy's screen with every number: an option rule with its trades and margins
+    $legs = json_decode(file_get_contents(base_path('contracts/samples/strategy_ir_v2_straddle_920.json')), true);
+    $s = $make('NIFTY short straddle at 09:20', 'nifty', true, ['ir' => ['name' => 'NIFTY short straddle at 09:20'] + $legs, 'model' => 'builder', 'summary' => null]);
+    $list = array_map(fn ($i) => ['entry_ms' => $at = 1781668200000 + $i * 86400000, 'conf_ms' => $at, 'exit_ms' => $at + 21000000, 'side' => 'long', 'entry' => 25000 + $i, 'exit' => 25010 + $i,
+        'net_inr' => $n = $i % 7 < 4 ? 900 + 13 * $i : -1600 - 17 * $i, 'charges_inr' => 126.7, 'position_exit' => $n > 0 ? 'time' : 'loss_inr', 'status' => $n > 0 ? 'win' : 'loss', 'legs' => [], 'margin_inr' => 214000 + 90 * $i], range(0, 76));
+    $net = array_sum(array_column($list, 'net_inr'));
+    $run($s, ['trades' => 77, 'net_r' => null, 'win_pct' => 57.1, 'from_ms' => 1781634600000, 'to_ms' => 1792780200000, 'trade_list' => $list,
+        'money' => ['trades' => 77, 'wins' => count(array_filter($list, fn ($t) => $t['net_inr'] > 0)), 'net_inr' => $net, 'charges_inr' => 9756]]);
+}
 echo LabRuleDraft::count();

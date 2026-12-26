@@ -149,7 +149,7 @@ class RuleDraftListTest extends TestCase
         $this->test($d, ['trades' => 24, 'net_r' => -7.7, 'win_pct' => 37.5]);
         $this->draft('Other rule');
         $this->actingAs($this->owner)->get('/admin/system/lab-requests?draft='.$d->id.'&status=done&q=rule')->assertOk()
-            ->assertSee('All strategies')->assertSee('lab-requests?status=done&amp;q=rule', false)->assertSee('Result after costs')->assertSee('Start paper')
+            ->assertSee('← Ideas and rule drafts')->assertSee('lab-requests?status=done&amp;q=rule', false)->assertSee('Backtest, after costs')->assertSee('Start paper')
             ->assertDontSee('Other rule');
         $this->get('/admin/system/lab-requests?draft=999')->assertOk()->assertSee('Other rule');
     }

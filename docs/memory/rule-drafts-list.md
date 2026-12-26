@@ -16,3 +16,5 @@ compared: "Best result first" sorts each unit by itself, winners first. Browser 
 **Details page (26 Dec):** owner found its space badly used on his phone. Rules for it: the result and next step on the first phone screen, no box inside a box, nothing cut off, say each thing once. Mockup 125.
 
 **Margin (26 Dec):** owner wants the minimum margin worked out for any strategy, and it answers "which capital" for the return % rows. Plan and real figures are in `docs/TODO.md` (26 Dec 13:36 IST): Fyers' basket calculator first, Angel One spare, one shared margin library, never a private copy. A broker returns today's margin only, so say so beside an old test.
+
+**Details page built (26 Dec, owner "Yes do"):** `partials/rule-draft` + `StrategyNumbers`. Numbers only from `BacktestNumbers` (`of` = crypto with a trade size, `ofResults` = option rules in Rs, or R with no % rows). Calmar = return a year / max drawdown.
