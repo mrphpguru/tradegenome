@@ -238,6 +238,12 @@ final class RuleChanges
         return $names[$i] !== null && count(array_keys($names, $names[$i], true)) === 1 ? $names[$i] : 'Leg '.($i + 1);
     }
 
+    /** The rule in one written form: every leg carries its own exit rule (Python publiclab/search.normal keeps it). */
+    public static function normal(array $ir): array
+    {
+        return self::whole(self::canon($ir));
+    }
+
     /** One form for one meaning: each leg carries its own rule, and "the rule's own candles" is a sign, not a copy of tf. */
     private static function canon(array $ir): array
     {

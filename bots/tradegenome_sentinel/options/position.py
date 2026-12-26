@@ -515,13 +515,14 @@ def summary(priced: list[dict]) -> dict:
             "no_price": sum(x["position"].get("status") == "no_price" for x in priced)}
 
 
-def chain_for(ir: dict, conn=None):
-    """The stored chain a v2 rule's legs are priced on (its underlying's chain, its price mode)."""
+def chain_for(ir: dict, conn=None, kind=history.Chain):
+    """The stored chain a v2 rule's legs are priced on (its underlying's chain, its price mode). kind: how it is read
+    (history.SharedDays for many rules on the same days)."""
     pos = ir.get("position") or {}
     und = catalog.underlying(pos.get("underlying") or "")
     if und is None:
         raise ValueError(f"unknown underlying {pos.get('underlying')!r}")
-    return history.Chain(conn or history.connect(), und["chain"], pos.get("prices") or "intraday")
+    return kind(conn or history.connect(), und["chain"], pos.get("prices") or "intraday")
 
 
 TRADE_KEYS = ("entry_ms", "exit_ms", "conf_ms", "side", "entry", "exit", "exit_kind", "status")

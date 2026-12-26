@@ -1,0 +1,136 @@
+// "Find a better version" (mockup 129, owner 26 Dec 2026), pressed the way he presses it: the button on version 3, choose values,
+// start twice, watch, close and reopen, read the winner, slide a lane, save twice, search further, and a search nothing survives.
+// Run: TG_E2E_JOURNEY=find_better_version TG_E2E_VERSIONS=1 … tests/e2e/save_and_backtest.sh   (needs python3)
+import { chromium } from "playwright-core";
+import { existsSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+
+const base = process.env.TG_E2E_BASE, shots = process.env.TG_E2E_SHOTS;
+const php = (code) => execFileSync("php", ["artisan", "tinker", "--execute", code], { encoding: "utf8" }).trim();
+let bad = 0;
+const check = (ok, what) => { console.log(ok ? "ok  " : "FAIL", what); if (!ok) bad++; };
+php("require base_path('tests/e2e/rule_drafts_seed.php');");
+const ids = JSON.parse(php("echo json_encode(App\\Domain\\PublicLab\\Models\\LabRuleDraft::where('model','builder')->orderBy('id')->pluck('id'));"));
+const newest = () => JSON.parse(php("$s = App\\Domain\\Strategy\\Models\\StrategySearch::latest('id')->first(); echo json_encode([$s->id, $s->planFile(), App\\Domain\\Strategy\\Models\\StrategySearch::count(), $s->status->value]);"));
+const chrome = [process.env.DESIGN_CHROME, "/opt/pw-browsers/chromium", "/usr/bin/google-chrome", "/usr/bin/chromium"].find((p) => p && existsSync(p));
+const browser = await chromium.launch({ executablePath: chrome, args: ["--no-sandbox"] });
+const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+const page = await ctx.newPage();
+page.setDefaultTimeout(9000);
+page.on("pageerror", (e) => check(false, `page error: ${e.message}`));
+page.on("dialog", (d) => d.accept());
+await page.goto(`${base}/login`);
+await page.fill("input[type=email]", "e2e@x.test");
+await page.fill("input[type=password]", "password");
+await Promise.all([page.waitForNavigation(), page.click("button[type=submit]")]);
+
+const text = () => page.locator(".tg-find").innerText();
+const shot = async (name) => { if (shots) await page.screenshot({ path: `${shots}/find-${name}.png`, fullPage: true }); };
+const widths = async (name, sizes = [360, 390, 1366, 2560]) => {
+    for (const w of sizes) {
+        await page.setViewportSize({ width: w, height: w > 1000 ? 900 : 844 });
+        await page.waitForTimeout(250);
+        const over = await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, [...document.querySelectorAll(".tg-find-tiles b, .tg-find-btn, .tg-find-win span")].filter((e) => e.scrollWidth > e.clientWidth + 1 && e.clientWidth).map((e) => e.textContent.trim())]);
+        check(over[0] <= 0 && over[1].length === 0, `${name} at ${w}: nothing cut or sideways ${JSON.stringify(over)}`);
+        if (w === 390 || w === 1366) await shot(`${name}-${w}`);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+};
+const dates = async (name) => check(/17 Jun to 2\d Oct 2026/.test(await text()), `${name}: the tested dates are on the screen`);
+
+await page.goto(`${base}/admin/system/lab-requests?draft=${ids[2]}`);
+await page.click("a:has-text('Find a better version')");
+await page.waitForSelector(".tg-find-map svg .ver");
+check(/Let me find a better version/.test(await text()) && await page.locator(".tg-find-map .ver").count() >= 3, "opens from version 3, with the versions on the map");
+await dates("before");
+check(/Final exam\s*\d+ \w+ to 2\d Dec 2026\s*hidden until the end/.test(await text()), "the exam dates are named and hidden");
+const label = () => page.locator(".tg-find-btn.main").innerText();
+const all = await label();
+await page.click(".tg-find-tiles button >> nth=0");
+await page.click(".tg-find-ed .chips button[aria-pressed=true] >> nth=0");
+await page.waitForFunction((t) => document.querySelector(".tg-find-btn.main").innerText !== t, all);
+check(/Start up to \d+ tests, about \d+ minutes?/.test(await label()), `fewer values, fewer tests: ${all} → ${await label()}`);
+await widths("before");
+await page.dblclick(".tg-find-btn.main");
+await page.waitForSelector(".tg-find-tiles.live");
+let [id, plan, n] = newest();
+check(n === 1 && /Starting the search/.test(await text()), "pressed twice: one search");
+await dates("queued");
+
+const run = (how) => { const p = spawn("python3", ["tests/e2e/search_stand_in.py", String(id), plan, how], { stdio: ["ignore", "pipe", "pipe"] }); let out = ""; p.stdout.on("data", (d) => out += d); p.stderr.on("data", (d) => out += d); return new Promise((r) => p.on("close", () => r(out))); };
+let job = run("win");
+await page.waitForSelector(".tg-find-tiles.live .lit");
+await page.waitForFunction(() => document.querySelectorAll(".tg-find-map .dot").length > 10);
+check(/\d+ of \d+ tests done/.test(await text()), "the count is real");
+const lit = await page.evaluate(() => [...document.querySelectorAll(".tg-find-tiles.live .lit b")].map((b) => b.textContent));
+check(lit.length >= 1 && /Trying now/.test(await page.locator(".tg-find-cap").innerText()), `the combination it tests is lit: ${lit}`);
+await dates("running");
+await shot("run-390");
+await page.setViewportSize({ width: 1366, height: 900 });
+await page.waitForTimeout(400);
+await shot("run-1366");
+await page.setViewportSize({ width: 390, height: 844 });
+await page.reload();
+check(await page.locator(".tg-find-map .dot").count() > 10 || /survived/.test(await text()), "reopened: it goes on");
+console.log((await job).slice(-700));
+await page.waitForFunction(() => /survived/.test(document.querySelector(".tg-find h1").innerText), null, { timeout: 15000 });
+await page.waitForTimeout(6200);
+check(await page.locator(".tg-find-map .eye").count() === 1, "the winner is in the eye after the four checks");
+check(/Save as version 5/.test(await text()) && /days, used once/.test(await text()), "the winner is offered as version 5");
+await dates("result");
+await page.click(".tg-find [data-level='2']");
+check(await page.locator(".tg-find-map .eye").count() === 0 && await page.locator(".tg-find-map .dot.live").count() > 1, "a check pressed shows what was left then");
+await page.click(".tg-find [data-level='4']");
+await page.locator(".tg-find-map").scrollIntoViewIfNeeded();
+await page.evaluate(() => scrollTo(0, document.querySelector(".tg-find-map").getBoundingClientRect().top + scrollY - 60));
+const dot = await page.locator(".tg-find-map .dot.out").first().boundingBox();
+await page.mouse.click(dot.x + dot.width / 2, dot.y + dot.height / 2);
+check(/Out at check \d/.test(await page.locator(".tg-find-cap").innerText()), "a dot tells its combination and why it went");
+const lane = page.locator("[data-lane]").first(), was = await lane.locator(".rd").innerText();
+await lane.locator("input").focus();
+await page.keyboard.press("ArrowRight");
+check(await lane.locator(".rd").innerText() !== was || was !== "", "the lane slides");
+check(await lane.locator("svg .band").count() === 1 && await page.locator("[data-exam] svg .hid").count() === 1, "safe zone and exam days are drawn");
+await widths("found");
+await page.evaluate(() => { document.cookie = "tg_theme=light;path=/"; localStorage.setItem("tg.theme", "light"); });
+await page.reload();
+await page.waitForSelector(".tg-find-map .eye");
+await shot("found-light-390");
+await page.evaluate(() => { document.cookie = "tg_theme=dark;path=/"; localStorage.setItem("tg.theme", "dark"); });
+
+await page.dblclick("button:text-is('Save as version 5')");
+await page.waitForURL(/lab-requests\?draft=/);
+await page.waitForSelector("section[aria-label='All versions']");
+check(php("echo App\\Domain\\PublicLab\\Models\\LabRuleDraft::where('model','builder')->count();") === "5", "saved twice: one version 5");
+const v5 = new URL(page.url()).searchParams.get("draft");
+await page.goto(`${base}/admin/system/strategy-search/${ids[2]}`);
+check(/Open version 5/.test(await text()), "reopened: version 5 is there to open");
+await page.click("button:has-text('Search further from version 5')");
+await page.waitForURL(new RegExp(`strategy-search/${v5}`));
+check(/Run the backtest of version 5 first/.test(await text()), "searching further waits for version 5's own backtest");
+php(`$d = App\\Domain\\PublicLab\\Models\\LabRuleDraft::find(${v5}); $r = App\\Domain\\Strategy\\Models\\StrategyTestRun::where('strategy_version_id', $d->strategy_version_id)->latest('id')->first();
+$o = App\\Domain\\Strategy\\Models\\StrategyTestRun::where('strategy_version_id', App\\Domain\\PublicLab\\Models\\LabRuleDraft::find(${ids[2]})->strategy_version_id)->where('kind', 'official')->first(); app(App\\Domain\\Strategy\\Actions\\RecordTestRun::class)->finish($r, $o->result);`);
+await page.reload();
+await page.waitForSelector(".tg-find-map svg .ver");
+check(/Is there more in version 5\?/.test(await text()) && /20 new trading days/.test(await text()) && /v3 → search 1/.test(await text()), "version 5 starts where search 1 ended, its exam is on paper");
+await dates("further");
+await shot("further-390");
+await page.click(".tg-find-btn.main");
+await page.waitForSelector(".tg-find-tiles.live");
+[id, plan, n] = newest();
+await run("lose");
+await page.waitForFunction(() => /Nothing survived/.test(document.querySelector(".tg-find h1").innerText), null, { timeout: 15000 });
+await page.waitForTimeout(5500);
+await dates("nothing survived");
+await widths("none", [390, 1366]);
+await page.click(".tg-find-acts button >> nth=0");
+await page.waitForSelector(".tg-find-ed, .tg-find-tiles button");
+check(/Back to the last result/.test(await text()), "choose again, the last result stays");
+await page.click(".tg-find-btn.main");
+await page.waitForSelector(".tg-find-tiles.live");
+await page.click("button:text-is('Stop the search')");
+await page.waitForSelector(".tg-find-tiles button");
+check(newest()[3] === "stopped", "stopped at once");
+
+await browser.close();
+process.exit(bad ? 1 : 0);

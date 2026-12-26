@@ -47,6 +47,8 @@ def run() -> None:
             from bots.tradegenome_sentinel.publiclab import testruns
             for rid in testruns.tick():
                 print(time.strftime("%H:%M:%S"), f"test run {rid} started", flush=True)
+            for sid in testruns.tick_searches():
+                print(time.strftime("%H:%M:%S"), f"search {sid} started", flush=True)
         except Exception as e:  # noqa: BLE001 - the publisher goes on
             print(f"test runs: {type(e).__name__}: {e}"[:300], file=sys.stderr, flush=True)
         if time.time() - last_check < EVERY_S:
@@ -119,6 +121,19 @@ def main(argv: list[str]) -> int:
     if argv[:1] == ["testrun"] and len(argv) > 1:  # one owner-queued test (the job starts this process)
         from bots.tradegenome_sentinel.publiclab import testruns
         print(json.dumps(testruns.child(json.loads(argv[1]), cap=testruns.cap_memory), ensure_ascii=False, default=str))
+        return 0
+    if argv[:1] == ["search"] and len(argv) > 1:  # one "Find a better version" (the job starts this process)
+        from bots.tradegenome_sentinel.publiclab import search, testruns
+        print(json.dumps(search.child(json.loads(argv[1]), cap=lambda: testruns.cap_memory(search.MAX_MEMORY_MB)), ensure_ascii=False, default=str))
+        return 0
+    if argv[:1] == ["search-trial"] and len(argv) > 1:  # a plan of `strategy:searches plan`: speed and memory on real prices, nothing recorded
+        import resource
+        from pathlib import Path
+        from bots.tradegenome_sentinel.publiclab import search, testruns
+        testruns.cap_memory(search.MAX_MEMORY_MB)
+        r = search.result_of({**json.loads(Path(argv[1]).read_text(encoding="utf-8")), "exam": None})
+        print(json.dumps({k: r[k] for k in ("base", "rounds", "winner", "mixed", "flat", "seconds")} | {"tests": len(r["tests"]), "days": len(r["days"]["used"]), "first": r["days"]["from"],
+              "last": r["days"]["to"], "best": r["tests"][r["best"]], "peak_mb": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024}, ensure_ascii=False))
         return 0
     if argv[:1] == ["queue"]:
         from bots.tradegenome_sentinel.publiclab import queue

@@ -72,6 +72,8 @@ def _f(v) -> float | None:
 class Chain:
     """The stored chain of one underlying (its `chain` name in config/option_underlyings.json)."""
 
+    KEEP_EXPIRY_DAYS = 64
+
     def __init__(self, conn, underlying: str, mode: str = "intraday"):
         if mode not in ("intraday", "daily_close"):
             raise ValueError(f"unknown price mode {mode!r}")
@@ -93,7 +95,7 @@ class Chain:
                 c.execute("SELECT DISTINCT expiry_date FROM option_chain_captures WHERE underlying=%s AND captured_at >= %s "
                           "AND captured_at < %s AND expiry_date >= %s ORDER BY expiry_date", (self.u, lo, hi, day))
                 self._exp[day] = [r[0] if isinstance(r[0], date) else date.fromisoformat(str(r[0])[:10]) for r in c.fetchall()]
-            while len(self._exp) > 64:
+            while len(self._exp) > self.KEEP_EXPIRY_DAYS:
                 self._exp.popitem(last=False)
         return self._exp[day]
 
@@ -227,6 +229,83 @@ class Chain:
                 d += timedelta(days=1)
             return out
         return [ms for _, ms in self._captures(expiry, lo_ms, hi_ms)]
+
+
+class SharedDays(Chain):
+    """The same chain for many rules priced on the same days (publiclab/search.py, 26 Dec 2026): the strikes one rule
+    follows are read once per day and kept for the next rule, instead of once per trade. Same answers as Chain. Walk
+    the days in order; the last KEEP_DAYS expiry days stay in memory, with only the strikes that were asked for."""
+
+    KEEP_EXPIRY_DAYS = 512
+
+    def __init__(self, conn, underlying: str, mode: str = "intraday"):
+        super().__init__(conn, underlying, mode)
+        self._held: OrderedDict[tuple, tuple[dict[int, Snap], set[float]]] = OrderedDict()
+        self._futs: OrderedDict[date, tuple[list[int], list[float]]] = OrderedDict()
+        self._open: list[dict[int, Snap]] = []
+
+    def unfocus(self) -> None:
+        self._open = []
+
+    def focus(self, expiry: date, strikes, lo_ms: int, hi_ms: int, add: bool = False) -> None:
+        if self.mode != "intraday":
+            return
+        ks = {float(k) for k in strikes if k is not None}
+        days, d, last = [], ist_day(lo_ms - STALE_MS), ist_day(hi_ms)
+        while d <= last:
+            days.append(self._hold(expiry, d, ks))
+            d += timedelta(days=1)
+        self._open = self._open + days if add else days
+
+    def _hold(self, expiry: date, day: date, ks: set[float]) -> dict[int, Snap]:
+        k = (expiry, day)
+        if k not in self._held:
+            mss, ids = self._day(expiry, day)
+            snaps = {cid: Snap(ms=ms, source="intraday") for ms, cid in zip(mss, ids)}
+            for i in range(0, len(ids), 500):
+                with self.conn.cursor() as c:
+                    c.execute("SELECT id, future_ref FROM option_chain_captures WHERE id IN %s", (tuple(ids[i:i + 500]),))
+                    for cid, fut in c.fetchall():
+                        snaps[int(cid)].future = _f(fut)
+            for s in snaps.values():
+                if s.future is None:
+                    s.future = self._future_at(s.ms)
+            self._held[k] = (snaps, set())
+            while len(self._held) > KEEP_DAYS:
+                self._held.popitem(last=False)
+        self._held.move_to_end(k)
+        snaps, have = self._held[k]
+        new, ids = tuple(sorted(ks - have)), list(snaps)
+        for i in range(0, len(ids) if new else 0, 500):
+            with self.conn.cursor() as c:
+                c.execute("SELECT capture_id, strike, ce_ltp, ce_bid, ce_ask, pe_ltp, pe_bid, pe_ask, ce_oi, pe_oi FROM option_chain_strikes "
+                          "WHERE capture_id IN %s AND strike IN %s", (tuple(ids[i:i + 500]), new))
+                for cid, strike, cl, cb, ca, pl, pb, pa, *_ in c.fetchall():
+                    snaps[int(cid)].chain[float(strike)] = {"CE": {"ltp": _f(cl), "bid": _f(cb), "ask": _f(ca)}, "PE": {"ltp": _f(pl), "bid": _f(pb), "ask": _f(pa)}}
+        have.update(new)
+        return snaps
+
+    def _future_at(self, ms: int) -> float | None:
+        """The newest future stored for the underlying, at most STALE_MS old (a weekly capture may carry none)."""
+        day = ist_day(ms)
+        if day not in self._futs:
+            lo = int(datetime.combine(day, time(0), IST).timestamp() * 1000)
+            with self.conn.cursor() as c:
+                c.execute("SELECT captured_at, future_ref FROM option_chain_captures WHERE underlying=%s AND future_ref IS NOT NULL "
+                          "AND captured_at >= %s AND captured_at < %s ORDER BY captured_at", (self.u, _utc(lo), _utc(lo + 86_400_000)))
+                rows = [(_ms(at), float(f)) for at, f in c.fetchall()]
+            self._futs[day] = ([t for t, _ in rows], [f for _, f in rows])
+            while len(self._futs) > KEEP_DAYS:
+                self._futs.popitem(last=False)
+        ts, fs = self._futs[day]
+        i = bisect_right(ts, ms) - 1
+        return fs[i] if i >= 0 and ts[i] >= ms - STALE_MS else None
+
+    def _load(self, cid: int, ms: int, source: str) -> Snap:
+        for snaps in self._open if source == "intraday" else ():
+            if cid in snaps:
+                return snaps[cid]
+        return super()._load(cid, ms, source)
 
 
 def connect():

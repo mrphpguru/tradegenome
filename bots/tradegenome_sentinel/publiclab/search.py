@@ -1,0 +1,532 @@
+"""Find a better version (mockup 129, owner 26 Dec 2026): tests many combinations of one rule's settings and keeps only
+what does not look like luck. Laravel's SearchSpace says which settings and values may be tried (config/strategy_search.json)
+and queues a search; the public-lab job runs it like a test: its own low-priority process, capped in memory and time.
+
+Learning days (from the rule's first priced day to where the sealed months begin), money after costs:
+  1. one change at a time: every value alone, the rest as in the rule. Shows which settings matter.
+  2. mix only what mattered: new combinations of those settings.
+  3. small steps around the best: its neighbours, value by value.
+"Best" = most profit for the smallest worst fall (net - worst fall). Then four checks, in this order (`k` = the check a
+test went out at, 9 = the winner, 5 = passed too but another one ranks higher):
+  1. more profit AND a smaller worst fall than the rule (clearly, when the rule itself came out of a search on these days);
+  2. the neighbours of every changed setting earn too (a safe zone, not one lucky number);
+  3. it earns in most months, on calm days and on big-move days;
+  4. the final exam: the best three once on the sealed months. An exam works once, so a later search on the same strategy
+     gets no exam here (plan.exam is null) and its winner is examined on new days, on paper.
+Every number compares the same days: those on which every counted test could be priced.
+
+    python -m bots.tradegenome_sentinel.publiclab search <plan json>    (the child process; the job starts it)
+"""
+from __future__ import annotations
+
+import copy
+import itertools
+import json
+import time
+from datetime import datetime
+from pathlib import Path
+
+from bots.tradegenome_sentinel.publiclab import publish
+
+FOLDER = publish.REPO / "storage" / "bot-sentinel" / "strategy-searches"
+MAX_MEMORY_MB = 1500
+MAX_MINUTES = 120
+STALE_MINUTES = 150
+
+
+class Stopped(Exception):
+    """The owner pressed Stop."""
+
+
+def artisan(*args: str) -> list[dict]:
+    from bots.tradegenome_sentinel.publiclab import draft
+    return draft.artisan("strategy:searches", *args)
+
+
+# ---- one combination as a rule (Laravel SearchSpace::apply makes the same rule: contracts/samples/strategy_search_ops.json)
+
+def apply(ir: dict, ops: list[dict]) -> dict:
+    ir = copy.deepcopy(ir)
+    for op in ops:
+        *path, last = op["at"]
+        ref = ir
+        for k in path:
+            ref = ref[k] if isinstance(ref, list) else ref.setdefault(k, {})
+        if op.get("cut"):
+            ref.pop(last, None)
+        elif "add" in op:
+            ref[last] = [*ref[last], *copy.deepcopy(op["add"])]
+        elif "by" in op:
+            ref[last] = [x for x in ref.get(last) or [] if x.get(op["by"]) != op["id"]] + ([copy.deepcopy(op["set"])] if op["set"] is not None else [])
+        else:
+            ref[last] = copy.deepcopy(op["set"])
+    if not ir.get("day_limits"):
+        ir.pop("day_limits", None)
+    for lg in (ir.get("position") or {}).get("legs") or []:
+        rule = lg.get("exit") or {}
+        if not rule.get("stop") and not rule.get("trail"):
+            rule["then"] = "stay"
+            rule.pop("again", None)
+        if set(rule) == {"then"}:
+            lg.pop("exit", None)
+        else:
+            lg["exit"] = {"then": "stay", **rule}
+    return ir
+
+
+def key_of(ir: dict) -> str:
+    return json.dumps(ir, sort_keys=True)
+
+
+# ---- the money of many rules, day by day
+
+class Prices:
+    """Prices rules on one market's minutes and stored chain: every day is read once for a whole batch of rules."""
+
+    def __init__(self, market: str, minutes: dict, chain, broker: str | None = None):
+        from bots.tradegenome_sentinel.strategies import features
+        self.market, self.minutes, self.chain, self.broker = market, minutes, chain, broker
+        self.store = features.Store(minutes)
+        self._starts: dict[str, list[dict]] = {}
+
+    def starts(self, ir: dict, lo: int, hi: int) -> list[dict]:
+        """The chart trades of a rule; rules that differ only in their legs and money exits share them."""
+        from bots.tradegenome_sentinel.options import catalog
+        from bots.tradegenome_sentinel.strategies import ir_eval
+        pos = ir["position"]
+        k = key_of({**{x: v for x, v in ir.items() if x != "position"}, "fixed": catalog.fixed_legs(pos), "at": [lo, hi]})
+        if k not in self._starts:
+            rows = ir_eval.past_ir(ir, self.minutes, since_ms=lo, positions=True, store=self.store, expiries=getattr(self.chain, "expiries", None))["setups"]
+            self._starts[k] = [{x: r.get(x) for x in ("side", "entry_ms", "exit_ms", "exit_kind", "status")} for r in rows
+                               if r.get("entry_ms") and r.get("status") != "pending" and lo <= r["entry_ms"] and (r.get("exit_ms") or hi) <= hi]
+        return self._starts[k]
+
+    def __call__(self, irs: list[dict], lo: int, hi: int, tell=None) -> list[dict[str, float | None]]:
+        """Each rule's net ₹ after costs by IST day; None = a trade that day could not be priced. tell(share, day)."""
+        from bots.tradegenome_sentinel.options import history, position
+        per: dict[str, list[tuple[int, dict]]] = {}
+        for i, ir in enumerate(irs):
+            for t in self.starts(ir, lo, hi):
+                per.setdefault(history.ist_day(t["entry_ms"]).isoformat(), []).append((i, t))
+        out: list[dict[str, float | None]] = [{} for _ in irs]
+        for n, day in enumerate(sorted(per)):
+            if tell:
+                tell(n / len(per), day)
+            for i, t in per[day]:
+                p = position.run(irs[i]["position"], t, self.chain, self.broker)
+                net = p["net_inr"] if p.get("opened") and p.get("status") in ("win", "loss") else None
+                out[i][day] = None if net is None or out[i].get(day, 0.0) is None else out[i].get(day, 0.0) + net
+        return out
+
+
+# ---- the days and what a test did on them
+
+def shared(base: dict, nets: list[dict], days: list[str], keep: float) -> tuple[list[str], set[int]]:
+    """(the days every counted test has a price for, the tests left out). The rule's own days without a price are gone for
+    all; a test that would leave fewer than `keep` of them is left out instead."""
+    own = [d for d in days if base.get(d, 0.0) is not None]
+    gone: set[str] = set()
+    out: set[int] = set()
+    miss = {i: {d for d in own if n.get(d, 0.0) is None} for i, n in enumerate(nets)}
+    for i in sorted(miss, key=lambda i: (len(miss[i]), i)):
+        if len(own) - len(gone | miss[i]) >= keep * len(own):
+            gone |= miss[i]
+        else:
+            out.add(i)
+    return [d for d in own if d not in gone], out
+
+
+def measure(nets: dict, days: list[str]) -> tuple[float, float]:
+    """(net, worst fall as a positive number) over these days; a day without a trade counts 0."""
+    run = peak = fall = 0.0
+    for d in days:
+        run += nets.get(d) or 0.0
+        peak = max(peak, run)
+        fall = max(fall, peak - run)
+    return run, fall
+
+
+def big_days(days: list[str], moves: dict, share: float) -> set[str] | None:
+    """The share of the days on which the market moved most (Laravel VersionComparison::bigDays); None: a move is not known."""
+    if len(days) < 9 or any(d not in moves for d in days):
+        return None
+    return set(sorted(days, key=lambda d: -abs(moves[d]))[:round(len(days) * share)])
+
+
+def by_month(nets: dict, days: list[str]) -> list[list]:
+    """[[month, net, days], …]"""
+    return [[m, round(sum(nets.get(d) or 0.0 for d in g)), len(g)] for m, g in ((m, list(g)) for m, g in itertools.groupby(days, key=lambda d: d[:7]))]
+
+
+# ---- the search
+
+class Search:
+    """price(irs, lo, hi, tell) -> each rule's {day: net}; everything else is worked out here, so tests hand in their own."""
+
+    def __init__(self, plan: dict, price, moves: dict, tell=None, stopped=None):
+        self.p, self.price, self.moves = plan, price, moves
+        self.tell, self.stopped = tell or (lambda **k: None), stopped or (lambda: False)
+        self.sets = {s["id"]: s for s in plan["settings"]}
+        self.ids = [s["id"] for s in plan["settings"] if s["chosen"]]
+        self.tests: list[dict] = []  # {"c": {setting: place of its value}, "r": round, "days": {day: net}}
+        self.seen: dict[str, int] = {}
+        self.clash = {(a, x, b, y) for a, x, b, y in plan.get("clashes") or []} | {(b, y, a, x) for a, x, b, y in plan.get("clashes") or []}
+        self.plan_n = [0, 0, 0]
+
+    # -- making and running tests
+    def rule(self, c: dict) -> dict:
+        return apply(self.p["ir"], [op for s in self.p["settings"] if s["id"] in c for op in s["values"][c[s["id"]]]["ops"]])
+
+    def clean(self, c: dict) -> dict:
+        """Without the values the rule has anyway."""
+        return {k: v for k, v in c.items() if v is not None and v != self.sets[k]["at"]}
+
+    def find(self, c: dict) -> int | None:
+        """The test of this combination (-1 = the rule itself), None when it was not made."""
+        return self.seen.get(key_of(self.rule(self.clean(c))))
+
+    def fresh(self, cs: list[dict]) -> list[dict]:
+        """The combinations not tested yet, each once, without pairs the blocks refuse."""
+        out, keys = [], set()
+        for c in map(self.clean, cs):
+            if any((a, c[a], b, c[b]) in self.clash for a, b in itertools.combinations(c, 2)):
+                continue
+            k = key_of(self.rule(c))
+            if k not in self.seen and k not in keys:
+                keys.add(k)
+                out.append(c)
+        return out
+
+    def run(self, cs: list[dict], rnd: int) -> None:
+        n = self.p["rounds"]["batch"]
+        for i in range(0, len(cs), n):
+            part = cs[i:i + n]
+            now = [self.words(c) for c in part]
+
+            def tell(share, day):
+                if self.stopped():
+                    raise Stopped
+                self.tell(phase="learn", round=rnd, plan=self.plan_n, now=now, share=round(share, 3), day=day, done=len(self.tests))
+            tell(0.0, None)
+            irs = [self.rule(c) for c in part]
+            for c, ir, days in zip(part, irs, self.price(irs, self.lo, self.hi, tell)):
+                self.seen[key_of(ir)] = len(self.tests)
+                self.tests.append({"c": c, "r": rnd, "days": days})
+            self.score()
+            self.tell(force=True, done=len(self.tests), share=0, dots=[[round(t["fall"]), round(t["net"])] for t in self.tests])
+
+    def words(self, c: dict) -> dict:
+        return {k: self.sets[k]["values"][v]["label"] for k, v in c.items()}
+
+    # -- judging
+    def score(self) -> None:
+        self.days, self.out = shared(self.base, [t["days"] for t in self.tests], self.all_days, self.p["checks"]["keep_days"])
+        self.net0, self.fall0 = measure(self.base, self.days)
+        for t in self.tests:
+            t["net"], t["fall"] = measure(t["days"], self.days)
+
+    def rank(self, t: dict) -> float:
+        return t["net"] - t["fall"]
+
+    def beats(self, i: int) -> bool:
+        t = self.tests[i]
+        edge = self.p["checks"]["clearly_better"] * max(abs(self.net0), self.fall0) if self.p.get("further") else 0.0
+        return i not in self.out and t["net"] > self.net0 + edge and t["fall"] < self.fall0
+
+    def may(self, k: str) -> list[int]:
+        """The values of a setting this search may use, in their order: the chosen ones and the rule's own."""
+        return sorted({*self.sets[k]["chosen"], *([] if self.sets[k]["at"] is None else [self.sets[k]["at"]])})
+
+    def beside(self, i: int) -> list[dict]:
+        """One step to each side, for every changed setting that has steps; a switch has none."""
+        c, out = self.tests[i]["c"], []
+        for k, v in c.items():
+            if len(self.sets[k]["values"]) > 2:
+                vs = self.may(k)
+                n = vs.index(v)
+                out += [{**c, k: vs[w]} for w in (n - 1, n + 1) if 0 <= w < len(vs)]
+        return out
+
+    def around(self, i: int) -> list[dict]:
+        """One step in every setting this search may use, also those the test left alone: together they may matter after all."""
+        c, out = self.tests[i]["c"], self.beside(i)
+        for k in self.ids:
+            if k not in c and self.sets[k]["at"] is not None:
+                vs = self.may(k)
+                n = vs.index(self.sets[k]["at"])
+                out += [{**c, k: vs[w]} for w in (n - 1, n + 1) if 0 <= w < len(vs)]
+        return out
+
+    def line(self, i: int) -> list[dict]:
+        """Every value of each changed setting, the rest as in this test."""
+        c = self.tests[i]["c"]
+        return [{**c, k: w} for k in c for w in self.may(k)]
+
+    def why_out(self, i: int) -> tuple[int, str]:
+        """(check it went out at, why); (4, "") = passed the first three."""
+        if i in self.out:
+            return 1, "prices"
+        if not self.beats(i):
+            return 1, "better"
+        t = self.tests[i]
+        got = [(c, self.find(c)) for c in self.beside(i)]
+        if t["net"] <= 0 or any(j is not None and j >= 0 and j not in self.out and self.tests[j]["net"] <= 0 for _, j in got) \
+                or any(j == -1 and self.net0 <= 0 for _, j in got):
+            return 2, "near"
+        steps = [k for k in t["c"] if len(self.sets[k]["values"]) > 2]
+        if any(not any(j is not None and j not in self.out and c.get(k) != t["c"][k] for c, j in got) for k in steps):
+            return 2, "unlooked"
+        months = [n for _, n, d in by_month(t["days"], self.days) if d >= self.p["checks"]["month_days"]]
+        if months and sum(n > 0 for n in months) * 2 <= len(months):
+            return 3, "months"
+        big = big_days(self.days, self.moves, self.p["checks"]["big_share"])
+        if big is not None:
+            on = sum(t["days"].get(d) or 0.0 for d in big)
+            if on <= 0:
+                return 3, "big"
+            if t["net"] - on <= 0:
+                return 3, "calm"
+        return 4, ""
+
+    def order(self, idx) -> list[int]:
+        return sorted(idx, key=lambda i: (-self.rank(self.tests[i]), i))
+
+    # -- the three rounds
+    def matters(self) -> list[str]:
+        """The settings that moved the result, best first: how far their values lie apart, and what the best one adds."""
+        base, info = self.net0 - self.fall0, {}
+        for k in self.ids:
+            u = [self.rank(t) for i, t in enumerate(self.tests) if t["r"] == 1 and set(t["c"]) == {k} and i not in self.out]
+            if u:
+                info[k] = (max([base, *u]) - min([base, *u]), max(u) - base)
+        top = max((s for s, _ in info.values()), default=0.0)
+        self.flat = [k for k in self.ids if k not in info or info[k][0] < self.p["rounds"]["matters"] * top]
+        keep = [k for k in info if k not in self.flat]
+        return sorted(keep, key=lambda k: (-info[k][1], -info[k][0]))[:self.p["rounds"]["mix_settings"]]
+
+    def mix(self) -> list[dict]:
+        ks = self.matters()
+        if len(ks) < 2:
+            return []
+        worth = {}
+        for k in ks:
+            one = {v: self.find({k: v}) for v in self.sets[k]["chosen"]}
+            worth[k] = {v: self.rank(self.tests[j]) for v, j in one.items() if j is not None and j >= 0 and j not in self.out}
+            worth[k][None] = self.net0 - self.fall0  # as in the rule
+        size = lambda: len(list(itertools.product(*worth.values())))  # noqa: E731
+        while size() > self.p["rounds"]["mix"]:
+            k = max(ks, key=lambda k: len(worth[k]))
+            worth[k].pop(min((v for v in worth[k] if v is not None), key=lambda v: worth[k][v]))
+        return self.fresh([dict(zip(worth, vs)) for vs in itertools.product(*worth.values())])[:self.p["rounds"]["mix"]]
+
+    def near(self, room: int) -> list[dict]:
+        """The next small steps: around the best ones that beat the rule (none does: around the best try)."""
+        good = self.order(i for i in range(len(self.tests)) if self.beats(i) and self.tests[i]["net"] > 0)
+        good = good or self.order(i for i in range(len(self.tests)) if i not in self.out)[:1]
+        want = self.around(good[0]) if good else []
+        for i in good:
+            want += self.beside(i)
+            if len(new := self.fresh(want)) >= room:
+                return new[:room]
+        return self.fresh(want)
+
+    def learn(self) -> None:
+        r = self.p["rounds"]
+        one = self.fresh([{k: v} for k in self.ids for v in self.sets[k]["chosen"]])
+        most = 1
+        for n in sorted((len(set(self.sets[k]["chosen"]) | {self.sets[k]["at"]}) for k in self.ids), reverse=True)[:r["mix_settings"]]:
+            most *= n
+        self.plan_n = [len(one), min(r["mix"], most) if len(self.ids) > 1 else 0, r["near"]]
+        self.run(one, 1)
+        mix = self.mix()
+        self.plan_n[1] = len(mix)
+        self.run(mix, 2)
+        left = r["near"]
+        while left and (new := self.near(min(left, r["batch"]))):
+            self.run(new, 3)
+            left -= len(new)
+        for _ in range(4):  # the whole line of each changed setting for the ones that count: the page draws it
+            pick = self.order(i for i in range(len(self.tests)) if self.why_out(i)[0] == 4)[:self.p["checks"]["exam_tries"]] or [self.best()]
+            new = self.fresh([c for i in pick for c in self.line(i)])
+            if not new:
+                break
+            self.plan_n[2] = max(self.plan_n[2], sum(t["r"] == 3 for t in self.tests) + len(new))
+            self.run(new, 3)
+        self.plan_n[2] = sum(t["r"] == 3 for t in self.tests)
+
+    def best(self) -> int:
+        """The best try of all, also when none survived: one that beats the rule first."""
+        every = [i for i in range(len(self.tests)) if i not in self.out]
+        return self.order([i for i in every if self.beats(i)] or every)[0]
+
+    # -- the final exam
+    def exam(self, tops: list[int]) -> dict | None:
+        x = self.p.get("exam")
+        if not x or not tops:
+            return None
+        lo, hi = _ms(x["from"]), _ms(x["to"], 1)
+
+        def tell(share, day):
+            if self.stopped():
+                raise Stopped
+            self.tell(phase="exam", share=round(share, 3), day=day)
+        nets = self.price([self.p["ir"], *(self.rule(self.tests[i]["c"]) for i in tops)], lo, hi, tell)
+        days = [d for d in sorted(self.moves) if x["from"] <= d <= x["to"] and all(n.get(d, 0.0) is not None for n in nets)]
+        if len(days) < self.p["checks"]["exam_days"]:
+            return {"days": days, "nets": nets, "short": True}
+        base = measure(nets[0], days)[0]
+        return {"days": days, "nets": nets, "base": base, "tries": [[i, round(m := measure(n, days)[0]), m > 0 and m > base] for i, n in zip(tops, nets[1:])]}
+
+    def go(self) -> dict:
+        t0 = time.monotonic()
+        learn = self.p["learn"]
+        self.lo, self.hi = _ms(learn["from"]), _ms(learn["to"], 1)
+        self.all_days = [d for d in sorted(self.moves) if learn["from"] <= d <= learn["to"]]
+        self.tell(phase="base", force=True)
+        self.base = self.price([self.p["ir"]], self.lo, self.hi, None)[0]
+        self.seen[key_of(self.rule({}))] = -1
+        self.score()
+        need = self.p["checks"]["min_days"]
+        if len(self.days) < need:
+            raise SystemExit(f"Only {len(self.days)} days have prices for this rule, and a search needs {need}.")
+        self.learn()
+        if not self.tests:
+            raise SystemExit("There was nothing to try: every value chosen gives the same rule.")
+        self.tell(phase="check", force=True)
+        for i, t in enumerate(self.tests):
+            t["k"], t["w"] = self.why_out(i)
+        alive = self.order(i for i, t in enumerate(self.tests) if t["k"] == 4)
+        tops = alive[:self.p["checks"]["exam_tries"]]
+        for i in alive[len(tops):]:
+            self.tests[i]["w"] = "later"
+        ex = self.exam(tops)
+        winner = None
+        if ex and "tries" in ex:
+            for i, _, ok in ex["tries"]:
+                if not ok:
+                    self.tests[i]["w"] = "exam"
+                elif winner is None:
+                    winner = i
+                else:
+                    self.tests[i].update(k=5, w="also")
+        elif tops:  # no hidden days left: the exam is ahead, on paper
+            winner = tops[0]
+            for i in tops[1:]:
+                self.tests[i]["w"] = "also"
+        if winner is not None:
+            self.tests[winner].update(k=9, w="")
+        return self.report(winner, ex, time.monotonic() - t0)
+
+    def report(self, winner: int | None, ex: dict | None, seconds: float) -> dict:
+        i = self.best() if winner is None else winner
+        t, d = self.tests[i], self.days
+        big = big_days(d, self.moves, self.p["checks"]["big_share"])
+        on = None if big is None else sum(t["days"].get(x) or 0.0 for x in big)
+        lines = []
+        for k in t["c"]:
+            js = [self.find({**t["c"], k: w}) for w in range(len(self.sets[k]["values"]))]
+            nets = [None if j is None or j in self.out else round(self.net0 if j == -1 else self.tests[j]["net"]) for j in js]
+            a = b = t["c"][k]
+            for step, side in ((-1, range(a - 1, -1, -1)), (1, range(b + 1, len(nets)))):
+                for w in side:  # a value that was not tested is passed over, a losing one ends the zone
+                    if nets[w] is not None and nets[w] <= 0:
+                        break
+                    if nets[w] is not None:
+                        a, b = (w, b) if step < 0 else (a, w)
+            lines.append({"id": k, "nets": nets, "zone": [a, b]})
+        done = ex if ex and "tries" in ex else None
+        n = tuple(self.ex_i(ex, i)) if done else ()
+        return {"base": {"net": round(self.net0), "fall": round(self.fall0)},
+                "days": {"from": d[0], "to": d[-1], "used": d, "without_price": len(self.all_days) - len(d)},
+                "tests": [{"c": [[k, v] for k, v in x["c"].items()], "r": x["r"], "n": round(x["net"]), "f": round(x["fall"]), "k": x["k"], "w": x["w"]} for x in self.tests],
+                "rounds": self.plan_n, "winner": winner, "best": i, "flat": [k for k in self.flat if k not in t["c"]],
+                "mixed": sorted({k for x in self.tests if x["r"] == 2 for k in x["c"]}, key=self.ids.index), "lines": lines,
+                "months": by_month(t["days"], d), "big": None if on is None else round(on), "calm": None if on is None else round(t["net"] - on),
+                "learn": [[round(self.base.get(x) or 0), round(t["days"].get(x) or 0)] for x in d],
+                "exam": {"from": done["days"][0], "to": done["days"][-1], "days": len(done["days"]), "base": round(done["base"]), "tries": done["tries"],
+                         "series": [[round(done["nets"][0].get(x) or 0), round(done["nets"][n[0]].get(x) or 0)] for x in done["days"]] if n else [],
+                         "months": by_month(done["nets"][n[0]], done["days"]) if n else []} if done else None,
+                "exam_short": bool(ex and ex.get("short")), "seconds": round(seconds)}
+
+    def ex_i(self, ex: dict, i: int) -> list[int]:
+        """Where test i stands in the exam's nets (0 is the rule itself)."""
+        return [n + 1 for n, x in enumerate(ex["tries"]) if x[0] == i]
+
+
+def _ms(day: str, add: int = 0) -> int:
+    from datetime import timedelta
+    from bots.tradegenome_sentinel.options import history
+    return int((datetime.fromisoformat(day).replace(tzinfo=history.IST) + timedelta(days=add)).timestamp() * 1000)
+
+
+# ---- the job's side: its own process, the files the page reads, the note at the end
+
+def stop_file(search_id: int, folder: Path | None = None) -> Path:
+    return (folder or FOLDER) / f"stop-{int(search_id)}"
+
+
+def result_of(plan: dict, minutes_of=None, chain=None, progress=None, stopped=None) -> dict:
+    from bots.tradegenome_sentinel.options import history, position
+    from bots.tradegenome_sentinel.strategies import bench, ir_eval
+    ir = {**plan["ir"], "market": plan["market"]}
+    mk = ir_eval.market_of(ir)
+    lo, end = _ms(plan["learn"]["from"]), _ms((plan.get("exam") or plan["learn"])["to"], 1)
+    mins = (minutes_of or bench.load_minutes)(mk, lo - max(6, ir_eval.warm_days(ir)) * bench.DAY_MS, end)
+    ch = chain or position.chain_for(ir, kind=history.SharedDays)
+    s = Search({**plan, "ir": ir}, Prices(mk, mins, ch), position.day_moves(mins, lo, end), tell=progress.put if progress else None, stopped=stopped)
+    return {**s.go(), "engine": ir_eval.ENGINE_VERSION}
+
+
+def child(row: dict, runner=artisan, cap=None, folder: Path | None = None, send=None, **kw) -> dict | None:
+    """One search in its own process. Stopped by the owner: nothing is reported, the page has it already."""
+    from bots.tradegenome_sentinel.publiclab.progress import Progress
+    folder = folder or FOLDER
+    sid, stop = int(row["id"]), stop_file(row["id"], folder)
+    told = Progress(sid, folder)
+    try:
+        if cap:
+            cap()
+        plan = json.loads(Path(row["plan_file"]).read_text(encoding="utf-8"))
+        res = result_of(plan, progress=told, stopped=stop.exists, **kw)
+        path = folder / f"search-{sid}.json"
+        path.write_text(json.dumps(res), encoding="utf-8")
+        got = runner("finish", str(sid), str(path))[0]
+        path.unlink(missing_ok=True)  # Laravel keeps the result
+        if got.get("status") == "done":
+            _tell_owner(note(plan, res), send)
+        return got
+    except Stopped:
+        return None
+    except MemoryError:
+        return runner("fail", str(sid), f"Stopped: this search needed more than {MAX_MEMORY_MB:,} MB of memory. Nothing else was affected.")[0]
+    except (SystemExit, Exception) as e:  # noqa: BLE001 - the owner sees why on the page
+        return runner("fail", str(sid), str(e)[:300] or type(e).__name__)[0]
+    finally:
+        told.end()
+        stop.unlink(missing_ok=True)
+
+
+def note(plan: dict, res: dict) -> str:
+    """The owner's one Telegram note (a conversation, not a dashboard)."""
+    n, name = len(res["tests"]), plan.get("name") or "your strategy"
+    if res["winner"] is None:
+        return f"🔎 {name}: I tested {n} combinations and none of them survived the checks. The page shows why."
+    t = res["tests"][res["winner"]]
+    labels = {s["id"]: (s["name"], s["values"]) for s in plan["settings"]}
+    what = ", ".join(f"{labels[k][0].lower()} {labels[k][1][v]['label']}" for k, v in t["c"])
+    exam = "It also passed the final exam." if res["exam"] else "Its exam is still ahead, on new days in paper trading."
+    return (f"🔎 {name}: I found a better version in {n} combinations. It changes: {what}. "
+            f"₹{t['n']:,} after costs, worst fall ₹{t['f']:,}. {exam} Open the strategy to save it.")
+
+
+def _tell_owner(text: str, send=None) -> None:
+    if send is None:
+        from bots.tradegenome_sentinel.publiclab import channel
+        tok, owner = channel.token(), channel.owner_chat()
+        if not tok or not owner:
+            return
+        send = lambda t: channel.send(tok, owner, {"caption": t}, None)  # noqa: E731
+    try:
+        send(text)
+    except Exception:  # noqa: BLE001 - the result is saved; the page has it
+        pass

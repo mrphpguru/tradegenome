@@ -4,7 +4,7 @@
 # Uses a THROW-AWAY MySQL database whose name starts with tg_test (migrate:fresh wipes it) and a temp storage folder;
 # refuses any other database and a cached config. Never run it in the live checkout.
 #   TG_E2E_DB=tg_test DB_USERNAME=tg DB_PASSWORD=tg tests/e2e/save_and_backtest.sh
-# Another journey on the same app: TG_E2E_JOURNEY=rule_drafts_list (Ideas and rule drafts, mockup 123), rule_drafts_retire (archive / delete, mockup 124), strategy_versions (TG_E2E_VERSIONS=1, mockup 128).
+# Another journey on the same app: TG_E2E_JOURNEY=rule_drafts_list (Ideas and rule drafts, mockup 123), rule_drafts_retire (archive / delete, mockup 124), strategy_versions (TG_E2E_VERSIONS=1, mockup 128), find_better_version (TG_E2E_VERSIONS=1, mockup 129).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 db="${TG_E2E_DB:?set TG_E2E_DB to a throw-away MySQL database named tg_test…}"

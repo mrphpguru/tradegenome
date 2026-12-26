@@ -156,7 +156,7 @@ class RetireRuleDraftTest extends TestCase
         $tables = collect(DB::select("select name from sqlite_master where type = 'table'"))->pluck('name')
             ->filter(fn ($t) => \Illuminate\Support\Facades\Schema::hasColumn($t, 'strategy_version_id'))->sort()->values()->all();
         $this->assertSame(['behavioral_signals', 'execution_groups', 'execution_reviews', 'lab_rule_draft_deletions', 'lab_rule_drafts', 'strategy_executions',
-            'strategy_stage_changes', 'strategy_test_runs', 'trade_plans'], $tables, 'a new table on strategy_versions: add it to RetireRuleDraft::JOURNAL if it is the owner\'s own record');
+            'strategy_searches', 'strategy_stage_changes', 'strategy_test_runs', 'trade_plans'], $tables, 'a new table on strategy_versions: add it to RetireRuleDraft::JOURNAL if it is the owner\'s own record');
     }
 
     public function test_a_rule_two_drafts_share_stays_for_the_other_one(): void

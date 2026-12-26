@@ -1,0 +1,228 @@
+<?php
+
+namespace Tests\Feature\PublicLab;
+
+use App\Domain\PublicLab\Actions\DecideRuleDraft;
+use App\Domain\PublicLab\Actions\RetireRuleDraft;
+use App\Domain\PublicLab\Actions\SaveBuiltRule;
+use App\Domain\PublicLab\Models\LabRuleDraft;
+use App\Domain\PublicLab\Support\SearchDesk;
+use App\Domain\Strategy\Enums\SearchStatus;
+use App\Domain\Strategy\Models\StrategySearch;
+use App\Domain\Strategy\Models\StrategyTestRun;
+use App\Domain\Strategy\Support\RuleEngine;
+use App\Domain\StrategyCompiler\Blocks\IrValidator;
+use App\Domain\StrategyCompiler\Blocks\RuleChanges;
+use App\Domain\StrategyCompiler\Blocks\SearchSpace;
+use App\Livewire\Admin\BetterVersion;
+use App\Livewire\Admin\LabRequests;
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\File;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+/** "Find a better version" (mockup 129, owner 26 Dec 2026): choose, start, watch, read, save, search further; the tested dates on every screen. */
+class BetterVersionTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const LEARN = '17 Jun to 23 Oct 2026';
+
+    private const EXAM = '26 Oct to 24 Dec 2026';
+
+    private string $dir;
+
+    private User $owner;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->dir = sys_get_temp_dir().'/tg-search-'.uniqid();
+        File::ensureDirectoryExists($this->dir);
+        $this->app->useStoragePath($this->dir);
+        $this->owner = User::factory()->create(['is_super_admin' => true]);
+        $this->actingAs($this->owner);
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-26 22:30', 'Asia/Kolkata'));
+        $this->travelTo(CarbonImmutable::parse('2026-12-26 22:30', 'Asia/Kolkata'));
+    }
+
+    protected function tearDown(): void
+    {
+        File::deleteDirectory($this->dir);
+        parent::tearDown();
+    }
+
+    public function test_php_and_python_make_the_same_rule_from_the_same_edits(): void
+    {
+        $sample = json_decode(File::get(base_path('contracts/samples/strategy_search_ops.json')), true);
+        $space = app(SearchSpace::class)->of($sample['ir']);
+        foreach ($sample['cases'] as $c) {
+            $this->assertEquals($c['rule'], SearchSpace::apply($sample['ir'], $c['ops']), json_encode($c['choice']));
+        }
+        foreach ($space as $s) {
+            foreach ($s['values'] as $i => $v) {
+                $rule = SearchSpace::rule($sample['ir'], $space, [$s['id'] => $i]);
+                $this->assertSame([], app(IrValidator::class)->validate($rule), "{$s['id']} {$v['label']}");
+                if ($i === $s['at']) {
+                    $this->assertSame([], app(RuleChanges::class)->between($sample['ir'], $rule), "{$s['id']}: its own value changes nothing");
+                }
+            }
+        }
+        $bench = File::get(base_path('bots/tradegenome_sentinel/strategies/bench.py'));
+        $this->assertMatchesRegularExpression('/^SEALED_DAYS = '.SearchSpace::config()['sealed_days'].'\b/m', $bench, 'the hidden days are the bench’s sealed days');
+    }
+
+    public function test_the_first_screen_shows_the_dates_the_combinations_and_starts_one_search(): void
+    {
+        $d = $this->tested($this->version());
+        Livewire::test(LabRequests::class, ['draftId' => $d->id])->assertSee('Find a better version');
+        $page = $this->page($d)->assertSee('Let me find a better version')->assertSee(self::LEARN)->assertSee(self::EXAM)
+            ->assertSee('90 trading days with option prices, 3 more left out')->assertSee('hidden until the end');
+        $desk = app(SearchDesk::class)->of($d);
+        [$one, $mix, $near] = SearchDesk::count($desk['space'], $desk['on']);
+        $page->assertSee('Start up to '.($one + $mix + $near).' tests');
+        $first = $desk['space'][0];
+        $page->call('tile', $first['id'])->assertSee($first['long'])->call('value', $first['id'], 0)->assertSet('on.'.$first['id'], range(1, count($first['values']) - 1))
+            ->call('value', $first['id'], 99)->call('whole', $first['id'])->assertSet('on.'.$first['id'], [])->assertSee('Try all of them');
+        $this->assertSame(0, Artisan::call('strategy:searches', ['action' => 'plan', 'id' => $d->id, 'arg' => $trial = $this->dir.'/trial.json']));
+        $this->assertSame([null, 0], [json_decode(File::get($trial), true)['exam'], StrategySearch::count()], 'a trial run records nothing and never sees the hidden days');
+        $page->call('start')->call('start')->assertHasNoErrors()->assertSee('Starting the search')->assertSee(self::LEARN)->assertSee(self::EXAM);
+        $s = StrategySearch::sole();
+        $this->assertSame([], $s->plan['settings'][0]['chosen']);
+        $this->assertSame(['from' => '2026-06-17', 'to' => '2026-10-23'], $s->plan['learn']);
+        $this->assertEquals($s->plan, json_decode(File::get($s->planFile()), true));
+        Artisan::call('strategy:searches', ['action' => 'due']);
+        $this->assertSame([['id' => $s->id, 'plan_file' => $s->planFile()]], json_decode(Artisan::output(), true));
+
+        $this->sentinel('start', $s);
+        File::put(StrategySearch::folder()."/progress-{$s->id}.json", json_encode(['phase' => 'learn', 'round' => 2, 'plan' => [54, 200, 60], 'now' => [['start' => '09:40', 'loss' => '₹1,500'], ['start' => '09:50']],
+            'share' => 0.5, 'day' => '2026-08-12', 'done' => 60, 'dots' => [[9000, -2000], [8000, 500]]]));
+        $page->call('$refresh')->assertSee('61 of 314 tests done')->assertSee('12 Aug 2026')->assertSee('Start 09:40')->assertSee(self::LEARN);
+        Livewire::test(LabRequests::class, ['draftId' => $d->id])->assertSee('Search running');
+        $page->call('stop')->assertSee('Let me find a better version');
+        $this->assertSame(SearchStatus::Stopped, $s->fresh()->status);
+        $this->assertFileExists(StrategySearch::folder().'/stop-'.$s->id);
+        $this->assertSame(1, Artisan::call('strategy:searches', ['action' => 'finish', 'id' => $s->id, 'arg' => 'x']), 'a stopped search takes no result');
+    }
+
+    public function test_a_winner_becomes_the_next_version_once_and_the_next_search_has_no_exam_left(): void
+    {
+        $d = $this->tested($this->version());
+        $this->page($d)->call('start');
+        $this->finish($s = StrategySearch::sole(), true);
+        $page = $this->page($d)->assertSee('1 of 3 survived')->assertSee(self::LEARN)->assertSee(self::EXAM)->assertSee('42 days, used once')->assertSee('Save as version 2')
+            ->assertSee('Sit in a safe zone')->assertSee('It also earned on days it had never seen');
+        $page->call('save')->call('save')->assertHasNoErrors();
+        $new = LabRuleDraft::latest('id')->first();
+        $page->assertRedirect(route('system.lab-requests', ['draft' => $new->id]));
+        $this->assertSame([2, 2], [$new->version->version_number, LabRuleDraft::count()]);
+        $this->assertSame([], app(RuleChanges::class)->between(SearchSpace::rule($d->ir, $s->fresh()->plan['settings'], $s->fresh()->winner()), $new->ir));
+        $this->assertCount(1, app(RuleChanges::class)->between($d->ir, $new->ir), 'one setting changed');
+        $this->assertSame(1, StrategyTestRun::where('strategy_version_id', $new->strategy_version_id)->where('kind', 'official')->count(), 'its own backtest is queued');
+        $this->page($d)->assertSee('Open version 2');
+
+        $this->page($new)->assertSee('Run the backtest of version 2 first');
+        $run = StrategyTestRun::where('strategy_version_id', $new->strategy_version_id)->sole();
+        $this->backtest($run, $new);
+        $again = $this->page($new->fresh())->assertSee('Is there more in version 2?')->assertSee('search 1, 3 tests')->assertSee('20 new trading days')->assertSee('already used once')->assertSee(self::LEARN)
+            ->assertSee('tests will have used the same days');
+        $on = $again->get('on');
+        $groups = array_column(app(SearchDesk::class)->of($new)['space'], 'group', 'id');
+        foreach ($on as $k => $v) {
+            $this->assertSame($groups[$k] === 'trade', $v !== [], "{$k}: a second search opens the trade itself");
+        }
+        $again->call('start');
+        $second = StrategySearch::latest('id')->first();
+        $this->assertNull($second->plan['exam']);
+        $this->assertTrue($second->plan['further']);
+
+        app(RetireRuleDraft::class)->delete($d, $this->owner);
+        $this->assertSame([$second->id], StrategySearch::pluck('id')->all(), 'deleting a version takes its search along');
+    }
+
+    public function test_nothing_survived_is_an_answer_too(): void
+    {
+        $d = $this->tested($this->version());
+        $this->page($d)->call('start');
+        $this->finish(StrategySearch::sole(), false);
+        $page = $this->page($d)->assertSee('Nothing survived')->assertSee(self::LEARN)->assertSee('not used, so it stays fresh')->assertDontSee('Save as version')->assertSee('Archive version 1');
+        $page->call('save')->assertHasErrors('search');
+        $page->call('retry')->assertSet('again', true)->assertSee('Back to the last result');
+        $groups = array_column(app(SearchDesk::class)->of($d)['space'], 'group', 'id');
+        $this->assertNotSame([], array_filter($page->get('on'), fn ($v, $k) => $v !== [] && $groups[$k] === 'trade', ARRAY_FILTER_USE_BOTH));
+        $this->page($d)->call('archive')->assertRedirect(route('system.lab-requests'));
+        $this->assertNotNull($d->fresh()->archived_at);
+    }
+
+    public function test_a_failed_or_stale_search_says_why_and_can_start_again(): void
+    {
+        $d = $this->tested($this->version());
+        $this->page($d)->call('start');
+        $this->sentinel('fail', StrategySearch::sole(), 'Only 12 days have prices for this rule, and a search needs 30.');
+        $this->page($d)->assertSee('Only 12 days have prices')->call('start')->assertSee('Starting the search');
+        $this->sentinel('start', $s = StrategySearch::latest('id')->first());
+        $this->travel(3)->hours();
+        Artisan::call('strategy:searches', ['action' => 'stale', 'id' => 150]);
+        $this->assertSame(SearchStatus::Failed, $s->fresh()->status);
+    }
+
+    private function page(LabRuleDraft $d)
+    {
+        return Livewire::test(BetterVersion::class, ['draft' => $d->id]);
+    }
+
+    private function version(): LabRuleDraft
+    {
+        $ir = ['name' => 'My straddle'] + json_decode(File::get(base_path('contracts/samples/strategy_ir_v2_straddle_920.json')), true);
+        $ir['setup'][0]['window'] = ['from' => '09:20', 'to' => '23:59'];
+        $ir['position']['exits'] = [['kind' => 'profit_inr', 'value' => 3000], ['kind' => 'loss_inr', 'value' => 2000]];
+        $d = app(SaveBuiltRule::class)($ir);
+        app(DecideRuleDraft::class)->approve($d, $this->owner);
+
+        return $d->fresh();
+    }
+
+    /** 93 weekdays from 17 June with a price for all but three, all before the hidden days. */
+    private function tested(LabRuleDraft $d): LabRuleDraft
+    {
+        $this->backtest(StrategyTestRun::create(['strategy_version_id' => $d->strategy_version_id, 'market' => 'nifty', 'period' => 'all', 'kind' => StrategyTestRun::OFFICIAL, 'status' => 'queued']), $d);
+
+        return $d->fresh();
+    }
+
+    private function backtest(StrategyTestRun $run, LabRuleDraft $d): void
+    {
+        $list = [];
+        for ($i = 0, $day = CarbonImmutable::parse('2026-06-17 09:20', 'Asia/Kolkata'); $i < 93; $i++, $day = $day->addWeekday()) {
+            $list[] = ['entry_ms' => $day->getTimestampMs(), 'side' => 'long', 'net_inr' => in_array($i, [20, 40, 60], true) ? null : round(1500 * sin($i * 1.9) - 60), 'position_exit' => 'time'];
+        }
+        $nets = array_filter(array_column($list, 'net_inr'), fn ($v) => $v !== null);
+        File::ensureDirectoryExists($this->dir.'/r');
+        File::put($f = "{$this->dir}/r/{$run->id}.json", json_encode(['trades' => 90, 'net_r' => null, 'from_ms' => $list[0]['entry_ms'], 'to_ms' => $day->getTimestampMs(), 'engine' => RuleEngine::version(),
+            'money' => ['trades' => 90, 'wins' => count(array_filter($nets, fn ($v) => $v > 0)), 'net_inr' => array_sum($nets)], 'trade_list' => $list]));
+        $this->assertSame(0, Artisan::call('strategy:test-runs', ['action' => 'finish', 'id' => $run->id, 'arg' => $f]), Artisan::output());
+    }
+
+    private function sentinel(string $action, StrategySearch $s, string $arg = ''): void
+    {
+        $this->assertSame(0, Artisan::call('strategy:searches', ['action' => $action, 'id' => $s->id, 'arg' => $arg]), Artisan::output());
+    }
+
+    /** What publiclab/search.py reports, made small: three tests, the last one wins or loses. */
+    private function finish(StrategySearch $s, bool $wins): void
+    {
+        $this->sentinel('start', $s);
+        $k = $s->plan['settings'][0];
+        $at = $k['at'] === 2 ? 3 : 2;
+        $days = array_map(fn ($i) => CarbonImmutable::parse('2026-06-17')->addWeekdays($i)->toDateString(), range(0, 91));
+        $try = fn ($i, $n, $f, $out, $w) => ['c' => [[$k['id'], $i]], 'r' => 1, 'n' => $n, 'f' => $f, 'k' => $out, 'w' => $w];
+        File::put($f = StrategySearch::folder().'/x.json', json_encode(['base' => ['net' => -9000, 'fall' => 14000], 'days' => ['from' => '2026-06-17', 'to' => '2026-10-23', 'used' => $days, 'without_price' => 3],
+            'tests' => [$try(0, -4000, 15000, 1, 'better'), $try(1, 2000, 9000, 2, 'near'), $try($at, 8200, 6100, $wins ? 9 : 2, $wins ? '' : 'near')], 'rounds' => [3, 0, 0], 'winner' => $wins ? 2 : null, 'best' => 2, 'flat' => [], 'mixed' => [],
+            'lines' => [['id' => $k['id'], 'nets' => array_fill(0, count($k['values']), 100), 'zone' => [1, 3]]], 'months' => [['2026-06', 1200, 10], ['2026-07', -300, 23]], 'big' => 1500, 'calm' => 6700, 'learn' => [[-100, 200], [50, 60]],
+            'exam' => $wins ? ['from' => '2026-10-26', 'to' => '2026-12-24', 'days' => 42, 'base' => -900, 'tries' => [[2, 2100, true]], 'series' => [[-10, 40]], 'months' => [['2026-11', 900, 20]]] : null, 'exam_short' => false, 'seconds' => 90]));
+        $this->sentinel('finish', $s, $f);
+    }
+}

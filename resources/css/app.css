@@ -440,3 +440,59 @@ div.tg-lg-head, .tg-lg-head[aria-expanded=true] { background: var(--tg-s2); }
 .tg-st-picknum { display: inline-flex; align-items: center; gap: .375rem; font-size: .8125rem; color: var(--tg-ink-3); }
 .tg-st-pickfoot .hint { flex: 1 1 10rem; color: var(--tg-ink-3); font-size: .8125rem; }
 .tg-st-pickfoot .tg-st-btn.main { flex: none; }
+
+/* "Find a better version" (mockup 129): resources/js/strategy-search.js draws the map, the lines and the exam chart. */
+.tg-find { container-type: inline-size; margin-top: -1rem; color: var(--tg-ink); font-size: .9375rem; }
+.tg-find .n, .tg-find-win .o, .tg-find-win .x { font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tg-find .up { color: var(--tg-go); } .tg-find .dn { color: var(--tg-stop); }
+.tg-find .s { margin: .375rem 0 0; font-size: .875rem; color: var(--tg-ink-2); text-wrap: pretty; max-width: 62ch; }
+.tg-find h1 { margin: .125rem 0 .25rem; font-size: 1.75rem; line-height: 1.12; letter-spacing: -.025em; font-weight: 600; text-wrap: balance; }
+.tg-find h2 { margin: 0; font-size: 1.25rem; line-height: 1.2; letter-spacing: -.015em; font-weight: 600; }
+.tg-find section { margin-top: 2.5rem; }
+.tg-find-back { display: inline-flex; align-items: center; min-height: 2.75rem; font-size: .875rem; font-weight: 500; color: var(--tg-accent); }
+.tg-find-lead { margin: 0 0 .875rem; color: var(--tg-ink-2); max-width: 62ch; text-wrap: pretty; }
+.tg-find-path { margin: 0 0 .25rem; font-size: .8125rem; color: var(--tg-ink-2); } .tg-find-path b { color: var(--tg-ink); font-weight: 600; }
+.tg-find-note { margin: 0 0 .75rem; padding: .625rem .875rem; border-radius: .625rem; background: var(--tg-s2); font-size: .875rem; } .tg-find-note.bad { color: var(--tg-stop); }
+.tg-find-dates { display: grid; gap: .625rem; margin: 0 0 1rem; padding: .75rem 0; border-block: 1px solid var(--tg-rule); }
+.tg-find-dates > div { padding-left: .75rem; border-left: 3px solid var(--tg-ink-3); } .tg-find-dates > .x { border-color: var(--tg-accent); }
+.tg-find-dates dt { font-size: .8125rem; color: var(--tg-ink-2); } .tg-find-dates dd { margin: 0; font-weight: 600; } .tg-find-dates dd.s { margin: 0; font-size: .8125rem; font-weight: 400; }
+.tg-find-top { display: grid; gap: 1.25rem; } .tg-find-top > * { min-width: 0; }
+.tg-find-map { align-self: start; overflow: hidden; border: 1px solid var(--tg-rule); border-radius: .75rem; background: var(--tg-s1); }
+.tg-find-map svg, .tg-find-lanes svg, .tg-find [data-exam] svg { display: block; width: 100%; } .tg-find-map svg { touch-action: manipulation; }
+.tg-find svg text { font-size: 11px; font-weight: 500; fill: var(--tg-ink-3); } .tg-find svg text.v, .tg-find svg text.l { font-size: 12px; font-weight: 600; fill: var(--tg-ink); }
+.tg-find svg text.l.o { fill: var(--tg-ink-2); } .tg-find svg text.q { fill: var(--tg-accent); } .tg-find svg text.safe { fill: var(--tg-go); }
+.tg-find .zone, .tg-find .hid { fill: var(--tg-accent-bg); } .tg-find .ax { stroke: var(--tg-rule-2); stroke-dasharray: 2 3; } .tg-find .zero { stroke: var(--tg-rule-2); }
+.tg-find .dot { fill: var(--tg-ink-3); opacity: .55; transform-box: fill-box; transform-origin: center; transition: opacity .3s, transform .3s, fill .3s; }
+.tg-find .dot.live { fill: var(--tg-accent); opacity: 1; } .tg-find .dot.out { opacity: .18; } .tg-find .dot.win { fill: var(--tg-go); opacity: 1; transform: scale(1.5); }
+.tg-find .ver { fill: var(--tg-bg); stroke: var(--tg-ink); stroke-width: 2; } .tg-find .pick { fill: none; stroke: var(--tg-ink); stroke-width: 2; }
+.tg-find .eye { fill: none; stroke: var(--tg-go); stroke-width: 2; stroke-linejoin: round; stroke-dasharray: 130; animation: tg-find-eye .7s ease-out both; } @keyframes tg-find-eye { from { stroke-dashoffset: 130; } to { stroke-dashoffset: 0; } }
+.tg-find-cap { display: flex; flex-wrap: wrap; justify-content: space-between; align-content: center; gap: .125rem 1rem; min-height: 4.5rem; margin: 0; padding: .625rem .875rem; border-top: 1px solid var(--tg-rule); font-size: .8125rem; line-height: 1.45; color: var(--tg-ink-2); }
+.tg-find-cap b { font-weight: 500; color: var(--tg-ink); } .tg-find-cap .w { flex-basis: 100%; }
+.tg-find-side { display: grid; gap: 1.5rem; align-content: start; }
+.tg-find-btn { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 3rem; padding: .25rem 1rem; border: 1px solid var(--tg-rule-2); border-radius: .625rem; background: var(--tg-s1); font-weight: 500; color: var(--tg-ink); text-align: center; cursor: pointer; }
+.tg-find-btn.main { background: var(--tg-accent); border-color: var(--tg-accent); color: var(--tg-on-accent); } .tg-find-btn:disabled { opacity: .6; cursor: default; }
+.tg-find-acts { display: grid; gap: .5rem; } .tg-find-acts .s { margin: 0 0 .25rem; }
+.tg-find-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .375rem; margin-top: .625rem; }
+.tg-find-tiles > * { min-height: 4.5rem; padding: .5rem .5rem .5rem .625rem; border: 1px solid var(--tg-rule-2); border-radius: .625rem; background: var(--tg-s1); text-align: left; font-size: .75rem; line-height: 1.3; color: var(--tg-ink-2); transition: border-color .15s, background .15s; } .tg-find-tiles.live > * { min-height: 3.5rem; }
+.tg-find-tiles b { display: block; overflow: hidden; font: 500 .875rem/1.4 var(--font-mono); letter-spacing: -.03em; color: var(--tg-ink); white-space: nowrap; text-overflow: ellipsis; }
+.tg-find-tiles i { display: flex; gap: .1875rem; height: .3125rem; margin-top: .375rem; } .tg-find-tiles u { flex: 1; max-width: .5rem; border-radius: 1rem; background: var(--tg-rule-2); } .tg-find-tiles u.t { background: var(--tg-accent); }
+.tg-find-tiles .keep { background: none; border-style: dashed; } .tg-find-tiles .keep b { color: var(--tg-ink-2); } .tg-find-tiles .lit { border-color: var(--tg-accent); background: var(--tg-accent-bg); } .tg-find-tiles [aria-expanded=true] { outline: 2px solid var(--tg-accent); outline-offset: -1px; }
+.tg-find-ed { margin-top: .5rem; padding: .75rem; border: 1px solid var(--tg-rule-2); border-radius: .625rem; background: var(--tg-s1); } .tg-find-ed p { margin: 0 0 .625rem; font-size: .875rem; color: var(--tg-ink-2); } .tg-find-ed p b { font-weight: 500; color: var(--tg-ink); }
+.tg-find-ed .chips { display: flex; flex-wrap: wrap; gap: .375rem; } .tg-find-ed .chips button { min-height: 2.75rem; padding: 0 .625rem; border: 1px solid var(--tg-rule-2); border-radius: .5rem; font: 500 .8125rem var(--font-mono); color: var(--tg-ink-3); } .tg-find-ed .chips [aria-pressed=true] { background: var(--tg-accent-bg); border-color: var(--tg-accent); color: var(--tg-ink); }
+.tg-find-ed .lk { min-height: 2.75rem; margin-top: .25rem; font-size: .875rem; font-weight: 500; color: var(--tg-accent); }
+.tg-find-list { margin: .5rem 0 0; padding: 0; list-style: none; } .tg-find-list li:not(:has(.r)), .tg-find-list .r { display: grid; grid-template-columns: 3.75rem minmax(0, 1fr); gap: .75rem; align-items: center; width: 100%; min-height: 3.5rem; padding: .5rem 0; line-height: 1.35; text-align: left; } .tg-find-list li + li { border-top: 1px solid var(--tg-rule); }
+.tg-find-list .c { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 1.1875rem; font-weight: 500; text-align: right; white-space: nowrap; } .tg-find-list .c i { display: inline-grid; place-items: center; width: 1.75rem; height: 1.75rem; border: 1px solid var(--tg-rule-2); border-radius: 50%; font: 500 .8125rem/1 var(--font-sans); color: var(--tg-ink-2); }
+.tg-find-list b { display: block; font-weight: 500; } .tg-find-list small { display: block; font-size: .8125rem; color: var(--tg-ink-2); } .tg-find-list .now b, .tg-find-list [aria-pressed=true] b { color: var(--tg-accent); } .tg-find-list .was { opacity: .6; } .tg-find-list .zero .c { color: var(--tg-stop); } .tg-find-list .last .c { color: var(--tg-go); }
+.tg-find-win { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: .25rem 1rem; align-items: baseline; text-align: right; } .tg-find-win > span:nth-child(3n+1) { text-align: left; font-size: .875rem; color: var(--tg-ink-2); } .tg-find-win .h { font-size: .8125rem; color: var(--tg-ink-2); } .tg-find-win .o { color: var(--tg-ink-3); } .tg-find-win .x { font-size: 1.25rem; font-weight: 500; }
+.tg-find-room { padding: 1rem; border: 1px solid var(--tg-rule); border-radius: .75rem; background: var(--tg-s1); } .tg-find-room dl { display: grid; gap: .625rem; margin: .625rem 0 .875rem; font-size: .875rem; } .tg-find-room dt { display: flex; justify-content: space-between; gap: 1rem; font-weight: 500; } .tg-find-room dt span { font-weight: 400; color: var(--tg-ink-2); } .tg-find-room dd { height: .375rem; margin: .25rem 0 0; border-radius: .25rem; overflow: hidden; background: var(--tg-s2); } .tg-find-room dd u { display: block; height: 100%; border-radius: .25rem; background: var(--tg-accent); } .tg-find-room .s { margin-bottom: .75rem; }
+.tg-find-lanes { display: grid; gap: 1.75rem; margin-top: 1rem; } .tg-find-lanes > * { min-width: 0; } .tg-find-lanes h3 { margin: 0; font-size: .9375rem; font-weight: 500; } .tg-find-lanes .chg { margin: 0 0 .25rem; font-size: 1.25rem; font-weight: 600; letter-spacing: -.01em; line-height: 1.3; } .tg-find-lanes .chg s { font-size: 1rem; font-weight: 400; color: var(--tg-ink-3); }
+.tg-find-lanes .g { position: relative; min-height: 6.5rem; } .tg-find-lanes input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; } .tg-find-lanes input:focus-visible + svg { outline: 2px solid var(--tg-accent); outline-offset: 4px; }
+.tg-find .band { fill: color-mix(in srgb, var(--tg-go) 16%, transparent); } .tg-find .crv { fill: none; stroke: var(--tg-ink-2); stroke-width: 2; stroke-linejoin: round; } .tg-find circle.up { fill: var(--tg-go); } .tg-find circle.dn { fill: var(--tg-stop); }
+.tg-find-lanes .rd { display: flex; justify-content: space-between; gap: .75rem; margin: .375rem 0 0; font-size: .8125rem; color: var(--tg-ink-2); } .tg-find-flat { margin: 1.25rem 0 0; padding-top: .875rem; border-top: 1px solid var(--tg-rule); font-size: .875rem; color: var(--tg-ink-2); }
+.tg-find [data-exam] { min-height: 11.875rem; margin-top: .75rem; } .tg-find [data-exam] path { fill: none; stroke: var(--tg-ink-3); stroke-width: 1.75; stroke-linejoin: round; } .tg-find [data-exam] .b { stroke: var(--tg-go); stroke-width: 2.5; } .tg-find [data-exam] .ends { display: flex; justify-content: space-between; gap: 1rem; margin: .25rem 0 0; font-size: .75rem; color: var(--tg-ink-3); }
+.tg-find-months { display: grid; margin-top: .5rem; font-size: .75rem; line-height: 1.5; text-align: center; } .tg-find-months span { display: block; color: var(--tg-ink-3); } .tg-find-months b { font-family: var(--font-mono); font-weight: 500; } .tg-find-months .x { background: var(--tg-accent-bg); }
+@container (min-width: 56rem) {
+  .tg-find h1 { font-size: 2.25rem; } .tg-find-dates { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 2rem; } .tg-find-top { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 2rem; }
+  .tg-find-lanes { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2.5rem; } .tg-find section { margin-top: 3.5rem; } .tg-find-months { font-size: .875rem; }
+}
+@media (prefers-reduced-motion: reduce) { .tg-find .dot, .tg-find .eye { transition: none; animation: none; } }

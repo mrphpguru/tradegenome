@@ -9,6 +9,7 @@ use App\Domain\Strategy\Actions\ChangeStrategyStage;
 use App\Domain\Strategy\Enums\StrategyStage;
 use App\Domain\Strategy\Enums\TestRunStatus;
 use App\Domain\Strategy\Models\Strategy;
+use App\Domain\Strategy\Models\StrategySearch;
 use App\Domain\Strategy\Models\StrategyStageChange;
 use App\Domain\Strategy\Models\StrategyTestRun;
 use App\Domain\Strategy\Models\StrategyVersion;
@@ -114,9 +115,10 @@ final class RetireRuleDraft
                 return [];
             }
             $draft->delete();
-            $files = $this->files($version);
+            $files = [...$this->files($version), ...StrategySearch::where('strategy_version_id', $version->id)->get()->flatMap->files()->all()];
             StrategyTestRun::withChanges()->where('strategy_version_id', $version->id)->delete();
             StrategyStageChange::where('strategy_version_id', $version->id)->delete();
+            StrategySearch::where('strategy_version_id', $version->id)->delete();
             $strategy = $version->strategy;
             if ($kept) {
                 $version->update(['is_active' => false]);

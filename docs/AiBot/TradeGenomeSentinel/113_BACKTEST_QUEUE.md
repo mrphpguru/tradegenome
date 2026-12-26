@@ -101,6 +101,21 @@ Option tests also return `day_moves` (each day's first open to last close), so t
 public-lab loop waits on it (`publiclab/wake.py`) instead of sleeping, and the end of a test rings it too, so the next one starts straight away. The
 note only means "look now": the database is the queue, one test runs at a time as before, and the 60 s check stays for a lost note or Redis away.
 
+**Find a better version (mockup 129, 26 Dec 2026).** A search is one row in `strategy_searches`, queued and rung like a test, one at a time
+(`testruns.tick_searches`, own process at nice 19, 1,500 MB and 120 minutes at most). Door: `php artisan strategy:searches due | start <id> | finish <id>
+<file> | fail <id> <why> | stale <minutes>`. Laravel writes the whole input, `storage/bot-sentinel/strategy-searches/plan-<id>.json`: the rule, each setting
+with its values as edits (`ops`) on the rule, the values chosen, the learning days, the hidden days (`exam`, null = used already) and the limits from
+`config/strategy_search.json`. Sentinel answers with every test (`c` combination, `n` net, `f` worst fall, `k` the check it went out at, 5 = also passed,
+9 = winner, `w` why), the lines of the winner, its months, calm and big-move days and the exam. Stop = the file `stop-<id>`.
+1. Rounds: each value alone; mix the settings that moved the result; small steps around the best.
+2. Checks: more profit and a smaller worst fall than the version (10 % clearer once these days were used before); neighbours earn too; most months and
+   both calm and big-move days; the exam. The hidden days are the bench's sealed days, used ONCE for the best three. A later search has no exam left,
+   so its winner takes it on 20 new trading days of paper.
+3. The edits are made by Laravel and applied by both: `contracts/samples/strategy_search_ops.json` is the shared test.
+4. Speed on real prices, nothing recorded and the hidden days untouched: `php artisan strategy:searches plan <draft id> <file>`, then
+   `publiclab search-trial <file>`.
+Only option rules with a finished official test by today's rule engine. Not offered: "skip big-move days", which nobody can know in the morning.
+
 ## 1e. Paper for block rules (control panel phase 2, SB-3 §4d; owner 14 Dec 2026)
 
 The alerts job (the one shared strategy runner) asks Laravel at most once a minute (`php artisan strategy:stages`; paused

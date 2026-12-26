@@ -12,9 +12,11 @@ use App\Domain\PublicLab\Models\LabRuleDraft;
 use App\Domain\PublicLab\Repositories\Contracts\LabEngagementRepository;
 use App\Domain\PublicLab\Repositories\Contracts\LabSnapshotRepository;
 use App\Domain\PublicLab\Support\RuleDraftList;
+use App\Domain\PublicLab\Support\SearchDesk;
 use App\Domain\PublicLab\Support\VersionScreen;
 use App\Domain\Strategy\Actions\ChangeStrategyStage;
 use App\Domain\Strategy\Actions\QueueTestRun;
+use App\Domain\Strategy\Enums\SearchStatus;
 use App\Domain\Strategy\Enums\StrategyStage;
 use App\Domain\Strategy\Models\StrategyStageChange;
 use App\Domain\Strategy\Support\LiveGate;
@@ -434,6 +436,12 @@ class LabRequests extends Component
             'paperGoal' => LiveGate::get()['min_paper_trades'],
             'numbers' => $own ? RuleDraftList::result($own, $draft->ir) : null,
             'canBacktest' => $version && ! $own && ! $busy && isset(QueueTestRun::MARKETS[$market]),
+            'better' => match (true) {
+                ! $version || $draft->archived_at !== null => null,
+                (bool) ($found = SearchDesk::latest($draft))?->status->isOpen() => 'Search running',
+                SearchDesk::test($draft) !== null => 'Find a better version',
+                default => $found?->status === SearchStatus::Done ? 'Last search' : null,
+            },
             'canPaper' => $own && $stages->where('market', $market)->last()?->stage === null ? $market : null,
             'lines' => $draft->errors === [] && is_array($draft->ir) ? $this->keyed($renderer->lines($draft->ir), $draft) : [],
             'version' => $version,

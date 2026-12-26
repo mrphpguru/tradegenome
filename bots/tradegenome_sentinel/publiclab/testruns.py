@@ -28,6 +28,7 @@ IST = timezone(timedelta(hours=5, minutes=30))
 DAY_MS = 86_400_000
 PERIOD_DAYS = {"3m": 91, "6m": 182}
 CHILDREN: list[subprocess.Popen] = []
+SEARCHES: list[subprocess.Popen] = []
 MAX_CHILDREN = 1
 # Hard caps on one test (22 Dec 2026: an MCX test reached 6.6 GB and the T40 swapped until the charts nearly stopped).
 # Memory: the child's own address-space limit, so Python raises MemoryError and the run fails with a plain reason.
@@ -206,37 +207,50 @@ def forget(run_id: int | None) -> None:
 
 
 def tick(runner=artisan, spawn=None, now=time.monotonic, watch=wake.watch) -> list[int]:
-    """At every note (wake.py) and every minute from the public-lab loop: stop a child past MAX_MINUTES, fail a run whose child died without a word,
-    fail runs left 'running' with no child, then start what is queued, at most MAX_CHILDREN at once, never waiting."""
+    """The owner's tests: at every note (wake.py) and every minute from the public-lab loop."""
+    return tend(CHILDREN, "testrun", "test", MAX_MINUTES, STALE_MINUTES, MAX_CHILDREN, forget, runner, spawn, now, watch)
+
+
+def tick_searches(runner=None, spawn=None, now=time.monotonic, watch=wake.watch) -> list[int]:
+    """"Find a better version" (search.py): one at a time in its own place, so a test never waits behind a search."""
+    from bots.tradegenome_sentinel.publiclab import search
+    from bots.tradegenome_sentinel.publiclab.progress import path_of
+    return tend(SEARCHES, "search", "search", search.MAX_MINUTES, search.STALE_MINUTES, 1, lambda i: path_of(i, search.FOLDER).unlink(missing_ok=True),
+                runner or search.artisan, spawn, now, watch)
+
+
+def tend(children: list, command: str, word: str, max_minutes: int, stale: int, most: int, forget, runner, spawn, now, watch) -> list[int]:
+    """Stop a child past max_minutes, fail a run whose child died without a word, fail runs left 'running' with no child,
+    then start what is queued, at most `most` at once, never waiting."""
     alive = []
-    for c in CHILDREN:
+    for c in children:
         rid = getattr(c, "run_id", None)
-        if c.poll() is None and now() - getattr(c, "started", now()) > MAX_MINUTES * 60:
+        if c.poll() is None and now() - getattr(c, "started", now()) > max_minutes * 60:
             c.kill()
             c.wait()
             forget(rid)
-            runner("fail", str(rid), f"Stopped: this test ran longer than {MAX_MINUTES} minutes.")
+            runner("fail", str(rid), f"Stopped: this {word} ran longer than {max_minutes} minutes.")
         elif c.poll() is None:
             alive.append(c)
         elif c.returncode != 0 and rid is not None:  # killed (memory, by hand): the run never reported
             forget(rid)
-            runner("fail", str(rid), f"Stopped: the test process ended without a result (code {c.returncode}).")
-    CHILDREN[:] = alive
-    runner("stale", str(STALE_MINUTES))
+            runner("fail", str(rid), f"Stopped: the {word} process ended without a result (code {c.returncode}).")
+    children[:] = alive
+    runner("stale", str(stale))
     started = []
     for run in due(runner):
-        if len(CHILDREN) >= MAX_CHILDREN:
+        if len(children) >= most:
             break
         if (runner("start", str(run["id"]))[0] or {}).get("status") != "running":
             continue
         spawn = spawn or (lambda r: subprocess.Popen(["nice", "-n", "19", sys.executable, "-m", "bots.tradegenome_sentinel.publiclab",
-                                                      "testrun", json.dumps(r)], cwd=str(publish.REPO)))
+                                                      command, json.dumps(r)], cwd=str(publish.REPO)))
         c = spawn(run)
         try:
             c.run_id, c.started = run["id"], now()
         except AttributeError:
             pass
-        CHILDREN.append(c)
+        children.append(c)
         watch(c)
         started.append(run["id"])
     return started

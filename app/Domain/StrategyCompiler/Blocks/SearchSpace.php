@@ -1,0 +1,297 @@
+<?php
+
+namespace App\Domain\StrategyCompiler\Blocks;
+
+use App\Domain\MarketData\Sessions\SessionCatalog;
+
+/**
+ * What "Find a better version" may change on one rule with option legs (mockup 129, owner 26 Dec 2026): each setting of
+ * config/strategy_search.json as values for this rule, every value with the edits (`ops`) that put it in. Settings
+ * write to different places, so any mix of values is a rule; pairs the blocks refuse are listed by clashes(). Sentinel
+ * publiclab/search.py makes the same edits (cross-language test on contracts/samples/strategy_search_ops.json).
+ */
+final class SearchSpace
+{
+    private static ?array $file = null;
+
+    public function __construct(private readonly IrValidator $validator)
+    {
+    }
+
+    public static function config(): array
+    {
+        return self::$file ??= json_decode((string) file_get_contents(base_path('config/strategy_search.json')), true, 512, JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * @return list<array{id: string, name: string, long: string, group: string, now: string, at: ?int, values: list<array{label: string, ops: list<array<string, mixed>>}>}>
+     *         now = the rule's own value in words, at = its place in the values (null: it is not one of them)
+     */
+    public function of(array $ir): array
+    {
+        if (OptionCatalog::tradesChart($ir['position'] ?? null)) {
+            return [];
+        }
+        $ir = RuleChanges::normal($ir);
+        $out = [];
+        foreach (self::config()['settings'] as $s) {
+            $got = match ($s['id']) {
+                'start' => $this->start($ir, $s),
+                'close' => $this->close($ir, $s),
+                'profit', 'loss' => $this->money($ir, $s),
+                'leg' => $this->legStop($ir, $s),
+                'again' => $this->again($ir, $s),
+                'strike' => $this->strikes($ir, $s),
+                'hedge' => $this->hedge($ir, $s),
+                'skip' => $this->skip($ir, $s),
+            };
+            if ($got === null) {
+                continue;
+            }
+            [$now, $values] = $got;
+            $values = array_values(array_filter($values, fn ($v) => $v['label'] === $now || $this->validator->validate(self::apply($ir, $v['ops'])) === []));
+            if (count($values) > 1) {
+                $at = array_search($now, array_column($values, 'label'), true);
+                $out[] = ['id' => $s['id'], 'name' => $s['name'], 'long' => $s['long'], 'group' => $s['group'], 'now' => $now, 'at' => $at === false ? null : $at, 'values' => $values];
+            }
+        }
+
+        return $out;
+    }
+
+    /** The rule with these edits made. */
+    public static function apply(array $ir, array $ops): array
+    {
+        $ir = RuleChanges::normal($ir);
+        foreach ($ops as $op) {
+            $ref = &$ir;
+            foreach ($op['at'] as $i => $k) {
+                if (($op['cut'] ?? false) && $i === count($op['at']) - 1) {
+                    unset($ref[$k]);
+
+                    continue 2;
+                }
+                if (! isset($ref[$k])) {
+                    $ref[$k] = [];
+                }
+                $ref = &$ref[$k];
+            }
+            if (isset($op['add'])) {
+                $ref = [...$ref, ...$op['add']];
+            } elseif (isset($op['by'])) {
+                $ref = [...array_values(array_filter($ref, fn ($x) => ($x[$op['by']] ?? null) !== $op['id'])), ...($op['set'] === null ? [] : [$op['set']])];
+            } else {
+                $ref = $op['set'];
+            }
+            unset($ref);
+        }
+        if (($ir['day_limits'] ?? null) === []) {
+            unset($ir['day_limits']);
+        }
+
+        return RuleChanges::normal($ir);
+    }
+
+    /** The rule of one combination: setting id => place of its value; a setting not named keeps the rule's own. */
+    public static function rule(array $ir, array $space, array $choice): array
+    {
+        $ops = [];
+        foreach ($space as $s) {
+            if (isset($choice[$s['id']])) {
+                array_push($ops, ...$s['values'][$choice[$s['id']]]['ops']);
+            }
+        }
+
+        return self::apply($ir, $ops);
+    }
+
+    /**
+     * Two values that are fine alone but not together (a leg that may enter again after the trade has closed).
+     *
+     * @param  array<string, list<int>>  $chosen  setting id => the values that may be tried
+     * @return list<array{0: string, 1: int, 2: string, 3: int}>
+     */
+    public function clashes(array $ir, array $space, array $chosen): array
+    {
+        $ids = array_column($space, 'id');
+        $out = [];
+        foreach ($ids as $i => $a) {
+            foreach (array_slice($ids, $i + 1) as $b) {
+                foreach ($chosen[$a] ?? [] as $x) {
+                    foreach ($chosen[$b] ?? [] as $y) {
+                        if ($this->validator->validate(self::rule($ir, $space, [$a => $x, $b => $y])) !== []) {
+                            $out[] = [$a, $x, $b, $y];
+                        }
+                    }
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /** A start at a clock time, or some minutes into the market's day. */
+    private function start(array $ir, array $s): ?array
+    {
+        $hours = SessionCatalog::clockHours($ir['market'] ?? null);
+        $i = array_search('at_time', array_column($ir['setup'] ?? [], 'block'), true);
+        if ($hours === null || $i === false || count($ir['setup']) !== 1) {
+            return null;
+        }
+        $st = $ir['setup'][$i];
+        $after = (int) ($st['params']['after_min'] ?? 0);
+        $clock = $st['window']['from'] ?? null;
+        if ($clock === null && $this->opensAt($st['window'] ?? [], $hours['open'], $ir['market']) === false) {
+            return null;
+        }
+        $values = array_map(fn ($m) => ['label' => self::plus($hours['open'], $m), 'ops' => [$clock === null
+            ? ['at' => ['setup', $i, 'params', 'after_min'], 'set' => $m]
+            : ['at' => ['setup', $i, 'window', 'from'], 'set' => self::plus($hours['open'], $m - $after)]]], $s['minutes_after_open']);
+
+        return [self::plus($clock ?? $hours['open'], $after), $values];
+    }
+
+    private function opensAt(array $window, string $open, string $market): bool
+    {
+        foreach (SessionCatalog::sessionStarts($market) as $w) {
+            if ($w['id'] === ($window['session'] ?? null)) {
+                return ! isset($window['part']) && $w['open'] === $open;
+            }
+        }
+
+        return false;
+    }
+
+    private function close(array $ir, array $s): ?array
+    {
+        $hours = SessionCatalog::clockHours($ir['market'] ?? null);
+        $now = collect($ir['exit'] ?? [])->firstWhere('block', 'time_exit')['params']['at'] ?? null;
+        if ($hours === null || $now === null) {
+            return null;
+        }
+        $end = str_starts_with((string) $ir['market'], 'mcx') ? SessionCatalog::catalog()['indian']['mcx']['close']['us_dst'] : $hours['close'];  // MCX: its earlier, summer close, so a time works all year
+
+        return [$now, array_map(fn ($m) => ['label' => $at = self::plus($end, -$m), 'ops' => [
+            ['at' => ['exit'], 'by' => 'block', 'id' => 'time_exit', 'set' => ['block' => 'time_exit', 'params' => ['at' => $at]]]]], $s['minutes_before_close'])];
+    }
+
+    private function money(array $ir, array $s): array
+    {
+        $exits = array_column($ir['position']['exits'] ?? [], 'value', 'kind');
+        $kind = collect([$s['id'].'_inr', $s['id'].'_pct_of_premium'])->first(fn ($k) => isset($exits[$k])) ?? $s['id'].'_inr';
+        $now = $exits[$kind] ?? null;
+        $words = fn ($v) => str_ends_with($kind, '_inr') ? '₹'.IrRenderer::inr($v) : (float) $v.'%';
+        $op = fn ($v) => ['at' => ['position', 'exits'], 'by' => 'kind', 'id' => $kind, 'set' => $v === null ? null : ['kind' => $kind, 'value' => $v]];
+        $values = array_map(fn ($t) => ['label' => $words($v = self::nice($t * ($now ?? $s['if_unset_inr']), (float) $t === 1.0)), 'ops' => [$op($v)]], $s['times']);
+        if ($s['none'] || $now === null) {
+            $values[] = ['label' => 'none', 'ops' => [$op(null)]];
+        }
+
+        return [$now === null ? 'none' : $words($now), $values];
+    }
+
+    /** @return list<int> the legs whose stop and strike a search moves: the sold options, else every option leg */
+    private static function legs(array $ir): array
+    {
+        $opts = array_filter($ir['position']['legs'] ?? [], fn ($lg) => ! in_array($lg['kind'] ?? null, OptionCatalog::FUTURES, true));
+        $sold = array_filter($opts, fn ($lg) => ($lg['side'] ?? null) === 'sell');
+
+        return array_keys($sold ?: $opts);
+    }
+
+    private function legStop(array $ir, array $s): ?array
+    {
+        $legs = self::legs($ir);
+        if ($legs === []) {
+            return null;
+        }
+        $of = fn (int $i) => $ir['position']['legs'][$i]['exit'] ?? [];
+        $now = array_values(array_unique(array_map(fn ($i) => isset($of($i)['stop']) ? OptionCatalog::amountWords($of($i)['stop']) : 'none', $legs)));
+        $words = count($now) === 1 ? $now[0] : (count(preg_grep('/%$/', $now)) === count($now) ? str_replace('%', '', implode(' / ', $now)).'%' : implode(' / ', $now));
+        $ops = fn ($pct) => array_merge(...array_map(fn ($i) => $pct === null ? [['at' => ['position', 'legs', $i, 'exit', 'stop'], 'cut' => true]]
+            : [['at' => ['position', 'legs', $i, 'exit', 'then'], 'set' => $of($i)['then'] ?? 'stay'], ['at' => ['position', 'legs', $i, 'exit', 'stop'], 'set' => ['unit' => 'pct', 'value' => $pct]]], $legs));
+
+        return [$words, [...array_map(fn ($p) => ['label' => $p.'%', 'ops' => $ops($p)], $s['pct']), ...($s['none'] ? [['label' => 'none', 'ops' => $ops(null)]] : [])]];
+    }
+
+    private function again(array $ir, array $s): ?array
+    {
+        $legs = self::legs($ir);
+        $hours = SessionCatalog::clockHours($ir['market'] ?? null);
+        $rules = array_map(fn ($i) => $ir['position']['legs'][$i]['exit'] ?? [], $legs);
+        if ($legs === [] || $hours === null || in_array('close', array_column($rules, 'then'), true)) {
+            return null;
+        }
+        $a = array_column($rules, 'again')[0] ?? ['how' => 'first_price', 'until' => self::plus($hours['close'], -OptionCatalog::legExits()['defaults']['again_minutes_before_end'])];
+        $words = fn (int $n) => ['no', 'once', 'twice'][$n] ?? $n.' times';
+        $now = array_values(array_unique(array_map(fn ($r) => $words((int) ($r['again']['times'] ?? 0)), $rules)));
+
+        return [implode(' / ', $now), array_map(fn ($n) => ['label' => $words($n), 'ops' => array_map(fn ($i) => $n === 0
+            ? ['at' => ['position', 'legs', $i, 'exit', 'again'], 'cut' => true]
+            : ['at' => ['position', 'legs', $i, 'exit', 'again'], 'set' => ['times' => $n] + $a], $legs)], $s['times'])];
+    }
+
+    /** Sold strikes counted from the price, moved the same distance away from it on every sold leg. */
+    private function strikes(array $ir, array $s): ?array
+    {
+        $legs = array_values(array_filter(self::legs($ir), fn ($i) => $ir['position']['legs'][$i]['side'] === 'sell'));
+        $of = fn (int $i) => $ir['position']['legs'][$i];
+        if ($legs === [] || array_filter($legs, fn ($i) => ($of($i)['strike']['rule'] ?? null) !== 'atm') !== []) {
+            return null;
+        }
+        $away = fn (int $i) => $of($i)['kind'] === 'PE' ? -1 : 1;
+        $now = array_values(array_unique(array_map(fn ($i) => (int) ($of($i)['strike']['n'] ?? 0) * $away($i), $legs)));
+        $words = fn (int $n) => $n === 0 ? 'nearest' : ($n > 0 ? self::steps($ir, $n).' away' : self::steps($ir, -$n).' closer');
+
+        return [implode(' / ', array_map($words, $now)), array_map(fn ($n) => ['label' => $words($n), 'ops' => array_map(
+            fn ($i) => ['at' => ['position', 'legs', $i, 'strike'], 'set' => ['rule' => 'atm', 'n' => $n * $away($i)]], $legs)], $s['steps'])];
+    }
+
+    /** A bought option behind every sold one, so a big move costs a fixed amount at most. */
+    private function hedge(array $ir, array $s): ?array
+    {
+        $all = $ir['position']['legs'] ?? [];
+        $step = OptionCatalog::underlying((string) ($ir['position']['underlying'] ?? ''))['strike_step'] ?? null;
+        if ($step === null || array_filter($all, fn ($lg) => ($lg['side'] ?? null) !== 'sell' || ! in_array($lg['kind'] ?? null, ['CE', 'PE', 'signal', 'signal_opposite'], true)) !== []
+            || count($all) * 2 > OptionCatalog::MAX_LEGS) {
+            return null;
+        }
+        $behind = fn (int $n) => array_map(fn ($i) => ['side' => 'buy', 'strike' => ['rule' => 'from_leg', 'points' => $n * $step, 'leg' => $i + 1]]
+            + array_diff_key($all[$i], ['exit' => 1]), array_keys($all));
+
+        return ['none', array_map(fn ($n) => $n === 0 ? ['label' => 'none', 'ops' => []]
+            : ['label' => self::steps($ir, $n).' away', 'ops' => [['at' => ['position', 'legs'], 'add' => $behind($n)]]], $s['steps'])];
+    }
+
+    private function skip(array $ir, array $s): array
+    {
+        $on = $ir['day_limits']['skip_expiry'] ?? null;
+        $kind = $on ?? (in_array('week', array_map(fn ($lg) => $lg['expiry']['rule'] ?? null, $ir['position']['legs'] ?? []), true) ? 'week' : 'month');
+
+        return [$on === null ? 'none' : 'expiry', array_map(fn ($d) => ['label' => $d, 'ops' => [$d === 'none'
+            ? ['at' => ['day_limits', 'skip_expiry'], 'cut' => true] : ['at' => ['day_limits', 'skip_expiry'], 'set' => $kind]]], $s['days'])];
+    }
+
+    /** "100" points where the strike step is fixed, else "2 strikes". */
+    private static function steps(array $ir, int $n): string
+    {
+        $step = OptionCatalog::underlying((string) ($ir['position']['underlying'] ?? ''))['strike_step'] ?? null;
+
+        return $step ? (string) ($n * $step) : $n.' '.($n === 1 ? 'strike' : 'strikes');
+    }
+
+    private static function plus(string $hm, int $minutes): string
+    {
+        [$h, $m] = array_map('intval', explode(':', $hm));
+
+        return sprintf('%02d:%02d', intdiv($t = ($h * 60 + $m + $minutes + 1440) % 1440, 60), $t % 60);
+    }
+
+    /** Two figures are enough for a limit: 999.9 is 1000. The rule's own value stays as it is. */
+    private static function nice(float $v, bool $own): int|float
+    {
+        $v = $own ? $v : round($v, 1 - (int) floor(log10($v)));
+
+        return $v == (int) $v ? (int) $v : $v;
+    }
+}

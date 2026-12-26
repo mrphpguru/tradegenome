@@ -42,6 +42,11 @@ class Progress:
         self.now.update(phase="checking", share=round(part, 2))
         self._write()
 
+    def put(self, force: bool = False, **now) -> None:
+        """Another kind of job's own facts (publiclab/search.py)."""
+        self.now.update(now)
+        self._write(force)
+
     def start(self) -> None:
         self._write(force=True)
 

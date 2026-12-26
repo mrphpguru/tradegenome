@@ -17,6 +17,9 @@
 @if ($family)
     <a href="{{ route('system.strategy-builder', ['draft' => $draft->id]) }}" class="{{ $canBacktest ? $btn : $btnMain }} flex-1 sm:flex-none" wire:navigate>Change version {{ $family['n'] }}</a>
 @endif
+@if ($better)
+    <a href="{{ route('system.strategy-search', ['draft' => $draft->id]) }}" class="{{ $btn }} flex-1 sm:flex-none" wire:navigate>{{ $better }}</a>
+@endif
 @if ($canPaper)
     <button type="button" class="{{ $family ? $btn : $btnMain }} flex-1 sm:flex-none" wire:click="paper('{{ $canPaper }}', true)" wire:loading.attr="disabled">{{ $family ? 'Send version '.$family['n'].' to paper' : 'Start paper' }}</button>
 @endif
