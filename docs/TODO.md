@@ -1445,3 +1445,4 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Live, on draft 67 (restored, then archived again): 6-month explore run 64 queued 19:20:19 IST and started the same second. It ran 4 s (17 Jun – 24 Oct, 77 trades, −₹1,989).
   - The page went "Waiting" → "Taking each trade by your rule" at t+3.6 s, the count climbed 0 → 27 over 2.7 s, and the result opened at t+6.5 s. No progress file left behind.
   - Idle, 5 minutes: before 0.60 % of one core, 120 MB, 1 thread. After 0.60 %, 102 MB, 1 thread, so no spinning. The publisher built at 19:20:06 and keeps its 5-minute check. No errors.
+- 26 Dec 2026 19:27 IST: quick start of tests (42ecabb1) LIVE on the T40: a 6-month test started in the second it was queued, 6.5 s from click to result, trade count seen climbing, idle CPU unchanged (0.60% of a core).
