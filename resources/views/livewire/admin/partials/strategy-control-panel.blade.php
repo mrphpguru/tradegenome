@@ -17,7 +17,7 @@
         <ul class="divide-y divide-slate-100">
             @foreach ($runs as $r)
                 @php
-                    $res = $r->result ?? [];
+                    $res = \App\Domain\Strategy\Support\TestRunTrades::tested($r);
                     $rn = $runNumbers[$r->id] ?? null;
                     $badge = $r->isOfficial() ? \App\Domain\PublicLab\DTOs\LabStrategyPage::badge(['code' => $res['verdict'] ?? null, 'words' => '']) : null;
                     $span = isset($res['from_ms'], $res['to_ms']) ? \App\Domain\Strategy\Support\BacktestNumbers::testDay($res['from_ms'], false, 'j M').'–'.\App\Domain\Strategy\Support\BacktestNumbers::testDay($res['to_ms'], true, 'j M') : ($r->period === 'custom' ? $r->from_date?->format('j M').'–'.$r->to_date?->format('j M') : $r->period);

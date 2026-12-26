@@ -120,4 +120,25 @@ class StrategyNumbersTest extends TestCase
             ->assertSee("only: 'loss'")->assertSee('$el.parentElement.clientWidth', false)->assertDontSee('CoinDCX');
         $this->actingAs(User::factory()->create())->get('/admin/system/lab-requests?draft='.$d->id)->assertForbidden();
     }
+
+    public function test_the_period_is_the_days_our_option_prices_cover(): void
+    {
+        $run = $this->straddle();
+        $res = $run->result;
+        $t0 = $res['trade_list'][0]['entry_ms'];
+        $gone = fn (int $day) => ['entry_ms' => $t0 + $day * self::DAY, 'side' => 'long', 'status' => null, 'net_inr' => null, 'why' => 'leg 1: no stored chain'];
+        // 60 unpriced days before the first trade, one between the trades' days, five after the last
+        $res['trade_list'] = [...array_map($gone, range(-60, -1)), ...$res['trade_list'], ...array_map($gone, range(4, 8))];
+        $res['trade_list'][62] = ['net_inr' => null] + $res['trade_list'][62];
+        $res['from_ms'] = $t0 - 60 * self::DAY;
+        $run->forceFill(['result' => $res])->save();
+
+        $got = \App\Domain\Strategy\Support\TestRunTrades::tested($run->fresh());
+        $day = fn (int $ms) => \Carbon\CarbonImmutable::createFromTimestampMs($ms)->timezone('Asia/Kolkata')->startOfDay();
+        $this->assertSame([$day($t0)->getTimestampMs(), $day($t0 + 4 * self::DAY)->getTimestampMs(), 69, 66],
+            [$got['from_ms'], $got['to_ms'], $got['asked_days'], $got['missed_days']]);
+        Livewire::actingAs($this->owner)->test(StrategyNumbers::class, ['run' => $run->id])
+            ->assertViewHas('n', fn ($n) => $n['per_week'] === 3.0 && abs($n['yearly_pct']) > 1.25)
+            ->assertSee('66 of 69 days had no usable option prices');
+    }
 }

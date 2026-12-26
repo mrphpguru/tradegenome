@@ -1384,3 +1384,4 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
     - Final ₹2,69,829, return −3.2 %, max drawdown −₹28,247 (−9.5 %), Calmar −0.42, PF 0.88, costs ₹9,754.
   - At 390 px the rule is folded (open at 1366). 77 opens 77 trades, Won 43, Lost 34. Light and dark, no sideways scroll, no errors.
   - Finding: "Tested 1 Jan – 26 Oct 2026, 1.8 trades a week" counts the 121 days with no stored chain; the trades only run 17 Jun – 23 Oct.
+- 26 Dec 2026 14:55 IST: **"Tested" dates FIXED for every option rule** (T40 finding above): `TestRunTrades::tested()` gives a run's result with the period its stored option prices cover and how many days had none; the details page, its backtest list and the builder's Step 5 "same rule" table read it, so trades a week, yearly return and Calmar use the real span. Chart rules were right already (`bench.explore` starts where the candles do).

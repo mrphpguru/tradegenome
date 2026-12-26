@@ -99,16 +99,17 @@ class StrategyNumbers extends Component
         $r = StrategyTestRun::with('version')->findOrFail($this->run);
         $ir = $r->version?->ir ?? [];
         $rows = TestRunTrades::rows($r);
+        $res = TestRunTrades::tested($r);
         $tz = (string) ($ir['tz'] ?? 'Asia/Kolkata');
-        $inr = isset($r->result['money']);
+        $inr = isset($res['money']);
         $typed = (float) preg_replace('/[^\d.]/', '', $this->capital);
         $capital = $typed > 0 ? $typed : $this->margin;
         $n = match (true) {
-            $inr => BacktestNumbers::ofResults($rows, $r->result, 'inr', $capital, $tz),
-            is_array($ir['money'] ?? null) => BacktestNumbers::of($rows, $r->result, $ir['money'], $r->market, $tz),
+            $inr => BacktestNumbers::ofResults($rows, $res, 'inr', $capital, $tz),
+            is_array($ir['money'] ?? null) => BacktestNumbers::of($rows, $res, $ir['money'], $r->market, $tz),
             default => null,
-        } ?? BacktestNumbers::ofResults($rows, $r->result ?? [], 'r', null, $tz);
+        } ?? BacktestNumbers::ofResults($rows, $res, 'r', null, $tz);
 
-        return view('livewire.admin.strategy-numbers', ['n' => $n, 'inr' => $inr, 'short' => $inr && $typed > 0 && $this->margin !== null && $typed < $this->margin]);
+        return view('livewire.admin.strategy-numbers', ['n' => $n, 'inr' => $inr, 'missed' => $res['missed_days'] ?? 0, 'asked_days' => $res['asked_days'] ?? 0, 'short' => $inr && $typed > 0 && $this->margin !== null && $typed < $this->margin]);
     }
 }

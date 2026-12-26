@@ -27,7 +27,7 @@
             <div class="bg-white px-4 py-2"><dt>Average loss</dt><dd class="{{ $tone($n['avg_loss']) }}">{{ $m($n['avg_loss']) }}</dd></div>
             <div class="bg-white px-4 py-2"><dt>Costs, in the result</dt><dd class="text-slate-900">{{ $n['costs'] === null ? 'included' : $m($n['costs'], false) }}</dd></div>
             <div class="bg-white px-4 py-2"><dt>Longest losing run</dt><dd class="text-slate-900">{{ $n['losing_run'] }} {{ \Illuminate\Support\Str::plural('trade', $n['losing_run']) }}</dd></div>
-            <div class="bg-white px-4 py-2 @xl:col-span-3 {{ $n['start'] !== null ? '@4xl:col-span-5' : '' }}"><dt>Tested</dt><dd class="!font-sans text-slate-900">{{ BacktestNumbers::testDay($n['from_ms']) }} – {{ BacktestNumbers::testDay($n['to_ms'], true) }}, {{ $n['per_week'] }} trades a week</dd></div>
+            <div class="bg-white px-4 py-2 @xl:col-span-3 {{ $n['start'] !== null ? '@4xl:col-span-5' : '' }}"><dt>Tested</dt><dd class="!font-sans text-slate-900">{{ BacktestNumbers::testDay($n['from_ms']) }} – {{ BacktestNumbers::testDay($n['to_ms'], true) }}, {{ $n['per_week'] }} trades a week</dd>@if ($missed)<dd class="!font-sans !text-xs text-slate-500">{{ $missed }} of {{ $asked_days }} days had no usable option prices, so they are left out.</dd>@endif</div>
         </dl>
         @if ($inr)
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-100 px-4 py-2 text-xs text-slate-500">

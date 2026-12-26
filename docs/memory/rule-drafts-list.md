@@ -18,3 +18,4 @@ compared: "Best result first" sorts each unit by itself, winners first. Browser 
 **Margin (26 Dec):** owner wants the minimum margin worked out for any strategy, and it answers "which capital" for the return % rows. Plan and real figures are in `docs/TODO.md` (26 Dec 13:36 IST): Fyers' basket calculator first, Angel One spare, one shared margin library, never a private copy. A broker returns today's margin only, so say so beside an old test.
 
 **Details page built (26 Dec, owner "Yes do"):** `partials/rule-draft` + `StrategyNumbers`. Numbers only from `BacktestNumbers` (`of` = crypto with a trade size, `ofResults` = option rules in Rs, or R with no % rows). Calmar = return a year / max drawdown.
+A test's dates always come from `TestRunTrades::tested()`, never `result.from_ms` directly: option tests ask for Jan on, but our chains start in June.

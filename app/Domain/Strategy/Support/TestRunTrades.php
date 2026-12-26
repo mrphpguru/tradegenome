@@ -24,8 +24,40 @@ final class TestRunTrades
         return storage_path('bot-sentinel/strategy-test-runs/run-'.$runId.'.json');
     }
 
-    /** The trades as stored, oldest first. */
+    /** The trades with a result, oldest first. */
     public static function raw(StrategyTestRun $run): array
+    {
+        return array_values(array_filter(self::stored($run), fn ($t) => isset($t['r']) || isset($t['net_inr'])));
+    }
+
+    /**
+     * The run's result with the period its prices really cover: an option test asks for a window our stored chains may not
+     * fill, and a day it could not price is not a tested day. from_ms / to_ms move in past the unpriced days at each end;
+     * missed_days of asked_days had no usable option prices. A chart rule's period already starts where its candles do.
+     */
+    public static function tested(StrategyTestRun $run): array
+    {
+        $res = $run->result ?? [];
+        $list = isset($res['money'], $res['from_ms'], $res['to_ms']) ? self::stored($run) : [];
+        $day = fn (array $t) => CarbonImmutable::createFromTimestampMs((int) $t['entry_ms'])->timezone('Asia/Kolkata')->startOfDay();
+        $priced = array_values(array_filter($list, fn ($t) => isset($t['net_inr'])));
+        if ($priced === []) {
+            return $res;
+        }
+        if (! isset($list[0]['net_inr'])) {
+            $res['from_ms'] = max((int) $res['from_ms'], $day($priced[0])->getTimestampMs());
+        }
+        if (! isset(end($list)['net_inr'])) {
+            $res['to_ms'] = min((int) $res['to_ms'], $day(end($priced))->addDay()->getTimestampMs());
+        }
+        $days = fn (array $ts) => array_unique(array_map(fn ($t) => $day($t)->toDateString(), $ts));
+        $all = $days($list);
+
+        return ['asked_days' => count($all), 'missed_days' => count(array_diff($all, $days($priced)))] + $res;
+    }
+
+    /** Every setup as stored, oldest first; one an option test could not price has no result. */
+    private static function stored(StrategyTestRun $run): array
     {
         $list = $run->result['trade_list'] ?? null;
         if (! is_array($list) && $run->status === TestRunStatus::Done) {
@@ -33,9 +65,7 @@ final class TestRunTrades
             $list = is_file($file) ? (json_decode((string) file_get_contents($file), true)['trade_list'] ?? null) : null;
         }
 
-        return collect(is_array($list) ? $list : [])
-            ->filter(fn ($t) => is_array($t) && isset($t['entry_ms']) && (isset($t['r']) || isset($t['net_inr'])))
-            ->sortBy('entry_ms')->values()->all();
+        return collect(is_array($list) ? $list : [])->filter(fn ($t) => is_array($t) && isset($t['entry_ms']))->sortBy('entry_ms')->values()->all();
     }
 
     /** @return list<array{when: string, side: string, entry: mixed, stop: mixed, exit: mixed, ended: string, r: ?float, inr: ?float, story: ?string}> */

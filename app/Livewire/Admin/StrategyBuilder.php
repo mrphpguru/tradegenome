@@ -535,7 +535,7 @@ class StrategyBuilder extends Component
             ->where('kind', \App\Domain\Strategy\Models\StrategyTestRun::OFFICIAL)->latest('id')->first() : null;
         $done = $run?->status === \App\Domain\Strategy\Enums\TestRunStatus::Done;
         $trades = $done ? \App\Domain\Strategy\Support\TestRunTrades::rows($run) : [];
-        $res = $done ? ($run->result ?? []) : [];
+        $res = $done ? \App\Domain\Strategy\Support\TestRunTrades::tested($run) : [];
         $kpi = null;
         if ($done) {
             if (isset($res['money'])) {
@@ -614,7 +614,7 @@ class StrategyBuilder extends Component
                 $run->status === \App\Domain\Strategy\Enums\TestRunStatus::Done => 'done',
                 default => 'busy',
             };
-            $rows[] = [...$row($a['name'], $state === 'done' ? $numbersOf($run, $a['market']) : null, $state, $a, $state === 'done' ? ($run->result ?? []) : null),
+            $rows[] = [...$row($a['name'], $state === 'done' ? $numbersOf($run, $a['market']) : null, $state, $a, $state === 'done' ? \App\Domain\Strategy\Support\TestRunTrades::tested($run) : null),
                 'list' => $state === 'done' ? \App\Domain\Strategy\Support\TestRunTrades::rows($run) : []];  // its trades, each opening its Story
         }
         $points = app(Vocabulary::class)->pricePoints($this->ir);
