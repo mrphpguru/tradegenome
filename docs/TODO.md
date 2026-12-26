@@ -1477,3 +1477,10 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - [ ] Paper: count the 20 new trading days of a version whose exam is on paper and say passed / failed on its page.
   - [ ] Deleting a version deletes its searches, and with them the note that the hidden days were used. Keep that date on the strategy.
   - [ ] Crypto chart rules: the same search needs their own settings list (stop, target, filters).
+- 2026-12-26 (T40 deploy thread) a3506294 deployed (find a better version, mockup 129). Migration strategy_searches (add-only). Pull, build, view:clear, config:cache; restarted public-lab and builder.
+  - Old against new code: same trades for NSE v64, MCX v33 and crypto v50.
+  - 86 Sentinel tests and the PublicLab PHP tests pass.
+  - The new route 404'd until `route:cache`. I missed that step; memory deploy-procedure already says to run it when routes change.
+  - Trial (plan 68, search-trial from the work copy, nothing recorded): 126 s, peak 87 MB, 299 tests over 69 days (18 Jun – 23 Oct). Base −₹5,424, best +₹12,853.
+  - The page says "77 trading days … 17 Jun to 23 Oct", which does not match the 69 days the trial used.
+  - The search page shows the map and dates. Start was not pressed.
