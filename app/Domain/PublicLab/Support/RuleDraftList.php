@@ -9,10 +9,12 @@ use App\Domain\Strategy\Enums\StrategyStage;
 use App\Domain\Strategy\Enums\TestRunStatus;
 use App\Domain\Strategy\Models\StrategyStageChange;
 use App\Domain\Strategy\Models\StrategyTestRun;
+use App\Domain\Strategy\Models\StrategyVersion;
 use App\Domain\Strategy\Support\BacktestNumbers;
 use App\Domain\Strategy\Support\LiveGate;
 use App\Domain\Strategy\Support\PaperRecord;
 use App\Domain\Strategy\Support\TestRunTrades;
+use App\Domain\Strategy\Support\VersionComparison;
 use App\Domain\StrategyCompiler\Blocks\IrRenderer;
 use App\Domain\StrategyCompiler\Blocks\PerpRules;
 use Carbon\CarbonInterface;
@@ -21,7 +23,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 /**
- * Every rule draft as one list row (mockup 123, owner 26 Dec 2026): where it stands, its official backtest in the unit
+ * Every strategy as one list row (mockups 123 and 128, owner 26 Dec 2026), its versions together and an undecided draft on its own: where it stands, its official backtest in the unit
  * the builder shows (money when the rule has a size, else R) and the one next step. Read only. A finished run never
  * changes, so its headline numbers are kept by run id and its trade list is read once.
  */
@@ -48,7 +50,64 @@ final class RuleDraftList
         $stages = StrategyStageChange::query()->whereIn('strategy_version_id', $versions)->orderBy('id')
             ->get(['id', 'strategy_version_id', 'market', 'stage', 'created_at'])->groupBy('strategy_version_id');
 
-        return $drafts->map(fn (LabRuleDraft $d) => $this->row($d, $runs->get($d->strategy_version_id, collect()), $stages->get($d->strategy_version_id, collect())));
+        $numbers = StrategyVersion::query()->whereIn('id', $versions)->get(['id', 'strategy_id', 'version_number'])->keyBy('id');
+        $of = fn (LabRuleDraft $d) => ($numbers[$d->strategy_version_id]->strategy_id ?? '').'|'.($d->ir['market'] ?? '');
+        $sizes = $drafts->whereNotNull('strategy_version_id')->groupBy($of)->map(fn ($g) => $g->unique('strategy_version_id')->count());
+
+        return $drafts->map(function (LabRuleDraft $d) use ($runs, $stages, $numbers, $of, $sizes) {
+            $n = $numbers[$d->strategy_version_id]->version_number ?? null;
+            $row = $this->row($d, $runs->get($d->strategy_version_id, collect()), $stages->get($d->strategy_version_id, collect()));
+            if ($row['group'] === 'arch' && $n !== null && $sizes[$of($d)] > 1) {
+                $row['stage'] = 'Archived, version '.$n;
+            }
+
+            return $row + ['ids' => [$d->id], 'n' => $n, 'ir' => $d->ir, 'versions' => 1,
+                'family' => $d->status === LabDraftStatus::Approved && $d->archived_at === null && $n !== null ? $of($d) : 'draft '.$d->id];
+        })->groupBy('family')->map(fn (Collection $g) => $this->family($g))->values();
+    }
+
+    /**
+     * The versions of one strategy as one row (mockup 128): it opens on the newest one and shows the result of the version
+     * that makes most or loses least on the days all of them were tested.
+     *
+     * @param  Collection<int, array<string, mixed>>  $rows  newest first
+     */
+    private function family(Collection $rows): array
+    {
+        $all = $rows->pluck('ids')->flatten()->all();
+        $rows = $rows->unique('n')->sortByDesc('n')->values();
+        $new = $rows->first();
+        if ($rows->count() < 2) {
+            return ['ids' => $all, 'ir' => null] + $new;
+        }
+        $done = $rows->whereNotNull('run_id')->sortBy('n');
+        $cmp = VersionComparison::of($done->map(fn ($r) => ['n' => $r['n'], 'run' => $r['run'], 'ir' => $r['ir']])->values()->all());
+        $nets = $cmp ? array_map(fn ($v) => $v['net'], $cmp['versions']) : [];
+        $best = $cmp ? $done->firstWhere('n', array_search(max($nets), $nets, true)) : $done->last();
+        $paper = $rows->firstWhere('group', 'paper');
+        $busy = $rows->firstWhere('group', 'run');
+        $count = $rows->count().' versions';
+
+        return [
+            'ids' => $all, 'ir' => null, 'run' => null, 'versions' => $rows->count(),
+            'group' => $paper ? 'paper' : ($busy ? 'run' : $new['group']),
+            'stage' => match (true) {
+                $paper !== null => $count.', version '.$paper['n'].' '.lcfirst($paper['stage']),
+                $busy !== null => $count.', testing version '.$busy['n'],
+                $new['group'] === 'done' => $count.', newest tested '.lcfirst(self::day($new['updated'])),
+                default => $count.', newest '.lcfirst($new['stage']),
+            },
+            'run_id' => $best['run_id'] ?? null,
+            'result' => $best === null ? null : ($cmp ? ['net' => $nets[$best['n']], 'unit' => $cmp['unit'],
+                'says' => 'version '.$best['n'].($nets[$best['n']] > 0 ? ' makes most' : ' loses least')] : ['says' => 'version '.$best['n']]) + $best['result'],
+            'updated' => $this->newest($rows->pluck('updated')->all()),
+            'find' => $rows->pluck('find')->implode(' '),
+        ] + $new;
+    }
+
+    private static function day(?CarbonInterface $at): string
+    {
+        return self::when($at) === 'Today' ? 'today' : 'on '.$at?->copy()->timezone('Asia/Kolkata')->format('j M');
     }
 
     /** @param  Collection<int, array<string, mixed>>  $rows */
@@ -195,6 +254,7 @@ final class RuleDraftList
             'group' => $group, 'stage' => $stage, 'step' => $step,
             'can_test' => $group === 'todo' && isset(QueueTestRun::MARKETS[$market]),
             'run_id' => $done?->id,
+            'run' => $done,
             'result' => $done ? self::result($done, $ir) : null,
             'updated' => $this->newest([$d->updated_at, $runs->first()?->finished_at ?? $runs->first()?->created_at, $stages->last()?->created_at]),
             'find' => mb_strtolower($name.' '.$rule.' '.$marketName.' #'.$d->id),

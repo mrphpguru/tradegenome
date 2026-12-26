@@ -12,7 +12,7 @@
         <div class="flex min-h-12 items-center justify-between gap-2 border-b border-slate-100 px-4">
             <h2 id="runs-h" class="text-sm font-semibold text-slate-900">Backtests</h2>
             </div>
-        @if ($waiting = $runs->last(fn ($r) => in_array($r->status->value, ['queued', 'running'], true)))
+        @if (! $family && $waiting = $runs->last(fn ($r) => in_array($r->status->value, ['queued', 'running'], true)))
             <x-tg.test-wait :run="$waiting" :market="RuleDraftList::marketName($waiting->market)" :name="$version->ir['name'] ?? ''" class="border-b border-slate-100" wire:key="wait-{{ $waiting->id }}" />
         @endif
         @if ($runs->isEmpty())<p class="px-4 py-3 text-sm text-slate-500">None yet.</p>@endif

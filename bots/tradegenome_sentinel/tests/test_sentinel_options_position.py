@@ -192,6 +192,13 @@ def test_the_builder_preview_and_test_now_price_the_straddle_in_rupees(tmp_path)
     res = testruns.result_of({"ir_file": str(f), "market": "nifty", "kind": "explore", "from": "2026-12-14", "to": "2026-12-14"},
                              minutes_of=lambda mk, lo, hi: _minutes(lo, hi), now_ms=ms(16, 0, 20), chain=src)
     assert res["verdict"] is None and res["money"]["trades"] == 1 and res["trade_list"][0]["legs"][0]["side"] == "sell"
+    assert list(res["day_moves"]) == ["2026-12-14"]  # the tested days only, not the warm-up before them
+
+
+def test_a_days_move_is_its_first_open_to_its_last_close():
+    m = {ms(9, 16): (105, 109, 90, 107), ms(9, 15): (100, 106, 99, 105), ms(15, 29): (110, 130, 108, 112.5), ms(9, 15, 15): (200, 201, 190, 192)}
+    assert position.day_moves(m, ms(0, 0), ms(0, 0, 16)) == {"2026-12-14": 12.5, "2026-12-15": -8.0}
+    assert position.day_moves(m, ms(0, 0, 15), ms(0, 0, 16)) == {"2026-12-15": -8.0}
 
 
 def test_the_builder_shows_the_legs_on_the_newest_chain_for_both_signal_sides():

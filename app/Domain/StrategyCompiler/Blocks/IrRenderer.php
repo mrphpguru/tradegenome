@@ -502,6 +502,14 @@ final class IrRenderer
         return $this->block($b, null, $plain);
     }
 
+    /** One start step in words, with its own time window. */
+    public function step(array $ir, int $i): string
+    {
+        $this->lines($ir);
+
+        return $this->block($ir['setup'][$i], $ir['setup'][$i]);
+    }
+
     /**
      * The Which-way boxes in words, one per side: "Buy if A and B, or if C" (short: for the story).
      *
@@ -678,7 +686,7 @@ final class IrRenderer
         return strtoupper($tf);
     }
 
-    private function dayLimits(array $d): string
+    public function dayLimits(array $d): string
     {
         $parts = [];
         if (isset($d['after_losses']['count'], $d['after_losses']['tf'])) {
@@ -701,7 +709,7 @@ final class IrRenderer
         return ucfirst(implode('; ', $parts));
     }
 
-    private function days(array $days): string
+    public function days(array $days): string
     {
         $d = array_values(array_intersect(array_keys(self::DAYS), $days));
         if ($d === ['mon', 'tue', 'wed', 'thu', 'fri']) {

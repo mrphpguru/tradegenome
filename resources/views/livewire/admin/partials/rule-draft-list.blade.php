@@ -1,4 +1,4 @@
-{{-- Every rule draft, one row each (mockups 123, 127): the latest work first, what waits for the owner folded at the end.
+{{-- Every strategy, one row each with its versions together (mockups 123, 127, 128): the latest work first, what waits for the owner folded at the end.
      A row opens its strategy; Select archives or deletes several. It changes with the space it has (container query). --}}
 @php
     use App\Domain\PublicLab\Support\RuleDraftList;
@@ -13,7 +13,7 @@
     $groups = $folds ? $rows->groupBy(fn ($r) => RuleDraftList::when($r['updated'])) : collect(['' => $rows]);
 @endphp
 <div class="@container space-y-3" @if ($busy) wire:poll.15s @endif
-     x-data="{ filter: false, on: false, ids: [], flip(id) { this.ids = this.ids.includes(id) ? this.ids.filter(i => i !== id) : [...this.ids, id] }, stop() { this.on = false; this.ids = [] } }"
+     x-data="{ filter: false, on: false, ids: [], of: {}, flip(id, versions) { this.of[id] = versions; this.ids = this.ids.includes(id) ? this.ids.filter(i => i !== id) : [...this.ids, id] }, all() { return this.ids.flatMap(i => this.of[i]) }, stop() { this.on = false; this.ids = [] } }"
      x-on:rows-retired.window="stop()">
     <div class="space-y-3 @4xl:flex @4xl:items-end @4xl:gap-6 @4xl:space-y-0">
         <div class="flex gap-2 @4xl:w-96">
@@ -95,7 +95,7 @@
 
     <div x-show="on" x-cloak class="sticky bottom-0 z-10 -mx-1 flex items-center gap-2 border-t border-slate-300 bg-white p-3">
         <span class="mr-auto text-sm text-slate-600"><b class="font-mono text-slate-900" x-text="ids.length">0</b> selected</span>
-        <button type="button" x-bind:disabled="! ids.length" x-on:click="$wire.archiveMany(ids)" wire:loading.attr="disabled" class="{{ $btn }}">Archive</button>
-        <button type="button" x-bind:disabled="! ids.length" x-on:click="$wire.askDeleteMany(ids)" wire:loading.attr="disabled" class="{{ $btn }} !text-rose-600">Delete…</button>
+        <button type="button" x-bind:disabled="! ids.length" x-on:click="$wire.archiveMany(all())" wire:loading.attr="disabled" class="{{ $btn }}">Archive</button>
+        <button type="button" x-bind:disabled="! ids.length" x-on:click="$wire.askDeleteMany(all())" wire:loading.attr="disabled" class="{{ $btn }} !text-rose-600">Delete…</button>
     </div>
 </div>

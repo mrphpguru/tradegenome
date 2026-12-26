@@ -3,6 +3,7 @@
 namespace App\Livewire\Admin;
 
 use App\Domain\PublicLab\Actions\DecideRuleDraft;
+use App\Domain\PublicLab\Actions\QueueChangeChecks;
 use App\Domain\PublicLab\Actions\RetireRuleDraft;
 use App\Domain\PublicLab\Actions\SaveBuiltRule;
 use App\Domain\PublicLab\Enums\LabDraftStatus;
@@ -11,6 +12,7 @@ use App\Domain\PublicLab\Models\LabRuleDraft;
 use App\Domain\PublicLab\Repositories\Contracts\LabEngagementRepository;
 use App\Domain\PublicLab\Repositories\Contracts\LabSnapshotRepository;
 use App\Domain\PublicLab\Support\RuleDraftList;
+use App\Domain\PublicLab\Support\VersionScreen;
 use App\Domain\Strategy\Actions\ChangeStrategyStage;
 use App\Domain\Strategy\Actions\QueueTestRun;
 use App\Domain\Strategy\Enums\StrategyStage;
@@ -33,7 +35,8 @@ use Livewire\Component;
  * AI's reading of a requested video as rule blocks, which the owner approves, changes or declines here or on Telegram.
  * The page opens on the list of every draft (mockup 123, owner 26 Dec 2026: RuleDraftList); ?draft=N opens one on its own
  * screen. Once approved, that screen is the strategy's control panel (mockup 115): stage bar, Test now with a period,
- * the test runs and their result, and the history of every decision. Visitors' requests are the second tab.
+ * the test runs and their result, and the history of every decision; a strategy with several versions opens on all of
+ * them side by side (mockup 128: VersionScreen). Visitors' requests are the second tab.
  */
 #[Layout('components.app-layout')]
 class LabRequests extends Component
@@ -200,8 +203,9 @@ class LabRequests extends Component
 
             return;
         }
-        $this->askingMany = ['ids' => $free->pluck('id')->all(), 'left' => $own->count(),
-            'names' => $free->map(fn ($d) => trim((string) ($d->ir['name'] ?? '')) ?: 'Untitled')->all()];
+        $one = $free->count() > 1 && $free->every(fn ($d) => $d->version !== null) && $free->pluck('version.strategy_id')->unique()->count() === 1;
+        $this->askingMany = ['ids' => $free->pluck('id')->all(), 'left' => $own->count(), 'of' => $one ? RetireRuleDraft::name($free->last()) : null,
+            'names' => $free->map(fn ($d) => $one ? 'Version '.$d->version->version_number : RetireRuleDraft::name($d))->all()];
     }
 
     public function deleteMany(RetireRuleDraft $retire): void
@@ -284,6 +288,20 @@ class LabRequests extends Component
         $this->note = '';
     }
 
+    /** Another version of the strategy that is open (mockup 128). */
+    public function version(int $id): void
+    {
+        $this->draftId = $id;
+        $this->reset('done', 'note', 'testMarket', 'testPeriod', 'testFrom', 'testTo');
+    }
+
+    /** "Measure each change": the version before with one single change each, tested after everything that waits. */
+    public function measure(QueueChangeChecks $checks): void
+    {
+        $draft = $this->current() ?? abort(404);
+        $this->run(fn () => $checks($draft->version ?? abort(404), (string) ($draft->ir['market'] ?? ''), auth()->user()), 'Each change is tested on its own now. The numbers appear below.');
+    }
+
     private function run(callable $f, string $done, ?LabRuleDraft $draft = null): bool
     {
         try {
@@ -341,14 +359,14 @@ class LabRequests extends Component
         $this->done = 'Request #'.$id.': '.$to->label().'.';
     }
 
-    public function render(LabEngagementRepository $lab, LabSnapshotRepository $snapshots, IrRenderer $renderer, RuleDraftList $list, RetireRuleDraft $retire)
+    public function render(LabEngagementRepository $lab, LabSnapshotRepository $snapshots, IrRenderer $renderer, RuleDraftList $list, RetireRuleDraft $retire, VersionScreen $versions)
     {
         $draft = $this->current();
         $this->draftId = $draft?->id;
 
         $asked = $this->asking ? LabRuleDraft::with('version')->find($this->asking[0]) : null;
 
-        return view('livewire.admin.lab-requests', ($draft ? $this->draftScreen($draft, $renderer) : $this->listScreen($lab, $snapshots, $list))
+        return view('livewire.admin.lab-requests', ($draft ? $this->draftScreen($draft, $renderer, $versions) : $this->listScreen($lab, $snapshots, $list))
             + ['question' => $asked ? $retire->preview($asked) + ['id' => $asked->id, 'kind' => $this->asking[1]] : null]);
     }
 
@@ -393,7 +411,7 @@ class LabRequests extends Component
         ];
     }
 
-    private function draftScreen(LabRuleDraft $draft, IrRenderer $renderer): array
+    private function draftScreen(LabRuleDraft $draft, IrRenderer $renderer, VersionScreen $versions): array
     {
         $version = $draft->status === LabDraftStatus::Approved ? $draft->version : null;
         $runs = $version ? StrategyTestRun::with('requester', 'version')->where('strategy_version_id', $version->id)->latest('id')->limit(20)->get() : collect();
@@ -409,6 +427,7 @@ class LabRequests extends Component
 
         return [
             'draft' => $draft,
+            'family' => $version ? $versions->of($draft) : null,
             'filters' => $this->filters(),
             'marketName' => RuleDraftList::marketName($market),
             'runNumbers' => $numbers = $runs->filter(fn ($r) => $r->status === TestRunStatus::Done)->mapWithKeys(fn ($r) => [$r->id => RuleDraftList::result($r, $version->ir)])->all(),

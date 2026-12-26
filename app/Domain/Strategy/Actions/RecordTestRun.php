@@ -27,6 +27,9 @@ final class RecordTestRun
         if (! $run->isOfficial()) {
             $result['verdict'] = null;
         }
+        if ($run->kind === StrategyTestRun::CHANGE) {  // only what the comparison reads
+            $result['trade_list'] = array_map(fn ($t) => array_intersect_key($t, array_flip(['entry_ms', 'net_inr', 'r', 'position_exit', 'exit_kind'])), $result['trade_list'] ?? []);
+        }
         $run->update(['status' => TestRunStatus::Done, 'result' => $result, 'error' => null,
             'started_at' => $run->started_at ?? now(), 'finished_at' => now()]);
     }
@@ -46,7 +49,7 @@ final class RecordTestRun
     public function failStale(int $minutes): array
     {
         $ids = [];
-        StrategyTestRun::where('status', TestRunStatus::Running->value)->where('started_at', '<', now()->subMinutes($minutes))
+        StrategyTestRun::withChanges()->where('status', TestRunStatus::Running->value)->where('started_at', '<', now()->subMinutes($minutes))
             ->get()->each(function (StrategyTestRun $run) use ($minutes, &$ids) {
                 $this->fail($run, "Stopped: no result after {$minutes} minutes (the test process ended or was stopped). Press the test again to retry.");
                 $ids[] = $run->id;

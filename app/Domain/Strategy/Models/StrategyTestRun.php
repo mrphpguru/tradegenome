@@ -4,6 +4,7 @@ namespace App\Domain\Strategy\Models;
 
 use App\Domain\Strategy\Enums\TestRunStatus;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -14,8 +15,24 @@ class StrategyTestRun extends Model
 
     public const EXPLORE = 'explore';
 
+    /** One single change of a version, measured on its own (mockup 128): never a result of the strategy, so no query sees it unless it asks. */
+    public const CHANGE = 'change';
+
+    private const SCOPE = 'results';
+
+    protected static function booted(): void
+    {
+        static::addGlobalScope(self::SCOPE, fn (Builder $q) => $q->where($q->qualifyColumn('kind'), '!=', self::CHANGE));
+    }
+
+    /** @return Builder<self> every run, the single-change checks too */
+    public static function withChanges(): Builder
+    {
+        return static::withoutGlobalScope(self::SCOPE);
+    }
+
     protected $fillable = ['strategy_version_id', 'market', 'second_market', 'period', 'kind', 'from_date', 'to_date',
-        'status', 'result', 'error', 'requested_by', 'started_at', 'finished_at'];
+        'status', 'result', 'error', 'requested_by', 'started_at', 'finished_at', 'change'];
 
     protected function casts(): array
     {
@@ -24,6 +41,7 @@ class StrategyTestRun extends Model
             'to_date' => 'immutable_date',
             'status' => TestRunStatus::class,
             'result' => 'array',
+            'change' => 'array',
             'started_at' => 'immutable_datetime',
             'finished_at' => 'immutable_datetime',
         ];

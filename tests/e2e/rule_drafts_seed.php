@@ -53,4 +53,39 @@ if (getenv('TG_E2E_STRADDLE')) {  // the strategy's screen with every number: an
     $run($s, ['trades' => 77, 'net_r' => null, 'win_pct' => 57.1, 'from_ms' => 1781634600000, 'to_ms' => 1792780200000, 'trade_list' => $list,
         'money' => ['trades' => 77, 'wins' => count(array_filter($list, fn ($t) => $t['net_inr'] > 0)), 'net_inr' => $net, 'charges_inr' => 9756]]);
 }
+if (getenv('TG_E2E_VERSIONS')) {  // one strategy changed four times (mockup 128), like the owner's NIFTY straddle of 26 Dec 2026
+    $ir = ['name' => 'NIFTY 50 straddle, intraday'] + json_decode(file_get_contents(base_path('contracts/samples/strategy_ir_v2_straddle_920.json')), true);
+    $ir['setup'][0]['window'] = ['from' => '09:20', 'to' => '23:59'];
+    $money = fn ($p, $l) => [['kind' => 'profit_inr', 'value' => $p], ['kind' => 'loss_inr', 'value' => $l]];
+    $leg = fn ($pct) => ['stop' => ['unit' => 'pct', 'value' => $pct], 'then' => 'to_cost'];
+    $v1 = $ir;
+    $v1['position']['exits'] = $money(3000, 2000);
+    $v2 = $v1;
+    $v2['position']['leg_stop'] = ['pct' => 50, 'others_to_cost' => true];
+    $v3 = $v1;
+    $again = ['again' => ['how' => 'first_price', 'times' => 1, 'until' => '14:00']];
+    $v3['position']['legs'][0]['exit'] = $leg(34) + $again;
+    $v3['position']['legs'][1]['exit'] = $leg(50) + $again;
+    $v3['position']['exits'][] = ['kind' => 'lock_inr', 'value' => 1500, 'keep' => 500];
+    $v4 = $v3;
+    $v4['setup'][0]['window']['from'] = '10:00';
+    $v4['position']['exits'] = [...$money(1500, 1000), $v3['position']['exits'][2]];
+    $v4['position']['legs'][1]['exit'] = $leg(34) + $again;
+    $from = null;
+    foreach ([[$v1, -180, 1500, 0], [$v2, -45, 1300, 1], [$v3, -40, 1250, 2], [$v4, -420, 900, 3]] as [$rule, $drift, $size, $k]) {
+        $d = app(App\Domain\PublicLab\Actions\SaveBuiltRule::class)($rule, $from);
+        app(DecideRuleDraft::class)->approve($d, $owner);
+        $list = $moves = [];
+        for ($i = 0, $day = Carbon\CarbonImmutable::parse('2026-06-17 09:20', 'Asia/Kolkata'); $i < 78; $i++, $day = $day->addWeekday()) {
+            $moves[$day->toDateString()] = round(140 * sin($i * 2.3), 1);
+            $n = $k === 3 && $i < 4 ? null : round($drift + $size * sin($i * 1.9 + $k / 5) - ($i > 50 ? 250 : 0), 2);
+            $list[] = ['entry_ms' => $day->getTimestampMs(), 'conf_ms' => $day->getTimestampMs(), 'exit_ms' => $day->addHours(5)->getTimestampMs(), 'side' => 'long', 'entry' => 25000, 'exit' => 25010,
+                'net_inr' => $n, 'charges_inr' => 126.7, 'position_exit' => $n > 0 ? 'time' : ($i % 3 ? 'loss_inr' : 'leg_stops'), 'legs' => [], 'margin_inr' => 214000];
+        }
+        $net = array_sum(array_column($list, 'net_inr'));
+        $run($d->fresh(), ['trades' => $n = count(array_filter($list, fn ($t) => $t['net_inr'] !== null)), 'net_r' => null, 'win_pct' => 50, 'from_ms' => 1781634600000, 'to_ms' => $day->startOfDay()->getTimestampMs(), 'trade_list' => $list,
+            'engine' => App\Domain\Strategy\Support\RuleEngine::version(), 'day_moves' => $moves, 'money' => ['trades' => $n, 'wins' => count(array_filter($list, fn ($t) => $t['net_inr'] > 0)), 'net_inr' => $net, 'charges_inr' => 9756]]);
+        $from = $d->fresh();
+    }
+}
 echo LabRuleDraft::count();

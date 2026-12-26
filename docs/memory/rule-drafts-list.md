@@ -24,3 +24,6 @@ A test's dates always come from `TestRunTrades::tested()`, never `result.from_ms
 List rules: latest work first, one quiet line per strategy, at most one button in a row, the ⋯ menu only on wide screens, Select on a phone. An error keyed on something that is not a Livewire property disappears at the next poll, so say important things in `$done`.
 
 **Tests start at once (26 Dec):** Redis note `strategy-tests:wake` (`TestRunWake` → `publiclab/wake.py`), 60 s check as fallback. A new kind of queued work for that loop rings the same note; never shorten the tick.
+
+**One strategy, all its versions (26 Dec, mockup 128, owner "Build it as shown"):** versions of one strategy are one row and one screen (`StrategyFamily`, `VersionScreen`). A changed rule stays in its strategy even with a new name; a copy for another market is its own strategy; undecided drafts keep their own row.
+Compare totals only on days every version was tested. Single-change checks (run kind `change`) are hidden from every query by a model scope, so they can never look like a result; use `StrategyTestRun::withChanges()` to see them.

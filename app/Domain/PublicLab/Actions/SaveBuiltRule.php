@@ -36,6 +36,7 @@ final class SaveBuiltRule
         }
 
         return LabRuleDraft::create([
+            'parent_id' => $from?->id,
             'request_id' => $from?->request_id,
             'source_url' => $from?->source_url ?? (is_string($ir['source']['url'] ?? null) ? mb_substr($ir['source']['url'], 0, 500) : null),
             'model' => self::MODEL,
@@ -47,7 +48,6 @@ final class SaveBuiltRule
             'not_fitting' => [],
             'errors' => $errors,
             'status' => $status,
-            'note' => $from ? 'Built from draft #'.$from->id : null,
         ]);
     }
 }

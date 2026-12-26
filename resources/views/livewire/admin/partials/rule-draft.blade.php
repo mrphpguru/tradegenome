@@ -19,39 +19,24 @@
     <div>
         <div class="flex items-center justify-between gap-2">
             <a href="{{ route('system.lab-requests', $filters) }}" wire:navigate class="inline-flex min-h-11 items-center text-sm font-medium text-primary-600 hover:text-primary-700">← Ideas and rule drafts</a>
-            <button type="button" x-data x-on:click.stop="$dispatch('retire-menu', { id: {{ $draft->id }}, archived: {{ $draft->archived_at ? 'true' : 'false' }}, at: $el.getBoundingClientRect() })" aria-haspopup="menu" aria-label="Archive or delete this strategy" class="inline-grid h-11 w-11 shrink-0 place-items-center rounded-lg text-slate-600 hover:bg-slate-100 sm:h-9 sm:w-9"><svg viewBox="0 0 24 24" fill="currentColor" class="h-4.5 w-4.5" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+            <button type="button" x-data x-on:click.stop="$dispatch('retire-menu', { id: {{ $draft->id }}, archived: {{ $draft->archived_at ? 'true' : 'false' }}, what: '{{ $family ? 'version '.$family['n'] : '' }}', at: $el.getBoundingClientRect() })" aria-haspopup="menu" aria-label="Archive or delete this strategy" class="inline-grid h-11 w-11 shrink-0 place-items-center rounded-lg text-slate-600 hover:bg-slate-100 sm:h-9 sm:w-9"><svg viewBox="0 0 24 24" fill="currentColor" class="h-4.5 w-4.5" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
         </div>
         <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
             <div class="min-w-0">
                 <h1 class="break-words text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">{{ $draft->ir['name'] ?? 'Untitled' }}</h1>
-                <p class="mt-0.5 text-sm text-slate-500">{{ $marketName }}@if ($draft->ir['tf'] ?? null) · {{ strtoupper($draft->ir['tf']) }}@endif · #{{ $draft->id }}{{ $draft->request_id ? ' · request #'.$draft->request_id : '' }} · {{ $draft->created_at->timezone('Asia/Kolkata')->format('j M') }}@if ($draft->archived_at) · <span class="font-medium text-slate-900">Archived</span>@elseif ($draft->status->value !== 'approved') · <span class="font-medium {{ $open ? 'text-amber-700' : 'text-slate-900' }}">{{ $draft->status->label() }}</span>@endif</p>
+                <p class="mt-0.5 text-sm text-slate-500">{{ $marketName }}@if ($draft->ir['tf'] ?? null) · {{ strtoupper($draft->ir['tf']) }}@endif @if ($family) · {{ count($family['versions']) }} versions{{ $family['compare'] ? ', compared on the same '.$family['compare']['days'].' '.\Illuminate\Support\Str::plural('day', $family['compare']['days']) : '' }}@else · #{{ $draft->id }}{{ $draft->request_id ? ' · request #'.$draft->request_id : '' }} · {{ $draft->created_at->timezone('Asia/Kolkata')->format('j M') }}@endif @if ($draft->archived_at) · <span class="font-medium text-slate-900">Archived</span>@elseif ($draft->status->value !== 'approved') · <span class="font-medium {{ $open ? 'text-amber-700' : 'text-slate-900' }}">{{ $draft->status->label() }}</span>@endif</p>
             </div>
-            <div class="flex w-full flex-wrap gap-2 sm:w-auto">
-            @if ($draft->archived_at)
-                <button type="button" class="{{ $btnMain }} flex-1 sm:flex-none" wire:click="restore({{ $draft->id }})" wire:loading.attr="disabled">Restore</button>
-            @else
-            @if ($draft->status->value === 'pending')
-                <button type="button" class="{{ $btnMain }} flex-1 sm:flex-none" wire:click="decide('approve')" wire:loading.attr="disabled">✓ Approve</button>
-            @endif
-            @if ($open)
-                <button type="button" class="{{ $btn }} flex-1 sm:flex-none" wire:click="decide('reject')" wire:confirm="Mark this draft as not testable as written?">Not testable</button>
-            @elseif ($draft->status->value === 'rejected')
-                <button type="button" class="{{ $btn }} flex-1 sm:flex-none" wire:click="reopen">↺ Reopen this draft</button>
-            @endif
-            @if ($canBacktest)
-                <button type="button" class="{{ $btnMain }} flex-1 sm:flex-none" wire:click="backtest({{ $draft->id }})" wire:loading.attr="disabled">Run backtest</button>
-            @endif
-            @if ($canPaper)
-                <button type="button" class="{{ $btnMain }} flex-1 sm:flex-none" wire:click="paper('{{ $canPaper }}', true)" wire:loading.attr="disabled">Start paper</button>
-            @endif
-            @if ($draft->status->value !== 'rejected')
-                <a href="{{ route('system.strategy-builder', ['draft' => $draft->id]) }}" class="{{ $draft->status->value === 'needs_person' ? $btnMain : $btn }} flex-1 sm:flex-none" wire:navigate>Change in the builder</a>
-            @endif
-            @endif
-            </div>
+            @unless ($family)@include('livewire.admin.partials.rule-draft-actions')@endunless
         </div>
     </div>
 
+    @if ($family)
+        @include('livewire.admin.partials.strategy-versions')
+        @include('livewire.admin.partials.rule-draft-actions')
+        <h2 class="pt-3 text-base font-semibold text-slate-900">Version {{ $family['n'] }} in detail</h2>
+    @endif
+
+    <div class="space-y-3" wire:key="one-{{ $draft->id }}">
     @if ($draft->status->value !== 'rejected')
         <ol class="grid grid-cols-5 gap-1.5" aria-label="Stage">
             @foreach ($stepNames as $i => $name)
@@ -64,7 +49,7 @@
     @if ($numbers)
         <section class="{{ $card }}" aria-label="Backtest result">
             <dl class="grid grid-cols-[minmax(0,1fr)_auto_auto] items-end gap-x-6 px-4 py-3 sm:grid-cols-[auto_auto_auto] sm:justify-start sm:gap-x-12">
-                <div><dt class="text-xs text-slate-500">Backtest, after costs</dt><dd class="font-mono text-2xl font-medium tabular-nums {{ $tone($numbers['net']) }}">{{ RuleDraftList::money($numbers['net'], $numbers['unit']) }}</dd></div>
+                <div><dt class="text-xs text-slate-500">{{ $family ? 'All days it was tested, after costs' : 'Backtest, after costs' }}</dt><dd class="font-mono text-2xl font-medium tabular-nums {{ $tone($numbers['net']) }}">{{ RuleDraftList::money($numbers['net'], $numbers['unit']) }}</dd></div>
                 <div><dt class="text-xs text-slate-500">Trades</dt><dd class="font-mono text-lg tabular-nums text-slate-900">@if ($ownList)<button type="button" x-data x-on:click="$dispatch('trades-show', { run: {{ $ownList }}, only: '' }); $dispatch('open-modal', 'run-trades-{{ $ownList }}')" class="-my-2 min-h-11 text-primary-600 underline decoration-primary-600/40 underline-offset-4 hover:text-primary-700" aria-label="See all {{ $numbers['trades'] }} trades">{{ number_format($numbers['trades']) }}</button>@else{{ number_format($numbers['trades']) }}@endif</dd></div>
                 <div><dt class="text-xs text-slate-500">Win rate</dt><dd class="font-mono text-lg tabular-nums text-slate-900">{{ $numbers['won'] === null ? '—' : $numbers['won'].'%' }}</dd></div>
             </dl>
@@ -192,4 +177,5 @@
             @endif
         </div>
     </div>
+</div>
 </div>

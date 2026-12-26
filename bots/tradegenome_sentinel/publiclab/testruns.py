@@ -8,6 +8,8 @@ tables: it reports with `start`, `finish <id> <result.json>` or `fail <id> <reas
   result is reported, so the sealed months are never looked at twice. Its result is written like the nightly one
   (public-bench/) unless the key belongs to a hand-coded strategy in registry.json (then reported only).
 * explore (3m / 6m / custom): bench.explore, ending where the sealed months begin; no verdict.
+* change (mockup 128): the version before with one single change, to show what each change did on its own; run like an
+  explore over the whole window, after every other test, never an official result.
 
     python -m bots.tradegenome_sentinel.publiclab testrun <run json>    (the child process; the job starts it)
 """
@@ -66,6 +68,8 @@ def _result_of(run: dict, minutes_of=None, now_ms: int | None = None, bench_dir:
     from bots.tradegenome_sentinel.strategies import bench, ir_eval, tracker
     exp = json.loads(Path(run["ir_file"]).read_text(encoding="utf-8"))
     st = ir_eval.entry_of(exp)
+    if exp.get("check"):  # one single change of a version (mockup 128): its rule is in no list, so it is handed in
+        st["engine_obj"] = ir_eval.engine_of(exp)
     mk = ir_eval.MARKET.get(run["market"], run["market"])
     second = ir_eval.MARKET.get(run.get("second_market") or "", run.get("second_market")) or None
     st["markets"] = {mk: {**(next(iter(st["markets"].values()))), "bench": {"second": second}}}
@@ -84,6 +88,8 @@ def _result_of(run: dict, minutes_of=None, now_ms: int | None = None, bench_dir:
             lo, hi = w["sealed_from"] - PERIOD_DAYS[run["period"]] * DAY_MS, w["sealed_from"]
         else:
             lo, hi = _ms(run.get("from")) or w["start"], (_ms(run.get("to")) or w["sealed_from"]) + DAY_MS
+        if run.get("kind") == "change":
+            kw["runs"] = 0  # only its trades are compared: no random control
         return bench.explore(st, mk, lo, hi, now_ms=now_ms, progress=progress, **kw)  # carries "trade_list"
     if bench.done(st, mk, bench_dir):  # already tested at this version + hash: the same result, no second sealed look
         b = json.loads(bench.path_of(st["id"], mk, bench_dir).read_text(encoding="utf-8"))

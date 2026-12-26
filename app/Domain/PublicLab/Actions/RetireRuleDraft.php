@@ -115,7 +115,7 @@ final class RetireRuleDraft
             }
             $draft->delete();
             $files = $this->files($version);
-            StrategyTestRun::where('strategy_version_id', $version->id)->delete();
+            StrategyTestRun::withChanges()->where('strategy_version_id', $version->id)->delete();
             StrategyStageChange::where('strategy_version_id', $version->id)->delete();
             $strategy = $version->strategy;
             if ($kept) {
@@ -140,8 +140,8 @@ final class RetireRuleDraft
     {
         $files = [DecideRuleDraft::exportFile($version), DecideRuleDraft::exportFile($version, archived: true),
             ...File::glob(PaperRecord::dir().'/v'.$version->id.'__*.json')];
-        foreach (StrategyTestRun::where('strategy_version_id', $version->id)->pluck('id') as $run) {
-            $files[] = TestRunTrades::file($run);
+        foreach (StrategyTestRun::withChanges()->where('strategy_version_id', $version->id)->pluck('id') as $run) {
+            array_push($files, TestRunTrades::file($run), QueueChangeChecks::file($run));
         }
         // the bench names its file by the rule's key, which versions and hand-coded strategies share: only this rule's own
         if (! StrategyVersion::where('ir_hash', $version->ir_hash)->whereKeyNot($version->id)->exists()) {

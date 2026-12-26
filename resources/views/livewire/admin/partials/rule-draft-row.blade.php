@@ -9,7 +9,7 @@
     $won = ($r['result']['won'] ?? null) !== null ? ', '.$r['result']['won'].'% won' : '';
 @endphp
 <li class="relative flex gap-3 px-4 py-3 transition hover:bg-slate-50 @4xl:items-center @4xl:gap-5" x-bind:class="ids.includes({{ $r['id'] }}) && 'bg-primary-50'" wire:key="dr{{ $r['id'] }}">
-    <button type="button" x-show="on" x-cloak x-on:click="flip({{ $r['id'] }})" role="checkbox" x-bind:aria-checked="ids.includes({{ $r['id'] }})" aria-label="Select {{ $r['name'] }}"
+    <button type="button" x-show="on" x-cloak x-on:click="flip({{ $r['id'] }}, @js($r['ids']))" role="checkbox" x-bind:aria-checked="ids.includes({{ $r['id'] }})" aria-label="Select {{ $r['name'] }}"
             class="shrink-0 self-start pt-0.5 after:absolute after:inset-0 after:z-2 @4xl:self-center"><span class="grid h-5 w-5 place-items-center rounded border-2" x-bind:class="ids.includes({{ $r['id'] }}) ? 'border-primary-600 bg-primary-600 text-white' : 'border-slate-400 text-transparent'"><svg viewBox="0 0 12 12" class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true"><path d="m2.5 6.5 2.5 2.5 4.5-6"/></svg></span></button>
     <div class="min-w-0 flex-1">
         <a href="{{ $href }}" wire:navigate class="block text-[0.9375rem] font-semibold leading-snug text-slate-900 [overflow-wrap:anywhere] after:absolute after:inset-0">{{ $r['name'] }}</a>
@@ -25,7 +25,7 @@
             @endif
             <div class="@4xl:w-36">
                 <p class="font-mono text-[0.9375rem] font-medium tabular-nums {{ $tone($r['result']['net']) }}">{{ RuleDraftList::money($r['result']['net'], $r['result']['unit']) }}</p>
-                <p class="whitespace-nowrap text-xs text-slate-600">{{ $r['result']['trades'] }} {{ \Illuminate\Support\Str::plural('trade', $r['result']['trades']) }}{{ $won }}</p>
+                <p class="whitespace-nowrap text-xs text-slate-600">@isset ($r['result']['says']){{ $r['result']['says'] }}@else{{ $r['result']['trades'] }} {{ \Illuminate\Support\Str::plural('trade', $r['result']['trades']) }}{{ $won }}@endisset</p>
             </div>
         @elseif ($r['group'] === 'arch')
             <button type="button" wire:click="restore({{ $r['id'] }})" wire:loading.attr="disabled" class="{{ $btn }} relative z-1" aria-label="Restore: {{ $r['name'] }}">Restore</button>
@@ -37,5 +37,5 @@
         @endif
     </div>
     <p class="hidden w-14 shrink-0 text-right text-xs text-slate-500 @4xl:block">{{ $date }}</p>
-    <button type="button" x-show="! on" x-on:click.stop="$dispatch('retire-menu', { id: {{ $r['id'] }}, archived: {{ $r['group'] === 'arch' ? 'true' : 'false' }}, at: $el.getBoundingClientRect() })" aria-haspopup="menu" aria-label="Archive or delete {{ $r['name'] }}" class="relative z-1 hidden h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 @4xl:grid"><svg viewBox="0 0 24 24" fill="currentColor" class="h-4.5 w-4.5" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+    <button type="button" x-show="! on" x-on:click.stop="$dispatch('retire-menu', { id: {{ $r['id'] }}, ids: @js($r['ids']), what: '{{ $r['versions'] > 1 ? 'all '.$r['versions'].' versions' : '' }}', archived: {{ $r['group'] === 'arch' ? 'true' : 'false' }}, at: $el.getBoundingClientRect() })" aria-haspopup="menu" aria-label="Archive or delete {{ $r['name'] }}" class="relative z-1 hidden h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 @4xl:grid"><svg viewBox="0 0 24 24" fill="currentColor" class="h-4.5 w-4.5" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
 </li>

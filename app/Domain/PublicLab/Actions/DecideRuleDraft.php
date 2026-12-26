@@ -63,7 +63,7 @@ final class DecideRuleDraft
         $hash = $this->hasher->hash($ir);
 
         $version = DB::transaction(function () use ($draft, $by, $ir, $hash, $note) {
-            $strategy = Strategy::firstOrCreate(
+            $strategy = $this->strategyOf($draft, $by) ?? Strategy::firstOrCreate(
                 ['user_id' => $by->id, 'name' => mb_substr($ir['name'], 0, 80)],
                 ['description' => 'Truth Lab rule '.$ir['key'].(isset($ir['source']['url']) ? ' · '.$ir['source']['url'] : '')],
             );
@@ -81,13 +81,25 @@ final class DecideRuleDraft
                 irHash: $hash,
             ));
             $draft->update(['status' => LabDraftStatus::Approved, 'decided_by' => $by->id, 'decided_at' => now(),
-                'note' => $note, 'strategy_version_id' => $version->id]);
+                'note' => $note ?? $draft->note, 'strategy_version_id' => $version->id]);
 
             return $version;
         });
         $this->export($version, $draft);
 
         return $version;
+    }
+
+    /** A changed rule is the next version of the strategy it came from, whatever its new name; a copy for another market is its own strategy. */
+    private function strategyOf(LabRuleDraft $draft, User $by): ?Strategy
+    {
+        $from = $draft->parent;
+        for ($i = 0; $from && ! $from->version && $i < 20; $i++) {
+            $from = $from->parent;
+        }
+        $strategy = ($from->ir['market'] ?? null) === $draft->ir['market'] ? $from?->version?->strategy : null;
+
+        return $strategy?->user_id === $by->id ? $strategy : null;
     }
 
     public function decline(LabRuleDraft $draft, LabDraftStatus $to, ?User $by = null, ?string $note = null): void

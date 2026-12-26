@@ -4,7 +4,9 @@ namespace App\Domain\Strategy\Support;
 
 use App\Domain\Strategy\Enums\TestRunStatus;
 use App\Domain\Strategy\Models\StrategyTestRun;
+use App\Domain\StrategyCompiler\Blocks\PerpRules;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * A test run's trades as Sentinel wrote them (result trade_list, else its full result file run-<id>.json), each with
@@ -54,6 +56,34 @@ final class TestRunTrades
         $all = $days($list);
 
         return ['asked_days' => count($all), 'missed_days' => count(array_diff($all, $days($priced)))] + $res;
+    }
+
+    /**
+     * Each trade as [day, result, how it ended], for comparing runs day by day (mockup 128); result null = a setup the test
+     * could not price. The result is in ₹ for option legs, in the rule's wallet when it has a trade size (each trade risks the
+     * same money, nothing compounds), else in R. from / to = the first tested day and the day the data ends (not itself tested).
+     *
+     * @return array{unit: string, from: string, to: string, trades: list<array{0: string, 1: ?float, 2: string}>}
+     */
+    public static function byDay(StrategyTestRun $run, array $ir): array
+    {
+        $money = is_array($ir['money'] ?? null) && PerpRules::errors($ir['money']) === [] ? $ir['money'] : null;
+        $tz = (string) ($ir['tz'] ?? 'Asia/Kolkata');
+
+        return Cache::remember('test-run-days:1:'.$run->id.':'.$run->updated_at?->timestamp.':'.md5(json_encode([$money, $tz])), now()->addDays(30), function () use ($run, $money, $tz) {
+            $day = fn ($ms) => CarbonImmutable::createFromTimestampMs((int) $ms)->timezone($tz)->toDateString();
+            $run = array_key_exists('result', $run->getAttributes()) ? $run : StrategyTestRun::withChanges()->find($run->id);
+            $list = self::stored($run);
+            $res = $run->result ?? [];
+            $inr = isset($res['money']) || array_filter($list, fn ($t) => isset($t['net_inr'])) !== [];
+            $each = $money && ! $inr ? PerpRules::riskOf($money) : 1.0;
+
+            return ['unit' => $inr ? '₹' : ($money ? (string) PerpRules::wallet($money['wallet'])['symbol'] : 'R'),
+                'from' => $day($res['from_ms'] ?? $list[0]['entry_ms'] ?? 0),
+                'to' => $day($res['to_ms'] ?? (end($list)['entry_ms'] ?? 0) + 86_400_000),
+                'trades' => array_map(fn ($t) => [$day($t['entry_ms']), isset($t[$inr ? 'net_inr' : 'r']) ? round((float) $t[$inr ? 'net_inr' : 'r'] * $each, 4) : null,
+                    (string) ($t['position_exit'] ?? $t['exit_kind'] ?? '')], $list)];
+        });
     }
 
     /** Every setup as stored, oldest first; one an option test could not price has no result. */

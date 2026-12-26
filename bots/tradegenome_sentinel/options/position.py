@@ -527,6 +527,16 @@ def chain_for(ir: dict, conn=None):
 TRADE_KEYS = ("entry_ms", "exit_ms", "conf_ms", "side", "entry", "exit", "exit_kind", "status")
 
 
+def day_moves(minutes: dict, lo: int, hi: int) -> dict[str, float]:
+    """How far the market moved on each IST day of [lo, hi), first open to last close: a page can then split a result
+    into calm and big-move days without reading prices itself."""
+    ends: dict = {}
+    for t in sorted(t for t in minutes if lo <= t < hi):
+        d = history.ist_day(t).isoformat()
+        ends[d] = (ends[d][0] if d in ends else minutes[t][0], minutes[t][3])
+    return {d: round(float(c) - float(o), 2) for d, (o, c) in ends.items()}
+
+
 def explore(ir: dict, lo: int, hi: int, minutes_of=None, chain=None, broker: str | None = None, progress=None) -> dict:
     """Test now for a rule with option legs (multi-leg plan M3): the chart finds the moments over [lo, hi), the legs are
     priced on the stored chain, money in rupees after charges. No verdict: the R bench's random control and sealed
@@ -544,7 +554,7 @@ def explore(ir: dict, lo: int, hi: int, minutes_of=None, chain=None, broker: str
     return {"trades": s["trades"], "net_r": None, "win_pct": round(100 * s["wins"] / s["trades"], 1) if s["trades"] else None,
             "random_beaten_pct": None, "sealed": None, "second_market": None, "verdict": None,
             "verdict_basis": "Option legs: money result in rupees after charges; no verdict yet", "from_ms": lo, "to_ms": hi,
-            "money": s, "prices": (ir.get("position") or {}).get("prices") or "intraday",
+            "day_moves": day_moves(mins, lo, hi), "money": s, "prices": (ir.get("position") or {}).get("prices") or "intraday",
             "trade_list": [{**{k: x.get(k) for k in TRADE_KEYS}, "status": x["position"].get("status"),
                             "net_inr": x["position"].get("net_inr"), "charges_inr": x["position"].get("charges_inr"),
                             "position_exit": x["position"].get("exit_kind"), "legs": x["position"].get("legs"),

@@ -410,6 +410,30 @@ def test_test_now_explore_ends_where_the_sealed_months_begin_and_has_no_verdict(
     assert len(r["trade_list"]) == r["trades"] and all({"entry_ms", "conf_ms", "r", "ses", "exit_kind"} <= set(t) for t in r["trade_list"])
 
 
+def test_a_single_change_is_tested_from_the_rule_handed_in_without_random_runs(tmp_path, monkeypatch):
+    """Mockup 128: a check's rule is in no export folder, so it can't be mistaken for the version it belongs to."""
+    from bots.tradegenome_sentinel.publiclab import testruns
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    monkeypatch.setattr(ir_eval, "FOLDER", tmp_path)
+    monkeypatch.setattr(tracker, "session", lambda ms: "London")
+    now = START + 200 * DAY
+    mins, _ = _random_minutes(days=200, seed=5)
+    of = lambda mk, lo, hi: {t: v for t, v in mins.items() if lo <= t < hi}
+    p = _export(tmp_path)
+    whole = {"market": "xau", "period": "all", "from": None, "to": None}
+    base = testruns.result_of({"id": 5, "ir_file": str(p), "kind": "explore", **whole}, minutes_of=of, now_ms=now)
+    ir = json.loads(p.read_text())["ir"]
+    ir["days"] = ["mon"]
+    f = tmp_path / "changes" / "run-6.json"
+    f.parent.mkdir()
+    f.write_text(json.dumps({"check": True, "version_id": 21, "ir": ir}))
+    monkeypatch.setattr(bench, "random_runs", lambda ts, m, mk, runs, **k: [] if runs == 0 else (_ for _ in ()).throw(AssertionError("random runs")))
+    r = testruns.result_of({"id": 6, "ir_file": str(f), "kind": "change", **whole}, minutes_of=of, now_ms=now)
+    assert 0 < r["trades"] < base["trades"] and (r["from_ms"], r["to_ms"]) == (base["from_ms"], base["to_ms"]) and r["verdict"] is None
+    mondays = [t["entry_ms"] for t in base["trade_list"] if (t["entry_ms"] // DAY + 3) % 7 == 0]
+    assert [t["entry_ms"] for t in r["trade_list"]] == mondays
+
+
 def test_test_now_official_reports_the_stored_result_and_never_looks_at_the_sealed_months_twice(tmp_path, monkeypatch):
     from bots.tradegenome_sentinel.publiclab import testruns
     from bots.tradegenome_sentinel.strategies import ir_eval

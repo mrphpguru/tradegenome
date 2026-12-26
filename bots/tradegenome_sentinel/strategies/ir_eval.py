@@ -2070,7 +2070,11 @@ def on_market(ir: dict, market: str | None) -> dict:
 
 def engine(version_id: int | str, folder: Path | None = None):
     """The bench engine for registry engine "ir:<version_id>"."""
-    exp = load(version_id, folder)
+    return engine_of(load(version_id, folder))
+
+
+def engine_of(exp: dict) -> types.SimpleNamespace:
+    """The bench engine of one export, read from its folder or handed in (a single-change check is in no folder)."""
     ir = exp["ir"]
     # a test on another market (owner 23 Dec 2026, "same rule on another market") reads that market's own levels
     return types.SimpleNamespace(past=lambda minutes, since_ms=None, market=None, s=None: past_ir(on_market(ir, market), minutes, since_ms, s),

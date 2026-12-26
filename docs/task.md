@@ -9,7 +9,7 @@ without the owner's yes.
 Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_trader_os_preview.md`.
 
 ## Active now
-- **26 Dec: one strategy, all its versions side by side (mockup 128): waits for the owner's yes. Owner: "I am totally blank what is happening" after four NIFTY straddle tests.**
+- **26 Dec: one strategy, all its versions side by side (mockup 128, owner "Build it as shown" 19:42 IST): built and tested, T40 update asked of the coordinator. Owner: "I am totally blank what is happening" after four NIFTY straddle tests.**
 - **26 Dec: backtest waiting screen with our logo + calmer rule drafts list (mockup 127, owner "Great implement it"): LIVE on the T40 26 Dec (761f49dc), waits for his look. Tests start at once (wake-up note, doc 113): LIVE 26 Dec 19:25 IST (42ecabb1); 6.5 s from click to result for a 6-month test. Browser checks TG_E2E_JOURNEY=test_wait, rule_drafts_list, rule_drafts_retire.**
 - **26 Dec: Ideas and rule drafts is a proper list (owner "Build it as shown", mockup 123): LIVE on the T40 (a1009860), waits for his look.**
 - **26 Dec: archive / restore / delete any strategy from that list (mockup 124, owner "Build it as shown"): LIVE on the T40 (fa3c1928), waits for his look.**
