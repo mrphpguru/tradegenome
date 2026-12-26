@@ -12,3 +12,5 @@ a tap opens the draft on its own screen with today's contents; video requests ar
 compared: "Best result first" sorts each unit by itself, winners first. Browser check: `TG_E2E_JOURNEY=rule_drafts_list`. See [[feedback-design-system]].
 
 **Archive / delete (26 Dec):** live on the T40 since 26 Dec as mockup 124: `RetireRuleDraft` archives, restores, deletes. Archive stops paper and moves the rule's export to `strategy-ir/archived/`, which Sentinel does not list; restore leaves paper stopped. Delete keeps one line in `lab_rule_draft_deletions`. Never delete a `strategy_versions` row that has executions: it cascades to real journal trades.
+
+**Details page (26 Dec):** owner found its space badly used on his phone. Rules for it: the result and next step on the first phone screen, no box inside a box, nothing cut off, say each thing once. Mockup 125.
