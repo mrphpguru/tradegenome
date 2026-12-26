@@ -44,7 +44,7 @@ class LabRequestCreditTest extends TestCase
     {
         $r = LabTestRequest::query()->create(['url' => 'https://youtube.com/watch?v=ccc', 'visitor' => str_repeat('b', 64), 'votes' => 214, 'credit_name' => 'Ravi']);
         $owner = User::factory()->create(['is_super_admin' => true]);
-        $this->actingAs($owner)->get('/admin/system/lab-requests')->assertOk()->assertSee('youtube.com/watch?v=ccc');
+        $this->actingAs($owner)->get('/admin/system/lab-requests?view=requests')->assertOk()->assertSee('youtube.com/watch?v=ccc');
 
         Livewire::actingAs($owner)->test(LabRequests::class)->call('setStatus', $r->id, 'tested')->assertHasErrors('link.'.$r->id);
         Livewire::actingAs($owner)->test(LabRequests::class)->set('link.'.$r->id, 'asiafvg__gold')->call('setStatus', $r->id, 'tested')->assertHasNoErrors();

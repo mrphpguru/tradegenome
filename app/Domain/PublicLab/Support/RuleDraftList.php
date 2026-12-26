@@ -1,0 +1,209 @@
+<?php
+
+namespace App\Domain\PublicLab\Support;
+
+use App\Domain\PublicLab\Enums\LabDraftStatus;
+use App\Domain\PublicLab\Models\LabRuleDraft;
+use App\Domain\Strategy\Actions\QueueTestRun;
+use App\Domain\Strategy\Enums\StrategyStage;
+use App\Domain\Strategy\Enums\TestRunStatus;
+use App\Domain\Strategy\Models\StrategyStageChange;
+use App\Domain\Strategy\Models\StrategyTestRun;
+use App\Domain\Strategy\Support\BacktestNumbers;
+use App\Domain\Strategy\Support\LiveGate;
+use App\Domain\Strategy\Support\PaperRecord;
+use App\Domain\Strategy\Support\TestRunTrades;
+use App\Domain\StrategyCompiler\Blocks\IrRenderer;
+use App\Domain\StrategyCompiler\Blocks\PerpRules;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
+
+/**
+ * Every rule draft as one list row (mockup 123, owner 26 Dec 2026): where it stands, its official backtest in the unit
+ * the builder shows (money when the rule has a size, else R) and the one next step. Read only. A finished run never
+ * changes, so its headline numbers are kept by run id and its trade list is read once.
+ */
+final class RuleDraftList
+{
+    public const GROUPS = ['need' => 'Needs you', 'todo' => 'To backtest', 'run' => 'Testing', 'done' => 'Tested', 'paper' => 'On paper', 'no' => 'Not testable'];
+
+    public const SORTS = ['need' => 'Needs you first', 'date' => 'Newest first', 'best' => 'Best result first', 'name' => 'Name A to Z'];
+
+    private const ORDER = ['need', 'todo', 'run', 'paper', 'done', 'no'];
+
+    public function __construct(private readonly IrRenderer $renderer)
+    {
+    }
+
+    /** @return Collection<int, array<string, mixed>> newest first */
+    public function rows(): Collection
+    {
+        $drafts = LabRuleDraft::query()->latest('id')
+            ->get(['id', 'request_id', 'summary', 'ir', 'errors', 'not_fitting', 'status', 'strategy_version_id', 'created_at', 'updated_at']);
+        $versions = $drafts->pluck('strategy_version_id')->filter()->unique()->values();
+        $runs = StrategyTestRun::query()->whereIn('strategy_version_id', $versions)->latest('id')
+            ->get(['id', 'strategy_version_id', 'market', 'kind', 'status', 'created_at', 'finished_at', 'updated_at'])->groupBy('strategy_version_id');
+        $stages = StrategyStageChange::query()->whereIn('strategy_version_id', $versions)->orderBy('id')
+            ->get(['id', 'strategy_version_id', 'market', 'stage', 'created_at'])->groupBy('strategy_version_id');
+
+        return $drafts->map(fn (LabRuleDraft $d) => $this->row($d, $runs->get($d->strategy_version_id, collect()), $stages->get($d->strategy_version_id, collect())));
+    }
+
+    /** @param  Collection<int, array<string, mixed>>  $rows */
+    public static function filter(Collection $rows, string $search, string $market): Collection
+    {
+        $words = preg_split('/\s+/', mb_strtolower(trim($search)), -1, PREG_SPLIT_NO_EMPTY);
+
+        return $rows->filter(fn ($r) => ($market === '' || $r['market_id'] === $market)
+            && collect($words)->every(fn ($w) => str_contains($r['find'], $w)))->values();
+    }
+
+    /** @param  Collection<int, array<string, mixed>>  $rows */
+    public static function sort(Collection $rows, string $by): Collection
+    {
+        $new = fn ($a, $b) => $b['id'] <=> $a['id'];
+
+        return $rows->sort(match ($by) {
+            'date' => fn ($a, $b) => $b['updated'] <=> $a['updated'] ?: $new($a, $b),
+            'name' => fn ($a, $b) => strnatcasecmp($a['name'], $b['name']) ?: $new($a, $b),
+            // rupees, dollars and R can't be compared: winners first, then each unit by its own size
+            'best' => fn ($a, $b) => self::best($a) <=> self::best($b) ?: $new($a, $b),
+            default => fn ($a, $b) => array_search($a['group'], self::ORDER, true) <=> array_search($b['group'], self::ORDER, true) ?: $new($a, $b),
+        })->values();
+    }
+
+    /** @return array{0: int, 1: int, 2: float} smallest = best */
+    private static function best(array $row): array
+    {
+        $net = $row['result']['net'] ?? null;
+        if ($net === null) {
+            return [2, 0, 0.0];
+        }
+
+        return [$net > 0 ? 0 : 1, match ($row['result']['unit']) { '₹' => 0, 'R' => 2, default => 1 }, -$net];
+    }
+
+    /**
+     * The headline of a finished run: net after costs in its unit, trades, % won and the costs in it (null = not known).
+     *
+     * @return array{net: ?float, unit: string, trades: int, won: ?int, costs: ?float}
+     */
+    public static function result(StrategyTestRun $run, ?array $ir): array
+    {
+        $money = is_array($ir['money'] ?? null) ? $ir['money'] : null;
+
+        return Cache::remember('rule-draft-result:1:'.$run->id.':'.$run->updated_at?->timestamp.':'.md5(json_encode([$money, $ir['tz'] ?? null])), now()->addDays(30), function () use ($run, $ir, $money) {
+            $full = $run->relationLoaded('version') || array_key_exists('result', $run->getAttributes()) ? $run : StrategyTestRun::with('version')->find($run->id);
+            $res = $full->result ?? [];
+            if (isset($res['money'])) {
+                $m = $res['money'];
+                $n = (int) ($m['trades'] ?? 0);
+
+                return ['net' => (float) ($m['net_inr'] ?? 0), 'unit' => '₹', 'trades' => $n, 'won' => $n ? (int) round(100 * ($m['wins'] ?? 0) / $n) : null,
+                    'costs' => isset($m['charges_inr']) ? (float) $m['charges_inr'] : null];
+            }
+            if ($money !== null && PerpRules::errors($money) === []
+                && ($b = BacktestNumbers::of(TestRunTrades::rows($full), $res, $money, $run->market, (string) ($ir['tz'] ?? 'UTC'))) !== null) {
+                return ['net' => (float) $b['net'], 'unit' => $b['symbol'], 'trades' => $b['trades'], 'won' => (int) $b['win_pct'], 'costs' => (float) $b['costs']];
+            }
+
+            return ['net' => isset($res['net_r']) ? (float) $res['net_r'] : null, 'unit' => 'R', 'trades' => (int) ($res['trades'] ?? 0),
+                'won' => isset($res['win_pct']) ? (int) round((float) $res['win_pct']) : null, 'costs' => null];
+        });
+    }
+
+    /** "+₹14,915", "−7.7 R"; the sign is a real minus. */
+    public static function money(?float $v, string $unit, bool $signed = true): string
+    {
+        if ($v === null) {
+            return '—';
+        }
+        $sign = $signed ? ($v > 0 ? '+' : ($v < 0 ? '−' : '')) : '';
+
+        return $unit === 'R' ? $sign.number_format(abs($v), 1).' R' : $sign.$unit.IrRenderer::inr(abs(round($v)));
+    }
+
+    public static function marketName(?string $id): string
+    {
+        return $id === null || $id === '' ? '—' : str_replace(' (private)', '', QueueTestRun::MARKETS[$id][0] ?? strtoupper($id));
+    }
+
+    /**
+     * @param  Collection<int, StrategyTestRun>  $runs  newest first
+     * @param  Collection<int, StrategyStageChange>  $stages  oldest first
+     * @return array<string, mixed>
+     */
+    private function row(LabRuleDraft $d, Collection $runs, Collection $stages): array
+    {
+        $ir = $d->ir ?? [];
+        $market = (string) ($ir['market'] ?? '');
+        $official = $runs->where('kind', StrategyTestRun::OFFICIAL)->where('market', $market);
+        $done = $official->firstWhere('status', TestRunStatus::Done);
+        $busy = $runs->first(fn ($r) => in_array($r->status, [TestRunStatus::Queued, TestRunStatus::Running], true));
+        $paper = $stages->groupBy('market')->map->last()->first(fn ($s) => $s->stage === StrategyStage::Paper);
+        [$group, $stage, $step] = $this->stands($d, $market, $official->first(), $done, $busy, $paper);
+        $rule = $this->rule($d);
+        $name = trim((string) ($ir['name'] ?? '')) ?: 'Untitled';
+        $marketName = self::marketName($market);
+
+        return [
+            'id' => $d->id, 'name' => $name, 'rule' => $rule, 'market_id' => $market, 'market' => $marketName, 'tf' => strtoupper((string) ($ir['tf'] ?? '')),
+            'group' => $group, 'stage' => $stage, 'step' => $step,
+            'can_test' => $group === 'todo' && isset(QueueTestRun::MARKETS[$market]),
+            'result' => $done ? self::result($done, $ir) : null,
+            'updated' => $this->newest([$d->updated_at, $runs->first()?->finished_at ?? $runs->first()?->created_at, $stages->last()?->created_at]),
+            'find' => mb_strtolower($name.' '.$rule.' '.$marketName.' #'.$d->id),
+        ];
+    }
+
+    /** @return array{0: string, 1: string, 2: int} group, plain words, steps done (draft, approved, backtest, paper) */
+    private function stands(LabRuleDraft $d, string $market, ?StrategyTestRun $last, ?StrategyTestRun $done, ?StrategyTestRun $busy, ?StrategyStageChange $paper): array
+    {
+        if ($d->status === LabDraftStatus::Rejected) {
+            return ['no', 'Not testable', 1];
+        }
+        if ($d->status !== LabDraftStatus::Approved) {
+            $fix = count($d->errors ?? []) + count($d->not_fitting ?? []);
+
+            return ['need', $d->status === LabDraftStatus::NeedsPerson && $fix > 0 ? $fix.' '.Str::plural('thing', $fix).' to fix' : $d->status->label(), 1];
+        }
+        if ($paper) {
+            $n = (int) (PaperRecord::read($paper->strategy_version_id, $paper->market)['summary']['trades'] ?? 0);
+
+            return ['paper', 'On paper, '.$n.' of '.LiveGate::get()['min_paper_trades'].' trades', 4];
+        }
+        if ($busy) {
+            return ['run', $busy->status === TestRunStatus::Running ? 'Backtest running' : 'Backtest waiting', 2];
+        }
+        if ($done) {
+            return ['done', 'Tested', 3];
+        }
+
+        return ['todo', match (true) {
+            ! isset(QueueTestRun::MARKETS[$market]) => 'No test data yet',
+            $last?->status === TestRunStatus::Failed => 'Backtest failed',
+            default => 'Ready to backtest',
+        }, 2];
+    }
+
+    /** One plain line: how the trade starts; the AI's summary while the blocks don't check out. */
+    private function rule(LabRuleDraft $d): string
+    {
+        if (is_array($d->ir) && ($d->errors ?? []) === []) {
+            try {
+                return trim($this->renderer->trigger($d->ir, true)['start']);
+            } catch (\Throwable) {  // an old draft whose blocks the vocabulary no longer knows still needs its row
+            }
+        }
+
+        return trim((string) $d->summary);
+    }
+
+    /** @param  list<?CarbonInterface>  $times */
+    private function newest(array $times): ?CarbonInterface
+    {
+        return collect($times)->filter()->sortByDesc(fn ($t) => $t->getTimestamp())->first();
+    }
+}

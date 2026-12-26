@@ -8,6 +8,7 @@ use App\Domain\PublicLab\Enums\LabRequestStatus;
 use App\Domain\PublicLab\Models\LabRuleDraft;
 use App\Domain\PublicLab\Repositories\Contracts\LabEngagementRepository;
 use App\Domain\PublicLab\Repositories\Contracts\LabSnapshotRepository;
+use App\Domain\PublicLab\Support\RuleDraftList;
 use App\Domain\Strategy\Actions\ChangeStrategyStage;
 use App\Domain\Strategy\Actions\QueueTestRun;
 use App\Domain\Strategy\Enums\StrategyStage;
@@ -26,12 +27,33 @@ use Livewire\Component;
  * The owner's test-request queue (doc 111 §10.14, owner 13 Dec 2026): move a request along and, once tested, point it
  * at the published strategy page so that page says "tested because N of you asked". Rule drafts (SB-3, mockup 114): the
  * AI's reading of a requested video as rule blocks, which the owner approves, changes or declines here or on Telegram.
- * Once approved, the same card is the strategy's control panel (mockup 115): stage bar, Test now with a period, the
- * test runs and their result, and the history of every decision.
+ * The page opens on the list of every draft (mockup 123, owner 26 Dec 2026: RuleDraftList); ?draft=N opens one on its own
+ * screen. Once approved, that screen is the strategy's control panel (mockup 115): stage bar, Test now with a period,
+ * the test runs and their result, and the history of every decision. Visitors' requests are the second tab.
  */
 #[Layout('components.app-layout')]
 class LabRequests extends Component
 {
+    private const PAGE = 15;
+
+    /** 'strategies' | 'requests'; empty = the site's default (the public server has no drafts). */
+    #[Url]
+    public string $view = '';
+
+    #[Url(except: '')]
+    public string $status = '';
+
+    #[Url(as: 'q', except: '')]
+    public string $search = '';
+
+    #[Url(except: '')]
+    public string $market = '';
+
+    #[Url(except: 'need')]
+    public string $sort = 'need';
+
+    public int $shown = self::PAGE;
+
     /** @var array<int, string> request id => strategy key chosen in the row */
     public array $link = [];
 
@@ -58,12 +80,44 @@ class LabRequests extends Component
             'Test queued: '.(QueueTestRun::MARKETS[$market][0] ?? $market).', '.lcfirst(QueueTestRun::PERIODS[$this->testPeriod] ?? '').'. The T40 picks it up within a minute or two.');
     }
 
-    public function openDraft(int $id): void
+    public function updated(string $name): void
     {
-        $this->draftId = $id;
-        $this->testMarket = '';
-        $this->testPeriod = 'all';
-        $this->resetErrorBag();
+        if (in_array($name, ['search', 'market', 'sort'], true)) {
+            $this->shown = self::PAGE;
+        }
+    }
+
+    public function show(string $group): void
+    {
+        $this->status = isset(RuleDraftList::GROUPS[$group]) ? $group : '';
+        $this->shown = self::PAGE;
+    }
+
+    public function sortBy(string $by): void
+    {
+        $this->sort = isset(RuleDraftList::SORTS[$by]) ? $by : 'need';
+        $this->shown = self::PAGE;
+    }
+
+    public function more(): void
+    {
+        $this->shown += self::PAGE;
+    }
+
+    public function clearFilters(): void
+    {
+        $this->reset('search', 'market', 'status', 'shown');
+    }
+
+    /** "Run backtest" on a row: the official test (all our data) on the rule's own market. */
+    public function backtest(int $id, QueueTestRun $queue): void
+    {
+        $draft = LabRuleDraft::with('version')->findOrFail($id);
+        $version = $draft->version ?? abort(404);
+        $market = (string) ($version->ir['market'] ?? '');
+        $this->done = null;
+        $this->run(fn () => $queue($version, $market, 'all', auth()->user()),
+            'Backtest queued: '.($version->ir['name'] ?? 'Draft #'.$id).'. The T40 picks it up within a minute or two.');
     }
 
     public function pick(int $choice, int $option, DecideRuleDraft $decide): void
@@ -159,36 +213,78 @@ class LabRequests extends Component
         $this->done = 'Request #'.$id.': '.$to->label().'.';
     }
 
-    public function render(LabEngagementRepository $lab, LabSnapshotRepository $snapshots, IrRenderer $renderer)
+    public function render(LabEngagementRepository $lab, LabSnapshotRepository $snapshots, IrRenderer $renderer, RuleDraftList $list)
     {
-        $drafts = LabRuleDraft::query()->latest('id')->limit(30)->get();
-        $draft = $this->current() ?? $drafts->first(fn ($d) => in_array($d->status, [LabDraftStatus::Pending, LabDraftStatus::NeedsPerson], true));
+        $draft = $this->current();
         $this->draftId = $draft?->id;
-        $version = $draft?->status === LabDraftStatus::Approved ? $draft->version : null;
-        $runs = $version ? StrategyTestRun::with('requester')->where('strategy_version_id', $version->id)->latest('id')->limit(20)->get() : collect();
+
+        return view('livewire.admin.lab-requests', $draft ? $this->draftScreen($draft, $renderer) : $this->listScreen($lab, $snapshots, $list));
+    }
+
+    /** The list's own filters, carried by every link so that "All strategies" comes back to the same list. */
+    private function filters(): array
+    {
+        return array_filter(['status' => $this->status, 'q' => $this->search, 'market' => $this->market, 'sort' => $this->sort === 'need' ? '' : $this->sort]);
+    }
+
+    private function listScreen(LabEngagementRepository $lab, LabSnapshotRepository $snapshots, RuleDraftList $list): array
+    {
+        $public = (bool) config('public_lab.site_only');
+        $tab = in_array($this->view, ['strategies', 'requests'], true) && ! $public ? $this->view : ($public ? 'requests' : 'strategies');
+        $all = $public ? collect() : $list->rows();
+        $found = RuleDraftList::filter($all, $this->search, $this->market);
+        $rows = RuleDraftList::sort($this->status === '' ? $found : $found->where('group', $this->status), $this->sort);
+        $requests = $lab->allRequests();
+
+        return [
+            'draft' => null,
+            'tab' => $tab,
+            'public' => $public,
+            'total' => $all->count(),
+            'counts' => ['' => $found->count()] + collect(RuleDraftList::GROUPS)->map(fn ($l, $g) => $found->where('group', $g)->count())->all(),
+            'rows' => $rows->take($this->shown),
+            'matching' => $rows->count(),
+            'marketNames' => $all->where('market_id', '!=', '')->pluck('market', 'market_id')->sort()->all(),
+            'filters' => $this->filters(),
+            'busy' => $all->contains('group', 'run'),
+            'requests' => $requests,
+            'requestDrafts' => $public ? [] : LabRuleDraft::query()->whereIn('request_id', $requests->pluck('id'))->orderBy('id')->pluck('id', 'request_id')->all(),
+            'strategies' => collect($snapshots->strategies())->mapWithKeys(fn ($s) => [$s->key() => $s->name.' · '.$s->marketLabel()])->sort()->all(),
+        ];
+    }
+
+    private function draftScreen(LabRuleDraft $draft, IrRenderer $renderer): array
+    {
+        $version = $draft->status === LabDraftStatus::Approved ? $draft->version : null;
+        $runs = $version ? StrategyTestRun::with('requester', 'version')->where('strategy_version_id', $version->id)->latest('id')->limit(20)->get() : collect();
         $official = $runs->first(fn ($r) => $r->isOfficial() && $r->status === TestRunStatus::Done);
         $stages = $version ? StrategyStageChange::with('decider')->where('strategy_version_id', $version->id)->orderBy('id')->get() : collect();
         $paper = $runs->filter(fn ($r) => $r->isOfficial() && $r->status === TestRunStatus::Done)->unique('market')
             ->map(fn ($r) => ['market' => $r->market, 'backtest' => $r->result, 'stage' => $stages->where('market', $r->market)->last()?->stage,
                 'record' => PaperRecord::read($version->id, $r->market)])->values()->all();
         $onPaper = collect($paper)->contains(fn ($p) => $p['stage'] === StrategyStage::Paper);
+        $market = (string) ($draft->ir['market'] ?? '');
+        $own = $runs->first(fn ($r) => $r->isOfficial() && $r->status === TestRunStatus::Done && $r->market === $market);
+        $busy = $runs->contains(fn ($r) => in_array($r->status, [TestRunStatus::Queued, TestRunStatus::Running], true));
 
-        return view('livewire.admin.lab-requests', [
-            'drafts' => $drafts,
+        return [
             'draft' => $draft,
-            'lines' => $draft && $draft->errors === [] && is_array($draft->ir) ? $this->keyed($renderer->lines($draft->ir), $draft) : [],
+            'filters' => $this->filters(),
+            'marketName' => RuleDraftList::marketName($market),
+            'numbers' => $own ? RuleDraftList::result($own, $draft->ir) : null,
+            'canBacktest' => $version && ! $own && ! $busy && isset(QueueTestRun::MARKETS[$market]),
+            'canPaper' => $own && $stages->where('market', $market)->last()?->stage === null ? $market : null,
+            'lines' => $draft->errors === [] && is_array($draft->ir) ? $this->keyed($renderer->lines($draft->ir), $draft) : [],
             'version' => $version,
             'runs' => $runs,
             'official' => $official,
-            'stage' => ! $draft ? 0 : ($version ? ($onPaper ? 4 : ($official ? 3 : 2)) : 1),
+            'stage' => $version ? ($onPaper ? 4 : ($official ? 3 : 2)) : 1,
             'paper' => $paper,
             'tradeLists' => $runs->mapWithKeys(fn ($r) => [$r->id => \App\Domain\Strategy\Support\TestRunTrades::rows($r)])->all(),
-            'history' => $draft ? $this->history($draft, $runs, $stages) : [],
+            'history' => $this->history($draft, $runs, $stages),
             'markets' => QueueTestRun::MARKETS,
             'periods' => QueueTestRun::PERIODS,
-            'requests' => $lab->allRequests(),
-            'strategies' => collect($snapshots->strategies())->mapWithKeys(fn ($s) => [$s->key() => $s->name.' · '.$s->marketLabel()])->sort()->all(),
-        ]);
+        ];
     }
 
     /** Every decision on this strategy, newest first: who and when (mockup 115 "History"). */
