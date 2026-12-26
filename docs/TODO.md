@@ -1321,3 +1321,12 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
     - NATURALGAS fixed (291.6).
   - atm_ref_diff --days 120 (read-only): 1 MCX option rule, v33 crude mini straddle, 80 trades, 6 on other strikes, −₹11,993 now against −₹8,530 on the settling future. Paper: 0 MCX option trades. Strike picking for tests and paper was not changed.
 - 25 Dec 2026 (builder thread, coordinator's call after the T40 atm_ref_diff: 1 test rule v33 moves 6/80 trades, ₹ −11,993 → −8,530, 0 paper trades): MCX backtests + paper now pick ATM / ATM± / % strikes on the future each expiry settles on (option_underlyings.json atm_from "expiry_future" for crude, natgas, gold, silver; NSE stays "future"; delta picks unchanged). series.price_at reads only 1M bars finished by the moment (no look-ahead). Each leg records atm_from = "future" | "<Mon> future" | "forward" and the Story says which. Revert = atm_from back to "future". Open: crude 15 Jan page price 7501 vs parity 7528 on the 25 Dec holiday capture: check on a trading-day capture whether it is stale quotes or a real gap.
+- 2026-12-26 (T40 deploy thread) e2009b97 live (owner "Yes" in the thread): MCX backtests and paper pick ATM on the future the options settle on. Builder and public-lab restarted.
+  - Then a single alerts restart at 11:18 IST, after the EMA5 crude short closed at its SL (01:33 IST, −0.47 pts). It brings in 2d9dd253 … e2009b97. Checked before it: no rule on paper, Saturday, state saved.
+  - State after the restart: only the clocks moved, and one ended silver near-miss card was cleaned. The RSI CE position and the open cards are unchanged, and there are no errors.
+  - Work copy: 55 options tests pass.
+  - atm_ref_diff --days 120: still only v33, 6 of 80 trades, −₹11,993 → −₹8,586. It was −8,530; the change is 18 Nov picking 7900 instead of 7850, from the finished-bar read.
+  - Live v33 "Test again" (run 58, 1 Jan – 26 Oct): 57 trades, 54% won, −₹3,453; run 17 was −₹6,258.
+    - Moved: 18 Aug 8150→8100, 19 Aug 8200→8150 (Sep future); 18 Sep 9650→9250, 21 Sep 9400→9000 (Oct future); 16 Oct 9200→9100, 19 Oct 9550→9300 (Nov future).
+    - Plus the new 23 Oct trade.
+  - Crude 15 Jan options against the Jan 19 future on 24 Dec captures: future_ref is within 2–3 pts of the parity forward. The 27-pt gap seen earlier was the frozen 25 Dec capture.
