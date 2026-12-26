@@ -1416,3 +1416,8 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Same days (to 27 Oct 00:00 IST): 65 −₹11,317 against 67 −₹4,267. To 26 Oct: −₹9,039 against −₹1,989.
   - Proposal, not built: round sealed_from down to an IST midnight so same-day tests cover the same days.
 - 26 Dec 2026 17:00 IST (coordinator fault report): **test windows end on an IST midnight** (`bench.windows`, always rounded down), so two tests run on one day cover the same days; before, draft 65 (11:31) missed a 26 Oct trade that draft 67 (16:36) had. Saved results stay as they are. Open: an option rule's "all" test still ends one day after the sealed months begin, and its own dates are not held back from them.
+- 2026-12-26 (T40 deploy thread) ce14ed76 deployed (test windows end on an IST midnight). No migration, nothing queued. Pull, view:clear, config:cache; restarted public-lab only.
+  - Work copy: zones01_stream g5 passes, 70 + 100 bench / testruns / publiclab tests pass, PublicLab PHP passes.
+  - bench.done does not look at the window, so saved results are not rewritten and no new official test is offered.
+  - Live: bench.windows gives cut 25 Dec 00:00 IST and sealed_from 25 Oct 00:00 IST. Runs 59 (−₹9,039, 77) and 61 (−₹4,267, 78) are unchanged. No errors.
+  - Note: both old runs show "to 26 Oct" although run 59 stopped at 11:31 and left out that day's trade; only new runs end on a midnight.
