@@ -1394,3 +1394,16 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
 - 26 Dec 2026 16:00 IST (owner: "multileg must give control leg wise", then "I also want enter the leg again after a stop"): **mockup 126 made, waits for his yes** (mockups/126_leg_exits, https://claude.ai/artifact/4xduu8FEDL6rYXis8f6dBj). NSE + MCX only. Today `position.leg_stop` is one % for every leg. To build: a leg_rules library entry (stop in %, points or ₹ · target · trail · closing time · what the other legs do · re-entry at the first price or a new ATM strike after N minutes, times a day, last time), "Same for all" stays the default, old rules keep their results. The page also has to: warn when the whole-trade limit can close before a leg's stop, warn when a bought leg that protects a sold one can close first, and count margin and charges for each new entry. Small fault seen: the ₹ boxes in step 4 cut "3000" to "300" on every width; widen with this work.
 - 26 Dec 2026 16:15 IST (owner: "if strategy has more than 2 legs suppose 6 then it will become too long"): **mockup 126 got a six-leg example, still waits for his yes.** Three or more legs: one short row per leg, one open at a time (laptop too), one setting for the sold legs and one for the bought legs, a leg opened only when it differs. Two legs keep the cards.
 - 26 Dec 2026 17:00 IST (owner on mockup 126: "Correct I love it implement in nsc and mcx"): **each leg on its own BUILT for NSE + MCX** (step 4). Backtest and paper use the same engine; old rules give the same trades (80 random days compared, old engine against new). Checked at every stored option price, so a stop can still close past its level when prices jump between two of them. The ₹ boxes in step 4 no longer cut "3000". Deploy: Laravel build + restart builder, public-lab, alerts. Not built: margin at a new entry (we show the margin at the first entry only).
+- 2026-12-26 (T40 deploy thread) 0a78074e deployed (builder step 4: each leg on its own for NSE and MCX, re-entry after a stop, mockup 126). No migration, broker.enabled false.
+  - Before the deploy:
+    - All 13 saved option rules (12 NSE, v33 MCX) give identical trades, legs and ₹ on the old code (5327fbe0) and the new.
+    - RSI 52/32 code is untouched.
+    - 71 options tests, 29 irpaper/rsi tests and StrategyBuilderTest pass.
+    - No run queued, no rule on paper, RSI pending None. Alerts state saved.
+  - Deploy: pull, build, view:clear, config:cache; restarted builder, public-lab and alerts at 16:35 IST. Charts and the Fyers sidecar were not touched.
+  - After the restart: alerts state unchanged apart from the clocks; no journal errors.
+  - Live:
+    - The NSE short straddle step 4 has the legs section, and "Different" gives 2 leg rows ("Leg 1 (sell call): stop at 50% … others stay open").
+    - MCX straddle has it; crypto's exit step does not.
+    - Draft 65 still −₹9,039, 77 trades.
+  - Throw-away draft 67 / v66 "TEST E2E leg exits throwaway" (each leg stops at 50 %), run 61: 78 trades, 55 % won, −₹4,267, worst dip −₹14,825; 38 legs closed by their own stop. Not on paper; it can be archived.
