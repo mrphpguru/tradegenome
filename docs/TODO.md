@@ -1484,3 +1484,7 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Trial (plan 68, search-trial from the work copy, nothing recorded): 126 s, peak 87 MB, 299 tests over 69 days (18 Jun – 23 Oct). Base −₹5,424, best +₹12,853.
   - The page says "77 trading days … 17 Jun to 23 Oct", which does not match the 69 days the trial used.
   - The search page shows the map and dates. Start was not pressed.
+- 2026-12-26 (T40 deploy thread) ff3801af deployed (the better-version page says which days are compared; the trial checks the version against its own backtest). Restarted public-lab only.
+  - Trial again: 97 s, peak 87 MB.
+  - "own": net −2,973 and fall 11,681, which match official run 62. But days are 78, not 77.
+  - The 9 left-out days add up to +₹2,453, and −2,973 − 2,453 ≈ the base −5,424. So the gap is the days dropped for all tests, not pricing.
