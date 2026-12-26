@@ -1360,3 +1360,4 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - By fill: 51 bid/ask trades −₹13.9k; 26 last+slip trades +₹4.8k.
   - 4 June trades used 09:14/09:15 captures with stale last prices (17 Jun CE−PE −66.7 against parity ≈ −8).
   - Possible follow-up: NSE ATM is read from the front future, while weeklies settle on spot.
+- 26 Dec 2026 13:33 IST (owner on mockup 125): "Looks good", with 3 additions: the rule collapsed on a phone, the trade count clickable, and the complete metrics table like his image. He asked for an opinion, **no coding yet**. Findings: `BacktestNumbers` already works out all of it for crypto rules with a size (shown in the builder, `builder-numbers`): reuse it, never a second calculator. Option rules hold each trade in ₹, so everything except the % rows can be derived; those need a starting capital per strategy (his choice, open). Build waits for his go.
