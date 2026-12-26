@@ -14,3 +14,5 @@ compared: "Best result first" sorts each unit by itself, winners first. Browser 
 **Archive / delete (26 Dec):** live on the T40 since 26 Dec as mockup 124: `RetireRuleDraft` archives, restores, deletes. Archive stops paper and moves the rule's export to `strategy-ir/archived/`, which Sentinel does not list; restore leaves paper stopped. Delete keeps one line in `lab_rule_draft_deletions`. Never delete a `strategy_versions` row that has executions: it cascades to real journal trades.
 
 **Details page (26 Dec):** owner found its space badly used on his phone. Rules for it: the result and next step on the first phone screen, no box inside a box, nothing cut off, say each thing once. Mockup 125.
+
+**Margin (26 Dec):** owner wants the minimum margin worked out for any strategy, and it answers "which capital" for the return % rows. Plan and real figures are in `docs/TODO.md` (26 Dec 13:36 IST): Fyers' basket calculator first, Angel One spare, one shared margin library, never a private copy. A broker returns today's margin only, so say so beside an old test.
