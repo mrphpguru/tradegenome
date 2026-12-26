@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup 129 find a better version</title>
+<meta name="claude:search" content="Working mockup of the TradeGenome screen that searches for a better version of a strategy: choose what may change, watch the search run, then read the report with the safe zone, the month check and the final exam, or the answer that nothing works.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+:root{color-scheme:light dark;--tg-go:var(--go);--tg-stop:var(--stop);--tg-off:var(--empty);--tg-accent:var(--acc);--tg-ink:var(--ink);--tg-ink-3:var(--ink3);--bg:light-dark(#f6f6f3,#0c0f15);--s1:light-dark(#fff,#11151d);--s2:light-dark(#f3f3ef,#171c26);--rule:light-dark(#e6e5df,#1d2330);--rule2:light-dark(#d6d5ce,#2a3141);--ink:light-dark(#15171c,#e7eaf0);--ink2:light-dark(#505663,#a1a9b8);--ink3:light-dark(#616670,#868e9e);--acc:light-dark(#4f5fe8,#8b9cff);--accbg:light-dark(#eef0fd,#1c2238);--on:light-dark(#fff,#0c0f15);--go:light-dark(#0f744b,#3ccf91);--stop:light-dark(#c02d2d,#f06a6a);--hold:light-dark(#8a5c14,#f2b84b);--empty:light-dark(#d2d3cc,#2e3546)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.5 Geist,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+main{max-width:76rem;margin:auto;padding:1.5rem 1rem 4rem}
+h1{font-size:2rem;line-height:1.1;letter-spacing:-.02em;margin:0 0 .5rem}h2{font-size:1.375rem;line-height:1.2;margin:3rem 0 .375rem;letter-spacing:-.01em}
+main>p{margin:0 0 1rem;max-width:62ch;color:var(--ink2)}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),24.5rem));gap:1.5rem;align-items:start}
+figure{margin:0}figcaption{font-size:.875rem;font-weight:600;color:var(--ink2);padding-bottom:.5rem}
+.scr{container-type:inline-size;border:1px solid var(--rule2);border-radius:1rem;background:var(--bg);overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.n{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;white-space:nowrap}
+.up{color:var(--go)}.dn{color:var(--stop)}
+.btn{min-height:2.75rem;border:1px solid var(--rule2);border-radius:.625rem;background:var(--s1);padding:0 .875rem;font-weight:500;font-size:.875rem}.btn.main{background:var(--acc);border-color:var(--acc);color:var(--on)}
+.p{padding:1rem}.p h3{margin:0;font-size:1.25rem;line-height:1.25;letter-spacing:-.01em}.sub{margin:.125rem 0 .875rem;font-size:.875rem;color:var(--ink2)}
+.say{margin:0 0 .875rem;font-size:1.0625rem;line-height:1.4;font-weight:500;text-wrap:pretty}
+.card{background:var(--s1);border:1px solid var(--rule);border-radius:.75rem;overflow:hidden}
+.ch{padding:.75rem .5rem .25rem .75rem}.ch svg{display:block;width:100%;height:11rem;overflow:visible}.ch text{font:500 11px "Geist Mono",monospace;fill:var(--ink3)}.ch text.on{fill:var(--ink)}
+.ch path{fill:none;stroke:var(--rule2);stroke-width:1.5;stroke-linejoin:round;vector-effect:non-scaling-stroke}.ch path.on{stroke:var(--acc);stroke-width:2.5}.ch line{stroke:var(--ink3);stroke-dasharray:2 3;opacity:.6}
+.ax{display:flex;justify-content:space-between;padding:0 .75rem .5rem;font-size:.75rem;color:var(--ink3)}
+.vs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--rule)}
+.vs button{border:0;border-top:.1875rem solid transparent;background:none;min-height:4.25rem;padding:.375rem .125rem;font-size:.8125rem;line-height:1.35;color:var(--ink2);text-align:center}.vs button+button{border-left:1px solid var(--rule)}
+.vs b{display:block;font-weight:600;color:var(--ink);font-size:.875rem}.vs i{display:block;font-style:normal;font-size:.75rem;color:var(--ink3)}.vs [aria-pressed=true]{background:var(--accbg);border-top-color:var(--acc)}.vs .n{font-size:.8125rem}
+.d{display:grid;gap:.75rem;margin-top:.75rem}.box{padding:.875rem}.box h4{margin:0 0 .5rem;font-size:.9375rem}
+.dl{margin:0;display:grid;gap:.5rem;font-size:.875rem}.dl>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.125rem .75rem;align-items:baseline}.dl dt{color:var(--ink2)}.dl dd{margin:0;text-align:right}.dl s{color:var(--ink3);text-decoration-thickness:1px}.dl .w dd,.dl .w dt{grid-column:1/-1;text-align:left;color:var(--ink)}
+.note{margin:.75rem 0 0;font-size:.875rem;color:var(--ink2);text-wrap:pretty}.box .dl+.note{margin-top:.75rem}
+.mo{display:grid;grid-template-columns:2.25rem minmax(0,1fr) auto;gap:.375rem .625rem;align-items:center;font-size:.8125rem}.mo .t{position:relative;height:1.25rem}.mo .t::before{content:"";position:absolute;left:var(--z);top:-.1875rem;bottom:-.1875rem;border-left:1px solid var(--rule2)}.mo .t u{position:absolute;height:.4375rem;border-radius:.125rem;top:.0625rem;background:var(--ink3);opacity:.45}.mo .t u+u{top:.6875rem;opacity:1;background:var(--acc)}.mo .n{text-align:right}
+.key{display:flex;gap:1rem;margin-bottom:.625rem;font-size:.8125rem;color:var(--ink2)}.key span::before{content:"";display:inline-block;width:.75rem;height:.4375rem;border-radius:.125rem;margin-right:.375rem;background:var(--acc)}.key span:first-child::before{background:var(--ink3);opacity:.45}
+.acts{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.875rem}.acts .btn{flex:1 1 10rem}
+details{margin-top:.75rem}summary{list-style:none;cursor:pointer;min-height:3rem;padding:.75rem .875rem;font-size:.9375rem;font-weight:600;display:flex;justify-content:space-between}summary::-webkit-details-marker{display:none}summary::after{content:"";width:.5rem;height:.5rem;margin:.375rem .25rem 0;border:solid var(--ink3);border-width:0 .125rem .125rem 0;transform:rotate(45deg)}
+.tb{overflow-x:auto;border-top:1px solid var(--rule)}table{border-collapse:collapse;table-layout:fixed;width:100%;font-size:.8125rem}th,td{padding:.5rem .375rem;text-align:right;border-top:1px solid var(--rule)}thead th{border-top:0}td,thead th{width:25%}tbody td{border-top:0;padding-top:0}.l th{text-align:left;font-weight:400;color:var(--ink2);padding-bottom:.125rem}td.b{font-weight:600;background:var(--accbg)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 .875rem;padding:.75rem .875rem;font-size:.8125rem;color:var(--ink2);line-height:1.4}.row+.row{border-top:1px solid var(--rule)}.row b{font-size:.9375rem;font-weight:600;color:var(--ink);line-height:1.35}.row .r{text-align:right}.row .r .n{font-size:.9375rem}
+td.n{font-size:.75rem;letter-spacing:-.02em}@container(min-width:50rem){td.n{font-size:.875rem}.p{padding:1.5rem}.p h3{font-size:1.5rem}.ch svg{height:15rem}.vs button{min-height:4.5rem;font-size:.875rem}.vs .n{font-size:1rem}.d{grid-template-columns:1fr 1fr;align-items:start}.acts .btn{flex:none}table{font-size:.875rem}th,td{padding:.5rem .875rem}}
+
+.tabs{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.25rem;background:var(--s2);border:1px solid var(--rule2);border-radius:.75rem;padding:.25rem;margin:0 0 1.5rem}
+.tabs button{border:0;border-radius:.5rem;background:none;min-height:2.75rem;font-size:.8125rem;line-height:1.2;color:var(--ink2);padding:0 .25rem}.tabs [aria-pressed=true]{background:var(--s1);color:var(--ink);font-weight:600;box-shadow:0 0 0 1px var(--rule2)}
+.back{font-size:.875rem;color:var(--acc);font-weight:500;margin:0 0 .5rem}.d>.card{align-self:start}.col{display:grid;gap:.75rem;align-content:start}
+.opt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 .75rem;align-items:center;width:100%;border:0;background:none;text-align:left;padding:.5rem .875rem;min-height:3.25rem;font-size:.8125rem;color:var(--ink2);line-height:1.4}.opt+.opt{border-top:1px solid var(--rule)}.opt b{display:block;font-size:.9375rem;font-weight:500;color:var(--ink)}
+.sw{width:2.5rem;height:1.5rem;border-radius:1rem;background:var(--rule2);position:relative}.sw::after{content:"";position:absolute;width:1.125rem;height:1.125rem;border-radius:50%;background:var(--s1);top:.1875rem;left:.1875rem}[aria-checked=true] .sw{background:var(--acc)}[aria-checked=true] .sw::after{left:1.1875rem}
+.hd{padding:.875rem .875rem .375rem;margin:0;font-size:.9375rem}.hs{margin:0;padding:0 .875rem .5rem;font-size:.8125rem;color:var(--ink2)}
+.big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;font-size:.75rem;color:var(--ink2);padding:.75rem .25rem}.big b{display:block;font-size:1.125rem;font-weight:600;color:var(--ink)}.big div+div{border-left:1px solid var(--rule)}
+.ck{list-style:none;margin:0;padding:0;display:grid;gap:.625rem;font-size:.875rem;color:var(--ink2)}.ck li{display:grid;grid-template-columns:1.375rem minmax(0,1fr) auto;gap:0 .625rem}.ck b{color:var(--ink);font-weight:500}.ck i{font-style:normal;width:1.25rem;height:1.25rem;border-radius:50%;border:.125rem solid var(--rule2);display:grid;place-items:center;font-size:.6875rem;line-height:1;margin-top:.0625rem}.ck .ok i{background:var(--go);border-color:var(--go);color:var(--bg)}.ck .no i{background:var(--stop);border-color:var(--stop);color:var(--bg)}.ck .now i{border-color:var(--acc);border-right-color:transparent;animation:sp 1.2s linear infinite}@keyframes sp{to{transform:rotate(1turn)}}@media(prefers-reduced-motion:reduce){.ck .now i{animation:none}}
+.pb{height:.5rem;border-radius:.25rem;background:var(--s2);overflow:hidden;margin:.75rem 0 .5rem}.pb u{display:block;height:100%;background:var(--acc)}
+.tag{display:inline-block;font:500 .6875rem/1 "Geist Mono",monospace;letter-spacing:.03em;border:1px dashed var(--ink3);border-radius:.25rem;padding:.25rem .375rem;color:var(--ink2);margin-bottom:.625rem}
+.im{display:grid;gap:.5rem;font-size:.875rem}.im div{display:grid;grid-template-columns:7.75rem minmax(0,1fr) 3.5rem;gap:.625rem;align-items:center}.im u{height:.5rem;border-radius:.25rem;background:var(--acc)}.im .lo u{background:var(--rule2)}.im span:last-child{text-align:right;color:var(--ink2);font-size:.8125rem}.im .lo{color:var(--ink2)}
+.hm{display:grid;grid-template-columns:2.75rem repeat(5,minmax(0,1fr));gap:.1875rem;font:500 .75rem/1 "Geist Mono",monospace;text-align:center}.hm span{min-height:2.25rem;display:grid;place-items:center;border-radius:.25rem}.hm .h{color:var(--ink3);min-height:1.5rem;font-weight:400}.hm .z{box-shadow:inset 0 0 0 .125rem var(--ink)}
+table.c td,table.c th{border-top:1px solid var(--rule);padding:.5rem .875rem;width:auto}table.c{table-layout:auto}table.c th:first-child{text-align:left;font-weight:400;color:var(--ink2)}table.c thead th{white-space:nowrap}table.c thead th:first-child{color:var(--ink3)}
+</style></head><body><main>
+<h1>Find a better version</h1>
+<p>Tap the four steps to see the screen before the search, while it runs, and with each of the two possible answers. The switches work. All results here are sample numbers.</p>
+<div class="tabs" role="group" aria-label="Step"></div>
+<div class="pair" style="grid-template-columns:minmax(0,24.5rem)"><figure><figcaption>On your phone</figcaption><div class="scr p" data-v></div></figure></div>
+<h2>The same screen on a laptop</h2>
+<div class="scr p" data-v></div>
+</main>
+<script>{
+let step=0;
+const NAMES=['Before','Running','A better one','Nothing works'];
+const S=[['Start time','09:20 to 11:00',9,1],['Close time','14:00 to 15:15',6,1],['Profit limit','₹1,000 to ₹5,000, or none',7,1],['Loss limit','₹1,000 to ₹5,000, or none',7,1],['Stop on each leg','20% to 60%, or none',8,1],['Enter again after a stop','no, once or twice',3,1]];
+const T=[['Strikes further away','the sold call and put 50 to 300 points out',4,0],['Buy a hedge','a cheaper option that caps the loss',3,0],['Skip some days','expiry day, or after a big move',4,0]];
+const plan=()=>{const on=[...S,...T].filter(r=>r[3]),one=on.reduce((a,r)=>a+r[2],0),mix=on.length>2?300:on.length===2?on[0][2]*on[1][2]:0;return{n:one+mix,one,mix,min:Math.max(1,Math.round((one+mix)*5/60))}};
+const tag='<span class="tag">SAMPLE NUMBERS</span>';
+const head=(t,s)=>`<p class="back">← NIFTY 50 straddel intraday</p><h3>${t}</h3><p class="sub">${s}</p>`;
+const opt=(r,g,i)=>`<button class="opt" role="switch" aria-checked="${!!r[3]}" data-g="${g}" data-i="${i}"><span><b>${r[0]}</b>${r[1]}</span><span class="sw"></span></button>`;
+const li=(c,m,b,t,r='')=>`<li class="${c}"><i>${m}</i><span><b>${b}</b><br>${t}</span><span class="n">${r}</span></li>`;
+function before(){const p=plan();return head('Find a better version','Starts from version 3, the one that loses least.')+
+`<p class="say">I test many small changes and tell you if one of them really helps, or if none does.</p>
+<div class="d"><div class="col"><div class="card"><h4 class="hd">What may it change?</h4>${S.map((r,i)=>opt(r,'s',i)).join('')}</div>
+<div class="card"><h4 class="hd">The trade itself</h4><p class="hs">Turn these on if the settings alone don’t help.</p>${T.map((r,i)=>opt(r,'t',i)).join('')}</div></div>
+<div class="col"><div class="card box"><h4>A better version must</h4><ul class="ck">${li('','1','Earn more for a smaller worst fall','Not just the highest profit.')}${li('','2','Sit in a safe zone','Its neighbours must earn too, so it is not one lucky number.')}${li('','3','Hold in most months','And on both calm days and big-move days.')}${li('','4','Pass the final exam','One run on two hidden months that no test has used.')}</ul></div>
+<div class="card"><div class="big"><div><b class="n">${p.n}</b>tests</div><div><b class="n">78</b>days to learn from</div><div><b class="n">${p.min} min</b>about</div></div></div>
+<div class="acts" style="margin-top:0"><button class="btn main" data-go="1" ${p.n?'':'disabled'}>${p.n?'Start the search':'Turn on something to change'}</button></div>
+<p class="note" style="margin-top:0">It runs in the background and gives way to live prices and alerts.</p></div></div>`}
+function running(){const p=plan(),done=p.one+Math.round(p.mix*.4),left=Math.max(1,Math.round((p.n-done)*5/60));return head('Searching for a better version','Started from version 3.')+
+`<div class="d"><div class="card box"><h4>${done} of ${p.n} tests done</h4><div class="pb"><u style="width:${Math.round(done/p.n*100)}%"></u></div><p class="note" style="margin-top:0">About ${left} minutes left. You can close this page. Telegram tells you when it is finished.</p></div>
+<div class="card box"><ul class="ck">${li('ok','✓','Each setting on its own','Finds the few that matter.',p.one)}${p.mix?li('now','','Mixing the ones that matter','The rest stay as in version 3.',(done-p.one)+' of '+p.mix):''}${li('','','Safe zone','Checks the neighbours of the best ones.')}${li('','','Months, calm and big-move days','Rejects a profit that came from one good month.')}${li('','','Final exam','The best one to three, once, on the hidden months.')}</ul></div></div>
+<p class="note">Results stay hidden until the end, so nobody picks a winner halfway.</p><div class="acts"><button class="btn">Stop the search</button></div>`}
+const IM=[['Start time',100,'matters'],['Stop on each leg',72,'matters'],['Loss limit',46,'matters'],['Close time',14,'little'],['Profit limit',9,'little'],['Enter again',5,'little']];
+const im=()=>`<div class="im">${IM.map(r=>`<div class="${r[1]<20?'lo':''}"><span>${r[0]}</span><u style="width:${r[1]}%"></u><span>${r[2]}</span></div>`).join('')}</div>`;
+const X=['09:20','09:30','09:40','09:50','10:00'],Y=['25%','30%','35%','40%','50%'];
+const G=[[-3.1,1.2,2.4,-1.8,-9.6],[0.6,6.8,8.1,1.9,-7.2],[1.4,8.9,11.4,3.2,-6.5],[-0.4,7.3,9.2,2.1,-8.8],[-2.9,2.2,3.6,-2.4,-12.1]],B=[[-4.2,-2.1,-5.6,-3.3,-9.6],[-2.8,-3.9,-1.7,-6.1,-7.2],[-5.1,9.8,-4.4,-2.6,-8.5],[-3.6,-2.2,-6.3,-4.9,-8.8],[-2.9,-5.7,-3.1,-7.4,-12.1]];
+const hm=(g,z)=>`<div class="hm" role="img" aria-label="Result in thousands of rupees for each start time and leg stop"><span class="h"></span>${X.map(x=>`<span class="h">${x}</span>`).join('')}${g.map((r,i)=>`<span class="h">${Y[i]}</span>`+r.map((v,j)=>`<span class="${z(i,j)?'z':''}" style="background:color-mix(in srgb,var(--${v>0?'go':'stop'}) ${Math.min(48,10+Math.abs(v)*3.4)}%,var(--s1))">${(v>0?'+':'−')+Math.abs(v).toFixed(1)}</span>`).join('')).join('')}</div>`;
+const cmp=(h,rows)=>`<table class="c"><thead><tr><th>After costs</th>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr><th>${r[0]}</th>${r.slice(1).map(v=>`<td class="n ${v[0]==='+'?'up':v[0]==='−'?'dn':''}">${v}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+function found(){const p=plan();return head('Search report',`${p.n} tests, started from version 3.`)+tag+
+`<p class="say">One better version passed every check. It starts at 09:40 with a 35% stop on each leg.</p>
+<div class="d"><div class="col"><div class="card">${cmp(['Version 3','New'],[['Learning days (78)','−₹2,973','+₹11,400'],['Hidden months, final exam','−₹1,850','+₹3,900'],['Worst fall','−₹11,681','−₹6,200'],['Months that earned','2 of 5','4 of 5'],['Calm days','−₹3,940','+₹8,100'],['Big-move days','+₹967','+₹3,300']])}</div>
+<div class="acts" style="margin-top:0"><button class="btn main">Save as version 5</button><button class="btn">See its trades</button></div>
+<div class="card box"><h4>What mattered</h4>${im()}<p class="note">Changing the last three hardly moves the result, so they stay as in version 3.</p></div></div>
+<div class="col"><div class="card box"><h4>The safe zone</h4>${hm(G,(i,j)=>i>0&&i<4&&j>0&&j<3)}<p class="note">Start time across, leg stop down, result in ₹ thousand. The outlined block earns everywhere, so a small change doesn’t break it.</p></div>
+<div class="card box"><h4>Looked good, but rejected</h4><ul class="ck">${li('no','✕','Start 09:20, no loss limit','All its profit came from August.')}${li('no','✕','Start 10:30, leg stop 45%','All its neighbours lose.')}${li('no','✕','Loss limit ₹4,000','Earned while learning, lost in the final exam.')}</ul></div></div></div>
+<p class="note">After ${p.n} tries, some good results are luck. Version 5 still has to prove itself on paper before real money.</p>`}
+function none(){const p=plan();return head('Search report',`${p.n} tests, started from version 3.`)+tag+
+`<p class="say">Nothing works. No change of settings makes this straddle earn, so stop tuning it.</p>
+<div class="d"><div class="col"><div class="card box"><h4>The best try, and why it failed</h4><p class="note" style="margin:0 0 .75rem">Start 09:30 with a 35% stop on each leg: <span class="n up">+₹9,800</span></p><ul class="ck">${li('ok','✓','Earned more for a smaller fall','Better than version 3 on the 78 days.')}${li('no','✕','No safe zone','Every neighbour loses. It was one lucky number.')}${li('no','✕','One good month','August made all of the profit.')}${li('','','Final exam not used','The hidden months stay unseen for a better idea.')}</ul></div>
+<div class="acts" style="margin-top:0"><button class="btn main" data-trade>Try changing the trade itself</button><button class="btn">Archive this strategy</button></div></div>
+<div class="col"><div class="card box"><h4>One lucky number</h4>${hm(B,(i,j)=>i===2&&j===1)}<p class="note">Start time across, leg stop down, result in ₹ thousand. One green box in a red field is luck.</p></div>
+<div class="card box"><h4>What mattered</h4>${im()}</div></div></div>`}
+const R=[before,running,found,none],boxes=document.querySelectorAll('[data-v]'),tabs=document.querySelector('.tabs');
+const go=n=>{step=n;tabs.innerHTML=NAMES.map((t,i)=>`<button data-t="${i}" aria-pressed="${i===step}">${t}</button>`).join('');boxes.forEach(b=>b.innerHTML=R[step]())};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.t){go(+b.dataset.t);tabs.children[step].focus({preventScroll:true})}
+ else if(b.dataset.go){go(+b.dataset.go);tabs.scrollIntoView()}
+ else if('trade' in b.dataset){T.forEach(r=>r[3]=1);go(0);tabs.scrollIntoView()}
+ else if(b.dataset.g){const box=b.closest('[data-v]'),r=(b.dataset.g==='s'?S:T)[b.dataset.i];r[3]=r[3]?0:1;go(0);box.querySelector(`[data-g="${b.dataset.g}"][data-i="${b.dataset.i}"]`).focus({preventScroll:true})}});
+go(0);
+}</script></body></html>

@@ -9,6 +9,7 @@ without the owner's yes.
 Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_trader_os_preview.md`.
 
 ## Active now
+- **26 Dec: "Find a better version" (search for a better version of a strategy, mockup 129): owner agreed the plan 20:17 IST, mockup waits for his look, NO code until he likes it. Open with him: Fyers Prime for one month to get older NIFTY option minutes (memory strategy-builder-direction).**
 - **26 Dec: one strategy, all its versions side by side (mockup 128, owner "Build it as shown" 19:42 IST): LIVE on the T40 26 Dec (6027890e), waits for his look. Owner: "I am totally blank what is happening" after four NIFTY straddle tests.**
 - **26 Dec: backtest waiting screen with our logo + calmer rule drafts list (mockup 127, owner "Great implement it"): LIVE on the T40 26 Dec (761f49dc), waits for his look. Tests start at once (wake-up note, doc 113): LIVE 26 Dec 19:25 IST (42ecabb1); 6.5 s from click to result for a 6-month test. Browser checks TG_E2E_JOURNEY=test_wait, rule_drafts_list, rule_drafts_retire.**
 - **26 Dec: Ideas and rule drafts is a proper list (owner "Build it as shown", mockup 123): LIVE on the T40 (a1009860), waits for his look.**
