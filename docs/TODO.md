@@ -1411,3 +1411,7 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
 - 2026-12-26 (T40 deploy thread) Archived the throw-away draft 67 from the list's ⋯ menu; it is the only archived draft, and none were deleted.
   - Draft 67's exits are draft 65's (₹3,000 profit, ₹2,000 loss, 15:15) plus a 50 % stop on each leg (then: the other stays).
   - Open: today's position.explore gives v64 −₹11,317 against run 59's −₹9,039. Retest 65 before comparing it with 67's −₹4,267.
+- 2026-12-26 (T40 deploy thread) Draft 65's run 59 (−₹9,039) against explore (−₹11,317): the only difference is the 26 Oct trade (−₹2,278); the 77 shared trades are identical.
+  - Cause: the official window ends at sealed_from = now − 1 day − 61 days, keeping the clock time. Run 59 started 11:31 IST and the 26 Oct trade closed 15:15, so it was left out.
+  - Same days (to 27 Oct 00:00 IST): 65 −₹11,317 against 67 −₹4,267. To 26 Oct: −₹9,039 against −₹1,989.
+  - Proposal, not built: round sealed_from down to an IST midnight so same-day tests cover the same days.
