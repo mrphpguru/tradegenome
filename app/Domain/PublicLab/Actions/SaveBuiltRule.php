@@ -29,7 +29,7 @@ final class SaveBuiltRule
 
         if ($from && in_array($from->status, [LabDraftStatus::Pending, LabDraftStatus::NeedsPerson], true)) {
             $left = $from->not_fitting ?? [];
-            $from->update(['ir' => $ir, 'errors' => $errors, 'not_fitting' => [], 'status' => $status,
+            $from->update(['ir' => $ir, 'errors' => $errors, 'not_fitting' => [], 'status' => $status, 'archived_at' => null,
                 'note' => $left === [] ? $from->note : trim(($from->note ? $from->note.' ' : '').'Tested without: '.implode('; ', $left))]);
 
             return $from;

@@ -4,6 +4,7 @@ namespace App\Domain\PublicLab\Actions;
 
 use App\Domain\PublicLab\Enums\LabDraftStatus;
 use App\Domain\PublicLab\Models\LabRuleDraft;
+use App\Domain\PublicLab\Models\LabRuleDraftDeletion;
 use App\Domain\StrategyCompiler\Blocks\IrDoctor;
 use App\Domain\StrategyCompiler\Blocks\IrValidator;
 use InvalidArgumentException;
@@ -54,6 +55,13 @@ final class ImportRuleDraft
         $existing = LabRuleDraft::where('file_hash', $hash)->first();
         if ($existing) {
             return $existing;
+        }
+        // the owner deleted it: a visitor's request never brings the same video back; his own link may (he asked again)
+        $gone = LabRuleDraftDeletion::where('file_hash', $hash)
+            ->when(is_int($d['request_id'] ?? null) && is_string($d['url'] ?? null), fn ($q) => $q->orWhere('source_url', mb_substr($d['url'], 0, 500)))
+            ->latest('id')->first();
+        if ($gone) {
+            throw new InvalidArgumentException('Deleted by the owner on '.$gone->created_at->timezone('Asia/Kolkata')->format('j M Y').': '.$gone->name.'.');
         }
         [$ir, $mended] = $this->mend($d['ir']);
         $errors = $this->validator->validate($ir);

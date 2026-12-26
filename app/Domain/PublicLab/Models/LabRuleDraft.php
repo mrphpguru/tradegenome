@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class LabRuleDraft extends Model
 {
     protected $fillable = ['request_id', 'source_url', 'model', 'file_hash', 'summary', 'family', 'raw', 'transcript', 'examples', 'ir', 'readings', 'verdict', 'choices', 'marks',
-        'not_fitting', 'errors', 'status', 'decided_by', 'decided_at', 'note', 'strategy_version_id'];
+        'not_fitting', 'errors', 'status', 'decided_by', 'decided_at', 'note', 'strategy_version_id', 'archived_at'];
 
     protected function casts(): array
     {
@@ -28,6 +28,7 @@ class LabRuleDraft extends Model
             'errors' => 'array',
             'status' => LabDraftStatus::class,
             'decided_at' => 'immutable_datetime',
+            'archived_at' => 'immutable_datetime',
         ];
     }
 

@@ -3,6 +3,7 @@
 namespace App\Livewire\Admin;
 
 use App\Domain\PublicLab\Actions\DecideRuleDraft;
+use App\Domain\PublicLab\Actions\RetireRuleDraft;
 use App\Domain\PublicLab\Enums\LabDraftStatus;
 use App\Domain\PublicLab\Enums\LabRequestStatus;
 use App\Domain\PublicLab\Models\LabRuleDraft;
@@ -20,6 +21,7 @@ use App\Domain\Strategy\Models\StrategyTestRun;
 use App\Domain\StrategyCompiler\Blocks\IrRenderer;
 use InvalidArgumentException;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
@@ -63,6 +65,14 @@ class LabRequests extends Component
     public ?int $draftId = null;
 
     public string $note = '';
+
+    /** The question on screen before a strategy on paper is archived or any is deleted: [draft id, 'archive' | 'delete']. */
+    #[Locked]
+    public ?array $asking = null;
+
+    /** The line at the bottom after archive / restore / delete; `undo` = the draft it can restore. */
+    #[Locked]
+    public ?array $toast = null;
 
     public string $testMarket = '';
 
@@ -117,7 +127,68 @@ class LabRequests extends Component
         $market = (string) ($version->ir['market'] ?? '');
         $this->done = null;
         $this->run(fn () => $queue($version, $market, 'all', auth()->user()),
-            'Backtest queued: '.($version->ir['name'] ?? 'Draft #'.$id).'. The T40 picks it up within a minute or two.');
+            'Backtest queued: '.($version->ir['name'] ?? 'Draft #'.$id).'. The T40 picks it up within a minute or two.', $draft);
+    }
+
+    /** One tap; a strategy on paper is asked about first, because its paper trading stops. */
+    public function archive(int $id, RetireRuleDraft $retire): void
+    {
+        if (! $draft = $this->retiring($id)) {
+            return;
+        }
+        $paper = $retire->preview($draft)['on_paper'];
+        if ($paper && $this->asking !== [$id, 'archive'] && $this->asking !== [$id, 'delete']) {
+            $this->asking = [$id, 'archive'];
+
+            return;
+        }
+        $retire->archive($draft, auth()->user());
+        $this->retired($paper ? 'Archived. Paper trading stopped.' : 'Archived.', $id);
+    }
+
+    public function restore(int $id, RetireRuleDraft $retire): void
+    {
+        if ($draft = $this->retiring($id)) {
+            $retire->restore($draft);
+            $this->retired('Restored.');
+        }
+    }
+
+    public function askDelete(int $id): void
+    {
+        $this->asking = $this->retiring($id) ? [$id, 'delete'] : null;
+    }
+
+    public function delete(int $id, RetireRuleDraft $retire): void
+    {
+        if ($draft = $this->retiring($id)) {
+            abort_unless($this->asking === [$id, 'delete'], 422);
+            $retire->delete($draft, auth()->user());
+            $this->retired('Deleted.');
+        }
+    }
+
+    public function cancelAsk(): void
+    {
+        $this->asking = null;
+    }
+
+    /** The draft, or null when it is already gone (pressed twice, or deleted in another tab). */
+    private function retiring(int $id): ?LabRuleDraft
+    {
+        abort_if((bool) config('public_lab.site_only'), 404);
+        $draft = LabRuleDraft::with('version')->find($id);
+        if (! $draft) {
+            $this->retired('It is already deleted.');
+        }
+
+        return $draft;
+    }
+
+    private function retired(string $text, ?int $undo = null): void
+    {
+        $this->reset('asking', 'draftId', 'done');
+        $this->toast = ['text' => $text, 'undo' => $undo, 'n' => ($this->toast['n'] ?? 0) + 1];
     }
 
     public function pick(int $choice, int $option, DecideRuleDraft $decide): void
@@ -159,9 +230,12 @@ class LabRequests extends Component
         $this->note = '';
     }
 
-    private function run(callable $f, string $done): bool
+    private function run(callable $f, string $done, ?LabRuleDraft $draft = null): bool
     {
         try {
+            if (($draft ?? $this->current())?->archived_at !== null) {
+                throw new InvalidArgumentException('This strategy is archived. Restore it first.');
+            }
             $f();
         } catch (InvalidArgumentException $e) {
             $this->addError('draft', $e->getMessage());
@@ -213,12 +287,15 @@ class LabRequests extends Component
         $this->done = 'Request #'.$id.': '.$to->label().'.';
     }
 
-    public function render(LabEngagementRepository $lab, LabSnapshotRepository $snapshots, IrRenderer $renderer, RuleDraftList $list)
+    public function render(LabEngagementRepository $lab, LabSnapshotRepository $snapshots, IrRenderer $renderer, RuleDraftList $list, RetireRuleDraft $retire)
     {
         $draft = $this->current();
         $this->draftId = $draft?->id;
 
-        return view('livewire.admin.lab-requests', $draft ? $this->draftScreen($draft, $renderer) : $this->listScreen($lab, $snapshots, $list));
+        $asked = $this->asking ? LabRuleDraft::with('version')->find($this->asking[0]) : null;
+
+        return view('livewire.admin.lab-requests', ($draft ? $this->draftScreen($draft, $renderer) : $this->listScreen($lab, $snapshots, $list))
+            + ['question' => $asked ? $retire->preview($asked) + ['id' => $asked->id, 'kind' => $this->asking[1]] : null]);
     }
 
     /** The list's own filters, carried by every link so that "All strategies" comes back to the same list. */
@@ -233,15 +310,17 @@ class LabRequests extends Component
         $tab = in_array($this->view, ['strategies', 'requests'], true) && ! $public ? $this->view : ($public ? 'requests' : 'strategies');
         $all = $public ? collect() : $list->rows();
         $found = RuleDraftList::filter($all, $this->search, $this->market);
-        $rows = RuleDraftList::sort($this->status === '' ? $found : $found->where('group', $this->status), $this->sort);
+        $inList = $found->where('group', '!=', 'arch');
+        $rows = RuleDraftList::sort($this->status === '' ? $inList : $found->where('group', $this->status), $this->sort);
         $requests = $lab->allRequests();
 
         return [
             'draft' => null,
             'tab' => $tab,
             'public' => $public,
-            'total' => $all->count(),
-            'counts' => ['' => $found->count()] + collect(RuleDraftList::GROUPS)->map(fn ($l, $g) => $found->where('group', $g)->count())->all(),
+            'total' => $all->where('group', '!=', 'arch')->count(),
+            'none' => $all->isEmpty(),
+            'counts' => ['' => $inList->count()] + collect(RuleDraftList::GROUPS)->map(fn ($l, $g) => $found->where('group', $g)->count())->all(),
             'rows' => $rows->take($this->shown),
             'matching' => $rows->count(),
             'marketNames' => $all->where('market_id', '!=', '')->pluck('market', 'market_id')->sort()->all(),

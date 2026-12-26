@@ -466,6 +466,7 @@ class StrategyBuilder extends Component
             if ($draft === null) {
                 $draft = $save($this->ir, $this->draftId ? LabRuleDraft::find($this->draftId) : null);
             }
+            app(\App\Domain\PublicLab\Actions\RetireRuleDraft::class)->restore($draft);  // worked on again: back in the list
             $this->draftId = $draft->id;
             $version = $draft->status === \App\Domain\PublicLab\Enums\LabDraftStatus::Approved ? $draft->version : $decide->approve($draft, auth()->user());
             $market = (string) $this->ir['market'];
@@ -501,11 +502,15 @@ class StrategyBuilder extends Component
     public function paperStage(bool $start, \App\Domain\Strategy\Actions\ChangeStrategyStage $change): void
     {
         $this->resetErrorBag('review');
-        $version = ($this->review()['version'] ?? null) ?? null;
+        $review = $this->review();
+        $version = $review['version'] ?? null;
         if ($version === null) {
             return;
         }
         try {
+            if ($start) {
+                app(\App\Domain\PublicLab\Actions\RetireRuleDraft::class)->restore($review['draft']);
+            }
             $change($version, (string) $this->ir['market'], $start ? \App\Domain\Strategy\Enums\StrategyStage::Paper : \App\Domain\Strategy\Enums\StrategyStage::Paused, auth()->user());
         } catch (\InvalidArgumentException $e) {
             $this->addError('review', $e->getMessage());
@@ -1679,7 +1684,7 @@ class StrategyBuilder extends Component
             'pic' => $this->picture(),
             'draft' => $draft = ($this->draftId ? LabRuleDraft::find($this->draftId) : null),
             'origins' => $this->origins($draft),
-            'drafts' => LabRuleDraft::query()->whereNotNull('ir')->latest('id')->limit(20)->get(['id', 'summary', 'status', 'ir']),
+            'drafts' => LabRuleDraft::query()->whereNotNull('ir')->whereNull('archived_at')->latest('id')->limit(20)->get(['id', 'summary', 'status', 'ir']),
             'asked' => RulePieceRequest::query()->latest('id')->limit(30)->get(),
             'refs' => fn (int $before, array $needs = [], bool $whole = true) => $this->refOptions($blocks, $before, $needs, $whole),
             'optionsUnderlying' => OptionCatalog::underlyingOfMarket($this->ir['market'] ?? null),

@@ -15,9 +15,12 @@
         <div class="min-w-0">
             <h1 class="break-words text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">{{ $draft->ir['name'] ?? 'Untitled' }}</h1>
             <p class="mt-1 text-sm text-slate-500">{{ $draft->request_id ? 'Request #'.$draft->request_id.' · ' : '' }}Draft #{{ $draft->id }} · {{ $marketName }}@if ($draft->ir['tf'] ?? null) · {{ strtoupper($draft->ir['tf']) }}@endif · {{ $ist($draft->created_at) }} IST
-                <span class="ml-1 inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium {{ $draftPill[$draft->status->value] }}">{{ $draft->status->label() }}</span></p>
+                <span class="ml-1 inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium {{ $draftPill[$draft->status->value] }}">{{ $draft->status->label() }}</span>@if ($draft->archived_at)<span class="ml-1 inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">Archived</span>@endif</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+            @if ($draft->archived_at)
+                <button type="button" class="{{ $btnMain }}" wire:click="restore({{ $draft->id }})" wire:loading.attr="disabled">Restore</button>
+            @else
             @if ($draft->status->value === 'pending')
                 <button type="button" class="{{ $btnMain }}" wire:click="decide('approve')" wire:loading.attr="disabled">✓ Approve</button>
             @endif
@@ -35,6 +38,8 @@
             @if ($draft->status->value !== 'rejected')
                 <a href="{{ route('system.strategy-builder', ['draft' => $draft->id]) }}" class="{{ $draft->status->value === 'needs_person' ? $btnMain : $btn }}" wire:navigate>Change in the builder</a>
             @endif
+            @endif
+            <button type="button" x-data x-on:click.stop="$dispatch('retire-menu', { id: {{ $draft->id }}, archived: {{ $draft->archived_at ? 'true' : 'false' }}, at: $el.getBoundingClientRect() })" aria-haspopup="menu" aria-label="Archive or delete this strategy" class="inline-grid h-11 w-11 shrink-0 place-items-center rounded-lg text-slate-600 hover:bg-slate-100 sm:h-9 sm:w-9"><svg viewBox="0 0 24 24" fill="currentColor" class="h-4.5 w-4.5" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
         </div>
     </div>
 </div>

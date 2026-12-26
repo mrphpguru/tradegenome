@@ -27,11 +27,11 @@ use Illuminate\Support\Str;
  */
 final class RuleDraftList
 {
-    public const GROUPS = ['need' => 'Needs you', 'todo' => 'To backtest', 'run' => 'Testing', 'done' => 'Tested', 'paper' => 'On paper', 'no' => 'Not testable'];
+    public const GROUPS = ['need' => 'Needs you', 'todo' => 'To backtest', 'run' => 'Testing', 'done' => 'Tested', 'paper' => 'On paper', 'no' => 'Not testable', 'arch' => 'Archived'];
 
     public const SORTS = ['need' => 'Needs you first', 'date' => 'Newest first', 'best' => 'Best result first', 'name' => 'Name A to Z'];
 
-    private const ORDER = ['need', 'todo', 'run', 'paper', 'done', 'no'];
+    private const ORDER = ['need', 'todo', 'run', 'paper', 'done', 'no', 'arch'];
 
     public function __construct(private readonly IrRenderer $renderer)
     {
@@ -41,7 +41,7 @@ final class RuleDraftList
     public function rows(): Collection
     {
         $drafts = LabRuleDraft::query()->latest('id')
-            ->get(['id', 'request_id', 'summary', 'ir', 'errors', 'not_fitting', 'status', 'strategy_version_id', 'created_at', 'updated_at']);
+            ->get(['id', 'request_id', 'summary', 'ir', 'errors', 'not_fitting', 'status', 'strategy_version_id', 'archived_at', 'created_at', 'updated_at']);
         $versions = $drafts->pluck('strategy_version_id')->filter()->unique()->values();
         $runs = StrategyTestRun::query()->whereIn('strategy_version_id', $versions)->latest('id')
             ->get(['id', 'strategy_version_id', 'market', 'kind', 'status', 'created_at', 'finished_at', 'updated_at'])->groupBy('strategy_version_id');
@@ -161,6 +161,9 @@ final class RuleDraftList
     /** @return array{0: string, 1: string, 2: int} group, plain words, steps done (draft, approved, backtest, paper) */
     private function stands(LabRuleDraft $d, string $market, ?StrategyTestRun $last, ?StrategyTestRun $done, ?StrategyTestRun $busy, ?StrategyStageChange $paper): array
     {
+        if ($d->archived_at !== null) {
+            return ['arch', 'Archived', $done ? 3 : ($d->status === LabDraftStatus::Approved ? 2 : 1)];
+        }
         if ($d->status === LabDraftStatus::Rejected) {
             return ['no', 'Not testable', 1];
         }

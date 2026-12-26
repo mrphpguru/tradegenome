@@ -2,8 +2,8 @@
 @php
     use App\Domain\PublicLab\Support\RuleDraftList;
 
-    $next = ['need' => 'Review', 'done' => 'See result', 'paper' => 'See paper'];
-    $grid = 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 @4xl:grid-cols-[minmax(0,1fr)_7.5rem_8.5rem_9rem_4rem_7.5rem] @4xl:items-center @4xl:gap-4';
+    $next = ['need' => 'Review', 'done' => 'See result', 'paper' => 'See paper'];  // an archived row has Restore
+    $grid = 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 @4xl:grid-cols-[minmax(0,1fr)_7.5rem_8.5rem_9rem_4rem_9.75rem] @4xl:items-center @4xl:gap-4';
 @endphp
 <div class="@container space-y-3" @if ($busy) wire:poll.15s @endif>
     <div class="flex flex-wrap gap-2">
@@ -26,7 +26,7 @@
     </div>
 
     <section class="{{ $card }}" aria-label="Strategies" wire:loading.class="opacity-60" wire:target="search,market,sort,show,sortBy">
-        @if ($total === 0)
+        @if ($none)
             <x-empty-state title="No rule drafts yet" description="Build a strategy, or wait for a video request: the AI writes its rules the night after, and the draft appears here and on Telegram." />
         @elseif ($rows->isEmpty())
             <div class="px-4 py-10 text-center text-sm text-slate-600">
@@ -57,7 +57,7 @@
                         <div class="hidden text-sm text-slate-900 @4xl:block">{{ $r['market'] }}<p class="text-xs text-slate-500">{{ $r['tf'] }}</p></div>
                         <div class="col-start-1 row-start-2 flex items-center gap-2.5 @4xl:col-start-auto @4xl:row-start-auto @4xl:block">
                             <p class="whitespace-nowrap text-xs font-medium @4xl:whitespace-normal {{ $need ? 'text-amber-700' : 'text-slate-700' }}">{{ $r['stage'] }}</p>
-                            <span class="flex w-12 shrink-0 gap-0.5 @4xl:mt-1.5 @4xl:w-26" aria-hidden="true">
+                            <span class="hidden w-12 shrink-0 gap-0.5 @md:flex @4xl:mt-1.5 @4xl:w-26" aria-hidden="true">
                                 @for ($i = 1; $i <= 4; $i++)<i class="h-1 flex-1 rounded-sm {{ $i <= $r['step'] ? ($need ? 'bg-amber-600' : 'bg-primary-600') : 'bg-slate-300' }}"></i>@endfor
                             </span>
                         </div>
@@ -70,12 +70,15 @@
                             @endif
                         </div>
                         <p class="hidden text-xs text-slate-500 @4xl:block">{{ $date }}</p>
-                        <div class="relative z-1 col-start-2 row-start-2 justify-self-end @4xl:col-start-auto @4xl:row-start-auto">
-                            @if ($r['can_test'])
+                        <div class="relative z-1 col-start-2 row-start-2 flex items-center gap-1 justify-self-end @4xl:col-start-auto @4xl:row-start-auto">
+                            @if ($r['group'] === 'arch')
+                                <button type="button" wire:click="restore({{ $r['id'] }})" wire:loading.attr="disabled" class="{{ $btn }} @4xl:w-29" aria-label="Restore: {{ $r['name'] }}">Restore</button>
+                            @elseif ($r['can_test'])
                                 <button type="button" wire:click="backtest({{ $r['id'] }})" wire:loading.attr="disabled" wire:target="backtest({{ $r['id'] }})" class="{{ $btn }} @4xl:w-29">Run backtest</button>
                             @elseif (isset($next[$r['group']]))
                                 <a href="{{ $href }}" wire:navigate class="{{ $need ? $btnMain : $btn }} @4xl:w-29" aria-label="{{ $next[$r['group']] }}: {{ $r['name'] }}">{{ $next[$r['group']] }}</a>
                             @endif
+                            <button type="button" x-data x-on:click.stop="$dispatch('retire-menu', { id: {{ $r['id'] }}, archived: {{ $r['group'] === 'arch' ? 'true' : 'false' }}, at: $el.getBoundingClientRect() })" aria-haspopup="menu" aria-label="Archive or delete {{ $r['name'] }}" class="inline-grid h-11 w-11 shrink-0 place-items-center rounded-lg text-slate-600 hover:bg-slate-100 sm:h-9 sm:w-9"><svg viewBox="0 0 24 24" fill="currentColor" class="h-4.5 w-4.5" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
                         </div>
                     </li>
                 @endforeach

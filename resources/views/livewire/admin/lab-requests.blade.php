@@ -80,4 +80,6 @@
             </section>
         @endif
     @endif
+
+    @unless ($public ?? false)@include('livewire.admin.partials.rule-draft-retire')@endunless
 </div>

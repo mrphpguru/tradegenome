@@ -6,7 +6,9 @@ use App\Domain\PublicLab\Actions\DecideRuleDraft;
 use App\Domain\Strategy\Actions\RecordTestRun;
 use App\Domain\Strategy\Enums\TestRunStatus;
 use App\Domain\Strategy\Models\StrategyTestRun;
+use App\Domain\Strategy\Support\TestRunTrades;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\File;
 use InvalidArgumentException;
 
 /**
@@ -32,7 +34,7 @@ class StrategyTestRunsCommand extends Command
                     'version_id' => $r->strategy_version_id,
                     'ir_key' => $r->version?->ir['key'] ?? null,
                     'ir_hash' => $r->version?->ir_hash,
-                    'ir_file' => DecideRuleDraft::exportDir().'/'.($r->version?->ir['key'] ?? '').'.v'.$r->strategy_version_id.'.json',
+                    'ir_file' => DecideRuleDraft::exportPath($r->version),
                     'market' => $r->market,
                     'second_market' => $r->second_market,
                     'kind' => $r->kind,
@@ -50,6 +52,10 @@ class StrategyTestRunsCommand extends Command
         }
         $run = StrategyTestRun::find((int) $this->argument('id'));
         if (! $run) {
+            // its strategy was deleted while the test ran: the result it just wrote goes too
+            if ($this->argument('action') === 'finish' && $this->argument('arg') === TestRunTrades::file((int) $this->argument('id'))) {
+                File::delete($this->argument('arg'));
+            }
             $this->line(json_encode(['error' => 'no such run']));
 
             return self::FAILURE;

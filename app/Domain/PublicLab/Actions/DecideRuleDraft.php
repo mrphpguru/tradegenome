@@ -36,6 +36,20 @@ final class DecideRuleDraft
         return storage_path('bot-sentinel/strategy-ir');
     }
 
+    /** A version's export; an archived rule's sits in archived/, which Sentinel's list does not read (mockup 124). */
+    public static function exportFile(StrategyVersion $version, bool $archived = false): string
+    {
+        return self::exportDir().($archived ? '/archived' : '').'/'.($version->ir['key'] ?? '').'.v'.$version->id.'.json';
+    }
+
+    /** Where a version's export is now: a test queued before its rule was archived still finds it. */
+    public static function exportPath(StrategyVersion $version): string
+    {
+        $archived = self::exportFile($version, archived: true);
+
+        return is_file($archived) ? $archived : self::exportFile($version);
+    }
+
     public function approve(LabRuleDraft $draft, ?User $by = null, ?string $note = null): StrategyVersion
     {
         $this->undecided($draft);
@@ -53,6 +67,9 @@ final class DecideRuleDraft
                 ['user_id' => $by->id, 'name' => mb_substr($ir['name'], 0, 80)],
                 ['description' => 'Truth Lab rule '.$ir['key'].(isset($ir['source']['url']) ? ' · '.$ir['source']['url'] : '')],
             );
+            if ($strategy->archived_at !== null) {
+                $strategy->update(['archived_at' => null]);
+            }
             $active = StrategyVersion::where('strategy_id', $strategy->id)->where('is_active', true)->first();
             $version = $active?->ir_hash === $hash ? $active : ($this->publish)(new StrategyVersionData(
                 strategyId: $strategy->id,
@@ -88,6 +105,7 @@ final class DecideRuleDraft
         if ($draft->status !== LabDraftStatus::Rejected) {
             throw new InvalidArgumentException('Only a draft marked not testable can be reopened.');
         }
+        $this->inList($draft);
         $draft->update(['decided_by' => null, 'decided_at' => null, 'note' => null]);
         $this->recheck($draft, $draft->ir ?? []);
     }
@@ -137,8 +155,16 @@ final class DecideRuleDraft
         return array_map(fn ($x) => isset($x[2]) && $x[2] !== '' ? (int) $x[2] : $x[1], $m);
     }
 
+    private function inList(LabRuleDraft $draft): void
+    {
+        if ($draft->archived_at !== null) {
+            throw new InvalidArgumentException('Draft #'.$draft->id.' is archived. Restore it first.');
+        }
+    }
+
     private function undecided(LabRuleDraft $draft): void
     {
+        $this->inList($draft);
         if (in_array($draft->status, [LabDraftStatus::Approved, LabDraftStatus::Rejected], true)) {
             throw new InvalidArgumentException('Draft #'.$draft->id.' is already decided ('.$draft->status->label().').');
         }
@@ -159,7 +185,7 @@ final class DecideRuleDraft
             'sheet' => $this->renderer->sheet($ir, $draft->summary, $draft->marks ?? []),
             'ir' => $ir,
         ];
-        $path = self::exportDir().'/'.$ir['key'].'.v'.$version->id.'.json';
+        $path = self::exportFile($version);
         File::put($path.'.tmp', json_encode($out, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."\n");
         File::move($path.'.tmp', $path);
     }
