@@ -1408,3 +1408,6 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
     - Draft 65 still −₹9,039, 77 trades.
   - Throw-away draft 67 / v66 "TEST E2E leg exits throwaway" (each leg stops at 50 %), run 61: 78 trades, 55 % won, −₹4,267, worst dip −₹14,825; 38 legs closed by their own stop. Not on paper; it can be archived.
 - 26 Dec 2026 16:45 IST: each leg on its own is **LIVE on the T40** (0a78074e; builder, public-lab, alerts restarted). All 13 saved option rules gave the same trades on old and new code. Waits for the owner's look.
+- 2026-12-26 (T40 deploy thread) Archived the throw-away draft 67 from the list's ⋯ menu; it is the only archived draft, and none were deleted.
+  - Draft 67's exits are draft 65's (₹3,000 profit, ₹2,000 loss, 15:15) plus a 50 % stop on each leg (then: the other stays).
+  - Open: today's position.explore gives v64 −₹11,317 against run 59's −₹9,039. Retest 65 before comparing it with 67's −₹4,267.
