@@ -1429,3 +1429,10 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Waiting screen: the logo's eye on a DNA strand; every real trade the test takes is one step and one candle in the eye; at the end the strand opens into the profit line. Progress is real: Sentinel writes `progress-<id>.json` (at most once a second, removed at the end), Laravel reads it on a 3 s poll. Engine rules and results unchanged.
   - List: latest work first by Today / This week / Earlier, "needs you" folded with its count, profit line per tested row, Select to archive or delete several (one on paper is left out and asked by itself), filters in one panel. Run backtest pressed twice now keeps "Backtest queued" instead of an error.
   - T40 update = pull, npm build, view:clear, config:cache, restart sentinel@public-lab + sentinel@builder. No migration, no alerts or chart restart.
+- 2026-12-26 (T40 deploy thread) 761f49dc deployed (backtest waiting screen with the logo; calmer rule drafts list, mockup 127). No migration. Restarted public-lab and builder.
+  - Old against new code, testruns explore: the same trades and money for NSE v64, MCX v33 and crypto v50.
+  - 3-month explore of v66: old 2.2–3.7 s, new 2.1–2.3 s, peak 62–66 MB on both.
+  - List checked at 390 and 1366, light and dark; Select turns on and off.
+  - An archived draft refuses Test now ("Restore it first"). Draft 67 was restored, tested (3-month explore, run 63: queued 43 s, ran 4 s, 61 trades, −₹2,886), then archived again.
+    - Eye drawn while queued. progress-63.json was removed.
+    - The count climbing was not seen: the run took 4 s and my watcher crashed.
