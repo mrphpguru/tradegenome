@@ -78,7 +78,7 @@ The owner's short version for the phone: https://claude.ai/artifact/5BJJ5s3NY8oW
 | Safety checks and size | ✅ | 🟡 built 27 Dec, ₹ limits not set (doc 115) | 🟡 same |
 | Dry run of builder rules | ❌ | 🟡 built 27 Dec, not yet seen on a market day | 🟡 same |
 | One-click with PIN | ✅ hand-coded only; ❌ builder rules | 🟡 built 27 Dec, switched off, never used | 🟡 same |
-| Sending an order | ✅ | 🟡 built for Kotak and Fyers 27 Dec, switched off, never used | 🟡 same; refused until Kotak says units or lots |
+| Sending an order | ✅ | 🟡 built for Kotak and Fyers 27 Dec, switched off, never used | 🟡 same; Kotak counts units (crude 100), settled 27 Dec |
 | SL, close, trailing from Telegram | ✅ | ❌ | ❌ |
 | Positions and fills | ✅ every minute | 🟡 read through the Kotak sidecar for the journal | 🟡 same |
 | Several legs as one trade | not needed | 🟡 paper, test, dry run; One-click built, off | 🟡 same |

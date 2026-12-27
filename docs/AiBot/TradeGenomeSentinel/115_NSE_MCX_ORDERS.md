@@ -61,7 +61,7 @@ All of these are checked in code; one missing and nothing is sent.
 | A fixed internet address registered in Kotak Neo › Trade API | owner | **registered at Kotak 27 Dec 16:02 IST** (primary = the T40's IPv4 of today; not a fixed line: it changed once around 29 Nov, one change in 7 days). Only place / modify / cancel need it; reading works without. The login must come from the same address |
 | The rule on One-click, paper gate passed | owner, and the gate | the switch opens at 30 paper trades; the rest of the gate is not worked out, so Sentinel still refuses |
 | Kotak's order book words (`ordSt`, field names) seen once on the real account | read on the T40 | funds, positions and orders answered on 27 Dec, but with 0 rows (Sunday), so the words are still **not seen**: written from Kotak's documents. An unknown word counts as "still open" |
-| MCX: does Kotak count units or lots | Kotak's answer, or its margin check asked for crude with 1 and with 100 (sends no order; asked of the T40 27 Dec) | its API PDF says the quantity is a multiple of the list's lot size, without naming MCX; its help page says commodities go in lots. Not settled, so MCX is refused. Its list says crude lot 100; a wrong guess is 100 times too large |
+| MCX: does Kotak count units or lots | Kotak's own margin check, 27 Dec 2026 (no order sent) | **units**: crude with 1 = "please provide valid lotwise quantity (1009)", with 100 = accepted, margin ₹2,36,476 for one lot. Set in `config/live_orders.json`; a commodity whose list lot is not ours is still refused |
 | Freeze quantity per order | exchange circular | not filled in: more than 1 lot is refused |
 
 Then: the smallest size first, one NIFTY leg bought and sold again, with the owner watching.
@@ -78,6 +78,7 @@ Kotak checks the registered address only on place, modify and cancel, and on 22 
 - The SDK **returns** its errors (`{"Error": exception}`) instead of raising them: a lost connection looks like an answer. `orders._swallowed` handles it.
 - Every value is text; validity is DAY or IOC; the MCX segment is `mcx_fo`.
 - The list's tick size is in paise (5.0 = ₹0.05). There is no freeze quantity in it.
+- A quote call of exactly 50 symbols is refused: ask at most 40 (`options/kotak_chain.BATCH`).
 - Up to 10 orders a second; the sidecar sends at most 5 calls a second in all.
 - Fixed address: two allowed, one change in 7 days, IPv4 ([Kotak](https://www.kotakneo.com/platform/kotak-neo-trade-api/static-ip-details/)).
 

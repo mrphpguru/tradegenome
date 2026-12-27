@@ -25,8 +25,8 @@
  "stop_order": {"about": "The limit of the resting stop is this % beyond its trigger, so a fast move still fills", "limit_beyond_pct": 10.0},
  "drive": {"about": "How long one pass follows its orders, when an order that got no answer counts as never sent, and how long the positions may disagree before a leg counts as closed by hand", "max_s": 45, "poll_s": 1, "lost_after_s": 60, "hand_after_s": 20},
  "brokers": {
-  "about": "What each broker calls things. quantity: units (NIFTY 65) or lots (crude 1); null = not confirmed by the broker, so a real order is refused (a wrong guess is 100 times too large). tick_per_rupee: Kotak's list holds the tick in paise. list_exchange: its name in instrument_master.",
-  "kotak": {"segments": {"nse": "nse_fo", "mcx": "mcx_fo"}, "list_exchange": {"nse": "nse_fo", "mcx": "mcx_fo"}, "product": "NRML", "quantity": {"nse": "units", "mcx": null}, "tick_per_rupee": 100},
+  "about": "What each broker calls things. quantity: units (NIFTY 65, Kotak crude 100: its margin check refused 1 and took 100, 27 Dec 2026) or lots (Fyers crude 1); null = not confirmed by the broker, so a real order is refused (a wrong guess is 100 times too large). tick_per_rupee: Kotak's list holds the tick in paise. list_exchange: its name in instrument_master.",
+  "kotak": {"segments": {"nse": "nse_fo", "mcx": "mcx_fo"}, "list_exchange": {"nse": "nse_fo", "mcx": "mcx_fo"}, "product": "NRML", "quantity": {"nse": "units", "mcx": "units"}, "tick_per_rupee": 100},
   "fyers": {"segments": {"nse": "NFO", "mcx": "MCX"}, "list_exchange": {"nse": "NFO", "mcx": "MCX"}, "product": "MARGIN", "quantity": {"nse": "units", "mcx": "lots"}, "tick_per_rupee": 1}
  },
  "venues": {

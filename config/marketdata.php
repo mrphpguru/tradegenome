@@ -234,7 +234,7 @@ return [
 
     'capture' => [
         'enabled' => env('MARKETDATA_CAPTURE_ENABLED', false),
-        'chunk_size' => env('MARKETDATA_CAPTURE_CHUNK', 50), // legs per sidecar /quotes call
+        'chunk_size' => env('MARKETDATA_CAPTURE_CHUNK', 40), // legs per sidecar /quotes call; Kotak refuses exactly 50
 
         // TEMPORARY pre-seed compatibility only. When true AND there are ZERO option_chain
         // policy rows, runtime may read config underlyings. The moment any option_chain policy

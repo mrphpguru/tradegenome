@@ -81,3 +81,19 @@ def test_refused_and_stuck_are_said_plainly(tmp_path):
     assert try_order.words(go(Fake(on_place=Refused("no")), tmp_path / "a")).startswith("REFUSED: no")
     b = Fake(stuck=True)
     assert try_order.words(go(b, tmp_path / "b")).startswith("NOT CLEAR") and b.cancels > 3
+
+
+def test_a_quote_call_stays_under_the_50_symbols_kotak_refuses(monkeypatch):
+    import io
+    import json
+
+    from bots.tradegenome_sentinel.options import kotak_chain
+    sizes = []
+
+    def answer(req, timeout):
+        ask = json.loads(req.data)["instruments"]
+        sizes.append(len(ask))
+        return io.BytesIO(json.dumps({"quotes": [{"token": a["instrument_token"], "ltp": 1} for a in ask]}).encode())
+    monkeypatch.setattr(kotak_chain, "_env", lambda: {"KOTAK_SIDECAR_URL": "http://x", "KOTAK_SIDECAR_SECRET": "k"})
+    monkeypatch.setattr(kotak_chain.urllib.request, "urlopen", answer)
+    assert len(kotak_chain.quotes([str(i) for i in range(130)])) == 130 and max(sizes) < 50

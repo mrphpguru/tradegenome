@@ -201,7 +201,7 @@ def test_the_brokers_lot_must_be_ours_and_the_unit_known(tmp_path, monkeypatch):
     d = Day(tmp_path, monkeypatch)
     d.b.lot = 75
     assert "the broker's lot is 75, ours 65" in d.to(9, 21)[0]["why"]
-    assert rules.load()["brokers"]["kotak"]["quantity"]["mcx"] is None
+    assert rules.load()["brokers"]["kotak"]["quantity"] == {"nse": "units", "mcx": "units"}  # Kotak's own margin check, 27 Dec 2026
 
 
 def test_real_orders_on_with_only_the_day_limit_set_sends_nothing(tmp_path, monkeypatch):

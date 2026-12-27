@@ -1590,3 +1590,5 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
 - 2026-12-27 (T40 deploy thread) Owner's "Yes": Kotak reads once through the sidecar. /funds 200 (figure present), /positions/net 200 with 0 rows, /orders 200 enabled false with 0 rows (Sunday).
   - Kotak margin_required not run: the session lives only in the sidecar process and there is no margin endpoint.
   - Proposed: a read-only POST /margin on the sidecar, then crude qty 1 against qty 100 to settle MCX lots or units.
+- 2026-12-27 17:00 IST (live trading thread) MCX at Kotak is counted in UNITS (T40 margin check, crude: 1 refused, 100 accepted); set in `config/live_orders.json`, doc 115 §5. No switch changed.
+  - Test order preview failed: Kotak refuses a quote call of exactly 50 symbols. Known since 21 Nov (P5), but only the server's .env was changed; now 40 in `kotak_chain.BATCH`, `config/marketdata.php` and `KotakQuoteProvider`.

@@ -20,7 +20,7 @@ from datetime import date, timedelta
 from bots.tradegenome_sentinel.store import db
 
 UNDERLYING = "NIFTY"
-BATCH = 50
+BATCH = 40  # Kotak refuses a call of exactly 50 symbols ("max value to 50"), seen 21 Nov and 27 Dec 2026
 
 
 def _env() -> dict:

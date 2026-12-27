@@ -57,7 +57,7 @@ final class KotakQuoteProvider implements MarketQuoteProvider
         }
 
         $quotes = [];
-        foreach (array_chunk($payload, max(1, (int) config('marketdata.capture.chunk_size', 50))) as $chunk) {
+        foreach (array_chunk($payload, max(1, (int) config('marketdata.capture.chunk_size', 40))) as $chunk) {
             foreach ($this->client->quotes($chunk, 'all') as $row) {
                 $quotes[($row['exchange'] ?? '').'|'.($row['token'] ?? '')] = $this->quote($row, null, '');
             }
