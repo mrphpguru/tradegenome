@@ -1650,3 +1650,7 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - The ticks job came back: "connected, subscribed NSE:NIFTY50-INDEX".
   - Test: SET md:want ["NSE:NIFTY26DEC25300CE"] EX 60 gave "legs subscribed NSE:NIFTY26DEC25300CE" and md:quote = {"p":94.3,"b":93.45,"a":94.3}.
   - Unchanged: the RSI 52/32 position; v69 nifty on paper with irpaper error null; draft 70 opens. No errors.
+- 2026-12-27 (T40 deploy thread) Owner's yes in the deploy thread at 21:47 IST ("Yes we will do real test") for exactly one Kotak test order on Mon 28 Dec 09:30 (doc 115 §9).
+  - The order: 1 NIFTY lot of a cheap call, limit at half the bid, cancelled at once, ₹500 maximum, nothing sold.
+  - KOTAK_ORDERS_ENABLED goes on just before and is removed right after. If the result is NOT CLEAR, the owner cancels in the Kotak app.
+  - It starts on the coordinator's 08:40 IST message.
