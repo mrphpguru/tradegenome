@@ -11,6 +11,9 @@ what is live / paused; `docs/INDEX.md` lists every doc by status.
 memory `feedback-docs-compulsory`). Code needs a dated line in `docs/TODO.md` AND its owning doc or a memory file; an approved
 mockup is saved in the repo, listed and linked to its doc (`AiBot/TradeGenomeSentinel/mockups/README.md`). `docs/docs_check.py`
 stops the push otherwise. **Once per clone: `git config core.hooksPath .githooks`** (check: `git config core.hooksPath`).
+**RULE look first (owner, 27 Dec 2026, SC-1 R21): "Why everytime we try to reinvent the wheel."** Before a new config file, page, table
+or Sentinel file: open what exists, and write a `Looked first:` line in `docs/TODO.md`; the push stops without it. Trading switches
+and limits he sets live on `/admin/auto-trade` only (doc 98).
 **RULE live trading (owner, 27 Dec 2026): Sentinel handles every live trade on NSE, MCX and crypto** (Telegram, orders, order
 management, risk). One path, never a second. Read Sentinel doc 114 before any signal, order, risk or Telegram work; its §4
 says what is built and what is only agreed.
@@ -43,7 +46,7 @@ indicator, structure level or zone from the Mark Library (SC-1 R18, SB-4 §7d). 
 - **Live on the T40** (665bb53f): five charts (gold, silver, crude, natural gas, NIFTY), nine strategies in Sentinel, One-click on
   8 cells (crypto only, master switch DRY, 24 trades so far), the strategy builder for NSE, MCX and crypto.
 - **▶ Place with the PIN sends a real order even on DRY** (doc 114 §3).
-- **Not built:** orders on NSE and MCX, One-click for builder rules, Auto for anyone. **Not proven:** builder paper (no closed trade yet).
+- **Built, switched off:** orders on NSE and MCX, One-click for NSE / MCX builder rules; both controlled on `/admin/auto-trade` (docs 98, 115). **Not built:** One-click for crypto builder rules, Auto for anyone. **Not proven:** builder paper (no closed trade yet).
 - **Waiting for the owner:** mockups 130 and 131, the paper gate, the Auto gate, Kotak, a fixed internet address (`docs/task.md`).
 - **Direction:** one general builder for every strategy, library first; live engines move to it only after trade-for-trade
   parity and the owner's yes. We test and develop now: **nothing new goes public** (owner, 24 Dec).

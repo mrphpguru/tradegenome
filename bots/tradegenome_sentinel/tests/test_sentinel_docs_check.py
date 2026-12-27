@@ -53,6 +53,19 @@ def test_code_with_todo_and_its_doc_passes(repo):
     assert found(repo) == []
 
 
+def test_a_new_place_must_say_what_was_looked_at_first(repo):
+    put(repo, "config/mine.json")
+    put(repo, "docs/TODO.md", "# TODO\n- line\n")
+    put(repo, "docs/memory/a.md")
+    commit(repo)
+    assert len(found(repo)) == 1 and "Looked first" in found(repo)[0]
+    put(repo, "app/Livewire/New.php")
+    put(repo, "docs/TODO.md", "# TODO\n- line\n- Looked first: the Auto trade page, it has no such list\n")
+    put(repo, "docs/memory/a.md", "y\n")
+    commit(repo)
+    assert found(repo) == []
+
+
 def test_the_todo_line_is_never_waived(repo):
     put(repo, "app/A.php")
     commit(repo, "fix a typo\n\nDocs-not-needed: only a spelling fix on a label")

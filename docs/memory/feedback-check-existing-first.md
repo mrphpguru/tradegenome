@@ -28,3 +28,8 @@ control, R6 (fees / lots in code, "if gold"), R10/R16 (a research script running
 `news actual` table (claimed it did not exist), the session-start feed check and the after-deploy checks (story
 journeys on live, design/check.py, R11 measure). Before any build, walk START_HERE → the map row's docs → SC-1 §2
 "Definition of done" → doc 81 §2/§4 → memory `deploy-procedure`, and tick each item in the thread's checklist.
+
+**27 Dec 2026 (owner: "how these things are getting s missed Why everytime we try to reinvent the wheel"):** the live trading
+thread had written in doc 114 that settings live on `/admin/auto-trade`, then put the NSE / MCX limits in a new config file and
+asked for them in chat. Reading was not enough, so SC-1 R21: a new config, page, table or Sentinel file needs a `Looked first:`
+line in `docs/TODO.md`; `docs_check.py` stops the push without it.

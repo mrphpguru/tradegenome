@@ -9,7 +9,7 @@ gets its line in `docs/PROGRESS.md`. Older text, word for word: `docs/archive/ta
 ## Active now
 - **NSE and MCX live trading, end to end** (owner, 27 Dec: "finish one by one … kotack api first then fyers and dhan later"). Docs
   114 and 115. Built and switched off: Kotak and Fyers orders, trades with several legs, checks in ₹, dry run, One-click with PIN. Next:
-  a dry run on a market day, the gate, his yes to mockup 132 (the Auto trade page controls NSE and MCX; built on branch `claude/project-thread-57ab2d`, not on main). **No real order without his yes.**
+  a dry run on a market day, the gate, the T40 deploy of the Auto trade page for NSE and MCX (mockup 132, his yes 27 Dec). **No real order without his yes.**
 - **Docs compulsory** (owner, 27 Dec): SC-1 R20, `docs/docs_check.py`. Each clone needs once `git config core.hooksPath .githooks`.
 - **On paper:** RSI 52/32 v0.1 and v0.2 (NIFTY), News bracket (gold, silver), Asia sweep FVG (gold). Judge at about 30 trades.
 - **One-click on 8 crypto cells**, master switch DRY (▶ Place + PIN still sends a real order).

@@ -268,6 +268,14 @@ another job's process.
   regularly … on every development doc works required and compulsory"; "every approved mockup must saved in doc and link with
   doc". The status pages were 7 to 11 days old. Memory `feedback-docs-compulsory`.
 
+### R21 · Look first, and write down what you looked at (owner, 27 Dec 2026)
+"Why everytime we try to reinvent the wheel." Reading START_HERE was not enough: the thread that wrote "Settings: `/admin/auto-trade`"
+in doc 114 still put the NSE / MCX limits in a new config file. So a push with a **new** config file, Livewire page, table or
+Sentinel file needs a `Looked first:` line in `docs/TODO.md`: which existing page, config or module was opened, and why it could
+not simply be extended. `docs_check.py` stops the push without it.
+**Owner's settings have one home:** a switch, limit or mode he sets for trading goes on `/admin/auto-trade` (`RuleCatalog`, doc 98),
+never in a config file and never asked in chat.
+
 ## 2 · Definition of done (every change)
 
 1. **R1 search done:** no second owner created; **R17:** every session / window / market hours from the global session catalog; **R18:** every indicator / structure level / zone from the Mark Library.
@@ -298,6 +306,7 @@ another job's process.
 
 | Date | Decision |
 |---|---|
+| 27 Dec 2026 | R21 added: look first, and write down what you looked at. |
 | 27 Dec 2026 | R20 added: docs compulsory with every development, approved mockups saved and linked, checked at every push. Sentinel handles every live trade on NSE, MCX and crypto (doc 114). |
 | 17 to 20 Dec 2026 | R17 sessions, R18 Mark Library, R19 library first added. |
 | 23 Nov 2026 | R16 added (owner: "we will follow the industry pattern, never mix up"): one job per process (feed per venue · compute per market · one alerts · thin pages · Laravel scheduler/queue), split by market, talking only through the bus and the store. Doc 96 is the road there. |

@@ -23,6 +23,8 @@ FRONT = ("README.md", "docs/START_HERE.md", "docs/INDEX.md", "docs/PROGRESS.md",
          "docs/AiBot/TradeGenomeSentinel/114_SENTINEL_LIVE_TRADING.md", "docs/strategy-builder/SB-5_BUILDER_TODAY.md")
 HANDOVER = ("docs/TODO.md", "docs/task.md")
 SKIP = re.compile(r"^Docs-not-needed:\s*(\S.{9,})$", re.M)
+NEW_PLACE = re.compile(r"^(config/[^/]+\.(json|php)|app/Livewire/.+\.php|bots/tradegenome_sentinel/(?!tests/).+\.py|database/migrations/.+_create_.+\.php)$")
+LOOKED = re.compile(r"^\+.*Looked first:\s*\S.{19,}", re.M)
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 
 
@@ -94,7 +96,7 @@ def next_number(root: Path) -> list[str]:
 
 
 def commits(root: Path, rng: str) -> list[str]:
-    """Code came with a TODO line and its owning doc or memory; a new doc came with its INDEX line."""
+    """Code came with a TODO line and its owning doc or memory; a new place says what was looked at first; a new doc has its INDEX line."""
     out = []
     changed = [f for f in git("diff", "--name-only", rng, root=root).splitlines() if f]
     added = [f for f in git("diff", "--name-only", "--diff-filter=A", rng, root=root).splitlines() if f]
@@ -107,6 +109,10 @@ def commits(root: Path, rng: str) -> list[str]:
         if not docs and not SKIP.search(git("log", "--format=%B", rng, root=root)):
             out.append(f"code changed ({shown}) without its owning doc or a docs/memory file. A change that truly needs "
                        "neither: a commit line 'Docs-not-needed: <why>'")
+    places = [f for f in added if NEW_PLACE.match(f)]
+    if places and not LOOKED.search(git("diff", "--unified=0", rng, "--", "docs/TODO.md", root=root)):
+        out.append(f"new config, page, table or Sentinel file ({', '.join(places[:3])}) without a 'Looked first:' line in docs/TODO.md: "
+                   "which existing page, config or module you opened, and why it could not simply be extended (SC-1 R21)")
     index = read(root, "docs/INDEX.md")
     for f in added:
         if f.startswith("docs/") and f.endswith(".md") and not f.startswith(("docs/memory/", "docs/archive/", MOCKUPS)) \
