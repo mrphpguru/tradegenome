@@ -18,14 +18,17 @@ class StrategyTestRun extends Model
     /** One single change of a version, measured on its own (mockup 128): never a result of the strategy, so no query sees it unless it asks. */
     public const CHANGE = 'change';
 
+    /** The days of a finished final exam, trade by trade (owner 27 Dec 2026): shown apart from the backtest, so no query of results sees it either. */
+    public const EXAM = 'exam';
+
     private const SCOPE = 'results';
 
     protected static function booted(): void
     {
-        static::addGlobalScope(self::SCOPE, fn (Builder $q) => $q->where($q->qualifyColumn('kind'), '!=', self::CHANGE));
+        static::addGlobalScope(self::SCOPE, fn (Builder $q) => $q->whereNotIn($q->qualifyColumn('kind'), [self::CHANGE, self::EXAM]));
     }
 
-    /** @return Builder<self> every run, the single-change checks too */
+    /** @return Builder<self> every run, the single-change checks and the exam days too */
     public static function withChanges(): Builder
     {
         return static::withoutGlobalScope(self::SCOPE);

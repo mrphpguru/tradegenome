@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Admin;
 
+use App\Domain\PublicLab\Models\LabRuleDraft;
 use App\Domain\PublicLab\Services\BuilderJobs;
 use App\Domain\Strategy\Models\StrategyTestRun;
 use App\Domain\Strategy\Models\StrategyVersion;
@@ -117,7 +118,7 @@ class BuilderTradeStory extends Component
         if ($this->run <= 0) {
             return null;
         }
-        $run = StrategyTestRun::query()->with('version')->whereKey($this->run)->where('strategy_version_id', $this->version)->first();
+        $run = StrategyTestRun::withChanges()->with('version')->whereKey($this->run)->where('strategy_version_id', $this->version)->first();
         if ($run === null) {
             return null;
         }
@@ -128,14 +129,14 @@ class BuilderTradeStory extends Component
         }
 
         return ['i' => $i + 1, 'n' => count($paths), 'prev' => $paths[$i - 1] ?? null, 'next' => $paths[$i + 1] ?? null,
-            'what' => 'Backtest'];
+            'what' => $run->kind === StrategyTestRun::EXAM ? 'Exam days' : 'Backtest'];
     }
 
     public function render()
     {
         $v = StrategyVersion::query()->with('strategy')->find($this->version);
 
-        $draft = \App\Domain\PublicLab\Models\LabRuleDraft::query()->where('strategy_version_id', $this->version)->latest('id')->value('id');
+        $draft = LabRuleDraft::query()->where('strategy_version_id', $this->version)->latest('id')->value('id');
 
         return view('livewire.admin.builder-trade-story', [
             'nav' => $this->nav(),

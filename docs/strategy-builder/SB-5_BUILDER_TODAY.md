@@ -28,6 +28,7 @@ rules: `/admin/system/lab-requests`.
 | Waiting screen with real progress; a test starts at once | 26 Dec | 127 |
 | Versions side by side, each change tested on its own | 26 Dec | 128 |
 | Find a better version (search with a hidden exam) | 26 Dec | 129 |
+| Exam days on a version's page: its exam trades apart from the backtest, with a conclusion (`ExamDays`, `QueueExamDays`, run kind `exam`) | 27 Dec | none, built on his word |
 
 Rule engine version: `config/strategy_stages.json › rule_engine`. It changes when the maths changes; older results then ask for a new test.
 

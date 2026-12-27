@@ -3,6 +3,8 @@
 namespace App\Domain\PublicLab\Actions;
 
 use App\Domain\PublicLab\Models\LabRuleDraft;
+use App\Domain\PublicLab\Support\ExamDays;
+use App\Domain\PublicLab\Support\StrategyFamily;
 use App\Domain\Strategy\Actions\QueueTestRun;
 use App\Domain\Strategy\Models\StrategySearch;
 use App\Domain\StrategyCompiler\Blocks\SearchSpace;
@@ -13,9 +15,7 @@ use InvalidArgumentException;
 /** The winner of a search as the strategy's next version, with its own backtest queued so it stands beside the others. */
 final class SaveSearchWinner
 {
-    public function __construct(private readonly SaveBuiltRule $save, private readonly DecideRuleDraft $decide, private readonly QueueTestRun $test)
-    {
-    }
+    public function __construct(private readonly SaveBuiltRule $save, private readonly DecideRuleDraft $decide, private readonly QueueTestRun $test, private readonly QueueExamDays $exam) {}
 
     public function __invoke(StrategySearch $search, LabRuleDraft $from, ?User $by = null): LabRuleDraft
     {
@@ -35,6 +35,10 @@ final class SaveSearchWinner
             $version = $this->decide->approve($draft, $by, 'Found by a search from version '.$from->version->version_number);
             $search->update(['saved_version_id' => $version->id]);
             ($this->test)($version, $search->market, 'all', $by);
+            $new = $draft->fresh('version');
+            if (ExamDays::sat($new, StrategyFamily::of($new))) {
+                ($this->exam)($new, $by);
+            }
 
             return $draft->fresh();
         });

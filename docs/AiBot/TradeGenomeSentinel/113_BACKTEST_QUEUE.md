@@ -115,7 +115,7 @@ with its values as edits (`ops`) on the rule, the values chosen, the learning da
    so its winner takes it on 20 new trading days of paper.
    A day that one counted test has no price for is left out for all (a test that would cost more than 15 % of the days is left out itself), so the
    version's own number here can differ from its backtest; `own` holds that one, and must equal the backtest.
-   Rules that did not pass an exam go along as `failed` (27 Dec 2026) and cannot win a later search; the version's page says so.
+   Rules that did not pass an exam go along as `failed` (27 Dec 2026) and cannot win a later search; the version's page shows its **Exam days** (`ExamDays`): the exam trades are a run of kind `exam` (`QueueExamDays`, when a found rule is saved or by the button), apart from the backtest, with a conclusion worded by `exam_reading`.
 3. The edits are made by Laravel and applied by both: `contracts/samples/strategy_search_ops.json` is the shared test.
 4. Speed on real prices, nothing recorded and the hidden days untouched: `php artisan strategy:searches plan <draft id> <file>`, then
    `publiclab search-trial <file>`.

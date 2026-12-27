@@ -7,6 +7,7 @@ use App\Domain\PublicLab\Actions\RetireRuleDraft;
 use App\Domain\PublicLab\Actions\SaveBuiltRule;
 use App\Domain\PublicLab\Models\LabRuleDraft;
 use App\Domain\PublicLab\Support\SearchDesk;
+use App\Domain\PublicLab\Support\StrategyFamily;
 use App\Domain\Strategy\Enums\SearchStatus;
 use App\Domain\Strategy\Models\StrategySearch;
 use App\Domain\Strategy\Models\StrategyTestRun;
@@ -151,12 +152,59 @@ class BetterVersionTest extends TestCase
         $this->page($d)->assertSee('Nothing survived')->set('again', true)->call('start');
         $second = StrategySearch::latest('id')->first();
         $k = $first->plan['settings'][0]['id'];
-        $this->assertSame([], app(RuleChanges::class)->between(SearchSpace::rule($d->ir, $first->plan['settings'], [$k => 2 === $first->plan['settings'][0]['at'] ? 3 : 2]), $second->plan['failed'][0]));
+        $this->assertSame([], app(RuleChanges::class)->between(SearchSpace::rule($d->ir, $first->plan['settings'], [$k => $first->plan['settings'][0]['at'] === 2 ? 3 : 2]), $second->plan['failed'][0]));
         $this->finish($second, true, exam: false);  // a search made before this rule existed
         $page = $this->page($d)->assertSee('already sat the final exam and did not pass')->assertSee('version 1 made −₹900');
         $page->call('save');
-        Livewire::test(LabRequests::class, ['draftId' => LabRuleDraft::latest('id')->value('id')])->assertSee('Did not pass the final exam')->assertSee('+₹400');
-        Livewire::test(LabRequests::class, ['draftId' => $d->id])->assertDontSee('Did not pass the final exam');
+        Livewire::test(LabRequests::class, ['draftId' => LabRuleDraft::latest('id')->value('id')])->assertSee('Exam days')->assertSee('+₹400')->assertSee('Pricing each exam trade');
+        $this->assertSame(2, StrategyTestRun::withChanges()->where('kind', StrategyTestRun::EXAM)->count(), 'saving a rule that sat the exam prices its exam days, and its rival’s');
+    }
+
+    public function test_the_exam_days_are_shown_apart_from_the_backtest_with_a_conclusion(): void
+    {
+        $d = $this->tested($this->version());
+        $screen = fn (LabRuleDraft $x) => Livewire::test(LabRequests::class, ['draftId' => $x->id]);
+        $screen($d)->assertDontSee('Exam days')->call('examDays');
+        $this->assertSame(0, StrategyTestRun::withChanges()->where('kind', StrategyTestRun::EXAM)->count(), 'a version that sat no exam never opens the hidden days');
+        $this->page($d)->call('start');
+        $screen($d)->assertDontSee('Exam days');
+        $this->finish(StrategySearch::sole(), true, passed: false);
+
+        $screen($d)->assertSee('Exam days')->assertSee('26 Oct to 24 Dec 2026')->assertSee('−₹900')->call('examDays')->call('examDays')->assertSee('Pricing each exam trade');
+        $mine = StrategyTestRun::withChanges()->where('kind', StrategyTestRun::EXAM)->sole();
+        $this->assertSame(['custom', '2026-10-26', '2026-12-24', null], [$mine->period, $mine->from_date->toDateString(), $mine->to_date->toDateString(), $mine->verdict]);
+        Artisan::call('strategy:test-runs', ['action' => 'due']);
+        $this->assertContains($mine->id, array_column(json_decode(Artisan::output(), true), 'id'), 'Sentinel gets it like any test');
+        Artisan::call('strategy:test-runs', ['action' => 'fail', 'id' => $mine->id, 'arg' => 'No prices.']);
+        $screen($d)->assertSee('No prices.')->call('examDays');
+        $mine = StrategyTestRun::withChanges()->where('kind', StrategyTestRun::EXAM)->latest('id')->first();
+        $this->exam($mine, fn ($i) => $i % 2 ? -400 : 300);
+        $before = StrategyTestRun::where('strategy_version_id', $d->strategy_version_id)->sole();
+
+        $this->page($d)->set('again', true)->call('start');
+        $this->finish($second = StrategySearch::latest('id')->first(), true, exam: false);
+        $this->page($d)->call('save');
+        $new = LabRuleDraft::latest('id')->first();
+        $this->backtest(StrategyTestRun::where('strategy_version_id', $new->strategy_version_id)->sole(), $new);
+        $screen($d)->assertSee('Version 1 lost money on the new days.')->assertSee('Without its 3 best days')->assertSee('See its 42 exam trades');
+        $screen($new)->call('examDays');
+        $theirs = StrategyTestRun::withChanges()->where(['kind' => StrategyTestRun::EXAM, 'strategy_version_id' => $new->strategy_version_id])->sole();
+        $this->exam($theirs, fn ($i) => $i < 3 ? 2000 : ($i % 2 ? -160 : 100));
+        $screen($new)->assertSee('Version 2 earned on the new days too, but it is not proven yet.')->assertSee('without the best 3 it would have lost')
+            ->assertSee('Against version 1 on the same days')->assertSee('Version 2 earned more and fell less')->assertSee('30 trades on paper')->assertSee('Version 1’s 42 trades');
+        $this->assertSame([$before->id], StrategyTestRun::where('strategy_version_id', $d->strategy_version_id)->pluck('id')->all(), 'no query of results sees an exam run');
+        $this->assertArrayNotHasKey('2026-10-26', (new \ReflectionMethod(StrategyFamily::class, 'moves'))->invoke(null, collect([$d, $new])), 'the versions are not compared on exam days');
+
+        app(RetireRuleDraft::class)->delete($new, $this->owner);
+        $this->assertSame([$mine->id], StrategyTestRun::withChanges()->where('kind', StrategyTestRun::EXAM)->where('status', 'done')->pluck('id')->all(), 'deleting a version takes its exam days along');
+    }
+
+    private function exam(StrategyTestRun $run, callable $net): void
+    {
+        $list = array_map(fn ($i) => ['entry_ms' => $at = CarbonImmutable::parse('2026-10-26 09:20', 'Asia/Kolkata')->addWeekdays($i)->getTimestampMs(), 'conf_ms' => $at, 'side' => 'long', 'net_inr' => $net($i), 'position_exit' => 'time'], range(0, 41));
+        File::put($f = "{$this->dir}/r/{$run->id}.json", json_encode(['trades' => 42, 'net_r' => null, 'from_ms' => $list[0]['entry_ms'], 'to_ms' => end($list)['entry_ms'], 'engine' => RuleEngine::version(),
+            'day_moves' => ['2026-10-26' => 12.5], 'money' => ['trades' => 42, 'wins' => 21, 'net_inr' => array_sum(array_column($list, 'net_inr'))], 'trade_list' => $list]));
+        $this->assertSame(0, Artisan::call('strategy:test-runs', ['action' => 'finish', 'id' => $run->id, 'arg' => $f]), Artisan::output());
     }
 
     public function test_nothing_survived_is_an_answer_too(): void

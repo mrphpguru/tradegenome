@@ -61,6 +61,10 @@
         </section>
     @endif
 
+    @if ($exam)
+        @include('livewire.admin.partials.exam-days')
+    @endif
+
     <div class="grid grid-cols-1 items-start gap-3 @4xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div class="space-y-3">
             @if ($draft->errors)

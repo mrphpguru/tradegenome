@@ -4,6 +4,7 @@ namespace App\Livewire\Admin;
 
 use App\Domain\PublicLab\Actions\DecideRuleDraft;
 use App\Domain\PublicLab\Actions\QueueChangeChecks;
+use App\Domain\PublicLab\Actions\QueueExamDays;
 use App\Domain\PublicLab\Actions\RetireRuleDraft;
 use App\Domain\PublicLab\Actions\SaveBuiltRule;
 use App\Domain\PublicLab\Enums\LabDraftStatus;
@@ -11,6 +12,7 @@ use App\Domain\PublicLab\Enums\LabRequestStatus;
 use App\Domain\PublicLab\Models\LabRuleDraft;
 use App\Domain\PublicLab\Repositories\Contracts\LabEngagementRepository;
 use App\Domain\PublicLab\Repositories\Contracts\LabSnapshotRepository;
+use App\Domain\PublicLab\Support\ExamDays;
 use App\Domain\PublicLab\Support\RuleDraftList;
 use App\Domain\PublicLab\Support\SearchDesk;
 use App\Domain\PublicLab\Support\VersionScreen;
@@ -18,13 +20,15 @@ use App\Domain\Strategy\Actions\ChangeStrategyStage;
 use App\Domain\Strategy\Actions\QueueTestRun;
 use App\Domain\Strategy\Enums\SearchStatus;
 use App\Domain\Strategy\Enums\StrategyStage;
+use App\Domain\Strategy\Enums\TestRunStatus;
 use App\Domain\Strategy\Models\StrategyStageChange;
+use App\Domain\Strategy\Models\StrategyTestRun;
 use App\Domain\Strategy\Support\LiveGate;
 use App\Domain\Strategy\Support\PaperRecord;
-use App\Domain\Strategy\Support\ViewerLink;
-use App\Domain\Strategy\Enums\TestRunStatus;
-use App\Domain\Strategy\Models\StrategyTestRun;
+use App\Domain\Strategy\Support\TestRunTrades;
 use App\Domain\StrategyCompiler\Blocks\IrRenderer;
+use App\Models\User;
+use Illuminate\Support\Collection;
 use InvalidArgumentException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -219,8 +223,8 @@ class LabRequests extends Component
         $this->retired('Deleted '.$gone.'.');
     }
 
-    /** @return \Illuminate\Support\Collection<int, LabRuleDraft> */
-    private function many(array $ids): \Illuminate\Support\Collection
+    /** @return Collection<int, LabRuleDraft> */
+    private function many(array $ids): Collection
     {
         abort_if((bool) config('public_lab.site_only'), 404);
 
@@ -302,6 +306,13 @@ class LabRequests extends Component
     {
         $draft = $this->current() ?? abort(404);
         $this->run(fn () => $checks($draft->version ?? abort(404), (string) ($draft->ir['market'] ?? ''), auth()->user()), 'Each change is tested on its own now. The numbers appear below.');
+    }
+
+    /** The trades of the final exam this version sat, for it and the version it was compared with. */
+    public function examDays(QueueExamDays $queue): void
+    {
+        $draft = $this->current() ?? abort(404);
+        $this->run(fn () => $queue($draft, auth()->user()), 'Sentinel is pricing the exam days. They appear below in a few seconds.');
     }
 
     private function run(callable $f, string $done, ?LabRuleDraft $draft = null): bool
@@ -387,7 +398,9 @@ class LabRequests extends Component
         $inList = $found->where('group', '!=', 'arch');
         // in its own order the list opens with the latest work; what waits for the owner is folded at the end, with its count
         $folds = $this->status === '' && $this->sort === 'date';
-        $rows = RuleDraftList::sort(match (true) { $folds => $inList->where('group', '!=', 'need'), $this->status === '' => $inList, default => $found->where('group', $this->status) }, $this->sort);
+        $rows = RuleDraftList::sort(match (true) {
+            $folds => $inList->where('group', '!=', 'need'), $this->status === '' => $inList, default => $found->where('group', $this->status)
+        }, $this->sort);
         $page = $rows->take($this->shown);
         $needs = $folds ? RuleDraftList::sort($inList->where('group', 'need'), 'date') : collect();
         $requests = $lab->allRequests();
@@ -436,7 +449,8 @@ class LabRequests extends Component
             'paperGoal' => LiveGate::get()['min_paper_trades'],
             'numbers' => $own ? RuleDraftList::result($own, $draft->ir) : null,
             'canBacktest' => $version && ! $own && ! $busy && isset(QueueTestRun::MARKETS[$market]),
-            'examFailed' => $version ? SearchDesk::failedExam($draft) : null,
+            'exam' => $exam = $version ? app(ExamDays::class)->of($draft) : null,
+            'examLists' => collect($exam['runs'] ?? [])->mapWithKeys(fn ($r) => [$r->id => TestRunTrades::rows($r)])->all(),
             'better' => match (true) {
                 ! $version || $draft->archived_at !== null => null,
                 (bool) ($found = SearchDesk::latest($draft))?->status->isOpen() => 'Search running',
@@ -451,7 +465,7 @@ class LabRequests extends Component
             'own' => $own,
             'stage' => $version ? ($onPaper ? 4 : ($official ? 3 : 2)) : 1,
             'paper' => $paper,
-            'tradeLists' => $runs->mapWithKeys(fn ($r) => [$r->id => \App\Domain\Strategy\Support\TestRunTrades::rows($r)])->all(),
+            'tradeLists' => $runs->mapWithKeys(fn ($r) => [$r->id => TestRunTrades::rows($r)])->all(),
             'history' => $this->history($draft, $runs, $stages, $numbers),
             'markets' => QueueTestRun::MARKETS,
             'periods' => QueueTestRun::PERIODS,
@@ -464,7 +478,7 @@ class LabRequests extends Component
         $out = [$draft->model === SaveBuiltRule::MODEL ? ['at' => $draft->created_at, 'who' => 'Owner', 'what' => 'Built in the builder']
             : ['at' => $draft->created_at, 'who' => 'AI', 'what' => 'Draft from '.($draft->source_url ? 'the video' : 'the request')]];
         if ($draft->decided_at || $draft->status === LabDraftStatus::NeedsPerson) {
-            $out[] = ['at' => $draft->decided_at ?? $draft->updated_at, 'who' => $draft->decided_by ? (\App\Models\User::find($draft->decided_by)?->name ?? 'Owner') : 'Telegram',
+            $out[] = ['at' => $draft->decided_at ?? $draft->updated_at, 'who' => $draft->decided_by ? (User::find($draft->decided_by)?->name ?? 'Owner') : 'Telegram',
                 'what' => match ($draft->status) {
                     LabDraftStatus::Approved => 'Approved version '.($draft->version?->version_number ?? ''),
                     LabDraftStatus::Rejected => 'Not testable as written',
@@ -474,7 +488,9 @@ class LabRequests extends Component
         foreach ($runs as $r) {
             $out[] = ['at' => $r->created_at, 'who' => $r->requester?->name ?? 'Owner',
                 'what' => 'Backtest, '.RuleDraftList::marketName($r->market).', '.($r->isOfficial() ? 'all our data' : ($r->period === 'custom' ? 'custom dates' : $r->period))
-                    .match ($r->status) { TestRunStatus::Done => ' → '.RuleDraftList::money($numbers[$r->id]['net'], $numbers[$r->id]['unit']).' on '.$numbers[$r->id]['trades'].' trades', TestRunStatus::Failed => ' → failed', default => '' }];
+                    .match ($r->status) {
+                        TestRunStatus::Done => ' → '.RuleDraftList::money($numbers[$r->id]['net'], $numbers[$r->id]['unit']).' on '.$numbers[$r->id]['trades'].' trades', TestRunStatus::Failed => ' → failed', default => ''
+                    }];
         }
         foreach ($stages as $c) {
             $out[] = ['at' => $c->created_at, 'who' => $c->decider?->name ?? 'Owner',

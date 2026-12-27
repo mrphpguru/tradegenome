@@ -63,7 +63,7 @@ final class StrategyFamily
     private static function moves(Collection $family): array
     {
         $run = StrategyTestRun::withChanges()->whereIn('strategy_version_id', $family->pluck('strategy_version_id'))
-            ->where('status', TestRunStatus::Done)->whereNotNull('result->day_moves')->latest('id')->first(['id', 'result->day_moves as moves']);
+            ->where('kind', '!=', StrategyTestRun::EXAM)->where('status', TestRunStatus::Done)->whereNotNull('result->day_moves')->latest('id')->first(['id', 'result->day_moves as moves']);
 
         return $run ? (json_decode((string) $run->getAttributes()['moves'], true) ?: []) : [];
     }

@@ -18,6 +18,7 @@ gets its line in `docs/PROGRESS.md`. Older text, word for word: `docs/archive/ta
 | What | Where |
 |---|---|
 | Mockup 130 "Why it loses" and two stricter search checks (enter one minute later, leave out thin-price days) | `AiBot/TradeGenomeSentinel/mockups/README.md`, TODO 27 Dec |
+| Should the final exam judge by profit and worst fall, his rule for best, instead of profit only | TODO 27 Dec 20:45, `publiclab/search.py exam` |
 | His look at the new Story of a multi-leg trade (mockup 131, built 27 Dec) | SB-5 §4 |
 | What a strategy must pass on paper before One-click; the gate from One-click to Auto | doc 114 §7 |
 | A fixed internet address registered with Kotak, his ₹ risk limits and safety stop | doc 115 §5 |

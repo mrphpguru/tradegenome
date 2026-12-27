@@ -27,3 +27,5 @@ List rules: latest work first, one quiet line per strategy, at most one button i
 
 **One strategy, all its versions (26 Dec, mockup 128, owner "Build it as shown"):** versions of one strategy are one row and one screen (`StrategyFamily`, `VersionScreen`). A changed rule stays in its strategy even with a new name; a copy for another market is its own strategy; undecided drafts keep their own row.
 Compare totals only on days every version was tested. Single-change checks (run kind `change`) are hidden from every query by a model scope, so they can never look like a result; use `StrategyTestRun::withChanges()` to see them.
+
+**27 Dec 2026, Exam days (owner: "build it as seperate … usefull to come on conclusion"):** the days of a finished final exam are a test run of kind `exam` (`QueueExamDays`), hidden from every query of results; use `StrategyTestRun::withChanges()` to see them. `ExamDays` reads them on the version's page. Only days a search has already used are ever opened; never mix them into the backtest numbers.

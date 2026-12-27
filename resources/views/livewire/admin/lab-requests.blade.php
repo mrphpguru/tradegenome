@@ -9,7 +9,7 @@
 @endphp
 
 <div class="space-y-4">
-    @vite('resources/js/test-wait.js')
+    @vite(['resources/js/test-wait.js', 'resources/js/strategy-search.js'])
     @if (! $draft)
         <div class="flex items-center justify-between gap-3">
             <h1 class="min-w-0 text-xl leading-tight font-semibold tracking-tight text-slate-900 sm:text-2xl">{{ $public ? 'Test requests' : 'Ideas and rule drafts' }}</h1>

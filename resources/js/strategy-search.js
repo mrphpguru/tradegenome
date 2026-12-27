@@ -2,7 +2,7 @@
 //   [data-search]  the map: every test a dot, profit up, a smaller worst fall to the right; the versions; the winner in the
 //                  logo's eye. {phase: before | run | done, base, versions: [{n, net, fall}], tests: [{f, n, k, c, w}], now, best, end, next, levels}
 //   [data-lane]    one changed setting: money at each of its values, the safe zone, a slider
-//   [data-exam]    the running total of the old and the new version, the exam days shaded
+//   [data-exam]    the running total of the old and the new version (or of one, base null), the exam days shaded; names = what the two parts are called
 // A poll changes the attributes; the drawing follows. Colours are classes in app.css (.tg-find), never here.
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -143,9 +143,9 @@ function mountExam(el) {
         const tail = Math.max(2, Math.ceil((66 / W) * rows.length)), top = (v) => Math.min(...v.slice(-tail).map(y)) - 6, low = (v) => Math.max(...v.slice(-tail).map(y)) + 15;
         const above = B.at(-1) >= A.at(-1), on = (v) => Math.min(H - 6, Math.max(28, v)); // each name on its own side of the two lines
         const b = on(above ? top(B) : low(B)), a = on(above ? low(A) : top(A));
-        el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Running total of ${d.base} and ${d.win}">${d.exam.length ? `<rect class="hid" x="${cut}" y="0" width="${W - cut}" height="${H}"/><text x="${cut + 8}" y="14">final exam</text>` : ''}
-            <text x="0" y="14">learning days</text><line class="zero" x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}"/><path class="a" d="${path(A)}"/><path class="b" d="${path(B)}"/>
-            <text class="l" x="${W - 4}" y="${b}" text-anchor="end">${d.win}</text><text class="l o" x="${W - 4}" y="${a}" text-anchor="end">${d.base}</text></svg>
+        el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Running total of ${d.base ? d.base + ' and ' : ''}${d.win}">${d.exam.length ? `<rect class="hid" x="${cut}" y="0" width="${W - cut}" height="${H}"/><text x="${cut + 8}" y="14">${esc(d.names?.[1] ?? 'final exam')}</text>` : ''}
+            <text x="0" y="14">${esc(d.names?.[0] ?? 'learning days')}</text><line class="zero" x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}"/>${d.base ? `<path class="a" d="${path(A)}"/>` : ''}<path class="b" d="${path(B)}"/>
+            <text class="l" x="${W - 4}" y="${b}" text-anchor="end">${d.win}</text>${d.base ? `<text class="l o" x="${W - 4}" y="${a}" text-anchor="end">${d.base}</text>` : ''}</svg>
             <p class="ends"><span>${esc(d.from)}</span>${d.to ? `<span>${esc(d.to)}</span>` : ''}</p>`;
     };
     new ResizeObserver(draw).observe(el);

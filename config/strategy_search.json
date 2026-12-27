@@ -28,6 +28,12 @@
   "exam_tries": 3,
   "exam_days": 20
  },
+ "exam_reading": {
+  "about": "How the exam days are read on a version's page (owner 27 Dec 2026): the average trade keeps this share of its backtest value, the worst fall is at most this many times the backtest's, and the profit stands without its best days.",
+  "keep_pace": 0.5,
+  "fall_times": 1.25,
+  "without_best": 3
+ },
  "sealed_days": 61,
  "seconds_per_test": 1
 }

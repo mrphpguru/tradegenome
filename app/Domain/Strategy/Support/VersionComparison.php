@@ -130,7 +130,8 @@ final class VersionComparison
         return array_slice(array_keys($known), 0, (int) round(count($days) / 3));
     }
 
-    private static function version(array $trades, array $days, array $months, ?array $big, ?array $limit): array
+    /** The numbers of some trades [day, result, how it ended] over these days. */
+    public static function version(array $trades, array $days, array $months, ?array $big, ?array $limit): array
     {
         $byDay = [];
         foreach ($trades as [$day, $v]) {
