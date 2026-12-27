@@ -58,7 +58,7 @@ All of these are checked in code; one missing and nothing is sent.
 | Limits in ₹, open trades, lots, safety stop (Auto trade page) | owner | not set (the dry run shows them against the proposed numbers) |
 | Real orders on NSE / MCX (Auto trade page) | owner switches it himself, with his password | off |
 | `KOTAK_ORDERS_ENABLED=true` in the sidecar's `.env` | owner's yes, on the T40 | off |
-| A fixed internet address registered in Kotak Neo › Trade API | owner | not registered. Only place / modify / cancel need it; reading works without. The login must come from the same address |
+| A fixed internet address registered in Kotak Neo › Trade API | owner | **registered at Kotak 27 Dec 16:02 IST** (primary = the T40's IPv4 of today; not a fixed line: it changed once around 29 Nov, one change in 7 days). Only place / modify / cancel need it; reading works without. The login must come from the same address |
 | The rule on One-click, paper gate passed | owner, and the gate | the switch opens at 30 paper trades; the rest of the gate is not worked out, so Sentinel still refuses |
 | Kotak's order book words (`ordSt`, field names) seen once on the real account | read on the T40 | **not seen**: written from Kotak's documents. An unknown word counts as "still open" |
 | MCX: does Kotak count units or lots | Kotak's answer | not known, so MCX is refused. Its list says crude lot 100; a wrong guess is 100 times too large |

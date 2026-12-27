@@ -1575,3 +1575,6 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - T40 IPv4 is still the one CoinDCX is bound to.
 - 2026-12-27 16:15 IST (live trading thread) Owner: "check fyers api same it allow you to place trade". Not with today's app: it is a data app (22 Nov note above); orders need the Fyers Trading app with a registered address (doc 115 §7).
   - [ ] Owner: activate the Trading app on the Fyers API Dashboard. Then: its ID and secret into the T40 `.env`, restart the Fyers sidecar, check prices still come.
+- 2026-12-27 16:05 IST (live trading thread) Owner registered the T40's address in Kotak Neo › Trade API (his screenshot: ACTIVE). Fyers: to be activated by him.
+  - [ ] T40, read only: new Kotak login, then the field names and status words of /orders, /positions/net, /funds.
+  - [ ] A fixed line from the internet company: today's address can change, then orders are refused and CoinDCX keys die.
