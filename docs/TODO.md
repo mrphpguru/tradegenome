@@ -1587,3 +1587,6 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - [ ] MCX lots or units: margin check with 1 and 100 crude on the T40 (read only). [ ] Orders switched off again after the test.
 - 2026-12-27 16:50 IST (live trading thread) Kotak reads work on the real account (T40): funds has a figure, positions and orders answer with 0 rows (Sunday), orders are off. Row field names and status words stay unseen until the first order.
   - Added `POST /margin` to the Kotak sidecar (read only) to settle MCX lots or units: crude with quantity 1 and 100. Needs one sidecar restart; not run yet.
+- 2026-12-27 (T40 deploy thread) Owner's "Yes": Kotak reads once through the sidecar. /funds 200 (figure present), /positions/net 200 with 0 rows, /orders 200 enabled false with 0 rows (Sunday).
+  - Kotak margin_required not run: the session lives only in the sidecar process and there is no margin endpoint.
+  - Proposed: a read-only POST /margin on the sidecar, then crude qty 1 against qty 100 to settle MCX lots or units.
