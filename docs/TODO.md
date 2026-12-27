@@ -1544,3 +1544,12 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - [ ] The gate worked out (needs his definition; option rules have no grade) · One-click stage button (mockup 132) · Fyers · one risk total with crypto · RSI 52/32 into the leg trader.
   - Seen in tests: a NIFTY 09:20 straddle with 40% leg stops plans to lose about ₹4,500 for 1 lot, so a ₹3,000 limit per trade would refuse it.
 - 2026-12-27 16:10 IST (live trading thread) Fyers through the same path, switched off (doc 115 §7): `sidecar-fyers/orders.py`, one sidecar client for both brokers (`broker/sidecar.py`), what each broker calls things in `config/live_orders.json › brokers`. Deploy: restart the Fyers sidecar and `sentinel@legs`.
+- 2026-12-27 (T40 deploy thread) Deployed 146aa2c7, then 15291640 (doc 115): NSE and MCX legs dry run plus Kotak and Fyers order doors, all switched off.
+  - Restarted alerts, decisions, the Kotak and Fyers sidecars and legs. sentinel@legs is enabled and started: first log line "legs: every rule on paper gets a dry run …", 24 MB.
+  - Read before the pull: real orders need three things, and none is set.
+    - config/live_orders.json real_orders nse and mcx are false.
+    - The sidecar switches KOTAK_ORDERS_ENABLED and FYERS_ORDERS_ENABLED are absent from both .env files.
+    - The owner's rupee limits are "set": null.
+  - Tests pass: legs, legs_run, fyers_orders 32; sidecar orders 14; auto / decisions / irpaper 146.
+  - Alerts state unchanged after the restart. No crypto order was in flight; the offers left were failed ones from 2–18 Dec.
+  - Skipped: reading GET /orders enabled through the sidecar key was blocked by the T40 safety check.
