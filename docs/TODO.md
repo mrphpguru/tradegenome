@@ -1549,3 +1549,12 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - [ ] Deploy: pull, npm build, view:clear, config:cache, restart `sentinel@legs` and alerts (same step: the paper file lost its stage field).
   - Looked first: `RuleCatalog`, `SentinelStrategyCatalog`, `AutoTradePanel` (doc 98). All extended. One new file, `BuilderRuleCatalog.php`: Sentinel's registry holds its own strategies, not the owner's rule versions.
 - 2026-12-27 15:45 IST (live trading thread) Owner: "how these things are getting s missed Why everytime we try to reinvent the wheel." SC-1 R21 + `docs_check.py`: a new config, page, table or Sentinel file needs a `Looked first:` line here, else the push stops.
+- 2026-12-27 (T40 deploy thread) Deployed 146aa2c7, then 15291640 (doc 115): NSE and MCX legs dry run plus Kotak and Fyers order doors, all switched off.
+  - Restarted alerts, decisions, the Kotak and Fyers sidecars and legs. sentinel@legs is enabled and started: first log line "legs: every rule on paper gets a dry run …", 24 MB.
+  - Read before the pull: real orders need three things, and none is set.
+    - config/live_orders.json real_orders nse and mcx are false.
+    - The sidecar switches KOTAK_ORDERS_ENABLED and FYERS_ORDERS_ENABLED are absent from both .env files.
+    - The owner's rupee limits are "set": null.
+  - Tests pass: legs, legs_run, fyers_orders 32; sidecar orders 14; auto / decisions / irpaper 146.
+  - Alerts state unchanged after the restart. No crypto order was in flight; the offers left were failed ones from 2–18 Dec.
+  - Skipped: reading GET /orders enabled through the sidecar key was blocked by the T40 safety check.
