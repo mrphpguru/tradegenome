@@ -362,12 +362,13 @@ def main() -> int:
     from bots.tradegenome_sentinel.protect.flow import Protector
     from bots.tradegenome_sentinel.decisions.auto_changes import ChangeWatch
     from bots.tradegenome_sentinel.decisions.setup_tag import Tagger
-    from bots.tradegenome_sentinel.auto.approve import Approver
+    from bots.tradegenome_sentinel.auto.approve import Approver, Approvers
+    from bots.tradegenome_sentinel.auto.legs_feed import ROOT as legs_root
     from bots.tradegenome_sentinel.decisions.restart import Restarter
     tg = notify.KeepAlive()  # one kept-open connection: a PIN key is answered in a fraction of a second (7 Dec 2026)
     me = Listener(token, chat, tg, protector=Protector(tg, token, chat), closer=Closer(tg, token, chat),
                   tagger=Tagger(tg, token, chat), changes=ChangeWatch(tg, token, chat, log=log),
-                  approver=Approver(tg, token, chat, log=log), restarter=Restarter(tg, token, chat, log=log))
+                  approver=Approvers(Approver(tg, token, chat, log=log), Approver(tg, token, chat, log=log, offers_path=legs_root / "offers.json", approvals=legs_root / "approvals")), restarter=Restarter(tg, token, chat, log=log))
     try:  # the "/" menu in Telegram
         tg(token, "setMyCommands", {"commands": json.dumps(COMMANDS)})
     except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:

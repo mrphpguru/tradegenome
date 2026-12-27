@@ -7,8 +7,11 @@ metadata:
 Owner, 27 Dec 2026: Sentinel handles ALL live trading on NSE, MCX and crypto: Telegram, order execution, order management,
 risk management. Full doc: `docs/AiBot/TradeGenomeSentinel/114_SENTINEL_LIVE_TRADING.md`.
 
-- **Agreed is not built.** Real orders exist only on CoinDCX, One-click, hand-coded strategies. NSE and MCX have no order
-  call; builder rules stop at paper, and no builder rule had a closed paper trade on 27 Dec. Auto is locked for all.
+- **Real orders have only ever been sent on CoinDCX**, One-click, hand-coded strategies. No builder rule had a closed paper
+  trade on 27 Dec. Auto is locked for all.
+- **NSE / MCX (doc 115, 27 Dec):** broker order is the owner's: Kotak first, then Fyers, Dhan later. Built for Kotak and
+  switched off: `sidecar/orders.py`, `broker/`, `auto/legs*.py`, job `sentinel@legs`. The paper trade is the brain; the leg
+  trader only follows it. What must be true before a real order: doc 115 §5. His ₹ limits are his to give, never ours.
 - **Master DRY does not block ▶ Place + PIN**: that sends a real order. Only OFF or `/stop` blocks it.
 - `/stop` leaves open trades open and stops Sentinel's timed exits.
 - Laravel keeps settings and records and never sends an order.

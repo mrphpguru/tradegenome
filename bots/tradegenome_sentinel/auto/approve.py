@@ -177,14 +177,16 @@ class Approver:
         note(f"✅ PIN right: placing {o['label']} now…")
         self._markup(msg, o.get("markup"))
 
+    def open_keypads(self) -> list[str]:
+        now, all_ = self.now_ms(), offers.load(self.offers_path)
+        return [oid for oid in self.typed if (all_.get(oid) or {}).get("state") == "offered" and now <= int(all_[oid].get("expires_ms", 0))]
+
     def typed_pin(self, msg: dict) -> bool:
         """6 digits sent as one message while a Place keypad is open: that offer's PIN. The message is deleted at once.
         False = not for us (no keypad open, or not 6 digits)."""
         if str((msg.get("chat") or {}).get("id")) != self.chat or not PIN_RE.match((msg.get("text") or "").strip()):
             return False
-        now, all_ = self.now_ms(), offers.load(self.offers_path)
-        waiting = [oid for oid in self.typed
-                   if (all_.get(oid) or {}).get("state") == "offered" and now <= int(all_[oid].get("expires_ms", 0))]
+        all_, waiting = offers.load(self.offers_path), self.open_keypads()
         if not waiting:
             return False
         try:
@@ -207,3 +209,34 @@ class Approver:
         self.typed.pop(oid, None)
         self._check(oid, o, st, msg["text"].strip(), self.cards.get(oid) or {}, note=lambda t, alert=False: self._say(t))
         return True
+
+
+class Approvers:
+    """The same ▶ Place + PIN for two traders: the crypto auto job, and trades with legs on NSE and MCX (their offer ids
+    start with L; auto/legs_run.py). A PIN given for one never unlocks the other."""
+
+    def __init__(self, crypto: Approver, legs: Approver) -> None:
+        self.crypto, self.legs = crypto, legs
+        self.ask_late, self.owns = crypto.ask_late, crypto.owns
+
+    @property
+    def unlocked_until(self) -> int:
+        return max(self.crypto.unlocked_until, self.legs.unlocked_until)
+
+    @unlocked_until.setter
+    def unlocked_until(self, v: int) -> None:
+        self.crypto.unlocked_until = self.legs.unlocked_until = v
+
+    def press(self, cb: dict) -> None:
+        parts = str(cb.get("data")).split("|")
+        (self.legs if parts[0] != "lt" and parts[1:2] and parts[1].startswith("L") else self.crypto).press(cb)
+
+    def typed_pin(self, msg: dict) -> bool:
+        if self.crypto.open_keypads() and self.legs.open_keypads():
+            for a in (self.crypto, self.legs):  # never guess which trade a PIN is for
+                a.typed = {k: "" for k in a.typed}
+            if PIN_RE.match((msg.get("text") or "").strip()):
+                self.crypto._say("Two Place keypads are open: tap the PIN on the trade's own card (or Cancel one and send it again).")
+                return True
+            return False
+        return self.crypto.typed_pin(msg) or self.legs.typed_pin(msg)

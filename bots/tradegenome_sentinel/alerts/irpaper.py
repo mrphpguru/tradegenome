@@ -36,6 +36,7 @@ _minutes: dict[str, tuple[int, dict]] = {}
 _exports: dict[str, tuple[int, dict]] = {}
 _chains: dict[tuple, object] = {}
 SNAP_CAP = 800
+RUNS = ("paper", "one_click")  # a rule on One-click keeps its paper record: the live trade follows it (doc 115)
 
 
 def has_legs(ir: dict) -> bool:
@@ -76,7 +77,7 @@ def stages(now_s: float | None = None, runner=None) -> list[dict]:
     out = runner("strategy:stages")
     rows = out[0] if out and isinstance(out[0], list) else None
     if rows is not None:
-        _stages["rows"] = [r for r in rows if r.get("stage") == "paper" and r.get("ir_file")]
+        _stages["rows"] = [r for r in rows if r.get("stage") in RUNS and r.get("ir_file")]
     return _stages["rows"]
 
 
@@ -173,6 +174,8 @@ def step(state: dict, row: dict, minutes: dict, now: datetime, send, folder: Pat
         try:
             ch = chain or chain_of(e["ir"])
             rows = priced(e["ir"], minutes, max(since, min(minutes)), ch, st["closed"])
+            from bots.tradegenome_sentinel.auto import legs_feed  # what it holds now, for the dry run and One-click (doc 115)
+            legs_feed.write(row, e["ir"], rows, since, int(time.time() * 1000), folder / "legs-feed" if folder else legs_feed.FEED)
         except Exception:
             drop_chains()
             raise

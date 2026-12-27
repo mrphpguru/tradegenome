@@ -1,0 +1,242 @@
+"""doc 115: the leg trader end to end. A builder rule's paper trade (the real paper runner on a pretend chain) → dry run
+at pretend broker prices → its exits; and One-click: offer → PIN → real order code against a pretend exchange."""
+import json
+from datetime import date
+
+import pytest
+
+from bots.tradegenome_sentinel.alerts import irpaper
+from bots.tradegenome_sentinel.auto import approve, kill, legs_checks, legs_feed, legs_run
+from bots.tradegenome_sentinel.auto import offers as O
+from bots.tradegenome_sentinel.auto.legs import held
+from bots.tradegenome_sentinel.broker import Refused, kotak, rules
+from bots.tradegenome_sentinel.tests import test_sentinel_legs as X
+from bots.tradegenome_sentinel.tests.test_sentinel_options_paper import export, minutes, row
+from bots.tradegenome_sentinel.tests.test_sentinel_options_position import Fake, ms
+
+EXP = "2026-12-15"
+
+
+class Broker(X.Exchange):
+    """The pretend exchange with Kotak's contract list and the paper chain's own prices."""
+
+    def __init__(self, clock, src):
+        super().__init__(clock)
+        self.src, self.lot, self.money = src, 65, 500_000.0
+
+    def contract(self, leg, underlying, size=None):
+        return {"token": f"{leg['strike']:.0f}{leg['kind']}", "symbol": f"NIFTY{leg['strike']:.0f}{leg['kind']}", "segment": "nse_fo", "lot": self.lot, "tick": 0.05, "expiry": leg["expiry"]}
+
+    def quotes(self, contracts):
+        snap = self.src.snapshot(self.clock(), date.fromisoformat(EXP))
+        out = {}
+        for c in contracts:
+            q = snap.chain[float(c["token"][:-2])][c["token"][-2:]]
+            self.px[c["token"]] = q["ltp"]
+            out[c["token"]] = {k: q[k] for k in ("bid", "ask", "ltp")}
+        return out
+
+    def funds(self):
+        return self.money
+
+    def orders_on(self):
+        return True
+
+
+class Day:
+    def __init__(self, tmp_path, monkeypatch, spot=lambda t: 26000.0, stage="paper", exits=None, limits=True):
+        self.t, self.root, self.said, self.state = ms(9, 10), tmp_path / "legs", [], {}
+        class Now(Fake):  # the live chain never knows a price of later
+            def times(s, expiry, lo, hi):
+                return super().times(expiry, lo, min(hi, self.t))
+        self.src, self.file = Now(spot), export(tmp_path, exits=[{"kind": "loss_inr", "value": 2000}] if exits is None else exits)
+        self.row = {**row(self.file), "stage": stage}
+        monkeypatch.setattr(legs_feed, "FEED", self.root / "feed")
+        monkeypatch.setattr(irpaper.time, "time", lambda: self.t / 1000)
+        monkeypatch.setattr(irpaper, "PAPER", tmp_path / "paper")
+        cfg = json.loads(json.dumps(rules.load()))
+        cfg["entry"]["max_spread_pct"] = 5
+        if limits:
+            cfg["real_orders"]["nse"] = True
+            for x in cfg["limits"].values():
+                x["set"] = x["proposed"]
+        self.cfg, self.b, self.gate, self.stop = cfg, Broker(lambda: self.t, self.src), (True, ""), tmp_path / "STOP"
+        self.start()
+
+    def start(self):
+        self.r = legs_run.Runner(self.b, self.root, cfg=lambda: self.cfg, tell=self.tell, gate=lambda f: self.gate, kill_path=self.stop, clock=lambda: self.t, sleep=self.sleep)
+
+    def tell(self, text, buttons=None, reply_to=None):
+        self.said.append((text, buttons))
+        return len(self.said)
+
+    def sleep(self, s):
+        self.t += int(s * 1000)
+
+    def to(self, h, m, paper=True):
+        self.t = ms(h, m) + 5_000
+        if paper:
+            irpaper.step(self.state, self.row, minutes(ms(h, m)), None, lambda *a: None, None, chain=self.src)
+        return self.r.step()
+
+    def trade(self, real=False):
+        return next((t for t in self.r.book.trades.values() if t["real"] is real), None)
+
+
+def test_a_rule_on_paper_gets_a_dry_run_that_opens_follows_and_closes_with_nothing_sent(tmp_path, monkeypatch):
+    d = Day(tmp_path, monkeypatch, limits=False)
+    assert d.to(9, 15) == []
+    got = d.to(9, 21)
+    assert [r["outcome"] for r in got] == ["dry"], got
+    t = d.trade()
+    assert t["state"] == "open" and [held(lg) for lg in t["legs"]] == [65, 65]
+    assert {"the owner's switch", "stage", "risk of this trade", "Kotak's order door"} & set(got[0]["missing_for_real"])
+    assert d.to(11, 0) == [] and d.trade()["state"] == "open"  # seen once, never opened twice
+    d.to(15, 17)
+    t = d.trade()
+    paper = json.loads((tmp_path / "paper" / "v7__nifty.json").read_text())["summary"]
+    assert t["state"] == "closed" and paper["trades"] == 1
+    assert t["money"]["net_inr"] == pytest.approx(paper["net_inr"], abs=150)  # the same trade; only minutes and ticks apart
+    assert d.b.sent == [] and d.said == []
+
+
+def test_the_rules_own_leg_stop_closes_that_leg_only(tmp_path, monkeypatch):
+    d = Day(tmp_path, monkeypatch, spot=lambda t: 26000.0 if t < ms(10, 30) else 26120.0, limits=False)
+    e = json.loads(d.file.read_text())
+    e["ir"]["position"]["leg_stop"] = {"pct": 40}
+    e["ir"]["position"]["exits"] = []
+    d.file.write_text(json.dumps(e))
+    d.to(9, 21)
+    d.to(11, 0)
+    t = d.trade()
+    assert t["state"] == "open" and {lg["kind"]: held(lg) for lg in t["legs"]} == {"CE": 0, "PE": 65}
+
+
+def test_a_trade_the_rule_has_half_left_is_not_entered(tmp_path, monkeypatch):
+    d = Day(tmp_path, monkeypatch)
+    d.to(9, 21)
+    f = legs_feed.read(d.root / "feed")[0]
+    sig = next(iter(f["trades"].values()))
+    sig["legs"][0]["want"] = 0
+    with pytest.raises(Refused, match="already closed a leg"):
+        legs_run.plan(f, sig, d.b, d.cfg)
+
+
+def pin(d, oid):
+    O.approve(oid, d.t, d.r.approvals)
+
+
+def test_one_click_is_offered_waits_for_the_pin_then_opens_and_closes_with_the_rule(tmp_path, monkeypatch):
+    d = Day(tmp_path, monkeypatch, stage="one_click")
+    assert sorted(r["outcome"] for r in d.to(9, 21)) == ["dry", "offered"]
+    assert d.b.sent == [] and d.trade(True) is None  # an offer is not an order
+    text, kb = d.said[-1]
+    oid = kb["inline_keyboard"][0][0]["callback_data"].split("|")[1]
+    assert oid.startswith("L") and "at most ₹" in text
+    d.t += 30_000
+    pin(d, oid)
+    d.r.step()
+    t = d.trade(True)
+    assert t["state"] == "open" and sum(1 for s in d.b.sent if s[2] == "SL") == 2 and d.b.net() == {"26000CE": -65, "26000PE": -65}
+    n = len(d.b.sent)
+    pin(d, oid)
+    d.r.step()
+    assert len(d.b.sent) == n  # the same PIN twice is one trade
+    d.start()  # a restart goes on from the files
+    d.to(15, 17)
+    assert d.trade(True)["state"] == "closed" and d.b.net() == {} and any("Result ₹" in s[0] for s in d.said)
+
+
+def test_every_missing_yes_keeps_real_orders_out(tmp_path, monkeypatch):
+    d = Day(tmp_path, monkeypatch, stage="one_click", limits=False)
+    got = next(r for r in d.to(9, 21) if r["real"])
+    assert got["outcome"] == "skip" and "limit is not set" in got["why"] and "real orders are off for NSE" in got["why"]
+    for change in ("gate", "money", "hand", "stop", "late", "lease"):
+        w = Day(tmp_path / change, monkeypatch, stage="one_click") if (tmp_path / change).mkdir() is None else None
+        w.to(9, 21)
+        oid = next(k for k in O.load(w.r.offers_path))
+        w.t += 30_000
+        if change == "gate":
+            w.gate = (False, "12 of 30 paper trades")
+        elif change == "money":
+            w.b.money = 1000.0
+        elif change == "hand":
+            w.b.positions = lambda: {"26000CE": -65}
+        elif change == "stop":
+            kill.stop("test", path=w.stop)
+        elif change == "late":
+            w.t += 10 * 60_000
+        else:
+            w.r.lease = lambda: (False, "another machine")
+        pin(w, oid)
+        w.r.step()
+        assert w.b.sent == [] and w.trade(True) is None, change
+
+
+def test_while_stopped_a_real_trade_is_told_and_left_with_its_stops(tmp_path, monkeypatch):
+    d = Day(tmp_path, monkeypatch, stage="one_click")
+    d.to(9, 21)
+    pin(d, next(iter(O.load(d.r.offers_path))))
+    d.r.step()
+    kill.stop("test", path=d.stop)
+    n = len(d.b.sent)
+    d.to(15, 17)
+    assert len(d.b.sent) == n and d.trade(True)["state"] == "open" and "stopped" in d.said[-1][0]
+    kill.start(d.stop)
+    d.t += 20_000
+    d.r.step()
+    assert d.trade(True)["state"] == "closed"
+
+
+def test_a_silent_rule_opens_nothing_and_its_open_trade_says_so(tmp_path, monkeypatch):
+    d = Day(tmp_path, monkeypatch, stage="one_click")
+    d.to(9, 21)
+    pin(d, next(iter(O.load(d.r.offers_path))))
+    d.r.step()
+    d.to(9, 40, paper=False)
+    assert d.trade(True)["state"] == "open" and "silent" in d.said[-1][0]
+
+
+def test_the_brokers_lot_must_be_ours_and_the_unit_known(tmp_path, monkeypatch):
+    d = Day(tmp_path, monkeypatch)
+    d.b.lot = 75
+    assert "the broker's lot is 75, ours 65" in d.to(9, 21)[0]["why"]
+    assert rules.load()["venues"]["mcx"]["quantity"] is None and not any(rules.load()["real_orders"][v] for v in ("nse", "mcx"))
+    assert all(x["set"] is None for x in rules.load()["limits"].values())  # the owner's numbers: this test changes with his yes
+
+
+def test_the_planned_loss_takes_the_tightest_limit():
+    legs = [{"n": 1, "side": "sell", "kind": "CE", "entry": 100.0, "qty": 65}, {"n": 2, "side": "buy", "kind": "CE", "entry": 20.0, "qty": 65}]
+    f = legs_checks.planned_loss
+    assert f(legs, {}, {"max_loss_inr": -4000}, 100)[0] == 4000
+    assert f(legs, {"exits": [{"kind": "loss_inr", "value": 1500}]}, {"max_loss_inr": -4000}, 100) == (1500, "the rule's own loss exit")
+    assert f(legs, {"leg_rules": {"1": {"stop": {"unit": "pct", "value": 10}}, "2": {"stop": {"unit": "pts", "value": 5}}}}, {}, None)[0] == 650 + 325
+    assert f([{**legs[0], "kind": "FUT"}], {}, {}, 100)[0] is None  # a bare future with no stop: refused
+
+
+def test_kotak_answers_are_yes_no_or_not_known():
+    answers = iter([(200, {"order_id": 7}), (409, {"detail": "margin"}), (504, {"detail": "no clear answer"}), (500, {})])
+    k = kotak.Kotak(http=lambda *a: next(answers))
+    assert k.place({}) == "7"
+    with pytest.raises(Refused, match="margin"):
+        k.place({})
+    for _ in range(2):
+        with pytest.raises(kotak.Unknown):
+            k.place({})
+    net = kotak.Kotak(http=lambda *a: (200, {"positions": [{"token": "1", "net": -65}, {"token": "1", "net": 65}]}))
+    assert net.positions() == {"1": 0}
+    with pytest.raises(RuntimeError, match="could not be read"):
+        kotak.Kotak(http=lambda *a: (502, {"detail": "x"})).orders()
+
+
+def test_the_pin_goes_to_the_trader_whose_card_it_is(tmp_path):
+    seen = []
+    mk = lambda name: approve.Approver(lambda *a: {}, "t", "1", offers_path=tmp_path / f"{name}.json", approvals=tmp_path / name, protect_path=tmp_path / "p")  # noqa: E731
+    a = approve.Approvers(mk("crypto"), mk("legs"))
+    a.crypto.press, a.legs.press = lambda cb: seen.append("crypto"), lambda cb: seen.append("legs")
+    for data in ("ap|abc", "ap|Labc", "apk|Labc|1", "lt|Lxyz"):
+        a.press({"data": data})
+    assert seen == ["crypto", "legs", "legs", "crypto"]
+    a.unlocked_until = 5
+    a.unlocked_until = 0
+    assert a.crypto.unlocked_until == a.legs.unlocked_until == 0

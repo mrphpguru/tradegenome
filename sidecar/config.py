@@ -39,7 +39,8 @@ class Config:
     # second across all its APIs, but refused us at ~6 sidecar calls a second (one call can be several requests).
     MAX_CALLS_PER_SECOND: float = float(os.environ.get("KOTAK_MAX_CALLS_PER_SECOND", "5"))
 
-
+    # Doc 115: the sidecar sends an order only when this is exactly "true". Off by default, the owner's switch.
+    ORDERS_ENABLED: bool = os.environ.get("KOTAK_ORDERS_ENABLED", "").strip().lower() == "true"
 
     SMART_API_KEY = _clean(os.environ.get("SMART_API_KEY"))
     SMART_CLIENT_ID = _clean(os.environ.get("SMART_CLIENT_ID"))

@@ -13,6 +13,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel
 
 import neo_client
+import orders
 import ws_discovery
 from config import config
 
@@ -88,6 +89,70 @@ def get_orderbook() -> dict:
     except Exception as exc:
         logger.exception("orderbook failed")
         raise HTTPException(status_code=502, detail=f"orderbook failed: {exc}")
+
+
+class OrderBody(BaseModel):
+    segment: str
+    symbol: str
+    side: str
+    type: str
+    product: str
+    quantity: int
+    max_quantity: int
+    price: float
+    trigger: float | None = None
+    tag: str
+
+
+class CancelBody(BaseModel):
+    order_id: str
+
+
+def _order_call(fn, *args) -> dict:
+    """409 = a clear no, nothing sent. 504 = no clear answer: read the order book, never send again."""
+    try:
+        return fn(*args)
+    except orders.Refused as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except orders.Unknown as exc:
+        raise HTTPException(status_code=504, detail=str(exc))
+
+
+@app.get("/orders", dependencies=[Depends(require_secret)])
+def get_orders() -> dict:
+    try:
+        return {"enabled": config.ORDERS_ENABLED, "orders": orders.orders()}
+    except Exception as exc:
+        logger.exception("orders failed")
+        raise HTTPException(status_code=502, detail=f"orders failed: {exc}")
+
+
+@app.post("/orders/place", dependencies=[Depends(require_secret)])
+def place_order(body: OrderBody) -> dict:
+    return _order_call(orders.place, body.model_dump())
+
+
+@app.post("/orders/cancel", dependencies=[Depends(require_secret)])
+def cancel_order(body: CancelBody) -> dict:
+    return _order_call(orders.cancel, body.order_id)
+
+
+@app.get("/positions/net", dependencies=[Depends(require_secret)])
+def get_net_positions() -> dict:
+    try:
+        return {"positions": orders.net_positions()}
+    except Exception as exc:
+        logger.exception("net positions failed")
+        raise HTTPException(status_code=502, detail=f"net positions failed: {exc}")
+
+
+@app.get("/funds", dependencies=[Depends(require_secret)])
+def get_funds() -> dict:
+    try:
+        return orders.funds()
+    except Exception as exc:
+        logger.exception("funds failed")
+        raise HTTPException(status_code=502, detail=f"funds failed: {exc}")
 
 
 @app.get("/holdings", dependencies=[Depends(require_secret)])

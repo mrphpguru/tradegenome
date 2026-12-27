@@ -75,12 +75,13 @@ The owner's short version for the phone: https://claude.ai/artifact/5BJJ5s3NY8oW
 | Paper, hand-coded strategies | ✅ | ✅ RSI 52/32 | ❌ none |
 | Paper, builder rules | 🟡 built, **not proven**: no closed builder paper trade yet | 🟡 same | 🟡 same |
 | Telegram cards, Took it / Left | ✅ | ✅ signal cards | 🟡 builder cards only |
-| Safety checks and size | ✅ | ❌ | ❌ |
-| One-click with PIN | ✅ hand-coded only; ❌ builder rules | ❌ | ❌ |
-| Sending an order | ✅ | ❌ sidecars only read | ❌ sidecars only read |
+| Safety checks and size | ✅ | 🟡 built 27 Dec, ₹ limits not set (doc 115) | 🟡 same |
+| Dry run of builder rules | ❌ | 🟡 built 27 Dec, not yet seen on a market day | 🟡 same |
+| One-click with PIN | ✅ hand-coded only; ❌ builder rules | 🟡 built 27 Dec, switched off, never used | 🟡 same |
+| Sending an order | ✅ | 🟡 built for Kotak 27 Dec, switched off, never used | 🟡 same; refused until Kotak says units or lots |
 | SL, close, trailing from Telegram | ✅ | ❌ | ❌ |
 | Positions and fills | ✅ every minute | 🟡 read through the Kotak sidecar for the journal | 🟡 same |
-| Several legs as one trade | not needed | 🟡 paper and test only | 🟡 paper and test only |
+| Several legs as one trade | not needed | 🟡 paper, test, dry run; One-click built, off | 🟡 same |
 | Auto without approval | ❌ locked for all | ❌ | ❌ |
 
 **Read on the T40, 27 Dec 2026, 14:47 IST (changes daily; read it again before you use it):**
@@ -104,8 +105,8 @@ The owner's short version for the phone: https://claude.ai/artifact/5BJJ5s3NY8oW
 |---|---|
 | Asia sweep FVG | limit entry with a move to breakeven and a time exit together |
 | News bracket | two resting stop orders, one cancels the other |
-| RSI 52/32 and every option rule | NSE orders, and several legs as one trade |
-| Any builder rule | `protect.core.setups` and `auto/run.engines` do not read `ir:` rules |
+| RSI 52/32 | its own paper runner does not feed the leg trader (doc 115 §7) |
+| Any builder rule on crypto | `protect.core.setups` and `auto/run.engines` do not read `ir:` rules (NSE / MCX rules go through doc 115) |
 
 ## 5 · Risk management
 
@@ -153,10 +154,9 @@ Read 27 Dec 2026. Check again before building; the rules are new.
 | Up to 10 orders a second without registering the algo | NSE FAQ above |
 
 - The T40 has no confirmed fixed address. Its CoinDCX keys are bound to its IPv4 (memory `coindcx-ipv4-only`), so moving it affects crypto too.
-- Kotak is **recommended, not decided**: its sidecar is running and its brokerage is the lowest we have on record (₹10 an order).
+- **Broker order (owner, 27 Dec 2026): Kotak first, then Fyers, Dhan later.**
 - Still to ask Kotak: doc 104 §6.
-- **Open design point:** what rests at the exchange as the stop for an option position with several legs, so the owner is
-  protected when the T40 or the internet is down. No multi-leg order goes live before this is answered.
+- **The stop at the exchange** for a trade with several legs: one resting stop per sold option leg (doc 115 §3). How far away is the owner's number.
 
 ## 7 · From paper to One-click to Auto
 
@@ -186,9 +186,12 @@ https://claude.ai/artifact/617CVdxXDQa47adgvAHdq6
 | Phone stolen | It can stop trading, but not enter or close without the PIN (except inside the 5 minutes after your own right PIN); 3 wrong PINs lock it |
 | Settings unreadable | Treated as OFF |
 
-NSE and MCX must have an answer for each row, with a test, before the first real order.
+NSE and MCX: each row has its answer and test in doc 115 §4.
 
-## 9 · Build order (each step starts only with the owner's go)
+## 9 · Build order
+
+Owner's go for NSE and MCX: 27 Dec 2026, "Let's do the to do and finish one by one". Steps 3, 5 and 6 are built (doc 115); each still has to
+prove itself on a market day, and step 5 has never met the real order door.
 
 1. Prove builder paper: one rule runs to closed trades and matches its test on the same days.
 2. The gate, worked out by the page instead of only shown.
@@ -198,7 +201,7 @@ NSE and MCX must have an answer for each row, with a test, before the first real
 6. One-click for option legs, 1 lot.
 7. Auto, one strategy at a time, with automatic step-down.
 
-**Owner's decisions still open:** the paper gate · the Auto gate · Kotak as the broker · the fixed address · ₹ risk limits for NSE and MCX.
+**Owner's decisions still open:** the paper gate · the Auto gate · the fixed address · ₹ risk limits for NSE and MCX.
 
 ## 10 · If you build anything here
 

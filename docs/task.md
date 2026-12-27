@@ -7,8 +7,9 @@ read-only; fix what is short). **With the work, same commit:** the owning doc or
 gets its line in `docs/PROGRESS.md`. Older text, word for word: `docs/archive/task_until_2026-12-27.md`.
 
 ## Active now
-- **Sentinel handles every live trade on NSE, MCX and crypto** (owner, 27 Dec): the rule is written, doc 114. Crypto works
-  today; NSE / MCX orders and One-click for builder rules are agreed, not built. No code before the answers below.
+- **NSE and MCX live trading, end to end** (owner, 27 Dec: "finish one by one … kotack api first then fyers and dhan later"). Docs
+  114 and 115. Built and switched off: Kotak orders, trades with several legs, checks in ₹, dry run, One-click with PIN. Next:
+  a dry run on a market day, the gate, the One-click stage button (mockup 132), Fyers. **No real order without his yes.**
 - **Docs compulsory** (owner, 27 Dec): SC-1 R20, `docs/docs_check.py`. Each clone needs once `git config core.hooksPath .githooks`.
 - **On paper:** RSI 52/32 v0.1 and v0.2 (NIFTY), News bracket (gold, silver), Asia sweep FVG (gold). Judge at about 30 trades.
 - **One-click on 8 crypto cells**, master switch DRY (▶ Place + PIN still sends a real order).
@@ -19,14 +20,14 @@ gets its line in `docs/PROGRESS.md`. Older text, word for word: `docs/archive/ta
 | Mockup 130 "Why it loses" and two stricter search checks (enter one minute later, leave out thin-price days) | `AiBot/TradeGenomeSentinel/mockups/README.md`, TODO 27 Dec |
 | Mockup 131, the Story of a multi-leg trade (replaces the live option Story) | same |
 | What a strategy must pass on paper before One-click; the gate from One-click to Auto | doc 114 §7 |
-| Broker for NSE and MCX orders (Kotak recommended), a registered fixed internet address, ₹ risk limits | doc 114 §5, §6, §9 |
+| A fixed internet address registered with Kotak, his ₹ risk limits and safety stop, does Kotak count MCX in units or lots | doc 115 §5 |
 | His look at what went live on 26 Dec: waiting screen, versions, Find a better version (only he presses Start) | SB-5 |
 | Lens bot runs; did he replace its token, which was once pasted in a chat? If not: revoke in BotFather, new one in the T40 `.env` (`SENTINEL_LENS_TELEGRAM_TOKEN`), never through chat | doc 97, TODO AB16 |
 | BANKNIFTY, FINNIFTY, MIDCPNIFTY day end at 15:14 | TODO 9 Dec |
 
 ## Next, in order (after his answers)
 1. Prove builder paper: one rule to closed trades, compared with its test on the same days.
-2. The build order of doc 114 §9.
+2. The rest of doc 114 §9 and doc 115 §7.
 3. Mockups 130 and 131, once he says yes.
 4. Grade recipes reviewed about 9 Jan 2027 (doc 106 §6); first monthly charges check on 1 Jan 2027 (doc 104 §2).
 

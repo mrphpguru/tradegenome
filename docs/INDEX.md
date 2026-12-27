@@ -14,7 +14,7 @@
 
 **When you add a doc,** add its line here in the same commit. **When a doc stops being current,** move its line
 (and, if it is a to-do / hand-over / scratch file, the file itself into `docs/archive/`).
-Sentinel docs keep their number: the next new one is **115** (108 is a mockup only). Mockups have their own list and numbers: `AiBot/TradeGenomeSentinel/mockups/README.md`.
+Sentinel docs keep their number: the next new one is **116** (108 is a mockup only). Mockups have their own list and numbers: `AiBot/TradeGenomeSentinel/mockups/README.md`.
 
 ---
 
@@ -44,6 +44,7 @@ Sentinel docs keep their number: the next new one is **115** (108 is a mockup on
 | [`architecture/SCHEDULER_DOCTRINE.md`](architecture/SCHEDULER_DOCTRINE.md) | How scheduled jobs are declared and watched |
 | Sentinel [81](AiBot/TradeGenomeSentinel/81_STRATEGY_CREATION_AND_DELETION_RULE.md) | Strategy lifecycle: plan → experiment → live → retire / delete |
 | Sentinel [114](AiBot/TradeGenomeSentinel/114_SENTINEL_LIVE_TRADING.md) | **Sentinel handles every live trade on NSE, MCX and crypto:** who does what, built or only agreed, risk, brokers, build order |
+| Sentinel [115](AiBot/TradeGenomeSentinel/115_NSE_MCX_ORDERS.md) | **Orders on NSE and MCX, trades with several legs:** Kotak first; how legs open and close, every failure case, what must be true before the first real order |
 | Sentinel [101](AiBot/TradeGenomeSentinel/101_AUTO_TRADING_DEVELOPMENT_RULE.md) | Auto trading: paper → manual → DRY → One-click → Auto; automate exactly as tested |
 | Sentinel [76](AiBot/TradeGenomeSentinel/76_SESSION_ANALYSIS_EVERY_STRATEGY.md) | Session analysis for every strategy |
 | Sentinel [86](AiBot/TradeGenomeSentinel/86_ALERT_CARDS.md) | One Telegram card per setup |

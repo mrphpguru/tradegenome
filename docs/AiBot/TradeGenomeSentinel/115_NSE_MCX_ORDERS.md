@@ -1,0 +1,77 @@
+# 115 · Orders on NSE and MCX: trades with several legs
+
+**Status, 27 Dec 2026:** built and tested against a pretend exchange. **No real order has ever been sent and none can be:**
+every switch in §5 is off. The rule and the whole picture are doc 114; this page is how the NSE / MCX part works.
+Owner, 27 Dec 2026: "We will do end to end for nsc and mcx we will do kotack api first then fyers and dhan later."
+
+## 1 · The parts
+| Part | File |
+|---|---|
+| Every number and switch | `config/live_orders.json` |
+| The only code that sends to Kotak | `sidecar/orders.py` (`/orders/place`, `/orders/cancel`, `/orders`, `/positions/net`, `/funds`) |
+| A broker, the same calls for each | `bots/tradegenome_sentinel/broker/` (`kotak.py`; `pretend.py` = the dry run; Fyers next, Dhan later) |
+| What a rule on paper holds now | `auto/legs_feed.py`, written by `alerts/irpaper.py` each minute |
+| Checks and size | `auto/legs_checks.py` |
+| Which leg order goes out, and when | `auto/legs.py` |
+| The job `sentinel@legs` | `auto/legs_run.py` (`show` lists the trades) |
+| PIN | `auto/approve.py`, the same keypad and the same 3-wrong lock |
+
+It is a job of its own beside `sentinel@auto` (R16): following an order for 45 seconds must never hold up a crypto trade.
+
+## 2 · The paper trade is the brain
+The live trade opens what the paper trade opened and closes what it closed, leg by leg: stops, targets, trails, "enter
+again", time and money exits. There is no second copy of those rules, so what runs is what was tested (doc 101).
+- **Dry run:** every NSE / MCX rule on paper gets one by itself. Real contracts and real Kotak prices, a pretend exchange.
+- **One-click:** the rule must be on the `one_click` stage. The offer lives 5 minutes; after the PIN every check runs again.
+
+## 3 · How a trade moves
+1. **Buys before sells, always:** the bought leg first on the way in, the sold leg first on the way out.
+2. Limit orders only, at the other side's price plus a little (`protect_pct`), at most `slip_pct` from the paper price.
+3. Not filled in 5 s: cancelled, read back, sent again for the rest. 3 tries, then **the whole trade is taken back**.
+4. Each sold option leg gets a **stop resting at the exchange** at `safety_stop_pct` above its fill. This answers the open
+   point of doc 114 §6. It is a day order, so it is put back each morning. If the exchange refuses it twice, the trade is closed.
+5. Before a leg is bought back its stop is cancelled and read back, so both can never fill.
+
+What the resting stop does not cover: a gap beyond its limit price, and the night. A bought leg needs none: its loss is what it cost.
+
+## 4 · When something goes wrong (each has a test in `test_sentinel_legs.py` or `test_sentinel_legs_run.py`)
+| Case | What happens |
+|---|---|
+| One leg refused, the other filled | the filled one is closed again |
+| Part of a leg filled | only the rest is sent |
+| No clear answer from Kotak | looked up in the order book, **never sent again**; not there after 60 s = it never arrived |
+| Crash in the middle | the record was saved before the order left; the next start goes on from it |
+| The exchange's stop filled while we were away | that leg is over, the others follow the rule |
+| You closed a leg in the Kotak app | that leg is over here too, its stop is taken away, nothing is sold twice |
+| Positions lag a fresh fill | waits 20 s before it believes a leg is gone |
+| Exit refused | tried again every 30 s, and you are told |
+| `/stop` | no new trade; an open one is left with its stops and you are told; a half-open one is still completed or taken back |
+| Another machine holds the lease, or Kotak cannot be read | nothing is sent |
+| The rule goes silent or is paused | no new trade; the open one keeps its stops and you are told |
+
+## 5 · What must be true before the first real order
+All of these are checked in code; one missing and nothing is sent.
+
+| Need | Whose | Today |
+|---|---|---|
+| `limits` in ₹, open trades, lots, safety stop | owner | not set (the dry run shows them against the proposed numbers) |
+| `real_orders.nse` / `.mcx` | owner's yes in words | off |
+| `KOTAK_ORDERS_ENABLED=true` in the sidecar's `.env` | owner's yes, on the T40 | off |
+| A fixed internet address registered in Kotak Neo › Trade API | owner | not registered. Only place / modify / cancel need it; reading works without. The login must come from the same address |
+| The rule on One-click, paper gate passed | owner, and the gate | no stage button yet, gate not worked out yet |
+| Kotak's order book words (`ordSt`, field names) seen once on the real account | read on the T40 | **not seen**: written from Kotak's documents. An unknown word counts as "still open" |
+| MCX: does Kotak count units or lots | Kotak's answer | not known, so MCX is refused. Its list says crude lot 100; a wrong guess is 100 times too large |
+| Freeze quantity per order | exchange circular | not filled in: more than 1 lot is refused |
+
+Then: the smallest size first, one NIFTY leg bought and sold again, with the owner watching.
+
+## 6 · Kotak facts (SDK 2.0.0, read on the T40, 27 Dec 2026)
+- The SDK **returns** its errors (`{"Error": exception}`) instead of raising them: a lost connection looks like an answer. `orders._swallowed` handles it.
+- Every value is text; validity is DAY or IOC; the MCX segment is `mcx_fo`.
+- The list's tick size is in paise (5.0 = ₹0.05). There is no freeze quantity in it.
+- Up to 10 orders a second; the sidecar sends at most 5 calls a second in all.
+- Fixed address: two allowed, one change in 7 days, IPv4 ([Kotak](https://www.kotakneo.com/platform/kotak-neo-trade-api/static-ip-details/)).
+
+## 7 · Not built yet
+The One-click stage button (needs a mockup) · the gate worked out · Fyers · one risk total together with crypto · RSI 52/32
+(it has its own paper runner, not the feed of §2) · a check of real fills against the broker's contract note.

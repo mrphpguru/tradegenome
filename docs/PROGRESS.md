@@ -39,8 +39,8 @@ Day-to-day detail is in `docs/TODO.md` (dated lines) and `docs/task.md` (now / n
 |---|---|---|
 | **Paper for builder rules** | Built and deployed, but **not proven**: no closed paper trade yet; the five versions that were started are all paused | SB-5 §3 |
 | **Auto** (no approval) | Built, locked for every strategy. Needs a passed holdout, 20 One-click trades and the owner's yes | docs 101, 114 §7 |
-| **Orders on NSE and MCX** | **Agreed 27 Dec, not built.** Both sidecars only read. Needs a registered fixed internet address, no market orders for algos, and the owner's choice of broker | doc 114 §4, §6; doc 104 §6 |
-| **One-click for builder rules** | Not built; the auto job does not read them | doc 114 §4 |
+| **Orders on NSE and MCX** | **Built for Kotak 27 Dec, switched off, never used.** Dry run for every rule on paper; One-click with PIN. Waits for the owner's ₹ limits, a registered fixed internet address and his yes | doc 115 §5 |
+| **One-click for builder rules** | NSE / MCX: built, off. Crypto: not built, the auto job does not read them | doc 114 §4 |
 | **BTC / ETH viewers** | Paused until the T40 has 32 GB RAM (alerts and account sync still run) | doc 68 |
 | **Phase 5 legacy trades cutover** | Step 5a done; 5b–5f paused | `LEGACY_CUTOVER.md` |
 | **Loss analysis and multi-leg Story** (mockups 130, 131) | Drawn; wait for the owner's yes, no code | SB-5 §2 |
@@ -123,12 +123,12 @@ FCR break, EMA5 near, EMA 5/9 hammer, EMA20 reclaim 5M, Trend Rider, gold up-mov
 - 22 to 23 Dec: **MCX full cycle** (every contract size priced from the main contract); tests capped at 2,500 MB after one filled the T40's memory; crypto builder in six steps, funding rates recorded; the paper gate moved to one config.
 - 24 to 25 Dec: trend lines, structure, levels, candles, zones, order blocks, supply / demand and Fibonacci in the builder (tested side by side: none holds up alone); MCX trade Story; Asia box, News bracket and RSI 52/32 read the library, every trade the same; Start step checked piece by piece (rule engines 8 to 11).
 - 26 Dec: drafts list, archive and delete, details page, each leg on its own, margin library, waiting screen, versions side by side, **Find a better version**.
-- 27 Dec: a combination that failed the hidden exam can no longer win a later search. **Agreed: Sentinel handles every live trade on NSE, MCX and crypto** (doc 114). **Docs compulsory** (R20), every mockup listed and linked, status pages brought up to date.
+- 27 Dec: a combination that failed the hidden exam can no longer win a later search. **Agreed: Sentinel handles every live trade on NSE, MCX and crypto** (doc 114). **Docs compulsory** (R20), every mockup listed and linked, status pages brought up to date. **Kotak orders and trades with several legs built, switched off** (doc 115).
 
 ---
 
 ## 3 · What comes next (detail in `docs/task.md`)
-1. The owner's answers: mockups 130 and 131, the paper gate, the Auto gate, Kotak, the fixed internet address.
+1. The owner's answers: mockups 130 and 131, the paper gate, the Auto gate, ₹ limits, the fixed internet address.
 2. Prove builder paper with one rule that runs to closed trades.
-3. Live trading for all markets in the order of doc 114 §9: gate, dry run, builder rules on CoinDCX, then the broker adapter for NSE and MCX.
+3. Live trading for all markets in the order of doc 114 §9: the gate, builder rules on CoinDCX, then the first NSE order at the smallest size (doc 115 §5), then Fyers.
 4. Backlog: `docs/TODO.md` (contracts as JSON Schema, PHP to Python engines, NIFTY gate report, chart worker split).

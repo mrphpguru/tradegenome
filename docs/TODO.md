@@ -1534,3 +1534,12 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Where: the builder's Story page (`admin/system/strategy-builder/story/...`), which backtest and paper trades already open; not Sentinel's chart Story, which shows one price.
   - Sentinel's builder story job works the trade out in the background (stored option prices, kept a day); the page only draws and plays. NIFTY first, then MCX options; trades without option legs keep today's Story with the same player; real trades later with real fills.
   - Mockups 130 and 131 now say where their data is when opened from the repo without it.
+- 2026-12-27 15:45 IST (live trading thread) Owner 15:01 IST: "Let's do the to do and finish one by one … end to end for nsc and mcx we will do kotack api first then fyers and dhan later". Doc 115.
+  - [x] Kotak orders in the sidecar (`sidecar/orders.py`), off unless `KOTAK_ORDERS_ENABLED=true`. Kotak's SDK returns its errors instead of raising them; handled.
+  - [x] Trades with several legs (`auto/legs.py`): buys first, 3 tries, taken back when one leg fails, a stop at the exchange for each sold option leg, never sent twice.
+  - [x] Checks and size in ₹ (`auto/legs_checks.py`, `config/live_orders.json`); dry run for every NSE / MCX rule on paper and One-click with PIN (`auto/legs_run.py`, job `sentinel@legs`).
+  - [ ] T40: install and start `sentinel@legs`, restart alerts and decisions; look at the first dry run on Monday 28 Dec.
+  - [ ] T40, read only: Kotak's order book field names and status words once (the read was refused by the safety check on 27 Dec).
+  - [ ] Owner: ₹ limits, safety stop, fixed internet address at Kotak. Kotak: MCX quantity in units or lots (doc 104 §6).
+  - [ ] The gate worked out (needs his definition; option rules have no grade) · One-click stage button (mockup 132) · Fyers · one risk total with crypto · RSI 52/32 into the leg trader.
+  - Seen in tests: a NIFTY 09:20 straddle with 40% leg stops plans to lose about ₹4,500 for 1 lot, so a ₹3,000 limit per trade would refuse it.

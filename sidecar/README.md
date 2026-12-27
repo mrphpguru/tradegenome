@@ -68,4 +68,6 @@ All except `/health` require header `X-Sidecar-Key: <KOTAK_SIDECAR_SECRET>`.
 - `GET  /positions[?raw=1]`
 - `GET  /tradebook[?raw=1]`
 - `GET  /orderbook`
+- `GET  /orders`, `GET /positions/net`, `GET /funds` (read back, in our own words: doc 115)
+- `POST /orders/place`, `POST /orders/cancel`: **off** unless `KOTAK_ORDERS_ENABLED=true` in `sidecar/.env` (owner's switch)
 - `GET  /holdings`
