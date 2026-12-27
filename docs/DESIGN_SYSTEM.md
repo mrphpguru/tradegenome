@@ -8,6 +8,8 @@ project grows we have to meet the industry standard: proper rules must be define
   this system.
 - Where they disagree with it, this doc wins.
 
+**Mockups:** [113](AiBot/TradeGenomeSentinel/mockups/113_admin_shell_mockup.html) menu and frame of every logged-in page (built) · [91](AiBot/TradeGenomeSentinel/mockups/91_phone_chart_sheet_mockup.html) phone chart sheet (built). Owner's words: [mockup list](AiBot/TradeGenomeSentinel/mockups/README.md).
+
 ## 1 · Scope
 
 Every user-facing screen in this repository, now and later:

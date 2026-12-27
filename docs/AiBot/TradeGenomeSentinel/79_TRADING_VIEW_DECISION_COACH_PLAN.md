@@ -16,6 +16,8 @@ Builds on doc 32 (Trading / Analysis view), doc 37 (layout), doc 73 (trade deck,
 doc 61 (SL with PIN), doc 64 (trail), doc 65 (two wallets), doc 66 (setup tag) and doc 76 (sessions). It follows the
 frozen Decision Spine: **Day → Focus → Trust → Trigger → Self**.
 
+**Mockups:** [79](mockups/79_coach_cockpit_mockup.html) decision coach (partly). Owner's words: [mockup list](mockups/README.md).
+
 ---
 
 ## 1 · What the coach is, and what it is not

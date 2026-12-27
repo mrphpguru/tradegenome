@@ -14,4 +14,4 @@ for his answers, no code: https://claude.ai/artifact/617CVdxXDQa47adgvAHdq6.
 
 **Why:** 30 trades can't prove an edge (no-edge copy of straddle v5 is in profit 49 % of the time after 30).
 **How to apply:** extend doc 101 and `auto/`; never a second gate or order path. Related: [[auto-trading-development-rule]],
-[[strategy-builder-direction]], [[margin-library]].
+[[strategy-builder-direction]], [[margin-library]], [[sentinel-live-trading-all-markets]] (doc 114, the rule since 27 Dec).

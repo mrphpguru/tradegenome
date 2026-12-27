@@ -246,6 +246,28 @@ another job's process.
   like session, indicator; if anything is required for a strategy then first build in library and then use, not like
   previously. Follow our thumb rule and doc." Memory `feedback-library-first`.
 
+### R20 · Docs are compulsory with every development (THUMB RULE, owner 27 Dec 2026)
+
+- **Same commit, every time.** Code without its docs is not done, whoever wrote it and however small.
+
+| When | Must change |
+|---|---|
+| any code change | a dated line in `docs/TODO.md` + the owning doc or a `docs/memory/` file |
+| a capability is added, changed, paused or retired | its line in `docs/START_HERE.md` and `docs/PROGRESS.md` |
+| a new doc | its line in `docs/INDEX.md` |
+| a new or corrected fact | `docs/memory/<slug>.md` + its line in `MEMORY.md` |
+| anything in live trading | Sentinel doc 114 §4 (built or only agreed) |
+| a mockup | saved in `docs/AiBot/TradeGenomeSentinel/mockups/`, a row in its `README.md` with the owner's words, linked both ways with its owning doc |
+
+- **Say only what is true:** agreed is not built, built is not live, live is not proven. Write which one it is.
+- **Enforced** by `docs/docs_check.py`: the `pre-push` hook in `.githooks/` (once per clone: `git config core.hooksPath
+  .githooks`) and the `docs` job in CI. Never bypass it (`--no-verify`). The script can only see that a doc changed; that the
+  doc is right stays the author's job.
+- A change that truly needs no owning doc (a spelling fix) says so in the commit: `Docs-not-needed: <why>`. The TODO line is still needed.
+- Why: owner 27 Dec 2026 "many days we were developing lots of work but we are not following the rules to update docs
+  regularly … on every development doc works required and compulsory"; "every approved mockup must saved in doc and link with
+  doc". The status pages were 7 to 11 days old. Memory `feedback-docs-compulsory`.
+
 ## 2 · Definition of done (every change)
 
 1. **R1 search done:** no second owner created; **R17:** every session / window / market hours from the global session catalog; **R18:** every indicator / structure level / zone from the Mark Library.
@@ -266,7 +288,7 @@ another job's process.
    Colours only from theme tokens (`var(--…)`, `PAL.k(...)` on canvases), never a fixed rgb or a see-through tint for text
    or a panel over the chart. Memory `feedback-chart-note-no-cover`.
 7. **No garbage left (R12):** nothing commented out, no unused code from this change.
-8. **Docs and TODO:** the owning doc updated; findings and "later" items added to `docs/TODO.md` (R14).
+8. **Docs (R20, compulsory):** the owning doc or memory updated, a dated line in `docs/TODO.md`, the mockup listed and linked, `python3 docs/docs_check.py` ok, all in the same commit.
 9. **Committed and deployed as the owner's rules say;** measured if a live process changed (R11).
 10. **Speed rule (R11, memory `speed-rule`):** no new per-request or per-minute full recompute, no page waiting on another process; before / after numbers in the TODO line.
 
@@ -276,5 +298,7 @@ another job's process.
 
 | Date | Decision |
 |---|---|
+| 27 Dec 2026 | R20 added: docs compulsory with every development, approved mockups saved and linked, checked at every push. Sentinel handles every live trade on NSE, MCX and crypto (doc 114). |
+| 17 to 20 Dec 2026 | R17 sessions, R18 Mark Library, R19 library first added. |
 | 23 Nov 2026 | R16 added (owner: "we will follow the industry pattern, never mix up"): one job per process (feed per venue · compute per market · one alerts · thin pages · Laravel scheduler/queue), split by market, talking only through the bus and the store. Doc 96 is the road there. |
 | 21 Nov 2026 | SC-1 adopted. Laravel = product; every engine and worker = Python; no duplicates; one to-do file; garbage cleaned (R12). `ONE_PRODUCT_PLAN.md` D-1 … D-6 agreed by the owner. |

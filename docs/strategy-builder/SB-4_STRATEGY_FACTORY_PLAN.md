@@ -1,10 +1,13 @@
 # SB-4 · The strategy factory: any video in, a verdict out, with almost no human in between
 
-Status: **PLAN, 18 Dec 2026** (owner: "think of the universe of strategy; how to build a base for all in few steps;
+Status (27 Dec 2026): **P1 to P4 BUILT and live** (§7a to §7f); what is left is in §7d. The builder today: SB-5.
+First written as a **PLAN, 18 Dec 2026** (owner: "think of the universe of strategy; how to build a base for all in few steps;
 minimum human intervention; engine builds all with AI; fit TradeGenome / Sentinel for backtest, paper, live; go deep,
 surprise me; don't just agree"). No code until the owner says so. Builds on SB-1 (the frozen universal grammar), SB-3
 (rule blocks, builder, IR v1), doc 110 (strategy factory, speed rule), doc 113 (bench), doc 81 (lifecycle), doc 75
 (sessions), doc 106 (bias + grades), the News Risk Engine (doc 62) and the Option Strategy Lab design.
+
+**Mockups:** [119 factory](../AiBot/TradeGenomeSentinel/mockups/119_strategy_factory_mockup.html) strategy factory: video in, verdict out (partly). Owner's words: [mockup list](../AiBot/TradeGenomeSentinel/mockups/README.md).
 
 ## 0 · Where I disagree (so this is not just agreeing)
 

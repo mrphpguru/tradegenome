@@ -1,7 +1,7 @@
 # TradeGenome
 
 **One sentence:** TradeGenome helps one trader find out which trading rules really have an edge, trade them
-with discipline, and learn from every trade, on gold, silver, crude, natural gas (CoinDCX), and NIFTY (NSE).
+with discipline, and learn from every trade, on gold, silver, crude, natural gas (CoinDCX), NIFTY (NSE) and MCX.
 
 **The promise:** *"Validate your edge. Decode your behaviour."* There are two tracks on one product:
 - **Systematic:** idea → backtest → paper → live alerts → one-click → automatic, with the record kept at each step.
@@ -67,12 +67,19 @@ Read this page first (2 minutes). Then go to the page that matches what you need
 - **Work copy** `~/work/tradegenome`: edit and test here. Experiments: `~/sentinel/tg-<name>` on `exp/<name>` branches.
 - Sentinel home page (everything in one place): `https://t40.taila10275.ts.net:8760/` (Tailscale).
 
+## Live trading
+**Sentinel handles every live trade on NSE, MCX and crypto** (Telegram, orders, order management, risk). Agreed for all three;
+today only crypto can place an order: [doc 114](docs/AiBot/TradeGenomeSentinel/114_SENTINEL_LIVE_TRADING.md).
+
 ## How every session works (people and AI agents alike)
+
+**Docs are compulsory with every development.** Once per clone: `git config core.hooksPath .githooks`; a push without its docs
+is stopped (`docs/docs_check.py`, rule R20 in [`docs/SYSTEM_CODING.md`](docs/SYSTEM_CODING.md)).
 
 1. `git pull`, read [`docs/task.md`](docs/task.md) and the newest dated lines of [`docs/TODO.md`](docs/TODO.md).
 2. Check the data feed is at 100% (`php artisan market:health-json` in the live copy, read-only). Fix what is short first.
 3. Find your topic in [`docs/START_HERE.md`](docs/START_HERE.md). **Search, then extend. Never build a parallel copy.**
-4. At the end: add a dated line to `docs/TODO.md`, update `docs/task.md` (and `docs/PROGRESS.md` if something
+4. With the work, in the same commit: the owning doc or a memory file, and a dated line in `docs/TODO.md`; update `docs/task.md` (and `docs/PROGRESS.md` if something
    shipped, paused or retired), then commit and push to `main`. Unpushed work does not exist for the other sessions.
 
 **Always ask the owner first** before changing a strategy rule or alert threshold, anything with real money or

@@ -7,7 +7,7 @@
 > live test. Live test is now manual, One-click and Auto. I want to compare how all of them perform: what deviates,
 > what is the reason, what we learn, change and optimise. It must answer reporting, learning and optimisation."
 
-Read with: doc 81 (create / live / retire / delete), doc 49 (tracking: backtest · paper · real), doc 76 (sessions),
+Read with: **doc 114 (who does what on NSE, MCX and crypto; built or only agreed)**, doc 81 (create / live / retire / delete), doc 49 (tracking: backtest · paper · real), doc 76 (sessions),
 doc 66 (setup tag), doc 98 (auto trade panel), doc 99 (execution), memory `feedback-auto-trade-as-tested`,
 `strategy-lifecycle`, `strategy-research-lessons`.
 
@@ -43,7 +43,7 @@ doc 66 (setup tag), doc 98 (auto trade panel), doc 99 (execution), memory `feedb
 | 3 | **Paper** | the live engine on live candles; Telegram cards | nobody trades | tracker "paper" |
 | 4 | **Manual** | you trade from the card (Left / Took, setup tag) | you | journal, `opened_by` = hand |
 | 5 | **DRY** | the auto job checks every setup and logs the exact order it would send | nobody | auto log (`would_send` / `skip` + every gate) |
-| 6 | **One-click** | ▶ Place on the card + your PIN; Sentinel sends, protects, follows | you approve, Sentinel executes | journal `opened_by` = one_click, intents |
+| 6 | **One-click** | ▶ Place on the card + your PIN; Sentinel sends, protects, follows (**a real order, also while the master switch says DRY**) | you approve, Sentinel executes | journal `opened_by` = one_click, intents |
 | 7 | **Auto** | Sentinel sends with no question (locked until §9 allows) | Sentinel | journal `opened_by` = auto, intents |
 
 Stages 3–6 run **at the same time** for the same setups: paper always records, DRY always decides, and the trade is
@@ -174,9 +174,9 @@ version would have to pass first.
 |---|---|
 | Q1 backtest vs paper (health, sessions) | built (doc 49, 76) |
 | DRY log, offers, intents, reconciler, lease | built (doc 99) |
-| **101a** journal `opened_by`: null = hand · `one_click` · `auto` | to build now |
-| **101b** strategy page: **how** column on real trades + real − paper R on the same setups (Q2) | to build now |
-| **101c** strategy page: missed setups with their reason and paper R, summed per reason (Q3) | to build now |
-| **101d** weekly review: Q1 · Q2 · Q3 with n + What deviated · Why · What we do | to build now |
+| **101a** journal `opened_by`: null = hand · `one_click` · `auto` | built + deployed 30 Nov 2026 |
+| **101b** strategy page: **how** column on real trades + real − paper R on the same setups (Q2) | built + deployed 30 Nov 2026 |
+| **101c** strategy page: missed setups with their reason and paper R, summed per reason (Q3) | built + deployed 30 Nov 2026 |
+| **101d** weekly review: Q1 · Q2 · Q3 with n + What deviated · Why · What we do | built + deployed 30 Nov 2026 |
 | LEARNINGS.md per strategy | started 30 Nov |
 | Full separate statistics for DRY / One-click / Auto; automatic step-down | **deferred** until a strategy × market has ≥ 20 automated trades |

@@ -1,12 +1,12 @@
 # PROGRESS — how TradeGenome got here, and where every part stands
 
-**Last updated:** 16 Dec 2026. **Keep it current:** when something ships, goes live, is paused or is retired,
+**Last updated:** 27 Dec 2026. **Keep it current:** when something ships, goes live, is paused or is retired,
 change its row in the status board and add one line to the timeline, in the same commit.
 Day-to-day detail is in `docs/TODO.md` (dated lines) and `docs/task.md` (now / next). This page is the big picture.
 
 ---
 
-## 1 · Status board (16 Dec 2026)
+## 1 · Status board (27 Dec 2026)
 
 ### Live and in use
 | What | Where | Doc |
@@ -16,7 +16,7 @@ Day-to-day detail is in `docs/TODO.md` (dated lines) and `docs/task.md` (now / n
 | **Live strategies (alerts + paper record)**: EMA5 snap-back (gold, silver, crude), EMA buy 15M (gold), EMA200 trendline F1 (gold), FVG after CHoCH (natgas, crude) | Sentinel | docs 47, 50, 67, 58, 78, 85 |
 | **RSI 52/32 NIFTY options**: on paper from Mon 7 Dec (first option strategy) | Sentinel | doc 104 |
 | **Bias record** (RULE): every market's MTF label runs + every strategy setup's bias, card line, Strategies page tables (9 Dec) | Sentinel + MySQL | doc 106 |
-| **Asia box breakout** (gold): on paper from Wed 9 Dec · alerts, Strategies page, story, trade tag; auto trade not yet (time exit) | Sentinel | doc 105 |
+| **Asia box breakout** (gold): on paper from Wed 9 Dec · alerts, Strategies page, story, trade tag; One-click since 8 Dec with its own 16:00 London exit | Sentinel | doc 105 |
 | **Asia sweep FVG 5M** (gold): on paper from 11 Dec · 13–17 NY box sweep → 5M shift + FVG limit, target the other box side; alerts, Strategies page, story, trade tag; not automated | Sentinel | doc 112 |
 | **News bracket** (gold + silver): on paper from 10 Dec 12:00 IST · Fed / CPI / jobs OCO bracket, alerts, Strategies page, story, trade tag, order-book recorder; auto not yet (resting stop entries) | Sentinel | doc 107 |
 | **Telegram**: one card per setup, Took / Left buttons, Place SL, close and trailing SL with PIN, `/price`, `/trades`, `/news`, `/stop` | Sentinel | docs 60, 61, 63, 64, 86 |
@@ -29,15 +29,22 @@ Day-to-day detail is in `docs/TODO.md` (dated lines) and `docs/task.md` (now / n
 | **News Risk Engine** | Sentinel job `news` | doc 62 |
 | **Strategy Truth Lab, public** (education only): leaderboard, strategy pages, rule sheets, pictures, replays, guess / challenge / comments — open since 12 Dec 2026 23:11 IST, at https://thetradegenome.com since 13 Dec (Hetzner, lab-only mode; files pushed from the T40 every 5 min); Telegram channel @tradegenomelab (each post after the owner's tap); backtest queue + Test now (doc 113) | `/lab` (Laravel) + `publiclab` (Sentinel) | doc 111 |
 
+| **One-click trading, crypto only**: ▶ Place + PIN on 8 cells (EMA5 gold, silver, crude; FVG natural gas, crude; EMA buy, EMA200 trendline, Asia box gold); checks, size, SL, crash recovery, lease, `/stop`; 24 trades 30 Nov to 22 Dec. Master switch DRY: nothing is sent by itself, ▶ Place still sends a real order | Sentinel `auto/` + Laravel `/admin/auto-trade` | docs 114, 98, 99, 109 |
+| **Strategy builder** for NSE, MCX and crypto: pick a market, build in steps or legs, backtest, trades as a Story, versions side by side, Find a better version, paper | Laravel + `sentinel@builder`, `sentinel@public-lab` | SB-5 |
+| **Libraries** (one owner each): sessions, marks (indicators, structure, zones, trend lines), options, option price, charges, margin, crypto fees and leverage | `config/` + Sentinel + Laravel readers | SC-1 R17 to R19 |
+| **Docs compulsory**: a push without its docs is stopped; every approved mockup listed and linked (27 Dec) | `docs/docs_check.py`, `.githooks/` | SC-1 R20 |
+
 ### Built, but switched off or waiting
 | What | State | Doc |
 |---|---|---|
-| **Auto trade** (control panel + execution) | Deployed. Master switch OFF / DRY. One-click Place worked live on crude 30 Nov. Kill switch built | docs 98, 99, 101 |
+| **Paper for builder rules** | Built and deployed, but **not proven**: no closed paper trade yet; the five versions that were started are all paused | SB-5 §3 |
+| **Auto** (no approval) | Built, locked for every strategy. Needs a passed holdout, 20 One-click trades and the owner's yes | docs 101, 114 §7 |
 | **Lens bot** (evening review bot) | Built; waiting on a new bot token (TODO AB16) | doc 97 |
-| **Kotak order placement** for NSE | Not built; waiting on Kotak's answers about SEBI retail-algo rules | doc 104 §6 |
+| **Orders on NSE and MCX** | **Agreed 27 Dec, not built.** Both sidecars only read. Needs a registered fixed internet address, no market orders for algos, and the owner's choice of broker | doc 114 §4, §6; doc 104 §6 |
+| **One-click for builder rules** | Not built; the auto job does not read them | doc 114 §4 |
 | **BTC / ETH viewers** | Paused until the T40 has 32 GB RAM (alerts and account sync still run) | doc 68 |
 | **Phase 5 legacy trades cutover** | Step 5a done; 5b–5f paused | `LEGACY_CUTOVER.md` |
-| **Multi-leg builder** (option legs, cockpit) | M1–M3 built on main 20 Dec, not yet on the T40; replay / paper legs / RSI 52/32 parity still to build | START_HERE "Multi-leg builder", SC-1 R19, mockup 119 |
+| **Loss analysis and multi-leg Story** (mockups 130, 131) | Drawn; wait for the owner's yes, no code | SB-5 §2 |
 
 ### Designed, never built or no longer used (do not restart without the owner)
 Laravel Strategy Lab, the original Strategy Compiler and Strategy Builder designs, Forward Test FT-1 (Sentinel replaced them in practice; the SB-3 rule blocks and the strategy builder skeleton of 14 Dec are built and in use) ·
@@ -101,6 +108,7 @@ FCR break, EMA5 near, EMA 5/9 hammer, EMA20 reclaim 5M, Trend Rider, gold up-mov
 - 4 Dec: **NIFTY live as a Sentinel chart** (doc 103).
 - 5 Dec: strategy report periods (yesterday, this week, a range); NIFTY edge scan and SMC OB + fib: no edge.
 - 6 Dec: **RSI 52/32 NIFTY options on paper** (doc 104) with a Story for every backtest trade; NIFTY chart shows NSE closed hours.
+- 6 Dec: docs organised: this page, `README.md`, `docs/INDEX.md`; stale to-do / hand-over / scratch files moved to `docs/archive/`.
 - 8 Dec: **Asia box breakout** (doc 105): researched in one day (reversal failed; breakout with the 15M EMA 200 trend passed validation and holdout on gold, not on silver), live on paper for gold.
 - 10 Dec: **News bracket** (doc 107): after the FOMC night (gold −$68 then +$136), a pre-registered study of 41 US releases; the release bracket passed on gold (+15.6R / 29), silver sealed (+7.6R / 11) and MCX gold; live on paper for gold and silver.
 - 10 Dec: **Story view** (mockup 108): 🔬 Analysis · 📖 Story · 🎯 Trading in the header; story links open in Replay with Play; the chart shows only the strategy's numbered steps, a plain story (no extra marks).
@@ -108,15 +116,20 @@ FCR break, EMA5 near, EMA 5/9 hammer, EMA20 reclaim 5M, Trend Rider, gold up-mov
 - 11 Dec: **Asia sweep FVG 5M** (doc 112) on paper for gold.
 - 13 Dec: **Strategy Truth Lab public at https://thetradegenome.com** (doc 111 §10), Telegram channel; backtest queue (doc 113).
 - 14 Dec: grade study of every live strategy × market; Story "Why it hit the SL / TP" box (doc 102 §7); rule blocks (SB-3) with Test now and paper for block rules; strategy builder skeleton (mockup 117); restart the charts from the admin panel (mockup 116).
-- 20 Dec: multi-leg builder: option libraries (SC-1 R19 library first), rule format v2 with legs, legs priced on the stored chain in rupees, builder cockpit (payoff, sliders, Greeks est., chain pop-up).
 - 15 Dec: India + MCX + equity charges for every segment and broker (Zerodha standard, brokers differ only in brokerage; doc 104 §2) with a monthly check (timer `tradegenome-charges-watch`); day limits and the candle pair piece in the rule format; builder shows the video transcript and "Ask for this piece"; NIFTY 50 as a private Test now market.
-- 6 Dec: docs organised: this page, `README.md`, `docs/INDEX.md`; stale to-do / hand-over / scratch files moved to `docs/archive/`.
+- 16 Dec: builder: chart beside the rule, start from a video; rule: every screen checked in light and dark, on phone and laptop.
+- 17 Dec: **global sessions everywhere** (R17); the rule as a picture with checks that fix themselves; launch screen with the name.
+- 18 to 19 Dec: **strategy factory** (SB-4 P1 to P4): one level list, shared feature store, a verdict for each video's rule; **Mark Library** (R18).
+- 20 to 21 Dec: **option legs in the builder** (R19 library first): first screen per market, chain pop-up, payoff in ₹, when to start, when to exit, save and backtest, paper for legs, trades told as a Story.
+- 22 to 23 Dec: **MCX full cycle** (every contract size priced from the main contract); tests capped at 2,500 MB after one filled the T40's memory; crypto builder in six steps, funding rates recorded; the paper gate moved to one config.
+- 24 to 25 Dec: trend lines, structure, levels, candles, zones, order blocks, supply / demand and Fibonacci in the builder (tested side by side: none holds up alone); MCX trade Story; Asia box, News bracket and RSI 52/32 read the library, every trade the same; Start step checked piece by piece (rule engines 8 to 11).
+- 26 Dec: drafts list, archive and delete, details page, each leg on its own, margin library, waiting screen, versions side by side, **Find a better version**.
+- 27 Dec: a combination that failed the hidden exam can no longer win a later search. **Agreed: Sentinel handles every live trade on NSE, MCX and crypto** (doc 114). **Docs compulsory** (R20), every mockup listed and linked, status pages brought up to date.
 
 ---
 
-## 3 · What comes next (owner's order; detail in `docs/task.md`)
-1. Watch RSI 52/32's first paper trades (from 7 Dec) and the Strategies page.
-2. Kotak order placement, after Kotak answers the SEBI questions (then One-click on NSE).
-3. Auto trade: a week of DRY, then One-click cells; crash reconciler + lease (doc 99 §4–5).
-4. NIFTY: gate report → level / zone alerts; BANK NIFTY after that.
-5. Backlog: contracts as JSON Schema (0c), garbage clean (0e), PHP → Python engine convergence (0f), multi-chart.
+## 3 · What comes next (detail in `docs/task.md`)
+1. The owner's answers: mockups 130 and 131, the paper gate, the Auto gate, Kotak, the fixed internet address.
+2. Prove builder paper with one rule that runs to closed trades.
+3. Live trading for all markets in the order of doc 114 §9: gate, dry run, builder rules on CoinDCX, then the broker adapter for NSE and MCX.
+4. Backlog: `docs/TODO.md` (contracts as JSON Schema, PHP to Python engines, NIFTY gate report, chart worker split).

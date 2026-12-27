@@ -1,6 +1,10 @@
-# 99 · Auto trade: execution design (design, no code)
+# 99 · Auto trade: execution (built for CoinDCX)
 
-**Status:** design written 27 Nov 2026 (owner: "Ok next" after doc 98's panel and Telegram Undo). **No order is sent by
+**Status (27 Dec 2026): BUILT and in use for CoinDCX, One-click only** (first live order 30 Nov; 24 One-click trades by 22 Dec).
+Auto is locked for every strategy. NSE and MCX orders are not built. All markets in one picture: **doc 114**. §12 to §17 say what
+was built; the lines below are the design as first written.
+
+**First status:** design written 27 Nov 2026 (owner: "Ok next" after doc 98's panel and Telegram Undo). **No order is sent by
 anything in this doc** until the owner says yes to each live test in §9 and to the build in §10. Doc 98 is the "what";
 this doc is the "how": how Sentinel turns a ready signal into an entry + SL on CoinDCX, safely, and what it does when
 anything goes wrong.

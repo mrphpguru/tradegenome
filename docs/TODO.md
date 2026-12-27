@@ -1517,3 +1517,12 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Version 5's 75 trades redrawn 20,000 times: 30 trades with no edge end in profit 49 % of the time, version 5 itself 75 % (range about −8,400 to +20,100). So 30 trades allow 1 lot, never Auto by itself.
   - Broker facts read 27 Dec: Kotak and Fyers take API orders only from a registered fixed IP since 1 Apr 2026, market orders not permitted for algos (Kotak converts to limit), 10 orders a second.
   - [ ] Build order after his yes: gate checks on the page (mockup first) → dry run for legs → builder rules into the CoinDCX One-click → Kotak orders (fixed IP) → One-click for legs → Auto + automatic step down.
+- 2026-12-27 (thread "Plan strategy path to auto trading") DOCS (owner: "Sentinel will handle all the trade, Telegram, order execution, order management, risk management on live market of NSE, MCX and crypto … complete doc"; "on every development doc works required and compulsory"; "every approved mockup must saved in doc and link with doc"). No product code changed.
+  - [x] Doc 114: who does what, one trade start to end, built or only agreed per market, risk, brokers, build order. T40 facts read 27 Dec 14:47 IST.
+  - [x] SC-1 R20 docs compulsory + `docs/docs_check.py` + `.githooks/pre-push` + CI job `docs` (tests `test_sentinel_docs_check.py`).
+  - [x] Mockup list `mockups/README.md`: 35 mockups with the owner's words, status and doc, linked both ways.
+  - [x] Brought up to date: START_HERE (builder detail moved to SB-5), PROGRESS, INDEX, task.md (old text in `archive/task_until_2026-12-27.md`), README, CLAUDE.md; AGENTS.md lacked every rule since 17 Dec and is a mirror again; docs 98, 99, 101, ONE_PRODUCT_PLAN, SB-4 said "design" or "to build" about built things.
+  - [ ] Every clone needs `git config core.hooksPath .githooks` once (T40 work copy first).
+  - [ ] FOUND: CI `quality` is red on main: Pint style in 6 files of `app/Domain/StrategyCompiler/Blocks` (one `pint` run fixes them), then 256 PHPStan findings, mostly missing array types. Not touched here: other threads work in those files.
+  - [ ] FOUND: the word "DRY" misleads: ▶ Place + PIN sends a real order on DRY. Proposal: say it on the panel and the card (a small wording change, needs the owner's yes).
+  - [ ] FOUND: no builder rule has a closed paper trade; all five started versions (26, 27, 28, 33, 46) are paused. Prove one end to end before any One-click work for builder rules.

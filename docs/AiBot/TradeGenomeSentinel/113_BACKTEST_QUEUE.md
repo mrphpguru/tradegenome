@@ -4,6 +4,8 @@ Owner, 13 Dec 2026: "We will only do backtest queue only" and, on the plan card,
 Part of the public Strategy Truth Lab (doc 111). Education only: nothing here goes on paper or live
 without the owner's yes (doc 81).
 
+**Mockups:** [129](mockups/129_find_better_version/index.html) find a better version (search) (built) · [128](mockups/128_strategy_versions/index.html) one strategy, all versions side by side (built) · [127](mockups/127_waiting_and_list/index.html) waiting screen with our logo, calmer list (built). Owner's words: [mockup list](mockups/README.md).
+
 ## 1. The flow
 
 1. A visitor sends a strategy link on thetradegenome.com (`lab_test_requests`, status `queued`, votes).

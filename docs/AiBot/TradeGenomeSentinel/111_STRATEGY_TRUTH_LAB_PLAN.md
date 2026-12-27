@@ -4,6 +4,8 @@ Status: PLAN, owner "Write it" 11 Dec 2026 14:47 IST ("I love your suggestion…
 no recommendation"). Engine: doc 110 (strategy factory). Mockup: `mockups/111_truth_lab_strategy_page_mockup.html`
 (owner approval needed before any build, DESIGN_SYSTEM §10).
 
+**Mockups:** [111](mockups/111_truth_lab_strategy_page_mockup.html) truth Lab strategy page (built). Owner's words: [mockup list](mockups/README.md).
+
 ## 1 · The promise
 
 "Strategies people share on YouTube and social media, tested honestly on real data and then followed in public.

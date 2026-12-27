@@ -5,6 +5,8 @@
 Approved by the owner on 19 Nov 2026 (mockup version 3: `mockups/83_app_design_mockup.html`). The rule for every page
 of the one installable app; Sentinel and the journal follow it.
 
+**Mockups:** [83](mockups/83_app_design_mockup.html) App look: Today, Alerts, Markets, Rules (built). Owner's words: [mockup list](mockups/README.md).
+
 ## 1 · The idea
 
 The app answers one question at a time, in the Decision Spine's order (**Day → Focus → Trust → Trigger → Self**,

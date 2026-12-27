@@ -9,6 +9,8 @@ same work is never redone. Suppose in future I buy a 65 inch, then we redesign a
 The owner is right. Mockup 90 v1–v3 designed for each screen ("laptop", "32 inch", "TV"). That is the mistake this
 rule removes: **we design for space, never for a device.**
 
+**Mockups:** [95](mockups/95_multichart_links_mockup.html) several charts, linked (built) · [90 v2](mockups/90_chart_desktop_mockup.html) desktop chart page (partly). Owner's words: [mockup list](mockups/README.md).
+
 ## 1 · The rule
 
 | # | Rule |

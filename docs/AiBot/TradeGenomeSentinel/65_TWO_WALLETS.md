@@ -2,6 +2,8 @@
 
 **Status:** live since 2026-11-09, 07:42 IST. Every Sentinel job that reads positions now keeps them apart by wallet.
 
+**Mockups:** [93](mockups/93_two_wallets_chart_mockup.html) two wallets on the chart (built). Owner's words: [mockup list](mockups/README.md).
+
 ## Why
 - The owner trades a 15-minute setup and a 5-minute setup at the same time, sometimes in opposite directions.
 - Inside one CoinDCX wallet every order nets into the single position. A sell closes part of the buy. This was tested

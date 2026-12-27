@@ -5,6 +5,8 @@
 saying, what my trading is saying, etc. And close and relax."* · *"You take control."*
 Mockup: `mockups/97_ask_bot_mockup.html`.
 
+**Mockups:** [97](mockups/97_ask_bot_mockup.html) lens, the evening bot (built). Owner's words: [mockup list](mockups/README.md).
+
 ## 1 · What it is
 
 A second Telegram bot, **TradeGenome Lens** (owner's name, 24 Nov 2026). You open it when you want, ask in your own words, and get a calm, short,

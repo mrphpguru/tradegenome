@@ -3,10 +3,17 @@
 One page. Its job is to stop sessions rebuilding what is already here. **Keep it current:** when you add,
 pause or retire a capability, change its line here in the same commit.
 
-Last checked: 16 Dec 2026 (docs checked against code, commits and the T40). New here? `README.md` says what TradeGenome is; `docs/PROGRESS.md` how it got here and
+Last checked: 27 Dec 2026 (docs checked against code, commits and the T40). New here? `README.md` says what TradeGenome is; `docs/PROGRESS.md` how it got here and
 what is live / paused; `docs/INDEX.md` lists every doc by status.
 
 ## Every session, in this order (about 2 minutes; then work)
+**RULE docs are compulsory (owner, 27 Dec 2026): no development is finished without its docs, in the same commit** (SC-1 R20,
+memory `feedback-docs-compulsory`). Code needs a dated line in `docs/TODO.md` AND its owning doc or a memory file; an approved
+mockup is saved in the repo, listed and linked to its doc (`AiBot/TradeGenomeSentinel/mockups/README.md`). `docs/docs_check.py`
+stops the push otherwise. **Once per clone: `git config core.hooksPath .githooks`** (check: `git config core.hooksPath`).
+**RULE live trading (owner, 27 Dec 2026): Sentinel handles every live trade on NSE, MCX and crypto** (Telegram, orders, order
+management, risk). One path, never a second. Read Sentinel doc 114 before any signal, order, risk or Telegram work; its §4
+says what is built and what is only agreed.
 **RULE (owner, 10 Dec 2026): every thread, bot and Claude account follows this page, and keeps this page, the owning
 docs and `docs/memory/` updated as it works — not only at the end.** A capability added, changed, paused or retired
 changes its line here in the same commit; a fact a later session would have to ask again goes into memory the same
@@ -32,91 +39,21 @@ indicator, structure level or zone from the Mark Library (SC-1 R18, SB-4 §7d). 
    retired, + a `docs/INDEX.md` line for a new doc), commit + push to `main`. Deploy only with the owner's yes
    (memory `deploy-procedure`).
 
-## Where we are (16 Dec 2026, in short)
-- **Direction (owner, 14 Dec):** ONE general, user-friendly strategy builder for most strategies (no more one block
-  per video): build, change / optimise, test. Crypto (CoinDCX) first; India pack (NIFTY, MCX, options as the trade
-  instrument) after. Other users will build and see results on OUR data, no broker. Go slow: skeleton → owner review → next.
-  Live engines stay untouched; one moves to the builder only after trade-for-trade parity + the owner's yes.
-- **Done 14–15 Dec:** builder skeleton (mockup 117), candle pair piece, day limits, video transcript + "Ask for this
-  piece", NIFTY as a PRIVATE test market, India / MCX / equity charges (Zerodha standard, brokers differ only in
-  brokerage) with a monthly check, charts restart card + Telegram /restart, Test now + paper for block rules.
-- **Next / open:** owner reviews the builder; draft 9 (Traffic light, NIFTY) finished in the builder then Test now;
-  draft 8 waits for the builder; block-rule paper is LIVE (alerts job since 14 Dec 14:41 IST), next live alerts →
-  One-click → Auto (phase 3, owner's go); open question: paper → live
-  gate = 30 paper trades? Not before the owner's go: chart preview, templates, optimise, India pack UI, other users.
-- **Never public:** NIFTY / India results (owner 15 Dec: TradeGenome is first for his own trading; what is free to
-  publish is decided at launch). Licence questions (Fyers, NSE feed) on hold with the lawyer list.
-- **Running state (16 Dec):** all five charts restarted 14–16 Dec, so they run the block-rule Strategies page + Story
-  code; Telegram `/restart` LIVE since the `sentinel@decisions` restart 16 Dec 16:28 IST (owner "Ye").
+## Where we are (27 Dec 2026, in short)
+- **Live on the T40** (665bb53f): five charts (gold, silver, crude, natural gas, NIFTY), nine strategies in Sentinel, One-click on
+  8 cells (crypto only, master switch DRY, 24 trades so far), the strategy builder for NSE, MCX and crypto.
+- **▶ Place with the PIN sends a real order even on DRY** (doc 114 §3).
+- **Not built:** orders on NSE and MCX, One-click for builder rules, Auto for anyone. **Not proven:** builder paper (no closed trade yet).
+- **Waiting for the owner:** mockups 130 and 131, the paper gate, the Auto gate, Kotak, a fixed internet address (`docs/task.md`).
+- **Direction:** one general builder for every strategy, library first; live engines move to it only after trade-for-trade
+  parity and the owner's yes. We test and develop now: **nothing new goes public** (owner, 24 Dec).
+- **Never public:** NIFTY / India results (owner, 15 Dec), until he decides at launch.
 - **Lesson:** after any restart read the job's log, not only "active" (public-lab crash-looped 29 h, 14–15 Dec).
-- Detail: `docs/task.md` "Active now", SB-3 §4c–4e, memory `strategy-builder-direction`.
 
-## Multi-leg builder (20 Dec 2026: owner "build it end to end"; M1–M3 built, LIVE on the T40 since 20 Dec 16:03 IST, d4537f3d; first screen + Hybrid live 22:10 IST, 2dc5e9bf; per-market views live 22:45 IST, 581ee0df; step 2 fixes live 23:03 IST, e89be1f8; chain multi-pick + IV / delta live 23:13 IST, 8393b070; OI bars + expiry tabs live 21 Dec 07:46 IST, f17024c5; Step 3 "When should the trade start?" (mockup 120) live 21 Dec 11:30 IST, d989a1b3; "Which way?" Buy if / Sell if boxes live 12:27 IST, 02eb736a; Step 4 "When to exit?" built 21 Dec, deploy asked)
-**Architecture in one place (20 Dec 2026, owner asked "we are lost"):** Claude Doc "TradeGenome universal builder and engine:
-architecture" https://claude.ai/artifact/Nc1wvdsevpMcAKKSPvySQH: shared core (rule format, ir_eval), libraries, market packs
-(crypto / NSE / MCX), legs, exits, risk layers, each marked live / built / planned. Keep it in step with this page.
-Builder FIRST SCREEN (owner 20 Dec "build it first screen", no mockup, his photo): pick NSE / MCX / Crypto, then that pack's
-asset, what you trade, timeframe, optional name → the builder for that market. Library `config/market_packs.json` (packs,
-assets built / planned, trades, timeframes; hours from sessions.json) read by `StrategyCompiler\Blocks\MarketPacks`; partial
-`livewire/admin/partials/builder-market`; "Change market" goes back (steps stay, legs restart). A missing asset goes into
-market_packs.json first. MCX BUILT 22 Dec (owner "full cycle of mcx"): commodity → trade → CONTRACT SIZE → timeframe. Only the
-main contracts are collected (GOLD, SILVER, CRUDEOIL, NATURALGAS); every size (mini, ten, guinea, petal, micro, lite…) is
-priced from the main contract's chart + chain, scaled by its own `per_point` (₹ per 1.00 move of the main price) in
-`config/option_underlyings.json › sizes` (options:false = futures only); strike step inferred from the chain
-(catalog.step); expiry / day end = MCX close from sessions.json (23:30 / 23:55 with New York's clock, never 15:30);
-chart = rolled front-month future (`options/series.py`, roll_days_before_expiry); MCX futures = a position with one
-`signal_future` leg (template future_signal) so results are ₹ with size; MCX paper = rule-only markets in the alerts loop
-(no viewer). Story chart for MCX not built yet (no viewer). Memory caps (22 Dec incident, an MCX test reached 6.6 GB):
-`options/history.Chain` keeps only KEEP_DAYS capture days + KEEP_SNAPS chains; every Test-now child is capped at 2,500 MB and
-30 min (`publiclab/testruns`), and `strategy:test-runs stale 45` fails runs left 'running'. Never cache a whole test window. Trades per asset: options, futures, hybrid
-(owner 20 Dec: a future hedged with options; templates with group 'hybrid' in config/positions.json: future + put / call
-hedge, covered call, collar), NSE and MCX alike.
-Builder STEP 2 = one view per market (owner 20 Dec: "different view for nse mcx and crypto", same engine + libraries):
-`partials/markets/{nse,mcx}.blade.php` (Opstra-style: price strip, templates of the trade's group, compact legs
-`markets/legs-card`, payoff with tabs Payoff · Greeks · Costs · Adjust · Replay, chain pop-up with a B / S future row);
-`markets/crypto` = a header on the steps page (crypto has no step 2). Stages in StrategyBuilder: market → trade → build;
-on the build page option legs show only as a summary + "Change the legs". Adjust (IF / THEN) and Replay tabs say "next".
-Chain pop-up (owner 20 Dec): pick several B / S at once then "Add N legs" (Livewire `builder-add-legs` → addLegs); each price
-shows IV and delta from Sentinel's builder job (`publiclab/builder._est`, the one calculator options/pricing.py).
-OI bars (owner 20 Dec): `options/history.py` snapshots carry each quote's open interest (ce_oi / pe_oi); the chain draws
-call OI and put OI as bars scaled to the largest OI shown.
-Builder page: owner 20 Dec "very complicated and totally differ from mockup"; side-by-side list in
-/mnt/project-files/multi-leg/compare/; rebuild to mockup 119 waits for his yes.
-Use these, never a copy (SC-1 R19):
-- Libraries: `config/option_underlyings.json`, `config/option_rules.json` (strikes, expiries, rolls, prices, fills),
-  `config/positions.json` (templates) → Python `bots/tradegenome_sentinel/options/{catalog,pricing,strikes,expiries}.py`,
-  Laravel `App\Domain\StrategyCompiler\Blocks\OptionCatalog`, page maths `resources/js/option-payoff.js` (cross-language tests
-  in `test_sentinel_options_library.py`). RSI 52/32 uses the same pricing.
-- Rule format v2: `position` {instrument options, underlying, legs[], exits[], prices}; sample
-  `contracts/samples/strategy_ir_v2_straddle_920.json`. New step "At a time" (`at_time`), stop `none` (option legs only).
-- Stored chain: `options/history.py` (intraday captures, at most 10 min old, or NSE daily closes; no price = no trade).
-  Legs over chart trades: `options/position.py` (fills, position exits, expiry, charges in ₹). Builder preview and
-  Test now price option rules in rupees (no verdict for legs yet: the R bench / R paper skip them via coverage()).
-- Builder: "What you trade" (partial `builder-position`), cockpit `BuilderPayoff` + `resources/js/builder-payoff.js`
-  (payoff, sliders, Greeks est., costs, chain pop-up), Sentinel builder job kind `legs`.
-- On the T40 (owner "deploy", 20 Dec): only sentinel@builder + sentinel@public-lab restarted. sentinel@alerts, decisions and
-  the chart viewers still run the pre-deploy code; their next restart loads the new option library + engine fix f48f9cbd.
-- Still to build: RSI 52/32 parity as a v2 rule (needs an RSI mark + roll rules), replay a day, paper with legs, Story legs,
-  roll / adjust, AI drafts writing legs.
-Expiry tabs (owner 21 Dec): `publiclab/builder.legs` also returns `chains` (one per built expiry rule of the underlying, deduped by date, max 8); the chain pop-up shows them as tabs and picks can span expiries (each leg keeps its own expiry rule, e.g. week:0 + week:1 + month:0 = calendar spreads).
-When should the trade start? (owner 21 Dec, mockup 120 docs/AiBot/TradeGenomeSentinel/mockups/120_trade_start_mockup.html): its own stage `start` (partials/builder-start + builder-pill) between What you trade and the exit page: a Story / JSON box on top (IrRenderer::trigger; JSON read-only + Copy), 1 Start tiles (At a time = one at_time step with a clock window; Indicator = one ema / rsi step; Price action and Options & VIX say soon), 2 Only if (`ir.only_if[]` + `only_if_join` all|any; blocks role only_if: price_vs_ema, ema_pair, rsi_level, atr_level, time_between, price_vs_level, expiry_day; each block's `short` template is its sentence, `labels` its short choices; two-tap picker: kind, then a list with examples), 3 Don't trade when (max trades, day_limits.max_losses, day_limits.wait_after_stop_min, day_limits.skip_expiry; news days soon). Engine: ir_eval ONLY_IF + run_day (a failed check waits for the next start; cool-down; skip expiry needs the chain's expiry list, so option tests only). India VIX IS collected (INDIAVIX bars, Laravel) but not read by Sentinel yet.
-Which way? (owner 21 Dec, his card in the Remote Control thread): section 2 replaced Only if / All-Any with Buy-if / Sell-if boxes = `ir.ways[]` ({side long|short|any, all:[only_if blocks]}); every line in a box AND, boxes on one side OR, exactly one side true = the direction, neither or both = not this start (ir_eval.way in run_day). '+ and also…' = two-tap picker (Indicator, Price, Candle, Options & VIX, Day, Trend; pick, see its sentence, Add to the box); '+ Add another way in' asks Buy or Sell. `only_if` / `only_if_join` are gone (never deployed). New check: candle_colour.
-
-When to exit? (Step 4, owner 21 Dec "I like it … build it", per-leg stop in this build): own stage `exit` after Start (builder-exit partial, Step 3 style, Story/JSON box with the whole rule). Options rules: "Count money on" ₹ whole trade (default) / % of premium / chart points; first visit gets profit ₹3,000, loss ₹2,000, out 15 min before the session ends (config/sessions.json). 1 Close the trade when (first wins): profit / loss (`position.exits` *_inr / *_pct_of_premium, or chart target / stop in points), NIFTY moves N points against (either way for fixed legs = stop + target points), at a time (time_exit), open N minutes (new exit block `time_in_trade`), the signal flips (new exit block `signal_flip`: a Which-way box of the other side turns true; needs a Buy-if and a Sell-if box). 2 While it's open: lock in profit (`lock_*` {value, keep}), a stop on each leg (`position.leg_stop` {pct, others_to_cost}), take half off (`half_*`, needs 2+ lots a leg); chart rules show breakeven / half off / trail here. 3 Near expiry: `before_expiry_days`. Engine: options/position.run (leg parts, charges per closing order), ir_eval.trade (target kind points, time_in_trade, signal_flip). Then "Next: check and test" = the old rule page.
-
-Your trade, start to end (Step 5, owner 21 Dec "Exit ok … complete story, highlight the missing point, save and backtest, story view, paper, live" + "build now and deployee"): stage `review` after When to exit (builder-review partial). Top: Trade numbers (compact BuilderPayoff: prob. of profit = pricing.prob_profit / option-payoff.js probProfit, lognormal on the ATM vol, cross-language test; max profit / loss, max RR, breakevens, Total P&L ₹0, net credit / debit, Estimated margin "Coming soon" = not collected, never guessed). The same numbers sit under the payoff on Step 2. Story in 4 parts (what you trade, when it starts, when it ends, name); validator errors in red, tap = that step (goStep). Stages ① Save ② Backtest ③ Paper ④ Live: "Save and backtest" = SaveBuiltRule + DecideRuleDraft::approve + QueueTestRun 'all' (same rule = same version, official test once); results + trades with Story links (App\Domain\Strategy\Support\TestRunTrades, also used by the drafts control panel; ₹ rows for option legs); paper = ChangeStrategyStage (chart rules and, since 21 Dec, option legs: alerts/irpaper prices the legs on the live stored chain with options/position.run, the backtest's own evaluator; cards ready → legs filled → result in ₹; record `unit "inr"` {trades, win_pct, net_inr, charges_inr, worst_drawdown_inr}; closed positions priced once, the open one each new minute; one chain per underlying kept, conn.rollback() each minute). A trade's "story ›" for an option rule tells the legs (viewer `_story_irpaper` passes `price=` position.run on the stored chain to ir_eval.story → `_legs_story`: legs sold/bought with fills, leg stops, result in ₹ after charges); trade rows name the position (template, e.g. "Short straddle"), and money exits carry `check_gap_min` (minutes between stored chain prices: a fast move between two closes past the limit; Step 5 says so). The option-leg story also has "Your money, minute by minute" (owner 21 Dec "ui ux must be easy to understand so that analysis why fails"): position.run(path=True) gives the money after charges at the start and at each stored chain price; ir_eval `_legs_story` adds the expiry ("expires tomorrow"), how ATM was picked (future → strike vs the index), a one-line why, and a `pnl_path` chart (limits as lines, the close point, "Crossed −₹700 between 09:21 (−₹517) and 09:23 (−₹1,544)…", a row per stored price) drawn by story.js `pnlPathHtml`; Live locked behind THE gate in `config/strategy_stages.json › live_gate` (owner 23 Dec: 30 paper trades, paper close to backtest, grade A/B, one config for every market; Laravel `Strategy\Support\LiveGate`).
-
-### Earlier: plan (20 Dec 2026)
-Owner paused the single-leg items and asked for a multi-leg plan: ONE builder with a "What you trade" part (legs), the
-Opstra-style cockpit (chain pop-up B / S, templates, payoff + sliders, Greeks est., replay a day), every picker from a
-library (SC-1 R19). Plan: Claude Doc "Multi-leg strategy builder plan" (https://claude.ai/artifact/5eATVibDt6GNAVDdPV7EDw);
-mockup `docs/AiBot/TradeGenomeSentinel/mockups/119_multi_leg_builder_mockup.html`. Waiting: owner review of mockup 119.
-Owner ticked: one builder (not a separate option page), NIFTY first. Paused single-leg items: deploy of f48f9cbd engine
-fixes, Mark Library pieces from drafts 12–16. (The 3 failing test_sentinel_viewer_mtf tests were fixed 21 Dec: the harness lacked the autoPrice stub added by db9a1bd8.)
-
-**Each leg on its own (26 Dec 2026, mockup 126, NSE + MCX):** stop, target, trail, closing time, what the others do, entering
-again after a stop. Settings `config/option_rules.json › leg_exits`, engine `options/position.py`, checks + words
-`options/catalog.py` = `OptionCatalog.php`, page `EditsLegRules` + `partials/builder-legs-exit`, journey `tests/e2e/leg_exits.mjs`.
+## Strategy builder and option legs
+Everything about the builder (what is live, what waits, how each part works) is in
+[`strategy-builder/SB-5_BUILDER_TODAY.md`](strategy-builder/SB-5_BUILDER_TODAY.md). Read it before touching the builder, legs,
+Test now, the drafts list or the version search. Architecture picture: https://claude.ai/artifact/Nc1wvdsevpMcAKKSPvySQH
 
 ## The one rule
 **Search, then extend. Never build a parallel copy.** If something here nearly fits, extend it. If you're not
@@ -140,7 +77,8 @@ there first, never written in code. SC-1 R17, memory `feedback-global-sessions-e
 | Show a **note on the chart** (an alert, an alert link's words, Replay notes) | `chartNote()` in `viewer/static/app.js` (`#alertbanner`): one solid line top left, ▾ opens, ✕ closes (owner 16 Dec: never over the candles). Dark / light on a phone: ☰ menu row | memory `feedback-chart-note-no-cover` |
 | See **one trade as a story** (how it started, each day, the result; plain words) | The chart's Story view (doc 89 / 102): every strategy's engine sends `story()`; RSI 52/32 for every backtest trade + paper position (Strategies page "story ↗"); options parts (bet, legs, money by day) in `story.js` for any option rule. Header switch 🔬 Analysis · 📖 Story · 🎯 Trading + story links open in Replay (mockup 108 C; LIVE 10 Dec 2026). Owner 10 Dec: NO extra learning marks — only the strategy's numbered steps, chart clear, a layman's story; under the last step "Why it hit the SL / TP" from the path, news, trend and record (`viewer/story_why.py`, built 14 Dec, live since the 14 Dec viewer restarts) | doc 102 (§6, §7), doc 104 §3, mockup 108, memory `chart-story-doc102` |
 | **Trading charges** (brokerage, STT/CTT, exchange, SEBI, stamp, GST) for NSE/BSE options + futures, MCX, equity; brokerage Kotak ₹10, Fyers ₹20, Zerodha as listed, any other ₹20 | `config/option_charges.json` (dated versions; Zerodha's published rates are the standard since 15 Dec, the owner's Kotak screens kept as records only) read by `bots/tradegenome_sentinel/options/charges.py` — the one owner; never write rates in code. Every India segment + broker since 15 Dec (Zerodha standard, brokers differ only in brokerage). **Monthly check** of zerodha.com/charges: `options/charges_watch.py`, timer `tradegenome-charges-watch` (1st, 04:10 IST); a change adds a dated version to `storage/bot-sentinel/charges/auto_versions.json` (read beside the config) + one Telegram note; unreadable page = no change + 'manual check' note | doc 104 §2 |
-| **Auto / one-click** trading | Sentinel auto trade, always "as tested"; a missed ▶ Place expires after 5 min; ↻ Take it late / reply "take" offers it once more while the strategy trade is open (same SL/TP, no chase limit, size cut at the PIN if price ran) (doc 109, live 10 Dec 20:17 IST). PIN keypad: one kept-open Telegram connection, keys never lost, PIN sent as one message (fix d3022e05, 7 Dec, after the lost NATGAS Place) | doc 101, 98, 99, 109, memory `place-sl-pin` |
+| **Live trading**: signal, Telegram, order, SL, risk, One-click, Auto (NSE, MCX, crypto) | **Sentinel only; built for crypto, agreed for NSE and MCX.** Auto trade, always "as tested"; a missed ▶ Place expires after 5 min; ↻ Take it late / reply "take" offers it once more while the strategy trade is open (same SL/TP, no chase limit, size cut at the PIN if price ran) (doc 109, live 10 Dec 20:17 IST). PIN keypad: one kept-open Telegram connection, keys never lost, PIN sent as one message (fix d3022e05, 7 Dec, after the lost NATGAS Place) | **doc 114 first**, then 101, 98, 99, 109, memory `place-sl-pin` |
+| Find an approved **mockup** (what the owner said yes to, and its doc) | `docs/AiBot/TradeGenomeSentinel/mockups/README.md`: every mockup, his words, built or waiting, its owning doc | SC-1 R20 |
 | See **every rule draft / built strategy**: stage, backtest, next step | Page *Ideas and rule drafts* (`/admin/system/lab-requests`, mockup 123, 26 Dec): rows from `PublicLab\Support\RuleDraftList`, one draft on its own screen with `?draft=N`; archive, restore, delete = `Actions\RetireRuleDraft` (mockup 124); latest work first, profit line per row, Select for several (mockup 127) | memory `rule-drafts-list` |
 | Show **one strategy's versions side by side** / what changed between two rules | Page *Ideas and rule drafts*, `?draft=N` (mockup 128, 26 Dec): `PublicLab\Support\StrategyFamily` (which drafts are versions of one strategy, `lab_rule_drafts.parent_id`), `Strategy\Support\VersionComparison` (only days every version was tested), `StrategyCompiler\Blocks\RuleChanges` (THE rule diff in plain words, and the rule with one single change), `PublicLab\Actions\QueueChangeChecks` (each change tested on its own: run kind `change`, seen only through `StrategyTestRun::withChanges()`) |
 | Show **how far a running backtest is** | `<x-tg.test-wait>` (mockup 127) with `resources/js/test-wait.js`, on the page itself, never inside a polled part; a queued test is started at once by `Strategy\Support\TestRunWake` + `publiclab/wake.py`; numbers from `Strategy\Support\TestRunProgress` = the file `publiclab/progress.py` writes while Sentinel tests | doc 113, memory `rule-drafts-list` |
@@ -199,8 +137,9 @@ T40 is the only live server.
   expiry/rollover, payoff. Design only, paused 28 Jun 2026. **Reuse it for any option strategy.**
 
 ## Known gaps (the real to-do list for new work)
-- **Kotak order placement is not built** (sidecar is read-only; the SDK has place / modify / cancel / margin). Needed
-  for One-click / auto on NSE (doc 104 §5); SEBI retail-algo rules (static IP, algo id) to be confirmed with Kotak.
+- **Orders on NSE and MCX are not built** (both sidecars only read). Needs a registered fixed internet address; market orders
+  are not allowed for algos (doc 114 §6; questions for Kotak in doc 104 §6).
+- **Builder rules stop at paper:** the auto job does not read them (doc 114 §4).
 - Intraday option capture holds only the nearest ~3 weekly NIFTY expiries: next monthly / quarterly contracts have no
   intraday history (strategies holding them get live quotes on demand, doc 104).
 - One-off study done outside the repo (2 Dec 2026): Nifty 1h RSI monthly credit spread, `~/work/nifty-rsi-backtest/`

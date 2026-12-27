@@ -5,6 +5,8 @@ Status: **built 2026-11-01** (owner: "list all the strategies which we are going
 really did"). Owner decisions 2026-11-01: real trades come from the journal with auto-link; EMA5 first with slots for
 more; live EMA5 switched to rule 0.6 (47 §10.19). Read-only: nothing here places an order or changes a live process.
 
+**Mockups:** [49](mockups/49_strategy_page_compact_mockup.html) compact strategy page (built). Owner's words: [mockup list](mockups/README.md).
+
 ## 1 · The idea: three measurements per strategy and market
 
 | Track | What | Source |

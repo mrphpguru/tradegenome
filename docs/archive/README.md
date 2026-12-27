@@ -31,3 +31,4 @@ Also removed 6 Dec: `docs/audit/06_OPTION_CHAIN_CANONICAL_IDENTITY_REVIEW.md`, a
 - `task_2026-07-11_trader_os_preview.md` — the previous `task.md` brief (11 Jul).
 - `marekt-mk1-thinking.md` — early MK-1 notes.
 - `CLAUDE_md_until_2026-12-06.md` — the long doc table and June–July "current state" that used to be in `CLAUDE.md`.
+- `task_until_2026-12-27.md` — the long `task.md` (Nov to 27 Dec), word for word, before it was made short.

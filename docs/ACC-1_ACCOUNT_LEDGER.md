@@ -4,6 +4,8 @@ The owner's ask (19 Nov 2026): "keep records of what I bring in to trading since
 today", maintained in TradeGenome behind login, **basic first but structured so the complete account and a journey
 report can be built on it**.
 
+**Mockups:** [94](AiBot/TradeGenomeSentinel/mockups/94_account_extras_mockup.html) account extras (built). Owner's words: [mockup list](AiBot/TradeGenomeSentinel/mockups/README.md).
+
 ## 1 · Shape
 
 A new bounded context, `app/Domain/Account/`. It holds money, not trades. Trades stay in Execution, and the two meet

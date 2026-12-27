@@ -1,7 +1,7 @@
-# 98 · Auto trade: the control panel, every case, and security (design, no code)
+# 98 · Auto trade: the control panel, every case, and security
 
 **Status:** control panel BUILT 26 Nov 2026 (owner: "No need mockup. Build. One is default rule, but every strategy has
-their own rule"): Laravel page `/admin/auto-trade`, see §11. Nothing is sent to a broker yet: execution is doc 99.
+their own rule"): Laravel page `/admin/auto-trade`, see §11. **Execution is built too (doc 99) and One-click sends real orders on CoinDCX since 30 Nov 2026.** The picture for all markets, built or only agreed: **doc 114**.
 
 **Owner, 26 Nov 2026:** "Yes I agree to go. Now first we have control panel where we can define in details if and buts
 if auto and one click. We can leave any trade in auto mode after that sentinel take care trade. And think in details all
@@ -16,6 +16,8 @@ Every other order rule in `protect/orders.py` stays as it is.
 rules", extended with the auto-trade settings. Sizing and brakes are doc 79 §4.5–4.6. Managing an open trade reuses
 doc 61 (SL), doc 63 (close / move SL / target), doc 64 (trail, book 50 %). Strategy evidence comes from doc 49 (tracker)
 and doc 81 (live / retired).
+
+**Mockups:** [98](mockups/98_auto_trade_panel_mockup.html) auto trade panel (built). Owner's words: [mockup list](mockups/README.md).
 
 ---
 
@@ -475,5 +477,5 @@ Sample, as sent:
 [↩ Undo]
 ```
 
-Not built yet (doc 99 / later): Sentinel reading the settings (fail closed), the ladder levels, managed trades and the
-signal log on the page.
+Built since (27 to 30 Nov): Sentinel reads the settings and fails closed (doc 99). Not built: the ladder levels, automatic
+step-down, managed trades and the signal log on the page.

@@ -14,6 +14,8 @@
 > ONE_PRODUCT_PLAN (definition in the Laravel registry, evaluation in the Python engine), doc 111/113 (Truth Lab, queue).
 > **Mockup:** `docs/AiBot/TradeGenomeSentinel/mockups/114_rule_draft_approval_mockup.html` (the approval step).
 
+**Mockups:** [118](../AiBot/TradeGenomeSentinel/mockups/118_rule_picture_mockup.html) a rule as a picture, checks that fix themselves (built) · [117](../AiBot/TradeGenomeSentinel/mockups/117_strategy_builder_mockup.html) the one strategy builder (built) · [115](../AiBot/TradeGenomeSentinel/mockups/115_strategy_control_panel_mockup.html) control panel of one strategy: test, paper, live (partly) · [114](../AiBot/TradeGenomeSentinel/mockups/114_rule_draft_approval_mockup.html) Approve a rule draft (built). Owner's words: [mockup list](../AiBot/TradeGenomeSentinel/mockups/README.md).
+
 ## 1 · Why this, not a new block format
 
 A video's rules must become something the engine runs with no hand-written code. SB-1 already is that language

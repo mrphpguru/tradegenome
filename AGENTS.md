@@ -52,7 +52,19 @@ Trigger=live condition eval · Self=Journal+risk). Canonical: `docs/PRODUCT_PRIN
 **Keeping the docs tidy (6 Dec 2026):** a new doc gets a line in `docs/INDEX.md` in the same commit; something
 shipped / paused / retired changes `docs/PROGRESS.md`; to-dos go ONLY in `docs/TODO.md` (no area `todo.md`,
 `task.md` or `HANDOVER.md` files); stale briefs and scratch go to `docs/archive/` with links fixed. Sentinel docs
-are numbered: next is 105. The old doc table and June–July state are in `docs/archive/CLAUDE_md_until_2026-12-06.md`.
+are numbered: next is 115. The old doc table and June–July state are in `docs/archive/CLAUDE_md_until_2026-12-06.md`.
+
+## Docs are compulsory (THUMB RULE, owner 27 Dec 2026, SC-1 R20)
+
+No development is finished without its docs, in the same commit: a dated line in `docs/TODO.md` AND the owning doc or a
+`docs/memory/` file; a START_HERE / PROGRESS / INDEX line when it applies. An approved mockup is saved in
+`docs/AiBot/TradeGenomeSentinel/mockups/`, listed there with the owner's words, and linked both ways with its doc.
+`docs/docs_check.py` stops a push without them. **Once per clone: `git config core.hooksPath .githooks`.** Never bypass it.
+
+## Sentinel handles every live trade (owner, 27 Dec 2026)
+
+NSE, MCX and crypto: signals, Telegram, orders, order management and risk run in Sentinel only, on one path. **Agreed for
+all three, built for crypto only.** Read `docs/AiBot/TradeGenomeSentinel/114_SENTINEL_LIVE_TRADING.md` before touching any of it.
 
 ## Shared-state rule (owner, 27 Nov 2026)
 
@@ -61,6 +73,8 @@ Several bots and Claude accounts work in this repo, on several machines. Nobody 
 at 100% (`php artisan market:health-json` in the T40 live checkout, read-only) and fix what is short first.
 **End:** add a dated line to `docs/TODO.md`, update `docs/task.md` (and `docs/PROGRESS.md` if the big picture
 changed), commit and push to `main`. Unpushed work does not exist for the other sessions.
+**Every piece of work (owner, 20 Dec 2026):** update the shared memory (`docs/memory/`) in the same commit, for every
+agent: memory `feedback-update-memory-every-work`.
 
 **Always ask first:** strategy-rule / alert-threshold changes, real-money or broker-order actions, deleting data
 not proven intact elsewhere, anything outside the agreed plan (standing go-ahead of 23 Nov covers the plan).
@@ -93,6 +107,16 @@ These rules are enforced by tests. Breaking them fails CI.
 - **`WorkflowEventRecorder::EVENTS` is an explicit allowlist.** Unknown event types are silently dropped. Adding a new event type means adding it to that constant.
 - **`subject_type` on `workflow_events` stores a logical alias** (`'execution'`, `'journal'`), never the model FQN. Tests querying events must use the short name.
 
+**Sessions (THUMB RULE, owner 17 Dec 2026)**:
+- **Every session, market hours, range or time window comes from `config/sessions.json` (doc 75)** — strategies, engines, pages, charts, the strategy builder, AI drafts. A missing one is added to the catalog first (own city time zone, cross-language test). Never a clock time in code. SC-1 R17.
+
+**Mark Library (THUMB RULE, owner 19 Dec 2026)**:
+- **Every indicator, structure level or zone (EMA, ATR, VWAP, swings, round numbers, fib, FVG, order blocks, volume profile …) comes from the Mark Library** (`config/marks.json` + one Python calculator in `bots/tradegenome_sentinel/marks/`, SB-4 §7d). A missing one is added there first; never a private copy. SC-1 R18.
+
+**Library first (THUMB RULE, owner 20 Dec 2026)**:
+- **One builder, one engine; every reusable piece (sessions, marks, option strike / expiry rules, position templates, pricing, charges, rule blocks) is built in its library first, then used** — catalog + one calculator + a Laravel reader. SC-1 R19, plan + mockup 119.
+- **One Greeks calculator (owner 20 Dec 2026):** option price / IV / delta / Greeks only from `options/pricing.py` (Sentinel), `MarketData\Greeks\Black76` (Laravel) and `resources/js/option-payoff.js` (pages), settings in `config/option_rules.json › pricing`, kept equal by a cross-language test.
+
 **General**:
 - **Every UI change follows `docs/DESIGN_SYSTEM.md`** — tokens only (no raw colours/sizes in a page), shared components, layout by space never by device, visual tests at the four widths, owner-approved mockup first.
 - **All repository queries scope by `user_id`** — single-tenant invariant.
@@ -115,6 +139,8 @@ These rules are enforced by tests. Breaking them fails CI.
 - Every analytics report and every insight surface has a **forbidden-vocabulary test guard**. Adding interpretive or judgmental language to a description / observation / title fails the build. Don't disable the guard; fix the language.
 
 ## How agents should work in this repo
+
+- **Speed rule (owner, 10 Dec 2026, every agent):** no heavy work in a viewer, page or request; one history owner per market; one shared strategy runner on candle close; numbers recompute only when a trade changes; heavy jobs queued at low priority; public traffic never on the T40; measure before/after. Doc 110 §7, memory `speed-rule`.
 
 - **Follow `docs/SYSTEM_CODING.md` (SC-1) for every change and add findings to `docs/TODO.md`** — one owner per concept, no duplicates, Laravel = product, Python = engines/workers.
 - **Always `git pull`, then check `docs/task.md` + the newest `docs/TODO.md` lines first** when starting a session; **before ending, update `docs/task.md` + `docs/TODO.md` (and `docs/PROGRESS.md` if the big picture changed), commit and push** — other bots/accounts rely on it.

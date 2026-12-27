@@ -9,6 +9,8 @@ has its limitation, so the distribution of feed pulls must be managed properly. 
 `config/provider_limits.php` (declared limits), `ProviderRouter` (candles only), `CaptureWatchdog` (logs only),
 `14_ONE_FEED_PLATFORM.md` and `16_T40_ONE_MACHINE.md`. SC-1 applies, R16 above all (one job per process).
 
+**Mockups:** [116](../AiBot/TradeGenomeSentinel/mockups/116_restart_charts_mockup.html) restart the charts with one click (built). Owner's words: [mockup list](../AiBot/TradeGenomeSentinel/mockups/README.md).
+
 ---
 
 ## 1 · What "zero loss" means

@@ -52,7 +52,19 @@ Trigger=live condition eval · Self=Journal+risk). Canonical: `docs/PRODUCT_PRIN
 **Keeping the docs tidy (6 Dec 2026):** a new doc gets a line in `docs/INDEX.md` in the same commit; something
 shipped / paused / retired changes `docs/PROGRESS.md`; to-dos go ONLY in `docs/TODO.md` (no area `todo.md`,
 `task.md` or `HANDOVER.md` files); stale briefs and scratch go to `docs/archive/` with links fixed. Sentinel docs
-are numbered: next is 114. The old doc table and June–July state are in `docs/archive/CLAUDE_md_until_2026-12-06.md`.
+are numbered: next is 115. The old doc table and June–July state are in `docs/archive/CLAUDE_md_until_2026-12-06.md`.
+
+## Docs are compulsory (THUMB RULE, owner 27 Dec 2026, SC-1 R20)
+
+No development is finished without its docs, in the same commit: a dated line in `docs/TODO.md` AND the owning doc or a
+`docs/memory/` file; a START_HERE / PROGRESS / INDEX line when it applies. An approved mockup is saved in
+`docs/AiBot/TradeGenomeSentinel/mockups/`, listed there with the owner's words, and linked both ways with its doc.
+`docs/docs_check.py` stops a push without them. **Once per clone: `git config core.hooksPath .githooks`.** Never bypass it.
+
+## Sentinel handles every live trade (owner, 27 Dec 2026)
+
+NSE, MCX and crypto: signals, Telegram, orders, order management and risk run in Sentinel only, on one path. **Agreed for
+all three, built for crypto only.** Read `docs/AiBot/TradeGenomeSentinel/114_SENTINEL_LIVE_TRADING.md` before touching any of it.
 
 ## Shared-state rule (owner, 27 Nov 2026)
 

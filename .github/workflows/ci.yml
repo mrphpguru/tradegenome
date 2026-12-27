@@ -16,6 +16,21 @@ on:
     branches: [main]
 
 jobs:
+  # Docs are compulsory with every development (docs/SYSTEM_CODING.md R20). Its own job, so nothing else can hide it.
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Docs came with the work
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          git cat-file -e "$BASE" 2>/dev/null || BASE="$HEAD~1"
+          python3 docs/docs_check.py --range "$BASE...$HEAD"
+
   quality:
     runs-on: ubuntu-latest
 

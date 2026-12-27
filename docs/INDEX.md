@@ -1,6 +1,6 @@
 # INDEX — every doc, grouped by status
 
-**Last checked:** 16 Dec 2026. Each doc sits in exactly one group:
+**Last checked:** 27 Dec 2026. Each doc sits in exactly one group:
 
 | Group | Meaning |
 |---|---|
@@ -14,7 +14,7 @@
 
 **When you add a doc,** add its line here in the same commit. **When a doc stops being current,** move its line
 (and, if it is a to-do / hand-over / scratch file, the file itself into `docs/archive/`).
-Sentinel docs keep their number: the next new one is **114** (108 is a mockup only).
+Sentinel docs keep their number: the next new one is **115** (108 is a mockup only). Mockups have their own list and numbers: `AiBot/TradeGenomeSentinel/mockups/README.md`.
 
 ---
 
@@ -43,11 +43,22 @@ Sentinel docs keep their number: the next new one is **114** (108 is a mockup on
 | [`DATABASE_DESIGN.md`](DATABASE_DESIGN.md) | Schema, indexes, FKs (every schema change = a Laravel migration) |
 | [`architecture/SCHEDULER_DOCTRINE.md`](architecture/SCHEDULER_DOCTRINE.md) | How scheduled jobs are declared and watched |
 | Sentinel [81](AiBot/TradeGenomeSentinel/81_STRATEGY_CREATION_AND_DELETION_RULE.md) | Strategy lifecycle: plan → experiment → live → retire / delete |
+| Sentinel [114](AiBot/TradeGenomeSentinel/114_SENTINEL_LIVE_TRADING.md) | **Sentinel handles every live trade on NSE, MCX and crypto:** who does what, built or only agreed, risk, brokers, build order |
 | Sentinel [101](AiBot/TradeGenomeSentinel/101_AUTO_TRADING_DEVELOPMENT_RULE.md) | Auto trading: paper → manual → DRY → One-click → Auto; automate exactly as tested |
 | Sentinel [76](AiBot/TradeGenomeSentinel/76_SESSION_ANALYSIS_EVERY_STRATEGY.md) | Session analysis for every strategy |
 | Sentinel [86](AiBot/TradeGenomeSentinel/86_ALERT_CARDS.md) | One Telegram card per setup |
 | Sentinel [102](AiBot/TradeGenomeSentinel/102_CHART_STORY_RULE.md) | Chart story: every mark on a candle explained |
 | Sentinel [90](AiBot/TradeGenomeSentinel/90_SCREEN_AND_LAYOUT_RULE.md), [83](AiBot/TradeGenomeSentinel/83_APP_DESIGN.md) | Screen/layout rule; app look |
+
+## Strategy builder (live, both halves)
+| Doc | What |
+|---|---|
+| [`strategy-builder/SB-5_BUILDER_TODAY.md`](strategy-builder/SB-5_BUILDER_TODAY.md) | **Read first:** the builder as it is today, what waits, how each part works |
+| [`strategy-builder/SB-3_FIRST_SLICE_TEST_QUEUE.md`](strategy-builder/SB-3_FIRST_SLICE_TEST_QUEUE.md) | Rule blocks, drafts, Test now, paper: the contracts |
+| [`strategy-builder/SB-4_STRATEGY_FACTORY_PLAN.md`](strategy-builder/SB-4_STRATEGY_FACTORY_PLAN.md) | Strategy factory (P1 to P4 built) and the Mark Library §7d |
+| [`strategy-builder/SB-1_STRATEGY_GRAMMAR.md`](strategy-builder/SB-1_STRATEGY_GRAMMAR.md), [`SB-2`](strategy-builder/SB-2_STRATEGY_BUILDER_UX.md) | Grammar (FROZEN) and the first screen design |
+| [`AiBot/TradeGenomeSentinel/113_BACKTEST_QUEUE.md`](AiBot/TradeGenomeSentinel/113_BACKTEST_QUEUE.md) | Backtest queue, Test now, versions, Find a better version |
+| [`AiBot/TradeGenomeSentinel/mockups/README.md`](AiBot/TradeGenomeSentinel/mockups/README.md) | **Every mockup:** the owner's words, built or waiting, its doc |
 
 ## C · Sentinel (`AiBot/TradeGenomeSentinel/`, code `bots/tradegenome_sentinel/`)
 **Platform and operations**
@@ -108,7 +119,7 @@ Sentinel docs keep their number: the next new one is **114** (108 is a mockup on
 | [36](AiBot/TradeGenomeSentinel/36_COINDCX_ACCOUNT_SYNC.md), [38](AiBot/TradeGenomeSentinel/38_COINDCX_LOTS.md), [65](AiBot/TradeGenomeSentinel/65_TWO_WALLETS.md) | CoinDCX account sync, lots, two wallets |
 | [79](AiBot/TradeGenomeSentinel/79_TRADING_VIEW_DECISION_COACH_PLAN.md), [82](AiBot/TradeGenomeSentinel/82_DECISION_COACH_C1_PLAN.md) | Decision coach (sizing, brakes) |
 | [97](AiBot/TradeGenomeSentinel/97_ASK_BOT.md) | Lens bot |
-| [98](AiBot/TradeGenomeSentinel/98_AUTO_TRADE_CONTROL_PANEL.md), [99](AiBot/TradeGenomeSentinel/99_AUTO_TRADE_EXECUTION.md) | Auto trade: control panel; execution (titles say "design", both are built) |
+| [98](AiBot/TradeGenomeSentinel/98_AUTO_TRADE_CONTROL_PANEL.md), [99](AiBot/TradeGenomeSentinel/99_AUTO_TRADE_EXECUTION.md) | Auto trade: control panel; execution. Built for crypto; the whole picture is 114 |
 
 **Sentinel history (Oct 2026: data gate, Phase 1 observer, P4/P6 engine since removed)**
 [00 master plan](AiBot/TradeGenomeSentinel/00_MASTER_PLAN.md) ·
@@ -157,21 +168,7 @@ Sentinel docs keep their number: the next new one is **114** (108 is a mockup on
 ## F · Paused (designed, not built or not used)
 | Doc / folder | What |
 |---|---|
-| [`strategy-lab/`](strategy-lab/README.md), [`strategy-compiler/`](strategy-compiler/), [`strategy-builder/`](strategy-builder/) | Laravel Strategy Lab, Compiler (sprint stories SC-ENG-001…020), Builder, FT-1. Tables exist, unused: Sentinel replaced them |
-| [`strategy-builder/SB-3_FIRST_SLICE_TEST_QUEUE.md`](strategy-builder/SB-3_FIRST_SLICE_TEST_QUEUE.md) | **Approved + Laravel side built 13 Dec:** first live slice of SB-1/SB-2: rule blocks in Laravel, Gemini drafts → owner approval (mockup 114) → Sentinel evaluates. Read before any block / rule-draft work |
-| [`strategy-builder/SB-4_STRATEGY_FACTORY_PLAN.md`](strategy-builder/SB-4_STRATEGY_FACTORY_PLAN.md) | **PLAN 18 Dec 2026 (waits for the owner):** any video → reading set (SB-1 graphs) → one engine (feature store + incremental evaluator) → verdict, paper, live; Signal / Level registry; strategy genome. Read before planning builder / factory work |
-| [`AiBot/TradeGenomeSentinel/mockups/119_multi_leg_builder_mockup.html`](AiBot/TradeGenomeSentinel/mockups/119_multi_leg_builder_mockup.html) | **MOCKUP 20 Dec 2026 (waits for the owner):** multi-leg builder: "What you trade" legs in the one builder, Opstra-style cockpit (chain pop-up B / S, templates, payoff + sliders, Greeks est., replay a day, test, paper), every picker from a library (SC-1 R19). Plan: Claude Doc "Multi-leg strategy builder plan" https://claude.ai/artifact/5eATVibDt6GNAVDdPV7EDw |
-| [`AiBot/TradeGenomeSentinel/mockups/121_mcx_trade_story_mockup.html`](AiBot/TradeGenomeSentinel/mockups/121_mcx_trade_story_mockup.html) | **MOCKUP 23 Dec 2026 (waits for the owner):** Story of one MCX trade without a chart viewer: Laravel page drawn from a story the builder job prepares; front-month future candles with only steps ①②③, money minute by minute, plain-words steps + why; a roll is said in words, never marked |
-| [`AiBot/TradeGenomeSentinel/mockups/122_v2/index.html`](AiBot/TradeGenomeSentinel/mockups/122_v2/index.html) | **MOCKUP v2 23 Dec 2026 (waits for the owner):** v1 (122_guided_builder_mockup.html) REJECTED by the owner ("very bad and unprofessional … check what we have"); v2 = the real builder page with one step at a time (six-step row, one card per screen, crypto How much step), screenshots side by side with today. Mistake to avoid: a mockup in its own invented style; start from the live page and its components. v1 was: the builder asks one question per screen for every market (progress bar, recommended answer, story grows on top, Back keeps answers, "Show me everything" opens the full page); crypto path clickable (wallet, risk, leverage with liquidation), NSE + MCX question lists. Crypto plan: https://claude.ai/artifact/79zVddmHsZKVeTvUdybKMr |
-| [`AiBot/TradeGenomeSentinel/mockups/123_rule_drafts_list_mockup.html`](AiBot/TradeGenomeSentinel/mockups/123_rule_drafts_list_mockup.html) | **MOCKUP 26 Dec 2026 (owner "Build it as shown"; built the same day):** Ideas and rule drafts as a list first: status tabs with counts, search, market, sort, one row per draft (stage, backtest, next step); a tap opens the draft on its own screen |
-| [`AiBot/TradeGenomeSentinel/mockups/124_archive_delete_strategy_mockup.html`](AiBot/TradeGenomeSentinel/mockups/124_archive_delete_strategy_mockup.html) | **MOCKUP 26 Dec 2026 (owner "Build it as shown"; built the same day):** archive, restore and delete any strategy from the Ideas and rule drafts list |
-| [`AiBot/TradeGenomeSentinel/mockups/125_strategy_details/index.html`](AiBot/TradeGenomeSentinel/mockups/125_strategy_details/index.html) | **BUILT, live 26 Dec 2026:** the strategy details page tidied, today beside new (phone, laptop, dark) |
-| [`AiBot/TradeGenomeSentinel/mockups/126_leg_exits/index.html`](AiBot/TradeGenomeSentinel/mockups/126_leg_exits/index.html) | **BUILT 26 Dec 2026:** builder step 4 with a stop, target, trail, closing time and re-entry for each leg (NSE + MCX) |
-| `AiBot/TradeGenomeSentinel/mockups/127_waiting_and_list/` | **BUILT 26 Dec 2026 (owner "Great implement it"):** backtest waiting screen (our logo's eye on a DNA strand, one step per real trade, opens into the profit line) and a shorter Ideas and rule drafts list (latest work first, no buttons in rows, profit line, Select) |
-| `AiBot/TradeGenomeSentinel/mockups/128_strategy_versions/` | **BUILT 26 Dec 2026 (owner "Build it as shown"):** one strategy with all its versions: what changed, profit lines and months on the same days, which loses least, one row in the list |
-| `AiBot/TradeGenomeSentinel/mockups/129_find_better_version/` | **BUILT 26 Dec 2026 (owner "Build it", 22:10 IST):** "Find a better version": what a search may change, running, report with the safe zone, or "nothing works". Added on his word: the date range of the data on every screen |
-| `AiBot/TradeGenomeSentinel/mockups/130_why_it_loses/` | **MOCKUP, waits for the owner (27 Dec 2026):** "Why it loses": every trade a line of money, losses sorted by reason, one trade told with both legs, which change would really have helped. Its `data.json` (real prices) is only in the private artifact, never in git |
-| `AiBot/TradeGenomeSentinel/mockups/131_multi_leg_story/` | **MOCKUP, waits for the owner (27 Dec 2026):** the Story of a multi-leg trade: NIFTY candles, each leg and the money on one clock, played candle by candle on 1 / 3 / 5 / 15 minutes (https://claude.ai/artifact/TYXmHPJHcg4FkDAtXmDnfo). Its `data.json` (option prices) is never in git |
+| [`strategy-lab/`](strategy-lab/README.md), [`strategy-compiler/`](strategy-compiler/) | Laravel Strategy Lab, Compiler (sprint stories SC-ENG-001…020), FT-1. Tables exist, unused: Sentinel replaced them |
 | [`option-strategy-lab/OPTION_STRATEGY_LAB.md`](option-strategy-lab/OPTION_STRATEGY_LAB.md) | Multi-leg option strategies. **Reuse it for any option strategy** |
 | `MK-1_*.md` (except cockpit/wireframes) | Market Structure Coach: archetypes, primitives v2, salience, phase-1 package |
 | `MSE-1*.md`, [`OE-1`](OE-1_OPPORTUNITY_ENGINE.md), `LE-1*.md`, [`MB-1`](MB-1_MARKET_BREADTH_ENGINE.md), [`MC-1`](MC-1_MARKET_COCKPIT.md) | Market state, opportunity, liquidity, breadth engines; market cockpit |
@@ -184,9 +181,9 @@ Sentinel docs keep their number: the next new one is **114** (108 is a mockup on
 ## G · History
 | Doc | What |
 |---|---|
-| [`archive/`](archive/README.md) | Old to-do / hand-over / scratch files, the May roadmap, old `CLAUDE.md` sections |
+| [`archive/`](archive/README.md) | `task_until_2026-12-27.md` (the long task page), old to-do / hand-over / scratch files, the May roadmap, old `CLAUDE.md` sections |
 | [`MASTER_PRODUCT_MAP.md`](MASTER_PRODUCT_MAP.md), [`MILESTONES.md`](MILESTONES.md) | June product map and milestones (timeline continues in `PROGRESS.md`) |
 | [`AiBot/`](AiBot/) (files directly in it) | Senior EMA Coach for gold (Oct), retired 21 Nov; `TRADING_RULEBOOK.md` |
 | [`LOCAL_DEVELOPMENT_SETUP.md`](LOCAL_DEVELOPMENT_SETUP.md) | Laragon / Windows setup: **out of date**, the system is Ubuntu since 2 Dec |
-| [`mockups/`](mockups/) | Old HTML mockup |
+| [`mockups/`](mockups/) | One old HTML mockup (June); the live list is `AiBot/TradeGenomeSentinel/mockups/README.md` |
 - `docs/AiBot/TradeGenomeSentinel/qa/` — end-to-end test recordings (7 Dec 2026: story Play, doc 102 §5).
