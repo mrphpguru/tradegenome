@@ -1592,3 +1592,6 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Proposed: a read-only POST /margin on the sidecar, then crude qty 1 against qty 100 to settle MCX lots or units.
 - 2026-12-27 17:00 IST (live trading thread) MCX at Kotak is counted in UNITS (T40 margin check, crude: 1 refused, 100 accepted); set in `config/live_orders.json`, doc 115 §5. No switch changed.
   - Test order preview failed: Kotak refuses a quote call of exactly 50 symbols. Known since 21 Nov (P5), but only the server's .env was changed; now 40 in `kotak_chain.BATCH`, `config/marketdata.php` and `KotakQuoteProvider`.
+- 2026-12-27 (T40 deploy thread) Kotak margin through the new read-only /margin: crude qty 1 refused "please provide valid lotwise quantity (1009)", qty 100 = ₹2,36,476. Kotak counts MCX in units (100 barrels = 1 lot).
+  - try_order preview failed: Kotak allows at most 50 symbols per quote call ("Please set the Neo symbol max value to 50"), and try_order asks for every NIFTY strike. Fix before Monday.
+  - Monday's single test order waits for the owner's yes in the thread.
