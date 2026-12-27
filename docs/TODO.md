@@ -1573,3 +1573,5 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
 - 2026-12-27 (T40 deploy thread) c55e2c50 deployed (NSE and MCX each have their own limits). Restarted legs only.
   - The owner has no fo_* limits yet. Entering ₹2,500 limits for him through AutoTradeChangeService (no password) waits for his yes in the thread, or he types them on the page.
   - T40 IPv4 is still the one CoinDCX is bound to.
+- 2026-12-27 16:15 IST (live trading thread) Owner: "check fyers api same it allow you to place trade". Not with today's app: it is a data app (22 Nov note above); orders need the Fyers Trading app with a registered address (doc 115 §7).
+  - [ ] Owner: activate the Trading app on the Fyers API Dashboard. Then: its ID and secret into the T40 `.env`, restart the Fyers sidecar, check prices still come.
