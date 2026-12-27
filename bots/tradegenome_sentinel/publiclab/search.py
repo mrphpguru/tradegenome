@@ -565,7 +565,61 @@ def result_of(plan: dict, minutes_of=None, chain=None, progress=None, stopped=No
     mk = ir_eval.market_of(ir)
     lo, end = _ms(plan["learn"]["from"]), _ms((plan.get("exam") or plan["learn"])["to"], 1)
     mins = (minutes_of or bench.load_minutes)(mk, lo - max(6, ir_eval.warm_days(ir)) * bench.DAY_MS, end)
-    ch = chain or position.chain_for(ir, kind=history.HeldDays if ir_eval.held_position(ir) else history.SharedDays)
+    held = ir_eval.held_position(ir)
+    ch = chain or position.chain_for(ir, kind=held_days() if held else history.SharedDays)
+    was = history.KEEP_DAYS
+    history.KEEP_DAYS = HELD_KEEP_DAYS if held else was  # this process prices one search only
+    try:
+        return _result(plan, ir, mk, mins, ch, lo, end, progress, stopped)
+    finally:
+        history.KEEP_DAYS = was
+
+
+HELD_KEEP_DAYS = 32  # a trade held for weeks reads a month of days, and the next rule reads the same ones
+
+
+def held_days():
+    from bots.tradegenome_sentinel.options import history
+
+    class HeldDays(history.SharedDays):
+        """SharedDays that finds a price again without looking it up: every rule walks the same month minute by minute."""
+
+        def __init__(self, *a, **k):
+            super().__init__(*a, **k)
+            self._found: dict = {}  # expiry -> ms -> its Snap in the days kept
+            self._window, self._ours = (0, 0), False
+
+        def focus(self, expiry, strikes, lo_ms, hi_ms, add=False):
+            before = set(self._held)
+            super().focus(expiry, strikes, lo_ms, hi_ms, add)
+            self._window = (lo_ms, hi_ms)  # inside it every kept day has this trade's strikes
+            if not before <= set(self._held):  # a day left the memory: it may come back as new Snaps
+                self._found = {}
+
+        def snapshot(self, ms, expiry):
+            if not self._open or not self._window[0] <= ms <= self._window[1]:
+                return super().snapshot(ms, expiry)
+            at = self._found.setdefault(expiry, {})
+            if ms in at:
+                return at[ms]
+            self._ours = False
+            snap = super().snapshot(ms, expiry)
+            if self._ours:
+                at[ms] = snap
+            return snap
+
+        def _load(self, cid, ms, source):
+            for snaps in self._open if source == "intraday" else ():
+                if cid in snaps:
+                    self._ours = True
+                    return snaps[cid]
+            return super()._load(cid, ms, source)
+    return HeldDays
+
+
+def _result(plan, ir, mk, mins, ch, lo, end, progress, stopped) -> dict:
+    from bots.tradegenome_sentinel.options import position
+    from bots.tradegenome_sentinel.strategies import ir_eval
     s = Search({**plan, "ir": ir}, Prices(mk, mins, ch), position.day_moves(mins, lo, end), tell=progress.put if progress else None, stopped=stopped)
     return {**s.go(), "engine": ir_eval.ENGINE_VERSION}
 

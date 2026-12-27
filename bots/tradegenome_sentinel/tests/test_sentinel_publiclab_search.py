@@ -260,10 +260,12 @@ def test_shared_days_give_the_same_trades_with_far_fewer_reads():
     at = lambda d, h, m: int(datetime(2026, 12, d, h, m, tzinfo=history.IST).timestamp() * 1000)  # noqa: E731
     trades = [{"side": "long", "entry_ms": at(d, 9, 20 + 5 * k), "exit_ms": at(d, 15, 15), "exit_kind": "time"} for d in (1, 2, 3) for k in (0, 1)]
     one, many = Db(), Db()
-    a, b = history.Chain(one, "NIFTY"), history.SharedDays(many, "NIFTY")
+    a, b, c = history.Chain(one, "NIFTY"), history.SharedDays(many, "NIFTY"), search.held_days()(Db(), "NIFTY")
     for t in trades:
         for r in rules:
-            assert position.run(r, t, a) == position.run(r, t, b)
+            assert position.run(r, t, a) == position.run(r, t, b) == position.run(r, t, c)
+    for r in rules:  # the same days again, from the prices already found
+        assert position.run(r, trades[2], a) == position.run(r, trades[2], c)
     big = lambda db: sum("capture_id=" in q or q.startswith("SELECT capture_id") for q in db.queries)  # noqa: E731
     assert big(many) * 3 < big(one)
 

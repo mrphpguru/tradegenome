@@ -130,7 +130,7 @@ after the other, and which ones depends on the day the first began. So the searc
 combination, one trade at a time, from each of the first days of a cycle (`search.chains`): net = the average of these runs, worst fall = the worst of any.
 Begun on the first day only it is the version's own backtest (`own`). Only days whose trade could end before the hidden months count. Check 3 asks for most
 **expiries** instead of months; calm and big days are not asked. The settings he changed by hand are tried: option price, out before expiry, leg target,
-profit lock, wider leg stops, and as "the trade itself" a bought cheaper option (`held` in `config/strategy_search.json`). `history.HeldDays` keeps a month of
+profit lock, wider leg stops, and as "the trade itself" a bought cheaper option (`held` in `config/strategy_search.json`). `search.held_days` keeps a month of
 days in memory: about 270 MB and 3 to 4 s a test on made-up natural gas minutes. **Few expiries are little proof:** the page says how many, paper must confirm. Browser test: `TG_E2E_JOURNEY=search_held`.
 
 ## 1e. Paper for block rules (control panel phase 2, SB-3 §4d; owner 14 Dec 2026)
