@@ -1620,3 +1620,5 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Not a fault: paused at 09:17 on 5M, one on is 09:20 and one back is 09:15. The keys go to where a candle closes, not to where he paused.
   - MCX option trade checked by eye on the T40 (crude, 10 Sep, -2,192 after charges, adds up).
   - Deploy: pull, npm build, view:clear. No restart.
+- 2026-12-27 (T40 deploy thread) 00d65097 deployed (Story player: every candle press moves the clock; the money row stays in view on a phone). Page code only; build and view:clear.
+  - 18 Jun Story at 390: 5M to 09:50, then 15M one candle on goes to 10:00. "Your money" ends at y 737, above the keys at 790. The last step is still −₹2,383, with no sideways scroll.
