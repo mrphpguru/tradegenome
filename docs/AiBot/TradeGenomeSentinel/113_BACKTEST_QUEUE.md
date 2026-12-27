@@ -127,7 +127,7 @@ values on the same days by the same engine never run twice (`SearchDesk::already
 
 **Trades held for weeks (owner 28 Dec 2026: "I am doing manual optimization why not algo do it").** A backtest of such a rule finishes only a few trades, one
 after the other, and which ones depends on the day the first began. So the search prices a trade begun on **every** day (`search.Held`) and runs each
-combination, one trade at a time, from each of the first days of a cycle (`search.chains`): net = the average of these runs, worst fall = the worst of any.
+combination, one trade at a time, from each of the first days of a cycle (`search.chains`): net = the average of these runs, worst fall = the worst of any, open losses included (`search.way_down`; the backtest page counts closed trades only).
 Begun on the first day only it is the version's own backtest (`own`). Only days whose trade could end before the hidden months count. Check 3 asks for most
 **expiries** instead of months; calm and big days are not asked. The settings he changed by hand are tried: option price, out before expiry, leg target,
 profit lock, wider leg stops, and as "the trade itself" a bought cheaper option (`held` in `config/strategy_search.json`). `search.held_days` keeps a month of

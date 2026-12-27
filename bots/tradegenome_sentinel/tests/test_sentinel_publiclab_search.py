@@ -308,6 +308,36 @@ def test_a_trade_of_weeks_is_run_from_every_day():
     assert search.measure(held({DAYS[0]: None, DAYS[1]: 4.0}, 2), DAYS[:2], 1) == (4.0, 0.0)
 
 
+def test_the_worst_fall_counts_an_open_loss_of_a_trade_that_closed_in_profit():
+    n = held({DAYS[0]: 10.0, DAYS[3]: 5.0}, 2)
+    n.low = {DAYS[0]: -30.0, DAYS[3]: -50.0}
+    assert search.measure(n, DAYS[:6], 1) == (15.0, 50.0), "from the best closed result (10) to the least worth on the way (10 - 50)"
+    assert search.chains(n, DAYS[:6], 1, way=False)[1] == 0, "a backtest counts closed trades"
+
+
+def test_the_least_worth_on_the_way_is_the_one_on_the_story():
+    pos = {"instrument": "options", "underlying": "nifty", "legs": catalog.template("short_straddle")["legs"]}
+    at = lambda d, h, m: int(datetime(2026, 12, d, h, m, tzinfo=history.IST).timestamp() * 1000)  # noqa: E731
+    t = {"side": "long", "entry_ms": at(1, 9, 20), "exit_ms": at(1, 15, 15), "exit_kind": "time"}
+    check = position._exit_hit
+    p, low = search.way_down(pos, t, history.Chain(Db(), "NIFTY"), None)
+    full = position.run(pos, t, history.Chain(Db(), "NIFTY"), path=True)
+    assert p == {k: v for k, v in full.items() if k != "path"} and position._exit_hit is check
+    assert low == pytest.approx(min(x["net_inr"] for x in full["path"][1:]), abs=5)
+
+
+def test_a_better_try_that_turns_up_late_gets_its_neighbours():
+    alone, mixed = (20, 60, 30, 15, 10, 10, 10), (20, 60, 40, 30, 110, 130, 110)  # a pays most at 5, but only once b is changed
+
+    def price(irs, lo, hi, tell=None):
+        return [{d: 100 + (mixed if v["b"] else alone)[v["a"]] + (0, -90, -90, 40)[v["b"]] + 100 * math.sin(i * 1.3) for i, d in enumerate(DAYS) if lo <= search._ms(d) < hi}
+                for v in (ir["day_limits"] for ir in irs)]
+    p = plan([setting("a", 7, 0), setting("b", 4, 0)])
+    p["rounds"] = {**p["rounds"], "mix": 4, "near": 2}
+    r = search.Search(p, price, MOVES).go()
+    assert dict(r["tests"][r["winner"]]["c"]) == {"a": 5, "b": 3}
+
+
 def test_a_search_on_trades_of_weeks_finds_the_planted_value():
     def price(irs, lo, hi, tell=None):
         return [held({d: 300 - 150 * abs(ir["day_limits"]["a"] - 3) + 260 * math.sin(i * 1.3 + ir["day_limits"]["a"] * 0) for i, d in enumerate(DAYS)

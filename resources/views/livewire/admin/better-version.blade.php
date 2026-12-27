@@ -116,7 +116,7 @@
 
     @if ($held)
         <p class="tg-find-note" role="note">{{ $phase === 'done' && $runs
-            ? 'Every result here is the average of '.$runs['begins'].' runs, each begun on another day, and its worst fall is the worst of any run. Begun on the first day only, version '.$n.' made '.$inr($own['net']).', as in its own backtest. '.$runs['expiries'].' expiries are little proof, so a new version must confirm it on paper.'
+            ? 'Every result here is the average of '.$runs['begins'].' runs, each begun on another day, and its worst fall is the worst of any run, open losses included. Begun on the first day only, version '.$n.' made '.$inr($own['net']).', as in its own backtest. '.$runs['expiries'].' expiries are little proof, so a new version must confirm it on paper.'
             : 'A trade here stays open for days or weeks, so a normal backtest finishes only a few. This search begins a trade on every day instead, and each result is the average of those runs.' }}</p>
     @endif
 

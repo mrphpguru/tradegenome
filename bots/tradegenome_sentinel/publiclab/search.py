@@ -17,7 +17,8 @@ Every number compares the same days: those on which every counted test could be 
 
 A trade held for weeks (owner 28 Dec 2026: "I am doing manual optimization why not algo do it") gives only a few results, one
 after the other, and which ones depends on the day the first began. So every day's trade is priced (`Held`), and a test is run
-from each of the first `begins` days: its profit is the average of these runs, its worst fall the worst of any. The runs share
+from each of the first `begins` days: its profit is the average of these runs, its worst fall the worst of any, counted
+while a trade is open too (`Held.low`): a sold option may be deep in loss for days and still close in profit. The runs share
 the same few expiries, so step 3 asks for most expiries instead of most months; calm and big days say nothing about a trade of weeks.
 
     python -m bots.tradegenome_sentinel.publiclab search <plan json>    (the child process; the job starts it)
@@ -107,11 +108,13 @@ class Held(dict):
         super().__init__()
         self.at: dict[str, tuple[int, int]] = {}  # start day -> (opened ms, closed ms)
         self.expiry: dict[str, str] = {}  # start day -> the expiry it held
+        self.low: dict[str, float] = {}  # start day -> the least it was worth on the way, after costs
 
 
-def chains(n: Held, days: list[str], begins: int) -> tuple[dict[str, float], float]:
+def chains(n: Held, days: list[str], begins: int, way: bool = True) -> tuple[dict[str, float], float]:
     """The rule run one trade at a time from each of the first `begins` days: ({day: its net x the share of the runs that
-    traded it}, the worst fall of any run)."""
+    traded it}, the worst fall of any run: from its best closed result to its least worth on the way; way=False: closed
+    results only, as a backtest counts it)."""
     on = [d for d in days if d in n and n[d] is not None]
     first, got, worst = on[:max(1, begins)], {}, 0.0
     for i in range(len(first)):
@@ -121,11 +124,31 @@ def chains(n: Held, days: list[str], begins: int) -> tuple[dict[str, float], flo
             if n.at[d][0] <= free:
                 continue
             free = n.at[d][1]
+            if way:
+                worst = max(worst, peak - run - n.low.get(d, 0.0))
             run += n[d]
             peak = max(peak, run)
             worst = max(worst, peak - run)
             got[d] = got.get(d, 0.0) + n[d] / len(first)
     return got, worst
+
+
+def way_down(pos: dict, t: dict, chain, broker: str | None) -> tuple[dict, float]:
+    """(position.run, the least the trade was worth at any price it checked, after its costs). Read where run checks its money
+    exits: run's own `path` works out the charges of every minute, which makes a search four times slower. For the search's own
+    process only (one search, one thread)."""
+    from bots.tradegenome_sentinel.options import position
+    check, low = position._exit_hit, [0.0]
+
+    def look(exits, pnl, *a):
+        low[0] = min(low[0], pnl)
+        return check(exits, pnl, *a)
+    position._exit_hit = look
+    try:
+        p = position.run(pos, t, chain, broker)
+    finally:
+        position._exit_hit = check
+    return p, low[0] - (p.get("charges_inr") or 0.0)
 
 
 class Prices:
@@ -166,10 +189,11 @@ class Prices:
                 held = isinstance(out[i], Held)
                 if held and day in out[i]:  # one start a day
                     continue
-                p = position.run(irs[i]["position"], t, self.chain, self.broker)
+                p, low = way_down(irs[i]["position"], t, self.chain, self.broker) if held else (position.run(irs[i]["position"], t, self.chain, self.broker), 0.0)
                 if held and p.get("opened"):
                     out[i].at[day] = (t["entry_ms"], p.get("exit_ms") or t["exit_ms"])
                     out[i].expiry[day] = min(lg["expiry"] for lg in p["legs"])
+                    out[i].low[day] = low
                 net = p["net_inr"] if p.get("opened") and p.get("status") in ("win", "loss") else None
                 out[i][day] = None if net is None or out[i].get(day, 0.0) is None else out[i].get(day, 0.0) + net
         return out
@@ -419,9 +443,12 @@ class Search:
         while left and (new := self.near(min(left, r["batch"]))):
             self.run(new, 3)
             left -= len(new)
-        for _ in range(4):  # the whole line of each changed setting for the ones that count: the page draws it
+        for _ in range(8):  # the whole line of each changed setting for the ones that count: the page draws it
             pick = self.order(i for i in range(len(self.tests)) if self.why_out(i)[0] == 4)[:self.p["checks"]["exam_tries"]] or [self.best()]
             new = self.fresh([c for i in pick for c in self.line(i)])
+            late = [i for i in range(len(self.tests)) if self.why_out(i)[1] == "unlooked" and self.rank(self.tests[i]) > self.rank(self.tests[pick[0]])]
+            if not new and late:  # a better one turned up on the way: its neighbours decide
+                new = self.fresh(self.beside(self.order(late)[0]))
             if not new:
                 break
             self.plan_n[2] = max(self.plan_n[2], sum(t["r"] == 3 for t in self.tests) + len(new))
@@ -520,7 +547,7 @@ class Search:
         done = ex if ex and "tries" in ex else None
         n = tuple(self.ex_i(ex, i)) if done else ()
         own = [x for x in self.all_days if self.base.get(x, 0.0) is not None]
-        whole = measure(self.base, own)
+        whole = (sum((c := chains(self.base, own, 1, way=False))[0].values()), c[1]) if isinstance(self.base, Held) else measure(self.base, own)
         base, mine = self.each(self.base, d), self.each(t["days"], d)
         return {"base": {"net": round(self.net0), "fall": round(self.fall0)},
                 "own": {"days": len(own), "net": round(whole[0]), "fall": round(whole[1]),  # the version on every day it has a price for: its own backtest
