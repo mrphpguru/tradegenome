@@ -27,4 +27,4 @@ asking Claude: how each leg moves, earns, loses, closes and enters again, played
 Mockup 131 (`docs/AiBot/TradeGenomeSentinel/mockups/131_multi_leg_story/`) puts the candles, each leg and the money on one
 clock, with one plain sentence for now and next; BUILT 27 Dec for option legs. Only the rule's own steps are numbered.
 Where it goes (told him 27 Dec; 16:25 IST "Ok I will go with your plan … back where we left on builder work"): the builder's Story page, fed by Sentinel's builder story job; not Sentinel's chart Story.
-Built as `strategies/legs_play.py` (Sentinel) + `resources/js/story-player.js` (page); detail SB-5 §4. A sticky bar needs `main` with `overflow-x: clip`, `hidden` breaks it.
+Built as `strategies/legs_play.py` (Sentinel) + `resources/js/story-player.js` (page); detail SB-5 §4. A sticky bar needs `main` with `overflow-x: clip`, `hidden` breaks it. Option prices are stored seconds into a minute: compare them with the clock by whole minutes.

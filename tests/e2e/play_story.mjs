@@ -17,8 +17,8 @@ const names = Object.keys(stories);
 names.forEach((n, i) => { stories[n].conf_ms += i; writeFileSync(`${tmp}/${n}.json`, JSON.stringify(stories[n].result)); });
 const v = +php(`
     $u = App\\Models\\User::first();
-    $s = App\\Domain\\Strategy\\Models\\Strategy::create(['user_id' => $u->id, 'name' => 'NIFTY straddle']);
-    $v = App\\Domain\\Strategy\\Models\\StrategyVersion::create(['strategy_id' => $s->id, 'version_number' => 1, 'is_active' => true, 'effective_from' => now(), 'ir' => ['name' => 'NIFTY straddle', 'key' => 'k']]);
+    $s = App\\Domain\\Strategy\\Models\\Strategy::create(['user_id' => $u->id, 'name' => 'NIFTY 50 straddle intraday, each leg']);
+    $v = App\\Domain\\Strategy\\Models\\StrategyVersion::create(['strategy_id' => $s->id, 'version_number' => 1, 'is_active' => true, 'effective_from' => now(), 'ir' => ['name' => 'NIFTY 50 straddle intraday, each leg', 'key' => 'k']]);
     foreach (${`json_decode('${JSON.stringify(names.map((n) => [n, stories[n].conf_ms]))}', true)`} as [$n, $c]) {
         Illuminate\\Support\\Facades\\Redis::set(App\\Domain\\PublicLab\\Services\\BuilderJobs::storyKey($v->id, $c, 'nifty'), file_get_contents('${tmp}/'.$n.'.json'));
         $list[] = ['entry_ms' => $c, 'conf_ms' => $c, 'side' => 'long', 'net_inr' => 1.0];
@@ -104,7 +104,18 @@ check((await now()).includes("You open 6 legs") && await page.locator(".tg-play-
 await page.locator("#play-steps button").last().click();
 check(inr(await page.locator("#prmv").innerText()) === Math.round(stories.six.result.story.play.net), "six legs: the same result as the test");
 await page.click("#pb-step"); await wide("six"); await shot("six");
-await open("thin");
+// prices stored some seconds into the minute, as our recorder does: every press moves the clock a candle, never less
+const mins = (t) => +t.slice(0, 2) * 60 + +t.slice(3);
+const walk = async (what) => { for (const tf of ["3M", "5M", "15M"]) {
+    await page.click('#play-steps button >> nth=0'); await page.click(`[data-tf="${tf}"]`);
+    const seen = [await clock()]; for (let k = 0; k < 9 && await page.locator("#pb-next").isEnabled(); k++) { await page.click("#pb-next"); seen.push(await clock()); }
+    check(seen.length > 3 && seen.every((t, k) => !k || mins(t) > mins(seen[k - 1])), `${what} ${tf}: the clock moves on every press (${seen.join(" ")})`);
+    const back = [seen[seen.length - 1]]; for (let k = 0; k < 4; k++) { await page.click("#pb-back"); back.push(await clock()); }
+    check(back.every((t, k) => !k || mins(t) < mins(back[k - 1])), `${what} ${tf}: and back on every press (${back.join(" ")})`);
+} await page.click('[data-tf="5M"]'); };
+await open("thin"); await walk("thin prices");
+check(await page.evaluate(() => document.querySelector(".tg-play-head").offsetHeight <= 48), "a long name keeps to one line");
+check(await page.evaluate(() => { const d = document.createElement("div"); d.innerHTML = '<div><div class="tg-marquee">NIFTY 26,000</div></div>'; document.querySelector("header").append(d); const h = d.offsetHeight; d.remove(); return h === 0; }), "the price strip leaves the phone screen to the trade");
 check((await page.locator("#play-key").innerText()).includes("stored about every 5 minutes"), "thin prices are said");
 await open("plain");
 check(!(await page.locator("#play-rows .tg-play-row").count()) && (await now()).length > 20, "a rule without option legs: no leg rows, its own steps");
@@ -113,6 +124,7 @@ check((await page.locator("#storypanel").innerText()).toLowerCase().includes("th
 await wide("plain"); await shot("plain");
 if (stories.real) {
     await open("real"); const R = stories.real.result.story.play;
+    await walk("real trade");
     for (const s of R.steps) { await page.locator("#play-steps button").nth(s.n - 1).click(); await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(500); await shot(`real-${s.n}`); }
     check(inr(await page.locator("#prmv").innerText()) === Math.round(R.net), `the real trade ends on ${R.net}`);
     await page.click("#pb-back"); await page.click("#pb-back"); await wide("real");

@@ -14,7 +14,7 @@ and where it ends, why this candle, why it started and when it was nullified. Ev
 Agreed: levels are **segments from the candle that created them to the candle where they ended**, and **every alert
 link opens the Story view**.
 
-**Mockups:** [131](mockups/131_multi_leg_story/index.html) story of a multi-leg trade, legs and money on one clock (partly: NIFTY option legs built, how it works in [SB-5 §4](../../strategy-builder/SB-5_BUILDER_TODAY.md)) · [108](mockups/108_three_views_mockup.html) analysis, Story, Trading switch (partly) · [102](mockups/102_chart_story_mockup.html) chart story, numbered marks (built). Owner's words: [mockup list](mockups/README.md).
+**Mockups:** [131](mockups/131_multi_leg_story/index.html) story of a multi-leg trade, legs and money on one clock (partly: NSE and MCX option legs built, how it works in [SB-5 §4](../../strategy-builder/SB-5_BUILDER_TODAY.md)) · [108](mockups/108_three_views_mockup.html) analysis, Story, Trading switch (partly) · [102](mockups/102_chart_story_mockup.html) chart story, numbered marks (built). Owner's words: [mockup list](mockups/README.md).
 
 ## 0 · Five phases, one story (owner 1 Dec: "every strategy starts with forming")
 

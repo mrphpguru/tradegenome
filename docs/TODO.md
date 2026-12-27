@@ -1614,3 +1614,9 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
     - On 15M, one candle on from 09:50 stayed at 09:50.
     - On MCX, one candle back from 09:20 went to 09:15, not 09:17.
   - MCX v33 10 Sep Story: call 271 → 593.40 (−₹3,224), put +₹1,136, closed at 18:04 by the ₹2,000 loss limit at −₹2,088 (−₹2,192 after charges).
+- 2026-12-27 16:55 IST (rule drafts thread) Story player, found on the live page (daef2d64) by the T40 thread's check. Page only, no Sentinel change:
+  - Fixed: option prices are stored some seconds into a minute (09:50:18), so one candle on from 09:50 only reached that step and still read 09:50. The page now counts all of a minute as its own time (`story-player.js minutes()`). The browser test plays prices stored 18 s late and checks that every press moves the clock on 3M, 5M and 15M.
+  - Fixed: on a phone the live price strip and a long rule name pushed the money row under the keys. The strip is hidden on this page on phones, the name keeps to one line.
+  - Not a fault: paused at 09:17 on 5M, one on is 09:20 and one back is 09:15. The keys go to where a candle closes, not to where he paused.
+  - MCX option trade checked by eye on the T40 (crude, 10 Sep, -2,192 after charges, adds up).
+  - Deploy: pull, npm build, view:clear. No restart.

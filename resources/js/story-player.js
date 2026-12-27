@@ -14,14 +14,24 @@ const cap = (s) => s[0].toUpperCase() + s.slice(1);
 const clockWords = (ms, day) => { const d = new Date(ms + IST); return `${day ? `${d.getUTCDate()} ${d.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' })} ` : ''}${d.toISOString().slice(11, 16)}`; };
 const last = (rows, ms) => { let v = null; for (const r of rows) { if (r[0] > ms) break; v = r; } return v; };
 
+// Option prices are stored some seconds into a minute (09:50:18) and the clock moves in whole minutes: all of a minute
+// belongs to its "09:50". Without this one candle on from 09:50 only reached the step of 09:50:18 and still read 09:50.
+const MIN = 60000, whole = (ms) => (ms == null ? ms : ms - ms % MIN);
+const minutes = (play) => {
+    const rows = (rs) => rs.map(([ms, ...v]) => [whole(ms), ...v]);
+    const after = (l, rs) => rows(rs).map((r, j) => (j ? [Math.max(r[0], whole(l.from_ms) + MIN), ...r.slice(1)] : r)); // the entry's own minute shows the entry
+    return { ...play, from_ms: whole(play.from_ms), to_ms: whole(play.to_ms), last_ms: whole(play.last_ms), steps: play.steps.map((s) => ({ ...s, ms: whole(s.ms) })),
+        legs: play.legs.map((l) => ({ ...l, from_ms: whole(l.from_ms), to_ms: whole(l.to_ms), parts: rows(l.parts), px: after(l, l.px), stop: after(l, l.stop), idle: rows(l.idle), wait: l.wait && { ...l.wait, to_ms: whole(l.wait.to_ms) } })) };
+};
+
 export const player = {
     x: null, // the open story: { story, play, host, steps, i, a, z, days, rows }
 
     open(page, story, host) {
         this.stop();
-        const { m1 } = host, play = story.play || null;
+        const { m1 } = host, play = story.play ? minutes(story.play) : null;
         const at = (ms) => { let lo = 1, hi = m1.length; while (lo < hi) { const k = (lo + hi) >> 1; m1[k - 1].ct * 1000 >= ms ? (hi = k) : (lo = k + 1); } return lo; };
-        const steps = (play ? play.steps : (story.steps || []).filter((s) => s.n).map((s) => ({ n: s.n, ms: s.at || s.ms, when: s.when, title: s.step, text: s.now || s.text, legs: [] })))
+        const steps = (play ? play.steps : (story.steps || []).filter((s) => s.n).map((s) => ({ n: s.n, ms: whole(s.at || s.ms), when: s.when, title: s.step, text: s.now || s.text, legs: [] })))
             .map((s) => ({ ...s, i: at(s.ms) }));
         const a = steps.length ? steps[0].i : 1, z = Math.max(a, play ? at(play.to_ms || play.last_ms) : steps.length ? steps[steps.length - 1].i : m1.length);
         const days = new Set(m1.slice(a - 1, z).map((b) => Math.floor((b.t * 1000 + IST) / 86400000))).size > 1;

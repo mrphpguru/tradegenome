@@ -169,11 +169,12 @@ button:disabled,
 /* The builder's Story page played by hand (mockup 131, owner 27 Dec 2026): what happens now, the candles with every leg
    and the money on one clock, and the play keys at the bottom. Laid out by its own width (resources/js/story-player.js). */
 .tg-play { container-type: inline-size; color: var(--tg-ink); }
+@media (width < 48rem) { body:has(.tg-play) header div:has(> div > .tg-marquee) { display: none; } } /* a past trade needs the whole phone screen, today's prices do not belong to it */
 main:has(.tg-play) { overflow-x: clip; } /* hidden would make it a scroll box, and the play keys could not stay at the bottom of the screen */
 .tg-play .n { font-variant-numeric: tabular-nums; white-space: nowrap; } .tg-play .up { color: var(--tg-up); } .tg-play .dn { color: var(--tg-dn); }
 .tg-play-head { margin-top: -1rem; display: grid; grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem; align-items: center; gap: .5rem; text-align: center; color: var(--tg-ink); }
 .tg-play-head > a { display: grid; place-items: center; height: 2.75rem; border: 1px solid var(--tg-rule-2); border-radius: var(--tg-r-md); background: var(--tg-s1); font-size: 1.25rem; }
-.tg-play-head h1 { margin: 0; font-size: 1.125rem; line-height: 1.2; font-weight: 600; } .tg-play-head p { margin: .125rem 0 0; font-size: .8125rem; color: var(--tg-ink-2); } .tg-play-head p a { text-decoration: underline; text-underline-offset: 2px; }
+.tg-play-head h1 { margin: 0; font-size: 1.125rem; line-height: 1.2; font-weight: 600; } .tg-play-head p { margin: .125rem 0 0; font-size: .8125rem; color: var(--tg-ink-2); } .tg-play-head p { display: flex; justify-content: center; white-space: nowrap; } .tg-play-head p a { overflow: hidden; text-overflow: ellipsis; margin-right: .25rem; text-decoration: underline; text-underline-offset: 2px; }
 .tg-play-grid { display: grid; gap: .5rem; } .tg-play-grid > * { min-width: 0; }
 .tg-play-now { min-height: 9.75rem; padding: .625rem .75rem; border: 1px solid var(--tg-rule); border-radius: var(--tg-r-lg); background: var(--tg-s1); }
 .tg-play-now.hit, .tg-play-row.flash { background: var(--tg-accent-bg); }
@@ -183,7 +184,7 @@ main:has(.tg-play) { overflow-x: clip; } /* hidden would make it a scroll box, a
 .tg-play-card { overflow: hidden; border: 1px solid var(--tg-rule); border-radius: var(--tg-r-lg); background: var(--tg-s1); align-self: start; }
 .tg-play-bar { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .25rem .5rem; border-bottom: 1px solid var(--tg-rule); }
 .tg-play .tg-bchart { height: clamp(7.5rem, calc(100dvh - 44rem), 14rem); border: 0; border-radius: 0; }
-.tg-play-row { border-top: 1px solid var(--tg-rule); } .tg-play-row canvas { display: block; width: 100%; height: 2.625rem; } .tg-play-row canvas.sm { height: 2rem; }
+.tg-play-row { border-top: 1px solid var(--tg-rule); } .tg-play-row canvas { display: block; width: 100%; height: 2.375rem; } .tg-play-row canvas.sm { height: 2rem; }
 .tg-play-ph { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 .75rem; align-items: baseline; padding: .25rem .75rem 0; }
 .tg-play-ph h3 { margin: 0; font-size: .9375rem; font-weight: 600; } .tg-play-ph .v { font-weight: 600; } .tg-play-ph small { grid-column: 1 / -1; font-size: .8125rem; line-height: 1.3; color: var(--tg-ink-2); }
 .tg-play-key { margin: 0; padding: .5rem .75rem; border-top: 1px solid var(--tg-rule); font-size: .8125rem; color: var(--tg-ink-2); } .tg-play-key:empty { display: none; }

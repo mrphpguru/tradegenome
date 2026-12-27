@@ -31,8 +31,8 @@ class Chain:
         def close():
             """nothing to close"""
 
-    def __init__(self, step=1):
-        self.step = step
+    def __init__(self, step=1, late=0):
+        self.step, self.late = step, late * 1000  # late: seconds into the minute a price is stored, as our recorder does
 
     def expiries(self, day):
         return [DAY + timedelta(1 + 7 * i) for i in range(5)]
@@ -41,16 +41,16 @@ class Chain:
         return before - before % MIN
 
     def times(self, expiry, lo, hi):
-        return [t for t in MINUTES if lo <= t <= hi and (t - OPEN) // MIN % self.step == 0]
+        return [t + self.late for t in MINUTES if lo <= t + self.late <= hi and (t - OPEN) // MIN % self.step == 0]
 
     def snapshot(self, at, expiry):
-        t = at - (at - OPEN) % (self.step * MIN)
+        t = at - self.late - (at - self.late - OPEN) % (self.step * MIN)
         if t not in MINUTES:
             return None
         s, yrs = MINUTES[t][3], max(history.expiry_ms(expiry) - t, MIN) / (365 * 86_400_000)
         chain = {float(k): {kind: {"ltp": v, "bid": max(0.05, v - 0.25), "ask": v + 0.25} for kind in ("CE", "PE") for v in [pricing.b76(s, k, yrs, 0.13, kind == "CE")]}
                  for k in range(25000, 27050, 50)}
-        return history.Snap(ms=t, chain=chain, future=s, source="stand-in")
+        return history.Snap(ms=t + self.late, chain=chain, future=s, source="stand-in")
 
 
 def leg(kind, side, n, rule=None):
@@ -68,8 +68,8 @@ SIX = [leg("CE", "sell", 2, {"stop": {"unit": "pct", "value": 40}, "then": "stay
        leg("CE", "sell", 4, {"target": {"unit": "pct", "value": 40}, "then": "stay"}), leg("PE", "sell", -4)]
 
 
-def make(ir, step=1):
-    position.chain_for = lambda _ir: Chain(step)
+def make(ir, step=1, late=0):
+    position.chain_for = lambda _ir: Chain(step, late)
     bench.front_future = lambda _mk: None
     conf = OPEN + 25 * MIN
     r = builder.story(1, conf, "nifty", now_ms=OPEN + 86_400_000, minutes_of=lambda _m, lo, hi: {k: v for k, v in MINUTES.items() if lo <= k <= hi}, load=lambda _v: {"ir": ir})
@@ -83,4 +83,4 @@ def legs(xs):
 
 plain = {**BASE, "ir_version": 1, "side": "long", "name": "NIFTY buy at 09:40", "stop": {"block": "stop", "params": {"at": "points", "points": 120, "offset_pts": 0}}, "direction_from": "none"}
 if __name__ == "__main__":
-    print(json.dumps({"two": make(legs(TWO)), "six": make(legs(SIX)), "thin": make(legs(TWO), 5), "plain": make(plain)}))
+    print(json.dumps({"two": make(legs(TWO)), "six": make(legs(SIX)), "thin": make(legs(TWO), 5, 18), "plain": make(plain)}))

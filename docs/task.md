@@ -28,7 +28,7 @@ gets its line in `docs/PROGRESS.md`. Older text, word for word: `docs/archive/ta
 ## Next, in order (after his answers)
 1. Prove builder paper: one rule to closed trades, compared with its test on the same days.
 2. The rest of doc 114 §9 and doc 115 §8. First: the one test order, Monday 28 Dec 09:30 (doc 115 §9).
-3. Mockup 130, once he says yes. Story player: check an MCX option trade by eye, then rows for trades without legs (SB-5 §4).
+3. Mockup 130, once he says yes. Story player: rows for trades without legs (SB-5 §4).
 4. Grade recipes reviewed about 9 Jan 2027 (doc 106 §6); first monthly charges check on 1 Jan 2027 (doc 104 §2).
 
 ## Parked by the owner (don't raise)
