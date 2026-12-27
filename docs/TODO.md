@@ -1494,3 +1494,8 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - No leg in run 74 had a price unchanged for 10 minutes or more.
   - Data files were sent to the project files.
   - Possible fix (not built): open legs on the first capture at or after the signal, or mark trades priced on a capture more than 1 minute old.
+- 2026-12-27 (T40 deploy thread) Read-only:
+  - v5_study.py did not match run 74 (14,018 against 14,718). It prices the time exit at 14:15:00, while run 74 closes at 14:16:00.
+  - Search 1 (from version 3) used the exam: version 3 made +₹9,448 on the exam days, try 277 made +₹6,019 and failed, so there was no winner.
+  - Search 2 ("further", no exam) saved the same combination as version 5. Version 5 has never passed an exam, and its settings lost to version 3 on the hidden days.
+  - Flag for the search design: a "search further" without an exam can save a combination that already failed the exam.
