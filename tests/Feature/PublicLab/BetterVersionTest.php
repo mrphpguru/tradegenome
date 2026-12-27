@@ -6,6 +6,7 @@ use App\Domain\PublicLab\Actions\DecideRuleDraft;
 use App\Domain\PublicLab\Actions\RetireRuleDraft;
 use App\Domain\PublicLab\Actions\SaveBuiltRule;
 use App\Domain\PublicLab\Models\LabRuleDraft;
+use App\Domain\PublicLab\Actions\StartSearch;
 use App\Domain\PublicLab\Support\SearchDesk;
 use App\Domain\PublicLab\Support\StrategyFamily;
 use App\Domain\Strategy\Enums\SearchStatus;
@@ -257,6 +258,14 @@ class BetterVersionTest extends TestCase
         $d = app(SaveBuiltRule::class)($ir);
         app(DecideRuleDraft::class)->approve($d, $this->owner);
         $d = $this->tested($d->fresh());
+        $this->assertStringContainsString('One trade at a time: the next can start once this one has closed.', app(\App\Domain\StrategyCompiler\Blocks\IrRenderer::class)->ending($ir)['expiry']);
+        $space = app(SearchDesk::class)->of($d)['space'];
+        try {
+            app(StartSearch::class)->plan($d, array_map(fn ($s) => array_keys($s['values']), array_column($space, null, 'id')));
+            $this->fail('searched');
+        } catch (\InvalidArgumentException $e) {
+            $this->assertStringContainsString('held over many days', $e->getMessage());
+        }
         $this->expectExceptionMessage('held over many days');
         app(\App\Domain\Strategy\Actions\ChangeStrategyStage::class)($d->version, 'nifty', \App\Domain\Strategy\Enums\StrategyStage::Paper, $this->owner);
     }

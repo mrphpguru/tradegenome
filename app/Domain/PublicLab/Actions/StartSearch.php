@@ -8,6 +8,7 @@ use App\Domain\Strategy\Enums\SearchStatus;
 use App\Domain\Strategy\Models\StrategySearch;
 use App\Domain\Strategy\Models\StrategyVersion;
 use App\Domain\Strategy\Support\TestRunWake;
+use App\Domain\StrategyCompiler\Blocks\OptionCatalog;
 use App\Domain\StrategyCompiler\Blocks\RuleChanges;
 use App\Domain\StrategyCompiler\Blocks\SearchSpace;
 use App\Models\User;
@@ -55,6 +56,9 @@ final class StartSearch
             throw new InvalidArgumentException('Choose something to try.');
         }
         $c = SearchSpace::config();
+        if (OptionCatalog::held($draft->version->ir)) {
+            throw new InvalidArgumentException('Find a better version is being built for trades held over many days. The backtest works already.');
+        }
         if ($d['days']['priced'] < $c['checks']['min_days']) {
             throw new InvalidArgumentException('Only '.$d['days']['priced'].' trades have a result so far. A search needs at least '.$c['checks']['min_days'].', or it would only find luck.');
         }

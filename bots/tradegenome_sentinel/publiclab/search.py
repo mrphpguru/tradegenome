@@ -125,11 +125,15 @@ class Prices:
             for t in self.starts(ir, lo, hi):
                 per.setdefault(history.ist_day(t["entry_ms"]).isoformat(), []).append((i, t))
         out: list[dict[str, float | None]] = [{} for _ in irs]
+        gate = [position.waits(ir) for ir in irs]
         for n, day in enumerate(sorted(per)):
             if tell:
                 tell(n / len(per), day, out)
             for i, t in per[day]:
+                if not gate[i][0](t["entry_ms"]):
+                    continue
                 p = position.run(irs[i]["position"], t, self.chain, self.broker)
+                gate[i][1](t, p)
                 net = p["net_inr"] if p.get("opened") and p.get("status") in ("win", "loss") else None
                 out[i][day] = None if net is None or out[i].get(day, 0.0) is None else out[i].get(day, 0.0) + net
         return out

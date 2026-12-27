@@ -2021,17 +2021,14 @@ def past_ir(ir: dict, minutes: dict, since_ms: int | None = None, s: dict | None
     last = datetime.fromtimestamp(st.last / 1000, tz).date() + timedelta(days=1)  # the trading day that began this evening
     st.funnel = {}  # this rule's own count, also when rules share the store (past_irs)
     st.first_day = d.isoformat()  # the first day tested: short EMA history from here on is the warm-up (short_history)
-    out, busy = [], None  # busy: a held position's last day; the next one waits for it
+    out = []  # a held position (held_position) lists every day it could start: only its prices say when it closed (options/position.waits)
     prev, _STORE = _STORE, st
     prev_x, _EXPIRIES = _EXPIRIES, expiries
     try:
         while d <= last:
-            if d.weekday() in days and not (busy and d <= busy):
+            if d.weekday() in days:
                 _count("days")
-                got = run_day(f, d, r, st.last if live else None, day_cache=st.day((d, r["tz"])))
-                out += got
-                if got and held_position(r):
-                    busy = datetime.fromtimestamp(got[-1]["exit_ms"] / 1000, tz).date() if got[-1].get("exit_ms") else last
+                out += run_day(f, d, r, st.last if live else None, day_cache=st.day((d, r["tz"])))
             d += timedelta(days=1)
     finally:
         _STORE, _EXPIRIES = prev, prev_x

@@ -113,7 +113,7 @@ def test_an_open_paper_trade_is_valued_now_and_rows_sum_up():
     src = Fake(lambda t: 26000.0)
     rows = [chart_trade(ms(9, 20), ms(15, 15)), {**chart_trade(ms(9, 30)), "status": "open"},
             {"side": "long", "status": "pending", "entry_ms": None}]
-    priced = position.price_rows({"position": straddle()}, rows, src)
+    priced = position.price_rows({"position": straddle(), "exit": [{"block": "time_exit", "params": {"at": "15:15"}}]}, rows, src)
     assert len(priced) == 2 and priced[1]["position"]["status"] == "open" and priced[1]["position"]["exit_ms"] is None
     s = position.summary(priced)
     assert s["trades"] == 1 and s["net_inr"] == priced[0]["position"]["net_inr"] and s["not_opened"] == 0

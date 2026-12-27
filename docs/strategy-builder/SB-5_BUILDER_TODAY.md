@@ -85,9 +85,10 @@ Use these, never a copy (SC-1 R19):
   Without a stored bid / ask (MCX before 7 Aug 2026) a test fill is the last price moved against us by `fills › slip_points`,
   one row per market from measured quotes: check that row when a new market's options are cheap (natural gas, 27 Dec 2026).
   A rule with option legs and no closing time is **held** (`ir_eval.held_position`, 27 Dec 2026): to N trading days before the
-  expiry (`expiries.close_day`: a Monday expiry is left on Friday) or to the expiry itself, one trade per expiry, and a trade still open
+  expiry (`expiries.close_day`: a Monday expiry is left on Friday) or to the expiry itself, one trade at a time (`position.waits`: a leg stop or limit
+  that closes it early frees the next start), and a trade still open
   when the data ends is no result. Its Story draws one price every few minutes (`position.thin`; every price was still checked)
-  and names its days. MCX has monthly expiries only: `OptionCatalog::expiryDays` decides what the page offers. Backtest only: paper reads the last 3 days, so `ChangeStrategyStage` refuses it for now.
+  and names its days. MCX has monthly expiries only: `OptionCatalog::expiryDays` decides what the page offers. Backtest only: paper reads the last 3 days, so `ChangeStrategyStage` refuses it for now, and so does `StartSearch`.
   Legs over chart trades: `options/position.py` (fills, position exits, expiry, charges in ₹). Builder preview and
   Test now price option rules in rupees (no verdict for legs yet: the R bench / R paper skip them via coverage()).
 - Builder: "What you trade" (partial `builder-position`), cockpit `BuilderPayoff` + `resources/js/builder-payoff.js`

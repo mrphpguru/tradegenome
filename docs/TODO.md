@@ -1683,3 +1683,5 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - The ₹4 rule's three Stories open (19.7 / 19.1 / 32.7 s the first time) and end on +3,801 / +3,752 / −1,201. The one-day v69 Story opens in 1.0 s.
   - v73 re-test (run 85 replaced): run 90, 3 trades, −₹4,430, all closed by leg stops.
   - Builder: natgas shows monthly expiry only; NIFTY keeps weekly.
+- [x] 2026-12-27 23:45 IST (rule drafts thread) A trade held to the day before expiry and closed early by its stops blocked every new start until the next expiry (my mistake of 23:10, seen on the owner's natural gas version 3). Now one trade at a time: the next start counts once the last one closed, as the rule says (a start every day at 10:00).
+  - [ ] Find a better version for held positions (refused in words for now): many rules over the same weeks re-read the prices (`SharedDays` keeps 8 days). First opening of a three-week Story takes 19 to 33 s on the T40: measure where (`took` in the builder log), then shorten.

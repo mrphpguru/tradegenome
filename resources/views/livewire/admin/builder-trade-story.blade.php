@@ -9,11 +9,11 @@
         </div>
         @if ($nav && $nav['next'])<a href="{{ $nav['next'] }}" aria-label="Trade {{ $nav['i'] + 1 }}">›</a>@else<span></span>@endif
     </header>
-    @include('livewire.admin.partials.story-player', ['cover' => 'Making this trade\'s story…'])
+    @include('livewire.admin.partials.story-player', ['cover' => $long ? 'Reading weeks of option prices for this trade. The first time takes up to half a minute.' : 'Making this trade\'s story…'])
     <p class="text-sm text-slate-600" role="status">
         @if ($state === 'failed') {{ $note }}
         @elseif ($state === 'shown') @if ($contract !== '')The day on the chart: {{ $contract }}. Only the rule's own steps are marked.@else The trade as the rule saw it: only its own steps are marked.@endif
-        @else Making this trade's story from our candles… usually a few seconds.
+        @else @if ($long)Reading weeks of option prices for this trade. The first time takes up to half a minute; after that it opens at once.@else Making this trade's story from our candles… usually a few seconds.@endif
         @endif
     </p>
 </div>

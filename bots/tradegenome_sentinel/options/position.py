@@ -337,10 +337,14 @@ def _run(position: dict, trade: dict, src, broker: str | None = None, lot: int |
     last_ms = min([history.expiry_ms(e, und.get("venue", "nse")) for e in exps] + ([int(t_end)] if t_end else []))
     moments = sorted({m for e in exps for m in src.times(e, t_in + 1, last_ms)})
 
-    def focus(since: int) -> None:  # read only the legs' strikes, a few queries per expiry (an open paper trade is walked again every minute)
+    read_to = 0
+
+    def focus(since: int) -> None:  # FOCUS_DAYS at a time: a trade held for weeks may close on its second day; read only the legs' strikes, a few queries per expiry (an open paper trade is walked again every minute)
+        nonlocal read_to
+        read_to = min(since + FOCUS_DAYS * 86_400_000, last_ms)
         if hasattr(src, "focus"):
             for i, e in enumerate(exps):
-                src.focus(e, sorted({lg["strike"] for lg in legs if lg["kind"] != "FUT" and lg["expiry"] == e.isoformat()}), since, last_ms, add=i > 0)
+                src.focus(e, sorted({lg["strike"] for lg in legs if lg["kind"] != "FUT" and lg["expiry"] == e.isoformat()}), since, read_to, add=i > 0)
 
     focus(t_in)
     exits = position.get("exits") or []
@@ -405,6 +409,8 @@ def _run(position: dict, trade: dict, src, broker: str | None = None, lot: int |
             trail.append({"ms": t_in, "gross_inr": round(g0, 2), "px": {lg["n"]: round(v[0], 2) for lg, v in zip(legs, v0)}, "stop": {lg["n"]: _stop_now(lg) for lg in legs},
                           "net_inr": round(g0 - sum(_charges({**lg, "exit": v[0], "parts": None}, und, broker) for lg, v in zip(legs, v0)), 2)})
     for m in moments:
+        if m > read_to:
+            focus(m)
         live = [i for i, lg in enumerate(legs) if lg["open_qty"]]
         vals = {i: _quote_close(legs[i], m, src, uid) for i in live}
         if any(vals[i][0] is None for i in live):
@@ -510,6 +516,7 @@ def _run(position: dict, trade: dict, src, broker: str | None = None, lot: int |
             "status": "open" if open_now else ("win" if net > 0 else "loss")}
 
 
+FOCUS_DAYS = 4  # days of option prices read at a time for one trade
 PATH_ROWS = 800  # a story draws at most about this many prices (a day of minute prices is 375 to 870)
 
 
@@ -533,18 +540,32 @@ def thin(p: dict, rows: int = PATH_ROWS, step_min: int = 5) -> dict:
     return {**p, "path": [path[i] for i in sorted(keep)], "path_step_min": step}
 
 
+def waits(ir: dict):
+    """One held position at a time (ir_eval.held_position): the next start counts once the last one closed, on the day its stop,
+    limit or last day closed it. -> (free(entry_ms), took(row, position)); a rule with a closing time is never held back."""
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    held, until = ir_eval.held_position(ir), [0]
+
+    def took(x: dict, p: dict) -> None:
+        if held and p.get("opened"):
+            until[0] = p.get("exit_ms") or x.get("exit_ms") or 1 << 62
+    return (lambda ms: not held or ms > until[0]), took
+
+
 def price_rows(ir: dict, rows: list[dict], src, broker: str | None = None, progress=None) -> list[dict]:
     """Every chart trade of a v2 rule priced as its position (pending orders are left as they are). progress: told each
     day and each priced trade as it happens (publiclab/progress.py)."""
     pos = ir.get("position") or {}
     out = []
+    free, took = waits(ir)
     for x in rows:
-        if x.get("status") == "pending" or not x.get("entry_ms"):
+        if x.get("status") == "pending" or not x.get("entry_ms") or not free(x["entry_ms"]):
             continue
         if progress:
             progress.day(x["entry_ms"])
         out.append({**x, "position": run(pos, x, src, broker)})
         p = out[-1]["position"]
+        took(x, p)
         if progress and p.get("opened") and p.get("status") in ("win", "loss"):
             progress.trade(x["entry_ms"], p["net_inr"])
     return out

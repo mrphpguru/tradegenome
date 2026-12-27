@@ -8,6 +8,7 @@ use App\Domain\Strategy\Models\StrategyTestRun;
 use App\Domain\Strategy\Models\StrategyVersion;
 use App\Domain\Strategy\Support\TestRunTrades;
 use App\Domain\StrategyCompiler\Blocks\IrRenderer;
+use App\Domain\StrategyCompiler\Blocks\OptionCatalog;
 use Illuminate\Support\Carbon;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
@@ -142,6 +143,7 @@ class BuilderTradeStory extends Component
             'nav' => $this->nav(),
             // the rule's own builder page, never url()->previous() (a story opened in a new tab or by ‹ › pointed at itself)
             'back' => $draft !== null ? route('system.strategy-builder', ['draft' => $draft]) : route('system.strategy-builder'),
+            'long' => OptionCatalog::held($v?->ir ?? []),  // weeks of option prices to read: up to half a minute the first time
             'name' => (string) ($v?->ir['name'] ?? $v?->strategy?->name ?? 'Rule'),
             'when' => Carbon::createFromTimestampMs($this->conf)->setTimezone('Asia/Kolkata')->format('j M Y, H:i').' IST',
         ])->title('Trade story · '.($v?->ir['name'] ?? 'Rule'));

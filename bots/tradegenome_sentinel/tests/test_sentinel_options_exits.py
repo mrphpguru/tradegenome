@@ -100,7 +100,7 @@ def test_a_monday_expiry_is_left_on_the_last_trading_day_before_it():
     assert expiries.close_day(date(2026, 9, 23), 2) == date(2026, 9, 21) and expiries.close_day(date(2026, 9, 23), 0) == date(2026, 9, 23)
 
 
-def test_a_position_without_a_clock_is_held_to_the_day_before_expiry_one_trade_per_expiry():
+def test_a_position_without_a_clock_is_held_to_the_day_before_expiry_one_trade_at_a_time():
     from datetime import date, datetime, timedelta
     from bots.tradegenome_sentinel.options import history
     from bots.tradegenome_sentinel.strategies import ir_eval
@@ -116,13 +116,25 @@ def test_a_position_without_a_clock_is_held_to_the_day_before_expiry_one_trade_p
                                    "exits": [{"kind": "before_expiry_days", "value": 1}]}}
     got = ir_eval.past_ir(ir, minutes, positions=True, expiries=lambda d: [e for e in exps if e >= d])["setups"]
     day = lambda x: history.ist_day(x).isoformat()  # noqa: E731
-    assert [(day(x["entry_ms"]), x["exit_ms"] and day(x["exit_ms"])) for x in got] == [("2026-08-03", "2026-08-21"), ("2026-08-25", "2026-09-22"), ("2026-09-24", None)], \
-        "one trade per expiry; the last one is still open when the data ends"
+    ends = {day(x["entry_ms"]): x["exit_ms"] and day(x["exit_ms"]) for x in got}
+    assert ends["2026-08-03"] == ends["2026-08-20"] == "2026-08-21" and not {"2026-08-21", "2026-08-24", "2026-09-22", "2026-09-23"} & set(ends), "no start on its last day or the expiry"
+    assert ends["2026-08-25"] == "2026-09-22" and ends["2026-09-24"] is None, "still open when the data ends"
+
+    def priced(rule, rows, stop_on=()):
+        """price_rows with run() told the day each trade closes: the day before expiry, or at once on a stop day."""
+        keep, position.run = position.run, lambda _p, x, *_a, **_k: {"opened": True, "status": "win", "net_inr": 1.0, "exit_ms": x["entry_ms"] + 60_000 if day(x["entry_ms"]) in stop_on else x["exit_ms"]}
+        try:
+            return [day(x["entry_ms"]) for x in position.price_rows(rule, rows, None)]
+        finally:
+            position.run = keep
+    assert priced(ir, got) == ["2026-08-03", "2026-08-25", "2026-09-24"], "one trade at a time"
+    assert priced(ir, got, {"2026-08-03", "2026-08-04"})[:4] == ["2026-08-03", "2026-08-04", "2026-08-05", "2026-08-25"], "a stop frees the rule: the next start is the next day's"
     to_expiry = {**ir, "position": {**ir["position"], "exits": []}}
-    got = ir_eval.past_ir(to_expiry, minutes, positions=True, expiries=lambda d: [e for e in exps if e >= d])["setups"]
-    assert [x["exit_ms"] and day(x["exit_ms"]) for x in got] == ["2026-08-24", "2026-09-23", None], "without a day before: to the expiry itself"
+    rows = ir_eval.past_ir(to_expiry, minutes, positions=True, expiries=lambda d: [e for e in exps if e >= d])["setups"]
+    assert rows[0]["exit_ms"] and day(rows[0]["exit_ms"]) == "2026-08-24", "without a day before: to the expiry itself"
     clock = {**ir, "exit": [{"block": "time_exit", "params": {"at": "10:30"}}]}
-    assert len(ir_eval.past_ir(clock, minutes, positions=True, expiries=lambda d: [e for e in exps if e >= d])["setups"]) == len(days), "a rule with a clock exit is as before"
+    rows = ir_eval.past_ir(clock, minutes, positions=True, expiries=lambda d: [e for e in exps if e >= d])["setups"]
+    assert len(priced(clock, rows)) == len(days), "a rule with a clock exit is as before"
 
 
 def test_the_story_of_a_trade_held_for_weeks_opens_and_stays_small():

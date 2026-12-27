@@ -469,6 +469,9 @@ final class IrRenderer
             $expiry = isset($exits['before_expiry_days'])
                 ? 'Close '.self::num($exits['before_expiry_days']['value']).' '.((int) $exits['before_expiry_days']['value'] === 1 ? 'day' : 'days').' before expiry.'
                 : (array_filter($ir['exit'] ?? [], fn ($b) => $b['block'] === 'time_exit') === [] ? 'Otherwise hold to expiry.' : '');
+            if ($expiry !== '' && OptionCatalog::held($ir)) {
+                $expiry .= ' One trade at a time: the next can start once this one has closed.';
+            }
         }
 
         return ['close' => $closeText, 'open' => $open, 'expiry' => $expiry];
