@@ -1654,3 +1654,7 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - The order: 1 NIFTY lot of a cheap call, limit at half the bid, cancelled at once, ₹500 maximum, nothing sold.
   - KOTAK_ORDERS_ENABLED goes on just before and is removed right after. If the result is NOT CLEAR, the owner cancels in the Kotak app.
   - It starts on the coordinator's 08:40 IST message.
+- 2026-12-27 (T40 deploy thread) Owner's MCX straddles saved and backtested (builder thread's rule: 10:00 IST, sell this month's ATM CE and PE of 1 mini lot, 25 % leg stops then to cost, 10 %-of-premium loss, out 22:45, no expiry day).
+  - Natural gas mini: draft 71 / v70 / run 81, 55 trades (3 Aug – 26 Oct), −₹9,769, charges ₹5,644.
+  - Crude oil mini: draft 72 / v71 / run 82, 55 trades, +₹65, charges ₹5,786, worst fall −₹3,192.
+  - Nothing on paper. Stories play.
