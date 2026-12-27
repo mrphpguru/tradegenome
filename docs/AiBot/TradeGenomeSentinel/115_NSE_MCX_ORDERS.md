@@ -60,7 +60,7 @@ All of these are checked in code; one missing and nothing is sent.
 | `KOTAK_ORDERS_ENABLED=true` in the sidecar's `.env` | owner's yes, on the T40 | off |
 | A fixed internet address registered in Kotak Neo › Trade API | owner | **registered at Kotak 27 Dec 16:02 IST** (primary = the T40's IPv4 of today; not a fixed line: it changed once around 29 Nov, one change in 7 days). Only place / modify / cancel need it; reading works without. The login must come from the same address |
 | The rule on One-click, paper gate passed | owner, and the gate | the switch opens at 30 paper trades; the rest of the gate is not worked out, so Sentinel still refuses |
-| Kotak's order book words (`ordSt`, field names) seen once on the real account | read on the T40 | **not seen**: written from Kotak's documents. An unknown word counts as "still open" |
+| Kotak's order book words (`ordSt`, field names) seen once on the real account | read on the T40 | funds, positions and orders answered on 27 Dec, but with 0 rows (Sunday), so the words are still **not seen**: written from Kotak's documents. An unknown word counts as "still open" |
 | MCX: does Kotak count units or lots | Kotak's answer, or its margin check asked for crude with 1 and with 100 (sends no order; asked of the T40 27 Dec) | its API PDF says the quantity is a multiple of the list's lot size, without naming MCX; its help page says commodities go in lots. Not settled, so MCX is refused. Its list says crude lot 100; a wrong guess is 100 times too large |
 | Freeze quantity per order | exchange circular | not filled in: more than 1 lot is refused |
 

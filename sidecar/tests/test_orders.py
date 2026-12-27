@@ -118,3 +118,15 @@ def test_the_doors_need_the_key_and_answer_409_or_504(kotak, monkeypatch):
     assert c.post("/orders/place", json=GOOD).status_code == 401
     assert c.post("/orders/place", json=GOOD, headers=h).status_code == 504
     assert c.post("/orders/place", json={**GOOD, "type": "MKT"}, headers=h).status_code == 409
+
+
+def test_the_margin_question_sends_no_order_and_needs_no_switch(kotak, monkeypatch):
+    k, asked = kotak(), []
+    monkeypatch.setattr(config, "ORDERS_ENABLED", False)
+    k.margin_required = lambda **kw: asked.append(kw) or {"data": {"ordMrgn": "250000.5", "avlCash": "7", "stat": "Ok", "stCode": 200}}
+    got = orders.margin("mcx_fo", "580377", 7529, 100)
+    assert got == {"order_margin_inr": 250000.5, "answer": {"ordMrgn": "250000.5", "stat": "Ok", "stCode": 200}}
+    assert asked[0]["quantity"] == "100" and asked[0]["transaction_type"] == "B" and asked[0]["order_type"] == "L" and k.sent == []
+    k.margin_required = lambda **kw: {"stat": "Not_Ok", "stCode": 1009, "errMsg": "Invalid Quantity"}
+    with pytest.raises(RuntimeError, match="Invalid Quantity"):
+        orders.margin("mcx_fo", "580377", 7529, 1)

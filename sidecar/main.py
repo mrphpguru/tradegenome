@@ -155,6 +155,26 @@ def get_funds() -> dict:
         raise HTTPException(status_code=502, detail=f"funds failed: {exc}")
 
 
+class MarginBody(BaseModel):
+    segment: str
+    token: str
+    price: float
+    quantity: int
+    side: str = "buy"
+
+
+@app.post("/margin", dependencies=[Depends(require_secret)])
+def get_margin(body: MarginBody) -> dict:
+    """Read only: what an order would need. No order is sent."""
+    try:
+        return orders.margin(**body.model_dump())
+    except orders.Refused as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except Exception as exc:
+        logger.exception("margin failed")
+        raise HTTPException(status_code=502, detail=f"margin failed: {exc}")
+
+
 @app.get("/holdings", dependencies=[Depends(require_secret)])
 def get_holdings() -> dict:
     try:

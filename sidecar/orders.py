@@ -206,3 +206,17 @@ def funds() -> dict:
     if net is None:
         raise RuntimeError(_why(resp))
     return {"available_inr": {"nse": _num(net), "mcx": _num(net)}}  # one pool at Kotak
+
+
+def margin(segment: str, token: str, price: float, quantity: int, side: str = "buy") -> dict:
+    """What Kotak would block for this order. It asks only: nothing is sent to the exchange, so it needs no switch."""
+    if segment not in SEGMENTS or side not in SIDES or quantity <= 0 or price <= 0:
+        raise Refused("unknown segment or side, or no price or quantity")
+    resp = neo_client._client().margin_required(exchange_segment=segment, price=_plain(price), order_type="L", product="NRML",
+                                                quantity=str(quantity), instrument_token=str(token), transaction_type=SIDES[side])
+    rows = resp.get("data") if isinstance(resp, dict) else None
+    row = rows if isinstance(rows, dict) else rows[0] if isinstance(rows, list) and rows else {}
+    need = _pick(row, "ordMrgn", "reqdMrgn")
+    if need is None:
+        raise RuntimeError(_why(row or resp))
+    return {"order_margin_inr": _num(need), "answer": {k: row[k] for k in ("ordMrgn", "reqdMrgn", "rmsVldtd", "stat", "stCode") if k in row}}
