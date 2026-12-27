@@ -105,3 +105,18 @@ def test_each_broker_finds_the_leg_in_its_own_list_with_its_own_tick():
     db.rows *= 2
     with pytest.raises(sidecar.Refused, match="2 contracts"):
         sidecar.Kotak(conn=db).contract({**leg, "kind": "CE"}, "nifty")
+
+
+def test_quote_calls_keep_inside_fyers_calls_per_second():
+    busy = {"s": "error", "code": 429, "message": "You've reached the Standard plan limit of 5 requests/second."}
+    good = {"s": "ok", "d": [{"n": "NSE:A", "v": {"bid": 1, "ask": 2, "lp": 1.5}}]}
+    replies, waits = [busy, good, good, busy, busy, busy], []
+    f = sidecar.Fyers(http=lambda *a: (200, replies.pop(0)))
+    f.sleep = waits.append
+    ask = lambda: f.quotes([{"symbol": "NSE:A", "token": "1"}])  # noqa: E731
+    assert ask()["1"]["bid"] == 1 and f.BUSY_WAIT_S in waits
+    waits.clear()
+    assert ask()["1"]["ask"] == 2 and 0.3 < waits[0] <= f.QUOTE_GAP_S
+    with pytest.raises(RuntimeError, match="5 requests/second"):
+        ask()
+    assert replies == []

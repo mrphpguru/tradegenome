@@ -87,6 +87,7 @@ Kotak checks the registered address only on place, modify and cancel, and on 22 
   one Trading app per user, activated on the API Dashboard with a primary static IP; its App ID ends in `-200`, and it reads data too
   ([app types](https://fyers.in/api-docs/v3/getting-started/create-an-app/individual-app/), [activation](https://support.fyers.in/portal/en/kb/articles/how-do-i-activate-the-new-app-for-api-trading-after-april-1-2026)).
   The IP can change once in 7 days. The new ID and secret replace the data app's in the app `.env`; give it the same redirect URL (the TOTP login sends it).
+- The plan allows 5 calls a second for the whole account (seen 27 Dec): Sentinel asks for prices at most twice a second and repeats a call refused for speed.
 - Same path, same checks. The Auto trade page names the broker for new trades; an open trade stays where it was opened.
 - Its own switch: `FYERS_ORDERS_ENABLED=true` in the app's `.env`. It also needs the fixed internet address (doc 114 §6).
 - MCX is counted in lots there (its own contract list says 1 lot). Status numbers and field names are from

@@ -4,6 +4,7 @@ small classes at the end. Contracts come from the broker's own list (instrument_
 from __future__ import annotations
 
 import json
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -133,12 +134,27 @@ class Kotak(Sidecar):
 
 class Fyers(Sidecar):
     name, label, url_key, secret_key, url_default = "fyers", "Fyers", "FYERS_SIDECAR_HOST", "FYERS_SIDECAR_SECRET", "http://127.0.0.1:8766"
+    QUOTE_GAP_S, BUSY_WAIT_S, TRIES = 0.5, 1.5, 3  # the plan allows 5 calls a second for the whole account; the price capture uses it too
+    sleep = staticmethod(time.sleep)
+    _last = 0.0
+
+    def _ask_quotes(self, symbols: str) -> tuple[int, dict]:
+        """At most 2 calls a second from here, and a call refused for speed is asked again: it only reads."""
+        for left in reversed(range(self.TRIES)):
+            self.sleep(max(0.0, self._last + self.QUOTE_GAP_S - time.monotonic()))
+            code, got = self.http("GET", "/quotes?" + urllib.parse.urlencode({"symbols": symbols}))
+            self._last = time.monotonic()
+            busy = code == 429 or got.get("code") == 429 or "limit" in str(got.get("message") or got.get("detail") or "").lower()
+            if not busy or not left:
+                break
+            self.sleep(self.BUSY_WAIT_S)
+        return code, got
 
     def quotes(self, contracts: list[dict]) -> dict[str, dict]:
         if not contracts:
             return {}
         by = {c["symbol"]: c["token"] for c in contracts}
-        code, got = self.http("GET", "/quotes?" + urllib.parse.urlencode({"symbols": ",".join(by)}))
+        code, got = self._ask_quotes(",".join(by))
         if code != 200 or got.get("s") != "ok":
             raise RuntimeError(f"Fyers prices could not be read ({got.get('message') or got.get('detail') or code})")
         out = {}
