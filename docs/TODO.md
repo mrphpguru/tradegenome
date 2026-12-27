@@ -1710,3 +1710,6 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   Looked first: `StrategyBuilder::openSaved`, `EditsLegRules`, e2e `leg_exits.mjs`; the new journey is `change_in_builder.mjs`.
 - 2026-12-28 00:05 IST: owner "Fix all the findings" (Change in builder): also fixed "Count money on" cut off on a phone, and a payoff box that
   said "Add a leg" while the legs were only waiting for their prices. Page and CSS only; journey `change_in_builder` checks 360 / 390 / 1366.
+- 2026-12-28 (T40 deploy thread) aaca0ea3 deployed ("Change in builder" opens a saved rule with everything in view).
+  - The ₹4 natgas v1 (draft 75) and v2 (draft 76) show every saved setting; leg prices and payoff fill in.
+  - Display oddity left: the "Future, near month 319.70" tile beside Jan options. The money line uses 291.6.
