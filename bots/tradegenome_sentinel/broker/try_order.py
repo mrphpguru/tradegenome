@@ -1,8 +1,8 @@
-"""The first real order at a broker (doc 115 §9; owner's yes 27 Dec 2026, for one): one lot of a cheap NIFTY call, a buy
+"""The first real order at a broker (doc 115 §9; each broker's one order needs the owner's own yes): one lot of a cheap NIFTY call, a buy
 limit at half the best bid so it rests, read back, cancelled, read back. No strategy, no page switch and no gate is
 touched. Without --send it only shows the order it would send.
 
-    python -m bots.tradegenome_sentinel.broker.try_order [--send 2026-12-28]
+    python -m bots.tradegenome_sentinel.broker.try_order [--broker fyers] [--send 2026-12-28]
 
 What it can cost is fixed here: the whole premium at the ASK is at most MAX_INR. One record file per broker, written
 before the order leaves, means there is never a second one. It never sells: if the order fills he is told and decides.
@@ -26,17 +26,31 @@ from bots.tradegenome_sentinel.data import native
 ROOT = native.STORAGE / "legs" / "try_order"
 MAX_INR = 500.0
 MIN_BID = 2.0
+BATCH = 40  # Kotak refuses a quote call of exactly 50 symbols
 OVER = ("filled", "cancelled", "rejected")
 
 
-def pick(broker, chain: dict[float, dict], expiry: date) -> dict:
+def calls(broker, conn, after: date) -> list[dict]:
+    """Every NIFTY call of the broker's own list for the first expiry from `after`, as its contracts."""
+    with conn.cursor() as c:
+        c.execute("SELECT DISTINCT expiry_date, strike_price FROM instrument_master WHERE source=%s AND exchange=%s AND name='NIFTY' AND option_type='CE' "
+                  "AND is_active=1 AND expiry_date >= %s ORDER BY expiry_date, strike_price", (broker.name, broker.rules()["list_exchange"]["nse"], after))
+        rows = [(str(e)[:10], float(k)) for e, k in c.fetchall()]
+    return [broker.contract({"kind": "CE", "strike": k, "expiry": e}, "nifty") for e, k in rows if e == rows[0][0]]
+
+
+def pick(broker, contracts: list[dict]) -> dict:
     """The dearest call whose full price for one lot is inside MAX_INR, and the limit to buy it at: half the bid."""
-    calls = sorted(((q["CE"]["ask"], k, q["CE"]["bid"]) for k, q in chain.items() if (q.get("CE") or {}).get("ask") and (q["CE"].get("bid") or 0) >= MIN_BID), reverse=True)
-    for ask, strike, bid in calls:
-        c = broker.contract({"kind": "CE", "strike": strike, "expiry": expiry.isoformat()}, "nifty")
-        if c["counts"] == "units" and ask * c["lot"] <= MAX_INR:
-            return {"contract": c, "bid": bid, "ask": ask, "price": to_tick(bid / 2, c["tick"], False)}
-    raise Refused(f"no NIFTY call with a bid of at least {MIN_BID} costs ₹{MAX_INR:.0f} or less for one lot")
+    qs: dict[str, dict] = {}
+    for i in range(0, len(contracts), BATCH):
+        qs.update(broker.quotes(contracts[i:i + BATCH]))
+    fits = [(q["ask"], q["bid"], c) for c in contracts if (q := qs.get(c["token"]) or {}).get("ask") and (q.get("bid") or 0) >= MIN_BID
+            and c["counts"] == "units" and q["ask"] * c["lot"] <= MAX_INR]
+    if not fits:
+        priced = sum(1 for q in qs.values() if q.get("bid"))
+        raise Refused(f"no NIFTY call with a bid of at least {MIN_BID} costs ₹{MAX_INR:.0f} or less for one lot ({len(contracts)} calls in the list, {priced} with a bid)")
+    ask, bid, c = max(fits, key=lambda x: x[0])
+    return {"contract": c, "bid": bid, "ask": ask, "price": to_tick(bid / 2, c["tick"], False)}
 
 
 def order(p: dict, tag: str) -> dict:
@@ -118,12 +132,12 @@ def words(rec: dict) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    from bots.tradegenome_sentinel.options import kotak_chain
     from bots.tradegenome_sentinel.store import db
     a = argparse.ArgumentParser()
     a.add_argument("--send", metavar="YYYY-MM-DD", help="really send it; must be today's date")
-    send = a.parse_args(argv).send
-    now, broker = int(time.time() * 1000), sidecar.Kotak()
+    a.add_argument("--broker", choices=rules.load()["broker"]["built"], default="kotak")
+    args = a.parse_args(argv)
+    send, now, broker = args.send, int(time.time() * 1000), sidecar.named(args.broker)
     today, path = date.fromisoformat(rules.day_of(now)), ROOT / f"{broker.name}.json"
     if send:
         stop = [why for bad, why in ((send != today.isoformat(), f"--send is for {send}, today is {today}"), (path.exists(), f"the test order was already used: {path}"),
@@ -131,16 +145,10 @@ def main(argv: list[str] | None = None) -> int:
         if stop:
             print("nothing sent:", "; ".join(stop))
             return 1
-    conn = db.connect()
-    expiry = kotak_chain.expiries(conn, today + timedelta(days=1))[0]
-    with conn.cursor() as c:
-        c.execute("SELECT DISTINCT strike_price FROM instrument_master WHERE source='kotak' AND exchange='nse_fo' AND name='NIFTY' AND option_type='CE' "
-                  "AND is_active=1 AND expiry_date=%s", (expiry,))
-        strikes = [float(r[0]) for r in c.fetchall()]
     try:
-        p = pick(broker, kotak_chain.chain(conn, expiry, strikes, ("CE",)), expiry)
+        p = pick(broker, calls(broker, db.connect(), today + timedelta(days=1)))
         o = order(p, f"try{now // 1000}")
-        print(f"{o['symbol']}: bid {p['bid']} ask {p['ask']}; buy {o['quantity']} at limit {o['price']} = ₹{o['price'] * o['quantity']:.0f}, never more than ₹{MAX_INR:.0f}")
+        print(f"{broker.label} {o['symbol']}: bid {p['bid']} ask {p['ask']}; buy {o['quantity']} at limit {o['price']} = ₹{o['price'] * o['quantity']:.0f}, never more than ₹{MAX_INR:.0f}")
         if not send:
             print("shown only, nothing sent")
             return 0

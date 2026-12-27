@@ -5,7 +5,7 @@ from datetime import date
 
 import pytest
 
-from bots.tradegenome_sentinel.broker import Refused, Unknown, try_order
+from bots.tradegenome_sentinel.broker import Refused, Unknown, sidecar, try_order
 
 C = {"token": "1", "symbol": "NIFTY26D2927000CE", "segment": "nse_fo", "lot": 65, "tick": 0.05, "product": "NRML", "counts": "units"}
 
@@ -16,8 +16,9 @@ class Fake:
     def __init__(self, on_place=None, fill=False, stuck=False):
         self.on_place, self.fill, self.stuck, self.sent, self.cancels, self.book = on_place, fill, stuck, [], 0, []
 
-    def contract(self, leg, underlying, size=None):
-        return {**C, "strike": leg["strike"]}
+    def quotes(self, contracts):
+        assert len(contracts) < 50
+        return {c["token"]: PRICES[c["token"]] for c in contracts if c["token"] in PRICES}
 
     def place(self, o):
         self.sent.append(o)
@@ -39,20 +40,51 @@ class Fake:
         return [dict(x) for x in self.book]
 
 
+PRICES = {"0": {"bid": 9.0, "ask": 9.1}, "1": {"bid": 5.95, "ask": 6.05}, "2": {"bid": 3.0, "ask": 3.1}, "3": {"bid": None, "ask": 0.1}}
+LIST = [{**C, "token": str(i)} for i in range(120)]
+
+
 def go(b, tmp_path):
-    p = try_order.pick(b, CHAIN, date(2026, 12, 29))
+    p = try_order.pick(b, LIST)
     return try_order.run(b, try_order.order(p, "t1"), tmp_path / "kotak.json", sleep=lambda s: None, say=lambda s: None)
 
 
-CHAIN = {26900.0: {"CE": {"bid": 9.0, "ask": 9.1}}, 27000.0: {"CE": {"bid": 5.95, "ask": 6.05}}, 27100.0: {"CE": {"bid": 3.0, "ask": 3.1}}, 27200.0: {"CE": {"bid": None, "ask": 0.1}}}
-
-
 def test_picks_one_lot_inside_the_cap_and_rests_far_below():
-    p = try_order.pick(Fake(), CHAIN, date(2026, 12, 29))
-    assert p["contract"]["strike"] == 27000.0 and p["price"] == 2.95
+    p = try_order.pick(Fake(), LIST)
+    assert p["contract"]["token"] == "1" and p["price"] == 2.95
     assert p["ask"] * 65 <= try_order.MAX_INR < 9.1 * 65
-    with pytest.raises(Refused):
-        try_order.pick(Fake(), {26900.0: CHAIN[26900.0]}, date(2026, 12, 29))
+    with pytest.raises(Refused, match="1 calls in the list, 1 with a bid"):
+        try_order.pick(Fake(), LIST[:1])
+
+
+@pytest.mark.parametrize(("name", "exchange", "product"), [("kotak", "nse_fo", "NRML"), ("fyers", "NFO", "MARGIN")])
+def test_each_broker_uses_its_own_list(name, exchange, product):
+    asked = []
+
+    class Conn:
+        def cursor(self):
+            return self
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return None
+
+        def rollback(self):
+            return None
+
+        def execute(self, sql, args):
+            asked.append(args)
+            self.rows = [("2026-12-29", 27000), ("2026-12-29", 27100), ("2027-01-05", 27000)] if "DISTINCT" in sql else [("1", "NSE:X", 65, 5.0, "2026-12-29")]
+
+        def fetchall(self):
+            return self.rows
+    b = sidecar.named(name)
+    b._conn = Conn()
+    got = try_order.calls(b, b._conn, date(2026, 12, 28))
+    assert len(got) == 2 and got[0]["product"] == product and got[0]["lot"] == 65
+    assert all(a[:2] == (name, exchange) for a in asked)
 
 
 def test_places_reads_cancels_and_never_again(tmp_path):

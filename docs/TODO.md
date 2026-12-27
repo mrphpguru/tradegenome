@@ -1595,3 +1595,4 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
 - 2026-12-27 (T40 deploy thread) Kotak margin through the new read-only /margin: crude qty 1 refused "please provide valid lotwise quantity (1009)", qty 100 = ₹2,36,476. Kotak counts MCX in units (100 barrels = 1 lot).
   - try_order preview failed: Kotak allows at most 50 symbols per quote call ("Please set the Neo symbol max value to 50"), and try_order asks for every NIFTY strike. Fix before Monday.
   - Monday's single test order waits for the owner's yes in the thread.
+- 2026-12-27 17:10 IST (live trading thread) Owner: "make ready for fyers too". `broker/try_order.py --broker fyers`: same test, one path for both brokers (8 tests, doc 115 §9). Not run: waits for his new Fyers app ID and secret on the T40, and his yes with a day. T40 preview for Kotak works, but Sunday has no bids, so the first real preview is Monday 09:25.
