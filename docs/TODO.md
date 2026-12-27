@@ -1597,3 +1597,7 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Monday's single test order waits for the owner's yes in the thread.
 - 2026-12-27 17:10 IST (live trading thread) Owner: "make ready for fyers too". `broker/try_order.py --broker fyers`: same test, one path for both brokers (8 tests, doc 115 §9). Not run: waits for his new Fyers app ID and secret on the T40, and his yes with a day. T40 preview for Kotak works, but Sunday has no bids, so the first real preview is Monday 09:25.
 - 2026-12-27 17:20 IST (live trading thread) The Fyers preview of the test order was refused for speed (5 calls a second for the whole account): `broker/sidecar.py Fyers` now asks at most twice a second and repeats a call refused for speed. Kotak's path is unchanged.
+- 2026-12-27 (T40 deploy thread) Pulled c0307e90 and 098f91ee into the live copy, no restart.
+  - try_order previews, no --send: Kotak "313 calls in the list, 0 with a bid" (Sunday).
+  - Fyers, after the 2-calls-a-second fix: picked NSE:NIFTY26DEC25800CE, bid 7.0 / ask 7.15, buy 65 at 3.5 = ₹228 (Friday's depth). Shown only.
+  - Monday's Kotak test order waits for the owner's yes and the coordinator's 08:40 IST message.
