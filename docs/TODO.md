@@ -1558,3 +1558,12 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Tests pass: legs, legs_run, fyers_orders 32; sidecar orders 14; auto / decisions / irpaper 146.
   - Alerts state unchanged after the restart. No crypto order was in flight; the offers left were failed ones from 2–18 Dec.
   - Skipped: reading GET /orders enabled through the sidecar key was blocked by the T40 safety check.
+- 2026-12-27 (T40 deploy thread) 27e7e318 deployed (the Auto trade page controls NSE and MCX: switches, broker, limits, One-click per builder rule; docs 98 and 115, mockup 132). No migration. Pull, build, view:clear, config:cache; restarted legs and alerts together.
+  - Starting state:
+    - There are no fo_* rows in auto_trade_settings, so NSE and MCX are off, the broker is unset and every limit is unset. A real order is refused.
+    - The sidecar switches (KOTAK_ORDERS_ENABLED, FYERS_ORDERS_ENABLED) are still separate and absent.
+  - Crypto: the same 11 settings rows; master is dry with the same 8 One-click cells. auto status reads the new settings body fine (why null).
+  - Logs: legs and alerts up; alerts state unchanged.
+  - The page opens on both links.
+    - Limits & changes has "NSE and MCX" (Real orders on NSE / MCX, broker, ₹ limits); Strategies has "Your builder rules · NSE and MCX".
+    - As claude-test the page reads "Auto trading is OFF": it shows the signed-in user's own settings, and the owner's (user 14) are DRY.
