@@ -28,3 +28,6 @@
 @endif
 @endif
 </div>
+@if ($examFailed)
+    <p class="w-full rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-700">Did not pass the final exam. On {{ \App\Domain\PublicLab\Support\SearchReport::range($examFailed['from'], $examFailed['to']) }}, days no search had seen before, it made {{ \App\Domain\PublicLab\Support\RuleDraftList::money((float) $examFailed['net'], '₹', true) }} and version {{ $examFailed['version'] }} made {{ \App\Domain\PublicLab\Support\RuleDraftList::money((float) $examFailed['base'], '₹', true) }}.</p>
+@endif

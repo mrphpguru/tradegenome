@@ -63,7 +63,7 @@ function mountMap(root) {
         const t = pick !== null && S.tests[pick], now = S.now?.length ? S.now[turn % S.now.length] : null;
         cap.innerHTML = S.phase === 'before' ? '<span>Your versions so far, on the same days. Each test adds a dot, and the best place is the top right corner.</span>'
             : S.phase === 'run' ? (now ? `<span>Trying now, everything else as in version ${S.base}</span><b>${esc(now.words)}</b>` : '<span>Each test adds a dot. The best place is the top right corner.</span>')
-                : t ? `<b>${esc(t.c)}</b><span><span class="n ${t.n > 0 ? 'up' : 'dn'}">${inr(t.n)}</span>, worst fall <span class="n">${inr(t.f, false)}</span></span><span class="w">${t.k < 5 ? `Out at check ${t.k}. ` : ''}${esc(t.w)}</span>`
+                : t ? `<b>${esc(t.c)}</b><span><span class="n ${t.n > 0 ? 'up' : 'dn'}">${inr(t.n)}</span>, worst fall <span class="n">${inr(t.f, false)}</span></span><span class="w">${t.o ? `Out at check ${t.o}. ` : ''}${esc(t.w)}</span>`
                     : '<span>Tap any dot to see its combination and why it was removed.</span>';
         root.querySelectorAll('[data-tile]').forEach((e) => {
             const v = now?.set?.[e.dataset.tile], b = e.querySelector('b'), text = v ?? e.dataset.own;

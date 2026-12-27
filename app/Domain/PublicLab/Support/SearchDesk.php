@@ -10,6 +10,7 @@ use App\Domain\Strategy\Models\StrategyTestRun;
 use App\Domain\Strategy\Support\RuleEngine;
 use App\Domain\Strategy\Support\TestRunTrades;
 use App\Domain\StrategyCompiler\Blocks\OptionCatalog;
+use App\Domain\StrategyCompiler\Blocks\RuleChanges;
 use App\Domain\StrategyCompiler\Blocks\SearchSpace;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -148,6 +149,36 @@ final class SearchDesk
         return ['from' => $priced[0], 'to' => $to->toDateString(), 'list' => $priced, 'priced' => count($priced),
             'missed' => count(array_filter(array_keys($missed), fn ($d) => $d > $priced[0])),
             'exam' => $fresh >= $c['checks']['exam_days'] ? ['from' => $from->toDateString(), 'to' => $end->toDateString()] : null, 'exam_used' => $used];
+    }
+
+    /**
+     * The rules of this strategy that sat a final exam and failed it: a later search must not bring them back.
+     *
+     * @return list<array{ir: array<string, mixed>, search: int, net: float, base: float, version: int, from: string, to: string}>
+     */
+    public static function failed(LabRuleDraft $draft, ?int $beforeSearch = null): array
+    {
+        $out = [];
+        $rows = StrategySearch::with('version')->whereHas('version', fn ($q) => $q->where('strategy_id', $draft->version->strategy_id))->whereNotNull('exam_from')
+            ->where('market', $draft->ir['market'] ?? '')->when($beforeSearch, fn ($q) => $q->where('id', '<', $beforeSearch))->orderBy('id')->get();
+        foreach ($rows as $s) {
+            foreach ($s->result['exam']['tries'] ?? [] as [$i, $net, $ok]) {
+                if (! $ok) {
+                    $out[] = ['ir' => SearchSpace::rule($s->plan['ir'], $s->plan['settings'], array_column($s->result['tests'][$i]['c'], 1, 0)), 'search' => $s->id, 'net' => $net,
+                        'base' => $s->result['exam']['base'], 'version' => $s->version->version_number, 'from' => $s->exam_from->toDateString(), 'to' => $s->exam_to->toDateString()];
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /** The exam this very rule failed, or null. @param array<string, mixed>|null $ir another rule of the strategy */
+    public static function failedExam(LabRuleDraft $draft, ?array $ir = null, ?int $beforeSearch = null): ?array
+    {
+        $ir ??= $draft->ir;
+
+        return collect(self::failed($draft, $beforeSearch))->first(fn ($f) => app(RuleChanges::class)->between($f['ir'], $ir) === []);
     }
 
     /** The searches that led to this version: v3, 344 tests, v5. */

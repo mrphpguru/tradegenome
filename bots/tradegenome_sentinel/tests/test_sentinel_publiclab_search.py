@@ -130,6 +130,15 @@ def test_a_second_search_must_win_clearly_and_its_exam_is_ahead():
     assert search.Search(plan(on, exam=None), pricer(little), MOVES).go()["winner"] is not None  # a first search takes any gain
 
 
+def test_a_combination_that_failed_the_exam_cannot_win_a_later_search():
+    r = search.Search(plan(THREE), pricer(lambda v, i, h: hill(v, i, h) - (400 if h else 0)), MOVES).go()
+    lost = [search.apply(plan(THREE)["ir"], [o for k, v in r["tests"][i]["c"] for o in next(s for s in THREE if s["id"] == k)["values"][v]["ops"]]) for i, _, ok in r["exam"]["tries"] if not ok]
+    assert len(lost) == 3
+    again = search.Search(plan(THREE, exam=None, further=True, failed=[{**x, "name": "saved under another name"} for x in lost]), pricer(hill), MOVES).go()
+    assert sum(t["w"] == "failed" for t in again["tests"]) == 3 and again["tests"][again["winner"]]["w"] == ""
+    assert again["tests"][again["winner"]]["c"] not in [r["tests"][i]["c"] for i, _, _ in r["exam"]["tries"]]
+
+
 def test_only_chosen_values_are_tried_and_refused_pairs_are_left_out():
     some = [setting("a", 8, 7, [2, 3, 4]), setting("b", 7, 0, [3, 4, 5]), setting("c", 4, 1, [])]
     r = search.Search(plan(some, clashes=[["a", 3, "b", 4]]), pricer(hill), MOVES).go()

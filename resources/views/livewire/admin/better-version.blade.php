@@ -134,6 +134,7 @@
                 </div>
                 <div><h2>How they went out</h2>@include('livewire.admin.partials.search-checks', ['from' => 0, 'press' => true])</div>
             @else
+                @if ($failed)<p class="tg-find-note bad" role="alert">These same settings already sat the final exam and did not pass. On {{ \App\Domain\PublicLab\Support\SearchReport::range($failed['from'], $failed['to']) }} they made {{ $inr($failed['net']) }}, version {{ $failed['version'] }} made {{ $inr($failed['base']) }}. So it is not shown to be better than version {{ $failed['version'] }}.</p>@endif
                 <div class="tg-find-win">
                     <span></span><span class="h">version {{ $n }}</span><span class="h">version {{ $next }}</span>
                     <span>Profit after costs</span><span class="o">{{ $inr($r['base']['net']) }}</span><span class="x {{ $tone($best['n']) }}">{{ $inr($best['n']) }}</span>
@@ -178,9 +179,10 @@
         </section>
         @if ($end)
             <section wire:key="exam-{{ $search->id }}-{{ $next }}">
-                <h2>{{ $examined ? 'It also earned on days it had never seen' : 'Version '.$next.' still has its exam ahead' }}</h2>
+                <h2>{{ $examined ? 'It also earned on days it had never seen' : ($failed ? 'Version '.$next.' did not pass its exam' : 'Version '.$next.' still has its exam ahead') }}</h2>
                 <p class="s">@if ($r['big'] !== null)On the learning days it made <span class="n">{{ $inr($r['calm']) }}</span> on calm days and <span class="n">{{ $inr($r['big']) }}</span> on big-move days.@endif
                     @if ($examined) In the exam it made <span class="n">{{ $inr(collect($r['exam']['tries'])->firstWhere(0, $r['winner'])[1]) }}</span>, version {{ $n }} <span class="n">{{ $inr($r['exam']['base']) }}</span>.
+                    @elseif ($failed) The hidden days were its test, and version {{ $failed['version'] }} did better on them.
                     @else An exam seen once is no longer an exam, and the hidden days are used or too few. So version {{ $next }} trades on paper for 20 new trading days, about a month, before you trust it.@endif</p>
                 <div data-exam="{{ json_encode(['learn' => $r['learn'], 'exam' => $r['exam']['series'] ?? [], 'base' => 'version '.$n, 'win' => 'version '.$next, 'from' => $dates['learn'], 'to' => $examined ? $dates['exam'] : null]) }}" wire:ignore></div>
                 @php $months = array_merge(array_map(fn ($m) => [...$m, false], $r['months']), array_map(fn ($m) => [...$m, true], $r['exam']['months'] ?? [])); @endphp

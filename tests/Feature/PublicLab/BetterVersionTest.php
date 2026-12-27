@@ -143,6 +143,22 @@ class BetterVersionTest extends TestCase
         $this->assertSame([$second->id], StrategySearch::pluck('id')->all(), 'deleting a version takes its search along');
     }
 
+    public function test_settings_that_failed_the_exam_are_not_offered_again(): void
+    {
+        $d = $this->tested($this->version());
+        $this->page($d)->call('start');
+        $this->finish($first = StrategySearch::sole(), true, passed: false);
+        $this->page($d)->assertSee('Nothing survived')->set('again', true)->call('start');
+        $second = StrategySearch::latest('id')->first();
+        $k = $first->plan['settings'][0]['id'];
+        $this->assertSame([], app(RuleChanges::class)->between(SearchSpace::rule($d->ir, $first->plan['settings'], [$k => 2 === $first->plan['settings'][0]['at'] ? 3 : 2]), $second->plan['failed'][0]));
+        $this->finish($second, true, exam: false);  // a search made before this rule existed
+        $page = $this->page($d)->assertSee('already sat the final exam and did not pass')->assertSee('version 1 made −₹900');
+        $page->call('save');
+        Livewire::test(LabRequests::class, ['draftId' => LabRuleDraft::latest('id')->value('id')])->assertSee('Did not pass the final exam')->assertSee('+₹400');
+        Livewire::test(LabRequests::class, ['draftId' => $d->id])->assertDontSee('Did not pass the final exam');
+    }
+
     public function test_nothing_survived_is_an_answer_too(): void
     {
         $d = $this->tested($this->version());
@@ -212,7 +228,7 @@ class BetterVersionTest extends TestCase
     }
 
     /** What publiclab/search.py reports, made small: three tests, the last one wins or loses. */
-    private function finish(StrategySearch $s, bool $wins): void
+    private function finish(StrategySearch $s, bool $wins, bool $passed = true, bool $exam = true): void
     {
         $this->sentinel('start', $s);
         $k = $s->plan['settings'][0];
@@ -220,9 +236,9 @@ class BetterVersionTest extends TestCase
         $days = array_map(fn ($i) => CarbonImmutable::parse('2026-06-17')->addWeekdays($i)->toDateString(), range(0, 91));
         $try = fn ($i, $n, $f, $out, $w) => ['c' => [[$k['id'], $i]], 'r' => 1, 'n' => $n, 'f' => $f, 'k' => $out, 'w' => $w];
         File::put($f = StrategySearch::folder().'/x.json', json_encode(['base' => ['net' => -9000, 'fall' => 14000], 'own' => ['days' => 94, 'net' => -7600, 'fall' => 14000, 'left' => [['2026-06-17', 900], ['2026-07-02', 500]]], 'days' => ['from' => '2026-06-17', 'to' => '2026-10-23', 'used' => $days, 'without_price' => 3],
-            'tests' => [$try(0, -4000, 15000, 1, 'better'), $try(1, 2000, 9000, 2, 'near'), $try($at, 8200, 6100, $wins ? 9 : 2, $wins ? '' : 'near')], 'rounds' => [3, 0, 0], 'winner' => $wins ? 2 : null, 'best' => 2, 'flat' => [], 'mixed' => [],
+            'tests' => [$try(0, -4000, 15000, 1, 'better'), $try(1, 2000, 9000, 2, 'near'), $try($at, 8200, 6100, ! $wins ? 2 : ($passed ? 9 : 4), ! $wins ? 'near' : ($passed ? '' : 'exam'))], 'rounds' => [3, 0, 0], 'winner' => $wins && $passed ? 2 : null, 'best' => 2, 'flat' => [], 'mixed' => [],
             'lines' => [['id' => $k['id'], 'nets' => array_fill(0, count($k['values']), 100), 'zone' => [1, 3]]], 'months' => [['2026-06', 1200, 10], ['2026-07', -300, 23]], 'big' => 1500, 'calm' => 6700, 'learn' => [[-100, 200], [50, 60]],
-            'exam' => $wins ? ['from' => '2026-10-26', 'to' => '2026-12-24', 'days' => 42, 'base' => -900, 'tries' => [[2, 2100, true]], 'series' => [[-10, 40]], 'months' => [['2026-11', 900, 20]]] : null, 'exam_short' => false, 'seconds' => 90]));
+            'exam' => $wins && $exam ? ['from' => '2026-10-26', 'to' => '2026-12-24', 'days' => 42, 'base' => -900, 'tries' => [[2, $passed ? 2100 : 400, $passed]], 'series' => [[-10, 40]], 'months' => [['2026-11', 900, 20]]] : null, 'exam_short' => false, 'seconds' => 90]));
         $this->sentinel('finish', $s, $f);
     }
 }

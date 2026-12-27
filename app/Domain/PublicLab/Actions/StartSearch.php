@@ -59,6 +59,6 @@ final class StartSearch
         return ['name' => $draft->ir['name'] ?? '', 'market' => $draft->ir['market'], 'ir' => RuleChanges::normal($draft->ir),
             'settings' => array_map(fn ($s) => $s + ['chosen' => $chosen[$s['id']]], $d['space']), 'clashes' => $this->space->clashes($draft->ir, $d['space'], $chosen),
             'rounds' => $c['rounds'], 'checks' => $c['checks'], 'learn' => ['from' => $d['days']['from'], 'to' => $d['days']['to']],
-            'exam' => $d['days']['exam'], 'further' => $d['further'], 'used' => $d['used']];
+            'exam' => $d['days']['exam'], 'further' => $d['further'], 'used' => $d['used'], 'failed' => array_column(SearchDesk::failed($draft), 'ir')];
     }
 }

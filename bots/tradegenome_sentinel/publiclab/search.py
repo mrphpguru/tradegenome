@@ -78,6 +78,21 @@ def key_of(ir: dict) -> str:
     return json.dumps(ir, sort_keys=True)
 
 
+def same_key(ir: dict) -> str:
+    """A rule's key without what does not trade (names, the order of its money exits, 34 against 34.0): is it the same rule?"""
+    def plain(v):
+        if isinstance(v, dict):
+            return {k: plain(x) for k, x in v.items() if k not in ("name", "key", "source", "market", "template", "ir_version", "vocabulary_version")}
+        if isinstance(v, list):
+            return [plain(x) for x in v]
+        return float(v) if isinstance(v, int) and not isinstance(v, bool) else v
+    out = plain(ir)
+    pos = out.get("position") or {}
+    if pos.get("exits"):
+        pos["exits"] = sorted(pos["exits"], key=lambda x: str(x.get("kind")))
+    return key_of(out)
+
+
 # ---- the money of many rules, day by day
 
 class Prices:
@@ -168,6 +183,7 @@ class Search:
         self.tell, self.stopped = tell or (lambda **k: None), stopped or (lambda: False)
         self.sets = {s["id"]: s for s in plan["settings"]}
         self.ids = [s["id"] for s in plan["settings"] if s["chosen"]]
+        self.failed = {same_key(ir) for ir in plan.get("failed") or []}  # rules that sat the exam before and failed
         self.tests: list[dict] = []  # {"c": {setting: place of its value}, "r": round, "days": {day: net}}
         self.seen: dict[str, int] = {}
         self.clash = {(a, x, b, y) for a, x, b, y in plan.get("clashes") or []} | {(b, y, a, x) for a, x, b, y in plan.get("clashes") or []}
@@ -286,6 +302,8 @@ class Search:
                 return 3, "big"
             if t["net"] - on <= 0:
                 return 3, "calm"
+        if self.failed and same_key(self.rule(t["c"])) in self.failed:
+            return 3, "failed"
         return 4, ""
 
     def order(self, idx) -> list[int]:

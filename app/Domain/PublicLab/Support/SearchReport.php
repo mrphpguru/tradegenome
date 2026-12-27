@@ -6,6 +6,7 @@ use App\Domain\PublicLab\Models\LabRuleDraft;
 use App\Domain\Strategy\Enums\SearchStatus;
 use App\Domain\Strategy\Models\StrategySearch;
 use App\Domain\Strategy\Support\VersionComparison;
+use App\Domain\StrategyCompiler\Blocks\SearchSpace;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
@@ -47,9 +48,10 @@ final class SearchReport
         $alive = array_map(fn ($k) => count(array_filter($r['tests'], fn ($t) => $t['k'] > $k)), range(0, 4));
         $examined = $r['exam'] !== null;
         $names = fn (array $ids) => array_map(fn ($k) => lcfirst($sets[$k]['long']), $ids);
-        $tests = array_map(fn ($t) => ['f' => $t['f'], 'n' => $t['n'], 'k' => $t['k'], 'c' => $combo($t['c']), 'w' => self::why($t, $r, $base, $next)], $r['tests']);
+        $tests = array_map(fn ($t) => ['f' => $t['f'], 'n' => $t['n'], 'k' => $t['k'], 'o' => $t['w'] !== 'failed' && $t['k'] < 5 ? $t['k'] : 0, 'c' => $combo($t['c']), 'w' => self::why($t, $r, $base, $next)], $r['tests']);
 
         return ['r' => $r, 'end' => $end, 'next' => $next, 'best' => $best, 'changes' => $combo($best['c']), 'alive' => $alive, 'examined' => $examined,
+            'failed' => $end && ! $examined ? SearchDesk::failedExam($draft, SearchSpace::rule($s->plan['ir'], $s->plan['settings'], $s->winner()), $s->id) : null,
             'own' => $r['own'] ?? null, 'saved' => $s->savedVersion ? LabRuleDraft::where('strategy_version_id', $s->saved_version_id)->whereNull('archived_at')->value('id') : null,
             'levels' => $examined ? 4 : ($end ? 3 : 4), 'tried' => count($tests), 'flat' => $names($r['flat']),
             'lanes' => array_map(fn ($l) => $l + ['long' => $sets[$l['id']]['long'], 'now' => $sets[$l['id']]['now'], 'labels' => array_column($sets[$l['id']]['values'], 'label'),
@@ -105,6 +107,7 @@ final class SearchReport
             'months' => 'It did not earn in most months.',
             'big' => 'It loses on big-move days.',
             'calm' => 'It loses on calm days.',
+            'failed' => 'The same settings already sat the final exam and did not pass.',
             'exam' => 'It failed the final exam.',
             'later' => 'It passed three checks, but only the best three take the exam.',
             'also' => "It passed too, but version {$next} ranks higher.",
@@ -120,7 +123,7 @@ final class SearchReport
         return Str::ucfirst(implode(', ', array_map(fn ($x) => lcfirst($names[$x[0]]).' '.$x[1], $c)));
     }
 
-    private static function range(string $from, string $to): string
+    public static function range(string $from, string $to): string
     {
         return VersionComparison::day($from, substr($from, 0, 4) === substr($to, 0, 4) ? 'j M' : 'j M Y').' to '.VersionComparison::day($to, 'j M Y');
     }

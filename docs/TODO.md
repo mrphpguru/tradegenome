@@ -1499,3 +1499,8 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Search 1 (from version 3) used the exam: version 3 made +₹9,448 on the exam days, try 277 made +₹6,019 and failed, so there was no winner.
   - Search 2 ("further", no exam) saved the same combination as version 5. Version 5 has never passed an exam, and its settings lost to version 3 on the hidden days.
   - Flag for the search design: a "search further" without an exam can save a combination that already failed the exam.
+- 2026-12-27 11:45 IST (rule drafts thread) Owner asked why version 5 of the NIFTY straddle lost on 18 June ("put did not move") and wants the search and the loss analysis on a higher level.
+  - [x] The put moved (148.60, 119.20, 149.35); call stopped, market turned, put back to cost. Same story in 17 of 75 trades: -21,082 of the 41,424 lost.
+  - [x] FIXED: "search further" saved a combination that had not passed the exam before (version 5 = try 277 of search 1: +6,019 against version 3's +9,448). Such rules now travel as `failed` and cannot win; both pages say it.
+  - [ ] June option prices are 5 minutes apart (17 to 22 June, thin to 6 July): a leg opens at a price up to 10 minutes old (`history.STALE_MS`). Study on version 5: entry at the first price AFTER the signal changes the total little (14,718 to 14,887) but single trades a lot (12 Oct: -2,510 to +961). Proposal: leave such days out of tests and add "the same trade one minute later" as a check of the search. Waits for the owner.
+  - [ ] 20% leg stops close at 25% on average (once-a-minute prices): 18,431 beyond the stop level over 70 stops.

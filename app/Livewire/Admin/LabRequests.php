@@ -436,6 +436,7 @@ class LabRequests extends Component
             'paperGoal' => LiveGate::get()['min_paper_trades'],
             'numbers' => $own ? RuleDraftList::result($own, $draft->ir) : null,
             'canBacktest' => $version && ! $own && ! $busy && isset(QueueTestRun::MARKETS[$market]),
+            'examFailed' => $version ? SearchDesk::failedExam($draft) : null,
             'better' => match (true) {
                 ! $version || $draft->archived_at !== null => null,
                 (bool) ($found = SearchDesk::latest($draft))?->status->isOpen() => 'Search running',
