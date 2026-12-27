@@ -655,6 +655,16 @@ class AutoTradeControlPanelTest extends TestCase
         $this->changes->request($this->user->id, RuleCatalog::SCOPE_ACCOUNT, ['fo_nse_risk_per_trade_inr' => '400000']);
     }
 
+    public function test_the_page_names_the_limits_still_missing(): void
+    {
+        $this->changes->request($this->user->id, RuleCatalog::SCOPE_ACCOUNT, ['fo_nse' => 'on', 'fo_nse_day_loss_inr' => '2500']);  // his own save, 27 Dec 2026
+        $this->actingAs($this->user);
+        Livewire::test(AutoTradePanel::class)->call('show', 'limits')->assertSee('No real order can go out on NSE yet')
+            ->assertSee('Still to fill in: Loss of one trade, max · Planned loss of all open trades, max · Open trades, max · Lots a leg, max · Safety stop at the exchange.');
+        $all = collect(RuleCatalog::account())->filter(fn ($d) => isset($d['zero']) && $d['group'] === 'NSE')->map(fn () => '1')->all();
+        $this->assertSame([], RuleCatalog::missing('NSE', [], $all));
+    }
+
     public function test_a_builder_rule_goes_to_one_click_on_this_page_after_its_paper_trades(): void
     {
         $this->app->useStoragePath($tmp = sys_get_temp_dir().'/tg-at-'.uniqid());

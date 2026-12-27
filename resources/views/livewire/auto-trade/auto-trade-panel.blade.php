@@ -310,6 +310,10 @@
             <p class="mt-1 text-sm text-slate-500">Every limit is yours to set. The grey safety ceiling is built into the code and only stops a typing mistake or a bug. A strategy's own risk can never be above your limit.</p>
             @foreach ($groups($accountDefs) as $group => $defs)
                 <h3 class="mt-6 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{{ $group }}</h3>
+                @php
+                    $missing = RuleCatalog::missing($group, $acc, $pending->where('scope', RuleCatalog::SCOPE_ACCOUNT)->mapWithKeys(fn ($c) => [$c->key => $c->new_value])->all());
+                @endphp
+                @if ($missing !== [])<p class="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900" role="note">No real order can go out on {{ $group }} yet, even when Real orders is On. Still to fill in: {{ implode(' · ', $missing) }}.</p>@endif
                 @if (isset(RuleCatalog::GROUP_NOTES[$group]))<p class="mt-1 text-sm text-slate-500">{{ RuleCatalog::GROUP_NOTES[$group] }}</p>@endif
                 @foreach ($defs as $key => $def)
                     <div class="mt-3 grid gap-2 border-t border-slate-100 pt-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center" wire:key="acc-{{ $key }}">

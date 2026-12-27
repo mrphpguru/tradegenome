@@ -5,7 +5,7 @@ their own rule"): Laravel page `/admin/auto-trade`, see §11. **Execution is bui
 
 **NSE and MCX (owner, 27 Dec 2026: "We have settings page for auto trade That must be used to controle everything's"):** this
 page is the only control for them too. Limits & changes: the broker, then NSE and MCX **each with its own** switch, loss per trade / day /
-all open, open trades, lots, safety stop (owner, 27 Dec: "Nsc and mcx seperatly") (`RuleCatalog::indiaRows`, 0 = not set = no real order). Strategies › Your builder
+all open, open trades, lots, safety stop (owner, 27 Dec: "Nsc and mcx seperatly") (`RuleCatalog::indiaRows`, 0 = not set = no real order, and each section names what is still missing). Strategies › Your builder
 rules: Off / One-click per rule version (`BuilderRuleCatalog`), open after `live_gate.min_paper_trades`. Same password, same
 wait for riskier changes, same history, same Stop. Sentinel reads it through `broker/rules.owned()`; page not readable = off.
 

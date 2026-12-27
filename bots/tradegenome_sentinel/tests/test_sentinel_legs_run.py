@@ -204,6 +204,14 @@ def test_the_brokers_lot_must_be_ours_and_the_unit_known(tmp_path, monkeypatch):
     assert rules.load()["brokers"]["kotak"]["quantity"]["mcx"] is None
 
 
+def test_real_orders_on_with_only_the_day_limit_set_sends_nothing(tmp_path, monkeypatch):
+    d = Day(tmp_path, monkeypatch, one_click=True)  # exactly what the owner saved on 27 Dec 2026
+    d.cfg = rules.owned(rules.load(), {"account": {"master": "dry", "fo_broker": "kotak", "fo_nse": "on", "fo_nse_day_loss_inr": "2500"}, "builder_rules": d.cfg["builder_rules"]})
+    d.cfg["entry"] = {**d.cfg["entry"], "max_spread_pct": 5}
+    got = next(r for r in d.to(9, 21) if r["real"])
+    assert got["outcome"] == "skip" and "your ₹ limit is not set" in got["why"] and d.b.sent == []
+
+
 def test_the_auto_trade_page_is_the_only_control(tmp_path, monkeypatch):
     off = rules.owned(rules.load(), None)  # the page cannot be read
     assert off["master"] == "off" and not any(off["real_orders"].values()) and not rules.one_click(off, 7, "nifty")

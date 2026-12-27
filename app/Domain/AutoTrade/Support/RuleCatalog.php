@@ -162,6 +162,25 @@ final class RuleCatalog
         return $rows;
     }
 
+    /**
+     * The limits of one exchange group (NSE, MCX) still at 0, by their label; a waiting change counts as set.
+     *
+     * @param  array<string, mixed>  $account  the values in force
+     * @param  array<string, mixed>  $waiting  key => value of the waiting account changes
+     * @return list<string>
+     */
+    public static function missing(string $group, array $account, array $waiting = []): array
+    {
+        $out = [];
+        foreach (self::account() as $key => $def) {
+            if ($def['group'] === $group && isset($def['zero']) && self::same($def, $waiting[$key] ?? $account[$key] ?? '0', '0')) {
+                $out[] = $def['label'];
+            }
+        }
+
+        return $out;
+    }
+
     private static function liveOrders(): array
     {
         static $doc = null;
