@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from bots.tradegenome_sentinel.options import catalog, position
-from bots.tradegenome_sentinel.tests.test_sentinel_options_position import Fake, chart_trade, ms
+from bots.tradegenome_sentinel.tests.test_sentinel_options_position import Fake, chart_trade, ms, straddle
 
 
 def straddle(lots=1, **extra):
@@ -164,3 +164,35 @@ def test_a_thinned_path_keeps_the_worst_the_best_and_every_change():
     ms = [r["ms"] // 60_000 for r in got["path"]]
     assert {0, 1501, 2222, 3000, 3001, 4998, 4999} <= set(ms) and ms == sorted(ms) and len(ms) <= position.PATH_ROWS + 10 and got["path_step_min"] == 10
     assert position.thin({"path": path[:1600]})["path"] == path[:1600], "a day of prices is left as it is"
+
+
+def test_a_very_wide_quote_is_no_price():
+    """T40 27 Dec 2026: Mon 17 Aug 09:00 the 265 put stood at 1.15 / 29.90 (last 12.75), a minute later at 12.10 / 12.15; the test
+    had closed a trade at 29.90."""
+    from bots.tradegenome_sentinel.options import pricing
+    q = lambda b, a, last=None: {"bid": b, "ask": a, "ltp": last}  # noqa: E731
+    fill = lambda x, sell=False, u="mcx_natgas": pricing.test_fill(x, sell, u)  # noqa: E731
+    assert fill(q(1.15, 29.9, 12.75)) == fill(q(1.25, 18.6, 4.6)) == fill(q(1.15, 29.9, 12.75), True) == (None, "wide")
+    assert fill(q(None, 29.9, 12.75)) == (None, "wide") and fill(q(None, 0.1, 0.05)) == (0.1, "ask"), "one side only: against the last price"
+    for ok in (q(12.1, 12.15, 12.15), q(0.05, 0.1), q(0.15, 0.55), q(3.2, 4.8, 0.05), q(3.15, 4.2)):  # real quotes of the owner's ₹4 strikes
+        assert fill(ok)[1] == "ask", ok
+    assert fill(q(100, 104, 90), u="nifty") == (104.0, "ask") and fill(q(40, 90, 60), u="nifty") == (None, "wide")
+
+
+def test_a_stop_and_the_day_before_expiry_wait_for_a_real_price():
+    src, bad = Fake(lambda t: 26000.0), ms(9, 31)
+    first = src.snapshot
+
+    def snapshot(at, expiry):
+        s = first(at, expiry)
+        if s is not None and at == bad:
+            for k in s.chain:
+                s.chain[k] = {kind: {**(v or {}), "bid": 1.0, "ask": 900.0} for kind, v in s.chain[k].items()}
+        return s
+    src.snapshot = snapshot
+    rule = {"stop": {"unit": "pct", "value": 25}, "then": "to_cost"}
+    pos = straddle()
+    for lg in pos["legs"]:
+        lg["exit"] = rule
+    calm = position.run(pos, chart_trade(ms(9, 20), ms(15, 15)), src)
+    assert calm["opened"] and not any(lg.get("stopped") for lg in calm["legs"]) and max(lg["exit"] for lg in calm["legs"]) < 900

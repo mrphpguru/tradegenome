@@ -89,6 +89,8 @@ Use these, never a copy (SC-1 R19):
   that closes it early frees the next start), and a trade still open
   when the data ends is no result. Its Story draws one price every few minutes (`position.thin`; every price was still checked, and each order's charges are worked out once per trade)
   and names its days. MCX has monthly expiries only: `OptionCatalog::expiryDays` decides what the page offers. Backtest only: paper reads the last 3 days, so `ChangeStrategyStage` refuses it for now, and so does `StartSearch`.
+  A quote too wide to be a price opens and closes nothing, in a test, on paper and in the every-second check (`pricing.wide`,
+  `option_rules.json › fills › wide_quote`, 27 Dec 2026: MCX's first second at 09:00); the next stored quote decides.
   Legs over chart trades: `options/position.py` (fills, position exits, expiry, charges in ₹). Builder preview and
   Test now price option rules in rupees (no verdict for legs yet: the R bench / R paper skip them via coverage()).
 - Builder: "What you trade" (partial `builder-position`), cockpit `BuilderPayoff` + `resources/js/builder-payoff.js`

@@ -98,11 +98,23 @@ def _fills() -> dict:
     return json.loads(RULES.read_text(encoding="utf-8"))["fills"]
 
 
+def wide(q: dict, underlying: str = "default") -> bool:
+    """A quote too wide to be a price (option_rules.json › fills › wide_quote): the first seconds of a market, a far strike
+    nobody quotes. With one side only, that side is compared with the last price."""
+    w = _fills()["wide_quote"]
+    b, a, last = q.get("bid") or 0, q.get("ask") or 0, q.get("ltp") or 0
+    lo, hi = (b, a) if b > 0 and a > 0 else sorted((b or a, last)) if (b > 0 or a > 0) and last > 0 else (0, 0)
+    return hi - lo > max(w["min_points"].get(underlying, w["min_points"]["default"]), w["pct_of_mid"] / 100 * (lo + hi) / 2)
+
+
 def test_fill(q: dict | None, sell: bool, underlying: str = "default") -> tuple[float | None, str]:
     """A test / replay fill (option_rules.json › fills): sell at the bid, buy at the ask when the stored quote has them;
-    else the last price moved against us by slip_points; no price → (None, 'none'), never a made-up premium."""
+    else the last price moved against us by slip_points; no price → (None, 'none'), never a made-up premium. A quote too
+    wide to be a price → (None, 'wide'): the caller waits for the next one."""
     if not q:
         return None, "none"
+    if wide(q, underlying):
+        return None, "wide"
     side = q.get("bid") if sell else q.get("ask")
     if side and side > 0:
         return float(side), "bid" if sell else "ask"
