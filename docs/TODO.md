@@ -1606,3 +1606,11 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Tests: Python 576 pass (options, rules, story, lab), PHP 97 pass (builder, story, lab, versions), browser journey 50 checks at 360, 390, 1366, 2560, dark and light. The real 18 June trade of version 5 plays to -2,383, as its backtest says.
   - Deploy: pull, npm build, view:clear, config:cache, restart `sentinel@builder` and `sentinel@public-lab` only. No migration or route. Story version 5 to 6, so old stories are made again when opened.
   - [ ] Check an MCX option trade by eye; rows (price, stop, money) for a trade without option legs; mockup 130's one-trade view opens this page.
+- 2026-12-27 (T40 deploy thread) daef2d64 deployed (multi-leg Story, mockup 131; story version 6). Restarted builder and public-lab only.
+  - NIFTY v64 and MCX v33 trades are the same on old and new code; broker/ and try_order are untouched.
+  - Live, 18 Jun Story (v69, run 74), both links: "18 Jun 2026, 09:40 IST", rows Call / Put / Your money, the last step ends on −₹2,383. Play, candle on and back work; no sideways scroll at 390 or 1366.
+  - Opening times: T40 1.2 s then 2.9 s; mobile 0.5 s then 0.3 s.
+  - Looks off:
+    - On 15M, one candle on from 09:50 stayed at 09:50.
+    - On MCX, one candle back from 09:20 went to 09:15, not 09:17.
+  - MCX v33 10 Sep Story: call 271 → 593.40 (−₹3,224), put +₹1,136, closed at 18:04 by the ₹2,000 loss limit at −₹2,088 (−₹2,192 after charges).
