@@ -61,7 +61,7 @@ class BuilderTradeStory extends Component
             if ($got === null) {
                 $this->fail('Sentinel can\'t be reached right now. Try again in a minute.');
             } elseif (isset($got['story'])) {
-                $this->show($got['story']);
+                ($got['story']['ok'] ?? false) ? $this->show($got['story']) : $this->fail((string) ($got['story']['why'] ?? 'No answer.'));
             } else {
                 $this->job = $got['job'];
                 $this->asked = microtime(true);

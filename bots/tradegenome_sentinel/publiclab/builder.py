@@ -116,10 +116,11 @@ def preview_legs(ir: dict, rows: list[dict], minutes: dict, mk: str, chain=None)
            "examples": []}
     if not priced:
         return out
+    listed = getattr(chain, "expiries", None)
     done = [x for x in priced if x["position"].get("status") in ("win", "loss")]
     keys = sorted(minutes)
     for x in pick([{**x, "status": x["position"]["status"]} for x in done]) if done else priced[-1:]:
-        st = ir_eval.story(ir, minutes, int(x["conf_ms"]), kind="builder", key=ir.get("key", ""))
+        st = ir_eval.story(ir, minutes, int(x["conf_ms"]), kind="builder", key=ir.get("key", ""), expiries=listed)
         if st is None:
             continue
         frm = int(st["frame"]["from_ms"]) - LEAD_MS
@@ -191,24 +192,31 @@ def story(version: int, conf_ms: int, market: str | None = None, now_ms: int | N
     lo = conf_ms - (ir_eval.warm_days(ir) + 2) * DAY_MS
     clock = time.perf_counter()
     took = {"minutes_s": 0.0, "story_s": 0.0, "contract_s": 0.0}  # speed rule: measure before changing (T40 cold open 12.8 s)
-    minutes = (minutes_of or bench.load_minutes)(mk, lo, min(conf_ms + 4 * DAY_MS, now_ms))  # most trades end inside this
+    hi = min(conf_ms + (STORY_MAX_DAYS if ir_eval.held_position(ir) else 4) * DAY_MS, now_ms)  # most trades end inside 4 days; a held one is read once, to its end
+    minutes = (minutes_of or bench.load_minutes)(mk, lo, hi)
     took["minutes_s"] += time.perf_counter() - clock
     if not minutes:
         return {"ok": False, "why": f"No {mk} candles stored around that trade."}
-    price = None
+    price = expiries = None
     if (ir.get("position") or {}).get("instrument") == "options":
         from bots.tradegenome_sentinel.options import position
 
         def price(x, ir=ir):
             ch = position.chain_for(ir)
             try:
-                return position.run(ir.get("position") or {}, x, ch, path=True)
+                return position.thin(position.run(ir.get("position") or {}, x, ch, path=True))
             finally:
                 ch.conn.close()
-    hi = min(conf_ms + 4 * DAY_MS, now_ms)
+
+        def expiries(day, ir=ir):
+            ch = position.chain_for(ir)
+            try:
+                return ch.expiries(day)
+            finally:
+                ch.conn.close()
     while True:  # a trade held past the read (over a weekend, days on end): read on to its exit
         clock = time.perf_counter()
-        st = ir_eval.story(ir, minutes, int(conf_ms), kind="builder", key=f"v{version}|{conf_ms}", price=price, words=words)
+        st = ir_eval.story(ir, minutes, int(conf_ms), kind="builder", key=f"v{version}|{conf_ms}", price=price, words=words, expiries=expiries)
         took["story_s"] += time.perf_counter() - clock
         if st is None:
             return {"ok": False, "why": "No trade of this rule has its signal candle there."}

@@ -3,6 +3,7 @@
 @php
     $limits = $ir['day_limits'] ?? [];
     $hasOptions = (bool) $optionsUnderlying;
+    $expiryDays = \App\Domain\StrategyCompiler\Blocks\OptionCatalog::expiryDays($ir['market'] ?? null);  // MCX: monthly only
     $crypto = \App\Livewire\Admin\StrategyBuilder::isCrypto($ir);
 @endphp
 <section class="tg-st-card" aria-labelledby="st3">
@@ -50,10 +51,10 @@
         <div class="tg-st-row">
             <button type="button" class="tg-st-sw" role="switch" aria-checked="{{ isset($limits['skip_expiry']) ? 'true' : 'false' }}" wire:click="toggleGuard('skip_expiry')" aria-label="Skip expiry day"></button>
             <span class="t">It is the
-                @if (isset($limits['skip_expiry']))
+                @if (isset($limits['skip_expiry']) && count($expiryDays) > 1)
                     <label class="sr-only" for="st-exp">Which expiry</label>
                     <select id="st-exp" class="tg-st-pill" wire:model.live="ir.day_limits.skip_expiry"><option value="week">weekly</option><option value="month">monthly</option></select>
-                @else weekly @endif
+                @else {{ $expiryDays[0] === 'week' ? 'weekly' : 'monthly' }} @endif
                 expiry day</span>
         </div>
     @endif

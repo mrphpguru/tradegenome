@@ -211,7 +211,7 @@
                         @if ($k > 0)<b class="and">and</b>@endif
                         @foreach ($SB::sentence($def, true) as $part)
                             @if (isset($part['param']))
-                                @include('livewire.admin.partials.builder-pill', ['path' => "ir.ways.$oi.all.$k.params.".$part['param'], 'spec' => $def['params'][$part['param']], 'only' => null, 'tfWords' => $vocabularyAll['timeframe_words']])
+                                @include('livewire.admin.partials.builder-pill', ['path' => "ir.ways.$oi.all.$k.params.".$part['param'], 'spec' => $def['params'][$part['param']], 'only' => $part['param'] === 'expiry' ? \App\Domain\StrategyCompiler\Blocks\OptionCatalog::expiryDays($ir['market'] ?? null) : null, 'tfWords' => $vocabularyAll['timeframe_words']])
                             @else
                                 <span>{{ $part['text'] }}</span>
                             @endif
@@ -266,7 +266,7 @@
                             @if ($k > 0)<b class="and">and</b>@endif
                             @foreach ($SB::sentence($def) as $part)
                                 @if (isset($part['param']))
-                                    @include('livewire.admin.partials.builder-pill', ['path' => "ir.ways.$w.all.$k.params.".$part['param'], 'spec' => $def['params'][$part['param']], 'only' => null])
+                                    @include('livewire.admin.partials.builder-pill', ['path' => "ir.ways.$w.all.$k.params.".$part['param'], 'spec' => $def['params'][$part['param']], 'only' => $part['param'] === 'expiry' ? \App\Domain\StrategyCompiler\Blocks\OptionCatalog::expiryDays($ir['market'] ?? null) : null])
                                 @else
                                     <span>{{ $part['text'] }}</span>
                                 @endif

@@ -122,6 +122,16 @@ check(!(await page.locator("#play-rows .tg-play-row").count()) && (await now()).
 await page.click("#pb-next"); await page.click("#pb-play"); await page.waitForTimeout(400); await page.click("#pb-play");
 check((await page.locator("#storypanel").innerText()).toLowerCase().includes("the story"), "and its step list as before");
 await wide("plain"); await shot("plain");
+await open("held"); const H = stories.held.result.story.play; // held for two weeks: it opens, says its days and ends on the test's result
+check((await now()).includes("14 Dec") && /A long trade: the legs are shown about every \d+ minutes/.test(await page.locator("#play-key").innerText()), "a trade held over weeks opens and says how it is drawn");
+await shot("held-start");
+await page.locator("#play-steps button").last().click();
+check((await now()).includes("28 Dec") && inr(await page.locator("#prmv").innerText()) === Math.round(H.net), "it ends the day before expiry on the test's own result");
+await page.click("#pb-all"); await wide("held"); await shot("held-end"); await page.click("#pb-all");
+const t0 = Date.now(); for (let k = 0; k < 10; k++) await page.click("#pb-back"); check(Date.now() - t0 < 4000, `ten candles back in ${Date.now() - t0} ms`);
+await page.goto(`${base}/admin/system/strategy-builder/story/${v}/${stories.gone.conf_ms}?market=nifty&run=${run}`);
+await page.waitForFunction(() => document.querySelector("#play-now").innerText.includes("No trade of this rule"));
+check(!(await page.locator("body").innerText()).includes("Making this trade"), "a story that can't be made says why and stops waiting");
 if (stories.real) {
     await open("real"); const R = stories.real.result.story.play;
     await walk("real trade");

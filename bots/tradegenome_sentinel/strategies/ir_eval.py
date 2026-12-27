@@ -2236,23 +2236,29 @@ def _tf_name(tfm: int) -> str:
     return f"{tfm // 60}H" if tfm >= 60 and tfm % 60 == 0 else f"{tfm}M"
 
 
-def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str = "", price=None, words: dict | None = None) -> dict | None:
+def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str = "", price=None, words: dict | None = None, expiries=None) -> dict | None:
     """The story of the trade whose signal candle closed at conf_ms: each setup step where it was decided, the order,
     the trade and the result, on the IR's signal timeframe (shape of the engines' story(), alerts/story_phases).
     price: for a rule with option legs, x -> its priced position (options/position.run on the stored chain); the story
     then tells the legs opened, any leg stopped, and the result in rupees after charges, not the chart's order.
     words: step id -> the builder's own plain sentence for that start (Laravel IrRenderer::plainStart, the one writer),
-    told in its step instead of the block's label."""
+    told in its step instead of the block's label.
+    expiries: as past_ir (a held position needs the chain's expiries to know its last day)."""
+    global _EXPIRIES
     if not minutes:
         return None
     f = {int(t): tuple(float(x) for x in v) for t, v in minutes.items()}
     tz = ZoneInfo(ir["tz"])
     c_day = datetime.fromtimestamp(conf_ms / 1000, tz).date()
-    for d in (c_day, c_day - timedelta(days=1), c_day + timedelta(days=1)):  # sessions cross midnight; a trading day starts the evening before
-        found = _story_day(ir, f, d, conf_ms)  # a session window may run past midnight: the trade can belong to the day before
-        if found is not None:
-            break
-    else:
+    found, prev_x, _EXPIRIES = None, _EXPIRIES, expiries
+    try:
+        for d in (c_day, c_day - timedelta(days=1), c_day + timedelta(days=1)):  # sessions cross midnight; a trading day starts the evening before
+            found = _story_day(ir, f, d, conf_ms)  # a session window may run past midnight: the trade can belong to the day before
+            if found is not None:
+                break
+    finally:
+        _EXPIRIES = prev_x
+    if found is None:
         return None
     D, x, done = found
     if x is None:
@@ -2831,8 +2837,13 @@ def _legs_story(out: dict, ir: dict, x: dict, p: dict, tfm: int, tz, f: dict) ->
     main = (u_.get("sizes") or [{}])[0] if u_ else {}
     out["head"] = f"{z.get('name') or und} · {name}" if fut_chart else f"{name} · {ir['name']}"
 
+    several = len({datetime.fromtimestamp(m / 1000, IST).date() for m in (x["entry_ms"], p.get("exit_ms") or x["entry_ms"])}) > 1
+
+    def clock(ms: int) -> str:  # a trade over more than one day names the day too
+        return (f"{datetime.fromtimestamp(ms / 1000, IST):%-d %b} " if several else "") + _hm(ms, IST)
+
     def when(ms: int) -> str:
-        return f"{_hm(ms, IST)} IST" if ir["tz"] == "Asia/Kolkata" else f"{_hm(ms, tz)} {city} ({_hm(ms, IST)} IST)"
+        return f"{clock(ms)} IST" if ir["tz"] == "Asia/Kolkata" else f"{_hm(ms, tz)} {city} ({_hm(ms, IST)} IST)"
 
     def rs(v: float, sign: bool = True) -> str:
         return (("−" if v < 0 else "+") if sign and round(v) else "") + f"₹{abs(v):,.0f}"
@@ -2911,14 +2922,15 @@ def _legs_story(out: dict, ir: dict, x: dict, p: dict, tfm: int, tz, f: dict) ->
         mins = max(round((t_out - t_in) / MIN), 1)
         mv = s_out - s_in
         worst = max(every, key=lambda lg: (lg["exit"] - lg["entry"]) * lg["qty"] * (1 if lg["side"] == "sell" else -1))  # the leg that cost most
-        moved = f"{idx} hardly moved in {mins} min" if abs(mv) < 1 else f"{idx} {'rose' if mv > 0 else 'fell'} {abs(mv):,.0f} pts in {mins} min"
+        took = f"{mins} min" if mins < 1440 else f"{round(mins / 1440)} day{'s' if mins >= 2160 else ''}"
+        moved = f"{idx} hardly moved in {took}" if abs(mv) < 1 else f"{idx} {'rose' if mv > 0 else 'fell'} {abs(mv):,.0f} pts in {took}"
         why = (f"{moved}; the {opt(worst)} went ₹{worst['entry']:g} → ₹{worst['exit']:g}"
                + (" (a sold option rising costs money)" if worst["side"] == "sell" and worst["exit"] > worst["entry"] else ""))
     out["steps"].append({"ms": t_out, "tf": _tf_name(tfm), "step": "Result",
                          "text": f"{ends.get(p['exit_kind'], p['exit_kind'])} at {when(t_out)}: {rs(p['gross_inr'])} on the legs, {rs(p['charges_inr'], False)} in charges, {rs(net)} in all ({p['status']})."
                          + (f" Why: {why}." if why else "")})
     if fut_chart:
-        out["head"] += f" · {datetime.fromtimestamp(t_in / 1000, IST):%a %-d %b %Y} · {_hm(t_in, IST)} to {_hm(t_out, IST)} IST · {rs(net)} after charges"
+        out["head"] += f" · {datetime.fromtimestamp(t_in / 1000, IST):%a %-d %b %Y} · {_hm(t_in, IST)} to {clock(t_out)} IST · {rs(net)} after charges"
     out["result"] = [{"label": "Result", "value": rs(net), "sub": f"after {rs(p['charges_inr'], False)} charges", "tone": 1 if net > 0 else -1 if net < 0 else 0},
                      {"label": "Ended by", "value": ends.get(p["exit_kind"], p["exit_kind"]), "sub": when(t_out), "tone": 0}]
     from bots.tradegenome_sentinel.options import position as _pos
@@ -2962,13 +2974,13 @@ def _legs_story(out: dict, ir: dict, x: dict, p: dict, tfm: int, tz, f: dict) ->
         j = next((i for i, r in enumerate(path) if r["gross_inr"] <= loss and r["ms"] > t_in), None)
         if j:
             a, b = path[j - 1], path[j]
-            note = (f"Crossed {rs(loss)} between {_hm(a['ms'], IST)} ({rs(a['net_inr'])}) and {_hm(b['ms'], IST)} ({rs(b['net_inr'])}): "
+            note = (f"Crossed {rs(loss)} between {clock(a['ms'])} ({rs(a['net_inr'])}) and {clock(b['ms'])} ({rs(b['net_inr'])}): "
                     f"prices stored every {round((b['ms'] - a['ms']) / MIN)} min, so the test closed at the next stored price. A live stop would fill near the cross.")
     elif p["exit_kind"].startswith(("profit_", "lock_")) and p.get("check_gap_min"):
         note = f"Prices stored every {p['check_gap_min']} min here: the test closed at the first stored price past the level."
     if not note and path:
         low = min(path, key=lambda r: r["net_inr"])
-        note = f"Lowest {rs(low['net_inr'])} at {_hm(low['ms'], IST)} IST."
+        note = f"Lowest {rs(low['net_inr'])} at {clock(low['ms'])} IST."
         if loss is not None:
             note += f" The loss limit {rs(loss)} was never reached; the trade ended by {ends.get(p['exit_kind'], p['exit_kind'])}."
     held = {lg["n"]: list(dict.fromkeys(f"{x['strike']:g}" for x in every if x["n"] == lg["n"] and x["kind"] != "FUT")) for lg in legs}
@@ -2977,12 +2989,12 @@ def _legs_story(out: dict, ir: dict, x: dict, p: dict, tfm: int, tz, f: dict) ->
     for r in path:
         sp = spot(r["ms"])
         close_all = sum(r["px"].get(lg["n"], 0) * lg["qty"] * (1 if lg["side"] == "sell" else -1) for lg in legs if lg["n"] in r["px"])
-        rows.append([_hm(r["ms"], IST) + (" start" if r["ms"] == t_in else ""), rs(r["net_inr"]), f"{sp:,.1f}" if sp else "—"]
+        rows.append([clock(r["ms"]) + (" start" if r["ms"] == t_in else ""), rs(r["net_inr"]), f"{sp:,.1f}" if sp else "—"]
                     + [f"{r['px'][lg['n']]:g}" if lg["n"] in r["px"] else "closed" for lg in legs]
                     + [f"pay {rs(close_all, False)}" if close_all >= 0 else f"get {rs(-close_all, False)}"])
-    out["charts"] = [{"kind": "pnl_path", "title": "Your money, minute by minute",
+    out["charts"] = [{"kind": "pnl_path", "title": "Your money, from start to end" if p.get("path_step_min") else "Your money, minute by minute",
                       "points": [[r["ms"], r["net_inr"]] for r in path], "guides": guides,
                       "close": {"ms": t_out, "v": net, "label": f"Closed {rs(net)}"},
-                      "note": note, "foot": f"A dot = a stored option price ({len(path)} here): your money after charges if you closed everything then, at the price "
+                      "note": note, "foot": (f"A long trade: one price about every {p['path_step_min']} minutes is shown, with the best and the worst moment. " if p.get("path_step_min") else "") + f"A dot = a stored option price ({len(path)} here): your money after charges if you closed everything then, at the price "
                                             "you would get (bid / ask). The first dot is the start: the spread and charges alone. Limits are checked before charges.",
                       "table": {"cols": cols, "rows": rows}}] + out.get("charts", [])

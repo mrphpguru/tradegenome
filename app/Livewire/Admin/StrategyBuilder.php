@@ -1106,7 +1106,7 @@ class StrategyBuilder extends Component
     /** A "Don't trade when" switch: on with its usual number, or off. */
     public function toggleGuard(string $key): void
     {
-        $on = ['max_losses' => 2, 'wait_after_stop_min' => 15, 'skip_expiry' => 'week'];
+        $on = ['max_losses' => 2, 'wait_after_stop_min' => 15, 'skip_expiry' => OptionCatalog::expiryDays($this->ir['market'] ?? null)[0]];
         if (! array_key_exists($key, $on)) {
             return;
         }
@@ -1797,6 +1797,9 @@ class StrategyBuilder extends Component
                 $p[$name] = ['lvl:prev_day'];  // every market has one; the person ticks the sessions they want
             }
         }
+        if (in_array($p['expiry'] ?? null, ['week', 'month'], true)) {
+            $p['expiry'] = OptionCatalog::expiryDays($this->ir['market'] ?? null)[0];  // MCX: monthly only
+        }
 
         return $p;
     }
@@ -1825,6 +1828,7 @@ class StrategyBuilder extends Component
         }
         $ir['max_trades_per_day'] = is_numeric($ir['max_trades_per_day'] ?? null) ? (int) $ir['max_trades_per_day'] : 1;
         $ir['days'] = array_values(array_intersect(self::DAYS, (array) ($ir['days'] ?? [])));
+        $expiryDays = OptionCatalog::expiryDays($ir['market'] ?? null);
         $day = [];
         foreach (['max_losses', 'max_consecutive_losses', 'wait_after_stop_min'] as $k) {
             $v = $ir['day_limits'][$k] ?? null;
@@ -1837,7 +1841,7 @@ class StrategyBuilder extends Component
             $day['after_losses'] = array_map(fn ($v) => is_numeric($v) ? (int) $v : $v, $after);
         }
         if (in_array($ir['day_limits']['skip_expiry'] ?? null, ['week', 'month'], true)) {
-            $day['skip_expiry'] = $ir['day_limits']['skip_expiry'];
+            $day['skip_expiry'] = in_array($ir['day_limits']['skip_expiry'], $expiryDays, true) ? $ir['day_limits']['skip_expiry'] : $expiryDays[0];
         }
         if ($day === []) {
             unset($ir['day_limits']);
@@ -1868,6 +1872,9 @@ class StrategyBuilder extends Component
         foreach ($ir['ways'] ?? [] as $w => $way) {
             foreach ($way['all'] ?? [] as $k => $b) {
                 $ir['ways'][$w]['all'][$k]['params'] = $this->cast($vocabulary->block($b['block']) ?? ['params' => []], $b['params'] ?? [], $b['block']);
+                if ($b['block'] === 'expiry_day' && ! in_array($ir['ways'][$w]['all'][$k]['params']['expiry'] ?? null, $expiryDays, true)) {
+                    $ir['ways'][$w]['all'][$k]['params']['expiry'] = $expiryDays[0];
+                }
             }
         }
         foreach (['entry', 'stop', 'target'] as $part) {

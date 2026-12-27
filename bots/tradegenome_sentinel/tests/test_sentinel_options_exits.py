@@ -123,3 +123,32 @@ def test_a_position_without_a_clock_is_held_to_the_day_before_expiry_one_trade_p
     assert [x["exit_ms"] and day(x["exit_ms"]) for x in got] == ["2026-08-24", "2026-09-23", None], "without a day before: to the expiry itself"
     clock = {**ir, "exit": [{"block": "time_exit", "params": {"at": "10:30"}}]}
     assert len(ir_eval.past_ir(clock, minutes, positions=True, expiries=lambda d: [e for e in exps if e >= d])["setups"]) == len(days), "a rule with a clock exit is as before"
+
+
+def test_the_story_of_a_trade_held_for_weeks_opens_and_stays_small():
+    """T40 27 Dec 2026: the first held trade's story said "No trade of this rule has its signal candle there"."""
+    import importlib.util
+    from pathlib import Path
+    from bots.tradegenome_sentinel.strategies import bench
+    keep = position.chain_for, bench.front_future
+    spec = importlib.util.spec_from_file_location("story_stand_in", Path(__file__).resolve().parents[3] / "tests/e2e/story_stand_in.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    try:
+        out = m.held()["result"]
+    finally:
+        position.chain_for, bench.front_future = keep
+    play, text = out["story"]["play"], {s["step"]: s["text"] for s in out["story"]["steps"]}
+    assert [s["when"] for s in play["steps"]] == ["14 Dec 09:40", "28 Dec 09:15"] and text["Result"].startswith("before expiry at 28 Dec 09:15 IST")
+    assert "in 14 days" in text["Result"] and play["thin"]
+    money = out["story"]["charts"][0]
+    assert 200 < len(money["points"]) <= position.PATH_ROWS + 10 and money["title"] == "Your money, from start to end"
+    assert money["table"]["rows"][-1][0].startswith("24 Dec") or money["table"]["rows"][-1][0].startswith("25 Dec")
+
+
+def test_a_thinned_path_keeps_the_worst_the_best_and_every_change():
+    path = [{"ms": i * 60_000, "net_inr": -500 if i == 1501 else 900 if i == 2222 else i % 7, "px": {1: 1.0} if i > 3000 else {1: 1.0, 2: 2.0}, "stop": {}} for i in range(5000)]
+    got = position.thin({"path": path, "net_inr": 5})
+    ms = [r["ms"] // 60_000 for r in got["path"]]
+    assert {0, 1501, 2222, 3000, 3001, 4998, 4999} <= set(ms) and ms == sorted(ms) and len(ms) <= position.PATH_ROWS + 10 and got["path_step_min"] == 10
+    assert position.thin({"path": path[:1600]})["path"] == path[:1600], "a day of prices is left as it is"

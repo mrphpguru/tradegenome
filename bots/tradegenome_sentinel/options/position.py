@@ -510,6 +510,29 @@ def _run(position: dict, trade: dict, src, broker: str | None = None, lot: int |
             "status": "open" if open_now else ("win" if net > 0 else "loss")}
 
 
+PATH_ROWS = 800  # a story draws at most about this many prices (a day of minute prices is 375 to 870)
+
+
+def thin(p: dict, rows: int = PATH_ROWS, step_min: int = 5) -> dict:
+    """A trade held for weeks has some 16,000 stored prices, too many for a phone: its path keeps the last one of every few
+    minutes ("path_step_min"), the start, the last two, the best and the worst, and every one where a leg or a stop changed.
+    The result is untouched: every price was checked before."""
+    path = p.get("path") or []
+    if len(path) <= 2 * rows:
+        return p
+    step = step_min
+    while len({r["ms"] // (step * 60_000) for r in path}) > rows:
+        step += step_min
+    keep = {0, len(path) - 2, len(path) - 1, min(range(len(path)), key=lambda i: path[i]["net_inr"]), max(range(len(path)), key=lambda i: path[i]["net_inr"])}
+    for i in range(1, len(path)):
+        a, b = path[i - 1], path[i]
+        if a["ms"] // (step * 60_000) != b["ms"] // (step * 60_000):
+            keep.add(i - 1)
+        if a["px"].keys() != b["px"].keys() or a.get("stop") != b.get("stop"):
+            keep |= {i - 1, i}
+    return {**p, "path": [path[i] for i in sorted(keep)], "path_step_min": step}
+
+
 def price_rows(ir: dict, rows: list[dict], src, broker: str | None = None, progress=None) -> list[dict]:
     """Every chart trade of a v2 rule priced as its position (pending orders are left as they are). progress: told each
     day and each priced trade as it happens (publiclab/progress.py)."""

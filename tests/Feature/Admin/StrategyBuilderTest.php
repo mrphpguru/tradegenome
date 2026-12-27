@@ -157,6 +157,15 @@ class StrategyBuilderTest extends TestCase
             ->call('toExits')->assertSet('stage', 'exit')->call('toCheck')->assertSet('stage', 'build')->assertSee('Change the start')->call('toStart')->assertSet('stage', 'start');
         $this->assertArrayNotHasKey('ways', $b->get('ir'));
 
+        // owner 27 Dec 2026: "Mcx does not have weekly expiry"
+        Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'mcx')->call('chooseAsset', 'mcx_natgas')->call('chooseTrade', 'options')
+            ->call('chooseSize', 'NATGASMINI')->call('startBuilding')->call('toRule')->assertSeeInOrder(['It is the', 'monthly', 'expiry day'])
+            ->call('toggleGuard', 'skip_expiry')->call('addWay', 'long')->call('addLine', 0, 'expiry_day')->assertDontSee('weekly')
+            ->assertSet('ir.day_limits.skip_expiry', 'month')->assertSet('ir.ways.0.all.0.params.expiry', 'month')
+            ->set('ir.day_limits.skip_expiry', 'week')->assertSet('ir.day_limits.skip_expiry', 'month');
+        $this->assertSame(['week', 'month'], \App\Domain\StrategyCompiler\Blocks\OptionCatalog::expiryDays('nifty'));
+        $this->assertSame(['month'], \App\Domain\StrategyCompiler\Blocks\OptionCatalog::expiryDays('banknifty'));
+
         $gold = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'crypto')->call('startBuilding')
             ->assertSet('stage', 'start')->assertSee('Step 2 of 6')->assertDontSee('It is the')->call('toggleGuard', 'skip_expiry')
             ->call('addWay', 'long')->call('addLine', 0, 'expiry_day');

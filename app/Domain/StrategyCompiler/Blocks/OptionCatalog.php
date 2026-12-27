@@ -83,6 +83,19 @@ class OptionCatalog
         return in_array($ex['rule'] ?? null, $u['expiry_kinds'], true) ? $ex : ['rule' => $u['expiry_kinds'][0], 'n' => 0];
     }
 
+    /**
+     * The expiry days a rule may name on this market, weekly first where one exists: MCX and BANKNIFTY options expire monthly only
+     * (owner 27 Dec 2026: "Mcx does not have weekly expiry").
+     *
+     * @return list<string>
+     */
+    public static function expiryDays(?string $market): array
+    {
+        $u = self::underlyingOfMarket($market);
+
+        return array_values(array_intersect(['week', 'month'], $u['expiry_kinds'] ?? ['week', 'month']));
+    }
+
     public static function underlyingOfMarket(?string $market): ?array
     {
         foreach (self::underlyings() as $u) {
