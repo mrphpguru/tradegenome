@@ -4,8 +4,8 @@
 their own rule"): Laravel page `/admin/auto-trade`, see §11. **Execution is built too (doc 99) and One-click sends real orders on CoinDCX since 30 Nov 2026.** The picture for all markets, built or only agreed: **doc 114**.
 
 **NSE and MCX (owner, 27 Dec 2026: "We have settings page for auto trade That must be used to controle everything's"):** this
-page is the only control for them too. Limits & changes › NSE and MCX: real orders per exchange, broker, loss per trade / day /
-all open, open trades, lots, safety stop (`RuleCatalog::indiaRows`, 0 = not set = no real order). Strategies › Your builder
+page is the only control for them too. Limits & changes: the broker, then NSE and MCX **each with its own** switch, loss per trade / day /
+all open, open trades, lots, safety stop (owner, 27 Dec: "Nsc and mcx seperatly") (`RuleCatalog::indiaRows`, 0 = not set = no real order). Strategies › Your builder
 rules: Off / One-click per rule version (`BuilderRuleCatalog`), open after `live_gate.min_paper_trades`. Same password, same
 wait for riskier changes, same history, same Stop. Sentinel reads it through `broker/rules.owned()`; page not readable = off.
 

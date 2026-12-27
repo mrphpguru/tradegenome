@@ -637,21 +637,22 @@ class AutoTradeControlPanelTest extends TestCase
     public function test_nse_and_mcx_limits_start_unset_wait_and_reach_sentinel(): void
     {
         $e = $this->settings->forSentinel($this->user->id)['account'];
-        $this->assertSame(['off', 'off', 'kotak', '0'], [$e['fo_nse'], $e['fo_mcx'], $e['fo_broker'], $e['fo_risk_per_trade_inr']]);
+        $this->assertSame(['off', 'off', 'kotak', '0'], [$e['fo_nse'], $e['fo_mcx'], $e['fo_broker'], $e['fo_nse_risk_per_trade_inr']]);
         foreach (array_keys(json_decode(file_get_contents(base_path('config/live_orders.json')), true)['limits']) as $name) {
-            $this->assertArrayHasKey('fo_'.$name, $e);
+            $this->assertArrayHasKey('fo_nse_'.$name, $e);
+            $this->assertArrayHasKey('fo_mcx_'.$name, $e);
         }
         $now = $this->at('2026-12-27 10:00');
-        $r = $this->changes->request($this->user->id, RuleCatalog::SCOPE_ACCOUNT, ['fo_risk_per_trade_inr' => '4,000', 'fo_nse' => 'on'], now: $now);
+        $r = $this->changes->request($this->user->id, RuleCatalog::SCOPE_ACCOUNT, ['fo_nse_risk_per_trade_inr' => '4,000', 'fo_nse' => 'on'], now: $now);
         $this->assertCount(2, $r['pending']);
-        $this->assertStringContainsString('Not set → 4000 ₹', app(AutoTradeChangeText::class)->line($r['pending'][0]));
+        $this->assertStringContainsString('NSE · Loss of one trade, max: Not set → 4000 ₹', app(AutoTradeChangeText::class)->line($r['pending'][0]));
         $this->changes->applyDue($this->at('2026-12-28 00:31'));
         $e = $this->settings->forSentinel($this->user->id)['account'];
-        $this->assertSame(['on', '4000'], [$e['fo_nse'], $e['fo_risk_per_trade_inr']]);
+        $this->assertSame(['on', '4000'], [$e['fo_nse'], $e['fo_nse_risk_per_trade_inr']]);
         $off = $this->changes->request($this->user->id, RuleCatalog::SCOPE_ACCOUNT, ['fo_nse' => 'off'], now: $now);
         $this->assertCount(1, $off['applied']);  // off is always at once
         $this->expectException(AutoTradeChangeRefused::class);
-        $this->changes->request($this->user->id, RuleCatalog::SCOPE_ACCOUNT, ['fo_risk_per_trade_inr' => '400000']);
+        $this->changes->request($this->user->id, RuleCatalog::SCOPE_ACCOUNT, ['fo_nse_risk_per_trade_inr' => '400000']);
     }
 
     public function test_a_builder_rule_goes_to_one_click_on_this_page_after_its_paper_trades(): void

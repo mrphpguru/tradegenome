@@ -18,10 +18,11 @@ def load() -> dict:
     return _kept[1]
 
 
-def limit(cfg: dict, name: str, real: bool) -> float | None:
-    """The owner's number; the dry run may use the proposed one, a real order never."""
+def limit(cfg: dict, name: str, real: bool, venue: str) -> float | None:
+    """The owner's number for this exchange; the dry run may use the proposed one, a real order never."""
     x = cfg["limits"][name]
-    return x["set"] if x.get("set") is not None else (None if real else x["proposed"])
+    mine = (x.get("set") or {}).get(venue)
+    return mine if mine is not None else (None if real else x["proposed"])
 
 
 def owned(cfg: dict, doc: dict | None) -> dict:
@@ -30,7 +31,7 @@ def owned(cfg: dict, doc: dict | None) -> dict:
     acc = (doc or {}).get("account") or {}
     return {**cfg, "master": acc.get("master", "off"), "real_orders": {v: acc.get(f"fo_{v}") == "on" for v in cfg["venues"]},
             "broker": {**cfg["broker"], "use": acc.get("fo_broker")}, "builder_rules": (doc or {}).get("builder_rules") or {},
-            "limits": {n: {**x, "set": float(acc.get(f"fo_{n}") or 0) or None} for n, x in cfg["limits"].items()}}
+            "limits": {n: {**x, "set": {v: float(acc.get(f"fo_{v}_{n}") or 0) or None for v in cfg["venues"]}} for n, x in cfg["limits"].items()}}
 
 
 def one_click(cfg: dict, version_id: int, market: str) -> bool:

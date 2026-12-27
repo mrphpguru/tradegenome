@@ -4,9 +4,9 @@
  "broker": {"about": "Owner 27 Dec 2026: Kotak first, then Fyers, Dhan later.", "default": "kotak", "built": ["kotak", "fyers"], "next": ["dhan"]},
  "limits": {
   "risk_per_trade_inr": {"proposed": 3000, "about": "The most one trade may plan to lose, all legs together, after charges"},
-  "day_loss_inr": {"proposed": 6000, "about": "Once the day's closed trades lost this much, no new entry that day"},
-  "open_risk_inr": {"proposed": 6000, "about": "Planned loss of all open NSE and MCX trades together"},
-  "max_open_trades": {"proposed": 1, "about": "Open NSE and MCX trades at the same time"},
+  "day_loss_inr": {"proposed": 6000, "about": "What the day's closed trades lost plus what the new trade may lose stay under it, per exchange"},
+  "open_risk_inr": {"proposed": 6000, "about": "Planned loss of all open trades of one exchange"},
+  "max_open_trades": {"proposed": 1, "about": "Open trades of one exchange at the same time"},
   "max_lots": {"proposed": 1, "about": "Lots per leg"},
   "safety_stop_pct": {"proposed": 100, "about": "Every sold option leg also has a stop resting at the exchange, this % above its fill price (100 = double). It is there for the day the T40 or the internet is down; the rule's own exits come first"}
  },

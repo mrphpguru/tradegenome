@@ -22,7 +22,8 @@ final class AutoTradeChangeText
 
             return ($strategies[$s]['name'] ?? $s).' · '.($strategies[$s]['markets'][$m] ?? $m).' · '.$w;
         }
-        $label = RuleCatalog::definition($scope, $key)['label'] ?? $key;
+        $def = RuleCatalog::definition($scope, $key);
+        $label = $def['log'] ?? $def['label'] ?? $key;
         if (str_starts_with($scope, RuleCatalog::CELL_PREFIX)) {
             [$s, $m, $w] = RuleCatalog::cellParts($scope);
             $strategies = $this->names();

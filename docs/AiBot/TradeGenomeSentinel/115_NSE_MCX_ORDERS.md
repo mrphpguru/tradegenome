@@ -66,6 +66,14 @@ All of these are checked in code; one missing and nothing is sent.
 
 Then: the smallest size first, one NIFTY leg bought and sold again, with the owner watching.
 
+**His limits (owner, 27 Dec 2026, 15:52 IST: "You do set for both 2500 max Nsc and mcx seperatly"):** for each exchange ₹2,500 a trade,
+₹2,500 a day, ₹2,500 for all open trades. Not named by him, so the smallest: 1 open trade, 1 lot, safety stop 100%. Set through
+`AutoTradeChangeService` (history says channel `thread`), in force from the next 06:00 IST. A rule that plans to lose more, like a
+NIFTY straddle with only 40% leg stops (about ₹4,500), is refused; its own ₹ loss exit must be below about ₹2,350.
+
+**The Kotak login we already have is the one orders use** (owner's question, 27 Dec). Same sidecar, app and session as the prices;
+Kotak checks the registered address only on place, modify and cancel, and on 22 Nov none was registered.
+
 ## 6 · Kotak facts (SDK 2.0.0, read on the T40, 27 Dec 2026)
 - The SDK **returns** its errors (`{"Error": exception}`) instead of raising them: a lost connection looks like an answer. `orders._swallowed` handles it.
 - Every value is text; validity is DAY or IOC; the MCX segment is `mcx_fo`.

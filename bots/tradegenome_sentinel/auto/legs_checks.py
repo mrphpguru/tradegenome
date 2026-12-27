@@ -58,10 +58,10 @@ def session_open(venue: str, now_ms: int) -> bool:
 
 def check(feed: dict, sig: dict, plan: list[dict], quotes: dict, now_ms: int, *, real: bool, cfg: dict, open_risk: float, open_trades: int, day_net: float,
           positions: dict | None, others: set[str], funds: float | None, gate: tuple[bool | None, str], orders_on: bool | None, broker: str, pin: bool = False) -> dict:
-    """plan: the legs with their contract, qty in the underlying's money units and order quantity (legs_run.plan)."""
+    """open_risk, open_trades, day_net: this exchange's own. plan: the legs with their contract, qty in the underlying's money units and order quantity (legs_run.plan)."""
     und = catalog.underlying(feed["underlying"]) or {}
     venue, e = und.get("venue", ""), cfg["entry"]
-    v, lim = cfg["venues"].get(venue) or {}, lambda n: rules.limit(cfg, n, real)  # noqa: E731
+    v, lim = cfg["venues"].get(venue) or {}, lambda n: rules.limit(cfg, n, real, venue)  # noqa: E731
     out = []
     age, fresh = (now_ms - sig["at_ms"]) / 1000, e["signal_fresh_pin_s" if pin else "signal_fresh_s"]
     out.append(_c("signal fresh", 0 <= age <= fresh, f"{age:.0f} s old, at most {fresh}"))
@@ -96,7 +96,8 @@ def check(feed: dict, sig: dict, plan: list[dict], quotes: dict, now_ms: int, *,
     out.append(_c("risk of all open trades", None if risk is None or allr is None else open_risk + risk <= allr,
                   "your ₹ limit is not set" if allr is None else f"₹{open_risk + (risk or 0):,.0f} together, at most ₹{allr:,.0f}"))
     dayl = lim("day_loss_inr")
-    out.append(_c("loss of the day", None if dayl is None else day_net > -dayl, "your ₹ limit is not set" if dayl is None else f"today ₹{day_net:,.0f}, stops at −₹{dayl:,.0f}"))
+    out.append(_c("loss of the day", None if dayl is None or risk is None else day_net - risk >= -dayl,
+                  "your ₹ limit is not set" if dayl is None else f"today ₹{day_net:,.0f} and this trade may lose ₹{risk or 0:,.0f}, together at most ₹{dayl:,.0f}"))
     n = lim("max_open_trades")
     out.append(_c("open trades", None if n is None else open_trades < n, "your limit is not set" if n is None else f"{open_trades} open, at most {n}"))
     out.append(_c("safety stop", lim("safety_stop_pct") is not None or not any(lg["side"] == "sell" for lg in plan), "how far the stop at the exchange sits is not set"))

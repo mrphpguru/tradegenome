@@ -70,6 +70,10 @@ def money(t: dict, broker: str) -> dict:
     return {"gross_inr": round(gross, 2), "charges_inr": round(cost, 2), "net_inr": round(gross - cost, 2)}
 
 
+def _venue(underlying: str) -> str:
+    return (catalog.underlying(underlying) or {}).get("venue", "")
+
+
 class Book:
     """The trades on disk: one file per trade, rewritten whole and flushed before anything is sent."""
 
@@ -122,19 +126,20 @@ class Runner:
 
     def _checks(self, feed: dict, sig: dict, legs: list[dict], real: bool, pin: bool = False) -> dict:
         now, cfg = self.now(), self.cfg()
-        mine = self.book.open(real)
+        mine, venue = self.book.open(real), _venue(feed["underlying"])
+        here = [t for t in mine if _venue(t["underlying"]) == venue]  # his limits are per exchange (27 Dec 2026)
         day = rules.day_of(now)
-        done = [t for t in self.book.trades.values() if t["real"] is real and t["state"] not in OPEN_STATES and rules.day_of(t.get("done_ms") or 0) == day]
+        done = [t for t in self.book.trades.values() if t["real"] is real and _venue(t["underlying"]) == venue and t["state"] not in OPEN_STATES and rules.day_of(t.get("done_ms") or 0) == day]
         return legs_checks.check(feed, sig, legs, self._try(lambda: self.broker.quotes([lg["contract"] for lg in legs])) or {}, now, real=real, cfg=cfg, broker=self.broker.name, pin=pin,
-                                 open_risk=sum(t.get("risk_inr") or 0 for t in mine), open_trades=len(mine), day_net=sum((t.get("money") or {}).get("net_inr", 0) for t in done),
+                                 open_risk=sum(t.get("risk_inr") or 0 for t in here), open_trades=len(here), day_net=sum((t.get("money") or {}).get("net_inr", 0) for t in done),
                                  positions=self._try(self.broker.positions) if real else {}, others={lg["contract"]["token"] for t in mine for lg in t["legs"] if held(lg)},
-                                 funds=self._try(lambda: self.broker.funds((catalog.underlying(feed["underlying"]) or {}).get("venue", ""))) if real else None, gate=self._try(lambda: self.gate(feed)) or (None, "could not be worked out"),
+                                 funds=self._try(lambda: self.broker.funds(venue)) if real else None, gate=self._try(lambda: self.gate(feed)) or (None, "could not be worked out"),
                                  orders_on=self._try(self.broker.orders_on) if real else None)
 
     def _trade(self, oid: str, key: str, feed: dict, sig: dict, legs: list[dict], checked: dict, real: bool) -> dict:
         return {"id": oid, "key": key, "real": real, "broker": self.broker.name, "version_id": feed["version_id"], "name": feed["name"], "market": feed["market"], "underlying": feed["underlying"],
                 "size": feed.get("size"), "state": "opening", "opened_ms": self.now(), "risk_inr": checked["risk_inr"],
-                "safety_stop_pct": rules.limit(self.cfg(), "safety_stop_pct", real), "dry_book": {}, "legs": [self._leg(lg) for lg in legs]}
+                "safety_stop_pct": rules.limit(self.cfg(), "safety_stop_pct", real, _venue(feed["underlying"])), "dry_book": {}, "legs": [self._leg(lg) for lg in legs]}
 
     @staticmethod
     def _leg(lg: dict) -> dict:

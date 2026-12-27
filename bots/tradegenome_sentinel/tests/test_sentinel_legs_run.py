@@ -58,7 +58,7 @@ class Day:
         monkeypatch.setattr(irpaper, "PAPER", tmp_path / "paper")
         cfg = json.loads(json.dumps(rules.load()))
         cfg["entry"]["max_spread_pct"] = 5
-        mine = {"fo_nse": "on", **{f"fo_{n}": str(x["proposed"]) for n, x in cfg["limits"].items()}} if limits else {}
+        mine = {"fo_nse": "on", **{f"fo_nse_{n}": str(x["proposed"]) for n, x in cfg["limits"].items()}} if limits else {}
         cfg = rules.owned(cfg, {"account": {"master": "dry", "fo_broker": "kotak", **mine}, "builder_rules": {"rule-7": {"modes": {"nifty": {"INR": "one_click" if one_click else "off"}}}}})
         self.cfg, self.b, self.gate, self.stop = cfg, Broker(lambda: self.t, self.src), (True, ""), tmp_path / "STOP"
         self.start()
@@ -207,8 +207,9 @@ def test_the_brokers_lot_must_be_ours_and_the_unit_known(tmp_path, monkeypatch):
 def test_the_auto_trade_page_is_the_only_control(tmp_path, monkeypatch):
     off = rules.owned(rules.load(), None)  # the page cannot be read
     assert off["master"] == "off" and not any(off["real_orders"].values()) and not rules.one_click(off, 7, "nifty")
-    assert all(rules.limit(off, n, True) is None for n in off["limits"])
-    assert rules.limit(rules.owned(rules.load(), {"account": {"fo_max_lots": "2", "fo_day_loss_inr": "0"}}), "max_lots", True) == 2
+    assert all(rules.limit(off, n, True, v) is None for n in off["limits"] for v in ("nse", "mcx"))
+    own = rules.owned(rules.load(), {"account": {"fo_nse_max_lots": "2", "fo_nse_day_loss_inr": "0"}})
+    assert rules.limit(own, "max_lots", True, "nse") == 2 and rules.limit(own, "max_lots", True, "mcx") is None and rules.limit(own, "day_loss_inr", True, "nse") is None
     d = Day(tmp_path, monkeypatch, one_click=True)
     d.to(9, 21)
     d.cfg = {**d.cfg, "master": "off"}
@@ -219,6 +220,25 @@ def test_the_auto_trade_page_is_the_only_control(tmp_path, monkeypatch):
     d = Day(tmp_path / "b", monkeypatch, one_click=True)
     d.cfg = {**d.cfg, "master": "off"}
     assert d.to(9, 21) == [] and d.r.book.trades == {}
+
+
+def test_the_days_loss_and_the_new_trade_stay_under_the_day_limit(tmp_path, monkeypatch):
+    for lost, taken in ((-1000, True), (-4500, False)):
+        (tmp_path / str(lost)).mkdir()
+        d = Day(tmp_path / str(lost), monkeypatch, one_click=True)
+        d.r.book.save({"id": "Ldone", "real": True, "state": "closed", "underlying": "nifty", "done_ms": ms(9, 16), "money": {"net_inr": lost}, "legs": []})
+        got = next(r for r in d.to(9, 21) if r["real"])
+        assert (got["outcome"] == "offered") is taken, got["why"]
+
+
+def test_an_mcx_trade_does_not_use_up_the_nse_limits(tmp_path, monkeypatch):
+    for underlying, taken in (("mcx_crude", True), ("nifty", False)):
+        (tmp_path / underlying).mkdir()
+        d = Day(tmp_path / underlying, monkeypatch, one_click=True)
+        d.r.book.save({"id": "Lother", "real": True, "state": "open", "underlying": underlying, "risk_inr": 3000, "legs": []})
+        d.r.follow = lambda *a: None
+        got = next(r for r in d.to(9, 21) if r["real"])
+        assert (got["outcome"] == "offered") is taken, got["why"]
 
 
 def test_a_new_broker_on_the_page_takes_new_trades_only(tmp_path, monkeypatch):

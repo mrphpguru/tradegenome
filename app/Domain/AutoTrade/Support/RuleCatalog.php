@@ -60,7 +60,7 @@ final class RuleCatalog
 
     public const INDIA = 'NSE and MCX';
 
-    public const GROUP_NOTES = [self::INDIA => 'Your numbers. 0 = not set, and while one limit is not set no real order can go out.'];
+    public const GROUP_NOTES = [self::INDIA => 'NSE and MCX each have their own switch and limits below. 0 = not set: while one is not set, no real order goes out there.'];
 
     public const WALLETS = ['INR', 'USDT'];
 
@@ -129,34 +129,37 @@ final class RuleCatalog
     }
 
     /**
-     * NSE and MCX (doc 115; owner 27 Dec 2026: this page controls everything). The owner's number for each limit; 0 = he
-     * has not set it, so Sentinel refuses every real order and the dry run uses config/live_orders.json › proposed.
+     * NSE and MCX (doc 115; owner 27 Dec 2026: this page controls everything, "Nsc and mcx seperatly"): each exchange has
+     * its own switch and limits. 0 = he has not set it, so Sentinel refuses every real order there and the dry run uses
+     * config/live_orders.json › proposed.
      */
     private static function indiaRows(): array
     {
         $orders = self::liveOrders();
-        $limit = static function (string $name, string $label, string $unit, string $ceiling, string $help) use ($orders): array {
-            return ['group' => self::INDIA, 'label' => $label, 'type' => 'number', 'unit' => $unit, 'default' => '0', 'min' => '0',
-                'ceiling' => $ceiling, 'riskier' => 'up', 'zero' => 'Not set', 'integer' => true,
-                'help' => trim($help.' Dry run until set: '.number_format($orders['limits'][$name]['proposed']).'.')];
-        };
-        $switch = static fn (string $venue): array => ['group' => self::INDIA, 'label' => 'Real orders on '.$venue, 'type' => 'choice', 'default' => 'off',
-            'options' => ['off' => 'Off', 'on' => 'On (each trade still needs your PIN)'], 'order' => ['off', 'on']];
-
-        return [
-            'fo_nse' => $switch('NSE'),
-            'fo_mcx' => $switch('MCX'),
-            'fo_broker' => ['group' => self::INDIA, 'label' => 'Broker for new trades', 'type' => 'choice', 'default' => $orders['broker']['default'],
-                'options' => array_map('ucfirst', array_combine($orders['broker']['built'], $orders['broker']['built'])),
-                'help' => 'An open trade stays with the broker it was opened at.'],
-            'fo_risk_per_trade_inr' => $limit('risk_per_trade_inr', 'Loss of one trade, max', '₹', '25000', 'All legs together, after charges.'),
-            'fo_day_loss_inr' => $limit('day_loss_inr', 'Loss in one day, max', '₹', '50000', 'Reached = no new trade that day.'),
-            'fo_open_risk_inr' => $limit('open_risk_inr', 'Planned loss of all open trades, max', '₹', '50000', 'Every open NSE and MCX trade together.'),
-            'fo_max_open_trades' => $limit('max_open_trades', 'Open trades, max', '', '5', 'At the same time.'),
-            'fo_max_lots' => $limit('max_lots', 'Lots a leg, max', '', '10', 'Each leg of a trade.'),
-            'fo_safety_stop_pct' => $limit('safety_stop_pct', 'Safety stop at the exchange', '% above the fill', '300',
-                'On every sold option, for the day the T40 or the internet is down (100 = double the price). Your rule\'s own exits come first.'),
+        $rows = ['fo_broker' => ['group' => self::INDIA, 'label' => 'Broker for new trades', 'type' => 'choice', 'default' => $orders['broker']['default'],
+            'options' => array_map('ucfirst', array_combine($orders['broker']['built'], $orders['broker']['built'])),
+            'help' => 'An open trade stays with the broker it was opened at.']];
+        $limits = [
+            'risk_per_trade_inr' => ['Loss of one trade, max', '₹', '25000', 'All legs together, after charges.'],
+            'day_loss_inr' => ['Loss in one day, max', '₹', '50000', 'What the day lost plus what a new trade may lose.'],
+            'open_risk_inr' => ['Planned loss of all open trades, max', '₹', '50000', ''],
+            'max_open_trades' => ['Open trades, max', '', '5', 'At the same time.'],
+            'max_lots' => ['Lots a leg, max', '', '10', ''],
+            'safety_stop_pct' => ['Safety stop at the exchange', '% above the fill', '300',
+                'On every sold option, for the day the T40 or the internet is down (100 = double the price). Your rule\'s own exits come first.'],
         ];
+        foreach (array_keys($orders['venues']) as $venue) {
+            $group = strtoupper($venue);
+            $rows['fo_'.$venue] = ['group' => $group, 'label' => 'Real orders', 'log' => 'Real orders on '.$group, 'type' => 'choice', 'default' => 'off',
+                'options' => ['off' => 'Off', 'on' => 'On (each trade still needs your PIN)'], 'order' => ['off', 'on']];
+            foreach ($limits as $name => [$label, $unit, $ceiling, $help]) {
+                $rows['fo_'.$venue.'_'.$name] = ['group' => $group, 'label' => $label, 'log' => $group.' · '.$label, 'type' => 'number', 'unit' => $unit,
+                    'default' => '0', 'min' => '0', 'ceiling' => $ceiling, 'riskier' => 'up', 'zero' => 'Not set', 'integer' => true,
+                    'help' => trim($help.' Dry run until set: '.number_format($orders['limits'][$name]['proposed']).'.')];
+            }
+        }
+
+        return $rows;
     }
 
     private static function liveOrders(): array
