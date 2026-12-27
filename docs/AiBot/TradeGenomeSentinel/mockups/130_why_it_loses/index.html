@@ -90,4 +90,4 @@ $('why').onclick=e=>{const b=e.target.closest('[data-g]');if(!b)return;G=b.datas
 $('map').onclick=e=>{const r=$('map').getBoundingClientRect(),a=e.clientX-r.left,b=e.clientY-r.top;let n=1e9;D.forEach((t,i)=>t.p.forEach(q=>{if(q[1]==null)return;const d=Math.hypot(mx(q[0])-a,my(q[1])-b)+(t.g===G?0:9);if(d<n){n=d;P=i}}));G=D[P].g;all()};
 const step=k=>{const s=D.map((t,i)=>i).filter(i=>D[i].g===G);P=s[(s.indexOf(P)+k+s.length)%s.length];map();one()};$('prev').onclick=()=>step(-1);$('nxt').onclick=()=>step(1);
 fetch('data.json').then(r=>r.json()).then(j=>{D=j;P=D.findIndex(t=>t.d==='2026-06-18');ch();let w=0;const ro=new ResizeObserver(()=>{if($('map').clientWidth!==w){w=$('map').clientWidth;all()}});ro.observe($('map'));all()}).catch(()=>{$('lead').textContent='The trades could not be loaded. Open the page again.'});
-}</script></body></html>
+}</script><script>fetch('data.json').then(r=>{if(!r.ok)throw 0}).catch(()=>{document.getElementById('lead').textContent='The option prices are private and not saved here. The page with its trades: https://claude.ai/artifact/48nFQgeZ9AUn9atw6k9Ve5'})</script></body></html>

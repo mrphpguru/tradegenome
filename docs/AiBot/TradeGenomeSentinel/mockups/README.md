@@ -16,7 +16,7 @@ Next number: **132**. "View" is the owner's private link, for the phone; it is t
 
 | # | Mockup | What it shows | Status | Owner's word | Belongs to | View |
 |---|---|---|---|---|---|---|
-| 131 | [`131_multi_leg_story/`](131_multi_leg_story/index.html) | Story of a multi-leg trade, legs and money on one clock | **WAITS** | 27 Dec: shown, no answer yet | [Story rule 102](../102_CHART_STORY_RULE.md) | [open](https://claude.ai/artifact/TYXmHPJHcg4FkDAtXmDnfo) |
+| 131 | [`131_multi_leg_story/`](131_multi_leg_story/index.html) | Story of a multi-leg trade, legs and money on one clock | **WAITS** | 27 Dec 13:15 IST: "Clear but Can you explain How and where it will implement"; plan answered, no yes to build yet | [Story rule 102](../102_CHART_STORY_RULE.md) | [open](https://claude.ai/artifact/TYXmHPJHcg4FkDAtXmDnfo) |
 | 130 | [`130_why_it_loses/`](130_why_it_loses/index.html) | Why a strategy loses: losses sorted by reason | **WAITS** | 27 Dec: shown, no answer yet | [Builder SB-5](../../../strategy-builder/SB-5_BUILDER_TODAY.md) | [open](https://claude.ai/artifact/48nFQgeZ9AUn9atw6k9Ve5) |
 | 129 | [`129_find_better_version/`](129_find_better_version/index.html) | Find a better version (search) | **BUILT** | 26 Dec: "Yes it seems ok … Build it", plus the tested dates | [Backtest queue 113 §1d](../113_BACKTEST_QUEUE.md) | [open](https://claude.ai/artifact/WrDFbrHhCMyZHoQU35F681) |
 | 128 | [`128_strategy_versions/`](128_strategy_versions/index.html) | One strategy, all versions side by side | **BUILT** | 26 Dec: "Build it as shown" | [Backtest queue 113 §1d](../113_BACKTEST_QUEUE.md) | [open](https://claude.ai/artifact/EBzeGbMJdjD7xRm6nDbsXR) |

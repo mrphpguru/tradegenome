@@ -1530,3 +1530,7 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
 - 2026-12-27 (T40 deploy thread) Work copy: `git config core.hooksPath .githooks` set (SC-1 R20).
   - The pre-push hook only runs docs/docs_check.py on the pushed range. It reads files and git diffs and stops the push when something is missing; it writes and changes nothing. exp/* branches and tags are skipped.
   - docs_check passes on the repo now and on 81db0110..HEAD.
+- 2026-12-27 15:00 IST (rule drafts thread) Owner on mockup 131: "Clear but Can you explain How and where it will implement". Answered, no code until he says build:
+  - Where: the builder's Story page (`admin/system/strategy-builder/story/...`), which backtest and paper trades already open; not Sentinel's chart Story, which shows one price.
+  - Sentinel's builder story job works the trade out in the background (stored option prices, kept a day); the page only draws and plays. NIFTY first, then MCX options; trades without option legs keep today's Story with the same player; real trades later with real fills.
+  - Mockups 130 and 131 now say where their data is when opened from the repo without it.

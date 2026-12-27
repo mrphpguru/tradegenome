@@ -26,3 +26,4 @@ Related: [[alert-cards-rule]], [[feedback-click-jumps-to-candle]].
 asking Claude: how each leg moves, earns, loses, closes and enters again, played candle by candle on any timeframe.
 Mockup 131 (`docs/AiBot/TradeGenomeSentinel/mockups/131_multi_leg_story/`) puts the candles, each leg and the money on one
 clock, with one plain sentence for now and next; waits for his yes. Only the rule's own steps are numbered.
+Where it goes (told him 27 Dec, he has not said build): the builder's Story page, fed by Sentinel's builder story job; not Sentinel's chart Story.
