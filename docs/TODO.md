@@ -1504,3 +1504,6 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - [x] FIXED: "search further" saved a combination that had not passed the exam before (version 5 = try 277 of search 1: +6,019 against version 3's +9,448). Such rules now travel as `failed` and cannot win; both pages say it.
   - [ ] June option prices are 5 minutes apart (17 to 22 June, thin to 6 July): a leg opens at a price up to 10 minutes old (`history.STALE_MS`). Study on version 5: entry at the first price AFTER the signal changes the total little (14,718 to 14,887) but single trades a lot (12 Oct: -2,510 to +961). Proposal: leave such days out of tests and add "the same trade one minute later" as a check of the search. Waits for the owner.
   - [ ] 20% leg stops close at 25% on average (once-a-minute prices): 18,431 beyond the stop level over 70 stops.
+- 2026-12-27 (T40 deploy thread) 665bb53f deployed (a combination that failed the exam cannot win a later search; version 5 says it did not pass). No migration or route. Pull, build, view:clear, config:cache; restarted public-lab only.
+  - Tests: search 12 and PublicLab PHP pass.
+  - Live: draft 70 shows "Did not pass the final exam … +₹6,019 and version 3 made +₹9,448". strategy-search/68 opens and shows the last search with the same warning (Start not pressed). No errors.
