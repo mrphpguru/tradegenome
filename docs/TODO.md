@@ -1569,3 +1569,6 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
     - As claude-test the page reads "Auto trading is OFF": it shows the signed-in user's own settings, and the owner's (user 14) are DRY.
 - 2026-12-27 16:05 IST (live trading thread) Owner: "You do set for both 2500 max Nsc and mcx seperatly". Limits, switch and safety stop are now per exchange (docs 98, 115 §5); the day's limit counts what the new trade may lose. No new file: `RuleCatalog`, `broker/rules.py`, `legs_checks.py` extended.
   - [ ] T40: deploy, then set his limits (₹2,500 trade / day / open, 1 trade, 1 lot, 100% safety stop, NSE and MCX) through `AutoTradeChangeService`.
+- 2026-12-27 (T40 deploy thread) c55e2c50 deployed (NSE and MCX each have their own limits). Restarted legs only.
+  - The owner has no fo_* limits yet. Entering ₹2,500 limits for him through AutoTradeChangeService (no password) waits for his yes in the thread, or he types them on the page.
+  - T40 IPv4 is still the one CoinDCX is bound to.
