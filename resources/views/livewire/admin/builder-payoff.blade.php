@@ -8,7 +8,7 @@
         </div>
         @if ($note !== '')<p class="px-5 pt-3 text-sm text-slate-600">{{ $note }}</p>@endif
         <div wire:ignore data-builder-payoff class="tg-pay space-y-3 px-4 py-3">
-            <p class="tg-pay-empty text-sm text-slate-500" data-pay-empty>Add a leg and its payoff shows here.</p>
+            <p class="tg-pay-empty text-sm text-slate-500" data-pay-empty>The payoff shows here once your legs are priced.</p>
             <div data-pay-body hidden class="space-y-3">
                 <div class="flex flex-wrap items-center gap-2" @if ($compact) hidden @endif>
                     <span class="tg-bseg" data-pay-side role="group" aria-label="Signal" hidden>

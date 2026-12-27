@@ -1708,3 +1708,5 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   closed cards, and the full rule page showed `lock_inr` / `before_expiry_days` without the "never below" amount or the legs' rules.
   Found beside it: "Change market" and back reset chosen weekdays; a saved rule without exits got ₹3,000 / ₹2,000. All fixed (SB-5).
   Looked first: `StrategyBuilder::openSaved`, `EditsLegRules`, e2e `leg_exits.mjs`; the new journey is `change_in_builder.mjs`.
+- 2026-12-28 00:05 IST: owner "Fix all the findings" (Change in builder): also fixed "Count money on" cut off on a phone, and a payoff box that
+  said "Add a leg" while the legs were only waiting for their prices. Page and CSS only; journey `change_in_builder` checks 360 / 390 / 1366.

@@ -106,7 +106,7 @@ Your trade, start to end (Step 5, owner 21 Dec "Exit ok … complete story, high
 **Changing a saved version (28 Dec 2026, owner: "every data is not filed in of previous version"):** a saved rule opens with
 everything it has in view: two legs' own stop / target cards are both open on a phone too (`legOpen = 'saved'`), the full rule
 page names every exit and lists the legs' own rules, "Change market" and back keeps its weekdays and clock, and "When it ends"
-puts no ₹3,000 / ₹2,000 into a saved rule that has no exits. Test: `TG_E2E_JOURNEY=change_in_builder`.
+puts no ₹3,000 / ₹2,000 into a saved rule that has no exits. "Count money on" wraps inside its buttons on a phone, never cut. Test: `TG_E2E_JOURNEY=change_in_builder`.
 
 **Each leg on its own (26 Dec 2026, mockup 126, NSE + MCX):** stop, target, trail, closing time, what the others do, entering
 again after a stop. Settings `config/option_rules.json › leg_exits`, engine `options/position.py`, checks + words

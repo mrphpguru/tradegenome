@@ -32,6 +32,7 @@ for (const w of [360, 390, 1366]) {
   await page.setViewportSize({ width: w, height: 844 });
   for (const i of [1, 2]) { await seen(`#lg-${i}-stop`, "150"); await seen(`#lg-${i}-target`, "80"); }
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no sideways scroll at ${w}`);
+  check(await page.evaluate(() => [...document.querySelectorAll(".tg-st-money .tg-bseg")].every((e) => e.scrollWidth <= e.clientWidth + 1)), `"Count money on" is not cut at ${w}`);
   await shot(`exit-${w}`);
 }
 await page.setViewportSize({ width: 390, height: 844 });

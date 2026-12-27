@@ -235,7 +235,7 @@
                 <button type="button" class="tg-st-btn main" wire:click="toReview">Next: check it →</button>
             @else
                 <button type="button" class="tg-st-btn" wire:click="toStart">← Start</button>
-                <button type="button" class="tg-st-btn main" wire:click="toReview">Next: your trade, start to end →</button>
+                <button type="button" class="tg-st-btn main" wire:click="toReview">Next: your trade, start to end&nbsp;→</button>
             @endif
         </div>
     </div>
