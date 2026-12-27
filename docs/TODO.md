@@ -1578,3 +1578,6 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
 - 2026-12-27 16:05 IST (live trading thread) Owner registered the T40's address in Kotak Neo › Trade API (his screenshot: ACTIVE). Fyers: to be activated by him.
   - [ ] T40, read only: new Kotak login, then the field names and status words of /orders, /positions/net, /funds.
   - [ ] A fixed line from the internet company: today's address can change, then orders are refused and CoinDCX keys die.
+- 2026-12-27 (T40 deploy thread) Kotak hands-off login after the owner registered the T40 address: kotak:connect connected at 16:02 IST, and NIFTY quotes answer (Sunday last price).
+  - The owner's page changes, pending 28 Dec 06:00 IST: fo_nse on, fo_mcx on, fo_nse_day_loss 2500, fo_mcx_day_loss 2500.
+  - The other five limits per exchange are unset, so a real order stays refused. The sidecar switches are still absent.
