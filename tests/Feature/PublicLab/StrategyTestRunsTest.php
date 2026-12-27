@@ -2,19 +2,21 @@
 
 namespace Tests\Feature\PublicLab;
 
-use App\Domain\Strategy\Support\TestRunWake;
-use App\Domain\Strategy\Support\TestRunProgress;
-use App\Domain\Strategy\Actions\QueueTestRun;
 use App\Domain\PublicLab\Models\LabRuleDraft;
+use App\Domain\Strategy\Actions\QueueTestRun;
 use App\Domain\Strategy\Enums\TestRunStatus;
 use App\Domain\Strategy\Models\StrategyTestRun;
+use App\Domain\Strategy\Support\PaperRecord;
+use App\Domain\Strategy\Support\TestRunProgress;
+use App\Domain\Strategy\Support\TestRunWake;
 use App\Livewire\Admin\LabRequests;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Redis;
 use Livewire\Livewire;
 use Tests\Feature\StrategyCompiler\RuleBlocksTest;
-use Illuminate\Support\Facades\Redis;
 use Tests\TestCase;
 
 /** Strategy control panel phase 1 (mockup 115): the owner's Test now, Sentinel's write-back, the panel and history. */
@@ -146,15 +148,25 @@ class StrategyTestRunsTest extends TestCase
         $c->call('paper', 'xau', true)->assertHasNoErrors()->assertSee('Paper trading started on Gold.')
             ->assertSee('Pause')->assertSee('0 of 30 trades');
         $v = $d->version;
-        \Illuminate\Support\Facades\Artisan::call('strategy:stages');
-        $stages = json_decode(\Illuminate\Support\Facades\Artisan::output(), true);
+        Artisan::call('strategy:stages');
+        $stages = json_decode(Artisan::output(), true);
         $this->assertSame([$v->id, $v->ir['key'], 'xau', 'paper'], [$stages[0]['version_id'], $stages[0]['ir_key'], $stages[0]['market'], $stages[0]['stage']]);
 
-        File::ensureDirectoryExists(\App\Domain\Strategy\Support\PaperRecord::dir());
-        File::put(\App\Domain\Strategy\Support\PaperRecord::dir().'/v'.$v->id.'__xau.json', json_encode(['since' => '2026-12-14T08:00:00Z',
+        File::ensureDirectoryExists(PaperRecord::dir());
+        File::put(PaperRecord::dir().'/v'.$v->id.'__xau.json', json_encode(['since' => '2026-12-14T08:00:00Z',
             'summary' => ['trades' => 3, 'win_pct' => 66.7, 'net_r' => 1.5, 'avg_r' => 0.5]]));
         $this->actingAs($owner)->get('/admin/system/lab-requests?draft='.$d->id)->assertOk()
-            ->assertSee('3 of 30 trades')->assertSee('67% won')->assertSee('+1.5 R')->assertSee('Start paper trading, Gold');
+            ->assertSee('3 of 30 trades')->assertSee('67% won')->assertSee('+1.5 R')->assertSee('Start paper trading, Gold')->assertDontSee('Every second');
+
+        // the every-second check beside it (alerts/legwatch.py, owner 27 Dec 2026)
+        $at = now()->subDay();
+        $trade = fn (string $state, ?float $net, string $minute, float $was, int $i) => ['at_ms' => $at->copy()->addMinutes($i)->getTimestampMs(), 'state' => $state, 'net_inr' => $net, 'seconds' => 900, 'checked_ms' => now()->getTimestampMs(),
+            'minute' => ['status' => $minute, 'net_inr' => $was]];
+        File::ensureDirectoryExists(PaperRecord::secondsDir());
+        File::put(PaperRecord::secondsDir().'/v'.$v->id.'__xau.json', json_encode(['trades' => ['a' => $trade('final', -2050, 'loss', -2310, 0), 'b' => $trade('final', 900, 'win', 1200, 1),
+            'c' => $trade('open', 450, 'open', 400, 2), 'd' => ['seconds' => 0] + $trade('final', 10, 'win', 10, 3)]]));
+        $this->actingAs($owner)->get('/admin/system/lab-requests?draft='.$d->id)->assertSee('The same 2 trades, checked two ways')->assertSee('−₹1,110')->assertSee('−₹1,150')
+            ->assertSee('A trade is open and checked every second')->assertSee('+₹450');
 
         $c->call('paper', 'xau', false)->assertSee('Paper trading paused on Gold.')->assertSee('Start again');
         $this->artisan('strategy:stages')->assertSuccessful()->expectsOutput('[]');

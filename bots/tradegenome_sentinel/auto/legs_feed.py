@@ -30,7 +30,7 @@ def trade(x: dict) -> dict | None:
         return None  # no_price included: a minute without prices says nothing about what to hold
     on = p["status"] == "open"
     return {"side": x["side"], "at_ms": int(x["entry_ms"]), "status": p["status"], "net_inr": p.get("net_inr"), "max_loss_inr": p.get("max_loss_inr"),
-            "premium_inr": p.get("premium_inr"), "exit_kind": p.get("exit_kind"),
+            "premium_inr": p.get("premium_inr"), "exit_kind": p.get("exit_kind"), "exit_ms": p.get("exit_ms"), "chart_exit": x.get("chart_exit"),
             "legs": [{"slot": f"{lg['n']}.{lg.get('again', 0)}", "n": lg["n"], "side": lg["side"], "kind": lg["kind"], "strike": lg["strike"], "expiry": lg["expiry"],
                       "lots": int(lg["lots"]), "entry": lg["entry"], "at_ms": lg["entry_ms"], "iv": lg.get("iv"), "atm_ref": lg.get("atm_ref"), "want": want_lots(lg, on)} for lg in p["legs"]]}
 
@@ -39,7 +39,7 @@ def write(row: dict, ir: dict, rows: list[dict], since: int, now_ms: int, root: 
     vid = int(row["version_id"])
     trades = {f"v{vid}|{x['conf_ms']}": t for x in rows if (x.get("conf_ms") or 0) >= since and (t := trade(x))}
     pos = ir["position"]
-    body = {"version_id": vid, "name": ir["name"], "market": row["market"], "at_ms": now_ms, "underlying": pos["underlying"], "size": pos.get("size"),
+    body = {"version_id": vid, "name": ir["name"], "ir_file": row.get("ir_file"), "market": row["market"], "at_ms": now_ms, "underlying": pos["underlying"], "size": pos.get("size"),
             "exits": pos.get("exits") or [], "leg_rules": {str(i + 1): _rule(pos, lg) for i, lg in enumerate(pos["legs"])},
             "trades": dict(sorted(trades.items(), key=lambda kv: kv[1]["at_ms"])[-KEEP:])}
     root.mkdir(parents=True, exist_ok=True)

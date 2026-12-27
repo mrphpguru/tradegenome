@@ -34,9 +34,10 @@ MODULES = {
     "public-lab": ["publiclab", "run"],  # doc 111: the public site's files (education only, SEBI lag), never served by the T40
     "builder": ["publiclab.builder"],  # SB-3 §4f: the builder's chart examples + video drafts (Redis builder:jobs), nice 10
     "auto": ["auto"],  # auto trade (doc 99): build step 1 DRY only, logs the order it would send, sends nothing
+    "leg-watch": ["alerts.legwatch"],  # doc 115 §2: open paper legs on live prices every second (Fyers socket); reads and records, sends nothing
     "legs": ["auto.legs_run"],  # doc 115: NSE and MCX trades with several legs: dry run for every rule on paper, One-click after the PIN
 }
-LIVE_JOBS = {"alerts", "decisions", "account", "trail", "lens", "auto", "legs"}
+LIVE_JOBS = {"alerts", "decisions", "account", "trail", "lens", "auto", "legs", "leg-watch"}
 
 
 def viewer_argv(market: str) -> list[str]:

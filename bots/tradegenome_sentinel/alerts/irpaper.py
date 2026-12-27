@@ -18,6 +18,8 @@ backtest (options/position.py: strikes and expiries from the library, fills at b
 Cards: ready (the signal) -> entered (the legs with their fills) -> result (net rupees after charges, or why it did not
 open). The record is in rupees: {unit "inr", summary {trades, win_pct, net_inr, charges_inr, worst_drawdown_inr}, trades}.
 A closed position is priced once and kept; only the open one is priced again on each new minute.
+Beside it alerts/legwatch.py follows the same trade on live prices every second; its result joins the card when both ended
+(owner 27 Dec 2026). The minute record stays the one that counts: it is what the backtest does.
 """
 from __future__ import annotations
 
@@ -26,6 +28,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+from bots.tradegenome_sentinel.alerts import legwatch
 from bots.tradegenome_sentinel.strategies import ir_eval, tracker
 
 PAPER = tracker.REPO / "storage" / "bot-sentinel" / "strategy-paper"
@@ -180,17 +183,20 @@ def step(state: dict, row: dict, minutes: dict, now: datetime, send, folder: Pat
         full = warm_minutes(ir_eval.MARKET.get(row["market"], row["market"]), e["ir"], now, minutes)
         rows = ir_eval.past_ir(e["ir"], full, since_ms=lo, live=True)["setups"]
     sent, done = set(st["sent"]), []
+    fast = legwatch.record(vid, row["market"], folder / "seconds" if folder else None)["trades"] if legs else {}
     for x in rows:
         if x.get("conf_ms") is None or x["conf_ms"] < since:
             continue
         k = f"{vid}|{x['conf_ms']}"
         status = x["position"].get("status") if legs and x.get("position") else x["status"]
         opened = not legs or bool((x.get("position") or {}).get("opened"))
+        f = fast.get(f"v{k}") or {}
         ended = status in ("win", "loss") or (legs and x.get("position") is not None and not opened)
-        for name, due in (("ready", True), ("entered", opened and status in ("open", "win", "loss")), ("result", ended)):
+        for name, due in (("ready", True), ("entered", opened and status in ("open", "win", "loss")), ("result", ended),
+                          ("live_off", bool(opened and f.get("off_ms"))), ("seconds", bool(ended and f.get("state") == "final" and f.get("seconds")))):
             if due and f"{k}|{name}" not in sent:
                 sent.add(f"{k}|{name}")
-                send(name, x, e)
+                send(name, {**x, "seconds": f} if f else x, e)
                 done.append(f"{k}|{name}")
         if status in ("win", "loss"):
             st["closed"][str(x["entry_ms"])] = x
@@ -212,7 +218,8 @@ def priced(ir: dict, minutes: dict, lo: int, chain, closed: dict) -> list[dict]:
             out.append(x)
             continue
         got = closed.get(str(x["entry_ms"]))
-        out.append(got if got else {**x, "position": position.run(ir.get("position") or {}, x, chain)})
+        chart = {"chart_exit": {"ms": x["exit_ms"], "kind": x.get("exit_kind")} if x.get("exit_ms") else None}  # the rule's own exit, for the every-second check
+        out.append({**(got if got else {**x, "position": position.run(ir.get("position") or {}, x, chain)}), **chart})
     return out
 
 
@@ -269,6 +276,12 @@ def text_legs(step_name: str, x: dict, e: dict, label: str) -> str:
         return f"{head}\nStart: candle closed {when(x['conf_ms'])}. The legs open on the live chain. Paper only: no real order."
     if step_name == "entered":
         return f"{head}\nIn the trade:\n" + "\n".join(leg_words(lg) for lg in p.get("legs") or [])
+    f = x.get("seconds") or {}
+    if step_name == "live_off":
+        return f"{head}\nLive prices stopped at {when(f['off_ms'])}. The check goes on with the stored prices, about once a minute."
+    if step_name == "seconds":
+        return (f"{head}\nChecked every second: {_inr(f['net_inr'])} (closed {when(f['exit_ms'])}, {f.get('exit_kind')})"
+                f"\nChecked every minute: {_inr(p['net_inr'])} (closed {when(p['exit_ms'])}, {p.get('exit_kind')})")
     if not p.get("opened"):
         return f"{head}\nNo trade: {p.get('why') or 'the legs could not open'}."
     return (f"{head}\nResult: {p['status']} {_inr(p['net_inr'])} after {_inr(p['charges_inr'], False)} charges ({p.get('exit_kind')})\n"

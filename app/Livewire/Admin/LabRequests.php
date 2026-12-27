@@ -434,7 +434,7 @@ class LabRequests extends Component
         $stages = $version ? StrategyStageChange::with('decider')->where('strategy_version_id', $version->id)->orderBy('id')->get() : collect();
         $paper = $runs->filter(fn ($r) => $r->isOfficial() && $r->status === TestRunStatus::Done)->unique('market')
             ->map(fn ($r) => ['market' => $r->market, 'backtest' => $r->result, 'stage' => $stages->where('market', $r->market)->last()?->stage,
-                'record' => PaperRecord::read($version->id, $r->market)])->values()->all();
+                'record' => PaperRecord::read($version->id, $r->market), 'seconds' => PaperRecord::seconds($version->id, $r->market)])->values()->all();
         $onPaper = collect($paper)->contains(fn ($p) => $p['stage'] === StrategyStage::Paper);
         $market = (string) ($draft->ir['market'] ?? '');
         $own = $runs->first(fn ($r) => $r->isOfficial() && $r->status === TestRunStatus::Done && $r->market === $market);

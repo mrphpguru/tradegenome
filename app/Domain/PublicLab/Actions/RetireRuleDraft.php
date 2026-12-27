@@ -33,9 +33,7 @@ final class RetireRuleDraft
     /** Tables that hold the owner's own trading record and point at a version. */
     private const JOURNAL = ['strategy_executions', 'execution_groups', 'execution_reviews', 'behavioral_signals', 'trade_plans'];
 
-    public function __construct(private readonly ChangeStrategyStage $stage)
-    {
-    }
+    public function __construct(private readonly ChangeStrategyStage $stage) {}
 
     /**
      * What archive or delete would do to this draft, for the question on screen.
@@ -141,7 +139,8 @@ final class RetireRuleDraft
     private function files(StrategyVersion $version): array
     {
         $files = [DecideRuleDraft::exportFile($version), DecideRuleDraft::exportFile($version, archived: true),
-            ...File::glob(PaperRecord::dir().'/v'.$version->id.'__*.json')];
+            ...File::glob(PaperRecord::dir().'/v'.$version->id.'__*.json'), ...File::glob(PaperRecord::secondsDir().'/v'.$version->id.'__*.json'),
+            ...File::glob(storage_path('bot-sentinel/leg-seconds/v'.$version->id.'_*.jsonl'))];
         foreach (StrategyTestRun::withChanges()->where('strategy_version_id', $version->id)->pluck('id') as $run) {
             array_push($files, TestRunTrades::file($run), QueueChangeChecks::file($run));
         }

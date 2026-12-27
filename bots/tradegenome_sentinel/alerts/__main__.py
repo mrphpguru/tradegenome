@@ -1373,6 +1373,8 @@ def pass_irpaper(m: store.Market, state: dict, s: dict, now: datetime, root: Pat
         def send(step: str, x: dict, e: dict, row=row) -> None:
             ir, vid = e["ir"], int(row["version_id"])
             at = x.get("exit_ms") if step == "result" else (x.get("entry_ms") if step == "entered" else x["conf_ms"])
+            if step in ("live_off", "seconds"):  # the every-second check (alerts/legwatch.py): news of now
+                at = now.timestamp() * 1000
             levels = [float(v) for v in (x.get("entry"), x.get("stop"), x.get("target")) if v is not None]
             names = [n for n, v in zip(("Entry", "SL", "TP"), (x.get("entry"), x.get("stop"), x.get("target"))) if v is not None]
             side = "options" if irpaper.has_legs(ir) else ("BUY" if x["side"] == "long" else "SELL")
@@ -1383,8 +1385,9 @@ def pass_irpaper(m: store.Market, state: dict, s: dict, now: datetime, root: Pat
                  where=mark(m, int(at or x["conf_ms"]), None, levels, names) if m.port else None,  # MCX: no chart viewer
                  irpaper_key=f"v{vid}|{x['conf_ms']}", event=step,
                  card={"id": f"irpaper|v{vid}|{x['conf_ms']}", "head": f"🧩 {m.label} · {ir['name']} · paper",
-                       "step": {"ready": "Order placed (paper)", "entered": "IN THE TRADE (paper)", "result": "Result"}[step],
-                       "ready": step == "ready", "after": step in ("entered", "result"), "end": "done" if step == "result" else None})
+                       "step": {"ready": "Order placed (paper)", "entered": "IN THE TRADE (paper)", "result": "Result",
+                                "live_off": "Live prices stopped", "seconds": "Checked every second"}[step],
+                       "ready": step == "ready", "after": step in ("entered", "result", "live_off", "seconds"), "end": "done" if step == "result" else None})
         out += irpaper.step(st, row, mins, now, send)
     return out
 

@@ -98,6 +98,25 @@
                         </div>
                         @if ($on)<button type="button" class="{{ $btn }}" wire:click="paper('{{ $p['market'] }}', false)">Pause</button>
                         @elseif ($p['stage'] || $p['market'] !== $canPaper)<button type="button" class="{{ $btn }}" wire:click="paper('{{ $p['market'] }}', true)">{{ $p['stage'] ? 'Start again' : 'Start paper' }}</button>@endif
+                        @if ($s = $p['seconds'] ?? null)
+                            <div class="w-full pt-1">
+                                @if ($s['open'])<p class="text-xs text-slate-600">{{ $s['open']['live'] ? 'A trade is open and checked every second' : 'A trade is open, waiting for its live prices' }}@if ($s['open']['live'] && $s['open']['net'] !== null): <span class="font-mono {{ $tone($s['open']['net']) }}">{{ RuleDraftList::money($s['open']['net'], '₹') }}</span> at the last look @endif</p>@endif
+                                @if ($s['trades'])
+                                    <div class="max-h-64 overflow-y-auto">
+                                        <table class="mt-1 w-full text-xs">
+                                            <caption class="pb-1 text-left text-slate-600">{{ $s['trades'] === 1 ? 'The same trade' : 'The same '.$s['trades'].' trades' }}, checked two ways</caption>
+                                            <thead class="text-slate-500"><tr><th scope="col" class="py-1 text-left font-medium">Day</th><th scope="col" class="py-1 text-right font-medium">Every minute</th><th scope="col" class="py-1 text-right font-medium">Every second</th></tr></thead>
+                                            <tbody class="divide-y divide-slate-100 border-t border-slate-200">
+                                                <tr class="font-semibold"><th scope="row" class="py-1.5 text-left text-slate-900">Total</th>@foreach (['minute', 'second'] as $k)<td class="py-1.5 text-right font-mono tabular-nums {{ $tone($s[$k]) }}">{{ RuleDraftList::money($s[$k], '₹') }}</td>@endforeach</tr>
+                                                @foreach ($s['rows'] as $row)
+                                                    <tr><th scope="row" class="py-1.5 text-left font-normal text-slate-700">{{ $row['day'] }}</th>@foreach (['minute', 'second'] as $k)<td class="py-1.5 text-right font-mono tabular-nums {{ $tone($row[$k]) }}">{{ RuleDraftList::money($row[$k], '₹') }}</td>@endforeach</tr>
+                                                @endforeach
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                @endif
+                            </div>
+                        @endif
                     </li>
                 @endforeach
             </ul>

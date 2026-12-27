@@ -17,3 +17,5 @@ data-socket ticks on Redis `md:ticks:<pair>`; the viewer's `BusTicks` serves the
 is no longer remembered (every chart opens live).
 
 Related: [[sentinel-power-cut-2026-11-02]], [[ema5-status]]
+
+**Option legs (27 Dec 2026):** the same Fyers job also subscribes the symbols in Redis `md:want` and keeps `md:quote:<symbol>` (bid, ask, last) and `md:ticks:alive`. Used by `sentinel@leg-watch`, the every-second check of open paper trades (doc 115 §2a). One socket for everything: add symbols there, never a second connection.

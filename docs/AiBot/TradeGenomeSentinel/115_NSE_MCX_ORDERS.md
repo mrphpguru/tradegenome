@@ -25,6 +25,21 @@ again", time and money exits. There is no second copy of those rules, so what ru
 - **Dry run:** every NSE / MCX rule on paper gets one by itself, while the page's master switch is DRY or LIVE. Real contracts and real Kotak prices, a pretend exchange.
 - **One-click:** the rule must be switched on at the Auto trade page › Strategies › Your builder rules. The offer lives 5 minutes; after the PIN every check runs again.
 
+### 2a · The every-second check (owner 27 Dec 2026, "Yes build it"), paper only
+The paper trade looks at stored prices about once a minute, as the backtest does. `sentinel@leg-watch` (`alerts/legwatch.py`) follows the
+same trade beside it on live prices, so that 30 trades can show which way of checking earns more.
+
+`legs_feed` (what is open) → Redis `md:want` (Fyers symbols) → `sidecar-fyers/ticks.py` on its one socket → `md:quote:<symbol>`,
+`md:ticks:alive` → once a second a steadied price (the middle one of 3 seconds, `options/seconds.py`), kept in `storage/bot-sentinel/leg-seconds/`
+→ `options/position.py` over `SecondsChain`: **the same evaluator, no second copy of a rule** → `strategy-paper-seconds/v<id>__<market>.json`.
+
+- Shown on the version's page under Paper trading and as one more step on the trade's Telegram card. **The minute record stays the one that
+  counts** (30 trades, the leg trader, the gate).
+- No live price for 10 s: the stored prices go on. A minute without them during a trade is told once on the card.
+- It opens at the minute trade's entry; only the closing differs. A trade with a future leg is not watched.
+- Real trades still follow the minute record. Following the seconds is the owner's choice after the 30 trades.
+- Numbers: `config/option_rules.json › seconds`. Tests: `test_sentinel_leg_seconds.py`. Not yet seen: Fyers sending option legs in open market hours.
+
 ## 3 · How a trade moves
 1. **Buys before sells, always:** the bought leg first on the way in, the sold leg first on the way out.
 2. Limit orders only, at the other side's price plus a little (`protect_pct`), at most `slip_pct` from the paper price.

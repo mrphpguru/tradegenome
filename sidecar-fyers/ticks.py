@@ -7,6 +7,10 @@ checked 1-minute bars (doc 18: no vendor mixing); nothing here is stored beyond 
 One process, one websocket, every page: the job subscribes every market in config/markets.json with
 `"live_ticks": {"provider": "fyers", "symbol": ...}` and XADDs each tick to `md:ticks:<pair>` as
 {"T": exchange ms, "p": price, "src": "fyers"}. The viewer (live/ticks.py BusTicks) answers /api/live/ticks from it.
+Also the option legs of open paper trades (owner 27 Dec 2026, alerts/legwatch.py): the Redis key md:want holds a JSON list
+of Fyers symbols; each is subscribed on the same socket and its newest price is kept at md:quote:<symbol> as
+{"at": received ms, "p", "b", "a"}. md:ticks:alive = when the last tick of any symbol came. A symbol no longer wanted
+leaves with the next connection.
 The access token is the Fyers sidecar's own token file (token_manager, refreshed daily there); it is re-read at every
 reconnect, never copied. Runs in this sidecar's venv (fyers-apiv3 pins old libraries Sentinel's venv cannot take).
 """
@@ -21,6 +25,9 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 PREFIX = "md:ticks"
+WANT, ALIVE, QUOTE = "md:want", "md:ticks:alive", "md:quote:"  # read by bots/tradegenome_sentinel/alerts/legwatch.py
+KEEP_QUOTE_S = 86_400
+MAX_WANT = 60
 MAXLEN = 5000            # ~10 min of a busy index; the page reads only the newest
 SILENT_S = 90            # a market-hours silence this long: reconnect (a dead socket may not notice)
 MAX_BACKOFF = 60
@@ -50,6 +57,25 @@ def tick_of(msg, subs: dict[str, str]) -> tuple[str, int, str] | None:
     if price <= 0 or at <= 0:
         return None
     return subs[msg["symbol"]], at * 1000 if at < 10**11 else at, repr(price)
+
+
+def quote_of(msg, want: set[str]) -> tuple[str, dict] | None:
+    """(symbol, {"p", "b", "a"}) of a wanted leg's update; a missing side is null. None for anything else."""
+    if not isinstance(msg, dict) or msg.get("symbol") not in want or "ltp" not in msg:
+        return None
+    try:
+        p, b, a = (float(msg.get(k) or 0) or None for k in ("ltp", "bid_price", "ask_price"))
+    except (TypeError, ValueError):
+        return None
+    return (msg["symbol"], {"p": p, "b": b, "a": a}) if p or (b and a) else None
+
+
+def wanted(r) -> list[str]:
+    try:
+        rows = json.loads(r.get(WANT) or "[]")
+    except ValueError:
+        return []
+    return [s for s in rows if isinstance(s, str) and ":" in s][:MAX_WANT] if isinstance(rows, list) else []
 
 
 def stream(pair: str) -> str:
@@ -83,9 +109,19 @@ def run_once(subs: dict[str, str], r) -> None:
     from fyers_apiv3.FyersWebsocket import data_ws
     token = json.loads(config.TOKEN_FILE.read_text())["access_token"]
     last = {"t": time.monotonic(), "n": 0}
-    closed = threading.Event()
+    closed, opened, alive, want = threading.Event(), threading.Event(), {"ms": 0}, set()
 
     def on_message(msg):
+        now = int(time.time() * 1000)
+        q = quote_of(msg, want)
+        if q:
+            r.set(QUOTE + q[0], json.dumps({"at": now, **q[1]}), ex=KEEP_QUOTE_S)
+        if (q or tick_of(msg, subs)) and now - alive["ms"] >= 1000:
+            alive["ms"] = now
+            r.set(ALIVE, now, ex=KEEP_QUOTE_S)
+        if q:
+            last["t"], last["n"] = time.monotonic(), last["n"] + 1
+            return
         t = tick_of(msg, subs)
         if t is None:
             if isinstance(msg, dict) and msg.get("s") == "error":
@@ -98,6 +134,7 @@ def run_once(subs: dict[str, str], r) -> None:
     def on_open():
         sock.subscribe(symbols=list(subs), data_type="SymbolUpdate")
         log("connected, subscribed", ", ".join(subs))
+        opened.set()
 
     sock = data_ws.FyersDataSocket(access_token=f"{config.CLIENT_ID}:{token}", log_path=str(config.STORAGE), litemode=False,
                                    write_to_file=False, reconnect=False, on_connect=on_open, on_message=on_message,
@@ -105,7 +142,13 @@ def run_once(subs: dict[str, str], r) -> None:
                                    on_close=lambda e: (log("closed:", str(e)[:200]), closed.set()))
     sock.connect()
     try:
-        while not closed.wait(5):
+        while not closed.wait(1):
+            new = [s for s in wanted(r) if s not in want and s not in subs] if opened.is_set() else []
+            if new:  # the open legs: an old connection's price must not pass for this one's
+                r.delete(*[QUOTE + s for s in new])
+                want.update(new)
+                sock.subscribe(symbols=new, data_type="SymbolUpdate")
+                log("legs subscribed", ", ".join(new))
             if time.monotonic() - last["t"] > SILENT_S and _market_hours():
                 log(f"no tick for {SILENT_S} s in market hours: reconnecting")
                 break

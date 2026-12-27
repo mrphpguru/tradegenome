@@ -60,5 +60,9 @@
   "about": "Backtest / replay fills (never a made-up premium): buy at the ask, sell at the bid where a stored quote has them (from 7 Aug 2026); otherwise the last price moved against us by slip_points. Paper fills cross the live bid / ask the same way. The verdict says which one it used.",
   "with_bid_ask": "cross",
   "slip_points": {"nifty": {"sell": 2.0, "buy": 0.5}, "default": {"sell": 1.0, "buy": 0.5}}
+ },
+ "seconds": {
+  "about": "The every-second check of an open paper trade (owner 27 Dec 2026, options/seconds.py, alerts/legwatch.py): a price counts as the middle one of the last `samples` seconds, so one odd print closes nothing; live prices are on while any tick came in the last alive_s seconds, else the stored minute prices go on; tell_after_s without them during a trade is told on Telegram.",
+  "samples": 3, "alive_s": 10, "row_s": 5, "evaluate_s": 10, "tell_after_s": 60, "final_after_s": 150
  }
 }
