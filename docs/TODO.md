@@ -1635,3 +1635,7 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
 - 2026-12-27 22:00 IST (rule drafts thread) FIXED, found before the first option paper trade: the paper runner keeps one option chain for the day, and since 24 Dec (`d24a9e7e`) that chain also kept the day's first list of captures. An open paper trade never saw a later price: no leg stop, no loss or profit limit, and the opening price again at the close. No option rule had closed a paper trade yet, so no record is wrong.
   - `history.Chain.refresh()` is now the one way to look again; `irpaper.chain_of` calls it every minute. The old test used a stand-in with the old field names, so it stayed green; the new one runs the real `Chain` on stand-in tables and fails on the old code.
   - An open trade now reads only its own strikes each minute (`focus`), as a closed one did, not every whole chain of the day again.
+- 2026-12-27 (T40 deploy thread) 9147ec0d deployed (paper: an open option trade sees every new capture). Restarted alerts only at 21:34 IST.
+  - NIFTY v64 and MCX v33 backtests are unchanged on old and new code; 20 tests pass.
+  - After the restart: alerts state unchanged apart from the clocks. The RSI 52/32 position is still there (sold 27000 CE 30 Mar, hedge 27500 CE 25 Jan). v69 nifty is on paper, irpaper error null.
+  - sentinel@legs prices from live broker quotes (Kotak sidecar), not from history.Chain, so its dry run does not have this fault. It follows the paper trades through the file alerts writes, which now updates.
