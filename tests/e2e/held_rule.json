@@ -1,0 +1,120 @@
+{
+ "ir_version": 2,
+ "vocabulary_version": 1,
+ "key": "natural-gas-mini-sell-4-rupee-call-put",
+ "name": "Natural gas mini, sell ₹4 call and put to expiry",
+ "market": "mcx_natgas",
+ "tf": "15m",
+ "tz": "Asia/Kolkata",
+ "days": [
+  "mon",
+  "tue",
+  "wed",
+  "thu",
+  "fri"
+ ],
+ "max_trades_per_day": 1,
+ "side": "both",
+ "direction_from": null,
+ "setup": [
+  {
+   "id": "t",
+   "block": "at_time",
+   "params": {
+    "after_min": 60,
+    "tf": "15m"
+   },
+   "window": {
+    "session": "mcx_session"
+   }
+  }
+ ],
+ "entry": {
+  "block": "order",
+  "params": {
+   "type": "close"
+  }
+ },
+ "stop": {
+  "block": "stop",
+  "params": {
+   "at": "none",
+   "offset_pts": 0
+  }
+ },
+ "target": {
+  "block": "target",
+  "params": {
+   "kind": "none"
+  }
+ },
+ "manage": [],
+ "exit": [],
+ "position": {
+  "legs": [
+   {
+    "kind": "CE",
+    "lots": 2,
+    "side": "sell",
+    "expiry": {
+     "rule": "month",
+     "n": 0
+    },
+    "strike": {
+     "rule": "premium",
+     "inr": 4
+    },
+    "exit": {
+     "then": "stay",
+     "target": {
+      "unit": "pct",
+      "value": 80
+     },
+     "stop": {
+      "unit": "pct",
+      "value": 150
+     }
+    }
+   },
+   {
+    "kind": "PE",
+    "lots": 2,
+    "side": "sell",
+    "expiry": {
+     "rule": "month",
+     "n": 0
+    },
+    "strike": {
+     "rule": "premium",
+     "inr": 4
+    },
+    "exit": {
+     "then": "stay",
+     "target": {
+      "unit": "pct",
+      "value": 80
+     },
+     "stop": {
+      "unit": "pct",
+      "value": 150
+     }
+    }
+   }
+  ],
+  "size": "NATGASMINI",
+  "exits": [
+   {
+    "kind": "before_expiry_days",
+    "value": 2
+   },
+   {
+    "kind": "lock_inr",
+    "value": 2000,
+    "keep": 1000
+   }
+  ],
+  "template": "short_strangle",
+  "instrument": "options",
+  "underlying": "mcx_natgas"
+ }
+}

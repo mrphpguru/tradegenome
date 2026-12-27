@@ -3,7 +3,9 @@
 @php
     $lib = \App\Domain\StrategyCompiler\Blocks\OptionCatalog::legExits();
     $n = count($lx['legs']);
-    $toggle = fn (string $s) => $legOpen === $s ? 'null' : "'{$s}'";
+    $rowsOf = [...$lx['groups'], ...$lx['legs']];
+    $isOpen = fn (string $s) => $legOpen === $s || ($legOpen === 'saved' && ($n === 2 || $s === ($rowsOf[0]['scope'] ?? null)));
+    $toggle = fn (string $s) => ! $isOpen($s) ? "'{$s}'" : ($legOpen === 'saved' && $n === 2 ? ($s === '1' ? "'2'" : "'1'") : 'null');
 @endphp
 <section class="tg-st-card" aria-labelledby="ex-legs" data-legs-exit>
     <h2 id="ex-legs"><span class="tg-st-n">2</span>Each leg on its own</h2>
@@ -20,8 +22,8 @@
         </div></div></div>
     @elseif ($lx['mode'] === 'own')
         <div class="tg-lg-wrap"><div @class(['tg-lg-legs', 'two' => $n === 2])>
-            @foreach ([...$lx['groups'], ...$lx['legs']] as $l)
-                @php $open = $legOpen === $l['scope']; $group = ! ctype_digit($l['scope']); $other = $n === 2 && ! $group ? $lx['legs'][$l['scope'] === '1' ? 1 : 0]['what'] : null; @endphp
+            @foreach ($rowsOf as $l)
+                @php $open = $isOpen($l['scope']); $group = ! ctype_digit($l['scope']); $other = $n === 2 && ! $group ? $lx['legs'][$l['scope'] === '1' ? 1 : 0]['what'] : null; @endphp
                 <div @class(['tg-lg', 'group' => $group, 'shut' => ! $open]) wire:key="leg-{{ $l['scope'] }}">
                     <button type="button" class="tg-lg-head" aria-expanded="{{ $open ? 'true' : 'false' }}" wire:click="$set('legOpen', {{ $toggle($l['scope']) }})">
                         <b>{{ $l['name'] }}</b>@unless ($group)<small>{{ $l['where'] }}</small>@endunless

@@ -9,6 +9,8 @@
     $field = 'min-h-9 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus:border-primary-500 focus:ring-primary-500';
     $kinds = ['CE' => 'Call', 'PE' => 'Put', 'FUT' => 'Future', 'signal' => 'With the signal', 'signal_opposite' => 'Against the signal', 'signal_future' => 'Future with the signal'];
     $exitNames = ['loss_inr' => 'Loss reaches ₹', 'profit_inr' => 'Profit reaches ₹', 'loss_pct_of_premium' => 'Loss reaches % of premium', 'profit_pct_of_premium' => 'Profit reaches % of premium'];
+    $setNames = $exitNames + ['before_expiry_days' => 'Days before expiry', 'lock_inr' => 'Lock in profit once it reaches ₹', 'lock_pct_of_premium' => 'Lock in profit once it reaches % of premium', 'half_inr' => 'Take half off at ₹', 'half_pct_of_premium' => 'Take half off at % of premium'];
+    $legWays = array_filter(array_map(fn ($lg) => \App\Domain\StrategyCompiler\Blocks\OptionCatalog::legRule($pos, $lg), $legs));
     $tag = 'inline-flex items-center rounded-md border border-dashed border-slate-300 px-1.5 py-0.5 text-[11px] text-slate-500';
 @endphp
 <section class="{{ $card }}" aria-labelledby="pos-h">
@@ -35,8 +37,12 @@
                 <p class="{{ $lbl }}">Close the whole position early when…</p>
                 @foreach ($pos['exits'] ?? [] as $j => $x)
                     <div class="flex flex-wrap items-end gap-2" wire:key="pexit-{{ $j }}">
-                        <label for="px-{{ $j }}" class="pb-2 text-sm text-slate-700">{{ $exitNames[$x['kind']] ?? $x['kind'] }}</label>
+                        <label for="px-{{ $j }}" class="pb-2 text-sm text-slate-700">{{ $setNames[$x['kind']] ?? $x['kind'] }}</label>
                         <input id="px-{{ $j }}" type="number" min="0" step="any" wire:model.live.debounce.400ms="ir.position.exits.{{ $j }}.value" class="{{ $field }} w-28">
+                        @isset($x['keep'])
+                            <label for="pk-{{ $j }}" class="pb-2 text-sm text-slate-700">never below</label>
+                            <input id="pk-{{ $j }}" type="number" min="0" step="any" wire:model.live.debounce.400ms="ir.position.exits.{{ $j }}.keep" class="{{ $field }} w-28">
+                        @endisset
                         <button type="button" class="{{ $iconBtn }}" wire:click="removePositionExit({{ $j }})" aria-label="Remove this exit">✕</button>
                     </div>
                 @endforeach
@@ -47,6 +53,10 @@
                         @endforeach
                     </div>
                 @endif
+                @foreach ($legWays as $i => $way)
+                    <p class="text-sm text-slate-700">Leg {{ $i + 1 }}: {{ \App\Domain\StrategyCompiler\Blocks\OptionCatalog::legRuleWords($way) }}</p>
+                @endforeach
+                <button type="button" class="{{ $btn }}" wire:click="toExits">Change when it ends</button>
                 <p class="text-xs text-slate-500">The chart's own exits (time exit, stop, target) close it too.</p>
             </div>
 

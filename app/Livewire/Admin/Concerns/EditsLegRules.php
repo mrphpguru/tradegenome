@@ -12,7 +12,7 @@ use App\Domain\StrategyCompiler\Blocks\OptionCatalog;
 trait EditsLegRules
 {
     /** The scope whose settings are unfolded. */
-    public ?string $legOpen = null;
+    public ?string $legOpen = null;  // 'saved': a saved rule just opened, so what it has is in view, not behind closed cards
 
     /** 'off', 'all' (one rule for every leg) or 'own' (by leg). */
     public static function legMode(array $ir): string

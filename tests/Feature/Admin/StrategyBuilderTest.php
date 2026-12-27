@@ -438,6 +438,29 @@ class StrategyBuilderTest extends TestCase
         $this->assertSame([], app(IrValidator::class)->validate($m->get('ir')));
     }
 
+    public function test_change_in_builder_shows_and_keeps_everything_the_version_has(): void
+    {
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $ir = json_decode((string) file_get_contents(base_path('tests/e2e/held_rule.json')), true);
+        $ir['days'] = ['tue', 'thu'];
+        $open = fn (array $ir) => Livewire::withQueryParams(['draft' => app(\App\Domain\PublicLab\Actions\SaveBuiltRule::class)($ir)->id])->actingAs($owner)->test(StrategyBuilder::class);
+
+        $b = $open($ir)->assertSet('stage', 'review')->call('goStep', 'exit');
+        $this->assertSame(2, substr_count($b->html(), 'aria-expanded="true" wire:click="$set(\'legOpen\''));  // both legs' numbers in view, on a phone too
+        $b->assertSeeHtml('id="lg-1-stop"')->assertSeeHtml('id="lg-2-target"')
+            ->call('toCheck')->assertDontSeeHtml('>before_expiry_days<')->assertSee('Days before expiry')->assertSee('never below')
+            ->assertSee('Leg 2: stop at 150% against it');
+        $b->call('changeMarket')->assertSet('pickSize', 'NATGASMINI')->call('startBuilding')->call('toStart')->call('toExits')->call('toReview');
+        $this->assertSame($ir['days'], $b->get('ir')['days']);  // "Change market" and back put every weekday on
+        $this->assertEquals($ir['position'], $b->get('ir')['position']);
+
+        $ir['position']['exits'] = [];
+        foreach ([0, 1] as $i) {
+            unset($ir['position']['legs'][$i]['exit']);
+        }
+        $this->assertSame([], $open($ir)->call('toExits')->get('ir')['position']['exits'] ?? []);  // held to expiry: no ₹3,000 / ₹2,000 put in
+    }
+
     public function test_when_to_exit_is_the_end_of_the_story_with_money_in_rupees_by_default(): void
     {
         $owner = User::factory()->create(['is_super_admin' => true]);

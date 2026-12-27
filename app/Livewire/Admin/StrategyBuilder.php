@@ -113,6 +113,7 @@ class StrategyBuilder extends Component
         }
         $this->restorePicks();
         $this->money = self::moneyOf($this->ir);
+        $this->legOpen = 'saved';
         $this->stage = 'review';
     }
 
@@ -221,12 +222,15 @@ class StrategyBuilder extends Component
             return;
         }
         $same = ($this->ir['market'] ?? null) === $asset['market'];
+        $keep = $same && ($this->ir['setup'] ?? []) !== [];  // back from "Change market" on the same market: its days and clock stay
         $this->ir = ($this->ir['setup'] ?? []) !== [] ? $this->ir : $this->blank();
         $this->ir['market'] = $asset['market'];
         $this->ir['tf'] = $this->pickTf;
         $this->clockCandles();
-        $this->ir['tz'] = $pack['tz'];
-        $this->ir['days'] = $pack['days'];
+        if (! $keep) {
+            $this->ir['tz'] = $pack['tz'];
+            $this->ir['days'] = $pack['days'];
+        }
         $name = trim($this->pickName);
         if ($name !== '' || ($this->ir['name'] ?? '') === '') {
             $this->ir['name'] = $name !== '' ? $name : $this->autoName();
@@ -271,7 +275,7 @@ class StrategyBuilder extends Component
     public function toExits(): void
     {
         $this->normalize();
-        if (self::tradeOf($this->ir) !== null && ($this->ir['position']['exits'] ?? []) === [] && ($this->ir['exit'] ?? []) === []
+        if ($this->draftId === null && self::tradeOf($this->ir) !== null && ($this->ir['position']['exits'] ?? []) === [] && ($this->ir['exit'] ?? []) === []
             && self::legMode($this->ir) === 'off') {
             $this->ir['position']['exits'] = [['kind' => 'profit_inr', 'value' => 3000], ['kind' => 'loss_inr', 'value' => 2000]];
             if (($at = $this->closeTime()) !== null) {

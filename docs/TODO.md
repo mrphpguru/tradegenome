@@ -1703,3 +1703,8 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - v67 and v69 unchanged, in the backtest and the exam part.
   - The v74 long Stories now build in 1.6–5.5 s.
   - Alerts still has the old pricing until its next restart, after Monday's paper trade.
+- 2026-12-28 00:15 IST: "CHANGE IN BUILDER" SHOWS EVERYTHING THE VERSION HAS (owner on the ₹4 natural gas call and put: "every data is
+  not filed in of previous version"). Nothing was lost from the saved rule; on a phone the legs' stop 150% / target 80% sat behind two
+  closed cards, and the full rule page showed `lock_inr` / `before_expiry_days` without the "never below" amount or the legs' rules.
+  Found beside it: "Change market" and back reset chosen weekdays; a saved rule without exits got ₹3,000 / ₹2,000. All fixed (SB-5).
+  Looked first: `StrategyBuilder::openSaved`, `EditsLegRules`, e2e `leg_exits.mjs`; the new journey is `change_in_builder.mjs`.
