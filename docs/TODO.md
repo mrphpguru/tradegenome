@@ -1667,3 +1667,7 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - No public-bench file existed for option rules: position.explore never uses that cache.
   - Alerts picks up the new slip at its next restart; no MCX rule is on paper.
 - [x] 2026-12-27 22:40 IST (rule drafts thread) Find a better version: animated waiting screen from the first second (owner photo: empty map while version 1 ran again). Looked first: `components/tg/test-wait.blade.php`, its shell moved to `components/tg/wait.blade.php` and used by both. Browser journeys find_better_version 39 ok, test_wait 10 ok; PHP 35, Sentinel 12.
+- 2026-12-27 (T40 deploy thread) Searches 3, 4 and 5 on the natgas mini (v70) gave no winner. Each found the same best try: leg 30 %, close 23:15, start 10:15, loss 20 %, net −₹1,232 against −₹4,995, removed at the "near" check. Searches 4 and 5 are "search further" runs that repeated search 3.
+  - fa1621b3 deployed (animated search loader); public-lab restarted at 22:42 IST.
+  - Slip on my side: the idle check said busy (run 84) and the chained command did not stop. Run 84 had already finished at 22:41:48, so nothing was cut.
+  - Owner made natgas version 2 (v72, draft 73): run 84, 58 trades, −₹9,721.
