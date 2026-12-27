@@ -21,3 +21,4 @@ risk management. Full doc: `docs/AiBot/TradeGenomeSentinel/114_SENTINEL_LIVE_TRA
 Related: [[auto-trading-development-rule]], [[builder-to-auto-cycle]], [[feedback-auto-trade-as-tested]], [[place-sl-pin]].
 
 **27 Dec 2026, 15:18 IST (owner):** "We have settings page for auto trade That must be used to controle everything's". Every switch, limit, broker and One-click choice for NSE, MCX and crypto lives on `/admin/auto-trade` (doc 98). NSE and MCX limits are separate, ₹2,500 max each (owner, 27 Dec 15:52 IST). Never put an owner's limit or switch in a config file or ask for it in chat: he types it there.
+- **First real order (27 Dec):** owner said yes to exactly one NIFTY test order at Kotak on 28 Dec 09:30, ₹500 at most, cancelled after: `broker/try_order.py`, doc 115 §9. Not a yes for any other order.

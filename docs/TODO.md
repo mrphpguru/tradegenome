@@ -1582,3 +1582,6 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - The owner's page changes, pending 28 Dec 06:00 IST: fo_nse on, fo_mcx on, fo_nse_day_loss 2500, fo_mcx_day_loss 2500.
   - The other five limits per exchange are unset, so a real order stays refused. The sidecar switches are still absent.
 - 2026-12-27 16:20 IST (live trading thread) Owner saved Real orders On and only the day loss (NSE and MCX): five limits still 0. Checked in code and by a test with exactly his values: nothing can be sent. The page now names the limits still missing in each section (`RuleCatalog::missing`, doc 98).
+- 2026-12-27 16:40 IST (live trading thread) Owner: Kotak support is too slow, test now. His yes on the card: ONE real NIFTY test order, Monday 28 Dec 09:30, ₹500 at most, then cancelled. Built `broker/try_order.py` (5 tests, doc 115 §9); not run yet.
+  - Looked first: `auto/legs_run.py` and `broker/sidecar.py`. The leg trader only follows a rule on paper, so it cannot send a lone order; the test reuses its broker client, contract lookup, tick rounding, session check and /stop.
+  - [ ] MCX lots or units: margin check with 1 and 100 crude on the T40 (read only). [ ] Orders switched off again after the test.

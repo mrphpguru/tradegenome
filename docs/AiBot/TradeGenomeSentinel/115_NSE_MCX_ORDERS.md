@@ -61,7 +61,7 @@ All of these are checked in code; one missing and nothing is sent.
 | A fixed internet address registered in Kotak Neo › Trade API | owner | **registered at Kotak 27 Dec 16:02 IST** (primary = the T40's IPv4 of today; not a fixed line: it changed once around 29 Nov, one change in 7 days). Only place / modify / cancel need it; reading works without. The login must come from the same address |
 | The rule on One-click, paper gate passed | owner, and the gate | the switch opens at 30 paper trades; the rest of the gate is not worked out, so Sentinel still refuses |
 | Kotak's order book words (`ordSt`, field names) seen once on the real account | read on the T40 | **not seen**: written from Kotak's documents. An unknown word counts as "still open" |
-| MCX: does Kotak count units or lots | Kotak's answer | not known, so MCX is refused. Its list says crude lot 100; a wrong guess is 100 times too large |
+| MCX: does Kotak count units or lots | Kotak's answer, or its margin check asked for crude with 1 and with 100 (sends no order; asked of the T40 27 Dec) | its API PDF says the quantity is a multiple of the list's lot size, without naming MCX; its help page says commodities go in lots. Not settled, so MCX is refused. Its list says crude lot 100; a wrong guess is 100 times too large |
 | Freeze quantity per order | exchange circular | not filled in: more than 1 lot is refused |
 
 Then: the smallest size first, one NIFTY leg bought and sold again, with the owner watching.
@@ -95,3 +95,12 @@ Kotak checks the registered address only on place, modify and cancel, and on 22 
 ## 8 · Not built yet
 The gate worked out · Dhan · one risk total together with crypto · RSI 52/32
 (it has its own paper runner, not the feed of §2) · a check of real fills against the broker's contract note.
+
+## 9 · The first real test order (owner's yes, 27 Dec 2026 16:15 IST, for ONE order on Monday 28 Dec at 09:30)
+`python -m bots.tradegenome_sentinel.broker.try_order` shows the order; `--send 2026-12-28` sends it. One lot of a NIFTY call whose
+whole premium is at most ₹500, a buy limit at half the best bid so it rests; read back, cancelled, read back. Once per broker ever
+(record: `storage` › legs/try_order/kotak.json). It never sells: if it fills, tell the owner. The page switches, limits and the
+30-trade gate are neither used nor changed. Its `words` are Kotak's real status words: check them against `sidecar/orders.py state()`.
+
+Steps on the T40: before 09:00 put `KOTAK_ORDERS_ENABLED=true` in `sidecar/.env` and restart the Kotak sidecar (login must answer) →
+09:25 show it → 09:30 send it → take the line out again and restart the sidecar, whatever the result → prices running again.
