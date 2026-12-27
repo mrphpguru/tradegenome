@@ -1527,3 +1527,6 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - [ ] FOUND: the word "DRY" misleads: ▶ Place + PIN sends a real order on DRY. Proposal: say it on the panel and the card (a small wording change, needs the owner's yes).
   - [ ] FOUND: no builder rule has a closed paper trade; all five started versions (26, 27, 28, 33, 46) are paused. Prove one end to end before any One-click work for builder rules.
   - [x] AB17 is done: `sentinel@lens` was active on the T40 on 27 Dec (PROGRESS and task said it still waited). AB16 (was the token replaced?) stays open.
+- 2026-12-27 (T40 deploy thread) Work copy: `git config core.hooksPath .githooks` set (SC-1 R20).
+  - The pre-push hook only runs docs/docs_check.py on the pushed range. It reads files and git diffs and stops the push when something is missing; it writes and changes nothing. exp/* branches and tags are skipped.
+  - docs_check passes on the repo now and on 81db0110..HEAD.
