@@ -1689,3 +1689,4 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - v73 run 91: 16 trades, 1 won, −₹18,651, no overlaps. Change checks 92–94 were made again.
   - v74, v64 and v33 trades are unchanged on the new code.
   - Long Story timings: story_s 12.9 / 18.3 / 31.9 s for v74. py-spy on the builder was refused (ptrace_scope 1), so there is no profile.
+- [x] 2026-12-27 23:55 IST (rule drafts thread) A long option Story spent most of its time working out the same charges again and again (one trade: 16,000 prices); each order is now worked out once per trade (`position._charges` seen). Same results.

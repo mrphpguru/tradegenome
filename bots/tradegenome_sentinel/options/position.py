@@ -208,17 +208,25 @@ def _exit_hit(exits: list[dict], pnl: float, prem: float, armed: set | None = No
     return None
 
 
-def _charges(lg: dict, und: dict, broker: str | None) -> float:
-    """Charges per order: the open, and each closing order (a leg closed in parts pays for each part)."""
+def _charges(lg: dict, und: dict, broker: str | None, seen: dict | None = None) -> float:
+    """Charges per order: the open, and each closing order (a leg closed in parts pays for each part). seen: orders already
+    worked out for this trade (a path prices the same order thousands of times: 80 % of a long Story, 27 Dec 2026)."""
     seg = und.get("futures_charges_segment") if lg["kind"] == "FUT" else und.get("charges_segment")
     if not seg:
         return 0.0
     day = history.ist_day(lg["entry_ms"]).isoformat()
     buy_open = lg["side"] == "buy"
-    total = charges.segment_order_inr(seg, lg["entry"], lg["qty"], not buy_open, broker, day)["total"]
+    seen = {} if seen is None else seen
+
+    def order(px: float, qty, buy: bool) -> float:
+        k = (seg, px, qty, buy, day)
+        if k not in seen:
+            seen[k] = charges.segment_order_inr(seg, px, qty, buy, broker, day)["total"]
+        return seen[k]
+    total = order(lg["entry"], lg["qty"], not buy_open)
     parts = lg.get("parts") or ([{"px": lg["exit"], "qty": lg["qty"]}] if lg.get("exit") is not None else [])
     for p in parts:
-        total += charges.segment_order_inr(seg, p["px"], p["qty"], buy_open, broker, day)["total"]
+        total += order(p["px"], p["qty"], buy_open)
     return total
 
 
@@ -402,12 +410,13 @@ def _run(position: dict, trade: dict, src, broker: str | None = None, lot: int |
         return got
 
     exit_kind, exit_at, armed, done_gross, gap, seen, trail = None, None, set(), 0.0, None, t_in, []
+    paid: dict[tuple, float] = {}
     if path:  # the start: what closing everything at once would give (the spread and the charges)
         v0 = [_quote_close(lg, t_in, src, uid) for lg in legs]
         if all(v[0] is not None for v in v0):
             g0 = sum(_pnl(lg, v[0]) for lg, v in zip(legs, v0))
             trail.append({"ms": t_in, "gross_inr": round(g0, 2), "px": {lg["n"]: round(v[0], 2) for lg, v in zip(legs, v0)}, "stop": {lg["n"]: _stop_now(lg) for lg in legs},
-                          "net_inr": round(g0 - sum(_charges({**lg, "exit": v[0], "parts": None}, und, broker) for lg, v in zip(legs, v0)), 2)})
+                          "net_inr": round(g0 - sum(_charges({**lg, "exit": v[0], "parts": None}, und, broker, paid) for lg, v in zip(legs, v0)), 2)})
     for m in moments:
         if m > read_to:
             focus(m)
@@ -446,7 +455,7 @@ def _run(position: dict, trade: dict, src, broker: str | None = None, lot: int |
         if path:
             trail.append({"ms": m, "gross_inr": round(pnl, 2), "px": {legs[i]["n"]: round(vals[i][0], 2) for i in live},
                           "stop": {legs[i]["n"]: _stop_now(legs[i]) for i in live}, "idle": {n: v for n, lg in waiting.items() if may_enter(lg, m) and (v := idle_price(lg, m)) is not None},
-                          "net_inr": round(pnl - sum(_charges({**legs[i], "parts": legs[i]["parts"] + ([{"px": vals[i][0], "qty": legs[i]["open_qty"]}] if i in live else [])}, und, broker)
+                          "net_inr": round(pnl - sum(_charges({**legs[i], "parts": legs[i]["parts"] + ([{"px": vals[i][0], "qty": legs[i]["open_qty"]}] if i in live else [])}, und, broker, paid)
                                                      for i in range(len(legs))), 2)})
         seen, m_prev = m, seen
         if half and not any(p["why"] == "half" for lg in legs for p in lg["parts"]):
