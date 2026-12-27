@@ -65,6 +65,35 @@ def front_minutes(conn, und: dict, lo: int, hi: int) -> dict:
     return out
 
 
+def rolls(conn, und: dict, lo: int, hi: int) -> list[tuple[int, float]]:
+    """[(roll ms, new contract − old contract)] in (lo, hi]: the two closes at the last minute both traded before the chart moved on.
+    A roll whose contracts share no minute in the week before has no known gap and is left out."""
+    from bots.tradegenome_sentinel.store import instrument_bars
+    ws, out = windows(contracts(conn, und["future_prefix"]), int(und.get("roll_days_before_expiry") or 0)), []
+    for (a, _, end, _), (b, *_) in zip(ws, ws[1:]):
+        if not lo < end <= hi:
+            continue
+        with conn.cursor() as c:
+            c.execute("SELECT x.close, y.close FROM instrument_bars x JOIN instrument_bars y ON y.instrument_id=%s AND y.granularity='m1' AND y.ts_utc=x.ts_utc "
+                      "WHERE x.instrument_id=%s AND x.granularity='m1' AND x.ts_utc >= %s AND x.ts_utc < %s ORDER BY x.ts_utc DESC LIMIT 1",
+                      (b, a, instrument_bars._dt(end - 7 * 86_400_000), instrument_bars._dt(end)))
+            row = c.fetchone()
+        if row:
+            out.append((end, float(row[1]) - float(row[0])))
+    return out
+
+
+def day_closes(conn, iid: int, day: date) -> tuple[list[int], list[float]]:
+    """(when each 1-minute bar of the contract finished, its close) on one IST day."""
+    from bots.tradegenome_sentinel.store import instrument_bars
+    lo = _day_ms(day)
+    with conn.cursor() as c:
+        c.execute("SELECT TIMESTAMPDIFF(SECOND, '1970-01-01 00:00:00', ts_utc) * 1000, close FROM instrument_bars "
+                  "WHERE instrument_id=%s AND granularity='m1' AND ts_utc >= %s AND ts_utc < %s ORDER BY ts_utc", (iid, instrument_bars._dt(lo), instrument_bars._dt(lo + 86_400_000)))
+        rows = c.fetchall()
+    return [int(t) + 60_000 for t, _ in rows], [float(v) for _, v in rows]
+
+
 def front_at(conn, und: dict, ms: int) -> tuple[int, date] | None:
     """(instrument id, expiry) of the chart's contract at ms (the Story names it)."""
     for iid, a, b, exp in windows(contracts(conn, und["future_prefix"]), int(und.get("roll_days_before_expiry") or 0)):

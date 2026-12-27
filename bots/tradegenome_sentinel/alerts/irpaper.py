@@ -18,6 +18,8 @@ backtest (options/position.py: strikes and expiries from the library, fills at b
 Cards: ready (the signal) -> entered (the legs with their fills) -> result (net rupees after charges, or why it did not
 open). The record is in rupees: {unit "inr", summary {trades, win_pct, net_inr, charges_inr, worst_drawdown_inr}, trades}.
 A closed position is priced once and kept; only the open one is priced again on each new minute.
+A trade can stay open for minutes, days, weeks or months, on every market (owner 28 Dec 2026): setups() saves the open one and
+follows it until its own exit, never past what the 3-day window shows.
 Beside it alerts/legwatch.py follows the same trade on live prices every second; its result joins the card when both ended
 (owner 27 Dec 2026). The minute record stays the one that counts: it is what the backtest does.
 """
@@ -25,8 +27,9 @@ from __future__ import annotations
 
 import json
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from bots.tradegenome_sentinel.alerts import legwatch
 from bots.tradegenome_sentinel.strategies import ir_eval, tracker
@@ -34,6 +37,8 @@ from bots.tradegenome_sentinel.strategies import ir_eval, tracker
 PAPER = tracker.REPO / "storage" / "bot-sentinel" / "strategy-paper"
 REFRESH_S = 60
 WINDOW_DAYS = 3
+MIN, DAY_MS = 60_000, 86_400_000
+WAIT_MS = 600_000  # a trade whose option prices are not stored yet is looked at again for this long before "No trade" is said
 _stages: dict = {"at": 0.0, "rows": []}
 _minutes: dict[str, tuple[int, dict]] = {}
 _exports: dict[str, tuple[int, dict]] = {}
@@ -123,9 +128,9 @@ def warm_minutes(key: str, ir: dict, now: datetime, minutes: dict) -> dict:
     hit = _history.get((key, days))
     if not hit or hit[0] != now.date():
         from bots.tradegenome_sentinel.strategies import bench
-        hi = int(now.timestamp() * 1000) - WINDOW_DAYS * 86_400_000
+        hi = int(now.timestamp() * 1000) - (WINDOW_DAYS - 1) * 86_400_000  # a day more than needed now: the window moves on until tomorrow's read
         try:
-            hit = (now.date(), bench.load_minutes(key, hi - (days - WINDOW_DAYS + 1) * 86_400_000, hi))
+            hit = (now.date(), bench.load_minutes(key, hi - (days - WINDOW_DAYS + 2) * 86_400_000, hi))
         except Exception as e:  # the store is unreachable: run on the recorder's days; the EMA waits for its warm-up
             print(f"irpaper: no stored minutes for {key} warm-up: {e}", flush=True)
             return minutes
@@ -141,7 +146,7 @@ def since_ms(row: dict) -> int:
         return 0
 
 
-def record(vid: int, market: str, since: int, closed: list[dict], folder: Path | None = None) -> Path:
+def record(vid: int, market: str, since: int, closed: list[dict], folder: Path | None = None, now_open: list[dict] | None = None) -> Path:
     """The paper record for the panel (SB-3 §4d), with the bench's fees."""
     from bots.tradegenome_sentinel.strategies import bench
     ts = bench.priced(closed, market)
@@ -151,8 +156,96 @@ def record(vid: int, market: str, since: int, closed: list[dict], folder: Path |
             "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "summary": {"trades": n, "win_pct": round(100 * sum(t["status"] == "win" for t in ts) / n, 1) if n else None,
                         "net_r": net, "avg_r": round(net / n, 3) if n else None},
-            "trades": ts}
+            "trades": ts, "open": now_open or []}
     return _write(vid, market, body, folder)
+
+
+def window_from(minutes: dict, since: int, tz: str) -> int:
+    """From when the runner looks for a start: the moment it went on paper, or the first whole day of its minutes. The day the window
+    begins inside is left out: half a day can show a start that the whole day does not have. An open trade is followed from its
+    own saved state, so none is lost with that day."""
+    lo, hi = min(minutes), max(minutes)
+    if since >= lo or hi - lo < (WINDOW_DAYS - 1) * DAY_MS:
+        return max(since, lo)
+    d = datetime.fromtimestamp(lo / 1000, ZoneInfo(tz))
+    return int((d.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)).timestamp() * 1000)
+
+
+def reach_back(key: str, minutes: dict, kept: dict) -> dict:
+    """The minutes since the open trade was last kept: after days with the job off, or a long holiday, the stored bars fill in."""
+    at, lo = int(kept.get("at") or kept["entry_ms"]), min(minutes)
+    if at >= lo:
+        return minutes
+    from bots.tradegenome_sentinel.strategies import bench
+    return {**{t: v for t, v in bench.load_minutes(key, at, lo).items() if t < lo}, **minutes}
+
+
+def setups(ir: dict, key: str, minutes: dict, since: int, st: dict, chain=None) -> list[dict]:
+    """What the rule did up to the newest minute, oldest first: every setup of the window, an open trade followed from its saved
+    state however long ago it opened, and the trades closed in the last day (their later cards). A rule whose trade can stay
+    open for days or months (ir_eval.long_trade) has one at a time: the next start counts once the last one closed.
+
+    st["open"] = {conf_ms: {"chart": where the chart trade stood a day ago, "pos": the same for its legs}}: plain numbers in the
+    alerts state, so a restart, a pause or a new "since" goes on with the same trade, strikes and fills."""
+    legs, long, lo = has_legs(ir), ir_eval.long_trade(ir), window_from(minutes, since, ir["tz"])
+    held, newest = st.setdefault("open", {}), max(minutes)
+    exp = getattr(chain, "expiries", None)
+    over = {str(x["conf_ms"]): x for x in st["closed"].values()}
+
+    def priced(x: dict) -> dict:
+        """x with its option position, and what has to be kept of it."""
+        k = str(x["conf_ms"])
+        chart = x.pop("kept", None)
+        if legs and x["status"] != "pending" and x.get("entry_ms"):
+            from bots.tradegenome_sentinel.options import position
+            x["chart_exit"] = {"ms": x["exit_ms"], "kind": x.get("exit_kind")} if x.get("exit_ms") else None  # the rule's own exit, for the every-second check
+            was = (held.get(k) or {}).get("pos")
+            p = position.run(ir.get("position") or {}, x, chain, kept=was, now=newest + MIN)
+            pos = p.pop("kept", None)
+            if not p["opened"] and newest + MIN < x["entry_ms"] + WAIT_MS:
+                return x  # its prices may still be on their way: no verdict yet
+            x["position"] = p
+            if p.get("status") in ("open", "no_price") and (chart or k in held):  # no_price: a minute without prices changes nothing
+                held[k] = {"chart": chart or held[k]["chart"], "pos": pos or was}
+            else:
+                held.pop(k, None)
+        elif x["status"] == "open" and chart:
+            held[k] = {"chart": chart}
+        else:
+            held.pop(k, None)
+        return x
+
+    def goes_on(k: str) -> dict:
+        kept = held[k]["chart"]
+        return priced(ir_eval.resume(ir, kept, reach_back(key, minutes, kept), exp))
+
+    if not long:
+        rows = [over.get(str(x["conf_ms"])) or priced(x) for x in ir_eval.past_ir(ir, minutes, since_ms=lo, live=True, positions=legs, expiries=exp)["setups"]
+                if x.get("conf_ms") is None or x["conf_ms"] >= since]
+        seen = {str(x.get("conf_ms")) for x in rows}
+        return sorted([goes_on(k) for k in list(held) if k not in seen] + rows, key=lambda x: x.get("conf_ms") or 0)
+
+    rows = [goes_on(k) for k in sorted(held)]
+    late = [x for k, x in over.items() if (_end(x) or 0) > newest - DAY_MS and k not in {str(r["conf_ms"]) for r in rows}]
+    if not held:
+        after = max([_end(x) or 0 for x in [*over.values(), *rows]], default=0)
+        found = ir_eval.past_ir(ir, minutes, since_ms=lo, live=True, positions=legs, expiries=exp, after=max(after, since - 1))["setups"]
+        for x in found:
+            if x["conf_ms"] < lo or (x.get("entry_ms") or x["conf_ms"]) <= after or f"{st['vid']}|{x['conf_ms']}|result" in st["sent"]:
+                continue  # held back by the last trade, or already told that it could not open
+            rows.append(x := priced(x))
+            if x["status"] == "pending":
+                continue
+            if legs and x.get("position") is None or str(x["conf_ms"]) in held:
+                break
+            after = max(after, _end(x) or 0)
+    return sorted(late + rows, key=lambda x: x["conf_ms"])
+
+
+def _end(x: dict) -> int | None:
+    """When the trade really closed: an option position can end before the chart's own exit."""
+    p = x.get("position")
+    return (p.get("exit_ms") if p.get("opened") else None) if p else x.get("exit_ms")
 
 
 def step(state: dict, row: dict, minutes: dict, now: datetime, send, folder: Path | None = None, chain=None) -> list[str]:
@@ -161,69 +254,61 @@ def step(state: dict, row: dict, minutes: dict, now: datetime, send, folder: Pat
     e = export(row["ir_file"])
     if not e:
         return []
-    vid = int(row["version_id"])
+    ir, vid = e["ir"], int(row["version_id"])
     st = state.setdefault(f"v{vid}", {"sent": [], "closed": {}})
+    st["vid"] = vid
     since = since_ms(row)
     newest = max(minutes) if minutes else None
     if newest is None or st.get("newest") == newest:
         return []
-    st["newest"] = newest
-    legs = has_legs(e["ir"])
-    if legs:
-        try:
-            ch = chain or chain_of(e["ir"])
-            rows = priced(e["ir"], minutes, max(since, min(minutes)), ch, st["closed"])
+    legs, key, had = has_legs(ir), ir_eval.MARKET.get(row["market"], row["market"]), bool(st.get("open"))
+    full = warm_minutes(key, ir, now, minutes)
+    if full is not minutes:  # the warm-up is for the averages only: a start is looked for in the newest days
+        since = max(since, window_from(minutes, since, ir["tz"]))
+    try:
+        rows = setups(ir, key, full, since, st, (chain or chain_of(ir)) if legs else None)
+        if legs:
             from bots.tradegenome_sentinel.auto import legs_feed  # what it holds now, for the dry run and One-click (doc 115)
-            legs_feed.write(row, e["ir"], rows, since, int(time.time() * 1000), folder / "legs-feed" if folder else legs_feed.FEED)
-        except Exception:
+            legs_feed.write(row, ir, rows, int(time.time() * 1000), folder / "legs-feed" if folder else legs_feed.FEED)
+    except Exception:
+        if legs:
             drop_chains()
-            raise
-    else:
-        lo = max(since, min(minutes))
-        full = warm_minutes(ir_eval.MARKET.get(row["market"], row["market"]), e["ir"], now, minutes)
-        rows = ir_eval.past_ir(e["ir"], full, since_ms=lo, live=True)["setups"]
+        raise
+    st["newest"] = newest
     sent, done = set(st["sent"]), []
     fast = legwatch.record(vid, row["market"], folder / "seconds" if folder else None)["trades"] if legs else {}
     for x in rows:
-        if x.get("conf_ms") is None or x["conf_ms"] < since:
+        if x.get("conf_ms") is None:
             continue
         k = f"{vid}|{x['conf_ms']}"
         status = x["position"].get("status") if legs and x.get("position") else x["status"]
         opened = not legs or bool((x.get("position") or {}).get("opened"))
         f = fast.get(f"v{k}") or {}
-        ended = status in ("win", "loss") or (legs and x.get("position") is not None and not opened)
+        ended = (status in ("win", "loss") and not (legs and x.get("position") is None)) or (legs and x.get("position") is not None and not opened)
         for name, due in (("ready", True), ("entered", opened and status in ("open", "win", "loss")), ("result", ended),
                           ("live_off", bool(opened and f.get("off_ms"))), ("seconds", bool(ended and f.get("state") == "final" and f.get("seconds")))):
             if due and f"{k}|{name}" not in sent:
                 sent.add(f"{k}|{name}")
                 send(name, {**x, "seconds": f} if f else x, e)
                 done.append(f"{k}|{name}")
-        if status in ("win", "loss"):
+        if ended and opened:
             st["closed"][str(x["entry_ms"])] = x
-    st["sent"] = sorted(sent)[-500:]
-    if done or not (folder or PAPER).joinpath(f"v{vid}__{row['market']}.json").exists():
+    st["sent"] = sorted(sent, key=lambda v: int(v.split("|")[1]))[-500:]
+    if done or had or st.get("open") or not (folder or PAPER).joinpath(f"v{vid}__{row['market']}.json").exists():
         closed = sorted(st["closed"].values(), key=lambda t: t["entry_ms"])
-        (record_inr if legs else record)(vid, row["market"], since, closed, folder)
+        (record_inr if legs else record)(vid, row["market"], since_ms(row), closed, folder, [open_row(x, legs, newest) for x in rows if str(x["conf_ms"]) in st["open"]])
     return done
 
 
-def priced(ir: dict, minutes: dict, lo: int, chain, closed: dict) -> list[dict]:
-    """The chart's setups with their option position: a trade already closed on paper keeps its priced result; the
-    others are priced on the chain as it is now (an open one at its newest capture)."""
-    from bots.tradegenome_sentinel.options import position
-    rows = ir_eval.past_ir(ir, minutes, since_ms=lo, live=True, positions=True, expiries=getattr(chain, "expiries", None))["setups"]
-    out = []
-    for x in rows:
-        if x.get("status") == "pending" or not x.get("entry_ms"):
-            out.append(x)
-            continue
-        got = closed.get(str(x["entry_ms"]))
-        chart = {"chart_exit": {"ms": x["exit_ms"], "kind": x.get("exit_kind")} if x.get("exit_ms") else None}  # the rule's own exit, for the every-second check
-        out.append({**(got if got else {**x, "position": position.run(ir.get("position") or {}, x, chain)}), **chart})
-    return out
+def open_row(x: dict, legs: bool, newest: int) -> dict:
+    """The trade that is open now, for the version's page."""
+    p = x.get("position") or {}
+    return {"conf_ms": x["conf_ms"], "entry_ms": x["entry_ms"], "side": x["side"], "at_ms": newest + MIN,
+            **({"net_inr": p.get("net_inr"), "legs": [{k: lg.get(k) for k in ("n", "again", "side", "kind", "strike", "expiry", "lots", "qty", "entry", "exit", "exit_ms", "stopped", "atm_ref", "atm_now")} for lg in p.get("legs") or []]}
+               if legs else {k: x.get(k) for k in ("entry", "stop", "stop_now", "target")})}
 
 
-def record_inr(vid: int, market: str, since: int, closed: list[dict], folder: Path | None = None) -> Path:
+def record_inr(vid: int, market: str, since: int, closed: list[dict], folder: Path | None = None, now_open: list[dict] | None = None) -> Path:
     """The paper record of a rule with option legs: money in rupees after charges (options/position.py summary)."""
     from bots.tradegenome_sentinel.options import position
     s = position.summary(closed)
@@ -235,7 +320,7 @@ def record_inr(vid: int, market: str, since: int, closed: list[dict], folder: Pa
             "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "summary": {"trades": n, "win_pct": round(100 * s["wins"] / n, 1) if n else None, "net_inr": s["net_inr"],
                         "charges_inr": s["charges_inr"], "worst_drawdown_inr": s["worst_drawdown_inr"]},
-            "trades": trades}
+            "trades": trades, "open": now_open or []}
     return _write(vid, market, body, folder)
 
 
@@ -260,16 +345,37 @@ def _inr(v: float, sign: bool = True) -> str:
     return (("−" if v < 0 else "+") if sign else "") + "₹" + body
 
 
+def _spell(x: dict) -> str:
+    """How long a trade of more than a day was open."""
+    n = ((_end(x) or 0) - x["entry_ms"]) / DAY_MS
+    return f", open {n:.0f} day{'s' if round(n) != 1 else ''}" if n >= 1 else ""
+
+
+def _when(ms: int, x: dict) -> str:
+    """The clock time, with its day when the trade did not start and end on one day."""
+    at = datetime.fromtimestamp(ms / 1000, timezone.utc).astimezone(tz=None)
+    first = datetime.fromtimestamp(x["conf_ms"] / 1000, timezone.utc).astimezone(tz=None)
+    last = datetime.fromtimestamp((_end(x) or x.get("exit_ms") or x["conf_ms"]) / 1000, timezone.utc).astimezone(tz=None)
+    return at.strftime("%H:%M") if first.date() == at.date() == last.date() else f"{at.day} {at:%b %H:%M}"
+
+
 def leg_words(lg: dict, exit_: bool = False) -> str:
-    side = "SELL" if lg.get("side") == "sell" else "BUY"
-    what = "future" if lg.get("kind") == "FUT" else f"{lg.get('strike'):g} {lg.get('kind')}"  # priced legs carry the kind they traded
-    px = lg.get("exit") if exit_ else lg.get("entry")
-    return f"{side} {lg.get('lots', 1)} lot {lg.get('expiry', '')} {what} at {px}" + (" (entered again)" if lg.get("again") else "")
+    """Owner 28 Dec 2026: "Call sold 380 at … if any closed entry exit total lose, how far from strike started, now how far"."""
+    from bots.tradegenome_sentinel.strategies import legs_play
+    name = "Future" if lg.get("kind") == "FUT" else legs_play._name(lg)
+    n = lg.get("lots", 1)
+    head = f"{'Sold' if lg.get('side') == 'sell' else 'Bought'} {name[0].lower() + name[1:]}, {n} lot{'s' if n != 1 else ''}, {lg.get('expiry', '')}" + (" (entered again)" if lg.get("again") else "")
+    away = lambda k: legs_play.away(lg, lg[k]) if lg.get(k) else None  # noqa: E731
+    if not exit_:
+        return f"{head}: at {lg.get('entry')}" + (f". Price {lg['atm_ref']:g}, strike {away('atm_ref')}" if away("atm_ref") else "")
+    money = (lg["entry"] - lg["exit"]) * lg["qty"] * (1 if lg["side"] == "sell" else -1)
+    return (f"{head}: {lg['entry']} to {lg['exit']}, {_inr(money)}"
+            + (f". Strike {away('atm_ref')} at the start, {away('atm_now')} at the end" if away("atm_ref") and away("atm_now") else ""))
 
 
 def text_legs(step_name: str, x: dict, e: dict, label: str) -> str:
     ir = e["ir"]
-    when = lambda ms: datetime.fromtimestamp(ms / 1000, timezone.utc).astimezone(tz=None).strftime("%H:%M")
+    when = lambda ms: _when(ms, x)
     p = x.get("position") or {}
     head = f"{label} · {ir['name']} (paper)"
     if step_name == "ready":
@@ -284,8 +390,8 @@ def text_legs(step_name: str, x: dict, e: dict, label: str) -> str:
                 f"\nChecked every minute: {_inr(p['net_inr'])} (closed {when(p['exit_ms'])}, {p.get('exit_kind')})")
     if not p.get("opened"):
         return f"{head}\nNo trade: {p.get('why') or 'the legs could not open'}."
-    return (f"{head}\nResult: {p['status']} {_inr(p['net_inr'])} after {_inr(p['charges_inr'], False)} charges ({p.get('exit_kind')})\n"
-            + "\n".join("Closed " + leg_words(lg, True) for lg in p.get("legs") or []))
+    return (f"{head}\nResult: {p['status']} {_inr(p['net_inr'])} after {_inr(p['charges_inr'], False)} charges ({p.get('exit_kind')}{_spell(x)})\n"
+            + "\n".join(leg_words(lg, True) for lg in p.get("legs") or []))
 
 
 def text(step_name: str, x: dict, e: dict, label: str) -> str:
@@ -293,7 +399,7 @@ def text(step_name: str, x: dict, e: dict, label: str) -> str:
     if has_legs(ir):
         return text_legs(step_name, x, e, label)
     side = "BUY" if x["side"] == "long" else "SELL"
-    when = lambda ms: datetime.fromtimestamp(ms / 1000, timezone.utc).astimezone(tz=None).strftime("%H:%M")
+    when = lambda ms: _when(ms, x)
     if step_name == "ready":
         return (f"{label} · {ir['name']} (paper)\n{side} {x.get('order', 'order')} at {x['entry']}"
                 + (f" · SL {x['stop']}" if x.get("stop") else "") + (f" · TP {x['target']}" if x.get("target") else "")
@@ -301,5 +407,5 @@ def text(step_name: str, x: dict, e: dict, label: str) -> str:
     if step_name == "entered":
         return f"{label} · {ir['name']} (paper)\nIn the trade: {side} at {x['entry']} · SL {x['stop']}" + (f" · TP {x['target']}" if x.get("target") else "")
     r = float(x["net_pts"]) / abs(float(x["entry"]) - float(x["stop"])) if x.get("net_pts") and float(x["entry"]) != float(x["stop"]) else None
-    return (f"{label} · {ir['name']} (paper)\nResult: {x['status']} at {x['exit']} ({x['exit_kind']})"
+    return (f"{label} · {ir['name']} (paper)\nResult: {x['status']} at {x['exit']} ({x['exit_kind']}{_spell(x)})"
             + (f", {r:+.2f}R before fees" if r is not None else ""))

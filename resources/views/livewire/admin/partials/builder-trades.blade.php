@@ -9,6 +9,7 @@
             @else
                 <span class="{{ $v >= 0 ? 'up' : 'dn' }}">{{ $t['r'] !== null ? $money($t['r'], 'r') : $money($v, 'inr') }}</span>
             @endif
+            @if ($t['legs'] ?? [])@include('livewire.admin.partials.leg-lines', ['legs' => $t['legs']])@endif
         </li>
     @endforeach
 </ul>

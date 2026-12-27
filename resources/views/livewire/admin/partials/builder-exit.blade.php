@@ -155,8 +155,18 @@
         @php $k = $blockAt('time_in_trade'); @endphp
         <div class="tg-st-row">{!! $sw($k !== null, 'held', 'Open for a while') !!}
             <span class="t">It has been open for
-                @if ($k !== null)<label class="sr-only" for="ex-held">Minutes</label><input id="ex-held" type="number" min="1" max="4320" class="tg-st-pill" wire:model.live.blur="ir.exit.{{ $k }}.params.minutes">@else 60 @endif
-                minutes</span></div>
+                @if ($k !== null)
+                    @php [$openN, $openUnit] = \App\Domain\StrategyCompiler\Blocks\OpenFor::split((int) ($ir['exit'][$k]['params']['minutes'] ?? 60)); @endphp
+                    <span class="inline-flex flex-wrap items-center gap-2" x-data wire:key="held-{{ $openN }}-{{ $openUnit }}">
+                        <label class="sr-only" for="ex-held">How many</label><input id="ex-held" x-ref="n" type="number" min="1" max="999" value="{{ $openN }}" class="tg-st-pill" x-on:change="$wire.openFor($refs.n.value, $refs.u.value)">
+                        <label class="sr-only" for="ex-held-unit">Minutes, hours, days, weeks or months</label>
+                        <select id="ex-held-unit" x-ref="u" class="tg-st-pill" x-on:change="$wire.openFor($refs.n.value, $refs.u.value)">@foreach (array_reverse(array_keys(\App\Domain\StrategyCompiler\Blocks\OpenFor::UNITS)) as $u)<option value="{{ $u }}" @selected($u === $openUnit)>{{ $openN === 1 ? $u : $u.'s' }}</option>@endforeach</select>
+                    </span>
+                @else 1 hour @endif
+                <span class="sub">{{ $k !== null && \App\Domain\StrategyCompiler\Blocks\OpenFor::closesByClock($ir) ? '"At a time" above is also on: whichever comes first closes the trade' : 'counted from the entry, nights and weekends included' }}</span></span></div>
+        @if (\App\Domain\StrategyCompiler\Blocks\OpenFor::capped($ir))
+            <p class="tg-st-help" role="note">No time limit is set, so a trade closes after 3 days at the latest. For a longer trade switch on "Open for a while" and choose days, weeks or months.</p>
+        @endif
         @php $k = $blockAt('signal_flip'); @endphp
         <div class="tg-st-row">{!! $sw($k !== null, 'flip', 'The signal flips', ! $canFlip && $k === null) !!}
             <span class="t">The signal flips<span class="sub">{{ $canFlip ? 'a box of the other side (Which way?) turns true' : 'optional: you can leave this off. It needs a Buy if and a Sell if box in step '.($legs ? '3' : '2') }}</span></span></div>

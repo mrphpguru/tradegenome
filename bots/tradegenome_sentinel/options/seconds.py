@@ -51,6 +51,11 @@ class SecondsChain:
     def expiries(self, day: date) -> list[date]:
         return self.base.expiries(day)
 
+    def latest_ms(self, before: int) -> int | None:
+        i = bisect_right(self.at, before) - 1
+        stored = self.base.latest_ms(before) if hasattr(self.base, "latest_ms") else before
+        return max(stored or 0, self.at[i] if i >= 0 else 0) or None
+
     def times(self, expiry: date, lo: int, hi: int) -> list[int]:
         a, b = bisect_right(self.at, lo - 1), bisect_right(self.at, hi)
         return sorted({*self.base.times(expiry, lo, hi), *self.at[a:b]})

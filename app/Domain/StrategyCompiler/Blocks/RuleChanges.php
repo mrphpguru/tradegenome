@@ -121,7 +121,7 @@ final class RuleChanges
             foreach ($ir[$part] ?? [] as $x) {
                 [$label, $words] = match ($x['block']) {
                     'time_exit' => ['Close time', (string) ($x['params']['at'] ?? '')],
-                    'time_in_trade' => ['Longest time open', (int) ($x['params']['minutes'] ?? 0).' minutes'],
+                    'time_in_trade' => ['Longest time open', OpenFor::words((int) ($x['params']['minutes'] ?? 0))],
                     'signal_flip' => ['When the signal flips', 'close'],
                     default => [$part === 'exit' ? 'Exit' : 'While it is open', $this->renderer->words($x, $full)],
                 };

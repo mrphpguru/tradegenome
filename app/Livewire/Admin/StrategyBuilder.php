@@ -12,6 +12,7 @@ use App\Domain\StrategyCompiler\Blocks\IrRenderer;
 use App\Domain\StrategyCompiler\Blocks\IrValidator;
 use App\Domain\StrategyCompiler\Blocks\LevelRegistry;
 use App\Domain\StrategyCompiler\Blocks\MarketPacks;
+use App\Domain\StrategyCompiler\Blocks\OpenFor;
 use App\Domain\StrategyCompiler\Blocks\OptionCatalog;
 use App\Domain\StrategyCompiler\Blocks\PerpRules;
 use App\Domain\StrategyCompiler\Blocks\RulePicture;
@@ -291,6 +292,15 @@ class StrategyBuilder extends Component
         }
         $this->money = self::moneyOf($this->ir);
         $this->stage = 'exit';
+    }
+
+    /** "It has been open for": a number with its unit (owner 28 Dec 2026: minutes, days, weeks or months). */
+    public function openFor(mixed $n, string $unit): void
+    {
+        $k = array_search('time_in_trade', array_column($this->ir['exit'] ?? [], 'block'), true);
+        if ($k !== false && (int) $n > 0) {
+            $this->ir['exit'][$k]['params']['minutes'] = OpenFor::minutes((int) $n, $unit);
+        }
     }
 
     /** When to exit → Step 5 "Your trade, start to end" (owner 21 Dec 2026). */

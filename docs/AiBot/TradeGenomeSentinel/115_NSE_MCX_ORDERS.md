@@ -38,6 +38,8 @@ same trade beside it on live prices, so that 30 trades can show which way of che
 - No live price for 10 s: the stored prices go on. A minute without them during a trade is told once on the card.
 - It opens at the minute trade's entry; only the closing differs. A trade with a future leg is not watched.
 - Real trades still follow the minute record. Following the seconds is the owner's choice after the 30 trades.
+- A trade open for days goes on from its kept state (`.kept.json` beside the rows); with the market shut it looks once a minute. `legs_feed`
+  keeps every open trade however old, with the strikes of its opening, and a closed one for a day.
 - Numbers: `config/option_rules.json › seconds`. Tests: `test_sentinel_leg_seconds.py`. Not yet seen: Fyers sending option legs in open market hours.
 
 ## 3 · How a trade moves

@@ -48,7 +48,9 @@ if (getenv('TG_E2E_STRADDLE')) {  // the strategy's screen with every number: an
     $legs = json_decode(file_get_contents(base_path('contracts/samples/strategy_ir_v2_straddle_920.json')), true);
     $s = $make('NIFTY short straddle at 09:20', 'nifty', true, ['ir' => ['name' => 'NIFTY short straddle at 09:20'] + $legs, 'model' => 'builder', 'summary' => null]);
     $list = array_map(fn ($i) => ['entry_ms' => $at = 1781668200000 + $i * 86400000, 'conf_ms' => $at, 'exit_ms' => $at + 21000000, 'side' => 'long', 'entry' => 25000 + $i, 'exit' => 25010 + $i,
-        'net_inr' => $n = $i % 7 < 4 ? 900 + 13 * $i : -1600 - 17 * $i, 'charges_inr' => 126.7, 'position_exit' => $n > 0 ? 'time' : 'loss_inr', 'status' => $n > 0 ? 'win' : 'loss', 'legs' => [], 'margin_inr' => 214000 + 90 * $i], range(0, 76));
+        'net_inr' => $n = $i % 7 < 4 ? 900 + 13 * $i : -1600 - 17 * $i, 'charges_inr' => 126.7, 'position_exit' => $n > 0 ? 'time' : 'loss_inr', 'status' => $n > 0 ? 'win' : 'loss', 'margin_inr' => 214000 + 90 * $i,
+        'legs' => array_map(fn ($k) => ['n' => $k === 'CE' ? 1 : 2, 'side' => 'sell', 'kind' => $k, 'strike' => 25000.0 + 50 * intdiv($i, 5), 'qty' => 65, 'entry' => 148.6, 'exit' => $k === 'CE' ? ($n > 0 ? 119.2 : 178.35) : 141.05,
+            'exit_ms' => $at + 21000000, 'atm_ref' => 25012.4 + 50 * intdiv($i, 5), 'atm_now' => 25061.75 + 50 * intdiv($i, 5)], ['CE', 'PE'])], range(0, 76));
     $net = array_sum(array_column($list, 'net_inr'));
     $run($s, ['trades' => 77, 'net_r' => null, 'win_pct' => 57.1, 'from_ms' => 1781634600000, 'to_ms' => 1792780200000, 'trade_list' => $list,
         'money' => ['trades' => 77, 'wins' => count(array_filter($list, fn ($t) => $t['net_inr'] > 0)), 'net_inr' => $net, 'charges_inr' => 9756]]);

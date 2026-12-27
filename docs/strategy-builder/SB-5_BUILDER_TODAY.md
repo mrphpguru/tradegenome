@@ -88,7 +88,11 @@ Use these, never a copy (SC-1 R19):
   expiry (`expiries.close_day`: a Monday expiry is left on Friday) or to the expiry itself, one trade at a time (`position.waits`: a leg stop or limit
   that closes it early frees the next start), and a trade still open
   when the data ends is no result. Its Story draws one price every few minutes (`position.thin`; every price was still checked, and each order's charges are worked out once per trade)
-  and names its days. MCX has monthly expiries only: `OptionCatalog::expiryDays` decides what the page offers. Backtest only: paper reads the last 3 days, so `ChangeStrategyStage` refuses it for now, and so does `StartSearch`.
+  and names its days. MCX has monthly expiries only: `OptionCatalog::expiryDays` decides what the page offers. `StartSearch` refuses it for now.
+- **A trade may stay open any length of time** (owner 28 Dec 2026: "A trade can run intraday, some day, weekly, monthly … true in all market"), on NSE, MCX and crypto, in a test and on paper.
+  The exit page takes a number and minutes / hours / days / weeks / months (`OpenFor`, up to 180 days). A chart rule longer than 3 days has one trade at a time (`ir_eval.long_trade`); a rule with no closing time at all closes after 3 days (`CAP_DAYS`).
+  A chart trade over an MCX contract change moves its levels to the new contract, and the jump between the two is no profit or loss (`bench.rolls`, one more round trip of charges). Exchange holidays: `config/sessions.json › holidays`, **add the new year's list each December**.
+  How paper follows it: doc 113 §1e. One-click refuses a rule that may stay open overnight (`BuilderRuleCatalog`).
   A quote too wide to be a price opens and closes nothing, in a test, on paper and in the every-second check (`pricing.wide`,
   `option_rules.json › fills › wide_quote`, 27 Dec 2026: MCX's first second at 09:00); the next stored quote decides.
   Legs over chart trades: `options/position.py` (fills, position exits, expiry, charges in ₹). Builder preview and
@@ -123,7 +127,8 @@ Story player (owner 27 Dec: "how legs are moving how profit and lose happening �
 the trade Story page plays candles, each leg and the money on one clock. Sentinel's story job (`sentinel@builder`) adds `story.play`, made by
 `strategies/legs_play.py` from `position.run(path=True)`: prices, stop as it moved, closes, the price a closed leg waits for, limits, steps in plain
 words. It only retells; its legs add up to the trade's own result (tested). Page: `resources/js/story-player.js` on top of `lab-story.js` and Sentinel's
-`story.js` (no second Story), partial `story-player.blade.php`. The clock is a closed 1-minute candle, so another timeframe keeps the same moment. A
+`story.js` (no second Story), partial `story-player.blade.php`. The clock is a closed 1-minute candle, so another timeframe keeps the same moment. Every leg row says side and strike, entry, exit or price now, money, and how far
+the price was from the strike at the start and is now (owner 28 Dec 2026); the lists of trades and the open paper trade say the same (`LegWords`, partial `leg-lines`). A
 one-day trade opens on 5M, a longer one on the rule's own. Browser test: `TG_E2E_JOURNEY=play_story bash tests/e2e/save_and_backtest.sh` (made-up day).
 A rule without legs keeps its step list and gets the play keys; its own rows are not drawn yet. An MCX option trade uses the same code (crude checked live 27 Dec). Prices stored seconds into a minute count as that minute on the page.
 

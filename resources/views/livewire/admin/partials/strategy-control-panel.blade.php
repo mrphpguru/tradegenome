@@ -98,6 +98,14 @@
                         </div>
                         @if ($on)<button type="button" class="{{ $btn }}" wire:click="paper('{{ $p['market'] }}', false)">Pause</button>
                         @elseif ($p['stage'] || $p['market'] !== $canPaper)<button type="button" class="{{ $btn }}" wire:click="paper('{{ $p['market'] }}', true)">{{ $p['stage'] ? 'Start again' : 'Start paper' }}</button>@endif
+                        @if ($o = \App\Domain\Strategy\Support\PaperRecord::open($p['record'] ?? null))
+                            <div class="w-full rounded-lg border border-slate-200 px-3 py-2">
+                                <p class="flex flex-wrap items-baseline justify-between gap-x-3 text-slate-900"><span>{{ $on ? 'Open now' : 'Open when it was paused' }}, day {{ $o['day'] }}</span>@if ($o['net'] !== null)<span class="font-mono font-semibold {{ $tone($o['net']) }}">{{ RuleDraftList::money($o['net'], '₹') }}</span>@endif</p>
+                                <p class="mt-0.5 text-xs text-slate-500">Since {{ $o['since']->format('D j M, H:i') }} · last look {{ $o['looked']->format('j M, H:i') }} IST</p>
+                                @if ($o['legs'])@include('livewire.admin.partials.leg-lines', ['legs' => $o['legs']])@else<ul class="mt-1 text-xs text-slate-600">@foreach ($o['words'] as $w)<li>{{ $w }}</li>@endforeach</ul>@endif
+                                @if (! $on)<p class="mt-1 text-xs text-slate-500">Start again goes on with this trade, from where it stopped.</p>@endif
+                            </div>
+                        @endif
                         @if ($s = $p['seconds'] ?? null)
                             <div class="w-full pt-1">
                                 @if ($s['open'])<p class="text-xs text-slate-600">{{ $s['open']['live'] ? 'A trade is open and checked every second' : 'A trade is open, waiting for its live prices' }}@if ($s['open']['live'] && $s['open']['net'] !== null): <span class="font-mono {{ $tone($s['open']['net']) }}">{{ RuleDraftList::money($s['open']['net'], '₹') }}</span> at the last look @endif</p>@endif

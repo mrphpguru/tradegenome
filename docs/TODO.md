@@ -1724,6 +1724,14 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - [ ] L4 Nothing closes a real leg before expiry by itself: MCX options turn into futures. The rule's exit must come while the exchange is open; the trader needs its own last-day check too.
   - [ ] L5 `legs.follow`: when every leg is replaced at once (a roll), the trade is closed and the new legs are never opened.
   - [ ] L6 Each morning the feed file is a day old for a minute or two: a false "the rule is silent" message.
-  - [ ] L7 `legs_feed.write` keeps the newest 10 trades and `irpaper` only 3 days of set-ups: an older open trade leaves the feed, and its exits are never followed. For the paper thread, which builds the holding.
+  - [x] L7 (built 28 Dec, live after the deploy that follows Monday's paper trade) `legs_feed.write` keeps the newest 10 trades and `irpaper` only 3 days of set-ups: an older open trade leaves the feed, and its exits are never followed. For the paper thread, which builds the holding.
 - 2026-12-28 (T40 deploy thread) 1f6a1513 and b655a43c deployed (builder: money switch fits on a phone, payoff waits for prices, both breakevens, the MCX tile shows the future the options settle on). No restart: nothing running calls pricing.payoff.
   - Draft 76: tile 291.61, breakevens 233.15–436.85. NIFTY draft 70 is still right.
+- [~] 2026-12-28 (rule drafts thread) Paper follows a trade of any length on NSE, MCX and crypto (owner 00:03 IST: "Yes build it considering all aspects"), and every leg says strike, entry, exit, money and distance from the strike (owner 00:24 IST). SB-5 §4, doc 113 §1e, doc 115 §2a. Built and tested on branch `claude/project-thread-uuzfp3`; **merge and deploy only after Monday 28 Dec's paper trade has closed** (then restart alerts, leg-watch, builder, public-lab; no migration).
+  Looked first: `alerts/rsi5232_live.py` (keeps its own open position; left alone), `irpaper`, `position.run`, `legs_feed`, `legwatch`, `run-trades`, `PaperRecord` are all extended. New: `OpenFor` (lengths in words), `LegWords` + partial `leg-lines`, `test_sentinel_long_paper.py`.
+  - [ ] Crypto funding is not charged on trades held for days, in tests or on paper (rates are stored only from 23 Dec 2026).
+  - [ ] A chart rule of 3 days or less on MCX still counts the jump when the contract changes inside a trade. Left as it is: fixing it changes saved results.
+  - [ ] `signal_flip` reads old indicator rows from the third day of a trade.
+  - [ ] A NIFTY future leg of a later month is priced on the front future.
+  - [ ] MCX and NSE holidays of 2028: add to `config/sessions.json` in December 2027.
+  - [ ] Find a better version for rules that hold for days; paper's closed trades as a list on the version's page.

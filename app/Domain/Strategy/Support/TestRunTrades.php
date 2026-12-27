@@ -115,6 +115,7 @@ final class TestRunTrades
                     'ended' => self::ENDS[$kind] ?? ucfirst(str_replace('_', ' ', $kind)),
                     'r' => isset($t['r']) ? (float) $t['r'] : null,
                     'ms' => (int) $t['entry_ms'],
+                    'legs' => LegWords::of($t['legs'] ?? []),
                     'dir' => (string) ($t['side'] ?? ''),
                     'net_pts' => $t['net_pts'] ?? null,
                     'ses' => $t['ses'] ?? null,

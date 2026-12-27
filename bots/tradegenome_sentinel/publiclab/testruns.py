@@ -135,7 +135,7 @@ def trades_of(ts: list[dict] | None) -> list[dict]:
     from bots.tradegenome_sentinel.strategies import tracker
     out = []
     for t in ts or []:
-        row = {k: t.get(k) for k in TRADE_KEYS}
+        row = {k: t.get(k) for k in TRADE_KEYS} | {k: t[k] for k in ("roll_pts", "rolls") if t.get(k)}
         if row["ses"] is None and row["entry_ms"]:
             row["ses"] = tracker.session(int(row["entry_ms"]))
         out.append(row)

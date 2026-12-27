@@ -669,7 +669,7 @@ class AutoTradeControlPanelTest extends TestCase
     {
         $this->app->useStoragePath($tmp = sys_get_temp_dir().'/tg-at-'.uniqid());
         @mkdir($tmp.'/framework/views', 0777, true);
-        $legs = ['position' => ['legs' => [['side' => 'sell', 'kind' => 'CE']]]];
+        $legs = ['position' => ['legs' => [['side' => 'sell', 'kind' => 'CE']]], 'exit' => [['block' => 'time_exit', 'params' => ['at' => '15:15']]]];
         $early = $this->onPaper(['name' => 'Early straddle'] + $legs, 'nifty', 12);
         $ready = $this->onPaper(['name' => 'Ready straddle'] + $legs, 'nifty', 31);
         $this->onPaper(['name' => 'Gold rule with no legs'], 'xau', 40);

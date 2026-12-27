@@ -174,7 +174,7 @@ def preview(ir: dict, now_ms: int | None = None, minutes_of=None, chain=None) ->
 MARGINS_KEEP_S = 30 * 86_400
 STORY = "builder:story:"
 STORY_KEEP_S = 86_400
-STORY_MAX_DAYS = 45  # a story reads at most this far past its signal (an options trade held to a far expiry)
+STORY_MAX_DAYS = 45  # a story reads at most this far past its signal (an options trade held to a far expiry), or as long as the rule may stay open
 
 
 def story(version: int, conf_ms: int, market: str | None = None, now_ms: int | None = None, minutes_of=None, load=None,
@@ -192,7 +192,8 @@ def story(version: int, conf_ms: int, market: str | None = None, now_ms: int | N
     lo = conf_ms - (ir_eval.warm_days(ir) + 2) * DAY_MS
     clock = time.perf_counter()
     took = {"minutes_s": 0.0, "story_s": 0.0, "contract_s": 0.0}  # speed rule: measure before changing (T40 cold open 12.8 s)
-    hi = min(conf_ms + (STORY_MAX_DAYS if ir_eval.held_position(ir) else 4) * DAY_MS, now_ms)  # most trades end inside 4 days; a held one is read once, to its end
+    most = max(STORY_MAX_DAYS, -(-(ir_eval.open_minutes(ir) or 0) // 1440) + 5)
+    hi = min(conf_ms + (STORY_MAX_DAYS if ir_eval.long_trade(ir) else 4) * DAY_MS, now_ms)  # most trades end inside 4 days; a held one is read once, to its end
     minutes = (minutes_of or bench.load_minutes)(mk, lo, hi)
     took["minutes_s"] += time.perf_counter() - clock
     if not minutes:
@@ -221,9 +222,9 @@ def story(version: int, conf_ms: int, market: str | None = None, now_ms: int | N
         if st is None:
             return {"ok": False, "why": "No trade of this rule has its signal candle there."}
         ended = any(x.get("step") == "Result" for x in st["steps"])
-        if ended and int(st["frame"]["to_ms"]) + TAIL_MS <= max(minutes) or hi >= now_ms or hi - conf_ms >= STORY_MAX_DAYS * DAY_MS:
+        if ended and int(st["frame"]["to_ms"]) + TAIL_MS <= max(minutes) or hi >= now_ms or hi - conf_ms >= most * DAY_MS:
             break
-        hi = min(max(hi, int(st["frame"]["to_ms"]) + TAIL_MS) + 7 * DAY_MS, now_ms, conf_ms + STORY_MAX_DAYS * DAY_MS)
+        hi = min(max(hi, int(st["frame"]["to_ms"]) + TAIL_MS) + 7 * DAY_MS, now_ms, conf_ms + most * DAY_MS)
         clock = time.perf_counter()
         minutes = (minutes_of or bench.load_minutes)(mk, lo, hi)
         took["minutes_s"] += time.perf_counter() - clock

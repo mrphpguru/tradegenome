@@ -1679,6 +1679,17 @@ MANAGE = {"breakeven", "half_off", "trail_atr", "trail_swing"}
 EXITS = {"time_exit", "time_in_trade", "signal_flip"}  # Step 4 "When to exit" (owner 21 Dec 2026)
 
 
+def later_day(D: Day, at: int) -> Day:
+    """The rule's day as seen days after the start: the cached candle rows of a Day end two days after it."""
+    d = datetime.fromtimestamp(at / 1000, D.tz).date()
+    if d <= D.d + timedelta(days=1):
+        return D
+    N = Day(D.f, d, D.ir)
+    N.live_last, N.out, N.dir, N.signal_tf = D.live_last, D.out, D.dir, D.signal_tf
+    N.cache = _STORE.day((d, D.ir["tz"])) if _STORE is not None else D.cache.setdefault(("later", d), {})
+    return N
+
+
 def flipped(D: Day, at: int) -> bool:
     """The signal flipped (owner 21 Dec 2026): at `at`, a Which-way box of the other side has every line true."""
     other = -(D.dir or 1)
@@ -1715,6 +1726,30 @@ def held_position(ir: dict) -> bool:
         and not any(b.get("block") in EXITS for b in ir.get("exit") or [])
 
 
+CAP_DAYS = 3  # with no exit on the clock a chart trade ends this many days after its start
+
+
+def open_minutes(ir: dict) -> int | None:
+    """The shortest "it has been open for" of the rule, in minutes."""
+    return min((int(b["params"]["minutes"]) for b in ir.get("exit") or [] if b.get("block") == "time_in_trade"), default=None)
+
+
+def long_trade(ir: dict) -> bool:
+    """A trade that may stay open past CAP_DAYS, on any market (owner 28 Dec 2026: "A trade can run intraday, some day, weekly,
+    monthly … true in all market"): option legs held toward their expiry, or "it has been open for" more than that. One trade
+    at a time: the next can start once it has closed."""
+    return held_position(ir) or (open_minutes(ir) or 0) > CAP_DAYS * DAY_MIN and not any(b.get("block") == "time_exit" for b in ir.get("exit") or [])
+
+
+_ROLLS = None  # (market, from_ms, to_ms) -> [(roll ms, new contract − old contract)], set by bench.rolls on first use; tests give their own
+
+
+def rolls(ir: dict, lo: int, hi: int) -> list[tuple[int, float]]:
+    """When the chart of this market moves to its next future in (lo, hi], and by how much its price jumps there."""
+    from bots.tradegenome_sentinel.strategies import bench
+    return (_ROLLS or bench.rolls)(market_of(ir), lo, hi)
+
+
 def held_to(D: Day) -> date | None:
     """The last day of a held position opened today (its nearest leg decides); None: no listed expiry, or that day is not ahead."""
     from bots.tradegenome_sentinel.options import expiries
@@ -1727,6 +1762,8 @@ def held_to(D: Day) -> date | None:
     end = datetime.fromtimestamp((D.live_last or (_STORE.last if _STORE else 0)) / 1000, D.tz).date()
 
     def is_open(d: date) -> bool:
+        if expiries.holiday(market_of(D.ir), d):
+            return False
         a = int(datetime(d.year, d.month, d.day, tzinfo=D.tz).timestamp() * 1000)
         return d >= end or any(t in D.f for t in range(a, a + DAY_MS, MIN))
     day = expiries.close_day(min(exps), n, is_open)
@@ -1737,7 +1774,7 @@ def trade(D: Day) -> dict | None:
     ir, f, sg = D.ir, D.f, D.dir
     en, st_, tg = ir["entry"].get("params") or {}, ir["stop"].get("params") or {}, ir["target"].get("params") or {}
     t_sig, sig, tf = D.t, D.signal, D.signal_tf
-    t_exit = min((D.next_at(b["params"]["at"], t_sig) for b in ir.get("exit") or [] if b.get("block") == "time_exit"), default=t_sig + 3 * DAY_MS)
+    t_exit = min((D.next_at(b["params"]["at"], t_sig) for b in ir.get("exit") or [] if b.get("block") == "time_exit"), default=t_sig + CAP_DAYS * DAY_MS)
     hold = held_position(ir)
     if hold:
         day = held_to(D)
@@ -1817,18 +1854,43 @@ def trade(D: Day) -> dict | None:
     kind = tg["kind"]
     target = (px + sg * risk * float(tg["r"]) if risk else None) if kind == "r" else D.ref(tg["level"]) if kind == "level" else \
         px + sg * float(tg["points"]) if kind == "points" else _move_target(D, kind)
-    held = [int(b["params"]["minutes"]) for b in ir.get("exit") or [] if b.get("block") == "time_in_trade"]
-    t_held = t_in + min(held) * MIN if held else None
-    if t_held is not None and t_held < t_exit:
+    held = open_minutes(ir)
+    t_held = t_in + held * MIN if held else None
+    if t_held is not None and (t_held < t_exit or not hold and long_trade(ir)):
         t_exit, exit_why = t_held, "open_min"
     else:
         exit_why = "time"
-    flip = any(b.get("block") == "signal_flip" for b in ir.get("exit") or [])
     if (kind == "level" or kind.startswith("move_")) and (target is None or (target - px) * sg <= 0):
         return None
+    return _follow(D, {"sg": sg, "tf": tf, "conf_ms": t_sig, "entry_ms": t_in, "px": px, "stop": stop, "target": target, "risk": risk, "t_exit": t_exit, "why": exit_why})
+
+
+KEEP_BACK_MS = DAY_MS  # an open trade is kept as it stood a day ago: a minute that is stored late still counts
+
+
+def _follow(D: Day, p: dict) -> dict:
+    """The trade from its fill (or from where it was kept, `at` / `cur` / `half_px`) to its exit, minute by minute. p = plain
+    numbers, so an open trade can be saved and followed on after a restart: row["kept"]."""
+    ir, f, sg, tf, t_in, risk, t_exit = D.ir, D.f, p["sg"], p["tf"], p["entry_ms"], p["risk"], p["t_exit"]
+    px0, stop0, target0 = p["px"], p["stop"], p["target"]
+    hold = held_position(ir)
+    flip = any(b.get("block") == "signal_flip" for b in ir.get("exit") or [])
     mg = {b["params"]["kind"]: b["params"] for b in ir.get("manage") or []}
-    t, out, half_px, cur = t_in, None, None, stop
-    while t < t_exit:
+    t, cur, half_px, shift, out, kept = p.get("at", t_in), p.get("cur", stop0), p.get("half_px"), p.get("shift", 0.0), None, None
+    rolled, n_rolls = p.get("rolled", 0), p.get("n_rolls", 0)
+    last = _STORE.last if _STORE is not None else max(f)
+    long = long_trade(ir)
+    ahead = [r for r in rolls(ir, t, min(t_exit, last)) if r[0] > t] if long and (stop0 is not None or target0 is not None or flip) else []
+    px, stop, target = px0 + shift, None if stop0 is None else stop0 + shift, None if target0 is None else target0 + shift
+    keep_at = D.live_last - KEEP_BACK_MS if D.live_last is not None else None
+    while t < t_exit and t <= last:
+        if keep_at is not None and kept is None and t > keep_at:
+            kept = {"at": t, "cur": cur, "half_px": half_px, "shift": shift, "rolled": rolled, "n_rolls": n_rolls}
+        while ahead and t >= ahead[0][0]:  # the chart moved to the next future: every price of the trade moves with it
+            rolled, d = ahead.pop(0)
+            n_rolls += 1
+            shift, px = shift + d, px + d
+            stop, target, cur, half_px = (None if v is None else v + d for v in (stop, target, cur, half_px))
         b = f.get(t)
         if b:
             if cur is not None and ((b[2] <= cur) if sg == 1 else (b[1] >= cur)):
@@ -1838,7 +1900,7 @@ def trade(D: Day) -> dict | None:
             if target is not None and ((b[1] >= target) if sg == 1 else (b[2] <= target)):
                 out = (t, target, "target")
                 break
-            if flip and t + MIN < t_exit and (t + MIN) in f and flipped(D, t + MIN):  # out at the next minute's open
+            if flip and t + MIN < t_exit and (t + MIN) in f and flipped(later_day(D, t + MIN) if long else D, t + MIN):  # out at the next minute's open
                 out = (t + MIN, f[t + MIN][0], "flip")
                 break
             best = (b[1] - px) if sg == 1 else (px - b[2])
@@ -1856,29 +1918,43 @@ def trade(D: Day) -> dict | None:
                                                   (b[3] + float(mg["trail_atr"]["atr_mult"]) * a))
                 else:
                     ttf = TF_MIN[mg["trail_swing"].get("tf") or ir.get("tf", "15m")]
-                    bars = [c for x in grid(t_in - 20 * ttf * MIN, t + MIN, ttf, D.tz, D.hours) if (c := candle(f, x, ttf, D.hours))]
+                    bars = [c for x in grid(max(t_in - 20 * ttf * MIN, rolled), t + MIN, ttf, D.tz, D.hours) if (c := candle(f, x, ttf, D.hours))]
                     sh, sl = swing_points(bars, 3)
                     lvl = (bars[sl[-1]][2] if sl else None) if sg == 1 else (bars[sh[-1]][1] if sh else None)
                 if lvl is not None and (lvl - cur) * sg > 0:
                     cur = lvl
         t += MIN
-    if out is None and (D.live_last is not None and t_exit > D.live_last or hold and _STORE is not None and datetime.fromtimestamp((t_exit - 1) / 1000, D.tz).date()
+    row = {"side": "long" if sg == 1 else "short", "entry_ms": t_in, "exit_ms": None, "conf_ms": p["conf_ms"],
+           "entry": f"{px0:.4f}", "stop": None if stop0 is None else f"{stop0:.4f}", "target": None if target0 is None else f"{target0:.4f}"}
+    if out is None and (D.live_last is not None and t_exit > D.live_last or (hold or long) and _STORE is not None and datetime.fromtimestamp((t_exit - 1) / 1000, D.tz).date()
                         > datetime.fromtimestamp(_STORE.last / 1000, D.tz).date()):  # paper: still open; a held one: the data ends first
-        return {"side": "long" if sg == 1 else "short", "entry_ms": t_in, "exit_ms": None, "conf_ms": t_sig,
-                "entry": f"{px:.4f}", "stop": None if stop is None else f"{stop:.4f}", "target": None if target is None else f"{target:.4f}",
-                "exit": None, "exit_kind": None, "status": "open", "net_pts": None, "skipped": False,
-                "stop_now": None if cur is None else f"{cur:.4f}"}
+        return {**row, "exit": None, "exit_kind": None, "status": "open", "net_pts": None, "skipped": False,
+                "stop_now": None if cur is None else f"{cur:.4f}", **({"kept": {**p, **(kept or {})}} if D.live_last is not None else {})}
     if out is None:
-        last = max((x for x in range(t_in, t_exit, MIN) if x in f), default=t_in)
-        out = (t_exit if t_exit in f else last, f[t_exit][0] if t_exit in f else f[last][3], exit_why)
+        last_in = max((x for x in range(t_in, t_exit, MIN) if x in f), default=t_in)
+        out = (t_exit if t_exit in f else last_in, f[t_exit][0] if t_exit in f else f[last_in][3], p["why"])
     t_out, xp, why = out
     if half_px is not None:
         xp = (xp + half_px) / 2
     gross = (xp - px) * sg
-    return {"side": "long" if sg == 1 else "short", "entry_ms": t_in, "exit_ms": t_out + MIN, "conf_ms": t_sig,
-            "entry": f"{px:.4f}", "stop": None if stop is None else f"{stop:.4f}", "target": None if target is None else f"{target:.4f}",
-            "exit": f"{xp:.4f}", "exit_kind": why, "status": "win" if gross > 0 else "loss", "net_pts": f"{gross:.4f}",
-            "skipped": False}
+    return {**row, "exit_ms": t_out + MIN, "exit": f"{xp:.4f}", "exit_kind": why, "status": "win" if gross > 0 else "loss", "net_pts": f"{gross:.4f}",
+            "skipped": False, **({"roll_pts": round(shift, 4), "rolls": n_rolls} if n_rolls else {})}  # entry and exit are of two contracts: roll_pts is the jump between them
+
+
+def resume(ir: dict, kept: dict, minutes: dict, expiries=None) -> dict:
+    """A saved open paper trade followed on over the newest minutes (they reach back to kept["at"], or to the fill): its row as past_ir(live=True)
+    gives it. Its entry, stop and target are the ones it opened with, never found again."""
+    global _STORE, _EXPIRIES
+    from bots.tradegenome_sentinel.strategies import features
+    st = features.Store(minutes)
+    prev, prev_x, _STORE, _EXPIRIES = _STORE, _EXPIRIES, st, expiries
+    try:
+        tz = ZoneInfo(ir["tz"])
+        D = Day(st.f, datetime.fromtimestamp(kept["entry_ms"] / 1000, tz).date(), ir)
+        D.live_last, D.dir, D.signal_tf, D.t = st.last, kept["sg"], kept["tf"], kept["conf_ms"]
+        return _follow(D, kept)
+    finally:
+        _STORE, _EXPIRIES = prev, prev_x
 
 
 EVENT_BLOCKS = ("candle", "break", "sweep", "structure_shift", "fvg", "ema", "candle_pair", "rsi", "ema_cross", "macd_cross", "supertrend_flip", "bands_break", "trend_line", "structure", "level", "candle_shape", "zone")
@@ -1910,7 +1986,7 @@ def net_r_after_fees(x: dict, ir: dict) -> float:
         return 0.0
     mk = market_of(ir)
     sg = 1 if x["side"] == "long" else -1
-    return (sg * (xp - e) - bench.cost_pts(mk, e, xp, sg)) / risk
+    return (sg * (xp - float(x.get("roll_pts") or 0) - e) - (1 + int(x.get("rolls") or 0)) * bench.cost_pts(mk, e, xp, sg)) / risk
 
 
 def _next_from(D: Day, x: dict | None, ir: dict) -> int:
@@ -1922,14 +1998,14 @@ def _next_from(D: Day, x: dict | None, ir: dict) -> int:
     return x["exit_ms"] + int(wait or 0) * MIN
 
 
-def run_day(f: dict, d: date, ir: dict, live_last: int | None = None, day_cache: dict | None = None) -> list[dict]:
+def run_day(f: dict, d: date, ir: dict, live_last: int | None = None, day_cache: dict | None = None, after: int | None = None) -> list[dict]:
     """The day's trades one after another (max_trades_per_day). day_limits (owner 15 Dec 2026, the 'after stop losses'
     piece): max_losses stops the day after that many losing trades, max_consecutive_losses after that many in a row (a
     win resets the count), after_losses {count, tf} moves the rest of the day to another chart. A loss = a trade that
     closed with net R < 0 after the bench's fees (a flat or winning trade resets the count in a row); a day stop wins
-    over a switch. Only trades count: an order that never fills, or a start that cannot be traded, waits for the next start."""
+    over a switch. after: a start counts only when it closes later than this (a long trade that was still open). Only trades count: an order that never fills, or a start that cannot be traded, waits for the next start."""
     lim = ir.get("day_limits") or {}
-    out, after, losses, in_row, cur, cache = [], None, 0, 0, ir, {}
+    out, losses, in_row, cur, cache = [], 0, 0, ir, {}
     switch = lim.get("after_losses") or {}
     if lim.get("skip_expiry") and expiry_today(Day(f, d, ir), lim["skip_expiry"]):
         return out
@@ -1999,11 +2075,12 @@ def with_settings(ir: dict, s: dict | None) -> dict:
 
 
 def past_ir(ir: dict, minutes: dict, since_ms: int | None = None, s: dict | None = None, live: bool = False,
-            store=None, positions: bool = False, expiries=None) -> dict:
+            store=None, positions: bool = False, expiries=None, after: int | None = None) -> dict:
     """Every day's trades on the given minutes, in the engines' past() shape. live: the minutes end now (paper), so an
     order still in time is "pending" and a trade before its exit is "open" (never closed at the last minute).
     store: a features.Store of these minutes shared with other rules (past_irs); none = this rule's own.
-    expiries: day -> the option chain's listed expiries, for the only-if 'expiry_day' check (the option tests pass it)."""
+    expiries: day -> the option chain's listed expiries, for the only-if 'expiry_day' check (the option tests pass it).
+    after: starts count only when they close later than this (paper: the last long trade's exit)."""
     global _STORE, _EXPIRIES
     if coverage(ir, positions):
         raise NeedsPerson("; ".join(coverage(ir, positions)))
@@ -2022,13 +2099,22 @@ def past_ir(ir: dict, minutes: dict, since_ms: int | None = None, s: dict | None
     st.funnel = {}  # this rule's own count, also when rules share the store (past_irs)
     st.first_day = d.isoformat()  # the first day tested: short EMA history from here on is the warm-up (short_history)
     out = []  # a held position (held_position) lists every day it could start: only its prices say when it closed (options/position.waits)
+    one = long_trade(r) and not (r.get("position") or {}).get("legs")
     prev, _STORE = _STORE, st
     prev_x, _EXPIRIES = _EXPIRIES, expiries
     try:
         while d <= last:
             if d.weekday() in days:
                 _count("days")
-                out += run_day(f, d, r, st.last if live else None, day_cache=st.day((d, r["tz"])))
+                got = run_day(f, d, r, st.last if live else None, day_cache=st.day((d, r["tz"])))
+                if after is not None and got and got[0]["conf_ms"] <= after:  # that start came while the last trade was still open
+                    got = run_day(f, d, r, st.last if live else None, day_cache=st.day((d, r["tz"])), after=after)
+                out += got
+                if one and got and got[-1]["status"] != "pending":  # a chart trade of any length: the next start is one after its exit
+                    if got[-1]["exit_ms"] is None:
+                        break
+                    after = got[-1]["exit_ms"]
+                    d = max(d, datetime.fromtimestamp(after / 1000, tz).date() - timedelta(days=1))
             d += timedelta(days=1)
     finally:
         _STORE, _EXPIRIES = prev, prev_x
@@ -2189,9 +2275,9 @@ def _story_day(ir: dict, f: dict, d, conf_ms: int):
         x = trade(D)
         if D.t == conf_ms:
             break
-        if D.t is None or (x is not None and x.get("exit_ms") is None) or (after is not None and D.t <= after):
+        if D.t is None or (x is not None and x.get("exit_ms") is None and not long_trade(ir)) or (after is not None and D.t <= after):
             return None
-        after = _next_from(D, x, ir)
+        after = D.t if x is not None and long_trade(ir) else _next_from(D, x, ir)  # an earlier start of a long rule was passed over: one was still open
     else:
         return None
     return D, x, done

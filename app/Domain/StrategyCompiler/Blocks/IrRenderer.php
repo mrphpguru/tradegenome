@@ -422,7 +422,7 @@ final class IrRenderer
             $close[] = match ($b['block']) {
                 'time_exit' => 'at '.($this->zone === 'Kolkata' ? ($b['params']['at'] ?? '').' IST'
                     : $this->value($this->vocabulary->block('time_exit'), 'at', $b['params'] ?? [], null)).($this->overnight($ir, $b) ? ', the next trading day' : ''),
-                'time_in_trade' => 'it has been open for '.(int) ($b['params']['minutes'] ?? 0).' minutes',
+                'time_in_trade' => 'it has been open for '.OpenFor::words((int) ($b['params']['minutes'] ?? 0)),
                 'signal_flip' => 'the signal flips',
                 default => $this->lower($this->unlabelled('Exit', $this->block($b))),
             };
@@ -468,10 +468,13 @@ final class IrRenderer
         if ($options) {
             $expiry = isset($exits['before_expiry_days'])
                 ? 'Close '.self::num($exits['before_expiry_days']['value']).' '.((int) $exits['before_expiry_days']['value'] === 1 ? 'day' : 'days').' before expiry.'
-                : (array_filter($ir['exit'] ?? [], fn ($b) => $b['block'] === 'time_exit') === [] ? 'Otherwise hold to expiry.' : '');
-            if ($expiry !== '' && OptionCatalog::held($ir)) {
-                $expiry .= ' One trade at a time: the next can start once this one has closed.';
-            }
+                : (OptionCatalog::held($ir) ? 'Otherwise hold to expiry.' : '');
+        }
+        if (OpenFor::capped($ir)) {
+            $expiry = trim($expiry.' It closes after '.OpenFor::CAP_DAYS.' days at the latest.');
+        }
+        if (OpenFor::long($ir)) {
+            $expiry = trim($expiry.' One trade at a time: the next can start once this one has closed.');
         }
 
         return ['close' => $closeText, 'open' => $open, 'expiry' => $expiry];
@@ -617,6 +620,10 @@ final class IrRenderer
         }
         if ($p === 'at' && $v === 'swing' && in_array('candle_shape', array_column($this->steps, 'block'), true)) {
             return 'the far end of the candle shape';
+        }
+
+        if ($p === 'minutes' && ($s['unit'] ?? null) === 'minutes') {
+            return OpenFor::words((int) $v);
         }
 
         return match ($s['type']) {

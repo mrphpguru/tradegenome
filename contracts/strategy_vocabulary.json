@@ -836,13 +836,13 @@
       "role": "exit",
       "label": "Open for a while",
       "needs_window": false,
-      "words": "Exit: out after {minutes} minutes in the trade (that minute's open) if still open",
-      "short": "it has been open for {minutes} minutes",
+      "words": "Exit: out after {minutes} in the trade (that minute's open) if still open",
+      "short": "it has been open for {minutes}",
       "params": {
         "minutes": {
           "type": "int",
           "min": 1,
-          "max": 4320,
+          "max": 259200,
           "default": 60,
           "required": true,
           "unit": "minutes"

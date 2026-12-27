@@ -10,6 +10,7 @@ const inr = (v) => (Math.round(v) < 0 ? '−' : Math.round(v) > 0 ? '+' : '') + 
 const px = (v) => '₹' + (+v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const col = (v) => `<span class="n ${v < -0.5 ? 'dn' : v > 0.5 ? 'up' : ''}">${inr(v)}</span>`;
 const money = (text) => esc(text).replace(/([−+])₹[\d,]+/g, (m, s) => `<span class="n ${s === '−' ? 'dn' : 'up'}">${m}</span>`);
+const num = (v) => (+v).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 const clockWords = (ms, day) => { const d = new Date(ms + IST); return `${day ? `${d.getUTCDate()} ${d.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' })} ` : ''}${d.toISOString().slice(11, 16)}`; };
 const last = (rows, ms) => { let v = null; for (const r of rows) { if (r[0] > ms) break; v = r; } return v; };
@@ -21,7 +22,7 @@ const minutes = (play) => {
     const rows = (rs) => rs.map(([ms, ...v]) => [whole(ms), ...v]);
     const after = (l, rs) => rows(rs).map((r, j) => (j ? [Math.max(r[0], whole(l.from_ms) + MIN), ...r.slice(1)] : r)); // the entry's own minute shows the entry
     return { ...play, from_ms: whole(play.from_ms), to_ms: whole(play.to_ms), last_ms: whole(play.last_ms), steps: play.steps.map((s) => ({ ...s, ms: whole(s.ms) })),
-        legs: play.legs.map((l) => ({ ...l, from_ms: whole(l.from_ms), to_ms: whole(l.to_ms), parts: rows(l.parts), px: after(l, l.px), stop: after(l, l.stop), idle: rows(l.idle), wait: l.wait && { ...l.wait, to_ms: whole(l.wait.to_ms) } })) };
+        legs: play.legs.map((l) => ({ ...l, from_ms: whole(l.from_ms), to_ms: whole(l.to_ms), parts: rows(l.parts), px: after(l, l.px), base: after(l, l.base || []), stop: after(l, l.stop), idle: rows(l.idle), wait: l.wait && { ...l.wait, to_ms: whole(l.wait.to_ms) } })) };
 };
 
 export const player = {
@@ -52,7 +53,7 @@ export const player = {
             + '<div class="tg-play-row"><div class="tg-play-ph"><h3>Your money</h3><span class="v" id="prmv"></span><small id="prms"></small></div><canvas id="prmc" aria-hidden="true"></canvas></div>';
         el('play-steps').innerHTML = steps.map((s, k) => `<li><button type="button" data-k="${k}"><span class="num">${s.n}</span><span class="n">${esc(s.when || clockWords(s.ms, this.x.days))}</span><b>${esc(s.title)}</b></button></li>`).join('');
         if (play && play.net != null) {
-            el('play-sum').innerHTML = play.legs.map((l) => { const more = play.legs.some((o) => o.n === l.n && o !== l); return `<tr><td>${esc(cap(l.name))}${more ? `, ${['first', 'second', 'third'][l.again] || `${l.again + 1}th`} time` : ''}<small>${l.side === 'sell' ? 'Sold' : 'Bought'} at ${px(l.entry)}, closed at ${px(l.exit)}</small></td><td>${col(this.booked(l, Infinity))}</td></tr>`; }).join('')
+            el('play-sum').innerHTML = play.legs.map((l) => { const more = play.legs.some((o) => o.n === l.n && o !== l); return `<tr><td>${esc(this.deal(l))}${more ? `, ${['first', 'second', 'third'][l.again] || `${l.again + 1}th`} time` : ''}<small>Entry ${px(l.entry)}, exit ${px(l.exit)}${this.strikeLine(l, Infinity)}</small></td><td>${col(this.booked(l, Infinity))}</td></tr>`; }).join('')
                 + `<tr><td>Charges</td><td>${col(-play.charges)}</td></tr><tr><td>Result</td><td>${col(play.net)}</td></tr>`;
         }
         this.track();
@@ -139,6 +140,13 @@ export const player = {
     openNow(l, ms) { return ms >= l.from_ms && (l.to_ms == null || ms < l.to_ms); },
     floating(l, ms) { return this.openNow(l, ms) ? this.gain(l, last(l.px, ms)[1], l.qty - l.parts.filter((p) => p[0] <= ms).reduce((s, p) => s + p[2], 0)) : 0; },
     total(ms) { const L = this.x.play.legs, b = L.reduce((s, l) => s + this.booked(l, ms), 0), o = L.reduce((s, l) => s + this.floating(l, ms), 0); return { b, o, t: b + o }; },
+    deal: (l) => cap(l.name.replace(/^(sold|bought) /, '')).replace(/^/, l.side === 'sell' ? 'Sold ' : 'Bought '), // "Sold 330 call"
+    away(l, price) { const d = (l.strike - price) * (l.name.endsWith('put') ? -1 : 1); return Math.abs(d) < 0.005 ? '0 away' : `${num(Math.abs(d))} ${d > 0 ? 'away' : 'past'}`; },
+    strikeLine(l, ms) { // owner 28 Dec 2026: "how far from strike started, now how far"
+        if (!l.strike || !l.base.length || ms < l.from_ms) return '';
+        const z = last(l.base, l.to_ms != null ? Math.min(ms, l.to_ms) : ms)[1], over = !this.openNow(l, ms);
+        return `<br>From strike: ${this.away(l, l.base[0][1])} at start, ${this.away(l, z)} ${over ? 'at close' : 'now'}`;
+    },
     stopOf(l, ms) { const s = last(l.stop, ms); return s ? s[1] : null; },
     waiting(l, ms) { return l.wait && l.to_ms != null && ms >= l.to_ms && ms < l.wait.to_ms; },
 
@@ -169,10 +177,11 @@ export const player = {
         if (play) {
             rows.forEach((l, j) => {
                 const c = l.filter((q) => ms >= q.from_ms).pop() || l[0], live = this.openNow(c, ms), stop = this.stopOf(c, ms);
-                el(`pr${j}n`).textContent = cap(c.name) + (c.again ? (c.again === 1 ? `, ${c.side === 'sell' ? 'sold' : 'bought'} twice` : `, opened ${c.again + 1} times`) : '');
+                el(`pr${j}n`).textContent = this.deal(c) + (c.again ? (c.again === 1 ? ', a second time' : `, opened ${c.again + 1} times`) : '');
                 el(`pr${j}v`).innerHTML = col(l.reduce((t, q) => t + this.booked(q, ms) + this.floating(q, ms), 0));
-                el(`pr${j}s`).innerHTML = ms < c.from_ms ? 'Not open yet' : live ? `${c.side === 'sell' ? 'Sold' : 'Bought'} ${px(c.entry)}, now ${px(last(c.px, ms)[1])}${stop != null ? `, stop ${px(stop)}` : ''}`
-                    : this.waiting(c, ms) ? (c.wait.price != null ? `Closed. ${c.side === 'sell' ? 'Sold' : 'Bought'} again if it returns to ${px(c.wait.price)}` : 'Closed. Opened again soon at a new strike') : `Closed at ${px(c.exit)}`;
+                el(`pr${j}s`).innerHTML = ms < c.from_ms ? 'Not open yet' : live ? `Entry ${px(c.entry)}, now ${px(last(c.px, ms)[1])}${stop != null ? `, stop ${px(stop)}` : ''}`
+                    : `Entry ${px(c.entry)}, exit ${px(c.exit)} at ${clockWords(c.to_ms, x.days)}` + (this.waiting(c, ms) ? (c.wait.price != null ? `, again at ${px(c.wait.price)}` : ', a new one soon') : '');
+                el(`pr${j}s`).innerHTML += this.strikeLine(c, ms);
                 el(`pr${j}n`).closest('.tg-play-row').classList.toggle('flash', !!hit && s.legs.includes(l[0].n));
             });
             const q = this.total(ms), over = end && play.net != null;

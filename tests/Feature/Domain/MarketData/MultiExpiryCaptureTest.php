@@ -240,4 +240,23 @@ class MultiExpiryCaptureTest extends TestCase
         $this->assertSame('full_chain', $by['2026-12-29']['strike_mode'], 'all strikes beats ±20');
         $this->assertSame('nearest,quarterly', $by['2026-12-29']['rules']);
     }
+
+    /** Owner 28 Dec 2026: a builder rule on paper can hold its strikes for weeks; the capture must keep storing them. */
+    public function test_the_strikes_of_a_builder_rules_open_paper_trade_are_held(): void
+    {
+        \Illuminate\Support\Carbon::setTestNow('2026-12-28 05:00:00');
+        $dir = storage_path('bot-sentinel/legs/feed');
+        \Illuminate\Support\Facades\File::ensureDirectoryExists($dir);
+        $file = $dir.'/v99999__mcx_natgas.json';
+        $leg = fn (float $k, string $e) => ['strike' => $k, 'expiry' => $e, 'kind' => 'CE'];
+        file_put_contents($file, json_encode(['underlying' => 'mcx_natgas', 'trades' => ['a' => ['status' => 'open', 'legs' => [$leg(330, '2027-01-22'), ['strike' => null, 'expiry' => '2027-01-26', 'kind' => 'FUT']]],
+            'b' => ['status' => 'win', 'legs' => [$leg(300, '2027-01-22')]]]]));
+        \App\Domain\MarketData\Services\HeldContracts::flush();
+        try {
+            $this->assertSame(['2027-01-22' => [330.0]], \App\Domain\MarketData\Services\HeldContracts::forUnderlying('NATURALGAS'));
+        } finally {
+            unlink($file);
+            \App\Domain\MarketData\Services\HeldContracts::flush();
+        }
+    }
 }

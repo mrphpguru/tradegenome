@@ -15,11 +15,18 @@ Pure: the chain source is passed in, so tests and replay give the same answers.
 """
 from __future__ import annotations
 
+import json
+import time as clock
+from bisect import bisect_right
 from datetime import date, datetime, time, timedelta
 
 from bots.tradegenome_sentinel.options import catalog, charges, expiries, history, pricing, strikes
 
 YEAR_MS = 365 * 86_400_000
+
+
+KEEP_BACK_MS = 86_400_000  # an open paper trade is kept as it stood a day ago: a price that is stored late still counts
+SETTLED_MS = 300_000  # its fills are fixed once prices this much newer are stored
 
 
 def _kind(leg: dict, sg: int) -> str:
@@ -44,6 +51,60 @@ def _years(ms: int, expiry: date, venue: str = "nse") -> float:
     return max(history.expiry_ms(expiry, venue) - ms, 60_000) / YEAR_MS
 
 
+def _contracts(und: dict, src) -> list:
+    """The underlying's stored futures (options/series.contracts), read once per chain source; [] without them."""
+    from bots.tradegenome_sentinel.options import series
+    conn, prefix = getattr(src, "conn", None), und.get("future_prefix")
+    if conn is None or not prefix:
+        return []
+    cache = src.__dict__.setdefault("_contracts", {}) if hasattr(src, "__dict__") else {}
+    k = (prefix, clock.time() // 86_400)  # a paper source lives for weeks: new contracts are listed meanwhile
+    cons = cache.get(k)
+    if cons is None:
+        try:
+            cons = cache[k] = series.contracts(conn, prefix)
+        except Exception:  # noqa: BLE001 — a chain source with no instruments table: the parity forward
+            cons = cache[k] = []
+    return cons
+
+
+def _future(und: dict, snap: history.Snap, expiry: date, src) -> float | None:
+    """What a future leg of this expiry trades at. The capture stores the front future only: once the front is another contract, the
+    leg's own 1-minute closes are read, so a leg held for weeks is never priced on the month it does not hold."""
+    from bots.tradegenome_sentinel.options import series
+    cons = _contracts(und, src)
+    want = series.settles_on(cons, expiry)
+    if want is None or series.front_on(cons, history.ist_day(snap.ms)) == want:
+        return snap.future
+    day = history.ist_day(snap.ms)
+    kept = src.__dict__.setdefault("_own_closes", {})
+    k = (want[0], day)
+    if k not in kept or (kept[k][0] or [0])[-1] < snap.ms:  # today's list grows
+        while len(kept) > 8:
+            kept.pop(next(iter(kept)))
+        kept[k] = series.day_closes(src.conn, *k)
+    at, px = kept[k]
+    i = bisect_right(at, snap.ms) - 1
+    return px[i] if i >= 0 and snap.ms - at[i] <= history.STALE_MS else None
+
+
+def base_price(und: dict, snap: history.Snap, lg: dict, src) -> float | None:
+    """What a leg's strike is measured against now, as when it was opened (atm_ref): the future its expiry settles on."""
+    if lg["kind"] == "FUT":
+        return None
+    px = _future(und, snap, date.fromisoformat(lg["expiry"]), src) if und.get("future_prefix") else snap.future
+    return None if px is None else round(px, 2)
+
+
+def _bases(legs: list[dict], m: int, und: dict, src) -> dict:
+    out: dict = {}
+    for lg in legs:
+        snap = src.snapshot(m, date.fromisoformat(lg["expiry"]))
+        if snap and (v := base_price(und, snap, lg, src)) is not None:
+            out[lg["n"]] = v
+    return out
+
+
 def expiry_price(und: dict, snap: history.Snap, expiry: date, t: float, src=None) -> tuple[float | None, str]:
     """The price an expiry's options are priced against (owner 25 Dec 2026, MCX natgas: the stored future_ref is the
     FRONT future, but the January options settle on the January future): (price, "future" | "<Mon> future" |
@@ -55,15 +116,7 @@ def expiry_price(und: dict, snap: history.Snap, expiry: date, t: float, src=None
     prefix = und.get("future_prefix")
     if not prefix:
         return (snap.future, "future") if snap.future else (pricing.forward(snap.chain, t), "forward")
-    cons = None
-    if conn is not None:
-        cache = src.__dict__.setdefault("_contracts", {}) if hasattr(src, "__dict__") else {}
-        cons = cache.get(prefix)
-        if cons is None:
-            try:
-                cons = cache[prefix] = series.contracts(conn, prefix)
-            except Exception:  # noqa: BLE001 — a chain source with no instruments table: the parity forward
-                cons = cache[prefix] = []
+    cons = _contracts(und, src)
     want = series.settles_on(cons or [], expiry)
     if want is not None:
         if snap.future and series.front_on(cons, history.ist_day(snap.ms)) == want:
@@ -104,9 +157,9 @@ def _open_leg(i: int, lg: dict, t_ms: int, sg: int, src, und: dict, lot, exp: da
     sell = side == "sell"
     qty = int(lg.get("lots", 1)) * lot
     if kind == "FUT":
-        if not snap.future:
+        px, how, k, iv = _future(und, snap, exp, src), "future", None, None
+        if not px:
             return None, f"leg {i + 1}: no future price at that moment"
-        px, how, k, iv = snap.future, "future", None, None
     else:
         if (ref or und.get("atm_from")) == "expiry_future":
             atm_px, atm_from = expiry_price(und, snap, exp, t, src)
@@ -165,7 +218,7 @@ def _quote_close(lg: dict, ms: int, src, und: str) -> tuple[float | None, str, i
     if snap is None:
         return None, "none", None
     if lg["kind"] == "FUT":
-        return snap.future, "future", snap.ms
+        return _future(catalog.underlying(und) or {}, snap, exp, src), "future", snap.ms
     q = (snap.chain.get(lg["strike"]) or {}).get(lg["kind"])
     px, how = pricing.test_fill(q, lg["side"] == "buy", und)
     return px, how, snap.ms
@@ -299,21 +352,21 @@ def _clock_ms(hhmm: str, after: int) -> int:
 
 
 def run(position: dict, trade: dict, src, broker: str | None = None, lot: int | None = None, path: bool = False,
-        ref: str | None = None) -> dict:
+        ref: str | None = None, kept: dict | None = None, now: int | None = None, back: int = KEEP_BACK_MS) -> dict:
     """See _run. A chain's focus (only the legs' strikes, history.Chain.focus) lives for this one trade: it is dropped
     before (the next trade picks its strikes on the whole chain) and after."""
     drop = getattr(src, "unfocus", None)
     if drop:
         drop()
     try:
-        return _run(position, trade, src, broker, lot, path, ref)
+        return _run(position, trade, src, broker, lot, path, ref, kept, now, back)
     finally:
         if drop:
             drop()
 
 
 def _run(position: dict, trade: dict, src, broker: str | None = None, lot: int | None = None, path: bool = False,
-         ref: str | None = None) -> dict:
+         ref: str | None = None, kept: dict | None = None, now: int | None = None, back: int = KEEP_BACK_MS) -> dict:
     """One chart trade priced as the position: {"opened": bool, "why", "legs", "gross_inr", "charges_inr", "net_inr",
     "premium_inr", "max_profit_inr", "max_loss_inr", "exit_kind", "exit_ms", "status"}. An open paper trade (no exit
     yet) is valued at its newest capture and marked "open".
@@ -327,23 +380,37 @@ def _run(position: dict, trade: dict, src, broker: str | None = None, lot: int |
     is one more entry in `legs` with the same n and again = 1, 2 …; the whole-trade limits count every one.
 
     path: also return "path", one row per stored price checked: {ms, gross_inr, net_inr (as if every open leg closed
-    then, after charges), px {leg n: close price}, stop {leg n: where it would be stopped}, idle {leg n: the price a
-    stopped leg waiting for its first price would enter again at}} (the Story, owner 21 and 27 Dec 2026)."""
+    then, after charges), px {leg n: close price}, base {leg n: the price its strike is measured against}, stop {leg n: where it would be stopped}, idle {leg n: the price a
+    stopped leg waiting for its first price would enter again at}} (the Story, owner 21 and 27 Dec 2026).
+
+    now / kept (paper, owner 28 Dec 2026: a trade of any length): with now = the newest minute, an open trade also returns "kept",
+    everything this walk knows as it stood `back` ms before the newest price, as plain numbers; given back as kept, the walk
+    goes on from there with the same answer as from the start. Its strikes, expiries and fills are then never worked out again."""
     und = catalog.underlying(position.get("underlying") or "") or {}
     uid = und.get("id", "default")
     sg = 1 if trade.get("side") == "long" else -1
     t_in = int(trade["entry_ms"])
-    legs, why = open_legs(position, t_in, sg, src, lot, ref)
-    if legs is None:
-        return {"opened": False, "why": why}
-    prem = premium(legs)
-    spot = next((lg["entry"] for lg in legs if lg["kind"] == "FUT"), None) or max((lg["strike"] for lg in legs if lg["strike"]), default=1.0)
-    lim = pricing.limits([{**lg, "strike": lg["strike"] or 0.0} for lg in legs], spot)
+    saved = kept
+    if kept:
+        kept = json.loads(json.dumps(kept))
+        legs, t_from = kept["legs"], kept["ms"]
+    else:
+        legs, why = open_legs(position, t_in, sg, src, lot, ref)
+        t_from = t_in
+        if legs is None:
+            return {"opened": False, "why": why}
+    fills = legs[:len(position["legs"])]  # as opened: a leg entered again comes after them
+    prem = premium(fills)
+    spot = next((lg["entry"] for lg in fills if lg["kind"] == "FUT"), None) or max((lg["strike"] for lg in fills if lg["strike"]), default=1.0)
+    lim = pricing.limits([{**lg, "strike": lg["strike"] or 0.0} for lg in fills], spot)
     t_end = trade.get("exit_ms")
     open_now = t_end is None
     exps = sorted({date.fromisoformat(lg["expiry"]) for lg in legs})
     last_ms = min([history.expiry_ms(e, und.get("venue", "nse")) for e in exps] + ([int(t_end)] if t_end else []))
-    moments = sorted({m for e in exps for m in src.times(e, t_in + 1, last_ms)})
+    until = last_ms
+    if now and hasattr(src, "latest_ms"):  # the days still to come have no prices to look for
+        until = min(last_ms, src.latest_ms(last_ms) or t_from)
+    moments = sorted({m for e in exps for m in src.times(e, t_from + 1, until)})
 
     read_to = 0
 
@@ -354,20 +421,27 @@ def _run(position: dict, trade: dict, src, broker: str | None = None, lot: int |
             for i, e in enumerate(exps):
                 src.focus(e, sorted({lg["strike"] for lg in legs if lg["kind"] != "FUT" and lg["expiry"] == e.isoformat()}), since, read_to, add=i > 0)
 
-    focus(t_in)
+    focus(t_from)
     exits = position.get("exits") or []
     days_before = next((int(x["value"]) for x in exits if x["kind"] == "before_expiry_days"), None)
-    traded = {history.ist_day(m) for m in moments}
-    close_day = expiries.close_day(exps[0], days_before, lambda d: d in traded or not traded or not min(traded) <= d <= max(traded)) if days_before else None
+    traded = {history.ist_day(m) for m in moments} | {date.fromisoformat(d) for d in (kept or {}).get("days", [])}
+
+    def is_open(d: date) -> bool:
+        return not expiries.holiday(und.get("venue"), d) and (d in traded or not traded or not min(traded) <= d <= max(traded))
+    close_day = expiries.close_day(exps[0], days_before, is_open) if days_before else None
     half = next((x for x in exits if x["kind"] in catalog.HALF_EXITS), None)
-    specs, first = position["legs"], {lg["n"]: lg["entry"] for lg in legs}
-    for lg in legs:
+    specs, first = position["legs"], {lg["n"]: lg["entry"] for lg in fills}
+    for lg in legs if not kept else ():
         lg["open_qty"], lg["parts"], lg["rule"] = lg["qty"], [], catalog.leg_rule(position, specs[lg["n"] - 1])
         if (lg["rule"] or {}).get("at"):
             lg["out_ms"] = _clock_ms(lg["rule"]["at"], t_in)
     waiting: dict[int, dict] = {}  # leg n → its last stopped entry, until it enters again
     used: dict[tuple, int] = {}  # (leg n, IST day) → entries again that day
     last_close = None
+    if kept:
+        waiting = {legs[i]["n"]: legs[i] for i in kept["waiting"]}
+        used = {(n, date.fromisoformat(d)): c for n, d, c in kept["used"]}
+        last_close = kept["last_close"]
 
     def may_enter(lg: dict, m: int) -> bool:
         a = lg["rule"]["again"]
@@ -380,7 +454,7 @@ def _run(position: dict, trade: dict, src, broker: str | None = None, lot: int |
         snap = src.snapshot(m, date.fromisoformat(lg["expiry"]))
         if snap is None:
             return None
-        px = snap.future if lg["kind"] == "FUT" else pricing.test_fill((snap.chain.get(lg["strike"]) or {}).get(lg["kind"]), lg["side"] == "sell", uid)[0]
+        px = _future(und, snap, date.fromisoformat(lg["expiry"]), src) if lg["kind"] == "FUT" else pricing.test_fill((snap.chain.get(lg["strike"]) or {}).get(lg["kind"]), lg["side"] == "sell", uid)[0]
         return None if px is None else round(px, 2)
 
     def enter_again(lg: dict, m: int) -> dict | None:
@@ -401,15 +475,25 @@ def _run(position: dict, trade: dict, src, broker: str | None = None, lot: int |
             snap = src.snapshot(m, date.fromisoformat(lg["expiry"]))
             if snap is None:
                 return None
-            px, how = (snap.future, "future") if lg["kind"] == "FUT" else pricing.test_fill((snap.chain.get(lg["strike"]) or {}).get(lg["kind"]), sell, uid)
+            px, how = (_future(und, snap, date.fromisoformat(lg["expiry"]), src), "future") if lg["kind"] == "FUT" else pricing.test_fill((snap.chain.get(lg["strike"]) or {}).get(lg["kind"]), sell, uid)
             left = lg["parts"][-1]["px"]
             if px is None or not (px <= first[n] if left > first[n] else px >= first[n]):
                 return None
             got = {k: lg[k] for k in ("n", "side", "kind", "strike", "expiry", "lots", "qty")} | {"entry": round(px, 2), "entry_fill": how, "entry_ms": snap.ms, "iv": None}
+            if (b := base_price(und, snap, lg, src)) is not None:
+                got["atm_ref"] = b
         got |= {"open_qty": got["qty"], "parts": [], "rule": lg["rule"], "again": lg.get("again", 0) + 1, **({"out_ms": lg["out_ms"]} if lg.get("out_ms") else {})}
         return got
 
-    exit_kind, exit_at, armed, done_gross, gap, seen, trail = None, None, set(), 0.0, None, t_in, []
+    exit_kind, exit_at, armed, done_gross, gap, seen, trail = None, None, set((kept or {}).get("armed", [])), (kept or {}).get("done_gross", 0.0), None, (kept or {}).get("seen", t_in), []
+    keep_at = min(now, moments[-1]) - back if now and moments else None
+
+    def state(ms: int) -> dict:
+        return json.loads(json.dumps({"ms": ms, "legs": legs, "armed": sorted(armed), "done_gross": done_gross, "seen": seen, "last_close": last_close,
+                                      "waiting": [i for i, lg in enumerate(legs) if waiting.get(lg["n"]) is lg], "used": [[n, d.isoformat(), c] for (n, d), c in used.items()],
+                                      "days": sorted({d.isoformat() for d in traded if d <= history.ist_day(ms)})}))
+    if now and not kept and moments and min(now, moments[-1]) >= t_in + SETTLED_MS:
+        saved = state(t_in)  # the legs as they opened
     paid: dict[tuple, float] = {}
     if path:  # the start: what closing everything at once would give (the spread and the charges)
         v0 = [_quote_close(lg, t_in, src, uid) for lg in legs]
@@ -418,6 +502,10 @@ def _run(position: dict, trade: dict, src, broker: str | None = None, lot: int |
             trail.append({"ms": t_in, "gross_inr": round(g0, 2), "px": {lg["n"]: round(v[0], 2) for lg, v in zip(legs, v0)}, "stop": {lg["n"]: _stop_now(lg) for lg in legs},
                           "net_inr": round(g0 - sum(_charges({**lg, "exit": v[0], "parts": None}, und, broker, paid) for lg, v in zip(legs, v0)), 2)})
     for m in moments:
+        if keep_at is not None and m > keep_at:  # as it stood before this price
+            if m > moments[0]:
+                saved = state(moments[bisect_right(moments, m - 1) - 1])
+            keep_at = None
         if m > read_to:
             focus(m)
         live = [i for i, lg in enumerate(legs) if lg["open_qty"]]
@@ -454,7 +542,7 @@ def _run(position: dict, trade: dict, src, broker: str | None = None, lot: int |
         pnl = done_gross + sum(_pnl(legs[i], vals[i][0], legs[i]["open_qty"]) for i in live)
         if path:
             trail.append({"ms": m, "gross_inr": round(pnl, 2), "px": {legs[i]["n"]: round(vals[i][0], 2) for i in live},
-                          "stop": {legs[i]["n"]: _stop_now(legs[i]) for i in live}, "idle": {n: v for n, lg in waiting.items() if may_enter(lg, m) and (v := idle_price(lg, m)) is not None},
+                          "stop": {legs[i]["n"]: _stop_now(legs[i]) for i in live}, "base": _bases([legs[i] for i in live], m, und, src), "idle": {n: v for n, lg in waiting.items() if may_enter(lg, m) and (v := idle_price(lg, m)) is not None},
                           "net_inr": round(pnl - sum(_charges({**legs[i], "parts": legs[i]["parts"] + ([{"px": vals[i][0], "qty": legs[i]["open_qty"]}] if i in live else [])}, und, broker, paid)
                                                      for i in range(len(legs))), 2)})
         seen, m_prev = m, seen
@@ -479,8 +567,12 @@ def _run(position: dict, trade: dict, src, broker: str | None = None, lot: int |
                 if lg["rule"]["again"]["how"] == "new_strike":
                     focus(m)
     if exit_kind is None:
-        if open_now:
-            exit_at = moments[-1] if moments else t_in
+        if now and open_now and (now > last_ms or moments and moments[-1] >= last_ms - 60_000):  # the last price of the expiry day: it ends here
+            open_now, exit_at = False, last_ms
+            exit_kind = _legs_end(legs) if not any(lg["open_qty"] for lg in legs) else "expiry"
+            exit_at = last_close if exit_kind in ("leg_stops", "legs_done") else exit_at
+        elif open_now:
+            exit_at = moments[-1] if moments else t_from
         else:
             exit_at = last_ms
             exit_kind = _legs_end(legs) if not any(lg["open_qty"] for lg in legs) else "expiry" if last_ms < int(t_end) else (trade.get("exit_kind") or "chart")
@@ -492,8 +584,8 @@ def _run(position: dict, trade: dict, src, broker: str | None = None, lot: int |
             continue
         px, how, at = _quote_close(lg, exit_at, src, uid)
         if px is None:  # no capture at the exit minute: the leg's last price before it (kept visible)
-            back = [m for m in moments if m <= exit_at]
-            for m in reversed(back):
+            before = [*([kept["seen"]] if kept else []), *(m for m in moments if m <= exit_at)]
+            for m in reversed(before):
                 px, how, at = _quote_close(lg, m, src, uid)
                 if px is not None:
                     break
@@ -516,12 +608,15 @@ def _run(position: dict, trade: dict, src, broker: str | None = None, lot: int |
             lg.pop("parts")
         else:
             lg["stopped"] = next((p["why"] for p in ps if p["why"] in LEG_WHYS), None)
+    for lg in legs:  # how far each strike is from the price at its close, or at this look
+        if (v := _bases([lg], lg["exit_ms"], und, src).get(lg["n"])) is not None:
+            lg["atm_now"] = v
     cost = sum(_charges(lg, und, broker) for lg in legs)
     net = gross - cost
     return {"opened": True, "why": "", "legs": legs, "gross_inr": round(gross, 2), "charges_inr": round(cost, 2),
             "net_inr": round(net, 2), "premium_inr": round(prem, 2), "max_profit_inr": lim["max_profit"],
             "max_loss_inr": lim["max_loss"], "exit_kind": exit_kind if not open_now else None, "exit_ms": None if open_now else exit_at,
-            "check_gap_min": gap, **({"path": trail} if path else {}),
+            "check_gap_min": gap, **({"path": trail} if path else {}), **({"kept": saved} if now and open_now and saved else {}),
             "status": "open" if open_now else ("win" if net > 0 else "loss")}
 
 
@@ -550,10 +645,10 @@ def thin(p: dict, rows: int = PATH_ROWS, step_min: int = 5) -> dict:
 
 
 def waits(ir: dict):
-    """One held position at a time (ir_eval.held_position): the next start counts once the last one closed, on the day its stop,
+    """One long trade at a time (ir_eval.long_trade): the next start counts once the last one closed, on the day its stop,
     limit or last day closed it. -> (free(entry_ms), took(row, position)); a rule with a closing time is never held back."""
     from bots.tradegenome_sentinel.strategies import ir_eval
-    held, until = ir_eval.held_position(ir), [0]
+    held, until = ir_eval.long_trade(ir), [0]
 
     def took(x: dict, p: dict) -> None:
         if held and p.get("opened"):

@@ -101,6 +101,29 @@ def load_minutes(market: str, lo: int, hi: int, conn=None) -> dict:
     return {int(r[0]): tuple(v if isinstance(v, Decimal) else Decimal(str(v)) for v in r[1:5]) for r in rows}
 
 
+_ROLLS: dict[str, tuple[int, list, int]] = {}  # market -> (UTC day read, [(roll ms, new contract − old contract)], read since)
+
+
+def rolls(market: str, lo: int, hi: int) -> list[tuple[int, float]]:
+    """When the chart of an MCX market moves to its next future in (lo, hi] and how far its price jumps there: both contracts at the
+    old one's last minute. Other markets have no roll. Read once a day (a trade held for weeks asks every minute)."""
+    und = front_future(market)
+    if und is None:
+        return []
+    day = hi // 86_400_000
+    hit = _ROLLS.get(market)
+    if hit is None or hit[0] < day or lo < hit[2]:
+        from bots.tradegenome_sentinel.options import series
+        from bots.tradegenome_sentinel.store import db
+        conn = db.connect()
+        try:
+            since = min(lo, hit[2]) if hit else lo
+            hit = _ROLLS[market] = (day, series.rolls(conn, und, since, (day + 1) * 86_400_000), since)
+        finally:
+            conn.close()
+    return [r for r in hit[1] if lo < r[0] <= hi]
+
+
 def fee_rate(market: str) -> float:
     return FEE.get(market, FEE_OTHER)
 
@@ -134,13 +157,13 @@ def priced(rows: list[dict], market: str) -> list[dict]:
         if risk <= 0:
             continue
         sg = 1 if x["side"] in ("long", "buy") else -1
-        net = sg * (xp - e) - cost_pts(market, e, xp, sg)
+        net = sg * (xp - float(x.get("roll_pts") or 0) - e) - (1 + int(x.get("rolls") or 0)) * cost_pts(market, e, xp, sg)  # moved to the next future: sold and bought once more
         tgt = x.get("target")
         out.append({"side": "long" if sg == 1 else "short", "entry_ms": int(x["entry_ms"]), "exit_ms": int(x["exit_ms"]),
                     "status": "win" if net > 0 else "loss", "net_pts": f"{net:.4f}", "risk_pts": f"{risk:.4f}",
                     "entry": str(x["entry"]), "stop": str(x["stop"]), "target": None if tgt in (None, "") else str(tgt),
                     "exit": str(x["exit"]), "exit_kind": x.get("exit_kind"), "conf_ms": x.get("conf_ms"),
-                    "ses": tracker.session(int(x["entry_ms"])),
+                    "ses": tracker.session(int(x["entry_ms"])), **({"roll_pts": x["roll_pts"], "rolls": x["rolls"]} if x.get("rolls") else {}),
                     "r": round(net / risk, 4)})
     return sorted(out, key=lambda t: t["entry_ms"])
 

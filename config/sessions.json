@@ -157,6 +157,8 @@
     4,
     5
    ],
+   "holidays_about": "Weekdays the exchange is closed all day, still to come, so a trade held for weeks knows its last day (Sentinel options/expiries.holiday). NSE circular FAOP78112 (2027). Past days are read from the stored prices; add each year's list when the exchange publishes it.",
+   "holidays": ["2027-01-26", "2027-03-10", "2027-03-22", "2027-03-26", "2027-04-14", "2027-04-15", "2027-04-19", "2027-05-17", "2027-06-16", "2027-10-29"],
    "special_sessions_about": "Curated NSE special sessions (doc 103 N3, 4 Dec 2026): the only trading outside the normal 09:15-15:30 Mon-Fri, from NSE's notices. Laravel's calendar writes one trading_calendar row per date from it (open, close, special_session); Sentinel's NseCalendar reads the same entries, including breaks inside a session. Times IST; close is exclusive.",
    "special_sessions": {
     "2021-11-04": {
@@ -233,6 +235,8 @@
   },
   "mcx": {
    "about": "Default MCX hours (Laravel): 09:00 open; the close follows the indian.mcx rule (23:30 / 23:55), 23:30 kept as the stored default. The database trading calendar is the authority per date.",
+   "holidays_about": "Days with neither the morning nor the evening session (2027, broker lists of MCX's calendar, read 27 Dec 2026; the days NSE is closed but MCX trades from 17:00 are trading days here).",
+   "holidays": ["2027-01-26", "2027-03-26", "2027-10-29"],
    "tz": "Asia/Kolkata",
    "open": "09:00",
    "close": "23:30",

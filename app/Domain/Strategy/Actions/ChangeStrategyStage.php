@@ -7,7 +7,6 @@ use App\Domain\Strategy\Enums\TestRunStatus;
 use App\Domain\Strategy\Models\StrategyStageChange;
 use App\Domain\Strategy\Models\StrategyTestRun;
 use App\Domain\Strategy\Models\StrategyVersion;
-use App\Domain\StrategyCompiler\Blocks\OptionCatalog;
 use App\Models\User;
 use InvalidArgumentException;
 
@@ -29,9 +28,6 @@ final class ChangeStrategyStage
         if ($to === StrategyStage::Paper && ! StrategyTestRun::where('strategy_version_id', $version->id)->where('market', $market)
             ->where('kind', StrategyTestRun::OFFICIAL)->where('status', TestRunStatus::Done->value)->exists()) {
             throw new InvalidArgumentException('Run the official test (All our data) on this market first.');
-        }
-        if ($to === StrategyStage::Paper && OptionCatalog::held($version->ir)) {  // paper reads the last days only (irpaper WINDOW_DAYS): it would lose the trade
-            throw new InvalidArgumentException('Paper trading for trades held over many days is being built. The backtest works already.');
         }
         if ($to === StrategyStage::Paused && $now !== StrategyStage::Paper) {
             throw new InvalidArgumentException('It is not on paper.');

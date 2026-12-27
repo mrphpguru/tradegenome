@@ -6,6 +6,7 @@ the monthly of Mar / Jun / Sep / Dec, the first one in a month AFTER the day's m
 from __future__ import annotations
 
 from datetime import date, timedelta
+from functools import lru_cache
 
 
 def monthly(expiries: list[date], y: int, m: int) -> date | None:
@@ -39,6 +40,20 @@ def month_n(expiries: list[date], d: date, n: int = 0) -> date | None:
     for _ in range(n):
         y, m = _next_month(y, m)
     return monthly(expiries, y, m)
+
+
+@lru_cache(maxsize=1)
+def _holidays() -> dict[str, frozenset[str]]:
+    from bots.tradegenome_sentinel import session_catalog
+    return {v: frozenset(session_catalog.market(v).get("holidays") or []) for v in ("nse", "mcx")}
+
+
+def holiday(market: str | None, d: date) -> bool:
+    """The exchange is closed that whole day, by its own list (config/sessions.json › markets › holidays). Stored prices show a past
+    holiday; a trade held on paper has to know the next one before it comes."""
+    m = str(market or "")
+    venue = "mcx" if m.startswith("mcx") else "nse" if m in ("nse", "nifty", "banknifty", "sensex") else None
+    return venue is not None and d.isoformat() in _holidays()[venue]
 
 
 def close_day(expiry: date, n: int, is_open=None) -> date:

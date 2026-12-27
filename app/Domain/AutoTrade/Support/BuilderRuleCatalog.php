@@ -6,6 +6,7 @@ use App\Domain\Strategy\Enums\StrategyStage;
 use App\Domain\Strategy\Models\StrategyStageChange;
 use App\Domain\Strategy\Support\LiveGate;
 use App\Domain\Strategy\Support\PaperRecord;
+use App\Domain\StrategyCompiler\Blocks\OpenFor;
 
 /**
  * The owner's own rules from the strategy builder that run on paper with option or future legs on NSE and MCX (doc 115):
@@ -25,7 +26,7 @@ final class BuilderRuleCatalog
         return str_starts_with($id, self::PREFIX);
     }
 
-    /** @return array<string, array{name: string, markets: array<string, string>, paper_trades: array<string, int>}> */
+    /** @return array<string, array{name: string, markets: array<string, string>, paper_trades: array<string, int>, overnight: bool}> */
     public function rules(): array
     {
         if ($this->rules !== null) {
@@ -41,7 +42,7 @@ final class BuilderRuleCatalog
                 continue;
             }
             $id = self::PREFIX.$c->strategy_version_id;
-            $out[$id] ??= ['name' => (string) ($ir['name'] ?? $id), 'markets' => [], 'paper_trades' => []];
+            $out[$id] ??= ['name' => (string) ($ir['name'] ?? $id), 'markets' => [], 'paper_trades' => [], 'overnight' => ! OpenFor::closesByClock($ir)];
             $out[$id]['markets'][$c->market] = strtoupper($c->market);
             $out[$id]['paper_trades'][$c->market] = (int) (PaperRecord::read($c->strategy_version_id, $c->market)['summary']['trades'] ?? 0);
         }
@@ -62,6 +63,9 @@ final class BuilderRuleCatalog
         }
         if ($wallet !== self::WALLET) {
             return 'NSE and MCX trade in rupees only';
+        }
+        if ($this->rules()[$id]['overnight']) {  // the leg trader's stops and checks for a night, a holiday and the expiry are not built (docs/TODO.md L1 to L6)
+            return 'it has no closing time, so a trade can stay open overnight. Real orders for that are still being built';
         }
         $n = $this->rules()[$id]['paper_trades'][$market];
         $need = (int) LiveGate::get()['min_paper_trades'];

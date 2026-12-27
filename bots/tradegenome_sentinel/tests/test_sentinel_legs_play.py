@@ -37,14 +37,15 @@ def test_a_stop_moves_the_other_leg_to_its_own_price_and_the_leg_waits_to_be_sol
     p = play(S.legs(S.TWO))
     call, put, again = p["legs"]
     hit = put["parts"][0]
-    assert (put["name"], hit[3], again["again"]) == ("put", "leg_stop", 1)
+    assert (put["name"], hit[3], again["again"]) == (f"{put['strike']:,.0f} put", "leg_stop", 1)
+    assert put["base"][0][0] == put["from_ms"] and put["base"][-1][0] <= put["to_ms"] and len(put["base"]) > 2, "how far the strike is, from the start to the close"
     assert put["stop"][0][1] == pytest.approx(put["entry"] * 1.2, abs=0.05)
     assert call["stop"][-1][1] == pytest.approx(call["entry"], abs=0.05) and call["stop"][-1][0] >= hit[0]
     assert put["wait"]["price"] == put["entry"] and put["wait"]["to_ms"] == again["from_ms"]
     assert put["idle"] and put["idle"][-1][1] <= put["entry"] + 0.3
     assert again["entry"] <= put["entry"]
     titles = [s["title"] for s in p["steps"]]
-    assert titles[0] == "You sell the call and the put" and titles[1] == "The put hits its stop and closes" and "You sell the put again" in titles
+    assert titles[0] == f"You sell the {call['name']} and the {put['name']}" and titles[1] == f"The {put['name']} hits its stop and closes" and f"You sell the {put['name']} again" in titles
 
 
 def test_two_legs_of_one_kind_are_told_apart_by_their_strike(play):

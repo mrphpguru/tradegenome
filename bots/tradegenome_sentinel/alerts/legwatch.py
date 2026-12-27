@@ -16,6 +16,7 @@ import json
 import os
 import sys
 import time
+from bisect import bisect_left
 from pathlib import Path
 
 from bots.tradegenome_sentinel.data import native
@@ -24,9 +25,11 @@ from bots.tradegenome_sentinel.options import catalog, position, seconds
 RECORD = native.STORAGE / "strategy-paper-seconds"
 ROWS = native.STORAGE / "leg-seconds"
 WANT, ALIVE, QUOTE = "md:want", "md:ticks:alive", "md:quote:"  # written / read by sidecar-fyers/ticks.py
+TRIM = 3_600  # rows dropped at a time
 WANT_EVERY_MS, WANT_TTL_S = 10_000, 60
 FEED_FRESH_MS = 180_000  # the runner writes on every new market minute: older = the market is closed
-FEED_GONE_MS = 86_400_000  # the rule was paused with the trade open: no result
+FEED_GONE_MS = 7 * 86_400_000  # longer than any weekend with holidays: the rule was paused with the trade open, no result
+BACK_MS = 600_000  # a trade can stay open for months: the walk goes on from where it stood this long ago, older live prices are dropped
 
 
 def record(vid: int, market: str, folder: Path | None = None) -> dict:
@@ -42,10 +45,14 @@ class Trade:
     def __init__(self, feed: dict, key: str, ir: dict, chain, symbols, cfg: dict, folder: Path, old: dict | None = None) -> None:
         self.feed, self.key, self.pos, self.chain, self.cfg = feed, key, ir["position"], chain, cfg
         self.symbol_of, self.symbols, self.steady = symbols, {}, {}
+        self.trade, self.count = feed["trades"][key], (old or {}).get("seconds") or 0
         self.path = folder / (key.replace("|", "_") + ".jsonl")
         self.rows = [json.loads(x) for x in self.path.read_text(encoding="utf-8").splitlines() if x.endswith("}]")] if self.path.exists() else []
+        self.saved = self.path.with_suffix(".kept.json")
+        self.kept = json.loads(self.saved.read_text(encoding="utf-8")) if self.saved.exists() else None
         self.next_ms = self.quiet_from = 0
         self.off_ms = (old or {}).get("off_ms") or 0
+        self.live_from = (old or {}).get("live_from_ms") or (self.rows[0][0] if self.rows else None)
         self.error: str | None = None
         self.out: dict = {}
         self.legs(feed["trades"][key]["legs"])
@@ -89,18 +96,36 @@ class Trade:
         if not got or (self.rows and got == self.rows[-1][1] and now - self.rows[-1][0] < self.cfg["row_s"] * 1000):
             return
         self.rows.append([now, got])
+        self.count += 1
+        self.live_from = self.live_from or now
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.path.open("a", encoding="utf-8") as f:
             f.write(json.dumps(self.rows[-1], separators=(",", ":")) + "\n")
 
+    def keep(self, kept: dict | None) -> None:
+        """What a restart needs, and the prices still ahead of it: neither grows with the weeks a trade is open."""
+        if not kept or kept == self.kept:
+            return
+        self.kept = kept
+        first = bisect_left(self.rows, kept["ms"] - self.cfg["alive_s"] * 1000, key=lambda r: r[0])
+        if first < TRIM:  # not on every look
+            return
+        self.rows = self.rows[first:]
+        for p, text in ((self.saved, json.dumps(kept)), (self.path, "".join(json.dumps(r, separators=(",", ":")) + "\n" for r in self.rows))):
+            tmp = p.with_suffix(".tmp")
+            tmp.write_text(text, encoding="utf-8")
+            os.replace(tmp, p)
+
     def evaluate(self, now: int) -> dict:
         """The rule over every price so far. final: nothing that is still to come can change it."""
-        t, clock = self.feed["trades"][self.key], time.perf_counter()
+        t, clock = self.feed["trades"].get(self.key, self.trade), time.perf_counter()
+        self.trade = t
         end = t.get("chart_exit") or {}
         if hasattr(self.chain, "refresh"):
             self.chain.refresh()
         src = seconds.SecondsChain(self.chain, self.rows, self.cfg["alive_s"] * 1000)
-        p = position.run(self.pos, {"side": t["side"], "entry_ms": t["at_ms"], "exit_ms": end.get("ms"), "exit_kind": end.get("kind")}, src)
+        p = position.run(self.pos, {"side": t["side"], "entry_ms": t["at_ms"], "exit_ms": end.get("ms"), "exit_kind": end.get("kind")}, src, kept=self.kept, now=now, back=BACK_MS)
+        self.keep(p.pop("kept", None))
         self.legs(p.get("legs") or [])
         over = p.get("status") in ("win", "loss")
         settled = over and t["status"] != "open" and (bool(end) or now - p["exit_ms"] >= self.cfg["final_after_s"] * 1000)
@@ -108,10 +133,11 @@ class Trade:
         self.out = {"at_ms": t["at_ms"], "state": "final" if settled else "stopped" if lost else "closed" if over else "open",
                     **{k: p.get(k) for k in ("status", "net_inr", "charges_inr", "exit_kind", "exit_ms")},
                     "legs": [{k: lg.get(k) for k in ("n", "again", "side", "kind", "strike", "expiry", "entry", "entry_ms", "exit", "exit_ms", "stopped")} for lg in p.get("legs") or []],
-                    "minute": {k: t.get(k) for k in ("status", "net_inr", "exit_kind", "exit_ms")}, "seconds": len(self.rows),
-                    "live_from_ms": self.rows[0][0] if self.rows else None, "off_ms": self.off_ms or None, "error": self.error, "checked_ms": now}
+                    "minute": {k: t.get(k) for k in ("status", "net_inr", "exit_kind", "exit_ms")}, "seconds": self.count,
+                    "live_from_ms": self.live_from, "off_ms": self.off_ms or None, "error": self.error, "checked_ms": now}
         took = (time.perf_counter() - clock) * 1000
-        self.next_ms = now + max(self.cfg["evaluate_s"] * 1000, int(20 * took))  # never more than a twentieth of one core
+        asleep = 0 if now - self.feed["at_ms"] <= FEED_FRESH_MS or settled else 60_000  # nights and weekends: a look a minute is enough
+        self.next_ms = now + max(self.cfg["evaluate_s"] * 1000, int(20 * took), asleep)  # never more than a twentieth of one core
         return self.out
 
 

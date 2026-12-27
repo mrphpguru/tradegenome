@@ -50,7 +50,7 @@ def test_the_straddle_on_paper_sends_ready_entered_result_once_and_keeps_a_rupee
     rec = json.loads((folder / "v7__nifty.json").read_text())
     assert rec["unit"] == "inr" and rec["summary"]["trades"] == 0
     words = irpaper.text("entered", x, json.loads(p.read_text()), "NIFTY")
-    assert "SELL 1 lot 2026-12-15 26000 CE at" in words and "PE" in words
+    assert "Sold 26,000 call, 1 lot, 2026-12-15: at" in words and "Price 26000, strike at the price" in words and "Sold 26,000 put" in words
     irpaper.step(state, row(p), minutes(ms(11, 0)), None, send, folder, chain=src)
     assert len(sent) == 2  # same minute: nothing again
     irpaper.step(state, row(p), minutes(ms(15, 20)), None, send, folder, chain=src)
@@ -135,6 +135,8 @@ class StoredConn:
         elif "captured_at, source" in sql:
             self.lists += 1
             self.rows = [(t // MIN, datetime.fromtimestamp(t / 1000, timezone.utc).replace(tzinfo=None), "kotak") for t in at]
+        elif "MAX(captured_at)" in sql:
+            self.rows = [(datetime.fromtimestamp(at[-1] / 1000, timezone.utc).replace(tzinfo=None),)] if at else [(None,)]
         elif "SELECT id, future_ref" in sql:
             self.rows = [(c, 26000.0) for c in a[0]]
         elif "capture_id IN" in sql:

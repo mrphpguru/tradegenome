@@ -24,21 +24,33 @@ def px(v: float) -> str:
     return f"₹{v:,.2f}"
 
 
+def strike(v: float) -> str:
+    return f"{v:,.2f}".rstrip("0").rstrip(".")
+
+
+def away(lg: dict, price: float) -> str:
+    """How far the price has to go to reach the strike, or how far it is past it."""
+    d = (lg["strike"] - price) * (1 if lg["kind"] == "CE" else -1)
+    return "at the price" if abs(d) < 0.005 else f"{strike(abs(d))} {'away' if d > 0 else 'past it'}"
+
+
 def _join(xs: list[str]) -> str:
     return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
 
 
+def _name(lg: dict) -> str:
+    return KINDS[lg["kind"]] if lg["kind"] == "FUT" else f"{strike(lg['strike'])} {KINDS[lg['kind']]}"
+
+
 def _names(legs: list[dict]) -> dict[int, str]:
-    """n → "call", or "24,300 call" / "sold 24,300 call" where two legs would read the same."""
+    """n → "24,300 call" (owner 28 Dec 2026: "Call sold 380 … put sold 280"), "sold 24,300 call" where two legs would read the same."""
     first = {lg["n"]: lg for lg in legs if not lg.get("again")}
     out = {}
     for n, lg in first.items():
-        k = KINDS[lg["kind"]]
-        same = [o for m, o in first.items() if m != n and o["kind"] == lg["kind"]]
+        k = _name(lg)
+        same = [o for m, o in first.items() if m != n and _name(o) == k]
         if not same:
             out[n] = k
-        elif lg["kind"] != "FUT" and all(o["strike"] != lg["strike"] for o in same):
-            out[n] = f"{lg['strike']:,.0f} {k}"
         else:
             out[n] = f"{'sold' if lg['side'] == 'sell' else 'bought'} {k}" if all(o["side"] != lg["side"] for o in same) else f"{k}, leg {n}"
     return out
@@ -85,9 +97,11 @@ def _legs(pos: dict, p: dict, t_in: int) -> list[dict]:
         idle = [[r["ms"], r["idle"][lg["n"]]] for r in path if waits and z <= r["ms"] <= (nxt or end) and lg["n"] in (r.get("idle") or {})]
         name = names[lg["n"]]
         if name[0].isdigit():  # entered again at a new strike: it carries its own
-            name = f"{lg['strike']:,.0f} {KINDS[lg['kind']]}"
+            name = _name(lg)
         out.append({"n": lg["n"], "again": lg.get("again", 0), "name": name, "side": lg["side"], "strike": lg["strike"] if lg["kind"] != "FUT" else None,
-                    "qty": lg["qty"], "entry": lg["entry"], "from_ms": a, "to_ms": z, "exit": lg.get("exit"), "parts": parts, "px": prices, "stop": stop, "idle": idle,
+                    "qty": lg["qty"], "lots": lg.get("lots"), "expiry": lg.get("expiry"), "entry": lg["entry"], "from_ms": a,
+                    "base": ([[a, lg["atm_ref"]]] if lg.get("atm_ref") else []) + [[r["ms"], r["base"][lg["n"]]] for r in rows if (r.get("base") or {}).get(lg["n"])],
+                    "to_ms": z, "exit": lg.get("exit"), "parts": parts, "px": prices, "stop": stop, "idle": idle,
                     "wait": {"to_ms": nxt or min(end, _clock(z, again["until"])), "how": again["how"], "until": again["until"],
                              "price": next(o["entry"] for o in p["legs"] if o["n"] == lg["n"]) if again["how"] == "first_price" else None}
                     if waits and (nxt or lg.get("again", 0) < again["times"] and z < _clock(z, again["until"]) and z < end) else None})
@@ -143,7 +157,7 @@ def _steps(ir: dict, pos: dict, p: dict, legs: list[dict], starts: list[dict], l
             stop = f", with a new stop at {px(s0)}" if s0 is not None else ""
             moved = lg["strike"] != old["strike"]
             why = (f"Its price came back to {px(f0['entry'])}, where you first {'sold' if lg['side'] == 'sell' else 'bought'} it. " if (rule.get("again") or {}).get("how") == "first_price"
-                   else f"{round((lg['from_ms'] - old['to_ms']) / MIN)} minutes after it closed, the rule opens it again" + (f" at strike {lg['strike']:,.0f}. " if moved else ". "))
+                   else f"{round((lg['from_ms'] - old['to_ms']) / MIN)} minutes after it closed, the rule opens it again" + (f" at strike {strike(lg['strike'])}. " if moved else ". "))
             add(lg["from_ms"], f"You {verb(lg)} the {nm} {'in its place' if moved else 'again'}", f"{why}This time you {verb(lg)} at {px(lg['entry'])}{stop}.", lg["n"])
         for ms, price, qty, why in lg["parts"]:
             money = rs(pl(lg, price, qty))

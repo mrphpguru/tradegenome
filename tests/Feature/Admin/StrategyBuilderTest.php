@@ -1469,4 +1469,19 @@ class StrategyBuilderTest extends TestCase
             $b->call('startSession', 'asia', 'after')->assertSet('ir.setup.0.window', ['session' => $day]);  // only its own market's sessions
         }
     }
+
+    /** Owner 28 Dec 2026: "A trade can run intraday, some day, weekly, monthly … true in all market". */
+    public function test_a_trade_can_stay_open_for_days_weeks_or_months(): void
+    {
+        $c = $this->exitStep('short_straddle');
+        $ir = $c->get('ir');
+        $ir['exit'] = [];
+        $c->set('ir', $ir)->assertSee('Otherwise hold to expiry.')->assertDontSee('so a trade closes after 3 days')
+            ->set('ir.exit', [['block' => 'signal_flip', 'params' => []]])->assertSee('so a trade closes after 3 days at the latest')->set('ir.exit', [])->call('toggleExit', 'held')
+            ->call('openFor', '10', 'day')->assertSet('ir.exit.0.params.minutes', 14400)->assertSee('it has been open for 10 days')->assertSee('One trade at a time')
+            ->call('openFor', '2', 'month')->assertSet('ir.exit.0.params.minutes', 86400)->assertSee('it has been open for 2 months')
+            ->call('openFor', '99', 'month')->assertSet('ir.exit.0.params.minutes', 259200)
+            ->call('openFor', '', 'day')->call('openFor', '-4', 'day')->assertSet('ir.exit.0.params.minutes', 259200);
+        $this->assertSame([], array_filter(app(\App\Domain\StrategyCompiler\Blocks\IrValidator::class)->validate($c->get('ir')), fn ($e) => str_contains(json_encode($e), 'time_in_trade')));
+    }
 }

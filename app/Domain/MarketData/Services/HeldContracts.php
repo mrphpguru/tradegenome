@@ -28,6 +28,7 @@ final class HeldContracts
             return self::$memo;
         }
         $out = [];
+        $today = now('Asia/Kolkata')->toDateString();
         foreach (glob(storage_path('bot-sentinel/alerts/*/state.json')) ?: [] as $file) {
             $state = json_decode((string) @file_get_contents($file), true);
             if (! is_array($state)) {
@@ -39,6 +40,19 @@ final class HeldContracts
                 foreach (is_array($legs) ? $legs : [] as $leg) {
                     if (! empty($leg['expiry']) && isset($leg['strike']) && empty($leg['close_ms'])) {
                         $out[$name][substr((string) $leg['expiry'], 0, 10)][] = (float) $leg['strike'];
+                    }
+                }
+            }
+        }
+        // the strategy builder's paper trades (alerts/irpaper.py → auto/legs_feed.py), open for days or months (owner 28 Dec 2026)
+        $chain = array_column(json_decode((string) file_get_contents(config_path('option_underlyings.json')), true)['underlyings'], 'chain', 'id');
+        foreach (glob(storage_path('bot-sentinel/legs/feed/v*__*.json')) ?: [] as $file) {
+            $feed = json_decode((string) @file_get_contents($file), true);
+            $name = $chain[$feed['underlying'] ?? ''] ?? null;
+            foreach ($name === null ? [] : ($feed['trades'] ?? []) as $trade) {
+                foreach (($trade['status'] ?? null) === 'open' ? $trade['legs'] : [] as $leg) {
+                    if (isset($leg['strike']) && ($leg['expiry'] ?? '') >= $today) {
+                        $out[strtoupper($name)][$leg['expiry']][] = (float) $leg['strike'];
                     }
                 }
             }

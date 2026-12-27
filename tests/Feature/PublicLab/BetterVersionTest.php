@@ -2,6 +2,9 @@
 
 namespace Tests\Feature\PublicLab;
 
+use App\Domain\StrategyCompiler\Blocks\OpenFor;
+use App\Domain\Strategy\Support\PaperRecord;
+use App\Domain\AutoTrade\Support\BuilderRuleCatalog;
 use App\Domain\PublicLab\Actions\DecideRuleDraft;
 use App\Domain\PublicLab\Actions\RetireRuleDraft;
 use App\Domain\PublicLab\Actions\SaveBuiltRule;
@@ -247,7 +250,7 @@ class BetterVersionTest extends TestCase
         $this->assertSame(SearchStatus::Failed, $s->fresh()->status);
     }
 
-    public function test_a_trade_held_to_expiry_is_not_put_on_paper_yet(): void
+    public function test_a_trade_held_to_expiry_goes_on_paper_and_waits_for_search_and_real_orders(): void
     {
         $ir = $this->version()->ir;  // owner 27 Dec 2026: natural gas ₹4 call and put, held to one day before expiry
         $this->assertFalse(OptionCatalog::held($ir), 'a rule with a closing time is not held');
@@ -266,8 +269,40 @@ class BetterVersionTest extends TestCase
         } catch (\InvalidArgumentException $e) {
             $this->assertStringContainsString('held over many days', $e->getMessage());
         }
-        $this->expectExceptionMessage('held over many days');
+        // owner 28 Dec 2026: "A trade can run intraday, some day, weekly, monthly … true in all market"
         app(\App\Domain\Strategy\Actions\ChangeStrategyStage::class)($d->version, 'nifty', \App\Domain\Strategy\Enums\StrategyStage::Paper, $this->owner);
+        $id = BuilderRuleCatalog::PREFIX.$d->strategy_version_id;
+        $this->assertStringContainsString('stay open overnight', app(BuilderRuleCatalog::class)->whyNotAutomatable($id, 'nifty', 'INR'), 'no real order for it yet');
+
+        $dir = PaperRecord::dir();
+        File::ensureDirectoryExists($dir);
+        $file = $dir.'/v'.$d->strategy_version_id.'__nifty.json';
+        $ms = fn (string $t) => CarbonImmutable::parse($t, 'Asia/Kolkata')->getTimestampMs();
+        File::put($file, json_encode(['unit' => 'inr', 'summary' => ['trades' => 0], 'trades' => [], 'open' => [['conf_ms' => $ms('2026-12-28 10:00'), 'entry_ms' => $ms('2026-12-28 10:00'),
+            'at_ms' => $ms('2027-01-06 11:30'), 'side' => 'long', 'net_inr' => 1240, 'legs' => [
+                ['n' => 1, 'side' => 'sell', 'kind' => 'CE', 'strike' => 330.0, 'expiry' => '2027-01-22', 'qty' => 500, 'entry' => 4.05, 'exit' => 2.9, 'stopped' => null, 'atm_ref' => 303.5, 'atm_now' => 294.1],
+                ['n' => 2, 'side' => 'sell', 'kind' => 'PE', 'strike' => 280.0, 'expiry' => '2027-01-22', 'qty' => 500, 'entry' => 3.95, 'exit' => 9.9, 'stopped' => 'leg_stop', 'atm_ref' => 303.5, 'atm_now' => 278.0]]]]]));
+        $open = PaperRecord::open(PaperRecord::read($d->strategy_version_id, 'nifty'));
+        $this->assertSame([10, [['name' => 'Sold 330 call', 'prices' => 'entry 4.05, now 2.9', 'gain' => 575.0, 'strike' => 'From strike: price 303.5, 26.5 away. Now 294.1, 35.9 away'],
+            ['name' => 'Sold 280 put', 'prices' => 'entry 3.95, exit 9.9', 'gain' => -2975.0, 'strike' => 'From strike: price 303.5, 23.5 away. At close 278, 2 past']]], [$open['day'], $open['legs']]);
+        $this->actingAs($this->owner)->get('/admin/system/lab-requests?draft='.$d->id)->assertSee('Open now, day 10')->assertSee('+₹1,240')->assertSee('Since Mon 28 Dec, 10:00')->assertSee('Sold 280 put')->assertSee('−₹2,975')->assertDontSee('goes on with this trade');
+        app(\App\Domain\Strategy\Actions\ChangeStrategyStage::class)($d->version, 'nifty', \App\Domain\Strategy\Enums\StrategyStage::Paused, $this->owner);
+        $this->actingAs($this->owner)->get('/admin/system/lab-requests?draft='.$d->id)->assertSee('Open when it was paused')->assertSee('goes on with this trade');
+        File::delete($file);
+    }
+
+    public function test_how_long_a_trade_may_stay_open_is_said_in_days_weeks_and_months(): void
+    {
+        $this->assertSame(['45 minutes', '1 hour', '2 hours', '1 day', '10 days', '2 weeks', '1 month', '4321 minutes'],
+            array_map(OpenFor::words(...), [45, 60, 120, 1440, 14400, 20160, 43200, 4321]));
+        $this->assertSame(OpenFor::MAX, app(\App\Domain\StrategyCompiler\Blocks\Vocabulary::class)->block('time_in_trade')['params']['minutes']['max']);
+        $ir = $this->version()->ir;
+        $say = fn (array $exit) => app(\App\Domain\StrategyCompiler\Blocks\IrRenderer::class)->ending(['exit' => $exit] + $ir);
+        $for = fn (int $m) => ['block' => 'time_in_trade', 'params' => ['minutes' => $m]];
+        $this->assertStringContainsString('it has been open for 2 weeks', $say([$for(20160)])['close']);
+        $this->assertStringContainsString('One trade at a time', $say([$for(20160)])['expiry']);
+        $this->assertStringNotContainsString('One trade at a time', $say([$for(2880)])['expiry'].$say([$for(20160), ['block' => 'time_exit', 'params' => ['at' => '15:15']]])['expiry']);
+        $this->assertStringContainsString('closes after 3 days at the latest', $say([['block' => 'signal_flip', 'params' => []]])['expiry']);
     }
 
     private function page(LabRuleDraft $d)

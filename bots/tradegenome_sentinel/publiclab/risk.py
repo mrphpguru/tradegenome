@@ -28,6 +28,7 @@ def _fee_pts(t: dict) -> float | None:
     e, x, net = _num(t.get("entry")), _num(t.get("exit")), _num(t.get("net_pts"))
     if e is None or x is None or net is None:
         return None
+    x -= _num(t.get("roll_pts")) or 0.0  # held into the next future
     gross = (x - e) if t.get("side") == "long" else (e - x)
     fee = gross - net
     return fee if fee >= 0 else None

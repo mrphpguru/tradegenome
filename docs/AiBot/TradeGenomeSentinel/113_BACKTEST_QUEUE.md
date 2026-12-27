@@ -140,6 +140,12 @@ strategy-stats job, no cache: two small files). Story view: card id `irpaper|v<v
 `ir_eval.story` (each setup step where it was decided, Order placed, In the trade, Result; numbered steps only, doc
 102), over the paper runner's own minutes (last 3 days). Deploy = git pull + Feed Guard restart-viewers.
 
+**Trades that stay open for days, weeks or months (28 Dec 2026).** The 3 days are only the window for finding new starts. An open trade is
+saved in the alerts state (`st["open"]`: its levels for a chart rule, `kept` from `options/position.run` for legs) and goes on from there,
+so a restart, a pause or a week with the job off loses nothing; prices that were missing are read later, in order. Money and exits equal
+the backtest's (`tests/test_sentinel_long_paper.py`, 1 hour to a month, three markets). The open trade is in the record as `open`.
+Known limit: a long rule's start is missed if the job is off for more than 3 days while no trade is open.
+
 ## 2. Contract v9
 
 `contracts/public_lab.schema.json` (v enum 1–9, status, on_paper, test); samples
