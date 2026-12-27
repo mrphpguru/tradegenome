@@ -1488,3 +1488,9 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Trial again: 97 s, peak 87 MB.
   - "own": net −2,973 and fall 11,681, which match official run 62. But days are 78, not 77.
   - The 9 left-out days add up to +₹2,453, and −2,973 − 2,453 ≈ the base −5,424. So the gap is the days dropped for all tests, not pricing.
+- 2026-12-27 (T40 deploy thread) Read-only look at the 18 Jun loss (run 74, version 5 = v69, draft 70, made by search 2 on version 3), net −₹2,383.
+  - The legs opened on the 09:35:18 capture, 4 m 42 s before the 09:40 signal; June captures are every 5 min with last price only.
+  - The call stopped at 09:50 (stop 138.06 from an entry of 115.05; at the 09:40 capture the call was 123.4). The put moved 150.6 → 119.2 → 148.85, and "to cost" closed it at 149.35.
+  - No leg in run 74 had a price unchanged for 10 minutes or more.
+  - Data files were sent to the project files.
+  - Possible fix (not built): open legs on the first capture at or after the signal, or mark trades priced on a capture more than 1 minute old.
