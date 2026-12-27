@@ -204,6 +204,17 @@ def test_at_a_time_opens_a_fixed_leg_position_with_no_chart_stop():
     assert "stop 'none' without option legs" in ir_eval.coverage(chart)
 
 
+# the owner's ₹4 call and put, as his page showed it on 28 Dec 2026
+NATGAS = [{"side": "sell", "kind": "CE", "strike": 430, "entry": 3.35, "qty": 500, "iv": 0.95},
+          {"side": "sell", "kind": "PE", "strike": 240, "entry": 3.5, "qty": 500, "iv": 0.85}]
+
+
+def test_both_breakevens_of_a_strangle_are_named():
+    """28 Dec 2026: his page said 436.85 only; the put side's 233.15 lay just left of the picture."""
+    p = pricing.payoff(NATGAS, 291.6, 27.0)
+    assert p["breakevens"] == [233.15, 436.85] and p["xs"][0] < 233 and p["xs"][-1] > 437
+
+
 @pytest.mark.skipif(shutil.which("node") is None, reason="node missing")
 def test_js_payoff_matches_python():
     """The builder page's what-if sliders (resources/js/option-payoff.js) give Sentinel's numbers."""
@@ -213,7 +224,7 @@ def test_js_payoff_matches_python():
             {"side": "buy", "kind": "CE", "strike": 25000, "entry": 19.0, "qty": 65, "iv": 0.125, "on": True},
             {"side": "buy", "kind": "FUT", "strike": 0, "entry": 24520.0, "qty": 65, "on": False}]
     cases = [(legs, 24500.0, 3.5, 0.0), (legs, 24500.0, 0.4, 25.0), (legs[:3], 24500.0, 6.0, -20.0),
-             ([dict(legs[4], on=True), legs[2]], 24500.0, 10.0, 0.0)]
+             ([dict(legs[4], on=True), legs[2]], 24500.0, 10.0, 0.0), (NATGAS, 291.6, 27.0, 0.0)]
     js = ("import * as P from './resources/js/option-payoff.js';"
           "const xs = JSON.parse(require('fs').readFileSync(0, 'utf8'));"
           "console.log(JSON.stringify(xs.map(([l, s, d, iv]) => [P.payoff(l, s, d, iv), P.positionGreeks(l, s, d),"
@@ -223,7 +234,7 @@ def test_js_payoff_matches_python():
                                     text=True, check=True, cwd=REPO).stdout)
     for (l, s, d, iv), (pay, gk, px, g1, pop) in zip(cases, got):
         want_pop = pricing.prob_profit(l, s, d, 0.14)
-        assert pop == pytest.approx(want_pop, abs=2e-6) and 0 < want_pop < 1
+        assert pop == pytest.approx(want_pop, abs=2e-6) and 0 < want_pop <= 1
         want = pricing.payoff(l, s, d, iv)
         for key in ("xs", "at_expiry", "today"):
             assert all(math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-6) for a, b in zip(pay[key], want[key])), key

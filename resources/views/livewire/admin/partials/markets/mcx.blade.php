@@ -19,9 +19,9 @@
 
     {{-- the price strip: filled from the newest stored chain once the legs are priced --}}
     <dl class="tg-strip" data-pay-strip aria-live="polite">
-        <div><dt>Future, near month</dt><dd data-strip="future">—</dd></div>
+        <div><dt>Future these options settle on</dt><dd data-strip="settles">—</dd></div>
         <div><dt>ATM strike</dt><dd data-strip="atm">—</dd></div>
-        <div><dt>Option expiry (on the future)</dt><dd data-strip="expiry">—</dd></div>
+        <div><dt>Option expiry</dt><dd data-strip="expiry">—</dd></div>
         <div><dt>ATM vol (est.)</dt><dd data-strip="iv">—</dd></div>
         <div><dt>Lot</dt><dd data-strip="lot">—</dd></div>
         <div><dt>Prices stored</dt><dd data-strip="asof">—</dd></div>

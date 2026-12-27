@@ -148,9 +148,10 @@ function render() {
 // the market views' price strip and each leg's live price (step 2, owner 20 Dec 2026): outside the payoff box
 function strip(d, legs) {
     const set = (k, v) => { const e = document.querySelector(`[data-pay-strip] [data-strip="${k}"]`); if (e) e.textContent = v; };
-    if (!d) { ['future', 'atm', 'expiry', 'iv', 'lot', 'asof'].forEach((k) => set(k, '—')); }
+    if (!d) { ['future', 'settles', 'atm', 'expiry', 'iv', 'lot', 'asof'].forEach((k) => set(k, '—')); }
     else {
         set('future', d.future ? num(d.future, 2) : 'not stored');
+        set('settles', d.spot ? num(d.spot, 2) : 'not stored');  // MCX: the future this expiry settles on, never the front month's
         set('atm', num(d.atm));
         set('expiry', d.chain_expiry ? new Date(`${d.chain_expiry}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '—');
         set('iv', d.atm_iv ? `${num(d.atm_iv * 100, 1)}%` : '—');

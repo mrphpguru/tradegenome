@@ -1713,3 +1713,7 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
 - 2026-12-28 (T40 deploy thread) aaca0ea3 deployed ("Change in builder" opens a saved rule with everything in view).
   - The ₹4 natgas v1 (draft 75) and v2 (draft 76) show every saved setting; leg prices and payoff fill in.
   - Display oddity left: the "Future, near month 319.70" tile beside Jan options. The money line uses 291.6.
+- 2026-12-28 00:20 IST: two more findings on the builder's "What you trade" (T40 look at the ₹4 natural gas strategy): the MCX tile showed the
+  front month's future (319.70, December) beside January options; it now shows the future these options settle on (291.6, the price the
+  payoff already used). The payoff named one breakeven (436.85) because the other (233.15) lay just left of the picture; the picture now
+  takes in the breakevens beyond the outer strikes (`pricing.payoff` and `option-payoff.js`, same numbers, test + journey `change_in_builder`).

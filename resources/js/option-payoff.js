@@ -110,11 +110,23 @@ export function limits(legs, spot) {
 }
 
 // the prices run ±widthPct around spot and always take in every leg's strike with a little room past it (owner 25 Dec
-// 2026: sold strikes off the picture hid the cap and the big loss); same as pricing.payoff
+// 2026: sold strikes off the picture hid the cap and the big loss) and the breakeven beyond the outer strikes; same as
+// pricing.payoff
 export function payoff(legs, spot, days, ivShiftPct = 0, widthPct = 4.5, n = 120) {
     const ks = legs.filter((lg) => lg.on !== false && lg.kind !== 'FUT' && lg.strike).map((lg) => Number(lg.strike));
     let lo = spot * (1 - widthPct / 100), hi = spot * (1 + widthPct / 100);
-    if (ks.length) { lo = Math.min(lo, Math.min(...ks) * (1 - widthPct / 200)); hi = Math.max(hi, Math.max(...ks) * (1 + widthPct / 200)); }
+    if (ks.length) {
+        lo = Math.min(lo, Math.min(...ks) * (1 - widthPct / 200)); hi = Math.max(hi, Math.max(...ks) * (1 + widthPct / 200));
+        for (const [k, way] of [[Math.min(...ks), -1], [Math.max(...ks), 1]]) {
+            const v = positionPnl(legs, k, 0);
+            const slope = positionPnl(legs, k + way, 0) - v;
+            const gap = Math.abs(slope) > 1e-9 ? -v / slope : 0;
+            if (gap > 0 && Math.abs(k + way * gap - spot) <= spot / 2) {
+                const x = (k + way * gap) * (1 + way * widthPct / 200);
+                lo = Math.min(lo, x); hi = Math.max(hi, x);
+            }
+        }
+    }
     const xs = Array.from({ length: n + 1 }, (_, i) => lo + (hi - lo) * i / n);
     const atExp = xs.map((x) => positionPnl(legs, x, 0));
     const today = xs.map((x) => positionPnl(legs, x, days, ivShiftPct));
