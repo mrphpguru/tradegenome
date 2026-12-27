@@ -1698,3 +1698,8 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - v74, v73 and v64 trades are unchanged.
 - [x] 2026-12-28 00:10 IST (rule drafts thread) The test closed natural gas trades on MCX's first quote at 09:00 (17 Aug: 1.15 / 29.90, a minute later 12.10 / 12.15). Such a quote is now no price (`pricing.wide`, one place: tests, paper, every-second check; real leg orders already refuse a wide spread at entry, `auto/legs_checks.py`). The alerts job (paper) gets it at its next restart, after Monday's paper trade has closed. Strikes near a future's expiry are picked from the right month already (`position.expiry_price`: 25 Sep used the Oct future, not the stored 307.7).
   - [ ] A FUTURE leg held past a roll is still priced on the stored front future (`Snap.future`), which changes month near expiry: price it on its own contract before any such rule is trusted.
+- 2026-12-28 (T40 deploy thread) ffa83d76 deployed (a very wide option quote is no price; story version 8). Restarted public-lab and builder.
+  - wide_diff over 21 option rules: only v73 changed, −18,651 → −1,241. Re-tested as run 100: 8 trades, 2 won, worst fall −₹4,049.
+  - v67 and v69 unchanged, in the backtest and the exam part.
+  - The v74 long Stories now build in 1.6–5.5 s.
+  - Alerts still has the old pricing until its next restart, after Monday's paper trade.
