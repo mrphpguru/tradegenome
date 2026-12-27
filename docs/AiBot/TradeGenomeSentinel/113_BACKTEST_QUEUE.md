@@ -125,6 +125,14 @@ the version's own days while phase `base` prices them (progress file: `share`, `
 A search without a winner says "No better version found", that the version is unchanged, and shows it beside the best try with every changed setting (27 Dec). The same
 values on the same days by the same engine never run twice (`SearchDesk::already`): the owner had pressed the same 274 tests twice.
 
+**Trades held for weeks (owner 28 Dec 2026: "I am doing manual optimization why not algo do it").** A backtest of such a rule finishes only a few trades, one
+after the other, and which ones depends on the day the first began. So the search prices a trade begun on **every** day (`search.Held`) and runs each
+combination, one trade at a time, from each of the first days of a cycle (`search.chains`): net = the average of these runs, worst fall = the worst of any.
+Begun on the first day only it is the version's own backtest (`own`). Only days whose trade could end before the hidden months count. Check 3 asks for most
+**expiries** instead of months; calm and big days are not asked. The settings he changed by hand are tried: option price, out before expiry, leg target,
+profit lock, wider leg stops, and as "the trade itself" a bought cheaper option (`held` in `config/strategy_search.json`). `history.HeldDays` keeps a month of
+days in memory: about 270 MB and 3 to 4 s a test on made-up natural gas minutes. **Few expiries are little proof:** the page says how many, paper must confirm. Browser test: `TG_E2E_JOURNEY=search_held`.
+
 ## 1e. Paper for block rules (control panel phase 2, SB-3 §4d; owner 14 Dec 2026)
 
 The alerts job (the one shared strategy runner) asks Laravel at most once a minute (`php artisan strategy:stages`; paused

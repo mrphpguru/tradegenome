@@ -73,6 +73,7 @@ class Chain:
     """The stored chain of one underlying (its `chain` name in config/option_underlyings.json)."""
 
     KEEP_EXPIRY_DAYS = 64
+    keep = KEEP_DAYS
 
     def __init__(self, conn, underlying: str, mode: str = "intraday"):
         if mode not in ("intraday", "daily_close"):
@@ -128,7 +129,7 @@ class Chain:
                     by_min[m] = (cid, ms, rank)
         rows = sorted(by_min.values(), key=lambda x: x[1])
         self._days[k] = ([ms for _, ms, _ in rows], [cid for cid, _, _ in rows])
-        while len(self._days) > KEEP_DAYS:
+        while len(self._days) > self.keep:
             self._days.popitem(last=False)
         return self._days[k]
 
@@ -278,7 +279,7 @@ class SharedDays(Chain):
                 if s.future is None:
                     s.future = self._future_at(s.ms)
             self._held[k] = (snaps, set())
-            while len(self._held) > KEEP_DAYS:
+            while len(self._held) > self.keep:
                 self._held.popitem(last=False)
         self._held.move_to_end(k)
         snaps, have = self._held[k]
@@ -302,7 +303,7 @@ class SharedDays(Chain):
                           "AND captured_at >= %s AND captured_at < %s ORDER BY captured_at", (self.u, _utc(lo), _utc(lo + 86_400_000)))
                 rows = [(_ms(at), float(f)) for at, f in c.fetchall()]
             self._futs[day] = ([t for t, _ in rows], [f for _, f in rows])
-            while len(self._futs) > KEEP_DAYS:
+            while len(self._futs) > self.keep:
                 self._futs.popitem(last=False)
         ts, fs = self._futs[day]
         i = bisect_right(ts, ms) - 1
@@ -313,6 +314,22 @@ class SharedDays(Chain):
             if cid in snaps:
                 return snaps[cid]
         return super()._load(cid, ms, source)
+
+
+class HeldDays(SharedDays):
+    """SharedDays for rules whose trades stay open for weeks (28 Dec 2026): a whole month of days stays in memory, and the price
+    a leg would close at (options/position._quote_close) is worked out once for all rules that hold the same contract."""
+
+    keep = 32
+
+    def __init__(self, conn, underlying: str, mode: str = "intraday"):
+        super().__init__(conn, underlying, mode)
+        self.closes: dict[str, dict[tuple, dict[int, tuple]]] = {}  # expiry -> (strike, kind, bought) -> ms -> its closing price
+
+    def focus(self, expiry: date, strikes, lo_ms: int, hi_ms: int, add: bool = False) -> None:
+        for e in [e for e in self.closes if e < ist_day(lo_ms).isoformat()]:
+            del self.closes[e]
+        super().focus(expiry, strikes, lo_ms, hi_ms, add)
 
 
 def connect():

@@ -25,7 +25,7 @@ final class SearchReport
     public function running(LabRuleDraft $draft, StrategySearch $s): array
     {
         $now = $s->progress();
-        $plan = $now['plan'] ?? SearchDesk::count($s->plan['settings'], array_column($s->plan['settings'], 'chosen', 'id'));
+        $plan = $now['plan'] ?? SearchDesk::count($s->plan['settings'], array_column($s->plan['settings'], 'chosen', 'id'), $s->plan['rounds'] ?? null);
         $batch = $now['now'] ?? [];
         $done = (int) ($now['done'] ?? 0) + (int) floor(($now['share'] ?? 0) * count($batch) * (($now['phase'] ?? '') === 'learn' ? 1 : 0));
 
@@ -82,7 +82,7 @@ final class SearchReport
                 'at' => array_column($best['c'], 1, 0)[$l['id']]], $r['lines']),
             'room' => $this->room($draft, $s), 'dates' => self::dates($r['days']['from'], $r['days']['to'], count($r['days']['used']), $r['days']['without_price'], $r['exam'] ?? $s->plan['exam'], $examined),
             'map' => ['phase' => 'done', 'id' => $s->id, 'base' => $base, 'next' => $next, 'end' => $end, 'best' => $r['best'], 'levels' => $examined ? 4 : 3,
-                'versions' => [['n' => $base] + $r['base'], ...array_values(array_filter(SearchDesk::versions($draft, $r['days']['used']), fn ($v) => $v['n'] !== $base && $v['n'] !== $s->savedVersion?->version_number))], 'tests' => $tests]];
+                'versions' => [['n' => $base] + $r['base'], ...array_values(array_filter(isset($r['held']) ? [] : SearchDesk::versions($draft, $r['days']['used']), fn ($v) => $v['n'] !== $base && $v['n'] !== $s->savedVersion?->version_number))], 'tests' => $tests]];
     }
 
     /**
@@ -129,6 +129,7 @@ final class SearchReport
             'near' => 'Its neighbours lose money, so it was luck.',
             'unlooked' => 'Others did better, so its neighbours were not all tested.',
             'months' => 'It did not earn in most months.',
+            'expiries' => 'It did not earn on most expiries.',
             'big' => 'It loses on big-move days.',
             'calm' => 'It loses on calm days.',
             'failed' => 'The same settings already sat the final exam and did not pass.',
@@ -152,7 +153,7 @@ final class SearchReport
         return VersionComparison::day($from, substr($from, 0, 4) === substr($to, 0, 4) ? 'j M' : 'j M Y').' to '.VersionComparison::day($to, 'j M Y');
     }
 
-    private static function weekdays(array $learn): array
+    public static function weekdays(array $learn): array
     {
         $out = [];
         for ($d = CarbonImmutable::parse($learn['from']); $d->toDateString() <= $learn['to']; $d = $d->addWeekday()) {

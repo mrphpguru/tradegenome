@@ -160,6 +160,11 @@ def _ref_name(und: dict, snap: history.Snap, ref: str | None) -> str:
 
 def _quote_close(lg: dict, ms: int, src, und: str) -> tuple[float | None, str, int | None]:
     """The price a leg closes at, at ms: its own fill rule (a buy leg sells at the bid)."""
+    closes = getattr(src, "closes", None) if lg["kind"] != "FUT" else None
+    if closes is not None:
+        closes = closes.setdefault(lg["expiry"], {}).setdefault((lg["strike"], lg["kind"], lg["side"] == "buy"), {})
+        if ms in closes:
+            return closes[ms]
     exp = date.fromisoformat(lg["expiry"])
     snap = src.snapshot(ms, exp)
     if snap is None:
@@ -168,6 +173,8 @@ def _quote_close(lg: dict, ms: int, src, und: str) -> tuple[float | None, str, i
         return snap.future, "future", snap.ms
     q = (snap.chain.get(lg["strike"]) or {}).get(lg["kind"])
     px, how = pricing.test_fill(q, lg["side"] == "buy", und)
+    if closes is not None and q is not None:  # a strike this trade does not follow may not be read yet
+        closes[ms] = (px, how, snap.ms)
     return px, how, snap.ms
 
 

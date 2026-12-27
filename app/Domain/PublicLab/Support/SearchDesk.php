@@ -71,8 +71,8 @@ final class SearchDesk
         $last = $before->where('tests', '>', 0)->last();
         $used = $before->where('learn_to', '>=', $days['from'])->sum('tests');
 
-        return ['space' => $space, 'on' => $on, 'days' => $days, 'used' => $used, 'further' => $used > 0,
-            'per_test' => $last?->started_at ? $last->started_at->diffInSeconds($last->finished_at, true) / $last->tests : SearchSpace::config()['seconds_per_test'],
+        return ['held' => $held = OptionCatalog::held($draft->ir), 'rounds' => SearchSpace::rounds($draft->ir), 'space' => $space, 'on' => $on, 'days' => $days, 'used' => $used, 'further' => $used > 0,
+            'per_test' => $last?->started_at ? $last->started_at->diffInSeconds($last->finished_at, true) / $last->tests : ($held ? SearchSpace::config()['held'] : SearchSpace::config())['seconds_per_test'],
             'path' => self::path($draft, $before)];
     }
 
@@ -93,9 +93,9 @@ final class SearchDesk
     }
 
     /** How many tests these choices make: [one change at a time, mixed, small steps]; the last two are at most. */
-    public static function count(array $space, array $on): array
+    public static function count(array $space, array $on, ?array $rounds = null): array
     {
-        $r = SearchSpace::config()['rounds'];
+        $r = $rounds ?? SearchSpace::config()['rounds'];
         $live = array_filter($space, fn ($s) => ($on[$s['id']] ?? []) !== []);
         $one = array_sum(array_map(fn ($s) => count(array_diff($on[$s['id']], [$s['at']])), $live));
         $sizes = array_map(fn ($s) => count(array_unique([...$on[$s['id']], $s['at'] ?? -1])), $live);
@@ -156,6 +156,9 @@ final class SearchDesk
         sort($priced);
         $to = $sealed->subDay();
         $to = $to->isWeekend() ? $to->previousWeekday() : $to;
+        if (OptionCatalog::held($draft->ir)) {  // trades of weeks finish one by one; the search begins one on every day (Sentinel search.chains)
+            $priced = array_values(array_diff(SearchReport::weekdays(['from' => $priced[0], 'to' => $to->toDateString()]), array_keys($missed)));
+        }
         $used = $before->max('exam_to')?->toDateString();
         $from = $used !== null && $used >= $sealed->toDateString() ? CarbonImmutable::parse($used, 'Asia/Kolkata')->addDay() : $sealed;
         $from = $from->isWeekend() ? $from->nextWeekday() : $from;

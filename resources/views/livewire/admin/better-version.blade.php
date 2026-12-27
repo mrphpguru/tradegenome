@@ -12,7 +12,7 @@
     $tone = fn ($v) => $v > 0 ? 'up' : ($v < 0 ? 'dn' : '');
     $num = fn ($v) => number_format((int) $v);
     if ($phase === 'before' && $desk) {
-        $plan = SearchDesk::count($desk['space'], $on);
+        $plan = SearchDesk::count($desk['space'], $on, $desk['rounds']);
         $total = array_sum($plan);
         $minutes = max(1, (int) ceil($total * $desk['per_test'] / 60));
         $dd = $desk['days'];
@@ -28,11 +28,14 @@
         $end => [($alive[$levels] === 1 ? '1' : $alive[$levels]).' of '.$num($tried).' survived', 'What changed: '.$changes.'.'],
         default => ['No better version found', $r['base']['net'] > 0 ? 'No combination was better than version '.$n.' without looking like luck. Keep version '.$n.'.' : 'Changing these settings will not fix this strategy. Stop tuning it.'],
     };
+    // a trade of weeks: only a few finish, so every test begins one on each day (Sentinel search.chains)
+    $held = \App\Domain\StrategyCompiler\Blocks\OptionCatalog::held($draft->ir);
+    $runs = $phase === 'done' ? $r['held'] ?? null : null;
     $checks = [
         ['Tests tried', 'All combinations'],
         ['Beat version '.$n, 'More profit and a smaller worst fall'],
         ['Sit in a safe zone', 'Their neighbours earn too, so it is not one lucky number'],
-        ['Earn in most months', 'And on both calm days and big-move days'],
+        $held ? ['Earn on most expiries', 'So one lucky month is not enough'] : ['Earn in most months', 'And on both calm days and big-move days'],
         ($phase === 'done' ? $examined || ! $end : ($dates['exam'] ?? null) !== null)
             ? ['Pass the final exam', 'Hidden days that no search has ever seen'] : ['Pass a new exam', 'On 20 new trading days, during paper trading'],
     ];
@@ -96,7 +99,7 @@
         <div>
             <dt>{{ $phase === 'done' ? 'Tested on' : 'Tests run on' }}</dt>
             <dd>{{ $dates['learn'] }}</dd>
-            <dd class="s">@if ($dates['days'] !== null){{ $dates['days'] }} trading days {{ $phase === 'done' ? 'that every test has prices for' : 'with option prices' }}{{ $dates['missed'] ? ', '.$dates['missed'].' more left out because prices were missing' : '' }}@else the same days for every test @endif</dd>
+            <dd class="s">@if ($dates['days'] !== null){{ $dates['days'] }} trading days {{ $held ? 'to begin a trade on' : ($phase === 'done' ? 'that every test has prices for' : 'with option prices') }}{{ $runs ? ', '.$runs['expiries'].' '.Str::plural('expiry', $runs['expiries']) : '' }}{{ $dates['missed'] ? ', '.$dates['missed'].' more left out because prices were missing' : '' }}@else the same days for every test @endif</dd>
         </div>
         <div class="x">
             <dt>Final exam</dt>
@@ -110,6 +113,12 @@
             } }}</dd>
         </div>
     </dl>
+
+    @if ($held)
+        <p class="tg-find-note" role="note">{{ $phase === 'done' && $runs
+            ? 'Every result here is the average of '.$runs['begins'].' runs, each begun on another day, and its worst fall is the worst of any run. Begun on the first day only, version '.$n.' made '.$inr($own['net']).', as in its own backtest. '.$runs['expiries'].' expiries are little proof, so a new version must confirm it on paper.'
+            : 'A trade here stays open for days or weeks, so a normal backtest finishes only a few. This search begins a trade on every day instead, and each result is the average of those runs.' }}</p>
+    @endif
 
     <div class="tg-find-top" data-search="{{ json_encode($map) }}">
         <div @class(['tg-find-map', 'hidden' => $phase === 'run' && $map['tests'] === []])>

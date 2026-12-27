@@ -280,3 +280,38 @@ def test_a_whole_search_on_minutes_and_the_stored_chain():
     ir = search.apply(p["ir"], legs(20))
     alone = position.explore({**ir, "market": "nifty"}, ms(1, 0, 0), ms(17, 0, 0), minutes_of=lambda mk, lo, hi: {t: v for t, v in minutes.items() if lo <= t < hi}, chain=history.Chain(Db(), "NIFTY"))
     assert r["tests"][1]["n"] == round(alone["money"]["net_inr"]), "a search gives the money the backtest gives"
+
+
+# ---- trades that stay open for weeks (owner 28 Dec 2026)
+
+def held(nets: dict[str, float | None], length: int) -> search.Held:
+    out = search.Held()
+    for d, v in nets.items():
+        i = DAYS.index(d)
+        out[d] = v
+        if v is not None:
+            out.at[d] = (i * 10, (i + length) * 10 + 5)
+            out.expiry[d] = DAYS[i][:8] + "28"
+    return out
+
+
+def test_a_trade_of_weeks_is_run_from_every_day():
+    n = held({d: float(10 ** i) for i, d in enumerate(DAYS[:6])}, 2)  # each stays open over the next two days
+    got, fall = search.chains(n, DAYS[:6], 1)
+    assert got == {DAYS[0]: 1.0, DAYS[3]: 1000.0} and fall == 0, "one trade at a time, as the backtest"
+    got, _ = search.chains(n, DAYS[:6], 3)
+    assert sum(got.values()) == pytest.approx((1001 + 10010 + 100100) / 3)
+    lose = held(dict(zip(DAYS[:6], (5.0, -9.0, 5.0, 5.0, -4.0, 5.0))), 2)
+    assert search.measure(lose, DAYS[:6], 3) == (pytest.approx((10 - 13 + 10) / 3), 13.0), "the worst fall is the worst of any run"
+    assert search.measure(held({DAYS[0]: None, DAYS[1]: 4.0}, 2), DAYS[:2], 1) == (4.0, 0.0)
+
+
+def test_a_search_on_trades_of_weeks_finds_the_planted_value():
+    def price(irs, lo, hi, tell=None):
+        return [held({d: 300 - 150 * abs(ir["day_limits"]["a"] - 3) + 260 * math.sin(i * 1.3 + ir["day_limits"]["a"] * 0) for i, d in enumerate(DAYS)
+                      if lo <= search._ms(d) < hi}, 9) for ir in irs]
+    r = search.Search(plan([setting("a", 7, 6), setting("b", 3, 1)]), price, MOVES).go()
+    assert dict(r["tests"][r["winner"]]["c"]) == {"a": 3} and r["held"] == {"begins": 10, "expiries": 5} and r["big"] is None and r["exam"]["tries"][0][2]
+    assert sum(b for _, b in r["learn"]) == pytest.approx(r["tests"][r["winner"]]["n"], abs=len(r["learn"]) / 2)
+    first = search.measure(price([{"day_limits": {"a": 6, "b": 1}}], search._ms(DAYS[0]), search._ms(DAYS[90]))[0], DAYS[:90])
+    assert r["own"]["net"] == round(first[0]), "its own backtest: begun on the first day"

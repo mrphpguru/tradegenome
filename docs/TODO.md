@@ -1727,3 +1727,5 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - [ ] L7 `legs_feed.write` keeps the newest 10 trades and `irpaper` only 3 days of set-ups: an older open trade leaves the feed, and its exits are never followed. For the paper thread, which builds the holding.
 - 2026-12-28 (T40 deploy thread) 1f6a1513 and b655a43c deployed (builder: money switch fits on a phone, payoff waits for prices, both breakevens, the MCX tile shows the future the options settle on). No restart: nothing running calls pricing.payoff.
   - Draft 76: tile 291.61, breakevens 233.15–436.85. NIFTY draft 70 is still right.
+- [~] 2026-12-28 01:30 IST (rule drafts thread) Find a better version works on trades held for weeks (owner 00:39 IST: "I am doing manual optimization why not algo do it"). Doc 113 §1d. Built and tested; T40 deploy (vite build, restart public-lab) and a trial run on draft 75's newest version asked. Only he presses Start.
+  Looked first: `publiclab/search.py`, `SearchSpace`, `SharedDays` extended; no parallel optimiser. New: `history.HeldDays`, `search.Held` / `chains`, e2e `search_held.mjs`.

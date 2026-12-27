@@ -247,7 +247,7 @@ class BetterVersionTest extends TestCase
         $this->assertSame(SearchStatus::Failed, $s->fresh()->status);
     }
 
-    public function test_a_trade_held_to_expiry_is_not_put_on_paper_yet(): void
+    public function test_a_trade_held_to_expiry_is_searched_and_not_put_on_paper_yet(): void
     {
         $ir = $this->version()->ir;  // owner 27 Dec 2026: natural gas ₹4 call and put, held to one day before expiry
         $this->assertFalse(OptionCatalog::held($ir), 'a rule with a closing time is not held');
@@ -259,15 +259,42 @@ class BetterVersionTest extends TestCase
         app(DecideRuleDraft::class)->approve($d, $this->owner);
         $d = $this->tested($d->fresh());
         $this->assertStringContainsString('One trade at a time: the next can start once this one has closed.', app(\App\Domain\StrategyCompiler\Blocks\IrRenderer::class)->ending($ir)['expiry']);
-        $space = app(SearchDesk::class)->of($d)['space'];
-        try {
-            app(StartSearch::class)->plan($d, array_map(fn ($s) => array_keys($s['values']), array_column($space, null, 'id')));
-            $this->fail('searched');
-        } catch (\InvalidArgumentException $e) {
-            $this->assertStringContainsString('held over many days', $e->getMessage());
-        }
+        // owner 28 Dec 2026, on this page: "I am doing manual optimization why not algo do it"
+        $desk = app(SearchDesk::class)->of($d);
+        $this->assertSame([90, true, 'expiry'], [$desk['days']['priced'], $desk['held'], array_column($desk['space'], 'now', 'id')['leave'] === '1 day' ? 'expiry' : '']);
+        $plan = app(StartSearch::class)->plan($d, $desk['on']);
+        $this->assertSame([SearchSpace::config()['held']['mix'], SearchSpace::config()['rounds']['batch']], [$plan['rounds']['mix'], $plan['rounds']['batch']]);
+        $page = $this->page($d)->assertSee('90 trading days to begin a trade on')->assertSee('begins a trade on every day')->assertSee('Earn on most expiries')->call('start')->assertHasNoErrors();
+        $this->finish($s = StrategySearch::sole(), true, held: ['begins' => 17, 'expiries' => 3]);
+        $page->call('$refresh')->assertSee('the average of 17 runs')->assertSee('to begin a trade on, 3 expiries')->assertSee('Save as version 2');
         $this->expectExceptionMessage('held over many days');
         app(\App\Domain\Strategy\Actions\ChangeStrategyStage::class)($d->version, 'nifty', \App\Domain\Strategy\Enums\StrategyStage::Paper, $this->owner);
+    }
+
+    /** The owner's own rule of 27 Dec 2026: both options sold near ₹4, out 2 days before expiry, a profit lock. */
+    public function test_what_he_changes_by_hand_on_a_trade_of_weeks_is_what_the_search_changes(): void
+    {
+        $leg = fn (string $k) => ['kind' => $k, 'lots' => 2, 'side' => 'sell', 'expiry' => ['rule' => 'month', 'n' => 0], 'strike' => ['rule' => 'premium', 'inr' => 4],
+            'exit' => ['then' => 'stay', 'target' => ['unit' => 'pct', 'value' => 80], 'stop' => ['unit' => 'pct', 'value' => 150]]];
+        $ir = ['name' => 'Sell ₹4', 'market' => 'mcx_natgas', 'tf' => '15m', 'setup' => [['id' => 't', 'block' => 'at_time', 'params' => ['after_min' => 60, 'tf' => '15m'], 'window' => ['session' => 'mcx_session']]], 'exit' => [],
+            'position' => ['legs' => [$leg('CE'), $leg('PE')], 'size' => 'NATGASMINI', 'exits' => [['kind' => 'before_expiry_days', 'value' => 2], ['kind' => 'lock_inr', 'value' => 2000, 'keep' => 1000]],
+                'instrument' => 'options', 'underlying' => 'mcx_natgas']] + $this->version()->ir;
+        unset($ir['day_limits']);
+        $this->assertSame([], app(IrValidator::class)->validate($ir));
+        $space = array_column(app(SearchSpace::class)->of($ir), null, 'id');
+        $this->assertSame(['premium' => '₹4', 'leave' => '2 days', 'target' => '80%', 'leg' => '150%', 'lock' => '₹2,000 / 1,000', 'hedge' => 'none'],
+            array_map(fn ($k) => $space[$k]['now'], array_combine($w = ['premium', 'leave', 'target', 'leg', 'lock', 'hedge'], $w)));
+        $this->assertArrayNotHasKey('close', $space);
+        $this->assertSame(['₹2', '₹3', '₹4', '₹5', '₹6', '₹8'], array_column($space['premium']['values'], 'label'));
+        $this->assertSame(['none', 'options near ₹1', 'options near ₹2'], array_column($space['hedge']['values'], 'label'));
+        foreach ($space as $s) {
+            foreach ($s['values'] as $i => $v) {
+                $rule = SearchSpace::rule($ir, $space, [$s['id'] => $i]);
+                $this->assertSame([], app(IrValidator::class)->validate($rule), "{$s['id']} {$v['label']}");
+                $this->assertSame($i === $s['at'], app(RuleChanges::class)->between($ir, $rule) === [], "{$s['id']} {$v['label']}");
+            }
+        }
+        $this->assertSame([], array_intersect(['premium', 'leave', 'target', 'lock'], array_column(app(SearchSpace::class)->of($this->version()->ir), 'id')), 'a trade of one day is searched as before');
     }
 
     private function page(LabRuleDraft $d)
@@ -313,7 +340,7 @@ class BetterVersionTest extends TestCase
     }
 
     /** What publiclab/search.py reports, made small: three tests, the last one wins or loses. */
-    private function finish(StrategySearch $s, bool $wins, bool $passed = true, bool $exam = true): void
+    private function finish(StrategySearch $s, bool $wins, bool $passed = true, bool $exam = true, ?array $held = null): void
     {
         $this->sentinel('start', $s);
         $k = $s->plan['settings'][0];
@@ -323,7 +350,7 @@ class BetterVersionTest extends TestCase
         File::put($f = StrategySearch::folder().'/x.json', json_encode(['base' => ['net' => -9000, 'fall' => 14000], 'own' => ['days' => 94, 'net' => -7600, 'fall' => 14000, 'left' => [['2026-06-17', 900], ['2026-07-02', 500]]], 'days' => ['from' => '2026-06-17', 'to' => '2026-10-23', 'used' => $days, 'without_price' => 3],
             'tests' => [$try(0, -4000, 15000, 1, 'better'), $try(1, 2000, 9000, 2, 'near'), $try($at, 8200, 6100, ! $wins ? 2 : ($passed ? 9 : 4), ! $wins ? 'near' : ($passed ? '' : 'exam'))], 'rounds' => [3, 0, 0], 'winner' => $wins && $passed ? 2 : null, 'best' => 2, 'flat' => [], 'mixed' => [],
             'lines' => [['id' => $k['id'], 'nets' => array_fill(0, count($k['values']), 100), 'zone' => [1, 3]]], 'months' => [['2026-06', 1200, 10], ['2026-07', -300, 23]], 'big' => 1500, 'calm' => 6700, 'learn' => [[-100, 200], [50, 60]],
-            'exam' => $wins && $exam ? ['from' => '2026-10-26', 'to' => '2026-12-24', 'days' => 42, 'base' => -900, 'tries' => [[2, $passed ? 2100 : 400, $passed]], 'series' => [[-10, 40]], 'months' => [['2026-11', 900, 20]]] : null, 'exam_short' => false, 'seconds' => 90, 'engine' => RuleEngine::version()]));
+            'exam' => $wins && $exam ? ['from' => '2026-10-26', 'to' => '2026-12-24', 'days' => 42, 'base' => -900, 'tries' => [[2, $passed ? 2100 : 400, $passed]], 'series' => [[-10, 40]], 'months' => [['2026-11', 900, 20]]] : null, 'exam_short' => false, 'seconds' => 90, 'engine' => RuleEngine::version()] + ($held ? ['held' => $held] : [])));
         $this->sentinel('finish', $s, $f);
     }
 }
