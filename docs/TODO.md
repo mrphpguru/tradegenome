@@ -1679,3 +1679,7 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - held_path over 53 day-starts: median +₹1,726; Oct expiry starts average −₹4,670; worst open −₹13,532; margin about ₹17k.
   - FAULT: its Story does not open. The builder says "No trade of this rule has its signal candle there" for v74 1785731400000, so held trades have no Story.
 - [x] 2026-12-27 23:25 IST (rule drafts thread) Owner: "Mcx does not have weekly expiry". The builder's "Don't trade when: expiry day" switch and the Expiry day check offered weekly on MCX; now only what `config/option_underlyings.json` lists. Also the Story of a trade held for weeks: it said "No trade of this rule has its signal candle there" and the page went on saying it was being made. It opens now (story version 7), and a story that can't be made says why.
+- 2026-12-27 (T40 deploy thread) 0c5102e9 deployed (Story of a trade held for weeks; MCX offers monthly expiry only). Restarted public-lab and builder.
+  - The ₹4 rule's three Stories open (19.7 / 19.1 / 32.7 s the first time) and end on +3,801 / +3,752 / −1,201. The one-day v69 Story opens in 1.0 s.
+  - v73 re-test (run 85 replaced): run 90, 3 trades, −₹4,430, all closed by leg stops.
+  - Builder: natgas shows monthly expiry only; NIFTY keeps weekly.
