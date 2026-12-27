@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 
 import auto_login
 import config
+import orders
 import token_manager
 
 app = FastAPI(title="TradeGenome Fyers Sidecar")
@@ -136,6 +137,65 @@ def margin(body: MarginBody, x_sidecar_key: str | None = Header(default=None)):
         return ask(True) if d.get("code") == -8 else d  # -8 = token expired (seen on a Saturday, 26 Dec 2026): one new login
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"fyers margin failed: {type(e).__name__}")
+
+
+class OrderBody(BaseModel):
+    symbol: str
+    side: str
+    type: str
+    product: str
+    quantity: int
+    max_quantity: int
+    price: float
+    trigger: float | None = None
+    tag: str
+
+
+class CancelBody(BaseModel):
+    order_id: str
+
+
+def _order_call(fn, *args):
+    """409 = a clear no, nothing sent. 504 = no clear answer: read the order book, never send again. 502 = not read."""
+    try:
+        return fn(_client(), *args)
+    except orders.Refused as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    except orders.Unknown as e:
+        raise HTTPException(status_code=504, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"fyers could not be read: {e}"[:240])
+
+
+@app.get("/orders")
+def get_orders(x_sidecar_key: str | None = Header(default=None)):
+    _auth(x_sidecar_key)
+    return {"enabled": orders.enabled(), "orders": _order_call(orders.orders)}
+
+
+@app.get("/positions/net")
+def get_net_positions(x_sidecar_key: str | None = Header(default=None)):
+    _auth(x_sidecar_key)
+    return {"positions": _order_call(orders.net_positions)}
+
+
+@app.get("/funds")
+def get_funds(x_sidecar_key: str | None = Header(default=None)):
+    _auth(x_sidecar_key)
+    return _order_call(orders.funds)
+
+
+@app.post("/orders/place")
+def place_order(body: OrderBody, x_sidecar_key: str | None = Header(default=None)):
+    """Off unless FYERS_ORDERS_ENABLED=true (doc 115): the owner's switch."""
+    _auth(x_sidecar_key)
+    return _order_call(orders.place, body.model_dump())
+
+
+@app.post("/orders/cancel")
+def cancel_order(body: CancelBody, x_sidecar_key: str | None = Header(default=None)):
+    _auth(x_sidecar_key)
+    return _order_call(orders.cancel, body.order_id)
 
 
 @app.get("/health")

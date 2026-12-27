@@ -1543,3 +1543,4 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - [ ] Owner: ₹ limits, safety stop, fixed internet address at Kotak. Kotak: MCX quantity in units or lots (doc 104 §6).
   - [ ] The gate worked out (needs his definition; option rules have no grade) · One-click stage button (mockup 132) · Fyers · one risk total with crypto · RSI 52/32 into the leg trader.
   - Seen in tests: a NIFTY 09:20 straddle with 40% leg stops plans to lose about ₹4,500 for 1 lot, so a ₹3,000 limit per trade would refuse it.
+- 2026-12-27 16:10 IST (live trading thread) Fyers through the same path, switched off (doc 115 §7): `sidecar-fyers/orders.py`, one sidecar client for both brokers (`broker/sidecar.py`), what each broker calls things in `config/live_orders.json › brokers`. Deploy: restart the Fyers sidecar and `sentinel@legs`.

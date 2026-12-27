@@ -70,7 +70,7 @@ class Legs:
         taken = {o["order_id"] for lg in t["legs"] for o in lg["orders"] if o.get("order_id")}
         for lg, o in mine:
             if not o.get("order_id"):  # sent without a clear answer: which row in the book is it?
-                like = [r for r in rows.values() if r["order_id"] not in taken and r["order_id"] not in o["before"] and r["token"] == lg["contract"]["token"]
+                like = [r for r in rows.values() if r.get("tag") == o["tag"]] or [r for r in rows.values() if r["order_id"] not in taken and r["order_id"] not in o["before"] and r["token"] == lg["contract"]["token"]
                         and r["side"] == o["side"] and r["quantity"] == o["quantity"] and abs(r["price"] - o["price"]) < 1e-6]
                 if len(like) == 1:
                     o["order_id"] = like[0]["order_id"]
@@ -95,7 +95,7 @@ class Legs:
     def _send(self, t: dict, lg: dict, kind: str, side: str, qty: int, price: float, trigger: float | None = None) -> dict:
         t["sent"] = t.get("sent", 0) + 1
         c = lg["contract"]
-        o = {"kind": kind, "side": side, "quantity": qty, "price": price, "trigger": trigger, "tag": f"{t['id']}-{t['sent']}", "at_ms": self.now(),
+        o = {"kind": kind, "side": side, "quantity": qty, "price": price, "trigger": trigger, "tag": f"{t['id']}n{t['sent']}", "at_ms": self.now(),
              "day": _day(self.now()), "before": [r["order_id"] for r in self.b.orders()], "order_id": None, "state": "sending", "filled": 0, "avg": 0.0, "why": None}
         lg["orders"].append(o)
         self.save(t)  # on disk before it leaves: a crash after this line can never send it a second time

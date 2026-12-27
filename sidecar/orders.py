@@ -205,4 +205,4 @@ def funds() -> dict:
     net = _pick(resp, "Net", "net") if isinstance(resp, dict) else None
     if net is None:
         raise RuntimeError(_why(resp))
-    return {"available_inr": _num(net)}
+    return {"available_inr": {"nse": _num(net), "mcx": _num(net)}}  # one pool at Kotak

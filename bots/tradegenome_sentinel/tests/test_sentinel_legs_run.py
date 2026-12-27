@@ -9,7 +9,7 @@ from bots.tradegenome_sentinel.alerts import irpaper
 from bots.tradegenome_sentinel.auto import approve, kill, legs_checks, legs_feed, legs_run
 from bots.tradegenome_sentinel.auto import offers as O
 from bots.tradegenome_sentinel.auto.legs import held
-from bots.tradegenome_sentinel.broker import Refused, kotak, rules
+from bots.tradegenome_sentinel.broker import Refused, Unknown, rules, sidecar
 from bots.tradegenome_sentinel.tests import test_sentinel_legs as X
 from bots.tradegenome_sentinel.tests.test_sentinel_options_paper import export, minutes, row
 from bots.tradegenome_sentinel.tests.test_sentinel_options_position import Fake, ms
@@ -25,7 +25,7 @@ class Broker(X.Exchange):
         self.src, self.lot, self.money = src, 65, 500_000.0
 
     def contract(self, leg, underlying, size=None):
-        return {"token": f"{leg['strike']:.0f}{leg['kind']}", "symbol": f"NIFTY{leg['strike']:.0f}{leg['kind']}", "segment": "nse_fo", "lot": self.lot, "tick": 0.05, "expiry": leg["expiry"]}
+        return {"token": f"{leg['strike']:.0f}{leg['kind']}", "symbol": f"NIFTY{leg['strike']:.0f}{leg['kind']}", "segment": "nse_fo", "lot": self.lot, "tick": 0.05, "expiry": leg["expiry"], "product": "NRML", "counts": "units"}
 
     def quotes(self, contracts):
         snap = self.src.snapshot(self.clock(), date.fromisoformat(EXP))
@@ -36,7 +36,9 @@ class Broker(X.Exchange):
             out[c["token"]] = {k: q[k] for k in ("bid", "ask", "ltp")}
         return out
 
-    def funds(self):
+    name = "kotak"
+
+    def funds(self, venue):
         return self.money
 
     def orders_on(self):
@@ -90,7 +92,7 @@ def test_a_rule_on_paper_gets_a_dry_run_that_opens_follows_and_closes_with_nothi
     assert [r["outcome"] for r in got] == ["dry"], got
     t = d.trade()
     assert t["state"] == "open" and [held(lg) for lg in t["legs"]] == [65, 65]
-    assert {"the owner's switch", "stage", "risk of this trade", "Kotak's order door"} & set(got[0]["missing_for_real"])
+    assert {"the owner's switch", "stage", "risk of this trade", "the broker's order door"} & set(got[0]["missing_for_real"])
     assert d.to(11, 0) == [] and d.trade()["state"] == "open"  # seen once, never opened twice
     d.to(15, 17)
     t = d.trade()
@@ -119,7 +121,7 @@ def test_a_trade_the_rule_has_half_left_is_not_entered(tmp_path, monkeypatch):
     sig = next(iter(f["trades"].values()))
     sig["legs"][0]["want"] = 0
     with pytest.raises(Refused, match="already closed a leg"):
-        legs_run.plan(f, sig, d.b, d.cfg)
+        legs_run.plan(f, sig, d.b)
 
 
 def pin(d, oid):
@@ -201,7 +203,7 @@ def test_the_brokers_lot_must_be_ours_and_the_unit_known(tmp_path, monkeypatch):
     d = Day(tmp_path, monkeypatch)
     d.b.lot = 75
     assert "the broker's lot is 75, ours 65" in d.to(9, 21)[0]["why"]
-    assert rules.load()["venues"]["mcx"]["quantity"] is None and not any(rules.load()["real_orders"][v] for v in ("nse", "mcx"))
+    assert rules.load()["brokers"]["kotak"]["quantity"]["mcx"] is None and not any(rules.load()["real_orders"][v] for v in ("nse", "mcx"))
     assert all(x["set"] is None for x in rules.load()["limits"].values())  # the owner's numbers: this test changes with his yes
 
 
@@ -214,19 +216,19 @@ def test_the_planned_loss_takes_the_tightest_limit():
     assert f([{**legs[0], "kind": "FUT"}], {}, {}, 100)[0] is None  # a bare future with no stop: refused
 
 
-def test_kotak_answers_are_yes_no_or_not_known():
+def test_a_brokers_answers_are_yes_no_or_not_known():
     answers = iter([(200, {"order_id": 7}), (409, {"detail": "margin"}), (504, {"detail": "no clear answer"}), (500, {})])
-    k = kotak.Kotak(http=lambda *a: next(answers))
+    k = sidecar.Kotak(http=lambda *a: next(answers))
     assert k.place({}) == "7"
     with pytest.raises(Refused, match="margin"):
         k.place({})
     for _ in range(2):
-        with pytest.raises(kotak.Unknown):
+        with pytest.raises(Unknown):
             k.place({})
-    net = kotak.Kotak(http=lambda *a: (200, {"positions": [{"token": "1", "net": -65}, {"token": "1", "net": 65}]}))
+    net = sidecar.Kotak(http=lambda *a: (200, {"positions": [{"token": "1", "net": -65}, {"token": "1", "net": 65}]}))
     assert net.positions() == {"1": 0}
     with pytest.raises(RuntimeError, match="could not be read"):
-        kotak.Kotak(http=lambda *a: (502, {"detail": "x"})).orders()
+        sidecar.Kotak(http=lambda *a: (502, {"detail": "x"})).orders()
 
 
 def test_the_pin_goes_to_the_trader_whose_card_it_is(tmp_path):

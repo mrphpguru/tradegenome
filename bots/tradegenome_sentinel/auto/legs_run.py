@@ -38,22 +38,22 @@ LOOK_BACK_MS = 10 * 60_000  # an older trade is never logged: no flood after a s
 ONE_CLICK = "one_click"
 
 
-def plan(feed: dict, sig: dict, broker, cfg: dict, only: set[str] | None = None) -> list[dict]:
+def plan(feed: dict, sig: dict, broker, only: set[str] | None = None) -> list[dict]:
     """The paper trade's legs as orders: the broker's own contract, qty (what one ₹1 move is worth, as the paper money
     counts it) and quantity (what the broker counts). Refused when the two do not agree: never a guessed size."""
     und = catalog.underlying(feed["underlying"])
     if und is None:
         raise Refused(f"unknown underlying {feed['underlying']}")
-    per, v, out = catalog.per_point(und, feed.get("size")), cfg["venues"][und["venue"]], []
+    per, out = catalog.per_point(und, feed.get("size")), []
     for lg in sig["legs"]:
         if only is not None and lg["slot"] not in only:
             continue
         if not lg["want"]:  # half of a trade is another trade
             raise Refused("the rule has already closed a leg of this trade")
-        c = {**broker.contract(lg, feed["underlying"], feed.get("size")), "product": v["product"]}
-        if v["quantity"] == "units" and c["lot"] != whole(per):
+        c = broker.contract(lg, feed["underlying"], feed.get("size"))
+        if c["counts"] == "units" and c["lot"] != whole(per):
             raise Refused(f"{c['symbol']}: the broker's lot is {c['lot']}, ours {per:g}")
-        out.append({**lg, "qty": lg["lots"] * per, "quantity": lg["lots"] * (1 if v["quantity"] == "lots" else c["lot"]), "contract": c})
+        out.append({**lg, "qty": lg["lots"] * per, "quantity": lg["lots"] * (1 if c["counts"] == "lots" else c["lot"]), "contract": c})
     return out
 
 
@@ -94,17 +94,23 @@ class Book:
 
 class Runner:
     def __init__(self, broker, root: Path = ROOT, cfg=rules.load, lease=lambda: (True, None), tell=None, gate=None, kill_path=kill.PATH,
-                 clock=lambda: int(time.time() * 1000), sleep=time.sleep) -> None:
+                 clock=lambda: int(time.time() * 1000), sleep=time.sleep, named=None) -> None:
         """broker: the real one. A dry trade only ever gets it wrapped in Pretend (contracts and prices)."""
         self.broker, self.root, self.cfg, self.lease, self.kill_path, self.now, self.sleep = broker, root, cfg, lease, kill_path, clock, sleep
         self.tell = tell or (lambda text, buttons=None, reply_to=None: None)
+        self.named = named
         self.gate = gate or (lambda feed: (None, "the paper gate is not worked out yet"))
         self.book, self.log, self.orders = Book(root / "trades"), Log(root / "decisions.jsonl"), Log(root / "orders.jsonl")
         self.offers_path, self.approvals = root / "offers.json", root / "approvals"
 
     # ---- helpers ------------------------------------------------------------------------------------------------------
+    def _broker_of(self, t: dict):
+        """A trade stays with the broker it was opened at, whatever the settings say later."""
+        return self.broker if t["broker"] == self.broker.name else self.named(t["broker"])
+
     def _engine(self, t: dict) -> Legs:
-        broker = self.broker if t["real"] else Pretend(self.broker, t["dry_book"])
+        own = self._broker_of(t)
+        broker = own if t["real"] else Pretend(own, t["dry_book"])
         return Legs(broker, self.cfg(), self.book.save, clock=self.now, sleep=self.sleep, may_send=self.lease if t["real"] else (lambda: (True, None)),
                     note=lambda t, state, **kw: self.orders.write({"id": t["id"], "real": t["real"], "state": state, "at_ms": self.now(), **kw}))
 
@@ -122,11 +128,11 @@ class Runner:
         return legs_checks.check(feed, sig, legs, self._try(lambda: self.broker.quotes([lg["contract"] for lg in legs])) or {}, now, real=real, cfg=cfg, pin=pin,
                                  open_risk=sum(t.get("risk_inr") or 0 for t in mine), open_trades=len(mine), day_net=sum((t.get("money") or {}).get("net_inr", 0) for t in done),
                                  positions=self._try(self.broker.positions) if real else {}, others={lg["contract"]["token"] for t in mine for lg in t["legs"] if held(lg)},
-                                 funds=self._try(self.broker.funds) if real else None, gate=self._try(lambda: self.gate(feed)) or (None, "could not be worked out"),
+                                 funds=self._try(lambda: self.broker.funds((catalog.underlying(feed["underlying"]) or {}).get("venue", ""))) if real else None, gate=self._try(lambda: self.gate(feed)) or (None, "could not be worked out"),
                                  orders_on=self._try(self.broker.orders_on) if real else None)
 
     def _trade(self, oid: str, key: str, feed: dict, sig: dict, legs: list[dict], checked: dict, real: bool) -> dict:
-        return {"id": oid, "key": key, "real": real, "version_id": feed["version_id"], "name": feed["name"], "market": feed["market"], "underlying": feed["underlying"],
+        return {"id": oid, "key": key, "real": real, "broker": self.broker.name, "version_id": feed["version_id"], "name": feed["name"], "market": feed["market"], "underlying": feed["underlying"],
                 "size": feed.get("size"), "state": "opening", "opened_ms": self.now(), "risk_inr": checked["risk_inr"],
                 "safety_stop_pct": rules.limit(self.cfg(), "safety_stop_pct", real), "dry_book": {}, "legs": [self._leg(lg) for lg in legs]}
 
@@ -143,7 +149,7 @@ class Runner:
         row = {"key": lkey, "at_ms": self.now(), "at": datetime.fromtimestamp(self.now() / 1000, UTC).isoformat(), "rule": feed["name"], "version_id": feed["version_id"],
                "market": feed["market"], "real": real, "late_s": round((self.now() - sig["at_ms"]) / 1000)}
         try:
-            legs = plan(feed, sig, self.broker, self.cfg())
+            legs = plan(feed, sig, self.broker)
         except Exception as e:  # noqa: BLE001 - no contract, no size, no database: no trade, and the log says why
             return self.log.write({**row, "outcome": "skip", "why": str(e)[:200]})
         got = self._checks(feed, sig, legs, real)
@@ -202,7 +208,7 @@ class Runner:
         if not sig or sig["status"] != "open":
             return "refused", "The rule has already left this trade. Nothing was sent."
         try:
-            legs = plan(feed, sig, self.broker, self.cfg())
+            legs = plan(feed, sig, self.broker)
         except Exception as e:  # noqa: BLE001
             return "refused", f"{str(e)[:200]}. Nothing was sent."
         got = self._checks(feed, sig, legs, True, pin=True)
@@ -244,7 +250,7 @@ class Runner:
         new = {s["slot"] for s in sig["legs"] if s["slot"] not in slots and s["want"] and now - s["at_ms"] <= cfg["entry"]["signal_fresh_s"] * 1000}
         if new:
             try:
-                t["legs"] += [self._leg(lg) for lg in plan(feed, sig, self.broker, cfg, new)]
+                t["legs"] += [self._leg(lg) for lg in plan(feed, sig, self._broker_of(t), new)]
             except Exception as e:  # noqa: BLE001 - tried again next pass while it is fresh
                 t["stuck"] = f"a leg could not be entered again: {str(e)[:120]}"
 
@@ -253,7 +259,7 @@ class Runner:
         t["looked_ms"] = self.now()
         t["feed_ms"] = max((f["at_ms"] for f in legs_feed.read(self.root / "feed") if f["version_id"] == t["version_id"] and f["market"] == t["market"]), default=None)
         t["stuck"] = t.get("stuck") or (silent if t["state"] == "open" else None)
-        t["money"] = money(t, self.cfg()["broker"]["use"])
+        t["money"] = money(t, t["broker"])
         self.book.save(t)
         self._say(t)
 
@@ -302,9 +308,9 @@ def main() -> int:
         return show()
     from bots.tradegenome_sentinel.alerts import notify
     from bots.tradegenome_sentinel.auto.lease import Lease
-    from bots.tradegenome_sentinel.broker.kotak import Kotak
+    from bots.tradegenome_sentinel.broker import sidecar
     lease = Lease()
-    r = Runner(Kotak(), lease=lambda: (lease.beat(), lease.held())[1], tell=lambda text, buttons=None, reply_to=None: notify.telegram_post(text, buttons, reply_to)[1])
+    r = Runner(sidecar.chosen(), named=sidecar.named, lease=lambda: (lease.beat(), lease.held())[1], tell=lambda text, buttons=None, reply_to=None: notify.telegram_post(text, buttons, reply_to)[1])
     print("legs: every rule on paper gets a dry run; a real order needs One-click, every check and your PIN", flush=True)
     while True:
         try:

@@ -8,7 +8,7 @@ from datetime import date
 from bots.tradegenome_sentinel.broker import rules
 from bots.tradegenome_sentinel.options import catalog, charges, history, margin
 
-REAL_ONLY = ("the owner's switch", "Kotak's order door", "stage", "paper gate", "money in the account", "order size words",
+REAL_ONLY = ("the owner's switch", "the broker's order door", "stage", "paper gate", "money in the account", "order size words",
              "risk of this trade", "risk of all open trades", "loss of the day", "open trades")  # his limits: told in a dry run, they stop a real order
 
 
@@ -74,7 +74,7 @@ def check(feed: dict, sig: dict, plan: list[dict], quotes: dict, now_ms: int, *,
     out.append(_c("lots", None if lots is None else all(lg["lots"] <= lots for lg in plan), f"at most {lots} a leg" if lots else "your limit is not set"))
     fz = (v.get("freeze_qty") or {}).get(feed["underlying"])
     out.append(_c("order size", all(lg["lots"] == 1 or (fz and lg["quantity"] <= fz) for lg in plan), "larger than one lot needs the exchange's limit per order in the settings"))
-    out.append(_c("order size words", v.get("quantity") in ("units", "lots"), "Kotak has not confirmed if it counts units or lots here"))
+    out.append(_c("order size words", all(lg["contract"]["counts"] in ("units", "lots") for lg in plan), "the broker has not confirmed if it counts units or lots here"))
     wide, none = [], []
     for lg in plan:
         q = quotes.get(lg["contract"]["token"]) or {}
@@ -104,7 +104,7 @@ def check(feed: dict, sig: dict, plan: list[dict], quotes: dict, now_ms: int, *,
     out.append(_c("money in the account", None if need_inr is None or funds is None else funds >= need_inr,
                   "could not be read" if funds is None else f"needs about ₹{need_inr or 0:,.0f} (our estimate), ₹{funds:,.0f} free"))
     out.append(_c("the owner's switch", bool(cfg["real_orders"].get(venue)), f"real orders are off for {venue.upper()}"))
-    out.append(_c("Kotak's order door", orders_on, "the sidecar's own order switch is off"))
+    out.append(_c("the broker's order door", orders_on, "the sidecar's own order switch is off"))
     out.append(_c("stage", feed["stage"] == "one_click", "the rule is on paper, not on One-click"))
     out.append(_c("paper gate", gate[0], gate[1]))
     failed = [c for c in out if c["ok"] is not True and (real or c["name"] not in REAL_ONLY)]

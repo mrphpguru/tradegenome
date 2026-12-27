@@ -8,8 +8,8 @@ Owner, 27 Dec 2026: "We will do end to end for nsc and mcx we will do kotack api
 | Part | File |
 |---|---|
 | Every number and switch | `config/live_orders.json` |
-| The only code that sends to Kotak | `sidecar/orders.py` (`/orders/place`, `/orders/cancel`, `/orders`, `/positions/net`, `/funds`) |
-| A broker, the same calls for each | `bots/tradegenome_sentinel/broker/` (`kotak.py`; `pretend.py` = the dry run; Fyers next, Dhan later) |
+| The only code that sends to Kotak / to Fyers | `sidecar/orders.py` / `sidecar-fyers/orders.py`, the same doors (`/orders/place`, `/orders/cancel`, `/orders`, `/positions/net`, `/funds`) |
+| A broker, the same calls for each | `bots/tradegenome_sentinel/broker/` (`sidecar.py`: Kotak and Fyers; `pretend.py` = the dry run; Dhan later) |
 | What a rule on paper holds now | `auto/legs_feed.py`, written by `alerts/irpaper.py` each minute |
 | Checks and size | `auto/legs_checks.py` |
 | Which leg order goes out, and when | `auto/legs.py` |
@@ -72,6 +72,13 @@ Then: the smallest size first, one NIFTY leg bought and sold again, with the own
 - Up to 10 orders a second; the sidecar sends at most 5 calls a second in all.
 - Fixed address: two allowed, one change in 7 days, IPv4 ([Kotak](https://www.kotakneo.com/platform/kotak-neo-trade-api/static-ip-details/)).
 
-## 7 · Not built yet
-The One-click stage button (needs a mockup) · the gate worked out · Fyers · one risk total together with crypto · RSI 52/32
+## 7 · Fyers (built 27 Dec 2026, switched off)
+- Same path, same checks. `config/live_orders.json › broker.use` names the broker for new trades; an open trade stays where it was opened.
+- Its own switch: `FYERS_ORDERS_ENABLED=true` in the app's `.env`. It also needs the fixed internet address (doc 114 §6).
+- MCX is counted in lots there (its own contract list says 1 lot). Status numbers and field names are from
+  [Fyers' order book page](https://fyers.in/api-docs/v3/api/trading/order-book/get-orders/); not yet seen on the real account.
+- Fyers returns each order's tag, so an order without an answer is found by its tag. Its code -99 means "not known", never "no".
+
+## 8 · Not built yet
+The One-click stage button (needs a mockup) · the gate worked out · Dhan · one risk total together with crypto · RSI 52/32
 (it has its own paper runner, not the feed of §2) · a check of real fills against the broker's contract note.

@@ -78,7 +78,7 @@ The owner's short version for the phone: https://claude.ai/artifact/5BJJ5s3NY8oW
 | Safety checks and size | ✅ | 🟡 built 27 Dec, ₹ limits not set (doc 115) | 🟡 same |
 | Dry run of builder rules | ❌ | 🟡 built 27 Dec, not yet seen on a market day | 🟡 same |
 | One-click with PIN | ✅ hand-coded only; ❌ builder rules | 🟡 built 27 Dec, switched off, never used | 🟡 same |
-| Sending an order | ✅ | 🟡 built for Kotak 27 Dec, switched off, never used | 🟡 same; refused until Kotak says units or lots |
+| Sending an order | ✅ | 🟡 built for Kotak and Fyers 27 Dec, switched off, never used | 🟡 same; refused until Kotak says units or lots |
 | SL, close, trailing from Telegram | ✅ | ❌ | ❌ |
 | Positions and fills | ✅ every minute | 🟡 read through the Kotak sidecar for the journal | 🟡 same |
 | Several legs as one trade | not needed | 🟡 paper, test, dry run; One-click built, off | 🟡 same |
@@ -105,7 +105,7 @@ The owner's short version for the phone: https://claude.ai/artifact/5BJJ5s3NY8oW
 |---|---|
 | Asia sweep FVG | limit entry with a move to breakeven and a time exit together |
 | News bracket | two resting stop orders, one cancels the other |
-| RSI 52/32 | its own paper runner does not feed the leg trader (doc 115 §7) |
+| RSI 52/32 | its own paper runner does not feed the leg trader (doc 115 §8) |
 | Any builder rule on crypto | `protect.core.setups` and `auto/run.engines` do not read `ir:` rules (NSE / MCX rules go through doc 115) |
 
 ## 5 · Risk management

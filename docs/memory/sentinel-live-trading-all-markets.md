@@ -10,7 +10,7 @@ risk management. Full doc: `docs/AiBot/TradeGenomeSentinel/114_SENTINEL_LIVE_TRA
 - **Real orders have only ever been sent on CoinDCX**, One-click, hand-coded strategies. No builder rule had a closed paper
   trade on 27 Dec. Auto is locked for all.
 - **NSE / MCX (doc 115, 27 Dec):** broker order is the owner's: Kotak first, then Fyers, Dhan later. Built for Kotak and
-  switched off: `sidecar/orders.py`, `broker/`, `auto/legs*.py`, job `sentinel@legs`. The paper trade is the brain; the leg
+  Fyers, both switched off: `sidecar/orders.py`, `sidecar-fyers/orders.py`, `broker/`, `auto/legs*.py`, job `sentinel@legs`. The paper trade is the brain; the leg
   trader only follows it. What must be true before a real order: doc 115 §5. His ₹ limits are his to give, never ours.
 - **Master DRY does not block ▶ Place + PIN**: that sends a real order. Only OFF or `/stop` blocks it.
 - `/stop` leaves open trades open and stops Sentinel's timed exits.
