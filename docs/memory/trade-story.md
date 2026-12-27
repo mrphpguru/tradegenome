@@ -21,3 +21,8 @@ Built 19 Nov:
 - Check desktop, phone, dark, light, and a real tap on each step.
 
 Related: [[alert-cards-rule]], [[feedback-click-jumps-to-candle]].
+
+27 Dec 2026, owner on multi-leg trades: a Story of NIFTY candles alone is not clear. He must understand the trade without
+asking Claude: how each leg moves, earns, loses, closes and enters again, played candle by candle on any timeframe.
+Mockup 131 (`docs/AiBot/TradeGenomeSentinel/mockups/131_multi_leg_story/`) puts the candles, each leg and the money on one
+clock, with one plain sentence for now and next; waits for his yes. Only the rule's own steps are numbered.

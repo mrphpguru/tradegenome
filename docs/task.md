@@ -9,6 +9,7 @@ without the owner's yes.
 Previous brief (11 Jul, Trader OS preview page): `docs/archive/task_2026-07-11_trader_os_preview.md`.
 
 ## Active now
+- **27 Dec: a Story that explains a multi-leg trade by itself (mockup 131, https://claude.ai/artifact/TYXmHPJHcg4FkDAtXmDnfo): waits for the owner's yes, no code yet.** Replaces the live builder Story for option trades and the one-trade view of mockup 130.
 - **27 Dec: "Why it loses" (loss analysis screen, mockup 130) and two stricter search checks (enter one minute later, leave out days with thin prices): wait for the owner's pick on the card, no code yet.**
 - **26 Dec: "Find a better version" (mockup 129, owner "Build it" 22:10 IST, plus the tested dates on every screen): LIVE on the T40 26 Dec (ff3801af), waits for his look. Nobody but the owner presses Start: a real search uses the hidden exam once. Page `/admin/system/strategy-search/<draft>`, button on every option strategy with a finished backtest. Contract: doc 113 §1d. Browser check TG_E2E_JOURNEY=find_better_version.**
 - **26 Dec: one strategy, all its versions side by side (mockup 128, owner "Build it as shown" 19:42 IST): LIVE on the T40 26 Dec (6027890e), waits for his look. Owner: "I am totally blank what is happening" after four NIFTY straddle tests.**

@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup 131 trade story</title>
+<meta name="claude:search" content="Working mockup of the TradeGenome Story for a trade with several option legs. NIFTY candles play one candle at a time on a 1, 3, 5 or 15 minute chart, with every leg and the total money drawn under them on the same clock, and one plain sentence for what is happening now and what comes next.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f6f3,#0c0f15);--s1:light-dark(#fff,#11151d);--s2:light-dark(#f0f0eb,#1a2029);--rule:light-dark(#e6e5df,#1d2330);--rule2:light-dark(#d0cfc7,#2f3748);--ink:light-dark(#15171c,#e7eaf0);--ink2:light-dark(#505663,#a1a9b8);--ink3:light-dark(#616670,#868e9e);--acc:light-dark(#4f5fe8,#8b9cff);--on:light-dark(#fff,#0c0f15);--go:light-dark(#0f744b,#3ccf91);--stop:light-dark(#c02d2d,#f06a6a);--hot:light-dark(#fff6df,#2a2413)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.45 Geist,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+main{max-width:84rem;margin:auto;padding:.375rem .75rem 9rem}
+.n{font-variant-numeric:tabular-nums;white-space:nowrap}.up{color:var(--go)}.dn{color:var(--stop)}
+header{display:grid;grid-template-columns:2.75rem minmax(0,1fr) 2.75rem;align-items:center;text-align:center;gap:.5rem}
+header button{height:2.75rem;border:1px solid var(--rule2);border-radius:.625rem;background:var(--s1)}header button:disabled{opacity:.35}
+h1{margin:0;font-size:1.125rem;line-height:1.2;font-weight:600;letter-spacing:-.01em}header p{margin:.125rem 0 0;font-size:.8125rem;color:var(--ink2)}
+.wrap{display:grid;gap:.5rem;margin-top:.375rem}
+.now{padding:.625rem .75rem;border:1px solid var(--rule);border-radius:.75rem;background:var(--s1);min-height:9.75rem;transition:background .3s}
+.now.hit{background:var(--hot);border-color:var(--rule2)}
+.now h2{display:flex;gap:.5rem;margin:0;font-size:1.0625rem;line-height:1.25;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
+.num{flex:none;display:inline-grid;place-items:center;width:1.375rem;height:1.375rem;border-radius:50%;background:var(--ink);color:var(--bg);font-size:.75rem;font-weight:600;letter-spacing:0}
+.now p{margin:.25rem 0 0;font-size:.9375rem;line-height:1.4;color:var(--ink2);text-wrap:pretty}.now p b{color:var(--ink);font-weight:500}
+.card{border:1px solid var(--rule);border-radius:.75rem;background:var(--s1);overflow:hidden}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.25rem .625rem .25rem .75rem;border-bottom:1px solid var(--rule)}
+.bar h3{margin:0;font-size:.9375rem;font-weight:600}.seg{display:flex;border:1px solid var(--rule2);border-radius:.5rem;overflow:hidden}.seg button,.tog{min-height:2.25rem;padding:0 .625rem;border:0;background:none;font-size:.875rem;font-weight:500;color:var(--ink2)}
+.seg [aria-pressed=true]{background:var(--ink);color:var(--bg)}.tog{border:1px solid var(--rule2);border-radius:.5rem}.tog[aria-pressed=true]{color:var(--acc);border-color:var(--acc)}
+.pane{border-top:1px solid var(--rule)}.pane:first-child{border:0}
+.ph{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 .75rem;padding:.25rem .75rem 0;align-items:baseline}
+.ph h3{margin:0;font-size:.9375rem;font-weight:600}.ph .v{font-size:1rem;font-weight:600;text-align:right}
+.ph small{grid-column:1/-1;font-size:.8125rem;line-height:1.3;color:var(--ink2)}
+canvas{display:block;width:100%;touch-action:pan-y;cursor:grab}
+.pane.flash{background:var(--hot)}
+.key{margin:0;padding:.5rem .75rem;border-top:1px solid var(--rule);font-size:.8125rem;color:var(--ink2)}
+h2.t{margin:0 0 .25rem;font-size:1.125rem;font-weight:600;letter-spacing:-.01em}
+.steps{list-style:none;margin:0;padding:0}.steps li+li{border-top:1px solid var(--rule)}
+.steps button{display:grid;grid-template-columns:1.375rem 2.75rem minmax(0,1fr);gap:.625rem;width:100%;min-height:2.75rem;padding:.625rem .125rem;border:0;background:none;text-align:left;font-size:.9375rem;line-height:1.35}
+.steps .n{font-size:.875rem;color:var(--ink2);padding-top:.0625rem}.steps .later{color:var(--ink3)}.steps .later .num{background:none;color:var(--ink3);box-shadow:inset 0 0 0 1px var(--rule2)}.steps [aria-current] b{color:var(--acc)}.steps b{font-weight:500}
+.sum{width:100%;border-collapse:collapse;font-size:.9375rem}.sum td{padding:.5rem 0;border-top:1px solid var(--rule);vertical-align:top}.sum td+td{text-align:right;padding-left:1rem}.sum small{display:block;color:var(--ink2);font-size:.8125rem}.sum tr:last-child td{font-weight:600;border-top:1px solid var(--ink3)}
+.side{display:grid;gap:1.5rem;align-content:start;padding-top:.5rem}.more{display:grid;gap:.5rem}.more button{display:flex;justify-content:space-between;gap:1rem;min-height:2.75rem;align-items:center;padding:.5rem .75rem;border:1px solid var(--rule2);border-radius:.625rem;background:var(--s1);text-align:left;font-size:.9375rem;line-height:1.3}
+.dock{position:fixed;z-index:3;inset:auto 0 0;background:var(--s1);border-top:1px solid var(--rule2);padding:.375rem .75rem calc(.5rem + env(safe-area-inset-bottom))}
+.dock>div{max-width:52rem;margin:auto}
+.track{position:relative;height:2rem;touch-action:none;cursor:pointer}.track::before,.track i{content:"";position:absolute;top:.9375rem;left:0;height:.1875rem;border-radius:.125rem;background:var(--rule2);width:100%}.track i{background:var(--acc);width:0}
+.track b{position:absolute;top:.4375rem;width:1.1875rem;height:1.1875rem;margin-left:-.59375rem;border-radius:50%;background:var(--s1);box-shadow:inset 0 0 0 1.5px var(--ink3);display:grid;place-items:center;font-size:.6875rem;font-weight:600;color:var(--ink2);pointer-events:none}.track b.past{background:var(--ink);color:var(--bg);box-shadow:none}
+.track u{position:absolute;top:.25rem;width:.25rem;height:1.5rem;margin-left:-.125rem;border-radius:.125rem;background:var(--acc)}
+.keys{display:grid;grid-template-columns:auto auto minmax(6.5rem,1fr) auto auto;gap:.375rem}.keys button{min-height:2.875rem;min-width:3.125rem;border:1px solid var(--rule2);border-radius:.625rem;background:var(--s1);font-size:.8125rem;font-weight:500;line-height:1.15;padding:0 .375rem}.keys .play{background:var(--acc);border-color:var(--acc);color:var(--on);font-size:1rem;font-weight:600}.keys button:disabled{opacity:.4}
+@media(min-width:60rem){main{padding-top:1.25rem}header{grid-template-columns:auto auto minmax(0,1fr);text-align:left}header>div{order:3}header button{padding:0 1rem}h1{font-size:1.5rem}.wrap{grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:1rem 1.75rem;grid-template-rows:auto 1fr}.card{grid-row:1/3;align-self:start}.now{min-height:11.5rem}.now h2{font-size:1.375rem}.dock>div{display:grid;max-width:80rem;grid-template-columns:minmax(0,1fr) 26rem;gap:1.5rem;align-items:center}}
+@media(prefers-reduced-motion:reduce){.now{transition:none}}
+</style></head><body><main>
+<header><button id="pt" aria-label="Trade before">←</button><div><h1 id="h"></h1><p id="hs"></p></div><button id="nt" aria-label="Next trade">→</button></header>
+<div class="wrap">
+<section class="now" id="now" aria-live="polite"></section>
+<section class="card"><div class="bar"><h3>NIFTY</h3><div class="seg" id="tf" role="group" aria-label="Candle size"><button data-v="1">1m</button><button data-v="3">3m</button><button data-v="5">5m</button><button data-v="15">15m</button></div><button class="tog" id="all" aria-label="Show the whole trade" aria-pressed="false">All</button></div><div id="panes"></div><p class="key" id="key"></p></section>
+<div class="side"><section><h2 class="t">The steps of this trade</h2><ol class="steps" id="steps"></ol></section>
+<section id="sumw"><h2 class="t">How the money added up</h2><table class="sum" id="sum"></table></section>
+<section><h2 class="t">Play another day</h2><div class="more" id="more"></div></section></div>
+</div></main>
+<div class="dock"><div><div class="track" id="track" role="slider" tabindex="0" aria-label="Time in the trade"></div><div class="keys"><button id="ps" aria-label="Step before">◀◀<br>step</button><button id="pc" aria-label="One candle back">◀<br>candle</button><button class="play" id="play">▶ Play</button><button id="nc" aria-label="One candle on">▶<br>candle</button><button id="sp" aria-label="Speed">1×<br>speed</button></div></div></div>
+<script>{
+const $=i=>document.getElementById(i),PR=document.body.appendChild(document.createElement('i')),css=k=>{PR.style.color=`var(${k})`;return getComputedStyle(PR).color};
+const NB='\u2060',inr=v=>(Math.round(v)<0?'−'+NB:Math.round(v)>0?'+'+NB:'')+'₹'+Math.round(Math.abs(v)).toLocaleString('en-IN'),col=v=>`<span class="n ${v<-.5?'dn':v>.5?'up':''}">${inr(v)}</span>`,px=v=>`<span class="n">₹${v.toFixed(2)}</span>`;
+const hm=m=>{const t=555+m;return String(t/60|0).padStart(2,'0')+':'+String(t%60).padStart(2,'0')},nm=k=>k==='CE'?'call':'put',Cap=s=>s[0].toUpperCase()+s.slice(1);
+const TARGET=3000,LOSS=2000,ARM=1500,KEEP=500,STOP=1.2,UNTIL=285;
+let D,T,ti=1,tf=5,clock=0,pan=0,whole=false,timer=null,speed=1,steps=[],lanes=[],cv={};
+const pl=(x,p)=>(x.in-p)*x.q,C=(i,j)=>T.b+T.c[i*4+j]/20;
+const pAt=(x,m)=>{let v=null;for(const q of x.p){if(q[0]>m)break;v=q[1]}return v};
+const costFrom=x=>{let c=1e9;for(const o of T.L)if(o!==x&&['leg_stop','at_cost'].includes(o.why)&&o.z>=x.a&&o.z<x.z)c=Math.min(c,o.z);return c};
+const stopAt=(x,m)=>m>=x.cost?x.in:x.in*STOP;
+function money(m){let b=0,o=0;for(const x of T.L){if(m>=x.z)b+=pl(x,x.out);else if(m>=x.a)o+=pl(x,pAt(x,m))}return{b,o,t:b+o}}
+const armed=m=>T.arm!==null&&m>=T.arm;
+function load(i){ti=i;T=D[i];stop();pan=0;
+ T.L.forEach(x=>x.cost=costFrom(x));T.end=T.c.length/4;T.t0=T.L[0].a;
+ T.arm=null;for(let m=T.t0;m<T.end;m++)if(money(m).t>=ARM){T.arm=m;break}
+ lanes=[...new Set(T.L.map(x=>x.n))].sort().map(n=>T.L.filter(x=>x.n===n));
+ build();$('panes').innerHTML=`<div class="pane"><canvas id="c0"></canvas></div>`+lanes.map((l,j)=>`<div class="pane" id="p${j+1}"><div class="ph"><h3 id="n${j+1}"></h3><span class="v" id="v${j+1}"></span><small id="s${j+1}"></small></div><canvas id="c${j+1}"></canvas></div>`).join('')+`<div class="pane" id="pm"><div class="ph"><h3>Your money</h3><span class="v" id="vm"></span><small id="sm"></small></div><canvas id="cm"></canvas></div>`;
+ document.querySelectorAll('canvas').forEach(c=>{drag(c)});
+ const dt=new Date(T.d+'T00:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});$('h').textContent=dt;$('hs').textContent=`Trade ${i+1} of ${D.length}, straddle version 5`;$('pt').disabled=!i;$('nt').disabled=i===D.length-1;
+ $('key').textContent=(T.thin?'On this day option prices were stored only every 5 minutes or less often, so the legs move in jumps. NIFTY candles are every minute. ':'')+'Money is before charges until the trade ends.';
+ $('steps').innerHTML=steps.map((s,k)=>`<li><button data-k="${k}"><span class="num">${k+1}</span><span class="n">${s.at}</span><b>${s.h}</b></button></li>`).join('');
+ $('sum').innerHTML=T.L.map(x=>`<tr><td>${Cap(nm(x.k))}${T.L.some(o=>o.n===x.n&&o!==x)?(x.r?', second time':', first time'):''}<small>Sold at ${px(x.in)}, closed at ${px(x.out)}</small></td><td>${col(pl(x,x.out))}</td></tr>`).join('')+`<tr><td>Charges</td><td>${col(-T.ch)}</td></tr><tr><td>Result</td><td>${col(T.net)}</td></tr>`;
+ track();go(T.t0)}
+function build(){const by=new Map,add=(m,o)=>{by.has(m)||by.set(m,[]);by.get(m).push(o)},a=T.L.filter(x=>!x.r);
+ add(T.t0,{t:hm(T.t0),h:`You sell ${a.map(x=>'the '+nm(x.k)).join(' and ')}`,b:`${a.map(x=>'the '+nm(x.k)+' at '+px(x.in)).join(', ').replace('the call','The call')}. You earn when these prices <b>fall</b>, and lose when they <b>rise</b>. Each leg has its own stop, 20% above its price.`,l:a.map(x=>x.n)});
+ for(const x of T.L){const n=nm(x.k),o=T.L.find(y=>y.n!==x.n&&y.a<=x.z&&y.z>x.z);
+  if(x.r)add(x.a,{t:hm(x.at),h:`You sell the ${n} again`,b:`Its price came back to ${px(T.L.find(y=>y.n===x.n&&!y.r).in)}, where you first sold it. This time you sell at ${px(x.in)}, with a new stop at ${px(x.in*STOP)}.`,l:[x.n]});
+  if(x.why==='leg_stop'){const lv=x.in*STOP;add(x.z,{t:hm(x.zt),h:`The ${n} hits its stop and closes`,b:`Sold at ${px(x.in)}, bought back at ${px(x.out)}: ${col(pl(x,x.out))}.${x.out>lv*1.02?` The price jumped past the stop, ${px(lv)}.`:''}${o&&x.z<=o.cost?` The ${nm(o.k)} stays, with its stop moved to your selling price, ${px(o.in)}.`:''}`,l:[x.n]})}
+  else if(x.why==='at_cost')add(x.z,{t:hm(x.zt),h:`The ${n} is back at your price and closes`,b:`What it had earned is gone. Sold at ${px(x.in)}, closed at ${px(x.out)}: ${col(pl(x,x.out))}.`,l:[x.n]})}
+ const e=T.L.filter(x=>!['leg_stop','at_cost'].includes(x.why));
+ if(e.length){const W={loss_inr:['The ₹2,000 loss limit closes all'],profit_inr:['The ₹3,000 profit limit closes all'],lock_inr:['The profit lock closes the trade'],time:['Closing time, what is open closes']}[T.e]||['The trade closes'],g=T.L.reduce((s,x)=>s+pl(x,x.out),0);
+  const pre={loss_inr:`All legs together stood at ${col(g)}. `,profit_inr:`All legs together stood at ${col(g)}. `,lock_inr:`The trade had been above ₹1,500, so the rule keeps ₹500. It fell to ${col(g)}. `}[T.e]||'';
+  add(e[0].z,{t:hm(e[0].zt),h:W[0],b:pre+e.map(x=>`The ${nm(x.k)} closes at ${px(x.out)}: ${col(pl(x,x.out))}.`).join(' '),l:e.map(x=>x.n)})}
+ steps=[...by].sort((p,q)=>p[0]-q[0]).map(([m,v])=>({m,at:v[0].t,h:v.length>1?v.map((y,k)=>k?y.h[0].toLowerCase()+y.h.slice(1):y.h).join(', then '):v[0].h,b:v.map(y=>y.b).join(' '),l:v.flatMap(y=>y.l)}))}
+const cur=()=>{let k=-1;steps.forEach((s,i)=>{if(s.m<=clock)k=i});return k};
+function live(){const o=T.L.filter(x=>clock>=x.a&&clock<x.z),d=Math.round(C(clock-1,3)-C(T.t0-1,3)),out=[];
+ const h=Math.abs(d)<3?'NIFTY is where it was when you sold':`NIFTY is ${Math.abs(d)} points ${d>0?'higher':'lower'} than when you sold`;
+ for(const x of o){const v=pl(x,pAt(x,clock));out.push(Math.abs(v)<20?`The ${nm(x.k)} is close to your selling price.`:`The ${nm(x.k)} costs ${v<0?'more':'less'} than you sold it for: ${col(v)}.`)}
+ const near=o.map(x=>({x,g:stopAt(x,clock)-pAt(x,clock)})).sort((a,b)=>a.g/a.x.in-b.g/b.x.in)[0],w=waiting(clock);
+ let nx=near?`<b>Next:</b> the ${nm(near.x.k)} closes if it rises ₹${near.g.toFixed(0)} more, to ${px(stopAt(near.x,clock))}.`:'';
+ if(w)nx+=` ${nx?'':'<b>Next:</b> '}The ${nm(w.k)} is sold again if it comes back to ${px(w.in)}.`;
+ return{h,b:out.join(' '),nx}}
+const waiting=m=>m>=T.end?null:T.L.find(x=>!x.r&&x.why==='leg_stop'&&m>=x.z&&m<=UNTIL&&!T.L.some(y=>y.n===x.n&&y.r&&m>=y.a));
+function go(m){clock=Math.max(T.t0,Math.min(T.end,m));pan=0;paint()}
+function paint(){const k=cur(),s=steps[k],on=clock-s.m<(s.m===clock?1:timer?Math.max(2,tf):1),end=clock>=T.end,n=$('now');n.classList.toggle('hit',on);
+ let html;if(on)html=`<h2><span class="num">${k+1}</span><span>${s.at} ${s.h}</span></h2><p>${s.b}</p>${end?`<p><b>The trade is over: ${col(T.net)} after charges.</b></p>`:''}`;else{const v=live();html=`<h2><span>${hm(clock)} ${v.h}</span></h2><p>${v.b}</p><p>${v.nx}</p>`}
+ if(n.dataset.h!==html){n.innerHTML=html;n.dataset.h=html}
+ lanes.forEach((l,j)=>{const x=l.filter(y=>clock>=y.a).pop(),i=j+1,o=clock<x.z,p=o?pAt(x,clock):x.out,tot=l.reduce((a,y)=>a+(clock>=y.z?pl(y,y.out):clock>=y.a?pl(y,pAt(y,clock)):0),0),w=waiting(clock);
+  $('n'+i).textContent=Cap(nm(x.k))+(x.r?', sold twice':'');$('v'+i).innerHTML=col(tot);
+  $('s'+i).innerHTML=o?`Sold ${px(x.in)}, now ${px(p)}, stop ${px(stopAt(x,clock))}`:w===x?`Closed. Sold again if it returns to ${px(x.in)}`:`Closed at ${px(x.out)}${end?'':', finished for today'}`;
+  $('p'+i).classList.toggle('flash',on&&s.l.includes(x.n))});
+ const q=money(clock);$('vm').innerHTML=col(end?T.net:q.t);$('sm').innerHTML=end?`${col(q.t)} from the legs, ${col(-T.ch)} charges.`:`Closed legs ${col(q.b)}, open legs ${col(q.o)}.`;
+ $('steps').querySelectorAll('button').forEach((b,i)=>{b.classList.toggle('later',i>k);i===k?b.setAttribute('aria-current','step'):b.removeAttribute('aria-current')});
+ $('sumw').hidden=!end;
+ $('play').textContent=timer?'❚❚ Pause':end?'↻ Again':on&&k?'▶ Go on':'▶ Play';$('ps').disabled=clock<=T.t0;$('pc').disabled=clock<=T.t0;$('nc').disabled=end;
+ const f=(clock-T.t0)/(T.end-T.t0)*100,tr=$('track');tr.querySelector('i').style.width=f+'%';tr.querySelector('u').style.left=f+'%';tr.querySelectorAll('b').forEach(b=>b.classList.toggle('past',+b.dataset.m<=clock));tr.setAttribute('aria-valuetext',hm(clock));
+ draw()}
+function track(){const w=$('track').clientWidth||340;let last=-99;$('track').innerHTML='<i></i>'+steps.map((s,k)=>{let p=(s.m-T.t0)/(T.end-T.t0)*w;p=Math.max(p,last+20);last=p;return[p,s.m,k+1]}).map((a,i,all)=>{const over=Math.max(0,a[0]+(all.length-1-i)*20-w);return`<b data-m="${a[1]}" style="left:${(a[0]-over)/w*100}%">${a[2]}</b>`}).join('')+'<u></u>'}
+const G=58;
+function view(W){const w=W-G,n0=w<420?18:w/22,last=clock/tf;if(whole){const a=Math.max(0,T.t0/tf-1),b=T.end/tf+1;return{a,k:w/Math.max(b-a,n0/2)}}
+ const k=w/n0;let a=Math.max(0,last+1.5-n0);a=Math.max(0,a-pan/k);return{a,k}}
+function setup(id,h){const c=$(id),W=c.clientWidth,r=devicePixelRatio||1;if(c.width!==Math.round(W*r)||c.height!==Math.round(h*r)){c.width=Math.round(W*r);c.height=Math.round(h*r);c.style.height=h+'px'}const g=c.getContext('2d');g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,W,h);g.font='500 11px Geist,sans-serif';g.textBaseline='middle';return[g,W]}
+function tags(g,W,H,list){list.sort((a,b)=>a.y-b.y);let p=2;for(const t of list){t.y=Math.max(9,Math.min(H-9,t.y));t.y=Math.max(t.y,p+7);p=t.y+7}let o=p+2-H;if(o>0)for(let i=list.length-1;i>=0;i--){const mx=i<list.length-1?list[i+1].y-14:H-8;list[i].y=Math.min(list[i].y,mx)}for(const t of list){if(t.fill){g.fillStyle=t.c;g.beginPath();g.roundRect(W-G+3,t.y-8,G-4,16,3);g.fill();g.fillStyle=css('--bg')}else g.fillStyle=t.c;g.fillText(t.t,W-G+7,t.y+.5)}}
+function vline(g,V,H,k){for(const s of steps){if(s.m>clock)break;const x=(s.m-(s===steps[0]?0:.5))/tf-V.a;g.strokeStyle=css('--rule2');g.setLineDash([]);g.lineWidth=1;g.beginPath();g.moveTo(x*V.k,0);g.lineTo(x*V.k,H);g.stroke()}}
+function draw(){const wide=innerWidth>=960,many=lanes.length>2;let[g,W]=setup('c0',wide?220:Math.max(100,Math.min(170,innerHeight-696)));const V=view(W),H=wide?220:Math.max(100,Math.min(170,innerHeight-696)),pw=W-G,ink=css('--ink'),up=css('--go'),dn=css('--stop'),i2=css('--ink2'),i3=css('--ink3');
+ const bars=[];for(let b=Math.max(0,Math.floor(V.a));b*tf<clock&&(b-V.a)*V.k<pw;b++){const s=b*tf,e=Math.min(clock,s+tf);let h=-1e9,l=1e9;for(let m=s;m<e;m++){h=Math.max(h,C(m,1));l=Math.min(l,C(m,2))}bars.push([b,C(s,0),h,l,C(e-1,3)])}
+ if(bars.length){let lo=Math.min(...bars.map(b=>b[3])),hi=Math.max(...bars.map(b=>b[2]));const pad=Math.max(4,(hi-lo)*.06);lo-=pad;hi+=pad;const Y=p=>20+(hi-p)/(hi-lo)*(H-26);
+  g.save();g.beginPath();g.rect(0,0,pw,H);g.clip();vline(g,V,H);
+  const K=T.L[0].s;if(K>lo&&K<hi){g.strokeStyle=i3;g.setLineDash([4,4]);g.beginPath();g.moveTo(0,Y(K));g.lineTo(pw,Y(K));g.stroke();g.setLineDash([])}
+  for(const[b,o,h,l,c]of bars){const x=(b+.5-V.a)*V.k,w=Math.max(1.5,Math.min(16,V.k*.66));g.fillStyle=g.strokeStyle=c>=o?up:dn;g.lineWidth=Math.max(1,Math.min(1.5,w/4));g.beginPath();g.moveTo(x,Y(h));g.lineTo(x,Y(l));g.stroke();g.fillRect(x-w/2,Math.min(Y(o),Y(c)),w,Math.max(1.5,Math.abs(Y(o)-Y(c))))}
+  let lx=-99;steps.forEach((s,k)=>{if(s.m>clock)return;let x=((s.m-(k?.5:0))/tf-V.a)*V.k;x=Math.max(x,lx+18);lx=x;g.fillStyle=ink;g.beginPath();g.arc(x,9,8,0,7);g.fill();g.fillStyle=css('--bg');g.textAlign='center';g.font='600 11px Geist,sans-serif';g.fillText(k+1,x,9.5);g.textAlign='left';g.font='500 11px Geist,sans-serif'});g.restore();
+  const c=bars[bars.length-1][4],tg=[{y:Y(c),t:c.toFixed(0),c:ink,fill:1}];if(K>lo&&K<hi)tg.push({y:Y(K),t:''+K,c:i2});tags(g,W,H,tg)}
+ lanes.forEach((l,j)=>{const H=wide?(many?44:78):(many?32:46);[g,W]=setup('c'+(j+1),H);let lo=1e9,hi=-1e9;for(const x of l){for(const q of x.p){lo=Math.min(lo,q[1]);hi=Math.max(hi,q[1])}hi=Math.max(hi,x.in*STOP)}for(const q of l[0].w||[])hi=Math.max(hi,q[1]);const pd=(hi-lo)*.08;lo-=pd;hi+=pd;const Y=p=>4+(hi-p)/(hi-lo)*(H-8),X=m=>(m/tf-V.a)*V.k,tg=[];
+  g.save();g.beginPath();g.rect(0,0,pw,H);g.clip();vline(g,V,H);
+  const w=waiting(clock),f=l[0],re=l[1];
+  if(f.why==='leg_stop'&&clock>=f.z){const e=Math.min(clock,re?re.a:UNTIL);g.strokeStyle=i3;g.setLineDash([2,4]);g.lineWidth=1.25;g.beginPath();g.moveTo(X(f.z),Y(f.in));g.lineTo(X(e),Y(f.in));g.stroke();if(f.w){g.beginPath();g.setLineDash([]);g.globalAlpha=.55;let pv=f.out;g.moveTo(X(f.z),Y(pv));for(const q of f.w){if(q[0]>e)break;g.lineTo(X(q[0]),Y(pv));g.lineTo(X(q[0]),Y(q[1]));pv=q[1]}g.lineTo(X(e),Y(pv));g.stroke();g.globalAlpha=1}g.setLineDash([])}
+  for(const x of l){if(clock<x.a)continue;const e=Math.min(clock,x.z),pts=[[X(x.a),Y(x.in)]];let pv=x.in;for(const q of x.p){if(q[0]>e)break;pts.push([X(q[0]),T.thin?Y(pv):Y(q[1])]);pts.push([X(q[0]),Y(q[1])]);pv=q[1]}pts.push([X(e),pts[pts.length-1][1]]);
+   for(const[c,a,b]of[[up,Y(x.in),H],[dn,0,Y(x.in)]]){g.save();g.beginPath();g.rect(0,a,pw,b-a);g.clip();g.globalAlpha=.28;g.fillStyle=c;g.beginPath();g.moveTo(pts[0][0],Y(x.in));pts.forEach(q=>g.lineTo(...q));g.lineTo(X(e),Y(x.in));g.fill();g.restore()}
+   g.lineWidth=1;g.strokeStyle=i2;g.beginPath();g.moveTo(X(x.a),Y(x.in));g.lineTo(X(e),Y(x.in));g.stroke();
+   g.strokeStyle=dn;g.lineWidth=1.5;g.setLineDash([5,3]);const cs=Math.min(e,x.cost);g.beginPath();g.moveTo(X(x.a),Y(x.in*STOP));g.lineTo(X(cs),Y(x.in*STOP));if(e>=x.cost){g.lineTo(X(cs),Y(x.in));g.lineTo(X(e),Y(x.in))}g.stroke();g.setLineDash([]);
+   g.strokeStyle=ink;g.lineWidth=2;g.lineJoin='round';g.beginPath();pts.forEach((q,i)=>i?g.lineTo(...q):g.moveTo(...q));g.stroke();
+   if(clock>=x.z){const cx=X(x.z),cy=Y(x.out);g.lineWidth=2.5;g.strokeStyle=pl(x,x.out)<0?dn:up;g.beginPath();g.moveTo(cx-4,cy-4);g.lineTo(cx+4,cy+4);g.moveTo(cx+4,cy-4);g.lineTo(cx-4,cy+4);g.stroke()}
+   else{g.fillStyle=ink;g.beginPath();g.arc(X(e),Y(pv),3.5,0,7);g.fill();tg.push({y:Y(pv),t:pv.toFixed(1),c:pv<x.in?up:pv>x.in?dn:ink,fill:1});clock>=x.cost?tg.push({y:Y(x.in),t:'stop',c:dn}):tg.push({y:Y(x.in),t:'sold',c:i2},{y:Y(x.in*STOP),t:'stop',c:dn})}}
+  g.restore();if(w===f)tg.push({y:Y(f.in),t:'sell again',c:i2});tags(g,W,H,tg)});
+ {const H=wide?78:46;[g,W]=setup('cm',H);const ser=[];for(let m=T.t0;m<=clock;m++)ser.push([m,money(m).t]);const vals=ser.map(s=>s[1]),lo=Math.min(-2300,...vals)-100,hi=Math.max(3200,...vals)+100,Y=v=>3+(hi-v)/(hi-lo)*(H-6),X=m=>(m/tf-V.a)*V.k;
+  g.save();g.beginPath();g.rect(0,0,pw,H);g.clip();vline(g,V,H);const base=(v,c,d)=>{g.strokeStyle=c;g.setLineDash(d);g.lineWidth=1.25;g.beginPath();g.moveTo(0,Y(v));g.lineTo(pw,Y(v));g.stroke();g.setLineDash([])};base(0,i3,[]);base(TARGET,up,[5,3]);base(-LOSS,dn,[5,3]);
+  if(armed(clock)){g.strokeStyle=up;g.setLineDash([2,3]);g.beginPath();g.moveTo(X(T.arm),Y(KEEP));g.lineTo(pw,Y(KEEP));g.stroke();g.setLineDash([])}
+  for(const[c,a,b]of[[up,0,Y(0)],[dn,Y(0),H]]){g.save();g.beginPath();g.rect(0,a,pw,b-a);g.clip();g.fillStyle=c;g.globalAlpha=.28;g.beginPath();g.moveTo(X(T.t0),Y(0));ser.forEach(s=>g.lineTo(X(s[0]),Y(s[1])));g.lineTo(X(clock),Y(0));g.fill();g.restore()}
+  g.strokeStyle=ink;g.lineWidth=2;g.beginPath();ser.forEach((s,i)=>i?g.lineTo(X(s[0]),Y(s[1])):g.moveTo(X(s[0]),Y(s[1])));g.stroke();g.fillStyle=ink;const v=vals[vals.length-1];g.beginPath();g.arc(X(clock),Y(v),3.5,0,7);g.fill();g.restore();
+  const tg=[{y:Y(TARGET),t:'+3,000',c:up},{y:Y(-LOSS),t:'−2,000',c:dn}];tg.push(armed(clock)?{y:Y(KEEP),t:'keep 500',c:up}:{y:Y(0),t:'0',c:i2});tags(g,W,H,tg)}}
+function stop(){clearTimeout(timer);timer=null}
+function play(){if(timer){stop();paint();return}if(clock>=T.end)clock=T.t0;pan=0;const run=()=>{const was=clock;clock++;const hit=steps.find(s=>s.m===clock);if(hit||clock>=T.end){stop();paint();return}timer=setTimeout(run,1000/tf/speed);paint()};timer=setTimeout(run,60);paint()}
+const nextC=d=>{stop();if(d>0){let m=(Math.floor(clock/tf)+1)*tf;const h=steps.find(s=>s.m>clock&&s.m<=m);go(h?h.m:m)}else{let m=(Math.ceil(clock/tf)-1)*tf;go(m)}};
+$('play').onclick=play;$('nc').onclick=()=>nextC(1);$('pc').onclick=()=>nextC(-1);$('ps').onclick=()=>{stop();const s=steps.filter(s=>s.m<clock).pop();go(s?s.m:T.t0)};
+$('sp').onclick=()=>{speed={1:2,2:4,4:.5,.5:1}[speed];$('sp').innerHTML=(speed===.5?'½':speed)+'×<br>speed'};
+$('tf').onclick=e=>{const b=e.target.closest('button');if(!b)return;tf=+b.dataset.v;pan=0;tfs();paint()};const tfs=()=>$('tf').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===tf));tfs();
+$('all').onclick=()=>{whole=!whole;$('all').setAttribute('aria-pressed',whole);paint()};
+$('steps').onclick=e=>{const b=e.target.closest('button');if(b){stop();go(steps[b.dataset.k].m);if(innerWidth<960)scrollTo({top:0,behavior:'smooth'})}};
+$('pt').onclick=()=>load(ti-1);$('nt').onclick=()=>load(ti+1);
+function drag(c){let x0=null,p0=0,mv=0;c.onpointerdown=e=>{x0=e.clientX;p0=pan;mv=0;c.setPointerCapture(e.pointerId)};c.onpointermove=e=>{if(x0===null||whole)return;const d=e.clientX-x0;if(Math.abs(d)>4)mv=1;if(mv){pan=Math.max(0,p0+d);draw()}};c.onpointerup=e=>{if(x0!==null&&!mv){const r=c.getBoundingClientRect(),V=view(r.width),m=Math.ceil(((e.clientX-r.left)/V.k+V.a))*tf;if(e.clientX-r.left<r.width-G){stop();go(Math.min(m,clock>m?m:clock))}}x0=null};c.onpointercancel=()=>x0=null}
+{const t=$('track');let on=0;const at=e=>{const r=t.getBoundingClientRect(),m=Math.round(T.t0+(e.clientX-r.left)/r.width*(T.end-T.t0)),s=[...t.querySelectorAll('b')].find(b=>Math.abs(b.getBoundingClientRect().left+9.5-e.clientX)<11);stop();go(s?+s.dataset.m:m)};t.onpointerdown=e=>{on=1;t.setPointerCapture(e.pointerId);at(e)};t.onpointermove=e=>on&&at(e);t.onpointerup=t.onpointercancel=()=>on=0}
+addEventListener('keydown',e=>{if(e.target.closest('button')&&e.key===' ')return;if(e.key==='ArrowRight'){nextC(1);e.preventDefault()}if(e.key==='ArrowLeft'){nextC(-1);e.preventDefault()}if(e.key===' '){play();e.preventDefault()}});
+new ResizeObserver(()=>{if(T){track();paint()}}).observe(document.body);new MutationObserver(()=>T&&draw()).observe(document.documentElement,{attributes:true});matchMedia('(prefers-color-scheme:dark)').onchange=()=>T&&draw();
+fetch('data.json').then(r=>r.json()).then(j=>{D=j;const M=[['2026-08-17','The put is stopped, sold again and earns'],['2026-10-15','The profit limit is reached'],['2026-09-25','A jump past the stop'],['2026-07-17','Both legs lose what they had earned']];
+$('more').innerHTML=M.map(([d,t])=>{const i=D.findIndex(x=>x.d===d);return`<button data-i="${i}"><span>${t}</span>${col(D[i].net)}</button>`}).join('');$('more').onclick=e=>{const b=e.target.closest('button');if(b){load(+b.dataset.i);scrollTo({top:0,behavior:'smooth'})}};const q=new URLSearchParams(location.search).get('d');load(Math.max(0,D.findIndex(x=>x.d===(q||'2026-06-18'))));document.fonts.ready.then(paint);window.dbg={D,load,go,get c(){return clock},get T(){return T},get s(){return steps},tf:v=>{tf=v;tfs();paint()}}});
+}</script></body></html>
