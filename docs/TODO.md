@@ -1645,3 +1645,8 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Checked: 281 Sentinel tests, PHP 17, the page at 390. A full day of seconds is evaluated in 0.34 s, at most a twentieth of one core.
   - [ ] First market day: Fyers sends bid, ask and last price of the option legs; then both results on the first card.
 
+- 2026-12-27 (T40 deploy thread) 387db5b8 deployed (leg-watch: open paper legs checked every second on live prices; paper only, no order).
+  - Pull, build, view:clear, config:cache. Restarted tradegenome-fyers-ticks and alerts; enabled and started sentinel@leg-watch (0.2 % CPU, 39 MB).
+  - The ticks job came back: "connected, subscribed NSE:NIFTY50-INDEX".
+  - Test: SET md:want ["NSE:NIFTY26DEC25300CE"] EX 60 gave "legs subscribed NSE:NIFTY26DEC25300CE" and md:quote = {"p":94.3,"b":93.45,"a":94.3}.
+  - Unchanged: the RSI 52/32 position; v69 nifty on paper with irpaper error null; draft 70 opens. No errors.
