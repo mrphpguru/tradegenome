@@ -1690,3 +1690,9 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - v74, v64 and v33 trades are unchanged on the new code.
   - Long Story timings: story_s 12.9 / 18.3 / 31.9 s for v74. py-spy on the builder was refused (ptrace_scope 1), so there is no profile.
 - [x] 2026-12-27 23:55 IST (rule drafts thread) A long option Story spent most of its time working out the same charges again and again (one trade: 16,000 prices); each order is now worked out once per trade (`position._charges` seen). Same results.
+- 2026-12-27 (T40 deploy thread) Natgas Monday opens checked (Aug 265P, Sep 275P, Oct 315P): the gaps followed real moves in the future (−7, −3.4, −11).
+  - 09:00 first quotes can be ₹17–29 wide, so use 09:01 or later.
+  - On a front-future expiry day, future_ref points at the expiring month (25 Sep).
+- 2026-12-27 (T40 deploy thread) 7f81827d deployed (long option Stories: each order's charges worked out once). Restarted public-lab and builder.
+  - An 8-day v73 Story built in 1.6 s (story_s 0.94).
+  - v74, v73 and v64 trades are unchanged.
