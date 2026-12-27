@@ -239,6 +239,20 @@ def _level(lg: dict, base: float, x: dict, up: bool) -> float:
     return base + sg * float(x["value"]) / (lg["qty"] if x["unit"] == "inr" else 1)
 
 
+def _stop_now(lg: dict) -> float | None:
+    """The price this open leg would be stopped at now: its stop, its trailing stop once it locks in a profit, its own fill
+    once moved to cost, whichever comes first. For the Story only: _leg_hit decides."""
+    r, buy = lg.get("rule") or {}, lg["side"] == "buy"
+    at = [_level(lg, lg["entry"], r["stop"], not buy)] if r.get("stop") else []
+    if r.get("trail"):
+        line = _level(lg, lg.get("best", lg["entry"]), r["trail"], not buy)
+        if line >= lg["entry"] if buy else line <= lg["entry"]:
+            at.append(line)
+    if lg.get("to_cost"):
+        at.append(lg["entry"])
+    return round(max(at) if buy else min(at), 2) if at else None
+
+
 def _leg_hit(lg: dict, px: float, m: int) -> str | None:
     """What closes a leg on its own at this price (catalog.leg_rule): its stop, the trailing stop (from the moment it
     would lock in a profit), back at its fill once moved to cost, its target, its closing time. A sold leg loses when
@@ -305,7 +319,8 @@ def _run(position: dict, trade: dict, src, broker: str | None = None, lot: int |
     is one more entry in `legs` with the same n and again = 1, 2 …; the whole-trade limits count every one.
 
     path: also return "path", one row per stored price checked: {ms, gross_inr, net_inr (as if every open leg closed
-    then, after charges), px {leg n: close price}} (the Story's money line, owner 21 Dec 2026)."""
+    then, after charges), px {leg n: close price}, stop {leg n: where it would be stopped}, idle {leg n: the price a
+    stopped leg waiting for its first price would enter again at}} (the Story, owner 21 and 27 Dec 2026)."""
     und = catalog.underlying(position.get("underlying") or "") or {}
     uid = und.get("id", "default")
     sg = 1 if trade.get("side") == "long" else -1
@@ -346,6 +361,15 @@ def _run(position: dict, trade: dict, src, broker: str | None = None, lot: int |
         return (used.get((lg["n"], history.ist_day(m)), 0) < a["times"] and datetime.fromtimestamp(m / 1000, history.IST).strftime("%H:%M") <= a["until"]
                 and not (lg.get("out_ms") and m >= lg["out_ms"]))
 
+    def idle_price(lg: dict, m: int) -> float | None:
+        if lg["rule"]["again"]["how"] != "first_price":
+            return None
+        snap = src.snapshot(m, date.fromisoformat(lg["expiry"]))
+        if snap is None:
+            return None
+        px = snap.future if lg["kind"] == "FUT" else pricing.test_fill((snap.chain.get(lg["strike"]) or {}).get(lg["kind"]), lg["side"] == "sell", uid)[0]
+        return None if px is None else round(px, 2)
+
     def enter_again(lg: dict, m: int) -> dict | None:
         """The stopped leg opened again at m by its rule, or None: not yet, or no price."""
         a, n, sell = lg["rule"]["again"], lg["n"], lg["side"] == "sell"
@@ -377,7 +401,7 @@ def _run(position: dict, trade: dict, src, broker: str | None = None, lot: int |
         v0 = [_quote_close(lg, t_in, src, uid) for lg in legs]
         if all(v[0] is not None for v in v0):
             g0 = sum(_pnl(lg, v[0]) for lg, v in zip(legs, v0))
-            trail.append({"ms": t_in, "gross_inr": round(g0, 2), "px": {lg["n"]: round(v[0], 2) for lg, v in zip(legs, v0)},
+            trail.append({"ms": t_in, "gross_inr": round(g0, 2), "px": {lg["n"]: round(v[0], 2) for lg, v in zip(legs, v0)}, "stop": {lg["n"]: _stop_now(lg) for lg in legs},
                           "net_inr": round(g0 - sum(_charges({**lg, "exit": v[0], "parts": None}, und, broker) for lg, v in zip(legs, v0)), 2)})
     for m in moments:
         live = [i for i, lg in enumerate(legs) if lg["open_qty"]]
@@ -414,6 +438,7 @@ def _run(position: dict, trade: dict, src, broker: str | None = None, lot: int |
         pnl = done_gross + sum(_pnl(legs[i], vals[i][0], legs[i]["open_qty"]) for i in live)
         if path:
             trail.append({"ms": m, "gross_inr": round(pnl, 2), "px": {legs[i]["n"]: round(vals[i][0], 2) for i in live},
+                          "stop": {legs[i]["n"]: _stop_now(legs[i]) for i in live}, "idle": {n: v for n, lg in waiting.items() if may_enter(lg, m) and (v := idle_price(lg, m)) is not None},
                           "net_inr": round(pnl - sum(_charges({**legs[i], "parts": legs[i]["parts"] + ([{"px": vals[i][0], "qty": legs[i]["open_qty"]}] if i in live else [])}, und, broker)
                                                      for i in range(len(legs))), 2)})
         seen, m_prev = m, seen

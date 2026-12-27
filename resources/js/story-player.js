@@ -1,0 +1,294 @@
+// The builder's Story page played by hand (mockup 131, owner 27 Dec 2026: "how legs are moving, how profit and loss
+// happening, how legs are getting closed and how re-entry … play candle by candle in different timeframes"). lab-story.js
+// owns the chart, the candles and the clock's drawing; this file moves the clock (a candle, a step, Play) and, for an
+// option trade, draws every leg and the money under the candles on the same clock. All of it comes from the story's
+// `play` block (Sentinel strategies/legs_play.py): nothing about the market or the rule is worked out here.
+const el = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const IST = 19800000, LABELS = 58;
+const inr = (v) => (Math.round(v) < 0 ? '−' : Math.round(v) > 0 ? '+' : '') + '₹' + Math.round(Math.abs(v)).toLocaleString('en-IN');
+const px = (v) => '₹' + (+v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const col = (v) => `<span class="n ${v < -0.5 ? 'dn' : v > 0.5 ? 'up' : ''}">${inr(v)}</span>`;
+const money = (text) => esc(text).replace(/([−+])₹[\d,]+/g, (m, s) => `<span class="n ${s === '−' ? 'dn' : 'up'}">${m}</span>`);
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
+const clockWords = (ms, day) => { const d = new Date(ms + IST); return `${day ? `${d.getUTCDate()} ${d.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' })} ` : ''}${d.toISOString().slice(11, 16)}`; };
+const last = (rows, ms) => { let v = null; for (const r of rows) { if (r[0] > ms) break; v = r; } return v; };
+
+export const player = {
+    x: null, // the open story: { story, play, host, steps, i, a, z, days, rows }
+
+    open(page, story, host) {
+        this.stop();
+        const { m1 } = host, play = story.play || null;
+        const at = (ms) => { let lo = 1, hi = m1.length; while (lo < hi) { const k = (lo + hi) >> 1; m1[k - 1].ct * 1000 >= ms ? (hi = k) : (lo = k + 1); } return lo; };
+        const steps = (play ? play.steps : (story.steps || []).filter((s) => s.n).map((s) => ({ n: s.n, ms: s.at || s.ms, when: s.when, title: s.step, text: s.now || s.text, legs: [] })))
+            .map((s) => ({ ...s, i: at(s.ms) }));
+        const a = steps.length ? steps[0].i : 1, z = Math.max(a, play ? at(play.to_ms || play.last_ms) : steps.length ? steps[steps.length - 1].i : m1.length);
+        const days = new Set(m1.slice(a - 1, z).map((b) => Math.floor((b.t * 1000 + IST) / 86400000))).size > 1;
+        const rows = play ? [...new Set(play.legs.map((l) => l.n))].sort((p, q) => p - q).map((n) => play.legs.filter((l) => l.n === n)) : [];
+        this.x = { story, play, host, steps, a, z, i: a, days, rows, whole: false, speed: 1 };
+        page.dataset.legs = play ? '1' : '';
+        if (play) el('play-key').textContent = (play.gap_min >= 2 ? `Option prices on this day were stored about every ${play.gap_min} minutes, so the legs move in jumps. ${play.index} candles are every minute. ` : '') + (play.net == null ? 'This trade is still open. Money is before charges.' : 'Money is before charges until the trade ends.');
+        el('play-more').open = !play;
+        host.chart.applyOptions({ handleScroll: { vertTouchDrag: false }, rightPriceScale: { minimumWidth: LABELS } });
+        this.build();
+        if (!page.dataset.on) { page.dataset.on = '1'; this.wire(page); }
+        this.go(a);
+    },
+
+    build() {
+        const { play, rows, steps } = this.x, many = rows.length > 2;
+        el('play-rows').innerHTML = !play ? '' : rows.map((l, j) => `<div class="tg-play-row" data-row="${l[0].n}"><div class="tg-play-ph"><h3 id="pr${j}n"></h3><span class="v" id="pr${j}v"></span><small id="pr${j}s"></small></div><canvas id="pr${j}c" class="${many ? 'sm' : ''}" aria-hidden="true"></canvas></div>`).join('')
+            + '<div class="tg-play-row"><div class="tg-play-ph"><h3>Your money</h3><span class="v" id="prmv"></span><small id="prms"></small></div><canvas id="prmc" aria-hidden="true"></canvas></div>';
+        el('play-steps').innerHTML = steps.map((s, k) => `<li><button type="button" data-k="${k}"><span class="num">${s.n}</span><span class="n">${esc(s.when || clockWords(s.ms, this.x.days))}</span><b>${esc(s.title)}</b></button></li>`).join('');
+        if (play && play.net != null) {
+            el('play-sum').innerHTML = play.legs.map((l) => { const more = play.legs.some((o) => o.n === l.n && o !== l); return `<tr><td>${esc(cap(l.name))}${more ? `, ${['first', 'second', 'third'][l.again] || `${l.again + 1}th`} time` : ''}<small>${l.side === 'sell' ? 'Sold' : 'Bought'} at ${px(l.entry)}, closed at ${px(l.exit)}</small></td><td>${col(this.booked(l, Infinity))}</td></tr>`; }).join('')
+                + `<tr><td>Charges</td><td>${col(-play.charges)}</td></tr><tr><td>Result</td><td>${col(play.net)}</td></tr>`;
+        }
+        this.track();
+    },
+
+    // ---- the clock: i = how many 1 minute candles have closed -----------------------------------------------------------
+    now() { return this.x.host.m1[this.x.i - 1].ct * 1000; },
+    go(i, keep = false) {
+        const { x } = this;
+        x.i = Math.max(x.a, Math.min(x.z, i));
+        x.host.S.asOf = x.host.m1[x.i - 1].ct;
+        x.host.render();
+        if (!keep) this.zoom();
+        this.paint();
+    },
+    zoom() {
+        const { x } = this;
+        if (!x) return;
+        const { host } = x, ts = host.chart.timeScale(), n = host.S.drawn.length;
+        if (!n) return;
+        if (x.whole) {
+            const all = host.bars(host.S.tf, host.m1[x.z - 1].ct).length, i0 = host.bars(host.S.tf, host.m1[x.a - 1].ct).length;
+            ts.setVisibleLogicalRange({ from: i0 - 2, to: Math.max(all + 0.5, i0 + 8) });
+        } else {
+            const big = Math.max(10, ts.width() / (ts.width() < 500 ? 18 : 22)), to = Math.max(n + 1, big - 0.5); // big candles (rule 19 Nov 2026)
+            ts.setVisibleLogicalRange({ from: to - big, to });
+        }
+    },
+    candle(d) {
+        const { x } = this, { m1, bucket, S } = x.host, b = (k) => bucket(m1[k].t, S.tf);
+        this.stop();
+        let i = x.i;
+        if (d > 0) {
+            if (i >= x.z) return;
+            const k = b(i);
+            while (i < x.z && b(i) === k) i++;
+            const s = x.steps.find((q) => q.i > x.i && q.i <= i); // a step inside the candle is never jumped over
+            if (s) i = s.i;
+        } else { i--; while (i > x.a && b(i - 1) === b(i)) i--; }
+        this.go(i);
+    },
+    step(d) {
+        const { x } = this;
+        this.stop();
+        const s = d > 0 ? x.steps.find((q) => q.i > x.i) : x.steps.filter((q) => q.i < x.i).pop();
+        this.go(s ? s.i : d > 0 ? x.z : x.a);
+    },
+    stop() {
+        const S = this.x && this.x.host.S;
+        if (S && S.timer) { cancelAnimationFrame(S.timer); S.timer = null; }
+    },
+    play() {
+        const { x } = this, { S, m1, sec, tick } = x.host;
+        if (S.timer) { this.stop(); this.paint(); return; }
+        if (x.i >= x.z) this.go(x.a);
+        else this.zoom();
+        let t0 = performance.now(), carry = 0;
+        const run = (t) => {
+            if (!S.timer || this.x !== x) return;
+            carry += (t - t0) / 1000 * (sec(S.tf) / 60) * x.speed; // one candle of the chosen size a second
+            t0 = t;
+            let n = Math.floor(carry);
+            carry -= n;
+            const next = x.steps.find((s) => s.i > x.i), stop = Math.min(next ? next.i : x.z, x.z);
+            n = Math.min(n, stop - x.i);
+            if (n > 0) {
+                x.i += n;
+                S.asOf = m1[x.i - 1].ct;
+                const done = x.i >= stop; // Play waits at every step of the rule until Go on
+                if (done) this.stop();
+                tick();
+                this.paint();
+                if (done) return;
+            }
+            S.timer = requestAnimationFrame(run);
+        };
+        S.timer = requestAnimationFrame(run);
+        this.paint();
+    },
+
+    // ---- the legs at a moment -------------------------------------------------------------------------------------------
+    gain: (l, price, qty) => (l.entry - price) * qty * (l.side === 'sell' ? 1 : -1),
+    booked(l, ms) { return l.parts.filter((p) => p[0] <= ms).reduce((s, p) => s + this.gain(l, p[1], p[2]), 0); },
+    openNow(l, ms) { return ms >= l.from_ms && (l.to_ms == null || ms < l.to_ms); },
+    floating(l, ms) { return this.openNow(l, ms) ? this.gain(l, last(l.px, ms)[1], l.qty - l.parts.filter((p) => p[0] <= ms).reduce((s, p) => s + p[2], 0)) : 0; },
+    total(ms) { const L = this.x.play.legs, b = L.reduce((s, l) => s + this.booked(l, ms), 0), o = L.reduce((s, l) => s + this.floating(l, ms), 0); return { b, o, t: b + o }; },
+    stopOf(l, ms) { const s = last(l.stop, ms); return s ? s[1] : null; },
+    waiting(l, ms) { return l.wait && l.to_ms != null && ms >= l.to_ms && ms < l.wait.to_ms; },
+
+    words(ms) { // between two steps: what is happening now, and what would come next
+        const { play, host, a, i } = this.x, m1 = host.m1, d = Math.round(m1[i - 1].c - m1[Math.max(0, this.x.steps.find((s) => s.ms === play.from_ms).i - 1)].c), open = play.legs.filter((l) => this.openNow(l, ms));
+        const start = ms < play.from_ms;
+        const title = start ? `${play.index}: the rule waits to open the trade` : Math.abs(d) < 3 ? `${play.index} is where it was when the trade opened` : `${play.index} is ${Math.abs(d).toLocaleString('en-IN')} points ${d > 0 ? 'higher' : 'lower'} than when the trade opened`;
+        const f = open.map((l) => ({ l, v: this.floating(l, ms) })).sort((p, q) => Math.abs(q.v) - Math.abs(p.v));
+        const parts = f.slice(0, 2).map(({ l, v }) => { const now = last(l.px, ms)[1], deal = l.side === 'sell' ? 'sold it for' : 'paid'; return Math.abs(now / l.entry - 1) < 0.005 ? `The ${esc(l.name)} is close to your price.` : `The ${esc(l.name)} costs ${now > l.entry ? 'more' : 'less'} than you ${deal}: ${col(v)}.`; });
+        if (f.length > 2) parts.push(`The other ${f.length - 2 > 1 ? `${f.length - 2} legs` : 'leg'}: ${col(f.slice(2).reduce((s, q) => s + q.v, 0))}.`);
+        const near = open.map((l) => ({ l, s: this.stopOf(l, ms), p: last(l.px, ms)[1] })).filter((q) => q.s != null).sort((p, q) => Math.abs(p.s - p.p) / p.l.entry - Math.abs(q.s - q.p) / q.l.entry)[0];
+        const w = play.legs.find((l) => this.waiting(l, ms)), next = [];
+        if (near) next.push(`the ${esc(near.l.name)} closes if it ${near.l.side === 'sell' ? 'rises' : 'falls'} ${px(Math.abs(near.s - near.p)).replace(/\.\d+$/, (m) => (Math.abs(near.s - near.p) < 10 ? m : ''))} more, to ${px(near.s)}.`);
+        if (w) next.push(w.wait.price != null ? `${near ? 'The' : 'the'} ${esc(w.name)} is ${w.side === 'sell' ? 'sold' : 'bought'} again if it comes back to ${px(w.wait.price)}.` : `${near ? 'The' : 'the'} ${esc(w.name)} is opened again at a new strike soon.`);
+        return `<h2><span>${clockWords(ms, this.x.days)} ${title}</span></h2><p>${parts.join(' ')}</p>${next.length ? `<p><b>Next:</b> ${next.join(' ')}</p>` : ''}`;
+    },
+
+    paint() {
+        const { x } = this;
+        if (!x) return;
+        const { play, steps, rows } = x, S = x.host.S, ms = this.now(), k = steps.reduce((v, s, j) => (s.i <= x.i ? j : v), -1), s = steps[k], end = x.i >= x.z;
+        const hit = s && x.i - s.i < (S.timer ? Math.max(1, x.host.sec(S.tf) / 60) : 1), card = el('play-now');
+        let html;
+        if (s && (hit || !play)) html = `<h2><span class="num">${s.n}</span><span>${esc(s.when || clockWords(s.ms, x.days))} ${esc(s.title)}</span></h2><p>${money(s.text)}</p>${end && play && play.net != null ? `<p><b>The trade is over: ${col(play.net)} after charges.</b></p>` : ''}`;
+        else html = play ? this.words(ms) : '';
+        if (card.dataset.h !== html) { card.innerHTML = html; card.dataset.h = html; }
+        card.classList.toggle('hit', !!hit);
+        if (play) {
+            rows.forEach((l, j) => {
+                const c = l.filter((q) => ms >= q.from_ms).pop() || l[0], live = this.openNow(c, ms), stop = this.stopOf(c, ms);
+                el(`pr${j}n`).textContent = cap(c.name) + (c.again ? (c.again === 1 ? `, ${c.side === 'sell' ? 'sold' : 'bought'} twice` : `, opened ${c.again + 1} times`) : '');
+                el(`pr${j}v`).innerHTML = col(l.reduce((t, q) => t + this.booked(q, ms) + this.floating(q, ms), 0));
+                el(`pr${j}s`).innerHTML = ms < c.from_ms ? 'Not open yet' : live ? `${c.side === 'sell' ? 'Sold' : 'Bought'} ${px(c.entry)}, now ${px(last(c.px, ms)[1])}${stop != null ? `, stop ${px(stop)}` : ''}`
+                    : this.waiting(c, ms) ? (c.wait.price != null ? `Closed. ${c.side === 'sell' ? 'Sold' : 'Bought'} again if it returns to ${px(c.wait.price)}` : 'Closed. Opened again soon at a new strike') : `Closed at ${px(c.exit)}`;
+                el(`pr${j}n`).closest('.tg-play-row').classList.toggle('flash', !!hit && s.legs.includes(l[0].n));
+            });
+            const q = this.total(ms), over = end && play.net != null;
+            el('prmv').innerHTML = col(over ? play.net : q.t);
+            el('prms').innerHTML = over ? `${col(q.t)} from the legs, ${col(-play.charges)} charges` : `Closed legs ${col(q.b)}, open legs ${col(q.o)}`;
+            el('play-sumw').hidden = !over;
+        }
+        el('play-steps').querySelectorAll('button').forEach((b, j) => { b.classList.toggle('later', j > k); j === k ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'); });
+        el('pb-play').textContent = S.timer ? '❚❚ Pause' : end ? '↻ Again' : hit && k > 0 ? '▶ Go on' : '▶ Play';
+        for (const [id, off] of [['pb-step', x.i <= x.a], ['pb-back', x.i <= x.a], ['pb-next', end]]) el(id).disabled = off;
+        const f = x.z > x.a ? (x.i - x.a) / (x.z - x.a) * 100 : 100, tr = el('play-track');
+        tr.querySelector('i').style.width = f + '%'; tr.querySelector('u').style.left = f + '%';
+        tr.querySelectorAll('b').forEach((b) => b.classList.toggle('past', +b.dataset.i <= x.i));
+        tr.setAttribute('aria-valuenow', Math.round(f)); tr.setAttribute('aria-valuetext', clockWords(ms, x.days));
+    },
+
+    track() {
+        const { steps, a, z } = this.x, tr = el('play-track'), w = tr.clientWidth || 340, gap = Math.min(20, w / Math.max(1, steps.length));
+        let prev = -99;
+        const at = steps.map((s) => (prev = Math.max((s.i - a) / Math.max(1, z - a) * w, prev + gap)));
+        for (let j = at.length - 1, max = w; j >= 0; j--, max -= gap) at[j] = Math.min(at[j], max);
+        tr.innerHTML = '<i></i>' + steps.map((s, j) => `<b data-i="${s.i}" style="left:${at[j] / w * 100}%">${s.n}</b>`).join('') + '<u></u>';
+    },
+
+    // ---- drawing under the candles, on their time scale -----------------------------------------------------------------
+    draw(X, paneW) {
+        const { x } = this;
+        if (!x || !x.play) return;
+        const { PAL, S } = x.host, ms = this.now(), ink = PAL.k('ink'), ink2 = PAL.k('ink-2'), ink3 = PAL.k('ink-3'), up = PAL.k('up'), dn = PAL.k('dn');
+        const at = (t) => X(Math.min(t, ms) / 1000), F = '500 11px ' + getComputedStyle(document.body).fontFamily;
+        const pane = (cv) => { const W = cv.clientWidth, H = cv.clientHeight, r = devicePixelRatio || 1; if (cv.width !== Math.round(W * r) || cv.height !== Math.round(H * r)) { cv.width = Math.round(W * r); cv.height = Math.round(H * r); }
+            const g = cv.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, W, H); g.font = F; g.textBaseline = 'middle'; g.save(); g.beginPath(); g.rect(0, 0, paneW, H); g.clip(); marks(g, H); return [g, W, H]; };
+        const marks = (g, H) => { g.strokeStyle = PAL.k('rule-2'); g.lineWidth = 1; for (const s of x.steps) if (s.i <= x.i) { const q = Math.round(at(s.ms)) + 0.5; g.beginPath(); g.moveTo(q, 0); g.lineTo(q, H); g.stroke(); } };
+        const line = (g, pts, color, w, dash = []) => { g.strokeStyle = color; g.lineWidth = w; g.setLineDash(dash); g.beginPath(); pts.forEach(([a, b], k) => (k ? g.lineTo(a, b) : g.moveTo(a, b))); g.stroke(); g.setLineDash([]); };
+        const dot = (g, a, b) => { g.fillStyle = ink; g.beginPath(); g.arc(a, b, 3.5, 0, 7); g.fill(); };
+        const fill = (g, H, pts, y0, good, bad) => { for (const [c, a, h] of [[good, y0, H - y0], [bad, 0, y0]]) { g.save(); g.beginPath(); g.rect(0, a, paneW, h); g.clip(); g.globalAlpha = 0.28; g.fillStyle = c; g.beginPath(); g.moveTo(pts[0][0], y0); pts.forEach((p) => g.lineTo(p[0], p[1])); g.lineTo(pts[pts.length - 1][0], y0); g.fill(); g.restore(); } };
+        const tags = (g, H, list) => { // the names at the right edge, never on one another; on a low row the least important goes first
+            g.restore();
+            list = list.sort((a, b) => a.o - b.o).slice(0, Math.floor(H / 14)).sort((a, b) => a.y - b.y);
+            let p = -7;
+            for (const t of list) { t.y = Math.max(8, p + 14, Math.min(H - 8, t.y)); p = t.y; }
+            for (let k = list.length - 1, m = H - 8; k >= 0; k--, m -= 14) list[k].y = Math.min(list[k].y, m);
+            for (const t of list) { if (t.fill) { g.fillStyle = t.c; g.beginPath(); g.roundRect(paneW + 2, t.y - 8, g.measureText(t.t).width + 8, 16, 3); g.fill(); } g.fillStyle = t.fill ? PAL.k('s1') : t.c; g.fillText(t.t, paneW + 6, t.y + 0.5); } };
+        const jump = x.play.gap_min >= 2; // thin prices: a price stays until the next stored one
+        const path = (rows, to, Y) => { const out = []; let v = null; for (const [t, p] of rows) { if (t > ms || t > to) break; if (jump && v !== null) out.push([at(t), Y(v)]); out.push([at(t), Y(p)]); v = p; } if (out.length) out.push([at(to), Y(v)]); return out; };
+
+        // the candles' own marks: each step's number above its candle, the strikes as thin lines
+        const top = el('storyfg').getContext('2d'); let px0 = -99;
+        top.save(); top.beginPath(); top.rect(0, 0, paneW, 9999); top.clip(); top.font = '600 11px ' + getComputedStyle(document.body).fontFamily; top.textAlign = 'center'; top.textBaseline = 'middle';
+        const hv = el('chart').clientHeight - x.host.chart.timeScale().height();
+        marks(top, hv);
+        for (const s of x.steps) { if (s.i > x.i) break; const q = Math.max(at(s.ms), px0 + 18); px0 = q; top.fillStyle = ink; top.beginPath(); top.arc(q, 10, 8, 0, 7); top.fill(); top.fillStyle = PAL.k('s1'); top.fillText(String(s.n), q, 10.5); }
+        for (const k of new Set(x.play.legs.filter((l) => l.strike && ms >= l.from_ms).map((l) => l.strike))) { const y = x.host.candles.priceToCoordinate(k); if (y !== null && y > 20 && y < hv) { line(top, [[0, y], [paneW, y]], ink3, 1, [4, 4]); if (y > 34) { top.textAlign = 'right'; top.font = F; top.fillStyle = ink2; top.fillText(`strike ${k.toLocaleString('en-IN')}`, paneW - 4, y - 8); top.textAlign = 'center'; } } }
+        top.restore();
+
+        x.rows.forEach((l, j) => {
+            const cv = el(`pr${j}c`);
+            if (!cv) return;
+            const [g, , H] = pane(cv), vals = l.flatMap((q) => [q.entry, ...q.px.map((p) => p[1]), ...q.stop.map((p) => p[1]).filter((v) => v != null), ...q.idle.map((p) => p[1])]);
+            const lo = Math.min(...vals), hi = Math.max(...vals), pad = Math.max((hi - lo) * 0.08, 0.5), Y = (v) => 4 + (hi + pad - v) / (hi - lo + 2 * pad) * (H - 8), tg = [];
+            for (const q of l) {
+                if (ms < q.from_ms) continue;
+                const to = Math.min(ms, q.to_ms ?? ms), y0 = Y(q.entry), sell = q.side === 'sell', pts = path(q.px, to, Y), now = last(q.px, to)[1];
+                fill(g, H, pts, y0, sell ? up : dn, sell ? dn : up);
+                line(g, [[at(q.from_ms), y0], [at(to), y0]], ink2, 1);
+                const st = []; q.stop.forEach(([t, v], k) => { if (t > to || v == null) return; const e = Math.min(to, k + 1 < q.stop.length ? q.stop[k + 1][0] : to); st.push([at(t), Y(v)], [at(e), Y(v)]); });
+                if (st.length) line(g, st, dn, 1.5, [5, 3]);
+                line(g, pts, ink, 2);
+                if (q.to_ms != null && ms >= q.to_ms) {
+                    const a = at(q.to_ms), b = Y(now), c = this.booked(q, ms) < 0 ? dn : up;
+                    line(g, [[a - 4, b - 4], [a + 4, b + 4]], c, 2.5); line(g, [[a + 4, b - 4], [a - 4, b + 4]], c, 2.5);
+                    if (q.wait) {
+                        const e = Math.min(ms, q.wait.to_ms), idle = path(q.idle, e, Y);
+                        if (q.wait.price != null) line(g, [[a, Y(q.wait.price)], [at(e), Y(q.wait.price)]], ink3, 1.25, [2, 4]);
+                        if (idle.length > 1) line(g, idle, ink3, 1.25);
+                        if (this.waiting(q, ms) && q.wait.price != null) tg.push({ o: 0, y: Y(q.wait.price), t: sell ? 'sell again' : 'buy again', c: ink2 });
+                    }
+                } else {
+                    dot(g, at(to), Y(now));
+                    const s = this.stopOf(q, ms), good = (now - q.entry) * (sell ? -1 : 1);
+                    tg.push({ o: 0, y: Y(now), t: now.toFixed(1), c: good > 0 ? up : good < 0 ? dn : ink, fill: 1 });
+                    if (s != null) tg.push({ o: 1, y: Y(s), t: 'stop', c: dn });
+                    if (s !== q.entry) tg.push({ o: 2, y: y0, t: sell ? 'sold' : 'bought', c: ink2 });
+                }
+            }
+            tags(g, H, tg);
+        });
+        const [g, , H] = pane(el('prmc')), L = x.play.limits, t0 = x.play.from_ms, ser = [];
+        for (const t of new Set([t0, ...x.play.legs.flatMap((l) => [...l.px.map((p) => p[0]), ...l.parts.map((p) => p[0])])].sort((p, q) => p - q))) ser.push([t, this.total(t).t]);
+        const vals = ser.map((s) => s[1]), lo = Math.min(-(L.loss || 0), ...vals, 0), hi = Math.max(L.profit || 0, ...vals, 0), pad = Math.max((hi - lo) * 0.06, 20), Y = (v) => 3 + (hi + pad - v) / (hi - lo + 2 * pad) * (H - 6), tg = [];
+        const flat = (v, c, dash, from = 0) => line(g, [[from, Y(v)], [paneW, Y(v)]], c, 1.25, dash);
+        flat(0, ink3, []);
+        if (L.profit) { flat(L.profit, up, [5, 3]); tg.push({ o: 1, y: Y(L.profit), t: inr(L.profit).replace('₹', ''), c: up }); }
+        if (L.loss) { flat(-L.loss, dn, [5, 3]); tg.push({ o: 1, y: Y(-L.loss), t: inr(-L.loss).replace('₹', ''), c: dn }); }
+        const on = L.lock && ser.find((s) => s[1] >= L.lock.at);
+        if (on && ms >= on[0]) { flat(L.lock.keep, up, [2, 3], at(on[0])); tg.push({ o: 0, y: Y(L.lock.keep), t: `keep ${Math.round(L.lock.keep).toLocaleString('en-IN')}`, c: up }); } else tg.push({ o: 2, y: Y(0), t: '0', c: ink2 });
+        const pts = path(ser, ms, Y);
+        if (pts.length) { fill(g, H, pts, Y(0), dn, up); line(g, pts, ink, 2); dot(g, ...pts[pts.length - 1]); }
+        tags(g, H, tg);
+    },
+
+    wire(page) {
+        const calm = () => el('chartwrap').dispatchEvent(new Event('keydown')); // story.js stops bringing its first step back once the trader acts
+        const on = (id, f) => { el(id).onclick = () => { calm(); f(); }; };
+        on('pb-play', () => this.play());
+        on('pb-next', () => this.candle(1));
+        on('pb-back', () => this.candle(-1));
+        on('pb-step', () => this.step(-1));
+        on('pb-speed', () => { const v = this.x.speed = { 1: 2, 2: 4, 4: 0.5, 0.5: 1 }[this.x.speed]; el('pb-speed').firstElementChild.textContent = (v === 0.5 ? '½' : v) + '×'; });
+        on('pb-all', () => { this.x.whole = !this.x.whole; el('pb-all').setAttribute('aria-pressed', String(this.x.whole)); this.zoom(); });
+        el('play-steps').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; calm(); this.stop(); this.go(this.x.steps[+b.dataset.k].i); if (page.clientWidth < 860) page.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+        const tr = el('play-track');
+        let held = false;
+        const to = (e) => {
+            const r = tr.getBoundingClientRect(), b = [...tr.querySelectorAll('b')].map((q) => [Math.abs(q.getBoundingClientRect().left + q.offsetWidth / 2 - e.clientX), +q.dataset.i]).sort((p, q) => p[0] - q[0])[0];
+            calm(); this.stop();
+            this.go(b && b[0] < 11 ? b[1] : Math.round(this.x.a + Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * (this.x.z - this.x.a)));
+        };
+        tr.onpointerdown = (e) => { held = true; tr.setPointerCapture(e.pointerId); to(e); };
+        tr.onpointermove = (e) => held && to(e);
+        tr.onpointerup = tr.onpointercancel = () => { held = false; };
+        document.addEventListener('keydown', (e) => {
+            if (!this.x || e.target.closest('input, textarea, select, summary') || (e.key === ' ' && e.target.closest('button, a'))) return;
+            const f = { ArrowRight: () => this.candle(1), ArrowLeft: () => this.candle(-1), ' ': () => this.play() }[e.key];
+            if (f) { e.preventDefault(); calm(); f(); }
+        });
+        new ResizeObserver(() => { if (this.x) { this.track(); this.x.host.render(); this.zoom(); this.paint(); } }).observe(page);
+    },
+};

@@ -2816,6 +2816,9 @@ def _legs_story(out: dict, ir: dict, x: dict, p: dict, tfm: int, tz, f: dict) ->
         out["steps"].append({"ms": x.get("entry_ms") or x["conf_ms"], "tf": _tf_name(tfm), "step": "No trade", "text": p.get("why") or "the legs could not open"})
         return
     every, t_in = p["legs"], x["entry_ms"]
+    from bots.tradegenome_sentinel.strategies import legs_play
+    if play := legs_play.build(ir, p, t_in, out["steps"], idx):  # mockup 131: the page plays the legs and the money with the candles
+        out["play"] = play
     legs = [lg for lg in every if not lg.get("again")]  # as opened; a leg entered again is one more row with the same n
     d_in = datetime.fromtimestamp(t_in / 1000, IST).date()
 

@@ -12,6 +12,7 @@ import storySrc from '../../bots/tradegenome_sentinel/viewer/static/story.js?raw
 import '../../bots/tradegenome_sentinel/viewer/static/story.css';
 import catalog from '../../config/sessions.json';
 import tokens from '../../design/tokens.json';
+import { player } from './story-player.js';
 
 const IST = 19800; // display shift only, as on the Sentinel chart
 const TFS = [['1M', 60], ['3M', 180], ['5M', 300], ['15M', 900], ['30M', 1800], ['1H', 3600], ['4H', 14400], ['1D', 86400]];
@@ -112,11 +113,13 @@ function draw() {
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, paneW, paneH); ctx.clip();
     Story.draw(ctx, X, paneW, paneH);
     ctx.restore();
+    player.draw(X, paneW);
 }
 
 function selectTf(tf) {
     S.tf = TFS.some(([n]) => n === tf) ? tf : '15M';
     render();
+    player.zoom();
 }
 
 // Sentinel opens a day for Replay; here the whole published window is the day: the clock moves to `at` (or its end)
@@ -357,9 +360,9 @@ function makeChart() {
     new MutationObserver(theme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     wrap.addEventListener('mousemove', tips);
     wrap.addEventListener('mouseleave', () => { el('lab-tip').hidden = true; });
-    el('play').onclick = play;
+    if (el('play')) el('play').onclick = play;
     document.querySelectorAll('[data-tf]').forEach((b) => { b.onclick = () => selectTf(b.dataset.tf); });
-    el('speed').onclick = () => {
+    if (el('speed')) el('speed').onclick = () => {
         const b = el('speed'), next = { 1: '4', 4: '16', 16: '1' }[b.value];
         b.value = next; b.textContent = { 1: '0.5×', 4: '1×', 16: '3×' }[next];
         if (S.timer) { stop(); play(); }
@@ -391,15 +394,22 @@ const builder = {
         }
         from.grid = (data.story.grid_ms || 0) / 1000; from.day = (data.story.day_ms || 0) / 1000;
         setBars(data.bars);
-        ownTf(data.story.tf_ms, true);
+        const page = document.querySelector('[data-story-player]');
+        // a trade of one day is told on 5 minute candles (mockup 131); the buttons keep their order on that page
+        const own = page && data.story.play && data.story.play.steps.every((s) => s.when.length === 5) ? '5M' : (TFS.find(([, s]) => s * 1000 === data.story.tf_ms) || ['15M'])[0];
+        if (page) S.tf = own;
+        else ownTf(data.story.tf_ms, true);
         priceFollows();
-        Story.setup({ public: true, load: async () => data.story });
+        // an option trade is played by its legs (story-player.js): its steps and levels are told there, once
+        Story.setup({ public: true, quiet: !!page, load: async () => (page && data.story.play ? { ...data.story, steps: [], levels: [] } : data.story) });
         await Story.open(`builder-${run}`);
         if (run !== this.run) return;
+        if (page) S.tf = own; // opening a story puts the chart on the rule's own candles
         S.asOf = m1[m1.length - 1].ct;
         render();
         Story.frame(true);
         cover.hidden = true;
+        if (page) player.open(page, data.story, { S, chart, candles, Sessions, PAL, bars, render, tick, m1, sec, bucket: (t, tf) => Math.floor((t - (tf === '1D' ? from.day : from.grid)) / sec(tf)) });
     },
     step(i) {
         const b = document.querySelector(`#storypanel .ststep[data-i="${i}"]`);

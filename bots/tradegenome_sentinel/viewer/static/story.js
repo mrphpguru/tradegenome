@@ -33,7 +33,8 @@ const Story = (() => {
   let notes = [];  // what the trader wrote on this trade (Telegram replies and story notes), oldest first
   // doc 111 (owner 11 Dec 2026, "replay must be like sentinel"): the public Truth Lab page loads this same file; it hands
   // the published story in (load) and asks for the public panel (no notes, no way back to the owner's views, no bells)
-  const opt = { load: null, public: false };
+  // quiet: the page around the chart says where the clock is (the builder's Story page, mockup 131), so no line on the chart
+  const opt = { load: null, public: false, quiet: false };
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const hm = (ms) => new Date(ms + 19800000).toISOString().slice(11, 16);
   const seen = (ms) => ms != null && ms / 1000 <= S.asOf + 60;  // in Replay: only what had happened by the replay time
@@ -568,7 +569,7 @@ const Story = (() => {
       updatePos();
     }
     // owner 7 Dec 2026 ("where is it playing what?"): in Replay the chart says which step of the story the clock is at
-    if (S.mode !== "live") {
+    if (S.mode !== "live" && !opt.quiet) {
       const cur = curStep(), tot = s.steps.filter((x) => x.n).length;
       const txt = cur ? `${S.timer ? "▶ Playing" : "Now"} · step ${cur.n} of ${tot} · ${cur.step} · ${cur.when || hm(cur.at || cur.ms) + " IST"}`
         : `${S.timer ? "▶ Playing" : "Now"} · before step 1 · ${new Date(S.asOf * 1000 + 19800000).toISOString().slice(5, 16).replace("T", " ")} IST`;

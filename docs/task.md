@@ -18,7 +18,7 @@ gets its line in `docs/PROGRESS.md`. Older text, word for word: `docs/archive/ta
 | What | Where |
 |---|---|
 | Mockup 130 "Why it loses" and two stricter search checks (enter one minute later, leave out thin-price days) | `AiBot/TradeGenomeSentinel/mockups/README.md`, TODO 27 Dec |
-| Mockup 131, the Story of a multi-leg trade (replaces the live option Story) | same |
+| His look at the new Story of a multi-leg trade (mockup 131, built 27 Dec) | SB-5 §4 |
 | What a strategy must pass on paper before One-click; the gate from One-click to Auto | doc 114 §7 |
 | A fixed internet address registered with Kotak, his ₹ risk limits and safety stop | doc 115 §5 |
 | His look at what went live on 26 Dec: waiting screen, versions, Find a better version (only he presses Start) | SB-5 |
@@ -28,7 +28,7 @@ gets its line in `docs/PROGRESS.md`. Older text, word for word: `docs/archive/ta
 ## Next, in order (after his answers)
 1. Prove builder paper: one rule to closed trades, compared with its test on the same days.
 2. The rest of doc 114 §9 and doc 115 §8. First: the one test order, Monday 28 Dec 09:30 (doc 115 §9).
-3. Mockups 130 and 131, once he says yes.
+3. Mockup 130, once he says yes. Story player: check an MCX option trade by eye, then rows for trades without legs (SB-5 §4).
 4. Grade recipes reviewed about 9 Jan 2027 (doc 106 §6); first monthly charges check on 1 Jan 2027 (doc 104 §2).
 
 ## Parked by the owner (don't raise)

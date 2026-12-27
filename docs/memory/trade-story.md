@@ -25,5 +25,6 @@ Related: [[alert-cards-rule]], [[feedback-click-jumps-to-candle]].
 27 Dec 2026, owner on multi-leg trades: a Story of NIFTY candles alone is not clear. He must understand the trade without
 asking Claude: how each leg moves, earns, loses, closes and enters again, played candle by candle on any timeframe.
 Mockup 131 (`docs/AiBot/TradeGenomeSentinel/mockups/131_multi_leg_story/`) puts the candles, each leg and the money on one
-clock, with one plain sentence for now and next; waits for his yes. Only the rule's own steps are numbered.
-Where it goes (told him 27 Dec, he has not said build): the builder's Story page, fed by Sentinel's builder story job; not Sentinel's chart Story.
+clock, with one plain sentence for now and next; BUILT 27 Dec for option legs. Only the rule's own steps are numbered.
+Where it goes (told him 27 Dec; 16:25 IST "Ok I will go with your plan … back where we left on builder work"): the builder's Story page, fed by Sentinel's builder story job; not Sentinel's chart Story.
+Built as `strategies/legs_play.py` (Sentinel) + `resources/js/story-player.js` (page); detail SB-5 §4. A sticky bar needs `main` with `overflow-x: clip`, `hidden` breaks it.

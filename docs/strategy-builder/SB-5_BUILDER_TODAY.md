@@ -23,6 +23,7 @@ rules: `/admin/system/lab-requests`.
 | Same rule tested on other markets | 23 Dec | |
 | Save, backtest, trades, paper | 21 Dec | 119, 115 |
 | Trade told as a Story, MCX too | 21 and 24 Dec | 121 |
+| Story that plays every leg and the money candle by candle | 27 Dec | 131 |
 | Drafts list, archive and delete, details page | 26 Dec | 123, 124, 125 |
 | Waiting screen with real progress; a test starts at once | 26 Dec | 127 |
 | Versions side by side, each change tested on its own | 26 Dec | 128 |
@@ -32,7 +33,6 @@ Rule engine version: `config/strategy_stages.json › rule_engine`. It changes w
 
 ## 2 · Waiting for the owner, no code
 - Mockup 130 "Why it loses" and two stricter search checks.
-- Mockup 131, the Story of a multi-leg trade. It would replace the live option Story.
 - The gate from paper to One-click (Sentinel doc 114 §7).
 
 ## 3 · Not built
@@ -101,4 +101,12 @@ again after a stop. Settings `config/option_rules.json › leg_exits`, engine `o
 `VersionComparison`, search `publiclab/search.py`; contracts in Sentinel doc 113 §1d.
 
 ## 5 · Mockups
-**Mockups:** [130](../AiBot/TradeGenomeSentinel/mockups/130_why_it_loses/index.html) why a strategy loses: losses sorted by reason (waits) · [126](../AiBot/TradeGenomeSentinel/mockups/126_leg_exits/index.html) each leg on its own (built) · [125](../AiBot/TradeGenomeSentinel/mockups/125_strategy_details/index.html) strategy details page, tidied (built) · [124](../AiBot/TradeGenomeSentinel/mockups/124_archive_delete_strategy_mockup.html) archive, restore, delete a strategy (built) · [123](../AiBot/TradeGenomeSentinel/mockups/123_rule_drafts_list_mockup.html) ideas and rule drafts as a list (built) · [122 v2](../AiBot/TradeGenomeSentinel/mockups/122_v2/index.html) crypto builder, one step at a time (built) · [122 v1](../AiBot/TradeGenomeSentinel/mockups/122_guided_builder_mockup.html) first guided builder (rejected) · [121](../AiBot/TradeGenomeSentinel/mockups/121_mcx_trade_story_mockup.html) story of an MCX trade (built) · [120](../AiBot/TradeGenomeSentinel/mockups/120_trade_start_mockup.html) when should the trade start? (built) · [119 legs](../AiBot/TradeGenomeSentinel/mockups/119_multi_leg_builder_mockup.html) multi-leg builder, chain and payoff (built). Owner's words: [mockup list](../AiBot/TradeGenomeSentinel/mockups/README.md).
+Story player (owner 27 Dec: "how legs are moving how profit and lose happening … how legs are getting closed and how reentry", "play candel by candel … in diff timeframe", mockup 131):
+the trade Story page plays candles, each leg and the money on one clock. Sentinel's story job (`sentinel@builder`) adds `story.play`, made by
+`strategies/legs_play.py` from `position.run(path=True)`: prices, stop as it moved, closes, the price a closed leg waits for, limits, steps in plain
+words. It only retells; its legs add up to the trade's own result (tested). Page: `resources/js/story-player.js` on top of `lab-story.js` and Sentinel's
+`story.js` (no second Story), partial `story-player.blade.php`. The clock is a closed 1-minute candle, so another timeframe keeps the same moment. A
+one-day trade opens on 5M, a longer one on the rule's own. Browser test: `TG_E2E_JOURNEY=play_story bash tests/e2e/save_and_backtest.sh` (made-up day).
+A rule without legs keeps its step list and gets the play keys; its own rows are not drawn yet. An MCX option trade uses the same code but has not been checked by eye.
+
+**Mockups:** [131](../AiBot/TradeGenomeSentinel/mockups/131_multi_leg_story/index.html) story of a multi-leg trade (built) · [130](../AiBot/TradeGenomeSentinel/mockups/130_why_it_loses/index.html) why a strategy loses: losses sorted by reason (waits) · [126](../AiBot/TradeGenomeSentinel/mockups/126_leg_exits/index.html) each leg on its own (built) · [125](../AiBot/TradeGenomeSentinel/mockups/125_strategy_details/index.html) strategy details page, tidied (built) · [124](../AiBot/TradeGenomeSentinel/mockups/124_archive_delete_strategy_mockup.html) archive, restore, delete a strategy (built) · [123](../AiBot/TradeGenomeSentinel/mockups/123_rule_drafts_list_mockup.html) ideas and rule drafts as a list (built) · [122 v2](../AiBot/TradeGenomeSentinel/mockups/122_v2/index.html) crypto builder, one step at a time (built) · [122 v1](../AiBot/TradeGenomeSentinel/mockups/122_guided_builder_mockup.html) first guided builder (rejected) · [121](../AiBot/TradeGenomeSentinel/mockups/121_mcx_trade_story_mockup.html) story of an MCX trade (built) · [120](../AiBot/TradeGenomeSentinel/mockups/120_trade_start_mockup.html) when should the trade start? (built) · [119 legs](../AiBot/TradeGenomeSentinel/mockups/119_multi_leg_builder_mockup.html) multi-leg builder, chain and payoff (built). Owner's words: [mockup list](../AiBot/TradeGenomeSentinel/mockups/README.md).

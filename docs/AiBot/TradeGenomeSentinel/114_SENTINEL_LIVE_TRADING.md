@@ -213,4 +213,4 @@ prove itself on a market day, and step 5 has never met the real order door.
 - **Real orders:** always the owner's yes first, each new kind of order, starting with the smallest size.
 - **Docs:** change §4 of this page in the same commit as the code (SC-1 R20).
 - **Screens:** the approved pictures are in [`mockups/README.md`](mockups/README.md) (panel: mockup 98; waiting for his
-  yes: 130, 131).
+  yes: 130).

@@ -1,0 +1,122 @@
+// The Story of an option trade played by hand (mockup 131, owner 27 Dec 2026), pressed the way he presses it: opened from
+// a finished test, Play to each step, Go on, a candle on and back on 1M / 3M / 5M / 15M, a step from the list, the time
+// bar, All, the next trade, six legs, thin prices, and a rule without option legs. No sideways scroll at four widths.
+// Run: TG_E2E_JOURNEY=play_story TG_E2E_REDIS=1 … tests/e2e/save_and_backtest.sh   (needs python3 and redis-server)
+// TG_E2E_STORY=<file made by builder.story> plays that one too (a real trade: its prices never go in git).
+import { chromium } from "playwright-core";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+
+const base = process.env.TG_E2E_BASE, shots = process.env.TG_E2E_SHOTS, tmp = process.env.TG_E2E_TMP;
+const php = (code) => execFileSync("php", ["artisan", "tinker", "--execute", code], { encoding: "utf8" }).trim();
+let bad = 0;
+const check = (ok, what) => { console.log(ok ? "ok  " : "FAIL", what); if (!ok) bad++; };
+const stories = JSON.parse(execFileSync("python3", ["tests/e2e/story_stand_in.py"], { encoding: "utf8", maxBuffer: 1 << 26 }));
+if (process.env.TG_E2E_STORY) { const r = JSON.parse(readFileSync(process.env.TG_E2E_STORY)); stories.real = { conf_ms: r.story.play.from_ms, result: r }; }
+const names = Object.keys(stories);
+names.forEach((n, i) => { stories[n].conf_ms += i; writeFileSync(`${tmp}/${n}.json`, JSON.stringify(stories[n].result)); });
+const v = +php(`
+    $u = App\\Models\\User::first();
+    $s = App\\Domain\\Strategy\\Models\\Strategy::create(['user_id' => $u->id, 'name' => 'NIFTY straddle']);
+    $v = App\\Domain\\Strategy\\Models\\StrategyVersion::create(['strategy_id' => $s->id, 'version_number' => 1, 'is_active' => true, 'effective_from' => now(), 'ir' => ['name' => 'NIFTY straddle', 'key' => 'k']]);
+    foreach (${`json_decode('${JSON.stringify(names.map((n) => [n, stories[n].conf_ms]))}', true)`} as [$n, $c]) {
+        Illuminate\\Support\\Facades\\Redis::set(App\\Domain\\PublicLab\\Services\\BuilderJobs::storyKey($v->id, $c, 'nifty'), file_get_contents('${tmp}/'.$n.'.json'));
+        $list[] = ['entry_ms' => $c, 'conf_ms' => $c, 'side' => 'long', 'net_inr' => 1.0];
+    }
+    App\\Domain\\Strategy\\Models\\StrategyTestRun::create(['strategy_version_id' => $v->id, 'market' => 'nifty', 'period' => 'all', 'kind' => 'official', 'status' => 'done', 'result' => ['trade_list' => $list], 'requested_by' => $u->id]);
+    echo $v->id;`);
+const run = php("echo App\\Domain\\Strategy\\Models\\StrategyTestRun::latest('id')->value('id');");
+const chrome = [process.env.DESIGN_CHROME, "/opt/pw-browsers/chromium", "/usr/bin/google-chrome", "/usr/bin/chromium"].find((p) => p && existsSync(p));
+const browser = await chromium.launch({ executablePath: chrome, args: ["--no-sandbox"] });
+const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true });
+const page = await ctx.newPage();
+page.setDefaultTimeout(9000);
+page.on("pageerror", (e) => check(false, `page error: ${e.message}`));
+await page.goto(`${base}/login`);
+await page.fill("input[type=email]", "e2e@x.test");
+await page.fill("input[type=password]", "password");
+await Promise.all([page.waitForNavigation(), page.click("button[type=submit]")]);
+const shot = async (name) => { if (shots) await page.evaluate(() => scrollTo(0, 0)); if (shots) await page.screenshot({ path: `${shots}/story-${name}.png` }); };
+const now = () => page.locator("#play-now").innerText();
+const clock = async () => (await now()).match(/\d\d:\d\d/)?.[0];
+const open = async (n) => { await page.goto(`${base}/admin/system/strategy-builder/story/${v}/${stories[n].conf_ms}?market=nifty&run=${run}`); await page.waitForSelector("#lab-cover[hidden]", { state: "attached" }); await page.waitForTimeout(250); };
+const wide = async (what) => { for (const w of [360, 390, 1366, 2560]) { await page.setViewportSize({ width: w, height: w < 500 ? 844 : 900 }); await page.waitForTimeout(150);
+    check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${what}: nothing sideways at ${w}`); if (w === 1366) await shot(`${what}-1366`); } await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(500); };
+const inr = (t) => +t.replace("−", "-").replace(/[^\d.-]/g, "");
+
+await open("two");
+const P = stories.two.result.story.play;
+check((await now()).includes("09:40 You sell the call and the put"), "opens on the first step, paused");
+check(await page.locator('[data-tf="5M"]').getAttribute("aria-pressed") === "true", "a trade of one day opens on 5 minute candles");
+check(await page.locator(".tg-play-row").count() === 3, "a row for each leg and one for the money");
+await shot("start");
+await page.click("#pb-speed"); await page.click("#pb-speed");
+for (const s of P.steps.slice(1)) {
+    await page.click("#pb-play");
+    await page.waitForFunction((t) => document.querySelector("#play-now").innerText.includes(t), `${s.when} ${s.title}`, { timeout: 60000 });
+    check(!(await page.locator("#pb-play").innerText()).includes("Pause"), `Play waits at step ${s.n}: ${s.title}`);
+    if (s.n === 2) await shot("stop");
+}
+check((await now()).includes("The trade is over"), "the end says the result");
+check(inr(await page.locator("#prmv").innerText()) === Math.round(P.net) && inr(await page.locator("#play-sum tr:last-child td:last-child").innerText()) === Math.round(P.net), "the money row and the table end on the test's own result");
+await shot("end");
+check((await page.locator("#pb-play").innerText()).includes("Again") && await page.locator("#pb-next").isDisabled(), "at the end: Again, no candle on");
+await page.click("#pb-speed"); await page.click("#pb-speed");
+await page.click("#pb-play"); await page.waitForTimeout(500); await page.click("#pb-play");
+const paused = await clock(); await page.waitForTimeout(400);
+check(paused === await clock() && paused < "10:30", "Again starts over and Pause holds the clock");
+for (const [tf, a, b] of [["1M", "09:41", "09:42"], ["3M", "09:42", "09:45"], ["5M", "09:45", "09:50"], ["15M", "09:45", "10:00"]]) {
+    await page.click('#play-steps button >> nth=0');
+    await page.click(`[data-tf="${tf}"]`);
+    await page.click("#pb-next"); const x = await clock();
+    await page.click("#pb-next"); const y = await clock();
+    check(x === a && y === b, `${tf}: one candle on is ${a}, then ${b} (${x}, ${y})`);
+    await page.click("#pb-back");
+    check(await clock() === a, `${tf}: one candle back`);
+}
+await page.click('[data-tf="5M"]');
+await page.click('#play-steps button >> nth=2');
+check((await now()).includes(P.steps[2].title), "a step from the list");
+await page.click("#pb-step");
+check((await now()).includes(P.steps[1].title), "the step before");
+await page.click("#pb-next");
+check((await page.locator("#pr0s").innerText() + await page.locator("#pr1s").innerText()).includes("again if it returns to"), "a closed leg says what it waits for");
+await shot("waiting");
+await page.evaluate(() => window.tgTheme.toggle()); await page.waitForTimeout(300);
+await shot("waiting-light");
+await page.evaluate(() => window.tgTheme.toggle()); await page.waitForTimeout(300);
+const bar = await page.locator("#play-track").boundingBox();
+await page.mouse.click(bar.x + bar.width * 0.9, bar.y + bar.height / 2);
+check((await clock()) > "13:00", "the time bar moves the clock");
+await page.click("#pb-all"); check(await page.locator("#pb-all").getAttribute("aria-pressed") === "true", "All shows the whole trade"); await shot("all"); await page.click("#pb-all");
+await page.evaluate(() => scrollTo(0, 0));
+check(await page.evaluate(() => document.querySelector("#prmc").getBoundingClientRect().bottom <= document.querySelector(".tg-play-dock").getBoundingClientRect().top + 1), "candles, legs, money and keys on one phone screen");
+await wide("two");
+await page.evaluate(() => scrollTo(0, 0));
+check(await page.evaluate(() => Math.abs(document.querySelector(".tg-play-dock").getBoundingClientRect().bottom - innerHeight) < 2), "the play keys stay at the bottom of the screen");
+await page.click("#play-more summary");
+check((await page.locator("#storypanel").innerText()).includes("Every stored price"), "the detail keeps every stored price");
+const was = page.url();
+await page.locator('.tg-play-head > a').first().click(); await page.waitForURL((u) => u.href !== was);
+check(page.url() !== was, "the trade beside it opens");
+await open("six");
+check((await now()).includes("You open 6 legs") && await page.locator(".tg-play-row").count() === 7, "six legs, a short row each");
+await page.locator("#play-steps button").last().click();
+check(inr(await page.locator("#prmv").innerText()) === Math.round(stories.six.result.story.play.net), "six legs: the same result as the test");
+await page.click("#pb-step"); await wide("six"); await shot("six");
+await open("thin");
+check((await page.locator("#play-key").innerText()).includes("stored about every 5 minutes"), "thin prices are said");
+await open("plain");
+check(!(await page.locator("#play-rows .tg-play-row").count()) && (await now()).length > 20, "a rule without option legs: no leg rows, its own steps");
+await page.click("#pb-next"); await page.click("#pb-play"); await page.waitForTimeout(400); await page.click("#pb-play");
+check((await page.locator("#storypanel").innerText()).toLowerCase().includes("the story"), "and its step list as before");
+await wide("plain"); await shot("plain");
+if (stories.real) {
+    await open("real"); const R = stories.real.result.story.play;
+    for (const s of R.steps) { await page.locator("#play-steps button").nth(s.n - 1).click(); await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(500); await shot(`real-${s.n}`); }
+    check(inr(await page.locator("#prmv").innerText()) === Math.round(R.net), `the real trade ends on ${R.net}`);
+    await page.click("#pb-back"); await page.click("#pb-back"); await wide("real");
+}
+await browser.close();
+if (bad) { console.error(`${bad} failed`); process.exit(1); }
+console.log("play_story ok");

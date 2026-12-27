@@ -166,6 +166,55 @@ button:disabled,
 .tg-bpick { min-height: 2.25rem; padding: 0 .625rem; border: 1px solid var(--tg-rule-2); border-radius: var(--tg-r-md); background: var(--tg-s1); color: var(--tg-ink-2); font-size: .8125rem; font-weight: 500; cursor: pointer; }
 .tg-bpick[aria-pressed=true] { background: var(--tg-accent-bg); color: var(--tg-accent); border-color: var(--tg-accent); font-weight: 600; }
 .tg-bpick:focus-visible { outline: 2px solid var(--tg-accent); outline-offset: 2px; }
+/* The builder's Story page played by hand (mockup 131, owner 27 Dec 2026): what happens now, the candles with every leg
+   and the money on one clock, and the play keys at the bottom. Laid out by its own width (resources/js/story-player.js). */
+.tg-play { container-type: inline-size; color: var(--tg-ink); }
+main:has(.tg-play) { overflow-x: clip; } /* hidden would make it a scroll box, and the play keys could not stay at the bottom of the screen */
+.tg-play .n { font-variant-numeric: tabular-nums; white-space: nowrap; } .tg-play .up { color: var(--tg-up); } .tg-play .dn { color: var(--tg-dn); }
+.tg-play-head { margin-top: -1rem; display: grid; grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem; align-items: center; gap: .5rem; text-align: center; color: var(--tg-ink); }
+.tg-play-head > a { display: grid; place-items: center; height: 2.75rem; border: 1px solid var(--tg-rule-2); border-radius: var(--tg-r-md); background: var(--tg-s1); font-size: 1.25rem; }
+.tg-play-head h1 { margin: 0; font-size: 1.125rem; line-height: 1.2; font-weight: 600; } .tg-play-head p { margin: .125rem 0 0; font-size: .8125rem; color: var(--tg-ink-2); } .tg-play-head p a { text-decoration: underline; text-underline-offset: 2px; }
+.tg-play-grid { display: grid; gap: .5rem; } .tg-play-grid > * { min-width: 0; }
+.tg-play-now { min-height: 9.75rem; padding: .625rem .75rem; border: 1px solid var(--tg-rule); border-radius: var(--tg-r-lg); background: var(--tg-s1); }
+.tg-play-now.hit, .tg-play-row.flash { background: var(--tg-accent-bg); }
+.tg-play-now h2 { display: flex; gap: .5rem; margin: 0; font-size: 1.0625rem; line-height: 1.25; font-weight: 600; text-wrap: balance; }
+.tg-play-now p { margin: .25rem 0 0; font-size: .9375rem; line-height: 1.4; color: var(--tg-ink-2); text-wrap: pretty; } .tg-play-now p b { color: var(--tg-ink); font-weight: 500; }
+.tg-play .num { flex: none; display: inline-grid; place-items: center; width: 1.375rem; height: 1.375rem; border-radius: 50%; background: var(--tg-ink); color: var(--tg-bg); font-size: .75rem; font-weight: 600; }
+.tg-play-card { overflow: hidden; border: 1px solid var(--tg-rule); border-radius: var(--tg-r-lg); background: var(--tg-s1); align-self: start; }
+.tg-play-bar { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .25rem .5rem; border-bottom: 1px solid var(--tg-rule); }
+.tg-play .tg-bchart { height: clamp(7.5rem, calc(100dvh - 44rem), 14rem); border: 0; border-radius: 0; }
+.tg-play-row { border-top: 1px solid var(--tg-rule); } .tg-play-row canvas { display: block; width: 100%; height: 2.625rem; } .tg-play-row canvas.sm { height: 2rem; }
+.tg-play-ph { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 .75rem; align-items: baseline; padding: .25rem .75rem 0; }
+.tg-play-ph h3 { margin: 0; font-size: .9375rem; font-weight: 600; } .tg-play-ph .v { font-weight: 600; } .tg-play-ph small { grid-column: 1 / -1; font-size: .8125rem; line-height: 1.3; color: var(--tg-ink-2); }
+.tg-play-key { margin: 0; padding: .5rem .75rem; border-top: 1px solid var(--tg-rule); font-size: .8125rem; color: var(--tg-ink-2); } .tg-play-key:empty { display: none; }
+.tg-play-side { display: grid; gap: 1.25rem; align-content: start; padding-top: .5rem; } .tg-play-side > * { min-width: 0; } .tg-play-side h2 { margin: 0 0 .25rem; font-size: 1.0625rem; font-weight: 600; }
+.tg-play:not([data-legs="1"]) .legs { display: none; }
+#play-steps { list-style: none; margin: 0; padding: 0; } #play-steps li + li { border-top: 1px solid var(--tg-rule); }
+#play-steps button { display: grid; grid-template-columns: 1.375rem auto minmax(0, 1fr); gap: .625rem; width: 100%; min-height: 2.75rem; padding: .625rem .125rem; text-align: left; font-size: .9375rem; line-height: 1.35; }
+#play-steps .n { font-size: .875rem; color: var(--tg-ink-2); } #play-steps b { font-weight: 500; } #play-steps [aria-current] b { color: var(--tg-accent); }
+#play-steps .later { color: var(--tg-ink-3); } #play-steps .later .num { background: none; color: var(--tg-ink-3); box-shadow: inset 0 0 0 1px var(--tg-rule-2); }
+#play-sum { width: 100%; border-collapse: collapse; font-size: .9375rem; } #play-sum td { padding: .5rem 0; border-top: 1px solid var(--tg-rule); vertical-align: top; } #play-sum td + td { text-align: right; padding-left: 1rem; }
+#play-sum small { display: block; font-size: .8125rem; color: var(--tg-ink-2); } #play-sum tr:last-child td { font-weight: 600; border-top-color: var(--tg-ink-3); }
+#play-more > summary { display: flex; align-items: center; min-height: 2.75rem; font-size: .9375rem; font-weight: 500; color: var(--tg-accent); cursor: pointer; }
+.tg-play:not([data-legs="1"]) #play-more > summary { display: none; }
+.tg-play[data-legs="1"] :is(.ststeps, .stphases, .stnowline, .stbtns, .stlayers, .stsec:has(+ .ststeps), .stsec:has(+ .stlayers), .stchecks:empty, .stsec:has(+ .stchecks:empty)) { display: none; }
+.tg-play:not([data-legs="1"]) :is(.stbtns, .stnowline) { display: none; }
+.tg-play[data-legs="1"] :is(#stmoney, #stmoney + .stchart, #stmoney + .stchart + .stleg2) { display: none; }
+.tg-play-dock { position: sticky; bottom: 0; z-index: 8; margin-top: .5rem; padding: .25rem 0 calc(.5rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--tg-rule-2); background: var(--tg-s1); }
+.tg-play-track { position: relative; height: 2rem; margin: 0 .625rem; touch-action: none; cursor: pointer; } .tg-play-track:focus-visible { outline: 2px solid var(--tg-accent); }
+.tg-play-track::before, .tg-play-track i { content: ""; position: absolute; top: .9375rem; left: 0; width: 100%; height: .1875rem; border-radius: 2px; background: var(--tg-rule-2); } .tg-play-track i { width: 0; background: var(--tg-accent); }
+.tg-play-track b { position: absolute; top: .4375rem; width: 1.1875rem; height: 1.1875rem; margin-left: -.59375rem; display: grid; place-items: center; border-radius: 50%; background: var(--tg-s1); box-shadow: inset 0 0 0 1.5px var(--tg-ink-3); color: var(--tg-ink-2); font-size: .6875rem; font-weight: 600; pointer-events: none; }
+.tg-play-track b.past { background: var(--tg-ink); color: var(--tg-bg); box-shadow: none; } .tg-play-track u { position: absolute; top: .25rem; width: .25rem; height: 1.5rem; margin-left: -.125rem; border-radius: 2px; background: var(--tg-accent); }
+.tg-play-keys { display: grid; grid-template-columns: auto auto minmax(6.5rem, 1fr) auto auto; gap: .375rem; }
+.tg-play-keys button { min-width: 3.125rem; min-height: 2.875rem; padding: 0 .375rem; border: 1px solid var(--tg-rule-2); border-radius: var(--tg-r-md); background: var(--tg-s1); font-size: .8125rem; font-weight: 500; line-height: 1.15; touch-action: manipulation; }
+.tg-play-keys button span, .tg-play-keys button b { display: block; font-weight: 500; } .tg-play-keys button:disabled { opacity: .4; } .tg-play-keys .main { border-color: var(--tg-accent); background: var(--tg-accent); color: var(--tg-on-accent); font-size: 1rem; font-weight: 600; }
+.tg-play button:focus-visible, .tg-play summary:focus-visible { outline: 2px solid var(--tg-accent); outline-offset: 2px; }
+@container (min-width: 54rem) {
+  .tg-play-grid { grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 1rem 1.5rem; } .tg-play-card { grid-row: 1 / 3; grid-column: 1; }
+  .tg-play-now { min-height: 11.5rem; grid-column: 2; } .tg-play-now h2 { font-size: 1.25rem; } .tg-play .tg-bchart { height: clamp(11rem, calc(100dvh - 40rem), 26rem); }
+  .tg-play-row canvas { height: 4.75rem; } .tg-play-row canvas.sm { height: 2.75rem; }
+  .tg-play-dock { display: grid; grid-template-columns: minmax(0, 1fr) 26rem; gap: 1.5rem; align-items: center; }
+}
 .tg-flash { outline: 3px solid var(--tg-accent); outline-offset: 3px; border-radius: 10px; transition: outline-color .3s; }
 
 /* The builder's option cockpit (multi-leg plan M2, mockup 119): payoff, sliders, Greeks, legs, chain pop-up. Tokens only. */

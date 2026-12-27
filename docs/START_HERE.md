@@ -47,7 +47,7 @@ indicator, structure level or zone from the Mark Library (SC-1 R18, SB-4 §7d). 
   8 cells (crypto only, master switch DRY, 24 trades so far), the strategy builder for NSE, MCX and crypto.
 - **▶ Place with the PIN sends a real order even on DRY** (doc 114 §3).
 - **Built, switched off:** orders on NSE and MCX, One-click for NSE / MCX builder rules; both controlled on `/admin/auto-trade` (docs 98, 115). **Not built:** One-click for crypto builder rules, Auto for anyone. **Not proven:** builder paper (no closed trade yet).
-- **Waiting for the owner:** mockups 130 and 131, the paper gate, the Auto gate, Kotak, a fixed internet address (`docs/task.md`).
+- **Waiting for the owner:** mockup 130, the paper gate, the Auto gate, Kotak, a fixed internet address (`docs/task.md`).
 - **Direction:** one general builder for every strategy, library first; live engines move to it only after trade-for-trade
   parity and the owner's yes. We test and develop now: **nothing new goes public** (owner, 24 Dec).
 - **Never public:** NIFTY / India results (owner, 15 Dec), until he decides at launch.

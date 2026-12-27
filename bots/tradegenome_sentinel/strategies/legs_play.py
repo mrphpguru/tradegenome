@@ -1,0 +1,208 @@
+"""The playable part of an option trade's story (mockup 131, owner 27 Dec 2026: "how legs are moving, how profit and loss
+happening, how legs are getting closed and how re-entry … play candle by candle"): every leg with its stored prices, its
+stop as it moved, its closes and the price it waits for, the whole trade's limits, and the rule's steps in plain words.
+
+It only rearranges what options/position.run(path=True) decided; it works nothing out about the market and changes no
+result. The builder's Story page draws it (resources/js/story-player.js)."""
+from __future__ import annotations
+
+from datetime import datetime
+
+from bots.tradegenome_sentinel.options import catalog, position
+from bots.tradegenome_sentinel.options.history import IST
+
+KINDS = {"CE": "call", "PE": "put", "FUT": "future"}
+STOPS = ("leg_stop", "leg_trail", "at_cost")
+MIN = 60_000
+
+
+def rs(v: float) -> str:
+    return ("−" if round(v) < 0 else "+" if round(v) > 0 else "") + f"₹{abs(v):,.0f}"
+
+
+def px(v: float) -> str:
+    return f"₹{v:,.2f}"
+
+
+def _join(xs: list[str]) -> str:
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+def _names(legs: list[dict]) -> dict[int, str]:
+    """n → "call", or "24,300 call" / "sold 24,300 call" where two legs would read the same."""
+    first = {lg["n"]: lg for lg in legs if not lg.get("again")}
+    out = {}
+    for n, lg in first.items():
+        k = KINDS[lg["kind"]]
+        same = [o for m, o in first.items() if m != n and o["kind"] == lg["kind"]]
+        if not same:
+            out[n] = k
+        elif lg["kind"] != "FUT" and all(o["strike"] != lg["strike"] for o in same):
+            out[n] = f"{lg['strike']:,.0f} {k}"
+        else:
+            out[n] = f"{'sold' if lg['side'] == 'sell' else 'bought'} {k}" if all(o["side"] != lg["side"] for o in same) else f"{k}, leg {n}"
+    return out
+
+
+def limits(pos: dict, prem: float) -> dict:
+    """The whole trade's limits in rupees (before charges, as the rule checks them)."""
+    out = {}
+    for e in pos.get("exits") or []:
+        head, _, unit = e["kind"].partition("_")
+        if head not in ("profit", "loss", "lock"):
+            continue
+
+        def inr(v, unit=unit):
+            return round(float(v) if unit == "inr" else abs(prem) * float(v) / 100, 2)
+        out[head] = {"at": inr(e["value"]), "keep": inr(e.get("keep", 0))} if head == "lock" else inr(e["value"])
+    return out
+
+
+def _legs(pos: dict, p: dict, t_in: int) -> list[dict]:
+    path, specs, names = p.get("path") or [], pos["legs"], _names(p["legs"])
+    end = p.get("exit_ms") or max([t_in, *(r["ms"] for r in path)])
+    out = []
+    for lg in p["legs"]:
+        a = lg["entry_ms"] if lg.get("again") else t_in  # a leg opens at the trade's start, on a price stored just before it
+        z = lg.get("exit_ms")
+        rule = catalog.leg_rule(pos, specs[lg["n"] - 1]) or {}
+        rows = [r for r in path if a < r["ms"] and (z is None or r["ms"] < z or not lg.get("stopped") and r["ms"] == z)]
+        mine = [(r["ms"], r["px"].get(lg["n"]), (r.get("stop") or {}).get(lg["n"])) for r in rows]
+        prices = [[a, lg["entry"]]] + [[m, v] for m, v, _ in mine if v is not None and m != z]
+        if z is not None:
+            prices.append([z, lg["parts"][-1]["px"] if lg.get("parts") else lg["exit"]])
+        stop: list = []
+        at_start = position._stop_now({"rule": rule, "side": lg["side"], "entry": lg["entry"], "qty": lg["qty"]})
+        for m, s in [(a, at_start), *((m, s) for m, v, s in mine if v is not None)]:
+            if not stop or stop[-1][1] != s:
+                stop.append([m, s])
+        parts = [[x["ms"], x["px"], x["qty"], x["why"]] for x in lg.get("parts") or []]
+        if z is not None and not parts:
+            parts = [[z, lg["exit"], lg["qty"], "exit"]]
+        again = rule.get("again") or {}
+        waits = bool(again) and any(x[3] in ("leg_stop", "leg_trail") for x in parts)
+        nxt = next((o["entry_ms"] for o in p["legs"] if o["n"] == lg["n"] and o["entry_ms"] > (z or end) - 1 and o is not lg and o.get("again")), None)
+        idle = [[r["ms"], r["idle"][lg["n"]]] for r in path if waits and z <= r["ms"] <= (nxt or end) and lg["n"] in (r.get("idle") or {})]
+        name = names[lg["n"]]
+        if name[0].isdigit():  # entered again at a new strike: it carries its own
+            name = f"{lg['strike']:,.0f} {KINDS[lg['kind']]}"
+        out.append({"n": lg["n"], "again": lg.get("again", 0), "name": name, "side": lg["side"], "strike": lg["strike"] if lg["kind"] != "FUT" else None,
+                    "qty": lg["qty"], "entry": lg["entry"], "from_ms": a, "to_ms": z, "exit": lg.get("exit"), "parts": parts, "px": prices, "stop": stop, "idle": idle,
+                    "wait": {"to_ms": nxt or min(end, _clock(z, again["until"])), "how": again["how"], "until": again["until"],
+                             "price": next(o["entry"] for o in p["legs"] if o["n"] == lg["n"]) if again["how"] == "first_price" else None}
+                    if waits and (nxt or lg.get("again", 0) < again["times"] and z < _clock(z, again["until"]) and z < end) else None})
+    return out
+
+
+def _clock(ms: int, hhmm: str) -> int:
+    h, m = map(int, hhmm.split(":"))
+    return int(datetime.fromtimestamp(ms / 1000, IST).replace(hour=h, minute=m, second=0, microsecond=0).timestamp() * 1000)
+
+
+def _amount(rule: dict) -> str:
+    return catalog._amount(rule["stop"])
+
+
+def _steps(ir: dict, pos: dict, p: dict, legs: list[dict], starts: list[dict], lim: dict, t_in: int) -> list[dict]:
+    say: dict[int, list[tuple[str, str, int]]] = {}
+
+    def add(ms: int, title: str, text: str, n: int = 0) -> None:
+        say.setdefault(ms, []).append((title, text, n))
+
+    def pl(lg: dict, price: float, qty: float) -> float:
+        return (lg["entry"] - price) * qty * (1 if lg["side"] == "sell" else -1)
+
+    def verb(lg: dict) -> str:
+        return "sell" if lg["side"] == "sell" else "buy"
+
+    several = len({datetime.fromtimestamp(x / 1000, IST).date() for x in (t_in, p.get("exit_ms") or t_in)}) > 1
+
+    for s in starts:  # what the rule waited for before it opened the trade (a clock time says itself in the first step)
+        if s["ms"] < t_in - MIN and s.get("text"):
+            add(int(s["ms"]), str(s["step"]), s["text"] if s["text"].endswith(".") else s["text"] + ".")
+    first = [lg for lg in legs if not lg["again"]]
+    sold, bought = ([lg for lg in first if lg["side"] == s] for s in ("sell", "buy"))
+    title = f"You open {len(first)} legs" if len(first) > 3 else "You " + " and ".join(f"{v} {_join(['the ' + lg['name'] for lg in xs])}" for v, xs in (("sell", sold), ("buy", bought)) if xs)
+    text = _join([f"The {lg['name']} at {px(lg['entry'])}" if i == 0 else f"the {lg['name']} at {px(lg['entry'])}" for i, lg in enumerate(first)]) + ". "
+    text += ("You earn when these prices fall, and lose when they rise." if not bought else "You earn when these prices rise, and lose when they fall." if not sold
+             else "A sold leg earns when its price falls, a bought leg when it rises.") if len(first) > 1 else (
+        f"You earn when this price {'falls' if sold else 'rises'}, and lose when it {'rises' if sold else 'falls'}.")
+    rules = [catalog.leg_rule(pos, pos["legs"][lg["n"] - 1]) or {} for lg in first]
+    if all(r.get("stop") for r in rules) and len({str(r["stop"]) for r in rules}) == 1:
+        text += f" {'Each leg closes on its own' if len(first) > 1 else 'It closes'} if its price goes {_amount(rules[0])} against you."
+    add(t_in, title, text)
+
+    end = p.get("exit_ms")
+    closing: list[tuple[dict, list]] = []
+    for lg in legs:
+        nm, rule = lg["name"], catalog.leg_rule(pos, pos["legs"][lg["n"] - 1]) or {}
+        if lg["again"]:
+            old = next(o for o in legs if o["n"] == lg["n"] and o["again"] == lg["again"] - 1)
+            f0 = next(o for o in legs if o["n"] == lg["n"] and not o["again"])
+            s0 = lg["stop"][0][1] if lg["stop"] else None
+            stop = f", with a new stop at {px(s0)}" if s0 is not None else ""
+            moved = lg["strike"] != old["strike"]
+            why = (f"Its price came back to {px(f0['entry'])}, where you first {'sold' if lg['side'] == 'sell' else 'bought'} it. " if (rule.get("again") or {}).get("how") == "first_price"
+                   else f"{round((lg['from_ms'] - old['to_ms']) / MIN)} minutes after it closed, the rule opens it again" + (f" at strike {lg['strike']:,.0f}. " if moved else ". "))
+            add(lg["from_ms"], f"You {verb(lg)} the {nm} {'in its place' if moved else 'again'}", f"{why}This time you {verb(lg)} at {px(lg['entry'])}{stop}.", lg["n"])
+        for ms, price, qty, why in lg["parts"]:
+            money = rs(pl(lg, price, qty))
+            deal = f"{'Sold' if lg['side'] == 'sell' else 'Bought'} at {px(lg['entry'])}, closed at {px(price)}: {money}."
+            who = lambda xs: f"The {xs[0]['name']} stays" if len(xs) == 1 else f"The other {len(xs)} legs stay"  # noqa: E731
+            others = [o for o in legs if o["n"] != lg["n"] and o["from_ms"] < ms and (o["to_ms"] is None or o["to_ms"] > ms)]
+            if why in ("leg_stop", "leg_trail"):
+                level = next((s for m, s in reversed(lg["stop"]) if m < ms), None)
+                past = level is not None and abs(price - level) > 0.02 * level and why == "leg_stop"
+                stay = ""
+                if others and rule.get("then") == "to_cost":
+                    stay = f" {who(others)}, with {'its' if len(others) == 1 else 'their'} stop moved to your own price" + (
+                        f", {px(others[0]['entry'])}." if len(others) == 1 else ".")
+                elif others and rule.get("then") == "stay":
+                    stay = f" {who(others)} open."
+                add(ms, f"The {nm} hits its {'trailing ' if why == 'leg_trail' else ''}stop and closes", deal + (f" The price jumped past the stop, {px(level)}." if past else "") + stay, lg["n"])
+            elif why == "at_cost":
+                add(ms, f"The {nm} is back at your price and closes", f"What it had earned is gone. {deal}", lg["n"])
+            elif why == "leg_target":
+                add(ms, f"The {nm} reaches its target and closes", deal, lg["n"])
+            elif why == "leg_time":
+                add(ms, f"The {nm} closes at its own time", deal, lg["n"])
+            elif why == "leg_close":
+                add(ms, f"The {nm} closes with it", f"The rule closes the other legs when one is stopped. {deal}", lg["n"])
+            elif why == "half":
+                add(ms, f"Half of the {nm} closes", deal, lg["n"])
+            else:
+                closing.append((lg, [ms, price, qty]))
+    if closing and end:
+        gross = p["gross_inr"]
+        head, _, _u = (p.get("exit_kind") or "").partition("_")
+        both = f"All legs together stood at {rs(gross)}. " if len(legs) > 1 else ""
+        t, pre = {"loss": (f"The {rs(lim.get('loss', 0)).lstrip('+')} loss limit closes the trade", both), "profit": (f"The {rs(lim.get('profit', 0)).lstrip('+')} profit limit closes the trade", both),
+                  "lock": ("The profit lock closes the trade", f"The trade had been above {rs((lim.get('lock') or {}).get('at', 0))}, so the rule keeps {rs((lim.get('lock') or {}).get('keep', 0))}. It fell to {rs(gross)}. ")}.get(
+            head if head in lim else "", {"time": ("Closing time, what is open closes", ""), "expiry": ("Expiry day, what is open closes", ""),
+                                          "before_expiry_days": ("The rule closes before expiry", ""), "stop": ("The chart's stop closes the trade", ""), "target": ("The chart's target closes the trade", "")}
+            .get(p.get("exit_kind") or "", ("The rule closes the trade", "")))
+        add(end, t, pre + " ".join(f"The {lg['name']} closes at {px(v)}: {rs(pl(lg, v, q))}." for lg, (_, v, q) in closing))
+    out = []
+    for n, ms in enumerate(sorted(say), 1):
+        xs = say[ms]
+        d = datetime.fromtimestamp(ms / 1000, IST)
+        out.append({"n": n, "ms": ms, "when": f"{d:%-d %b} {d:%H:%M}" if several else f"{d:%H:%M}",
+                    "title": ", then ".join(t if i == 0 else t[0].lower() + t[1:] for i, (t, _, _) in enumerate(xs)),
+                    "text": " ".join(x for _, x, _ in xs), "legs": sorted({k for _, _, k in xs if k} | ({lg["n"] for lg in first} if ms == t_in else {lg["n"] for lg, _ in closing} if ms == end else set()))})
+    return out
+
+
+def build(ir: dict, p: dict, t_in: int, starts: list[dict], index: str) -> dict | None:
+    """The story's `play` block, or None when the position never opened or no stored price was kept for it."""
+    path = p.get("path") or []
+    if not p.get("opened") or not path:
+        return None
+    pos = ir.get("position") or {}
+    legs = _legs(pos, p, t_in)
+    prem = sum(lg["entry"] * lg["qty"] * (1 if lg["side"] == "sell" else -1) for lg in p["legs"] if not lg.get("again") and lg["kind"] != "FUT")
+    lim = limits(pos, prem)
+    gaps = sorted(round((b["ms"] - a["ms"]) / MIN) for a, b in zip(path, path[1:]) if b["ms"] - a["ms"] < 90 * MIN)
+    done = p.get("exit_ms") is not None and p.get("net_inr") is not None
+    return {"index": index, "from_ms": t_in, "to_ms": p.get("exit_ms") if done else None, "last_ms": path[-1]["ms"], "legs": legs, "limits": lim,
+            "steps": _steps(ir, pos, p, legs, starts, lim, t_in), "gap_min": gaps[len(gaps) // 2] if gaps else None,
+            "gross": p["gross_inr"] if done else None, "charges": p["charges_inr"] if done else None, "net": p["net_inr"] if done else None}

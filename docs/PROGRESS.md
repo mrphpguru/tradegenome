@@ -43,7 +43,8 @@ Day-to-day detail is in `docs/TODO.md` (dated lines) and `docs/task.md` (now / n
 | **One-click for builder rules** | NSE / MCX: built, off. Crypto: not built, the auto job does not read them | doc 114 §4 |
 | **BTC / ETH viewers** | Paused until the T40 has 32 GB RAM (alerts and account sync still run) | doc 68 |
 | **Phase 5 legacy trades cutover** | Step 5a done; 5b–5f paused | `LEGACY_CUTOVER.md` |
-| **Loss analysis and multi-leg Story** (mockups 130, 131) | Drawn; wait for the owner's yes, no code | SB-5 §2 |
+| **Multi-leg Story** (mockup 131) | Built 27 Dec for option legs; waits for the owner's look | SB-5 §4 |
+| **Loss analysis** (mockup 130) | Drawn; waits for the owner's yes, no code | SB-5 §2 |
 
 ### Designed, never built or no longer used (do not restart without the owner)
 Laravel Strategy Lab, the original Strategy Compiler and Strategy Builder designs, Forward Test FT-1 (Sentinel replaced them in practice; the SB-3 rule blocks and the strategy builder skeleton of 14 Dec are built and in use) ·
@@ -128,7 +129,7 @@ FCR break, EMA5 near, EMA 5/9 hammer, EMA20 reclaim 5M, Trend Rider, gold up-mov
 ---
 
 ## 3 · What comes next (detail in `docs/task.md`)
-1. The owner's answers: mockups 130 and 131, the paper gate, the Auto gate, ₹ limits, the fixed internet address.
+1. The owner's answers: mockup 130, the paper gate, the Auto gate, ₹ limits, the fixed internet address.
 2. Prove builder paper with one rule that runs to closed trades.
 3. Live trading for all markets in the order of doc 114 §9: the gate, builder rules on CoinDCX, then the first NSE order at the smallest size (doc 115 §5), then Fyers.
 4. Backlog: `docs/TODO.md` (contracts as JSON Schema, PHP to Python engines, NIFTY gate report, chart worker split).
