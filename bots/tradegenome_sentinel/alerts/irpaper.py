@@ -35,7 +35,6 @@ _stages: dict = {"at": 0.0, "rows": []}
 _minutes: dict[str, tuple[int, dict]] = {}
 _exports: dict[str, tuple[int, dict]] = {}
 _chains: dict[tuple, object] = {}
-SNAP_CAP = 800
 RUNS = ("paper",)  # a rule on One-click keeps its paper record: the live trade follows it (doc 115)
 
 
@@ -53,10 +52,7 @@ def chain_of(ir: dict):
     ch = _chains.get(k)
     if ch is None:
         ch = _chains[k] = position.chain_for(ir)
-    ch.conn.rollback()  # autocommit off: end the read snapshot so this minute's new captures are seen
-    ch._times, ch._exp = {}, {}
-    if len(ch._snap) > SNAP_CAP:
-        ch._snap = {}
+    ch.refresh()
     return ch
 
 

@@ -83,6 +83,13 @@ class Chain:
         self._days: OrderedDict[tuple, tuple[list[int], list[int]]] = OrderedDict()
         self._focus: dict[int, Snap] = {}
 
+    def refresh(self) -> None:
+        """For a chain kept across minutes (paper): forget which captures and expiries exist, so the newest are seen. The
+        chains already read stay: a past capture never changes."""
+        self.conn.rollback()  # autocommit off: end the read snapshot
+        self._exp.clear()
+        self._days.clear()
+
     def _sources(self) -> tuple[str, ...]:
         return INTRADAY if self.mode == "intraday" else ("bhavcopy",)
 

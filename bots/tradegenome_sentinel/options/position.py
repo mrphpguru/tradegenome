@@ -337,8 +337,8 @@ def _run(position: dict, trade: dict, src, broker: str | None = None, lot: int |
     last_ms = min([history.expiry_ms(e, und.get("venue", "nse")) for e in exps] + ([int(t_end)] if t_end else []))
     moments = sorted({m for e in exps for m in src.times(e, t_in + 1, last_ms)})
 
-    def focus(since: int) -> None:  # a closed trade: read only the legs' strikes, a few queries per expiry
-        if hasattr(src, "focus") and not open_now:
+    def focus(since: int) -> None:  # read only the legs' strikes, a few queries per expiry (an open paper trade is walked again every minute)
+        if hasattr(src, "focus"):
             for i, e in enumerate(exps):
                 src.focus(e, sorted({lg["strike"] for lg in legs if lg["kind"] != "FUT" and lg["expiry"] == e.isoformat()}), since, last_ms, add=i > 0)
 

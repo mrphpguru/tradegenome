@@ -1632,3 +1632,6 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
 - 2026-12-27 (T40 deploy thread) 87657908 deployed (Exam days on a version's page). Laravel only, no restart.
   - "Show every exam trade" pressed once on draft 70: runs 79 (v69) 42 trades +6,019.25, fall 7,994.57; run 80 (v67) 42 trades +9,447.72, fall 13,903.22. Both match the search exam.
   - Both lists and an exam Story open. Each list showed 48 visible rows for 42 trades: check what the extra rows are.
+- 2026-12-27 22:00 IST (rule drafts thread) FIXED, found before the first option paper trade: the paper runner keeps one option chain for the day, and since 24 Dec (`d24a9e7e`) that chain also kept the day's first list of captures. An open paper trade never saw a later price: no leg stop, no loss or profit limit, and the opening price again at the close. No option rule had closed a paper trade yet, so no record is wrong.
+  - `history.Chain.refresh()` is now the one way to look again; `irpaper.chain_of` calls it every minute. The old test used a stand-in with the old field names, so it stayed green; the new one runs the real `Chain` on stand-in tables and fails on the old code.
+  - An open trade now reads only its own strikes each minute (`focus`), as a closed one did, not every whole chain of the day again.

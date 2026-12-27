@@ -110,25 +110,64 @@ def test_the_strategies_page_shows_a_rupee_paper_record_without_r(tmp_path, monk
     assert d["paper"]["money"]["net_inr"] == 950.0 and d["paper"]["stats"] is None and d["health"] is None
 
 
-def test_the_live_chain_is_kept_but_reads_new_captures_each_minute(monkeypatch):
-    class Conn:
-        n = 0
+class StoredConn:
+    """The two chain tables as history.Chain reads them: a capture a minute, only those stored by `now` (T40 27 Dec 2026)."""
 
-        def rollback(self):
-            Conn.n += 1
+    def __init__(self, price):
+        self.price, self.now, self.reads, self.lists, self.whole = price, 0, 0, 0, 0
 
-    class Ch:
-        def __init__(self):
-            self.conn, self._times, self._exp, self._snap = Conn(), {"x": 1}, {"y": 2}, {i: i for i in range(irpaper.SNAP_CAP + 1)}
+    def cursor(self):
+        return self
 
-    made = []
-    monkeypatch.setattr(position, "chain_for", lambda ir: made.append(1) or Ch())
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        pass
+
+    def rollback(self):
+        self.reads += 1
+
+    def execute(self, sql, a):
+        at = list(range(ms(9, 15) + 5000, self.now + 1, MIN))
+        if "DISTINCT expiry_date" in sql:
+            self.rows = [(date(2026, 12, 15),)] if at else []
+        elif "captured_at, source" in sql:
+            self.lists += 1
+            self.rows = [(t // MIN, datetime.fromtimestamp(t / 1000, timezone.utc).replace(tzinfo=None), "kotak") for t in at]
+        elif "SELECT id, future_ref" in sql:
+            self.rows = [(c, 26000.0) for c in a[0]]
+        elif "capture_id IN" in sql:
+            self.rows = [(c, float(k), p, p - 0.5, p + 0.5, p, p - 0.5, p + 0.5, 1, 1) for c in a[0] for k in a[1] for p in [self.price(c * MIN + 5000)]]
+        elif "SELECT future_ref" in sql:
+            self.rows = [(26000.0,)]
+        else:
+            self.whole += 1
+            p = self.price(a[0] * MIN + 5000)
+            self.rows = [(k, p, p - 0.5, p + 0.5, p, p - 0.5, p + 0.5, 1, 1) for k in (25950, 26000, 26050)]
+
+    def fetchall(self):
+        return self.rows
+
+    def fetchone(self):
+        return self.rows[0] if self.rows else None
+
+
+def test_the_live_chain_is_kept_and_an_open_paper_trade_sees_every_new_price(tmp_path, monkeypatch):
+    """The runner keeps one chain for the day. It once kept the day's first list of captures too, so an open trade never
+    saw a later price: no stop, no loss limit, and the 09:20 price again at the close."""
+    from bots.tradegenome_sentinel.options import history
+    conn, made = StoredConn(lambda t: 100.0 if t < ms(10, 30) else 160.0), []
+    monkeypatch.setattr(position, "chain_for", lambda ir: made.append(1) or history.Chain(conn, "NIFTY"))
     irpaper.drop_chains()
-    ir = json.loads(SAMPLE.read_text(encoding="utf-8"))["ir"]
-    a = irpaper.chain_of(ir)
-    a._snap = {1: 1}
-    b = irpaper.chain_of(ir)
-    assert a is b and len(made) == 1 and Conn.n == 2 and b._times == {} and b._exp == {} and b._snap == {1: 1}
+    p, state, sent = export(tmp_path, exits=[{"kind": "loss_inr", "value": 2000}]), {}, []
+    for h, m in ((9, 21), (9, 22), (10, 29), (10, 31)):
+        conn.now = ms(h, m) + 5000
+        irpaper.step(state, row(p), minutes(ms(h, m)), None, lambda s, x, e: sent.append((s, x)), tmp_path)
+    assert [s for s, _ in sent] == ["ready", "entered", "result"] and len(made) == 1 and conn.reads == 4
+    pos = sent[-1][1]["position"]
+    assert pos["exit_kind"] == "loss_inr" and pos["exit_ms"] == ms(10, 30) + 5000 and [lg["exit"] for lg in pos["legs"]] == [160.5, 160.5]
+    assert conn.whole <= 3, "an open trade reads its own strikes, not every whole chain of the day again each minute"
     irpaper.drop_chains()
 
 
