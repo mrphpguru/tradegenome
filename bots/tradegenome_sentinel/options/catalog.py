@@ -359,7 +359,7 @@ def exit_words(position: dict | None) -> list[str]:
          "lock_pct_of_premium": "Once the profit reaches {v}% of the premium, out if it falls back to {k}%",
          "half_inr": "Take half the lots of every leg off at ₹{v} profit",
          "half_pct_of_premium": "Take half the lots of every leg off at {v}% of the premium",
-         "before_expiry_days": "Out {v} day(s) before the nearest expiry (first price that day)"}
+         "before_expiry_days": "Out {v} trading day(s) before the nearest expiry (first price that day)"}
     out = [w[x["kind"]].format(v=_num(x["value"]), k=_num(x.get("keep", 0))) if x.get("kind") in w else str(x.get("kind", ""))
            for x in position.get("exits") or []]
     ls = position.get("leg_stop") or {}

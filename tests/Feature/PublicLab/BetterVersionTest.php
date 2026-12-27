@@ -13,6 +13,7 @@ use App\Domain\Strategy\Models\StrategySearch;
 use App\Domain\Strategy\Models\StrategyTestRun;
 use App\Domain\Strategy\Support\RuleEngine;
 use App\Domain\StrategyCompiler\Blocks\IrValidator;
+use App\Domain\StrategyCompiler\Blocks\OptionCatalog;
 use App\Domain\StrategyCompiler\Blocks\RuleChanges;
 use App\Domain\StrategyCompiler\Blocks\SearchSpace;
 use App\Livewire\Admin\BetterVersion;
@@ -243,6 +244,21 @@ class BetterVersionTest extends TestCase
         $this->travel(3)->hours();
         Artisan::call('strategy:searches', ['action' => 'stale', 'id' => 150]);
         $this->assertSame(SearchStatus::Failed, $s->fresh()->status);
+    }
+
+    public function test_a_trade_held_to_expiry_is_not_put_on_paper_yet(): void
+    {
+        $ir = $this->version()->ir;  // owner 27 Dec 2026: natural gas ₹4 call and put, held to one day before expiry
+        $this->assertFalse(OptionCatalog::held($ir), 'a rule with a closing time is not held');
+        $ir['name'] = 'Held to expiry';
+        $ir['exit'] = [];
+        $ir['position']['exits'] = [['kind' => 'before_expiry_days', 'value' => 1]];
+        $this->assertTrue(OptionCatalog::held($ir));
+        $d = app(SaveBuiltRule::class)($ir);
+        app(DecideRuleDraft::class)->approve($d, $this->owner);
+        $d = $this->tested($d->fresh());
+        $this->expectExceptionMessage('held over many days');
+        app(\App\Domain\Strategy\Actions\ChangeStrategyStage::class)($d->version, 'nifty', \App\Domain\Strategy\Enums\StrategyStage::Paper, $this->owner);
     }
 
     private function page(LabRuleDraft $d)

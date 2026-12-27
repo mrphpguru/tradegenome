@@ -55,6 +55,9 @@ final class StartSearch
             throw new InvalidArgumentException('Choose something to try.');
         }
         $c = SearchSpace::config();
+        if ($d['days']['priced'] < $c['checks']['min_days']) {
+            throw new InvalidArgumentException('Only '.$d['days']['priced'].' trades have a result so far. A search needs at least '.$c['checks']['min_days'].', or it would only find luck.');
+        }
         if (SearchDesk::already($draft, $chosen, $d['days'])) {
             throw new InvalidArgumentException('These values were already tried on the same days, so the answer would be the same. Choose other values.');
         }

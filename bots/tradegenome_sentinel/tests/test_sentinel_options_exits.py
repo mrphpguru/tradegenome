@@ -89,3 +89,37 @@ def test_a_money_exit_says_how_far_apart_the_stored_prices_were():
     assert r["net_inr"] < -2000  # past the limit: the jump came between two stored prices, plus charges
     plain = position.run(straddle(), chart_trade(ms(9, 20), ms(15, 15)), Fake(lambda t: 26000.0))
     assert plain["check_gap_min"] is None
+
+
+def test_a_monday_expiry_is_left_on_the_last_trading_day_before_it():
+    """Owner 27 Dec 2026 (natural gas): "hold before expiry 1 day". 24 Aug 2026 is a Monday: out on Friday 21, never on the Monday."""
+    from datetime import date
+    from bots.tradegenome_sentinel.options import expiries
+    assert expiries.close_day(date(2026, 8, 24), 1) == date(2026, 8, 21)
+    assert expiries.close_day(date(2026, 8, 24), 1, lambda d: d != date(2026, 8, 21)) == date(2026, 8, 20)  # that Friday a holiday
+    assert expiries.close_day(date(2026, 9, 23), 2) == date(2026, 9, 21) and expiries.close_day(date(2026, 9, 23), 0) == date(2026, 9, 23)
+
+
+def test_a_position_without_a_clock_is_held_to_the_day_before_expiry_one_trade_per_expiry():
+    from datetime import date, datetime, timedelta
+    from bots.tradegenome_sentinel.options import history
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    exps = [date(2026, 8, 24), date(2026, 9, 23), date(2026, 10, 23)]
+    at = lambda d, h, m=0: int(datetime(d.year, d.month, d.day, h, m, tzinfo=history.IST).timestamp() * 1000)  # noqa: E731
+    days = [d for i in range(60) if (d := date(2026, 8, 3) + timedelta(days=i)).weekday() < 5]  # to 1 Oct
+    minutes = {at(d, 9) + i * 60_000: (280.0, 281.0, 279.0, 280.0) for d in days for i in range(120)}
+    leg = lambda kind: {"side": "sell", "kind": kind, "strike": {"rule": "premium", "inr": 4}, "expiry": {"rule": "month", "n": 0}, "lots": 2}  # noqa: E731
+    ir = {"tf": "15m", "tz": "Asia/Kolkata", "market": "mcx_natgas", "days": ["mon", "tue", "wed", "thu", "fri"], "side": "both", "max_trades_per_day": 1,
+          "setup": [{"id": "t", "block": "at_time", "params": {"tf": "15m", "after_min": 60}, "window": {"session": "mcx_session"}}],
+          "entry": {"block": "order", "params": {"type": "close"}}, "stop": {"block": "stop", "params": {"at": "none"}}, "target": {"block": "target", "params": {"kind": "none"}},
+          "exit": [], "position": {"instrument": "options", "underlying": "mcx_natgas", "size": "NATGASMINI", "legs": [leg("CE"), leg("PE")],
+                                   "exits": [{"kind": "before_expiry_days", "value": 1}]}}
+    got = ir_eval.past_ir(ir, minutes, positions=True, expiries=lambda d: [e for e in exps if e >= d])["setups"]
+    day = lambda x: history.ist_day(x).isoformat()  # noqa: E731
+    assert [(day(x["entry_ms"]), x["exit_ms"] and day(x["exit_ms"])) for x in got] == [("2026-08-03", "2026-08-21"), ("2026-08-25", "2026-09-22"), ("2026-09-24", None)], \
+        "one trade per expiry; the last one is still open when the data ends"
+    to_expiry = {**ir, "position": {**ir["position"], "exits": []}}
+    got = ir_eval.past_ir(to_expiry, minutes, positions=True, expiries=lambda d: [e for e in exps if e >= d])["setups"]
+    assert [x["exit_ms"] and day(x["exit_ms"]) for x in got] == ["2026-08-24", "2026-09-23", None], "without a day before: to the expiry itself"
+    clock = {**ir, "exit": [{"block": "time_exit", "params": {"at": "10:30"}}]}
+    assert len(ir_eval.past_ir(clock, minutes, positions=True, expiries=lambda d: [e for e in exps if e >= d])["setups"]) == len(days), "a rule with a clock exit is as before"

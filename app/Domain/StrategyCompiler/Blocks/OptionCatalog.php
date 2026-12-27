@@ -20,6 +20,16 @@ class OptionCatalog
 
     public const MONEY_EXITS = ['loss_inr', 'profit_inr', 'loss_pct_of_premium', 'profit_pct_of_premium', 'lock_inr', 'lock_pct_of_premium'];
 
+    /**
+     * Option legs held over days: nothing on the clock closes them, so they stay to N trading days before the expiry or to the
+     * expiry itself, one trade per expiry (Sentinel ir_eval.held_position).
+     */
+    public static function held(array $ir): bool
+    {
+        return ($ir['position']['instrument'] ?? null) === 'options' && array_filter($ir['position']['legs'] ?? [], fn ($l) => ! empty($l['expiry'])) !== []
+            && array_filter($ir['exit'] ?? [], fn ($b) => in_array($b['block'] ?? null, ['time_exit', 'time_in_trade', 'signal_flip'], true)) === [];
+    }
+
     public const HALF_EXITS = ['half_inr', 'half_pct_of_premium'];
 
     /** Step 4 "When to exit" (owner 21 Dec 2026); Sentinel options/catalog.py EXITS is the same list. */
@@ -541,7 +551,7 @@ class OptionCatalog
             'lock_pct_of_premium' => 'Once the profit reaches '.self::num($x['value']).'% of the premium, out if it falls back to '.self::num($x['keep'] ?? 0).'%',
             'half_inr' => 'Take half the lots of every leg off at ₹'.self::num($x['value']).' profit',
             'half_pct_of_premium' => 'Take half the lots of every leg off at '.self::num($x['value']).'% of the premium',
-            'before_expiry_days' => 'Out '.self::num($x['value']).' day(s) before the nearest expiry (first price that day)',
+            'before_expiry_days' => 'Out '.self::num($x['value']).' trading day(s) before the nearest expiry (first price that day)',
             default => (string) ($x['kind'] ?? ''),
         }, array_values((array) ($position['exits'] ?? [])));
         $ls = (array) ($position['leg_stop'] ?? []);

@@ -5,7 +5,7 @@ the monthly of Mar / Jun / Sep / Dec, the first one in a month AFTER the day's m
 """
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 
 def monthly(expiries: list[date], y: int, m: int) -> date | None:
@@ -39,6 +39,19 @@ def month_n(expiries: list[date], d: date, n: int = 0) -> date | None:
     for _ in range(n):
         y, m = _next_month(y, m)
     return monthly(expiries, y, m)
+
+
+def close_day(expiry: date, n: int, is_open=None) -> date:
+    """The n-th trading day before the expiry (n = 0: the expiry day itself). Weekends never trade; is_open(day) says so of a
+    weekday (an exchange holiday). A Monday expiry is left on Friday, never on the Monday itself (natural gas, 24 Aug 2026)."""
+    d = expiry
+    for _ in range(n):
+        d -= timedelta(days=1)
+        for _ in range(10):  # a longer closure than that is missing data, not a holiday
+            if d.weekday() < 5 and (is_open is None or is_open(d)):
+                break
+            d -= timedelta(days=1)
+    return d
 
 
 def resolve(rule: dict, expiries: list[date], d: date) -> date | None:

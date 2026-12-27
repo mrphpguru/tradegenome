@@ -113,7 +113,7 @@ class Prices:
         if k not in self._starts:
             rows = ir_eval.past_ir(ir, self.minutes, since_ms=lo, positions=True, store=self.store, expiries=getattr(self.chain, "expiries", None))["setups"]
             self._starts[k] = [{x: r.get(x) for x in ("side", "entry_ms", "exit_ms", "exit_kind", "status")} for r in rows
-                               if r.get("entry_ms") and r.get("status") != "pending" and lo <= r["entry_ms"] and (r.get("exit_ms") or hi) <= hi]
+                               if r.get("entry_ms") and r.get("status") != "pending" and lo <= r["entry_ms"] and r.get("exit_ms") and r["exit_ms"] <= hi]
         return self._starts[k]
 
     def __call__(self, irs: list[dict], lo: int, hi: int, tell=None) -> list[dict[str, float | None]]:

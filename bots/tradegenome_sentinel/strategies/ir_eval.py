@@ -1707,11 +1707,43 @@ def _short_atr(D: Day, tf: int) -> None:
         _STORE.short_ema.setdefault((tf, 14, "atr"), set()).add(D.d.isoformat())
 
 
+def held_position(ir: dict) -> bool:
+    """Option legs with nothing on the clock that closes them the same day: held to N trading days before the expiry, or to the
+    expiry itself (Step 4 "Near expiry"). One trade per expiry (owner 27 Dec 2026, natural gas ₹4 call and put)."""
+    pos = ir.get("position") or {}
+    return pos.get("instrument") == "options" and any(lg.get("expiry") for lg in pos.get("legs") or []) \
+        and not any(b.get("block") in EXITS for b in ir.get("exit") or [])
+
+
+def held_to(D: Day) -> date | None:
+    """The last day of a held position opened today (its nearest leg decides); None: no listed expiry, or that day is not ahead."""
+    from bots.tradegenome_sentinel.options import expiries
+    pos = D.ir["position"]
+    listed = _EXPIRIES(D.d) if _EXPIRIES else []
+    exps = [expiries.resolve(lg["expiry"], listed, D.d) for lg in pos["legs"] if lg.get("expiry")]
+    if not exps or None in exps:
+        return None
+    n = next((int(x["value"]) for x in pos.get("exits") or [] if x["kind"] == "before_expiry_days"), 0)
+    end = datetime.fromtimestamp((D.live_last or (_STORE.last if _STORE else 0)) / 1000, D.tz).date()
+
+    def is_open(d: date) -> bool:
+        a = int(datetime(d.year, d.month, d.day, tzinfo=D.tz).timestamp() * 1000)
+        return d >= end or any(t in D.f for t in range(a, a + DAY_MS, MIN))
+    day = expiries.close_day(min(exps), n, is_open)
+    return day if day > D.d else None
+
+
 def trade(D: Day) -> dict | None:
     ir, f, sg = D.ir, D.f, D.dir
     en, st_, tg = ir["entry"].get("params") or {}, ir["stop"].get("params") or {}, ir["target"].get("params") or {}
     t_sig, sig, tf = D.t, D.signal, D.signal_tf
     t_exit = min((D.next_at(b["params"]["at"], t_sig) for b in ir.get("exit") or [] if b.get("block") == "time_exit"), default=t_sig + 3 * DAY_MS)
+    hold = held_position(ir)
+    if hold:
+        day = held_to(D)
+        if day is None:
+            return None
+        t_exit = int((datetime(day.year, day.month, day.day, tzinfo=D.tz) + timedelta(days=1)).timestamp() * 1000)
     off_e = float(en.get("offset_pts", 0))
     typ = en["type"]
     if typ == "close":
@@ -1830,7 +1862,8 @@ def trade(D: Day) -> dict | None:
                 if lvl is not None and (lvl - cur) * sg > 0:
                     cur = lvl
         t += MIN
-    if out is None and D.live_last is not None and t_exit > D.live_last:  # paper: still open
+    if out is None and (D.live_last is not None and t_exit > D.live_last or hold and _STORE is not None and datetime.fromtimestamp((t_exit - 1) / 1000, D.tz).date()
+                        > datetime.fromtimestamp(_STORE.last / 1000, D.tz).date()):  # paper: still open; a held one: the data ends first
         return {"side": "long" if sg == 1 else "short", "entry_ms": t_in, "exit_ms": None, "conf_ms": t_sig,
                 "entry": f"{px:.4f}", "stop": None if stop is None else f"{stop:.4f}", "target": None if target is None else f"{target:.4f}",
                 "exit": None, "exit_kind": None, "status": "open", "net_pts": None, "skipped": False,
@@ -1988,14 +2021,17 @@ def past_ir(ir: dict, minutes: dict, since_ms: int | None = None, s: dict | None
     last = datetime.fromtimestamp(st.last / 1000, tz).date() + timedelta(days=1)  # the trading day that began this evening
     st.funnel = {}  # this rule's own count, also when rules share the store (past_irs)
     st.first_day = d.isoformat()  # the first day tested: short EMA history from here on is the warm-up (short_history)
-    out = []
+    out, busy = [], None  # busy: a held position's last day; the next one waits for it
     prev, _STORE = _STORE, st
     prev_x, _EXPIRIES = _EXPIRIES, expiries
     try:
         while d <= last:
-            if d.weekday() in days:
+            if d.weekday() in days and not (busy and d <= busy):
                 _count("days")
-                out += run_day(f, d, r, st.last if live else None, day_cache=st.day((d, r["tz"])))
+                got = run_day(f, d, r, st.last if live else None, day_cache=st.day((d, r["tz"])))
+                out += got
+                if got and held_position(r):
+                    busy = datetime.fromtimestamp(got[-1]["exit_ms"] / 1000, tz).date() if got[-1].get("exit_ms") else last
             d += timedelta(days=1)
     finally:
         _STORE, _EXPIRIES = prev, prev_x

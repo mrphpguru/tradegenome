@@ -314,7 +314,7 @@ def _run(position: dict, trade: dict, src, broker: str | None = None, lot: int |
     that stops may move the others to their fill or close them; every leg closed ends the trade, unless one may still
     enter again today), then
     the whole-trade exits: profit / loss / lock in ₹ or % of the premium, half_* (half the lots of every leg, once),
-    before_expiry_days (closes on the first capture of the day N days before the nearest leg's expiry). The chart trade's
+    before_expiry_days (closes on the first capture of the N-th trading day before the nearest leg's expiry). The chart trade's
     own exits (stop, target, time, open N minutes, signal flip) close the rest. A leg entered again (owner 26 Dec 2026)
     is one more entry in `legs` with the same n and again = 1, 2 …; the whole-trade limits count every one.
 
@@ -345,7 +345,8 @@ def _run(position: dict, trade: dict, src, broker: str | None = None, lot: int |
     focus(t_in)
     exits = position.get("exits") or []
     days_before = next((int(x["value"]) for x in exits if x["kind"] == "before_expiry_days"), None)
-    close_day = exps[0] - timedelta(days=days_before) if days_before else None
+    traded = {history.ist_day(m) for m in moments}
+    close_day = expiries.close_day(exps[0], days_before, lambda d: d in traded or not traded or not min(traded) <= d <= max(traded)) if days_before else None
     half = next((x for x in exits if x["kind"] in catalog.HALF_EXITS), None)
     specs, first = position["legs"], {lg["n"]: lg["entry"] for lg in legs}
     for lg in legs:
@@ -573,7 +574,7 @@ def explore(ir: dict, lo: int, hi: int, minutes_of=None, chain=None, broker: str
     mins = (minutes_of or bench.load_minutes)(mk, lo - 6 * 86_400_000, hi)
     ch = chain or chain_for(ir)
     rows = [x for x in ir_eval.past_ir(ir, mins, since_ms=lo, positions=True, expiries=getattr(ch, "expiries", None))["setups"]
-            if (x.get("exit_ms") or hi) <= hi]
+            if x.get("exit_ms") and x["exit_ms"] <= hi]  # a trade held past the window is not a result yet
     priced = price_rows(ir, rows, ch, broker, progress)
     s = summary(priced)
     done = [x for x in priced if x["position"].get("status") in ("win", "loss")]
