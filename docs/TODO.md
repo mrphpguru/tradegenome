@@ -1725,3 +1725,5 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - [ ] L5 `legs.follow`: when every leg is replaced at once (a roll), the trade is closed and the new legs are never opened.
   - [ ] L6 Each morning the feed file is a day old for a minute or two: a false "the rule is silent" message.
   - [ ] L7 `legs_feed.write` keeps the newest 10 trades and `irpaper` only 3 days of set-ups: an older open trade leaves the feed, and its exits are never followed. For the paper thread, which builds the holding.
+- 2026-12-28 (T40 deploy thread) 1f6a1513 and b655a43c deployed (builder: money switch fits on a phone, payoff waits for prices, both breakevens, the MCX tile shows the future the options settle on). No restart: nothing running calls pricing.payoff.
+  - Draft 76: tile 291.61, breakevens 233.15–436.85. NIFTY draft 70 is still right.
