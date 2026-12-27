@@ -1685,3 +1685,7 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Builder: natgas shows monthly expiry only; NIFTY keeps weekly.
 - [x] 2026-12-27 23:45 IST (rule drafts thread) A trade held to the day before expiry and closed early by its stops blocked every new start until the next expiry (my mistake of 23:10, seen on the owner's natural gas version 3). Now one trade at a time: the next start counts once the last one closed, as the rule says (a start every day at 10:00).
   - [ ] Find a better version for held positions (refused in words for now): many rules over the same weeks re-read the prices (`SharedDays` keeps 8 days). First opening of a three-week Story takes 19 to 33 s on the T40: measure where (`took` in the builder log), then shorten.
+- 2026-12-27 (T40 deploy thread) c44924f2 deployed (held option trades one at a time; the next start counts once a stop closed the last one). Restarted public-lab and builder.
+  - v73 run 91: 16 trades, 1 won, −₹18,651, no overlaps. Change checks 92–94 were made again.
+  - v74, v64 and v33 trades are unchanged on the new code.
+  - Long Story timings: story_s 12.9 / 18.3 / 31.9 s for v74. py-spy on the builder was refused (ptrace_scope 1), so there is no profile.
