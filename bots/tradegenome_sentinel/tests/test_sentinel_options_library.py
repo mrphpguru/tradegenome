@@ -52,6 +52,9 @@ def test_test_fill_crosses_the_spread_else_last_plus_slip():
     assert pricing.test_fill({"bid": 99.0, "ask": 101.0, "ltp": 100.0}, sell=False) == (101.0, "ask")
     assert pricing.test_fill({"ltp": 100.0}, sell=True, underlying="nifty") == (98.0, "last+slip")
     assert pricing.test_fill({"ltp": 100.0}, sell=False, underlying="nifty") == (100.5, "last+slip")
+    # a ₹10 natural gas option: a round trip may not cost 13 % of the premium (runs 81 / 82, 27 Dec 2026)
+    sold, bought = (pricing.test_fill({"ltp": 10.0}, sell=s, underlying="mcx_natgas")[0] for s in (True, False))
+    assert round(bought - sold, 2) == 0.2
     assert pricing.test_fill(None, sell=True) == (None, "none")
 
 

@@ -82,6 +82,8 @@ Use these, never a copy (SC-1 R19):
 - Rule format v2: `position` {instrument options, underlying, legs[], exits[], prices}; sample
   `contracts/samples/strategy_ir_v2_straddle_920.json`. New step "At a time" (`at_time`), stop `none` (option legs only).
 - Stored chain: `options/history.py` (intraday captures, at most 10 min old, or NSE daily closes; no price = no trade).
+  Without a stored bid / ask (MCX before 7 Aug 2026) a test fill is the last price moved against us by `fills › slip_points`,
+  one row per market from measured quotes: check that row when a new market's options are cheap (natural gas, 27 Dec 2026).
   Legs over chart trades: `options/position.py` (fills, position exits, expiry, charges in ₹). Builder preview and
   Test now price option rules in rupees (no verdict for legs yet: the R bench / R paper skip them via coverage()).
 - Builder: "What you trade" (partial `builder-position`), cockpit `BuilderPayoff` + `resources/js/builder-payoff.js`
