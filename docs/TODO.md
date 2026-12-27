@@ -1661,3 +1661,7 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Natural gas mini: draft 71 / v70 / run 81, 55 trades (3 Aug – 26 Oct), −₹9,769, charges ₹5,644.
   - Crude oil mini: draft 72 / v71 / run 82, 55 trades, +₹65, charges ₹5,786, worst fall −₹3,192.
   - Nothing on paper. Stories play.
+- 2026-12-27 (T40 deploy thread) 76ebf664 deployed (natgas slip ₹0.10 each way without bid / ask, measured from stored quotes; restarted public-lab only).
+  - Natgas mini straddle re-run as run 83 (run 81 marked replaced): 55 trades, −₹5,483 (was −₹9,769). Only 3–7 Aug changed; trades from 10 Aug are identical.
+  - No public-bench file existed for option rules: position.explore never uses that cache.
+  - Alerts picks up the new slip at its next restart; no MCX rule is on paper.
