@@ -1622,3 +1622,6 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Deploy: pull, npm build, view:clear. No restart.
 - 2026-12-27 (T40 deploy thread) 00d65097 deployed (Story player: every candle press moves the clock; the money row stays in view on a phone). Page code only; build and view:clear.
   - 18 Jun Story at 390: 5M to 09:50, then 15M one candle on goes to 10:00. "Your money" ends at y 737, above the keys at 790. The last step is still −₹2,383, with no sideways scroll.
+- 2026-12-27 20:45 IST (rule drafts thread) Owner "That final exam result I want to see", "In 72 trades there are exam trade too": the trades of a test end where the hidden months begin, so no page lists the exam's trades. Given to him as a private page (version 3 and 5, 42 trades each; both totals match the exam). He put version 5 on paper himself at 20:27 IST; first trade due Mon 28 Dec 09:40.
+  - [ ] Found: the final exam (`publiclab/search.py exam`) compares profit only, while the search ranks by profit minus worst fall, his rule for best. Version 5 failed on profit (+6,019 against +9,448) with a worst fall of 7,995 against 13,903. Waits for the owner: judge the exam by both.
+  - [ ] Show a finished exam trade by trade on the version's page (offered, no yes yet).
