@@ -153,7 +153,7 @@ class BetterVersionTest extends TestCase
         $d = $this->tested($this->version());
         $this->page($d)->call('start');
         $this->finish($first = StrategySearch::sole(), true, passed: false);
-        $this->page($d)->assertSee('Nothing survived')->set('again', true)->call('start');
+        $this->page($d)->assertSee('No better version found')->set('again', true)->call('start');
         $second = StrategySearch::latest('id')->first();
         $k = $first->plan['settings'][0]['id'];
         $this->assertSame([], app(RuleChanges::class)->between(SearchSpace::rule($d->ir, $first->plan['settings'], [$k => $first->plan['settings'][0]['at'] === 2 ? 3 : 2]), $second->plan['failed'][0]));
@@ -216,11 +216,19 @@ class BetterVersionTest extends TestCase
         $d = $this->tested($this->version());
         $this->page($d)->call('start');
         $this->finish(StrategySearch::sole(), false);
-        $page = $this->page($d)->assertSee('Nothing survived')->assertSee(self::LEARN)->assertSee('not used, so it stays fresh')->assertDontSee('Save as version')->assertSee('Archive version 1');
+        $page = $this->page($d)->assertSee('No better version found')->assertSee(self::LEARN)->assertSee('not used, so it stays fresh')->assertDontSee('Save as version')->assertSee('Archive version 1')
+            ->assertSee('Version 1 is unchanged')->assertSee('2 of 3 tests made money, but none of them passed the checks')->assertSee('Why the best try was not taken');
+        $first = StrategySearch::sole();  // owner 27 Dec 2026: pressed again and again, the same tests ran twice
         $page->call('save')->assertHasErrors('search');
         $page->call('retry')->assertSet('again', true)->assertSee('Back to the last result');
         $groups = array_column(app(SearchDesk::class)->of($d)['space'], 'group', 'id');
         $this->assertNotSame([], array_filter($page->get('on'), fn ($v, $k) => $v !== [] && $groups[$k] === 'trade', ARRAY_FILTER_USE_BOTH));
+        $page->call('start')->assertHasNoErrors();
+        $this->finish(StrategySearch::latest('id')->first(), false);
+        $this->page($d)->assertSee('2 searches and 6 tests from version 1 so far')->call('retry')->assertSee('You ran exactly these 3 tests on the same days')
+            ->call('start')->assertHasErrors('search')->call('whole', $first->plan['settings'][0]['id'])->assertDontSee('You ran exactly')->call('start')->assertHasNoErrors();
+        $this->assertSame(3, StrategySearch::count(), 'the same values never run twice, other values do');
+        app(\App\Domain\Strategy\Actions\RecordSearch::class)->stop(StrategySearch::latest('id')->first());
         $this->page($d)->call('archive')->assertRedirect(route('system.lab-requests'));
         $this->assertNotNull($d->fresh()->archived_at);
     }
@@ -290,7 +298,7 @@ class BetterVersionTest extends TestCase
         File::put($f = StrategySearch::folder().'/x.json', json_encode(['base' => ['net' => -9000, 'fall' => 14000], 'own' => ['days' => 94, 'net' => -7600, 'fall' => 14000, 'left' => [['2026-06-17', 900], ['2026-07-02', 500]]], 'days' => ['from' => '2026-06-17', 'to' => '2026-10-23', 'used' => $days, 'without_price' => 3],
             'tests' => [$try(0, -4000, 15000, 1, 'better'), $try(1, 2000, 9000, 2, 'near'), $try($at, 8200, 6100, ! $wins ? 2 : ($passed ? 9 : 4), ! $wins ? 'near' : ($passed ? '' : 'exam'))], 'rounds' => [3, 0, 0], 'winner' => $wins && $passed ? 2 : null, 'best' => 2, 'flat' => [], 'mixed' => [],
             'lines' => [['id' => $k['id'], 'nets' => array_fill(0, count($k['values']), 100), 'zone' => [1, 3]]], 'months' => [['2026-06', 1200, 10], ['2026-07', -300, 23]], 'big' => 1500, 'calm' => 6700, 'learn' => [[-100, 200], [50, 60]],
-            'exam' => $wins && $exam ? ['from' => '2026-10-26', 'to' => '2026-12-24', 'days' => 42, 'base' => -900, 'tries' => [[2, $passed ? 2100 : 400, $passed]], 'series' => [[-10, 40]], 'months' => [['2026-11', 900, 20]]] : null, 'exam_short' => false, 'seconds' => 90]));
+            'exam' => $wins && $exam ? ['from' => '2026-10-26', 'to' => '2026-12-24', 'days' => 42, 'base' => -900, 'tries' => [[2, $passed ? 2100 : 400, $passed]], 'series' => [[-10, 40]], 'months' => [['2026-11', 900, 20]]] : null, 'exam_short' => false, 'seconds' => 90, 'engine' => RuleEngine::version()]));
         $this->sentinel('finish', $s, $f);
     }
 }

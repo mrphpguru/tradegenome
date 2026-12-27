@@ -76,6 +76,22 @@ final class SearchDesk
             'path' => self::path($draft, $before)];
     }
 
+    /** The finished search that already tried exactly these values from this version on these days: running it again gives the same answer. */
+    public static function already(LabRuleDraft $draft, array $on, array $days): ?StrategySearch
+    {
+        $on = array_filter($on);
+        ksort($on);
+
+        return StrategySearch::where('strategy_version_id', $draft->strategy_version_id)->where('market', $draft->ir['market'] ?? '')->where('status', SearchStatus::Done)
+            ->whereDate('learn_from', $days['from'])->whereDate('learn_to', $days['to'])->latest('id')->get()
+            ->first(function (StrategySearch $s) use ($on, $days) {
+                $tried = array_filter(array_column($s->plan['settings'], 'chosen', 'id'));
+                ksort($tried);
+
+                return $tried == $on && ($s->plan['exam'] ?? null) == $days['exam'] && (int) ($s->result['engine'] ?? 1) === RuleEngine::version();
+            });
+    }
+
     /** How many tests these choices make: [one change at a time, mixed, small steps]; the last two are at most. */
     public static function count(array $space, array $on): array
     {

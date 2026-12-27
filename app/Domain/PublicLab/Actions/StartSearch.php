@@ -55,6 +55,9 @@ final class StartSearch
             throw new InvalidArgumentException('Choose something to try.');
         }
         $c = SearchSpace::config();
+        if (SearchDesk::already($draft, $chosen, $d['days'])) {
+            throw new InvalidArgumentException('These values were already tried on the same days, so the answer would be the same. Choose other values.');
+        }
 
         return ['name' => $draft->ir['name'] ?? '', 'market' => $draft->ir['market'], 'ir' => RuleChanges::normal($draft->ir),
             'settings' => array_map(fn ($s) => $s + ['chosen' => $chosen[$s['id']]], $d['space']), 'clashes' => $this->space->clashes($draft->ir, $d['space'], $chosen),

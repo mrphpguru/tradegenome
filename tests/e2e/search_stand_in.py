@@ -9,6 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from bots.tradegenome_sentinel.publiclab import search  # noqa: E402
+from bots.tradegenome_sentinel.strategies import ir_eval  # noqa: E402
 
 sid, plan_file, how = int(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
 days = [d.isoformat() for i in range(210) if (d := date(2026, 6, 17) + timedelta(days=i)).weekday() < 5]
@@ -40,6 +41,6 @@ def price(irs, lo, hi, tell=None):
 
 
 search.result_of = lambda plan, progress=None, stopped=None, **kw: {
-    **search.Search(plan, price, moves, tell=progress.put, stopped=stopped).go(), "engine": 0}
+    **search.Search(plan, price, moves, tell=progress.put, stopped=stopped).go(), "engine": ir_eval.ENGINE_VERSION}
 print(search.artisan("start", str(sid)))
 print(search.child({"id": sid, "plan_file": str(plan_file)}, folder=plan_file.parent, send=lambda text: print("NOTE", text)))

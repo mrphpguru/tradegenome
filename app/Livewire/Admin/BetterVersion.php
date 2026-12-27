@@ -93,7 +93,7 @@ class BetterVersion extends Component
         });
     }
 
-    /** Nothing survived: once more, with the trade itself. */
+    /** No better version found: once more, with the trade itself. */
     public function retry(SearchDesk $desk): void
     {
         $this->again = true;

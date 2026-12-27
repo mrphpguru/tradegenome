@@ -18,6 +18,7 @@
         $dd = $desk['days'];
         $dates = SearchReport::dates($dd['from'], $dd['to'], $dd['priced'], $dd['missed'], $dd['exam'], false);
     }
+    $same = $phase === 'before' && $desk ? SearchDesk::already($draft, $on, $desk['days']) : null;
     $second = $phase === 'before' && $desk && $desk['path'] !== [];
     [$title, $lead] = match (true) {
         $phase === 'before' && $second => ['Is there more in version '.$n.'?', 'I start from version '.$n.' and look only where there is room left.'],
@@ -25,7 +26,7 @@
         $phase === 'run' => [match ($step) { 'queued' => 'Starting the search', 'base' => 'The search is running', 'check' => 'Now the hard part: is it luck?', 'exam' => 'The final exam', default => $num($tested).' of '.$num($total).' tests done' },
             'You can close this page. Telegram tells you when it is ready.'],
         $end => [($alive[$levels] === 1 ? '1' : $alive[$levels]).' of '.$num($tried).' survived', 'What changed: '.$changes.'.'],
-        default => ['Nothing survived', $r['base']['net'] > 0 ? 'No combination was better than version '.$n.' without looking like luck. Keep version '.$n.'.' : 'Changing these settings will not fix this strategy. Stop tuning it.'],
+        default => ['No better version found', $r['base']['net'] > 0 ? 'No combination was better than version '.$n.' without looking like luck. Keep version '.$n.'.' : 'Changing these settings will not fix this strategy. Stop tuning it.'],
     };
     $checks = [
         ['Tests tried', 'All combinations'],
@@ -78,6 +79,19 @@
                 ['One lucky number is not enough', 'The values beside a winner must earn too.'],
             ]" />
     @endif
+    @if ($phase === 'done' && ! $end)
+        <section class="tg-find-room tg-find-none" aria-label="What this search changed">
+            <h2>Version {{ $n }} is unchanged</h2>
+            <p class="s">Nothing was saved. {{ $tries['earned'] === 0 ? 'Not one of the '.$num($tried).' tests made money.' : $num($tries['earned']).' of '.$num($tried).' tests made money, but none of them passed the checks.' }}{{ $tries['searches'] > 1 ? ' That makes '.$tries['searches'].' searches and '.$num($tries['tests']).' tests from version '.$n.' so far.' : '' }}</p>
+            <div class="tg-find-win">
+                <span></span><span class="h">version {{ $n }}</span><span class="h">best try</span>
+                @foreach ($tries['changed'] as [$what, $was, $is])<span>{{ $what }}</span><span class="o">{{ $was }}</span><span class="x">{{ $is }}</span>@endforeach
+                <span>Profit after costs</span><span class="o">{{ $inr($r['base']['net']) }}</span><span class="x {{ $tone($best['n']) }}">{{ $inr($best['n']) }}</span>
+                <span>Worst fall</span><span class="o">{{ $inr($r['base']['fall'], false) }}</span><span class="x">{{ $inr($best['f'], false) }}</span>
+            </div>
+            <p class="s">Why the best try was not taken: {{ $best['n'] <= 0 ? 'it still loses money.' : lcfirst($map['tests'][$r['best']]['w']) }}</p>
+        </section>
+    @endif
     <dl class="tg-find-dates">
         <div>
             <dt>{{ $phase === 'done' ? 'Tested on' : 'Tests run on' }}</dt>
@@ -124,7 +138,8 @@
                     @endif
                 </div>
                 <div class="tg-find-acts">
-                    <button type="button" class="{{ $btn }} main" wire:click="start" wire:loading.attr="disabled" @disabled($total === 0)><span wire:loading wire:target="start">Starting…</span><span wire:loading.remove wire:target="start">{{ $total ? 'Start up to '.$num($total).' tests, about '.$minutes.' '.Str::plural('minute', $minutes) : 'Choose something to try' }}</span></button>
+                    <button type="button" class="{{ $btn }} main" wire:click="start" wire:loading.attr="disabled" @disabled($total === 0 || $same)><span wire:loading wire:target="start">Starting…</span><span wire:loading.remove wire:target="start">{{ $same ? 'Already tried, choose other values' : ($total ? 'Start up to '.$num($total).' tests, about '.$minutes.' '.Str::plural('minute', $minutes) : 'Choose something to try') }}</span></button>
+                    @if ($same)<p class="tg-find-note" role="status">You ran exactly these {{ $num($same->tests) }} tests on the same days on {{ $same->finished_at->timezone('Asia/Kolkata')->format('j M, H:i') }} IST. The answer would be the same. Tap a tile above to change what it may try.</p>@endif
                     <p class="s">A day that one of the tests has no prices for is left out for all of them, so they are always compared on the same days.</p>
                     @if ($desk['used'] > 0)<p class="s">With these, up to {{ $num($desk['used'] + $total) }} tests will have used the same days. The more tries, the easier luck gets in, so a new version must beat version {{ $n }} clearly.</p>@endif
                     @if ($again)<button type="button" class="{{ $btn }}" wire:click="$set('again', false)">Back to the last result</button>@endif
@@ -149,6 +164,7 @@
                         <p class="s">Times and limits were not the problem. A bought hedge or strikes further away change the risk itself.</p>
                         <button type="button" class="{{ $btn }} main" wire:click="retry">Search again, also the trade</button>
                     @else
+                        <p class="s">Times, limits and the trade itself were all tried. Searching again on the same days will not help. Try another market or another idea.</p>
                         <button type="button" class="{{ $btn }}" wire:click="retry">Choose other values and search again</button>
                     @endif
                     <button type="button" class="{{ $btn }}" wire:click="archive" wire:confirm="Archive version {{ $n }}? You can restore it from the list.">Archive version {{ $n }}</button>

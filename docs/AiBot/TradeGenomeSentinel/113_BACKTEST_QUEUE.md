@@ -122,6 +122,8 @@ with its values as edits (`ops`) on the rule, the values chosen, the learning da
 Only option rules with a finished official test by today's rule engine. Not offered: "skip big-move days", which nobody can know in the morning.
 While it runs the page shows `<x-tg.wait>` at the top (27 Dec, owner: "I pressed the button but nothing is happening"): `SearchReport::wait` hands it
 the version's own days while phase `base` prices them (progress file: `share`, `day`, `trades`), then every test by its result. The map appears with the first test.
+A search without a winner says "No better version found", that the version is unchanged, and shows it beside the best try with every changed setting (27 Dec). The same
+values on the same days by the same engine never run twice (`SearchDesk::already`): the owner had pressed the same 274 tests twice.
 
 ## 1e. Paper for block rules (control panel phase 2, SB-3 §4d; owner 14 Dec 2026)
 

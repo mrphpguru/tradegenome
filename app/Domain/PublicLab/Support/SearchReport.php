@@ -70,7 +70,11 @@ final class SearchReport
         $names = fn (array $ids) => array_map(fn ($k) => lcfirst($sets[$k]['long']), $ids);
         $tests = array_map(fn ($t) => ['f' => $t['f'], 'n' => $t['n'], 'k' => $t['k'], 'o' => $t['w'] !== 'failed' && $t['k'] < 5 ? $t['k'] : 0, 'c' => $combo($t['c']), 'w' => self::why($t, $r, $base, $next)], $r['tests']);
 
-        return ['r' => $r, 'end' => $end, 'next' => $next, 'best' => $best, 'changes' => $combo($best['c']), 'alive' => $alive, 'examined' => $examined,
+        $all = StrategySearch::where('strategy_version_id', $s->strategy_version_id)->where('market', $s->market)->where('status', SearchStatus::Done)->pluck('tests');
+
+        return ['tries' => ['searches' => $all->count(), 'tests' => (int) $all->sum(), 'earned' => count(array_filter($r['tests'], fn ($t) => $t['n'] > 0)),
+            'changed' => array_map(fn ($x) => [$sets[$x[0]]['name'], $sets[$x[0]]['now'], $sets[$x[0]]['values'][$x[1]]['label']], $best['c'])],
+            'r' => $r, 'end' => $end, 'next' => $next, 'best' => $best, 'changes' => $combo($best['c']), 'alive' => $alive, 'examined' => $examined,
             'failed' => $end && ! $examined ? SearchDesk::failedExam($draft, SearchSpace::rule($s->plan['ir'], $s->plan['settings'], $s->winner()), $s->id) : null,
             'own' => $r['own'] ?? null, 'saved' => $s->savedVersion ? LabRuleDraft::where('strategy_version_id', $s->saved_version_id)->whereNull('archived_at')->value('id') : null,
             'levels' => $examined ? 4 : ($end ? 3 : 4), 'tried' => count($tests), 'flat' => $names($r['flat']),
