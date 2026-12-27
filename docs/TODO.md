@@ -1717,3 +1717,11 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   front month's future (319.70, December) beside January options; it now shows the future these options settle on (291.6, the price the
   payoff already used). The payoff named one breakeven (436.85) because the other (233.15) lay just left of the picture; the picture now
   takes in the breakevens beyond the outer strikes (`pricing.payoff` and `option-payoff.js`, same numbers, test + journey `change_in_builder`).
+- 2026-12-28 00:15 IST (live trading thread) Read only: can the leg trader (doc 115) hold a trade for days, weeks or months? The record on disk, day orders and the stop put back each morning are built; these must be fixed before a REAL trade is held overnight. No code before Monday's Kotak test and paper trade are over:
+  - [ ] L1 `legs_checks.session_open` says open at NSE 09:00 to 09:15 and on holidays (tested: 25 Dec, 26 Jan). A sold leg's stop would be refused twice there, and two refusals close the whole trade at the open. Needs the exchange's own open from sessions.json and the trading calendar.
+  - [ ] L2 `legs._by_hand`: positions that come back empty for 20 s (broker not yet loaded in the morning) read as "closed by hand", and the trade is given up while it is still there. Overnight legs need a surer sign, and a message to the owner.
+  - [ ] L3 A leg that ended while we were away (stop filled, contract expired) is booked at price 0: a sold leg shows a false profit, which also loosens the day's loss limit. Needs the real fill, else "not known".
+  - [ ] L4 Nothing closes a real leg before expiry by itself: MCX options turn into futures. The rule's exit must come while the exchange is open; the trader needs its own last-day check too.
+  - [ ] L5 `legs.follow`: when every leg is replaced at once (a roll), the trade is closed and the new legs are never opened.
+  - [ ] L6 Each morning the feed file is a day old for a minute or two: a false "the rule is silent" message.
+  - [ ] L7 `legs_feed.write` keeps the newest 10 trades and `irpaper` only 3 days of set-ups: an older open trade leaves the feed, and its exits are never followed. For the paper thread, which builds the holding.
