@@ -84,7 +84,7 @@ class OptionCatalog
     }
 
     /**
-     * The expiry days a rule may name on this market, weekly first where one exists: MCX and BANKNIFTY options expire monthly only
+     * The expiry days a rule may name on this market, weekly first where one exists: MCX options expire monthly only
      * (owner 27 Dec 2026: "Mcx does not have weekly expiry").
      *
      * @return list<string>

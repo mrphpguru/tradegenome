@@ -164,7 +164,7 @@ class StrategyBuilderTest extends TestCase
             ->assertSet('ir.day_limits.skip_expiry', 'month')->assertSet('ir.ways.0.all.0.params.expiry', 'month')
             ->set('ir.day_limits.skip_expiry', 'week')->assertSet('ir.day_limits.skip_expiry', 'month');
         $this->assertSame(['week', 'month'], \App\Domain\StrategyCompiler\Blocks\OptionCatalog::expiryDays('nifty'));
-        $this->assertSame(['month'], \App\Domain\StrategyCompiler\Blocks\OptionCatalog::expiryDays('banknifty'));
+        $this->assertSame(['month'], \App\Domain\StrategyCompiler\Blocks\OptionCatalog::expiryDays('mcx_crude'));
 
         $gold = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'crypto')->call('startBuilding')
             ->assertSet('stage', 'start')->assertSee('Step 2 of 6')->assertDontSee('It is the')->call('toggleGuard', 'skip_expiry')
