@@ -1507,3 +1507,4 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
 - 2026-12-27 (T40 deploy thread) 665bb53f deployed (a combination that failed the exam cannot win a later search; version 5 says it did not pass). No migration or route. Pull, build, view:clear, config:cache; restarted public-lab only.
   - Tests: search 12 and PublicLab PHP pass.
   - Live: draft 70 shows "Did not pass the final exam … +₹6,019 and version 3 made +₹9,448". strategy-search/68 opens and shows the last search with the same warning (Start not pressed). No errors.
+  - [ ] Mockup 130 "Why it loses" (https://claude.ai/artifact/48nFQgeZ9AUn9atw6k9Ve5): 32 losses of version 5 = NIFTY turned back 14 (-22,321), first stop used up the loss limit 6 (-13,605), other leg earned too little 12 (-5,497). To build: `position.run(path=True)` has the lines, reasons come from `legs[].stopped` + `position_exit`. Compute in the test job, not in the page (speed rule).
