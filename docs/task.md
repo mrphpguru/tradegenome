@@ -21,7 +21,7 @@ gets its line in `docs/PROGRESS.md`. Older text, word for word: `docs/archive/ta
 | What a strategy must pass on paper before One-click; the gate from One-click to Auto | doc 114 §7 |
 | Broker for NSE and MCX orders (Kotak recommended), a registered fixed internet address, ₹ risk limits | doc 114 §5, §6, §9 |
 | His look at what went live on 26 Dec: waiting screen, versions, Find a better version (only he presses Start) | SB-5 |
-| Lens bot: a new token in the T40 `.env` as `SENTINEL_LENS_TELEGRAM_TOKEN`, never through chat | doc 97 |
+| Lens bot runs; did he replace its token, which was once pasted in a chat? If not: revoke in BotFather, new one in the T40 `.env` (`SENTINEL_LENS_TELEGRAM_TOKEN`), never through chat | doc 97, TODO AB16 |
 | BANKNIFTY, FINNIFTY, MIDCPNIFTY day end at 15:14 | TODO 9 Dec |
 
 ## Next, in order (after his answers)

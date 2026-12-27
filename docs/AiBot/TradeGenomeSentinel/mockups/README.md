@@ -42,7 +42,7 @@ Next number: **132**. "View" is the owner's private link, for the phone; it is t
 | 104 | [`104_rsi5232_trade_story_mockup.html`](104_rsi5232_trade_story_mockup.html) | Story of an RSI 52/32 trade | **BUILT** | 6 Dec: "do end to end work" | [RSI 52/32 104](../104_RSI_5232_NIFTY.md) | file |
 | 102 | [`102_chart_story_mockup.html`](102_chart_story_mockup.html) | Chart story, numbered marks | **BUILT** | 1 Dec: approved | [Story rule 102](../102_CHART_STORY_RULE.md) | file |
 | 98 | [`98_auto_trade_panel_mockup.html`](98_auto_trade_panel_mockup.html) | Auto trade panel | **BUILT** | 26 Nov: "No need mockup. Build."; later screens differ | [Auto trade 98 §7](../98_AUTO_TRADE_CONTROL_PANEL.md) | file |
-| 97 | [`97_ask_bot_mockup.html`](97_ask_bot_mockup.html) | Lens, the evening bot | **BUILT** | 24 Nov: "Yes"; waits for a new bot token | [Ask bot 97](../97_ASK_BOT.md) | file |
+| 97 | [`97_ask_bot_mockup.html`](97_ask_bot_mockup.html) | Lens, the evening bot | **BUILT** | 24 Nov: "Yes"; runs on the T40 | [Ask bot 97](../97_ASK_BOT.md) | file |
 | 95 | [`95_multichart_links_mockup.html`](95_multichart_links_mockup.html) | Several charts, linked | **BUILT** | 22 Nov | [Layout rule 90](../90_SCREEN_AND_LAYOUT_RULE.md) | file |
 | 94 | [`94_account_extras_mockup.html`](94_account_extras_mockup.html) | Account extras | **BUILT** | 22 Nov | [Account ledger ACC-1](../../../ACC-1_ACCOUNT_LEDGER.md) | file |
 | 93 | [`93_two_wallets_chart_mockup.html`](93_two_wallets_chart_mockup.html) | Two wallets on the chart | **BUILT** | 22 Nov | [Two wallets 65](../65_TWO_WALLETS.md) | file |

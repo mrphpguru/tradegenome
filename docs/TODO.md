@@ -1526,3 +1526,4 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - [ ] FOUND: CI `quality` is red on main: Pint style in 6 files of `app/Domain/StrategyCompiler/Blocks` (one `pint` run fixes them), then 256 PHPStan findings, mostly missing array types. Not touched here: other threads work in those files.
   - [ ] FOUND: the word "DRY" misleads: ▶ Place + PIN sends a real order on DRY. Proposal: say it on the panel and the card (a small wording change, needs the owner's yes).
   - [ ] FOUND: no builder rule has a closed paper trade; all five started versions (26, 27, 28, 33, 46) are paused. Prove one end to end before any One-click work for builder rules.
+  - [x] AB17 is done: `sentinel@lens` was active on the T40 on 27 Dec (PROGRESS and task said it still waited). AB16 (was the token replaced?) stays open.

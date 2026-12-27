@@ -9,6 +9,7 @@ risk management on live market, of NSE, MCX and crypto. Prepare a complete doc โ
 This page says **who does what, on which market, and what is missing**. The details stay with their owners: doc 98
 (panel and checks), 99 (execution), 101 (stages and record), 109 (take it late), 61 / 63 / 64 (SL, close, trail),
 60 / 86 (Telegram), 104 (NSE options). If this page and one of them disagree, fix it in the same commit.
+The owner's short version for the phone: https://claude.ai/artifact/5BJJ5s3NY8oWsbVAZybKb6 (update it when ยง4 changes).
 
 ---
 

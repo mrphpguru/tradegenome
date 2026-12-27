@@ -5,7 +5,8 @@ metadata:
   type: project
 ---
 Owner asked 27 Dec 2026 how a builder strategy goes from optimised to paper (30 trades) to One-click or Auto. Plan, waiting
-for his answers, no code: https://claude.ai/artifact/617CVdxXDQa47adgvAHdq6.
+for his answers, no code: https://claude.ai/artifact/617CVdxXDQa47adgvAHdq6. Phone version of doc 114:
+https://claude.ai/artifact/5BJJ5s3NY8oWsbVAZybKb6.
 
 - Proposed: 30 paper trades AND 20 new trading days (the search's paper exam), checks computed on the page, dry run in the
   last 5 paper days, One-click 1 lot, 20 One-click trades, Auto 1 lot. Any rule change = new version from zero.

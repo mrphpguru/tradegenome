@@ -28,8 +28,8 @@ Day-to-day detail is in `docs/TODO.md` (dated lines) and `docs/task.md` (now / n
 | **Account ledger**: money in/out, P&L, fees, by market | Laravel `/admin/account` | `ACC-1_ACCOUNT_LEDGER.md` |
 | **News Risk Engine** | Sentinel job `news` | doc 62 |
 | **Strategy Truth Lab, public** (education only): leaderboard, strategy pages, rule sheets, pictures, replays, guess / challenge / comments — open since 12 Dec 2026 23:11 IST, at https://thetradegenome.com since 13 Dec (Hetzner, lab-only mode; files pushed from the T40 every 5 min); Telegram channel @tradegenomelab (each post after the owner's tap); backtest queue + Test now (doc 113) | `/lab` (Laravel) + `publiclab` (Sentinel) | doc 111 |
-
 | **One-click trading, crypto only**: ▶ Place + PIN on 8 cells (EMA5 gold, silver, crude; FVG natural gas, crude; EMA buy, EMA200 trendline, Asia box gold); checks, size, SL, crash recovery, lease, `/stop`; 24 trades 30 Nov to 22 Dec. Master switch DRY: nothing is sent by itself, ▶ Place still sends a real order | Sentinel `auto/` + Laravel `/admin/auto-trade` | docs 114, 98, 99, 109 |
+| **Lens bot** (evening review, weekly strategy review Mon 07:30 IST): running on the T40; whether its old token was replaced (AB16) is not known | Sentinel `lens/` | doc 97 |
 | **Strategy builder** for NSE, MCX and crypto: pick a market, build in steps or legs, backtest, trades as a Story, versions side by side, Find a better version, paper | Laravel + `sentinel@builder`, `sentinel@public-lab` | SB-5 |
 | **Libraries** (one owner each): sessions, marks (indicators, structure, zones, trend lines), options, option price, charges, margin, crypto fees and leverage | `config/` + Sentinel + Laravel readers | SC-1 R17 to R19 |
 | **Docs compulsory**: a push without its docs is stopped; every approved mockup listed and linked (27 Dec) | `docs/docs_check.py`, `.githooks/` | SC-1 R20 |
@@ -39,7 +39,6 @@ Day-to-day detail is in `docs/TODO.md` (dated lines) and `docs/task.md` (now / n
 |---|---|---|
 | **Paper for builder rules** | Built and deployed, but **not proven**: no closed paper trade yet; the five versions that were started are all paused | SB-5 §3 |
 | **Auto** (no approval) | Built, locked for every strategy. Needs a passed holdout, 20 One-click trades and the owner's yes | docs 101, 114 §7 |
-| **Lens bot** (evening review bot) | Built; waiting on a new bot token (TODO AB16) | doc 97 |
 | **Orders on NSE and MCX** | **Agreed 27 Dec, not built.** Both sidecars only read. Needs a registered fixed internet address, no market orders for algos, and the owner's choice of broker | doc 114 §4, §6; doc 104 §6 |
 | **One-click for builder rules** | Not built; the auto job does not read them | doc 114 §4 |
 | **BTC / ETH viewers** | Paused until the T40 has 32 GB RAM (alerts and account sync still run) | doc 68 |
