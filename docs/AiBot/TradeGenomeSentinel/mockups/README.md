@@ -12,10 +12,11 @@
 `docs_check.py` stops a push when a mockup has no row here or its doc has no link back.
 
 **Status:** BUILT = live or on main · PARTLY = part built, the rest is named · WAITS = the owner has not said yes, **do not build** · REJECTED = do not use.
-Next number: **132**. "View" is the owner's private link, for the phone; it is the same page.
+Next number: **133**. "View" is the owner's private link, for the phone; it is the same page.
 
 | # | Mockup | What it shows | Status | Owner's word | Belongs to | View |
 |---|---|---|---|---|---|---|
+| 132 | [`132_auto_trade_nse_mcx/`](132_auto_trade_nse_mcx/index.html) | Auto trade page: NSE and MCX switches, broker, limits; One-click switch per builder rule | **WAITS** | 27 Dec 15:18 IST: "We have settings page for auto trade That must be used to controle everything's"; screens shown, his yes to the look is open | [Auto trade panel 98](../98_AUTO_TRADE_CONTROL_PANEL.md) | pictures in the thread |
 | 131 | [`131_multi_leg_story/`](131_multi_leg_story/index.html) | Story of a multi-leg trade, legs and money on one clock | **WAITS** | 27 Dec 13:15 IST: "Clear but Can you explain How and where it will implement"; plan answered, no yes to build yet | [Story rule 102](../102_CHART_STORY_RULE.md) | [open](https://claude.ai/artifact/TYXmHPJHcg4FkDAtXmDnfo) |
 | 130 | [`130_why_it_loses/`](130_why_it_loses/index.html) | Why a strategy loses: losses sorted by reason | **WAITS** | 27 Dec: shown, no answer yet | [Builder SB-5](../../../strategy-builder/SB-5_BUILDER_TODAY.md) | [open](https://claude.ai/artifact/48nFQgeZ9AUn9atw6k9Ve5) |
 | 129 | [`129_find_better_version/`](129_find_better_version/index.html) | Find a better version (search) | **BUILT** | 26 Dec: "Yes it seems ok … Build it", plus the tested dates | [Backtest queue 113 §1d](../113_BACKTEST_QUEUE.md) | [open](https://claude.ai/artifact/WrDFbrHhCMyZHoQU35F681) |

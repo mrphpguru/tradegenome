@@ -129,7 +129,7 @@
             <section class="{{ $card }} p-5 sm:p-6" aria-labelledby="ov-modes">
                 <h2 id="ov-modes" class="text-sm font-semibold text-slate-900">Automated now</h2>
                 @php
-                    $on = collect($effective['strategies'])->flatMap(fn ($s, $id) => collect($s['modes'])->flatMap(fn ($w, $m) => collect($w)->reject(fn ($mode) => $mode === 'off')->map(fn ($mode, $wallet) => $s['name'].' · '.$s['markets'][$m].' · '.$wallet.' — '.RuleCatalog::MODES[$mode]))->values());
+                    $on = collect($effective['strategies'] + $effective['builder_rules'])->flatMap(fn ($s, $id) => collect($s['modes'])->flatMap(fn ($w, $m) => collect($w)->reject(fn ($mode) => $mode === 'off')->map(fn ($mode, $wallet) => $s['name'].' · '.$s['markets'][$m].' · '.$wallet.' — '.RuleCatalog::MODES[$mode]))->values());
                 @endphp
                 @forelse ($on as $line)
                     <p class="mt-2 text-sm text-slate-700">{{ $line }}</p>
@@ -238,6 +238,38 @@
             @empty
                 <p class="mt-3 text-sm text-slate-500">No strategies: Sentinel's strategy registry was not found.</p>
             @endforelse
+            <div class="mt-5 border-t border-slate-100 pt-4">
+                <h3 class="font-medium text-slate-900">Your builder rules <span class="text-sm font-normal text-slate-500">· NSE and MCX</span></h3>
+                <p class="mt-1 max-w-3xl text-sm text-slate-600">Every rule you send to paper shows here and gets a dry run. Your limits and the broker are in <button type="button" wire:click="show('limits')" class="font-medium text-primary-600 hover:underline">Limits &amp; changes</button>.</p>
+                @if ($effective['builder_rules'] === [])
+                    <p class="mt-2 text-sm text-slate-500">No NSE or MCX rule is on paper now. Open a rule in the builder and tap Send to paper trading.</p>
+                @endif
+                <div class="mt-3 grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr))]">
+                    @foreach ($effective['builder_rules'] as $id => $s)
+                        @foreach ($s['markets'] as $market => $marketLabel)
+                            @php
+                                $on = ($modes[$id][$market]['INR'] ?? 'off') !== 'off';
+                                $whyR = $whyNotRule($id, $market);
+                                $wait = $pending->first(fn ($c) => $c->scope === RuleCatalog::SCOPE_MODE && $c->key === RuleCatalog::modeKey($id, $market, 'INR'));
+                            @endphp
+                            <div class="rounded-xl border border-slate-200 p-3" wire:key="{{ $id }}-{{ $market }}">
+                                <div class="flex items-center justify-between gap-3">
+                                    <div class="min-w-0">
+                                        <p class="text-sm font-medium text-slate-900">{{ $s['name'] }}</p>
+                                        <p class="text-xs {{ $on ? 'text-primary-700' : 'text-slate-500' }}">{{ $marketLabel }} · {{ $on ? 'Automated · One-click' : 'Not automated' }}</p>
+                                    </div>
+                                    <x-tg.switch :on="$on" :disabled="$whyR !== null && ! $on" label="Automate {{ $s['name'] }} {{ $marketLabel }}"
+                                                 wire:click="toggleAutomate('{{ $id }}', '{{ $market }}', 'INR')" />
+                                </div>
+                                <p class="mt-1 text-xs text-slate-500">{{ $whyR && ! $on ? 'Cannot be switched on yet: '.$whyR.'.' : $s['paper_trades'][$market].' paper trades' }}</p>
+                                @if ($wait)
+                                    <p class="mt-1 text-xs text-amber-700">Saved: {{ $wait->new_value === 'off' ? 'Off' : 'On · One-click' }} from {{ $ist($wait->effective_at) }} IST</p>
+                                @endif
+                            </div>
+                        @endforeach
+                    @endforeach
+                </div>
+            </div>
             <p class="mt-4 text-xs text-slate-500">Switching on works at once while auto trading is OFF or in DRY RUN (nothing can be sent). Once LIVE (or LIVE is waiting) it is a riskier change and takes effect {{ ['next_0600' => 'at the next 06:00 IST', '1h' => 'after 1 hour', 'now' => 'at once'][$acc['change_wait']] ?? $waitText }}. Switching off always works at once.</p>
             @include('livewire.auto-trade.confirm', ['what' => 'modes'])
         </section>
@@ -278,6 +310,7 @@
             <p class="mt-1 text-sm text-slate-500">Every limit is yours to set. The grey safety ceiling is built into the code and only stops a typing mistake or a bug. A strategy's own risk can never be above your limit.</p>
             @foreach ($groups($accountDefs) as $group => $defs)
                 <h3 class="mt-6 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{{ $group }}</h3>
+                @if (isset(RuleCatalog::GROUP_NOTES[$group]))<p class="mt-1 text-sm text-slate-500">{{ RuleCatalog::GROUP_NOTES[$group] }}</p>@endif
                 @foreach ($defs as $key => $def)
                     <div class="mt-3 grid gap-2 border-t border-slate-100 pt-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center" wire:key="acc-{{ $key }}">
                         <div class="min-w-0">

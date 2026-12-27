@@ -5,6 +5,7 @@ namespace App\Domain\AutoTrade\Services;
 use App\Domain\AutoTrade\Models\AutoTradeChange;
 use App\Domain\AutoTrade\Models\AutoTradeSetting;
 use App\Domain\AutoTrade\Support\AutoTradeChangeRefused;
+use App\Domain\AutoTrade\Support\BuilderRuleCatalog;
 use App\Domain\AutoTrade\Support\RuleCatalog;
 use App\Domain\AutoTrade\Support\SentinelStrategyCatalog;
 use Carbon\CarbonImmutable;
@@ -26,6 +27,7 @@ final class AutoTradeChangeService
     public function __construct(
         private readonly AutoTradeSettings $settings,
         private readonly SentinelStrategyCatalog $catalog,
+        private readonly BuilderRuleCatalog $builder,
     ) {}
 
     /**
@@ -237,6 +239,11 @@ final class AutoTradeChangeService
         ]);
     }
 
+    private function from(string $strategy): SentinelStrategyCatalog|BuilderRuleCatalog
+    {
+        return BuilderRuleCatalog::owns($strategy) ? $this->builder : $this->catalog;
+    }
+
     private function assertScope(string $scope, array $keys): void
     {
         if (in_array($scope, [RuleCatalog::SCOPE_ACCOUNT, RuleCatalog::SCOPE_DEFAULT], true)) {
@@ -260,7 +267,7 @@ final class AutoTradeChangeService
         if ($scope === RuleCatalog::SCOPE_MODE) {
             foreach ($keys as $key) {
                 $parts = explode('|', (string) $key);
-                if (count($parts) !== 3 || ! in_array($parts[2], RuleCatalog::WALLETS, true) || ! $this->catalog->has($parts[0], $parts[1])) {
+                if (count($parts) !== 3 || ! in_array($parts[2], RuleCatalog::WALLETS, true) || ! $this->from($parts[0])->has($parts[0], $parts[1])) {
                     throw new AutoTradeChangeRefused([$key => 'no such strategy, market or wallet']);
                 }
             }
@@ -278,7 +285,7 @@ final class AutoTradeChangeService
         }
         if ($scope === RuleCatalog::SCOPE_MODE && $value !== 'off') {
             [$strategy, $market, $wallet] = explode('|', $key);
-            if (($why = $this->catalog->whyNotAutomatable($strategy, $market, $wallet)) !== null) {
+            if (($why = $this->from($strategy)->whyNotAutomatable($strategy, $market, $wallet)) !== null) {
                 throw new InvalidArgumentException($why);
             }
         }

@@ -46,22 +46,20 @@ class Broker(X.Exchange):
 
 
 class Day:
-    def __init__(self, tmp_path, monkeypatch, spot=lambda t: 26000.0, stage="paper", exits=None, limits=True):
+    def __init__(self, tmp_path, monkeypatch, spot=lambda t: 26000.0, one_click=False, exits=None, limits=True):
         self.t, self.root, self.said, self.state = ms(9, 10), tmp_path / "legs", [], {}
         class Now(Fake):  # the live chain never knows a price of later
             def times(s, expiry, lo, hi):
                 return super().times(expiry, lo, min(hi, self.t))
         self.src, self.file = Now(spot), export(tmp_path, exits=[{"kind": "loss_inr", "value": 2000}] if exits is None else exits)
-        self.row = {**row(self.file), "stage": stage}
+        self.row = row(self.file)
         monkeypatch.setattr(legs_feed, "FEED", self.root / "feed")
         monkeypatch.setattr(irpaper.time, "time", lambda: self.t / 1000)
         monkeypatch.setattr(irpaper, "PAPER", tmp_path / "paper")
         cfg = json.loads(json.dumps(rules.load()))
         cfg["entry"]["max_spread_pct"] = 5
-        if limits:
-            cfg["real_orders"]["nse"] = True
-            for x in cfg["limits"].values():
-                x["set"] = x["proposed"]
+        mine = {"fo_nse": "on", **{f"fo_{n}": str(x["proposed"]) for n, x in cfg["limits"].items()}} if limits else {}
+        cfg = rules.owned(cfg, {"account": {"master": "dry", "fo_broker": "kotak", **mine}, "builder_rules": {"rule-7": {"modes": {"nifty": {"INR": "one_click" if one_click else "off"}}}}})
         self.cfg, self.b, self.gate, self.stop = cfg, Broker(lambda: self.t, self.src), (True, ""), tmp_path / "STOP"
         self.start()
 
@@ -129,7 +127,7 @@ def pin(d, oid):
 
 
 def test_one_click_is_offered_waits_for_the_pin_then_opens_and_closes_with_the_rule(tmp_path, monkeypatch):
-    d = Day(tmp_path, monkeypatch, stage="one_click")
+    d = Day(tmp_path, monkeypatch, one_click=True)
     assert sorted(r["outcome"] for r in d.to(9, 21)) == ["dry", "offered"]
     assert d.b.sent == [] and d.trade(True) is None  # an offer is not an order
     text, kb = d.said[-1]
@@ -150,11 +148,11 @@ def test_one_click_is_offered_waits_for_the_pin_then_opens_and_closes_with_the_r
 
 
 def test_every_missing_yes_keeps_real_orders_out(tmp_path, monkeypatch):
-    d = Day(tmp_path, monkeypatch, stage="one_click", limits=False)
+    d = Day(tmp_path, monkeypatch, one_click=True, limits=False)
     got = next(r for r in d.to(9, 21) if r["real"])
     assert got["outcome"] == "skip" and "limit is not set" in got["why"] and "real orders are off for NSE" in got["why"]
     for change in ("gate", "money", "hand", "stop", "late", "lease"):
-        w = Day(tmp_path / change, monkeypatch, stage="one_click") if (tmp_path / change).mkdir() is None else None
+        w = Day(tmp_path / change, monkeypatch, one_click=True) if (tmp_path / change).mkdir() is None else None
         w.to(9, 21)
         oid = next(k for k in O.load(w.r.offers_path))
         w.t += 30_000
@@ -176,7 +174,7 @@ def test_every_missing_yes_keeps_real_orders_out(tmp_path, monkeypatch):
 
 
 def test_while_stopped_a_real_trade_is_told_and_left_with_its_stops(tmp_path, monkeypatch):
-    d = Day(tmp_path, monkeypatch, stage="one_click")
+    d = Day(tmp_path, monkeypatch, one_click=True)
     d.to(9, 21)
     pin(d, next(iter(O.load(d.r.offers_path))))
     d.r.step()
@@ -191,7 +189,7 @@ def test_while_stopped_a_real_trade_is_told_and_left_with_its_stops(tmp_path, mo
 
 
 def test_a_silent_rule_opens_nothing_and_its_open_trade_says_so(tmp_path, monkeypatch):
-    d = Day(tmp_path, monkeypatch, stage="one_click")
+    d = Day(tmp_path, monkeypatch, one_click=True)
     d.to(9, 21)
     pin(d, next(iter(O.load(d.r.offers_path))))
     d.r.step()
@@ -203,8 +201,35 @@ def test_the_brokers_lot_must_be_ours_and_the_unit_known(tmp_path, monkeypatch):
     d = Day(tmp_path, monkeypatch)
     d.b.lot = 75
     assert "the broker's lot is 75, ours 65" in d.to(9, 21)[0]["why"]
-    assert rules.load()["brokers"]["kotak"]["quantity"]["mcx"] is None and not any(rules.load()["real_orders"][v] for v in ("nse", "mcx"))
-    assert all(x["set"] is None for x in rules.load()["limits"].values())  # the owner's numbers: this test changes with his yes
+    assert rules.load()["brokers"]["kotak"]["quantity"]["mcx"] is None
+
+
+def test_the_auto_trade_page_is_the_only_control(tmp_path, monkeypatch):
+    off = rules.owned(rules.load(), None)  # the page cannot be read
+    assert off["master"] == "off" and not any(off["real_orders"].values()) and not rules.one_click(off, 7, "nifty")
+    assert all(rules.limit(off, n, True) is None for n in off["limits"])
+    assert rules.limit(rules.owned(rules.load(), {"account": {"fo_max_lots": "2", "fo_day_loss_inr": "0"}}), "max_lots", True) == 2
+    d = Day(tmp_path, monkeypatch, one_click=True)
+    d.to(9, 21)
+    d.cfg = {**d.cfg, "master": "off"}
+    pin(d, next(iter(O.load(d.r.offers_path))))
+    d.r.step()
+    assert d.b.sent == [] and "OFF" in d.said[-1][0]
+    (tmp_path / "b").mkdir()
+    d = Day(tmp_path / "b", monkeypatch, one_click=True)
+    d.cfg = {**d.cfg, "master": "off"}
+    assert d.to(9, 21) == [] and d.r.book.trades == {}
+
+
+def test_a_new_broker_on_the_page_takes_new_trades_only(tmp_path, monkeypatch):
+    d = Day(tmp_path, monkeypatch)
+    d.to(9, 21)
+    other = Broker(lambda: d.t, d.src)
+    other.name = "fyers"
+    d.r.named = lambda n: {"kotak": d.b, "fyers": other}[n]
+    d.cfg = {**d.cfg, "broker": {**d.cfg["broker"], "use": "fyers"}}
+    d.to(15, 17)
+    assert d.r.broker is other and d.trade()["broker"] == "kotak" and d.trade()["state"] == "closed"
 
 
 def test_the_planned_loss_takes_the_tightest_limit():

@@ -5,8 +5,9 @@ Every pass, for every rule the paper runner reports (auto/legs_feed.py):
   · DRY, for every rule on paper: its new trade is checked, sized and driven through the real order code (auto/legs.py)
     against a pretend broker at the broker's real prices. Nothing can be sent. The result says what orders, waits and
     prices would have made of the paper trade.
-  · One-click, only for a rule the owner put there: the trade is offered on Telegram with ▶ Place; his PIN is the
+  · One-click, only for a rule the owner switched on at the Auto trade page: the trade is offered on Telegram with ▶ Place; his PIN is the
     approval, every check runs again, then the same code drives the real broker.
+The page's master switch at OFF, or the page not readable = no new trade of either kind.
 Then every open trade follows its paper trade: a leg the rule closed is closed here.
 
   python -m bots.tradegenome_sentinel.auto.legs_run         run (every 5 s)
@@ -35,7 +36,6 @@ EVERY_S = 5
 REST_S = 15  # an open trade that rests is looked at this often
 OFFER_MS = 5 * 60_000
 LOOK_BACK_MS = 10 * 60_000  # an older trade is never logged: no flood after a start
-ONE_CLICK = "one_click"
 
 
 def plan(feed: dict, sig: dict, broker, only: set[str] | None = None) -> list[dict]:
@@ -125,7 +125,7 @@ class Runner:
         mine = self.book.open(real)
         day = rules.day_of(now)
         done = [t for t in self.book.trades.values() if t["real"] is real and t["state"] not in OPEN_STATES and rules.day_of(t.get("done_ms") or 0) == day]
-        return legs_checks.check(feed, sig, legs, self._try(lambda: self.broker.quotes([lg["contract"] for lg in legs])) or {}, now, real=real, cfg=cfg, pin=pin,
+        return legs_checks.check(feed, sig, legs, self._try(lambda: self.broker.quotes([lg["contract"] for lg in legs])) or {}, now, real=real, cfg=cfg, broker=self.broker.name, pin=pin,
                                  open_risk=sum(t.get("risk_inr") or 0 for t in mine), open_trades=len(mine), day_net=sum((t.get("money") or {}).get("net_inr", 0) for t in done),
                                  positions=self._try(self.broker.positions) if real else {}, others={lg["contract"]["token"] for t in mine for lg in t["legs"] if held(lg)},
                                  funds=self._try(lambda: self.broker.funds((catalog.underlying(feed["underlying"]) or {}).get("venue", ""))) if real else None, gate=self._try(lambda: self.gate(feed)) or (None, "could not be worked out"),
@@ -199,6 +199,8 @@ class Runner:
             return "refused", "Already sent once."
         if self.now() > o["expires_ms"]:
             return "expired", "Too late: the offer was over. Nothing was sent."
+        if self.cfg().get("master", "off") == "off":
+            return "refused", "Auto trading is OFF on the Auto trade page. Nothing was sent."
         if s := kill.stopped(self.kill_path):
             return "refused", f"Trading is stopped (by {s.get('by')}). Nothing was sent."
         ok, why = self.lease()
@@ -273,15 +275,19 @@ class Runner:
 
     # ---- a pass -------------------------------------------------------------------------------------------------------
     def step(self) -> list[dict]:
-        feeds = legs_feed.read(self.root / "feed")
+        feeds, use = legs_feed.read(self.root / "feed"), self.cfg()["broker"].get("use")
+        if self.named and use and use != self.broker.name:
+            self.broker = self.named(use)
         for t in self.book.open():  # what is open comes before anything new
             self.follow(t, feeds)
         self.approvals_pass(feeds)
-        out = []
+        cfg, out = self.cfg(), []
+        if cfg.get("master", "off") == "off":
+            return out
         for f in feeds:
             for key, sig in f["trades"].items():
                 out.append(self.decide(f, key, sig, False))
-                if f["stage"] == ONE_CLICK and not kill.stopped(self.kill_path):
+                if rules.one_click(cfg, f["version_id"], f["market"]) and not kill.stopped(self.kill_path):
                     out.append(self.decide(f, key, sig, True))
         return [r for r in out if r]
 
@@ -309,8 +315,10 @@ def main() -> int:
     from bots.tradegenome_sentinel.alerts import notify
     from bots.tradegenome_sentinel.auto.lease import Lease
     from bots.tradegenome_sentinel.broker import sidecar
-    lease = Lease()
-    r = Runner(sidecar.chosen(), named=sidecar.named, lease=lambda: (lease.beat(), lease.held())[1], tell=lambda text, buttons=None, reply_to=None: notify.telegram_post(text, buttons, reply_to)[1])
+    from bots.tradegenome_sentinel.auto.settings import Settings
+    lease, page = Lease(), Settings()
+    cfg = lambda: rules.owned(rules.load(), page.get()[0])  # noqa: E731
+    r = Runner(sidecar.chosen(cfg()), named=sidecar.named, cfg=cfg, lease=lambda: (lease.beat(), lease.held())[1], tell=lambda text, buttons=None, reply_to=None: notify.telegram_post(text, buttons, reply_to)[1])
     print("legs: every rule on paper gets a dry run; a real order needs One-click, every check and your PIN", flush=True)
     while True:
         try:

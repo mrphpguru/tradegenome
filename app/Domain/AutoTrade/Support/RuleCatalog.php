@@ -56,6 +56,12 @@ final class RuleCatalog
     /** How a strategy may enter to be automated (owner 30 Nov 2026: FVG's resting limit too, "make this strategy functional"). */
     public const AUTOMATABLE_ENTRIES = ['market', 'limit'];
 
+    public const CRYPTO_LIMITS = 'Your limits · crypto';
+
+    public const INDIA = 'NSE and MCX';
+
+    public const GROUP_NOTES = [self::INDIA => 'Your numbers. 0 = not set, and while one limit is not set no real order can go out.'];
+
     public const WALLETS = ['INR', 'USDT'];
 
     public const LEVELS = ['hard' => 'Hard', 'soft' => 'Soft', 'off' => 'Off'];
@@ -96,29 +102,68 @@ final class RuleCatalog
             'change_wait' => ['group' => 'When changes take effect', 'label' => 'A riskier change takes effect', 'type' => 'choice',
                 'default' => 'next_0600', 'options' => ['next_0600' => 'Next 06:00 IST', '1h' => 'After 1 hour', 'now' => 'At once'],
                 'order' => ['next_0600', '1h', 'now']],
-            'max_risk_pct' => ['group' => 'Your limits', 'label' => 'Risk per trade, max', 'type' => 'number', 'unit' => '%',
+            'max_risk_pct' => ['group' => self::CRYPTO_LIMITS, 'label' => 'Risk per trade, max', 'type' => 'number', 'unit' => '%',
                 'default' => '1', 'min' => '0.05', 'ceiling' => '2', 'riskier' => 'up'],
-            'max_open_risk_pct' => ['group' => 'Your limits', 'label' => 'Total open risk, max', 'type' => 'number', 'unit' => '%',
+            'max_open_risk_pct' => ['group' => self::CRYPTO_LIMITS, 'label' => 'Total open risk, max', 'type' => 'number', 'unit' => '%',
                 'default' => '2', 'min' => '0.1', 'ceiling' => '5', 'riskier' => 'up'],
-            'max_leverage' => ['group' => 'Your limits', 'label' => 'Leverage, max', 'type' => 'number', 'unit' => '×',
+            'max_leverage' => ['group' => self::CRYPTO_LIMITS, 'label' => 'Leverage, max', 'type' => 'number', 'unit' => '×',
                 'default' => '5', 'min' => '1', 'ceiling' => '20', 'riskier' => 'up'],
-            'max_open_trades' => ['group' => 'Your limits', 'label' => 'Open Sentinel trades, max', 'type' => 'number', 'unit' => '',
+            'max_open_trades' => ['group' => self::CRYPTO_LIMITS, 'label' => 'Open Sentinel trades, max', 'type' => 'number', 'unit' => '',
                 'default' => '3', 'min' => '1', 'ceiling' => '6', 'riskier' => 'up', 'integer' => true],
-            'max_trades_day' => ['group' => 'Your limits', 'label' => 'Trades a day, all strategies, max', 'type' => 'number', 'unit' => '',
+            'max_trades_day' => ['group' => self::CRYPTO_LIMITS, 'label' => 'Trades a day, all strategies, max', 'type' => 'number', 'unit' => '',
                 'default' => '6', 'min' => '1', 'ceiling' => '20', 'riskier' => 'up', 'integer' => true],
-            'daily_loss_floor_r' => ['group' => 'Your limits', 'label' => 'Daily loss stop, all trades', 'type' => 'number', 'unit' => 'R',
+            'daily_loss_floor_r' => ['group' => self::CRYPTO_LIMITS, 'label' => 'Daily loss stop, all trades', 'type' => 'number', 'unit' => 'R',
                 'default' => '-5', 'min' => '-10', 'ceiling' => '-0.5', 'riskier' => 'down',
                 'help' => 'Hand and Sentinel trades together; reached = no new Sentinel entries until 06:00 IST.'],
         ];
+        $rows += self::indiaRows();
         foreach (self::QTY_CEILING as $market => $wallets) {
             foreach ($wallets as $wallet => $ceiling) {
-                $rows['max_qty_'.$market.'_'.$wallet] = ['group' => 'Your limits', 'label' => 'Max quantity · '.strtoupper($market).' · '.$wallet,
+                $rows['max_qty_'.$market.'_'.$wallet] = ['group' => self::CRYPTO_LIMITS, 'label' => 'Max quantity · '.strtoupper($market).' · '.$wallet,
                     'type' => 'number', 'unit' => '', 'default' => $ceiling, 'min' => '0', 'ceiling' => $ceiling, 'riskier' => 'up',
                     'market' => $market, 'wallet' => $wallet];
             }
         }
 
         return $rows;
+    }
+
+    /**
+     * NSE and MCX (doc 115; owner 27 Dec 2026: this page controls everything). The owner's number for each limit; 0 = he
+     * has not set it, so Sentinel refuses every real order and the dry run uses config/live_orders.json › proposed.
+     */
+    private static function indiaRows(): array
+    {
+        $orders = self::liveOrders();
+        $limit = static function (string $name, string $label, string $unit, string $ceiling, string $help) use ($orders): array {
+            return ['group' => self::INDIA, 'label' => $label, 'type' => 'number', 'unit' => $unit, 'default' => '0', 'min' => '0',
+                'ceiling' => $ceiling, 'riskier' => 'up', 'zero' => 'Not set', 'integer' => true,
+                'help' => trim($help.' Dry run until set: '.number_format($orders['limits'][$name]['proposed']).'.')];
+        };
+        $switch = static fn (string $venue): array => ['group' => self::INDIA, 'label' => 'Real orders on '.$venue, 'type' => 'choice', 'default' => 'off',
+            'options' => ['off' => 'Off', 'on' => 'On (each trade still needs your PIN)'], 'order' => ['off', 'on']];
+
+        return [
+            'fo_nse' => $switch('NSE'),
+            'fo_mcx' => $switch('MCX'),
+            'fo_broker' => ['group' => self::INDIA, 'label' => 'Broker for new trades', 'type' => 'choice', 'default' => $orders['broker']['default'],
+                'options' => array_map('ucfirst', array_combine($orders['broker']['built'], $orders['broker']['built'])),
+                'help' => 'An open trade stays with the broker it was opened at.'],
+            'fo_risk_per_trade_inr' => $limit('risk_per_trade_inr', 'Loss of one trade, max', '₹', '25000', 'All legs together, after charges.'),
+            'fo_day_loss_inr' => $limit('day_loss_inr', 'Loss in one day, max', '₹', '50000', 'Reached = no new trade that day.'),
+            'fo_open_risk_inr' => $limit('open_risk_inr', 'Planned loss of all open trades, max', '₹', '50000', 'Every open NSE and MCX trade together.'),
+            'fo_max_open_trades' => $limit('max_open_trades', 'Open trades, max', '', '5', 'At the same time.'),
+            'fo_max_lots' => $limit('max_lots', 'Lots a leg, max', '', '10', 'Each leg of a trade.'),
+            'fo_safety_stop_pct' => $limit('safety_stop_pct', 'Safety stop at the exchange', '% above the fill', '300',
+                'On every sold option, for the day the T40 or the internet is down (100 = double the price). Your rule\'s own exits come first.'),
+        ];
+    }
+
+    private static function liveOrders(): array
+    {
+        static $doc = null;
+
+        return $doc ??= json_decode((string) file_get_contents(base_path('config/live_orders.json')), true, 512, JSON_THROW_ON_ERROR);
     }
 
     public static function rules(): array

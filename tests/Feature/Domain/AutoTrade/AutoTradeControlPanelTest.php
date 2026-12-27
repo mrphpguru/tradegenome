@@ -10,11 +10,16 @@ use App\Domain\AutoTrade\Support\AutoTradeChangeRefused;
 use App\Domain\AutoTrade\Support\AutoTradeChangeText;
 use App\Domain\AutoTrade\Support\RuleCatalog;
 use App\Domain\AutoTrade\Support\SentinelStrategyCatalog;
+use App\Domain\Strategy\Models\Strategy;
+use App\Domain\Strategy\Models\StrategyStageChange;
+use App\Domain\Strategy\Models\StrategyVersion;
+use App\Domain\Strategy\Support\PaperRecord;
 use App\Livewire\AutoTrade\AutoTradePanel;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -614,5 +619,65 @@ class AutoTradeControlPanelTest extends TestCase
             ->set('useDefault.chase_r', true)
             ->assertSet('useDefault.chase_level', true)
             ->assertSet('form.chase_r', '0.3');  // back to the value it follows
+    }
+
+    private function onPaper(array $ir, string $market, int $trades): string
+    {
+        $s = Strategy::create(['user_id' => $this->user->id, 'name' => $ir['name']]);
+        $v = StrategyVersion::create(['strategy_id' => $s->id, 'version_number' => 1, 'is_active' => true, 'effective_from' => now()]);
+        $v->forceFill(['ir' => $ir])->saveQuietly();
+        StrategyStageChange::create(['strategy_version_id' => $v->id, 'market' => $market, 'stage' => 'paper', 'decided_by' => $this->user->id]);
+        $dir = PaperRecord::dir();
+        @mkdir($dir, 0777, true);
+        file_put_contents($dir.'/v'.$v->id.'__'.$market.'.json', json_encode(['summary' => ['trades' => $trades], 'trades' => []]));
+
+        return 'rule-'.$v->id;
+    }
+
+    public function test_nse_and_mcx_limits_start_unset_wait_and_reach_sentinel(): void
+    {
+        $e = $this->settings->forSentinel($this->user->id)['account'];
+        $this->assertSame(['off', 'off', 'kotak', '0'], [$e['fo_nse'], $e['fo_mcx'], $e['fo_broker'], $e['fo_risk_per_trade_inr']]);
+        foreach (array_keys(json_decode(file_get_contents(base_path('config/live_orders.json')), true)['limits']) as $name) {
+            $this->assertArrayHasKey('fo_'.$name, $e);
+        }
+        $now = $this->at('2026-12-27 10:00');
+        $r = $this->changes->request($this->user->id, RuleCatalog::SCOPE_ACCOUNT, ['fo_risk_per_trade_inr' => '4,000', 'fo_nse' => 'on'], now: $now);
+        $this->assertCount(2, $r['pending']);
+        $this->assertStringContainsString('Not set → 4000 ₹', app(AutoTradeChangeText::class)->line($r['pending'][0]));
+        $this->changes->applyDue($this->at('2026-12-28 00:31'));
+        $e = $this->settings->forSentinel($this->user->id)['account'];
+        $this->assertSame(['on', '4000'], [$e['fo_nse'], $e['fo_risk_per_trade_inr']]);
+        $off = $this->changes->request($this->user->id, RuleCatalog::SCOPE_ACCOUNT, ['fo_nse' => 'off'], now: $now);
+        $this->assertCount(1, $off['applied']);  // off is always at once
+        $this->expectException(AutoTradeChangeRefused::class);
+        $this->changes->request($this->user->id, RuleCatalog::SCOPE_ACCOUNT, ['fo_risk_per_trade_inr' => '400000']);
+    }
+
+    public function test_a_builder_rule_goes_to_one_click_on_this_page_after_its_paper_trades(): void
+    {
+        $this->app->useStoragePath($tmp = sys_get_temp_dir().'/tg-at-'.uniqid());
+        @mkdir($tmp.'/framework/views', 0777, true);
+        $legs = ['position' => ['legs' => [['side' => 'sell', 'kind' => 'CE']]]];
+        $early = $this->onPaper(['name' => 'Early straddle'] + $legs, 'nifty', 12);
+        $ready = $this->onPaper(['name' => 'Ready straddle'] + $legs, 'nifty', 31);
+        $this->onPaper(['name' => 'Gold rule with no legs'], 'xau', 40);
+        $this->app->forgetInstance(AutoTradeSettings::class);
+
+        $doc = app(AutoTradeSettings::class)->forSentinel($this->user->id);
+        $this->assertSame([$early, $ready], array_keys($doc['builder_rules']));
+        $changes = app(AutoTradeChangeService::class);
+        try {
+            $changes->request($this->user->id, RuleCatalog::SCOPE_MODE, [$early.'|nifty|INR' => 'one_click']);
+            $this->fail('too early');
+        } catch (AutoTradeChangeRefused $e) {
+            $this->assertStringContainsString('12 of 30 paper trades', implode(' ', $e->errors));
+        }
+        $this->actingAs($this->user);
+        Livewire::test(AutoTradePanel::class, ['tab' => 'strategies'])->call('show', 'strategies')
+            ->assertSee('Early straddle')->assertSee('12 of 30 paper trades')->assertDontSee('Gold rule with no legs')
+            ->call('toggleAutomate', $ready, 'nifty', 'INR')->call('askSave', 'modes')->set('password', 'secret-pw')->call('save')->assertHasNoErrors();
+        $this->assertSame('one_click', app(AutoTradeSettings::class)->forSentinel($this->user->id)['builder_rules'][$ready]['modes']['nifty']['INR']);
+        File::deleteDirectory($tmp);
     }
 }

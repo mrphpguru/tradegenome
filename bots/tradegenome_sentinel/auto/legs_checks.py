@@ -1,6 +1,6 @@
 """The checks before a trade with legs opens on NSE or MCX (doc 115 §4). Each gives {name, ok, why}; ok None = not known,
 which counts as a no for a real order. Money is in rupees after charges; every limit is the owner's, from
-config/live_orders.json: a real order is refused while one of them is not set, the dry run uses the proposed number."""
+the Auto trade page (broker/rules.owned): a real order is refused while one of them is not set, the dry run uses the proposed number."""
 from __future__ import annotations
 
 from datetime import date
@@ -57,7 +57,7 @@ def session_open(venue: str, now_ms: int) -> bool:
 
 
 def check(feed: dict, sig: dict, plan: list[dict], quotes: dict, now_ms: int, *, real: bool, cfg: dict, open_risk: float, open_trades: int, day_net: float,
-          positions: dict | None, others: set[str], funds: float | None, gate: tuple[bool | None, str], orders_on: bool | None, pin: bool = False) -> dict:
+          positions: dict | None, others: set[str], funds: float | None, gate: tuple[bool | None, str], orders_on: bool | None, broker: str, pin: bool = False) -> dict:
     """plan: the legs with their contract, qty in the underlying's money units and order quantity (legs_run.plan)."""
     und = catalog.underlying(feed["underlying"]) or {}
     venue, e = und.get("venue", ""), cfg["entry"]
@@ -87,7 +87,7 @@ def check(feed: dict, sig: dict, plan: list[dict], quotes: dict, now_ms: int, *,
     busy = [lg["contract"]["symbol"] for lg in plan if lg["contract"]["token"] in others or (positions or {}).get(lg["contract"]["token"])]
     out.append(_c("your own trades", None if positions is None else not busy, f"already held: {', '.join(busy)}" if busy else "positions could not be read"))
     loss, how = planned_loss(plan, feed, sig, lim("safety_stop_pct"))
-    cost = fees(plan, und, cfg["broker"]["use"], rules.day_of(now_ms))
+    cost = fees(plan, und, broker, rules.day_of(now_ms))
     risk = None if loss is None else round(loss + cost, 2)
     top = lim("risk_per_trade_inr")
     out.append(_c("risk of this trade", None if risk is None or top is None else risk <= top,
@@ -103,9 +103,9 @@ def check(feed: dict, sig: dict, plan: list[dict], quotes: dict, now_ms: int, *,
     need_inr = margin.at_entry([{**lg, "entry_ms": now_ms, "expiry": lg["expiry"]} for lg in plan], feed["underlying"])
     out.append(_c("money in the account", None if need_inr is None or funds is None else funds >= need_inr,
                   "could not be read" if funds is None else f"needs about ₹{need_inr or 0:,.0f} (our estimate), ₹{funds:,.0f} free"))
-    out.append(_c("the owner's switch", bool(cfg["real_orders"].get(venue)), f"real orders are off for {venue.upper()}"))
+    out.append(_c("the owner's switch", bool((cfg.get("real_orders") or {}).get(venue)), f"real orders are off for {venue.upper()} on the Auto trade page"))
     out.append(_c("the broker's order door", orders_on, "the sidecar's own order switch is off"))
-    out.append(_c("stage", feed["stage"] == "one_click", "the rule is on paper, not on One-click"))
+    out.append(_c("stage", rules.one_click(cfg, feed["version_id"], feed["market"]), "the rule is not on One-click on the Auto trade page"))
     out.append(_c("paper gate", gate[0], gate[1]))
     failed = [c for c in out if c["ok"] is not True and (real or c["name"] not in REAL_ONLY)]
     return {"pass": not failed, "failed": [c["name"] for c in failed], "why": "; ".join(f"{c['name']}: {c['why']}" for c in failed),

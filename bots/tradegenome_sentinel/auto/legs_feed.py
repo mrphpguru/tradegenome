@@ -39,7 +39,7 @@ def write(row: dict, ir: dict, rows: list[dict], since: int, now_ms: int, root: 
     vid = int(row["version_id"])
     trades = {f"v{vid}|{x['conf_ms']}": t for x in rows if (x.get("conf_ms") or 0) >= since and (t := trade(x))}
     pos = ir["position"]
-    body = {"version_id": vid, "name": ir["name"], "market": row["market"], "stage": row["stage"], "at_ms": now_ms, "underlying": pos["underlying"], "size": pos.get("size"),
+    body = {"version_id": vid, "name": ir["name"], "market": row["market"], "at_ms": now_ms, "underlying": pos["underlying"], "size": pos.get("size"),
             "exits": pos.get("exits") or [], "leg_rules": {str(i + 1): _rule(pos, lg) for i, lg in enumerate(pos["legs"])},
             "trades": dict(sorted(trades.items(), key=lambda kv: kv[1]["at_ms"])[-KEEP:])}
     root.mkdir(parents=True, exist_ok=True)

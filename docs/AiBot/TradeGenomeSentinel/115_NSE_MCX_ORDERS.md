@@ -7,7 +7,8 @@ Owner, 27 Dec 2026: "We will do end to end for nsc and mcx we will do kotack api
 ## 1 · The parts
 | Part | File |
 |---|---|
-| Every number and switch | `config/live_orders.json` |
+| The owner's switches, broker, limits, One-click per rule | the Auto trade page `/admin/auto-trade` (doc 98), laid over the file by `broker/rules.owned()` |
+| Fixed numbers (waits, tries, what a broker calls things, dry-run limits) | `config/live_orders.json` |
 | The only code that sends to Kotak / to Fyers | `sidecar/orders.py` / `sidecar-fyers/orders.py`, the same doors (`/orders/place`, `/orders/cancel`, `/orders`, `/positions/net`, `/funds`) |
 | A broker, the same calls for each | `bots/tradegenome_sentinel/broker/` (`sidecar.py`: Kotak and Fyers; `pretend.py` = the dry run; Dhan later) |
 | What a rule on paper holds now | `auto/legs_feed.py`, written by `alerts/irpaper.py` each minute |
@@ -21,8 +22,8 @@ It is a job of its own beside `sentinel@auto` (R16): following an order for 45 s
 ## 2 · The paper trade is the brain
 The live trade opens what the paper trade opened and closes what it closed, leg by leg: stops, targets, trails, "enter
 again", time and money exits. There is no second copy of those rules, so what runs is what was tested (doc 101).
-- **Dry run:** every NSE / MCX rule on paper gets one by itself. Real contracts and real Kotak prices, a pretend exchange.
-- **One-click:** the rule must be on the `one_click` stage. The offer lives 5 minutes; after the PIN every check runs again.
+- **Dry run:** every NSE / MCX rule on paper gets one by itself, while the page's master switch is DRY or LIVE. Real contracts and real Kotak prices, a pretend exchange.
+- **One-click:** the rule must be switched on at the Auto trade page › Strategies › Your builder rules. The offer lives 5 minutes; after the PIN every check runs again.
 
 ## 3 · How a trade moves
 1. **Buys before sells, always:** the bought leg first on the way in, the sold leg first on the way out.
@@ -54,11 +55,11 @@ All of these are checked in code; one missing and nothing is sent.
 
 | Need | Whose | Today |
 |---|---|---|
-| `limits` in ₹, open trades, lots, safety stop | owner | not set (the dry run shows them against the proposed numbers) |
-| `real_orders.nse` / `.mcx` | owner's yes in words | off |
+| Limits in ₹, open trades, lots, safety stop (Auto trade page) | owner | not set (the dry run shows them against the proposed numbers) |
+| Real orders on NSE / MCX (Auto trade page) | owner switches it himself, with his password | off |
 | `KOTAK_ORDERS_ENABLED=true` in the sidecar's `.env` | owner's yes, on the T40 | off |
 | A fixed internet address registered in Kotak Neo › Trade API | owner | not registered. Only place / modify / cancel need it; reading works without. The login must come from the same address |
-| The rule on One-click, paper gate passed | owner, and the gate | no stage button yet, gate not worked out yet |
+| The rule on One-click, paper gate passed | owner, and the gate | the switch opens at 30 paper trades; the rest of the gate is not worked out, so Sentinel still refuses |
 | Kotak's order book words (`ordSt`, field names) seen once on the real account | read on the T40 | **not seen**: written from Kotak's documents. An unknown word counts as "still open" |
 | MCX: does Kotak count units or lots | Kotak's answer | not known, so MCX is refused. Its list says crude lot 100; a wrong guess is 100 times too large |
 | Freeze quantity per order | exchange circular | not filled in: more than 1 lot is refused |
@@ -73,12 +74,12 @@ Then: the smallest size first, one NIFTY leg bought and sold again, with the own
 - Fixed address: two allowed, one change in 7 days, IPv4 ([Kotak](https://www.kotakneo.com/platform/kotak-neo-trade-api/static-ip-details/)).
 
 ## 7 · Fyers (built 27 Dec 2026, switched off)
-- Same path, same checks. `config/live_orders.json › broker.use` names the broker for new trades; an open trade stays where it was opened.
+- Same path, same checks. The Auto trade page names the broker for new trades; an open trade stays where it was opened.
 - Its own switch: `FYERS_ORDERS_ENABLED=true` in the app's `.env`. It also needs the fixed internet address (doc 114 §6).
 - MCX is counted in lots there (its own contract list says 1 lot). Status numbers and field names are from
   [Fyers' order book page](https://fyers.in/api-docs/v3/api/trading/order-book/get-orders/); not yet seen on the real account.
 - Fyers returns each order's tag, so an order without an answer is found by its tag. Its code -99 means "not known", never "no".
 
 ## 8 · Not built yet
-The One-click stage button (needs a mockup) · the gate worked out · Dhan · one risk total together with crypto · RSI 52/32
+The gate worked out · Dhan · one risk total together with crypto · RSI 52/32
 (it has its own paper runner, not the feed of §2) · a check of real fills against the broker's contract note.

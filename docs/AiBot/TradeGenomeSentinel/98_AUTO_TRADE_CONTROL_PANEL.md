@@ -3,6 +3,12 @@
 **Status:** control panel BUILT 26 Nov 2026 (owner: "No need mockup. Build. One is default rule, but every strategy has
 their own rule"): Laravel page `/admin/auto-trade`, see §11. **Execution is built too (doc 99) and One-click sends real orders on CoinDCX since 30 Nov 2026.** The picture for all markets, built or only agreed: **doc 114**.
 
+**NSE and MCX (owner, 27 Dec 2026: "We have settings page for auto trade That must be used to controle everything's"):** this
+page is the only control for them too. Limits & changes › NSE and MCX: real orders per exchange, broker, loss per trade / day /
+all open, open trades, lots, safety stop (`RuleCatalog::indiaRows`, 0 = not set = no real order). Strategies › Your builder
+rules: Off / One-click per rule version (`BuilderRuleCatalog`), open after `live_gate.min_paper_trades`. Same password, same
+wait for riskier changes, same history, same Stop. Sentinel reads it through `broker/rules.owned()`; page not readable = off.
+
 **Owner, 26 Nov 2026:** "Yes I agree to go. Now first we have control panel where we can define in details if and buts
 if auto and one click. We can leave any trade in auto mode after that sentinel take care trade. And think in details all
 possibility and loop holes and security. Then we will move to execution level design."
@@ -17,7 +23,7 @@ rules", extended with the auto-trade settings. Sizing and brakes are doc 79 §4.
 doc 61 (SL), doc 63 (close / move SL / target), doc 64 (trail, book 50 %). Strategy evidence comes from doc 49 (tracker)
 and doc 81 (live / retired).
 
-**Mockups:** [98](mockups/98_auto_trade_panel_mockup.html) auto trade panel (built). Owner's words: [mockup list](mockups/README.md).
+**Mockups:** [98](mockups/98_auto_trade_panel_mockup.html) auto trade panel (built) · [132](mockups/132_auto_trade_nse_mcx/index.html) NSE and MCX on the same page. Owner's words: [mockup list](mockups/README.md).
 
 ---
 

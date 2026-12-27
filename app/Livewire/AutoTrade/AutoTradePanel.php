@@ -9,6 +9,7 @@ use App\Domain\AutoTrade\Support\AutoTradeCellSummary;
 use App\Domain\AutoTrade\Support\AutoTradeChangeRefused;
 use App\Domain\AutoTrade\Support\AutoTradeChangeText;
 use App\Domain\AutoTrade\Support\AutoTradeStatus;
+use App\Domain\AutoTrade\Support\BuilderRuleCatalog;
 use App\Domain\AutoTrade\Support\RuleCatalog;
 use App\Domain\AutoTrade\Support\SentinelAutoState;
 use App\Domain\AutoTrade\Support\SentinelStrategyCatalog;
@@ -221,6 +222,7 @@ class AutoTradePanel extends Component
                 ? AutoTradeChange::query()->where('user_id', $uid)->orderByDesc('id')->limit(200)->get() : collect(),
             'sentinel' => $sentinel,
             'whyNot' => fn (string $id, string $market, string $wallet) => app(SentinelStrategyCatalog::class)->whyNotAutomatable($id, $market, $wallet),
+            'whyNotRule' => fn (string $id, string $market) => app(BuilderRuleCatalog::class)->whyNotAutomatable($id, $market, BuilderRuleCatalog::WALLET),
             'sizeDefs' => RuleCatalog::sizeRules(),
             'edits' => in_array($this->tab, ['default', 'limits', 'strategy', 'cell'], true) ? $this->edits($effective) : [],
             'sentence' => $this->tab === 'cell' ? $this->sentence($effective) : null,
@@ -232,7 +234,7 @@ class AutoTradePanel extends Component
     private function load(): void
     {
         $e = app(AutoTradeSettings::class)->effective(auth()->id());
-        $this->modes = array_map(static fn (array $s) => $s['modes'], $e['strategies']);
+        $this->modes = array_map(static fn (array $s) => $s['modes'], $e['strategies'] + $e['builder_rules']);
         if ($this->tab === 'strategy' && ! isset($e['strategies'][$this->strategy])) {
             $this->tab = 'strategies';
         }
@@ -261,7 +263,7 @@ class AutoTradePanel extends Component
     {
         if ($what === 'modes') {
             $values = [];
-            foreach ($e['strategies'] as $id => $s) {
+            foreach ($e['strategies'] + $e['builder_rules'] as $id => $s) {
                 foreach ($s['modes'] as $market => $wallets) {
                     foreach ($wallets as $wallet => $mode) {
                         $new = $this->modes[$id][$market][$wallet] ?? $mode;

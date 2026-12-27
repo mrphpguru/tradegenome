@@ -149,9 +149,10 @@ class Fyers(Sidecar):
         return out
 
 
-def chosen() -> Sidecar:
-    """The broker config/live_orders.json names. Changing it never moves an open trade: each keeps its own."""
-    return named(rules.load()["broker"]["use"])
+def chosen(cfg: dict | None = None) -> Sidecar:
+    """The broker of the Auto trade page. Changing it never moves an open trade: each keeps its own."""
+    b = (cfg or rules.load())["broker"]
+    return named(b.get("use") or b["default"])
 
 
 def named(name: str) -> Sidecar:

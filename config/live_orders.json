@@ -1,15 +1,14 @@
 {
  "version": "live-orders-1",
- "about": "THE settings for orders on NSE and MCX (doc 115; SC-1 R19). Read by bots/tradegenome_sentinel/broker/ and auto/legs*.py. Nothing here sends an order by itself: a real order also needs KOTAK_ORDERS_ENABLED on the sidecar, the lease, no STOP, the rule on One-click and the owner's PIN. Every rupee limit is the owner's number: 'set' null = he has not chosen it, so every real order is refused; 'proposed' is used by the dry run only.",
- "real_orders": {"about": "The owner's switch per exchange, true only after his yes in words.", "nse": false, "mcx": false},
- "broker": {"about": "Owner 27 Dec 2026: Kotak first, then Fyers, Dhan later.", "use": "kotak", "built": ["kotak", "fyers"], "next": ["dhan"]},
+ "about": "THE fixed numbers for orders on NSE and MCX (doc 115; SC-1 R19), read by bots/tradegenome_sentinel/broker/ and auto/legs*.py. The owner's switches, broker and limits are NOT here: he sets them on the Auto trade page (/admin/auto-trade, doc 98) and broker/rules.owned() lays them over this file. limits.proposed is used by the dry run only, until he has set his own number.",
+ "broker": {"about": "Owner 27 Dec 2026: Kotak first, then Fyers, Dhan later.", "default": "kotak", "built": ["kotak", "fyers"], "next": ["dhan"]},
  "limits": {
-  "risk_per_trade_inr": {"set": null, "proposed": 3000, "about": "The most one trade may plan to lose, all legs together, after charges"},
-  "day_loss_inr": {"set": null, "proposed": 6000, "about": "Once the day's closed trades lost this much, no new entry that day"},
-  "open_risk_inr": {"set": null, "proposed": 6000, "about": "Planned loss of all open NSE and MCX trades together"},
-  "max_open_trades": {"set": null, "proposed": 1, "about": "Open NSE and MCX trades at the same time"},
-  "max_lots": {"set": null, "proposed": 1, "about": "Lots per leg"},
-  "safety_stop_pct": {"set": null, "proposed": 100, "about": "Every sold option leg also has a stop resting at the exchange, this % above its fill price (100 = double). It is there for the day the T40 or the internet is down; the rule's own exits come first"}
+  "risk_per_trade_inr": {"proposed": 3000, "about": "The most one trade may plan to lose, all legs together, after charges"},
+  "day_loss_inr": {"proposed": 6000, "about": "Once the day's closed trades lost this much, no new entry that day"},
+  "open_risk_inr": {"proposed": 6000, "about": "Planned loss of all open NSE and MCX trades together"},
+  "max_open_trades": {"proposed": 1, "about": "Open NSE and MCX trades at the same time"},
+  "max_lots": {"proposed": 1, "about": "Lots per leg"},
+  "safety_stop_pct": {"proposed": 100, "about": "Every sold option leg also has a stop resting at the exchange, this % above its fill price (100 = double). It is there for the day the T40 or the internet is down; the rule's own exits come first"}
  },
  "entry": {
   "about": "Limit orders only: market orders are not permitted for algos. price = the other side's best price, moved by protect_pct so it fills, never further than slip_pct from the price the rule's paper trade got.",

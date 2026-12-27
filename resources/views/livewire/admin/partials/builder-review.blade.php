@@ -196,7 +196,7 @@
                 <li>{{ $line }}</li>
             @endforeach
         </ul>
-        <p class="tg-st-help">Then One-click (you tap ▶ Place and give your PIN), Auto later. The same rule for every market and strategy.</p>
+        <p class="tg-st-help">Then switch it to One-click on the <a href="{{ route('auto-trade', ['tab' => 'strategies']) }}">Auto trade page</a> (you tap ▶ Place and give your PIN), Auto later. The same rule for every market and strategy.</p>
     </section>
     @endif
 

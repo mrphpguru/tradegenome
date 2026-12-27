@@ -4,6 +4,7 @@ namespace App\Domain\AutoTrade\Services;
 
 use App\Domain\AutoTrade\Models\AutoTradeChange;
 use App\Domain\AutoTrade\Models\AutoTradeSetting;
+use App\Domain\AutoTrade\Support\BuilderRuleCatalog;
 use App\Domain\AutoTrade\Support\RuleCatalog;
 use App\Domain\AutoTrade\Support\SentinelStrategyCatalog;
 
@@ -13,7 +14,7 @@ use App\Domain\AutoTrade\Support\SentinelStrategyCatalog;
  */
 final class AutoTradeSettings
 {
-    public function __construct(private readonly SentinelStrategyCatalog $catalog) {}
+    public function __construct(private readonly SentinelStrategyCatalog $catalog, private readonly BuilderRuleCatalog $builder) {}
 
     public function effective(int $userId): array
     {
@@ -60,10 +61,19 @@ final class AutoTradeSettings
             $strategies[$id] = $s + ['rules' => $rules, 'modes' => $modes, 'cells' => $cells];
         }
 
+        $builder = [];
+        foreach ($this->builder->rules() as $id => $r) {
+            foreach (array_keys($r['markets']) as $market) {
+                $r['modes'][$market][BuilderRuleCatalog::WALLET] = $stored[RuleCatalog::SCOPE_MODE][RuleCatalog::modeKey($id, $market, BuilderRuleCatalog::WALLET)] ?? RuleCatalog::DEFAULT_MODE;
+            }
+            $builder[$id] = $r;
+        }
+
         return [
             'account' => $account,
             'default' => $default,
             'strategies' => $strategies,
+            'builder_rules' => $builder,
             'version' => (int) AutoTradeChange::query()->where('user_id', $userId)->where('status', AutoTradeChange::APPLIED)->max('id'),
         ];
     }

@@ -36,7 +36,7 @@ _minutes: dict[str, tuple[int, dict]] = {}
 _exports: dict[str, tuple[int, dict]] = {}
 _chains: dict[tuple, object] = {}
 SNAP_CAP = 800
-RUNS = ("paper", "one_click")  # a rule on One-click keeps its paper record: the live trade follows it (doc 115)
+RUNS = ("paper",)  # a rule on One-click keeps its paper record: the live trade follows it (doc 115)
 
 
 def has_legs(ir: dict) -> bool:

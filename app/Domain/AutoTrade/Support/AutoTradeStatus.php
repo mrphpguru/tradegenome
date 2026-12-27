@@ -43,7 +43,7 @@ final class AutoTradeStatus
         };
 
         $oneClick = [];
-        foreach ($effective['strategies'] ?? [] as $id => $s) {
+        foreach (($effective['strategies'] ?? []) + ($effective['builder_rules'] ?? []) as $id => $s) {
             foreach ($s['modes'] ?? [] as $market => $wallets) {
                 foreach ($wallets as $wallet => $mode) {
                     if ($mode !== 'off') {
@@ -56,7 +56,7 @@ final class AutoTradeStatus
         $first = $pending->sortBy('effective_at')->first();
 
         $facts = [
-            ['Orders sent to CoinDCX', 'Only a ▶ Place you approve with your PIN on the strategy\'s card.'],
+            ['Orders sent', 'Only a ▶ Place you approve with your PIN on the strategy\'s card.'],
             ['Strategies that may trade', $oneClick === [] ? 'None. Automation is off for every strategy.' : implode(' · ', $oneClick)],
             ['Waiting changes', match ($pending->count()) {
                 0 => 'None',

@@ -12,7 +12,7 @@ final class AutoTradeChangeText
 {
     private ?array $names = null;
 
-    public function __construct(private readonly SentinelStrategyCatalog $catalog) {}
+    public function __construct(private readonly SentinelStrategyCatalog $catalog, private readonly BuilderRuleCatalog $builder) {}
 
     public function label(string $scope, string $key): string
     {
@@ -54,6 +54,10 @@ final class AutoTradeChangeText
             return $def['options'][$v];
         }
 
+        if (isset($def['zero']) && RuleCatalog::same($def, $v, '0')) {
+            return $def['zero'];
+        }
+
         return trim($v.' '.($def['unit'] ?? ''));
     }
 
@@ -68,6 +72,6 @@ final class AutoTradeChangeText
 
     private function names(): array
     {
-        return $this->names ??= $this->catalog->strategies();
+        return $this->names ??= $this->catalog->strategies() + $this->builder->rules();
     }
 }

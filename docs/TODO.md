@@ -1541,6 +1541,9 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - [ ] T40: install and start `sentinel@legs`, restart alerts and decisions; look at the first dry run on Monday 28 Dec.
   - [ ] T40, read only: Kotak's order book field names and status words once (the read was refused by the safety check on 27 Dec).
   - [ ] Owner: ₹ limits, safety stop, fixed internet address at Kotak. Kotak: MCX quantity in units or lots (doc 104 §6).
-  - [ ] The gate worked out (needs his definition; option rules have no grade) · One-click stage button (mockup 132) · Fyers · one risk total with crypto · RSI 52/32 into the leg trader.
+  - [ ] The gate worked out (needs his definition; option rules have no grade) · one risk total with crypto · RSI 52/32 into the leg trader.
   - Seen in tests: a NIFTY 09:20 straddle with 40% leg stops plans to lose about ₹4,500 for 1 lot, so a ₹3,000 limit per trade would refuse it.
 - 2026-12-27 16:10 IST (live trading thread) Fyers through the same path, switched off (doc 115 §7): `sidecar-fyers/orders.py`, one sidecar client for both brokers (`broker/sidecar.py`), what each broker calls things in `config/live_orders.json › brokers`. Deploy: restart the Fyers sidecar and `sentinel@legs`.
+- 2026-12-27 16:00 IST (live trading thread) Owner 15:18 IST: "We have settings page for auto trade That must be used to controle everything's". The Auto trade page is the only control for NSE and MCX too (docs 98, 115; mockup 132). Built and tested on branch `claude/project-thread-57ab2d`; goes to main after his yes to the screens.
+  - [x] Page: switches per exchange, broker, six limits, One-click per builder rule. Sentinel: `broker/rules.owned()`; switches and limits removed from `config/live_orders.json`; no `one_click` stage in Laravel (one owner: this page).
+  - [ ] Deploy after his yes: pull, npm build, view:clear, config:cache, restart `sentinel@legs` and alerts (same step: the paper file lost its stage field).
