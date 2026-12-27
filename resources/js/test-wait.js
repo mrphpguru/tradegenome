@@ -4,6 +4,7 @@
 // the trades settle into the profit line; the logo's dot becomes its last point.
 //
 // It only shows what the test runner reported: <div data-test-wait='{"phase", "n": trades so far, "each": trades per step, "trades": [[day, net], …]}'>
+// (a search, mockup 129, says "unit": "days" and a "key" that changes when the strand starts on something else)
 // holding [data-tw=canvas], [data-tw=count], [data-tw=of], [data-tw=day]. phase: queued | reading | trades | checking | done;
 // the last two know every trade, before them the strand ahead is still open.
 // The page changes the attribute (a Livewire poll) and the drawing catches up smoothly.
@@ -26,12 +27,14 @@ export function mountTestWait(root) {
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const lids = LIDS.map((d) => new Path2D(d));
     let W = 0, H = 0, C = {}, S = {}, sum = [0], lo = 0, hi = 1;
-    let pos = 0, live = 0, open = 0, pulse = 0, spin = 0, vel = 1, drag = null, last = performance.now(), frame = 0;
+    let key, pos = 0, live = 0, open = 0, pulse = 0, spin = 0, vel = 1, drag = null, last = performance.now(), frame = 0;
 
     const read = () => {
         try { S = JSON.parse(root.dataset.testWait || '{}'); } catch { S = {}; }
         S.trades = S.trades || [];
         S.each = S.each || 1;
+        S.unit = S.unit ?? 'trades'; // '' = no count, the page has it already
+        if (S.key !== key) { key = S.key; pos = 0; }
         S.all = S.phase === 'checking' || S.phase === 'done'; // every trade is known
         sum = [0];
         for (const t of S.trades) sum.push(sum[sum.length - 1] + Number(t[1] || 0));
@@ -124,8 +127,9 @@ export function mountTestWait(root) {
 
         const shown = Math.min(n, Math.floor(pos + 0.5));
         const seen = shown >= n ? S.n || n : shown * S.each;
-        say('count', live > 0.3 && n ? String(seen) : '');
-        say('of', live > 0.3 && n ? (S.all ? (shown < n ? ` of ${S.n || n} trades` : ' trades') : ' trades so far') : '');
+        const unit = seen === 1 ? S.unit.slice(0, -1) : S.unit;
+        say('count', live > 0.3 && n && unit ? String(seen) : '');
+        say('of', live > 0.3 && n && unit ? (S.all ? (shown < n ? ` of ${S.n || n} ${S.unit}` : ` ${unit}`) : ` ${unit} so far`) : '');
         say('day', live > 0.3 && shown ? S.trades[shown - 1][0] : '');
     }
 

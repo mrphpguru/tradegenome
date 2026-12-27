@@ -31,9 +31,29 @@ final class SearchReport
 
         return ['plan' => $plan, 'total' => max($done, array_sum($plan)), 'tested' => $done, 'round' => $now['round'] ?? 1, 'step' => $s->status === SearchStatus::Queued ? 'queued' : ($now['phase'] ?? 'base'),
             'day' => isset($now['day']) ? VersionComparison::day($now['day'], 'j M Y') : null, 'dates' => self::dates($s->plan['learn']['from'], $s->plan['learn']['to'], null, null, $s->plan['exam'], false),
+            'wait' => self::wait($now, $s->status === SearchStatus::Queued ? 'queued' : ($now['phase'] ?? 'base'), $done, max($done, array_sum($plan))), 'since' => $s->started_at,
             'map' => ['phase' => 'run', 'base' => $draft->version->version_number, 'versions' => Cache::remember("strategy-search-versions-{$s->id}", 3600, fn () => SearchDesk::versions($draft, self::weekdays($s->plan['learn']))),  // the page asks every 2 s
                 'tests' => array_map(fn ($t) => ['f' => $t[0], 'n' => $t[1]], $now['dots'] ?? []),
                 'now' => array_map(fn ($c) => ['words' => self::words(array_map(fn ($k) => [$k, $c[$k]], array_keys($c)), $s->plan['settings']) ?: 'as it is', 'set' => (object) $c], $batch)]];
+    }
+
+    /**
+     * What the waiting screen draws (components/tg/wait): first the version's own days, then every finished test, each by its result.
+     *
+     * @return array{share: ?int, draw: array<string, mixed>}
+     */
+    private static function wait(array $now, string $step, int $done, int $total): array
+    {
+        $tests = $now['dots'] ?? [];
+        $rows = $tests !== [] ? array_map(fn ($t) => ['Its result: '.RuleDraftList::money((float) $t[1], '₹'), $t[1]], $tests)
+            : array_map(fn ($t) => [VersionComparison::day($t[0], 'j M Y'), $t[1]], $now['trades'] ?? []);
+        $each = max(1, (int) ceil(count($rows) / 240));
+        $share = match ($step) { 'base', 'exam' => (float) ($now['share'] ?? 0), 'learn' => $total > 0 ? $done / $total : 0.0, default => null };
+
+        return ['share' => $share === null ? null : (int) floor(100 * min(1, $share)),
+            'draw' => ['key' => $tests !== [] ? 'tests' : 'days', 'unit' => $tests !== [] ? '' : 'days', 'n' => count($rows), 'each' => $each,
+                'phase' => match ($step) { 'queued' => 'queued', 'check', 'exam' => 'checking', default => $rows === [] ? 'reading' : 'trades' },
+                'trades' => array_map(fn ($c) => [end($c)[0], array_sum(array_column($c, 1))], array_chunk($rows, $each))]];
     }
 
     /** @return array<string, mixed> */

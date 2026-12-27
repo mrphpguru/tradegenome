@@ -34,8 +34,8 @@ def price(irs, lo, hi, tell=None):
         out.append({d: a + b * math.sin(i * 2.3) for i, d in enumerate(days) if lo <= search._ms(d) < hi})
     for i in range(0, len(days), 30):
         if tell:
-            tell(i / len(days), days[i])
-        time.sleep(0.05)
+            tell(i / len(days), days[i], [dict(list(o.items())[:i + 1]) for o in out])
+        time.sleep(0.05 if len(irs) > 1 else 0.9)  # the version itself, alone: slow enough to be seen
     return out
 
 

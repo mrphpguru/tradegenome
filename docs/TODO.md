@@ -1666,3 +1666,4 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - Natgas mini straddle re-run as run 83 (run 81 marked replaced): 55 trades, −₹5,483 (was −₹9,769). Only 3–7 Aug changed; trades from 10 Aug are identical.
   - No public-bench file existed for option rules: position.explore never uses that cache.
   - Alerts picks up the new slip at its next restart; no MCX rule is on paper.
+- [x] 2026-12-27 22:40 IST (rule drafts thread) Find a better version: animated waiting screen from the first second (owner photo: empty map while version 1 ran again). Looked first: `components/tg/test-wait.blade.php`, its shell moved to `components/tg/wait.blade.php` and used by both. Browser journeys find_better_version 39 ok, test_wait 10 ok; PHP 35, Sentinel 12.

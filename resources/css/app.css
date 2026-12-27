@@ -399,6 +399,8 @@ input.tg-st-pill[type=time] { width: 7.5rem; }
 .tg-wait-brand b { font-weight: 700; }
 .tg-wait-count { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; column-gap: .75rem; min-height: 2.5rem; margin: 0; }
 .tg-wait-count b { font-family: var(--font-mono); font-size: 1.625rem; font-weight: 500; color: var(--tg-ink); font-variant-numeric: tabular-nums; }
+.tg-wait-bar { height: .375rem; margin: .25rem 0 .5rem; overflow: hidden; border-radius: 1rem; background: var(--tg-s2); }
+.tg-wait-bar i { display: block; height: 100%; min-width: .375rem; border-radius: inherit; background: var(--tg-accent); transition: width 1.8s linear; }
 .tg-wait-tip { min-height: 4.75rem; margin-top: .5rem; padding: .75rem .875rem; border-radius: .625rem; background: var(--tg-s2); }
 .tg-wait-tip b { display: block; color: var(--tg-ink); }
 .tg-wait-foot { margin: .75rem 0 0; font-size: .8125rem; color: var(--tg-ink-3); }
@@ -506,6 +508,7 @@ div.tg-lg-head, .tg-lg-head[aria-expanded=true] { background: var(--tg-s2); }
 .tg-find-dates { display: grid; gap: .625rem; margin: 0 0 1rem; padding: .75rem 0; border-block: 1px solid var(--tg-rule); }
 .tg-find-dates > div { padding-left: .75rem; border-left: 3px solid var(--tg-ink-3); } .tg-find-dates > .x { border-color: var(--tg-accent); }
 .tg-find-dates dt { font-size: .8125rem; color: var(--tg-ink-2); } .tg-find-dates dd { margin: 0; font-weight: 600; } .tg-find-dates dd.s { margin: 0; font-size: .8125rem; font-weight: 400; }
+.tg-find .tg-wait { margin: 0 0 1rem; border: 1px solid var(--tg-rule); border-radius: .75rem; background: var(--tg-s1); }
 .tg-find-top { display: grid; gap: 1.25rem; } .tg-find-top > * { min-width: 0; }
 .tg-find-map { align-self: start; overflow: hidden; border: 1px solid var(--tg-rule); border-radius: .75rem; background: var(--tg-s1); }
 .tg-find-map svg, .tg-find-lanes svg, .tg-find [data-exam] svg { display: block; width: 100%; } .tg-find-map svg { touch-action: manipulation; }

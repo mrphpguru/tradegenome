@@ -62,7 +62,7 @@ def pricer(per_day, calls=None, gaps=None):
                     got[d] = None if gaps and gaps(v, i) else per_day(v, i, i >= 90)
             out.append(got)
         if tell:
-            tell(0.5, DAYS[3])
+            tell(0.5, DAYS[3], [dict(list(o.items())[:4]) for o in out])
         return out
     return price
 
@@ -91,6 +91,8 @@ def test_a_safe_zone_is_found_checked_and_examined_once():
     line = {x["id"]: x for x in r["lines"]}
     assert all(n is not None for n in line["a"]["nets"]) and line["a"]["zone"][0] < 3 < line["a"]["zone"][1]
     assert sum(n for _, n, _ in r["months"]) == pytest.approx(w["n"], abs=5) and r["big"] + r["calm"] == pytest.approx(w["n"], abs=2)
+    first = next(k for k in told if k["phase"] == "base" and k.get("trades"))
+    assert first["share"] == 0.5 and first["day"] == DAYS[3] and [d for d, _ in first["trades"]] == DAYS[:4], "the first step shows its days"
     assert told[-1]["phase"] == "exam" and any(k.get("dots") for k in told) and any(k.get("now") for k in told)
 
 

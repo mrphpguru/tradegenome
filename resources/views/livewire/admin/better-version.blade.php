@@ -22,7 +22,7 @@
     [$title, $lead] = match (true) {
         $phase === 'before' && $second => ['Is there more in version '.$n.'?', 'I start from version '.$n.' and look only where there is room left.'],
         $phase === 'before' => ['Let me find a better version', 'I try many combinations on the same days, and keep only what is not luck.'],
-        $phase === 'run' => [match ($step) { 'queued' => 'Starting the search', 'check' => 'Now the hard part: is it luck?', 'exam' => 'The final exam', default => $num($tested).' of '.$num($total).' tests done' },
+        $phase === 'run' => [match ($step) { 'queued' => 'Starting the search', 'base' => 'The search is running', 'check' => 'Now the hard part: is it luck?', 'exam' => 'The final exam', default => $num($tested).' of '.$num($total).' tests done' },
             'You can close this page. Telegram tells you when it is ready.'],
         $end => [($alive[$levels] === 1 ? '1' : $alive[$levels]).' of '.$num($tried).' survived', 'What changed: '.$changes.'.'],
         default => ['Nothing survived', $r['base']['net'] > 0 ? 'No combination was better than version '.$n.' without looking like luck. Keep version '.$n.'.' : 'Changing these settings will not fix this strategy. Stop tuning it.'],
@@ -42,7 +42,7 @@
     ];
 @endphp
 <div class="tg-find" @if ($phase === 'run') wire:poll.2s @endif>
-    @vite('resources/js/strategy-search.js')
+    @vite(['resources/js/strategy-search.js', 'resources/js/test-wait.js'])
     <a href="{{ route('system.lab-requests', ['draft' => $draft->id]) }}" wire:navigate class="tg-find-back">← {{ $draft->ir['name'] ?? 'Strategy' }}, version {{ $n }}</a>
     @if ($second)
         <p class="tg-find-path">@foreach ($desk['path'] as $i => $p)<b>v{{ $p['from'] }}</b> → search {{ $i + 1 }}, {{ $num($p['tests']) }} tests → @endforeach<b>v{{ $n }}</b> → search {{ count($desk['path']) + 1 }} → ?</p>
@@ -57,6 +57,27 @@
         <p class="tg-find-note">A search starts from a finished backtest of this version with option legs, made by today’s rule engine. Run the backtest of version {{ $n }} first.</p>
         <a class="{{ $btn }} main" href="{{ route('system.lab-requests', ['draft' => $draft->id]) }}" wire:navigate>Open version {{ $n }}</a>
     @else
+    @if ($phase === 'run')
+        @php
+            $at = $day ? 'Now at '.$day.'.' : 'From our own data, minute by minute.';
+            [$waiting, $doing] = match ($step) {
+                'queued' => ['Saved ✓ Waiting for the T40', 'It starts in a few seconds.'],
+                'base' => ['Running version '.$n.' again first', $at],
+                'check' => ['Skill or luck?', 'Removing the ones that only look good.'],
+                'exam' => ['The final exam', $at],
+                default => ['Testing '.count($map['now']).' combinations side by side', $at],
+            };
+        @endphp
+        <x-tg.wait wire:key="wait-{{ $search->id }}" :title="$waiting" :sub="$doing" :draw="$wait['draw']" :share="$wait['share']"
+            :foot="$since ? 'Running for '.$since->diffForHumans(null, true).'.' : ''"
+            label="The TradeGenome eye reads each day and each test and colours it by its result."
+            :tips="[
+                ['Every test uses the same days', 'So a better result comes from the rule, not from luckier days.'],
+                ['Costs are already counted', 'Brokerage, taxes and exchange charges are taken from every trade.'],
+                ['Many tries make luck easier', 'That is why four checks remove the lucky ones at the end.'],
+                ['One lucky number is not enough', 'The values beside a winner must earn too.'],
+            ]" />
+    @endif
     <dl class="tg-find-dates">
         <div>
             <dt>{{ $phase === 'done' ? 'Tested on' : 'Tests run on' }}</dt>
@@ -77,7 +98,7 @@
     </dl>
 
     <div class="tg-find-top" data-search="{{ json_encode($map) }}">
-        <div class="tg-find-map">
+        <div @class(['tg-find-map', 'hidden' => $phase === 'run' && $map['tests'] === []])>
             <div data-find="map" wire:ignore></div>
             <p class="tg-find-cap" data-find="cap" wire:ignore></p>
         </div>
@@ -103,7 +124,7 @@
                     @endif
                 </div>
                 <div class="tg-find-acts">
-                    <button type="button" class="{{ $btn }} main" wire:click="start" wire:loading.attr="disabled" @disabled($total === 0)>{{ $total ? 'Start up to '.$num($total).' tests, about '.$minutes.' '.Str::plural('minute', $minutes) : 'Choose something to try' }}</button>
+                    <button type="button" class="{{ $btn }} main" wire:click="start" wire:loading.attr="disabled" @disabled($total === 0)><span wire:loading wire:target="start">Starting…</span><span wire:loading.remove wire:target="start">{{ $total ? 'Start up to '.$num($total).' tests, about '.$minutes.' '.Str::plural('minute', $minutes) : 'Choose something to try' }}</span></button>
                     <p class="s">A day that one of the tests has no prices for is left out for all of them, so they are always compared on the same days.</p>
                     @if ($desk['used'] > 0)<p class="s">With these, up to {{ $num($desk['used'] + $total) }} tests will have used the same days. The more tries, the easier luck gets in, so a new version must beat version {{ $n }} clearly.</p>@endif
                     @if ($again)<button type="button" class="{{ $btn }}" wire:click="$set('again', false)">Back to the last result</button>@endif

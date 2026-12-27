@@ -31,3 +31,5 @@ Compare totals only on days every version was tested. Single-change checks (run 
 **27 Dec 2026, Exam days (owner: "build it as seperate … usefull to come on conclusion"):** the days of a finished final exam are a test run of kind `exam` (`QueueExamDays`), hidden from every query of results; use `StrategyTestRun::withChanges()` to see them. `ExamDays` reads them on the version's page. Only days a search has already used are ever opened; never mix them into the backtest numbers.
 
 **27 Dec 2026, option rules on paper:** a chain kept across minutes must call `history.Chain.refresh()` before each look, or an open trade never sees a new price (it did not from 24 to 27 Dec). Test paper code on the real `Chain` with stand-in tables (`StoredConn` in test_sentinel_options_paper.py), not on a stand-in chain.
+
+**Loader on Find a better version (27 Dec 2026, 22:25 IST, owner: "I pressed the button but nothing is happening.. So a animated loadeder req as did earlier"):** a page that waits must move from the first second, in every step. The shared screen is `<x-tg.wait>`; the page scrolls to it after Start.

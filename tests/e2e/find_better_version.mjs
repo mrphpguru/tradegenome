@@ -56,9 +56,18 @@ await page.waitForSelector(".tg-find-tiles.live");
 let [id, plan, n] = newest();
 check(n === 1 && /Starting the search/.test(await text()), "pressed twice: one search");
 await dates("queued");
+await page.waitForFunction(() => scrollY < 5);
+const eye = () => page.evaluate(() => { const c = document.querySelector("[data-tw=canvas]"); return c?.width ? c.toDataURL().length + c.toDataURL().slice(-4000) : ""; });
+const moves = async (what) => { const a = await eye(); await page.waitForTimeout(400); check(a !== "" && a !== await eye() && await page.locator("[data-tw=canvas]").isVisible(), `${what}: the waiting screen moves`); };
+await moves("queued");
+check(await page.locator(".tg-find-map").isHidden(), "no empty map before the first test");
 
 const run = (how) => { const p = spawn("python3", ["tests/e2e/search_stand_in.py", String(id), plan, how], { stdio: ["ignore", "pipe", "pipe"] }); let out = ""; p.stdout.on("data", (d) => out += d); p.stderr.on("data", (d) => out += d); return new Promise((r) => p.on("close", () => r(out))); };
 let job = run("win");
+await page.waitForFunction(() => /^\d+ days so far/.test(document.querySelector(".tg-wait-count").innerText));
+check(/Running version 3 again first/.test(await text()) && Number(await page.locator(".tg-wait-bar").getAttribute("aria-valuenow")) > 0, "the first step counts its days");
+await moves("first step");
+await shot("first-390");
 await page.waitForSelector(".tg-find-tiles.live .lit");
 await page.waitForFunction(() => document.querySelectorAll(".tg-find-map .dot").length > 10);
 check(/\d+ of \d+ tests done/.test(await text()), "the count is real");

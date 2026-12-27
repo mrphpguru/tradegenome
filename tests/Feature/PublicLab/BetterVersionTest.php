@@ -99,6 +99,10 @@ class BetterVersionTest extends TestCase
         $this->assertSame([['id' => $s->id, 'plan_file' => $s->planFile()]], json_decode(Artisan::output(), true));
 
         $this->sentinel('start', $s);
+        // owner 27 Dec 2026: "I pressed the button but nothing is happening": the first step shows what it does, day by day
+        $page->call('$refresh')->assertSee('Running version 1 again first')->assertSee('tg-wait-bar', false);
+        File::put(StrategySearch::folder()."/progress-{$s->id}.json", json_encode(['phase' => 'base', 'share' => 0.42, 'day' => '2026-08-12', 'trades' => [['2026-08-11', 300], ['2026-08-12', -120]]]));
+        $page->call('$refresh')->assertSee('Now at 12 Aug 2026')->assertSee('aria-valuenow="42"', false)->assertSee('12 Aug 2026&quot;,-120', false);
         File::put(StrategySearch::folder()."/progress-{$s->id}.json", json_encode(['phase' => 'learn', 'round' => 2, 'plan' => [54, 200, 60], 'now' => [['start' => '09:40', 'loss' => '₹1,500'], ['start' => '09:50']],
             'share' => 0.5, 'day' => '2026-08-12', 'done' => 60, 'dots' => [[9000, -2000], [8000, 500]]]));
         $page->call('$refresh')->assertSee('61 of 314 tests done')->assertSee('12 Aug 2026')->assertSee('Start 09:40')->assertSee(self::LEARN);

@@ -117,7 +117,8 @@ class Prices:
         return self._starts[k]
 
     def __call__(self, irs: list[dict], lo: int, hi: int, tell=None) -> list[dict[str, float | None]]:
-        """Each rule's net ₹ after costs by IST day; None = a trade that day could not be priced. tell(share, day)."""
+        """Each rule's net ₹ after costs by IST day; None = a trade that day could not be priced.
+        tell(share, day, the nets so far)."""
         from bots.tradegenome_sentinel.options import history, position
         per: dict[str, list[tuple[int, dict]]] = {}
         for i, ir in enumerate(irs):
@@ -126,7 +127,7 @@ class Prices:
         out: list[dict[str, float | None]] = [{} for _ in irs]
         for n, day in enumerate(sorted(per)):
             if tell:
-                tell(n / len(per), day)
+                tell(n / len(per), day, out)
             for i, t in per[day]:
                 p = position.run(irs[i]["position"], t, self.chain, self.broker)
                 net = p["net_inr"] if p.get("opened") and p.get("status") in ("win", "loss") else None
@@ -219,7 +220,7 @@ class Search:
             part = cs[i:i + n]
             now = [self.words(c) for c in part]
 
-            def tell(share, day):
+            def tell(share, day, _=None):
                 if self.stopped():
                     raise Stopped
                 self.tell(phase="learn", round=rnd, plan=self.plan_n, now=now, share=round(share, 3), day=day, done=len(self.tests))
@@ -384,7 +385,7 @@ class Search:
             return None
         lo, hi = _ms(x["from"]), _ms(x["to"], 1)
 
-        def tell(share, day):
+        def tell(share, day, _=None):
             if self.stopped():
                 raise Stopped
             self.tell(phase="exam", share=round(share, 3), day=day)
@@ -400,8 +401,13 @@ class Search:
         learn = self.p["learn"]
         self.lo, self.hi = _ms(learn["from"]), _ms(learn["to"], 1)
         self.all_days = [d for d in sorted(self.moves) if learn["from"] <= d <= learn["to"]]
-        self.tell(phase="base", force=True)
-        self.base = self.price([self.p["ir"]], self.lo, self.hi, None)[0]
+        self.tell(phase="base", share=0, force=True)
+
+        def tell(share, day, nets=None):  # the first look at these days is the slowest part: the page shows each one
+            if self.stopped():
+                raise Stopped
+            self.tell(phase="base", share=round(share, 3), day=day, trades=[[d, round(v)] for d, v in nets[0].items() if v is not None] if nets else [])
+        self.base = self.price([self.p["ir"]], self.lo, self.hi, tell)[0]
         self.seen[key_of(self.rule({}))] = -1
         self.score()
         need = self.p["checks"]["min_days"]

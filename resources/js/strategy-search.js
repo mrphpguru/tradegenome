@@ -92,6 +92,7 @@ function mountMap(root) {
         const was = S.phase, had = JSON.stringify([S.tests, S.versions]);
         S = read(root, 'search') || S;
         if (was !== S.phase) {
+            if (S.phase === 'run') scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' }); // Start stands far down the page, the waiting screen at its top
             pick = null;
             level = S.phase === 'done' ? S.levels : 0;
             if (was === 'run' && S.phase === 'done' && !still) { // the owner watched it: the four checks one after the other
