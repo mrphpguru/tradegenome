@@ -17,5 +17,6 @@ Points 1 (a message for each leg) and 2 (every strategy on the page, ₹, MCX) a
 are proposed, not approved. RSI 52/32 keeps running on its own program until he says yes.
 14:14 IST: "Yes agree we will have one strategy for all" (one Strategies page, market as a filter, type as a label, a trade is a
 list of legs). He then asked for ONE story a layman understands for every strategy, RSI 52/32 too; a trade is over only when
-every leg is closed. Mockup 134 waits for his yes, no code before it.
+every leg is closed. Mockup 134 waits for his yes, no code before it. 14:41 IST: he picks the candle time himself
+(1m, 5m, 15m, 1H, 4H, 1D), in every view, and wants Analysis and Trading drawn with the Story (134 v2).
 See [[alert-cards-rule]], [[mcx-option-selling]].
