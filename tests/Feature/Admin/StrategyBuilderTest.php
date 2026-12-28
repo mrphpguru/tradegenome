@@ -1112,6 +1112,16 @@ class StrategyBuilderTest extends TestCase
         // ... and "box on the Asian range, then a sweep of it in London" is the builder's one start: Level › sweep (owner 28 Dec 2026)
         $this->assertSame([['id' => 's', 'block' => 'level', 'params' => ['tf' => '5m', 'what' => 'sweep', 'items' => ['session:asia_range'], 'confirm' => 'first'], 'window' => ['session' => 'london']]], $first['ir']['setup']);
         $this->assertSame('price', \App\Livewire\Admin\StrategyBuilder::startOf($first['ir']));
+
+        // a clock range that is no session stays a clock range (owner 28 Dec 2026: "if there is no session we can choose time")
+        $clock = $night;
+        $clock['setup'][0]['window'] = ['from' => '10:00', 'to' => '11:30'];
+        $clock['setup'][1]['window'] = ['from' => '11:30', 'to' => '16:00'];
+        $first = app(\App\Domain\PublicLab\Actions\BuildReadingSet::class)($clock, [], [], 'The saved rule')[0];
+        $this->assertSame([], $first['errors']);
+        $this->assertSame(['range:10:00-11:30'], $first['ir']['setup'][0]['params']['items']);
+        $this->assertTrue(\App\Domain\StrategyCompiler\Blocks\MarkCatalog::valid('range:10:00-11:30', 'xau'));
+        $this->assertSame('the 10:00–11:30 range', \App\Domain\StrategyCompiler\Blocks\MarkCatalog::name('range:10:00-11:30'));
         $this->assertSame('b.far', $by['Target the far side of the range instead of the near side']['ir']['target']['params']['level'] ?? null);
     }
 

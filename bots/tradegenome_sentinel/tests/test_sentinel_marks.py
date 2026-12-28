@@ -204,15 +204,17 @@ def test_zones_made_inside_a_session_only():
 def test_the_self_check_fixes_a_rule_that_never_trades_and_uses_pieces_the_ai_left_out(tmp_path):
     """Automation step 1 (owner 28 Dec 2026): before testing, a rule that took no trade on 60 days, or video rules the AI
     called "not fitting" though a block says them, get ONE short AI call; the answer is kept only when our checker finds
-    no error and it trades at least as often."""
+    no error and it still trades (a skip check rightly takes fewer trades)."""
     from bots.tradegenome_sentinel.publiclab import draft
-    body = {"ir": {"market": "xau", "setup": [{"id": "b", "block": "box"}]}, "not_fitting": ["Avoid Thursdays and Fridays."]}
+    body = {"ir": {"market": "xau", "setup": [{"id": "b", "block": "box"}]}, "not_fitting": ["Avoid Thursdays and Fridays."],
+            "transcript": [{"at": "4:53", "text": "Do not trade when the Asian range is excessively wide."}, {"at": "7:14", "text": "Look for a sweep."}]}
     fixed = {"market": "xau", "days": ["mon", "tue", "wed"], "setup": [{"id": "b", "block": "box"}]}
     asked = []
     notes = draft.self_check(body, tmp_path, "k", "m", checker=lambda p: [{"ir": json.loads(open(p).read()), "errors": []}],
                              fixer=lambda t: asked.append(t) or {"ir": fixed, "not_fitting": []},
                              tester=lambda ir: (12, 0) if ir.get("days") else (0, 0))
     assert len(asked) == 1 and "took no trade" in asked[0] and "Avoid Thursdays" in asked[0]
+    assert "4:53 Do not trade when the Asian range is excessively wide." in asked[0] and "Look for a sweep" not in asked[0]
     assert body["ir"] == fixed and body["not_fitting"] == []
     assert notes[0].startswith("The self-check made the rule able to trade (12 setups") and "Avoid Thursdays" in notes[1]
     # an answer our checker refuses is never kept
@@ -232,3 +234,25 @@ def test_paper_loads_the_history_its_marks_need():
     week = _sweep_rule(["session:asia"])
     week["target"] = {"block": "target", "params": {"kind": "level", "level": "lvl:prev_week.high"}}
     assert ir_eval.warm_days(week) >= 16 > irpaper.WINDOW_DAYS
+
+
+def test_a_range_between_two_times_when_no_session_fits():
+    """time-range-1 (owner 28 Dec 2026: "if there is no session defined we can choose time"): the high / low between two clock
+    times of the rule's trading day, known at its end; a sweep of it starts a trade like a session's."""
+    from bots.tradegenome_sentinel.marks import clock
+    assert marks.valid("range:10:00-11:30") and not marks.valid("range:25:00-11:00") and marks.name("range:10:00-11:30") == "the 10:00–11:30 range"
+    f, a0 = {}, ms(2026, 1, 13, 10)
+    for k in range(6 * 60):  # 10:00–16:00 New York
+        f[a0 + k * MIN] = (100.0, 100.5, 99.5, 100.0)
+    f[a0 + 30 * MIN] = (100.0, 103.0, 99.5, 100.0)  # the range's high 103
+    f[a0 + 150 * MIN] = (102.0, 103.6, 101.8, 102.2)  # 12:30 pokes past 103, closes back
+    day0 = ir_eval.Day(f, date(2026, 1, 13), {"tz": NY, "market": "xau", "setup": []}).day_start()
+    v = clock.time_range("10:00-11:30", f, NY, a0 + 4 * 3_600_000, day_start=day0)
+    assert (v["high"], v["low"], v["from_ms"]) == (103.0, 99.5, a0 + 90 * MIN)
+    rule = _sweep_rule(["range:10:00-11:30"])
+    rule["days"] = ["tue"]
+    rule["setup"] = [{"id": "s", "block": "level", "params": {"tf": "1m", "what": "sweep", "items": ["range:10:00-11:30"], "confirm": "first"},
+                      "window": {"from": "11:30", "to": "16:00"}}]
+    rule["target"] = {"block": "target", "params": {"kind": "r", "r": 1}}
+    rows = ir_eval.past_ir(rule, f, since_ms=a0 - 3_600_000)["setups"]
+    assert [r["side"] for r in rows] == ["short"] and rows[0]["conf_ms"] == a0 + 151 * MIN

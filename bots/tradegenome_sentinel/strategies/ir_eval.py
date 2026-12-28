@@ -646,6 +646,10 @@ def b_marks(D: Day, s: dict) -> bool:
                 D.cache[k] = {"item": it, "name": _session_name(it[8:]), "high": x[0], "low": x[1], "range": x[0] - x[1],
                               "mid": (x[0] + x[1]) / 2, "start_ms": r[0], "from_ms": r[1]} if ok else None
             m = D.cache[k]
+        elif it.startswith("range:"):  # a clock range of the rule's trading day, like a session (time-range-1, 28 Dec 2026)
+            from bots.tradegenome_sentinel.marks import clock
+            v = clock.time_range(it[6:], D.f, D.ir["tz"], start, day_start=D.day_start())
+            m = {"item": it, **v} if v else None
         elif it.startswith("lvl:"):
             v = D.level(it)
             m = {"item": it, "name": levels.words(it).removeprefix("the "), **v, "start_ms": None, "from_ms": start} if v else None
@@ -1271,6 +1275,12 @@ def _day_levels(D: Day, s: dict) -> list[dict]:
             if x and x[2] >= levels.registry()["min_share"] * (r[1] - r[0]) / MIN:
                 add(it, f"today's {_session_name(it[8:])} high", x[0], structure.RESISTANCE, r[1], inside=True)
                 add(it, f"today's {_session_name(it[8:])} low", x[1], structure.SUPPORT, r[1], inside=True)
+        elif it.startswith("range:"):  # today's clock range, like a session (time-range-1, 28 Dec 2026)
+            from bots.tradegenome_sentinel.marks import clock
+            v = clock.time_range(it[6:], D.f, D.ir["tz"], max(begin, day0), day_start=day0)
+            if v:
+                add(it, f"{v['name']} high", v["high"], structure.RESISTANCE, v["from_ms"], inside=True)
+                add(it, f"{v['name']} low", v["low"], structure.SUPPORT, v["from_ms"], inside=True)
         elif it.startswith("lvl:"):
             at0, at1 = (levels.value(it, D.f, market_of(D.ir), D.ir["tz"], at) for at in (day0, max(begin, day0)))
             if at1:

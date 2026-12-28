@@ -379,7 +379,8 @@ the Gemini read and the import:
 2. **Repair loop** (as before): checker errors → at most 2 short AI text calls.
 3. **Self-check** (`draft.self_check`): a rule that takes no trade on our last 60 days (with the step every day stopped
    at), and "not fitting" rules a block may say → ONE short AI text call; kept only when our checker finds no error and it
-   trades at least as often. What it changed is said in the owner's Telegram note.
+   still trades (a "don't trade when" check rightly takes fewer trades). It also lists the video's "do not trade when …"
+   sentences and asks for each one in the rule (28 Dec 2026). What it changed is said in the owner's Telegram note.
 
 - 28 Dec 2026, paper = backtest: paper (alerts/irpaper.py) runs the same `ir_eval` and library on a 3-day window; the
   marks that look further back (month / week opens, weekly gap, previous week) now ask for their days
@@ -404,6 +405,14 @@ every reading) turns "range (box on a session / Mark levels) → sweep / break [
 into the builder's one start, Price action › Level › sweep / break of today's session, stop at the sweep's far end
 (`.swing`); it says what it read (`ir.source.steps.start`) and adds what no choice holds to "Can't do yet" (not_fitting),
 both shown on screen 2. Rules that use the range's own sides (a far-side target) stay as they are.
+
+Range between two times (28 Dec 2026, owner "if there is no session defined we can choose time"): Mark Library
+`range:HH:MM-HH:MM` (`marks/clock.time_range`, of the rule's trading day, known at its end) in Mark levels and the level
+start; StartShape uses it for a clock box that is no whole session, and turns "a start, then a confirming candle" into a
+check on the start's own candle (candle_side with the trade, or candle_colour red / green). The video read puts every
+"don't trade when" sentence into a day brake or an Only-if check; `range_size` measures against the daily ATR by default
+(a normal Asian range is 0.3–0.8 of it). Video 85 (work copy, real Gemini): Level › sweep of today's Asian session in
+London's first 3 hours, sweep candle red / green the trade's way, Asian range 0.2–1.5 daily ATR, max 2 a day, 2 R.
 
 ## 8 · Measures
 

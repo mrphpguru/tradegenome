@@ -120,6 +120,15 @@ side ...) goes in "ways": [{{"side": "long" | "short" | "any", "all": [{{"block"
 setup. Write EVERY param marked required, with its default when the video does not state it, and list those (touches, wicks or
 bodies, swing size, timeframe) in choices. A wedge, a
 triangle or a line picked by eye on one chart only is not a trend line rule: not_fitting.
+The rule has ONE start in setup (the builder's step 2, owner 28 Dec 2026: "every strategy must fall under one"): a time or
+session, an indicator, or one price action piece (a sweep or break of a range is the "level" start with that range as an
+item: a session "session:<id>", or "range:HH:MM-HH:MM" when the video's times are no session). EVERY "do not trade when /
+skip / avoid / only trade if" sentence goes where the builder holds it, never in not_fitting when a piece exists: a day
+brake (at most N trades, stop after N losses, which weekdays) in "max_trades_per_day", "day_limits" or "days"; a market
+condition in "ways" as a check: a range too wide or too small = "range_size" (min_atr / max_atr), a sideways or a
+strongly trending market = "adx_level" (below / above), the trend's side = "structure_side", a quiet or busy market =
+"atr_level", only some hours = the start's window (a session's first hours: {{"session": id, "minutes": n}}). Give each its
+video time in "marks" (e.g. "ways[0].all[1]": "4:53").
 Never force a rule into a block that only looks similar: if a block would change what the video says (for example a box
 over the whole day for a two-candle pattern, or a stop the video does not use), keep the closest honest ir AND write the
 video's own rule in not_fitting. Every exit the video names (time, target, stop) belongs in ir.
@@ -318,6 +327,19 @@ Return ONLY the corrected rule as one JSON object (the whole ir), changing as li
 errors name; never add a rule the video did not give; a level or session must come from the lists you were given."""
 
 
+def ask_text_any(api_key: str, text: str, model: str = MODEL, timeout: float = 300) -> dict:
+    """ask_text on `model`, then the fallback models when one is busy or gone (HTTP 503 / 429 / 404), as the video read does."""
+    err = None
+    for m in dict.fromkeys((model, MODEL, *FALLBACK)):
+        try:
+            return ask_text(api_key, text, m, timeout)
+        except RuntimeError as e:
+            err = e
+            if not any(f"HTTP {c}" in str(e) for c in (503, 429, 404)):
+                raise
+    raise err
+
+
 def ask_text(api_key: str, text: str, model: str = MODEL, timeout: float = 120) -> dict:
     """A short text-only call (no video): the repair of a rule the checker refused (SB-4 P3)."""
     body = {"contents": [{"parts": [{"text": prompt()}, {"text": text}]}],
@@ -353,7 +375,7 @@ def repair(ir: dict, out: Path, api_key: str, model: str, checker=None, fixer=No
     while got.get("errors") and used < rounds:
         used += 1
         try:
-            fixed = (fixer or (lambda t: ask_text(api_key, t, model)))(REPAIR.format(errors="\n".join(got["errors"]), ir=json.dumps(ir, ensure_ascii=False)))
+            fixed = (fixer or (lambda t: ask_text_any(api_key, t, model)))(REPAIR.format(errors="\n".join(got["errors"]), ir=json.dumps(ir, ensure_ascii=False)))
         except RuntimeError:
             break
         if not isinstance(fixed, dict) or not fixed.get("setup"):
@@ -368,6 +390,10 @@ The rule:
 {ir}
 Rules you listed as not fitting any block:
 {not_fitting}
+What the video says about when NOT to trade (or only when to trade); each must now be in the rule (a check in "ways", a
+day brake in "max_trades_per_day" / "day_limits" / "days", or the start's window) or, when no block can say it, in
+not_fitting — never left out:
+{dont}
 Look again at the building blocks you were given: "only_if" checks (filters such as RSI, SMA, EMA, ADX, ATR, range size,
 price vs a level, candle colour, between two times), "days" (which weekdays), Mark Library items (sessions, earlier
 levels, opens, opening gaps, round numbers) and zone settings. Return ONE JSON object {{"ir": the whole corrected rule,
@@ -380,7 +406,7 @@ def self_check(body: dict, out: Path, api_key: str, model: str, checker=None, fi
     (1) a rule that took NO trade on our last 60 days of its market, with the step every day stopped at;
     (2) video rules the AI listed as "not fitting" while a block may say them (days, only-if filters, Mark Library items).
     At most one short text call asks the AI to fix both; the answer is kept only when our checker finds no error and it
-    trades at least as often. Returns the plain notes of what changed (shown in the owner's note)."""
+    still trades (a skip check rightly takes fewer trades). Returns the plain notes of what changed (shown in the owner's note)."""
     why = []
     tester = tester or _trades_60d
     n0, stuck = tester(body["ir"])
@@ -391,14 +417,21 @@ def self_check(body: dict, out: Path, api_key: str, model: str, checker=None, fi
                    "needed, a setting that can never be met).")
     if body.get("not_fitting"):
         why.append("Some video rules were listed as not fitting; several may fit the blocks below.")
+    dont = [f"{t.get('at', '')} {t['text']}" for t in body.get("transcript") or []
+            if re.search(r"\b(do not|don't|dont|avoid|skip|never|only trade|stay out|no trade)\b", str(t.get("text") or ""), re.I)]
+    if dont:
+        why.append("The video gives rules on when not to trade (below); check each is in the rule.")
     if not why:
         return []
     try:
-        ans = (fixer or (lambda t: ask_text(api_key, t, model)))(FITS.format(why=" ".join(why), ir=json.dumps(body["ir"], ensure_ascii=False),
-                                                                               not_fitting=json.dumps(body.get("not_fitting") or [], ensure_ascii=False)))
+        ans = (fixer or (lambda t: ask_text_any(api_key, t, model)))(FITS.format(why=" ".join(why), ir=json.dumps(body["ir"], ensure_ascii=False),
+                                                                               not_fitting=json.dumps(body.get("not_fitting") or [], ensure_ascii=False),
+                                                                               dont="\n".join(dont) or "(none)"))
     except RuntimeError:
         return []
-    ir = ans.get("ir") if isinstance(ans, dict) and isinstance(ans.get("ir"), dict) else None
+    ir = (ans.get("ir") if isinstance(ans.get("ir"), dict) else ans if ans.get("setup") else None) if isinstance(ans, dict) else None  # the AI may send the rule alone
+    if ir is ans and isinstance(ans, dict):
+        ans = {"ir": ir, "not_fitting": body.get("not_fitting") or []}
     if not ir or not ir.get("setup"):
         return []
     f = out / ".check.json"
@@ -407,7 +440,9 @@ def self_check(body: dict, out: Path, api_key: str, model: str, checker=None, fi
     if got.get("errors"):
         return []
     n1, _ = tester(got.get("ir") or ir)
-    if n1 < n0 or (n0 == 0 and n1 == 0 and len(_strings(ans.get("not_fitting"))) >= len(body.get("not_fitting") or [])):
+    more_checks = len(json.dumps(ir.get("ways") or [])) > len(json.dumps(body["ir"].get("ways") or []))
+    # a "don't trade when" check rightly takes fewer trades; never one that stops the rule trading at all
+    if (n0 > 0 and n1 == 0) or (n0 == 0 and n1 == 0 and len(_strings(ans.get("not_fitting"))) >= len(body.get("not_fitting") or []) and not more_checks):
         return []
     notes = []
     if n0 == 0 and n1:
@@ -416,6 +451,8 @@ def self_check(body: dict, out: Path, api_key: str, model: str, checker=None, fi
     took = [x for x in body.get("not_fitting") or [] if x not in nf]
     if took:
         notes.append("The self-check put into the rule what the AI had left out: " + "; ".join(took)[:300])
+    if more_checks:
+        notes.append("The self-check added the video's \"don't trade when\" rules as checks.")
     body["ir"], body["not_fitting"] = got.get("ir") or ir, nf
     return notes
 
@@ -427,7 +464,7 @@ def _trades_60d(ir: dict) -> tuple[int, int]:
         from bots.tradegenome_sentinel.strategies import bench, ir_eval
         now = int(time.time() * 1000)
         since = now - 60 * builder.DAY_MS
-        mins = bench.load_minutes(ir_eval.market_of(ir), since - builder.WARM_DAYS * builder.DAY_MS, now)
+        mins = bench.load_minutes(ir_eval.market_of(ir), since - (ir_eval.warm_days(ir) + 1) * builder.DAY_MS, now)
         n = len(ir_eval.past_ir(ir, mins, since_ms=since)["setups"]) if mins else -1
         return n, (builder.furthest(ir, mins, since)["stuck_at"] if n == 0 else 0)
     except Exception:  # noqa: BLE001 - a market without data or a rule the engine refuses: no self-check, never a crash

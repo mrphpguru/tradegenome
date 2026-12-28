@@ -77,3 +77,40 @@ def opening_gap(period: str, f: dict, market: str, tz: str, at: int) -> dict | N
     from bots.tradegenome_sentinel import marks
     return {"name": marks.name(f"gap:{period}"), "high": hi, "low": lo, "mid": (hi + lo) / 2, "range": hi - lo,
             "start_ms": prev[0] + MIN, "from_ms": o["from_ms"], "close": close, "open": o["high"]}
+
+
+def range_window(arg: str, tz: str, day_start: int) -> tuple[int, int] | None:
+    """time-range-1 (owner 28 Dec 2026: "if there is no session defined we can choose time"): "HH:MM-HH:MM" in the rule's zone ->
+    the instance (start, end) ms that STARTS first at or after `day_start` (the rule's trading day); past midnight runs on."""
+    import re
+    m = re.fullmatch(r"([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)", arg or "")
+    if not m:
+        return None
+    z = ZoneInfo(tz)
+    d0 = datetime.fromtimestamp(day_start / 1000, z)
+    a = d0.replace(hour=int(m[1]), minute=int(m[2]), second=0, microsecond=0)
+    if a.timestamp() * 1000 < day_start:
+        a += timedelta(days=1)
+    b = a.replace(hour=int(m[3]), minute=int(m[4]))
+    if b <= a:
+        b += timedelta(days=1)
+    return int(a.timestamp() * 1000), int(b.timestamp() * 1000)
+
+
+def time_range(arg: str, f: dict, tz: str, at: int, day_start: int | None = None) -> dict | None:
+    """{high, low, mid, range, start_ms, from_ms} of the clock range: of the rule's trading day when day_start is given, else
+    the newest one that has ended by `at`. Known (from_ms) at its end; a range with under half its minutes counts as missing."""
+    from bots.tradegenome_sentinel.strategies import levels
+    r = range_window(arg, tz, day_start) if day_start is not None else None
+    if r is None and day_start is None:
+        r = range_window(arg, tz, at - 2 * 86_400_000)
+        while r is not None and (n := range_window(arg, tz, r[0] + MIN)) is not None and n[1] <= at:
+            r = n
+    if r is None:
+        return None
+    x = levels._extremes(f, *r)
+    if not x or x[2] < levels.registry()["min_share"] * (r[1] - r[0]) / MIN:
+        return None
+    from bots.tradegenome_sentinel import marks
+    return {"name": marks.name(f"range:{arg}"), "high": x[0], "low": x[1], "mid": (x[0] + x[1]) / 2, "range": x[0] - x[1],
+            "start_ms": r[0], "from_ms": r[1]}

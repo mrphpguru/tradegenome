@@ -57,6 +57,7 @@ class MarkCatalog
             'lvl' => ($l = LevelRegistry::parse((string) $item)) !== null && $l[2] === null && LevelRegistry::valid((string) $item, $market, ['high', 'low']),
             'open', 'gap' => in_array($arg, self::entry($id)['param']['values'], true),
             'round' => is_numeric($arg) && (float) $arg > 0,
+            'range' => (bool) preg_match('/^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$/', $arg),
             default => false,
         };
     }
@@ -75,6 +76,7 @@ class MarkCatalog
             'lvl' => preg_replace('/^the /', '', LevelRegistry::words($item)),
             'open', 'gap' => self::entry($id)['param']['words'][$arg] ?? $item,
             'round' => 'round numbers (every '.self::num($arg).')',
+            'range' => 'the '.str_replace('-', '–', $arg).' range',
             default => $item,
         };
     }

@@ -59,6 +59,9 @@ def valid(item: str, market: str | None = None) -> bool:
         return arg in entry(mid)["param"]["values"]
     if mid == "round":
         return _num(arg) is not None
+    if mid == "range":
+        from bots.tradegenome_sentinel.marks import clock
+        return clock.range_window(arg, "UTC", 0) is not None
     return False
 
 
@@ -77,6 +80,8 @@ def name(item: str) -> str:
         return entry(mid)["param"]["words"][arg]
     if mid == "round":
         return f"round numbers (every {arg})"
+    if mid == "range":
+        return f"the {arg.replace('-', '–')} range"
     return str(item)
 
 
@@ -92,6 +97,8 @@ def value(item: str, f: dict, market: str, tz: str, at: int) -> dict | None:
         return clock.open_price(arg, f, market, tz, at)
     if mid == "gap":
         return clock.opening_gap(arg, f, market, tz, at)
+    if mid == "range":
+        return clock.time_range(arg, f, tz, at)
     if mid == "round":
         return {"name": name(item), "grid": _num(arg), "from_ms": at, "start_ms": None}
     return None
@@ -132,7 +139,7 @@ def range_of(item: str, f: dict, market: str, tz: str, at: int, session=None) ->
     if mid == "lvl":
         v = levels.value(item, f, market, tz, at)
         return {"high": v["high"], "low": v["low"], "from_ms": at} if v else None
-    if mid == "gap":
+    if mid in ("gap", "range"):
         v = value(item, f, market, tz, at)
         return {"high": v["high"], "low": v["low"], "from_ms": v["from_ms"]} if v else None
     return None
