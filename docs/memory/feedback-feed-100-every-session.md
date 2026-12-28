@@ -24,3 +24,7 @@ Since 27 Nov (doc 18) the Feed Guard also keeps the backtest dataset nightly (se
 message); `php artisan market:dataset status` shows the last day's coverage and which brokers are proven the same.
 Also since 27 Nov: `contracts` in market:health-json = the contract roll from the control panel (futures job ran, nearest
 contracts registered, option expiries as the panel says); the Feed Guard repairs it by itself.
+Who watches stored minutes (28 Dec 2026): CoinDCX = `feedguard/store.py` (all week, repairs with the copy job); NSE / MCX =
+`feedguard/pages.py` `_bars` from `market:health-json` (their hours + holidays, repairs with `futures:sync-bars`). Never add an
+exchange market to the CoinDCX check: NIFTY there rang after every close, 4–28 Dec. The pages check's messages are not
+written to supervisor.log / feed_alerts.log, so no hit there does not prove it never fired.

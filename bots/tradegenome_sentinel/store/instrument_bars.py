@@ -32,6 +32,11 @@ def _keys() -> dict[str, str]:
     return out
 
 
+def venue_pairs(code: str) -> list[str]:
+    """The pairs of one venue (its code as canonical keys start with it: "COINDCX", "NSE")."""
+    return [p for p, key in _keys().items() if key.startswith(code + ":")]
+
+
 _IDS: dict[str, int] = {}
 
 

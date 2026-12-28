@@ -5,6 +5,8 @@ The charts follow the feed bus, so they stayed live on 23 Nov while the copy int
 STALE_MIN old → ONE incident message (feedguard/incident.py) and a repair: the copy job (marketdata:ingest-coindcx-bus)
 is run by the guard itself, again every 3 min while it stays stale; FIXED when every market is current again (owner
 24 Nov 2026: the worker repairs, not only reports). CoinDCX trades all week: no session to wait for.
+CoinDCX markets ONLY: the copy job writes nothing else. NSE / MCX minutes are watched by feedguard/pages.py (_bars), which
+knows their hours and holidays and runs their own sync (28 Dec 2026: NIFTY, checked here, alerted after every NSE close).
 """
 from __future__ import annotations
 
@@ -44,7 +46,7 @@ class StoreWatch:
         if self.last_minute == minute:
             return None
         self.last_minute = minute
-        pairs = self.pairs or list(instrument_bars._keys())
+        pairs = self.pairs or instrument_bars.venue_pairs("COINDCX")
         conn = self.connect()
         try:
             newest = {}
@@ -61,6 +63,10 @@ class StoreWatch:
                                                         for p in sorted(late)) + \
             "\n(the charts may still look live: they follow the feed directly — this is the copy into the database)"
         inc = self.board.get(KEY)
+        if inc is not None and not any(p in inc.title for p in pairs):  # kept from before a deploy, about a market not watched here
+            self.board.dismiss(KEY, now, "this check is for CoinDCX markets only; NSE and MCX minutes have their own check, "
+                                         "which knows their market hours and holidays")
+            inc = self.repaired_at = None
         if late:
             if inc is None:
                 inc = Incident(KEY, "CoinDCX minutes not being stored — " + ", ".join(sorted(late)), detail, now,

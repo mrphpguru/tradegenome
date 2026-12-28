@@ -7,6 +7,7 @@ use App\Domain\MarketData\Services\CandleHealth;
 use App\Domain\MarketData\Services\MarketSession;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\MarketData\SeedsCanonicalInstrument;
 use Tests\TestCase;
@@ -189,6 +190,28 @@ class CandleHealthTest extends TestCase
         $this->assertNull($nifty['expected']);
         $this->assertNull($nifty['coverage']);
         $this->assertFalse($nifty['stale']); // market closed → never stale
+    }
+
+    /** What the Feed Guard reads (market:health-json) for NIFTY: it rings only on stale + open (28 Dec 2026). */
+    public function test_the_guard_is_told_nifty_is_stale_only_while_nse_is_open(): void
+    {
+        $row = function (string $at): array {
+            CarbonImmutable::setTestNow(CarbonImmutable::parse($at, 'Asia/Kolkata'));
+            $this->app->forgetInstance(MarketSession::class);
+            Artisan::call('market:health-json');
+
+            return collect(json_decode(trim(Artisan::output()), true)['candles']['rows'])->firstWhere('key', 'NSE:NIFTY:INDEX');
+        };
+        $this->seedBars('2026-12-24', '11:00');
+
+        $gap = $row('2026-12-24 11:15');                 // minutes stopped at 11:00 on a trading day
+        $this->assertSame(['stale', true], [$gap['status'], $gap['open']]);
+
+        foreach (['2026-12-24 15:45', '2026-12-25 11:15', '2026-12-26 11:15'] as $closed) {  // evening, holiday, Saturday
+            $r = $row($closed);
+            $this->assertFalse($r['open'], $closed);
+            $this->assertNotSame('stale', $r['status'], $closed);
+        }
     }
 
     /** A market with no active policy is not monitored — the list follows collection. */

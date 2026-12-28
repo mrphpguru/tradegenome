@@ -429,6 +429,82 @@ def test_coindcx_minutes_not_stored_are_repaired_by_running_the_copy_job_and_fol
         ib.instrument_id = orig
 
 
+class StoredMinutes:
+    """instrument_bars as the store check reads it: pair -> newest stored minute (naive UTC, as MySQL returns it)."""
+
+    def __init__(self, newest, monkeypatch):
+        import bots.tradegenome_sentinel.store.instrument_bars as ib
+        self.newest, self.asked = newest, []
+        monkeypatch.setattr(ib, "instrument_id", lambda c, pair: pair)
+
+    def cursor(self):
+        db = self
+
+        class C:
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def execute(self, sql, args): self.pair = args[0]; db.asked.append(self.pair)
+            def fetchone(self): return (db.newest[self.pair],)
+        return C()
+
+    def close(self): pass
+
+
+def test_the_coindcx_store_check_leaves_nse_to_its_own_check_and_still_catches_coindcx(monkeypatch):
+    """28 Dec 2026: NIFTY was in this list, so every NSE close rang "CoinDCX minutes not being stored"."""
+    from bots.tradegenome_sentinel.feedguard.incident import Board
+    from bots.tradegenome_sentinel.feedguard.store import StoreWatch
+    from bots.tradegenome_sentinel.store import instrument_bars
+    now = datetime(2026, 12, 28, 10, 15, tzinfo=UTC)  # 15:45 IST, NSE closed at 15:30
+    db = StoredMinutes({p: datetime(2026, 12, 28, 10, 14) for p in instrument_bars._keys()}, monkeypatch)
+    db.newest["NSE:NIFTY:INDEX"] = datetime(2026, 12, 28, 9, 59)
+    io, runs = FakeBoardIO(), []
+    w = StoreWatch(lambda m: None, connect=lambda: db, board=Board(io.post, io.edit),
+                   ingest=lambda: (runs.append(1) or True, "done"), link=lambda p: None)
+    w.tick(now)
+    assert "B-XAU_USDT" in db.asked and not any(p.startswith("NSE:") for p in db.asked)
+    assert io.posts == 0 and runs == []
+    db.newest["B-XAU_USDT"] = datetime(2026, 12, 28, 10, 0)  # a real CoinDCX stop still rings and is repaired
+    w.tick(now + timedelta(minutes=1))
+    assert runs == [1] and io.messages[1].startswith("🔴 CoinDCX minutes not being stored — B-XAU_USDT")
+
+
+def test_an_open_nifty_store_alert_is_closed_as_not_a_fault_after_the_restart(tmp_path, monkeypatch):
+    from bots.tradegenome_sentinel.feedguard.incident import Board, Incident
+    from bots.tradegenome_sentinel.feedguard.store import KEY, StoreWatch
+    from bots.tradegenome_sentinel.store import instrument_bars
+    now, path = datetime(2026, 12, 28, 11, 30, tzinfo=UTC), tmp_path / "incidents_store.json"
+    io = FakeBoardIO()
+    Board(io.post, io.edit, path=path).start(Incident(KEY, "CoinDCX minutes not being stored — NSE:NIFTY:INDEX", "x", now,
+                                                      cause="store_stale", kind="store"), now)
+    db = StoredMinutes({p: datetime(2026, 12, 28, 11, 29) for p in instrument_bars._keys()}, monkeypatch)
+    board = Board(io.post, io.edit, path=path)  # the restarted guard
+    StoreWatch(lambda m: None, connect=lambda: db, board=board, ingest=lambda: (True, "done"), link=lambda p: None).tick(now)
+    assert io.posts == 1 and not board.open and io.messages[1].startswith("⚪")
+    assert "not a fault" in io.messages[1] and board.playbook.data == {}
+    assert not Board(io.post, io.edit, path=path).open
+
+
+def test_nifty_bars_ring_under_their_own_nse_name_only_while_nse_is_open():
+    from bots.tradegenome_sentinel.feedguard.incident import Board
+    from bots.tradegenome_sentinel.feedguard.pages import PagesWatch
+    row = {"name": "NIFTY", "key": "NSE:NIFTY:INDEX", "status": "idle", "open": False, "age": 16, "today": 375, "expected": 375}
+
+    def run_json(args):
+        if args[0] == "market:health-json":
+            return {"candles": {"ok": True, "rows": [row]}}
+        return {"stale": [], "today": [], "errors": []}
+    io, syncs = FakeBoardIO(), []
+    w = PagesWatch(lambda m: None, run_json=run_json, run_text=lambda a: (True, ""), board=Board(io.post, io.edit),
+                   sync_running=lambda: False, start_sync=lambda: syncs.append(1), link=lambda p: None)
+    w.tick(datetime(2026, 12, 28, 10, 15, tzinfo=UTC))   # 15:45 IST: quiet
+    assert io.posts == 0 and syncs == []
+    row.update(status="stale", open=True, age=12, today=100, expected=112)
+    w.tick(datetime(2026, 12, 29, 5, 37, tzinfo=UTC))    # 11:07 IST: a real gap
+    assert io.messages[1].startswith("🔴 Bars not arriving — NSE NIFTY index") and syncs == [1]
+    assert "CoinDCX" not in io.messages[1]
+
+
 def test_pages_watch_every_problem_is_one_tracked_message_with_steps_status_and_a_link():
     """Owner 24 Nov: proper format; the guard fixes what it can; else the cause, what to do and the page to open;
     one message per problem, followed until fixed."""
