@@ -38,7 +38,7 @@ The app answers one question at a time, in the Decision Spine's order (**Day →
   Strategies get the last answer at once (`server.LastAnswer`, under 15 minutes old) and ask again when it says `fresh: false`. One verdict for all, `desk.verdict`.
 - **A count is a link to what it counts** (owner 28 Dec 2026: "when click on 1 open must take me to see the startegey"): "1 open", "2 closed today",
   "8 waiting" open the Strategies page with exactly those (`&show=open|closed|ready|waiting`, chips above the list, `SHOW` in `markets.html`).
-  A market's name, line and price open its chart; an MCX row says "No live chart yet".
+  A market's name, line and price open its chart; an MCX row says "Chart coming soon".
 - **The Spine**: five beats in a line (vertical on a phone), each with a word, a short line and a state colour.
 - **The genome**: every market carries five small bases, one per beat: green clear, amber wait, red the trader's rule
   says no, grey nothing yet. One glance across the markets shows where each stands.

@@ -153,4 +153,4 @@ def test_the_pages_stay_short_and_whole_with_twenty_strategies(tmp_path):
     assert "20 running, 12 open" in every and "No strategy runs on MCX Gold yet." in empty
     # a tapped count shows exactly the strategies it counted, and a trade that closed meanwhile leaves an honest empty list
     assert (only_open.count('class="srow"'), waiting.count('class="srow"')) == (12, 8) and "Tested, not running" in only_open
-    assert "0 closed today" in closed and "Nothing here now." in closed and mcx.count("No live chart yet") == 2
+    assert "0 closed today" in closed and "Nothing here now." in closed and mcx.count("Chart coming soon") == 2
