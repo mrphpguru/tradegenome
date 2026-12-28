@@ -1744,3 +1744,4 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - [ ] He puts the new app's ID and secret on the T40 this evening after 15:30; then the switch-over is checked while the market is closed.
 - 2026-12-28 10:35 IST (live trading thread) First dry run on a real NIFTY paper trade (v69, 28 Dec 09:40): the signal reached the leg trader 138 s late, the call was sold and bought back because the put had moved 20.6%. Now every leg's price is checked before the first order (doc 115 §4).
   - [ ] The delay itself: a 09:40 trade is known 2 min 20 s later. With the builder thread, which owns the paper runner.
+- 2026-12-28 11:40 IST (live trading thread) Owner 11:32 IST: "Please update doc and git so that other agent can understand what we did in few days". NSE / MCX part: doc 115 §0 is the take-over page (state, on, off, missing); docs 114 §4, PROGRESS, task, INDEX and memory corrected.

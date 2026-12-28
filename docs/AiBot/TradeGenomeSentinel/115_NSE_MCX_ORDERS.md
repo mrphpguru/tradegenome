@@ -1,8 +1,28 @@
 # 115 · Orders on NSE and MCX: trades with several legs
 
 **Status, 28 Dec 2026:** built and tested against a pretend exchange. One real test order was sent to Kotak and cancelled (28 Dec 09:30, §9), none for a strategy, **and none can be:**
-every switch in §5 is off. The rule and the whole picture are doc 114; this page is how the NSE / MCX part works.
+several things in §5 are still missing, and one missing thing stops every order. The rule and the whole picture are doc 114; this page is how the NSE / MCX part works.
 Owner, 27 Dec 2026: "We will do end to end for nsc and mcx we will do kotack api first then fyers and dhan later."
+
+## 0 · Taking over this work: the state on 28 Dec 2026
+| | State |
+|---|---|
+| Done | Orders for Kotak and Fyers, trades with several legs, checks in ₹, dry run, One-click with PIN, the owner's page, holding overnight (§4) |
+| **On** | The owner's NSE and MCX switches on `/admin/auto-trade`; the dry run of every NSE / MCX rule on paper (no orders) |
+| **Off** | `KOTAK_ORDERS_ENABLED` and `FYERS_ORDERS_ENABLED` in the sidecars; every builder rule on One-click; Auto for all; Fyers' broker margin (owner's choice) |
+| Tested with real money | One order at Kotak, placed and cancelled (§9). Never seen: a fill, a refusal, a resting stop |
+| Next | The same order at Fyers, Tue 29 Dec 09:30 (§9 "Steps for Fyers"), once he has saved the new app's ID and secret on the T40 |
+| First dry run on a market day | 28 Dec 09:40, NIFTY straddle: signal 138 s late, one leg's price 20.6% away, given up. Fixed: every leg's price is checked first (§4) |
+
+**Missing before a real strategy trade:**
+1. *Owner:* five more limits for each exchange on `/admin/auto-trade` (a trade, all open trades, number of trades, lots, safety stop); only the ₹2,500 day limit is stored.
+2. *Owner:* what a strategy must pass on paper besides 30 trades, and his yes for the first real order.
+3. *Builder:* a rule that starts on the clock must reach the leg trader within seconds, not after 2 minutes. Until then a fast market means no live trade.
+4. *Builder:* the gate worked out in code (§5); today Sentinel refuses every rule because of it.
+5. *Owner:* a fixed internet line. The registered address is the T40's of today; if it changes, orders are refused.
+
+Smaller: the rest of §8, and MCX futures are not yet closed ahead of their delivery-margin days (TODO 28 Dec).
+Never send an order to try something out: each one needs the owner's yes to that exact order. The Kotak yes is used up.
 
 ## 1 · The parts
 | Part | File |
@@ -76,8 +96,8 @@ All of these are checked in code; one missing and nothing is sent.
 
 | Need | Whose | Today |
 |---|---|---|
-| Limits in ₹, open trades, lots, safety stop (Auto trade page) | owner | not set (the dry run shows them against the proposed numbers) |
-| Real orders on NSE / MCX (Auto trade page) | owner switches it himself, with his password | off |
+| Limits in ₹, open trades, lots, safety stop (Auto trade page) | owner | only the day limit (₹2,500 for each exchange, seen 28 Dec); the other five are empty |
+| Real orders on NSE / MCX (Auto trade page) | owner switches it himself, with his password | **on** for both (seen 28 Dec); alone it sends nothing |
 | `KOTAK_ORDERS_ENABLED=true` in the sidecar's `.env` | owner's yes, on the T40 | off |
 | A fixed internet address registered in Kotak Neo › Trade API | owner | **registered at Kotak 27 Dec 16:02 IST** (primary = the T40's IPv4 of today; not a fixed line: it changed once around 29 Nov, one change in 7 days). Only place / modify / cancel need it; reading works without. The login must come from the same address |
 | The rule on One-click, paper gate passed | owner, and the gate | the switch opens at 30 paper trades; the rest of the gate is not worked out, so Sentinel still refuses |
@@ -88,8 +108,8 @@ All of these are checked in code; one missing and nothing is sent.
 Then: the smallest size first, one NIFTY leg bought and sold again, with the owner watching.
 
 **His limits (owner, 27 Dec 2026, 15:52 IST: "You do set for both 2500 max Nsc and mcx seperatly"):** for each exchange ₹2,500 a trade,
-₹2,500 a day, ₹2,500 for all open trades. Not named by him, so the smallest: 1 open trade, 1 lot, safety stop 100%. **Not stored yet:** he types them on
-the page with his password, in force from the next 06:00 IST. A rule that plans to lose more, like a
+₹2,500 a day, ₹2,500 for all open trades. Not named by him, so the smallest: 1 open trade, 1 lot, safety stop 100%. **Stored so far: only the day limit.** He types the
+rest on the page with his password, in force from the next 06:00 IST. A rule that plans to lose more, like a
 NIFTY straddle with only 40% leg stops (about ₹4,500), is refused; versions 3 and 5 of his straddle have a ₹2,000 loss exit and fit. A rule's own ₹ loss exit must be below about ₹2,350.
 
 **The Kotak login we already have is the one orders use** (owner's question, 27 Dec). Same sidecar, app and session as the prices;

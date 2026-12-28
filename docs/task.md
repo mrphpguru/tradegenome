@@ -1,6 +1,6 @@
 # task.md — the live hand-over (read first, update last)
 
-**Last updated:** 27 Dec 2026. Everyone works from this page, on several machines. **Start:** `git pull`, read this, then the
+**Last updated:** 28 Dec 2026. Everyone works from this page, on several machines. **Start:** `git pull`, read this, then the
 newest dated lines of `docs/TODO.md`, then check the feed (`php artisan market:health-json` in the T40 live checkout,
 read-only; fix what is short). **With the work, same commit:** the owning doc or a memory file and a dated `docs/TODO.md` line
 (compulsory, SC-1 R20; a push without them is stopped). Keep this page **short and true**: a finished item leaves it and
@@ -8,8 +8,8 @@ gets its line in `docs/PROGRESS.md`. Older text, word for word: `docs/archive/ta
 
 ## Active now
 - **NSE and MCX live trading, end to end** (owner, 27 Dec: "finish one by one … kotack api first then fyers and dhan later"). Docs
-  114 and 115. Built and switched off: Kotak and Fyers orders, trades with several legs, checks in ₹, dry run, One-click with PIN. Next:
-  a dry run on a market day, the gate, his limits typed on the Auto trade page (live 27 Dec, mockup 132). **No real order without his yes.**
+  114 and 115; **taking over: doc 115 §0** (what is on, off, missing). Built, orders switched off at the brokers. Kotak test order passed 28 Dec. Next:
+  the Fyers test order (Tue 29 Dec 09:30), faster clock starts, the gate, his other five limits on the Auto trade page. **No real order without his yes.**
 - **Docs compulsory** (owner, 27 Dec): SC-1 R20, `docs/docs_check.py`. Each clone needs once `git config core.hooksPath .githooks`.
 - **On paper:** RSI 52/32 v0.1 and v0.2 (NIFTY), News bracket (gold, silver), Asia sweep FVG (gold). Judge at about 30 trades.
 - **One-click on 8 crypto cells**, master switch DRY (▶ Place + PIN still sends a real order).
@@ -21,7 +21,7 @@ gets its line in `docs/PROGRESS.md`. Older text, word for word: `docs/archive/ta
 | Should the final exam judge by profit and worst fall, his rule for best, instead of profit only | TODO 27 Dec 20:45, `publiclab/search.py exam` |
 | His look at the new Story of a multi-leg trade (mockup 131, built 27 Dec) | SB-5 §4 |
 | What a strategy must pass on paper before One-click; the gate from One-click to Auto | doc 114 §7 |
-| A fixed internet address registered with Kotak, his ₹ risk limits and safety stop | doc 115 §5 |
+| The new Fyers app's ID and secret saved on the T40 (28 Dec, after 15:30); the other five limits for NSE and MCX; a fixed internet line | doc 115 §0, §9 |
 | His look at what went live on 26 Dec: waiting screen, versions, Find a better version (only he presses Start) | SB-5 |
 | Lens bot runs; did he replace its token, which was once pasted in a chat? If not: revoke in BotFather, new one in the T40 `.env` (`SENTINEL_LENS_TELEGRAM_TOKEN`), never through chat | doc 97, TODO AB16 |
 | BANKNIFTY, FINNIFTY, MIDCPNIFTY day end at 15:14 | TODO 9 Dec |
