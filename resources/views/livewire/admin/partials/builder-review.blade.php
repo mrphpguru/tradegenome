@@ -162,6 +162,7 @@
                 @php $pp = $rv['paper']['summary'] ?? null; @endphp
                 <p class="tg-rv-wait" role="status">On paper{{ $pp ? ': '.($pp['trades'] ?? 0).' trades so far' : ' from the next candle' }}@if ($pp && isset($pp['net_inr']) && ($pp['trades'] ?? 0) > 0), {{ $money($pp['net_inr'], 'inr') }} after charges @endif. Telegram sends a card for every setup.</p>
                 <button type="button" class="tg-st-btn" wire:click="paperStage(false)">Pause paper trading</button>
+                <p class="tg-st-help">Paused, it starts no new trade; one that is still open is followed to its own end.</p>
             @else
                 <button type="button" class="tg-st-btn main tg-rv-main" wire:click="paperStage(true)">Send to paper trading</button>
                 <p class="tg-st-help">{{ $legs ? 'Sentinel opens the legs on the live option chain at every start, prices them like the backtest (bid / ask, your exits, charges) and sends the Telegram cards. Paper only: no real order.' : 'Sentinel takes every setup on paper with live prices and sends the Telegram cards, like the strategies running today.' }}</p>

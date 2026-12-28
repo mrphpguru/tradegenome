@@ -86,6 +86,7 @@ def test_put_on_paper_and_taken_off_is_told_once():
     first = news.stage_rows(st, [row, old], name, now)
     assert [(r["title"], r["event"], r["at_utc"]) for r in first] == [("rule 78", "on", "2026-12-28T08:57:00+00:00")]  # an old one is not news
     assert news.stage_rows(st, [row, old], name, now) == [] and news.stage_rows(st, None, name, now) == []
+    assert news.stage_rows(json.loads(json.dumps(st)), [old], name, now, ending={"78"})[0]["text"].endswith("Its open trade is followed to its own end.")
     off = news.stage_rows(st, [old], name, now)
     assert [(r["title"], r["event"]) for r in off] == [("rule 78", "off")] and news.stage_rows(st, [old], name, now) == []
 

@@ -43,7 +43,7 @@
                 @if ($question['real_trades'])<div><dt>Your real trades stay</dt><dd>{{ $trades($question['real_trades']) }} in your journal used this strategy. The strategy’s name and the profit and loss stay with them.</dd></div>@endif
                 <div><dt>One line is kept</dt><dd>Its name, last result and today’s date, so a video request does not bring it back.</dd></div>
             @else
-                <div><dt>Paper trading stops</dt><dd>No more paper trades or Telegram cards from it. A paper trade that is still open is not counted.</dd></div>
+                <div><dt>Paper trading stops</dt><dd>No new paper trade from it. One that is still open is followed to its own end.</dd></div>
                 <div><dt>Everything is kept</dt><dd>The rule, the backtests{{ $question['paper_trades'] > 0 ? ' and its '.$trades($question['paper_trades'], 'paper ') : '' }}. You can restore it any time; it comes back with paper stopped.</dd></div>
             @endif
         </dl>

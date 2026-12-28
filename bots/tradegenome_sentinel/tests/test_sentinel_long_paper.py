@@ -102,7 +102,7 @@ def backtest(ir: dict, minutes: dict, since: int, chain=None) -> list[dict]:
     return position.price_rows(ir, rows, chain) if legs else rows
 
 
-def paper(tmp_path, monkeypatch, ir: dict, minutes: dict, since: int, chain=None, every=331, off=(), pause=()):
+def paper(tmp_path, monkeypatch, ir: dict, minutes: dict, since: int, chain=None, every=331, off=(), pause=(), taken_off=None):
     """The runner over the whole time: a look every `every` minutes (odd, so it lands anywhere in a candle), its state through
     JSON each time (a restart), nothing at all inside `off` (job down) → (cards, record, state)."""
     monkeypatch.setattr(bench, "load_minutes", lambda key, lo, hi: {t: v for t, v in minutes.items() if lo <= t < hi})
@@ -119,6 +119,8 @@ def paper(tmp_path, monkeypatch, ir: dict, minutes: dict, since: int, chain=None
         if any(a <= now < b for a, b in pause):  # paused, then on paper again with a new "since"
             row["since"] = datetime.fromtimestamp(max(b for a, b in pause) / 1000, timezone.utc).isoformat()
             continue
+        if taken_off and now >= taken_off:
+            row["stage"] = irpaper.ENDING
         if chain:
             chain.seen = now
         state = json.loads(json.dumps(state))
@@ -246,6 +248,59 @@ def test_a_week_with_the_job_off_a_pause_and_days_without_prices_lose_nothing(tm
     assert all(key in t for now, t in feeds if want["entry_ms"] + 97 * MIN < now < want["position"]["exit_ms"] + DAY), "never gone from the leg trader's file"
     words = next(t for s, c, t in sent if s == "result")
     assert ", open " in words and "Sep" not in words.splitlines()[0]
+
+
+@pytest.mark.parametrize("open_for,legs", [(120, None), (7 * 1440, None), (None, two("month", exit=LEG))], ids=["short", "a week", "legs to expiry"])
+def test_a_rule_taken_off_paper_ends_its_open_trade_as_the_backtest_and_starts_no_other(tmp_path, monkeypatch, open_for, legs):
+    monkeypatch.setattr(ir_eval, "_ROLLS", lambda m, lo, hi: [])
+    m, since = walk("mcx_natgas", 60 if legs else 30, seed=3), at(9, 2, 9, 0)
+    ir, ch = rule("mcx_natgas", open_for, legs=legs), Chain(m, "mcx_natgas") if legs else None
+    want = backtest(ir, m, since, ch)
+    assert len(want) >= 2
+    sent, rec, st, _ = paper(tmp_path, monkeypatch, ir, m, since, ch, every=97, taken_off=want[0]["entry_ms"] + 97 * MIN)
+    (same_legs if legs else same_chart)(rec, want[:1])
+    assert {c for _, c, _ in sent} == {want[0]["conf_ms"]} and not st["open"] and not rec["open"]
+    assert [s for s, _, _ in sent if s != "leg"] == ["ready", "entered", "result"]
+
+
+def test_a_rule_that_only_finishes_its_trade_is_known_until_it_is_over(tmp_path):
+    f = tmp_path / "x.v9.json"
+    f.write_text("{}")
+    row, now = {"version_id": 9, "market": "nifty", "stage": "paper", "ir_file": str(f)}, at(9, 2)
+    st = {"error": None, "v9": {"row": row, "open": {"1": {}}, "closed": {}}, "v8": {"row": {**row, "version_id": 8}, "open": {}, "closed": {}}}
+    assert irpaper.ending(st, [row], now) == []  # still on paper
+    assert irpaper.ending(st, [], now) == [{**row, "stage": "ending"}]
+    (tmp_path / "archived").mkdir()
+    f.rename(tmp_path / "archived" / f.name)
+    assert irpaper.ending(st, [], now)[0]["ir_file"].endswith("archived/x.v9.json")
+    st["v9"] |= {"open": {}, "closed": {"1": {"exit_ms": now - MIN}}}
+    assert len(irpaper.ending(st, [], now)) == 1 and irpaper.ending(st, [], now + 2 * irpaper.AFTER_MS) == []
+    (tmp_path / "archived" / f.name).unlink()
+    assert irpaper.ending(st, [], now) == []  # deleted: nothing is left to follow
+
+
+def test_the_loop_follows_it_and_tells_the_pages(tmp_path, monkeypatch):
+    from bots.tradegenome_sentinel.alerts import __main__ as loop
+    from bots.tradegenome_sentinel.alerts import store
+    f = tmp_path / "x.v9.json"
+    f.write_text("{}")
+    row = {"version_id": 9, "market": "mcx_natgas", "stage": "paper", "ir_file": str(f)}
+    seen, m, st = [], store.rule_markets()["mcx_natgas"], {"irpaper": {"v9": {"row": row, "open": {"1": {}}, "closed": {}}}}
+    monkeypatch.setattr(irpaper, "PAPER", tmp_path)
+    monkeypatch.setattr(irpaper, "_ending", {})
+    monkeypatch.setattr(irpaper, "stages", lambda: [])
+    monkeypatch.setattr(irpaper, "market_minutes", lambda k, now: {1: (1, 1, 1, 1)})
+    monkeypatch.setattr(irpaper, "step", lambda s, r, *a: seen.append((r["version_id"], r["stage"])) or [])
+    now = datetime.fromtimestamp(at(9, 2) / 1000, timezone.utc)
+    monkeypatch.setattr(irpaper, "_stages", {"at": 0, "rows": [], "all": None})
+    loop.pass_rule_market(m, st, now, tmp_path)
+    assert seen == [], "after a restart nothing is off paper until Laravel has answered"
+    irpaper._stages["all"] = []
+    loop.pass_rule_market(m, st, now, tmp_path)
+    assert seen == [(9, "ending")] and json.loads((tmp_path / "stages.json").read_text())[0]["stage"] == "ending"
+    st["irpaper"]["v9"]["open"] = {}
+    loop.pass_rule_market(m, st, now, tmp_path)
+    assert len(seen) == 1 and json.loads((tmp_path / "stages.json").read_text()) == []
 
 
 def test_an_open_trade_for_weeks_is_not_walked_again_from_its_start(tmp_path, monkeypatch):

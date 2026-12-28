@@ -152,3 +152,10 @@ def test_a_rule_says_its_month_and_how_it_stands_beside_its_backtest():
     assert rows(rec, ist(14, 50))[0]["record"].startswith("December: 2 finished trades") and "backtest" not in rows(rec, ist(14, 50))[0]["record"]
     a = ct.rsi5232(None, {"rsi5232": {"trades": [{"net_pts": 10.0, "legs": [{"close_ms": ist(9, 30)}]}]}}, None, ist(14, 50))[0]
     assert a["record"] == "December: 1 finished trade, +₹650."
+
+
+def test_a_rule_off_paper_says_that_it_only_finishes_its_trade():
+    row = {**ROW, "stage": "ending"}
+    done = {"conf_ms": ist(9, 20), "entry_ms": ist(9, 20), "net_inr": -100.0, "exit_ms": ist(15, 15), "legs": [leg("sell", "CE", 25250, 73.55, 92.35, True, ist(10, 15))]}
+    t = rows({"trades": [done], "open": []}, ist(14, 50), row=row)[0]
+    assert t["next"] is None and t["say"].endswith("Off paper: no new start.") and t["tag"] == "off paper, finishing its trade"
