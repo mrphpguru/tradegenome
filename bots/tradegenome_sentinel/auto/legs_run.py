@@ -230,18 +230,22 @@ class Runner:
     def follow(self, t: dict, feeds: list[dict]) -> None:
         cfg, now = self.cfg(), self.now()
         und = catalog.underlying(t["underlying"]) or {}
-        if not legs_checks.session_open(und.get("venue", ""), now) or (t["state"] == "open" and not self._due(t, feeds, now)):
+        day = legs_checks.hours(und.get("venue", ""), now)
+        if day is None or not day[0] <= now < day[1] or (t["state"] == "open" and not self._due(t, feeds, now)):
             return
         stopped = kill.stopped(self.kill_path) if t["real"] else None
         feed = next((f for f in feeds if f["version_id"] == t["version_id"] and f["market"] == t["market"]), None)
         sig = (feed or {}).get("trades", {}).get(t["key"])
         fresh = feed is not None and now - feed["at_ms"] <= cfg["entry"]["file_fresh_s"] * 1000
-        silent = None if fresh and sig else "the rule no longer reports this trade: it is yours to close" if fresh else "the rule is silent, so its exits wait; the stops at the exchange stay"
+        waking = feed is not None and feed["at_ms"] < day[0] and now - day[0] < cfg["entry"]["wake_s"] * 1000  # its first look of the day is still to come
+        silent = None if (fresh and sig) or (waking and sig) else "the rule no longer reports this trade: it is yours to close" if fresh else "the rule is silent, so its exits wait; the stops at the exchange stay"
         if sig and not stopped:  # its last word counts, also an old one: what it closed stays closed
+            if fresh and t["state"] == "open":  # before the exits: when a rule changes all its legs at once, the trade goes on
+                self._again(t, feed, sig, {lg["slot"]: lg for lg in t["legs"]}, now, cfg)
             slots = {lg["slot"]: lg for lg in t["legs"]}
             self._engine(t).follow(t, {s["slot"]: s["want"] * (slots[s["slot"]]["quantity"] // slots[s["slot"]]["lots"]) for s in sig["legs"] if s["slot"] in slots})
-            if fresh and t["state"] == "open":
-                self._again(t, feed, sig, slots, now, cfg)
+        if not stopped and t["state"] == "open" and any(legs_checks.last_call(lg["expiry"], und["venue"], now, cfg) for lg in t["legs"] if held(lg)):
+            self._engine(t).close_all(t, "the expiry is here and the rule had not closed it")
         if stopped and t["state"] in ("open", "closing"):  # as on crypto: /stop never closes a trade, and nothing is sent
             t["stuck"] = "trading is stopped: the rule's exits wait, the stops at the exchange stay, close it yourself if you want out"
             self._say(t)
@@ -301,7 +305,7 @@ def words(t: dict) -> str:
     m, legs = t.get("money") or {}, "\n".join(f"{lg['side'].upper()} {lg['contract']['symbol']}: holds {held(lg)}" for lg in t["legs"])
     head = {"opening": "is being opened", "open": "is open", "closing": "is being closed", "closed": "is closed", "undoing": "is being taken back",
             "undone": "was not taken: what had filled was closed again"}[t["state"]]
-    tail = f"\nResult ₹{m.get('net_inr', 0):,.0f} after ₹{m.get('charges_inr', 0):,.0f} charges" if t["state"] in ("closed", "undone") else f"\n{legs}"
+    tail = f"\nResult ₹{m.get('net_inr', 0):,.0f} after ₹{m.get('charges_inr', 0):,.0f} charges" + (" (a closing price is our guess: check it in the broker's app)" if any(o.get("guess") for lg in t["legs"] for o in lg["orders"]) else "") if t["state"] in ("closed", "undone") else f"\n{legs}"
     return f"{t['name']} {head}." + (f" {t['why']}." if t.get("why") else "") + (f"\n⚠️ {t['stuck']}" if t.get("stuck") else "") + tail
 
 

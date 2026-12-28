@@ -130,3 +130,10 @@ def test_the_margin_question_sends_no_order_and_needs_no_switch(kotak, monkeypat
     k.margin_required = lambda **kw: {"stat": "Not_Ok", "stCode": 1009, "errMsg": "Invalid Quantity"}
     with pytest.raises(RuntimeError, match="Invalid Quantity"):
         orders.margin("mcx_fo", "580377", 7529, 1)
+
+
+def test_calls_leave_over_the_registered_ipv4_only():
+    import socket
+
+    import urllib3.util.connection as c
+    assert c.allowed_gai_family() == socket.AF_INET

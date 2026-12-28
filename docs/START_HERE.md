@@ -141,7 +141,7 @@ T40 is the only live server.
   expiry/rollover, payoff. Design only, paused 28 Jun 2026. **Reuse it for any option strategy.**
 
 ## Known gaps (the real to-do list for new work)
-- **Orders on NSE and MCX are built for Kotak but switched off and never used** (27 Dec 2026): doc 115 §5 lists what must be
+- **Orders on NSE and MCX are built for Kotak but switched off; one test order passed at Kotak (28 Dec 2026)**: doc 115 §5 lists what must be
   true first (his ₹ limits, a registered fixed internet address, his yes). Extend `auto/legs*.py` and `broker/`, never a second path.
 - **Builder rules on crypto stop at paper:** the auto job does not read them (doc 114 §4). On NSE / MCX they get a dry run.
 - Intraday option capture holds only the nearest ~3 weekly NIFTY expiries: next monthly / quarterly contracts have no

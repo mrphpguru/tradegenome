@@ -1,6 +1,6 @@
 # 115 · Orders on NSE and MCX: trades with several legs
 
-**Status, 27 Dec 2026:** built and tested against a pretend exchange. **No real order has ever been sent and none can be:**
+**Status, 28 Dec 2026:** built and tested against a pretend exchange. One real test order was sent to Kotak and cancelled (28 Dec 09:30, §9), none for a strategy, **and none can be:**
 every switch in §5 is off. The rule and the whole picture are doc 114; this page is how the NSE / MCX part works.
 Owner, 27 Dec 2026: "We will do end to end for nsc and mcx we will do kotack api first then fyers and dhan later."
 
@@ -62,6 +62,11 @@ What the resting stop does not cover: a gap beyond its limit price, and the nigh
 | The exchange's stop filled while we were away | that leg is over, the others follow the rule |
 | You closed a leg in the Kotak app | that leg is over here too, its stop is taken away, nothing is sold twice |
 | Positions lag a fresh fill | waits 20 s before it believes a leg is gone |
+| A leg of an earlier day is missing from the positions in the morning | not loaded yet, or gone: nothing is sent for it, you are told, the other legs keep their stops; after 15 minutes it counts as closed |
+| A leg closed while we were away | its price is the fill in today's order book; without one it is our guess, the worse one (a sold leg: its stop's limit), and the message says so |
+| Exchange closed, holiday or NSE pre-open (09:00 to 09:15) | nothing is sent: `legs_checks.hours` = Laravel's trading calendar for today, else the usual hours. A stop also waits for a seller's price |
+| The rule has not closed the trade and the expiry is here | the whole trade is closed 10 minutes before the close, NSE on the expiry day, MCX the trading day before (options become futures there); `venues.*.out_before_expiry` |
+| The rule changes all its legs at once | the new legs open in the same trade and the old ones close, buys first |
 | Exit refused | tried again every 30 s, and you are told |
 | `/stop` | no new trade; an open one is left with its stops and you are told; a half-open one is still completed or taken back |
 | Another machine holds the lease, or Kotak cannot be read | nothing is sent |
@@ -77,7 +82,7 @@ All of these are checked in code; one missing and nothing is sent.
 | `KOTAK_ORDERS_ENABLED=true` in the sidecar's `.env` | owner's yes, on the T40 | off |
 | A fixed internet address registered in Kotak Neo › Trade API | owner | **registered at Kotak 27 Dec 16:02 IST** (primary = the T40's IPv4 of today; not a fixed line: it changed once around 29 Nov, one change in 7 days). Only place / modify / cancel need it; reading works without. The login must come from the same address |
 | The rule on One-click, paper gate passed | owner, and the gate | the switch opens at 30 paper trades; the rest of the gate is not worked out, so Sentinel still refuses |
-| Kotak's order book words (`ordSt`, field names) seen once on the real account | read on the T40 | funds, positions and orders answered on 27 Dec, but with 0 rows (Sunday), so the words are still **not seen**: written from Kotak's documents. An unknown word counts as "still open" |
+| Kotak's order book words (`ordSt`, field names) seen on the real account | test order, 28 Dec 09:30 | **seen:** `open`, `cancelled`. A fill, a refusal and a resting stop are not seen yet. An unknown word counts as "still open" |
 | MCX: does Kotak count units or lots | Kotak's own margin check, 27 Dec 2026 (no order sent) | **units**: crude with 1 = "please provide valid lotwise quantity (1009)", with 100 = accepted, margin ₹2,36,476 for one lot. Set in `config/live_orders.json`; a commodity whose list lot is not ours is still refused |
 | Freeze quantity per order | exchange circular | not filled in: more than 1 lot is refused |
 
@@ -122,10 +127,22 @@ whole premium is at most ₹500, a buy limit at half the best bid so it rests; r
 30-trade gate are neither used nor changed. Its `words` are Kotak's real status words: check them against `sidecar/orders.py state()`.
 
 Steps on the T40: before 09:00 put `KOTAK_ORDERS_ENABLED=true` in `sidecar/.env` and restart the Kotak sidecar (login must answer) →
-09:25 show it → 09:30 send it → take the line out again and restart the sidecar, whatever the result → prices running again.
+09:25 show it → 09:30 send it → take the line out again and restart the sidecar, whatever the result → `php artisan kotak:connect` (a restart drops the login) → prices running again.
+
+**Result, Kotak, 28 Dec 2026: PASSED.** NIFTY26DEC25600CE, 65 at 3.80 (bid 7.6, ask 7.65): placed 09:30:00, `open`, cancel accepted, `cancelled`, 8 seconds in all, nothing bought. Switched off again 09:30:21.
 
 **Done 28 Dec 2026 09:30 IST: PASSED** (buy 65 NIFTY26DEC25600CE at 3.8, open → cancelled, nothing bought). A sidecar restart drops the Kotak session: run `php artisan kotak:connect` right after it.
 
 **The same test for Fyers** (owner, 27 Dec 2026 16:22 IST: "make ready for fyers too"): `--broker fyers`, same order, cap and rules, its own record file, so
 one order per broker. Ready, not run. First: his new Trading app's ID and secret in the app `.env` (§7), sidecar restarted, login and prices
 checked, then `FYERS_ORDERS_ENABLED=true` for the test only. **It needs its own yes with a day:** the yes above was for Kotak.
+
+**Steps for Fyers** (owner, 28 Dec 2026 09:34 IST: "Ok tomorow we will do fyers testing" = Tue 29 Dec):
+1. *Evening before, after 15:30 (nothing on NSE then needs Fyers):* he puts the Trading app's ID and secret in the app `.env` himself. Then: restart
+   `tradegenome-sidecar-fyers` → `php artisan fyers:connect` (forces a login with the new app) → `config:cache` → restart `tradegenome-fyers-ticks` (it keeps
+   the app ID from its start) → check: session connected, a NIFTY quote, "connected, subscribed" in the ticks log, the preview `--broker fyers`.
+2. *If the login fails* (a new app may want one approval in the browser): put the old app back the same evening and restart the same two:
+   `sed -i -E '/^FYERS_(API_ID|API_SECRET|REDIRECT_URL)=/d; s/^#old (FYERS_)/\1/' .env`. Never print those lines.
+3. *Test day:* 08:50 (after the 08:40 login) `FYERS_ORDERS_ENABLED=true` in the app `.env`, restart only the Fyers sidecar (its login stays) → 09:25 preview →
+   09:30 `--broker fyers --send <day>`, once → take the line out, restart the sidecar, check a quote. The live ticks run in their own job and do not stop.
+Done by 09:32, before the paper trades of 09:40 and 10:00. Both sidecars leave over IPv4 only: the registered address is the T40's IPv4.

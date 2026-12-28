@@ -10,6 +10,7 @@ Run: uvicorn main:app --host 127.0.0.1 --port 8766
 import time
 
 import requests
+import urllib3.util.connection
 from fastapi import FastAPI, Header, HTTPException, Query
 from fyers_apiv3 import fyersModel
 from pydantic import BaseModel, Field
@@ -18,6 +19,10 @@ import auto_login
 import config
 import orders
 import token_manager
+
+# Orders are taken only from the registered address, the T40's IPv4: never leave over its changing IPv6 (doc 115 §7;
+# CoinDCX refused exactly that on 22 Dec 2026).
+urllib3.util.connection.HAS_IPV6 = False
 
 app = FastAPI(title="TradeGenome Fyers Sidecar")
 

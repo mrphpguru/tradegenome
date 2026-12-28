@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 
+import urllib3.util.connection
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel
 
@@ -19,6 +20,10 @@ from config import config
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("kotak-sidecar")
+
+# Orders are taken only from the registered address, the T40's IPv4: never leave over its changing IPv6 (doc 115 §7;
+# CoinDCX refused exactly that on 22 Dec 2026).
+urllib3.util.connection.HAS_IPV6 = False
 
 app = FastAPI(title="TradeGenome Kotak Neo sidecar", version="KN-1")
 

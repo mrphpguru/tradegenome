@@ -189,20 +189,49 @@ class Legs:
     def _by_hand(self, t: dict, lg: dict, ltp: float = 0.0) -> bool | None:
         """Closed in the broker's own app? Then this leg is over here too: an exit or a resting stop would open the
         opposite. None = the positions disagree, but for less than hand_after_s (they can lag a fresh fill): wait."""
-        there = self.b.positions().get(lg["contract"]["token"], 0) * (1 if lg["side"] == "buy" else -1)
+        net, d = self.b.positions(), self.cfg["drive"]
+        there = net.get(lg["contract"]["token"], 0) * (1 if lg["side"] == "buy" else -1)
         gone = held(lg) - max(there, 0)
         if gone <= 0:
             lg.pop("gone_ms", None)
+            if lg.pop("missing", None):
+                t["stuck"] = None
             return False
-        if self.now() - lg.setdefault("gone_ms", self.now()) < self.cfg["drive"]["hand_after_s"] * 1000:
+        since = self.now() - lg.setdefault("gone_ms", self.now())
+        # A leg closed today still has its row (net 0). No row at all for a leg of an earlier day: gone, or not loaded yet.
+        missing = lg["contract"]["token"] not in net and max(o["day"] for o in lg["orders"] if o["filled"]) != _day(self.now())
+        if missing and since >= d["hand_after_s"] * 1000:
+            lg["missing"] = True
+            t["stuck"] = f"leg {lg['slot']} is not in the broker's positions: look in the broker's app. Nothing is sent for it"
+        if since < d["missing_after_s" if missing else "hand_after_s"] * 1000:
             return None
+        px, guess = self._closing_price(lg, gone, ltp)
         lg["orders"].append({"kind": "by_hand", "side": "sell" if lg["side"] == "buy" else "buy", "quantity": gone, "price": 0.0, "trigger": None, "tag": "",
                              "at_ms": self.now(), "day": _day(self.now()), "before": [], "order_id": None, "state": "filled", "filled": gone,
-                             "avg": float(ltp or 0), "why": "not in the broker's positions"})
+                             "avg": px, "guess": guess, "why": "not in the broker's positions"})
+        lg.pop("missing", None)
         lg["ended"] = "closed outside Sentinel"
         lg["want"] = min(lg["want"], held(lg))
         self.note(t, "closed_by_hand", leg=lg["slot"], quantity=gone)
         return True
+
+    def _closing_price(self, lg: dict, gone: int, ltp: float | None) -> tuple[float, bool]:
+        """What it was closed at, and whether that is our guess: the fill in today's order book, else the worse guess (a
+        sold leg at its stop's limit), so an unknown loss never shows as a profit and never loosens the day's limit."""
+        ours, side = {o["order_id"] for o in lg["orders"] if o.get("order_id")}, "sell" if lg["side"] == "buy" else "buy"
+        rows = [r for r in self.b.orders() if r["token"] == lg["contract"]["token"] and r["side"] == side and r["filled"] and r["order_id"] not in ours]
+        n = sum(r["filled"] for r in rows)
+        if n >= gone:
+            return sum(r["avg"] * r["filled"] for r in rows) / n, False
+        if not ltp:
+            try:
+                ltp = (self.b.quotes([lg["contract"]]).get(lg["contract"]["token"]) or {}).get("ltp")
+            except Exception:  # noqa: BLE001 - no price: the guess below
+                ltp = None
+        stops = [o["price"] for o in lg["orders"] if o["kind"] == "stop" and o["state"] != "rejected"]
+        if lg["side"] == "sell":
+            return float(max([*stops[-1:], ltp or 0.0, 0.0 if stops else average(lg, True) or 0.0])), True
+        return float(ltp or 0.0), True
 
     def _order(self, t: dict, lg: dict, side: str, q: dict) -> dict | None:
         entry = held(lg) < lg["want"]
@@ -241,18 +270,26 @@ class Legs:
             return self._send(t, lg, "exit", side, qty, price)
         return None
 
+    def close_all(self, t: dict, why: str) -> None:
+        for lg in t["legs"]:
+            lg["want"] = 0
+        t.update(state="closing", why=why)
+        self.note(t, "closing", why=why)
+
     # ---- the stop that rests at the exchange ---------------------------------------------------------------------------
     def _stops(self, t: dict) -> bool:
         """Each sold option leg held has one stop at the exchange for what it holds. A day order: put back each morning."""
         if t["state"] != "open":
             return False
-        sent = False
+        sent, doubt = False, []
         for lg in [x for x in t["legs"] if held(x)]:
             hand = self._by_hand(t, lg)
             if hand is None:
-                return False  # looked at again next pass; no order goes out on a doubt
-            sent = sent or hand
+                doubt.append(lg["slot"])  # looked at again next pass; no order goes out for a leg in doubt, the others keep their stops
+            sent = sent or bool(hand)
         for lg in t["legs"]:
+            if lg["slot"] in doubt:
+                continue
             got = held(lg)
             if not got:
                 for o in live(lg, "stop"):  # nothing left to protect: a stop left behind would open a new position
@@ -274,6 +311,9 @@ class Legs:
                     x["want"] = 0
                 self.note(t, "closing", why=t["why"])
                 return True
+            if not (self.b.quotes([lg["contract"]]).get(lg["contract"]["token"]) or {}).get("ask"):
+                t["stuck"] = f"leg {lg['slot']} has no seller's price: is the exchange open? Its stop goes out with the first price"
+                return sent  # a stop sent to a closed exchange is refused, and two refusals close the trade
             trig = to_tick(average(lg, True) * (1 + t["safety_stop_pct"] / 100), lg["contract"]["tick"], True)
             self._send(t, lg, "stop", "buy", got, to_tick(trig * (1 + self.cfg["stop_order"]["limit_beyond_pct"] / 100), lg["contract"]["tick"], True), trig)
             sent = True
