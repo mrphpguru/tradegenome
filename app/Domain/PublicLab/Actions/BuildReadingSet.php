@@ -118,6 +118,7 @@ final class BuildReadingSet
 
     private function reading(string $key, string $label, array $changes, array $ir): array
     {
+        $ir = $this->doctor->defaults($ir);
         for ($n = 0; $n < 4; $n++) {
             $fix = collect($this->doctor->diagnose($ir, $this->validator->validate($ir)))
                 ->pluck('fix')->filter()->first(fn ($f) => collect($f['ops'])->contains(fn ($o) => in_array($o['op'], ['insert', 'move'], true)));

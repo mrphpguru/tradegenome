@@ -364,6 +364,10 @@ do not do the work for builder only" (SC-1 R18 now says the library serves the w
 | Range size in ATR (range-size-1) | `marks.range_of` + `marks/structure.range_size` | only-if `range_size` | any session / earlier level / gap range | Asia box breakout engine (own range rule), chart session ranges (could show "2.3 ATR") |
 | Zones made inside a session (zone-window-1) | `marks/zones.formed_within` | zone start `formed_in` | builder zones (`marks/zones.zone_events`) | the chart's Zones tab reads lq-0.5 facts (`facts/zones.py`), not this filter |
 
+- 28 Dec 2026: an AI draft's settings it never mentioned are filled from the vocabulary's defaults before checking
+  (`IrDoctor::defaults`, on import and for every reading): draft 83's order-block zone had no `touches` (a support /
+  resistance setting) and none of its 8 readings could be tested.
+
 ## 8 · Measures
 
 Share of videos reaching a verdict with no human edit · minutes from link to verdict · fidelity score · paper vs
