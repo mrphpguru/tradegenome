@@ -43,6 +43,9 @@ indicator, structure level or zone from the Mark Library (SC-1 R18, SB-4 §7d). 
    (memory `deploy-procedure`).
 
 ## Where we are (27 Dec 2026, in short)
+- **New agent? Read [`RECENT_WORK.md`](RECENT_WORK.md) first**: what happened 24–28 Dec 2026 (strategies and versions, what is live
+  and what is still on a branch, the Kotak test order, the Fyers test, T40 lessons). Some of that work reaches `main` only with
+  the 28 Dec afternoon deploy.
 - **Live on the T40** (665bb53f): five charts (gold, silver, crude, natural gas, NIFTY), nine strategies in Sentinel, One-click on
   8 cells (crypto only, master switch DRY, 24 trades so far), the strategy builder for NSE, MCX and crypto.
 - **▶ Place with the PIN sends a real order even on DRY** (doc 114 §3).
