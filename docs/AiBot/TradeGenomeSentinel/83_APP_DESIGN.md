@@ -17,7 +17,7 @@ The app answers one question at a time, in the Decision Spine's order (**Day →
   **Every strategy trade (28 Dec 2026):** the coach also reads the trades that are not coach setups, from `coach/trades.py`: builder
   rules on paper or live (`stages.json` + `v{id}__{market}.json`, written by the alert loop), RSI 52/32 (`/api/rsi5232/now`) and the
   paper engines (news bracket, Asia box, Asia sweep FVG). An open trade is in the sentence, in Focus / Trust / Trigger and under its
-  market: legs, distance to the strikes, rupees, what ends it, next check; a tap opens its story. A finished one stays for the day, a
+  market: legs, distance to the strikes, rupees, what ends it, next check; a tap opens its story. Below it the month's total and the average beside the version's own backtest. A finished one stays for the day, a
   waiting rule says its next possible start (exchange calendar, `session_catalog`). MCX markets have a row without a chart. "Stand
   aside" still comes first. Builder and RSI 52/32 messages are category "setups" in `alerts/board.py`, so "What happened" shows them.
   **On the charts (28 Dec 2026):** the same list (`/api/coach/trades` of the home service; a viewer only passes it on) gives a coach

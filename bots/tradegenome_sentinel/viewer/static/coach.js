@@ -131,7 +131,7 @@ const COACH = {
       `<b class="${COACH.cls(l.inr)}">${l.inr == null ? "—" : COACH.inr(l.inr)}</b></div>`).join("");
     return `<div class="ccard ctrade OPEN">${head}<div class="cverdict"><b>${t.state === "over" ? "✓" : COACH.STATE.OPEN} ${title}</b><span>${e(t.say)}</span></div>` +
       `${legs}${t.ends ? `<div class="cbeats">${COACH.beat({ beat: "TRIGGER", status: "ok", text: t.ends })}</div>` : ""}` +
-      `${t.url ? `<a class="ctrs" href="${e(rehost(t.url))}">📖 Its story ›</a>` : ""}</div>`;
+      `${t.record ? `<div class="cnote">${e(t.record)}</div>` : ""}${t.url ? `<a class="ctrs" href="${e(rehost(t.url))}">📖 Its story ›</a>` : ""}</div>`;
   },
   trades(list, key, rehost) { return (list || []).filter((t) => t.market === key).map((t) => COACH.trade(t, rehost)).join(""); },
   // the market list: a trade in one short line under its market's name

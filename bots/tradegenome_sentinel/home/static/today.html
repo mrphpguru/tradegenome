@@ -48,7 +48,7 @@ function render(d) {
   // a strategy trade of this market (coach/trades.py): how it stands, what can end it; a tap opens its story
   const trade = (t) => {
     const inside = `<b>${e(t.name)} <span>${e(t.tag)}${t.state === "over" ? " · over" : ""}</span></b><b class="m ${t.inr == null ? "" : t.inr >= 0 ? "go" : "stop"}">${t.inr == null ? "" : inr(t.inr)}</b>` +
-      `<span>${e([t.say, t.ends].filter(Boolean).join(" "))}</span>`;
+      `<span>${e([t.say, t.ends].filter(Boolean).join(" "))}</span>${t.record ? `<span class="rec">${e(t.record)}</span>` : ""}`;
     return t.url ? `<a class="tr" href="${e(rehost(t.url))}">${inside}</a>` : `<div class="tr">${inside}</div>`;
   };
   const rows = d.markets.map((m) => {

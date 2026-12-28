@@ -38,9 +38,9 @@ def _num(v: float) -> str:
     return f"{v:,.2f}".rstrip("0").rstrip(".") if abs(v) < 1000 else f"{v:,.0f}"
 
 
-def _rs(v: float) -> str:
+def _rs(v: float, sign: bool = False) -> str:
     from bots.tradegenome_sentinel.alerts.irpaper import _inr
-    return _inr(v, False)
+    return _inr(v, sign)
 
 
 def _or(xs: list[str]) -> str:
@@ -144,7 +144,24 @@ def _day_no(from_ms: int, now_ms: int) -> int:
     return (_at(now_ms).date() - _at(from_ms).date()).days + 1
 
 
-def builder(rows: list[dict], exports, records, now_ms: int, labels: dict, trading=None) -> list[dict]:
+def record_line(closed: list[tuple[int, float]], now_ms: int, tested: list[float] | None = None) -> str:
+    """The month's total and how it stands beside the backtest: closed = (end ms, net ₹) of the finished trades, tested = the net ₹
+    of the backtest's trades. Averages only, with the number of trades beside them: a few trades say little."""
+    if not closed and not tested:
+        return ""
+    m = _at(now_ms)
+    mine = [v for t, v in closed if (_at(t).year, _at(t).month) == (m.year, m.month)]
+    n = lambda k: f"{k} finished trade{'s' if k != 1 else ''}" if k else "no finished trade yet"  # noqa: E731
+    out = [f"{m:%B}: {n(len(mine))}" + (f", {_rs(sum(mine), True)}." if mine else ".")]
+    if len(closed) > len(mine):
+        out.append(f"Since the start: {n(len(closed))}, {_rs(sum(v for _, v in closed), True)}.")
+    if tested:
+        avg = f"{_rs(sum(tested) / len(tested), True)} a trade over {len(tested)} trade{'s' if len(tested) != 1 else ''}"
+        out.append(f"Average here {_rs(sum(v for _, v in closed) / len(closed), True)}, its backtest {avg}." if closed else f"Its backtest averaged {avg}.")
+    return " ".join(out)
+
+
+def builder(rows: list[dict], exports, records, now_ms: int, labels: dict, trading=None, tests=None) -> list[dict]:
     """Builder rules. rows: strategy:stages (irpaper stages.json); exports(row) → the rule file; records(version_id, market) →
     its paper record. A rule shows its open trade, else today's finished one with its next start, else what it waits for."""
     from bots.tradegenome_sentinel.alerts.cards import rule_story_url
@@ -158,6 +175,8 @@ def builder(rows: list[dict], exports, records, now_ms: int, labels: dict, tradi
         label = labels.get(mk, mk.upper())
         base = {"market": mk, "label": label, "name": ir["name"] + (f", version {r['version_number']}" if r.get("version_number") else ""),
                 "tag": STAGE.get(r.get("stage"), str(r.get("stage")).replace("_", " ")), "stage": r.get("stage"), "since_ms": _since(r), "ends": "", "next": None, "url": None, "inr": None}
+        money = [(_end(t), float(t["net_inr"])) for t in rec.get("trades") or [] if t.get("net_inr") is not None and t.get("entry_ms")]
+        base["record"] = record_line(money, now_ms, tests(r.get("run_id")) if tests and r.get("run_id") else None)
         link = lambda t: rule_story_url(f"irpaper|v{vid}|{t['conf_ms']}")  # noqa: E731, B023
         trades, live = rec.get("trades") or [], rec.get("open") or []
         for t in live:
@@ -206,7 +225,8 @@ def rsi5232(answer: dict | None, state: dict | None, price: float | None, now_ms
         ver, pos = V["version"], ((state or {}).get(V["state"]) or {}).get("pos") or {}
         v = got.get(ver) or ({"status": "open", "side": pos.get("side"), "legs": pos["legs"], "since_ms": pos.get("since_ms")} if pos.get("legs") else {"status": "flat"})
         base = {"id": f"rsi5232|{ver}", "market": "nifty", "label": label, "name": f"RSI 52/32, version {ver}", "tag": "paper", "stage": "paper", "inr": None, "ends": "", "next": None,
-                "url": None, "since_ms": v.get("since_ms")}
+                "url": None, "since_ms": v.get("since_ms"),
+                "record": record_line([(max(lg["close_ms"] for lg in t["legs"]), t["net_pts"] * R.LOT) for t in ((state or {}).get(V["state"]) or {}).get("trades") or [] if t.get("net_pts") is not None and all(lg.get("close_ms") for lg in t["legs"])], now_ms)}
         if v["status"] != "open":
             if ver in got or state is not None:
                 out.append({**base, "state": "waiting", "say": "Waits for the next RSI signal."})

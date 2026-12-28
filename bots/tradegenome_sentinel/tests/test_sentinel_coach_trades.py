@@ -141,3 +141,14 @@ def test_the_viewer_only_passes_the_home_services_trades_on():
     def down():
         raise OSError
     assert coach_api.trades(down) == {"trades": [], "error": "OSError"}
+
+
+def test_a_rule_says_its_month_and_how_it_stands_beside_its_backtest():
+    done = lambda d, v, m=12: {"conf_ms": 1, "entry_ms": int(datetime(2026, m, d, 9, 20, tzinfo=ct.IST).timestamp() * 1000), "exit_ms": int(datetime(2026, m, d, 15, 15, tzinfo=ct.IST).timestamp() * 1000), "net_inr": v, "legs": []}  # noqa: E731
+    rec = {"trades": [done(27, 500.0, 11), done(24, 300.0), done(28, -2143.04)], "open": []}
+    r, = ct.builder([{**ROW, "run_id": 106}], lambda r: {"ir": SAMPLE["ir"]}, lambda v, m: rec, ist(14, 50), LABELS, None, lambda run: [100.0, 300.0] if run == 106 else None)
+    assert r["record"] == "December: 2 finished trades, −₹1,843. Since the start: 3 finished trades, −₹1,343. Average here −₹448, its backtest +₹200 a trade over 2 trades."
+    assert ct.record_line([], ist(14, 50)) == "" and ct.record_line([], ist(14, 50), [100.0]) == "December: no finished trade yet. Its backtest averaged +₹100 a trade over 1 trade."
+    assert rows(rec, ist(14, 50))[0]["record"].startswith("December: 2 finished trades") and "backtest" not in rows(rec, ist(14, 50))[0]["record"]
+    a = ct.rsi5232(None, {"rsi5232": {"trades": [{"net_pts": 10.0, "legs": [{"close_ms": ist(9, 30)}]}]}}, None, ist(14, 50))[0]
+    assert a["record"] == "December: 1 finished trade, +₹650."

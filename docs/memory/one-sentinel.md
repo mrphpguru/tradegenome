@@ -26,5 +26,6 @@ how it is doing, what can end it, whether he must do anything. 14:52: switch tra
 screen" = yes; built the same day for Today (`coach/trades.py`, doc 83). The coach card and the market list on
 the chart read the same list (home service `/api/coach/trades`, `coach.js`). The Story too: `story.js`
 `moneyHtml` (each leg, all legs, day by day with each week's total; 📖 opens the open trade's story) and the builder's Story page
-(`story-player.js byDay`). Still to build: comparison with the backtest and the month total.
+(`story-player.js byDay`). The month total and the average beside the backtest: `record_line` in `coach/trades.py`, always with
+the number of trades.
 See [[alert-cards-rule]], [[mcx-option-selling]].

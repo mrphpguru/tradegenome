@@ -192,7 +192,7 @@ a { color: inherit; text-decoration: none; }
 .trs { display: grid; gap: 2px; padding: 0 6px 10px; }
 .trs .tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; padding: 7px 0; font-size: 13px; line-height: 1.45; color: var(--ink-2); }
 .trs .tr b { font-weight: 600; color: var(--ink); } .trs .tr b span { font-weight: 500; color: var(--ink-3); } .trs .tr b.m { font-family: var(--num); } .trs .tr b.go { color: var(--go); } .trs .tr b.stop { color: var(--stop); }
-.trs .tr > span { grid-column: 1 / -1; } .trs a.tr:hover b { text-decoration: underline; }
+.trs .tr > span { grid-column: 1 / -1; } .trs .tr > .rec { color: var(--ink-3); } .trs a.tr:hover b { text-decoration: underline; }
 .genome { display: flex; gap: 3px; } .genome span { width: 12px; height: 18px; border-radius: 3px; background: var(--empty); }
 .genome .go { background: var(--go); } .genome .hold { background: var(--hold); } .genome .stop { background: var(--stop); }
 .spark { width: 100%; height: 28px; display: block; }

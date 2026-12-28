@@ -462,6 +462,10 @@ def coach_trades(live: list[dict], now_ms: int) -> list[dict]:
         except (OSError, ValueError):
             return None
 
+    def tested(run_id):  # the version's own backtest, kept by the tracker; read once per file
+        from bots.tradegenome_sentinel.strategies import tracker
+        return [float(t["net_usd"]) for t in tracker._run_trades(run_id) or []]
+
     def rules():
         rows = [{**r, "market": ir_eval.MARKET.get(r["market"], r["market"])} for r in read(irpaper.PAPER / "stages.json") or [] if r.get("ir_file")]
         out = []
@@ -469,7 +473,7 @@ def coach_trades(live: list[dict], now_ms: int) -> list[dict]:
             venue = "nse" if r["market"] == "nifty" else "mcx" if r["market"].startswith("mcx_") else None
             cal = _calendar(venue) if venue else None
             out += ct.builder([r], lambda x: irpaper.export(x["ir_file"]), lambda vid, mk: read(irpaper.PAPER / f"v{vid}__{mk}.json"), now_ms, labels,
-                              (lambda d, cal=cal: cal.day(d).trading) if cal else None)
+                              (lambda d, cal=cal: cal.day(d).trading) if cal else None, tested)
         return out
 
     def rsi():
