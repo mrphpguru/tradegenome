@@ -434,7 +434,9 @@ function wireShow() {
 async function detail(id, market) {
   const d = await get(withPer(`/api/strategies/detail?id=${encodeURIComponent(id)}&market=${encodeURIComponent(market)}`));
   const s = d.strategy, b = d.baseline, p = d.paper, h = d.health, P = d.period && !d.period.error ? d.period : null;
-  const real = P ? P.real : d.real;
+  const real = P ? P.real : d.real, built = String(s.engine).startsWith("ir:");
+  // this file goes live before a chart restarts: an older answer has the builder's sheet but no `rules`
+  s.rules ??= ((s.sheet || {}).rules || []).map((r) => ({ step: r.title, text: r.text }));
   CTX = { engine: d.strategy.engine, market, P, byMs: new Map(((d.paper && d.paper.setups) || []).map((x) => [x.entry_ms, x])) };
   if (d.units) UNITS = d.units;
   document.title = `Sentinel · ${s.name} · ${d.market.label}`;
@@ -447,7 +449,11 @@ async function detail(id, market) {
       `Differences: ${d.settings.diffs.map(esc).join(" · ")}. Switch on the chart page (Alerts → EMA5 → “Use rule ${esc(s.version)}”).</div>`;
   }
   if (d.period && d.period.error) html += `<div class="warn">${esc(d.period.label)}: ${esc(d.period.error)}</div>`;
-  if (!b && !(p && UNITS.word)) {
+  if (p && p.money && p.money.trades && !p.stats) {
+    html += `<div class="warn">This page is not up to date: it has ${p.money.trades} closed paper trade${p.money.trades > 1 ? "s" : ""} it cannot show yet. ` +
+      `Restart the charts once from the Sentinel charts card (Market data in the admin panel).</div>`;
+  }
+  if (!b && !(p && built)) {
     html += `<div class="card"><h2>Not tracked on ${esc(d.market.label)} yet</h2><p class="mute">${esc(d.market.note)}. This strategy has no backtest on this market, so there is nothing to compare live results with. ` +
       `Next steps: backtest it on this market's history, then add a baseline and switch the live engine on.</p></div>`;
   }
@@ -457,7 +463,7 @@ async function detail(id, market) {
   if (P) html += fold(`${P.label}`, "the period in detail", periodCard(P, b), true);
   // everything else, folded (closed by default; one tap opens)
   html += `<div class="folds">` +
-    fold(`Rules · ${ver(s)}`, String(s.engine).startsWith("ir:") ? "as made in the builder" : `${s.rules.length} steps · evidence · versions`, rulesCard(s, d.market_status, d.market)) +
+    fold(`Rules · ${ver(s)}`, built ? "as made in the builder" : `${s.rules.length} steps · evidence · versions`, rulesCard(s, d.market_status, d.market)) +
     fold("Expected vs live", "the full comparison", (b ? compareCard(b, p, real) : "") + (real ? gapCard(real, P) : "")) +
     (b && p ? fold("By month · by session", "tables", (P ? "" : monthCard(b, p)) + sessionsCard(P ? P.sessions : d.sessions, d.market_status, market, P) + (P && b && p ? monthCard(b, p) : "")) : "") +
     (p ? fold(P ? `Every setup · ${P.label.toLowerCase()}` : "Every paper trade", `${p.setups.length}`, tradesCard(P ? { ...p, setups: p.setups.filter((x) => x.entry_ms >= P.from_ms && x.entry_ms < P.to_ms) } : p, market, s.engine, P), false, "f-paper") : "") +
