@@ -56,6 +56,7 @@ What the resting stop does not cover: a gap beyond its limit price, and the nigh
 | Case | What happens |
 |---|---|
 | One leg refused, the other filled | the filled one is closed again |
+| One leg's price has run away from the rule's | checked for every leg before the first order leaves, so nothing is opened and closed again (seen in the first dry run, 28 Dec) |
 | Part of a leg filled | only the rest is sent |
 | No clear answer from Kotak | looked up in the order book, **never sent again**; not there after 60 s = it never arrived |
 | Crash in the middle | the record was saved before the order left; the next start goes on from it |
