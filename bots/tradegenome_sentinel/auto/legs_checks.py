@@ -7,6 +7,7 @@ import time
 from datetime import date, datetime
 from datetime import time as clock
 
+from bots.tradegenome_sentinel.auto.legs import limit_price, moved
 from bots.tradegenome_sentinel.broker import rules
 from bots.tradegenome_sentinel.options import catalog, charges, expiries, history, margin
 
@@ -137,6 +138,12 @@ def check(feed: dict, sig: dict, plan: list[dict], quotes: dict, now_ms: int, *,
             wide.append(lg["slot"])
     out.append(_c("prices", not none, f"no price on both sides for leg {', '.join(none)}"))
     out.append(_c("spread", not wide, f"wider than {e['max_spread_pct']}% on leg {', '.join(wide)}"))
+    far = []  # every leg before the first order: a leg sold and bought back at once costs money for nothing (dry run of 28 Dec 2026)
+    for lg in plan:
+        px = limit_price(quotes.get(lg["contract"]["token"]) or {}, lg["side"] == "buy", lg["contract"]["tick"], e["protect_pct"])
+        if px and (m := moved(px, lg["entry"], lg["side"])) > e["slip_pct"] + e["protect_pct"]:
+            far.append(f"leg {lg['slot']} {m:.1f}%")
+    out.append(_c("price moved", not far, f"worse than the rule's price by more than {e['slip_pct']}%: {', '.join(far)}"))
     busy = [lg["contract"]["symbol"] for lg in plan if lg["contract"]["token"] in others or (positions or {}).get(lg["contract"]["token"])]
     out.append(_c("your own trades", None if positions is None else not busy, f"already held: {', '.join(busy)}" if busy else "positions could not be read"))
     loss, how = planned_loss(plan, feed, sig, lim("safety_stop_pct"))

@@ -37,6 +37,11 @@ def limit_price(q: dict, buy: bool, tick: float, protect_pct: float, last_ok: bo
     return to_tick(px * (1 + (protect_pct if buy else -protect_pct) / 100), tick, buy) if px else None
 
 
+def moved(price: float, signal: float, side: str) -> float:
+    """How many % worse than the rule's own price this one is (below 0 = better)."""
+    return (price / signal - 1) * 100 * (1 if side == "buy" else -1)
+
+
 def held(leg: dict) -> int:
     """What this leg holds now, from its own filled orders (always ≥ 0 in the leg's own direction)."""
     return sum(o["filled"] * (1 if o["side"] == leg["side"] else -1) for o in leg["orders"])
@@ -247,7 +252,7 @@ class Legs:
             price = limit_price(q, side == "buy", c["tick"], rule["protect_pct"])
             if price is None:
                 return self._not_entered(t, lg, "has no price on the other side")
-            far = (price / lg["signal_price"] - 1) * 100 * (1 if side == "buy" else -1)
+            far = moved(price, lg["signal_price"], side)
             if far > rule["slip_pct"] + rule["protect_pct"]:
                 return self._not_entered(t, lg, f"moved {far:.1f}% away from the rule's price")
             return self._send(t, lg, "entry", side, qty, price)

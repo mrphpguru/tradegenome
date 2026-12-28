@@ -355,3 +355,12 @@ def test_the_first_minutes_of_a_day_are_not_called_silent(tmp_path, monkeypatch)
         d.t = ms(h, m)
         d.r.follow(d.trade(), f)
         assert ("silent" in (d.trade()["stuck"] or "")) is silent, (h, m)
+
+
+def test_one_leg_that_ran_away_stops_the_trade_before_the_first_order(tmp_path, monkeypatch):
+    d = Day(tmp_path, monkeypatch)  # 28 Dec 2026: the call was sold, then bought back because the put had moved 20.6%
+    real = d.b.quotes
+    d.b.quotes = lambda cs: {k: {n: v * (0.8 if k.endswith("PE") else 1.2) for n, v in q.items()} for k, q in real(cs).items()}
+    got = d.to(9, 21)
+    assert got[0]["outcome"] == "skip" and "price moved" in got[0]["why"] and "leg 2" in got[0]["why"] and "leg 1" not in got[0]["why"]
+    assert d.trade() is None and d.b.sent == []
