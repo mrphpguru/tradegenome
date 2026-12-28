@@ -15,8 +15,9 @@ A missing mark is added to the library first. Live engines' private copies move 
 owner's yes. Each mark is versioned.
 
 Owner 28 Dec 2026: "any new pieces required, all must be in the library so that everywhere we can use it in tradegenome
-or sentinel. Do not do the work for builder only; work must be for project (all TradeGenome, Sentinel, bots etc)." A
-piece's report says where outside the builder it is used and what still needs connecting.
+or sentinel. Do not do the work for builder only; work must be for project (all TradeGenome, Sentinel, bots etc)." Same
+day: "it does not mean we have to put it in the Sentinel chart; if in future we need that feature, Sentinel can use that
+lab work" — build in the library, connect to charts / alerts / engines only when the owner asks.
 
 **Why:** on 19 Dec EMA was computed in ~25 files, ATR ~12, swings 3; the sessions catalog showed one owner stops drift.
 **How to apply:** SC-1 R18 + Definition of done; START_HERE thumb rules + map row; SB-4 §7d (structure + P1 pending

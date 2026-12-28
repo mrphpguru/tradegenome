@@ -215,8 +215,10 @@ another job's process.
 - **The library serves the WHOLE project, never one feature** (owner 28 Dec 2026: "do not do the work for builder only,
   work must be for project; project includes all TradeGenome, Sentinel, bots etc"): Laravel pages and reports, Sentinel
   engines, charts, alerts, paper / live strategies, the strategy builder and factory, bots and research all read the
-  same calculator. A piece is done when it is in the library (catalog + calculator + test) and its report says where
-  outside the builder it is already used and what still needs connecting.
+  same calculator. A piece is done when it is in the library (catalog + calculator + test). Being in the library does NOT
+  mean it is added to Sentinel charts, alerts or engines (owner 28 Dec 2026: "if in future we need that feature, Sentinel
+  can use that lab work"): a chart / alert / engine connects a piece only when the owner asks for it, and then reads the
+  library's calculator, never a copy.
 - Every line a strategy, engine, chart, alert, the strategy builder or an AI draft marks (indicators: EMA, SMA, ATR,
   RSI, VWAP …; structure: swings, equal highs / lows, round numbers, trendlines …; zones: FVG, order blocks, supply /
   demand …; volume profile; measured levels: fib, pivots / CPR …; options / events levels) comes from the ONE Mark

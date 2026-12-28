@@ -358,7 +358,7 @@ S / R and supply / demand zones.
 Owner: "any new pieces required, all must be in the library so that everywhere we can use it in tradegenome or sentinel;
 do not do the work for builder only" (SC-1 R18 now says the library serves the whole project).
 
-| Piece | Library (one calculator) | Builder | Elsewhere today | Still to connect |
+| Piece | Library (one calculator) | Builder | Elsewhere today | Could use it later (only when the owner asks) |
 |---|---|---|---|---|
 | Opening gap NDOG / NWOG, NSE overnight gap (`gap:day`, `gap:week`, gap-1) | `marks/clock.opening_gap`, `marks.value` | Mark levels, level start (break / retest / sweep / bounce), MarkCatalog tick list | any Python reader of `marks.value` (paper, factory, Story) | Sentinel chart levels (`marks/chart_levels.py` draws opens, round numbers, previous week), alerts |
 | Range size in ATR (range-size-1) | `marks.range_of` + `marks/structure.range_size` | only-if `range_size` | any session / earlier level / gap range | Asia box breakout engine (own range rule), chart session ranges (could show "2.3 ATR") |
