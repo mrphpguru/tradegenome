@@ -65,12 +65,12 @@ function markets(ms) {
       `<div class="say"><span class="counts">${words}</span>${money(sum(o, (t) => t.inr))}</div>` +
       `<div class="acts">${k || m.tested.length ? `<a class="btn on" href="${page(m.key)}" data-go="${e(m.key)}">Strategies</a>` : `<a class="btn" href="${e(journal("/admin/strategy-builder"))}">Build one</a>`}` +
       (m.port ? `<a class="btn" href="${e(at(m.port, "/?mode=live"))}">Chart</a><a class="btn" href="${e(at(m.port, "/?mode=replay"))}">Replay</a>` : "") +
-      `<a class="btn" href="alerts?market=${encodeURIComponent(m.key)}">Alerts</a>${m.port ? "" : '<span class="none">No live chart yet</span>'}</div></div>`;
+      `<a class="btn" href="alerts?market=${encodeURIComponent(m.key)}">Alerts</a>${m.port ? "" : '<span class="none">Chart coming soon</span>'}</div></div>`;
   };
   const open = ms.flatMap(opened), tot = sum(open, (t) => t.inr);
   const tabs = `<div class="seg filter" role="group" aria-label="Exchange">${["all", ...exchanges()].map((x) => `<button type="button" data-x="${x}" class="${st.x === x ? "on" : ""}" aria-pressed="${st.x === x}">${x === "all" ? "All" : x} ${ms.filter((m) => x === "all" || m.x === x).length}</button>`).join("")}</div>`;
   const list = exchanges().filter((x) => st.x === "all" || st.x === x).map((x) => `<section class="part"><div class="eyebrow">${x}<span class="line"></span><span class="plain">${e(D.hours[x].say)}</span></div>${ms.filter((m) => m.x === x).map(row).join("")}` +
-    (x === "MCX" ? '<p class="foot">The small lines are real MCX prices of the day. A live chart to open comes when the T40 has 32 GB of memory.</p>' : "") + "</section>").join("");
+    (x === "MCX" ? '<p class="foot">The small lines are real MCX prices of the day. Their chart is coming soon.</p>' : "") + "</section>").join("");
   return `<h1 class="voice">${open.length ? `<a href="${page("all", "open")}" data-go="all" data-show="open">${n(open.length, "trade is", "trades are")} open</a>` : "No trade is open"}${tot == null ? "" : ` <em class="${tone(tot)}">${e(inr(tot))}</em>`}</h1><p class="voice-sub">${e(hoursLine())}</p>` +
     (D.trouble.length ? `<p class="trouble">${D.trouble.map(e).join(" · ")}</p>` : "") + tabs + list +
     `<section class="part"><div class="eyebrow">More<span class="line"></span></div><a class="lnk" href="${page("all")}" data-go="all"><b>All strategies</b><span>every market side by side</span>${ic("chev")}</a>` +
