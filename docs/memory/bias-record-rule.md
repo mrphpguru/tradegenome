@@ -1,6 +1,6 @@
 ---
 name: bias-record-rule
-description: RULE 9 Dec 2026 (doc 106): every market stores its MTF labels (market_bias_runs, runs only) and every strategy setup stores its bias (setup_biases) + card line + Strategies page tables; a record, never a filter
+description: RULE 9 Dec 2026 (doc 106): every market stores its MTF labels (market_bias_runs, runs only) and every strategy setup stores its bias (setup_biases) + card line + Strategies page tables; a record; since 28 Dec 2026 a BUILDER rule may decide with it (only-if bias_side)
 metadata:
   type: feedback
 ---
@@ -24,3 +24,10 @@ version (doc 81). Doc 106. Related: [[session-analysis-rule]], [[mtf-bias-doc72]
 A/B/C table is dynamic on every Strategies page (tracker condition `grade`) and a grade off its backtest benchmark is
 checked (health) and pushed daily by Lens (`lens/grade_watch.py`). A new recipe = owner's OK + a dated study in the
 strategy's research folder. Doc 106 §6.
+
+**28 Dec 2026 (owner: "we have bias engine and we use in sentinel, we will use that here to decide"):** builder rules may
+use the bias to decide which way: Mark Library `bias` (marks/bias.py reads market_bias_runs, decides with stage_a_bias
+DEFAULT), only-if block `bias_side` (with the trade / buy / sell; WAIT = no trade). Live engines stay as they are.
+`bias_record.sync` now also fills runs OLDER than the first stored one from the chart's rows (30M was stored only from
+late Oct for silver / crude / natgas, from late Nov for NIFTY): after the next viewer restart every market has the whole
+history. Real check 28 Dec: gold's bias is WAIT about 75 % of the time (no strict majority of 4H / 1H / 30M / 15M).

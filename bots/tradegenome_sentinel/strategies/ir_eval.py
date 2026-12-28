@@ -1623,11 +1623,20 @@ def c_range_size(D: Day, p: dict) -> bool:
     return k is not None and float(p.get("min_atr", 0)) <= k <= float(p.get("max_atr", 1e9))
 
 
+def c_bias_side(D: Day, p: dict) -> bool:
+    """Only if Sentinel's bias (bias-0.1: 4H + 1H + 30M + 15M majority of the regime labels, as the chart and the cards) says
+    the trade's way at the start, from the labels known by then (Mark Library bias; owner 28 Dec 2026). WAIT = no trade."""
+    from bots.tradegenome_sentinel.marks import bias
+    b = bias.bias_at(market_of(D.ir), D.t)
+    want = {"long": "long", "short": "short"}.get(p.get("side")) or {1: "long", -1: "short"}.get(D.dir)
+    return b is not None and b == want
+
+
 ONLY_IF = {"price_vs_ema": c_price_vs_ema, "ema_pair": c_ema_pair, "price_between_emas": c_price_between_emas, "rsi_level": c_rsi_level, "expiry_day": c_expiry_day,
            "atr_level": c_atr_level, "time_between": c_time_between, "price_vs_level": c_price_vs_level,
            "macd_level": c_macd_level, "supertrend_side": c_supertrend_side, "adx_level": c_adx_level, "bands_side": c_bands_side,
            "price_vs_sma": c_price_vs_sma, "trend_line_side": c_trend_line_side, "structure_side": c_structure_side,
-           "candle_side": c_candle_side, "zone_side": c_zone_side, "range_size": c_range_size}
+           "candle_side": c_candle_side, "zone_side": c_zone_side, "range_size": c_range_size, "bias_side": c_bias_side}
 
 
 def candle_colour(D: Day, p: dict) -> bool:

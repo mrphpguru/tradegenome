@@ -256,3 +256,36 @@ def test_a_range_between_two_times_when_no_session_fits():
     rule["target"] = {"block": "target", "params": {"kind": "r", "r": 1}}
     rows = ir_eval.past_ir(rule, f, since_ms=a0 - 3_600_000)["setups"]
     assert [r["side"] for r in rows] == ["short"] and rows[0]["conf_ms"] == a0 + 151 * MIN
+
+
+def test_the_bias_check_reads_sentinels_bias_as_known_at_the_start():
+    """Owner 28 Dec 2026 ("we have bias engine … we will use that here to decide"): Only if the stored bias-0.1 (4H, 1H, 30M,
+    15M majority) says the trade's way at the start; a label known only later never counts; WAIT = no trade."""
+    from bots.tradegenome_sentinel.marks import bias
+    f, t0 = {}, ms(2026, 1, 13, 19)
+    for k in range(240):
+        f[t0 + k * MIN] = (3712.0, 3713.0, 3711.0, 3712.0)
+    f[t0 + 30 * MIN] = (3745.0, 3751.0, 3744.0, 3746.0)  # 19:30 NY: the sweep of 3750 → sell
+    f[t0 + 31 * MIN] = (3746.0, 3747.0, 3745.0, 3746.0)
+    sweep_close = t0 + 31 * MIN
+
+    def runs(labels_at):
+        return {tf: [(k, lab, "normal", k)] for tf, (k, lab) in labels_at.items()}
+
+    rule = _sweep_rule(["round:50"])
+    rule["target"] = {"block": "target", "params": {"kind": "r", "r": 2}}
+    rule["ways"] = [{"side": "any", "all": [{"block": "bias_side", "params": {"side": "with_direction"}}]}]
+    try:
+        bias._CACHE.clear()
+        bias.LOAD = lambda mk: runs({tf: (t0 - 3_600_000, "trending_down") for tf in ("4H", "1H", "30M", "15M")})
+        assert bias.bias_at("xau", sweep_close) == "short"
+        assert [r["side"] for r in ir_eval.past_ir(rule, f, since_ms=t0 - 3_600_000)["setups"]] == ["short"]
+        bias._CACHE.clear()  # the labels that say "down" are known only after the sweep: no trade
+        bias.LOAD = lambda mk: runs({tf: (sweep_close + 60_000, "trending_down") for tf in ("4H", "1H", "30M", "15M")})
+        assert ir_eval.past_ir(rule, f, since_ms=t0 - 3_600_000)["setups"] == []
+        bias._CACHE.clear()  # 2 of 4 down: no strict majority = WAIT
+        bias.LOAD = lambda mk: runs({"4H": (t0, "trending_down"), "1H": (t0, "trending_down"), "30M": (t0, "ranging"), "15M": (t0, "trending_up")})
+        assert bias.bias_at("xau", sweep_close) == "WAIT" and ir_eval.past_ir(rule, f, since_ms=t0 - 3_600_000)["setups"] == []
+    finally:
+        bias.LOAD = None
+        bias._CACHE.clear()

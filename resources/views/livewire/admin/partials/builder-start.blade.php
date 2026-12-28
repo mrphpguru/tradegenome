@@ -21,7 +21,7 @@
         'candle' => ['Candle', 'Engulfing, rejection, strong, inside then a break; green / red', ['candle_side', 'candle_colour'], []],
         'options' => ['Options & VIX', 'India VIX, ATM IV, PCR, OI', [], ['India VIX', 'ATM IV', 'PCR', 'OI']],
         'day' => ['Day', 'Between times'.($hasOptions ? ', expiry day' : ''), array_values(array_filter(['time_between', $hasOptions ? 'expiry_day' : null])), ['Monday only', 'Gap up / down']],
-        'trend' => ['Trend', 'Up or down by highs and lows, trend line direction, fast EMA over slow EMA', ['structure_side', 'trend_line_side', 'ema_pair'], ['1D bias up / down']],
+        'trend' => ['Trend', "Up or down by highs and lows, trend line direction, fast EMA over slow EMA, Sentinel's bias", ['structure_side', 'trend_line_side', 'ema_pair', 'bias_side'], []],
     ];
     $sideTag = ['long' => '▲ Buy if', 'short' => '▼ Sell if', 'any' => 'Trade if'];
     $story = $trigger ?? ['start' => '', 'ways' => [], 'neither' => '', 'guard' => ''];

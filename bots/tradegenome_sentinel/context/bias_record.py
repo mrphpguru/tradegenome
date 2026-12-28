@@ -2,12 +2,14 @@
 and every strategy setup, so any trade can be read against the bias of its moment.
 
 - market_bias_runs: each timeframe's regime label as runs (a row only when the label or the volatility changes),
-  written by each market's chart job from its own regime rows (`sync`, after a build) — the chart's numbers.
+  written by each market's chart job from its own regime rows (`sync`, after a build) — the chart's numbers; runs older
+  than the first stored one are filled in too (a timeframe added later gets its whole history, 28 Dec 2026).
 - setup_biases: one row per strategy setup, written by the alert job when the setup's card goes out (`save_setup`).
 
 The label at t = the newest run known at or before t (`at`): the same row trader_view.row reads (rows closed at or before
 t, never later ones). The bias is bias-0.1 (setups/stage_a_bias.py DEFAULT: 4H 1H 30M 15M, strict majority), the
-meter is the chart's agreement meter (context/trader_view.py). Facts only: nothing here filters or decides a trade.
+meter is the chart's agreement meter (context/trader_view.py). Facts only here; since 28 Dec 2026 (owner) a BUILDER rule may
+decide with it (Mark Library bias, marks/bias.py, only-if bias_side); live engines stay as they are.
 """
 from __future__ import annotations
 
@@ -56,7 +58,12 @@ def sync(conn, instrument_id: int, regime: dict[str, list[dict]]) -> int:
                       (instrument_id, tf))
             top = c.fetchone()
             last_known = int(top[0]) if top else -1
-            new = [r for r in rs if r["known_ms"] > last_known]
+            c.execute("SELECT MIN(known_ms) FROM market_bias_runs WHERE instrument_id=%s AND tf=%s", (instrument_id, tf))
+            first = c.fetchone()
+            first_known = int(first[0]) if first and first[0] is not None else None
+            # owner 28 Dec 2026 (the bias may decide builder rules): the older history the chart holds fills the store too, so a
+            # timeframe added later (30M from Oct) has its labels for the whole test period; known_ms keeps it causal
+            new = [r for r in rs if r["known_ms"] > last_known or (first_known is not None and r["known_ms"] < first_known)]
             cur = next((r for r in rs if r["known_ms"] == last_known), None)
             if cur is not None and top is not None and cur["last_ms"] != int(top[1]):
                 c.execute("UPDATE market_bias_runs SET last_ms=%s, bars=%s WHERE instrument_id=%s AND tf=%s AND known_ms=%s",

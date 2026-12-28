@@ -58,7 +58,11 @@ class Cur:
         return False
 
     def execute(self, sql, args):
-        if sql.startswith("SELECT"):
+        if sql.startswith("SELECT MIN"):
+            iid, tf = args
+            ks = [r[6] for r in self.db if r[0] == iid and r[1] == tf]
+            self.res = (min(ks) if ks else None,)
+        elif sql.startswith("SELECT"):
             iid, tf = args
             rows = sorted((r for r in self.db if r[0] == iid and r[1] == tf), key=lambda r: -r[6])
             self.res = (rows[0][6], rows[0][7]) if rows else None
@@ -197,3 +201,14 @@ def test_silver_grade_has_its_own_facts():
     assert G.grade("ema5", "xag", "short", 0, 0.3, sn("trending_down", "normal"), None, above)["grade"] == "B"
     assert G.grade("ema5", "xag", "short", 0, 0.3, sn("trending_up", "compression"), None, above)["grade"] == "C"
     assert G.grade("ema5", "xag", "short", 0, 0.3, sn("trending_down", "expansion"), None, None)["why"].endswith("15M EMA200 not known")
+
+
+def test_sync_fills_the_older_history_the_chart_holds():
+    """Owner 28 Dec 2026 (the bias decides builder rules): a timeframe stored only from late (30M from Oct) gets its older
+    runs from the chart's rows; known_ms keeps each one at the moment it was known."""
+    c = Conn()
+    assert br.sync(c, 7, {"30M": [row(10, "ranging")]}) == 1
+    older = {"30M": [row(1, "trending_up"), row(2, "trending_up"), row(5, "ranging"), row(10, "ranging")]}
+    assert br.sync(c, 7, older) == 2 and sorted(r[6] for r in c.db) == [1 * H, 5 * H, 10 * H]
+    assert br.sync(c, 7, older) == 0, "idempotent"
+

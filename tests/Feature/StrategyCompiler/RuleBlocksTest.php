@@ -350,6 +350,10 @@ class RuleBlocksTest extends TestCase
         $words = (new IrRenderer(new Vocabulary))->text($ir);
         $this->assertStringContainsString('only zones made in today', $words);
         $this->assertStringContainsString('is between 0.5 and 6 times the 15M ATR(14)', $words);
+        $bias = $ir;  // 28 Dec 2026: Sentinel's bias decides the way (owner "we will use that here to decide")
+        $bias['ways'][0]['all'][] = ['block' => 'bias_side', 'params' => ['side' => 'with_direction']];
+        $this->assertSame([], $v->validate($bias));
+        $this->assertStringContainsString("Sentinel's bias (4H, 1H, 30M and 15M trend labels, more than half agreeing) says the trade's way", (new IrRenderer(new Vocabulary))->text($bias));
         $bad = $ir;
         $bad['ways'][0]['all'][0]['params']['range'] = ['session:asia', 'lvl:prev_day'];
         $this->assertNotSame([], $v->validate($bad));

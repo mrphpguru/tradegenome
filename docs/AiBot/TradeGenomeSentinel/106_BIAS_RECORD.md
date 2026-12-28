@@ -84,3 +84,12 @@ are stored. BTC / ETH charts are paused (memory), so their markets sync once the
   both. Every taken offer records its size (offers.json `size`). Auto (if ever switched on) trades Full, as tested.
 - **Market section:** the 🧭 bias line plus the strategy's own context (EMA5: its 15M EMA200 line).
 
+
+## Builder rules may decide with the bias (28 Dec 2026, owner "we have bias engine … we will use that here to decide")
+
+- The record stays the record. A BUILDER rule may now use it to decide which way: only-if block `bias_side` (the trade's
+  way / buy / sell; WAIT = no trade), read by the Mark Library's `marks/bias.py` from `market_bias_runs` at the start's
+  instant (only labels known by then) and decided by `setups/stage_a_bias.py` DEFAULT (4H + 1H + 30M + 15M, strict
+  majority) — the same bias as the chart strip and the cards; nothing computed twice. Live engines are unchanged.
+- `sync` also writes runs older than the first stored one from the chart's rows, so a timeframe stored only from later
+  (30M: silver / crude / natgas from late Oct, NIFTY from late Nov) gets its whole history at the next viewer start.

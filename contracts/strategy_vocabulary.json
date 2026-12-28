@@ -2739,6 +2739,42 @@
       },
       "outputs": [],
       "note": "Only if: a range is not too small and not too wide (videos: 'skip a messy tiny Asian range or a huge one after a big move'); its height over the ATR of its own end (Mark Library range-size-1). Measure a session's range against the DAILY ATR (tf 1d): a normal Asian range is about 0.3–0.8 of it, so 0.2–1.0 keeps the normal days; a 5-minute ATR makes every session look huge."
+    },
+    "bias_side": {
+      "role": "only_if",
+      "one_side": {
+        "side": "side"
+      },
+      "kind": "filter",
+      "label": "Bias (Sentinel)",
+      "needs_window": false,
+      "plain_words": "Sentinel's bias says {side}",
+      "words": "Sentinel's bias (4H, 1H, 30M and 15M trend labels, more than half agreeing) says {side} when the trade starts",
+      "short": "bias says {side}",
+      "params": {
+        "side": {
+          "type": "enum",
+          "values": [
+            "with_direction",
+            "long",
+            "short"
+          ],
+          "default": "with_direction",
+          "required": true,
+          "words": {
+            "with_direction": "the trade's way",
+            "long": "buy",
+            "short": "sell"
+          },
+          "labels": {
+            "with_direction": "the trade's way",
+            "long": "buy",
+            "short": "sell"
+          }
+        }
+      },
+      "outputs": [],
+      "note": "Only if: the bias engine's own decision (bias-0.1, the chart's top strip and the cards) from the labels known at the start; WAIT (no clear majority) means no trade. Mark Library bias, owner 28 Dec 2026."
     }
   },
   "kinds_note": "window: reads its whole window and is decided when the window ends. event: fires on the first candle inside its window (or within_bars) that meets it; that candle is its 'candle' output.",
