@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup 133 paper trades live</title>
+<meta name="claude:search" content="Working mockup of a TradeGenome screen that follows paper trades while the market runs. The open trade shows its money now, where it stands between its loss and profit limits, a line of the day, and every option leg with entry, price now and stop. Below it: strategies waiting for their next start and trades that ended today.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f6f3,#0c0f15);--s1:light-dark(#fff,#11151d);--s2:light-dark(#f3f3ef,#171c26);--rule:light-dark(#e6e5df,#1d2330);--rule2:light-dark(#d6d5ce,#2a3141);--ink:light-dark(#15171c,#e7eaf0);--ink2:light-dark(#505663,#a1a9b8);--ink3:light-dark(#616670,#868e9e);--acc:light-dark(#4f5fe8,#8b9cff);--on:light-dark(#fff,#0c0f15);--go:light-dark(#0f744b,#3ccf91);--stop:light-dark(#c02d2d,#f06a6a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.5 Geist,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+main{max-width:76rem;margin:auto;padding:.875rem 1rem 3rem}
+button{font:inherit;color:inherit;cursor:pointer}:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+h1{margin:0 0 .75rem;font-size:1.5rem;line-height:1.15;letter-spacing:-.02em;font-weight:600}
+h2{margin:0;font-size:1.0625rem;line-height:1.3;font-weight:600}
+h3{margin:2rem 0 .5rem;font-size:1rem;font-weight:600}
+p{margin:0}.s{font-size:.875rem;color:var(--ink2)}
+.n{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;white-space:nowrap}.up{color:var(--go)}.dn{color:var(--stop)}
+.card{border:1px solid var(--rule);border-radius:.75rem;background:var(--s1)}
+.trade{display:grid}
+.a,.b{padding:1rem}.b{border-top:1px solid var(--rule)}
+.live{display:flex;align-items:center;gap:.5rem;font-size:.8125rem;color:var(--ink2);margin-top:.125rem}
+.live i{width:.5rem;height:.5rem;border-radius:50%;background:var(--go);animation:p 1.6s infinite}@keyframes p{50%{opacity:.3}}
+.sum{margin:.625rem 0 0;font-size:2.75rem;line-height:1.1;font-weight:600;letter-spacing:-.04em}
+svg{display:block;width:100%;height:12rem;margin-top:.75rem}svg text{font:500 12px Geist,sans-serif;fill:var(--ink3)}
+.leg{padding:.75rem 0;border-top:1px solid var(--rule)}.leg:first-of-type{border-top:0;padding-top:.25rem}
+.leg p:first-child{display:flex;justify-content:space-between;gap:1rem;font-weight:500}
+.leg .s .n{color:var(--ink)}
+.next{margin-top:.25rem;padding:.75rem .875rem;border-radius:.625rem;background:var(--s2);font-size:.875rem}.next b{font-weight:600}.next ul{margin:.25rem 0 0;padding-left:1.125rem}
+.btns{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.875rem}.btns button{flex:1 1 9rem;min-height:2.75rem;border:1px solid var(--rule2);border-radius:.625rem;background:var(--s1);font-size:.875rem;font-weight:500}.btns .m{background:var(--acc);border-color:var(--acc);color:var(--on)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:1rem;width:100%;padding:.75rem 1rem;min-height:3.5rem;text-align:left;border:0;background:none}.row+.row{border-top:1px solid var(--rule)}.row b{display:block;font-weight:500;line-height:1.35}
+.strip{display:flex;justify-content:space-between;align-items:center;gap:1rem;width:100%;min-height:3.25rem;padding:.5rem 1rem;border:1px solid var(--rule);border-radius:.75rem;background:var(--s1);font-weight:500;text-align:left}
+.strip .live{margin:0;font-size:.9375rem;color:var(--ink)}
+.foot{margin-top:2rem;font-size:.8125rem;color:var(--ink2);max-width:62ch}
+@media(min-width:56rem){main{padding-top:1.5rem}h1{font-size:2rem}.trade{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}.b{border-top:0;border-left:1px solid var(--rule)}svg{height:17rem}.lower{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem}}
+@media(prefers-reduced-motion:reduce){.live i{animation:none}}
+</style></head><body><main>
+<h1>Paper trades, live</h1>
+<article class="card trade" aria-labelledby="t">
+ <div class="a">
+  <h2 id="t">NIFTY straddle, version 5</h2>
+  <p class="live"><i></i><span>Open since 09:40 · checked <span class="n" id="ago">1</span> s ago</span></p>
+  <p class="sum n up" id="net">+₹588</p>
+  <p class="s">if everything were closed now, after costs</p>
+   <svg id="c" aria-label="The money of this trade since 09:40"></svg>
+ </div>
+ <div class="b">
+  <div class="leg"><p><span>Sold 25,250 call</span><span class="n dn">−₹1,047</span></p><p class="s">Sold at <span class="n">73.55</span>, bought back at <span class="n">89.65</span>. Closed at 09:42 by its 20% stop.</p></div>
+  <div class="leg"><p><span>Sold 25,250 put</span><span class="n up" id="pp">+₹1,755</span></p><p class="s">Sold at <span class="n">100.90</span>, now <span class="n" id="pn">73.90</span>. Stop at <span class="n">100.90</span>, its own entry, so <span class="n" id="pd">27.00</span> away.</p></div>
+  <div class="next"><b>What can happen next</b><ul><li>The put closes if it rises to 100.90.</li><li>The call is sold again if it falls back to 73.55, once, until 14:00.</li><li>At ₹1,500 profit, at least ₹500 is kept.</li><li>Everything closes at 14:15.</li></ul></div>
+  <div class="btns"><button class="m">Watch its Story</button><button>The strategy</button></div>
+ </div>
+</article>
+<div class="lower">
+<section><h3>Waiting for the next start</h3><div class="card">
+ <button class="row"><span><b>Natural gas mini, version 5</b><span class="s">Sells a call and a put near ₹8</span></span><span class="s n">Tue 10:00</span></button>
+</div></section>
+<section><h3>Ended today</h3><div class="card"><p class="row s">A trade moves here when it closes, with its result and its Story.</p></div></section>
+</div>
+<h3>How you get here</h3>
+<p class="s" style="margin-bottom:.625rem">This line stands at the top of Strategies, Today and the drafts list while a paper trade is open. One tap opens this screen.</p>
+<button class="strip"><span class="live"><i></i><span>1 paper trade open</span></span><span class="n up" id="s2">+₹588</span></button>
+<p class="foot">Mockup 133. Entries, stops and limits are from this morning's real paper trade at 09:47. The line and the moving numbers are samples; the real screen follows the live prices.</p>
+</main><script>
+{const $=i=>document.getElementById(i),f=v=>(v<0?'−₹':'+₹')+Math.abs(Math.round(v)).toLocaleString('en-IN');
+const d=[-110,-420,-1010,-760,-520,-17,120,60,260,190,410,350,520,484,588];let put=73.9;
+const draw=()=>{const s=$('c'),w=s.clientWidth,h=s.clientHeight,y=v=>14+(3000-v)/5000*(h-34),x=i=>i/(26)*(w-8)+4;
+s.setAttribute('viewBox',`0 0 ${w} ${h}`);const l=(v,t,c)=>`<path d="M0 ${y(v)}H${w}" stroke="${c}" stroke-dasharray="${v?'4 4':''}" opacity=".6"/><text x="${w}" y="${y(v)-4}" text-anchor="end">${t}</text>`;
+const p=d.map((v,i)=>`${i?'L':'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('');
+s.innerHTML=l(3000,'profit limit ₹3,000','var(--go)')+l(1500,'₹1,500: from here ₹500 is kept','var(--rule2)')+l(0,'₹0','var(--ink3)')+l(-2000,'loss limit −₹2,000','var(--stop)')+`<path d="${p}" fill="none" stroke="var(--ink)" stroke-width="2.25" stroke-linejoin="round"/><circle cx="${x(d.length-1)}" cy="${y(d.at(-1))}" r="5" fill="var(--ink)"/><text x="4" y="${h-2}">09:40</text><text x="${w}" y="${h-2}" text-anchor="end">14:15</text>`};
+const ro=new ResizeObserver(draw);ro.observe($('c'));let n=0;
+setInterval(()=>{n++;put=Math.max(66,Math.min(82,put+(Math.sin(n*1.7)+Math.sin(n*.6))*.45));const pl=(100.9-put)*65,net=pl-1046.5-120.7;
+$('pn').textContent=put.toFixed(2);$('pd').textContent=(100.9-put).toFixed(2);$('pp').textContent=f(pl);for(const i of['net','s2']){$(i).textContent=f(net);$(i).className=(i=='net'?'sum ':'')+'n '+(net<0?'dn':'up')}
+d[d.length-1]=net;if(n%8==0&&d.length<26)d.push(net);draw()},1000)}
+</script></body></html>
