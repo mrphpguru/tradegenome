@@ -3,10 +3,12 @@ which counts as a no for a real order. Money is in rupees after charges; every l
 the Auto trade page (broker/rules.owned): a real order is refused while one of them is not set, the dry run uses the proposed number."""
 from __future__ import annotations
 
-from datetime import date
+import time
+from datetime import date, datetime
+from datetime import time as clock
 
 from bots.tradegenome_sentinel.broker import rules
-from bots.tradegenome_sentinel.options import catalog, charges, history, margin
+from bots.tradegenome_sentinel.options import catalog, charges, expiries, history, margin
 
 REAL_ONLY = ("the owner's switch", "the broker's order door", "stage", "paper gate", "money in the account", "order size words",
              "risk of this trade", "risk of all open trades", "loss of the day", "open trades")  # his limits: told in a dry run, they stop a real order
@@ -51,9 +53,59 @@ def planned_loss(legs: list[dict], feed: dict, sig: dict, safety_pct: float | No
     return min(ways) if ways else (None, "no limit on the loss")
 
 
-def session_open(venue: str, now_ms: int) -> bool:
+CALENDAR = {"nse": "NSE_IDX", "mcx": "MCX_FUT"}  # the calendar rows that speak for each exchange (market:calendar-keep)
+_rows: dict[str, tuple[float, date, object]] = {}
+
+
+def _calendar_row(venue: str, day: date):
+    """Today's row of Laravel's trading calendar, read once a minute. None = nothing unusual known, or the database is away."""
+    hit = _rows.get(venue)
+    if hit and hit[1] == day and time.monotonic() - hit[0] < 60:
+        return hit[2]
+    try:
+        from bots.tradegenome_sentinel.data import nse_calendar
+        from bots.tradegenome_sentinel.store import db
+        conn = db.connect()
+        try:
+            row = nse_calendar.one_day(conn, CALENDAR[venue], day)
+        finally:
+            conn.close()
+    except Exception:  # noqa: BLE001 - an exit must not wait for the calendar: the usual hours count
+        row = hit[2] if hit and hit[1] == day else None
+    _rows[venue] = (time.monotonic(), day, row)
+    return row
+
+
+def hours(venue: str, now_ms: int) -> tuple[int, int] | None:
+    """When orders are taken on the day of now_ms (open, close), without the NSE pre-open; None = closed all day."""
     from bots.tradegenome_sentinel import session_catalog
-    return session_catalog.session_of(now_ms, venue) != "closed"
+    if venue not in CALENDAR:
+        return None
+    day = history.ist_day(now_ms)
+    at = lambda t: int(datetime.combine(day, t, history.IST).timestamp() * 1000)  # noqa: E731
+    row = _calendar_row(venue, day)
+    if row is not None:
+        return (at(row.open), at(row.close)) if row.trading else None
+    c = session_catalog.catalog()["indian"][venue]
+    if day.isoweekday() not in c["days"]:
+        return None
+    opens = next(b["start"] for b in c["buckets"] if b["id"] != "nse_pre")
+    return at(clock.fromisoformat(opens)), at(history.day_close(day, venue))
+
+
+def session_open(venue: str, now_ms: int) -> bool:
+    h = hours(venue, now_ms)
+    return h is not None and h[0] <= now_ms < h[1]
+
+
+def last_call(expiry: str, venue: str, now_ms: int, cfg: dict) -> bool:
+    """Must a leg of this expiry be closed now, whatever its rule says? (venues.*.out_before_expiry)"""
+    x = ((cfg["venues"].get(venue) or {}).get("out_before_expiry")) or None
+    h = hours(venue, now_ms)
+    if not x or not h:
+        return False
+    day, last = history.ist_day(now_ms), expiries.close_day(date.fromisoformat(expiry), x["days"])
+    return day > last or (day == last and now_ms >= h[1] - x["minutes"] * 60_000)
 
 
 def check(feed: dict, sig: dict, plan: list[dict], quotes: dict, now_ms: int, *, real: bool, cfg: dict, open_risk: float, open_trades: int, day_net: float,
@@ -69,7 +121,8 @@ def check(feed: dict, sig: dict, plan: list[dict], quotes: dict, now_ms: int, *,
     out.append(_c("market open", session_open(venue, now_ms), "the exchange is closed"))
     left = min((date.fromisoformat(lg["contract"]["expiry"]) - history.ist_day(now_ms)).days for lg in plan)
     need = v.get("no_entry_days_before_expiry", 0)
-    out.append(_c("expiry", left >= need, f"{left} days to expiry, at least {need}"))
+    late = any(last_call(lg["contract"]["expiry"], venue, now_ms, cfg) for lg in plan)
+    out.append(_c("expiry", left >= need and not late, "too close to the expiry to open" if late else f"{left} days to expiry, at least {need}"))
     lots = lim("max_lots")
     out.append(_c("lots", None if lots is None else all(lg["lots"] <= lots for lg in plan), f"at most {lots} a leg" if lots else "your limit is not set"))
     fz = (v.get("freeze_qty") or {}).get(feed["underlying"])

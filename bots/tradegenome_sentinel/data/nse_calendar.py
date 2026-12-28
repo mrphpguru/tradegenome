@@ -174,13 +174,27 @@ def from_db(conn, segment: str = "NSE_IDX") -> NseCalendar:
         rows = c.fetchall()
     if not rows:
         raise RuntimeError(f"trading_calendar has no rows for {segment}: run market:calendar-history (doc 103)")
+    return NseCalendar({(d if isinstance(d, date) else date.fromisoformat(str(d)[:10])): _day_row(*r) for d, *r in rows})
 
+
+def _day_row(trading, opens, closes, special) -> Day:
     def tm(v) -> time:
         if isinstance(v, timedelta):  # MySQL TIME comes back as a timedelta
             s = int(v.total_seconds())
             return time(s // 3600, (s % 3600) // 60)
-        return _hm(str(v))
+        return time(0) if v is None else _hm(str(v))
+
     def flag(v) -> bool:  # special_session is a varchar holding '0' / '1' (Laravel's boolean); bool('0') would be True
         return str(v).strip().lower() not in ("", "0", "false", "none", "null")
-    return NseCalendar({(d if isinstance(d, date) else date.fromisoformat(str(d)[:10])):
-                        Day(flag(tr), tm(o), tm(cl), flag(sp)) for d, tr, o, cl, sp in rows})
+    return Day(flag(trading), tm(opens), tm(closes), flag(special))
+
+
+def one_day(conn, segment: str, d: date) -> Day | None:
+    """That date's row, or None: a normal day of today has none until the night (market:calendar-keep writes only what is
+    unusual, about 5 minutes after the open)."""
+    with conn.cursor() as c:
+        c.execute("SELECT tc.is_trading_day, tc.session_open, tc.session_close, tc.special_session "
+                  "FROM trading_calendar tc JOIN exchange_segments es ON es.id = tc.exchange_segment_id WHERE es.code = %s AND tc.date = %s",
+                  (segment, d))
+        row = c.fetchone()
+    return _day_row(*row) if row and (not row[0] or (row[1] is not None and row[2] is not None)) else None

@@ -295,3 +295,63 @@ def test_the_pin_goes_to_the_trader_whose_card_it_is(tmp_path):
     a.unlocked_until = 5
     a.unlocked_until = 0
     assert a.crypto.unlocked_until == a.legs.unlocked_until == 0
+
+
+def at(*a):
+    from datetime import datetime
+    from bots.tradegenome_sentinel.options import history
+    return int(datetime(*a, tzinfo=history.IST).timestamp() * 1000)
+
+
+def test_the_exchange_is_open_only_when_it_takes_orders(monkeypatch):
+    from datetime import time
+    from bots.tradegenome_sentinel.data.nse_calendar import Day as Row
+    rows = {}
+    monkeypatch.setattr(legs_checks, "_calendar_row", lambda venue, day: rows.get((venue, day.isoformat())))
+    is_open = legs_checks.session_open
+    assert [is_open("nse", at(2026, 12, 28, h, m)) for h, m in ((9, 5), (9, 15), (15, 29), (15, 30))] == [False, True, True, False]  # the pre-open takes none
+    assert is_open("mcx", at(2026, 12, 28, 23, 50)) and not is_open("nse", at(2026, 12, 27, 11, 0)) and not is_open("", at(2026, 12, 28, 11, 0))
+    rows["nse", "2027-01-26"] = Row(False, time(9, 15), time(15, 30))
+    rows["mcx", "2027-01-26"] = Row(True, time(17, 0), time(23, 55))  # evening only
+    assert not is_open("nse", at(2027, 1, 26, 11, 0)) and not is_open("mcx", at(2027, 1, 26, 11, 0)) and is_open("mcx", at(2027, 1, 26, 18, 0))
+
+
+def test_a_leg_is_out_before_its_expiry(monkeypatch):
+    monkeypatch.setattr(legs_checks, "_calendar_row", lambda venue, day: None)
+    late = lambda exp, venue, *a: legs_checks.last_call(exp, venue, at(*a), rules.load())  # noqa: E731
+    assert not late("2026-12-29", "nse", 2026, 12, 29, 15, 19) and late("2026-12-29", "nse", 2026, 12, 29, 15, 20)
+    assert not late("2027-01-18", "mcx", 2027, 1, 15, 23, 44) and late("2027-01-18", "mcx", 2027, 1, 15, 23, 45)  # a Monday expiry is left on Friday
+    assert late("2027-01-18", "mcx", 2027, 1, 18, 9, 1)
+
+
+def test_a_trade_the_rule_forgot_is_closed_on_its_last_day(tmp_path, monkeypatch):
+    d = Day(tmp_path, monkeypatch)
+    d.to(9, 21)
+    monkeypatch.setattr(legs_checks, "last_call", lambda *a: True)
+    d.to(10, 0)
+    assert d.trade()["state"] == "closed" and "expiry" in d.trade()["why"]
+
+
+def test_a_rule_that_changes_all_its_legs_at_once_keeps_its_trade(tmp_path, monkeypatch):
+    d = Day(tmp_path, monkeypatch)
+    d.to(9, 21)
+    d.t = ms(10, 0)
+    f = legs_feed.read(d.root / "feed")[0]
+    x = next(iter(f["trades"].values()))
+    f["at_ms"] = d.t
+    x["legs"] = [{**lg, "want": 0} for lg in x["legs"]] + [{**lg, "slot": f"{lg['n'] + 10}.0", "strike": lg["strike"] + 100, "at_ms": d.t, "want": lg["lots"],
+                                                              "entry": d.src.snapshot(d.t, date.fromisoformat(EXP)).chain[lg["strike"] + 100][lg["kind"]]["ltp"]} for lg in x["legs"]]
+    d.r.follow(d.trade(), [f])
+    t = d.trade()
+    assert t["state"] == "open" and [held(lg) for lg in t["legs"]] == [0, 0, 65, 65], (t.get("stuck"), [lg.get("ended") for lg in t["legs"]])
+
+
+def test_the_first_minutes_of_a_day_are_not_called_silent(tmp_path, monkeypatch):
+    d = Day(tmp_path, monkeypatch)
+    d.to(9, 21)
+    f = legs_feed.read(d.root / "feed")
+    monkeypatch.setattr(legs_checks, "hours", lambda venue, now: (ms(10, 0), ms(15, 30)))
+    for h, m, silent in ((10, 2, False), (10, 6, True)):
+        d.t = ms(h, m)
+        d.r.follow(d.trade(), f)
+        assert ("silent" in (d.trade()["stuck"] or "")) is silent, (h, m)

@@ -15,6 +15,7 @@
   "signal_fresh_s": 150,
   "signal_fresh_pin_s": 420,
   "file_fresh_s": 150,
+  "wake_s": 300,
   "protect_pct": 1.0,
   "slip_pct": 5.0,
   "max_spread_pct": 3.0,
@@ -23,14 +24,14 @@
  },
  "exit": {"protect_pct": 2.0, "wait_s": 5, "after_refusal_s": 30},
  "stop_order": {"about": "The limit of the resting stop is this % beyond its trigger, so a fast move still fills", "limit_beyond_pct": 10.0},
- "drive": {"about": "How long one pass follows its orders, when an order that got no answer counts as never sent, and how long the positions may disagree before a leg counts as closed by hand", "max_s": 45, "poll_s": 1, "lost_after_s": 60, "hand_after_s": 20},
+ "drive": {"about": "How long one pass follows its orders, when an order that got no answer counts as never sent, how long the positions may disagree before a leg counts as closed by hand, and how long when a leg of an earlier day is missing from them altogether (a broker that has not loaded them yet in the morning)", "max_s": 45, "poll_s": 1, "lost_after_s": 60, "hand_after_s": 20, "missing_after_s": 900},
  "brokers": {
   "about": "What each broker calls things. quantity: units (NIFTY 65, Kotak crude 100: its margin check refused 1 and took 100, 27 Dec 2026) or lots (Fyers crude 1); null = not confirmed by the broker, so a real order is refused (a wrong guess is 100 times too large). tick_per_rupee: Kotak's list holds the tick in paise. list_exchange: its name in instrument_master.",
   "kotak": {"segments": {"nse": "nse_fo", "mcx": "mcx_fo"}, "list_exchange": {"nse": "nse_fo", "mcx": "mcx_fo"}, "product": "NRML", "quantity": {"nse": "units", "mcx": "units"}, "tick_per_rupee": 100},
   "fyers": {"segments": {"nse": "NFO", "mcx": "MCX"}, "list_exchange": {"nse": "NFO", "mcx": "MCX"}, "product": "MARGIN", "quantity": {"nse": "units", "mcx": "lots"}, "tick_per_rupee": 1}
  },
  "venues": {
-  "nse": {"freeze_qty": {"about": "Exchange limit per order; a larger order is refused until the number is filled in from the exchange's current circular"}, "no_entry_days_before_expiry": 0},
-  "mcx": {"freeze_qty": {}, "no_entry_days_before_expiry": 3}
+  "nse": {"freeze_qty": {"about": "Exchange limit per order; a larger order is refused until the number is filled in from the exchange's current circular"}, "no_entry_days_before_expiry": 0, "out_before_expiry": {"about": "The safety net under the rule's own exits: the whole trade is closed this many trading days before the first leg's expiry (0 = on it), this many minutes before the close", "days": 0, "minutes": 10}},
+  "mcx": {"freeze_qty": {}, "no_entry_days_before_expiry": 3, "out_before_expiry": {"about": "The day before: MCX options turn into futures at expiry", "days": 1, "minutes": 10}}
  }
 }

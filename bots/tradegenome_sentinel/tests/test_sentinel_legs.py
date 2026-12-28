@@ -252,3 +252,51 @@ def test_a_price_that_ran_away_is_not_chased(tmp_path):
     w.x.px[PE] = 70.0
     t = w.go()
     assert t["state"] == "undone" and "away from the rule's price" in t["why"] and w.x.net() == {}
+
+
+def overnight(tmp_path, legs):
+    w = World(tmp_path, legs)
+    w.go()
+    w.t += 86_400_000
+    w.x.book.clear()  # a new day's order book is empty
+    w.x.positions = lambda: dict(w.held)
+    return w
+
+
+def test_positions_not_loaded_in_the_morning_never_give_the_trade_up(tmp_path):
+    w = overnight(tmp_path, STRADDLE)
+    w.held, n = {}, len(w.x.sent)
+    t = w.go(10)
+    assert t["state"] == "open" and "look in the broker's app" in t["stuck"] and len(w.x.sent) == n and not any(lg.get("ended") for lg in t["legs"])
+    w.held = {CE: -65, PE: -65}
+    t = w.go(2)
+    assert t["stuck"] is None and [s[2] for s in w.x.sent[n:]] == ["SL", "SL"]
+
+
+def test_one_missing_leg_does_not_keep_the_other_without_its_stop(tmp_path):
+    w = overnight(tmp_path, STRADDLE)
+    w.held, n = {PE: -65}, len(w.x.sent)
+    w.go(3)
+    assert [(s[1], s[2]) for s in w.x.sent[n:]] == [(PE, "SL")]
+    t = w.go(70)  # over 15 minutes: it is gone
+    ce = t["legs"][0]
+    assert ce["ended"] == "closed outside Sentinel" and ce["orders"][-1]["guess"] is True
+    assert ce["orders"][-1]["avg"] > 199  # sold at 99.5 with a stop at double: booked as that loss, never as a gift
+
+
+def test_closed_today_in_the_app_is_booked_at_its_real_price(tmp_path):
+    w = overnight(tmp_path, [("sell", CE)])
+    w.held = {CE: 0}
+    w.x.book["app1"] = {"order_id": "app1", "token": CE, "side": "buy", "quantity": 65, "price": 81.0, "type": "L", "trigger": None, "filled": 65, "avg": 80.5, "state": "filled", "why": None}
+    t = w.go(4)
+    assert t["state"] == "closed" and (t["legs"][0]["orders"][-1]["avg"], t["legs"][0]["orders"][-1]["guess"]) == (80.5, False)
+
+
+def test_no_stop_is_sent_to_an_exchange_without_prices(tmp_path):
+    w = overnight(tmp_path, [("sell", CE)])
+    w.held, n, quotes = {CE: -65}, len(w.x.sent), w.x.quotes
+    w.x.quotes = lambda cs: {}
+    t = w.go(3)
+    assert t["state"] == "open" and len(w.x.sent) == n and "is the exchange open" in t["stuck"]
+    w.x.quotes = quotes
+    assert w.go()["stuck"] is None and w.x.sent[-1][2] == "SL"
