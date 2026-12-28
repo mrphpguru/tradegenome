@@ -58,5 +58,27 @@
                 expiry day</span>
         </div>
     @endif
+    @php
+        // owner 28 Dec 2026 ("it tells when not to trade, that screen we have"): the market checks of Only if that say when NOT to
+        // trade, shown here too in "skip when" words; they stay set in Only if (one rule, two places to read it)
+        $MC = \App\Domain\StrategyCompiler\Blocks\MarkCatalog::class;
+        $tfw = fn ($t) => strtoupper((string) $t) === '1D' ? 'daily' : strtoupper((string) $t);
+        $skips = collect($ir['ways'] ?? [])->flatMap(fn ($w) => $w['all'] ?? [])->map(function ($c) use ($MC, $tfw, $ir) {
+            $p = $c['params'] ?? [];
+
+            return match ($c['block'] ?? '') {
+                'range_size' => (fn ($n) => 'The '.$n.(str_contains(strtolower($n), 'range') ? '' : ' range'))(preg_replace('/^the /', '', $MC::name((string) (($p['range'] ?? ['session:asia'])[0])))).' is under '.($p['min_atr'] ?? 0.2).' or over '.($p['max_atr'] ?? 1).' × the '.$tfw($p['tf'] ?? '1d').' ATR',
+                'adx_level' => 'The '.$tfw($p['tf'] ?? '1h').' ADX('.($p['period'] ?? 14).') is '.(($p['side'] ?? 'above') === 'below' ? 'at or above ' : 'at or below ').($p['level'] ?? 25).(($p['side'] ?? '') === 'below' ? ' (a trending market)' : ' (a sideways market)'),
+                'atr_level' => 'The '.$tfw($p['tf'] ?? '15m').' ATR('.($p['period'] ?? 14).') is '.(($p['side'] ?? 'above') === 'above' ? 'at or below ' : 'at or above ').($p['points'] ?? 20).' points',
+                default => null,
+            };
+        })->filter()->unique()->values();
+    @endphp
+    @foreach ($skips as $line)
+        <div class="tg-st-row">
+            <button type="button" class="tg-st-sw" role="switch" aria-checked="true" disabled aria-label="Skip when (set in Only if)"></button>
+            <span class="t">{{ $line }}<span class="sub">set in Only if on the Start step</span></span>
+        </div>
+    @endforeach
 </section>
 

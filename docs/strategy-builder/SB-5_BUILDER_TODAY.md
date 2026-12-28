@@ -52,7 +52,7 @@ Builder FIRST SCREEN (owner 20 Dec "build it first screen", no mockup, his photo
 asset, what you trade, timeframe, optional name → the builder for that market. Library `config/market_packs.json` (packs,
 assets built / planned, trades, timeframes; hours from sessions.json) read by `StrategyCompiler\Blocks\MarketPacks`; partial
 `livewire/admin/partials/builder-market`; "Change market" goes back (steps stay, legs restart). A missing asset goes into
-market_packs.json first. Timeframes on every pack (28 Dec 2026, owner "Add 1 min 3 min 4 hrs"): 1M, 3M, 5M, 15M, 1H, 4H, 1D. Video drafts fill this screen from the video (`MarketPacks::fromVideo`, the assets' `aliases`; SB-4 §7h). MCX BUILT 22 Dec (owner "full cycle of mcx"): commodity → trade → CONTRACT SIZE → timeframe. Only the
+market_packs.json first. "Don't trade when" / "Stop for the day when" also lists the Only-if checks that say when not to trade (range size, ADX, ATR), set in Only if (29 Dec 2026). Timeframes on every pack (28 Dec 2026, owner "Add 1 min 3 min 4 hrs"): 1M, 3M, 5M, 15M, 1H, 4H, 1D. Video drafts fill this screen from the video (`MarketPacks::fromVideo`, the assets' `aliases`; SB-4 §7h). MCX BUILT 22 Dec (owner "full cycle of mcx"): commodity → trade → CONTRACT SIZE → timeframe. Only the
 main contracts are collected (GOLD, SILVER, CRUDEOIL, NATURALGAS); every size (mini, ten, guinea, petal, micro, lite…) is
 priced from the main contract's chart + chain, scaled by its own `per_point` (₹ per 1.00 move of the main price) in
 `config/option_underlyings.json › sizes` (options:false = futures only); strike step inferred from the chain

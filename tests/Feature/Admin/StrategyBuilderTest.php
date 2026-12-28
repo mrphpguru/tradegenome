@@ -1073,6 +1073,24 @@ class StrategyBuilderTest extends TestCase
         $this->assertSame('failed', $d->fresh()->verdict['result']);
     }
 
+    public function test_a_videos_skip_checks_show_on_dont_trade_when_too(): void
+    {
+        // owner 28 Dec 2026: "it tells when not to trade, that screen we have": a skip check of Only if is said there as well
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $ir = RuleBlocksTest::asiaSweep();
+        $ir['setup'] = [['id' => 's', 'block' => 'level', 'window' => ['session' => 'london', 'minutes' => 180], 'params' => ['tf' => '5m', 'what' => 'sweep', 'items' => ['session:asia'], 'confirm' => 'first']]];
+        $ir['direction_from'] = 's';
+        $ir['tf'] = '5m';
+        $ir['stop'] = ['block' => 'stop', 'params' => ['at' => 'signal_candle', 'offset_pts' => 0]];
+        $ir['target'] = ['block' => 'target', 'params' => ['kind' => 'r', 'r' => 2]];
+        $ir['ways'] = [['side' => 'any', 'all' => [['block' => 'range_size', 'params' => ['range' => ['session:asia'], 'tf' => '1d', 'period' => 14, 'min_atr' => 0.2, 'max_atr' => 1.5]]]]];
+        $d = LabRuleDraft::create(['source_url' => null, 'model' => 'builder', 'file_hash' => 'skip-1', 'summary' => 'Asia', 'ir' => $ir,
+            'status' => LabDraftStatus::Pending, 'errors' => [], 'not_fitting' => []]);
+        Livewire::actingAs($owner)->test(StrategyBuilder::class, ['draftId' => $d->id])
+            ->call('goStep', 'exit')
+            ->assertSee('The Asian / Tokyo range is under 0.2 or over 1.5 × the daily ATR')->assertSee('set in Only if on the Start step');
+    }
+
     public function test_the_engine_always_tries_both_sides_and_standard_exits(): void
     {
         $readings = app(\App\Domain\PublicLab\Actions\BuildReadingSet::class)(RuleBlocksTest::asiaSweep(), [], [], 'The saved rule');
