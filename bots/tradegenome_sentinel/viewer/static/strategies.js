@@ -73,7 +73,7 @@ const wday = (iso) => new Date(iso + "T12:00:00Z").toUTCString().slice(0, 11);
 async function list() {
   const d = await get(withPer("/api/strategies"));
   document.title = "Sentinel · Strategies";
-  // ?only=<market> (Today's "All n on the Strategies page"): that market's strategies alone
+  // ?grid=1: the table by date range; without it the address leads to the one Strategies page on the home server (mockup 136)
   const only = d.markets.find((m) => m.key === q.get("only")), mk = only ? [only] : d.markets;
   if (only) {
     d.cards = d.cards.filter((c) => c.market.key === only.key);
@@ -98,7 +98,7 @@ async function list() {
     return `<tr><td><a href="${withPer(`strategies?id=${encodeURIComponent(s.id)}&market=${home}`)}"><b>${esc(s.name)}</b></a> <span class="pill">${esc(ver(s))}</span> <small class="mute">${esc(s.timeframe)}</small>` +
       `<div class="tag" style="margin-top:6px">${esc(s.idea)}</div></td>${cells}</tr>`;
   }).join("");
-  $app.innerHTML = periodBar((d.cards.find((c) => c.period) || { period: {} }).period.day_end) + periodSummary(d) + `<div class="card"><h2>Strategies tracked in Sentinel${only ? `: ${esc(only.label)} <small><a href="${withPer("strategies")}">show every market</a></small>` : ""}</h2><table class="matrix">${head}${rows}</table>` +
+  $app.innerHTML = periodBar((d.cards.find((c) => c.period) || { period: {} }).period.day_end) + periodSummary(d) + `<div class="card"><h2>Strategies tracked in Sentinel${only ? `: ${esc(only.label)} <small><a href="${withPer("strategies?grid=1")}">show every market</a></small>` : ""}</h2><table class="matrix">${head}${rows}</table>` +
     `<p class="mute"><small>New strategies are added to <code>bots/tradegenome_sentinel/strategies/registry.json</code> when they get a live engine; ideas and backtests live in the strategy library.</small></p></div>` +
     `<div class="card"><h2>How a strategy is tracked</h2><div class="tracks">` +
     `<div><b>1 · Backtest</b> <span class="mute">(expected)</span><br><small class="mute">The live engine's own code run over the stored history: win %, average points, stop size, trades a week, worst drawdown and losing run.</small></div>` +
@@ -155,8 +155,9 @@ function tradeLink(engine, x, market) {
 }
 
 function headerLine(s, d) {
+  const market = q.get("market") || "xau";
   const info = "backtest vs live paper vs your real trades · research only, never an order" + (d.computed_ms ? ` · updated ${dt(d.computed_ms).slice(6)} IST` : "");
-  return `<div class="sh"><a href="strategies" class="back">‹ Strategies</a><h2>${esc(family(s.name))}</h2>` +
+  return `<div class="sh"><a href="${AppLinks.home(`/strategies?market=${encodeURIComponent(market)}`)}" class="back">‹ Strategies</a><h2>${esc(family(s.name))}</h2>` +
     `<span class="pill">${esc(ver(s))}</span>${pill(d.market_status.status)}` +
     `${d.market_status.since ? `<span class="mute since">since ${esc(d.market_status.since)}</span>` : ""}` +
     `<button type="button" class="info" title="${esc(info)}" aria-label="${esc(info)}">i</button></div>`;
@@ -886,7 +887,11 @@ function filterTrades() {
 (async () => {
   try {
     if (q.get("id")) await detail(q.get("id"), q.get("market") || "xau");
-    else await list();
+    else if (q.get("grid")) await list();
+    else {
+      const own = APP_MAP.services.find((x) => x.market && location.pathname.startsWith(x.path));
+      location.replace(AppLinks.home(`/strategies?market=${encodeURIComponent(q.get("only") || (own ? own.id : "all"))}`));
+    }
   } catch (e) {
     $app.innerHTML = `<div class="warn">${esc(e.message)}</div>`;
   }

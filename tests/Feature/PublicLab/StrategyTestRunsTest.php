@@ -171,6 +171,18 @@ class StrategyTestRunsTest extends TestCase
 
         $c->call('paper', 'xau', false)->assertSee('Paper trading paused on Gold.')->assertSee('Start again');
         $this->artisan('strategy:stages')->assertSuccessful()->expectsOutput('[]');
+
+        // the Strategies page of a market (mockup 136): the finished test of every version not archived, ₹ for option legs
+        $tested = function () {
+            Artisan::call('strategy:stages', ['--tested' => true]);
+
+            return json_decode(Artisan::output(), true);
+        };
+        $this->assertSame([[$v->id, 'xau', 'r', 24, -7.7, null]], array_map(fn ($t) => [$t['version_id'], $t['market'], $t['unit'], $t['trades'], $t['net'], $t['fall']], $tested()));
+        $run->refresh()->forceFill(['result' => ['money' => ['trades' => 5, 'net_inr' => 120.5, 'worst_drawdown_inr' => -80.0]] + $run->result])->save();
+        $this->assertSame(['inr', 5, 120.5, 80.0], [$tested()[0]['unit'], $tested()[0]['trades'], $tested()[0]['net'], (float) $tested()[0]['fall']]);
+        $d->forceFill(['archived_at' => now()])->save();
+        $this->assertSame([], $tested());
     }
 
     public function test_a_queued_test_wakes_sentinel_and_the_waiting_words_stay_true(): void

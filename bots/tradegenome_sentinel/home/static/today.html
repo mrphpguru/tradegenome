@@ -73,7 +73,6 @@ function render(d) {
   const nx = all.filter((t) => t.starts).sort((a, b) => a.next - b.next);
   const nextUp = nx.length ? `<div class="sec">${title("Can start next")}${fold("next", nx, NEXT_MAX, (t) => `<div class="nxt"><span>${e(called(t))}</span><span class="t">${e(t.starts)}</span></div>`, "")}</div>` : "";
   // one row for each market, its strategies behind one tap
-  const strategies = at((d.markets.find((m) => m.key === "xau") || d.markets.find((m) => m.port) || {}).port, "/strategies");
   const market = (m) => {
     const by = (s) => m.trades.filter((t) => t.state === s && !t.cant).length, cant = m.trades.filter((t) => t.cant).length, done = m.trades.reduce((k, t) => k + ((t.today || {}).n || 0), 0);
     const words = [[by("open"), "open"], [by("ready"), "ready"], [done, "finished today"], [by("waiting"), "waiting"], [cant, "cannot run"]].filter(([k]) => k).map(([k, w]) => `${k} ${w}`).join(" · ");
@@ -84,7 +83,7 @@ function render(d) {
       `<div class="c ${up ? "go" : "stop"}">${m.change_pct == null ? "" : `${up ? "+" : "−"}${Math.abs(m.change_pct).toFixed(2)}%`}</div></div></${tag}>` +
       (m.trades.length ? `<button type="button" class="cnt" data-m="${e(m.key)}" aria-expanded="${on}">${ic("chev")}<span>${m.error ? "coach not read · " : ""}${words || "watching"}</span>${day == null ? "" : `<span class="m ${tone(day)}">${inr(day)}</span>`}</button>`
         : `<div class="cnt none">${m.error ? "coach not read" : "no strategy here"}</div>`) +
-      (on ? `<div class="own">${m.trades.slice(0, OWN_MAX).map((t) => row(t)).join("")}<a class="link" href="${e(`${strategies}?only=${encodeURIComponent(m.key)}`)}">${m.trades.length > OWN_MAX ? `All ${m.trades.length} on` : "See them on"} the Strategies page ${ic("arrow")}</a></div>` : "") + "</div>";
+      (on ? `<div class="own">${m.trades.slice(0, OWN_MAX).map((t) => row(t)).join("")}<a class="link" href="${e(at((AppLinks.service("sentinel") || {}).port, `/strategies?market=${encodeURIComponent(m.key)}`))}">${m.trades.length > OWN_MAX ? `All ${m.trades.length} on` : "See them on"} the Strategies page ${ic("arrow")}</a></div>` : "") + "</div>";
   };
   const busy = ms.filter((m) => m.trades.some((t) => t.state !== "waiting" || t.look)), quiet = ms.filter((m) => !busy.includes(m)), few = ms.length <= QUIET_FROM;
   const markets = title("Markets", "what needs you first") + (few || T.all.mk ? ms : busy).map(market).join("") +

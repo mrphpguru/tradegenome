@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 import sys
 import threading
 import time
@@ -1542,6 +1543,32 @@ def _from_job(sid: str, market: str) -> dict:
     with _lock:
         _files[(sid, market)] = (mt, out)
     return out
+
+
+_heads: dict = {}  # (sid, market) → (mtime_ns, the few numbers)
+
+
+def headline(sid: str, market: str) -> dict | None:
+    """The few numbers the Strategies page of a market shows: paper since it went live beside its backtest, in the strategy's own money.
+    Read from the job's answer once per change; the answer itself is not kept (it holds every trade). None: not written yet."""
+    import pickle  # noqa: PLC0415 - written only by our own job, never from outside
+    p = stats_path(sid, market)
+    try:
+        mt = p.stat().st_mtime_ns
+    except FileNotFoundError:
+        return None
+    hit = _heads.get((sid, market))
+    if hit is None or hit[0] != mt:
+        out = pickle.loads(p.read_bytes())["out"]
+        paper, base = out.get("paper") or {}, (out.get("baseline") or {}).get("stats") or {}
+        s = paper.get("since_live") or paper.get("stats") or {}
+        weak = next((c for c in (out.get("health") or {}).get("checks") or [] if c["key"] == "last_20" and c["level"] in ("watch", "alert")), None)
+        won = weak and re.search(r"won ([\d.]+) %", weak["text"])
+        hit = _heads[(sid, market)] = (mt, {
+            "since_ms": paper.get("since_ms"), "n": s.get("trades") or 0, "won": s.get("wins") or 0, "net": s.get("net_usd"), "fall": s.get("worst_dd_usd"),
+            "last20": round(float(won.group(1)) * ROLL / 100) if won else None,
+            "test": {"n": base["trades"], "won": base.get("win_pct"), "avg": base["net_usd"] / base["trades"], "fall": base.get("worst_dd_usd")} if base.get("trades") and base.get("net_usd") is not None else None})
+    return hit[1]
 
 
 def _raw_from_job(sid: str, market: str):

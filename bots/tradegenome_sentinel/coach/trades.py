@@ -190,6 +190,23 @@ def _score(nets: list[float]) -> dict:
     return {"trades": len(nets), "won": sum(v > 0 for v in nets), "net": round(sum(nets))}
 
 
+def fall(nets: list[float]) -> float:
+    """The deepest fall of the running total from its highest point."""
+    eq = top = worst = 0.0
+    for v in nets:
+        eq += v
+        top = max(top, eq)
+        worst = max(worst, top - eq)
+    return round(worst, 2)
+
+
+def numbers(nets: list[float], tested: list[float] | None, since_ms: int | None) -> dict:
+    """Paper beside the backtest, as strategies/tracker.headline() gives it for the older strategies."""
+    n = len(tested or [])
+    return {"since_ms": since_ms, "n": len(nets), "won": sum(v > 0 for v in nets), "net": round(sum(nets), 2), "fall": fall(nets), "last20": None,
+            "test": {"n": n, "won": 100 * sum(v > 0 for v in tested) / n, "avg": sum(tested) / n, "fall": fall(tested)} if n else None}
+
+
 def record_line(closed: list[tuple[int, float]], now_ms: int, tested: list[float] | None = None) -> str:
     """The month's total and how it stands beside the backtest: closed = (end ms, net ₹) of the finished trades, tested = the net ₹
     of the backtest's trades. Averages only, with the number of trades beside them: a few trades say little."""
@@ -224,7 +241,8 @@ def builder(rows: list[dict], exports, records, now_ms: int, labels: dict, tradi
         money = [(_end(t), float(t["net_inr"])) for t in rec.get("trades") or [] if t.get("net_inr") is not None and t.get("entry_ms")]
         base["score"] = _score([v for _, v in money])
         base["today"] = _today(money, now_ms)
-        base["record"] = record_line(money, now_ms, tests(r.get("run_id")) if tests and r.get("run_id") else None)
+        was = tests(r["run_id"]) if tests and r.get("run_id") else None
+        base["record"], base["nums"] = record_line(money, now_ms, was), numbers([v for _, v in sorted(money)], was, base["since_ms"])
         link = lambda t: rule_story_url(f"irpaper|v{vid}|{t['conf_ms']}")  # noqa: E731, B023
         trades, live = rec.get("trades") or [], rec.get("open") or []
         for t in live:
@@ -279,7 +297,7 @@ def rsi5232(answer: dict | None, state: dict | None, price: float | None, now_ms
         money = [(max(lg["close_ms"] for lg in t["legs"]), t["net_pts"] * R.LOT) for t in ((state or {}).get(V["state"]) or {}).get("trades") or [] if t.get("net_pts") is not None and all(lg.get("close_ms") for lg in t["legs"])]
         base = {"id": f"rsi5232|{ver}", "market": "nifty", "label": label, "name": f"RSI 52/32, version {ver}", "tag": "paper", "stage": "paper", "inr": None, "ends": "", "next": None,
                 "url": None, "since_ms": v.get("since_ms"),
-                "record": record_line(money, now_ms), "score": _score([x for _, x in money]), "today": _today(money, now_ms)}
+                "record": record_line(money, now_ms), "score": _score([x for _, x in money]), "today": _today(money, now_ms), "nums": numbers([x for _, x in sorted(money)], None, None)}
         if v["status"] != "open":
             if ver in got or state is not None:
                 out.append({**base, "state": "waiting", "say": "Waits for the next RSI signal."})

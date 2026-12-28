@@ -170,4 +170,4 @@ def test_the_page_stays_short_with_any_number_of_strategies(n, tmp_path):
     assert "undefined" not in first + opened + mcx and "NaN" not in first + opened + mcx and "₹310 from its loss limit" in first.split("Can start next")[0]
     if n == 40:
         assert "7 more open" not in first and "6 more open" in first and "2 quiet markets: BTC, ETH" in first and opened.count('class="now"') == 11 + 6
-        assert "strategies?only=nifty" in opened and "NIFTY" not in mcx.split('class="cols"')[1]
+        assert "strategies?market=nifty" in opened and "NIFTY" not in mcx.split('class="cols"')[1]

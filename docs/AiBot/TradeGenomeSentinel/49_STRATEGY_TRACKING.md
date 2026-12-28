@@ -47,7 +47,8 @@ same thing never in two places). Rows come from `strategy-paper/stages.json`, wh
 
 ## 3 · The page
 
-- **List** (`/strategies`): strategy × market matrix; each cell: status, health light, backtest / paper / real headline.
+- **One market** (28 Dec 2026, mockup 136): the home server's `/strategies?market=<key>` (doc 83 §3); a chart's `/strategies` leads there.
+- **List** (`/strategies?grid=1`): strategy × market matrix; each cell: status, health light, backtest / paper / real headline.
 - **Strategy** (`/strategies?id=…&market=…`): market tabs; a red warning when the live engine's saved settings differ
   from the version's; the health banner with every check; rules, backtest evidence, verdict and version history;
   expected vs live table (backtest · paper after the backtest · since the version went live); backtest by period;

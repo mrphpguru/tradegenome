@@ -3,6 +3,8 @@
 namespace App\Console\Commands;
 
 use App\Domain\PublicLab\Actions\DecideRuleDraft;
+use App\Domain\PublicLab\Enums\LabDraftStatus;
+use App\Domain\PublicLab\Models\LabRuleDraft;
 use App\Domain\Strategy\Enums\TestRunStatus;
 use App\Domain\Strategy\Models\StrategyStageChange;
 use App\Domain\Strategy\Models\StrategyTestRun;
@@ -14,12 +16,18 @@ use Illuminate\Console\Command;
  */
 class StrategyStagesCommand extends Command
 {
-    protected $signature = 'strategy:stages';
+    protected $signature = 'strategy:stages {--tested : the versions with a finished official test instead, for the Strategies page of a market}';
 
     protected $description = 'Current stage of every block-rule version per market, for Sentinel (mockup 115).';
 
     public function handle(): int
     {
+        if ($this->option('tested')) {
+            $this->line(json_encode($this->tested(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+
+            return self::SUCCESS;
+        }
+
         $latest = StrategyStageChange::with('version')
             ->whereIn('id', StrategyStageChange::selectRaw('max(id)')->groupBy('strategy_version_id', 'market'))
             ->orderBy('id')->get();
@@ -42,5 +50,28 @@ class StrategyStagesCommand extends Command
         ])->all(), JSON_UNESCAPED_SLASHES));
 
         return self::SUCCESS;
+    }
+
+    /** Every approved version that is not archived, newest first, with the headline of its newest official test: ₹ for option legs, R for chart rules. */
+    private function tested(): array
+    {
+        $drafts = LabRuleDraft::with('version')->where('status', LabDraftStatus::Approved)->whereNull('archived_at')->whereNotNull('strategy_version_id')
+            ->latest('id')->get()->filter(fn ($d) => $d->version !== null)->unique(fn ($d) => $d->strategy_version_id.'|'.($d->ir['market'] ?? ''));
+        $runs = StrategyTestRun::query()->where('status', TestRunStatus::Done)->where('kind', StrategyTestRun::OFFICIAL)
+            ->whereIn('strategy_version_id', $drafts->pluck('strategy_version_id'))->orderBy('id')
+            ->get(['id', 'strategy_version_id', 'market', 'result->money as money', 'result->trades as trades', 'result->net_r as net_r'])
+            ->keyBy(fn ($r) => $r->strategy_version_id.'|'.$r->market);
+
+        return $drafts->map(function ($d) use ($runs) {
+            $run = $runs[$d->strategy_version_id.'|'.($d->ir['market'] ?? '')] ?? null;
+            if (! $run) {
+                return null;
+            }
+            $m = is_string($run->money) ? json_decode($run->money, true) : null;
+
+            return ['version_id' => $d->strategy_version_id, 'version_number' => $d->version->version_number, 'name' => $d->ir['name'] ?? $d->summary, 'market' => $d->ir['market'],
+                'unit' => $m ? 'inr' : 'r', 'trades' => (int) ($m['trades'] ?? $run->trades), 'net' => (float) ($m['net_inr'] ?? $run->net_r),
+                'fall' => isset($m['worst_drawdown_inr']) ? abs((float) $m['worst_drawdown_inr']) : null, 'path' => '/admin/system/lab-requests?draft='.$d->id];
+        })->filter()->values()->all();
     }
 }
