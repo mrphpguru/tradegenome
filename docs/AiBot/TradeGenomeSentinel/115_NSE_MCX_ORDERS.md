@@ -124,6 +124,8 @@ whole premium is at most ₹500, a buy limit at half the best bid so it rests; r
 Steps on the T40: before 09:00 put `KOTAK_ORDERS_ENABLED=true` in `sidecar/.env` and restart the Kotak sidecar (login must answer) →
 09:25 show it → 09:30 send it → take the line out again and restart the sidecar, whatever the result → prices running again.
 
+**Done 28 Dec 2026 09:30 IST: PASSED** (buy 65 NIFTY26DEC25600CE at 3.8, open → cancelled, nothing bought). A sidecar restart drops the Kotak session: run `php artisan kotak:connect` right after it.
+
 **The same test for Fyers** (owner, 27 Dec 2026 16:22 IST: "make ready for fyers too"): `--broker fyers`, same order, cap and rules, its own record file, so
 one order per broker. Ready, not run. First: his new Trading app's ID and secret in the app `.env` (§7), sidecar restarted, login and prices
 checked, then `FYERS_ORDERS_ENABLED=true` for the test only. **It needs its own yes with a day:** the yes above was for Kotak.
