@@ -12,12 +12,12 @@ Owner, 27 Dec 2026: "We will do end to end for nsc and mcx we will do kotack api
 | **Off** | `KOTAK_ORDERS_ENABLED` and `FYERS_ORDERS_ENABLED` in the sidecars; every builder rule on One-click; Auto for all; Fyers' broker margin (owner's choice) |
 | Tested with real money | One order at Kotak, placed and cancelled (§9). Never seen: a fill, a refusal, a resting stop |
 | Next | The same order at Fyers, Tue 29 Dec 09:30 (§9 "Steps for Fyers"), once he has saved the new app's ID and secret on the T40 |
-| First dry run on a market day | 28 Dec 09:40, NIFTY straddle: signal 138 s late, one leg's price 20.6% away, given up. Fixed: every leg's price is checked first (§4) |
+| First dry run on a market day | 28 Dec 09:40, NIFTY straddle: signal 138 s late, one leg's price 20.6% away, given up. Fixed: every leg's price is checked first (§4), and a clock start no longer waits for the stored minute (both live 28 Dec 14:26 IST) |
 
 **Missing before a real strategy trade:**
 1. *Owner:* five more limits for each exchange on `/admin/auto-trade` (a trade, all open trades, number of trades, lots, safety stop); only the ₹2,500 day limit is stored.
 2. *Owner:* what a strategy must pass on paper besides 30 trades, and his yes for the first real order.
-3. *Builder:* a rule that starts on the clock must reach the leg trader within seconds, not after 2 minutes. Until then a fast market means no live trade.
+3. *Builder:* a rule that starts on the clock must reach the leg trader without the 2 minutes' delay. Built and live since 28 Dec 14:26 IST, **not yet seen on a real signal**: first chance natural gas version 5, Tue 29 Dec 10:00.
 4. *Builder:* the gate worked out in code (§5); today Sentinel refuses every rule because of it.
 5. *Owner:* a fixed internet line. The registered address is the T40's of today; if it changes, orders are refused.
 

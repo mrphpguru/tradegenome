@@ -14,7 +14,7 @@ gets its line in `docs/PROGRESS.md`. Older text, word for word: `docs/archive/ta
   owner saves the new Fyers app ID and secret (after 15:30 on 28 Dec). The Kotak test order PASSED on 28 Dec 09:30.
 - **NSE and MCX live trading, end to end** (owner, 27 Dec: "finish one by one … kotack api first then fyers and dhan later"). Docs
   114 and 115; **taking over: doc 115 §0** (what is on, off, missing). Built, orders switched off at the brokers. Kotak test order passed 28 Dec. Next:
-  the Fyers test order (Tue 29 Dec 09:30), faster clock starts, the gate, his other five limits on the Auto trade page. **No real order without his yes.**
+  the Fyers test order (Tue 29 Dec 09:30), a first clock start seen on time (natural gas, Tue 10:00), the gate, his other five limits on the Auto trade page. **No real order without his yes.**
 - **Docs compulsory** (owner, 27 Dec): SC-1 R20, `docs/docs_check.py`. Each clone needs once `git config core.hooksPath .githooks`.
 - **Option strategies held for days or weeks** (owner, 28 Dec): paper follows a trade of any length, on NSE, MCX and crypto; Find a better version works on them.
   Natural gas mini version 5 on paper from Tue 29 Dec 10:00 IST; crude oil mini is built and searched next. Memory `mcx-option-selling`, SB-5 §4, doc 113 §1d / §1e.
@@ -35,7 +35,7 @@ gets its line in `docs/PROGRESS.md`. Older text, word for word: `docs/archive/ta
 
 ## Next, in order (after his answers)
 1. Prove builder paper: NIFTY straddle version 5 (since 28 Dec) and natural gas version 5 to closed trades, compared with their tests on the same days.
-   A rule that starts on the clock is seen about 2 minutes late on NSE / MCX: must be fixed before One-click (TODO 28 Dec).
+   A rule that starts on the clock was seen about 2 minutes late on NSE / MCX: fixed, live 28 Dec 14:26 IST; must be seen on a real signal before One-click (doc 115 §0).
 2. The rest of doc 114 §9 and doc 115 §8. The Kotak test order passed 28 Dec; the same test at Fyers is next (doc 115 §9).
 3. Mockup 130, once he says yes. Story player: rows for trades without legs (SB-5 §4).
 4. Grade recipes reviewed about 9 Jan 2027 (doc 106 §6); first monthly charges check on 1 Jan 2027 (doc 104 §2).
