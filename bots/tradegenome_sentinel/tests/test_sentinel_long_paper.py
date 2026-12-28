@@ -340,3 +340,47 @@ def test_the_every_second_check_goes_on_for_days_without_growing(tmp_path, monke
             break
     assert (out["exit_kind"], out["legs"][0]["strike"]) == (whole["exit_kind"], whole["legs"][0]["strike"]) and abs(out["exit_ms"] - whole["exit_ms"]) < 5000
     assert most < 20 and out["seconds"] > 120 and len(tr.path.read_text().splitlines()) < 20 and out["live_from_ms"] < t_in + 10 * MIN
+
+
+def looks(tmp_path, monkeypatch, ir: dict, minutes: dict, chain, day, late: int, upto: str) -> tuple[list, dict]:
+    """The runner asked once a minute, 40 s in, on one day, with candles that reach the store `late` minutes after they closed."""
+    monkeypatch.setattr(bench, "load_minutes", lambda key, lo, hi: {t: v for t, v in minutes.items() if lo <= t < hi})
+    irpaper._exports.clear()
+    p = tmp_path / f"rule{late}.json"
+    p.write_text(json.dumps({"ir": ir}))
+    row, state, sent = {"version_id": 9, "ir_file": str(p), "market": ir["market"], "stage": "paper", "since": f"{day}T00:00:00+05:30"}, {}, []
+    first, (h, m) = at(day.month, day.day, 9, 15), map(int, upto.split(":"))
+    for t in range(first, at(day.month, day.day, h, m) + 1, MIN):
+        chain.seen = t
+        irpaper.step(state, row, {k: v for k, v in minutes.items() if t - 3 * DAY < k <= t - (late + 1) * MIN}, datetime.fromtimestamp(t / 1000 + 40, timezone.utc),
+                     lambda s, x, e, t=t: sent.append((s, t, x["conf_ms"], json.loads(json.dumps(x.get("position"))))), tmp_path / f"paper{late}", chain=chain)
+    return sent, legs_feed.read(tmp_path / f"paper{late}" / "legs-feed")
+
+
+@pytest.mark.parametrize("market", ["nifty", "mcx_natgas"])
+def test_a_start_on_the_clock_does_not_wait_for_the_candle(tmp_path, monkeypatch, market):
+    """28 Dec 2026: a 09:40 start was seen at 09:42:20, so the dry run found another price. The option prices of the minute are enough."""
+    f, day = walk(market, 14), date(2026, 9, 9)
+    ir = rule(market, open_for=60, legs=two("month"))
+    assert ir_eval.clock_only(ir)
+    sent, feed = looks(tmp_path, monkeypatch, ir, f, Chain(f, market), day, late=3, upto="11:30")
+    assert [(s, t) for s, t, *_ in sent] == [("ready", at(9, 9, 10)), ("entered", at(9, 9, 10)), ("result", at(9, 9, 11))]
+    want = next(x for x in backtest(ir, f, at(9, 9), Chain(f, market)) if x["conf_ms"] == at(9, 9, 10))["position"]
+    assert [(lg["strike"], lg["entry"], lg["entry_ms"]) for lg in sent[1][3]["legs"]] == [(lg["strike"], lg["entry"], lg["entry_ms"]) for lg in want["legs"]]
+    assert sent[-1][3]["net_inr"] == want["net_inr"] and sent[-1][3]["exit_ms"] == want["exit_ms"]
+    assert len(feed[0]["trades"]) == 1
+
+
+def test_a_minute_waits_for_the_prices_of_every_expiry_and_a_chart_rule_for_its_candle(tmp_path, monkeypatch):
+    f, day = walk("nifty", 14), date(2026, 9, 9)
+    legs = [two("week")[0], two("month")[1]]
+    ir, chain = rule("nifty", open_for=60, legs=legs), Chain(f, "nifty")
+    slow, times = expiries.resolve(legs[1]["expiry"], chain.expiries(day), day), Chain.times
+    chain.times = lambda e, lo, hi: [t for t in times(chain, e, lo, hi) if e != slow or t <= chain.seen - 5 * MIN]
+    sent, _ = looks(tmp_path, monkeypatch, ir, f, chain, day, late=9, upto="10:20")
+    assert sent[0][:2] == ("ready", at(9, 9, 10, 5))
+    stop = rule("nifty", open_for=60, legs=two("month"), extra={"stop": {"block": "stop", "params": {"at": "points", "offset_pts": 0, "points": 50}}})
+    assert not ir_eval.clock_only(stop)
+    sent, _ = looks(tmp_path, monkeypatch, stop, f, Chain(f, "nifty"), day, late=3, upto="10:20")
+    assert [(s, t) for s, t, *_ in sent[:2]] == [("ready", at(9, 9, 10, 3)), ("entered", at(9, 9, 10, 4))]  # once, and never before its moment
+    assert not ir_eval.clock_only(rule("btc", open_for=60))

@@ -27,3 +27,6 @@ expiry 1 day"). All versions share this name, also version 5, which sells ₹8 o
 
 **How to apply:** `trade_list[].exit_ms` is the latest end the rule allows; the real close is the last leg's `exit_ms`. Say how many expiries stand behind a number.
 A search is started by the owner, or when he asks for it in words. See [[rule-drafts-list]], doc 113 §1d (search) and §1e (paper), SB-5 §4.
+
+**Clock starts (28 Dec 2026):** a rule that needs no candle (`ir_eval.clock_only`: time-of-day start, no chart stop / target / exit) runs on
+the option capture of the minute (`irpaper.on_the_clock`), so a 09:40 start is seen at about 09:40:30, not 09:42:20. Any chart condition → it waits for the candle.

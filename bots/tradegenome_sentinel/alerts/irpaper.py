@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import json
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -180,6 +180,31 @@ def reach_back(key: str, minutes: dict, kept: dict) -> dict:
     return {**{t: v for t, v in bench.load_minutes(key, at, lo).items() if t < lo}, **minutes}
 
 
+def on_the_clock(ir: dict, minutes: dict, now: datetime | None, st: dict, chain) -> dict:
+    """The minutes plus today's that have option prices but no candle yet (owner's dry run, 28 Dec 2026: a 09:40 start was seen
+    at 09:42:20, because MCX and NSE candles are stored every two minutes). Only for a rule that needs no candle
+    (ir_eval.clock_only): each is flat at the last close and gives way to the real one. A minute counts once every expiry the
+    rule holds or would open has its prices, so its fills are those of the backtest."""
+    if now is None or not minutes or not ir_eval.clock_only(ir):
+        return minutes
+    from bots.tradegenome_sentinel import session_catalog
+    from bots.tradegenome_sentinel.marks import clock
+    from bots.tradegenome_sentinel.options import expiries, history
+    now_ms, last = int(now.timestamp() * 1000), max(minutes)
+    day = history.ist_day(now_ms)
+    hours = session_catalog.resolve(clock.day_window(ir_eval.market_of(ir)), day, ir["tz"])
+    if not hours or last + MIN > now_ms:
+        return minutes
+    listed = chain.expiries(day)
+    exps = {expiries.resolve(lg.get("expiry") or {}, listed, day) for lg in ir["position"]["legs"]}
+    exps |= {date.fromisoformat(lg["expiry"]) for o in (st.get("open") or {}).values() for lg in (o.get("pos") or {}).get("legs") or []}
+    if None in exps:
+        return minutes
+    priced = set.intersection(*(set(chain.times(e, max(last + MIN, hours[0]), min(now_ms, hours[1] - MIN))) for e in exps))
+    flat = (minutes[last][3],) * 4
+    return {**minutes, **{t - t % MIN: flat for t in priced}} if priced else minutes
+
+
 def setups(ir: dict, key: str, minutes: dict, since: int, st: dict, chain=None) -> list[dict]:
     """What the rule did up to the newest minute, oldest first: every setup of the window, an open trade followed from its saved
     state however long ago it opened, and the trades closed in the last day (their later cards). A rule whose trade can stay
@@ -258,10 +283,18 @@ def step(state: dict, row: dict, minutes: dict, now: datetime, send, folder: Pat
     st = state.setdefault(f"v{vid}", {"sent": [], "closed": {}})
     st["vid"] = vid
     since = since_ms(row)
-    newest = max(minutes) if minutes else None
-    if newest is None or st.get("newest") == newest:
-        return []
     legs, key, had = has_legs(ir), ir_eval.MARKET.get(row["market"], row["market"]), bool(st.get("open"))
+    if legs and now is not None and int(now.timestamp()) * 1000 >= (st.get("newest") or 0) + MIN and ir_eval.clock_only(ir):
+        try:
+            minutes = on_the_clock(ir, minutes, now, st, chain or chain_of(ir))
+        except Exception:
+            drop_chains()
+            raise
+        if minutes and max(minutes) < (st.get("newest") or 0):
+            return []  # the prices already seen can't be read now: never go back in time
+    newest = max(minutes) if minutes else None
+    if newest is None or newest <= (st.get("newest") or 0) and (newest == st.get("newest") or ir_eval.clock_only(ir)):
+        return []
     full = warm_minutes(key, ir, now, minutes)
     if full is not minutes:  # the warm-up is for the averages only: a start is looked for in the newest days
         since = max(since, window_from(minutes, since, ir["tz"]))

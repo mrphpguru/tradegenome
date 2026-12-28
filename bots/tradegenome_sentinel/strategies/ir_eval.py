@@ -1095,6 +1095,8 @@ def b_at_time(D: Day, s: dict) -> bool:
     t = lo + int((s.get("params") or {}).get("after_min", 0)) * MIN
     if not (t == lo or lo <= t < hi) or (D.t is not None and t < D.t):
         return False
+    if D.live_last is not None and t > D.live_last + MIN:
+        return False  # still ahead: most of its candle is there already, but the moment has not come
     c = candle(D.f, t - tf * MIN, tf) or candle(D.f, t - MIN, 1) or ((D.f[t][0],) * 4 if t in D.f else None)
     if c is None:
         return False
@@ -1739,6 +1741,17 @@ def long_trade(ir: dict) -> bool:
     monthly … true in all market"): option legs held toward their expiry, or "it has been open for" more than that. One trade
     at a time: the next can start once it has closed."""
     return held_position(ir) or (open_minutes(ir) or 0) > CAP_DAYS * DAY_MIN and not any(b.get("block") == "time_exit" for b in ir.get("exit") or [])
+
+
+def clock_only(ir: dict) -> bool:
+    """Option legs whose start and end need no candle: every step is a time of day, nothing on the chart is a stop, a target or an
+    exit. What the chart did in a minute changes nothing, so paper may go on before that minute's candle is stored."""
+    pos, manage = ir.get("position") or {}, ir.get("manage") or []
+    return pos.get("instrument") == "options" and bool(ir.get("setup")) and all(s["block"] == "at_time" for s in ir["setup"]) \
+        and not any(str(lg.get("kind")).startswith("signal") for lg in pos.get("legs") or []) and not ir.get("direction_from") and not manage \
+        and not (ir.get("ways") or ir.get("only_if") or ir.get("day_limits")) and ir["entry"]["params"].get("type") == "close" \
+        and ir["stop"]["params"].get("at") == "none" and ir["target"]["params"].get("kind") == "none" \
+        and all(b.get("block") in ("time_exit", "time_in_trade") for b in ir.get("exit") or [])
 
 
 _ROLLS = None  # (market, from_ms, to_ms) -> [(roll ms, new contract − old contract)], set by bench.rolls on first use; tests give their own
