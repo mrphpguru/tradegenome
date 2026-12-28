@@ -211,6 +211,9 @@ a { color: inherit; text-decoration: none; }
 .feed::before { content: ""; position: absolute; left: 4px; top: 6px; bottom: 6px; width: 1px; background: var(--rule-2); }
 .ev { position: relative; display: block; padding: 0 0 16px; } .ev::before { content: ""; position: absolute; left: -18px; top: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--bg); border: 1.5px solid var(--ink-3); }
 .ev.go::before { border-color: var(--go); background: var(--go); } .ev.stop::before { border-color: var(--stop); background: var(--stop); } .ev.acc::before { border-color: var(--accent); }
+.ev .h b { font: 500 13px var(--num); } .ev .h b.go { color: var(--go); } .ev .h b.stop { color: var(--stop); }
+.ev .stp { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 6px; margin-top: 4px; color: var(--ink-3); font-size: 12.5px; } .ev .stp span { font: 12px var(--num); padding-top: 1px; }
+.feed summary { color: var(--accent); cursor: pointer; font-size: 13px; padding: 0 0 14px; }
 .ev .t { font: 12px var(--num); color: var(--ink-3); } .ev .h { font-weight: 500; } .ev .m { color: var(--ink-3); font-size: 12.5px; }
 
 /* lists */
@@ -219,6 +222,7 @@ a { color: inherit; text-decoration: none; }
 .ln { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 11px 0; border-top: 1px solid var(--rule); }
 .ln .ico { color: var(--ink-3); } .ln .ico svg { width: 17px; height: 17px; display: block; } .ln .h { font-weight: 500; } .ln .m { color: var(--ink-3); font-size: 12.5px; }
 .ln.paused { opacity: .5; }
+.ln.st > span:last-child { display: flex; gap: 6px; } @media (max-width: 760px) { .ln.st > span:last-child { flex-direction: column; align-items: flex-end; } }
 .act { display: flex; gap: 2px; } .act button { border: 0; background: none; color: var(--ink-3); width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; cursor: pointer; }
 .act button:hover { background: var(--s2); color: var(--ink); } .act svg { width: 15px; height: 15px; }
 .filt { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-bottom: 18px; align-items: center; }

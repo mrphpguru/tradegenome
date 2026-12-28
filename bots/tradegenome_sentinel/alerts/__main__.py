@@ -21,7 +21,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from bots.tradegenome_sentinel import appmap  # noqa: E402
-from bots.tradegenome_sentinel.alerts import asiabo, asiafvg, cards, ema5, emabuy, engine, newsbr, ngfvg, notify, rsi5232, rsi5232_live, store, trend200  # noqa: E402
+from bots.tradegenome_sentinel.alerts import asiabo, asiafvg, cards, ema5, emabuy, engine, newsbr, ngfvg, notify, rsi5232, rsi5232_live, store, strategy_news, trend200  # noqa: E402
 from bots.tradegenome_sentinel.data.sessions import closed  # noqa: E402
 from bots.tradegenome_sentinel.decisions import core as decisions  # noqa: E402
 
@@ -1387,7 +1387,7 @@ def pass_irpaper(m: store.Market, state: dict, s: dict, now: datetime, root: Pat
             fire(m, "irpaper", f"TradeGenome · {m.label} {side} · {ir['name']} (paper) {step}", irpaper.text(step, x, e, m.label), None if m.port else cards.rule_story_url(f"irpaper|v{vid}|{x['conf_ms']}"), root,
                  push=int(now.timestamp() * 1000) - int(at or 0) <= (24 * 60 if step in ("result", "leg") else 15) * 60_000, settings=s, now=now,
                  where=mark(m, int(at or x["conf_ms"]), None, levels, names) if m.port else None,  # MCX: no chart viewer
-                 irpaper_key=f"v{vid}|{x['conf_ms']}", event=step,
+                 irpaper_key=f"v{vid}|{x['conf_ms']}", event=step, version=row.get("version_number"),
                  card={"id": f"irpaper|v{vid}|{x['conf_ms']}", "head": f"🧩 {m.label} · {ir['name']} · paper",
                        "step": {"ready": "Order placed (paper)", "entered": "IN THE TRADE (paper)", "result": "Result",
                                 "leg": "One leg changed", "live_off": "Live prices stopped", "seconds": "Checked every second"}[step],
@@ -1425,6 +1425,25 @@ def ir_eval_market(row: dict) -> str:
     return ir_eval.MARKET.get(row["market"], row["market"])
 
 
+def pass_strategy_news(m: store.Market, state: dict, now: datetime, root: Path = store.ROOT) -> None:
+    """A strategy put on paper or taken off, or one that can't be worked out: written to the lists, nothing is sent."""
+    from bots.tradegenome_sentinel.alerts import irpaper
+    rows = irpaper.known_stages()
+    mine = None if rows is None else [r for r in rows if ir_eval_market(r) == m.key]
+
+    def name_of(r: dict) -> str | None:
+        e = irpaper.export(r.get("ir_file") or "")
+        return e and e["ir"]["name"] + (f", version {r['version_number']}" if r.get("version_number") else "")
+    now_ms = int(now.timestamp() * 1000)
+    names = {e: decisions.NAMES.get(e, e) for e in (*m.engines, *(("ngfvg",) if m.key in ngfvg.MARKETS else ()))}
+    if mine:
+        names["irpaper"] = " and ".join(dict.fromkeys(name_of(r) or "A builder strategy" for r in mine))
+    url = appmap.local_url(m.port, "/?mode=live") if m.port else None
+    for row in (*strategy_news.stage_rows(state, mine, name_of, now_ms, url), *strategy_news.trouble_rows(state, names, now_ms, url)):
+        store.record(m, row, root)
+        log("NEWS", m.key, row["title"], row["text"])
+
+
 def loop() -> None:
     from bots.tradegenome_sentinel.live.feed import http_get
     states = {k: store.load_state(m) or initial_state(m) for k, m in store.MARKETS.items()}
@@ -1438,12 +1457,14 @@ def loop() -> None:
         for k, m in store.MARKETS.items():
             try:
                 states[k] = pass_market(m, states[k], datetime.now(UTC), http_get)
+                pass_strategy_news(m, states[k], datetime.now(UTC))
                 store.save_state(m, states[k])
             except Exception:  # one market's problem never stops the other or the loop
                 log("pass failed", k, traceback.format_exc(limit=3))
         for k, m in rules.items():
             try:
                 rstates[k] = pass_rule_market(m, rstates[k], datetime.now(UTC))
+                pass_strategy_news(m, rstates[k], datetime.now(UTC))
                 store.save_state(m, rstates[k])
             except Exception:  # noqa: BLE001
                 log("pass failed", k, traceback.format_exc(limit=3))

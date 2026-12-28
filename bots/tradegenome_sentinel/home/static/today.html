@@ -60,12 +60,19 @@ function render(d) {
       `<div class="c ${up ? "go" : "stop"}">${m.change_pct == null ? "" : `${up ? "+" : "−"}${Math.abs(m.change_pct).toFixed(2)}%`}</div></div>` +
       `${line ? `<div class="st">${e(line)}</div>` : ""}</${tag}>${own ? `<div class="trs">${own}</div>` : ""}`;
   }).join("");
-  const feed = d.feed.length ? d.feed.map((f) => {
+  const clip = (x) => (x.length > 150 ? `${x.slice(0, 149)}…` : x);
+  const event = (f) => {
     const r = f.result || {}, tone = f.outcome === "won" ? "go" : f.outcome === "lost" ? "stop" : f.category === "price" ? "acc" : "";
     const res = r.r != null ? ` · ${r.r >= 0 ? "+" : "−"}${Math.abs(r.r).toFixed(2)}R` : "";
     const dec = f.decision ? ` · you ${f.decision === "took" ? "took" : "left"} it` : "";
-    return `<a class="ev ${tone}" href="${e(rehost(f.url) || "#")}"><div class="t">${TG.hm(f.at_ms)}</div><div class="h">${e(f.title)}</div><div class="m">${e(f.text)}${res}${dec}</div></a>`;
-  }).join("") : '<div class="empty">Nothing yet today.</div>';
+    const steps = (f.steps || []).slice(0, 5).map((s) => `<div class="stp"><span>${TG.hm(s.at_ms)}</span>${e(clip(s.text))}</div>`).join("");
+    const more = (f.steps || []).length > 5 ? `<div class="stp"><span></span>${f.steps.length - 5} earlier in its story</div>` : "";
+    const href = f.url && rehost(f.url), tag = href ? "a" : "div";
+    return `<${tag} class="ev ${tone}"${href ? ` href="${e(href)}"` : ""}><div class="t">${TG.hm(f.at_ms)}</div><div class="h">${e(f.title)}${f.money ? ` <b class="${tone}">${e(f.money)}</b>` : ""}</div>` +
+      `<div class="m">${e(f.text)}${res}${dec}</div>${steps}${more}</${tag}>`;
+  };
+  const rest = d.feed.slice(6), opened = !!C.querySelector(".feed details[open]");
+  const feed = d.feed.length ? d.feed.slice(0, 6).map(event).join("") + (rest.length ? `<details${opened ? " open" : ""}><summary>${rest.length} more today</summary>${rest.map(event).join("")}</details>` : "") : '<div class="empty">Nothing yet today.</div>';
   C.innerHTML = head + spine + `<div class="cols"><div><div class="eyebrow">Markets<span class="line"></span><span class="plain">what needs you first</span></div>${rows}
     <div class="legend"><span>Genome</span><span><i style="background:var(--go)"></i>clear</span><span><i style="background:var(--hold)"></i>wait</span>` +
     `<span><i style="background:var(--stop)"></i>your rule says no</span><span><i style="background:var(--empty)"></i>nothing yet</span><span>Day · Focus · Trust · Trigger · Self</span></div></div>

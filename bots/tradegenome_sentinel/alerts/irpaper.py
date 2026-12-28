@@ -39,7 +39,7 @@ REFRESH_S = 60
 WINDOW_DAYS = 3
 MIN, DAY_MS = 60_000, 86_400_000
 WAIT_MS = 600_000  # a trade whose option prices are not stored yet is looked at again for this long before "No trade" is said
-_stages: dict = {"at": 0.0, "rows": []}
+_stages: dict = {"at": 0.0, "rows": [], "all": None}
 _minutes: dict[str, tuple[int, dict]] = {}
 _exports: dict[str, tuple[int, dict]] = {}
 _chains: dict[tuple, object] = {}
@@ -84,8 +84,14 @@ def stages(now_s: float | None = None, runner=None) -> list[dict]:
     if rows is not None:
         if ours:
             keep_stages(rows)
+        _stages["all"] = rows
         _stages["rows"] = [r for r in rows if r.get("stage") in RUNS and r.get("ir_file")]
     return _stages["rows"]
+
+
+def known_stages() -> list[dict] | None:
+    """Every version that is not paused, as Laravel last said; None before its first answer."""
+    return _stages["all"]
 
 
 def keep_stages(rows: list[dict], folder: Path | None = None) -> None:

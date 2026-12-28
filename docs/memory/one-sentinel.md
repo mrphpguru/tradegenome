@@ -30,3 +30,4 @@ the chart read the same list (home service `/api/coach/trades`, `coach.js`). The
 the number of trades.
 See [[alert-cards-rule]], [[mcx-option-selling]].
 - **Links to a trade (28 Dec):** a builder trade lives on the journal (port 80). Browsers drop ":80", so every page link goes through `AppLinks.rehost`, which knows this; never write `new URL(u).port` yourself. State: 7cc6782c live 28 Dec 15:40 IST, the chart part shows after the owner restarts the charts.
+- **Every strategy event in both lists (28 Dec, owner 15:58 IST: "must appear in What happened, finally all alerts"):** built, rule and sources in 86_ALERT_CARDS.md §5. A new kind of event = a message through `fire(card=)` or a row in `alerts/strategy_news.py`, never a third list.

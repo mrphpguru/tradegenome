@@ -59,3 +59,16 @@ Messages that are not strategy steps stay single messages:
 | `alerts/board.py` | `group_cards`: one History row per setup |
 | `decisions/` | `core.find_by_message`, `core.chosen` |
 | tests | `test_sentinel_alert_cards.py`, plus the EMA5, EMA buy and silver loop tests |
+
+## 5 · Everything about a strategy is in "What happened" and "All alerts" (owner 28 Dec 2026)
+
+Older strategies and builder rules alike. One row per trade, its steps under it; Today shows them for option trades, All alerts for every card.
+
+| What | Where it comes from |
+|---|---|
+| start, entry, every leg that closed or was entered again, result, the every-second check | the trade's own messages (`fired.jsonl`); `alerts/board.py` `_line` and `_said` read the result in rupees from them |
+| put on paper, taken off | `alerts/strategy_news.py stage_rows`, written by the alert loop from `strategy:stages`; list only, no Telegram |
+| a strategy that can't be worked out for 5 minutes, and that it runs again | `trouble_rows`, list only, no Telegram |
+| dry run and real orders | `order_steps`, read from `legs/` (builder rules) and `auto/` (crypto setups) as steps of the trade's own card |
+
+Watching and Live results take the builder rules and RSI 52/32 from the coach's list (`coach/trades.py`), MCX included. A new strategy needs nothing extra if it fires with `card=`.

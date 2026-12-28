@@ -37,7 +37,7 @@ const TG = (() => {
     el.addEventListener("click", go);
     if (!forced) setTimeout(go, 1200);
   };
-  const esc = (v) => String(v == null ? "" : v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const esc = (v) => String(v == null ? "" : v).replace(/([+−])₹/g, "$1\u2060₹").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const theme = () => document.documentElement.dataset.theme || "dark";
   const icons = (t) => document.querySelectorAll("[data-tg-theme]").forEach((b) => (b.innerHTML = ic(t === "dark" ? "sun" : "moon") + (b.dataset.tip ? `<span class="tip">${t === "dark" ? "Light" : "Dark"} theme</span>` : "")));
   const setTheme = (t) => {

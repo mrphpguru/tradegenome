@@ -20,6 +20,7 @@ The app answers one question at a time, in the Decision Spine's order (**Day →
   market: legs, distance to the strikes, rupees, what ends it, next check; a tap opens its story. Below it the month's total and the average beside the version's own backtest. A finished one stays for the day, a
   waiting rule says its next possible start (exchange calendar, `session_catalog`). MCX markets have a row without a chart. "Stand
   aside" still comes first. Builder and RSI 52/32 messages are category "setups" in `alerts/board.py`, so "What happened" shows them.
+  **Everything that happens to a strategy is in both lists** (owner 28 Dec 2026 15:58 IST): see 86_ALERT_CARDS.md §5. Today lists all of the day: six rows, the rest under "n more today".
   **On the charts (28 Dec 2026):** the same list (`/api/coach/trades` of the home service; a viewer only passes it on) gives a coach
   card per trade in Trading (legs, each in rupees, what ends it, its story), one line for open trades of other markets, and the
   trades under each name in the market list, MCX too. Drawn by `coach.js` (`COACH.trades`).

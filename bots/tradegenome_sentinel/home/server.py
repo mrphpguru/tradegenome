@@ -519,9 +519,10 @@ def alerts_board(days: int = 7) -> dict:
             return _BOARD["data"]
     answers, levels = viewers_read()
     from bots.tradegenome_sentinel.push import webpush
-    data = {"watching": board.watching(answers, levels), "history": board.history(days), "days": days,
+    trades = coach_trades(STATE.payload().get("markets") or [], int(time.time() * 1000))
+    data = {"watching": board.watching(answers, levels, trades=trades), "history": board.history(days), "days": days,
             "forms": board.settings_forms(answers), "push_key": webpush.public_key(),
-            "categories": board.CATEGORIES, "default_off": list(board.DEFAULT_OFF), "results": board.results(),
+            "categories": board.CATEGORIES, "default_off": list(board.DEFAULT_OFF), "results": board.results(trades=trades),
             "channels": board.channels(), "now_ms": int(time.time() * 1000)}
     with _BOARD_LOCK:
         _BOARD.update(at=time.time(), days=days, data=data)

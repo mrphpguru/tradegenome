@@ -8,10 +8,10 @@ const ABoard = {
     pause: '<path d="M9 6v12M15 6v12"/>', play: '<path d="M8 5l11 7-11 7z"/>', trash: '<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>', plus: '<path d="M12 6v12M6 12h12"/>',
     lock: '<rect x="6" y="11" width="12" height="9" rx="1.5"/><path d="M9 11V8.5a3 3 0 0 1 6 0V11"/>', arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   },
-  STAGE: { watching: "", forming: "hold", ready: "go", open: "go" },
+  STAGE: { watching: "", forming: "hold", ready: "go", open: "go", over: "" },
 
   ic(k) { return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ABoard.ICONS[k] || ""}</svg>`; },
-  esc(v) { return String(v == null ? "" : v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); },
+  esc(v) { return String(v == null ? "" : v).replace(/([+−])₹/g, "$1\u2060₹").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); },
   hm(ms) { return new Date(ms + ABoard.IST * 1000).toISOString().slice(11, 16); },
   day(ms) { return new Date(ms + ABoard.IST * 1000).toISOString().slice(0, 10); },
   dayName(d, today) {
@@ -31,7 +31,7 @@ const ABoard = {
   order(list, market) { return !market || market === "all" ? list : list.filter((m) => m.market === market); },
 
   // ---- Watching: what is running now, per market ----
-  now(d, market) {
+  now(d, market, link = (u) => u) {
     const e = ABoard.esc, out = [];
     for (const m of ABoard.order(d.watching || [], market)) {
       const busy = m.strategies.length || m.alerts.length || m.trades.length;
@@ -39,9 +39,10 @@ const ABoard = {
       const st = m.strategies.map((s) => {
         const aside = s.verdict && s.verdict.state === "STAND_ASIDE";
         const tone = aside ? "stop" : ABoard.STAGE[s.stage] || "";
-        const word = aside ? "stand aside" : s.stage === "open" ? "trade open" : s.stage;
+        const word = aside ? "stand aside" : s.stage === "open" ? "trade open" : s.stage === "over" ? "done today" : s.stage;
+        const money = s.inr == null ? "" : `<span class="pill ${s.inr >= 0 ? "go" : "stop"}">${s.inr >= 0 ? "+" : "−"}₹${Math.abs(Math.round(s.inr)).toLocaleString("en-IN")}</span> `;
         return `<div class="ln st ${e(s.stage)}"><span class="ico">${ABoard.ic("eye")}</span><div><div class="h">${e(s.name)}${s.side ? ` ${s.side === "long" ? "▲" : "▼"}` : ""}</div>` +
-          `<div class="m">${e(s.line)}${aside ? ` · ⛔ ${e(s.verdict.reason)}` : ""}</div></div><span>${s.stage !== "watching" || aside ? `<span class="pill ${tone}">${e(word)}</span>` : ""}</span></div>`;
+          `<div class="m">${e(s.line)}${aside ? ` · ⛔ ${e(s.verdict.reason)}` : ""}${s.url ? ` <a class="link" href="${e(link(s.url))}">📖 Its story</a>` : ""}</div></div><span>${money}${s.stage !== "watching" || aside ? `<span class="pill ${tone}">${e(word)}</span>` : ""}</span></div>`;
       }).join("");
       const al = m.alerts.map((a) => {
         const what = a.kind === "price" ? `${a.direction === "above" ? "▲" : "▼"} ${ABoard.num(a.level, m.dp)}` : `Zone ${ABoard.num(a.zone && a.zone.bottom, m.dp)}–${ABoard.num(a.zone && a.zone.top, m.dp)}`;
@@ -57,8 +58,8 @@ const ABoard = {
         m.levels.map((l) => `<div class="m">${e(l.name)} <span class="n">${ABoard.num(l.price, m.dp)}</span> (${ABoard.plain(l.dist, m.dp)})</div>`).join("") + "</div><span></span></div>" : "";
       out.push(`<section><div class="grp"><h2>${e(m.label)}</h2>${m.price != null ? `<span class="n d2">${ABoard.num(m.price, m.dp)}</span>` : ""}` +
         `${m.atr15 ? `<span class="n d3" style="font-size:12px">ATR ${(+m.atr15).toFixed(m.dp)}</span>` : ""}<span class="sp"></span>` +
-        `<button type="button" class="link add" data-add="${e(m.market)}">${ABoard.ic("plus")} Price alert</button></div>` +
-        st + (al || '<div class="ln"><span class="ico">' + ABoard.ic("bell") + '</span><div class="m">No price alert waiting.</div><span></span></div>') + tr + lv +
+        (m.rules_only ? "" : `<button type="button" class="link add" data-add="${e(m.market)}">${ABoard.ic("plus")} Price alert</button>`) + "</div>" +
+        st + (al || m.rules_only && " " || '<div class="ln"><span class="ico">' + ABoard.ic("bell") + '</span><div class="m">No price alert waiting.</div><span></span></div>') + tr + lv +
         (m.coach_error ? `<div class="empty">Strategies not read: ${e(m.coach_error)}</div>` : "") + "</section>");
     }
     return out.join("") || '<div class="empty">Nothing is watching on these markets.</div>';
@@ -66,12 +67,12 @@ const ABoard = {
 
   // ---- History ----
   outcome(r) {
-    if (!r.trade) return "";
+    if (!r.trade && !r.outcome) return "";
     const res = r.result || {}, o = r.outcome;
     if (o === "open" && /heads_up|forming|armed/.test(r.event || "")) return "";  // a heads-up that is not (yet) a setup has no outcome
     const tone = o === "won" ? "go" : o === "lost" ? "stop" : o === "open" ? "acc" : "";
     const word = o === "won" || o === "lost" || o === "breakeven"
-      ? `${o}${res.r != null ? ` ${res.r >= 0 ? "+" : "−"}${Math.abs(res.r).toFixed(2)}R` : ""}`
+      ? `${o}${r.money ? ` ${r.money}` : res.r != null ? ` ${res.r >= 0 ? "+" : "−"}${Math.abs(res.r).toFixed(2)}R` : ""}`
       : o === "no trade" ? (res.no_trade || "no trade") : "open";
     const dec = r.decision ? `<span class="pill acc">${r.decision === "took" ? "you took it" : "you left it"}</span>` : "";
     return `<span class="pill ${tone}">${ABoard.esc(word)}</span>${dec}`;
@@ -96,16 +97,15 @@ const ABoard = {
       const d = ABoard.day(r.at_ms);
       if (d !== last) { html += `<div class="day">${e(ABoard.dayName(d, today))}</div>`; last = d; }
       const title = (r.title || "").replace(/^TradeGenome · /, "");
-      const first = (r.text || "").split("\n")[0];
+      const first = r.line || (r.text || "").split("\n")[0];
       const notes = (r.notes || []).length ? `<div class="note">📝 ${e(r.notes[r.notes.length - 1])}</div>` : "";
       if (r.steps && r.steps.length) {  // one setup = one row (the card rule): its newest step, then every step to open
-        const last = r.steps[r.steps.length - 1];
         const list = r.steps.map((x) => `<li>${x.url ? `<a href="${e(link(x.url))}">` : ""}<span class="t">${ABoard.hm(x.at_ms)}</span> ${e(x.step)}` +
           `<span class="d3"> · ${e(x.line)}</span>${x.url ? "</a>" : ""}</li>`).join("");
         html += `<div class="hrow card ${e(r.category)}"><span class="t">${ABoard.hm(r.at_ms)}</span>` +
-          `<div><div class="h">${e(r.card_head || title)}</div><div class="m">${e(last.step)} · ${e(first)}</div>` +
+          `<div><div class="h">${e(r.card_head || title)}</div><div class="m">${e(r.step || r.steps[r.steps.length - 1].step)} · ${e(first)}</div>` +
           `<details class="steps"><summary>${r.steps.length} ${r.steps.length === 1 ? "step" : "steps"}</summary><ol>${list}</ol></details>` +
-          (r.story_url ? `<a class="story" href="${e(link(r.story_url))}">📖 Story on the chart</a>` : "") + `${notes}</div>` +
+          (r.story_url ? `<a class="story" href="${e(link(r.story_url))}">📖 ${r.kind === "irpaper" ? "Its story" : "Story on the chart"}</a>` : "") + `${notes}</div>` +
           `<div class="o">${ABoard.outcome(r)}</div></div>`;
         continue;
       }
@@ -121,7 +121,7 @@ const ABoard = {
     if (!xs.length) return "";
     return '<h3>Live results</h3><p class="d3" style="margin:0 0 12px;font-size:12.5px">Since each strategy went live on that market.</p><div class="score">' + xs.map((r) => {
       const s = r.score;
-      const net = s && s.net != null ? `${+s.net >= 0 ? "+" : "−"}${Math.abs(+s.net)} ${e(s.unit)}` : "—";
+      const net = s && s.unit === "₹" && !s.trades ? "—" : s && s.net != null && s.unit === "₹" ? `${s.net >= 0 ? "+" : "−"}₹${Math.abs(+s.net).toLocaleString("en-IN")}` : s && s.net != null ? `${+s.net >= 0 ? "+" : "−"}${Math.abs(+s.net)} ${e(s.unit)}` : "—";
       return `<span>${e(r.label)} · ${e(r.name)}</span><span class="n d3 r">${s ? `${s.won}/${s.trades}` : "0/0"}</span><span class="n r ${s && +s.net < 0 ? "stop" : s && +s.net > 0 ? "go" : ""}">${net}</span>`;
     }).join("") + "</div>";
   },

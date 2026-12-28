@@ -69,6 +69,25 @@ def _plain_line(text: str | None) -> str:
     return line[1:].lstrip() if line[:1] in ("🔴", "🟢", "⚪", "🟡", "🔵") else line
 
 
+FEED_MIN = 6
+IST_MS = 19_800_000
+
+
+def ist_day(ms: int) -> int:
+    return (ms + IST_MS) // 86_400_000
+
+
+def _news(h: dict) -> dict:
+    """One row of What happened. An options trade (builder rule, RSI 52/32) also shows its earlier steps, newest first: each leg that
+    closed or was entered again is news (owner 28 Dec 2026)."""
+    options = h.get("kind") in ("irpaper", "rsi5232", "order")
+    steps = [{"at_ms": s["at_ms"], "text": s["line"] if s["line"] and not str(s["id"]).startswith("order-") else f"{s['step']}: {s['line']}"} for s in reversed(h.get("steps") or []) if s["id"] != h["id"]] if options else \
+            [{"at_ms": s["at_ms"], "text": f"{s['step']}: {s['line']}"} for s in h.get("steps") or [] if str(s["id"]).startswith("order-")]
+    return {"at_ms": h["at_ms"], "label": h["label"], "title": f"{h['label']} · {h['name']}" if h.get("name") else (h.get("title") or "").replace("TradeGenome · ", ""),
+            "text": _plain_line(h.get("line") or h.get("text")), "outcome": h.get("outcome"), "money": h.get("money"), "result": h.get("result"), "decision": h.get("decision"),
+            "url": (h.get("story_url") if options else None) or h.get("url"), "category": h["category"], "steps": steps}
+
+
 def _names(xs: list[str]) -> str:
     return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
 
@@ -177,7 +196,6 @@ def compose(answers: dict, live: list[dict], history: list[dict], live_engines: 
     order = {"open": 0, "ready": 1, "forming": 2, "watching": 3, "": 4}
     rows.sort(key=lambda r: order.get(r["state"], 5))
 
-    feed = [{"at_ms": h["at_ms"], "label": h["label"], "title": (h.get("title") or "").replace("TradeGenome · ", ""), "text": _plain_line(h.get("text")),
-             "outcome": h.get("outcome"), "result": h.get("result"), "decision": h.get("decision"), "url": h.get("url"), "category": h["category"]}
-            for h in history if h["category"] in ("setups", "price", "trades") and h.get("event") not in ("heads_up", "near_forming")][:6]
+    news = [_news(h) for h in history if h["category"] in ("setups", "price", "trades") and h.get("event") not in ("heads_up", "near_forming")]
+    feed = news[:max(FEED_MIN, sum(ist_day(x["at_ms"]) == ist_day(now_ms) for x in news))]  # everything of today; on a quiet day the newest few
     return {"verdict": v, "spine": spine, "markets": rows, "feed": feed}
