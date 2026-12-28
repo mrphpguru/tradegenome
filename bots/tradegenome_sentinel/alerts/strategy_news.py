@@ -41,8 +41,8 @@ def _row(kind: str, event: str, key: str, at_ms: int, title: str, text: str, url
 
 # ---- the alert loop ----------------------------------------------------------------------------------------------------
 
-def stage_rows(state: dict, rows: list[dict] | None, name_of, now_ms: int, url: str | None = None) -> list[dict]:
-    """rows: this market's versions on paper or live now (strategy:stages), None = not known yet: then nothing is concluded.
+def stage_rows(state: dict, rows: list[dict] | None, name_of, now_ms: int, url: str | None = None, ending=()) -> list[dict]:
+    """ending: version ids whose open trade goes on. rows: this market's versions on paper or live now (strategy:stages), None = not known yet: then nothing is concluded.
     The first look keeps what is on, and tells only what changed in the last day."""
     if rows is None:
         return []
@@ -57,7 +57,7 @@ def stage_rows(state: dict, rows: list[dict] | None, name_of, now_ms: int, url: 
         out.append(_row("stage", "on", f"v{vid}", at, name, f"Put {STAGE.get(r['stage'], str(r['stage']).replace('_', ' '))}. Sentinel runs it from here.", url))
     for vid, was in (old or {}).items():
         if vid not in now_on:
-            out.append(_row("stage", "off", f"v{vid}", now_ms, was["name"], "Taken off. Sentinel starts no new trade with it.", url))
+            out.append(_row("stage", "off", f"v{vid}", now_ms, was["name"], "Taken off. Sentinel starts no new trade with it." + (" Its open trade is followed to its own end." if vid in ending else ""), url))
     state["stages"] = now_on
     return out
 

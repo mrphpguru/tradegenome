@@ -93,7 +93,7 @@ def ir_strategies() -> list[dict]:
         for mk, ms in st["markets"].items():
             r = runs.get((vid, mk))
             if r:
-                ms |= {"status": "paper" if r.get("stage") == "paper" else str(r.get("stage")).replace("_", " "), "since": _ist_text(r.get("since")), "run_id": r.get("run_id")}
+                ms |= {"status": "paper" if r.get("stage") == "paper" else "off paper, trade open" if r.get("stage") == "ending" else str(r.get("stage")).replace("_", " "), "since": _ist_text(r.get("since")), "run_id": r.get("run_id")}
                 st["number"] = r.get("version_number")
             elif (IR_PAPER / f"v{vid}__{mk}.json").exists():
                 ms["status"] = "paper" if on is None else "paused"

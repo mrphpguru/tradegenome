@@ -1364,11 +1364,18 @@ def pass_irpaper(m: store.Market, state: dict, s: dict, now: datetime, root: Pat
     """Every approved block rule the owner put on paper for this market (alerts/irpaper.py): one card per setup."""
     from bots.tradegenome_sentinel.alerts import irpaper
     from bots.tradegenome_sentinel.strategies import ir_eval
-    rows = [r for r in (irpaper.stages() if rows is None else rows) if ir_eval.MARKET.get(r["market"], r["market"]) == m.key]
+    live = rows is None
+    rows = [r for r in (irpaper.stages() if live else rows) if ir_eval.MARKET.get(r["market"], r["market"]) == m.key]
+    st = state.setdefault("irpaper", {})
+    if live and irpaper.known_stages() is None:
+        return []  # Laravel has not answered since the start: nothing is known to be off paper
+    last = irpaper.ending(st, rows, int(now.timestamp() * 1000))
+    if live:
+        irpaper.keep_ending(m.key, last)
+    rows = rows + last
     if not rows:
         return []
     mins = irpaper.market_minutes(m.key, now) if minutes is None else minutes
-    st = state.setdefault("irpaper", {})
     out = []
     for row in rows:
         def send(step: str, x: dict, e: dict, row=row) -> None:
@@ -1401,7 +1408,7 @@ rule_markets = store.rule_markets
 
 def pass_rule_market(m: store.Market, state: dict, now: datetime, root: Path = store.ROOT) -> dict:
     """One rule-only market: its block rules on paper (irpaper), nothing else."""
-    if not any(ir_eval_market(r) == m.key for r in irpaper_rows()):
+    if not any(ir_eval_market(r) == m.key for r in irpaper_rows()) and not any(isinstance(x, dict) and x.get("row") for x in (state.get("irpaper") or {}).values()):
         return state
     s = store.load(m, root)["settings"]
     try:
@@ -1436,10 +1443,10 @@ def pass_strategy_news(m: store.Market, state: dict, now: datetime, root: Path =
         return e and e["ir"]["name"] + (f", version {r['version_number']}" if r.get("version_number") else "")
     now_ms = int(now.timestamp() * 1000)
     names = {e: decisions.NAMES.get(e, e) for e in (*m.engines, *(("ngfvg",) if m.key in ngfvg.MARKETS else ()))}
-    if mine:
-        names["irpaper"] = " and ".join(dict.fromkeys(name_of(r) or "A builder strategy" for r in mine))
+    if on := [*(mine or []), *irpaper.ending_now(m.key)]:
+        names["irpaper"] = " and ".join(dict.fromkeys(name_of(r) or "A builder strategy" for r in on))
     url = appmap.local_url(m.port, "/?mode=live") if m.port else None
-    for row in (*strategy_news.stage_rows(state, mine, name_of, now_ms, url), *strategy_news.trouble_rows(state, names, now_ms, url)):
+    for row in (*strategy_news.stage_rows(state, mine, name_of, now_ms, url, {str(r["version_id"]) for r in irpaper.ending_now(m.key)}), *strategy_news.trouble_rows(state, names, now_ms, url)):
         store.record(m, row, root)
         log("NEWS", m.key, row["title"], row["text"])
 

@@ -17,7 +17,7 @@ MIN, HOUR, DAY = 60_000, 3_600_000, 86_400_000
 STALE_MS = 10 * MIN
 KIND = {"CE": "call", "PE": "put", "FUT": "future"}
 PAPER_ENGINES = ("asiabo", "newsbr", "asiafvg")  # on paper beside the coach's setups, their trades in the alert loop's state
-STAGE = {"paper": "paper", "one_click": "One-click", "auto": "Auto"}
+STAGE = {"paper": "paper", "one_click": "One-click", "auto": "Auto", "ending": "off paper, finishing its trade"}
 
 
 def _at(ms: int) -> datetime:
@@ -202,8 +202,10 @@ def builder(rows: list[dict], exports, records, now_ms: int, labels: dict, tradi
             out.append(x)
         if live:
             continue
+        off = r.get("stage") == "ending"
         nxt = next_start(ir, now_ms, base["since_ms"], [t["entry_ms"] for t in trades], trading)
-        wait = f"Next possible start: {when(nxt, now_ms)}." if nxt else "Waits for its next start."
+        nxt = None if off else nxt
+        wait = "Off paper: no new start." if off else f"Next possible start: {when(nxt, now_ms)}." if nxt else "Waits for its next start."
         today = [t for t in trades if t.get("entry_ms") and _at(_end(t)).date() == _at(now_ms).date()]
         if today:
             t = today[-1]

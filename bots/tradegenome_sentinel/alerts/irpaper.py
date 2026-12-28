@@ -43,6 +43,8 @@ _stages: dict = {"at": 0.0, "rows": [], "all": None}
 _minutes: dict[str, tuple[int, dict]] = {}
 _exports: dict[str, tuple[int, dict]] = {}
 _chains: dict[tuple, object] = {}
+_ending: dict[str, list[dict]] = {}  # market -> rules taken off paper whose open trade is still followed
+ENDING, AFTER_MS = "ending", 3_600_000  # that long after its close: the every-second check's word and the leg trader's last look
 RUNS = ("paper",)  # a rule on One-click keeps its paper record: the live trade follows it (doc 115)
 
 
@@ -83,7 +85,7 @@ def stages(now_s: float | None = None, runner=None) -> list[dict]:
     rows = out[0] if out and isinstance(out[0], list) else None
     if rows is not None:
         if ours:
-            keep_stages(rows)
+            keep_stages(rows + [r for rs in _ending.values() for r in rs])
         _stages["all"] = rows
         _stages["rows"] = [r for r in rows if r.get("stage") in RUNS and r.get("ir_file")]
     return _stages["rows"]
@@ -106,6 +108,33 @@ def keep_stages(rows: list[dict], folder: Path | None = None) -> None:
     tmp = p.with_suffix(".tmp")
     tmp.write_text(body, encoding="utf-8")
     tmp.replace(p)
+
+
+def ending(state: dict, on: list[dict], now_ms: int) -> list[dict]:
+    """Rules of this market that are no longer on paper but have an open trade: followed to its own end, no new start (owner
+    28 Dec 2026). An archived rule's file has moved beside the others; a deleted one has none, and is not followed."""
+    here, out = {str(r["version_id"]) for r in on}, []
+    for k, st in state.items():
+        if not (isinstance(st, dict) and k[:1] == "v" and k[1:] not in here and st.get("row")):
+            continue
+        if not st.get("open") and max((_end(x) or 0 for x in st["closed"].values()), default=0) < now_ms - AFTER_MS:
+            continue
+        f = Path(st["row"]["ir_file"])
+        f = next((p for p in (f, f.parent / "archived" / f.name) if p.exists()), None)
+        if f:
+            out.append({**st["row"], "ir_file": str(f), "stage": ENDING})
+    return out
+
+
+def ending_now(market: str) -> list[dict]:
+    return _ending.get(market, [])
+
+
+def keep_ending(market: str, rows: list[dict]) -> None:
+    """The pages read stages.json: a rule that only finishes its trade stays in it, marked, until the trade is over."""
+    if _stages["all"] is not None and _ending.get(market, []) != rows:
+        _ending[market] = rows
+        keep_stages(_stages["all"] + [r for rs in _ending.values() for r in rs])
 
 
 def export(path: str) -> dict | None:
@@ -228,9 +257,9 @@ def on_the_clock(ir: dict, minutes: dict, now: datetime | None, st: dict, chain)
     return {**minutes, **{t - t % MIN: flat for t in priced}} if priced else minutes
 
 
-def setups(ir: dict, key: str, minutes: dict, since: int, st: dict, chain=None) -> list[dict]:
+def setups(ir: dict, key: str, minutes: dict, since: int, st: dict, chain=None, new: bool = True) -> list[dict]:
     """What the rule did up to the newest minute, oldest first: every setup of the window, an open trade followed from its saved
-    state however long ago it opened, and the trades closed in the last day (their later cards). A rule whose trade can stay
+    state however long ago it opened, and the trades closed in the last day (their later cards). new False: no start is looked for. A rule whose trade can stay
     open for days or months (ir_eval.long_trade) has one at a time: the next start counts once the last one closed.
 
     st["open"] = {conf_ms: {"chart": where the chart trade stood a day ago, "pos": the same for its legs}}: plain numbers in the
@@ -267,7 +296,7 @@ def setups(ir: dict, key: str, minutes: dict, since: int, st: dict, chain=None) 
         kept = held[k]["chart"]
         return priced(ir_eval.resume(ir, kept, reach_back(key, minutes, kept), exp))
 
-    if not long:
+    if not long and new:
         rows = [over.get(str(x["conf_ms"])) or priced(x) for x in ir_eval.past_ir(ir, minutes, since_ms=lo, live=True, positions=legs, expiries=exp)["setups"]
                 if x.get("conf_ms") is None or x["conf_ms"] >= since]
         seen = {str(x.get("conf_ms")) for x in rows}
@@ -275,7 +304,7 @@ def setups(ir: dict, key: str, minutes: dict, since: int, st: dict, chain=None) 
 
     rows = [goes_on(k) for k in sorted(held)]
     late = [x for k, x in over.items() if (_end(x) or 0) > newest - DAY_MS and k not in {str(r["conf_ms"]) for r in rows}]
-    if not held:
+    if not held and new:
         after = max([_end(x) or 0 for x in [*over.values(), *rows]], default=0)
         found = ir_eval.past_ir(ir, minutes, since_ms=lo, live=True, positions=legs, expiries=exp, after=max(after, since - 1))["setups"]
         for x in found:
@@ -304,7 +333,9 @@ def step(state: dict, row: dict, minutes: dict, now: datetime, send, folder: Pat
         return []
     ir, vid = e["ir"], int(row["version_id"])
     st = state.setdefault(f"v{vid}", {"sent": [], "closed": {}})
-    st["vid"] = vid
+    st["vid"], last = vid, row.get("stage") == ENDING
+    if not last:
+        st["row"] = row
     since = since_ms(row)
     legs, key, had = has_legs(ir), ir_eval.MARKET.get(row["market"], row["market"]), bool(st.get("open"))
     if legs and now is not None and int(now.timestamp()) * 1000 >= (st.get("newest") or 0) + MIN and ir_eval.clock_only(ir):
@@ -322,7 +353,7 @@ def step(state: dict, row: dict, minutes: dict, now: datetime, send, folder: Pat
     if full is not minutes:  # the warm-up is for the averages only: a start is looked for in the newest days
         since = max(since, window_from(minutes, since, ir["tz"]))
     try:
-        rows = setups(ir, key, full, since, st, (chain or chain_of(ir)) if legs else None)
+        rows = setups(ir, key, full, since, st, (chain or chain_of(ir)) if legs else None, new=not last)
         if legs:
             from bots.tradegenome_sentinel.auto import legs_feed  # what it holds now, for the dry run and One-click (doc 115)
             legs_feed.write(row, ir, rows, int(time.time() * 1000), folder / "legs-feed" if folder else legs_feed.FEED)

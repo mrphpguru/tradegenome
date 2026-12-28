@@ -67,7 +67,7 @@ Older strategies and builder rules alike. One row per trade, its steps under it;
 | What | Where it comes from |
 |---|---|
 | start, entry, every leg that closed or was entered again, result, the every-second check | the trade's own messages (`fired.jsonl`); `alerts/board.py` `_line` and `_said` read the result in rupees from them |
-| put on paper, taken off | `alerts/strategy_news.py stage_rows`, written by the alert loop from `strategy:stages`; list only, no Telegram |
+| put on paper, taken off (an open trade is followed to its own end, `irpaper.ending`) | `alerts/strategy_news.py stage_rows`, written by the alert loop from `strategy:stages`; list only, no Telegram |
 | a strategy that can't be worked out for 5 minutes, and that it runs again | `trouble_rows`, list only, no Telegram |
 | dry run and real orders | `order_steps`, read from `legs/` (builder rules) and `auto/` (crypto setups) as steps of the trade's own card |
 
