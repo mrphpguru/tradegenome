@@ -73,7 +73,12 @@ const wday = (iso) => new Date(iso + "T12:00:00Z").toUTCString().slice(0, 11);
 async function list() {
   const d = await get(withPer("/api/strategies"));
   document.title = "Sentinel · Strategies";
-  const mk = d.markets;
+  // ?only=<market> (Today's "All n on the Strategies page"): that market's strategies alone
+  const only = d.markets.find((m) => m.key === q.get("only")), mk = only ? [only] : d.markets;
+  if (only) {
+    d.cards = d.cards.filter((c) => c.market.key === only.key);
+    d.strategies = d.strategies.filter((s) => d.cards.some((c) => c.id === s.id && c.status && c.status !== "not tested"));
+  }
   const head = `<tr><th style="width:220px">Strategy</th>${mk.map((m) => `<th>${esc(m.label)} <span class="pill ${m.state === "connected" ? "live" : m.state}">${m.state === "connected" ? "connected" : m.state === "branch" ? "on branch" : "planned"}</span><div class="tag">${esc(m.note)}</div></th>`).join("")}</tr>`;
   const rows = d.strategies.map((s) => {
     const cells = mk.map((m) => {
@@ -93,7 +98,7 @@ async function list() {
     return `<tr><td><a href="${withPer(`strategies?id=${encodeURIComponent(s.id)}&market=${home}`)}"><b>${esc(s.name)}</b></a> <span class="pill">${esc(ver(s))}</span> <small class="mute">${esc(s.timeframe)}</small>` +
       `<div class="tag" style="margin-top:6px">${esc(s.idea)}</div></td>${cells}</tr>`;
   }).join("");
-  $app.innerHTML = periodBar((d.cards.find((c) => c.period) || { period: {} }).period.day_end) + periodSummary(d) + `<div class="card"><h2>Strategies tracked in Sentinel</h2><table class="matrix">${head}${rows}</table>` +
+  $app.innerHTML = periodBar((d.cards.find((c) => c.period) || { period: {} }).period.day_end) + periodSummary(d) + `<div class="card"><h2>Strategies tracked in Sentinel${only ? `: ${esc(only.label)} <small><a href="${withPer("strategies")}">show every market</a></small>` : ""}</h2><table class="matrix">${head}${rows}</table>` +
     `<p class="mute"><small>New strategies are added to <code>bots/tradegenome_sentinel/strategies/registry.json</code> when they get a live engine; ideas and backtests live in the strategy library.</small></p></div>` +
     `<div class="card"><h2>How a strategy is tracked</h2><div class="tracks">` +
     `<div><b>1 · Backtest</b> <span class="mute">(expected)</span><br><small class="mute">The live engine's own code run over the stored history: win %, average points, stop size, trades a week, worst drawdown and losing run.</small></div>` +

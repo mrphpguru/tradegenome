@@ -189,10 +189,6 @@ a { color: inherit; text-decoration: none; }
 .mk { display: grid; grid-template-columns: 110px 72px minmax(0, 1fr) 110px 170px; gap: 18px; align-items: center; padding: 13px 6px; border-top: 1px solid var(--rule); }
 .mk:hover { background: var(--s1); } .mk .nm { font-weight: 600; font-size: 15px; } .mk .st { color: var(--ink-3); font-size: 12.5px; }
 .mk .px { text-align: right; } .mk .px .n { font-size: 15px; font-weight: 500; } .mk .px .c { font: 12px var(--num); }
-.trs { display: grid; gap: 2px; padding: 0 6px 10px; }
-.trs .tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; padding: 7px 0; font-size: 13px; line-height: 1.45; color: var(--ink-2); }
-.trs .tr b { font-weight: 600; color: var(--ink); } .trs .tr b span { font-weight: 500; color: var(--ink-3); } .trs .tr b.m { font-family: var(--num); } .trs .tr b.go { color: var(--go); } .trs .tr b.stop { color: var(--stop); }
-.trs .tr > span { grid-column: 1 / -1; } .trs .tr > .rec { color: var(--ink-3); } .trs a.tr:hover b { text-decoration: underline; }
 .genome { display: flex; gap: 3px; } .genome span { width: 12px; height: 18px; border-radius: 3px; background: var(--empty); }
 .genome .go { background: var(--go); } .genome .hold { background: var(--hold); } .genome .stop { background: var(--stop); }
 .spark { width: 100%; height: 28px; display: block; }
@@ -203,7 +199,35 @@ a { color: inherit; text-decoration: none; }
 @media (max-width: 760px) {
   .cols { grid-template-columns: 1fr; gap: 26px; }
   .mk { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 13px 2px; }
-  .trs { padding: 0 2px 10px; } .mk .sp-c { display: none; } .mk .genome { grid-column: 1; } .mk .px { grid-row: 1 / span 2; grid-column: 2; } .mk .st { grid-column: 1 / -1; }
+  .mk .sp-c { display: none; } .mk .genome { grid-column: 1; } .mk .px { grid-row: 1 / span 2; grid-column: 2; } .mk .st { grid-column: 1 / -1; }
+}
+
+/* Today with any number of strategies (mockup 135, owner 28 Dec 2026): what is open, what starts next, one row a market */
+.td .seg { display: inline-flex; flex-wrap: wrap; gap: var(--sp-2); }
+.td .seg button { border: 1px solid var(--rule-2); background: var(--s1); border-radius: var(--r-full); padding: 0 var(--sp-3); min-height: 36px; font-size: var(--fs-sm); font-weight: 500; cursor: pointer; color: var(--ink-2); }
+.td .seg button.on { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.td .sec { margin: 0 0 var(--sp-6); }
+.td .sec .eyebrow { margin-bottom: var(--sp-1); } .td .sec .eyebrow .m { font: 600 var(--fs-sm) var(--num); letter-spacing: 0; }
+.td .filter { margin: 0 0 var(--sp-6); }
+.td .now { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px var(--sp-3); padding: var(--sp-3) 2px; border-top: 1px solid var(--rule); font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.45; }
+.td .now:first-of-type { border-top: 0; }
+.td .now b { font-size: var(--fs-base); font-weight: 600; color: var(--ink); } .td .now b.m { font-family: var(--num); text-align: right; } .td .now b.go { color: var(--go); } .td .now b.stop { color: var(--stop); }
+.td .now > span { grid-column: 1 / -1; } .td .now i { font-style: normal; font-weight: 500; color: var(--ink-3); } .td .now .rec { color: var(--ink-3); } .td .now .pill { justify-self: start; margin-bottom: 2px; }
+.td a.now:hover, .td .cnt:hover { background: var(--s1); }
+.td .more { min-height: 44px; border: 0; border-top: 1px solid var(--rule); background: none; width: 100%; text-align: left; padding: 0 2px; color: var(--accent); font-weight: 500; font-size: var(--fs-sm); cursor: pointer; }
+.td .nxt { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-3); padding: var(--sp-2) 2px; font-size: var(--fs-sm); color: var(--ink-2); } .td .nxt .t { color: var(--ink-3); text-align: right; }
+.td .mkt { border-top: 1px solid var(--rule); }
+.td .mkt .mk { border-top: 0; padding-bottom: 2px; grid-template-columns: 150px 72px minmax(0, 1fr) 110px; }
+.td .cnt { display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: 40px; border: 0; background: none; padding: 0 6px; font-size: var(--fs-sm); color: var(--ink-2); cursor: pointer; text-align: left; }
+.td .cnt .m { margin-left: auto; font: 500 var(--fs-sm) var(--num); } .td .cnt svg { width: 14px; height: 14px; color: var(--ink-3); transition: transform var(--t-fast); } .td .cnt[aria-expanded="true"] svg { transform: rotate(90deg); }
+.td .cnt.none { cursor: default; color: var(--ink-3); }
+.td .own { padding: 0 6px var(--sp-3) var(--sp-4); margin-left: 6px; border-left: 2px solid var(--rule-2); } .td .own .now { padding: var(--sp-2) 0; } .td .own .now b { font-size: var(--fs-sm); }
+.td .own .link { min-height: 40px; font-size: var(--fs-sm); }
+.td .ev summary { cursor: pointer; font-size: 12.5px; color: var(--accent); min-height: 28px; display: flex; align-items: center; }
+@media (max-width: 760px) {
+  .td .mkt .mk { grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--sp-3); }
+  .td .mkt .mk .genome { grid-column: 2; grid-row: 1; } .td .mkt .mk .px { grid-column: 3; grid-row: 1; min-width: 78px; }
+  .td .cnt { padding: 0 2px; min-height: 44px; }
 }
 
 /* the timeline */

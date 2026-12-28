@@ -1,6 +1,6 @@
 # Mockup 135: Today when many strategies run
 
-WAITS for the owner's yes; do not build before it. The drawing he sees (private, it holds prices): https://claude.ai/artifact/Y6199ascwbFNDWk3Ar2Ehy
+BUILT 28 Dec 2026 (owner 16:43 IST: "Ok Build it"): `home/static/today.html`, `coach/trades.py older()`, `home/today.py`. The drawing he sees (private, it holds prices): https://claude.ai/artifact/Y6199ascwbFNDWk3Ar2Ehy
 
 Owner, 28 Dec 16:37 IST: "Have you thoughts if strategy list grow how you handel all here … We might have many startegey inany instrument … Planning is not perfect".
 
@@ -20,6 +20,6 @@ Rules of the page (nothing on it grows with the number of strategies):
 5. **What happened:** one entry for each event, a trade's steps folded.
 6. All / NSE / MCX / Crypto filters 2 to 5, never the coach.
 
-For the build: extend `home/today.py` and `coach/trades.py`, no second list. The older engines (EMA5, FVG, Asia box …)
+How it was built: extend `home/today.py` and `coach/trades.py`, no second list. The older engines (EMA5, FVG, Asia box …)
 must come as trades too, from `strategies/registry.json` + the alert state; today they are only the market's one line.
-Their R result needs rupees at the paper size, or the totals leave them out. "Near its loss limit" needs a threshold: ask the owner.
+Their R result needs rupees at the paper size, or the totals leave them out. "From its loss limit" and "close to its stop" show from 80 % of the way (`NEAR`); words on the page only, no alert.

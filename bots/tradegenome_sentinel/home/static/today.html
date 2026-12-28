@@ -32,8 +32,27 @@ function spark(vals, up) {
     `<path d="${d}" fill="none" stroke="${c}" stroke-width="1.4"/><circle cx="${end[0]}" cy="${end[1]}" r="2" fill="${c}"/></svg>`;
 }
 const num = (v, dp) => (v == null ? "—" : (+v).toLocaleString("en-IN", { minimumFractionDigits: dp, maximumFractionDigits: dp }));
+// Nothing on this page grows with the number of strategies (mockup 135): each list shows its first few, the rest is behind one tap.
+const OPEN_MAX = 5, NEXT_MAX = 3, FEED_MAX = 6, OWN_MAX = 6, STEPS_MAX = 5, QUIET_FROM = 6;
+const T = { x: "all", open: {}, all: {}, ev: new Set(), d: null };  // what he opened stays open while the page refreshes
+const inr = (v) => `${Math.round(v) < 0 ? "−" : Math.round(v) > 0 ? "+" : ""}₹${Math.abs(Math.round(v)).toLocaleString("en-IN")}`;
+const tone = (v) => (v == null || !Math.round(v) ? "" : v > 0 ? "go" : "stop");
+const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
+const sum = (l) => (l.some((v) => v != null) ? l.reduce((a, v) => a + (v || 0), 0) : null);
+const heads = (l, words) => { const k = l.filter((v) => v != null).length; return k && k < l.length ? `${words}, ${k} in rupees` : words; };
+const title = (name, plain, money) => `<div class="eyebrow">${name}<span class="line"></span>${plain ? `<span class="plain">${e(plain)}</span>` : ""}${money == null ? "" : `<span class="m ${tone(money)}">${inr(money)}</span>`}</div>`;
+const called = (t) => (t.name.startsWith(t.label) ? t.name : `${t.name} · ${t.label}`);
+const fold = (key, list, max, draw, word) => (T.all[key] ? list : list.slice(0, max)).map(draw).join("") +
+  (list.length > max ? `<button type="button" class="more" data-all="${key}" aria-expanded="${!!T.all[key]}">${T.all[key] ? "Show fewer" : `${list.length - max} more ${word}`}</button>` : "");
+// one strategy: its result, how it stands and what ends it; a tap opens its story
+const row = (t, where) => {
+  const href = t.url && rehost(t.url), tag = href ? "a" : "div", record = where ? "" : t.record;
+  return `<${tag} class="now"${href ? ` href="${e(href)}"` : ""}>${t.look ? `<span class="pill ${t.cant ? "stop" : "hold"}">${e(t.look)}</span>` : ""}<b>${e(t.name)}${t.tag ? ` <i>${e(t.tag)}</i>` : ""}</b>` +
+    `<b class="m ${tone(t.inr)}">${t.inr == null ? e(t.side || "") : inr(t.inr)}</b><span>${e([where && !t.name.startsWith(t.label) ? `${t.label} ·` : "", t.say, t.ends].filter(Boolean).join(" "))}</span>${record ? `<span class="rec">${e(record)}</span>` : ""}</${tag}>`;
+};
 
 function render(d) {
+  T.d = d;
   const v = d.verdict, now = new Date(d.now_ms + 19800000);
   TG.sub(`${TG.hm(d.now_ms)} IST`);
   const live = document.getElementById("live");
@@ -44,45 +63,64 @@ function render(d) {
     <h1 class="voice">${e(v.lead)} <em class="${e(v.tone)}">${e(v.emph)}</em></h1>${v.sub ? `<p class="voice-sub">${e(v.sub)}</p>` : ""}`;
   const spine = `<div class="spine">${d.spine.map((b) => `<div class="beat ${e(b.tone)}"><div class="node"><i></i></div><div class="q">${e(b.q)}</div>` +
     `<div class="a ${e(b.tone)}">${e(b.a)}</div><div class="w">${e(b.w)}</div></div>`).join("")}</div>`;
-  const inr = (v) => `${Math.round(v) < 0 ? "−" : Math.round(v) > 0 ? "+" : ""}₹${Math.abs(Math.round(v)).toLocaleString("en-IN")}`;
-  // a strategy trade of this market (coach/trades.py): how it stands, what can end it; a tap opens its story
-  const trade = (t) => {
-    const inside = `<b>${e(t.name)} <span>${e(t.tag)}${t.state === "over" ? " · over" : ""}</span></b><b class="m ${t.inr == null ? "" : t.inr >= 0 ? "go" : "stop"}">${t.inr == null ? "" : inr(t.inr)}</b>` +
-      `<span>${e([t.say, t.ends].filter(Boolean).join(" "))}</span>${t.record ? `<span class="rec">${e(t.record)}</span>` : ""}`;
-    return t.url ? `<a class="tr" href="${e(rehost(t.url))}">${inside}</a>` : `<div class="tr">${inside}</div>`;
-  };
-  const rows = d.markets.map((m) => {
-    const up = (m.change_pct || 0) >= 0;
-    const line = m.error ? "coach not read" : m.line, tag = m.port ? "a" : "div", own = (m.trades || []).map(trade).join("");
-    return `<${tag} class="mk"${m.port ? ` href="${e(at(m.port, "/?mode=live&view=trading"))}"` : ""}><div class="nm">${e(m.label)}</div>` +
+  const inX = (r) => T.x === "all" || r.x === T.x, ms = d.markets.filter(inX), all = ms.flatMap((m) => m.trades);
+  const filter = `<div class="seg filter" role="group" aria-label="Exchange">${["all", "NSE", "MCX", "Crypto"].map((x) => `<button type="button" data-x="${x}" class="${T.x === x ? "on" : ""}" aria-pressed="${T.x === x}">` +
+    `${x === "all" ? "All" : x} ${d.markets.filter((m) => x === "all" || m.x === x).reduce((n, m) => n + m.trades.length, 0)}</button>`).join("")}</div>`;
+  // what is open, and before it what needs a look
+  const open = all.filter((t) => t.state === "open"), shown = all.filter((t) => t.state === "open" || t.look).sort((a, b) => (b.look ? 1 : 0) - (a.look ? 1 : 0));
+  const openNow = `<div class="sec">${title("Open now", heads(open.map((t) => t.inr), n(open.length, "trade", "trades")), sum(open.map((t) => t.inr)))}` +
+    `${shown.length ? fold("now", shown, OPEN_MAX, (t) => row(t, true), "open") : '<div class="empty">Nothing is open here.</div>'}</div>`;
+  const nx = all.filter((t) => t.starts).sort((a, b) => a.next - b.next);
+  const nextUp = nx.length ? `<div class="sec">${title("Can start next")}${fold("next", nx, NEXT_MAX, (t) => `<div class="nxt"><span>${e(called(t))}</span><span class="t">${e(t.starts)}</span></div>`, "")}</div>` : "";
+  // one row for each market, its strategies behind one tap
+  const strategies = at((d.markets.find((m) => m.key === "xau") || d.markets.find((m) => m.port) || {}).port, "/strategies");
+  const market = (m) => {
+    const by = (s) => m.trades.filter((t) => t.state === s && !t.cant).length, cant = m.trades.filter((t) => t.cant).length, done = m.trades.reduce((k, t) => k + ((t.today || {}).n || 0), 0);
+    const words = [[by("open"), "open"], [by("ready"), "ready"], [done, "finished today"], [by("waiting"), "waiting"], [cant, "cannot run"]].filter(([k]) => k).map(([k, w]) => `${k} ${w}`).join(" · ");
+    const up = (m.change_pct || 0) >= 0, tag = m.port ? "a" : "div", on = !!T.open[m.key], day = sum(m.trades.flatMap((t) => [t.state === "open" ? t.inr : null, (t.today || {}).inr]));
+    return `<div class="mkt"><${tag} class="mk"${m.port ? ` href="${e(at(m.port, "/?mode=live&view=trading"))}"` : ""}><div class="nm">${e(m.label)}</div>` +
       `<div class="genome" title="Day · Focus · Trust · Trigger · Self">${m.genome.map((g) => `<span class="${e(g)}"></span>`).join("")}</div>` +
       `<div class="sp-c">${spark(m.spark, up)}</div><div class="px"><div class="n">${m.port ? num(m.price, m.dp) : ""}</div>` +
-      `<div class="c ${up ? "go" : "stop"}">${m.change_pct == null ? "" : `${up ? "+" : "−"}${Math.abs(m.change_pct).toFixed(2)}%`}</div></div>` +
-      `${line ? `<div class="st">${e(line)}</div>` : ""}</${tag}>${own ? `<div class="trs">${own}</div>` : ""}`;
-  }).join("");
+      `<div class="c ${up ? "go" : "stop"}">${m.change_pct == null ? "" : `${up ? "+" : "−"}${Math.abs(m.change_pct).toFixed(2)}%`}</div></div></${tag}>` +
+      (m.trades.length ? `<button type="button" class="cnt" data-m="${e(m.key)}" aria-expanded="${on}">${ic("chev")}<span>${m.error ? "coach not read · " : ""}${words || "watching"}</span>${day == null ? "" : `<span class="m ${tone(day)}">${inr(day)}</span>`}</button>`
+        : `<div class="cnt none">${m.error ? "coach not read" : "no strategy here"}</div>`) +
+      (on ? `<div class="own">${m.trades.slice(0, OWN_MAX).map((t) => row(t)).join("")}<a class="link" href="${e(`${strategies}?only=${encodeURIComponent(m.key)}`)}">${m.trades.length > OWN_MAX ? `All ${m.trades.length} on` : "See them on"} the Strategies page ${ic("arrow")}</a></div>` : "") + "</div>";
+  };
+  const busy = ms.filter((m) => m.trades.some((t) => t.state !== "waiting" || t.look)), quiet = ms.filter((m) => !busy.includes(m)), few = ms.length <= QUIET_FROM;
+  const markets = title("Markets", "what needs you first") + (few || T.all.mk ? ms : busy).map(market).join("") +
+    (!few && quiet.length ? `<button type="button" class="more" data-all="mk" aria-expanded="${!!T.all.mk}">${T.all.mk ? "Show fewer" : `${n(quiet.length, "quiet market", "quiet markets")}: ${e(quiet.map((m) => m.label).join(", "))}`}</button>` : "");
   const clip = (x) => (x.length > 150 ? `${x.slice(0, 149)}…` : x);
   const event = (f) => {
     const r = f.result || {}, tone = f.outcome === "won" ? "go" : f.outcome === "lost" ? "stop" : f.category === "price" ? "acc" : "";
     const res = r.r != null ? ` · ${r.r >= 0 ? "+" : "−"}${Math.abs(r.r).toFixed(2)}R` : "";
     const dec = f.decision ? ` · you ${f.decision === "took" ? "took" : "left"} it` : "";
-    const steps = (f.steps || []).slice(0, 5).map((s) => `<div class="stp"><span>${TG.hm(s.at_ms)}</span>${e(clip(s.text))}</div>`).join("");
-    const more = (f.steps || []).length > 5 ? `<div class="stp"><span></span>${f.steps.length - 5} earlier in its story</div>` : "";
+    const key = `${f.at_ms}|${f.title}`, steps = (f.steps || []).length ? `<details data-ev="${e(key)}"${T.ev.has(key) ? " open" : ""}><summary>${n(f.steps.length, "step", "steps")}</summary>` +
+      `${f.steps.slice(0, STEPS_MAX).map((s) => `<div class="stp"><span>${TG.hm(s.at_ms)}</span>${e(clip(s.text))}</div>`).join("")}${f.steps.length > STEPS_MAX ? `<div class="stp"><span></span>${f.steps.length - STEPS_MAX} earlier in its story</div>` : ""}</details>` : "";
     const href = f.url && rehost(f.url), tag = href ? "a" : "div";
-    return `<${tag} class="ev ${tone}"${href ? ` href="${e(href)}"` : ""}><div class="t">${TG.hm(f.at_ms)}</div><div class="h">${e(f.title)}${f.money ? ` <b class="${tone}">${e(f.money)}</b>` : ""}</div>` +
-      `<div class="m">${e(f.text)}${res}${dec}</div>${steps}${more}</${tag}>`;
+    return `<div class="ev ${tone}"><${tag}${href ? ` href="${e(href)}"` : ""}><div class="t">${TG.hm(f.at_ms)}</div><div class="h">${e(f.title)}${f.money ? ` <b class="${tone}">${e(f.money)}</b>` : ""}</div>` +
+      `<div class="m">${e(f.text)}${res}${dec}</div></${tag}>${steps}</div>`;
   };
-  const rest = d.feed.slice(6), opened = !!C.querySelector(".feed details[open]");
-  const feed = d.feed.length ? d.feed.slice(0, 6).map(event).join("") + (rest.length ? `<details${opened ? " open" : ""}><summary>${rest.length} more today</summary>${rest.map(event).join("")}</details>` : "") : '<div class="empty">Nothing yet today.</div>';
-  C.innerHTML = head + spine + `<div class="cols"><div><div class="eyebrow">Markets<span class="line"></span><span class="plain">what needs you first</span></div>${rows}
+  const events = d.feed.filter((f) => T.x === "all" || f.x === T.x), fin = all.filter((t) => (t.today || {}).n), done = fin.reduce((k, t) => k + t.today.n, 0);
+  const feed = events.length ? fold("feed", events, FEED_MAX, event, "today") : '<div class="empty">Nothing yet today.</div>';
+  C.innerHTML = `<div class="td">${head}${spine}${filter}<div class="cols"><div>${openNow}${nextUp}${markets}
     <div class="legend"><span>Genome</span><span><i style="background:var(--go)"></i>clear</span><span><i style="background:var(--hold)"></i>wait</span>` +
     `<span><i style="background:var(--stop)"></i>your rule says no</span><span><i style="background:var(--empty)"></i>nothing yet</span><span>Day · Focus · Trust · Trigger · Self</span></div></div>
-    <div class="side"><h3>What happened</h3><div class="feed">${feed}</div><a class="link" href="${e(at((AppLinks.service("sentinel") || {}).port, "/alerts?tab=history"))}">All alerts ${ic("arrow")}</a></div></div>`;
+    <div class="side">${title("What happened", done ? heads(fin.map((t) => t.today.inr), `${done} finished`) : "", sum(fin.map((t) => t.today.inr)))}<div class="feed">${feed}</div>` +
+    `<a class="link" href="${e(at((AppLinks.service("sentinel") || {}).port, "/alerts?tab=history"))}">All alerts ${ic("arrow")}</a></div></div></div>`;
 }
 
 async function load() {
   try { render(await (await fetch("/api/today", { cache: "no-store" })).json()); }
   catch (err) { if (!C.innerHTML) C.innerHTML = '<div class="empty">Today could not be read just now. Trying again in 20 seconds.</div>'; }
 }
+C.addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-x],[data-all],[data-m]");
+  if (!b || !T.d) return;
+  const a = b.dataset;
+  if (a.x) T.x = a.x; else if (a.all) T.all[a.all] = !T.all[a.all]; else T.open[a.m] = !T.open[a.m];
+  render(T.d);
+});
+C.addEventListener("toggle", (ev) => { const k = ev.target.dataset && ev.target.dataset.ev; if (k) T.ev[ev.target.open ? "add" : "delete"](k); }, true);
 C.innerHTML = '<div class="empty">Reading the coach…</div>';
 load(); setInterval(() => { if (!document.hidden) load(); }, 20000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });

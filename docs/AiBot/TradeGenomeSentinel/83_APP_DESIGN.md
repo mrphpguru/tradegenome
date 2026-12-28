@@ -5,7 +5,7 @@
 Approved by the owner on 19 Nov 2026 (mockup version 3: `mockups/83_app_design_mockup.html`). The rule for every page
 of the one installable app; Sentinel and the journal follow it.
 
-**Mockups:** [83](mockups/83_app_design_mockup.html) App look: Today, Alerts, Markets, Rules (built) · [134 v3](mockups/134_one_story/v3/README.md) the coach covers every strategy trade (his words, 28 Dec 15:11 IST: "First link builder strategy to coach so that conch guide us in home screen": Today is asked for; the chart and Story parts are built from the same drawing on our reading, his yes to them is still open). · [135](mockups/135_today_many/README.md) Today when many strategies run (waits for the owner's yes). Owner's words: [mockup list](mockups/README.md).
+**Mockups:** [83](mockups/83_app_design_mockup.html) App look: Today, Alerts, Markets, Rules (built) · [134 v3](mockups/134_one_story/v3/README.md) the coach covers every strategy trade (his words, 28 Dec 15:11 IST: "First link builder strategy to coach so that conch guide us in home screen": Today is asked for; the chart and Story parts are built from the same drawing on our reading, his yes to them is still open). · [135](mockups/135_today_many/README.md) Today when many strategies run (built 28 Dec 2026). Owner's words: [mockup list](mockups/README.md).
 
 ## 1 · The idea
 
@@ -21,6 +21,11 @@ The app answers one question at a time, in the Decision Spine's order (**Day →
   waiting rule says its next possible start (exchange calendar, `session_catalog`). MCX markets have a row without a chart. "Stand
   aside" still comes first. Builder and RSI 52/32 messages are category "setups" in `alerts/board.py`, so "What happened" shows them.
   **Everything that happens to a strategy is in both lists** (owner 28 Dec 2026 15:58 IST): see 86_ALERT_CARDS.md §5. Today lists all of the day: six rows, the rest under "n more today".
+  **Nothing on Today grows with the number of strategies** (owner 28 Dec 2026 16:43 IST "Ok Build it", mockup 135): Open now shows 5
+  (first what cannot run, is at 80 % of its loss limit or its stop, or has no new price for 10 minutes), Can start next 3, one row a
+  market with counts and the day's rupees, its strategies behind a tap (6, then `/strategies?only=<market>`), quiet markets in one line
+  from 7 markets. All / NSE / MCX / Crypto filters the lists, never the coach. The older strategies are in the same list
+  (`coach/trades.py older()`, from `registry.json` + the alert loop's state), in rupees at their paper size (CoinDCX's USDT rate, read every 30 minutes).
   **On the charts (28 Dec 2026):** the same list (`/api/coach/trades` of the home service; a viewer only passes it on) gives a coach
   card per trade in Trading (legs, each in rupees, what ends it, its story), one line for open trades of other markets, and the
   trades under each name in the market list, MCX too. Drawn by `coach.js` (`COACH.trades`).

@@ -142,6 +142,7 @@ def _measure(m: dict | None) -> dict | None:
 # than tracker.CACHE_SECONDS in that viewer's process. Every 60 s that cost ~12 s of CPU per minute inside the gold
 # viewer and slowed every page (owner 10 Dec 2026, py-spy: half of gold's CPU). The cards are daily-scale numbers.
 STRATEGIES_EVERY_S = 600
+RATE_EVERY_S = 1800
 
 
 def strategy_cards(port: int) -> list[dict]:
@@ -258,7 +259,8 @@ class State:
         self.exps: dict[str, dict] = {}
         self.doc_rows: list[dict] = []
         self.phone: str | None = None
-        self._strategies_at = self._catalog_at = self._phone_at = 0.0
+        self.inr_rate: float | None = None  # CoinDCX's ₹ for 1 USDT: the crypto strategies' rupees on Today
+        self._strategies_at = self._catalog_at = self._phone_at = self._rate_at = 0.0
 
     def refresh_live(self) -> None:
         results: dict[str, dict] = {}
@@ -292,6 +294,14 @@ class State:
                 self._strategies_at = now
             except Exception:  # noqa: BLE001  - keep the last good list while the gold viewer is busy or starting
                 self._strategies_at = now - STRATEGIES_EVERY_S + 15
+        if now - self._rate_at > RATE_EVERY_S:
+            from bots.tradegenome_sentinel.account import client
+            self._rate_at = now
+            try:
+                self.inr_rate = float(client.inr_rate())
+            except (client.AccountError, ValueError) as e:  # the last rate stays, asked again in a minute
+                self._rate_at = now - RATE_EVERY_S + 60
+                print(f"home refresh: USDT to INR rate: {e}", flush=True)
         if now - self._phone_at > 600:
             self.phone = phone_host() or self.phone
             self._phone_at = now
@@ -513,9 +523,17 @@ def today_view() -> dict:
     """Today, the start page (home/today.py, doc 83)."""
     from bots.tradegenome_sentinel.alerts import board
     from bots.tradegenome_sentinel.coach import rules as cr
+    from bots.tradegenome_sentinel.coach import trades as ct
     from bots.tradegenome_sentinel.home import today
     live, now_ms = STATE.payload().get("markets") or [], int(time.time() * 1000)
-    answers, _, (trades, history) = _with_viewers(lambda: (coach_trades(live, now_ms), board.history(2)))
+    answers, _, (trades, history, states) = _with_viewers(lambda: (coach_trades(live, now_ms), board.history(2), {k: alerts_store.load_state(m) for k, m in alerts_store.MARKETS.items()}))
+    try:  # the older strategies join the same list (doc 83 §3); their coach setups are in the viewers' answers
+        rows = ct.older(states, cr.live_engines(), {k: (a or {}).get("cards") or [] for k, a in answers.items()},
+                        {m["key"]: float(m["price"]) for m in live if m.get("price")}, STATE.inr_rate, {k: m.label for k, m in alerts_store.MARKETS.items()}, now_ms)
+        trades = [t for t in trades if t["id"].split("|")[0] not in ct.PAPER_ENGINES] + rows
+    except Exception as e:  # noqa: BLE001 - then Today shows what it showed before
+        print(f"today, older strategies: {type(e).__name__}: {e}", flush=True)
+    trades = ct.order(ct.with_trouble(trades, states | {k: alerts_store.load_state(m) for k, m in alerts_store.rule_markets().items()}))
     return {**today.compose(answers, live, history, cr.live_engines(), trades, now_ms), "now_ms": now_ms,
             "system": STATE.payload().get("system")}
 

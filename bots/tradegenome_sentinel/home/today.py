@@ -7,7 +7,7 @@ rules and the strategies' state, never an instruction (the coach's vocabulary gu
 """
 from __future__ import annotations
 
-from bots.tradegenome_sentinel.coach.trades import when
+from bots.tradegenome_sentinel.coach.trades import exchange, when
 
 BEATS = ("Day", "Focus", "Trust", "Trigger", "Self")
 RANK = {"": 0, "go": 1, "hold": 2, "stop": 3}
@@ -85,14 +85,28 @@ def _news(h: dict) -> dict:
             [{"at_ms": s["at_ms"], "text": f"{s['step']}: {s['line']}"} for s in h.get("steps") or [] if str(s["id"]).startswith("order-")]
     return {"at_ms": h["at_ms"], "label": h["label"], "title": f"{h['label']} · {h['name']}" if h.get("name") else (h.get("title") or "").replace("TradeGenome · ", ""),
             "text": _plain_line(h.get("line") or h.get("text")), "outcome": h.get("outcome"), "money": h.get("money"), "result": h.get("result"), "decision": h.get("decision"),
-            "url": (h.get("story_url") if options else None) or h.get("url"), "category": h["category"], "steps": steps}
+            "url": (h.get("story_url") if options else None) or h.get("url"), "category": h["category"], "steps": steps, "x": exchange(h["market"]) if h.get("market") else None}
+
+
+def _many(xs: list[str], sep: str = " · ") -> str:
+    xs = list(dict.fromkeys(xs))
+    return sep.join(xs[:NAMED]) + (f"{sep}{len(xs) - NAMED} more" if len(xs) > NAMED else "")
+
+
+def _called(t: dict) -> str:
+    return t["name"] if t["name"].startswith(t["label"]) else f"{t['label']} {t['name']}"
+
+
+def _lower(text: str) -> str:
+    return text[:1].lower() + text[1:]
 
 
 def _names(xs: list[str]) -> str:
     return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
 
 
-NUMBER = ("No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine")
+NUMBER = ("No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve")
+NAMED = 3  # markets, strategies: the coach names this many, then only counts
 
 
 def compose(answers: dict, live: list[dict], history: list[dict], live_engines: dict, trades: list[dict] | None = None, now_ms: int = 0) -> dict:
@@ -102,30 +116,40 @@ def compose(answers: dict, live: list[dict], history: list[dict], live_engines: 
     first = next(iter(ok.values()), {})
     selfc = first.get("self") or []
     self_tone = _tones(selfc)
-    cards = [(k, c) for k, a in ok.items() for c in (a.get("cards") or [])]
+    trades = [{**t, "starts": when(t["next"], now_ms) if t.get("next") and t["state"] != "open" else None} for t in trades or []]
+    told = {(t["market"], t["id"].split("|")[0]) for t in trades if t["state"] == "open"}  # an older strategy's open trade is in the list: its coach card says the same
+    cards = [(k, c) for k, a in ok.items() for c in (a.get("cards") or []) if c["setup"]["stage"] != "open" or (k, c["setup"]["engine"]) not in told]
     by = {st: [(k, c) for k, c in cards if c["setup"]["stage"] == st] for st in ("open", "ready", "forming")}
-    trades = trades or []
+    looks = [t for t in trades if t.get("look") and t["state"] != "ready"]
     t_open = [t for t in trades if t["state"] == "open"]
     label = {t["market"]: t["label"] for t in trades} | {m["key"]: m["label"] for m in live}
     n_open = len(by["open"]) + len(t_open)
     where = list(dict.fromkeys([label.get(k, k) for k, _ in by["open"]] + [t["label"] for t in t_open]))
 
     # the sentence
+    need = f"{NUMBER[len(looks)] if len(looks) < len(NUMBER) else len(looks)} need{'s' if len(looks) == 1 else ''} a look."
+    why = " ".join(f"{_called(t)}: {_lower(t['look'])}." for t in looks[:2])
     stops = [c["text"] for c in selfc if c.get("status") == "stop"]
     ambers = [c["text"] for c in selfc if c.get("status") == "amber"]
     if stops:
         v = {"tone": "stop", "lead": "Today is a day to", "emph": "stand aside.",
              "sub": "Your rules: " + "; ".join(_r(t) for t in stops) + "."}
         if t_open:
-            v["sub"] += f" Open now, each by its own rule: {_names(where)}."
+            v["sub"] += f" Open now, each by its own rule: {_names(where) if len(where) <= NAMED else f'{n_open} trades'}."
+        if looks:
+            v["sub"] += f" {need} {why}"
     elif n_open and t_open:
         count = NUMBER[n_open] if n_open < len(NUMBER) else str(n_open)
         v = {"tone": "go", "lead": f"{count} strategy trade{' is' if n_open == 1 else 's are'} open{' on' if len(where) == 1 else ':'}", "emph": f"{_names(where)}.",
              "sub": "Each one follows its own rule." if n_open > 1 else f"{t_open[0]['name']} follows its own rule."}
+        if looks or len(where) > NAMED:
+            v |= {"lead": f"{count} strategy trade{' is' if n_open == 1 else 's are'} open.", "emph": need if looks else "Nothing needs a look.", "tone": "hold" if looks else "go"}
         if by["ready"]:
             v["sub"] += f" A setup is ready on {_names(list(dict.fromkeys(label.get(k, k) for k, _ in by['ready'])))}."
-        else:
+        elif not looks:
             v["sub"] += " Nothing waits for you right now."
+        if looks:
+            v["sub"] = f"{why} {v['sub']}"
     elif by["open"]:
         k, c = by["open"][0]
         v = {"tone": "go", "lead": "A strategy trade is open on", "emph": f"{label.get(k, k)}.", "sub": f"{c['setup']['name']}: {c['plan']['name'] if c.get('plan') else ''}".rstrip(": ")}
@@ -141,6 +165,8 @@ def compose(answers: dict, live: list[dict], history: list[dict], live_engines: 
         t = min((x for x in trades if x.get("next")), key=lambda x: x["next"], default=None)
         if t:
             v["sub"] = f"Next possible start: {t['label']}, {t['name']}, {when(t['next'], now_ms)}."
+    if looks and not t_open and v["tone"] != "stop":
+        v["sub"] = f"{need} {why} {v['sub']}".strip()
     if ambers and v["tone"] != "stop":
         v["sub"] = (v["sub"] + " " if v["sub"] else "") + "Also: " + "; ".join(_r(t) for t in ambers) + "."
 
@@ -168,12 +194,15 @@ def compose(answers: dict, live: list[dict], history: list[dict], live_engines: 
     ]
 
     if t_open:  # the same three beats for the trades that run outside the setups (owner 28 Dec 2026)
-        said = [f"{label.get(k, k)} {c['setup']['name']}" for k, c in by["open"]] + [t["name"] if t["name"].startswith(t["label"]) else f"{t['label']} {t['name']}" for t in t_open]
-        spine[1] |= {"a": f"{n_open} trade{'s' if n_open != 1 else ''} open", "w": " · ".join(said[:3]) + (f" · {len(said) - 3} more" if len(said) > 3 else ""), "tone": "go"}
-        spine[2] |= {"a": "Tested", "w": " · ".join(dict.fromkeys([c["setup"]["name"] for _, c in setups] + [f"{t['name']} ({t['tag'].split(',')[0]})" for t in t_open])), "tone": trust_t or "go"}
+        said = [f"{label.get(k, k)} {c['setup']['name']}" for k, c in by["open"]] + [_called(t) for t in t_open]
+        spine[1] |= {"a": f"{n_open} trade{'s' if n_open != 1 else ''} open", "w": _many(said), "tone": "go"}
+        spine[2] |= {"a": "Tested", "w": _many([c["setup"]["name"] for _, c in setups] + [t["name"] + (f" ({t['tag'].split(',')[0]})" if t["tag"] else "") for t in t_open]), "tone": trust_t or "go"}
         if not by["ready"]:
-            t = min((x for x in t_open if x.get("next")), key=lambda x: x["next"], default=None) or t_open[0]
+            t = min((x for x in t_open if x.get("next")), key=lambda x: x["next"], default=None) or next((x for x in t_open if x["ends"]), t_open[0])
             spine[3] |= {"a": f"Next check {when(t['next'], now_ms)}" if t.get("next") else f"Trade{'s' if n_open != 1 else ''} open", "w": f"{t['label']}: {t['ends']}" if t["ends"] else "", "tone": trig_t or "go"}
+        near = [t for t in t_open if t.get("look")]
+        if near:
+            spine[3] |= {"a": f"{'One needs' if len(near) == 1 else f'{len(near)} need'} a look", "w": f"{_called(near[0])}: {_lower(near[0]['look'])}", "tone": "hold"}
 
     # the markets, what needs you first
     rows = []
@@ -185,16 +214,16 @@ def compose(answers: dict, live: list[dict], history: list[dict], live_engines: 
         has = any(t["state"] == "open" for t in mine)
         if mine and word in ("", "watching"):
             word, line = ("open" if has else "watching"), ""
-        rows.append({"key": k, "label": m["label"], "trades": mine, "dp": m.get("dp", 2), "price": m.get("price"), "change_pct": m.get("change_pct"),
+        rows.append({"key": k, "x": exchange(k), "label": m["label"], "trades": mine, "dp": m.get("dp", 2), "price": m.get("price") or a.get("price"), "change_pct": m.get("change_pct"),
                      "spark": [p[1] for p in (m.get("spark") or [])][-120:], "genome": genome(a, has), "state": word, "line": line,
                      "port": m.get("port"), "error": a.get("error")})
     for k in dict.fromkeys(t["market"] for t in trades if t["market"] not in {m["key"] for m in live}):  # MCX: no chart viewer, no coach answer
         mine = [t for t in trades if t["market"] == k]
         has = any(t["state"] == "open" for t in mine)
-        rows.append({"key": k, "label": mine[0]["label"], "trades": mine, "dp": 2, "price": None, "change_pct": None, "spark": [], "genome": genome({}, has),
+        rows.append({"key": k, "x": exchange(k), "label": mine[0]["label"], "trades": mine, "dp": 2, "price": None, "change_pct": None, "spark": [], "genome": genome({}, has),
                      "state": "open" if has else "watching", "line": "", "port": None, "error": None})
     order = {"open": 0, "ready": 1, "forming": 2, "watching": 3, "": 4}
-    rows.sort(key=lambda r: order.get(r["state"], 5))
+    rows.sort(key=lambda r: (not any(t.get("look") for t in r["trades"]), order.get(r["state"], 5)))
 
     news = [_news(h) for h in history if h["category"] in ("setups", "price", "trades") and h.get("event") not in ("heads_up", "near_forming")]
     feed = news[:max(FEED_MIN, sum(ist_day(x["at_ms"]) == ist_day(now_ms) for x in news))]  # everything of today; on a quiet day the newest few
