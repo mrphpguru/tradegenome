@@ -110,6 +110,7 @@ async function load() {
     const d = await (await fetch(`/api/alerts/board?days=${S.days}`, { cache: "no-store" })).json();
     const sel = $("market");
     [...d.channels, ...d.watching, ...d.history].forEach((c) => { if (![...sel.options].some((o) => o.value === c.market)) sel.add(new Option(c.label, c.market)); });  // MCX too: builder rules without a chart
+    if (![...sel.options].some((o) => o.value === S.market)) sel.add(new Option(S.market.startsWith("mcx_") ? `MCX ${S.market.slice(4)}` : S.market, S.market));  // a market with no alert yet
     sel.value = S.market;
     S.data = d;
   } catch (e) { TG.toast("Alerts could not be read just now. Trying again."); }

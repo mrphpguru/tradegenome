@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c0f15">
+<title>Markets · TradeGenome</title>
+<!-- theme: home/static/tgtheme.js, put inline by the server -->
+<link rel="icon" href="app-icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap">
+<link rel="stylesheet" href="tg.css">
+</head>
+<body>
+<script src="tgshell.js"></script>
+<script>
+// Markets, and the Strategies page of one market (doc 83, mockup 136): /markets, /strategies?market=<key> and /strategies?market=all are
+// one page on one answer (/api/desk, home/desk.py); a tap between them never waits for the server.
+const C = TG.shell({ active: "markets", title: "Markets" });
+const e = TG.esc, ic = TG.ic, svc = (id) => AppLinks.service(id) || {};
+const at = (port, rest) => AppLinks.at(port, rest), journal = (path) => at(svc("journal").port, path), rehost = (u) => AppLinks.rehost(u) || u;
+const XS = ["NSE", "MCX", "Crypto"], OPEN_MAX = 8, WAIT_MAX = 5, TEST_MAX = 5, EVERY_MS = 15000, TICK_MS = 1000, TICK_GONE_MS = 15000;
+const st = { x: "all", key: null, show: "", all: {}, menu: false };
+let D = null, drawn = "";
+const inr = (v) => `${Math.round(v) < 0 ? "−" : Math.round(v) > 0 ? "+" : ""}₹${Math.abs(Math.round(v)).toLocaleString("en-IN")}`;
+const tone = (v) => (v == null || !Math.round(v) ? "" : v > 0 ? "go" : "stop");
+const num = (v, dp) => (v == null ? "—" : (+v).toLocaleString("en-IN", { minimumFractionDigits: dp, maximumFractionDigits: dp }));
+const n = (k, one, many) => `${k} ${k === 1 ? one : many || one + "s"}`;
+const sum = (l, f) => { const v = l.map(f).filter((x) => x != null); return v.length ? v.reduce((a, b) => a + b, 0) : null; };
+const count = (l, f) => l.reduce((a, t) => a + (f(t) || 0), 0);
+const money = (v) => (v == null ? "" : `<b class="m ${tone(v)}">${e(inr(v))}</b>`);
+const day = (ms) => new Date(ms).toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" });
+const spark = (vals, up) => {
+  if (!vals || vals.length < 2) return "<span></span>";
+  const lo = Math.min(...vals), span = Math.max(...vals) - lo || 1;
+  const d = vals.map((v, i) => `${i ? "L" : "M"}${(i * 120 / (vals.length - 1)).toFixed(1)} ${(3 + 22 * (1 - (v - lo) / span)).toFixed(1)}`).join(" ");
+  return `<svg class="spark" viewBox="0 0 120 28" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" fill="none" stroke="var(--${up ? "go" : "stop"})" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg>`;
+};
+const chg = (c) => (c == null ? "" : `${c >= 0 ? "+" : "−"}${Math.abs(c).toFixed(2)}%`);
+const own = (l) => l.filter((t) => !t.again);  // a strategy with two open trades is one strategy
+const opened = (m) => m.running.filter((t) => t.state === "open");
+const page = (key, show) => `strategies?market=${encodeURIComponent(key)}${show ? `&show=${show}` : ""}`;
+// every count is a link to exactly the strategies it counts: [address word, words, which rows]
+const SHOW = [["open", "open", (t) => t.state === "open"], ["closed", "closed today", (t) => (t.today || {}).n > 0], ["ready", "ready", (t) => t.state === "ready"], ["waiting", "waiting", (t) => t.state === "waiting"]];
+const counts = (l) => SHOW.map(([k, w, f]) => [k, w, l.filter(f).length]).filter(([, , c]) => c);
+const tapCounts = (m, some) => counts(m.running).filter(([k]) => some.includes(k)).map(([k, w, c]) => `<a class="link" href="${page(m.key, k)}" data-go="${e(m.key)}" data-show="${k}">${c} ${w}</a>`).join("");
+const more = (key, k, word) => `<button type="button" class="more" data-all="${key}" aria-expanded="${!!st.all[key]}">${st.all[key] ? "Show fewer" : `${k} more ${word}`}</button>`;
+const cut = (key, list, max, draw, word) => (st.all[key] ? list : list.slice(0, max)).map(draw).join("") + (list.length > max ? more(key, list.length - max, word) : "");
+const line = (href, a, b) => `<a class="lnk" href="${e(href)}"><b>${e(a)}</b><span>${e(b)}</span>${ic("chev")}</a>`;
+const gold = () => (D.markets.find((m) => m.key === "xau" && m.port) || D.markets.find((m) => m.port) || {}).port;
+const exchanges = () => XS.filter((x) => D.markets.some((m) => m.x === x));
+
+function hoursLine() {
+  const on = exchanges().filter((x) => D.hours[x].open), off = exchanges().filter((x) => !D.hours[x].open);
+  const w = on.map((x) => (x === "Crypto" ? "crypto" : x)), said = w.length ? `${w.length > 1 ? `${w.slice(0, -1).join(", ")} and ${w[w.length - 1]} are` : `${w[0]} is`} open.` : "";
+  return [said && said[0].toUpperCase() + said.slice(1), ...off.map((x) => `${x} is ${D.hours[x].say[0].toLowerCase() + D.hours[x].say.slice(1)}.`)].filter(Boolean).join(" ");
+}
+
+function markets(ms) {
+  const row = (m) => {
+    const up = (m.change_pct || 0) >= 0, o = opened(m), k = own(m.running).length;
+    const words = k ? `<a class="link" href="${page(m.key)}" data-go="${e(m.key)}">${n(k, "strategy", "strategies")}</a>${o.length ? "" : "<span>none open</span>"}${tapCounts(m, ["open", "closed", "ready"])}` : `<span>${m.tested.length ? `${m.tested.length} tested, none running` : "No strategy here yet"}</span>`;
+    const top = m.port ? `a href="${e(at(m.port, "/?mode=live"))}" aria-label="${e(`${m.title}, live chart`)}"` : "div";
+    return `<div class="mrow"><${top} class="face"><div class="who"><b>${e(m.name)}</b><span${m.word ? ' class="hold"' : ""}>${e(m.word || m.sub)}</span></div>${spark(m.spark, up)}<div class="px"><b data-p="${e(m.key)}">${num(m.price, m.dp)}</b><span class="${up ? "go" : "stop"}" data-c="${e(m.key)}">${chg(m.change_pct)}</span></div></${m.port ? "a" : "div"}>` +
+      `<div class="say"><span class="counts">${words}</span>${money(sum(o, (t) => t.inr))}</div>` +
+      `<div class="acts">${k || m.tested.length ? `<a class="btn on" href="${page(m.key)}" data-go="${e(m.key)}">Strategies</a>` : `<a class="btn" href="${e(journal("/admin/strategy-builder"))}">Build one</a>`}` +
+      (m.port ? `<a class="btn" href="${e(at(m.port, "/?mode=live"))}">Chart</a><a class="btn" href="${e(at(m.port, "/?mode=replay"))}">Replay</a>` : "") +
+      `<a class="btn" href="alerts?market=${encodeURIComponent(m.key)}">Alerts</a>${m.port ? "" : '<span class="none">Chart coming soon</span>'}</div></div>`;
+  };
+  const open = ms.flatMap(opened), tot = sum(open, (t) => t.inr);
+  const tabs = `<div class="seg filter" role="group" aria-label="Exchange">${["all", ...exchanges()].map((x) => `<button type="button" data-x="${x}" class="${st.x === x ? "on" : ""}" aria-pressed="${st.x === x}">${x === "all" ? "All" : x} ${ms.filter((m) => x === "all" || m.x === x).length}</button>`).join("")}</div>`;
+  const list = exchanges().filter((x) => st.x === "all" || st.x === x).map((x) => `<section class="part"><div class="eyebrow">${x}<span class="line"></span><span class="plain">${e(D.hours[x].say)}</span></div>${ms.filter((m) => m.x === x).map(row).join("")}` +
+    (x === "MCX" ? '<p class="foot">The small lines are real MCX prices of the day. Their chart is coming soon.</p>' : "") + "</section>").join("");
+  return `<h1 class="voice">${open.length ? `<a href="${page("all", "open")}" data-go="all" data-show="open">${n(open.length, "trade is", "trades are")} open</a>` : "No trade is open"}${tot == null ? "" : ` <em class="${tone(tot)}">${e(inr(tot))}</em>`}</h1><p class="voice-sub">${e(hoursLine())}</p>` +
+    (D.trouble.length ? `<p class="trouble">${D.trouble.map(e).join(" · ")}</p>` : "") + tabs + list +
+    `<section class="part"><div class="eyebrow">More<span class="line"></span></div><a class="lnk" href="${page("all")}" data-go="all"><b>All strategies</b><span>every market side by side</span>${ic("chev")}</a>` +
+    line(at(gold(), "/?mode=live&drawer=pf"), "Positions and trades", "your CoinDCX account and journal") + line("decisions", "Your decisions", "trades you took or left") +
+    line(at(svc("library").port, "/"), "Strategy library", "ideas, versions, reviews") + line("research", "Experiments and docs", "research, newest first") + "</section>";
+}
+
+const detail = (t, m) => (!t.page ? at(m.port || gold(), "/strategies?grid=1") : t.page[0] === "/" ? journal(t.page) : at(m.port || gold(), `/strategies?id=${encodeURIComponent(t.page)}&market=${encodeURIComponent(m.key)}`));
+const row = (m) => (t) => {
+  const over = t.state === "over", v = t.state === "open" ? t.inr : over ? (t.today || {}).inr : null, cap = t.state === "open" ? "open now" : over ? "today" : t.state === "ready" ? "ready" : "waiting";
+  const p = t.nums || {}, since = p.since_ms ? ` since ${day(p.since_ms)}` : "", test = p.test;
+  const paper = p.n ? `Paper${since}: ${n(p.n, "trade")}, ${p.won} won${p.net == null ? "" : `, <b class="${tone(p.net)}">${e(inr(p.net))}</b>`}` : `On paper${since}: no trade yet`;
+  const was = test ? `Its test: ${test.won == null ? "" : `${Math.round(test.won)}% won`}${test.avg == null ? "" : `, ${e(inr(test.avg))} a trade`}` : "Its test is not on this page yet";
+  const stage = t.stage && t.stage !== "paper" ? ` · ${t.stage === "one_click" ? "One-click" : t.stage === "ending" ? "off paper, finishing its trade" : t.stage}` : "";
+  return `<div class="srow"><a class="top" href="${e(detail(t, m))}"><b>${e(t.name)}${e(stage)}</b><span class="val">${money(v)}<i>${cap}</i></span><span class="now">${e([t.say, t.ends].filter(Boolean).join(" "))}</span>` +
+    `${t.state === "open" && (t.today || {}).n ? `<span class="now">Closed today: ${n(t.today.n, "trade")}${t.today.inr == null ? "" : `, <b class="m ${tone(t.today.inr)}">${e(inr(t.today.inr))}</b>`}</span>` : ""}${t.look ? `<span class="now hold">${e(t.look)}</span>` : ""}<span class="rec">${paper}</span><span class="rec">${was}</span></a><div class="bot"><span class="pill ${t.verdict[0]}">${e(t.verdict[1])}</span>` +
+    `${v == null || !t.url ? "" : `<a class="link" href="${e(rehost(t.url))}">Story ${ic("arrow")}</a>`}</div></div>`;
+};
+const figures = (l, key) => {
+  const o = l.filter((t) => t.state === "open"), rec = l.filter((t) => !t.again && (t.nums || {}).n), k = count(rec, (t) => t.nums.n);
+  const f = (h, v, s, show) => { const tag = show ? "a" : "div"; return `<${tag}${show ? ` href="${page(key, show)}" data-go="${e(key)}" data-show="${show}"` : ""}><span>${h}</span><b class="${tone(v)}">${v == null ? "₹0" : e(inr(v))}</b><i>${s}</i></${tag}>`; };
+  return `<div class="figs">${f("Open now", sum(o, (t) => t.inr), n(o.length, "trade"), o.length && "open")}${f("Closed today", sum(l, (t) => (t.today || {}).inr), n(count(l, (t) => (t.today || {}).n), "trade"), l.some((t) => (t.today || {}).n) && "closed")}` +
+    `${f("Paper so far", sum(rec, (t) => t.nums.net), k ? `${n(k, "trade")}, ${count(rec, (t) => t.nums.won)} won` : "no trade yet")}</div>`;
+};
+// All · 5 open · 2 closed today · 8 waiting: what the list below shows
+const chips = (key, l) => `<div class="seg filter" role="group" aria-label="Show">${[["", "All", own(l).length], ...counts(l).concat(st.show && !counts(l).some(([k]) => k === st.show) ? SHOW.filter(([k]) => k === st.show).map(([k, w]) => [k, w, 0]) : [])]
+  .map(([k, w, c]) => `<a href="${page(key, k)}" data-go="${e(key)}" data-show="${k}" class="${st.show === k ? "on" : ""}"${st.show === k ? ' aria-current="true"' : ""}>${k ? `${c} ${w}` : `${w} ${c}`}</a>`).join("")}</div>`;
+const only = (l) => l.filter((SHOW.find(([k]) => k === st.show) || SHOW[0])[2]);
+const picker = (ms, label) => `<div class="pick"><button type="button" class="ttl" data-menu="1" aria-haspopup="true" aria-expanded="${st.menu}"><h1 class="voice">${e(label)}</h1>${ic("chev")}</button>` +
+  (st.menu ? `<div class="menu"><button type="button" data-go="all" class="${st.key === "all" ? "on" : ""}"><b>All markets</b><span>${count(ms, (m) => own(m.running).length)} running</span></button>` +
+    exchanges().map((x) => `<div class="mh">${x}</div>${ms.filter((m) => m.x === x).map((m) => `<button type="button" data-go="${e(m.key)}" class="${st.key === m.key ? "on" : ""}"><b>${e(m.name)}</b><span>${m.running.length ? `${own(m.running).length} running` : "none yet"}</span></button>`).join("")}`).join("") + "</div>" : "") + "</div>";
+const back = `<a class="link back" href="markets" data-go="">${ic("chev")} Markets</a>`;
+
+function one(ms, m) {
+  const l = m.running, rank = { open: 0, ready: 1, over: 2 };
+  const act = l.filter((t) => t.state !== "waiting").sort((a, b) => rank[a.state] - rank[b.state]), wait = l.filter((t) => t.state === "waiting"), k = own(l).length;
+  const some = st.show ? only(l) : [];
+  const run = st.show ? `<section class="part">${some.map(row(m)).join("") || `<div class="empty">Nothing here now.</div>`}</section>` : l.length ? `<section class="part"><div class="eyebrow">Running now<span class="line"></span><span class="plain">${n(k, "strategy", "strategies")}${l.every((t) => !t.stage || t.stage === "paper") ? " on paper" : ""}</span></div>${cut("act", act, OPEN_MAX, row(m), "")}${cut("wait", wait, WAIT_MAX, row(m), "waiting")}</section>`
+    : `<section class="part"><div class="empty">No strategy runs on ${e(m.title)} yet.</div></section>`;
+  const tr = (t) => `<a class="trow" href="${e(journal(t.path))}"><b>${e(t.name)}${t.version_number ? `, version ${t.version_number}` : ""}</b>${t.unit === "inr" ? money(t.net) : `<b class="m ${t.net > 0 ? "go" : t.net < 0 ? "stop" : ""}">${t.net < 0 ? "−" : "+"}${Math.abs(t.net).toFixed(1)}R</b>`}` +
+    `<span>${n(t.trades, "trade")} in its test${t.fall ? `, worst fall ₹${Math.round(t.fall).toLocaleString("en-IN")}` : ""}</span></a>`;
+  const tested = m.tested.length ? `<section class="part"><button type="button" class="eyebrow fold" data-all="tested" aria-expanded="${!!st.all.tested}">${ic("chev")}Tested, not running<span class="line"></span><span class="plain">${m.tested.length}</span></button>${st.all.tested ? cut("t2", m.tested, TEST_MAX, tr, "tested") : ""}</section>` : "";
+  const go = `<section class="part"><div class="eyebrow">${e(m.title)}<span class="line"></span></div>${m.port ? line(at(m.port, "/?mode=live"), "Live chart", "coach, analysis, story") : ""}` +
+    `${line(journal("/admin/strategy-builder"), "Build a new strategy", "in the builder")}${line(`alerts?market=${encodeURIComponent(m.key)}`, "Alerts", `everything on ${m.title}`)}</section>`;
+  const up = (m.change_pct || 0) >= 0;
+  return back + picker(ms, `${m.title} strategies`) + `<p class="quote"><span data-p="${e(m.key)}">${num(m.price, m.dp)}</span> <span class="${up ? "go" : "stop"}" data-c="${e(m.key)}">${chg(m.change_pct)}</span> ${e(m.word || D.hours[m.x].say)}</p>` + figures(l, m.key) + (l.length ? chips(m.key, l) : "") + `<div class="cols"><div>${run}</div><div>${tested}${go}</div></div>`;
+}
+
+function every(ms) {
+  const r = (m) => {
+    const o = opened(m), l = own(m.running).filter((t) => (t.nums || {}).n), k = count(l, (t) => t.nums.n), net = sum(l, (t) => t.nums.net);
+    const words = m.running.length ? `${own(m.running).length} running${o.length ? `, ${o.length} open` : ""}${k ? ` · paper so far ${n(k, "trade")}${net == null ? "" : `, ${inr(net)}`}` : ""}` : m.tested.length ? `${m.tested.length} tested, none running` : "No strategy here yet";
+    return `<a class="trow" href="${page(m.key)}" data-go="${e(m.key)}"><b>${e(m.name)}</b>${money(sum(o, (t) => t.inr))}<span>${e(words)}</span></a>`;
+  };
+  const all = ms.flatMap((m) => m.running), top = back + picker(ms, "All strategies") + figures(all, "all") + (all.length ? chips("all", all) : "");
+  if (st.show) return top + (ms.map((m) => [m, only(m.running)]).filter(([, l]) => l.length).map(([m, l]) => `<section class="part"><div class="eyebrow">${e(m.title)}<span class="line"></span></div>${l.map(row(m)).join("")}</section>`).join("") || '<section class="part"><div class="empty">Nothing here now.</div></section>');
+  return top + exchanges().map((x) => `<section class="part"><div class="eyebrow">${x}<span class="line"></span></div>${ms.filter((m) => m.x === x).map(r).join("")}</section>`).join("") +
+    `<section class="part">${line(at(gold(), "/strategies?grid=1"), "Backtest, paper and real by date", "the older table")}</section>`;
+}
+
+function render(top) {
+  if (!D) return;
+  const ms = D.markets, m = ms.find((x) => x.key === st.key), html = `<div class="mp">${st.key == null ? markets(ms) : m ? one(ms, m) : every(ms)}</div>`;
+  if (html !== drawn) { C.innerHTML = drawn = html; ticks(); }
+  document.title = `${st.key == null ? "Markets" : m ? `${m.title} strategies` : "All strategies"} · TradeGenome`;
+  TG.sub(`${TG.hm(D.now_ms)} IST${D.lost ? ", no answer since" : ""}`);
+  if (top) document.querySelectorAll(".tg-scroll").forEach((x) => (x.scrollTop = 0));
+}
+const route = () => { st.key = /\/strategies$/.test(location.pathname) ? new URLSearchParams(location.search).get("market") || "all" : null; const s = new URLSearchParams(location.search).get("show"); st.show = st.key != null && SHOW.some(([k]) => k === s) ? s : ""; st.menu = false; st.all = {}; };
+
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-x],[data-all],[data-go],[data-menu]");
+  if (!b) { if (st.menu) { st.menu = false; render(); } return; }
+  if (b.tagName === "A" && (ev.ctrlKey || ev.metaKey || ev.shiftKey)) return;  // a new tab, as asked
+  ev.preventDefault();
+  const a = b.dataset;
+  if (a.x) st.x = a.x; else if (a.all) st.all[a.all] = !st.all[a.all]; else if (a.menu) st.menu = !st.menu;
+  else { history.pushState(null, "", a.go ? page(a.go, a.show) : "markets"); route(); return render(true); }
+  render();
+});
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && st.menu) { st.menu = false; render(); } });
+addEventListener("popstate", () => { route(); render(true); });
+
+async function load() {
+  try {
+    const r = await fetch("/api/desk", { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    D = await r.json();
+    if (!D.fresh) setTimeout(load, 2000);  // the newer answer is being worked out now
+  } catch { if (D) D.lost = true; else C.innerHTML = '<div class="empty">No answer from Sentinel yet. Trying again.</div>'; }
+  render();
+}
+
+// the last real trade of the charts' markets, while the page is open (display only)
+let T = {}, tickBusy = false;
+function ticks() {
+  Object.entries(T.markets || {}).forEach(([k, t]) => {
+    const m = D && D.markets.find((x) => x.key === k);
+    if (!m || t.price == null || !t.connected || T.now - t.heard > TICK_GONE_MS || !D.hours[m.x].open) return;
+    document.querySelectorAll(`[data-p="${k}"]`).forEach((x) => (x.textContent = num(t.price, m.dp)));
+    if (m.base) document.querySelectorAll(`[data-c="${k}"]`).forEach((x) => { const c = (t.price / m.base - 1) * 100; x.textContent = chg(c); x.className = c >= 0 ? "go" : "stop"; });
+  });
+}
+async function tickPoll() {
+  if (tickBusy || document.hidden || !D) return;
+  tickBusy = true;
+  try { T = await (await fetch("/api/ticks", { cache: "no-store", signal: AbortSignal.timeout(4000) })).json(); ticks(); } catch { /* the page's own refresh says so */ }
+  tickBusy = false;
+}
+route();
+load();
+setInterval(() => { if (!document.hidden) load(); }, EVERY_MS);
+setInterval(tickPoll, TICK_MS);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+</script>
+</body>
+</html>

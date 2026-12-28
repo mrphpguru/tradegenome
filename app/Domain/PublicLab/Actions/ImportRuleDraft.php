@@ -29,6 +29,7 @@ final class ImportRuleDraft
      */
     private function mend(array $ir): array
     {
+        $ir = $this->doctor->defaults($ir);
         $done = [];
         for ($n = 0; $n < 4; $n++) {
             $fix = collect($this->doctor->diagnose($ir, $this->validator->validate($ir)))

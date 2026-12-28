@@ -57,3 +57,23 @@ def open_price(period: str, f: dict, market: str, tz: str, at: int) -> dict | No
             return {"name": marks.name(f"open:{period}"), "high": o, "low": o, "mid": o, "range": 0.0,
                     "start_ms": None, "from_ms": t + (k + 1) * MIN}
     return None
+
+
+def opening_gap(period: str, f: dict, market: str, tz: str, at: int) -> dict | None:
+    """gap-1 (owner 28 Dec 2026, the 5 videos: "New Day / New Week Opening Gap", NDOG / NWOG; on NSE the overnight gap):
+    the band between the last close BEFORE the trading day (day) or the week (week) opened and its first traded open. The
+    open is open_price's (same trading day, same first traded minute); the close is the last traded minute before that open,
+    at most 4 days back (a weekend, a holiday). high / low = the band's edges; one price when nothing gapped. Known once
+    the open's first minute has closed."""
+    o = open_price(period, f, market, tz, at)
+    if o is None:
+        return None
+    t_open = o["from_ms"] - MIN
+    prev = next(((t, c) for k in range(1, 4 * 1440 + 1) if (c := f.get((t := t_open - k * MIN))) is not None), None)
+    if prev is None:
+        return None
+    close = float(prev[1][3])
+    hi, lo = max(close, o["high"]), min(close, o["high"])
+    from bots.tradegenome_sentinel import marks
+    return {"name": marks.name(f"gap:{period}"), "high": hi, "low": lo, "mid": (hi + lo) / 2, "range": hi - lo,
+            "start_ms": prev[0] + MIN, "from_ms": o["from_ms"], "close": close, "open": o["high"]}

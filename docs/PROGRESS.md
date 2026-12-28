@@ -126,6 +126,7 @@ FCR break, EMA5 near, EMA 5/9 hammer, EMA20 reclaim 5M, Trend Rider, gold up-mov
 - 26 Dec: drafts list, archive and delete, details page, each leg on its own, margin library, waiting screen, versions side by side, **Find a better version**.
 - 27 Dec: a combination that failed the hidden exam can no longer win a later search. **Agreed: Sentinel handles every live trade on NSE, MCX and crypto** (doc 114). **Docs compulsory** (R20), every mockup listed and linked, status pages brought up to date. **Kotak orders and trades with several legs built, switched off** (doc 115).
 - 28 Dec: **trades held for days or weeks** (option legs to near expiry, any market): backtest, Find a better version (a trade begun on every day, averaged, open losses counted) and paper; every leg says strike, entry, exit, money and distance. Natural gas mini version 5 is the first found by the search. The Kotak test order passed.
+- 28 Dec: **Sentinel shows every strategy in one place**: Today, Markets (NSE, MCX, Crypto) and one Strategies page per market read one list, builder rules and older strategies alike (doc 83 §3).
 
 ---
 

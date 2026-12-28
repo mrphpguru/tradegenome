@@ -55,7 +55,7 @@ class MarkCatalog
         return match ($id) {
             'session' => ($w = SessionCatalog::namedWindow($arg)) !== null && in_array(SessionCatalog::setOf($market), $w['sets'], true),
             'lvl' => ($l = LevelRegistry::parse((string) $item)) !== null && $l[2] === null && LevelRegistry::valid((string) $item, $market, ['high', 'low']),
-            'open' => in_array($arg, self::entry('open')['param']['values'], true),
+            'open', 'gap' => in_array($arg, self::entry($id)['param']['values'], true),
             'round' => is_numeric($arg) && (float) $arg > 0,
             default => false,
         };
@@ -73,7 +73,7 @@ class MarkCatalog
         return match ($id) {
             'session' => SessionCatalog::namedWindow($arg)['name'] ?? $arg,
             'lvl' => preg_replace('/^the /', '', LevelRegistry::words($item)),
-            'open' => self::entry('open')['param']['words'][$arg] ?? $item,
+            'open', 'gap' => self::entry($id)['param']['words'][$arg] ?? $item,
             'round' => 'round numbers (every '.self::num($arg).')',
             default => $item,
         };
@@ -110,13 +110,16 @@ class MarkCatalog
         foreach (self::entry('open')['param']['values'] as $v) {
             $open['open:'.$v] = self::entry('open')['param']['words'][$v];
         }
+        foreach (self::entry('gap')['param']['values'] as $v) {  // gap-1 (28 Dec 2026): NDOG / NWOG, the overnight gap
+            $open['gap:'.$v] = self::entry('gap')['param']['words'][$v];
+        }
         $suggest = self::entry('round')['param']['suggest'];
         foreach ($suggest[strtolower((string) $market)] ?? $suggest['default'] as $s) {
             $round['round:'.self::num((string) $s)] = 'every '.self::num((string) $s);
         }
 
         return ["Today's sessions (ready once the session has ended)" => $today, 'Earlier levels' => $earlier,
-            'Open lines' => $open, 'Round numbers' => $round];
+            'Open lines and opening gaps' => $open, 'Round numbers' => $round];
     }
 
     /**

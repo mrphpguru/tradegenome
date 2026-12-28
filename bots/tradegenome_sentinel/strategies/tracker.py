@@ -17,9 +17,12 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 import sys
 import threading
 import time
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -67,7 +70,33 @@ def _stage_rows() -> list[dict] | None:
         return None
 
 
+_reading: ContextVar[list | None] = ContextVar("the builder's rules, read once for the answer being made", default=None)
+
+
+@contextmanager
+def one_reading():
+    """Inside it the builder's files are read once. The list of strategies looked every rule up four times, each look reading every
+    export again: seconds on the T40 with 40 versions (28 Dec 2026)."""
+    if _reading.get() is not None:
+        yield
+        return
+    token = _reading.set([])
+    try:
+        yield
+    finally:
+        _reading.reset(token)
+
+
 def ir_strategies() -> list[dict]:
+    kept = _reading.get()
+    if kept is None:
+        return _read_ir_strategies()
+    if not kept:
+        kept.append(_read_ir_strategies())
+    return kept[0]
+
+
+def _read_ir_strategies() -> list[dict]:
     """Approved block-rule versions (Laravel's export, strategies/ir_eval.py) as strategies of the Strategies page:
     status "paper" while they are on paper, "paused" with a record but no longer running, else "tested" / "testing". A key in
     registry.json keeps that entry. A version on paper is always listed, also when a newer one of the same rule was made since."""
@@ -1489,7 +1518,8 @@ def _refresh(key: tuple, *args) -> None:
 def detail_cached(sid: str, market: str, live_dir: Path | None, live_all: dict | None, journal=None, period=None) -> dict:
     """detail() through the cache: fresh → kept answer; stale → kept answer + a refresh in the background; none → now.
     period (periods.Period): the answer plus "period", that window cut from the same rows."""
-    out = _detail_cached(sid, market, live_dir, live_all, journal)
+    with one_reading():
+        out = _detail_cached(sid, market, live_dir, live_all, journal)
     ir = str((out.get("strategy") or {}).get("engine")).startswith("ir:")
     own = out.pop("_raw", None) if ir else None  # a builder rule: worked out here from its own files
     if period is None:
@@ -1542,6 +1572,32 @@ def _from_job(sid: str, market: str) -> dict:
     with _lock:
         _files[(sid, market)] = (mt, out)
     return out
+
+
+_heads: dict = {}  # (sid, market) → (mtime_ns, the few numbers)
+
+
+def headline(sid: str, market: str) -> dict | None:
+    """The few numbers the Strategies page of a market shows: paper since it went live beside its backtest, in the strategy's own money.
+    Read from the job's answer once per change; the answer itself is not kept (it holds every trade). None: not written yet."""
+    import pickle  # noqa: PLC0415 - written only by our own job, never from outside
+    p = stats_path(sid, market)
+    try:
+        mt = p.stat().st_mtime_ns
+    except FileNotFoundError:
+        return None
+    hit = _heads.get((sid, market))
+    if hit is None or hit[0] != mt:
+        out = pickle.loads(p.read_bytes())["out"]
+        paper, base = out.get("paper") or {}, (out.get("baseline") or {}).get("stats") or {}
+        s = paper.get("since_live") or paper.get("stats") or {}
+        weak = next((c for c in (out.get("health") or {}).get("checks") or [] if c["key"] == "last_20" and c["level"] in ("watch", "alert")), None)
+        won = weak and re.search(r"won ([\d.]+) %", weak["text"])
+        hit = _heads[(sid, market)] = (mt, {
+            "since_ms": paper.get("since_ms"), "n": s.get("trades") or 0, "won": s.get("wins") or 0, "net": s.get("net_usd"), "fall": s.get("worst_dd_usd"),
+            "last20": round(float(won.group(1)) * ROLL / 100) if won else None,
+            "test": {"n": base["trades"], "won": base.get("win_pct"), "avg": base["net_usd"] / base["trades"], "fall": base.get("worst_dd_usd")} if base.get("trades") and base.get("net_usd") is not None else None})
+    return hit[1]
 
 
 def _raw_from_job(sid: str, market: str):
@@ -1607,6 +1663,11 @@ def warm(markets_live: dict, journal=None) -> None:
 
 
 def overview(now: datetime, markets_live: dict, journal=None, period=None) -> dict:
+    with one_reading():
+        return _overview(now, markets_live, journal, period)
+
+
+def _overview(now: datetime, markets_live: dict, journal, period) -> dict:
     """Every strategy × market: status, health and the three headline numbers. markets_live: key → (live_dir, the
     market's alert settings with each engine's under its key)."""
     reg = registry()

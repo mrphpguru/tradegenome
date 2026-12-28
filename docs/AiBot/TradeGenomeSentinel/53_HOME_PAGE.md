@@ -11,6 +11,10 @@ viewers' status, never places an order and never changes a live process.
 
 ## What is on it
 
+**Since 28 Dec 2026 (mockup 136, doc 83 §3)** this list is split: Markets (`/markets`, `home/desk.py`), the Strategies page of one market
+(`/strategies?market=`), Alerts (`/alerts`), and Experiments and docs (`/research`, with the search). The strategy cards no longer ask the gold
+chart. The list below is the page as it was built.
+
 - **Status line:** feeds, MySQL, alerts and account sync, with the problem in plain words if one exists.
 - **Markets:** a card per market in `alerts/store.py MARKETS` (price, move since 05:30 IST, last three hours) with links to
   its live chart, replay, strategies, trades and alerts. A new market appears by itself.

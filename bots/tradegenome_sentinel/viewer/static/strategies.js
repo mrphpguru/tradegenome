@@ -73,7 +73,7 @@ const wday = (iso) => new Date(iso + "T12:00:00Z").toUTCString().slice(0, 11);
 async function list() {
   const d = await get(withPer("/api/strategies"));
   document.title = "Sentinel · Strategies";
-  // ?only=<market> (Today's "All n on the Strategies page"): that market's strategies alone
+  // ?grid=1: the table by date range; without it the address leads to the one Strategies page on the home server (mockup 136)
   const only = d.markets.find((m) => m.key === q.get("only")), mk = only ? [only] : d.markets;
   if (only) {
     d.cards = d.cards.filter((c) => c.market.key === only.key);
@@ -98,7 +98,7 @@ async function list() {
     return `<tr><td><a href="${withPer(`strategies?id=${encodeURIComponent(s.id)}&market=${home}`)}"><b>${esc(s.name)}</b></a> <span class="pill">${esc(ver(s))}</span> <small class="mute">${esc(s.timeframe)}</small>` +
       `<div class="tag" style="margin-top:6px">${esc(s.idea)}</div></td>${cells}</tr>`;
   }).join("");
-  $app.innerHTML = periodBar((d.cards.find((c) => c.period) || { period: {} }).period.day_end) + periodSummary(d) + `<div class="card"><h2>Strategies tracked in Sentinel${only ? `: ${esc(only.label)} <small><a href="${withPer("strategies")}">show every market</a></small>` : ""}</h2><table class="matrix">${head}${rows}</table>` +
+  $app.innerHTML = periodBar((d.cards.find((c) => c.period) || { period: {} }).period.day_end) + periodSummary(d) + `<div class="card"><h2>Strategies tracked in Sentinel${only ? `: ${esc(only.label)} <small><a href="${withPer("strategies?grid=1")}">show every market</a></small>` : ""}</h2><table class="matrix">${head}${rows}</table>` +
     `<p class="mute"><small>New strategies are added to <code>bots/tradegenome_sentinel/strategies/registry.json</code> when they get a live engine; ideas and backtests live in the strategy library.</small></p></div>` +
     `<div class="card"><h2>How a strategy is tracked</h2><div class="tracks">` +
     `<div><b>1 · Backtest</b> <span class="mute">(expected)</span><br><small class="mute">The live engine's own code run over the stored history: win %, average points, stop size, trades a week, worst drawdown and losing run.</small></div>` +
@@ -155,8 +155,9 @@ function tradeLink(engine, x, market) {
 }
 
 function headerLine(s, d) {
+  const market = q.get("market") || "xau";
   const info = "backtest vs live paper vs your real trades · research only, never an order" + (d.computed_ms ? ` · updated ${dt(d.computed_ms).slice(6)} IST` : "");
-  return `<div class="sh"><a href="strategies" class="back">‹ Strategies</a><h2>${esc(family(s.name))}</h2>` +
+  return `<div class="sh"><a href="${AppLinks.home(`/strategies?market=${encodeURIComponent(market)}`)}" class="back">‹ Strategies</a><h2>${esc(family(s.name))}</h2>` +
     `<span class="pill">${esc(ver(s))}</span>${pill(d.market_status.status)}` +
     `${d.market_status.since ? `<span class="mute since">since ${esc(d.market_status.since)}</span>` : ""}` +
     `<button type="button" class="info" title="${esc(info)}" aria-label="${esc(info)}">i</button></div>`;
@@ -204,9 +205,9 @@ function nowLegs(n) {
     `<div class="pnl"><span>P&amp;L now <small class="mute">before charges</small></span><b>${m0(n.pnl_inr)}</b><small class="mute">${pts(n.pnl_pts)} pts × ${lot}</small></div>`;
 }
 
-async function positionCard(p, engine, market) {
+async function positionCard(p, engine, market, quick) {  // quick: the stored prices, without asking for a live one
   const open = p ? p.setups.filter((x) => x.status === "open" && !x.skipped) : [];
-  if (engine === "rsi5232" && open.length && open[0].key) {
+  if (!quick && engine === "rsi5232" && open.length && open[0].key) {
     const n = await optionsNow(open[0]);
     if (n) {
       return `<div class="card"><h2>Position now</h2><div class="ph"><b>${esc(open[0].side.toUpperCase())}</b> since ${dt(open[0].entry_ms)} IST ${tradeLink(engine, open[0], market)}</div>${nowLegs(n)}</div>`;
@@ -442,8 +443,8 @@ async function detail(id, market) {
   document.title = `Sentinel · ${s.name} · ${d.market.label}`;
   const sub = document.getElementById("sub");
   if (sub) sub.hidden = true;  // its words live in the (i) of the header line
-  const reg = await get("/api/strategies");
-  let html = headerLine(s, d) + selectors(s, d, reg, id, market);
+  // the list of every strategy and the live position take seconds on a busy chart: the page is drawn without them, they fill their places
+  let html = headerLine(s, d) + `<div id="sel">${selectors(s, d, { markets: [d.market] }, id, market)}</div>`;
   if (d.settings && !d.settings.ok) {
     html += `<div class="warn"><b>The live engine is not running version ${esc(s.version)}.</b> Its signals and Telegram messages follow other settings, so they are not this strategy. ` +
       `Differences: ${d.settings.diffs.map(esc).join(" · ")}. Switch on the chart page (Alerts → EMA5 → “Use rule ${esc(s.version)}”).</div>`;
@@ -458,8 +459,8 @@ async function detail(id, market) {
       `Next steps: backtest it on this market's history, then add a baseline and switch the live engine on.</p></div>`;
   }
   // the first screen: the real things
-  html += healthLine(h) + researchLine(d.market_status, d.market) + gradeCard(d, h) + `<div class="top">` + (await positionCard(p, s.engine, market)) + numbersCard(b, p, real) +
-    (await versionsCard(s, market, reg)) + latestCard(p, d, s.engine, market) + `</div>`;
+  html += healthLine(h) + researchLine(d.market_status, d.market) + gradeCard(d, h) + `<div class="top">` + `<div id="position">${await positionCard(p, s.engine, market, true)}</div>` + numbersCard(b, p, real) +
+    `<div id="versions"></div>` + latestCard(p, d, s.engine, market) + `</div>`;
   if (P) html += fold(`${P.label}`, "the period in detail", periodCard(P, b), true);
   // everything else, folded (closed by default; one tap opens)
   html += `<div class="folds">` +
@@ -476,6 +477,13 @@ async function detail(id, market) {
     `Paper: recorded live candles from ${p && p.first_ms ? day(p.first_ms) : "—"}, only trades entering after the backtest data ends. Fees ${esc(UNITS.fee)} per fill, ${esc(UNITS.size)}, both levels in one minute = the stop.</small></p>`;
   $app.innerHTML = html;
   loadJournal(s.id, market);
+  const fill = (el, html) => { const x = document.getElementById(el); if (x && !x.querySelector("details[open]")) x.innerHTML = html; };
+  if (s.engine === "rsi5232" && p) positionCard(p, s.engine, market).then((x) => fill("position", x)).catch(() => {});
+  get("/api/strategies").then(async (reg) => {
+    fill("sel", selectors(s, d, reg, id, market));
+    wirePeriodBar();
+    fill("versions", await versionsCard(s, market, reg));
+  }).catch(() => {});
   wirePeriodBar();
   $app.querySelectorAll("[data-filter]").forEach((el) => (el.onchange = () => filterTrades()));
   filterTrades();
@@ -886,7 +894,11 @@ function filterTrades() {
 (async () => {
   try {
     if (q.get("id")) await detail(q.get("id"), q.get("market") || "xau");
-    else await list();
+    else if (q.get("grid")) await list();
+    else {
+      const own = APP_MAP.services.find((x) => x.market && location.pathname.startsWith(x.path));
+      location.replace(AppLinks.home(`/strategies?market=${encodeURIComponent(q.get("only") || (own ? own.id : "all"))}`));
+    }
   } catch (e) {
     $app.innerHTML = `<div class="warn">${esc(e.message)}</div>`;
   }

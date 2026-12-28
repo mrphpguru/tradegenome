@@ -130,7 +130,7 @@ def test_sentinel_never_runs_or_serves_an_experiment():
     (FCR Break's daily paper record and page server were removed, owner 18 Nov 2026)."""
     root = Path(__file__).resolve().parents[1]
     files = ["ops/linux/run_archive.sh", "ops/linux/install.sh",
-             "ops/linux/sentinel_job.py", "home/static/index.html"]
+             "ops/linux/sentinel_job.py", "home/static/markets.html"]
     for rel in files:
         text = (root / rel).read_text(encoding="utf-8")
         for bad in ("../tg-", "..\\tg-", "tg-fcr", "forward_daily.py", "fcr-pages", "FCR paper test"):

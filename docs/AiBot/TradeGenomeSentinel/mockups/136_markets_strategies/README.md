@@ -1,6 +1,6 @@
 # Mockup 136: Markets with MCX, and the Strategies page of one market
 
-WAITS for the owner's yes (28 Dec 2026). The drawing he sees (private, it holds prices): https://claude.ai/artifact/4256wUqrvh9kmcFMiVCmau
+BUILT 28 Dec 2026 ("Build it as shown", 17:54 IST): `home/static/markets.html`, `home/desk.py`, `home/prices.py`. The drawing he sees (private, it holds prices): https://claude.ai/artifact/4256wUqrvh9kmcFMiVCmau
 
 Owner, 28 Dec 17:34 IST: "suppose I click nifty from market … and click on strategy under nifty / Then the page is correct / Check share your thoughts".
 17:37 IST: "Yah we need to and i market page must include MCX too / As it is our new market".
@@ -17,7 +17,7 @@ Running now: open first, then finished today, then waiting (8 and 5 at most, the
 paper record, its test, and one verdict in plain words; under 10 trades "Too early to judge". Tap = the strategy's own page; Story =
 the trade. Tested, not running: folded. "All strategies" = one line a market.
 
-**For the build** (extend, no second list): rows from `coach/trades.py` as Today; records from the numbers the tracker job already
+**As planned before the build** (extend, no second list): rows from `coach/trades.py` as Today; records from the numbers the tracker job already
 writes, never worked out in the request (`/api/strategies` took 3.6 s, the page 19 s on 28 Dec); the page moves to the home server, the
 old address of each chart leads to it. MCX prices from `options/series.py` in the home server's background refresh (0.01 s a market).
 The previous close comes from the SAME contract (across a roll `front_minutes` gives the old contract's), and NIFTY minutes are cut to market hours.

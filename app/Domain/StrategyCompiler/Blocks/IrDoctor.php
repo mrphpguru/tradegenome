@@ -29,6 +29,41 @@ class IrDoctor
      * @param  list<string>  $errors  IrValidator's messages for this rule
      * @return list<array{text: string, field: ?string, fix: ?array}>
      */
+    /**
+     * An AI draft's settings it never mentioned (28 Dec 2026, draft 83: an order block zone without "touches", a setting
+     * only support / resistance zones use): every required setting the vocabulary gives a default for is filled with it,
+     * in the steps, the only-if boxes and the trade parts. A person's builder asks instead (its own empty-setting path).
+     */
+    public function defaults(array $ir): array
+    {
+        $fill = function (array $b): array {
+            $def = $this->vocabulary->block((string) ($b['block'] ?? ''));
+            if ($def === null) {
+                return $b;
+            }
+            foreach ($def['params'] ?? [] as $p => $s) {
+                if (($s['required'] ?? false) && array_key_exists('default', $s) && ! array_key_exists($p, $b['params'] ?? [])) {
+                    $b['params'][$p] = $s['default'];
+                }
+            }
+
+            return $b;
+        };
+        foreach (['setup'] as $part) {
+            $ir[$part] = array_map(fn ($b) => is_array($b) ? $fill($b) : $b, $ir[$part] ?? []);
+        }
+        foreach ($ir['ways'] ?? [] as $k => $w) {
+            $ir['ways'][$k]['all'] = array_map(fn ($b) => is_array($b) ? $fill($b) : $b, $w['all'] ?? []);
+        }
+        foreach (['entry', 'stop', 'target'] as $part) {
+            if (is_array($ir[$part] ?? null)) {
+                $ir[$part] = $fill($ir[$part]);
+            }
+        }
+
+        return $ir;
+    }
+
     public function diagnose(array $ir, array $errors): array
     {
         $out = [];

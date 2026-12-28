@@ -1091,6 +1091,16 @@ class StrategyBuilderTest extends TestCase
             ['id' => 's', 'block' => 'sweep', 'window' => ['from' => '19:00', 'to' => '23:00'], 'params' => ['tf' => '1m', 'level' => 'b']]];
         $near['target'] = ['block' => 'target', 'params' => ['kind' => 'level', 'level' => 'b.near']];
         $by = array_column(app(\App\Domain\PublicLab\Actions\BuildReadingSet::class)($near, [], [], 'The saved rule'), null, 'label');
+
+        // 28 Dec 2026 (draft 83): the AI left out a setting the zone kind never uses; its default fills it, the reading is tested
+        $ob = RuleBlocksTest::asiaSweep();
+        $ob['setup'] = [['id' => 'z', 'block' => 'zone', 'window' => ['from' => '20:00', 'to' => '23:00'], 'params' => ['tf' => '5m', 'what' => 'bounce', 'zone' => 'order_block']]];
+        $ob['direction_from'] = 'z';
+        $ob['stop'] = ['block' => 'stop', 'params' => ['at' => 'signal_candle', 'offset_pts' => 0]];
+        $ob['target'] = ['block' => 'target', 'params' => ['kind' => 'r', 'r' => 2]];
+        $first = app(\App\Domain\PublicLab\Actions\BuildReadingSet::class)($ob, [], [], 'The saved rule')[0];
+        $this->assertSame([], $first['errors']);
+        $this->assertSame(3, $first['ir']['setup'][0]['params']['touches']);
         $this->assertSame('b.far', $by['Target the far side of the range instead of the near side']['ir']['target']['params']['level'] ?? null);
     }
 

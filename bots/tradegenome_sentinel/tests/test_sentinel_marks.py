@@ -139,3 +139,61 @@ def test_asian_range_then_london_uses_the_next_london_session():
     rule["target"] = {"block": "target", "params": {"kind": "r", "r": 1}}
     rows = ir_eval.past_ir(rule, f, since_ms=a0 - 3_600_000)["setups"]
     assert [r["conf_ms"] for r in rows] == [sweep_t + MIN] and rows[0]["side"] == "short"
+
+
+def test_opening_gaps_of_the_day_and_the_week():
+    """gap-1 (owner 28 Dec 2026, NDOG / NWOG): the band between the last close before the trading day (or week) opened and
+    its first open, in the library for the whole project (builder, level start, charts)."""
+    f = {}
+    fri_close, sun_open = ms(2026, 1, 9, 16, 59), ms(2026, 1, 11, 18)  # last minute Friday, the week opens Sunday 18:00
+    mon_close, mon_open = ms(2026, 1, 12, 16, 59), ms(2026, 1, 12, 18)  # Tuesday's CME day opens Monday 18:00
+    f[fri_close] = (100.0, 100.5, 99.5, 100.0)
+    f[sun_open] = (103.0, 103.5, 102.5, 103.0)
+    f[mon_close] = (110.0, 110.5, 109.5, 108.0)
+    f[mon_open] = (106.5, 107.0, 106.0, 106.5)
+    at = ms(2026, 1, 12, 19)
+    d = clock.opening_gap("day", f, "xau", NY, at)
+    assert (d["low"], d["high"], d["name"], d["from_ms"]) == (106.5, 108.0, "today's opening gap", mon_open + MIN)
+    w = clock.opening_gap("week", f, "xau", NY, at)
+    assert (w["low"], w["high"], w["name"]) == (100.0, 103.0, "this week's opening gap")
+    assert marks.valid("gap:day", "xau") and marks.valid("gap:week", "nifty") and not marks.valid("gap:month", "xau")
+    assert marks.value("gap:day", f, "xau", NY, at)["high"] == 108.0
+    assert clock.opening_gap("day", f, "xau", NY, mon_open) is None  # its first minute has not closed yet
+
+
+def test_range_size_skips_a_too_wide_or_too_small_asian_range():
+    """range-size-1 (owner 28 Dec 2026, videos 12 and 16): "only if the Asian range is not too small and not too wide",
+    measured by the library in ATRs of the range's end; the same rule with a narrower allowance takes no trade."""
+    from bots.tradegenome_sentinel.marks import structure
+    assert structure.range_size(102.0, 99.5, 1.25) == 2.0 and structure.range_size(1, 0, None) is None
+    f, a0 = {}, ms(2026, 1, 13, 19)
+    for k in range(-2 * 1440, 17 * 60):  # two days before for the ATR's warm-up
+        f[a0 + k * MIN] = (100.0, 100.5, 99.5, 100.0)
+    f[a0 + 60 * MIN] = (100.0, 102.0, 99.5, 100.0)
+    sweep_t = ms(2026, 1, 14, 5)
+    f[sweep_t] = (101.0, 102.5, 100.8, 101.0)
+    rule = _sweep_rule(["session:asia"])
+    rule["setup"] = [{"id": "b", "block": "box", "params": {"tf": "1m"}, "window": {"session": "asia"}},
+                     {"id": "s", "block": "sweep", "params": {"tf": "1m", "level": "b"}, "window": {"session": "london"}}]
+    rule["target"] = {"block": "target", "params": {"kind": "r", "r": 1}}
+    ok = {**rule, "ways": [{"side": "any", "all": [{"block": "range_size", "params": {"range": ["session:asia"], "tf": "15m", "period": 14, "min_atr": 0.5, "max_atr": 6}}]}]}
+    tight = {**rule, "ways": [{"side": "any", "all": [{"block": "range_size", "params": {"range": ["session:asia"], "tf": "15m", "period": 14, "min_atr": 0.5, "max_atr": 1}}]}]}
+    assert len(ir_eval.past_ir(ok, f, since_ms=a0 - 3_600_000)["setups"]) == 1
+    assert ir_eval.past_ir(tight, f, since_ms=a0 - 3_600_000)["setups"] == []
+
+
+def test_zones_made_inside_a_session_only():
+    """zone-window-1 (owner 28 Dec 2026, videos 13 and 14): a zone start may use only the order blocks / FVGs made inside a
+    session of the trading day; the library answers from the zone's making candle."""
+    from bots.tradegenome_sentinel.marks import zones
+    t0 = ms(2026, 1, 13, 15, 30)
+    times = [t0 + k * 5 * MIN for k in range(60)]
+    z = {"known": 10}  # made by the candle 16:20–16:25
+    assert zones.formed_within(z, times, 5 * MIN, t0, ms(2026, 1, 13, 20))
+    assert not zones.formed_within(z, times, 5 * MIN, ms(2026, 1, 13, 19), ms(2026, 1, 14, 4))
+    D = ir_eval.Day({}, date(2026, 1, 14), {"tz": NY, "market": "xau", "setup": []})
+    of = {"zones": [{"known": 10}], "times": times}
+    e = {"zone": 0}
+    assert not ir_eval._formed_in(D, {"formed_in": ["session:asia"]}, of, e, 5)  # 16:25 is before Asia (19:00)
+    # the 18:00 candle (index 30) closes 18:05, inside the pre-Tokyo (Globex) range 18:00–19:00 of Wednesday's trading day
+    assert ir_eval._formed_in(D, {"formed_in": ["session:pre_tokyo"]}, {"zones": [{"known": 30}], "times": times}, e, 5)

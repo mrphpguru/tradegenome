@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c0f15">
+<title>Experiments and docs · TradeGenome</title>
+<!-- theme: home/static/tgtheme.js, put inline by the server -->
+<link rel="icon" href="app-icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap">
+<link rel="stylesheet" href="tg.css">
+<style>
+  /* Experiments and docs (doc 83): research only, in the app design. */
+  section[data-sec] { margin: 0 0 34px; } .sechead { margin-bottom: 4px; }
+  .sechead h2 { margin: 0; font-size: 17px; font-weight: 600; } .sechead p { margin: 2px 0 10px; color: var(--ink-3); font-size: 13px; }
+  .grid { display: grid; gap: 0; } .g4 { grid-template-columns: 1fr; } .g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; }
+  .more { border: 0; background: none; color: var(--accent); cursor: pointer; font-weight: 500; padding: 8px 0; }
+  .card.exp { display: block; padding: 16px 0; border-top: 1px solid var(--rule); }
+  .exp h3 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
+  .exp .blurb { color: var(--ink-2); font-size: 13px; margin: 4px 0 0; }
+  .exp .meta { color: var(--ink-3); font-size: 12px; margin-bottom: 6px; } .links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chip { display: inline-flex; align-items: center; border: 1px solid var(--rule-2); border-radius: 999px; padding: 3px 11px; font-size: 13px; color: var(--ink-2); }
+  .chip:hover { border-color: var(--accent); color: var(--ink); } .chip.paper { border-color: var(--go); color: var(--go); } .chip.doc { border-style: dashed; }
+  .doclist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; }
+  .doc { display: block; padding: 10px 0; border-top: 1px solid var(--rule); } .doc b { display: block; font-weight: 500; overflow-wrap: anywhere; } .doc span { color: var(--ink-3); font-size: 12.5px; overflow-wrap: anywhere; }
+  .doc:hover b { color: var(--accent); }
+  details.all summary { cursor: pointer; color: var(--accent); font-weight: 500; padding: 12px 0; }
+  .phone { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 14px 0; border-top: 1px solid var(--rule); }
+  .phone code { display: block; font: 13px var(--num); color: var(--ink-2); } .phone button { border: 1px solid var(--rule-2); background: var(--s1); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  .none, .skel { color: var(--ink-3); padding: 12px 0; }
+  .search svg { width: 15px; height: 15px; flex: none; }
+  .search { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--rule-2); border-radius: 9px; padding: 5px 10px; color: var(--ink-3); background: var(--s1); }
+  .search input { border: 0; background: none; outline: none; width: 220px; color: var(--ink); } .search:focus-within { border-color: var(--accent); }
+  .clock { font: 12.5px var(--num); color: var(--ink-3); margin-right: 10px; }
+  @media (max-width: 760px) {
+    .g2, .doclist { grid-template-columns: minmax(0, 1fr); }
+    .search input { width: 100%; } .tg-top #tg-right { flex-basis: 100%; order: 9; } .search { width: 100%; } .clock { display: none; }
+  }
+</style>
+</head>
+<body>
+<template id="page">
+  <p><a class="link" href="markets">‹ Markets</a></p>
+  <section id="experiments" data-sec>
+    <div class="eyebrow">Experiments<span class="line"></span><span class="plain">research only, newest first</span></div>
+    <div class="grid g2" id="ex"><div class="skel">Loading…</div></div>
+  </section>
+  <section id="docs" data-sec>
+    <div class="eyebrow">Docs<span class="line"></span></div>
+    <div class="doclist"><a class="chip doc" href="design" data-search="Design system gallery">🎨 Design system · the gallery</a></div>
+    <div class="doclist" id="dk"></div>
+    <details class="all" id="dallw"><summary id="dalls">All docs</summary><div class="doclist" id="da"></div></details>
+  </section>
+  <section id="phonebox" hidden>
+    <div class="phone"><div><b>Open this page on your phone</b><code id="phoneurl"></code></div><button type="button" id="copy">Copy link</button></div>
+  </section>
+  <div class="none" id="nofind" hidden>Nothing matches that search.</div>
+</template>
+<script src="tgshell.js"></script>
+<script>
+TG.shell({ active: "markets", title: "Experiments and docs", right: '<span class="clock"><span id="clock">--:--</span> IST</span><label class="search">' + TG.ic("search") +
+  '<input id="q" type="search" placeholder="Find an experiment or doc" aria-label="Find an experiment or doc"></label>' })
+  .innerHTML = document.getElementById("page").innerHTML;
+</script>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const isLocal = ["127.0.0.1", "localhost"].includes(location.hostname);
+const IST = { timeZone: "Asia/Kolkata" };
+const SHOW = 6;
+function renderExperiments(rows) {
+  $("ex").innerHTML = rows.map((e) => {
+    const base = `x/${encodeURIComponent(e.id)}/`;
+    const pages = [...e.pages].sort((a, b) => (b.path.endsWith("forward.html") - a.path.endsWith("forward.html")) || (b.paper - a.paper));
+    const pageLinks = pages.map((p, i) => `<a class="chip ${p.path.endsWith("forward.html") ? "paper" : ""}" ${i >= SHOW ? 'data-extra hidden' : ""} href="${base}${p.path}" data-search="${esc(p.title)}">${esc(p.title)}</a>`).join("");
+    const docLinks = e.docs.map((p) => `<a class="chip doc" href="${base}${p.path}" data-search="${esc(p.title)}">${esc(p.title)}</a>`).join("");
+    const extra = pages.length - SHOW;
+    const date = new Date(e.updated * 1000).toLocaleDateString("en-GB", { ...IST, day: "2-digit", month: "2-digit", year: "numeric" }).replaceAll("/", "-");
+    return `<article class="card exp" data-search="${esc(e.name + " " + e.id + " " + e.blurb + " " + e.branch + " experiment")}">
+      <h3>${esc(e.name)}</h3><div class="meta">Updated ${date} · ${esc(e.branch)}</div>
+      ${e.blurb ? `<p class="blurb">${esc(e.blurb)}</p>` : ""}
+      <div class="links">${docLinks}${pageLinks}${extra > 0 ? `<button type="button" class="more" data-more>Show ${extra} more</button>` : ""}</div></article>`;
+  }).join("") || '<div class="none">No experiments found on this machine.</div>';
+}
+
+function renderDocs(rows) {
+  const row = (d) => `<a class="doc" href="doc/${d.path.split("/").map(encodeURIComponent).join("/")}" data-search="${esc(d.title + " " + d.path + " " + (d.note || ""))}"><b>${esc(d.title)}</b><span>${esc(d.note || d.path)}</span></a>`;
+  $("dk").innerHTML = rows.filter((d) => d.key).map(row).join("");
+  const rest = rows.filter((d) => !d.key);
+  $("da").innerHTML = rest.map(row).join("");
+  $("dalls").textContent = `All other docs (${rest.length})`;
+}
+
+function applySearch() {
+  const q = $("q").value.trim().toLowerCase();
+  const words = q.split(/\s+/).filter(Boolean);
+  let any = false;
+  document.querySelectorAll("[data-sec]").forEach((sec) => {
+    let hits = 0;
+    const items = sec.querySelectorAll("[data-search]");
+    items.forEach((el) => {
+      if (el.parentElement.closest("[data-search]")) return;
+      const inner = [...el.querySelectorAll("[data-search]")];
+      const own = words.every((w) => el.dataset.search.toLowerCase().includes(w));
+      const kid = inner.filter((c) => words.every((w) => c.dataset.search.toLowerCase().includes(w)));
+      const show = !words.length || own || kid.length > 0;
+      el.hidden = !show;
+      inner.forEach((c) => {
+        if (words.length) c.hidden = !(own || kid.includes(c));
+        else if (!("extra" in c.dataset) || !c.closest(".links")?.dataset.open) c.hidden = "extra" in c.dataset;
+      });
+      if (show) hits++;
+    });
+    if (words.length) { const d = sec.querySelector("details.all"); if (d) d.open = true; }
+    sec.hidden = words.length > 0 && hits === 0;
+    any = any || hits > 0;
+  });
+  $("nofind").hidden = !words.length || any;
+  document.querySelectorAll("[data-more]").forEach((b) => (b.hidden = words.length > 0));
+  $("phonebox").hidden = words.length > 0 || !isLocal || !$("phoneurl").textContent;
+}
+
+$("ex").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-more]");
+  if (!b) return;
+  const box = b.closest(".links");
+  box.dataset.open = "1";
+  box.querySelectorAll("[data-extra]").forEach((x) => (x.hidden = false));
+  b.remove();
+});
+$("q").addEventListener("input", applySearch);
+$("copy").onclick = async () => {
+  try { await navigator.clipboard.writeText($("phoneurl").textContent); $("copy").textContent = "Copied"; setTimeout(() => ($("copy").textContent = "Copy link"), 1500); } catch { $("copy").textContent = "Select and copy above"; }
+};
+
+function tick() { $("clock").textContent = new Date().toLocaleTimeString("en-GB", { ...IST, hour: "2-digit", minute: "2-digit", second: "2-digit" }); }
+tick(); setInterval(tick, 1000);
+
+let drawn = "";
+async function load() {
+  let d;
+  try { d = await (await fetch("/api/home", { cache: "no-store" })).json(); }
+  catch { if (!drawn) $("ex").innerHTML = '<div class="none">No answer from Sentinel yet.</div>'; return; }
+  const key = JSON.stringify([d.experiments, d.docs]);  // these hold open lists and search results: redraw only when their content really changed
+  if (key !== drawn) { drawn = key; renderExperiments(d.experiments || []); renderDocs(d.docs || []); }
+  $("phoneurl").textContent = d.app_url || "";
+  applySearch();
+}
+load();
+setInterval(() => { if (!document.hidden) load(); }, 60000);
+</script>
+</body>
+</html>

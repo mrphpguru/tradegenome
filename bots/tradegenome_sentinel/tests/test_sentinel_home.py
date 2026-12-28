@@ -103,9 +103,9 @@ def test_home_starts_with_sentinel_and_stops_with_it():
 
 
 def test_home_page_never_hard_codes_an_address():
-    page = (server.STATIC / "index.html").read_text(encoding="utf-8")
-    assert "ts.net" not in page  # links keep the address the page was opened on, so home and office both work
-    assert "127.0.0.1:" not in page
+    for name in ("markets.html", "research.html"):  # links keep the address the page was opened on, so home and office both work
+        page = (server.STATIC / name).read_text(encoding="utf-8")
+        assert "ts.net" not in page and "127.0.0.1:" not in page
 
 
 def test_ticks_keep_the_newest_trade_even_out_of_order():
@@ -143,26 +143,6 @@ def test_the_login_app_is_kept_warm_from_the_app_map():
     server.warm_journal(stop=stop, every=0, get=get)
     port = server.appmap.port_of("journal")
     assert seen == [server.appmap.local_url(port, "/up"), server.appmap.local_url(port, "/login")]
-
-
-def test_strategy_cards_are_asked_from_the_gold_viewer_at_most_every_ten_minutes(monkeypatch):
-    """Owner 10 Dec 2026 "every page is slow": each /api/strategies call refreshes every strategy x market answer inside
-    the gold viewer (~12 s of CPU); asking every 60 s took half of that viewer's CPU."""
-    calls = []
-    monkeypatch.setattr(server, "strategy_cards", lambda port: calls.append(port) or [])
-    monkeypatch.setattr(server.catalog, "experiments", lambda: {})
-    monkeypatch.setattr(server.catalog, "docs", lambda: [])
-    monkeypatch.setattr(server, "phone_host", lambda: None)
-    st, now = server.State(), [1_000_000.0]
-    monkeypatch.setattr(server.time, "time", lambda: now[0])
-    st.refresh_slow()
-    for step in (60, 120, 299, 599):
-        now[0] = 1_000_000.0 + step
-        st.refresh_slow()
-    assert len(calls) == 1, "not again within 10 minutes"
-    now[0] = 1_000_000.0 + 601
-    st.refresh_slow()
-    assert len(calls) == 2
 
 
 def test_every_page_takes_the_one_light_dark_rule_from_tgtheme_js():

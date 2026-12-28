@@ -316,13 +316,14 @@ final class IrRenderer
         }
         if (($st['block'] ?? null) === 'zone') {  // price action (owner 24 Dec 2026)
             $def = $all['blocks']['zone']['params'];
-            $p = ($st['params'] ?? []) + array_map(fn ($s) => $s['default'], $def);
+            $p = ($st['params'] ?? []) + array_map(fn ($s) => $s['default'] ?? null, $def);
             $z = $def['zone']['plain'][$p['zone']];
             $own = fn (string $k) => (float) $p[$k] !== (float) $def[$k]['default'];  // only what differs from the library's own settings
             $more = array_filter([$p['zone'] === 'sr_zone' && $own('touches') ? (int) $p['touches'].' or more touches' : '',
                 $p['zone'] === 'sr_zone' && $own('height_atr') ? 'touches at most '.(float) $p['height_atr'].' ATR apart' : '',
                 $p['zone'] === 'supply_demand' && $own('move_atr') ? 'the strong move closes at least '.(float) $p['move_atr'].' ATR away' : '',
-                $p['zone'] !== 'supply_demand' && $own('swing') ? 'swings of '.(int) $p['swing'].' candles' : '']);
+                $p['zone'] !== 'supply_demand' && $own('swing') ? 'swings of '.(int) $p['swing'].' candles' : '',
+                ! empty($p['formed_in']) ? 'only zones made in '.MarkCatalog::words((string) $p['formed_in'][0], $this->tzName) : '']);  // zone-window-1, 28 Dec 2026
 
             $said = strtr($z['sentences'][$p['what']] ?? $def['what']['plain'][$p['what']]['sentence'], ['{under}' => $z['under'], '{over}' => $z['over']]);
 

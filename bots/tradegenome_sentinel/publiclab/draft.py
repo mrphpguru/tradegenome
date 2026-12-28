@@ -86,7 +86,8 @@ When the video marks SEVERAL levels and trades a sweep or break of any of them (
 the Tokyo initial balance, or the previous day's high / low AND the Asian range), use ONE "marks" step, no window:
 {{"id": "m", "block": "marks", "params": {{"items": ["session:pre_tokyo", "session:tokyo_ib", "lvl:prev_day"]}}}} (today's
 sessions as "session:<id>", earlier levels as "lvl:..." without an output, the day / week / month open as "open:day" /
-"open:week" / "open:month", round numbers as "round:<step>" e.g. "round:50"; marks the list cannot say go in
+"open:week" / "open:month", the day's / week's opening gap (NDOG / NWOG, the overnight gap) as "gap:day" / "gap:week",
+round numbers as "round:<step>" e.g. "round:50"; marks the list cannot say go in
 not_fitting), then the sweep / break "level": "m"; its
 stop / target / entry may use "m.far", "m.near", "m.high", "m.low" (the marked level that sweep or break used).
 When the video draws a trend line (over falling or level highs, under rising or level lows) and trades it, the start is ONE

@@ -2,7 +2,7 @@
 structure level, zone, measured level — is listed in config/marks.json and computed by ONE function here, from closed
 candles only. Consumers (ir_eval for the builder / paper / factory, charts, alerts) call these; no private copies.
 Sessions (session_catalog) and earlier levels (strategies/levels.py) keep their own readers; this module dispatches to
-them so a rule names every mark the same way: session:<id>, lvl:<kind>[:<session>], open:<period>, round:<step>.
+them so a rule names every mark the same way: session:<id>, lvl:<kind>[:<session>], open:<period>, gap:<period>, round:<step>.
 
     value(item, f, market, tz, at)  -> {name, high, low, mid, range, start_ms, from_ms} | {name, grid} | None
     valid(item, market) / name(item)  — the same answers as Laravel's MarkCatalog.php (tests keep them equal)
@@ -55,8 +55,8 @@ def valid(item: str, market: str | None = None) -> bool:
         return session_catalog.set_of(market) in w["sets"]
     if mid == "lvl":
         return levels.parse(item) is not None
-    if mid == "open":
-        return arg in entry("open")["param"]["values"]
+    if mid in ("open", "gap"):
+        return arg in entry(mid)["param"]["values"]
     if mid == "round":
         return _num(arg) is not None
     return False
@@ -73,8 +73,8 @@ def name(item: str) -> str:
         return session_catalog.named_window(arg)["name"]
     if mid == "lvl":
         return levels.words(item).removeprefix("the ")
-    if mid == "open":
-        return entry("open")["param"]["words"][arg]
+    if mid in ("open", "gap"):
+        return entry(mid)["param"]["words"][arg]
     if mid == "round":
         return f"round numbers (every {arg})"
     return str(item)
@@ -90,6 +90,8 @@ def value(item: str, f: dict, market: str, tz: str, at: int) -> dict | None:
     mid, arg = p
     if mid == "open":
         return clock.open_price(arg, f, market, tz, at)
+    if mid == "gap":
+        return clock.opening_gap(arg, f, market, tz, at)
     if mid == "round":
         return {"name": name(item), "grid": _num(arg), "from_ms": at, "start_ms": None}
     return None
@@ -104,3 +106,33 @@ def grid_marks(m: dict, price: float) -> list[tuple[int, dict]]:
     up = {**m, "name": f"round number {hi:g}", "high": hi, "low": hi - step}
     dn = {**m, "name": f"round number {lo:g}", "high": lo + step, "low": lo}
     return [(1, {**up, "mid": (up["high"] + up["low"]) / 2, "range": step}), (-1, {**dn, "mid": (dn["high"] + dn["low"]) / 2, "range": step})]
+
+
+def range_of(item: str, f: dict, market: str, tz: str, at: int, session=None) -> dict | None:
+    """{high, low, from_ms} of a range-like mark as known at `at` (range-size-1, owner 28 Dec 2026: "skip if the Asian range
+    is too wide or too small"): a session (session=(start, end) when the caller resolved the instance, e.g. the rule's
+    trading day), an earlier day / week / session (lvl:), an opening gap. None when it is not known by `at`."""
+    from bots.tradegenome_sentinel import session_catalog
+    from bots.tradegenome_sentinel.strategies import levels
+    p = parse(item)
+    if p is None:
+        return None
+    mid, arg = p
+    if mid == "session":
+        r = session
+        if r is None:
+            from datetime import datetime
+            from zoneinfo import ZoneInfo
+            r = session_catalog.resolve(arg, datetime.fromtimestamp(at / 1000, ZoneInfo(tz)).date(), tz)
+        if r is None or r[1] > at:
+            return None
+        x = levels._extremes(f, *r)
+        ok = x and x[2] >= levels.registry()["min_share"] * (r[1] - r[0]) / 60_000
+        return {"high": x[0], "low": x[1], "from_ms": r[1]} if ok else None
+    if mid == "lvl":
+        v = levels.value(item, f, market, tz, at)
+        return {"high": v["high"], "low": v["low"], "from_ms": at} if v else None
+    if mid == "gap":
+        v = value(item, f, market, tz, at)
+        return {"high": v["high"], "low": v["low"], "from_ms": v["from_ms"]} if v else None
+    return None

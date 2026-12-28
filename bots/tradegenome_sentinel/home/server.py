@@ -124,43 +124,9 @@ def market_row(m, guard: dict[int, str] | None = None) -> dict:
     return row
 
 
-def recent_alerts(limit: int = 14) -> list[dict]:
-    rows = []
-    for m in alerts_store.MARKETS.values():
-        for r in alerts_store.fired(m, limit=limit):
-            rows.append({"market": NAMES.get(m.key, m.label), "key": m.key, "kind": r.get("kind"), "text": r.get("text"),
-                         "at": r.get("at_utc"), "url": r.get("url")})
-    rows = [r for r in rows if r["at"]]
-    return sorted(rows, key=lambda r: r["at"], reverse=True)[:limit]
-
-
-def _measure(m: dict | None) -> dict | None:
-    return {k: m.get(k) for k in ("trades", "win_pct", "net_pts", "net_usd")} if m else None
-
-
-# The strategy cards come from the gold viewer's /api/strategies, which refreshes every strategy x market answer older
-# than tracker.CACHE_SECONDS in that viewer's process. Every 60 s that cost ~12 s of CPU per minute inside the gold
-# viewer and slowed every page (owner 10 Dec 2026, py-spy: half of gold's CPU). The cards are daily-scale numbers.
-STRATEGIES_EVERY_S = 600
 RATE_EVERY_S = 1800
-
-
-def strategy_cards(port: int) -> list[dict]:
-    d = _get_json(port, "/api/strategies", 25)
-    rows = []
-    for s in d.get("strategies", []):
-        cards = [c for c in d.get("cards", []) if c.get("id") == s["id"]]
-        live = [c for c in cards if c.get("status") == "live"]
-        rows.append({
-            "id": s["id"], "name": s["name"], "version": s.get("version"), "timeframe": s.get("timeframe"),
-            "idea": s.get("idea"), "verdict": s.get("verdict"),
-            "markets": [{"key": c["market"]["key"], "label": c["market"]["label"], "status": c.get("status"),
-                         "since": c.get("since"), "health": c.get("health") or {},
-                         "backtest": _measure(c.get("backtest")), "paper": _measure(c.get("paper")),
-                         "live": _measure(c.get("since_live"))} for c in (live or cards[:1])],
-            "untested": [c["market"]["label"] for c in cards if c.get("status") == "not tested"],
-        })
-    return rows
+TESTED_EVERY_S = 600  # the versions with a finished test change when a test ends
+DESK_EVERY_S = 60  # stored minutes arrive once a minute
 
 
 def _age_minutes(iso: str | None) -> float | None:
@@ -254,13 +220,15 @@ class State:
 
     def __init__(self):
         self.lock = threading.Lock()
-        self.live: dict = {"markets": [], "alerts": [], "system": {}}
-        self.strategies: list[dict] = []
+        self.live: dict = {"markets": [], "system": {}}
+        self.fronts: dict[str, dict] = {}  # NIFTY and MCX: the day's price from the stored minutes (home/prices.py)
+        self.heads: dict[str, dict] = {}  # paper beside test of each running strategy (strategies/tracker.headline)
+        self.tested: list[dict] = []  # builder versions with a finished test (strategy:stages --tested)
         self.exps: dict[str, dict] = {}
         self.doc_rows: list[dict] = []
         self.phone: str | None = None
         self.inr_rate: float | None = None  # CoinDCX's ₹ for 1 USDT: the crypto strategies' rupees on Today
-        self._strategies_at = self._catalog_at = self._phone_at = self._rate_at = 0.0
+        self._desk_at = self._tested_at = self._catalog_at = self._phone_at = self._rate_at = 0.0
 
     def refresh_live(self) -> None:
         results: dict[str, dict] = {}
@@ -275,7 +243,7 @@ class State:
         for t in threads:
             t.join(10)
         rows = [results[k] for k in alerts_store.MARKETS if k in results]
-        data = {"markets": rows, "alerts": recent_alerts(), "system": system_row(), "at": datetime.now(timezone.utc).isoformat()}
+        data = {"markets": rows, "system": system_row(), "at": datetime.now(timezone.utc).isoformat()}
         with self.lock:
             self.live = data
 
@@ -286,14 +254,16 @@ class State:
             with self.lock:
                 self.exps, self.doc_rows = exps, docs
             self._catalog_at = now
-        if now - self._strategies_at > STRATEGIES_EVERY_S:
-            try:
-                cards = strategy_cards(next(iter(alerts_store.MARKETS.values())).port)
-                with self.lock:
-                    self.strategies = cards
-                self._strategies_at = now
-            except Exception:  # noqa: BLE001  - keep the last good list while the gold viewer is busy or starting
-                self._strategies_at = now - STRATEGIES_EVERY_S + 15
+        if now - self._desk_at > DESK_EVERY_S:
+            self._desk_at = now
+            self.refresh_desk(int(now * 1000))
+        if now - self._tested_at > TESTED_EVERY_S:
+            self._tested_at = now
+            rows = tested_versions()
+            if rows is None:  # the last list stays, asked again in a minute
+                self._tested_at = now - TESTED_EVERY_S + 60
+            else:
+                self.tested = rows
         if now - self._rate_at > RATE_EVERY_S:
             from bots.tradegenome_sentinel.account import client
             self._rate_at = now
@@ -305,6 +275,14 @@ class State:
         if now - self._phone_at > 600:
             self.phone = phone_host() or self.phone
             self._phone_at = now
+
+    def refresh_desk(self, now_ms: int) -> None:
+        """Prices and records of the Markets and Strategies pages; one that can't be read keeps its last answer."""
+        for name, read in (("fronts", lambda: stored_prices(now_ms)), ("heads", strategy_heads)):
+            try:
+                setattr(self, name, read())
+            except Exception as e:  # noqa: BLE001
+                print(f"home refresh: {name}: {type(e).__name__}: {e}", flush=True)
 
     def loop(self) -> None:
         while True:
@@ -318,8 +296,49 @@ class State:
     def payload(self) -> dict:
         with self.lock:
             exps = sorted(self.exps.values(), key=lambda e: -e["updated"])
-            return {**self.live, "strategies": self.strategies, "docs": self.doc_rows, "phone": self.phone, "app_url": appmap.app_url(PORT),
+            return {**self.live, "docs": self.doc_rows, "phone": self.phone, "app_url": appmap.app_url(PORT),
                     "library_port": LIBRARY_PORT, "experiments": [{k: v for k, v in e.items() if k != "folder"} for e in exps]}
+
+
+def stored_prices(now_ms: int) -> dict[str, dict]:
+    from bots.tradegenome_sentinel.home import prices
+    from bots.tradegenome_sentinel.store import db
+    conn = db.connect()
+    try:
+        return prices.read(conn, now_ms, {m.key: m.pair for m in registry.all() if m.venue == "nse"})
+    finally:
+        conn.close()
+
+
+def strategy_heads() -> dict[str, dict]:
+    """{"engine|market" (RSI 52/32: "rsi5232|version"): {"id", "cur", "nums": tracker.headline()}} of every strategy of the registry
+    that has an answer of the strategy-stats job."""
+    from bots.tradegenome_sentinel.strategies import tracker
+    out = {}
+    for st in tracker.registry()["strategies"]:
+        for mk, v in st["markets"].items():
+            if v.get("status") != "live":
+                continue
+            rsi = st["engine"] == "rsi5232"
+            out[f"rsi5232|{st['version']}" if rsi else f"{st['engine']}|{mk}"] = {"id": st["id"], "cur": "₹" if rsi else "$", "nums": tracker.headline(st["id"], mk)}
+    for st in tracker.ir_strategies():  # the builder's rules: their record is in Today's rows, their page is the same one
+        if any(ms["status"] not in ("tested", "testing") for ms in st["markets"].values()):
+            out["v" + st["engine"].split(":", 1)[1]] = {"id": st["id"], "cur": "₹", "nums": None}
+    return out
+
+
+def tested_versions() -> list[dict] | None:
+    """The builder's versions with a finished test, from their record in Laravel; None when it did not answer."""
+    from bots.tradegenome_sentinel.publiclab import draft
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    try:
+        rows = draft.artisan("strategy:stages", "--tested", timeout=30)[0]
+    except (OSError, subprocess.SubprocessError) as e:
+        rows = {"error": f"{type(e).__name__}: {e}"}
+    if not isinstance(rows, list):
+        print(f"home refresh: tested versions: {rows}", flush=True)
+        return None
+    return [{**r, "market": ir_eval.MARKET.get(r["market"], r["market"])} for r in rows]
 
 
 STATE = State()
@@ -519,23 +538,87 @@ def _with_viewers(work):
         return (*asked.result(), mine)
 
 
-def today_view() -> dict:
-    """Today, the start page (home/today.py, doc 83)."""
-    from bots.tradegenome_sentinel.alerts import board
+def every_trade(live: list[dict], now_ms: int, also=lambda: None) -> tuple[list[dict], dict, object]:
+    """(every strategy's trades, the viewers' coach answers, also()): the one list Today, Markets and Strategies read."""
     from bots.tradegenome_sentinel.coach import rules as cr
     from bots.tradegenome_sentinel.coach import trades as ct
-    from bots.tradegenome_sentinel.home import today
-    live, now_ms = STATE.payload().get("markets") or [], int(time.time() * 1000)
-    answers, _, (trades, history, states) = _with_viewers(lambda: (coach_trades(live, now_ms), board.history(2), {k: alerts_store.load_state(m) for k, m in alerts_store.MARKETS.items()}))
+    answers, _, (trades, states, extra) = _with_viewers(lambda: (coach_trades(live, now_ms), {k: alerts_store.load_state(m) for k, m in alerts_store.MARKETS.items()}, also()))
     try:  # the older strategies join the same list (doc 83 §3); their coach setups are in the viewers' answers
         rows = ct.older(states, cr.live_engines(), {k: (a or {}).get("cards") or [] for k, a in answers.items()},
                         {m["key"]: float(m["price"]) for m in live if m.get("price")}, STATE.inr_rate, {k: m.label for k, m in alerts_store.MARKETS.items()}, now_ms)
         trades = [t for t in trades if t["id"].split("|")[0] not in ct.PAPER_ENGINES] + rows
-    except Exception as e:  # noqa: BLE001 - then Today shows what it showed before
-        print(f"today, older strategies: {type(e).__name__}: {e}", flush=True)
-    trades = ct.order(ct.with_trouble(trades, states | {k: alerts_store.load_state(m) for k, m in alerts_store.rule_markets().items()}))
+    except Exception as e:  # noqa: BLE001 - then the pages show what they showed before
+        print(f"older strategies: {type(e).__name__}: {e}", flush=True)
+    return ct.order(ct.with_trouble(trades, states | {k: alerts_store.load_state(m) for k, m in alerts_store.rule_markets().items()})), answers, extra
+
+
+def today_view() -> dict:
+    """Today, the start page (home/today.py, doc 83)."""
+    from bots.tradegenome_sentinel.alerts import board
+    from bots.tradegenome_sentinel.coach import rules as cr
+    from bots.tradegenome_sentinel.home import today
+    live, now_ms = STATE.payload().get("markets") or [], int(time.time() * 1000)
+    trades, answers, history = every_trade(live, now_ms, lambda: board.history(2))
     return {**today.compose(answers, live, history, cr.live_engines(), trades, now_ms), "now_ms": now_ms,
             "system": STATE.payload().get("system")}
+
+
+def desk_view() -> dict:
+    """Markets and the Strategies page (home/desk.py, mockup 136). Everything heavy was read by the background refresh."""
+    from bots.tradegenome_sentinel.coach import trades as ct
+    from bots.tradegenome_sentinel.home import desk
+    p, now_ms = STATE.payload(), int(time.time() * 1000)
+    live = p.get("markets") or []
+    trades, _, _ = every_trade(live, now_ms)
+    names = {k: m.label if ct.exchange(k) == "NSE" else NAMES[k] for k, m in alerts_store.VIEWERS.items()} | {k: m.label.removeprefix("MCX ") for k, m in alerts_store.rule_markets().items()}
+    cal = {x: (lambda d, c=c: c.day(d).trading) for x in ("NSE", "MCX") if (c := _calendar(x.lower()))}
+    heads, tested = STATE.heads, STATE.tested
+    pages = {f"v{r['version_id']}": r["path"] for r in tested} | {k: h["id"] for k, h in heads.items()}
+    return desk.compose(trades, live, STATE.fronts, {k: {**h["nums"], "cur": h["cur"]} for k, h in heads.items() if h["nums"]}, pages, tested, names, now_ms, STATE.inr_rate, cal, p.get("system"))
+
+
+class LastAnswer:
+    """The last answer at once while it is under 15 minutes old, a newer one worked out behind it: the charts can take seconds to answer,
+    and a page never waits for them. "fresh": False = ask again in a moment."""
+    KEEP_S, OLD_S = 10, 900
+
+    def __init__(self, name: str, work):
+        self.name, self.work, self.at, self.data = name, work, 0.0, None
+        self.lock = threading.Lock()  # one at a time works it out
+
+    def _new(self) -> None:
+        self.data = self.work()
+        self.at = time.time()
+
+    def _behind(self) -> None:
+        try:
+            self._new()
+        except Exception as e:  # noqa: BLE001 - the last answer stays
+            print(f"{self.name} page: {type(e).__name__}: {e}", flush=True)
+        finally:
+            self.lock.release()
+
+    def get(self) -> dict:
+        age = time.time() - self.at
+        if self.data is None or age > self.OLD_S:
+            with self.lock:
+                if self.data is None or time.time() - self.at > self.OLD_S:
+                    self._new()
+        elif age > self.KEEP_S and self.lock.acquire(blocking=False):
+            threading.Thread(target=self._behind, daemon=True).start()
+        return self.data | {"fresh": time.time() - self.at <= self.KEEP_S + 20}
+
+
+DESK, TODAY = LastAnswer("markets", lambda: desk_view()), LastAnswer("today", lambda: today_view())  # noqa: PLW0108 - looked up when called
+
+
+def warm_pages() -> None:
+    """Right after a start, so the first visitor does not wait for the first reading of every file."""
+    for page in (TODAY, DESK):
+        try:
+            page.get()
+        except Exception as e:  # noqa: BLE001 - the visitor's own request says what is wrong
+            print(f"{page.name} page: {type(e).__name__}: {e}", flush=True)
 
 
 def alerts_board(days: int = 7) -> dict:
@@ -705,7 +788,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path
-        if path in ("/", "/today", "/markets", "/index.html", "/alerts", "/rules", "/decisions", "/design", "/multi"):  # the old port address: into the app
+        if path in ("/", "/today", "/markets", "/strategies", "/research", "/index.html", "/alerts", "/rules", "/decisions", "/design", "/multi"):  # the old port address: into the app
             to = appmap.into_app(self.headers.get("Host"), self.server.server_port, self.path)
             if to:
                 self.send_response(302)
@@ -716,10 +799,14 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path in ("/", "/today"):  # the start page (doc 83): the coach's answer, the Spine, every market's genome
                 return self.reply(200, with_app((STATIC / "today.html").read_bytes()), TYPES[".html"])
-            if path in ("/markets", "/index.html"):  # every market, strategy, experiment and doc (the earlier home page)
-                return self.reply(200, with_app((STATIC / "index.html").read_bytes()), TYPES[".html"])
+            if path in ("/markets", "/index.html", "/strategies"):  # every market, and the strategies of one (mockup 136): one page, two views
+                return self.reply(200, with_app((STATIC / "markets.html").read_bytes()), TYPES[".html"])
+            if path == "/research":  # experiments and docs
+                return self.reply(200, with_app(with_dates((STATIC / "research.html").read_bytes())), TYPES[".html"])
+            if path == "/api/desk":
+                return self.reply(200, json.dumps(DESK.get(), default=str).encode("utf-8"), TYPES[".json"])
             if path == "/api/today":
-                return self.reply(200, json.dumps(today_view(), default=str).encode("utf-8"), TYPES[".json"])
+                return self.reply(200, json.dumps(TODAY.get(), default=str).encode("utf-8"), TYPES[".json"])
             if path == "/api/coach/trades":  # the charts' coach card and market list read the same trades as Today
                 return self.reply(200, json.dumps({"trades": coach_trades(STATE.payload().get("markets") or [], int(time.time() * 1000))}, default=str).encode("utf-8"), TYPES[".json"])
             if path in ("/tg.css", "/tgshell.js"):
@@ -818,6 +905,7 @@ def main(argv=None):
     except Exception as e:  # noqa: BLE001
         print("home first read:", repr(e), flush=True)
     threading.Thread(target=STATE.loop, daemon=True).start()
+    threading.Thread(target=warm_pages, daemon=True).start()
     TICKS.start()
     threading.Thread(target=warm_journal, daemon=True).start()
     print(f"TradeGenome home: {appmap.local_url(a.port)}", flush=True)

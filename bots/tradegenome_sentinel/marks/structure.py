@@ -305,3 +305,8 @@ def structure_events(rows: list[tuple], swing: int = 5, near_atr: float = 0.25, 
                 ref[side] = i - swing
         direction.append(1 if states == {st.BULLISH} else -1 if states == {st.BEARISH} else 0)
     return {"events": events, "direction": direction, "swings": {1: sh, -1: sl}}
+
+
+def range_size(high: float, low: float, atr: float | None) -> float | None:
+    """range-size-1 (owner 28 Dec 2026): a range's height in ATRs (high - low) / ATR; None without an ATR."""
+    return None if not atr else (float(high) - float(low)) / float(atr)
