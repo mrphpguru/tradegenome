@@ -39,3 +39,7 @@ time first: viewers restarting = Replay unavailable ~5 min, alerts pause briefly
 10. Update docs/task.md + a dated docs/TODO.md line, push.
 
 - 14 Dec 2026: the T40 live copy has a ROUTE CACHE (bootstrap/cache/routes-v7.php). A deploy that adds or changes routes must run `php /home/sunanda/sentinel/tradegenome/artisan route:cache` after the pull, or new routes 404 and pages that link to them 500 (strategy builder deploy, ~3 min).
+- 28 Dec 2026: run every live-copy step (git merge, npm run build, artisan caches) under the normal umask 0022. A shell that
+  had `umask 077` (set to write a private DB file) made the new build files mode 600, so nginx (www-data) gave 404 on
+  every css/js and all pages lost their styles for ~7 min (01:01–01:08 IST). Put any `umask 077` inside a `( … )` subshell.
+  Check after a build: `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1/build/<an app-*.css>` must say 200.

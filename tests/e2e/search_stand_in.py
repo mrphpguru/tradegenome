@@ -28,7 +28,21 @@ def money(ir: dict) -> tuple[float, float]:
     return 230 - 45 * late - 60 * abs(loss - 1500) / 500 + 30 * bought, (700 + loss / 4) * (0.7 if bought else 1)
 
 
+def weeks(ir: dict, lo: int, hi: int) -> search.Held:
+    """A trade begun on every day, each open for nine more; best sold near ₹30 and out 4 days before expiry."""
+    out, pos = search.Held(), ir["position"]
+    sold = float(pos["legs"][0]["strike"]["inr"])
+    left = next((x["value"] for x in pos["exits"] if x["kind"] == "before_expiry_days"), 0)
+    for i, d in enumerate(days):
+        if lo <= search._ms(d) < hi:
+            out[d] = 900 - 40 * abs(sold - 30) - 180 * abs(left - 4) + 2600 * math.sin(i * 0.9)
+            out.at[d], out.expiry[d] = (i * 10, (i + 9) * 10 + 5), d[:8] + "28"
+    return out
+
+
 def price(irs, lo, hi, tell=None):
+    if ir_eval.long_trade(irs[0]):
+        return [weeks(ir, lo, hi) for ir in irs]
     out = []
     for ir in irs:
         a, b = money(ir)

@@ -438,7 +438,7 @@ class OptionCatalog
         return ($lg['kind'] ?? '') === 'signal_future' ? 'future with the signal' : (($lg['side'] ?? 'buy') === 'buy' ? 'buy ' : 'sell ').($what[$lg['kind'] ?? ''] ?? 'leg');
     }
 
-    private static function num(mixed $v): string
+    public static function num(mixed $v): string
     {
         $f = (float) $v;
 

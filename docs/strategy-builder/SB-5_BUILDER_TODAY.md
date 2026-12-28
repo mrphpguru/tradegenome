@@ -88,7 +88,7 @@ Use these, never a copy (SC-1 R19):
   expiry (`expiries.close_day`: a Monday expiry is left on Friday) or to the expiry itself, one trade at a time (`position.waits`: a leg stop or limit
   that closes it early frees the next start), and a trade still open
   when the data ends is no result. Its Story draws one price every few minutes (`position.thin`; every price was still checked, and each order's charges are worked out once per trade)
-  and names its days. MCX has monthly expiries only: `OptionCatalog::expiryDays` decides what the page offers. `StartSearch` refuses it for now.
+  and names its days. MCX has monthly expiries only: `OptionCatalog::expiryDays` decides what the page offers. Find a better version works on it (doc 113 §1d).
 - **A trade may stay open any length of time** (owner 28 Dec 2026: "A trade can run intraday, some day, weekly, monthly … true in all market"), on NSE, MCX and crypto, in a test and on paper.
   The exit page takes a number and minutes / hours / days / weeks / months (`OpenFor`, up to 180 days). A chart rule longer than 3 days has one trade at a time (`ir_eval.long_trade`); a rule with no closing time at all closes after 3 days (`CAP_DAYS`).
   A chart trade over an MCX contract change moves its levels to the new contract, and the jump between the two is no profit or loss (`bench.rolls`, one more round trip of charges). Exchange holidays: `config/sessions.json › holidays`, **add the new year's list each December**.

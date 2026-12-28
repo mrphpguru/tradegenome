@@ -8,7 +8,6 @@ use App\Domain\Strategy\Enums\SearchStatus;
 use App\Domain\Strategy\Models\StrategySearch;
 use App\Domain\Strategy\Models\StrategyVersion;
 use App\Domain\Strategy\Support\TestRunWake;
-use App\Domain\StrategyCompiler\Blocks\OpenFor;
 use App\Domain\StrategyCompiler\Blocks\RuleChanges;
 use App\Domain\StrategyCompiler\Blocks\SearchSpace;
 use App\Models\User;
@@ -52,15 +51,12 @@ final class StartSearch
         foreach ($d['space'] as $s) {
             $chosen[$s['id']] = array_values(array_intersect(array_keys($s['values']), $on[$s['id']] ?? []));
         }
-        if (array_sum(SearchDesk::count($d['space'], $chosen)) === 0) {
+        if (array_sum(SearchDesk::count($d['space'], $chosen, $d['rounds'])) === 0) {
             throw new InvalidArgumentException('Choose something to try.');
         }
         $c = SearchSpace::config();
-        if (OpenFor::long($draft->version->ir)) {
-            throw new InvalidArgumentException('Find a better version is being built for trades held over many days. The backtest works already.');
-        }
         if ($d['days']['priced'] < $c['checks']['min_days']) {
-            throw new InvalidArgumentException('Only '.$d['days']['priced'].' trades have a result so far. A search needs at least '.$c['checks']['min_days'].', or it would only find luck.');
+            throw new InvalidArgumentException('Only '.$d['days']['priced'].' '.($d['held'] ? 'days have option prices to begin a trade on' : 'trades have a result').' so far. A search needs at least '.$c['checks']['min_days'].', or it would only find luck.');
         }
         if (SearchDesk::already($draft, $chosen, $d['days'])) {
             throw new InvalidArgumentException('These values were already tried on the same days, so the answer would be the same. Choose other values.');
@@ -68,7 +64,7 @@ final class StartSearch
 
         return ['name' => $draft->ir['name'] ?? '', 'market' => $draft->ir['market'], 'ir' => RuleChanges::normal($draft->ir),
             'settings' => array_map(fn ($s) => $s + ['chosen' => $chosen[$s['id']]], $d['space']), 'clashes' => $this->space->clashes($draft->ir, $d['space'], $chosen),
-            'rounds' => $c['rounds'], 'checks' => $c['checks'], 'learn' => ['from' => $d['days']['from'], 'to' => $d['days']['to']],
+            'rounds' => SearchSpace::rounds($draft->ir), 'checks' => $c['checks'], 'learn' => ['from' => $d['days']['from'], 'to' => $d['days']['to']],
             'exam' => $d['days']['exam'], 'further' => $d['further'], 'used' => $d['used'], 'failed' => array_column(SearchDesk::failed($draft), 'ir')];
     }
 }

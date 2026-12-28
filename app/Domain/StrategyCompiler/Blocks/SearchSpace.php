@@ -23,6 +23,12 @@ final class SearchSpace
         return self::$file ??= json_decode((string) file_get_contents(base_path('config/strategy_search.json')), true, 512, JSON_THROW_ON_ERROR);
     }
 
+    /** How many tests a search on this rule makes; one whose trades stay open for weeks makes fewer, slower ones. */
+    public static function rounds(array $ir): array
+    {
+        return array_replace(self::config()['rounds'], OpenFor::long($ir) ? array_intersect_key(self::config()['held'], ['mix' => 1, 'near' => 1]) : []);
+    }
+
     /**
      * @return list<array{id: string, name: string, long: string, group: string, now: string, at: ?int, values: list<array{label: string, ops: list<array<string, mixed>>}>}>
      *         now = the rule's own value in words, at = its place in the values (null: it is not one of them)
@@ -34,13 +40,22 @@ final class SearchSpace
         }
         $ir = RuleChanges::normal($ir);
         $out = [];
+        $held = OpenFor::long($ir);
         foreach (self::config()['settings'] as $s) {
+            if (($s['held'] ?? false) && ! $held) {
+                continue;
+            }
+            $s['pct'] = $held ? $s['pct_held'] ?? $s['pct'] ?? null : $s['pct'] ?? null;
             $got = match ($s['id']) {
                 'start' => $this->start($ir, $s),
                 'close' => $this->close($ir, $s),
                 'profit', 'loss' => $this->money($ir, $s),
                 'leg' => $this->legStop($ir, $s),
                 'again' => $this->again($ir, $s),
+                'premium' => $this->premium($ir, $s),
+                'leave' => $this->leave($ir, $s),
+                'target' => $this->legTarget($ir, $s),
+                'lock' => $this->lock($ir, $s),
                 'strike' => $this->strikes($ir, $s),
                 'hedge' => $this->hedge($ir, $s),
                 'skip' => $this->skip($ir, $s),
@@ -214,6 +229,66 @@ final class SearchSpace
         return [$words, [...array_map(fn ($p) => ['label' => $p.'%', 'ops' => $ops($p)], $s['pct']), ...($s['none'] ? [['label' => 'none', 'ops' => $ops(null)]] : [])]];
     }
 
+    /** The price of the options sold, for legs chosen by their price ("near ₹4"). */
+    private function premium(array $ir, array $s): ?array
+    {
+        $legs = self::legs($ir);
+        $of = fn (int $i) => $ir['position']['legs'][$i]['strike'] ?? [];
+        if ($legs === [] || array_filter($legs, fn ($i) => ($of($i)['rule'] ?? null) !== 'premium') !== [] || count(array_unique(array_map(fn ($i) => (float) $of($i)['inr'], $legs))) > 1) {
+            return null;
+        }
+        $now = $of($legs[0])['inr'];
+
+        return ['₹'.OptionCatalog::num($now), array_map(fn ($t) => ['label' => '₹'.OptionCatalog::num($v = self::nice($t * $now, (float) $t === 1.0)), 'ops' => array_map(
+            fn ($i) => ['at' => ['position', 'legs', $i, 'strike'], 'set' => ['rule' => 'premium', 'inr' => $v]], $legs)], $s['times'])];
+    }
+
+    /** How many trading days before the expiry the trade closes. */
+    private function leave(array $ir, array $s): ?array
+    {
+        if (! OptionCatalog::held($ir)) {
+            return null;
+        }
+        $now = array_column($ir['position']['exits'] ?? [], 'value', 'kind')['before_expiry_days'] ?? null;
+        $words = fn (?int $n) => $n === null ? 'at expiry' : $n.' '.($n === 1 ? 'day' : 'days');
+
+        return [$words($now), array_map(fn ($n) => ['label' => $words($n), 'ops' => [['at' => ['position', 'exits'], 'by' => 'kind', 'id' => 'before_expiry_days',
+            'set' => $n === null ? null : ['kind' => 'before_expiry_days', 'value' => $n]]]], $s['none'] ? [null, ...$s['days']] : $s['days'])];
+    }
+
+    private function legTarget(array $ir, array $s): ?array
+    {
+        $legs = self::legs($ir);
+        $of = fn (int $i) => $ir['position']['legs'][$i]['exit'] ?? [];
+        $now = array_values(array_unique(array_map(fn ($i) => isset($of($i)['target']) ? OptionCatalog::amountWords($of($i)['target']) : 'none', $legs)));
+        if ($legs === []) {
+            return null;
+        }
+        $ops = fn ($pct) => array_merge(...array_map(fn ($i) => $pct === null ? [['at' => ['position', 'legs', $i, 'exit', 'target'], 'cut' => true]]
+            : [['at' => ['position', 'legs', $i, 'exit', 'then'], 'set' => $of($i)['then'] ?? 'stay'], ['at' => ['position', 'legs', $i, 'exit', 'target'], 'set' => ['unit' => 'pct', 'value' => $pct]]], $legs));
+
+        return [implode(' / ', $now), [...array_map(fn ($p) => ['label' => $p.'%', 'ops' => $ops($p)], $s['pct']), ...($s['none'] ? [['label' => 'none', 'ops' => $ops(null)]] : [])]];
+    }
+
+    /** Once this profit was reached, never below the part kept (the rule's own part, else half). */
+    private function lock(array $ir, array $s): array
+    {
+        $own = collect($ir['position']['exits'] ?? [])->first(fn ($x) => str_starts_with($x['kind'], 'lock_'));
+        $kind = $own['kind'] ?? 'lock_inr';
+        $from = $own['value'] ?? $s['if_unset_inr'];
+        $part = $own ? ($own['keep'] ?? 0) / $own['value'] : $s['keep'];
+        $words = fn ($v, $keep) => $kind === 'lock_inr' ? '₹'.IrRenderer::inr($v).' / '.IrRenderer::inr($keep) : (float) $v.' / '.(float) $keep.'%';
+        $values = [];
+        foreach ($s['times'] as $t) {
+            $v = self::nice($t * $from, (float) $t === 1.0);
+            $keep = (float) $t === 1.0 && $own ? ($own['keep'] ?? 0) : ($part > 0 ? self::nice($part * $v, false) : 0);
+            $values[] = ['label' => $words($v, $keep), 'ops' => [['at' => ['position', 'exits'], 'by' => 'kind', 'id' => $kind, 'set' => ['kind' => $kind, 'value' => $v, 'keep' => $keep]]]];
+        }
+        $values[] = ['label' => 'none', 'ops' => [['at' => ['position', 'exits'], 'by' => 'kind', 'id' => $kind, 'set' => null]]];
+
+        return [$own ? $words($own['value'], $own['keep'] ?? 0) : 'none', $values];
+    }
+
     private function again(array $ir, array $s): ?array
     {
         $legs = self::legs($ir);
@@ -251,6 +326,13 @@ final class SearchSpace
     private function hedge(array $ir, array $s): ?array
     {
         $all = $ir['position']['legs'] ?? [];
+        if (OpenFor::long($ir) && $all !== [] && count($all) * 2 <= OptionCatalog::MAX_LEGS
+            && array_filter($all, fn ($lg) => ($lg['side'] ?? null) !== 'sell' || ($lg['strike']['rule'] ?? null) !== 'premium') === []) {  // sold by price: the hedge is a cheaper option of the same kind
+            $price = fn (array $lg, float $t) => max(0.5, self::nice($t * $lg['strike']['inr'], false));
+
+            return ['none', array_map(fn ($t) => (float) $t === 0.0 ? ['label' => 'none', 'ops' => []] : ['label' => 'options near ₹'.OptionCatalog::num($price($all[0], $t)),
+                'ops' => [['at' => ['position', 'legs'], 'add' => array_map(fn ($lg) => ['side' => 'buy', 'strike' => ['rule' => 'premium', 'inr' => $price($lg, $t)]] + array_diff_key($lg, ['exit' => 1]), $all)]]], $s['price_times'])];
+        }
         $step = OptionCatalog::underlying((string) ($ir['position']['underlying'] ?? ''))['strike_step'] ?? null;
         if ($step === null || array_filter($all, fn ($lg) => ($lg['side'] ?? null) !== 'sell' || ! in_array($lg['kind'] ?? null, ['CE', 'PE', 'signal', 'signal_opposite'], true)) !== []
             || count($all) * 2 > OptionCatalog::MAX_LEGS) {

@@ -15,6 +15,12 @@ test went out at, 9 = the winner, 5 = passed too but another one ranks higher):
      gets no exam here (plan.exam is null) and its winner is examined on new days, on paper.
 Every number compares the same days: those on which every counted test could be priced.
 
+A trade held for weeks (owner 28 Dec 2026: "I am doing manual optimization why not algo do it") gives only a few results, one
+after the other, and which ones depends on the day the first began. So every day's trade is priced (`Held`), and a test is run
+from each of the first `begins` days: its profit is the average of these runs, its worst fall the worst of any, counted
+while a trade is open too (`Held.low`): a sold option may be deep in loss for days and still close in profit. The runs share
+the same few expiries, so step 3 asks for most expiries instead of most months; calm and big days say nothing about a trade of weeks.
+
     python -m bots.tradegenome_sentinel.publiclab search <plan json>    (the child process; the job starts it)
 """
 from __future__ import annotations
@@ -95,6 +101,56 @@ def same_key(ir: dict) -> str:
 
 # ---- the money of many rules, day by day
 
+class Held(dict):
+    """{start day: net} of a rule whose trades stay open for weeks, every day's trade priced as if no other was open."""
+
+    def __init__(self):
+        super().__init__()
+        self.at: dict[str, tuple[int, int]] = {}  # start day -> (opened ms, closed ms)
+        self.expiry: dict[str, str] = {}  # start day -> the expiry it held
+        self.low: dict[str, float] = {}  # start day -> the least it was worth on the way, after costs
+
+
+def chains(n: Held, days: list[str], begins: int, way: bool = True) -> tuple[dict[str, float], float]:
+    """The rule run one trade at a time from each of the first `begins` days: ({day: its net x the share of the runs that
+    traded it}, the worst fall of any run: from its best closed result to its least worth on the way; way=False: closed
+    results only, as a backtest counts it)."""
+    on = [d for d in days if d in n and n[d] is not None]
+    first, got, worst = on[:max(1, begins)], {}, 0.0
+    for i in range(len(first)):
+        run = peak = 0.0
+        free = -1
+        for d in on[i:]:
+            if n.at[d][0] <= free:
+                continue
+            free = n.at[d][1]
+            if way:
+                worst = max(worst, peak - run - n.low.get(d, 0.0))
+            run += n[d]
+            peak = max(peak, run)
+            worst = max(worst, peak - run)
+            got[d] = got.get(d, 0.0) + n[d] / len(first)
+    return got, worst
+
+
+def way_down(pos: dict, t: dict, chain, broker: str | None) -> tuple[dict, float]:
+    """(position.run, the least the trade was worth at any price it checked, after its costs). Read where run checks its money
+    exits: run's own `path` works out the charges of every minute, which makes a search four times slower. For the search's own
+    process only (one search, one thread)."""
+    from bots.tradegenome_sentinel.options import position
+    check, low = position._exit_hit, [0.0]
+
+    def look(exits, pnl, *a):
+        low[0] = min(low[0], pnl)
+        return check(exits, pnl, *a)
+    position._exit_hit = look
+    try:
+        p = position.run(pos, t, chain, broker)
+    finally:
+        position._exit_hit = check
+    return p, low[0] - (p.get("charges_inr") or 0.0)
+
+
 class Prices:
     """Prices rules on one market's minutes and stored chain: every day is read once for a whole batch of rules."""
 
@@ -124,16 +180,20 @@ class Prices:
         for i, ir in enumerate(irs):
             for t in self.starts(ir, lo, hi):
                 per.setdefault(history.ist_day(t["entry_ms"]).isoformat(), []).append((i, t))
-        out: list[dict[str, float | None]] = [{} for _ in irs]
-        gate = [position.waits(ir) for ir in irs]
+        from bots.tradegenome_sentinel.strategies import ir_eval
+        out: list[dict[str, float | None]] = [Held() if ir_eval.long_trade(ir) else {} for ir in irs]
         for n, day in enumerate(sorted(per)):
             if tell:
                 tell(n / len(per), day, out)
             for i, t in per[day]:
-                if not gate[i][0](t["entry_ms"]):
+                held = isinstance(out[i], Held)
+                if held and day in out[i]:  # one start a day
                     continue
-                p = position.run(irs[i]["position"], t, self.chain, self.broker)
-                gate[i][1](t, p)
+                p, low = way_down(irs[i]["position"], t, self.chain, self.broker) if held else (position.run(irs[i]["position"], t, self.chain, self.broker), 0.0)
+                if held and p.get("opened"):
+                    out[i].at[day] = (t["entry_ms"], p.get("exit_ms") or t["exit_ms"])
+                    out[i].expiry[day] = min(lg["expiry"] for lg in p["legs"])
+                    out[i].low[day] = low
                 net = p["net_inr"] if p.get("opened") and p.get("status") in ("win", "loss") else None
                 out[i][day] = None if net is None or out[i].get(day, 0.0) is None else out[i].get(day, 0.0) + net
         return out
@@ -156,8 +216,11 @@ def shared(base: dict, nets: list[dict], days: list[str], keep: float) -> tuple[
     return [d for d in own if d not in gone], out
 
 
-def measure(nets: dict, days: list[str]) -> tuple[float, float]:
-    """(net, worst fall as a positive number) over these days; a day without a trade counts 0."""
+def measure(nets: dict, days: list[str], begins: int = 1) -> tuple[float, float]:
+    """(net, worst fall as a positive number) over these days; a day without a trade counts 0. begins: see chains."""
+    if isinstance(nets, Held):
+        got, worst = chains(nets, days, begins)
+        return sum(got.values()), worst
     run = peak = fall = 0.0
     for d in days:
         run += nets.get(d) or 0.0
@@ -173,8 +236,12 @@ def big_days(days: list[str], moves: dict, share: float) -> set[str] | None:
     return set(sorted(days, key=lambda d: -abs(moves[d]))[:round(len(days) * share)])
 
 
-def by_month(nets: dict, days: list[str]) -> list[list]:
-    """[[month, net, days], …]"""
+def by_month(nets: dict, days: list[str], begins: int = 1) -> list[list]:
+    """[[month, net, days], …]; trades held for weeks go to the month of their expiry."""
+    if isinstance(nets, Held):
+        got, _ = chains(nets, days, begins)
+        of = lambda d: nets.expiry[d][:7]  # noqa: E731
+        return [[m, round(sum(got.get(d, 0.0) for d in g)), len(g)] for m, g in ((m, list(g)) for m, g in itertools.groupby(sorted((d for d in days if d in nets.expiry), key=of), key=of))]
     return [[m, round(sum(nets.get(d) or 0.0 for d in g)), len(g)] for m, g in ((m, list(g)) for m, g in itertools.groupby(days, key=lambda d: d[:7]))]
 
 
@@ -193,6 +260,7 @@ class Search:
         self.seen: dict[str, int] = {}
         self.clash = {(a, x, b, y) for a, x, b, y in plan.get("clashes") or []} | {(b, y, a, x) for a, x, b, y in plan.get("clashes") or []}
         self.plan_n = [0, 0, 0]
+        self.begins = 1
 
     # -- making and running tests
     def rule(self, c: dict) -> dict:
@@ -242,9 +310,16 @@ class Search:
     # -- judging
     def score(self) -> None:
         self.days, self.out = shared(self.base, [t["days"] for t in self.tests], self.all_days, self.p["checks"]["keep_days"])
-        self.net0, self.fall0 = measure(self.base, self.days)
+        self.net0, self.fall0 = measure(self.base, self.days, self.begins)
         for t in self.tests:
-            t["net"], t["fall"] = measure(t["days"], self.days)
+            t["net"], t["fall"] = measure(t["days"], self.days, self.begins)
+
+    def each(self, nets: dict, days: list[str]) -> dict:
+        """What each day adds to the net of these days."""
+        return chains(nets, days, self.begins)[0] if isinstance(nets, Held) else nets
+
+    def big(self, days: list[str]) -> set[str] | None:
+        return None if isinstance(self.base, Held) else big_days(days, self.moves, self.p["checks"]["big_share"])
 
     def rank(self, t: dict) -> float:
         return t["net"] - t["fall"]
@@ -252,7 +327,7 @@ class Search:
     def beats(self, i: int) -> bool:
         t = self.tests[i]
         edge = self.p["checks"]["clearly_better"] * max(abs(self.net0), self.fall0) if self.p.get("further") else 0.0
-        return i not in self.out and t["net"] > self.net0 + edge and t["fall"] < self.fall0
+        return i not in self.out and t["net"] > self.net0 + edge and (t["fall"] < self.fall0 or t["fall"] == self.fall0 == 0)
 
     def may(self, k: str) -> list[int]:
         """The values of a setting this search may use, in their order: the chosen ones and the rule's own."""
@@ -297,10 +372,10 @@ class Search:
         steps = [k for k in t["c"] if len(self.sets[k]["values"]) > 2]
         if any(not any(j is not None and j not in self.out and c.get(k) != t["c"][k] for c, j in got) for k in steps):
             return 2, "unlooked"
-        months = [n for _, n, d in by_month(t["days"], self.days) if d >= self.p["checks"]["month_days"]]
+        months = [n for _, n, d in by_month(t["days"], self.days, self.begins) if d >= self.p["checks"]["month_days"]]
         if months and sum(n > 0 for n in months) * 2 <= len(months):
-            return 3, "months"
-        big = big_days(self.days, self.moves, self.p["checks"]["big_share"])
+            return 3, "expiries" if isinstance(self.base, Held) else "months"
+        big = self.big(self.days)
         if big is not None:
             on = sum(t["days"].get(d) or 0.0 for d in big)
             if on <= 0:
@@ -368,9 +443,12 @@ class Search:
         while left and (new := self.near(min(left, r["batch"]))):
             self.run(new, 3)
             left -= len(new)
-        for _ in range(4):  # the whole line of each changed setting for the ones that count: the page draws it
+        for _ in range(8):  # the whole line of each changed setting for the ones that count: the page draws it
             pick = self.order(i for i in range(len(self.tests)) if self.why_out(i)[0] == 4)[:self.p["checks"]["exam_tries"]] or [self.best()]
             new = self.fresh([c for i in pick for c in self.line(i)])
+            late = [i for i in range(len(self.tests)) if self.why_out(i)[1] == "unlooked" and self.rank(self.tests[i]) > self.rank(self.tests[pick[0]])]
+            if not new and late:  # a better one turned up on the way: its neighbours decide
+                new = self.fresh(self.beside(self.order(late)[0]))
             if not new:
                 break
             self.plan_n[2] = max(self.plan_n[2], sum(t["r"] == 3 for t in self.tests) + len(new))
@@ -397,8 +475,8 @@ class Search:
         days = [d for d in sorted(self.moves) if x["from"] <= d <= x["to"] and all(n.get(d, 0.0) is not None for n in nets)]
         if len(days) < self.p["checks"]["exam_days"]:
             return {"days": days, "nets": nets, "short": True}
-        base = measure(nets[0], days)[0]
-        return {"days": days, "nets": nets, "base": base, "tries": [[i, round(m := measure(n, days)[0]), m > 0 and m > base] for i, n in zip(tops, nets[1:])]}
+        base = measure(nets[0], days, self.begins)[0]
+        return {"days": days, "nets": nets, "base": base, "tries": [[i, round(m := measure(n, days, self.begins)[0]), m > 0 and m > base] for i, n in zip(tops, nets[1:])]}
 
     def go(self) -> dict:
         t0 = time.monotonic()
@@ -412,6 +490,10 @@ class Search:
                 raise Stopped
             self.tell(phase="base", share=round(share, 3), day=day, trades=[[d, round(v)] for d, v in nets[0].items() if v is not None] if nets else [])
         self.base = self.price([self.p["ir"]], self.lo, self.hi, tell)[0]
+        if isinstance(self.base, Held):  # only a day whose trade could close before the hidden months is a day to begin on
+            self.all_days = [d for d in self.all_days if d in self.base]
+            opened = [self.base.at[d] for d in self.all_days if d in self.base.at]
+            self.begins = max(1, min(len(opened) // 2, max((sum(a <= b[0] <= z for b in opened) for a, z in opened), default=1)))
         self.seen[key_of(self.rule({}))] = -1
         self.score()
         need = self.p["checks"]["min_days"]
@@ -448,7 +530,7 @@ class Search:
     def report(self, winner: int | None, ex: dict | None, seconds: float) -> dict:
         i = self.best() if winner is None else winner
         t, d = self.tests[i], self.days
-        big = big_days(d, self.moves, self.p["checks"]["big_share"])
+        big = self.big(d)
         on = None if big is None else sum(t["days"].get(x) or 0.0 for x in big)
         lines = []
         for k in t["c"]:
@@ -465,7 +547,8 @@ class Search:
         done = ex if ex and "tries" in ex else None
         n = tuple(self.ex_i(ex, i)) if done else ()
         own = [x for x in self.all_days if self.base.get(x, 0.0) is not None]
-        whole = measure(self.base, own)
+        whole = (sum((c := chains(self.base, own, 1, way=False))[0].values()), c[1]) if isinstance(self.base, Held) else measure(self.base, own)
+        base, mine = self.each(self.base, d), self.each(t["days"], d)
         return {"base": {"net": round(self.net0), "fall": round(self.fall0)},
                 "own": {"days": len(own), "net": round(whole[0]), "fall": round(whole[1]),  # the version on every day it has a price for: its own backtest
                         "left": [[x, round(self.base.get(x) or 0)] for x in own if x not in set(d)]},
@@ -473,12 +556,17 @@ class Search:
                 "tests": [{"c": [[k, v] for k, v in x["c"].items()], "r": x["r"], "n": round(x["net"]), "f": round(x["fall"]), "k": x["k"], "w": x["w"]} for x in self.tests],
                 "rounds": self.plan_n, "winner": winner, "best": i, "flat": [k for k in self.flat if k not in t["c"]],
                 "mixed": sorted({k for x in self.tests if x["r"] == 2 for k in x["c"]}, key=self.ids.index), "lines": lines,
-                "months": by_month(t["days"], d), "big": None if on is None else round(on), "calm": None if on is None else round(t["net"] - on),
-                "learn": [[round(self.base.get(x) or 0), round(t["days"].get(x) or 0)] for x in d],
+                "months": by_month(t["days"], d, self.begins), "big": None if on is None else round(on), "calm": None if on is None else round(t["net"] - on),
+                "learn": [[round(base.get(x) or 0), round(mine.get(x) or 0)] for x in d],
                 "exam": {"from": done["days"][0], "to": done["days"][-1], "days": len(done["days"]), "base": round(done["base"]), "tries": done["tries"],
-                         "series": [[round(done["nets"][0].get(x) or 0), round(done["nets"][n[0]].get(x) or 0)] for x in done["days"]] if n else [],
-                         "months": by_month(done["nets"][n[0]], done["days"]) if n else []} if done else None,
-                "exam_short": bool(ex and ex.get("short")), "seconds": round(seconds)}
+                         "series": self.pair(done, n[0]) if n else [],
+                         "months": by_month(done["nets"][n[0]], done["days"], self.begins) if n else []} if done else None,
+                "exam_short": bool(ex and ex.get("short")), "seconds": round(seconds),
+                **({"held": {"begins": self.begins, "expiries": len({self.base.expiry[x] for x in d if x in self.base.expiry})}} if isinstance(self.base, Held) else {})}
+
+    def pair(self, done: dict, i: int) -> list[list[int]]:
+        a, b = (self.each(done["nets"][x], done["days"]) for x in (0, i))
+        return [[round(a.get(x) or 0), round(b.get(x) or 0)] for x in done["days"]]
 
     def ex_i(self, ex: dict, i: int) -> list[int]:
         """Where test i stands in the exam's nets (0 is the rule itself)."""
@@ -504,7 +592,61 @@ def result_of(plan: dict, minutes_of=None, chain=None, progress=None, stopped=No
     mk = ir_eval.market_of(ir)
     lo, end = _ms(plan["learn"]["from"]), _ms((plan.get("exam") or plan["learn"])["to"], 1)
     mins = (minutes_of or bench.load_minutes)(mk, lo - max(6, ir_eval.warm_days(ir)) * bench.DAY_MS, end)
-    ch = chain or position.chain_for(ir, kind=history.SharedDays)
+    held = ir_eval.long_trade(ir)
+    ch = chain or position.chain_for(ir, kind=held_days() if held else history.SharedDays)
+    was = history.KEEP_DAYS
+    history.KEEP_DAYS = HELD_KEEP_DAYS if held else was  # this process prices one search only
+    try:
+        return _result(plan, ir, mk, mins, ch, lo, end, progress, stopped)
+    finally:
+        history.KEEP_DAYS = was
+
+
+HELD_KEEP_DAYS = 32  # a trade held for weeks reads a month of days, and the next rule reads the same ones
+
+
+def held_days():
+    from bots.tradegenome_sentinel.options import history
+
+    class HeldDays(history.SharedDays):
+        """SharedDays that finds a price again without looking it up: every rule walks the same month minute by minute."""
+
+        def __init__(self, *a, **k):
+            super().__init__(*a, **k)
+            self._found: dict = {}  # expiry -> ms -> its Snap in the days kept
+            self._window, self._ours = (0, 0), False
+
+        def focus(self, expiry, strikes, lo_ms, hi_ms, add=False):
+            before = set(self._held)
+            super().focus(expiry, strikes, lo_ms, hi_ms, add)
+            self._window = (lo_ms, hi_ms)  # inside it every kept day has this trade's strikes
+            if not before <= set(self._held):  # a day left the memory: it may come back as new Snaps
+                self._found = {}
+
+        def snapshot(self, ms, expiry):
+            if not self._open or not self._window[0] <= ms <= self._window[1]:
+                return super().snapshot(ms, expiry)
+            at = self._found.setdefault(expiry, {})
+            if ms in at:
+                return at[ms]
+            self._ours = False
+            snap = super().snapshot(ms, expiry)
+            if self._ours:
+                at[ms] = snap
+            return snap
+
+        def _load(self, cid, ms, source):
+            for snaps in self._open if source == "intraday" else ():
+                if cid in snaps:
+                    self._ours = True
+                    return snaps[cid]
+            return super()._load(cid, ms, source)
+    return HeldDays
+
+
+def _result(plan, ir, mk, mins, ch, lo, end, progress, stopped) -> dict:
+    from bots.tradegenome_sentinel.options import position
+    from bots.tradegenome_sentinel.strategies import ir_eval
     s = Search({**plan, "ir": ir}, Prices(mk, mins, ch), position.day_moves(mins, lo, end), tell=progress.put if progress else None, stopped=stopped)
     return {**s.go(), "engine": ir_eval.ENGINE_VERSION}
 

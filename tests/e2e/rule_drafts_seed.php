@@ -75,6 +75,13 @@ if (getenv('TG_E2E_VERSIONS')) {  // one strategy changed four times (mockup 128
     $v4['position']['legs'][1]['exit'] = $leg(34) + $again;
     $from = null;
     foreach ([[$v1, -180, 1500, 0], [$v2, -45, 1300, 1], [$v3, -40, 1250, 2], [$v4, -420, 900, 3]] as [$rule, $drift, $size, $k]) {
+        if (getenv('TG_E2E_HELD')) {  // sold near ₹40 and held to 2 days before the expiry, like the owner's natural gas rule of 27 Dec 2026
+            $rule['exit'] = [];
+            $rule['position']['exits'] = [['kind' => 'before_expiry_days', 'value' => 2], ['kind' => 'lock_inr', 'value' => 2000 + 500 * $k, 'keep' => 1000]];
+            foreach ([0, 1] as $i) {
+                $rule['position']['legs'][$i] = ['strike' => ['rule' => 'premium', 'inr' => 40], 'exit' => ['then' => 'stay', 'stop' => ['unit' => 'pct', 'value' => 150], 'target' => ['unit' => 'pct', 'value' => 80]]] + $rule['position']['legs'][$i];
+            }
+        }
         $d = app(App\Domain\PublicLab\Actions\SaveBuiltRule::class)($rule, $from);
         app(DecideRuleDraft::class)->approve($d, $owner);
         $list = $moves = [];
