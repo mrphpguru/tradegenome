@@ -1,6 +1,6 @@
 # task.md — the live hand-over (read first, update last)
 
-**Last updated:** 27 Dec 2026. Everyone works from this page, on several machines. **Start:** `git pull`, read this, then the
+**Last updated:** 28 Dec 2026. Everyone works from this page, on several machines. **Start:** `git pull`, read this, then the
 newest dated lines of `docs/TODO.md`, then check the feed (`php artisan market:health-json` in the T40 live checkout,
 read-only; fix what is short). **With the work, same commit:** the owning doc or a memory file and a dated `docs/TODO.md` line
 (compulsory, SC-1 R20; a push without them is stopped). Keep this page **short and true**: a finished item leaves it and
@@ -11,6 +11,8 @@ gets its line in `docs/PROGRESS.md`. Older text, word for word: `docs/archive/ta
   114 and 115. Built and switched off: Kotak and Fyers orders, trades with several legs, checks in ₹, dry run, One-click with PIN. Next:
   a dry run on a market day, the gate, his limits typed on the Auto trade page (live 27 Dec, mockup 132). **No real order without his yes.**
 - **Docs compulsory** (owner, 27 Dec): SC-1 R20, `docs/docs_check.py`. Each clone needs once `git config core.hooksPath .githooks`.
+- **Option strategies held for days or weeks** (owner, 28 Dec): paper follows a trade of any length, on NSE, MCX and crypto; Find a better version works on them.
+  Natural gas mini version 5 on paper from Tue 29 Dec 10:00 IST; crude oil mini is built and searched next. Memory `mcx-option-selling`, SB-5 §4, doc 113 §1d / §1e.
 - **On paper:** RSI 52/32 v0.1 and v0.2 (NIFTY), News bracket (gold, silver), Asia sweep FVG (gold). Judge at about 30 trades.
 - **One-click on 8 crypto cells**, master switch DRY (▶ Place + PIN still sends a real order).
 
@@ -27,7 +29,8 @@ gets its line in `docs/PROGRESS.md`. Older text, word for word: `docs/archive/ta
 | BANKNIFTY, FINNIFTY, MIDCPNIFTY day end at 15:14 | TODO 9 Dec |
 
 ## Next, in order (after his answers)
-1. Prove builder paper: one rule to closed trades, compared with its test on the same days.
+1. Prove builder paper: NIFTY straddle version 5 (since 28 Dec) and natural gas version 5 to closed trades, compared with their tests on the same days.
+   A rule that starts on the clock is seen about 2 minutes late on NSE / MCX: must be fixed before One-click (TODO 28 Dec).
 2. The rest of doc 114 §9 and doc 115 §8. The Kotak test order passed 28 Dec; the same test at Fyers is next (doc 115 §9).
 3. Mockup 130, once he says yes. Story player: rows for trades without legs (SB-5 §4).
 4. Grade recipes reviewed about 9 Jan 2027 (doc 106 §6); first monthly charges check on 1 Jan 2027 (doc 104 §2).

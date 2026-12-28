@@ -37,7 +37,7 @@ Day-to-day detail is in `docs/TODO.md` (dated lines) and `docs/task.md` (now / n
 ### Built, but switched off or waiting
 | What | State | Doc |
 |---|---|---|
-| **Paper for builder rules** | Built and deployed, but **not proven**: no closed paper trade yet; the five versions that were started are all paused | SB-5 §3 |
+| **Paper for builder rules** | Built; follows trades of any length on all three markets (28 Dec). **Not proven yet:** NIFTY straddle version 5 made its first paper trade on 28 Dec, natural gas version 5 starts on 29 Dec | SB-5 §3 |
 | **Auto** (no approval) | Built, locked for every strategy. Needs a passed holdout, 20 One-click trades and the owner's yes | docs 101, 114 §7 |
 | **Orders on NSE and MCX** | **Built for Kotak 27 Dec, switched off, never used.** Dry run for every rule on paper; One-click with PIN. Waits for the owner's ₹ limits, a registered fixed internet address and his yes | doc 115 §5 |
 | **One-click for builder rules** | NSE / MCX: built, off. Crypto: not built, the auto job does not read them | doc 114 §4 |
@@ -125,6 +125,7 @@ FCR break, EMA5 near, EMA 5/9 hammer, EMA20 reclaim 5M, Trend Rider, gold up-mov
 - 24 to 25 Dec: trend lines, structure, levels, candles, zones, order blocks, supply / demand and Fibonacci in the builder (tested side by side: none holds up alone); MCX trade Story; Asia box, News bracket and RSI 52/32 read the library, every trade the same; Start step checked piece by piece (rule engines 8 to 11).
 - 26 Dec: drafts list, archive and delete, details page, each leg on its own, margin library, waiting screen, versions side by side, **Find a better version**.
 - 27 Dec: a combination that failed the hidden exam can no longer win a later search. **Agreed: Sentinel handles every live trade on NSE, MCX and crypto** (doc 114). **Docs compulsory** (R20), every mockup listed and linked, status pages brought up to date. **Kotak orders and trades with several legs built, switched off** (doc 115).
+- 28 Dec: **trades held for days or weeks** (option legs to near expiry, any market): backtest, Find a better version (a trade begun on every day, averaged, open losses counted) and paper; every leg says strike, entry, exit, money and distance. Natural gas mini version 5 is the first found by the search. The Kotak test order passed.
 
 ---
 
