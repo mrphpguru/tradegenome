@@ -23,6 +23,7 @@ Sentinel docs keep their number: the next new one is **116** (108 is a mockup on
 |---|---|
 | [`../README.md`](../README.md) | What TradeGenome is, the two halves, machines, how sessions work |
 | [`task.md`](task.md) | **Now:** active work, waiting on the owner, next in order |
+| [`RECENT_WORK.md`](RECENT_WORK.md) | What happened 24–28 Dec 2026, for a new agent (strategies, live vs branch, test orders, T40 lessons) |
 | [`TODO.md`](TODO.md) | **The one to-do list** (dated lines, never rewritten) |
 | [`PROGRESS.md`](PROGRESS.md) | Timeline and status board (live / waiting / paused / retired) |
 | [`START_HERE.md`](START_HERE.md) | "I want to… → it exists here": search before building |

@@ -1,12 +1,17 @@
 # task.md — the live hand-over (read first, update last)
 
-**Last updated:** 27 Dec 2026. Everyone works from this page, on several machines. **Start:** `git pull`, read this, then the
+**Last updated:** 28 Dec 2026. **What happened 24–28 Dec, for a new agent: [`RECENT_WORK.md`](RECENT_WORK.md).** Everyone works from this page, on several machines. **Start:** `git pull`, read this, then the
 newest dated lines of `docs/TODO.md`, then check the feed (`php artisan market:health-json` in the T40 live checkout,
 read-only; fix what is short). **With the work, same commit:** the owning doc or a memory file and a dated `docs/TODO.md` line
 (compulsory, SC-1 R20; a push without them is stopped). Keep this page **short and true**: a finished item leaves it and
 gets its line in `docs/PROGRESS.md`. Older text, word for word: `docs/archive/task_until_2026-12-27.md`.
 
 ## Active now
+- **28 Dec afternoon, after the NIFTY paper trade closes (~14:25 IST):** merge the builder branch `claude/project-thread-uuzfp3`
+  and the live trading branch `claude/project-thread-57ab2d` to `main`, deploy (restart alerts, leg-watch, builder, public-lab), put
+  natural gas version 5 (draft 79, version id 78) on paper (first trade Tue 29 Dec 10:00), then the crude oil mini rule: save,
+  backtest, one Find a better version search with its exam (owner yes 28 Dec 09:31). Fyers test order Tue 29 Dec 09:30 after the
+  owner saves the new Fyers app ID and secret (after 15:30 on 28 Dec). The Kotak test order PASSED on 28 Dec 09:30.
 - **NSE and MCX live trading, end to end** (owner, 27 Dec: "finish one by one … kotack api first then fyers and dhan later"). Docs
   114 and 115. Built and switched off: Kotak and Fyers orders, trades with several legs, checks in ₹, dry run, One-click with PIN. Next:
   a dry run on a market day, the gate, his limits typed on the Auto trade page (live 27 Dec, mockup 132). **No real order without his yes.**
@@ -28,7 +33,7 @@ gets its line in `docs/PROGRESS.md`. Older text, word for word: `docs/archive/ta
 
 ## Next, in order (after his answers)
 1. Prove builder paper: one rule to closed trades, compared with its test on the same days.
-2. The rest of doc 114 §9 and doc 115 §8. First: the one test order, Monday 28 Dec 09:30 (doc 115 §9).
+2. The rest of doc 114 §9 and doc 115 §8. Kotak test order passed 28 Dec; Fyers test order Tue 29 Dec 09:30 (doc 115 §9).
 3. Mockup 130, once he says yes. Story player: rows for trades without legs (SB-5 §4).
 4. Grade recipes reviewed about 9 Jan 2027 (doc 106 §6); first monthly charges check on 1 Jan 2027 (doc 104 §2).
 
