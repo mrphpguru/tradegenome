@@ -29,3 +29,4 @@ the chart read the same list (home service `/api/coach/trades`, `coach.js`). The
 (`story-player.js byDay`). The month total and the average beside the backtest: `record_line` in `coach/trades.py`, always with
 the number of trades.
 See [[alert-cards-rule]], [[mcx-option-selling]].
+- **Links to a trade (28 Dec):** a builder trade lives on the journal (port 80). Browsers drop ":80", so every page link goes through `AppLinks.rehost`, which knows this; never write `new URL(u).port` yourself. State: 7cc6782c live 28 Dec 15:40 IST, the chart part shows after the owner restarts the charts.

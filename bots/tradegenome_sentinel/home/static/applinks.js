@@ -22,7 +22,8 @@ const AppLinks = (() => {
   const rehost = (url) => {
     try {
       const u = new URL(url, location.href);
-      return u.port ? at(u.port, u.pathname + u.search + u.hash) : u.href;
+      const port = u.port || (u.hostname === APP_MAP.local_host ? "80" : "");  // URL drops ":80", the journal's port
+      return port ? at(port, u.pathname + u.search + u.hash) : u.href;
     } catch { return null; }
   };
   if (base) {
