@@ -1396,12 +1396,7 @@ def pass_irpaper(m: store.Market, state: dict, s: dict, now: datetime, root: Pat
     return out
 
 
-def rule_markets() -> dict[str, store.Market]:
-    """Markets only builder rules trade, with no Sentinel chart (MCX, owner 22 Dec 2026): the option underlyings whose
-    chart is their own front-month future. The loop runs their paper rules only (no price alerts, trades or engines)."""
-    from bots.tradegenome_sentinel.options import catalog
-    return {u["market"]: store.Market(u["market"], f"MCX {u['name']}", u["future_prefix"], 0, 2)
-            for u in catalog.underlyings()["underlyings"] if u.get("future_prefix") and u["status"] == "built" and u.get("market")}
+rule_markets = store.rule_markets
 
 
 def pass_rule_market(m: store.Market, state: dict, now: datetime, root: Path = store.ROOT) -> dict:

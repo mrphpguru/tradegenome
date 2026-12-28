@@ -189,6 +189,10 @@ a { color: inherit; text-decoration: none; }
 .mk { display: grid; grid-template-columns: 110px 72px minmax(0, 1fr) 110px 170px; gap: 18px; align-items: center; padding: 13px 6px; border-top: 1px solid var(--rule); }
 .mk:hover { background: var(--s1); } .mk .nm { font-weight: 600; font-size: 15px; } .mk .st { color: var(--ink-3); font-size: 12.5px; }
 .mk .px { text-align: right; } .mk .px .n { font-size: 15px; font-weight: 500; } .mk .px .c { font: 12px var(--num); }
+.trs { display: grid; gap: 2px; padding: 0 6px 10px; }
+.trs .tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; padding: 7px 0; font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+.trs .tr b { font-weight: 600; color: var(--ink); } .trs .tr b span { font-weight: 500; color: var(--ink-3); } .trs .tr b.m { font-family: var(--num); } .trs .tr b.go { color: var(--go); } .trs .tr b.stop { color: var(--stop); }
+.trs .tr > span { grid-column: 1 / -1; } .trs a.tr:hover b { text-decoration: underline; }
 .genome { display: flex; gap: 3px; } .genome span { width: 12px; height: 18px; border-radius: 3px; background: var(--empty); }
 .genome .go { background: var(--go); } .genome .hold { background: var(--hold); } .genome .stop { background: var(--stop); }
 .spark { width: 100%; height: 28px; display: block; }
@@ -199,7 +203,7 @@ a { color: inherit; text-decoration: none; }
 @media (max-width: 760px) {
   .cols { grid-template-columns: 1fr; gap: 26px; }
   .mk { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 13px 2px; }
-  .mk .sp-c { display: none; } .mk .genome { grid-column: 1; } .mk .px { grid-row: 1 / span 2; grid-column: 2; } .mk .st { grid-column: 1 / -1; }
+  .trs { padding: 0 2px 10px; } .mk .sp-c { display: none; } .mk .genome { grid-column: 1; } .mk .px { grid-row: 1 / span 2; grid-column: 2; } .mk .st { grid-column: 1 / -1; }
 }
 
 /* the timeline */

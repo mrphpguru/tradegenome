@@ -5,7 +5,7 @@
 Approved by the owner on 19 Nov 2026 (mockup version 3: `mockups/83_app_design_mockup.html`). The rule for every page
 of the one installable app; Sentinel and the journal follow it.
 
-**Mockups:** [83](mockups/83_app_design_mockup.html) App look: Today, Alerts, Markets, Rules (built) · [134 v3](mockups/134_one_story/v3/README.md) the coach covers every strategy trade (waits for his yes). Owner's words: [mockup list](mockups/README.md).
+**Mockups:** [83](mockups/83_app_design_mockup.html) App look: Today, Alerts, Markets, Rules (built) · [134 v3](mockups/134_one_story/v3/README.md) the coach covers every strategy trade ("Yes, build it" and "First link builder strategy to coach", 28 Dec 15:11 IST; the Today part is built, §Today). Owner's words: [mockup list](mockups/README.md).
 
 ## 1 · The idea
 
@@ -14,6 +14,12 @@ The app answers one question at a time, in the Decision Spine's order (**Day →
 
 - **Today** (the start page) opens with the coach's answer in one sentence, in the voice face:
   *"Today is a day to stand aside."* One plain line under it says why (the trader's own rule).
+  **Every strategy trade (28 Dec 2026):** the coach also reads the trades that are not coach setups, from `coach/trades.py`: builder
+  rules on paper or live (`stages.json` + `v{id}__{market}.json`, written by the alert loop), RSI 52/32 (`/api/rsi5232/now`) and the
+  paper engines (news bracket, Asia box, Asia sweep FVG). An open trade is in the sentence, in Focus / Trust / Trigger and under its
+  market: legs, distance to the strikes, rupees, what ends it, next check; a tap opens its story. A finished one stays for the day, a
+  waiting rule says its next possible start (exchange calendar, `session_catalog`). MCX markets have a row without a chart. "Stand
+  aside" still comes first. Builder and RSI 52/32 messages are category "setups" in `alerts/board.py`, so "What happened" shows them.
 - **The Spine**: five beats in a line (vertical on a phone), each with a word, a short line and a state colour.
 - **The genome**: every market carries five small bases, one per beat: green clear, amber wait, red the trader's rule
   says no, grey nothing yet. One glance across the markets shows where each stands.

@@ -44,13 +44,21 @@ function render(d) {
     <h1 class="voice">${e(v.lead)} <em class="${e(v.tone)}">${e(v.emph)}</em></h1>${v.sub ? `<p class="voice-sub">${e(v.sub)}</p>` : ""}`;
   const spine = `<div class="spine">${d.spine.map((b) => `<div class="beat ${e(b.tone)}"><div class="node"><i></i></div><div class="q">${e(b.q)}</div>` +
     `<div class="a ${e(b.tone)}">${e(b.a)}</div><div class="w">${e(b.w)}</div></div>`).join("")}</div>`;
+  const inr = (v) => `${Math.round(v) < 0 ? "−" : Math.round(v) > 0 ? "+" : ""}₹${Math.abs(Math.round(v)).toLocaleString("en-IN")}`;
+  // a strategy trade of this market (coach/trades.py): how it stands, what can end it; a tap opens its story
+  const trade = (t) => {
+    const inside = `<b>${e(t.name)} <span>${e(t.tag)}${t.state === "over" ? " · over" : ""}</span></b><b class="m ${t.inr == null ? "" : t.inr >= 0 ? "go" : "stop"}">${t.inr == null ? "" : inr(t.inr)}</b>` +
+      `<span>${e([t.say, t.ends].filter(Boolean).join(" "))}</span>`;
+    return t.url ? `<a class="tr" href="${e(rehost(t.url))}">${inside}</a>` : `<div class="tr">${inside}</div>`;
+  };
   const rows = d.markets.map((m) => {
     const up = (m.change_pct || 0) >= 0;
-    return `<a class="mk" href="${e(at(m.port, "/?mode=live&view=trading"))}"><div class="nm">${e(m.label)}</div>` +
+    const line = m.error ? "coach not read" : m.line, tag = m.port ? "a" : "div", own = (m.trades || []).map(trade).join("");
+    return `<${tag} class="mk"${m.port ? ` href="${e(at(m.port, "/?mode=live&view=trading"))}"` : ""}><div class="nm">${e(m.label)}</div>` +
       `<div class="genome" title="Day · Focus · Trust · Trigger · Self">${m.genome.map((g) => `<span class="${e(g)}"></span>`).join("")}</div>` +
-      `<div class="sp-c">${spark(m.spark, up)}</div><div class="px"><div class="n">${num(m.price, m.dp)}</div>` +
+      `<div class="sp-c">${spark(m.spark, up)}</div><div class="px"><div class="n">${m.port ? num(m.price, m.dp) : ""}</div>` +
       `<div class="c ${up ? "go" : "stop"}">${m.change_pct == null ? "" : `${up ? "+" : "−"}${Math.abs(m.change_pct).toFixed(2)}%`}</div></div>` +
-      `<div class="st">${e(m.error ? "coach not read" : m.line)}</div></a>`;
+      `${line ? `<div class="st">${e(line)}</div>` : ""}</${tag}>${own ? `<div class="trs">${own}</div>` : ""}`;
   }).join("");
   const feed = d.feed.length ? d.feed.map((f) => {
     const r = f.result || {}, tone = f.outcome === "won" ? "go" : f.outcome === "lost" ? "stop" : f.category === "price" ? "acc" : "";

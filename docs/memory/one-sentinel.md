@@ -22,5 +22,7 @@ every leg is closed. Mockup 134 waits for his yes, no code before it. 14:41 IST:
 14:50 IST: a separate page confused him ("The design is totally diff from our current sentinel design"). **Always start from the
 real page and add to it; read it fully first.** 14:51: the coach must cover every open trade and guide him: what is open,
 how it is doing, what can end it, whether he must do anything. 14:52: switch trades from the coach or the market page.
-134 v3 is drawn on the real Today and chart pages and waits for his yes.
+134 v3 is drawn on the real Today and chart pages. 15:11 IST: "First link builder strategy to coach so that conch guide us in home
+screen" = yes; built the same day for Today (`coach/trades.py`, doc 83). Still to build from v3: the coach card and market sheet on
+the chart, Story with legs in money, 📖 opening the open trade's story, comparison with the backtest and the month total.
 See [[alert-cards-rule]], [[mcx-option-selling]].

@@ -422,14 +422,87 @@ def viewers_read() -> tuple[dict, dict]:
     return answers, levels
 
 
+_DAYS: dict = {}  # exchange → (read at, its calendar)
+
+
+def _calendar(venue: str):
+    """The exchange's own trading calendar, read every 6 hours; None = not readable (weekdays then)."""
+    hit = _DAYS.get(venue)
+    if hit and time.time() - hit[0] < 21_600:
+        return hit[1]
+    try:
+        from bots.tradegenome_sentinel.data import nse_calendar
+        from bots.tradegenome_sentinel.store import db
+        conn = db.connect()
+        try:
+            cal = nse_calendar.from_db(conn, {"nse": "NSE_IDX", "mcx": "MCX_FUT"}[venue])
+        finally:
+            conn.close()
+    except Exception:  # noqa: BLE001 - the page says a possible start, never fails for it
+        cal = None
+    _DAYS[venue] = (time.time(), cal)
+    return cal
+
+
+_TRADES = {"at": 0.0, "data": None}
+
+
+def coach_trades(live: list[dict], now_ms: int) -> list[dict]:
+    """The strategy trades the coach speaks about beside its setups (coach/trades.py), from what the alert loop wrote and the NIFTY
+    viewer's RSI 52/32 answer; kept 15 s. One source that can't be read never hides the others."""
+    from bots.tradegenome_sentinel.alerts import irpaper
+    from bots.tradegenome_sentinel.coach import trades as ct
+    if _TRADES["data"] is not None and time.time() - _TRADES["at"] < 15:
+        return _TRADES["data"]
+    labels = {k: m.label for k, m in {**alerts_store.rule_markets(), **alerts_store.MARKETS}.items()}
+
+    def read(p: Path):
+        try:
+            return json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+
+    def rules():
+        rows = [{**r, "market": ir_eval.MARKET.get(r["market"], r["market"])} for r in read(irpaper.PAPER / "stages.json") or [] if r.get("ir_file")]
+        out = []
+        for r in rows:
+            venue = "nse" if r["market"] == "nifty" else "mcx" if r["market"].startswith("mcx_") else None
+            cal = _calendar(venue) if venue else None
+            out += ct.builder([r], lambda x: irpaper.export(x["ir_file"]), lambda vid, mk: read(irpaper.PAPER / f"v{vid}__{mk}.json"), now_ms, labels,
+                              (lambda d, cal=cal: cal.day(d).trading) if cal else None)
+        return out
+
+    def rsi():
+        m = alerts_store.MARKETS.get("nifty")
+        if m is None:
+            return []
+        try:
+            answer = _get_json(m.port, "/api/rsi5232/now", 6)
+        except Exception:  # noqa: BLE001 - then the alert loop's own state says whether it is in a trade
+            answer = None
+        price = next((x.get("price") for x in live if x["key"] == "nifty"), None)
+        return ct.rsi5232(None if (answer or {}).get("error") else answer, alerts_store.load_state(m), None if price is None else float(price), now_ms, m.label)
+
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    out = []
+    for f in (rsi, rules, lambda: ct.engines({k: alerts_store.load_state(m) for k, m in alerts_store.MARKETS.items()}, labels, now_ms)):
+        try:
+            out += f()
+        except Exception as e:  # noqa: BLE001
+            print(f"coach trades: {type(e).__name__}: {e}", flush=True)
+    out = ct.order(out)
+    _TRADES.update(at=time.time(), data=out)
+    return out
+
+
 def today_view() -> dict:
     """Today, the start page (home/today.py, doc 83)."""
     from bots.tradegenome_sentinel.alerts import board
     from bots.tradegenome_sentinel.coach import rules as cr
     from bots.tradegenome_sentinel.home import today
     answers, _ = viewers_read()
-    live = STATE.payload().get("markets") or []
-    return {**today.compose(answers, live, board.history(2), cr.live_engines()), "now_ms": int(time.time() * 1000),
+    live, now_ms = STATE.payload().get("markets") or [], int(time.time() * 1000)
+    return {**today.compose(answers, live, board.history(2), cr.live_engines(), coach_trades(live, now_ms), now_ms), "now_ms": now_ms,
             "system": STATE.payload().get("system")}
 
 

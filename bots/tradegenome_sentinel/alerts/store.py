@@ -278,6 +278,14 @@ def set_settings(m: Market, patch: dict, root: Path = ROOT, now: datetime | None
 
 # ---- the loop's writes --------------------------------------------------------------------------------------------
 
+def rule_markets() -> dict[str, "Market"]:
+    """Markets only builder rules trade, with no Sentinel chart (MCX, owner 22 Dec 2026): the option underlyings whose
+    chart is their own front-month future. The loop runs their paper rules only (no price alerts, trades or engines)."""
+    from bots.tradegenome_sentinel.options import catalog
+    return {u["market"]: Market(u["market"], f"MCX {u['name']}", u["future_prefix"], 0, 2)
+            for u in catalog.underlyings()["underlyings"] if u.get("future_prefix") and u["status"] == "built" and u.get("market")}
+
+
 def fired(m: Market, root: Path = ROOT, limit: int | None = None) -> list[dict]:
     p = folder(m, root) / "fired.jsonl"
     try:

@@ -9,13 +9,14 @@ each market's viewer (the page posts through the home server to it).
 """
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 from bots.tradegenome_sentinel.alerts import store
 from bots.tradegenome_sentinel.decisions import core as decisions
 
-SETUP_KINDS = ("ema5", "emabuy", "trend200", "ngfvg", "asiabo", "newsbr", "asiafvg")
+SETUP_KINDS = ("ema5", "emabuy", "trend200", "ngfvg", "asiabo", "newsbr", "asiafvg", "rsi5232", "irpaper")  # every strategy, the builder's too (owner 28 Dec 2026: they were filed under System, which is off)
 CATEGORY = {"ema5_near": "near", "price": "price", "zone": "price", "level": "levels", "trade": "trades"}
 CATEGORIES = [("setups", "Setups"), ("near", "Near misses"), ("price", "My price alerts"), ("levels", "Key levels"),
               ("trades", "Trades"), ("system", "System")]
@@ -27,6 +28,12 @@ def category(row: dict) -> str:
     if k in SETUP_KINDS:
         return "setups"
     return CATEGORY.get(k, "system")
+
+
+def _said(row: dict) -> str | None:
+    """won / lost of a finished builder trade: its result is in rupees and kept with the rule (alerts/irpaper.py), so the card's own word counts."""
+    m = re.search(r"Result: (win|loss)", row.get("text") or "") if row.get("kind") == "irpaper" and row.get("event") == "result" else None
+    return {"win": "won", "loss": "lost"}[m.group(1)] if m else None
 
 
 def _ms(row: dict) -> int:
@@ -110,7 +117,7 @@ def history(days: int = 7, now: datetime | None = None, root=store.ROOT, droot=d
         if d.get("text"):
             c["notes"].append(d["text"])
     out = []
-    for key, m in store.MARKETS.items():
+    for key, m in {**store.MARKETS, **store.rule_markets()}.items():
         for r in store.fired(m, root):
             at = _ms(r)
             if at < since:
@@ -122,7 +129,7 @@ def history(days: int = 7, now: datetime | None = None, root=store.ROOT, droot=d
                         "kind": r.get("kind"), "event": r.get("event"), "category": category(r), "title": r.get("title"),
                         "text": r.get("text"), "url": r.get("url"),
                         "trade": None if not t else {"engine": t[0], "key": t[1], "name": decisions.NAMES.get(t[0], t[0])},
-                        "outcome": decisions.outcome(res) if t else None, "result": res,
+                        "outcome": decisions.outcome(res) if t else _said(r), "result": res,
                         "decision": None if not c else c["action"], "notes": [] if not c else c["notes"],
                         "fire_ms": r.get("at_ms") or at, "levels": r.get("levels"), "card": r.get("card")})
     _price_rows_after(out, int(now.timestamp() * 1000), read_minutes or (lambda mk, since: recorded_minutes(mk, since, now)))
