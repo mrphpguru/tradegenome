@@ -244,6 +244,7 @@ const Sessions = {
       }
       if (end === null) return null;
     }
+    if (minutes && !w.minutes) end = Math.min(end, start + 60 * minutes);  // the first N minutes of any session (28 Dec 2026)
     return [start, end];
   },
   // High / low of each instance of named window `id` that has started by `clock`, from completed candles closed by

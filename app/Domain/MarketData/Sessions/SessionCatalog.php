@@ -374,6 +374,10 @@ final class SessionCatalog
                 return null;
             }
         }
+        if ($minutes && ! isset($w['minutes'])) {  // the first N minutes of any session (owner 28 Dec 2026: "first 3 hours of London")
+            $cut = $start->modify('+'.$minutes.' minutes');
+            $end = $cut < $end ? $cut : $end;
+        }
 
         return [$start->getTimestamp() * 1000, $end->getTimestamp() * 1000];
     }
@@ -383,7 +387,7 @@ final class SessionCatalog
     {
         $w = self::namedWindow($id);
         $r = self::resolve($id, $date, $tz, $minutes);
-        $name = ($w['name'] ?? $id).(isset($w['minutes']) ? ' ('.($minutes ?: $w['minutes']).' min)' : '');
+        $name = ($w['name'] ?? $id).(isset($w['minutes']) ? ' ('.($minutes ?: $w['minutes']).' min)' : ($minutes ? ', its first '.($minutes % 60 === 0 ? ($minutes / 60).' '.($minutes === 60 ? 'hour' : 'hours') : $minutes.' minutes') : ''));
         if ($r === null) {
             return $name;
         }
@@ -468,5 +472,48 @@ final class SessionCatalog
         }
 
         return self::describe((string) $window['session'], $date, $tz, isset($window['minutes']) ? (int) $window['minutes'] : null);
+    }
+
+    /**
+     * The catalog session a clock window means (owner 28 Dec 2026: "globally like session management"; THUMB RULE SC-1 R17):
+     * the whole session when their overlap is at least 75 % of both together ("19:00–03:00" New York = the
+     * Asian session), or the first part of a session when the window starts within 30 minutes of its open and ends inside it
+     * ("02:30–06:00" = the first 3 hours of London). Today's clock times in $tz; null when no session fits.
+     *
+     * @return array{session: string, minutes?: int}|null
+     */
+    public static function matchWindow(string $from, string $to, string $tz, ?string $market): ?array
+    {
+        $min = fn (string $t) => (int) substr($t, 0, 2) * 60 + (int) substr($t, 3, 2);
+        $span = function (string $a, string $b) use ($min): array {
+            $f = $min($a);
+            $t = $min($b);
+
+            return [$f, $t + ($t <= $f ? 1440 : 0)];
+        };
+        [$f, $t] = $span($from, $to);
+        $best = null;
+        foreach (self::namedWindows($market) as $s) {
+            $c = self::clock(['session' => $s['id']], $tz);
+            if ($c === null) {
+                continue;
+            }
+            [$a, $b] = $span($c['from'], $c['to']);
+            foreach ([0, 1440, -1440] as $shift) {  // a session that opens just before midnight against a window just after it
+                [$a2, $b2] = [$a + $shift, $b + $shift];
+                $share = max(0, min($t, $b2) - max($f, $a2)) / max(1, max($t, $b2) - min($f, $a2));
+                if ($share >= 0.75 && ($best === null || $share > $best[0])) {
+                    $best = [$share, ['session' => $s['id']]];
+                }
+                if (abs($f - $a2) <= 30 && $t > $a2 && $t < $b2 && isset($s['minutes']) === false) {
+                    $part = 0.5 + 0.49 * (1 - abs($f - $a2) / 30);  // a first part, ranked below an exact whole session
+                    if ($best === null || $part > $best[0]) {
+                        $best = [$part, ['session' => $s['id'], 'minutes' => $t - $a2]];
+                    }
+                }
+            }
+        }
+
+        return $best[1] ?? null;
     }
 }

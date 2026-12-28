@@ -169,7 +169,8 @@ def _anchor_at(a: dict, d) -> datetime | None:
 
 def resolve(wid: str, day, tz: str, minutes: int | None = None) -> tuple[int, int] | None:
     """(start ms, end ms) of window wid on rule day `day` (a date in zone `tz`): the instance that starts on that date
-    there. minutes: the rule's own length for a window that has one (initial balances). None = no window that day."""
+    there. minutes: the rule's own length for a window that has one (initial balances), or the first `minutes` of any other
+    session (never past its end; owner 28 Dec 2026, "only the first 3 hours of London"). None = no window that day."""
     w = named_window(wid)
     rz = ZoneInfo(tz)
     a = {"tz": w["tz"], "at": w["start"], "days": w["days"]} if "world" in w else named()["anchors"][w["from"]]
@@ -194,4 +195,6 @@ def resolve(wid: str, day, tz: str, minutes: int | None = None) -> tuple[int, in
         end = next((e for k in range(0, 5) if (e := _anchor_at(b, d0 + timedelta(days=k))) is not None and e > start), None)
         if end is None:
             return None
+    if minutes and "minutes" not in w:  # the first N minutes of any session (owner 28 Dec 2026: "first 3 hours of London")
+        end = min(end, start + timedelta(minutes=int(minutes)))
     return int(start.timestamp() * 1000), int(end.timestamp() * 1000)

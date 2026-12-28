@@ -119,6 +119,9 @@ final class BuildReadingSet
     private function reading(string $key, string $label, array $changes, array $ir): array
     {
         $ir = $this->doctor->defaults($ir);
+        if (($shape = \App\Domain\StrategyCompiler\Blocks\StartShape::convert($ir)) !== null && $this->validator->validate($shape['ir']) === []) {
+            $ir = $shape['ir'];  // every reading in the builder's one-start shape too (28 Dec 2026)
+        }
         for ($n = 0; $n < 4; $n++) {
             $fix = collect($this->doctor->diagnose($ir, $this->validator->validate($ir)))
                 ->pluck('fix')->filter()->first(fn ($f) => collect($f['ops'])->contains(fn ($o) => in_array($o['op'], ['insert', 'move'], true)

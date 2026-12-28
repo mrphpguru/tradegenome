@@ -181,7 +181,10 @@ class RuleBlocksTest extends TestCase
         $bad['setup'][1]['window'] = ['session' => 'asia', 'minutes' => 30];
         $errors = $v->validate($bad);
         $this->assertContains("setup[0].window: 'nse_ib' is not a session of this market", $errors);
-        $this->assertContains('setup[1].window.minutes: this session has no length to change', $errors);
+        $this->assertNotContains('setup[1].window.minutes: must be 5–1440 minutes', $errors);  // 28 Dec 2026: the first 30 minutes of Asia
+        $this->assertStringContainsString('Asian / Tokyo, its first 3 hours (now 19:00–22:00 New York', \App\Domain\MarketData\Sessions\SessionCatalog::words(['session' => 'asia', 'minutes' => 180], 'America/New_York'));
+        $bad['setup'][1]['window'] = ['session' => 'asia', 'minutes' => 2];
+        $this->assertContains('setup[1].window.minutes: must be 5–1440 minutes', $v->validate($bad));
         $nifty = $ir;
         $nifty['market'] = 'nifty';
         $nifty['setup'][0]['window'] = ['session' => 'nse_ib'];

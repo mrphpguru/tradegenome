@@ -110,9 +110,9 @@ class IrDoctor
         if (preg_match('/^setup\[(\d+)\]\.window$/', $at, $m) && str_starts_with($msg, 'must end after it starts') && ($s = $this->overnight($ir, (int) $m[1])) !== null) {
             $w = $ir['setup'][(int) $m[1]]['window'];
 
-            return ['text' => "{$where} runs past midnight ({$w['from']}–{$w['to']}); a window must end the day it starts. It matches the {$s['name']}.",
-                'field' => "f-ws-{$m[1]}", 'fix' => ['label' => "Use the {$s['name']} from the session list",
-                    'ops' => [['op' => 'set', 'path' => "setup.{$m[1]}.window", 'value' => ['session' => $s['id']]]]]];
+            return ['text' => "{$where} runs past midnight ({$w['from']}–{$w['to']}); a window must end the day it starts. It matches {$s['name']}.",
+                'field' => "f-ws-{$m[1]}", 'fix' => ['label' => "Use {$s['name']} from the session list",
+                    'ops' => [['op' => 'set', 'path' => "setup.{$m[1]}.window", 'value' => $s['window']]]]];
         }
         $clock = preg_match('/^setup\[(\d+)\]\.window$/', $at, $m) && ($ir['setup'][(int) $m[1]]['block'] ?? null) === 'at_time' && ! isset($ir['setup'][(int) $m[1]]['window']['session']);
         if ($clock || preg_match('/^exit\[\d+\]\.params\.at$/', $at)) {
@@ -163,31 +163,9 @@ class IrDoctor
     private function overnight(array $ir, int $i): ?array
     {
         $w = $ir['setup'][$i]['window'] ?? [];
-        if (! isset($w['from'], $w['to'])) {
-            return null;
-        }
-        $tz = (string) ($ir['tz'] ?? 'UTC');
-        $span = function (string $a, string $b): array {
-            $f = $this->minutes($a);
-            $t = $this->minutes($b);
+        $m = isset($w['from'], $w['to']) ? \App\Domain\MarketData\Sessions\SessionCatalog::matchWindow($w['from'], $w['to'], (string) ($ir['tz'] ?? 'UTC'), $ir['market'] ?? null) : null;
 
-            return [$f, $t + ($t <= $f ? 1440 : 0)];
-        };
-        [$f, $t] = $span($w['from'], $w['to']);
-        $best = null;
-        foreach (\App\Domain\MarketData\Sessions\SessionCatalog::namedWindows($ir['market'] ?? null) as $s) {
-            $c = \App\Domain\MarketData\Sessions\SessionCatalog::clock(['session' => $s['id']], $tz);
-            if ($c === null) {
-                continue;
-            }
-            [$a, $b] = $span($c['from'], $c['to']);
-            $share = max(0, min($t, $b) - max($f, $a)) / max(1, max($t, $b) - min($f, $a));  // overlap over the union
-            if ($share >= 0.6 && ($best === null || $share > $best[0])) {
-                $best = [$share, $s];
-            }
-        }
-
-        return $best[1] ?? null;
+        return $m === null ? null : ['window' => $m, 'name' => \App\Domain\MarketData\Sessions\SessionCatalog::words($m, (string) ($ir['tz'] ?? 'UTC'))];
     }
 
     /** A number of a start that cannot be used, said with its limits and a one-tap number that works (owner's test 25 Dec 2026). */

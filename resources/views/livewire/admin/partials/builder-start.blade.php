@@ -49,6 +49,16 @@
         @include('livewire.admin.partials.builder-steps')
     @endif
 
+    @php $readStart = $ir['source']['steps']['start'] ?? []; $cannot = isset($draft) && $draft ? ($draft->not_fitting ?? []) : []; @endphp
+    @if ($readStart !== [] || $cannot !== [])
+        {{-- owner 28 Dec 2026: the program fills this screen from the video and says what it read, and what no choice can hold yet --}}
+        <section aria-label="From the video" class="space-y-1 rounded-2xl border border-emerald-200 bg-emerald-50/60 px-4 py-3">
+            @foreach ($readStart as $line)<p class="text-sm text-emerald-900">{{ $line }}</p>@endforeach
+            @foreach ($cannot as $line)<p class="text-sm text-amber-800">Can't do yet: {{ $line }}</p>@endforeach
+            <p class="text-xs text-emerald-800">Change any choice below if the video means something else.</p>
+        </section>
+    @endif
+
     {{-- the rule so far: a story for everyone, the same rule as JSON for tech people --}}
     <section class="tg-st-box" aria-label="The rule so far">
         <div class="tg-st-boxhead">

@@ -228,3 +228,19 @@ def test_named_windows_match_python_resolve_and_ranges_are_causal():
     forming, done = r[0][-1], r[1][-1]
     assert forming["state"] == "forming" and (forming["high"], forming["low"]) == (101, 89) and forming["short"] == "Globex"
     assert done["state"] == "complete" and (done["high"], done["low"]) == (103, 87) and done["extendUntil"] == t0 + 7200
+
+
+def test_the_first_minutes_of_any_session_match_python():
+    """Owner 28 Dec 2026 ("only the first 3 hours of London", globally like session management): any named session may be
+    cut to its first N minutes, never past its end; the chart's sessions.js gives the same instants as Python."""
+    from bots.tradegenome_sentinel import session_catalog as sc
+    cases = [(wid, d, "America/New_York", m) for wid in ("london", "asia", "ny_cash", "pre_tokyo", "tokyo_ib")
+             for d in ("2026-01-13", "2026-07-14") for m in (30, 180, 2000)]
+    got = node("console.log(JSON.stringify(%s.map(([i, d, z, m]) => S.namedResolve(i, d, z, m))));" % json.dumps(cases))
+    for (wid, d, tz, m), js in zip(cases, got):
+        py = sc.resolve(wid, date.fromisoformat(d), tz, m)
+        assert (None if py is None else [py[0] // 1000, py[1] // 1000]) == js, (wid, d, m)
+    full = sc.resolve("london", date(2026, 1, 13), "America/New_York")
+    first3 = sc.resolve("london", date(2026, 1, 13), "America/New_York", 180)
+    assert first3[0] == full[0] and first3[1] == full[0] + 180 * 60_000
+    assert sc.resolve("london", date(2026, 1, 13), "America/New_York", 2000) == full  # never past its end

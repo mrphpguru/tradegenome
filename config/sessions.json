@@ -590,6 +590,17 @@
     ]
    },
    {
+    "id": "asia_range",
+    "name": "Asian range (Tokyo open to London open)",
+    "short": "Asia range",
+    "from": "tokyo_open",
+    "to": "london_open",
+    "sets": [
+     "world"
+    ],
+    "about": "The Asian range many videos mark: from the Tokyo open to the London open (19:00–03:00 New York in winter), owner 28 Dec 2026, video H6jGnLEELTU."
+   },
+   {
     "id": "london_ib",
     "name": "London initial balance",
     "short": "London IB",

@@ -394,7 +394,16 @@ fidelity check reads it too): the pack the video names (MCX / NSE) first, else t
 perpetual: same dollar price, same 24-hour sessions; owner confirmed rule pending), then NSE, then MCX; a timeframe the
 builder lacks → the nearest (said). Import writes market / tf and `ir.source.instrument` {…, pack, asset, trade, said};
 such a draft opens on the step-by-step builder at screen 1 with its picks and a "From the video: XAUUSD on the 5m chart
-(01:58)" line. Next with the owner: screen 2 "When to enter".
+(01:58)" line.
+
+Screen 2 (When it starts; owner: "every strategy must fall under one", "global like session management"): the session
+catalog gives any session's first N minutes (`resolve(…, minutes)` in Python / PHP / sessions.js) and turns a clock window
+into its session (`SessionCatalog::matchWindow`: whole session at ≥ 75 % overlap, else a first part when it opens within
+30 min of the session; new named window `asia_range` = Tokyo open → London open). `StartShape::convert` (on import and
+every reading) turns "range (box on a session / Mark levels) → sweep / break [→ rejection or close-with-direction candle]"
+into the builder's one start, Price action › Level › sweep / break of today's session, stop at the sweep's far end
+(`.swing`); it says what it read (`ir.source.steps.start`) and adds what no choice holds to "Can't do yet" (not_fitting),
+both shown on screen 2. Rules that use the range's own sides (a far-side target) stay as they are.
 
 ## 8 · Measures
 

@@ -98,8 +98,8 @@ final class IrValidator
         if (! is_string($ir['name']) || mb_strlen($ir['name']) < 3 || mb_strlen($ir['name']) > 80) {
             $this->err('name', 'must be 3–80 characters');
         }
-        if (isset($ir['source']) && (! is_array($ir['source']) || array_diff(array_keys($ir['source']), ['url', 'creator', 'title', 'instrument']) !== [])) {
-            $this->err('source', 'may only hold url, creator, title and instrument');
+        if (isset($ir['source']) && (! is_array($ir['source']) || array_diff(array_keys($ir['source']), ['url', 'creator', 'title', 'instrument', 'steps']) !== [])) {
+            $this->err('source', 'may only hold url, creator, title, instrument and steps');
         }
         if (! in_array($ir['market'], $this->vocabulary->markets(), true)) {
             $this->err('market', 'is not one of '.implode(', ', $this->vocabulary->markets()));
@@ -311,8 +311,9 @@ final class IrValidator
                 || ! in_array('over', \App\Domain\MarketData\Sessions\SessionCatalog::sessionWhens(\App\Domain\MarketData\Sessions\SessionCatalog::sessionStart(
                     ['block' => 'at_time', 'window' => ['session' => $window['session']]])['session']), true))) {
                 $this->err("{$at}.window.part", "can only be 'after', on the first step, for a session that ends before the market closes");
-            } elseif (array_key_exists('minutes', $window) && (! isset($named['minutes']) || ! is_int($window['minutes']) || $window['minutes'] < 5 || $window['minutes'] > 600)) {
-                $this->err("{$at}.window.minutes", isset($named['minutes']) ? 'must be 5–600 minutes' : 'this session has no length to change');
+            } elseif (array_key_exists('minutes', $window) && (! is_int($window['minutes']) || $window['minutes'] < 5 || $window['minutes'] > 1440)) {
+                // an initial balance's own length, or the first N minutes of any session (owner 28 Dec 2026: "first 3 hours of London")
+                $this->err("{$at}.window.minutes", 'must be 5–1440 minutes');
             }
         } elseif ($window !== null) {
             $from = $window['from'] ?? null;

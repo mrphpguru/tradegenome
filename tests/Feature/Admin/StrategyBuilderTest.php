@@ -1109,7 +1109,9 @@ class StrategyBuilderTest extends TestCase
         $night['target'] = ['block' => 'target', 'params' => ['kind' => 'r', 'r' => 2]];
         $first = app(\App\Domain\PublicLab\Actions\BuildReadingSet::class)($night, [], [], 'The saved rule')[0];
         $this->assertSame([], $first['errors']);
-        $this->assertSame(['session' => 'asia'], $first['ir']['setup'][0]['window']);
+        // ... and "box on the Asian range, then a sweep of it in London" is the builder's one start: Level › sweep (owner 28 Dec 2026)
+        $this->assertSame([['id' => 's', 'block' => 'level', 'params' => ['tf' => '5m', 'what' => 'sweep', 'items' => ['session:asia_range'], 'confirm' => 'first'], 'window' => ['session' => 'london']]], $first['ir']['setup']);
+        $this->assertSame('price', \App\Livewire\Admin\StrategyBuilder::startOf($first['ir']));
         $this->assertSame('b.far', $by['Target the far side of the range instead of the near side']['ir']['target']['params']['level'] ?? null);
     }
 

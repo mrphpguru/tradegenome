@@ -73,6 +73,12 @@ final class ImportRuleDraft
                 + (is_array($d['ir']['source'] ?? null) ? $d['ir']['source'] : []);
         }
         [$ir, $mended] = $this->mend($d['ir']);
+        // the builder's own shape (owner 28 Dec 2026: "every strategy must fall under one" start): said on screen 2
+        if (($shape = \App\Domain\StrategyCompiler\Blocks\StartShape::convert($ir)) !== null && $this->validator->validate($shape['ir']) === []) {
+            $ir = $shape['ir'];
+            $ir['source']['steps'] = ['start' => $shape['said']];
+            $d['not_fitting'] = [...(array) ($d['not_fitting'] ?? []), ...$shape['cannot']];
+        }
         $errors = $this->validator->validate($ir);
         $notFitting = array_values(array_filter((array) ($d['not_fitting'] ?? []), 'is_string'));
         $url = is_string($d['url'] ?? null) ? mb_substr($d['url'], 0, 500) : null;
