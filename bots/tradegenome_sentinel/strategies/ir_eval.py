@@ -417,13 +417,15 @@ def atr_uses(ir: dict) -> list[tuple[int, int]]:
 
 def warm_days(ir: dict) -> int:
     """Calendar days of history to load before a test window so the rule's library marks are warm from its first day."""
+    from bots.tradegenome_sentinel import marks
     from bots.tradegenome_sentinel.marks import indicators
     from bots.tradegenome_sentinel.strategies import bench
     kind = "india" if market_of(ir) in bench.PRIVATE else "crypto"
     return max([indicators.ema_settings()["min_lookback_days"]] + [indicators.ema_lookback_days(tf, n, kind) for tf, n in ema_uses(ir)]
                + [indicators.ema_lookback_days(tf, n, kind, mark="rsi") for tf, n in rsi_uses(ir)]
                + [indicators.ema_lookback_days(tf, n, kind, mark="atr") for tf, n in atr_uses(ir)]
-               + [indicators.ema_lookback_days(tf, n, kind, mark=m) for tf, n, m in lib_uses(ir)])
+               + [indicators.ema_lookback_days(tf, n, kind, mark=m) for tf, n, m in lib_uses(ir)]
+               + [marks.lookback_days(ir)])  # opens, gaps, earlier levels: paper sees what the backtest sees (28 Dec 2026)
 
 
 def short_history(st) -> list[dict]:

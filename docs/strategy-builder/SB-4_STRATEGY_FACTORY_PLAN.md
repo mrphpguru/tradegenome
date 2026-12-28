@@ -381,6 +381,11 @@ the Gemini read and the import:
    at), and "not fitting" rules a block may say → ONE short AI text call; kept only when our checker finds no error and it
    trades at least as often. What it changed is said in the owner's Telegram note.
 
+- 28 Dec 2026, paper = backtest: paper (alerts/irpaper.py) runs the same `ir_eval` and library on a 3-day window; the
+  marks that look further back (month / week opens, weekly gap, previous week) now ask for their days
+  (`marks.lookback_days` inside `ir_eval.warm_days`). An open trade is followed from its saved state to its own exit
+  however long it lasts, across restarts.
+
 ## 8 · Measures
 
 Share of videos reaching a verdict with no human edit · minutes from link to verdict · fidelity score · paper vs

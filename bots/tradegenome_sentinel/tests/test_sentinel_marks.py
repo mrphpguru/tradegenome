@@ -219,3 +219,16 @@ def test_the_self_check_fixes_a_rule_that_never_trades_and_uses_pieces_the_ai_le
     body2 = {"ir": {"market": "xau", "setup": [{"id": "b"}]}, "not_fitting": ["x"]}
     assert draft.self_check(body2, tmp_path, "k", "m", checker=lambda p: [{"errors": ["bad"]}], fixer=lambda t: {"ir": fixed},
                             tester=lambda ir: (5, 0)) == [] and body2["not_fitting"] == ["x"]
+
+
+def test_paper_loads_the_history_its_marks_need():
+    """Owner 28 Dec 2026 ("3 days problem must fix"): paper's window holds 3 days; a rule using this month's open, the weekly
+    gap or last week's high / low asks for the days those marks need, so paper sees what the backtest sees."""
+    from bots.tradegenome_sentinel.alerts import irpaper
+    base = _sweep_rule(["session:pre_tokyo"])
+    assert marks.lookback_days(base) <= irpaper.WINDOW_DAYS
+    assert marks.lookback_days(_sweep_rule(["open:month"])) == 33 and ir_eval.warm_days(_sweep_rule(["open:month"])) >= 33
+    assert marks.lookback_days(_sweep_rule(["gap:week", "lvl:prev:ny_cash"])) == 10
+    week = _sweep_rule(["session:asia"])
+    week["target"] = {"block": "target", "params": {"kind": "level", "level": "lvl:prev_week.high"}}
+    assert ir_eval.warm_days(week) >= 16 > irpaper.WINDOW_DAYS

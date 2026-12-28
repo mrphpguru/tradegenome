@@ -136,3 +136,22 @@ def range_of(item: str, f: dict, market: str, tz: str, at: int, session=None) ->
         v = value(item, f, market, tz, at)
         return {"high": v["high"], "low": v["low"], "from_ms": v["from_ms"]} if v else None
     return None
+
+
+LOOKBACK_DAYS = {"open:month": 33, "open:week": 9, "open:day": 2, "gap:week": 10, "gap:day": 5, "lvl:prev_week": 16, "lvl:prev_day": 5,
+                 "lvl:prev": 5, "session": 2}
+
+
+def lookback_days(ir) -> int:
+    """Calendar days of candles a rule's Mark Library items need before the moment they are used (owner 28 Dec 2026: paper
+    must see what the backtest sees; "a trade may last many days, even a month"): this month's open up to a month back, the
+    previous week's high / low two weeks, an opening gap its last close before a weekend or holiday. One answer for every
+    reader that loads a window of candles (paper's 3-day window, the builder chart, the factory's warm-up)."""
+    import re
+    text = json.dumps(ir)
+    need = 0
+    for item in set(re.findall(r'"((?:open|gap|lvl|session):[a-z_:]+)', text)):
+        base = item.split(".")[0]
+        key = base if base in LOOKBACK_DAYS else ("lvl:prev" if base.startswith("lvl:prev:") else base.split(":")[0])
+        need = max(need, LOOKBACK_DAYS.get(key, 0))
+    return need
