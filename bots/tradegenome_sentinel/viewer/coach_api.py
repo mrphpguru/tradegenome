@@ -211,6 +211,20 @@ def _fetch(port: int, timeout: float = 8.0) -> dict:
         return {"error": type(e).__name__}
 
 
+def trades(fetch=None) -> dict:
+    """Every strategy trade outside the setups (builder rules, RSI 52/32, paper engines), as the Today page has them: the home
+    service is the one owner (home/server.py coach_trades); a viewer only passes them on, so nothing is computed here."""
+    import urllib.request
+    from bots.tradegenome_sentinel import appmap
+    try:
+        if fetch:
+            return fetch()
+        with urllib.request.urlopen(appmap.local_url(appmap.port_of("sentinel"), "/api/coach/trades"), timeout=6) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except Exception as e:  # noqa: BLE001 - the chart goes on without them
+        return {"trades": [], "error": type(e).__name__}
+
+
 def others(own: str, fetch=_fetch, ttl: float = 20.0) -> dict:
     """{"markets": [summary, ...]}: every other market with a live strategy, setups first (ready, open, forming)."""
     if _OTHERS["data"] is not None and time.time() - _OTHERS["at"] < ttl and _OTHERS["data"]["own"] == own:

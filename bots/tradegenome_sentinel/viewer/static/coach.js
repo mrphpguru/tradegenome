@@ -118,6 +118,39 @@ const COACH = {
       `${c.state === "STAND_ASIDE" ? ` · stand aside<small class="cwhy">${e(c.reason)}</small>` : ""} <span>›</span></a>`).join("")).join("")}</div>`;
   },
 
+  // Every strategy trade outside the setups (owner 28 Dec 2026: "coach must take care every things"): builder rules, RSI 52/32
+  // and the paper engines, from coach/trades.py. A card per open or finished trade, one line per waiting rule.
+  inr(v) { const r = Math.round(+v); return `${r < 0 ? "−" : r > 0 ? "+" : ""}₹${Math.abs(r).toLocaleString("en-IN")}`; },
+  cls(v) { return v == null || Math.round(+v) === 0 ? "" : +v > 0 ? "up" : "down"; },
+  trade(t, rehost = (u) => u) {
+    const e = COACH.esc, px = (v) => (v == null ? "—" : (+v).toFixed(2)), money = t.inr == null ? "" : `<b class="${COACH.cls(t.inr)}">${COACH.inr(t.inr)}</b>`;
+    const head = `<div class="ctrh"><b>${e(t.name)} <small>${e(t.tag)}</small></b>${money}</div>`;
+    if (t.state === "waiting") return `<div class="ccard ctrade">${head}<span>${e(t.say)}</span></div>`;
+    const title = t.state === "over" ? "Trade over" : t.stage === "paper" ? "Nothing for you to do" : "It runs by its own rule";
+    const legs = (t.legs || []).map((l) => `<div class="ctrl${l.open ? "" : " shut"}"><span>${l.side === "sold" ? "Sold" : "Bought"} ${e(l.name)}<small>in ${px(l.in)} · ${l.open ? "now" : "closed"} ${px(l.px)}</small></span>` +
+      `<b class="${COACH.cls(l.inr)}">${l.inr == null ? "—" : COACH.inr(l.inr)}</b></div>`).join("");
+    return `<div class="ccard ctrade OPEN">${head}<div class="cverdict"><b>${t.state === "over" ? "✓" : COACH.STATE.OPEN} ${title}</b><span>${e(t.say)}</span></div>` +
+      `${legs}${t.ends ? `<div class="cbeats">${COACH.beat({ beat: "TRIGGER", status: "ok", text: t.ends })}</div>` : ""}` +
+      `${t.url ? `<a class="ctrs" href="${e(rehost(t.url))}">📖 Its story ›</a>` : ""}</div>`;
+  },
+  trades(list, key, rehost) { return (list || []).filter((t) => t.market === key).map((t) => COACH.trade(t, rehost)).join(""); },
+  // the market list: a trade in one short line under its market's name
+  tradeLine(t) {
+    const legs = (t.legs || []).filter((l) => l.open).length, e = COACH.esc;
+    const what = t.state === "open" ? (legs ? `${legs} leg${legs === 1 ? "" : "s"} open` : "open") : t.state === "over" ? "over today" : t.say.replace("Next possible start: ", "starts ").replace(/\.$/, "");
+    return `<small class="mktr">${e(t.name)} · ${e(what)}${t.inr == null ? "" : ` <b class="${COACH.cls(t.inr)}">${COACH.inr(t.inr)}</b>`}</small>`;
+  },
+  tradeLines(list, key) {  // a waiting rule only where nothing runs or ended today: the list stays short
+    const own = (list || []).filter((t) => t.market === key), busy = own.filter((t) => t.state !== "waiting");
+    return (busy.length ? busy : own).map(COACH.tradeLine).join("");
+  },
+  // other markets' open trades, one tappable line each, under their setups
+  tradesElsewhere(list, key, rehost = (u) => u) {
+    const e = COACH.esc, rows = (list || []).filter((t) => t.market !== key && t.state === "open");
+    return rows.length ? `<div class="cothers">${rows.map((t) => { const x = `<b>${COACH.STATE.OPEN} ${e(t.label)}</b> ${e(t.name)}${t.inr == null ? "" : ` <b class="${COACH.cls(t.inr)}">${COACH.inr(t.inr)}</b>`}`;
+      return t.url ? `<a class="cother OPEN" href="${e(rehost(t.url))}">${x} <span>›</span></a>` : `<div class="cother OPEN">${x}</div>`; }).join("")}</div>` : "";
+  },
+
   // in a trade the position card shows the open setup's plan steps
   openSteps(a) {
     const c = (a && a.cards || []).find((x) => x.setup.stage === "open");

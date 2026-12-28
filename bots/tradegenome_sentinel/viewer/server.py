@@ -405,6 +405,9 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:  # noqa: BLE001 - no trail line, never a broken card
                 trails = []
             return self._json({"bot": bot_username(), "trails": trails})
+        if url.path == "/api/coach/trades":  # the strategy trades the coach on Today speaks about (one owner: the home service)
+            from bots.tradegenome_sentinel.viewer import coach_api
+            return self._json(self._cached(("coach-trades",), coach_api.trades))
         if url.path == "/api/coach/others":
             # the other markets' setups for the opportunity strip (owner 18 Nov): read-only, from their own viewers
             from bots.tradegenome_sentinel.viewer import coach_api

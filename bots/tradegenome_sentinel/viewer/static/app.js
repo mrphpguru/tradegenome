@@ -664,7 +664,9 @@ function renderDeckOnly() {
   // Trading view in Live: the coach's verdict replaces the level rows (they live in its FOCUS beat now, doc 82 §7)
   const cd = coachOn() && S.coach && !S.coach.error ? COACH.compact(S.coach, DP) : "";
   const ot = othersOn() ? COACH.others(S.coachOthers, AppLinks.at) : "";
-  el.innerHTML = pick || `${paperCards()}${ot}${news ? `<div class="dk1">${news}</div>` : ""}${cd || `${row(up, "up")}${row(dn, "dn")}`}`;
+  const own = coachOn() ? COACH.trades(S.trades.filter((t) => t.state !== "waiting" && !t.id.startsWith("rsi5232|")), CMD.key, AppLinks.rehost) : "";  // RSI 52/32 has its paper card here
+  const away = othersOn() ? COACH.tradesElsewhere(S.trades, CMD.key, AppLinks.rehost) : "";
+  el.innerHTML = pick || `${paperCards()}${own}${ot}${away}${news ? `<div class="dk1">${news}</div>` : ""}${cd || `${row(up, "up")}${row(dn, "dn")}`}`;
 }
 
 // ---- the RSI 52/32 paper trade, as it runs (owner 7 Dec 2026: "I can't see what the paper trade is doing, how the
@@ -685,7 +687,10 @@ function paperOpen() { return S.paper ? S.paper.versions.filter((v) => v.status 
 function rsiNow() { const r = S.paper && S.paper.rsi; return r && r.length ? r[r.length - 1] : null; }
 function paperLine() {
   const v = paperOpen()[0];
-  if (!v) return "";
+  if (!v) {  // no RSI 52/32 trade: this market's first open builder or paper trade
+    const t = S.mode === "live" && S.trades.find((x) => x.market === CMD.key && x.state === "open");
+    return t ? `<b>📄 ${esc(t.name)}</b>${t.inr == null ? "" : ` · <b class="${COACH.cls(t.inr)}">${COACH.inr(t.inr)}</b>`}` : "";
+  }
   const s = v.legs.find((l) => l.role === "sold");
   const r = rsiNow();
   const nm = `${Number(s.strike).toLocaleString("en-IN")} ${s.typ === "PE" ? "put" : "call"}`;  // short: the line fits a 360 px phone
@@ -743,6 +748,15 @@ function drawRsi(data) {
 // ---- Other markets' setups (owner 18 Nov): in Live, in both views, a ready / forming / open setup on another market
 // shows as one line at the top of the deck and of the side panel, linked to that market's Trading view.
 S.coachOthers = null;
+S.trades = [];  // every strategy trade the coach on Today knows (coach/trades.py): builder rules, RSI 52/32, paper engines
+function loadTrades() {
+  if (!othersOn() || document.hidden) return;
+  fetch("/api/coach/trades").then((r) => r.json()).then((d) => {
+    const was = JSON.stringify(S.trades);
+    if (d.trades && !(d.error && S.trades.length)) S.trades = d.trades;
+    if (JSON.stringify(S.trades) !== was) { renderOthers(); renderCoach(); renderDeck(); }
+  }).catch(() => {});
+}
 function othersOn() { return COOK && S.mode === "live"; }
 function loadOthers() {
   if (!othersOn() || document.hidden) return;
@@ -756,7 +770,7 @@ function renderOthers() {
   const el = $("coachothers");
   if (!el) return;
   el.hidden = !othersOn();
-  el.innerHTML = othersOn() ? COACH.others(S.coachOthers, AppLinks.at, true) : "";
+  el.innerHTML = othersOn() ? COACH.others(S.coachOthers, AppLinks.at, !S.trades.some((t) => t.state === "open" && t.market !== CMD.key)) + COACH.tradesElsewhere(S.trades, CMD.key, AppLinks.rehost) : "";
 }
 
 // ---- Decision coach (82_DECISION_COACH_C1_PLAN.md §7, coach.js): Trading view in Live only. /api/coach is computed once
@@ -782,7 +796,9 @@ function renderCoach() {
   const on = coachOn();
   el.hidden = !on;
   if (note) note.hidden = on;
-  if (on) el.innerHTML = COACH.render(S.coach, DP);
+  if (!on) return;
+  const own = COACH.trades(S.trades, CMD.key, AppLinks.rehost), busy = S.trades.some((t) => t.market === CMD.key && t.state === "open");
+  el.innerHTML = own + COACH.render(busy && S.coach ? { ...S.coach, none: null } : S.coach, DP);
 }
 
 function coachLines() {
@@ -1087,11 +1103,16 @@ async function openMarkets() {
     const chg = m.chg == null ? "" : `<small class="${m.chg >= 0 ? "up" : "down"}">${m.chg >= 0 ? "+" : "−"}${Math.abs(m.chg).toFixed(m.dp)} (${m.chg >= 0 ? "+" : "−"}${Math.abs(m.chg_pct).toFixed(2)}%)</small>`;
     const ps = m.position;
     const pos = ps ? `<small class="mpos ${+ps.pnl_usdt >= 0 ? "up" : "down"}" title="your open CoinDCX position">● ${ps.side === "long" ? "LONG" : "SHORT"} ${esc(ps.qty)} · ${usd(ps.pnl_usdt)}</small>` : "";
-    return `<a class="msrow mkrow${m.key === CMD.key ? " cur" : ""}" href="${AppLinks.at(m.port, "/")}"><span class="mkname"><b>${esc(m.label)}</b>${pos}</span>` +
+    return `<a class="msrow mkrow${m.key === CMD.key ? " cur" : ""}" href="${AppLinks.at(m.port, "/")}"><span class="mkname"><b>${esc(m.label)}</b>${pos}${COACH.tradeLines(S.trades, m.key)}</span>` +
       `<span class="mkpx">${px} ${chg}</span><span class="mkb ${cls}" title="bias meter (1D ×3 · 4H ×3 · 1H ×2 · 30M · 15M)">${sc == null ? (m.error ? "off" : "—") : `${sc >= 25 ? "▲" : sc <= -25 ? "▼" : "↔"} ${sc > 0 ? "+" : ""}${sc}`}</span></a>`;
   }).join("");
+  const charted = new Set((d.markets || []).map((m) => m.key));  // MCX rule markets have no chart: a row that opens the trade's story
+  const extra = [...new Set(S.trades.filter((t) => !charted.has(t.market)).map((t) => t.market))].map((k) => {
+    const ts = S.trades.filter((t) => t.market === k), url = (ts.find((t) => t.url) || {}).url, tag = url ? "a" : "div";
+    return `<${tag} class="msrow mkrow"${url ? ` href="${esc(AppLinks.rehost(url))}"` : ""}><span class="mkname"><b>${esc(ts[0].label)}</b>${COACH.tradeLines(ts, k)}</span><span class="mkpx"></span><span class="mkb flat"></span></${tag}>`;
+  }).join("");
   $("mktlist").innerHTML = '<div class="mkhead"><span>Market</span><span>Price · since today\'s open</span><span>Bias</span></div>' +
-    (rows || `<small class="mute">markets not available${d.error ? ": " + esc(d.error) : ""}</small>`) +
+    (rows + extra || `<small class="mute">markets not available${d.error ? ": " + esc(d.error) : ""}</small>`) +
     `<a class="msrow" href="${AppLinks.home()}"><span>⌂ Home</span><small>every market, strategy and doc</small></a>`;
 }
 
@@ -2901,6 +2922,8 @@ function initLayout() {
   setInterval(loadPortfolio, 2000);
   setTimeout(loadCoach, 1500);  // after the first Live view
   setInterval(loadCoach, 20000);
+  setTimeout(loadTrades, 2000);
+  setInterval(loadTrades, 20000);
   setTimeout(loadOthers, 2500);
   setInterval(loadOthers, 20000);
 }

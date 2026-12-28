@@ -9,6 +9,7 @@ from pathlib import Path
 from bots.tradegenome_sentinel.alerts import board, store
 from bots.tradegenome_sentinel.coach import trades as ct
 from bots.tradegenome_sentinel.home import today
+from bots.tradegenome_sentinel.tests.test_sentinel_coach_card import need_node, node
 from bots.tradegenome_sentinel.tests.test_sentinel_today import DAY_OK, ENG, LIVE, SELF_OK, SELF_STOP, card
 
 REPO = Path(__file__).resolve().parents[3]
@@ -116,3 +117,27 @@ def test_builder_and_rsi_messages_are_setups_not_system_also_on_mcx(tmp_path):
     (f / "fired.jsonl").write_text(json.dumps({"id": "1", "kind": "irpaper", "event": "result", "title": "TradeGenome · x (paper) result", "text": "Result: loss −₹985", "at_utc": "2026-12-28T08:00:00Z"}) + "\n", encoding="utf-8")
     r, = board.history(2, now, tmp_path, tmp_path / "d", read_minutes=lambda *a: {})
     assert (r["category"], r["outcome"], r["market"]) == ("setups", "lost", "mcx_natgas") and board.category({"kind": "rsi5232"}) == "setups"
+
+
+@need_node
+def test_the_chart_shows_the_same_trades_as_cards_and_in_the_market_list():
+    gas = rows(None, ist(14, 50), row={**ROW, "market": "mcx_natgas", "since": "2026-12-28T08:57:00+00:00"})
+    rec = {"trades": [], "open": [{"conf_ms": ist(9, 40), "entry_ms": ist(9, 40), "at_ms": ist(14, 49), "side": "long", "net_inr": -764.0,
+                                   "legs": [leg("sell", "CE", 25250, 73.55, 92.35, True, ist(9, 43)), leg("sell", "PE", 25250, 100.9, 96.5, n=2)]}]}
+    ts = json.loads(json.dumps(ct.order(rows(rec, ist(14, 50)) + gas)))
+    assert [(x["name"], x["open"], x["inr"]) for x in ts[0]["legs"]] == [("25,250 call", False, -1222.0), ("25,250 put", True, 286.0)]
+    card_, away, near, far = node('return [COACH.trades(A, "nifty"), COACH.tradesElsewhere(A, "xau"), COACH.tradeLines(A, "nifty"), COACH.tradeLines(A, "mcx_natgas")];', ts)
+    assert "Nothing for you to do" in card_ and "closed 92.35" in card_ and "now 96.50" in card_ and "−₹764" in card_ and "Its story" in card_
+    assert "NIFTY" in away and "/story/69/" in away and "Natural gas" not in away
+    assert "1 leg open" in near and "starts tomorrow, 9:20 AM" in far
+    for w in ("should", "must ", " will ", "recommend"):
+        assert w not in card_.lower()
+
+
+def test_the_viewer_only_passes_the_home_services_trades_on():
+    from bots.tradegenome_sentinel.viewer import coach_api
+    assert coach_api.trades(lambda: {"trades": [1]}) == {"trades": [1]}
+
+    def down():
+        raise OSError
+    assert coach_api.trades(down) == {"trades": [], "error": "OSError"}

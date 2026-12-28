@@ -64,6 +64,18 @@ def distance(label: str, price: float | None, legs: list[dict]) -> str:
     return f"{label} is " + " and ".join(f"{far(k)} the {names[k]}" for k in strikes) + "."
 
 
+def leg_rows(legs: list[dict]) -> list[dict]:
+    """Each leg for the chart's coach card: what it is, in, now or out, and its own rupees before charges."""
+    out = []
+    for lg in legs:
+        px, money = lg.get("exit"), None
+        if px is not None and lg.get("entry") is not None and lg.get("qty"):
+            money = round((float(px) - float(lg["entry"])) * float(lg["qty"]) * (-1 if lg["side"] == "sell" else 1), 2)
+        what = f"{_num(float(lg['strike']))} {KIND[lg['kind']]}" if lg.get("strike") else KIND.get(lg["kind"], lg["kind"])
+        out.append({"side": "sold" if lg["side"] == "sell" else "bought", "name": what + (" again" if lg.get("again") else ""), "in": lg.get("entry"), "px": px, "open": is_open(lg), "inr": money})
+    return out
+
+
 def ends(ir: dict, legs: list[dict] | None = None) -> str:
     """What can end the whole trade, from the rule itself."""
     from bots.tradegenome_sentinel.strategies import legs_play
@@ -158,7 +170,7 @@ def builder(rows: list[dict], exports, records, now_ms: int, labels: dict, tradi
                 price = next((lg["atm_now"] for lg in on if lg.get("atm_now")), None)
                 shut = len(legs) - len(on)
                 say = f"{len(on)} leg{'s' if len(on) != 1 else ''} open" + (f", {shut} closed" if shut else "") + "."
-                x |= {"inr": t.get("net_inr"), "say": " ".join(v for v in (say, distance(label, price, on)) if v), "ends": ends(ir, legs)}
+                x |= {"inr": t.get("net_inr"), "say": " ".join(v for v in (say, distance(label, price, on)) if v), "ends": ends(ir, legs), "legs": leg_rows(legs)}
                 if now_ms - (t.get("at_ms") or now_ms) > STALE_MS:
                     x["say"] += f" Prices of {when(t['at_ms'], now_ms)}."
             else:
@@ -175,6 +187,7 @@ def builder(rows: list[dict], exports, records, now_ms: int, labels: dict, tradi
             has = bool(t.get("legs"))
             out.append({**base, "id": f"v{vid}|{mk}|{t['conf_ms']}", "state": "over", "url": link(t), "next": nxt,
                         "inr": sum(x["net_inr"] for x in today) if has else None,
+                        "legs": [{**x, "open": False} for x in leg_rows(t.get("legs") or [])],
                         "say": f"{many}{'Every leg closed' if has else 'Closed'} at {clock(_end(t))}. {wait}"})
         else:
             out.append({**base, "id": f"v{vid}|{mk}", "state": "waiting", "next": nxt, "say": wait})
@@ -198,7 +211,7 @@ def rsi5232(answer: dict | None, state: dict | None, price: float | None, now_ms
             if ver in got or state is not None:
                 out.append({**base, "state": "waiting", "say": "Waits for the next RSI signal."})
             continue
-        legs = [{"side": "sell" if lg["role"] == "sold" else "buy", "kind": lg["typ"], "strike": lg["strike"]} for lg in v["legs"]]
+        legs = [{"side": "sell" if lg["role"] == "sold" else "buy", "kind": lg["typ"], "strike": lg["strike"], "entry": lg.get("open_px"), "exit": lg.get("price"), "qty": R.LOT, "exit_ms": None} for lg in v["legs"]]
         up = v.get("side") != "PE"
         nxt = None
         if bars:
@@ -207,7 +220,7 @@ def rsi5232(answer: dict | None, state: dict | None, price: float | None, now_ms
             shut = int(_at(now_ms).replace(hour=h, minute=m, second=0, microsecond=0).timestamp() * 1000)
             t = min(bars[-1][1] + HOUR, shut)
             nxt = t if now_ms < t and _at(bars[-1][0]).date() == _at(now_ms).date() else None
-        out.append({**base, "state": "open", "tag": f"paper, day {_day_no(v['since_ms'], now_ms)}" if v.get("since_ms") else "paper", "inr": v.get("net_inr"), "next": nxt,
+        out.append({**base, "legs": leg_rows(legs), "state": "open", "tag": f"paper, day {_day_no(v['since_ms'], now_ms)}" if v.get("since_ms") else "paper", "inr": v.get("net_inr"), "next": nxt,
                     "say": " ".join(x for x in (f"{len(legs)} legs open.", distance(label, price, legs), "" if v.get("net_inr") is not None else "Its option prices can't be read right now.") if x),
                     "ends": f"Ends when an hourly candle closes with RSI {f'above {R.UPPER:g}' if up else f'below {R.LOWER:g}'}." + (f" RSI is {bars[-1][2]:.1f}" + (f", next check {clock(nxt)}." if nxt else ".") if bars else ""),
                     "url": appmap.local_url(appmap.port_of("nifty"), f"/?mode=live&story={v['story']}") if v.get("story") else None})

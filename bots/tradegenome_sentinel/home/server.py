@@ -687,6 +687,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, with_app((STATIC / "index.html").read_bytes()), TYPES[".html"])
             if path == "/api/today":
                 return self.reply(200, json.dumps(today_view(), default=str).encode("utf-8"), TYPES[".json"])
+            if path == "/api/coach/trades":  # the charts' coach card and market list read the same trades as Today
+                return self.reply(200, json.dumps({"trades": coach_trades(STATE.payload().get("markets") or [], int(time.time() * 1000))}, default=str).encode("utf-8"), TYPES[".json"])
             if path in ("/tg.css", "/tgshell.js"):
                 return self.reply(200, (STATIC / path[1:]).read_bytes(), TYPES[path[path.rindex("."):]])
             if path == "/applinks.js":

@@ -20,6 +20,9 @@ The app answers one question at a time, in the Decision Spine's order (**Day →
   market: legs, distance to the strikes, rupees, what ends it, next check; a tap opens its story. A finished one stays for the day, a
   waiting rule says its next possible start (exchange calendar, `session_catalog`). MCX markets have a row without a chart. "Stand
   aside" still comes first. Builder and RSI 52/32 messages are category "setups" in `alerts/board.py`, so "What happened" shows them.
+  **On the charts (28 Dec 2026):** the same list (`/api/coach/trades` of the home service; a viewer only passes it on) gives a coach
+  card per trade in Trading (legs, each in rupees, what ends it, its story), one line for open trades of other markets, and the
+  trades under each name in the market list, MCX too. Drawn by `coach.js` (`COACH.trades`).
 - **The Spine**: five beats in a line (vertical on a phone), each with a word, a short line and a state colour.
 - **The genome**: every market carries five small bases, one per beat: green clear, amber wait, red the trader's rule
   says no, grey nothing yet. One glance across the markets shows where each stands.
