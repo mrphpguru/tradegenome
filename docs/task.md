@@ -8,8 +8,8 @@ gets its line in `docs/PROGRESS.md`. Older text, word for word: `docs/archive/ta
 
 ## Active now
 - **NSE and MCX live trading, end to end** (owner, 27 Dec: "finish one by one … kotack api first then fyers and dhan later"). Docs
-  114 and 115. Built and switched off: Kotak and Fyers orders, trades with several legs, checks in ₹, dry run, One-click with PIN. Next:
-  a dry run on a market day, the gate, his limits typed on the Auto trade page (live 27 Dec, mockup 132). **No real order without his yes.**
+  114 and 115; **taking over: doc 115 §0** (what is on, off, missing). Built, orders switched off at the brokers. Kotak test order passed 28 Dec. Next:
+  the Fyers test order (Tue 29 Dec 09:30), faster clock starts, the gate, his other five limits on the Auto trade page. **No real order without his yes.**
 - **Docs compulsory** (owner, 27 Dec): SC-1 R20, `docs/docs_check.py`. Each clone needs once `git config core.hooksPath .githooks`.
 - **Option strategies held for days or weeks** (owner, 28 Dec): paper follows a trade of any length, on NSE, MCX and crypto; Find a better version works on them.
   Natural gas mini version 5 on paper from Tue 29 Dec 10:00 IST; crude oil mini is built and searched next. Memory `mcx-option-selling`, SB-5 §4, doc 113 §1d / §1e.
@@ -23,7 +23,7 @@ gets its line in `docs/PROGRESS.md`. Older text, word for word: `docs/archive/ta
 | Should the final exam judge by profit and worst fall, his rule for best, instead of profit only | TODO 27 Dec 20:45, `publiclab/search.py exam` |
 | His look at the new Story of a multi-leg trade (mockup 131, built 27 Dec) | SB-5 §4 |
 | What a strategy must pass on paper before One-click; the gate from One-click to Auto | doc 114 §7 |
-| A fixed internet address registered with Kotak, his ₹ risk limits and safety stop | doc 115 §5 |
+| The new Fyers app's ID and secret saved on the T40 (28 Dec, after 15:30); the other five limits for NSE and MCX; a fixed internet line | doc 115 §0, §9 |
 | His look at what went live on 26 Dec: waiting screen, versions, Find a better version (only he presses Start) | SB-5 |
 | Lens bot runs; did he replace its token, which was once pasted in a chat? If not: revoke in BotFather, new one in the T40 `.env` (`SENTINEL_LENS_TELEGRAM_TOKEN`), never through chat | doc 97, TODO AB16 |
 | BANKNIFTY, FINNIFTY, MIDCPNIFTY day end at 15:14 | TODO 9 Dec |
