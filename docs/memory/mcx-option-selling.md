@@ -30,3 +30,6 @@ A search is started by the owner, or when he asks for it in words. See [[rule-dr
 
 **Clock starts (28 Dec 2026):** a rule that needs no candle (`ir_eval.clock_only`: time-of-day start, no chart stop / target / exit) runs on
 the option capture of the minute (`irpaper.on_the_clock`), so a 09:40 start is seen at about 09:40:30, not 09:42:20. Any chart condition → it waits for the candle.
+
+**A result always rings (28 Dec 2026):** the first builder paper result (NIFTY v69, −₹2,143) was written but not sent ("late"): the card's age was counted from the
+chart's own exit, still empty when the legs close first. It counts from the real close now (`irpaper._end`), and a result may come up to a day late.

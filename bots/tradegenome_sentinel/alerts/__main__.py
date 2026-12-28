@@ -1372,7 +1372,8 @@ def pass_irpaper(m: store.Market, state: dict, s: dict, now: datetime, root: Pat
     for row in rows:
         def send(step: str, x: dict, e: dict, row=row) -> None:
             ir, vid = e["ir"], int(row["version_id"])
-            at = x.get("exit_ms") if step == "result" else (x.get("entry_ms") if step == "entered" else x["conf_ms"])
+            # a result is news of when the trade really closed: its legs often close before the chart's own exit, which is then still None
+            at = (irpaper._end(x) or x.get("entry_ms") or x["conf_ms"]) if step == "result" else (x.get("entry_ms") if step == "entered" else x["conf_ms"])
             if step in ("live_off", "seconds"):  # the every-second check (alerts/legwatch.py): news of now
                 at = now.timestamp() * 1000
             levels = [float(v) for v in (x.get("entry"), x.get("stop"), x.get("target")) if v is not None]
@@ -1381,7 +1382,7 @@ def pass_irpaper(m: store.Market, state: dict, s: dict, now: datetime, root: Pat
             if irpaper.has_legs(ir):  # option legs: the chart shows the moment, the card lists the legs
                 levels, names = [], []
             fire(m, "irpaper", f"TradeGenome · {m.label} {side} · {ir['name']} (paper) {step}", irpaper.text(step, x, e, m.label), None, root,
-                 push=int(now.timestamp() * 1000) - int(at or 0) <= 15 * 60_000, settings=s, now=now,
+                 push=int(now.timestamp() * 1000) - int(at or 0) <= (24 * 60 if step == "result" else 15) * 60_000, settings=s, now=now,
                  where=mark(m, int(at or x["conf_ms"]), None, levels, names) if m.port else None,  # MCX: no chart viewer
                  irpaper_key=f"v{vid}|{x['conf_ms']}", event=step,
                  card={"id": f"irpaper|v{vid}|{x['conf_ms']}", "head": f"🧩 {m.label} · {ir['name']} · paper",

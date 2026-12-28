@@ -251,3 +251,22 @@ def test_the_money_line_shows_where_a_loss_crossed_its_limit_between_two_stored_
     assert c["points"][2][1] < c["points"][1][1] < c["points"][0][1] < 0 and c["close"]["v"] == pytest.approx(c["points"][2][1], abs=1)
     assert st["result"][0]["value"].startswith("−₹")
     assert st["frame"]["to_ms"] == at(9, 23)  # the story (and the replay clock) ends with the position, not at 15:15
+
+
+def test_the_result_rings_when_the_legs_close_before_the_chart_does(tmp_path, monkeypatch):
+    """28 Dec 2026: the first paper result was written but never sent: its age was counted from the chart's exit, which was still empty."""
+    from bots.tradegenome_sentinel.alerts import __main__ as job
+    from bots.tradegenome_sentinel.alerts import store
+    p = export(tmp_path, exits=[{"kind": "loss_inr", "value": 2000}])
+    src, fired = Fake(lambda t: 26000.0 if t < ms(10, 30) else 26400.0), []
+    monkeypatch.setattr(irpaper, "PAPER", tmp_path / "paper")
+    monkeypatch.setattr(irpaper, "chain_of", lambda ir: src)
+    from bots.tradegenome_sentinel.auto import legs_feed
+    monkeypatch.setattr(legs_feed, "FEED", tmp_path / "feed")
+    monkeypatch.setattr(irpaper.legwatch, "record", lambda *a, **k: {"trades": {}})
+    monkeypatch.setattr(job, "fire", lambda *a, push=True, event=None, **k: fired.append((event, push)))
+    state = {}
+    for h, m in ((9, 21), (10, 31)):
+        now = datetime.fromtimestamp(ms(h, m) / 1000 + 70, timezone.utc)
+        job.pass_irpaper(store.MARKETS["nifty"], state, {}, now, tmp_path, rows=[row(p)], minutes=minutes(ms(h, m)))
+    assert fired == [("ready", True), ("entered", True), ("result", True)]
