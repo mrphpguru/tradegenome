@@ -1,11 +1,11 @@
 # Recent work: 24–28 Dec 2026, for the next agent
 
-**Last updated:** 28 Dec 2026 16:35 IST. The owner asked for this page on 28 Dec: "update doc and git so that other agent can
+**Last updated:** 28 Dec 2026 16:40 IST. The owner asked for this page on 28 Dec: "update doc and git so that other agent can
 understand what we did in few days". It summarises; the detail is in the dated lines of `docs/TODO.md` (24–28 Dec) and in
 the docs named below. Correct this page when something below changes, especially after the 28 Dec afternoon deploy.
 
 ## 1 · What is live on the T40, and what is not yet
-- **Live checkout `~/sentinel/tradegenome` is at `a092d29f`** (28 Dec 16:24 IST, owner "Yes"; restarted alerts + home: every step of every strategy in Today's "What happened" and in All alerts, and phone links to builder Stories fixed). Before that `7cc6782c` (28 Dec 15:40 IST, owner "Yes"; restarted alerts, leg-watch, legs, builder, public-lab, home: the coach on Today covers every strategy trade with a month record beside the backtest average, a Telegram line per leg close / re-entry, builder strategies on the Strategies page, the coach card + open trades on the chart pages, Story legs in rupees day by day. The chart-page parts show only after the owner restarts the charts). Before that `93e9d1ea` (28 Dec 14:26 IST; restarted alerts, leg-watch, legs, builder,
+- **Live checkout `~/sentinel/tradegenome` is at `7e163f5f`** (28 Dec 16:35 IST, owner "Yes"; restarted alerts + home: a rule taken off paper finishes its open trade and starts no new one (stage `ending`), Today and Alerts load faster). Before that `a092d29f` (28 Dec 16:24 IST, owner "Yes"; restarted alerts + home: every step of every strategy in Today's "What happened" and in All alerts, and phone links to builder Stories fixed). Before that `7cc6782c` (28 Dec 15:40 IST, owner "Yes"; restarted alerts, leg-watch, legs, builder, public-lab, home: the coach on Today covers every strategy trade with a month record beside the backtest average, a Telegram line per leg close / re-entry, builder strategies on the Strategies page, the coach card + open trades on the chart pages, Story legs in rupees day by day. The chart-page parts show only after the owner restarts the charts). Before that `93e9d1ea` (28 Dec 14:26 IST; restarted alerts, leg-watch, legs, builder,
   public-lab; no sidecar, ticks or chart restart). It brought: paper that follows a trade of any length on NSE, MCX and crypto (an
   open trade stays in the legs feed until it closes); every option leg with strike, entry, exit, money and distance from the
   strike; strikes nobody quotes skipped; the leg trader's overnight fixes L1–L6; holding a trade overnight, orders over the
