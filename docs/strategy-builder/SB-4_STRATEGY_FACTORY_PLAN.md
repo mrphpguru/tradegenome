@@ -368,6 +368,19 @@ do not do the work for builder only" (SC-1 R18 now says the library serves the w
   (`IrDoctor::defaults`, on import and for every reading): draft 83's order-block zone had no `touches` (a support /
   resistance setting) and none of its 8 readings could be tested.
 
+## 7g · The self-check before testing (28 Dec 2026, automation step 1)
+
+The 5 re-read videos showed the AI not using pieces that exist (video 84: "avoid Thursdays and Fridays", RSI / SMA
+filters listed as "not fitting") and writing rules that cannot run (video 85: "19:00–03:00" past midnight). Now, between
+the Gemini read and the import:
+1. **Program fixes** (no AI): Laravel's mend fills settings the AI never mentioned from the vocabulary's defaults
+   (`IrDoctor::defaults`) and turns a clock window past midnight into the catalog session that covers ≥ 60 % of it
+   (`IrDoctor::overnight`, e.g. 19:00–03:00 New York → the Asian session).
+2. **Repair loop** (as before): checker errors → at most 2 short AI text calls.
+3. **Self-check** (`draft.self_check`): a rule that takes no trade on our last 60 days (with the step every day stopped
+   at), and "not fitting" rules a block may say → ONE short AI text call; kept only when our checker finds no error and it
+   trades at least as often. What it changed is said in the owner's Telegram note.
+
 ## 8 · Measures
 
 Share of videos reaching a verdict with no human edit · minutes from link to verdict · fidelity score · paper vs

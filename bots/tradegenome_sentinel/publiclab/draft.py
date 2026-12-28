@@ -347,6 +347,77 @@ def repair(ir: dict, out: Path, api_key: str, model: str, checker=None, fixer=No
     return ir, used
 
 
+FITS = """Our rule checker read your rule again. {why}
+The rule:
+{ir}
+Rules you listed as not fitting any block:
+{not_fitting}
+Look again at the building blocks you were given: "only_if" checks (filters such as RSI, SMA, EMA, ADX, ATR, range size,
+price vs a level, candle colour, between two times), "days" (which weekdays), Mark Library items (sessions, earlier
+levels, opens, opening gaps, round numbers) and zone settings. Return ONE JSON object {{"ir": the whole corrected rule,
+"not_fitting": the sentences that still fit no block}}. Use a block only where it says what the video says; never add
+a rule the video did not give; change as little as possible."""
+
+
+def self_check(body: dict, out: Path, api_key: str, model: str, checker=None, fixer=None, tester=None) -> list[str]:
+    """The self-check before testing (owner 28 Dec 2026, automation step 1; SB-4 §7g). After the repair loop:
+    (1) a rule that took NO trade on our last 60 days of its market, with the step every day stopped at;
+    (2) video rules the AI listed as "not fitting" while a block may say them (days, only-if filters, Mark Library items).
+    At most one short text call asks the AI to fix both; the answer is kept only when our checker finds no error and it
+    trades at least as often. Returns the plain notes of what changed (shown in the owner's note)."""
+    why = []
+    tester = tester or _trades_60d
+    n0, stuck = tester(body["ir"])
+    if n0 == 0:
+        why.append(f"It took no trade on the last 60 days of our {body['ir'].get('market')} data; every day stopped at step {stuck + 1}"
+                   f" ({(body['ir'].get('setup') or [{}])[min(stuck, max(0, len(body['ir'].get('setup') or []) - 1))].get('block', '?')}). "
+                   "Fix what makes it impossible (a window that ends before the step starts, a level that is only known after it is "
+                   "needed, a setting that can never be met).")
+    if body.get("not_fitting"):
+        why.append("Some video rules were listed as not fitting; several may fit the blocks below.")
+    if not why:
+        return []
+    try:
+        ans = (fixer or (lambda t: ask_text(api_key, t, model)))(FITS.format(why=" ".join(why), ir=json.dumps(body["ir"], ensure_ascii=False),
+                                                                               not_fitting=json.dumps(body.get("not_fitting") or [], ensure_ascii=False)))
+    except RuntimeError:
+        return []
+    ir = ans.get("ir") if isinstance(ans, dict) and isinstance(ans.get("ir"), dict) else None
+    if not ir or not ir.get("setup"):
+        return []
+    f = out / ".check.json"
+    f.write_text(json.dumps(ir, ensure_ascii=False), encoding="utf-8")
+    got = (checker or (lambda p: artisan("lab:factory", "check", "0", str(p))))(f)[0]
+    if got.get("errors"):
+        return []
+    n1, _ = tester(got.get("ir") or ir)
+    if n1 < n0 or (n0 == 0 and n1 == 0 and len(_strings(ans.get("not_fitting"))) >= len(body.get("not_fitting") or [])):
+        return []
+    notes = []
+    if n0 == 0 and n1:
+        notes.append(f"The self-check made the rule able to trade ({n1} setups in 60 days instead of none).")
+    nf = _strings(ans.get("not_fitting"))
+    took = [x for x in body.get("not_fitting") or [] if x not in nf]
+    if took:
+        notes.append("The self-check put into the rule what the AI had left out: " + "; ".join(took)[:300])
+    body["ir"], body["not_fitting"] = got.get("ir") or ir, nf
+    return notes
+
+
+def _trades_60d(ir: dict) -> tuple[int, int]:
+    """(setups on the last 60 days of the rule's market, the step index most days stopped at when there were none)."""
+    try:
+        from bots.tradegenome_sentinel.publiclab import builder
+        from bots.tradegenome_sentinel.strategies import bench, ir_eval
+        now = int(time.time() * 1000)
+        since = now - 60 * builder.DAY_MS
+        mins = bench.load_minutes(ir_eval.market_of(ir), since - builder.WARM_DAYS * builder.DAY_MS, now)
+        n = len(ir_eval.past_ir(ir, mins, since_ms=since)["setups"]) if mins else -1
+        return n, (builder.furthest(ir, mins, since)["stuck_at"] if n == 0 else 0)
+    except Exception:  # noqa: BLE001 - a market without data or a rule the engine refuses: no self-check, never a crash
+        return -1, 0
+
+
 def make(name: int | str, url: str, request_id: int | None, out: Path, now_ms: int, call=ask, api_key: str | None = None,
          importer=None, checker=None, fixer=None) -> dict:
     """One video: Gemini (falling back when busy) -> rule draft v1 file -> lab:draft-import. {ok, draft_id, status} or {ok: False, why}."""
@@ -370,6 +441,7 @@ def make(name: int | str, url: str, request_id: int | None, out: Path, now_ms: i
     out.mkdir(parents=True, exist_ok=True)
     if importer is None or checker is not None:  # the real road (tests that only import skip it): mend, then repair
         body["ir"], body["repairs"] = repair(body["ir"], out, k, used, checker, fixer)
+        body["self_check"] = self_check(body, out, k, used, checker, fixer, None if importer is None else (lambda ir: (-1, 0)))
     path = path_of(name, out)
     path.write_text(json.dumps(body, indent=1, ensure_ascii=False), encoding="utf-8")
     res = (importer or (lambda f: artisan("lab:draft-import", str(f))))(path)[0]
@@ -423,6 +495,7 @@ def summary(rid: int | str, out: Path | None = None) -> str | None:
              b.get("summary") or "",
              f"{ir.get('market', '?')} {ir.get('tf', '?')} · {ir.get('tz', '?')} · setup: {steps or 'none'}",
              f"{len(b.get('choices') or [])} choice(s) made where the video is unclear."]
+    lines += b.get("self_check") or []
     if b.get("not_fitting"):
         lines.append("Doesn't fit the blocks: " + "; ".join(b["not_fitting"])[:300])
     if imp.get("error"):

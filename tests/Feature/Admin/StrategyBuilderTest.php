@@ -1101,6 +1101,15 @@ class StrategyBuilderTest extends TestCase
         $first = app(\App\Domain\PublicLab\Actions\BuildReadingSet::class)($ob, [], [], 'The saved rule')[0];
         $this->assertSame([], $first['errors']);
         $this->assertSame(3, $first['ir']['setup'][0]['params']['touches']);
+
+        // 28 Dec 2026 (draft 85): "Asian box 19:00–03:00" runs past midnight; the program puts the catalog's Asian session
+        $night = RuleBlocksTest::asiaSweep();
+        $night['setup'] = [['id' => 'a', 'block' => 'box', 'window' => ['from' => '19:00', 'to' => '03:00'], 'params' => ['tf' => '5m']],
+            ['id' => 's', 'block' => 'sweep', 'window' => ['session' => 'london'], 'params' => ['tf' => '5m', 'level' => 'a']]];
+        $night['target'] = ['block' => 'target', 'params' => ['kind' => 'r', 'r' => 2]];
+        $first = app(\App\Domain\PublicLab\Actions\BuildReadingSet::class)($night, [], [], 'The saved rule')[0];
+        $this->assertSame([], $first['errors']);
+        $this->assertSame(['session' => 'asia'], $first['ir']['setup'][0]['window']);
         $this->assertSame('b.far', $by['Target the far side of the range instead of the near side']['ir']['target']['params']['level'] ?? null);
     }
 

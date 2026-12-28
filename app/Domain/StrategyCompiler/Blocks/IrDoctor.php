@@ -107,6 +107,13 @@ class IrDoctor
                 'field' => $start ? 'st-time' : 'ex-time', 'fix' => ['label' => ($start ? 'Start' : 'Close').' at '.$to,
                     'ops' => [['op' => 'set', 'path' => str_replace(['[', ']'], ['.', ''], $at).($start ? '.from' : ''), 'value' => $to]]]];
         }
+        if (preg_match('/^setup\[(\d+)\]\.window$/', $at, $m) && str_starts_with($msg, 'must end after it starts') && ($s = $this->overnight($ir, (int) $m[1])) !== null) {
+            $w = $ir['setup'][(int) $m[1]]['window'];
+
+            return ['text' => "{$where} runs past midnight ({$w['from']}–{$w['to']}); a window must end the day it starts. It matches the {$s['name']}.",
+                'field' => "f-ws-{$m[1]}", 'fix' => ['label' => "Use the {$s['name']} from the session list",
+                    'ops' => [['op' => 'set', 'path' => "setup.{$m[1]}.window", 'value' => ['session' => $s['id']]]]]];
+        }
         $clock = preg_match('/^setup\[(\d+)\]\.window$/', $at, $m) && ($ir['setup'][(int) $m[1]]['block'] ?? null) === 'at_time' && ! isset($ir['setup'][(int) $m[1]]['window']['session']);
         if ($clock || preg_match('/^exit\[\d+\]\.params\.at$/', $at)) {
             return ['text' => $clock ? 'Pick the time the trade starts.' : 'Pick the time the trade closes.', 'field' => $clock ? 'st-time' : 'ex-time', 'fix' => null];
@@ -147,6 +154,40 @@ class IrDoctor
         }
 
         return ['text' => "{$where}: {$msg}.", 'field' => $field, 'fix' => null];
+    }
+
+    /**
+     * A clock window past midnight (28 Dec 2026, draft 85: "19:00–03:00" for the Asian range): the catalog session of the
+     * rule's market that covers most of it today, when it covers at least 60 % (THUMB RULE: sessions from the catalog).
+     */
+    private function overnight(array $ir, int $i): ?array
+    {
+        $w = $ir['setup'][$i]['window'] ?? [];
+        if (! isset($w['from'], $w['to'])) {
+            return null;
+        }
+        $tz = (string) ($ir['tz'] ?? 'UTC');
+        $span = function (string $a, string $b): array {
+            $f = $this->minutes($a);
+            $t = $this->minutes($b);
+
+            return [$f, $t + ($t <= $f ? 1440 : 0)];
+        };
+        [$f, $t] = $span($w['from'], $w['to']);
+        $best = null;
+        foreach (\App\Domain\MarketData\Sessions\SessionCatalog::namedWindows($ir['market'] ?? null) as $s) {
+            $c = \App\Domain\MarketData\Sessions\SessionCatalog::clock(['session' => $s['id']], $tz);
+            if ($c === null) {
+                continue;
+            }
+            [$a, $b] = $span($c['from'], $c['to']);
+            $share = max(0, min($t, $b) - max($f, $a)) / max(1, max($t, $b) - min($f, $a));  // overlap over the union
+            if ($share >= 0.6 && ($best === null || $share > $best[0])) {
+                $best = [$share, $s];
+            }
+        }
+
+        return $best[1] ?? null;
     }
 
     /** A number of a start that cannot be used, said with its limits and a one-tap number that works (owner's test 25 Dec 2026). */

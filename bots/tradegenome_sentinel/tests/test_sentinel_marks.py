@@ -2,6 +2,8 @@
 per mark (bots/tradegenome_sentinel/marks/), the same names everywhere. First marks: open lines and round numbers."""
 from __future__ import annotations
 
+import json
+
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
@@ -197,3 +199,23 @@ def test_zones_made_inside_a_session_only():
     assert not ir_eval._formed_in(D, {"formed_in": ["session:asia"]}, of, e, 5)  # 16:25 is before Asia (19:00)
     # the 18:00 candle (index 30) closes 18:05, inside the pre-Tokyo (Globex) range 18:00–19:00 of Wednesday's trading day
     assert ir_eval._formed_in(D, {"formed_in": ["session:pre_tokyo"]}, {"zones": [{"known": 30}], "times": times}, e, 5)
+
+
+def test_the_self_check_fixes_a_rule_that_never_trades_and_uses_pieces_the_ai_left_out(tmp_path):
+    """Automation step 1 (owner 28 Dec 2026): before testing, a rule that took no trade on 60 days, or video rules the AI
+    called "not fitting" though a block says them, get ONE short AI call; the answer is kept only when our checker finds
+    no error and it trades at least as often."""
+    from bots.tradegenome_sentinel.publiclab import draft
+    body = {"ir": {"market": "xau", "setup": [{"id": "b", "block": "box"}]}, "not_fitting": ["Avoid Thursdays and Fridays."]}
+    fixed = {"market": "xau", "days": ["mon", "tue", "wed"], "setup": [{"id": "b", "block": "box"}]}
+    asked = []
+    notes = draft.self_check(body, tmp_path, "k", "m", checker=lambda p: [{"ir": json.loads(open(p).read()), "errors": []}],
+                             fixer=lambda t: asked.append(t) or {"ir": fixed, "not_fitting": []},
+                             tester=lambda ir: (12, 0) if ir.get("days") else (0, 0))
+    assert len(asked) == 1 and "took no trade" in asked[0] and "Avoid Thursdays" in asked[0]
+    assert body["ir"] == fixed and body["not_fitting"] == []
+    assert notes[0].startswith("The self-check made the rule able to trade (12 setups") and "Avoid Thursdays" in notes[1]
+    # an answer our checker refuses is never kept
+    body2 = {"ir": {"market": "xau", "setup": [{"id": "b"}]}, "not_fitting": ["x"]}
+    assert draft.self_check(body2, tmp_path, "k", "m", checker=lambda p: [{"errors": ["bad"]}], fixer=lambda t: {"ir": fixed},
+                            tester=lambda ir: (5, 0)) == [] and body2["not_fitting"] == ["x"]

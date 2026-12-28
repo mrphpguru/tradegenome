@@ -121,7 +121,8 @@ final class BuildReadingSet
         $ir = $this->doctor->defaults($ir);
         for ($n = 0; $n < 4; $n++) {
             $fix = collect($this->doctor->diagnose($ir, $this->validator->validate($ir)))
-                ->pluck('fix')->filter()->first(fn ($f) => collect($f['ops'])->contains(fn ($o) => in_array($o['op'], ['insert', 'move'], true)));
+                ->pluck('fix')->filter()->first(fn ($f) => collect($f['ops'])->contains(fn ($o) => in_array($o['op'], ['insert', 'move'], true)
+                    || ($o['op'] === 'set' && is_array($o['value'] ?? null) && isset($o['value']['session']))));  // a past-midnight window -> its catalog session (28 Dec)
             if ($fix === null) {
                 break;
             }
