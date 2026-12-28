@@ -279,4 +279,27 @@ class LabRuleDraftsTest extends TestCase
         $this->assertEquals([$ex[0]], $d->examples);
         $this->artisan('lab:factory', ['action' => 'readings', 'id' => $d->id])->expectsOutputToContain('"examples":[{"at":"6:24","symbol":"GC"')->assertSuccessful();
     }
+
+    public function test_a_videos_instrument_fills_the_builders_first_screen(): void
+    {
+        // owner 28 Dec 2026: "program must fill the builder first screen": XAUUSD -> Crypto gold perpetual, MCX only when named
+        $M = \App\Domain\StrategyCompiler\Blocks\MarketPacks::class;
+        $x = $M::fromVideo(['symbol' => 'XAUUSD', 'kind' => 'spot', 'exchange' => null, 'tf' => '5m', 'at' => '2:21']);
+        $this->assertSame(['crypto', 'xau', 'xau', 'perpetual', '5m'], [$x['pack'], $x['asset'], $x['market'], $x['trade'], $x['tf']]);
+        $this->assertStringContainsString('From the video: XAUUSD on the 5m chart (2:21)', $x['said'][0]);
+        $m = $M::fromVideo(['symbol' => 'GOLD', 'kind' => 'futures', 'exchange' => 'MCX', 'tf' => '15m']);
+        $this->assertSame(['mcx', 'mcx_gold', 'futures'], [$m['pack'], $m['asset'], $m['trade']]);
+        $n = $M::fromVideo(['symbol' => 'NIFTY 50', 'kind' => 'options', 'tf' => '3m']);
+        $this->assertSame(['nse', 'options', '5m'], [$n['pack'], $n['trade'], $n['tf']]);
+        $this->assertStringContainsString('the nearest the builder offers is 5M', $n['said'][1]);
+        $this->assertNull($M::fromVideo(['symbol' => 'NQ']));
+
+        $this->artisan('lab:draft-import', ['files' => [$this->draftFile(['instrument' => ['symbol' => 'XAUUSD', 'kind' => 'spot', 'exchange' => null, 'tf' => '5m', 'at' => '2:21']])]])->assertSuccessful();
+        $d = LabRuleDraft::first();
+        $this->assertSame('crypto', $d->ir['source']['instrument']['pack']);
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        \Livewire\Livewire::actingAs($owner)->test(\App\Livewire\Admin\StrategyBuilder::class, ['draftId' => $d->id])
+            ->assertSet('stage', 'market')->assertSet('pickPack', 'crypto')->assertSet('pickAsset', 'xau')->assertSet('pickTf', '5m')
+            ->assertSee('From the video: XAUUSD on the 5m chart (2:21)');
+    }
 }

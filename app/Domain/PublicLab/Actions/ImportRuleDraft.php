@@ -65,6 +65,13 @@ final class ImportRuleDraft
         if ($gone) {
             throw new InvalidArgumentException('Deleted by the owner on '.$gone->created_at->timezone('Asia/Kolkata')->format('j M Y').': '.$gone->name.'.');
         }
+        // builder screen 1 from the video (owner 28 Dec 2026): its instrument placed on our market list (the AI names the rule)
+        if (is_array($d['instrument'] ?? null) && ($m = \App\Domain\StrategyCompiler\Blocks\MarketPacks::fromVideo($d['instrument'])) !== null) {
+            $d['ir']['market'] = $m['market'];
+            $d['ir']['tf'] = $m['tf'];
+            $d['ir']['source'] = ['instrument' => $d['instrument'] + ['pack' => $m['pack'], 'asset' => $m['asset'], 'trade' => $m['trade'], 'said' => $m['said']]]
+                + (is_array($d['ir']['source'] ?? null) ? $d['ir']['source'] : []);
+        }
         [$ir, $mended] = $this->mend($d['ir']);
         $errors = $this->validator->validate($ir);
         $notFitting = array_values(array_filter((array) ($d['not_fitting'] ?? []), 'is_string'));

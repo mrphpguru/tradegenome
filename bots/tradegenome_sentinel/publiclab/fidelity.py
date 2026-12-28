@@ -2,7 +2,7 @@
 
 The video's example trades are read by the same single Gemini call as the rule (draft.examples: video time, symbol,
 chart timeframe, date / time when readable, side, the prices she points at). Each example is PLACED on our data — its
-symbol mapped to one of our markets by config/markets.json `aliases`, its day from the date read on the chart — and
+symbol mapped to one of our markets by config/market_packs.json `aliases`, its day from the date read on the chart — and
 every reading is replayed on that day (ir_eval, the one engine). The closest trade of the reading is scored 0–100:
 
   side 40 · time 20 (within 30 min; 10 when the example has no time) · entry 20 (error vs the example's risk, after
@@ -26,11 +26,17 @@ MAX_OFFSET = 0.015
 PASS = 60  # a reading at or above this many points is faithful enough to be the factory's best
 
 
-def market_of_symbol(symbol: str) -> str | None:
+def market_of_symbol(symbol: str, exchange: str | None = None) -> str | None:
+    """Our market for a symbol a video shows, from config/market_packs.json `aliases` (one list for the whole project, owner
+    28 Dec 2026): the pack the video names (MCX / NSE) first, else the dollar markets (Crypto pack), then NSE, then MCX."""
+    from bots.tradegenome_sentinel.strategies import ir_eval
     s = "".join(str(symbol or "").upper().split())
-    for m in json.loads((publish.REPO / "config" / "markets.json").read_text(encoding="utf-8"))["markets"]:
-        if s in {"".join(a.upper().split()) for a in m.get("aliases") or []} or s == m["key"].upper():
-            return m["key"]
+    packs = json.loads((publish.REPO / "config" / "market_packs.json").read_text(encoding="utf-8"))["packs"]
+    order = sorted(packs, key=lambda p: (p["id"] != str(exchange or "").lower(), ["crypto", "nse", "mcx"].index(p["id"]) if p["id"] in ("crypto", "nse", "mcx") else 9))
+    for p in order:
+        for a in p["assets"]:
+            if a.get("market") and (s in {"".join(x.upper().split()) for x in a.get("aliases") or []} or s == str(a["market"]).upper()):
+                return ir_eval.MARKET.get(a["market"], a["market"])
     return None
 
 

@@ -12,7 +12,8 @@
     "key": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,48}$", "description": "lab strategy id, e.g. london-pullback"},
     "name": {"type": "string", "minLength": 3, "maxLength": 80},
     "source": {"type": "object", "additionalProperties": false, "properties": {
-      "url": {"type": "string"}, "creator": {"type": "string"}, "title": {"type": "string"}}},
+      "url": {"type": "string"}, "creator": {"type": "string"}, "title": {"type": "string"},
+      "instrument": {"type": "object", "description": "what the video trades as the AI read it ({symbol, kind, exchange, tf, at}) and where the builder placed it ({pack, asset, trade, said}); builder screen 1, owner 28 Dec 2026"}}},
     "market": {"type": "string", "description": "one of the vocabulary's markets"},
     "tf": {"type": "string", "description": "signal timeframe, one of the vocabulary's timeframes"},
     "tz": {"type": "string", "description": "IANA zone, e.g. Europe/London"},

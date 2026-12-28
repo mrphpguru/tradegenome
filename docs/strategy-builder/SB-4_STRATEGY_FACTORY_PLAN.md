@@ -386,6 +386,16 @@ the Gemini read and the import:
   (`marks.lookback_days` inside `ir_eval.warm_days`). An open trade is followed from its saved state to its own exit
   however long it lasts, across restarts.
 
+## 7h · Video → builder, screen by screen (owner 28 Dec 2026: "program must fill the builder first screen")
+
+Screen 1 (Market): the Gemini read adds `instrument` {symbol, kind, exchange, tf, at}; `MarketPacks::fromVideo` places
+it on our packs by the assets' `aliases` in `config/market_packs.json` (ONE alias list for the whole project; the
+fidelity check reads it too): the pack the video names (MCX / NSE) first, else the dollar markets (XAUUSD → Crypto gold
+perpetual: same dollar price, same 24-hour sessions; owner confirmed rule pending), then NSE, then MCX; a timeframe the
+builder lacks → the nearest (said). Import writes market / tf and `ir.source.instrument` {…, pack, asset, trade, said};
+such a draft opens on the step-by-step builder at screen 1 with its picks and a "From the video: XAUUSD on the 5m chart
+(01:58)" line. Next with the owner: screen 2 "When to enter".
+
 ## 8 · Measures
 
 Share of videos reaching a verdict with no human edit · minutes from link to verdict · fidelity score · paper vs

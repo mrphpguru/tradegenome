@@ -98,8 +98,8 @@ final class IrValidator
         if (! is_string($ir['name']) || mb_strlen($ir['name']) < 3 || mb_strlen($ir['name']) > 80) {
             $this->err('name', 'must be 3–80 characters');
         }
-        if (isset($ir['source']) && (! is_array($ir['source']) || array_diff(array_keys($ir['source']), ['url', 'creator', 'title']) !== [])) {
-            $this->err('source', 'may only hold url, creator and title');
+        if (isset($ir['source']) && (! is_array($ir['source']) || array_diff(array_keys($ir['source']), ['url', 'creator', 'title', 'instrument']) !== [])) {
+            $this->err('source', 'may only hold url, creator, title and instrument');
         }
         if (! in_array($ir['market'], $this->vocabulary->markets(), true)) {
             $this->err('market', 'is not one of '.implode(', ', $this->vocabulary->markets()));

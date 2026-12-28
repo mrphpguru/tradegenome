@@ -108,7 +108,13 @@ class StrategyBuilder extends Component
     private function openSaved(?LabRuleDraft $draft = null): void
     {
         if ($draft !== null && ($draft->source_url || $draft->model !== 'builder')) {
-            $this->stage = 'build';  // an AI / video draft keeps the full page: its video words and our-choice marks live there
+            if (isset($this->ir['source']['instrument']['pack'])) {  // owner 28 Dec 2026: a video draft walks the steps from screen 1, filled from the video
+                $this->restorePicks();
+                $this->stage = 'market';
+
+                return;
+            }
+            $this->stage = 'build';  // an older AI / video draft keeps the full page: its video words and our-choice marks live there
 
             return;
         }

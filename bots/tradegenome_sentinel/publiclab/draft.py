@@ -65,6 +65,11 @@ Answer one JSON object:
   "transcript": EVERY rule sentence the video says or shows, in order, each {{"at": "m:ss", "text": "..."}}, in plain
      words close to the video's own (this is what a person checks the blocks against; include the rules that fit no
      block too).
+  "instrument": what the video trades, as shown or said (the builder's first screen, owner 28 Dec 2026): {{"symbol": as on
+     the chart or said (e.g. "XAUUSD", "GC", "GOLD", "NIFTY", "BANKNIFTY", "BTCUSDT"), "kind": "spot" (spot / CFD / forex),
+     "futures", "options", "perpetual", "stock" or "index", "exchange": the exchange or broker named ("MCX", "NSE",
+     "CME", "Binance" …) or null, "tf": the chart timeframe used for entries ("5m"), "at": "m:ss" where it is shown or
+     said}};
   "examples": EVERY example trade the video shows on a chart (SB-4 P4: we replay our reading on the same day), in order,
      each {{"at": "m:ss", "symbol": the instrument as shown (e.g. "XAUUSD", "GC", "NQ", "NIFTY"), "tf": the chart's
      timeframe, "date": "YYYY-MM-DD" ONLY when a date is readable on the chart, the screen or said aloud (else null),
@@ -189,6 +194,16 @@ def _price(v) -> float | None:
     return x if x > 0 else None
 
 
+def instrument(v) -> dict | None:
+    """The video's instrument as the AI read it (builder screen 1): symbol, kind, exchange, tf, at; strings or null."""
+    if not isinstance(v, dict) or not str(v.get("symbol") or "").strip():
+        return None
+    kind = str(v.get("kind") or "").lower()
+    return {"symbol": str(v["symbol"]).strip()[:20], "kind": kind if kind in ("spot", "futures", "options", "perpetual", "stock", "index") else None,
+            "exchange": str(v.get("exchange") or "").strip()[:20] or None, "tf": str(v.get("tf") or "").strip().lower()[:4] or None,
+            "at": str(v.get("at") or "")[:8] or None}
+
+
 def examples(v) -> list[dict]:
     """The video's example trades as the AI read them (SB-4 P4), cleaned: numbers or null, at most 12."""
     out = []
@@ -224,6 +239,7 @@ def to_draft(ans: dict, rid: int, url: str, model: str, now_ms: int) -> dict:
             **({"family": str(ans["family"])[:40]} if ans.get("family") else {}),
             "alternatives": [a for a in ans.get("alternatives") or [] if isinstance(a, dict) and isinstance(a.get("changes"), dict)][:4],
             "examples": examples(ans.get("examples")),
+            **({"instrument": inst} if (inst := instrument(ans.get("instrument"))) else {}),
             "transcript": [{"at": str(t.get("at") or ""), "text": str(t.get("text") or "").strip()}
                            for t in ans.get("transcript") or [] if isinstance(t, dict) and str(t.get("text") or "").strip()][:80]}
 

@@ -33,6 +33,17 @@
         </div>
     </section>
 
+    @php $fromVideo = $ir['source']['instrument'] ?? null; @endphp
+    @if ($fromVideo && ! empty($fromVideo['said']))
+        {{-- owner 28 Dec 2026: the program fills this screen from the video and says where each pick came from --}}
+        <section aria-label="From the video" class="space-y-1 rounded-2xl border border-emerald-200 bg-emerald-50/60 px-4 py-3">
+            @foreach ($fromVideo['said'] as $line)
+                <p class="text-sm text-emerald-900">{{ $line }}</p>
+            @endforeach
+            <p class="text-xs text-emerald-800">Change any pick below if the video means something else. <button type="button" wire:click="toCheck" class="font-medium underline">Open the whole rule page</button></p>
+        </section>
+    @endif
+
     @if ($pick)
         <section aria-labelledby="mk2-h" class="space-y-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5" wire:key="pack-{{ $pick['id'] }}">
             <h2 id="mk2-h" class="sr-only">{{ $pick['name'] }} choices</h2>
