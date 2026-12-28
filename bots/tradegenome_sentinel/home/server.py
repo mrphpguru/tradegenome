@@ -577,28 +577,48 @@ def desk_view() -> dict:
     return desk.compose(trades, live, STATE.fronts, {k: {**h["nums"], "cur": h["cur"]} for k, h in heads.items() if h["nums"]}, pages, tested, names, now_ms, STATE.inr_rate, cal, p.get("system"))
 
 
-_DESK = {"at": 0.0, "data": None, "busy": False}
-DESK_KEEP_S, DESK_OLD_S = 10, 900
-
-
-def desk_answer() -> dict:
+class LastAnswer:
     """The last answer at once while it is under 15 minutes old, a newer one worked out behind it: the charts can take seconds to answer,
-    and a page never waits for them. now_ms says how old it is."""
-    age = time.time() - _DESK["at"]
-    if _DESK["data"] is None or age > DESK_OLD_S:
-        _DESK.update(data=desk_view(), at=time.time())
-    elif age > DESK_KEEP_S and not _DESK["busy"]:
-        _DESK["busy"] = True
+    and a page never waits for them. "fresh": False = ask again in a moment."""
+    KEEP_S, OLD_S = 10, 900
 
-        def work():
-            try:
-                _DESK.update(data=desk_view(), at=time.time())
-            except Exception as e:  # noqa: BLE001 - the last answer stays
-                print(f"markets page: {type(e).__name__}: {e}", flush=True)
-            finally:
-                _DESK["busy"] = False
-        threading.Thread(target=work, daemon=True).start()
-    return _DESK["data"] | {"fresh": time.time() - _DESK["at"] <= DESK_KEEP_S + 20}
+    def __init__(self, name: str, work):
+        self.name, self.work, self.at, self.data = name, work, 0.0, None
+        self.lock = threading.Lock()  # one at a time works it out
+
+    def _new(self) -> None:
+        self.data = self.work()
+        self.at = time.time()
+
+    def _behind(self) -> None:
+        try:
+            self._new()
+        except Exception as e:  # noqa: BLE001 - the last answer stays
+            print(f"{self.name} page: {type(e).__name__}: {e}", flush=True)
+        finally:
+            self.lock.release()
+
+    def get(self) -> dict:
+        age = time.time() - self.at
+        if self.data is None or age > self.OLD_S:
+            with self.lock:
+                if self.data is None or time.time() - self.at > self.OLD_S:
+                    self._new()
+        elif age > self.KEEP_S and self.lock.acquire(blocking=False):
+            threading.Thread(target=self._behind, daemon=True).start()
+        return self.data | {"fresh": time.time() - self.at <= self.KEEP_S + 20}
+
+
+DESK, TODAY = LastAnswer("markets", lambda: desk_view()), LastAnswer("today", lambda: today_view())  # noqa: PLW0108 - looked up when called
+
+
+def warm_pages() -> None:
+    """Right after a start, so the first visitor does not wait for the first reading of every file."""
+    for page in (TODAY, DESK):
+        try:
+            page.get()
+        except Exception as e:  # noqa: BLE001 - the visitor's own request says what is wrong
+            print(f"{page.name} page: {type(e).__name__}: {e}", flush=True)
 
 
 def alerts_board(days: int = 7) -> dict:
@@ -784,9 +804,9 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/research":  # experiments and docs
                 return self.reply(200, with_app(with_dates((STATIC / "research.html").read_bytes())), TYPES[".html"])
             if path == "/api/desk":
-                return self.reply(200, json.dumps(desk_answer(), default=str).encode("utf-8"), TYPES[".json"])
+                return self.reply(200, json.dumps(DESK.get(), default=str).encode("utf-8"), TYPES[".json"])
             if path == "/api/today":
-                return self.reply(200, json.dumps(today_view(), default=str).encode("utf-8"), TYPES[".json"])
+                return self.reply(200, json.dumps(TODAY.get(), default=str).encode("utf-8"), TYPES[".json"])
             if path == "/api/coach/trades":  # the charts' coach card and market list read the same trades as Today
                 return self.reply(200, json.dumps({"trades": coach_trades(STATE.payload().get("markets") or [], int(time.time() * 1000))}, default=str).encode("utf-8"), TYPES[".json"])
             if path in ("/tg.css", "/tgshell.js"):
@@ -885,6 +905,7 @@ def main(argv=None):
     except Exception as e:  # noqa: BLE001
         print("home first read:", repr(e), flush=True)
     threading.Thread(target=STATE.loop, daemon=True).start()
+    threading.Thread(target=warm_pages, daemon=True).start()
     TICKS.start()
     threading.Thread(target=warm_journal, daemon=True).start()
     print(f"TradeGenome home: {appmap.local_url(a.port)}", flush=True)

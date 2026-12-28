@@ -34,7 +34,8 @@ The app answers one question at a time, in the Decision Spine's order (**Day →
 - **Numbers of Markets and Strategies** (mockup 136): the rows are Today's own (`server.every_trade`); paper beside test comes from what the
   strategy-stats job wrote (`tracker.headline`, a few numbers kept) or the rule's own paper file (`trades.numbers`); NIFTY and MCX prices
   from the stored minutes (`home/prices.py`: previous close of the SAME contract, market hours only); tested versions from Laravel
-  (`strategy:stages --tested`). All read in the background; a page request gets the last answer at once. One verdict for all, `desk.verdict`.
+  (`strategy:stages --tested`). All read in the background; Today, Markets and
+  Strategies get the last answer at once (`server.LastAnswer`, under 15 minutes old) and ask again when it says `fresh: false`. One verdict for all, `desk.verdict`.
 - **The Spine**: five beats in a line (vertical on a phone), each with a word, a short line and a state colour.
 - **The genome**: every market carries five small bases, one per beat: green clear, amber wait, red the trader's rule
   says no, grey nothing yet. One glance across the markets shows where each stands.

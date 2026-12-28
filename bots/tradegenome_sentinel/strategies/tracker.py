@@ -21,6 +21,8 @@ import re
 import sys
 import threading
 import time
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -68,7 +70,33 @@ def _stage_rows() -> list[dict] | None:
         return None
 
 
+_reading: ContextVar[list | None] = ContextVar("the builder's rules, read once for the answer being made", default=None)
+
+
+@contextmanager
+def one_reading():
+    """Inside it the builder's files are read once. The list of strategies looked every rule up four times, each look reading every
+    export again: seconds on the T40 with 40 versions (28 Dec 2026)."""
+    if _reading.get() is not None:
+        yield
+        return
+    token = _reading.set([])
+    try:
+        yield
+    finally:
+        _reading.reset(token)
+
+
 def ir_strategies() -> list[dict]:
+    kept = _reading.get()
+    if kept is None:
+        return _read_ir_strategies()
+    if not kept:
+        kept.append(_read_ir_strategies())
+    return kept[0]
+
+
+def _read_ir_strategies() -> list[dict]:
     """Approved block-rule versions (Laravel's export, strategies/ir_eval.py) as strategies of the Strategies page:
     status "paper" while they are on paper, "paused" with a record but no longer running, else "tested" / "testing". A key in
     registry.json keeps that entry. A version on paper is always listed, also when a newer one of the same rule was made since."""
@@ -1490,7 +1518,8 @@ def _refresh(key: tuple, *args) -> None:
 def detail_cached(sid: str, market: str, live_dir: Path | None, live_all: dict | None, journal=None, period=None) -> dict:
     """detail() through the cache: fresh → kept answer; stale → kept answer + a refresh in the background; none → now.
     period (periods.Period): the answer plus "period", that window cut from the same rows."""
-    out = _detail_cached(sid, market, live_dir, live_all, journal)
+    with one_reading():
+        out = _detail_cached(sid, market, live_dir, live_all, journal)
     ir = str((out.get("strategy") or {}).get("engine")).startswith("ir:")
     own = out.pop("_raw", None) if ir else None  # a builder rule: worked out here from its own files
     if period is None:
@@ -1634,6 +1663,11 @@ def warm(markets_live: dict, journal=None) -> None:
 
 
 def overview(now: datetime, markets_live: dict, journal=None, period=None) -> dict:
+    with one_reading():
+        return _overview(now, markets_live, journal, period)
+
+
+def _overview(now: datetime, markets_live: dict, journal, period) -> dict:
     """Every strategy × market: status, health and the three headline numbers. markets_live: key → (live_dir, the
     market's alert settings with each engine's under its key)."""
     reg = registry()

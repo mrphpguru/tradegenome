@@ -109,7 +109,11 @@ function render(d) {
 }
 
 async function load() {
-  try { render(await (await fetch("/api/today", { cache: "no-store" })).json()); }
+  try {
+    const d = await (await fetch("/api/today", { cache: "no-store" })).json();
+    render(d);
+    if (d.fresh === false) setTimeout(load, 2000);  // the newer answer is being worked out now
+  }
   catch (err) { if (!C.innerHTML) C.innerHTML = '<div class="empty">Today could not be read just now. Trying again in 20 seconds.</div>'; }
 }
 C.addEventListener("click", (ev) => {

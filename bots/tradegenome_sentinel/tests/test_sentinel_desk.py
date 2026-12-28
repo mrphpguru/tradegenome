@@ -6,6 +6,7 @@ import json
 import pickle
 import shutil
 import subprocess
+import threading
 from datetime import datetime
 from pathlib import Path
 
@@ -101,13 +102,34 @@ def test_the_server_puts_the_background_numbers_beside_the_trades(monkeypatch):
     assert m["nifty"]["running"][0]["page"] == "straddle" and m["xau"]["running"][0]["nums"]["n"] == 20
 
 
-def test_the_page_gets_the_last_answer_at_once(monkeypatch):
-    calls = []
-    monkeypatch.setattr(server, "desk_view", lambda: calls.append(1) or {"markets": len(calls)})
-    monkeypatch.setattr(server, "_DESK", {"at": 0.0, "data": None, "busy": False})
-    assert server.desk_answer()["fresh"] and server.desk_answer()["markets"] == 1 and len(calls) == 1
-    server._DESK.update(at=server.time.time() - 60, busy=True)  # one is being worked out: the old one, and it says so
-    assert server.desk_answer() == {"markets": 1, "fresh": False} and len(calls) == 1
+def test_a_page_gets_the_last_answer_at_once_and_a_newer_one_behind_it():
+    calls, go = [], threading.Event()
+
+    def work():
+        calls.append(1)
+        if len(calls) > 1:
+            go.wait(5)
+        return {"n": len(calls)}
+    page = server.LastAnswer("x", work)
+    assert page.get() == {"n": 1, "fresh": True} and page.get()["n"] == 1 and len(calls) == 1
+    page.at -= 60
+    assert page.get() == {"n": 1, "fresh": False} and page.get()["n"] == 1  # does not wait, and starts only one
+    go.set()
+    with page.lock:
+        pass
+    assert page.get() == {"n": 2, "fresh": True} and len(calls) == 2
+    page.at -= 1000
+    assert page.get()["n"] == 3  # too old to show
+
+
+def test_the_builders_files_are_read_once_for_one_answer(monkeypatch):
+    reads = []
+    st = {"id": "r1", "name": "R", "version": "ir1", "timeframe": "", "idea": "", "engine": "ir:1", "markets": {"mcx_natgas": {"status": "paper"}}}
+    monkeypatch.setattr(tracker, "_read_ir_strategies", lambda: reads.append(1) or [st | {"id": f"r{i}"} for i in range(30)])
+    d = tracker.overview(datetime.now(ct.IST), {})
+    assert len(reads) == 1 and sum(c["id"].startswith("r") and "error" not in c and c["status"] == "paper" for c in d["cards"]) == 30
+    tracker.find("r5")
+    assert len(reads) == 2, "the next answer reads them again"
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
