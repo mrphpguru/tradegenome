@@ -2,9 +2,12 @@
   "version": "packs-1",
   "about": "THE market packs library (SC-1 R19 library first; owner 20 Dec 2026: one builder, a different view per market). The builder's first screen: one card per pack, then that pack's assets, what can be traded on each and its timeframes. A pack holds no strategy code: market ids are the rule vocabulary's (contracts/strategy_vocabulary.json), hours come from config/sessions.json (session_venue), charges from config/option_charges.json, options from config/option_underlyings.json. Read by App\\Domain\\StrategyCompiler\\Blocks\\MarketPacks (MarketPacksTest checks every built asset against those owners). A missing asset is added HERE first. MCX assets (owner 22 Dec 2026) trade every contract size of their commodity: sizes come from the asset's option underlying (config/option_underlyings.json › sizes), main contract first. status: built | planned. Each asset's `aliases` are the symbols a video or another source may show for it (XAUUSD, GC, NIFTY 50 …): the video → builder step 1 and the fidelity check place a video on our markets by them (owner 28 Dec 2026). A symbol that several packs share (GOLD) goes to the pack the video names (MCX / NSE), else to the dollar market (Crypto pack).",
   "timeframes": [
+    "1m",
+    "3m",
     "5m",
     "15m",
     "1h",
+    "4h",
     "1d"
   ],
   "default_tf": "15m",

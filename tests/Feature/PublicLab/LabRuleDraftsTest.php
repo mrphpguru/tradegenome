@@ -289,9 +289,9 @@ class LabRuleDraftsTest extends TestCase
         $this->assertStringContainsString('From the video: XAUUSD on the 5m chart (2:21)', $x['said'][0]);
         $m = $M::fromVideo(['symbol' => 'GOLD', 'kind' => 'futures', 'exchange' => 'MCX', 'tf' => '15m']);
         $this->assertSame(['mcx', 'mcx_gold', 'futures'], [$m['pack'], $m['asset'], $m['trade']]);
-        $n = $M::fromVideo(['symbol' => 'NIFTY 50', 'kind' => 'options', 'tf' => '3m']);
-        $this->assertSame(['nse', 'options', '5m'], [$n['pack'], $n['trade'], $n['tf']]);
-        $this->assertStringContainsString('the nearest the builder offers is 5M', $n['said'][1]);
+        $n = $M::fromVideo(['symbol' => 'NIFTY 50', 'kind' => 'options', 'tf' => '2m']);
+        $this->assertSame(['nse', 'options', '3m'], [$n['pack'], $n['trade'], $n['tf']]);
+        $this->assertStringContainsString('the nearest the builder offers is 3M', $n['said'][1]);
         $this->assertNull($M::fromVideo(['symbol' => 'NQ']));
 
         $this->artisan('lab:draft-import', ['files' => [$this->draftFile(['instrument' => ['symbol' => 'XAUUSD', 'kind' => 'spot', 'exchange' => null, 'tf' => '5m', 'at' => '2:21']])]])->assertSuccessful();
