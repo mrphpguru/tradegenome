@@ -5,7 +5,7 @@
 Approved by the owner on 19 Nov 2026 (mockup version 3: `mockups/83_app_design_mockup.html`). The rule for every page
 of the one installable app; Sentinel and the journal follow it.
 
-**Mockups:** [83](mockups/83_app_design_mockup.html) App look: Today, Alerts, Markets, Rules (built) · [134 v3](mockups/134_one_story/v3/README.md) the coach covers every strategy trade (his words, 28 Dec 15:11 IST: "First link builder strategy to coach so that conch guide us in home screen": Today is asked for; the chart and Story parts are built from the same drawing on our reading, his yes to them is still open). · [135](mockups/135_today_many/README.md) Today when many strategies run (built 28 Dec 2026). Owner's words: [mockup list](mockups/README.md).
+**Mockups:** [83](mockups/83_app_design_mockup.html) App look: Today, Alerts, Markets, Rules (built) · [136](mockups/136_markets_strategies/README.md) Markets with MCX and the Strategies page of one market (waits for his yes) · [134 v3](mockups/134_one_story/v3/README.md) the coach covers every strategy trade (his words, 28 Dec 15:11 IST: "First link builder strategy to coach so that conch guide us in home screen": Today is asked for; the chart and Story parts are built from the same drawing on our reading, his yes to them is still open). · [135](mockups/135_today_many/README.md) Today when many strategies run (built 28 Dec 2026). Owner's words: [mockup list](mockups/README.md).
 
 ## 1 · The idea
 
@@ -29,6 +29,8 @@ The app answers one question at a time, in the Decision Spine's order (**Day →
   **On the charts (28 Dec 2026):** the same list (`/api/coach/trades` of the home service; a viewer only passes it on) gives a coach
   card per trade in Trading (legs, each in rupees, what ends it, its story), one line for open trades of other markets, and the
   trades under each name in the market list, MCX too. Drawn by `coach.js` (`COACH.trades`).
+  **A page's file is live before the charts restart** (28 Dec 2026): `viewer/static/*` must also open with the answer of the older
+  program. A field that may be missing gets a fallback, and the page says when it needs the restart; never a red script error.
 - **The Spine**: five beats in a line (vertical on a phone), each with a word, a short line and a state colour.
 - **The genome**: every market carries five small bases, one per beat: green clear, amber wait, red the trader's rule
   says no, grey nothing yet. One glance across the markets shows where each stands.

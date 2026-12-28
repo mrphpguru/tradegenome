@@ -176,6 +176,15 @@ def test_stop_target_and_managed_stop_of_a_long_trade_are_the_backtests(tmp_path
     same_chart(rec, want)
 
 
+def test_a_minute_outside_the_nse_day_ends_no_trade():
+    """The brokers send index minutes after 15:30: 28 Dec 2026 they jumped 400 points and would have ended a trade held overnight."""
+    ir, m = rule("nifty", 3 * 1440, stop=300), walk("nifty", 8, start=date(2026, 12, 14))
+    clean = backtest(ir, m, at(12, 14))[:1]
+    px = m[at(12, 14, 15, 29)][3]
+    m |= {at(12, 14, 15, 31): (px, px + 400, px - 400, px), at(12, 15, 9, 7): (px, px + 400, px - 400, px)}
+    assert clean[0]["exit_ms"] > at(12, 16) and backtest(ir, m, at(12, 14))[:1] == clean
+
+
 def test_the_chart_moving_to_its_next_future_is_not_a_loss(tmp_path, monkeypatch):
     """MCX: the January contract trades 28 points above December. A trade held over the roll keeps its distance to the stop."""
     jump = (date(2026, 9, 14), -28.0)
