@@ -139,3 +139,4 @@ File format: frontmatter `name` (kebab slug) / `description` (one line) / `metad
 - [Docs compulsory](feedback-docs-compulsory.md) — THUMB RULE 27 Dec (SC-1 R20): code + its docs in one commit, approved mockups saved, listed and linked both ways; `git config core.hooksPath .githooks` once per clone
 - [MCX option selling](mcx-option-selling.md) — 28 Dec: natural gas mini version 5 (the search's best find) goes on paper from 29 Dec; crude oil mini next; about 3 expiries of proof only
 - [One Sentinel](one-sentinel.md) — RULE 28 Dec: a builder strategy on paper or live gets the same Strategies page, alerts and activity as the older ones; never a second screen; points 1 + 2 built, 3 under discussion
+- [Git updated after every deploy](feedback-git-updated-every-deploy.md) — owner 28 Dec: "Git must be updated never miss that"; every deploy ends with TODO line + RECENT_WORK live line + push, same turn
