@@ -15,4 +15,7 @@ drawn a separate screen for them (mockup 133).
 Points 1 (a message for each leg) and 2 (every strategy on the page, ₹, MCX) approved 13:13 IST and built. Point 3
 (open trades live) is still a discussion; one strategy list, same extras for all and RSI 52/32 on the shared runner
 are proposed, not approved. RSI 52/32 keeps running on its own program until he says yes.
+14:14 IST: "Yes agree we will have one strategy for all" (one Strategies page, market as a filter, type as a label, a trade is a
+list of legs). He then asked for ONE story a layman understands for every strategy, RSI 52/32 too; a trade is over only when
+every leg is closed. Mockup 134 waits for his yes, no code before it.
 See [[alert-cards-rule]], [[mcx-option-selling]].
