@@ -1,11 +1,11 @@
 # Recent work: 24–28 Dec 2026, for the next agent
 
-**Last updated:** 28 Dec 2026 14:40 IST. The owner asked for this page on 28 Dec: "update doc and git so that other agent can
+**Last updated:** 28 Dec 2026 15:50 IST. The owner asked for this page on 28 Dec: "update doc and git so that other agent can
 understand what we did in few days". It summarises; the detail is in the dated lines of `docs/TODO.md` (24–28 Dec) and in
 the docs named below. Correct this page when something below changes, especially after the 28 Dec afternoon deploy.
 
 ## 1 · What is live on the T40, and what is not yet
-- **Live checkout `~/sentinel/tradegenome` is at `93e9d1ea`** (deployed 28 Dec 14:26 IST; restarted alerts, leg-watch, legs, builder,
+- **Live checkout `~/sentinel/tradegenome` is at `7cc6782c`** (28 Dec 15:40 IST, owner "Yes"; restarted alerts, leg-watch, legs, builder, public-lab, home: the coach on Today covers every strategy trade with a month record beside the backtest average, a Telegram line per leg close / re-entry, builder strategies on the Strategies page, the coach card + open trades on the chart pages, Story legs in rupees day by day. The chart-page parts show only after the owner restarts the charts). Before that `93e9d1ea` (28 Dec 14:26 IST; restarted alerts, leg-watch, legs, builder,
   public-lab; no sidecar, ticks or chart restart). It brought: paper that follows a trade of any length on NSE, MCX and crypto (an
   open trade stays in the legs feed until it closes); every option leg with strike, entry, exit, money and distance from the
   strike; strikes nobody quotes skipped; the leg trader's overnight fixes L1–L6; holding a trade overnight, orders over the
@@ -14,9 +14,6 @@ the docs named below. Correct this page when something below changes, especially
   version for held trades (`3c16623b`, `60aa1949`).
 - **The sidecars still run their code from before `a5306ea6`** (it adds "IPv4 only" to both). Fyers restarts on 28 Dec evening
   (after the owner's "saved"), Kotak on Wed 30 Dec ~08:40 before the 08:45 login; after each, check the session and a quote.
-- **Ready on `main`, not deployed: `6cfc8dbb`** (a Telegram message when one leg closes or enters again; builder strategies on
-  Sentinel's Strategies page). Tested; waits for the owner's yes in the T40 thread. The page part shows only after the owner
-  restarts the charts (Sentinel charts card).
 - For NSE/MCX orders read **doc 115 §0** (take-over page: state, on, off, missing).
 
 ## 2 · Strategies built in these days (builder, `/admin/system/strategy-builder`)
