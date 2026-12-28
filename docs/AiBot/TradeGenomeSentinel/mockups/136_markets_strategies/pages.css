@@ -1,0 +1,38 @@
+/* mockup 136: additions to tg.css, tokens only */
+.mock { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-3); align-items: center; padding: var(--sp-2) var(--sp-4); background: var(--accent-bg); font-size: var(--fs-sm); color: var(--ink-2); }
+.seg { display: inline-flex; flex-wrap: wrap; gap: var(--sp-2); }
+.seg button { border: 1px solid var(--rule-2); background: var(--s1); border-radius: var(--r-full); padding: 0 var(--sp-3); min-height: 36px; font-size: var(--fs-sm); font-weight: 500; cursor: pointer; color: var(--ink-2); }
+.seg button.on { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.mp .go { color: var(--go); } .mp .stop { color: var(--stop); } .mp .m { font-family: var(--num); font-weight: 600; white-space: nowrap; }
+.mp .pill.go { color: var(--go); } .mp .pill.stop { color: var(--stop); }
+.mp .voice { font-size: 34px; } .filter { margin: var(--sp-4) 0 var(--sp-2); }
+.part { margin: var(--sp-6) 0 0; } .part .eyebrow { margin-bottom: var(--sp-1); }
+.foot { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); color: var(--ink-3); }
+.mrow { display: grid; grid-template-columns: 150px 150px 120px minmax(0, 1fr) auto; gap: var(--sp-1) var(--sp-4); align-items: center; padding: var(--sp-3) 2px; border-top: 1px solid var(--rule); }
+.mrow .who b { display: block; font-size: var(--fs-base); font-weight: 600; } .mrow .who span { font-size: var(--fs-sm); color: var(--ink-3); }
+.mrow .spark { width: 100%; height: 32px; } .mrow .px { text-align: right; } .mrow .px b { display: block; font: 500 var(--fs-base) var(--num); } .mrow .px span { font: var(--fs-sm) var(--num); }
+.mrow .say { font-size: var(--fs-sm); color: var(--ink-2); display: flex; gap: var(--sp-3); align-items: baseline; }
+.acts { display: flex; gap: var(--sp-2); } .acts .btn { min-height: 36px; padding: 0 var(--sp-3); font-size: var(--fs-sm); display: inline-flex; align-items: center; } .acts .btn.on { border-color: var(--accent); color: var(--accent); }
+.lnk { display: flex; align-items: center; gap: var(--sp-3); min-height: 48px; padding: 0 2px; border-top: 1px solid var(--rule); font-size: var(--fs-sm); } .lnk b { font-weight: 500; font-size: var(--fs-base); } .lnk span { color: var(--ink-3); flex: 1; text-align: right; } .lnk svg { width: 14px; height: 14px; color: var(--ink-3); flex: none; }
+.lnk:hover b { color: var(--accent); }
+.back { min-height: 36px; font-size: var(--fs-sm); } .back svg { transform: rotate(180deg); }
+.pick { position: relative; } .ttl { display: inline-flex; align-items: center; gap: var(--sp-2); border: 0; background: none; padding: 0; color: var(--ink); cursor: pointer; text-align: left; min-height: 44px; } .ttl svg { width: 20px; height: 20px; transform: rotate(90deg); color: var(--accent); flex: none; }
+.menu { position: absolute; z-index: 5; left: 0; top: 100%; width: min(320px, 100%); max-height: 440px; overflow: auto; background: var(--s1); border: 1px solid var(--rule-2); border-radius: 12px; padding: var(--sp-2); box-shadow: 0 12px 32px rgb(0 0 0 / .18); }
+.menu button { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 44px; border: 0; background: none; border-radius: 8px; padding: 0 var(--sp-3); cursor: pointer; font-size: var(--fs-base); color: var(--ink); } .menu button b { font-weight: 500; } .menu button span { font-size: var(--fs-sm); color: var(--ink-3); } .menu button.on, .menu button:hover { background: var(--accent-bg); }
+.menu .mh { font-size: 11.5px; font-weight: 600; letter-spacing: .12em; color: var(--ink-3); padding: var(--sp-2) var(--sp-3) 0; }
+.quote { margin: 0; line-height: 1.6; color: var(--ink-3); font-size: var(--fs-sm); } .quote span { font-family: var(--num); } .quote span:first-child { color: var(--ink); font-weight: 500; }
+.figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); margin: var(--sp-4) 0 0; padding: var(--sp-3) 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.figs span, .figs i { display: block; font-size: var(--fs-sm); font-style: normal; color: var(--ink-3); } .figs b { display: block; font: 600 20px var(--num); letter-spacing: -.02em; }
+.srow { border-top: 1px solid var(--rule); padding: var(--sp-3) 2px; } .srow .top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--sp-3); font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.45; }
+.srow .top > b { font-size: var(--fs-base); font-weight: 600; color: var(--ink); } .srow .val { text-align: right; grid-row: 1; grid-column: 2; } .srow .val .m { font-size: var(--fs-base); margin-right: var(--sp-2); } .srow .val i { font-style: normal; color: var(--ink-3); }
+.srow .now, .srow .rec { grid-column: 1 / -1; } .srow .rec { color: var(--ink-3); } .srow .rec b { font-family: var(--num); font-weight: 500; }
+.srow .bot { display: flex; justify-content: space-between; align-items: center; min-height: 32px; margin-top: var(--sp-1); } .srow .bot .link { font-size: var(--fs-sm); min-height: 36px; }
+.srow .pill { white-space: normal; }
+.fold { width: 100%; border: 0; background: none; padding: 0; min-height: 44px; cursor: pointer; } .fold svg { width: 14px; height: 14px; } .fold[aria-expanded="true"] svg { transform: rotate(90deg); }
+.trow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px var(--sp-3); padding: var(--sp-3) 2px; border-top: 1px solid var(--rule); font-size: var(--fs-sm); } .trow b:first-child { font-weight: 500; font-size: var(--fs-base); } .trow span { grid-column: 1 / -1; color: var(--ink-3); } .trow:hover b:first-child { color: var(--accent); }
+.more { min-height: 44px; border: 0; border-top: 1px solid var(--rule); background: none; width: 100%; text-align: left; padding: 0 2px; color: var(--accent); font-weight: 500; font-size: var(--fs-sm); cursor: pointer; }
+.mp .cols { gap: 0 48px; grid-template-columns: minmax(0, 1fr) 340px; }
+@media (max-width: 760px) {
+  .mp .voice { font-size: 30px; } .mp .cols { grid-template-columns: minmax(0, 1fr); } .figs b { font-size: 17px; }
+  .mrow { grid-template-columns: minmax(0, 1fr) 84px auto; gap: var(--sp-2) var(--sp-3); } .mrow .px { min-width: 84px; } .mrow .say, .mrow .acts { grid-column: 1 / -1; } .mrow .say { justify-content: space-between; } .acts .btn { min-height: 40px; }
+}

@@ -165,6 +165,14 @@ def _nse_breaks(day: int) -> tuple[tuple[int, int], ...]:
     return tuple(tuple((x.hour * 60 + x.minute) * MIN for x in b) for b in _nse_calendar().day(date(1970, 1, 1) + timedelta(days=day)).breaks)
 
 
+def _nse_trades(t: int) -> bool:
+    """Is minute t inside the NSE day? The store also holds minutes the brokers send outside it (the pre-open; the closing auction, where
+    the index jumped 400 points on 28 Dec 2026): no trade of a rule ends on them. A special session's own hours are left as stored."""
+    at = (t + IST_MS) % DAY_MS
+    first, last = _india_day("nse")
+    return first <= at < last or date(1970, 1, 1) + timedelta(days=(t + IST_MS) // DAY_MS) in _nse_calendar().special
+
+
 @lru_cache(maxsize=1)
 def _nse_calendar():
     from bots.tradegenome_sentinel.data.nse_calendar import NseCalendar
@@ -1904,7 +1912,7 @@ def _follow(D: Day, p: dict) -> dict:
             n_rolls += 1
             shift, px = shift + d, px + d
             stop, target, cur, half_px = (None if v is None else v + d for v in (stop, target, cur, half_px))
-        b = f.get(t)
+        b = f.get(t) if D.hours != "nse" or _nse_trades(t) else None
         if b:
             if cur is not None and ((b[2] <= cur) if sg == 1 else (b[1] >= cur)):
                 gap = b[0] if t != t_in and (b[0] - cur) * sg < 0 else cur
