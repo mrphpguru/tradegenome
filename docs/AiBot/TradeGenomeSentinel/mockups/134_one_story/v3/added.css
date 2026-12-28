@@ -1,0 +1,18 @@
+/* only what is new: a strategy trade's lines in a market's row, and legs in money in the Story's POSITION box */
+.mk .st:has(.tr) { grid-column: 1 / -1; display: grid; gap: 10px; }
+.mk .tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+.mk .tr b { font-weight: 600; color: var(--ink); } .mk .tr b.m { font-family: var(--num); } .mk .tr b.go { color: var(--go); } .mk .tr b.stop { color: var(--stop); } .mk .tr span { grid-column: 1 / -1; }
+#m134toast { position: fixed; left: 50%; bottom: 110px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 14px; border-radius: 10px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 99; width: max-content; max-width: 88vw; } #m134toast.on { opacity: 1; }
+.storypanel .stpos .mcoach { border-left: 4px solid var(--accent); background: var(--s2); border-radius: 8px; padding: 8px 10px; font-size: 14px; line-height: 1.45; }
+.storypanel .stpos .mcoach b.k { display: block; font-size: 11px; letter-spacing: .06em; color: var(--ink-2); }
+.storypanel .stpos .mcoach.act { border-left-color: var(--hold); background: var(--hold-bg, var(--s2)); }
+.storypanel .stpos .mleg { border-top: 1px solid var(--rule); padding-top: 6px; } .storypanel .stpos .mleg.shut .h { opacity: .7; }
+.storypanel .stpos .mleg .h { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 8px; align-items: baseline; font-size: 13px; }
+.storypanel .stpos .mleg .h b.v { font: 600 14px "Geist Mono", ui-monospace, monospace; } .storypanel .stpos .mleg .h .m { grid-column: 2 / -1; font: 12px "Geist Mono", ui-monospace, monospace; color: var(--ink-2); }
+.storypanel .stpos svg.ml { display: block; width: 100%; height: auto; font: 10.5px "Geist Mono", ui-monospace, monospace; margin-top: 2px; }
+.storypanel .stpos .mdays { border-top: 1px solid var(--rule); } .storypanel .stpos .mdays summary { cursor: pointer; padding: 10px 0; min-height: 44px; font-size: 13px; font-weight: 600; }
+.storypanel .stpos .mday { display: grid; grid-template-columns: 82px minmax(0, 1fr) auto; gap: 8px; width: 100%; text-align: left; font: inherit; font-size: 13px; color: var(--ink); background: none; border: 0; border-top: 1px solid var(--rule); padding: 8px 0; min-height: 40px; cursor: pointer; }
+.storypanel .stpos .mday.later { opacity: .45; } .storypanel .stpos .mday .t { font: 12px "Geist Mono", ui-monospace, monospace; color: var(--ink-2); } .storypanel .stpos .mday .n { font: 600 12.5px "Geist Mono", ui-monospace, monospace; }
+.storypanel .stpos .mwk { display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 600; padding: 8px 0 6px; border-top: 1px solid var(--ink-3); }
+#mktlist .mtr { display: block; color: var(--go); }
+.nochip #cdtag, .nochip #chipcd, .nochip #chipclk { display: none; }

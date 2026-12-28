@@ -4,7 +4,7 @@ Owner, 5–6 Dec 2026: a NIFTY options rule from an outside developer ("RSI 52,3
 backtested and put live **on paper**, wired like gold's strategies. Library entry `strategy_library/entries/rsi-5232-nifty/`
 (research, pre-registration, learning log). Registry id `rsi-5232-nifty`, engine `rsi5232`, market `nifty`.
 
-**Mockups:** [134](mockups/134_one_story/index.html) one trade story for every strategy, also RSI 52/32 (waits for his yes) · [104](mockups/104_rsi5232_trade_story_mockup.html) story of an RSI 52/32 trade (built). Owner's words: [mockup list](mockups/README.md).
+**Mockups:** [134 v3](mockups/134_one_story/v3/README.md) the coach and the Story cover every trade, also RSI 52/32 (waits for his yes) · [104](mockups/104_rsi5232_trade_story_mockup.html) story of an RSI 52/32 trade (built). Owner's words: [mockup list](mockups/README.md).
 
 ## 1 · The rule (version 0.1)
 1. **Signal** — NIFTY 1-hour candles anchored at 09:15 IST (the NSE calendar's buckets, last one 15:15–15:30), RSI(14)

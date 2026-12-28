@@ -19,4 +19,8 @@ are proposed, not approved. RSI 52/32 keeps running on its own program until he 
 list of legs). He then asked for ONE story a layman understands for every strategy, RSI 52/32 too; a trade is over only when
 every leg is closed. Mockup 134 waits for his yes, no code before it. 14:41 IST: he picks the candle time himself
 (1m, 5m, 15m, 1H, 4H, 1D), in every view, and wants Analysis and Trading drawn with the Story (134 v2).
+14:50 IST: a separate page confused him ("The design is totally diff from our current sentinel design"). **Always start from the
+real page and add to it; read it fully first.** 14:51: the coach must cover every open trade and guide him: what is open,
+how it is doing, what can end it, whether he must do anything. 14:52: switch trades from the coach or the market page.
+134 v3 is drawn on the real Today and chart pages and waits for his yes.
 See [[alert-cards-rule]], [[mcx-option-selling]].
