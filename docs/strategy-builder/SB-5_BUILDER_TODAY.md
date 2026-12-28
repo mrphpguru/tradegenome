@@ -124,7 +124,7 @@ again after a stop. Settings `config/option_rules.json › leg_exits`, engine `o
 `VersionComparison`, search `publiclab/search.py`; contracts in Sentinel doc 113 §1d.
 
 ## 5 · Mockups
-Story player (owner 27 Dec: "how legs are moving how profit and lose happening … how legs are getting closed and how reentry", "play candel by candel … in diff timeframe", mockup 131):
+Story player (owner 27 Dec: "how legs are moving how profit and lose happening … how legs are getting closed and how reentry", "play candel by candel … in diff timeframe", mockup 131): A trade of several days also has "Day by day, with each week's total" (28 Dec, mockup 134 v3, `story-player.js byDay`): a tap on a day goes there; the days add up to the result.
 the trade Story page plays candles, each leg and the money on one clock. Sentinel's story job (`sentinel@builder`) adds `story.play`, made by
 `strategies/legs_play.py` from `position.run(path=True)`: prices, stop as it moved, closes, the price a closed leg waits for, limits, steps in plain
 words. It only retells; its legs add up to the trade's own result (tested). Page: `resources/js/story-player.js` on top of `lab-story.js` and Sentinel's

@@ -127,6 +127,7 @@ const Story = (() => {
     let stop = false;
     const quit = () => { stop = true; };
     ["pointerdown", "wheel", "keydown"].forEach((e) => wrap && wrap.addEventListener(e, quit, { once: true, passive: true }));
+    document.addEventListener("pointerdown", quit, { once: true, passive: true });  // a tap in the list (a day, an hour) moves the chart too
     let n = 0, ours = null;  // the step start() selects; another selection (a step link, a tap) ends the hold
     const tick = () => {
       if (stop || !st || st.id !== id || (st.sel !== null && st.sel !== ours) || ++n > 48) return;  // about 12 s
@@ -782,17 +783,20 @@ const Story = (() => {
     return S.paper.versions.find((v) => v.story === st.id && v.status === "open") || null;
   }
   function livePosHtml(P, v) {
-    const lot = P.lot, shut = S.live && S.live.open === false;
-    const src = (l) => (!l.src ? "no live price" : `${shut ? "last price" : String(l.src).startsWith("kotak") ? "live Kotak" : esc(l.src)} ${l.at_ms ? when(l.at_ms).slice(7) : ""}`);
+    const lot = P.lot, closedNow = S.live && S.live.open === false;
+    const src = (l) => (!l.src ? "no live price" : `${closedNow ? "last price" : String(l.src).startsWith("kotak") ? "live Kotak" : esc(l.src)} ${l.at_ms ? when(l.at_ms).slice(7) : ""}`);
+    const laneOf = (l) => { const lg = P.legs.find((x) => x.role === l.role && x.name === l.name && x.close_ms == null); return lg ? legLane(P, lg, Date.now()) : ""; };
+    const mine = (S.trades || []).find((x) => x.url && decodeURIComponent(x.url).endsWith(`story=${st.id}`));  // the coach's own sentence, as on Today
+    const coach = mine ? `<div class="stcoach"><b>THE COACH</b>${esc([mine.say, mine.ends].filter(Boolean).join(" "))}</div>` : "";
     const rows = v.legs.map((l) => `<div class="stposr"><span class="sttag ${l.role === "sold" ? "sell" : "buy"}">${l.role === "sold" ? "SOLD" : "BOUGHT"}</span><b>${esc(l.name)}</b>` +
       `<span class="m">1 lot (${lot}) · in ${l.open_px.toFixed(2)} → now <b>${l.price != null ? l.price.toFixed(2) : "—"}</b> <small>${src(l)}</small></span>` +
-      `<span class="m ${tone(l.pnl_pts || 0)}">${l.pnl_pts == null ? "—" : `${l.pnl_pts > 0 ? "+" : l.pnl_pts < 0 ? "−" : ""}${Math.abs(l.pnl_pts).toFixed(2)} pts · ${inr(l.pnl_pts * lot)}`}</span></div>`).join("");
+      `<span class="m ${tone(l.pnl_pts || 0)}">${l.pnl_pts == null ? "—" : `${l.pnl_pts > 0 ? "+" : l.pnl_pts < 0 ? "−" : ""}${Math.abs(l.pnl_pts).toFixed(2)} pts · ${inr(l.pnl_pts * lot)}`}</span>${laneOf(l)}</div>`).join("");
     const bare = (v.legs.find((l) => l.role === "sold") || {}).pnl_pts;
-    return `<div class="stpos" id="stpos"><div class="stposh">POSITION · now${shut ? " · market closed, last prices" : ""}</div>${rows}` +
+    return `<div class="stpos" id="stpos"><div class="stposh">POSITION · now · ${v.legs.length} legs open${closedNow ? " · market closed, last prices" : ""}</div>${coach}${rows}` +
       `<div class="stpost"><span>P&amp;L now, after charges</span><b class="${tone(v.net_inr || 0)}">${v.net_inr == null ? "—" : inr(v.net_inr)}</b>` +
       `<small>${v.gross_pts == null ? "" : `${v.gross_pts >= 0 ? "+" : "−"}${Math.abs(v.gross_pts).toFixed(2)} pts before charges − ${v.costs_pts.toFixed(2)} pts charges`}</small></div>` +
       `<div class="stposx"><span>Without the insurance <b class="${tone(bare || 0)}">${bare == null ? "—" : inr(bare * lot)}</b> <small>before charges</small></span></div>` +
-      posChart(P, Date.now()) + `<p class="stfoot">The same numbers as the chart's paper card: each option's latest real price (live Kotak quote, else the last capture or NSE close), never the entry price.</p></div>`;
+      moneyHtml(P, Date.now()) + `<p class="stfoot">The same numbers as the chart's paper card: each option's latest real price (live Kotak quote, else the last capture or NSE close), never the entry price.</p></div>`;
   }
 
   function posHtml(s) {
@@ -815,8 +819,9 @@ const Story = (() => {
         px[2] === "NSE close" ? `NSE close ${when(at).slice(0, 6)}` : `live ${String(px[2]).startsWith("kotak") ? "Kotak" : "SmartAPI"} ${when(at).slice(7)}`;
       return `<div class="stposr${closed ? " shut" : ""}"><span class="sttag ${lg.role === "sold" ? "sell" : "buy"}">${lg.tag}</span><b>${esc(lg.name)}</b>` +
         `<span class="m">1 lot (${lot}) · in ${lg.open_px.toFixed(2)} → ${closed ? "out" : "now"} <b>${px ? px[1].toFixed(2) : "—"}</b> <small>${esc(src)}</small></span>` +
-        `<span class="m ${tone(v || 0)}">${v == null ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(2)} pts · ${inr(v * lot)}`}</span></div>`;
+        `<span class="m ${tone(v || 0)}">${v == null ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(2)} pts · ${inr(v * lot)}`}</span>${legLane(P, lg, t)}</div>`;
     }).join("");
+    const on = P.legs.filter((lg) => lg.open_ms <= t && !shut(lg, t)).length;
     const now = pnlAt(P, t), bare = pnlAt(P, t, true), ser = pnlSeries(P).filter((x) => x[0] <= t);
     const best = ser.length ? Math.max(...ser.map((x) => x[1])) : null, worst = ser.length ? Math.min(...ser.map((x) => x[1])) : null;
     const nf = [...P.nifty].reverse().find((x) => x[0] <= t), sold = P.legs.filter((lg) => lg.role === "sold" && lg.open_ms <= t).pop();
@@ -825,39 +830,91 @@ const Story = (() => {
     const tot = ended && P.net != null
       ? `<div class="stpost"><span>Result, after charges</span><b class="${tone(P.net)}">${inr(P.net * lot)}</b><small>${P.net > 0 ? "+" : P.net < 0 ? "−" : ""}${Math.abs(P.net).toFixed(2)} pts × ${lot}</small></div>`
       : `<div class="stpost"><span>P&amp;L now (before charges)</span><b class="${tone(now || 0)}">${now == null ? "—" : inr(now * lot)}</b><small>${now == null ? "" : `${now > 0 ? "+" : now < 0 ? "−" : ""}${Math.abs(now).toFixed(2)} pts × ${lot}`}</small></div>`;
-    return `<div class="stpos" id="stpos"><div class="stposh">POSITION · at ${esc(when(t))}${ended ? " · closed" : ""}</div>` +
+    return `<div class="stpos" id="stpos"><div class="stposh">POSITION · at ${esc(when(t))} · ${ended ? "TRADE OVER" : `${on} leg${on === 1 ? "" : "s"} open`}</div>` +
       (nf ? `<div class="stposn">NIFTY <b>${nf[1].toLocaleString("en-IN", { minimumFractionDigits: 2 })}</b>${dist != null ? ` · ${Math.round(Math.abs(dist)).toLocaleString("en-IN")} points ${(dist >= 0) === (P.side === "PE") ? "above" : "below"} our ${esc(k)}` : ""}</div>` : "") +
       rows + tot +
       `<div class="stposx"><span>Without the insurance <b class="${tone(bare || 0)}">${bare == null ? "—" : inr(bare * lot)}</b></span>` +
       `<span>Best day-end so far <b class="${tone(best || 0)}">${best == null ? "—" : inr(best * lot)}</b></span><span>Worst day-end so far <b class="${tone(worst || 0)}">${worst == null ? "—" : inr(worst * lot)}</b></span></div>` +
-      posChart(P, t) + `<p class="stfoot">Prices are the latest real ones at the replay time (a fill, NSE's close, or a live capture), never filled in. Before charges until the close.</p></div>`;
+      moneyHtml(P, t) + `<p class="stfoot">Prices are the latest real ones at the replay time (a fill, NSE's close, or a live capture), never filled in. Before charges until the close.</p></div>`;
   }
-  // the options and the P&L over the trade's life, with a cursor at the replay time
-  function posChart(P, t) {
-    const W = 320, H = 150, L = 6, R = 44, T = 10, B = 16, w = W - L - R, h1 = 62, h2 = H - T - B - h1 - 8;
-    const t0 = P.start_ms, t1 = P.end_ms || Math.max(...P.legs.flatMap((lg) => lg.prices.map((p) => p[0])));
-    if (!(t1 > t0)) return "";
-    const X = (ms) => L + ((Math.min(Math.max(ms, t0), t1) - t0) / (t1 - t0)) * w;
-    const ser = pnlSeries(P), pv = ser.map((x) => x[1] * P.lot).concat([0]), lo = Math.min(...pv), hi = Math.max(...pv) || 1;
-    const Yp = (v) => T + h1 + 8 + ((hi - v) / (hi - lo || 1)) * h2;
-    const all = P.legs.flatMap((lg) => lg.prices.map((p) => p[1])), plo = Math.min(...all), phi = Math.max(...all);
-    const Yo = (v) => T + ((phi - v) / (phi - plo || 1)) * h1;
-    const v = (k) => `var(--${k})`;
-    let body = `<line x1="${L}" x2="${L + w}" y1="${Yp(0)}" y2="${Yp(0)}" style="stroke:${v("rule")}"/>`;
-    for (const lg of P.legs) {
-      const pts = lg.prices.map((p) => `${X(p[0]).toFixed(1)},${Yo(p[1]).toFixed(1)}`).join(" ");
-      body += `<polyline fill="none" points="${pts}" style="stroke:${v(lg.role === "sold" ? "hold" : "accent")};stroke-width:1.8${lg.role === "sold" ? "" : ";stroke-dasharray:4 3"}"/>`;
+  // Each leg and the whole trade in money on ONE clock (mockup 134 v3, owner 28 Dec 2026: "see how trade and each legs move … what
+  // legs are doing"). The clock is NIFTY's own stored hours over the trade, so nights and weekends take no width.
+  const legPl = (lg, px) => (lg.role === "sold" ? lg.open_px - px : px - lg.open_px);
+  const shut = (lg, t) => lg.close_ms != null && lg.close_ms <= t;
+  function totalSeries(P) {  // the whole trade at every moment all its open options have a price of the same few minutes
+    const at = (lg, t) => { let v = null; for (const p of lg.prices) { if (p[0] > t) break; v = p; } return v; };
+    const out = [];
+    for (const t of [...new Set(P.legs.flatMap((lg) => lg.prices.map((p) => p[0])))].sort((a, b) => a - b)) {
+      let tot = 0;
+      for (const lg of P.legs) {
+        if (lg.open_ms > t) continue;
+        const p = at(lg, t);
+        if (!p || (!shut(lg, t) && t - p[0] > 600000)) { tot = null; break; }
+        tot += legPl(lg, p[1]);
+      }
+      if (tot != null) out.push([t, tot * P.lot]);
     }
-    body += `<polyline fill="none" points="${ser.map((x) => `${X(x[0]).toFixed(1)},${Yp(x[1] * P.lot).toFixed(1)}`).join(" ")}" style="stroke:${v("ink")};stroke-width:2"/>`;
-    const cx = X(t), cur = pnlAt(P, t, false, true);
-    body += `<line x1="${cx.toFixed(1)}" x2="${cx.toFixed(1)}" y1="${T - 4}" y2="${H - B}" style="stroke:${v("accent")};stroke-width:1.5"/>`;
-    if (cur != null) body += `<circle cx="${cx.toFixed(1)}" cy="${Yp(cur * P.lot).toFixed(1)}" r="3.5" style="fill:${cur < 0 ? v("stop") : v("go")}"/>`;
-    const lbl = (x, y, tx, col, a = "start") => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${a}" style="fill:${col}">${esc(tx)}</text>`;
-    body += lbl(L + w + 4, Yo(phi) + 8, phi.toFixed(0), v("ink-3")) + lbl(L + w + 4, Yo(plo), plo.toFixed(0), v("ink-3")) +
-      lbl(L + w + 4, Yp(0) + 4, "₹0", v("ink-3")) + lbl(L + w + 4, Yp(hi) + 8, inr(hi).replace(/,\d{3}$/, "k"), v("ink-3")) +
-      lbl(L, H - 3, when(t0).slice(0, 6), v("ink-3")) + lbl(L + w, H - 3, when(t1).slice(0, 6), v("ink-3"), "end");
-    return `<svg class="stchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Option prices and the P&L over the trade, cursor at the replay time">${body}</svg>` +
-      `<div class="stleg2"><span><i style="border-top:2px solid ${v("hold")}"></i>Sold option</span><span><i style="border-top:2px dashed ${v("accent")}"></i>Insurance</span><span><i style="border-top:2px solid ${v("ink")}"></i>P&amp;L ₹ (lower)</span></div>`;
+    return out;
+  }
+  const legSeries = (P, lg) => lg.prices.map((p) => [p[0], legPl(lg, p[1]) * P.lot]);
+  function clockX(P, w) {
+    const end = P.end_ms || Math.max(...P.legs.flatMap((lg) => lg.prices.map((p) => p[0])));
+    const T = [P.start_ms, ...(P.nifty || []).map((x) => x[0]).filter((ms) => ms > P.start_ms && ms < end), Math.max(end, P.start_ms + 1)];
+    return (ms) => {
+      if (ms <= T[0]) return 0;
+      if (ms >= T[T.length - 1]) return w;
+      let i = 1;
+      while (T[i] < ms) i++;
+      return ((i - 1 + (ms - T[i - 1]) / (T[i] - T[i - 1])) / (T.length - 1)) * w;
+    };
+  }
+  let laneId = 0;
+  function lane(P, ser, t, H, over) {  // ser: [[ms, ₹]]; over: when this leg / the trade closed (a ✓ or ✕ there), else null
+    if (!ser.length) return "";
+    const W = 320, w = W - 46, X = clockX(P, w), vals = [0, ...ser.map((x) => x[1])], lo = Math.min(...vals), hi = Math.max(...vals);
+    const Y = (v) => 7 + ((hi - v) / (hi - lo || 1)) * (H - 14), y0 = Y(0), upto = ser.filter((x) => x[0] <= t), id = `stl${++laneId}`;
+    let g = `<line x1="0" x2="${w}" y1="${y0.toFixed(1)}" y2="${y0.toFixed(1)}" style="stroke:var(--rule-2)"/><text x="${w + 5}" y="${(y0 + 4).toFixed(1)}" style="fill:var(--ink-3)">₹0</text>`;
+    if (upto.length) {
+      const e = Math.min(t, over != null ? over : t), pts = [...upto.map((x) => [X(x[0]), Y(x[1])]), [X(e), Y(upto[upto.length - 1][1])]];
+      const d = pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join("");
+      g += `<clipPath id="${id}u"><rect width="${W}" height="${y0.toFixed(1)}"/></clipPath><clipPath id="${id}d"><rect y="${y0.toFixed(1)}" width="${W}" height="${H}"/></clipPath>`;
+      for (const [k, c] of [["u", "go"], ["d", "stop"]]) g += `<path d="${d}V${y0.toFixed(1)}H${pts[0][0].toFixed(1)}Z" style="fill:var(--${c});opacity:.25" clip-path="url(#${id}${k})"/>`;
+      g += `<path d="${d}" fill="none" style="stroke:var(--ink);stroke-width:1.8"/>`;
+      const [cx, cy] = pts[pts.length - 1], bad = upto[upto.length - 1][1] < 0;
+      g += over != null && t >= over ? `<circle cx="${Math.max(7, cx - 2).toFixed(1)}" cy="${cy.toFixed(1)}" r="7" style="fill:var(--${bad ? "stop" : "go"})"/><text x="${Math.max(7, cx - 2).toFixed(1)}" y="${(cy + 3.5).toFixed(1)}" text-anchor="middle" style="fill:var(--bg);font-weight:700">${bad ? "✕" : "✓"}</text>`
+        : `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="3.5" style="fill:var(--ink)"/>`;
+    }
+    return `<svg class="stlane" viewBox="0 0 ${W} ${H}" aria-hidden="true">${g}<line x1="${X(t).toFixed(1)}" x2="${X(t).toFixed(1)}" y1="0" y2="${H}" style="stroke:var(--accent);stroke-width:1.5"/></svg>`;
+  }
+  const legLane = (P, lg, t) => lane(P, legSeries(P, lg), t, 44, lg.close_ms);
+  function moneyHtml(P, t) {  // under the total: all legs together, then day by day with each week's total
+    const ser = totalSeries(P);
+    if (!ser.length) return "";
+    const W = 320, end = P.end_ms || ser[ser.length - 1][0];
+    return `<div class="stposh">ALL LEGS TOGETHER</div>${lane(P, ser, t, 64, P.end_ms)}<svg class="stlane" viewBox="0 0 ${W} 13" aria-hidden="true"><text x="0" y="10" style="fill:var(--ink-3)">${esc(when(P.start_ms).slice(0, 6))}</text><text x="${W - 46}" y="10" text-anchor="end" style="fill:var(--ink-3)">${esc(when(end).slice(0, 6))}</text></svg>` + daysHtml(P, ser, t);
+  }
+  const istDate = (ms) => new Date(ms + 19800000).toISOString().slice(0, 10);
+  function daysHtml(P, ser, t) {
+    const now = Date.now(), end = P.end_ms || Math.min(now, ser[ser.length - 1][0]), seenDays = new Map();
+    for (const x of [...(P.nifty || []), ...ser]) if (x[0] >= P.start_ms && x[0] <= Math.max(end, P.start_ms)) seenDays.set(istDate(x[0]), Math.max(seenDays.get(istDate(x[0])) || 0, x[0]));
+    const days = [...seenDays].sort((a, b) => a[0].localeCompare(b[0]));
+    if (days.length < 2) return "";
+    const at = (d) => { let v = 0; for (const x of ser) { if (istDate(x[0]) > d) break; v = x[1]; } return v; };
+    const last = days[days.length - 1][0], worth = (d) => (d === last && P.end_ms != null && P.net != null ? P.net * P.lot : at(d));  // the last day with its charges: the result
+    const word = (d) => new Date(d + "T12:00:00Z").toUTCString().slice(0, 11).replace(",", ""), week = (d) => Math.floor((Date.parse(d) / 86400000 + 3) / 7), money = (v) => `<b class="${tone(v)}">${inr(v)}</b>`;
+    let out = "", before = 0, wk = null;
+    for (const [d, ms] of days) {
+      if (week(d) !== wk) {
+        wk = week(d);
+        const we = days.filter((x) => week(x[0]) === wk).pop()[0];
+        out += `<div class="stwk"><span>Week of ${esc(word(d).slice(4))}</span><span>trade ${we === last && P.end_ms == null ? "now" : "at the end"} ${money(worth(we))}</span></div>`;
+      }
+      const ev = P.legs.flatMap((lg) => [...(istDate(lg.open_ms) === d ? [`${esc(lg.name)} ${lg.role === "sold" ? "sold" : "bought"}`] : []), ...(lg.close_ms != null && istDate(lg.close_ms) === d ? [`${esc(lg.name)} closed`] : [])]);
+      const v = worth(d);
+      out += `<button type="button" class="stdayr${Date.parse(d + "T00:00:00Z") - 19800000 > t ? " later" : ""}" data-hms="${ms}"><span class="t">${esc(word(d))}</span><span>${ev.length ? ev.join(", ") + (d === last && P.end_ms != null ? ". <b>Trade over</b>" : "") : "No leg changed"}</span><span class="n ${tone(v - before)}">${inr(v - before)}</span></button>`;
+      before = v;
+    }
+    return `<details class="stdays"${st && st.daysOpen ? " open" : ""}><summary>Day by day, with each week's total</summary>${out}</details>`;
   }
   let posKey = null;
   // the step list follows the replay clock: steps not reached yet are faded, the current one marked and (while playing)
@@ -1033,6 +1090,8 @@ const Story = (() => {
       else if (a.dataset.act === "simple") { st.simple = !st.simple; render(); panel(); }
       else if (a.dataset.act === "frame") { st.sel = null; if (S.tf !== s.tf) selectTfFromPanel(s.tf); render(); frame(true); panel(); }
     };
+    p.dataset.days || p.addEventListener("toggle", (e) => { if (st && e.target.classList && e.target.classList.contains("stdays")) st.daysOpen = e.target.open; }, true);
+    p.dataset.days = "1";
     p.onchange = (e) => {
       const c = e.target.closest("[data-layer]");
       if (!c) return;

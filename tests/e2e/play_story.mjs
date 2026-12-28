@@ -93,6 +93,7 @@ check((await clock()) > "13:00", "the time bar moves the clock");
 await page.click("#pb-all"); check(await page.locator("#pb-all").getAttribute("aria-pressed") === "true", "All shows the whole trade"); await shot("all"); await page.click("#pb-all");
 await page.evaluate(() => scrollTo(0, 0));
 check(await page.evaluate(() => document.querySelector("#prmc").getBoundingClientRect().bottom <= document.querySelector(".tg-play-dock").getBoundingClientRect().top + 1), `candles (${await page.evaluate(() => Math.round(document.querySelector("#prmc").getBoundingClientRect().bottom - document.querySelector(".tg-play-dock").getBoundingClientRect().top))} px over), legs, money and keys on one phone screen`);
+check(!(await page.locator("#play-days").isVisible()), "a trade of one day has no day list");
 await wide("two");
 await page.evaluate(() => scrollTo(0, 0));
 check(await page.evaluate(() => Math.abs(document.querySelector(".tg-play-dock").getBoundingClientRect().bottom - innerHeight) < 2), "the play keys stay at the bottom of the screen");
@@ -129,6 +130,14 @@ check((await now()).includes("14 Dec") && /A long trade: the legs are shown abou
 await shot("held-start");
 await page.locator("#play-steps button").last().click();
 check((await now()).includes("28 Dec") && inr(await page.locator("#prmv").innerText()) === Math.round(H.net), "it ends the day before expiry on the test's own result");
+await page.click("#play-days summary"); // day by day with each week's total (mockup 134 v3)
+const dayRows = page.locator("#play-days button"), dayInr = (await dayRows.locator("> :last-child").allInnerTexts()).map(inr);
+check(await dayRows.count() > 5 && Math.abs(dayInr.reduce((x, y) => x + y, 0) - H.net) <= dayInr.length && await page.locator("#play-days h3").count() >= 2, `the days add up to the result (${dayInr.length} days, ${Math.round(dayInr.reduce((x, y) => x + y, 0))} of ${Math.round(H.net)})`);
+check((await dayRows.last().innerText()).includes("Trade over") && (await dayRows.first().innerText()).includes("Sold"), "the first day says what was sold, the last that the trade is over");
+if (shots) await page.locator("#play-days").screenshot({ path: `${shots}/story-days.png` });
+await dayRows.nth(3).click();
+check(!(await now()).includes("The trade is over") && await page.locator("#play-days button.later").count() > 0, "a tap on a day goes to it, later days are faded");
+await page.locator("#play-steps button").last().click();
 await page.click("#pb-all"); await wide("held"); await shot("held-end"); await page.click("#pb-all");
 const t0 = Date.now(); for (let k = 0; k < 10; k++) await page.click("#pb-back"); check(Date.now() - t0 < 4000, `ten candles back in ${Date.now() - t0} ms`);
 await page.goto(`${base}/admin/system/strategy-builder/story/${v}/${stories.gone.conf_ms}?market=nifty&run=${run}`);

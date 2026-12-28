@@ -56,7 +56,32 @@ export const player = {
             el('play-sum').innerHTML = play.legs.map((l) => { const more = play.legs.some((o) => o.n === l.n && o !== l); return `<tr><td>${esc(this.deal(l))}${more ? `, ${['first', 'second', 'third'][l.again] || `${l.again + 1}th`} time` : ''}<small>Entry ${px(l.entry)}, exit ${px(l.exit)}${this.strikeLine(l, Infinity)}</small></td><td>${col(this.booked(l, Infinity))}</td></tr>`; }).join('')
                 + `<tr><td>Charges</td><td>${col(-play.charges)}</td></tr><tr><td>Result</td><td>${col(play.net)}</td></tr>`;
         }
+        this.byDay();
         this.track();
+    },
+
+    // a trade of several days (mockup 134 v3, owner 28 Dec 2026): what each day did to the whole trade, with each week's total
+    byDay() {
+        const { play, host, a, z, days } = this.x, box = el('play-days');
+        box.hidden = !(play && days);
+        if (box.hidden) { box.innerHTML = ''; return; }
+        const date = (ms) => new Date(ms + IST).toISOString().slice(0, 10), ends = new Map(); // day → its last candle
+        for (let i = a; i <= z; i++) ends.set(date(host.m1[i - 1].t * 1000), i);
+        const list = [...ends], over = play.net != null, week = (d) => Math.floor((Date.parse(d) / 86400000 + 3) / 7), word = (d) => new Date(d + 'T12:00:00Z').toUTCString().slice(0, 11).replace(',', '');
+        const worth = (d, i) => (over && d === list[list.length - 1][0] ? play.net : this.total(host.m1[i - 1].ct * 1000).t); // the last day with its charges: the result
+        let html = '', before = 0, wk = null;
+        for (const [d, i] of list) {
+            if (week(d) !== wk) {
+                wk = week(d);
+                const w = list.filter((q) => week(q[0]) === wk).pop();
+                html += `<h3><span>Week of ${word(d).slice(4)}</span><span>trade ${!over && w === list[list.length - 1] ? 'now' : 'at the end'} ${col(worth(...w))}</span></h3>`;
+            }
+            const ev = play.legs.flatMap((l) => [...(date(l.from_ms) === d ? [`${esc(this.deal(l))}${l.again ? ' again' : ''}`] : []), ...(l.to_ms != null && date(l.to_ms) === d ? [`${esc(cap(l.name))} closed ${col(this.booked(l, Infinity))}`] : [])]);
+            const v = worth(d, i);
+            html += `<button type="button" data-i="${i}"><span class="n">${word(d)}</span><span>${ev.length ? ev.join(', ') + (over && d === list[list.length - 1][0] ? '. <b>Trade over</b>' : '') : 'No leg changed'}</span>${col(v - before)}</button>`;
+            before = v;
+        }
+        box.innerHTML = `<summary>Day by day, with each week's total</summary>${html}`;
     },
 
     // ---- the clock: i = how many 1 minute candles have closed -----------------------------------------------------------
@@ -190,6 +215,7 @@ export const player = {
             el('play-sumw').hidden = !over;
         }
         el('play-steps').querySelectorAll('button').forEach((b, j) => { b.classList.toggle('later', j > k); j === k ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'); });
+        el('play-days').querySelectorAll('button').forEach((b) => b.classList.toggle('later', x.host.m1[+b.dataset.i - 1].t * 1000 - 86400000 > ms));
         el('pb-play').textContent = S.timer ? '❚❚ Pause' : end ? '↻ Again' : hit && k > 0 ? '▶ Go on' : '▶ Play';
         for (const [id, off] of [['pb-step', x.i <= x.a], ['pb-back', x.i <= x.a], ['pb-next', end]]) el(id).disabled = off;
         const f = x.z > x.a ? (x.i - x.a) / (x.z - x.a) * 100 : 100, tr = el('play-track');
@@ -293,6 +319,7 @@ export const player = {
         on('pb-speed', () => { const v = this.x.speed = { 1: 2, 2: 4, 4: 0.5, 0.5: 1 }[this.x.speed]; el('pb-speed').firstElementChild.textContent = (v === 0.5 ? '½' : v) + '×'; });
         on('pb-all', () => { this.x.whole = !this.x.whole; el('pb-all').setAttribute('aria-pressed', String(this.x.whole)); this.zoom(); });
         el('play-steps').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; calm(); this.stop(); this.go(this.x.steps[+b.dataset.k].i); if (page.clientWidth < 860) page.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+        el('play-days').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; calm(); this.stop(); this.go(+b.dataset.i); if (page.clientWidth < 860) page.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
         const tr = el('play-track');
         let held = false;
         const to = (e) => {

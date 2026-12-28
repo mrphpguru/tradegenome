@@ -20,6 +20,7 @@
         </section>
         <div class="tg-play-side">
             <section class="legs"><h2>The steps of this trade</h2><ol id="play-steps"></ol></section>
+            <details id="play-days" class="tg-play-days" hidden></details>
             <section id="play-sumw" hidden><h2>How the money added up</h2><table id="play-sum"></table></section>
             <details id="play-more"><summary>Every stored price and what the rule saw</summary>
                 <aside class="panel storypanel tg-bsteps" id="storypanel" hidden aria-label="The trade in detail"></aside>

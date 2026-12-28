@@ -2193,6 +2193,11 @@ function initTradeView() {
     const story = typeof Story !== "undefined";
     if (b.dataset.view === "story") {  // the last story again, else this market's stories to pick from (Analysis → Stories)
       if (story && S.lastStory) { Story.openReplay(S.lastStory); return; }
+      if (story && S.mode === "live") {  // an open trade of this market: its own story, as it stands now (owner 28 Dec 2026)
+        const v = paperOpen()[0], t = S.trades.find((x) => x.market === CMD.key && x.state === "open" && x.url);
+        if (v && v.story) { Story.open(v.story); return; }
+        if (t) { location.href = AppLinks.rehost(t.url); return; }
+      }
       S.view = "analysis"; S.stab = "stories"; applySideTab(); render(); loadCoach();
       showInPanel($("storiesout"));
       return;
