@@ -72,6 +72,14 @@ def test_applinks_inside_the_app_and_on_a_port():
     assert port["out"] == [False, f"https://h.example:{crude}/", f"https://h.example:{home}/"] and ["fetch", "/api/coach"] in port["calls"]
 
 
+@need_node
+def test_a_builder_story_link_opens_on_the_phone():
+    """The journal is on port 80, which a browser drops from the address; it must still leave 127.0.0.1 (28 Dec 2026)."""
+    made = appmap.local_url(appmap.port_of("journal"), "admin/system/strategy-builder/story/69/1798431000000")
+    js = f"return [AppLinks.rehost({json.dumps(made)}), AppLinks.rehost('https://example.org/news')];"
+    assert run(js, "/s/")["out"] == ["https://h.example/admin/system/strategy-builder/story/69/1798431000000", "https://example.org/news"]
+
+
 def test_pages_load_the_map_first_and_hard_code_no_port():
     viewer = (ROOT / "viewer" / "static" / "index.html").read_text(encoding="utf-8")
     assert viewer.index('<script src="applinks.js">') < viewer.index("<title>") and '<script src="/' not in viewer
