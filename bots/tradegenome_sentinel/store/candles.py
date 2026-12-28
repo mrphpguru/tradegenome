@@ -19,7 +19,7 @@ from decimal import Decimal, InvalidOperation
 PRICE_INT_DIGITS, VOLUME_INT_DIGITS, SCALE = 12, 18, 6
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)  # one per recorded minute in every viewer
 class Candle:
     pair: str
     resolution: str

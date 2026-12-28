@@ -202,7 +202,7 @@ So, built and switchable, nothing listed:
 - Owner decision pending: publish from the viewers (recommended) vs keep trying the split; and `MALLOC_ARENA_MAX=2`
   for the Sentinel units (offline: −11 MB on the page test; in the viewers it may return more, measure on one market).
 
-### 7.4 · Why the charts are back at 1.1–1.6 GB (28 Dec 2026, measured; NO code changed, waits for the owner)
+### 7.4 · Why the charts are back at 1.1–1.6 GB (28 Dec 2026, measured; the fixes are in §7.5)
 
 Asked after the Feed Guard spent its 6 automatic restarts. T40 at 17:31 IST: crude 1,128, natural gas 1,254, NIFTY 1,222, silver 1,323,
 gold 1,277 MB (gold only 36 min after a restart), 5.6 GB available, 4.0 GB swap. Reproduced in a cloud copy with the real crude
@@ -235,3 +235,28 @@ changes; (b) the four waste fixes, plus dropping EMA rows nobody asked for latel
 (weekly, off hours) in a file of its own: the research cache, its dataset id and the sealed periods stay untouched. Open point in
 (c): saved past days show zones only for the development period, so days since 3 Nov must keep their live zones; prove with
 `viewer/answers.py` for each market before switching. NIFTY (history ends at the last midnight when it started) was not reproduced.
+
+### 7.5 · Built 28 Dec 2026 (owner 17:57 IST, card: "All three fixes")
+
+**Guard (a), built.** Low memory = under 1,500 MB available, or under 3,000 MB available while the machine really reads memory back from
+swap (≥ 1 MB/s, `/proc/vmstat` pswpin), for 5 minutes. Used swap alone never counts. An open incident writes a log line when its state
+or steps change, or every half hour; its Telegram message is still edited each minute.
+
+**Wasted copies (b), built.** One `Bar` per live minute (`LiveSource._bar_of`); the build and the page share the merged minutes; numbers shared in
+`LiveCache.load`; an entry uses its bar's own time and a close is the next entry's open (`SessionSeries`); lookup lists built only when
+asked; `BarRows` reads the build's candles instead of holding a list; freed memory given back after each build (`gc_watch.trim`); EMA
+lines nobody asked for in 30 minutes are dropped (`State._drop_idle_fema`). Cloud copy, made-up recording to 28 Dec, after 6 builds:
+
+| chart | before | after | answers old = new |
+|---|---|---|---|
+| crude | 976 MB | 639 MB | identical |
+| natural gas | 1,012 MB | 652 MB | identical |
+| silver | 1,116 MB | 754 MB | identical |
+
+"Identical" = one hash over `viewer/answers.py collect` (live view in 3 candle modes, scroll-back, bias, live days, past-day sample, EMAs).
+Gold and NIFTY need the database and were not measured. Growth per day falls from ~7 to ~5 MB a chart (crude).
+
+**History end moved forward (c), NOT built: it does not give the same answers.** Tried on crude with the end at 26 Dec: 478 MB
+and about half the work a minute, but the live view changed: zones known 25 s earlier, some zone setups with another bias, stop or risk
+(15M / 1H labels "insufficient" near the new start), 4H volatility "unknown" → "normal" in places. The old days, their labels and the
+older zones are exactly what costs the memory, so keeping them keeps the cost. The real way on is B1–B4 (bar by bar) or more RAM.

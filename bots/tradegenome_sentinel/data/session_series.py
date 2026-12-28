@@ -15,12 +15,16 @@ import bisect
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from itertools import chain, islice
+from operator import attrgetter
 
 from bots.tradegenome_sentinel.data.aggregate import MINUTE, Aggregated
 from bots.tradegenome_sentinel.data.bars import UTC, Bar, Timeframe, bucket_open, require_utc
 from bots.tradegenome_sentinel.data.sessions import bar_closed, closed
 
 HISTORY_START = datetime(2026, 1, 19, 12, 0, tzinfo=UTC)  # lq-0.2 January cut (owner decision 2026-10-13)
+
+_opened_at = attrgetter("opened_at")
 
 
 @dataclass(frozen=True, slots=True)  # held hundreds of thousands of times by every viewer (F48)
@@ -69,9 +73,10 @@ class SessionSeries:
     def __init__(self, tf: Timeframe, entries: list[Entry]) -> None:
         self.tf = tf
         self.entries = entries
-        self._closes = [e.closes_at for e in entries]
-        self._opens = [e.opened_at for e in entries]
-        self._index = {e.opened_at: i for i, e in enumerate(entries)}
+        # a close that is the next entry's open is that same object: one datetime instead of two per entry (doc 96 §7.5)
+        self._closes = [n.opened_at if n is not None and n.opened_at == c else c
+                        for c, n in zip((e.closes_at for e in entries), chain(islice(entries, 1, None), (None,)))]
+        self._index_map: dict[datetime, int] | None = None  # built when first asked: most series are never looked up
 
     def upto(self, t: datetime) -> list[Entry]:
         """Entries closed by t — the only entries a reader at t may see."""
@@ -79,10 +84,12 @@ class SessionSeries:
 
     def first_index_from(self, t: datetime) -> int:
         """Index of the first entry opening at or after t."""
-        return bisect.bisect_left(self._opens, t)
+        return bisect.bisect_left(self.entries, t, key=_opened_at)
 
     def index_of(self, opened_at: datetime) -> int | None:
-        return self._index.get(opened_at)
+        if self._index_map is None:
+            self._index_map = {e.opened_at: i for i, e in enumerate(self.entries)}
+        return self._index_map.get(opened_at)
 
     def invalid(self) -> list[Entry]:
         return [e for e in self.entries if not e.valid]
@@ -107,6 +114,7 @@ def build(tf: Timeframe, m1: Mapping[datetime, Bar], aggregates: Mapping[Timefra
     bars = m1 if tf is Timeframe.M1 else aggregates[tf].bars
     while o + tf.delta <= end:
         if bar_closed(o, tf) is None:
-            entries.append(Entry(tf, o, bars.get(o), tf is not Timeframe.M1 and is_mixed(o, tf)))
+            b = bars.get(o)  # the entry's time is its bar's own object when there is one (doc 96 §7.5)
+            entries.append(Entry(tf, o if b is None else b.opened_at, b, tf is not Timeframe.M1 and is_mixed(o, tf)))
         o += tf.delta
     return SessionSeries(tf, entries)

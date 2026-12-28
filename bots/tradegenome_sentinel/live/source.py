@@ -34,6 +34,7 @@ from bots.tradegenome_sentinel.instrument import profile as ip
 from bots.tradegenome_sentinel.facts.regime import REGIME_02, REGIME_TFS, regime
 from bots.tradegenome_sentinel.live.feed import LiveFeed
 from bots.tradegenome_sentinel import observer_mtf
+from bots.tradegenome_sentinel.viewer import gc_watch
 from bots.tradegenome_sentinel.viewer.db_source import day_view
 from bots.tradegenome_sentinel.facts import zones01_reject as zr
 from bots.tradegenome_sentinel.setups import zone_setup as zsu
@@ -102,6 +103,24 @@ def ms(t: datetime) -> int:
 
 def candle_bar(c) -> Bar:
     return Bar(Timeframe.M1, datetime.fromtimestamp(c.open_ms / 1000, UTC), c.open, c.high, c.low, c.close, c.volume)
+
+
+class BarRows:
+    """A series' valid candles as (open time, close time, bar), read from its entries when asked: a list of tuples per
+    build held ~50 MB per chart (doc 96 §7.5)."""
+
+    def __init__(self, series: SessionSeries) -> None:
+        self._entries = series.entries
+        self._n = sum(1 for e in series.entries if e.valid)
+
+    def __iter__(self):
+        return ((e.opened_at, e.closes_at, e.bar) for e in self._entries if e.valid)
+
+    def __len__(self) -> int:
+        return self._n
+
+    def __getitem__(self, i):
+        return list(self)[i]
 
 
 def fact_dict(f) -> dict:
@@ -207,6 +226,8 @@ class LiveSource:
         self.consistency: dict | None = None
         self.conflicts = 0
         self._again = False
+        self._live_bars: dict[int, Bar] = {}  # per recorded minute (open ms), see _bar_of
+        self.after_build: list = []  # called after each finished build (viewer/state.py: idle EMA rows dropped)
         self._bars_cache: dict[str, tuple] = {}  # per candle mode (HOURS)
         self._m1_cache: tuple | None = None  # (feed version, archive size, merged m1)
         self._heavy_cache: tuple | None = None  # live_view's facts / regime / mtf / zones for (build, start, end)
@@ -254,6 +275,15 @@ class LiveSource:
         self.ez_error: str | None = None  # ez-0.1 entry / exit zones (viewer/entry_overlay.py)
         self._ez_days: dict = {}  # completed live days' payloads, by day start
 
+    def _bar_of(self, c) -> Bar:
+        """candle_bar, one Bar per recorded minute kept for as long as its candle's values are the same objects: every
+        build used to make a second copy of every live minute (doc 96 §7.5)."""
+        b = self._live_bars.get(c.open_ms)
+        if b is None or b.open is not c.open or b.high is not c.high or b.low is not c.low or b.close is not c.close \
+                or b.volume is not c.volume:
+            b = self._live_bars[c.open_ms] = candle_bar(c)
+        return b
+
     # ---- 1M history ------------------------------------------------------------------------------------------
     def merged_m1(self) -> dict[datetime, Bar]:
         m = dict(self.gated_m1)
@@ -264,7 +294,7 @@ class LiveSource:
         with self.feed.lock:
             live = list(self.feed.candles.values())
         for c in live:
-            b = candle_bar(c)
+            b = self._bar_of(c)
             if b.opened_at < self.gated_end:
                 continue
             have = m.get(b.opened_at)
@@ -373,8 +403,7 @@ class LiveSource:
         """The recorded stream from `start` (LiveCache arrivals with their fetch times over the gated and archived
         minutes, A-1/A-4) and the processing instant T (the feed clock)."""
         with self.feed.lock:
-            live = {datetime.fromtimestamp(t / 1000, UTC): (candle_bar(c), self.feed.available_ms.get(t))
-                    for t, c in self.feed.candles.items()}
+            live = {(b := self._bar_of(c)).opened_at: (b, self.feed.available_ms.get(t)) for t, c in self.feed.candles.items()}
         T = self._instant(live)
         archive = {t: b for t, b in self.gated_m1.items() if t >= start}
         for t, b in self.archive_m1.items():
@@ -542,7 +571,7 @@ class LiveSource:
     # ---- facts ----------------------------------------------------------------------------------------------
     def rebuild(self) -> dict:
         t0 = time.perf_counter()
-        m1 = self.merged_m1()
+        m1 = self.merged_m1_cached()  # the page reads the same minutes: one copy, not two
         end = max(m1) + MINUTE
         with definition.active(LIVE_DEFINITION):
             series = self._series(m1, end)
@@ -572,7 +601,7 @@ class LiveSource:
                 self.z01_error = f"setups: {type(e).__name__}: {e}"[:300]
         t3 = time.perf_counter()
         entryzones, ez_s = self._entryzones()
-        bars = {tf: [(e.opened_at, e.closes_at, e.bar) for e in series[tf].entries if e.valid] for tf in self.windows}
+        bars = {tf: BarRows(series[tf]) for tf in self.windows}
         missing = [e.opened_at.isoformat() for e in series[Timeframe.M1].entries
                    if not e.valid and e.opened_at >= self.gated_end]
         snap = {"asof": end, "asof_ms": ms(end), "source": source, "bars": bars, "missing_open_minutes": missing,
@@ -637,6 +666,9 @@ class LiveSource:
                     except Exception as e:  # noqa: BLE001 - publishing never breaks the build
                         self.publish_error = f"{type(e).__name__}: {e}"[:300]
                 self._bias_sync(snap)
+                for f in self.after_build:
+                    f()
+                gc_watch.trim()
             except Exception as e:  # surfaced in the status and the build log (live/build_watch.py), never hidden
                 self.build_error = f"{type(e).__name__}: {e}"[:300]
             with self.lock:

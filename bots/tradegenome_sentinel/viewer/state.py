@@ -140,10 +140,9 @@ class State:
                 archived = archive_m1(conn, self.gated_end)
             finally:
                 conn.close()
-            gated_m1 = dict(raw.bars)
             start = max([self.gated_end, *[t + timedelta(minutes=1) for t in archived]])
             feed = LiveFeed(int(start.timestamp() * 1000), cache=LiveCache())
-            self.live = LiveSource(gated_m1, self.gated_end, archived, feed, self.source, WINDOWS)
+            self.live = LiveSource(raw.bars, self.gated_end, archived, feed, self.source, WINDOWS)  # it keeps its own copy
             if poll:  # poll=False: the recording as it stands, nothing fetched or written (viewer/answers.py)
                 self._start_live(feed)
 
@@ -190,6 +189,7 @@ class State:
         from bots.tradegenome_sentinel.live import compute_worker
         if self.profile.key in compute_worker.listed("shadow"):  # doc 96 W1: this viewer's builds compared with the worker's
             self.live.on_built = compute_worker.Publisher(self.profile.key, "viewer", self.live)
+        self.live.after_build.append(self._drop_idle_fema)
         self.live.request_rebuild()
         threading.Thread(target=feed.follow if follow else feed.run, args=(self.live.request_rebuild, self.stop),
                          daemon=True).start()
@@ -339,12 +339,29 @@ class State:
                 "last_ct": pts[-1][0] if pts else None,
                 "points": [[ct, round(v, 6)] for ct, v in fixed_ema.window(pts, frm, to)]}
 
+    FEMA_IDLE_S = 1800
+
+    def _drop_idle_fema(self) -> None:
+        """After each build: forget the fixed EMA lines and weekend / all candles no page asked for in half an hour (a 1M
+        line kept 80-290 MB until the next restart, doc 96 §7.5). Asked again, they are worked out again."""
+        before = time.monotonic() - self.FEMA_IDLE_S
+        if hasattr(self, "_fema"):
+            self._fema.drop_idle(before)
+        with self.__dict__.setdefault("_fema_wk_lock", threading.Lock()):
+            for hours, at in list(self.__dict__.get("_fema_wk_used", {}).items()):
+                if at < before:
+                    del self._fema_wk_used[hours]
+                    for key in [k for k in self.__dict__.get("_fema_wk", {}) if k[0] == hours]:
+                        del self._fema_wk[key]
+                    self.__dict__.get("_fema_wk_ema", {}).pop(hours, None)
+
     def _fixed_ema_weekend(self, step: int, n: int, src: str, frm: int, to: int, hours: str) -> dict:
         """fema-0.1 over the candles of `hours` (live/source.py extra_rows), the native timeframe's candles kept and
         extended as minutes close; one store per mode."""
         live = self.live
         native = fixed_ema.NATIVE[fixed_ema.source_step(step)]
         with self.__dict__.setdefault("_fema_wk_lock", threading.Lock()):
+            self.__dict__.setdefault("_fema_wk_used", {})[hours] = time.monotonic()
             m1 = live.merged_m1_cached()
             end = max(m1) + timedelta(minutes=1)
             cache = self.__dict__.setdefault("_fema_wk", {})

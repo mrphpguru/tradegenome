@@ -9,6 +9,7 @@ still freed by reference counting when nothing uses them (only a reference cycle
 """
 from __future__ import annotations
 
+import ctypes
 import gc
 import threading
 import time
@@ -61,6 +62,15 @@ def freeze_after(ready, why: str, stop: threading.Event | None = None) -> None:
                 time.sleep(5)
         freeze(why)
     threading.Thread(target=run, daemon=True).start()
+
+
+def trim() -> None:
+    """Give the memory a finished build freed back to the system (glibc keeps it otherwise: ~100 MB per chart, doc 96
+    §7.5). Nothing where the C library has no malloc_trim."""
+    try:
+        ctypes.CDLL(None).malloc_trim(0)
+    except (AttributeError, OSError):
+        pass
 
 
 def stats() -> dict:

@@ -138,6 +138,15 @@ class LiveCache:
         closed (lines written before the settle rule existed may be premature); if none was, the latest observation.
         Settled observations that differ from it are revisions."""
         lines: dict[int, list[tuple[int, Candle]]] = {}
+        pool: dict[str, Decimal] = {}  # one Decimal per distinct number text, as data/loader.read_cache (doc 96 §7)
+
+        def num(text) -> Decimal:
+            text = str(text)
+            d = pool.get(text)
+            if d is None:
+                d = pool[text] = Decimal(text)
+            return d
+
         self.damaged = 0
         for p in sorted(self.root.glob("*.jsonl")) if self.root.exists() else []:
             rows, bad = read_rows(p)
@@ -145,8 +154,8 @@ class LiveCache:
                 self.damaged += bad
                 print(f"live recording {p.name}: skipped {bad} damaged line(s)", file=sys.stderr, flush=True)
             for r in rows:
-                c = Candle(self.pair, RESOLUTION, r["t"], Decimal(r["o"]), Decimal(r["h"]), Decimal(r["l"]), Decimal(r["c"]),
-                           None if r["v"] is None else Decimal(r["v"]))
+                c = Candle(self.pair, RESOLUTION, r["t"], num(r["o"]), num(r["h"]), num(r["l"]), num(r["c"]),
+                           None if r["v"] is None else num(r["v"]))
                 lines.setdefault(r["t"], []).append((r["fetched_at_ms"], c))
         out: dict[int, Candle] = {}
         revisions: set[str] = set()

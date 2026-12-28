@@ -8,8 +8,11 @@ says what it measured so a code fix can follow:
 
   HEAVY CHART   a viewer above RSS_MAX_MB for HOLD → incident; it asks the Feed Guard for a rolling restart of that
                 viewer (the safe one-at-a-time restart deploys use). At most once per viewer per RESTART_GAP.
-  LOW MEMORY    MemAvailable below MIN_AVAIL_MB or swap above MAX_SWAP_MB for HOLD → incident; the biggest viewer
-                is restarted the same way (at most once per LOW_MEM_GAP, MAX_AUTO a day, then it waits for the owner).
+  LOW MEMORY    MemAvailable below MIN_AVAIL_MB, or the machine really reading memory back from swap (SWAP_IN_MB_S and
+                more over a look) with less than TIGHT_MB available, for HOLD → incident; the biggest viewer is restarted
+                the same way (at most once per LOW_MEM_GAP, MAX_AUTO a day, then it waits for the owner). Used swap alone
+                is no shortage: pages stay there long after one is over (28 Dec 2026: 4.7 GB swap used, 5 GB available,
+                6 restarts for nothing; doc 96 §7.5).
   SLOW PAGES    a viewer's /api/live/status taking SLOW_S or more in SLOW_COUNT of the last WINDOW looks → incident
                 with its CPU, memory and the busiest processes; a restart only when it is also heavy (memory is the
                 cause a restart fixes; CPU work comes back after a restart, so that needs a code fix — it says so).
@@ -32,7 +35,8 @@ from bots.tradegenome_sentinel.feedguard.incident import Board, Incident
 
 RSS_MAX_MB = 2600
 MIN_AVAIL_MB = 1500
-MAX_SWAP_MB = 4000
+TIGHT_MB = 3000
+SWAP_IN_MB_S = 1.0
 HOLD = timedelta(minutes=5)
 SLOW_S = 3.0
 WINDOW = 20            # looks (30 s each: 10 min)
@@ -83,7 +87,19 @@ def memory() -> dict:
     for line in Path("/proc/meminfo").read_text().splitlines():
         k, _, v = line.partition(":")
         vals[k] = int(v.split()[0]) // 1024
-    return {"avail_mb": vals.get("MemAvailable", 0), "swap_mb": vals.get("SwapTotal", 0) - vals.get("SwapFree", 0)}
+    return {"avail_mb": vals.get("MemAvailable", 0), "swap_mb": vals.get("SwapTotal", 0) - vals.get("SwapFree", 0),
+            "swap_in_pages": swap_in_pages()}
+
+
+def swap_in_pages() -> int | None:
+    """Pages read back from swap since boot (/proc/vmstat pswpin)."""
+    try:
+        for line in Path("/proc/vmstat").read_text().splitlines():
+            if line.startswith("pswpin "):
+                return int(line.split()[1])
+    except (OSError, ValueError):
+        pass
+    return None
 
 
 def probe(port: int, timeout: float = 6.0) -> float | None:
@@ -133,12 +149,14 @@ class SpeedWatch:
         self.pid_of, self.rss, self.ticks, self.mem, self.probe, self.hogs = pid_of, rss, ticks, mem, probe, hogs
         self.busy, self.rolling, self.busiest, self.note, self.path = busy, rolling, busiest, note, path
         self.hz = hz or os.sysconf("SC_CLK_TCK")
+        self.page_mb = os.sysconf("SC_PAGE_SIZE") / 2 ** 20
         self.times: dict[str, deque] = {}
         self.last_ticks: dict[str, tuple[float, int]] = {}
         self.since: dict[str, datetime] = {}
         self.restarted: dict[str, datetime] = {}
         self.auto: list[datetime] = []
         self.look: dict = {}
+        self.last_swap_in: tuple[datetime, int] | None = None
 
     def _restart(self, key: str, why: str, gap: timedelta, now: datetime, inc: Incident) -> None:
         self.auto = [t for t in self.auto if now - t < timedelta(days=1)]
@@ -173,6 +191,13 @@ class SpeedWatch:
         inc.detail = detail
         return inc
 
+    def _swap_in(self, pages: int | None, now: datetime) -> float:
+        """MB a second read back from swap since the previous look (0.0 at the first one)."""
+        last, self.last_swap_in = self.last_swap_in, None if pages is None else (now, pages)
+        if pages is None or last is None or pages < last[1] or now <= last[0]:
+            return 0.0
+        return round((pages - last[1]) * self.page_mb / (now - last[0]).total_seconds(), 2)
+
     def tick(self, now: datetime) -> dict:
         problems: set[str] = set()
         mono = time.monotonic()
@@ -197,6 +222,7 @@ class SpeedWatch:
             rows[key] = {"name": name, "pid": pid, "rss_mb": self.rss(pid), "cpu_pct": None if cpu is None else round(cpu),
                          "answer_s": None if took is None else round(took, 2), "slow_looks": slow, "looks": len(dq)}
         m = self.mem()
+        m["swap_in_mb_s"] = self._swap_in(m.pop("swap_in_pages", None), now)
         self.look = {"checked_utc": now.isoformat(), "memory": m, "viewers": rows}
 
         for key, r in rows.items():  # HEAVY CHART
@@ -210,11 +236,12 @@ class SpeedWatch:
                     self._restart(key, f"{r['rss_mb']:,} MB", RESTART_GAP, now, inc)
                     self.board.show(inc, now)
 
-        if m["avail_mb"] < MIN_AVAIL_MB or m["swap_mb"] > MAX_SWAP_MB:  # LOW MEMORY
+        if m["avail_mb"] < MIN_AVAIL_MB or (m["avail_mb"] < TIGHT_MB and m["swap_in_mb_s"] >= SWAP_IN_MB_S):  # LOW MEMORY
             problems.add("lowmem")
             big = max((k for k in rows if rows[k]["rss_mb"]), key=lambda k: rows[k]["rss_mb"], default=None)
             inc = self._open("lowmem", "T40 low on memory — Sentinel slows down",
-                             f"free memory {m['avail_mb']:,} MB, swap in use {m['swap_mb']:,} MB (hard disk); biggest chart: "
+                             f"free memory {m['avail_mb']:,} MB, swap in use {m['swap_mb']:,} MB, "
+                             f"read back {m['swap_in_mb_s']:.1f} MB/s; biggest chart: "
                              + (f"{rows[big]['name']} {rows[big]['rss_mb']:,} MB" if big else "none") + f"; busiest: {self.busiest()}", now)
             if inc and big:
                 self._restart(big, f"low memory, {rows[big]['name']} is the biggest chart", LOW_MEM_GAP, now, inc)

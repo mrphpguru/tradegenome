@@ -15,6 +15,7 @@ from pathlib import Path
 
 IST = timezone(timedelta(hours=5, minutes=30))
 EDIT_EVERY = timedelta(seconds=50)
+LOG_EVERY = timedelta(minutes=30)
 REOPEN_WITHIN = timedelta(minutes=30)   # the same problem back this soon continues its earlier message
 
 # Likely cause and what the owner can do, by the kind of failure the guard last saw. Every guide names a page or a
@@ -153,6 +154,8 @@ class Incident:
     bot: str = "ops"
     sent_text: str = ""
     sent_at: datetime | None = None
+    logged: tuple | None = None  # (state, steps) of the last log line; not kept across a guard restart
+    logged_at: datetime | None = None
     before: str = ""             # what the playbook remembers about this kind of problem
     reason: str = ""             # why a dismissed incident was not a fault (an exchange holiday, the session ended)
 
@@ -308,6 +311,7 @@ class Board:
         for inc in self.open.values():
             d = asdict(inc)
             d["since"], d["ended"], d["sent_at"] = enc(inc.since), enc(inc.ended), enc(inc.sent_at)
+            d.pop("logged"), d.pop("logged_at")
             d["actions"] = [(enc(t), x) for t, x in inc.actions]
             d["lost"] = [enc(t) for t in inc.lost]
             d["partial"] = [enc(t) for t in inc.partial]
@@ -371,7 +375,12 @@ class Board:
             inc.msg_id = mid
         else:
             self.edit(inc.msg_id, text, inc.bot)
-        self.log(text.replace("\n", " | "))
+        # the message is edited every minute (its clock and figures move); the log gets a line only when something happened
+        # or was tried, or half an hour passed (28 Dec 2026: 1,435 lines a day for one incident)
+        news = (inc.state, len(inc.actions))
+        if force or news != inc.logged or inc.logged_at is None or now - inc.logged_at >= LOG_EVERY:
+            self.log(text.replace("\n", " | "))
+            inc.logged, inc.logged_at = news, now
         inc.sent_text, inc.sent_at = text, now
         self._save()
 

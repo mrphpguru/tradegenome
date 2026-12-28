@@ -89,3 +89,37 @@ def test_offers_busy_reads_the_auto_offers_file(tmp_path):
     assert speed.offers_busy(p) is False
     p.write_text('{"a": {"state": "offered"}}')
     assert speed.offers_busy(p) is True
+
+
+def swapping(mb_per_look, avail):
+    """memory() whose swap-in counter grows by `mb_per_look` every 30 s look."""
+    import os
+    per_mb = 2 ** 20 // os.sysconf("SC_PAGE_SIZE")
+    return lambda i: {"avail_mb": avail, "swap_mb": 4681, "swap_in_pages": 1_000_000 + i * mb_per_look * per_mb}
+
+
+def test_used_swap_with_memory_to_spare_is_not_low_memory():
+    """28 Dec 2026: 4,681 MB swap used with 4,998 MB available restarted charts six times for nothing."""
+    io, asked, w = run(60, mem=lambda i: {"avail_mb": 4998, "swap_mb": 4681})
+    assert asked == [] and io.msgs == {} and w.look["problems"] == []
+    io, asked, _ = run(60, mem=swapping(300, 4998))
+    assert asked == [] and io.msgs == {}, "reading back from swap with 5 GB available: no shortage"
+
+
+def test_real_swapping_with_little_memory_is_low_memory():
+    io, asked, w = run(20, mem=swapping(90, 2500))  # 3 MB/s
+    assert asked == [["xau"]] and w.look["memory"]["swap_in_mb_s"] == 3.0
+    assert "read back 3.0 MB/s" in next(iter(io.msgs.values()))
+    assert run(20, mem=swapping(0, 2500))[1] == [], "tight but not swapping"
+
+
+def test_one_long_incident_writes_a_log_line_only_when_something_happens():
+    logs, io = [], IO()
+    w = speed.SpeedWatch(Board(io.post, io.edit, logs.append), FEEDS, lambda k: None, pid_of={"xau": 11, "cl": 12}.get,
+                         rss=lambda pid: 1500, ticks=lambda pid: None, mem=lambda: {"avail_mb": 900 + step["i"] % 7, "swap_mb": 0},
+                         probe=lambda port: 0.05, hogs=lambda skip: [], hz=100)
+    step = {"i": 0}
+    for i in range(24 * 120):
+        step["i"] = i
+        w.tick(T0 + timedelta(seconds=30 * i))
+    assert len(logs) < 70, "a day of one incident: its steps and one line every half hour, not one a minute"

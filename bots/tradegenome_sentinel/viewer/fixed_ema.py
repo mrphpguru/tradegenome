@@ -15,6 +15,7 @@ and paper use (owner 23 Dec 2026). This overlay itself is never a fact, a signal
 from __future__ import annotations
 
 import re
+import time
 
 from bots.tradegenome_sentinel.data.bars import Timeframe
 from bots.tradegenome_sentinel.marks import indicators
@@ -60,9 +61,11 @@ class FixedEma:
 
     def __init__(self, size: int = 16) -> None:
         self.size, self.cache = size, {}
+        self.used: dict[tuple, float] = {}  # key -> when last asked for (time.monotonic)
 
     def get(self, rows_for, version, step: int, n: int, src: str) -> list[tuple[int, float]]:
         key = (step, n, src)
+        self.used[key] = time.monotonic()
         hit = self.cache.get(key)
         if hit is not None and hit[0] == version:
             return hit[1]
@@ -70,9 +73,18 @@ class FixedEma:
         rows = rows_for(NATIVE[native])
         pts = ema(rows if native == step else merge(rows, step), n, src)
         if len(self.cache) >= self.size and key not in self.cache:
-            self.cache.pop(next(iter(self.cache)))
+            self.drop(next(iter(self.cache)))
         self.cache[key] = (version, pts)
         return pts
+
+    def drop(self, key: tuple) -> None:
+        self.cache.pop(key, None)
+        self.used.pop(key, None)
+
+    def drop_idle(self, before: float) -> None:
+        """Forget the lines no page asked for since `before` (time.monotonic): computed again when asked."""
+        for key in [k for k in list(self.cache) if self.used.get(k, 0.0) < before]:
+            self.drop(key)
 
 
 def parse(q: dict) -> tuple[int, int, str, int, int] | str:

@@ -11,6 +11,7 @@ Plan in doc 96 §7: step 1 loader change for every viewer, step 2 worker owns th
 
 **Why:** W2 as first written needed 1,769 MB for BTC against 1,192 MB today (both processes held the history).
 **How to apply:** read doc 96 §6–7 before any viewer memory or W2 work; don't rebuild the measurement. Step 1 BUILT 10 Dec (owner "Fix"): read_cache shares values, gold 465→273 MB etc.; Step 2 BUILT 10 Dec (owner "Step 2"): --role worker/page, md:live contract, Feed Guard on the build unit; no market switched yet — switch crude by doc 96 §7 and measure page + worker vs the old viewer.
-28 Dec 2026 (doc 96 §7.4): charts are heavy because the frozen history still ends 3 Nov (gold 10 Oct); each live minute costs ~5 KB
-against ~0.9 KB and slows the build. Crude copy: 976 MB today, 573 MB with the end moved + four waste fixes. Restarts do not clear it.
-The guard's swap > 4,000 MB rule fires with 5 GB available (false alarm). Nothing changed yet: the owner's yes is needed.
+28 Dec 2026 (doc 96 §7.4–7.5): the frozen history still ends 3 Nov (gold 10 Oct), so later days are costly live minutes. BUILT (owner "All
+three fixes"): wasted copies removed, crude 976 → 639, natural gas 1,012 → 652, silver 1,116 → 754 MB in a cloud copy, answers identical.
+NOT built: moving the history end; tried, it changes zones, setups and labels in the live view. Don't try it again without a way to
+carry those over. Still grows ~5 MB a day per chart.
