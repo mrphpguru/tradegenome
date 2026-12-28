@@ -141,12 +141,16 @@ def test_the_pages_stay_short_and_whole_with_twenty_strategies(tmp_path):
     js = ('const C0 = { innerHTML: "" }; const TG = { shell: () => C0, esc: (x) => String(x ?? ""), ic: () => "", sub() {}, hm: () => "17:00" };'
           'const document = { addEventListener() {}, querySelectorAll: () => [] }, addEventListener = () => {}, AppLinks = { at: (p, r) => r, rehost: (u) => u, service: () => ({ port: 80 }) };\n// ' + code +
           f'\nD = {json.dumps(d)}; const out = []; const show = () => {{ render(); out.push(C0.innerHTML); }};'
-          'show(); st.x = "MCX"; show(); st.key = "nifty"; show(); st.all = { act: 1, wait: 1, tested: 1 }; st.menu = true; show(); st.key = "all"; st.menu = false; show(); st.key = "mcx_gold"; show(); console.log(JSON.stringify(out));')
+          'show(); st.x = "MCX"; show(); st.key = "nifty"; show(); st.all = { act: 1, wait: 1, tested: 1 }; st.menu = true; show(); st.key = "all"; st.menu = false; show(); st.key = "mcx_gold"; show();'
+          'st.key = "nifty"; st.show = "open"; show(); st.show = "closed"; show(); st.key = "all"; st.show = "waiting"; show(); console.log(JSON.stringify(out));')
     f = tmp_path / "t.js"
     f.write_text(js, encoding="utf-8")
-    first, mcx, nifty, opened, every, empty = json.loads(subprocess.run(["node", str(f)], capture_output=True, text=True, check=True, encoding="utf-8").stdout)
-    assert not any(w in p for p in (first, mcx, nifty, opened, every, empty) for w in ("undefined", "NaN", "null"))
-    assert first.count('class="mrow"') == 4 and "12 trades are open" in first and "+₹3,000" in first and mcx.count('class="mrow"') == 2
+    first, mcx, nifty, opened, every, empty, only_open, closed, waiting = json.loads(subprocess.run(["node", str(f)], capture_output=True, text=True, check=True, encoding="utf-8").stdout)
+    assert not any(w in p for p in (first, mcx, nifty, opened, every, empty, only_open, closed, waiting) for w in ("undefined", "NaN", "null"))
+    assert first.count('class="mrow"') == 4 and "12 trades are open" in first and "12 open</a>" in first and "strategies?market=nifty&show=open" in first and "+₹3,000" in first and mcx.count('class="mrow"') == 2
     assert nifty.count('class="srow"') == 8 + 5 and "4 more " in nifty and "3 more waiting" in nifty and "Old 0" not in nifty
     assert opened.count('class="srow"') == 20 and opened.count('class="trow"') == 5 and "4 more tested" in opened and 'class="menu"' in opened
     assert "20 running, 12 open" in every and "No strategy runs on MCX Gold yet." in empty
+    # a tapped count shows exactly the strategies it counted, and a trade that closed meanwhile leaves an honest empty list
+    assert (only_open.count('class="srow"'), waiting.count('class="srow"')) == (12, 8) and "Tested, not running" in only_open
+    assert "0 closed today" in closed and "Nothing here now." in closed and mcx.count("No live chart yet") == 2
