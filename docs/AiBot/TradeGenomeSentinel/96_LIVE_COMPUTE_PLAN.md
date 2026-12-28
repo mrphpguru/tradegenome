@@ -201,3 +201,37 @@ So, built and switchable, nothing listed:
 - `"worker"` (the split) stays in the code for after B1–B4 / a RAM upgrade.
 - Owner decision pending: publish from the viewers (recommended) vs keep trying the split; and `MALLOC_ARENA_MAX=2`
   for the Sentinel units (offline: −11 MB on the page test; in the viewers it may return more, measure on one market).
+
+### 7.4 · Why the charts are back at 1.1–1.6 GB (28 Dec 2026, measured; NO code changed, waits for the owner)
+
+Asked after the Feed Guard spent its 6 automatic restarts. T40 at 17:31 IST: crude 1,128, natural gas 1,254, NIFTY 1,222, silver 1,323,
+gold 1,277 MB (gold only 36 min after a restart), 5.6 GB available, 4.0 GB swap. Reproduced in a cloud copy with the real crude
+history and a made-up recording to 28 Dec (older crude minutes shifted 56 days), `LiveSource.rebuild` minute by minute:
+
+| crude chart after 6 builds | memory | one build |
+|---|---|---|
+| recording 2 days past the frozen history's end | 582 MB | ~3 s |
+| **today: 55 days past it** | **976 MB** | **~8 s** |
+| history's end moved to 26 Dec (same minutes in total) | 712 MB | ~4 s |
+| small waste removed, end not moved | 794 MB | ~8 s |
+| both | 573 MB | ~4 s |
+
+1. **Main cause: the frozen ("gated") history still ends on 3 Nov (gold: 10 Oct)**, so every minute since counts as live. A live minute
+   costs ~5 KB against ~0.9 KB for a frozen one and is worked through again on each build: about +7 MB per chart per day, and builds
+   get slower. A restart cannot clear it.
+2. **Waste:** every build makes a new `Bar` for every live minute (`candle_bar`), the merged minutes are held twice (`merged_m1` in the
+   build, `merged_m1_cached` for the page), index lists are built that nobody reads, and ~100 MB of freed memory is not handed back
+   (`malloc_trim`). Removing all four gave the same answers hash on crude (live views, scroll-back, live days, EMAs).
+3. **Hours of running:** 976 → 1,045 MB over 40 builds, slowing down; most of the start-up rise is over in ~10 builds.
+4. **Fixed EMA lines are kept until restart:** a 1M EMA adds ~80 MB in market hours, ~150 MB with "Include Sat & Sun", ~290 MB with
+   every candle (`State._fema_wk` is never dropped). Whether the owner's charts use those modes was not checked.
+
+**The guard's limit is wrong for this machine** (`feedguard/speed.py`): swap above 4,000 MB alone counts as low memory, even with 5 GB
+available. Used swap is not pressure: pages stay there after the shortage is over. Replayed with today's figures: 6 restarts in 24 h
+and 1,435 log lines + message edits, because the text carries the minute and the megabytes, so it always "changed".
+
+**Proposed:** (a) guard: judge by available memory plus real swapping (`/proc/vmstat` pswpin), log only when the state or a step
+changes; (b) the four waste fixes, plus dropping EMA rows nobody asked for lately; (c) the chart's own history end moves forward
+(weekly, off hours) in a file of its own: the research cache, its dataset id and the sealed periods stay untouched. Open point in
+(c): saved past days show zones only for the development period, so days since 3 Nov must keep their live zones; prove with
+`viewer/answers.py` for each market before switching. NIFTY (history ends at the last midnight when it started) was not reproduced.
