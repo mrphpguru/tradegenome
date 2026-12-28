@@ -1,7 +1,16 @@
 {
   "vocabulary_version": 1,
   "owner": "Laravel (app/Domain/StrategyCompiler/Blocks); doc SB-3. Sentinel reads it for the Gemini prompt and its coverage check.",
-  "timeframe_words": {"1m": "1-minute", "3m": "3-minute", "5m": "5-minute", "15m": "15-minute", "30m": "30-minute", "1h": "1-hour", "4h": "4-hour", "1d": "daily"},
+  "timeframe_words": {
+    "1m": "1-minute",
+    "3m": "3-minute",
+    "5m": "5-minute",
+    "15m": "15-minute",
+    "30m": "30-minute",
+    "1h": "1-hour",
+    "4h": "4-hour",
+    "1d": "daily"
+  },
   "timeframes": [
     "1m",
     "3m",
@@ -296,11 +305,31 @@
             "touch_with_direction": "touches and holds"
           },
           "plain": {
-            "above": {"label": "closes above", "sentence": "closes above", "means": "every candle above the line counts"},
-            "below": {"label": "closes below", "sentence": "closes below", "means": "every candle below the line counts"},
-            "cross_up": {"label": "crosses up", "sentence": "crosses up through", "means": "only the candle that crosses it upward"},
-            "cross_down": {"label": "crosses down", "sentence": "crosses down through", "means": "only the candle that crosses it downward"},
-            "cross_with_direction": {"label": "crosses either way", "sentence": "crosses", "means": "up = buy, down = sell (pick \u201cWith the signal\u201d next)"}
+            "above": {
+              "label": "closes above",
+              "sentence": "closes above",
+              "means": "every candle above the line counts"
+            },
+            "below": {
+              "label": "closes below",
+              "sentence": "closes below",
+              "means": "every candle below the line counts"
+            },
+            "cross_up": {
+              "label": "crosses up",
+              "sentence": "crosses up through",
+              "means": "only the candle that crosses it upward"
+            },
+            "cross_down": {
+              "label": "crosses down",
+              "sentence": "crosses down through",
+              "means": "only the candle that crosses it downward"
+            },
+            "cross_with_direction": {
+              "label": "crosses either way",
+              "sentence": "crosses",
+              "means": "up = buy, down = sell (pick “With the signal” next)"
+            }
           }
         },
         "patterns": {
@@ -613,7 +642,7 @@
           "required": true,
           "min_items": 1,
           "max_items": 6,
-          "note": "marks from THE Mark Library (config/marks.json, SC-1 R18): today's sessions as session:<id> (usable once that session has ended), earlier levels as lvl:<kind>[:<session>] (config/levels.json), open lines open:day|week|month, round numbers round:<step>. A later step's level may point at this step: then ANY marked level counts, and .high/.low/.far/.near/.range mean the level that step used (SB-4, owner 18-19 Dec 2026)."
+          "note": "marks from THE Mark Library (config/marks.json, SC-1 R18): today's sessions as session:<id> (usable once that session has ended), earlier levels as lvl:<kind>[:<session>] (config/levels.json), open lines open:day|week|month, opening gaps gap:day|week (NDOG / NWOG, the overnight gap), round numbers round:<step>. A later step's level may point at this step: then ANY marked level counts, and .high/.low/.far/.near/.range mean the level that step used (SB-4, owner 18-19 Dec 2026)."
         }
       },
       "outputs": [
@@ -861,7 +890,9 @@
     },
     "price_vs_ema": {
       "role": "only_if",
-      "one_side": {"side": "side"},
+      "one_side": {
+        "side": "side"
+      },
       "kind": "filter",
       "label": "Price and an EMA",
       "needs_window": false,
@@ -907,7 +938,9 @@
     },
     "ema_pair": {
       "role": "only_if",
-      "one_side": {"side": "side"},
+      "one_side": {
+        "side": "side"
+      },
       "kind": "filter",
       "label": "Fast EMA and slow EMA",
       "needs_window": false,
@@ -994,7 +1027,10 @@
     },
     "rsi_level": {
       "role": "only_if",
-      "one_side": {"side": "side", "level": "level"},
+      "one_side": {
+        "side": "side",
+        "level": "level"
+      },
       "kind": "filter",
       "label": "RSI level",
       "needs_window": false,
@@ -1552,7 +1588,7 @@
       "kind": "event",
       "label": "Zone",
       "needs_window": false,
-      "words": "Zone: on {tf} candles price {what} {zone} (swings of {swing} candles)",
+      "words": "Zone: on {tf} candles price {what} {zone} (swings of {swing} candles){formed_in?, only zones made in {formed_in}}",
       "params": {
         "tf": {
           "type": "timeframe",
@@ -1729,6 +1765,13 @@
           "default": 5,
           "required": true,
           "unit": "candles each side of a swing"
+        },
+        "formed_in": {
+          "type": "marks",
+          "min_items": 1,
+          "max_items": 1,
+          "ask": "only zones made inside this session (optional)",
+          "note": "optional: one session:<id> of the session catalog; only zones whose making candle closed inside that session of the trading day count (videos: 'order blocks formed in the pre-Asian range')"
         }
       },
       "outputs": [
@@ -1918,7 +1961,7 @@
           "required": true,
           "min_items": 1,
           "max_items": 6,
-          "note": "marks from THE Mark Library, named as in the \"marks\" block: session:<id>, lvl:<kind>[:<session>], open:<period>, round:<step>. Any one of them can start the trade"
+          "note": "marks from THE Mark Library, named as in the \"marks\" block: session:<id>, lvl:<kind>[:<session>], open:<period>, gap:day|week (today's / this week's opening gap, NDOG / NWOG), round:<step>. Any one of them can start the trade"
         },
         "confirm": {
           "type": "enum",
@@ -2364,7 +2407,10 @@
     },
     "atr_level": {
       "role": "only_if",
-      "one_side": {"side": "side", "level": "points"},
+      "one_side": {
+        "side": "side",
+        "level": "points"
+      },
       "kind": "filter",
       "label": "ATR",
       "needs_window": false,
@@ -2432,7 +2478,10 @@
     },
     "price_vs_level": {
       "role": "only_if",
-      "one_side": {"side": "side", "level": "level"},
+      "one_side": {
+        "side": "side",
+        "level": "level"
+      },
       "kind": "filter",
       "label": "Price vs a level",
       "needs_window": false,
@@ -2639,6 +2688,57 @@
       },
       "outputs": [],
       "note": "A line of a Buy-if / Sell-if box."
+    },
+    "range_size": {
+      "role": "only_if",
+      "kind": "filter",
+      "label": "Range size",
+      "needs_window": false,
+      "words": "the range of {range} is between {min_atr} and {max_atr} times the {tf} ATR({period}) when it ends",
+      "short": "{range} range {min_atr}–{max_atr} × {tf} ATR",
+      "params": {
+        "range": {
+          "type": "marks",
+          "required": true,
+          "min_items": 1,
+          "max_items": 1,
+          "default": [
+            "session:asia"
+          ],
+          "ask": "tick the range to measure",
+          "note": "one Mark Library range: session:<id> (today's, once it has ended), lvl:<kind>[:<session>], gap:day|week"
+        },
+        "tf": {
+          "type": "timeframe",
+          "default": "15m"
+        },
+        "period": {
+          "type": "int",
+          "min": 2,
+          "max": 100,
+          "default": 14,
+          "required": true,
+          "unit": "candles"
+        },
+        "min_atr": {
+          "type": "number",
+          "min": 0,
+          "max": 100,
+          "default": 0.5,
+          "required": true,
+          "unit": "ATR"
+        },
+        "max_atr": {
+          "type": "number",
+          "min": 0.1,
+          "max": 100,
+          "default": 6,
+          "required": true,
+          "unit": "ATR"
+        }
+      },
+      "outputs": [],
+      "note": "Only if: a range is not too small and not too wide (videos: 'skip a messy tiny Asian range or a huge one after a big move'); its height over the ATR of its own end (Mark Library range-size-1)."
     }
   },
   "kinds_note": "window: reads its whole window and is decided when the window ends. event: fires on the first candle inside its window (or within_bars) that meets it; that candle is its 'candle' output.",

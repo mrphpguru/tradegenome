@@ -1177,6 +1177,14 @@ def _lib_state(block: str, c, v) -> int:
     return 1 if x > v[2] else (-1 if x < v[0] else 0)
 
 
+def _formed_in(D: Day, p: dict, of: dict, e: dict, tf: int) -> bool:
+    """A zone start limited to zones made inside a session of this trading day (formed_in: ["session:<id>"])."""
+    from bots.tradegenome_sentinel.marks import zones
+    item = (p.get("formed_in") or [""])[0]
+    r = D.session(item[8:], first=True) if item.startswith("session:") else None
+    return r is not None and zones.formed_within(of["zones"][e["zone"]], of["times"], tf * MIN, r[0], r[1])
+
+
 def b_lib_start(D: Day, s: dict) -> bool:
     """Library starts (owner 24 Dec 2026): the MACD line crosses its signal, Supertrend flips, a candle closes outside a
     Bollinger band. The side the line moves to is the direction (bands with fade: the other way). cross_up / cross_down:
@@ -1197,6 +1205,8 @@ def b_lib_start(D: Day, s: dict) -> bool:
         if blk in FIRST_WAY:
             for e in rows[j][2]["events"]:
                 if e["kind"] != p.get("what", FIRST_WAY[blk]) or (D.dir is not None and D.ir.get("direction_from") != s["id"] and e["side"] != D.dir):
+                    continue
+                if blk == "zone" and p.get("formed_in") and not _formed_in(D, p, rows[j][2]["of"], e, tf):
                     continue
                 if not D.set_dir(s, e["side"]):
                     continue
@@ -1585,11 +1595,27 @@ def c_price_vs_level(D: Day, p: dict) -> bool:
     return c[3] > v if p["side"] == "above" else c[3] < v
 
 
+def c_range_size(D: Day, p: dict) -> bool:
+    """Only if a range (today's session, an earlier day / week / session, an opening gap) is between min_atr and max_atr times
+    the tf ATR(period) when it ended: "skip a too wide or too small Asian range" (owner 28 Dec 2026, the 5 videos). The
+    measure is the Mark Library's (marks.range_of + structure.range_size), so charts and alerts can use the same one."""
+    from bots.tradegenome_sentinel import marks
+    from bots.tradegenome_sentinel.marks import structure
+    item = (p.get("range") or ["session:asia"])[0]
+    ses = D.session(item[8:], first=True) if item.startswith("session:") else None
+    r = marks.range_of(item, D.f, market_of(D.ir), D.ir["tz"], D.t, session=ses)
+    if r is None:
+        return False
+    tf = TF_MIN[p.get("tf", "15m")]
+    k = structure.range_size(r["high"], r["low"], atr(D.f, r["from_ms"], tf, D.tz, int(p.get("period", 14)), D.hours))
+    return k is not None and float(p.get("min_atr", 0)) <= k <= float(p.get("max_atr", 1e9))
+
+
 ONLY_IF = {"price_vs_ema": c_price_vs_ema, "ema_pair": c_ema_pair, "price_between_emas": c_price_between_emas, "rsi_level": c_rsi_level, "expiry_day": c_expiry_day,
            "atr_level": c_atr_level, "time_between": c_time_between, "price_vs_level": c_price_vs_level,
            "macd_level": c_macd_level, "supertrend_side": c_supertrend_side, "adx_level": c_adx_level, "bands_side": c_bands_side,
            "price_vs_sma": c_price_vs_sma, "trend_line_side": c_trend_line_side, "structure_side": c_structure_side,
-           "candle_side": c_candle_side, "zone_side": c_zone_side}
+           "candle_side": c_candle_side, "zone_side": c_zone_side, "range_size": c_range_size}
 
 
 def candle_colour(D: Day, p: dict) -> bool:

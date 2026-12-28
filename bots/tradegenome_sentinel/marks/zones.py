@@ -302,3 +302,11 @@ def _channel(points: list, cl: list, i: int, atr: float, touches: int, st: dict)
             best = score, {"edges": sorted((_edge(sg, first[1], first[1], slope, first[0]), _edge(-sg, first[1] + wide, first[1] + wide, slope, first[0])), key=lambda e: e["side"]),
                            "touches": sorted(along + across)}
     return best and best[1]
+
+
+def formed_within(zone: dict, times: list, tf_ms: int, lo: int, hi: int) -> bool:
+    """zone-window-1 (owner 28 Dec 2026, videos 13 and 14: "the order blocks / FVGs formed in the pre-Asian range"): True when
+    the candle whose close made the zone usable closed inside [lo, hi] (ms). One answer for every consumer: builder starts,
+    charts, alerts."""
+    t = times[zone["known"]] + tf_ms
+    return lo <= t <= hi

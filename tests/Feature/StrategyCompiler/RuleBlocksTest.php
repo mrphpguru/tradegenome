@@ -257,6 +257,10 @@ class RuleBlocksTest extends TestCase
         $this->assertSame("this week's open", $M::name('open:week'));
         $this->assertSame('round numbers (every 50)', $M::name('round:50'));
         $this->assertSame('Pre-Tokyo range (Globex range)', $M::name('session:pre_tokyo'));
+        // 28 Dec 2026 (owner: every new piece in the library for the whole project): opening gaps NDOG / NWOG
+        $this->assertTrue($M::valid('gap:day', 'xau') && $M::valid('gap:week', 'nifty') && ! $M::valid('gap:month', 'xau'));
+        $this->assertSame("today's opening gap", $M::name('gap:day'));
+        $this->assertArrayHasKey('gap:week', $M::options('xau')['Open lines and opening gaps']);
         $ids = array_column($M::catalog()['marks'], 'id');
         $this->assertSame(count($ids), count(array_unique($ids)));
         $this->assertSame(['every 50', 'every 100', 'every 500'], array_values($M::options('nifty')['Round numbers']));
@@ -326,6 +330,26 @@ class RuleBlocksTest extends TestCase
         $chart = self::asiaSweep();
         $chart['stop']['params']['at'] = 'none';
         $this->assertContains("stop.params.at: 'none' needs an option position: a chart trade needs a stop", $v->validate($chart));
+    }
+
+    public function test_range_size_and_zones_made_in_a_session_are_valid_rule_pieces(): void
+    {
+        // owner 28 Dec 2026, the 5 videos: "skip a too wide or too small Asian range"; "order blocks formed in the pre-Asian range"
+        $v = new IrValidator(new Vocabulary);
+        $ir = self::asiaSweep();
+        $ir['setup'] = [['id' => 'z', 'block' => 'zone', 'window' => ['session' => 'asia'],
+            'params' => ['tf' => '5m', 'what' => 'bounce', 'zone' => 'order_block', 'touches' => 2, 'swing' => 5, 'formed_in' => ['session:pre_tokyo']]]];
+        $ir['direction_from'] = 'z';
+        $ir['ways'] = [['side' => 'any', 'all' => [['block' => 'range_size', 'params' => ['range' => ['session:asia'], 'tf' => '15m', 'period' => 14, 'min_atr' => 0.5, 'max_atr' => 6]]]]];
+        $ir['stop'] = ['block' => 'stop', 'params' => ['at' => 'signal_candle', 'offset_pts' => 0]];
+        $ir['target'] = ['block' => 'target', 'params' => ['kind' => 'r', 'r' => 2]];
+        $this->assertSame([], $v->validate($ir));
+        $words = (new IrRenderer(new Vocabulary))->text($ir);
+        $this->assertStringContainsString('only zones made in today', $words);
+        $this->assertStringContainsString('is between 0.5 and 6 times the 15M ATR(14)', $words);
+        $bad = $ir;
+        $bad['ways'][0]['all'][0]['params']['range'] = ['session:asia', 'lvl:prev_day'];
+        $this->assertNotSame([], $v->validate($bad));
     }
 
     public function test_the_rule_sheet_reads_in_plain_words(): void

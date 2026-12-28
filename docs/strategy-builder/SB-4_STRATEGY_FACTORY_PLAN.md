@@ -353,6 +353,17 @@ against `ir_eval`; every other mark only when a real video needs it ("Ask for th
 matters. Guessed next by frequency (not yet counted): VWAP, fib from the last swing, pivots / CPR (NIFTY), volume profile,
 S / R and supply / demand zones.
 
+### 7d.2 · Three pieces the 5 videos needed, for the whole project (28 Dec 2026)
+
+Owner: "any new pieces required, all must be in the library so that everywhere we can use it in tradegenome or sentinel;
+do not do the work for builder only" (SC-1 R18 now says the library serves the whole project).
+
+| Piece | Library (one calculator) | Builder | Elsewhere today | Still to connect |
+|---|---|---|---|---|
+| Opening gap NDOG / NWOG, NSE overnight gap (`gap:day`, `gap:week`, gap-1) | `marks/clock.opening_gap`, `marks.value` | Mark levels, level start (break / retest / sweep / bounce), MarkCatalog tick list | any Python reader of `marks.value` (paper, factory, Story) | Sentinel chart levels (`marks/chart_levels.py` draws opens, round numbers, previous week), alerts |
+| Range size in ATR (range-size-1) | `marks.range_of` + `marks/structure.range_size` | only-if `range_size` | any session / earlier level / gap range | Asia box breakout engine (own range rule), chart session ranges (could show "2.3 ATR") |
+| Zones made inside a session (zone-window-1) | `marks/zones.formed_within` | zone start `formed_in` | builder zones (`marks/zones.zone_events`) | the chart's Zones tab reads lq-0.5 facts (`facts/zones.py`), not this filter |
+
 ## 8 · Measures
 
 Share of videos reaching a verdict with no human edit · minutes from link to verdict · fidelity score · paper vs
