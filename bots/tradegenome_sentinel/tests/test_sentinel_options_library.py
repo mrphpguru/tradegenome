@@ -100,6 +100,10 @@ def test_strike_rules():
     assert strikes.resolve({"rule": "pct", "pct": -2}, ch, 24500, 50, t, "PE") == 24000.0
     k = strikes.resolve({"rule": "premium", "inr": 50}, ch, 24500, 50, t, "PE")
     assert all(abs(pricing.mid(ch[k]["PE"]) - 50) <= abs(pricing.mid(ch[x]["PE"]) - 50) for x in ch)
+    old = {405.0: {"CE": {"bid": 0, "ask": 0, "ltp": 8.0}}, 400.0: {"CE": {"bid": 7.4, "ask": 7.6, "ltp": 7.5}}, 415.0: {"CE": {"bid": 0, "ask": 0, "ltp": 0.05}}}
+    pick = lambda c: strikes.resolve({"rule": "premium", "inr": 8}, c, 320, 5, t, "CE")  # noqa: E731
+    assert pick(old) == 400.0, "a strike nobody quotes keeps an old last price"
+    assert pick({k: {"CE": {"ltp": q["CE"]["ltp"]}} for k, q in old.items()}) == 405.0, "a chain stored without bid and ask goes by its last prices"
     kd = strikes.resolve({"rule": "delta", "delta": 0.3}, ch, 24500, 50, t, "CE")
     assert kd > 24500 and kd % 50 == 0
     assert strikes.resolve({"rule": "delta", "delta": 0.3, "multiple": 500}, ch, 24500, 50, t, "CE") == 25000.0

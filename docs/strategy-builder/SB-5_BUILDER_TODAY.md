@@ -95,6 +95,7 @@ Use these, never a copy (SC-1 R19):
   How paper follows it: doc 113 §1e. One-click refuses a rule that may stay open overnight (`BuilderRuleCatalog`).
   A quote too wide to be a price opens and closes nothing, in a test, on paper and in the every-second check (`pricing.wide`,
   `option_rules.json › fills › wide_quote`, 27 Dec 2026: MCX's first second at 09:00); the next stored quote decides.
+  A strike picked by its price skips strikes with no bid and ask when others have them: their last price may be days old (28 Dec 2026).
   Legs over chart trades: `options/position.py` (fills, position exits, expiry, charges in ₹). Builder preview and
   Test now price option rules in rupees (no verdict for legs yet: the R bench / R paper skip them via coverage()).
 - Builder: "What you trade" (partial `builder-position`), cockpit `BuilderPayoff` + `resources/js/builder-payoff.js`

@@ -20,6 +20,10 @@ def _priced(chain: dict, k: float, kind: str) -> bool:
     return pricing.mid((chain.get(k) or {}).get(kind)) is not None
 
 
+def _quoted(q: dict | None) -> bool:
+    return bool(q) and (q.get("bid") or 0) > 0 and (q.get("ask") or 0) > 0
+
+
 def resolve(rule: dict, chain: dict, atm_price: float, step: int, t: float, kind: str,
             follow: bool = False, done: list[float | None] | None = None, kinds: list[str] | None = None) -> float | None:
     r = rule.get("rule")
@@ -35,7 +39,8 @@ def resolve(rule: dict, chain: dict, atm_price: float, step: int, t: float, kind
     if r == "premium":
         target = float(rule.get("inr", 50))
         best = None
-        for k in sorted(chain):
+        quoted = {k for k in chain if _quoted((chain[k] or {}).get(kind))}  # a strike nobody quotes keeps an old last price
+        for k in sorted(quoted or chain):
             px = pricing.mid((chain[k] or {}).get(kind))
             if px is not None and (best is None or abs(px - target) < best[0]):
                 best = (abs(px - target), k)
