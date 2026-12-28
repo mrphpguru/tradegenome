@@ -1,0 +1,18 @@
+---
+name: one-sentinel
+description: Owner 28 Dec 2026 - builder strategies on paper or live get the same Sentinel page, alerts and activity as the hand-written ones; never a second screen
+metadata:
+  type: feedback
+---
+Owner, 28 Dec 2026 12:58 IST: when a strategy goes on paper or live, the Sentinel engine takes care of it, with every
+alert and activity the older strategies have. "Sentinel and tradegenome is a single project we can not have same
+things multiplace."
+
+**Why:** builder strategies ran on Sentinel's paper runner but were missing from Sentinel › Strategies, and I had
+drawn a separate screen for them (mockup 133).
+
+**How to apply:** extend `/strategies` (doc 49 §3a), the alert cards and the shared runner `alerts/irpaper.py`.
+Points 1 (a message for each leg) and 2 (every strategy on the page, ₹, MCX) approved 13:13 IST and built. Point 3
+(open trades live) is still a discussion; one strategy list, same extras for all and RSI 52/32 on the shared runner
+are proposed, not approved. RSI 52/32 keeps running on its own program until he says yes.
+See [[alert-cards-rule]], [[mcx-option-selling]].

@@ -240,7 +240,8 @@ def test_a_week_with_the_job_off_a_pause_and_days_without_prices_lose_nothing(tm
     assert want["position"]["exit_ms"] - want["entry_ms"] > 7 * DAY
     sent, rec, st, feeds = paper(tmp_path, monkeypatch, ir, m, since, ch, every=97, **how)
     same_legs({"trades": rec["trades"][:1]}, [want])
-    assert [s for s, c, _ in sent if c == want["conf_ms"]] == ["ready", "entered", "result"]
+    steps = [s for s, c, _ in sent if c == want["conf_ms"]]
+    assert [s for s in steps if s != "leg"] == ["ready", "entered", "result"] and steps[-1] == "result"
     key = f"v9|{want['conf_ms']}"
     assert all(key in t for now, t in feeds if want["entry_ms"] + 97 * MIN < now < want["position"]["exit_ms"] + DAY), "never gone from the leg trader's file"
     words = next(t for s, c, t in sent if s == "result")

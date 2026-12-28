@@ -1,0 +1,16 @@
+{
+  "about": "MCX as a Sentinel venue: the trading day only. Its instruments are Laravel's `instruments` rows and config/option_underlyings.json; it has no Sentinel chart, so it is not in config/markets.json.",
+  "provider": "mcx",
+  "trading_day_end_ist": "00:00",
+  "trading_day_end_note": "MCX trades from morning to late evening of one calendar day (config/sessions.json markets.mcx), so its trading day is the calendar day; report periods use it (bots/tradegenome_sentinel/strategies/periods.py)",
+  "venue": {
+    "code": "MCX",
+    "name": "Multi Commodity Exchange of India",
+    "kind": "exchange",
+    "market_group": "india",
+    "country": "IN",
+    "timezone": "Asia/Kolkata",
+    "currency": "INR"
+  },
+  "markets": []
+}

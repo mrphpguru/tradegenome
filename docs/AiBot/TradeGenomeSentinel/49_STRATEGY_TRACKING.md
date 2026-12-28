@@ -32,6 +32,19 @@ Markets in the registry: gold, silver, natural gas, crude oil, bitcoin and ether
 a baseline on a market shows "not tested". A market can carry its own settings for a strategy (`markets.<key>.settings`;
 EMA5 on silver, doc 78).
 
+## 3a · Builder strategies on the same page (28 Dec 2026)
+
+A strategy made in the builder shows here like the hand-written ones, no second screen (owner, 28 Dec: one project, the
+same thing never in two places). Rows come from `strategy-paper/stages.json`, which the alerts job writes from
+`php artisan sentinel:strategy-stages`; the page never calls Laravel.
+
+- **Which:** on paper first, then paused, then tested. The version on paper is the one shown.
+- **Numbers:** in ₹ after charges (options have no R). Backtest = the newest finished run (`run-<id>.json`),
+  paper = the runner's record (`alerts/irpaper.py`), an open trade = its legs and the money now.
+- **Markets:** a market the Sentinel charts don't have (MCX) gets its own column as soon as a strategy uses it. Its
+  trading day comes from `contracts/venues/mcx.json`; its cards link to the trade's Story.
+- **Telegram:** ready → entered → one message for each leg that closes or is entered again → result.
+
 ## 3 · The page
 
 - **List** (`/strategies`): strategy × market matrix; each cell: status, health light, backtest / paper / real headline.

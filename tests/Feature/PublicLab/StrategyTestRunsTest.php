@@ -151,6 +151,7 @@ class StrategyTestRunsTest extends TestCase
         Artisan::call('strategy:stages');
         $stages = json_decode(Artisan::output(), true);
         $this->assertSame([$v->id, $v->ir['key'], 'xau', 'paper'], [$stages[0]['version_id'], $stages[0]['ir_key'], $stages[0]['market'], $stages[0]['stage']]);
+        $this->assertSame([1, $run->id], [$stages[0]['version_number'], $stages[0]['run_id']]);
 
         File::ensureDirectoryExists(PaperRecord::dir());
         File::put(PaperRecord::dir().'/v'.$v->id.'__xau.json', json_encode(['since' => '2026-12-14T08:00:00Z',

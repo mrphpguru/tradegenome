@@ -59,65 +59,153 @@ def find(sid: str) -> dict | None:
     return hit if hit is not None else next((s for s in ir_strategies() if s["id"] == sid), None)
 
 
+def _stage_rows() -> list[dict] | None:
+    """What Laravel says is on paper or live now (alerts/irpaper.keep_stages); None before the first answer."""
+    try:
+        return json.loads((IR_PAPER / "stages.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
 def ir_strategies() -> list[dict]:
     """Approved block-rule versions (Laravel's export, strategies/ir_eval.py) as strategies of the Strategies page:
-    status "paper" while their paper record runs, else "tested" / "testing". A key in registry.json keeps that entry."""
+    status "paper" while they are on paper, "paused" with a record but no longer running, else "tested" / "testing". A key in
+    registry.json keeps that entry. A version on paper is always listed, also when a newer one of the same rule was made since."""
     try:
         from bots.tradegenome_sentinel.strategies import ir_eval
-        out = ir_eval.registry_entries(taken={s["id"] for s in registry()["strategies"]})
+        have = {s["id"] for s in registry()["strategies"]}
+        out = ir_eval.registry_entries(taken=have)
     except Exception:  # noqa: BLE001 - the page never fails for them
         return []
+    on = _stage_rows()
+    listed = {st["engine"] for st in out}
+    for r in on or []:
+        if f"ir:{r.get('version_id')}" in listed or r.get("ir_key") in have:
+            continue
+        try:
+            st = ir_eval.entry_of(json.loads(Path(r["ir_file"]).read_text(encoding="utf-8")))
+        except (OSError, ValueError, KeyError):
+            continue
+        out.append({**st, "id": f"{st['id']}.v{r['version_id']}"})
+    runs = {(int(r["version_id"]), r["market"]): r for r in on or [] if r.get("version_id")}
     for st in out:
-        vid = st["engine"].split(":", 1)[1]
+        vid = int(st["engine"].split(":", 1)[1])
         for mk, ms in st["markets"].items():
-            if (IR_PAPER / f"v{vid}__{mk}.json").exists():
-                ms["status"] = "paper"
+            r = runs.get((vid, mk))
+            if r:
+                ms |= {"status": "paper" if r.get("stage") == "paper" else str(r.get("stage")).replace("_", " "), "since": _ist_text(r.get("since")), "run_id": r.get("run_id")}
+                st["number"] = r.get("version_number")
+            elif (IR_PAPER / f"v{vid}__{mk}.json").exists():
+                ms["status"] = "paper" if on is None else "paused"
             elif (REPO / "storage" / "bot-sentinel" / "public-bench" / f"{st['id']}__{mk}.json").exists():
                 ms["status"] = "tested"
     return out
 
 
+def _ist_text(iso: str | None) -> str | None:
+    return (datetime.fromisoformat(iso.replace("Z", "+00:00")).astimezone(UTC) + IST).strftime("%Y-%m-%d %H:%M") if iso else None
+
+
+def markets_shown(strategies: list[dict] | None = None) -> list[dict]:
+    """The registry's markets, then every other market a listed strategy trades (MCX: no Sentinel chart, no registry row)."""
+    from bots.tradegenome_sentinel.options import catalog
+    out = list(registry()["markets"])
+    have = {m["key"] for m in out}
+    more = {k for st in (ir_strategies() if strategies is None else strategies) for k in st["markets"]} - have
+    for u in catalog.underlyings()["underlyings"]:
+        if u.get("market") in more:
+            out.append({"key": u["market"], "label": f"{u['name']} MCX", "state": "connected", "note": "MCX futures and options, prices we store every minute"})
+    return out
+
+
 IR_PAPER = REPO / "storage" / "bot-sentinel" / "strategy-paper"
+IR_RUNS = REPO / "storage" / "bot-sentinel" / "strategy-test-runs"
+INR_UNITS = {"dp": 0, "size": "the strategy's own lots", "qty": 1, "fee": "exchange charges and brokerage", "cur": "₹", "word": "₹"}
+_runs: dict[Path, tuple[int, list[dict]]] = {}
+
+
+def _inr_row(t: dict) -> dict:
+    """An option trade of a builder rule as a page row: money in rupees after charges, no points and no R."""
+    legs = [lg for lg in t.get("legs") or [] if not lg.get("again")]
+    words = {"CE": "call", "PE": "put", "FUT": "future"}
+    side = " · ".join(f"{sd} {' + '.join(words.get(lg['kind'], lg['kind']) for lg in legs if lg['side'] == sd)}" for sd in ("sell", "buy") if any(lg["side"] == sd for lg in legs))
+    net, now = t.get("net_inr"), t.get("status") == "open"
+    ends = [lg.get("exit_ms") for lg in t.get("legs") or [] if lg.get("exit_ms")]
+    return {"side": side or "options", "entry_ms": t["entry_ms"], "conf_ms": t.get("conf_ms"), "exit_ms": None if now else max(ends, default=t.get("exit_ms")),
+            "status": "open" if now else "win" if net > 0 else "loss", "net_pts": None if now else str(net), "net_usd": None if now else net, "now_inr": net if now else None,
+            "skipped": False, "entry": None, "stop": None, "target": None, "exit": None, "risk_pts": None, "exit_kind": t.get("position_exit") or t.get("exit_kind"),
+            "legs": [{"role": "sold" if lg["side"] == "sell" else "bought", "strike": lg.get("strike"), "typ": lg["kind"], "expiry": lg.get("expiry"), "open_px": lg.get("entry"),
+                      "close_ms": None if now and not lg.get("stopped") else lg.get("exit_ms")} for lg in t.get("legs") or []]}
+
+
+def _run_trades(run_id: int | None) -> list[dict] | None:
+    """The trades of the version's newest finished backtest, read once per file."""
+    p = IR_RUNS / f"run-{run_id}.json"
+    try:
+        mt = p.stat().st_mtime_ns
+    except OSError:
+        return None
+    hit = _runs.get(p)
+    if hit is None or hit[0] != mt:
+        res = json.loads(p.read_text(encoding="utf-8"))
+        hit = _runs[p] = (mt, [_inr_row({**t, "status": "closed"}) for t in res.get("trade_list") or [] if t.get("net_inr") is not None and t.get("entry_ms")])
+        while len(_runs) > 40:
+            _runs.pop(next(iter(_runs)))
+    return hit[1]
 
 
 def _ir_detail(st: dict, market: str, out: dict) -> dict:
-    """A block rule on the Strategies page: its bench result (public-bench) and its paper record (alerts/irpaper.py)."""
+    """A block rule on the Strategies page: its bench result (public-bench) or, for option legs, its newest backtest, and its
+    paper record (alerts/irpaper.py)."""
     from bots.tradegenome_sentinel import markets as mk_mod
     lots, dp = Decimal(1), mk_mod.get(market).dp if market in mk_mod.keys() else 2
     out["units"] = {"dp": dp, "size": "1 unit", "qty": 1, "fee": "bench fees", "cur": "$"}
+    ms = st["markets"].get(market) or {}
     b = None
     try:
         b = json.loads((REPO / "storage" / "bot-sentinel" / "public-bench" / f"{st['id']}__{market}.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         pass
     base = b["baseline"] if b and b.get("version") == str(st["version"]) else None
-    out["baseline"] = None if base is None else {k: base.get(k) for k in ("version", "settings", "engine", "built_utc", "data", "stats",
-                                                                            "periods", "by_month", "by_session")}
-    out["backtest_trades"] = tag([t for t in base["trades"] if t.get("entry_ms")], market) if base else []
     vid = st["engine"].split(":", 1)[1]
     try:
         rec = json.loads((IR_PAPER / f"v{vid}__{market}.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         rec = None
-    if rec is None:
+    inr = (rec or {}).get("unit") == "inr" or bool(ms.get("run_id")) and base is None
+    rows: list[dict] = []
+    if inr:
+        out["units"], dp = INR_UNITS, 0
+        ts = _run_trades(ms.get("run_id"))
+        if ts:
+            base = {"version": st["version"], "settings": None, "engine": "the builder's backtest", "built_utc": None,
+                    "data": {"from_ms": ts[0]["entry_ms"], "to_ms": ts[-1]["entry_ms"], "file": f"test {ms['run_id']}", "sha256": ""}, "stats": stats(ts, None, lots, dp),
+                    "periods": {}, "by_month": split(ts, month, lots, dp), "by_session": {}, "trades": ts}
+        rows = [_inr_row(t) for t in (rec or {}).get("trades") or [] if t.get("net_inr") is not None]
+        rows += [_inr_row({**t, "status": "open"}) for t in (rec or {}).get("open") or [] if t.get("legs")]
+    elif rec:
+        rows = [{**t, "skipped": False} for t in rec.get("trades") or []]
+    out["baseline"] = None if base is None else {k: base.get(k) for k in ("version", "settings", "engine", "built_utc", "data", "stats",
+                                                                            "periods", "by_month", "by_session")}
+    out["backtest_trades"] = tag([t for t in base["trades"] if t.get("entry_ms")], market) if base else []
+    fwd = taken(rows)
+    since = int(datetime.fromisoformat(rec["since"]).timestamp() * 1000) if rec and rec.get("since") else None
+    if rec is None and ms.get("status") != "paper":
         out["paper"] = None
-    elif rec.get("unit") == "inr":  # option legs: a rupee record (alerts/irpaper.py), no R measures
-        since = int(datetime.fromisoformat(rec["since"]).timestamp() * 1000) if rec.get("since") else None
-        out["paper"] = {"first_ms": since, "after_ms": since, "since_ms": since, "stats": None, "since_live": None, "money": rec.get("summary"),
-                        "by_month": {}, "by_session": {}, "setups": [], "open": 0, "void": 0, "atr_skipped": 0, "skipped": 0}
     else:
-        fwd = taken([{**t, "skipped": False} for t in rec.get("trades") or []])
-        since = int(datetime.fromisoformat(rec["since"]).timestamp() * 1000) if rec.get("since") else None
         weeks = max((out["now_ms"] - (since or out["now_ms"])) / (7 * 86_400_000), 0.01)
-        out["paper"] = {"first_ms": since, "after_ms": since, "since_ms": since, "stats": stats(fwd, weeks, lots, dp),
-                        "since_live": stats(fwd, weeks, lots, dp), "by_month": split(fwd, month, lots, dp),
-                        "by_session": split(fwd, session, lots, dp), "setups": tag(fwd[::-1], market), "open": 0, "void": 0,
-                        "atr_skipped": 0, "skipped": 0}
+        got = stats(fwd, weeks, lots, dp)
+        out["paper"] = {"first_ms": since, "after_ms": since or 0, "since_ms": since, "stats": got, "since_live": got, **({"money": rec.get("summary")} if inr and rec else {}),
+                        "by_month": split(fwd, month, lots, dp), "by_session": split(fwd, session, lots, dp) if not inr else {}, "setups": tag(rows[::-1], market),
+                        "open": sum(x["status"] == "open" for x in rows), "void": 0, "atr_skipped": 0, "skipped": 0}
+        out["_raw"] = {"rows": rows, "all_rows": fwd, "bt": base["trades"] if base else [], "since": since, "after": since or 0, "lots": lots, "dp": dp,
+                       "fee": None, "ctx": {"market": market, "base_full": base, "strategy": st}, "base_stats": (base or {}).get("stats") or {}, "real": None}
+    out["strategy"] = {**st, "rules": [{"step": r["title"], "text": r["text"]} for r in (st.get("sheet") or {}).get("rules") or []]}
     out["by_condition"] = {}
     out["settings"] = {"ok": True, "diffs": [], "live": None}
     out["real"] = None
-    out["sessions"] = {"note": "block rule: backtest and paper by session are in the tables above"}
-    out["health"] = health(base["stats"], out["paper"]["stats"], taken([{**t, "skipped": False} for t in (rec or {}).get("trades") or []]), True, None) if base and out["paper"] and out["paper"]["stats"] else None
+    out["sessions"] = {"note": "block rule: backtest and paper by session are in the tables above" if not inr else "The backtest and every trade by day are on the version's own page in the builder."}
+    out["health"] = health(base["stats"], out["paper"]["stats"], fwd, True, None) if base and out["paper"] and fwd else None
     return out
 
 
@@ -1249,8 +1337,7 @@ def detail(sid: str, market: str, now: datetime, live_dir: Path | None, live_all
     if not st:
         raise KeyError(sid)
     live_settings = (live_all or {}).get(st["engine"])
-    reg = registry()
-    mk = next((m for m in reg["markets"] if m["key"] == market), None)
+    mk = next((m for m in markets_shown() if m["key"] == market), None)
     if mk is None:
         raise KeyError(market)
     ms = st["markets"].get(market) or {"status": "not tested"}
@@ -1403,9 +1490,13 @@ def detail_cached(sid: str, market: str, live_dir: Path | None, live_all: dict |
     """detail() through the cache: fresh → kept answer; stale → kept answer + a refresh in the background; none → now.
     period (periods.Period): the answer plus "period", that window cut from the same rows."""
     out = _detail_cached(sid, market, live_dir, live_all, journal)
+    ir = str((out.get("strategy") or {}).get("engine")).startswith("ir:")
+    own = out.pop("_raw", None) if ir else None  # a builder rule: worked out here from its own files
     if period is None:
         return out
-    if SOURCE == "job":
+    if ir:
+        raw = own
+    elif SOURCE == "job":
         raw = _raw_from_job(sid, market)
     else:
         with _lock:
@@ -1465,7 +1556,7 @@ def _detail_cached(sid: str, market: str, live_dir: Path | None, live_all: dict 
     st = find(sid)
     if not st:
         raise KeyError(sid)
-    if not any(m["key"] == market for m in registry()["markets"]):
+    if not any(m["key"] == market for m in markets_shown()):
         raise KeyError(market)
     if str(st["engine"]).startswith("ir:"):  # a block rule: two small files read, no job and no cache needed
         return detail(sid, market, datetime.now(UTC), live_dir, live_all, journal)
@@ -1519,7 +1610,10 @@ def overview(now: datetime, markets_live: dict, journal=None, period=None) -> di
     """Every strategy × market: status, health and the three headline numbers. markets_live: key → (live_dir, the
     market's alert settings with each engine's under its key)."""
     reg = registry()
-    reg = {**reg, "strategies": reg["strategies"] + ir_strategies()}  # + approved block rules (SB-3)
+    built = [st for st in ir_strategies() if any(ms["status"] != "testing" for ms in st["markets"].values())]  # + the builder's rules (SB-3); one never on paper stays in the drafts list
+    built.sort(key=lambda st: not any(ms["status"] not in ("tested", "paused") for ms in st["markets"].values()))
+    reg = {**reg, "strategies": reg["strategies"] + built}
+    reg["markets"] = markets_shown(reg["strategies"])
     cards = []
     for st in reg["strategies"]:
         for mk in reg["markets"]:
@@ -1533,6 +1627,8 @@ def overview(now: datetime, markets_live: dict, journal=None, period=None) -> di
                 try:
                     per = period(mk["key"]) if period else None
                     d = detail_cached(st["id"], mk["key"], live_dir, live_settings, journal, per)
+                    if d.get("units", {}).get("word"):
+                        card |= {"cur": d["units"]["cur"], "word": d["units"]["word"]}
                     card |= {"backtest": d["baseline"]["stats"] if d["baseline"] else None,
                              "paper": d["paper"]["stats"] if d.get("paper") else None,
                              "since_live": d["paper"]["since_live"] if d.get("paper") else None,
@@ -1547,7 +1643,7 @@ def overview(now: datetime, markets_live: dict, journal=None, period=None) -> di
                     card["error"] = f"{type(e).__name__}: {e}"[:200]
             cards.append(card)
     return {"markets": reg["markets"], "strategies": [{k: s.get(k) for k in ("id", "name", "version", "timeframe", "idea", "verdict",
-                                                                         "history", "conditions")}
+                                                                         "history", "conditions", "number")}
                                                       for s in reg["strategies"]], "cards": cards}
 
 

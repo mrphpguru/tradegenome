@@ -94,11 +94,12 @@ def fire(m: store.Market, kind: str, title: str, text: str, url: str, root: Path
     elif not channels:
         skip = "channels off"
     show = story_url(card["id"], url, where.get("at_ms")) if card and where else url  # a strategy step opens its story on that step (doc 102)
-    tg_buttons = notify.with_show(buttons, notify.phone_url(show)) if where else buttons
+    linked = bool(where or (card and url and kind == "irpaper"))  # an MCX rule has no chart: its card opens the Story page
+    tg_buttons = notify.with_show(buttons, notify.phone_url(show)) if linked else buttons
     if card:
         spec = {**card, **({"ask_row": row["id"]} if buttons else {})}
         out = cards.post(m.key, root, spec, row, title, text, tg_buttons, skip is None, channels, notify,
-                         card_buttons=lambda c: card_keyboard(c, show if where else None), push_url=show)
+                         card_buttons=lambda c: card_keyboard(c, show if linked else None), push_url=show)
         row["card"] = card["id"]
         row["step"] = {"name": card.get("step"), "ready": bool(card.get("ready")), "after": bool(card.get("after")),
                        "end": card.get("end"), "head": card.get("head")}  # contracts/setup_step.schema.json (doc 96 W2b)
@@ -1374,6 +1375,8 @@ def pass_irpaper(m: store.Market, state: dict, s: dict, now: datetime, root: Pat
             ir, vid = e["ir"], int(row["version_id"])
             # a result is news of when the trade really closed: its legs often close before the chart's own exit, which is then still None
             at = (irpaper._end(x) or x.get("entry_ms") or x["conf_ms"]) if step == "result" else (x.get("entry_ms") if step == "entered" else x["conf_ms"])
+            if step == "leg":
+                at = x["news"]["at"]
             if step in ("live_off", "seconds"):  # the every-second check (alerts/legwatch.py): news of now
                 at = now.timestamp() * 1000
             levels = [float(v) for v in (x.get("entry"), x.get("stop"), x.get("target")) if v is not None]
@@ -1381,14 +1384,14 @@ def pass_irpaper(m: store.Market, state: dict, s: dict, now: datetime, root: Pat
             side = "options" if irpaper.has_legs(ir) else ("BUY" if x["side"] == "long" else "SELL")
             if irpaper.has_legs(ir):  # option legs: the chart shows the moment, the card lists the legs
                 levels, names = [], []
-            fire(m, "irpaper", f"TradeGenome · {m.label} {side} · {ir['name']} (paper) {step}", irpaper.text(step, x, e, m.label), None, root,
-                 push=int(now.timestamp() * 1000) - int(at or 0) <= (24 * 60 if step == "result" else 15) * 60_000, settings=s, now=now,
+            fire(m, "irpaper", f"TradeGenome · {m.label} {side} · {ir['name']} (paper) {step}", irpaper.text(step, x, e, m.label), None if m.port else cards.rule_story_url(f"irpaper|v{vid}|{x['conf_ms']}"), root,
+                 push=int(now.timestamp() * 1000) - int(at or 0) <= (24 * 60 if step in ("result", "leg") else 15) * 60_000, settings=s, now=now,
                  where=mark(m, int(at or x["conf_ms"]), None, levels, names) if m.port else None,  # MCX: no chart viewer
                  irpaper_key=f"v{vid}|{x['conf_ms']}", event=step,
                  card={"id": f"irpaper|v{vid}|{x['conf_ms']}", "head": f"🧩 {m.label} · {ir['name']} · paper",
                        "step": {"ready": "Order placed (paper)", "entered": "IN THE TRADE (paper)", "result": "Result",
-                                "live_off": "Live prices stopped", "seconds": "Checked every second"}[step],
-                       "ready": step == "ready", "after": step in ("entered", "result", "live_off", "seconds"), "end": "done" if step == "result" else None})
+                                "leg": "One leg changed", "live_off": "Live prices stopped", "seconds": "Checked every second"}[step],
+                       "ready": step == "ready", "after": step in ("entered", "leg", "result", "live_off", "seconds"), "end": "done" if step == "result" else None})
         out += irpaper.step(st, row, mins, now, send)
     return out
 

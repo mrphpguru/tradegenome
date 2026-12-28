@@ -80,17 +80,17 @@ async function list() {
       const c = d.cards.find((x) => x.id === s.id && x.market.key === m.key) || {};
       const href = withPer(`strategies?id=${encodeURIComponent(s.id)}&market=${m.key}`);
       if (c.error) return `<td data-m="${esc(m.label)}"><a class="cell" href="${href}">${pill(c.status)}<div class="n neg">${esc(c.error)}</div></a></td>`;
-      if (!c.backtest) return `<td data-m="${esc(m.label)}" class="${c.status && c.status !== "not tested" ? "" : "untested"}"><a class="cell" href="${href}">${pill(c.status || "not tested")}<div class="n">no backtest on this market yet</div></a></td>`;
-      const p = c.paper || {}, b = c.backtest, r = c.real || {};
+      if (!c.backtest && !(c.paper && c.word)) return `<td data-m="${esc(m.label)}" class="${c.status && c.status !== "not tested" ? "" : "untested"}"><a class="cell" href="${href}">${pill(c.status || "not tested")}<div class="n">no backtest on this market yet</div></a></td>`;
+      const p = c.paper || {}, b = c.backtest || {}, r = c.real || {};
       return `<td data-m="${esc(m.label)}"><a class="cell" href="${href}">${light(c.health)}${pill(c.status)} <small class="mute">${c.since ? `since ${esc(c.since)}` : ""}</small>` +
         `<div class="n">${esc(c.health ? c.health.text : "")}</div>` +
-        `<div class="n">Backtest <b>${b.trades}</b> · ${pct(b.win_pct)} · ${pts(b.avg_pts)} pts/trade</div>` +
+        `<div class="n">Backtest <b>${b.trades ?? "—"}</b> · ${pct(b.win_pct)} · ${c.word ? usd(b.avg_pts, c.cur) : `${pts(b.avg_pts)} pts`}/trade</div>` +
         `<div class="n">Paper live <b>${p.trades || 0}</b> · ${pct(p.win_pct)} · ${usd(p.net_usd, c.cur)}</div>` +
         (c.period ? `<div class="n"><b>${esc(c.period.label)}</b>: ${c.period.error ? esc(c.period.error) : `<b>${c.period.stats.trades}</b> · ${pct(c.period.stats.win_pct)} · ${Rv(c.period.stats.total_r)} · ${usd(c.period.stats.net_usd, c.cur)}`}</div>` : "") +
         `<div class="n">Real ${r.error ? `<span class="neg">${esc(r.error)}</span>` : r.trades != null ? `<b>${r.linked}</b> linked of ${r.trades} journal trades` : "—"}</div></a></td>`;
     }).join("");
-    const home = (d.cards.find((x) => x.id === s.id && x.status === "live") || { market: { key: "xau" } }).market.key;
-    return `<tr><td><a href="${withPer(`strategies?id=${encodeURIComponent(s.id)}&market=${home}`)}"><b>${esc(s.name)}</b></a> <span class="pill">v${esc(s.version)}</span> <small class="mute">${esc(s.timeframe)}</small>` +
+    const home = (d.cards.find((x) => x.id === s.id && x.status === "live") || d.cards.find((x) => x.id === s.id && x.status !== "not tested") || { market: { key: "xau" } }).market.key;
+    return `<tr><td><a href="${withPer(`strategies?id=${encodeURIComponent(s.id)}&market=${home}`)}"><b>${esc(s.name)}</b></a> <span class="pill">${esc(ver(s))}</span> <small class="mute">${esc(s.timeframe)}</small>` +
       `<div class="tag" style="margin-top:6px">${esc(s.idea)}</div></td>${cells}</tr>`;
   }).join("");
   $app.innerHTML = periodBar((d.cards.find((c) => c.period) || { period: {} }).period.day_end) + periodSummary(d) + `<div class="card"><h2>Strategies tracked in Sentinel</h2><table class="matrix">${head}${rows}</table>` +
@@ -112,15 +112,15 @@ function periodSummary(d) {
   const rows = cs.map((c) => {
     const s = c.period.stats, e = c.period.expected;
     tot.n += s.trades; tot.w += s.wins || 0; tot.r += s.total_r || 0; tot.u[c.cur || "$"] = (tot.u[c.cur || "$"] || 0) + (s.net_usd || 0);
-    return `<tr><td style="text-align:left"><a href="${withPer(`strategies?id=${encodeURIComponent(c.id)}&market=${c.market.key}`)}">${esc(c.name)}</a></td><td style="text-align:left">${esc(c.market.label)}</td>` +
-      `<td>${s.trades ? `<a class="mtap" href="${withPer(`strategies?id=${encodeURIComponent(c.id)}&market=${c.market.key}&list=paper&res=done`)}">${s.trades} ›</a>` : 0}</td><td>${s.trades ? `${s.wins} · ${pct(s.win_pct)}` : "—"}</td><td>${Rv(s.total_r)}</td><td>${usd(s.net_usd, c.cur)}</td>` +
-      `<td style="text-align:left">${!s.trades ? '<span class="mute">no trade</span>' : c.period.early ? `<span class="mute">too few to judge</span>${e ? ` · ${WHERE[e.where]}` : ""}` : e ? WHERE[e.where] : ""}</td>` +
+    return `<tr><td style="text-align:left"><a href="${withPer(`strategies?id=${encodeURIComponent(c.id)}&market=${c.market.key}`)}">${esc(c.name)}</a><small class="mute onphone">${esc(c.market.label)}</small></td><td class="offphone" style="text-align:left">${esc(c.market.label)}</td>` +
+      `<td>${s.trades ? `<a class="mtap" href="${withPer(`strategies?id=${encodeURIComponent(c.id)}&market=${c.market.key}&list=paper&res=done`)}">${s.trades} ›</a>` : s.open ? "" : 0}${s.open ? `<b class="pos">${s.trades ? " + " : ""}${s.open} open</b>` : ""}</td><td class="offphone">${s.trades ? `${s.wins} · ${pct(s.win_pct)}` : "—"}</td><td class="offphone">${Rv(s.total_r)}</td><td>${usd(s.net_usd, c.cur)}</td>` +
+      `<td style="text-align:left">${!s.trades ? `<span class="mute">${s.open ? "the trade is open" : "no trade"}</span>` : c.period.early ? `<span class="mute">too few to judge</span>${e ? ` · ${WHERE[e.where]}` : ""}` : e ? WHERE[e.where] : ""}</td>` +
       `<td>${c.period.real && c.period.real.trades ? `${c.period.real.linked} of ${c.period.real.trades}` : '<span class="mute">—</span>'}</td></tr>`;
   }).join("");
   const range = p0.first === p0.last ? wday(p0.first) : `${wday(p0.first)} → ${wday(p0.last)}`;
   return `<div class="card"><h2>${esc(p0.label)} <small class="mute">${esc(range)} · trading days ${esc(p0.day_end)} → ${esc(p0.day_end)} IST</small></h2><div class="scroll"><table>` +
-    `<tr><th style="text-align:left">Strategy</th><th style="text-align:left">Market</th><th>Trades</th><th>Won</th><th>R</th><th>Net</th><th style="text-align:left">Against the backtest</th><th>Your trades linked</th></tr>${rows}` +
-    `<tr><th colspan="2" style="text-align:right">All</th><th>${tot.n}</th><th>${tot.n ? `${tot.w} · ${pct((100 * tot.w) / tot.n)}` : "—"}</th><th>${Rv(Math.round(tot.r * 100) / 100)}</th><th>${Object.entries(tot.u).map(([cur, v]) => usd(v, cur)).join(" · ") || "—"}</th><th></th><th></th></tr></table></div>` +
+    `<tr><th style="text-align:left">Strategy</th><th class="offphone" style="text-align:left">Market</th><th>Trades</th><th class="offphone">Won</th><th class="offphone">R</th><th>Net</th><th style="text-align:left">Against the backtest</th><th>Your trades linked</th></tr>${rows}` +
+    `<tr><th style="text-align:right">All</th><th class="offphone"></th><th>${tot.n}</th><th class="offphone">${tot.n ? `${tot.w} · ${pct((100 * tot.w) / tot.n)}` : "—"}</th><th class="offphone">${Rv(Math.round(tot.r * 100) / 100)}</th><th>${Object.entries(tot.u).map(([cur, v]) => usd(v, cur)).join(" · ") || "—"}</th><th></th><th></th></tr></table></div>` +
     `<p class="mute"><small>The rule's own trades (paper, after fees) whose entry falls in the period; a trade counts on the trading day of its entry. “Against the backtest” = where the period's total sits in the backtest's usual range for that many trades (95 %). Money is at each strategy's own size, so compare markets in R.</small></p></div>`;
 }
 
@@ -139,6 +139,9 @@ const m0 = (v, neg = false) => {
   return `<span class="${x > 0 ? "pos" : x < 0 ? "neg" : ""}">${x < 0 ? "−" : x > 0 ? "+" : ""}${cur}${n}</span>`;
 };
 const p0 = (v) => (v == null ? '<span class="mute">—</span>' : `${Math.round(+v)}%`);
+const ver = (s) => (s.number ? `version ${s.number}` : `v${s.version}`);  // a builder rule by its own version number
+const unitWord = () => UNITS.word || "pts";  // option rules count rupees, not points
+const sideWord = (x) => (x.side === "short" ? "▼ SELL" : x.side === "long" ? "▲ BUY" : esc(String(x.side).toUpperCase()));
 const family = (n) => String(n).replace(/\s+v\d+(\.\d+)*$/, "");
 
 function tradeLink(engine, x, market) {
@@ -149,7 +152,7 @@ function tradeLink(engine, x, market) {
 function headerLine(s, d) {
   const info = "backtest vs live paper vs your real trades · research only, never an order" + (d.computed_ms ? ` · updated ${dt(d.computed_ms).slice(6)} IST` : "");
   return `<div class="sh"><a href="strategies" class="back">‹ Strategies</a><h2>${esc(family(s.name))}</h2>` +
-    `<span class="pill">v${esc(s.version)}</span>${pill(d.market_status.status)}` +
+    `<span class="pill">${esc(ver(s))}</span>${pill(d.market_status.status)}` +
     `${d.market_status.since ? `<span class="mute since">since ${esc(d.market_status.since)}</span>` : ""}` +
     `<button type="button" class="info" title="${esc(info)}" aria-label="${esc(info)}">i</button></div>`;
 }
@@ -207,14 +210,15 @@ async function positionCard(p, engine, market) {
   let body;
   if (!open.length) {
     const last = p && p.setups.find((x) => x.status === "win" || x.status === "loss");
-    body = `<div class="flat">Flat · waiting for the next signal${last ? `<small>Last trade closed ${dt(last.exit_ms)} IST: ${pts(last.net_pts)} pts</small>` : ""}</div>`;
+    body = `<div class="flat">Flat · waiting for the next signal${last ? `<small>Last trade closed ${dt(last.exit_ms)} IST: ${UNITS.word ? m0(+last.net_pts) : `${pts(last.net_pts)} pts`}</small>` : ""}</div>`;
   } else {
     body = open.map((x) => {
       const legs = (x.legs || []).filter((l) => !l.close_ms);
-      const head = `<div class="ph"><b>${esc(engine === "rsi5232" ? x.side.toUpperCase() : x.side === "short" ? "SELL" : "BUY")}</b> since ${dt(x.entry_ms)} IST ${tradeLink(engine, x, market)}</div>`;
+      const head = `<div class="ph"><b>${esc(x.side === "short" ? "SELL" : x.side === "long" ? "BUY" : String(x.side).toUpperCase())}</b> since ${dt(x.entry_ms)} IST ${tradeLink(engine, x, market)}</div>`;
       if (legs.length) {
         return head + legs.map((l) => `<div class="leg"><span class="tag ${l.role === "sold" ? "sell" : "buy"}">${l.role === "sold" ? "SOLD" : "BOUGHT"}</span>` +
-          `<b>${esc(Number(l.strike).toLocaleString("en-IN"))} ${esc(l.typ)} · ${esc(l.expiry)}</b><span class="m">in ${l.open_px == null ? "—" : (+l.open_px).toFixed(2)}${l.open_how ? ` (${esc(l.open_how)})` : ""}</span></div>`).join("") +
+          `<b>${l.strike == null ? "" : esc(Number(l.strike).toLocaleString("en-IN"))} ${esc(l.typ)} · ${esc(l.expiry)}</b><span class="m">in ${l.open_px == null ? "—" : (+l.open_px).toFixed(2)}${l.open_how ? ` (${esc(l.open_how)})` : ""}</span></div>`).join("") +
+          (x.now_inr != null ? `<div class="pnl"><span>P&amp;L now <small class="mute">after charges</small></span><b>${m0(x.now_inr)}</b></div>` : "") +
           `<p class="mute"><small>Price now and P&amp;L: open the story (its position box follows the live prices).</small></p>`;
       }
       return head + `<div class="kv"><span>Entry</span><b>${esc(x.entry ?? "—")}</b><span>Stop</span><b>${esc(x.stop ?? "—")}</b><span>Target</span><b>${esc(x.target ?? "—")}</b></div>`;
@@ -253,7 +257,7 @@ function latestCard(p, d, engine, market) {
   const bt = !live.length && d.backtest_trades ? d.backtest_trades.slice(-3).reverse() : [];
   const list = live.length ? live : bt;
   if (!list.length) return "";
-  const side = (x) => (engine === "rsi5232" ? esc(String(x.side).toLowerCase()) : x.side === "short" ? "sell" : "buy");
+  const side = (x) => (x.side === "short" ? "sell" : x.side === "long" ? "buy" : esc(String(x.side).toLowerCase()));
   const link = (x) => tradeLink(engine, x, market);
   return `<div class="card"><h2>Latest trades <small class="mute">${live.length ? "paper" : "backtest (no paper trade yet)"}</small></h2>` +
     list.map((x) => `<div class="tr"><span>${dt(x.entry_ms).slice(0, 5)} → ${x.exit_ms ? dt(x.exit_ms).slice(0, 5) : "open"} · <b>${side(x)}</b></span><span>${m0(+x.net_pts * qtyOf())}</span><span>${link(x)}</span></div>`).join("") + `</div>`;
@@ -438,7 +442,7 @@ async function detail(id, market) {
       `Differences: ${d.settings.diffs.map(esc).join(" · ")}. Switch on the chart page (Alerts → EMA5 → “Use rule ${esc(s.version)}”).</div>`;
   }
   if (d.period && d.period.error) html += `<div class="warn">${esc(d.period.label)}: ${esc(d.period.error)}</div>`;
-  if (!b) {
+  if (!b && !(p && UNITS.word)) {
     html += `<div class="card"><h2>Not tracked on ${esc(d.market.label)} yet</h2><p class="mute">${esc(d.market.note)}. This strategy has no backtest on this market, so there is nothing to compare live results with. ` +
       `Next steps: backtest it on this market's history, then add a baseline and switch the live engine on.</p></div>`;
   }
@@ -448,7 +452,7 @@ async function detail(id, market) {
   if (P) html += fold(`${P.label}`, "the period in detail", periodCard(P, b), true);
   // everything else, folded (closed by default; one tap opens)
   html += `<div class="folds">` +
-    fold(`Rules · version ${s.version}`, `${s.rules.length} steps · evidence · versions`, rulesCard(s, d.market_status, d.market)) +
+    fold(`Rules · ${ver(s)}`, String(s.engine).startsWith("ir:") ? "as made in the builder" : `${s.rules.length} steps · evidence · versions`, rulesCard(s, d.market_status, d.market)) +
     fold("Expected vs live", "the full comparison", (b ? compareCard(b, p, real) : "") + (real ? gapCard(real, P) : "")) +
     (b && p ? fold("By month · by session", "tables", (P ? "" : monthCard(b, p)) + sessionsCard(P ? P.sessions : d.sessions, d.market_status, market, P) + (P && b && p ? monthCard(b, p) : "")) : "") +
     (p ? fold(P ? `Every setup · ${P.label.toLowerCase()}` : "Every paper trade", `${p.setups.length}`, tradesCard(P ? { ...p, setups: p.setups.filter((x) => x.entry_ms >= P.from_ms && x.entry_ms < P.to_ms) } : p, market, s.engine, P), false, "f-paper") : "") +
@@ -477,7 +481,7 @@ function periodCard(P, b) {
   if (!s.trades) return html + `<p>No trade by the rule in this period${s.open ? ` (${s.open} open)` : ""}.</p>${before}</div>`;
   html += `<div class="kv"><span>The rule's trades</span><b>${tap(`${s.trades} ›`, { list: "paper", res: "done" }, s.trades)}${s.open ? ` <small class="mute">+ ${s.open} open</small>` : ""}</b>` +
     `<span>Won</span><b>${s.wins} of ${s.trades} (${pct(s.win_pct)})</b><span>Total</span><b>${Rv(s.total_r)} · ${usd(s.net_usd)} <small class="mute">at ${esc(UNITS.size)}</small></b>` +
-    `<span>Per trade</span><b>${Rv(s.avg_r)} · ${pts(s.avg_pts)} pts · ${usd(s.trades ? s.net_usd / s.trades : null)}</b><span>Worst drawdown · losing run</span><b>${UNITS.cur || "$"}${(s.worst_dd_usd || 0).toFixed(2)} ·${s.worst_streak}</b>` +
+    `<span>Per trade</span><b>${Rv(s.avg_r)} ${UNITS.word ? "" : ` · ${pts(s.avg_pts)} pts`} · ${usd(s.trades ? s.net_usd / s.trades : null)}</b><span>Worst drawdown · losing run</span><b>${UNITS.cur || "$"}${(s.worst_dd_usd || 0).toFixed(2)} ·${s.worst_streak}</b>` +
     (e ? `<span>Backtest's usual range for ${e.trades} trades <small class="mute">(at ${esc(UNITS.size)})</small></span><b>${usd(e.low_usd)} to ${usd(e.high_usd)} → ${WHERE[e.where]}</b>` : "") +
     (rr && rr.trades ? `<span>Your journal trades</span><b>${rr.trades} · ${rr.won} won · ${usd(rr.pnl)} <small class="mute">(${P.real.linked} follow a signal)</small></b>` : P.real && !P.real.error ? `<span>Your journal trades</span><b>none</b>` : "") +
     `</div><p class="mute"><small>The rule's paper trades at a fixed ${esc(UNITS.size)}, after fees (${esc(UNITS.fee)} a fill), without funding. R = result ÷ the trade's own risk (entry to stop), the same at any size.</small></p>${P.early ? `<p class="mute"><small>Fewer than 10 trades: too few to judge the rule; it describes the period only.</small></p>` : ""}`;
@@ -552,6 +556,9 @@ function researchLine(ms, mk) {
 }
 
 function rulesCard(s, ms, mk) {
+  if (String(s.engine).startsWith("ir:")) {  // a builder rule: its own plain-words sheet
+    return `<div class="card"><h2>Rules · ${esc(ver(s))}</h2><ul class="rules">${s.rules.map((r) => `<li><b>${esc(r.step)}</b><span>${esc(r.text)}</span></li>`).join("")}</ul></div>`;
+  }
   // a market with its own values (EMA5 on silver, doc 78): the rule text is gold's, so its values come first
   const own = ms && ms.note ? `<p class="mute"><b>${esc(mk.label)}:</b> ${esc(ms.note)} The rule text below uses gold's points.</p>` : "";
   return `<div class="card"><h2>Rules · version ${esc(s.version)}</h2><p class="mute" style="margin-top:0">${esc(s.idea)}</p>` + own +
@@ -573,7 +580,7 @@ function compareCard(b, p, real) {
   return `<div class="card"><h2>Expected vs live</h2><table>` +
     `<tr><th></th><th>Backtest<br><small>${day(b.data.from_ms)} → ${day(b.data.to_ms)}</small></th><th>Paper live<br><small>after the backtest data</small></th><th>Since version went live<br><small>${p && p.since_ms ? day(p.since_ms) : "—"}</small></th></tr>` +
     `<tr><td>Trades</td><td>${tap(`${B.trades ?? "—"} ›`, { list: "bt", res: "done" }, B.trades)}</td><td>${tap(`${P.trades ?? "—"} ›`, { list: "paper", res: "done" }, P.trades)}</td><td>${tap(`${L.trades ?? "—"} ›`, { list: "paper", res: "done", since: 1 }, L.trades)}</td></tr>` + row("Won", (x) => pct(x.win_pct)) + row("Net after fees", (x) => usd(x.net_usd)) +
-    row("Per trade", (x) => pts(x.avg_pts), "pts") + row("Average win", (x) => pts(x.avg_win_pts), "pts") + row("Average loss", (x) => pts(x.avg_loss_pts), "pts") +
+    row("Per trade", (x) => pts(x.avg_pts), unitWord()) + row("Average win", (x) => pts(x.avg_win_pts), unitWord()) + row("Average loss", (x) => pts(x.avg_loss_pts), unitWord()) +
     row("Profit factor", n("pf")) + row("Average stop", n("avg_risk_pts"), "pts") + row("Trades a week", n("per_week")) +
     row("Worst drawdown", (x) => (x.worst_dd_usd == null ? "—" : `${UNITS.cur || "$"}${x.worst_dd_usd.toFixed(2)}`)) + row("Longest losing run", n("worst_streak")) +
     `</table>${p ? `<p class="mute"><small>Paper also: ${p.open} open · ${p.skipped} skipped (a trade was open) · ${p.void} void (stop not beyond the entry)${p.atr_skipped ? ` · ${p.atr_skipped} skipped for a stop over the ATR limit` : ""}.</small></p>` : ""}` +
@@ -581,6 +588,7 @@ function compareCard(b, p, real) {
 }
 
 function periodsTable(b) {
+  if (!Object.keys(b.periods || {}).length) return "";
   const rows = Object.entries(b.periods).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${tap(`${v.trades} ›`, v.from_ms != null ? { list: "bt", res: "done", lo: v.from_ms, hi: v.to_ms, lbl: k.split(" (")[0] } : null, v.trades)}</td><td>${pct(v.win_pct)}</td><td>${usd(v.net_usd)}</td><td>${esc(v.pf ?? "—")}</td><td>${esc(v.per_week ?? "—")}</td></tr>`).join("");
   return `<h3>Backtest by period</h3><table><tr><th>Period</th><th>Trades</th><th>Won</th><th>Net</th><th>PF</th><th>A week</th></tr>${rows}</table>`;
 }
@@ -623,7 +631,7 @@ function missedCard(m, P) {
   const name = (k) => (k.startsWith("check:") ? `Safety check: ${esc(k.slice(6))}` : esc(REASON[k] || k));
   const sum = Object.entries(m.by_reason).map(([k, v]) => `<tr><td style="text-align:left">${name(k)}</td><td>${tap(`${v.setups} ›`, { list: "missed", reason: k }, v.setups)}</td>` +
     `<td><span class="${v.paper_r < 0 ? "neg" : v.paper_r > 0 ? "pos" : ""}">${v.paper_r > 0 ? "+" : ""}${v.paper_r.toFixed(2)} R</span></td></tr>`).join("");
-  const rows = m.rows.map((x) => `<tr${ra(CTX.byMs.get(x.entry_ms) || x, "missed", { ms: x.entry_ms, reason: x.reason.startsWith("refused") ? "refused" : x.reason, res: "", net: "" })}><td>${storyA(storyOf(CTX.engine, CTX.byMs.get(x.entry_ms) || x, CTX.market))}</td><td>${dt(x.entry_ms)}</td><td class="side-${x.side}">${x.side === "short" ? "▼ SELL" : "▲ BUY"}</td><td>${esc(x.entry)}</td>` +
+  const rows = m.rows.map((x) => `<tr${ra(CTX.byMs.get(x.entry_ms) || x, "missed", { ms: x.entry_ms, reason: x.reason.startsWith("refused") ? "refused" : x.reason, res: "", net: "" })}><td>${storyA(storyOf(CTX.engine, CTX.byMs.get(x.entry_ms) || x, CTX.market))}</td><td>${dt(x.entry_ms)}</td><td class="side-${x.side}">${sideWord(x)}</td><td>${esc(x.entry)}</td>` +
     `<td style="text-align:left">${name(x.reason.startsWith("refused") ? "refused" : x.reason)}${x.note ? ` <small class="mute">${esc(x.note)}</small>` : ""}</td><td>${x.paper_r > 0 ? "+" : ""}${x.paper_r.toFixed(2)} R</td></tr>`).join("");
   return `<div class="card"><h2>Setups not traded, and why <small class="mute">(${P ? esc(P.label.toLowerCase()) : "since the version went live"}${m.early ? ` · too early to judge, n = ${m.setups}` : ""})</small></h2>` +
     `<div class="scroll"><table><thead><tr><th style="text-align:left">Reason</th><th>Setups</th><th>What they made on paper</th></tr></thead><tbody>${sum}</tbody></table></div>` +
@@ -694,7 +702,7 @@ function tradesCard(p, market, engine, P) {
     const chart = storyA(storyOf(engine, x, market));
     const kind = x.skipped ? "skipped" : x.status === "void" ? "void" : x.status === "skip" ? "atrskip" : x.status === "win" ? "win" : x.status === "loss" ? "loss" : "open";
     return `<tr data-kind="${kind}"${ra(x, "paper", { since: x.entry_ms >= (p.since_ms || Infinity), real: !!r })}${x.entry_ms >= (p.since_ms || Infinity) ? ' class="sl"' : ""}>` +
-      `<td>${chart}</td><td>${dt(x.entry_ms)}</td><td class="side-${x.side}">${engine === "rsi5232" ? esc(x.side.toUpperCase()) : x.side === "short" ? "▼ SELL" : "▲ BUY"}</td>` +
+      `<td>${chart}</td><td>${dt(x.entry_ms)}</td><td class="side-${x.side}">${sideWord(x)}</td>` +
       `<td>${x.entry ?? "—"}</td><td>${x.stop ?? "—"}</td><td>${x.target ?? "—"}</td><td>${x.risk_pts ? (+x.risk_pts).toFixed(UNITS.dp) : "—"}</td>` +
       `<td>${x.exit ?? "—"}</td><td>${x.exit_ms && x.status !== "void" ? dt(x.exit_ms) : "—"}</td><td>${res}</td><td>${x.net_usd != null && !x.skipped ? usd(x.net_usd) : x.skipped ? '<small class="mute">skipped</small>' : "—"}</td>` +
       `<td>${r ? `<a href="${esc(r.url)}" target="_blank">#${r.id}</a> ${esc(r.entry)} → ${esc(r.exit ?? "open")} ${r.gross_pts != null ? pts(r.gross_pts) : ""}` : '<span class="mute">not taken</span>'}</td></tr>`;
@@ -705,7 +713,7 @@ function tradesCard(p, market, engine, P) {
     (engine === "emabuy" ? `<label><input type="checkbox" data-filter="atrskip" checked> ATR skips</label>` : "") +
     (engine === "trend200" ? `<label><input type="checkbox" data-filter="atrskip" checked> no-trade breaks</label>` : "") +
     `<label><input type="checkbox" data-filter="realonly"> only the ones I took</label></div>` +
-    `<div class="scroll"><table id="trades"><thead><tr><th></th><th>Entry (IST)</th><th>Side</th><th>Entry</th><th>Stop</th><th>Target</th><th>Risk</th><th>Exit</th><th>Exit at</th><th>Pts</th><th>$</th><th>Your trade</th></tr></thead><tbody>${rows || '<tr><td colspan="12" class="mute">No setup yet.</td></tr>'}</tbody></table></div>${closed.length ? totalsTable(closed, "paper") : ""}</div>`;
+    `<div class="scroll"><table id="trades"><thead><tr><th></th><th>Entry (IST)</th><th>Side</th><th>Entry</th><th>Stop</th><th>Target</th><th>Risk</th><th>Exit</th><th>Exit at</th><th>${UNITS.word ? "Result" : "Pts"}</th><th>${UNITS.cur || "$"}</th><th>Your trade</th></tr></thead><tbody>${rows || '<tr><td colspan="12" class="mute">No setup yet.</td></tr>'}</tbody></table></div>${closed.length ? totalsTable(closed, "paper") : ""}</div>`;
 }
 
 // ---- totals under a trade table: one table for all, buys and sells, so nothing needs a spreadsheet ---------------------
@@ -773,7 +781,7 @@ function trendBacktestCard(list) {
   const by = { stop: "SL", "1R": "SL at entry", "2R": "+1R lock", "3R": "+2R lock", trail: "trail", time: "3 days" };
   const rows = list.map((x, i) => {
     totalR += +x.r;
-    return `<tr${ra(x, "bt")}><td>${i + 1}</td><td>${storyA(storyOf("trend200", x, CTX.market))}</td><td>${dt(x.entry_ms)}</td><td class="side-${x.side}">${x.side === "short" ? "▼ SELL" : "▲ BUY"}</td><td>${esc(x.level)}</td>` +
+    return `<tr${ra(x, "bt")}><td>${i + 1}</td><td>${storyA(storyOf("trend200", x, CTX.market))}</td><td>${dt(x.entry_ms)}</td><td class="side-${x.side}">${sideWord(x)}</td><td>${esc(x.level)}</td>` +
       `<td>${esc(x.entry)}</td><td>${esc(x.stop)}</td><td>${(+x.risk_pts).toFixed(UNITS.dp)}</td><td>${esc(x.exit)}</td><td>${dt(x.exit_ms)}</td><td>${esc(by[x.exit_kind] || x.exit_kind)}</td>` +
       `<td>${(+x.r >= 0 ? "+" : "") + (+x.r).toFixed(2)}R</td><td>${pts(x.net_pts)}</td><td>${usd(x.net_usd)}</td><td>${usd(running[i])}</td></tr>`;
   }).reverse().join("");
@@ -810,7 +818,7 @@ function backtestTradesCard(list, market) {
   const lots = qtyOf();
   let total = 0;
   const running = list.map((x) => (total += +x.net_pts * lots));
-  const rows = list.map((x, i) => `<tr${ra(x, "bt")}><td>${i + 1}</td><td>${storyA(storyOf("ngfvg", x, market))}</td><td>${dt(x.entry_ms)}</td><td class="side-${x.side}">${x.side === "short" ? "▼ SELL" : "▲ BUY"}</td>` +
+  const rows = list.map((x, i) => `<tr${ra(x, "bt")}><td>${i + 1}</td><td>${storyA(storyOf("ngfvg", x, market))}</td><td>${dt(x.entry_ms)}</td><td class="side-${x.side}">${sideWord(x)}</td>` +
     `<td>${esc(x.entry)}</td><td>${esc(x.stop)}</td><td>${esc(x.target)}</td><td>${(+x.risk_pts).toFixed(UNITS.dp)}</td><td>${esc(x.exit)}</td><td>${dt(x.exit_ms)}</td><td>${esc(x.exit_kind)}</td>` +
     `<td>${pts(x.net_pts)}</td><td>${usd(x.net_usd)}</td><td>${usd(running[i])}</td><td><a href="${base}&at=${Math.floor(x.conf_ms / 1000)}" target="_blank" rel="noopener" title="The research page's chart of this trade">lab ↗</a></td></tr>`).reverse().join("");
   return `<div class="card"><h2>Every backtest trade <small class="mute">(${list.length} trades, newest first)</small></h2>` +
@@ -825,7 +833,7 @@ function plainBacktestCard(list) {
   let total = 0;
   const running = list.map((x) => (total += +x.net_pts * lots));
   const rows = list.map((x, i) => `<tr${ra(x, "bt")}><td>${i + 1}</td><td>${storyA(storyOf(CTX.engine, x, CTX.market))}</td><td>${dt(x.entry_ms)}</td>` +
-    `<td class="side-${x.side}">${x.side === "short" ? "▼ SELL" : "▲ BUY"}</td><td>${x.risk_pts ? (+x.risk_pts).toFixed(UNITS.dp) : "—"}</td><td>${x.exit_ms ? dt(x.exit_ms) : "—"}</td>` +
+    `<td class="side-${x.side}">${sideWord(x)}</td><td>${x.risk_pts ? (+x.risk_pts).toFixed(UNITS.dp) : "—"}</td><td>${x.exit_ms ? dt(x.exit_ms) : "—"}</td>` +
     `<td>${pts(x.net_pts)}</td><td>${usd(+x.net_pts * lots)}</td><td>${usd(running[i])}</td></tr>`).reverse().join("");
   return `<div class="card"><h2>Every backtest trade <small class="mute">(${list.length} trades, newest first)</small></h2>` +
     `<div class="scroll"><table><thead><tr><th>#</th><th></th><th>Entry (IST)</th><th>Side</th><th>Risk</th><th>Exit at</th><th>Pts</th><th>Money</th><th>Running</th></tr></thead><tbody>${rows}</tbody>` +

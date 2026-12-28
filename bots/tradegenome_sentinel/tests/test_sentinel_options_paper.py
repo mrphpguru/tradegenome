@@ -96,18 +96,71 @@ def test_the_saved_straddle_starts_at_0920_on_its_15m_chart():
     assert len(rows) == 1 and rows[0]["conf_ms"] == rows[0]["entry_ms"] == ms(9, 20) and rows[0]["exit_kind"] == "time"
 
 
-def test_the_strategies_page_shows_a_rupee_paper_record_without_r(tmp_path, monkeypatch):
+def page(tmp_path, monkeypatch, stages=True, market="nifty") -> dict:
+    """The Strategies page's files for the sample straddle: approved rule 7, on paper, backtest 12 with two trades."""
     from bots.tradegenome_sentinel.strategies import ir_eval, tracker
+    p = export(tmp_path, exits=[{"kind": "loss_inr", "value": 2000}])
+    e = json.loads(p.read_text()) | {"version_id": 7, "version_number": 5}
+    e["ir"]["market"] = market
+    p.write_text(json.dumps(e))
     monkeypatch.setattr(ir_eval, "FOLDER", tmp_path)
-    export(tmp_path)
     monkeypatch.setattr(tracker, "IR_PAPER", tmp_path / "paper")
-    (tmp_path / "paper").mkdir()
-    (tmp_path / "paper" / "v1__nifty.json").write_text(json.dumps({"unit": "inr", "since": "2026-12-21T03:00:00+00:00",
-                                                                   "summary": {"trades": 2, "net_inr": 950.0}, "trades": []}))
-    st = tracker.find("nifty-0920-straddle")
-    assert st and st["markets"]["nifty"]["status"] == "paper"
-    d = tracker.detail("nifty-0920-straddle", "nifty", datetime(2026, 12, 21, 9, 0, tzinfo=timezone.utc), None, None)
-    assert d["paper"]["money"]["net_inr"] == 950.0 and d["paper"]["stats"] is None and d["health"] is None
+    monkeypatch.setattr(tracker, "IR_RUNS", tmp_path)
+    leg = {"n": 1, "side": "sell", "kind": "CE", "strike": 26000, "expiry": "2026-12-15", "entry": 100, "exit": 90, "qty": 65, "lots": 1, "exit_ms": ms(10, 0)}
+    (tmp_path / "run-12.json").write_text(json.dumps({"trade_list": [{"entry_ms": ms(9, 20) - d * 86_400_000, "conf_ms": ms(9, 20) - d * 86_400_000, "exit_ms": ms(15, 15), "net_inr": v,
+                                                                      "legs": [leg, {**leg, "n": 2, "kind": "PE"}]} for d, v in ((3, 1500.0), (2, None), (1, -700.0))]}))
+    if stages:
+        irpaper.keep_stages([{"version_id": 7, "version_number": 5, "run_id": 12, "ir_key": e["ir"]["key"], "ir_file": str(p), "market": market, "stage": "paper", "since": "2026-12-14T03:30:00+00:00"}], tmp_path / "paper")
+    return row(p)
+
+
+def test_the_strategies_page_shows_a_builder_rule_in_today_and_in_rupees(tmp_path, monkeypatch):
+    """Owner 28 Dec 2026: "nifty straddel paper test must on. But I am not seeing on sentinal": every period left out the builder's rules."""
+    from bots.tradegenome_sentinel.strategies import periods, tracker
+    r = page(tmp_path, monkeypatch)
+    now = datetime.fromtimestamp(ms(11, 30) / 1000, timezone.utc)
+    see = lambda: next(c for c in tracker.overview(now, {}, None, lambda mk: periods.resolve("today", mk, now))["cards"] if c["id"] == "nifty-0920-straddle" and c["market"]["key"] == "nifty")  # noqa: E731
+    c = see()  # before its first trade
+    assert (c["status"], c["cur"], c["paper"]["trades"], c["period"]["stats"]["trades"]) == ("paper", "₹", 0, 0) and not c["period"].get("error")
+    assert c["backtest"]["trades"] == 2 and c["backtest"]["net_usd"] == 800.0  # the day without prices is no trade
+    state = {}
+    irpaper.step(state, r, minutes(ms(9, 40)), None, lambda *a: None, tmp_path / "paper", chain=Fake(lambda t: 26000.0))
+    assert see()["period"]["stats"]["open"] == 1
+    irpaper.step(state, r, minutes(ms(11, 0)), None, lambda *a: None, tmp_path / "paper", chain=Fake(lambda t: 26000.0 if t < ms(10, 30) else 26400.0))
+    net = json.loads((tmp_path / "paper" / "v7__nifty.json").read_text())["summary"]["net_inr"]
+    c = see()
+    assert c["period"]["stats"]["trades"] == 1 and c["period"]["stats"]["net_usd"] == pytest.approx(net) and c["paper"]["net_usd"] == pytest.approx(net)
+    d = tracker.detail_cached("nifty-0920-straddle", "nifty", None, None)
+    assert d["paper"]["setups"][0]["side"] == "sell call + put" and d["strategy"]["rules"] and "_raw" not in d
+    irpaper.keep_stages([], tmp_path / "paper")
+    assert see()["status"] == "paused"
+
+
+def test_an_mcx_rule_gets_its_own_market_on_the_strategies_page(tmp_path, monkeypatch):
+    from bots.tradegenome_sentinel.strategies import periods, tracker
+    page(tmp_path, monkeypatch, market="mcx_natgas")
+    now = datetime.fromtimestamp(ms(23, 0) / 1000, timezone.utc)
+    out = tracker.overview(now, {}, None, lambda mk: periods.resolve("today", mk, now))
+    assert out["markets"][-1]["label"] == "Natural gas MCX" and len(out["markets"]) == len(tracker.registry()["markets"]) + 1
+    c = next(c for c in out["cards"] if c["market"]["key"] == "mcx_natgas" and c["id"] == "nifty-0920-straddle")
+    assert c["status"] == "paper" and c["period"]["first"] == "2026-12-14" and not c.get("error")
+
+
+def test_telegram_says_when_one_leg_closes_and_enters_again(tmp_path):
+    p = export(tmp_path, exits=[])
+    e = json.loads(p.read_text())
+    for lg in e["ir"]["position"]["legs"]:
+        lg["exit"] = {"stop": {"unit": "pct", "value": 25}, "then": "stay", "again": {"how": "first_price", "times": 1, "until": "14:00"}}
+    p.write_text(json.dumps(e))
+    irpaper._exports.clear()
+    src, state, sent = Fake(lambda t: 26000.0 if t < ms(10, 30) or t >= ms(12, 0) else 26150.0), {}, []
+    send = lambda s, x, e: sent.append((s, irpaper.text(s, x, e, "NIFTY")))  # noqa: E731
+    for h, m in ((10, 0), (10, 31), (10, 32), (12, 6), (12, 7)):
+        irpaper.step(state, row(p), minutes(ms(h, m)), None, send, tmp_path, chain=src)
+    assert [s for s, _ in sent] == ["ready", "entered", "leg", "leg"]
+    out, again = sent[2][1], sent[3][1]
+    assert "26,000 call closed by its stop" in out and "Still open: sold 26,000 put, now " in out and "Whole trade now: " in out
+    assert "Sold the 26,000 call again at " in again and "sold 26,000 call, now" in again
 
 
 class StoredConn:

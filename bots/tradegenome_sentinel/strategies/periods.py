@@ -42,7 +42,7 @@ class Period:
 
 def day_end(market: str) -> str:
     """The market's trading-day end, HH:MM IST, from its venue contract."""
-    venue = markets.get(market).venue
+    venue = markets.get(market).venue if market in markets.keys() else "mcx"  # a market only builder rules trade (tracker.markets_shown)
     return markets._venue(venue)["trading_day_end_ist"]
 
 

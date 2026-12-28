@@ -75,14 +75,31 @@ def stages(now_s: float | None = None, runner=None) -> list[dict]:
     if now_s - _stages["at"] < REFRESH_S:
         return _stages["rows"]
     _stages["at"] = now_s
-    if runner is None:
+    ours = runner is None
+    if ours:
         from bots.tradegenome_sentinel.publiclab import draft
         runner = draft.artisan
     out = runner("strategy:stages")
     rows = out[0] if out and isinstance(out[0], list) else None
     if rows is not None:
+        if ours:
+            keep_stages(rows)
         _stages["rows"] = [r for r in rows if r.get("stage") in RUNS and r.get("ir_file")]
     return _stages["rows"]
+
+
+def keep_stages(rows: list[dict], folder: Path | None = None) -> None:
+    """Laravel's list of what is on paper or live, kept beside the records for the Strategies page (never asked from a page)."""
+    p = (folder or PAPER) / "stages.json"
+    body = json.dumps(rows, indent=1)
+    try:
+        if p.read_text(encoding="utf-8") == body:
+            return
+    except OSError:
+        p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(body, encoding="utf-8")
+    tmp.replace(p)
 
 
 def export(path: str) -> dict | None:
@@ -324,6 +341,12 @@ def step(state: dict, row: dict, minutes: dict, now: datetime, send, folder: Pat
                 sent.add(f"{k}|{name}")
                 send(name, {**x, "seconds": f} if f else x, e)
                 done.append(f"{k}|{name}")
+        for lk, what, at, lg in leg_news(x) if legs and opened else ():  # owner 28 Dec 2026: Telegram also says when only one leg closes or is entered again
+            if f"{k}|{lk}" not in sent:
+                sent.add(f"{k}|{lk}")
+                if status == "open":  # once the trade is over its result lists every leg
+                    send("leg", {**x, "news": {"what": what, "at": at, "leg": lg}}, e)
+                    done.append(f"{k}|{lk}")
         if ended and opened:
             st["closed"][str(x["entry_ms"])] = x
     st["sent"] = sorted(sent, key=lambda v: int(v.split("|")[1]))[-500:]
@@ -331,6 +354,20 @@ def step(state: dict, row: dict, minutes: dict, now: datetime, send, folder: Pat
         closed = sorted(st["closed"].values(), key=lambda t: t["entry_ms"])
         (record_inr if legs else record)(vid, row["market"], since_ms(row), closed, folder, [open_row(x, legs, newest) for x in rows if str(x["conf_ms"]) in st["open"]])
     return done
+
+
+def leg_news(x: dict) -> list[tuple]:
+    """What happened to single legs of a trade, oldest first: (key, "out" | "half" | "in", when, the leg). "exit" is only the
+    valuation of a leg that is still open."""
+    out = []
+    for lg in x["position"].get("legs") or []:
+        slot = f"{lg['n']}.{lg.get('again', 0)}"
+        if lg.get("again"):
+            out.append((f"leg{slot}in", "in", lg["entry_ms"], lg))
+        for p in lg.get("parts") or []:
+            if p["why"] != "exit":
+                out.append((f"leg{slot}{p['why']}", "half" if p["why"] == "half" else "out", p["ms"], {**lg, "part": p}))
+    return sorted(out, key=lambda v: v[2])
 
 
 def open_row(x: dict, legs: bool, newest: int) -> dict:
@@ -406,6 +443,34 @@ def leg_words(lg: dict, exit_: bool = False) -> str:
             + (f". Strike {away('atm_ref')} at the start, {away('atm_now')} at the end" if away("atm_ref") and away("atm_now") else ""))
 
 
+CLOSED_BY = {"leg_stop": "by its stop", "leg_trail": "by its trailing stop", "at_cost": "back at its entry price", "leg_target": "at its target",
+             "leg_time": "at its closing time", "leg_close": "because another leg was stopped", "half": "half of it, at the profit you set"}
+
+
+ENDED_BY = {"leg_stops": "its legs were stopped", "legs_done": "its legs had finished", "leg_close": "a stopped leg closed the others", "loss": "loss limit",
+            "profit": "profit limit", "lock": "kept part of the profit", "before_expiry_days": "the days before the expiry", "expiry": "expiry", "time": "closing time", "open_min": "open long enough"}
+
+
+def ended_by(kind: str | None) -> str:
+    return ENDED_BY.get(kind or "") or ENDED_BY.get((kind or "").split("_")[0]) or str(kind)
+
+
+def leg_news_words(x: dict) -> str:
+    from bots.tradegenome_sentinel.strategies import legs_play
+    news, legs = x["news"], x["position"]["legs"]
+    lg, name = news["leg"], lambda g: "future" if g["kind"] == "FUT" else legs_play._name(g)
+    done = "Sold" if lg["side"] == "sell" else "Bought"
+    if news["what"] == "in":
+        first = f"{done} the {name(lg)} again at {lg['entry']}."
+    else:
+        p = lg["part"]
+        money = (lg["entry"] - p["px"]) * p["qty"] * (1 if lg["side"] == "sell" else -1)
+        first = f"{name(lg)[0].upper() + name(lg)[1:]} closed {CLOSED_BY.get(p['why'], '')}: {lg['entry']} to {p['px']}, {_inr(money)}."
+    live = [g for g in legs if "parts" not in g or any(p["why"] == "exit" for p in g["parts"])]
+    rest = ", ".join(f"{'sold' if g['side'] == 'sell' else 'bought'} {name(g)}, now {g['exit']}" for g in live)
+    return f"{first}\n{'Still open: ' + rest if rest else 'No leg is open now. The trade waits to enter again'}.\nWhole trade now: {_inr(x['position']['net_inr'])} after charges."
+
+
 def text_legs(step_name: str, x: dict, e: dict, label: str) -> str:
     ir = e["ir"]
     when = lambda ms: _when(ms, x)
@@ -415,15 +480,17 @@ def text_legs(step_name: str, x: dict, e: dict, label: str) -> str:
         return f"{head}\nStart: candle closed {when(x['conf_ms'])}. The legs open on the live chain. Paper only: no real order."
     if step_name == "entered":
         return f"{head}\nIn the trade:\n" + "\n".join(leg_words(lg) for lg in p.get("legs") or [])
+    if step_name == "leg":
+        return f"{head}\n{when(x['news']['at'])}: {leg_news_words(x)}"
     f = x.get("seconds") or {}
     if step_name == "live_off":
         return f"{head}\nLive prices stopped at {when(f['off_ms'])}. The check goes on with the stored prices, about once a minute."
     if step_name == "seconds":
-        return (f"{head}\nChecked every second: {_inr(f['net_inr'])} (closed {when(f['exit_ms'])}, {f.get('exit_kind')})"
-                f"\nChecked every minute: {_inr(p['net_inr'])} (closed {when(p['exit_ms'])}, {p.get('exit_kind')})")
+        return (f"{head}\nChecked every second: {_inr(f['net_inr'])} (closed {when(f['exit_ms'])}, {ended_by(f.get('exit_kind'))})"
+                f"\nChecked every minute: {_inr(p['net_inr'])} (closed {when(p['exit_ms'])}, {ended_by(p.get('exit_kind'))})")
     if not p.get("opened"):
         return f"{head}\nNo trade: {p.get('why') or 'the legs could not open'}."
-    return (f"{head}\nResult: {p['status']} {_inr(p['net_inr'])} after {_inr(p['charges_inr'], False)} charges ({p.get('exit_kind')}{_spell(x)})\n"
+    return (f"{head}\nResult: {p['status']} {_inr(p['net_inr'])} after {_inr(p['charges_inr'], False)} charges ({ended_by(p.get('exit_kind'))}{_spell(x)})\n"
             + "\n".join(leg_words(lg, True) for lg in p.get("legs") or []))
 
 
