@@ -162,9 +162,10 @@ def result_of_book(x: dict) -> dict:
 NO_TRADE = {"void": "void", "skip": "skipped", "no trade": "no trade", "cancelled": "not filled", "skipped": "skipped", "dead": "no trade"}
 
 
-def _results(alerts_root: Path) -> dict[tuple, dict]:
+def _results(alerts_root: Path, rows: dict | None = None) -> dict[tuple, dict]:
     """Each trade's paper result, or {"no_trade": why} for a setup that never became a trade. The alert loop's state
-    keeps only the newest trades, so the result stored on each fired message is read too and wins."""
+    keeps only the newest trades, so the result stored on each fired message is read too and wins. rows: market → its fired
+    messages, when the caller has read them already."""
     out: dict[tuple, dict] = {}
     for k, m in store.MARKETS.items():
         st = store.load_state(m, alerts_root) or {}
@@ -179,7 +180,7 @@ def _results(alerts_root: Path) -> dict[tuple, dict]:
                 out[(k, "ngfvg", str(x["key"]))] = result_of_book(x)
             elif x.get("stage") in NO_TRADE:
                 out[(k, "ngfvg", str(x["key"]))] = {"no_trade": NO_TRADE[x["stage"]]}
-        for r in store.fired(m, alerts_root):
+        for r in store.fired(m, alerts_root) if rows is None else rows.get(k, []):
             t = trade_of(r)
             if not t:
                 continue

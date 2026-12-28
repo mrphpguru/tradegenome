@@ -21,7 +21,7 @@ TROUBLE_MS = 5 * 60_000  # a short hiccup (a database restart, one slow answer) 
 STAGE = {"paper": "on paper", "one_click": "on One-click", "auto": "on Auto"}
 DRY = "Dry run, nothing sent"
 AUTO_LOG, AUTO_OFFERS, LEGS = native.STORAGE / "auto" / "log.jsonl", native.STORAGE / "auto" / "offers.json", native.STORAGE / "legs"
-_files: dict[str, tuple] = {}
+_files: dict = {}
 
 
 def _iso(ms: int) -> str:
@@ -83,27 +83,65 @@ def trouble_rows(state: dict, names: dict, now_ms: int, url: str | None = None) 
 
 # ---- the pages -----------------------------------------------------------------------------------------------------------
 
-def _read(path: Path, lines: bool = False):
-    """A file as JSON (or JSON lines), read again only when it changed: the pages ask every 20 s."""
+def _read(path: Path):
+    """A JSON file, read again only when it changed: the pages ask every 20 s."""
     try:
         s = path.stat()
         hit = _files.get(str(path))
         if hit and hit[0] == (s.st_mtime_ns, s.st_size):
             return hit[1]
-        raw = path.read_text(encoding="utf-8")
-        if lines:
-            got = []
-            for x in raw.splitlines():
-                try:
-                    got.append(json.loads(x))
-                except ValueError:  # the line being written now
-                    continue
-        else:
-            got = json.loads(raw)
+        got = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
     _files[str(path)] = ((s.st_mtime_ns, s.st_size), got)
     return got
+
+
+BLOCK = 1 << 18
+HEAVY = ("gates", "checks", "timings", "not_wired", "warnings")  # why each gate passed: not shown here, most of a line's weight
+
+
+def _tail(path: Path, since_ms: int) -> list[dict]:
+    """The lines of an append-only log from `since_ms` on, oldest first. Read from its end and only as far back as needed, then only
+    what was added: a log that grows for years never slows a page (speed rule)."""
+    try:
+        size = path.stat().st_size
+    except OSError:
+        return []
+    hit = _files.get(str(path))
+    if hit and hit["from_ms"] <= since_ms and size >= hit["end"]:
+        rows, end = hit["rows"], hit["end"]
+        if size > end:
+            more, end = _lines(path, end, size)
+            rows = rows + more
+            _files[str(path)] = {**hit, "rows": rows, "end": end}
+        return [r for r in rows if r.get("at_ms", 0) >= since_ms]
+    lo, block = size, BLOCK
+    while True:
+        lo = max(0, size - block)
+        rows, end = _lines(path, lo, size, cut=lo > 0)
+        if lo == 0 or rows and min(r.get("at_ms", 0) for r in rows[:20]) < since_ms:
+            break
+        block *= 2
+    rows = [r for r in rows if r.get("at_ms", 0) >= since_ms]
+    _files[str(path)] = {"from_ms": since_ms, "rows": rows, "end": end}
+    return rows
+
+
+def _lines(path: Path, lo: int, hi: int, cut: bool = False) -> tuple[list[dict], int]:
+    """The whole lines between two places of the file, and where the next one starts. cut: the first line is only its end."""
+    with path.open("rb") as f:
+        f.seek(lo)
+        raw = f.read(hi - lo)
+    raw = raw[: raw.rfind(b"\n") + 1]  # the line being written now comes next time
+    out = []
+    for x in raw.split(b"\n")[1 if cut else 0:]:
+        try:
+            if x.strip():
+                out.append({k: v for k, v in json.loads(x).items() if k not in HEAVY})
+        except ValueError:
+            continue
+    return out, lo + len(raw)
 
 
 def _legs(since_ms: int, root: Path) -> list[dict]:
@@ -112,9 +150,7 @@ def _legs(since_ms: int, root: Path) -> list[dict]:
 
     def add(key: str, market: str, at: int, step: str, line: str, real: bool) -> None:
         out.append({"market": market, "card": f"irpaper|{key}", "at_ms": at, "step": step, "line": line, "real": real})
-    for r in _read(root / "decisions.jsonl", True) or []:
-        if r["at_ms"] < since_ms:
-            continue
+    for r in _tail(root / "decisions.jsonl", since_ms):
         key, n = "|".join(r["key"].split("|")[:2]), len(r.get("legs") or [])
         if r["real"]:
             add(key, r["market"], r["at_ms"], "Real order", "Offered on your phone, open for 5 minutes." if r["outcome"] == "offered" else f"Not offered: {r['why']}", True)
@@ -139,9 +175,9 @@ def _legs(since_ms: int, root: Path) -> list[dict]:
 def _crypto(since_ms: int, log: Path, offers: Path) -> list[dict]:
     from bots.tradegenome_sentinel.auto import card
     book, out = _read(offers) or {}, []
-    for r in _read(log, True) or []:
+    for r in _tail(log, since_ms):
         sig = r.get("signal") or {}
-        if r.get("at_ms", 0) < since_ms or not sig.get("engine"):
+        if not sig.get("engine"):
             continue
         full, half = book.get(card._oid(r)), book.get(card._oid(r) + "h")
         o = half if half and half.get("state") not in ("offered", "cancelled") else full

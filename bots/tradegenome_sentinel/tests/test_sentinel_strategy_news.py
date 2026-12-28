@@ -124,7 +124,7 @@ def test_the_order_programs_steps_join_the_trades_card(tmp_path):
     (legs / "decisions.jsonl").write_text(json.dumps({**base, "outcome": "skip", "why": "the signal is 138 s old"}) + "\n{half a li", encoding="utf-8")
     (legs / "trades" / "L1.json").write_text(json.dumps({"key": f"v69|{CONF}", "market": "nifty", "real": False, "state": "closed", "opened_ms": ist(9, 42), "done_ms": ist(10, 16), "money": {"net_inr": -1500, "charges_inr": 70}}), encoding="utf-8")
     log, sig = tmp_path / "log.jsonl", {"engine": "ema5", "key": "short|1", "side": "short"}
-    log.write_text(json.dumps({"at_ms": ist(9, 50), "market": "xau", "wallet": "INR", "master": "dry", "signal": sig, "outcome": "skip", "why": "failed: grade", "hash": "ab"}), encoding="utf-8")
+    log.write_text(json.dumps({"at_ms": ist(9, 50), "market": "xau", "wallet": "INR", "master": "dry", "signal": sig, "outcome": "skip", "why": "failed: grade", "hash": "ab"}) + "\n", encoding="utf-8")
     store.record(store.MARKETS["xau"], {"id": "e", "kind": "ema5", "event": "ready", "ema5_key": "short|1", "card": "ema5|short|1", "at_utc": news._iso(ist(9, 49)), "title": "t", "text": "SELL GOLD"}, tmp_path)
     steps = lambda since: news.order_steps(since, legs, log, tmp_path / "offers.json")  # noqa: E731
     h = {r["market"]: r for r in history(tmp_path, steps)}
@@ -155,3 +155,33 @@ def test_the_alerts_page_draws_them(tmp_path):
                        "strategies": [{"engine": "v78", "name": "Gas, version 5", "stage": "open", "side": None, "verdict": None, "line": "2 legs open.", "url": "http://x/s", "inr": -764.0}]}]}
     html = node('return ABoard.now(D, "all", (u) => u);', w)
     assert "−₹764" in html and "trade open" in html and 'href="http://x/s"' in html and "Price alert" not in html and "No price alert" not in html
+
+
+def test_a_long_log_is_read_from_its_end_and_then_only_what_is_new(tmp_path, monkeypatch):
+    p, read = tmp_path / "log.jsonl", []
+    line = lambda i: json.dumps({"at_ms": i, "n": i, "gates": ["x" * 400]}) + "\n"  # noqa: E731
+    p.write_text("".join(line(i) for i in range(1, 5001)), encoding="utf-8")
+    real = news._lines
+    monkeypatch.setattr(news, "_lines", lambda path, lo, hi, cut=False: read.append(hi - lo) or real(path, lo, hi, cut))
+    monkeypatch.setattr(news, "BLOCK", 4096)
+    assert [r["n"] for r in news._tail(p, 4951)] == list(range(4951, 5001)) and sum(read) < p.stat().st_size / 10
+    read.clear()
+    assert len(news._tail(p, 4990)) == 11 and read == [], "nothing new: the file is not opened"
+    with p.open("a", encoding="utf-8") as f:
+        f.write(line(5001) + line(5002)[:50])
+    assert [r["n"] for r in news._tail(p, 4999)] == [4999, 5000, 5001]
+    with p.open("a", encoding="utf-8") as f:
+        f.write(line(5002)[50:])
+    got = news._tail(p, 5001)
+    assert [r["n"] for r in got] == [5001, 5002] and "gates" not in got[0]
+    assert len(news._tail(p, 1)) == 5002  # an older question reads further back
+
+
+def test_today_asks_the_viewers_while_it_reads_its_own_files(monkeypatch):
+    import time
+
+    from bots.tradegenome_sentinel.home import server
+    monkeypatch.setattr(server, "viewers_read", lambda: time.sleep(0.3) or ("a", "l"))
+    t = time.perf_counter()
+    assert server._with_viewers(lambda: time.sleep(0.3) or "mine") == ("a", "l", "mine")
+    assert time.perf_counter() - t < 0.5

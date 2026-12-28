@@ -71,4 +71,6 @@ Older strategies and builder rules alike. One row per trade, its steps under it;
 | a strategy that can't be worked out for 5 minutes, and that it runs again | `trouble_rows`, list only, no Telegram |
 | dry run and real orders | `order_steps`, read from `legs/` (builder rules) and `auto/` (crypto setups) as steps of the trade's own card |
 
+The order logs are read from their end, then only what is new (`_tail`), so they can grow for years.
+
 Watching and Live results take the builder rules and RSI 52/32 from the coach's list (`coach/trades.py`), MCX included. A new strategy needs nothing extra if it fires with `card=`.

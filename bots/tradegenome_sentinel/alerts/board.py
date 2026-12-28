@@ -156,7 +156,9 @@ def history(days: int = 7, now: datetime | None = None, root=store.ROOT, droot=d
     numbers = _numbers() if root == store.ROOT else {}
     now = now or datetime.now(UTC)
     since = int((now - timedelta(days=days)).timestamp() * 1000)
-    found = decisions._results(root)
+    markets = {**store.MARKETS, **store.rule_markets()}
+    sent = {k: store.fired(m, root) for k, m in markets.items()}
+    found = decisions._results(root, sent)
     chosen: dict[tuple, dict] = {}
     for d in decisions.load(droot):
         c = chosen.setdefault((d["market"], d["engine"], str(d["key"])), {"action": None, "notes": []})
@@ -165,8 +167,8 @@ def history(days: int = 7, now: datetime | None = None, root=store.ROOT, droot=d
         if d.get("text"):
             c["notes"].append(d["text"])
     out = []
-    for key, m in {**store.MARKETS, **store.rule_markets()}.items():
-        for r in store.fired(m, root):
+    for key, m in markets.items():
+        for r in sent[key]:
             at = _ms(r)
             if at < since:
                 continue

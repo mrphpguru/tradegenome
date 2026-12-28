@@ -415,8 +415,9 @@ def viewers_read() -> tuple[dict, dict]:
                 return item[0], {"error": type(e).__name__}
         return one
     with ThreadPoolExecutor(max_workers=len(markets) * 2) as ex:
-        answers = dict(ex.map(get("/api/coach"), markets))
-        levels = {k: (v.get("levels") or []) for k, v in ex.map(get("/api/alerts/levels"), markets)}
+        coach, near = ex.map(get("/api/coach"), markets), ex.map(get("/api/alerts/levels"), markets)  # both asked before either is waited for
+        answers = dict(coach)
+        levels = {k: (v.get("levels") or []) for k, v in near}
     with _BOARD_LOCK:
         _VIEWERS.update(at=time.time(), data=(answers, levels))
     return answers, levels
@@ -499,14 +500,23 @@ def coach_trades(live: list[dict], now_ms: int) -> list[dict]:
     return out
 
 
+def _with_viewers(work):
+    """(answers, levels, work()): the viewers are asked while this server reads its own files, never one after the other."""
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=1) as ex:
+        asked = ex.submit(viewers_read)
+        mine = work()
+        return (*asked.result(), mine)
+
+
 def today_view() -> dict:
     """Today, the start page (home/today.py, doc 83)."""
     from bots.tradegenome_sentinel.alerts import board
     from bots.tradegenome_sentinel.coach import rules as cr
     from bots.tradegenome_sentinel.home import today
-    answers, _ = viewers_read()
     live, now_ms = STATE.payload().get("markets") or [], int(time.time() * 1000)
-    return {**today.compose(answers, live, board.history(2), cr.live_engines(), coach_trades(live, now_ms), now_ms), "now_ms": now_ms,
+    answers, _, (trades, history) = _with_viewers(lambda: (coach_trades(live, now_ms), board.history(2)))
+    return {**today.compose(answers, live, history, cr.live_engines(), trades, now_ms), "now_ms": now_ms,
             "system": STATE.payload().get("system")}
 
 
@@ -517,10 +527,10 @@ def alerts_board(days: int = 7) -> dict:
     with _BOARD_LOCK:
         if _BOARD["data"] is not None and _BOARD["days"] == days and time.time() - _BOARD["at"] < 15:
             return _BOARD["data"]
-    answers, levels = viewers_read()
     from bots.tradegenome_sentinel.push import webpush
-    trades = coach_trades(STATE.payload().get("markets") or [], int(time.time() * 1000))
-    data = {"watching": board.watching(answers, levels, trades=trades), "history": board.history(days), "days": days,
+    now_ms = int(time.time() * 1000)
+    answers, levels, (trades, history) = _with_viewers(lambda: (coach_trades(STATE.payload().get("markets") or [], now_ms), board.history(days)))
+    data = {"watching": board.watching(answers, levels, trades=trades), "history": history, "days": days,
             "forms": board.settings_forms(answers), "push_key": webpush.public_key(),
             "categories": board.CATEGORIES, "default_off": list(board.DEFAULT_OFF), "results": board.results(trades=trades),
             "channels": board.channels(), "now_ms": int(time.time() * 1000)}
