@@ -1777,3 +1777,4 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   Checked the same day: the NIFTY straddle version 5 paper trade equals the rule run as a test on the same prices, leg by leg (one trade, three legs).
 - 2026-12-28 14:40 IST (live trading thread) Live on the T40 since 14:26 IST (93e9d1ea): the leg trader's overnight fixes, the price check for every leg, and clock starts without the 2 minutes' delay. Docs 115 §0 and task.md say so.
   - [ ] Tue 29 Dec 10:00 IST, natural gas version 5: how many seconds late does the leg trader see it (`late_s` in the trade's record)?
+- [x] 2026-12-28 14:45 IST (T40 thread) Crude search 7 (draft 81, version id 80) done 14:42 IST, 226 tests: winner test 166 (leg target 50→80%, out before expiry 3→1 day, loss limit none→₹4,000, profit ₹1,000→₹1,300) avg +8,781 / fall 1,962 vs base +2,125 / 4,460; exam 27 Oct–24 Dec +3,748 vs +3,126, passed. Owner saves it or not (Save as version). RECENT_WORK §2 updated.
