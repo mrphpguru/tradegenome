@@ -132,3 +132,13 @@ Steps on the T40: before 09:00 put `KOTAK_ORDERS_ENABLED=true` in `sidecar/.env`
 **The same test for Fyers** (owner, 27 Dec 2026 16:22 IST: "make ready for fyers too"): `--broker fyers`, same order, cap and rules, its own record file, so
 one order per broker. Ready, not run. First: his new Trading app's ID and secret in the app `.env` (§7), sidecar restarted, login and prices
 checked, then `FYERS_ORDERS_ENABLED=true` for the test only. **It needs its own yes with a day:** the yes above was for Kotak.
+
+**Steps for Fyers** (owner, 28 Dec 2026 09:34 IST: "Ok tomorow we will do fyers testing" = Tue 29 Dec):
+1. *Evening before, after 15:30 (nothing on NSE then needs Fyers):* he puts the Trading app's ID and secret in the app `.env` himself. Then: restart
+   `tradegenome-sidecar-fyers` → `php artisan fyers:connect` (forces a login with the new app) → `config:cache` → restart `tradegenome-fyers-ticks` (it keeps
+   the app ID from its start) → check: session connected, a NIFTY quote, "connected, subscribed" in the ticks log, the preview `--broker fyers`.
+2. *If the login fails* (a new app may want one approval in the browser): put the old app back the same evening and restart the same two:
+   `sed -i -E '/^FYERS_(API_ID|API_SECRET|REDIRECT_URL)=/d; s/^#old (FYERS_)/\1/' .env`. Never print those lines.
+3. *Test day:* 08:50 (after the 08:40 login) `FYERS_ORDERS_ENABLED=true` in the app `.env`, restart only the Fyers sidecar (its login stays) → 09:25 preview →
+   09:30 `--broker fyers --send <day>`, once → take the line out, restart the sidecar, check a quote. The live ticks run in their own job and do not stop.
+Done by 09:32, before the paper trades of 09:40 and 10:00. Both sidecars leave over IPv4 only: the registered address is the T40's IPv4.
