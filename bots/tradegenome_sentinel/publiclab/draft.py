@@ -413,7 +413,8 @@ not_fitting — never left out:
 Look again at the building blocks you were given: "only_if" checks (filters such as RSI, SMA, EMA, ADX, ATR, range size,
 price vs a level, candle colour, between two times), "days" (which weekdays), Mark Library items (sessions, earlier
 levels, opens, opening gaps, round numbers) and zone settings. Return ONE JSON object {{"ir": the whole corrected rule,
-"not_fitting": the sentences that still fit no block}}. Use a block only where it says what the video says; never add
+"not_fitting": the sentences that still fit no block, "marks": {{the path of each part you added or changed, such as
+"ways[0].all[1]" or "days": the video time "m:ss" that says it}}}}. Use a block only where it says what the video says; never add
 a rule the video did not give; change as little as possible."""
 
 
@@ -421,8 +422,11 @@ COVERED = """This rule (IR v1):
 {ir}
 These video rules were listed as not fitting the blocks:
 {nf}
-Return ONE JSON object {{"not_fitting": the sentences of that list the rule above still does NOT express}}. A sentence the
-rule now expresses (for example as a check in "ways") is left out of the list."""
+Return ONE JSON object {{"not_fitting": the sentences of that list the rule above still does NOT express, "marks": {{the path
+of each check in "ways" that says one of them, such as "ways[0].all[0]": that sentence's video time "m:ss"}}}}. A sentence the
+rule now expresses (for example as a check in "ways", even in other words: "sideways, not trending" = ADX below a level)
+is left out of the list. The video times of the sentences:
+{times}"""
 
 
 def self_check(body: dict, out: Path, api_key: str, model: str, checker=None, fixer=None, tester=None) -> list[str]:
@@ -464,9 +468,12 @@ def self_check(body: dict, out: Path, api_key: str, model: str, checker=None, fi
         # checks were added but the list did not shrink: ask which sentences the new rule still leaves out (29 Dec 2026)
         try:
             got2 = (fixer or (lambda t: ask_text_any(api_key, t, model)))(COVERED.format(ir=json.dumps(ir, ensure_ascii=False),
-                                                                                         nf=json.dumps(still, ensure_ascii=False)))
+                                                                                         nf=json.dumps(still, ensure_ascii=False),
+                                                                                         times="\n".join(dont) or "(none)"))
             if isinstance(got2, dict) and "not_fitting" in got2:
                 ans["not_fitting"] = _strings(got2.get("not_fitting"))
+                if isinstance(got2.get("marks"), dict):
+                    ans["marks"] = {**(ans.get("marks") if isinstance(ans.get("marks"), dict) else {}), **got2["marks"]}
         except RuntimeError:
             pass
     f = out / ".check.json"
@@ -489,6 +496,8 @@ def self_check(body: dict, out: Path, api_key: str, model: str, checker=None, fi
     if more_checks:
         notes.append("The self-check added the video's \"don't trade when\" rules as checks.")
     body["ir"], body["not_fitting"] = got.get("ir") or ir, nf
+    said = ans.get("marks") if isinstance(ans.get("marks"), dict) else {}
+    body["marks"] = {**(body.get("marks") or {}), **{str(k): str(v) for k, v in said.items() if re.fullmatch(r"\d{1,2}:\d{2}(:\d{2})?", str(v))}}
     return notes
 
 

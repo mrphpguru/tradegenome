@@ -431,6 +431,15 @@ Screen 6 (Check) opens with a "From the video" card: N parts read · N our choic
 lines and the "Can't do yet" lines (`not_fitting`). The self-check now also asks COVERED when it ADDED checks but the
 "not fitting" list came back whole, so a "don't trade when" sentence a new check says leaves the can't-do list.
 
+Second video, 84 (29 Dec 2026, owner "take another video … report screen by screen"): two global fixes. (1) A start
+step's own window is now said when its words do not say it (`IrRenderer::when`, rule sheet and story): "…, during London
+(…)"; a whole-day window says nothing. Before, a level / zone / candle start limited to London read as all day. (2) The
+self-check's FITS and COVERED answers give "marks" for the checks they add, so an added check carries its video time
+("Only if: ADX (trend strength) (2:27)"); COVERED gets the "don't trade" lines with their times and knows "sideways, not
+trending" = ADX below a level. Video 84 real read: Asian high / low bounce in London, Mon–Wed, ADX(1H) < 25, last swing
+stop, 2 R, 1 a day; 4 setups in 60 days (5 without the ADX check). Not read: the rejection / engulfing candle at the level
+(4:18) and the optional RSI / SMA 20 (5:20–6:22, factory variations); volume cannot be tested (no volume in our minutes).
+
 ## 8 · Measures
 
 Share of videos reaching a verdict with no human edit · minutes from link to verdict · fidelity score · paper vs

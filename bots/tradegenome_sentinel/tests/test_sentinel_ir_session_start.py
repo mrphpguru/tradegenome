@@ -123,7 +123,8 @@ def test_india_starts_after_its_opening_hour_or_on_its_break(market, ib, day, op
 ENDS = {"pre_tokyo": ("America/New_York", time(18), "Asia/Tokyo", time(9)), "asia": ("Asia/Tokyo", time(9), "Asia/Tokyo", time(18)),
         "london": ("Europe/London", time(8), "Europe/London", time(17)), "london_kz": ("Europe/London", time(7), "Europe/London", time(10)),
         "ny_kz": ("America/New_York", time(7), "America/New_York", time(10)), "ny_cash": ("America/New_York", time(9, 30), "America/New_York", time(16)),
-        "ldn_ny": ("America/New_York", time(8), "Europe/London", time(17))}
+        "ldn_ny": ("America/New_York", time(8), "Europe/London", time(17)),
+        "asia_range": ("Asia/Tokyo", time(9), "Europe/London", time(8))}
 
 
 def spans(first: date, days: int, session: str) -> list[tuple[int, int, int]]:

@@ -227,11 +227,13 @@ def test_the_self_check_fixes_a_rule_that_never_trades_and_uses_pieces_the_ai_le
     calls = []
     def fix(t):
         calls.append(t)
-        return {"ir": checked, "not_fitting": body3["not_fitting"]} if len(calls) == 1 else {"not_fitting": ["Avoid news days."]}
+        return ({"ir": checked, "not_fitting": body3["not_fitting"], "marks": {"ways[0].all[0]": "2:27", "x": "soon"}} if len(calls) == 1
+                else {"not_fitting": ["Avoid news days."]})
     notes3 = draft.self_check(body3, tmp_path, "k", "m", checker=lambda p: [{"ir": json.loads(open(p).read()), "errors": []}],
                               fixer=fix, tester=lambda ir: (9, 0))
     assert len(calls) == 2 and "still does NOT express" in calls[1] and body3["not_fitting"] == ["Avoid news days."]
     assert any("wide Asian range" in n for n in notes3)
+    assert body3["marks"] == {"ways[0].all[0]": "2:27"}  # the added check keeps its video time; a non-time is dropped
 
 
 def test_paper_loads_the_history_its_marks_need():

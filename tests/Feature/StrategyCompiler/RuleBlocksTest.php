@@ -387,6 +387,20 @@ class RuleBlocksTest extends TestCase
         }
     }
 
+    public function test_a_start_says_its_own_window_when_its_words_do_not(): void
+    {
+        // 29 Dec 2026, video 84: a level start in London read without London
+        $ir = self::londonPullback();
+        $ir['setup'] = [['id' => 'lvl', 'block' => 'level', 'window' => ['session' => 'london'],
+            'params' => ['tf' => '5m', 'what' => 'bounce', 'items' => ['session:asia'], 'confirm' => 'first']]];
+        $ir['direction_from'] = 'lvl';
+        $text = (new IrRenderer(new Vocabulary))->text($ir);
+        $this->assertMatchesRegularExpression('/Step 1: Level: .*Asian.*, during London/', $text);
+        $this->assertMatchesRegularExpression('/^Start when price touches a level.*Asian.*high and low, during London/', (new IrRenderer(new Vocabulary))->trigger($ir, true)['start']);
+        unset($ir['setup'][0]['window']);
+        $this->assertStringNotContainsString('during', (new IrRenderer(new Vocabulary))->text($ir));
+    }
+
     public function test_the_hash_ignores_key_order_but_not_values(): void
     {
         $h = new IrHasher;

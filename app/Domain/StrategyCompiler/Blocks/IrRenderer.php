@@ -131,7 +131,9 @@ final class IrRenderer
     public function trigger(array $ir, bool $plain = false): array
     {
         $this->lines($ir);  // sets the zone and the step names
-        $steps = array_map(fn ($st) => ($plain || in_array($st['block'], ['trend_line', 'structure', 'level', 'candle_shape', 'zone'], true) ? $this->plainStart($st) : $this->sessionStart($st))
+        $steps = array_map(fn ($st) => (($plain || in_array($st['block'], ['trend_line', 'structure', 'level', 'candle_shape', 'zone'], true))
+            && $this->sessionStart($st) === null && ($said = $this->plainStart($st)) !== null ? $said.$this->when('', $st)
+            : ($plain || in_array($st['block'], ['trend_line', 'structure', 'level', 'candle_shape', 'zone'], true) ? $this->plainStart($st) : $this->sessionStart($st)))
             ?? $this->lower($this->unlabelled($this->vocabulary->block($st['block'])['label'], $this->block($st, $st))), $ir['setup']);
         $one = $ir['setup'][0] ?? null;
         $atClock = count($ir['setup']) === 1 && $one['block'] === 'at_time' && isset($one['window']['from']) && (int) ($one['params']['after_min'] ?? 0) === 0;
@@ -570,10 +572,22 @@ final class IrRenderer
         if ($plain && isset($def['plain_words'])) {  // builder English (crypto, owner 23 Dec 2026): "15-minute", "the EMA 200"
             $tf = (string) ($params['tf'] ?? '');
 
-            return $this->fill(str_replace('{tf}', $this->vocabulary->all()['timeframe_words'][$tf] ?? $tf, $def['plain_words']), $def, $params, $step);
+            return $this->fill(str_replace('{tf}', $this->vocabulary->all()['timeframe_words'][$tf] ?? $tf, $def['plain_words']), $def, $params, $step).$this->when($def['plain_words'], $step);
         }
 
-        return $this->fill($def['words'], $def, $params, $step);
+        return $this->fill($def['words'], $def, $params, $step).$this->when($def['words'], $step);
+    }
+
+    /** A start step's own window when its words do not say it (29 Dec 2026, video 84: a level start "in London" read
+     *  without London): ", during London (…)" or ", between 08:00–09:00 …". */
+    private function when(string $words, ?array $step): string
+    {
+        $w = $step['window'] ?? null;
+        if ($w === null || str_contains($words, '{window}') || (($w['from'] ?? '') === '00:00' && in_array($w['to'] ?? '', ['23:59', '24:00'], true))) {
+            return '';  // no window, or one that is the whole day
+        }
+
+        return isset($step['window']['session']) ? ', during '.$this->window($step) : ', between '.$this->window($step);
     }
 
     private function fill(string $tpl, array $def, array $params, ?array $step): string
