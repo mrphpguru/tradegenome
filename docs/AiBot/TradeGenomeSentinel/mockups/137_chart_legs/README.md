@@ -1,6 +1,6 @@
 # 137 · Multi-leg trades in the Sentinel chart
 
-Clickable drawing on the real chart page: https://claude.ai/artifact/HzKJ2QVofKhZWTG1vokMN8 (private). **Waits for the owner's yes** (sent 29 Dec 2026, 14:27 IST). No product code before it.
+Clickable drawing on the real chart page: https://claude.ai/artifact/HzKJ2QVofKhZWTG1vokMN8 (private). **Approved 29 Dec 2026, 15:50 IST** (sent 14:27 IST); the dev1 account builds it, `docs/TODO.md` 116-1.
 
 **His words, 29 Dec 14:18 IST:** "All good but not sure abt the chart view of trade type option, hybrid , trade which last week months".
 

@@ -143,3 +143,4 @@ File format: frontmatter `name` (kebab slug) / `description` (one line) / `metad
 - [One Sentinel](one-sentinel.md) — RULE 28 Dec: a builder strategy on paper or live gets the same Strategies page, alerts and activity as the older ones; never a second screen; points 1 + 2 built, 3 under discussion
 - [Git updated after every deploy](feedback-git-updated-every-deploy.md) — owner 28 Dec: "Git must be updated never miss that"; every deploy ends with TODO line + RECENT_WORK live line + push, same turn
 - [Builder = workshop, Sentinel = the job](builder-workshop-sentinel-job.md) — RULE 29 Dec: research never disturbs Sentinel; from Start paper on Sentinel does everything; Stop = finished until he reopens it; doc 116
+- [Two Claude accounts, two jobs](two-accounts-split.md) — 29 Dec: mrphpguru = builder + the only one in ir_eval.py; dev1 = doc 116 item 1 (chart legs) in its own worktree

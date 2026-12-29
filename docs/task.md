@@ -7,7 +7,8 @@ read-only; fix what is short). **With the work, same commit:** the owning doc or
 gets its line in `docs/PROGRESS.md`. Older text, word for word: `docs/archive/task_until_2026-12-27.md`.
 
 ## Active now
-- **Builder = workshop, Sentinel = the job** (owner, 29 Dec): rule written, Sentinel doc 116. Its §5 (chart leg rows, Sentinel's own Story, Pause / Stop in Sentinel) waits for his yes on drawing 137 (sent 29 Dec); no code before it.
+- **Builder = workshop, Sentinel = the job** (owner, 29 Dec): rule written, Sentinel doc 116. Its §5 (chart leg rows, Sentinel's own Story, Pause / Stop in Sentinel) is split: drawing 137 is approved (29 Dec, 15:50 IST) and item 116-1 (the chart) is built by the dev1 account; 116-2 to 116-8 wait for his yes one by one.
+- **Two Claude accounts, two jobs** (owner, 29 Dec): mrphpguru = strategy builder and the only one that edits `strategies/ir_eval.py`; dev1 = doc 116, in its own git worktree. Rules: memory `two-accounts-split`.
 - **Waiting to go live** (29 Dec): what is on `main` but not on the T40, and what it needs, is listed in `RECENT_WORK.md` §1. It goes
   live before the chart work of doc 116 starts. (The 28 Dec afternoon deploy, natural gas version 5 on paper and the crude search are done.)
 - **NSE and MCX live trading, end to end** (owner, 27 Dec: "finish one by one … kotack api first then fyers and dhan later"). Docs

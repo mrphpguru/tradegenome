@@ -11,5 +11,5 @@ care every thing". Stop = "I do not want to work on strategy any more before any
 the builder for a running trade's Story.
 
 **How to apply:** ask "is this version on paper or live?" No = builder, yes = Sentinel. The full rule, what the code does today and what
-waits for his yes: Sentinel doc 116. No code from its §5 before he agrees. He also wants our own product view, not only a yes
+waits for his yes: Sentinel doc 116. Of its §5 only item 1 (drawing 137) is approved (29 Dec, dev1 builds it, [[two-accounts-split]]); no code from the rest before he agrees. He also wants our own product view, not only a yes
 (12:30 IST). See [[one-sentinel]], [[strategy-lifecycle]].

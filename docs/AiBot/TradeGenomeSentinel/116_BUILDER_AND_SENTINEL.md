@@ -83,11 +83,14 @@ Until the fixed step exists: **when you change `ir_eval` or a library it reads, 
 work copy before the deploy, test the option versions on paper again on days they already traded, and write both results in the TODO
 line. A different trade = do not deploy, ask him.**
 
-## 5 · Proposed, waits for his yes (no code before it)
+## 5 · Proposed: item 1 approved, items 2 to 8 wait for his yes (no code before it)
+
+**29 Dec 2026, 15:50 IST:** he approved drawing 137 and gave item 1 to the dev1 account. The builder stays with the mrphpguru account, the only one
+that edits `strategies/ir_eval.py`. How the two work side by side: memory `two-accounts-split`.
 
 On the to-do list since 29 Dec 15:24 IST (his words: "Include in to do with doc 116"): `docs/TODO.md`, lines 116-1 to 116-8, same order as here.
 
-1. Drawing 137: leg rows and Your money under the candles on the real chart page. Sent 29 Dec, waits for his yes: [mockup 137](mockups/137_chart_legs/README.md)
+1. Drawing 137: leg rows and Your money under the candles on the real chart page. Approved 29 Dec, being built by dev1: [mockup 137](mockups/137_chart_legs/README.md)
    (options only, hybrid, weeks and months). The split itself (§1 to 3) he agreed 29 Dec 14:18 IST ("All good").
 2. Sentinel makes and shows the Story of the trades it runs, inside the chart.
 3. Trading view: strikes on the candles, a switch between open trades.
