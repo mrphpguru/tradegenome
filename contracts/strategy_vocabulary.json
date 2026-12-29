@@ -2614,7 +2614,8 @@
             "engulfing",
             "rejection",
             "strong",
-            "inside_break"
+            "inside_break",
+             "turn"
           ],
           "default": "engulfing",
           "required": true,
@@ -2622,13 +2623,15 @@
             "engulfing": "an engulfing candle",
             "rejection": "a rejection candle",
             "strong": "a strong candle",
-            "inside_break": "a close past a big candle that held the ones after it"
+            "inside_break": "a close past a big candle that held the ones after it",
+             "turn": "a rejection or engulfing candle"
           },
           "labels": {
             "engulfing": "an engulfing candle",
             "rejection": "a rejection candle",
             "strong": "a strong candle",
-            "inside_break": "an inside candle's break"
+            "inside_break": "an inside candle's break",
+             "turn": "a rejection or engulfing candle"
           }
         },
         "side": {
@@ -2653,7 +2656,7 @@
         }
       },
       "outputs": [],
-      "note": "Only if: a Mark Library candle shape on the last closed candle. above = the shape for a buy, below = for a sell.",
+      "note": "Only if: a Mark Library candle shape on the last closed candle. above = the shape for a buy, below = for a sell. turn = a rejection or an engulfing candle, either one (29 Dec 2026).",
       "short": "last {tf} candle is {what} {side}"
     },
     "candle_colour": {

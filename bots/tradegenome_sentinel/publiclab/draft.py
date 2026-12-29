@@ -114,7 +114,9 @@ Use "structure_shift" only inside a named window after another step. When the vi
 hammer or long tail = "rejection"; a strong / momentum candle = "strong"; inside bar or mother candle, then a close past it =
 "inside_break"), the start is ONE "candle_shape" step: "what" = the shape, "where" = "anywhere", "level" (with "items", as for a
 level start) or "swing" (at the last high or low); a stop beyond the shape is "at": "swing". A shape that only confirms another
-start is the check "candle_side". When the video trades a support or resistance ZONE from several touches, equal highs / equal lows
+start (for example "at the level wait for a rejection candle or an engulfing candle") is the check "candle_side" in "ways" on
+the start's timeframe, "side": "with_direction", "what" = the shape, or "turn" when the video takes a rejection OR an engulfing
+candle; such a confirming candle is part of the rule, never left out. When the video trades a support or resistance ZONE from several touches, equal highs / equal lows
 (double top, liquidity above highs), a channel, an order block, a supply / demand zone or a Fibonacci pullback, the start is ONE "zone" step: "zone" =
 "sr_zone", "equal_hl", "channel", "order_block", "supply_demand" or "fib" (a Fibonacci pullback; "part" = "38_50", "50_62" or "62_79" of the last move, and the
 target "kind" may then be "move_end", "move_127" or "move_162"); "what" =
@@ -256,7 +258,7 @@ def to_draft(ans: dict, rid: int, url: str, model: str, now_ms: int) -> dict:
                     **({"creator": ans["creator"]} if ans.get("creator") else {}), **({"title": ans["title"]} if ans.get("title") else {})}
     choices = [c for c in ans.get("choices") or [] if isinstance(c, dict) and c.get("at") and c.get("question")
                and isinstance(c.get("options"), list) and len(c["options"]) >= 2]
-    marks = {str(k): str(v) for k, v in (ans.get("marks") or {}).items()} if isinstance(ans.get("marks"), dict) else {}
+    marks = {str(k): _clock(v) for k, v in (ans.get("marks") or {}).items()} if isinstance(ans.get("marks"), dict) else {}
     return {"draft_version": 1, "request_id": rid, "url": url, "model": model,
             "made_ist": datetime.fromtimestamp(now_ms / 1000, IST).isoformat(), "summary": str(ans.get("summary") or "")[:600],
             "ir": ir, "choices": choices[:20], "marks": marks, "not_fitting": _strings(ans.get("not_fitting"))[:20],
@@ -410,8 +412,11 @@ What the video says about when NOT to trade (or only when to trade); each must n
 day brake in "max_trades_per_day" / "day_limits" / "days", or the start's window) or, when no block can say it, in
 not_fitting — never left out:
 {dont}
+What the video says about the candle that confirms the entry; when the rule has no candle check yet, each must now be in it
+(the check "candle_side" on the start's timeframe, or the start itself when the candle IS the start) or in not_fitting:
+{confirm}
 Look again at the building blocks you were given: "only_if" checks (filters such as RSI, SMA, EMA, ADX, ATR, range size,
-price vs a level, candle colour, between two times), "days" (which weekdays), Mark Library items (sessions, earlier
+price vs a level, candle colour, the start candle's shape: rejection / engulfing / either = "turn", between two times), "days" (which weekdays), Mark Library items (sessions, earlier
 levels, opens, opening gaps, round numbers) and zone settings. Return ONE JSON object {{"ir": the whole corrected rule,
 "not_fitting": the sentences that still fit no block, "marks": {{the path of each part you added or changed, such as
 "ways[0].all[1]" or "days": the video time "m:ss" that says it}}}}. Use a block only where it says what the video says; never add
@@ -427,6 +432,12 @@ of each check in "ways" that says one of them, such as "ways[0].all[0]": that se
 rule now expresses (for example as a check in "ways", even in other words: "sideways, not trending" = ADX below a level)
 is left out of the list. The video times of the sentences:
 {times}"""
+
+
+def _clock(v) -> str:
+    """A video time as YouTube writes it: "01:04" -> "1:04", "00:05" -> "0:05"."""
+    v = str(v)
+    return re.sub(r"^0(\d:)", r"\1", v) if re.fullmatch(r"\d{2}:\d{2}", v) else v
 
 
 def self_check(body: dict, out: Path, api_key: str, model: str, checker=None, fixer=None, tester=None) -> list[str]:
@@ -449,12 +460,18 @@ def self_check(body: dict, out: Path, api_key: str, model: str, checker=None, fi
             if re.search(r"\b(do not|don't|dont|avoid|skip|never|only trade|stay out|no trade)\b", str(t.get("text") or ""), re.I)]
     if dont:
         why.append("The video gives rules on when not to trade (below); check each is in the rule.")
+    has_candle = re.search(r'"block": "(candle_side|candle_colour|candle_shape|candle)"', json.dumps(body["ir"])) is not None
+    confirm = [] if has_candle else [f"{t.get('at', '')} {t['text']}" for t in body.get("transcript") or []
+                                     if re.search(r"\b(rejection|engulfing|pin ?bar|hammer|shooting star|confirmation candle|reversal candle)\b", str(t.get("text") or ""), re.I)]
+    if confirm:
+        why.append("The video names a candle that confirms the entry (below) and the rule has no candle check.")
     if not why:
         return []
     try:
         ans = (fixer or (lambda t: ask_text_any(api_key, t, model)))(FITS.format(why=" ".join(why), ir=json.dumps(body["ir"], ensure_ascii=False),
                                                                                not_fitting=json.dumps(body.get("not_fitting") or [], ensure_ascii=False),
-                                                                               dont="\n".join(dont) or "(none)"))
+                                                                               dont="\n".join(dont) or "(none)",
+                                                                               confirm="\n".join(confirm) or "(none)"))
     except RuntimeError:
         return []
     ir = (ans.get("ir") if isinstance(ans.get("ir"), dict) else ans if ans.get("setup") else None) if isinstance(ans, dict) else None  # the AI may send the rule alone
@@ -497,7 +514,7 @@ def self_check(body: dict, out: Path, api_key: str, model: str, checker=None, fi
         notes.append("The self-check added the video's \"don't trade when\" rules as checks.")
     body["ir"], body["not_fitting"] = got.get("ir") or ir, nf
     said = ans.get("marks") if isinstance(ans.get("marks"), dict) else {}
-    body["marks"] = {**(body.get("marks") or {}), **{str(k): str(v) for k, v in said.items() if re.fullmatch(r"\d{1,2}:\d{2}(:\d{2})?", str(v))}}
+    body["marks"] = {**(body.get("marks") or {}), **{str(k): _clock(v) for k, v in said.items() if re.fullmatch(r"\d{1,2}:\d{2}(:\d{2})?", str(v))}}
     return notes
 
 

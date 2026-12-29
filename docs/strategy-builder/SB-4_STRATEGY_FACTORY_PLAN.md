@@ -440,6 +440,15 @@ trending" = ADX below a level. Video 84 real read: Asian high / low bounce in Lo
 stop, 2 R, 1 a day; 4 setups in 60 days (5 without the ADX check). Not read: the rejection / engulfing candle at the level
 (4:18) and the optional RSI / SMA 20 (5:20–6:22, factory variations); volume cannot be tested (no volume in our minutes).
 
+Confirm candle at a level (29 Dec 2026, coordinator go-ahead for the test copy): the "Last candle's shape" check
+(`candle_side`) has a new choice "turn" = a rejection OR an engulfing candle, either one (`ir_eval._side_events`, the Mark
+Library's shapes; story "a rejection or engulfing candle"). The read prompt says a candle that only confirms the start is
+`candle_side` on the start's timeframe, with_direction, never left out; the self-check lists transcript lines naming a
+confirming candle (rejection, engulfing, pin bar, hammer, shooting star, reversal / confirmation candle) when the rule has
+no candle check yet. Video times are written as YouTube does ("1:04", not "01:04"). Video 84 re-read: Level bounce of the
+Asian high / low in London + range size + "a rejection or engulfing candle on the trade's side"; 2 setups in 60 days.
+Gemini's video times for added checks are not always right (5:49 / 6:05 for lines said at 2:28 / 1:31).
+
 ## 8 · Measures
 
 Share of videos reaching a verdict with no human edit · minutes from link to verdict · fidelity score · paper vs

@@ -43,7 +43,7 @@ def test_the_starting_settings_are_the_library_s():
     st = marks.entry("candle_shape")["settings"]
     b = json.loads((REPO / "contracts" / "strategy_vocabulary.json").read_text(encoding="utf-8"))["blocks"]
     p = b["candle_shape"]["params"]
-    assert p["swing"]["default"] == st["swing"] and p["what"]["values"] == b["candle_side"]["params"]["what"]["values"] == SHAPES and p["where"]["values"] == WHERE
+    assert p["swing"]["default"] == st["swing"] and p["what"]["values"] == SHAPES and b["candle_side"]["params"]["what"]["values"] == [*SHAPES, "turn"] and p["where"]["values"] == WHERE
     assert set(SHAPES) == {*candles.EVENTS, "inside_break"}
     assert ir_eval.coverage(rule()) == [] and (15, 14) in ir_eval.atr_uses(rule(where="level"))
 
@@ -99,6 +99,10 @@ def test_the_check_reads_the_last_closed_candle(gold, library):  # noqa: F811
             assert seen[sd] == {t for t in at_ten if (t, sg) in library[1][what]}
         some += len(seen["above"] | seen["below"])
     assert some
+    # "turn" (29 Dec 2026, video 84 "a rejection candle or engulfing"): either shape on the trade's side
+    ways = [{"side": "any", "all": [{"block": "candle_side", "params": {"tf": "15m", "what": "turn", "side": "below"}}]}]
+    got = {x["conf_ms"] for x in trades(gold, rule(setup=start, direction_from=None, side="short", ways=ways))}
+    assert got == {t for t in at_ten if (t, -1) in library[1]["rejection"] or (t, -1) in library[1]["engulfing"]} and got
 
 
 @pytest.mark.parametrize("what", SHAPES)

@@ -234,6 +234,16 @@ def test_the_self_check_fixes_a_rule_that_never_trades_and_uses_pieces_the_ai_le
     assert len(calls) == 2 and "still does NOT express" in calls[1] and body3["not_fitting"] == ["Avoid news days."]
     assert any("wide Asian range" in n for n in notes3)
     assert body3["marks"] == {"ways[0].all[0]": "2:27"}  # the added check keeps its video time; a non-time is dropped
+    # a candle that confirms the entry, in a rule with no candle check, is asked about too
+    body4 = {"ir": {"market": "xau", "setup": [{"id": "b", "block": "level"}]}, "not_fitting": [],
+             "transcript": [{"at": "4:18", "text": "In London look for a rejection candle or bullish engulfing at the level."}]}
+    asked4 = []
+    draft.self_check(body4, tmp_path, "k", "m", checker=lambda p: [{"errors": ["x"]}], fixer=lambda t: asked4.append(t) or {}, tester=lambda ir: (5, 0))
+    assert len(asked4) == 1 and "4:18 In London look for a rejection candle" in asked4[0]
+    body4["ir"]["ways"] = [{"side": "any", "all": [{"block": "candle_side", "params": {"what": "turn"}}]}]
+    asked4.clear()
+    draft.self_check(body4, tmp_path, "k", "m", checker=lambda p: [{"errors": ["x"]}], fixer=lambda t: asked4.append(t) or {}, tester=lambda ir: (5, 0))
+    assert asked4 == []  # the rule already has a candle check: nothing to ask
 
 
 def test_paper_loads_the_history_its_marks_need():

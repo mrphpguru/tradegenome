@@ -1435,10 +1435,25 @@ def b_candle_shape(D: Day, s: dict) -> bool:
                                                           **({"level_name": e["at"]["name"]} if e.get("at") else {})})
 
 
+TURN_SHAPES = ("rejection", "engulfing")  # candle_side what "turn": either shape (29 Dec 2026, video 84 "a rejection candle or engulfing")
+
+
+def _side_events(D: Day, tf: int, what: str) -> tuple[list, dict]:
+    """The shape events of a candle_side check; "turn" = a rejection or an engulfing candle, whichever came."""
+    if what != "turn":
+        return _shape_events(D, tf, what)
+    rows, merged = None, {}
+    for w in TURN_SHAPES:
+        rows, ev = _shape_events(D, tf, w)
+        for t, es in ev.items():
+            merged.setdefault(t, []).extend(es)
+    return rows, merged
+
+
 def c_candle_side(D: Day, p: dict) -> bool:
     """The last closed candle finished this shape (CD-3), for a buy (above) or a sell (below)."""
     tf = TF_MIN[p.get("tf", "15m")]
-    rows, events = _shape_events(D, tf, p.get("what", "engulfing"))
+    rows, events = _side_events(D, tf, p.get("what", "engulfing"))
     j = _closed_row(rows, None, D.t, tf)
     return j is not None and any(e["side"] == _want(p["side"], D.dir) for e in events.get(rows[j][0], ()))
 
@@ -2554,10 +2569,10 @@ def _ind_words(D: Day, b: dict, at: int) -> str | None:
         o = D.out.get(b.get("id")) or {}
         return None if "level_event" not in o else f"close {_n(o['candle'][3])} {_rel(o['candle'][3], o['line'])} the level {_n(o['line'])}"
     if blk == "candle_side":
-        r = _at(D, _shape_events(D, tf, p["what"])[0], at, tf)
+        r = _at(D, _side_events(D, tf, p["what"])[0], at, tf)
         side = _want(p["side"], D.dir)
         return None if not r else f"the last {_tf_words(tf)} candle is " + {"engulfing": "an engulfing candle", "rejection": "a rejection candle", "strong": "a strong candle",
-                                                                        "inside_break": "a close past the big candle"}[p["what"]] + f" {'up' if side == 1 else 'down'}, close {_n(r[1][3])}"
+                                                                        "inside_break": "a close past the big candle", "turn": "a rejection or engulfing candle"}[p["what"]] + f" {'up' if side == 1 else 'down'}, close {_n(r[1][3])}"
     if blk in LIB_CHECKS:
         r = _at(D, _lib_day(D, blk, p, tf), at, tf)
         if not r or r[2] is None:
