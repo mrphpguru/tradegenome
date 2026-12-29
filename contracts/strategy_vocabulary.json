@@ -2926,40 +2926,106 @@
       "note": "Only if: a range is not too small and not too wide (videos: 'skip a messy tiny Asian range or a huge one after a big move'); its height over the ATR of its own end (Mark Library range-size-1). Measure a session's range against the DAILY ATR (tf 1d): a normal Asian range is about 0.3–0.8 of it, so 0.2–1.0 keeps the normal days; a 5-minute ATR makes every session look huge."
     },
     "bias_side": {
-      "role": "only_if",
-      "one_side": {
-        "side": "side"
+     "role": "only_if",
+     "one_side": {
+      "side": "side"
+     },
+     "kind": "filter",
+     "label": "Bias (Sentinel)",
+     "needs_window": false,
+     "plain_words": "Sentinel's bias ({frames}, {agree}) is {mode} {side}",
+     "words": "Sentinel's bias ({frames}, {agree}) is {mode} {side} when the trade starts",
+     "short": "bias of {frames} ({agree}) is {mode} {side}",
+     "params": {
+      "mode": {
+       "type": "enum",
+       "values": [
+        "with",
+        "not_against"
+       ],
+       "default": "with",
+       "required": false,
+       "words": {
+        "with": "on",
+        "not_against": "not against"
+       },
+       "labels": {
+        "with": "on the trade's side",
+        "not_against": "not against the trade"
+       }
       },
-      "kind": "filter",
-      "label": "Bias (Sentinel)",
-      "needs_window": false,
-      "plain_words": "Sentinel's bias says {side}",
-      "words": "Sentinel's bias (4H, 1H, 30M and 15M trend labels, more than half agreeing) says {side} when the trade starts",
-      "short": "bias says {side}",
-      "params": {
-        "side": {
-          "type": "enum",
-          "values": [
-            "with_direction",
-            "long",
-            "short"
-          ],
-          "default": "with_direction",
-          "required": true,
-          "words": {
-            "with_direction": "the trade's way",
-            "long": "buy",
-            "short": "sell"
-          },
-          "labels": {
-            "with_direction": "the trade's way",
-            "long": "buy",
-            "short": "sell"
-          }
-        }
+      "side": {
+       "type": "enum",
+       "values": [
+        "with_direction",
+        "long",
+        "short"
+       ],
+       "default": "with_direction",
+       "required": true,
+       "words": {
+        "with_direction": "the trade's way",
+        "long": "buy",
+        "short": "sell"
+       },
+       "labels": {
+        "with_direction": "the trade's way",
+        "long": "buy",
+        "short": "sell"
+       }
       },
-      "outputs": [],
-      "note": "Only if: the bias engine's own decision (bias-0.1, the chart's top strip and the cards) from the labels known at the start; WAIT (no clear majority) means no trade. Mark Library bias, owner 28 Dec 2026."
+      "frames": {
+       "type": "enum",
+       "values": [
+        "usual",
+        "above",
+        "1d",
+        "4h",
+        "4h_1d",
+        "1h_4h",
+        "1h"
+       ],
+       "default": "usual",
+       "required": false,
+       "words": {
+        "usual": "4H, 1H, 30M and 15M",
+        "above": "the timeframes above the chart",
+        "1d": "Daily",
+        "4h": "4H",
+        "4h_1d": "4H and Daily",
+        "1h_4h": "1H and 4H",
+        "1h": "1H"
+       },
+       "labels": {
+        "usual": "Sentinel's usual four (4H, 1H, 30M, 15M)",
+        "above": "the timeframes above my chart",
+        "1d": "Daily only",
+        "4h": "4H only",
+        "4h_1d": "4H and Daily",
+        "1h_4h": "1H and 4H",
+        "1h": "1H only"
+       }
+      },
+      "agree": {
+       "type": "enum",
+       "values": [
+        "majority",
+        "all"
+       ],
+       "default": "majority",
+       "required": false,
+       "words": {
+        "majority": "more than half agreeing",
+        "all": "all agreeing"
+       },
+       "labels": {
+        "majority": "more than half",
+        "all": "all of them"
+       }
+      }
+     },
+     "outputs": [],
+     "note": "Only if: the bias engine's own decision (bias-0.1, the chart's top strip and the cards) from the labels known at the start; WAIT (no clear majority) means no trade. Mark Library bias, owner 28 Dec 2026. bias-tfs-1 (owner 29 Dec 2026: 'let's video decide or need person'): frames usual = Sentinel's own bias exactly; above = the stored timeframes above the rule's chart (config/marks.json › bias.settings.above_chart: 5M → 4H, 1H, 30M; 1H → Daily, 4H); a named set (1d = a video's 'Daily bias', 4h, 4h_1d, 1h_4h, 1h); agree majority | all (one timeframe = its own label); mode not_against = WAIT is fine too, only the opposite bias stops the trade."
     }
   },
   "kinds_note": "window: reads its whole window and is decided when the window ends. event: fires on the first candle inside its window (or within_bars) that meets it; that candle is its 'candle' output.",

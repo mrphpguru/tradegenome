@@ -140,7 +140,10 @@ skip / avoid / only trade if" sentence goes where the builder holds it, never in
 brake (at most N trades, stop after N losses, stop after N wins = "max_wins": "once the target is hit, no more trades
 today" is max_wins 1, which weekdays) in "max_trades_per_day", "day_limits" or "days"; a market
 condition in "ways" as a check: the higher-timeframe bias / "trade with the overall trend" = "bias_side" (Sentinel's own
-bias, side "with_direction"), a range too wide or too small = "range_size" (min_atr / max_atr), a sideways or a
+bias, side "with_direction"; "mode": "with" for "only in the trend's direction", "not_against" for "don't trade against the
+trend / don't fight the higher timeframe" and when unclear; "frames" = the timeframe the video names: "1d" Daily, "4h",
+"4h_1d", "1h_4h", "1h", "above" when it only says "higher timeframe", "usual" when it names none; "agree" "all" only when
+it says every timeframe must agree), a range too wide or too small = "range_size" (min_atr / max_atr), a sideways or a
 strongly trending market = "adx_level" (below / above), the trend's side = "structure_side", a quiet or busy market =
 "atr_level", only some hours = the start's window (a session's first hours: {{"session": id, "minutes": n}}). Give each its
 video time in "marks" (e.g. "ways[0].all[1]": "4:53").

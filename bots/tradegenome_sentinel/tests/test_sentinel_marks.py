@@ -437,3 +437,39 @@ def test_room_to_the_next_level_before_the_target():
     assert ir_eval.past_ir(r, f, since_ms=t0 - 3_600_000)["setups"] == []
     assert marks.valid("liq:4h", "xau") and marks.valid("liq:all", "ng") and not marks.valid("liq:all", "mcx_gold") and marks.lookback_days(r) == 0
     assert marks.lookback_days({"ways": [{"all": [{"params": {"items": ["liq:1h"]}}]}]}) == 30
+
+
+def test_the_bias_check_chooses_its_timeframes_and_can_be_not_against():
+    """bias-tfs-1 (owner 29 Dec 2026: "let's video decide or need person"): the voting timeframes come from the rule (Sentinel's
+    usual four, the ones above the chart, or a named set such as a video's "Daily bias"); not_against lets WAIT through and
+    stops only the opposite bias. The usual four with a majority stay Sentinel's own bias exactly."""
+    from bots.tradegenome_sentinel.marks import bias
+    f, t0 = {}, ms(2026, 1, 13, 19)
+    for k in range(240):
+        f[t0 + k * MIN] = (3712.0, 3713.0, 3711.0, 3712.0)
+    f[t0 + 30 * MIN] = (3745.0, 3751.0, 3744.0, 3746.0)  # the sweep of 3750 → sell
+    rule = _sweep_rule(["round:50"])
+    rule["target"] = {"block": "target", "params": {"kind": "r", "r": 2}}
+    # today's gold at 15:02 IST: 4H down, Daily flat, 1H / 30M / 15M up → Sentinel's bias long
+    labels = {"1D": "ranging", "4H": "trending_down", "1H": "trending_up", "30M": "trending_up", "15M": "trending_up", "5M": "ranging"}
+
+    def run(**p):
+        r = {**rule, "ways": [{"side": "any", "all": [{"block": "bias_side", "params": {"side": "with_direction", **p}}]}]}
+        return [x["side"] for x in ir_eval.past_ir(r, f, since_ms=t0 - 3_600_000)["setups"]]
+    try:
+        bias._CACHE.clear()
+        bias.LOAD = lambda mk: {tf: [(t0 - 3_600_000, lab, "normal", t0 - 3_600_000)] for tf, lab in labels.items()}
+        assert bias.frames("usual") == ("4H", "1H", "30M", "15M") and bias.frames("above", "5m") == ("4H", "1H", "30M")
+        assert bias.frames("above", "1h") == ("1D", "4H") and bias.frames("4h_1d") == ("1D", "4H") and bias.frames("1d") == ("1D",)
+        assert bias.decide_at("xau", t0, bias.frames("usual"))["bias"] == bias.bias_at("xau", t0) == "long"
+        assert run() == [] and run(mode="not_against") == []  # the sell is against Sentinel's long bias either way
+        assert run(frames="4h") == ["short"]  # the 4H alone says down: with a sell
+        assert run(frames="1d") == [] and run(frames="1d", mode="not_against") == ["short"]  # Daily flat = WAIT: only not_against
+        assert run(frames="above") == []  # 5M chart... this rule's chart is 1M: 4H down, 1H + 30M up → long
+        assert run(frames="4h_1d", agree="all") == [] and run(frames="4h_1d", agree="all", mode="not_against") == ["short"]
+        r = {**rule, "ways": [{"side": "any", "all": [{"block": "bias_side", "params": {"side": "with_direction", "frames": "4h"}}]}]}
+        st = ir_eval.story(r, f, ir_eval.past_ir(r, f, since_ms=t0 - 3_600_000)["setups"][0]["conf_ms"])
+        assert "bias short (4H down), with a sell" in json.dumps(st, ensure_ascii=False)
+    finally:
+        bias.LOAD = None
+        bias._CACHE.clear()

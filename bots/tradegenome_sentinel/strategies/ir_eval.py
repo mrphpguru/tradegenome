@@ -1655,11 +1655,30 @@ def c_range_size(D: Day, p: dict) -> bool:
 
 def c_bias_side(D: Day, p: dict) -> bool:
     """Only if Sentinel's bias (bias-0.1: 4H + 1H + 30M + 15M majority of the regime labels, as the chart and the cards) says
-    the trade's way at the start, from the labels known by then (Mark Library bias; owner 28 Dec 2026). WAIT = no trade."""
-    from bots.tradegenome_sentinel.marks import bias
-    b = bias.bias_at(market_of(D.ir), D.t)
+    the trade's way at the start, from the labels known by then (Mark Library bias; owner 28 Dec 2026). WAIT = no trade.
+    bias-tfs-1 (owner 29 Dec 2026): `frames` usual (Sentinel's four) | above (the timeframes above the rule's chart) | a named
+    set (1d, 4h, 4h_1d, 1h_4h, 1h: a video's "Daily bias"), `agree` majority | all, `mode` with (the bias must say the trade's way) |
+    not_against (WAIT is fine too; only the opposite bias stops the trade)."""
+    b = bias_read(D, p)
     want = {"long": "long", "short": "short"}.get(p.get("side")) or {1: "long", -1: "short"}.get(D.dir)
-    return b is not None and b == want
+    if b is None:
+        return False
+    return b != {"long": "short", "short": "long"}.get(want) if p.get("mode") == "not_against" else b == want
+
+
+def bias_frames(D: Day, p: dict) -> tuple:
+    from bots.tradegenome_sentinel.marks import bias
+    return bias.frames(p.get("frames", "usual"), D.ir.get("tf"))
+
+
+def bias_read(D: Day, p: dict, at: int | None = None) -> str | None:
+    """long | short | WAIT at the start (or `at`) over the check's timeframes; None = no stored labels."""
+    from bots.tradegenome_sentinel.marks import bias
+    t = D.t if at is None else at
+    if p.get("frames", "usual") == "usual" and p.get("agree", "majority") == "majority":
+        return bias.bias_at(market_of(D.ir), t)  # Sentinel's own bias, exactly as the chart and the cards
+    got = bias.decide_at(market_of(D.ir), t, bias_frames(D, p), p.get("agree", "majority"))
+    return None if got is None else got["bias"]
 
 
 ONLY_IF = {"price_vs_ema": c_price_vs_ema, "ema_pair": c_ema_pair, "price_between_emas": c_price_between_emas, "rsi_level": c_rsi_level, "rsi_band": c_rsi_band, "expiry_day": c_expiry_day,
@@ -2699,6 +2718,16 @@ def _ind_words(D: Day, b: dict, at: int) -> str | None:
     if blk == "level":
         o = D.out.get(b.get("id")) or {}
         return None if "level_event" not in o else f"close {_n(o['candle'][3])} {_rel(o['candle'][3], o['line'])} the level {_n(o['line'])}"
+    if blk == "bias_side":  # bias-tfs-1: the bias and each voting timeframe's label at the start
+        from bots.tradegenome_sentinel.marks import bias
+        got = bias.decide_at(market_of(D.ir), at, bias_frames(D, p), p.get("agree", "majority"))
+        if got is None:
+            return None
+        b = bias_read(D, p, at)
+        word = {"trending_up": "up", "trending_down": "down", "transition_up": "turning up", "transition_down": "turning down", "ranging": "sideways"}
+        tfs = ", ".join(f"{tf} {word.get(lab, lab or 'no label')}" for tf, lab in got["labels"].items())
+        how = "not against" if p.get("mode") == "not_against" else "with"
+        return f"bias {b} ({tfs}), {how} a {'buy' if D.dir == 1 else 'sell'}"
     if blk == "room_to_level":
         r = D.room
         if not r:

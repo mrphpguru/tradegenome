@@ -31,3 +31,6 @@ DEFAULT), only-if block `bias_side` (with the trade / buy / sell; WAIT = no trad
 `bias_record.sync` now also fills runs OLDER than the first stored one from the chart's rows (30M was stored only from
 late Oct for silver / crude / natgas, from late Nov for NIFTY): after the next viewer restart every market has the whole
 history. Real check 28 Dec: gold's bias is WAIT about 75 % of the time (no strict majority of 4H / 1H / 30M / 15M).
+
+
+29 Dec 2026 (bias-tfs-1): builder rules may choose which stored timeframes vote (usual four / above the chart / a named set such as Daily only), majority or all, and "with" or "not against" (WAIT passes). Read through `marks/bias.decide_at`, decided by `setups/stage_a_bias.decide`; Sentinel's own bias and stored labels are unchanged. Owner: "let's video decide or need person".

@@ -44,3 +44,35 @@ def bias_at(market: str, t_ms: int) -> str | None:
     if not runs or not any(runs.values()):
         return None
     return bias_record.snapshot(bias_record.rows_at(runs, int(t_ms)))["bias"]
+
+
+def frames(which: str = "usual", chart_tf: str | None = None) -> tuple[str, ...]:
+    """The timeframes that vote (bias-tfs-1, owner 29 Dec 2026), from config/marks.json › bias.settings: usual = Sentinel's
+    4H + 1H + 30M + 15M; above = the stored ones above the rule's chart (above_chart); a named set (a video's "Daily bias"
+    = 1d, "4H and Daily" = 4h_1d)."""
+    from bots.tradegenome_sentinel import marks
+    st = marks.entry("bias")["settings"]
+    if which == "above":
+        return tuple(st["above_chart"].get(str(chart_tf or "").lower(), []))
+    if which in st["named"]:
+        return tuple(st["named"][which])
+    return tuple(st["usual"])
+
+
+def decide_at(market: str, t_ms: int, tfs: tuple[str, ...], agree: str = "MAJORITY") -> dict | None:
+    """{bias: long | short | WAIT, labels: {tf: label}} from the stored labels known at t_ms, decided by the bias engine
+    (setups/stage_a_bias.decide) over the chosen timeframes; one timeframe = its own label (trending up = long). None
+    when the market has no stored labels or no timeframe is chosen."""
+    from bots.tradegenome_sentinel.context import bias_record
+    from bots.tradegenome_sentinel.setups import stage_a_bias as B
+    runs = _runs(market)
+    if not runs or not any(runs.values()) or not tfs:
+        return None
+    rows = {r["tf"]: r for r in bias_record.rows_at(runs, int(t_ms))}
+    states = {tf: {"status": rows[tf]["status"] if tf in rows else "unavailable", "label": (rows.get(tf) or {}).get("label")} for tf in tfs}
+    if len(tfs) == 1:
+        v = B.vote(states[tfs[0]])
+        out = {"bull": "long", "bear": "short"}.get(v, "WAIT")
+    else:
+        out = B.decide(B.Config(tuple(tfs), "ALL" if agree.upper() == "ALL" else "MAJORITY"), states)["direction"]
+    return {"bias": out, "labels": {tf: states[tf]["label"] for tf in tfs}}

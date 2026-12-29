@@ -362,6 +362,20 @@ class StrategyBuilderTest extends TestCase
         $this->assertSame([['path' => 'setup.0.params.items', 'block' => 'level', 'param' => 'items', 'value' => 50.0]], app(Vocabulary::class)->pricePoints($ir));
     }
 
+    public function test_the_bias_check_picks_its_timeframes_and_not_against(): void
+    {
+        // bias-tfs-1 (owner 29 Dec 2026): which timeframes decide, majority or all, with or not against
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'crypto')->call('startBuilding')
+            ->call('startKind', 'ema')->call('toWay')->call('setWay', 'own')
+            ->call('addLine', 0, 'bias_side')
+            ->assertSee('not against the trade')->assertSee('Daily only')->assertSee('the timeframes above my chart')->assertSee('all of them')
+            ->set('ir.ways.0.all.0.params.mode', 'not_against')->set('ir.ways.0.all.0.params.frames', '4h_1d')
+            ->assertSee("Sentinel&#039;s bias (4H and Daily, more than half agreeing) is not against", false);
+        $errors = app(IrValidator::class)->validate($b->get('ir'));
+        $this->assertSame([], array_values(array_filter($errors, fn ($e) => str_contains($e, 'ways[0]'))), implode(' | ', $errors));
+    }
+
     public function test_the_room_check_ticks_sentinels_liquidity_levels(): void
     {
         // room-1 (owner 29 Dec 2026): "Room to the next level" with Sentinel's liquidity levels in its tick list

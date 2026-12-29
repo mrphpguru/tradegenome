@@ -479,6 +479,18 @@ natural gas, BTC, ETH, NIFTY; 30 days of history give the same levels as 200). S
 pill fixes the range check's empty level box). Video 85 rule on 120 days of gold: the room check stopped 4 of 86 starts
 (its stop at the signal candle is small, so room is usually 4–30 R).
 
+Bias timeframes and "not against" (bias-tfs-1, 29 Dec 2026, owner "let's video decide or need person, I will go with your
+suggestion"): `bias_side` gets `frames` (usual = Sentinel's 4H + 1H + 30M + 15M, exactly its own bias; above = the stored
+timeframes above the rule's chart, config/marks.json › bias.settings.above_chart: 5M → 4H, 1H, 30M; 1H → Daily, 4H; or a
+named set: 1d, 4h, 4h_1d, 1h_4h, 1h), `agree` (majority | all; one timeframe = its own label) and `mode` (with | not_against:
+WAIT passes, only the opposite bias stops the trade). `marks/bias.decide_at` reads the stored labels and decides with
+`setups/stage_a_bias.decide`, so nothing is computed twice; Sentinel's own bias is unchanged. The read maps "only with the
+trend" = with, "don't trade against the trend" or unclear = not_against, the timeframe the video names = frames. Story:
+"bias short (4H down), with a sell". Video 85 on gold since 1 Feb 2026 (gross R, before fees): no bias check 115 trades
+−4R; with the usual four 2 trades +1R; not against the usual four 86 −5R; with the timeframes above the 5M chart 12 +6R;
+with Daily only 35 −11R; at its starts Sentinel's bias was WAIT 81, against 32, with 2 (a sweep trades against the short
+trend).
+
 ## 8 · Measures
 
 Share of videos reaching a verdict with no human edit · minutes from link to verdict · fidelity score · paper vs

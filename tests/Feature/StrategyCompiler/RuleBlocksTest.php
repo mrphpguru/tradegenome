@@ -353,7 +353,7 @@ class RuleBlocksTest extends TestCase
         $bias = $ir;  // 28 Dec 2026: Sentinel's bias decides the way (owner "we will use that here to decide")
         $bias['ways'][0]['all'][] = ['block' => 'bias_side', 'params' => ['side' => 'with_direction']];
         $this->assertSame([], $v->validate($bias));
-        $this->assertStringContainsString("Sentinel's bias (4H, 1H, 30M and 15M trend labels, more than half agreeing) says the trade's way", (new IrRenderer(new Vocabulary))->text($bias));
+        $this->assertStringContainsString("Sentinel's bias (4H, 1H, 30M and 15M, more than half agreeing) is on the trade's way", (new IrRenderer(new Vocabulary))->text($bias));  // 29 Dec 2026: words name the voting timeframes
         $bad = $ir;
         $bad['ways'][0]['all'][0]['params']['range'] = ['session:asia', 'lvl:prev_day'];
         $this->assertNotSame([], $v->validate($bad));
@@ -429,6 +429,18 @@ class RuleBlocksTest extends TestCase
         $this->assertArrayHasKey("Sentinel's liquidity levels", \App\Domain\StrategyCompiler\Blocks\MarkCatalog::roomOptions('xau'));
         $this->assertArrayNotHasKey("Sentinel's liquidity levels", \App\Domain\StrategyCompiler\Blocks\MarkCatalog::roomOptions('mcx_gold'));
         $this->assertArrayNotHasKey("Sentinel's liquidity levels", \App\Domain\StrategyCompiler\Blocks\MarkCatalog::options('xau'));
+    }
+
+    public function test_the_bias_check_names_its_timeframes_and_not_against(): void
+    {
+        // bias-tfs-1, 29 Dec 2026 (owner: "let's video decide or need person")
+        $ir = self::londonPullback();
+        $ir['ways'] = [['side' => 'any', 'all' => [['block' => 'bias_side', 'params' => ['side' => 'with_direction']]]]];
+        $this->assertSame([], app(IrValidator::class)->validate($ir));  // a rule saved before keeps working: Sentinel's usual four, with
+        $this->assertStringContainsString("Sentinel's bias (4H, 1H, 30M and 15M, more than half agreeing) is on the trade's way", (new IrRenderer(new Vocabulary))->text($ir));
+        $ir['ways'][0]['all'][0]['params'] += ['mode' => 'not_against', 'frames' => '1d', 'agree' => 'majority'];
+        $this->assertSame([], app(IrValidator::class)->validate($ir));
+        $this->assertStringContainsString("Sentinel's bias (Daily, more than half agreeing) is not against the trade's way", (new IrRenderer(new Vocabulary))->text($ir));
     }
 
     public function test_the_hash_ignores_key_order_but_not_values(): void
