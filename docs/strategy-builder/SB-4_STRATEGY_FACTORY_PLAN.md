@@ -423,6 +423,14 @@ A "mark levels then a level start on them" draft becomes the one level start. Th
 the rule alone, asks once more which "not fitting" sentences the rule still leaves out (COVERED). Video 85 real read:
 start 7:20, range size 4:54, risk 1 % of the wallet 17:45.
 
+Screens 5 and 6 (29 Dec 2026, owner "Yes next left screen"): the read's marks keys include stop, target,
+max_trades_per_day and day_limits.max_losses, so each exit part carries its video time. `StartShape::exitSaid` writes
+`ir.source.steps.exit` ("Stop (9:22): …", "Target (9:50): 2 R", "At most 2 trades a day (17:10).", "Day brake: …"; a part
+the video does not give says "(our choice: the video does not say)"); screen 5 shows it in the green "From the video" box.
+Screen 6 (Check) opens with a "From the video" card: N parts read · N our choice · N not possible yet, then the our-choice
+lines and the "Can't do yet" lines (`not_fitting`). The self-check now also asks COVERED when it ADDED checks but the
+"not fitting" list came back whole, so a "don't trade when" sentence a new check says leaves the can't-do list.
+
 ## 8 · Measures
 
 Share of videos reaching a verdict with no human edit · minutes from link to verdict · fidelity score · paper vs

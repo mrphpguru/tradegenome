@@ -96,7 +96,8 @@ final class ImportRuleDraft
             if ($this->validator->validate($ws['ir']) === [] || $this->validator->validate($ir) !== []) {
                 $ir = $ws['ir'];
             }
-            $ir['source']['steps'] = ($ir['source']['steps'] ?? []) + array_filter(['way' => $ws['way'], 'size' => $ws['size']]);
+            $ir['source']['steps'] = ($ir['source']['steps'] ?? []) + array_filter(['way' => $ws['way'], 'size' => $ws['size'],
+                'exit' => $this->validator->validate($ir) === [] ? \App\Domain\StrategyCompiler\Blocks\StartShape::exitSaid($ir, $marks) : []]);
         }
         $errors = $this->validator->validate($ir);
         $notFitting = array_values(array_filter((array) ($d['not_fitting'] ?? []), 'is_string'));

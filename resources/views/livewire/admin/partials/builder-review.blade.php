@@ -46,6 +46,21 @@
         <livewire:admin.builder-payoff :ir="$ir" :compact="true" :key="'payoff-review'" />
     @endif
 
+    @php
+        // owner 29 Dec 2026: the last screen sums up what came from the video, what is our choice and what no piece holds yet
+        $read = collect($ir['source']['steps'] ?? [])->flatten()->filter(fn ($l) => is_string($l));
+        $ours = $read->filter(fn ($l) => str_contains($l, 'our choice'))->values();
+        $cannotYet = isset($draft) && $draft ? collect($draft->not_fitting ?? []) : collect();
+    @endphp
+    @if ($read->isNotEmpty() || $cannotYet->isNotEmpty())
+        <section class="tg-st-card" aria-labelledby="rv-video-h">
+            <h2 id="rv-video-h">From the video</h2>
+            <p class="tg-st-help">{{ $read->count() - $ours->count() }} parts read from the video · {{ $ours->count() }} our choice · {{ $cannotYet->count() }} not possible yet</p>
+            @foreach ($ours as $l)<p class="text-sm text-amber-800">Our choice: {{ $l }}</p>@endforeach
+            @foreach ($cannotYet as $l)<p class="text-sm text-rose-700">Can't do yet: {{ $l }}</p>@endforeach
+        </section>
+    @endif
+
     {{-- the story in 4 parts; red = missing, tap it to go to that step --}}
     <section class="tg-st-card tg-rv-story" aria-labelledby="rv-h">
         <h2 id="rv-h">The story</h2>

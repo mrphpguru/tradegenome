@@ -78,6 +78,13 @@
         </div>
     @endif
 
+    @if (! empty($ir['source']['steps']['exit']))
+        {{-- owner 29 Dec 2026: the program fills this screen from the video and says what it read, with the video's times --}}
+        <section aria-label="From the video" class="space-y-1 rounded-2xl border border-emerald-200 bg-emerald-50/60 px-4 py-3">
+            @foreach ($ir['source']['steps']['exit'] as $line)<p class="text-sm text-emerald-900">{{ $line }}</p>@endforeach
+        </section>
+    @endif
+
     {{-- 1 · Close the trade when… --}}
     <section class="tg-st-card" aria-labelledby="ex1">
         <h2 id="ex1"><span class="tg-st-n">1</span>Close the {{ $legs ? 'whole ' : '' }}trade when…</h2>

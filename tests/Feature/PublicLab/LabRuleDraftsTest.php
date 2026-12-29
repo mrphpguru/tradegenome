@@ -313,11 +313,15 @@ class LabRuleDraftsTest extends TestCase
         $ir['stop'] = ['block' => 'stop', 'params' => ['at' => 'signal_candle', 'offset_pts' => 0]];
         $ir['target'] = ['block' => 'target', 'params' => ['kind' => 'r', 'r' => 2]];
         $ir['ways'] = [['side' => 'any', 'all' => [['block' => 'bias_side', 'params' => ['side' => 'with_direction']]]]];
-        $marks = ['setup[0]' => '07:13', 'ways[0].all[0]' => '03:40'];
+        $marks = ['setup[0]' => '07:13', 'ways[0].all[0]' => '03:40'];  // no stop / target times: said as our choice
         $this->artisan('lab:draft-import', ['files' => [$this->draftFile(['ir' => $ir, 'marks' => $marks])]])->assertSuccessful();
         $d = LabRuleDraft::latest('id')->first();
         $this->assertSame(['With the signal: buy or sell as the start says (07:13).', 'Only if: Bias (Sentinel) (03:40).'], $d->ir['source']['steps']['way']);
         $this->assertStringContainsString("The video gives no size or risk: the builder's default", $d->ir['source']['steps']['size'][0]);
+        $exit = $d->ir['source']['steps']['exit'];  // screen 5 (owner 29 Dec 2026: "next left screen")
+        $this->assertStringStartsWith('Stop (our choice: the video does not say): ', $exit[0]);
+        $this->assertStringStartsWith('Target (our choice: the video does not say): ', $exit[1]);
+        $this->assertContains('At most 5 trades a day.', $exit);
 
         $this->artisan('lab:draft-import', ['files' => [$this->draftFile(['ir' => array_replace($ir, ['key' => 'k2']), 'marks' => $marks, 'money' => ['risk_pct' => 1, 'risk_amount' => null, 'leverage' => 5, 'currency' => 'USD', 'at' => '12:30']])]])->assertSuccessful();
         $d = LabRuleDraft::latest('id')->first();

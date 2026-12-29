@@ -121,6 +121,36 @@ final class StartShape
         return ['ir' => $ir, 'way' => $way, 'size' => $size];
     }
 
+    /**
+     * Screen 5 (Exit) from the video (owner 29 Dec 2026: "next left screen"): the stop, the target, every manage / time exit and
+     * the day's brakes in the rule sheet's own words, each with the video time the AI gave; a part the video does not give is
+     * said as our choice.
+     *
+     * @return list<string>
+     */
+    public static function exitSaid(array $ir, array $marks): array
+    {
+        $lines = app(IrRenderer::class)->lines($ir);
+        $at = fn (string $path) => isset($marks[$path]) && $marks[$path] ? ' ('.$marks[$path].')' : ' (our choice: the video does not say)';
+        $out = [];
+        $n = ['manage' => 0, 'exit' => 0];
+        foreach ($lines as $l) {
+            if (in_array($l['part'], ['stop', 'target'], true)) {
+                $out[] = $l['label'].$at($l['part']).': '.$l['text'];
+            } elseif (in_array($l['part'], ['manage', 'exit'], true)) {
+                $k = $n[$l['part']]++;
+                $out[] = $l['label'].$at("{$l['part']}[{$k}]").': '.$l['text'];
+            }
+        }
+        $max = (int) ($ir['max_trades_per_day'] ?? 1);
+        $out[] = 'At most '.$max.' '.($max === 1 ? 'trade' : 'trades').' a day'.(isset($marks['max_trades_per_day']) ? ' ('.$marks['max_trades_per_day'].')' : '').'.';
+        foreach (array_keys($ir['day_limits'] ?? []) as $k) {
+            $out[] = 'Day brake: '.str_replace('_', ' ', $k).(isset($marks['day_limits.'.$k]) ? ' ('.$marks['day_limits.'.$k].')' : '').'.';
+        }
+
+        return $out;
+    }
+
     /** @return array{ir: array, said: list<string>, cannot: list<string>}|null */
     public static function convert(array $ir): ?array
     {

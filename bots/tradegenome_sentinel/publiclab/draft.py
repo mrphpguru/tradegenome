@@ -56,7 +56,8 @@ Answer one JSON object:
   "choices": for EVERY number or setting the video does not state exactly (clock hours, time zone, percentages, how long
      an order stays, swing size...): {{"at": the path in ir (e.g. "setup[1].window.to", "target.params.r"),
      "question": what the video leaves open, "options": 2-4 values (the one you put in ir first), "mark": "m:ss"}};
-  "marks": {{ir part path (e.g. "setup[0]", "entry") -> video time "m:ss" where it is said or shown}};
+  "marks": {{ir part path (e.g. "setup[0]", "entry", "stop", "target", "ways[0].all[1]", "max_trades_per_day",
+     "day_limits.max_losses") -> video time "m:ss" where it is said or shown}};
   "not_fitting": rules from the video that no block can say, in plain words (empty when everything fits).
   "alternatives": up to 4 OTHER honest readings of the video where it is unclear (another level it might mean, both
      sides instead of one, a confirmation it mentions in passing), each {{"label": a few plain words, "changes":
@@ -453,25 +454,28 @@ def self_check(body: dict, out: Path, api_key: str, model: str, checker=None, fi
     except RuntimeError:
         return []
     ir = (ans.get("ir") if isinstance(ans.get("ir"), dict) else ans if ans.get("setup") else None) if isinstance(ans, dict) else None  # the AI may send the rule alone
-    if ir is ans and isinstance(ans, dict):  # the rule alone: ask which "not fitting" sentences it still leaves out
-        still = body.get("not_fitting") or []
-        if still:
-            try:
-                got2 = (fixer or (lambda t: ask_text_any(api_key, t, model)))(COVERED.format(ir=json.dumps(ir, ensure_ascii=False),
-                                                                                             nf=json.dumps(still, ensure_ascii=False)))
-                still = _strings(got2.get("not_fitting")) if isinstance(got2, dict) and "not_fitting" in got2 else still
-            except RuntimeError:
-                pass
-        ans = {"ir": ir, "not_fitting": still}
+    if ir is ans and isinstance(ans, dict):  # the rule alone: its "not fitting" list is asked for below
+        ans = {"ir": ir, "not_fitting": body.get("not_fitting") or []}
     if not ir or not ir.get("setup"):
         return []
+    added = len(json.dumps(ir.get("ways") or [])) > len(json.dumps(body["ir"].get("ways") or []))
+    still = _strings(ans.get("not_fitting"))
+    if still and added and len(still) >= len(body.get("not_fitting") or []):
+        # checks were added but the list did not shrink: ask which sentences the new rule still leaves out (29 Dec 2026)
+        try:
+            got2 = (fixer or (lambda t: ask_text_any(api_key, t, model)))(COVERED.format(ir=json.dumps(ir, ensure_ascii=False),
+                                                                                         nf=json.dumps(still, ensure_ascii=False)))
+            if isinstance(got2, dict) and "not_fitting" in got2:
+                ans["not_fitting"] = _strings(got2.get("not_fitting"))
+        except RuntimeError:
+            pass
     f = out / ".check.json"
     f.write_text(json.dumps(ir, ensure_ascii=False), encoding="utf-8")
     got = (checker or (lambda p: artisan("lab:factory", "check", "0", str(p))))(f)[0]
     if got.get("errors"):
         return []
     n1, _ = tester(got.get("ir") or ir)
-    more_checks = len(json.dumps(ir.get("ways") or [])) > len(json.dumps(body["ir"].get("ways") or []))
+    more_checks = added
     # a "don't trade when" check rightly takes fewer trades; never one that stops the rule trading at all
     if (n0 > 0 and n1 == 0) or (n0 == 0 and n1 == 0 and len(_strings(ans.get("not_fitting"))) >= len(body.get("not_fitting") or []) and not more_checks):
         return []
