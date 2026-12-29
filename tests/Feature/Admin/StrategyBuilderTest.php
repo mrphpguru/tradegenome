@@ -1265,6 +1265,8 @@ class StrategyBuilderTest extends TestCase
         $c = json_decode(file_get_contents(base_path('config/strategy_stages.json')), true);
         $this->assertSame("builder:story:55:1797426900000:xau:{$c['rule_engine']['version']}.{$c['trade_story']['version']}",
             \App\Domain\PublicLab\Services\BuilderJobs::storyKey(55, 1797426900000, 'xau'));
+        $this->assertSame("sentinel:story:55:1797426900000:natgas:{$c['rule_engine']['version']}.{$c['trade_story']['version']}",
+            \App\Domain\PublicLab\Services\BuilderJobs::paperStoryKey(55, 1797426900000, 'ng'));  // alerts/stories.py key()
     }
 
     public function test_backtest_numbers_turn_r_into_the_wallets_money(): void

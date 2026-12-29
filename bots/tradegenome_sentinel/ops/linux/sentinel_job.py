@@ -33,6 +33,7 @@ MODULES = {
     "chart-lines": ["marks.lines_job"],  # the charts' trend lines (Mark Library), worked out on candle close, nice 10
     "public-lab": ["publiclab", "run"],  # doc 111: the public site's files (education only, SEBI lag), never served by the T40
     "builder": ["publiclab.builder"],  # SB-3 §4f: the builder's chart examples + video drafts (Redis builder:jobs), nice 10
+    "stories": ["alerts.stories"],  # doc 116 item 116-2: the Story of every paper trade, made by Sentinel (not by the builder), nice 10
     "auto": ["auto"],  # auto trade (doc 99): build step 1 DRY only, logs the order it would send, sends nothing
     "leg-watch": ["alerts.legwatch"],  # doc 115 §2: open paper legs on live prices every second (Fyers socket); reads and records, sends nothing
     "legs": ["auto.legs_run"],  # doc 115: NSE and MCX trades with several legs: dry run for every rule on paper, One-click after the PIN

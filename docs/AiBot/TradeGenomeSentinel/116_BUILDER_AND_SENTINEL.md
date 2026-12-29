@@ -71,7 +71,7 @@ The words are the rule; what the buttons do today is in §4, where they will sta
 | Same version on paper again | the closed trades are kept, the record goes on (`st["closed"]`) | ✅ |
 | Archive, restore, delete | `PublicLab\Actions\RetireRuleDraft`; archive also takes it off paper | ✅ |
 | Alerts, coach, Markets, record beside the backtest | the same as for the older strategies (memory `one-sentinel`, docs 83, 86) | ✅ |
-| **Story of a paper trade** | made by `sentinel@builder` and opened on the builder's page ; since 116-1 (live 29 Dec 18:31 IST, `2b3e728a`) a NIFTY trade of legs is also shown in the chart, read from that same Story (`viewer/legs_rows.py`) | ❌ leaves Sentinel, and heavy research can make it wait |
+| **Story of a paper trade** | 116-2 (on main 29 Dec, not live yet): made by Sentinel's own job `sentinel@stories` (`alerts/stories.py`) with the builder's calculation (`publiclab/builder.py story`), shown in the NIFTY chart (`viewer/legs_rows.py`); a trade without a chart (MCX) or on candles only opens on the Story page, which reads Sentinel's Story first (`BuilderJobs::story`). Until it is live: made by `sentinel@builder` | ✅ once live |
 | **Legs in the chart** | coach card only; no leg rows, no strikes for builder strategies | ❌ |
 | **Tested, not running** on Sentinel's Strategies page | `home/desk.py` `tested`, from `strategy:stages --tested` | ❌ research inside Sentinel |
 | **Pause and Stop** | only in the builder | ❌ belong on the strategy's page in Sentinel |
@@ -92,7 +92,7 @@ On the to-do list since 29 Dec 15:24 IST (his words: "Include in to do with doc 
 
 1. Drawing 137: leg rows and Your money under the candles on the real chart page. Approved 29 Dec, being built by dev1: [mockup 137](mockups/137_chart_legs/README.md)
    (options only, hybrid, weeks and months). The split itself (§1 to 3) he agreed 29 Dec 14:18 IST ("All good").
-2. Sentinel makes and shows the Story of the trades it runs, inside the chart.
+2. Sentinel makes and shows the Story of the trades it runs, inside the chart. Approved 29 Dec 21:54 IST ("Ok"), built the same evening, not live yet.
 3. Trading view: strikes on the candles, a switch between open trades.
 4. Pause and Stop on the strategy's page in Sentinel. Stop asks once, closes all legs together, marks the trade "closed by you" apart
    from the rule's own results, and archives. With real money it asks for the PIN and closes the protecting leg last.

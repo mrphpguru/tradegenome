@@ -9,6 +9,7 @@ gets its line in `docs/PROGRESS.md`. Older text, word for word: `docs/archive/ta
 ## Active now
 - **Builder = workshop, Sentinel = the job** (owner, 29 Dec): rule written, Sentinel doc 116. Its §5 (chart leg rows, Sentinel's own Story, Pause / Stop in Sentinel) is split: drawing 137 is approved (29 Dec, 15:50 IST) and item 116-1 (the chart) is BUILT on main 2026-12-29 16:19 IST, not live, waits for his yes to deploy; 116-2 to 116-8 wait for his yes one by one.
 - **Two Claude accounts, two jobs** (owner, 29 Dec): mrphpguru = strategy builder and the only one that edits `strategies/ir_eval.py`; dev1 = doc 116, in its own git worktree. Rules: memory `two-accounts-split`.
+- **116-2 Sentinel's own Story job BUILT 29 Dec, on main, NOT live**: waits for the owner's yes; the deploy starts a new unit `sentinel@stories` (TODO 116-2).
 - **116-1 leg rows LIVE 29 Dec 18:31 IST (2b3e728a)**; the charts show them after the owner's "Sentinel charts" press. Not live yet: 3446e1b7, 31b98acd, dea25e96 (see `RECENT_WORK.md` §1).
 - **Waiting to go live** (29 Dec): what is on `main` but not on the T40, and what it needs, is listed in `RECENT_WORK.md` §1. It goes
   live before the chart work of doc 116 starts. (The 28 Dec afternoon deploy, natural gas version 5 on paper and the crude search are done.)

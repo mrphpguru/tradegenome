@@ -277,6 +277,19 @@ final class IrRenderer
         };
     }
 
+    /** @return array<string, string> setup step id => "Start the trade when …", told in that step of a trade's Story */
+    public function startWords(array $ir): array
+    {
+        $out = [];
+        foreach ($ir['setup'] ?? [] as $st) {
+            if (isset($st['id']) && ($plain = $this->plainStart($st)) !== null) {
+                $out[(string) $st['id']] = 'Start the trade when '.$plain;
+            }
+        }
+
+        return $out;
+    }
+
     /**
      * An EMA start in builder English (owner 23 Dec 2026, crypto: "a 15-minute candle closes above the 20-period average
      * line (EMA 20)"), from the vocabulary's timeframe_words and the condition's plain sentence; null for other starts.

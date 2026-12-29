@@ -229,7 +229,9 @@ def record_line(closed: list[tuple[int, float]], now_ms: int, tested: list[float
 def builder(rows: list[dict], exports, records, now_ms: int, labels: dict, trading=None, tests=None) -> list[dict]:
     """Builder rules. rows: strategy:stages (irpaper stages.json); exports(row) → the rule file; records(version_id, market) →
     its paper record. A rule shows its open trade, else today's finished one with its next start, else what it waits for."""
-    from bots.tradegenome_sentinel.alerts.cards import rule_story_url
+    from bots.tradegenome_sentinel import appmap
+    from bots.tradegenome_sentinel.alerts import store
+    from bots.tradegenome_sentinel.alerts.cards import rule_story_url, story_url
     out = []
     for r in rows:
         e = exports(r)
@@ -245,7 +247,8 @@ def builder(rows: list[dict], exports, records, now_ms: int, labels: dict, tradi
         base["today"] = _today(money, now_ms)
         was = tests(r["run_id"]) if tests and r.get("run_id") else None
         base["record"], base["nums"] = record_line(money, now_ms, was), numbers([v for _, v in sorted(money)], was, base["since_ms"])
-        link = lambda t: rule_story_url(f"irpaper|v{vid}|{t['conf_ms']}")  # noqa: E731, B023
+        chart = appmap.local_url(appmap.port_of(mk), "/?mode=live") if mk in store.MARKETS else None
+        link = lambda t: story_url(f"irpaper|v{vid}|{t['conf_ms']}", chart) or rule_story_url(f"irpaper|v{vid}|{t['conf_ms']}")  # noqa: E731, B023
         trades, live = rec.get("trades") or [], rec.get("open") or []
         for t in live:
             legs = t.get("legs") or []

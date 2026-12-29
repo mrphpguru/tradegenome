@@ -85,16 +85,7 @@ class BuilderTradeStory extends Component
     /** @return array<string, string> setup step id => "Start the trade when …", the builder's own sentence for each start */
     private function words(): array
     {
-        $ir = StrategyVersion::query()->find($this->version)?->ir ?? [];
-        $r = app(IrRenderer::class);
-        $out = [];
-        foreach ($ir['setup'] ?? [] as $st) {
-            if (isset($st['id']) && ($plain = $r->plainStart($st)) !== null) {
-                $out[(string) $st['id']] = 'Start the trade when '.$plain;
-            }
-        }
-
-        return $out;
+        return app(IrRenderer::class)->startWords(StrategyVersion::query()->find($this->version)?->ir ?? []);
     }
 
     private function show(array $r): void

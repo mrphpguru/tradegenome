@@ -174,7 +174,6 @@ def preview(ir: dict, now_ms: int | None = None, minutes_of=None, chain=None) ->
 MARGINS_KEEP_S = 30 * 86_400
 STORY = "builder:story:"
 STORY_KEEP_S = 86_400
-CHART = ":chart"  # a Story the NIFTY chart asked for (viewer/legs_rows.py): made without the builder page's start words, so kept beside that page's own
 STORY_MAX_DAYS = 45  # a story reads at most this far past its signal (an options trade held to a far expiry), or as long as the rule may stay open
 
 
@@ -466,7 +465,7 @@ def handle(r, pfx: str, j: dict) -> None:
         except Exception as e:  # noqa: BLE001 - the page says why, the job goes on
             body = {"ok": False, "why": f"{type(e).__name__}: {e}"[:300]}
         if body.get("ok"):
-            r.set(pfx + story_key(j["version"], j["conf_ms"], j.get("market")) + (CHART if j.get("by") == "chart" else ""), json.dumps(body, separators=(",", ":"), default=str), ex=STORY_KEEP_S)
+            r.set(pfx + story_key(j["version"], j["conf_ms"], j.get("market")), json.dumps(body, separators=(",", ":"), default=str), ex=STORY_KEEP_S)
         body["ms"] = int((time.time() - t0) * 1000)
         answer(r, pfx, jid, body)
         print(time.strftime("%H:%M:%S"), f"story v{j.get('version')} {j.get('conf_ms')}: {'ok' if body.get('ok') else body.get('why')} in {body['ms']} ms {body.get('took') or ''}", flush=True)

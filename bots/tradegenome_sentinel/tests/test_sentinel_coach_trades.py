@@ -33,7 +33,8 @@ def rows(rec, now, ir=None, row=ROW, trading=None):
     return ct.builder([row], lambda r: {"ir": ir or SAMPLE["ir"]}, lambda v, m: rec, now, LABELS, trading)
 
 
-def test_an_open_builder_trade_says_its_legs_its_money_and_what_can_end_it():
+def test_an_open_builder_trade_says_its_legs_its_money_and_what_can_end_it(tmp_path, monkeypatch):
+    from bots.tradegenome_sentinel.data import native
     ir = {**SAMPLE["ir"], "position": {**SAMPLE["ir"]["position"], "exits": [{"kind": "loss_inr", "value": 2000}]}}
     rec = {"trades": [], "open": [{"conf_ms": ist(9, 40), "entry_ms": ist(9, 40), "at_ms": ist(10, 1), "side": "long", "net_inr": -764.0, "legs": [
         leg("sell", "CE", 25250, 73.55, 92.35, True, ist(9, 43)), leg("sell", "PE", 25250, 100.9, 96.5, n=2), leg("sell", "CE", 25250, 72.6, 69.95, again=1)]}]}
@@ -42,6 +43,12 @@ def test_an_open_builder_trade_says_its_legs_its_money_and_what_can_end_it():
     assert t["say"] == "2 legs open, 1 closed. NIFTY is 67 below the sold 25,250 put and sold 25,250 call."
     assert t["ends"].startswith("Ends at ₹2,000 loss") and "PM" in t["ends"]
     assert t["url"].endswith(f"/story/69/{ist(9, 40)}")
+    (tmp_path / "strategy-paper").mkdir()  # doc 116 item 116-2: legs on a market with a chart open there, an MCX rule keeps the Story page
+    for f in ("v69__nifty.json", "v69__mcx_natgas.json"):
+        (tmp_path / "strategy-paper" / f).write_text('{"unit": "inr"}', encoding="utf-8")
+    monkeypatch.setattr(native, "STORAGE", tmp_path)
+    assert f"mode=live&story=irpaper%7Cv69%7C{ist(9, 40)}" in rows(rec, ist(10, 1), ir)[0]["url"]
+    assert "/story/69/" in rows(rec, ist(10, 1), ir, {**ROW, "market": "mcx_natgas"})[0]["url"]
     assert "Prices of 10:01 AM." in rows(rec, ist(10, 30), ir)[0]["say"]
 
 

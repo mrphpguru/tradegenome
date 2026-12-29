@@ -2,7 +2,9 @@
 
 namespace App\Domain\PublicLab\Services;
 
+use App\Domain\Strategy\Models\StrategyVersion;
 use App\Domain\Strategy\Support\RuleEngine;
+use App\Domain\Strategy\Support\ViewerLink;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Str;
 use Throwable;
@@ -20,6 +22,9 @@ class BuilderJobs
 
     /** Stories kept a day by the builder job (publiclab/builder.py STORY), per version, signal, market, rule engine and story version. */
     public const STORY = 'builder:story:';
+
+    /** The Story of a paper trade, made and kept fresh by Sentinel itself (alerts/stories.py STORY): read first. */
+    public const PAPER_STORY = 'sentinel:story:';
 
     /** @return string|null the job id, or null when Redis can't be reached */
     public function preview(array $ir, int $user): ?string
@@ -78,7 +83,7 @@ class BuilderJobs
     public function story(int $version, int $confMs, ?string $market, int $user, array $words = []): ?array
     {
         try {
-            $raw = Redis::get(self::storyKey($version, $confMs, $market));
+            $raw = Redis::get(self::paperStoryKey($version, $confMs, $market)) ?: Redis::get(self::storyKey($version, $confMs, $market));
         } catch (Throwable) {
             return null;
         }
@@ -93,6 +98,14 @@ class BuilderJobs
     public static function storyKey(int $version, int $confMs, ?string $market): string
     {
         return self::STORY.$version.':'.$confMs.':'.($market ?? '').':'.RuleEngine::version().'.'.RuleEngine::storyVersion();
+    }
+
+    /** Sentinel's key names the market the trade is on; a link without one means the rule's own. */
+    public static function paperStoryKey(int $version, int $confMs, ?string $market): string
+    {
+        $market ??= (string) (StrategyVersion::query()->find($version)?->ir['market'] ?? 'xau');
+
+        return self::PAPER_STORY.$version.':'.$confMs.':'.ViewerLink::market($market).':'.RuleEngine::version().'.'.RuleEngine::storyVersion();
     }
 
     /** The answer, or null while Sentinel is still working on it. */

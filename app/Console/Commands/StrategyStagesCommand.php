@@ -8,6 +8,7 @@ use App\Domain\PublicLab\Models\LabRuleDraft;
 use App\Domain\Strategy\Enums\TestRunStatus;
 use App\Domain\Strategy\Models\StrategyStageChange;
 use App\Domain\Strategy\Models\StrategyTestRun;
+use App\Domain\StrategyCompiler\Blocks\IrRenderer;
 use Illuminate\Console\Command;
 
 /**
@@ -47,6 +48,7 @@ class StrategyStagesCommand extends Command
             'market' => $c->market,
             'stage' => $c->stage->value,
             'since' => $c->created_at?->toIso8601String(),
+            'words' => (object) app(IrRenderer::class)->startWords($c->version?->ir ?? []),  // for its trades' Story (alerts/stories.py)
         ])->all(), JSON_UNESCAPED_SLASHES));
 
         return self::SUCCESS;

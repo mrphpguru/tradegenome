@@ -689,8 +689,8 @@ class Handler(BaseHTTPRequestHandler):
         return trend200.story(P, x), None, 200
 
     def _story_irpaper(self, key: str):
-        """A builder rule's trade: a trade of legs on this chart's market is told here from the Story sentinel@builder
-        made (doc 116 item 116-1, viewer/legs_rows.py; speed rule: no strategy maths in a chart viewer); any other one
+        """A builder rule's trade: a trade of legs on this chart's market is told here from the Story sentinel@stories
+        made (doc 116 items 116-1 and 116-2, viewer/legs_rows.py; speed rule: no strategy maths in a chart viewer); any other one
         says that it opens in the builder."""
         from bots.tradegenome_sentinel.alerts import cards as alert_cards
         from bots.tradegenome_sentinel.viewer import legs_rows

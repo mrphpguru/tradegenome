@@ -1,16 +1,15 @@
-"""A builder trade's legs as the chart's leg rows (doc 116 item 116-1, drawing 137).
+"""A builder trade's legs as the chart's leg rows (doc 116 items 116-1 and 116-2, drawing 137).
 
-The chart reads the builder's finished Story (made by sentinel@builder: publiclab/builder.py story → strategies/legs_play.py
-build, the `play` block) and only reshapes it into the `position` that RSI 52/32 already sends (alerts/rsi5232.py story):
-no market maths, no rule engine in a chart viewer (speed rule). Missing or old: it asks sentinel@builder for it once a
-minute at most and answers "Loading the legs…"; the page asks again.
+The chart reads the finished Story of a paper trade (made by sentinel@stories: alerts/stories.py, with the builder's own
+calculation → strategies/legs_play.py build, the `play` block) and only reshapes it into the `position` that RSI 52/32 already
+sends (alerts/rsi5232.py story): no market maths, no rule engine in a chart viewer (speed rule). Missing: it asks for it and
+answers "Loading the legs…"; the page asks again.
 """
 from __future__ import annotations
 
 import json
 import time
 
-FRESH_S = 120  # an open trade's Story older than this is made again; meanwhile the last one is shown
 ASK_EVERY_S = 60
 WAIT = "Loading the legs…"
 
@@ -73,27 +72,22 @@ def story_of(body: dict, market: str) -> dict | None:
 
 
 def read(version: int, conf_ms: int, market: str, conn=None, now: float | None = None):
-    """(story, why not, status) from sentinel@builder's own answers in Redis. The builder's page keeps its Story with the
-    rule's plain start words; ours, asked for without them, is kept beside it (`:chart`) and never replaces it."""
+    """(story, why not, status) from the Story sentinel@stories made (alerts/stories.py, doc 116 item 116-2). A missing one, or an
+    open trade's, is asked for at most once a minute: that also tells the job that someone is looking."""
+    from bots.tradegenome_sentinel.alerts import stories
     from bots.tradegenome_sentinel.publiclab import builder
-    now = now or time.time()
     r, pfx = conn or builder.connect()
-    key = pfx + builder.story_key(version, conf_ms, None)
-    best, age = None, None
-    for k in (key, key + builder.CHART):
-        raw, ttl = r.get(k), r.ttl(k)
-        if raw and (age is None or builder.STORY_KEEP_S - ttl < age):
-            best, age = raw, builder.STORY_KEEP_S - ttl
-    body = json.loads(best) if best else None
+    key = pfx + stories.key(version, conf_ms, market)
+    raw = r.get(key)
+    body = json.loads(raw) if raw else None
     st = story_of(body, market) if body else None
-    if body and st is None and (body.get("market") != market or age <= FRESH_S):
+    if body and st is None:
         return None, "no legs", 404
-    if (st is None or st["position"]["end_ms"] is None and age > FRESH_S) and r.set(f"{key}{builder.CHART}:asked", int(now), nx=True, ex=ASK_EVERY_S):
-        r.delete(pfx + builder.RESULT + f"chart:{version}:{conf_ms}")
-        r.rpush(pfx + builder.JOBS, json.dumps({"kind": "story", "id": f"chart:{version}:{conf_ms}", "user": 0, "version": version, "conf_ms": conf_ms, "market": None, "words": {}, "by": "chart"}))
+    if (st is None or st["position"]["end_ms"] is None) and r.set(f"{key}:asked", int(now or time.time()), nx=True, ex=ASK_EVERY_S if st else 5):
+        r.rpush(pfx + stories.WANT, json.dumps({"version": version, "conf_ms": conf_ms, "market": market}))
     if st:
         return st, None, 200
-    said = r.get(pfx + builder.RESULT + f"chart:{version}:{conf_ms}")
-    if said and not json.loads(said).get("ok"):
-        return None, json.loads(said).get("why") or "This trade's story could not be made.", 404
+    why = r.get(f"{key}:why")
+    if why:
+        return None, "no legs" if why == stories.NOT_PAPER else why, 404
     return None, WAIT, 202

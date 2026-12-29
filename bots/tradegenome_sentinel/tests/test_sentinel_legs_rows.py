@@ -1,5 +1,5 @@
-"""The leg rows on the chart (doc 116 item 116-1, drawing 137): viewer/legs_rows.py turns the builder's finished Story into
-the chart's `position` and asks sentinel@builder for a missing one; legs.js works out the rupees and words from it (Node).
+"""The leg rows on the chart (doc 116 items 116-1 and 116-2, drawing 137): viewer/legs_rows.py turns a finished Story into
+the chart's `position` and asks sentinel@stories for a missing one; legs.js works out the rupees and words from it (Node).
 All prices here are made up."""
 import json
 import shutil
@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from bots.tradegenome_sentinel.publiclab import builder
+from bots.tradegenome_sentinel.alerts import stories
 from bots.tradegenome_sentinel.viewer import legs_rows as lr
 
 STATIC = Path(__file__).resolve().parents[1] / "viewer" / "static"
@@ -66,13 +66,10 @@ def test_the_story_is_only_for_its_own_market_and_opens_on_candles_that_show_it(
 
 class Redis:
     def __init__(self):
-        self.kv, self.left, self.jobs = {}, {}, []
+        self.kv, self.jobs = {}, []
 
     def get(self, k):
         return self.kv.get(k)
-
-    def ttl(self, k):
-        return self.left.get(k, builder.STORY_KEEP_S)
 
     def set(self, k, v, nx=False, ex=None):
         if nx and k in self.kv:
@@ -80,44 +77,35 @@ class Redis:
         self.kv[k] = v
         return True
 
-    def delete(self, k):
-        self.kv.pop(k, None)
-
     def rpush(self, k, v):
-        self.jobs.append(json.loads(v))
+        self.jobs.append((k, json.loads(v)))
 
 
-def test_a_missing_story_is_asked_for_once_and_kept_beside_the_builders_own():
+KEY = "p-" + stories.key(7, T0, "nifty")
+
+
+def test_a_missing_story_is_asked_of_sentinels_own_job_never_of_the_builder():
     r = Redis()
     assert lr.read(7, T0, "nifty", conn=(r, "p-")) == (None, lr.WAIT, 202)
-    assert lr.read(7, T0, "nifty", conn=(r, "p-"))[2] == 202 and len(r.jobs) == 1
-    assert r.jobs[0]["kind"] == "story" and r.jobs[0]["by"] == "chart"
-    r.kv["p-" + builder.story_key(7, T0, None) + builder.CHART] = json.dumps(body(straddle()))
-    st, why, code = lr.read(7, T0, "nifty", conn=(r, "p-"))
+    assert lr.read(7, T0, "nifty", conn=(r, "p-"))[2] == 202
+    assert r.jobs == [("p-" + stories.WANT, {"version": 7, "conf_ms": T0, "market": "nifty"})]  # once, and not on builder:jobs
+    r.kv[KEY] = json.dumps(body(straddle()))
+    r.kv.pop(KEY + ":asked")
+    st, _, code = lr.read(7, T0, "nifty", conn=(r, "p-"))
     assert code == 200 and st["position"]["net_inr"] == -5.0 and len(r.jobs) == 1  # a finished trade is never asked for again
-    r.kv["p-" + builder.RESULT + f"chart:8:{T0}"] = json.dumps({"ok": False, "why": "No candles."})
-    r.kv["p-" + builder.story_key(8, T0, None) + builder.CHART + ":asked"] = "1"
+    r.kv["p-" + stories.key(8, T0, "nifty") + ":why"] = "No candles."
     assert lr.read(8, T0, "nifty", conn=(r, "p-")) == (None, "No candles.", 404)
+    r.kv["p-" + stories.key(9, T0, "nifty") + ":why"] = stories.NOT_PAPER  # research only: the builder tells it
+    assert lr.read(9, T0, "nifty", conn=(r, "p-")) == (None, "no legs", 404)
 
 
-def test_an_open_trades_story_is_made_again_when_old_and_shown_meanwhile():
-    r, key = Redis(), "p-" + builder.story_key(7, T0, None)
-    r.kv[key] = json.dumps(body(play([leg(1, "100 call", "sell", 10.0, None, 0, None), leg(2, "100 put", "sell", 9.0, None, 0, None)], None)))
-    assert lr.read(7, T0, "nifty", conn=(r, "p-"))[2] == 200 and not r.jobs
-    r.left[key] = builder.STORY_KEEP_S - lr.FRESH_S - 1
-    assert lr.read(7, T0, "nifty", conn=(r, "p-"))[2] == 200 and len(r.jobs) == 1
-    r2 = Redis(); r2.kv[key] = json.dumps(body(None))  # a rule on candles: no legs, its story stays in the builder
-    assert lr.read(7, T0, "nifty", conn=(r2, "p-")) == (None, "no legs", 404) and not r2.jobs
-
-
-def test_the_builder_keeps_the_charts_story_apart(monkeypatch):
+def test_an_open_trades_story_is_shown_and_the_job_is_told_someone_looks():
     r = Redis()
-    monkeypatch.setattr(builder, "story", lambda *a, **k: {"ok": True})
-    monkeypatch.setattr(builder, "answer", lambda *a: None)
-    for by in ("chart", None):
-        builder.handle(r, "p-", {"kind": "story", "id": "x", "version": 7, "conf_ms": T0, "market": None, "by": by})
-    key = "p-" + builder.story_key(7, T0, None)
-    assert set(r.kv) == {key, key + builder.CHART}
+    r.kv[KEY] = json.dumps(body(play([leg(1, "100 call", "sell", 10.0, None, 0, None), leg(2, "100 put", "sell", 9.0, None, 0, None)], None)))
+    assert lr.read(7, T0, "nifty", conn=(r, "p-"))[2] == 200 and lr.read(7, T0, "nifty", conn=(r, "p-"))[2] == 200 and len(r.jobs) == 1
+    r2 = Redis()
+    r2.kv[KEY] = json.dumps(body(None))  # a rule on candles: no legs, its Story page tells it
+    assert lr.read(7, T0, "nifty", conn=(r2, "p-")) == (None, "no legs", 404) and not r2.jobs
 
 
 # ---- legs.js

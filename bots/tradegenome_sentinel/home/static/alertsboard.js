@@ -105,7 +105,7 @@ const ABoard = {
         html += `<div class="hrow card ${e(r.category)}"><span class="t">${ABoard.hm(r.at_ms)}</span>` +
           `<div><div class="h">${e(r.card_head || title)}</div><div class="m">${e(r.step || r.steps[r.steps.length - 1].step)} · ${e(first)}</div>` +
           `<details class="steps"><summary>${r.steps.length} ${r.steps.length === 1 ? "step" : "steps"}</summary><ol>${list}</ol></details>` +
-          (r.story_url ? `<a class="story" href="${e(link(r.story_url))}">📖 ${r.kind === "irpaper" ? "Its story" : "Story on the chart"}</a>` : "") + `${notes}</div>` +
+          (r.story_url ? `<a class="story" href="${e(link(r.story_url))}">📖 ${r.kind === "irpaper" && !/[?&]story=/.test(r.story_url) ? "Its story" : "Story on the chart"}</a>` : "") + `${notes}</div>` +
           `<div class="o">${ABoard.outcome(r)}</div></div>`;
         continue;
       }

@@ -43,17 +43,37 @@ def rule_story_url(card_id: str) -> str | None:
     return appmap.local_url(appmap.port_of("journal"), f"admin/system/strategy-builder/story/{vid[1:]}/{conf}")
 
 
+_LEGS: dict[Path, tuple[int, bool]] = {}
+
+
+def _has_legs(card_id: str) -> bool:
+    """Is this builder rule one with option legs? Its paper record counts rupees then (alerts/irpaper.py record_inr)."""
+    for p in (native.STORAGE / "strategy-paper").glob(f"{card_id.split('|')[1]}__*.json"):
+        try:
+            at = p.stat().st_mtime_ns
+            if _LEGS.get(p, (0, False))[0] != at:
+                _LEGS[p] = (at, json.loads(p.read_text(encoding="utf-8")).get("unit") == "inr")
+            if _LEGS[p][1]:
+                return True
+        except (OSError, ValueError, AttributeError):
+            continue
+    return False
+
+
 def has_story(card_id: str) -> bool:
     return card_id.split("|", 1)[0] in STORY_KINDS + ("irpaper",)
 
 
 def story_url(card_id: str, url: str | None, at_ms: int | None = None) -> str | None:
     """The chart link of a strategy step: its trade's Story view (89_TRADE_STORY.md), on the same chart as the step.
-    `at_ms` (owner 1 Dec 2026): the step this message is about — the story opens on that step's candle. A builder
-    rule's step opens its Story page in the builder (rule_story_url)."""
+    `at_ms` (owner 1 Dec 2026): the step this message is about — the story opens on that step's candle. A builder rule
+    with legs opens on its market's chart too (doc 116 item 116-2); one without a chart (MCX) or on candles only keeps
+    the Story page (rule_story_url)."""
     if url and card_id.startswith("irpaper|"):
-        return rule_story_url(card_id) or url
-    if not url or card_id.split("|", 1)[0] not in STORY_KINDS:
+        page = rule_story_url(card_id)
+        if not page or "/admin/" in url or not _has_legs(card_id):
+            return page or url
+    elif not url or card_id.split("|", 1)[0] not in STORY_KINDS:
         return url
     return url.split("?", 1)[0] + "?mode=live&story=" + urllib.parse.quote(card_id, safe="") + (f"&step_at={int(at_ms)}" if at_ms else "")
 

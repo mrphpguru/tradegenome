@@ -80,7 +80,7 @@ const Story = (() => {
     notes = d.notes || [];
     return d.story;
   }
-  // 202: the builder's job is making this trade's story (viewer/legs_rows.py); ask again every 2 s, for 90 s at most
+  // 202: sentinel@stories is making this trade's story (viewer/legs_rows.py); ask again every 2 s, for 90 s at most
   async function legsWait(id, why) {
     for (let i = 0; i < 45; i++) {
       if (!st || st.id !== id) cover(why);
