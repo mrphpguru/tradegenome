@@ -152,7 +152,7 @@ Steps on the T40: before 09:00 put `KOTAK_ORDERS_ENABLED=true` in `sidecar/.env`
 
 **Result, Kotak, 28 Dec 2026: PASSED.** NIFTY26DEC25600CE, 65 at 3.80 (bid 7.6, ask 7.65): placed 09:30:00, `open`, cancel accepted, `cancelled`, 8 seconds in all, nothing bought. Switched off again 09:30:21.
 
-**Done 28 Dec 2026 09:30 IST: PASSED** (buy 65 NIFTY26DEC25600CE at 3.8, open → cancelled, nothing bought). A sidecar restart drops the Kotak session: run `php artisan kotak:connect` right after it.
+**Fyers done 29 Dec 2026 09:30 IST: PASSED** (new app ID live from 08:39; buy 65 NIFTY2710526150CE at 3.3, open → cancelled, nothing bought; the Fyers session survives a sidecar restart). **Done 28 Dec 2026 09:30 IST: PASSED** (buy 65 NIFTY26DEC25600CE at 3.8, open → cancelled, nothing bought). A sidecar restart drops the Kotak session: run `php artisan kotak:connect` right after it.
 
 **The same test for Fyers** (owner, 27 Dec 2026 16:22 IST: "make ready for fyers too"): `--broker fyers`, same order, cap and rules, its own record file, so
 one order per broker. Before it: his new Trading app's ID and secret in the app `.env` (§7), sidecar restarted, login and prices

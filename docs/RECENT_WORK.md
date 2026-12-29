@@ -33,10 +33,14 @@ no winner; its best try lost 4,242 in the exam against version 4's +5,817. Two t
 - **Kotak test order PASSED on 28 Dec 09:30 IST** (doc 115 §9): buy 1 lot NIFTY26DEC25600CE at half the bid (₹247), open,
   cancelled, nothing bought. Record `storage/bot-sentinel/legs/try_order/kotak.json` (once per broker, ever).
   `KOTAK_ORDERS_ENABLED` is out of `sidecar/.env` again.
+<<<<<<< HEAD
 - **29 Dec 09:30: the Fyers test order PASSED** (doc 115 §9); the T40 runs on the new Fyers app and the new sidecar code since 08:39. The plan was:
 - **Fyers test order planned for Tue 29 Dec 09:30** (owner 28 Dec 09:34). First the owner puts his new Fyers Trading app ID
   and secret in the app `.env` **after 15:30 on 28 Dec** and says "saved"; then the sidecar and ticks are restarted and checked
   that evening. Steps: doc 115 §9.
+=======
+- **Fyers test order PASSED on 29 Dec 09:30 IST** on the owner's new Fyers app (live since 08:39): buy 1 lot NIFTY2710526150CE at half the bid (₹214), open, cancelled, nothing bought. Record `storage/bot-sentinel/legs/try_order/fyers.json`. `FYERS_ORDERS_ENABLED` is out of the app `.env` again.
+>>>>>>> dcdca57c8350481e8951099b23f7fe9c94c725e5
 - Real orders on NSE/MCX still need all of: page switches `fo_nse` / `fo_mcx` (on since 28 Dec 06:00), all six `fo_<venue>_<limit>`
   limits (only the two day-loss limits of ₹2,500 are set, so real orders are refused), One-click on the rule, the PIN, and the
   sidecar's own `*_ORDERS_ENABLED=true`. The dry-run leg trader runs for every rule on paper.
