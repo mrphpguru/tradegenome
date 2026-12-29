@@ -1,6 +1,6 @@
 # task.md — the live hand-over (read first, update last)
 
-**Last updated:** 28 Dec 2026. **What happened 24–28 Dec, for a new agent: [`RECENT_WORK.md`](RECENT_WORK.md).** Everyone works from this page, on several machines. **Start:** `git pull`, read this, then the
+**Last updated:** 29 Dec 2026. **What happened 24–28 Dec, for a new agent: [`RECENT_WORK.md`](RECENT_WORK.md).** Everyone works from this page, on several machines. **Start:** `git pull`, read this, then the
 newest dated lines of `docs/TODO.md`, then check the feed (`php artisan market:health-json` in the T40 live checkout,
 read-only; fix what is short). **With the work, same commit:** the owning doc or a memory file and a dated `docs/TODO.md` line
 (compulsory, SC-1 R20; a push without them is stopped). Keep this page **short and true**: a finished item leaves it and
@@ -8,11 +8,8 @@ gets its line in `docs/PROGRESS.md`. Older text, word for word: `docs/archive/ta
 
 ## Active now
 - **Builder = workshop, Sentinel = the job** (owner, 29 Dec): rule written, Sentinel doc 116. Its §5 (chart leg rows, Sentinel's own Story, Pause / Stop in Sentinel) waits for his yes on drawing 137 (sent 29 Dec); no code before it.
-- **28 Dec afternoon, after the NIFTY paper trade closes (~14:25 IST):** merge the builder branch `claude/project-thread-uuzfp3`
-  and the live trading branch `claude/project-thread-57ab2d` to `main`, deploy (restart alerts, leg-watch, builder, public-lab), put
-  natural gas version 5 (draft 79, version id 78) on paper (first trade Tue 29 Dec 10:00), then the crude oil mini rule: save,
-  backtest, one Find a better version search with its exam (owner yes 28 Dec 09:31). The test orders at Kotak (28 Dec)
-  and Fyers (29 Dec, 09:30) both PASSED.
+- **Waiting to go live** (29 Dec): what is on `main` but not on the T40, and what it needs, is listed in `RECENT_WORK.md` §1. It goes
+  live before the chart work of doc 116 starts. (The 28 Dec afternoon deploy, natural gas version 5 on paper and the crude search are done.)
 - **NSE and MCX live trading, end to end** (owner, 27 Dec: "finish one by one … kotack api first then fyers and dhan later"). Docs
   114 and 115; **taking over: doc 115 §0** (what is on, off, missing). Built, orders switched off at the brokers. Test orders passed:
   Kotak 28 Dec, Fyers 29 Dec. Clock starts are seen in 15 to 22 s (29 Dec). Next: the gate, his other five limits on the Auto trade page. **No real order without his yes.**

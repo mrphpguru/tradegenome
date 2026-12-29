@@ -1,6 +1,6 @@
 # Recent work: 24–28 Dec 2026, for the next agent
 
-**Last updated:** 29 Dec 2026 08:00 IST. The owner asked for this page on 28 Dec: "update doc and git so that other agent can
+**Last updated:** 29 Dec 2026 15:30 IST. The owner asked for this page on 28 Dec: "update doc and git so that other agent can
 understand what we did in few days". It summarises; the detail is in the dated lines of `docs/TODO.md` (24–28 Dec) and in
 the docs named below. Correct this page when something below changes, especially after the 28 Dec afternoon deploy.
 
@@ -12,6 +12,18 @@ the docs named below. Correct this page when something below changes, especially
   registered IPv4 only, every leg's price checked before the first order; a paper result card always sent (on 28 Dec the
   NIFTY result card was skipped as "late"); a clock start seen in its own minute (was ~2 min late). Earlier: Find a better
   version for held trades (`3c16623b`, `60aa1949`).
+- **On `main`, NOT live (29 Dec 15:30 IST).** Live stays `64b18472` until someone changes this line. Waiting:
+  - Builder, video and Mark Library work, `82a8759f` … `813c9fd0` and `7bd930ff`: a video's market, start, way, exit filled into the
+    builder; 1M / 3M / 4H; Range between two times; bias decides the way; volume and VWAP checks; stop after a win; room to the
+    next level. Touches `ir_eval.py`, `bench.py`, the rule validator, `config/sessions.json`, `markets.json`, `marks.json`,
+    `viewer/static/sessions.js`. **Needs the owner's yes**, npm build, config:cache, view:clear, restarts of builder, public-lab,
+    alerts, legs, and BEFORE it a compare of every saved backtest and the open paper trades (none may move).
+  - `f918d354`: an open trade names its last day (Story, Today's coach). Goes with the same deploy.
+  - `0a62fff9` (= `916b7401`): dry runs not stopped by lot limits. Sits alone on `64b18472`, restart of `sentinel@legs` only; the
+    T40 thread asks the owner after 15:30.
+  - Tests of the touched files in the cloud, 29 Dec 15:30: 272 Python and 93 PHP pass. Not run on real prices.
+- **Order (builder thread's advice, 29 Dec):** the waiting work goes live, or is held back on purpose, BEFORE the chart work of doc
+  116 starts: both touch the chart's files, and a fault would have two possible causes.
 - **The sidecars still run their code from before `a5306ea6`** (it adds "IPv4 only" to both). Fyers restarts on 28 Dec evening
   (after the owner's "saved"), Kotak on Wed 30 Dec ~08:40 before the 08:45 login; after each, check the session and a quote.
 - For NSE/MCX orders read **doc 115 §0** (take-over page: state, on, off, missing).

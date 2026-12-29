@@ -1860,3 +1860,4 @@ Detail per item: docs/DESIGN_SYSTEM.md §14 (F-numbers). Tick here AND in §14 w
   - [ ] 116-6 The engine check as a fixed step before a deploy.
   - [ ] 116-7 An end to paper: after 30 closed trades, or a date for slow strategies, the coach asks once: real money, improve or stop.
   - [ ] 116-8 RSI 52/32 on the same leg rows; then leg and money panes in multi view.
+- [ ] 2026-12-29 15:30 IST (builder thread) **BEFORE the chart work starts** (owner 15:25 IST: "Before start can other agents put some work live do you want to update anything's in doc"): RECENT_WORK §1 now lists everything on main that is not live, and task.md's old "28 Dec afternoon" item is gone. Advice: that work goes live first, on his yes, after a compare of the saved backtests.
