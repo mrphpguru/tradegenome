@@ -262,3 +262,13 @@ silver 1,223 → 927, gold 1,356 → 1,138, NIFTY 965 → 797 MB (together 6,152
 and about half the work a minute, but the live view changed: zones known 25 s earlier, some zone setups with another bias, stop or risk
 (15M / 1H labels "insufficient" near the new start), 4H volatility "unknown" → "normal" in places. The old days, their labels and the
 older zones are exactly what costs the memory, so keeping them keeps the cost. The real way on is B1–B4 (bar by bar) or more RAM.
+
+### 7.6 · The leg rows (116-1) and the NIFTY viewer's memory, 29 Dec 2026
+
+T40 after the chart restart of 29 Dec evening: NIFTY 1,136 MB (up 5 min), gold 980 MB (up 3 min, it shows no leg rows). The old NIFTY
+process stood at 624–666 MB after ~21 h. Measured in a cloud copy (`2b3e728a`, his stored Story of v69, Redis replaced by a stand-in):
+viewer code alone 30 MB → 31 MB after the first leg answer (`ir_eval` and `builder` are loaded with it) → 31 MB after 300 answers → 33 MB
+after 400 more on 8 threads; 0.3 ms an answer, 6 KB each; `viewer/legs_rows.py` keeps nothing. **So the leg rows add about 3 MB, not 450.**
+Likely, not proven: both figures are RSS, which leaves out what the machine has moved to swap, so an old process looks smaller than a new
+one; a fresh start also holds its start-up peak. NIFTY was 965 → 797 MB on 28–29 Dec by the same measure. To settle it: VmRSS + VmSwap of
+every viewer, read once at least an hour after the restart. Compare viewers by RSS + swap at the same age, never by RSS alone.
