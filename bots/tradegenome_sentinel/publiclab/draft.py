@@ -123,7 +123,9 @@ for buys, about 70 for sells") is "rsi_band" with "low" / "high" for buys and "m
 A signal on one timeframe with the entry on a smaller one ("then drop to the 1-minute / 3-minute for the entry", "refine on the
 lower timeframe") is the entry's "wait_tf" (the smaller timeframe), "confirm" (close_with, engulfing, rejection, turn = either,
 strong, choch = a structure turn, bos) and "within_min" (how long it may wait, 15 unless the video says); the start stays on the
-signal timeframe. "Skip it if the target (2R, 3R) can't be reached before a higher-timeframe level / the next liquidity" is "room_to_level":
+signal timeframe. An exit read on another timeframe: "close when a 15-minute candle closes below the 20 EMA" = exit block
+"candle_exit" {{"tf", "line": "ema" | "swing", "period"}}; "trail by the 1-hour ATR" = manage trail_atr with "tf"; an ATR stop of
+another timeframe = stop "atr_tf". "Skip it if the target (2R, 3R) can't be reached before a higher-timeframe level / the next liquidity" is "room_to_level":
 "of": "target" (or "fixed" with "min_r" when the video names its own number), "items" = the levels it names: Sentinel's
 liquidity levels "liq:all" (or "liq:1h" / "liq:4h" for 1H / 4H highs and lows, "liq:pd" for the previous day's), earlier
 levels "lvl:prev_day", "lvl:prev_week", round numbers. When the video trades a support or resistance ZONE from several touches, equal highs / equal lows

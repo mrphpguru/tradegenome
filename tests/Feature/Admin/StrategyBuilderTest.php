@@ -1234,6 +1234,8 @@ class StrategyBuilderTest extends TestCase
             ->call('toExits')->assertSee('Step 5 of 6')->assertSee('Stop for the day when')->assertSee('Close before funding is charged')->assertSee('being built')
             ->assertSee('Enter the trade')->set('ir.entry.params.wait_tf', '3m')->assertSee('minutes of the start; none in time = no trade')
             ->set('ir.entry.params.wait_tf', 'none')  // mtf-entry-1 (29 Dec 2026)
+            ->assertSee('A candle closes against the trade')->call('toggleExit', 'candle')
+            ->assertSet('ir.exit.0.block', 'candle_exit')->set('ir.exit.0.params.tf', '1h')->call('toggleExit', 'candle')  // mtf-exit-1
             ->call('toggleGuard', 'max_losses')->assertSet('ir.day_limits.max_losses', 2)
             ->assertSee('win today')->call('toggleGuard', 'max_wins')->assertSet('ir.day_limits.max_wins', 1)  // stop after a win (29 Dec 2026)
             ->call('toReview')->assertSee('no new trade after 1 winning trade that day')->assertSee('Step 6 of 6')->assertSee('Check it, then test it')->assertSee('From paper to automatic')

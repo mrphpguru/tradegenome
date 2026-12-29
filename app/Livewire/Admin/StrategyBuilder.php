@@ -938,6 +938,7 @@ class StrategyBuilder extends Component
             $row === 'flip' && ! in_array('signal_flip', array_column($this->ir['exit'] ?? [], 'block'), true)
                 && array_diff(['long', 'short'], array_column($this->ir['ways'] ?? [], 'side')) !== [] => null,  // nothing to flip to
             $row === 'flip' => $flipExit('signal_flip', []),
+            $row === 'candle' => $flipExit('candle_exit', ['tf' => $this->ir['tf'] ?? '15m', 'line' => 'ema', 'period' => 20]),  // mtf-exit-1
             ! $options && $row === 'target' => $this->ir['target']['params'] = ($this->ir['target']['params']['kind'] ?? 'none') === 'none'
                 ? ['kind' => 'r', 'r' => 2] : ['kind' => 'none'],
             ! $options && in_array($row, ['breakeven', 'half_off', 'trail_atr', 'trail_swing'], true) => $this->toggleManage($row),
@@ -969,7 +970,7 @@ class StrategyBuilder extends Component
         } elseif (count($this->ir['manage'] ?? []) < 4) {
             $this->ir['manage'][] = ['block' => 'manage', 'params' => ['kind' => $kind] + match ($kind) {
                 'breakeven', 'half_off' => ['at_r' => 1],
-                'trail_atr' => ['atr_mult' => 2],
+                'trail_atr' => ['atr_mult' => 2, 'tf' => $this->ir['tf'] ?? '15m'],  // mtf-exit-1: its own candles, the rule's to start
                 default => ['tf' => $this->ir['tf'] ?? '15m'],
             }];
         }

@@ -503,3 +503,27 @@ def test_the_entry_waits_for_a_smaller_timeframe_to_confirm():
     assert run(h) == [] and len(run(h, within_min=15)) == 1
     st = ir_eval.story({**rule, "entry": {"block": "order", "params": {"type": "close", "wait_tf": "1m", "within_min": 5}}}, g, got[0]["conf_ms"])
     assert any(s["step"] == "Entry on 1M" and "a candle closed the trade's way on 1M" in s["text"] for s in st["steps"])
+
+
+def test_exits_read_their_own_timeframe():
+    """mtf-exit-1 (owner 29 Dec 2026: "entry exit on another … it might be any time frame"): candle_exit closes the trade when a
+    candle of its own timeframe closes against it past the library EMA; a refined 1M entry keeps the rule's timeframe for following
+    the trade (trails, exits)."""
+    f, t0 = {}, ms(2026, 1, 13, 19)
+    for k in range(-360, 600):  # from 13:00: the EMA (warm-up 5 × period candles) is ready before the trade
+        f[t0 + k * MIN] = (3712.0, 3713.0, 3711.0, 3712.0)
+    f[t0 + 30 * MIN] = (3745.0, 3751.0, 3744.0, 3746.0)  # the sweep of 3750 → sell, entry 3712 at 19:31, stop 3751
+    for k in range(60, 120):  # from 20:00 price climbs (against the sell) but stays under the 3751 stop
+        f[t0 + k * MIN] = (3712.0 + (k - 60) * 0.5, 3713.0 + (k - 60) * 0.5, 3711.5 + (k - 60) * 0.5, 3712.5 + (k - 60) * 0.5)
+    rule = _sweep_rule(["round:50"])
+    rule["target"] = {"block": "target", "params": {"kind": "r", "r": 5}}
+    base = ir_eval.past_ir(rule, f, since_ms=t0 - 3_600_000)["setups"]
+    assert len(base) == 1 and base[0]["exit_kind"] != "candle close"
+    r15 = {**rule, "exit": [{"block": "candle_exit", "params": {"tf": "15m", "line": "ema", "period": 3}}]}
+    got = ir_eval.past_ir(r15, f, since_ms=t0 - 3_600_000)["setups"]
+    assert len(got) == 1 and got[0]["exit_kind"] == "candle close" and got[0]["exit_ms"] < base[0]["exit_ms"]
+    assert (got[0]["exit_ms"] - MIN - ms(2026, 1, 13, 0)) % (15 * MIN) == 0  # out at a 15M candle's close (+ one minute)
+    r5 = {**rule, "exit": [{"block": "candle_exit", "params": {"tf": "5m", "line": "ema", "period": 3}}]}
+    got5 = ir_eval.past_ir(r5, f, since_ms=t0 - 3_600_000)["setups"]
+    assert got5[0]["exit_kind"] == "candle close" and got5[0]["exit_ms"] <= got[0]["exit_ms"]  # the 5M sees it no later
+    assert "candle_exit" in ir_eval.EXITS and ir_eval.coverage(r15) == []

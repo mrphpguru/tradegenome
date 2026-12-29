@@ -769,68 +769,73 @@
      "note": "mtf-entry-1 (owner 29 Dec 2026: \"signal in one time frame, entry exit on another … it might be any time frame\"): wait_tf = the entry's own timeframe, smaller than the signal's; after the start the first candle of that timeframe within within_min minutes that shows `confirm` (Mark Library candles / structure) becomes the signal candle: the entry, a stop at the signal candle and the ATR read it; none in time = no trade at that start."
     },
     "stop": {
-      "role": "stop",
-      "label": "Stop",
-      "needs_window": false,
-      "words": "Stop: {at}{offset_pts? {offset_pts} pts beyond}{min_atr?, at least {min_atr} ATR from entry}",
-      "params": {
-        "at": {
-          "type": "enum",
-          "values": [
-            "signal_candle",
-            "swing",
-            "line",
-            "points",
-            "atr",
-            "level",
-            "none"
-          ],
-          "required": true,
-          "words": {
-            "signal_candle": "the other end of the signal candle",
-            "swing": "the last swing",
-            "line": "the trend line",
-            "points": "{points} pts from entry",
-            "atr": "{atr_mult} ATR from entry",
-            "level": "{level}",
-            "none": "none on the chart: the position's own exits or the time exit close it"
-          }
-        },
-        "level": {
-          "type": "ref",
-          "needs": [],
-          "note": "with at = level: '<id>.<output>'"
-        },
-        "points": {
-          "type": "number",
-          "min": 0,
-          "max": 100000,
-          "unit": "price points"
-        },
-        "atr_mult": {
-          "type": "number",
-          "min": 0.1,
-          "max": 20,
-          "unit": "ATR",
-          "default": 1.5
-        },
-        "offset_pts": {
-          "type": "number",
-          "min": 0,
-          "max": 100000,
-          "default": 0,
-          "unit": "price points"
-        },
-        "min_atr": {
-          "type": "number",
-          "min": 0,
-          "max": 10,
-          "unit": "ATR",
-          "suggest": 1,
-          "note": "with at = line or swing: the smallest stop distance; a stop closer than this is moved out to it. Left out = no smallest distance"
-        }
+     "role": "stop",
+     "label": "Stop",
+     "needs_window": false,
+     "words": "Stop: {at}{offset_pts? {offset_pts} pts beyond}{min_atr?, at least {min_atr} ATR from entry}",
+     "params": {
+      "at": {
+       "type": "enum",
+       "values": [
+        "signal_candle",
+        "swing",
+        "line",
+        "points",
+        "atr",
+        "level",
+        "none"
+       ],
+       "required": true,
+       "words": {
+        "signal_candle": "the other end of the signal candle",
+        "swing": "the last swing",
+        "line": "the trend line",
+        "points": "{points} pts from entry",
+        "atr": "{atr_mult} ATR from entry",
+        "level": "{level}",
+        "none": "none on the chart: the position's own exits or the time exit close it"
+       }
       },
-      "outputs": []
+      "level": {
+       "type": "ref",
+       "needs": [],
+       "note": "with at = level: '<id>.<output>'"
+      },
+      "points": {
+       "type": "number",
+       "min": 0,
+       "max": 100000,
+       "unit": "price points"
+      },
+      "atr_mult": {
+       "type": "number",
+       "min": 0.1,
+       "max": 20,
+       "unit": "ATR",
+       "default": 1.5
+      },
+      "offset_pts": {
+       "type": "number",
+       "min": 0,
+       "max": 100000,
+       "default": 0,
+       "unit": "price points"
+      },
+      "min_atr": {
+       "type": "number",
+       "min": 0,
+       "max": 10,
+       "unit": "ATR",
+       "suggest": 1,
+       "note": "with at = line or swing: the smallest stop distance; a stop closer than this is moved out to it. Left out = no smallest distance"
+      },
+      "atr_tf": {
+       "type": "timeframe",
+       "required": false,
+       "note": "mtf-exit-1: the ATR of this timeframe for at = atr (default the rule's)"
+      }
+     },
+     "outputs": []
     },
     "target": {
       "role": "target",
@@ -882,44 +887,45 @@
       "outputs": []
     },
     "manage": {
-      "role": "manage",
-      "label": "Manage",
-      "needs_window": false,
-      "words": "Manage: {kind}",
-      "params": {
-        "kind": {
-          "type": "enum",
-          "values": [
-            "breakeven",
-            "half_off",
-            "trail_atr",
-            "trail_swing"
-          ],
-          "required": true,
-          "words": {
-            "breakeven": "stop to entry at {at_r} R",
-            "half_off": "take half off at {at_r} R",
-            "trail_atr": "trail the stop {atr_mult} ATR behind",
-            "trail_swing": "trail the stop behind each {tf} swing"
-          }
-        },
-        "at_r": {
-          "type": "number",
-          "min": 0.1,
-          "max": 50,
-          "unit": "R"
-        },
-        "atr_mult": {
-          "type": "number",
-          "min": 0.1,
-          "max": 20,
-          "unit": "ATR"
-        },
-        "tf": {
-          "type": "timeframe"
-        }
+     "role": "manage",
+     "label": "Manage",
+     "needs_window": false,
+     "words": "Manage: {kind}",
+     "params": {
+      "kind": {
+       "type": "enum",
+       "values": [
+        "breakeven",
+        "half_off",
+        "trail_atr",
+        "trail_swing"
+       ],
+       "required": true,
+       "words": {
+        "breakeven": "stop to entry at {at_r} R",
+        "half_off": "take half off at {at_r} R",
+        "trail_atr": "trail the stop {atr_mult} ATR behind{tf? on {tf} candles}",
+        "trail_swing": "trail the stop behind each {tf} swing"
+       }
       },
-      "outputs": []
+      "at_r": {
+       "type": "number",
+       "min": 0.1,
+       "max": 50,
+       "unit": "R"
+      },
+      "atr_mult": {
+       "type": "number",
+       "min": 0.1,
+       "max": 20,
+       "unit": "ATR"
+      },
+      "tf": {
+       "type": "timeframe"
+      }
+     },
+     "outputs": [],
+     "note": "mtf-exit-1 (29 Dec 2026): trail_atr may name its own tf (the ATR and the step of that timeframe; none = the rule's)."
     },
     "time_exit": {
       "role": "exit",
@@ -951,6 +957,48 @@
         }
       },
       "outputs": []
+    },
+    "candle_exit": {
+     "role": "exit",
+     "label": "A candle closes against the trade",
+     "needs_window": false,
+     "words": "Exit: out when a {tf} candle closes against the trade past {line} (the next minute's open)",
+     "plain_words": "a {tf} candle closes against the trade past {line}",
+     "short": "{tf} close past {line}",
+     "params": {
+      "tf": {
+       "type": "timeframe",
+       "default": "15m",
+       "required": true
+      },
+      "line": {
+       "type": "enum",
+       "values": [
+        "ema",
+        "swing"
+       ],
+       "default": "ema",
+       "required": true,
+       "words": {
+        "ema": "the EMA {period}",
+        "swing": "the last swing low (a buy) or high (a sell)"
+       },
+       "labels": {
+        "ema": "the EMA",
+        "swing": "the last swing"
+       }
+      },
+      "period": {
+       "type": "int",
+       "min": 2,
+       "max": 500,
+       "default": 20,
+       "required": false,
+       "unit": "candles"
+      }
+     },
+     "outputs": [],
+     "note": "mtf-exit-1 (owner 29 Dec 2026: \"signal in one time frame, entry exit on another … it might be any time frame\"): a candle of its own timeframe (any, smaller or larger than the rule's) closes against the trade past the library EMA(period) of that timeframe or the last swing of those candles; out at the next minute's open."
     },
     "signal_flip": {
       "role": "exit",

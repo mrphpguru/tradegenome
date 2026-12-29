@@ -199,6 +199,18 @@
         @if (\App\Domain\StrategyCompiler\Blocks\OpenFor::capped($ir))
             <p class="tg-st-help" role="note">No time limit is set, so a trade closes after 3 days at the latest. For a longer trade switch on "Open for a while" and choose days, weeks or months.</p>
         @endif
+        @php $k = $blockAt('candle_exit'); $ceDef = $blocks['candle_exit']; @endphp
+        <div class="tg-st-row">{!! $sw($k !== null, 'candle', 'A candle closes against the trade') !!}
+            <span class="t">A
+                @if ($k !== null)
+                    @include('livewire.admin.partials.builder-pill', ['path' => "ir.exit.$k.params.tf", 'spec' => $ceDef['params']['tf'], 'only' => null])
+                    candle closes against the trade past
+                    @include('livewire.admin.partials.builder-pill', ['path' => "ir.exit.$k.params.line", 'spec' => $ceDef['params']['line'], 'only' => null])
+                    @if (($ir['exit'][$k]['params']['line'] ?? 'ema') === 'ema')
+                        @include('livewire.admin.partials.builder-pill', ['path' => "ir.exit.$k.params.period", 'spec' => $ceDef['params']['period'], 'only' => null])
+                    @endif
+                @else {{ strtoupper($ir['tf'] ?? '15m') }} candle closes against the trade past the EMA 20 @endif
+                <span class="sub">any timeframe, smaller or larger than the signal's; out at the next minute's open</span></span></div>
         @php $k = $blockAt('signal_flip'); @endphp
         <div class="tg-st-row">{!! $sw($k !== null, 'flip', 'The signal flips', ! $canFlip && $k === null) !!}
             <span class="t">The signal flips<span class="sub">{{ $canFlip ? 'a box of the other side (Which way?) turns true' : 'optional: you can leave this off. It needs a Buy if and a Sell if box in step '.($legs ? '3' : '2') }}</span></span></div>
@@ -240,7 +252,12 @@
                         @if ($k !== null)
                             @include('livewire.admin.partials.builder-pill', ['path' => "ir.manage.$k.params.$param", 'spec' => $mDef['params'][$param], 'only' => null])
                         @else {{ ['at_r' => '1', 'atr_mult' => '2', 'tf' => strtoupper($ir['tf'] ?? '15m')][$param] }} @endif
-                        {{ $after }}</span></div>
+                        {{ $after }}
+                        @if ($kind === 'trail_atr' && $k !== null)
+                            on {{-- mtf-exit-1: the trail's own candles --}}
+                            @include('livewire.admin.partials.builder-pill', ['path' => "ir.manage.$k.params.tf", 'spec' => $mDef['params']['tf'], 'only' => null])
+                            candles
+                        @endif</span></div>
             @endforeach
         @endif
     </section>

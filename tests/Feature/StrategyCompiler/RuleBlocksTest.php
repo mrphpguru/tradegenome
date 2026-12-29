@@ -456,6 +456,18 @@ class RuleBlocksTest extends TestCase
         $this->assertStringNotContainsString('must confirm', (new IrRenderer(new Vocabulary))->text($ir));
     }
 
+    public function test_exits_name_their_own_timeframe(): void
+    {
+        // mtf-exit-1, 29 Dec 2026
+        $ir = self::londonPullback();
+        $ir['exit'] = [['block' => 'candle_exit', 'params' => ['tf' => '1h', 'line' => 'ema', 'period' => 20]]];
+        $ir['manage'] = [['block' => 'manage', 'params' => ['kind' => 'trail_atr', 'atr_mult' => 2, 'tf' => '5m']]];
+        $this->assertSame([], app(IrValidator::class)->validate($ir));
+        $text = (new IrRenderer(new Vocabulary))->text($ir);
+        $this->assertStringContainsString('Out when a 1H candle closes against the trade past the EMA 20', $text);
+        $this->assertStringContainsString('Trail the stop 2 ATR behind on 5M candles', $text);
+    }
+
     public function test_the_hash_ignores_key_order_but_not_values(): void
     {
         $h = new IrHasher;

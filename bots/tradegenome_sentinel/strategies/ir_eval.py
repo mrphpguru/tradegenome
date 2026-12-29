@@ -1892,7 +1892,7 @@ SETUP = {"ema_cross": b_ema_cross, "at_time": b_at_time, "candle_pair": b_candle
          "macd_cross": b_lib_start, "supertrend_flip": b_lib_start, "bands_break": b_lib_start, "trend_line": b_lib_start, "structure": b_lib_start, "level": b_level,
          "candle_shape": b_candle_shape, "zone": b_lib_start}
 MANAGE = {"breakeven", "half_off", "trail_atr", "trail_swing"}
-EXITS = {"time_exit", "time_in_trade", "signal_flip"}  # Step 4 "When to exit" (owner 21 Dec 2026)
+EXITS = {"time_exit", "time_in_trade", "signal_flip", "candle_exit"}  # Step 4 "When to exit" (owner 21 Dec 2026); candle_exit mtf-exit-1
 
 
 def later_day(D: Day, at: int) -> Day:
@@ -2039,12 +2039,13 @@ def trade(D: Day) -> dict | None:
     ir, f, sg = D.ir, D.f, D.dir
     en, st_, tg = ir["entry"].get("params") or {}, ir["stop"].get("params") or {}, ir["target"].get("params") or {}
     t_sig, sig, tf = D.t, D.signal, D.signal_tf
+    tf_entry = tf  # mtf-entry-1: the order's own candles (valid_bars); the stop's ATR, trails and exits keep the rule's timeframe
     if entry_tf(ir):  # mtf-entry-1: the entry waits for its own timeframe's confirmation; its candle becomes the signal candle
         got = refine_entry(D, en)
         if got is None:
             D.expired = D.t + int(en.get("within_min", 15)) * MIN - MIN  # nothing in time: the next start is a later one
             return None
-        t_sig, sig, tf = got
+        t_sig, sig, tf_entry = got
         D.refined = {"from_ms": D.t, "at_ms": t_sig, "tf": tf, "confirm": en.get("confirm", "close_with"), "candle": sig}
     t_exit = min((D.next_at(b["params"]["at"], t_sig) for b in ir.get("exit") or [] if b.get("block") == "time_exit"), default=t_sig + CAP_DAYS * DAY_MS)
     hold = held_position(ir)
@@ -2065,7 +2066,7 @@ def trade(D: Day) -> dict | None:
             level += off_e * sg if typ == "stop" else -off_e * sg
     if level is None:
         return None
-    valid = int(en.get("valid_bars", 1)) * tf * MIN
+    valid = int(en.get("valid_bars", 1)) * tf_entry * MIN
     t, filled = t_sig, None
     while t < t_sig + valid and t < t_exit:
         b = f.get(t)
@@ -2101,10 +2102,11 @@ def trade(D: Day) -> dict | None:
     elif at_ == "points":
         stop = px - sg * float(st_["points"])
     elif at_ == "atr":
-        a = atr(f, t_sig, tf, D.tz, 14, D.hours)
+        atf = TF_MIN.get(st_.get("atr_tf") or "", tf)  # mtf-exit-1: the ATR of the stop's own timeframe
+        a = atr(f, t_sig, atf, D.tz, 14, D.hours)
         stop = None if a is None else px - sg * float(st_["atr_mult"]) * a
         if a is None:
-            _short_atr(D, tf)
+            _short_atr(D, atf)
     elif at_ == "none":  # option legs: the position's own exits or the time exit close it (validator allows it only then)
         stop = None
     else:
@@ -2139,6 +2141,29 @@ def trade(D: Day) -> dict | None:
     return _follow(D, {"sg": sg, "tf": tf, "conf_ms": D.t, "entry_ms": t_in, "px": px, "stop": stop, "target": target, "risk": risk, "t_exit": t_exit, "why": exit_why})
 
 
+def candle_exit_hit(D: Day, p: dict, at: int, sg: int, t_in: int) -> bool:
+    """mtf-exit-1 (owner 29 Dec 2026: "entry exit on another … any time frame"): a candle of the exit's own timeframe that closed
+    at `at` (after the entry) closed against the trade past its line: the library EMA(period) of that timeframe, or the last
+    swing low (a buy) / high (a sell) of that timeframe's candles confirmed before it."""
+    tf = TF_MIN[p.get("tf") or D.ir.get("tf", "15m")]
+    if (at - t_in) < tf * MIN:
+        return False
+    if p.get("line", "ema") == "ema":
+        rows, idx = _ema_day(D, tf, int(p.get("period", 20)))
+        i = idx.get(at - tf * MIN)
+        if i is None or rows[i][2] is None:
+            return False
+        c = float(rows[i][1][3])
+        return (c - float(rows[i][2])) * sg < 0
+    t0 = at - tf * MIN
+    bars = [c for x in grid(t0 - 40 * tf * MIN, at, tf, D.tz, D.hours) if (c := candle(D.f, x, tf, D.hours))]
+    if len(bars) < 8:
+        return False
+    sh, sl = swing_points(bars[:-1], 3)
+    lvl = (bars[sl[-1]][2] if sl else None) if sg == 1 else (bars[sh[-1]][1] if sh else None)
+    return lvl is not None and (float(bars[-1][3]) - float(lvl)) * sg < 0
+
+
 KEEP_BACK_MS = DAY_MS  # an open trade is kept as it stood a day ago: a minute that is stored late still counts
 
 
@@ -2150,6 +2175,8 @@ def _follow(D: Day, p: dict) -> dict:
     hold = held_position(ir)
     flip = any(b.get("block") == "signal_flip" for b in ir.get("exit") or [])
     mg = {b["params"]["kind"]: b["params"] for b in ir.get("manage") or []}
+    trail_tf = TF_MIN.get((mg.get("trail_atr") or {}).get("tf") or "", tf)  # mtf-exit-1: an ATR trail on its own candles
+    cx = next((b["params"] for b in ir.get("exit") or [] if b.get("block") == "candle_exit"), None)  # mtf-exit-1
     t, cur, half_px, shift, out, kept = p.get("at", t_in), p.get("cur", stop0), p.get("half_px"), p.get("shift", 0.0), None, None
     rolled, n_rolls = p.get("rolled", 0), p.get("n_rolls", 0)
     last = _STORE.last if _STORE is not None else max(f)
@@ -2177,6 +2204,9 @@ def _follow(D: Day, p: dict) -> dict:
             if flip and t + MIN < t_exit and (t + MIN) in f and flipped(later_day(D, t + MIN) if long else D, t + MIN):  # out at the next minute's open
                 out = (t + MIN, f[t + MIN][0], "flip")
                 break
+            if cx and t + MIN < t_exit and (t + MIN) in f and candle_exit_hit(later_day(D, t + MIN) if long else D, cx, t + MIN, sg, t_in):
+                out = (t + MIN, f[t + MIN][0], "candle close")  # out at the next minute's open
+                break
             best = (b[1] - px) if sg == 1 else (px - b[2])
             if risk is None:
                 t += MIN
@@ -2185,9 +2215,9 @@ def _follow(D: Day, p: dict) -> dict:
                 cur = px
             if "half_off" in mg and half_px is None and best >= float(mg["half_off"]["at_r"]) * risk:
                 half_px = px + sg * float(mg["half_off"]["at_r"]) * risk
-            if ("trail_atr" in mg or "trail_swing" in mg) and (t + MIN - t_in) % (tf * MIN) == 0:
+            if ("trail_atr" in mg or "trail_swing" in mg) and (t + MIN - t_in) % ((trail_tf if "trail_atr" in mg else tf) * MIN) == 0:
                 if "trail_atr" in mg:
-                    a = atr(f, t + MIN, tf, D.tz, 14, D.hours)
+                    a = atr(f, t + MIN, trail_tf, D.tz, 14, D.hours)
                     lvl = None if a is None else ((b[3] - float(mg["trail_atr"]["atr_mult"]) * a) if sg == 1 else
                                                   (b[3] + float(mg["trail_atr"]["atr_mult"]) * a))
                 else:

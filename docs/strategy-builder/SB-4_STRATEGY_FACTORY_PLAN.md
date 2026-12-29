@@ -500,7 +500,18 @@ the trade keeps the start's time as its key (Story, paper). Story step "Entry on
 the Exit screen. The read maps "drop to the 1-minute for the entry". Video 85 on gold since 1 Feb (gross R, before fees): on the 5M
 signal candle 115 trades −4R, stop about $5.35; 1M close the trade's way 117 −3R, stop $2.11; 1M engulfing or rejection 112
 +5R; 1M CHoCH within 30 min 46 −7R; 3M close 119 −17R. A smaller stop makes fees a bigger share of 1R. Exit pieces on their own
-timeframe (part 2) not built yet.
+timeframe (part 2) not built yet. After the bench's fees every one of these entries loses on video 85 (5M signal candle −52R,
+1M close −99R, 1M engulfing or rejection −80R, 1M CHoCH −31R, 3M −68R): the smaller stop makes fees a far bigger share of 1R.
+
+Exits on their own timeframe (mtf-exit-1, 29 Dec 2026, same owner words; coordinator go-ahead for part 2): exit block
+`candle_exit` {tf (any, smaller or larger than the rule's), line ema (period) | swing} = out at the next minute's open when a
+candle of that timeframe closes against the trade past the library EMA of that timeframe or past its last swing
+(`ir_eval.candle_exit_hit`); manage `trail_atr` may name its own `tf` (the ATR and the step of that timeframe); stop `atr_tf` =
+an ATR stop of another timeframe. A refined lower-timeframe entry now keeps the rule's timeframe for following the trade (trails,
+exits, the ATR stop); only the order's valid candles use the entry timeframe. Builder: Exit screen row "A [15M] candle closes
+against the trade past [the EMA] [20]", the ATR trail's "on [5M] candles" pill. Video 85 (gross / after fees since 1 Feb): 2R
+target −4 / −52R; no target, out on a 15M close past EMA 20 −8 / −56R; 1H −33 / −79R; 2R + 15M swing close −2 / −51R; ATR
+trail on 15M −7 / −54R; 1M entry + 15M EMA close +9 / −75R. No version of this video survives fees.
 
 ## 8 · Measures
 
