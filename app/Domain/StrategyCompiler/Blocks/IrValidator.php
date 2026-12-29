@@ -58,6 +58,11 @@ final class IrValidator
         $this->setup($ir['setup']);
         $this->marketHours($ir);
         $this->roleBlock('entry', $ir['entry'], 'entry');
+        $mins = ['1m' => 1, '3m' => 3, '5m' => 5, '15m' => 15, '30m' => 30, '1h' => 60, '4h' => 240, '1d' => 1440];
+        $wait = $ir['entry']['params']['wait_tf'] ?? 'none';  // mtf-entry-1 (29 Dec 2026): the entry's own timeframe is smaller than the signal's
+        if ($wait !== 'none' && isset($mins[$wait]) && ($mins[$wait] >= ($mins[$ir['tf'] ?? ''] ?? PHP_INT_MAX))) {
+            $this->err('entry.params.wait_tf', 'must be a smaller timeframe than the rule\'s '.strtoupper((string) ($ir['tf'] ?? '')).' signal');
+        }
         $this->roleBlock('stop', $ir['stop'], 'stop');
         $this->roleBlock('target', $ir['target'], 'target');
         foreach (['manage' => 4, 'exit' => 3] as $part => $max) {

@@ -1232,6 +1232,8 @@ class StrategyBuilderTest extends TestCase
             ->call('setLeverage', 10)->assertSet('ir.money.leverage', 10)->call('setLeverage', 7)->assertSet('ir.money.leverage', 10)
             ->set('ir.money.size.value', '2.5')->assertSet('ir.money.size.value', 2.5)
             ->call('toExits')->assertSee('Step 5 of 6')->assertSee('Stop for the day when')->assertSee('Close before funding is charged')->assertSee('being built')
+            ->assertSee('Enter the trade')->set('ir.entry.params.wait_tf', '3m')->assertSee('minutes of the start; none in time = no trade')
+            ->set('ir.entry.params.wait_tf', 'none')  // mtf-entry-1 (29 Dec 2026)
             ->call('toggleGuard', 'max_losses')->assertSet('ir.day_limits.max_losses', 2)
             ->assertSee('win today')->call('toggleGuard', 'max_wins')->assertSet('ir.day_limits.max_wins', 1)  // stop after a win (29 Dec 2026)
             ->call('toReview')->assertSee('no new trade after 1 winning trade that day')->assertSee('Step 6 of 6')->assertSee('Check it, then test it')->assertSee('From paper to automatic')

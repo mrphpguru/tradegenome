@@ -120,7 +120,10 @@ candle; such a confirming candle is part of the rule, never left out. A confirmi
 "volume_level" on the same timeframe: "side": "above", "mult": 1.5 unless the video gives a number, "period": 20; "low volume"
 = "side": "below", "mult": 1. Price above / below VWAP is "price_vs_vwap". RSI inside a band ("RSI 30 to 35
 for buys, about 70 for sells") is "rsi_band" with "low" / "high" for buys and "mirror": true; one level is "rsi_level".
-"Skip it if the target (2R, 3R) can't be reached before a higher-timeframe level / the next liquidity" is "room_to_level":
+A signal on one timeframe with the entry on a smaller one ("then drop to the 1-minute / 3-minute for the entry", "refine on the
+lower timeframe") is the entry's "wait_tf" (the smaller timeframe), "confirm" (close_with, engulfing, rejection, turn = either,
+strong, choch = a structure turn, bos) and "within_min" (how long it may wait, 15 unless the video says); the start stays on the
+signal timeframe. "Skip it if the target (2R, 3R) can't be reached before a higher-timeframe level / the next liquidity" is "room_to_level":
 "of": "target" (or "fixed" with "min_r" when the video names its own number), "items" = the levels it names: Sentinel's
 liquidity levels "liq:all" (or "liq:1h" / "liq:4h" for 1H / 4H highs and lows, "liq:pd" for the previous day's), earlier
 levels "lvl:prev_day", "lvl:prev_week", round numbers. When the video trades a support or resistance ZONE from several touches, equal highs / equal lows

@@ -473,3 +473,33 @@ def test_the_bias_check_chooses_its_timeframes_and_can_be_not_against():
     finally:
         bias.LOAD = None
         bias._CACHE.clear()
+
+
+def test_the_entry_waits_for_a_smaller_timeframe_to_confirm():
+    """mtf-entry-1 (owner 29 Dec 2026: "signal in one time frame, entry exit on another … it might be any time frame"): after the
+    start the entry watches its own smaller timeframe for within_min minutes; the first candle that confirms the trade's way becomes
+    the signal candle (entry, stop at the signal candle); none in time = no trade; the trade keeps the start's time as its key."""
+    f, t0 = {}, ms(2026, 1, 13, 19)
+    for k in range(240):
+        f[t0 + k * MIN] = (3712.0, 3713.0, 3711.0, 3712.0)
+    f[t0 + 30 * MIN] = (3745.0, 3751.0, 3744.0, 3746.0)  # the sweep of 3750 → sell, start at 19:31
+    rule = _sweep_rule(["round:50"])
+    rule["target"] = {"block": "target", "params": {"kind": "r", "r": 2}}
+    plain = ir_eval.past_ir(rule, f, since_ms=t0 - 3_600_000)["setups"]
+    assert len(plain) == 1 and float(plain[0]["stop"]) == 3751.0
+
+    def run(f_, **p):
+        r = {**rule, "entry": {"block": "order", "params": {"type": "close", "wait_tf": "1m", "within_min": 5, **p}}}
+        return ir_eval.past_ir(r, f_, since_ms=t0 - 3_600_000)["setups"]
+    # flat 1M candles never close the trade's way: no trade
+    assert run(f) == []
+    g = dict(f)
+    g[t0 + 33 * MIN] = (3712.0, 3714.0, 3709.0, 3710.0)  # 19:33 a red 1M candle: closes the sell's way
+    got = run(g)
+    assert len(got) == 1 and got[0]["conf_ms"] == plain[0]["conf_ms"] and got[0]["side"] == "short"
+    assert got[0]["entry_ms"] == t0 + 34 * MIN and float(got[0]["stop"]) == 3714.0  # entered after it, stop above that 1M candle
+    h = dict(f)
+    h[t0 + 40 * MIN] = (3712.0, 3714.0, 3709.0, 3710.0)  # 9 minutes after the start: too late for within 5
+    assert run(h) == [] and len(run(h, within_min=15)) == 1
+    st = ir_eval.story({**rule, "entry": {"block": "order", "params": {"type": "close", "wait_tf": "1m", "within_min": 5}}}, g, got[0]["conf_ms"])
+    assert any(s["step"] == "Entry on 1M" and "a candle closed the trade's way on 1M" in s["text"] for s in st["steps"])

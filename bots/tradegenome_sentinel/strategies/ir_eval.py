@@ -505,6 +505,7 @@ class Day:
         self.cache: dict = {}  # per-day values shared by the day's trades (run_day passes one dict), e.g. _ema_day
         self.level_at: int | None = None  # when the step now running starts looking: "previous" levels end by then
         self.room: dict | None = None  # room-1: what the room check measured at the fill (room_check)
+        self.refined: dict | None = None  # mtf-entry-1: the entry timeframe's confirming candle (refine_entry)
 
     def level(self, base: str) -> dict | None:
         """A global level (config/levels.json, lvl:...) as seen by the step now running: {high, low, mid, range}."""
@@ -1996,10 +1997,55 @@ def held_to(D: Day) -> date | None:
     return day if day > D.d else None
 
 
+ENTRY_CONFIRMS = ("close_with", "engulfing", "rejection", "turn", "strong", "choch", "bos")
+
+
+def entry_tf(ir: dict) -> int | None:
+    """The entry's own timeframe in minutes (mtf-entry-1), or None when the entry is on the signal candle."""
+    w = ((ir.get("entry") or {}).get("params") or {}).get("wait_tf") or "none"
+    return TF_MIN.get(w) if w != "none" else None
+
+
+def refine_entry(D: Day, p: dict) -> tuple[int, tuple, int] | None:
+    """mtf-entry-1 (owner 29 Dec 2026: "signal in one time frame, entry exit on another … it might be any time frame"): after the
+    start, watch the entry's own (smaller) timeframe for `within_min` minutes and take the first of its candles that confirms
+    the trade's way: close_with (closes the trade's way), engulfing / rejection / strong / turn (either shape) from the Mark
+    Library candles, choch (a structure turn) / bos (a structure break with the trend) from the library structure. Returns
+    (that candle's close, its (o, h, l, c), its minutes) or None when none came in time."""
+    tf = TF_MIN[p["wait_tf"]]
+    how = p.get("confirm", "close_with")
+    t0, end, sg = D.t, D.t + int(p.get("within_min", 15)) * MIN, D.dir
+    if how in ("engulfing", "rejection", "strong", "turn"):
+        rows, ev = _side_events(D, tf, how)
+        hit = lambda t, c, v: any(e["side"] == sg for e in ev.get(t, ()))  # noqa: E731
+    elif how in ("choch", "bos"):
+        rows = _lib_day(D, "structure_side", {"tf": p["wait_tf"]}, tf)
+        kind = "turn" if how == "choch" else "continue"
+        hit = lambda t, c, v: bool(v) and any(e["kind"] == kind and e["side"] == sg for e in v["events"])  # noqa: E731
+    else:
+        rows = _ema_day(D, tf, 2)[0]
+        hit = lambda t, c, v: (float(c[3]) - float(c[0])) * sg > 0  # noqa: E731
+    import bisect
+    for t, c, v in rows[bisect.bisect_left(rows, t0 - tf * MIN, key=lambda r: r[0]):]:
+        close = t + tf * MIN
+        if close > end:
+            break
+        if close > t0 and hit(t, c, v):
+            return close, tuple(float(x) for x in c[:4]), tf
+    return None
+
+
 def trade(D: Day) -> dict | None:
     ir, f, sg = D.ir, D.f, D.dir
     en, st_, tg = ir["entry"].get("params") or {}, ir["stop"].get("params") or {}, ir["target"].get("params") or {}
     t_sig, sig, tf = D.t, D.signal, D.signal_tf
+    if entry_tf(ir):  # mtf-entry-1: the entry waits for its own timeframe's confirmation; its candle becomes the signal candle
+        got = refine_entry(D, en)
+        if got is None:
+            D.expired = D.t + int(en.get("within_min", 15)) * MIN - MIN  # nothing in time: the next start is a later one
+            return None
+        t_sig, sig, tf = got
+        D.refined = {"from_ms": D.t, "at_ms": t_sig, "tf": tf, "confirm": en.get("confirm", "close_with"), "candle": sig}
     t_exit = min((D.next_at(b["params"]["at"], t_sig) for b in ir.get("exit") or [] if b.get("block") == "time_exit"), default=t_sig + CAP_DAYS * DAY_MS)
     hold = held_position(ir)
     if hold:
@@ -2041,7 +2087,7 @@ def trade(D: Day) -> dict | None:
                 stop0 -= sg * float(st_.get("offset_pts", 0))
             r0 = None if stop0 is None else (level - stop0) * sg
             tgt0 = level + sg * r0 * float(tg["r"]) if (tg.get("kind") == "r" and r0) else (D.ref(tg["level"]) if tg.get("kind") == "level" else _move_target(D, tg["kind"]))
-            return {"side": "long" if sg == 1 else "short", "status": "pending", "conf_ms": t_sig, "entry_ms": None,
+            return {"side": "long" if sg == 1 else "short", "status": "pending", "conf_ms": D.t, "entry_ms": None,
                     "valid_to": t_sig + valid, "entry": f"{level:.4f}", "stop": None if stop0 is None else f"{stop0:.4f}",
                     "target": None if tgt0 is None else f"{tgt0:.4f}", "order": typ, "skipped": False}
         D.expired = min(t_sig + valid, t_exit) - MIN  # one order at a time: the next start is one that closes once it has lapsed
@@ -2090,7 +2136,7 @@ def trade(D: Day) -> dict | None:
         return None
     if not room_check(D, px, stop, target, risk):  # room-1: not enough room to the next level: no trade, the next start may
         return None
-    return _follow(D, {"sg": sg, "tf": tf, "conf_ms": t_sig, "entry_ms": t_in, "px": px, "stop": stop, "target": target, "risk": risk, "t_exit": t_exit, "why": exit_why})
+    return _follow(D, {"sg": sg, "tf": tf, "conf_ms": D.t, "entry_ms": t_in, "px": px, "stop": stop, "target": target, "risk": risk, "t_exit": t_exit, "why": exit_why})
 
 
 KEEP_BACK_MS = DAY_MS  # an open trade is kept as it stood a day ago: a minute that is stored late still counts
@@ -2857,6 +2903,15 @@ def _indicator_story(out: dict, D: Day, done: list, first: int, until: int) -> N
             out["steps"].append({"ms": keep_t, "tf": out["tf"], "step": "Which way", "text": f"{'buy' if sd == 1 else 'sell'}: " + "; ".join(said)})
     finally:
         D.t = keep_t
+    if D.refined:  # mtf-entry-1: the entry timeframe's confirming candle
+        r = D.refined
+        what = {"close_with": "a candle closed the trade's way", "engulfing": "an engulfing candle", "rejection": "a rejection candle",
+                "strong": "a strong candle", "turn": "a rejection or engulfing candle", "choch": "the structure turned (CHoCH)",
+                "bos": "the structure broke with the trade (BOS)"}.get(r["confirm"], r["confirm"])
+        mins = round((r["at_ms"] - r["from_ms"]) / MIN)
+        out["steps"].append({"ms": r["at_ms"] - r["tf"] * MIN, "tf": _tf_name(r["tf"]), "step": f"Entry on {_tf_name(r['tf'])}",
+                             "text": f"{mins} min after the start {what} on {_tf_name(r['tf'])}: high {price_words(D.ir)(r['candle'][1])}, "
+                                     f"low {price_words(D.ir)(r['candle'][2])}, close {price_words(D.ir)(r['candle'][3])}"})
     for i, ln in enumerate(v for v in lines.values() if v["points"]):
         out["series"].append({**ln, "tone": _PRICE_TONES[i % len(_PRICE_TONES)]})
     out.setdefault("charts", []).extend(c for c in panels.values() if all(x["points"] for x in c["series"]))

@@ -85,6 +85,31 @@
         </section>
     @endif
 
+    {{-- Enter on another timeframe (mtf-entry-1, owner 29 Dec 2026: "signal in one time frame, entry exit on another … it might be any time frame") --}}
+    @if (! $legs && ($ir['entry']['block'] ?? null) === 'order' && ! in_array($ir['setup'][0]['block'] ?? null, ['at_time'], true))
+        @php
+            $ordDef = app(\App\Domain\StrategyCompiler\Blocks\Vocabulary::class)->block('order');
+            $waitOn = ($ir['entry']['params']['wait_tf'] ?? 'none') !== 'none';
+            $sigTf = strtoupper((string) ($ir['tf'] ?? ''));
+        @endphp
+        <section class="tg-st-card" aria-labelledby="ex0">
+            <h2 id="ex0">Enter the trade</h2>
+            <p class="tg-st-help">The signal comes on {{ $sigTf }} candles. The entry can wait for a smaller timeframe to confirm first; its candle then sets the entry and a stop at the signal candle.</p>
+            <div class="tg-st-row">
+                <span class="t">Enter
+                    @include('livewire.admin.partials.builder-pill', ['path' => 'ir.entry.params.wait_tf', 'spec' => $ordDef['params']['wait_tf'], 'only' => null])
+                    @if ($waitOn)
+                        when
+                        @include('livewire.admin.partials.builder-pill', ['path' => 'ir.entry.params.confirm', 'spec' => $ordDef['params']['confirm'], 'only' => null])
+                        within
+                        @include('livewire.admin.partials.builder-pill', ['path' => 'ir.entry.params.within_min', 'spec' => $ordDef['params']['within_min'], 'only' => null])
+                        minutes of the start; none in time = no trade
+                    @endif
+                </span>
+            </div>
+        </section>
+    @endif
+
     {{-- 1 · Close the trade when… --}}
     <section class="tg-st-card" aria-labelledby="ex1">
         <h2 id="ex1"><span class="tg-st-n">1</span>Close the {{ $legs ? 'whole ' : '' }}trade when…</h2>

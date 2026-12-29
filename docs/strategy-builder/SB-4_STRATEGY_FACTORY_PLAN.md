@@ -491,6 +491,17 @@ trend" = with, "don't trade against the trend" or unclear = not_against, the tim
 with Daily only 35 −11R; at its starts Sentinel's bias was WAIT 81, against 32, with 2 (a sweep trades against the short
 trend).
 
+Entry on another timeframe (mtf-entry-1, 29 Dec 2026, owner "signal in one time frame, entry exit on another … it might be any
+time frame"): the entry `order` gets `wait_tf` (none = the signal candle, as before; else any timeframe smaller than the rule's,
+checked by IrValidator), `confirm` (close_with, engulfing, rejection, turn = either, strong from the Mark Library candles; choch /
+bos from the library structure) and `within_min`. `ir_eval.refine_entry` watches that timeframe after the start; its first
+confirming candle becomes the signal candle (entry, a stop at the signal candle, the ATR); none in time = no trade at that start;
+the trade keeps the start's time as its key (Story, paper). Story step "Entry on 1M". Builder: "Enter the trade" card at the top of
+the Exit screen. The read maps "drop to the 1-minute for the entry". Video 85 on gold since 1 Feb (gross R, before fees): on the 5M
+signal candle 115 trades −4R, stop about $5.35; 1M close the trade's way 117 −3R, stop $2.11; 1M engulfing or rejection 112
++5R; 1M CHoCH within 30 min 46 −7R; 3M close 119 −17R. A smaller stop makes fees a bigger share of 1R. Exit pieces on their own
+timeframe (part 2) not built yet.
+
 ## 8 · Measures
 
 Share of videos reaching a verdict with no human edit · minutes from link to verdict · fidelity score · paper vs

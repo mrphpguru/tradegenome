@@ -443,6 +443,19 @@ class RuleBlocksTest extends TestCase
         $this->assertStringContainsString("Sentinel's bias (Daily, more than half agreeing) is not against the trade's way", (new IrRenderer(new Vocabulary))->text($ir));
     }
 
+    public function test_the_entry_can_wait_for_a_smaller_timeframe(): void
+    {
+        // mtf-entry-1, 29 Dec 2026 (owner: "signal in one time frame, entry exit on another … any time frame")
+        $ir = self::londonPullback();  // 15M rule
+        $ir['entry']['params'] += ['wait_tf' => '3m', 'confirm' => 'engulfing', 'within_min' => 20];
+        $this->assertSame([], app(IrValidator::class)->validate($ir));
+        $this->assertStringContainsString('first, within 20 minutes of the start, a 3M candle must confirm: an engulfing candle (it becomes the signal candle)', (new IrRenderer(new Vocabulary))->text($ir));
+        $ir['entry']['params']['wait_tf'] = '1h';
+        $this->assertContains("entry.params.wait_tf: must be a smaller timeframe than the rule's 15M signal", app(IrValidator::class)->validate($ir));
+        $ir['entry']['params']['wait_tf'] = 'none';
+        $this->assertStringNotContainsString('must confirm', (new IrRenderer(new Vocabulary))->text($ir));
+    }
+
     public function test_the_hash_ignores_key_order_but_not_values(): void
     {
         $h = new IrHasher;

@@ -654,46 +654,119 @@
       ]
     },
     "order": {
-      "role": "entry",
-      "label": "Order",
-      "needs_window": false,
-      "words": "Entry: {type}{at? at {at}}{offset_pts? {offset_pts} pts beyond}, valid for {valid_bars} candles",
-      "params": {
-        "type": {
-          "type": "enum",
-          "values": [
-            "close",
-            "stop",
-            "limit"
-          ],
-          "required": true,
-          "words": {
-            "close": "at the signal candle's close",
-            "stop": "stop order",
-            "limit": "limit order"
-          }
-        },
-        "at": {
-          "type": "level",
-          "default": "signal_candle",
-          "note": "'signal_candle' (its high for a long stop order, low for a short) or '<id>.<output>'"
-        },
-        "offset_pts": {
-          "type": "number",
-          "min": 0,
-          "max": 100000,
-          "default": 0,
-          "unit": "price points"
-        },
-        "valid_bars": {
-          "type": "int",
-          "min": 1,
-          "max": 100,
-          "default": 1,
-          "unit": "candles of the signal timeframe"
-        }
+     "role": "entry",
+     "label": "Order",
+     "needs_window": false,
+     "words": "Entry: {type}{at? at {at}}{offset_pts? {offset_pts} pts beyond}, valid for {valid_bars} candles{wait_tf}",
+     "params": {
+      "type": {
+       "type": "enum",
+       "values": [
+        "close",
+        "stop",
+        "limit"
+       ],
+       "required": true,
+       "words": {
+        "close": "at the signal candle's close",
+        "stop": "stop order",
+        "limit": "limit order"
+       }
       },
-      "outputs": []
+      "at": {
+       "type": "level",
+       "default": "signal_candle",
+       "note": "'signal_candle' (its high for a long stop order, low for a short) or '<id>.<output>'"
+      },
+      "offset_pts": {
+       "type": "number",
+       "min": 0,
+       "max": 100000,
+       "default": 0,
+       "unit": "price points"
+      },
+      "valid_bars": {
+       "type": "int",
+       "min": 1,
+       "max": 100,
+       "default": 1,
+       "unit": "candles of the signal timeframe"
+      },
+      "wait_tf": {
+       "type": "enum",
+       "values": [
+        "none",
+        "1m",
+        "3m",
+        "5m",
+        "15m",
+        "30m",
+        "1h"
+       ],
+       "default": "none",
+       "required": false,
+       "words": {
+        "none": "",
+        "1m": "; first, within {within_min} minutes of the start, a 1M candle must confirm: {confirm} (it becomes the signal candle)",
+        "3m": "; first, within {within_min} minutes of the start, a 3M candle must confirm: {confirm} (it becomes the signal candle)",
+        "5m": "; first, within {within_min} minutes of the start, a 5M candle must confirm: {confirm} (it becomes the signal candle)",
+        "15m": "; first, within {within_min} minutes of the start, a 15M candle must confirm: {confirm} (it becomes the signal candle)",
+        "30m": "; first, within {within_min} minutes of the start, a 30M candle must confirm: {confirm} (it becomes the signal candle)",
+        "1h": "; first, within {within_min} minutes of the start, a 1H candle must confirm: {confirm} (it becomes the signal candle)"
+       },
+       "labels": {
+        "none": "on the signal candle",
+        "1m": "on 1M",
+        "3m": "on 3M",
+        "5m": "on 5M",
+        "15m": "on 15M",
+        "30m": "on 30M",
+        "1h": "on 1H"
+       }
+      },
+      "confirm": {
+       "type": "enum",
+       "values": [
+        "close_with",
+        "engulfing",
+        "rejection",
+        "turn",
+        "strong",
+        "choch",
+        "bos"
+       ],
+       "default": "close_with",
+       "required": false,
+       "words": {
+        "close_with": "a candle closes the trade's way",
+        "engulfing": "an engulfing candle",
+        "rejection": "a rejection candle",
+        "turn": "a rejection or engulfing candle",
+        "strong": "a strong candle",
+        "choch": "the structure turns (CHoCH)",
+        "bos": "the structure breaks with the trade (BOS)"
+       },
+       "labels": {
+        "close_with": "a candle closes the trade's way",
+        "engulfing": "an engulfing candle",
+        "rejection": "a rejection candle",
+        "turn": "rejection or engulfing",
+        "strong": "a strong candle",
+        "choch": "structure turns (CHoCH)",
+        "bos": "structure breaks with the trade (BOS)"
+       }
+      },
+      "within_min": {
+       "type": "int",
+       "min": 1,
+       "max": 1440,
+       "default": 15,
+       "required": false,
+       "unit": "minutes"
+      }
+     },
+     "outputs": [],
+     "note": "mtf-entry-1 (owner 29 Dec 2026: \"signal in one time frame, entry exit on another … it might be any time frame\"): wait_tf = the entry's own timeframe, smaller than the signal's; after the start the first candle of that timeframe within within_min minutes that shows `confirm` (Mark Library candles / structure) becomes the signal candle: the entry, a stop at the signal candle and the ATR read it; none in time = no trade at that start."
     },
     "stop": {
       "role": "stop",
