@@ -62,6 +62,8 @@ def test_a_rule_held_toward_expiry_shows_its_first_start_only_before_it_ever_tra
     t = rows(None, ist(14, 50), ir, row)[0]
     assert t["label"] == "MCX Natural gas" and t["say"] == "Next possible start: tomorrow, 10:00 AM."
     assert ct.ends(ir).startswith("Ends at ₹2,000 profit") and "3 trading days before the expiry" in ct.ends(ir)
+    held = [{**leg("sell", "CE", 310, 8, 7.95, True, None), "expiry": "2027-01-21"}]
+    assert "on Mon 18 Jan, 3 trading days before the expiry" in ct.ends(ir, held)
     old = {"conf_ms": ist(10, 0, 1), "entry_ms": ist(10, 0, 1), "net_inr": 1.0, "legs": [leg("sell", "CE", 335, 8, 4, True, ist(9, 0, 10))]}
     assert rows({"trades": [old], "open": []}, ist(14, 50), ir, row)[0]["say"] == "Waits for its next start."
 

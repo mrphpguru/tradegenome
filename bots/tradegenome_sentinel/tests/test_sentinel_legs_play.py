@@ -55,3 +55,12 @@ def test_two_legs_of_one_kind_are_told_apart_by_their_strike(play):
 
 def test_a_rule_without_option_legs_has_nothing_to_play_leg_by_leg(play):
     assert play(S.plain) is None
+
+
+def test_an_open_trade_held_toward_the_expiry_names_its_last_day(monkeypatch):
+    from bots.tradegenome_sentinel.strategies import legs_play
+    leg = {"n": 1, "side": "sell", "kind": "CE", "strike": 310, "entry": 8.0, "qty": 500, "entry_ms": 1_798_518_600_000, "expiry": "2027-01-21"}
+    p = {"opened": True, "legs": [leg], "path": [{"ms": 1_798_518_660_000, "px": {1: 7.95}}]}
+    ir = {"market": "mcx_natgas", "position": {"legs": [{}], "exits": [{"kind": "before_expiry_days", "value": 3}]}}
+    monkeypatch.setattr(legs_play, "_steps", lambda *a: [])
+    assert legs_play.build(ir, p, 1_798_518_600_000, [], "Future")["last_day"] == "Mon 18 Jan 2027, 3 trading days before the expiry"

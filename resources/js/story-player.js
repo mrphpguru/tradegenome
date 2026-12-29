@@ -39,7 +39,7 @@ export const player = {
         const rows = play ? [...new Set(play.legs.map((l) => l.n))].sort((p, q) => p - q).map((n) => play.legs.filter((l) => l.n === n)) : [];
         this.x = { story, play, host, steps, a, z, i: a, days, rows, whole: false, speed: 1 };
         page.dataset.legs = play ? '1' : '';
-        if (play) el('play-key').textContent = (play.thin ? `A long trade: the legs are shown about every ${play.gap_min} minutes, and every price was checked. ${play.index} candles are every minute. ` : play.gap_min >= 2 ? `Option prices on this day were stored about every ${play.gap_min} minutes, so the legs move in jumps. ${play.index} candles are every minute. ` : '') + (play.net == null ? 'This trade is still open. Money is before charges.' : 'Money is before charges until the trade ends.');
+        if (play) el('play-key').textContent = (play.thin ? `A long trade: the legs are shown about every ${play.gap_min} minutes, and every price was checked. ${play.index} candles are every minute. ` : play.gap_min >= 2 ? `Option prices on this day were stored about every ${play.gap_min} minutes, so the legs move in jumps. ${play.index} candles are every minute. ` : '') + (play.net == null ? `This trade is still open. ${play.last_day ? `It closes at the latest on ${play.last_day}. ` : ''}Money is before charges.` : 'Money is before charges until the trade ends.');
         el('play-more').open = !play;
         host.chart.applyOptions({ handleScroll: { vertTouchDrag: false }, rightPriceScale: { minimumWidth: LABELS } });
         this.build();

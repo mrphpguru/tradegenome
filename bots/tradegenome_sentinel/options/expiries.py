@@ -69,6 +69,14 @@ def close_day(expiry: date, n: int, is_open=None) -> date:
     return d
 
 
+def last_day(market: str | None, exits: list[dict], legs: list[dict]) -> tuple[date, int] | None:
+    """(the day an open trade closes at the latest, trading days before its nearest expiry), by the exchange's calendar; None when
+    the rule has no such exit or no leg carries its expiry."""
+    n = next((int(x["value"]) for x in exits if x["kind"] == "before_expiry_days"), None)
+    exps = [date.fromisoformat(str(lg["expiry"])[:10]) for lg in legs if lg.get("expiry")]
+    return (close_day(min(exps), n, lambda d: not holiday(market, d)), n) if n is not None and exps else None
+
+
 def resolve(rule: dict, expiries: list[date], d: date) -> date | None:
     """The expiry a leg's rule ({"rule": "week" | "month" | "quarter", "n": int}) picks on day d, or None."""
     xs = sorted(set(expiries))

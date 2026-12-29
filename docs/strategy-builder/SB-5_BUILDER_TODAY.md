@@ -122,6 +122,8 @@ again after a stop. Settings `config/option_rules.json › leg_exits`, engine `o
 
 **Tested trades and versions (26 Dec 2026):** list rows `PublicLab\Support\RuleDraftList`, versions `StrategyFamily` and
 `VersionComparison`, search `publiclab/search.py`; contracts in Sentinel doc 113 §1d.
+- **Last day of a held trade (29 Dec 2026).** An open trade whose rule closes N trading days before the expiry names that day in the Story and in
+  the coach ("on Mon 18 Jan, 3 trading days before the expiry"): `options/expiries.py last_day()`, by the exchange's own holiday list.
 
 ## 5 · Mockups
 Story player (owner 27 Dec: "how legs are moving how profit and lose happening … how legs are getting closed and how reentry", "play candel by candel … in diff timeframe", mockup 131): A trade of several days also has "Day by day, with each week's total" (28 Dec, mockup 134 v3, `story-player.js byDay`): a tap on a day goes there; the days add up to the result.

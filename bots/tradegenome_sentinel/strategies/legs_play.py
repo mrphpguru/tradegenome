@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from bots.tradegenome_sentinel.options import catalog, position
+from bots.tradegenome_sentinel.options import catalog, expiries, position
 from bots.tradegenome_sentinel.options.history import IST
 
 KINDS = {"CE": "call", "PE": "put", "FUT": "future"}
@@ -217,6 +217,7 @@ def build(ir: dict, p: dict, t_in: int, starts: list[dict], index: str) -> dict 
     lim = limits(pos, prem)
     gaps = sorted(round((b["ms"] - a["ms"]) / MIN) for a, b in zip(path, path[1:]) if b["ms"] - a["ms"] < 90 * MIN)
     done = p.get("exit_ms") is not None and p.get("net_inr") is not None
-    return {"index": index, "from_ms": t_in, "to_ms": p.get("exit_ms") if done else None, "last_ms": path[-1]["ms"], "legs": legs, "limits": lim,
+    last = None if done else expiries.last_day(ir.get("market"), pos.get("exits") or [], p["legs"])
+    return {"index": index, "last_day": f"{last[0]:%a} {last[0].day} {last[0]:%b %Y}, {last[1]} trading day{'s' if last[1] != 1 else ''} before the expiry" if last else None, "from_ms": t_in, "to_ms": p.get("exit_ms") if done else None, "last_ms": path[-1]["ms"], "legs": legs, "limits": lim,
             "steps": _steps(ir, pos, p, legs, starts, lim, t_in), "gap_min": gaps[len(gaps) // 2] if gaps else None, "thin": bool(p.get("path_step_min")),
             "gross": p["gross_inr"] if done else None, "charges": p["charges_inr"] if done else None, "net": p["net_inr"] if done else None}

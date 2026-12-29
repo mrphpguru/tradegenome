@@ -120,6 +120,7 @@ def _today(money: list[tuple[int, float]], now_ms: int) -> dict:
 
 def ends(ir: dict, legs: list[dict] | None = None) -> str:
     """What can end the whole trade, from the rule itself."""
+    from bots.tradegenome_sentinel.options import expiries
     from bots.tradegenome_sentinel.strategies import legs_play
     pos = ir.get("position") or {}
     prem = _premium(legs)
@@ -132,7 +133,8 @@ def ends(ir: dict, legs: list[dict] | None = None) -> str:
     for e in pos.get("exits") or []:
         if e["kind"] == "before_expiry_days":
             n = int(e["value"])
-            out.append(f"{n} trading day{'s' if n != 1 else ''} before the expiry")
+            last = expiries.last_day(ir.get("market"), pos["exits"], legs or [])
+            out.append((f"on {last[0]:%a} {last[0].day} {last[0]:%b}, " if last else "") + f"{n} trading day{'s' if n != 1 else ''} before the expiry")
     for b in ir.get("exit") or []:
         if b.get("block") == "time_exit":
             h, m = map(int, b["params"]["at"].split(":"))
