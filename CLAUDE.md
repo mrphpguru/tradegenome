@@ -52,7 +52,7 @@ Trigger=live condition eval · Self=Journal+risk). Canonical: `docs/PRODUCT_PRIN
 **Keeping the docs tidy (6 Dec 2026):** a new doc gets a line in `docs/INDEX.md` in the same commit; something
 shipped / paused / retired changes `docs/PROGRESS.md`; to-dos go ONLY in `docs/TODO.md` (no area `todo.md`,
 `task.md` or `HANDOVER.md` files); stale briefs and scratch go to `docs/archive/` with links fixed. Sentinel docs
-are numbered: next is 116. The old doc table and June–July state are in `docs/archive/CLAUDE_md_until_2026-12-06.md`.
+are numbered: next is 117. The old doc table and June–July state are in `docs/archive/CLAUDE_md_until_2026-12-06.md`.
 
 ## Docs are compulsory (THUMB RULE, owner 27 Dec 2026, SC-1 R20)
 
@@ -85,6 +85,12 @@ Schema changes only as Laravel migrations. Run only the touched module's tests. 
 Still load-bearing from the Laravel phases: Phase 5 legacy cutover is paused after 5a (`MigrationFreezeGuard`
 blocks writes during a user's migration; `WorkflowSmokeTest` is the post-migration check). Dev seeds:
 `php artisan seed:golden-set`, log in as `carol@tradegenome.test` / `password`.
+
+## ★ Builder = workshop, Sentinel = the job (RULE, owner 29 Dec 2026)
+
+Research (ideas, tests, versions, the builder's Story) stays in the builder and never disturbs Sentinel. From **Start paper** on,
+Sentinel does everything for that version: signals, Telegram, coach, chart, Story, record, orders, risk. Not on paper or live = it
+does not appear in Sentinel. Stop = he is finished with it. **Read Sentinel doc 116 first** (rule, what the code does today, what waits for his yes).
 
 ## Load-bearing invariants (do NOT violate)
 

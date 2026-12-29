@@ -7,6 +7,9 @@ until 27 Dec 2026.
 **One builder, one engine, every piece from a library** (SC-1 R19). Page: `/admin/system/strategy-builder`; list of all
 rules: `/admin/system/lab-requests`.
 
+**Where the builder ends (owner, 29 Dec 2026):** it is the workshop. From Start paper on, Sentinel does everything for that version; Sentinel
+doc [116](../AiBot/TradeGenomeSentinel/116_BUILDER_AND_SENTINEL.md). Nothing for a running strategy is added here.
+
 ## 1 · Built and live
 
 | Part | Since | Mockup |
@@ -34,11 +37,12 @@ Rule engine version: `config/strategy_stages.json › rule_engine`. It changes w
 
 ## 2 · Waiting for the owner, no code
 - Mockup 130 "Why it loses" and two stricter search checks.
+- Pause and Stop in Sentinel, Sentinel's own Story of paper trades, an end to paper (Sentinel doc 116 §5).
 - The gate from paper to One-click (Sentinel doc 114 §7).
 
 ## 3 · Not built
-- **No builder rule can reach dry run, One-click or Auto** (Sentinel doc 114 §4). Paper is the last stage that works.
-- **Builder paper is not proven yet:** no closed paper trade on 27 Dec; all five started versions are paused.
+- **No builder rule on crypto reaches dry run or One-click, and none reaches Auto.** On NSE / MCX a rule on paper gets a dry run; One-click is built, switched off (Sentinel docs 114 §4, 115 §0).
+- **Builder paper is not proven yet:** NIFTY straddle version 5 closed its first trades on 28 and 29 Dec, natural gas version 5 opened its first on 29 Dec; judge at about 30.
 - India VIX, IV, PCR and OI as conditions; news days; funding inside crypto tests; the daily ₹ stop.
 - RSI 52/32 as a builder rule, replay of a day, roll / adjust, AI drafts that write legs.
 - Tests cover only the days we have option prices for: NIFTY since mid June 2026, the last 2 months kept hidden.

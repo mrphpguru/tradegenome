@@ -13,6 +13,8 @@ The owner's short version for the phone: https://claude.ai/artifact/5BJJ5s3NY8oW
 
 ---
 
+**Before this page:** [116](116_BUILDER_AND_SENTINEL.md), the builder is the workshop and Sentinel takes over at Start paper.
+
 ## 1 · The rule
 
 1. **Sentinel is the only thing that touches the live market.** Signals, Telegram, sending an order, managing it and

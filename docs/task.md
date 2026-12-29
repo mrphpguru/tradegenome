@@ -7,6 +7,7 @@ read-only; fix what is short). **With the work, same commit:** the owning doc or
 gets its line in `docs/PROGRESS.md`. Older text, word for word: `docs/archive/task_until_2026-12-27.md`.
 
 ## Active now
+- **Builder = workshop, Sentinel = the job** (owner, 29 Dec): rule written, Sentinel doc 116. Its §5 (chart leg rows, Sentinel's own Story, Pause / Stop in Sentinel) waits for his yes; no code before it.
 - **28 Dec afternoon, after the NIFTY paper trade closes (~14:25 IST):** merge the builder branch `claude/project-thread-uuzfp3`
   and the live trading branch `claude/project-thread-57ab2d` to `main`, deploy (restart alerts, leg-watch, builder, public-lab), put
   natural gas version 5 (draft 79, version id 78) on paper (first trade Tue 29 Dec 10:00), then the crude oil mini rule: save,

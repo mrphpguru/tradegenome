@@ -1,0 +1,15 @@
+---
+name: builder-workshop-sentinel-job
+description: RULE 29 Dec 2026 (owner) - the builder is for research and never disturbs Sentinel; from Start paper on Sentinel does everything; what Stop means
+metadata:
+  type: feedback
+---
+Owner, 29 Dec 2026: in the builder "we will do lots", and it must not disturb Sentinel; "once deployee to paper and live sentinal must take
+care every thing". Stop = "I do not want to work on strategy any more before any further research".
+
+**Why:** he tries many versions a day and follows only the running ones; mixing both made Sentinel's pages long and sent him back to
+the builder for a running trade's Story.
+
+**How to apply:** ask "is this version on paper or live?" No = builder, yes = Sentinel. The full rule, what the code does today and what
+waits for his yes: Sentinel doc 116. No code from its §5 before he agrees. He also wants our own product view, not only a yes
+(12:30 IST). See [[one-sentinel]], [[strategy-lifecycle]].

@@ -4,6 +4,9 @@ Status: **rule from 18 Nov 2026 (owner: "please update the rule of strategy crea
 It applies to every strategy we have and every one we add. It works with doc 48 (strategy library), doc 49 (strategy
 tracking) and doc 76 (session analysis).
 
+**Which way does a strategy go (29 Dec 2026)?** This page is for hand-written strategies. A strategy made in the builder follows doc
+[116](116_BUILDER_AND_SENTINEL.md): builder → Start paper → Sentinel → Stop.
+
 Owner, 18 Nov 2026:
 - When an experiment shows no edge and we do not plan to go live or archive, we delete it. So an experiment must have
   no relation with Sentinel: deleting its folder and branch removes it from the system completely.

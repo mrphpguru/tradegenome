@@ -1,6 +1,6 @@
 # TradeGenome — one product (Laravel + Sentinel combined)
 
-**Status (27 Dec 2026): agreed and in use; the ownership split is the rule (SC-1 R2). Live trading: Sentinel doc 114. Where each part
+**Status (27 Dec 2026): agreed and in use; the ownership split is the rule (SC-1 R2). Live trading: Sentinel doc 114. Builder and Sentinel: doc 116. Where each part
 stands: `docs/PROGRESS.md`. The text below was written on 21 Nov 2026 and is history where it says "today".**
 
 **First status: plan, no code (owner, 21 Nov 2026):** *"Read the complete Laravel project memory and docs to understand
