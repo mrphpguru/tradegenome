@@ -364,3 +364,16 @@ def test_one_leg_that_ran_away_stops_the_trade_before_the_first_order(tmp_path, 
     got = d.to(9, 21)
     assert got[0]["outcome"] == "skip" and "price moved" in got[0]["why"] and "leg 2" in got[0]["why"] and "leg 1" not in got[0]["why"]
     assert d.trade() is None and d.b.sent == []
+
+
+def test_two_lots_a_leg_run_dry_but_are_never_offered(tmp_path, monkeypatch):
+    """29 Dec 2026: natural gas mini sells 2 lots a leg, and its dry run was skipped for limits that only guard real money."""
+    real = legs_run.plan
+    monkeypatch.setattr(legs_run, "plan", lambda *a, **k: [{**lg, "lots": lg["lots"] * 2, "qty": lg["qty"] * 2, "quantity": lg["quantity"] * 2} for lg in real(*a, **k)])
+    (tmp_path / "a").mkdir(), (tmp_path / "b").mkdir()
+    dry = Day(tmp_path / "a", monkeypatch)
+    got = dry.to(9, 21)
+    assert got[0]["outcome"] == "dry" and {"lots", "order size"} <= set(got[0]["missing_for_real"]) and dry.trade()["state"] == "open"
+    one = Day(tmp_path / "b", monkeypatch, one_click=True)
+    one.to(9, 21)
+    assert any("not offered" in text and "lots" in text for text, _ in one.said) and one.b.sent == []

@@ -13,8 +13,8 @@ gets its line in `docs/PROGRESS.md`. Older text, word for word: `docs/archive/ta
   backtest, one Find a better version search with its exam (owner yes 28 Dec 09:31). The test orders at Kotak (28 Dec)
   and Fyers (29 Dec, 09:30) both PASSED.
 - **NSE and MCX live trading, end to end** (owner, 27 Dec: "finish one by one … kotack api first then fyers and dhan later"). Docs
-  114 and 115; **taking over: doc 115 §0** (what is on, off, missing). Built, orders switched off at the brokers. Kotak test order passed 28 Dec. Next:
-  The Fyers test order passed 29 Dec. A first clock start seen on time (natural gas, Tue 10:00), the gate, his other five limits on the Auto trade page. **No real order without his yes.**
+  114 and 115; **taking over: doc 115 §0** (what is on, off, missing). Built, orders switched off at the brokers. Test orders passed:
+  Kotak 28 Dec, Fyers 29 Dec. Clock starts are seen in 15 to 22 s (29 Dec). Next: the gate, his other five limits on the Auto trade page. **No real order without his yes.**
 - **Docs compulsory** (owner, 27 Dec): SC-1 R20, `docs/docs_check.py`. Each clone needs once `git config core.hooksPath .githooks`.
 - **Option strategies held for days or weeks** (owner, 28 Dec): paper follows a trade of any length, on NSE, MCX and crypto; Find a better version works on them.
   Natural gas mini version 5 on paper from Tue 29 Dec 10:00 IST; crude oil mini is built and searched next. Memory `mcx-option-selling`, SB-5 §4, doc 113 §1d / §1e.

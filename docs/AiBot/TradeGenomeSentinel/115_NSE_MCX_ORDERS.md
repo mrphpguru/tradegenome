@@ -13,13 +13,16 @@ Owner, 27 Dec 2026: "We will do end to end for nsc and mcx we will do kotack api
 | Tested with real money | One order at Kotak and one at Fyers, placed and cancelled (§9). Never seen at either: a fill, a refusal, a resting stop |
 | Next | The five points below. Then the first real leg, smallest size, with the owner watching (§5) |
 | First dry run on a market day | 28 Dec 09:40, NIFTY straddle: signal 138 s late, one leg's price 20.6% away, given up. Fixed: every leg's price is checked first (§4), and a clock start no longer waits for the stored minute (both live 28 Dec 14:26 IST) |
+| Second market day | 29 Dec: NIFTY straddle seen 22 s after 09:40, opened, stopped and closed like the paper trade; the first call was bought back at 68.65, the paper stop was 59.05 (§2a). Natural gas version 5 seen after 15 s, skipped: 2 lots a leg. A dry run is no longer stopped by the lot limits, only a real order is |
 
 **Missing before a real strategy trade:**
 1. *Owner:* five more limits for each exchange on `/admin/auto-trade` (a trade, all open trades, number of trades, lots, safety stop); only the ₹2,500 day limit is stored.
 2. *Owner:* what a strategy must pass on paper besides 30 trades, and his yes for the first real order.
-3. *Builder:* a rule that starts on the clock must reach the leg trader without the 2 minutes' delay. Built and live since 28 Dec 14:26 IST, **not yet seen on a real signal**: first chance natural gas version 5, Tue 29 Dec 10:00.
+3. *Builder:* a rule that starts on the clock must reach the leg trader without the 2 minutes' delay. **Done:** 15 and 22 s on 29 Dec.
 4. *Builder:* the gate worked out in code (§5); today Sentinel refuses every rule because of it.
 5. *Owner:* a fixed internet line. The registered address is the T40's of today; if it changes, orders are refused.
+
+**Natural gas version 5 does not fit ₹2,500 on MCX:** 2 lots a leg plan to lose up to ₹8,410 (the stops at the exchange at 100%), 1 lot about half. It stays on paper unless he sets higher MCX limits; more than one lot also needs the freeze quantity.
 
 Smaller: the rest of §8, and MCX futures are not yet closed ahead of their delivery-margin days (TODO 28 Dec).
 Never send an order to try something out: each one needs the owner's yes to that exact order. His yes for Kotak and for Fyers are both used up.

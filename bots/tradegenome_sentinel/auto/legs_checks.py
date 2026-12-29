@@ -12,6 +12,7 @@ from bots.tradegenome_sentinel.broker import rules
 from bots.tradegenome_sentinel.options import catalog, charges, expiries, history, margin
 
 REAL_ONLY = ("the owner's switch", "the broker's order door", "stage", "paper gate", "money in the account", "order size words",
+             "order size", "lots",
              "risk of this trade", "risk of all open trades", "loss of the day", "open trades")  # his limits: told in a dry run, they stop a real order
 
 
