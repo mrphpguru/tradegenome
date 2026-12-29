@@ -14,6 +14,10 @@
   window.__Q = VIEW === "story" ? `?mode=replay&story=${SID}` : MK === "nifty" ? `?mode=live&view=${VIEW}` : `?mode=replay&view=${VIEW}`;
   const real = window.fetch.bind(window), D = real(window.TODAY ? "today.json" : `${MK}.json`).then((r) => r.json());
   window.DATA = D;
+  // say it on the page when it is still loading or could not load
+  const say = (t) => { let e = document.getElementById("ldnote"); if (!t) return e && e.remove(); if (!e) { e = document.createElement("div"); e.id = "ldnote"; e.style.cssText = "position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);z-index:99;padding:12px 18px;border-radius:10px;font:600 14px Geist,sans-serif;background:var(--s2);color:var(--ink);border:1px solid var(--rule-2);max-width:80vw;text-align:center"; document.body.append(e); } e.textContent = t; };
+  addEventListener("DOMContentLoaded", () => { say("Loading the prices…"); D.then(() => say(""), (e) => say("The prices could not load: " + e.message)); });
+  addEventListener("error", (e) => { if (e.message) say("This page stopped: " + e.message); });
   const SEC = { "1M": 60, "3M": 180, "5M": 300, "15M": 900, "1H": 3600, "4H": 14400, "1D": 86400 };
   const istDay = (s) => new Date((s + IST) * 1000).toISOString().slice(0, 10);
   let agg = null;

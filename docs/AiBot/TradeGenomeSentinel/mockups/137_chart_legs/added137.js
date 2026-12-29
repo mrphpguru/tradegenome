@@ -43,11 +43,13 @@ const LEGS = {
     el.querySelector(".hide").onclick = () => { LEGS.off = !LEGS.off; LEGS.html(); };
     el.querySelectorAll(".lgtabs button").forEach((b) => { b.classList.toggle("on", +b.dataset.k === LEGS.tab); b.onclick = () => { LEGS.tab = +b.dataset.k; LEGS.html(); }; });
     const mv = el.querySelector(".mv"); if (mv) mv.onclick = () => { try { sessionStorage.setItem("m137.trade", LEGS.key); } catch { /* fine */ } location.href = "multi.html"; };
-    const pop = el.querySelector("#lgpop");
+    const pop = el.querySelector("#lgpop"); const was = document.querySelector("body > #lgpop"), stay = was && !was.hidden; if (was) was.remove(); document.body.append(pop);  // on the page itself: no box can cut the list
     pop.innerHTML = Object.entries(CASES).map(([k, c]) => `<button type="button" data-t="${k}" aria-current="${c.id === LEGS.key}"><b>${c.name}</b><b class="v ${mCls(c.inr)}">${mInr(c.inr)}</b><small>${c.kind}<br>${c.src}</small></button>`).join("");
     if (0) pop.innerHTML = Object.entries(LEGS.all).map(([k, s]) => { const p = s.position, now = Date.now(), over = p.end_ms != null && now >= p.end_ms, v = over ? p.net_inr : (k === "rsi" && MULTI.net(s)) || MULTI.sum(p, now).t;
       return `<button type="button" data-t="${k}" aria-current="${k === LEGS.key}"><b>${k === "rsi" ? "RSI 52/32" : "Straddle, version 5"}</b><b class="v ${mCls(v)}">${mInr(v)}</b><small>${over ? "Over today" : `${p.legs.filter((l) => l.close_ms == null).length} legs open, day 7`} · paper</small></button>`; }).join("");
-    el.querySelector(".pick").onclick = () => { pop.hidden = !pop.hidden; };
+    el.querySelector(".pick").onclick = (e) => { e.stopPropagation(); pop.hidden = !pop.hidden; if (pop.hidden) return; const r = e.currentTarget.getBoundingClientRect(); pop.style.left = `${Math.max(12, r.left)}px`; pop.style.top = `${Math.max(12, r.top - pop.offsetHeight - 6)}px`; };
+    if (stay) { pop.hidden = false; pop.style.left = was.style.left; pop.style.top = was.style.top; }  // a redraw never closes the list under the finger
+    LEGS.shut = LEGS.shut || (document.addEventListener("click", (e) => { const q = $("lgpop"); if (e.isTrusted && q && !q.contains(e.target)) q.hidden = true; }), 1);
     pop.onclick = (e) => { const b = e.target.closest("[data-t]"); if (!b) return; e.stopPropagation();
       goTo(b.dataset.t, "story"); };
     LEGS.tabTo = 1;

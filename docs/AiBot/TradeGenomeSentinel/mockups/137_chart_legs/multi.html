@@ -44,7 +44,7 @@ html, body { height: 100%; overflow: hidden; margin: 0; } body { display: flex; 
 </style></head><body>
 <div class="mc-bar"><button type="button" class="tg-btn sm" id="back">‹ Chart</button><h1 id="nm"></h1><span class="tg-seg" id="tfs"></span><button type="button" class="tg-chip line" aria-pressed="true" id="lx">✓ Crosshair</button><button type="button" class="tg-chip line" aria-pressed="true" id="lt">✓ Time</button><span class="mc-note">A pane can show the market, a leg or the money</span></div>
 <div id="panes"></div>
-<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<script src="lightweight-charts.js"></script>
 <script>
 (async () => {
   let key = "v69"; try { key = sessionStorage.getItem("m137.trade") || "v69"; } catch {}

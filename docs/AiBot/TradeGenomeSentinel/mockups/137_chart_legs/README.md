@@ -12,4 +12,6 @@ Clickable drawing on the real chart page: https://claude.ai/artifact/HzKJ2QVofKh
 
 **To keep when building:** `story.js` `hold()` pulls the chart back to step 1 for about 12 s, so a chosen span must end that hold. Day names on the 1H chart need a minimum distance (88 px). The Story's "back to the story" button must not cover the candles on a phone.
 
+29 Dec 14:43 IST he wrote "It is not opening any thing". Found and fixed: the trade list closed by itself right after a tap (a redraw and the page's own clicks closed it), its top was cut on a low screen, and the chart library came from another site. The list now hangs on the page itself, only a real tap closes it, the library is in the page, and the page says so when prices are still loading. Keep these when building.
+
 **Files:** `added137.js/.css` (rows, picker, spans, shading), `added.js` (coach words, month and week list), `multi.html` (multi view with leg and money panes), `standin.js` (answers in place of the server), `mk.py` (makes the example data). Prices are NOT in git: the whole folder is in the project files, `chart-legs-137/m137.tgz`.
