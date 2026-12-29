@@ -133,6 +133,18 @@ If the T40's daily data push is rejected because origin moved on (new code was p
 
 ## Claude hub on the T40 (owner decision, 11 Nov)
 
+**Changed 29 Dec 2026 (owner: "Yes restart fix"): `claude-hub.service` is switched off at boot; the lines below about it are history.** Two services run Claude now, one per account:
+
+| Account | Config folder | Service | See it |
+|---|---|---|---|
+| mrphpguru (TradeGenome project) | `~/.claude` | user unit `claude-remote.service` | `tmux attach -t claude` |
+| dev1 (other projects) | `~/.claude-quantamo` | system unit `claude-hub-dev1.service` | `tmux -L hub-qm attach` |
+
+- Both start at boot (seen at the 6 Dec reboot) and restart after a crash or a normal exit: `Restart=always` in a drop-in `restart-always.conf` beside each unit. `systemctl stop` still stops them.
+- For `claude-remote` the drop-in also sets `RemainAfterExit=no` (else a normal exit looks "active" and never restarts) and clears `ExecStop`.
+- Stopping `claude-remote` cuts off every project thread on the T40.
+- Sign in again from the phone: `claude auth login --claudeai --email <account>` in its own tmux (dev1: with `CLAUDE_CONFIG_DIR=~/.claude-quantamo`); the owner opens the link in a private tab and sends the code back. No restart needed. Both sign-ins run to 27 Jan 2027.
+
 The T40 is the one place to run Claude from the phone, because it is always on. The OptiPlex can sleep.
 
 - **Service:** `claude-hub.service` (copy in `ops/linux/claude-hub.service`) runs `claude remote-control --name t40-hub --spawn=same-dir` inside tmux session `hub`. It starts at boot. It is capped at 1.5 GB of memory (`MemoryMax`), so it can never starve the Sentinel jobs.
