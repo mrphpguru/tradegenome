@@ -1381,6 +1381,13 @@ class StrategyBuilder extends Component
     /** Tick or untick one choice of a list setting (the EMA's candle shapes); an empty list is left out. */
     public function toggleChoice(string $path, string $value): void
     {
+        if (preg_match('/^ir\.ways\.(\d+)\.all\.(\d+)\.params\.(\w+)$/', $path, $w) && isset($this->ir['ways'][(int) $w[1]]['all'][(int) $w[2]])) {
+            $now = (array) ($this->ir['ways'][(int) $w[1]]['all'][(int) $w[2]]['params'][$w[3]] ?? []);  // a check's level list (room, range size)
+            $this->ir['ways'][(int) $w[1]]['all'][(int) $w[2]]['params'][$w[3]] = in_array($value, $now, true) ? array_values(array_diff($now, [$value])) : [...$now, $value];
+            $this->normalize();
+
+            return;
+        }
         if (! preg_match('/^ir\.setup\.(\d+)\.params\.(\w+)$/', $path, $m) || ! isset($this->ir['setup'][(int) $m[1]])) {
             return;
         }

@@ -414,6 +414,23 @@ class RuleBlocksTest extends TestCase
         $this->assertContains('day_limits.max_wins: must be a whole number 1–20', app(IrValidator::class)->validate(['day_limits' => ['max_wins' => 0]] + $ir));
     }
 
+    public function test_room_to_the_next_level(): void
+    {
+        // room-1, 29 Dec 2026 (video 85; owner: Sentinel's liquidity levels too)
+        $ir = self::londonPullback();
+        $ir['ways'] = [['side' => 'any', 'all' => [['block' => 'room_to_level', 'params' => ['items' => ['liq:4h', 'lvl:prev_day'], 'of' => 'target', 'min_r' => 2]]]]];
+        $this->assertSame([], app(IrValidator::class)->validate($ir));
+        $text = (new IrRenderer(new Vocabulary))->text($ir);
+        $this->assertStringContainsString("in the trade's way is at least the target's distance from the entry", $text);
+        $ir['ways'][0]['all'][0]['params']['of'] = 'fixed';
+        $this->assertStringContainsString('is at least 2 R from the entry', (new IrRenderer(new Vocabulary))->text($ir));
+        $this->assertTrue(\App\Domain\StrategyCompiler\Blocks\MarkCatalog::valid('liq:all', 'ng'));
+        $this->assertFalse(\App\Domain\StrategyCompiler\Blocks\MarkCatalog::valid('liq:all', 'mcx_gold'));
+        $this->assertArrayHasKey("Sentinel's liquidity levels", \App\Domain\StrategyCompiler\Blocks\MarkCatalog::roomOptions('xau'));
+        $this->assertArrayNotHasKey("Sentinel's liquidity levels", \App\Domain\StrategyCompiler\Blocks\MarkCatalog::roomOptions('mcx_gold'));
+        $this->assertArrayNotHasKey("Sentinel's liquidity levels", \App\Domain\StrategyCompiler\Blocks\MarkCatalog::options('xau'));
+    }
+
     public function test_the_hash_ignores_key_order_but_not_values(): void
     {
         $h = new IrHasher;

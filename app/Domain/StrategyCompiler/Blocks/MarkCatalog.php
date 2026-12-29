@@ -43,6 +43,27 @@ class MarkCatalog
         return $e !== null && ($e['status'] ?? '') === 'built' ? [$id, $arg] : null;
     }
 
+    /** Markets with a Sentinel profile (instrument/profile.py PROFILES): Sentinel's liquidity levels exist there (liq-1, 29 Dec 2026). */
+    public const LIQ_MARKETS = ['xau', 'ng', 'natgas', 'xag', 'cl', 'btc', 'eth', 'nifty'];
+
+    /**
+     * The room check's tick lists (room-1, 29 Dec 2026), group => [item => label]: Sentinel's liquidity levels first where the
+     * market has them (liq-1), then the same lists as "Mark levels".
+     *
+     * @return array<string, array<string, string>>
+     */
+    public static function roomOptions(?string $market): array
+    {
+        $liq = [];
+        if ($market === null || in_array($market, self::LIQ_MARKETS, true)) {
+            foreach (self::entry('liq')['param']['values'] as $v) {
+                $liq['liq:'.$v] = ucfirst(self::entry('liq')['param']['words'][$v]);
+            }
+        }
+
+        return ($liq === [] ? [] : ["Sentinel's liquidity levels" => $liq]) + self::options($market);
+    }
+
     /** An item a "Mark levels" step may tick for this market. */
     public static function valid(mixed $item, ?string $market): bool
     {
@@ -56,6 +77,7 @@ class MarkCatalog
             'session' => ($w = SessionCatalog::namedWindow($arg)) !== null && in_array(SessionCatalog::setOf($market), $w['sets'], true),
             'lvl' => ($l = LevelRegistry::parse((string) $item)) !== null && $l[2] === null && LevelRegistry::valid((string) $item, $market, ['high', 'low']),
             'open', 'gap' => in_array($arg, self::entry($id)['param']['values'], true),
+            'liq' => in_array($arg, self::entry($id)['param']['values'], true) && ($market === null || in_array($market, self::LIQ_MARKETS, true)),
             'round' => is_numeric($arg) && (float) $arg > 0,
             'range' => (bool) preg_match('/^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$/', $arg),
             default => false,
@@ -74,7 +96,7 @@ class MarkCatalog
         return match ($id) {
             'session' => SessionCatalog::namedWindow($arg)['name'] ?? $arg,
             'lvl' => preg_replace('/^the /', '', LevelRegistry::words($item)),
-            'open', 'gap' => self::entry($id)['param']['words'][$arg] ?? $item,
+            'open', 'gap', 'liq' => self::entry($id)['param']['words'][$arg] ?? $item,
             'round' => 'round numbers (every '.self::num($arg).')',
             'range' => 'the '.str_replace('-', '–', $arg).' range',
             default => $item,

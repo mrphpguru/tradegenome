@@ -391,3 +391,49 @@ def test_rsi_inside_a_band_turned_over_for_sells(monkeypatch):
         assert ir_eval.c_rsi_band(D, p) is sell, rsi
     at(32)
     assert ir_eval.c_rsi_band(D, {**p, "mirror": False}) is True  # one band for both sides
+
+
+def test_room_to_the_next_level_before_the_target():
+    """room-1 (owner 29 Dec 2026, video 85 "skip if 2R can't be reached before a higher-timeframe level"; "Sentinel's liquidity
+    levels can be added the same way"): at the fill, the nearest ticked level in the trade's way must be at least the target's R
+    (or min_r) from the entry; Sentinel's active liquidity levels (marks/liquidity.py) count like any Mark Library level."""
+    from bots.tradegenome_sentinel.marks import liquidity
+    f, t0 = {}, ms(2026, 1, 13, 19)
+    for k in range(240):
+        f[t0 + k * MIN] = (3712.0, 3713.0, 3711.0, 3712.0)
+    f[t0 + 30 * MIN] = (3745.0, 3751.0, 3744.0, 3746.0)  # the sweep of 3750 → sell; entry 3712 next minute, stop 3751: 1R = 39
+    rule = _sweep_rule(["round:50"])
+    rule["target"] = {"block": "target", "params": {"kind": "r", "r": 2}}
+
+    class Lv:
+        def __init__(self, price, side="sell_side", kind="liq.level", tf="1H"):
+            self.price, self.side, self.kind, self.tf = price, side, kind, tf
+
+        def state_at(self, t):
+            return "active"
+
+    def run(levels, **p):
+        liquidity.LOAD = lambda m, f_: levels
+        r = {**rule, "ways": [{"side": "any", "all": [{"block": "room_to_level", "params": {"items": ["liq:all"], "of": "target", **p}}]}]}
+        try:
+            return ir_eval.past_ir(r, f, since_ms=t0 - 3_600_000)["setups"]
+        finally:
+            liquidity.LOAD = None
+
+    assert len(run([])) == 1  # nothing in the way: room
+    assert run([Lv(3650.0)]) == []  # 62 below = 1.6R < the 2R target
+    assert len(run([Lv(3600.0), Lv(3800.0, "buy_side")])) == 1  # 2.9R below; a level above does not block a sell
+    assert len(run([Lv(3650.0)], of="fixed", min_r=1.5)) == 1 and run([Lv(3650.0)], of="fixed", min_r=1.8) == []
+    liquidity.LOAD = lambda m, f_: [Lv(3600.0)]
+    try:
+        r = {**rule, "ways": [{"side": "any", "all": [{"block": "room_to_level", "params": {"items": ["liq:all"], "of": "target"}}]}]}
+        st = ir_eval.story(r, f, ir_eval.past_ir(r, f, since_ms=t0 - 3_600_000)["setups"][0]["conf_ms"])
+        assert "room 2.9R to Sentinel 1H low at 3,600.00, needed 2.0R" in json.dumps(st, ensure_ascii=False) or \
+            "room 2.9R to Sentinel 1H low at 3600.00, needed 2.0R" in json.dumps(st, ensure_ascii=False)
+    finally:
+        liquidity.LOAD = None
+    # a round number counts too: the next 50 below 3712 is 3700, 0.3R away
+    r = {**rule, "ways": [{"side": "any", "all": [{"block": "room_to_level", "params": {"items": ["round:50"], "of": "target"}}]}]}
+    assert ir_eval.past_ir(r, f, since_ms=t0 - 3_600_000)["setups"] == []
+    assert marks.valid("liq:4h", "xau") and marks.valid("liq:all", "ng") and not marks.valid("liq:all", "mcx_gold") and marks.lookback_days(r) == 0
+    assert marks.lookback_days({"ways": [{"all": [{"params": {"items": ["liq:1h"]}}]}]}) == 30

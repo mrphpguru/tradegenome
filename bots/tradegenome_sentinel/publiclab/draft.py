@@ -119,7 +119,11 @@ the start's timeframe, "side": "with_direction", "what" = the shape, or "turn" w
 candle; such a confirming candle is part of the rule, never left out. A confirming candle "with volume" (a volume spike, high volume) adds the check
 "volume_level" on the same timeframe: "side": "above", "mult": 1.5 unless the video gives a number, "period": 20; "low volume"
 = "side": "below", "mult": 1. Price above / below VWAP is "price_vs_vwap". RSI inside a band ("RSI 30 to 35
-for buys, about 70 for sells") is "rsi_band" with "low" / "high" for buys and "mirror": true; one level is "rsi_level". When the video trades a support or resistance ZONE from several touches, equal highs / equal lows
+for buys, about 70 for sells") is "rsi_band" with "low" / "high" for buys and "mirror": true; one level is "rsi_level".
+"Skip it if the target (2R, 3R) can't be reached before a higher-timeframe level / the next liquidity" is "room_to_level":
+"of": "target" (or "fixed" with "min_r" when the video names its own number), "items" = the levels it names: Sentinel's
+liquidity levels "liq:all" (or "liq:1h" / "liq:4h" for 1H / 4H highs and lows, "liq:pd" for the previous day's), earlier
+levels "lvl:prev_day", "lvl:prev_week", round numbers. When the video trades a support or resistance ZONE from several touches, equal highs / equal lows
 (double top, liquidity above highs), a channel, an order block, a supply / demand zone or a Fibonacci pullback, the start is ONE "zone" step: "zone" =
 "sr_zone", "equal_hl", "channel", "order_block", "supply_demand" or "fib" (a Fibonacci pullback; "part" = "38_50", "50_62" or "62_79" of the last move, and the
 target "kind" may then be "move_end", "move_127" or "move_162"); "what" =

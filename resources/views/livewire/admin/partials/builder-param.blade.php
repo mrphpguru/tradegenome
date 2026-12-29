@@ -34,9 +34,13 @@
             @break
         @case('marks')
             {{-- Mark levels (SB-4, owner 18 Dec 2026): tick sessions and levels from the global lists (doc 75, config/levels.json) --}}
-            @php $picked = (array) data_get(['ir' => $ir], $path, []); @endphp
+            @php
+                $picked = (array) data_get(['ir' => $ir], $path, []);
+                $markLists = ($s['picker'] ?? null) === 'room' ? \App\Domain\StrategyCompiler\Blocks\MarkCatalog::roomOptions($ir['market'] ?? null)
+                    : \App\Domain\StrategyCompiler\Blocks\MarkCatalog::options($ir['market'] ?? null);  // room-1: Sentinel's liquidity levels too
+            @endphp
             <div id="{{ $id }}" class="flex w-full flex-col gap-2" role="group" aria-label="levels to mark">
-                @foreach (\App\Domain\StrategyCompiler\Blocks\MarkCatalog::options($ir['market'] ?? null) as $group => $items)
+                @foreach ($markLists as $group => $items)
                     {{-- the long "earlier levels" list stays folded until one of them is used --}}
                     <details class="group" @if ($loop->first || array_intersect(array_keys($items), $picked) !== []) open @endif>
                         <summary class="cursor-pointer py-1 text-xs text-slate-500">{{ $group }}</summary>
@@ -49,7 +53,7 @@
                         </div>
                     </details>
                 @endforeach
-                @foreach (array_diff($picked, array_merge(...array_values(array_map('array_keys', \App\Domain\StrategyCompiler\Blocks\MarkCatalog::options($ir['market'] ?? null))))) as $bad)
+                @foreach (array_diff($picked, array_merge(...array_values(array_map('array_keys', $markLists)))) as $bad)
                     <label class="inline-flex min-h-9 w-fit items-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-2.5 text-sm text-rose-700">
                         <input type="checkbox" checked wire:click="toggleChoice('{{ $path }}', '{{ $bad }}')" class="tg-check">{{ $bad }} (not in this market's lists)
                     </label>

@@ -465,6 +465,20 @@ low ≤ RSI ≤ high, turned over for sells by default (video 84 "RSI 30 to 35 f
 Indicator. The read prompt maps both. Still not built: room to the next higher-timeframe level before 2 R (#85), a 1M
 entry after a 5M signal (#85), a "not against the bias" choice (#85).
 
+Room to the next level (room-1, 29 Dec 2026, owner "Yes … I like the idea of Sentinel's liquidity levels can be added
+the same way. Implement it in share lib and in builder"): only-if `room_to_level`, decided at the fill where the entry and
+the stop are known (`ir_eval.room_check` in `trade`; a box reads it as true): the nearest ticked level beyond the entry in
+the trade's way must be at least the target's R away (`of` target: 2R target needs 2R of room, 3R needs 3R) or `min_r`
+(`of` fixed); no level in the way = room; a failed room means no trade at that start and the next start may trade. Levels:
+any Mark Library level item (sessions, earlier days / weeks, opens, gaps, ranges, the next round number) and the new
+`liq:<all|1h|4h|pools|pd>` = Sentinel's own liquidity levels (Mark Library liq-1, `marks/liquidity.py`: its lq facts from
+`facts/liquidity.py` through `instrument/pipeline.facts`, built from the minutes the test or paper read, on the market's
+calendar; active = confirmed, not taken, not expired, not pooled; markets with a Sentinel profile: gold, silver, crude,
+natural gas, BTC, ETH, NIFTY; 30 days of history give the same levels as 200). Story: "room 2.9R to Sentinel 1H low at
+3,600, needed 2.0R". Builder: Which way › Price › Room to the next level, its level list opens from the pill (the same
+pill fixes the range check's empty level box). Video 85 rule on 120 days of gold: the room check stopped 4 of 86 starts
+(its stop at the signal candle is small, so room is usually 4–30 R).
+
 ## 8 · Measures
 
 Share of videos reaching a verdict with no human edit · minutes from link to verdict · fidelity score · paper vs

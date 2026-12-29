@@ -2636,6 +2636,55 @@
       "note": "Only if: the last closed candle touches a Mark Library zone. above = a zone under the market, for a buy; below = one over it, for a sell; at both or none it is neither.",
       "short": "{tf} price at {zone} {side}"
     },
+    "room_to_level": {
+     "role": "only_if",
+     "kind": "filter",
+     "label": "Room to the next level",
+     "needs_window": false,
+     "words": "the nearest of {items} in the trade's way is at least {of} from the entry",
+     "plain_words": "the nearest of {items} in the trade's way is at least {of} from the entry",
+     "short": "room ≥ {of} to {items}",
+     "params": {
+      "items": {
+       "type": "marks",
+       "picker": "room",
+       "required": true,
+       "min_items": 1,
+       "default": [
+        "lvl:prev_day"
+       ],
+       "ask": "tick the levels that block the way",
+       "note": "Mark Library levels: liq:<all|1h|4h|pools|pd> (Sentinel's liquidity levels), session:<id>, lvl:<kind>[:<session>], open:<period>, gap:<period>, range:HH:MM-HH:MM, round:<step>"
+      },
+      "of": {
+       "type": "enum",
+       "values": [
+        "target",
+        "fixed"
+       ],
+       "default": "target",
+       "required": true,
+       "words": {
+        "target": "the target's distance",
+        "fixed": "{min_r} R"
+       },
+       "labels": {
+        "target": "the target's R",
+        "fixed": "a set number of R"
+       }
+      },
+      "min_r": {
+       "type": "number",
+       "min": 0.1,
+       "max": 20,
+       "default": 2,
+       "required": false,
+       "unit": "R"
+      }
+     },
+     "outputs": [],
+     "note": "Only if (room-1, owner 29 Dec 2026, video 85 \"skip if 2R can't be reached before a higher-timeframe level\"): decided at the fill, where the entry and the stop are known: the nearest ticked level beyond the entry in the trade's way (above a buy, below a sell) must be at least the target's R away (of target: 2R target = 2R of room, 3R = 3R) or min_r R (of fixed). No level in the way = room. 1R = that trade's own risk. Sentinel's liquidity levels (liq:) are its own lq facts (marks/liquidity.py), on gold, silver, crude, natural gas, BTC, ETH and NIFTY. A room check in any box applies to the trade."
+    },
     "volume_level": {
      "role": "only_if",
      "kind": "filter",

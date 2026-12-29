@@ -504,6 +504,7 @@ class Day:
         self.live_last: int | None = None  # paper on live data: the newest minute (an order still waiting / a trade still open)
         self.cache: dict = {}  # per-day values shared by the day's trades (run_day passes one dict), e.g. _ema_day
         self.level_at: int | None = None  # when the step now running starts looking: "previous" levels end by then
+        self.room: dict | None = None  # room-1: what the room check measured at the fill (room_check)
 
     def level(self, base: str) -> dict | None:
         """A global level (config/levels.json, lvl:...) as seen by the step now running: {high, low, mid, range}."""
@@ -1732,6 +1733,60 @@ def c_price_vs_vwap(D: Day, p: dict) -> bool:
     return got is not None and (got[0] > got[1]) - (got[0] < got[1]) == _want(p.get("side", "with_direction"), D.dir)
 
 
+def room_levels(D: Day, items: list, at: int, px: float, sg: int) -> list[tuple[str, float]]:
+    """room-1 (owner 29 Dec 2026, video 85 "skip if 2R can't be reached before a higher-timeframe level"): the Mark Library levels
+    known at `at` that lie beyond `px` in the trade's way (above for a buy, below for a sell), as (name, price): a session's
+    or an earlier day's / week's high and low, an open line, an opening gap, a range, the next round number and Sentinel's
+    liquidity levels (marks/liquidity.py: active 1H / 4H swings, equal highs / lows, PDH / PDL)."""
+    from bots.tradegenome_sentinel import marks
+    from bots.tradegenome_sentinel.marks import liquidity, structure
+    m, out = market_of(D.ir), []
+    for item in items or []:
+        mid, _, arg = str(item).partition(":")
+        if mid == "liq":
+            out += [(n, p) for n, p, _ in liquidity.levels(m, D.f, at, arg or "all")]
+        elif mid == "round":
+            step = float(arg)
+            hi, lo = structure.round_around(step, px)
+            out.append((f"round number {(hi if hi != px else hi + step) if sg == 1 else (lo if lo != px else lo - step):g}",
+                        (hi if hi != px else hi + step) if sg == 1 else (lo if lo != px else lo - step)))
+        else:
+            sess = D.session(arg) if mid == "session" else None
+            v = marks.value(item, D.f, m, D.ir["tz"], at) if mid == "open" else marks.range_of(item, D.f, m, D.ir["tz"], at, session=sess)
+            if v:
+                nm = marks.name(item)
+                out += [(f"{nm} high", float(v["high"])), (f"{nm} low", float(v["low"]))]
+    return [(n, p) for n, p in out if (p - px) * sg > 0]
+
+
+def room_check(D: Day, px: float, stop: float | None, target: float | None, risk: float | None) -> bool:
+    """Every room_to_level check of the rule (in any box), at the fill: the nearest level in the trade's way must be at least
+    `need` R from the entry: the target's own R (of "target"), or min_r. No level in the way = room. D.room keeps what was
+    measured (the story says it)."""
+    rooms = [b.get("params") or {} for w in D.ir.get("ways") or [] for b in w.get("all") or [] if b.get("block") == "room_to_level"]
+    if not rooms or not risk or risk <= 0:
+        return True
+    sg = D.dir
+    for p in rooms:
+        if p.get("of", "target") == "target":
+            need = (target - px) * sg / risk if target is not None else None
+        else:
+            need = float(p.get("min_r", 2))
+        lv = room_levels(D, p.get("items") or [], D.t, px, sg)
+        near = min(lv, key=lambda x: abs(x[1] - px)) if lv else None
+        got = None if near is None else abs(near[1] - px) / risk
+        D.room = {"need": need, "room": got, "level": None if near is None else near[0], "price": None if near is None else near[1]}
+        if need is not None and got is not None and got < need:
+            return False
+    return True
+
+
+def c_room_to_level(D: Day, p: dict) -> bool:
+    """Decided at the fill, where the entry and the stop are known (room_check in trade); a box reads it as true."""
+    return True
+
+
+ONLY_IF["room_to_level"] = c_room_to_level
 ONLY_IF["volume_level"] = c_volume_level
 ONLY_IF["price_vs_vwap"] = c_price_vs_vwap
 
@@ -2013,6 +2068,8 @@ def trade(D: Day) -> dict | None:
     else:
         exit_why = "time"
     if (kind == "level" or kind.startswith("move_")) and (target is None or (target - px) * sg <= 0):
+        return None
+    if not room_check(D, px, stop, target, risk):  # room-1: not enough room to the next level: no trade, the next start may
         return None
     return _follow(D, {"sg": sg, "tf": tf, "conf_ms": t_sig, "entry_ms": t_in, "px": px, "stop": stop, "target": target, "risk": risk, "t_exit": t_exit, "why": exit_why})
 
@@ -2642,6 +2699,13 @@ def _ind_words(D: Day, b: dict, at: int) -> str | None:
     if blk == "level":
         o = D.out.get(b.get("id")) or {}
         return None if "level_event" not in o else f"close {_n(o['candle'][3])} {_rel(o['candle'][3], o['line'])} the level {_n(o['line'])}"
+    if blk == "room_to_level":
+        r = D.room
+        if not r:
+            return None
+        need = "" if r["need"] is None else f", needed {r['need']:.1f}R"
+        return (f"no level in the way{need}" if r["room"] is None
+                else f"room {r['room']:.1f}R to {r['level']} at {_n(r['price'])}{need}")
     if blk == "volume_level":
         r = vol_ratio(D, p, at)
         return None if r is None else f"volume {r:.2f}× the average of the {int(p.get('period', 20))} {_tf_words(tf)} candles before it"

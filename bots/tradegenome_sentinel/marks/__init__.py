@@ -57,6 +57,9 @@ def valid(item: str, market: str | None = None) -> bool:
         return levels.parse(item) is not None
     if mid in ("open", "gap"):
         return arg in entry(mid)["param"]["values"]
+    if mid == "liq":  # liq-1 (29 Dec 2026): Sentinel's liquidity levels, on markets with a Sentinel profile
+        from bots.tradegenome_sentinel.instrument import profile
+        return arg in entry(mid)["param"]["values"] and (market is None or {"ng": "natgas"}.get(market, market) in profile.PROFILES)
     if mid == "round":
         return _num(arg) is not None
     if mid == "range":
@@ -76,7 +79,7 @@ def name(item: str) -> str:
         return session_catalog.named_window(arg)["name"]
     if mid == "lvl":
         return levels.words(item).removeprefix("the ")
-    if mid in ("open", "gap"):
+    if mid in ("open", "gap", "liq"):
         return entry(mid)["param"]["words"][arg]
     if mid == "round":
         return f"round numbers (every {arg})"
@@ -146,7 +149,7 @@ def range_of(item: str, f: dict, market: str, tz: str, at: int, session=None) ->
 
 
 LOOKBACK_DAYS = {"open:month": 33, "open:week": 9, "open:day": 2, "gap:week": 10, "gap:day": 5, "lvl:prev_week": 16, "lvl:prev_day": 5,
-                 "lvl:prev": 5, "session": 2}
+                 "lvl:prev": 5, "session": 2, "liq": 30}  # liq: Sentinel's levels at an instant are the same from 30 days as from 200
 
 
 def lookback_days(ir) -> int:
@@ -157,7 +160,7 @@ def lookback_days(ir) -> int:
     import re
     text = json.dumps(ir)
     need = 0
-    for item in set(re.findall(r'"((?:open|gap|lvl|session):[a-z_:]+)', text)):
+    for item in set(re.findall(r'"((?:open|gap|lvl|session|liq):[a-z0-9_:]+)', text)):
         base = item.split(".")[0]
         key = base if base in LOOKBACK_DAYS else ("lvl:prev" if base.startswith("lvl:prev:") else base.split(":")[0])
         need = max(need, LOOKBACK_DAYS.get(key, 0))

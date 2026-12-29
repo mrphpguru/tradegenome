@@ -362,6 +362,24 @@ class StrategyBuilderTest extends TestCase
         $this->assertSame([['path' => 'setup.0.params.items', 'block' => 'level', 'param' => 'items', 'value' => 50.0]], app(Vocabulary::class)->pricePoints($ir));
     }
 
+    public function test_the_room_check_ticks_sentinels_liquidity_levels(): void
+    {
+        // room-1 (owner 29 Dec 2026): "Room to the next level" with Sentinel's liquidity levels in its tick list
+        $owner = User::factory()->create(['is_super_admin' => true]);
+        $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'crypto')->call('startBuilding')
+            ->call('startKind', 'ema')->call('toWay')->call('setWay', 'own')
+            ->assertSee('Room to the next level')
+            ->call('addLine', 0, 'room_to_level')->assertSet('ir.ways.0.all.0.params.items', ['lvl:prev_day'])
+            ->assertSee("Sentinel's liquidity levels")
+            ->call('toggleChoice', 'ir.ways.0.all.0.params.items', 'liq:4h')
+            ->assertSet('ir.ways.0.all.0.params.items', ['lvl:prev_day', 'liq:4h'])
+            ->call('toggleChoice', 'ir.ways.0.all.0.params.items', 'lvl:prev_day')
+            ->assertSet('ir.ways.0.all.0.params.items', ['liq:4h'])
+            ->assertSee("the nearest of Sentinel's 4H swing highs and lows in the trade's way is at least the target's distance from the entry");
+        $errors = app(IrValidator::class)->validate($b->get('ir'));
+        $this->assertSame([], array_values(array_filter($errors, fn ($e) => str_contains($e, 'ways[0]'))), implode(" | ", $errors));
+    }
+
     public function test_the_library_indicator_checks_are_in_the_picker_and_read_in_the_story(): void
     {
         $owner = User::factory()->create(['is_super_admin' => true]);
