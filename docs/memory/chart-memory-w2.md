@@ -15,3 +15,4 @@ Plan in doc 96 §7: step 1 loader change for every viewer, step 2 worker owns th
 three fixes"): wasted copies removed, crude 976 → 639, natural gas 1,012 → 652, silver 1,116 → 754 MB in a cloud copy, answers identical.
 NOT built: moving the history end; tried, it changes zones, setups and labels in the live view. Don't try it again without a way to
 carry those over. Still grows ~5 MB a day per chart.
+LIVE on the T40 since 28 Dec about 21:16 IST: the five charts 6,152 → 4,632 MB together, measured after about 10.5 h (doc 96 §7.5).

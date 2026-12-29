@@ -254,7 +254,9 @@ lines nobody asked for in 30 minutes are dropped (`State._drop_idle_fema`). Clou
 | silver | 1,116 MB | 754 MB | identical |
 
 "Identical" = one hash over `viewer/answers.py collect` (live view in 3 candle modes, scroll-back, bias, live days, past-day sample, EMAs).
-Gold and NIFTY need the database and were not measured. Growth per day falls from ~7 to ~5 MB a chart (crude).
+Gold and NIFTY need the database and were not compared here.
+**Live on the T40 since 28 Dec about 21:16 IST;** 28 Dec 18:37 → 29 Dec 07:53 (after about 10.5 h): crude 1,324 → 884, natural gas 1,284 → 886,
+silver 1,223 → 927, gold 1,356 → 1,138, NIFTY 965 → 797 MB (together 6,152 → 4,632, a quarter less); no low-memory incident. Growth per day falls from ~7 to ~5 MB a chart (crude).
 
 **History end moved forward (c), NOT built: it does not give the same answers.** Tried on crude with the end at 26 Dec: 478 MB
 and about half the work a minute, but the live view changed: zones known 25 s earlier, some zone setups with another bias, stop or risk
