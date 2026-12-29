@@ -43,3 +43,9 @@ time first: viewers restarting = Replay unavailable ~5 min, alerts pause briefly
   had `umask 077` (set to write a private DB file) made the new build files mode 600, so nginx (www-data) gave 404 on
   every css/js and all pages lost their styles for ~7 min (01:01–01:08 IST). Put any `umask 077` inside a `( … )` subshell.
   Check after a build: `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1/build/<an app-*.css>` must say 200.
+- 29 Dec 2026 (owner: "That's why I told you to update doc so that other agents know what we have done and what not to do"):
+  several agents deploy to the T40. **Before any deploy:** `git -C ~/sentinel/tradegenome log --oneline -1` and read
+  `docs/RECENT_WORK.md` §1 and the newest `docs/TODO.md` lines; if the live commit is not the one written there, find
+  out who moved it before doing anything. **Right after any deploy, in the same turn:** the TODO line AND the
+  `RECENT_WORK.md` §1 "is at `<commit>`" line, pushed ([[feedback-git-updated-every-deploy]]). On 28 Dec 21:15 one agent
+  deployed 64b18472 with a TODO line but left RECENT_WORK saying b442a114, and the T40 thread was still preparing the same deploy.
