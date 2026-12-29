@@ -272,3 +272,13 @@ after 400 more on 8 threads; 0.3 ms an answer, 6 KB each; `viewer/legs_rows.py` 
 Likely, not proven: both figures are RSS, which leaves out what the machine has moved to swap, so an old process looks smaller than a new
 one; a fresh start also holds its start-up peak. NIFTY was 965 → 797 MB on 28–29 Dec by the same measure. To settle it: VmRSS + VmSwap of
 every viewer, read once at least an hour after the restart. Compare viewers by RSS + swap at the same age, never by RSS alone.
+
+Second look, T40 20:42 IST (1.5 h after the restart, swap 0 for all five; RSS / peak MB): crude 768 / 993, natural gas 832 / 1,040,
+NIFTY 1,118 / 1,183, silver 880 / 1,115, gold 1,106 / 1,364. NIFTY is flat, not growing. The old process ran `64b18472` (restart of
+28 Dec 21:15). Between that and `2b3e728a` nothing that loads or builds NIFTY's history changed (`viewer/state.py`, `live/`, `data/`,
+`store/`, `instrument/`: no diff; it still loads from 1 Jan 2025, `viewer_from`). The Python changes a viewer runs are the leg rows (~3 MB)
+and `context/bias_record.sync`, which writes older label runs to MySQL and keeps nothing. **So no code cause was found; the real rise is
+unknown, because the old process's swap was never read.** Next time: RSS + swap BEFORE the restart too.
+Possible saving, not built: NIFTY's minutes come from MySQL with one `Decimal` per field, so the shared values of step 1 (§7) never
+reached it. With 194,625 made-up minutes of NIFTY's size, the loaded history took 185 MB, and 74 MB with shared values (about -110 MB).
+The sharing has to happen as the rows are read; needs the owner's yes and answers compared on the T40.
