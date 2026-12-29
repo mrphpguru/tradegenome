@@ -149,10 +149,12 @@ def test_the_front_month_rolls_before_expiry_without_mixing_contracts():
                         return [(12, "MCX:CRUDEOIL:FUT:20270217"), (11, "MCX:CRUDEOIL:FUT:20270119"), (99, "MCX:CRUDEOIL:FUT:CONT")]
                     iid = self.args[0]
                     t = ms(10, 0, 15, 1, 2027) if iid == 11 else ms(10, 0, 18, 1, 2027)
-                    return [(t, 6000 + iid, 6005 + iid, 5995 + iid, 6001 + iid)]
+                    return [(t, 6000 + iid, 6005 + iid, 5995 + iid, 6001 + iid, 40 + iid)]
             return C()
 
-    got = series.front_minutes(Conn(), catalog.underlying("mcx_crude"), ms(0, 0, 14, 1, 2027), ms(0, 0, 20, 1, 2027))
+    vols = {}
+    got = series.front_minutes(Conn(), catalog.underlying("mcx_crude"), ms(0, 0, 14, 1, 2027), ms(0, 0, 20, 1, 2027), volumes=vols)
+    assert vols == {ms(10, 0, 15, 1, 2027): 51, ms(10, 0, 18, 1, 2027): 52}  # the same minutes' volume, for marks/volume.py
     assert got == {ms(10, 0, 15, 1, 2027): tuple(Decimal(v) for v in (6011, 6016, 6006, 6012)),
                    ms(10, 0, 18, 1, 2027): tuple(Decimal(v) for v in (6012, 6017, 6007, 6013))}
 

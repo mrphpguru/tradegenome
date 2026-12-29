@@ -33,6 +33,15 @@
             losses today</span>
     </div>
     <div class="tg-st-row">
+        <button type="button" class="tg-st-sw" role="switch" aria-checked="{{ isset($limits['max_wins']) ? 'true' : 'false' }}" wire:click="toggleGuard('max_wins')" aria-label="Stop after a win"></button>
+        <span class="t">After
+            @if (isset($limits['max_wins']))
+                <label class="sr-only" for="st-win">Wins</label>
+                <input id="st-win" type="number" min="1" max="20" class="tg-st-pill" wire:model.live.blur="ir.day_limits.max_wins">
+            @else 1 @endif
+            {{ ($limits['max_wins'] ?? 1) === 1 ? 'win' : 'wins' }} today</span>
+    </div>
+    <div class="tg-st-row">
         <button type="button" class="tg-st-sw" role="switch" aria-checked="{{ isset($limits['wait_after_stop_min']) ? 'true' : 'false' }}" wire:click="toggleGuard('wait_after_stop_min')" aria-label="Wait after a stop-out"></button>
         <span class="t">Within
             @if (isset($limits['wait_after_stop_min']))

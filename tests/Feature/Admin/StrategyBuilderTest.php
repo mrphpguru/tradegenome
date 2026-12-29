@@ -368,7 +368,7 @@ class StrategyBuilderTest extends TestCase
         $b = Livewire::actingAs($owner)->test(StrategyBuilder::class)->call('choosePack', 'crypto')->call('startBuilding')
             ->call('startKind', 'ema')->call('toWay')->call('setWay', 'own')
             ->assertSee('MACD')->assertSee('Supertrend')->assertSee('ADX (trend strength)')->assertSee('Bollinger bands')->assertSee('Price and an SMA')
-            ->assertSee('Coming soon: VWAP')->assertSee('the last closed 1H MACD(12, 26, 9) line is above its signal line')
+            ->assertSee('Coming soon: Ichimoku')->assertDontSee('Coming soon: VWAP')->assertSee('Price and VWAP')->assertSee('Volume')->assertSee('the last closed 1H MACD(12, 26, 9) line is above its signal line')
             ->call('addLine', 0, 'macd_level', ['fast' => 8, 'slow' => 21, 'signal' => 5])->call('addLine', 0, 'adx_level')
             ->call('addLine', 1, 'supertrend_side')->set('ir.ways.1.all.0.params.side', 'below')->call('addLine', 1, 'bands_side')->call('addLine', 1, 'price_vs_sma')
             ->assertSet('ir.ways.0.all.0.params.fast', 8)
@@ -1201,7 +1201,8 @@ class StrategyBuilderTest extends TestCase
             ->set('ir.money.size.value', '2.5')->assertSet('ir.money.size.value', 2.5)
             ->call('toExits')->assertSee('Step 5 of 6')->assertSee('Stop for the day when')->assertSee('Close before funding is charged')->assertSee('being built')
             ->call('toggleGuard', 'max_losses')->assertSet('ir.day_limits.max_losses', 2)
-            ->call('toReview')->assertSee('Step 6 of 6')->assertSee('Check it, then test it')->assertSee('From paper to automatic')
+            ->assertSee('win today')->call('toggleGuard', 'max_wins')->assertSet('ir.day_limits.max_wins', 1)  // stop after a win (29 Dec 2026)
+            ->call('toReview')->assertSee('no new trade after 1 winning trade that day')->assertSee('Step 6 of 6')->assertSee('Check it, then test it')->assertSee('From paper to automatic')
             ->assertSee('USDT wallet, 2.5% of the wallet at risk a trade, 10× leverage')
             ->call('goStep', 'size')->assertSet('stage', 'size')->call('goStep', 'way')->assertSet('stage', 'way');
         $this->assertSame([], app(IrValidator::class)->validate($b->get('ir')));

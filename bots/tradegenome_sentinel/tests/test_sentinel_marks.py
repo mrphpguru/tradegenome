@@ -312,3 +312,82 @@ def test_the_bias_check_reads_sentinels_bias_as_known_at_the_start():
     finally:
         bias.LOAD = None
         bias._CACHE.clear()
+
+
+def test_volume_checks_read_the_stored_minute_volume():
+    """volume-1 (owner 29 Dec 2026, "but we have volume so why not"): Only if the last closed candle traded at least N times the
+    average of the candles before it, from marks/volume.py (the minutes the loader read, their stored volume); the day's VWAP
+    from the same volume. No stored volume (an index) = never true. The minutes themselves stay OHLC: no rule's trades move."""
+    from bots.tradegenome_sentinel.marks import volume
+    f, t0 = {}, ms(2026, 1, 13, 19)
+    for k in range(240):
+        f[t0 + k * MIN] = (3712.0, 3713.0, 3711.0, 3712.0)
+    f[t0 + 30 * MIN] = (3745.0, 3751.0, 3744.0, 3746.0)  # the sweep of 3750 → sell
+    rule = _sweep_rule(["round:50"])
+    rule["target"] = {"block": "target", "params": {"kind": "r", "r": 2}}
+    plain = ir_eval.past_ir(rule, f, since_ms=t0 - 3_600_000)["setups"]
+    assert [r["side"] for r in plain] == ["short"]
+
+    def run(check, vols):
+        volume.forget()
+        if vols is not None:
+            volume.remember("xau", vols)
+        r = {**rule, "ways": [{"side": "any", "all": [check]}]}
+        return ir_eval.past_ir(r, f, since_ms=t0 - 3_600_000)["setups"]
+
+    spike = {t: (30 if t == t0 + 30 * MIN else 10) for t in f}
+    loud = {"block": "volume_level", "params": {"tf": "1m", "side": "above", "mult": 1.5, "period": 5}}
+    try:
+        assert [r["conf_ms"] for r in run(loud, spike)] == [r["conf_ms"] for r in plain]  # 30 = 3 × the average 10
+        assert run(loud, {t: 12 if t == t0 + 30 * MIN else 10 for t in f}) == []  # 1.2 ×
+        assert run(loud, None) == [] and run(loud, {**spike, t0 + 28 * MIN: None}) == []  # unknown volume: not true
+        assert run({"block": "volume_level", "params": {"tf": "1m", "side": "below", "mult": 1, "period": 5}}, spike) == []
+        assert volume.candle("xau", t0 + 25 * MIN, 5) == 50.0 and volume.ratio("xau", [t0 + k * MIN for k in range(31)], 30, 1, 5) == 3.0
+        # VWAP: the day's minutes sat near 3712, the sweep candle closed 3746 above it: "above" passes, "the trade's side" (a sell) not
+        assert len(run({"block": "price_vs_vwap", "params": {"tf": "1m", "side": "above"}}, spike)) == 1
+        assert run({"block": "price_vs_vwap", "params": {"tf": "1m", "side": "with_direction"}}, spike) == []
+        assert run({"block": "price_vs_vwap", "params": {"tf": "1m", "side": "above"}}, None) == []
+        volume.remember("xau", spike)
+        st = ir_eval.story({**rule, "ways": [{"side": "any", "all": [loud]}]}, f, plain[0]["conf_ms"])
+        assert "volume 3.00× the average of the 5" in json.dumps(st, ensure_ascii=False)
+    finally:
+        volume.forget()
+
+
+def test_an_index_reads_its_front_futures_volume(monkeypatch):
+    """Owner 29 Dec 2026 ("NIFTY, BANKNIFTY will have volume of future"): the index chart stays the index; each minute's volume
+    is the front-month future's of the same minute (config/option_underlyings.json volume_from_future), a week's roll before
+    expiry; a crypto market keeps its own stored volume."""
+    from bots.tradegenome_sentinel.options import catalog, series
+    from bots.tradegenome_sentinel.strategies import bench
+    u = catalog.underlying_of_market("nifty")
+    assert u["volume_from_future"] == "NSE:NIFTY:FUT:" and u["volume_roll_days"] == 7 and bench.front_future("nifty") is None
+    asked = {}
+
+    def fake(conn, und, lo, hi, volumes=None):
+        asked.update(und)
+        volumes.update({1: 500, 2: None})
+        return {}
+    monkeypatch.setattr(series, "front_minutes", fake)
+    rows = [(1, 0, 0, 0, 0, 0), (2, 0, 0, 0, 0, 0), (3, 0, 0, 0, 0, 0)]  # the index's own volume (0) is never used
+    assert bench._volumes(None, "nifty", 0, 9, rows) == {1: 500, 2: None, 3: None}
+    assert asked == {"future_prefix": "NSE:NIFTY:FUT:", "roll_days_before_expiry": 7}
+    assert bench._volumes(None, "xau", 0, 9, [(1, 0, 0, 0, 0, 42)]) == {1: 42}
+
+
+def test_rsi_inside_a_band_turned_over_for_sells(monkeypatch):
+    """Owner 29 Dec 2026 (video 84: "RSI 30 to 35 for buys, about 70 for sells"): Only if the last closed RSI is inside a band;
+    with mirror a sell needs 100 - high to 100 - low."""
+    D = ir_eval.Day({}, date(2026, 1, 13), _sweep_rule(["round:50"]))
+    D.t = 10 * 3_600_000
+    def at(rsi):
+        monkeypatch.setattr(ir_eval, "_rsi_day", lambda D_, tf, n: ([(0, (1, 1, 1, 1), rsi)], {0: 0}))
+    p = {"tf": "1h", "period": 14, "low": 30, "high": 35, "mirror": True}
+    for rsi, buy, sell in ((32, True, False), (36, False, False), (67, False, True), (None, False, False)):
+        at(rsi)
+        D.dir = 1
+        assert ir_eval.c_rsi_band(D, p) is buy, rsi
+        D.dir = -1
+        assert ir_eval.c_rsi_band(D, p) is sell, rsi
+    at(32)
+    assert ir_eval.c_rsi_band(D, {**p, "mirror": False}) is True  # one band for both sides

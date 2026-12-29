@@ -694,6 +694,14 @@ def test_day_limits_stop_the_day_or_move_it_to_another_chart():
         for x in day[first_loss + 1:] if first_loss is not None else []:
             assert x["conf_ms"] % 300_000 == 0  # after the first loss: signals on 5-minute candle closes
     assert ir_eval.on_tf(_pair_ir(), "5m")["setup"][0]["params"]["tf"] == "5m"
+    # max_wins (owner 29 Dec 2026, video 84 "once 1:2 is hit, no more trades"): nothing after the day's first winning trade
+    assert any(ir_eval.net_r_after_fees(y, _pair_ir()) > 0 for v in by_day.values() for y in v[:-1])  # a win with trades after it
+    won = ir_eval.past_ir(_pair_ir(day_limits={"max_wins": 1}), mins, since_ms=t0)["setups"]
+    for v in {x["entry_ms"] // DAY for x in won}:
+        day = [x for x in won if x["entry_ms"] // DAY == v]
+        wins = [i for i, x in enumerate(day) if ir_eval.net_r_after_fees(x, _pair_ir()) > 0]
+        assert not wins or wins[0] == len(day) - 1
+    assert len(won) < len(base)
 
 
 def test_the_job_entry_point_names_no_local_run():

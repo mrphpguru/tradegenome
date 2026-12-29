@@ -144,8 +144,16 @@ final class StartShape
         }
         $max = (int) ($ir['max_trades_per_day'] ?? 1);
         $out[] = 'At most '.$max.' '.($max === 1 ? 'trade' : 'trades').' a day'.(isset($marks['max_trades_per_day']) ? ' ('.$marks['max_trades_per_day'].')' : '').'.';
-        foreach (array_keys($ir['day_limits'] ?? []) as $k) {
-            $out[] = 'Day brake: '.str_replace('_', ' ', $k).(isset($marks['day_limits.'.$k]) ? ' ('.$marks['day_limits.'.$k].')' : '').'.';
+        foreach ($ir['day_limits'] ?? [] as $k => $v) {
+            $n = is_int($v) ? $v : 0;
+            $said = match ($k) {
+                'max_losses' => 'stop after '.$n.' '.($n === 1 ? 'loss' : 'losses'),
+                'max_wins' => 'stop after '.$n.' '.($n === 1 ? 'win' : 'wins'),
+                'max_consecutive_losses' => 'stop after '.$n.' losses in a row',
+                'wait_after_stop_min' => 'wait '.$n.' minutes after a stop-out',
+                default => str_replace('_', ' ', $k),
+            };
+            $out[] = 'Day brake: '.$said.(isset($marks['day_limits.'.$k]) ? ' ('.$marks['day_limits.'.$k].')' : '').'.';
         }
 
         return $out;

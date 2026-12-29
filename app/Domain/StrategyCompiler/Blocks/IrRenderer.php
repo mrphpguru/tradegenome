@@ -724,6 +724,9 @@ final class IrRenderer
         if (isset($d['max_losses'])) {
             $parts[] = 'no new trade after '.$d['max_losses'].' losing '.($d['max_losses'] === 1 ? 'trade' : 'trades').' that day';
         }
+        if (isset($d['max_wins'])) {  // owner 29 Dec 2026 (video 84: "once 1:2 is hit, no more trades")
+            $parts[] = 'no new trade after '.$d['max_wins'].' winning '.($d['max_wins'] === 1 ? 'trade' : 'trades').' that day';
+        }
         if (isset($d['wait_after_stop_min'])) {
             $parts[] = 'no new start within '.$d['wait_after_stop_min'].' minutes of a stop-out';
         }

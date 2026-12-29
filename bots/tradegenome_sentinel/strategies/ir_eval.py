@@ -1567,6 +1567,20 @@ def c_price_between_emas(D: Day, p: dict) -> bool:
     return min(a, b) <= c <= max(a, b)
 
 
+def c_rsi_band(D: Day, p: dict) -> bool:
+    """RSI inside a band (owner 29 Dec 2026, video 84 "RSI 30 to 35 for buys, about 70 for sells"): low <= RSI <= high of the
+    last closed candle; mirror: a sell needs the band turned over (100 - high to 100 - low)."""
+    tf = TF_MIN[p.get("tf", "1h")]
+    rows, idx = _rsi_day(D, tf, int(p.get("period", 14)))
+    j = _closed_row(rows, idx, D.t, tf)
+    if j is None or rows[j][2] is None:
+        return False
+    lo, hi, r = float(p["low"]), float(p["high"]), rows[j][2]
+    if p.get("mirror", True) and D.dir == -1:
+        lo, hi = 100 - hi, 100 - lo
+    return lo <= r <= hi
+
+
 def c_rsi_level(D: Day, p: dict) -> bool:
     tf, lvl = TF_MIN[p.get("tf", "1h")], float(p["level"])
     rows, idx = _rsi_day(D, tf, int(p.get("period", 14)))
@@ -1647,7 +1661,7 @@ def c_bias_side(D: Day, p: dict) -> bool:
     return b is not None and b == want
 
 
-ONLY_IF = {"price_vs_ema": c_price_vs_ema, "ema_pair": c_ema_pair, "price_between_emas": c_price_between_emas, "rsi_level": c_rsi_level, "expiry_day": c_expiry_day,
+ONLY_IF = {"price_vs_ema": c_price_vs_ema, "ema_pair": c_ema_pair, "price_between_emas": c_price_between_emas, "rsi_level": c_rsi_level, "rsi_band": c_rsi_band, "expiry_day": c_expiry_day,
            "atr_level": c_atr_level, "time_between": c_time_between, "price_vs_level": c_price_vs_level,
            "macd_level": c_macd_level, "supertrend_side": c_supertrend_side, "adx_level": c_adx_level, "bands_side": c_bands_side,
            "price_vs_sma": c_price_vs_sma, "trend_line_side": c_trend_line_side, "structure_side": c_structure_side,
@@ -1665,6 +1679,61 @@ def candle_colour(D: Day, p: dict) -> bool:
 
 
 ONLY_IF["candle_colour"] = candle_colour
+
+
+def _vol_starts(D: Day, tf: int) -> tuple[list, dict, list]:
+    rows, idx = _ema_day(D, tf, 2)
+    k = ("vol_starts", tf, D.hours)
+    if k not in D.cache:
+        D.cache[k] = [r[0] for r in rows]
+    return rows, idx, D.cache[k]
+
+
+def vol_ratio(D: Day, p: dict, at: int) -> float | None:
+    """The last candle closed by `at`: its volume / the average of the `period` before it (marks/volume.ratio)."""
+    from bots.tradegenome_sentinel.marks import volume
+    tf = TF_MIN[p.get("tf", "5m")]
+    rows, idx, starts = _vol_starts(D, tf)
+    j = _closed_row(rows, idx, at, tf)
+    return None if j is None else volume.ratio(market_of(D.ir), starts, j, tf, int(p.get("period", 20)))
+
+
+def c_volume_level(D: Day, p: dict) -> bool:
+    """volume-1 (owner 29 Dec 2026, "we have volume so why not"): the last closed candle's traded volume against the average of
+    the `period` candles before it (marks/volume.py: the stored minute volume, as the chart's volume strip sums it). No known
+    volume (an index, a minute without it) = not true."""
+    r = vol_ratio(D, p, D.t)
+    if r is None:
+        return False
+    return r >= float(p.get("mult", 1.5)) if p.get("side", "above") == "above" else r <= float(p.get("mult", 1.5))
+
+
+def vwap_now(D: Day, tf: int, at: int | None = None) -> tuple[float, float] | None:
+    """(the last closed candle's close, the session VWAP at it): the Mark Library VWAP (marks/indicators.vwap) of the rule day's
+    candles so far, from the trading day's start, with the stored volume; None when a candle's volume is unknown."""
+    from bots.tradegenome_sentinel.marks import indicators, volume
+    rows, idx, starts = _vol_starts(D, tf)
+    j = _closed_row(rows, idx, D.t if at is None else at, tf)
+    if j is None:
+        return None
+    day0, m = D.day_start(), market_of(D.ir)
+    part = [i for i in range(j + 1) if rows[i][0] >= day0]
+    vols = [volume.candle(m, starts[i], tf) for i in part]
+    if not part or any(v is None for v in vols):
+        return None
+    hs, ls, cs = ([float(rows[i][1][k]) for i in part] for k in (1, 2, 3))
+    v = indicators.vwap(hs, ls, cs, vols, [0] * len(part))[-1]
+    return None if v is None else (cs[-1], v)
+
+
+def c_price_vs_vwap(D: Day, p: dict) -> bool:
+    """Price (the last closed candle's close) above or below the day's VWAP, or on the trade's side."""
+    got = vwap_now(D, TF_MIN[p.get("tf", "5m")])
+    return got is not None and (got[0] > got[1]) - (got[0] < got[1]) == _want(p.get("side", "with_direction"), D.dir)
+
+
+ONLY_IF["volume_level"] = c_volume_level
+ONLY_IF["price_vs_vwap"] = c_price_vs_vwap
 
 
 def _box(D: Day, wi: int, w: dict) -> bool:
@@ -2083,12 +2152,13 @@ def _next_from(D: Day, x: dict | None, ir: dict) -> int:
 
 def run_day(f: dict, d: date, ir: dict, live_last: int | None = None, day_cache: dict | None = None, after: int | None = None) -> list[dict]:
     """The day's trades one after another (max_trades_per_day). day_limits (owner 15 Dec 2026, the 'after stop losses'
-    piece): max_losses stops the day after that many losing trades, max_consecutive_losses after that many in a row (a
+    piece): max_losses stops the day after that many losing trades, max_wins after that many winning ones (net R > 0 after
+    fees; owner 29 Dec 2026, video 84 "once 1:2 is hit, no more trades"), max_consecutive_losses after that many losses in a row (a
     win resets the count), after_losses {count, tf} moves the rest of the day to another chart. A loss = a trade that
     closed with net R < 0 after the bench's fees (a flat or winning trade resets the count in a row); a day stop wins
     over a switch. after: a start counts only when it closes later than this (a long trade that was still open). Only trades count: an order that never fills, or a start that cannot be traded, waits for the next start."""
     lim = ir.get("day_limits") or {}
-    out, losses, in_row, cur, cache = [], 0, 0, ir, {}
+    out, losses, wins, in_row, cur, cache = [], 0, 0, 0, ir, {}
     switch = lim.get("after_losses") or {}
     if lim.get("skip_expiry") and expiry_today(Day(f, d, ir), lim["skip_expiry"]):
         return out
@@ -2130,10 +2200,14 @@ def run_day(f: dict, d: date, ir: dict, live_last: int | None = None, day_cache:
         if x["status"] in ("pending", "open"):
             break
         after = _next_from(D, x, cur)
-        if net_r_after_fees(x, cur) < 0:
+        net = net_r_after_fees(x, cur)
+        if net < 0:
             losses, in_row = losses + 1, in_row + 1
         else:  # a win or a flat trade resets the count in a row
             in_row = 0
+            wins += net > 0
+        if lim.get("max_wins") and wins >= int(lim["max_wins"]):
+            break
         if lim.get("max_losses") and losses >= int(lim["max_losses"]):
             break
         if lim.get("max_consecutive_losses") and in_row >= int(lim["max_consecutive_losses"]):
@@ -2523,7 +2597,7 @@ _PRICE_TONES = ("chart-violet", "chart-sky", "chart-pink", "hold")
 def _tf_of(D: Day, b: dict) -> int:
     p = b.get("params") or {}
     blk = b["block"]
-    if blk in ("rsi", "rsi_level"):
+    if blk in ("rsi", "rsi_level", "rsi_band"):
         return TF_MIN[p.get("tf") or "1h"]
     if blk in LIB_CHECKS:
         return TF_MIN[p.get("tf") or LIB_TF.get(blk, "15m")]
@@ -2559,7 +2633,7 @@ def _ind_words(D: Day, b: dict, at: int) -> str | None:
         if blk == "price_between_emas":
             return f"close {_n(a[1][3])} between EMA {p['fast']} {_n(a[2])} and EMA {p['slow']} {_n(c[2])}"
         return f"EMA {p['fast']} {_n(a[2])} {_rel(a[2], c[2])} EMA {p['slow']} {_n(c[2])}"
-    if blk in ("rsi", "rsi_level"):
+    if blk in ("rsi", "rsi_level", "rsi_band"):
         r = _at(D, _rsi_day(D, tf, int(p.get("period", 14)))[0], at, tf)
         return None if not r or r[2] is None else f"RSI {p.get('period', 14)} {r[2]:.1f}"
     if blk == "atr_level":
@@ -2568,6 +2642,12 @@ def _ind_words(D: Day, b: dict, at: int) -> str | None:
     if blk == "level":
         o = D.out.get(b.get("id")) or {}
         return None if "level_event" not in o else f"close {_n(o['candle'][3])} {_rel(o['candle'][3], o['line'])} the level {_n(o['line'])}"
+    if blk == "volume_level":
+        r = vol_ratio(D, p, at)
+        return None if r is None else f"volume {r:.2f}× the average of the {int(p.get('period', 20))} {_tf_words(tf)} candles before it"
+    if blk == "price_vs_vwap":
+        got = vwap_now(D, tf, at)
+        return None if got is None else f"close {_n(got[0])} {_rel(got[0], got[1])} the day's VWAP {_n(got[1])}"
     if blk == "candle_side":
         r = _at(D, _side_events(D, tf, p["what"])[0], at, tf)
         side = _want(p["side"], D.dir)

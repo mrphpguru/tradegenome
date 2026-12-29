@@ -48,8 +48,9 @@ def windows(cons: list[tuple[int, date]], roll_days: int) -> list[tuple[int, int
     return out
 
 
-def front_minutes(conn, und: dict, lo: int, hi: int) -> dict:
-    """{open_ms: (open, high, low, close)} of the front-month future in [lo, hi), as bench.load_minutes gives a market."""
+def front_minutes(conn, und: dict, lo: int, hi: int, volumes: dict | None = None) -> dict:
+    """{open_ms: (open, high, low, close)} of the front-month future in [lo, hi), as bench.load_minutes gives a market;
+    `volumes`, when given, also gets {open_ms: volume or None} of the same minutes (marks/volume.py)."""
     from bots.tradegenome_sentinel.store import instrument_bars
     out: dict[int, tuple] = {}
     for iid, a, b, _ in windows(contracts(conn, und["future_prefix"]), int(und.get("roll_days_before_expiry") or 0)):
@@ -57,11 +58,13 @@ def front_minutes(conn, und: dict, lo: int, hi: int) -> dict:
         if s >= e:
             continue
         with conn.cursor() as c:
-            c.execute("SELECT TIMESTAMPDIFF(SECOND, '1970-01-01 00:00:00', ts_utc) * 1000, open, high, low, close FROM instrument_bars "
+            c.execute("SELECT TIMESTAMPDIFF(SECOND, '1970-01-01 00:00:00', ts_utc) * 1000, open, high, low, close, volume FROM instrument_bars "
                       "WHERE instrument_id=%s AND granularity='m1' AND ts_utc >= %s AND ts_utc < %s ORDER BY ts_utc",
                       (iid, instrument_bars._dt(s), instrument_bars._dt(e)))
-            for t, o, h, lw, cl in c.fetchall():
-                out[int(t)] = tuple(Decimal(str(v)) for v in (o, h, lw, cl))
+            for t, o, h, lw, cl, v in c.fetchall():
+                out[int(t)] = tuple(Decimal(str(x)) for x in (o, h, lw, cl))
+                if volumes is not None:
+                    volumes[int(t)] = v
     return out
 
 

@@ -75,8 +75,23 @@ def front_future(market: str) -> dict | None:
     return u if u and u.get("future_prefix") else None
 
 
+def _volumes(conn, market: str, lo: int, hi: int, rows: list) -> dict:
+    """{minute: volume} for the minutes read: the market's own stored volume, or for an index (owner 29 Dec 2026: "NIFTY,
+    BANKNIFTY will have volume of future") its front-month future's volume of the same minute (config/option_underlyings.json
+    volume_from_future + volume_roll_days, options/series.py; None where the future has no minute, before its history)."""
+    from bots.tradegenome_sentinel.options import catalog, series
+    u = catalog.underlying_of_market(market)
+    if not (u and u.get("volume_from_future")):
+        return {int(r[0]): r[5] for r in rows}
+    fut: dict = {}
+    series.front_minutes(conn, {"future_prefix": u["volume_from_future"], "roll_days_before_expiry": u.get("volume_roll_days") or 0},
+                         lo, hi, volumes=fut)
+    return {int(r[0]): fut.get(int(r[0])) for r in rows}
+
+
 def load_minutes(market: str, lo: int, hi: int, conn=None) -> dict:
     from bots.tradegenome_sentinel import markets
+    from bots.tradegenome_sentinel.marks import volume
     from bots.tradegenome_sentinel.store import db, instrument_bars
     und = front_future(market)
     if und is not None:  # MCX: the main contract's front-month future (options/series.py)
@@ -84,7 +99,10 @@ def load_minutes(market: str, lo: int, hi: int, conn=None) -> dict:
         own = conn is None
         conn = conn or db.connect()
         try:
-            return series.front_minutes(conn, und, lo, hi)
+            vols: dict = {}
+            got = series.front_minutes(conn, und, lo, hi, volumes=vols)
+            volume.remember(market, vols)  # the Mark Library's volume (marks/volume.py); the minutes stay OHLC
+            return got
         finally:
             if own:
                 conn.close()
@@ -95,6 +113,7 @@ def load_minutes(market: str, lo: int, hi: int, conn=None) -> dict:
     conn = conn or db.connect()
     try:
         rows = instrument_bars.minutes_sourced(conn, m.pair, lo, hi)
+        volume.remember(market, _volumes(conn, market, lo, hi, rows))  # the Mark Library's volume (marks/volume.py); the minutes stay OHLC
     finally:
         if own:
             conn.close()

@@ -1025,6 +1025,49 @@
       "note": "Only if: the last closed candle of its own timeframe closed between the two library EMAs (a pullback zone), either one on top.",
       "short": "{tf} close between EMA {fast} and EMA {slow}"
     },
+    "rsi_band": {
+     "role": "only_if",
+     "kind": "filter",
+     "label": "RSI in a band",
+     "needs_window": false,
+     "words": "the last closed {tf} RSI({period}) is between {low} and {high}{mirror?, turned over for sells (100 minus)}",
+     "short": "{tf} RSI {period} between {low} and {high}",
+     "params": {
+      "tf": {
+       "type": "timeframe",
+       "default": "1h"
+      },
+      "period": {
+       "type": "int",
+       "min": 2,
+       "max": 100,
+       "default": 14,
+       "required": true,
+       "unit": "candles"
+      },
+      "low": {
+       "type": "number",
+       "min": 0,
+       "max": 100,
+       "default": 30,
+       "required": true
+      },
+      "high": {
+       "type": "number",
+       "min": 0,
+       "max": 100,
+       "default": 40,
+       "required": true
+      },
+      "mirror": {
+       "type": "bool",
+       "default": true,
+       "required": false
+      }
+     },
+     "outputs": [],
+     "note": "Only if: Wilder RSI (Mark Library) of the last closed candle is inside a band, low <= RSI <= high. mirror (on by default): a sell needs the band turned over, 100 - high to 100 - low (buys 30–35, sells 65–70). Owner 29 Dec 2026, video 84."
+    },
     "rsi_level": {
       "role": "only_if",
       "one_side": {
@@ -2592,6 +2635,96 @@
       "outputs": [],
       "note": "Only if: the last closed candle touches a Mark Library zone. above = a zone under the market, for a buy; below = one over it, for a sell; at both or none it is neither.",
       "short": "{tf} price at {zone} {side}"
+    },
+    "volume_level": {
+     "role": "only_if",
+     "kind": "filter",
+     "label": "Volume",
+     "needs_window": false,
+     "plain_words": "the last closed {tf} candle traded {side} {mult} times the average volume of the {period} candles before it",
+     "words": "the last closed {tf} candle's volume is {side} {mult} × the average of the {period} before it",
+     "short": "{tf} volume {side} {mult} × avg {period}",
+     "params": {
+      "tf": {
+       "type": "timeframe",
+       "default": "5m"
+      },
+      "side": {
+       "type": "enum",
+       "values": [
+        "above",
+        "below"
+       ],
+       "default": "above",
+       "required": true,
+       "words": {
+        "above": "at least",
+        "below": "at most"
+       },
+       "labels": {
+        "above": "at least",
+        "below": "at most"
+       }
+      },
+      "mult": {
+       "type": "number",
+       "min": 0.1,
+       "max": 20,
+       "default": 1.5,
+       "required": true,
+       "unit": "× average"
+      },
+      "period": {
+       "type": "int",
+       "min": 2,
+       "max": 200,
+       "default": 20,
+       "required": true,
+       "unit": "candles"
+      }
+     },
+     "outputs": [],
+     "note": "Only if: the traded volume of the last closed candle against the average of the candles before it (Mark Library volume-1, marks/volume.py: the stored 1-minute volume, as the chart's volume strip sums it; CoinDCX perpetuals and MCX futures have their own; an NSE index reads its front-month future's volume, stored since 31 Jul 2026; never true where the volume is unknown). Videos: 'a bullish candle with volume' = at least 1.5 times."
+    },
+    "price_vs_vwap": {
+     "role": "only_if",
+     "one_side": {
+      "side": "side"
+     },
+     "kind": "filter",
+     "label": "Price and VWAP",
+     "needs_window": false,
+     "plain_words": "the last closed {tf} candle closed {side} the day's VWAP",
+     "words": "the last closed {tf} candle is {side} the day's VWAP",
+     "short": "{tf} close is {side} VWAP",
+     "params": {
+      "tf": {
+       "type": "timeframe",
+       "default": "5m"
+      },
+      "side": {
+       "type": "enum",
+       "values": [
+        "above",
+        "below",
+        "with_direction"
+       ],
+       "default": "with_direction",
+       "required": true,
+       "words": {
+        "above": "above",
+        "below": "below",
+        "with_direction": "on the trade's side of"
+       },
+       "labels": {
+        "above": "above",
+        "below": "below",
+        "with_direction": "on the trade's side"
+       }
+      }
+     },
+     "outputs": [],
+     "note": "Only if: the Mark Library VWAP (marks/indicators.vwap, typical price × volume) of the rule's trading day so far, from its start, with the stored volume (marks/volume.py); never true where the volume is unknown (an NSE index before its futures' history, 31 Jul 2026)."
     },
     "candle_side": {
       "role": "only_if",

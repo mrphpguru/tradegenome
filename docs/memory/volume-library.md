@@ -13,3 +13,5 @@ Volume is a Mark Library mark (`marks/volume.py`, `config/marks.json › volume`
 **Why:** the owner corrected a wrong "no volume" claim; volume must serve the whole project from the library.
 
 **How to apply:** any volume or VWAP need reads `marks/volume.py`; never add volume to the minute tuples (every reader unpacks four). Related [[feedback-mark-library-everywhere]], [[strategy-builder-direction]].
+
+Same commit (29 Dec 2026): `day_limits.max_wins` (stop the day after N wins) and the only-if `rsi_band` (RSI between two levels, turned over for sells); SB-4 §7h has the details. All of it is in the work copy only until the owner says deploy.

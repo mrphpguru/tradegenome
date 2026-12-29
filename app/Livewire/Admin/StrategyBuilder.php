@@ -1126,7 +1126,7 @@ class StrategyBuilder extends Component
     /** A "Don't trade when" switch: on with its usual number, or off. */
     public function toggleGuard(string $key): void
     {
-        $on = ['max_losses' => 2, 'wait_after_stop_min' => 15, 'skip_expiry' => OptionCatalog::expiryDays($this->ir['market'] ?? null)[0]];
+        $on = ['max_losses' => 2, 'max_wins' => 1, 'wait_after_stop_min' => 15, 'skip_expiry' => OptionCatalog::expiryDays($this->ir['market'] ?? null)[0]];
         if (! array_key_exists($key, $on)) {
             return;
         }
@@ -1850,7 +1850,7 @@ class StrategyBuilder extends Component
         $ir['days'] = array_values(array_intersect(self::DAYS, (array) ($ir['days'] ?? [])));
         $expiryDays = OptionCatalog::expiryDays($ir['market'] ?? null);
         $day = [];
-        foreach (['max_losses', 'max_consecutive_losses', 'wait_after_stop_min'] as $k) {
+        foreach (['max_losses', 'max_wins', 'max_consecutive_losses', 'wait_after_stop_min'] as $k) {
             $v = $ir['day_limits'][$k] ?? null;
             if ($v !== null && $v !== '') {
                 $day[$k] = is_numeric($v) ? (int) $v : $v;

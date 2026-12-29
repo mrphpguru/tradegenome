@@ -193,12 +193,12 @@ final class IrValidator
     private function dayLimits(mixed $d): void
     {
         $count = fn ($v) => is_int($v) && $v >= 1 && $v <= 20;
-        if (! is_array($d) || $d === [] || array_is_list($d) || array_diff(array_keys($d), ['max_losses', 'max_consecutive_losses', 'after_losses', 'wait_after_stop_min', 'skip_expiry']) !== []) {
-            $this->err('day_limits', 'may hold max_losses, max_consecutive_losses, after_losses, wait_after_stop_min and skip_expiry (at least one)');
+        if (! is_array($d) || $d === [] || array_is_list($d) || array_diff(array_keys($d), ['max_losses', 'max_wins', 'max_consecutive_losses', 'after_losses', 'wait_after_stop_min', 'skip_expiry']) !== []) {
+            $this->err('day_limits', 'may hold max_losses, max_wins, max_consecutive_losses, after_losses, wait_after_stop_min and skip_expiry (at least one)');
 
             return;
         }
-        foreach (['max_losses', 'max_consecutive_losses'] as $k) {
+        foreach (['max_losses', 'max_wins', 'max_consecutive_losses'] as $k) {
             if (array_key_exists($k, $d) && ! $count($d[$k])) {
                 $this->err("day_limits.{$k}", 'must be a whole number 1–20');
             }

@@ -401,6 +401,19 @@ class RuleBlocksTest extends TestCase
         $this->assertStringNotContainsString('during', (new IrRenderer(new Vocabulary))->text($ir));
     }
 
+    public function test_rsi_band_and_stop_after_a_win(): void
+    {
+        // 29 Dec 2026, video 84: "RSI 30 to 35 for buys", "once 1:2 is hit, no more trades"
+        $ir = self::londonPullback();
+        $ir['ways'] = [['side' => 'any', 'all' => [['block' => 'rsi_band', 'params' => ['tf' => '5m', 'period' => 14, 'low' => 30, 'high' => 35, 'mirror' => true]]]]];
+        $ir['day_limits'] = ['max_wins' => 1];
+        $this->assertSame([], app(IrValidator::class)->validate($ir));
+        $text = (new IrRenderer(new Vocabulary))->text($ir);
+        $this->assertStringContainsString('RSI(14) is between 30 and 35, turned over for sells (100 minus)', $text);
+        $this->assertStringContainsString('no new trade after 1 winning trade that day', (new IrRenderer(new Vocabulary))->trigger($ir, true)['guard']);
+        $this->assertContains('day_limits.max_wins: must be a whole number 1–20', app(IrValidator::class)->validate(['day_limits' => ['max_wins' => 0]] + $ir));
+    }
+
     public function test_the_hash_ignores_key_order_but_not_values(): void
     {
         $h = new IrHasher;

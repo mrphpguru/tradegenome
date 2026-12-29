@@ -57,7 +57,7 @@ Answer one JSON object:
      an order stays, swing size...): {{"at": the path in ir (e.g. "setup[1].window.to", "target.params.r"),
      "question": what the video leaves open, "options": 2-4 values (the one you put in ir first), "mark": "m:ss"}};
   "marks": {{ir part path (e.g. "setup[0]", "entry", "stop", "target", "ways[0].all[1]", "max_trades_per_day",
-     "day_limits.max_losses") -> video time "m:ss" where it is said or shown}};
+     "day_limits.max_losses", "day_limits.max_wins") -> video time "m:ss" where it is said or shown}};
   "not_fitting": rules from the video that no block can say, in plain words (empty when everything fits).
   "alternatives": up to 4 OTHER honest readings of the video where it is unclear (another level it might mean, both
      sides instead of one, a confirmation it mentions in passing), each {{"label": a few plain words, "changes":
@@ -116,7 +116,10 @@ hammer or long tail = "rejection"; a strong / momentum candle = "strong"; inside
 level start) or "swing" (at the last high or low); a stop beyond the shape is "at": "swing". A shape that only confirms another
 start (for example "at the level wait for a rejection candle or an engulfing candle") is the check "candle_side" in "ways" on
 the start's timeframe, "side": "with_direction", "what" = the shape, or "turn" when the video takes a rejection OR an engulfing
-candle; such a confirming candle is part of the rule, never left out. When the video trades a support or resistance ZONE from several touches, equal highs / equal lows
+candle; such a confirming candle is part of the rule, never left out. A confirming candle "with volume" (a volume spike, high volume) adds the check
+"volume_level" on the same timeframe: "side": "above", "mult": 1.5 unless the video gives a number, "period": 20; "low volume"
+= "side": "below", "mult": 1. Price above / below VWAP is "price_vs_vwap". RSI inside a band ("RSI 30 to 35
+for buys, about 70 for sells") is "rsi_band" with "low" / "high" for buys and "mirror": true; one level is "rsi_level". When the video trades a support or resistance ZONE from several touches, equal highs / equal lows
 (double top, liquidity above highs), a channel, an order block, a supply / demand zone or a Fibonacci pullback, the start is ONE "zone" step: "zone" =
 "sr_zone", "equal_hl", "channel", "order_block", "supply_demand" or "fib" (a Fibonacci pullback; "part" = "38_50", "50_62" or "62_79" of the last move, and the
 target "kind" may then be "move_end", "move_127" or "move_162"); "what" =
@@ -130,7 +133,8 @@ The rule has ONE start in setup (the builder's step 2, owner 28 Dec 2026: "every
 session, an indicator, or one price action piece (a sweep or break of a range is the "level" start with that range as an
 item: a session "session:<id>", or "range:HH:MM-HH:MM" when the video's times are no session). EVERY "do not trade when /
 skip / avoid / only trade if" sentence goes where the builder holds it, never in not_fitting when a piece exists: a day
-brake (at most N trades, stop after N losses, which weekdays) in "max_trades_per_day", "day_limits" or "days"; a market
+brake (at most N trades, stop after N losses, stop after N wins = "max_wins": "once the target is hit, no more trades
+today" is max_wins 1, which weekdays) in "max_trades_per_day", "day_limits" or "days"; a market
 condition in "ways" as a check: the higher-timeframe bias / "trade with the overall trend" = "bias_side" (Sentinel's own
 bias, side "with_direction"), a range too wide or too small = "range_size" (min_atr / max_atr), a sideways or a
 strongly trending market = "adx_level" (below / above), the trend's side = "structure_side", a quiet or busy market =
@@ -416,7 +420,7 @@ What the video says about the candle that confirms the entry; when the rule has 
 (the check "candle_side" on the start's timeframe, or the start itself when the candle IS the start) or in not_fitting:
 {confirm}
 Look again at the building blocks you were given: "only_if" checks (filters such as RSI, SMA, EMA, ADX, ATR, range size,
-price vs a level, candle colour, the start candle's shape: rejection / engulfing / either = "turn", between two times), "days" (which weekdays), Mark Library items (sessions, earlier
+price vs a level, candle colour, the start candle's shape: rejection / engulfing / either = "turn", volume against its average, price vs VWAP, between two times), "days" (which weekdays), Mark Library items (sessions, earlier
 levels, opens, opening gaps, round numbers) and zone settings. Return ONE JSON object {{"ir": the whole corrected rule,
 "not_fitting": the sentences that still fit no block, "marks": {{the path of each part you added or changed, such as
 "ways[0].all[1]" or "days": the video time "m:ss" that says it}}}}. Use a block only where it says what the video says; never add
