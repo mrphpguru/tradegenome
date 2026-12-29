@@ -1,6 +1,6 @@
 # 137 · Multi-leg trades in the Sentinel chart
 
-Clickable drawing on the real chart page: https://claude.ai/artifact/HzKJ2QVofKhZWTG1vokMN8 (private). **Approved 29 Dec 2026, 15:50 IST** (sent 14:27 IST); the dev1 account builds it, `docs/TODO.md` 116-1.
+Clickable drawing on the real chart page: https://claude.ai/artifact/HzKJ2QVofKhZWTG1vokMN8 (private). **Approved 29 Dec 2026, 15:50 IST** (sent 14:27 IST); built by the dev1 account the same day, `docs/TODO.md` 116-1.
 
 **Building it: read [BUILD.md](BUILD.md) first** (files, what must stay, traps, tests).
 

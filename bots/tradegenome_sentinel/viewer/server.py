@@ -289,11 +289,13 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(journal.view(st, (q.get("market") or ["xau"])[0]))
         if url.path == "/story.css":  # the Story view's styles, shared with the public Truth Lab trade page (doc 111)
             return self._send(200, (STATIC / "story.css").read_bytes(), "text/css; charset=utf-8")
+        if url.path == "/legs.css":
+            return self._send(200, (STATIC / "legs.css").read_bytes(), "text/css; charset=utf-8")
         if url.path == "/sentinel-logo.svg":
             return self._send(200, (STATIC / "sentinel-logo.svg").read_bytes(), "image/svg+xml")
         if url.path in ("/app.js", "/replay.js", "/sessions.js", "/nearby.js", "/mtf.js", "/execsel.js",
                         "/zones01.js", "/entryzones.js", "/chartnav.js", "/sheet.js", "/palette.js", "/bias.js", "/liquidity.js", "/drawings.js", "/indicators.js",
-                        "/tradeview.js", "/journal.js", "/livetick.js", "/livedelta.js", "/coach.js", "/story.js", "/trendlines.js", "/chartlevels.js"):
+                        "/tradeview.js", "/journal.js", "/livetick.js", "/livedelta.js", "/coach.js", "/legs.js", "/story.js", "/trendlines.js", "/chartlevels.js"):
             return self._send(200, (STATIC / url.path[1:]).read_bytes(), "text/javascript; charset=utf-8")
         if self._forwarded("GET", url.path):
             return self._forward("GET")
@@ -687,11 +689,21 @@ class Handler(BaseHTTPRequestHandler):
         return trend200.story(P, x), None, 200
 
     def _story_irpaper(self, key: str):
-        """A builder rule's trade: its story is made by sentinel@builder and opens in the builder (owner 24 Dec 2026;
-        speed rule: no strategy maths in a chart viewer). This old address only says where it went."""
+        """A builder rule's trade: a trade of legs on this chart's market is told here from the Story sentinel@builder
+        made (doc 116 item 116-1, viewer/legs_rows.py; speed rule: no strategy maths in a chart viewer); any other one
+        says that it opens in the builder."""
         from bots.tradegenome_sentinel.alerts import cards as alert_cards
+        from bots.tradegenome_sentinel.viewer import legs_rows
         url = alert_cards.rule_story_url(f"irpaper|{key}")
-        return None, f"This trade's story opens in the builder: {url}" if url else "unknown block-rule trade", 404
+        if not url:
+            return None, "unknown block-rule trade", 404
+        vid, _, conf = key.partition("|")
+        try:
+            st, why, code = legs_rows.read(int(vid[1:]), int(conf), self.state.profile.key if self.state.profile else ip.DEFAULT)
+        except Exception as e:  # noqa: BLE001 - Redis away: the builder's own page can still tell it
+            print(f"legs: {type(e).__name__}: {e}", flush=True)
+            st, why, code = None, "The legs can't be read right now", 503
+        return (st, None, 200) if st else (None, f"This trade's story opens in the builder: {url}" if why == "no legs" else why, code)
 
     def _story_asiabo(self, sid: str):
         """An Asia box breakout day's story (gold): the engine's own day over the alert loop's minutes."""

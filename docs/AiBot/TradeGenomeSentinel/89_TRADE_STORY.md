@@ -48,6 +48,9 @@ open trade updates every 30 s) or in Replay (only what had happened by the repla
 The engine tells its own trade: `alerts/trend200.py` `story(P, x)`, from the same rows that sent the alerts, plus the
 SL's own candle and each trail move's swing.
 - **Shape**, shared by every strategy: lines, touches, candles, series, levels, path, steps, checks, facts, now.
+- **A trade of several legs** (doc 116-1, drawing 137): on the NIFTY chart `static/legs.js` draws a row for each leg and Your money under
+  the candles from the story's `position` (RSI 52/32: `alerts/rsi5232.py`; builder rules: `irpaper|v<version>|<signal ms>`, `viewer/legs_rows.py`
+  reads the Story `sentinel@builder` made). 202 = it is being made, the page asks again. The builder's page and the public lab do not load legs.js.
 - **Served at** `GET /api/story?id=trend200|f1|short|<break ms>` (viewer, gold), from minutes at most 20 s old.
 - **Drawn by** `viewer/static/story.js` on its own canvas over the candles (`#storyfg`). The chart computes nothing
   about the market.

@@ -1,6 +1,7 @@
 # 137 · Build notes for 116-1 (hand-over, 29 Dec 2026, 16:00 IST)
 
-**Who builds:** the T40 thread, on the owner's words of 15:57 IST: "Drawing 137 is approved. Start doc 116, item 116-1 only. Work in your own git
+**Built** 2026-12-29 16:19 IST by the builder thread (owner 16:05 IST gave it to that thread, not the T40 one). What was made and what is not
+checked yet: `docs/TODO.md` 116-1. The notes below are kept as written before the build. His words: "Drawing 137 is approved. Start doc 116, item 116-1 only. Work in your own git
 worktree from the latest main … Don't edit ir_eval.py … Before a deploy, read RECENT_WORK §1, make sure no other deploy is running, and ask me first."
 Written by the thread that drew it. **No product code was begun**: there is no branch to take over. Line numbers are main `870dd20a`.
 "Seen" = read in the code today. "Advice" = my view, not tried.

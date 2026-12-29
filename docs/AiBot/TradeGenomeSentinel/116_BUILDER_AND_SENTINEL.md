@@ -71,7 +71,7 @@ The words are the rule; what the buttons do today is in §4, where they will sta
 | Same version on paper again | the closed trades are kept, the record goes on (`st["closed"]`) | ✅ |
 | Archive, restore, delete | `PublicLab\Actions\RetireRuleDraft`; archive also takes it off paper | ✅ |
 | Alerts, coach, Markets, record beside the backtest | the same as for the older strategies (memory `one-sentinel`, docs 83, 86) | ✅ |
-| **Story of a paper trade** | made by `sentinel@builder` and opened on the builder's page (`viewer/server.py _story_irpaper` only gives the address) | ❌ leaves Sentinel, and heavy research can make it wait |
+| **Story of a paper trade** | made by `sentinel@builder` and opened on the builder's page ; since 116-1 (on main 29 Dec, not live yet) a NIFTY trade of legs is also shown in the chart, read from that same Story (`viewer/legs_rows.py`) | ❌ leaves Sentinel, and heavy research can make it wait |
 | **Legs in the chart** | coach card only; no leg rows, no strikes for builder strategies | ❌ |
 | **Tested, not running** on Sentinel's Strategies page | `home/desk.py` `tested`, from `strategy:stages --tested` | ❌ research inside Sentinel |
 | **Pause and Stop** | only in the builder | ❌ belong on the strategy's page in Sentinel |

@@ -74,6 +74,7 @@ const Sheet = (() => {
     ring(kind) { if (peek && !peek.classList.contains(kind)) peek.classList.add("ring", kind); },
     // open to a height when the page points into the sheet (a tap on the bias strip); the user's own choice otherwise
     open(s) { if (el && STATES.includes(s) && STATES.indexOf(s) > STATES.indexOf(state)) set(s); },
+    low() { if (el && state !== "peek") set("peek"); },  // a trade of several legs opened: its rows stand under the candles
     get state() { return state; },
   };
 })();

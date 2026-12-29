@@ -7,7 +7,7 @@ metadata:
 The owner uses two Claude accounts on TradeGenome (29 Dec 2026). They cannot see each other's chats, only git and the docs.
 
 - **mrphpguru:** strategy builder improvements, and the only one that edits `strategies/ir_eval.py`.
-- **dev1:** Sentinel doc 116, item 116-1 only (chart leg rows, drawing 137, approved 29 Dec 15:50 IST). Items 116-2 to 116-8 need his yes one by one.
+- **dev1:** Sentinel doc 116, item 116-1 only (chart leg rows, drawing 137, approved 29 Dec 15:50 IST): built 2026-12-29 16:19 IST by its builder thread, waits for the owner's yes to deploy. Items 116-2 to 116-8 need his yes one by one.
 
 **Why:** paper, backtests and Stories share the rule engine, and both accounts use the same T40.
 

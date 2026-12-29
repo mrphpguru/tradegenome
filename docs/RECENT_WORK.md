@@ -1,6 +1,6 @@
 # Recent work: 24–28 Dec 2026, for the next agent
 
-**Last updated:** 29 Dec 2026 15:45 IST. The owner asked for this page on 28 Dec: "update doc and git so that other agent can
+**Last updated:** 29 Dec 2026 16:19 IST. The owner asked for this page on 28 Dec: "update doc and git so that other agent can
 understand what we did in few days". It summarises; the detail is in the dated lines of `docs/TODO.md` (24–28 Dec) and in
 the docs named below. Correct this page when something below changes, especially after the 28 Dec afternoon deploy.
 
@@ -12,7 +12,7 @@ the docs named below. Correct this page when something below changes, especially
   registered IPv4 only, every leg's price checked before the first order; a paper result card always sent (on 28 Dec the
   NIFTY result card was skipped as "late"); a clock start seen in its own minute (was ~2 min late). Earlier: Find a better
   version for held trades (`3c16623b`, `60aa1949`).
-- **On `main`, NOT live:** nothing older than `ab897d47` (29 Dec 15:38 IST).
+- **On `main`, NOT live** (after `ab897d47`): the chart leg rows, 116-1 (2026-12-29 16:19 IST): needs the owner's yes, a restart of `sentinel@builder` and his chart button; the bias timeframes `80a17911` (waits for his yes).
 - **Order (builder thread's advice, 29 Dec):** the waiting work goes live, or is held back on purpose, BEFORE the chart work of doc
   116 starts: both touch the chart's files, and a fault would have two possible causes.
 - **The sidecars still run their code from before `a5306ea6`** (it adds "IPv4 only" to both). Fyers restarts on 28 Dec evening

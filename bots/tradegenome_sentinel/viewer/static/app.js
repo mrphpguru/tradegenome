@@ -308,7 +308,7 @@ function render() {
   drawRsi(data);
   const noVol = shown.length > 0 && shown.every((b) => b.v == null || +b.v === 0);
   if (noVol !== !!S.noVol) { S.noVol = noVol; layoutVolume(); }
-  S.drawn = data.map((d) => ({ t: d.time - IST }));
+  S.drawn = data.map((d) => ({ t: d.time - IST, c: d.close }));
   renderStyle(data, shown);
   for (const l of S.lines) candles.removePriceLine(l);
   S.lines = [];
@@ -798,7 +798,8 @@ function renderCoach() {
   if (note) note.hidden = on;
   if (!on) return;
   const own = COACH.trades(S.trades, CMD.key, AppLinks.rehost), busy = S.trades.some((t) => t.market === CMD.key && t.state === "open");
-  el.innerHTML = own + COACH.render(busy && S.coach ? { ...S.coach, none: null } : S.coach, DP);
+  const more = el.querySelector("details.cmore"), paper = document.body.classList.contains("haslegs") ? paperCards() : "";  // with the leg rows the deck's paper card stands here, so the candles keep their height
+  el.innerHTML = own + (paper ? `<details class="cmore"${more && more.open ? " open" : ""}><summary>The rule's own numbers: RSI, charges, insurance date</summary>${paper}</details>` : "") + COACH.render(busy && S.coach ? { ...S.coach, none: null } : S.coach, DP);
 }
 
 function coachLines() {
@@ -2195,6 +2196,8 @@ function initTradeView() {
       if (story && S.lastStory) { Story.openReplay(S.lastStory); return; }
       if (story && S.mode === "live") {  // an open trade of this market: its own story, as it stands now (owner 28 Dec 2026)
         const v = paperOpen()[0], t = S.trades.find((x) => x.market === CMD.key && x.state === "open" && x.url);
+        const own = typeof Legs !== "undefined" && !v && t && (t.legs || []).length > 1 && Legs.idOf(t);
+        if (own) { Story.open(own); return; }  // a builder trade of several legs is told on this chart (doc 116-1)
         if (v && v.story) { Story.open(v.story); return; }
         if (t) { location.href = AppLinks.rehost(t.url); return; }
       }
@@ -4374,7 +4377,7 @@ function loadSess() {
 }
 S.sess = loadSess();
 let sessRaf = 0;
-function scheduleSessions() { if (!sessRaf) sessRaf = requestAnimationFrame(() => { sessRaf = 0; drawSessions(); drawZones(); drawTrendLines(); drawDrawings(); }); }
+function scheduleSessions() { if (!sessRaf) sessRaf = requestAnimationFrame(() => { sessRaf = 0; drawSessions(); drawZones(); drawTrendLines(); drawDrawings(); if (typeof Legs !== "undefined") Legs.draw(); }); }
 // Live follows the wall clock (sessions are a function of time, not of the feed); Replay follows the replay time.
 const sessClock = () => (S.mode === "live" ? Math.floor(Date.now() / 1000) : S.asOf);
 const hm = (sec) => fmt(sec).slice(11, 16);
@@ -4595,10 +4598,31 @@ function exchLevels(clock) {
   });
   return out;
 }
+// a trade of several legs at 4H and more: a day is one to three candles, so its session bands and day names only cover them;
+// the weeks are marked instead, at 1D the months (drawing 137)
+function drawPeriods(ctx, tsc, paneW, paneH, sec) {
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, paneW, paneH); ctx.clip(); ctx.font = "10px Inter, Segoe UI, sans-serif"; ctx.setLineDash([]); ctx.lineWidth = 1;
+  let was = null, last = -99;
+  S.drawn.forEach((b, i) => {
+    const d = new Date((b.t + 19800) * 1000), k = sec >= 86400 ? d.getUTCMonth() : Math.floor((d / 864e5 + 3) / 7);
+    if (was !== null && k !== was) {
+      const x = Math.round((tsc.logicalToCoordinate(i - 1) + tsc.logicalToCoordinate(i)) / 2) + 0.5;
+      ctx.strokeStyle = PAL.a("ink", 0.35); ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, paneH); ctx.stroke();
+      if (x >= 0 && x - last > 88) {
+        ctx.fillStyle = PAL.a("ink", 0.7);
+        ctx.fillText(sec >= 86400 ? d.toLocaleString("en-GB", { month: "long", timeZone: "UTC" }) : `Week of ${d.getUTCDate()} ${d.toLocaleString("en-GB", { month: "short", timeZone: "UTC" })}`, x + 4, paneH - 6);
+        last = x;
+      }
+    }
+    was = k;
+  });
+  ctx.restore();
+}
 function drawExchSessions(bg, fg, clock, o) {
   const tsc = chart.timeScale(), paneW = tsc.width(), paneH = $("chart").clientHeight - tsc.height();
   const tfSec = TFS.find(([n]) => n === S.tf)[1];
   const X = (t) => Sessions.timeToX(t, S.drawn, tfSec, (i) => tsc.logicalToCoordinate(i));
+  if (typeof Legs !== "undefined" && Legs.long()) { drawPeriods(bg, tsc, paneW, paneH, tfSec); return; }
   const wins = exchWindows(clock);
   for (const ctx of [bg, fg]) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, paneW, paneH); ctx.clip(); }
   const span = (a0, b0) => { const a = X(a0), b = X(b0); return a === null || b === null || b < 0 || a > paneW ? null : [a, Math.max(b, a + 1)]; };
@@ -4617,6 +4641,7 @@ function drawExchSessions(bg, fg, clock, o) {
       bg.beginPath(); bg.moveTo(Math.round(x) + 0.5, 0); bg.lineTo(Math.round(x) + 0.5, paneH); bg.stroke();
       if (main && edge === "start") {  // one label per day, as gold's "Day 07/12 · 05:30"; the close is its line
         const t1 = `Day ${w.day.slice(8)}/${w.day.slice(5, 7)} · ${hm(t)}`;
+        if (taken.length && x + 4 - taken[taken.length - 1].x < 88) continue;  // day names never write over each other (1H on a phone)
         bg.fillText(t1, x + 4, 18);
         taken.push({ x: x + 4, y: 18, w: bg.measureText(t1).width });
       }
@@ -5741,6 +5766,7 @@ async function init() {
   initChartNav();
   initTradeMarks();
   initTradeView();
+  if (typeof Legs !== "undefined") Legs.init();
   initStyle();
   initDrawings();
   S.meta = await (await fetch("/api/meta")).json();

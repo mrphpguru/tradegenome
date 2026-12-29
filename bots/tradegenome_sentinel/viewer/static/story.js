@@ -68,16 +68,32 @@ const Story = (() => {
     if (pre[id]) {
       const p = pre[id]; delete pre[id];
       const { ok, status, d } = await p;
+      if (status === 202) return legsWait(id, d.error);
       if (!ok || !d.story) throw new Error(d.error || `HTTP ${status}`);
       notes = d.notes || [];
       return d.story;
     }
     const r = await fetch(`/api/story?id=${encodeURIComponent(id)}`);
     const d = await r.json();
+    if (r.status === 202) return legsWait(id, d.error);
     if (!r.ok || !d.story) throw new Error(d.error || `HTTP ${r.status}`);
     notes = d.notes || [];
     return d.story;
   }
+  // 202: the builder's job is making this trade's story (viewer/legs_rows.py); ask again every 2 s, for 90 s at most
+  async function legsWait(id, why) {
+    for (let i = 0; i < 45; i++) {
+      if (!st || st.id !== id) cover(why);
+      await new Promise((r) => setTimeout(r, 2000));
+      const r = await fetch(`/api/story?id=${encodeURIComponent(id)}`), d = await r.json();
+      if (r.status === 202) continue;
+      if (!r.ok || !d.story) throw new Error(d.error || `HTTP ${r.status}`);
+      notes = d.notes || [];
+      return d.story;
+    }
+    throw new Error("its prices are still being read, try again in a minute");
+  }
+  const multi = (s) => s.position && typeof Legs !== "undefined";  // the chart page tells every trade of several legs in money (legs.js)
 
   // stepN (owner 1 Dec): a tapped candle's story opens on that step
   async function open(id, stepN) {
@@ -122,10 +138,12 @@ const Story = (() => {
   // owner 21 Dec 2026 (a story link opened on the day's last candles): other parts of the page move the chart for a few
   // seconds after a story opens (a timeframe switch's late re-zoom, the replay clock, data arriving); until the trader
   // touches the chart, bring the story back as the "‹ Story" signpost does whenever it is off screen
+  let free = () => {};  // ends the hold below: a picked piece of the trade is the trader's own choice
   function holdOnTrade(id) {
     const wrap = document.getElementById("chartwrap");
     let stop = false;
     const quit = () => { stop = true; };
+    free = quit;
     ["pointerdown", "wheel", "keydown"].forEach((e) => wrap && wrap.addEventListener(e, quit, { once: true, passive: true }));
     document.addEventListener("pointerdown", quit, { once: true, passive: true });  // a tap in the list (a day, an hour) moves the chart too
     let n = 0, ours = null;  // the step start() selects; another selection (a step link, a tap) ends the hold
@@ -147,6 +165,7 @@ const Story = (() => {
   // it to half height, scrolled to the story, so it is never hidden in the closed sheet
   function sheetUp() {
     if (typeof Sheet === "undefined" || !document.body.classList.contains("has-sheet")) return;
+    if (multi(st.story)) return Sheet.low();  // the legs stand under the candles: the sheet covers neither
     Sheet.open("half");
     // to "Your money" when the story has it (option legs), else the story's top; again once the sheet has its height
     const go = () => { const sp = document.getElementById("stmoney") || document.getElementById("storypanel"), sb = document.querySelector("#sheet .sbody");
@@ -562,7 +581,10 @@ const Story = (() => {
     sign(ctx);
     if (s.position) {  // the P&L at the replay time on the chart itself (the phone keeps the panel in a sheet)
       const P = s.position, t = Math.min(S.asOf * 1000 + 60000, Date.now()), lp = livePaper();
-      if (lp && lp.net_inr != null) label(`P&L now ${inr(lp.net_inr)} after charges`, 8, 14 + floatH(), lp.net_inr < 0 ? PAL.k("stop") : PAL.k("go"), false);
+      if (multi(s)) {
+        const L = Legs.norm(P), at = Legs.now(), ended = L.end_ms != null && at >= L.end_ms, net = ended ? L.net_inr : Legs.liveNet(st.id), v = net != null ? net : Legs.sum(L, at).t;
+        if (at >= L.start_ms) label(`${ended ? "Result" : "P&L now"} ${Legs.inr(v)} ${net != null ? "after" : "before"} charges`, 8, 14 + floatH(), v < 0 ? PAL.k("stop") : PAL.k("go"), false);
+      } else if (lp && lp.net_inr != null) label(`P&L now ${inr(lp.net_inr)} after charges`, 8, 14 + floatH(), lp.net_inr < 0 ? PAL.k("stop") : PAL.k("go"), false);
       else if (t >= P.start_ms) {
         const ended = P.end_ms != null && t >= P.end_ms, v = ended && P.net != null ? P.net : pnlAt(P, t);
         if (v != null) label(`${ended ? "Result" : "P&L now"} ${inr(v * P.lot)}${ended ? " after charges" : ""}`, 8, 14 + floatH(), v < 0 ? PAL.k("stop") : PAL.k("go"), false);
@@ -802,6 +824,12 @@ const Story = (() => {
   function posHtml(s) {
     const P = s.position;
     if (!P) return "";
+    if (multi(s)) {
+      const live = S.mode === "live", mine = live ? Legs.mineOf(st.id) : null;
+      Legs.quote(Legs.norm(P), st.id);
+      return Legs.box(P, Legs.now(), { esc, live, net: Legs.liveNet(st.id), daysOpen: st.daysOpen, closed: live && S.live && S.live.open === false,
+        words: mine && mine.state === "open" ? [mine.say, mine.ends].filter(Boolean).join(" ") : "" });
+    }
     const lp = livePaper();
     if (lp) return livePosHtml(P, lp);
     // ● Live on a running paper trade before the chart's paper card has answered (it reads every 20 s): say so, never the
@@ -963,7 +991,7 @@ const Story = (() => {
 
   function updatePos() {  // on every chart draw: the box follows the replay clock (only rebuilt when the minute changes)
     if (!on() || !st.story.position) return;
-    const lp = livePaper(), el = document.getElementById("stpos"), k = `${Math.floor(S.asOf / 60)}|${S.mode}|${S.paper ? 1 : 0}|${lp ? lp.net_inr : ""}`;
+    const lp = livePaper(), el = document.getElementById("stpos"), k = `${Math.floor(S.asOf / 60)}|${S.mode}|${S.paper ? 1 : 0}|${lp ? lp.net_inr : ""}|${multi(st.story) ? Legs.liveNet(st.id) : ""}`;
     if (!el || k === posKey) return;
     posKey = k;
     el.outerHTML = posHtml(st.story);
@@ -1043,7 +1071,7 @@ const Story = (() => {
     }).join("");
     const cur = curStep(), reached = new Set(seenSteps().map((x) => x.phase));
     const phaseBar = s.numbered ? `<div class="stphases">${s.phases.map((k) => `<span class="stph${cur && k === cur.phase ? " cur" : reached.has(k) ? " done" : cur && cur.phase === "ended" ? " never" : ""}">${PH[k]}</span>`).join("")}</div>` +
-      (cur ? `<div class="stnowline${cur.ring ? " act" : ""}"><b>NOW · ${cur.when ? esc(cur.when) : `${hm(cur.at || cur.ms)} IST`}</b>${esc(cur.now)}</div>` : "") : "";
+      (cur && !multi(s) ? `<div class="stnowline${cur.ring ? " act" : ""}"><b>NOW · ${cur.when ? esc(cur.when) : `${hm(cur.at || cur.ms)} IST`}</b>${esc(cur.now)}</div>` : "") : "";
     const checks = s.checks.map((c) => `<li class="${c.ok ? "ok" : "no"}">${c.ok ? "✓" : "✗"} ${esc(c.text)}</li>`).join("");
     const facts = s.facts.map((f) => `<div><span>${esc(f.name)}</span><b>${esc(f.value)}</b></div>`).join("");
     const layers = LAYERS.filter(([k]) => (k !== "ema" || s.series.length) && (!s.layers || s.layers.includes(k))).map(([k]) => `<label class="stlayer"><input type="checkbox" data-layer="${k}"${st.layers.has(k) ? " checked" : ""}> ${esc(layerName(k))}</label>`).join("");
@@ -1141,6 +1169,6 @@ const Story = (() => {
 
   function setup(o) { Object.assign(opt, o); }
 
-  return { setup, open, openReplay, close, on, range, ended, replay, marks, lines, draw, panel, frame, refresh, prices, prefetch, get id() { return st && st.id; } };
+  return { setup, open, openReplay, close, on, range, ended, replay, marks, lines, draw, panel, frame, refresh, prices, prefetch, free: () => free(), get id() { return st && st.id; }, get story() { return st && st.story; } };
 })();
 if (typeof module !== "undefined") module.exports = Story;
