@@ -10,11 +10,11 @@ gets its line in `docs/PROGRESS.md`. Older text, word for word: `docs/archive/ta
 - **28 Dec afternoon, after the NIFTY paper trade closes (~14:25 IST):** merge the builder branch `claude/project-thread-uuzfp3`
   and the live trading branch `claude/project-thread-57ab2d` to `main`, deploy (restart alerts, leg-watch, builder, public-lab), put
   natural gas version 5 (draft 79, version id 78) on paper (first trade Tue 29 Dec 10:00), then the crude oil mini rule: save,
-  backtest, one Find a better version search with its exam (owner yes 28 Dec 09:31). Fyers test order Tue 29 Dec 09:30 after the
-  owner saves the new Fyers app ID and secret (after 15:30 on 28 Dec). The Kotak test order PASSED on 28 Dec 09:30.
+  backtest, one Find a better version search with its exam (owner yes 28 Dec 09:31). The test orders at Kotak (28 Dec)
+  and Fyers (29 Dec, 09:30) both PASSED.
 - **NSE and MCX live trading, end to end** (owner, 27 Dec: "finish one by one … kotack api first then fyers and dhan later"). Docs
   114 and 115; **taking over: doc 115 §0** (what is on, off, missing). Built, orders switched off at the brokers. Kotak test order passed 28 Dec. Next:
-  the Fyers test order (Tue 29 Dec 09:30), a first clock start seen on time (natural gas, Tue 10:00), the gate, his other five limits on the Auto trade page. **No real order without his yes.**
+  The Fyers test order passed 29 Dec. A first clock start seen on time (natural gas, Tue 10:00), the gate, his other five limits on the Auto trade page. **No real order without his yes.**
 - **Docs compulsory** (owner, 27 Dec): SC-1 R20, `docs/docs_check.py`. Each clone needs once `git config core.hooksPath .githooks`.
 - **Option strategies held for days or weeks** (owner, 28 Dec): paper follows a trade of any length, on NSE, MCX and crypto; Find a better version works on them.
   Natural gas mini version 5 on paper from Tue 29 Dec 10:00 IST; crude oil mini is built and searched next. Memory `mcx-option-selling`, SB-5 §4, doc 113 §1d / §1e.
@@ -28,7 +28,7 @@ gets its line in `docs/PROGRESS.md`. Older text, word for word: `docs/archive/ta
 | Should the final exam judge by profit and worst fall, his rule for best, instead of profit only | TODO 27 Dec 20:45, `publiclab/search.py exam` |
 | His look at the new Story of a multi-leg trade (mockup 131, built 27 Dec) | SB-5 §4 |
 | What a strategy must pass on paper before One-click; the gate from One-click to Auto | doc 114 §7 |
-| The new Fyers app's ID and secret saved on the T40 (28 Dec, after 15:30); the other five limits for NSE and MCX; a fixed internet line | doc 115 §0, §9 |
+| The other five limits for NSE and MCX; what a strategy must pass on paper; a fixed internet line | doc 115 §0, §9 |
 | His look at what went live on 26 Dec: waiting screen, versions, Find a better version (only he presses Start) | SB-5 |
 | Lens bot runs; did he replace its token, which was once pasted in a chat? If not: revoke in BotFather, new one in the T40 `.env` (`SENTINEL_LENS_TELEGRAM_TOKEN`), never through chat | doc 97, TODO AB16 |
 | BANKNIFTY, FINNIFTY, MIDCPNIFTY day end at 15:14 | TODO 9 Dec |
@@ -36,7 +36,7 @@ gets its line in `docs/PROGRESS.md`. Older text, word for word: `docs/archive/ta
 ## Next, in order (after his answers)
 1. Prove builder paper: NIFTY straddle version 5 (since 28 Dec) and natural gas version 5 to closed trades, compared with their tests on the same days.
    A rule that starts on the clock was seen about 2 minutes late on NSE / MCX: fixed, live 28 Dec 14:26 IST; must be seen on a real signal before One-click (doc 115 §0).
-2. The rest of doc 114 §9 and doc 115 §8. The Kotak test order passed 28 Dec; the same test at Fyers is next (doc 115 §9).
+2. The rest of doc 114 §9 and doc 115 §8. The test orders passed at Kotak (28 Dec) and Fyers (29 Dec) (doc 115 §9).
 3. Mockup 130, once he says yes. Story player: rows for trades without legs (SB-5 §4).
 4. Grade recipes reviewed about 9 Jan 2027 (doc 106 §6); first monthly charges check on 1 Jan 2027 (doc 104 §2).
 

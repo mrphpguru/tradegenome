@@ -7,7 +7,7 @@ metadata:
 Owner, 27 Dec 2026: Sentinel handles ALL live trading on NSE, MCX and crypto: Telegram, order execution, order management,
 risk management. Full doc: `docs/AiBot/TradeGenomeSentinel/114_SENTINEL_LIVE_TRADING.md`.
 
-- **Real strategy orders have only ever been sent on CoinDCX**, One-click, hand-coded strategies (NSE: one test order at Kotak, 28 Dec, cancelled). No builder rule had a closed paper
+- **Real strategy orders have only ever been sent on CoinDCX**, One-click, hand-coded strategies (NSE: one test order at Kotak 28 Dec and one at Fyers 29 Dec, both cancelled). No builder rule had a closed paper
   trade on 27 Dec. Auto is locked for all.
 - **NSE / MCX (doc 115, 27 Dec):** broker order is the owner's: Kotak first, then Fyers, Dhan later. Built for Kotak and
   Fyers, both switched off: `sidecar/orders.py`, `sidecar-fyers/orders.py`, `broker/`, `auto/legs*.py`, job `sentinel@legs`. The paper trade is the brain; the leg
@@ -22,4 +22,4 @@ Related: [[auto-trading-development-rule]], [[builder-to-auto-cycle]], [[feedbac
 
 **27 Dec 2026, 15:18 IST (owner):** "We have settings page for auto trade That must be used to controle everything's". Every switch, limit, broker and One-click choice for NSE, MCX and crypto lives on `/admin/auto-trade` (doc 98). NSE and MCX limits are separate, ₹2,500 max each (owner, 27 Dec 15:52 IST). Never put an owner's limit or switch in a config file or ask for it in chat: he types it there.
 - **First real order (27 Dec):** owner said yes to exactly one NIFTY test order at Kotak on 28 Dec 09:30, ₹500 at most, cancelled after: `broker/try_order.py`, doc 115 §9. Not a yes for any other order.
-- **28 Dec:** that Kotak test order passed (placed, seen, cancelled). Overnight holding is built in the leg trader (doc 115 §4). The Fyers test order needs his new app's ID and secret on the T40 and its own yes. First dry run gave up (signal 138 s late); clock starts must be faster before One-click.
+- **28 Dec:** that Kotak test order passed (placed, seen, cancelled). Overnight holding is built in the leg trader (doc 115 §4). **29 Dec:** the same test passed at Fyers with his new Trading app (App ID ends in -200), which now also gives our prices. Both yeses are used up; orders are off at both. First dry run gave up (signal 138 s late); clock starts must be faster before One-click.

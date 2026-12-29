@@ -1,17 +1,17 @@
 # 115 · Orders on NSE and MCX: trades with several legs
 
-**Status, 28 Dec 2026:** built and tested against a pretend exchange. One real test order was sent to Kotak and cancelled (28 Dec 09:30, §9), none for a strategy, **and none can be:**
+**Status, 28 Dec 2026:** built and tested against a pretend exchange. One real test order each was sent to Kotak (28 Dec) and Fyers (29 Dec) and cancelled (§9), none for a strategy, **and none can be:**
 several things in §5 are still missing, and one missing thing stops every order. The rule and the whole picture are doc 114; this page is how the NSE / MCX part works.
 Owner, 27 Dec 2026: "We will do end to end for nsc and mcx we will do kotack api first then fyers and dhan later."
 
-## 0 · Taking over this work: the state on 28 Dec 2026
+## 0 · Taking over this work: the state on 29 Dec 2026
 | | State |
 |---|---|
 | Done | Orders for Kotak and Fyers, trades with several legs, checks in ₹, dry run, One-click with PIN, the owner's page, holding overnight (§4) |
 | **On** | The owner's NSE and MCX switches on `/admin/auto-trade`; the dry run of every NSE / MCX rule on paper (no orders) |
 | **Off** | `KOTAK_ORDERS_ENABLED` and `FYERS_ORDERS_ENABLED` in the sidecars; every builder rule on One-click; Auto for all; Fyers' broker margin (owner's choice) |
-| Tested with real money | One order at Kotak, placed and cancelled (§9). Never seen: a fill, a refusal, a resting stop |
-| Next | The same order at Fyers, Tue 29 Dec 09:30 (§9 "Steps for Fyers"), once he has saved the new app's ID and secret on the T40 |
+| Tested with real money | One order at Kotak and one at Fyers, placed and cancelled (§9). Never seen at either: a fill, a refusal, a resting stop |
+| Next | The five points below. Then the first real leg, smallest size, with the owner watching (§5) |
 | First dry run on a market day | 28 Dec 09:40, NIFTY straddle: signal 138 s late, one leg's price 20.6% away, given up. Fixed: every leg's price is checked first (§4), and a clock start no longer waits for the stored minute (both live 28 Dec 14:26 IST) |
 
 **Missing before a real strategy trade:**
@@ -22,7 +22,7 @@ Owner, 27 Dec 2026: "We will do end to end for nsc and mcx we will do kotack api
 5. *Owner:* a fixed internet line. The registered address is the T40's of today; if it changes, orders are refused.
 
 Smaller: the rest of §8, and MCX futures are not yet closed ahead of their delivery-margin days (TODO 28 Dec).
-Never send an order to try something out: each one needs the owner's yes to that exact order. The Kotak yes is used up.
+Never send an order to try something out: each one needs the owner's yes to that exact order. His yes for Kotak and for Fyers are both used up.
 
 ## 1 · The parts
 | Part | File |
@@ -126,7 +126,7 @@ Kotak checks the registered address only on place, modify and cancel, and on 22 
 - Fixed address: two allowed, one change in 7 days, IPv4 ([Kotak](https://www.kotakneo.com/platform/kotak-neo-trade-api/static-ip-details/)).
 
 ## 7 · Fyers (built 27 Dec 2026, switched off)
-- **Our Fyers app cannot place orders** (checked 27 Dec): it is a Non-trading (data) app. Fyers allows order placement only from its
+- **The T40 uses his Trading app since 29 Dec 08:39 IST** (App ID ends in `-200`); it gives the prices, chains and live ticks too. The old data app could not place orders (checked 27 Dec): Fyers allows order placement only from its
   one Trading app per user, activated on the API Dashboard with a primary static IP; its App ID ends in `-200`, and it reads data too
   ([app types](https://fyers.in/api-docs/v3/getting-started/create-an-app/individual-app/), [activation](https://support.fyers.in/portal/en/kb/articles/how-do-i-activate-the-new-app-for-api-trading-after-april-1-2026)).
   The IP can change once in 7 days. The new ID and secret replace the data app's in the app `.env`; give it the same redirect URL (the TOTP login sends it).
@@ -134,7 +134,7 @@ Kotak checks the registered address only on place, modify and cancel, and on 22 
 - Same path, same checks. The Auto trade page names the broker for new trades; an open trade stays where it was opened.
 - Its own switch: `FYERS_ORDERS_ENABLED=true` in the app's `.env`. It also needs the fixed internet address (doc 114 §6).
 - MCX is counted in lots there (its own contract list says 1 lot). Status numbers and field names are from
-  [Fyers' order book page](https://fyers.in/api-docs/v3/api/trading/order-book/get-orders/); not yet seen on the real account.
+  [Fyers' order book page](https://fyers.in/api-docs/v3/api/trading/order-book/get-orders/); seen on the real account 29 Dec: 6 = open, 1 = cancelled. A fill (2) and a refusal (5) not yet.
 - Fyers returns each order's tag, so an order without an answer is found by its tag. Its code -99 means "not known", never "no".
 
 ## 8 · Not built yet
@@ -155,7 +155,7 @@ Steps on the T40: before 09:00 put `KOTAK_ORDERS_ENABLED=true` in `sidecar/.env`
 **Done 28 Dec 2026 09:30 IST: PASSED** (buy 65 NIFTY26DEC25600CE at 3.8, open → cancelled, nothing bought). A sidecar restart drops the Kotak session: run `php artisan kotak:connect` right after it.
 
 **The same test for Fyers** (owner, 27 Dec 2026 16:22 IST: "make ready for fyers too"): `--broker fyers`, same order, cap and rules, its own record file, so
-one order per broker. Ready, not run. First: his new Trading app's ID and secret in the app `.env` (§7), sidecar restarted, login and prices
+one order per broker. Before it: his new Trading app's ID and secret in the app `.env` (§7), sidecar restarted, login and prices
 checked, then `FYERS_ORDERS_ENABLED=true` for the test only. **It needs its own yes with a day:** the yes above was for Kotak.
 
 **Steps for Fyers** (owner, 28 Dec 2026 09:34 IST: "Ok tomorow we will do fyers testing" = Tue 29 Dec):
@@ -167,3 +167,7 @@ checked, then `FYERS_ORDERS_ENABLED=true` for the test only. **It needs its own 
 3. *Test day:* 08:50 (after the 08:40 login) `FYERS_ORDERS_ENABLED=true` in the app `.env`, restart only the Fyers sidecar (its login stays) → 09:25 preview →
    09:30 `--broker fyers --send <day>`, once → take the line out, restart the sidecar, check a quote. The live ticks run in their own job and do not stop.
 Done by 09:32, before the paper trades of 09:40 and 10:00. Both sidecars leave over IPv4 only: the registered address is the T40's IPv4.
+
+**Result, Fyers, 29 Dec 2026: PASSED.** NSE:NIFTY2710526150CE, 65 at 3.30 (bid 6.6, ask 6.7) = ₹214: placed 09:30, status 6 (open), cancel accepted, status 1 (cancelled), 10 seconds
+in all, nothing bought. Switched off again by 09:30:33, session and quotes fine, live ticks untouched. The switch to the new app took place the same morning at 08:39 on his
+yes; no browser approval was needed. His yes for the order: 08:39 IST, "Yes, do the Fyers test today".

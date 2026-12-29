@@ -39,7 +39,7 @@ Day-to-day detail is in `docs/TODO.md` (dated lines) and `docs/task.md` (now / n
 |---|---|---|
 | **Paper for builder rules** | Built; follows trades of any length on all three markets (28 Dec). **Not proven yet:** NIFTY straddle version 5 made its first paper trade on 28 Dec, natural gas version 5 starts on 29 Dec | SB-5 §3 |
 | **Auto** (no approval) | Built, locked for every strategy. Needs a passed holdout, 20 One-click trades and the owner's yes | docs 101, 114 §7 |
-| **Orders on NSE and MCX** | **Built for Kotak and Fyers, switched off.** One test order passed at Kotak 28 Dec; Fyers' is next. Dry run for every rule on paper; One-click with PIN. What is missing: doc 115 §0 | doc 115 §0, §5 |
+| **Orders on NSE and MCX** | **Built for Kotak and Fyers, switched off.** One test order passed at Kotak (28 Dec) and at Fyers (29 Dec). Dry run for every rule on paper; One-click with PIN. What is missing: doc 115 §0 | doc 115 §0, §5 |
 | **One-click for builder rules** | NSE / MCX: built, off. Crypto: not built, the auto job does not read them | doc 114 §4 |
 | **BTC / ETH viewers** | Paused until the T40 has 32 GB RAM (alerts and account sync still run) | doc 68 |
 | **Phase 5 legacy trades cutover** | Step 5a done; 5b–5f paused | `LEGACY_CUTOVER.md` |
