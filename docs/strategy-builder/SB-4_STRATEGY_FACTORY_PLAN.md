@@ -449,6 +449,22 @@ no candle check yet. Video times are written as YouTube does ("1:04", not "01:04
 Asian high / low in London + range size + "a rejection or engulfing candle on the trade's side"; 2 setups in 60 days.
 Gemini's video times for added checks are not always right (5:49 / 6:05 for lines said at 2:28 / 1:31).
 
+Volume (29 Dec 2026, owner "but we have volume so why not" + "NIFTY, BANKNIFTY will have volume of future"; coordinator
+go-ahead for the test copy): Mark Library volume-1 (`marks/volume.py`, `config/marks.json › volume`). The minutes a test or
+paper reads stay OHLC, so no saved rule moves (`engine_diff fddfbcc7 --days 120`: every approved rule the same); the loader
+hands each minute's stored volume to the library: CoinDCX perps their own (gold since 9 Jan 2026), MCX the front future's,
+NIFTY / BANKNIFTY the front-month future's of the same minute, a week's roll before expiry (stored since 31 Jul 2026; none
+before, so the check is not true there). Checks: `volume_level` (the last closed candle at least / at most N × the average of
+the `period` before it) and `price_vs_vwap` (close vs the day's VWAP, `marks/indicators.vwap`); builder Which way › Volume;
+the read maps "a candle with volume" to `volume_level` 1.5 × 20.
+
+Two more pieces (29 Dec 2026, coordinator go-ahead for the test copy, from the owner's "list the pieces we do not have"):
+`day_limits.max_wins` = stop for the day after N winning trades (net R > 0 after fees; video 84 "once 1:2 is hit, no more
+trades"), on the "Stop for the day when" card ("After 1 win today") and in the story; and `rsi_band` = RSI inside a band,
+low ≤ RSI ≤ high, turned over for sells by default (video 84 "RSI 30 to 35 for buys, about 70 for sells"), Which way ›
+Indicator. The read prompt maps both. Still not built: room to the next higher-timeframe level before 2 R (#85), a 1M
+entry after a 5M signal (#85), a "not against the bias" choice (#85).
+
 ## 8 · Measures
 
 Share of videos reaching a verdict with no human edit · minutes from link to verdict · fidelity score · paper vs
