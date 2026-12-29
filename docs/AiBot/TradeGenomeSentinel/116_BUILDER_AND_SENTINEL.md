@@ -85,7 +85,8 @@ line. A different trade = do not deploy, ask him.**
 
 ## 5 · Proposed, waits for his yes (no code before it)
 
-1. Drawing 137: leg rows and Your money under the candles on the real chart page.
+1. Drawing 137: leg rows and Your money under the candles on the real chart page. Sent 29 Dec, waits for his yes: [mockup 137](mockups/137_chart_legs/README.md)
+   (options only, hybrid, weeks and months). The split itself (§1 to 3) he agreed 29 Dec 14:18 IST ("All good").
 2. Sentinel makes and shows the Story of the trades it runs, inside the chart.
 3. Trading view: strikes on the candles, a switch between open trades.
 4. Pause and Stop on the strategy's page in Sentinel. Stop asks once, closes all legs together, marks the trade "closed by you" apart

@@ -1,0 +1,38 @@
+/* mockup 137: only what is new under the candles */
+#legs { flex: none; border-top: 1px solid var(--rule-2); background: var(--s1); position: relative; }
+#legs[hidden] { display: none; }
+#legs .lgbar { display: flex; align-items: center; gap: 8px; padding: 6px 8px; min-width: 0; }
+#legs .lgbar button { font: inherit; font-size: 13px; color: var(--ink); background: var(--s2); border: 1px solid var(--rule); border-radius: 8px; min-height: 30px; padding: 0 10px; cursor: pointer; white-space: nowrap; }
+#legs .lgbar .pick { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+#legs .lgbar .st { color: var(--ink-2); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1 1 auto; }
+#legs .lgbar .tot { font: 600 15px "Geist Mono", ui-monospace, monospace; white-space: nowrap; }
+#legs .up { color: var(--go); } #legs .dn { color: var(--stop); }
+#legs .lgtabs { display: flex; gap: 6px; padding: 0 8px 6px; overflow-x: auto; scrollbar-width: none; }
+#legs .lgtabs button { font: inherit; font-size: 13px; min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--rule); background: var(--s2); color: var(--ink-2); white-space: nowrap; }
+#legs .lgtabs button.on { background: var(--accent-bg); border-color: var(--accent); color: var(--ink); font-weight: 600; }
+#legs .lgtabs b { font: 600 12px "Geist Mono", ui-monospace, monospace; margin-left: 4px; }
+.lgrow { border-top: 1px solid var(--rule); position: relative; }
+.lgrow .h { display: flex; gap: 10px; align-items: baseline; padding: 3px 8px 0; font-size: 12.5px; white-space: nowrap; overflow: hidden; }
+.lgrow .h b.n { font-weight: 600; } .lgrow .h b.v { font: 600 13px "Geist Mono", ui-monospace, monospace; }
+.lgrow .h span { font: 12px "Geist Mono", ui-monospace, monospace; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; }
+.lgrow canvas { display: block; width: 100%; height: 50px; }
+.lgrow.money canvas { height: 62px; }
+#legs.one .lgrow canvas { height: 72px; } #legs.one .lgrow .h { flex-wrap: wrap; gap: 0 10px; } #legs.one .lgrow .h span { flex: 1 0 100%; white-space: normal; line-height: 1.35; }
+#lgpop { position: absolute; left: 8px; bottom: calc(100% + 6px); z-index: 30; width: min(360px, calc(100vw - 24px)); background: var(--s1); border: 1px solid var(--rule-2); border-radius: 10px; padding: 6px; box-shadow: 0 10px 30px var(--scrim); }
+#lgpop[hidden] { display: none; }
+#lgpop button { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; width: 100%; text-align: left; background: none; border: 0; border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 13.5px; color: var(--ink); cursor: pointer; min-height: 44px; }
+#lgpop button:hover, #lgpop button[aria-current="true"] { background: var(--s2); } #lgpop small { color: var(--ink-2); grid-column: 1 / -1; font-size: 12px; } #lgpop b.v { font-family: "Geist Mono", ui-monospace, monospace; }
+#legfg { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; }
+.storypanel .stpos svg.ml { display: none; } /* the pictures of the legs moved under the candles */
+@media (max-width: 760px) { #legs .lgbar .st { display: none; } #legs .lgbar .pick { flex: 1 1 auto; text-align: left; } }
+#deck .pcard.paper { display: none; } /* one trade told once: the rows and the coach card */
+/* laptop: the open trade's own card and sentence stand in the side panel, so the candles keep the height */
+@media (min-width: 761px) { #legs:not([hidden]) ~ .chartfoot #deck .cchip.act, #legs:not([hidden]) ~ .chartfoot #deck .cdeck { display: none; } .lgrow canvas { height: 44px; } .lgrow.money canvas { height: 54px; } }
+.lgrow.fut canvas { display: none !important; } .lgrow.fut .h { padding-bottom: 5px; }
+#legs .lgspan { display: inline-flex; gap: 2px; background: var(--s2); border: 1px solid var(--rule); border-radius: 8px; padding: 2px; }
+#legs .lgbar .lgspan button { border: 0; background: none; min-height: 26px; padding: 0 9px; color: var(--ink-2); border-radius: 6px; } #legs .lgbar .lgspan button.on { background: var(--accent-bg); color: var(--ink); font-weight: 600; }
+.stpos .mmo { display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; padding: 12px 0 4px; } .stpos .mwd > summary { display: flex; justify-content: space-between; font-size: 13px; font-weight: 400; min-height: 40px; align-items: center; cursor: pointer; border-top: 1px solid var(--rule); }
+.stpos .up { color: var(--go); } .stpos .dn { color: var(--stop); }
+@media (max-width: 760px) { #legs .lgbar { flex-wrap: wrap; } #legs .lgspan { order: 5; flex: 1 0 100%; } #legs .lgbar .lgspan button { flex: 1; min-height: 32px; } }
+
+.lgon .storysign { top: auto; bottom: 44px; max-width: calc(100% - 90px); padding: 4px 10px; font-size: 12px; min-height: 28px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
