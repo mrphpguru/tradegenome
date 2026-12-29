@@ -2,6 +2,8 @@
 
 Clickable drawing on the real chart page: https://claude.ai/artifact/HzKJ2QVofKhZWTG1vokMN8 (private). **Approved 29 Dec 2026, 15:50 IST** (sent 14:27 IST); the dev1 account builds it, `docs/TODO.md` 116-1.
 
+**Building it: read [BUILD.md](BUILD.md) first** (files, what must stay, traps, tests).
+
 **His words, 29 Dec 14:18 IST:** "All good but not sure abt the chart view of trade type option, hybrid , trade which last week months".
 
 - Same chart, same three views. Under the candles: a trade picker, a row for each leg, and "Your money". On a phone one row at a time.
