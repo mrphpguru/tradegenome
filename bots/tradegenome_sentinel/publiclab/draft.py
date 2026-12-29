@@ -70,6 +70,9 @@ Answer one JSON object:
      "futures", "options", "perpetual", "stock" or "index", "exchange": the exchange or broker named ("MCX", "NSE",
      "CME", "Binance" …) or null, "tf": the chart timeframe used for entries ("5m"), "at": "m:ss" where it is shown or
      said}};
+  "money": ONLY what the video says about size (the builder's "How much" screen, owner 29 Dec 2026): {{"risk_pct": % of the
+     account risked per trade or null, "risk_amount": a fixed amount risked per trade or null, "currency": "USD" / "INR" or
+     null, "leverage": a number or null, "at": "m:ss"}}; null when the video says nothing about size.
   "examples": EVERY example trade the video shows on a chart (SB-4 P4: we replay our reading on the same day), in order,
      each {{"at": "m:ss", "symbol": the instrument as shown (e.g. "XAUUSD", "GC", "NQ", "NIFTY"), "tf": the chart's
      timeframe, "date": "YYYY-MM-DD" ONLY when a date is readable on the chart, the screen or said aloud (else null),
@@ -125,7 +128,8 @@ session, an indicator, or one price action piece (a sweep or break of a range is
 item: a session "session:<id>", or "range:HH:MM-HH:MM" when the video's times are no session). EVERY "do not trade when /
 skip / avoid / only trade if" sentence goes where the builder holds it, never in not_fitting when a piece exists: a day
 brake (at most N trades, stop after N losses, which weekdays) in "max_trades_per_day", "day_limits" or "days"; a market
-condition in "ways" as a check: a range too wide or too small = "range_size" (min_atr / max_atr), a sideways or a
+condition in "ways" as a check: the higher-timeframe bias / "trade with the overall trend" = "bias_side" (Sentinel's own
+bias, side "with_direction"), a range too wide or too small = "range_size" (min_atr / max_atr), a sideways or a
 strongly trending market = "adx_level" (below / above), the trend's side = "structure_side", a quiet or busy market =
 "atr_level", only some hours = the start's window (a session's first hours: {{"session": id, "minutes": n}}). Give each its
 video time in "marks" (e.g. "ways[0].all[1]": "4:53").
@@ -203,6 +207,16 @@ def _price(v) -> float | None:
     return x if x > 0 else None
 
 
+def money(v) -> dict | None:
+    """What the video says about size (builder screen 4): numbers or null; None when it says nothing."""
+    if not isinstance(v, dict):
+        return None
+    num = lambda x: (float(x) if isinstance(x, (int, float)) or str(x).replace(".", "", 1).isdigit() else None)  # noqa: E731
+    out = {"risk_pct": num(v.get("risk_pct")), "risk_amount": num(v.get("risk_amount")), "leverage": num(v.get("leverage")),
+           "currency": (str(v.get("currency") or "").upper()[:4] or None), "at": str(v.get("at") or "")[:8] or None}
+    return out if any(out[k] for k in ("risk_pct", "risk_amount", "leverage")) else None
+
+
 def instrument(v) -> dict | None:
     """The video's instrument as the AI read it (builder screen 1): symbol, kind, exchange, tf, at; strings or null."""
     if not isinstance(v, dict) or not str(v.get("symbol") or "").strip():
@@ -249,6 +263,7 @@ def to_draft(ans: dict, rid: int, url: str, model: str, now_ms: int) -> dict:
             "alternatives": [a for a in ans.get("alternatives") or [] if isinstance(a, dict) and isinstance(a.get("changes"), dict)][:4],
             "examples": examples(ans.get("examples")),
             **({"instrument": inst} if (inst := instrument(ans.get("instrument"))) else {}),
+            **({"money": mon} if (mon := money(ans.get("money"))) else {}),
             "transcript": [{"at": str(t.get("at") or ""), "text": str(t.get("text") or "").strip()}
                            for t in ans.get("transcript") or [] if isinstance(t, dict) and str(t.get("text") or "").strip()][:80]}
 
@@ -401,6 +416,14 @@ levels, opens, opening gaps, round numbers) and zone settings. Return ONE JSON o
 a rule the video did not give; change as little as possible."""
 
 
+COVERED = """This rule (IR v1):
+{ir}
+These video rules were listed as not fitting the blocks:
+{nf}
+Return ONE JSON object {{"not_fitting": the sentences of that list the rule above still does NOT express}}. A sentence the
+rule now expresses (for example as a check in "ways") is left out of the list."""
+
+
 def self_check(body: dict, out: Path, api_key: str, model: str, checker=None, fixer=None, tester=None) -> list[str]:
     """The self-check before testing (owner 28 Dec 2026, automation step 1; SB-4 §7g). After the repair loop:
     (1) a rule that took NO trade on our last 60 days of its market, with the step every day stopped at;
@@ -430,8 +453,16 @@ def self_check(body: dict, out: Path, api_key: str, model: str, checker=None, fi
     except RuntimeError:
         return []
     ir = (ans.get("ir") if isinstance(ans.get("ir"), dict) else ans if ans.get("setup") else None) if isinstance(ans, dict) else None  # the AI may send the rule alone
-    if ir is ans and isinstance(ans, dict):
-        ans = {"ir": ir, "not_fitting": body.get("not_fitting") or []}
+    if ir is ans and isinstance(ans, dict):  # the rule alone: ask which "not fitting" sentences it still leaves out
+        still = body.get("not_fitting") or []
+        if still:
+            try:
+                got2 = (fixer or (lambda t: ask_text_any(api_key, t, model)))(COVERED.format(ir=json.dumps(ir, ensure_ascii=False),
+                                                                                             nf=json.dumps(still, ensure_ascii=False)))
+                still = _strings(got2.get("not_fitting")) if isinstance(got2, dict) and "not_fitting" in got2 else still
+            except RuntimeError:
+                pass
+        ans = {"ir": ir, "not_fitting": still}
     if not ir or not ir.get("setup"):
         return []
     f = out / ".check.json"

@@ -19,6 +19,12 @@
         <h1>How much goes into one trade?</h1>
     </div>
     @include('livewire.admin.partials.builder-steps')
+    @if (! empty($ir['source']['steps']['size']))
+        {{-- owner 29 Dec 2026: the program fills this screen from the video and says what it read (or that it used our default) --}}
+        <section aria-label="From the video" class="space-y-1 rounded-2xl border border-emerald-200 bg-emerald-50/60 px-4 py-3">
+            @foreach ($ir['source']['steps']['size'] as $line)<p class="text-sm text-emerald-900">{{ $line }}</p>@endforeach
+        </section>
+    @endif
 
     <section class="tg-st-box" aria-label="The rule so far">
         <p class="tg-st-story" data-story>

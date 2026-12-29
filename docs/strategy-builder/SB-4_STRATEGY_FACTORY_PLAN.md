@@ -414,6 +414,15 @@ check on the start's own candle (candle_side with the trade, or candle_colour re
 (a normal Asian range is 0.3–0.8 of it). Video 85 (work copy, real Gemini): Level › sweep of today's Asian session in
 London's first 3 hours, sweep candle red / green the trade's way, Asian range 0.2–1.5 daily ATR, max 2 a day, 2 R.
 
+Screens 3 and 4 (29 Dec 2026, owner "fill the step 3 and 4"): the read adds `money` {risk_pct, risk_amount, currency,
+leverage, at} only when the video says it, and "trade with the overall trend / higher-timeframe bias" = `bias_side`.
+`StartShape::waySize` writes `ir.source.steps.way` (with the signal / buy only / sell only, then every check with its
+video time) and `steps.size` (crypto: the video's risk and leverage into `ir.money` via PerpRules, else the builder's
+default said as our choice); screen 2 always opens with the start in the rule sheet's own words and its video time.
+A "mark levels then a level start on them" draft becomes the one level start. The self-check, when the AI answers with
+the rule alone, asks once more which "not fitting" sentences the rule still leaves out (COVERED). Video 85 real read:
+start 7:20, range size 4:54, risk 1 % of the wallet 17:45.
+
 ## 8 · Measures
 
 Share of videos reaching a verdict with no human edit · minutes from link to verdict · fidelity score · paper vs

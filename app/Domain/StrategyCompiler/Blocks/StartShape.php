@@ -60,6 +60,67 @@ final class StartShape
         return $ways;
     }
 
+    /**
+     * Screens 3 (Which way) and 4 (How much) from the video (owner 29 Dec 2026: "fill the step 3 and 4"): what the rule's way
+     * and checks are, with the video times the AI gave ($marks: ir path -> "m:ss"), and the size the video states (crypto:
+     * config/perp_rules.json via PerpRules) or the builder's default, said as our choice.
+     *
+     * @return array{ir: array, way: list<string>, size: list<string>}
+     */
+    public static function waySize(array $ir, array $marks, ?array $money): array
+    {
+        $vocab = app(Vocabulary::class)->all()['blocks'];
+        $at = fn (string $path) => isset($marks[$path]) && $marks[$path] ? ' ('.$marks[$path].')' : '';
+        $way = [];
+        $start = $ir['setup'][0] ?? null;
+        if (($ir['side'] ?? 'both') === 'both' && ($ir['direction_from'] ?? null) === ($start['id'] ?? false)) {
+            $way[] = 'With the signal: buy or sell as the start says'.$at('setup[0]').'.';
+        } elseif (in_array($ir['side'] ?? '', ['long', 'short'], true)) {
+            $way[] = ($ir['side'] === 'long' ? 'Buy only' : 'Sell only').$at('side').'.';
+        }
+        foreach ($ir['ways'] ?? [] as $i => $w) {
+            foreach ($w['all'] ?? [] as $j => $c) {
+                $label = $vocab[$c['block'] ?? '']['label'] ?? ($c['block'] ?? '?');
+                $side = ['long' => 'Buy if', 'short' => 'Sell if'][$w['side'] ?? 'any'] ?? 'Only if';
+                $t = $at("ways[{$i}].all[{$j}]") ?: $at("ways[{$j}]") ?: ($j === 0 ? $at("ways[{$i}]") : '');  // the AI writes either path
+                $way[] = "{$side}: {$label}{$t}.";
+            }
+        }
+        $way = array_values(array_unique($way));
+        $size = [];
+        if ((MarketPacks::ofMarket($ir['market'] ?? null)['pack']['id'] ?? null) === 'crypto') {
+            $wallet = strtoupper((string) ($money['currency'] ?? '')) === 'INR' ? 'inr' : (strtoupper((string) ($money['currency'] ?? '')) === 'USD' ? 'usdt' : null);
+            $m = PerpRules::defaults($wallet);
+            $t = isset($money['at']) && $money['at'] ? ' ('.$money['at'].')' : '';
+            if (($money['risk_pct'] ?? null) !== null) {
+                $m['size'] = ['mode' => 'pct', 'value' => (float) $money['risk_pct']];
+                $size[] = 'From the video: risk '.rtrim(rtrim(number_format((float) $money['risk_pct'], 2), '0'), '.').'% of the account per trade'.$t.'.';
+            } elseif (($money['risk_amount'] ?? null) !== null) {
+                $m['size'] = ['mode' => 'fixed', 'value' => (float) $money['risk_amount']];
+                $size[] = 'From the video: risk '.(PerpRules::wallet($m['wallet'])['symbol'] ?? '').$money['risk_amount'].' per trade'.$t.'.';
+            }
+            if (($money['leverage'] ?? null) !== null) {
+                $m['leverage'] = (int) $money['leverage'] == $money['leverage'] ? (int) $money['leverage'] : (float) $money['leverage'];
+                $size[] = 'From the video: '.rtrim(rtrim(number_format((float) $money['leverage'], 1), '0'), '.').'× leverage'.$t.'.';
+            }
+            if (($bad = PerpRules::errors($m)) === []) {
+                $ir['money'] = $m;
+            } else {
+                $size[] = "The builder can't take the video's size as it is (".implode('; ', $bad).'): its default is kept (our choice).';
+            }
+            if ($size !== [] && ($wallet === null || ($money['leverage'] ?? null) === null)) {
+                $size[] = 'The video does not say '.implode(' or ', array_filter([$wallet === null ? 'the wallet' : null, ($money['leverage'] ?? null) === null ? 'the leverage' : null]))
+                    .': '.implode(', ', array_filter([$wallet === null ? (PerpRules::wallet($m['wallet'])['name'] ?? '') : null, ($money['leverage'] ?? null) === null ? $m['leverage'].'× leverage' : null])).' (our choice).';
+            }
+            if ($size === []) {
+                $w = PerpRules::wallet($m['wallet']);
+                $size[] = "The video gives no size or risk: the builder's default, {$w['symbol']}".$m['size']['value'].' at risk a trade, '.$m['leverage'].'× leverage (our choice).';
+            }
+        }
+
+        return ['ir' => $ir, 'way' => $way, 'size' => $size];
+    }
+
     /** @return array{ir: array, said: list<string>, cannot: list<string>}|null */
     public static function convert(array $ir): ?array
     {
@@ -74,6 +135,20 @@ final class StartShape
                 $said[$k] = "{$w['from']}–{$w['to']} in the video is ".SessionCatalog::words($m, $tz).' in the session list.';
             }
         }
+        if (count($setup) >= 2 && ($setup[0]['block'] ?? '') === 'marks' && ($setup[1]['block'] ?? '') === 'level') {
+            // "mark these levels" then a level start on them: the level start's own items say it (one start)
+            $setup[1]['params']['items'] = array_values(array_unique([...($setup[1]['params']['items'] ?? []), ...($setup[0]['params']['items'] ?? [])]));
+            array_shift($setup);
+            $dropped = 1;
+            $said[] = 'The marked levels are the Level start\'s own levels.';
+            if (count($setup) === 1) {
+                $out = $ir;
+                $out['setup'] = $setup;
+                $out['direction_from'] = $setup[0]['id'];
+
+                return ['ir' => $out, 'said' => array_values($said), 'cannot' => $cannot, 'from' => 1];
+            }
+        }
         if (count($setup) === 2 && ($c = self::confirmCheck($setup[1])) !== null && in_array($setup[0]['block'] ?? '', ['level', 'trend_line', 'structure', 'zone', 'candle_shape'], true)) {
             // a start, then a candle that confirms it: the check on the start's own candle (Only if), one start stays
             $out = $ir;
@@ -82,7 +157,7 @@ final class StartShape
             $out['ways'] = self::addCheck($out['ways'] ?? [], $c['checks']);
             $said[] = $c['said'];
 
-            return ['ir' => $out, 'said' => array_values($said), 'cannot' => $cannot];
+            return ['ir' => $out, 'said' => array_values($said), 'cannot' => $cannot, 'from' => $dropped ?? 0];
         }
         if (count($setup) < 2 || count($setup) > 3) {
             return null;
@@ -145,6 +220,6 @@ final class StartShape
         array_unshift($said, 'Start: Price action › Level › '.($event['block'] === 'sweep' ? 'a sweep (past the level, then a close back inside)' : 'a close past the level').' of '.$names
             .(isset($step['window']['session']) ? ', during '.SessionCatalog::words($step['window'], $tz) : '').'.');
 
-        return ['ir' => $out, 'said' => $said, 'cannot' => $cannot];
+        return ['ir' => $out, 'said' => $said, 'cannot' => $cannot, 'from' => 1];
     }
 }

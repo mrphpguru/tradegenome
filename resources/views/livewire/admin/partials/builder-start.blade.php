@@ -49,7 +49,10 @@
         @include('livewire.admin.partials.builder-steps')
     @endif
 
-    @php $readStart = $ir['source']['steps']['start'] ?? []; $cannot = isset($draft) && $draft ? ($draft->not_fitting ?? []) : []; @endphp
+    @php
+        $readStart = $ir['source']['steps'][$onWay ? 'way' : 'start'] ?? [];  // what the program read from the video for this screen (28–29 Dec 2026)
+        $cannot = ! $onWay && isset($draft) && $draft ? ($draft->not_fitting ?? []) : [];
+    @endphp
     @if ($readStart !== [] || $cannot !== [])
         {{-- owner 28 Dec 2026: the program fills this screen from the video and says what it read, and what no choice can hold yet --}}
         <section aria-label="From the video" class="space-y-1 rounded-2xl border border-emerald-200 bg-emerald-50/60 px-4 py-3">

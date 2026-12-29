@@ -73,11 +73,30 @@ final class ImportRuleDraft
                 + (is_array($d['ir']['source'] ?? null) ? $d['ir']['source'] : []);
         }
         [$ir, $mended] = $this->mend($d['ir']);
+        $marks = is_array($d['marks'] ?? null) ? $d['marks'] : [];
         // the builder's own shape (owner 28 Dec 2026: "every strategy must fall under one" start): said on screen 2
         if (($shape = \App\Domain\StrategyCompiler\Blocks\StartShape::convert($ir)) !== null && $this->validator->validate($shape['ir']) === []) {
             $ir = $shape['ir'];
             $ir['source']['steps'] = ['start' => $shape['said']];
             $d['not_fitting'] = [...(array) ($d['not_fitting'] ?? []), ...$shape['cannot']];
+            // the kept start was the AI's last step: its video time moves with it (and the AI's "ways[n]" times stay)
+            $marks['setup[0]'] = $marks['setup['.$shape['from'].']'] ?? ($marks['setup[0]'] ?? null);
+        }
+        if (is_array($ir['setup'] ?? null) && count($ir['setup']) === 1 && $this->validator->validate($ir) === []) {
+            // screen 2 always says the start in the rule sheet's own words, with its video time (29 Dec 2026)
+            $line = collect(app(\App\Domain\StrategyCompiler\Blocks\IrRenderer::class)->lines($ir))->firstWhere('label', 'Step 1')['text'] ?? null;
+            if ($line !== null) {
+                $ir['source']['steps']['start'] = ['Start'.(! empty($marks['setup[0]']) ? ' ('.$marks['setup[0]'].')' : '').': '.$line,
+                    ...($ir['source']['steps']['start'] ?? [])];
+            }
+        }
+        // screens 3 and 4 (owner 29 Dec 2026): the way, its checks and the size, said with the video's times
+        if (is_array($ir['setup'] ?? null) && count($ir['setup']) === 1) {
+            $ws = \App\Domain\StrategyCompiler\Blocks\StartShape::waySize($ir, $marks, is_array($d['money'] ?? null) ? $d['money'] : null);
+            if ($this->validator->validate($ws['ir']) === [] || $this->validator->validate($ir) !== []) {
+                $ir = $ws['ir'];
+            }
+            $ir['source']['steps'] = ($ir['source']['steps'] ?? []) + array_filter(['way' => $ws['way'], 'size' => $ws['size']]);
         }
         $errors = $this->validator->validate($ir);
         $notFitting = array_values(array_filter((array) ($d['not_fitting'] ?? []), 'is_string'));

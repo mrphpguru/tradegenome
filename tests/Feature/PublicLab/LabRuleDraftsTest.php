@@ -302,4 +302,27 @@ class LabRuleDraftsTest extends TestCase
             ->assertSet('stage', 'market')->assertSet('pickPack', 'crypto')->assertSet('pickAsset', 'xau')->assertSet('pickTf', '5m')
             ->assertSee('From the video: XAUUSD on the 5m chart (2:21)');
     }
+
+    public function test_a_video_fills_which_way_and_how_much_and_says_so(): void
+    {
+        // owner 29 Dec 2026: "fill the step 3 and 4": the way and its checks with the video's times; the size from the video or our default
+        $ir = \Tests\Feature\StrategyCompiler\RuleBlocksTest::asiaSweep();
+        $ir['setup'] = [['id' => 's', 'block' => 'level', 'window' => ['session' => 'london', 'minutes' => 180], 'params' => ['tf' => '5m', 'what' => 'sweep', 'items' => ['session:asia_range'], 'confirm' => 'first']]];
+        $ir['direction_from'] = 's';
+        $ir['tf'] = '5m';
+        $ir['stop'] = ['block' => 'stop', 'params' => ['at' => 'signal_candle', 'offset_pts' => 0]];
+        $ir['target'] = ['block' => 'target', 'params' => ['kind' => 'r', 'r' => 2]];
+        $ir['ways'] = [['side' => 'any', 'all' => [['block' => 'bias_side', 'params' => ['side' => 'with_direction']]]]];
+        $marks = ['setup[0]' => '07:13', 'ways[0].all[0]' => '03:40'];
+        $this->artisan('lab:draft-import', ['files' => [$this->draftFile(['ir' => $ir, 'marks' => $marks])]])->assertSuccessful();
+        $d = LabRuleDraft::latest('id')->first();
+        $this->assertSame(['With the signal: buy or sell as the start says (07:13).', 'Only if: Bias (Sentinel) (03:40).'], $d->ir['source']['steps']['way']);
+        $this->assertStringContainsString("The video gives no size or risk: the builder's default", $d->ir['source']['steps']['size'][0]);
+
+        $this->artisan('lab:draft-import', ['files' => [$this->draftFile(['ir' => array_replace($ir, ['key' => 'k2']), 'marks' => $marks, 'money' => ['risk_pct' => 1, 'risk_amount' => null, 'leverage' => 5, 'currency' => 'USD', 'at' => '12:30']])]])->assertSuccessful();
+        $d = LabRuleDraft::latest('id')->first();
+        $this->assertSame(['wallet' => 'usdt', 'mode' => 'pct', 'value' => 1.0, 'leverage' => 5.0], ['wallet' => $d->ir['money']['wallet'], 'mode' => $d->ir['money']['size']['mode'], 'value' => (float) $d->ir['money']['size']['value'], 'leverage' => (float) $d->ir['money']['leverage']]);
+        $this->assertSame(['From the video: risk 1% of the account per trade (12:30).', 'From the video: 5× leverage (12:30).'], $d->ir['source']['steps']['size']);
+        $this->assertSame([], array_values(array_filter($d->ir['source']['steps']['size'], fn ($l) => str_contains($l, 'our choice'))));
+    }
 }
