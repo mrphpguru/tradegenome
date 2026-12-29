@@ -513,6 +513,12 @@ against the trade past [the EMA] [20]", the ATR trail's "on [5M] candles" pill. 
 target −4 / −52R; no target, out on a 15M close past EMA 20 −8 / −56R; 1H −33 / −79R; 2R + 15M swing close −2 / −51R; ATR
 trail on 15M −7 / −54R; 1M entry + 15M EMA close +9 / −75R. No version of this video survives fees.
 
+"Lost 3 × your risk today" (29 Dec 2026, owner "Ok build but I do not want to make builder too heavy to understand"):
+`day_limits.max_loss_r` = no new trade once the day's trades have lost that many R after the bench's fees in total; one trade's
+risk (How much: a fixed amount or a % of the wallet) is 1R, so no new money setting. The row that showed "being built" on the
+"Stop for the day when" card is now its switch (no new row), with the money beside it on crypto (3 × ₹500 = ₹1,500). Unlike
+"After 2 losses today" it counts money: a win in between gives back, small managed losses and fees add up.
+
 ## 8 · Measures
 
 Share of videos reaching a verdict with no human edit · minutes from link to verdict · fidelity score · paper vs

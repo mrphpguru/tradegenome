@@ -412,6 +412,10 @@ class RuleBlocksTest extends TestCase
         $this->assertStringContainsString('RSI(14) is between 30 and 35, turned over for sells (100 minus)', $text);
         $this->assertStringContainsString('no new trade after 1 winning trade that day', (new IrRenderer(new Vocabulary))->trigger($ir, true)['guard']);
         $this->assertContains('day_limits.max_wins: must be a whole number 1–20', app(IrValidator::class)->validate(['day_limits' => ['max_wins' => 0]] + $ir));
+        $ir['day_limits'] = ['max_loss_r' => 3];  // "Lost 3 × your risk today" (29 Dec 2026)
+        $this->assertSame([], app(IrValidator::class)->validate($ir));
+        $this->assertStringContainsString("no new trade once the day's trades have lost 3 × the risk of one trade after charges", (new IrRenderer(new Vocabulary))->trigger($ir, true)['guard']);
+        $this->assertContains('day_limits.max_loss_r: must be a number of R from 0.5 to 20', app(IrValidator::class)->validate(array_replace($ir, ['day_limits' => ['max_loss_r' => 0.2]])));
     }
 
     public function test_room_to_the_next_level(): void

@@ -724,6 +724,9 @@ final class IrRenderer
         if (isset($d['max_losses'])) {
             $parts[] = 'no new trade after '.$d['max_losses'].' losing '.($d['max_losses'] === 1 ? 'trade' : 'trades').' that day';
         }
+        if (isset($d['max_loss_r'])) {  // owner 29 Dec 2026: "Lost 3 × your risk today"
+            $parts[] = 'no new trade once the day\'s trades have lost '.self::num((float) $d['max_loss_r']).' × the risk of one trade after charges';
+        }
         if (isset($d['max_wins'])) {  // owner 29 Dec 2026 (video 84: "once 1:2 is hit, no more trades")
             $parts[] = 'no new trade after '.$d['max_wins'].' winning '.($d['max_wins'] === 1 ? 'trade' : 'trades').' that day';
         }

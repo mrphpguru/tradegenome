@@ -198,8 +198,8 @@ final class IrValidator
     private function dayLimits(mixed $d): void
     {
         $count = fn ($v) => is_int($v) && $v >= 1 && $v <= 20;
-        if (! is_array($d) || $d === [] || array_is_list($d) || array_diff(array_keys($d), ['max_losses', 'max_wins', 'max_consecutive_losses', 'after_losses', 'wait_after_stop_min', 'skip_expiry']) !== []) {
-            $this->err('day_limits', 'may hold max_losses, max_wins, max_consecutive_losses, after_losses, wait_after_stop_min and skip_expiry (at least one)');
+        if (! is_array($d) || $d === [] || array_is_list($d) || array_diff(array_keys($d), ['max_losses', 'max_wins', 'max_loss_r', 'max_consecutive_losses', 'after_losses', 'wait_after_stop_min', 'skip_expiry']) !== []) {
+            $this->err('day_limits', 'may hold max_losses, max_wins, max_loss_r, max_consecutive_losses, after_losses, wait_after_stop_min and skip_expiry (at least one)');
 
             return;
         }
@@ -207,6 +207,9 @@ final class IrValidator
             if (array_key_exists($k, $d) && ! $count($d[$k])) {
                 $this->err("day_limits.{$k}", 'must be a whole number 1–20');
             }
+        }
+        if (array_key_exists('max_loss_r', $d) && ! ((is_int($d['max_loss_r']) || is_float($d['max_loss_r'])) && $d['max_loss_r'] >= 0.5 && $d['max_loss_r'] <= 20)) {
+            $this->err('day_limits.max_loss_r', 'must be a number of R from 0.5 to 20');
         }
         if (array_key_exists('wait_after_stop_min', $d) && ! (is_int($d['wait_after_stop_min']) && $d['wait_after_stop_min'] >= 1 && $d['wait_after_stop_min'] <= 600)) {
             $this->err('day_limits.wait_after_stop_min', 'must be a whole number of minutes 1–600');

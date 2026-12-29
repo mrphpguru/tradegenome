@@ -1238,6 +1238,7 @@ class StrategyBuilderTest extends TestCase
             ->assertSet('ir.exit.0.block', 'candle_exit')->set('ir.exit.0.params.tf', '1h')->call('toggleExit', 'candle')  // mtf-exit-1
             ->call('toggleGuard', 'max_losses')->assertSet('ir.day_limits.max_losses', 2)
             ->assertSee('win today')->call('toggleGuard', 'max_wins')->assertSet('ir.day_limits.max_wins', 1)  // stop after a win (29 Dec 2026)
+            ->assertSee('× your risk today')->assertDontSee('being built</span></span>', false)->call('toggleGuard', 'max_loss_r')->assertSet('ir.day_limits.max_loss_r', 3)
             ->call('toReview')->assertSee('no new trade after 1 winning trade that day')->assertSee('Step 6 of 6')->assertSee('Check it, then test it')->assertSee('From paper to automatic')
             ->assertSee('USDT wallet, 2.5% of the wallet at risk a trade, 10× leverage')
             ->call('goStep', 'size')->assertSet('stage', 'size')->call('goStep', 'way')->assertSet('stage', 'way');

@@ -57,7 +57,7 @@ Answer one JSON object:
      an order stays, swing size...): {{"at": the path in ir (e.g. "setup[1].window.to", "target.params.r"),
      "question": what the video leaves open, "options": 2-4 values (the one you put in ir first), "mark": "m:ss"}};
   "marks": {{ir part path (e.g. "setup[0]", "entry", "stop", "target", "ways[0].all[1]", "max_trades_per_day",
-     "day_limits.max_losses", "day_limits.max_wins") -> video time "m:ss" where it is said or shown}};
+     "day_limits.max_losses", "day_limits.max_wins", "day_limits.max_loss_r") -> video time "m:ss" where it is said or shown}};
   "not_fitting": rules from the video that no block can say, in plain words (empty when everything fits).
   "alternatives": up to 4 OTHER honest readings of the video where it is unclear (another level it might mean, both
      sides instead of one, a confirmation it mentions in passing), each {{"label": a few plain words, "changes":
@@ -143,7 +143,7 @@ session, an indicator, or one price action piece (a sweep or break of a range is
 item: a session "session:<id>", or "range:HH:MM-HH:MM" when the video's times are no session). EVERY "do not trade when /
 skip / avoid / only trade if" sentence goes where the builder holds it, never in not_fitting when a piece exists: a day
 brake (at most N trades, stop after N losses, stop after N wins = "max_wins": "once the target is hit, no more trades
-today" is max_wins 1, which weekdays) in "max_trades_per_day", "day_limits" or "days"; a market
+today" is max_wins 1, a daily loss limit in R or in "times the risk" = "max_loss_r", which weekdays) in "max_trades_per_day", "day_limits" or "days"; a market
 condition in "ways" as a check: the higher-timeframe bias / "trade with the overall trend" = "bias_side" (Sentinel's own
 bias, side "with_direction"; "mode": "with" for "only in the trend's direction", "not_against" for "don't trade against the
 trend / don't fight the higher timeframe" and when unclear; "frames" = the timeframe the video names: "1d" Daily, "4h",

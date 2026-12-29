@@ -1127,7 +1127,7 @@ class StrategyBuilder extends Component
     /** A "Don't trade when" switch: on with its usual number, or off. */
     public function toggleGuard(string $key): void
     {
-        $on = ['max_losses' => 2, 'max_wins' => 1, 'wait_after_stop_min' => 15, 'skip_expiry' => OptionCatalog::expiryDays($this->ir['market'] ?? null)[0]];
+        $on = ['max_losses' => 2, 'max_wins' => 1, 'max_loss_r' => 3, 'wait_after_stop_min' => 15, 'skip_expiry' => OptionCatalog::expiryDays($this->ir['market'] ?? null)[0]];
         if (! array_key_exists($key, $on)) {
             return;
         }
@@ -1863,6 +1863,10 @@ class StrategyBuilder extends Component
             if ($v !== null && $v !== '') {
                 $day[$k] = is_numeric($v) ? (int) $v : $v;
             }
+        }
+        $v = $ir['day_limits']['max_loss_r'] ?? null;
+        if ($v !== null && $v !== '') {
+            $day['max_loss_r'] = is_numeric($v) ? ((float) $v == (int) $v ? (int) $v : (float) $v) : $v;
         }
         $after = array_filter((array) ($ir['day_limits']['after_losses'] ?? []), fn ($v) => $v !== null && $v !== '');
         if ($after !== []) {

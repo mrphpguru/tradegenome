@@ -702,6 +702,18 @@ def test_day_limits_stop_the_day_or_move_it_to_another_chart():
         wins = [i for i, x in enumerate(day) if ir_eval.net_r_after_fees(x, _pair_ir()) > 0]
         assert not wins or wins[0] == len(day) - 1
     assert len(won) < len(base)
+    # max_loss_r (owner 29 Dec 2026, "Lost 3 × your risk today"): no trade after the day's R after fees reaches −N
+    cut = ir_eval.past_ir(_pair_ir(day_limits={"max_loss_r": 1.5}), mins, since_ms=t0)["setups"]
+    for v in {x["entry_ms"] // DAY for x in cut}:
+        day = [x for x in cut if x["entry_ms"] // DAY == v]
+        run_r, stopped = 0.0, None
+        for i, x in enumerate(day):
+            run_r += ir_eval.net_r_after_fees(x, _pair_ir())
+            if run_r <= -1.5:
+                stopped = i
+                break
+        assert stopped is None or stopped == len(day) - 1  # nothing after the day reached −1.5R
+    assert len(cut) < len(base)
 
 
 def test_the_job_entry_point_names_no_local_run():

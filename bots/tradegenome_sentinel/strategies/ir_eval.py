@@ -2304,13 +2304,15 @@ def _next_from(D: Day, x: dict | None, ir: dict) -> int:
 
 def run_day(f: dict, d: date, ir: dict, live_last: int | None = None, day_cache: dict | None = None, after: int | None = None) -> list[dict]:
     """The day's trades one after another (max_trades_per_day). day_limits (owner 15 Dec 2026, the 'after stop losses'
-    piece): max_losses stops the day after that many losing trades, max_wins after that many winning ones (net R > 0 after
+    piece): max_losses stops the day after that many losing trades, max_loss_r once the day's trades have lost that many R
+    after fees in total (one trade's risk = 1R: "Lost 3 × your risk today"), max_wins after that many winning ones (net R > 0 after
     fees; owner 29 Dec 2026, video 84 "once 1:2 is hit, no more trades"), max_consecutive_losses after that many losses in a row (a
     win resets the count), after_losses {count, tf} moves the rest of the day to another chart. A loss = a trade that
     closed with net R < 0 after the bench's fees (a flat or winning trade resets the count in a row); a day stop wins
     over a switch. after: a start counts only when it closes later than this (a long trade that was still open). Only trades count: an order that never fills, or a start that cannot be traded, waits for the next start."""
     lim = ir.get("day_limits") or {}
     out, losses, wins, in_row, cur, cache = [], 0, 0, 0, ir, {}
+    day_r = 0.0  # max_loss_r (owner 29 Dec 2026, "Lost 3 × your risk today"): the day's R after fees; one trade's risk is 1R
     switch = lim.get("after_losses") or {}
     if lim.get("skip_expiry") and expiry_today(Day(f, d, ir), lim["skip_expiry"]):
         return out
@@ -2353,6 +2355,9 @@ def run_day(f: dict, d: date, ir: dict, live_last: int | None = None, day_cache:
             break
         after = _next_from(D, x, cur)
         net = net_r_after_fees(x, cur)
+        day_r += net
+        if lim.get("max_loss_r") and day_r <= -float(lim["max_loss_r"]):
+            break
         if net < 0:
             losses, in_row = losses + 1, in_row + 1
         else:  # a win or a flat trade resets the count in a row

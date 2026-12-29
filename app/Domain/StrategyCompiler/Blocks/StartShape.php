@@ -149,6 +149,7 @@ final class StartShape
             $said = match ($k) {
                 'max_losses' => 'stop after '.$n.' '.($n === 1 ? 'loss' : 'losses'),
                 'max_wins' => 'stop after '.$n.' '.($n === 1 ? 'win' : 'wins'),
+                'max_loss_r' => 'stop once the day has lost '.(is_numeric($v) ? $v + 0 : $v).' × the risk of one trade',
                 'max_consecutive_losses' => 'stop after '.$n.' losses in a row',
                 'wait_after_stop_min' => 'wait '.$n.' minutes after a stop-out',
                 default => str_replace('_', ' ', $k),

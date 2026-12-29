@@ -50,10 +50,23 @@
             @else 15 @endif
             min of a stop-out</span>
     </div>
-    @if ($crypto)
+    @if (\App\Livewire\Admin\StrategyBuilder::tradeOf($ir) === null)
+        {{-- owner 29 Dec 2026: "Lost 3 × your risk today", the day's trades after charges; one trade's risk (How much) = 1R --}}
+        @php
+            $riskOne = $crypto ? \App\Domain\StrategyCompiler\Blocks\PerpRules::riskOf($ir['money'] ?? \App\Domain\StrategyCompiler\Blocks\PerpRules::defaults()) : null;
+            $sym = $crypto ? (\App\Domain\StrategyCompiler\Blocks\PerpRules::wallet($ir['money']['wallet'] ?? null)['symbol'] ?? '₹') : '';
+            $nR = (float) ($limits['max_loss_r'] ?? 3);
+        @endphp
         <div class="tg-st-row">
-            <button type="button" class="tg-st-sw" role="switch" aria-checked="false" disabled aria-label="Stop after a money loss in a day (being built)"></button>
-            <span class="t">Lost {{ \App\Domain\StrategyCompiler\Blocks\PerpRules::wallet($ir['money']['wallet'] ?? null)['symbol'] ?? '₹' }} 3 × your risk today<span class="tg-st-soonchip">being built</span></span>
+            <button type="button" class="tg-st-sw" role="switch" aria-checked="{{ isset($limits['max_loss_r']) ? 'true' : 'false' }}" wire:click="toggleGuard('max_loss_r')" aria-label="Stop after losing a set amount in a day"></button>
+            <span class="t">Lost
+                @if (isset($limits['max_loss_r']))
+                    <label class="sr-only" for="st-lossr">Times your risk</label>
+                    <input id="st-lossr" type="number" min="0.5" max="20" step="0.5" class="tg-st-pill" wire:model.live.blur="ir.day_limits.max_loss_r">
+                @else 3 @endif
+                × your risk today
+                @if ($riskOne)<span class="sub">{{ rtrim(rtrim(number_format($nR, 1), '0'), '.') }} × {{ $sym }}{{ number_format($riskOne) }} = {{ $sym }}{{ number_format($nR * $riskOne) }}, after charges</span>@else<span class="sub">after charges; one trade's risk = 1R</span>@endif
+            </span>
         </div>
     @endif
     @if ($hasOptions)
