@@ -5,7 +5,8 @@
 # Never in the live checkout (memory feedback-never-test-in-live-checkout): a fresh detached checkout of origin/main is
 # made from the WORK copy's git store in a temporary folder, tested there at low CPU priority, then removed. The live
 # checkout is used only for its Python environment and to send the ops message (its .env holds the bot token).
-# Result line: storage/bot-sentinel/logs/slow_tests.log (live checkout). Telegram (ops bot) only when something fails.
+# Result line: storage/bot-sentinel/logs/slow_tests.log (live checkout). Telegram (ops bot) only when
+# something new fails or a failure is fixed (ops/slow_report.py; known failures: slow_tests_state.json).
 set -u
 LIVE=$(cd "$(dirname "$0")/../../../.." && pwd)
 WORK=${TG_WORK_REPO:-$HOME/work/tradegenome}
@@ -35,11 +36,14 @@ RC=$?
 MIN=$(( ($(date +%s) - START) / 60 ))
 SUMMARY=$(tail -n 1 "$OUT")
 echo "$(date -u +%FT%TZ) rc=$RC main@$SHA ${MIN}min $SUMMARY" >> "$LOG"
-if [ "$RC" -ne 0 ]; then
+# what it means, and one message about it (ops/slow_report.py, owner 30 Dec 2026): which change broke it, are the live charts
+# fine, no repeat of a known failure. If the report itself breaks, the plain message goes out as before.
+if ! nice -n 15 "$PY" -I -c "import sys; sys.path.insert(0, sys.argv.pop(1)); from bots.tradegenome_sentinel.ops.slow_report import main; sys.exit(main())" \
+    "$LIVE" --live "$LIVE" --tree "$WT" --out "$OUT" --python "$PY" --rc "$RC" >> "$LIVE/storage/bot-sentinel/logs/slow_tests_report.log" 2>&1 && [ "$RC" -ne 0 ]; then
   FAILED=$(grep -E "^(FAILED|ERROR) " "$OUT" | head -n 8 | sed 's|bots/tradegenome_sentinel/tests/||')
   say "❌ Nightly slow tests FAILED on main@$SHA ($MIN min): $SUMMARY
 $FAILED
-These prove the live charts' engines (structure, regime, zones, gold adapter) equal a full recompute. Log: storage/bot-sentinel/logs/slow_tests.log"
+The report about it failed too: storage/bot-sentinel/logs/slow_tests_report.log"
 fi
 cp "$OUT" "$LIVE/storage/bot-sentinel/logs/slow_tests_last.out" 2>/dev/null || true
 rm -f "$OUT"
