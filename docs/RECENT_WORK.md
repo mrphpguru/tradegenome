@@ -5,6 +5,7 @@ understand what we did in few days". It summarises; the detail is in the dated l
 the docs named below. Correct this page when something below changes, especially after the 28 Dec afternoon deploy.
 
 ## 1 · What is live on the T40, and what is not yet
+- **30 Dec 19:25 IST: live at `d0271c0b`**: the Story page of a trade with option legs gives the candles the room (page files only, no restarts).
 - **30 Dec 19:09 IST: live at `59aff70b`**: the Story page of a chart rule's trade (result first, big chart, why it hit the SL) and the "‹ Story" button off the candles on every chart; sentinel@builder + sentinel@stories restarted, no chart restart.
 - **30 Dec 15:12 IST: live at `c037e1d0`**: bald candle, stop at the nearer level, re-enter the same way (video 2 pieces, SB-4 §7h); a closed paper trade's Story uses the record's fills; the search page counts in $ / R.
 - **30 Dec 14:13 IST: live at `8c98897c`**: the Story of a legs trade keeps an open leg open, says the wait after a stop, a missed re-entry and a last "Now" step; Replay starts on the day's candles. sentinel@stories + sentinel@builder restarted; the NIFTY chart shows the new step list only after the owner restarts that chart (viewer/legs_rows.py).
