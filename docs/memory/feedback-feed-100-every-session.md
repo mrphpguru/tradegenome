@@ -23,7 +23,8 @@ OI) since 27 Nov; `backup > 0` for long = SmartAPI trouble worth a TODO line. Re
 Since 27 Nov (doc 18) the Feed Guard also keeps the backtest dataset nightly (settle → reconcile → trim → one ops
 message); `php artisan market:dataset status` shows the last day's coverage and which brokers are proven the same.
 Also since 27 Nov: `contracts` in market:health-json = the contract roll from the control panel (futures job ran, nearest
-contracts registered, option expiries as the panel says); the Feed Guard repairs it by itself.
+contracts registered, option expiries as the panel says); the Feed Guard repairs it by itself. Since 30 Dec 2026 (on main, not live yet)
+a routine roll after an expiry is repaired without a message; only a contract still missing 2 min later, or a failed job, is reported.
 Who watches stored minutes (28 Dec 2026): CoinDCX = `feedguard/store.py` (all week, repairs with the copy job); NSE / MCX =
 `feedguard/pages.py` `_bars` from `market:health-json` (their hours + holidays, repairs with `futures:sync-bars`). Never add an
 exchange market to the CoinDCX check: NIFTY there rang after every close, 4–28 Dec. The pages check's messages are not

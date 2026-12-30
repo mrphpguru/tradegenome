@@ -166,30 +166,3 @@ def save_setup(conn, engine: str, instrument_id: int, key: str, at_ms: int, side
                    vol.get("4H"), vol.get("1H"), ",".join(snap["missing"]) or None, source, snap["versions"], grade,
                    (liq or {}).get("flow"), (liq or {}).get("tp"), (liq or {}).get("sl"), (liq or {}).get("last")))
     conn.commit()
-
-
-# ---- for the tracker: values at many instants of one market (one query per timeframe) ------------------------------------
-
-_LOADED: dict = {}  # (instrument_id, minute) → loaded runs, so a page build reads the store once a minute
-
-
-def snaps_at(pair: str, ms_list: list[int], conn=None) -> dict[int, dict]:
-    import time
-
-    from bots.tradegenome_sentinel.store import instrument_bars
-    from bots.tradegenome_sentinel.store.db import connect
-    if not ms_list:
-        return {}
-    own = conn is None
-    conn = conn or connect()
-    try:
-        iid = instrument_bars.instrument_id(conn, pair)
-        k = (iid, int(time.time() // 60))
-        if k not in _LOADED:
-            _LOADED.clear()
-            _LOADED[k] = load(conn, iid)
-        loaded = _LOADED[k]
-    finally:
-        if own:
-            conn.close()
-    return {ms: snapshot(rows_at(loaded, ms)) for ms in ms_list}

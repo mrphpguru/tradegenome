@@ -48,7 +48,7 @@ def test_the_card_carries_liquidity_lines_and_the_page_reads_them(monkeypatch, t
                  brief={"side": "short", "name": "EMA5", "entry": 3775.0, "stop": 3790.0, "target": 3762.0, "dp": 2})
     assert "✅ Last taken: buy-side 4H EQ highs" in row["text"] and "❌ Liquidity ↑ near SL" in row["text"]
     assert "📊 Market · 2 ✅ with · 1 ❌ against" in row["text"]
-    monkeypatch.setattr(lq, "trade_values", lambda market, trades, settings=None: [{"flow": "with", "tp": "beyond", "sl": "clear", "last": "buy-sweep"}] * len(trades))
+    monkeypatch.setattr("bots.tradegenome_sentinel.strategies.tracker.trade_values", lambda market, trades, settings=None: [{"flow": "with", "tp": "beyond", "sl": "clear", "last": "buy-sweep"}] * len(trades))
     tracker._LIQ_CACHE.clear()
     assert tracker.condition_values("liq_flow", [{"entry_ms": 1, "side": "short"}], {"market": "xau"}) == ["with"]
     assert tracker.condition_values("liq_last", [{"entry_ms": 1, "side": "short"}], {"market": "xau"}) == ["buy-sweep"]

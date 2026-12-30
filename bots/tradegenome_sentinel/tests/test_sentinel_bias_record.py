@@ -104,7 +104,7 @@ def test_sync_is_incremental_and_idempotent():
 def test_strategies_page_conditions(monkeypatch):
     from bots.tradegenome_sentinel.strategies import tracker
     s = snap_of({"4H": "trending_down", "1H": "trending_down", "30M": "trending_down", "15M": "ranging", "1D": "trending_up"})
-    monkeypatch.setattr(br, "snaps_at", lambda pair, ms, conn=None: {m: s for m in ms})
+    monkeypatch.setattr("bots.tradegenome_sentinel.marks.bias.snaps_at", lambda pair, ms, conn=None: {m: s for m in ms})
     trades = [{"entry_ms": 1, "side": "short"}, {"entry_ms": 2, "side": "long"}]
     ctx = {"market": "xau"}
     assert tracker.condition_values("bias", trades, ctx) == ["with", "against"]

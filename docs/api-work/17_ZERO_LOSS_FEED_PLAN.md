@@ -225,3 +225,10 @@ re-issued contracts (old tokens, never quoted). Now, on its own:
   old contracts (option chain)"), says what the guard did ("guard: … → ✔ 18 old contracts retired") and ends FIXED when
   the next minutes are whole; the playbook records it as fixed by the guard. Tests: test_sentinel_feedguard
   (stale count, partial → resync → fixed), Laravel KotakRetireMissingTest, NewestPerContractTest.
+
+## A routine contract roll is fixed without a message (30 Dec 2026; owner: "Why bots fails", "Why not fixed")
+The day after an expiry the nearest three futures contracts are one short until the contract job registers the new one. SmartAPI's
+list arrives at 08:30 IST and the job runs at 08:57, so the guard saw the gap first, fixed it in 2 minutes and sent an alert at
+every roll (4 times since 27 Nov; every time fixed by its own run). Now (`feedguard/pages.py _routine_roll`): first sight = run
+`market:seed-futures-identity --no-policies`, no message, counted in the playbook. A message goes out only when the contract is
+still missing on the next check (2 min), the job fails, or the daily job itself is overdue (after 09:10 IST).

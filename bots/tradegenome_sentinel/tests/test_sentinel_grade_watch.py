@@ -39,7 +39,7 @@ def test_health_level_carries_the_grade_checks():
 def test_grade_values_use_the_cards_function(monkeypatch):
     from bots.tradegenome_sentinel.context import bias_record as br
     snap = br.snapshot([{"tf": tf, "status": "closed", "label": "trending_down", "dir": "down", "volatility": "expansion"} for tf in ("4H", "1H", "30M", "15M")])
-    monkeypatch.setattr(br, "snaps_at", lambda pair, ms, conn=None: {m: snap for m in ms})
+    monkeypatch.setattr("bots.tradegenome_sentinel.marks.bias.snaps_at", lambda pair, ms, conn=None: {m: snap for m in ms})
     st = {"engine": "ema5"}
     trades = [{"entry_ms": 1, "side": "short", "risk_pts": "0.3"}, {"entry_ms": 2, "side": "short", "risk_pts": "0.3"}]
     vals = tracker.grade_values(trades, {"market": "xag", "strategy": st, "ema200_values": {"1": "below", "2": "above"}})

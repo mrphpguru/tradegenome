@@ -20,6 +20,9 @@ Status — no second set of rules here) and `schedule:release-stale-locks`:
            by 09:10 IST, or a panel futures market lacks one of its nearest contracts → one incident, the guard runs
            `market:seed-futures-identity --no-policies` itself (every 30 min until fixed); an option chain collecting
            fewer expiries than the panel says → one incident naming it (FIXED when back, dismissed at the close).
+           A contract missing while the daily job is not overdue is the ROUTINE roll (one expired, the broker listed the next):
+           the guard runs the job without a message and speaks only if the contract is still missing on the next check, or
+           the job failed (30 Dec 2026).
   FRONT    a product's front-month contract not collected (no token: the broker reused an expired one's) → one incident;
            the guard runs `market:seed-futures-identity --no-policies` every 30 min until it is collected.
 """
@@ -115,6 +118,7 @@ class PagesWatch:
         self.sync_running, self.start_sync = sync_running, start_sync
         self.caught_up: dict[str, datetime] = {}
         self.link = link
+        self.quiet_roll: Incident | None = None   # a routine roll being fixed without a message
         self.feed_blips: set[str] = set()   # a broker the page called down but re-login found live: watch once more
         self.calendar_at: datetime | None = None
         self.calendar_error: str | None = None
@@ -360,11 +364,14 @@ class PagesWatch:
         if fut:
             names = "; ".join(f"{f['market']} {f['expiry']} ({f['why']})" for f in fut[:6]) + (f" +{len(fut) - 6} more" if len(fut) > 6 else "")
             problems["roll:futures"] = ("Futures contracts not ready for collection", names)
+        problems = self._routine_roll(problems, now)
         for key, (title, detail) in problems.items():
             inc = self.board.get(key)
             new = inc is None
             if new:
                 inc = Incident(key, title, detail, now, cause="roll", kind="roll", link=self.link("admin/market-data/feed"))
+                if key == "roll:futures" and self.quiet_roll is not None:   # the silent run did not fix it: tell its steps too
+                    inc.since, inc.actions, self.quiet_roll = self.quiet_roll.since, self.quiet_roll.actions, None
             else:
                 inc.detail = detail
             if now - self.caught_up.get("roll:seed", now - REGISTER_EVERY) >= REGISTER_EVERY:
@@ -391,6 +398,26 @@ class PagesWatch:
         for key in [k for k in self.board.open if k.startswith("roll:options:") and k[13:] not in short]:
             self.board.get(key).act(now, "✔ every expiry the panel asks for is collected")
             self.board.fix(key, now)
+
+    def _routine_roll(self, problems: dict, now: datetime) -> dict:
+        """Every expiry leaves the nearest N one short until the contract job runs (30 Dec 2026: an alert after each expiry
+        for a thing the guard fixed in 2 min). First sight: run the job, no message. Returns the problems still to report."""
+        if "roll:futures" not in problems:
+            if self.quiet_roll is not None:   # fixed: counted in the playbook, nothing sent
+                self.quiet_roll.state, self.quiet_roll.ended = "fixed", now
+                self.board.playbook.record(self.quiet_roll)
+                self.quiet_roll = None
+            return problems
+        ran = self.caught_up.get("roll:seed")
+        if ("roll:job" in problems or self.quiet_roll is not None or self.board.get("roll:futures")
+                or (ran is not None and now - ran < REGISTER_EVERY)):
+            return problems   # the daily job is overdue, or the job already ran and did not help: a real fault
+        title, detail = problems["roll:futures"]
+        self.quiet_roll = Incident("roll:futures", title, detail, now, cause="roll", kind="roll")
+        self.caught_up["roll:seed"] = now
+        ok, out = self.run_text(["market:seed-futures-identity", "--no-policies"])
+        self.quiet_roll.act(now, f"ran the contract job → {'✔' if ok else 'FAILED'} {out[-140:]}")
+        return {k: v for k, v in problems.items() if k != "roll:futures"} if ok else problems
 
     def _front(self, missing: list[dict], now: datetime) -> None:
         """A front-month contract not collected: the guard runs the contract registration until it is."""

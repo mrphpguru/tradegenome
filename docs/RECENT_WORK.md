@@ -16,6 +16,8 @@ the docs named below. Correct this page when something below changes, especially
   116 starts: both touch the chart's files, and a fault would have two possible causes.
 - **The Kotak sidecar still runs its code from before `a5306ea6`** ("IPv4 only" is missing there; Fyers has it since 29 Dec 08:39). It needs a restart on the
   owner's yes before any Kotak order, about 08:40 before the 08:45 login; then check the session and a quote (doc 115 §0).
+- **On main, not live (30 Dec):** the Feed Guard fixes a routine contract roll without a message (`feedguard/pages.py`, doc 17 last section; needs a
+  `sentinel-feedwatch` restart, on the owner's yes), and two database readers moved out of `context/` with the same results (TODO 30 Dec).
 - For NSE/MCX orders read **doc 115 §0** (take-over page: state, on, off, missing).
 
 ## 2 · Strategies built in these days (builder, `/admin/system/strategy-builder`)

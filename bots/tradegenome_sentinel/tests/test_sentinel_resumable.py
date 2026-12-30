@@ -326,7 +326,9 @@ def test_early_history_revision_rolls_back_to_the_first_checkpoint_and_matches()
 
 
 def test_live_source_falls_back_to_full_after_a_mismatch(monkeypatch):
+    from bots.tradegenome_sentinel.live import source
     from bots.tradegenome_sentinel.live.source import LiveSource
+    monkeypatch.setattr(source, "MTF_VERIFY_EVERY", 1)  # live checks every 3rd rebuild (owner 10 Dec 2026)
     start, end = utc(2026, 4, 13), utc(2026, 4, 14)
     s = build(noisy(start, end), start, end)
     fake = _fake_live(om.ResumableStore())
@@ -436,8 +438,10 @@ def test_verification_status_moves_from_verified_now_to_unverified_and_a_rollbac
         assert st["state"] == "resumable_unverified" and st["verified_asof_ms"] < int((t + M).timestamp() * 1000)
 
 
-def test_served_payloads_say_how_they_were_produced():
+def test_served_payloads_say_how_they_were_produced(monkeypatch):
+    from bots.tradegenome_sentinel.live import source
     from bots.tradegenome_sentinel.live.source import LiveSource
+    monkeypatch.setattr(source, "MTF_VERIFY_EVERY", 1)  # live checks every 3rd rebuild (owner 10 Dec 2026)
     start, end = utc(2026, 4, 13), utc(2026, 4, 14)
     s = build(noisy(start, end), start, end)
     with definition.active(definition.LQ05):

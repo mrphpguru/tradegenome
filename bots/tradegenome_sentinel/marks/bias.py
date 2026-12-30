@@ -76,3 +76,30 @@ def decide_at(market: str, t_ms: int, tfs: tuple[str, ...], agree: str = "MAJORI
     else:
         out = B.decide(B.Config(tuple(tfs), "ALL" if agree.upper() == "ALL" else "MAJORITY"), states)["direction"]
     return {"bias": out, "labels": {tf: states[tf]["label"] for tf in tfs}}
+
+
+# ---- for the tracker and the public lab: the whole snapshot at many instants of one market ---------------------------------
+
+_LOADED: dict = {}  # (instrument_id, minute) → loaded runs, so a page build reads the store once a minute
+
+
+def snaps_at(pair: str, ms_list: list[int], conn=None) -> dict[int, dict]:
+    """Instant → bias_record.snapshot. Here and not in context/bias_record.py (30 Dec 2026): context/ opens no database."""
+    from bots.tradegenome_sentinel.context import bias_record
+    from bots.tradegenome_sentinel.store import instrument_bars
+    from bots.tradegenome_sentinel.store.db import connect
+    if not ms_list:
+        return {}
+    own = conn is None
+    conn = conn or connect()
+    try:
+        iid = instrument_bars.instrument_id(conn, pair)
+        k = (iid, int(time.time() // 60))
+        if k not in _LOADED:
+            _LOADED.clear()
+            _LOADED[k] = bias_record.load(conn, iid)
+        loaded = _LOADED[k]
+    finally:
+        if own:
+            conn.close()
+    return {ms: bias_record.snapshot(bias_record.rows_at(loaded, ms)) for ms in ms_list}

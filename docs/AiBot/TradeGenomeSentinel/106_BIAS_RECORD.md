@@ -58,6 +58,7 @@ the chart shows (context/trader_view.py `row`).
 - **Monday review** (Lens, 07:30 IST, `lens/review.py _bias`; owner 9 Dec): one line per strategy × market, the paper
   trades with / wait / against the bias; a finding only when both groups have 20+ trades and "against" lost while "with" made money.
 - **Viewer** `/api/live/bias_at?ms=…` (≤ 500): the labels at given instants from the chart's own rows (checks).
+- Reading many instants (Strategies page, public lab): `marks/bias.py snaps_at` (moved out of `context/` 30 Dec 2026: `context/` opens no database, a nightly test checks it).
 - Tests: `tests/test_sentinel_bias_record.py`.
 
 ## 5 · Not yet

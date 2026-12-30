@@ -777,6 +777,54 @@ def test_futures_quotes_on_a_backup_source_are_reported_and_fixed_when_smartapi_
     assert "FIXED" in io.messages[1] and "SmartAPI carries every contract again" in io.messages[1] and io.posts == 1
 
 
+def _roll_health(futures):
+    ok = {"ok": True, "rows": []}
+    return {"candles": ok, "scheduler": ok, "feeds": ok, "futures_quotes": {**ok, "missing": [], "last_error": None},
+            "contracts": {"ok": True, "registrar": {"missed": False}, "futures": futures, "options": []}}
+
+
+ROLL_JOB = ["market:seed-futures-identity", "--no-policies"]
+MARCH = {"market": "NSE NIFTY", "expiry": "2027-03-30", "why": "not registered"}
+
+
+def test_a_routine_contract_roll_is_fixed_without_a_message():
+    """30 Dec 2026: the day after each expiry the next contract appears in the broker's list before the 08:57 job."""
+    health = _roll_health([MARCH])
+    w, io, ran = _quotes_guard(health, {ROLL_JOB[0]: "instruments 4 mappings 4"})
+    t0 = datetime(2026, 12, 30, 3, 0, tzinfo=UTC)
+    w.tick(t0)
+    assert ran.count(ROLL_JOB) == 1 and not io.messages
+    health["contracts"]["futures"] = []
+    w.tick(t0 + timedelta(minutes=2))
+    w.tick(t0 + timedelta(minutes=4))
+    assert ran.count(ROLL_JOB) == 1 and not io.messages
+    assert w.board.playbook.data["roll:roll"]["fixed_by"] == {"ran the contract job": 1}   # still counted, once
+
+
+def test_a_contract_still_missing_after_the_silent_run_is_reported():
+    health = _roll_health([MARCH])
+    w, io, ran = _quotes_guard(health, {ROLL_JOB[0]: "instruments 0 skipped 1"})
+    t0 = datetime(2026, 12, 30, 3, 0, tzinfo=UTC)
+    w.tick(t0)
+    assert not io.messages
+    w.tick(t0 + timedelta(minutes=2))
+    text = io.messages[1]
+    assert text.startswith("🔴 Futures contracts not ready for collection") and "NSE NIFTY 2027-03-30 (not registered)" in text
+    assert "Since 08:30 IST" in text and "08:30 ran the contract job" in text and ran.count(ROLL_JOB) == 1
+    w.tick(t0 + timedelta(minutes=30))
+    assert ran.count(ROLL_JOB) == 2 and io.posts == 1   # tried again every 30 min, same message
+    health["contracts"]["futures"] = []
+    w.tick(t0 + timedelta(minutes=32))
+    assert "FIXED" in io.messages[1]
+
+
+def test_a_failed_contract_job_is_reported_at_once():
+    w, io, ran = _quotes_guard(_roll_health([MARCH]), {})
+    w.run_text = lambda args: (ran.append(args), (False, "SQLSTATE deadlock"))[1]
+    w.tick(datetime(2026, 12, 30, 3, 0, tzinfo=UTC))
+    assert "ran the contract job → FAILED SQLSTATE deadlock" in io.messages[1] and ran.count(ROLL_JOB) == 1
+
+
 def test_the_contract_roll_is_watched_and_the_guard_runs_the_contract_job_itself():
     """27 Nov 2026 (owner): contracts roll by themselves from the control panel; the Feed Guard watches that job."""
     c = {"ok": True, "registrar": {"missed": True, "last_run": "2026-11-26T03:35:00Z"},

@@ -253,7 +253,8 @@ def bias_at(pair: str, trades: list[dict], conn) -> dict[int, dict]:
     """entry ms → {"relation": with | against | wait}, from the bias record (doc 106); {} when it cannot be read."""
     try:
         from bots.tradegenome_sentinel.context import bias_record as br
-        snaps = br.snaps_at(pair, sorted({t["entry_ms"] for t in trades}), conn=conn)
+        from bots.tradegenome_sentinel.marks import bias as mark_bias
+        snaps = mark_bias.snaps_at(pair, sorted({t["entry_ms"] for t in trades}), conn=conn)
         return {ms: {"relation": br.relation(next((t["side"] for t in trades if t["entry_ms"] == ms), None), sn)}
                 for ms, sn in snaps.items() if sn}
     except Exception:  # noqa: BLE001 - the card shows no bias line
