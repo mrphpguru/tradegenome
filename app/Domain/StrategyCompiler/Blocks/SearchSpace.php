@@ -120,7 +120,7 @@ final class SearchSpace
                         $vals[] = ['label' => 'at most '.$num($x).' ATR', 'ops' => [$with(['max_atr' => (float) $x])]];
                     }
                 }
-                $raw[] = ['id' => 'check_'.$w.'_'.$b['block'], 'name' => $name, 'long' => $name.' (check)', 'group' => 'trade', 'now' => 'as in the rule', 'values' => $vals];
+                $raw[] = ['id' => 'check_'.$w.'_'.$b['block'], 'name' => $name, 'long' => $name.' (check)', 'group' => 'settings', 'now' => 'as in the rule', 'values' => $vals];
             }
         }
         $sig = ['1m' => 1, '3m' => 3, '5m' => 5, '15m' => 15, '30m' => 30, '1h' => 60, '4h' => 240, '1d' => 1440][$ir['tf'] ?? ''] ?? 0;
@@ -136,7 +136,7 @@ final class SearchSpace
                         'ops' => [['at' => ['entry', 'params'], 'set' => $plain + ['wait_tf' => $t, 'confirm' => $cf, 'within_min' => (int) $c['within_min']]]]];
                 }
             }
-            $raw[] = ['id' => 'entry_tf', 'name' => 'Entry', 'long' => 'Entry on a smaller timeframe', 'group' => 'trade', 'now' => $nowE, 'values' => $vals];
+            $raw[] = ['id' => 'entry_tf', 'name' => 'Entry', 'long' => 'Entry on a smaller timeframe', 'group' => 'settings', 'now' => $nowE, 'values' => $vals];
         }
         $out = [];
         foreach ($raw as $s) {

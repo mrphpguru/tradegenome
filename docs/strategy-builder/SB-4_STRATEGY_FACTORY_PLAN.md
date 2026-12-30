@@ -539,6 +539,9 @@ harness, not in the repo): a planted edge on gold minutes (3.5R after starts the
 (bias off + 3R, +37R, z 6.8 against 3.1 needed) and passed its exam (+26R on 15 unseen trades); 13 of 13 searches on made-up
 prices with no edge said "no". Video 85 through the real path: 48 tests in 24 s, no better version (the best, ATR stop +
 range check off + 1.5R, had too few trades).
+Live check 30 Dec 13:05: the page first learned only from the chart rule's first trade day and chose only target and stop;
+`SearchDesk::days` now gives a chart rule every weekday from its test's start (a day without a trade is a day with a price),
+and every chart setting is in the `settings` group, so it is tried by default (you can still switch any off before Start).
 
 ## 8 · Measures
 

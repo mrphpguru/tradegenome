@@ -126,6 +126,8 @@ final class SearchReport
             'better' => $t['n'] > $r['base']['net'] && $t['f'] >= $r['base']['fall'] ? "Its worst fall was not smaller than version {$base}’s."
                 : ($t['n'] > $r['base']['net'] ? "Not clearly better than version {$base}." : "Version {$base} earned more."),
             'prices' => 'Too many days had no option prices for it.',
+            'few' => 'Too few trades to tell skill from luck.',
+            'random' => 'Not clearly better than random entries with the same stop and target.',
             'near' => 'Its neighbours lose money, so it was luck.',
             'unlooked' => 'Others did better, so its neighbours were not all tested.',
             'months' => 'It did not earn in most months.',

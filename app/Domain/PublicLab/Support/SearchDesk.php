@@ -143,7 +143,15 @@ final class SearchDesk
         $cut = CarbonImmutable::now('Asia/Kolkata')->subDay()->startOfDay();
         $sealed = $cut->subDays($c['sealed_days']);
         $priced = $missed = [];
-        foreach (TestRunTrades::byDay($run, $draft->ir)['trades'] as [$day, $net]) {
+        $byDay = TestRunTrades::byDay($run, $draft->ir);
+        if (OptionCatalog::tradesChart($draft->ir['position'] ?? null)) {
+            // a chart rule has a price on every day of its test, with a trade or without (30 Dec 2026): learn from the test's start
+            $to = $sealed->subDay();
+            foreach (SearchReport::weekdays(['from' => $byDay['from'], 'to' => $to->toDateString()]) as $d) {
+                $priced[$d] = 1;
+            }
+        }
+        foreach ($byDay['trades'] as [$day, $net]) {
             if ($day < $sealed->toDateString()) {
                 $net === null ? $missed[$day] = 1 : $priced[$day] = 1;
             }

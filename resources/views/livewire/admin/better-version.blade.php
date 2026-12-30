@@ -101,7 +101,7 @@
         <div>
             <dt>{{ $phase === 'done' ? 'Tested on' : 'Tests run on' }}</dt>
             <dd>{{ $dates['learn'] }}</dd>
-            <dd class="s">@if ($dates['days'] !== null){{ $dates['days'] }} trading days {{ $held ? 'to begin a trade on' : ($phase === 'done' ? 'that every test has prices for' : 'with option prices') }}{{ $runs ? ', '.$runs['expiries'].' '.Str::plural('expiry', $runs['expiries']) : '' }}{{ $dates['missed'] ? ', '.$dates['missed'].' more left out because prices were missing' : '' }}@else the same days for every test @endif</dd>
+            <dd class="s">@if ($dates['days'] !== null){{ $dates['days'] }} trading days {{ $held ? 'to begin a trade on' : ($phase === 'done' ? 'that every test has prices for' : (\App\Domain\StrategyCompiler\Blocks\OptionCatalog::tradesChart($draft->ir['position'] ?? null) ? 'of chart prices' : 'with option prices')) }}{{ $runs ? ', '.$runs['expiries'].' '.Str::plural('expiry', $runs['expiries']) : '' }}{{ $dates['missed'] ? ', '.$dates['missed'].' more left out because prices were missing' : '' }}@else the same days for every test @endif</dd>
         </div>
         <div class="x">
             <dt>Final exam</dt>
