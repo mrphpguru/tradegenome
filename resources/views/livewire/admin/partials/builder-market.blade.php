@@ -117,18 +117,8 @@
         </section>
     @endif
 
-    <section aria-labelledby="mk-or-h" class="space-y-3">
-        <h2 id="mk-or-h" class="{{ $step }}">Or start from</h2>
-        <div class="flex flex-wrap items-center gap-2">
-            <label for="start" class="sr-only">A saved draft or the example</label>
-            <select id="start" wire:model.live="start" class="min-h-9 min-w-0 max-w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 pr-8 text-sm text-slate-900">
-                <option value="">A saved draft or the example…</option>
-                <option value="sample">Example: London pullback</option>
-                @foreach ($drafts as $d)
-                    <option value="draft:{{ $d->id }}">Draft #{{ $d->id }} · {{ \Illuminate\Support\Str::limit($d->summary ?: ($d->ir['name'] ?? 'rule'), 48) }}</option>
-                @endforeach
-            </select>
-        </div>
+    <section aria-label="Start from a video" class="space-y-3">
+        {{-- owner 30 Dec 2026: "Remove Or start from drop down, only video link remain there" (a saved draft opens from Ideas and rule drafts) --}}
         <livewire:admin.builder-video />
     </section>
 </div>
