@@ -18,7 +18,7 @@ the docs named below. Correct this page when something below changes, especially
   owner's yes before any Kotak order, about 08:40 before the 08:45 login; then check the session and a quote (doc 115 §0).
 - **One file ahead of that commit since 30 Dec 11:16 IST:** `feedguard/pages.py` from `d5168eb2` (a routine contract roll fixed without a message, doc 17
   last section), owner's yes 11:16 IST; only `sentinel-feedwatch` restarted. It shows as a staged change in the live copy: normal, a fast-forward to
-  main takes it over (if `pages.py` changed again on main: `git restore --staged --worktree` that file first). Same way since 11:35 IST:
+  main takes it over (if `pages.py` changed again on main: `git restore --staged --worktree` that file first). Same way since 11:26 IST:
   `ops/slow_report.py` + `ops/linux/run_slow_tests.sh` (what a failed test night means; no service restarted).
 - **On main, not live (30 Dec):** two database readers moved out of `context/`, same results (TODO 30 Dec); they go with the next deploy.
 - For NSE/MCX orders read **doc 115 §0** (take-over page: state, on, off, missing).
