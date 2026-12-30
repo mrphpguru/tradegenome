@@ -87,6 +87,7 @@ def test_a_closed_trade_is_told_at_its_close_and_once_more_with_its_last_candles
     desk.record([trade()])
     desk.runs(NOW)
     desk.record(closed=[{"conf_ms": T0, "exit_ms": end}])
+    desk.answer = {"ok": True, "market": "nifty", "story": {"play": {"to_ms": end}}}
     assert desk.runs(end / 1000 + 60) == 1 and desk.runs(end / 1000 + 600) == 0
     late = (end + builder.TAIL_MS) / 1000 + 130
     assert desk.runs(late) == 1 and desk.runs(late + 90_000) == 0
@@ -94,6 +95,19 @@ def test_a_closed_trade_is_told_at_its_close_and_once_more_with_its_last_candles
     n = len(desk.calls)
     again.pass_(late + 90_000)
     assert len(desk.calls) == n
+
+
+def test_a_close_told_before_its_last_minute_was_stored_is_told_again_until_it_says_the_end(desk):
+    """30 Dec 2026, NIFTY straddle: the paper record closed at 14:16 (time exit 14:15) and the Story made then still said
+    "open" until its last candles an hour later; the owner saw "the trade is still open" after it had closed."""
+    end = T0 + 30 * 60_000
+    desk.record([trade()])
+    desk.runs(NOW)
+    desk.record(closed=[{"conf_ms": T0, "exit_ms": end}])
+    desk.answer = {"ok": True, "market": "nifty", "story": {"play": {"to_ms": None}, "steps": [{"phase": "entered"}]}}
+    assert desk.runs(end / 1000 + 10) == 1 and desk.runs(end / 1000 + 40) == 0 and desk.runs(end / 1000 + 75) == 1
+    desk.answer = {"ok": True, "market": "nifty", "story": {"play": {"to_ms": end}}}
+    assert desk.runs(end / 1000 + 140) == 1 and desk.runs(end / 1000 + 300) == 0
 
 
 def test_an_old_or_unknown_trade_only_when_asked_and_a_research_version_never(desk):

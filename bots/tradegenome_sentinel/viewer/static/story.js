@@ -986,6 +986,10 @@ const Story = (() => {
   }
   function ended() {
     if (!st) return;
+    // owner 30 Dec 2026 ("is trade still live? if so then must move to live status and continue"): a replay that reaches the
+    // end of a trade still open goes on in Live, where the trade carries on; a closed one stays on its last step
+    const P = st.story.position, open = P ? P.end_ms == null : !st.story.steps.some((x) => x.phase === "ended");
+    if (open && S.mode !== "live" && S.day && S.day.source === "live") { replayRun++; enterLive(); return; }
     st.sel = st.story.steps.length - 1;
     followKey = null;
     panel();

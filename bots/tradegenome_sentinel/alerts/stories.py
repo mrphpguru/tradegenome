@@ -76,7 +76,8 @@ def due(t: dict, was: dict | None, looked: float, now: float) -> bool:
         return now - was["at"] >= max(RETRY_S, SHARE * was["cost"]) and (t["end_ms"] is None or now * 1000 - t["end_ms"] < RECENT_MS or now - looked < LOOK_S)
     if t["end_ms"] is not None:
         full = (t["end_ms"] + builder.TAIL_MS) / 1000 + 120
-        return was["end_ms"] is None or was["at"] < full <= now
+        # made at the close before its last minute was stored, it still says "open": again each RETRY_S until it says the end
+        return was["end_ms"] is None or not was.get("ended", True) and now - was["at"] >= RETRY_S or was["at"] < full <= now
     if t["legs"] != was["legs"]:
         return True
     return t["at_ms"] != was["at_ms"] and now - was["at"] >= max(WATCHED_S if now - looked < LOOK_S else EVERY_S, SHARE * was["cost"])
@@ -117,7 +118,9 @@ class Stories:
             self.r.delete(at + ":why")
         else:
             self.r.set(at + ":why", str(body.get("why") or "This trade's story could not be made."), ex=RETRY_S * 2)
-        self.made[k] = {**t, "ok": bool(body.get("ok")), "at": now, "cost": cost}
+        st = body.get("story") or {}
+        told = (st.get("play") or {}).get("to_ms") is not None or any(x.get("step") == "Result" or x.get("phase") == "ended" for x in st.get("steps") or [])
+        self.made[k] = {**t, "ok": bool(body.get("ok")), "at": now, "cost": cost, "ended": told}
         print(time.strftime("%H:%M:%S"), f"story v{k[0]} {k[1]} {k[2]}: {'ok' if body.get('ok') else body.get('why')} in {cost:.1f} s", flush=True)
 
     def pass_(self, now: float | None = None) -> int:
