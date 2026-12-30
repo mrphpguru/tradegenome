@@ -2,7 +2,6 @@
      clock and draws an option trade's legs and money under them. The page dispatches 'builder-preview' as before. --}}
 <div wire:ignore data-builder-chart data-story-player data-charges="{{ $charges ?? '' }}" class="tg-play">
     <div class="tg-play-grid">
-        <section id="play-now" class="tg-play-now" aria-live="polite"><p>{{ $cover }}</p></section>
         <section class="tg-play-card" aria-label="Candles, legs and money">
             <div class="tg-play-bar">
                 <span class="tg-bseg" id="lab-tfs" role="group" aria-label="Candle size">
@@ -17,6 +16,11 @@
             </div>
             <div id="play-rows"></div>
         </section>
+        {{-- a narrow page: a sheet under the chart, pulled up by its handle (as Sentinel's phone chart); a wide one: the side panel --}}
+        <div class="tg-play-sheet" id="play-sheet" data-state="peek">
+            <button type="button" class="tg-play-pull" id="ps-pull" aria-expanded="false" aria-controls="ps-body"><i></i><span id="ps-text">{{ $cover }}</span><em aria-hidden="true">▲</em></button>
+            <div class="tg-play-body" id="ps-body">
+        <section id="play-now" class="tg-play-now" aria-live="polite"><p>{{ $cover }}</p></section>
         <div class="tg-play-side">
             <p id="play-key" class="tg-play-key"></p>
             <section class="legs"><h2>The steps of this trade</h2><ol id="play-steps"></ol></section>
@@ -26,6 +30,8 @@
                 <aside class="panel storypanel tg-bsteps" id="storypanel" hidden aria-label="The trade in detail"></aside>
             </details>
             <button type="button" class="tg-bpick tg-play-theme" onclick="window.tgTheme.toggle()">◐ Dark or light</button>
+        </div>
+            </div>
         </div>
     </div>
     <div class="tg-play-dock" role="group" aria-label="Play the trade">

@@ -20,6 +20,7 @@
                 @if ($nav['next'])<a href="{{ $nav['next'] }}" aria-label="Trade {{ $nav['i'] + 1 }}">›</a>@else<span class="off">›</span>@endif
             </nav>
         @endif
+        <button type="button" class="panel" id="ps-panel" aria-pressed="true" aria-label="Side panel" title="Show or fold away the side panel">◨</button>
         <button type="button" class="theme" onclick="window.tgTheme.toggle()" aria-label="Dark or light">◐</button>
     </header>
     @include('livewire.admin.partials.story-player', ['charges' => $charges, 'cover' => $long ? 'Reading weeks of option prices for this trade. The first time takes up to half a minute.' : 'Making this trade\'s story…'])

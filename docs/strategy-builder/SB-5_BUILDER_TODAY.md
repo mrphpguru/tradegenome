@@ -141,7 +141,8 @@ one-day trade opens on 5M, a longer one on the rule's own. Browser test: `TG_E2E
 chart is the main thing and opens on the whole ended trade; under it why it hit the SL or TP (the charts' `viewer/story_why.py`), what price did in
 the 24 hours after a stop, and the charges when they took 0.1R or more. Replay starts at the entry; between steps the card says points and R so far
 and the distance to SL and TP. Steps tell what happened in this trade; the rule's own sentence stays in the data as `rule`. The page takes the whole screen as a Sentinel chart does: one thin line (menu, result, ‹ ›)
-instead of the site's header, side menu and footer. Trades with option legs (same day): on a
+instead of the site's header, side menu and footer. On a narrow page the reason, steps and tables are in a sheet under the chart (one line, half, full: `story-player.js sheet`,
+the heights of Sentinel's `sheet.js`); on a wide one they are the side panel, folded away with ◨. Trades with option legs (same day): on a
 narrow page one row stands under the candles, picked from "Your money" and the legs, each with its money; a wide page shows every row. Browser test:
 `TG_E2E_JOURNEY=chart_trade_story`; `TG_E2E_TRADES=<folder>` plays real trades from files.
 A rule without legs keeps its step list and gets the play keys; its own rows are not drawn yet. An MCX option trade uses the same code (crude checked live 27 Dec). Prices stored seconds into a minute count as that minute on the page.

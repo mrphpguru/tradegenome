@@ -392,6 +392,7 @@ const builder = {
             cover.hidden = false; cover.textContent = this.reason || 'No example to draw for this rule yet.';
             const now = el('play-now'); // the Story page's own card must not go on saying the story is being made
             if (now) now.textContent = cover.textContent;
+            if (el('ps-text')) el('ps-text').textContent = cover.textContent;
             return;
         }
         from.grid = (data.story.grid_ms || 0) / 1000; from.day = (data.story.day_ms || 0) / 1000;

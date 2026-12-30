@@ -25,6 +25,53 @@ const minutes = (play) => {
         legs: play.legs.map((l) => ({ ...l, from_ms: whole(l.from_ms), to_ms: whole(l.to_ms), parts: rows(l.parts), px: after(l, l.px), base: after(l, l.base || []), stop: after(l, l.stop), idle: rows(l.idle), wait: l.wait && { ...l.wait, to_ms: whole(l.wait.to_ms) } })) };
 };
 
+// The sheet under the chart on a narrow page (owner 30 Dec 2026: "why not below chart area we use pull out so that chart remain
+// full screen"): Sentinel's three heights (viewer/static/sheet.js), one line, half, full, by a drag or a tap on the line. It
+// pushes the chart, never covers it. On a wide page the same content is the side panel, folded away by the button in the head.
+const keep = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* per viewer */ } } };
+const sheet = {
+    STATES: ['peek', 'half', 'full'], KEY: 'tg.story.sheet', PANEL: 'tg.story.panel', MIN_CHART: 150,
+    height(s) {
+        const all = el('play-sheet').parentElement.clientHeight, low = el('ps-pull').offsetHeight + 1;
+        const most = all - document.querySelector('.tg-play-bar').offsetHeight - (document.querySelector('.tg-play-pick')?.offsetHeight || 0) - this.MIN_CHART;
+        return s === 'peek' ? low : Math.max(low, s === 'half' ? Math.min(most, Math.round(all * 0.5)) : most);
+    },
+    set(s, save = true) {
+        const box = el('play-sheet'), pull = el('ps-pull');
+        box.dataset.state = s;
+        box.style.setProperty('--h', `${this.height(s)}px`);
+        pull.setAttribute('aria-expanded', String(s !== 'peek'));
+        pull.lastElementChild.textContent = s === 'full' ? '▼' : '▲';
+        if (save) keep.set(this.KEY, s);
+    },
+    half() { if (el('play-sheet').dataset.state === 'full') this.set('half'); }, // a tapped step is looked at on the chart
+    panel(on, save = true) {
+        document.querySelector('.tg-play').dataset.panel = on ? 'on' : 'off';
+        el('ps-panel')?.setAttribute('aria-pressed', String(on));
+        if (save) keep.set(this.PANEL, on ? 'on' : 'off');
+    },
+    wire() {
+        const box = el('play-sheet'), pull = el('ps-pull'), was = keep.get(this.KEY);
+        let from = null, dragged = false;
+        pull.onpointerdown = (e) => { from = { y: e.clientY, h: box.offsetHeight }; dragged = false; pull.setPointerCapture(e.pointerId); };
+        pull.onpointermove = (e) => {
+            if (!from) return;
+            const dy = from.y - e.clientY;
+            if (Math.abs(dy) > 6) dragged = true;
+            if (dragged) { box.dataset.state = 'half'; box.style.setProperty('--h', `${Math.max(this.height('peek'), Math.min(this.height('full'), from.h + dy))}px`); }
+        };
+        pull.onpointerup = pull.onpointercancel = () => {
+            if (from && dragged) { const h = box.offsetHeight; this.set(this.STATES.reduce((a, b) => (Math.abs(this.height(b) - h) < Math.abs(this.height(a) - h) ? b : a))); }
+            from = null;
+        };
+        pull.onclick = () => { if (dragged) { dragged = false; return; } this.set(this.STATES[(this.STATES.indexOf(box.dataset.state) + 1) % 3]); };
+        this.set(this.STATES.includes(was) ? was : 'peek', false);
+        this.panel(keep.get(this.PANEL) !== 'off', false);
+        if (el('ps-panel')) el('ps-panel').onclick = () => this.panel(document.querySelector('.tg-play').dataset.panel === 'off');
+        window.addEventListener('resize', () => this.set(box.dataset.state, false));
+    },
+};
+
 export const player = {
     x: null, // the open story: { story, play, host, steps, i, a, z, days, rows }
 
@@ -95,8 +142,7 @@ export const player = {
 
     build() {
         const { play, rows, steps } = this.x, many = rows.length > 2;
-        this.x.row = 'm';
-        el('chartwrap').parentElement.style.setProperty('--rows', rows.length + 1);
+        this.x.row = null; // a narrow page starts with the candles alone; a tap on a name puts its row under them
         // a narrow page shows one row at a time, picked here with every leg's money in sight (as the NIFTY chart does); a wide one all
         el('play-rows').innerHTML = !play ? '' : `<div class="tg-play-pick" role="group" aria-label="What stands under the candles">${['m', ...rows.keys()].map((k) => `<button type="button" data-pick="${k}"><span></span> <b class="n"></b></button>`).join('')}</div>` + rows.map((l, j) => `<div class="tg-play-row" data-at="${j}" data-row="${l[0].n}"><div class="tg-play-ph"><h3 id="pr${j}n"></h3><span class="v" id="pr${j}v"></span><small id="pr${j}s"></small></div><canvas id="pr${j}c" class="${many ? 'sm' : ''}" aria-hidden="true"></canvas></div>`).join('')
             + '<div class="tg-play-row" data-at="m"><div class="tg-play-ph"><h3>Your money</h3><span class="v" id="prmv"></span><small id="prms"></small></div><canvas id="prmc" aria-hidden="true"></canvas></div>';
@@ -254,6 +300,8 @@ export const player = {
         else if (s && hit) html = `<h2><span class="num">${s.n}</span><span>${esc(s.when || clockWords(s.ms, x.days))} ${esc(s.title)}</span></h2><p>${money(s.text)}</p>${end && play && play.net != null ? `<p><b>The trade is over: ${col(play.net)} after charges.</b></p>` : ''}`;
         else html = play ? this.words(ms) : '';
         if (card.dataset.h !== html) { card.innerHTML = html; card.dataset.h = html; }
+        const h2 = card.querySelector('h2'), line = h2 ? h2.innerHTML : esc(card.textContent), pull = el('ps-text'); // the sheet's one line
+        if (pull.dataset.h !== line) { pull.innerHTML = line; pull.dataset.h = line; }
         card.classList.toggle('hit', !!hit);
         if (play) {
             rows.forEach((l, j) => {
@@ -379,6 +427,7 @@ export const player = {
     },
 
     wire(page) {
+        sheet.wire();
         const calm = () => el('chartwrap').dispatchEvent(new Event('keydown')); // story.js stops bringing its first step back once the trader acts
         const on = (id, f) => { el(id).onclick = () => { calm(); f(); }; };
         on('pb-play', () => this.play());
@@ -387,9 +436,9 @@ export const player = {
         on('pb-step', () => this.step(-1));
         on('pb-speed', () => { const v = this.x.speed = { 1: 2, 2: 4, 4: 0.5, 0.5: 1 }[this.x.speed]; el('pb-speed').firstElementChild.textContent = (v === 0.5 ? '½' : v) + '×'; });
         on('pb-all', () => { this.x.whole = !this.x.whole; el('pb-all').setAttribute('aria-pressed', String(this.x.whole)); this.zoom(); });
-        el('play-rows').onclick = (e) => { const b = e.target.closest('[data-pick]'); if (!b) return; this.x.row = b.dataset.pick; this.paint(); this.x.host.render(); };
-        el('play-steps').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; calm(); this.stop(); { const s = this.x.steps[+b.dataset.k]; this.go(s.i, false, s); } if (page.clientWidth < 860) page.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
-        el('play-days').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; calm(); this.stop(); this.go(+b.dataset.i); if (page.clientWidth < 860) page.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+        el('play-rows').onclick = (e) => { const b = e.target.closest('[data-pick]'); if (!b) return; this.x.row = this.x.row === b.dataset.pick ? null : b.dataset.pick; this.paint(); this.x.host.render(); };
+        el('play-steps').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; calm(); this.stop(); { const s = this.x.steps[+b.dataset.k]; this.go(s.i, false, s); } sheet.half(); };
+        el('play-days').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; calm(); this.stop(); this.go(+b.dataset.i); sheet.half(); };
         const tr = el('play-track');
         let held = false;
         const to = (e) => {

@@ -37,9 +37,10 @@ await page.fill("input[type=email]", "e2e@x.test");
 await page.fill("input[type=password]", "password");
 await Promise.all([page.waitForNavigation(), page.click("button[type=submit]")]);
 const shot = async (name) => { if (shots) await page.evaluate(() => scrollTo(0, 0)); if (shots) await page.screenshot({ path: `${shots}/story-${name}.png` }); };
-const now = () => page.locator("#play-now").innerText();
+const now = () => page.locator("#play-now").textContent();
+const sheet = async (s) => { for (let k = 0; k < 3 && await page.locator("#play-sheet").getAttribute("data-state") !== s; k++) await page.click("#ps-pull"); await page.waitForTimeout(150); };
 const clock = async () => (await now()).match(/\d\d:\d\d/)?.[0];
-const open = async (n) => { await page.goto(`${base}/admin/system/strategy-builder/story/${v}/${stories[n].conf_ms}?market=nifty&run=${run}`); await page.waitForSelector("#lab-cover[hidden]", { state: "attached" }); await page.waitForTimeout(250); };
+const open = async (n) => { await page.goto(`${base}/admin/system/strategy-builder/story/${v}/${stories[n].conf_ms}?market=nifty&run=${run}`); await page.waitForSelector("#lab-cover[hidden]", { state: "attached", timeout: 40000 }); await page.waitForTimeout(250); };
 const wide = async (what) => { for (const w of [360, 390, 1366, 2560]) { await page.setViewportSize({ width: w, height: w < 500 ? 844 : 900 }); await page.waitForTimeout(150);
     check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${what}: nothing sideways at ${w}`); if (w === 1366) await shot(`${what}-1366`); } await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(500); };
 const inr = (t) => +t.replace("−", "-").replace(/[^\d.-]/g, "");
@@ -52,20 +53,21 @@ check(await page.locator(".tg-play-row").count() === 3, "a row for each leg and 
 check(/^Sold [\d,]+ call$/.test(await page.locator("#pr0n").innerText()) && /Entry ₹[\d.]+, now ₹[\d.]+/.test(await page.locator("#pr0s").innerText()) && /From strike: [\d,.]+ (away|past) at start, [\d,.]+ (away|past) now/.test(await page.locator("#pr0s").innerText()), "a leg says its strike, entry, price now and how far the strike is");
 await shot("start");
 // owner 30 Dec 2026: the chart is the main thing; on a phone one row stands under it, the others one tap away
-for (const [w, h, most] of [[360, 691, 0.42], [390, 844, 0.5], [1366, 768, 0.45]]) for (const mode of ["dark", "light"]) {
+await sheet("peek");
+for (const [w, h, most] of [[360, 691, 0.6], [390, 844, 0.65], [1366, 768, 0.45]]) for (const mode of ["dark", "light"]) {
     await page.setViewportSize({ width: w, height: h }); await page.evaluate((m) => { if (document.documentElement.dataset.theme !== m) window.tgTheme.toggle(); scrollTo(0, 0); }, mode); await page.waitForTimeout(400);
     const share = await page.evaluate(() => document.querySelector("#chartwrap").offsetHeight / innerHeight), rows = await page.locator(".tg-play-row:visible").count();
-    check(share >= most && rows === (w < 500 ? 1 : 3), `${w}x${h} ${mode}: the chart has ${Math.round(share * 100)}% of the height, ${rows} row(s) under it`);
+    check(share >= most && rows === (w < 500 ? 0 : 3), `${w}x${h} ${mode}: the chart has ${Math.round(share * 100)}% of the height, ${rows} row(s) under it`);
     await shot(`legs-${w}-${mode}`);
 }
 await page.setViewportSize({ width: 390, height: 844 }); await page.evaluate(() => { if (document.documentElement.dataset.theme !== "dark") window.tgTheme.toggle(); }); await page.waitForTimeout(400);
 await page.click('[data-pick="0"]'); await page.waitForTimeout(200);
 check(await page.locator("#pr0c").isVisible() && !(await page.locator("#prmc").isVisible()) && await page.evaluate(() => document.querySelector("#pr0c").width > 100), "a tap on a leg puts that leg under the candles");
-await shot("leg-picked"); await page.click('[data-pick="m"]');
+await shot("leg-picked"); await page.click('[data-pick="0"]'); check(!(await page.locator("#pr0c").isVisible()), "a second tap gives the candles its room back"); await page.click('[data-pick="m"]'); await sheet("half");
 await page.click("#pb-speed"); await page.click("#pb-speed");
 for (const s of P.steps.slice(1)) {
     await page.click("#pb-play");
-    await page.waitForFunction((t) => document.querySelector("#play-now").innerText.includes(t), `${s.when} ${s.title}`, { timeout: 60000 });
+    await page.waitForFunction((t) => document.querySelector("#play-now").textContent.includes(t), `${s.when} ${s.title}`, { timeout: 60000 });
     check(!(await page.locator("#pb-play").innerText()).includes("Pause"), `Play waits at step ${s.n}: ${s.title}`);
     if (s.n === 2) await shot("stop");
 }
@@ -152,7 +154,7 @@ await page.locator("#play-steps button").last().click();
 await page.click("#pb-all"); await wide("held"); await shot("held-end"); await page.click("#pb-all");
 const t0 = Date.now(); for (let k = 0; k < 10; k++) await page.click("#pb-back"); check(Date.now() - t0 < 4000, `ten candles back in ${Date.now() - t0} ms`);
 await page.goto(`${base}/admin/system/strategy-builder/story/${v}/${stories.gone.conf_ms}?market=nifty&run=${run}`);
-await page.waitForFunction(() => document.querySelector("#play-now").innerText.includes("No trade of this rule"));
+await page.waitForFunction(() => document.querySelector("#play-now").textContent.includes("No trade of this rule"));
 check(!(await page.locator("body").innerText()).includes("Making this trade"), "a story that can't be made says why and stops waiting");
 if (stories.real) {
     await open("real"); const R = stories.real.result.story.play;

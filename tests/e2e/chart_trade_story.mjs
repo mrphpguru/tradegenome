@@ -39,8 +39,9 @@ await page.fill("input[type=email]", "e2e@x.test");
 await page.fill("input[type=password]", "password");
 await Promise.all([page.waitForNavigation(), page.click("button[type=submit]")]);
 const shot = async (name) => { if (shots) await page.screenshot({ path: `${shots}/chart-story-${name}.png` }); };
-const ready = async () => { await page.waitForSelector("#lab-cover[hidden]", { state: "attached" }); await page.waitForTimeout(500); };
-const now = () => page.locator("#play-now").innerText();
+const ready = async () => { await page.waitForSelector("#lab-cover[hidden]", { state: "attached", timeout: 40000 }); await page.waitForTimeout(500); };
+const now = () => page.locator("#play-now").textContent();
+const sheet = async (s) => { for (let k = 0; k < 3 && await page.locator("#play-sheet").getAttribute("data-state") !== s; k++) await page.click("#ps-pull"); await page.waitForTimeout(150); };
 const box = (sel) => page.locator(sel).first().boundingBox();
 const seen = () => page.evaluate(() => { const v = chart.timeScale().getVisibleRange(), s = Story.story.steps.filter((x) => x.n), t = (x) => (x.at || x.ms) / 1000 + IST, sec = TFS.find(([n]) => n === S.tf)[1];
     return { start: t(s[0]) + sec > v.from, end: t(s[s.length - 1]) <= v.to + sec, px: chart.timeScale().options().barSpacing, sign: document.querySelector("#storysign:not([hidden])") !== null }; });
@@ -54,10 +55,10 @@ for (const [w, h, name] of [[360, 691, "phone"], [1366, 768, "laptop"]]) for (co
     for (let k = 0; k < list.length; k++) {
         const t = list[k], at = `${name} ${theme} trade ${k + 1}`, head = await page.locator(".tg-play-head").innerText();
         check(head.includes(`${Math.abs(t.r).toFixed(2)}R`) && head.includes(`${k + 1} of ${list.length}`) && head.includes(t.r > 0 ? "TP hit" : "SL hit"), `${at}: the first line says how it ended (${head.split("\n").filter((q) => q.length > 1)[0]})`);
-        const c = await box("#chartwrap"), n = await box("#play-now"), dock = await box(".tg-play-dock"), s = await seen();
-        check(c.height / h > (w < 500 ? 0.6 : 0.75), `${at}: the chart has ${Math.round(c.height / h * 100)}% of the screen's height`);
+        const c = await box("#chartwrap"), n = await box(w < 500 ? "#ps-pull" : "#play-now"), dock = await box(".tg-play-dock"), s = await seen();
+        check(c.height / h > (w < 500 ? 0.68 : 0.78), `${at}: the chart has ${Math.round(c.height / h * 100)}% of the screen's height`);
         check(await page.evaluate(() => document.querySelector('.tg-play-head').offsetHeight <= 45 && document.querySelector('#chartwrap').getBoundingClientRect().top <= 88 && document.querySelector('#chart').getBoundingClientRect().left <= 1), `${at}: one thin line above, the chart edge to edge`);
-        check(w > 500 || (n.y >= c.y + c.height - 1 && n.y + 40 < dock.y), `${at}: the card stands under the chart, on the first screen`);
+        check(w > 500 || (n.y >= c.y + c.height - 1 && n.y + n.height <= dock.y + 1), `${at}: the reason is one line under the chart`);
         check(s.start && s.end && s.px >= 10.5 && !s.sign, `${at}: the whole trade is in sight on ${await tf()}, ${s.px.toFixed(1)} px a candle`);
         check((await now()).includes("Why it ") && (t.r > 0 || /after the SL/i.test(await now())), `${at}: it says why it ended`);
         const body = await page.locator("main").innerText();
@@ -68,6 +69,25 @@ for (const [w, h, name] of [[360, 691, "phone"], [1366, 768, "laptop"]]) for (co
         if (k + 1 < list.length) { const was = page.url(); await page.locator('.tg-play-head nav a[aria-label="Trade ' + (k + 2) + '"]').click(); await page.waitForURL((u) => u.href !== was); await ready(); }
     }
 }
+// the sheet, as a finger does it: pulled to half and full, the chart stays in sight, the height is kept for the next trade
+await page.setViewportSize({ width: 360, height: 691 });
+await page.goto(`${base}/admin/system/strategy-builder/story/${v}/${list[0].conf_ms}?market=xau&run=${run}`); await ready();
+const state = () => page.locator("#play-sheet").getAttribute("data-state");
+const drag = async (dy) => { const b = await box("#ps-pull"), x = b.x + b.width / 2, y = b.y + 12; await page.mouse.move(x, y); await page.mouse.down(); for (let k = 1; k <= 8; k++) await page.mouse.move(x, y + dy * k / 8); await page.mouse.up(); await page.waitForTimeout(250); };
+check(await state() === "peek" && (await page.locator("#ps-text").innerText()).includes("Why it hit the SL"), "the sheet starts as one line");
+const full = (await box("#chartwrap")).height;
+await drag(-260); check(await state() === "half" && await page.locator("#play-now li").first().isVisible(), `pulled up: the reason is read (${await state()})`);
+const half = (await box("#chartwrap")).height; check(half > 150 && half < full, `and the chart stays in sight above it (${Math.round(half)} of ${Math.round(full)} px)`); await shot("sheet-half");
+await drag(-400); check(await state() === "full" && (await box("#chartwrap")).height >= 149, "pulled further: the steps, the chart still there"); await shot("sheet-full");
+await page.locator("#play-steps button").first().click(); await page.waitForTimeout(300); check(await state() === "half", "a tapped step gives the chart its room back");
+{ const was = page.url(); await page.locator('.tg-play-head nav a').last().click(); await page.waitForURL((u) => u.href !== was); await ready(); } check(await state() === "half", "the next trade opens with the sheet as he left it");
+await drag(500); check(await state() === "peek" && Math.abs((await box("#chartwrap")).height - full) < 2, "pushed down: the full chart again");
+for (const s of ["half", "full", "peek"]) { await page.click("#ps-pull"); check(await state() === s, `a tap: ${s}`); }
+check(await page.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight), "the page itself never scrolls");
+await page.setViewportSize({ width: 1366, height: 768 }); await page.waitForTimeout(300);
+const w0 = (await box("#chart")).width; await page.click("#ps-panel"); await page.waitForTimeout(300);
+check((await box("#chart")).width === 1366 && !(await page.locator("#play-now").isVisible()), `laptop: the panel folds away, the chart takes the whole width (${Math.round(w0)} to 1366)`); await shot("laptop-nopanel");
+await page.reload(); await ready(); check(!(await page.locator("#play-now").isVisible()), "and stays folded"); await page.click("#ps-panel"); check(await page.locator("#play-now").isVisible(), "and comes back");
 // Replay, twice, on the trade of hours: from the entry on the rule's own candles, the card follows the price
 await page.setViewportSize({ width: 360, height: 691 });
 await page.goto(`${base}/admin/system/strategy-builder/story/${v}/${list[1].conf_ms}?market=xau&run=${run}`); await ready();
@@ -88,10 +108,10 @@ await shot("phone-corner");
 await page.click("#storysign"); await page.waitForTimeout(300);
 check((await seen()).start && !(await seen()).sign, "a tap brings the entry back");
 for (const s of ["1M", "3M", "15M", "30M", "1H"]) { await page.click(`[data-tf="${s}"]`); check(await tf() === s, `candle size ${s}`); }
-await page.locator("#play-steps button").first().click(); await page.waitForTimeout(400);
+await sheet("half"); await page.locator("#play-steps button").first().click(); await page.waitForTimeout(400);
 check(/Went (above|below) the level|Closed|Price|level/i.test(await now()), "a step from the list tells what happened then");
 await page.click("#pb-next"); check(/In the trade|Went|level/i.test(await now()), "one candle on");
-await page.evaluate(() => scrollTo(0, document.body.scrollHeight)); await page.waitForTimeout(300); await shot("phone-steps");
+await shot("phone-steps");
 for (const w of [390, 768, 2560]) { await page.setViewportSize({ width: w, height: 900 }); await page.waitForTimeout(200); check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `nothing sideways at ${w}`); }
 await browser.close();
 if (bad) { console.error(`${bad} failed`); process.exit(1); }
