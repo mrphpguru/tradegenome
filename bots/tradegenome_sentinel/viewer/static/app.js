@@ -5853,7 +5853,9 @@ async function init() {
     // trade — from its first step when the clock is outside it, one story candle a tick, across its days, the chart
     // following the clock, and it stops at the story's last step.
     const story = typeof Story !== "undefined" && Story.on() && S.mode !== "live" ? Story.range() : null;
-    if (story && (S.asOf * 1000 < story.from - story.tf_ms * 10 || S.asOf * 1000 >= story.to)) { Story.replay(); return; }
+    // owner 30 Dec 2026 (natgas FVG, Play at 16:34 did nothing): at today's last candle Play plays the story from its start
+    const edge = story && S.day.source === "live" && S.asOf >= replayEnd() - story.tf_ms / 1000;
+    if (story && (S.asOf * 1000 < story.from - story.tf_ms * 10 || S.asOf * 1000 >= story.to || edge)) { Story.replay(); return; }
     if (!story && +$("slider").value >= +$("slider").max) setAsOf(0);
     const storyMs = { 1: 800, 4: 350, 16: 120 };
     S.timer = setInterval(() => {
@@ -5864,6 +5866,7 @@ async function init() {
         if (open === null || t > replayEnd()) {
           const m1 = S.day.bars["1M"] || [], close = S.exch && m1.length ? m1[m1.length - 1].ct : replayEnd();  // the session's close, not midnight
           if (S.asOf < close) { setAsOfSec(close); followClock(); return; }  // the day's last candle closes first
+          if (S.day.source === "live") { $("play").click(); Story.ended(); return; }  // today's last candle: an open story goes on in Live
           $("play").click(); playNextDay(true); return;
         }
         setAsOfSec(open); followClock();
