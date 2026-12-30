@@ -154,7 +154,7 @@ export const player = {
             ts.setVisibleLogicalRange({ from: i0 - 2, to: Math.max(all + 0.5, i0 + 8) });
         } else {
             const t = x.trade, big = Math.max(10, ts.width() / (ts.width() < 500 ? 18 : 22)), to = Math.max(n + 1, big - 0.5); // big candles (rule 19 Nov 2026)
-            if (t && t.over && x.i >= t.over && this.need(host.S.tf) <= this.room()) { // ended: the whole trade, then as much of the hour after it as fits
+            if (t && t.over && x.i >= t.over && this.need(host.S.tf) <= this.room() * 1.12) { // the price axis settles after the size was picked // ended: the whole trade, then as much of the hour after it as fits
                 const from = host.bars(host.S.tf, host.m1[t.in - 1].ct).length - 5, room = Math.max(big, this.need(host.S.tf), Math.min(this.room(), n + 1 - from));
                 ts.setVisibleLogicalRange(from + room > n + 1 ? { from: n + 1 - room, to: n + 1 } : { from, to: from + room });
                 return;

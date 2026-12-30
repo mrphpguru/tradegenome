@@ -52,7 +52,7 @@ check(await page.locator(".tg-play-row").count() === 3, "a row for each leg and 
 check(/^Sold [\d,]+ call$/.test(await page.locator("#pr0n").innerText()) && /Entry ₹[\d.]+, now ₹[\d.]+/.test(await page.locator("#pr0s").innerText()) && /From strike: [\d,.]+ (away|past) at start, [\d,.]+ (away|past) now/.test(await page.locator("#pr0s").innerText()), "a leg says its strike, entry, price now and how far the strike is");
 await shot("start");
 // owner 30 Dec 2026: the chart is the main thing; on a phone one row stands under it, the others one tap away
-for (const [w, h, most] of [[360, 691, 0.27], [390, 844, 0.36], [1366, 768, 0.35]]) for (const mode of ["dark", "light"]) {
+for (const [w, h, most] of [[360, 691, 0.42], [390, 844, 0.5], [1366, 768, 0.45]]) for (const mode of ["dark", "light"]) {
     await page.setViewportSize({ width: w, height: h }); await page.evaluate((m) => { if (document.documentElement.dataset.theme !== m) window.tgTheme.toggle(); scrollTo(0, 0); }, mode); await page.waitForTimeout(400);
     const share = await page.evaluate(() => document.querySelector("#chartwrap").offsetHeight / innerHeight), rows = await page.locator(".tg-play-row:visible").count();
     check(share >= most && rows === (w < 500 ? 1 : 3), `${w}x${h} ${mode}: the chart has ${Math.round(share * 100)}% of the height, ${rows} row(s) under it`);
@@ -111,7 +111,7 @@ check(await page.evaluate(() => Math.abs(document.querySelector(".tg-play-dock")
 await page.click("#play-more summary");
 check((await page.locator("#storypanel").innerText()).includes("Every stored price"), "the detail keeps every stored price");
 const was = page.url();
-await page.locator('.tg-play-head > a').first().click(); await page.waitForURL((u) => u.href !== was);
+await page.locator('.tg-play-head nav a').first().click(); await page.waitForURL((u) => u.href !== was);
 check(page.url() !== was, "the trade beside it opens");
 await open("six");
 check((await now()).includes("You open 6 legs") && await page.locator(".tg-play-row").count() === 7, "six legs, a short row each");

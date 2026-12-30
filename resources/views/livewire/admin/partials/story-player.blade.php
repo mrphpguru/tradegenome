@@ -25,6 +25,7 @@
             <details id="play-more"><summary><span class="of-legs">Every stored price and what the rule saw</span><span class="of-plain">What the rule saw</span></summary>
                 <aside class="panel storypanel tg-bsteps" id="storypanel" hidden aria-label="The trade in detail"></aside>
             </details>
+            <button type="button" class="tg-bpick tg-play-theme" onclick="window.tgTheme.toggle()">◐ Dark or light</button>
         </div>
     </div>
     <div class="tg-play-dock" role="group" aria-label="Play the trade">

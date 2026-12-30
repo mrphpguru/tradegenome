@@ -90,7 +90,7 @@ class BuilderTradeStoryTest extends TestCase
         Livewire::actingAs($u)->withQueryParams(['market' => 'mcx_crude', 'run' => $run->id])
             ->test(BuilderTradeStory::class, ['version' => $v->id, 'conf' => 1770885000000 + 86400000])->call('tick')
             ->assertSee('2 of 3')->assertSee('−₹412')->assertSee('aria-label="Trade 1"', false)->assertSee('aria-label="Trade 3"', false)->assertSee('MACD flip')->assertSee('/admin/system/strategy-builder', false)->assertDontSee('href="'.url()->previous().'"', false)
-            ->assertSee('The chart: CRUDEOIL Oct future.')
+            ->assertSee('CRUDEOIL Oct future')
             ->assertSee('/system/strategy-builder/story/'.$v->id.'/'.(1770885000000 + 2 * 86400000).'?market=mcx_crude&amp;run='.$run->id, false);
     }
 

@@ -169,21 +169,31 @@ button:disabled,
 /* The builder's Story page played by hand (mockup 131, owner 27 Dec 2026): what happens now, the candles with every leg
    and the money on one clock, and the play keys at the bottom. Laid out by its own width (resources/js/story-player.js). */
 .tg-play { container-type: inline-size; color: var(--tg-ink); }
-@media (width < 48rem) { body:has(.tg-play) header div:has(> div > .tg-marquee) { display: none; } } /* a past trade needs the whole phone screen, today's prices do not belong to it */
 main:has(.tg-play) { overflow-x: clip; } /* hidden would make it a scroll box, and the play keys could not stay at the bottom of the screen */
 .tg-play .n { font-variant-numeric: tabular-nums; white-space: nowrap; } .tg-play .up { color: var(--tg-up); } .tg-play .dn { color: var(--tg-dn); }
-.tg-play-head { margin-top: -1rem; display: grid; grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem; align-items: center; gap: .5rem; text-align: center; color: var(--tg-ink); }
-.tg-play-head > a { display: grid; place-items: center; height: 2.75rem; border: 1px solid var(--tg-rule-2); border-radius: var(--tg-r-md); background: var(--tg-s1); font-size: 1.25rem; }
-.tg-play-head h1 { margin: 0; font-size: 1.125rem; line-height: 1.2; font-weight: 600; } .tg-play-head p { margin: .125rem 0 0; font-size: .8125rem; color: var(--tg-ink-2); } .tg-play-head p { display: flex; justify-content: center; white-space: nowrap; } .tg-play-head p a { overflow: hidden; text-overflow: ellipsis; margin-right: .25rem; text-decoration: underline; text-underline-offset: 2px; }
-.tg-play-grid { display: grid; gap: .5rem; } .tg-play-grid > * { min-width: 0; }
-.tg-play-now { min-height: 9rem; padding: .5rem .75rem; border: 1px solid var(--tg-rule); border-radius: var(--tg-r-lg); background: var(--tg-s1); }
+/* the whole screen is the trade's (owner 30 Dec 2026: "header is taking too much space, chart we need full page as we have sentinel"):
+   the site's header, footer and margins go, its menu opens from the page's own thin line */
+body:has(.tg-play) > div > div > :is(header, footer) { display: none; }
+body:has(.tg-play) main > div { max-width: none; padding: 0; }
+body:has(.tg-play) > div > aside { position: fixed; } body:has(.tg-play) > div > aside.-translate-x-full { display: none; } body:has(.tg-play) > div > div.fixed.inset-0 { display: block; }
+.tg-play-head { position: sticky; top: 0; z-index: 9; display: flex; align-items: center; gap: .25rem; height: 2.75rem; padding: 0 .25rem; border-bottom: 1px solid var(--tg-rule); background: var(--tg-s1); color: var(--tg-ink); }
+.tg-play-head > div { flex: 1; min-width: 0; } .tg-play-head > button, .tg-play-head nav > :is(a, .off) { flex: none; display: grid; place-items: center; width: 2.5rem; height: 2.75rem; font-size: 1.125rem; border-radius: var(--tg-r-md); } .tg-play-head :is(button, a):focus-visible { outline: 2px solid var(--tg-accent); outline-offset: -2px; }
+.tg-play-head h1 { display: flex; gap: .375rem; margin: 0; font-size: .9375rem; line-height: 1.25; font-weight: 600; white-space: nowrap; } .tg-play-head h1 .what { overflow: hidden; text-overflow: ellipsis; } .tg-play-head h1 .val { flex: none; font-variant-numeric: tabular-nums; }
+.tg-play-head h1 .up { color: var(--tg-up); } .tg-play-head h1 .dn { color: var(--tg-dn); }
+.tg-play-head p { display: flex; margin: 0; font-size: .75rem; line-height: 1.3; color: var(--tg-ink-2); white-space: nowrap; } .tg-play-head p > span { flex: none; } .tg-play-head p a { overflow: hidden; text-overflow: ellipsis; text-decoration: underline; text-underline-offset: 2px; } .tg-play-head p .short { display: none; }
+.tg-play-head nav { flex: none; display: flex; align-items: center; font-size: .75rem; color: var(--tg-ink-2); font-variant-numeric: tabular-nums; } .tg-play-head nav a { color: var(--tg-ink); font-size: 1.5rem; } .tg-play-head nav .off { opacity: .35; font-size: 1.5rem; }
+.tg-play-theme { display: none; justify-self: start; }
+@media (width < 48rem) { .tg-play-head p .full, .tg-play-head .theme { display: none; } .tg-play-head p .short { display: inline; } .tg-play-head > button, .tg-play-head nav > :is(a, .off) { width: 2.25rem; } .tg-play-theme { display: block; } }
+@media (width >= 48rem) { .tg-play-head > div { display: flex; align-items: baseline; gap: .75rem; } .tg-play-head p { font-size: .8125rem; min-width: 0; } }
+.tg-play-grid { display: grid; gap: 0; } .tg-play-grid > * { min-width: 0; }
+.tg-play-now { min-height: 9rem; padding: .5rem .75rem; background: var(--tg-s1); }
 .tg-play-now.hit, .tg-play-row.flash { background: var(--tg-accent-bg); }
 .tg-play-now h2 { display: flex; gap: .5rem; margin: 0; font-size: 1.0625rem; line-height: 1.25; font-weight: 600; text-wrap: balance; }
 .tg-play-now p { margin: .25rem 0 0; font-size: .9375rem; line-height: 1.4; color: var(--tg-ink-2); text-wrap: pretty; } .tg-play-now p b { color: var(--tg-ink); font-weight: 500; }
 .tg-play .num { flex: none; display: inline-grid; place-items: center; width: 1.375rem; height: 1.375rem; border-radius: 50%; background: var(--tg-ink); color: var(--tg-bg); font-size: .75rem; font-weight: 600; }
-.tg-play-card { overflow: hidden; border: 1px solid var(--tg-rule); border-radius: var(--tg-r-lg); background: var(--tg-s1); align-self: start; }
-.tg-play-bar { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .25rem .5rem; border-bottom: 1px solid var(--tg-rule); }
-.tg-play .tg-bchart { height: clamp(12rem, calc(100dvh - 33rem), 40rem); border: 0; border-radius: 0; }
+.tg-play-card { overflow: hidden; border-bottom: 1px solid var(--tg-rule); background: var(--tg-s1); align-self: start; }
+.tg-play-bar { display: flex; align-items: center; justify-content: space-between; gap: .5rem; height: 2.5rem; padding: 0 .375rem; border-bottom: 1px solid var(--tg-rule); } .tg-play-bar :is(.tg-bseg button, .tg-bpick) { min-height: 2rem; }
+.tg-play .tg-bchart { height: clamp(12rem, calc(100dvh - 23.5rem - 1px), 40rem); border: 0; border-radius: 0; }
 .tg-play-row { border-top: 1px solid var(--tg-rule); } .tg-play-row canvas { display: block; width: 100%; height: 2rem; } .tg-play-row canvas.sm { height: 2rem; }
 .tg-play-pick { display: flex; gap: .375rem; overflow-x: auto; padding: .375rem .5rem; border-top: 1px solid var(--tg-rule); scrollbar-width: none; }
 .tg-play-pick button { flex: none; min-height: 2.25rem; padding: 0 .625rem; border: 1px solid var(--tg-rule-2); border-radius: var(--tg-r-md); background: var(--tg-s1); color: var(--tg-ink-2); font-size: .8125rem; white-space: nowrap; }
@@ -192,17 +202,15 @@ main:has(.tg-play) { overflow-x: clip; } /* hidden would make it a scroll box, a
 .tg-play-ph { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 .75rem; align-items: baseline; padding: .25rem .75rem 0; }
 .tg-play-ph h3 { margin: 0; font-size: .9375rem; font-weight: 600; } .tg-play-ph .v { font-weight: 600; } .tg-play-ph small { grid-column: 1 / -1; font-size: .8125rem; line-height: 1.3; color: var(--tg-ink-2); }
 .tg-play-key { margin: 0; font-size: .8125rem; color: var(--tg-ink-2); } .tg-play-key:empty { display: none; }
-.tg-play-side { display: grid; gap: 1.25rem; align-content: start; padding-top: .5rem; } .tg-play-side > * { min-width: 0; } .tg-play-side h2 { margin: 0 0 .25rem; font-size: 1.0625rem; font-weight: 600; }
+.tg-play-side { display: grid; gap: 1.25rem; align-content: start; padding: .75rem; } .tg-play-side > * { min-width: 0; } .tg-play-side h2 { margin: 0 0 .25rem; font-size: 1.0625rem; font-weight: 600; }
 /* a chart rule's trade (owner 30 Dec 2026: "main thing that is chart is in small area"): the candles take the screen the page
    leaves, the card comes under them, and nothing is said twice */
 .tg-play:not([data-legs="1"]) .tg-play-card { order: -1; } .tg-play:not([data-legs="1"]) .tg-play-now { min-height: 5.25rem; }
-.tg-play:not([data-legs="1"]) .tg-bchart { height: clamp(15rem, calc(100dvh - 23.5rem), 44rem); }
+.tg-play:not([data-legs="1"]) .tg-bchart { height: clamp(15rem, calc(100dvh - 14.25rem), 60rem); }
 .tg-play-now ul { margin: .375rem 0 0; padding: 0; list-style: none; display: grid; gap: .375rem; font-size: .9375rem; line-height: 1.4; color: var(--tg-ink); } .tg-play-now h2 .num { margin-top: .0625rem; }
 .tg-play:not([data-legs="1"]) #play-steps button { grid-template-columns: 1.375rem minmax(0, 1fr); gap: .125rem .625rem; } .tg-play:not([data-legs="1"]) #play-steps .n { grid-column: 2; grid-row: 2; font-size: .8125rem; }
 #play-steps .what { grid-column: 2; display: grid; gap: .125rem; font-size: .875rem; color: var(--tg-ink-2); } #play-steps .later .what { color: inherit; }
 .tg-play[data-legs="1"] .of-plain, .tg-play:not([data-legs="1"]) .of-legs { display: none; }
-.tg-play-head h1 .up { color: var(--tg-up); } .tg-play-head h1 .dn { color: var(--tg-dn); } .tg-play-head h1 span { white-space: nowrap; font-variant-numeric: tabular-nums; } .tg-play-head p > span { flex: none; } .tg-play-head p .short { display: none; }
-@media (width < 48rem) { .tg-play-head p .full { display: none; } .tg-play-head p .short { display: inline; } }
 #play-steps { list-style: none; margin: 0; padding: 0; } #play-steps li + li { border-top: 1px solid var(--tg-rule); }
 #play-steps button { display: grid; grid-template-columns: 1.375rem auto minmax(0, 1fr); gap: .625rem; width: 100%; min-height: 2.75rem; padding: .625rem .125rem; text-align: left; font-size: .9375rem; line-height: 1.35; }
 #play-steps .n { font-size: .875rem; color: var(--tg-ink-2); } #play-steps b { font-weight: 500; } #play-steps [aria-current] b { color: var(--tg-accent); }
@@ -217,7 +225,7 @@ main:has(.tg-play) { overflow-x: clip; } /* hidden would make it a scroll box, a
 .tg-play :is(.sttitle, .stsub) { display: none; }
 .tg-play :is(.ststeps, .stphases, .stnowline, .stbtns, .stlayers, .stsec:has(+ .ststeps), .stsec:has(+ .stlayers), .stchecks:empty, .stsec:has(+ .stchecks:empty)) { display: none; }
 .tg-play[data-legs="1"] :is(#stmoney, #stmoney + .stchart, #stmoney + .stchart + .stleg2) { display: none; }
-.tg-play-dock { position: sticky; bottom: 0; z-index: 8; margin-top: .5rem; padding: .25rem 0 calc(.5rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--tg-rule-2); background: var(--tg-s1); }
+.tg-play-dock { position: sticky; bottom: 0; z-index: 8; padding: 0 .375rem calc(.25rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--tg-rule-2); background: var(--tg-s1); }
 .tg-play-track { position: relative; height: 2rem; margin: 0 .625rem; touch-action: none; cursor: pointer; } .tg-play-track:focus-visible { outline: 2px solid var(--tg-accent); }
 .tg-play-track::before, .tg-play-track i { content: ""; position: absolute; top: .9375rem; left: 0; width: 100%; height: .1875rem; border-radius: 2px; background: var(--tg-rule-2); } .tg-play-track i { width: 0; background: var(--tg-accent); }
 .tg-play-track b { position: absolute; top: .4375rem; width: 1.1875rem; height: 1.1875rem; margin-left: -.59375rem; display: grid; place-items: center; border-radius: 50%; background: var(--tg-s1); box-shadow: inset 0 0 0 1.5px var(--tg-ink-3); color: var(--tg-ink-2); font-size: .6875rem; font-weight: 600; pointer-events: none; }
@@ -227,10 +235,10 @@ main:has(.tg-play) { overflow-x: clip; } /* hidden would make it a scroll box, a
 .tg-play-keys button span, .tg-play-keys button b { display: block; font-weight: 500; } .tg-play-keys button:disabled { opacity: .4; } .tg-play-keys .main { border-color: var(--tg-accent); background: var(--tg-accent); color: var(--tg-on-accent); font-size: 1rem; font-weight: 600; }
 .tg-play button:focus-visible, .tg-play summary:focus-visible { outline: 2px solid var(--tg-accent); outline-offset: 2px; }
 @container (min-width: 54rem) {
-  .tg-play-grid { grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 1rem 1.5rem; } .tg-play-card { grid-row: 1 / 3; grid-column: 1; }
-  .tg-play-now { min-height: 11.5rem; grid-column: 2; } .tg-play-now h2 { font-size: 1.25rem; } .tg-play .tg-bchart { height: clamp(16rem, calc(100dvh - 16rem - var(--rows, 3) * 4.75rem), 44rem); }
+  .tg-play-grid { grid-template-columns: minmax(0, 1fr) clamp(20rem, 26cqw, 30rem); grid-template-rows: auto 1fr; } .tg-play-card { grid-row: 1 / 3; grid-column: 1; position: sticky; top: 2.75rem; border-bottom: 0; } .tg-play-now, .tg-play-side { border-left: 1px solid var(--tg-rule); }
+  .tg-play-now { min-height: 11.5rem; grid-column: 2; } .tg-play-now h2 { font-size: 1.25rem; } .tg-play .tg-bchart { height: clamp(16rem, calc(100dvh - 9rem - var(--rows, 3) * 4.75rem), 70rem); }
   .tg-play-pick { display: none; } .tg-play-ph { grid-template-columns: auto minmax(0, 1fr) auto; } .tg-play-ph small { grid-column: 2; grid-row: 1; font-size: .75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tg-play-ph .v { grid-column: 3; } .tg-play-ph small br { display: none; } .tg-play-ph small br + span { margin-left: .75rem; }
-  .tg-play:not([data-legs="1"]) .tg-bchart { height: clamp(18rem, calc(100dvh - 16rem), 60rem); } .tg-play:not([data-legs="1"]) .tg-play-now { min-height: 6.5rem; }
+  .tg-play:not([data-legs="1"]) .tg-bchart { height: clamp(18rem, calc(100dvh - 9rem), 90rem); } .tg-play:not([data-legs="1"]) .tg-play-now { min-height: 6.5rem; }
   .tg-play-row canvas { height: 3rem; } .tg-play-row canvas.sm { height: 2.75rem; }
   .tg-play-dock { display: grid; grid-template-columns: minmax(0, 1fr) 26rem; gap: 1.5rem; align-items: center; }
 }

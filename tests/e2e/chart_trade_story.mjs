@@ -55,16 +55,17 @@ for (const [w, h, name] of [[360, 691, "phone"], [1366, 768, "laptop"]]) for (co
         const t = list[k], at = `${name} ${theme} trade ${k + 1}`, head = await page.locator(".tg-play-head").innerText();
         check(head.includes(`${Math.abs(t.r).toFixed(2)}R`) && head.includes(`${k + 1} of ${list.length}`) && head.includes(t.r > 0 ? "TP hit" : "SL hit"), `${at}: the first line says how it ended (${head.split("\n").filter((q) => q.length > 1)[0]})`);
         const c = await box("#chartwrap"), n = await box("#play-now"), dock = await box(".tg-play-dock"), s = await seen();
-        check(c.height / h > (w < 500 ? 0.42 : 0.55), `${at}: the chart has ${Math.round(c.height / h * 100)}% of the screen's height`);
-        check(w > 500 || (n.y >= c.y + c.height - 1 && n.y + 60 < dock.y), `${at}: the card stands under the chart, on the first screen`);
-        check(s.start && s.end && s.px >= 11.5 && !s.sign, `${at}: the whole trade is in sight on ${await tf()}, ${s.px.toFixed(1)} px a candle`);
+        check(c.height / h > (w < 500 ? 0.6 : 0.75), `${at}: the chart has ${Math.round(c.height / h * 100)}% of the screen's height`);
+        check(await page.evaluate(() => document.querySelector('.tg-play-head').offsetHeight <= 45 && document.querySelector('#chartwrap').getBoundingClientRect().top <= 88 && document.querySelector('#chart').getBoundingClientRect().left <= 1), `${at}: one thin line above, the chart edge to edge`);
+        check(w > 500 || (n.y >= c.y + c.height - 1 && n.y + 40 < dock.y), `${at}: the card stands under the chart, on the first screen`);
+        check(s.start && s.end && s.px >= 10.5 && !s.sign, `${at}: the whole trade is in sight on ${await tf()}, ${s.px.toFixed(1)} px a candle`);
         check((await now()).includes("Why it ") && (t.r > 0 || /after the SL/i.test(await now())), `${at}: it says why it ended`);
         const body = await page.locator("main").innerText();
         check(body.split("London Asia High/Low Sweep Reversal Strategy").length <= 2, `${at}: the strategy's name at most once`);
         check(!/SETUP|PENDING|FORMING/.test(body), `${at}: no second state beside the card`);
         check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${at}: nothing sideways`);
         await shot(`${name}-${theme}-${k + 1}`);
-        if (k + 1 < list.length) { const was = page.url(); await page.locator(".tg-play-head > a").last().click(); await page.waitForURL((u) => u.href !== was); await ready(); }
+        if (k + 1 < list.length) { const was = page.url(); await page.locator('.tg-play-head nav a[aria-label="Trade ' + (k + 2) + '"]').click(); await page.waitForURL((u) => u.href !== was); await ready(); }
     }
 }
 // Replay, twice, on the trade of hours: from the entry on the rule's own candles, the card follows the price
