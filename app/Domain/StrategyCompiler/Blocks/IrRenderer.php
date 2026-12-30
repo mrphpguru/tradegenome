@@ -701,7 +701,11 @@ final class IrRenderer
         }
         $name = $this->stepName($id);
 
-        return $out === null ? $name : $name."'s ".str_replace('_', ' ', $out);
+        return match (true) {  // "the far side of the candle pair (step 1)", not "the candle pair (step 1)'s far" (30 Dec 2026)
+            $out === null => $name,
+            in_array($out, ['far', 'near'], true) => "the {$out} side of ".lcfirst($name),
+            default => $name."'s ".str_replace('_', ' ', $out),
+        };
     }
 
     /** "the Pre-Tokyo range (Globex range) (now 18:00–19:00 New York = 04:30–05:30 IST) and the previous trading day" */

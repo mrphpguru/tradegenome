@@ -519,6 +519,11 @@ risk (How much: a fixed amount or a % of the wallet) is 1R, so no new money sett
 "Stop for the day when" card is now its switch (no new row), with the money beside it on crypto (3 × ₹500 = ₹1,500). Unlike
 "After 2 losses today" it counts money: a win in between gives back, small managed losses and fees add up.
 
+Old reads on import (30 Dec 2026, the 12 videos again): `ImportRuleDraft::mend` also moves a `within_bars` the AI put inside a
+window to the step, gives an entry at a range with no side the side the stop does not use (`.far` / `.near`), and applies the
+doctor's `direction_from` fix (the step that gives buy or sell); video times are written as YouTube does. Screen 2 says every
+step of a rule the builder could not make one start, and screens 3–5 are said for any number of steps.
+
 ## 8 · Measures
 
 Share of videos reaching a verdict with no human edit · minutes from link to verdict · fidelity score · paper vs

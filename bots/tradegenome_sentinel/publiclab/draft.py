@@ -142,7 +142,8 @@ The rule has ONE start in setup (the builder's step 2, owner 28 Dec 2026: "every
 session, an indicator, or one price action piece (a sweep or break of a range is the "level" start with that range as an
 item: a session "session:<id>", or "range:HH:MM-HH:MM" when the video's times are no session). EVERY "do not trade when /
 skip / avoid / only trade if" sentence goes where the builder holds it, never in not_fitting when a piece exists: a day
-brake (at most N trades, stop after N losses, stop after N wins = "max_wins": "once the target is hit, no more trades
+brake (at most N trades, stop after N losses, N losses in a row = "max_consecutive_losses", "after N losses use the
+5-minute chart" = "after_losses" {{"count": N, "tf": "5m"}}, stop after N wins = "max_wins": "once the target is hit, no more trades
 today" is max_wins 1, a daily loss limit in R or in "times the risk" = "max_loss_r", which weekdays) in "max_trades_per_day", "day_limits" or "days"; a market
 condition in "ways" as a check: the higher-timeframe bias / "trade with the overall trend" = "bias_side" (Sentinel's own
 bias, side "with_direction"; "mode": "with" for "only in the trend's direction", "not_against" for "don't trade against the

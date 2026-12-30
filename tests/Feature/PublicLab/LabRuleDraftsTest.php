@@ -303,6 +303,33 @@ class LabRuleDraftsTest extends TestCase
             ->assertSee('From the video: XAUUSD on the 5m chart (2:21)');
     }
 
+    public function test_older_reads_are_mended_and_every_step_is_said(): void
+    {
+        // 30 Dec 2026, the 12 videos again: within_bars inside the window, an entry at a range with no side, direction from a
+        // step that gives none (video 5's read of 15 Dec); a rule of two steps says both on screen 2
+        $ir = \Tests\Feature\StrategyCompiler\RuleBlocksTest::asiaSweep();
+        $ir['market'] = 'nifty';
+        $ir['tz'] = 'Asia/Kolkata';
+        $ir['tf'] = '1m';
+        $ir['ways'] = [];
+        $ir['setup'] = [['id' => 'pair', 'block' => 'candle_pair', 'window' => ['from' => '09:15', 'to' => '15:30'], 'params' => ['tf' => '1m', 'colours' => 'either', 'skip_first' => 1]],
+            ['id' => 'trigger', 'block' => 'break', 'window' => ['within_bars' => 1], 'params' => ['level' => 'pair', 'by' => 'wick', 'tf' => '1m']]];
+        $ir['direction_from'] = 'pair';
+        $ir['entry'] = ['block' => 'order', 'params' => ['type' => 'stop', 'at' => 'pair', 'offset_pts' => 0, 'valid_bars' => 1]];
+        $ir['stop'] = ['block' => 'stop', 'params' => ['at' => 'level', 'level' => 'pair.near', 'offset_pts' => 0]];
+        $ir['target'] = ['block' => 'target', 'params' => ['kind' => 'r', 'r' => 2]];
+        $this->artisan('lab:draft-import', ['files' => [$this->draftFile(['ir' => $ir, 'marks' => ['setup[0]' => '03:07', 'setup[1]' => '04:34']])]])->assertSuccessful();
+        $d = LabRuleDraft::latest('id')->first();
+        $this->assertSame(1, $d->ir['setup'][1]['within_bars']);
+        $this->assertArrayNotHasKey('window', $d->ir['setup'][1]);
+        $this->assertSame('pair.far', $d->ir['entry']['params']['at']);
+        $this->assertSame('trigger', $d->ir['direction_from']);
+        $this->assertSame([], app(\App\Domain\StrategyCompiler\Blocks\IrValidator::class)->validate($d->ir));
+        $this->assertStringStartsWith('Step 1 (3:07): Candle pair', $d->ir['source']['steps']['start'][0]);
+        $this->assertStringStartsWith('Step 2 (4:34): Break', $d->ir['source']['steps']['start'][1]);
+        $this->assertStringContainsString('The near side of the candle pair (step 1)', $d->ir['source']['steps']['exit'][0]);
+    }
+
     public function test_a_video_fills_which_way_and_how_much_and_says_so(): void
     {
         // owner 29 Dec 2026: "fill the step 3 and 4": the way and its checks with the video's times; the size from the video or our default
@@ -316,7 +343,7 @@ class LabRuleDraftsTest extends TestCase
         $marks = ['setup[0]' => '07:13', 'ways[0].all[0]' => '03:40'];  // no stop / target times: said as our choice
         $this->artisan('lab:draft-import', ['files' => [$this->draftFile(['ir' => $ir, 'marks' => $marks])]])->assertSuccessful();
         $d = LabRuleDraft::latest('id')->first();
-        $this->assertSame(['With the signal: buy or sell as the start says (07:13).', 'Only if: Bias (Sentinel) (03:40).'], $d->ir['source']['steps']['way']);
+        $this->assertSame(['With the signal: buy or sell as the start says (7:13).', 'Only if: Bias (Sentinel) (3:40).'], $d->ir['source']['steps']['way']);  // "07:13" is written 7:13 (30 Dec 2026)
         $this->assertStringContainsString("The video gives no size or risk: the builder's default", $d->ir['source']['steps']['size'][0]);
         $exit = $d->ir['source']['steps']['exit'];  // screen 5 (owner 29 Dec 2026: "next left screen")
         $this->assertStringStartsWith('Stop (our choice: the video does not say): ', $exit[0]);

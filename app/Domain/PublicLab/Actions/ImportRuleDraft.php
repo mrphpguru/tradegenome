@@ -31,10 +31,25 @@ final class ImportRuleDraft
     {
         $ir = $this->doctor->defaults($ir);
         $done = [];
+        // an entry at a step's range with no side named (30 Dec 2026, video 5: "at": "pair"): the side the stop does not use
+        $at = $ir['entry']['params']['at'] ?? null;
+        $ids = array_column($ir['setup'] ?? [], 'id');
+        if (is_string($at) && in_array($at, $ids, true)) {
+            $stopAt = (string) ($ir['stop']['params']['level'] ?? '');
+            $ir['entry']['params']['at'] = $at.($stopAt === $at.'.far' ? '.near' : '.far');
+        }
+        foreach ($ir['setup'] ?? [] as $k => $step) {  // an older read put within_bars inside the window (30 Dec 2026, video 3)
+            $w = $step['window'] ?? null;
+            if (is_array($w) && array_keys($w) === ['within_bars']) {
+                unset($ir['setup'][$k]['window']);
+                $ir['setup'][$k]['within_bars'] = $w['within_bars'];
+            }
+        }
         for ($n = 0; $n < 4; $n++) {
             $fix = collect($this->doctor->diagnose($ir, $this->validator->validate($ir)))
                 ->pluck('fix')->filter()->first(fn ($f) => collect($f['ops'])->contains(fn ($o) => in_array($o['op'], ['insert', 'move'], true)
-                    || ($o['op'] === 'set' && is_array($o['value'] ?? null) && isset($o['value']['session']))));  // a past-midnight window -> its catalog session (28 Dec)
+                    || ($o['op'] === 'set' && is_array($o['value'] ?? null) && isset($o['value']['session']))  // a past-midnight window -> its catalog session (28 Dec)
+                    || ($o['op'] === 'set' && ($o['path'] ?? null) === 'direction_from')));  // the step that gives buy or sell (30 Dec 2026, video 5)
             if ($fix === null) {
                 break;
             }
@@ -73,7 +88,9 @@ final class ImportRuleDraft
                 + (is_array($d['ir']['source'] ?? null) ? $d['ir']['source'] : []);
         }
         [$ir, $mended] = $this->mend($d['ir']);
-        $marks = is_array($d['marks'] ?? null) ? $d['marks'] : [];
+        // video times as YouTube writes them ("01:04" -> "1:04"; reads before 29 Dec kept the leading zero)
+        $d['marks'] = array_map(fn ($v) => is_string($v) && preg_match('/^0(\d:\d{2})$/', $v, $m) ? $m[1] : $v, is_array($d['marks'] ?? null) ? $d['marks'] : []);
+        $marks = $d['marks'];
         // the builder's own shape (owner 28 Dec 2026: "every strategy must fall under one" start): said on screen 2
         if (($shape = \App\Domain\StrategyCompiler\Blocks\StartShape::convert($ir)) !== null && $this->validator->validate($shape['ir']) === []) {
             $ir = $shape['ir'];
@@ -82,16 +99,21 @@ final class ImportRuleDraft
             // the kept start was the AI's last step: its video time moves with it (and the AI's "ways[n]" times stay)
             $marks['setup[0]'] = $marks['setup['.$shape['from'].']'] ?? ($marks['setup[0]'] ?? null);
         }
-        if (is_array($ir['setup'] ?? null) && count($ir['setup']) === 1 && $this->validator->validate($ir) === []) {
-            // screen 2 always says the start in the rule sheet's own words, with its video time (29 Dec 2026)
-            $line = collect(app(\App\Domain\StrategyCompiler\Blocks\IrRenderer::class)->lines($ir))->firstWhere('label', 'Step 1')['text'] ?? null;
-            if ($line !== null) {
-                $ir['source']['steps']['start'] = ['Start'.(! empty($marks['setup[0]']) ? ' ('.$marks['setup[0]'].')' : '').': '.$line,
-                    ...($ir['source']['steps']['start'] ?? [])];
+        if (is_array($ir['setup'] ?? null) && $ir['setup'] !== [] && $this->validator->validate($ir) === []) {
+            // screen 2 always says the start in the rule sheet's own words, with its video time (29 Dec 2026); a rule of
+            // several steps the builder could not make one start says each step (30 Dec 2026, video 3)
+            $lines = collect(app(\App\Domain\StrategyCompiler\Blocks\IrRenderer::class)->lines($ir));
+            $said = [];
+            foreach (array_keys($ir['setup']) as $k) {
+                $line = $lines->firstWhere('label', 'Step '.($k + 1))['text'] ?? null;
+                if ($line !== null) {
+                    $said[] = (count($ir['setup']) === 1 ? 'Start' : 'Step '.($k + 1)).(! empty($marks["setup[{$k}]"]) ? ' ('.$marks["setup[{$k}]"].')' : '').': '.$line;
+                }
             }
+            $ir['source']['steps']['start'] = [...$said, ...($ir['source']['steps']['start'] ?? [])];
         }
         // screens 3 and 4 (owner 29 Dec 2026): the way, its checks and the size, said with the video's times
-        if (is_array($ir['setup'] ?? null) && count($ir['setup']) === 1) {
+        if (is_array($ir['setup'] ?? null) && $ir['setup'] !== []) {
             $ws = \App\Domain\StrategyCompiler\Blocks\StartShape::waySize($ir, $marks, is_array($d['money'] ?? null) ? $d['money'] : null);
             if ($this->validator->validate($ws['ir']) === [] || $this->validator->validate($ir) !== []) {
                 $ir = $ws['ir'];
