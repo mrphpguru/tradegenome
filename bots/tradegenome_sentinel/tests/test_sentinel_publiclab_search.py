@@ -347,3 +347,46 @@ def test_a_search_on_trades_of_weeks_finds_the_planted_value():
     assert sum(b for _, b in r["learn"]) == pytest.approx(r["tests"][r["winner"]]["n"], abs=len(r["learn"]) / 2)
     first = search.measure(price([{"day_limits": {"a": 6, "b": 1}}], search._ms(DAYS[0]), search._ms(DAYS[90]))[0], DAYS[:90])
     assert r["own"]["net"] == round(first[0]), "its own backtest: begun on the first day"
+
+
+def test_a_chart_rule_is_priced_from_its_own_trades_in_its_money():
+    """Chart rules (30 Dec 2026, owner: "Find better version is not ready" for video rules): a test's money by day = R after the
+    bench's fees x the rule's risk a trade (How much); no money settings = R."""
+    from bots.tradegenome_sentinel.tests.test_sentinel_marks import MIN, _sweep_rule, ms
+    from bots.tradegenome_sentinel.strategies import bench
+    f, t0 = {}, ms(2026, 1, 13, 19)
+    for k in range(240):
+        f[t0 + k * MIN] = (3712.0, 3713.0, 3711.0, 3712.0)
+    f[t0 + 30 * MIN] = (3745.0, 3751.0, 3744.0, 3746.0)  # the sweep of 3750 → sell
+    f[t0 + 120 * MIN] = (3701.0, 3702.0, 3690.0, 3695.0)  # the target is reached
+    rule = _sweep_rule(["round:50"])
+    p = search.ChartPrices("xau", f)
+    r_only = p([rule], t0 - 3_600_000, t0 + 300 * MIN)[0]
+    money = p([{**rule, "money": {"wallet": "inr", "size": {"mode": "fixed", "value": 500}, "leverage": 1}}], t0 - 3_600_000, t0 + 300 * MIN)[0]
+    (day, r), = r_only.items()
+    assert day == "2026-01-14" and money == {day: pytest.approx(r * 500)}  # 19:30 New York = 06:00 IST the next day
+    t = bench.priced(__import__("bots.tradegenome_sentinel.strategies.ir_eval", fromlist=["x"]).past_ir(rule, f, since_ms=t0 - 3_600_000)["setups"], "xau")
+    assert r == pytest.approx(t[0]["r"]) and len(p.of(rule, t0 - 3_600_000)) == 1
+
+
+def test_a_chart_winner_needs_enough_trades_and_must_beat_random_entries():
+    """The two chart checks: fewer than min_trades trades leaves at check 1 ("few"); not clearly above random entries with
+    the same stop and target, the bar raised for the number of tests, leaves at check 3 ("random")."""
+    class Fake(search.ChartPrices):
+        def __init__(self, n):
+            self.market, self.minutes, self.n = "xau", {}, n
+
+        def of(self, ir, lo):
+            return [{"r": 1.0}] * self.n
+
+    s = search.Search(plan([setting("a", 2, 0)]), lambda *a, **k: None, MOVES)
+    s.lo, s.tests = 0, [{"c": {"a": 1}, "r": 1, "days": {}, "net": 50.0, "fall": 1.0}] * 20  # 20 tests made: the bar is raised
+    s.net0, s.fall0, s.out, s.days, s.base, s.moves = 0.0, 5.0, set(), [], {}, {}
+    s.beside = lambda i: []
+    s.price = Fake(10)
+    assert s.why_out(0) == (1, "few")
+    s.price = Fake(40)
+    s.luck = lambda ts: 1.0
+    assert s.need_z() == pytest.approx(__import__("statistics").NormalDist().inv_cdf(1 - 0.05 / 20)) and s.why_out(0) == (3, "random")
+    s.luck = lambda ts: 9.0
+    assert s.why_out(0) != (3, "random")

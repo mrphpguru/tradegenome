@@ -472,6 +472,33 @@ class RuleBlocksTest extends TestCase
         $this->assertStringContainsString('Trail the stop 2 ATR behind on 5M candles', $text);
     }
 
+    public function test_a_chart_rule_gets_search_settings_from_its_own_blocks(): void
+    {
+        // 30 Dec 2026 (owner: "Find better version is not ready" for video rules): only the blocks the rule uses are tried
+        $ir = self::asiaSweep();
+        $ir['tf'] = '5m';
+        $ir['setup'] = [['id' => 's', 'block' => 'level', 'window' => ['session' => 'london'], 'params' => ['tf' => '5m', 'what' => 'sweep', 'items' => ['session:asia'], 'confirm' => 'first']]];
+        $ir['direction_from'] = 's';
+        $ir['stop'] = ['block' => 'stop', 'params' => ['at' => 'signal_candle', 'offset_pts' => 0]];
+        $ir['target'] = ['block' => 'target', 'params' => ['kind' => 'r', 'r' => 2]];
+        $ir['ways'] = [['side' => 'any', 'all' => [['block' => 'bias_side', 'params' => ['side' => 'with_direction']], ['block' => 'candle_side', 'params' => ['tf' => '5m', 'what' => 'turn', 'side' => 'with_direction']]]]];
+        $this->assertSame([], app(IrValidator::class)->validate($ir));
+        $space = app(\App\Domain\StrategyCompiler\Blocks\SearchSpace::class)->of($ir);
+        $ids = array_column($space, 'id');
+        $this->assertSame(['target_r', 'stop_at', 'check_0_bias_side', 'check_0_candle_side', 'entry_tf'], $ids);
+        $this->assertNotContains('check_0_range_size', $ids);  // a block the rule does not use is never tried
+        $bias = $space[2];
+        $this->assertSame('as in the rule', $bias['values'][$bias['at']]['label']);
+        $off = \App\Domain\StrategyCompiler\Blocks\SearchSpace::apply($ir, $bias['values'][1]['ops']);
+        $this->assertSame(['candle_side'], array_column($off['ways'][0]['all'], 'block'));
+        $this->assertSame(2.0, (float) $space[0]['values'][$space[0]['at']]['ops'][0]['set']);
+        foreach ($space as $s) {
+            foreach ($s['values'] as $v) {
+                $this->assertSame([], app(IrValidator::class)->validate(\App\Domain\StrategyCompiler\Blocks\SearchSpace::apply($ir, $v['ops'])), $s['id'].' '.$v['label']);
+            }
+        }
+    }
+
     public function test_the_hash_ignores_key_order_but_not_values(): void
     {
         $h = new IrHasher;

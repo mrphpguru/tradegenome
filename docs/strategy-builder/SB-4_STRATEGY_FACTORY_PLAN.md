@@ -524,6 +524,22 @@ window to the step, gives an entry at a range with no side the side the stop doe
 doctor's `direction_from` fix (the step that gives buy or sell); video times are written as YouTube does. Screen 2 says every
 step of a rule the builder could not make one start, and screens 3–5 are said for any number of steps.
 
+Find a better version for chart rules (30 Dec 2026, owner "So do it" to "fix point 1 first": every video rule; R&D plan
+https://claude.ai/artifact/BHBPDvrNw2UP4WH1ctDSkD). `SearchSpace::chart` makes the settings from the rule's own blocks only
+(`config/strategy_search.json › chart`): target R, stop (signal candle / last swing / ATR), each Which way check (as in the
+rule / off / its own choices: bias with or not against on the usual four or the timeframes above the chart, the candle
+shape, the range size's top), and the entry on a smaller timeframe; a block the rule does not use is never tried, the
+start's kind never swapped. Sentinel `publiclab/search.ChartPrices` prices each test from the engine's own trades
+(bench.priced, fees and slippage): money by IST day = R x the rule's risk a trade (`perp_rules.risk_of`, the same as
+`TestRunTrades::byDay`; no money = R). Two checks for chart rules in `Search.why_out`: fewer than `checks.min_trades` (30)
+trades leaves at check 1 ("few"); not clearly above random entries with the same stop, target and hold (`bench.random_runs`,
+300 runs) by a bar raised for the number of tests (z for 5 % / tests) leaves at check 3 ("random"). The rounds, the other
+checks, the exam and the page are the option search's; the page counts in the wallet's money or R. Research before it (the
+harness, not in the repo): a planted edge on gold minutes (3.5R after starts the bias check blocks) was found exactly
+(bias off + 3R, +37R, z 6.8 against 3.1 needed) and passed its exam (+26R on 15 unseen trades); 13 of 13 searches on made-up
+prices with no edge said "no". Video 85 through the real path: 48 tests in 24 s, no better version (the best, ATR stop +
+range check off + 1.5R, had too few trades).
+
 ## 8 · Measures
 
 Share of videos reaching a verdict with no human edit · minutes from link to verdict · fidelity score · paper vs

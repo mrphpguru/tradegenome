@@ -199,6 +199,41 @@ class Prices:
         return out
 
 
+class ChartPrices:
+    """A chart rule (crypto perpetuals, a future's chart; every rule read from a video): each test's own trades from the
+    engine, the bench's fees and slippage (bench.priced), money = R after costs x the rule's risk a trade (How much;
+    perp_rules.risk_of), by IST day. Owner 30 Dec 2026: "Find better version is not ready" for video rules. `trades`
+    keeps each test's trades for the chart-only checks (enough trades, beats random entries)."""
+
+    def __init__(self, market: str, minutes: dict):
+        from bots.tradegenome_sentinel.strategies import features
+        self.market, self.minutes = market, minutes
+        self.store = features.Store(minutes)
+        self.trades: dict[str, list[dict]] = {}
+
+    def __call__(self, irs: list[dict], lo: int, hi: int, tell=None) -> list[dict[str, float | None]]:
+        from bots.tradegenome_sentinel import perp_rules
+        from bots.tradegenome_sentinel.options import history
+        from bots.tradegenome_sentinel.strategies import bench, ir_eval
+        out = []
+        for n, ir in enumerate(irs):
+            if tell:
+                tell(n / max(1, len(irs)), None, out)
+            risk = perp_rules.risk_of(ir.get("money"))[0] if ir.get("money") else 1.0  # as TestRunTrades::byDay: money, else R
+            rows = ir_eval.past_ir(ir, self.minutes, since_ms=lo, store=self.store)["setups"]
+            ts = [t for t in bench.priced(rows, self.market) if lo <= t["entry_ms"] and t["exit_ms"] <= hi]
+            self.trades[key_of(ir) + f"|{lo}"] = ts
+            days: dict[str, float | None] = {}
+            for t in ts:
+                d = history.ist_day(t["entry_ms"]).isoformat()
+                days[d] = (days.get(d) or 0.0) + t["r"] * risk
+            out.append(days)
+        return out
+
+    def of(self, ir: dict, lo: int) -> list[dict]:
+        return self.trades.get(key_of(ir) + f"|{lo}", [])
+
+
 # ---- the days and what a test did on them
 
 def shared(base: dict, nets: list[dict], days: list[str], keep: float) -> tuple[list[str], set[int]]:
@@ -261,6 +296,7 @@ class Search:
         self.clash = {(a, x, b, y) for a, x, b, y in plan.get("clashes") or []} | {(b, y, a, x) for a, x, b, y in plan.get("clashes") or []}
         self.plan_n = [0, 0, 0]
         self.begins = 1
+        self._luck: dict = {}
 
     # -- making and running tests
     def rule(self, c: dict) -> dict:
@@ -365,6 +401,9 @@ class Search:
         if not self.beats(i):
             return 1, "better"
         t = self.tests[i]
+        chart = isinstance(self.price, ChartPrices)
+        if chart and len(self.price.of(self.rule(t["c"]), self.lo)) < self.p["checks"].get("min_trades", 30):
+            return 1, "few"  # chart rules (30 Dec 2026): a handful of trades proves nothing
         got = [(c, self.find(c)) for c in self.beside(i)]
         if t["net"] <= 0 or any(j is not None and j >= 0 and j not in self.out and self.tests[j]["net"] <= 0 for _, j in got) \
                 or any(j == -1 and self.net0 <= 0 for _, j in got):
@@ -375,6 +414,8 @@ class Search:
         months = [n for _, n, d in by_month(t["days"], self.days, self.begins) if d >= self.p["checks"]["month_days"]]
         if months and sum(n > 0 for n in months) * 2 <= len(months):
             return 3, "expiries" if isinstance(self.base, Held) else "months"
+        if chart and self.luck(self.price.of(self.rule(t["c"]), self.lo)) < self.need_z():
+            return 3, "random"  # not clearly above random entries with the same stop, target and hold, tries counted
         big = self.big(self.days)
         if big is not None:
             on = sum(t["days"].get(d) or 0.0 for d in big)
@@ -385,6 +426,24 @@ class Search:
         if self.failed and same_key(self.rule(t["c"])) in self.failed:
             return 3, "failed"
         return 4, ""
+
+    def luck(self, ts: list[dict]) -> float:
+        """How far above random entries (same stop, target, hold and fees: bench.random_runs) these trades are, in standard
+        deviations of the random runs' results."""
+        import statistics
+        from bots.tradegenome_sentinel.strategies import bench
+        k = id(ts)
+        if k not in self._luck:
+            rnd = bench.random_runs(ts, {m: v for m, v in self.price.minutes.items() if self.lo <= m < self.hi}, self.price.market,
+                                    runs=int(self.p["checks"].get("random_runs", 300)))
+            sd = statistics.pstdev(rnd) or 1e-9
+            self._luck[k] = (sum(t["r"] for t in ts) - statistics.mean(rnd)) / sd
+        return self._luck[k]
+
+    def need_z(self) -> float:
+        """The bar against luck, raised for every test made (5 % for the whole search: 0.05 / tests)."""
+        import statistics
+        return statistics.NormalDist().inv_cdf(1 - 0.05 / max(1, len(self.tests)))
 
     def order(self, idx) -> list[int]:
         return sorted(idx, key=lambda i: (-self.rank(self.tests[i]), i))
@@ -592,6 +651,9 @@ def result_of(plan: dict, minutes_of=None, chain=None, progress=None, stopped=No
     mk = ir_eval.market_of(ir)
     lo, end = _ms(plan["learn"]["from"]), _ms((plan.get("exam") or plan["learn"])["to"], 1)
     mins = (minutes_of or bench.load_minutes)(mk, lo - max(6, ir_eval.warm_days(ir)) * bench.DAY_MS, end)
+    if (ir.get("position") or {}).get("instrument") != "options":  # a chart rule: no option chain (30 Dec 2026)
+        s = Search({**plan, "ir": ir}, ChartPrices(mk, mins), position.day_moves(mins, lo, end), tell=progress.put if progress else None, stopped=stopped)
+        return {**s.go(), "engine": ir_eval.ENGINE_VERSION, "chart": True}
     held = ir_eval.long_trade(ir)
     ch = chain or position.chain_for(ir, kind=held_days() if held else history.SharedDays)
     was = history.KEEP_DAYS

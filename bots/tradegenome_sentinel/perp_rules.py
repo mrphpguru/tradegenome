@@ -30,3 +30,16 @@ def margin_of(value: float, leverage: float) -> float:
 
 def liquidation_share() -> Decimal:
     return Decimal(rules()["liquidation_share"])
+
+
+def risk_of(money: dict | None) -> tuple[float, str]:
+    """(money at risk a trade, its symbol) of a rule's How much (Laravel PerpRules::riskOf is the same): a fixed amount, or
+    a % of the test wallet; the default wallet's default size when the rule has none."""
+    r = rules()
+    m = money or {}
+    w = r["wallets"].get(m.get("wallet") or r["default_wallet"]) or r["wallets"][r["default_wallet"]]
+    size = m.get("size") or {"mode": r["default_size_mode"], "value": w["size_default"]}
+    v = float(size.get("value") or 0)
+    if size.get("mode") == "pct":
+        v = float(m.get("test_wallet") or w["test_wallet_default"]) * v / 100
+    return v, w["symbol"]

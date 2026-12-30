@@ -26,12 +26,10 @@ final class SearchDesk
     {
     }
 
-    /** The version's finished official test, when a search can start from it: option legs, made by today's engine. */
+    /** The version's finished official test, when a search can start from it, made by today's engine: option legs or, since
+     * 30 Dec 2026, a chart rule (every video rule; SearchSpace::chart). */
     public static function test(LabRuleDraft $draft): ?StrategyTestRun
     {
-        if (OptionCatalog::tradesChart($draft->ir['position'] ?? null)) {
-            return null;
-        }
         $run = StrategyFamily::runs(StrategyFamily::of($draft)->where('strategy_version_id', $draft->strategy_version_id))->first();
         $run = $run?->status === TestRunStatus::Done ? $run->fresh() : null;
 

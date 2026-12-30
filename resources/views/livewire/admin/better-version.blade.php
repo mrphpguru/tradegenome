@@ -8,7 +8,9 @@
     use Illuminate\Support\Str;
 
     $btn = 'tg-find-btn';
-    $inr = fn ($v, $sign = true) => RuleDraftList::money((float) $v, '₹', $sign);
+    $unitRun = \App\Domain\PublicLab\Support\SearchDesk::test($draft);  // a chart rule counts in its wallet's money or in R (30 Dec 2026)
+    $unit = $unitRun ? (\App\Domain\Strategy\Support\TestRunTrades::byDay($unitRun, $draft->ir)['unit'] ?? '₹') : '₹';
+    $inr = fn ($v, $sign = true) => $unit === 'R' ? (($sign && $v > 0 ? '+' : '').rtrim(rtrim(number_format((float) $v, 1), '0'), '.').'R') : RuleDraftList::money((float) $v, $unit, $sign);
     $tone = fn ($v) => $v > 0 ? 'up' : ($v < 0 ? 'dn' : '');
     $num = fn ($v) => number_format((int) $v);
     if ($phase === 'before' && $desk) {
@@ -58,7 +60,7 @@
     @if ($problem ?? null)<p class="tg-find-note bad" role="alert">The last search stopped. {{ $problem }}</p>@endif
 
     @if ($phase === 'before' && ! $desk)
-        <p class="tg-find-note">A search starts from a finished backtest of this version with option legs, made by today’s rule engine. Run the backtest of version {{ $n }} first.</p>
+        <p class="tg-find-note">A search starts from a finished backtest of this version, made by today’s rule engine. Run the backtest of version {{ $n }} first.</p>
         <a class="{{ $btn }} main" href="{{ route('system.lab-requests', ['draft' => $draft->id]) }}" wire:navigate>Open version {{ $n }}</a>
     @else
     @if ($phase === 'run')

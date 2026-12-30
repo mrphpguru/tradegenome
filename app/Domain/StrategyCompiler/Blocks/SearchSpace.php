@@ -36,7 +36,7 @@ final class SearchSpace
     public function of(array $ir): array
     {
         if (OptionCatalog::tradesChart($ir['position'] ?? null)) {
-            return [];
+            return $this->chart(RuleChanges::normal($ir));
         }
         $ir = RuleChanges::normal($ir);
         $out = [];
@@ -72,6 +72,88 @@ final class SearchSpace
         }
 
         return $out;
+    }
+
+    /**
+     * A chart rule's settings (30 Dec 2026, owner: "Find better version is not ready" for video rules), made from the
+     * rule's own blocks only: its target in R, its stop, each of its checks (on / off and its own choices), and the entry
+     * on a smaller timeframe. A block the rule does not use is never tried; the start's kind is never swapped. Values
+     * from config/strategy_search.json › chart; a value the rule checker refuses is left out.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function chart(array $ir): array
+    {
+        $c = self::config()['chart'];
+        $num = fn ($v) => rtrim(rtrim(number_format((float) $v, 2, '.', ''), '0'), '.');
+        $raw = [];
+        $tg = $ir['target']['params'] ?? [];
+        if (($tg['kind'] ?? null) === 'r') {
+            $now = $num($tg['r']).' R';
+            $raw[] = ['id' => 'target_r', 'name' => 'Target', 'long' => 'Target in R', 'group' => 'settings', 'now' => $now,
+                'values' => array_map(fn ($r) => ['label' => $num($r).' R', 'ops' => [['at' => ['target', 'params', 'r'], 'set' => (float) $r]]], $c['target_r'])];
+        }
+        $st = $ir['stop']['params'] ?? [];
+        $stopWords = ['signal_candle' => 'the signal candle', 'swing' => 'the last swing', 'atr' => $num($c['atr_mult']).' ATR'];
+        if (isset($stopWords[$st['at'] ?? ''])) {
+            $raw[] = ['id' => 'stop_at', 'name' => 'Stop', 'long' => 'Stop at', 'group' => 'settings', 'now' => $stopWords[$st['at']],
+                'values' => array_map(fn ($a) => ['label' => $stopWords[$a], 'ops' => [['at' => ['stop', 'params'], 'set' => ['at' => $a, 'offset_pts' => 0] + ($a === 'atr' ? ['atr_mult' => (float) ($st['atr_mult'] ?? $c['atr_mult'])] : [])]]], $c['stops'])];
+        }
+        foreach ($ir['ways'] ?? [] as $w => $box) {
+            $alone = count($box['all'] ?? []) === 1;
+            foreach ($box['all'] ?? [] as $b) {
+                $name = $this->blockLabel($b['block']);
+                $off = $alone ? ['at' => ['ways'], 'set' => array_values(array_filter($ir['ways'], fn ($x, $i) => $i !== $w, ARRAY_FILTER_USE_BOTH))]
+                    : ['at' => ['ways', $w, 'all'], 'by' => 'block', 'id' => $b['block'], 'set' => null];
+                $with = fn (array $p) => ['at' => ['ways', $w, 'all'], 'by' => 'block', 'id' => $b['block'], 'set' => ['block' => $b['block'], 'params' => array_replace($b['params'] ?? [], $p)]];
+                $vals = [['label' => 'as in the rule', 'ops' => []], ['label' => 'off', 'ops' => [$off]]];
+                if ($b['block'] === 'bias_side') {
+                    foreach ($c['bias'] as $p) {
+                        $vals[] = ['label' => ($p['mode'] === 'with' ? 'with' : 'not against').', '.($p['frames'] === 'usual' ? 'usual four' : 'above the chart'), 'ops' => [$with($p)]];
+                    }
+                } elseif ($b['block'] === 'candle_side') {
+                    foreach ($c['candle_whats'] as $x) {
+                        $vals[] = ['label' => ['turn' => 'rejection or engulfing', 'engulfing' => 'engulfing', 'rejection' => 'rejection'][$x], 'ops' => [$with(['what' => $x])]];
+                    }
+                } elseif ($b['block'] === 'range_size') {
+                    foreach ($c['range_max'] as $x) {
+                        $vals[] = ['label' => 'at most '.$num($x).' ATR', 'ops' => [$with(['max_atr' => (float) $x])]];
+                    }
+                }
+                $raw[] = ['id' => 'check_'.$w.'_'.$b['block'], 'name' => $name, 'long' => $name.' (check)', 'group' => 'trade', 'now' => 'as in the rule', 'values' => $vals];
+            }
+        }
+        $sig = ['1m' => 1, '3m' => 3, '5m' => 5, '15m' => 15, '30m' => 30, '1h' => 60, '4h' => 240, '1d' => 1440][$ir['tf'] ?? ''] ?? 0;
+        $smaller = array_values(array_filter($c['entry_tfs'], fn ($t) => (['1m' => 1, '3m' => 3, '5m' => 5, '15m' => 15][$t] ?? 0) < $sig));
+        if ($smaller !== [] && ($ir['entry']['block'] ?? null) === 'order') {
+            $en = $ir['entry']['params'] ?? [];
+            $plain = array_diff_key($en, array_flip(['wait_tf', 'confirm', 'within_min']));
+            $nowE = ($en['wait_tf'] ?? 'none') === 'none' ? 'on the signal candle' : strtoupper($en['wait_tf']).', '.(($en['confirm'] ?? 'close_with') === 'turn' ? 'rejection or engulfing' : 'a candle the trade\'s way');
+            $vals = [['label' => 'on the signal candle', 'ops' => [['at' => ['entry', 'params'], 'set' => $plain]]]];
+            foreach (array_slice($smaller, 0, 2) as $t) {
+                foreach ($c['confirms'] as $cf) {
+                    $vals[] = ['label' => strtoupper($t).', '.($cf === 'turn' ? 'rejection or engulfing' : 'a candle the trade\'s way'),
+                        'ops' => [['at' => ['entry', 'params'], 'set' => $plain + ['wait_tf' => $t, 'confirm' => $cf, 'within_min' => (int) $c['within_min']]]]];
+                }
+            }
+            $raw[] = ['id' => 'entry_tf', 'name' => 'Entry', 'long' => 'Entry on a smaller timeframe', 'group' => 'trade', 'now' => $nowE, 'values' => $vals];
+        }
+        $out = [];
+        foreach ($raw as $s) {
+            $values = array_values(array_filter($s['values'], fn ($v) => $v['label'] === $s['now'] || $this->validator->validate(self::apply($ir, $v['ops'])) === []));
+            if (count($values) > 1) {
+                $at = array_search($s['now'], array_column($values, 'label'), true);
+                $out[] = $s + ['at' => $at === false ? null : $at, 'values' => $values];
+                $out[count($out) - 1]['values'] = $values;
+            }
+        }
+
+        return $out;
+    }
+
+    private function blockLabel(string $block): string
+    {
+        return (string) (app(Vocabulary::class)->block($block)['label'] ?? str_replace('_', ' ', $block));
     }
 
     /** The rule with these edits made. */
