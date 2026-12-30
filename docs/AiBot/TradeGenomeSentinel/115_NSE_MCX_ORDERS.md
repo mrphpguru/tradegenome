@@ -24,6 +24,9 @@ Owner, 27 Dec 2026: "We will do end to end for nsc and mcx we will do kotack api
 
 **Natural gas version 5 does not fit ₹2,500 on MCX:** 2 lots a leg plan to lose up to ₹8,410 (the stops at the exchange at 100%), 1 lot about half. It stays on paper unless he sets higher MCX limits; more than one lot also needs the freeze quantity.
 
+**The Kotak sidecar still runs its code from before `a5306ea6`** (no "IPv4 only"; Fyers has it since 29 Dec). Harmless while Kotak orders are off. It must be restarted, on the
+owner's yes, before any Kotak order: about 08:40 on a trading morning, before the 08:45 login; then check the session, a NIFTY and a crude quote.
+
 Smaller: the rest of §8, and MCX futures are not yet closed ahead of their delivery-margin days (TODO 28 Dec).
 Never send an order to try something out: each one needs the owner's yes to that exact order. His yes for Kotak and for Fyers are both used up.
 

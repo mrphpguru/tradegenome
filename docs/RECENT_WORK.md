@@ -14,8 +14,8 @@ the docs named below. Correct this page when something below changes, especially
   version for held trades (`3c16623b`, `60aa1949`).
 - **Order (builder thread's advice, 29 Dec):** the waiting work goes live, or is held back on purpose, BEFORE the chart work of doc
   116 starts: both touch the chart's files, and a fault would have two possible causes.
-- **The sidecars still run their code from before `a5306ea6`** (it adds "IPv4 only" to both). Fyers restarts on 28 Dec evening
-  (after the owner's "saved"), Kotak on Wed 30 Dec ~08:40 before the 08:45 login; after each, check the session and a quote.
+- **The Kotak sidecar still runs its code from before `a5306ea6`** ("IPv4 only" is missing there; Fyers has it since 29 Dec 08:39). It needs a restart on the
+  owner's yes before any Kotak order, about 08:40 before the 08:45 login; then check the session and a quote (doc 115 §0).
 - For NSE/MCX orders read **doc 115 §0** (take-over page: state, on, off, missing).
 
 ## 2 · Strategies built in these days (builder, `/admin/system/strategy-builder`)
