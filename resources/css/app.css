@@ -168,7 +168,7 @@ button:disabled,
 .tg-bpick:focus-visible { outline: 2px solid var(--tg-accent); outline-offset: 2px; }
 /* The builder's Story page played by hand (mockup 131, owner 27 Dec 2026): what happens now, the candles with every leg
    and the money on one clock, and the play keys at the bottom. Laid out by its own width (resources/js/story-player.js). */
-.tg-play { container-type: inline-size; color: var(--tg-ink); }
+.tg-play { scroll-margin-top: 2.75rem; container-type: inline-size; color: var(--tg-ink); }
 main:has(.tg-play) { overflow-x: clip; } /* hidden would make it a scroll box, and the play keys could not stay at the bottom of the screen */
 .tg-play .n { font-variant-numeric: tabular-nums; white-space: nowrap; } .tg-play .up { color: var(--tg-up); } .tg-play .dn { color: var(--tg-dn); }
 /* the whole screen is the trade's (owner 30 Dec 2026: "header is taking too much space, chart we need full page as we have sentinel"):
