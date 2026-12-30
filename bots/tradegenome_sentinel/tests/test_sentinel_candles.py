@@ -47,3 +47,12 @@ def test_inside_break_waits_inside_the_big_candle_and_a_wick_out_ends_it():
     assert candles.candle_events([big, inner, (2, 7, 8, 3, 3.5)], "inside_break")[0]["side"] == -1
     assert candles.candle_events([big, (1, 5, 13, 5, 12.5)], "inside_break") == []  # nothing inside first
     assert candles.candle_events([big, inner, (2, 7, 12.5, 6, 11), (3, 11, 13, 10, 12.4)], "inside_break") == []  # wick out, closed back
+
+
+def test_a_bald_candle_closes_at_its_far_end():
+    """Owner's video 2 (30 Dec 2026): "the first 15 minute candle must be bald: green, high = close; red, low = close, 1-2 points"."""
+    from bots.tradegenome_sentinel.marks import candles
+    assert candles.shape("bald", (100, 140, 95, 139), None, 1)  # 1 point of wick on a 45-point candle
+    assert not candles.shape("bald", (100, 140, 95, 135), None, 1)  # 5 points: a wick
+    assert not candles.shape("bald", (100, 140, 95, 139), None, -1)  # green: never a bald sell
+    assert candles.shape("bald", (140, 141, 100, 100.5), None, -1) and not candles.shape("bald", (100, 100, 100, 100), None, 1)

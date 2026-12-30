@@ -29,6 +29,25 @@ class RuleBlocksTest extends TestCase
         $this->assertSame([], $this->errors(self::londonPullback()));
     }
 
+    public function test_a_stop_may_take_the_nearer_level(): void
+    {
+        // owner's video 2 (30 Dec 2026): a big breakout candle's stop at the range edge; the first candle must be bald
+        $ir = self::londonPullback();
+        $id = $ir['setup'][0]['id'];
+        $ir['stop'] = ['block' => 'stop', 'params' => ['at' => 'signal_candle', 'offset_pts' => 0, 'nearer' => $id.'.low', 'nearer_atr' => 1.5]];
+        $this->assertSame([], $this->errors($ir));
+        $ir['stop']['params']['nearer_atr'] = 11;
+        $this->assertNotSame([], $this->errors($ir));
+        $ir['stop']['params']['nearer_atr'] = 1.5;
+        // and enter again after a stop, the same way: max_trades_per_day 2, max_wins 1, same_side
+        $ir['max_trades_per_day'] = 2;
+        $ir['day_limits'] = ['max_wins' => 1, 'same_side' => true];
+        $this->assertSame([], $this->errors($ir));
+        $this->assertStringContainsString('a later trade that day only the way the first one went', (new \App\Domain\StrategyCompiler\Blocks\IrRenderer(new Vocabulary))->dayLimits($ir['day_limits']));
+        $ir['day_limits']['same_side'] = 'yes';
+        $this->assertContains('day_limits.same_side: is true or left out', $this->errors($ir));
+    }
+
     public function test_other_known_strategies_fit_the_blocks(): void
     {
         $box = [
@@ -90,7 +109,7 @@ class RuleBlocksTest extends TestCase
         $errors = $this->errors($ir);
 
         $this->assertContains('setup[0]: the first step needs a window (from, to)', $errors);
-        $this->assertContains('setup[0].params.patterns: must be a list of different choices from doji, hammer, strong, engulfing, pin, close_with_direction', $errors);
+        $this->assertContains('setup[0].params.patterns: must be a list of different choices from doji, hammer, strong, engulfing, pin, close_with_direction, bald', $errors);
 
         $ir['setup'][0]['window'] = ['from' => '00:00', 'to' => '23:59'];
         $ir['setup'][0]['params']['patterns'] = ['doji', 'hammer'];

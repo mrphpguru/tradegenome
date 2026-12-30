@@ -542,6 +542,15 @@ range check off + 1.5R, had too few trades).
 Live check 30 Dec 13:05: the page first learned only from the chart rule's first trade day and chose only target and stop;
 `SearchDesk::days` now gives a chart rule every weekday from its test's start (a day without a trade is a day with a price),
 and every chart setting is in the `settings` group, so it is tried by default (you can still switch any off before Start).
+Missing pieces from video 2 (opening range break with a bald first candle), built 30 Dec 2026 in the libraries for every rule
+(owner 14:31 IST "So what next list down and do"): **bald candle** (`marks/candles.py` shape and event "bald": closes the trade's
+way at its very high or low, the wick past the close at most `BALD` = 5 % of the candle; the candle step, the candle shape
+start, the last-candle check and the EMA start's shapes all offer it); **stop at the nearer level** (stop `nearer` =
+'<id>.<output>', optional `nearer_atr`: the stop is the nearer of its own place and that level when the level is on the stop's
+side, so a big breakout candle's stop goes to the range edge; `ir_eval.trade`); **enter again after a stop, the same way**
+(`day_limits.same_side`: a later trade that day only the way the first went; with `max_trades_per_day` 2 and `max_wins` 1 it is
+"if stopped out, re-enter in the original direction"; builder checkbox shows when more than one trade a day is allowed). The
+AI read prompt (`publiclab/draft.py`) names all three. Saved rules trade the same (engine check on every export).
 
 ## 8 · Measures
 

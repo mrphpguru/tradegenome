@@ -14,7 +14,7 @@ from bots.tradegenome_sentinel.tests.test_sentinel_ir_only_if import REPO
 from bots.tradegenome_sentinel.tests.test_sentinel_ir_trend_line import MIN, RULE_DAYS, gold, trades  # noqa: F401  the same candles
 from bots.tradegenome_sentinel.tests.test_sentinel_ir_trend_line import rule as line_rule
 
-SHAPES = ["engulfing", "rejection", "strong", "inside_break"]
+SHAPES = ["engulfing", "rejection", "strong", "inside_break", "bald"]
 WHERE = ["anywhere", "level", "swing"]
 
 
@@ -112,7 +112,7 @@ def test_the_story_names_the_shape_and_its_place(gold, library, what, where):  #
     for x in trades(gold, ir)[:3]:
         e, st = library[1][what][(x["conf_ms"], side(x))], ir_eval.story(ir, gold, x["conf_ms"])
         told = next(s for s in st["steps"] if s["step"] == "Candle shape")
-        assert {"engulfing": "covers the body before it", "rejection": "times its body", "strong": "% of the candle", "inside_break": "of the big candle"}[what] in told["text"]
+        assert {"engulfing": "covers the body before it", "rejection": "times its body", "strong": "% of the candle", "inside_break": "of the big candle", "bald": "no wick past the close"}[what] in told["text"]
         assert told["at"] == st["candles"][0]["ms"] == x["conf_ms"] - 15 * MIN and st["candles"][0]["label"].startswith("Buy: " if side(x) == 1 else "Sell: ")
         assert [s["step"] for s in st["steps"]].count("Big candle") == (what == "inside_break")
         solid = [ln for ln in st["lines"] if not ln["dash"] and not ln["label"].startswith("Big candle")]

@@ -2115,6 +2115,14 @@ def trade(D: Day) -> dict | None:
         return None
     if stop is not None:
         stop -= sg * float(st_.get("offset_pts", 0))
+        if st_.get("nearer"):  # stop-nearer-1 (owner's video 2, 30 Dec 2026): a big breakout candle's stop at the range edge
+            alt = D.ref(st_["nearer"], sg)
+            a = atr(f, t_sig, tf, D.tz, 14, D.hours) if st_.get("nearer_atr") else None
+            big = not st_.get("nearer_atr") or (a is not None and sig is not None and sig[1] - sig[2] >= float(st_["nearer_atr"]) * a)
+            if alt is not None and big:
+                alt -= sg * float(st_.get("offset_pts", 0))
+                if 0 < (px - alt) * sg < (px - stop) * sg:
+                    stop = alt
         if st_.get("min_atr"):  # the smallest stop (owner's list 24 Dec 2026): a line can be a tick away right after its break
             a = atr(f, t_sig, tf, D.tz, 14, D.hours)
             if a is None:
@@ -2341,6 +2349,9 @@ def run_day(f: dict, d: date, ir: dict, live_last: int | None = None, day_cache:
             break
         if after is not None and D.t is not None and D.t <= after:
             break
+        if lim.get("same_side") and out and D.dir != (1 if out[0]["side"] == "long" else -1):  # re-entry-1 (owner's video 2,
+            after = D.t  # 30 Dec 2026: "if stopped out, re-enter … in the original direction"): the other way waits
+            continue
         _count("passed")
         D.expired = None
         x = trade(D)
@@ -2826,7 +2837,7 @@ def _ind_words(D: Day, b: dict, at: int) -> str | None:
         r = _at(D, _side_events(D, tf, p["what"])[0], at, tf)
         side = _want(p["side"], D.dir)
         return None if not r else f"the last {_tf_words(tf)} candle is " + {"engulfing": "an engulfing candle", "rejection": "a rejection candle", "strong": "a strong candle",
-                                                                        "inside_break": "a close past the big candle", "turn": "a rejection or engulfing candle"}[p["what"]] + f" {'up' if side == 1 else 'down'}, close {_n(r[1][3])}"
+                                                                        "inside_break": "a close past the big candle", "turn": "a rejection or engulfing candle", "bald": "a bald candle"}[p["what"]] + f" {'up' if side == 1 else 'down'}, close {_n(r[1][3])}"
     if blk in LIB_CHECKS:
         r = _at(D, _lib_day(D, blk, p, tf), at, tf)
         if not r or r[2] is None:
@@ -3001,6 +3012,8 @@ def _candle_story(out: dict, D: Day, done: list, until: int, px) -> None:
             said, word = f"its tail {'down' if buy else 'up'} is {tail / body:.1f} times its body", f"long tail {'down' if buy else 'up'}"
         elif what == "strong":
             said, word = f"its body is {100 * body / (h - lo):.0f}% of the candle and at least 1.5 times the body before it", f"strong {colour} candle"
+        elif what == "bald":
+            said, word = f"it closed at {px(c)}, its {'high' if buy else 'low'} {px(h if buy else lo)}: no wick past the close", f"bald {colour} candle"
         else:
             inside = e["i"] - e["first"] - 1
             said, word = f"closed {'above the high' if buy else 'below the low'} of the big candle, {px(c0[1] if buy else c0[2])}", "closed past the big candle"

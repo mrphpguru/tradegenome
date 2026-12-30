@@ -381,6 +381,7 @@ class RulePicture
         $shape = match ($pattern) {
             'pin', 'hammer' => ['o' => $y - 4 * $u, 'c' => $y - 10 * $u, 'h' => $y - 14 * $u, 'l' => $y + 26 * $u],
             'doji' => ['o' => $y - 2 * $u, 'c' => $y - 4 * $u, 'h' => $y - 16 * $u, 'l' => $y + 14 * $u],
+            'bald' => ['o' => $y + 6 * $u, 'c' => $y - 24 * $u, 'h' => $y - 24 * $u, 'l' => $y + 10 * $u],
             default => ['o' => $y + 6 * $u, 'c' => $y - 24 * $u, 'h' => $y - 28 * $u, 'l' => $y + 10 * $u],
         };
         if ($pattern === 'engulfing') {
@@ -391,7 +392,7 @@ class RulePicture
         $this->x = $x + 8;
         $this->y = $shape['c'];
         $this->num($n, $x + 18, $shape['l'] + 8 * $u);
-        $this->shapes[] = ['t' => 'text', 'x' => $x + 30, 'y' => $shape['l'] + 12 * $u, 's' => ['pin' => 'pin bar', 'hammer' => 'hammer', 'doji' => 'doji', 'engulfing' => 'engulfing candle', 'strong' => 'strong candle', 'inside' => 'inside candle'][$pattern] ?? 'candle closes the trade\'s way', 'tone' => 'ink'];
+        $this->shapes[] = ['t' => 'text', 'x' => $x + 30, 'y' => $shape['l'] + 12 * $u, 's' => ['pin' => 'pin bar', 'hammer' => 'hammer', 'doji' => 'doji', 'engulfing' => 'engulfing candle', 'strong' => 'strong candle', 'inside' => 'inside candle', 'bald' => 'bald candle'][$pattern] ?? 'candle closes the trade\'s way', 'tone' => 'ink'];
     }
 
     // ---- the trade ----------------------------------------------------------------------------------------------------

@@ -32,7 +32,7 @@ final class StartShape
         if ($tf === null) {
             return null;
         }
-        if (in_array($kind, ['rejection', 'engulfing', 'strong', 'inside_break'], true)) {
+        if (in_array($kind, ['rejection', 'engulfing', 'strong', 'inside_break', 'bald'], true)) {
             return ['checks' => [['side' => 'any', 'check' => ['block' => 'candle_side', 'params' => ['tf' => $tf, 'what' => $kind, 'side' => 'with_direction']]]],
                 'said' => "The confirming candle is a check on the start's own candle: a {$kind} candle the trade's way."];
         }

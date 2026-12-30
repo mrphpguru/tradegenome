@@ -107,3 +107,23 @@ def test_the_story_draws_each_level_in_its_own_colour_and_the_start(gold, what):
         assert next(s for s in st["steps"] if s["step"] == "Level")["text"].count("level") <= 3
         assert st["candles"][0]["ms"] == x["conf_ms"] - 15 * MIN
         json.dumps(st)
+
+
+def test_a_stop_can_take_the_nearer_level_as_a_big_breakout_candle_does(gold):  # noqa: F811
+    """stop-nearer-1 (owner's video 2, 30 Dec 2026): "if the breakout candle is unusually large, the stop goes to the range edge
+    instead of the candle's other end": the nearer of the two, the level only when it is on the stop's side of the entry."""
+    plain = rule(stop={"block": "stop", "params": {"at": "signal_candle", "offset_pts": 0}})
+    near = rule(stop={"block": "stop", "params": {"at": "signal_candle", "offset_pts": 0, "nearer": "s.line"}})
+    a, b = {x["conf_ms"]: x for x in trades(gold, plain)}, {x["conf_ms"]: x for x in trades(gold, near)}
+    moved = 0
+    for t, x in b.items():
+        if t not in a or a[t]["entry"] != x["entry"]:
+            continue
+        sg, e = 1 if x["side"] == "long" else -1, float(x["entry"])
+        D, _, _ = ir_eval._story_day(near, gold, datetime.fromtimestamp(t / 1000, UTC).date(), t)
+        lv, old = float(D.out["s"]["line"]), float(a[t]["stop"])
+        want = lv if 0 < (e - lv) * sg < (e - old) * sg else old
+        assert float(x["stop"]) == pytest.approx(want, abs=1e-3)
+        moved += want != old
+    assert moved, "some signal candles reach past the level"
+    assert ir_eval.coverage(near) == []

@@ -112,8 +112,10 @@ BOS, change of character / CHoCH), the start is ONE "structure" step: "what" = "
 "continue_back" or "turn_back" (price then comes back to the broken high or low); a stop at that high or low is "at": "line".
 Use "structure_shift" only inside a named window after another step. When the video starts from a candle shape (engulfing; pin bar,
 hammer or long tail = "rejection"; a strong / momentum candle = "strong"; inside bar or mother candle, then a close past it =
-"inside_break"), the start is ONE "candle_shape" step: "what" = the shape, "where" = "anywhere", "level" (with "items", as for a
-level start) or "swing" (at the last high or low); a stop beyond the shape is "at": "swing". A shape that only confirms another
+"inside_break"; a bald / marubozu candle that closes at its very high or low, no wick past the close = "bald"; a FIRST candle that must be
+bald, then a break of it = a "candle" step in that candle's window with "pattern": "bald", then the break step), the start is ONE "candle_shape" step: "what" = the shape, "where" = "anywhere", "level" (with "items", as for a
+level start) or "swing" (at the last high or low); a stop beyond the shape is "at": "swing". "If the breakout candle is big, the stop goes
+to the range edge instead" = the stop's "nearer": "<range step id>.low" for a buy (".high" for a sell; "far" for either side), with "nearer_atr" when the video says how big. A shape that only confirms another
 start (for example "at the level wait for a rejection candle or an engulfing candle") is the check "candle_side" in "ways" on
 the start's timeframe, "side": "with_direction", "what" = the shape, or "turn" when the video takes a rejection OR an engulfing
 candle; such a confirming candle is part of the rule, never left out. A confirming candle "with volume" (a volume spike, high volume) adds the check
@@ -144,7 +146,7 @@ item: a session "session:<id>", or "range:HH:MM-HH:MM" when the video's times ar
 skip / avoid / only trade if" sentence goes where the builder holds it, never in not_fitting when a piece exists: a day
 brake (at most N trades, stop after N losses, N losses in a row = "max_consecutive_losses", "after N losses use the
 5-minute chart" = "after_losses" {{"count": N, "tf": "5m"}}, stop after N wins = "max_wins": "once the target is hit, no more trades
-today" is max_wins 1, a daily loss limit in R or in "times the risk" = "max_loss_r", which weekdays) in "max_trades_per_day", "day_limits" or "days"; a market
+today" is max_wins 1, "if stopped out, re-enter the same way" is max_trades_per_day 2 + max_wins 1 + "same_side": true, a daily loss limit in R or in "times the risk" = "max_loss_r", which weekdays) in "max_trades_per_day", "day_limits" or "days"; a market
 condition in "ways" as a check: the higher-timeframe bias / "trade with the overall trend" = "bias_side" (Sentinel's own
 bias, side "with_direction"; "mode": "with" for "only in the trend's direction", "not_against" for "don't trade against the
 trend / don't fight the higher timeframe" and when unclear; "frames" = the timeframe the video names: "1d" Daily, "4h",

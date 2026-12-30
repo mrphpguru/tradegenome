@@ -1864,6 +1864,9 @@ class StrategyBuilder extends Component
                 $day[$k] = is_numeric($v) ? (int) $v : $v;
             }
         }
+        if (($ir['day_limits']['same_side'] ?? false) === true) {
+            $day['same_side'] = true;
+        }
         $v = $ir['day_limits']['max_loss_r'] ?? null;
         if ($v !== null && $v !== '') {
             $day['max_loss_r'] = is_numeric($v) ? ((float) $v == (int) $v ? (int) $v : (float) $v) : $v;

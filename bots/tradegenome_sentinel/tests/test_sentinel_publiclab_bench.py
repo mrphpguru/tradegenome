@@ -1190,3 +1190,16 @@ def test_a_running_test_tells_the_page_only_what_it_has_done(tmp_path, eng):
     during = []
     testruns.child({"id": 4, "ir_file": str(tmp_path / "gone.json"), "market": "xau"}, lambda *a: during.append((tmp_path / "progress-4.json").exists()) or [{}], folder=tmp_path)
     assert during == [True] and not (tmp_path / "progress-4.json").exists()
+
+
+def test_a_later_trade_can_be_held_to_the_first_trades_way():
+    """re-entry-1 (owner's video 2, 30 Dec 2026: "if stopped out, re-enter … in the original direction"): same_side keeps every
+    later trade of the day on the first one's side; the other way waits for a start that fits."""
+    from bots.tradegenome_sentinel.strategies import ir_eval
+    mins, t0 = _random_minutes(days=10, seed=11)
+    base = ir_eval.past_ir(_pair_ir(), mins, since_ms=t0)["setups"]
+    days = lambda xs: {x["entry_ms"] // DAY: [y["side"] for y in xs if y["entry_ms"] // DAY == x["entry_ms"] // DAY] for x in xs}  # noqa: E731
+    assert any(len(set(v)) > 1 for v in days(base).values())  # the data has days with buys and sells
+    same = ir_eval.past_ir(_pair_ir(day_limits={"same_side": True}), mins, since_ms=t0)["setups"]
+    assert same and all(len(set(v)) == 1 for v in days(same).values())
+    assert {d: v[0] for d, v in days(same).items()} == {d: v[0] for d, v in days(base).items()}  # each day's first trade unchanged

@@ -5,8 +5,9 @@ change here changes saved rules: raise the engine version and run strategies/eng
 the four shapes of the Candle start and the "Last candle" check over a list of candles."""
 from __future__ import annotations
 
-SHAPES = ("doji", "hammer", "strong", "close_with_direction", "engulfing", "pin", "inside")
-EVENTS = {"engulfing": "engulfing", "rejection": "hammer", "strong": "strong"}  # event name -> its shape; plus "inside_break"
+SHAPES = ("doji", "hammer", "strong", "close_with_direction", "engulfing", "pin", "inside", "bald")
+BALD = 0.05  # a bald candle's wick past its close: at most this part of the candle (a 40-point NIFTY candle: 2 points)
+EVENTS = {"engulfing": "engulfing", "rejection": "hammer", "strong": "strong", "bald": "bald"}  # event name -> its shape; plus "inside_break"
 
 
 def shape(kind: str, c, prev, side: int) -> bool:
@@ -23,6 +24,8 @@ def shape(kind: str, c, prev, side: int) -> bool:
         return prev is not None and body >= 0.6 * (h - lo) and body >= 1.5 * abs(prev[3] - prev[0])
     if kind == "close_with_direction":
         return True
+    if kind == "bald":  # owner's video 2 (30 Dec 2026): closes at its high for a buy, at its low for a sell, no wick past it
+        return h > lo and (h - cl if side == 1 else cl - lo) <= BALD * (h - lo)
     if kind == "engulfing":
         return prev is not None and (prev[3] - prev[0]) * side < 0 and max(o, cl) >= max(prev[0], prev[3]) and \
             min(o, cl) <= min(prev[0], prev[3])

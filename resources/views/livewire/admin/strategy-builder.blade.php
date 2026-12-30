@@ -135,6 +135,11 @@
                 <label for="f-dl-row" class="{{ $lbl }}">…or after, losses in a row</label>
                 <input id="f-dl-row" type="number" min="1" max="20" placeholder="—" wire:model.live.blur="ir.day_limits.max_consecutive_losses" class="{{ $input }} w-24 font-mono tabular-nums">
             </div>
+            @if ((int) ($ir['max_trades_per_day'] ?? 1) > 1)
+            <label for="f-dl-same" class="flex items-center gap-2 self-end text-sm">
+                <input id="f-dl-same" type="checkbox" wire:model.live="ir.day_limits.same_side"> Later trades only the first trade's way
+            </label>
+            @endif
             <div class="flex flex-col gap-1">
                 <span class="{{ $lbl }}" id="dl-sw">After N losses, switch the chart to</span>
                 <div class="flex gap-1.5" role="group" aria-labelledby="dl-sw">

@@ -340,7 +340,8 @@
             "strong",
             "engulfing",
             "pin",
-            "close_with_direction"
+            "close_with_direction",
+            "bald"
           ],
           "min_items": 1,
           "words": {
@@ -349,7 +350,8 @@
             "strong": "a strong candle (closing in the trade direction, body at least 60% of the candle and 1.5 times the one before)",
             "engulfing": "an engulfing candle",
             "pin": "a pin bar",
-            "close_with_direction": "a candle closing in the trade direction"
+            "close_with_direction": "a candle closing in the trade direction",
+            "bald": "a bald candle (closes the trade's way at its very high for a buy, its very low for a sell: no wick past the close)"
           },
           "note": "optional: the EMA's candle must also be one of these candle shapes (any one counts)"
         },
@@ -532,7 +534,8 @@
             "inside",
             "doji",
             "hammer",
-            "strong"
+            "strong",
+            "bald"
           ],
           "default": "close_with_direction",
           "words": {
@@ -542,7 +545,8 @@
             "inside": "an inside candle",
             "doji": "a doji (a small body under 30% of the candle, any colour)",
             "hammer": "a hammer (a tail against the trade at least twice the body, any colour)",
-            "strong": "a strong candle (closing in the trade direction, body at least 60% of the candle and 1.5 times the one before)"
+            "strong": "a strong candle (closing in the trade direction, body at least 60% of the candle and 1.5 times the one before)",
+            "bald": "a bald candle (closes the trade's way at its very high for a buy, its very low for a sell: no wick past the close)"
           }
         },
         "tfs": {
@@ -772,7 +776,7 @@
      "role": "stop",
      "label": "Stop",
      "needs_window": false,
-     "words": "Stop: {at}{offset_pts? {offset_pts} pts beyond}{min_atr?, at least {min_atr} ATR from entry}",
+     "words": "Stop: {at}{offset_pts? {offset_pts} pts beyond}{min_atr?, at least {min_atr} ATR from entry}{nearer?, or {nearer} when nearer}{nearer_atr? (a signal candle at least {nearer_atr} ATR tall)}",
      "params": {
       "at": {
        "type": "enum",
@@ -833,6 +837,20 @@
        "type": "timeframe",
        "required": false,
        "note": "mtf-exit-1: the ATR of this timeframe for at = atr (default the rule's)"
+      },
+      "nearer": {
+       "type": "ref",
+       "needs": [],
+       "required": false,
+       "note": "stop-nearer-1 (owner's video 2, 30 Dec 2026: a big breakout candle's stop goes to the range edge): '<id>.<output>', a level; the stop is the nearer of the one above and this level, when the level is on the stop's side of the entry"
+      },
+      "nearer_atr": {
+       "type": "number",
+       "min": 0,
+       "max": 10,
+       "unit": "ATR",
+       "required": false,
+       "note": "with nearer: only when the signal candle is at least this many ATR tall (a big candle). Left out = always the nearer"
       }
      },
      "outputs": []
@@ -1964,7 +1982,8 @@
             "engulfing",
             "rejection",
             "strong",
-            "inside_break"
+            "inside_break",
+            "bald"
           ],
           "default": "engulfing",
           "required": true,
@@ -1972,13 +1991,15 @@
             "engulfing": "an engulfing candle",
             "rejection": "a rejection candle",
             "strong": "a strong candle",
-            "inside_break": "an inside candle, then a break"
+            "inside_break": "an inside candle, then a break",
+            "bald": "a bald candle"
           },
           "labels": {
             "engulfing": "engulfing candle",
             "rejection": "rejection candle",
             "strong": "strong candle",
-            "inside_break": "inside candle, then a break"
+            "inside_break": "inside candle, then a break",
+            "bald": "bald candle"
           },
           "plain": {
             "engulfing": {
@@ -2000,6 +2021,11 @@
               "label": "inside candle, then a break",
               "sentence": "a {tf} candle closes past the high of a big candle that held the ones after it, to buy; or past its low, to sell{at}",
               "means": "one or more candles stay inside the big one before them, then a candle closes past the big one"
+            },
+            "bald": {
+              "label": "bald candle",
+              "sentence": "a {tf} bald candle closes{at}: at its very high to buy, at its very low to sell",
+              "means": "no wick past the close (at most 5% of the candle)"
             }
           }
         },
@@ -2918,6 +2944,7 @@
             "rejection",
             "strong",
             "inside_break",
+            "bald",
              "turn"
           ],
           "default": "engulfing",
@@ -2927,14 +2954,16 @@
             "rejection": "a rejection candle",
             "strong": "a strong candle",
             "inside_break": "a close past a big candle that held the ones after it",
-             "turn": "a rejection or engulfing candle"
+             "turn": "a rejection or engulfing candle",
+            "bald": "a bald candle (no wick past its close)"
           },
           "labels": {
             "engulfing": "an engulfing candle",
             "rejection": "a rejection candle",
             "strong": "a strong candle",
             "inside_break": "an inside candle's break",
-             "turn": "a rejection or engulfing candle"
+             "turn": "a rejection or engulfing candle",
+            "bald": "a bald candle"
           }
         },
         "side": {
