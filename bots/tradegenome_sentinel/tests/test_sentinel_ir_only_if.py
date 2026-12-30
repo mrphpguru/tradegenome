@@ -304,7 +304,7 @@ def test_a_story_opens_on_its_own_timeframe_in_the_builders_words_and_the_market
     st = ir_eval.story(ir, f, got[0]["conf_ms"], kind="builder", words={"s": "Start the trade when Supertrend flips"})
     assert st["tf"] == "1H" and st["tf_ms"] == 3_600_000 and {s["tf"] for s in st["steps"]} == {"1H"}
     one = st["steps"][0]["text"]
-    assert one.startswith("Start the trade when Supertrend flips") and "London" not in one and "IST" not in one and "00:00" not in one
+    assert st["steps"][0]["rule"] == "Start the trade when Supertrend flips" and one.startswith("Supertrend ") and "London" not in one and "IST" not in one and "00:00" not in one
     from bots.tradegenome_sentinel import markets
     dp = markets.get("nifty").dp
     order = next(s["text"] for s in st["steps"] if s["step"] == "Order placed")

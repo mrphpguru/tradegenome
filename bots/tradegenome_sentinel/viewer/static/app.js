@@ -3259,8 +3259,11 @@ function fitMark() {
     const r = orig(), m = S.al.mark;
     const ps = m && !m.pending ? [...(m.levels || []), ...((m.story && m.story.lines) || []).map((l) => l.price)].map(Number).filter(Number.isFinite) : [];
     if (typeof Story !== "undefined" && Story.on()) ps.push(...Story.prices());  // the Story view: its entry, SL and target stay on screen
-    if (!ps.length || !r || !r.priceRange) return r;
-    return { ...r, priceRange: { minValue: Math.min(r.priceRange.minValue, ...ps), maxValue: Math.max(r.priceRange.maxValue, ...ps) } };
+    if (!r || !r.priceRange) return r;
+    const above = typeof Story !== "undefined" && Story.headroom ? Story.headroom() : 0;  // the story's own lines at the top stand clear of the candles
+    if (!ps.length && !above) return r;
+    return { ...r, margins: { above: ((r.margins || {}).above || 0) + above, below: (r.margins || {}).below || 0 },
+      priceRange: { minValue: Math.min(r.priceRange.minValue, ...ps), maxValue: Math.max(r.priceRange.maxValue, ...ps) } };
   } });
 }
 

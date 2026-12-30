@@ -14,6 +14,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 IST_MS = 19_800_000
+AFTER_MS = 24 * 3_600_000  # how long after a stop the price is followed
 NEWS_BEFORE_MS = 60 * 60_000  # a release this close before the entry still moves the trade
 MIN_BT_TRADES, MIN_PAPER_TRADES = 20, 5  # a record group smaller than this is not quoted
 TREND_WORD = {"with": "with the trade", "against": "against the trade", "sideways": "sideways"}
@@ -86,6 +87,33 @@ def path_line(p: dict, m1: dict) -> str | None:
     return f"It went +{best_r:.2f}R your way and {worst_r:.2f}R against before it closed near the entry after {took}."
 
 
+def after_line(p: dict, m1: dict, target: float | None, last_ms: int) -> str | None:
+    """What price did after a stop (owner 30 Dec 2026: "why each trade fails" and what could have been done): whether it
+    reached the target later, and how far past the SL it went before that. Facts only, from the 1M minutes read."""
+    if p["kind"] != "sl" or target is None:
+        return None
+    dp = min(3, max(2, *(len(repr(v).partition(".")[2]) for v in (p["entry"], p["stop"]))))  # natural gas has 3 decimals
+    end, over, seen = min(p["t1"] + AFTER_MS, last_ms), 0.0, None
+    out = p["t1"] // 60_000 * 60_000  # the minute the SL was hit
+    for ms in range(out, end + 60_000, 60_000):
+        b = m1.get(ms)
+        if b is None:
+            continue
+        over = max(over, (p["stop"] - b["l"]) * p["side"] if p["side"] > 0 else b["h"] - p["stop"])
+        if ms == out:
+            continue
+        seen = ms
+        if (b["h"] >= target) if p["side"] > 0 else (b["l"] <= target):
+            days = (ms + IST_MS) // 86_400_000 - (p["t1"] + IST_MS) // 86_400_000
+            when = hm(ms) + (" the next day" if days == 1 else f" {days} days later" if days else "")
+            return (f"After the SL the price reached the TP {target:.{dp}f} at {when}. It first went {over:.{dp}f} points past the SL: "
+                    f"a stop wider than {p['risk'] + over:.{dp}f} points would have held, this one was {p['risk']:.{dp}f}.")
+    if seen is None:
+        return None
+    hours = max(1, round((seen - p["t1"]) / 3_600_000))
+    return f"In the {hours} hour{'' if hours == 1 else 's'} after the SL the price never reached the TP {target:.{dp}f}: a wider stop would not have won this trade."
+
+
 def news_line(p: dict, events: list[tuple[int, str]], names: dict) -> str | None:
     """A scheduled release inside the trade, or in the hour before the entry."""
     hits = [(t, typ) for t, typ in events if p["t0"] - NEWS_BEFORE_MS <= t <= p["t1"]]
@@ -129,13 +157,13 @@ def record_line(p: dict, c: dict | None, by_condition: dict | None) -> str | Non
 
 
 def why_end(story: dict, m1: dict | None = None, events: list | None = None, names: dict | None = None,
-            setup: dict | None = None, by_condition: dict | None = None) -> dict | None:
+            setup: dict | None = None, by_condition: dict | None = None, after: str | None = None) -> dict | None:
     """{"title", "lines"} for an ended story with an entry, else None."""
     p = parts(story)
     if p is None:
         return None
     c = (setup or {}).get("c")
-    lines = [x for x in (path_line(p, m1 or {}), news_line(p, events or [], names or {}), trend_line(c),
+    lines = [x for x in (path_line(p, m1 or {}), after, news_line(p, events or [], names or {}), trend_line(c),
                          record_line(p, c, by_condition)) if x]
     if not lines:
         return None

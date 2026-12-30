@@ -1,6 +1,6 @@
 {{-- The Story played by hand (mockup 131, owner 27 Dec 2026): lab-story.js draws the candles, story-player.js moves the
      clock and draws an option trade's legs and money under them. The page dispatches 'builder-preview' as before. --}}
-<div wire:ignore data-builder-chart data-story-player class="tg-play">
+<div wire:ignore data-builder-chart data-story-player data-charges="{{ $charges ?? '' }}" class="tg-play">
     <div class="tg-play-grid">
         <section id="play-now" class="tg-play-now" aria-live="polite"><p>{{ $cover }}</p></section>
         <section class="tg-play-card" aria-label="Candles, legs and money">
@@ -22,7 +22,7 @@
             <section class="legs"><h2>The steps of this trade</h2><ol id="play-steps"></ol></section>
             <details id="play-days" class="tg-play-days" hidden></details>
             <section id="play-sumw" hidden><h2>How the money added up</h2><table id="play-sum"></table></section>
-            <details id="play-more"><summary>Every stored price and what the rule saw</summary>
+            <details id="play-more"><summary><span class="of-legs">Every stored price and what the rule saw</span><span class="of-plain">What the rule saw</span></summary>
                 <aside class="panel storypanel tg-bsteps" id="storypanel" hidden aria-label="The trade in detail"></aside>
             </details>
         </div>

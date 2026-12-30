@@ -157,3 +157,10 @@ one with its numbers and never guessed (`viewer/story_why.py`, served as `why_en
    this result in the backtest (≥ 20) AND on paper (≥ 5), largest backtest average first.
 A part without data is left out; any error leaves the story without the box (the story itself always opens). Tests:
 `tests/test_sentinel_story_why.py`. Checked on real gold stories 14 Dec (trend200 SL, emabuy flat, asiafvg win).
+
+5. **After a stop** (30 Dec 2026, builder trades; `after_line`): whether price reached the TP in the next 24 hours, and how wide a stop would have held.
+
+## 8 · Nothing covers the candles (owner 30 Dec 2026)
+Owner: "The story strip is prob in all where in tradegenome and sentinel chart too." When the story is off screen, the way back is a small
+"‹ Story" / "Story ›" button in the empty corner where the price axis meets the time axis (`story.js sign()`), never on the candles. The lines at the
+chart's top left (P&L, "Now · step 3 of 5") have their own rows: `Story.headroom()` tells the price axis to keep the candles under them.

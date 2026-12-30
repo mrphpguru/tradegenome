@@ -32,26 +32,72 @@ export const player = {
         this.stop();
         const { m1 } = host, play = story.play ? minutes(story.play) : null;
         const at = (ms) => { let lo = 1, hi = m1.length; while (lo < hi) { const k = (lo + hi) >> 1; m1[k - 1].ct * 1000 >= ms ? (hi = k) : (lo = k + 1); } return lo; };
-        const steps = (play ? play.steps : (story.steps || []).filter((s) => s.n).map((s) => ({ n: s.n, ms: whole(s.at || s.ms), when: s.when, title: s.step, text: s.now || s.text, legs: [] })))
+        const steps = (play ? play.steps : (story.steps || []).filter((s) => s.n).map((s) => ({ n: s.n, ms: whole(s.ms || s.at), when: s.when, title: s.step, text: s.text || s.now, end: s.phase === 'ended', legs: [] })))
             .map((s) => ({ ...s, i: at(s.ms) }));
-        const a = steps.length ? steps[0].i : 1, z = Math.max(a, play ? at(play.to_ms || play.last_ms) : steps.length ? steps[steps.length - 1].i : m1.length);
+        const a = steps.length ? steps[0].i : 1, z = Math.max(a, play ? at(play.to_ms || play.last_ms) : m1.length); // a chart rule's trade: also the hour after it ended
         const days = new Set(m1.slice(a - 1, z).map((b) => Math.floor((b.t * 1000 + IST) / 86400000))).size > 1;
         const rows = play ? [...new Set(play.legs.map((l) => l.n))].sort((p, q) => p - q).map((n) => play.legs.filter((l) => l.n === n)) : [];
-        this.x = { story, play, host, steps, a, z, i: a, days, rows, whole: false, speed: 1 };
+        this.x = { story, play, host, steps, a, z, i: a, days, rows, whole: false, speed: 1, trade: play ? null : this.levels(story, at), charges: page.dataset.charges || '' };
         page.dataset.legs = play ? '1' : '';
         if (play) el('play-key').textContent = (play.thin ? `A long trade: the legs are shown about every ${play.gap_min} minutes, and every price was checked. ${play.index} candles are every minute. ` : play.gap_min >= 2 ? `Option prices on this day were stored about every ${play.gap_min} minutes, so the legs move in jumps. ${play.index} candles are every minute. ` : '') + (play.net == null ? `This trade is still open. ${play.last_day ? `It closes at the latest on ${play.last_day}. ` : ''}Money is before charges.` : 'Money is before charges until the trade ends.');
-        el('play-more').open = !play;
+        el('play-more').hidden = !play && ![story.charts, story.checks, story.facts].some((q) => q && q.length);
         host.chart.applyOptions({ handleScroll: { vertTouchDrag: false }, rightPriceScale: { minimumWidth: LABELS } });
         this.build();
         if (!page.dataset.on) { page.dataset.on = '1'; this.wire(page); }
-        this.go(a);
+        // a chart rule's trade that has ended opens on its end, the whole trade in sight and why it ended under it (owner 30 Dec
+        // 2026: "I am seeing each trade why it fails"); Replay plays it from its start. A legs trade opens on its first step
+        if (this.x.trade && this.x.trade.over) { this.fitTf(z); this.go(z); } else this.go(a);
+    },
+
+    // ---- a chart rule's trade (no option legs): its entry, SL, TP and end, from the story's own levels -------------------
+    levels(story, at) {
+        const lv = (...k) => (story.levels || []).find((l) => k.includes(l.kind)), en = lv('entry');
+        if (!en) return null;
+        const num = (l) => (l ? +l.price : null), dp = Math.min(5, Math.max(2, ((en.label || '').match(/\.(\d+)/) || [, ''])[1].length)), dir = story.side === 'short' ? -1 : 1;
+        const end = (story.steps || []).find((s) => s.phase === 'ended');
+        const first = (story.path || [])[0]; // a stop that moved: R is counted from the first one
+        return { entry: num(en), sl: first ? +first.price : num(lv('sl')), tp: num(lv('tp', 'target')), dir, dp, in: at(whole(en.from_ms)), over: end ? at(whole(end.ms || end.at)) : null, why: story.why_end || null };
+    },
+    need(tf) { // candles from just before the trade to the end, on a candle size
+        const { host, trade } = this.x, n = (i) => host.bars(tf, host.m1[i - 1].ct).length;
+        return n(trade.over) - n(trade.in) + 8;
+    },
+    room() { return Math.floor(this.x.host.chart.timeScale().width() / 12); }, // candles stay at least 12 px wide
+    // the smallest candle size, from the rule's own up, that shows the whole trade with big candles
+    fitTf() {
+        const { host } = this.x, tfs = [...document.querySelectorAll('#lab-tfs [data-tf]')].map((b) => b.dataset.tf);
+        const own = Math.max(0, tfs.indexOf(host.S.tf)), pick = tfs.slice(own).find((tf) => this.need(tf) <= this.room()) || tfs[tfs.length - 1];
+        this.x.own = host.S.tf;
+        this.x.auto = host.S.tf = pick;
+    },
+    ownTf() { // playing from the start is on the rule's own candles, unless he chose another size himself
+        const { x } = this;
+        if (x.auto && x.host.S.tf === x.auto) x.host.S.tf = x.own;
+        x.auto = null;
+    },
+    plain(ms, s) { // the card of a chart rule's trade: a step, the trade between two steps in points and R, or its end and why
+        const { trade: t, host, i, days, charges } = this.x, head = (n, words) => `<h2>${n ? `<span class="num">${n}</span>` : ''}<span>${clockWords(ms, days)} ${words}</span></h2>`;
+        if (t && t.over && i >= t.over) {
+            const e = this.x.steps.find((q) => q.end), w = t.why, lines = [...(w ? w.lines : []), ...(charges ? [charges] : [])];
+            return `<h2><span class="num">${e.n}</span><span>${esc(w ? w.title : 'The trade is over')}</span></h2>` + (lines.length ? `<ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : `<p>${esc(cap(e.text))}.</p>`);
+        }
+        if (!t || i < t.in || (s && s.i === i)) {
+            if (!s) return '';
+            const same = this.x.steps.filter((q) => q.i === s.i), one = this.x.pick ?? same[0]; // the start, the checks and the order stand on one candle: what started it, then its prices
+            const plan = this.x.pick == null && t && i >= t.in ? ` Entry ${t.entry.toFixed(t.dp)}${t.sl == null ? '' : `, SL ${t.sl.toFixed(t.dp)}`}${t.tp == null ? '' : `, TP ${t.tp.toFixed(t.dp)}`}.` : '';
+            return head(one.n, esc(one.title)) + `<p>${esc(cap(one.text)).replace(/\.?$/, '.')}${plan}</p>`;
+        }
+        const p = host.m1[i - 1].c, f = (v) => Math.abs(v).toFixed(t.dp), got = (p - t.entry) * t.dir, risk = t.sl == null ? 0 : Math.abs(t.entry - t.sl), tone = got > 0 ? 'up' : got < 0 ? 'dn' : '';
+        const now = risk ? `${got < 0 ? '−' : '+'}${Math.abs(got / risk).toFixed(2)}R` : `${got < 0 ? '−' : '+'}${f(got)} points`;
+        const far = [t.sl == null ? '' : `${f(p - t.sl)} to the SL`, t.tp == null ? '' : `${f(p - t.tp)} to the TP`].filter(Boolean).join(', ');
+        return head(0, `In the trade <span class="n ${tone}">${now}</span>`) + `<p>Price ${p.toFixed(t.dp)}, ${f(got)} points ${got < 0 ? 'against you' : 'your way'}.${far ? ` ${far}.` : ''}</p>`;
     },
 
     build() {
         const { play, rows, steps } = this.x, many = rows.length > 2;
         el('play-rows').innerHTML = !play ? '' : rows.map((l, j) => `<div class="tg-play-row" data-row="${l[0].n}"><div class="tg-play-ph"><h3 id="pr${j}n"></h3><span class="v" id="pr${j}v"></span><small id="pr${j}s"></small></div><canvas id="pr${j}c" class="${many ? 'sm' : ''}" aria-hidden="true"></canvas></div>`).join('')
             + '<div class="tg-play-row"><div class="tg-play-ph"><h3>Your money</h3><span class="v" id="prmv"></span><small id="prms"></small></div><canvas id="prmc" aria-hidden="true"></canvas></div>';
-        el('play-steps').innerHTML = steps.map((s, k) => `<li><button type="button" data-k="${k}"><span class="num">${s.n}</span><span class="n">${esc(s.when || clockWords(s.ms, this.x.days))}</span><b>${esc(s.title)}</b></button></li>`).join('');
+        el('play-steps').innerHTML = steps.map((s, k) => `<li><button type="button" data-k="${k}"><span class="num">${s.n}</span><span class="n">${esc(s.when || clockWords(s.ms, this.x.days))}</span><b>${esc(s.title)}</b>${play ? '' : `<span class="what">${s.text.split('; ').map((q) => `<span>${esc(cap(q))}</span>`).join('')}</span>`}</button></li>`).join('');
         if (play && play.net != null) {
             el('play-sum').innerHTML = play.legs.map((l) => { const more = play.legs.some((o) => o.n === l.n && o !== l); return `<tr><td>${esc(this.deal(l))}${more ? `, ${['first', 'second', 'third'][l.again] || `${l.again + 1}th`} time` : ''}<small>Entry ${px(l.entry)}, exit ${px(l.exit)}${this.strikeLine(l, Infinity)}</small></td><td>${col(this.booked(l, Infinity))}</td></tr>`; }).join('')
                 + `<tr><td>Charges</td><td>${col(-play.charges)}</td></tr><tr><td>Result</td><td>${col(play.net)}</td></tr>`;
@@ -86,8 +132,9 @@ export const player = {
 
     // ---- the clock: i = how many 1 minute candles have closed -----------------------------------------------------------
     now() { return this.x.host.m1[this.x.i - 1].ct * 1000; },
-    go(i, keep = false) {
+    go(i, keep = false, pick = null) { // pick: the step tapped in the list, when several stand on one candle
         const { x } = this;
+        x.pick = pick;
         x.i = Math.max(x.a, Math.min(x.z, i));
         x.host.S.asOf = x.host.m1[x.i - 1].ct;
         x.host.render();
@@ -103,7 +150,12 @@ export const player = {
             const all = host.bars(host.S.tf, host.m1[x.z - 1].ct).length, i0 = host.bars(host.S.tf, host.m1[x.a - 1].ct).length;
             ts.setVisibleLogicalRange({ from: i0 - 2, to: Math.max(all + 0.5, i0 + 8) });
         } else {
-            const big = Math.max(10, ts.width() / (ts.width() < 500 ? 18 : 22)), to = Math.max(n + 1, big - 0.5); // big candles (rule 19 Nov 2026)
+            const t = x.trade, big = Math.max(10, ts.width() / (ts.width() < 500 ? 18 : 22)), to = Math.max(n + 1, big - 0.5); // big candles (rule 19 Nov 2026)
+            if (t && t.over && x.i >= t.over && this.need(host.S.tf) <= this.room()) { // ended: the whole trade, then as much of the hour after it as fits
+                const from = host.bars(host.S.tf, host.m1[t.in - 1].ct).length - 5, room = Math.max(big, this.need(host.S.tf), Math.min(this.room(), n + 1 - from));
+                ts.setVisibleLogicalRange(from + room > n + 1 ? { from: n + 1 - room, to: n + 1 } : { from, to: from + room });
+                return;
+            }
             ts.setVisibleLogicalRange({ from: to - big, to });
         }
     },
@@ -133,7 +185,7 @@ export const player = {
     play() {
         const { x } = this, { S, m1, sec, tick } = x.host;
         if (S.timer) { this.stop(); this.paint(); return; }
-        if (x.i >= x.z) this.go(x.a);
+        if (x.i >= x.z) { this.ownTf(); this.go(x.a); }
         else this.zoom();
         let t0 = performance.now(), carry = 0;
         const run = (t) => {
@@ -195,7 +247,8 @@ export const player = {
         const { play, steps, rows } = x, S = x.host.S, ms = this.now(), k = steps.reduce((v, s, j) => (s.i <= x.i ? j : v), -1), s = steps[k], end = x.i >= x.z;
         const hit = s && x.i - s.i < (S.timer ? Math.max(1, x.host.sec(S.tf) / 60) : 1), card = el('play-now');
         let html;
-        if (s && (hit || !play)) html = `<h2><span class="num">${s.n}</span><span>${esc(s.when || clockWords(s.ms, x.days))} ${esc(s.title)}</span></h2><p>${money(s.text)}</p>${end && play && play.net != null ? `<p><b>The trade is over: ${col(play.net)} after charges.</b></p>` : ''}`;
+        if (!play) html = this.plain(ms, s);
+        else if (s && hit) html = `<h2><span class="num">${s.n}</span><span>${esc(s.when || clockWords(s.ms, x.days))} ${esc(s.title)}</span></h2><p>${money(s.text)}</p>${end && play && play.net != null ? `<p><b>The trade is over: ${col(play.net)} after charges.</b></p>` : ''}`;
         else html = play ? this.words(ms) : '';
         if (card.dataset.h !== html) { card.innerHTML = html; card.dataset.h = html; }
         card.classList.toggle('hit', !!hit);
@@ -216,7 +269,7 @@ export const player = {
         }
         el('play-steps').querySelectorAll('button').forEach((b, j) => { b.classList.toggle('later', j > k); j === k ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'); });
         el('play-days').querySelectorAll('button').forEach((b) => b.classList.toggle('later', x.host.m1[+b.dataset.i - 1].t * 1000 - 86400000 > ms));
-        el('pb-play').textContent = S.timer ? '❚❚ Pause' : end ? '↻ Again' : hit && k > 0 ? '▶ Go on' : '▶ Play';
+        el('pb-play').textContent = S.timer ? '❚❚ Pause' : end ? (play ? '↻ Again' : '▶ Replay') : hit && k > 0 ? '▶ Go on' : '▶ Play';
         for (const [id, off] of [['pb-step', x.i <= x.a], ['pb-back', x.i <= x.a], ['pb-next', end]]) el(id).disabled = off;
         const f = x.z > x.a ? (x.i - x.a) / (x.z - x.a) * 100 : 100, tr = el('play-track');
         tr.querySelector('i').style.width = f + '%'; tr.querySelector('u').style.left = f + '%';
@@ -318,14 +371,14 @@ export const player = {
         on('pb-step', () => this.step(-1));
         on('pb-speed', () => { const v = this.x.speed = { 1: 2, 2: 4, 4: 0.5, 0.5: 1 }[this.x.speed]; el('pb-speed').firstElementChild.textContent = (v === 0.5 ? '½' : v) + '×'; });
         on('pb-all', () => { this.x.whole = !this.x.whole; el('pb-all').setAttribute('aria-pressed', String(this.x.whole)); this.zoom(); });
-        el('play-steps').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; calm(); this.stop(); this.go(this.x.steps[+b.dataset.k].i); if (page.clientWidth < 860) page.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+        el('play-steps').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; calm(); this.stop(); { const s = this.x.steps[+b.dataset.k]; this.go(s.i, false, s); } if (page.clientWidth < 860) page.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
         el('play-days').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; calm(); this.stop(); this.go(+b.dataset.i); if (page.clientWidth < 860) page.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
         const tr = el('play-track');
         let held = false;
         const to = (e) => {
             const r = tr.getBoundingClientRect(), b = [...tr.querySelectorAll('b')].map((q) => [Math.abs(q.getBoundingClientRect().left + q.offsetWidth / 2 - e.clientX), +q.dataset.i]).sort((p, q) => p[0] - q[0])[0];
             calm(); this.stop();
-            this.go(b && b[0] < 11 ? b[1] : Math.round(this.x.a + Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * (this.x.z - this.x.a)));
+            this.go(b && b[0] < 11 ? b[1] : Math.round(this.x.a + Math.max(0, Math.min(1, (e.clientX - r.left) / (r.width - 4))) * (this.x.z - this.x.a)));
         };
         tr.onpointerdown = (e) => { held = true; tr.setPointerCapture(e.pointerId); to(e); };
         tr.onpointermove = (e) => held && to(e);

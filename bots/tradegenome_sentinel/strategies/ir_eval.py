@@ -2713,16 +2713,19 @@ def story(ir: dict, minutes: dict, conf_ms: int, kind: str = "irpaper", key: str
         if o.get("direction"):
             text += f" → {'up' if o['direction'] == 1 else 'down'}"
         said = (words or {}).get(s["id"])
-        if said:  # the builder's own sentence, then the window and what it found
-            rest = text.strip()
-            text = said + ("" if not rest else f" {rest}" if rest.startswith("→") else f"; {rest}")
-        out["steps"].append({"ms": at, "tf": _tf_name(tfm), "step": _label(s["block"]), "text": text.strip()})
+        # the builder's own sentence is the rule, the same for every trade: kept beside the step; the step tells what happened
+        # in THIS trade (owner 30 Dec 2026: a Story teaches why it worked or failed, fixed rules belong on the Strategy page)
+        if said and text.strip().startswith("→"):
+            text = ""  # only the direction: the trade's side says it
+        out["steps"].append({"ms": at, "tf": _tf_name(tfm), "step": _label(s["block"]), "text": text.strip(), **({"rule": said} if said else {})})
     _indicator_story(out, D, done, first, until)
     _trend_line_story(out, D, done, px)
     _structure_story(out, D, done, px)
     _zone_story(out, D, done, until, px)
     _level_story(out, D, done, until, px)
     _candle_story(out, D, done, until, px)
+    for told in out["steps"]:
+        told["text"] = told["text"] or told.get("rule") or ""  # nothing found to tell: the rule's sentence
     from bots.tradegenome_sentinel.strategies import levels as _levels
     named = {v.partition(".")[0] for b in [*ir["setup"], ir["entry"], ir["stop"], ir["target"]]
              for v in (b.get("params") or {}).values() if isinstance(v, str) and v.startswith("lvl:")}
@@ -3063,6 +3066,14 @@ def _level_story(out: dict, D: Day, done: list, until: int, px) -> None:
         kind, word = {"break": ("break", f"closed {'above' if buy else 'below'}"), "retest": ("return", "came back, held"),
                       "sweep": ("confirm", f"closed back {'above' if buy else 'below'}"), "bounce": ("confirm", "turned away")}[e["kind"]]
         _start_candle(out, step, rows[i][1], rows[i][0], tf, buy, kind, word, f"the level at {px(y)}", px)
+        if step.get("rule"):  # told as what price did, not as the block's name and values
+            c, past = rows[i][1], [r[1] for r in rows[since:i + 1]]
+            far, the = (min(q[2] for q in past) if buy else max(q[1] for q in past)), f"{_the(name)} {px(y)}"
+            step["step"], step["text"] = {
+                "sweep": (f"Went {'below' if buy else 'above'} the level and came back", f"Price went {'down' if buy else 'up'} to {px(far)}, past {the}, then a {_tf_words(tf)} candle closed back {'above' if buy else 'below'} it at {px(c[3])}"),
+                "break": (f"Closed {'above' if buy else 'below'} the level", f"A {_tf_words(tf)} candle closed at {px(c[3])}, {'above' if buy else 'below'} {the}"),
+                "retest": ("Came back to the level and held", f"Price came back to {the} and a {_tf_words(tf)} candle closed {'above' if buy else 'below'} it at {px(c[3])}"),
+                "bounce": ("Turned away at the level", f"Price turned at {the}: a {_tf_words(tf)} candle closed at {px(c[3])}")}[e["kind"]]
 
 
 LINE_DAYS = 8  # a story shows at most this much of a trend line's past (its candles are sent minute by minute)

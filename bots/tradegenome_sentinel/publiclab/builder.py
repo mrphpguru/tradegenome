@@ -177,6 +177,24 @@ STORY_KEEP_S = 86_400
 STORY_MAX_DAYS = 45  # a story reads at most this far past its signal (an options trade held to a far expiry), or as long as the rule may stay open
 
 
+def why_of(st: dict, minutes: dict) -> dict | None:
+    """Why an ended trade of a chart rule hit its SL or TP, for its Story: the chart's own helper (viewer/story_why.py) on the
+    minutes already read here, and what price did after a stop. Never fails the story."""
+    from bots.tradegenome_sentinel.alerts import newsbr
+    from bots.tradegenome_sentinel.viewer import story_why
+    try:
+        p = story_why.parts(st)
+        if p is None or st.get("play"):
+            return None
+        last = max(minutes)
+        m1 = {ms: {"h": float(v[1]), "l": float(v[2])} for ms, v in minutes.items() if p["t0"] - 60_000 <= ms <= p["t1"] + story_why.AFTER_MS}
+        tp = next((float(x["price"]) for x in st["levels"] if x["kind"] == "tp"), None)
+        return story_why.why_end(st, m1, newsbr.events(), newsbr.TYPES, after=story_why.after_line(p, m1, tp, last))
+    except Exception as e:  # noqa: BLE001 - told without its "why" rather than not at all
+        print(f"story why: {type(e).__name__}: {e}", flush=True)
+        return None
+
+
 def story(version: int, conf_ms: int, market: str | None = None, now_ms: int | None = None, minutes_of=None, load=None,
           words: dict | None = None, front=None, record: dict | None = None) -> dict:
     """One trade of a saved rule version, told as the Story view tells it, with its candles (the lab trade page's shape).
@@ -232,6 +250,9 @@ def story(version: int, conf_ms: int, market: str | None = None, now_ms: int | N
         clock = time.perf_counter()
         minutes = (minutes_of or bench.load_minutes)(mk, lo, hi)
         took["minutes_s"] += time.perf_counter() - clock
+    why = why_of(st, minutes)
+    if why:
+        st["why_end"] = why
     frm = int(st["frame"]["from_ms"]) - LEAD_MS
     to = int(st["frame"]["to_ms"]) + TAIL_MS  # the whole trade to a little after its exit, weekends included
     out = {"ok": True, "market": mk, "tf_ms": st.get("tf_ms"), "story": st, "engine": ir_eval.ENGINE_VERSION,

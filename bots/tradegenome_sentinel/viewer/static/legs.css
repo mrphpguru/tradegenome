@@ -41,7 +41,6 @@
 .storypanel .stpost.first { border-top: 0; padding-top: 0; } .storypanel .stpost .up { color: var(--go); } .storypanel .stpost .dn { color: var(--stop); }
 .storypanel .stmo { display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; padding: 12px 0 4px; }
 .storypanel .stwd > summary { display: flex; justify-content: space-between; align-items: center; font-weight: 400; min-height: 44px; border-top: 1px solid var(--rule); }
-body.haslegs .storysign { top: auto; bottom: 44px; max-width: calc(100% - 90px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* laptop: one trade told once. Its card stands in the side panel, so the candles keep the height */
 @media (min-width: 761px) { body.haslegs .chartfoot #deck :is(.pcard.paper, .ctrade) { display: none; } }
 @media (max-width: 760px) { details.cmore { display: none; } }

@@ -122,8 +122,8 @@ check(await page.evaluate(() => { const d = document.createElement("div"); d.inn
 check((await page.locator("#play-key").innerText()).includes("stored about every 5 minutes"), "thin prices are said");
 await open("plain");
 check(!(await page.locator("#play-rows .tg-play-row").count()) && (await now()).length > 20, "a rule without option legs: no leg rows, its own steps");
-await page.click("#pb-next"); await page.click("#pb-play"); await page.waitForTimeout(400); await page.click("#pb-play");
-check((await page.locator("#storypanel").innerText()).toLowerCase().includes("the story"), "and its step list as before");
+await page.click("#pb-play"); await page.waitForTimeout(400); await page.click("#pb-play"); await page.click("#pb-next"); // it opens on its end since 30 Dec: chart_trade_story.mjs
+check(await page.locator("#play-steps button").count() >= 3, "and its steps under it");
 await wide("plain"); await shot("plain");
 await open("held"); const H = stories.held.result.story.play; // held for two weeks: it opens, says its days and ends on the test's result
 check((await now()).includes("14 Dec") && /A long trade: the legs are shown about every \d+ minutes/.test(await page.locator("#play-key").innerText()), "a trade held over weeks opens and says how it is drawn");

@@ -45,3 +45,22 @@ def test_nothing_is_guessed():
     assert sw.why_end({"steps": [{"phase": "entered", "ms": T0}], "levels": []}) is None  # not ended / no levels
     w = sw.why_end(story(3818.81, 20))  # no minutes, no news, no record
     assert w is None
+
+
+def test_after_a_stop_it_says_if_the_target_came_later_and_the_stop_that_would_have_held():
+    st = story(3846.95, 2)  # short 3832.88, SL 3846.95: 14.07 points
+    m = minutes([(3833.0, 3826.0), (3840.0, 3830.0), (3847.5, 3839.0), (3849.0, 3840.0), (3841.0, 3789.0)])
+    p = sw.parts(st)
+    line = sw.after_line(p, m, 3790.67, max(m))
+    assert line == ("After the SL the price reached the TP 3790.67 at 05:28. It first went 2.05 points past the SL: a stop wider than 16.12 points "
+                    "would have held, this one was 14.07.")
+    assert sw.why_end(st, m, after=line)["lines"][1] == line
+
+
+def test_after_a_stop_the_target_that_never_came_and_what_is_not_asked():
+    p = sw.parts(story(3846.95, 1))
+    m = minutes([(3833.0, 3826.0), (3847.0, 3830.0)] + [(3860.0, 3850.0)] * 180)
+    assert sw.after_line(p, m, 3790.67, max(m)).startswith("In the 3 hours after the SL the price never reached the TP 3790.67")
+    assert sw.after_line(p, m, None, max(m)) is None  # no fixed target
+    assert sw.after_line(p, minutes([(3833.0, 3826.0), (3847.0, 3830.0)]), 3790.67, T0 + 60_000) is None  # no candle after the stop: nothing said
+    assert sw.after_line(sw.parts(story(3818.81, 1)), m, 3790.67, max(m)) is None  # it won
