@@ -16,9 +16,9 @@
                 <div id="lab-cover" class="tg-bcover">{{ $cover }}</div>
             </div>
             <div id="play-rows"></div>
-            <p id="play-key" class="tg-play-key"></p>
         </section>
         <div class="tg-play-side">
+            <p id="play-key" class="tg-play-key"></p>
             <section class="legs"><h2>The steps of this trade</h2><ol id="play-steps"></ol></section>
             <details id="play-days" class="tg-play-days" hidden></details>
             <section id="play-sumw" hidden><h2>How the money added up</h2><table id="play-sum"></table></section>

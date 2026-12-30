@@ -95,8 +95,11 @@ export const player = {
 
     build() {
         const { play, rows, steps } = this.x, many = rows.length > 2;
-        el('play-rows').innerHTML = !play ? '' : rows.map((l, j) => `<div class="tg-play-row" data-row="${l[0].n}"><div class="tg-play-ph"><h3 id="pr${j}n"></h3><span class="v" id="pr${j}v"></span><small id="pr${j}s"></small></div><canvas id="pr${j}c" class="${many ? 'sm' : ''}" aria-hidden="true"></canvas></div>`).join('')
-            + '<div class="tg-play-row"><div class="tg-play-ph"><h3>Your money</h3><span class="v" id="prmv"></span><small id="prms"></small></div><canvas id="prmc" aria-hidden="true"></canvas></div>';
+        this.x.row = 'm';
+        el('chartwrap').parentElement.style.setProperty('--rows', rows.length + 1);
+        // a narrow page shows one row at a time, picked here with every leg's money in sight (as the NIFTY chart does); a wide one all
+        el('play-rows').innerHTML = !play ? '' : `<div class="tg-play-pick" role="group" aria-label="What stands under the candles">${['m', ...rows.keys()].map((k) => `<button type="button" data-pick="${k}"><span></span> <b class="n"></b></button>`).join('')}</div>` + rows.map((l, j) => `<div class="tg-play-row" data-at="${j}" data-row="${l[0].n}"><div class="tg-play-ph"><h3 id="pr${j}n"></h3><span class="v" id="pr${j}v"></span><small id="pr${j}s"></small></div><canvas id="pr${j}c" class="${many ? 'sm' : ''}" aria-hidden="true"></canvas></div>`).join('')
+            + '<div class="tg-play-row" data-at="m"><div class="tg-play-ph"><h3>Your money</h3><span class="v" id="prmv"></span><small id="prms"></small></div><canvas id="prmc" aria-hidden="true"></canvas></div>';
         el('play-steps').innerHTML = steps.map((s, k) => `<li><button type="button" data-k="${k}"><span class="num">${s.n}</span><span class="n">${esc(s.when || clockWords(s.ms, this.x.days))}</span><b>${esc(s.title)}</b>${play ? '' : `<span class="what">${s.text.split('; ').map((q) => `<span>${esc(cap(q))}</span>`).join('')}</span>`}</button></li>`).join('');
         if (play && play.net != null) {
             el('play-sum').innerHTML = play.legs.map((l) => { const more = play.legs.some((o) => o.n === l.n && o !== l); return `<tr><td>${esc(this.deal(l))}${more ? `, ${['first', 'second', 'third'][l.again] || `${l.again + 1}th`} time` : ''}<small>Entry ${px(l.entry)}, exit ${px(l.exit)}${this.strikeLine(l, Infinity)}</small></td><td>${col(this.booked(l, Infinity))}</td></tr>`; }).join('')
@@ -218,11 +221,11 @@ export const player = {
     floating(l, ms) { return this.openNow(l, ms) ? this.gain(l, last(l.px, ms)[1], l.qty - l.parts.filter((p) => p[0] <= ms).reduce((s, p) => s + p[2], 0)) : 0; },
     total(ms) { const L = this.x.play.legs, b = L.reduce((s, l) => s + this.booked(l, ms), 0), o = L.reduce((s, l) => s + this.floating(l, ms), 0); return { b, o, t: b + o }; },
     deal: (l) => cap(l.name.replace(/^(sold|bought) /, '')).replace(/^/, l.side === 'sell' ? 'Sold ' : 'Bought '), // "Sold 330 call"
-    away(l, price) { const d = (l.strike - price) * (l.name.endsWith('put') ? -1 : 1); return Math.abs(d) < 0.005 ? '0 away' : `${num(Math.abs(d))} ${d > 0 ? 'away' : 'past'}`; },
+    away(l, price) { const d = (l.strike - price) * (l.name.endsWith('put') ? -1 : 1); return Math.abs(d) < 0.005 ? '0 away' : `${num(Math.abs(d) >= 100 ? Math.round(Math.abs(d)) : Math.abs(d))} ${d > 0 ? 'away' : 'past'}`; },
     strikeLine(l, ms) { // owner 28 Dec 2026: "how far from strike started, now how far"
         if (!l.strike || !l.base.length || ms < l.from_ms) return '';
         const z = last(l.base, l.to_ms != null ? Math.min(ms, l.to_ms) : ms)[1], over = !this.openNow(l, ms);
-        return `<br>From strike: ${this.away(l, l.base[0][1])} at start, ${this.away(l, z)} ${over ? 'at close' : 'now'}`;
+        return `<br><span>From strike: ${this.away(l, l.base[0][1])} at start, ${this.away(l, z)} ${over ? 'at close' : 'now'}</span>`;
     },
     stopOf(l, ms) { const s = last(l.stop, ms); return s ? s[1] : null; },
     waiting(l, ms) { return l.wait && l.to_ms != null && ms >= l.to_ms && ms < l.wait.to_ms; },
@@ -266,6 +269,7 @@ export const player = {
             el('prmv').innerHTML = col(over ? play.net : q.t);
             el('prms').innerHTML = over ? `${col(q.t)} from the legs, ${col(-play.charges)} charges` : `Closed legs ${col(q.b)}, open legs ${col(q.o)}`;
             el('play-sumw').hidden = !over;
+            this.picks(hit ? s.legs : []);
         }
         el('play-steps').querySelectorAll('button').forEach((b, j) => { b.classList.toggle('later', j > k); j === k ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'); });
         el('play-days').querySelectorAll('button').forEach((b) => b.classList.toggle('later', x.host.m1[+b.dataset.i - 1].t * 1000 - 86400000 > ms));
@@ -275,6 +279,18 @@ export const player = {
         tr.querySelector('i').style.width = f + '%'; tr.querySelector('u').style.left = f + '%';
         tr.querySelectorAll('b').forEach((b) => b.classList.toggle('past', +b.dataset.i <= x.i));
         tr.setAttribute('aria-valuenow', Math.round(f)); tr.setAttribute('aria-valuetext', clockWords(ms, x.days));
+    },
+
+    picks(moved) { // the row shown on a narrow page; a leg that just opened or closed lights up
+        const { rows, row } = this.x;
+        el('play-rows').querySelectorAll('[data-pick]').forEach((b) => {
+            const k = b.dataset.pick, m = k === 'm', v = el(m ? 'prmv' : `pr${k}v`);
+            b.firstElementChild.textContent = m ? 'Your money' : cap(rows[k][0].name.replace(/^(sold|bought) /, ''));
+            b.lastElementChild.innerHTML = v.innerHTML;
+            b.setAttribute('aria-pressed', String(k === String(row)));
+            b.classList.toggle('flash', !m && moved.includes(rows[k][0].n));
+        });
+        el('play-rows').querySelectorAll('.tg-play-row').forEach((r) => r.classList.toggle('on', r.dataset.at === String(row)));
     },
 
     track() {
@@ -371,6 +387,7 @@ export const player = {
         on('pb-step', () => this.step(-1));
         on('pb-speed', () => { const v = this.x.speed = { 1: 2, 2: 4, 4: 0.5, 0.5: 1 }[this.x.speed]; el('pb-speed').firstElementChild.textContent = (v === 0.5 ? '½' : v) + '×'; });
         on('pb-all', () => { this.x.whole = !this.x.whole; el('pb-all').setAttribute('aria-pressed', String(this.x.whole)); this.zoom(); });
+        el('play-rows').onclick = (e) => { const b = e.target.closest('[data-pick]'); if (!b) return; this.x.row = b.dataset.pick; this.paint(); this.x.host.render(); };
         el('play-steps').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; calm(); this.stop(); { const s = this.x.steps[+b.dataset.k]; this.go(s.i, false, s); } if (page.clientWidth < 860) page.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
         el('play-days').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; calm(); this.stop(); this.go(+b.dataset.i); if (page.clientWidth < 860) page.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
         const tr = el('play-track');

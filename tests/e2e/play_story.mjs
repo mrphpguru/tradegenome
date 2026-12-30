@@ -51,6 +51,17 @@ check(await page.locator('[data-tf="5M"]').getAttribute("aria-pressed") === "tru
 check(await page.locator(".tg-play-row").count() === 3, "a row for each leg and one for the money");
 check(/^Sold [\d,]+ call$/.test(await page.locator("#pr0n").innerText()) && /Entry ₹[\d.]+, now ₹[\d.]+/.test(await page.locator("#pr0s").innerText()) && /From strike: [\d,.]+ (away|past) at start, [\d,.]+ (away|past) now/.test(await page.locator("#pr0s").innerText()), "a leg says its strike, entry, price now and how far the strike is");
 await shot("start");
+// owner 30 Dec 2026: the chart is the main thing; on a phone one row stands under it, the others one tap away
+for (const [w, h, most] of [[360, 691, 0.27], [390, 844, 0.36], [1366, 768, 0.35]]) for (const mode of ["dark", "light"]) {
+    await page.setViewportSize({ width: w, height: h }); await page.evaluate((m) => { if (document.documentElement.dataset.theme !== m) window.tgTheme.toggle(); scrollTo(0, 0); }, mode); await page.waitForTimeout(400);
+    const share = await page.evaluate(() => document.querySelector("#chartwrap").offsetHeight / innerHeight), rows = await page.locator(".tg-play-row:visible").count();
+    check(share >= most && rows === (w < 500 ? 1 : 3), `${w}x${h} ${mode}: the chart has ${Math.round(share * 100)}% of the height, ${rows} row(s) under it`);
+    await shot(`legs-${w}-${mode}`);
+}
+await page.setViewportSize({ width: 390, height: 844 }); await page.evaluate(() => { if (document.documentElement.dataset.theme !== "dark") window.tgTheme.toggle(); }); await page.waitForTimeout(400);
+await page.click('[data-pick="0"]'); await page.waitForTimeout(200);
+check(await page.locator("#pr0c").isVisible() && !(await page.locator("#prmc").isVisible()) && await page.evaluate(() => document.querySelector("#pr0c").width > 100), "a tap on a leg puts that leg under the candles");
+await shot("leg-picked"); await page.click('[data-pick="m"]');
 await page.click("#pb-speed"); await page.click("#pb-speed");
 for (const s of P.steps.slice(1)) {
     await page.click("#pb-play");
@@ -82,7 +93,7 @@ await page.click("#pb-step");
 check((await now()).includes(P.steps[1].title), "the step before");
 await page.click("#pb-next");
 check((await page.locator("#pr0s").innerText() + await page.locator("#pr1s").innerText()).includes(", again at ₹"), "a closed leg says what it waits for");
-check(/Entry ₹[\d.]+, exit ₹[\d.]+ at \d\d:\d\d/.test(await page.locator("#play-rows").innerText()) && (await page.locator("#play-rows").innerText()).includes("at close"), "a closed leg says entry, exit, when and how far the strike was");
+check(/Entry ₹[\d.]+, exit ₹[\d.]+ at \d\d:\d\d/.test(await page.locator("#play-rows").textContent()) && (await page.locator("#play-rows").textContent()).includes("at close"), "a closed leg says entry, exit, when and how far the strike was");
 await shot("waiting");
 await page.evaluate(() => window.tgTheme.toggle()); await page.waitForTimeout(300);
 await shot("waiting-light");
