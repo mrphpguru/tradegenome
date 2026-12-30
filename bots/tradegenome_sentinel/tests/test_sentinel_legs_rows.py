@@ -64,6 +64,21 @@ def test_the_story_is_only_for_its_own_market_and_opens_on_candles_that_show_it(
     assert lr.story_of(body(long), "nifty")["tf"] == "15M"
 
 
+def test_the_chart_tells_the_plays_own_steps_each_on_its_candle():
+    """Owner 30 Dec 2026 ("not clear where legs close, still open"): the chart's step list is the play's (which leg closed,
+    which waits, which is open now), numbered on the market's price at that minute; no phone bells, no setup phases."""
+    p = straddle()
+    p["steps"] = [{"n": 1, "ms": T0, "when": "09:40", "title": "You sell the 100 call and the 100 put", "text": "a"},
+                  {"n": 2, "ms": T0 + 3 * MIN, "when": "09:43", "title": "The 100 call hits its stop and closes", "text": "b"},
+                  {"n": 3, "ms": T0 + 30 * MIN, "when": "10:10", "title": "The rule closes the trade", "text": "c"}]
+    bars = [[T0 + k * MIN, 1, 2, 0, 100.0 + k] for k in range(40)]
+    st = lr.story_of(body(p, bars=bars), "nifty")
+    assert [(x["n"], x["step"], x["price"], x["phase"]) for x in st["steps"]] == [
+        (1, "You sell the 100 call and the 100 put", 100.0, "entered"), (2, "The 100 call hits its stop and closes", 103.0, "entered"),
+        (3, "The rule closes the trade", 130.0, "ended")]
+    assert st["no_bells"] and st["phases"] == ["entered", "ended"] and st["steps"][0]["when"] is None
+
+
 class Redis:
     def __init__(self):
         self.kv, self.jobs = {}, []

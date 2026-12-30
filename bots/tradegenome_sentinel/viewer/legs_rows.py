@@ -67,8 +67,26 @@ def story_of(body: dict, market: str) -> dict | None:
     if not pos:
         return None
     tf, tf_ms = _tf(st, pos)
+    steps = _steps(st["play"], body.get("bars") or [], tf) or [{**x, "tf": tf} for x in st.get("steps") or []]
     return {**{k: v for k, v in st.items() if k not in ("play", "charts", "legs")}, "tf": tf, "tf_ms": tf_ms,
-            "steps": [{**x, "tf": tf} for x in st.get("steps") or []], "position": pos, "multi": True}
+            "steps": steps, "phases": ["entered", "ended"], "no_bells": True, "position": pos, "multi": True}
+
+
+def _steps(play: dict, bars: list, tf: str) -> list[dict]:
+    """The play block's own steps (which leg opened, closed, waits, is open now: legs_play) in the Story view's shape, each
+    numbered on its candle at the market's price then. The rule engine's generic steps ("Leg stop") say less."""
+    from bisect import bisect_right
+    rows = sorted(bars)
+    at = [int(b[0]) for b in rows]
+    steps = play.get("steps") or []
+    out = []
+    for i, x in enumerate(steps):
+        k = bisect_right(at, int(x["ms"])) - 1
+        ended = play.get("to_ms") is not None and i == len(steps) - 1
+        out.append({"n": x["n"], "ms": int(x["ms"]), "when": x["when"] if " " in str(x.get("when") or "") else None, "tf": tf, "step": x["title"], "text": x["text"],
+                    "phase": "ended" if ended else "entered", "now": f"{x['title']}. {x['text']}", "ring": False, "pos": "below",
+                    "price": float(rows[k][4]) if k >= 0 else None})
+    return out
 
 
 def read(version: int, conf_ms: int, market: str, conn=None, now: float | None = None):

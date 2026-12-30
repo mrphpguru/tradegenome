@@ -322,6 +322,10 @@ const Story = (() => {
     cover(null);
     if (run !== replayRun || (!play && S.timer)) return;
     if (ok) {
+      // a step soon after the open (NIFTY 09:40, 5M): eight candles before it reach back before 09:15, where the day has no
+      // candle and the chart would stand empty; the clock starts on the day's own candles instead
+      const own = ((S.day.bars || {})[st.story.tf] || []).filter((b) => b.t < t0 / 1000);
+      if (own.length && own[Math.max(0, own.length - 8)].t > start / 1000) setAsOfSec(own[Math.max(0, own.length - 8)].ct);
       st = keep; st.sel = null; S.view = "story"; document.body.classList.add("story");
       if (S.tf !== st.story.tf) selectTfFromPanel(st.story.tf);
       render(); panel();

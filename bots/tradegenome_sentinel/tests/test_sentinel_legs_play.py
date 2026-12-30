@@ -64,3 +64,29 @@ def test_an_open_trade_held_toward_the_expiry_names_its_last_day(monkeypatch):
     ir = {"market": "mcx_natgas", "position": {"legs": [{}], "exits": [{"kind": "before_expiry_days", "value": 3}]}}
     monkeypatch.setattr(legs_play, "_steps", lambda *a: [])
     assert legs_play.build(ir, p, 1_798_518_600_000, [], "Future")["last_day"] == "Mon 18 Jan 2027, 3 trading days before the expiry"
+
+
+def test_an_open_trade_keeps_its_open_leg_open_and_says_where_every_leg_stands(monkeypatch):
+    """Owner 30 Dec 2026 ("not clear where legs close, still open"): position.run prices an open trade's open leg at the last
+    look as an "exit"; the Story must keep that leg open, and say which leg closed, which waits to come back, which is open."""
+    from bots.tradegenome_sentinel.strategies import legs_play
+    t0, m = 1_798_603_800_000, 60_000
+    rule = {"stop": {"unit": "pct", "value": 20}, "then": "to_cost", "again": {"how": "first_price", "times": 1, "until": "14:00"}}
+    monkeypatch.setattr(legs_play.catalog, "leg_rule", lambda pos, spec: rule)
+    monkeypatch.setattr(legs_play.catalog, "_amount", lambda stop: "20%")
+    monkeypatch.setattr(legs_play.position, "_stop_now", lambda lg: round(lg["entry"] * 1.2, 2))
+    call = {"n": 1, "side": "sell", "kind": "CE", "strike": 25650.0, "entry": 98.6, "qty": 65, "entry_ms": t0, "exit": 23.0, "exit_ms": t0 + 270 * m}
+    put = {"n": 2, "side": "sell", "kind": "PE", "strike": 25650.0, "entry": 203.2, "qty": 65, "entry_ms": t0, "exit": 245.9, "exit_ms": t0 + 46 * m,
+           "stopped": "leg_stop", "parts": [{"ms": t0 + 46 * m, "px": 245.9, "qty": 65, "why": "leg_stop"}]}
+    path = [{"ms": t0 + k * m, "px": {1: 98.6 - k * 0.28, **({2: 203.2 + k} if k <= 46 else {})}, "stop": {1: 118.32 if k < 46 else 98.6}} for k in range(1, 271)]
+    p = {"opened": True, "legs": [call, put], "path": path, "exit_ms": None, "gross_inr": 1.0}
+    out = legs_play.build({"market": "nifty", "position": {"legs": [{}, {}]}}, p, t0, [], "NIFTY")
+    c, q = out["legs"]
+    assert (c["to_ms"], c["parts"], c["exit"]) == (None, [], None), "the call is still open"
+    assert q["to_ms"] == t0 + 46 * m and q["parts"][0][3] == "leg_stop"
+    steps = {s["title"]: s["text"] for s in out["steps"]}
+    assert "It is sold again if its price comes back to ₹203.20, until 14:00." in steps["The 25,650 put hits its stop and closes"]
+    assert "The 25,650 put is not sold again" in steps
+    now = steps["Now: the trade is still open"]
+    assert now.startswith("Open: the 25,650 call, sold at ₹98.60, now ₹23.00, stop ₹98.60") and "Closed: the 25,650 put at ₹245.90, −₹2,776." in now
+    assert out["steps"][-1]["ms"] == path[-1]["ms"] and out["to_ms"] is None
