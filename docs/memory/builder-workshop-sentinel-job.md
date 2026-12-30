@@ -13,3 +13,5 @@ the builder for a running trade's Story.
 **How to apply:** ask "is this version on paper or live?" No = builder, yes = Sentinel. The full rule, what the code does today and what
 waits for his yes: Sentinel doc 116. Of its §5 only item 1 (drawing 137) is approved (29 Dec, dev1 builds it, [[two-accounts-split]]); no code from the rest before he agrees. He also wants our own product view, not only a yes
 (12:30 IST). See [[one-sentinel]], [[strategy-lifecycle]].
+
+- 30 Dec 13:22 IST: `sentinel@stories` enabled (owner "Yes start it"); 59 MB, 0 errors over 10 min; Stories made in 0.1–0.3 s; the NIFTY chart (8780) /api/story shows the open straddle legs. MCX keeps the Story page.
